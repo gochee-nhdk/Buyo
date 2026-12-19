@@ -349,18 +349,24 @@ function formatAppleBodyParagraphs(rawText, fontStack) {
     .join('\n');
 }
 
+function defangAutoLink(escapedStr) {
+  return String(escapedStr || '')
+    .replace(/\./g, '&#8203;.')
+    .replace(/@/g, '&#8203;@');
+}
+
 function buildSpecRow({ label, valueHtml, isLast = false, fontText }) {
-  const borderStyle = isLast ? '' : 'border-bottom:1px solid rgba(0,0,0,0.055);';
+  const borderStyle = isLast ? '' : 'border-bottom:1px solid #E5E5EA;';
   const borderClass = isLast ? '' : 'lg-sep';
   return `
                 <tr>
-                  <td class="${borderClass}" style="padding:11px 18px;${borderStyle}">
+                  <td class="${borderClass}" style="padding:12px 18px;${borderStyle}">
                     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
                       <tr>
-                        <td class="lg-row-l lg-secondary" valign="top" style="font-family:${fontText};font-size:13.5px;font-weight:400;line-height:19px;letter-spacing:-0.006em;color:#6E6E73;padding-right:12px;white-space:nowrap;">
+                        <td class="lg-row-l lg-secondary" valign="top" style="font-family:${fontText};font-size:13.5px;font-weight:500;line-height:19px;letter-spacing:-0.006em;color:#515154;padding-right:12px;white-space:nowrap;">
                           ${label}
                         </td>
-                        <td class="lg-row-v lg-primary" align="right" valign="top" style="font-family:${fontText};font-size:13.5px;font-weight:500;line-height:19px;letter-spacing:-0.006em;color:#1D1D1F;word-break:break-word;">
+                        <td class="lg-row-v lg-primary" align="right" valign="top" style="font-family:${fontText};font-size:13.5px;font-weight:600;line-height:19px;letter-spacing:-0.006em;color:#1D1D1F;word-break:break-word;">
                           ${valueHtml}
                         </td>
                       </tr>
@@ -469,7 +475,7 @@ function buildReminderEmailHtml({
     });
     rows.push({
       label: 'Máy chủ',
-      valueHtml: `<span style="font-family:${FONT_MONO};font-size:13px;">${safeSmtpHost}</span>`,
+      valueHtml: `<span class="lg-primary" style="font-family:${FONT_MONO};font-size:13px;color:#1D1D1F;text-decoration:none;">${defangAutoLink(safeSmtpHost)}</span>`,
     });
     rows.push({
       label: 'Bảo mật',
@@ -478,7 +484,7 @@ function buildReminderEmailHtml({
     if (safeTo) {
       rows.push({
         label: 'Hộp thư nhận',
-        valueHtml: safeTo,
+        valueHtml: `<span class="lg-primary" style="color:#1D1D1F;text-decoration:none;">${defangAutoLink(safeTo)}</span>`,
       });
     }
     rows.push({
@@ -503,7 +509,7 @@ function buildReminderEmailHtml({
     if (safeTo) {
       rows.push({
         label: 'Hộp thư nhận',
-        valueHtml: safeTo,
+        valueHtml: `<span class="lg-primary" style="color:#1D1D1F;text-decoration:none;">${defangAutoLink(safeTo)}</span>`,
       });
     }
   }
@@ -522,7 +528,7 @@ function buildReminderEmailHtml({
   const focusCardHtml = safeTaskText
     ? `
               <!-- Serene Focus Card -->
-              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="lg-well" style="margin:0 0 14px 0;background-color:#F7F8FB;border:1px solid rgba(0,0,0,0.06);border-radius:16px;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="lg-well" style="margin:0 0 14px 0;background-color:#F5F5F7;border:1px solid #E5E5EA;border-radius:16px;">
                 <tr>
                   <td style="padding:16px 18px;">
                     <div class="${tone.semanticClass}" style="font-family:${FONT_TEXT};font-size:12px;font-weight:600;line-height:16px;letter-spacing:-0.004em;color:${tone.semanticColor};margin-bottom:6px;">
@@ -591,61 +597,47 @@ function buildReminderEmailHtml({
       -moz-osx-font-smoothing: grayscale;
       text-rendering: optimizeLegibility;
     }
-    /* Whisper-Quiet Platinum-Ice Ambient Canvas */
-    .lg-canvas {
-      background-color: #EEF1F6;
-      background-image:
-        radial-gradient(ellipse 70% 42% at 18% 0%, rgba(190, 214, 252, 0.45) 0%, rgba(190, 214, 252, 0) 70%),
-        radial-gradient(ellipse 58% 36% at 86% 6%, rgba(255, 236, 192, 0.30) 0%, rgba(255, 236, 192, 0) 68%),
-        linear-gradient(180deg, #EDF1F7 0%, #F4F5F8 100%);
+    /* Prevent iOS Mail & Gmail iOS ugly blue auto-links on domains/dates */
+    a[x-apple-data-detectors],
+    #MessageViewBody a,
+    u + .lg-canvas a {
+      color: inherit !important;
+      text-decoration: none !important;
+      font-size: inherit !important;
+      font-family: inherit !important;
+      font-weight: inherit !important;
+      line-height: inherit !important;
     }
-    /* Unified Sculptural Apple Liquid Glass Monolith */
+    /* Solid surfaces only (no CSS gradients) so Gmail iOS/Android forced Dark Mode inverts cleanly without white halos or muddy gray headers */
+    .lg-canvas {
+      background-color: #F5F5F7;
+    }
     .lg-monolith {
       background-color: #FFFFFF;
-      background-color: rgba(255, 255, 255, 0.82);
-      -webkit-backdrop-filter: blur(32px) saturate(185%);
-      backdrop-filter: blur(32px) saturate(185%);
-      border: 1px solid rgba(255, 255, 255, 0.92);
-      box-shadow:
-        inset 0 1px 0 0 rgba(255, 255, 255, 1),
-        inset 0 -1px 0 0 rgba(15, 23, 42, 0.04),
-        0 0 0 1px rgba(15, 23, 42, 0.055),
-        0 22px 48px -18px rgba(15, 23, 42, 0.12),
-        0 4px 12px -2px rgba(15, 23, 42, 0.04);
+      border: 1px solid #E5E5EA;
+      box-shadow: 0 12px 32px -12px rgba(0, 0, 0, 0.08);
     }
-    /* Optical Refraction Top Bar */
     .lg-header-strip {
-      background-color: #FAFBFD;
-      background-image: linear-gradient(135deg, rgba(255, 255, 255, 0.78) 0%, rgba(236, 243, 255, 0.48) 55%, rgba(255, 250, 236, 0.38) 100%);
-      border-bottom: 1px solid rgba(0, 0, 0, 0.055);
-    }
-    /* Minimal Frosted Status Capsule */
-    .lg-status-pill {
       background-color: #FFFFFF;
-      background-color: rgba(255, 255, 255, 0.86);
-      border: 1px solid rgba(0, 0, 0, 0.075);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 1), 0 1px 3px rgba(0, 0, 0, 0.04);
+      border-bottom: 1px solid #EBEBF0;
     }
-    /* Concentric Frosted Detail Sheet */
+    .lg-status-pill {
+      background-color: #F2F2F7;
+      border: 1px solid #E2E2E8;
+    }
     .lg-well {
-      background-color: #F6F7FA;
-      background-color: rgba(245, 246, 250, 0.78);
-      border: 1px solid rgba(0, 0, 0, 0.055);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95);
-    }
-    /* Refined Liquid Glass Pill CTA */
-    .lg-cta {
-      border: 1px solid rgba(255, 255, 255, 0.28);
+      background-color: #F5F5F7;
+      border: 1px solid #E5E5EA;
     }
     .lg-cta:hover {
       opacity: 0.92;
     }
     @media only screen and (max-width: 600px) {
       .lg-outer {
-        padding: 18px 12px 32px 12px !important;
+        padding: 16px 12px 28px 12px !important;
       }
       .lg-h-pad {
-        padding: 15px 20px !important;
+        padding: 16px 20px !important;
       }
       .lg-b-pad {
         padding: 24px 20px 22px 20px !important;
@@ -661,7 +653,7 @@ function buildReminderEmailHtml({
         padding-right: 0 !important;
       }
       .lg-row-v {
-        margin-top: 2px !important;
+        margin-top: 3px !important;
       }
       .lg-act-l, .lg-act-r {
         display: block !important;
@@ -679,84 +671,86 @@ function buildReminderEmailHtml({
     }
     @media (prefers-color-scheme: dark) {
       .lg-canvas {
-        background-color: #07090E !important;
-        background-image:
-          radial-gradient(ellipse 68% 40% at 18% 0%, rgba(10, 132, 255, 0.18) 0%, rgba(10, 132, 255, 0) 70%),
-          radial-gradient(ellipse 55% 34% at 85% 8%, rgba(255, 214, 10, 0.08) 0%, rgba(255, 214, 10, 0) 68%),
-          linear-gradient(180deg, #07090F 0%, #0B0E16 100%) !important;
+        background-color: #000000 !important;
       }
       .lg-monolith {
-        background-color: #16181F !important;
-        background-color: rgba(26, 29, 38, 0.84) !important;
-        border-color: rgba(255, 255, 255, 0.12) !important;
-        box-shadow:
-          inset 0 1px 0 0 rgba(255, 255, 255, 0.16),
-          0 0 0 1px rgba(255, 255, 255, 0.06),
-          0 28px 60px -16px rgba(0, 0, 0, 0.65) !important;
+        background-color: #1C1C1E !important;
+        border-color: #2C2C2E !important;
+        box-shadow: 0 20px 44px -16px rgba(0, 0, 0, 0.72) !important;
       }
       .lg-header-strip {
-        background-color: #1B1E27 !important;
-        background-image: linear-gradient(135deg, rgba(255, 255, 255, 0.05) 0%, rgba(10, 132, 255, 0.06) 55%, rgba(255, 255, 255, 0.02) 100%) !important;
-        border-bottom-color: rgba(255, 255, 255, 0.08) !important;
+        background-color: #1C1C1E !important;
+        border-bottom-color: #2C2C2E !important;
       }
       .lg-status-pill {
-        background-color: rgba(255, 255, 255, 0.08) !important;
-        border-color: rgba(255, 255, 255, 0.12) !important;
-        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
+        background-color: #2C2C2E !important;
+        border-color: #3A3A3C !important;
       }
       .lg-well {
-        background-color: #1E212B !important;
-        background-color: rgba(255, 255, 255, 0.05) !important;
-        border-color: rgba(255, 255, 255, 0.08) !important;
-        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+        background-color: #2C2C2E !important;
+        border-color: #3A3A3C !important;
       }
       .lg-primary { color: #F5F5F7 !important; }
-      .lg-body { color: #D1D1D6 !important; }
-      .lg-secondary { color: #98989D !important; }
-      .lg-tertiary { color: #6E6E73 !important; }
-      .lg-sep { border-bottom-color: rgba(255, 255, 255, 0.08) !important; }
+      .lg-body { color: #E5E5EA !important; }
+      .lg-secondary { color: #AEAEB2 !important; }
+      .lg-tertiary { color: #8E8E93 !important; }
+      .lg-sep { border-bottom-color: #3A3A3C !important; }
       .lg-green { color: #30D158 !important; }
       .lg-orange { color: #FF9F0A !important; }
       .lg-red { color: #FF453A !important; }
     }
+    [data-ogsc] .lg-canvas { background-color: #000000 !important; }
+    [data-ogsc] .lg-monolith { background-color: #1C1C1E !important; border-color: #2C2C2E !important; }
+    [data-ogsc] .lg-header-strip { background-color: #1C1C1E !important; border-bottom-color: #2C2C2E !important; }
+    [data-ogsc] .lg-status-pill { background-color: #2C2C2E !important; border-color: #3A3A3C !important; }
+    [data-ogsc] .lg-well { background-color: #2C2C2E !important; border-color: #3A3A3C !important; }
+    [data-ogsc] .lg-primary { color: #F5F5F7 !important; }
+    [data-ogsc] .lg-body { color: #E5E5EA !important; }
+    [data-ogsc] .lg-secondary { color: #AEAEB2 !important; }
+    [data-ogsc] .lg-tertiary { color: #8E8E93 !important; }
+    [data-ogsc] .lg-sep { border-bottom-color: #3A3A3C !important; }
+    [data-ogsc] .lg-green { color: #30D158 !important; }
+    [data-ogsc] .lg-orange { color: #FF9F0A !important; }
+    [data-ogsc] .lg-red { color: #FF453A !important; }
   </style>
 </head>
-<body class="lg-canvas" style="margin:0;padding:0;background-color:#EEF1F6;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;">
-  <div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;font-size:1px;line-height:1px;color:#EEF1F6;">
+<body class="lg-canvas" style="margin:0;padding:0;background-color:#F5F5F7;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;">
+  <div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;font-size:1px;line-height:1px;color:#F5F5F7;">
     ${preheaderText}&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;
   </div>
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="lg-canvas" style="background-color:#EEF1F6;width:100%;margin:0;padding:0;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="lg-canvas" style="background-color:#F5F5F7;width:100%;margin:0;padding:0;">
     <tr>
-      <td align="center" class="lg-outer" style="padding:40px 16px 48px 16px;">
+      <td align="center" class="lg-outer" style="padding:36px 16px 44px 16px;">
 
-        <!-- Unified Sculptural Apple Liquid Glass Monolith -->
-        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="lg-monolith" style="max-width:560px;width:100%;background-color:#FFFFFF;border-radius:26px;border:1px solid #E2E6EE;overflow:hidden;">
+        <!-- Unified Apple Card (Dark-Mode Safe Solid Surfaces) -->
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="lg-monolith" style="max-width:560px;width:100%;background-color:#FFFFFF;border-radius:24px;border:1px solid #E5E5EA;overflow:hidden;">
 
-          <!-- Top Optical Refraction Header Strip -->
+          <!-- Top Brand Header Strip (Circular Logo + Stacked Lockup) -->
           <tr>
-            <td class="lg-header-strip lg-h-pad" style="padding:16px 28px;background-color:#FAFBFD;border-bottom:1px solid rgba(0,0,0,0.055);">
+            <td class="lg-header-strip lg-h-pad" style="padding:18px 28px;background-color:#FFFFFF;border-bottom:1px solid #EBEBF0;">
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
                 <tr>
                   <td valign="middle" style="padding:0;">
                     <table role="presentation" cellpadding="0" cellspacing="0" border="0">
                       <tr>
-                        <td valign="middle" style="padding-right:10px;">
-                          <img src="${logoUrl}" width="28" height="28" alt="Farmers Market" style="display:block;width:28px;height:28px;border-radius:7px;object-fit:cover;background-color:#FFD400;border:1px solid rgba(0,0,0,0.06);" />
+                        <td valign="middle" style="padding-right:12px;">
+                          <div style="width:36px;height:36px;border-radius:50%;overflow:hidden;background-color:#FAC426;">
+                            <img src="${logoUrl}" width="36" height="36" alt="Farmers Market" style="display:block;width:36px;height:36px;border-radius:50%;object-fit:cover;background-color:#FAC426;border:0;" />
+                          </div>
                         </td>
                         <td valign="middle">
-                          <span class="lg-primary" style="font-family:${FONT_DISPLAY};font-size:14px;font-weight:600;letter-spacing:-0.014em;color:#1D1D1F;line-height:18px;">
+                          <div class="lg-primary" style="font-family:${FONT_DISPLAY};font-size:14.5px;font-weight:600;letter-spacing:-0.016em;color:#1D1D1F;line-height:18px;">
                             Farmers Market
-                          </span>
-                          <span class="lg-tertiary" style="font-family:${FONT_TEXT};font-size:13px;color:#AEAEB2;padding:0 5px;">&middot;</span>
-                          <span class="lg-secondary" style="font-family:${FONT_TEXT};font-size:13px;font-weight:400;color:#6E6E73;line-height:18px;">
+                          </div>
+                          <div class="lg-secondary" style="font-family:${FONT_TEXT};font-size:12px;font-weight:500;letter-spacing:-0.008em;color:#48484A;line-height:16px;margin-top:1px;">
                             FM Workspace
-                          </span>
+                          </div>
                         </td>
                       </tr>
                     </table>
                   </td>
                   <td align="right" valign="middle" style="padding-left:10px;">
-                    <span class="lg-status-pill lg-primary" style="display:inline-block;padding:4px 11px;border-radius:999px;background-color:#FFFFFF;border:1px solid rgba(0,0,0,0.075);font-family:${FONT_TEXT};font-size:12px;font-weight:500;line-height:16px;color:#1D1D1F;white-space:nowrap;">
+                    <span class="lg-status-pill lg-primary" style="display:inline-block;padding:5px 12px;border-radius:999px;background-color:#F2F2F7;border:1px solid #E2E2E8;font-family:${FONT_TEXT};font-size:12px;font-weight:600;line-height:16px;color:#1D1D1F;white-space:nowrap;">
                       <span style="color:${tone.dotColor};font-size:9px;vertical-align:middle;">&#9679;</span>&nbsp;&nbsp;${tone.pillText}
                     </span>
                   </td>
@@ -767,7 +761,7 @@ function buildReminderEmailHtml({
 
           <!-- Editorial Content Body -->
           <tr>
-            <td class="lg-b-pad" style="padding:32px 32px 28px 32px;">
+            <td class="lg-b-pad" style="padding:30px 30px 28px 30px;">
 
               <!-- Subtle Semantic Eyebrow -->
               <div class="${tone.semanticClass}" style="font-family:${FONT_TEXT};font-size:12px;font-weight:600;line-height:16px;letter-spacing:-0.004em;color:${tone.semanticColor};margin:0 0 6px 0;">
@@ -775,7 +769,7 @@ function buildReminderEmailHtml({
               </div>
 
               <!-- Refined SF Pro Display Semibold Headline -->
-              <h1 class="lg-title lg-primary" style="margin:0 0 16px 0;font-family:${FONT_DISPLAY};font-size:24px;font-weight:600;line-height:31px;letter-spacing:-0.024em;color:#1D1D1F;">
+              <h1 class="lg-title lg-primary" style="margin:0 0 16px 0;font-family:${FONT_DISPLAY};font-size:24px;font-weight:700;line-height:31px;letter-spacing:-0.024em;color:#1D1D1F;">
                 ${heroTitle}
               </h1>
 
@@ -790,21 +784,21 @@ function buildReminderEmailHtml({
 
               ${focusCardHtml}
 
-              <!-- Precision Frosted Specification Table -->
-              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="lg-well" style="margin:0 0 26px 0;background-color:#F6F7FA;border:1px solid rgba(0,0,0,0.055);border-radius:16px;">
+              <!-- Precision Specification Table -->
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="lg-well" style="margin:0 0 26px 0;background-color:#F5F5F7;border:1px solid #E5E5EA;border-radius:16px;">
                 ${specRowsHtml}
               </table>
 
-              <!-- Understated Action Dock -->
+              <!-- Action Dock -->
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
                 <tr>
                   <td class="lg-act-l" valign="middle">
-                    <a href="${workspaceUrl}" target="_blank" rel="noopener noreferrer" class="lg-cta" style="display:inline-block;padding:10px 22px;border-radius:999px;background-color:${tone.ctaBg};background-image:${tone.ctaGrad};box-shadow:${tone.ctaShadow};color:#FFFFFF;font-family:${FONT_TEXT};font-size:14px;font-weight:500;line-height:20px;letter-spacing:-0.01em;text-decoration:none;">
+                    <a href="${workspaceUrl}" target="_blank" rel="noopener noreferrer" class="lg-cta" style="display:inline-block;padding:11px 24px;border-radius:999px;background-color:${tone.ctaBg};color:#FFFFFF;font-family:${FONT_TEXT};font-size:14px;font-weight:600;line-height:20px;letter-spacing:-0.01em;text-decoration:none;">
                       ${tone.ctaLabel}&nbsp;&nbsp;&rarr;
                     </a>
                   </td>
                   <td class="lg-act-r" align="right" valign="middle" style="padding-left:12px;">
-                    <span class="lg-tertiary" style="font-family:${FONT_TEXT};font-size:12px;font-weight:400;line-height:16px;color:#86868B;white-space:nowrap;">
+                    <span class="lg-tertiary" style="font-family:${FONT_TEXT};font-size:12px;font-weight:500;line-height:16px;color:#6E6E73;white-space:nowrap;">
                       ${safeShortHeader}
                     </span>
                   </td>

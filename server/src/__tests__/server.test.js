@@ -323,16 +323,22 @@ async function runTests() {
     });
     assert.strictEqual(crlfSenderRes.status, 400, 'CRLF injection in senderName must be rejected with 400');
 
-    // 12. SMTP HTML Email XSS Escaping
+    // 12. SMTP HTML Email XSS Escaping & Dark-Mode / Circular Logo Safety
     const emailHtml = buildReminderEmailHtml({
       content: '<script>alert(1)</script>',
       taskText: '<img src=x onerror="steal()">',
       noteTitle: '"`<b>Injected</b>',
+      subject: 'Kiểm tra kết nối SMTP',
+      smtpHost: 'smtp.gmail.com',
+      to: 'buyer@farmersmarket.vn',
     });
     assert.strictEqual(emailHtml.includes('<script>'), false, 'Email HTML must escape <script>');
     assert.strictEqual(emailHtml.includes('onerror="steal()"'), false, 'Email HTML must escape event handlers');
     assert.strictEqual(emailHtml.includes('&lt;script&gt;alert(1)&lt;/script&gt;'), true);
     assert.strictEqual(emailHtml.includes('&#96;'), true, 'Email HTML must escape backticks');
+    assert.strictEqual(emailHtml.includes('border-radius:50%'), true, 'Email logo must be circular');
+    assert.strictEqual(emailHtml.includes('radial-gradient('), false, 'Email must avoid CSS gradients that break Gmail iOS Dark Mode');
+    assert.strictEqual(emailHtml.includes('smtp&#8203;.gmail&#8203;.com'), true, 'Email SMTP host must defang iOS/Gmail blue auto-links');
 
     // 13. AI Route Hardening (secret redaction, header-safe API key, strict raster image allowlist, AQ. Vertex Express OCR endpoints)
     assert.strictEqual(

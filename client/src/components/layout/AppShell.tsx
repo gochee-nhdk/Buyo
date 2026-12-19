@@ -52,7 +52,14 @@ const PAGE_TITLES: Record<string, string> = {
   '/settings': 'Cài đặt & Dữ liệu',
 };
 
+const isApplePlatform = (): boolean => {
+  if (typeof navigator === 'undefined') return false;
+  const platform = (navigator as Navigator & { userAgentData?: { platform?: string } }).userAgentData?.platform || navigator.platform || navigator.userAgent || '';
+  return /Mac|iPhone|iPad|iPod/i.test(platform);
+};
+
 export const AppShell: React.FC = () => {
+  const isMac = isApplePlatform();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const { shouldRender: shouldRenderMobileMenu, isExiting: isMobileMenuClosing } = useAnimatedPresence(
     mobileMenuOpen,
@@ -176,6 +183,8 @@ export const AppShell: React.FC = () => {
     window.addEventListener('mousemove', handleUserActivity, { passive: true });
     window.addEventListener('keydown', handleUserActivity, { passive: true });
     window.addEventListener('click', handleUserActivity, { passive: true });
+    window.addEventListener('touchstart', handleUserActivity, { passive: true });
+    window.addEventListener('pointerdown', handleUserActivity, { passive: true });
 
     const interval = setInterval(() => {
       checkAutoLock();
@@ -185,6 +194,8 @@ export const AppShell: React.FC = () => {
       window.removeEventListener('mousemove', handleUserActivity);
       window.removeEventListener('keydown', handleUserActivity);
       window.removeEventListener('click', handleUserActivity);
+      window.removeEventListener('touchstart', handleUserActivity);
+      window.removeEventListener('pointerdown', handleUserActivity);
       clearInterval(interval);
     };
   }, [recordActivity, checkAutoLock]);
@@ -293,7 +304,7 @@ export const AppShell: React.FC = () => {
   }
 
   return (
-    <div className="h-screen w-full bg-[#f8f9fc] dark:bg-[#070709] flex flex-col md:flex-row text-[#1d1d1f] dark:text-[#f5f5f7] font-sans antialiased relative overflow-hidden select-none">
+    <div className="h-screen h-[100dvh] w-full bg-[#f8f9fc] dark:bg-[#070709] flex flex-col md:flex-row text-[#1d1d1f] dark:text-[#f5f5f7] font-sans antialiased relative overflow-hidden select-none">
       {/* ─────────────────── Zero-GPU Ambient Canvas Mesh (hidden in Low-Power Mode) ─────────────────── */}
       {!lowPowerMode && <div className="ambient-canvas-mesh" />}
 
@@ -465,8 +476,8 @@ export const AppShell: React.FC = () => {
             <button
               onClick={() => setCommandPaletteOpen(true)}
               className="liquid-lens-pill group relative flex items-center justify-center sm:justify-start gap-2.5 w-9 h-9 sm:w-44 md:w-52 lg:w-64 sm:h-9 sm:pl-3 sm:pr-2.5 text-[#76767b] hover:text-[#1d1d1f] dark:hover:text-white text-[13px] active:scale-[0.98] cursor-pointer"
-              aria-label="Tìm kiếm nhanh (Ctrl+K)"
-              title="Tìm kiếm nhanh (Ctrl+K)"
+              aria-label={isMac ? 'Tìm kiếm nhanh (⌘K)' : 'Tìm kiếm nhanh (Ctrl+K)'}
+              title={isMac ? 'Tìm kiếm nhanh (⌘K)' : 'Tìm kiếm nhanh (Ctrl+K)'}
             >
               <div className="w-5 h-5 rounded-full bg-[#0088FF]/15 dark:bg-[#0091FF]/20 flex items-center justify-center text-[#0088FF] dark:text-[#0091FF] group-hover:scale-110 transition-transform shrink-0">
                 <SFMagnifyingglass size={13} />
@@ -475,7 +486,7 @@ export const AppShell: React.FC = () => {
                 Tìm nhanh link, CH...
               </span>
               <kbd className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-mono rounded-md bg-white/80 dark:bg-white/10 border border-black/10 dark:border-white/10 text-[#76767b] dark:text-[#a1a1a6] shadow-2xs group-hover:border-[#0088FF]/30 transition-colors">
-                Ctrl + K
+                {isMac ? '⌘ K' : 'Ctrl + K'}
               </kbd>
             </button>
 
@@ -509,7 +520,7 @@ export const AppShell: React.FC = () => {
             <button
               onClick={() => toggleNote()}
               className="liquid-lens-circle w-9 h-9 sm:w-10 sm:h-10 group relative"
-              title="Notes (Alt + N hoặc Ctrl + J)"
+              title={isMac ? 'Notes (⌥N hoặc ⌘J)' : 'Notes (Alt + N hoặc Ctrl + J)'}
               aria-label="Mở hoặc đóng Notes"
             >
               <SFSquareAndPencil size={16} className="text-amber-500 dark:text-amber-400 group-hover:scale-110 transition-transform duration-200" />
@@ -543,7 +554,7 @@ export const AppShell: React.FC = () => {
         </header>
 
         {/* Page Content Viewport */}
-        <main ref={mainRef} className="flex-1 p-4 sm:p-5 lg:p-6 pb-24 sm:pb-24 lg:pb-24 overflow-y-auto overflow-x-hidden scroll-smooth">
+        <main ref={mainRef} className="flex-1 p-4 sm:p-5 lg:p-6 pl-[max(1rem,env(safe-area-inset-left,0px))] pr-[max(1rem,env(safe-area-inset-right,0px))] pb-24 sm:pb-24 lg:pb-24 overflow-y-auto overflow-x-hidden overscroll-y-contain [-webkit-overflow-scrolling:touch] scroll-smooth">
           <div key={location.pathname} className="page-glide-enter">
             <ErrorBoundary key={location.pathname} compact fallbackTitle="Trang này gặp sự cố hiển thị">
               <Outlet />

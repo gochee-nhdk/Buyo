@@ -511,7 +511,7 @@ export const UnifiedWorkspacePage: React.FC = () => {
     <div className="w-full pb-[calc(env(safe-area-inset-bottom,0px)+5.5rem)]">
       {/* Top Bar: Sheet Tabs & Action Bar */}
       <div className="sticky-liquid-header -mx-4 sm:-mx-5 lg:-mx-6 px-4 sm:px-5 lg:px-6 pt-4 sm:pt-5 lg:pt-6 pb-3.5">
-        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
+        <div className="max-w-7xl mx-auto flex flex-col lg:flex-row lg:items-center justify-between gap-3 lg:gap-4">
           <div className="max-w-full overflow-x-auto pb-1 scrollbar-none flex-shrink-0">
             <SegmentedNavigation
               label="Danh mục bảng tính"

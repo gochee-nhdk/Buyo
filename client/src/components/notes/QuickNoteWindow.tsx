@@ -4311,7 +4311,7 @@ export const QuickNoteWindow: React.FC = () => {
           isMobileScreen
             ? "rounded-none border-0 max-w-none max-h-[100dvh] shadow-none pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)]"
             : cn(
-                "max-w-[calc(100vw-32px)] max-h-[calc(100vh-32px)]",
+                "max-w-[calc(100vw-32px)] max-h-[calc(100dvh-32px)]",
                 isCompactWindow
                   ? "rounded-[26px] border border-black/[0.08] dark:border-white/[0.15]"
                   : "rounded-tl-[26px] rounded-tr-none rounded-br-none rounded-bl-none border-t border-l border-r-0 border-b-0 border-black/[0.08] dark:border-white/[0.14]",
@@ -7540,7 +7540,7 @@ export const QuickNoteWindow: React.FC = () => {
                           imgEl.src = fallback.url;
                         }
                       }}
-                      className="block w-auto h-auto max-h-[calc(100vh-212px)] max-w-[90vw] object-contain select-none pointer-events-none"
+                      className="block w-auto h-auto max-h-[calc(100dvh-212px)] max-w-[90vw] object-contain select-none pointer-events-none"
                     />
                     <LiveTextOverlay
                       imageId={activeImg.id}
