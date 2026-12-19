@@ -985,14 +985,14 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                 'px-2.5 py-1 rounded-full font-semibold active:scale-95 transition-[transform,background-color,color,box-shadow] duration-150 ease-spring cursor-pointer flex items-center gap-1.5 whitespace-nowrap text-[12px]',
                 activeCategory === cat.id
                   ? 'bg-[#0071e3] text-white shadow-[0_2px_8px_rgba(0,113,227,0.32)]'
-                  : 'bg-black/[0.045] dark:bg-white/[0.06] text-[#555558] dark:text-[#a1a1a6] hover:bg-black/[0.08] dark:hover:bg-white/[0.12] hover:text-[#1d1d1f] dark:hover:text-white'
+                  : 'bg-black/[0.045] dark:bg-white/[0.07] text-[#555558] dark:text-[#d1d1d6] hover:bg-black/[0.08] dark:hover:bg-white/[0.13] hover:text-[#1d1d1f] dark:hover:text-white'
               )}
             >
               <span>{cat.label}</span>
               <span
                 className={cn(
                   'text-[10.5px] font-medium tabular-nums',
-                  activeCategory === cat.id ? 'text-white/85' : 'text-[#86868b] dark:text-[#76767b]'
+                  activeCategory === cat.id ? 'text-white/90' : 'text-[#86868b] dark:text-[#98989f]'
                 )}
               >
                 {cat.count}
@@ -1096,8 +1096,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                     className={cn(
                       'w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left active:scale-[0.99] transition-[transform,background-color] duration-150 ease-spring group cursor-pointer',
                       isSelected
-                        ? 'bg-[#0071e3]/10 dark:bg-[#0A84FF]/18'
-                        : 'hover:bg-black/[0.035] dark:hover:bg-white/[0.05]'
+                        ? 'bg-[#0071e3]/10 dark:bg-[#0A84FF]/26 dark:ring-1 dark:ring-[#64D2FF]/25'
+                        : 'hover:bg-black/[0.035] dark:hover:bg-white/[0.06]'
                     )}
                   >
                     {/* Category Icon */}
@@ -1121,18 +1121,26 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                           className={cn(
                             'truncate text-[13.5px]',
                             isSelected
-                              ? 'text-[#0066cc] dark:text-[#4da6ff] font-semibold'
+                              ? 'text-[#0066cc] dark:text-white font-semibold'
                               : 'text-[#1d1d1f] dark:text-white font-medium'
                           )}
                         />
                         {item.tag && (
-                          <span className="text-[10.5px] font-medium px-1.5 py-0.5 rounded-md bg-black/[0.045] dark:bg-white/[0.09] text-[#6e6e73] dark:text-[#a1a1a6] shrink-0">
+                          <span className={cn(
+                            'text-[10.5px] font-medium px-1.5 py-0.5 rounded-md shrink-0',
+                            isSelected
+                              ? 'bg-black/[0.06] dark:bg-white/15 text-[#555558] dark:text-white/90'
+                              : 'bg-black/[0.045] dark:bg-white/[0.09] text-[#6e6e73] dark:text-[#c7c7cc]'
+                          )}>
                             {item.tag}
                           </span>
                         )}
                       </div>
                       {item.sub && (
-                        <div className="text-[12px] truncate text-[#636366] dark:text-[#98989f] mt-0.5">
+                        <div className={cn(
+                          'text-[12px] truncate mt-0.5',
+                          isSelected ? 'text-[#555558] dark:text-[#e5e5ea]' : 'text-[#636366] dark:text-[#a1a1a6]'
+                        )}>
                           <HighlightedText text={item.sub} query={query} />
                         </div>
                       )}
@@ -1171,7 +1179,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
 
                     {/* Right Action Hint */}
                     {isSelected ? (
-                      <div className="flex items-center gap-1 px-2 py-0.5 rounded-md bg-black/[0.05] dark:bg-white/10 text-[11px] font-medium text-[#0066cc] dark:text-[#4da6ff] shrink-0">
+                      <div className="flex items-center gap-1 px-2 py-0.5 rounded-md bg-black/[0.06] dark:bg-white/16 text-[11px] font-semibold text-[#0066cc] dark:text-white shrink-0">
                         <span>Mở</span>
                         <SFReturn size={12} />
                       </div>

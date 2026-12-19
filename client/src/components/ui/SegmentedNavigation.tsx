@@ -91,7 +91,7 @@ export const SegmentedNavigation: React.FC<SegmentedNavigationProps> = ({
               'group touch-manipulation transform-gpu relative z-10 inline-flex h-[30px] min-w-0 sm:min-w-[100px] items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap rounded-full px-2.5 sm:px-3.5 text-[12px] sm:text-[13px] leading-none select-none cursor-pointer active:scale-[0.95] active:duration-120 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0088FF]/50 dark:focus-visible:ring-[#0091FF]/60 focus-visible:shadow-[0_0_10px_rgba(0,136,255,0.3)] transition-[color,background-color,transform] duration-180 ease-spring',
               isActive
                 ? 'font-semibold text-[#0071e3] dark:text-white'
-                : 'font-medium text-[#6e6e73] hover:text-[#1d1d1f] hover:bg-black/[0.04] dark:text-[#a1a1a6] dark:hover:text-white dark:hover:bg-white/[0.06]'
+                : 'font-medium text-[#6e6e73] hover:text-[#1d1d1f] hover:bg-black/[0.04] dark:text-[#b8b8be] dark:hover:text-white dark:hover:bg-white/[0.06]'
             )}
           >
             <span

@@ -189,13 +189,13 @@ export const TodayFocusStrip: React.FC = React.memo(
         {/* Single Compact Header + Inline Quick-Add To-do Row */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5">
           <div className="flex items-center gap-2 min-w-0 flex-wrap">
-            <span className="w-6 h-6 rounded-full bg-[#0071e3]/12 dark:bg-[#2997ff]/18 text-[#0066cc] dark:text-[#2997ff] flex items-center justify-center shrink-0">
+            <span className="w-6 h-6 rounded-full bg-[#0071e3]/12 dark:bg-[#0A84FF]/22 text-[#0066cc] dark:text-[#70D7FF] flex items-center justify-center shrink-0">
               <SFSparkles size={12.5} />
             </span>
             <span className="text-[12.5px] font-semibold text-[#1d1d1f] dark:text-white tracking-tight">
               Việc hôm nay
             </span>
-            <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-black/[0.04] dark:bg-white/[0.07] text-[#6e6e73] dark:text-[#a1a1a6]">
+            <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-black/[0.04] dark:bg-white/[0.08] text-[#6e6e73] dark:text-[#c7c7cc]">
               {todayLabel}
             </span>
 
@@ -203,7 +203,7 @@ export const TodayFocusStrip: React.FC = React.memo(
             <button
               type="button"
               onClick={handleOpenTodos}
-              className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11.5px] font-medium bg-[#0071e3]/10 dark:bg-[#2997ff]/15 text-[#0066cc] dark:text-[#2997ff] hover:bg-[#0071e3]/18 active:scale-95 transition-[transform,background-color] duration-150 ease-spring cursor-pointer"
+              className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11.5px] font-medium bg-[#0071e3]/10 dark:bg-[#0A84FF]/22 border border-transparent dark:border-[#64D2FF]/25 text-[#0066cc] dark:text-[#70D7FF] hover:bg-[#0071e3]/18 dark:hover:bg-[#0A84FF]/30 active:scale-95 transition-[transform,background-color] duration-150 ease-spring cursor-pointer"
               title="Mở danh sách To-do trong Ghi chú nhanh"
             >
               <SFChecklist size={11.5} />
@@ -237,7 +237,7 @@ export const TodayFocusStrip: React.FC = React.memo(
                 onChange={(e) => setQuickTaskText(e.target.value)}
                 placeholder="Thêm nhanh việc cần làm... (Enter)"
                 aria-label="Thêm nhanh việc cần làm"
-                className="flex-1 min-w-0 bg-transparent border-0 outline-none focus:ring-0 p-0 text-[12.5px] leading-none text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#86868b]"
+                className="flex-1 min-w-0 bg-transparent border-0 !outline-none focus:!outline-none focus-visible:!outline-none focus:ring-0 p-0 text-[12.5px] leading-none text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#86868b] dark:placeholder:text-[#98989f]"
               />
               <button
                 type="submit"

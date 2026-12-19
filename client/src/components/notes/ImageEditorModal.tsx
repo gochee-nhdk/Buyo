@@ -3183,7 +3183,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                           fontDropdownPresence.isExiting ? "apple-popover-close-bl" : "apple-popover-bl"
                         )}
                       >
-                        <div className="max-h-[272px] overflow-y-auto overscroll-contain space-y-0.5 pr-0.5 [scrollbar-width:thin] [&::-webkit-scrollbar]:w-1 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-white/20">
+                        <div className="max-h-[272px] overflow-y-auto overscroll-contain space-y-0.5 scrollbar-none">
                           {FONT_FAMILIES.map((f) => {
                             const isSelected = selectedFontFamily === f.value;
                             return (

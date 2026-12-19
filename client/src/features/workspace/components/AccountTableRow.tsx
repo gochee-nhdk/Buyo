@@ -115,16 +115,16 @@ export const AccountTableRow = React.memo<AccountTableRowProps>(({
         <button
           type="button"
           onClick={() => onCopy(item.username, 'tài khoản', `user-${item.id}`)}
-          className="inline-flex items-center gap-1.5 px-2 py-1 -ml-2 rounded-lg bg-transparent hover:bg-[#0066cc]/[0.08] dark:hover:bg-[#2997ff]/15 font-mono text-[13px] font-[450] text-[#1d1d1f] dark:text-[#f5f5f7] hover:text-[#0066cc] dark:hover:text-[#2997ff] transition-[transform,opacity,background-color,border-color,color,box-shadow] duration-150 active:scale-[0.97] active:bg-[#0066cc]/[0.15] dark:active:bg-[#2997ff]/25 cursor-pointer group/user max-w-full touch-manipulation"
+          className="inline-flex items-center gap-1.5 px-2 py-1 -ml-2 rounded-lg bg-transparent hover:bg-[#0066cc]/[0.08] dark:hover:bg-[#0A84FF]/22 font-mono text-[13px] font-[450] text-[#1d1d1f] dark:text-[#f5f5f7] hover:text-[#0066cc] dark:hover:text-[#70D7FF] transition-[transform,opacity,background-color,border-color,color,box-shadow] duration-150 active:scale-[0.97] active:bg-[#0066cc]/[0.15] dark:active:bg-[#0A84FF]/30 cursor-pointer group/user max-w-full touch-manipulation"
           title={`Bấm để sao chép Tên Đăng Nhập: ${item.username}`}
         >
           <span className="truncate max-w-[150px]">
             {item.username}
           </span>
           {copiedKey === `user-${item.id}` ? (
-            <SFCheckmark size={13} className="text-[#34c759] shrink-0" />
+            <SFCheckmark size={13} className="text-[#34c759] dark:text-[#5DE47A] shrink-0" />
           ) : (
-            <SFSquareOnSquare size={13} className="text-[#86868b] opacity-0 group-hover/user:opacity-100 group-hover/user:text-[#0066cc] dark:group-hover/user:text-[#2997ff] transition-opacity duration-150 shrink-0" />
+            <SFSquareOnSquare size={13} className="text-[#86868b] opacity-0 group-hover/user:opacity-100 group-hover/user:text-[#0066cc] dark:group-hover/user:text-[#70D7FF] transition-opacity duration-150 shrink-0" />
           )}
         </button>
       </td>
@@ -135,16 +135,16 @@ export const AccountTableRow = React.memo<AccountTableRowProps>(({
           <button
             type="button"
             onClick={() => onCopy(item.password || '', 'mật khẩu', `pass-${item.id}`)}
-            className="inline-flex items-center gap-1.5 px-2 py-1 -ml-2 rounded-lg bg-transparent hover:bg-[#0066cc]/[0.08] dark:hover:bg-[#2997ff]/15 font-mono text-[13px] font-[450] text-[#1d1d1f] dark:text-[#f5f5f7] hover:text-[#0066cc] dark:hover:text-[#2997ff] transition-[transform,opacity,background-color,border-color,color,box-shadow] duration-150 active:scale-[0.97] active:bg-[#0066cc]/[0.15] dark:active:bg-[#2997ff]/25 cursor-pointer group/pass select-none touch-manipulation"
+            className="inline-flex items-center gap-1.5 px-2 py-1 -ml-2 rounded-lg bg-transparent hover:bg-[#0066cc]/[0.08] dark:hover:bg-[#0A84FF]/22 font-mono text-[13px] font-[450] text-[#1d1d1f] dark:text-[#f5f5f7] hover:text-[#0066cc] dark:hover:text-[#70D7FF] transition-[transform,opacity,background-color,border-color,color,box-shadow] duration-150 active:scale-[0.97] active:bg-[#0066cc]/[0.15] dark:active:bg-[#0A84FF]/30 cursor-pointer group/pass select-none touch-manipulation"
             title="Bấm để sao chép Mật Khẩu"
           >
             <span className="truncate max-w-[130px] tracking-wide">
               {showPassword ? item.password : '••••••••'}
             </span>
             {copiedKey === `pass-${item.id}` ? (
-              <SFCheckmark size={13} className="text-[#34c759] shrink-0" />
+              <SFCheckmark size={13} className="text-[#34c759] dark:text-[#5DE47A] shrink-0" />
             ) : (
-              <SFSquareOnSquare size={13} className="text-[#86868b] opacity-0 group-hover/pass:opacity-100 group-hover/pass:text-[#0066cc] dark:group-hover/pass:text-[#2997ff] transition-opacity duration-150 shrink-0" />
+              <SFSquareOnSquare size={13} className="text-[#86868b] opacity-0 group-hover/pass:opacity-100 group-hover/pass:text-[#0066cc] dark:group-hover/pass:text-[#70D7FF] transition-opacity duration-150 shrink-0" />
             )}
           </button>
           <button

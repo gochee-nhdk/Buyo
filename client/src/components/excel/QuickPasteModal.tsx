@@ -397,7 +397,7 @@ export const QuickPasteModal: React.FC<QuickPasteModalProps> = ({
               type="button"
               disabled={scanningImage}
               onClick={() => imageInputRef.current?.click()}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[12px] font-semibold bg-amber-500/12 dark:bg-amber-400/15 hover:bg-amber-500/20 text-amber-700 dark:text-amber-300 active:scale-95 transition-[transform,background-color] duration-150 ease-spring cursor-pointer touch-manipulation disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[12px] font-semibold bg-amber-500/12 dark:bg-amber-400/18 border border-amber-500/20 dark:border-amber-300/28 hover:bg-amber-500/20 dark:hover:bg-amber-400/26 text-amber-700 dark:text-amber-200 active:scale-95 transition-[transform,background-color,border-color] duration-150 ease-spring cursor-pointer touch-manipulation disabled:opacity-50"
               title="Chọn ảnh hoặc bấm Ctrl+V ảnh vào ô bên dưới để quét chữ tự động"
             >
               {scanningImage ? (
@@ -411,7 +411,7 @@ export const QuickPasteModal: React.FC<QuickPasteModalProps> = ({
             <button
               type="button"
               onClick={handlePasteFromClipboard}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[12px] font-semibold bg-[#0071e3]/10 dark:bg-[#2997ff]/15 hover:bg-[#0071e3]/18 text-[#0066cc] dark:text-[#2997ff] active:scale-95 transition-[transform,background-color] duration-150 ease-spring cursor-pointer touch-manipulation"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[12px] font-semibold bg-[#0071e3]/10 dark:bg-[#0A84FF]/22 border border-[#0071e3]/20 dark:border-[#64D2FF]/32 hover:bg-[#0071e3]/18 dark:hover:bg-[#0A84FF]/30 text-[#0066cc] dark:text-[#70D7FF] active:scale-95 transition-[transform,background-color,border-color] duration-150 ease-spring cursor-pointer touch-manipulation"
             >
               <SFDocumentOnClipboard size={13} />
               <span>Dán Clipboard</span>

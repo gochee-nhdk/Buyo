@@ -385,12 +385,12 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
               <div className="text-[22px] font-semibold tracking-tight text-amber-600 dark:text-amber-400">{counts.notes}</div>
               <div className="text-[11.5px] text-[#86868b] dark:text-[#a1a1a6] font-medium mt-0.5">Ghi chú</div>
             </div>
-            <div className="p-3.5 rounded-[16px] bg-[#f5f5f7]/60 dark:bg-white/5 border border-white/60 dark:border-white/5 shadow-xs">
-              <div className="text-[22px] font-semibold tracking-tight text-blue-600 dark:text-blue-400">{counts.todos}</div>
-              <div className="text-[11.5px] text-[#86868b] dark:text-[#a1a1a6] font-medium mt-0.5">Việc cần làm</div>
+            <div className="p-3.5 rounded-[16px] bg-[#f5f5f7]/60 dark:bg-white/5 border border-white/60 dark:border-white/8 shadow-xs">
+              <div className="text-[22px] font-semibold tracking-tight text-blue-600 dark:text-[#70D7FF]">{counts.todos}</div>
+              <div className="text-[11.5px] text-[#86868b] dark:text-[#b4b4ba] font-medium mt-0.5">Việc cần làm</div>
             </div>
-            <div className="p-3.5 rounded-[16px] bg-[#f5f5f7]/60 dark:bg-white/5 border border-white/60 dark:border-white/5 shadow-xs">
-              <div className="text-[22px] font-semibold tracking-tight text-[#0071e3] dark:text-[#2997ff]">
+            <div className="p-3.5 rounded-[16px] bg-[#f5f5f7]/60 dark:bg-white/5 border border-white/60 dark:border-white/8 shadow-xs">
+              <div className="text-[22px] font-semibold tracking-tight text-[#0071e3] dark:text-[#70D7FF]">
                 {formatBytes(storageBytes)}
               </div>
               <div className="text-[11.5px] text-[#86868b] dark:text-[#a1a1a6] font-medium mt-0.5">
@@ -632,10 +632,10 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
                   onClick={() => setImportConflictStrategy(value)}
                   title={desc}
                   className={[
-                    'px-3 py-1.5 rounded-full text-[12px] font-medium border transition-[transform,background-color,border-color,color] duration-180 ease-spring active:scale-95 touch-manipulation cursor-pointer',
+                    'px-3 py-1.5 rounded-full text-[12px] font-semibold border transition-[transform,background-color,border-color,color] duration-180 ease-spring active:scale-95 touch-manipulation cursor-pointer',
                     importConflictStrategy === value
-                      ? 'bg-[#0071e3]/15 border-[#0071e3]/40 text-[#0071e3] dark:text-[#2997ff]'
-                      : 'bg-black/[0.04] dark:bg-white/[0.06] border-transparent text-[#555558] dark:text-[#a1a1a6] hover:bg-black/[0.08] dark:hover:bg-white/10',
+                      ? 'bg-[#0071e3]/15 dark:bg-[#0A84FF]/24 border-[#0071e3]/40 dark:border-[#64D2FF]/45 text-[#0071e3] dark:text-white'
+                      : 'bg-black/[0.04] dark:bg-white/[0.07] border-transparent text-[#555558] dark:text-[#c7c7cc] hover:bg-black/[0.08] dark:hover:bg-white/12',
                   ].join(' ')}
                 >
                   {label}

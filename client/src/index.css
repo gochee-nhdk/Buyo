@@ -478,13 +478,28 @@
     color: #f5f5f7;
   }
 
+  html.dark {
+    color-scheme: dark;
+  }
+
   /* Clean Apple Minimalist Checkboxes & Radios - Zero harsh browser focus rings / halos */
   input[type="checkbox"],
   input[type="radio"] {
     outline: none;
     outline-offset: 0;
     box-shadow: none;
+    accent-color: #0071e3;
     -webkit-tap-highlight-color: transparent;
+  }
+  .dark input[type="checkbox"],
+  .dark input[type="radio"] {
+    accent-color: #0A84FF;
+    color-scheme: dark;
+  }
+  .dark input::placeholder,
+  .dark textarea::placeholder {
+    color: #8e8e98;
+    opacity: 1;
   }
   input[type="checkbox"]:focus,
   input[type="checkbox"]:focus-visible,
@@ -1927,9 +1942,11 @@ tbody td {
 .dark .hover\:bg-black\/\[0\.04\]:hover { background-color: rgba(255, 255, 255, 0.08); }
 .dark .hover\:bg-black\/\[0\.08\]:hover { background-color: rgba(255, 255, 255, 0.12); }
 
-/* Dark mode: focus rings use accent blue */
-.dark *:focus-visible {
-  outline-color: #2997ff;
+/* Dark mode: focus rings use bright Apple accent blue on interactive controls only (never override outline-none inputs) */
+.dark button:focus-visible,
+.dark a:focus-visible,
+.dark [role="button"]:focus-visible {
+  outline-color: #5AC8FA;
 }
 
 /* ==========================================================================
@@ -2784,9 +2801,9 @@ tbody td {
 }
 
 .dark .apple-badge-success {
-  background: rgba(48, 209, 88, 0.15);
-  color: #30d158;
-  border-color: rgba(48, 209, 88, 0.28);
+  background: rgba(48, 209, 88, 0.18);
+  color: #5DE47A;
+  border-color: rgba(93, 228, 122, 0.34);
 }
 
 .apple-badge-info {
@@ -2796,8 +2813,8 @@ tbody td {
 }
 
 .dark .apple-badge-info {
-  background: rgba(56, 152, 255, 0.15);
-  color: #3898ff;
+  background: rgba(10, 132, 255, 0.22);
+  color: #70D7FF;
   border-color: rgba(56, 152, 255, 0.26);
 }
 
