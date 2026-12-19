@@ -96,7 +96,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         {hasSpecularSheen && (
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 rounded-[inherit] bg-gradient-to-b from-white/25 via-white/[0.04] to-transparent opacity-0 transition-opacity duration-180 ease-spring group-hover:opacity-100 group-active:opacity-0 group-disabled:opacity-0"
+            className="pointer-events-none absolute inset-0 rounded-[inherit] bg-gradient-to-b from-white/12 via-white/[0.02] to-transparent opacity-0 transition-opacity duration-160 ease-spring group-hover:opacity-100 group-active:opacity-0 group-disabled:opacity-0"
           />
         )}
         <span className={cn('relative z-10 inline-flex items-center justify-center', contentGaps[size])}>
