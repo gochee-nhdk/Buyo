@@ -7689,7 +7689,7 @@ export const QuickNoteWindow: React.FC = () => {
                                 className="inline-flex items-center h-8 rounded-full bg-white/[0.08] border border-white/[0.10] shrink-0 overflow-hidden"
                               >
                                 <a
-                                  href={`mailto:${chip.value}`}
+                                  href={`mailto:${encodeURIComponent(chip.value.trim())}`}
                                   className="h-full pl-2.5 pr-2 inline-flex items-center gap-1.5 text-[12px] font-medium text-white/92 hover:bg-white/[0.09] active:scale-[0.98] transition-[transform,background-color] duration-150 ease-spring"
                                   title={`Gửi email tới ${chip.value}`}
                                 >
@@ -7716,7 +7716,7 @@ export const QuickNoteWindow: React.FC = () => {
                                 className="inline-flex items-center h-8 rounded-full bg-white/[0.08] border border-white/[0.10] shrink-0 overflow-hidden"
                               >
                                 <a
-                                  href={`tel:${chip.value}`}
+                                  href={`tel:${chip.value.replace(/[^\d+*#]/g, '')}`}
                                   className="h-full pl-2.5 pr-2 inline-flex items-center gap-1.5 text-[12px] font-medium tabular-nums text-white/92 hover:bg-white/[0.09] active:scale-[0.98] transition-[transform,background-color] duration-150 ease-spring"
                                   title={`Gọi ${chip.label}`}
                                 >

@@ -1822,21 +1822,38 @@ tbody td {
   transform: scale3d(0.95, 0.95, 1);
 }
 
-/* 03 - Bordered Destructive */
+/* 03 - Bordered Destructive (Apple Liquid Glass Destructive Pill) */
 .macos-btn-bordered-destructive {
-  background: rgba(255, 56, 60, 0.08);
-  color: var(--macos-red);
-  border: 1px solid rgba(255, 56, 60, 0.3);
+  background: rgba(255, 59, 48, 0.08);
+  color: #D70015;
+  border: 1px solid rgba(255, 59, 48, 0.24);
   border-radius: 9999px;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 1px 2px rgba(255, 59, 48, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.65);
   transition: transform var(--motion-duration-hover) var(--motion-ease-spring),
               background-color var(--motion-duration-hover) var(--motion-ease-spring),
-              border-color var(--motion-duration-hover) var(--motion-ease-spring);
+              border-color var(--motion-duration-hover) var(--motion-ease-spring),
+              box-shadow var(--motion-duration-hover) var(--motion-ease-spring);
 }
 .macos-btn-bordered-destructive:hover {
-  background: rgba(255, 56, 60, 0.15);
+  background: rgba(255, 59, 48, 0.14);
+  border-color: rgba(255, 59, 48, 0.38);
+  box-shadow: 0 3px 10px rgba(255, 59, 48, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.8);
 }
 .macos-btn-bordered-destructive:active {
   transform: scale3d(0.95, 0.95, 1);
+}
+.dark .macos-btn-bordered-destructive {
+  background: rgba(255, 69, 58, 0.15);
+  color: #FF6961;
+  border-color: rgba(255, 69, 58, 0.34);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+.dark .macos-btn-bordered-destructive:hover {
+  background: rgba(255, 69, 58, 0.24);
+  border-color: rgba(255, 69, 58, 0.48);
+  box-shadow: 0 4px 12px rgba(255, 69, 58, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.14);
 }
 
 /* ==========================================================================

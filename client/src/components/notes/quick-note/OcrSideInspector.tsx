@@ -355,7 +355,7 @@ export const OcrSideInspector: React.FC<OcrSideInspectorProps> = React.memo(
                             </div>
                             <div className="flex items-center gap-1 shrink-0">
                               <a
-                                href={`mailto:${chip.value}`}
+                                href={`mailto:${encodeURIComponent(chip.value.trim())}`}
                                 className="h-7 px-2.5 rounded-full bg-white/[0.08] hover:bg-white/16 border border-white/10 text-white/90 text-[11px] font-semibold inline-flex items-center active:scale-95 transition-[transform,opacity,background-color,border-color,color,box-shadow] duration-180 ease-spring"
                                 title={`Gửi email tới ${chip.value}`}
                               >
@@ -447,7 +447,7 @@ export const OcrSideInspector: React.FC<OcrSideInspectorProps> = React.memo(
                                 </button>
                               )}
                               <a
-                                href={`tel:${chip.value}`}
+                                href={`tel:${chip.value.replace(/[^\d+*#]/g, '')}`}
                                 className="h-7 px-2.5 rounded-full bg-white/[0.08] hover:bg-white/16 border border-white/10 text-white/90 text-[11px] font-semibold inline-flex items-center active:scale-95 transition-[transform,opacity,background-color,border-color,color,box-shadow] duration-180 ease-spring"
                                 title={`Gọi ${chip.label}`}
                               >

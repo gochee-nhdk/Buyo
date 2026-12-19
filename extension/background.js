@@ -97,12 +97,17 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
         return;
       }
       chrome.storage.local.get(['fm_workspace_origin'], (res) => {
-        const origin =
-          typeof res.fm_workspace_origin === 'string' && res.fm_workspace_origin
-            ? res.fm_workspace_origin
+        const rawOrigin =
+          typeof res.fm_workspace_origin === 'string'
+            ? res.fm_workspace_origin.trim().replace(/\/+$/, '')
             : '';
-        if (origin) {
-          chrome.tabs.create({ url: `${origin}/?tab=suppliers` });
+        const allowedOrigins = new Set([
+          'https://fm-workspace.vercel.app',
+          'http://localhost:5173',
+        ]);
+        const safeOrigin = allowedOrigins.has(rawOrigin) ? rawOrigin : '';
+        if (safeOrigin) {
+          chrome.tabs.create({ url: `${safeOrigin}/?tab=accounts` });
           sendResponse({ ok: true, opened: true });
         } else {
           sendResponse({ ok: false, error: 'NO_FM_ORIGIN' });

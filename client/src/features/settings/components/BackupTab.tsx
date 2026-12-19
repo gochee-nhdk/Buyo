@@ -475,10 +475,10 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
                 </Button>
                 <Button
                   type="button"
-                  variant="ghost"
+                  variant="macosBorderedDestructive"
                   onClick={handleDisconnectLocalFolder}
                   disabled={isSyncingFolder}
-                  className="rounded-full text-rose-600 dark:text-rose-400"
+                  className="rounded-full font-semibold"
                 >
                   <SFTrash size={14} className="mr-1.5" />
                   Ngắt kết nối
