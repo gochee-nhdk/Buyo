@@ -475,7 +475,7 @@ export const AppShell: React.FC = () => {
             {/* Global Search Capsule (Spotlight pill - Icon on mobile, capsule on desktop) */}
             <button
               onClick={() => setCommandPaletteOpen(true)}
-              className="liquid-lens-pill group relative flex items-center justify-center sm:justify-start gap-2.5 w-9 h-9 sm:w-44 md:w-52 lg:w-64 sm:h-9 sm:pl-3 sm:pr-2.5 text-[#76767b] hover:text-[#1d1d1f] dark:hover:text-white text-[13px] active:scale-[0.98] cursor-pointer"
+              className="liquid-lens-pill group relative flex items-center justify-center sm:justify-start gap-2.5 w-9 h-9 sm:w-44 md:w-52 lg:w-64 sm:h-9 sm:pl-3 sm:pr-2.5 text-[#76767b] hover:text-[#1d1d1f] dark:hover:text-white text-[13px] transform-gpu transition-[transform,box-shadow,background-color,color] duration-140 ease-spring active:duration-75 hover:scale-[1.015] active:scale-[0.96] cursor-pointer"
               aria-label={isMac ? 'Tìm kiếm nhanh (⌘K)' : 'Tìm kiếm nhanh (Ctrl+K)'}
               title={isMac ? 'Tìm kiếm nhanh (⌘K)' : 'Tìm kiếm nhanh (Ctrl+K)'}
             >

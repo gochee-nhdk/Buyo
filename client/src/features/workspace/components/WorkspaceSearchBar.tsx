@@ -97,7 +97,7 @@ export const WorkspaceSearchBar: React.FC<WorkspaceSearchBarProps> = React.memo(
 
 
     return (
-      <div className="relative z-40 glass-material rounded-[20px] p-3 sm:p-3.5 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 sm:gap-3 shadow-xs">
+      <div className="relative z-[25] glass-material rounded-[20px] p-3 sm:p-3.5 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 sm:gap-3 shadow-xs">
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-1 min-w-0">
           <div className="relative w-full sm:w-80 md:w-96 shrink-0 group">
             <SFMagnifyingglass
@@ -158,10 +158,10 @@ export const WorkspaceSearchBar: React.FC<WorkspaceSearchBarProps> = React.memo(
                   aria-expanded={categoryDropdownOpen}
                   aria-haspopup="listbox"
                   onClick={() => setCategoryDropdownOpen((prev) => !prev)}
-                  className={`h-9 flex items-center gap-2 px-3.5 rounded-full text-[12.5px] font-medium transition-[transform,opacity,background-color,border-color,color,box-shadow] duration-180 ease-spring cursor-pointer select-none border active:scale-95 touch-manipulation ${
+                  className={`h-9 flex items-center gap-2 px-3.5 rounded-full text-[12.5px] font-medium transform-gpu transition-[transform,opacity,background-color,border-color,color,box-shadow] duration-140 ease-spring active:duration-75 hover:scale-[1.015] active:scale-[0.96] cursor-pointer select-none touch-manipulation ${
                     selectedCategory !== 'ALL'
-                      ? 'bg-[#0066cc]/10 dark:bg-[#2997ff]/15 text-[#0066cc] dark:text-[#2997ff] border-[#0066cc]/35 shadow-[0_2px_10px_rgba(0,102,204,0.2)] font-semibold'
-                      : 'bg-white/80 dark:bg-white/[0.08] hover:bg-white dark:hover:bg-white/[0.14] text-[#1d1d1f] dark:text-[#f5f5f7] border-black/[0.08] dark:border-white/[0.12] shadow-2xs'
+                      ? 'fm-tinted-pill-surface font-semibold'
+                      : 'liquid-lens-pill text-[#1d1d1f] dark:text-[#f5f5f7]'
                   }`}
                 >
                   <SFLine3HorizontalDecreaseCircle
@@ -251,10 +251,10 @@ export const WorkspaceSearchBar: React.FC<WorkspaceSearchBarProps> = React.memo(
                 aria-expanded={storeTypeDropdownOpen}
                 aria-haspopup="listbox"
                 onClick={() => setStoreTypeDropdownOpen((prev) => !prev)}
-                className={`h-9 flex items-center gap-2 px-3.5 rounded-full text-[12.5px] font-medium transition-[transform,opacity,background-color,border-color,color,box-shadow] duration-180 ease-spring cursor-pointer select-none border active:scale-95 touch-manipulation ${
+                className={`h-9 flex items-center gap-2 px-3.5 rounded-full text-[12.5px] font-medium transform-gpu transition-[transform,opacity,background-color,border-color,color,box-shadow] duration-140 ease-spring active:duration-75 hover:scale-[1.015] active:scale-[0.96] cursor-pointer select-none touch-manipulation ${
                   selectedStoreType !== 'ALL'
-                    ? 'bg-[#0066cc]/10 dark:bg-[#2997ff]/15 text-[#0066cc] dark:text-[#2997ff] border-[#0066cc]/35 shadow-[0_2px_10px_rgba(0,102,204,0.2)] font-semibold'
-                    : 'bg-white/80 dark:bg-white/[0.08] hover:bg-white dark:hover:bg-white/[0.14] text-[#1d1d1f] dark:text-[#f5f5f7] border-black/[0.08] dark:border-white/[0.12] shadow-2xs'
+                    ? 'fm-tinted-pill-surface font-semibold'
+                    : 'liquid-lens-pill text-[#1d1d1f] dark:text-[#f5f5f7]'
                 }`}
               >
                 <SFLine3HorizontalDecreaseCircle

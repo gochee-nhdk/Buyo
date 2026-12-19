@@ -204,6 +204,22 @@ assert.strictEqual(
   0,
   `Disallowed heavy backdrop-blur-3xl/[36px] found in: ${heavyBlurFiles.join(', ')}`
 );
+
+// 8. Layer-Stacking & Unified Button Anti-Regression Guards
+const stickyZMatch = stickyHeaderMatch![0].match(/z-index\s*:\s*(\d+)/);
+assert.ok(
+  stickyZMatch && Number(stickyZMatch[1]) >= 40,
+  '.sticky-liquid-header must keep z-index >= 40 so scrolled search bars never overlap it'
+);
+const workspaceSearchBarTsx = fs.readFileSync(
+  path.resolve(__dirname, '../features/workspace/components/WorkspaceSearchBar.tsx'),
+  'utf8'
+);
+assert.ok(
+  !/className="relative\s+z-(?:40|50)/.test(workspaceSearchBarTsx),
+  'WorkspaceSearchBar root container must stay below .sticky-liquid-header (z-index < 40)'
+);
 console.log('[PASS] 7. 120fps Compositor, Zero-Delay Click & Anti-Lag Regression Guards passed');
+console.log('[PASS] 8. Sticky Header Layer-Stacking Anti-Regression Guard passed');
 
 console.log('=== ALL WCAG REDUCED-MOTION, LOW-POWER & ANTI-LAG PERFORMANCE TESTS PASSED ===');

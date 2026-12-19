@@ -39,33 +39,33 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     ref
   ) => {
     const baseStyles =
-      'group touch-manipulation transform-gpu inline-flex items-center justify-center font-medium transition-[transform,box-shadow,background-color,border-color,opacity] duration-140 ease-spring active:duration-75 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0088FF]/50 dark:focus-visible:ring-[#0091FF]/60 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#1c1c21] focus-visible:shadow-[0_0_12px_rgba(0,136,255,0.35)] disabled:opacity-40 disabled:cursor-not-allowed select-none hover:scale-[1.015] active:scale-[0.96] disabled:hover:scale-100 disabled:active:scale-100 disabled:hover:brightness-100 tracking-tight relative overflow-hidden shrink-0 font-sans cursor-pointer';
+      'group touch-manipulation transform-gpu inline-flex items-center justify-center font-medium transition-[transform,box-shadow,background-color,border-color,opacity,filter] duration-140 ease-spring active:duration-75 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0088FF]/50 dark:focus-visible:ring-[#0091FF]/60 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#1c1c21] focus-visible:shadow-[0_0_12px_rgba(0,136,255,0.35)] disabled:opacity-40 disabled:cursor-not-allowed select-none hover:scale-[1.015] active:scale-[0.96] disabled:hover:scale-100 disabled:active:scale-100 disabled:hover:brightness-100 tracking-tight relative overflow-hidden shrink-0 font-sans cursor-pointer';
 
     const variants = {
       primary:
-        'fm-primary-pill-surface text-white hover:brightness-[1.04] rounded-full shadow-[0_2px_8px_rgba(0,136,255,0.28),inset_0_1px_0_rgba(255,255,255,0.45)] hover:shadow-[0_5px_16px_rgba(0,136,255,0.38),inset_0_1px_0_rgba(255,255,255,0.65)]',
+        'fm-primary-pill-surface text-white rounded-full font-semibold',
       secondary:
-        'bg-white/90 dark:bg-[#272729]/90 backdrop-blur-md text-[#1d1d1f] dark:text-white hover:bg-white dark:hover:bg-[#303036] border border-black/10 dark:border-white/12 rounded-full shadow-[0_1px_2px_rgba(0,0,0,0.05),inset_0_1px_0_rgba(255,255,255,0.8)] dark:shadow-[0_1px_2px_rgba(0,0,0,0.25),inset_0_1px_0_rgba(255,255,255,0.1)] hover:shadow-[0_3px_10px_rgba(0,0,0,0.08),inset_0_1px_0_rgba(255,255,255,0.95)] dark:hover:shadow-[0_3px_10px_rgba(0,0,0,0.35),inset_0_1px_0_rgba(255,255,255,0.16)]',
+        'liquid-lens-pill text-[#1d1d1f] dark:text-white rounded-full',
       outline:
-        'border border-[#0088FF]/40 dark:border-[#0091FF]/40 bg-transparent text-[#0088FF] dark:text-[#0091FF] hover:bg-[#0088FF]/10 dark:hover:bg-[#0091FF]/15 hover:border-[#0088FF] dark:hover:border-[#0091FF] hover:shadow-[0_2px_10px_rgba(0,136,255,0.16)] rounded-full',
+        'fm-tinted-pill-surface rounded-full font-medium',
       ghost:
         'bg-transparent text-[#1d1d1f] dark:text-[#cccccc] hover:bg-black/[0.06] dark:hover:bg-white/[0.1] active:bg-black/[0.09] dark:active:bg-white/[0.14] rounded-full',
       danger:
-        'bg-[#FF383C] dark:bg-[#FF4245] text-white hover:brightness-[1.05] rounded-full border border-white/25 shadow-[0_2px_8px_rgba(255,56,60,0.28),inset_0_1px_0_rgba(255,255,255,0.4)] hover:shadow-[0_5px_16px_rgba(255,56,60,0.38),inset_0_1px_0_rgba(255,255,255,0.55)]',
+        'fm-danger-pill-surface text-white rounded-full font-semibold',
       success:
-        'bg-[#34C759] dark:bg-[#30D158] text-white hover:brightness-[1.05] rounded-full border border-white/25 shadow-[0_2px_8px_rgba(52,199,89,0.28),inset_0_1px_0_rgba(255,255,255,0.4)] hover:shadow-[0_5px_16px_rgba(52,199,89,0.38),inset_0_1px_0_rgba(255,255,255,0.55)]',
+        'fm-success-pill-surface text-white rounded-full font-semibold',
       glass:
-        'glass-btn rounded-full shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]',
+        'liquid-lens-pill text-[#1d1d1f] dark:text-white rounded-full',
       glassProminent:
-        'glass-btn-prominent rounded-full shadow-[0_3px_10px_rgba(0,113,227,0.28),inset_0_1px_0_rgba(255,255,255,0.48)] hover:shadow-[0_6px_18px_rgba(0,113,227,0.38),inset_0_1px_0_rgba(255,255,255,0.65)]',
+        'fm-primary-pill-surface text-white rounded-full font-semibold',
       liquiGlass:
-        'liquid-lens-pill text-[#1d1d1f] dark:text-white hover:scale-[1.025] border border-white/60 dark:border-white/15',
-      // macOS 27 Official Layer Styles
-      macosProminent: 'macos-btn-prominent',
-      macosBordered: 'macos-btn-bordered',
-      macosBorderedTinted: 'macos-btn-bordered-tinted',
-      macosBorderedDestructive: 'macos-btn-bordered-destructive',
-      macosProminentDestructive: 'macos-btn-prominent-destructive',
+        'liquid-lens-pill text-[#1d1d1f] dark:text-white rounded-full',
+      // macOS 27 Official Layer Styles (Unified on Apple Liquid Lens 3D Pill)
+      macosProminent: 'fm-primary-pill-surface macos-btn-prominent text-white rounded-full font-semibold',
+      macosBordered: 'liquid-lens-pill macos-btn-bordered text-[#1d1d1f] dark:text-white rounded-full',
+      macosBorderedTinted: 'fm-tinted-pill-surface macos-btn-bordered-tinted rounded-full font-medium',
+      macosBorderedDestructive: 'fm-danger-glass-pill macos-btn-bordered-destructive rounded-full font-medium',
+      macosProminentDestructive: 'fm-danger-pill-surface macos-btn-prominent-destructive text-white rounded-full font-semibold',
     };
 
     const sizes = {

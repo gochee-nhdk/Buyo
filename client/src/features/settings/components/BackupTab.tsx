@@ -632,10 +632,10 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
                   onClick={() => setImportConflictStrategy(value)}
                   title={desc}
                   className={[
-                    'px-3 py-1.5 rounded-full text-[12px] font-semibold border transition-[transform,background-color,border-color,color] duration-180 ease-spring active:scale-95 touch-manipulation cursor-pointer',
+                    'px-3.5 py-1.5 rounded-full text-[12px] font-semibold transform-gpu transition-[transform,box-shadow,background-color,border-color,color] duration-140 ease-spring active:duration-75 hover:scale-[1.015] active:scale-[0.96] touch-manipulation cursor-pointer select-none',
                     importConflictStrategy === value
-                      ? 'bg-[#0071e3]/15 dark:bg-[#0A84FF]/24 border-[#0071e3]/40 dark:border-[#64D2FF]/45 text-[#0071e3] dark:text-white'
-                      : 'bg-black/[0.04] dark:bg-white/[0.07] border-transparent text-[#555558] dark:text-[#c7c7cc] hover:bg-black/[0.08] dark:hover:bg-white/12',
+                      ? 'fm-tinted-pill-surface'
+                      : 'liquid-lens-pill text-[#555558] dark:text-[#d1d1d6]',
                   ].join(' ')}
                 >
                   {label}
