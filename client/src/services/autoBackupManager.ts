@@ -16,7 +16,7 @@ import { syncPayloadToLocalFolder } from './localFolderBackup';
 // ──────────────────────────────────────────────
 const SNAPSHOT_DB_NAME = 'FM_AUTO_SNAPSHOTS_DB';
 const SNAPSHOT_STORE = 'snapshots';
-export const MAX_AUTO_SNAPSHOTS = 3;
+export const MAX_AUTO_SNAPSHOTS = 5;
 const MIN_SNAPSHOT_INTERVAL_MS = 5 * 60 * 1000;
 
 export interface AutoSnapshotRecord {
@@ -109,6 +109,16 @@ export async function listAutoSnapshots(): Promise<AutoSnapshotRecord[]> {
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   } catch (_) {
     return [];
+  }
+}
+
+export async function deleteAutoSnapshot(id: string): Promise<boolean> {
+  if (!id) return false;
+  try {
+    await snapshotTx('readwrite', (s) => s.delete(id));
+    return true;
+  } catch (_) {
+    return false;
   }
 }
 
@@ -369,9 +379,14 @@ class AutoBackupManager {
     return this.lastBackupTime;
   }
 
-  /** Newest-first list of real workspace snapshots (max 3). */
+  /** Newest-first list of real encrypted workspace snapshots (max 5). */
   listSnapshots(): Promise<AutoSnapshotRecord[]> {
     return listAutoSnapshots();
+  }
+
+  /** Delete a single auto-snapshot by ID. */
+  deleteSnapshot(id: string): Promise<boolean> {
+    return deleteAutoSnapshot(id);
   }
 
   getIsSyncing(): boolean {

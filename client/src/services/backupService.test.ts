@@ -6,7 +6,9 @@ import {
   rewriteNotesAttachmentIds,
   prepareAccountsForBackup,
   collectExportSettings,
+  buildBackupManifest,
 } from './backupService.js';
+import { scrubSensitivePasswordsFromPayload } from './localFolderBackup.js';
 import { isRasterImageAttachment } from './noteService.js';
 import { cryptoService } from './cryptoService.js';
 import { initVault, sealSecret, wipeVaultKeys, __resetVaultMemoryForTests } from './localSecretVault.js';
@@ -395,6 +397,83 @@ async function runTests() {
     (globalThis as any).localStorage = prevLs;
     await wipeVaultKeys();
     __resetVaultMemoryForTests();
+  }
+
+  // 14. Rich-format Note HTML preservation + strict XSS blocking on rich tags
+  const richFormattedNote =
+    '<h1 style="text-align: center; color: #1d1d1f;">Báo cáo tuần</h1>' +
+    '<p><b>Đậm</b> <i>Nghiêng</i> <u>Gạch chân</u> <del>Gạch ngang</del> <sub>H2O</sub> <sup>m2</sup> <mark style="background-color:#fff3cd;">Nổi bật</mark></p>' +
+    '<font face="Be Vietnam Pro" size="4" color="#0071e3">Văn bản font</font>' +
+    '<table><thead><tr><th colspan="2" align="center">Tiêu đề gộp</th></tr></thead><tbody><tr><td rowspan="2" valign="top">Ô gộp</td><td>Giá trị</td></tr></tbody></table>' +
+    '<ol start="5" reversed><li>Mục năm</li></ol>' +
+    '<details open ontoggle="alert(1)"><summary>Chi tiết</summary><span onmouseover="alert(2)">An toàn</span></details>';
+  const sanitizedRich = sanitizeNoteHTML(richFormattedNote);
+  assert(
+    sanitizedRich.includes('<h1') &&
+      sanitizedRich.includes('<font') &&
+      sanitizedRich.includes('<sub') &&
+      sanitizedRich.includes('<sup') &&
+      sanitizedRich.includes('<del') &&
+      sanitizedRich.includes('colspan="2"') &&
+      sanitizedRich.includes('rowspan="2"') &&
+      sanitizedRich.includes('background-color:#fff3cd') &&
+      sanitizedRich.includes('start="5"'),
+    '14.1: sanitizeNoteHTML preserves full rich note formatting (headings, font, sub/sup, del, mark, colors, table colspan/rowspan, ol start)'
+  );
+  assert(
+    !/ontoggle|onmouseover|alert\(/i.test(sanitizedRich),
+    '14.2: sanitizeNoteHTML strips XSS event handlers on newly allowed rich tags (<details>, <span>)'
+  );
+
+  // 15. Local folder auto-backup scrubs BOTH account passwords AND locked note passwords
+  const rawAutoPayload = JSON.stringify({
+    accounts: [{ id: 'a1', software: 'SAP', username: 'k', password: 'plain-acc-password' }],
+    notes: [
+      { id: 'n1', title: 'Locked Note', content: '<p><b>Secret</b></p>', isLocked: true, password: 'plain-note-password' },
+    ],
+  });
+  const scrubbedAuto = JSON.parse(scrubSensitivePasswordsFromPayload(rawAutoPayload));
+  assert(scrubbedAuto.accounts[0].password === '', '15.1: Local folder auto-backup scrubs plaintext account passwords');
+  assert(scrubbedAuto.notes[0].password === '', '15.2: Local folder auto-backup scrubs plaintext locked note passwords');
+  assert(scrubbedAuto.notes[0].content === '<p><b>Secret</b></p>', '15.3: Local folder auto-backup preserves rich HTML note formatting');
+
+  // 16. Granular backup manifest & extended non-sensitive settings capture
+  const prevLs2 = (globalThis as any).localStorage;
+  const mockStore: Record<string, string> = {
+    'fm-ui-preferences': JSON.stringify({ state: { theme: 'light', lowPowerMode: false } }),
+    fm_sidebar_collapsed: 'true',
+    fm_preferred_email: 'buyer@example.com',
+    fm_preferred_email_provider: 'gmail',
+    gemini_preferred_model: 'gemini-4-hydrogen',
+  };
+  (globalThis as any).localStorage = {
+    getItem: (k: string) => (k in mockStore ? mockStore[k] : null),
+  };
+  try {
+    const fullSettings = collectExportSettings();
+    assert(fullSettings.sidebarCollapsed === true, '16.1: collectExportSettings captures sidebarCollapsed');
+    assert(fullSettings.preferredEmail === 'buyer@example.com', '16.2: collectExportSettings captures preferredEmail');
+    assert(fullSettings.preferredEmailProvider === 'gmail', '16.3: collectExportSettings captures preferredEmailProvider');
+    assert(fullSettings.preferredAiModel === 'gemini-4-hydrogen', '16.4: collectExportSettings captures preferredAiModel');
+
+    const manifest = buildBackupManifest(
+      [{ id: 'l1', hangMuc: 'ERP', link: '', category: 'Nội bộ', favorite: true, createdAt: '', updatedAt: '' }],
+      [{ id: 'a1', software: 'SAP', username: 'u', password: 'p', favorite: false, createdAt: '', updatedAt: '' }],
+      [{ id: 's1', storeCode: 'FM01', address: 'Q1', favorite: true, createdAt: '', updatedAt: '' }],
+      [
+        { id: 'n1', title: 'Rich', content: '<h2>Đầu mục</h2><p><b>Nội dung</b></p>', noteType: 'note', pinned: true, isLocked: true, tags: ['ops', 'q4'], reminderAt: '2026-12-21T09:00:00Z', createdAt: '', updatedAt: '' },
+        { id: 't1', title: 'Todo', content: '<p><br></p>', checklistContent: '- [x] Xong\n- [ ] Đang làm', noteType: 'checklist', createdAt: '', updatedAt: '' },
+      ],
+      [{ id: 'att1', name: 'img.png', type: 'image/png', size: 2048, dataBase64: 'AA==', createdAt: '' }],
+      [],
+      fullSettings
+    );
+    assert(manifest.noteFormattingPreserved === true, '16.5: Manifest certifies rich note formatting preservation');
+    assert(manifest.notes.withRichFormatting === 1 && manifest.notes.totalTags === 2, '16.6: Manifest tracks rich-formatted notes & tags');
+    assert(manifest.todos.completedTasks === 1 && manifest.todos.pendingTasks === 1, '16.7: Manifest tracks completed & pending todo tasks');
+    assert(manifest.attachments.totalBytes === 2048, '16.8: Manifest tracks total attachment bytes');
+  } finally {
+    (globalThis as any).localStorage = prevLs2;
   }
 
   console.log('\n=== ALL BACKUP & RESTORE SECURITY & INTEGRITY TESTS PASSED! ===');

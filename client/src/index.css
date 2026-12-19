@@ -159,6 +159,7 @@
     --motion-duration-modal: 190ms;
     --motion-duration-spatial: 210ms;
     --motion-duration-iris: 500ms;
+    --motion-duration-iris-close: 460ms;
     --motion-ease-spring: cubic-bezier(0.16, 1, 0.3, 1);
     --motion-ease-fluid: cubic-bezier(0.32, 0.72, 0, 1);
     --motion-ease-snappy: cubic-bezier(0.18, 0.9, 0.22, 1);
@@ -363,9 +364,9 @@
   html.theme-transition header,
   html.theme-transition aside,
   html.theme-transition main {
-    transition: background-color 200ms ease-out,
-                border-color 200ms ease-out,
-                color 200ms ease-out;
+    transition: background-color var(--motion-duration-sidebar) var(--motion-ease-smooth),
+                border-color var(--motion-duration-sidebar) var(--motion-ease-smooth),
+                color var(--motion-duration-sidebar) var(--motion-ease-smooth);
   }
 
   /* ==========================================================================

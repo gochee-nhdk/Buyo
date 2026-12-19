@@ -123,7 +123,7 @@ export interface QuickNoteItem {
 // ==================== BACKUP SYSTEM (.fmbackup) ====================
 
 export const FM_BACKUP_APP_NAME = 'FM_WORKSPACE' as const;
-export const FM_BACKUP_VERSION = '1.1' as const;
+export const FM_BACKUP_VERSION = '1.2' as const;
 
 /** Serialized representation of a binary attachment (Blob → base64) */
 export interface SerializedAttachment {
@@ -136,12 +136,40 @@ export interface SerializedAttachment {
   createdAt: string;
 }
 
+/** Granular, human-auditable summary of every backed-up domain */
+export interface FMBackupManifest {
+  schemaVersion: string;
+  generatedAt: string;
+  noteFormattingPreserved: true;
+  links: { total: number; favorites: number; categories: string[] };
+  accounts: { total: number; favorites: number; withPasswords: number };
+  stores: { total: number; favorites: number };
+  notes: {
+    total: number;
+    pinned: number;
+    locked: number;
+    withRichFormatting: number;
+    withImages: number;
+    withReminders: number;
+    totalTags: number;
+  };
+  todos: {
+    total: number;
+    completedTasks: number;
+    pendingTasks: number;
+    withReminders: number;
+  };
+  attachments: { total: number; totalBytes: number };
+  activities: { total: number };
+  settingsKeys: string[];
+}
+
 /** Backup file payload (all user data) */
 export interface FMBackupPayload {
   links: LinkItem[];
   accounts: AccountItem[];
   stores: StoreItem[];
-  notes: QuickNoteItem[]; // images[] stay as base64 data URLs
+  notes: QuickNoteItem[]; // Full rich HTML formatting + checklistContent + images[] + taskReminders
   attachments: SerializedAttachment[];
   activities: ActivityLogItem[];
   poOrders?: unknown[];     // legacy v1.1 backward compatibility
@@ -150,13 +178,21 @@ export interface FMBackupPayload {
   issues?: unknown[];      // legacy backward compatibility (removed)
   settings: {
     theme: string;
+    lowPowerMode?: boolean;
+    lowPowerModeUserSet?: boolean;
+    sidebarCollapsed?: boolean;
+    preferredEmail?: string;
+    preferredEmailProvider?: EmailProviderType;
+    preferredAiModel?: string;
+    [key: string]: unknown;
   };
+  manifest?: FMBackupManifest;
 }
 
 /** Top-level .fmbackup file structure */
 export interface FMBackupFile {
   header: {
-    version: typeof FM_BACKUP_VERSION | '1.0';
+    version: typeof FM_BACKUP_VERSION | '1.1' | '1.0';
     appName: typeof FM_BACKUP_APP_NAME;
     exportedAt: string; // ISO timestamp
     checksum: string;   // SHA-256 hex of serialized payload string

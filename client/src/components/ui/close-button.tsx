@@ -63,7 +63,7 @@ export const CloseButton = React.forwardRef<HTMLButtonElement, CloseButtonProps>
           'bg-black/5 dark:bg-white/10 hover:bg-black/10 dark:hover:bg-white/20 active:bg-black/15 dark:active:bg-white/25',
           'text-[#76767b] hover:text-[#1d1d1f] dark:text-[#a1a1a6] dark:hover:text-white',
           'focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0088FF]/50 dark:focus-visible:ring-[#0091FF]/60',
-          'transition-[transform,background-color,color] duration-150 ease-out active:scale-90',
+          'transition-[transform,background-color,color] duration-140 ease-spring active:scale-90 touch-manipulation',
           sizeConfig.btn,
           className
         )}

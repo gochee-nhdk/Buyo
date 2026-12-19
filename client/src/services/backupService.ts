@@ -30,7 +30,9 @@ import {
   ActivityLogItem,
   QuickNoteItem,
   SerializedAttachment,
+  EmailProviderType,
   FMBackupFile,
+  FMBackupManifest,
   FMBackupPayload,
   BackupExportOptions,
   BackupImportOptions,
@@ -49,6 +51,8 @@ const BACKUP_FILE_EXT = '.fmbackup';
 const BACKUP_MIME = 'application/json';
 const DANGEROUS_PROTO_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 const ALLOWED_THEMES = new Set<Theme>(['light', 'dark', 'auto_time', 'system']);
+const ALLOWED_EMAIL_PROVIDERS = new Set<EmailProviderType>(['gmail', 'outlook', 'mailto']);
+const RICH_NOTE_FORMAT_RE = /<(?:h[1-6]|b|strong|i|em|u|s|strike|del|ins|sub|sup|mark|font|ul|ol|li|blockquote|table|code|pre|hr|img|a|details)\b|\bstyle\s*=/i;
 
 /**
  * Rewrite all `data-file-id="..."` (and single-quoted) references inside note HTML
@@ -92,7 +96,7 @@ export function rewriteNotesAttachmentIds(notes: QuickNoteItem[], idMap: Map<str
 
 const SENSITIVE_SETTINGS_KEY_RE = /api.?key|secret|password|smtp|token|pin|recovery|vault/i;
 
-export function collectExportSettings(): FMBackupPayload['settings'] & Record<string, unknown> {
+export function collectExportSettings(): FMBackupPayload['settings'] {
   let theme: string = 'system';
   const extraSettings: Record<string, unknown> = {};
 
@@ -119,10 +123,99 @@ export function collectExportSettings(): FMBackupPayload['settings'] & Record<st
           }
         }
       }
+
+      const sidebarCollapsed = localStorage.getItem('fm_sidebar_collapsed');
+      if (sidebarCollapsed === 'true' || sidebarCollapsed === 'false') {
+        extraSettings.sidebarCollapsed = sidebarCollapsed === 'true';
+      }
+
+      const preferredEmail = localStorage.getItem('fm_preferred_email')?.trim();
+      if (preferredEmail && preferredEmail.length <= 254) {
+        extraSettings.preferredEmail = preferredEmail;
+      }
+
+      const preferredProvider = localStorage.getItem('fm_preferred_email_provider')?.trim();
+      if (preferredProvider && ALLOWED_EMAIL_PROVIDERS.has(preferredProvider as EmailProviderType)) {
+        extraSettings.preferredEmailProvider = preferredProvider as EmailProviderType;
+      }
+
+      const preferredAiModel = localStorage.getItem('gemini_preferred_model')?.trim();
+      if (preferredAiModel && /^[a-z0-9._-]{2,80}$/i.test(preferredAiModel)) {
+        extraSettings.preferredAiModel = preferredAiModel;
+      }
     }
   } catch (_) {}
 
   return { ...extraSettings, theme };
+}
+
+export function buildBackupManifest(
+  links: LinkItem[],
+  accounts: AccountItem[],
+  stores: StoreItem[],
+  allNotes: QuickNoteItem[],
+  attachments: SerializedAttachment[],
+  activities: ActivityLogItem[],
+  settings: FMBackupPayload['settings']
+): FMBackupManifest {
+  const textNotes = allNotes.filter((n) => n.noteType !== 'checklist');
+  const todoNotes = allNotes.filter((n) => n.noteType === 'checklist');
+
+  let completedTasks = 0;
+  let pendingTasks = 0;
+  for (const todo of todoNotes) {
+    const lines = String(todo.checklistContent || '').split(/\r?\n/);
+    for (const line of lines) {
+      if (/^(?:[-*•]\s*)?\[[xX]\]/.test(line.trim())) completedTasks += 1;
+      else if (/^(?:[-*•]\s*)?\[\s\]/.test(line.trim())) pendingTasks += 1;
+    }
+  }
+
+  const categorySet = new Set<string>();
+  for (const link of links) {
+    if (link.category && link.category.trim()) categorySet.add(link.category.trim());
+  }
+
+  return {
+    schemaVersion: FM_BACKUP_VERSION,
+    generatedAt: new Date().toISOString(),
+    noteFormattingPreserved: true,
+    links: {
+      total: links.length,
+      favorites: links.filter((l) => Boolean(l.favorite)).length,
+      categories: Array.from(categorySet).sort(),
+    },
+    accounts: {
+      total: accounts.length,
+      favorites: accounts.filter((a) => Boolean(a.favorite)).length,
+      withPasswords: accounts.filter((a) => Boolean(a.password && a.password.trim())).length,
+    },
+    stores: {
+      total: stores.length,
+      favorites: stores.filter((s) => Boolean(s.favorite)).length,
+    },
+    notes: {
+      total: textNotes.length,
+      pinned: textNotes.filter((n) => Boolean(n.pinned)).length,
+      locked: textNotes.filter((n) => Boolean(n.isLocked)).length,
+      withRichFormatting: textNotes.filter((n) => RICH_NOTE_FORMAT_RE.test(n.content || '')).length,
+      withImages: textNotes.filter((n) => (Array.isArray(n.images) && n.images.length > 0) || /<img\b/i.test(n.content || '')).length,
+      withReminders: textNotes.filter((n) => Boolean(n.reminderAt)).length,
+      totalTags: textNotes.reduce((sum, n) => sum + (Array.isArray(n.tags) ? n.tags.length : 0), 0),
+    },
+    todos: {
+      total: todoNotes.length,
+      completedTasks,
+      pendingTasks,
+      withReminders: todoNotes.filter((n) => Boolean(n.reminderAt) || (Array.isArray(n.taskReminders) && n.taskReminders.length > 0)).length,
+    },
+    attachments: {
+      total: attachments.length,
+      totalBytes: attachments.reduce((sum, a) => sum + (Number(a.size) || 0), 0),
+    },
+    activities: { total: activities.length },
+    settingsKeys: Object.keys(settings).sort(),
+  };
 }
 
 /**
@@ -265,15 +358,19 @@ export function sanitizeNoteHTML(dirty: string): string {
       if (purifier && typeof purifier.sanitize === 'function') {
         clean = purifier.sanitize(clean, {
           ALLOWED_TAGS: [
-            'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'b', 'strong', 'i', 'em', 'u', 's', 'strike',
-            'ul', 'ol', 'li', 'blockquote', 'span', 'div', 'br', 'hr', 'a', 'img',
-            'table', 'tr', 'td', 'th', 'tbody', 'thead', 'tfoot', 'colgroup', 'col',
-            'svg', 'line', 'path', 'circle', 'rect', 'polyline', 'polygon', 'button', 'mark', 'code', 'pre'
+            'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'b', 'strong', 'i', 'em', 'u', 's', 'strike', 'del', 'ins',
+            'sub', 'sup', 'small', 'font', 'mark', 'code', 'pre', 'kbd',
+            'ul', 'ol', 'li', 'dl', 'dt', 'dd', 'blockquote', 'details', 'summary', 'figure', 'figcaption',
+            'span', 'div', 'br', 'hr', 'a', 'img',
+            'table', 'caption', 'tr', 'td', 'th', 'tbody', 'thead', 'tfoot', 'colgroup', 'col',
+            'svg', 'line', 'path', 'circle', 'rect', 'polyline', 'polygon', 'button'
           ],
           ALLOWED_ATTR: [
             'href', 'target', 'rel', 'src', 'alt', 'title', 'class', 'style', 'width', 'height',
+            'color', 'face', 'size', 'colspan', 'rowspan', 'align', 'valign', 'start', 'reversed', 'dir', 'open',
+            'role', 'aria-label', 'aria-checked',
             'contenteditable', 'data-media-type', 'data-checked', 'data-id', 'data-url', 'data-name', 'data-size',
-            'data-file-id', 'data-file-url', 'data-file-name', 'data-file-ext', 'data-file-size', 'download',
+            'data-file-id', 'data-file-url', 'data-file-name', 'data-file-ext', 'data-file-size', 'data-note-format', 'download',
             'stroke', 'stroke-width', 'stroke-linecap', 'stroke-linejoin', 'fill', 'viewBox', 'type',
             'x1', 'y1', 'x2', 'y2', 'd', 'cx', 'cy', 'r', 'x', 'y', 'rx', 'ry', 'points'
           ],
@@ -442,18 +539,20 @@ async function exportFullBackup(options: BackupExportOptions = {}): Promise<void
     includeAccountPasswords ? n : { ...n, password: '' }
   );
 
-  // 3. Collect full settings (non-sensitive)
+  // 3. Collect full settings (non-sensitive) & granular manifest
   const settings = collectExportSettings();
+  const manifest = buildBackupManifest(links, accounts, stores, remappedNotes, attachments, rawActivities, settings);
 
-  // 4. Build payload
+  // 4. Build payload (preserves 100% rich note formatting, checklists, reminders, attachments, activities & settings)
   const payload: FMBackupPayload = {
     links,
-    accounts, // passwords included — user's own data on their machine
+    accounts,
     stores,
     notes: remappedNotes,
     attachments,
     activities: rawActivities,
     settings,
+    manifest,
   };
 
   const payloadStr = JSON.stringify(payload);
@@ -558,8 +657,8 @@ async function validateBackupFile(file: File): Promise<BackupValidationResult> {
     return { valid: false, error: 'File không phải backup hợp lệ của FM Workspace.' };
   }
 
-  // Guard 5: version compatibility (100% backward compatible with v1.0 and v1.1)
-  const supportedVersions = ['1.0', '1.1'];
+  // Guard 5: version compatibility (100% backward compatible with v1.0, v1.1 and v1.2)
+  const supportedVersions = ['1.0', '1.1', '1.2'];
   if (!supportedVersions.includes(h.version as any) && !String(h.version).startsWith('1.')) {
     return {
       valid: false,
@@ -591,7 +690,17 @@ interface WorkspaceRollbackSnapshot {
   activities: ActivityLogItem[];
   attachments: StoredAttachment[];
   uiPreferencesRaw: string | null;
+  sidebarCollapsedRaw: string | null;
+  preferredEmailRaw: string | null;
+  preferredEmailProviderRaw: string | null;
+  preferredAiModelRaw: string | null;
   theme: Theme;
+}
+
+function restoreOptionalStorageKey(key: string, value: string | null): void {
+  if (typeof localStorage === 'undefined') return;
+  if (value !== null) localStorage.setItem(key, value);
+  else localStorage.removeItem(key);
 }
 
 async function restoreWorkspaceSnapshot(snapshot: WorkspaceRollbackSnapshot): Promise<void> {
@@ -610,13 +719,11 @@ async function restoreWorkspaceSnapshot(snapshot: WorkspaceRollbackSnapshot): Pr
   await restoreStore(STORES.ATTACHMENTS, snapshot.attachments);
 
   try {
-    if (typeof localStorage !== 'undefined') {
-      if (snapshot.uiPreferencesRaw !== null) {
-        localStorage.setItem('fm-ui-preferences', snapshot.uiPreferencesRaw);
-      } else {
-        localStorage.removeItem('fm-ui-preferences');
-      }
-    }
+    restoreOptionalStorageKey('fm-ui-preferences', snapshot.uiPreferencesRaw);
+    restoreOptionalStorageKey('fm_sidebar_collapsed', snapshot.sidebarCollapsedRaw);
+    restoreOptionalStorageKey('fm_preferred_email', snapshot.preferredEmailRaw);
+    restoreOptionalStorageKey('fm_preferred_email_provider', snapshot.preferredEmailProviderRaw);
+    restoreOptionalStorageKey('gemini_preferred_model', snapshot.preferredAiModelRaw);
   } catch (_) {}
 
   try {
@@ -725,9 +832,17 @@ async function importFullBackup(
   ]);
 
   let uiPreferencesRaw: string | null = null;
+  let sidebarCollapsedRaw: string | null = null;
+  let preferredEmailRaw: string | null = null;
+  let preferredEmailProviderRaw: string | null = null;
+  let preferredAiModelRaw: string | null = null;
   try {
     if (typeof localStorage !== 'undefined') {
       uiPreferencesRaw = localStorage.getItem('fm-ui-preferences');
+      sidebarCollapsedRaw = localStorage.getItem('fm_sidebar_collapsed');
+      preferredEmailRaw = localStorage.getItem('fm_preferred_email');
+      preferredEmailProviderRaw = localStorage.getItem('fm_preferred_email_provider');
+      preferredAiModelRaw = localStorage.getItem('gemini_preferred_model');
     }
   } catch (_) {}
 
@@ -744,6 +859,10 @@ async function importFullBackup(
     activities: existingActivities.map((x) => ({ ...x })),
     attachments: existingAttachments.map((x) => ({ ...x })),
     uiPreferencesRaw,
+    sidebarCollapsedRaw,
+    preferredEmailRaw,
+    preferredEmailProviderRaw,
+    preferredAiModelRaw,
     theme: previousTheme,
   };
 
@@ -913,11 +1032,13 @@ async function importFullBackup(
           result.skipped++;
           continue;
         }
-        const sealedNotePassword = note.password ? await sealSecret(note.password) : note.password;
+        const sealedNotePassword = note.password ? await sealSecret(note.password) : '';
         if (conflictStrategy === 'overwrite') {
+          // Preserve existing local sealed note password when importing an unencrypted/scrubbed backup
+          const restoredNotePassword = sealedNotePassword ? sealedNotePassword : (dup.password || '');
           const sanitized: QuickNoteItem = {
             ...note,
-            password: sealedNotePassword,
+            password: restoredNotePassword,
             content: cleanContent,
             checklistContent: cleanChecklist,
             images: remappedImages,
@@ -983,31 +1104,50 @@ async function importFullBackup(
 
     // Note: Legacy poOrders/poFolders/suppliers/issues in older backups are safely ignored
 
-    // ── Step 10: Restore full settings (opt-in only, allowlisted theme + live Zustand sync)
+    // ── Step 10: Restore full settings (opt-in only, allowlisted theme + non-sensitive app preferences)
     if (restoreSettings && payload.settings && typeof payload.settings === 'object' && !Array.isArray(payload.settings)) {
-      const safeSettings: Record<string, unknown> = {};
-      for (const [k, v] of Object.entries(payload.settings as Record<string, unknown>)) {
-        if (DANGEROUS_PROTO_KEYS.has(k) || v === undefined) continue;
+      const uiStoreSettings: Record<string, unknown> = {};
+      const rawSettings = payload.settings as Record<string, unknown>;
+      for (const [k, v] of Object.entries(rawSettings)) {
+        if (DANGEROUS_PROTO_KEYS.has(k) || SENSITIVE_SETTINGS_KEY_RE.test(k) || v === undefined) continue;
         if (k === 'theme') {
           if (typeof v === 'string' && ALLOWED_THEMES.has(v as Theme)) {
-            safeSettings.theme = v;
+            uiStoreSettings.theme = v;
           }
           continue;
         }
-        safeSettings[k] = v;
+        if (k === 'sidebarCollapsed' || k === 'preferredEmail' || k === 'preferredEmailProvider' || k === 'preferredAiModel') {
+          continue;
+        }
+        uiStoreSettings[k] = v;
       }
 
-      if (Object.keys(safeSettings).length > 0) {
-        if (typeof localStorage !== 'undefined') {
+      if (typeof localStorage !== 'undefined') {
+        if (Object.keys(uiStoreSettings).length > 0) {
           const uiPref = localStorage.getItem('fm-ui-preferences');
           const current = uiPref ? safeJsonParse<any>(uiPref) : { state: {}, version: 0 };
-          current.state = { ...(current.state || {}), ...safeSettings };
+          current.state = { ...(current.state || {}), ...uiStoreSettings };
           localStorage.setItem('fm-ui-preferences', JSON.stringify(current));
         }
-
-        if (typeof safeSettings.theme === 'string' && ALLOWED_THEMES.has(safeSettings.theme as Theme)) {
-          useUiStore.getState().setTheme(safeSettings.theme as Theme);
+        if (typeof rawSettings.sidebarCollapsed === 'boolean') {
+          localStorage.setItem('fm_sidebar_collapsed', String(rawSettings.sidebarCollapsed));
         }
+        if (typeof rawSettings.preferredEmail === 'string' && rawSettings.preferredEmail.trim().length <= 254) {
+          localStorage.setItem('fm_preferred_email', rawSettings.preferredEmail.trim());
+        }
+        if (typeof rawSettings.preferredEmailProvider === 'string' && ALLOWED_EMAIL_PROVIDERS.has(rawSettings.preferredEmailProvider as EmailProviderType)) {
+          localStorage.setItem('fm_preferred_email_provider', rawSettings.preferredEmailProvider);
+        }
+        if (typeof rawSettings.preferredAiModel === 'string' && /^[a-z0-9._-]{2,80}$/i.test(rawSettings.preferredAiModel.trim())) {
+          localStorage.setItem('gemini_preferred_model', rawSettings.preferredAiModel.trim());
+        }
+      }
+
+      if (typeof uiStoreSettings.theme === 'string' && ALLOWED_THEMES.has(uiStoreSettings.theme as Theme)) {
+        useUiStore.getState().setTheme(uiStoreSettings.theme as Theme);
+      }
+      if (typeof uiStoreSettings.lowPowerMode === 'boolean') {
+        useUiStore.getState().setLowPowerMode(uiStoreSettings.lowPowerMode);
       }
     }
   } catch (writeErr: any) {
@@ -1126,6 +1266,7 @@ async function generateBackupPayload(
     ? rewriteNotesAttachmentIds(allNotes, exportAttachmentIdRemap)
     : allNotes;
   const settings = collectExportSettings();
+  const manifest = buildBackupManifest(links, accounts, stores, remappedNotes, attachments, rawActivities, settings);
 
   const payload: FMBackupPayload = {
     links,
@@ -1135,6 +1276,7 @@ async function generateBackupPayload(
     attachments,
     activities: rawActivities,
     settings,
+    manifest,
   };
 
   const payloadStr = JSON.stringify(payload);
@@ -1154,6 +1296,55 @@ async function generateBackupPayload(
   };
 }
 
+/**
+ * Restore an encrypted in-browser auto-snapshot through the same verified, sanitized,
+ * rollback-protected import pipeline used for .fmbackup files.
+ */
+async function restoreFromAutoSnapshot(
+  snapshot: { payload: string; checksum: string; createdAt: string; counts?: Record<string, number> },
+  options: Pick<BackupImportOptions, 'conflictStrategy' | 'restoreSettings'> = {
+    conflictStrategy: 'overwrite',
+    restoreSettings: true,
+  },
+  onProgress?: (msg: string) => void
+): Promise<BackupImportResult> {
+  const computedChecksum = await sha256Hex(snapshot.payload);
+  if (!constantTimeEqual(computedChecksum.toLowerCase(), String(snapshot.checksum || '').toLowerCase())) {
+    return {
+      success: false,
+      links: 0,
+      accounts: 0,
+      stores: 0,
+      notes: 0,
+      todos: 0,
+      attachments: 0,
+      skipped: 0,
+      errors: ['Checksum của bản chụp tự động không khớp — khôi phục bị hủy để bảo vệ dữ liệu.'],
+    };
+  }
+
+  const syntheticFile: FMBackupFile = {
+    header: {
+      version: FM_BACKUP_VERSION,
+      appName: FM_BACKUP_APP_NAME,
+      exportedAt: snapshot.createdAt || new Date().toISOString(),
+      checksum: snapshot.checksum,
+      encrypted: false,
+      totalItems: {
+        links: Number(snapshot.counts?.links ?? 0),
+        accounts: Number(snapshot.counts?.accounts ?? 0),
+        stores: Number(snapshot.counts?.stores ?? 0),
+        notes: Number(snapshot.counts?.notes ?? 0),
+        todos: Number(snapshot.counts?.todos ?? 0),
+        attachments: Number(snapshot.counts?.attachments ?? 0),
+      },
+    },
+    payload: snapshot.payload,
+  };
+
+  return importFullBackup(syntheticFile, options, onProgress);
+}
+
 // ──────────────────────────────────────────────
 // PUBLIC API (100% Local-First Export/Import)
 // ──────────────────────────────────────────────
@@ -1163,6 +1354,8 @@ export const backupService = {
   validateBackupFile,
   sanitizeNoteHTML,
   generateBackupPayload,
+  restoreFromAutoSnapshot,
+  buildBackupManifest,
 };
 
 // Register payload provider for AutoBackupManager (eliminates circular dynamic import warning)

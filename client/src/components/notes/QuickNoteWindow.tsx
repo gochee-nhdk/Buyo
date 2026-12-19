@@ -4690,7 +4690,7 @@ export const QuickNoteWindow: React.FC = () => {
                             </p>
                             {checklistTotalCount > 0 && (
                               <div className="w-full h-1.5 bg-black/[0.07] dark:bg-white/10 rounded-full overflow-hidden">
-                                <div className="h-full bg-gradient-to-r from-[#0088FF] to-emerald-500 rounded-full transition-[width] duration-300" style={{ width: `${checklistPercentVal}%` }} />
+                                <div className="h-full bg-gradient-to-r from-[#0088FF] to-emerald-500 rounded-full transition-[width] duration-220 ease-spring" style={{ width: `${checklistPercentVal}%` }} />
                               </div>
                             )}
                           </div>
@@ -5420,7 +5420,7 @@ export const QuickNoteWindow: React.FC = () => {
                         {/* Fluid Mini Progress Track */}
                         <div className="w-full h-1 bg-black/[0.06] dark:bg-white/[0.08] rounded-full overflow-hidden">
                           <div
-                            className="h-full bg-emerald-500 dark:bg-emerald-400 transition-[width,background-color] duration-300 ease-out rounded-full"
+                            className="h-full bg-emerald-500 dark:bg-emerald-400 transition-[width,background-color] duration-220 ease-spring rounded-full"
                             style={{ width: `${checklistPercent}%` }}
                           />
                         </div>

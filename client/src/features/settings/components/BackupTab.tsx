@@ -15,6 +15,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { dataService } from '@/services/dataService';
 import { backupService } from '@/services/backupService';
+import { autoBackupManager, MAX_AUTO_SNAPSHOTS, type AutoSnapshotRecord } from '@/services/autoBackupManager';
 import { persistentStorage, type StorageStatus } from '@/services/storage/persistentStorage';
 import {
   disconnectLocalBackupFolder,
@@ -75,21 +76,76 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
     const [isRequestingPersist, setIsRequestingPersist] = useState(false);
     const [localFolderStatus, setLocalFolderStatus] = useState<LocalFolderBackupStatus | null>(null);
     const [isSyncingFolder, setIsSyncingFolder] = useState(false);
+    const [autoSnapshots, setAutoSnapshots] = useState<AutoSnapshotRecord[]>([]);
+    const [lastAutoBackupTime, setLastAutoBackupTime] = useState<Date | null>(null);
+    const [isAutoSyncing, setIsAutoSyncing] = useState(false);
+    const [pendingRestoreSnapshot, setPendingRestoreSnapshot] = useState<AutoSnapshotRecord | null>(null);
+    const [isRestoringSnapshot, setIsRestoringSnapshot] = useState(false);
 
     const refreshStorageAndFolder = useCallback(async () => {
       try {
-        const [st, folder] = await Promise.all([
+        const [st, folder, snaps] = await Promise.all([
           persistentStorage.getStatus(),
           getLocalFolderStatus(),
+          autoBackupManager.listSnapshots(),
         ]);
         setStorageStatus(st);
         setLocalFolderStatus(folder);
+        setAutoSnapshots(snaps);
       } catch (_) {}
     }, []);
 
     useEffect(() => {
       void refreshStorageAndFolder();
+      const unsub = autoBackupManager.subscribe((time, syncing) => {
+        setLastAutoBackupTime(time);
+        setIsAutoSyncing(syncing);
+        if (!syncing && time) {
+          autoBackupManager.listSnapshots().then(setAutoSnapshots).catch(() => {});
+        }
+      });
+      return unsub;
     }, [refreshStorageAndFolder]);
+
+    const handleManualAutoSnapshot = async () => {
+      const ok = await autoBackupManager.triggerSync('manual');
+      await refreshStorageAndFolder();
+      if (ok) {
+        toast.success('Đã tạo bản chụp tự động (mã hóa AES-GCM-256) thành công!');
+      } else {
+        toast.error('Không thể tạo bản chụp ngay lúc này.');
+      }
+    };
+
+    const handleConfirmRestoreSnapshot = async () => {
+      if (!pendingRestoreSnapshot) return;
+      const target = pendingRestoreSnapshot;
+      setPendingRestoreSnapshot(null);
+      setIsRestoringSnapshot(true);
+      try {
+        const res = await backupService.restoreFromAutoSnapshot(target, {
+          conflictStrategy: 'overwrite',
+          restoreSettings: true,
+        });
+        if (res.success) {
+          const total = res.links + res.accounts + res.stores + res.notes + (res.todos || 0) + res.attachments;
+          toast.success(
+            `✅ Đã khôi phục ${total} mục từ bản chụp tự động (giữ nguyên định dạng ghi chú)!`,
+            { duration: 6000 }
+          );
+          await onRefreshStats();
+          await onRefreshSyncStatus();
+          await refreshStorageAndFolder();
+          await useNoteStore.getState().loadNotes().catch(() => {});
+        } else {
+          toast.error(res.errors[0] || 'Khôi phục bản chụp thất bại.');
+        }
+      } catch (err: any) {
+        toast.error(err?.message || 'Lỗi khi khôi phục bản chụp tự động.');
+      } finally {
+        setIsRestoringSnapshot(false);
+      }
+    };
 
     const handleRequestPersistence = async () => {
       setIsRequestingPersist(true);
@@ -432,6 +488,90 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
         <div className="glass-material rounded-[22px] p-6 shadow-xs space-y-4">
           <div className="flex items-center justify-between pb-3 border-b border-[#e0e0e0] dark:border-white/10 flex-wrap gap-2">
             <div className="flex items-center gap-2">
+              <SFShieldFill size={18} className="text-[#0071e3] dark:text-[#2997ff]" />
+              <h3 className="text-[15px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
+                Bản chụp tự động trong trình duyệt (Auto-Snapshots)
+              </h3>
+            </div>
+            <div className="flex items-center gap-2 flex-wrap">
+              <div className="apple-badge-base apple-badge-success">
+                <SFCheckmarkCircleFill size={12} className="shrink-0" />
+                <span>
+                  {isAutoSyncing
+                    ? 'Đang tự động sao lưu…'
+                    : `Đang bật • ${autoSnapshots.length}/${MAX_AUTO_SNAPSHOTS} bản mã hóa`}
+                </span>
+              </div>
+              <Button
+                type="button"
+                variant="glass"
+                size="sm"
+                onClick={handleManualAutoSnapshot}
+                disabled={isAutoSyncing || isRestoringSnapshot}
+                icon={<SFArrowClockwise size={13} className={isAutoSyncing ? 'animate-spin' : ''} />}
+              >
+                Tạo bản chụp ngay
+              </Button>
+            </div>
+          </div>
+
+          <p className="text-[13px] text-[#86868b] dark:text-[#a1a1a6] leading-relaxed">
+            Hệ thống tự động chụp toàn bộ Links, Tài khoản, Cửa hàng, Ghi chú (giữ nguyên toàn bộ định dạng HTML, tiêu đề, màu chữ, bảng biểu, checklist, nhắc hẹn) và Cài đặt mỗi khi dữ liệu thay đổi hoặc khi đóng tab, mã hóa AES-GCM-256 trong IndexedDB.
+            {lastAutoBackupTime && (
+              <>
+                {' '}Cập nhật gần nhất:{' '}
+                <strong className="text-[#1d1d1f] dark:text-[#f5f5f7]">
+                  {lastAutoBackupTime.toLocaleString('vi-VN')}
+                </strong>
+              </>
+            )}
+          </p>
+
+          {autoSnapshots.length > 0 ? (
+            <div className="space-y-2">
+              {autoSnapshots.map((snap, idx) => (
+                <div
+                  key={snap.id}
+                  className="flex items-center justify-between gap-3 flex-wrap px-3.5 py-2.5 rounded-[14px] bg-[#f5f5f7]/75 dark:bg-white/[0.045] border border-black/[0.06] dark:border-white/[0.08]"
+                >
+                  <div className="min-w-0 space-y-0.5">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-[13px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] tabular-nums">
+                        {new Date(snap.createdAt).toLocaleString('vi-VN')}
+                      </span>
+                      {idx === 0 && (
+                        <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[#0071e3]/12 dark:bg-[#2997ff]/18 text-[#0071e3] dark:text-[#64d2ff]">
+                          Mới nhất
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-[11.5px] text-[#6e6e73] dark:text-[#a1a1a6] tabular-nums">
+                      {snap.counts?.links ?? 0} Links • {snap.counts?.accounts ?? 0} TK • {snap.counts?.stores ?? 0} CH • {snap.counts?.notes ?? 0} Ghi chú • {snap.counts?.todos ?? 0} Việc cần làm
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="glass"
+                    size="sm"
+                    disabled={isRestoringSnapshot}
+                    onClick={() => setPendingRestoreSnapshot(snap)}
+                    icon={<SFArrowDownDocument size={13} className="text-[#0071e3] dark:text-[#2997ff]" />}
+                  >
+                    Khôi phục
+                  </Button>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="text-[12.5px] text-[#6e6e73] dark:text-[#a1a1a6] px-3.5 py-3 rounded-[14px] bg-[#f5f5f7]/60 dark:bg-white/[0.03] border border-black/[0.05] dark:border-white/[0.06]">
+              Chưa có bản chụp tự động nào. Bấm &ldquo;Tạo bản chụp ngay&rdquo; hoặc chỉnh sửa dữ liệu để hệ thống tự động tạo bản chụp đầu tiên.
+            </div>
+          )}
+        </div>
+
+        <div className="glass-material rounded-[22px] p-6 shadow-xs space-y-4">
+          <div className="flex items-center justify-between pb-3 border-b border-[#e0e0e0] dark:border-white/10 flex-wrap gap-2">
+            <div className="flex items-center gap-2">
               <SFInternaldrive size={18} className="text-[#0071e3] dark:text-[#2997ff]" />
               <h3 className="text-[15px] font-semibold text-[#1d1d1f] dark:text-white">
                 Đồng bộ tự động ra thư mục máy tính (0đ)
@@ -520,10 +660,10 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
           </div>
 
           <p className="text-[13px] text-[#86868b] dark:text-[#a1a1a6] leading-relaxed">
-            Xuất <strong className="text-[#1d1d1f] dark:text-white font-semibold">toàn bộ dữ liệu</strong> ra file{' '}
+            Xuất <strong className="text-[#1d1d1f] dark:text-[#f5f5f7] font-semibold">toàn bộ dữ liệu chi tiết (v1.2)</strong> ra file{' '}
             <code className="text-[12px] px-1.5 py-0.5 rounded-md bg-black/[0.06] dark:bg-white/10 font-mono">.fmbackup</code>{' '}
-            — bao gồm Links, Tài khoản, Cửa hàng, <em>tất cả Ghi chú</em> (kể cả ảnh đính kèm), Tệp đính kèm và Cài đặt.
-            Hỗ trợ mã hóa bảo mật cấp cao bằng mật khẩu cá nhân để bảo vệ 100% dữ liệu trước các sự cố rò rỉ.
+            — bao gồm Links, Tài khoản, Cửa hàng, <em>toàn bộ Ghi chú &amp; định dạng đầy đủ</em> (HTML, tiêu đề H1–H3, in đậm/nghiêng/gạch chân, màu chữ, bảng biểu, danh sách, checklist To-do, nhắc hẹn, ảnh &amp; tệp đính kèm), Lịch sử hoạt động và Cài đặt giao diện/AI.
+            Hỗ trợ mã hóa AES-GCM-256 bằng mật khẩu cá nhân để bảo vệ 100% dữ liệu.
           </p>
 
           <div className="p-3.5 rounded-xl bg-black/[0.03] dark:bg-white/[0.04] border border-black/5 dark:border-white/5 space-y-2.5">
@@ -634,7 +774,7 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
           </div>
 
           <div className="pt-1 space-y-2.5">
-            <p className="text-[12px] font-medium text-[#555558] dark:text-[#a1a1a6]">Tùy chọn khi nhập:</p>
+            <p className="text-[12px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">Tùy chọn khi nhập:</p>
             <div className="flex flex-wrap gap-2">
               {(
                 [
@@ -692,17 +832,18 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
               >
                 {importResult.success ? '✅ Nhập dữ liệu thành công' : '⚠️ Nhập có lỗi'}
               </p>
-              <div className="grid grid-cols-3 sm:grid-cols-5 gap-2 text-center">
+              <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 text-center">
                 {[
                   { label: 'Links', count: importResult.links },
                   { label: 'Tài khoản', count: importResult.accounts },
                   { label: 'Cửa hàng', count: importResult.stores },
                   { label: 'Ghi chú', count: importResult.notes },
+                  { label: 'Việc cần làm', count: importResult.todos || 0 },
                   { label: 'Tệp đính kèm', count: importResult.attachments },
                 ].map(({ label, count }) => (
                   <div key={label} className="p-2 rounded-[10px] bg-white/50 dark:bg-white/5">
-                    <div className="text-[18px] font-semibold text-[#1d1d1f] dark:text-white">{count}</div>
-                    <div className="text-[10px] text-[#86868b] dark:text-[#a1a1a6]">{label}</div>
+                    <div className="text-[18px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] tabular-nums">{count}</div>
+                    <div className="text-[10.5px] text-[#6e6e73] dark:text-[#a1a1a6]">{label}</div>
                   </div>
                 ))}
               </div>
@@ -886,6 +1027,18 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
           onConfirm={handleRestoreSeedData}
           title="Khôi phục dữ liệu mẫu ban đầu?"
           description="Hành động này sẽ ghi đè và nạp lại toàn bộ danh mục liên kết, tài khoản và cửa hàng mặc định của Farmers Market."
+        />
+
+        <ConfirmDeleteDialog
+          isOpen={Boolean(pendingRestoreSnapshot)}
+          onClose={() => setPendingRestoreSnapshot(null)}
+          onConfirm={handleConfirmRestoreSnapshot}
+          title="Khôi phục từ bản chụp tự động?"
+          description={
+            pendingRestoreSnapshot
+              ? `Dữ liệu trùng khớp sẽ được khôi phục về mốc ${new Date(pendingRestoreSnapshot.createdAt).toLocaleString('vi-VN')} (giữ nguyên toàn bộ định dạng ghi chú và tự động hoàn tác nếu có lỗi).`
+              : ''
+          }
         />
 
         <AppleLiquidDialog

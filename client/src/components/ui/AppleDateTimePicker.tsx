@@ -465,7 +465,7 @@ export const AppleDateTimePicker: React.FC<AppleDateTimePickerProps> = ({
       {/* 2. Calendar Days Grid (Cuộn chuột để chuyển tháng nhanh chóng) */}
       <div
         onWheel={handleMonthWheel}
-        className="space-y-1 animate-in fade-in duration-150 ease-out"
+        className="space-y-1 animate-in fade-in duration-140 ease-spring"
         title="Cuộn chuột để chuyển tháng"
       >
         {/* Weekday Row */}

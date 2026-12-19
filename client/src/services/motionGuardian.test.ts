@@ -222,4 +222,15 @@ assert.ok(
 console.log('[PASS] 7. 120fps Compositor, Zero-Delay Click & Anti-Lag Regression Guards passed');
 console.log('[PASS] 8. Sticky Header Layer-Stacking Anti-Regression Guard passed');
 
+// 9. Motion Token Single Source of Truth Sync (motion.ts <-> index.css)
+assert.ok(
+  /themeIris\s*:\s*500/.test(motionTs) && /--motion-duration-iris\s*:\s*500ms/.test(indexCss),
+  'motion.ts themeIris (500) must stay synced with index.css --motion-duration-iris (500ms)'
+);
+assert.ok(
+  /themeIrisClose\s*:\s*460/.test(motionTs) && /--motion-duration-iris-close\s*:\s*460ms/.test(indexCss),
+  'motion.ts themeIrisClose (460) must stay synced with index.css --motion-duration-iris-close (460ms)'
+);
+console.log('[PASS] 9. Motion Tokens (motion.ts <-> index.css) Single Source of Truth Guard passed');
+
 console.log('=== ALL WCAG REDUCED-MOTION, LOW-POWER & ANTI-LAG PERFORMANCE TESTS PASSED ===');

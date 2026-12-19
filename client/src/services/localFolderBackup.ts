@@ -105,9 +105,10 @@ function writeMeta(meta: { lastSyncedAt: string | null; lastError: string | null
 }
 
 /**
- * Scrubs plaintext account passwords before writing an automated backup to disk.
+ * Scrubs ALL plaintext secrets (both account passwords AND locked note passwords)
+ * before writing any unencrypted automated backup to disk.
  */
-export function scrubAccountPasswordsFromPayload(payloadStr: string): string {
+export function scrubSensitivePasswordsFromPayload(payloadStr: string): string {
   const parsed = JSON.parse(payloadStr);
   if (Array.isArray(parsed?.accounts)) {
     parsed.accounts = parsed.accounts.map((acc: Record<string, unknown>) => ({
@@ -115,8 +116,17 @@ export function scrubAccountPasswordsFromPayload(payloadStr: string): string {
       password: '',
     }));
   }
+  if (Array.isArray(parsed?.notes)) {
+    parsed.notes = parsed.notes.map((note: Record<string, unknown>) => ({
+      ...note,
+      password: '',
+    }));
+  }
   return JSON.stringify(parsed);
 }
+
+/** Backward-compatible alias */
+export const scrubAccountPasswordsFromPayload = scrubSensitivePasswordsFromPayload;
 
 async function sha256Hex(text: string): Promise<string> {
   const bytes = new TextEncoder().encode(text);
@@ -224,18 +234,25 @@ export async function syncPayloadToLocalFolder(
     }
     if (perm !== 'granted') return false;
 
-    const scrubbedPayload = scrubAccountPasswordsFromPayload(payloadStr);
+    const scrubbedPayload = scrubSensitivePasswordsFromPayload(payloadStr);
     const checksum = await sha256Hex(scrubbedPayload);
     const nowIso = new Date().toISOString();
 
     const backupFile = {
       header: {
         appName: 'FM_WORKSPACE',
-        version: '1.1',
+        version: '1.2',
         exportedAt: nowIso,
         checksum,
         encrypted: false,
-        itemCounts,
+        totalItems: {
+          links: Number(itemCounts.links ?? 0),
+          accounts: Number(itemCounts.accounts ?? 0),
+          stores: Number(itemCounts.stores ?? 0),
+          notes: Number(itemCounts.notes ?? 0),
+          todos: Number(itemCounts.todos ?? 0),
+          attachments: Number(itemCounts.attachments ?? 0),
+        },
       },
       payload: scrubbedPayload,
     };

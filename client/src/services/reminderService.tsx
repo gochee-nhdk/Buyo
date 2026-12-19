@@ -707,7 +707,7 @@ class ReminderService {
             {isOverdue ? '⚠️' : '⏰'}
           </div>
           <div className="flex-1 min-w-0">
-            <span className={`text-[10px] font-bold uppercase tracking-wider ${isOverdue ? 'text-rose-600' : 'text-amber-600'}`}>
+            <span className={`text-[11px] font-semibold ${isOverdue ? 'text-rose-600 dark:text-rose-400' : 'text-amber-600 dark:text-amber-400'}`}>
               {isOverdue ? 'Đã quá hạn' : 'Đến giờ nhắc hẹn'}
             </span>
             <p className="font-bold text-[13px] text-[#1d1d1f] dark:text-[#f5f5f7] truncate">
@@ -792,7 +792,7 @@ class ReminderService {
             {isOverdue ? '⚠️' : '☑️'}
           </div>
           <div className="flex-1 min-w-0">
-            <span className={`text-[10px] font-bold uppercase tracking-wider ${isOverdue ? 'text-rose-600' : 'text-emerald-600'}`}>
+            <span className={`text-[11px] font-semibold ${isOverdue ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'}`}>
               {isOverdue ? 'Việc đã quá hạn' : 'Việc cần làm'}
             </span>
             <p className="font-bold text-[13px] text-[#1d1d1f] dark:text-[#f5f5f7] truncate">
