@@ -368,37 +368,54 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
             </div>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 text-center">
-            <div className="p-3.5 rounded-[16px] bg-[#f5f5f7]/60 dark:bg-white/5 border border-white/60 dark:border-white/5 shadow-xs">
-              <div className="text-[22px] font-semibold tracking-tight text-[#1d1d1f] dark:text-white">{counts.links}</div>
-              <div className="text-[11.5px] text-[#86868b] dark:text-[#a1a1a6] font-medium mt-0.5">Links lưu trữ</div>
-            </div>
-            <div className="p-3.5 rounded-[16px] bg-[#f5f5f7]/60 dark:bg-white/5 border border-white/60 dark:border-white/5 shadow-xs">
-              <div className="text-[22px] font-semibold tracking-tight text-[#1d1d1f] dark:text-white">{counts.accounts}</div>
-              <div className="text-[11.5px] text-[#86868b] dark:text-[#a1a1a6] font-medium mt-0.5">Tài khoản</div>
-            </div>
-            <div className="p-3.5 rounded-[16px] bg-[#f5f5f7]/60 dark:bg-white/5 border border-white/60 dark:border-white/5 shadow-xs">
-              <div className="text-[22px] font-semibold tracking-tight text-[#1d1d1f] dark:text-white">{counts.stores}</div>
-              <div className="text-[11.5px] text-[#86868b] dark:text-[#a1a1a6] font-medium mt-0.5">Cửa hàng</div>
-            </div>
-            <div className="p-3.5 rounded-[16px] bg-[#f5f5f7]/60 dark:bg-white/5 border border-white/60 dark:border-white/5 shadow-xs">
-              <div className="text-[22px] font-semibold tracking-tight text-amber-600 dark:text-amber-400">{counts.notes}</div>
-              <div className="text-[11.5px] text-[#86868b] dark:text-[#a1a1a6] font-medium mt-0.5">Ghi chú</div>
-            </div>
-            <div className="p-3.5 rounded-[16px] bg-[#f5f5f7]/60 dark:bg-white/5 border border-white/60 dark:border-white/8 shadow-xs">
-              <div className="text-[22px] font-semibold tracking-tight text-blue-600 dark:text-[#70D7FF]">{counts.todos}</div>
-              <div className="text-[11.5px] text-[#86868b] dark:text-[#b4b4ba] font-medium mt-0.5">Việc cần làm</div>
-            </div>
-            <div className="p-3.5 rounded-[16px] bg-[#f5f5f7]/60 dark:bg-white/5 border border-white/60 dark:border-white/8 shadow-xs">
-              <div className="text-[22px] font-semibold tracking-tight text-[#0071e3] dark:text-[#70D7FF]">
-                {formatBytes(storageBytes)}
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 text-center">
+            {[
+              { label: 'Links lưu trữ', value: String(counts.links), tone: 'text-[#1d1d1f] dark:text-[#f5f5f7]' },
+              { label: 'Tài khoản', value: String(counts.accounts), tone: 'text-[#1d1d1f] dark:text-[#f5f5f7]' },
+              { label: 'Cửa hàng', value: String(counts.stores), tone: 'text-[#1d1d1f] dark:text-[#f5f5f7]' },
+              { label: 'Ghi chú', value: String(counts.notes), tone: 'text-[#d97706] dark:text-[#ffb340]' },
+              { label: 'Việc cần làm', value: String(counts.todos), tone: 'text-[#0071e3] dark:text-[#64d2ff]' },
+            ].map((item) => (
+              <div
+                key={item.label}
+                className="min-h-[84px] px-3 py-3.5 rounded-[16px] bg-[#f5f5f7]/75 dark:bg-white/[0.045] border border-black/[0.06] dark:border-white/[0.08] flex flex-col items-center justify-center"
+              >
+                <div className={`text-[22px] leading-[28px] font-semibold tracking-tight tabular-nums ${item.tone}`}>
+                  {item.value}
+                </div>
+                <div className="text-[11.5px] leading-4 text-[#6e6e73] dark:text-[#98989d] font-medium mt-1 whitespace-nowrap truncate max-w-full">
+                  {item.label}
+                </div>
               </div>
-              <div className="text-[11.5px] text-[#86868b] dark:text-[#a1a1a6] font-medium mt-0.5">
-                {storageStatus?.quotaBytes
-                  ? `Đã dùng ${storageStatus.usagePercent ?? 0}% / ${formatBytes(storageStatus.quotaBytes)}`
-                  : 'Dung lượng dùng'}
-              </div>
-            </div>
+            ))}
+            {(() => {
+              const formattedSize = formatBytes(storageBytes);
+              const sizeParts = formattedSize.match(/^([\d.,]+)\s*(.*)$/);
+              const sizeNumber = sizeParts ? sizeParts[1] : formattedSize;
+              const sizeUnit = sizeParts ? sizeParts[2] : '';
+              const quotaLabel = storageStatus?.quotaBytes
+                ? `${storageStatus.usagePercent ?? 0}% / ${formatBytes(storageStatus.quotaBytes)}`
+                : 'Dung lượng';
+              const quotaTitle = storageStatus?.quotaBytes
+                ? `Đã dùng ${storageStatus.usagePercent ?? 0}% / ${formatBytes(storageStatus.quotaBytes)}`
+                : 'Dung lượng đang sử dụng';
+              return (
+                <div
+                  title={quotaTitle}
+                  className="min-h-[84px] px-3 py-3.5 rounded-[16px] bg-[#f5f5f7]/75 dark:bg-white/[0.045] border border-black/[0.06] dark:border-white/[0.08] flex flex-col items-center justify-center"
+                >
+                  <div className="text-[22px] leading-[28px] font-semibold tracking-tight tabular-nums text-[#0071e3] dark:text-[#64d2ff] whitespace-nowrap">
+                    {sizeNumber}
+                    {sizeUnit && (
+                      <span className="text-[12.5px] font-medium ml-0.5 opacity-80">{sizeUnit}</span>
+                    )}
+                  </div>
+                  <div className="text-[11.5px] leading-4 text-[#6e6e73] dark:text-[#98989d] font-medium mt-1 whitespace-nowrap truncate max-w-full">
+                    {quotaLabel}
+                  </div>
+                </div>
+              );
+            })()}
           </div>
 
           {storageStatus?.usagePercent !== undefined && storageStatus.usagePercent >= 80 && (

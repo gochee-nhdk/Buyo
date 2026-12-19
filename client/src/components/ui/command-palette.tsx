@@ -185,7 +185,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   const [accounts, setAccounts] = useState<AccountItem[]>([]);
   const [stores, setStores] = useState<StoreItem[]>([]);
   const [notes, setNotes] = useState<QuickNoteItem[]>([]);
-  const [selectedIndex, setSelectedIndex] = useState<number>(0);
+  const [selectedIndex, setSelectedIndex] = useState<number>(-1);
   const [recentSearches, setRecentSearches] = useState<string[]>([]);
   const [copiedItemId, setCopiedItemId] = useState<string | null>(null);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -230,7 +230,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     if (!isOpen) return;
     setQuery('');
     setActiveCategory('all');
-    setSelectedIndex(0);
+    setSelectedIndex(-1);
     dataService.getLinks().then(setLinks).catch(() => {});
     dataService.getAccounts().then(setAccounts).catch(() => {});
     dataService.getStores().then(setStores).catch(() => {});
@@ -715,9 +715,9 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     return { results: list, counts: countsObj };
   }, [query, activeCategory, notes, links, accounts, stores, settingItems, systemActions, navItems]);
 
-  // Reset highlight & scroll on query/category change
+  // Reset highlight & scroll on query/category change: only auto-highlight when user actively typed a query
   useEffect(() => {
-    setSelectedIndex(results.length > 0 ? 0 : -1);
+    setSelectedIndex(query.trim().length > 0 && results.length > 0 ? 0 : -1);
     listRef.current?.scrollTo({ top: 0 });
   }, [query, activeCategory, results.length]);
 
@@ -1078,7 +1078,15 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
 
           {/* Results List */}
           {results.length > 0 ? (
-            <div id="command-palette-listbox" role="listbox" aria-label="Kết quả tìm kiếm" className="space-y-1">
+            <div
+              id="command-palette-listbox"
+              role="listbox"
+              aria-label="Kết quả tìm kiếm"
+              className="space-y-1"
+              onMouseLeave={() => {
+                if (!query.trim()) setSelectedIndex(-1);
+              }}
+            >
               {results.map((item, idx) => {
                 const isSelected = idx === selectedIndex;
                 const copyKey = `${item.type}-${item.id}`;

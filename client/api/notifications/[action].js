@@ -323,11 +323,11 @@ function formatAppleBodyParagraphs(rawText, fontStack) {
     .map((line, idx) => {
       const isGreeting = idx === 0 && /^(chào|kính chào|xin chào|thân gửi)/i.test(line) && line.length <= 60;
       const isLast = idx === blocks.length - 1;
-      const mb = isLast ? '0' : isGreeting ? '8px' : '12px';
-      const weight = isGreeting ? '600' : '400';
-      const color = isGreeting ? '#111113' : '#3A3A3F';
+      const mb = isLast ? '0' : isGreeting ? '10px' : '14px';
+      const weight = isGreeting ? '500' : '400';
+      const color = '#1D1D1F';
       const cls = isGreeting ? 'fm-primary' : 'fm-body-text';
-      return `<p class="${cls}" style="margin:0 0 ${mb} 0;font-family:${fontStack};font-size:15px;font-weight:${weight};line-height:24px;color:${color};">${escapeHtml(line)}</p>`;
+      return `<p class="${cls}" style="margin:0 0 ${mb} 0;font-family:${fontStack};font-size:15px;font-weight:${weight};line-height:24px;letter-spacing:-0.01em;color:${color};">${escapeHtml(line)}</p>`;
     })
     .join('\n');
 }
@@ -339,17 +339,17 @@ function defangAutoLink(escapedStr) {
 }
 
 function buildSpecRow({ label, valueHtml, isLast = false, fontText }) {
-  const borderStyle = isLast ? '' : 'border-bottom:1px solid #EBEBF0;';
+  const borderStyle = isLast ? '' : 'border-bottom:1px solid #E5E5EA;';
   const borderClass = isLast ? '' : 'fm-sep';
   return `
                 <tr>
-                  <td class="${borderClass}" style="padding:11px 0;${borderStyle}">
+                  <td class="${borderClass}" style="padding:12px 0;${borderStyle}">
                     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
                       <tr>
-                        <td class="fm-row-l fm-muted" valign="top" style="font-family:${fontText};font-size:13px;font-weight:500;line-height:20px;color:#6E6E73;padding-right:16px;white-space:nowrap;">
+                        <td class="fm-row-l fm-muted" valign="top" style="font-family:${fontText};font-size:13px;font-weight:400;line-height:20px;letter-spacing:-0.008em;color:#6E6E73;padding-right:16px;white-space:nowrap;">
                           ${label}
                         </td>
-                        <td class="fm-row-v fm-primary" align="right" valign="top" style="font-family:${fontText};font-size:13.5px;font-weight:500;line-height:20px;color:#111113;word-break:break-word;">
+                        <td class="fm-row-v fm-primary" align="right" valign="top" style="font-family:${fontText};font-size:13.5px;font-weight:500;line-height:20px;letter-spacing:-0.01em;color:#1D1D1F;font-variant-numeric:tabular-nums;word-break:break-word;">
                           ${valueHtml}
                         </td>
                       </tr>
@@ -380,35 +380,29 @@ function buildReminderEmailHtml({
 
   const isTestEmail =
     !taskText &&
-    !noteTitle &&
-    /kiểm tra|kết nối|smtp|test/i.test(`${subject || ''} ${content || ''}`);
+    /kiểm tra|kết nối.*smtp|smtp.*sẵn sàng|gửi mail tự động đã sẵn sàng|test/i.test(
+      `${subject || ''} ${noteTitle || ''} ${content || ''}`
+    );
   const isOverdue = dueAt ? new Date(dueAt).getTime() < Date.now() : false;
 
   const sentInfo = formatEditorialDate(new Date());
   const dueInfo = dueAt ? formatEditorialDate(dueAt) : null;
 
+  // Authentic Apple email font stack: SF Pro on Apple platforms, Helvetica Neue / Arial on Windows/Web (never heavy Segoe UI or Courier)
   const FONT_TEXT =
-    "-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
+    "-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', Helvetica, Arial, sans-serif";
   const FONT_DISPLAY =
-    "-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
-  const FONT_MONO =
-    "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace";
-
-  const eyebrowLabel = isTestEmail
-    ? 'XÁC NHẬN KẾT NỐI SMTP'
-    : isOverdue
-      ? 'QUÁ HẠN CẦN XỬ LÝ'
-      : 'LỊCH NHẮC CÔNG VIỆC';
+    "-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Helvetica, Arial, sans-serif";
 
   const statusText = isTestEmail
     ? 'Đã kết nối'
     : isOverdue
-      ? 'Cần xử lý'
-      : 'Đang chờ';
+      ? 'Quá hạn'
+      : 'Nhắc việc';
 
-  const accentHex = isTestEmail ? '#15803D' : isOverdue ? '#DC2626' : '#0071E3';
+  const accentHex = isTestEmail ? '#1D8348' : isOverdue ? '#D70015' : '#0071E3';
   const accentClass = isTestEmail ? 'fm-accent-green' : isOverdue ? 'fm-accent-red' : 'fm-accent-blue';
-  const ctaBg = isOverdue ? '#DC2626' : '#0071E3';
+  const ctaBg = isOverdue ? '#D70015' : '#0071E3';
 
   const headline = isTestEmail
     ? 'Kết nối Gmail SMTP đã sẵn sàng'
@@ -417,7 +411,7 @@ function buildReminderEmailHtml({
       : safeNoteTitle || safeSubject;
 
   const preheaderText = isTestEmail
-    ? `Kết nối Gmail SMTP (${smtpHost || 'smtp.gmail.com'}) đã xác thực thành công — Trợ Lý Thu Mua • Farmers Market.`
+    ? `Kết nối Gmail SMTP (${smtpHost || 'smtp.gmail.com'}) đã xác thực thành công — Farmers Market.`
     : `${taskText || noteTitle || subject || 'Nhắc việc từ FM Workspace'}${dueInfo ? ` · Hạn: ${dueInfo.fullDate}` : ''}`;
 
   const bodyHtml = formatAppleBodyParagraphs(content, FONT_TEXT);
@@ -426,11 +420,11 @@ function buildReminderEmailHtml({
     ? [
         {
           label: 'Trạng thái',
-          valueHtml: `<span class="fm-accent-green" style="color:#15803D;font-weight:600;">Sẵn sàng &middot; Mã hóa TLS 1.2+</span>`,
+          valueHtml: `<span class="fm-accent-green" style="color:#1D8348;font-weight:500;">Sẵn sàng &middot; TLS 1.2+</span>`,
         },
         {
           label: 'Máy chủ',
-          valueHtml: `<span class="fm-primary" style="font-family:${FONT_MONO};font-size:12.5px;color:#111113;text-decoration:none;">${safeSmtpHost}</span>`,
+          valueHtml: `<span class="fm-primary" style="color:#1D1D1F;text-decoration:none;">${safeSmtpHost}</span>`,
         },
         {
           label: 'Bảo mật',
@@ -440,7 +434,7 @@ function buildReminderEmailHtml({
           ? [
               {
                 label: 'Hộp thư nhận',
-                valueHtml: `<span class="fm-primary" style="font-family:${FONT_MONO};font-size:12.5px;color:#111113;text-decoration:none;">${safeTo}</span>`,
+                valueHtml: `<span class="fm-primary" style="color:#1D1D1F;text-decoration:none;">${safeTo}</span>`,
               },
             ]
           : []),
@@ -462,7 +456,7 @@ function buildReminderEmailHtml({
           ? [
               {
                 label: 'Thời hạn',
-                valueHtml: `<span class="${isOverdue ? 'fm-accent-red' : 'fm-primary'}" style="color:${isOverdue ? '#DC2626' : '#111113'};font-weight:600;">${escapeHtml(dueInfo.fullDate)}${isOverdue ? ' &middot; Quá hạn' : ''}</span>`,
+                valueHtml: `<span class="${isOverdue ? 'fm-accent-red' : 'fm-primary'}" style="color:${isOverdue ? '#D70015' : '#1D1D1F'};font-weight:500;">${escapeHtml(dueInfo.fullDate)}${isOverdue ? ' &middot; Quá hạn' : ''}</span>`,
               },
             ]
           : []),
@@ -470,7 +464,7 @@ function buildReminderEmailHtml({
           ? [
               {
                 label: 'Người nhận',
-                valueHtml: `<span class="fm-primary" style="font-family:${FONT_MONO};font-size:12.5px;color:#111113;text-decoration:none;">${safeTo}</span>`,
+                valueHtml: `<span class="fm-primary" style="color:#1D1D1F;text-decoration:none;">${safeTo}</span>`,
               },
             ]
           : []),
@@ -491,7 +485,7 @@ function buildReminderEmailHtml({
     )
     .join('');
 
-  const ctaLabel = isTestEmail ? 'Mở FM Workspace' : 'Mở ghi chú trong FM Workspace';
+  const ctaLabel = isTestEmail ? 'Mở FM Workspace' : 'Xem trong FM Workspace';
 
   return `<!DOCTYPE html>
 <html lang="vi">
@@ -518,65 +512,67 @@ function buildReminderEmailHtml({
     }
 
     @media (prefers-color-scheme: dark) {
-      body, .fm-canvas { background-color: #0B0B0D !important; color: #F5F5F7 !important; }
-      .fm-sheet { background-color: #161618 !important; border-color: #2A2A2E !important; }
-      .fm-sep { border-color: #2A2A2E !important; }
+      body, .fm-canvas { background-color: #1C1C1E !important; color: #F5F5F7 !important; }
+      .fm-panel { background-color: #2C2C2E !important; }
+      .fm-sep { border-color: #3A3A3C !important; }
       .fm-primary { color: #F5F5F7 !important; }
-      .fm-body-text { color: #D1D1D6 !important; }
-      .fm-muted { color: #8E8E93 !important; }
+      .fm-body-text { color: #E5E5EA !important; }
+      .fm-muted { color: #98989D !important; }
       .fm-accent-green { color: #30D158 !important; }
-      .fm-accent-blue { color: #4DA3FF !important; }
-      .fm-accent-red { color: #FF6961 !important; }
+      .fm-accent-blue { color: #2997FF !important; }
+      .fm-accent-red { color: #FF453A !important; }
       .fm-cta { background-color: ${isOverdue ? '#FF453A' : '#0A84FF'} !important; color: #FFFFFF !important; }
+      .fm-cta span { color: #FFFFFF !important; }
     }
 
-    [data-ogsc] .fm-canvas { background-color: #0B0B0D !important; }
-    [data-ogsc] .fm-sheet { background-color: #161618 !important; border-color: #2A2A2E !important; }
-    [data-ogsc] .fm-sep { border-color: #2A2A2E !important; }
+    [data-ogsc] .fm-canvas { background-color: #1C1C1E !important; }
+    [data-ogsc] .fm-panel { background-color: #2C2C2E !important; }
+    [data-ogsc] .fm-sep { border-color: #3A3A3C !important; }
     [data-ogsc] .fm-primary { color: #F5F5F7 !important; }
-    [data-ogsc] .fm-body-text { color: #D1D1D6 !important; }
-    [data-ogsc] .fm-muted { color: #8E8E93 !important; }
+    [data-ogsc] .fm-body-text { color: #E5E5EA !important; }
+    [data-ogsc] .fm-muted { color: #98989D !important; }
     [data-ogsc] .fm-accent-green { color: #30D158 !important; }
-    [data-ogsc] .fm-accent-blue { color: #4DA3FF !important; }
-    [data-ogsc] .fm-accent-red { color: #FF6961 !important; }
+    [data-ogsc] .fm-accent-blue { color: #2997FF !important; }
+    [data-ogsc] .fm-accent-red { color: #FF453A !important; }
+    [data-ogsc] .fm-cta span { color: #FFFFFF !important; }
 
     @media only screen and (max-width: 600px) {
-      .fm-outer { padding: 16px 12px 24px 12px !important; }
-      .fm-pad { padding-left: 20px !important; padding-right: 20px !important; }
-      .fm-headline { font-size: 20px !important; line-height: 27px !important; }
+      .fm-outer { padding: 24px 18px 32px 18px !important; }
+      .fm-headline { font-size: 22px !important; line-height: 28px !important; }
+      .fm-panel-pad { padding: 4px 16px !important; }
       .fm-row-l, .fm-row-v { display: block !important; width: 100% !important; text-align: left !important; padding-right: 0 !important; }
       .fm-row-v { padding-top: 2px !important; }
       .fm-cta { display: block !important; width: 100% !important; box-sizing: border-box !important; text-align: center !important; }
     }
   </style>
 </head>
-<body id="body" class="fm-canvas" style="margin:0;padding:0;background-color:#F5F5F7;font-family:${FONT_TEXT};color:#111113;-webkit-font-smoothing:antialiased;">
+<body id="body" class="fm-canvas" style="margin:0;padding:0;background-color:#FFFFFF;font-family:${FONT_TEXT};color:#1D1D1F;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;">
   <div style="display:none;max-height:0;overflow:hidden;opacity:0;font-size:1px;line-height:1px;color:transparent;">
     ${escapeHtml(preheaderText)}&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;
   </div>
 
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="fm-canvas" style="background-color:#F5F5F7;width:100%;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="fm-canvas" style="background-color:#FFFFFF;width:100%;">
     <tr>
-      <td align="center" class="fm-outer" style="padding:32px 16px 40px 16px;">
+      <td align="center" class="fm-outer" style="padding:36px 24px 40px 24px;">
 
-        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="fm-sheet" style="max-width:560px;width:100%;background-color:#FFFFFF;border:1px solid #E5E5EA;border-radius:12px;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;width:100%;">
 
-          <!-- Clean Brand Header -->
+          <!-- Apple-style Minimal Brand Bar -->
           <tr>
-            <td class="fm-pad fm-sep" style="padding:22px 28px 18px 28px;border-bottom:1px solid #EBEBF0;">
+            <td style="padding:0 0 28px 0;">
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
                 <tr>
                   <td align="left" valign="middle">
                     <table role="presentation" cellpadding="0" cellspacing="0" border="0">
                       <tr>
-                        <td valign="middle" style="padding-right:12px;">
-                          <img src="${logoUrl}" width="36" height="36" alt="Farmers Market" style="display:block;width:36px;height:36px;border-radius:50%;border:0;outline:none;text-decoration:none;" />
+                        <td valign="middle" style="padding-right:10px;">
+                          <img src="${logoUrl}" width="32" height="32" alt="Farmers Market" style="display:block;width:32px;height:32px;border-radius:50%;border:0;outline:none;text-decoration:none;" />
                         </td>
                         <td valign="middle">
-                          <div class="fm-primary" style="font-family:${FONT_DISPLAY};font-size:15px;font-weight:700;line-height:19px;letter-spacing:-0.015em;color:#111113;">
+                          <div class="fm-primary" style="font-family:${FONT_DISPLAY};font-size:15px;font-weight:600;line-height:19px;letter-spacing:-0.016em;color:#1D1D1F;">
                             Farmers Market
                           </div>
-                          <div class="fm-muted" style="font-family:${FONT_TEXT};font-size:12px;font-weight:400;line-height:16px;color:#6E6E73;margin-top:1px;">
+                          <div class="fm-muted" style="font-family:${FONT_TEXT};font-size:12px;font-weight:400;line-height:15px;color:#86868B;">
                             FM Workspace
                           </div>
                         </td>
@@ -584,8 +580,8 @@ function buildReminderEmailHtml({
                     </table>
                   </td>
                   <td align="right" valign="middle" style="white-space:nowrap;">
-                    <span class="${accentClass}" style="font-family:${FONT_TEXT};font-size:12px;font-weight:600;line-height:16px;color:${accentHex};">
-                      &#9679;&nbsp;${statusText}
+                    <span class="${accentClass}" style="font-family:${FONT_TEXT};font-size:12.5px;font-weight:500;line-height:16px;letter-spacing:-0.008em;color:${accentHex};">
+                      ${statusText}
                     </span>
                   </td>
                 </tr>
@@ -593,54 +589,61 @@ function buildReminderEmailHtml({
             </td>
           </tr>
 
-          <!-- Main Content -->
+          <!-- Apple-style Semibold Headline -->
           <tr>
-            <td class="fm-pad" style="padding:26px 28px 28px 28px;">
-
-              <div class="${accentClass}" style="font-family:${FONT_TEXT};font-size:11.5px;font-weight:700;line-height:16px;letter-spacing:0.04em;color:${accentHex};margin:0 0 8px 0;">
-                ${eyebrowLabel}
-              </div>
-
-              <h1 class="fm-headline fm-primary" style="margin:0 0 16px 0;font-family:${FONT_DISPLAY};font-size:22px;font-weight:700;line-height:30px;letter-spacing:-0.02em;color:#111113;">
+            <td style="padding:0 0 18px 0;">
+              <h1 class="fm-headline fm-primary" style="margin:0;font-family:${FONT_DISPLAY};font-size:26px;font-weight:600;line-height:32px;letter-spacing:-0.025em;color:#1D1D1F;">
                 ${headline}
               </h1>
+            </td>
+          </tr>
 
-              ${bodyHtml ? `<div style="margin:0 0 22px 0;">${bodyHtml}</div>` : ''}
+          <!-- Clean Editorial Body -->
+          ${bodyHtml ? `<tr><td style="padding:0 0 24px 0;">${bodyHtml}</td></tr>` : ''}
 
-              <!-- Flat Hairline Details -->
-              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="fm-sep" style="width:100%;border-top:1px solid #EBEBF0;border-bottom:1px solid #EBEBF0;margin:0 0 24px 0;">
-                ${specRowsHtml}
+          <!-- Apple-style Soft Neutral Summary Panel -->
+          <tr>
+            <td style="padding:0 0 28px 0;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="fm-panel" style="width:100%;background-color:#F5F5F7;border-radius:12px;">
+                <tr>
+                  <td class="fm-panel-pad" style="padding:4px 20px;">
+                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;">
+                      ${specRowsHtml}
+                    </table>
+                  </td>
+                </tr>
               </table>
+            </td>
+          </tr>
 
-              <!-- Flat Solid CTA -->
+          <!-- Apple Pill CTA Button (explicit white span so Gmail never turns link black) -->
+          <tr>
+            <td style="padding:0 0 36px 0;">
               <table role="presentation" cellpadding="0" cellspacing="0" border="0">
                 <tr>
                   <td align="left">
-                    <a href="${workspaceUrl}" target="_blank" rel="noopener noreferrer" class="fm-cta" style="display:inline-block;padding:11px 22px;background-color:${ctaBg};color:#FFFFFF;font-family:${FONT_TEXT};font-size:14px;font-weight:600;line-height:20px;text-decoration:none;border-radius:8px;">
-                      ${ctaLabel}
+                    <a href="${workspaceUrl}" target="_blank" rel="noopener noreferrer" class="fm-cta" style="display:inline-block;padding:11px 24px;background-color:${ctaBg};color:#FFFFFF !important;font-family:${FONT_TEXT};font-size:14px;font-weight:500;line-height:20px;letter-spacing:-0.01em;text-decoration:none;border-radius:980px;">
+                      <span style="color:#FFFFFF;text-decoration:none;">${ctaLabel}</span>
                     </a>
                   </td>
                 </tr>
               </table>
-
             </td>
           </tr>
 
-        </table>
-
-        <!-- Quiet Footer -->
-        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;width:100%;margin-top:16px;">
+          <!-- Apple Quiet Hairline Footer -->
           <tr>
-            <td align="center" style="padding:0 16px;">
-              <div class="fm-muted" style="font-family:${FONT_TEXT};font-size:12px;font-weight:400;line-height:18px;color:#6E6E73;">
+            <td class="fm-sep" style="padding:20px 0 0 0;border-top:1px solid #E5E5EA;">
+              <div class="fm-muted" style="font-family:${FONT_TEXT};font-size:12px;font-weight:400;line-height:18px;color:#86868B;">
                 Farmers Market Vietnam &middot; Hệ thống nội bộ Trợ Lý Thu Mua
               </div>
-              <div class="fm-muted" style="font-family:${FONT_TEXT};font-size:12px;font-weight:400;line-height:18px;color:#6E6E73;margin-top:2px;">
-                Gửi tự động từ cấu hình SMTP cá nhân &middot;
-                <a href="${workspaceUrl}" target="_blank" rel="noopener noreferrer" class="fm-muted" style="color:#6E6E73;text-decoration:underline;">fm-workspace.vercel.app</a>
+              <div class="fm-muted" style="font-family:${FONT_TEXT};font-size:12px;font-weight:400;line-height:18px;color:#86868B;margin-top:2px;">
+                Email được gửi tự động từ cấu hình SMTP cá nhân trên
+                <a href="${workspaceUrl}" target="_blank" rel="noopener noreferrer" class="fm-accent-blue" style="color:#0071E3;text-decoration:none;"><span style="color:#0071E3;text-decoration:none;">fm-workspace.vercel.app</span></a>.
               </div>
             </td>
           </tr>
+
         </table>
 
       </td>

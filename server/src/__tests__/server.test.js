@@ -345,13 +345,16 @@ async function runTests() {
     assert.strictEqual(emailHtml.includes('buyer&#8203;@farmersmarket&#8203;.vn'), true, 'Reminder email recipient must defang iOS/Gmail blue auto-links');
     const smtpTestEmailHtml = buildReminderEmailHtml({
       content: 'Kết nối SMTP thành công.',
-      subject: 'Kiểm tra kết nối SMTP',
+      noteTitle: 'Kết nối Gmail SMTP đã sẵn sàng',
+      subject: '[Farmers Market] Kết nối gửi mail tự động đã sẵn sàng',
       smtpHost: 'smtp.gmail.com',
       smtpPort: 465,
       to: 'buyer@farmersmarket.vn',
     });
+    assert.strictEqual(smtpTestEmailHtml.includes('Đã kết nối'), true, 'SMTP test email must detect test mode even when noteTitle is passed');
     assert.strictEqual(smtpTestEmailHtml.includes('smtp&#8203;.gmail&#8203;.com'), true, 'SMTP test email host must defang iOS/Gmail blue auto-links');
     assert.strictEqual(smtpTestEmailHtml.includes('buyer&#8203;@farmersmarket&#8203;.vn'), true, 'SMTP test email recipient must defang iOS/Gmail blue auto-links');
+    assert.strictEqual(smtpTestEmailHtml.includes('<span style="color:#FFFFFF;text-decoration:none;">'), true, 'Email CTA must wrap label in explicit white span for Gmail');
     const vercelEmailSrc = fs.readFileSync(
       path.resolve(__dirname, '../../../client/api/notifications/[action].js'),
       'utf8'

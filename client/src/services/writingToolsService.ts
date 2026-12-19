@@ -2289,8 +2289,8 @@ export const extractLiveTextBlocksWithGeminiFailover = async (
     'Return ONLY JSON array: [{"text":"exact text","box_2d":[ymin,xmin,ymax,xmax]}]\n' +
     'Rules:\n' +
     '- "text": 100% exact verbatim characters and Vietnamese diacritics. Preserve URLs, bare domains, emails (no spaces around @ or dots), and phone numbers with exact digits (never confuse 0/O or 1/l/I). Never summarize, translate, or omit small text. Skip masked password dots (••••).\n' +
-    '- "box_2d": tight integer [ymin,xmin,ymax,xmax] normalized 0..1000 enclosing the full text span including Vietnamese marks and trailing chars.\n' +
-    '- Split distinct table columns, badges, or buttons into separate items. Return [] if no text.';
+    '- "box_2d": tight non-overlapping integer [ymin,xmin,ymax,xmax] normalized 0..1000 enclosing the full text span including Vietnamese marks and trailing chars.\n' +
+    '- Keep continuous text on the same visual line in ONE single box (never split around bullets "•", "·", hyphens, or inside a sentence). Only split horizontally across distinct table columns, badges, or separate buttons. Return [] if no text.';
 
   const liveTextResponseSchema = {
     type: 'ARRAY',

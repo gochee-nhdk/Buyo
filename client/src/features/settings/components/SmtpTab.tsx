@@ -120,7 +120,6 @@ export const SmtpTab: React.FC = React.memo(() => {
       const res = await reminderService.sendAutomatedEmail({
         to: recipient,
         subject: '[Farmers Market] Kết nối gửi mail tự động đã sẵn sàng',
-        noteTitle: 'Kết nối Gmail SMTP đã sẵn sàng',
         content:
           'Kính chào anh/chị,\nHệ thống gửi thư tự động của Trợ Lý Thu Mua • Farmers Market (FM Workspace) đã được kết nối và xác thực thành công.\nTừ thời điểm này, toàn bộ lịch nhắc ghi chú và các đầu việc thu mua quan trọng sẽ được gửi trực tiếp về hộp thư này đúng tiến độ.',
       });

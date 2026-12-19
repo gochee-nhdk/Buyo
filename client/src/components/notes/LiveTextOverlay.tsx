@@ -175,8 +175,12 @@ const LIVE_TEXT_SCOPED_STYLES = `
 
 .fm-live-text-line {
   box-sizing: border-box;
-  border-radius: 3px;
+  border-radius: 4px;
   transition: background-color ${motionTokens.duration.micro}ms ${motionTokens.easing.smooth};
+}
+
+.fm-live-text-layer[data-interactive="true"] .fm-live-text-line:hover {
+  background-color: rgba(10, 132, 255, 0.13);
 }
 
 .fm-live-text-layer[data-interactive="true"] .fm-live-text-line[data-copied="true"] {
@@ -199,10 +203,10 @@ const LIVE_TEXT_SCOPED_STYLES = `
 }
 `;
 
-const SPOTLIGHT_MIN_PAD_X = 5;
-const SPOTLIGHT_MAX_PAD_X = 11;
-const SPOTLIGHT_MIN_PAD_Y = 3;
-const SPOTLIGHT_MAX_PAD_Y = 6.5;
+const SPOTLIGHT_MIN_PAD_X = 2.5;
+const SPOTLIGHT_MAX_PAD_X = 5.5;
+const SPOTLIGHT_MIN_PAD_Y = 1;
+const SPOTLIGHT_MAX_PAD_Y = 2.5;
 
 export const LiveTextOverlay: React.FC<LiveTextOverlayProps> = ({
   imageId,
@@ -401,7 +405,7 @@ export const LiveTextOverlay: React.FC<LiveTextOverlayProps> = ({
     const heightPx = imageRect.height;
     if (widthPx <= 0 || heightPx <= 0) return [];
 
-    return result.lines.map((line, lineIdx) => {
+    const items = result.lines.map((line, lineIdx) => {
       const lineLeftPct = line.bbox.x0 * 100;
       const lineTopPct = line.bbox.y0 * 100;
       const lineWidthNorm = Math.max(0.002, line.bbox.x1 - line.bbox.x0);
@@ -453,13 +457,13 @@ export const LiveTextOverlay: React.FC<LiveTextOverlayProps> = ({
           ? clampScaleX(lineTargetPx / lineMeasuredPx)
           : 1;
 
-      const padX = Math.max(SPOTLIGHT_MIN_PAD_X, Math.min(SPOTLIGHT_MAX_PAD_X, lineHeightPx * 0.34));
-      const padY = Math.max(SPOTLIGHT_MIN_PAD_Y, Math.min(SPOTLIGHT_MAX_PAD_Y, lineHeightPx * 0.24));
+      const padX = Math.max(SPOTLIGHT_MIN_PAD_X, Math.min(SPOTLIGHT_MAX_PAD_X, lineHeightPx * 0.22));
+      const padY = Math.max(SPOTLIGHT_MIN_PAD_Y, Math.min(SPOTLIGHT_MAX_PAD_Y, lineHeightPx * 0.12));
       const cutoutX = Math.max(0, lineLeftPx - padX);
       const cutoutY = Math.max(0, lineTopPx - padY);
       const cutoutW = Math.min(widthPx - cutoutX, lineTargetPx + padX * 2);
       const cutoutH = Math.min(heightPx - cutoutY, lineHeightPx + padY * 2);
-      const cutoutRadius = Math.max(4, Math.min(8, cutoutH * 0.32));
+      const cutoutRadius = Math.max(3, Math.min(5.5, cutoutH * 0.24));
 
       return {
         key: `line-${lineIdx}`,
@@ -478,6 +482,53 @@ export const LiveTextOverlay: React.FC<LiveTextOverlayProps> = ({
         words,
       };
     });
+
+    // Resolve any 2D collisions between spotlight cutout pills so adjacent lines/columns NEVER overlap
+    const resolved = items.map((it) => ({ ...it }));
+    const V_GAP = 1.5;
+    const H_GAP = 2.5;
+    for (let i = 0; i < resolved.length; i++) {
+      for (let j = i + 1; j < resolved.length; j++) {
+        const a = resolved[i];
+        const b = resolved[j];
+        const ax1 = a.cutoutX + a.cutoutW;
+        const ay1 = a.cutoutY + a.cutoutH;
+        const bx1 = b.cutoutX + b.cutoutW;
+        const by1 = b.cutoutY + b.cutoutH;
+
+        const overlapX = Math.min(ax1, bx1) - Math.max(a.cutoutX, b.cutoutX);
+        const overlapY = Math.min(ay1, by1) - Math.max(a.cutoutY, b.cutoutY);
+        if (overlapX <= 0 || overlapY <= 0) continue;
+
+        const minH = Math.max(1, Math.min(a.cutoutH, b.cutoutH));
+        const sameRow = overlapY / minH >= 0.45;
+
+        if (sameRow) {
+          const left = a.cutoutX <= b.cutoutX ? a : b;
+          const right = left === a ? b : a;
+          const midX = (left.cutoutX + left.cutoutW + right.cutoutX) / 2;
+          const newLeftW = Math.max(4, midX - H_GAP / 2 - left.cutoutX);
+          const newRightX = Math.min(right.cutoutX + right.cutoutW - 4, midX + H_GAP / 2);
+          const newRightW = Math.max(4, right.cutoutX + right.cutoutW - newRightX);
+          left.cutoutW = newLeftW;
+          right.cutoutX = newRightX;
+          right.cutoutW = newRightW;
+        } else {
+          const top = a.cutoutY <= b.cutoutY ? a : b;
+          const bottom = top === a ? b : a;
+          const midY = (top.cutoutY + top.cutoutH + bottom.cutoutY) / 2;
+          const newTopH = Math.max(4, midY - V_GAP / 2 - top.cutoutY);
+          const newBottomY = Math.min(bottom.cutoutY + bottom.cutoutH - 4, midY + V_GAP / 2);
+          const newBottomH = Math.max(4, bottom.cutoutY + bottom.cutoutH - newBottomY);
+          top.cutoutH = newTopH;
+          bottom.cutoutY = newBottomY;
+          bottom.cutoutH = newBottomH;
+          top.cutoutRadius = Math.max(2.5, Math.min(top.cutoutRadius, top.cutoutH * 0.28));
+          bottom.cutoutRadius = Math.max(2.5, Math.min(bottom.cutoutRadius, bottom.cutoutH * 0.28));
+        }
+      }
+    }
+    return resolved;
   }, [result, imageRect.width, imageRect.height]);
 
   const hasText = renderedLines.length > 0;
@@ -705,7 +756,7 @@ export const LiveTextOverlay: React.FC<LiveTextOverlayProps> = ({
               y="0"
               width={imageRect.width}
               height={imageRect.height}
-              fill="rgba(0, 0, 0, 0.42)"
+              fill="rgba(0, 0, 0, 0.36)"
               mask={`url(#${spotlightMaskId})`}
             />
             {renderedLines.map((line) => (
@@ -718,8 +769,8 @@ export const LiveTextOverlay: React.FC<LiveTextOverlayProps> = ({
                 rx={line.cutoutRadius}
                 ry={line.cutoutRadius}
                 fill="none"
-                stroke="rgba(255, 255, 255, 0.22)"
-                strokeWidth="0.85"
+                stroke="rgba(255, 255, 255, 0.18)"
+                strokeWidth="0.75"
               />
             ))}
           </svg>

@@ -1570,9 +1570,46 @@ async function tryGeminiVisionBBoxPrimary(
     return a.bbox.x0 - b.bbox.x0;
   });
 
+  // Smart same-line fragment merging & deduplication: merges accidental horizontal splits on the same visual line
+  // (e.g. "Mua" + "•" + "Farmers Market") while keeping distinct table columns separated.
+  const mergedLines: LiveTextLine[] = [];
+  for (const current of lines) {
+    const prev = mergedLines[mergedLines.length - 1];
+    if (!prev) {
+      mergedLines.push(current);
+      continue;
+    }
+    const prevH = Math.max(0.001, prev.bbox.y1 - prev.bbox.y0);
+    const currH = Math.max(0.001, current.bbox.y1 - current.bbox.y0);
+    const minH = Math.min(prevH, currH);
+    const maxH = Math.max(prevH, currH);
+    const overlapY = Math.min(prev.bbox.y1, current.bbox.y1) - Math.max(prev.bbox.y0, current.bbox.y0);
+    const sameRow = overlapY / minH >= 0.55 && maxH / minH <= 1.45;
+    const gapX = current.bbox.x0 - prev.bbox.x1;
+
+    if (sameRow && gapX <= minH * 1.15) {
+      // Skip near-identical duplicate fragment fully contained inside previous line
+      const overlapX = Math.min(prev.bbox.x1, current.bbox.x1) - Math.max(prev.bbox.x0, current.bbox.x0);
+      const currW = Math.max(0.001, current.bbox.x1 - current.bbox.x0);
+      if (overlapX / currW >= 0.8 && prev.text.toLowerCase().includes(current.text.toLowerCase())) {
+        continue;
+      }
+      prev.text = `${prev.text} ${current.text}`.replace(/\s+/g, ' ').trim();
+      prev.bbox = {
+        x0: Math.min(prev.bbox.x0, current.bbox.x0),
+        y0: Math.min(prev.bbox.y0, current.bbox.y0),
+        x1: Math.max(prev.bbox.x1, current.bbox.x1),
+        y1: Math.max(prev.bbox.y1, current.bbox.y1),
+      };
+      prev.words = [...prev.words, ...current.words];
+      continue;
+    }
+    mergedLines.push(current);
+  }
+
   return {
-    lines,
-    fullText: lines.map((l) => l.text).join('\n'),
+    lines: mergedLines,
+    fullText: mergedLines.map((l) => l.text).join('\n'),
     refined: true,
     hasAccurateBBoxes: true,
     bboxCalibrated: true,

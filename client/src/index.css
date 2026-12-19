@@ -2298,6 +2298,56 @@ tbody td {
   outline-offset: 2px;
 }
 
+/* ==========================================================================
+   Cross-OS & Legacy Device Compatibility Fallbacks
+   (Older iOS 14/15 Safari, Android 9/10 WebView, Low-RAM/Low-Core PCs)
+   ========================================================================== */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass-material,
+  .liquid-glass-panel,
+  .liquid-lens-pill,
+  .liquid-lens-circle,
+  .glass-btn {
+    background-color: rgba(255, 255, 255, 0.96) !important;
+  }
+
+  .dark .glass-material,
+  .dark .liquid-glass-panel,
+  .dark .liquid-lens-pill,
+  .dark .liquid-lens-circle,
+  .dark .glass-btn {
+    background-color: rgba(34, 34, 40, 0.96) !important;
+  }
+}
+
+.fm-legacy-gpu .glass-material,
+.fm-legacy-gpu .liquid-glass-panel,
+.fm-legacy-gpu .liquid-lens-pill,
+.fm-legacy-gpu .liquid-lens-circle,
+.fm-legacy-gpu .glass-btn {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  background-color: rgba(255, 255, 255, 0.96);
+}
+
+.dark.fm-legacy-gpu .glass-material,
+.dark.fm-legacy-gpu .liquid-glass-panel,
+.dark.fm-legacy-gpu .liquid-lens-pill,
+.dark.fm-legacy-gpu .liquid-lens-circle,
+.dark.fm-legacy-gpu .glass-btn {
+  background-color: rgba(34, 34, 40, 0.96);
+}
+
+@supports not (height: 100dvh) {
+  .min-h-dvh {
+    min-height: 100vh;
+  }
+  .h-dvh {
+    height: 100vh;
+  }
+}
+
+
 /* Accessibility: Honor Reduce Transparency */
 @media (prefers-reduced-transparency: reduce) {
   .liquid-glass-segmented-track,
