@@ -338,7 +338,15 @@ function WorkspaceToaster() {
   useEffect(() => {
     if (typeof window === 'undefined' || typeof document === 'undefined') return;
     let observedMain: Element | null = null;
-    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => updateBounds()) : null;
+    let pendingResizeRaf: number | null = null;
+    const scheduleUpdateBounds = () => {
+      if (pendingResizeRaf !== null) return;
+      pendingResizeRaf = requestAnimationFrame(() => {
+        pendingResizeRaf = null;
+        updateBounds();
+      });
+    };
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(scheduleUpdateBounds) : null;
 
     const updateBounds = () => {
       const mainEl = document.querySelector('main');
@@ -381,14 +389,15 @@ function WorkspaceToaster() {
           })
         : null;
     mo?.observe(document.body, { childList: true, subtree: true });
-    window.addEventListener('resize', updateBounds);
+    window.addEventListener('resize', scheduleUpdateBounds, { passive: true });
 
     return () => {
       cancelAnimationFrame(raf);
+      if (pendingResizeRaf !== null) cancelAnimationFrame(pendingResizeRaf);
       if (pendingMutationRaf !== null) cancelAnimationFrame(pendingMutationRaf);
       ro?.disconnect();
       mo?.disconnect();
-      window.removeEventListener('resize', updateBounds);
+      window.removeEventListener('resize', scheduleUpdateBounds);
     };
   }, []);
 

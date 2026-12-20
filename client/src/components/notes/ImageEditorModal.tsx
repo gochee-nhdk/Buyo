@@ -2532,7 +2532,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
         <div
           style={{
             transform: `translate3d(${editorPan.x}px, ${editorPan.y}px, 0) scale(${editorZoom})`,
-            transition: isDraggingPan ? 'none' : 'transform 180ms cubic-bezier(0.22, 1, 0.36, 1)',
+            transition: isDraggingPan ? 'none' : 'transform var(--motion-duration-exit) var(--motion-ease-fluid)',
           }}
           className="will-change-transform flex items-center justify-center"
         >
@@ -2642,7 +2642,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
               <div
                 ref={inlineToolbarRef}
                 className={cn(
-                  'absolute z-30 flex items-center gap-1 h-7 px-1.5 rounded-full bg-[#1c1c21]/88 backdrop-blur-xl border border-white/18 shadow-[0_8px_24px_rgba(0,0,0,0.36),inset_0_1px_0_rgba(255,255,255,0.22)] text-white w-max antialiased origin-bottom',
+                  'absolute z-30 flex items-center gap-1 h-7 px-1.5 rounded-full bg-[#1c1c21]/92 backdrop-blur-md border border-white/18 shadow-[0_8px_24px_rgba(0,0,0,0.36),inset_0_1px_0_rgba(255,255,255,0.22)] text-white w-max antialiased origin-bottom',
                   alignToolbarRight ? 'right-0' : 'left-0',
                   flipToolbarBelow
                     ? 'top-full mt-2 origin-top apple-popover-tl'
@@ -3333,7 +3333,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                         }
                       }}
                       className={cn(
-                        "w-[292px] rounded-[20px] bg-[#18181d]/95 backdrop-blur-xl border border-white/15 shadow-[0_24px_64px_rgba(0,0,0,0.72),inset_0_1px_0_rgba(255,255,255,0.18)] p-3.5 space-y-3 text-white font-sans select-none",
+                        "w-[292px] rounded-[20px] bg-[#18181d]/96 backdrop-blur-md border border-white/15 shadow-[0_24px_64px_rgba(0,0,0,0.72),inset_0_1px_0_rgba(255,255,255,0.18)] p-3.5 space-y-3 text-white font-sans select-none",
                         colorPickerPresence.isExiting ? "apple-picker-close-up" : "apple-picker-open-up"
                       )}
                     >
@@ -3530,7 +3530,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                       <div
                         onMouseDown={(e) => e.preventDefault()}
                         className={cn(
-                          "absolute bottom-full mb-2.5 left-0 w-64 rounded-[16px] bg-[#1c1c1e]/95 backdrop-blur-xl border border-white/15 shadow-[0_24px_60px_rgba(0,0,0,0.72),inset_0_1px_0_rgba(255,255,255,0.16)] p-1.5 z-50 text-white",
+                          "absolute bottom-full mb-2.5 left-0 w-64 rounded-[16px] bg-[#1c1c1e]/96 backdrop-blur-md border border-white/15 shadow-[0_24px_60px_rgba(0,0,0,0.72),inset_0_1px_0_rgba(255,255,255,0.16)] p-1.5 z-50 text-white",
                           fontDropdownPresence.isExiting ? "apple-popover-close-bl" : "apple-popover-bl"
                         )}
                       >
@@ -3742,7 +3742,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                     {textEffectsPresence.shouldRender && (
                       <div
                         className={cn(
-                          "absolute bottom-full mb-2.5 right-0 w-[296px] rounded-[20px] bg-[#18181d]/95 backdrop-blur-xl border border-white/14 shadow-[0_24px_64px_rgba(0,0,0,0.72),inset_0_1px_0_rgba(255,255,255,0.16)] p-2.5 z-50 text-white font-sans select-none",
+                          "absolute bottom-full mb-2.5 right-0 w-[296px] rounded-[20px] bg-[#18181d]/96 backdrop-blur-md border border-white/14 shadow-[0_24px_64px_rgba(0,0,0,0.72),inset_0_1px_0_rgba(255,255,255,0.16)] p-2.5 z-50 text-white font-sans select-none",
                           textEffectsPresence.isExiting ? "apple-popover-close-br" : "apple-popover-br"
                         )}
                       >
@@ -3998,7 +3998,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
         {activeTool !== 'crop' && imgLoaded && (
           <div
             onMouseDown={(e) => e.stopPropagation()}
-            className="flex items-center gap-0.5 h-[44px] px-1.5 rounded-full bg-[#16161a]/78 dark:bg-white/[0.08] backdrop-blur-xl border border-white/15 shadow-[0_20px_60px_rgba(0,0,0,0.65),inset_0_1px_0.5px_rgba(255,255,255,0.28)] text-white font-sans select-none shrink-0"
+            className="flex items-center gap-0.5 h-[44px] px-1.5 rounded-full bg-[#16161a]/86 dark:bg-white/[0.10] backdrop-blur-md border border-white/15 shadow-[0_20px_60px_rgba(0,0,0,0.65),inset_0_1px_0.5px_rgba(255,255,255,0.28)] text-white font-sans select-none shrink-0"
           >
             <button
               type="button"

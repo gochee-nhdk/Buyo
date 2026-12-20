@@ -18,28 +18,31 @@ import { useUiStore } from '../stores/ui-store';
  */
 export const motionTokens = {
   duration: {
-    press:      90,   // 90ms — tactile press instant feedback
-    micro:      110,  // 110ms — micro-interaction (icon swap, badge)
-    hover:      140,  // 140ms — hover state morphing
-    tabContent: 110,  // crisp directional content glide
-    popover:    220,  // fluid Apple popover expand from trigger origin
-    exit:       165,  // unified exit timing aligned with close keyframes
-    sidebar:    200,  // sidebar width morph
-    modal:      190,  // snappy modal sheet entrance
-    spatial:    210,  // large spatial transitions (window open)
-    themeIris:  500,  // circular iris theme transition (Light -> Dark expand)
-    themeIrisClose: 460, // circular iris theme transition (Dark -> Light contract)
+    press:      100,  // 100ms — tactile press instant feedback (Apple micro 100-150ms)
+    micro:      120,  // 120ms — micro-interaction (icon swap, checkbox, badge)
+    hover:      150,  // 150ms — hover state morphing
+    tabContent: 140,  // 140ms — crisp directional tab content glide
+    exit:       180,  // 180ms — unified ease-in exit timing (faster than enter)
+    popover:    220,  // 220ms — fluid Apple popover/dropdown expand (overlay 200-300ms)
+    modal:      260,  // 260ms — snappy modal/bottom sheet entrance (overlay 200-300ms)
+    drawer:     280,  // 280ms — side drawer slide-in (overlay 200-300ms)
+    toast:      280,  // 280ms — Dynamic Island HUD toast entrance (overlay 200-300ms)
+    sidebar:    300,  // 300ms — sidebar width layout morph (layout 300-500ms)
+    spatial:    320,  // 320ms — large spatial transitions (lightbox, window morph)
+    themeIris:  500,  // 500ms — circular iris theme transition (Light -> Dark expand)
+    themeIrisClose: 460, // 460ms — circular iris theme transition (Dark -> Light contract)
   },
+  stagger: 35, // 35ms — Apple list/card stagger interval (30-50ms)
   easing: {
-    // Apple's signature: immediate acceleration, ultra-smooth overshooting deceleration
+    // Enter: Apple's signature out-exponential spring deceleration
     spring:      'cubic-bezier(0.16, 1, 0.3, 1)',
-    // macOS window sheet: fast-start, smooth landing
+    // Move / Layout: Apple iOS/macOS fluid ease-in-out
     fluid:       'cubic-bezier(0.32, 0.72, 0, 1)',
     // Tactile press & snap-back
     snappy:      'cubic-bezier(0.18, 0.9, 0.22, 1)',
-    // Gentle deceleration for slide-in content
+    // Gentle ease-out deceleration for popovers & slides
     smooth:      'cubic-bezier(0.22, 1, 0.36, 1)',
-    // Exit curve: quick drop-off
+    // Exit: crisp ease-in acceleration out of viewport
     exit:        'cubic-bezier(0.32, 0, 0.67, 0)',
     // Subtle physical badge bounce (slight overshoot)
     subtleBounce:'cubic-bezier(0.34, 1.18, 0.64, 1)',
@@ -49,11 +52,11 @@ export const motionTokens = {
     // Linear for shimmer/orb float
     linear:      'linear',
   },
-  // Physical spring config for useAppleTabSpring — 120fps ProMotion instant snap
+  // Physical spring config for useAppleTabSpring — critically tuned Apple UISpring (ζ ≈ 0.94)
   spring: {
-    stiffness: 640,  // Higher = instantaneous acceleration with zero lag
-    damping:   38,   // Critically tuned damping for fast snap without sluggishness
-    mass:      0.40, // Lightweight mass = instant physical response (< 8ms initial impulse)
+    stiffness: 520,  // Crisp immediate impulse without overdamped sluggish tail
+    damping:   32,   // Critically tuned damping (ζ ≈ 0.94) for smooth, zero-jitter settle
+    mass:      0.55, // Natural Apple ProMotion 120fps physical weight
   },
   scale: {
     hover:        1.012,
@@ -71,12 +74,26 @@ export const motionTokens = {
 } as const;
 
 /**
- * Đồng bộ trực tiếp với công tắc "Chế độ máy yếu" (lowPowerMode):
- * - Tắt chế độ máy yếu (false): luôn chạy 100% hiệu ứng chuyển động & lò xo Apple 120fps.
- * - Bật chế độ máy yếu (true): tắt toàn bộ vòng lặp spring rAF để tối ưu hiệu năng tối đa.
+ * Respects BOTH OS `prefers-reduced-motion: reduce` (WCAG 2.2 SC 2.3.3)
+ * and the app's "Chế độ máy yếu" (`lowPowerMode`) toggle.
  */
 export function useReducedMotion(): boolean {
-  return useUiStore((s) => s.lowPowerMode);
+  const lowPowerMode = useUiStore((s) => s.lowPowerMode);
+  const [osReduced, setOsReduced] = useState<boolean>(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  });
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const onChange = (e: MediaQueryListEvent) => setOsReduced(e.matches);
+    setOsReduced(mq.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
+  return lowPowerMode || osReduced;
 }
 
 /**

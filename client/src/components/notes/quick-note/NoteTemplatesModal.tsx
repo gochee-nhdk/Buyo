@@ -62,7 +62,7 @@ export const NoteTemplatesModal: React.FC<NoteTemplatesModalProps> = React.memo(
             >
               <span
                 aria-hidden="true"
-                className={`pointer-events-none absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-full bg-white dark:bg-[#2c2c34] shadow-[0_1px_4px_rgba(0,0,0,0.12),0_0.5px_1px_rgba(0,0,0,0.06)] transition-transform duration-250 ease-spring ${
+                className={`pointer-events-none absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-full bg-white dark:bg-[#2c2c34] shadow-[0_1px_4px_rgba(0,0,0,0.12),0_0.5px_1px_rgba(0,0,0,0.06)] transition-transform duration-popover ease-spring ${
                   draft.noteType === 'checklist' ? 'translate-x-full' : 'translate-x-0'
                 }`}
               />

@@ -225,9 +225,7 @@ export const AppShell: React.FC = () => {
   const sidebarPillRef = useRef<HTMLDivElement>(null);
 
   useAppleTabSpring(sidebarTrackRef, sidebarPillRef, activeTabKey, {
-    stiffness: 640,
-    damping: 38,
-    mass: 0.40,
+    ...motionTokens.spring,
     allowDeformation: true,
     orientation: 'vertical',
   });
@@ -384,7 +382,7 @@ export const AppShell: React.FC = () => {
           <button
             type="button"
             onClick={toggleSidebar}
-            className="w-8 h-8 rounded-xl flex items-center justify-center text-[#555558] dark:text-[#a1a1a6] hover:text-[#0088FF] dark:hover:text-[#0091FF] hover:bg-black/5 dark:hover:bg-white/10 active:scale-95 transition-[transform,opacity,background-color,border-color,color,box-shadow] cursor-pointer outline-none shrink-0"
+            className="w-9 h-9 rounded-xl flex items-center justify-center text-[#555558] dark:text-[#a1a1a6] hover:text-[#0088FF] dark:hover:text-[#0091FF] hover:bg-black/5 dark:hover:bg-white/10 active:scale-95 transition-[transform,background-color,color] duration-micro ease-spring cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/50 dark:focus-visible:ring-[#2997ff]/60 shrink-0"
             title={isSidebarCollapsed ? 'Mở rộng thanh bên (Ctrl+\\)' : 'Thu gọn thanh bên (Ctrl+\\)'}
             aria-label={isSidebarCollapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'}
           >
@@ -419,7 +417,7 @@ export const AppShell: React.FC = () => {
                 className={({ isActive }) =>
                   `relative z-10 flex items-center ${
                     isSidebarCollapsed ? 'justify-center w-10 h-10 aspect-square shrink-0 mx-auto px-0' : 'gap-3 px-3.5 h-10'
-                  } rounded-full text-[13px] transition-colors duration-120 active:scale-[0.98] select-none ${
+                  } rounded-full text-[13px] transition-colors duration-micro active:scale-[0.98] select-none outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/50 dark:focus-visible:ring-[#2997ff]/60 ${
                     isActive
                       ? 'text-white font-semibold'
                       : 'text-[#555558] dark:text-[#a1a1a6] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/[0.04] dark:hover:bg-white/[0.06] font-medium'
@@ -468,17 +466,17 @@ export const AppShell: React.FC = () => {
         {/* Topbar: Hardware-Accelerated Translucent Liquid Glass Bar with Safe-Area Awareness */}
         <header
           className={cn(
-            "min-h-[calc(3.75rem+env(safe-area-inset-top,0px))] pt-[env(safe-area-inset-top,0px)] shrink-0 px-3 sm:px-6 border-b flex items-center justify-between z-20 transition-[background-color,border-color,box-shadow] duration-200 ease-out",
+            "min-h-[calc(3.75rem+env(safe-area-inset-top,0px))] pt-[env(safe-area-inset-top,0px)] shrink-0 px-3 sm:px-6 border-b flex items-center justify-between z-20 transition-[background-color,border-color,box-shadow] duration-hover ease-out",
             isScrolled
-              ? "bg-white/92 dark:bg-[#16161c]/92 backdrop-blur-md border-black/[0.08] dark:border-white/10 shadow-[0_4px_16px_-2px_rgba(0,0,0,0.06),inset_0_-0.5px_0_rgba(255,255,255,0.1)] dark:shadow-[0_4px_16px_-2px_rgba(0,0,0,0.35),inset_0_-0.5px_0_rgba(255,255,255,0.05)]"
-              : "bg-white/75 dark:bg-[#16161c]/75 backdrop-blur-md border-black/[0.04] dark:border-white/[0.06]"
+              ? "bg-white/95 dark:bg-[#16161c]/95 backdrop-blur-sm border-black/[0.08] dark:border-white/10 shadow-[0_4px_16px_-2px_rgba(0,0,0,0.06),inset_0_-0.5px_0_rgba(255,255,255,0.1)] dark:shadow-[0_4px_16px_-2px_rgba(0,0,0,0.35),inset_0_-0.5px_0_rgba(255,255,255,0.05)]"
+              : "bg-white/82 dark:bg-[#16161c]/82 backdrop-blur-sm border-black/[0.04] dark:border-white/[0.06]"
           )}
         >
           <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
             {/* Mobile Menu Button */}
             <button
               onClick={() => setMobileMenuOpen(true)}
-              className="md:hidden w-9 h-9 rounded-full flex items-center justify-center text-[#1d1d1f] dark:text-white hover:bg-black/5 dark:hover:bg-white/10 transition-colors cursor-pointer shrink-0"
+              className="md:hidden w-10 h-10 rounded-full flex items-center justify-center text-[#1d1d1f] dark:text-white hover:bg-black/5 dark:hover:bg-white/10 transition-colors duration-micro cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/50 dark:focus-visible:ring-[#2997ff]/60 shrink-0"
               title="Mở menu"
               aria-label="Mở menu điều hướng"
             >
@@ -489,7 +487,7 @@ export const AppShell: React.FC = () => {
             <button
               type="button"
               onClick={handleLogoClick}
-              className="md:hidden w-9 h-9 rounded-full overflow-hidden bg-[#FAC426] flex items-center justify-center shadow-[0_2px_8px_rgba(250,196,38,0.3)] shrink-0 active:scale-95 transition-transform duration-180 ease-spring cursor-pointer focus:outline-none"
+              className="md:hidden w-10 h-10 rounded-full overflow-hidden bg-[#FAC426] flex items-center justify-center shadow-[0_2px_8px_rgba(250,196,38,0.3)] shrink-0 active:scale-95 transition-transform duration-micro ease-spring cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/50 dark:focus-visible:ring-[#2997ff]/60"
               title="Làm mới ứng dụng & dọn bộ nhớ tạm"
               aria-label="Làm mới ứng dụng và dọn bộ nhớ tạm"
             >
@@ -587,7 +585,7 @@ export const AppShell: React.FC = () => {
         </header>
 
         {/* Page Content Viewport — Keep-Alive primary routes for 0ms lag-free switching */}
-        <main ref={mainRef} className="flex-1 p-4 sm:p-5 lg:p-6 pl-[max(1rem,env(safe-area-inset-left,0px))] pr-[max(1rem,env(safe-area-inset-right,0px))] pb-24 sm:pb-24 lg:pb-24 overflow-y-auto overflow-x-hidden overscroll-y-contain [-webkit-overflow-scrolling:touch] scroll-smooth">
+        <main ref={mainRef} className="flex-1 p-4 sm:p-5 lg:p-6 pl-[max(1rem,env(safe-area-inset-left,0px))] pr-[max(1rem,env(safe-area-inset-right,0px))] pb-24 sm:pb-24 lg:pb-24 overflow-y-auto overflow-x-hidden overscroll-y-contain [-webkit-overflow-scrolling:touch]">
           {hasVisitedWorkspace && (
             <div
               aria-hidden={!isWorkspaceRoute}

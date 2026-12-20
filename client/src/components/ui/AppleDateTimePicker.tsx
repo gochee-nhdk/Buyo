@@ -706,8 +706,8 @@ export const AppleDateTimePicker: React.FC<AppleDateTimePickerProps> = ({
           setIsOpen(!isOpen);
         }}
         className={cn(
-          'w-full flex items-center justify-between px-3.5 py-2.5 rounded-2xl text-[12.5px] font-medium active:scale-95 transition-[transform,opacity,background-color,border-color,color,box-shadow] duration-200 ease-spring cursor-pointer shadow-2xs focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0088FF]/50 dark:focus-visible:ring-[#0091FF]/60 focus-visible:shadow-[0_0_12px_rgba(0,136,255,0.3)]',
-          'bg-white/85 dark:bg-[#1c1c22]/85 backdrop-blur-xl border border-black/10 dark:border-white/12',
+          'w-full flex items-center justify-between px-3.5 py-2.5 rounded-2xl text-[12.5px] font-medium active:scale-95 transition-[transform,background-color,border-color] duration-hover ease-spring cursor-pointer shadow-2xs focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0088FF]/50 dark:focus-visible:ring-[#0091FF]/60',
+          'bg-white/95 dark:bg-[#1c1c22]/95 border border-black/10 dark:border-white/12',
           'text-[#1d1d1f] dark:text-[#f5f5f7] hover:border-black/20 dark:hover:border-white/25',
           isOpen && 'border-[#0088FF] ring-2 ring-[#0088FF]/30 dark:border-[#0091FF] dark:ring-[#0091FF]/30 shadow-[0_0_14px_rgba(0,136,255,0.25)]'
         )}

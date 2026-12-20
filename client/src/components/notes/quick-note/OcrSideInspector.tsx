@@ -154,7 +154,7 @@ export const OcrSideInspector: React.FC<OcrSideInspectorProps> = React.memo(
             <span
               aria-hidden="true"
               className={cn(
-                'pointer-events-none absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-full bg-[#0A84FF] shadow-[0_2px_10px_rgba(10,132,255,0.42),inset_0_1px_0_rgba(255,255,255,0.25)] transition-transform duration-250 ease-spring',
+                'pointer-events-none absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-full bg-[#0A84FF] shadow-[0_2px_10px_rgba(10,132,255,0.42),inset_0_1px_0_rgba(255,255,255,0.25)] transition-transform duration-popover ease-spring',
                 ocrInspectorTab === 'text' ? 'translate-x-full' : 'translate-x-0'
               )}
             />

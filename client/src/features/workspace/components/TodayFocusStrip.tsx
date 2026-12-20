@@ -184,7 +184,7 @@ export const TodayFocusStrip: React.FC = React.memo(
     return (
       <section
         aria-label="Tổng quan và thêm nhanh việc hôm nay"
-        className="glass-material rounded-[20px] px-3.5 py-2.5 sm:px-4 shadow-xs transition-[transform,opacity,background-color,border-color,box-shadow] duration-250 ease-spring"
+        className="glass-material rounded-[20px] px-3.5 py-2.5 sm:px-4 shadow-xs transition-[background-color,border-color] duration-hover ease-spring"
       >
         {/* Single Compact Header + Inline Quick-Add To-do Row */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5">
@@ -271,7 +271,7 @@ export const TodayFocusStrip: React.FC = React.memo(
         {/* Smooth Expandable Live Pending Tasks (only rendered when tasks exist) */}
         {summary.topPending.length > 0 && (
           <div
-            className={`grid transition-[grid-template-rows,opacity,margin] duration-250 ease-spring ${
+            className={`grid transition-[grid-template-rows,opacity,margin] duration-modal ease-spring ${
               collapsed ? 'grid-rows-[0fr] opacity-0 mt-0' : 'grid-rows-[1fr] opacity-100 mt-2.5'
             }`}
           >

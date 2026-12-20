@@ -187,7 +187,7 @@ export const AppleListbox: React.FC<AppleListboxProps> = ({
       }
       className={cn(
         !usePortal && 'absolute left-0 right-0 top-full mt-1.5 z-50',
-        'rounded-2xl bg-white/95 dark:bg-[#1c1c24]/95 backdrop-blur-lg border border-black/10 dark:border-white/15 p-1.5 shadow-[0_24px_60px_-10px_rgba(0,0,0,0.28),0_6px_20px_rgba(0,0,0,0.08),inset_0_1px_1px_rgba(255,255,255,0.85)] dark:shadow-[0_28px_70px_-10px_rgba(0,0,0,0.7),0_8px_24px_rgba(0,0,0,0.4),inset_0_1px_1px_rgba(255,255,255,0.14)] select-none text-left',
+        'rounded-2xl bg-white/96 dark:bg-[#1c1c24]/96 backdrop-blur-md border border-black/10 dark:border-white/15 p-1.5 shadow-[0_24px_60px_-10px_rgba(0,0,0,0.28),0_6px_20px_rgba(0,0,0,0.08),inset_0_1px_1px_rgba(255,255,255,0.85)] dark:shadow-[0_28px_70px_-10px_rgba(0,0,0,0.7),0_8px_24px_rgba(0,0,0,0.4),inset_0_1px_1px_rgba(255,255,255,0.14)] select-none text-left',
         isExiting
           ? coords?.placement === 'top'
             ? 'apple-picker-close-up pointer-events-none'
@@ -286,11 +286,11 @@ export const AppleListbox: React.FC<AppleListboxProps> = ({
         aria-haspopup="listbox"
         aria-expanded={isOpen}
         className={cn(
-          'w-full flex items-center justify-between text-sm font-medium active:scale-95 transition-[transform,opacity,background-color,border-color,color,box-shadow] duration-200 ease-spring text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0088FF]/50 dark:focus-visible:ring-[#0091FF]/60 focus-visible:shadow-[0_0_12px_rgba(0,136,255,0.3)]',
+          'w-full flex items-center justify-between text-sm font-medium active:scale-95 transition-[transform,background-color,border-color] duration-hover ease-spring text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0088FF]/50 dark:focus-visible:ring-[#0091FF]/60',
           compact ? 'px-3 py-1.5 rounded-xl text-[12.5px]' : 'px-3.5 py-2.5 rounded-xl',
           disabled
             ? 'opacity-40 cursor-not-allowed bg-[#f5f5f7] dark:bg-white/5 border-black/10 dark:border-white/10 text-[#86868b]'
-            : 'cursor-pointer border bg-white/85 dark:bg-[#1c1c22]/85 backdrop-blur-xl text-[#1d1d1f] dark:text-white shadow-2xs',
+            : 'cursor-pointer border bg-white/95 dark:bg-[#1c1c22]/95 text-[#1d1d1f] dark:text-white shadow-2xs',
           !disabled && isOpen
             ? 'border-[#0088FF] dark:border-[#0091FF] ring-2 ring-[#0088FF]/30 dark:ring-[#0091FF]/30 shadow-[0_0_14px_rgba(0,136,255,0.25)]'
             : !disabled && 'border-black/10 dark:border-white/12 hover:border-black/20 dark:hover:border-white/25',

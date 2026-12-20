@@ -57,7 +57,7 @@ export const BatchActionBar: React.FC<BatchActionBarProps> = React.memo(
             : 'translate-y-16 opacity-0 scale-95 pointer-events-none invisible'
         }`}
       >
-        <div className="flex items-center gap-2 sm:gap-3 px-2.5 sm:px-4 py-2 rounded-full bg-white/95 dark:bg-[#1c1c24]/95 backdrop-blur-xl border border-black/10 dark:border-white/15 shadow-[0_12px_36px_-6px_rgba(0,0,0,0.14),0_2px_10px_-2px_rgba(0,0,0,0.06)] dark:shadow-[0_16px_44px_-6px_rgba(0,0,0,0.6)] text-[13px] whitespace-nowrap">
+        <div className="flex items-center gap-2 sm:gap-3 px-2.5 sm:px-4 py-2 rounded-full bg-white/96 dark:bg-[#1c1c24]/96 backdrop-blur-md border border-black/10 dark:border-white/15 shadow-[0_12px_36px_-6px_rgba(0,0,0,0.14),0_2px_10px_-2px_rgba(0,0,0,0.06)] dark:shadow-[0_16px_44px_-6px_rgba(0,0,0,0.6)] text-[13px] whitespace-nowrap">
           <span className="flex items-center gap-2 font-medium text-[#1d1d1f] dark:text-white pl-0.5">
             <span className="min-w-5 h-5 px-1.5 rounded-full bg-[#0071e3] dark:bg-[#0A84FF] text-white flex items-center justify-center text-[11px] font-bold tabular-nums">
               {selectedCount}

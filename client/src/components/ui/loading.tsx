@@ -34,7 +34,7 @@ export interface SkeletonProps extends React.HTMLAttributes<HTMLDivElement> {
 export const Skeleton: React.FC<SkeletonProps> = ({ className, ...props }) => {
   return (
     <div
-      className={cn('animate-pulse rounded-xl bg-[#e0e0e0]/70 dark:bg-white/10', className)}
+      className={cn('apple-skeleton-shimmer rounded-xl bg-[#e5e5ea]/80 dark:bg-white/[0.08]', className)}
       {...props}
     />
   );
@@ -49,14 +49,14 @@ export const TableSkeleton: React.FC<TableSkeletonProps> = ({ colSpan, rows = 5 
   return (
     <>
       {[...Array(rows)].map((_, i) => (
-        <tr key={i} className="animate-pulse border-b border-black/[0.04] dark:border-white/5">
+        <tr key={i} className="border-b border-black/[0.04] dark:border-white/5">
           <td colSpan={colSpan} className="py-4 px-4">
             <div className="flex items-center gap-4">
-              <div className="w-5 h-5 rounded-md bg-black/[0.06] dark:bg-white/10 shrink-0" />
-              <div className="h-4 bg-black/[0.06] dark:bg-white/10 rounded-full w-1/4" />
-              <div className="h-4 bg-black/[0.06] dark:bg-white/10 rounded-full w-1/3" />
-              <div className="h-4 bg-black/[0.06] dark:bg-white/10 rounded-full w-1/5" />
-              <div className="ml-auto h-4 bg-black/[0.06] dark:bg-white/10 rounded-full w-16" />
+              <div className="apple-skeleton-shimmer w-5 h-5 rounded-md bg-black/[0.06] dark:bg-white/10 shrink-0" />
+              <div className="apple-skeleton-shimmer h-4 bg-black/[0.06] dark:bg-white/10 rounded-full w-1/4" />
+              <div className="apple-skeleton-shimmer h-4 bg-black/[0.06] dark:bg-white/10 rounded-full w-1/3" />
+              <div className="apple-skeleton-shimmer h-4 bg-black/[0.06] dark:bg-white/10 rounded-full w-1/5" />
+              <div className="apple-skeleton-shimmer ml-auto h-4 bg-black/[0.06] dark:bg-white/10 rounded-full w-16" />
             </div>
           </td>
         </tr>
@@ -90,7 +90,7 @@ export const ContextualLoading: React.FC<ContextualLoadingProps> = ({
       {progress !== undefined && (
         <div className="w-full max-w-xs mx-auto bg-[#e0e0e0] dark:bg-white/15 h-1.5 rounded-full overflow-hidden">
           <div
-            className="bg-[#0066cc] dark:bg-[#2997ff] h-full transition-colors duration-180 ease-spring rounded-full"
+            className="bg-[#0066cc] dark:bg-[#2997ff] h-full transition-[width] duration-modal ease-fluid rounded-full"
             style={{ width: `${Math.min(100, Math.max(0, progress))}%` }}
           />
         </div>

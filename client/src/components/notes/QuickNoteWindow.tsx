@@ -4308,7 +4308,7 @@ export const QuickNoteWindow: React.FC = () => {
               }
         }
         className={cn(
-          "fixed z-[9990] bg-white/95 dark:bg-[#181822]/95 backdrop-blur-xl flex flex-col overflow-hidden font-sans select-none [transform:translateZ(0)]",
+          "fixed z-[9990] bg-white/97 dark:bg-[#181822]/97 backdrop-blur-md flex flex-col overflow-hidden font-sans select-none [transform:translateZ(0)]",
           isMobileScreen
             ? "rounded-none border-0 max-w-none max-h-[100dvh] shadow-none pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)]"
             : cn(
@@ -7641,7 +7641,7 @@ export const QuickNoteWindow: React.FC = () => {
                     data-testid="ocr-inline-quick-bar"
                     onClick={(e) => e.stopPropagation()}
                     className={cn(
-                      "w-fit max-w-[min(94vw,860px)] flex flex-col sm:flex-row sm:items-center gap-1.5 p-1.5 mb-2 rounded-[22px] sm:rounded-full bg-[#18181f]/86 backdrop-blur-xl border border-white/[0.15] shadow-[0_14px_40px_rgba(0,0,0,0.48),inset_0_1px_0_rgba(255,255,255,0.16)] text-white shrink-0 z-20 transition-[transform,opacity] duration-200 ease-spring",
+                      "w-fit max-w-[min(94vw,860px)] flex flex-col sm:flex-row sm:items-center gap-1.5 p-1.5 mb-2 rounded-[22px] sm:rounded-full bg-[#18181f]/90 backdrop-blur-md border border-white/[0.15] shadow-[0_14px_40px_rgba(0,0,0,0.48),inset_0_1px_0_rgba(255,255,255,0.16)] text-white shrink-0 z-20 transition-[transform,opacity] duration-popover ease-spring",
                       lightboxPresence.isExiting
                         ? "translate-y-4 opacity-0 scale-95 pointer-events-none"
                         : "translate-y-0 opacity-100 scale-100"
@@ -7839,7 +7839,7 @@ export const QuickNoteWindow: React.FC = () => {
               <footer
                 onClick={(e) => e.stopPropagation()}
                 className={cn(
-                  "flex items-center gap-1 h-[38px] px-1.5 rounded-full bg-[#16161b]/86 backdrop-blur-xl border border-white/15 shadow-[0_14px_40px_rgba(0,0,0,0.52),inset_0_1px_0.5px_rgba(255,255,255,0.18)] text-white font-sans antialiased shrink-0 z-20 transition-[transform,opacity] duration-200 ease-spring",
+                  "flex items-center gap-1 h-[38px] px-1.5 rounded-full bg-[#16161b]/90 backdrop-blur-md border border-white/15 shadow-[0_14px_40px_rgba(0,0,0,0.52),inset_0_1px_0.5px_rgba(255,255,255,0.18)] text-white font-sans antialiased shrink-0 z-20 transition-[transform,opacity] duration-popover ease-spring",
                   lightboxPresence.isExiting
                     ? "translate-y-4 opacity-0 scale-95 pointer-events-none"
                     : "translate-y-0 opacity-100 scale-100"

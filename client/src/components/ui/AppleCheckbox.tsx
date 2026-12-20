@@ -48,13 +48,13 @@ export const AppleCheckbox: React.FC<AppleCheckboxProps> = ({
         checked={checked}
         disabled={disabled}
         onChange={(e) => onChange(e.target.checked)}
-        className="sr-only"
+        className="sr-only peer"
       />
 
       {/* Apple Tactile Checkbox Box */}
       <div
         className={cn(
-          'relative flex items-center justify-center shrink-0 transition-[transform,opacity,background-color,border-color,color,box-shadow] duration-150 ease-spring',
+          'relative flex items-center justify-center shrink-0 transition-[transform,background-color,border-color] duration-micro ease-spring peer-focus-visible:ring-2 peer-focus-visible:ring-[#0071e3]/50 dark:peer-focus-visible:ring-[#2997ff]/60 peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-white dark:peer-focus-visible:ring-offset-[#1c1c1e]',
           isSm ? 'w-4 h-4 rounded-[4.5px]' : 'w-[18px] h-[18px] rounded-[5.5px]',
           !disabled && 'active:scale-90 group-active:scale-90',
           checked
@@ -140,7 +140,7 @@ export const AppleSwitch: React.FC<AppleSwitchProps> = ({
         checked={checked}
         disabled={disabled}
         onChange={(e) => onChange(e.target.checked)}
-        className="sr-only"
+        className="sr-only peer"
       />
 
       {(label || description) && (
@@ -161,7 +161,7 @@ export const AppleSwitch: React.FC<AppleSwitchProps> = ({
       {/* macOS Toggle Switch Track */}
       <div
         className={cn(
-          'relative p-0.5 rounded-full transition-colors duration-200 ease-spring shrink-0 shadow-inner',
+          'relative p-0.5 rounded-full transition-colors duration-hover ease-spring shrink-0 shadow-inner peer-focus-visible:ring-2 peer-focus-visible:ring-[#0071e3]/50 dark:peer-focus-visible:ring-[#2997ff]/60 peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-white dark:peer-focus-visible:ring-offset-[#1c1c1e]',
           isSm ? 'w-9 h-5' : 'w-10 h-6',
           !disabled && 'active:scale-95 group-active:scale-95',
           checked ? activeBg : 'bg-black/20 dark:bg-white/20'

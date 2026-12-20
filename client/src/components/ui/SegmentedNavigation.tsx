@@ -1,6 +1,6 @@
 import React, { useRef } from 'react';
 import { cn } from '@/lib/utils';
-import { useAppleTabSpring } from '@/lib/motion';
+import { useAppleTabSpring, motionTokens } from '@/lib/motion';
 
 export interface SegmentedNavigationItem {
   id: string;
@@ -28,9 +28,7 @@ export const SegmentedNavigation: React.FC<SegmentedNavigationProps> = ({
   const indicatorRef = useRef<HTMLDivElement>(null);
 
   useAppleTabSpring(trackRef, indicatorRef, activeId, {
-    stiffness: 640,
-    damping: 38,
-    mass: 0.40,
+    ...motionTokens.spring,
     allowDeformation: true,
     orientation: 'horizontal',
   });

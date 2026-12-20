@@ -197,13 +197,35 @@ const walkTsx = (dir: string): string[] => {
 };
 const srcRoot = path.resolve(__dirname, '..');
 const heavyBlurFiles = walkTsx(srcRoot).filter((f) =>
-  /backdrop-blur-(?:3xl|\[36px\])/.test(fs.readFileSync(f, 'utf8'))
+  /backdrop-blur-(?:xl|2xl|3xl|\[36px\])/.test(fs.readFileSync(f, 'utf8'))
 );
 assert.strictEqual(
   heavyBlurFiles.length,
   0,
-  `Disallowed heavy backdrop-blur-3xl/[36px] found in: ${heavyBlurFiles.join(', ')}`
+  `Disallowed heavy backdrop-blur-xl/2xl/3xl/[36px] found in: ${heavyBlurFiles.join(', ')}`
 );
+
+// Ensure opaque pill surfaces never run redundant backdrop-filter GPU readbacks
+for (const cls of ['.fm-primary-pill-surface', '.glass-btn-prominent', '.fm-danger-pill-surface', '.fm-success-pill-surface']) {
+  const match = indexCss.match(new RegExp(`\\${cls}[^{]*\\{[^}]*\\}`));
+  assert.ok(
+    match && !/backdrop-filter\s*:/i.test(match[0]),
+    `${cls} is an opaque pill surface and must not apply backdrop-filter`
+  );
+}
+
+// Ensure <tr> elements never animate box-shadow on hover
+for (const rowFile of ['LinkTableRow.tsx', 'AccountTableRow.tsx', 'StoreTableRow.tsx']) {
+  const rowContent = fs.readFileSync(
+    path.resolve(__dirname, `../features/workspace/components/${rowFile}`),
+    'utf8'
+  );
+  const trMatch = rowContent.match(/<tr[\s\S]*?>/);
+  assert.ok(
+    trMatch && !/box-shadow/.test(trMatch[0]) && !/hover:shadow-\[/.test(trMatch[0]),
+    `${rowFile} <tr> must not animate box-shadow on hover (causes table-wide repaint storms)`
+  );
+}
 
 // 8. Layer-Stacking & Unified Button Anti-Regression Guards
 const stickyZMatch = stickyHeaderMatch![0].match(/z-index\s*:\s*(\d+)/);
@@ -223,14 +245,24 @@ console.log('[PASS] 7. 120fps Compositor, Zero-Delay Click & Anti-Lag Regression
 console.log('[PASS] 8. Sticky Header Layer-Stacking Anti-Regression Guard passed');
 
 // 9. Motion Token Single Source of Truth Sync (motion.ts <-> index.css)
-assert.ok(
-  /themeIris\s*:\s*500/.test(motionTs) && /--motion-duration-iris\s*:\s*500ms/.test(indexCss),
-  'motion.ts themeIris (500) must stay synced with index.css --motion-duration-iris (500ms)'
-);
-assert.ok(
-  /themeIrisClose\s*:\s*460/.test(motionTs) && /--motion-duration-iris-close\s*:\s*460ms/.test(indexCss),
-  'motion.ts themeIrisClose (460) must stay synced with index.css --motion-duration-iris-close (460ms)'
-);
+const tokenPairs: Array<[string, string, number]> = [
+  ['micro', '--motion-duration-micro', 120],
+  ['hover', '--motion-duration-hover', 150],
+  ['exit', '--motion-duration-exit', 180],
+  ['popover', '--motion-duration-popover', 220],
+  ['modal', '--motion-duration-modal', 260],
+  ['drawer', '--motion-duration-drawer', 280],
+  ['toast', '--motion-duration-toast', 280],
+  ['themeIris', '--motion-duration-iris', 500],
+  ['themeIrisClose', '--motion-duration-iris-close', 460],
+];
+for (const [tsKey, cssVar, ms] of tokenPairs) {
+  assert.ok(
+    new RegExp(`${tsKey}\\s*:\\s*${ms}`).test(motionTs) &&
+      new RegExp(`${cssVar}\\s*:\\s*${ms}ms`).test(indexCss),
+    `motion.ts ${tsKey} (${ms}) must stay synced with index.css ${cssVar} (${ms}ms)`
+  );
+}
 console.log('[PASS] 9. Motion Tokens (motion.ts <-> index.css) Single Source of Truth Guard passed');
 
 console.log('=== ALL WCAG REDUCED-MOTION, LOW-POWER & ANTI-LAG PERFORMANCE TESTS PASSED ===');

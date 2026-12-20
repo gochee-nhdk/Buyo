@@ -288,7 +288,7 @@ export const MapPreviewModal: React.FC<MapPreviewModalProps> = ({
                 type="button"
                 onClick={handleCopyAddress}
                 aria-label="Sao chép địa chỉ cửa hàng"
-                className="liquid-lens-pill px-3 py-1.5 flex items-center gap-1.5 text-[12px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] active:scale-95 transition-[transform,opacity,background-color,border-color,color,box-shadow] cursor-pointer"
+                className="liquid-lens-pill px-3 py-1.5 flex items-center gap-1.5 text-[12px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] active:scale-95 transition-[transform,background-color,color] duration-micro ease-spring cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/50 dark:focus-visible:ring-[#2997ff]/60"
                 title="Sao chép địa chỉ cửa hàng"
               >
                 {copied ? (

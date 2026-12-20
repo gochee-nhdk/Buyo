@@ -63,14 +63,14 @@ export const AccountTableRow = React.memo<AccountTableRowProps>(({
         dragHandlePressedRef.current = false;
         onDragEnd();
       }}
-      className={`content-auto transition-[transform,opacity,background-color,border-color,color,box-shadow] duration-200 ease-spring group relative ${
+      className={`content-auto transition-colors duration-micro ease-spring group relative ${
         isDragged
           ? 'opacity-30 bg-[#0066cc]/5 dark:bg-[#2997ff]/5'
           : isSelected
           ? 'bg-[#0066cc]/[0.08] dark:bg-[#2997ff]/[0.1] shadow-[inset_3px_0_0_#0066cc] dark:shadow-[inset_3px_0_0_#2997ff]'
           : item.favorite
           ? 'bg-amber-500/[0.03] dark:bg-amber-400/[0.04] hover:bg-amber-500/[0.06] dark:hover:bg-amber-400/[0.08]'
-          : 'hover:bg-[#f8f9fc]/85 dark:hover:bg-white/[0.05] hover:shadow-[0_4px_16px_rgba(0,102,204,0.06)] dark:hover:shadow-[0_4px_20px_rgba(0,0,0,0.35)]'
+          : 'hover:bg-[#f2f4f8] dark:hover:bg-white/[0.05]'
       } ${
         isDragOver && !isDragged
           ? dropPosition === 'top'

@@ -148,18 +148,21 @@
 
 @layer base {
   :root {
-    /* Always-on liquid motion contract, independent of Windows animation preferences. */
-    --motion-duration-press: 90ms;
-    --motion-duration-micro: 110ms;
-    --motion-duration-hover: 140ms;
-    --motion-duration-tab: 110ms;
+    /* Unified Apple HIG Motion Contract (100-150ms micro, 200-300ms overlay, 300-500ms layout) */
+    --motion-duration-press: 100ms;
+    --motion-duration-micro: 120ms;
+    --motion-duration-hover: 150ms;
+    --motion-duration-tab: 140ms;
+    --motion-duration-exit: 180ms;
     --motion-duration-popover: 220ms;
-    --motion-duration-exit: 165ms;
-    --motion-duration-sidebar: 200ms;
-    --motion-duration-modal: 190ms;
-    --motion-duration-spatial: 210ms;
+    --motion-duration-modal: 260ms;
+    --motion-duration-drawer: 280ms;
+    --motion-duration-toast: 280ms;
+    --motion-duration-sidebar: 300ms;
+    --motion-duration-spatial: 320ms;
     --motion-duration-iris: 500ms;
     --motion-duration-iris-close: 460ms;
+    --motion-stagger: 35ms;
     --motion-ease-spring: cubic-bezier(0.16, 1, 0.3, 1);
     --motion-ease-fluid: cubic-bezier(0.32, 0.72, 0, 1);
     --motion-ease-snappy: cubic-bezier(0.18, 0.9, 0.22, 1);
@@ -811,8 +814,6 @@ header .liquid-lens-circle,
     inset 0 0.5px 0 0 rgba(255, 255, 255, 0.34),
     0 1px 2px 0 rgba(0, 113, 227, 0.2),
     0 4px 12px -4px rgba(0, 113, 227, 0.32);
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
 }
 
 .fm-primary-pill-surface:hover:not(:disabled),
@@ -851,8 +852,6 @@ header .liquid-lens-circle,
     inset 0 0.5px 0 0 rgba(255, 255, 255, 0.28),
     0 1px 2px 0 rgba(224, 45, 36, 0.18),
     0 4px 12px -4px rgba(224, 45, 36, 0.28);
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
 }
 
 .fm-danger-pill-surface:hover:not(:disabled) {
@@ -871,8 +870,6 @@ header .liquid-lens-circle,
     inset 0 0.5px 0 0 rgba(255, 255, 255, 0.28),
     0 1px 2px 0 rgba(38, 173, 73, 0.18),
     0 4px 12px -4px rgba(38, 173, 73, 0.26);
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
 }
 
 .fm-success-pill-surface:hover:not(:disabled) {
@@ -1270,32 +1267,28 @@ header .liquid-lens-circle,
 
 .apple-popover-close-tr {
   transform-origin: top right;
-  animation: applePopoverCloseTR var(--motion-duration-exit) cubic-bezier(0.32, 0, 0.67, 0) both;
-  will-change: transform, opacity;
+  animation: applePopoverCloseTR var(--motion-duration-exit) var(--motion-ease-exit) both;
   backface-visibility: hidden;
   pointer-events: none;
 }
 
 .apple-popover-close-tl {
   transform-origin: top left;
-  animation: applePopoverCloseTL var(--motion-duration-exit) cubic-bezier(0.32, 0, 0.67, 0) both;
-  will-change: transform, opacity;
+  animation: applePopoverCloseTL var(--motion-duration-exit) var(--motion-ease-exit) both;
   backface-visibility: hidden;
   pointer-events: none;
 }
 
 .apple-popover-close-br {
   transform-origin: bottom right;
-  animation: applePopoverCloseBR var(--motion-duration-exit) cubic-bezier(0.32, 0, 0.67, 0) both;
-  will-change: transform, opacity;
+  animation: applePopoverCloseBR var(--motion-duration-exit) var(--motion-ease-exit) both;
   backface-visibility: hidden;
   pointer-events: none;
 }
 
 .apple-popover-close-bl {
   transform-origin: bottom left;
-  animation: applePopoverCloseBL var(--motion-duration-exit) cubic-bezier(0.32, 0, 0.67, 0) both;
-  will-change: transform, opacity;
+  animation: applePopoverCloseBL var(--motion-duration-exit) var(--motion-ease-exit) both;
   backface-visibility: hidden;
   pointer-events: none;
 }
@@ -1329,12 +1322,12 @@ header .liquid-lens-circle,
 
 .apple-picker-open {
   transform-origin: top center;
-  animation: applePickerEnter var(--motion-duration-hover) var(--motion-ease-spring) both;
+  animation: applePickerEnter var(--motion-duration-popover) var(--motion-ease-spring) both;
 }
 
 .apple-picker-close {
   transform-origin: top center;
-  animation: applePickerExit var(--motion-duration-hover) var(--motion-ease-exit) both;
+  animation: applePickerExit var(--motion-duration-exit) var(--motion-ease-exit) both;
   pointer-events: none;
 }
 
@@ -1362,12 +1355,12 @@ header .liquid-lens-circle,
 
 .apple-picker-open-up {
   transform-origin: bottom center;
-  animation: applePickerEnterUp var(--motion-duration-hover) var(--motion-ease-spring) both;
+  animation: applePickerEnterUp var(--motion-duration-popover) var(--motion-ease-spring) both;
 }
 
 .apple-picker-close-up {
   transform-origin: bottom center;
-  animation: applePickerExitUp var(--motion-duration-hover) var(--motion-ease-exit) both;
+  animation: applePickerExitUp var(--motion-duration-exit) var(--motion-ease-exit) both;
   pointer-events: none;
 }
 
@@ -1498,7 +1491,7 @@ header .liquid-lens-circle,
 }
 
 .apple-drawer-enter {
-  animation: appleDrawerSlideIn var(--motion-duration-sidebar) var(--motion-ease-spring) forwards;
+  animation: appleDrawerSlideIn var(--motion-duration-drawer) var(--motion-ease-spring) forwards;
   transform: translateZ(0);
   backface-visibility: hidden;
 }
@@ -1570,31 +1563,31 @@ header .liquid-lens-circle,
 }
 
 .apple-lightbox-stage-enter {
-  animation: appleLightboxStageEnter 340ms var(--motion-ease-spring) both;
+  animation: appleLightboxStageEnter var(--motion-duration-spatial) var(--motion-ease-spring) both;
   transform-origin: center center;
   backface-visibility: hidden;
 }
 
 .apple-lightbox-stage-exit {
-  animation: appleLightboxStageExit 210ms var(--motion-ease-fluid) forwards;
+  animation: appleLightboxStageExit var(--motion-duration-exit) var(--motion-ease-exit) forwards;
   transform-origin: center center;
   backface-visibility: hidden;
   pointer-events: none;
 }
 
 .apple-editor-dock-enter {
-  animation: appleEditorDockEnter 300ms var(--motion-ease-spring) both;
+  animation: appleEditorDockEnter var(--motion-duration-modal) var(--motion-ease-spring) both;
   backface-visibility: hidden;
 }
 
 .apple-editor-dock-exit {
-  animation: appleEditorDockExit 190ms var(--motion-ease-fluid) forwards;
+  animation: appleEditorDockExit var(--motion-duration-exit) var(--motion-ease-exit) forwards;
   backface-visibility: hidden;
   pointer-events: none;
 }
 
 .apple-inline-text-enter {
-  animation: appleInlineTextEnter 200ms var(--motion-ease-spring) both;
+  animation: appleInlineTextEnter var(--motion-duration-popover) var(--motion-ease-spring) both;
   transform-origin: top left;
   backface-visibility: hidden;
 }
@@ -2530,11 +2523,11 @@ tbody td {
 }
 
 .apple-toast-enter {
-  animation: appleToastSpringEnter 380ms cubic-bezier(0.22, 1, 0.36, 1) both !important;
+  animation: appleToastSpringEnter var(--motion-duration-toast) var(--motion-ease-spring) both !important;
 }
 
 .apple-toast-exit {
-  animation: appleToastSpringExit 220ms cubic-bezier(0.4, 0, 1, 1) forwards !important;
+  animation: appleToastSpringExit var(--motion-duration-exit) var(--motion-ease-exit) forwards !important;
 }
 
 /* ==========================================================================
@@ -2971,6 +2964,47 @@ tbody td {
 }
 
 /* ==========================================================================
+   Apple Skeleton Shimmer & Stagger Utilities — 120fps GPU Composited
+   ========================================================================== */
+.apple-skeleton-shimmer {
+  position: relative;
+  overflow: hidden;
+  background: rgba(0, 0, 0, 0.06);
+}
+
+.dark .apple-skeleton-shimmer {
+  background: rgba(255, 255, 255, 0.09);
+}
+
+.apple-skeleton-shimmer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.55) 50%,
+    transparent 100%
+  );
+  transform: translate3d(-100%, 0, 0);
+  animation: appleAiShimmerSweep 1.35s var(--motion-ease-fluid) infinite;
+  pointer-events: none;
+}
+
+.dark .apple-skeleton-shimmer::after {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.14) 50%,
+    transparent 100%
+  );
+}
+
+.apple-stagger-item {
+  animation-delay: calc(min(var(--stagger-index, 0), 8) * var(--motion-stagger));
+}
+
+/* ==========================================================================
    Universal Apple Tactile Button Motion — 120 FPS Composited Spring Physics
    Guaranteed tactile squash and release feedback across all interactive buttons
    ========================================================================== */
@@ -2979,7 +3013,6 @@ button:not(:disabled):not([data-no-motion]),
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
   transition: transform var(--motion-duration-micro) var(--motion-ease-spring),
-              box-shadow var(--motion-duration-hover) var(--motion-ease-spring),
               background-color var(--motion-duration-hover) var(--motion-ease-spring),
               border-color var(--motion-duration-hover) var(--motion-ease-spring),
               color var(--motion-duration-hover) var(--motion-ease-spring),
@@ -3080,12 +3113,12 @@ button:not(:disabled):not([data-no-motion]):active,
 }
 
 /* ==========================================================================
-   WCAG 2.2 SC 2.3.3 — Respect OS prefers-reduced-motion: reduce (unless user explicitly turns OFF Low-Power Mode)
+   WCAG 2.2 SC 2.3.3 — Strictly respect OS prefers-reduced-motion: reduce
    ========================================================================== */
 @media (prefers-reduced-motion: reduce) {
-  html:not([data-low-power="false"]) *,
-  html:not([data-low-power="false"]) *::before,
-  html:not([data-low-power="false"]) *::after {
+  *,
+  *::before,
+  *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
