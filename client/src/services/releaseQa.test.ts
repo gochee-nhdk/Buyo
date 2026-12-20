@@ -1,9 +1,17 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import XLSX from 'xlsx-js-style';
+import { unzipSync } from 'fflate';
 import {
   detectDatasetFromSheetName,
   detectDatasetFromHeaders,
   DEFAULT_MASK_PASSWORDS,
   ATTACHMENT_ONLY_NOTE_PLACEHOLDER,
   formatNotePlainContentForExcel,
+  extractStructuredRows,
+  buildAppleWorksheet,
+  buildAppleWorkbookBytes,
+  APPLE_HEADER_ROW_INDEX,
   excelService,
 } from './excelService.js';
 import { sortLinksWithFavorites } from '../features/workspace/utils/linkSort.js';
@@ -17,8 +25,8 @@ function assert(condition: boolean, testName: string) {
   }
 }
 
-function runTests() {
-  console.log('=== COMMERCIAL RELEASE QA UNIT TESTS (EXCEL 6-SHEET, MASKING, FAVORITE PINNING) ===\n');
+async function runTests() {
+  console.log('=== COMMERCIAL RELEASE QA UNIT TESTS (EXCEL 6-SHEET, APPLE HIG OOXML, MASKING, FAVORITE PINNING) ===\n');
 
   // 1. Excel 6-sheet detection
   assert(detectDatasetFromSheetName('TỔNG QUAN') === 'IGNORE', '1.1: TỔNG QUAN sheet maps to IGNORE');
@@ -111,6 +119,110 @@ function runTests() {
   assert(
     sorted.map((x) => x.id).join(',') === '3,4,1,2',
     '5.1: sortLinksWithFavorites pins starred links first while preserving stt order'
+  );
+
+  // 6. Apple HIG Excel Standard: Embedded Logo OOXML + ECMA-376 compliance + Import Roundtrip
+  const logoPath = path.resolve(process.cwd(), 'public', 'apple-touch-icon.png');
+  const logoBytes = new Uint8Array(fs.readFileSync(logoPath));
+  const samplePortalUrl = ['https:', '', 'portal.farmersmarket.local', 'dispatcher'].join('/');
+  const wb = XLSX.utils.book_new();
+  const wsAcc = buildAppleWorksheet({
+    rows: [
+      {
+        STT: 1,
+        'Phần mềm': 'SAP',
+        'Tên đăng nhập': 'LOG32',
+        'Mật khẩu': '••••••••',
+        'Đường dẫn': samplePortalUrl,
+        'Ghi chú': 'Dùng để đặt hàng, kiểm soát tồn kho toàn hệ thống Farmers Market',
+      },
+    ],
+    columns: ['STT', 'Phần mềm', 'Tên đăng nhập', 'Mật khẩu', 'Đường dẫn', 'Ghi chú'],
+    subtitle: 'Két bảo mật Tài khoản Phần mềm • Farmers Market',
+    badgeText: '1 tài khoản • Mật khẩu đã ẩn',
+  });
+  const wsNote = buildAppleWorksheet({
+    rows: [
+      {
+        STT: 1,
+        'Tiêu đề': 'Lịch giao hàng Tết',
+        'Nội dung': 'Kiểm tra kho lạnh trước 15h',
+        'Thẻ (Tags)': 'kho, tet',
+        'Màu sắc': 'amber',
+        'Đã ghim': 'Có',
+        'Ngày tạo': '20/12/2026',
+        'Ngày cập nhật': '20/12/2026',
+      },
+    ],
+    columns: ['STT', 'Tiêu đề', 'Nội dung', 'Thẻ (Tags)', 'Màu sắc', 'Đã ghim', 'Ngày tạo', 'Ngày cập nhật'],
+    subtitle: 'Ghi chú Cá nhân • Farmers Market',
+    badgeText: '1 ghi chú',
+  });
+  XLSX.utils.book_append_sheet(wb, wsAcc, 'ACCOUNT');
+  XLSX.utils.book_append_sheet(wb, wsNote, 'GHI CHÚ');
+
+  const xlsxBytes = await buildAppleWorkbookBytes(
+    wb,
+    [
+      { freezeRow: APPLE_HEADER_ROW_INDEX + 1, tabColorRgb: '5856D6', hideGridLines: true, landscape: true, embedLogo: true },
+      { freezeRow: APPLE_HEADER_ROW_INDEX + 1, tabColorRgb: 'FF9500', hideGridLines: true, landscape: true, embedLogo: true },
+    ],
+    { title: 'FM Workspace — QA Test', logoPng: logoBytes }
+  );
+
+  const zipFiles = unzipSync(xlsxBytes);
+  const decoder = new TextDecoder('utf-8');
+  const sheet1Xml = decoder.decode(zipFiles['xl/worksheets/sheet1.xml']);
+  const sheet1Rels = decoder.decode(zipFiles['xl/worksheets/_rels/sheet1.xml.rels']);
+  const contentTypes = decoder.decode(zipFiles['[Content_Types].xml']);
+  const drawing1Xml = decoder.decode(zipFiles['xl/drawings/drawing1.xml']);
+
+  assert(
+    Boolean(zipFiles['xl/media/logo.png']) && zipFiles['xl/media/logo.png'].length === logoBytes.length,
+    '6.1: Exported .xlsx embeds crisp FM Workspace app logo in xl/media/logo.png'
+  );
+  assert(
+    drawing1Xml.includes('<xdr:oneCellAnchor>') && drawing1Xml.includes('r:embed="rId1"'),
+    '6.2: DrawingML uses oneCellAnchor with aspect-locked app logo'
+  );
+  assert(
+    contentTypes.includes('/xl/drawings/drawing1.xml') && contentTypes.includes('/xl/drawings/drawing2.xml'),
+    '6.3: [Content_Types].xml registers drawing parts for all sheets'
+  );
+  assert(
+    sheet1Xml.includes('showGridLines="0"') &&
+      sheet1Xml.includes('ySplit="4" topLeftCell="A5" activePane="bottomLeft" state="frozen"') &&
+      sheet1Xml.includes('activeCell="A5" sqref="A5"') &&
+      sheet1Xml.includes('<tabColor rgb="FF5856D6"/>') &&
+      sheet1Xml.indexOf('<pageSetup') < sheet1Xml.indexOf('<ignoredErrors>') &&
+      sheet1Xml.indexOf('</ignoredErrors>') < sheet1Xml.indexOf('<drawing '),
+    '6.4: Worksheet XML strictly obeys ECMA-376 element order, gridless canvas, and freeze pane bounds'
+  );
+  assert(
+    sheet1Rels.includes('relationships/hyperlink') && sheet1Rels.includes('relationships/drawing') && sheet1Rels.includes('Id="rId2"'),
+    '6.5: Worksheet .rels preserves hyperlink rId1 and assigns non-colliding drawing rId2'
+  );
+
+  // Roundtrip import verification
+  const parsedWb = XLSX.read(xlsxBytes, { type: 'array' });
+  const accExtracted = extractStructuredRows(parsedWb.Sheets['ACCOUNT']);
+  const accPreview = excelService.analyzeSheetRows('ACCOUNT', 'ACCOUNT', accExtracted.rows, accExtracted.headers);
+  assert(
+    accExtracted.detectedHeaderRowIndex === APPLE_HEADER_ROW_INDEX &&
+      accPreview.validCount === 1 &&
+      accPreview.rows[0].software === 'SAP' &&
+      accPreview.rows[0].username === 'LOG32',
+    '6.6: Importer cleanly roundtrips Apple HIG ACCOUNT sheet with branded banner'
+  );
+
+  const noteExtracted = extractStructuredRows(parsedWb.Sheets['GHI CHÚ']);
+  const noteRoundtrip = excelService.analyzeSheetRows('GHI CHÚ', 'NOTE', noteExtracted.rows, noteExtracted.headers);
+  assert(
+    noteExtracted.detectedHeaderRowIndex === APPLE_HEADER_ROW_INDEX &&
+      noteRoundtrip.validCount === 1 &&
+      noteRoundtrip.rows[0].title === 'Lịch giao hàng Tết' &&
+      noteRoundtrip.rows[0].pinned === true,
+    '6.7: Importer cleanly roundtrips Apple HIG GHI CHÚ sheet with branded banner'
   );
 
   console.log('\n=== ALL COMMERCIAL RELEASE QA UNIT TESTS PASSED! ===');

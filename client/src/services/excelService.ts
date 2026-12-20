@@ -16,6 +16,12 @@ import { dataService } from './dataService';
 import { noteService } from './noteService';
 import { useNoteStore } from '@/stores/note-store';
 import { sanitizeUrl } from '@/lib/utils';
+import {
+  AppleSheetEnhancementOptions,
+  enhanceXlsxWithAppleOoxml,
+  fetchAppLogoPng,
+  triggerXlsxDownload,
+} from './xlsxAppleEnhancer';
 
 const MAX_EXCEL_FILE_BYTES = 25 * 1024 * 1024; // 25 MB safety ceiling
 export const DEFAULT_MASK_PASSWORDS = true;
@@ -168,7 +174,8 @@ export const extractStructuredRows = (worksheet: XLSX.WorkSheet): ExtractedSheet
   const knownHeaderKeywords = [
     'stt', 'no', 'hangmuc', 'ten', 'name', 'link', 'url', 'duongdan', 'note', 'ghichu', 'category', 'nhom', 'danhmuc',
     'software', 'phanmem', 'hethong', 'username', 'tendangnhap', 'user', 'taikhoan', 'password', 'matkhau', 'pass', 'pwd',
-    'storecode', 'mach', 'macuahang', 'address', 'diachi', 'maps', 'googlemaps', 'type', 'loai', 'cuahang', 'chinhanh'
+    'storecode', 'mach', 'macuahang', 'address', 'diachi', 'maps', 'googlemaps', 'type', 'loai', 'cuahang', 'chinhanh',
+    'tieude', 'noidung', 'thetags', 'mausac', 'daghim', 'checklist', 'danhsachviec', 'nhacnho'
   ];
 
   let bestRowIdx = 0;
@@ -220,144 +227,436 @@ export const extractStructuredRows = (worksheet: XLSX.WorkSheet): ExtractedSheet
   };
 };
 
-interface ColWidthRule {
+export interface ColWidthRule {
   min?: number;
   max?: number;
   defaultWidth?: number;
 }
 
-// Calculates visually balanced, proportioned column widths
+// Apple HIG Solid-Surface Spreadsheet Design Tokens
+const APPLE_EXCEL_TOKENS = {
+  fontFamily: 'Segoe UI',
+  inkPrimary: '1D1D1F',
+  inkSecondary: '6E6E73',
+  inkTertiary: '86868B',
+  surfaceWhite: 'FFFFFF',
+  surfaceZebra: 'F9F9FB',
+  surfaceGrouped: 'F5F5F7',
+  headerBg: '1D1D1F',
+  headerText: 'FFFFFF',
+  headerDivider: '3A3A3C',
+  hairline: 'E5E5EA',
+  hairlineStrong: 'D2D2D7',
+  accentBlue: '0066CC',
+  badgeGreenText: '1B873F',
+  badgeGreenBg: 'EDF9F0',
+  tabColors: {
+    OVERVIEW: '1D1D1F',
+    LINK: '0071E3',
+    ACCOUNT: '5856D6',
+    STORE: '34C759',
+    NOTE: 'FF9500',
+    TODO: '30B0C7',
+  },
+} as const;
+
+export const APPLE_HEADER_ROW_INDEX = 3; // 0-indexed Row 4 (Rows 1-2: Brand Banner, Row 3: Spacer)
+
+const formatExportTimestamp = (): string =>
+  new Date().toLocaleString('vi-VN', {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+
+// Calculates visually balanced, proportioned column widths (supports empty datasets via explicit columns)
 export const calculateAutoFitCols = (
   rows: Record<string, any>[],
-  rules: Record<string, ColWidthRule> = {}
+  rules: Record<string, ColWidthRule> = {},
+  explicitColumns?: string[]
 ): XLSX.ColInfo[] => {
-  if (!rows || rows.length === 0) return [];
-  const keys = Object.keys(rows[0]);
+  const keys = explicitColumns && explicitColumns.length > 0
+    ? explicitColumns
+    : rows && rows.length > 0
+    ? Object.keys(rows[0])
+    : [];
+  if (keys.length === 0) return [];
 
-  return keys.map((key) => {
+  return keys.map((key, colIdx) => {
     const rule = rules[key] || {};
-    const minW = rule.min ?? 12;
-    const maxW = rule.max ?? 70;
+    // Column A needs >= 10 chars (~76px) so the 44x44px embedded app logo has balanced padding
+    const minW = Math.max(colIdx === 0 ? 10 : 12, rule.min ?? 12);
+    const maxW = rule.max ?? 68;
 
-    let maxChar = key.length;
+    let maxLineLen = key.length;
     for (const row of rows) {
       const val = row[key];
       if (val !== undefined && val !== null) {
-        const len = String(val).length;
-        if (len > maxChar) maxChar = len;
+        const lines = String(val).split(/\r?\n/);
+        for (const line of lines) {
+          if (line.length > maxLineLen) maxLineLen = line.length;
+        }
       }
     }
 
-    // Add +4 chars padding for breathing room
-    const calculated = Math.min(Math.max(maxChar + 4, minW), maxW);
+    // Add +5 chars breathing room for crisp Apple typography
+    const calculated = Math.min(Math.max(maxLineLen + 5, minW), maxW);
     return { wch: rule.defaultWidth ? Math.max(rule.defaultWidth, calculated) : calculated };
   });
 };
 
-// Formats a worksheet with executive Apple-grade styling: bold headers with fill, full borders, zebra striping, auto column widths, freeze panes, autofilter
+const estimateWrappedLines = (val: unknown, colWidth: number): number => {
+  if (val === undefined || val === null) return 1;
+  const str = String(val);
+  if (!str) return 1;
+  const effectiveWidth = Math.max(8, colWidth - 3);
+  return str.split(/\r?\n/).reduce((sum, segment) => {
+    return sum + Math.max(1, Math.ceil(segment.length / effectiveWidth));
+  }, 0);
+};
+
+const isCenterAlignedHeader = (headerLower: string): boolean =>
+  headerLower === 'stt' ||
+  headerLower === 'no' ||
+  headerLower.includes('mã') ||
+  headerLower.includes('ngày') ||
+  headerLower.includes('thích') ||
+  headerLower.includes('loại') ||
+  headerLower.includes('ghim') ||
+  headerLower.includes('màu') ||
+  headerLower.includes('mật khẩu');
+
+const isPrimaryTitleHeader = (headerLower: string): boolean =>
+  headerLower.includes('hạng mục') ||
+  headerLower.includes('phần mềm') ||
+  headerLower.includes('mã cửa hàng') ||
+  headerLower.includes('tiêu đề') ||
+  headerLower.includes('danh mục hệ thống');
+
+const isUrlHeader = (headerLower: string): boolean =>
+  headerLower.includes('đường dẫn') ||
+  headerLower.includes('link') ||
+  headerLower.includes('google maps');
+
+export interface AppleSheetBuildConfig {
+  rows: Record<string, any>[];
+  columns: string[];
+  colRules?: Record<string, ColWidthRule>;
+  appName?: string;
+  subtitle: string;
+  badgeText?: string;
+  timestampText?: string;
+  isSummarySheet?: boolean;
+}
+
+/**
+ * Builds an Apple HIG-grade worksheet with:
+ * - Rows 1-2: Branded FM Workspace header banner (Col A reserved for embedded 44x44 app logo)
+ * - Row 3: Generous whitespace spacer
+ * - Row 4: Apple Deep Graphite table header with AutoFilter & Freeze Pane
+ * - Rows 5+: Clean hairline-bordered zebra rows, wrapText + dynamic row heights, clickable URLs
+ */
+export const buildAppleWorksheet = (config: AppleSheetBuildConfig): XLSX.WorkSheet => {
+  const {
+    rows,
+    columns,
+    colRules = {},
+    appName = 'FM Workspace',
+    subtitle,
+    badgeText = '',
+    timestampText = `Xuất lúc ${formatExportTimestamp()}`,
+    isSummarySheet = false,
+  } = config;
+
+  const colCount = Math.max(columns.length, 2);
+  const lastColIdx = colCount - 1;
+
+  // 1. Pre-compute Column Widths so we know whether Col A is narrow (STT) or wide (Summary)
+  const cols = calculateAutoFitCols(rows, colRules, columns);
+  const wideFirstCol = (cols[0]?.wch ?? 10) >= 22;
+  const titleStartCol = wideFirstCol ? 0 : 1;
+
+  // Split Row 1 & Row 2 into Title/Subtitle on left and Badge/Timestamp on right
+  const hasRightMeta = colCount >= 3;
+  const rightMetaSpan = colCount >= 5 ? 2 : 1;
+  const titleEndCol = hasRightMeta ? lastColIdx - rightMetaSpan : lastColIdx;
+  const rightStartCol = titleEndCol + 1;
+
+  // Construct AOA: Row 1 (Brand), Row 2 (Subtitle), Row 3 (Spacer), Row 4 (Table Header), Rows 5+ (Data)
+  const bannerRow1 = new Array(colCount).fill('');
+  bannerRow1[titleStartCol] = appName;
+  if (hasRightMeta && badgeText) {
+    bannerRow1[rightStartCol] = badgeText;
+  }
+
+  const bannerRow2 = new Array(colCount).fill('');
+  bannerRow2[titleStartCol] = subtitle;
+  if (hasRightMeta && timestampText) {
+    bannerRow2[rightStartCol] = timestampText;
+  }
+
+  const spacerRow = new Array(colCount).fill('');
+  const dataAoA = rows.map((row) => columns.map((col) => (row[col] !== undefined && row[col] !== null ? row[col] : '')));
+
+  const fullAoA: any[][] = [bannerRow1, bannerRow2, spacerRow, columns, ...dataAoA];
+  const ws = XLSX.utils.aoa_to_sheet(fullAoA);
+  ws['!cols'] = cols;
+
+  // 2. Clean non-overlapping merges for Brand Banner (Rows 1-2)
+  const merges: XLSX.Range[] = [];
+  if (titleEndCol > titleStartCol) {
+    merges.push({ s: { r: 0, c: titleStartCol }, e: { r: 0, c: titleEndCol } });
+    merges.push({ s: { r: 1, c: titleStartCol }, e: { r: 1, c: titleEndCol } });
+  }
+  if (hasRightMeta && lastColIdx > rightStartCol) {
+    merges.push({ s: { r: 0, c: rightStartCol }, e: { r: 0, c: lastColIdx } });
+    merges.push({ s: { r: 1, c: rightStartCol }, e: { r: 1, c: lastColIdx } });
+  }
+  ws['!merges'] = merges;
+
+  // 3. AutoFilter strictly on the data table (Row 4 to last data row)
+  const lastDataRowIdx = APPLE_HEADER_ROW_INDEX + rows.length;
+  if (!isSummarySheet) {
+    ws['!autofilter'] = {
+      ref: XLSX.utils.encode_range({
+        s: { r: APPLE_HEADER_ROW_INDEX, c: 0 },
+        e: { r: Math.max(APPLE_HEADER_ROW_INDEX, lastDataRowIdx), c: lastColIdx },
+      }),
+    };
+  }
+
+  // 4. Freeze Panes hint (also enforced cleanly in OOXML by enhanceXlsxWithAppleOoxml)
+  ws['!views'] = [{ state: 'frozen', ySplit: APPLE_HEADER_ROW_INDEX + 1 }];
+
+  // 5. Dynamic Row Heights (prevents any URL or note clipping)
+  const rowHeights: XLSX.RowInfo[] = [
+    { hpt: 26 }, // Row 1: App Name & Badge
+    { hpt: 19 }, // Row 2: Subtitle & Timestamp
+    { hpt: 10 }, // Row 3: Apple breathing-room spacer
+    { hpt: 30 }, // Row 4: Table Header
+  ];
+
+  for (const row of rows) {
+    let maxLines = 1;
+    columns.forEach((col, cIdx) => {
+      const colW = cols[cIdx]?.wch ?? 20;
+      const lines = estimateWrappedLines(row[col], colW);
+      if (lines > maxLines) maxLines = lines;
+    });
+    const isEmptySeparator =
+      isSummarySheet && columns.every((col) => !String(row[col] ?? '').trim());
+    rowHeights.push({
+      hpt: isEmptySeparator ? 12 : Math.min(180, Math.max(25, maxLines * 15 + 10)),
+    });
+  }
+  ws['!rows'] = rowHeights;
+
+  // 6. Apply Apple HIG Cell Styling
+  const T = APPLE_EXCEL_TOKENS;
+  const bannerBottomBorder = {
+    bottom: { style: 'thin', color: { rgb: T.hairlineStrong } },
+  };
+  const headerBorder = {
+    top: { style: 'thin', color: { rgb: T.headerBg } },
+    bottom: { style: 'thin', color: { rgb: T.headerBg } },
+    left: { style: 'thin', color: { rgb: T.headerDivider } },
+    right: { style: 'thin', color: { rgb: T.headerDivider } },
+  };
+  const headerKeysLower = columns.map((c) => c.trim().toLowerCase());
+
+  for (let R = 0; R < fullAoA.length; R++) {
+    for (let C = 0; C < colCount; C++) {
+      const addr = XLSX.utils.encode_cell({ r: R, c: C });
+      if (!ws[addr]) ws[addr] = { t: 's', v: '' };
+      const cell = ws[addr];
+
+      // Row 1: App Name & Status Badge
+      if (R === 0) {
+        const isRight = hasRightMeta && C >= rightStartCol;
+        cell.s = {
+          fill: { fgColor: { rgb: T.surfaceWhite } },
+          font: {
+            name: T.fontFamily,
+            sz: isRight ? 9.5 : 16,
+            bold: true,
+            color: { rgb: isRight ? T.accentBlue : T.inkPrimary },
+          },
+          alignment: {
+            vertical: 'center',
+            horizontal: isRight ? 'right' : 'left',
+            indent: wideFirstCol && C === 0 ? 8 : 0,
+          },
+        };
+        continue;
+      }
+
+      // Row 2: Subtitle & Export Timestamp with subtle bottom divider
+      if (R === 1) {
+        const isRight = hasRightMeta && C >= rightStartCol;
+        cell.s = {
+          fill: { fgColor: { rgb: T.surfaceWhite } },
+          font: {
+            name: T.fontFamily,
+            sz: isRight ? 9 : 9.5,
+            color: { rgb: isRight ? T.inkTertiary : T.inkSecondary },
+          },
+          alignment: {
+            vertical: 'center',
+            horizontal: isRight ? 'right' : 'left',
+            indent: wideFirstCol && C === 0 ? 8 : 0,
+          },
+          border: bannerBottomBorder,
+        };
+        continue;
+      }
+
+      // Row 3: Pure white whitespace spacer
+      if (R === 2) {
+        cell.s = { fill: { fgColor: { rgb: T.surfaceWhite } } };
+        continue;
+      }
+
+      const headerLower = headerKeysLower[C] || '';
+      const isCenterCol = isCenterAlignedHeader(headerLower);
+
+      // Row 4: Apple Deep Graphite Table Header
+      if (R === APPLE_HEADER_ROW_INDEX) {
+        cell.s = {
+          fill: { fgColor: { rgb: T.headerBg } },
+          font: {
+            name: T.fontFamily,
+            sz: 10.5,
+            bold: true,
+            color: { rgb: T.headerText },
+          },
+          alignment: {
+            vertical: 'center',
+            horizontal: isCenterCol ? 'center' : 'left',
+            wrapText: true,
+          },
+          border: headerBorder,
+        };
+        continue;
+      }
+
+      // Rows 5+: Data Rows
+      const dataIdx = R - (APPLE_HEADER_ROW_INDEX + 1);
+      const isLastDataRow = R === fullAoA.length - 1;
+      const rawVal = String(cell.v ?? '').trim();
+
+      // Special formatting for TỔNG QUAN section headers / blank spacers
+      if (isSummarySheet) {
+        const rowObj = rows[dataIdx];
+        const isBlank = columns.every((col) => !String(rowObj?.[col] ?? '').trim());
+        const isSectionTitle =
+          !isBlank &&
+          !String(rowObj?.[columns[1]] ?? '').trim() &&
+          !String(rowObj?.[columns[2]] ?? '').trim();
+
+        if (isBlank) {
+          cell.s = { fill: { fgColor: { rgb: T.surfaceWhite } } };
+          continue;
+        }
+        if (isSectionTitle) {
+          cell.s = {
+            fill: { fgColor: { rgb: T.surfaceGrouped } },
+            font: { name: T.fontFamily, sz: 10, bold: true, color: { rgb: T.inkPrimary } },
+            alignment: { vertical: 'center', horizontal: 'left', wrapText: true },
+            border: {
+              top: { style: 'thin', color: { rgb: T.hairlineStrong } },
+              bottom: { style: 'thin', color: { rgb: T.hairlineStrong } },
+            },
+          };
+          continue;
+        }
+      }
+
+      const isZebra = dataIdx % 2 === 1;
+      const isUrl = isUrlHeader(headerLower) && /^https?:\/\//i.test(rawVal);
+      const isMaskedPwd = rawVal === '••••••••';
+      const isPositiveBool = (headerLower.includes('thích') || headerLower.includes('ghim')) && rawVal === 'Có';
+      const isNegativeBool = (headerLower.includes('thích') || headerLower.includes('ghim')) && rawVal === 'Không';
+      const isSecondaryMeta = headerLower === 'stt' || headerLower === 'no' || headerLower.includes('ngày');
+
+      if (isUrl) {
+        cell.l = { Target: rawVal, Tooltip: 'Mở liên kết' };
+      }
+
+      let fillRgb: string = isZebra ? T.surfaceZebra : T.surfaceWhite;
+      let fontColor: string = T.inkPrimary;
+      let isBold = isPrimaryTitleHeader(headerLower);
+
+      if (isUrl) {
+        fontColor = T.accentBlue;
+        isBold = false;
+      } else if (isMaskedPwd || isNegativeBool || isSecondaryMeta) {
+        fontColor = T.inkTertiary;
+      } else if (isPositiveBool) {
+        fillRgb = T.badgeGreenBg;
+        fontColor = T.badgeGreenText;
+        isBold = true;
+      }
+
+      cell.s = {
+        fill: { fgColor: { rgb: fillRgb } },
+        font: {
+          name: T.fontFamily,
+          sz: 10,
+          bold: isBold,
+          underline: isUrl,
+          color: { rgb: fontColor },
+        },
+        alignment: {
+          vertical: 'center',
+          horizontal: isCenterCol ? 'center' : 'left',
+          wrapText: !isCenterCol,
+        },
+        border: {
+          bottom: {
+            style: 'thin',
+            color: { rgb: isLastDataRow ? T.hairlineStrong : T.hairline },
+          },
+        },
+      };
+    }
+  }
+
+  return ws;
+};
+
+// Backwards-compatible wrapper for any direct style application
 export const applyWorksheetStyles = (
   ws: XLSX.WorkSheet,
   rows: Record<string, any>[],
   colRules: Record<string, ColWidthRule> = {}
 ) => {
-  // 1. Proportional Column Widths
   ws['!cols'] = calculateAutoFitCols(rows, colRules);
-
-  // 2. AutoFilter across entire data table
   if (ws['!ref']) {
     ws['!autofilter'] = { ref: ws['!ref'] };
   }
-
-  // 3. Freeze Header Row (Row 1 stays fixed when scrolling)
   ws['!views'] = [{ state: 'frozen', ySplit: 1 }];
+  ws['!rows'] = [{ hpt: 30 }, ...rows.map(() => ({ hpt: 25 }))];
+};
 
-  // 4. Set comfortable row heights: 30pt for header, 22pt for data rows
-  ws['!rows'] = [{ hpt: 30 }, ...rows.map(() => ({ hpt: 22 }))];
-
-  // 5. Apply full cell styling (borders, bold headers, fills, alignments)
-  if (!ws['!ref']) return;
-  const range = XLSX.utils.decode_range(ws['!ref']);
-
-  const thinBorder = {
-    top: { style: 'thin', color: { rgb: 'CBD5E1' } },
-    bottom: { style: 'thin', color: { rgb: 'CBD5E1' } },
-    left: { style: 'thin', color: { rgb: 'CBD5E1' } },
-    right: { style: 'thin', color: { rgb: 'CBD5E1' } },
-  };
-
-  const headerBorder = {
-    top: { style: 'thin', color: { rgb: '005BB5' } },
-    bottom: { style: 'medium', color: { rgb: '003E8A' } },
-    left: { style: 'thin', color: { rgb: '3898FF' } },
-    right: { style: 'thin', color: { rgb: '3898FF' } },
-  };
-
-  // Inspect headers for smart column alignments
-  const headerKeys: string[] = [];
-  for (let C = range.s.c; C <= range.e.c; ++C) {
-    const cellAddress = XLSX.utils.encode_cell({ r: 0, c: C });
-    const cell = ws[cellAddress];
-    headerKeys.push(cell ? String(cell.v || '').trim().toLowerCase() : '');
-  }
-
-  for (let R = range.s.r; R <= range.e.r; ++R) {
-    const isHeader = R === 0;
-    const isEvenRow = R % 2 === 0;
-
-    for (let C = range.s.c; C <= range.e.c; ++C) {
-      const cellAddress = XLSX.utils.encode_cell({ r: R, c: C });
-      if (!ws[cellAddress]) {
-        // Ensure empty cell exists for border continuity
-        ws[cellAddress] = { t: 's', v: '' };
-      }
-      const cell = ws[cellAddress];
-      const headerName = headerKeys[C] || '';
-
-      if (isHeader) {
-        cell.s = {
-          fill: { fgColor: { rgb: '0071E3' } },
-          font: {
-            name: 'Segoe UI',
-            sz: 11,
-            bold: true,
-            color: { rgb: 'FFFFFF' },
-          },
-          alignment: {
-            vertical: 'center',
-            horizontal: 'center',
-            wrapText: true,
-          },
-          border: headerBorder,
-        };
-      } else {
-        // Center alignment for STT, codes, dates, boolean tags
-        const isCenterCol =
-          headerName === 'stt' ||
-          headerName === 'no' ||
-          headerName.includes('mã') ||
-          headerName.includes('ngày') ||
-          headerName.includes('thích') ||
-          headerName.includes('loại');
-
-        cell.s = {
-          fill: {
-            fgColor: { rgb: isEvenRow ? 'F8FAFC' : 'FFFFFF' },
-          },
-          font: {
-            name: 'Segoe UI',
-            sz: 10,
-            color: { rgb: '1D1D1F' },
-          },
-          alignment: {
-            vertical: 'center',
-            horizontal: isCenterCol ? 'center' : 'left',
-            wrapText: false,
-          },
-          border: thinBorder,
-        };
-      }
-    }
-  }
+/**
+ * Serializes a SheetJS workbook to .xlsx bytes and applies Apple HIG OOXML enhancements
+ * (embedded FM Workspace logo, gridless canvas, true freeze panes, tab colors, print setup).
+ */
+export const buildAppleWorkbookBytes = async (
+  wb: XLSX.WorkBook,
+  sheetEnhancements: AppleSheetEnhancementOptions[],
+  options: { title?: string; logoPng?: Uint8Array | null } = {}
+): Promise<Uint8Array> => {
+  const rawArray = XLSX.write(wb, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer | Uint8Array;
+  const rawBytes = rawArray instanceof Uint8Array ? rawArray : new Uint8Array(rawArray);
+  const logoPng = options.logoPng !== undefined ? options.logoPng : await fetchAppLogoPng();
+  return enhanceXlsxWithAppleOoxml(rawBytes, {
+    sheets: sheetEnhancements,
+    logoPng,
+    title: options.title,
+  });
 };
 
 class ExcelService {
@@ -976,13 +1275,17 @@ class ExcelService {
     return { importedLinks, importedAccounts, importedStores, importedNotes, importedTodos };
   }
 
-  // ==================== EXPORT EXCEL (ENHANCED & PROFESSIONAL) ====================
-  // Export single dataset to .xlsx with auto-fit columns and filters
+  // ==================== EXPORT EXCEL (APPLE HIG EXECUTIVE STANDARD) ====================
+  // Export single dataset to .xlsx with FM Workspace logo, Apple HIG layout, auto-fit wrap & filters
   async exportDataset(dataset: 'LINK' | 'ACCOUNT' | 'STORE', options: { maskPasswords?: boolean } = {}): Promise<void> {
     const wb = XLSX.utils.book_new();
+    const dateStamp = new Date().toISOString().slice(0, 10);
+    const timestampText = `Xuất lúc ${formatExportTimestamp()}`;
+    const T = APPLE_EXCEL_TOKENS;
 
     if (dataset === 'LINK') {
       const items = await dataService.getLinks();
+      const columns = ['STT', 'Hạng mục', 'Đường dẫn (Link)', 'Danh mục', 'Ghi chú', 'Yêu thích', 'Ngày tạo'];
       const exportRows = items.map((item, idx) => ({
         STT: item.stt ?? idx + 1,
         'Hạng mục': shieldFormula(item.hangMuc),
@@ -992,21 +1295,33 @@ class ExcelService {
         'Yêu thích': item.favorite ? 'Có' : 'Không',
         'Ngày tạo': item.createdAt ? new Date(item.createdAt).toLocaleDateString('vi-VN') : '',
       }));
-      const ws = XLSX.utils.json_to_sheet(exportRows);
-      applyWorksheetStyles(ws, exportRows, {
-        STT: { min: 8, max: 10 },
-        'Hạng mục': { min: 28, max: 45 },
-        'Đường dẫn (Link)': { min: 35, max: 70 },
-        'Danh mục': { min: 16, max: 25 },
-        'Ghi chú': { min: 25, max: 50 },
-        'Yêu thích': { min: 12, max: 16 },
-        'Ngày tạo': { min: 14, max: 18 },
+      const ws = buildAppleWorksheet({
+        rows: exportRows,
+        columns,
+        subtitle: 'Danh mục Liên kết & Lối tắt • Farmers Market',
+        badgeText: `${items.length} liên kết`,
+        timestampText,
+        colRules: {
+          STT: { min: 10, max: 11 },
+          'Hạng mục': { min: 28, max: 44 },
+          'Đường dẫn (Link)': { min: 38, max: 62 },
+          'Danh mục': { min: 16, max: 24 },
+          'Ghi chú': { min: 28, max: 52 },
+          'Yêu thích': { min: 13, max: 16 },
+          'Ngày tạo': { min: 14, max: 18 },
+        },
       });
       XLSX.utils.book_append_sheet(wb, ws, 'LINK');
-      XLSX.writeFile(wb, `FM_Workspace_Links_${new Date().toISOString().slice(0, 10)}.xlsx`);
+      const bytes = await buildAppleWorkbookBytes(
+        wb,
+        [{ freezeRow: APPLE_HEADER_ROW_INDEX + 1, tabColorRgb: T.tabColors.LINK, hideGridLines: true, landscape: true, embedLogo: true }],
+        { title: 'FM Workspace — Danh mục Liên kết' }
+      );
+      triggerXlsxDownload(bytes, `FM_Workspace_Links_${dateStamp}.xlsx`);
     } else if (dataset === 'ACCOUNT') {
       const maskPasswords = options.maskPasswords ?? DEFAULT_MASK_PASSWORDS;
       const items = await dataService.getAccounts();
+      const columns = ['STT', 'Phần mềm', 'Tên đăng nhập', 'Mật khẩu', 'Đường dẫn', 'Ghi chú'];
       const exportRows = items.map((item, idx) => ({
         STT: item.stt ?? idx + 1,
         'Phần mềm': shieldFormula(item.software),
@@ -1015,19 +1330,31 @@ class ExcelService {
         'Đường dẫn': shieldFormula(item.link || ''),
         'Ghi chú': shieldFormula(item.note || ''),
       }));
-      const ws = XLSX.utils.json_to_sheet(exportRows);
-      applyWorksheetStyles(ws, exportRows, {
-        STT: { min: 8, max: 10 },
-        'Phần mềm': { min: 24, max: 40 },
-        'Tên đăng nhập': { min: 22, max: 35 },
-        'Mật khẩu': { min: 18, max: 30 },
-        'Đường dẫn': { min: 32, max: 65 },
-        'Ghi chú': { min: 25, max: 50 },
+      const ws = buildAppleWorksheet({
+        rows: exportRows,
+        columns,
+        subtitle: 'Két bảo mật Tài khoản Phần mềm • Farmers Market',
+        badgeText: `${items.length} tài khoản • ${maskPasswords ? 'Mật khẩu đã ẩn' : 'Hiển thị mật khẩu'}`,
+        timestampText,
+        colRules: {
+          STT: { min: 10, max: 11 },
+          'Phần mềm': { min: 24, max: 38 },
+          'Tên đăng nhập': { min: 24, max: 36 },
+          'Mật khẩu': { min: 18, max: 28 },
+          'Đường dẫn': { min: 38, max: 58 },
+          'Ghi chú': { min: 30, max: 54 },
+        },
       });
       XLSX.utils.book_append_sheet(wb, ws, 'ACCOUNT');
-      XLSX.writeFile(wb, `FM_Workspace_Accounts_${new Date().toISOString().slice(0, 10)}.xlsx`);
+      const bytes = await buildAppleWorkbookBytes(
+        wb,
+        [{ freezeRow: APPLE_HEADER_ROW_INDEX + 1, tabColorRgb: T.tabColors.ACCOUNT, hideGridLines: true, landscape: true, embedLogo: true }],
+        { title: 'FM Workspace — Tài khoản Phần mềm' }
+      );
+      triggerXlsxDownload(bytes, `FM_Workspace_Accounts_${dateStamp}.xlsx`);
     } else if (dataset === 'STORE') {
       const items = await dataService.getStores();
+      const columns = ['STT', 'Mã cửa hàng', 'Địa chỉ', 'Google Maps', 'Loại cửa hàng'];
       const exportRows = items.map((item, idx) => ({
         STT: idx + 1,
         'Mã cửa hàng': shieldFormula(item.storeCode),
@@ -1035,54 +1362,114 @@ class ExcelService {
         'Google Maps': shieldFormula(item.googleMaps || ''),
         'Loại cửa hàng': shieldFormula(item.type || 'Standard'),
       }));
-      const ws = XLSX.utils.json_to_sheet(exportRows);
-      applyWorksheetStyles(ws, exportRows, {
-        STT: { min: 8, max: 10 },
-        'Mã cửa hàng': { min: 15, max: 20 },
-        'Địa chỉ': { min: 38, max: 70 },
-        'Google Maps': { min: 32, max: 65 },
-        'Loại cửa hàng': { min: 18, max: 25 },
+      const ws = buildAppleWorksheet({
+        rows: exportRows,
+        columns,
+        subtitle: 'Danh sách Cửa hàng & Chi nhánh • Farmers Market',
+        badgeText: `${items.length} chi nhánh`,
+        timestampText,
+        colRules: {
+          STT: { min: 10, max: 11 },
+          'Mã cửa hàng': { min: 16, max: 22 },
+          'Địa chỉ': { min: 42, max: 66 },
+          'Google Maps': { min: 36, max: 58 },
+          'Loại cửa hàng': { min: 18, max: 24 },
+        },
       });
       XLSX.utils.book_append_sheet(wb, ws, 'DS CH');
-      XLSX.writeFile(wb, `FM_Workspace_Stores_${new Date().toISOString().slice(0, 10)}.xlsx`);
+      const bytes = await buildAppleWorkbookBytes(
+        wb,
+        [{ freezeRow: APPLE_HEADER_ROW_INDEX + 1, tabColorRgb: T.tabColors.STORE, hideGridLines: true, landscape: true, embedLogo: true }],
+        { title: 'FM Workspace — Danh sách Cửa hàng' }
+      );
+      triggerXlsxDownload(bytes, `FM_Workspace_Stores_${dateStamp}.xlsx`);
     }
 
     await dataService.logActivity('export', dataset, 'export-single', `Xuất Excel tập dữ liệu: ${dataset}`);
   }
 
-  // Download empty template file for offline data entry
-  downloadTemplate(): void {
+  // Download Apple HIG template file for offline data entry
+  async downloadTemplate(): Promise<void> {
     const wb = XLSX.utils.book_new();
+    const timestampText = `Mẫu chuẩn • ${formatExportTimestamp()}`;
+    const T = APPLE_EXCEL_TOKENS;
 
     const sampleLinks = [
-      { 'Hạng mục': 'Hệ thống Bravo', 'Đường dẫn (Link)': 'https://bravo.farmersmarket.vn', 'Danh mục': 'ERP & Kế toán', 'Ghi chú': 'Hệ thống ERP nhập chứng từ' },
-      { 'Hạng mục': 'Báo cáo Thu Mua', 'Đường dẫn (Link)': 'https://docs.google.com/spreadsheets/...', 'Danh mục': 'Báo cáo', 'Ghi chú': 'File theo dõi tiến độ' },
+      { STT: 1, 'Hạng mục': 'Hệ thống Bravo', 'Đường dẫn (Link)': 'https://bravo.farmersmarket.vn', 'Danh mục': 'ERP & Kế toán', 'Ghi chú': 'Hệ thống ERP nhập chứng từ' },
+      { STT: 2, 'Hạng mục': 'Báo cáo Thu Mua', 'Đường dẫn (Link)': 'https://docs.google.com/spreadsheets/', 'Danh mục': 'Báo cáo', 'Ghi chú': 'File theo dõi tiến độ' },
     ];
-    const wsLinks = XLSX.utils.json_to_sheet(sampleLinks);
-    wsLinks['!cols'] = [{ wch: 30 }, { wch: 45 }, { wch: 20 }, { wch: 35 }];
+    const wsLinks = buildAppleWorksheet({
+      rows: sampleLinks,
+      columns: ['STT', 'Hạng mục', 'Đường dẫn (Link)', 'Danh mục', 'Ghi chú'],
+      subtitle: 'Mẫu nhập liệu Liên kết • Farmers Market',
+      badgeText: 'Mẫu nhập liệu chuẩn',
+      timestampText,
+      colRules: {
+        STT: { min: 10, max: 11 },
+        'Hạng mục': { min: 28, max: 42 },
+        'Đường dẫn (Link)': { min: 40, max: 60 },
+        'Danh mục': { min: 18, max: 26 },
+        'Ghi chú': { min: 32, max: 50 },
+      },
+    });
     XLSX.utils.book_append_sheet(wb, wsLinks, 'LINK');
 
     const sampleAccounts = [
-      { 'Phần mềm': 'Bravo ERP', 'Tên đăng nhập': 'thumua01', 'Mật khẩu': 'Bravo@2026', 'Đường dẫn': 'https://bravo.farmersmarket.vn', 'Ghi chú': 'Tài khoản duyệt PO' },
+      { STT: 1, 'Phần mềm': 'Bravo ERP', 'Tên đăng nhập': 'thumua01', 'Mật khẩu': 'Bravo@2026', 'Đường dẫn': 'https://bravo.farmersmarket.vn', 'Ghi chú': 'Tài khoản duyệt PO' },
     ];
-    const wsAccs = XLSX.utils.json_to_sheet(sampleAccounts);
-    wsAccs['!cols'] = [{ wch: 25 }, { wch: 25 }, { wch: 20 }, { wch: 40 }, { wch: 30 }];
+    const wsAccs = buildAppleWorksheet({
+      rows: sampleAccounts,
+      columns: ['STT', 'Phần mềm', 'Tên đăng nhập', 'Mật khẩu', 'Đường dẫn', 'Ghi chú'],
+      subtitle: 'Mẫu nhập liệu Tài khoản Phần mềm • Farmers Market',
+      badgeText: 'Mẫu nhập liệu chuẩn',
+      timestampText,
+      colRules: {
+        STT: { min: 10, max: 11 },
+        'Phần mềm': { min: 24, max: 36 },
+        'Tên đăng nhập': { min: 24, max: 34 },
+        'Mật khẩu': { min: 18, max: 26 },
+        'Đường dẫn': { min: 38, max: 56 },
+        'Ghi chú': { min: 28, max: 48 },
+      },
+    });
     XLSX.utils.book_append_sheet(wb, wsAccs, 'ACCOUNT');
 
     const sampleStores = [
-      { 'Mã cửa hàng': 'FM01', 'Địa chỉ': '496 Nguyễn Thị Minh Khai, P.2, Q.3', 'Google Maps': 'https://maps.google.com/?q=...', 'Loại cửa hàng': 'Standard' },
-      { 'Mã cửa hàng': 'FM02', 'Địa chỉ': '218 Hai Bà Trưng, P.Tân Định, Q.1', 'Google Maps': 'https://maps.google.com/?q=...', 'Loại cửa hàng': 'Standard' },
+      { STT: 1, 'Mã cửa hàng': 'FM01', 'Địa chỉ': '496 Nguyễn Thị Minh Khai, P.2, Q.3', 'Google Maps': 'https://maps.google.com/?q=Farmers+Market', 'Loại cửa hàng': 'Standard' },
+      { STT: 2, 'Mã cửa hàng': 'FM02', 'Địa chỉ': '218 Hai Bà Trưng, P.Tân Định, Q.1', 'Google Maps': 'https://maps.google.com/?q=Farmers+Market', 'Loại cửa hàng': 'Standard' },
     ];
-    const wsStores = XLSX.utils.json_to_sheet(sampleStores);
-    wsStores['!cols'] = [{ wch: 15 }, { wch: 45 }, { wch: 40 }, { wch: 20 }];
+    const wsStores = buildAppleWorksheet({
+      rows: sampleStores,
+      columns: ['STT', 'Mã cửa hàng', 'Địa chỉ', 'Google Maps', 'Loại cửa hàng'],
+      subtitle: 'Mẫu nhập liệu Cửa hàng & Chi nhánh • Farmers Market',
+      badgeText: 'Mẫu nhập liệu chuẩn',
+      timestampText,
+      colRules: {
+        STT: { min: 10, max: 11 },
+        'Mã cửa hàng': { min: 16, max: 22 },
+        'Địa chỉ': { min: 42, max: 62 },
+        'Google Maps': { min: 38, max: 56 },
+        'Loại cửa hàng': { min: 18, max: 24 },
+      },
+    });
     XLSX.utils.book_append_sheet(wb, wsStores, 'DS CH');
 
-    XLSX.writeFile(wb, 'FM_WORKSPACE_TEMPLATE_MAU.xlsx');
+    const bytes = await buildAppleWorkbookBytes(
+      wb,
+      [
+        { freezeRow: APPLE_HEADER_ROW_INDEX + 1, tabColorRgb: T.tabColors.LINK, hideGridLines: true, landscape: true, embedLogo: true },
+        { freezeRow: APPLE_HEADER_ROW_INDEX + 1, tabColorRgb: T.tabColors.ACCOUNT, hideGridLines: true, landscape: true, embedLogo: true },
+        { freezeRow: APPLE_HEADER_ROW_INDEX + 1, tabColorRgb: T.tabColors.STORE, hideGridLines: true, landscape: true, embedLogo: true },
+      ],
+      { title: 'FM Workspace — Mẫu nhập liệu chuẩn' }
+    );
+    triggerXlsxDownload(bytes, 'FM_WORKSPACE_TEMPLATE_MAU.xlsx');
   }
 
-  // Export full workspace to a multi-sheet workbook with Cover Summary + auto-fit columns
+  // Export full workspace to a multi-sheet Apple HIG workbook with Executive Cover + Logo
   async exportFullWorkspace(options: { maskPasswords?: boolean } = {}): Promise<void> {
     const wb = XLSX.utils.book_new();
+    const T = APPLE_EXCEL_TOKENS;
 
     const [links, accounts, stores, allNotes] = await Promise.all([
       dataService.getLinks(),
@@ -1093,31 +1480,29 @@ class ExcelService {
 
     const textNotes = allNotes.filter((n) => n.noteType !== 'checklist');
     const todoNotes = allNotes.filter((n) => n.noteType === 'checklist');
+    const maskPasswords = options.maskPasswords ?? DEFAULT_MASK_PASSWORDS;
 
-    const exportDateStr = new Date().toLocaleDateString('vi-VN', {
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-    });
+    const exportDateStr = formatExportTimestamp();
+    const timestampText = `Xuất lúc ${exportDateStr}`;
+    const totalRecords = links.length + accounts.length + stores.length + textNotes.length + todoNotes.length;
 
     // Sheet 1: TỔNG QUAN (Executive Summary & Index)
+    const summaryColumns = ['DANH MỤC HỆ THỐNG', 'THÔNG SỐ / SỐ LƯỢNG', 'CHI TIẾT & HƯỚNG DẪN'];
     const summaryRows = [
       {
-        'DANH MỤC HỆ THỐNG': 'HỆ THỐNG TRỢ LÝ THU MUA - FARMERS MARKET',
-        'THÔNG SỐ / SỐ LƯỢNG': 'PHIÊN BẢN CHÍNH THỨC',
-        'CHI TIẾT & HƯỚNG DẪN': 'Báo cáo trích xuất tự động từ Workspace cá nhân',
+        'DANH MỤC HỆ THỐNG': 'Ứng dụng & Hệ sinh thái',
+        'THÔNG SỐ / SỐ LƯỢNG': 'FM Workspace • Farmers Market',
+        'CHI TIẾT & HƯỚNG DẪN': 'Báo cáo sao lưu chuẩn Apple HIG, trích xuất trực tiếp từ Workspace cá nhân',
       },
       {
         'DANH MỤC HỆ THỐNG': 'Thời gian trích xuất dữ liệu',
         'THÔNG SỐ / SỐ LƯỢNG': exportDateStr,
-        'CHI TIẾT & HƯỚNG DẪN': 'Thời gian xuất file trên hệ thống máy tính người dùng',
+        'CHI TIẾT & HƯỚNG DẪN': 'Thời gian tạo tệp theo đồng hồ hệ thống thiết bị',
       },
       {
-        'DANH MỤC HỆ THỐNG': 'Giao diện & Kiến trúc',
-        'THÔNG SỐ / SỐ LƯỢNG': 'FM Workspace OS v2.0',
-        'CHI TIẾT & HƯỚNG DẪN': 'Lưu trữ IndexedDB cục bộ, bảo mật đa tầng, không lưu cloud',
+        'DANH MỤC HỆ THỐNG': 'Chế độ bảo mật mật khẩu',
+        'THÔNG SỐ / SỐ LƯỢNG': maskPasswords ? 'Đã ẩn (••••••••)' : 'Hiển thị nguyên bản',
+        'CHI TIẾT & HƯỚNG DẪN': 'Lưu trữ IndexedDB cục bộ, không đồng bộ dữ liệu mật khẩu lên đám mây',
       },
       {
         'DANH MỤC HỆ THỐNG': '',
@@ -1125,27 +1510,32 @@ class ExcelService {
         'CHI TIẾT & HƯỚNG DẪN': '',
       },
       {
-        'DANH MỤC HỆ THỐNG': 'PHÂN HỆ 1: LỐI TẮT LIÊN KẾT (Sheet: LINK)',
+        'DANH MỤC HỆ THỐNG': 'TỔNG HỢP 5 PHÂN HỆ DỮ LIỆU',
+        'THÔNG SỐ / SỐ LƯỢNG': '',
+        'CHI TIẾT & HƯỚNG DẪN': '',
+      },
+      {
+        'DANH MỤC HỆ THỐNG': '1. Lối tắt Liên kết (Sheet: LINK)',
         'THÔNG SỐ / SỐ LƯỢNG': `${links.length} liên kết`,
         'CHI TIẾT & HƯỚNG DẪN': 'Danh mục links Bravo, ERP, Báo cáo, Drive, Portal, Form mẫu',
       },
       {
-        'DANH MỤC HỆ THỐNG': 'PHÂN HỆ 2: KÉT BẢO MẬT TÀI KHOẢN (Sheet: ACCOUNT)',
+        'DANH MỤC HỆ THỐNG': '2. Két bảo mật Tài khoản (Sheet: ACCOUNT)',
         'THÔNG SỐ / SỐ LƯỢNG': `${accounts.length} tài khoản`,
         'CHI TIẾT & HƯỚNG DẪN': 'Thông tin tài khoản phần mềm tác nghiệp (SAP, POS, Bravo, Portal...)',
       },
       {
-        'DANH MỤC HỆ THỐNG': 'PHÂN HỆ 3: DANH MỤC CỬA HÀNG (Sheet: DS CH)',
+        'DANH MỤC HỆ THỐNG': '3. Danh mục Cửa hàng (Sheet: DS CH)',
         'THÔNG SỐ / SỐ LƯỢNG': `${stores.length} chi nhánh`,
         'CHI TIẾT & HƯỚNG DẪN': 'Tra cứu mã chi nhánh FM, địa chỉ thực tế và vị trí Google Maps',
       },
       {
-        'DANH MỤC HỆ THỐNG': 'PHÂN HỆ 4: GHI CHÚ CÁ NHÂN (Sheet: GHI CHÚ)',
+        'DANH MỤC HỆ THỐNG': '4. Ghi chú Cá nhân (Sheet: GHI CHÚ)',
         'THÔNG SỐ / SỐ LƯỢNG': `${textNotes.length} ghi chú`,
         'CHI TIẾT & HƯỚNG DẪN': 'Nội dung ghi chép nhanh, màu sắc, ghim và thẻ phân loại',
       },
       {
-        'DANH MỤC HỆ THỐNG': 'PHÂN HỆ 5: DANH SÁCH VIỆC CẦN LÀM (Sheet: VIỆC CẦN LÀM)',
+        'DANH MỤC HỆ THỐNG': '5. Danh sách Việc cần làm (Sheet: VIỆC CẦN LÀM)',
         'THÔNG SỐ / SỐ LƯỢNG': `${todoNotes.length} danh sách to-do`,
         'CHI TIẾT & HƯỚNG DẪN': 'Các đầu việc to-do checklist, nhắc nhở và tiến độ thực hiện',
       },
@@ -1160,31 +1550,38 @@ class ExcelService {
         'CHI TIẾT & HƯỚNG DẪN': '',
       },
       {
-        'DANH MỤC HỆ THỐNG': '1. Xem chi tiết các sheet',
+        'DANH MỤC HỆ THỐNG': '1. Chuyển đổi nhanh giữa các bảng',
         'THÔNG SỐ / SỐ LƯỢNG': 'Nhấp vào các Tab phía dưới',
-        'CHI TIẾT & HƯỚNG DẪN': 'Xem từng bảng tương ứng: [LINK] - [ACCOUNT] - [DS CH] - [GHI CHÚ] - [VIỆC CẦN LÀM]',
+        'CHI TIẾT & HƯỚNG DẪN': 'Mỗi phân hệ được mã màu tab riêng: LINK • ACCOUNT • DS CH • GHI CHÚ • VIỆC CẦN LÀM',
       },
       {
-        'DANH MỤC HỆ THỐNG': '2. Bộ lọc thông minh',
-        'THÔNG SỐ / SỐ LƯỢNG': 'AutoFilter bật sẵn',
-        'CHI TIẾT & HƯỚNG DẪN': 'Dòng tiêu đề đã có sẵn nút mũi tên để lọc và sắp xếp theo ý muốn',
+        'DANH MỤC HỆ THỐNG': '2. Bộ lọc & cố định tiêu đề',
+        'THÔNG SỐ / SỐ LƯỢNG': 'AutoFilter + Freeze Panes',
+        'CHI TIẾT & HƯỚNG DẪN': 'Dòng tiêu đề cố định khi cuộn trang, hỗ trợ lọc và sắp xếp trực tiếp',
       },
       {
-        'DANH MỤC HỆ THỐNG': '3. Căn chỉnh độ rộng ô',
-        'THÔNG SỐ / SỐ LƯỢNG': 'Đã tự động căn đều (Auto-fit)',
-        'CHI TIẾT & HƯỚNG DẪN': 'Các cột đã được tính toán chiều rộng chuẩn, không bị che chữ hay lỗi ###',
+        'DANH MỤC HỆ THỐNG': '3. Sẵn sàng in ấn & chia sẻ',
+        'THÔNG SỐ / SỐ LƯỢNG': 'Khổ ngang vừa 1 trang',
+        'CHI TIẾT & HƯỚNG DẪN': 'Tự động xuống dòng, không cắt chữ, có liên kết bấm trực tiếp trên URL',
       },
       {
         'DANH MỤC HỆ THỐNG': '4. Tương thích Import ngược',
-        'THÔNG SỐ / SỐ LƯỢNG': '100% Hoàn hảo',
-        'CHI TIẾT & HƯỚNG DẪN': 'File này có thể tải lên lại vào app tại mục [Excel Hub] bất cứ lúc nào',
+        'THÔNG SỐ / SỐ LƯỢNG': '100% Tương thích',
+        'CHI TIẾT & HƯỚNG DẪN': 'Tải lại tệp này vào mục Excel Hub của FM Workspace bất cứ lúc nào',
       },
     ];
-    const wsSummary = XLSX.utils.json_to_sheet(summaryRows);
-    applyWorksheetStyles(wsSummary, summaryRows, {
-      'DANH MỤC HỆ THỐNG': { min: 42, max: 50 },
-      'THÔNG SỐ / SỐ LƯỢNG': { min: 28, max: 35 },
-      'CHI TIẾT & HƯỚNG DẪN': { min: 60, max: 80 },
+    const wsSummary = buildAppleWorksheet({
+      rows: summaryRows,
+      columns: summaryColumns,
+      subtitle: 'Báo cáo Tổng quan Dữ liệu Workspace • Farmers Market',
+      badgeText: `Tổng cộng ${totalRecords} mục dữ liệu`,
+      timestampText,
+      isSummarySheet: true,
+      colRules: {
+        'DANH MỤC HỆ THỐNG': { min: 42, max: 50 },
+        'THÔNG SỐ / SỐ LƯỢNG': { min: 28, max: 36 },
+        'CHI TIẾT & HƯỚNG DẪN': { min: 62, max: 82 },
+      },
     });
     XLSX.utils.book_append_sheet(wb, wsSummary, 'TỔNG QUAN');
 
@@ -1198,20 +1595,25 @@ class ExcelService {
       'Yêu thích': item.favorite ? 'Có' : 'Không',
       'Ngày tạo': item.createdAt ? new Date(item.createdAt).toLocaleDateString('vi-VN') : '',
     }));
-    const wsLinks = XLSX.utils.json_to_sheet(linkRows);
-    applyWorksheetStyles(wsLinks, linkRows, {
-      STT: { min: 8, max: 10 },
-      'Hạng mục': { min: 28, max: 45 },
-      'Đường dẫn (Link)': { min: 35, max: 70 },
-      'Danh mục': { min: 16, max: 25 },
-      'Ghi chú': { min: 25, max: 50 },
-      'Yêu thích': { min: 12, max: 16 },
-      'Ngày tạo': { min: 14, max: 18 },
+    const wsLinks = buildAppleWorksheet({
+      rows: linkRows,
+      columns: ['STT', 'Hạng mục', 'Đường dẫn (Link)', 'Danh mục', 'Ghi chú', 'Yêu thích', 'Ngày tạo'],
+      subtitle: 'Danh mục Liên kết & Lối tắt • Farmers Market',
+      badgeText: `${links.length} liên kết`,
+      timestampText,
+      colRules: {
+        STT: { min: 10, max: 11 },
+        'Hạng mục': { min: 28, max: 44 },
+        'Đường dẫn (Link)': { min: 38, max: 62 },
+        'Danh mục': { min: 16, max: 24 },
+        'Ghi chú': { min: 28, max: 52 },
+        'Yêu thích': { min: 13, max: 16 },
+        'Ngày tạo': { min: 14, max: 18 },
+      },
     });
     XLSX.utils.book_append_sheet(wb, wsLinks, 'LINK');
 
     // Sheet 3: ACCOUNT
-    const maskPasswords = options.maskPasswords ?? DEFAULT_MASK_PASSWORDS;
     const accRows = accounts.map((item, idx) => ({
       STT: item.stt ?? idx + 1,
       'Phần mềm': shieldFormula(item.software),
@@ -1220,14 +1622,20 @@ class ExcelService {
       'Đường dẫn': shieldFormula(item.link || ''),
       'Ghi chú': shieldFormula(item.note || ''),
     }));
-    const wsAccs = XLSX.utils.json_to_sheet(accRows);
-    applyWorksheetStyles(wsAccs, accRows, {
-      STT: { min: 8, max: 10 },
-      'Phần mềm': { min: 24, max: 40 },
-      'Tên đăng nhập': { min: 22, max: 35 },
-      'Mật khẩu': { min: 18, max: 30 },
-      'Đường dẫn': { min: 32, max: 65 },
-      'Ghi chú': { min: 25, max: 50 },
+    const wsAccs = buildAppleWorksheet({
+      rows: accRows,
+      columns: ['STT', 'Phần mềm', 'Tên đăng nhập', 'Mật khẩu', 'Đường dẫn', 'Ghi chú'],
+      subtitle: 'Két bảo mật Tài khoản Phần mềm • Farmers Market',
+      badgeText: `${accounts.length} tài khoản • ${maskPasswords ? 'Mật khẩu đã ẩn' : 'Hiển thị mật khẩu'}`,
+      timestampText,
+      colRules: {
+        STT: { min: 10, max: 11 },
+        'Phần mềm': { min: 24, max: 38 },
+        'Tên đăng nhập': { min: 24, max: 36 },
+        'Mật khẩu': { min: 18, max: 28 },
+        'Đường dẫn': { min: 38, max: 58 },
+        'Ghi chú': { min: 30, max: 54 },
+      },
     });
     XLSX.utils.book_append_sheet(wb, wsAccs, 'ACCOUNT');
 
@@ -1239,13 +1647,19 @@ class ExcelService {
       'Google Maps': shieldFormula(item.googleMaps || ''),
       'Loại cửa hàng': shieldFormula(item.type || 'Standard'),
     }));
-    const wsStores = XLSX.utils.json_to_sheet(storeRows);
-    applyWorksheetStyles(wsStores, storeRows, {
-      STT: { min: 8, max: 10 },
-      'Mã cửa hàng': { min: 15, max: 20 },
-      'Địa chỉ': { min: 38, max: 70 },
-      'Google Maps': { min: 32, max: 65 },
-      'Loại cửa hàng': { min: 18, max: 25 },
+    const wsStores = buildAppleWorksheet({
+      rows: storeRows,
+      columns: ['STT', 'Mã cửa hàng', 'Địa chỉ', 'Google Maps', 'Loại cửa hàng'],
+      subtitle: 'Danh sách Cửa hàng & Chi nhánh • Farmers Market',
+      badgeText: `${stores.length} chi nhánh`,
+      timestampText,
+      colRules: {
+        STT: { min: 10, max: 11 },
+        'Mã cửa hàng': { min: 16, max: 22 },
+        'Địa chỉ': { min: 42, max: 66 },
+        'Google Maps': { min: 36, max: 58 },
+        'Loại cửa hàng': { min: 18, max: 24 },
+      },
     });
     XLSX.utils.book_append_sheet(wb, wsStores, 'DS CH');
 
@@ -1260,16 +1674,22 @@ class ExcelService {
       'Ngày tạo': item.createdAt ? new Date(item.createdAt).toLocaleDateString('vi-VN') : '',
       'Ngày cập nhật': item.updatedAt ? new Date(item.updatedAt).toLocaleDateString('vi-VN') : '',
     }));
-    const wsNotes = XLSX.utils.json_to_sheet(noteRows);
-    applyWorksheetStyles(wsNotes, noteRows, {
-      STT: { min: 8, max: 10 },
-      'Tiêu đề': { min: 25, max: 40 },
-      'Nội dung': { min: 40, max: 80 },
-      'Thẻ (Tags)': { min: 15, max: 30 },
-      'Màu sắc': { min: 12, max: 18 },
-      'Đã ghim': { min: 10, max: 15 },
-      'Ngày tạo': { min: 14, max: 18 },
-      'Ngày cập nhật': { min: 14, max: 18 },
+    const wsNotes = buildAppleWorksheet({
+      rows: noteRows,
+      columns: ['STT', 'Tiêu đề', 'Nội dung', 'Thẻ (Tags)', 'Màu sắc', 'Đã ghim', 'Ngày tạo', 'Ngày cập nhật'],
+      subtitle: 'Ghi chú Cá nhân & Nghiệp vụ • Farmers Market',
+      badgeText: `${textNotes.length} ghi chú`,
+      timestampText,
+      colRules: {
+        STT: { min: 10, max: 11 },
+        'Tiêu đề': { min: 26, max: 40 },
+        'Nội dung': { min: 44, max: 72 },
+        'Thẻ (Tags)': { min: 16, max: 28 },
+        'Màu sắc': { min: 12, max: 16 },
+        'Đã ghim': { min: 12, max: 15 },
+        'Ngày tạo': { min: 14, max: 18 },
+        'Ngày cập nhật': { min: 15, max: 18 },
+      },
     });
     XLSX.utils.book_append_sheet(wb, wsNotes, 'GHI CHÚ');
 
@@ -1284,27 +1704,45 @@ class ExcelService {
       'Ngày tạo': item.createdAt ? new Date(item.createdAt).toLocaleDateString('vi-VN') : '',
       'Ngày cập nhật': item.updatedAt ? new Date(item.updatedAt).toLocaleDateString('vi-VN') : '',
     }));
-    const wsTodos = XLSX.utils.json_to_sheet(todoRows);
-    applyWorksheetStyles(wsTodos, todoRows, {
-      STT: { min: 8, max: 10 },
-      'Tiêu đề': { min: 25, max: 40 },
-      'Danh sách việc (Checklist)': { min: 40, max: 80 },
-      'Nhắc nhở': { min: 20, max: 30 },
-      'Màu sắc': { min: 12, max: 18 },
-      'Đã ghim': { min: 10, max: 15 },
-      'Ngày tạo': { min: 14, max: 18 },
-      'Ngày cập nhật': { min: 14, max: 18 },
+    const wsTodos = buildAppleWorksheet({
+      rows: todoRows,
+      columns: ['STT', 'Tiêu đề', 'Danh sách việc (Checklist)', 'Nhắc nhở', 'Màu sắc', 'Đã ghim', 'Ngày tạo', 'Ngày cập nhật'],
+      subtitle: 'Danh sách Việc cần làm & Nhắc nhở • Farmers Market',
+      badgeText: `${todoNotes.length} danh sách to-do`,
+      timestampText,
+      colRules: {
+        STT: { min: 10, max: 11 },
+        'Tiêu đề': { min: 26, max: 40 },
+        'Danh sách việc (Checklist)': { min: 44, max: 72 },
+        'Nhắc nhở': { min: 20, max: 28 },
+        'Màu sắc': { min: 12, max: 16 },
+        'Đã ghim': { min: 12, max: 15 },
+        'Ngày tạo': { min: 14, max: 18 },
+        'Ngày cập nhật': { min: 15, max: 18 },
+      },
     });
     XLSX.utils.book_append_sheet(wb, wsTodos, 'VIỆC CẦN LÀM');
 
     const fileName = `FM_WORKSPACE_BACKUP_${new Date().toISOString().slice(0, 10)}.xlsx`;
-    XLSX.writeFile(wb, fileName);
+    const bytes = await buildAppleWorkbookBytes(
+      wb,
+      [
+        { freezeRow: APPLE_HEADER_ROW_INDEX + 1, tabColorRgb: T.tabColors.OVERVIEW, hideGridLines: true, landscape: true, embedLogo: true },
+        { freezeRow: APPLE_HEADER_ROW_INDEX + 1, tabColorRgb: T.tabColors.LINK, hideGridLines: true, landscape: true, embedLogo: true },
+        { freezeRow: APPLE_HEADER_ROW_INDEX + 1, tabColorRgb: T.tabColors.ACCOUNT, hideGridLines: true, landscape: true, embedLogo: true },
+        { freezeRow: APPLE_HEADER_ROW_INDEX + 1, tabColorRgb: T.tabColors.STORE, hideGridLines: true, landscape: true, embedLogo: true },
+        { freezeRow: APPLE_HEADER_ROW_INDEX + 1, tabColorRgb: T.tabColors.NOTE, hideGridLines: true, landscape: true, embedLogo: true },
+        { freezeRow: APPLE_HEADER_ROW_INDEX + 1, tabColorRgb: T.tabColors.TODO, hideGridLines: true, landscape: true, embedLogo: true },
+      ],
+      { title: 'FM Workspace — Báo cáo Tổng hợp Workspace' }
+    );
+    triggerXlsxDownload(bytes, fileName);
 
     await dataService.logActivity(
       'export',
       'ALL',
       'export-all',
-      'Xuất toàn bộ Workspace ra file Excel đa sheet chuyên nghiệp'
+      'Xuất toàn bộ Workspace ra file Excel đa sheet chuẩn Apple HIG'
     );
   }
 }
