@@ -13,6 +13,9 @@ interface UiState {
   setLowPowerMode: (enabled: boolean) => void;
   toggleLowPowerMode: () => void;
   syncAutoLowPowerMode: () => void;
+  exportExcelIncludePasswords: boolean;
+  setExportExcelIncludePasswords: (include: boolean) => void;
+  toggleExportExcelIncludePasswords: () => void;
 }
 
 /** Detect OS-level dark mode preference */
@@ -93,6 +96,11 @@ export const useUiStore = create<UiState>()(
           set({ lowPowerMode: detectDefaultLowPowerMode() });
         }
       },
+
+      exportExcelIncludePasswords: false,
+      setExportExcelIncludePasswords: (include) => set({ exportExcelIncludePasswords: include }),
+      toggleExportExcelIncludePasswords: () =>
+        set((state) => ({ exportExcelIncludePasswords: !state.exportExcelIncludePasswords })),
     }),
     {
       name: 'fm-ui-preferences',
@@ -100,6 +108,7 @@ export const useUiStore = create<UiState>()(
         theme: state.theme,
         lowPowerMode: state.lowPowerMode,
         lowPowerModeUserSet: state.lowPowerModeUserSet,
+        exportExcelIncludePasswords: state.exportExcelIncludePasswords,
       }),
       onRehydrateStorage: () => (state) => {
         if (state && !state.lowPowerModeUserSet) {

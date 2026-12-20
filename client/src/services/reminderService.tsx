@@ -190,6 +190,7 @@ class ReminderService {
   private readonly tabId = createTabId();
   private channel: BroadcastChannel | null = null;
   private recentlyFired = new Map<string, number>();
+  private visibilityHandler: (() => void) | null = null;
 
   private initBroadcastChannel(): void {
     if (this.channel || typeof BroadcastChannel === 'undefined') return;
@@ -590,6 +591,16 @@ class ReminderService {
       void this.checkDueReminders().catch(() => {});
     }, 20000);
 
+    // Re-check immediately when returning from a background/sleeping tab
+    if (typeof document !== 'undefined' && !this.visibilityHandler) {
+      this.visibilityHandler = () => {
+        if (document.visibilityState === 'visible') {
+          void this.checkDueReminders().catch(() => {});
+        }
+      };
+      document.addEventListener('visibilitychange', this.visibilityHandler);
+    }
+
     return () => this.stopMonitoring();
   }
 
@@ -601,6 +612,10 @@ class ReminderService {
       clearInterval(this.timer);
       this.timer = null;
     }
+    if (this.visibilityHandler && typeof document !== 'undefined') {
+      document.removeEventListener('visibilitychange', this.visibilityHandler);
+      this.visibilityHandler = null;
+    }
     this.closeBroadcastChannel();
   }
 
@@ -609,6 +624,19 @@ class ReminderService {
    */
   async checkDueReminders(): Promise<void> {
     if (this.isChecking) return;
+
+    // Zero-IO fast path: skip opening IndexedDB every 20s when loaded notes have zero active reminders
+    const noteStoreState = useNoteStore.getState();
+    if (!noteStoreState.loading && noteStoreState.notes.length > 0) {
+      const hasPending = noteStoreState.notes.some(
+        (n) =>
+          (Boolean(n.reminderAt) && !n.reminderCompleted) ||
+          (Array.isArray(n.taskReminders) &&
+            n.taskReminders.some((tr) => Boolean(tr.reminderAt) && !tr.reminderCompleted))
+      );
+      if (!hasPending) return;
+    }
+
     this.isChecking = true;
 
     try {

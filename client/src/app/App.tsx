@@ -67,8 +67,17 @@ function ThemeSync() {
     applyTheme();
 
     if (theme === 'auto_time') {
-      const interval = setInterval(applyTheme, 30_000);
-      return () => clearInterval(interval);
+      const handleVisibility = () => {
+        if (document.visibilityState === 'visible') applyTheme();
+      };
+      const interval = setInterval(() => {
+        if (document.visibilityState === 'visible') applyTheme();
+      }, 30_000);
+      document.addEventListener('visibilitychange', handleVisibility);
+      return () => {
+        clearInterval(interval);
+        document.removeEventListener('visibilitychange', handleVisibility);
+      };
     }
 
     if (theme === 'system' && window.matchMedia) {

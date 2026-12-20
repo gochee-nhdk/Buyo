@@ -8,8 +8,11 @@ import {
   SFArrowDownDocument,
   SFArrowUpDocument,
   SFDocumentOnClipboard,
+  SFEye,
+  SFEyeSlash,
 } from 'sf-symbols-lib';
 import { Button } from '@/components/ui/button';
+import { useUiStore } from '@/stores/ui-store';
 import { dataService } from '@/services/dataService';
 import { LinkItem, AccountItem, StoreItem } from '@/types/workspace';
 import { LinkDrawerForm } from '@/components/forms/LinkDrawerForm';
@@ -487,16 +490,19 @@ export const UnifiedWorkspacePage: React.FC = () => {
     }
   }, [activeTab]);
 
+  const exportExcelIncludePasswords = useUiStore((s) => s.exportExcelIncludePasswords);
+  const toggleExportExcelIncludePasswords = useUiStore((s) => s.toggleExportExcelIncludePasswords);
+
   const handleExport = useCallback(async () => {
     const dataset = activeTab === 'links' ? 'LINK' : activeTab === 'accounts' ? 'ACCOUNT' : 'STORE';
     try {
       const { excelService } = await import('@/services/excelService');
-      await excelService.exportDataset(dataset);
+      await excelService.exportDataset(dataset, { maskPasswords: !exportExcelIncludePasswords });
     } catch (err) {
       console.error('Lỗi khi xuất Excel:', err);
       toast.error('Không thể xuất file Excel. Vui lòng thử lại.');
     }
-  }, [activeTab]);
+  }, [activeTab, exportExcelIncludePasswords]);
 
   const resultCount =
     activeTab === 'links'
@@ -547,13 +553,59 @@ export const UnifiedWorkspacePage: React.FC = () => {
               Nhập
             </Button>
 
+            {activeTab === 'accounts' && (
+              <button
+                type="button"
+                role="switch"
+                aria-checked={exportExcelIncludePasswords}
+                onClick={toggleExportExcelIncludePasswords}
+                title={
+                  exportExcelIncludePasswords
+                    ? 'Đang bật: File Excel xuất ra sẽ kèm mật khẩu gốc. Nhấn để chuyển sang ẩn mật khẩu (••••••••).'
+                    : 'Đang tắt: File Excel xuất ra sẽ ẩn mật khẩu dạng ••••••••. Nhấn để cho phép xuất kèm mật khẩu.'
+                }
+                className={`h-[38px] px-3 rounded-full text-[12px] leading-none font-medium whitespace-nowrap shrink-0 inline-flex items-center gap-2 border transition-[background-color,border-color,color,transform] duration-180 active:scale-[0.97] cursor-pointer ${
+                  exportExcelIncludePasswords
+                    ? 'bg-amber-500/12 dark:bg-amber-400/15 border-amber-500/35 dark:border-amber-400/35 text-amber-700 dark:text-amber-300'
+                    : 'bg-black/[0.035] dark:bg-white/[0.06] border-black/10 dark:border-white/12 text-[#6e6e73] dark:text-[#a1a1a6] hover:bg-black/[0.06] dark:hover:bg-white/[0.1]'
+                }`}
+              >
+                {exportExcelIncludePasswords ? (
+                  <SFEye size={13} className="text-amber-600 dark:text-amber-400 shrink-0" />
+                ) : (
+                  <SFEyeSlash size={13} className="text-[#86868b] shrink-0" />
+                )}
+                <span>{exportExcelIncludePasswords ? 'Xuất kèm MK' : 'Ẩn MK khi xuất'}</span>
+                <span
+                  aria-hidden="true"
+                  className={`relative inline-flex h-[18px] w-[30px] items-center rounded-full transition-colors duration-200 ${
+                    exportExcelIncludePasswords
+                      ? 'bg-amber-500 dark:bg-amber-400'
+                      : 'bg-black/15 dark:bg-white/20'
+                  }`}
+                >
+                  <span
+                    className={`inline-block h-[14px] w-[14px] rounded-full bg-white shadow-xs transition-transform duration-200 ${
+                      exportExcelIncludePasswords ? 'translate-x-[14px]' : 'translate-x-[2px]'
+                    }`}
+                  />
+                </span>
+              </button>
+            )}
+
             <Button
               variant="liquiGlass"
               size="sm"
               className="h-[38px] px-3.5 sm:px-4 rounded-full text-[13px] leading-none font-medium whitespace-nowrap shrink-0"
               onClick={handleExport}
               icon={<SFArrowUpDocument size={14} className="text-[#0066cc] dark:text-[#2997ff]" />}
-              title="Xuất bảng tính hiện tại ra file Excel (.xlsx)"
+              title={
+                activeTab === 'accounts'
+                  ? exportExcelIncludePasswords
+                    ? 'Xuất danh sách tài khoản ra Excel (có chứa mật khẩu gốc)'
+                    : 'Xuất danh sách tài khoản ra Excel (mật khẩu được ẩn ••••••••)'
+                  : 'Xuất bảng tính hiện tại ra file Excel (.xlsx)'
+              }
             >
               Xuất
             </Button>

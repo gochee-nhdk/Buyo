@@ -203,6 +203,10 @@ export const getDB = (): Promise<IDBDatabase> => {
       resolve(db);
     };
 
+    request.onblocked = () => {
+      console.warn('IndexedDB open blocked by another tab — waiting for connection release.');
+    };
+
     request.onerror = (event) => {
       if (dbOpenPromise === openPromise) {
         dbOpenPromise = null;
@@ -218,9 +222,27 @@ export const getDB = (): Promise<IDBDatabase> => {
 
 
 
-export const idbGetAll = async <T>(storeName: StoreName): Promise<T[]> => {
+/**
+ * Transparently recover from stale/closing IndexedDB connections (e.g. after OS sleep/wake
+ * or cross-tab versionchange) by reopening once on InvalidStateError.
+ */
+const withDbRetry = async <T>(op: (db: IDBDatabase) => Promise<T>): Promise<T> => {
   const db = await getDB();
-  return new Promise((resolve, reject) => {
+  try {
+    return await op(db);
+  } catch (err: any) {
+    if (err?.name === 'InvalidStateError') {
+      if (dbInstance === db) dbInstance = null;
+      dbOpenPromise = null;
+      const freshDb = await getDB();
+      return op(freshDb);
+    }
+    throw err;
+  }
+};
+
+export const idbGetAll = async <T>(storeName: StoreName): Promise<T[]> =>
+  withDbRetry((db) => new Promise((resolve, reject) => {
     const tx = db.transaction(storeName, 'readonly');
     const store = tx.objectStore(storeName);
     const request = store.getAll();
@@ -228,12 +250,10 @@ export const idbGetAll = async <T>(storeName: StoreName): Promise<T[]> => {
     request.onsuccess = () => resolve((request.result as T[]) || []);
     request.onerror = () => reject(request.error);
     tx.onabort = () => reject(tx.error || new Error('IndexedDB transaction aborted'));
-  });
-};
+  }));
 
-export const idbGetById = async <T>(storeName: StoreName, id: string): Promise<T | null> => {
-  const db = await getDB();
-  return new Promise((resolve, reject) => {
+export const idbGetById = async <T>(storeName: StoreName, id: string): Promise<T | null> =>
+  withDbRetry((db) => new Promise((resolve, reject) => {
     const tx = db.transaction(storeName, 'readonly');
     const store = tx.objectStore(storeName);
     const request = store.get(id);
@@ -241,16 +261,14 @@ export const idbGetById = async <T>(storeName: StoreName, id: string): Promise<T
     request.onsuccess = () => resolve((request.result as T) || null);
     request.onerror = () => reject(request.error);
     tx.onabort = () => reject(tx.error || new Error('IndexedDB transaction aborted'));
-  });
-};
+  }));
 
 export const idbGetByIndex = async <T>(
   storeName: StoreName,
   indexName: string,
   key: IDBValidKey
-): Promise<T | null> => {
-  const db = await getDB();
-  return new Promise((resolve, reject) => {
+): Promise<T | null> =>
+  withDbRetry((db) => new Promise((resolve, reject) => {
     const tx = db.transaction(storeName, 'readonly');
     const store = tx.objectStore(storeName);
     if (!store.indexNames.contains(indexName)) {
@@ -262,12 +280,10 @@ export const idbGetByIndex = async <T>(
     request.onsuccess = () => resolve((request.result as T) || null);
     request.onerror = () => reject(request.error);
     tx.onabort = () => reject(tx.error || new Error('IndexedDB transaction aborted'));
-  });
-};
+  }));
 
-export const idbPut = async <T>(storeName: StoreName, item: T): Promise<T> => {
-  const db = await getDB();
-  return new Promise((resolve, reject) => {
+export const idbPut = async <T>(storeName: StoreName, item: T): Promise<T> =>
+  withDbRetry((db) => new Promise((resolve, reject) => {
     const tx = db.transaction(storeName, 'readwrite');
     const store = tx.objectStore(storeName);
     const request = store.put(item);
@@ -276,12 +292,10 @@ export const idbPut = async <T>(storeName: StoreName, item: T): Promise<T> => {
     tx.oncomplete = () => resolve(item);
     tx.onerror = () => reject(tx.error || request.error || new Error('IndexedDB transaction failed'));
     tx.onabort = () => reject(tx.error || new Error('IndexedDB transaction aborted'));
-  });
-};
+  }));
 
-export const idbBulkPut = async <T>(storeName: StoreName, items: T[]): Promise<void> => {
-  const db = await getDB();
-  return new Promise((resolve, reject) => {
+export const idbBulkPut = async <T>(storeName: StoreName, items: T[]): Promise<void> =>
+  withDbRetry((db) => new Promise((resolve, reject) => {
     const tx = db.transaction(storeName, 'readwrite');
     const store = tx.objectStore(storeName);
 
@@ -292,12 +306,10 @@ export const idbBulkPut = async <T>(storeName: StoreName, items: T[]): Promise<v
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error || new Error('IndexedDB bulk put failed'));
     tx.onabort = () => reject(tx.error || new Error('IndexedDB transaction aborted'));
-  });
-};
+  }));
 
-export const idbDelete = async (storeName: StoreName, id: string): Promise<void> => {
-  const db = await getDB();
-  return new Promise((resolve, reject) => {
+export const idbDelete = async (storeName: StoreName, id: string): Promise<void> =>
+  withDbRetry((db) => new Promise((resolve, reject) => {
     const tx = db.transaction(storeName, 'readwrite');
     const store = tx.objectStore(storeName);
     const request = store.delete(id);
@@ -306,12 +318,10 @@ export const idbDelete = async (storeName: StoreName, id: string): Promise<void>
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error || request.error || new Error('IndexedDB transaction failed'));
     tx.onabort = () => reject(tx.error || new Error('IndexedDB transaction aborted'));
-  });
-};
+  }));
 
-export const idbClear = async (storeName: StoreName): Promise<void> => {
-  const db = await getDB();
-  return new Promise((resolve, reject) => {
+export const idbClear = async (storeName: StoreName): Promise<void> =>
+  withDbRetry((db) => new Promise((resolve, reject) => {
     const tx = db.transaction(storeName, 'readwrite');
     const store = tx.objectStore(storeName);
     const request = store.clear();
@@ -320,8 +330,7 @@ export const idbClear = async (storeName: StoreName): Promise<void> => {
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error || request.error || new Error('IndexedDB transaction failed'));
     tx.onabort = () => reject(tx.error || new Error('IndexedDB transaction aborted'));
-  });
-};
+  }));
 
 export const idbClearAll = async (): Promise<void> => {
   await Promise.all([

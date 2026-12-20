@@ -16,28 +16,34 @@ export const BatchActionBar: React.FC<BatchActionBarProps> = React.memo(
 
     useEffect(() => {
       if (typeof window === 'undefined' || typeof document === 'undefined') return;
+      let pendingRaf: number | null = null;
       const updateCenter = () => {
         const mainEl = document.querySelector('main');
-        if (mainEl) {
-          const rect = mainEl.getBoundingClientRect();
-          if (rect.width > 0) {
-            setCenterX(rect.left + rect.width / 2);
-            return;
-          }
-        }
-        setCenterX(window.innerWidth / 2);
+        const nextCenter =
+          mainEl && mainEl.getBoundingClientRect().width > 0
+            ? Math.round(mainEl.getBoundingClientRect().left + mainEl.getBoundingClientRect().width / 2)
+            : Math.round(window.innerWidth / 2);
+        setCenterX((prev) => (prev === nextCenter ? prev : nextCenter));
+      };
+      const scheduleUpdate = () => {
+        if (pendingRaf !== null) return;
+        pendingRaf = requestAnimationFrame(() => {
+          pendingRaf = null;
+          updateCenter();
+        });
       };
 
       updateCenter();
 
       const mainEl = document.querySelector('main');
-      const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(updateCenter) : null;
+      const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(scheduleUpdate) : null;
       if (ro && mainEl) ro.observe(mainEl);
-      window.addEventListener('resize', updateCenter);
+      window.addEventListener('resize', scheduleUpdate, { passive: true });
 
       return () => {
+        if (pendingRaf !== null) cancelAnimationFrame(pendingRaf);
         ro?.disconnect();
-        window.removeEventListener('resize', updateCenter);
+        window.removeEventListener('resize', scheduleUpdate);
       };
     }, []);
 

@@ -156,6 +156,7 @@ export const AppShell: React.FC = () => {
 
   const isLockEnabled = useSecurityStore((state) => state.isLockEnabled);
   const isLocked = useSecurityStore((state) => state.isLocked);
+  const autoLockMinutes = useSecurityStore((state) => state.autoLockMinutes);
   const lockNow = useSecurityStore((state) => state.lockNow);
   const recordActivity = useSecurityStore((state) => state.recordActivity);
   const checkAutoLock = useSecurityStore((state) => state.checkAutoLock);
@@ -175,8 +176,10 @@ export const AppShell: React.FC = () => {
     return () => el.removeEventListener('scroll', handleScroll);
   }, []);
 
-  // Security: Activity monitor for auto-lock (throttled to save CPU & battery)
+  // Security: Activity monitor for auto-lock — only active when lock & timer are enabled
   useEffect(() => {
+    if (!isLockEnabled || isLocked || autoLockMinutes <= 0) return;
+
     let lastHandled = 0;
     const handleUserActivity = () => {
       const now = Date.now();
@@ -185,25 +188,33 @@ export const AppShell: React.FC = () => {
         recordActivity();
       }
     };
-    window.addEventListener('mousemove', handleUserActivity, { passive: true });
-    window.addEventListener('keydown', handleUserActivity, { passive: true });
-    window.addEventListener('click', handleUserActivity, { passive: true });
-    window.addEventListener('touchstart', handleUserActivity, { passive: true });
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        checkAutoLock();
+      }
+    };
+
     window.addEventListener('pointerdown', handleUserActivity, { passive: true });
+    window.addEventListener('keydown', handleUserActivity, { passive: true });
+    window.addEventListener('touchstart', handleUserActivity, { passive: true });
+    window.addEventListener('scroll', handleUserActivity, { passive: true });
+    document.addEventListener('visibilitychange', handleVisibilityChange);
 
     const interval = setInterval(() => {
-      checkAutoLock();
-    }, 15000); // Check auto-lock every 15s
+      if (document.visibilityState === 'visible') {
+        checkAutoLock();
+      }
+    }, 15_000);
 
     return () => {
-      window.removeEventListener('mousemove', handleUserActivity);
-      window.removeEventListener('keydown', handleUserActivity);
-      window.removeEventListener('click', handleUserActivity);
-      window.removeEventListener('touchstart', handleUserActivity);
       window.removeEventListener('pointerdown', handleUserActivity);
+      window.removeEventListener('keydown', handleUserActivity);
+      window.removeEventListener('touchstart', handleUserActivity);
+      window.removeEventListener('scroll', handleUserActivity);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
       clearInterval(interval);
     };
-  }, [recordActivity, checkAutoLock]);
+  }, [isLockEnabled, isLocked, autoLockMinutes, recordActivity, checkAutoLock]);
 
   const isWorkspaceRoute = location.pathname === '/';
   const isSettingsRoute = location.pathname === '/settings';

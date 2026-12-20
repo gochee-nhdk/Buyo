@@ -29,6 +29,7 @@ import { AppleLiquidDialog } from '@/components/ui/AppleLiquidDialog';
 import { CloseButton } from '@/components/ui/close-button';
 import { AppleCheckbox } from '@/components/ui/AppleCheckbox';
 import { useNoteStore } from '@/stores/note-store';
+import { useUiStore } from '@/stores/ui-store';
 import { formatBytes } from '@/lib/utils';
 import toast from 'react-hot-toast';
 import type { BackupImportOptions, BackupImportResult, FMBackupFile } from '@/types/workspace';
@@ -54,7 +55,9 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
     const [isRepairing, setIsRepairing] = useState(false);
     const [confirmResetOpen, setConfirmResetOpen] = useState(false);
     const [confirmSeedRestoreOpen, setConfirmSeedRestoreOpen] = useState(false);
-    const [maskPasswordInExport, setMaskPasswordInExport] = useState(true);
+    const exportExcelIncludePasswords = useUiStore((s) => s.exportExcelIncludePasswords);
+    const setExportExcelIncludePasswords = useUiStore((s) => s.setExportExcelIncludePasswords);
+    const maskPasswordInExport = !exportExcelIncludePasswords;
 
     const [isExportingBackup, setIsExportingBackup] = useState(false);
     const [isImportingBackup, setIsImportingBackup] = useState(false);
@@ -228,8 +231,8 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
         await excelService.exportFullWorkspace({ maskPasswords: maskPasswordInExport });
         toast.success(
           maskPasswordInExport
-            ? 'Đã tải file sao lưu Excel (Mật khẩu đã được ẩn •••••••• an toàn)!'
-            : 'Đã tải xuống file sao lưu Excel thành công!'
+            ? 'Đã xuất Excel (mật khẩu đã ẩn ••••••••)'
+            : 'Đã xuất Excel (kèm mật khẩu gốc)'
         );
       } catch {
         toast.error('Lỗi khi xuất file');
@@ -930,14 +933,67 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
             </Button>
           </div>
 
-          <div className="pt-1">
-            <AppleCheckbox
-              checked={maskPasswordInExport}
-              onChange={setMaskPasswordInExport}
-              size="sm"
-              label="Bảo vệ quyền riêng tư: Ẩn mật khẩu (dạng ••••••••) khi xuất Excel"
-              title="Che giấu các ký tự mật khẩu trong tệp Excel để đảm bảo an toàn thông tin"
-            />
+          <div
+            onClick={() => setExportExcelIncludePasswords(!exportExcelIncludePasswords)}
+            className={`pt-1 rounded-[16px] p-3.5 border transition-colors cursor-pointer flex items-center justify-between gap-3 ${
+              exportExcelIncludePasswords
+                ? 'bg-amber-500/[0.07] dark:bg-amber-400/[0.08] border-amber-500/25 dark:border-amber-400/25'
+                : 'bg-black/[0.025] dark:bg-white/[0.04] border-black/8 dark:border-white/10'
+            }`}
+          >
+            <div className="flex items-start gap-2.5 min-w-0">
+              <span
+                className={`mt-0.5 w-7 h-7 rounded-[9px] flex items-center justify-center shrink-0 ${
+                  exportExcelIncludePasswords
+                    ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
+                    : 'bg-emerald-500/12 text-emerald-600 dark:text-emerald-400'
+                }`}
+              >
+                {exportExcelIncludePasswords ? <SFEye size={14} /> : <SFEyeSlash size={14} />}
+              </span>
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="text-[13px] font-semibold text-[#1d1d1f] dark:text-white">
+                    Cho phép xuất file Excel kèm mật khẩu
+                  </span>
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[10.5px] font-semibold ${
+                      exportExcelIncludePasswords
+                        ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                        : 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
+                    }`}
+                  >
+                    {exportExcelIncludePasswords ? 'Đang bật • Hiện mật khẩu gốc' : 'Đang tắt • Ẩn dạng ••••••••'}
+                  </span>
+                </div>
+                <p className="text-[11.5px] text-[#6e6e73] dark:text-[#a1a1a6] mt-0.5 leading-snug">
+                  {exportExcelIncludePasswords
+                    ? 'Tệp Excel xuất toàn bộ hoặc Sheet ACCOUNT sẽ chứa mật khẩu gốc (đồng bộ với nút Xuất ở Bàn làm việc).'
+                    : 'Mặc định ẩn mật khẩu dạng •••••••• để an toàn khi chia sẻ file Excel. Bật lên nếu cần sao lưu mật khẩu gốc.'}
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={exportExcelIncludePasswords}
+              aria-label="Cho phép xuất file Excel kèm mật khẩu"
+              onClick={(e) => {
+                e.stopPropagation();
+                setExportExcelIncludePasswords(!exportExcelIncludePasswords);
+              }}
+              className={`relative inline-flex h-[26px] w-[46px] shrink-0 items-center rounded-full transition-colors duration-200 cursor-pointer ${
+                exportExcelIncludePasswords
+                  ? 'bg-amber-500 dark:bg-amber-400'
+                  : 'bg-black/15 dark:bg-white/20'
+              }`}
+            >
+              <span
+                className={`inline-block h-[22px] w-[22px] rounded-full bg-white shadow-sm transition-transform duration-200 ${
+                  exportExcelIncludePasswords ? 'translate-x-[22px]' : 'translate-x-[2px]'
+                }`}
+              />
+            </button>
           </div>
 
           <div className="pt-3 border-t border-black/5 dark:border-white/10 flex items-center gap-2 flex-wrap text-xs text-[#76767b]">
