@@ -514,40 +514,39 @@ const sanitizeMediaUrl = (url: string): string => {
 };
 
 export const getAppleDocSvg = (ext: string): string => {
-  const e = ext.toLowerCase();
-  let top = '#6e7b8b';
-  let bottom = '#4f5a67';
+  const e = (ext || '').toLowerCase().trim();
+  let variant = 'default';
   let badge = (e.replace(/[^a-z0-9]/gi, '').slice(0, 4) || 'FILE').toUpperCase();
-  let badgeSize = badge.length >= 4 ? '7.8' : '9';
 
   if (e === 'pdf') {
-    top = '#ff5a5f';
-    bottom = '#d93025';
+    variant = 'pdf';
     badge = 'PDF';
-    badgeSize = '9.2';
   } else if (['doc', 'docx'].includes(e)) {
-    top = '#3b82f6';
-    bottom = '#1d4ed8';
+    variant = 'word';
     badge = 'W';
-    badgeSize = '15.5';
   } else if (['xls', 'xlsx', 'csv'].includes(e)) {
-    top = '#2fb36d';
-    bottom = '#1a7f47';
+    variant = 'excel';
     badge = 'X';
-    badgeSize = '15.5';
   } else if (['ppt', 'pptx'].includes(e)) {
-    top = '#f97316';
-    bottom = '#c2410c';
+    variant = 'ppt';
     badge = 'P';
-    badgeSize = '15.5';
   } else if (['zip', 'rar', '7z', 'tar', 'gz'].includes(e)) {
-    top = '#a855f7';
-    bottom = '#6d28d9';
+    variant = 'archive';
     badge = 'ZIP';
-    badgeSize = '9';
+  } else if (['buyobackup', 'backup'].includes(e)) {
+    variant = 'backup';
+    badge = 'BK';
+  } else if (['png', 'jpg', 'jpeg', 'webp', 'gif', 'heic', 'svg'].includes(e)) {
+    variant = 'image';
+    badge = 'IMG';
+  } else if (['txt', 'md', 'json', 'log'].includes(e)) {
+    variant = 'text';
+    badge = e.toUpperCase().slice(0, 3) || 'TXT';
   }
 
-  return `<svg width="36" height="36" viewBox="0 0 36 36" fill="none" style="flex-shrink:0;display:block;"><defs><linearGradient id="buyo-doc-${badge}" x1="0" y1="0" x2="36" y2="36" gradientUnits="userSpaceOnUse"><stop stop-color="${top}"/><stop offset="1" stop-color="${bottom}"/></linearGradient></defs><rect width="36" height="36" rx="10" fill="url(#buyo-doc-${badge})"/><rect x="0.5" y="0.5" width="35" height="35" rx="9.5" stroke="white" stroke-opacity="0.22"/><text x="18" y="${badge.length === 1 ? '23.5' : '21.2'}" font-size="${badgeSize}" font-weight="700" letter-spacing="-0.02em" font-family="-apple-system,BlinkMacSystemFont,'SF Pro Display',system-ui,sans-serif" fill="white" text-anchor="middle">${badge}</text></svg>`;
+  const sizeClass = badge.length === 1 ? ' is-single' : badge.length >= 4 ? ' is-compact' : '';
+  // Use HTML/CSS squircle instead of inline SVG <defs>/<text> so DOMPurify never strips gradients or labels.
+  return `<span class="apple-file-icon apple-file-icon-${variant}${sizeClass}" aria-hidden="true">${badge}</span>`;
 };
 
 export const generateInlineImageHtml = (dataUrl: string, name: string): string => {
@@ -676,15 +675,17 @@ export const ensureHtml = (content: string, noteImages?: NoteImageAttachment[]):
       let modified = false;
       const fileCards = Array.from(doc.querySelectorAll('.apple-file-attachment'));
       fileCards.forEach((card) => {
-        const hasSvg = !!card.querySelector('svg');
+        const hasIcon = !!card.querySelector('.apple-file-icon');
         const hasActions = !!card.querySelector('.apple-file-preview-btn, .apple-file-download-btn, .apple-file-delete-btn');
         const hasLegacyCard =
+          !hasIcon ||
           !card.querySelector('.apple-file-attachment-meta') ||
           Boolean(card.getAttribute('style')) ||
+          card.outerHTML.includes('buyo-doc-') ||
           card.outerHTML.includes('rgba(0,113,227') ||
           card.outerHTML.includes('rgba(52,199,89') ||
           card.outerHTML.includes('rgba(255,59,48');
-        if (!hasSvg || !hasActions || hasLegacyCard) {
+        if (!hasIcon || !hasActions || hasLegacyCard) {
           modified = true;
           const fileId = card.getAttribute('data-file-id') || '';
           const fileUrl = card.getAttribute('data-file-url') || '';

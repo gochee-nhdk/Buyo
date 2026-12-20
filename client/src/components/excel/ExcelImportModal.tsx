@@ -3,14 +3,11 @@ import {
   SFArrowUpDocument,
   SFTablecells,
   SFCheckmarkCircleFill,
-  SFExclamationmarkTriangleFill,
   SFSquareStack3dUp,
-  SFArrowRight,
   SFArrowClockwise,
   SFDocument,
 } from 'sf-symbols-lib';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
 import { CloseButton } from '@/components/ui/close-button';
 import { AppleLiquidDialog } from '@/components/ui/AppleLiquidDialog';
 import { AppleListbox } from '@/components/ui/AppleListbox';
@@ -22,7 +19,6 @@ interface ExcelImportModalProps {
   onClose: () => void;
   onSuccess: () => void;
 }
-
 
 export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
   isOpen,
@@ -162,6 +158,10 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
     return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
   };
 
+  const activeSheetsCount = previewData
+    ? previewData.sheets.filter((s) => s.targetDataset !== 'IGNORE').length
+    : 0;
+
   return (
     <AppleLiquidDialog
       isOpen={isOpen}
@@ -170,282 +170,277 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
       closeOnBackdropClick={!loading}
       zIndex={10010}
       title="Import Dữ Liệu Excel"
-      overlayClassName="p-2 sm:p-4"
-      contentClassName="relative bg-white dark:bg-[#1c1c1e] rounded-[24px] max-w-2xl w-full p-5 sm:p-6 shadow-[0_24px_80px_rgba(0,0,0,0.25),inset_0_1.5px_1px_rgba(255,255,255,0.95)] dark:shadow-[0_28px_84px_rgba(0,0,0,0.6),inset_0_1.5px_1px_rgba(255,255,255,0.12)] border border-black/10 dark:border-white/15 flex flex-col max-h-[92vh] sm:max-h-[90vh]"
+      overlayClassName="p-3 sm:p-5"
+      contentClassName="relative bg-[#f5f5f7] dark:bg-[#1c1c1e] rounded-[24px] max-w-[680px] w-full shadow-[0_28px_80px_rgba(0,0,0,0.28),0_2px_10px_rgba(0,0,0,0.08)] dark:shadow-[0_32px_88px_rgba(0,0,0,0.68),inset_0_0.5px_0_rgba(255,255,255,0.14)] border border-black/[0.08] dark:border-white/[0.12] flex flex-col max-h-[90vh] overflow-hidden"
     >
-        {/* Header */}
-        <div className="flex items-center justify-between pb-4 border-b border-black/[0.06] dark:border-white/10 shrink-0">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 bg-[#0066cc]/10 text-[#0066cc] dark:bg-[#2997ff]/20 dark:text-[#2997ff] rounded-2xl flex items-center justify-center shrink-0 border border-[#0066cc]/20 dark:border-[#2997ff]/30 shadow-xs">
-              <SFTablecells size={20} />
+      {/* Header */}
+      <div className="flex items-center justify-between px-5 sm:px-6 pt-5 pb-4 bg-white dark:bg-[#1c1c1e] border-b border-black/[0.06] dark:border-white/[0.08] shrink-0">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-9 h-9 bg-[#0071e3]/12 text-[#0071e3] dark:bg-[#0a84ff]/18 dark:text-[#409cff] rounded-[11px] flex items-center justify-center shrink-0">
+            <SFTablecells size={19} />
+          </div>
+          <div className="min-w-0">
+            <h3 className="text-[17px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] tracking-[-0.02em] leading-snug">
+              Import Dữ Liệu Excel
+            </h3>
+            <p className="text-[12.5px] text-[#6e6e73] dark:text-[#98989f] truncate">
+              Tự động nhận diện các sheet LINK, ACCOUNT, DS CH, Ghi chú và Việc cần làm
+            </p>
+          </div>
+        </div>
+        <CloseButton onClick={handleClose} size="md" />
+      </div>
+
+      {/* Content Body */}
+      <div className="px-5 sm:px-6 py-5 overflow-y-auto flex-1 space-y-5 bg-[#f5f5f7] dark:bg-[#161618]">
+        {step === 'upload' && (
+          <div
+            onClick={() => fileInputRef.current?.click()}
+            className={`apple-draft-card-enter cursor-pointer rounded-[18px] px-6 py-10 text-center border border-dashed transition-[transform,border-color,background-color] duration-200 ease-spring ${
+              dragActive
+                ? 'border-[#0071e3] dark:border-[#0a84ff] bg-[#0071e3]/[0.07] dark:bg-[#0a84ff]/[0.1] scale-[0.99]'
+                : 'border-black/[0.15] dark:border-white/[0.16] bg-white dark:bg-[#1f1f22] hover:border-[#0071e3]/60 dark:hover:border-[#0a84ff]/60'
+            }`}
+            onDragEnter={handleDrag}
+            onDragLeave={handleDrag}
+            onDragOver={handleDrag}
+            onDrop={handleDrop}
+          >
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".xlsx, .xls, .csv"
+              className="hidden"
+              onChange={handleFileChange}
+            />
+
+            <div className="w-12 h-12 mx-auto mb-4 rounded-[14px] bg-[#0071e3]/10 dark:bg-[#0a84ff]/15 text-[#0071e3] dark:text-[#409cff] flex items-center justify-center">
+              <SFArrowUpDocument size={25} />
             </div>
-            <div>
-              <h3 className="text-[17px] font-bold text-[#1d1d1f] dark:text-[#f5f5f7] tracking-tight">
-                Import Dữ Liệu Excel
-              </h3>
-              <p className="text-[13px] text-[#76767b] dark:text-[#a1a1a6]">
-                Hỗ trợ file .xlsx, .xls, .csv tự động nhận diện LINK, ACCOUNT, DS CH
-              </p>
+
+            <h4 className="text-[15px] font-semibold tracking-[-0.015em] text-[#1d1d1f] dark:text-[#f5f5f7]">
+              Kéo thả tệp Excel vào đây
+            </h4>
+            <p className="text-[13px] text-[#6e6e73] dark:text-[#98989f] mt-1.5 max-w-xs mx-auto leading-relaxed">
+              Hoặc bấm để chọn tệp{' '}
+              <span className="font-medium text-[#1d1d1f] dark:text-[#e5e5ea]">.xlsx</span>,{' '}
+              <span className="font-medium text-[#1d1d1f] dark:text-[#e5e5ea]">.xls</span>,{' '}
+              <span className="font-medium text-[#1d1d1f] dark:text-[#e5e5ea]">.csv</span> từ thiết bị của bạn
+            </p>
+
+            <div className="mt-5" onClick={(e) => e.stopPropagation()}>
+              <Button
+                type="button"
+                variant="glassProminent"
+                size="sm"
+                onClick={() => fileInputRef.current?.click()}
+                loading={loading}
+              >
+                Chọn file từ thiết bị
+              </Button>
+            </div>
+
+            <div className="mt-7 pt-4 border-t border-black/[0.06] dark:border-white/[0.08] flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-[12px] text-[#86868b] dark:text-[#8e8e93]">
+              <span>Kiểm tra trùng lặp</span>
+              <span className="text-black/15 dark:text-white/20" aria-hidden="true">•</span>
+              <span>Xem trước trước khi lưu</span>
+              <span className="text-black/15 dark:text-white/20" aria-hidden="true">•</span>
+              <span>Lưu cục bộ an toàn</span>
             </div>
           </div>
-          <CloseButton onClick={handleClose} size="md" />
-        </div>
+        )}
 
-        {/* Content Body */}
-        <div className="py-4 overflow-y-auto flex-1 space-y-4">
-          {step === 'upload' && (
-            <div
-              className={`apple-draft-card-enter border-2 border-dashed rounded-[20px] p-8 text-center transition-[transform,border-color,background-color] duration-200 ease-spring ${
-                dragActive
-                  ? 'border-[#0071e3] bg-[#0071e3]/10 scale-[0.99]'
-                  : 'border-black/10 dark:border-white/15 hover:border-[#0071e3] dark:hover:border-[#2997ff] bg-black/[0.02] dark:bg-white/[0.04]'
-              }`}
-              onDragEnter={handleDrag}
-              onDragLeave={handleDrag}
-              onDragOver={handleDrag}
-              onDrop={handleDrop}
-            >
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept=".xlsx, .xls, .csv"
-                className="hidden"
-                onChange={handleFileChange}
-              />
-
-              <div className="w-14 h-14 mx-auto mb-4 rounded-full bg-gradient-to-b from-[#2997ff]/20 to-[#0066cc]/20 text-[#0066cc] dark:text-[#2997ff] flex items-center justify-center border border-[#0071e3]/20 dark:border-[#2997ff]/30 shadow-xs">
-                <SFArrowUpDocument size={28} />
-              </div>
-
-              <h4 className="text-[15px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
-                Kéo thả file Excel vào đây hoặc bấm để chọn
-              </h4>
-              <p className="text-[13px] text-[#76767b] dark:text-[#a1a1a6] mt-1.5 max-w-sm mx-auto">
-                Tự động nhận diện cấu trúc file: <strong className="text-[#0071e3] dark:text-[#2997ff] font-semibold">FM_FOR WORK.xlsx</strong> với các sheet LINK, ACCOUNT, DS CH
-              </p>
-
-              <div className="mt-5">
-                <Button
-                  type="button"
-                  variant="glassProminent"
-                  size="sm"
-                  onClick={() => fileInputRef.current?.click()}
-                  loading={loading}
-                  icon={<SFTablecells size={16} />}
-                >
-                  Chọn file từ thiết bị
-                </Button>
-              </div>
-
-              <div className="mt-6 pt-4 border-t border-black/[0.06] dark:border-white/10 flex items-center justify-center gap-6 text-[12px] text-[#76767b] dark:text-[#a1a1a6]">
-                <span>✓ .xlsx, .xls, .csv</span>
-                <span>✓ Kiểm tra trùng lặp</span>
-                <span>✓ Preview trước khi lưu</span>
-              </div>
-            </div>
-          )}
-
-          {step === 'preview' && previewData && (
-            <div className="space-y-4 apple-draft-card-enter">
-              {/* File Info Bar */}
-              <div className="glass-material p-3.5 rounded-[16px] flex items-center justify-between">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <SFDocument size={16} className="text-[#0066cc] dark:text-[#2997ff] shrink-0" />
-                  <span className="text-[13px] font-semibold text-[#1d1d1f] dark:text-white truncate">
-                    {previewData.fileName}
-                  </span>
-                  <span className="text-[12px] text-[#86868b] dark:text-[#a1a1a6]">
-                    ({formatFileSize(previewData.fileSize)})
-                  </span>
+        {step === 'preview' && previewData && (
+          <div className="space-y-4 apple-draft-card-enter">
+            {/* File Info Bar */}
+            <div className="px-3.5 py-2.5 rounded-[14px] bg-white dark:bg-[#1f1f22] border border-black/[0.06] dark:border-white/[0.09] flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-7 h-7 rounded-[8px] bg-[#1a7f47]/12 dark:bg-[#30d158]/16 text-[#1a7f47] dark:text-[#30d158] flex items-center justify-center shrink-0">
+                  <SFDocument size={14} />
                 </div>
-                <Badge variant="default" size="sm">
-                  {previewData.sheets.length} Sheets
-                </Badge>
+                <span className="text-[13px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] truncate">
+                  {previewData.fileName}
+                </span>
+                <span className="text-[12px] text-[#86868b] dark:text-[#8e8e93] tabular-nums shrink-0">
+                  {formatFileSize(previewData.fileSize)}
+                </span>
+              </div>
+              <span className="text-[11.5px] font-medium text-[#6e6e73] dark:text-[#98989f] bg-black/[0.04] dark:bg-white/[0.08] px-2.5 py-0.5 rounded-full tabular-nums shrink-0">
+                {previewData.sheets.length} sheet
+              </span>
+            </div>
+
+            {/* Sheets Breakdown Inset Grouped List */}
+            <div className="space-y-1.5">
+              <div className="px-1 flex items-center justify-between">
+                <h4 className="text-[11.5px] font-semibold text-[#6e6e73] dark:text-[#98989f] uppercase tracking-[0.04em]">
+                  Ánh xạ dữ liệu theo sheet
+                </h4>
+                <span className="text-[11.5px] text-[#86868b] dark:text-[#8e8e93] tabular-nums">
+                  {activeSheetsCount}/{previewData.sheets.length} được import
+                </span>
               </div>
 
-              {/* Sheets Breakdown List */}
-              <div className="space-y-2.5">
-                <h4 className="text-[12.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
-                  Kết quả phân tích & Mapping Sheets
-                </h4>
-
-                {previewData.sheets.map((sheet, idx) => (
-                  <div
-                    key={idx}
-                    className="p-3.5 rounded-[14px] border border-[#e0e0e0] dark:border-white/10 bg-white dark:bg-white/5 hover:border-[#0066cc]/40 transition-colors"
-                  >
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <SFSquareStack3dUp size={16} className="text-[#86868b]" />
-                        <span className="text-[14px] font-semibold text-[#1d1d1f] dark:text-white">
+              <div className="rounded-[16px] bg-white dark:bg-[#1f1f22] border border-black/[0.06] dark:border-white/[0.09] divide-y divide-black/[0.06] dark:divide-white/[0.07]">
+                {previewData.sheets.map((sheet, idx) => {
+                  const isIgnored = sheet.targetDataset === 'IGNORE';
+                  return (
+                    <div
+                      key={idx}
+                      className={`px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 transition-opacity ${
+                        isIgnored ? 'opacity-60' : ''
+                      }`}
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <SFSquareStack3dUp size={15} className="text-[#86868b] dark:text-[#8e8e93] shrink-0" />
+                        <span className="text-[13.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] truncate min-w-[92px] sm:min-w-[116px]">
                           {sheet.sheetName}
                         </span>
-                        <SFArrowRight size={14} className="text-[#86868b]" />
                         <AppleListbox
                           compact
                           value={sheet.targetDataset}
                           onChange={(val) =>
                             handleSheetMappingChange(idx, val as ExcelTargetDataset)
                           }
-                          triggerClassName="rounded-full text-xs py-1 px-3 min-w-[205px]"
+                          triggerClassName="rounded-[9px] text-[12px] py-1 px-2.5 min-w-[178px]"
                           options={[
-                            { value: 'LINK', label: 'Dataset: LINK (Liên kết)' },
-                            { value: 'ACCOUNT', label: 'Dataset: ACCOUNT (Tài khoản)' },
-                            { value: 'STORE', label: 'Dataset: DS CH (Cửa hàng)' },
-                            { value: 'NOTE', label: 'Dataset: GHI CHÚ (Quick Notes)' },
-                            { value: 'TODO', label: 'Dataset: VIỆC CẦN LÀM (To-Do)' },
+                            { value: 'LINK', label: 'LINK (Liên kết)' },
+                            { value: 'ACCOUNT', label: 'ACCOUNT (Tài khoản)' },
+                            { value: 'STORE', label: 'DS CH (Cửa hàng)' },
+                            { value: 'NOTE', label: 'GHI CHÚ (Notes)' },
+                            { value: 'TODO', label: 'VIỆC CẦN LÀM (To-Do)' },
                             { value: 'IGNORE', label: 'Bỏ qua (Không import)' },
                           ]}
                         />
                       </div>
 
                       {/* Row counts status */}
-                      <div className="flex items-center gap-2 text-xs">
-                        <span className="px-2.5 py-0.5 rounded-full bg-[#f5f5f7] dark:bg-white/10 text-[#1d1d1f] dark:text-white font-mono">
+                      <div className="flex items-center gap-1.5 text-[11.5px] shrink-0 tabular-nums pl-6 sm:pl-0">
+                        <span className="text-[#86868b] dark:text-[#8e8e93] font-medium px-1.5">
                           {sheet.totalRows} dòng
                         </span>
-                        <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 font-medium">
-                          ✓ {sheet.validCount} hợp lệ
-                        </span>
-                        {sheet.duplicateCount > 0 && (
-                          <span className="px-2.5 py-0.5 rounded-full bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400 font-medium">
-                            ⚠ {sheet.duplicateCount} trùng
+                        {isIgnored ? (
+                          <span className="px-2 py-0.5 rounded-full bg-black/[0.04] dark:bg-white/[0.08] text-[#86868b] dark:text-[#98989f] font-medium">
+                            Bỏ qua
                           </span>
-                        )}
-                        {sheet.invalidCount > 0 && (
-                          <span className="px-2.5 py-0.5 rounded-full bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 font-medium">
-                            ✕ {sheet.invalidCount} lỗi
-                          </span>
+                        ) : (
+                          <>
+                            <span className="px-2 py-0.5 rounded-full bg-[#34c759]/12 dark:bg-[#30d158]/16 text-[#1a7f37] dark:text-[#30d158] font-medium">
+                              {sheet.validCount} hợp lệ
+                            </span>
+                            {sheet.duplicateCount > 0 && (
+                              <span className="px-2 py-0.5 rounded-full bg-[#ff9f0a]/14 text-[#b25000] dark:text-[#ff9f0a] font-medium">
+                                {sheet.duplicateCount} trùng
+                              </span>
+                            )}
+                            {sheet.invalidCount > 0 && (
+                              <span className="px-2 py-0.5 rounded-full bg-[#ff3b30]/12 dark:bg-[#ff453a]/16 text-[#d70015] dark:text-[#ff6961] font-medium">
+                                {sheet.invalidCount} lỗi
+                              </span>
+                            )}
+                          </>
                         )}
                       </div>
                     </div>
-                  </div>
-                ))}
-              </div>
-
-              {/* Duplicate Strategy Option */}
-              <div className="p-4 bg-amber-50/50 dark:bg-amber-950/20 rounded-[14px] border border-amber-200/60 dark:border-amber-900/40 space-y-2.5">
-                <div className="flex items-center gap-1.5 text-xs font-semibold text-amber-800 dark:text-amber-300">
-                  <SFExclamationmarkTriangleFill size={16} />
-                  Xử lý khi phát hiện bản ghi đã tồn tại (Duplicate Detection):
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
-                  <label
-                    className={`flex items-center gap-2 p-2.5 rounded-full border text-xs cursor-pointer transition-colors active:scale-95 ${
-                      duplicateStrategy === 'update'
-                        ? 'border-[#0066cc] bg-[#0066cc]/10 text-[#0066cc] dark:text-[#2997ff] font-semibold'
-                        : 'border-[#e0e0e0] dark:border-white/10 bg-white dark:bg-white/5 text-[#1d1d1f] dark:text-white'
-                    }`}
-                  >
-                    <input
-                      type="radio"
-                      name="duplicateStrategy"
-                      checked={duplicateStrategy === 'update'}
-                      onChange={() => setDuplicateStrategy('update')}
-                      className="text-[#0066cc] focus:ring-[#0071e3] w-3.5 h-3.5 ml-1"
-                    />
-                    <span>Cập nhật bản ghi cũ</span>
-                  </label>
-
-                  <label
-                    className={`flex items-center gap-2 p-2.5 rounded-full border text-xs cursor-pointer transition-colors active:scale-95 ${
-                      duplicateStrategy === 'skip'
-                        ? 'border-[#0066cc] bg-[#0066cc]/10 text-[#0066cc] dark:text-[#2997ff] font-semibold'
-                        : 'border-[#e0e0e0] dark:border-white/10 bg-white dark:bg-white/5 text-[#1d1d1f] dark:text-white'
-                    }`}
-                  >
-                    <input
-                      type="radio"
-                      name="duplicateStrategy"
-                      checked={duplicateStrategy === 'skip'}
-                      onChange={() => setDuplicateStrategy('skip')}
-                      className="text-[#0066cc] focus:ring-[#0071e3] w-3.5 h-3.5 ml-1"
-                    />
-                    <span>Bỏ qua (Giữ bản cũ)</span>
-                  </label>
-
-                  <label
-                    className={`flex items-center gap-2 p-2.5 rounded-full border text-xs cursor-pointer transition-colors active:scale-95 ${
-                      duplicateStrategy === 'duplicate'
-                        ? 'border-[#0066cc] bg-[#0066cc]/10 text-[#0066cc] dark:text-[#2997ff] font-semibold'
-                        : 'border-[#e0e0e0] dark:border-white/10 bg-white dark:bg-white/5 text-[#1d1d1f] dark:text-white'
-                    }`}
-                  >
-                    <input
-                      type="radio"
-                      name="duplicateStrategy"
-                      checked={duplicateStrategy === 'duplicate'}
-                      onChange={() => setDuplicateStrategy('duplicate')}
-                      className="text-[#0066cc] focus:ring-[#0071e3] w-3.5 h-3.5 ml-1"
-                    />
-                    <span>Tạo bản ghi mới</span>
-                  </label>
-                </div>
+                  );
+                })}
               </div>
             </div>
-          )}
 
-          {step === 'importing' && (
-            <div className="py-12 text-center space-y-3 apple-draft-card-enter">
-              <SFArrowClockwise size={32} className="text-[#0066cc] animate-spin mx-auto" />
-              <h4 className="text-[15px] font-semibold text-[#1d1d1f] dark:text-white">
-                Đang nạp dữ liệu vào IndexedDB...
-              </h4>
-              <p className="text-[13px] text-[#86868b] dark:text-[#a1a1a6]">
-                Dữ liệu sẽ được lưu an toàn trong trình duyệt của bạn.
-              </p>
+            {/* Duplicate Strategy Segmented Control */}
+            <div className="space-y-1.5">
+              <div className="px-1 text-[11.5px] font-semibold text-[#6e6e73] dark:text-[#98989f] uppercase tracking-[0.04em]">
+                Khi phát hiện bản ghi trùng lặp
+              </div>
+              <div className="p-1 rounded-[12px] bg-black/[0.05] dark:bg-white/[0.08] grid grid-cols-1 sm:grid-cols-3 gap-1">
+                {(
+                  [
+                    { id: 'update', label: 'Cập nhật bản cũ' },
+                    { id: 'skip', label: 'Bỏ qua (Giữ cũ)' },
+                    { id: 'duplicate', label: 'Tạo bản ghi mới' },
+                  ] as const
+                ).map((opt) => {
+                  const active = duplicateStrategy === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setDuplicateStrategy(opt.id)}
+                      className={`px-3 py-1.5 rounded-[9px] text-[12.5px] transition-[background-color,color,box-shadow,transform] duration-180 ease-spring active:scale-[0.98] ${
+                        active
+                          ? 'bg-white dark:bg-[#3a3a3c] text-[#1d1d1f] dark:text-[#f5f5f7] font-semibold shadow-[0_1px_3px_rgba(0,0,0,0.12),0_0.5px_1px_rgba(0,0,0,0.06)]'
+                          : 'text-[#6e6e73] dark:text-[#aeaeb2] hover:text-[#1d1d1f] dark:hover:text-[#f5f5f7] font-medium'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-          )}
-        </div>
+          </div>
+        )}
 
-        {/* Footer Actions */}
-        <div className="pt-4 border-t border-black/[0.06] dark:border-white/10 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-2.5 shrink-0">
-          {step === 'preview' ? (
+        {step === 'importing' && (
+          <div className="py-12 text-center space-y-3 apple-draft-card-enter">
+            <SFArrowClockwise size={30} className="text-[#0071e3] dark:text-[#409cff] animate-spin mx-auto" />
+            <h4 className="text-[15px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
+              Đang nạp dữ liệu vào IndexedDB...
+            </h4>
+            <p className="text-[13px] text-[#6e6e73] dark:text-[#98989f]">
+              Dữ liệu được lưu an toàn ngay trên thiết bị của bạn.
+            </p>
+          </div>
+        )}
+      </div>
+
+      {/* Footer Actions */}
+      <div className="px-5 sm:px-6 py-3.5 bg-white dark:bg-[#1c1c1e] border-t border-black/[0.06] dark:border-white/[0.08] flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-2.5 shrink-0">
+        {step === 'preview' ? (
+          <Button
+            type="button"
+            variant="glass"
+            size="sm"
+            onClick={handleReset}
+            disabled={loading}
+            className="w-full sm:w-auto"
+          >
+            Chọn file khác
+          </Button>
+        ) : (
+          <span className="text-[12px] text-[#86868b] dark:text-[#8e8e93]">
+            Hoặc thêm thủ công trực tiếp trên từng trang.
+          </span>
+        )}
+
+        <div className="flex items-center justify-end gap-2 w-full sm:w-auto">
+          <Button
+            type="button"
+            variant="glass"
+            size="sm"
+            onClick={handleClose}
+            disabled={loading}
+            className="flex-1 sm:flex-initial"
+          >
+            Hủy
+          </Button>
+
+          {step === 'preview' && (
             <Button
               type="button"
-              variant="glass"
+              variant="glassProminent"
               size="sm"
-              onClick={handleReset}
-              disabled={loading}
-              className="w-full sm:w-auto"
-            >
-              Chọn file khác
-            </Button>
-          ) : (
-            <span className="text-[12px] text-[#76767b] dark:text-[#a1a1a6]">
-              Chưa có file? Bạn có thể thêm thủ công trên từng trang.
-            </span>
-          )}
-
-          <div className="flex items-center justify-end gap-2 w-full sm:w-auto">
-            <Button
-              type="button"
-              variant="glass"
-              size="sm"
-              onClick={handleClose}
-              disabled={loading}
+              onClick={handleConfirmImport}
+              loading={loading}
+              disabled={activeSheetsCount === 0}
+              icon={<SFCheckmarkCircleFill size={15} />}
               className="flex-1 sm:flex-initial"
             >
-              Hủy
+              Import dữ liệu
             </Button>
-
-            {step === 'preview' && (
-              <Button
-                type="button"
-                variant="glassProminent"
-                size="sm"
-                onClick={handleConfirmImport}
-                loading={loading}
-                icon={<SFCheckmarkCircleFill size={16} />}
-                className="flex-1 sm:flex-initial"
-              >
-                <span className="hidden sm:inline">Xác nhận Import vào Workspace</span>
-                <span className="sm:hidden">Import vào Workspace</span>
-              </Button>
-            )}
-          </div>
+          )}
         </div>
+      </div>
     </AppleLiquidDialog>
   );
 };
