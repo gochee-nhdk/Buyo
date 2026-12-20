@@ -1,8 +1,9 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import { SFCheckmarkSquare, SFSquareAndPencil } from '@/components/ui/AppleIcon';
 import { SFListBulletClipboard } from 'sf-symbols-lib';
 import { AppleLiquidDialog } from '@/components/ui/AppleLiquidDialog';
 import { CloseButton } from '@/components/ui/close-button';
+import { motionTokens, useAppleTabSpring } from '@/lib/motion';
 
 export interface NoteTemplateDraft {
   id?: string;
@@ -20,6 +21,58 @@ interface NoteTemplatesModalProps {
   onChangeDraft: React.Dispatch<React.SetStateAction<NoteTemplateDraft>>;
   onSave: () => void;
 }
+
+const TemplateTypeSwitcher: React.FC<{
+  value: 'note' | 'checklist';
+  onChange: (value: 'note' | 'checklist') => void;
+}> = React.memo(({ value, onChange }) => {
+  const trackRef = useRef<HTMLDivElement>(null);
+  const pillRef = useRef<HTMLDivElement>(null);
+
+  useAppleTabSpring(trackRef, pillRef, value, {
+    ...motionTokens.spring,
+    allowDeformation: true,
+    orientation: 'horizontal',
+  });
+
+  return (
+    <div
+      ref={trackRef}
+      role="tablist"
+      aria-label="Chọn loại mẫu"
+      className="liquid-glass-segmented-track touch-manipulation relative grid grid-cols-2 p-1 rounded-full select-none"
+    >
+      <span
+        ref={pillRef}
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-y-1 left-0 rounded-full z-0 liquid-lens-pill-active origin-center transform-gpu opacity-0 transition-opacity duration-micro ease-spring before:content-[''] before:absolute before:inset-x-2.5 before:top-0 before:h-px before:bg-gradient-to-r before:from-transparent before:via-white/85 before:to-transparent before:opacity-80 dark:before:via-white/35"
+      />
+      {(['note', 'checklist'] as const).map((typeOpt) => {
+        const active = value === typeOpt;
+        return (
+          <button
+            key={typeOpt}
+            role="tab"
+            aria-selected={active}
+            data-tab-id={typeOpt}
+            type="button"
+            onClick={() => onChange(typeOpt)}
+            className={`group touch-manipulation transform-gpu relative z-10 h-8 rounded-full inline-flex items-center justify-center gap-1.5 text-[12.5px] tracking-[-0.01em] active:scale-[0.98] active:duration-press transition-[color,background-color,transform] duration-hover ease-spring cursor-pointer ${
+              active
+                ? 'text-[#0071e3] dark:text-[#4da6ff] font-semibold'
+                : 'text-[#6e6e73] dark:text-[#a1a1a6] font-medium hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'
+            }`}
+          >
+            <span className="shrink-0 transition-transform duration-hover ease-spring group-hover:scale-[1.06] group-active:scale-95">
+              {typeOpt === 'note' ? <SFSquareAndPencil size={13} /> : <SFCheckmarkSquare size={13} />}
+            </span>
+            <span>{typeOpt === 'note' ? 'Ghi chú' : 'To-do'}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+});
 
 export const NoteTemplatesModal: React.FC<NoteTemplatesModalProps> = React.memo(
   ({ isOpen, onClose, draft, onChangeDraft, onSave }) => {
@@ -55,42 +108,10 @@ export const NoteTemplatesModal: React.FC<NoteTemplatesModalProps> = React.memo(
             <label className="block text-[12px] font-semibold tracking-[-0.01em] text-[#1d1d1f] dark:text-[#f5f5f7] px-0.5">
               Loại mẫu
             </label>
-            <div
-              role="tablist"
-              aria-label="Chọn loại mẫu"
-              className="relative grid grid-cols-2 p-1 rounded-full bg-black/[0.055] dark:bg-white/[0.08] border border-black/[0.05] dark:border-white/10 select-none"
-            >
-              <span
-                aria-hidden="true"
-                className={`pointer-events-none absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-full bg-white dark:bg-[#2c2c34] shadow-[0_1px_4px_rgba(0,0,0,0.12),0_0.5px_1px_rgba(0,0,0,0.06)] transition-transform duration-popover ease-spring ${
-                  draft.noteType === 'checklist' ? 'translate-x-full' : 'translate-x-0'
-                }`}
-              />
-              {(['note', 'checklist'] as const).map((typeOpt) => {
-                const active = draft.noteType === typeOpt;
-                return (
-                  <button
-                    key={typeOpt}
-                    role="tab"
-                    aria-selected={active}
-                    type="button"
-                    onClick={() => onChangeDraft((prev) => ({ ...prev, noteType: typeOpt }))}
-                    className={`relative z-10 h-8 rounded-full inline-flex items-center justify-center gap-1.5 text-[12.5px] font-medium tracking-[-0.01em] transition-colors duration-200 cursor-pointer ${
-                      active
-                        ? 'text-[#0071e3] dark:text-[#4da6ff] font-semibold'
-                        : 'text-[#6e6e73] dark:text-[#a1a1a6] hover:text-[#1d1d1f] dark:hover:text-white'
-                    }`}
-                  >
-                    {typeOpt === 'note' ? (
-                      <SFSquareAndPencil size={13} />
-                    ) : (
-                      <SFCheckmarkSquare size={13} />
-                    )}
-                    <span>{typeOpt === 'note' ? 'Ghi chú' : 'To-do'}</span>
-                  </button>
-                );
-              })}
-            </div>
+            <TemplateTypeSwitcher
+              value={draft.noteType}
+              onChange={(noteType) => onChangeDraft((prev) => ({ ...prev, noteType }))}
+            />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

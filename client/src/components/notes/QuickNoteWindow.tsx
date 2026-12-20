@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { cn, sanitizeUrl } from '@/lib/utils';
-import { motionTokens } from '@/lib/motion';
+import { motionTokens, useAppleTabSpring } from '@/lib/motion';
 import {
   SFDocument,
   SFPlus,
@@ -147,6 +147,103 @@ import {
   parseDocxFromDataUrl,
   parsePptxFromDataUrl,
 } from './quick-note/documentParsers';
+
+const QuickNoteModeSwitcher: React.FC<{
+  editorMode: 'text' | 'checklist';
+  isCompactWindow: boolean;
+  onSwitchMode: (mode: 'note' | 'checklist') => void;
+}> = React.memo(({ editorMode, isCompactWindow, onSwitchMode }) => {
+  const activeId = editorMode === 'checklist' ? 'checklist' : 'note';
+  const trackRef = useRef<HTMLDivElement>(null);
+  const pillRef = useRef<HTMLDivElement>(null);
+
+  useAppleTabSpring(trackRef, pillRef, activeId, {
+    ...motionTokens.spring,
+    allowDeformation: true,
+    orientation: 'horizontal',
+  });
+
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    let next: 'note' | 'checklist' | null = null;
+    if (event.key === 'ArrowRight' || event.key === 'ArrowDown' || event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
+      next = activeId === 'note' ? 'checklist' : 'note';
+    } else if (event.key === 'Home') {
+      next = 'note';
+    } else if (event.key === 'End') {
+      next = 'checklist';
+    }
+    if (!next) return;
+    event.preventDefault();
+    trackRef.current?.querySelector<HTMLButtonElement>(`[data-tab-id="${next}"]`)?.focus();
+    onSwitchMode(next);
+  };
+
+  const tabs = [
+    { id: 'note' as const, label: 'Ghi chú', title: 'Chế độ Ghi chú văn bản' },
+    { id: 'checklist' as const, label: 'To-do', title: 'Chế độ To-do việc cần làm' },
+  ];
+
+  return (
+    <div
+      ref={trackRef}
+      role="tablist"
+      aria-label="Chế độ ghi chú"
+      onKeyDown={handleKeyDown}
+      className={cn(
+        'liquid-glass-segmented-track touch-manipulation relative p-0.5 rounded-full grid grid-cols-2 items-center h-8 ml-1 shrink-0 select-none',
+        isCompactWindow ? 'w-[62px]' : 'w-[176px]'
+      )}
+    >
+      <div
+        ref={pillRef}
+        aria-hidden="true"
+        className="absolute inset-y-0.5 left-0 rounded-full pointer-events-none z-0 bg-[#0071e3] dark:bg-[#0a84ff] shadow-[0_2px_8px_rgba(0,113,227,0.32),0_0.5px_1px_rgba(0,0,0,0.08)] origin-center transform-gpu opacity-0 transition-opacity duration-micro ease-spring before:content-[''] before:absolute before:inset-x-2.5 before:top-0 before:h-px before:bg-gradient-to-r before:from-transparent before:via-white/55 before:to-transparent before:opacity-80"
+      />
+      {tabs.map((tab) => {
+        const isActive = tab.id === activeId;
+        return (
+          <button
+            key={tab.id}
+            type="button"
+            role="tab"
+            aria-selected={isActive}
+            tabIndex={isActive ? 0 : -1}
+            data-tab-id={tab.id}
+            onClick={() => onSwitchMode(tab.id)}
+            title={tab.title}
+            className={cn(
+              'group touch-manipulation transform-gpu relative z-10 w-full h-full flex items-center justify-center gap-1.5 rounded-full text-[12px] leading-none select-none cursor-pointer active:scale-[0.98] active:duration-press focus:outline-none focus-visible:ring-2 focus-visible:ring-macos-blue/50 transition-[color,background-color,transform] duration-hover ease-spring shrink-0 whitespace-nowrap px-1.5',
+              isActive
+                ? 'text-white font-semibold'
+                : 'text-[#6e6e73] dark:text-[#a1a1a6] font-medium hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'
+            )}
+          >
+            <span
+              aria-hidden="true"
+              className={cn(
+                'shrink-0 transition-[color,transform] duration-hover ease-spring group-hover:scale-[1.06] group-active:scale-95',
+                isActive ? 'text-white' : 'text-[#6e6e73] dark:text-[#a1a1a6] group-hover:text-[#1d1d1f] dark:group-hover:text-white'
+              )}
+            >
+              {tab.id === 'note' ? <SFSquareAndPencil size={13} /> : <SFCheckmarkSquare size={13} />}
+            </span>
+            {!isCompactWindow && (
+              <span className="inline-grid">
+                <span
+                  aria-hidden="true"
+                  className="col-start-1 row-start-1 invisible font-semibold select-none pointer-events-none"
+                >
+                  {tab.label}
+                </span>
+                <span className="col-start-1 row-start-1 leading-none text-center">{tab.label}</span>
+              </span>
+            )}
+          </button>
+        );
+      })}
+    </div>
+  );
+});
 
 export const QuickNoteWindow: React.FC = () => {
   const isOpen = useNoteStore((s) => s.isOpen);
@@ -4736,65 +4833,12 @@ export const QuickNoteWindow: React.FC = () => {
                 </span>
               </div>
 
-              {/* Apple macOS Fluid Mode Switcher Capsule (Hình 3) */}
-              {(() => {
-                const isChecklistActive = editorMode === 'checklist';
-                return (
-                  <div
-                    className={cn(
-                      "relative p-0.5 rounded-full bg-black/[0.05] dark:bg-white/[0.08] border border-black/[0.06] dark:border-white/12 shadow-2xs ml-1 shrink-0 select-none",
-                      isCompactWindow ? "w-[62px]" : "w-[176px]"
-                    )}
-                  >
-                    {/* Inner 2-column flex grid for 100% symmetric tabs */}
-                    <div className="relative grid grid-cols-2 w-full h-7 items-center overflow-hidden rounded-full">
-                      {/* Fluid Sliding Pill Indicator: Chiều rộng chính xác 50% của capsule, dịch chuyển 100% đối xứng hoàn hảo */}
-                      <div
-                        className="absolute inset-y-0 left-0 w-1/2 rounded-full bg-[#0071e3] shadow-[0_2px_8px_rgba(0,113,227,0.35)] transition-transform duration-300 ease-bounce-overshoot pointer-events-none will-change-transform"
-                        style={{
-                          transform: `translate3d(${isChecklistActive ? '100%' : '0%'}, 0, 0)`,
-                        }}
-                      />
-
-                      {/* Nút 1: Ghi chú */}
-                      <button
-                        type="button"
-                        onClick={() => handleSwitchNoteMode('note')}
-                        className={`relative z-10 w-full h-full flex items-center justify-center gap-1.5 rounded-full text-[12px] font-semibold transition-[transform,opacity,background-color,border-color,color] duration-200 cursor-pointer active:scale-95 shrink-0 whitespace-nowrap px-1.5 ${
-                          !isChecklistActive
-                            ? 'text-white font-bold'
-                            : 'text-[#76767b] hover:text-[#1d1d1f] dark:hover:text-white'
-                        }`}
-                        title="Chế độ Ghi chú văn bản"
-                      >
-                        <SFSquareAndPencil
-                          size={13}
-                          className={`shrink-0 transition-transform duration-200 ${!isChecklistActive ? 'text-white scale-105' : 'text-[#76767b] dark:text-[#a1a1a6]'}`}
-                        />
-                        {!isCompactWindow && <span className="leading-none text-center">Ghi chú</span>}
-                      </button>
-
-                      {/* Nút 2: To-do */}
-                      <button
-                        type="button"
-                        onClick={() => handleSwitchNoteMode('checklist')}
-                        className={`relative z-10 w-full h-full flex items-center justify-center gap-1.5 rounded-full text-[12px] font-semibold transition-[transform,opacity,background-color,border-color,color] duration-200 cursor-pointer active:scale-95 shrink-0 whitespace-nowrap px-1.5 ${
-                          isChecklistActive
-                            ? 'text-white font-bold'
-                            : 'text-[#76767b] hover:text-[#1d1d1f] dark:hover:text-white'
-                        }`}
-                        title="Chế độ To-do việc cần làm"
-                      >
-                        <SFCheckmarkSquare
-                          size={13}
-                          className={`shrink-0 transition-transform duration-200 ${isChecklistActive ? 'text-white scale-105' : 'text-[#76767b] dark:text-[#a1a1a6]'}`}
-                        />
-                        {!isCompactWindow && <span className="leading-none text-center">To-do</span>}
-                      </button>
-                    </div>
-                  </div>
-                );
-              })()}
+              {/* Apple macOS Fluid Mode Switcher Capsule — synced with project-wide useAppleTabSpring */}
+              <QuickNoteModeSwitcher
+                editorMode={editorMode}
+                isCompactWindow={isCompactWindow}
+                onSwitchMode={handleSwitchNoteMode}
+              />
 
               {/* Dedicated + Button to create a new note */}
               <button
