@@ -711,16 +711,8 @@ const callGeminiApi = async (
   if (signal?.aborted) {
     throw new DOMException('Aborted', 'AbortError');
   }
-  let preferredModel: string | null = null;
-  try {
-    const rawPreferred = localStorage.getItem('gemini_preferred_model');
-    if (rawPreferred && isStableFlashGeminiModel(rawPreferred)) {
-      preferredModel = rawPreferred;
-    }
-  } catch (_) {}
-
   const discoveredModels = await discoverBestFlashModels(apiKey);
-  const models = Array.from(new Set([preferredModel, ...discoveredModels]))
+  const models = Array.from(new Set(discoveredModels))
     .filter((m): m is string => typeof m === 'string' && isStableFlashGeminiModel(m))
     .slice(0, 3);
   const endpoints = getGeminiGenerateContentEndpoints(apiKey);
@@ -863,7 +855,7 @@ export const testGeminiApiKey = async (
         ? sortGeminiModelsNewestFirst(supported)
         : [...FALLBACK_STABLE_FLASH_MODELS];
 
-      const bestModel = sorted[0] || 'gemini-4-hydrogen';
+      const bestModel = sorted[0] || FALLBACK_STABLE_FLASH_MODELS[0];
       try {
         localStorage.setItem('gemini_preferred_model', bestModel);
       } catch (_) {}
@@ -899,7 +891,7 @@ export const testGeminiApiKey = async (
 
   // 2. Ping trực tiếp mô hình Gemini thế hệ mới qua header x-goog-api-key
   try {
-    const fallbackPingModel = FALLBACK_STABLE_FLASH_MODELS[0] || 'gemini-4-hydrogen';
+    const fallbackPingModel = FALLBACK_STABLE_FLASH_MODELS[0] || 'gemini-helium';
     const pingUrl = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(fallbackPingModel)}:generateContent`;
     const res = await fetch(pingUrl, {
       method: 'POST',

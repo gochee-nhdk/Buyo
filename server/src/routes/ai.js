@@ -78,8 +78,9 @@ const MAX_INTERACTIONS_CACHE_SIZE = 200;
 const INTERACTIONS_TTL_MS = 6 * 60 * 60 * 1000;
 
 const FALLBACK_STABLE_FLASH_MODELS = [
-  'gemini-4-hydrogen',
+  'gemini-helium',
   'gemini-3.5-flash-lite',
+  'gemini-4-hydrogen',
   'gemini-3.1-flash-lite',
 ];
 
@@ -94,6 +95,9 @@ const EXCLUDED_GEMINI_MODEL_TOKENS = [
   'embedding',
   'robotics',
   'computer-use',
+  'argon',
+  'neon',
+  'carbon',
 ];
 
 const verifyKeySchema = z.object({
@@ -161,46 +165,39 @@ function isStableFlashGeminiModel(name) {
   if (!SAFE_MODEL_NAME_RE.test(clean)) return false;
   const lower = clean.toLowerCase();
   if (!lower.startsWith('gemini-')) return false;
-  const verMatch = lower.match(/^gemini-(\d+(?:\.\d+)?)-/);
-  if (!verMatch || parseFloat(verMatch[1]) < 3.1) return false;
-  const isGen4Fast = /^gemini-4(?:\.\d+)?-(?:hydrogen|neon|carbon)(?:-|$)/.test(lower);
-  if (!isGen4Fast && !lower.includes('flash')) return false;
   for (const token of EXCLUDED_GEMINI_MODEL_TOKENS) {
     if (lower.includes(token)) return false;
   }
-  return true;
+  if (/^gemini-helium(?:-|$)/.test(lower)) return true;
+  if (/^gemini-(?:3\.5|3\.7)-flash(?:-|$)/.test(lower) && !lower.includes('lite')) return false;
+  const verMatch = lower.match(/^gemini-(\d+(?:\.\d+)?)-/);
+  if (!verMatch || parseFloat(verMatch[1]) < 3.1) return false;
+  const isGen4Fast = /^gemini-4(?:\.\d+)?-hydrogen(?:-|$)/.test(lower);
+  return isGen4Fast || lower.includes('flash');
 }
 
 function sortGeminiModelsNewestFirst(models) {
   const stable = Array.from(new Set((models || []).filter(isStableFlashGeminiModel)));
+  const getTierScore = (name) => {
+    const lower = (name || '').toLowerCase();
+    if (/^gemini-helium(?:-|$)/.test(lower)) return 90;
+    const match = lower.match(/^gemini-(\d+(?:\.\d+)?)-/);
+    const ver = match ? parseFloat(match[1]) : 0;
+    if (ver >= 5) return 100 + ver;
+    if (ver >= 3.5 && lower.includes('lite')) return 80 + ver;
+    if (ver >= 4) return 70 + ver;
+    return 50 + ver;
+  };
   return stable.sort((a, b) => {
-    const parseVer = (name) => {
-      const match = (name || '').match(/gemini-(\d+(?:\.\d+)?)/i);
-      return match ? parseFloat(match[1]) : 0;
-    };
-    const vA = parseVer(a);
-    const vB = parseVer(b);
-    if (vB !== vA) return vB - vA;
+    const scoreDiff = getTierScore(b) - getTierScore(a);
+    if (scoreDiff !== 0) return scoreDiff;
 
-    const getGen4Rank = (name) => {
-      const l = (name || '').toLowerCase();
-      if (l.includes('hydrogen')) return 0;
-      if (l.includes('neon')) return 1;
-      if (l.includes('carbon')) return 2;
-      return 3;
-    };
-    if (vA >= 4 && vB >= 4) {
-      const rA = getGen4Rank(a);
-      const rB = getGen4Rank(b);
-      if (rA !== rB) return rA - rB;
-    }
-
-    const aIsLite = (a || '').toLowerCase().includes('lite') ? 1 : 0;
-    const bIsLite = (b || '').toLowerCase().includes('lite') ? 1 : 0;
+    const aIsLite = (a || '').toLowerCase().includes('lite') ? 0 : 1;
+    const bIsLite = (b || '').toLowerCase().includes('lite') ? 0 : 1;
     if (aIsLite !== bIsLite) return aIsLite - bIsLite;
 
-    const aIsCanonical = /^gemini-\d+(?:\.\d+)?-(?:hydrogen|neon|carbon|flash(?:-lite)?)$/i.test(a) ? 0 : 1;
-    const bIsCanonical = /^gemini-\d+(?:\.\d+)?-(?:hydrogen|neon|carbon|flash(?:-lite)?)$/i.test(b) ? 0 : 1;
+    const aIsCanonical = /^gemini-(?:helium|\d+(?:\.\d+)?-(?:hydrogen|flash(?:-lite)?))$/i.test(a) ? 0 : 1;
+    const bIsCanonical = /^gemini-(?:helium|\d+(?:\.\d+)?-(?:hydrogen|flash(?:-lite)?))$/i.test(b) ? 0 : 1;
     if (aIsCanonical !== bIsCanonical) return aIsCanonical - bIsCanonical;
 
     return (a || '').localeCompare(b || '');
@@ -209,17 +206,27 @@ function sortGeminiModelsNewestFirst(models) {
 
 function buildGeminiGenerationConfig(model, options = {}) {
   const { temperature = 0.2, maxOutputTokens = 2048, responseMimeType, thinkingLevel = 'low' } = options;
-  const isGen4Or35 = /^gemini-(?:4|3\.5)/i.test(model || '');
-  const is25 = /^gemini-2\.5/i.test(model || '');
-  if (isGen4Or35) {
+  const lower = (model || '').toLowerCase();
+  const supportsThinkingLevel =
+    /^gemini-helium(?:-|$)/.test(lower) ||
+    /^gemini-(?:[4-9]|\d{2,}|3\.5)(?:\.\d+)?-/.test(lower);
+  const supportsMinimalThinking =
+    /^gemini-helium(?:-|$)/.test(lower) ||
+    /^gemini-3\.5-flash-lite(?:-|$)/.test(lower) ||
+    /^gemini-4(?:\.\d+)?-flash-lite(?:-|$)/.test(lower) ||
+    /^gemini-(?:[5-9]|\d{2,})(?:\.\d+)?-/.test(lower);
+  const is25 = /^gemini-2\.5/i.test(lower);
+  if (supportsThinkingLevel) {
     const effectiveTokens =
       maxOutputTokens && maxOutputTokens <= 16
         ? maxOutputTokens
         : Math.max(maxOutputTokens || 2048, 4096);
+    const effectiveThinkingLevel =
+      thinkingLevel === 'minimal' && !supportsMinimalThinking ? 'low' : thinkingLevel;
     return {
       maxOutputTokens: effectiveTokens,
       ...(responseMimeType ? { responseMimeType } : {}),
-      thinkingConfig: { thinkingLevel },
+      thinkingConfig: { thinkingLevel: effectiveThinkingLevel },
     };
   }
   return {
@@ -424,8 +431,9 @@ async function handleAiRoute(req, res, pathname) {
           message: redactSecrets(errJson.error?.message || `Xác thực Claude thất bại (Mã lỗi ${fetchRes.status})`),
         });
       } catch (_) {
-        return res.status(400).json({
+        return res.status(503).json({
           success: false,
+          status: 'network_error',
           provider: 'claude',
           message: 'Không thể kết nối tới máy chủ Anthropic.',
         });
@@ -479,8 +487,9 @@ async function handleAiRoute(req, res, pathname) {
           message: redactSecrets(errJson.error?.message || `Xác thực OpenAI thất bại (Mã lỗi ${fetchRes.status})`),
         });
       } catch (_) {
-        return res.status(400).json({
+        return res.status(503).json({
           success: false,
+          status: 'network_error',
           provider: 'openai',
           message: 'Không thể kết nối tới máy chủ OpenAI.',
         });
@@ -532,8 +541,9 @@ async function handleAiRoute(req, res, pathname) {
           message: redactSecrets(errJson.error?.message || `Xác thực DeepSeek thất bại (Mã lỗi ${fetchRes.status})`),
         });
       } catch (_) {
-        return res.status(400).json({
+        return res.status(503).json({
           success: false,
+          status: 'network_error',
           provider: 'deepseek',
           message: 'Không thể kết nối tới máy chủ DeepSeek.',
         });
@@ -612,7 +622,8 @@ async function handleAiRoute(req, res, pathname) {
       let lastErrMsg = '';
 
       for (const buildTarget of endpointsToTry) {
-        for (const pingModel of candidateModels.slice(0, 2)) {
+        for (const pingModel of candidateModels.slice(0, 3)) {
+          const modelStartedAt = Date.now();
           try {
             const target = buildTarget(pingModel);
             const fetchRes = await fetch(target.url, {
@@ -620,14 +631,14 @@ async function handleAiRoute(req, res, pathname) {
               headers: target.headers,
               body: JSON.stringify({
                 contents: [{ parts: [{ text: 'OK' }] }],
-                generationConfig: buildGeminiGenerationConfig(pingModel, { maxOutputTokens: 1 }),
+                generationConfig: buildGeminiGenerationConfig(pingModel, { maxOutputTokens: 1, thinkingLevel: 'minimal' }),
               }),
               signal: AbortSignal.timeout(9000),
             });
 
             if (fetchRes.ok) {
               setCachedWorkingModel(cleanKey, pingModel);
-              const latencyMs = Date.now() - startedAt;
+              const latencyMs = Math.max(1, Date.now() - modelStartedAt);
               return res.status(200).json({
                 success: true,
                 status: 'active',
@@ -644,13 +655,27 @@ async function handleAiRoute(req, res, pathname) {
               continue;
             }
 
+            if (fetchRes.status >= 500) {
+              sawNetworkError = true;
+              lastErrMsg = `Máy chủ Google AI tạm quá tải (HTTP ${fetchRes.status})`;
+              continue;
+            }
+
             const errJson = await fetchRes.json().catch(() => ({}));
+            const errStatus = String(errJson.error?.status || '');
             const errMsg = errJson.error?.message || `Mã lỗi ${fetchRes.status}`;
             lastErrMsg = errMsg;
+
+            if (errStatus === 'RESOURCE_EXHAUSTED' || /quota|rate.?limit|resource_exhausted/i.test(errMsg)) {
+              sawQuota = true;
+              continue;
+            }
 
             if (
               fetchRes.status === 401 ||
               fetchRes.status === 403 ||
+              errStatus === 'UNAUTHENTICATED' ||
+              errStatus === 'PERMISSION_DENIED' ||
               /API_KEY_INVALID|key not valid|PERMISSION_DENIED/i.test(errMsg)
             ) {
               sawInvalid = true;

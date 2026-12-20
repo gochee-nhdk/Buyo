@@ -220,21 +220,27 @@ async function runTests() {
     'H3.3: Vertex AQ. keys route to aiplatform.googleapis.com first with Gemini fallback'
   );
 
-  const gen4ProbeCfg = buildGeminiGenerationConfig('gemini-4-hydrogen', { maxOutputTokens: 1 });
+  const gen4ProbeCfg = buildGeminiGenerationConfig('gemini-4-hydrogen', { maxOutputTokens: 1, thinkingLevel: 'minimal' });
   assert(
     gen4ProbeCfg.maxOutputTokens === 1 &&
       (gen4ProbeCfg as any).thinkingConfig?.thinkingLevel === 'low',
-    'H3.4: Gemini 4 1-token probe includes thinkingConfig.thinkingLevel="low"'
+    'H3.4: gemini-4-hydrogen safely coerces thinkingLevel="minimal" to "low"'
+  );
+  const heliumProbeCfg = buildGeminiGenerationConfig('gemini-helium', { maxOutputTokens: 1, thinkingLevel: 'minimal' });
+  assert(
+    heliumProbeCfg.maxOutputTokens === 1 &&
+      (heliumProbeCfg as any).thinkingConfig?.thinkingLevel === 'minimal',
+    'H3.4b: gemini-helium preserves thinkingLevel="minimal" for lowest-cost probes'
   );
 
   const interPayload = buildGeminiInteractionsPayload({
-    model: 'gemini-4-hydrogen',
+    model: 'gemini-helium',
     input: 'Tóm tắt đơn PO',
     systemInstruction: 'Trợ lý thu mua',
     previousInteractionId: 'inter_prev_123',
   });
   assert(
-    interPayload.model === 'gemini-4-hydrogen' &&
+    interPayload.model === 'gemini-helium' &&
       interPayload.previous_interaction_id === 'inter_prev_123' &&
       interPayload.generation_config.thinking_level === 'low',
     'M2.1: buildGeminiInteractionsPayload constructs valid v1beta/interactions request body'
@@ -257,12 +263,12 @@ async function runTests() {
     const res = await probeKeyRealtime('AQ.TestVertexKeyLive999');
     assert(res.success && res.status === 'active', 'H3.5a: Vertex AQ. live probe succeeds');
     assert(
-      capturedUrl.startsWith('https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-4-hydrogen:generateContent'),
-      'H3.5b: Vertex AQ. probe hits aiplatform.googleapis.com with gemini-4-hydrogen first'
+      capturedUrl.endsWith('/publishers/google/models/gemini-helium:generateContent'),
+      'H3.5b: Vertex AQ. probe hits Vertex AI Express with gemini-helium first'
     );
     assert(
-      capturedBody?.generationConfig?.thinkingConfig?.thinkingLevel === 'low',
-      'H3.5c: apiKeyHealth probe sends Gemini 4 thinkingConfig via buildGeminiGenerationConfig'
+      capturedBody?.generationConfig?.thinkingConfig?.thinkingLevel === 'minimal',
+      'H3.5c: apiKeyHealth probe sends minimal thinkingConfig on gemini-helium'
     );
   } finally {
     globalThis.fetch = origFetch;

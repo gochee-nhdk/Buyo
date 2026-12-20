@@ -35,8 +35,8 @@ export interface FeatureCapabilitySummary {
 
 const PROBE_TIMEOUT_MS = 10_000;
 const MAX_CONCURRENT_PROBES = 3;
-const AUTO_SCAN_STALE_MS = 2 * 60 * 1000; // 2 min on visibility return
-const QUOTA_COOLDOWN_MS = 60 * 1000; // 60s before re-probing 429
+const AUTO_SCAN_STALE_MS = 60 * 1000; // 1 min stale window for realtime accuracy
+const QUOTA_COOLDOWN_MS = 45 * 1000; // 45s cooldown before re-probing 429
 
 const inFlightProbes = new Map<string, Promise<KeyProbeResult>>();
 
@@ -74,7 +74,7 @@ async function probeGeminiDirect(cleanKey: string): Promise<KeyProbeResult> {
           .filter((name: string) => isStableFlashGeminiModel(name));
 
         if (supported.length > 0) {
-          candidateModels = sortGeminiModelsNewestFirst(supported).slice(0, 2);
+          candidateModels = sortGeminiModelsNewestFirst(supported).slice(0, 3);
         }
       } else if (listRes.status === 429) {
         return {
@@ -112,6 +112,7 @@ async function probeGeminiDirect(cleanKey: string): Promise<KeyProbeResult> {
 
   for (const buildUrl of endpoints) {
     for (const model of candidateModels) {
+      const modelStartedAt = Date.now();
       try {
         const res = await fetchWithTimeout(buildUrl(model), {
           method: 'POST',
@@ -121,12 +122,12 @@ async function probeGeminiDirect(cleanKey: string): Promise<KeyProbeResult> {
           },
           body: JSON.stringify({
             contents: [{ parts: [{ text: 'OK' }] }],
-            generationConfig: buildGeminiGenerationConfig(model, { maxOutputTokens: 1 }),
+            generationConfig: buildGeminiGenerationConfig(model, { maxOutputTokens: 1, thinkingLevel: 'minimal' }),
           }),
         });
 
         if (res.ok) {
-          const latencyMs = Date.now() - startedAt;
+          const latencyMs = Math.max(1, Date.now() - modelStartedAt);
           try {
             localStorage.setItem('gemini_preferred_model', model);
           } catch (_) {}
@@ -146,13 +147,27 @@ async function probeGeminiDirect(cleanKey: string): Promise<KeyProbeResult> {
           continue;
         }
 
+        if (res.status >= 500) {
+          sawNetwork = true;
+          lastErrMsg = `Máy chủ Google AI tạm quá tải (HTTP ${res.status})`;
+          continue;
+        }
+
         const errData = await res.json().catch(() => ({}));
+        const errStatus = String(errData.error?.status || '');
         const errMsg = String(errData.error?.message || `HTTP ${res.status}`);
         lastErrMsg = errMsg;
+
+        if (errStatus === 'RESOURCE_EXHAUSTED' || /quota|rate.?limit|resource_exhausted/i.test(errMsg)) {
+          sawQuota = true;
+          continue;
+        }
 
         if (
           res.status === 401 ||
           res.status === 403 ||
+          errStatus === 'UNAUTHENTICATED' ||
+          errStatus === 'PERMISSION_DENIED' ||
           /API_KEY_INVALID|key not valid|PERMISSION_DENIED/i.test(errMsg)
         ) {
           sawInvalid = true;

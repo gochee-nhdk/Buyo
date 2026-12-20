@@ -1,6 +1,7 @@
 /**
  * Centralized Gemini Model Registry & Generation Config Builder (Client)
- * Supports Gemini 4 (Hydrogen/Neon/Carbon), Gemini 3.5 Flash-Lite, and legacy 2.5/2.0 models.
+ * Auto-selects the newest & most cost-efficient stable Gemini models
+ * (gemini-helium, gemini-3.5-flash-lite, gemini-4-hydrogen, gemini-3.1-flash-lite, and future 5.x+).
  */
 
 export const EXCLUDED_GEMINI_MODEL_TOKENS = [
@@ -14,11 +15,15 @@ export const EXCLUDED_GEMINI_MODEL_TOKENS = [
   'embedding',
   'robotics',
   'computer-use',
+  'argon',
+  'neon',
+  'carbon',
 ];
 
 export const FALLBACK_STABLE_FLASH_MODELS = [
-  'gemini-4-hydrogen',
+  'gemini-helium',
   'gemini-3.5-flash-lite',
+  'gemini-4-hydrogen',
   'gemini-3.1-flash-lite',
 ];
 
@@ -28,50 +33,41 @@ export const isStableFlashGeminiModel = (name: string): boolean => {
   if (!/^[a-zA-Z0-9._-]{1,120}$/.test(clean)) return false;
   const lower = clean.toLowerCase();
   if (!lower.startsWith('gemini-')) return false;
+  if (EXCLUDED_GEMINI_MODEL_TOKENS.some((token) => lower.includes(token))) return false;
+  if (/^gemini-helium(?:-|$)/.test(lower)) return true;
+  // Exclude deprecated non-lite 3.5 / 3.7 flash (superseded by gemini-helium & 3.5-flash-lite)
+  if (/^gemini-(?:3\.5|3\.7)-flash(?:-|$)/.test(lower) && !lower.includes('lite')) return false;
   const verMatch = lower.match(/^gemini-(\d+(?:\.\d+)?)-/);
   if (!verMatch || parseFloat(verMatch[1]) < 3.1) return false;
-  const isGen4Fast = /^gemini-4(?:\.\d+)?-(?:hydrogen|neon|carbon)(?:-|$)/.test(lower);
-  if (!isGen4Fast && !lower.includes('flash')) return false;
-  return !EXCLUDED_GEMINI_MODEL_TOKENS.some((token) => lower.includes(token));
+  const isGen4Fast = /^gemini-4(?:\.\d+)?-hydrogen(?:-|$)/.test(lower);
+  return isGen4Fast || lower.includes('flash');
 };
 
 export const sortGeminiModelsNewestFirst = (models: string[]): string[] => {
   const stable = Array.from(new Set((models || []).filter(isStableFlashGeminiModel)));
+  const getTierScore = (name: string): number => {
+    const lower = name.toLowerCase();
+    if (/^gemini-helium(?:-|$)/.test(lower)) return 90;
+    const match = lower.match(/^gemini-(\d+(?:\.\d+)?)-/);
+    const ver = match ? parseFloat(match[1]) : 0;
+    if (ver >= 5) return 100 + ver;
+    if (ver >= 3.5 && lower.includes('lite')) return 80 + ver;
+    if (ver >= 4) return 70 + ver;
+    return 50 + ver;
+  };
+
   return stable.sort((a, b) => {
-    const extractVersion = (name: string): number => {
-      const match = name.match(/gemini-(\d+(?:\.\d+)?)/i) || name.match(/(\d+(?:\.\d+)?)/);
-      return match ? parseFloat(match[1]) : 0;
-    };
-    const verA = extractVersion(a);
-    const verB = extractVersion(b);
-    if (verB !== verA) {
-      return verB - verA;
-    }
+    const scoreDiff = getTierScore(b) - getTierScore(a);
+    if (scoreDiff !== 0) return scoreDiff;
 
-    const getGen4Rank = (name: string): number => {
-      const l = name.toLowerCase();
-      if (l.includes('hydrogen')) return 0;
-      if (l.includes('neon')) return 1;
-      if (l.includes('carbon')) return 2;
-      return 3;
-    };
-    if (verA >= 4 && verB >= 4) {
-      const rA = getGen4Rank(a);
-      const rB = getGen4Rank(b);
-      if (rA !== rB) return rA - rB;
-    }
+    // Prefer cost-efficient lite variants within the same tier
+    const aIsLite = a.toLowerCase().includes('lite') ? 0 : 1;
+    const bIsLite = b.toLowerCase().includes('lite') ? 0 : 1;
+    if (aIsLite !== bIsLite) return aIsLite - bIsLite;
 
-    const aIsLite = a.toLowerCase().includes('lite') ? 1 : 0;
-    const bIsLite = b.toLowerCase().includes('lite') ? 1 : 0;
-    if (aIsLite !== bIsLite) {
-      return aIsLite - bIsLite;
-    }
-
-    const aIsCanonical = /^gemini-\d+(?:\.\d+)?-(?:hydrogen|neon|carbon|flash(?:-lite)?)$/i.test(a) ? 0 : 1;
-    const bIsCanonical = /^gemini-\d+(?:\.\d+)?-(?:hydrogen|neon|carbon|flash(?:-lite)?)$/i.test(b) ? 0 : 1;
-    if (aIsCanonical !== bIsCanonical) {
-      return aIsCanonical - bIsCanonical;
-    }
+    const aIsCanonical = /^gemini-(?:helium|\d+(?:\.\d+)?-(?:hydrogen|flash(?:-lite)?))$/i.test(a) ? 0 : 1;
+    const bIsCanonical = /^gemini-(?:helium|\d+(?:\.\d+)?-(?:hydrogen|flash(?:-lite)?))$/i.test(b) ? 0 : 1;
+    if (aIsCanonical !== bIsCanonical) return aIsCanonical - bIsCanonical;
 
     return a.localeCompare(b);
   });
@@ -94,20 +90,30 @@ export const buildGeminiGenerationConfig = (
     responseSchema,
     thinkingLevel = 'low',
   } = options;
-  const isGen4Or35 = /^gemini-(?:4|3\.5)/i.test(model || '');
-  const is25 = /^gemini-2\.5/i.test(model || '');
+  const lower = (model || '').toLowerCase();
+  const supportsThinkingLevel =
+    /^gemini-helium(?:-|$)/.test(lower) ||
+    /^gemini-(?:[4-9]|\d{2,}|3\.5)(?:\.\d+)?-/.test(lower);
+  const supportsMinimalThinking =
+    /^gemini-helium(?:-|$)/.test(lower) ||
+    /^gemini-3\.5-flash-lite(?:-|$)/.test(lower) ||
+    /^gemini-4(?:\.\d+)?-flash-lite(?:-|$)/.test(lower) ||
+    /^gemini-(?:[5-9]|\d{2,})(?:\.\d+)?-/.test(lower);
+  const is25 = /^gemini-2\.5/i.test(lower);
 
-  if (isGen4Or35) {
+  if (supportsThinkingLevel) {
     const effectiveTokens =
       maxOutputTokens && maxOutputTokens <= 16
         ? maxOutputTokens
         : Math.max(maxOutputTokens || 2048, 4096);
+    const effectiveThinkingLevel =
+      thinkingLevel === 'minimal' && !supportsMinimalThinking ? 'low' : thinkingLevel;
     return {
       ...(typeof options.temperature === 'number' ? { temperature: options.temperature } : {}),
       maxOutputTokens: effectiveTokens,
       ...(responseMimeType ? { responseMimeType } : {}),
       ...(responseSchema ? { responseSchema } : {}),
-      thinkingConfig: { thinkingLevel },
+      thinkingConfig: { thinkingLevel: effectiveThinkingLevel },
     };
   }
 

@@ -82,15 +82,20 @@ export const AiKeysTab: React.FC = React.memo(() => {
     // Sync immediately on mount in case initVault() resolved between initial render and effect commit
     syncFromStorage();
 
+    // Trigger realtime probe on tab open if any active key status is stale (>60s) or unchecked
+    if (getGeminiKeysPool().some((k) => k.isActive)) {
+      probeAllKeysRealtime({ onlyActive: true, onlyStale: true }).catch(() => {});
+    }
+
     // Tick relative timestamps every 15s
     const clockTimer = window.setInterval(() => setNowTick(Date.now()), 15_000);
 
-    // Auto-rescan every 5 minutes while API Keys tab is mounted
+    // Auto-rescan every 2 minutes while API Keys tab is mounted
     const rescanTimer = window.setInterval(() => {
       if (document.visibilityState === 'visible' && getGeminiKeysPool().length > 0) {
         probeAllKeysRealtime({ onlyActive: true }).catch(() => {});
       }
-    }, 5 * 60 * 1000);
+    }, 2 * 60 * 1000);
 
     return () => {
       window.removeEventListener(API_KEY_HEALTH_EVENT, syncFromStorage);
@@ -156,8 +161,12 @@ export const AiKeysTab: React.FC = React.memo(() => {
   };
 
   const handleToggleActiveGeminiKey = (id: string, currentActive: boolean) => {
-    updateGeminiKey(id, { isActive: !currentActive });
+    const nextActive = !currentActive;
+    updateGeminiKey(id, { isActive: nextActive });
     setGeminiKeys(getGeminiKeysPool());
+    if (nextActive) {
+      probePoolItemRealtime(id).catch(() => {});
+    }
   };
 
   const handleTestSingleGeminiKey = async (item: GeminiKeyItem) => {

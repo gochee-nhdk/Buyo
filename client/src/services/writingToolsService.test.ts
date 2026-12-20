@@ -266,12 +266,21 @@ Gửi báo cáo tồn kho cho nhà cung cấp.`;
     'gemini-1.5-flash',
     'gemini-3.1-flash-lite',
     'gemini-3.5-flash-lite',
+    'gemini-3.5-flash',
     'gemini-4-hydrogen',
+    'gemini-4-neon',
+    'gemini-4-carbon',
+    'gemini-helium',
   ];
 
+  assert(isStableFlashGeminiModel('gemini-helium'), 'Accepts newest token-efficient gemini-helium');
   assert(isStableFlashGeminiModel('gemini-4-hydrogen'), 'Accepts gemini-4-hydrogen');
   assert(isStableFlashGeminiModel('gemini-3.5-flash-lite'), 'Accepts gemini-3.5-flash-lite');
   assert(isStableFlashGeminiModel('gemini-3.1-flash-lite'), 'Accepts gemini-3.1-flash-lite');
+  assert(isStableFlashGeminiModel('gemini-5-flash-lite'), 'Auto-accepts future gemini-5-flash-lite');
+  assert(!isStableFlashGeminiModel('gemini-4-neon'), 'Excludes expensive paid-tier gemini-4-neon');
+  assert(!isStableFlashGeminiModel('gemini-4-carbon'), 'Excludes expensive frontier gemini-4-carbon');
+  assert(!isStableFlashGeminiModel('gemini-3.5-flash'), 'Excludes deprecated non-lite gemini-3.5-flash');
   assert(!isStableFlashGeminiModel('gemini-2.5-flash'), 'Excludes deprecated gemini-2.5-flash');
   assert(!isStableFlashGeminiModel('gemini-2.0-flash'), 'Excludes deprecated gemini-2.0-flash');
   assert(!isStableFlashGeminiModel('gemini-1.5-flash'), 'Excludes deprecated gemini-1.5-flash');
@@ -290,11 +299,17 @@ Gửi báo cáo tồn kho cho nhà cung cấp.`;
   assert(
     JSON.stringify(sortedStable) ===
       JSON.stringify([
-        'gemini-4-hydrogen',
+        'gemini-helium',
         'gemini-3.5-flash-lite',
+        'gemini-4-hydrogen',
         'gemini-3.1-flash-lite',
       ]),
-    `sortGeminiModelsNewestFirst filters & orders stable Flash models correctly: ${JSON.stringify(sortedStable)}`
+    `sortGeminiModelsNewestFirst filters & orders newest cost-efficient models correctly: ${JSON.stringify(sortedStable)}`
+  );
+  const futureSorted = sortGeminiModelsNewestFirst(['gemini-helium', 'gemini-3.5-flash-lite', 'gemini-5-flash-lite']);
+  assert(
+    futureSorted[0] === 'gemini-5-flash-lite',
+    `Auto-upgrades to future 5.x flash-lite first: ${JSON.stringify(futureSorted)}`
   );
 
   // Test 9: Extracting non-thought parts from Gemini candidates

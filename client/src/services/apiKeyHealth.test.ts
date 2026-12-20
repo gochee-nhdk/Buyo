@@ -77,6 +77,44 @@ try {
   assert.strictEqual(r4.status, 'network_error', 'Network failure must report network_error, not invalid');
   console.log('[PASS] 4. Network failure accurately reported as network_error');
 
+  // 4b. Upstream 503 temporary outage -> network_error (NOT false invalid!)
+  globalThis.fetch = (async () =>
+    new Response(JSON.stringify({ error: { message: 'Service Unavailable' } }), { status: 503 })) as any;
+
+  const r4b = await probeKeyRealtime('AIzaSyTEST_503_OUTAGE_KEY_1234567890');
+  assert.strictEqual(r4b.status, 'network_error', 'HTTP 503 must report network_error, never invalid');
+  console.log('[PASS] 4b. Upstream 503 outage accurately reported as network_error (no false invalid)');
+
+  // 4c. Auto-selects gemini-helium over older models when ListModels returns multiple & uses minimal thinking
+  let capturedBody4c: any = null;
+  globalThis.fetch = (async (url: any, init?: any) => {
+    if (String(url).endsWith('/models')) {
+      return new Response(
+        JSON.stringify({
+          models: [
+            { name: 'models/gemini-3.1-flash-lite', supportedGenerationMethods: ['generateContent'] },
+            { name: 'models/gemini-4-hydrogen', supportedGenerationMethods: ['generateContent'] },
+            { name: 'models/gemini-3.5-flash-lite', supportedGenerationMethods: ['generateContent'] },
+            { name: 'models/gemini-helium', supportedGenerationMethods: ['generateContent'] },
+          ],
+        }),
+        { status: 200 }
+      );
+    }
+    capturedBody4c = init?.body ? JSON.parse(init.body) : null;
+    return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: 'OK' }] } }] }), { status: 200 });
+  }) as any;
+
+  const r4c = await probeKeyRealtime('AIzaSyTEST_HELIUM_KEY_12345678901234');
+  assert.strictEqual(r4c.status, 'active');
+  assert.strictEqual(r4c.model, 'gemini-helium', 'Must auto-select newest token-efficient gemini-helium');
+  assert.strictEqual(
+    capturedBody4c?.generationConfig?.thinkingConfig?.thinkingLevel,
+    'minimal',
+    'Probe must use thinkingLevel="minimal" on gemini-helium for fastest lowest-cost verification'
+  );
+  console.log('[PASS] 4c. Auto-selected gemini-helium with minimal thinkingLevel on realtime probe');
+
   // 5. Feature capabilities mapping
   const capGemini = getFeatureCapabilities([
     { id: '1', name: 'K1', key: 'AIzaSy123456789012345678901234567890', provider: 'gemini', isActive: true, status: 'active' },
