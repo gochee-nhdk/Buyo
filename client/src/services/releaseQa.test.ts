@@ -122,7 +122,7 @@ async function runTests() {
   );
 
   // 6. Apple HIG Excel Standard: Embedded Logo OOXML + ECMA-376 compliance + Import Roundtrip
-  const logoPath = path.resolve(process.cwd(), 'public', 'apple-touch-icon.png');
+  const logoPath = path.resolve(process.cwd(), 'public', 'logo.png');
   const logoBytes = new Uint8Array(fs.readFileSync(logoPath));
   const samplePortalUrl = ['https:', '', 'portal.farmersmarket.local', 'dispatcher'].join('/');
   const wb = XLSX.utils.book_new();
