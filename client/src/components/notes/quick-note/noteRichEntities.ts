@@ -291,6 +291,30 @@ export const formatPhoneDisplay = (digits: string): string => {
 };
 
 /**
+ * Checks whether a phone string is eligible for a Zalo button.
+ * Excludes VN landlines (02x...), hotlines (1800/1900), and short service codes.
+ * Only VN mobile prefixes (03x, 05x, 07x, 08x, 09x / +84 3/5/7/8/9) and valid
+ * international mobile numbers are eligible.
+ */
+export const normalizePhoneKey = (phone: string): string => {
+  const cleaned = (phone || '').replace(/[^\d+]/g, '');
+  if (cleaned.startsWith('+84')) return `0${cleaned.slice(3)}`;
+  if (cleaned.startsWith('0084')) return `0${cleaned.slice(4)}`;
+  if (cleaned.startsWith('84') && cleaned.length === 11) return `0${cleaned.slice(2)}`;
+  return cleaned;
+};
+
+export const isZaloEligiblePhone = (phone: string): boolean => {
+  const normalized = normalizePhoneKey(phone);
+  if (!normalized) return false;
+  if (/^(?:1800|1900)\d*/.test(normalized)) return false;
+  if (/^02\d{8,9}$/.test(normalized)) return false;
+  if (/^0[35789]\d{8}$/.test(normalized)) return true;
+  if (/^\+(?!84)\d{8,14}$/.test(normalized)) return true;
+  return false;
+};
+
+/**
  * Finds all non-overlapping Email, URL, and Phone matches in a plain text string.
  * Designed for safe inline DOM linkification with zero false positives on prices, dates, or bank numbers.
  */

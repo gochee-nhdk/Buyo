@@ -515,24 +515,39 @@ const sanitizeMediaUrl = (url: string): string => {
 
 export const getAppleDocSvg = (ext: string): string => {
   const e = ext.toLowerCase();
+  let top = '#6e7b8b';
+  let bottom = '#4f5a67';
+  let badge = (e.replace(/[^a-z0-9]/gi, '').slice(0, 4) || 'FILE').toUpperCase();
+  let badgeSize = badge.length >= 4 ? '7.8' : '9';
+
   if (e === 'pdf') {
-    return `<svg width="26" height="32" viewBox="0 0 28 34" fill="none" style="flex-shrink:0;filter:drop-shadow(0 2px 4px rgba(224,62,45,0.25));"><path d="M4 2C2.89543 2 2 2.89543 2 4V30C2 31.1046 2.89543 32 4 32H24C25.1046 32 26 31.1046 26 30V10L18 2H4Z" fill="#ff4d4f"/><path d="M18 2V8C18 9.10457 18.8954 10 20 10H26L18 2Z" fill="#d9363e" opacity="0.85"/><rect x="5" y="16" width="18" height="9" rx="2.5" fill="white"/><text x="14" y="23" font-size="7.5" font-weight="900" font-family="system-ui,-apple-system,sans-serif" fill="#d9363e" text-anchor="middle">PDF</text></svg>`;
+    top = '#ff5a5f';
+    bottom = '#d93025';
+    badge = 'PDF';
+    badgeSize = '9.2';
+  } else if (['doc', 'docx'].includes(e)) {
+    top = '#3b82f6';
+    bottom = '#1d4ed8';
+    badge = 'W';
+    badgeSize = '15.5';
+  } else if (['xls', 'xlsx', 'csv'].includes(e)) {
+    top = '#2fb36d';
+    bottom = '#1a7f47';
+    badge = 'X';
+    badgeSize = '15.5';
+  } else if (['ppt', 'pptx'].includes(e)) {
+    top = '#f97316';
+    bottom = '#c2410c';
+    badge = 'P';
+    badgeSize = '15.5';
+  } else if (['zip', 'rar', '7z', 'tar', 'gz'].includes(e)) {
+    top = '#a855f7';
+    bottom = '#6d28d9';
+    badge = 'ZIP';
+    badgeSize = '9';
   }
-  if (['doc', 'docx'].includes(e)) {
-    return `<svg width="26" height="32" viewBox="0 0 28 34" fill="none" style="flex-shrink:0;filter:drop-shadow(0 2px 4px rgba(43,87,154,0.25));"><path d="M4 2C2.89543 2 2 2.89543 2 4V30C2 31.1046 2.89543 32 4 32H24C25.1046 32 26 31.1046 26 30V10L18 2H4Z" fill="#2b579a"/><path d="M18 2V8C18 9.10457 18.8954 10 20 10H26L18 2Z" fill="#1e3e6e" opacity="0.85"/><rect x="5" y="16" width="18" height="9" rx="2.5" fill="white"/><text x="14" y="23" font-size="7" font-weight="900" font-family="system-ui,-apple-system,sans-serif" fill="#2b579a" text-anchor="middle">DOC</text></svg>`;
-  }
-  if (['xls', 'xlsx', 'csv'].includes(e)) {
-    return `<svg width="26" height="32" viewBox="0 0 28 34" fill="none" style="flex-shrink:0;filter:drop-shadow(0 2px 4px rgba(33,115,70,0.25));"><path d="M4 2C2.89543 2 2 2.89543 2 4V30C2 31.1046 2.89543 32 4 32H24C25.1046 32 26 31.1046 26 30V10L18 2H4Z" fill="#217346"/><path d="M18 2V8C18 9.10457 18.8954 10 20 10H26L18 2Z" fill="#165130" opacity="0.85"/><rect x="5" y="16" width="18" height="9" rx="2.5" fill="white"/><text x="14" y="23" font-size="7" font-weight="900" font-family="system-ui,-apple-system,sans-serif" fill="#217346" text-anchor="middle">XLS</text></svg>`;
-  }
-  if (['ppt', 'pptx'].includes(e)) {
-    return `<svg width="26" height="32" viewBox="0 0 28 34" fill="none" style="flex-shrink:0;filter:drop-shadow(0 2px 4px rgba(210,71,38,0.25));"><path d="M4 2C2.89543 2 2 2.89543 2 4V30C2 31.1046 2.89543 32 4 32H24C25.1046 32 26 31.1046 26 30V10L18 2H4Z" fill="#d24726"/><path d="M18 2V8C18 9.10457 18.8954 10 20 10H26L18 2Z" fill="#993219" opacity="0.85"/><rect x="5" y="16" width="18" height="9" rx="2.5" fill="white"/><text x="14" y="23" font-size="7" font-weight="900" font-family="system-ui,-apple-system,sans-serif" fill="#d24726" text-anchor="middle">PPT</text></svg>`;
-  }
-  if (['zip', 'rar', '7z', 'tar', 'gz'].includes(e)) {
-    return `<svg width="26" height="32" viewBox="0 0 28 34" fill="none" style="flex-shrink:0;filter:drop-shadow(0 2px 4px rgba(128,90,213,0.25));"><path d="M4 2C2.89543 2 2 2.89543 2 4V30C2 31.1046 2.89543 32 4 32H24C25.1046 32 26 31.1046 26 30V10L18 2H4Z" fill="#805ad5"/><path d="M18 2V8C18 9.10457 18.8954 10 20 10H26L18 2Z" fill="#5e3ca8" opacity="0.85"/><rect x="5" y="16" width="18" height="9" rx="2.5" fill="white"/><text x="14" y="23" font-size="7" font-weight="900" font-family="system-ui,-apple-system,sans-serif" fill="#805ad5" text-anchor="middle">ZIP</text></svg>`;
-  }
-  const safeExt = e.replace(/[^a-z0-9]/gi, '').slice(0, 4);
-  const label = (safeExt || 'FILE').toUpperCase();
-  return `<svg width="26" height="32" viewBox="0 0 28 34" fill="none" style="flex-shrink:0;filter:drop-shadow(0 2px 4px rgba(113,128,150,0.25));"><path d="M4 2C2.89543 2 2 2.89543 2 4V30C2 31.1046 2.89543 32 4 32H24C25.1046 32 26 31.1046 26 30V10L18 2H4Z" fill="#718096"/><path d="M18 2V8C18 9.10457 18.8954 10 20 10H26L18 2Z" fill="#4a5568" opacity="0.85"/><rect x="5" y="16" width="18" height="9" rx="2.5" fill="white"/><text x="14" y="23" font-size="6.5" font-weight="900" font-family="system-ui,-apple-system,sans-serif" fill="#718096" text-anchor="middle">${label}</text></svg>`;
+
+  return `<svg width="36" height="36" viewBox="0 0 36 36" fill="none" style="flex-shrink:0;display:block;"><defs><linearGradient id="buyo-doc-${badge}" x1="0" y1="0" x2="36" y2="36" gradientUnits="userSpaceOnUse"><stop stop-color="${top}"/><stop offset="1" stop-color="${bottom}"/></linearGradient></defs><rect width="36" height="36" rx="10" fill="url(#buyo-doc-${badge})"/><rect x="0.5" y="0.5" width="35" height="35" rx="9.5" stroke="white" stroke-opacity="0.22"/><text x="18" y="${badge.length === 1 ? '23.5' : '21.2'}" font-size="${badgeSize}" font-weight="700" letter-spacing="-0.02em" font-family="-apple-system,BlinkMacSystemFont,'SF Pro Display',system-ui,sans-serif" fill="white" text-anchor="middle">${badge}</text></svg>`;
 };
 
 export const generateInlineImageHtml = (dataUrl: string, name: string): string => {
@@ -550,21 +565,23 @@ export const generateFileCardHtml = (fileIdOrUrl: string, fileName: string, ext:
   const safeIdOrUrl = escapeHtmlAttr(isAttachmentId ? fileIdOrUrl : sanitizeMediaUrl(fileIdOrUrl));
   const safeName = escapeHtmlAttr(fileName || 'Tệp đính kèm');
   const safeExt = escapeHtmlAttr((ext || '').replace(/[^a-z0-9._-]/gi, ''));
+  const extUpper = safeExt ? safeExt.toUpperCase() : 'FILE';
   const safeSize = escapeHtmlAttr(sizeStr || '');
+  const metaText = safeSize ? `${extUpper} • ${safeSize}` : extUpper;
   const fileIdAttr = isAttachmentId ? `data-file-id="${safeIdOrUrl}"` : '';
   const fileUrlAttr = !isAttachmentId ? `data-file-url="${safeIdOrUrl}"` : '';
   const downloadHref = isAttachmentId ? '#' : safeIdOrUrl;
 
-  return `<p><span class="apple-file-attachment" contenteditable="false" data-media-type="file" ${fileIdAttr} ${fileUrlAttr} data-file-name="${safeName}" data-file-ext="${safeExt}" data-file-size="${safeSize}" style="display: inline-flex; align-items: center; gap: 10px; padding: 7px 12px; margin: 6px 0; border-radius: 16px; background: rgba(0,0,0,0.04); border: 1px solid rgba(0,0,0,0.08); font-size: 13px; font-weight: 500; text-decoration: none; user-select: none; box-shadow: 0 2px 6px rgba(0,0,0,0.03); vertical-align: middle; max-width: 100%;">
+  return `<p><span class="apple-file-attachment" contenteditable="false" data-media-type="file" ${fileIdAttr} ${fileUrlAttr} data-file-name="${safeName}" data-file-ext="${safeExt}" data-file-size="${safeSize}">
     ${docSvg}
-    <span style="display: flex; flex-direction: column; min-width: 0; max-width: 220px; line-height: 1.25;">
-      <span class="apple-file-attachment-title" style="font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px;" title="${safeName}">${safeName}</span>
-      <span class="apple-file-attachment-size" style="font-size: 10.5px; font-family: ui-monospace, SFMono-Regular, monospace; margin-top: 1px;">${safeSize}</span>
+    <span class="apple-file-attachment-meta">
+      <span class="apple-file-attachment-title" title="${safeName}">${safeName}</span>
+      <span class="apple-file-attachment-size">${metaText}</span>
     </span>
-    <span style="display: inline-flex; align-items: center; gap: 4px; margin-left: 6px;">
-      <button type="button" class="apple-file-preview-btn" style="display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 50%; background: rgba(0,0,0,0.04); color: #48484a; border: 1px solid rgba(0,0,0,0.08); cursor: pointer; padding: 0; outline: none; transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.18s ease, color 0.18s ease; box-shadow: 0 1px 2px rgba(0,0,0,0.02);" title="Xem trước tệp (Quick Look)"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1 8s3-5 7-5 7 5 7 5-3 5-7 5-7-5-7-5z"/><circle cx="8" cy="8" r="2.5"/></svg></button>
-      <a href="${downloadHref}" download="${safeName}" class="apple-file-download-btn" style="display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 50%; background: rgba(0,0,0,0.04); color: #48484a; border: 1px solid rgba(0,0,0,0.08); text-decoration: none; cursor: pointer; padding: 0; outline: none; transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.18s ease, color 0.18s ease; box-shadow: 0 1px 2px rgba(0,0,0,0.02);" title="Tải xuống tệp ${safeName}"><svg width="11" height="11" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 2v8M3.5 7L7 10.5 10.5 7M2 12h10"/></svg></a>
-      <button type="button" class="apple-file-delete-btn" style="display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 50%; background: rgba(0,0,0,0.04); color: #48484a; border: 1px solid rgba(0,0,0,0.08); cursor: pointer; padding: 0; outline: none; transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.18s ease, color 0.18s ease; box-shadow: 0 1px 2px rgba(0,0,0,0.02);" title="Xóa tệp đính kèm"><svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4h12M5.333 4V2.667a1.333 1.333 0 0 1 1.334-1.334h2.666a1.333 1.333 0 0 1 1.334 1.334V4m2 0v9.333a1.333 1.333 0 0 1-1.334 1.334H4.667a1.333 1.333 0 0 1-1.334-1.334V4"/><line x1="6.5" y1="7" x2="6.5" y2="12"/><line x1="9.5" y1="7" x2="9.5" y2="12"/></svg></button>
+    <span class="apple-file-attachment-actions">
+      <button type="button" class="apple-file-preview-btn" title="Xem trước tệp (Quick Look)" aria-label="Xem trước ${safeName}"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M1.2 8s2.7-4.8 6.8-4.8S14.8 8 14.8 8s-2.7 4.8-6.8 4.8S1.2 8 1.2 8z"/><circle cx="8" cy="8" r="2.2"/></svg></button>
+      <a href="${downloadHref}" download="${safeName}" class="apple-file-download-btn" title="Tải xuống tệp ${safeName}" aria-label="Tải xuống ${safeName}"><svg width="12.5" height="12.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5v8M4.5 7.5L8 11l3.5-3.5M2.5 13h11"/></svg></a>
+      <button type="button" class="apple-file-delete-btn" title="Xóa tệp đính kèm" aria-label="Xóa ${safeName}"><svg width="12.5" height="12.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4.2h11M5.5 4.2V2.9a1.1 1.1 0 0 1 1.1-1.1h2.8a1.1 1.1 0 0 1 1.1 1.1v1.3m1.6 0v8.7a1.3 1.3 0 0 1-1.3 1.3H5.2a1.3 1.3 0 0 1-1.3-1.3V4.2"/><line x1="6.6" y1="7.1" x2="6.6" y2="11.6"/><line x1="9.4" y1="7.1" x2="9.4" y2="11.6"/></svg></button>
     </span>
   </span></p><p><br></p>`;
 };
@@ -661,11 +678,13 @@ export const ensureHtml = (content: string, noteImages?: NoteImageAttachment[]):
       fileCards.forEach((card) => {
         const hasSvg = !!card.querySelector('svg');
         const hasActions = !!card.querySelector('.apple-file-preview-btn, .apple-file-download-btn, .apple-file-delete-btn');
-        const hasOldColoredStyle =
+        const hasLegacyCard =
+          !card.querySelector('.apple-file-attachment-meta') ||
+          Boolean(card.getAttribute('style')) ||
           card.outerHTML.includes('rgba(0,113,227') ||
           card.outerHTML.includes('rgba(52,199,89') ||
           card.outerHTML.includes('rgba(255,59,48');
-        if (!hasSvg || !hasActions || hasOldColoredStyle) {
+        if (!hasSvg || !hasActions || hasLegacyCard) {
           modified = true;
           const fileId = card.getAttribute('data-file-id') || '';
           const fileUrl = card.getAttribute('data-file-url') || '';

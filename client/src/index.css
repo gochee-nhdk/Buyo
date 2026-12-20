@@ -2249,36 +2249,50 @@ tbody td {
   transition-duration: 90ms;
 }
 
-/* Apple File Attachment Card Buttons (Preview, Download, Delete) - Apple Neutral Minimalist Glass */
+/* Apple File Attachment Card Buttons (Preview, Download, Delete) - Clean Borderless Ghost */
 .apple-file-attachment button,
 .apple-file-attachment a {
-  transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.18s ease, border-color 0.18s ease;
+  transition: transform 0.16s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.16s ease, color 0.16s ease;
 }
 
 .apple-file-attachment .apple-file-preview-btn,
 .apple-file-attachment .apple-file-download-btn,
 .apple-file-attachment .apple-file-delete-btn {
-  background: rgba(0, 0, 0, 0.04);
-  color: #48484a;
-  border: 1px solid rgba(0, 0, 0, 0.06);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.02);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 9999px;
+  background: transparent;
+  color: #6e6e73;
+  border: none;
+  cursor: pointer;
+  padding: 0;
+  outline: none;
+  text-decoration: none;
+  box-shadow: none;
 }
 
-.apple-file-attachment .apple-file-preview-btn:hover,
-.apple-file-attachment .apple-file-download-btn:hover,
-.apple-file-attachment .apple-file-delete-btn:hover {
-  background: rgba(0, 0, 0, 0.08);
+.apple-file-attachment .apple-file-preview-btn:hover {
+  background: rgba(0, 113, 227, 0.1);
+  color: #0071e3;
+}
+
+.apple-file-attachment .apple-file-download-btn:hover {
+  background: rgba(0, 0, 0, 0.06);
   color: #1d1d1f;
-  border-color: rgba(0, 0, 0, 0.12);
-  transform: scale(1.08);
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
+}
+
+.apple-file-attachment .apple-file-delete-btn:hover {
+  background: rgba(255, 59, 48, 0.12);
+  color: #e02424;
 }
 
 .apple-file-attachment .apple-file-preview-btn:active,
 .apple-file-attachment .apple-file-download-btn:active,
 .apple-file-attachment .apple-file-delete-btn:active {
-  transform: scale(0.92);
-  background: rgba(0, 0, 0, 0.12);
+  transform: scale(0.9);
 }
 
 /* Concentric Apple Focus Rings for Liquid Glass Controls */
@@ -2875,29 +2889,65 @@ tbody td {
    Liquid Glass File Attachment Badge - Theme & Contrast Fixes
    ========================================================================== */
 .apple-file-attachment {
-  transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.18s ease;
+  display: inline-flex;
+  align-items: center;
+  gap: 11px;
+  width: min(100%, 384px);
+  max-width: 100%;
+  padding: 9px 10px;
+  margin: 5px 0;
+  border-radius: 16px;
+  background: #f6f6f8;
+  border: 1px solid rgba(0, 0, 0, 0.07);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+  text-decoration: none;
+  user-select: none;
+  vertical-align: middle;
+  transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
 }
 
 .apple-file-attachment:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+  background: #f0f1f4;
+  border-color: rgba(0, 0, 0, 0.11);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
+}
+
+.apple-file-attachment-meta {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-width: 0;
+  line-height: 1.28;
+}
+
+.apple-file-attachment-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
 }
 
 .dark .apple-file-attachment {
-  background: #242426;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  background: #232326;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
 }
 
 .dark .apple-file-attachment:hover {
-  background: #2c2c2e;
-  border-color: rgba(255, 255, 255, 0.24);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  background: #2b2b2f;
+  border-color: rgba(255, 255, 255, 0.2);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
 }
 
-/* Force filename title to be crisp white in dark mode */
+/* Force filename title to be crisp in light/dark mode */
 .apple-file-attachment-title,
 .apple-file-attachment > span > span:first-child {
+  font-weight: 600;
+  font-size: 13px;
+  letter-spacing: -0.01em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: #1d1d1f;
 }
 
@@ -2906,23 +2956,43 @@ tbody td {
   color: #f5f5f7;
 }
 
-/* Subtitle size string */
+/* Subtitle metadata string (tabular-nums) */
 .apple-file-attachment-size,
 .apple-file-attachment > span > span:last-child {
+  font-size: 11px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
+  margin-top: 2px;
   color: #86868b;
 }
 
 .dark .apple-file-attachment-size,
 .dark .apple-file-attachment > span > span:last-child {
-  color: #a1a1a6;
+  color: #98989f;
 }
 
-/* Action buttons in Dark Mode - Apple Neutral Minimalist Glass */
+/* Action buttons in Dark Mode - Clean Borderless Ghost */
 .dark .apple-file-preview-btn,
 .dark .apple-file-download-btn,
 .dark .apple-file-delete-btn {
-  background: rgba(255, 255, 255, 0.08);
-  color: #ebebf5;
+  background: transparent;
+  color: #98989f;
+}
+
+.dark .apple-file-preview-btn:hover {
+  background: rgba(41, 151, 255, 0.18);
+  color: #4da6ff;
+}
+
+.dark .apple-file-download-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #f5f5f7;
+}
+
+.dark .apple-file-delete-btn:hover {
+  background: rgba(255, 69, 58, 0.18);
+  color: #ff453a;
   border-color: rgba(255, 255, 255, 0.12);
 }
 

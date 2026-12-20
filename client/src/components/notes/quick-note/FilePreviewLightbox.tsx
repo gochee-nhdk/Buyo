@@ -13,7 +13,12 @@ import { AppleLiquidDialog } from '@/components/ui/AppleLiquidDialog';
 import { attachmentService } from '@/services/attachmentService';
 import type { NoteImageAttachment } from '@/types/workspace';
 import { getAppleDocSvg } from './noteHelpers';
-import type { ExcelSheetPreview, DocxBlock, PptxSlide } from './documentParsers';
+import type {
+  ExcelSheetPreview,
+  DocxBlock,
+  DocxRun,
+  PptxSlide,
+} from './documentParsers';
 
 export interface FilePreviewData {
   fileId?: string;
@@ -39,6 +44,244 @@ export interface FilePreviewLightboxProps {
   onEditImage: (image: NoteImageAttachment) => void;
   onDeleteFile: (url: string, name: string, fileId?: string) => void;
 }
+
+/** Converts 0-based column index to Excel letter(s): 0->A, 25->Z, 26->AA */
+const getExcelColLabel = (index: number): string => {
+  let n = index;
+  let label = '';
+  while (n >= 0) {
+    label = String.fromCharCode((n % 26) + 65) + label;
+    n = Math.floor(n / 26) - 1;
+  }
+  return label;
+};
+
+const renderDocxRuns = (runs?: DocxRun[], fallbackText?: string): React.ReactNode => {
+  if (!runs || runs.length === 0) return fallbackText || null;
+  return runs.map((run, i) => {
+    if (run.br) return <br key={i} />;
+    if (run.tab) return <span key={i} className="inline-block w-8" />;
+    if (run.imageUrl) {
+      return (
+        <img
+          key={i}
+          src={run.imageUrl}
+          alt="Hình ảnh trong tài liệu"
+          className="inline-block max-w-full h-auto my-2 rounded-sm"
+        />
+      );
+    }
+    const style: React.CSSProperties = {};
+    if (run.color) style.color = run.color;
+    if (run.highlight) {
+      style.backgroundColor = run.highlight;
+      style.padding = '0 2px';
+      style.borderRadius = '2px';
+    }
+    if (run.fontSize) style.fontSize = `${run.fontSize}px`;
+    if (run.fontFamily) style.fontFamily = `"${run.fontFamily}", "Times New Roman", serif`;
+
+    return (
+      <span
+        key={i}
+        style={style}
+        className={cn(
+          run.bold && 'font-bold',
+          run.italic && 'italic',
+          run.underline && 'underline underline-offset-2',
+          run.strike && 'line-through'
+        )}
+      >
+        {run.text}
+      </span>
+    );
+  });
+};
+
+const renderDocxBlock = (b: DocxBlock, idx: number, inTableCell = false): React.ReactNode => {
+  if (b.type === 'pagebreak') {
+    return (
+      <div
+        key={idx}
+        className="my-8 flex items-center gap-3 select-none"
+        aria-label="Ngắt trang"
+      >
+        <div className="flex-1 h-px bg-black/10 dark:bg-white/15" />
+        <span className="text-[10.5px] font-medium text-[#86868b] tracking-wide uppercase">
+          Ngắt trang
+        </span>
+        <div className="flex-1 h-px bg-black/10 dark:bg-white/15" />
+      </div>
+    );
+  }
+
+  const alignClass =
+    b.align === 'center'
+      ? 'text-center'
+      : b.align === 'right'
+      ? 'text-right'
+      : b.align === 'justify'
+      ? 'text-justify'
+      : 'text-left';
+
+  const blockStyle: React.CSSProperties = {};
+  if (b.spaceBefore != null) blockStyle.marginTop = `${b.spaceBefore}px`;
+  if (b.spaceAfter != null) blockStyle.marginBottom = `${b.spaceAfter}px`;
+  if (b.indentLeft != null && b.indentLeft > 0) blockStyle.paddingLeft = `${b.indentLeft}px`;
+  if (b.firstLineIndent != null && b.firstLineIndent > 0 && !inTableCell) {
+    blockStyle.textIndent = `${b.firstLineIndent}px`;
+  }
+  if (b.lineHeight != null) blockStyle.lineHeight = b.lineHeight;
+
+  if (b.type === 'h1') {
+    return (
+      <h1
+        key={idx}
+        style={blockStyle}
+        className={cn(
+          'text-[21px] font-bold text-[#1d1d1f] dark:text-white pt-2 pb-1.5 tracking-tight',
+          alignClass
+        )}
+      >
+        {renderDocxRuns(b.runs, b.text)}
+      </h1>
+    );
+  }
+  if (b.type === 'h2') {
+    return (
+      <h2
+        key={idx}
+        style={blockStyle}
+        className={cn(
+          'text-[17.5px] font-bold text-[#1d1d1f] dark:text-white pt-2 pb-1 tracking-tight',
+          alignClass
+        )}
+      >
+        {renderDocxRuns(b.runs, b.text)}
+      </h2>
+    );
+  }
+  if (b.type === 'h3') {
+    return (
+      <h3
+        key={idx}
+        style={blockStyle}
+        className={cn(
+          'text-[15px] font-semibold text-[#1d1d1f] dark:text-white pt-1.5',
+          alignClass
+        )}
+      >
+        {renderDocxRuns(b.runs, b.text)}
+      </h3>
+    );
+  }
+  if (b.type === 'li') {
+    return (
+      <div
+        key={idx}
+        style={blockStyle}
+        className="flex items-start gap-2.5 text-[14px] leading-[1.65] text-[#1d1d1f] dark:text-[#f5f5f7] pl-4"
+      >
+        <span className="text-[#1d1d1f] dark:text-[#f5f5f7] select-none mt-[1px]">•</span>
+        <span className={cn('flex-1', alignClass)}>{renderDocxRuns(b.runs, b.text)}</span>
+      </div>
+    );
+  }
+  if (b.type === 'table') {
+    if (b.richTableRows && b.richTableRows.length > 0) {
+      const hasBorders = Boolean(b.tableHasBorders);
+      return (
+        <div key={idx} className={cn('overflow-x-auto', hasBorders ? 'my-4' : 'my-2')}>
+          <table className="w-full border-collapse table-fixed">
+            {b.tableColWidths && b.tableColWidths.length > 0 && (
+              <colgroup>
+                {b.tableColWidths.map((w, ci) => (
+                  <col key={ci} style={{ width: `${w}%` }} />
+                ))}
+              </colgroup>
+            )}
+            <tbody>
+              {b.richTableRows.map((row, rIdx) => (
+                <tr key={rIdx}>
+                  {row.map((cell, cIdx) => {
+                    if (cell.hidden) return null;
+                    const cellStyle: React.CSSProperties = {
+                      verticalAlign: cell.vAlign || 'top',
+                    };
+                    if (cell.bgColor) cellStyle.backgroundColor = cell.bgColor;
+                    if (cell.widthPercent && !b.tableColWidths) {
+                      cellStyle.width = `${cell.widthPercent}%`;
+                    }
+                    if (hasBorders) {
+                      cellStyle.borderTop = cell.borderTop || '1px solid #d2d2d7';
+                      cellStyle.borderRight = cell.borderRight || '1px solid #d2d2d7';
+                      cellStyle.borderBottom = cell.borderBottom || '1px solid #d2d2d7';
+                      cellStyle.borderLeft = cell.borderLeft || '1px solid #d2d2d7';
+                    }
+                    return (
+                      <td
+                        key={cIdx}
+                        colSpan={cell.colSpan > 1 ? cell.colSpan : undefined}
+                        rowSpan={cell.rowSpan > 1 ? cell.rowSpan : undefined}
+                        style={cellStyle}
+                        className={cn(
+                          'text-[13.5px] leading-[1.55] break-words',
+                          hasBorders ? 'px-2.5 py-1.5' : 'px-1.5 py-1'
+                        )}
+                      >
+                        <div className="space-y-1">
+                          {cell.blocks.map((cb, bi) => renderDocxBlock(cb, bi, true))}
+                        </div>
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      );
+    }
+
+    if (b.tableRows) {
+      return (
+        <div key={idx} className="overflow-x-auto my-4">
+          <table className="w-full border-collapse text-[13px] border border-[#d2d2d7] dark:border-white/15">
+            <tbody>
+              {b.tableRows.map((tr, rIdx) => (
+                <tr key={rIdx}>
+                  {tr.map((tc, cIdx) => (
+                    <td
+                      key={cIdx}
+                      className="px-2.5 py-1.5 border border-[#d2d2d7] dark:border-white/15"
+                    >
+                      {tc}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      );
+    }
+  }
+
+  return (
+    <p
+      key={idx}
+      style={blockStyle}
+      className={cn(
+        inTableCell ? 'text-[13.5px] leading-[1.5]' : 'text-[14.5px] leading-[1.7]',
+        'text-[#1d1d1f] dark:text-[#e5e5ea] whitespace-pre-wrap',
+        b.bold && 'font-bold',
+        alignClass
+      )}
+    >
+      {renderDocxRuns(b.runs, b.text)}
+    </p>
+  );
+};
 
 export const FilePreviewLightbox: React.FC<FilePreviewLightboxProps> = React.memo(
   ({
@@ -71,24 +314,29 @@ export const FilePreviewLightbox: React.FC<FilePreviewLightboxProps> = React.mem
       }
     };
 
+    const extLower = currentFilePreview?.ext.toLowerCase() || '';
+
     return (
       <AppleLiquidDialog
         isOpen={isOpen}
         onClose={onClose}
         zIndex={10010}
         title={currentFilePreview ? `Xem trước tệp ${currentFilePreview.name}` : 'Xem trước tệp'}
-        overlayClassName={isPreviewFullscreen ? 'p-0' : 'p-3 sm:p-6'}
+        overlayClassName={cn(
+          'transition-[padding] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]',
+          isPreviewFullscreen ? 'p-0' : 'p-3 sm:p-6'
+        )}
         contentClassName={cn(
-          'relative bg-white dark:bg-[#1c1c24] flex flex-col overflow-hidden transition-[transform,opacity] duration-220 ease-spring will-change-transform',
+          'relative bg-white dark:bg-[#1c1c20] flex flex-col overflow-hidden transition-[width,height,max-width,max-height,border-radius,box-shadow,transform] duration-320 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-[width,height,transform,border-radius]',
           isPreviewFullscreen
-            ? 'fixed inset-0 w-full h-full max-w-none max-h-none rounded-none shadow-none border-0 z-50'
-            : 'w-full max-w-4xl h-[85vh] max-h-[850px] rounded-2xl shadow-[0_24px_70px_rgba(0,0,0,0.55)] border border-black/10 dark:border-white/12'
+            ? 'w-screen h-dvh max-w-[100vw] max-h-[100dvh] rounded-none shadow-none border-0'
+            : 'w-full max-w-5xl h-[86vh] max-h-[860px] rounded-[22px] shadow-[0_28px_72px_-12px_rgba(0,0,0,0.42),0_6px_20px_rgba(0,0,0,0.12)] border border-black/[0.08] dark:border-white/[0.12]'
         )}
       >
         {currentFilePreview && (
           <>
             {/* Header */}
-            <div className="flex items-center justify-between px-4 py-3 border-b border-black/[0.08] dark:border-white/10 bg-black/[0.02] dark:bg-white/[0.03] shrink-0">
+            <div className="flex items-center justify-between px-4 py-3 border-b border-black/[0.07] dark:border-white/[0.1] bg-[#fafafb] dark:bg-[#222226] shrink-0">
               <div className="flex items-center gap-3 min-w-0 pr-3">
                 <div
                   className="shrink-0"
@@ -96,25 +344,21 @@ export const FilePreviewLightbox: React.FC<FilePreviewLightboxProps> = React.mem
                 />
                 <div className="min-w-0">
                   <h3
-                    className="text-[13.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] truncate"
+                    className="text-[13.5px] font-semibold tracking-[-0.01em] text-[#1d1d1f] dark:text-[#f5f5f7] truncate"
                     title={currentFilePreview.name}
                   >
                     {currentFilePreview.name}
                   </h3>
-                  <p className="text-[11px] text-[#86868b] font-mono">
-                    {currentFilePreview.ext.toUpperCase()}{' '}
-                    {currentFilePreview.size && `• ${currentFilePreview.size}`}
-                    {currentFilePreview.ext.toLowerCase() === 'docx' &&
-                      docxPreview &&
-                      ` • ${docxPreview.length} đoạn văn`}
+                  <p className="text-[11px] font-medium text-[#86868b] tabular-nums mt-0.5">
+                    {currentFilePreview.ext.toUpperCase()}
+                    {currentFilePreview.size && ` • ${currentFilePreview.size}`}
+                    {extLower === 'docx' && docxPreview && ` • ${docxPreview.length} khối nội dung`}
                   </p>
                 </div>
               </div>
 
               <div className="flex items-center gap-1.5 shrink-0">
-                {['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp'].includes(
-                  currentFilePreview.ext.toLowerCase()
-                ) && (
+                {['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp'].includes(extLower) && (
                   <button
                     type="button"
                     onClick={() =>
@@ -129,7 +373,7 @@ export const FilePreviewLightbox: React.FC<FilePreviewLightboxProps> = React.mem
                         createdAt: new Date().toISOString(),
                       })
                     }
-                    className="w-8 h-8 rounded-full flex items-center justify-center bg-black/[0.04] dark:bg-white/[0.08] hover:bg-black/[0.08] dark:hover:bg-white/[0.16] text-[#48484a] hover:text-[#1d1d1f] dark:text-[#ebebf5] dark:hover:text-white border border-black/[0.06] dark:border-white/10 transition-[transform,opacity,background-color,border-color,color] duration-200 ease-out hover:scale-105 active:scale-90 cursor-pointer shadow-2xs shrink-0"
+                    className="w-8 h-8 rounded-full flex items-center justify-center bg-black/[0.04] dark:bg-white/[0.08] hover:bg-black/[0.08] dark:hover:bg-white/[0.15] text-[#48484a] hover:text-[#1d1d1f] dark:text-[#ebebf5] dark:hover:text-white transition-[transform,background-color,color] duration-160 ease-spring hover:scale-105 active:scale-90 cursor-pointer shrink-0"
                     aria-label="Chỉnh sửa hình ảnh"
                     title="Chỉnh sửa hình ảnh"
                   >
@@ -140,7 +384,7 @@ export const FilePreviewLightbox: React.FC<FilePreviewLightboxProps> = React.mem
                 <button
                   type="button"
                   onClick={() => triggerDownload(currentFilePreview)}
-                  className="w-8 h-8 rounded-full flex items-center justify-center bg-black/[0.04] dark:bg-white/[0.08] hover:bg-black/[0.08] dark:hover:bg-white/[0.16] text-[#48484a] hover:text-[#1d1d1f] dark:text-[#ebebf5] dark:hover:text-white border border-black/[0.06] dark:border-white/10 transition-[transform,opacity,background-color,border-color,color] duration-200 ease-out hover:scale-105 active:scale-90 cursor-pointer shadow-2xs shrink-0"
+                  className="w-8 h-8 rounded-full flex items-center justify-center bg-black/[0.04] dark:bg-white/[0.08] hover:bg-black/[0.08] dark:hover:bg-white/[0.15] text-[#48484a] hover:text-[#1d1d1f] dark:text-[#ebebf5] dark:hover:text-white transition-[transform,background-color,color] duration-160 ease-spring hover:scale-105 active:scale-90 cursor-pointer shrink-0"
                   aria-label="Tải xuống tệp tin"
                   title="Tải xuống tệp tin"
                 >
@@ -156,7 +400,7 @@ export const FilePreviewLightbox: React.FC<FilePreviewLightboxProps> = React.mem
                       currentFilePreview.fileId
                     )
                   }
-                  className="w-8 h-8 rounded-full flex items-center justify-center bg-black/[0.04] dark:bg-white/[0.08] hover:bg-black/[0.08] dark:hover:bg-white/[0.16] text-[#48484a] hover:text-[#1d1d1f] dark:text-[#ebebf5] dark:hover:text-white border border-black/[0.06] dark:border-white/10 transition-[transform,opacity,background-color,border-color,color] duration-200 ease-out hover:scale-105 active:scale-90 cursor-pointer shadow-2xs shrink-0"
+                  className="w-8 h-8 rounded-full flex items-center justify-center bg-black/[0.04] dark:bg-white/[0.08] hover:bg-rose-500/12 text-[#48484a] hover:text-rose-600 dark:text-[#ebebf5] dark:hover:text-rose-400 transition-[transform,background-color,color] duration-160 ease-spring hover:scale-105 active:scale-90 cursor-pointer shrink-0"
                   aria-label="Xóa tệp này khỏi ghi chú"
                   title="Xóa tệp này khỏi ghi chú"
                 >
@@ -166,21 +410,28 @@ export const FilePreviewLightbox: React.FC<FilePreviewLightboxProps> = React.mem
                 <button
                   type="button"
                   onClick={onToggleFullscreen}
-                  className="w-8 h-8 rounded-full flex items-center justify-center bg-black/[0.04] dark:bg-white/[0.08] hover:bg-black/[0.08] dark:hover:bg-white/[0.16] text-[#48484a] hover:text-[#1d1d1f] dark:text-[#ebebf5] dark:hover:text-white border border-black/[0.06] dark:border-white/10 transition-[transform,opacity,background-color,border-color,color] duration-200 ease-out hover:scale-105 active:scale-90 cursor-pointer shadow-2xs shrink-0"
+                  className="w-8 h-8 rounded-full flex items-center justify-center bg-black/[0.04] dark:bg-white/[0.08] hover:bg-[#0071e3]/12 text-[#48484a] hover:text-[#0071e3] dark:text-[#ebebf5] dark:hover:text-[#4da6ff] transition-[transform,background-color,color] duration-160 ease-spring hover:scale-105 active:scale-90 cursor-pointer shrink-0"
                   aria-label={isPreviewFullscreen ? 'Thu nhỏ cửa sổ' : 'Phóng to toàn màn hình'}
                   title={isPreviewFullscreen ? 'Thu nhỏ cửa sổ' : 'Phóng to toàn màn hình'}
                 >
-                  {isPreviewFullscreen ? (
-                    <SFArrowDownRightAndArrowUpLeft size={14} />
-                  ) : (
-                    <SFArrowUpLeftAndArrowDownRight size={14} />
-                  )}
+                  <span
+                    className={cn(
+                      'inline-flex transition-transform duration-240 ease-[cubic-bezier(0.22,1,0.36,1)]',
+                      isPreviewFullscreen && 'scale-95'
+                    )}
+                  >
+                    {isPreviewFullscreen ? (
+                      <SFArrowDownRightAndArrowUpLeft size={14} />
+                    ) : (
+                      <SFArrowUpLeftAndArrowDownRight size={14} />
+                    )}
+                  </span>
                 </button>
 
                 <CloseButton
                   onClick={onClose}
                   size="md"
-                  className="w-8 h-8 min-w-[32px] min-h-[32px] bg-black/[0.04] dark:bg-white/[0.08] hover:bg-black/[0.08] dark:hover:bg-white/[0.16] text-[#48484a] hover:text-[#1d1d1f] dark:text-[#ebebf5] dark:hover:text-white border border-black/[0.06] dark:border-white/10 transition-[transform,opacity,background-color,border-color,color] duration-200 ease-out hover:scale-105 active:scale-90 shadow-2xs"
+                  className="w-8 h-8 min-w-[32px] min-h-[32px] bg-black/[0.04] dark:bg-white/[0.08] hover:bg-black/[0.09] dark:hover:bg-white/[0.16] text-[#48484a] hover:text-[#1d1d1f] dark:text-[#ebebf5] dark:hover:text-white border-0 transition-[transform,background-color,color] duration-160 ease-spring hover:scale-105 active:scale-90"
                   title="Đóng xem trước (Esc)"
                 />
               </div>
@@ -189,110 +440,147 @@ export const FilePreviewLightbox: React.FC<FilePreviewLightboxProps> = React.mem
             {/* Preview Body */}
             <div
               className={cn(
-                'flex-1 overflow-auto bg-[#f0f2f5] dark:bg-[#121217]',
-                ['docx', 'xlsx', 'xls', 'pdf', 'pptx'].includes(
-                  currentFilePreview.ext.toLowerCase()
-                )
-                  ? 'p-0 flex flex-col items-center'
+                'flex-1 min-h-0 overflow-auto bg-[#eceef2] dark:bg-[#111114]',
+                ['docx', 'xlsx', 'xls', 'pdf', 'pptx'].includes(extLower)
+                  ? 'p-0 flex flex-col'
                   : 'p-3 sm:p-4 flex items-center justify-center'
               )}
             >
               {isPreviewLoading ? (
-                <div className="flex flex-col items-center justify-center p-8 text-[#86868b] space-y-3">
-                  <SFArrowClockwise className="w-8 h-8 animate-spin text-[#0071e3]" />
+                <div className="flex-1 flex flex-col items-center justify-center p-8 text-[#86868b] space-y-3">
+                  <SFArrowClockwise className="w-7 h-7 animate-spin text-[#0071e3]" />
                   <span className="text-[13px] font-medium">
                     Đang giải nạp và chuẩn bị xem trước tệp...
                   </span>
                 </div>
-              ) : currentFilePreview.ext.toLowerCase() === 'pdf' ? (
+              ) : extLower === 'pdf' ? (
                 <iframe
                   key={previewBlobUrl || currentFilePreview.url}
                   src={previewBlobUrl || currentFilePreview.url}
-                  className="w-full h-full rounded-xl border border-black/10 dark:border-white/10 shadow-sm bg-white"
+                  className="w-full h-full border-0 bg-white"
                   title={currentFilePreview.name}
                 />
-              ) : ['xlsx', 'xls'].includes(currentFilePreview.ext.toLowerCase()) ? (
+              ) : ['xlsx', 'xls'].includes(extLower) ? (
                 excelPreview && excelPreview.sheets.length > 0 ? (
-                  <div className="w-full h-full flex flex-col bg-white dark:bg-[#1a1a22] rounded-xl border border-black/10 dark:border-white/10 overflow-hidden shadow-sm">
-                    <div className="flex items-center justify-between px-3 py-2 border-b border-black/[0.06] dark:border-white/10 bg-black/[0.02] dark:bg-white/[0.03] overflow-x-auto shrink-0">
-                      <div className="flex items-center gap-1.5 min-w-0">
-                        {excelPreview.sheets.map((s, idx) => (
-                          <button
-                            key={s.name + idx}
-                            type="button"
-                            onClick={() => onSelectExcelSheet(idx)}
-                            className={`px-3 py-1 rounded-full text-[12px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
-                              excelPreview.activeSheetIndex === idx
-                                ? 'bg-[#217346] text-white shadow-xs font-semibold'
-                                : 'text-[#6e6e73] dark:text-[#a1a1a6] hover:bg-black/5 dark:hover:bg-white/10'
-                            }`}
-                          >
-                            📊 {s.name}
-                          </button>
-                        ))}
+                  <div className="w-full h-full flex flex-col bg-white dark:bg-[#18181c] overflow-hidden">
+                    {/* Sheet Tabs Bar */}
+                    <div className="flex items-center justify-between px-3 py-2 border-b border-black/[0.08] dark:border-white/[0.1] bg-[#f7f7f9] dark:bg-[#202024] overflow-x-auto shrink-0">
+                      <div className="flex items-center gap-1 min-w-0">
+                        {excelPreview.sheets.map((s, idx) => {
+                          const active = excelPreview.activeSheetIndex === idx;
+                          return (
+                            <button
+                              key={s.name + idx}
+                              type="button"
+                              onClick={() => onSelectExcelSheet(idx)}
+                              className={cn(
+                                'px-3 py-1 rounded-full text-[12px] whitespace-nowrap cursor-pointer active:scale-[0.97] transition-[transform,background-color,color] duration-150 ease-spring',
+                                active
+                                  ? 'bg-[#217346] text-white font-semibold shadow-2xs'
+                                  : 'text-[#55555a] dark:text-[#b0b0b5] hover:bg-black/[0.06] dark:hover:bg-white/[0.09] font-medium'
+                              )}
+                            >
+                              {s.name}
+                            </button>
+                          );
+                        })}
                       </div>
                       {excelPreview.sheets[excelPreview.activeSheetIndex] && (
-                        <span className="text-[11px] font-mono text-[#86868b] shrink-0 ml-3">
+                        <span className="text-[11px] font-medium text-[#86868b] tabular-nums shrink-0 ml-3">
                           {excelPreview.sheets[excelPreview.activeSheetIndex].totalRows} dòng •{' '}
                           {excelPreview.sheets[excelPreview.activeSheetIndex].totalCols} cột
                         </span>
                       )}
                     </div>
 
-                    <div className="flex-1 overflow-auto p-0 scrollbar-thin">
+                    {/* Authentic Excel Grid */}
+                    <div className="flex-1 overflow-auto scrollbar-thin bg-white dark:bg-[#18181c]">
                       {(() => {
                         const curSheet = excelPreview.sheets[excelPreview.activeSheetIndex];
                         if (!curSheet || curSheet.rows.length === 0) {
                           return (
-                            <div className="p-8 text-center text-[#86868b] text-[13px]">
+                            <div className="p-10 text-center text-[#86868b] text-[13px]">
                               Trang tính trống không có dữ liệu
                             </div>
                           );
                         }
+                        const colCount = curSheet.colWidths?.length || curSheet.totalCols || curSheet.rows[0]?.length || 1;
                         return (
-                          <table className="w-full border-collapse text-[12px] text-[#1d1d1f] dark:text-[#f5f5f7]">
+                          <table className="border-collapse table-fixed text-[12px] text-[#1d1d1f] dark:text-[#f5f5f7]">
+                            <colgroup>
+                              <col style={{ width: '42px' }} />
+                              {Array.from({ length: colCount }).map((_, cIdx) => (
+                                <col
+                                  key={cIdx}
+                                  style={{ width: `${curSheet.colWidths?.[cIdx] ?? 120}px` }}
+                                />
+                              ))}
+                            </colgroup>
                             <thead>
-                              <tr className="bg-black/[0.03] dark:bg-white/[0.05] sticky top-0 z-10 border-b border-black/[0.08] dark:border-white/10">
-                                <th className="w-10 px-2 py-1.5 text-center font-mono text-[10.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] border-r border-black/[0.06] dark:border-white/10 bg-black/[0.04] dark:bg-white/[0.06]">
+                              <tr className="sticky top-0 z-20 bg-[#f3f4f6] dark:bg-[#25252a]">
+                                <th className="sticky left-0 z-30 w-[42px] h-6 px-1 text-center text-[10.5px] font-semibold text-[#6e6e73] dark:text-[#98989f] bg-[#e9ebef] dark:bg-[#2a2a30] border-r border-b border-[#d0d5dd] dark:border-white/15 select-none">
                                   #
                                 </th>
-                                {Array.from({
-                                  length: curSheet.totalCols || curSheet.rows[0]?.length || 1,
-                                }).map((_, cIdx) => {
-                                  const colLetter = String.fromCharCode(65 + (cIdx % 26));
-                                  return (
-                                    <th
-                                      key={cIdx}
-                                      className="px-3 py-1.5 text-left font-mono text-[11px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] border-r border-black/[0.06] dark:border-white/10 whitespace-nowrap"
-                                    >
-                                      {colLetter}
-                                    </th>
-                                  );
-                                })}
+                                {Array.from({ length: colCount }).map((_, cIdx) => (
+                                  <th
+                                    key={cIdx}
+                                    className="h-6 px-2 text-center text-[11px] font-semibold text-[#48484a] dark:text-[#c7c7cc] border-r border-b border-[#d0d5dd] dark:border-white/15 whitespace-nowrap select-none"
+                                  >
+                                    {getExcelColLabel(cIdx)}
+                                  </th>
+                                ))}
                               </tr>
                             </thead>
                             <tbody>
-                              {curSheet.rows.map((row, rIdx) => (
-                                <tr
-                                  key={rIdx}
-                                  className="border-b border-black/[0.04] dark:border-white/[0.06] hover:bg-black/[0.02] dark:hover:bg-white/[0.03] transition-colors"
-                                >
-                                  <td className="px-2 py-1 text-center font-mono text-[10.5px] text-[#86868b] border-r border-black/[0.06] dark:border-white/10 bg-black/[0.015] dark:bg-white/[0.02] select-none">
-                                    {rIdx + 1}
-                                  </td>
-                                  {Array.from({
-                                    length: curSheet.totalCols || row.length,
-                                  }).map((_, cIdx) => (
-                                    <td
-                                      key={cIdx}
-                                      className="px-3 py-1.5 border-r border-black/[0.04] dark:border-white/[0.06] whitespace-nowrap max-w-[280px] truncate"
-                                      title={String(row[cIdx] ?? '')}
-                                    >
-                                      {String(row[cIdx] ?? '')}
+                              {curSheet.rows.map((row, rIdx) => {
+                                const richRow = curSheet.cells?.[rIdx];
+                                const rowH = curSheet.rowHeights?.[rIdx];
+                                return (
+                                  <tr
+                                    key={rIdx}
+                                    style={rowH ? { height: `${rowH}px` } : undefined}
+                                  >
+                                    <td className="sticky left-0 z-10 px-1.5 py-1 text-center text-[10.5px] tabular-nums text-[#6e6e73] dark:text-[#98989f] border-r border-b border-[#d0d5dd] dark:border-white/12 bg-[#f3f4f6] dark:bg-[#222227] select-none">
+                                      {rIdx + 1}
                                     </td>
-                                  ))}
-                                </tr>
-                              ))}
+                                    {Array.from({ length: colCount }).map((_, cIdx) => {
+                                      const cell = richRow?.[cIdx];
+                                      if (cell?.hidden) return null;
+                                      const style: React.CSSProperties = {};
+                                      if (cell?.bgColor) style.backgroundColor = cell.bgColor;
+                                      if (cell?.color) style.color = cell.color;
+                                      if (cell?.fontSize) style.fontSize = `${cell.fontSize}px`;
+                                      if (cell?.align) style.textAlign = cell.align;
+                                      if (cell?.vAlign) style.verticalAlign = cell.vAlign;
+                                      if (cell?.borders) {
+                                        if (cell.borders.top) style.borderTop = cell.borders.top;
+                                        if (cell.borders.right) style.borderRight = cell.borders.right;
+                                        if (cell.borders.bottom) style.borderBottom = cell.borders.bottom;
+                                        if (cell.borders.left) style.borderLeft = cell.borders.left;
+                                      }
+                                      const val = cell ? cell.text : String(row[cIdx] ?? '');
+                                      return (
+                                        <td
+                                          key={cIdx}
+                                          rowSpan={cell?.rowSpan && cell.rowSpan > 1 ? cell.rowSpan : undefined}
+                                          colSpan={cell?.colSpan && cell.colSpan > 1 ? cell.colSpan : undefined}
+                                          style={style}
+                                          className={cn(
+                                            'px-2.5 py-1 border-r border-b border-[#e5e7eb] dark:border-white/[0.08] overflow-hidden text-ellipsis',
+                                            cell?.wrapText ? 'whitespace-pre-wrap break-words' : 'whitespace-nowrap',
+                                            cell?.bold && 'font-semibold',
+                                            cell?.italic && 'italic',
+                                            cell?.underline && 'underline'
+                                          )}
+                                          title={val}
+                                        >
+                                          {val}
+                                        </td>
+                                      );
+                                    })}
+                                  </tr>
+                                );
+                              })}
                             </tbody>
                           </table>
                         );
@@ -304,129 +592,17 @@ export const FilePreviewLightbox: React.FC<FilePreviewLightboxProps> = React.mem
                     Không thể nạp nội dung trang tính
                   </div>
                 )
-              ) : currentFilePreview.ext.toLowerCase() === 'docx' &&
-                docxPreview &&
-                docxPreview.length > 0 ? (
-                <div className="w-full h-full overflow-y-auto py-8 sm:py-12 px-3 sm:px-8 flex justify-center items-start">
-                  <div className="w-full max-w-4xl bg-white dark:bg-[#1c1c24] rounded-2xl border border-black/[0.08] dark:border-white/[0.08] p-8 sm:p-14 md:p-16 shadow-[0_10px_35px_rgba(0,0,0,0.06),0_1px_3px_rgba(0,0,0,0.04)] dark:shadow-[0_12px_40px_rgba(0,0,0,0.5)] text-left font-sans select-text space-y-4 shrink-0 h-fit">
-                    {docxPreview.map((b, idx) => {
-                      if (b.type === 'h1') {
-                        return (
-                          <h1
-                            key={idx}
-                            className={cn(
-                              'text-[22px] font-bold text-[#1d1d1f] dark:text-white pt-4 pb-2 border-b border-black/[0.08] dark:border-white/10 tracking-tight',
-                              b.align === 'center'
-                                ? 'text-center'
-                                : b.align === 'right'
-                                ? 'text-right'
-                                : 'text-left'
-                            )}
-                          >
-                            {b.text}
-                          </h1>
-                        );
-                      }
-                      if (b.type === 'h2') {
-                        return (
-                          <h2
-                            key={idx}
-                            className={cn(
-                              'text-[18px] font-semibold text-[#1d1d1f] dark:text-white pt-3 pb-1 tracking-tight',
-                              b.align === 'center'
-                                ? 'text-center'
-                                : b.align === 'right'
-                                ? 'text-right'
-                                : 'text-left'
-                            )}
-                          >
-                            {b.text}
-                          </h2>
-                        );
-                      }
-                      if (b.type === 'h3') {
-                        return (
-                          <h3
-                            key={idx}
-                            className={cn(
-                              'text-[15.5px] font-semibold text-[#1d1d1f] dark:text-white pt-2',
-                              b.align === 'center'
-                                ? 'text-center'
-                                : b.align === 'right'
-                                ? 'text-right'
-                                : 'text-left'
-                            )}
-                          >
-                            {b.text}
-                          </h3>
-                        );
-                      }
-                      if (b.type === 'li') {
-                        return (
-                          <div
-                            key={idx}
-                            className="flex items-start gap-3 text-[14.5px] leading-[1.8] text-[#1d1d1f] dark:text-[#f5f5f7] pl-4"
-                          >
-                            <span className="text-[#0071e3] select-none font-bold mt-0.5">•</span>
-                            <span className="flex-1">{b.text}</span>
-                          </div>
-                        );
-                      }
-                      if (b.type === 'table' && b.tableRows) {
-                        return (
-                          <div
-                            key={idx}
-                            className="overflow-x-auto my-4 rounded-xl border border-black/[0.08] dark:border-white/10 shadow-xs bg-white dark:bg-[#16161c]"
-                          >
-                            <table className="w-full border-collapse text-[13px]">
-                              <tbody>
-                                {b.tableRows.map((tr, rIdx) => (
-                                  <tr
-                                    key={rIdx}
-                                    className={
-                                      rIdx === 0
-                                        ? 'bg-black/[0.035] dark:bg-white/[0.06] font-semibold border-b border-black/[0.08] dark:border-white/10'
-                                        : 'border-b border-black/[0.04] dark:border-white/[0.06] hover:bg-black/[0.015] dark:hover:bg-white/[0.02]'
-                                    }
-                                  >
-                                    {tr.map((tc, cIdx) => (
-                                      <td
-                                        key={cIdx}
-                                        className="px-3.5 py-2.5 border-r border-black/[0.04] dark:border-white/[0.06] last:border-r-0"
-                                      >
-                                        {tc}
-                                      </td>
-                                    ))}
-                                  </tr>
-                                ))}
-                              </tbody>
-                            </table>
-                          </div>
-                        );
-                      }
-                      return (
-                        <p
-                          key={idx}
-                          className={cn(
-                            'text-[14.5px] leading-[1.85] text-[#2c2c2e] dark:text-[#e5e5ea] whitespace-pre-wrap font-normal',
-                            b.bold && 'font-semibold text-[#1d1d1f] dark:text-white',
-                            b.align === 'center'
-                              ? 'text-center'
-                              : b.align === 'right'
-                              ? 'text-right'
-                              : 'text-justify'
-                          )}
-                        >
-                          {b.text}
-                        </p>
-                      );
-                    })}
+              ) : extLower === 'docx' && docxPreview && docxPreview.length > 0 ? (
+                <div className="w-full flex-1 overflow-y-auto py-6 sm:py-10 px-3 sm:px-8 flex justify-center items-start">
+                  <div
+                    className="w-full max-w-[794px] bg-white dark:bg-[#1c1c20] rounded-[6px] border border-black/[0.08] dark:border-white/[0.1] px-8 sm:px-14 md:px-16 py-10 sm:py-14 shadow-[0_8px_30px_rgba(0,0,0,0.08),0_1px_3px_rgba(0,0,0,0.04)] dark:shadow-[0_12px_40px_rgba(0,0,0,0.5)] text-left select-text space-y-2.5 shrink-0 h-fit"
+                    style={{ fontFamily: '"Times New Roman", "SF Pro Text", Georgia, serif' }}
+                  >
+                    {docxPreview.map((b, idx) => renderDocxBlock(b, idx))}
                   </div>
                 </div>
-              ) : currentFilePreview.ext.toLowerCase() === 'pptx' &&
-                pptxPreview &&
-                pptxPreview.length > 0 ? (
-                <div className="w-full h-full overflow-y-auto p-4 sm:p-6 space-y-4">
+              ) : extLower === 'pptx' && pptxPreview && pptxPreview.length > 0 ? (
+                <div className="w-full flex-1 overflow-y-auto p-4 sm:p-6 space-y-4">
                   {pptxPreview.map((s) => (
                     <div
                       key={s.slideNum}
@@ -454,83 +630,19 @@ export const FilePreviewLightbox: React.FC<FilePreviewLightboxProps> = React.mem
                     </div>
                   ))}
                 </div>
-              ) : ['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg', 'bmp'].includes(
-                  currentFilePreview.ext.toLowerCase()
-                ) ? (
+              ) : ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'svg'].includes(extLower) ? (
                 <img
                   src={previewBlobUrl || currentFilePreview.url}
                   alt={currentFilePreview.name}
-                  className="max-w-full max-h-full object-contain rounded-xl shadow-md border border-black/10 dark:border-white/10"
+                  className="max-w-full max-h-full object-contain rounded-xl shadow-md"
                 />
-              ) : ['mp3', 'wav', 'm4a', 'ogg'].includes(currentFilePreview.ext.toLowerCase()) ? (
-                <div className="p-8 flex flex-col items-center gap-4 bg-white dark:bg-[#1a1a20] rounded-2xl border border-black/10 dark:border-white/10 shadow-md">
-                  <div className="w-16 h-16 rounded-full bg-[#0071e3]/10 text-[#0071e3] flex items-center justify-center text-[24px]">
-                    🎵
-                  </div>
-                  <h4 className="text-[14px] font-semibold text-[#1d1d1f] dark:text-white">
-                    {currentFilePreview.name}
-                  </h4>
-                  <audio
-                    controls
-                    src={previewBlobUrl || currentFilePreview.url}
-                    className="w-72 sm:w-96"
-                  />
-                </div>
-              ) : ['mp4', 'webm', 'mov'].includes(currentFilePreview.ext.toLowerCase()) ? (
-                <video
-                  controls
-                  src={previewBlobUrl || currentFilePreview.url}
-                  className="max-w-full max-h-full rounded-2xl shadow-lg border border-black/10 dark:border-white/10"
-                />
-              ) : [
-                  'txt',
-                  'md',
-                  'json',
-                  'csv',
-                  'js',
-                  'ts',
-                  'jsx',
-                  'tsx',
-                  'html',
-                  'css',
-                  'py',
-                  'log',
-                  'xml',
-                  'yaml',
-                  'yml',
-                ].includes(currentFilePreview.ext.toLowerCase()) ? (
-                <div className="w-full h-full overflow-auto p-4 rounded-xl bg-white dark:bg-[#1a1a20] border border-black/10 dark:border-white/10 font-mono text-[12.5px] leading-relaxed text-[#1d1d1f] dark:text-[#f5f5f7] whitespace-pre-wrap select-text">
-                  {previewTextContent !== null
-                    ? previewTextContent
-                    : 'Đang nạp nội dung văn bản...'}
-                </div>
+              ) : previewTextContent != null ? (
+                <pre className="w-full h-full max-w-4xl bg-white dark:bg-[#1a1a20] rounded-xl border border-black/[0.08] dark:border-white/10 p-4 text-[12.5px] font-mono text-[#1d1d1f] dark:text-[#f5f5f7] overflow-auto whitespace-pre-wrap select-text">
+                  {previewTextContent}
+                </pre>
               ) : (
-                <div className="text-center py-10 px-6 max-w-md">
-                  <div
-                    className="inline-block mb-4 p-4 rounded-3xl bg-black/[0.04] dark:bg-white/[0.06] shadow-inner"
-                    dangerouslySetInnerHTML={{
-                      __html: getAppleDocSvg(currentFilePreview.ext).replace(
-                        'width="26" height="32"',
-                        'width="64" height="78"'
-                      ),
-                    }}
-                  />
-                  <h4 className="text-[16px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] mb-1.5 break-words">
-                    {currentFilePreview.name}
-                  </h4>
-                  <p className="text-[12.5px] text-[#86868b] leading-relaxed mb-5">
-                    Tệp định dạng <strong>.{currentFilePreview.ext.toUpperCase()}</strong> (
-                    {currentFilePreview.size || 'tệp đính kèm'}). Bạn có thể tải về để mở bằng ứng
-                    dụng tương ứng trên máy tính.
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => triggerDownload(currentFilePreview)}
-                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#0071e3] hover:bg-[#0077ed] text-white text-[13px] font-semibold shadow-md hover:shadow-lg transition-[transform,opacity,background-color,border-color,color] active:scale-95 cursor-pointer"
-                  >
-                    <SFArrowDownToLine size={14} />
-                    <span>Tải xuống tệp tin ({currentFilePreview.size || 'tệp đính kèm'})</span>
-                  </button>
+                <div className="text-center p-8 text-[#86868b] text-[13px]">
+                  Không hỗ trợ xem trước định dạng này. Vui lòng tải xuống để mở tệp.
                 </div>
               )}
             </div>

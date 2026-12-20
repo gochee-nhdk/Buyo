@@ -148,6 +148,8 @@ import {
   applyNoteTextColor,
   linkifyEditorDomPreservingSelection,
   extractNoteActionEntities,
+  isZaloEligiblePhone,
+  normalizePhoneKey,
 } from './quick-note/noteRichEntities';
 import {
   type ExcelSheetPreview,
@@ -680,7 +682,33 @@ export const QuickNoteWindow: React.FC = () => {
   const localContentRef = useRef('');
   const localChecklistRef = useRef(''); // Ref riêng cho checklist
   const activeNoteIdRef = useRef<string | null>(null);
+  const lastEditorRangeRef = useRef<Range | null>(null);
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [hiddenZaloPhones, setHiddenZaloPhones] = useState<Set<string>>(() => {
+    try {
+      const raw = localStorage.getItem('buyo_hidden_zalo_phones_v1');
+      if (!raw) return new Set<string>();
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? new Set(parsed.filter((v): v is string => typeof v === 'string')) : new Set<string>();
+    } catch {
+      return new Set<string>();
+    }
+  });
+  const toggleHiddenZaloPhone = useCallback((phone: string) => {
+    const key = normalizePhoneKey(phone);
+    if (!key) return;
+    setHiddenZaloPhones((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      try {
+        localStorage.setItem('buyo_hidden_zalo_phones_v1', JSON.stringify(Array.from(next)));
+      } catch {
+        // ignore storage quota errors
+      }
+      return next;
+    });
+  }, []);
 
   // Image & Screenshot states
   const [isCapturingScreen, setIsCapturingScreen] = useState(false);
@@ -967,56 +995,80 @@ export const QuickNoteWindow: React.FC = () => {
       .trim().length;
   }, [localContent]);
 
-  // ──────── Helper: Chèn HTML trực tiếp vào khung soạn thảo tại con trỏ ────────
+  // ──────── Helper: Chèn HTML trực tiếp vào khung soạn thảo tại con trỏ (hoặc cuối ghi chú nếu chưa click vào note) ────────
   const insertHtmlIntoEditor = useCallback((html: string, options?: { skipSave?: boolean }) => {
     const targetEl = editorRef.current;
     if (!targetEl) return '';
-    targetEl.focus();
 
     // Sanitize injected HTML to prevent XSS execution
     const safeHtml = sanitizeNoteHTML(html);
 
-    const sel = window.getSelection();
-    if (sel && sel.rangeCount > 0 && targetEl.contains(sel.anchorNode)) {
-      const range = sel.getRangeAt(0);
+    // Xác định vùng chọn / con trỏ TRƯỚC khi focus (vì focus() tự đặt con trỏ về đầu nếu chưa từng click)
+    let savedRange: Range | null = null;
+    const currentSel = window.getSelection();
+    if (
+      document.activeElement === targetEl &&
+      currentSel &&
+      currentSel.rangeCount > 0 &&
+      targetEl.contains(currentSel.anchorNode)
+    ) {
+      savedRange = currentSel.getRangeAt(0).cloneRange();
+    } else if (
+      lastEditorRangeRef.current &&
+      targetEl.contains(lastEditorRangeRef.current.startContainer) &&
+      targetEl.contains(lastEditorRangeRef.current.endContainer)
+    ) {
+      savedRange = lastEditorRangeRef.current.cloneRange();
+    }
 
+    const tempContainer = document.createElement('div');
+    tempContainer.innerHTML = safeHtml;
+    const frag = document.createDocumentFragment();
+    let node: ChildNode | null;
+    let lastNode: ChildNode | null = null;
+    while ((node = tempContainer.firstChild)) {
+      lastNode = frag.appendChild(node);
+    }
+
+    if (savedRange) {
+      targetEl.focus();
       // Check if cursor or selection touches an attachment card or image wrapper
-      const anchorNode = sel.anchorNode;
+      const anchorNode = savedRange.startContainer;
       const anchorEl = anchorNode instanceof Element ? anchorNode : anchorNode?.parentElement;
       const insideCard = anchorEl?.closest('.apple-file-attachment, .apple-img-wrapper');
 
       if (insideCard) {
-        // Move selection right after the card to avoid corrupting or nesting inside it
-        range.setStartAfter(insideCard);
-        range.collapse(true);
-      } else if (!range.collapsed) {
-        // If selection spans attachments, collapse safely instead of deleting contents
-        const frag = range.cloneContents();
-        if (frag.querySelector('.apple-file-attachment, .apple-img-wrapper')) {
-          range.collapse(false);
+        savedRange.setStartAfter(insideCard);
+        savedRange.collapse(true);
+      } else if (!savedRange.collapsed) {
+        const cloned = savedRange.cloneContents();
+        if (cloned.querySelector('.apple-file-attachment, .apple-img-wrapper')) {
+          savedRange.collapse(false);
         } else {
-          range.deleteContents();
+          savedRange.deleteContents();
         }
       }
 
-      const el = document.createElement('div');
-      el.innerHTML = safeHtml;
-      const frag = document.createDocumentFragment();
-      let node: ChildNode | null;
-      let lastNode: ChildNode | null = null;
-      while ((node = el.firstChild)) {
-        lastNode = frag.appendChild(node);
-      }
-      range.insertNode(frag);
-      if (lastNode) {
-        range.setStartAfter(lastNode);
-        range.collapse(true);
-        sel.removeAllRanges();
-        sel.addRange(range);
+      savedRange.insertNode(frag);
+      const selAfter = window.getSelection();
+      if (lastNode && selAfter) {
+        const caretRange = document.createRange();
+        caretRange.setStartAfter(lastNode);
+        caretRange.collapse(true);
+        selAfter.removeAllRanges();
+        selAfter.addRange(caretRange);
+        lastEditorRangeRef.current = caretRange.cloneRange();
       }
     } else {
-      // Nếu chưa focus trong editor, thêm vào cuối nội dung
-      targetEl.innerHTML = (targetEl.innerHTML || '') + safeHtml;
+      // Nếu người dùng chưa click vào vị trí bất kỳ trong note -> tự động thêm xuống cuối cùng
+      targetEl.appendChild(frag);
+      lastEditorRangeRef.current = null;
+      // Cuộn mượt xuống cuối để thấy file vừa chèn
+      requestAnimationFrame(() => {
+        if (targetEl) {
+          targetEl.scrollTop = targetEl.scrollHeight;
+        }
+      });
     }
 
     const updated = targetEl.innerHTML;
@@ -1758,6 +1810,13 @@ export const QuickNoteWindow: React.FC = () => {
   const handleEditorSelect = useCallback(() => {
     if (!editorRef.current || !canvasRef.current) return;
     const sel = window.getSelection();
+    if (sel && sel.rangeCount > 0 && editorRef.current.contains(sel.anchorNode)) {
+      try {
+        lastEditorRangeRef.current = sel.getRangeAt(0).cloneRange();
+      } catch {
+        // ignore detached range errors
+      }
+    }
     if (!sel || sel.rangeCount === 0 || sel.isCollapsed) {
       setSelectionState(null);
       setToolbarCoords(null);
@@ -3066,6 +3125,7 @@ export const QuickNoteWindow: React.FC = () => {
           savePendingDraft(activeNoteIdRef.current);
         }
         activeNoteIdRef.current = activeNote.id;
+        lastEditorRangeRef.current = null;
         const initialTitle = activeNote?.title || '';
         const initialContent = activeNote?.content || '';
 
@@ -3124,15 +3184,18 @@ export const QuickNoteWindow: React.FC = () => {
   }, [activeNote, editorMode, savePendingDraft]);
 
   // Ensure editorRef.current has the content when mounted, switching to text mode, active note changes, OR when unlocked!
+  // IMPORTANT: Never overwrite innerHTML while the editor is actively focused, otherwise the cursor jumps to start of note
+  // when typing Space after a phone number or deleting digits that unlink a smart entity.
   useLayoutEffect(() => {
     if (isOpen && editorMode === 'text' && !isNoteLocked && editorRef.current) {
+      if (document.activeElement === editorRef.current) return;
       const source = localContentRef.current || activeNote?.content || '';
       const html = ensureHtml(source, activeNote?.images);
       if (editorRef.current.innerHTML !== html) {
         editorRef.current.innerHTML = html;
       }
     }
-  }, [isOpen, editorMode, activeNote?.id, isNoteLocked, activeNote?.content, activeNote?.images]);
+  }, [isOpen, editorMode, activeNote?.id, isNoteLocked, activeNote?.images]);
 
   // Self-Healing Image Error Interceptor: Nếu thẻ img phát sinh lỗi tải (ví dụ blob URL cũ bị revoke),
   // tự động tìm ảnh tương ứng trong activeNote.images (dạng Base64 dataUrl) để khôi phục ngay lập tức
@@ -5913,7 +5976,7 @@ export const QuickNoteWindow: React.FC = () => {
                   <div
                     ref={(el) => {
                       (editorRef as any).current = el;
-                      if (el) {
+                      if (el && document.activeElement !== el) {
                         const source = localContentRef.current || activeNote?.content || '';
                         const html = ensureHtml(source, activeNote?.images);
                         if (el.innerHTML !== html) {
@@ -6429,7 +6492,10 @@ export const QuickNoteWindow: React.FC = () => {
                   {/* Inline Smart Entity Quick-Action Pill (Phone / Email / Link) */}
                   {activeEntityPopover && (() => {
                     const pop = activeEntityPopover;
-                    const isHotline = pop.type === 'phone' && /^(?:1800|1900)/.test(pop.value);
+                    const phoneKey = pop.type === 'phone' ? normalizePhoneKey(pop.value) : '';
+                    const isZaloEligible = pop.type === 'phone' && isZaloEligiblePhone(pop.value);
+                    const isZaloHidden = isZaloEligible && hiddenZaloPhones.has(phoneKey);
+                    const showZaloButton = isZaloEligible && !isZaloHidden;
                     const copyKey = `pop-${pop.type}-${pop.value}`;
                     const isCopied = copiedNoteEntityKey === copyKey;
                     return (
@@ -6477,7 +6543,7 @@ export const QuickNoteWindow: React.FC = () => {
                               <SFPhone size={11.5} />
                               <span>Gọi</span>
                             </a>
-                            {!isHotline && (
+                            {showZaloButton && (
                               <button
                                 type="button"
                                 onClick={() => {
@@ -6496,6 +6562,16 @@ export const QuickNoteWindow: React.FC = () => {
                               >
                                 <ZaloLogo size={15} className="rounded-[4px]" />
                                 <span>Zalo</span>
+                              </button>
+                            )}
+                            {isZaloEligible && (
+                              <button
+                                type="button"
+                                onClick={() => toggleHiddenZaloPhone(pop.value)}
+                                className="h-7 px-2 rounded-full inline-flex items-center gap-1 text-[11px] font-medium text-[#6e6e73] dark:text-[#a1a1a6] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/[0.06] dark:hover:bg-white/10 active:scale-95 transition-[transform,background-color,color] duration-150 cursor-pointer"
+                                title={isZaloHidden ? 'Hiện lại nút Zalo cho số này' : 'Đánh dấu số này không dùng Zalo (ẩn nút Zalo)'}
+                              >
+                                <span>{isZaloHidden ? 'Hiện Zalo' : 'Ẩn Zalo'}</span>
                               </button>
                             )}
                           </>
@@ -6538,7 +6614,7 @@ export const QuickNoteWindow: React.FC = () => {
                     const copyKey = `note-chip-${chip.type}-${chip.value}`;
                     const isCopied = copiedNoteEntityKey === copyKey;
                     if (chip.type === 'phone') {
-                      const isHotline = /^(?:1800|1900)/.test(chip.value);
+                      const showZaloChip = isZaloEligiblePhone(chip.value) && !hiddenZaloPhones.has(normalizePhoneKey(chip.value));
                       return (
                         <div
                           key={copyKey}
@@ -6552,7 +6628,7 @@ export const QuickNoteWindow: React.FC = () => {
                             <SFPhone size={11} className="text-[#248a3d] dark:text-[#30d158] shrink-0" />
                             <span className="whitespace-nowrap">{chip.label}</span>
                           </a>
-                          {!isHotline && (
+                          {showZaloChip && (
                             <button
                               type="button"
                               onClick={() => {
@@ -8310,7 +8386,7 @@ export const QuickNoteWindow: React.FC = () => {
                             );
                           }
                           if (chip.type === 'phone') {
-                            const isHotline = /^(?:1800|1900)/.test(chip.value);
+                            const showZaloChip = isZaloEligiblePhone(chip.value) && !hiddenZaloPhones.has(normalizePhoneKey(chip.value));
                             return (
                               <div
                                 key={copyKey}
@@ -8324,7 +8400,7 @@ export const QuickNoteWindow: React.FC = () => {
                                   <SFPhone size={12} className="text-[#30D158] shrink-0" />
                                   <span className="whitespace-nowrap">{chip.label}</span>
                                 </a>
-                                {!isHotline && (
+                                {showZaloChip && (
                                   <button
                                     type="button"
                                     onClick={() => {
