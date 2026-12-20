@@ -4,6 +4,7 @@ import { cn } from '@/lib/utils';
 import { motionTokens } from '@/lib/motion';
 import { useAnimatedPresence } from '@/hooks/useAnimatedPresence';
 import { acquireBodyScrollLock } from '@/lib/scrollLock';
+import { zIndexTokens } from '@/lib/designTokens';
 
 export interface AppleLiquidDialogProps {
   isOpen: boolean;
@@ -29,7 +30,7 @@ export interface AppleLiquidDialogProps {
 export const AppleLiquidDialog: React.FC<AppleLiquidDialogProps> = ({
   isOpen,
   onClose,
-  zIndex = 10005,
+  zIndex = zIndexTokens.modal,
   backdropClassName,
   overlayClassName,
   containerClassName,

@@ -33,6 +33,12 @@ export const motionTokens = {
     themeIrisClose: 460, // 460ms — circular iris theme transition (Dark -> Light contract)
   },
   stagger: 35, // 35ms — Apple list/card stagger interval (30-50ms)
+  staggerCap: 280, // Max cumulative stagger delay (ms) so long lists stay crisp
+  tiers: {
+    micro: { min: 100, max: 150, default: 120 },
+    overlay: { min: 200, max: 300, default: 260 },
+    layout: { min: 300, max: 500, default: 320 },
+  },
   easing: {
     // Enter: Apple's signature out-exponential spring deceleration
     spring:      'cubic-bezier(0.16, 1, 0.3, 1)',
@@ -60,7 +66,7 @@ export const motionTokens = {
   },
   scale: {
     hover:        1.012,
-    press:        0.972,
+    press:        0.98,
     activeSubtle: 0.988,
     dragElevation:1.016,
     modalEntrance:0.965,
@@ -74,26 +80,12 @@ export const motionTokens = {
 } as const;
 
 /**
- * Respects BOTH OS `prefers-reduced-motion: reduce` (WCAG 2.2 SC 2.3.3)
- * and the app's "Chế độ máy yếu" (`lowPowerMode`) toggle.
+ * Always-On Apple Motion Policy:
+ * Ignores OS/browser `prefers-reduced-motion: reduce` so all animations run at full fidelity.
+ * Only returns true if the user explicitly enabled in-app "Chế độ máy yếu" (`lowPowerMode`).
  */
 export function useReducedMotion(): boolean {
-  const lowPowerMode = useUiStore((s) => s.lowPowerMode);
-  const [osReduced, setOsReduced] = useState<boolean>(() => {
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
-    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  });
-
-  useEffect(() => {
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
-    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const onChange = (e: MediaQueryListEvent) => setOsReduced(e.matches);
-    setOsReduced(mq.matches);
-    mq.addEventListener('change', onChange);
-    return () => mq.removeEventListener('change', onChange);
-  }, []);
-
-  return lowPowerMode || osReduced;
+  return useUiStore((s) => s.lowPowerMode);
 }
 
 /**

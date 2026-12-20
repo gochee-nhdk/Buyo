@@ -210,7 +210,7 @@ export const LocalLockScreen: React.FC = () => {
       role="dialog"
       aria-modal="true"
       aria-label="Màn hình khóa ứng dụng"
-      className="fixed inset-0 z-[999999] flex items-center justify-center p-4 bg-black/40 dark:bg-black/60 backdrop-blur-md select-none animate-fade-in"
+      className="fixed inset-0 z-lockscreen flex items-center justify-center p-4 bg-black/40 dark:bg-black/60 backdrop-blur-md select-none animate-fade-in"
     >
       {/* Specular Ambient Glow (respects low-power mode via ambient-canvas-mesh class) */}
       <div className="ambient-canvas-mesh absolute top-1/4 w-96 h-96 bg-[#0071e3]/15 dark:bg-[#0071e3]/20 rounded-full blur-[140px] pointer-events-none" />

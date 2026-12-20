@@ -3402,8 +3402,7 @@ export const QuickNoteWindow: React.FC = () => {
       };
 
       playPopSound();
-      const prefersReducedMotion = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
-      if (wrapper && !prefersReducedMotion) {
+      if (wrapper) {
         wrapper.classList.add('apple-img-vanishing');
         window.setTimeout(finalizeDelete, 250);
       } else {
@@ -4279,7 +4278,7 @@ export const QuickNoteWindow: React.FC = () => {
       {isMobileScreen && (
         <div
           className={cn(
-            "fixed inset-0 bg-black/40 backdrop-blur-sm z-[9989] will-change-[opacity] [transform:translateZ(0)]",
+            "fixed inset-0 bg-black/40 backdrop-blur-sm z-quick-note-backdrop will-change-[opacity] [transform:translateZ(0)]",
             (isWindowClosing || isWindowMinimizing) ? "liquid-backdrop-exit" : "liquid-backdrop-enter"
           )}
           onClick={handleCloseNote}
@@ -4308,7 +4307,7 @@ export const QuickNoteWindow: React.FC = () => {
               }
         }
         className={cn(
-          "fixed z-[9990] bg-white/97 dark:bg-[#181822]/97 backdrop-blur-md flex flex-col overflow-hidden font-sans select-none [transform:translateZ(0)]",
+          "fixed z-quick-note bg-white/97 dark:bg-[#181822]/97 backdrop-blur-md flex flex-col overflow-hidden font-sans select-none [transform:translateZ(0)]",
           isMobileScreen
             ? "rounded-none border-0 max-w-none max-h-[100dvh] shadow-none pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)]"
             : cn(
@@ -6137,7 +6136,7 @@ export const QuickNoteWindow: React.FC = () => {
                     return (
                       <div
                         data-testid="templates-popover"
-                        className={`absolute right-0 bottom-full mb-2 w-[328px] max-w-[calc(100vw-2rem)] rounded-[22px] bg-white/95 dark:bg-[#1c1c24]/95 backdrop-blur-md border border-black/[0.08] dark:border-white/14 p-2 shadow-[0_24px_56px_-10px_rgba(0,0,0,0.22),0_4px_16px_rgba(0,0,0,0.08),inset_0_1px_0_rgba(255,255,255,0.7)] dark:shadow-[0_24px_56px_-10px_rgba(0,0,0,0.65),inset_0_1px_0_rgba(255,255,255,0.08)] z-[10020] ${templatesPresence.isExiting ? 'apple-popover-close-br pointer-events-none' : 'apple-popover-br'}`}
+                        className={`absolute right-0 bottom-full mb-2 w-[328px] max-w-[calc(100vw-2rem)] rounded-[22px] bg-white/95 dark:bg-[#1c1c24]/95 backdrop-blur-md border border-black/[0.08] dark:border-white/14 p-2 shadow-[0_24px_56px_-10px_rgba(0,0,0,0.22),0_4px_16px_rgba(0,0,0,0.08),inset_0_1px_0_rgba(255,255,255,0.7)] dark:shadow-[0_24px_56px_-10px_rgba(0,0,0,0.65),inset_0_1px_0_rgba(255,255,255,0.08)] z-modal-nested ${templatesPresence.isExiting ? 'apple-popover-close-br pointer-events-none' : 'apple-popover-br'}`}
                       >
                         <div className="max-h-[364px] overflow-y-auto space-y-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                           {modeTemplates.map((tpl) => (
@@ -6248,7 +6247,7 @@ export const QuickNoteWindow: React.FC = () => {
                   {zaloMenuPresence.shouldRender && (
                     <div
                       data-testid="zalo-copy-popover"
-                      className={`absolute right-0 bottom-full mb-2 w-64 max-w-[calc(100vw-2rem)] rounded-[18px] bg-white/96 dark:bg-[#1c1c24]/96 backdrop-blur-md border border-black/[0.08] dark:border-white/14 p-1.5 shadow-[0_20px_48px_-8px_rgba(0,0,0,0.24),0_4px_12px_rgba(0,0,0,0.08)] z-[10020] ${zaloMenuPresence.isExiting ? 'apple-popover-close-br pointer-events-none' : 'apple-popover-br'}`}
+                      className={`absolute right-0 bottom-full mb-2 w-64 max-w-[calc(100vw-2rem)] rounded-[18px] bg-white/96 dark:bg-[#1c1c24]/96 backdrop-blur-md border border-black/[0.08] dark:border-white/14 p-1.5 shadow-[0_20px_48px_-8px_rgba(0,0,0,0.24),0_4px_12px_rgba(0,0,0,0.08)] z-modal-nested ${zaloMenuPresence.isExiting ? 'apple-popover-close-br pointer-events-none' : 'apple-popover-br'}`}
                     >
                       <button
                         type="button"
@@ -7240,7 +7239,7 @@ export const QuickNoteWindow: React.FC = () => {
                 }
               }}
               className={cn(
-                "fixed inset-0 z-[10002] bg-black/82 dark:bg-black/90 backdrop-blur-md flex flex-col items-center justify-between p-4 sm:p-6 select-none will-change-[opacity]",
+                "fixed inset-0 z-quick-note-submodal bg-black/82 dark:bg-black/90 backdrop-blur-md flex flex-col items-center justify-between p-4 sm:p-6 select-none will-change-[opacity]",
                 lightboxPresence.isExiting
                   ? "liquid-backdrop-exit pointer-events-none"
                   : "liquid-backdrop-enter pointer-events-auto"

@@ -35,7 +35,7 @@ export const AppleCheckbox: React.FC<AppleCheckboxProps> = ({
     <label
       title={title}
       className={cn(
-        'group inline-flex items-center gap-2.5 select-none transition-opacity duration-150',
+        'group inline-flex items-center gap-2.5 select-none transition-opacity duration-hover',
         disabled ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer',
         description && 'items-start',
         className
@@ -54,19 +54,19 @@ export const AppleCheckbox: React.FC<AppleCheckboxProps> = ({
       {/* Apple Tactile Checkbox Box */}
       <div
         className={cn(
-          'relative flex items-center justify-center shrink-0 transition-[transform,background-color,border-color] duration-micro ease-spring peer-focus-visible:ring-2 peer-focus-visible:ring-[#0071e3]/50 dark:peer-focus-visible:ring-[#2997ff]/60 peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-white dark:peer-focus-visible:ring-offset-[#1c1c1e]',
+          'relative flex items-center justify-center shrink-0 transition-[transform,background-color,border-color] duration-micro ease-spring peer-focus-visible:ring-2 peer-focus-visible:ring-macos-blue/50 peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-white dark:peer-focus-visible:ring-offset-[#1c1c1e]',
           isSm ? 'w-4 h-4 rounded-[4.5px]' : 'w-[18px] h-[18px] rounded-[5.5px]',
           !disabled && 'active:scale-90 group-active:scale-90',
           checked
-            ? 'bg-[#0088FF] dark:bg-[#0091FF] border-[#0088FF] dark:border-[#0091FF] text-white shadow-[0_1px_4px_rgba(0,136,255,0.35)]'
-            : 'border-[1.5px] border-black/25 dark:border-white/30 bg-white/70 dark:bg-black/30 group-hover:border-[#0088FF] dark:group-hover:border-[#0091FF] group-hover:bg-white/90 dark:group-hover:bg-black/50',
+            ? 'bg-macos-blue border-macos-blue text-white shadow-[0_1px_4px_rgba(0,136,255,0.35)]'
+            : 'border-[1.5px] border-black/25 dark:border-white/30 bg-white/70 dark:bg-black/30 group-hover:border-macos-blue group-hover:bg-white/90 dark:group-hover:bg-black/50',
           boxClassName
         )}
       >
         <SFCheckmark
           size={isSm ? 10 : 12}
           className={cn(
-            'stroke-[3] text-white transition-[transform,opacity] duration-150 ease-spring drop-shadow-xs',
+            'stroke-[3] text-white transition-[transform,opacity] duration-micro ease-spring drop-shadow-xs',
             checked ? 'opacity-100 scale-100' : 'opacity-0 scale-50'
           )}
         />
@@ -75,12 +75,12 @@ export const AppleCheckbox: React.FC<AppleCheckboxProps> = ({
       {(label || description) && (
         <div className="min-w-0 flex-1">
           {label && (
-            <div className="text-[13px] font-medium text-[#1d1d1f] dark:text-[#f5f5f7] tracking-tight leading-snug group-hover:text-black dark:group-hover:text-white transition-colors">
+            <div className="text-[13px] font-medium text-fm-textPrimary tracking-tight leading-snug group-hover:text-black dark:group-hover:text-white transition-colors duration-micro">
               {label}
             </div>
           )}
           {description && (
-            <div className="text-[11.5px] text-[#86868b] dark:text-[#a1a1a6] leading-tight mt-0.5">
+            <div className="text-[11.5px] text-fm-textTertiary leading-tight mt-0.5">
               {description}
             </div>
           )}
@@ -118,15 +118,15 @@ export const AppleSwitch: React.FC<AppleSwitchProps> = ({
   className,
 }) => {
   const isSm = size === 'sm';
-  const greenClass = 'bg-[#34c759] dark:bg-[#30d158]';
-  const blueClass = 'bg-[#0071e3] dark:bg-[#2997ff]';
+  const greenClass = 'bg-macos-green';
+  const blueClass = 'bg-fm-accent';
   const activeBg = activeColor === 'green' ? greenClass : blueClass;
 
   return (
     <label
       title={title}
       className={cn(
-        'group inline-flex items-center justify-between gap-3 select-none transition-opacity duration-150',
+        'group inline-flex items-center justify-between gap-3 select-none transition-opacity duration-hover',
         disabled ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer',
         className
       )}
@@ -146,12 +146,12 @@ export const AppleSwitch: React.FC<AppleSwitchProps> = ({
       {(label || description) && (
         <div className="min-w-0 flex-1">
           {label && (
-            <div className="text-[13px] font-medium text-[#1d1d1f] dark:text-[#f5f5f7] tracking-tight leading-snug">
+            <div className="text-[13px] font-medium text-fm-textPrimary tracking-tight leading-snug">
               {label}
             </div>
           )}
           {description && (
-            <div className="text-[11.5px] text-[#86868b] dark:text-[#a1a1a6] leading-tight mt-0.5">
+            <div className="text-[11.5px] text-fm-textTertiary leading-tight mt-0.5">
               {description}
             </div>
           )}
@@ -161,7 +161,7 @@ export const AppleSwitch: React.FC<AppleSwitchProps> = ({
       {/* macOS Toggle Switch Track */}
       <div
         className={cn(
-          'relative p-0.5 rounded-full transition-colors duration-hover ease-spring shrink-0 shadow-inner peer-focus-visible:ring-2 peer-focus-visible:ring-[#0071e3]/50 dark:peer-focus-visible:ring-[#2997ff]/60 peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-white dark:peer-focus-visible:ring-offset-[#1c1c1e]',
+          'relative p-0.5 rounded-pill transition-colors duration-hover ease-spring shrink-0 shadow-inner peer-focus-visible:ring-2 peer-focus-visible:ring-macos-blue/50 peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-white dark:peer-focus-visible:ring-offset-[#1c1c1e]',
           isSm ? 'w-9 h-5' : 'w-10 h-6',
           !disabled && 'active:scale-95 group-active:scale-95',
           checked ? activeBg : 'bg-black/20 dark:bg-white/20'
@@ -170,7 +170,7 @@ export const AppleSwitch: React.FC<AppleSwitchProps> = ({
         {/* Toggle Knob */}
         <div
           className={cn(
-            'rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,0.3)] transition-transform duration-200 ease-spring',
+            'rounded-pill bg-white shadow-[0_1px_3px_rgba(0,0,0,0.3)] transition-transform duration-popover ease-spring',
             isSm
               ? checked
                 ? 'w-4 h-4 translate-x-4'

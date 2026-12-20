@@ -98,7 +98,7 @@ export const WorkspaceSearchBar: React.FC<WorkspaceSearchBarProps> = React.memo(
 
 
     return (
-      <div className="relative z-[25] glass-material rounded-[20px] p-3 sm:p-3.5 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 sm:gap-3 shadow-xs">
+      <div className="relative z-sticky glass-material rounded-[20px] p-3 sm:p-3.5 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 sm:gap-3 shadow-xs">
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-1 min-w-0">
           <div className="relative w-full sm:w-80 md:w-96 shrink-0 group">
             <SFMagnifyingglass
@@ -187,7 +187,7 @@ export const WorkspaceSearchBar: React.FC<WorkspaceSearchBarProps> = React.memo(
                 </button>
 
                 {categoryPresence.shouldRender && (
-                  <div className={`absolute left-0 top-full mt-2 w-64 max-w-[calc(100vw-2rem)] rounded-2xl bg-white/98 dark:bg-[#1c1c24]/98 border border-black/10 dark:border-white/15 p-1.5 shadow-[0_20px_48px_-6px_rgba(0,0,0,0.22),0_6px_16px_rgba(0,0,0,0.08)] z-[60] isolate ${categoryPresence.isExiting ? 'apple-popover-close-tl pointer-events-none' : 'apple-popover-tl'}`}>
+                  <div className={`absolute left-0 top-full mt-2 w-64 max-w-[calc(100vw-2rem)] rounded-2xl bg-white/98 dark:bg-[#1c1c24]/98 border border-black/10 dark:border-white/15 p-1.5 shadow-[0_20px_48px_-6px_rgba(0,0,0,0.22),0_6px_16px_rgba(0,0,0,0.08)] z-dropdown isolate ${categoryPresence.isExiting ? 'apple-popover-close-tl pointer-events-none' : 'apple-popover-tl'}`}>
                     <div className="max-h-60 overflow-y-auto space-y-0.5 scrollbar-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                       <button
                         type="button"
@@ -280,7 +280,7 @@ export const WorkspaceSearchBar: React.FC<WorkspaceSearchBarProps> = React.memo(
               </button>
 
               {storeTypePresence.shouldRender && (
-                <div className={`absolute left-0 top-full mt-2 w-60 max-w-[calc(100vw-2rem)] rounded-2xl bg-white/98 dark:bg-[#1c1c24]/98 border border-black/10 dark:border-white/15 p-1.5 shadow-[0_20px_48px_-6px_rgba(0,0,0,0.22),0_6px_16px_rgba(0,0,0,0.08)] z-[60] isolate ${storeTypePresence.isExiting ? 'apple-popover-close-tl pointer-events-none' : 'apple-popover-tl'}`}>
+                <div className={`absolute left-0 top-full mt-2 w-60 max-w-[calc(100vw-2rem)] rounded-2xl bg-white/98 dark:bg-[#1c1c24]/98 border border-black/10 dark:border-white/15 p-1.5 shadow-[0_20px_48px_-6px_rgba(0,0,0,0.22),0_6px_16px_rgba(0,0,0,0.08)] z-dropdown isolate ${storeTypePresence.isExiting ? 'apple-popover-close-tl pointer-events-none' : 'apple-popover-tl'}`}>
                   <div className="max-h-60 overflow-y-auto space-y-0.5 scrollbar-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                     <button
                       type="button"

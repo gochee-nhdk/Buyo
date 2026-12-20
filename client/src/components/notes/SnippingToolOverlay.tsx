@@ -260,7 +260,7 @@ export const SnippingToolOverlay: React.FC<SnippingToolOverlayProps> = ({
       onPointerDown={handleMouseDown}
       onPointerMove={handleMouseMove}
       onPointerUp={handleMouseUp}
-      className="fixed inset-0 z-[11000] cursor-crosshair select-none touch-none overflow-hidden bg-black/90 apple-backdrop-enter"
+      className="fixed inset-0 z-snipping cursor-crosshair select-none touch-none overflow-hidden bg-black/90 apple-backdrop-enter"
       style={{ userSelect: 'none' }}
     >
       {/* Background Frozen Snapshot Image */}

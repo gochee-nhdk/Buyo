@@ -181,14 +181,31 @@
     --primary-foreground: #ffffff;
     --sidebar-width: 268px;
 
+    /* Semantic Apple HIG Surface, Text & Status Tokens (Light) */
+    --fm-text-primary: #1d1d1f;
+    --fm-text-secondary: #6e6e73;
+    --fm-text-tertiary: #86868b;
+    --fm-accent: #0071e3;
+    --fm-accent-hover: #0077ed;
+    --fm-success: #34c759;
+    --fm-warning: #ff8d28;
+    --fm-danger: #ff383c;
+    --fm-info: #0088ff;
+    --fm-focus-ring: rgba(0, 136, 255, 0.50);
+    --fm-surface-card: rgba(255, 255, 255, 0.92);
+    --fm-surface-modal: rgba(255, 255, 255, 0.96);
+    --fm-border-hairline: rgba(0, 0, 0, 0.08);
+    --fm-border-strong: rgba(0, 0, 0, 0.16);
+
     /* Mobile & Cross-Platform Safe Area Insets (iOS Safari, Dynamic Island, Android Nav Pill) */
     --sat: env(safe-area-inset-top, 0px);
     --sab: env(safe-area-inset-bottom, 0px);
     --sal: env(safe-area-inset-left, 0px);
     --sar: env(safe-area-inset-right, 0px);
     
-    /* Concentric Corner Radii Family (macOS 27) */
+    /* Concentric Corner Radii Family (macOS 27: outerRadius = innerRadius + padding) */
     --window-radius: 28px;
+    --modal-radius: 24px;
     --surface-radius: 20px;
     --card-radius: 16px;
     --control-radius: 12px;
@@ -280,6 +297,22 @@
     --border: rgba(255, 255, 255, 0.14);
     --primary: #2997ff;
     --primary-foreground: #ffffff;
+
+    /* Semantic Apple HIG Surface, Text & Status Tokens (Dark) */
+    --fm-text-primary: #f5f5f7;
+    --fm-text-secondary: #a1a1a6;
+    --fm-text-tertiary: #8e8e93;
+    --fm-accent: #2997ff;
+    --fm-accent-hover: #4da6ff;
+    --fm-success: #30d158;
+    --fm-warning: #ff9230;
+    --fm-danger: #ff4245;
+    --fm-info: #0091ff;
+    --fm-focus-ring: rgba(0, 145, 255, 0.60);
+    --fm-surface-card: rgba(28, 28, 34, 0.92);
+    --fm-surface-modal: rgba(28, 28, 34, 0.96);
+    --fm-border-hairline: rgba(255, 255, 255, 0.12);
+    --fm-border-strong: rgba(255, 255, 255, 0.22);
     
     /* Dark Liquid Glass Tokens */
     --glass-background: rgba(29, 29, 31, 0.78);
@@ -2241,14 +2274,6 @@ tbody td {
   transition-duration: 90ms;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .apple-img-wrapper.apple-img-vanishing {
-    animation: none;
-    opacity: 0;
-    transition: opacity 120ms ease;
-  }
-}
-
 /* Apple File Attachment Card Buttons (Preview, Download, Delete) - Apple Neutral Minimalist Glass */
 .apple-file-attachment button,
 .apple-file-attachment a {
@@ -3113,18 +3138,10 @@ button:not(:disabled):not([data-no-motion]):active,
 }
 
 /* ==========================================================================
-   WCAG 2.2 SC 2.3.3 — Strictly respect OS prefers-reduced-motion: reduce
+   Always-On Apple HIG Motion Policy (Override OS Reduced Motion)
+   All transitions & spring animations always execute at full fidelity even when
+   the OS or browser requests prefers-reduced-motion: reduce.
    ========================================================================== */
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
-  }
-}
 
 /* ==========================================================================
    Low-Power Mode ("Chế độ máy yếu") — Disable ALL animations/motion, backdrop-filter & ambient orbs for maximum speed

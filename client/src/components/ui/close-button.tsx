@@ -59,11 +59,12 @@ export const CloseButton = React.forwardRef<HTMLButtonElement, CloseButtonProps>
         aria-label={label}
         title={title}
         className={cn(
-          'group relative inline-flex items-center justify-center rounded-full shrink-0 select-none cursor-pointer',
+          'group relative inline-flex items-center justify-center rounded-pill shrink-0 select-none cursor-pointer',
           'bg-black/5 dark:bg-white/10 hover:bg-black/10 dark:hover:bg-white/20 active:bg-black/15 dark:active:bg-white/25',
-          'text-[#76767b] hover:text-[#1d1d1f] dark:text-[#a1a1a6] dark:hover:text-white',
-          'focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0088FF]/50 dark:focus-visible:ring-[#0091FF]/60',
-          'transition-[transform,background-color,color] duration-140 ease-spring active:scale-90 touch-manipulation',
+          'text-fm-textSecondary hover:text-fm-textPrimary',
+          'focus:outline-none focus-visible:ring-2 focus-visible:ring-macos-blue/50',
+          'disabled:opacity-40 disabled:cursor-not-allowed',
+          'transition-[transform,background-color,color] duration-micro ease-spring active:scale-95 touch-manipulation',
           sizeConfig.btn,
           className
         )}
@@ -77,7 +78,7 @@ export const CloseButton = React.forwardRef<HTMLButtonElement, CloseButtonProps>
           strokeLinecap="round"
           strokeLinejoin="round"
           className={cn(
-            'pointer-events-none transition-transform duration-150 group-active:scale-95',
+            'pointer-events-none transition-transform duration-micro group-active:scale-95',
             sizeConfig.icon
           )}
         >

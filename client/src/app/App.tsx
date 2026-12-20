@@ -10,6 +10,7 @@ import { useNoteStore } from '@/stores/note-store';
 import { reminderService } from '@/services/reminderService';
 import { warmupBackend } from '@/lib/api';
 import { startApiKeyHealthMonitor } from '@/services/apiKeyHealth';
+import { zIndexTokens } from '@/lib/designTokens';
 import {
   SW_UPDATE_POLL_INTERVAL_MS,
   createThrottledUpdateChecker,
@@ -104,21 +105,11 @@ function WorkspaceDataBootstrap() {
 
 function LowPowerSync() {
   const lowPowerMode = useUiStore((state) => state.lowPowerMode);
-  const lowPowerModeUserSet = useUiStore((state) => state.lowPowerModeUserSet);
-  const syncAutoLowPowerMode = useUiStore((state) => state.syncAutoLowPowerMode);
 
   useEffect(() => {
     const root = document.documentElement;
     root.setAttribute('data-low-power', lowPowerMode ? 'true' : 'false');
   }, [lowPowerMode]);
-
-  useEffect(() => {
-    if (lowPowerModeUserSet || typeof window === 'undefined' || !window.matchMedia) return;
-    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const handleChange = () => syncAutoLowPowerMode();
-    mq.addEventListener('change', handleChange);
-    return () => mq.removeEventListener('change', handleChange);
-  }, [lowPowerModeUserSet, syncAutoLowPowerMode]);
 
   return null;
 }
@@ -158,7 +149,7 @@ function ServiceWorkerUpdater() {
         (t) => (
           <div
             onClick={(e) => e.stopPropagation()}
-            className="flex items-center justify-between gap-3 text-[13px] text-[#1d1d1f] dark:text-[#f5f5f7]"
+            className="flex items-center justify-between gap-3 text-macos-body text-fm-textPrimary"
           >
             <span className="font-medium">Đã có bản cập nhật mới cho FM Workspace.</span>
             <button
@@ -167,7 +158,7 @@ function ServiceWorkerUpdater() {
                 toast.dismiss(t.id);
                 onReload();
               }}
-              className="px-3 py-1 rounded-full text-[12px] font-semibold text-white bg-[#0071e3] hover:bg-[#0077ed] shrink-0 transition-colors cursor-pointer"
+              className="px-3 py-1 rounded-pill text-macos-callout font-semibold text-white bg-fm-accent hover:bg-fm-accentHover active:scale-[0.98] shrink-0 transition-[background-color,transform] duration-micro ease-spring cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-macos-blue/50"
             >
               Tải lại
             </button>
@@ -410,7 +401,7 @@ function WorkspaceToaster() {
         top: 'calc(env(safe-area-inset-top, 0px) + 14px)',
         left: `${bounds.left}px`,
         right: `${bounds.right}px`,
-        zIndex: 99999,
+        zIndex: zIndexTokens.toast,
       }}
       toastOptions={{
         duration: 2500,

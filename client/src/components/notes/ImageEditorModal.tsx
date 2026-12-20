@@ -2431,7 +2431,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
       aria-modal="true"
       aria-label="Chỉnh sửa hình ảnh Apple Markup"
       className={cn(
-        "fixed inset-0 h-[100dvh] max-h-[100dvh] pb-[env(safe-area-inset-bottom,0px)] z-[10040] flex flex-col bg-[#0a0a0e]/96 select-none overflow-hidden antialiased will-change-[opacity]",
+        "fixed inset-0 h-[100dvh] max-h-[100dvh] pb-[env(safe-area-inset-bottom,0px)] z-image-editor flex flex-col bg-[#0a0a0e]/96 select-none overflow-hidden antialiased will-change-[opacity]",
         isExiting ? "liquid-backdrop-exit pointer-events-none" : "liquid-backdrop-enter pointer-events-auto"
       )}
       style={{ fontFamily: '"SF Pro Text", "SF Pro", -apple-system, BlinkMacSystemFont, sans-serif' }}

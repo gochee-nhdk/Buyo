@@ -6,17 +6,25 @@ import { fileURLToPath } from 'url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-console.log('=== WCAG REDUCED-MOTION & LOW-POWER MODE TESTS ===');
+console.log('=== ALWAYS-ON APPLE MOTION & LOW-POWER MODE TESTS ===');
 
-// 1. Verify index.css restores WCAG 2.2 SC 2.3.3 @media (prefers-reduced-motion: reduce)
+// 1. Verify index.css and LiveTextOverlay.tsx have ZERO @media (prefers-reduced-motion: reduce) blocks
 const indexCss = fs.readFileSync(path.resolve(__dirname, '../index.css'), 'utf8');
 assert.ok(
-  /@media\s*\(\s*prefers-reduced-motion\s*:\s*reduce\s*\)[\s\S]*?animation-duration\s*:\s*0\.01ms/i.test(indexCss),
-  'index.css must contain @media (prefers-reduced-motion: reduce) collapsing animations to 0.01ms'
+  !/@media\s*\(\s*prefers-reduced-motion\s*:\s*reduce\s*\)/i.test(indexCss),
+  'index.css must NOT contain @media (prefers-reduced-motion: reduce) (Always-On Motion policy)'
 );
-console.log('[PASS] 1. index.css restores @media (prefers-reduced-motion: reduce) for WCAG 2.2 SC 2.3.3');
+const liveTextTsx = fs.readFileSync(
+  path.resolve(__dirname, '../components/notes/LiveTextOverlay.tsx'),
+  'utf8'
+);
+assert.ok(
+  !/@media\s*\(\s*prefers-reduced-motion\s*:\s*reduce\s*\)/i.test(liveTextTsx),
+  'LiveTextOverlay.tsx must NOT contain @media (prefers-reduced-motion: reduce)'
+);
+console.log('[PASS] 1. Zero @media (prefers-reduced-motion: reduce) blocks remain in CSS/TSX');
 
-// 2. Verify index.css disables backdrop-filter and hides ambient layers under data-low-power="true"
+// 2. Verify index.css disables backdrop-filter and hides ambient layers under manual data-low-power="true"
 assert.ok(
   /html\[data-low-power="true"\][\s\S]*?backdrop-filter\s*:\s*none\s*!important/i.test(indexCss),
   'index.css must disable backdrop-filter when html[data-low-power="true"]'
@@ -25,17 +33,17 @@ assert.ok(
   /html\[data-low-power="true"\]\s*\.ambient-canvas-mesh[\s\S]*?display\s*:\s*none\s*!important/i.test(indexCss),
   'index.css must hide ambient canvas layers when html[data-low-power="true"]'
 );
-console.log('[PASS] 2. index.css enforces low-power mode rules (no backdrop-filter, hidden ambient layers)');
+console.log('[PASS] 2. index.css enforces manual low-power mode rules (no backdrop-filter, hidden ambient layers)');
 
-// 3. Verify main.tsx no longer calls motionGuardian.enforceMotion()
+// 3. Verify main.tsx does not call motionGuardian.enforceMotion()
 const mainTsx = fs.readFileSync(path.resolve(__dirname, '../main.tsx'), 'utf8');
 assert.ok(
   !/motionGuardian\.enforceMotion\s*\(/i.test(mainTsx),
   'main.tsx must NOT call motionGuardian.enforceMotion()'
 );
-console.log('[PASS] 3. main.tsx does not call motionGuardian.enforceMotion()');
+console.log('[PASS] 3. main.tsx stays clean without monkey-patching matchMedia');
 
-// 4. Verify motionGuardian does NOT hijack window.matchMedia
+// 4. Verify shouldReduceMotion() IGNORES OS prefers-reduced-motion: reduce (Always-On Motion)
 let reducedMotionMatches = true;
 const fakeWindow: any = {
   matchMedia: (q: string) => ({
@@ -60,12 +68,14 @@ const fakeDocument: any = {
 const { motionGuardian, shouldReduceMotion, triggerLiquidSpringClick } = await import('./motionGuardian');
 motionGuardian.enforceMotion();
 
-const mql = fakeWindow.matchMedia('(prefers-reduced-motion: reduce)');
-assert.strictEqual(mql.matches, true, 'matchMedia(prefers-reduced-motion: reduce) must remain true');
-assert.strictEqual(shouldReduceMotion(), true, 'shouldReduceMotion() must return true when OS prefers reduced motion');
-console.log('[PASS] 4. motionGuardian preserves native window.matchMedia(prefers-reduced-motion: reduce)');
+assert.strictEqual(
+  shouldReduceMotion(),
+  false,
+  'shouldReduceMotion() must return false even when OS prefers-reduced-motion: reduce is true'
+);
+console.log('[PASS] 4. shouldReduceMotion() ignores OS prefers-reduced-motion: reduce (Always-On Motion)');
 
-// 5. Verify triggerLiquidSpringClick respects prefers-reduced-motion and data-low-power="true"
+// 5. Verify triggerLiquidSpringClick runs even under OS prefers-reduced-motion, and skips only on manual data-low-power="true"
 let animateCalls = 0;
 const fakeButton: any = {
   animate: () => {
@@ -73,26 +83,26 @@ const fakeButton: any = {
   },
 };
 
-// 5a. Reduced motion enabled -> must NOT animate
+// 5a. OS Reduced motion enabled -> MUST STILL ANIMATE (Always-On Motion)
 reducedMotionMatches = true;
 fakeDocument.documentElement.dataset = {};
 triggerLiquidSpringClick(fakeButton);
-assert.strictEqual(animateCalls, 0, 'triggerLiquidSpringClick must skip animation when prefers-reduced-motion: reduce');
+assert.strictEqual(animateCalls, 1, 'triggerLiquidSpringClick must still animate when OS prefers-reduced-motion: reduce');
 
-// 5b. Low-power mode enabled -> must NOT animate
+// 5b. Manual Low-power mode enabled -> skips animation
 reducedMotionMatches = false;
 fakeDocument.documentElement.dataset = { lowPower: 'true' };
 triggerLiquidSpringClick(fakeButton);
-assert.strictEqual(animateCalls, 0, 'triggerLiquidSpringClick must skip animation when data-low-power="true"');
+assert.strictEqual(animateCalls, 1, 'triggerLiquidSpringClick skips animation when data-low-power="true"');
 
-// 5c. Normal mode -> SHOULD animate
+// 5c. Normal mode -> animates
 reducedMotionMatches = false;
 fakeDocument.documentElement.dataset = {};
 triggerLiquidSpringClick(fakeButton);
-assert.strictEqual(animateCalls, 1, 'triggerLiquidSpringClick should animate in normal mode');
-console.log('[PASS] 5. triggerLiquidSpringClick respects reduced-motion and low-power mode');
+assert.strictEqual(animateCalls, 2, 'triggerLiquidSpringClick animates in normal mode');
+console.log('[PASS] 5. triggerLiquidSpringClick enforces Always-On Motion regardless of OS reduced-motion');
 
-// 6. Verify detectDefaultLowPowerMode() in ui-store.ts
+// 6. Verify detectDefaultLowPowerMode() in ui-store.ts ignores OS prefers-reduced-motion
 Object.defineProperty(globalThis, 'navigator', {
   value: { hardwareConcurrency: 8 },
   configurable: true,
@@ -103,7 +113,7 @@ reducedMotionMatches = false;
 assert.strictEqual(detectDefaultLowPowerMode(), false, '8 cores + normal motion -> lowPowerMode defaults false');
 
 reducedMotionMatches = true;
-assert.strictEqual(detectDefaultLowPowerMode(), true, 'prefers-reduced-motion: reduce -> lowPowerMode defaults true');
+assert.strictEqual(detectDefaultLowPowerMode(), false, '8 cores + OS prefers-reduced-motion: reduce -> lowPowerMode still defaults false');
 
 reducedMotionMatches = false;
 Object.defineProperty(globalThis, 'navigator', {
@@ -111,7 +121,7 @@ Object.defineProperty(globalThis, 'navigator', {
   configurable: true,
 });
 assert.strictEqual(detectDefaultLowPowerMode(), true, 'hardwareConcurrency <= 4 -> lowPowerMode defaults true');
-console.log('[PASS] 6. detectDefaultLowPowerMode() defaults correctly for reduced-motion & <= 4 CPU cores');
+console.log('[PASS] 6. detectDefaultLowPowerMode() ignores OS reduced-motion and checks <= 4 CPU cores only');
 
 // 7. Performance & 120fps Compositor Anti-Regression Guards
 const quickNoteBtn = fs.readFileSync(

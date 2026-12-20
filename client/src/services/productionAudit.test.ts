@@ -343,8 +343,8 @@ async function runTests() {
 
   const themeSrc = fs.readFileSync(path.join(srcRoot, 'lib', 'themeTransition.ts'), 'utf8');
   assert(
-    themeSrc.includes('prefers-reduced-motion: reduce') && themeSrc.includes('lowPowerMode'),
-    'P4.5: toggleThemeWithIris must respect prefers-reduced-motion and lowPowerMode'
+    !themeSrc.includes('prefers-reduced-motion: reduce') && themeSrc.includes('lowPowerMode'),
+    'P4.5: toggleThemeWithIris must enforce Always-On Motion (ignore OS prefers-reduced-motion, honor manual lowPowerMode only)'
   );
 
   const appSrc = fs.readFileSync(path.join(srcRoot, 'app', 'App.tsx'), 'utf8');

@@ -16,10 +16,10 @@ export const Spinner: React.FC<SpinnerProps> = ({ size = 'md', className, label 
   };
 
   return (
-    <div className={cn('flex flex-col items-center justify-center gap-2', className)}>
-      <SFArrowClockwise size={sizes[size]} className="animate-spin text-[#0066cc] dark:text-[#2997ff]" />
+    <div role="status" aria-live="polite" className={cn('flex flex-col items-center justify-center gap-2', className)}>
+      <SFArrowClockwise size={sizes[size]} aria-hidden="true" className="animate-spin text-fm-blue dark:text-fm-sky" />
       {label && (
-        <span className="text-[12px] text-[#76767b] dark:text-[#a1a1a6] font-medium">
+        <span className="text-[12px] text-fm-textSecondary font-medium">
           {label}
         </span>
       )}
@@ -34,7 +34,9 @@ export interface SkeletonProps extends React.HTMLAttributes<HTMLDivElement> {
 export const Skeleton: React.FC<SkeletonProps> = ({ className, ...props }) => {
   return (
     <div
-      className={cn('apple-skeleton-shimmer rounded-xl bg-[#e5e5ea]/80 dark:bg-white/[0.08]', className)}
+      aria-busy="true"
+      aria-hidden="true"
+      className={cn('apple-skeleton-shimmer rounded-control bg-[#e5e5ea]/80 dark:bg-white/[0.08]', className)}
       {...props}
     />
   );
@@ -79,18 +81,18 @@ export const ContextualLoading: React.FC<ContextualLoadingProps> = ({
   className
 }) => {
   return (
-    <div className={cn('p-6 rounded-[18px] border border-[#0066cc]/20 dark:border-[#2997ff]/20 bg-[#0066cc]/5 dark:bg-[#2997ff]/10 text-center space-y-3', className)}>
+    <div role="status" aria-live="polite" className={cn('p-6 rounded-lg-panel border border-fm-blue/20 dark:border-fm-sky/20 bg-fm-blue/5 dark:bg-fm-sky/10 text-center space-y-3', className)}>
       <div className="flex justify-center">
-        <SFArrowClockwise size={24} className="text-[#0066cc] dark:text-[#2997ff] animate-spin" />
+        <SFArrowClockwise size={24} aria-hidden="true" className="text-fm-blue dark:text-fm-sky animate-spin" />
       </div>
       <div>
-        <p className="text-[14px] font-semibold text-[#1d1d1f] dark:text-white">{step}</p>
-        {detail && <p className="text-[12px] text-[#76767b] dark:text-[#a1a1a6] mt-1">{detail}</p>}
+        <p className="text-[14px] font-semibold text-fm-textPrimary">{step}</p>
+        {detail && <p className="text-[12px] text-fm-textSecondary mt-1">{detail}</p>}
       </div>
       {progress !== undefined && (
-        <div className="w-full max-w-xs mx-auto bg-[#e0e0e0] dark:bg-white/15 h-1.5 rounded-full overflow-hidden">
+        <div className="w-full max-w-xs mx-auto bg-fm-hairline dark:bg-white/15 h-1.5 rounded-pill overflow-hidden">
           <div
-            className="bg-[#0066cc] dark:bg-[#2997ff] h-full transition-[width] duration-modal ease-fluid rounded-full"
+            className="bg-fm-blue dark:bg-fm-sky h-full transition-[width] duration-modal ease-fluid rounded-pill"
             style={{ width: `${Math.min(100, Math.max(0, progress))}%` }}
           />
         </div>

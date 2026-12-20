@@ -157,10 +157,10 @@ export const AppearanceTab: React.FC = React.memo(() => {
         <p className="text-[13px] text-[#86868b] dark:text-[#a1a1a6] leading-relaxed">
           Khi bật: tắt toàn bộ hiệu ứng chuyển động (animation/motion), làm mờ kính và lớp ánh sáng để máy yếu chạy nhanh và mượt nhất. Khi tắt: bật đầy đủ 100% hiệu ứng chuyển động mượt mà chuẩn Apple.
         </p>
-        <p className="text-[12px] text-[#86868b] dark:text-[#a1a1a6]">
+        <p className="text-[12px] text-fm-textTertiary">
           {lowPowerMode
             ? 'Đang bật Chế độ máy yếu — ưu tiên hiệu năng & tiết kiệm pin.'
-            : 'Tự động kích hoạt khi hệ điều hành bật Reduce Motion hoặc máy có ≤ 4 nhân CPU.'}
+            : 'Tự động kích hoạt khi máy có ≤ 4 nhân CPU (hiệu ứng luôn chạy đầy đủ bất kể cài đặt Reduce Motion của hệ điều hành).'}
         </p>
       </div>
     </div>

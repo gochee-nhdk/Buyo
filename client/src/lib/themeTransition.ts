@@ -38,12 +38,8 @@ export const toggleThemeWithIris = (
 
   const isGoingDark = nextResolved === 'dark';
 
-  // Respect WCAG 2.2 SC 2.3.3 (prefers-reduced-motion) and Low-Power Mode: switch theme immediately
-  const prefersReducedMotion =
-    typeof window !== 'undefined' &&
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (prefersReducedMotion || useUiStore.getState().lowPowerMode) {
+  // Always-On Motion Policy: ignore OS prefers-reduced-motion; only skip iris when explicit Low-Power Mode is active
+  if (useUiStore.getState().lowPowerMode) {
     const root = document.documentElement;
     if (isGoingDark) {
       root.classList.add('dark');

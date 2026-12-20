@@ -3,6 +3,8 @@ import { createPortal } from 'react-dom';
 import { cn } from '@/lib/utils';
 import { SFChevronDown, SFPlus } from 'sf-symbols-lib';
 import { useAnimatedPresence } from '@/hooks/useAnimatedPresence';
+import { motionTokens } from '@/lib/motion';
+import { zIndexTokens } from '@/lib/designTokens';
 
 export interface AppleListboxOption {
   value: string;
@@ -53,7 +55,7 @@ export const AppleListbox: React.FC<AppleListboxProps> = ({
   const [isOpen, setIsOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
-  const { shouldRender, isExiting } = useAnimatedPresence(isOpen, 180);
+  const { shouldRender, isExiting } = useAnimatedPresence(isOpen, motionTokens.duration.exit);
 
   // Floating coordinates for portaled popover
   const [coords, setCoords] = useState<{
@@ -180,7 +182,7 @@ export const AppleListbox: React.FC<AppleListboxProps> = ({
               bottom: coords.placement === 'top' ? `${coords.bottom}px` : 'auto',
               left: `${coords.left}px`,
               width: `${coords.width}px`,
-              zIndex: 10050,
+              zIndex: zIndexTokens.dialog,
               transformOrigin: coords.placement === 'top' ? 'bottom center' : 'top center',
             }
           : undefined
@@ -268,7 +270,7 @@ export const AppleListbox: React.FC<AppleListboxProps> = ({
   return (
     <div className={cn('relative w-full select-none font-sans', compact && 'w-auto inline-block', className)}>
       {label && (
-        <label htmlFor={triggerId} className="block text-[12px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] tracking-tight mb-1.5">
+        <label htmlFor={triggerId} className="block text-[12px] font-semibold text-fm-textPrimary tracking-tight mb-1.5">
           {label}
         </label>
       )}
@@ -285,29 +287,30 @@ export const AppleListbox: React.FC<AppleListboxProps> = ({
         }}
         aria-haspopup="listbox"
         aria-expanded={isOpen}
+        aria-invalid={error ? 'true' : undefined}
         className={cn(
-          'w-full flex items-center justify-between text-sm font-medium active:scale-95 transition-[transform,background-color,border-color] duration-hover ease-spring text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0088FF]/50 dark:focus-visible:ring-[#0091FF]/60',
-          compact ? 'px-3 py-1.5 rounded-xl text-[12.5px]' : 'px-3.5 py-2.5 rounded-xl',
+          'w-full min-h-[44px] sm:min-h-0 flex items-center justify-between text-sm font-medium active:scale-[0.98] transition-[transform,background-color,border-color] duration-hover ease-spring text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-macos-blue/50',
+          compact ? 'px-3 py-1.5 rounded-control text-[12.5px]' : 'px-3.5 py-2.5 rounded-control',
           disabled
-            ? 'opacity-40 cursor-not-allowed bg-[#f5f5f7] dark:bg-white/5 border-black/10 dark:border-white/10 text-[#86868b]'
-            : 'cursor-pointer border bg-white/95 dark:bg-[#1c1c22]/95 text-[#1d1d1f] dark:text-white shadow-2xs',
+            ? 'opacity-40 cursor-not-allowed bg-fm-parchment dark:bg-white/5 border-black/10 dark:border-white/10 text-fm-textTertiary'
+            : 'cursor-pointer border bg-white/95 dark:bg-[#1c1c22]/95 text-fm-textPrimary shadow-2xs',
           !disabled && isOpen
-            ? 'border-[#0088FF] dark:border-[#0091FF] ring-2 ring-[#0088FF]/30 dark:ring-[#0091FF]/30 shadow-[0_0_14px_rgba(0,136,255,0.25)]'
+            ? 'border-macos-blue ring-2 ring-macos-blue/30 shadow-[0_0_14px_rgba(0,136,255,0.25)]'
             : !disabled && 'border-black/10 dark:border-white/12 hover:border-black/20 dark:hover:border-white/25',
-          error ? 'border-[#FF383C] dark:border-[#FF4245] focus-visible:ring-[#FF383C]/30 focus-visible:shadow-[0_0_12px_rgba(255,56,60,0.25)]' : '',
+          error ? 'border-macos-red focus-visible:ring-macos-red/30 focus-visible:shadow-[0_0_12px_rgba(255,56,60,0.25)]' : '',
           triggerClassName
         )}
       >
-        <span className={cn('truncate', !value && !isCustomSelected && 'text-[#86868b] dark:text-[#a1a1a6]')}>
+        <span className={cn('truncate', !value && !isCustomSelected && 'text-fm-textTertiary')}>
           {displayLabel}
         </span>
 
-        <div className="flex items-center gap-1.5 ml-2 text-[#86868b] dark:text-[#a1a1a6] shrink-0">
+        <div className="flex items-center gap-1.5 ml-2 text-fm-textTertiary shrink-0">
           <SFChevronDown
             size={compact ? 12 : 14}
             className={cn(
-              'transition-transform duration-260 ease-spring',
-              isOpen && 'rotate-180 text-[#0088FF] dark:text-[#0091FF]'
+              'transition-transform duration-modal ease-spring',
+              isOpen && 'rotate-180 text-macos-blue'
             )}
           />
         </div>

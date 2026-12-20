@@ -741,7 +741,7 @@ export const AppleDateTimePicker: React.FC<AppleDateTimePickerProps> = ({
             aria-modal="true"
             aria-label="Chọn thời gian nhắc việc"
             className={cn(
-              'fixed inset-0 z-[10060] pointer-events-auto select-none',
+              'fixed inset-0 z-picker pointer-events-auto select-none',
               popoverCoords
                 ? 'overflow-visible'
                 : 'flex items-center justify-center p-4 bg-black/30 dark:bg-black/60 backdrop-blur-xs'

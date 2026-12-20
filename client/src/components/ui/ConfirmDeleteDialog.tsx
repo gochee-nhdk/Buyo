@@ -3,6 +3,7 @@ import { SFExclamationmarkTriangleFill, SFTrash } from 'sf-symbols-lib';
 import { Button } from './button';
 import { CloseButton } from '@/components/ui/close-button';
 import { AppleLiquidDialog } from '@/components/ui/AppleLiquidDialog';
+import { zIndexTokens } from '@/lib/designTokens';
 
 interface ConfirmDeleteDialogProps {
   isOpen: boolean;
@@ -63,10 +64,10 @@ export const ConfirmDeleteDialog: React.FC<ConfirmDeleteDialogProps> = ({
       onClose={handleClose}
       closeOnEsc={!loading}
       closeOnBackdropClick={!loading}
-      zIndex={10050}
+      zIndex={zIndexTokens.dialog}
       title={title}
       overlayClassName="p-3 sm:p-4"
-      contentClassName="relative bg-white/96 dark:bg-[#1c1c22]/96 rounded-[24px] max-w-md w-full p-5 sm:p-6 shadow-[0_24px_80px_rgba(0,0,0,0.25),inset_0_1.5px_1px_rgba(255,255,255,0.95)] dark:shadow-[0_28px_84px_rgba(0,0,0,0.6),inset_0_1.5px_1px_rgba(255,255,255,0.12)] border border-black/10 dark:border-white/15"
+      contentClassName="relative bg-white/96 dark:bg-[#1c1c22]/96 rounded-modal max-w-md w-full p-5 sm:p-6 shadow-[0_24px_80px_rgba(0,0,0,0.25),inset_0_1.5px_1px_rgba(255,255,255,0.95)] dark:shadow-[0_28px_84px_rgba(0,0,0,0.6),inset_0_1.5px_1px_rgba(255,255,255,0.12)] border border-black/10 dark:border-white/15"
     >
       <CloseButton
         onClick={handleClose}
@@ -75,20 +76,20 @@ export const ConfirmDeleteDialog: React.FC<ConfirmDeleteDialogProps> = ({
       />
 
       <div className="flex items-start gap-4">
-        <div className={`w-10 h-10 ${variant === 'warning' ? 'bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400 border border-amber-200/50 dark:border-amber-700/30' : 'bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border border-rose-200/50 dark:border-rose-700/30'} rounded-2xl flex items-center justify-center shrink-0 shadow-xs`}>
+        <div className={`w-10 h-10 ${variant === 'warning' ? 'bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400 border border-amber-200/50 dark:border-amber-700/30' : 'bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border border-rose-200/50 dark:border-rose-700/30'} rounded-card flex items-center justify-center shrink-0 shadow-xs`}>
           <SFExclamationmarkTriangleFill size={20} />
         </div>
 
         <div className="flex-1 min-w-0 pr-6">
-          <h3 className="text-[17px] font-bold text-[#1d1d1f] dark:text-[#f5f5f7] tracking-tight">
+          <h3 className="text-[17px] font-bold text-fm-textPrimary tracking-tight">
             {title}
           </h3>
           {itemLabel && (
-            <p className="mt-1.5 text-[12.5px] font-medium text-[#1d1d1f] dark:text-[#f5f5f7] truncate bg-black/[0.04] dark:bg-white/[0.08] px-3 py-1 rounded-full border border-black/[0.06] dark:border-white/10">
+            <p className="mt-1.5 text-[12.5px] font-medium text-fm-textPrimary truncate bg-black/[0.04] dark:bg-white/[0.08] px-3 py-1 rounded-pill border border-black/[0.06] dark:border-white/10">
               {itemLabel}
             </p>
           )}
-          <p className="mt-2 text-[13px] text-[#76767b] dark:text-[#a1a1a6] leading-relaxed">
+          <p className="mt-2 text-[13px] text-fm-textSecondary leading-relaxed">
             {resolvedDesc}
           </p>
         </div>

@@ -195,12 +195,6 @@ const LIVE_TEXT_SCOPED_STYLES = `
 .fm-live-text-scan-bar {
   animation: fmLiveTextScanSweep 1.35s ${motionTokens.easing.fluid} infinite;
 }
-
-@media (prefers-reduced-motion: reduce) {
-  .fm-live-text-scan-bar {
-    animation: none;
-  }
-}
 `;
 
 const SPOTLIGHT_MIN_PAD_X = 2.5;
@@ -880,7 +874,7 @@ export const LiveTextOverlay: React.FC<LiveTextOverlayProps> = ({
               e.stopPropagation();
             }}
             onClick={(e) => e.stopPropagation()}
-            className="z-[10010] pointer-events-auto select-none"
+            className="z-live-text pointer-events-auto select-none"
           >
             <button
               type="button"

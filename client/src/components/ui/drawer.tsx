@@ -115,7 +115,7 @@ export const Drawer: React.FC<DrawerProps> = ({
       role="dialog"
       aria-modal="true"
       aria-label={title || 'Bảng chức năng'}
-      className="fixed inset-0 z-[9995] overflow-hidden flex items-end sm:items-center justify-center p-0 sm:p-6 select-none"
+      className="fixed inset-0 z-drawer overflow-hidden flex items-end sm:items-center justify-center p-0 sm:p-6 select-none"
     >
       {/* Full-screen Liquid Glass backdrop blur */}
       <div
@@ -131,22 +131,22 @@ export const Drawer: React.FC<DrawerProps> = ({
         tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
         className={cn(
-          'relative w-full bg-white/96 dark:bg-[#1c1c22]/96 shadow-[0_24px_80px_rgba(0,0,0,0.25),inset_0_1.5px_1px_rgba(255,255,255,0.95)] dark:shadow-[0_28px_84px_rgba(0,0,0,0.6),inset_0_1.5px_1px_rgba(255,255,255,0.12)] border-t sm:border border-black/[0.08] dark:border-white/[0.12] rounded-t-[28px] sm:rounded-[24px] rounded-b-none sm:rounded-b-[24px] flex flex-col max-h-[92vh] sm:max-h-[90vh] overflow-hidden z-10 pb-[env(safe-area-inset-bottom,0px)] outline-none',
+          'relative w-full bg-white/96 dark:bg-[#1c1c22]/96 shadow-[0_24px_80px_rgba(0,0,0,0.25),inset_0_1.5px_1px_rgba(255,255,255,0.95)] dark:shadow-[0_28px_84px_rgba(0,0,0,0.6),inset_0_1.5px_1px_rgba(255,255,255,0.12)] border-t sm:border border-black/[0.08] dark:border-white/[0.12] rounded-t-window sm:rounded-modal rounded-b-none sm:rounded-b-modal flex flex-col max-h-[92vh] sm:max-h-[90vh] overflow-hidden z-10 pb-[env(safe-area-inset-bottom,0px)] outline-none',
           widths[width],
           isExiting ? 'apple-drawer-surface-exit pointer-events-none' : 'apple-drawer-surface-enter pointer-events-auto'
         )}
       >
         {/* Mobile Sheet Drag Indicator Handle */}
-        <div className="sm:hidden w-10 h-1.5 rounded-full bg-black/20 dark:bg-white/20 mx-auto mt-2.5 -mb-1 shrink-0" />
+        <div className="sm:hidden w-10 h-1.5 rounded-pill bg-black/20 dark:bg-white/20 mx-auto mt-2.5 -mb-1 shrink-0" />
         <div className="px-4 sm:px-6 py-3.5 sm:py-5 border-b border-black/[0.06] dark:border-white/10 flex items-center justify-between gap-3 shrink-0 bg-[#fbfbfd]/90 dark:bg-white/[0.03]">
           <div className="min-w-0 flex-1">
             {title && (
-              <h3 className="text-[17px] sm:text-[19px] font-bold text-[#1d1d1f] dark:text-[#f5f5f7] tracking-tight truncate">
+              <h3 className="text-[17px] sm:text-[19px] font-bold text-fm-textPrimary tracking-tight truncate">
                 {title}
               </h3>
             )}
             {description && (
-              <p className="text-[12.5px] sm:text-[13px] text-[#76767b] dark:text-[#a1a1a6] mt-0.5 leading-normal">
+              <p className="text-[12.5px] sm:text-[13px] text-fm-textSecondary mt-0.5 leading-normal">
                 {description}
               </p>
             )}

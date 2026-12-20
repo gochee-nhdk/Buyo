@@ -2,33 +2,28 @@ import { motionTokens } from '../lib/motion';
 
 /**
  * ==============================================================================
- * FM WORKSPACE - ACCESSIBLE MOTION HELPER (WCAG 2.2 SC 2.3.3 Compliant)
+ * FM WORKSPACE - ALWAYS-ON APPLE MOTION HELPER
  * ==============================================================================
- * Respects OS `prefers-reduced-motion: reduce` and the app's Low-Power Mode
- * (`data-low-power="true"`). Never hijacks `window.matchMedia` or strips
- * accessibility media queries.
+ * Animations and spring transitions ALWAYS run at full fidelity regardless of
+ * OS/browser `prefers-reduced-motion: reduce` settings. Only an explicit
+ * in-app Low-Power Mode (`data-low-power="true"`) reduces effects.
  * ==============================================================================
  */
 
 export function shouldReduceMotion(): boolean {
-  if (typeof window === 'undefined') return false;
   if (typeof document !== 'undefined') {
-    if (document.documentElement.dataset.lowPower === 'true') return true;
-    if (document.documentElement.dataset.lowPower === 'false') return false;
-  }
-  if (typeof window.matchMedia === 'function') {
-    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    return document.documentElement.dataset.lowPower === 'true';
   }
   return false;
 }
 
 class MotionGuardianAgent {
   /**
-   * WCAG-compliant no-op retained for backward compatibility.
-   * Does not override `window.matchMedia` or strip `prefers-reduced-motion` rules.
+   * Retained for backward compatibility. Always-on motion is enforced natively
+   * by omitting all `prefers-reduced-motion` media queries and JS checks.
    */
   public enforceMotion(): void {
-    // Intentionally respects OS prefers-reduced-motion and Low-Power Mode.
+    // Always-on motion: OS prefers-reduced-motion is intentionally ignored.
   }
 
   public shouldReduceMotion(): boolean {
