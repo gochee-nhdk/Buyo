@@ -2453,19 +2453,21 @@ tbody td {
    Apple Notes Adaptive Text Colors & Smart Data Detectors (Phone / Email / URL)
    ========================================================================== */
 [data-note-color="gray"] { color: #6e6e73; }
-[data-note-color="red"] { color: #d70015; }
-[data-note-color="orange"] { color: #c93400; }
-[data-note-color="amber"] { color: #a16207; }
-[data-note-color="green"] { color: #248a3d; }
+[data-note-color="red"] { color: #e02424; }
+[data-note-color="orange"] { color: #ea580c; }
+[data-note-color="amber"] { color: #ca8a04; }
+[data-note-color="green"] { color: #16a34a; }
+[data-note-color="teal"] { color: #0891b2; }
 [data-note-color="blue"] { color: #0071e3; }
-[data-note-color="purple"] { color: #8944ab; }
-[data-note-color="pink"] { color: #d30f45; }
+[data-note-color="purple"] { color: #9333ea; }
+[data-note-color="pink"] { color: #e11d48; }
 
 .dark [data-note-color="gray"] { color: #98989f !important; }
 .dark [data-note-color="red"] { color: #ff453a !important; }
 .dark [data-note-color="orange"] { color: #ff9f0a !important; }
 .dark [data-note-color="amber"] { color: #ffd60a !important; }
 .dark [data-note-color="green"] { color: #30d158 !important; }
+.dark [data-note-color="teal"] { color: #40c8e0 !important; }
 .dark [data-note-color="blue"] { color: #4da6ff !important; }
 .dark [data-note-color="purple"] { color: #bf5af2 !important; }
 .dark [data-note-color="pink"] { color: #ff375f !important; }

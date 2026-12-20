@@ -15,10 +15,11 @@ console.log('=== NOTE RICH ENTITIES & TEXT COLOR TESTS ===');
 
 // 1. Adaptive text color token resolution
 assert.equal(resolveColorIdFromValue('red'), 'red');
-assert.equal(resolveColorIdFromValue('#d70015'), 'red');
+assert.equal(resolveColorIdFromValue('#e02424'), 'red');
 assert.equal(resolveColorIdFromValue('#ff453a'), 'red');
 assert.equal(resolveColorIdFromValue('rgb(0, 113, 227)'), 'blue');
-assert.equal(resolveColorIdFromValue('rgb(36, 138, 61)'), 'green');
+assert.equal(resolveColorIdFromValue('rgb(22, 163, 74)'), 'green');
+assert.equal(resolveColorIdFromValue('#0891b2'), 'teal');
 assert.equal(resolveColorIdFromValue('unknown-color'), 'default');
 assert.ok(NOTE_TEXT_COLORS.length >= 8, 'Palette should contain at least 8 adaptive colors');
 console.log('[PASS] 1. Adaptive text color token resolution (hex, rgb, token id)');

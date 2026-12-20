@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect, useCallback, useLayoutEffect, useId } from 'react';
 import { createPortal } from 'react-dom';
 import { cn } from '@/lib/utils';
-import { SFChevronDown, SFPlus } from 'sf-symbols-lib';
+import { SFChevronDown, SFCheckmark, SFPlus } from 'sf-symbols-lib';
 import { useAnimatedPresence } from '@/hooks/useAnimatedPresence';
 import { motionTokens } from '@/lib/motion';
 import { zIndexTokens } from '@/lib/designTokens';
@@ -189,7 +189,7 @@ export const AppleListbox: React.FC<AppleListboxProps> = ({
       }
       className={cn(
         !usePortal && 'absolute left-0 right-0 top-full mt-1.5 z-50',
-        'rounded-2xl bg-white dark:bg-[#1c1c1e] border border-black/10 dark:border-white/15 p-1.5 shadow-[0_24px_60px_-10px_rgba(0,0,0,0.28),0_6px_20px_rgba(0,0,0,0.08),inset_0_1px_1px_rgba(255,255,255,0.85)] dark:shadow-[0_28px_70px_-10px_rgba(0,0,0,0.7),0_8px_24px_rgba(0,0,0,0.4),inset_0_1px_1px_rgba(255,255,255,0.14)] select-none text-left',
+        'rounded-[18px] bg-white dark:bg-[#1c1c1e] border border-black/[0.08] dark:border-white/[0.14] p-1.5 shadow-[0_18px_44px_-8px_rgba(0,0,0,0.18),0_4px_14px_rgba(0,0,0,0.06),inset_0_1px_0.5px_rgba(255,255,255,0.9)] dark:shadow-[0_22px_54px_-8px_rgba(0,0,0,0.68),0_6px_18px_rgba(0,0,0,0.35),inset_0_1px_0.5px_rgba(255,255,255,0.12)] select-none text-left',
         isExiting
           ? coords?.placement === 'top'
             ? 'apple-picker-close-up pointer-events-none'
@@ -200,7 +200,7 @@ export const AppleListbox: React.FC<AppleListboxProps> = ({
       )}
     >
       {/* Scrollable Items List */}
-      <div className="max-h-56 overflow-y-auto overscroll-contain space-y-0.5 py-0.5 pr-0.5 scrollbar-thin">
+      <div className="max-h-56 overflow-y-auto overscroll-contain space-y-0.5 scrollbar-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {normalizedOptions.map((opt) => {
           const isSelected = !isCustomSelected && opt.value === value;
           return (
@@ -211,31 +211,28 @@ export const AppleListbox: React.FC<AppleListboxProps> = ({
               aria-selected={isSelected}
               onClick={() => handleSelectOption(opt.value)}
               className={cn(
-                'w-full flex items-center justify-between px-3 py-2 rounded-xl text-[12.5px] active:scale-[0.98] transition-[transform,opacity,background-color,border-color,color] duration-150 ease-spring cursor-pointer text-left',
+                'w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-[11px] text-[13px] tracking-[-0.01em] active:scale-[0.98] transition-[transform,background-color,color] duration-140 ease-spring cursor-pointer text-left',
                 isSelected
-                  ? 'bg-[#0088FF]/12 dark:bg-[#0091FF]/20 text-[#0088FF] dark:text-[#0091FF] font-semibold'
-                  : 'text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.05] dark:hover:bg-white/[0.08] font-normal'
+                  ? 'bg-[#0071e3]/[0.1] dark:bg-[#2997ff]/[0.18] text-[#0071e3] dark:text-[#2997ff] font-semibold'
+                  : 'text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.045] dark:hover:bg-white/[0.08] font-normal'
               )}
             >
-              <span className="flex items-center gap-2.5 truncate">
-                <span
-                  className={cn(
-                    'w-2 h-2 rounded-full shrink-0 transition-colors',
-                    isSelected
-                      ? 'bg-[#0088FF] dark:bg-[#0091FF]'
-                      : 'bg-[#8e8e93]/50 dark:bg-[#8e8e93]/40'
+              <span className="flex items-center gap-2 min-w-0">
+                <span className="w-4 flex items-center justify-center shrink-0">
+                  {isSelected && (
+                    <SFCheckmark size={11.5} className="text-[#0071e3] dark:text-[#2997ff]" />
                   )}
-                />
+                </span>
                 <span className="truncate">{opt.label}</span>
               </span>
 
               {typeof opt.count === 'number' && (
                 <span
                   className={cn(
-                    'px-1.5 py-0.5 rounded-full text-[10px] font-mono leading-none ml-2 shrink-0',
+                    'text-[11.5px] tabular-nums min-w-[20px] text-right shrink-0',
                     isSelected
-                      ? 'bg-[#0088FF]/20 text-[#0088FF] dark:text-[#0091FF] font-bold'
-                      : 'bg-black/5 dark:bg-white/10 text-[#76767b] dark:text-[#a1a1a6]'
+                      ? 'text-[#0071e3]/85 dark:text-[#2997ff]/90 font-semibold'
+                      : 'text-[#86868b] dark:text-[#98989f] font-medium'
                   )}
                 >
                   {opt.count}
@@ -248,19 +245,21 @@ export const AppleListbox: React.FC<AppleListboxProps> = ({
 
       {/* Custom Option: "+ Nhập nhóm mới..." */}
       {customOptionLabel && (
-        <div className="border-t border-black/[0.06] dark:border-white/[0.08] pt-1 mt-0.5">
+        <div className="border-t border-black/[0.06] dark:border-white/[0.08] pt-1 mt-1">
           <button
             type="button"
             onClick={handleSelectCustom}
             className={cn(
-              'w-full flex items-center gap-2 px-3 py-2 rounded-xl text-[12.5px] active:scale-[0.98] transition-[transform,opacity,background-color,border-color,color] duration-150 ease-spring cursor-pointer text-left',
+              'w-full flex items-center gap-2 px-2.5 py-2 rounded-[11px] text-[13px] tracking-[-0.01em] active:scale-[0.98] transition-[transform,background-color,color] duration-140 ease-spring cursor-pointer text-left',
               isCustomSelected
-                ? 'bg-[#0088FF]/12 dark:bg-[#0091FF]/20 text-[#0088FF] dark:text-[#0091FF] font-semibold'
-                : 'text-[#0088FF] dark:text-[#0091FF] hover:bg-[#0088FF]/10 font-medium'
+                ? 'bg-[#0071e3]/[0.1] dark:bg-[#2997ff]/[0.18] text-[#0071e3] dark:text-[#2997ff] font-semibold'
+                : 'text-[#0071e3] dark:text-[#2997ff] hover:bg-[#0071e3]/[0.08] dark:hover:bg-[#2997ff]/[0.14] font-medium'
             )}
           >
-            <SFPlus size={13} className="shrink-0" />
-            <span>{customOptionLabel}</span>
+            <span className="w-4 flex items-center justify-center shrink-0">
+              <SFPlus size={12} />
+            </span>
+            <span className="truncate">{customOptionLabel}</span>
           </button>
         </div>
       )}
@@ -295,7 +294,7 @@ export const AppleListbox: React.FC<AppleListboxProps> = ({
             ? 'opacity-40 cursor-not-allowed bg-fm-parchment dark:bg-white/5 border-black/10 dark:border-white/10 text-fm-textTertiary'
             : 'cursor-pointer border bg-white dark:bg-[#1c1c1e] text-fm-textPrimary shadow-2xs',
           !disabled && isOpen
-            ? 'border-macos-blue ring-2 ring-macos-blue/30 shadow-[0_0_14px_rgba(0,136,255,0.25)]'
+            ? 'border-[#0071e3] dark:border-[#2997ff] ring-2 ring-[#0071e3]/20 dark:ring-[#2997ff]/25'
             : !disabled && 'border-black/10 dark:border-white/12 hover:border-black/20 dark:hover:border-white/25',
           error ? 'border-macos-red focus-visible:ring-macos-red/30 focus-visible:shadow-[0_0_12px_rgba(255,56,60,0.25)]' : '',
           triggerClassName
@@ -307,10 +306,10 @@ export const AppleListbox: React.FC<AppleListboxProps> = ({
 
         <div className="flex items-center gap-1.5 ml-2 text-fm-textTertiary shrink-0">
           <SFChevronDown
-            size={compact ? 12 : 14}
+            size={compact ? 11.5 : 13}
             className={cn(
               'transition-transform duration-modal ease-spring',
-              isOpen && 'rotate-180 text-macos-blue'
+              isOpen && 'rotate-180 text-[#0071e3] dark:text-[#2997ff]'
             )}
           />
         </div>

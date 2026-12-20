@@ -3,6 +3,7 @@ import {
   SFMagnifyingglass,
   SFLine3HorizontalDecreaseCircle,
   SFChevronDown,
+  SFCheckmark,
 } from 'sf-symbols-lib';
 import { CloseButton } from '@/components/ui/close-button';
 import { useAnimatedPresence } from '@/hooks/useAnimatedPresence';
@@ -103,7 +104,7 @@ export const WorkspaceSearchBar: React.FC<WorkspaceSearchBarProps> = React.memo(
           <div className="relative w-full sm:w-80 md:w-96 shrink-0 group">
             <SFMagnifyingglass
               size={16}
-              className="text-[#76767b] dark:text-[#a1a1a6] group-focus-within:text-[#0066cc] dark:group-focus-within:text-[#2997ff] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none transition-colors"
+              className="text-[#76767b] dark:text-[#a1a1a6] group-focus-within:text-[#0071e3] dark:group-focus-within:text-[#2997ff] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none transition-colors"
             />
             <input
               ref={searchInputRef}
@@ -169,43 +170,59 @@ export const WorkspaceSearchBar: React.FC<WorkspaceSearchBarProps> = React.memo(
                     size={14}
                     className={
                       selectedCategory !== 'ALL'
-                        ? 'text-[#0066cc] dark:text-[#2997ff]'
+                        ? 'text-[#0071e3] dark:text-[#2997ff]'
                         : 'text-[#8e8e93]'
                     }
                   />
-                  <span className="max-w-[160px] truncate">
+                  <span className="max-w-[160px] truncate tabular-nums">
                     {selectedCategory === 'ALL'
                       ? `Tất cả nhóm (${links.length})`
                       : `${selectedCategory} (${links.filter((l) => l.category === selectedCategory).length})`}
                   </span>
                   <SFChevronDown
-                    size={14}
-                    className={`text-[#8e8e93] transition-transform duration-200 shrink-0 ${
-                      categoryDropdownOpen ? 'rotate-180 text-[#0066cc] dark:text-[#2997ff]' : ''
+                    size={12.5}
+                    className={`text-[#8e8e93] transition-transform duration-200 ease-spring shrink-0 ${
+                      categoryDropdownOpen ? 'rotate-180 text-[#0071e3] dark:text-[#2997ff]' : ''
                     }`}
                   />
                 </button>
 
                 {categoryPresence.shouldRender && (
-                  <div className={`absolute left-0 top-full mt-2 w-64 max-w-[calc(100vw-2rem)] rounded-2xl bg-white dark:bg-[#1c1c1e] border border-black/10 dark:border-white/15 p-1.5 shadow-[0_20px_48px_-6px_rgba(0,0,0,0.22),0_6px_16px_rgba(0,0,0,0.08)] z-dropdown isolate ${categoryPresence.isExiting ? 'apple-popover-close-tl pointer-events-none' : 'apple-popover-tl'}`}>
+                  <div
+                    role="listbox"
+                    aria-label="Lọc theo nhóm liên kết"
+                    className={`absolute left-0 top-full mt-2 w-60 max-w-[calc(100vw-2rem)] rounded-[18px] bg-white dark:bg-[#1c1c1e] border border-black/[0.08] dark:border-white/[0.14] p-1.5 shadow-[0_18px_44px_-8px_rgba(0,0,0,0.18),0_4px_14px_rgba(0,0,0,0.06),inset_0_1px_0.5px_rgba(255,255,255,0.9)] dark:shadow-[0_22px_54px_-8px_rgba(0,0,0,0.68),0_6px_18px_rgba(0,0,0,0.35),inset_0_1px_0.5px_rgba(255,255,255,0.12)] z-dropdown isolate select-none ${categoryPresence.isExiting ? 'apple-popover-close-tl pointer-events-none' : 'apple-popover-tl'}`}
+                  >
                     <div className="max-h-60 overflow-y-auto space-y-0.5 scrollbar-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                       <button
                         type="button"
+                        role="option"
+                        aria-selected={selectedCategory === 'ALL'}
                         onClick={() => {
                           onSelectCategory('ALL');
                           setCategoryDropdownOpen(false);
                         }}
-                        className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-[12.5px] transition-colors cursor-pointer text-left ${
+                        className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-[11px] text-[13px] tracking-[-0.01em] active:scale-[0.98] transition-[transform,background-color,color] duration-140 ease-spring cursor-pointer text-left ${
                           selectedCategory === 'ALL'
-                            ? 'bg-[#0066cc]/10 dark:bg-[#2997ff]/20 text-[#0066cc] dark:text-[#2997ff] font-semibold'
-                            : 'text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'
+                            ? 'bg-[#0071e3]/[0.1] dark:bg-[#2997ff]/[0.18] text-[#0071e3] dark:text-[#2997ff] font-semibold'
+                            : 'text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.045] dark:hover:bg-white/[0.08] font-normal'
                         }`}
                       >
-                        <span className="flex items-center gap-2">
-                          <span className="w-2 h-2 rounded-full bg-[#0066cc] dark:bg-[#2997ff]" />
-                          <span>Tất cả nhóm</span>
+                        <span className="flex items-center gap-2 min-w-0">
+                          <span className="w-4 flex items-center justify-center shrink-0">
+                            {selectedCategory === 'ALL' && (
+                              <SFCheckmark size={11.5} className="text-[#0071e3] dark:text-[#2997ff]" />
+                            )}
+                          </span>
+                          <span className="truncate">Tất cả nhóm</span>
                         </span>
-                        <span className="text-[11px] font-mono px-2 py-0.5 rounded-full bg-black/5 dark:bg-white/10 text-[#76767b]">
+                        <span
+                          className={`text-[11.5px] tabular-nums min-w-[20px] text-right shrink-0 ${
+                            selectedCategory === 'ALL'
+                              ? 'text-[#0071e3]/85 dark:text-[#2997ff]/90 font-semibold'
+                              : 'text-[#86868b] dark:text-[#98989f] font-medium'
+                          }`}
+                        >
                           {links.length}
                         </span>
                       </button>
@@ -217,21 +234,33 @@ export const WorkspaceSearchBar: React.FC<WorkspaceSearchBarProps> = React.memo(
                           <button
                             key={c}
                             type="button"
+                            role="option"
+                            aria-selected={isSelected}
                             onClick={() => {
                               onSelectCategory(c);
                               setCategoryDropdownOpen(false);
                             }}
-                            className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-[12.5px] transition-colors cursor-pointer text-left ${
+                            className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-[11px] text-[13px] tracking-[-0.01em] active:scale-[0.98] transition-[transform,background-color,color] duration-140 ease-spring cursor-pointer text-left ${
                               isSelected
-                                ? 'bg-[#0066cc]/10 dark:bg-[#2997ff]/20 text-[#0066cc] dark:text-[#2997ff] font-semibold'
-                                : 'text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'
+                                ? 'bg-[#0071e3]/[0.1] dark:bg-[#2997ff]/[0.18] text-[#0071e3] dark:text-[#2997ff] font-semibold'
+                                : 'text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.045] dark:hover:bg-white/[0.08] font-normal'
                             }`}
                           >
-                            <span className="flex items-center gap-2 truncate">
-                              <span className="w-1.5 h-1.5 rounded-full bg-[#8e8e93]" />
+                            <span className="flex items-center gap-2 min-w-0">
+                              <span className="w-4 flex items-center justify-center shrink-0">
+                                {isSelected && (
+                                  <SFCheckmark size={11.5} className="text-[#0071e3] dark:text-[#2997ff]" />
+                                )}
+                              </span>
                               <span className="truncate">{c}</span>
                             </span>
-                            <span className="text-[11px] font-mono px-2 py-0.5 rounded-full bg-black/5 dark:bg-white/10 text-[#76767b] shrink-0">
+                            <span
+                              className={`text-[11.5px] tabular-nums min-w-[20px] text-right shrink-0 ${
+                                isSelected
+                                  ? 'text-[#0071e3]/85 dark:text-[#2997ff]/90 font-semibold'
+                                  : 'text-[#86868b] dark:text-[#98989f] font-medium'
+                              }`}
+                            >
                               {count}
                             </span>
                           </button>
@@ -262,43 +291,59 @@ export const WorkspaceSearchBar: React.FC<WorkspaceSearchBarProps> = React.memo(
                   size={14}
                   className={
                     selectedStoreType !== 'ALL'
-                      ? 'text-[#0066cc] dark:text-[#2997ff]'
+                      ? 'text-[#0071e3] dark:text-[#2997ff]'
                       : 'text-[#8e8e93]'
                   }
                 />
-                <span className="max-w-[160px] truncate">
+                <span className="max-w-[160px] truncate tabular-nums">
                   {selectedStoreType === 'ALL'
                     ? `Tất cả loại (${totalStoresCount})`
                     : `${selectedStoreType} (${storeTypeCounts[selectedStoreType] || 0})`}
                 </span>
                 <SFChevronDown
-                  size={14}
-                  className={`text-[#8e8e93] transition-transform duration-200 shrink-0 ${
-                    storeTypeDropdownOpen ? 'rotate-180 text-[#0066cc] dark:text-[#2997ff]' : ''
+                  size={12.5}
+                  className={`text-[#8e8e93] transition-transform duration-200 ease-spring shrink-0 ${
+                    storeTypeDropdownOpen ? 'rotate-180 text-[#0071e3] dark:text-[#2997ff]' : ''
                   }`}
                 />
               </button>
 
               {storeTypePresence.shouldRender && (
-                <div className={`absolute left-0 top-full mt-2 w-60 max-w-[calc(100vw-2rem)] rounded-2xl bg-white dark:bg-[#1c1c1e] border border-black/10 dark:border-white/15 p-1.5 shadow-[0_20px_48px_-6px_rgba(0,0,0,0.22),0_6px_16px_rgba(0,0,0,0.08)] z-dropdown isolate ${storeTypePresence.isExiting ? 'apple-popover-close-tl pointer-events-none' : 'apple-popover-tl'}`}>
+                <div
+                  role="listbox"
+                  aria-label="Lọc theo loại cửa hàng"
+                  className={`absolute left-0 top-full mt-2 w-60 max-w-[calc(100vw-2rem)] rounded-[18px] bg-white dark:bg-[#1c1c1e] border border-black/[0.08] dark:border-white/[0.14] p-1.5 shadow-[0_18px_44px_-8px_rgba(0,0,0,0.18),0_4px_14px_rgba(0,0,0,0.06),inset_0_1px_0.5px_rgba(255,255,255,0.9)] dark:shadow-[0_22px_54px_-8px_rgba(0,0,0,0.68),0_6px_18px_rgba(0,0,0,0.35),inset_0_1px_0.5px_rgba(255,255,255,0.12)] z-dropdown isolate select-none ${storeTypePresence.isExiting ? 'apple-popover-close-tl pointer-events-none' : 'apple-popover-tl'}`}
+                >
                   <div className="max-h-60 overflow-y-auto space-y-0.5 scrollbar-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                     <button
                       type="button"
+                      role="option"
+                      aria-selected={selectedStoreType === 'ALL'}
                       onClick={() => {
                         onSelectStoreType('ALL');
                         setStoreTypeDropdownOpen(false);
                       }}
-                      className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-[12.5px] transition-colors cursor-pointer text-left ${
+                      className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-[11px] text-[13px] tracking-[-0.01em] active:scale-[0.98] transition-[transform,background-color,color] duration-140 ease-spring cursor-pointer text-left ${
                         selectedStoreType === 'ALL'
-                          ? 'bg-[#0066cc]/10 dark:bg-[#2997ff]/20 text-[#0066cc] dark:text-[#2997ff] font-semibold'
-                          : 'text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'
+                          ? 'bg-[#0071e3]/[0.1] dark:bg-[#2997ff]/[0.18] text-[#0071e3] dark:text-[#2997ff] font-semibold'
+                          : 'text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.045] dark:hover:bg-white/[0.08] font-normal'
                       }`}
                     >
-                      <span className="flex items-center gap-2">
-                        <span className="w-2 h-2 rounded-full bg-[#0066cc] dark:bg-[#2997ff]" />
-                        <span>Tất cả loại</span>
+                      <span className="flex items-center gap-2 min-w-0">
+                        <span className="w-4 flex items-center justify-center shrink-0">
+                          {selectedStoreType === 'ALL' && (
+                            <SFCheckmark size={11.5} className="text-[#0071e3] dark:text-[#2997ff]" />
+                          )}
+                        </span>
+                        <span className="truncate">Tất cả loại</span>
                       </span>
-                      <span className="text-[11px] font-mono px-2 py-0.5 rounded-full bg-black/5 dark:bg-white/10 text-[#76767b]">
+                      <span
+                        className={`text-[11.5px] tabular-nums min-w-[20px] text-right shrink-0 ${
+                          selectedStoreType === 'ALL'
+                            ? 'text-[#0071e3]/85 dark:text-[#2997ff]/90 font-semibold'
+                            : 'text-[#86868b] dark:text-[#98989f] font-medium'
+                        }`}
+                      >
                         {totalStoresCount}
                       </span>
                     </button>
@@ -310,21 +355,33 @@ export const WorkspaceSearchBar: React.FC<WorkspaceSearchBarProps> = React.memo(
                         <button
                           key={st}
                           type="button"
+                          role="option"
+                          aria-selected={isSelected}
                           onClick={() => {
                             onSelectStoreType(st);
                             setStoreTypeDropdownOpen(false);
                           }}
-                          className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-[12.5px] transition-colors cursor-pointer text-left ${
+                          className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-[11px] text-[13px] tracking-[-0.01em] active:scale-[0.98] transition-[transform,background-color,color] duration-140 ease-spring cursor-pointer text-left ${
                             isSelected
-                              ? 'bg-[#0066cc]/10 dark:bg-[#2997ff]/20 text-[#0066cc] dark:text-[#2997ff] font-semibold'
-                              : 'text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'
+                              ? 'bg-[#0071e3]/[0.1] dark:bg-[#2997ff]/[0.18] text-[#0071e3] dark:text-[#2997ff] font-semibold'
+                              : 'text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.045] dark:hover:bg-white/[0.08] font-normal'
                           }`}
                         >
-                          <span className="flex items-center gap-2 truncate">
-                            <span className="w-1.5 h-1.5 rounded-full bg-[#8e8e93]" />
+                          <span className="flex items-center gap-2 min-w-0">
+                            <span className="w-4 flex items-center justify-center shrink-0">
+                              {isSelected && (
+                                <SFCheckmark size={11.5} className="text-[#0071e3] dark:text-[#2997ff]" />
+                              )}
+                            </span>
                             <span className="truncate">{st}</span>
                           </span>
-                          <span className="text-[11px] font-mono px-2 py-0.5 rounded-full bg-black/5 dark:bg-white/10 text-[#76767b] shrink-0">
+                          <span
+                            className={`text-[11.5px] tabular-nums min-w-[20px] text-right shrink-0 ${
+                              isSelected
+                                ? 'text-[#0071e3]/85 dark:text-[#2997ff]/90 font-semibold'
+                                : 'text-[#86868b] dark:text-[#98989f] font-medium'
+                            }`}
+                          >
                             {count}
                           </span>
                         </button>
@@ -340,7 +397,7 @@ export const WorkspaceSearchBar: React.FC<WorkspaceSearchBarProps> = React.memo(
 
         <div className="hidden sm:flex items-center gap-1.5 text-xs text-[#76767b] dark:text-[#a1a1a6] shrink-0">
           <span>Hiển thị:</span>
-          <span className="font-mono font-bold text-[#1d1d1f] dark:text-white">{resultCount}</span>
+          <span className="font-semibold tabular-nums text-[#1d1d1f] dark:text-white">{resultCount}</span>
           <span>kết quả</span>
         </div>
       </div>

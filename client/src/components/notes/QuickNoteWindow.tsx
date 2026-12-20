@@ -304,6 +304,7 @@ export const QuickNoteWindow: React.FC = () => {
   const [showToolbarColorMenu, setShowToolbarColorMenu] = useState(false);
   const toolbarColorPresence = useAnimatedPresence(showToolbarColorMenu, 180);
   const toolbarColorMenuRef = useRef<HTMLDivElement>(null);
+  const toolbarColorTriggerRef = useRef<HTMLButtonElement>(null);
   const [showFloatingColorMenu, setShowFloatingColorMenu] = useState(false);
   const floatingColorPresence = useAnimatedPresence(showFloatingColorMenu, 180);
   const floatingColorMenuRef = useRef<HTMLDivElement>(null);
@@ -845,7 +846,12 @@ export const QuickNoteWindow: React.FC = () => {
     if (!showToolbarColorMenu && !showFloatingColorMenu && !activeEntityPopover) return;
     const handleOutside = (e: MouseEvent) => {
       const target = e.target as Node;
-      if (showToolbarColorMenu && toolbarColorMenuRef.current && !toolbarColorMenuRef.current.contains(target)) {
+      if (
+        showToolbarColorMenu &&
+        toolbarColorMenuRef.current &&
+        !toolbarColorMenuRef.current.contains(target) &&
+        !(toolbarColorTriggerRef.current && toolbarColorTriggerRef.current.contains(target))
+      ) {
         setShowToolbarColorMenu(false);
       }
       if (showFloatingColorMenu && floatingColorMenuRef.current && !floatingColorMenuRef.current.contains(target)) {
@@ -5371,6 +5377,7 @@ export const QuickNoteWindow: React.FC = () => {
                     <span className="font-normal text-[13px] line-through decoration-[1.25px] leading-none select-none">S</span>
                   </button>
                   <button
+                    ref={toolbarColorTriggerRef}
                     type="button"
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={() => {
@@ -5379,7 +5386,7 @@ export const QuickNoteWindow: React.FC = () => {
                     }}
                     className={`w-7 h-7 rounded-full hover:scale-105 active:scale-90 flex flex-col items-center justify-center transition-[transform,opacity,background-color,border-color,color] duration-150 ease-spring touch-manipulation cursor-pointer ${
                       showToolbarColorMenu
-                        ? 'bg-[#0071e3]/12 text-[#0071e3] dark:text-[#4da6ff] ring-1 ring-[#0071e3]/30'
+                        ? 'bg-black/[0.08] dark:bg-white/[0.15] text-[#1d1d1f] dark:text-white'
                         : 'text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/6 dark:hover:bg-white/10'
                     }`}
                     title={`Đổi màu chữ (${NOTE_TEXT_COLOR_MAP[activeFormats.textColor].label})`}
@@ -5467,57 +5474,43 @@ export const QuickNoteWindow: React.FC = () => {
                   </button>
                 </div>
 
-                {/* Apple Liquid Glass Text Color Popover — Anchored on outer toolbar to avoid overflow-x clipping */}
+                {/* Apple HIG Capsule Text Color Popover — Anchored on outer toolbar to avoid overflow-x clipping */}
                 {toolbarColorPresence.shouldRender && (
                   <div
                     ref={toolbarColorMenuRef}
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={(e) => e.stopPropagation()}
-                    className={`absolute left-0 top-full mt-1.5 rounded-2xl bg-white dark:bg-[#1c1c1e] border border-black/10 dark:border-white/15 shadow-[0_20px_48px_-8px_rgba(0,0,0,0.22),0_4px_14px_rgba(0,0,0,0.06),inset_0_1px_1px_rgba(255,255,255,0.9)] dark:shadow-[0_20px_48px_rgba(0,0,0,0.7),inset_0_1px_1px_rgba(255,255,255,0.12)] px-2.5 py-2 z-50 select-none ${
+                    className={`absolute left-2 top-full mt-1.5 rounded-full bg-white dark:bg-[#1c1c1e] border border-black/[0.08] dark:border-white/[0.14] shadow-[0_14px_34px_-6px_rgba(0,0,0,0.18),0_2px_8px_rgba(0,0,0,0.06),inset_0_1px_0.5px_rgba(255,255,255,0.9)] dark:shadow-[0_16px_40px_rgba(0,0,0,0.7),inset_0_1px_0.5px_rgba(255,255,255,0.12)] px-2.5 py-2 z-50 select-none ${
                       toolbarColorPresence.isExiting ? 'apple-popover-close-tl' : 'apple-popover-tl'
                     }`}
                   >
-                    <div className="flex items-center justify-between gap-3 mb-1.5 px-0.5">
-                      <span className="text-[11px] font-semibold text-[#6e6e73] dark:text-[#98989f]">Màu chữ</span>
-                      {activeFormats.textColor !== 'default' && (
-                        <button
-                          type="button"
-                          onMouseDown={(e) => e.preventDefault()}
-                          onClick={() => handleApplyTextColor('default')}
-                          className="text-[10.5px] font-medium text-[#0071e3] dark:text-[#4da6ff] hover:underline cursor-pointer"
-                        >
-                          Đặt lại
-                        </button>
-                      )}
-                    </div>
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex items-center gap-2">
                       {NOTE_TEXT_COLORS.map((color) => {
                         const isActive = activeFormats.textColor === color.id;
+                        const isDefault = color.id === 'default';
                         return (
                           <button
                             key={color.id}
                             type="button"
                             onMouseDown={(e) => e.preventDefault()}
                             onClick={() => handleApplyTextColor(color.id)}
-                            className={`w-6 h-6 rounded-full flex items-center justify-center transition-transform duration-150 ease-spring hover:scale-115 active:scale-90 cursor-pointer ${
+                            className={`w-[22px] h-[22px] rounded-full flex items-center justify-center transition-transform duration-150 ease-spring hover:scale-115 active:scale-90 cursor-pointer ${
+                              isDefault ? 'bg-[#1d1d1f] dark:bg-[#f5f5f7]' : 'shadow-[inset_0_1px_1px_rgba(255,255,255,0.28)]'
+                            } ${
                               isActive
-                                ? 'ring-2 ring-[#0071e3] dark:ring-[#4da6ff] ring-offset-2 ring-offset-white dark:ring-offset-[#1c1c1e] scale-105'
-                                : 'ring-1 ring-black/10 dark:ring-white/15'
+                                ? 'ring-[2px] ring-[#0071e3] dark:ring-[#4da6ff] ring-offset-[2px] ring-offset-white dark:ring-offset-[#1c1c1e]'
+                                : 'ring-1 ring-black/[0.08] dark:ring-white/[0.14]'
                             }`}
-                            style={{
-                              backgroundColor:
-                                color.id === 'default' ? undefined : color.swatchHex,
-                            }}
+                            style={isDefault ? undefined : { backgroundColor: color.swatchHex }}
                             title={color.label}
                             aria-label={`Màu chữ: ${color.label}`}
                           >
-                            {color.id === 'default' ? (
-                              <span className="w-full h-full rounded-full bg-[#1d1d1f] dark:bg-[#f5f5f7] flex items-center justify-center text-[10px] font-bold text-white dark:text-[#1d1d1f] leading-none">
-                                A
-                              </span>
-                            ) : isActive ? (
-                              <SFCheckmark size={10} className="text-white drop-shadow-2xs" />
-                            ) : null}
+                            {isActive && (
+                              <SFCheckmark
+                                size={9.5}
+                                className={isDefault ? 'text-white dark:text-[#1d1d1f]' : 'text-white drop-shadow-2xs'}
+                              />
+                            )}
                           </button>
                         );
                       })}
@@ -6135,7 +6128,7 @@ export const QuickNoteWindow: React.FC = () => {
                             }}
                             className={`w-7 h-7 rounded-full active:scale-90 flex flex-col items-center justify-center transition-[transform,opacity,background-color,color] cursor-pointer ${
                               showFloatingColorMenu
-                                ? 'bg-[#0071e3]/12 text-[#0071e3] dark:text-[#4da6ff] ring-1 ring-[#0071e3]/30'
+                                ? 'bg-black/[0.08] dark:bg-white/[0.15] text-[#1d1d1f] dark:text-white'
                                 : 'text-[#1d1d1f] dark:text-white hover:bg-black/5 dark:hover:bg-white/10'
                             }`}
                             title={`Đổi màu chữ (${NOTE_TEXT_COLOR_MAP[activeFormats.textColor].label})`}
@@ -6160,38 +6153,37 @@ export const QuickNoteWindow: React.FC = () => {
                                 e.preventDefault();
                                 e.stopPropagation();
                               }}
-                              className={`absolute left-1/2 -translate-x-1/2 rounded-2xl bg-white dark:bg-[#1c1c1e] border border-black/10 dark:border-white/15 shadow-[0_20px_48px_-8px_rgba(0,0,0,0.24),inset_0_1px_1px_rgba(255,255,255,0.9)] dark:shadow-[0_20px_48px_rgba(0,0,0,0.75)] px-2.5 py-2 z-50 select-none ${
+                              className={`absolute left-1/2 -translate-x-1/2 rounded-full bg-white dark:bg-[#1c1c1e] border border-black/[0.08] dark:border-white/[0.14] shadow-[0_14px_34px_-6px_rgba(0,0,0,0.2),0_2px_8px_rgba(0,0,0,0.06),inset_0_1px_0.5px_rgba(255,255,255,0.9)] dark:shadow-[0_16px_40px_rgba(0,0,0,0.75)] px-2.5 py-2 z-50 select-none ${
                                 toolbarCoords.openMenuUp ? 'bottom-full mb-2' : 'top-full mt-2'
                               } ${floatingColorPresence.isExiting ? 'apple-popover-close-tl' : 'apple-popover-tl'}`}
                             >
-                              <div className="flex items-center gap-1.5">
+                              <div className="flex items-center gap-2">
                                 {NOTE_TEXT_COLORS.map((color) => {
                                   const isActive = activeFormats.textColor === color.id;
+                                  const isDefault = color.id === 'default';
                                   return (
                                     <button
                                       key={color.id}
                                       type="button"
                                       onMouseDown={(e) => e.preventDefault()}
                                       onClick={() => handleApplyTextColor(color.id)}
-                                      className={`w-5.5 h-5.5 rounded-full flex items-center justify-center transition-transform duration-150 ease-spring hover:scale-115 active:scale-90 cursor-pointer ${
+                                      className={`w-[21px] h-[21px] rounded-full flex items-center justify-center transition-transform duration-150 ease-spring hover:scale-115 active:scale-90 cursor-pointer ${
+                                        isDefault ? 'bg-[#1d1d1f] dark:bg-[#f5f5f7]' : 'shadow-[inset_0_1px_1px_rgba(255,255,255,0.28)]'
+                                      } ${
                                         isActive
-                                          ? 'ring-2 ring-[#0071e3] dark:ring-[#4da6ff] ring-offset-1.5 ring-offset-white dark:ring-offset-[#1c1c1e]'
-                                          : 'ring-1 ring-black/10 dark:ring-white/15'
+                                          ? 'ring-[2px] ring-[#0071e3] dark:ring-[#4da6ff] ring-offset-[2px] ring-offset-white dark:ring-offset-[#1c1c1e]'
+                                          : 'ring-1 ring-black/[0.08] dark:ring-white/[0.14]'
                                       }`}
-                                      style={{
-                                        backgroundColor:
-                                          color.id === 'default' ? undefined : color.swatchHex,
-                                      }}
+                                      style={isDefault ? undefined : { backgroundColor: color.swatchHex }}
                                       title={color.label}
                                       aria-label={`Màu chữ: ${color.label}`}
                                     >
-                                      {color.id === 'default' ? (
-                                        <span className="w-full h-full rounded-full bg-[#1d1d1f] dark:bg-[#f5f5f7] flex items-center justify-center text-[9.5px] font-bold text-white dark:text-[#1d1d1f] leading-none">
-                                          A
-                                        </span>
-                                      ) : isActive ? (
-                                        <SFCheckmark size={9.5} className="text-white" />
-                                      ) : null}
+                                      {isActive && (
+                                        <SFCheckmark
+                                          size={9}
+                                          className={isDefault ? 'text-white dark:text-[#1d1d1f]' : 'text-white drop-shadow-2xs'}
+                                        />
+                                      )}
                                     </button>
                                   );
                                 })}

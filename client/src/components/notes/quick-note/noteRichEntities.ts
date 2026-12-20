@@ -7,14 +7,15 @@ import { extractSmartChipsFromText, type SmartOcrChip } from '@/services/liveTex
 
 export type NoteTextColorId =
   | 'default'
-  | 'gray'
   | 'red'
   | 'orange'
   | 'amber'
   | 'green'
+  | 'teal'
   | 'blue'
   | 'purple'
-  | 'pink';
+  | 'pink'
+  | 'gray';
 
 export interface NoteTextColorSpec {
   id: NoteTextColorId;
@@ -26,21 +27,27 @@ export interface NoteTextColorSpec {
 
 export const NOTE_TEXT_COLORS: readonly NoteTextColorSpec[] = [
   { id: 'default', label: 'Mặc định', lightHex: '', darkHex: '', swatchHex: '#1d1d1f' },
-  { id: 'gray', label: 'Xám ghi', lightHex: '#6e6e73', darkHex: '#98989f', swatchHex: '#8e8e93' },
-  { id: 'red', label: 'Đỏ', lightHex: '#d70015', darkHex: '#ff453a', swatchHex: '#ff3b30' },
-  { id: 'orange', label: 'Cam', lightHex: '#c93400', darkHex: '#ff9f0a', swatchHex: '#ff9500' },
-  { id: 'amber', label: 'Vàng đậm', lightHex: '#a16207', darkHex: '#ffd60a', swatchHex: '#d97706' },
-  { id: 'green', label: 'Xanh lá', lightHex: '#248a3d', darkHex: '#30d158', swatchHex: '#34c759' },
-  { id: 'blue', label: 'Xanh dương', lightHex: '#0071e3', darkHex: '#4da6ff', swatchHex: '#0071e3' },
-  { id: 'purple', label: 'Tím', lightHex: '#8944ab', darkHex: '#bf5af2', swatchHex: '#af52de' },
-  { id: 'pink', label: 'Hồng', lightHex: '#d30f45', darkHex: '#ff375f', swatchHex: '#ff2d55' },
+  { id: 'red', label: 'Đỏ', lightHex: '#e02424', darkHex: '#ff453a', swatchHex: '#ff3b30' },
+  { id: 'orange', label: 'Cam', lightHex: '#ea580c', darkHex: '#ff9f0a', swatchHex: '#ff9500' },
+  { id: 'amber', label: 'Vàng', lightHex: '#ca8a04', darkHex: '#ffd60a', swatchHex: '#f5b800' },
+  { id: 'green', label: 'Xanh lá', lightHex: '#16a34a', darkHex: '#30d158', swatchHex: '#34c759' },
+  { id: 'teal', label: 'Xanh ngọc', lightHex: '#0891b2', darkHex: '#40c8e0', swatchHex: '#00b4d8' },
+  { id: 'blue', label: 'Xanh dương', lightHex: '#0071e3', darkHex: '#4da6ff', swatchHex: '#007aff' },
+  { id: 'purple', label: 'Tím', lightHex: '#9333ea', darkHex: '#bf5af2', swatchHex: '#af52de' },
+  { id: 'pink', label: 'Hồng', lightHex: '#e11d48', darkHex: '#ff375f', swatchHex: '#ff2d55' },
 ] as const;
 
-export const NOTE_TEXT_COLOR_MAP: Record<NoteTextColorId, NoteTextColorSpec> =
-  NOTE_TEXT_COLORS.reduce((acc, item) => {
-    acc[item.id] = item;
-    return acc;
-  }, {} as Record<NoteTextColorId, NoteTextColorSpec>);
+const LEGACY_TEXT_COLORS: readonly NoteTextColorSpec[] = [
+  { id: 'gray', label: 'Xám ghi', lightHex: '#6e6e73', darkHex: '#98989f', swatchHex: '#8e8e93' },
+] as const;
+
+export const NOTE_TEXT_COLOR_MAP: Record<NoteTextColorId, NoteTextColorSpec> = [
+  ...NOTE_TEXT_COLORS,
+  ...LEGACY_TEXT_COLORS,
+].reduce((acc, item) => {
+  acc[item.id] = item;
+  return acc;
+}, {} as Record<NoteTextColorId, NoteTextColorSpec>);
 
 const normalizeCssColorToHex = (raw: string | null | undefined): string => {
   if (!raw) return '';
@@ -58,7 +65,7 @@ const normalizeCssColorToHex = (raw: string | null | undefined): string => {
 };
 
 const HEX_TO_COLOR_ID = new Map<string, NoteTextColorId>();
-for (const c of NOTE_TEXT_COLORS) {
+for (const c of [...NOTE_TEXT_COLORS, ...LEGACY_TEXT_COLORS]) {
   if (c.lightHex) HEX_TO_COLOR_ID.set(c.lightHex.toLowerCase(), c.id);
   if (c.darkHex) HEX_TO_COLOR_ID.set(c.darkHex.toLowerCase(), c.id);
   if (c.id !== 'default') HEX_TO_COLOR_ID.set(c.swatchHex.toLowerCase(), c.id);

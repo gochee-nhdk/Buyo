@@ -3520,44 +3520,50 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
 
                     {fontDropdownPresence.shouldRender && (
                       <div
+                        role="listbox"
+                        aria-label="Chọn phông chữ"
                         onMouseDown={(e) => e.preventDefault()}
                         className={cn(
-                          "absolute bottom-full mb-2.5 left-0 w-64 rounded-[16px] bg-[#1c1c1e] border border-white/15 shadow-[0_24px_60px_rgba(0,0,0,0.72),inset_0_1px_0_rgba(255,255,255,0.16)] p-1.5 z-50 text-white",
+                          "absolute bottom-full mb-2.5 left-0 w-64 rounded-[18px] bg-[#1c1c1e] border border-white/[0.14] shadow-[0_22px_54px_-8px_rgba(0,0,0,0.72),0_6px_18px_rgba(0,0,0,0.35),inset_0_1px_0.5px_rgba(255,255,255,0.14)] p-1.5 z-50 text-white select-none",
                           fontDropdownPresence.isExiting ? "apple-popover-close-bl" : "apple-popover-bl"
                         )}
                       >
-                        <div className="max-h-[272px] overflow-y-auto overscroll-contain space-y-0.5 scrollbar-none">
+                        <div className="max-h-[272px] overflow-y-auto overscroll-contain space-y-0.5 scrollbar-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                           {FONT_FAMILIES.map((f) => {
                             const isSelected = selectedFontFamily === f.value;
                             return (
                               <button
                                 key={f.value}
                                 type="button"
+                                role="option"
+                                aria-selected={isSelected}
                                 onMouseDown={(e) => e.preventDefault()}
                                 onClick={() => {
                                   handleFontFamilyChange(f.value);
                                   setIsFontDropdownOpen(false);
                                 }}
                                 className={cn(
-                                  "w-full text-left px-2.5 py-2 rounded-[10px] flex items-center justify-between gap-2 touch-manipulation transition-[background-color,color,transform] duration-150 ease-spring active:scale-[0.98] cursor-pointer",
+                                  "w-full text-left px-2.5 py-2 rounded-[11px] flex items-center justify-between gap-2 touch-manipulation transition-[background-color,color,transform] duration-140 ease-spring active:scale-[0.98] cursor-pointer",
                                   isSelected
-                                    ? "bg-[#007AFF] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.22)]"
-                                    : "text-white/90 hover:bg-white/10"
+                                    ? "bg-[#2997ff]/[0.22] text-[#5ac8fa] font-semibold"
+                                    : "text-white/90 hover:bg-white/[0.08]"
                                 )}
                               >
-                                <span className="truncate text-[13px] leading-snug" style={{ fontFamily: f.value }}>
-                                  {f.label}
-                                </span>
-                                <span className="flex items-center gap-1.5 shrink-0">
-                                  <span
-                                    className={cn(
-                                      "text-[10px] font-medium px-1.5 py-0.5 rounded-md",
-                                      isSelected ? "bg-white/20 text-white" : "bg-white/[0.08] text-white/55"
-                                    )}
-                                  >
-                                    {f.category}
+                                <span className="flex items-center gap-2 min-w-0">
+                                  <span className="w-4 flex items-center justify-center shrink-0">
+                                    {isSelected && <SFCheckmark size={11.5} className="text-[#2997ff]" />}
                                   </span>
-                                  {isSelected && <SFCheckmark size={11.5} className="shrink-0" />}
+                                  <span className="truncate text-[13px] leading-snug" style={{ fontFamily: f.value }}>
+                                    {f.label}
+                                  </span>
+                                </span>
+                                <span
+                                  className={cn(
+                                    "text-[10.5px] font-medium shrink-0",
+                                    isSelected ? "text-[#5ac8fa]/90" : "text-white/45"
+                                  )}
+                                >
+                                  {f.category}
                                 </span>
                               </button>
                             );

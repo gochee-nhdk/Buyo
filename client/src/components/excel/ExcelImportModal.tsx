@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { CloseButton } from '@/components/ui/close-button';
 import { AppleLiquidDialog } from '@/components/ui/AppleLiquidDialog';
+import { AppleListbox } from '@/components/ui/AppleListbox';
 import { ImportPreviewResult, DuplicateStrategy, ExcelTargetDataset } from '@/types/workspace';
 import toast from 'react-hot-toast';
 
@@ -280,24 +281,22 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
                           {sheet.sheetName}
                         </span>
                         <SFArrowRight size={14} className="text-[#86868b]" />
-                        <select
-                          aria-label={`Chọn loại dữ liệu đích cho sheet ${sheet.sheetName}`}
-                          className="text-xs font-medium rounded-full border border-[#e0e0e0] dark:border-white/15 bg-[#f5f5f7] dark:bg-white/10 pl-3 pr-8 py-1 text-[#1d1d1f] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#0071e3]/20 focus:border-[#0071e3] cursor-pointer"
+                        <AppleListbox
+                          compact
                           value={sheet.targetDataset}
-                          onChange={(e) =>
-                            handleSheetMappingChange(
-                              idx,
-                              e.target.value as ExcelTargetDataset
-                            )
+                          onChange={(val) =>
+                            handleSheetMappingChange(idx, val as ExcelTargetDataset)
                           }
-                        >
-                          <option value="LINK">Dataset: LINK (Liên kết)</option>
-                          <option value="ACCOUNT">Dataset: ACCOUNT (Tài khoản)</option>
-                          <option value="STORE">Dataset: DS CH (Cửa hàng)</option>
-                          <option value="NOTE">Dataset: GHI CHÚ (Quick Notes)</option>
-                          <option value="TODO">Dataset: VIỆC CẦN LÀM (To-Do)</option>
-                          <option value="IGNORE">Bỏ qua (Không import)</option>
-                        </select>
+                          triggerClassName="rounded-full text-xs py-1 px-3 min-w-[205px]"
+                          options={[
+                            { value: 'LINK', label: 'Dataset: LINK (Liên kết)' },
+                            { value: 'ACCOUNT', label: 'Dataset: ACCOUNT (Tài khoản)' },
+                            { value: 'STORE', label: 'Dataset: DS CH (Cửa hàng)' },
+                            { value: 'NOTE', label: 'Dataset: GHI CHÚ (Quick Notes)' },
+                            { value: 'TODO', label: 'Dataset: VIỆC CẦN LÀM (To-Do)' },
+                            { value: 'IGNORE', label: 'Bỏ qua (Không import)' },
+                          ]}
+                        />
                       </div>
 
                       {/* Row counts status */}
