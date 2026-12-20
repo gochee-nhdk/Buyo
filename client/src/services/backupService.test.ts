@@ -6,13 +6,23 @@ import {
   rewriteAttachmentIdsInHtml,
   rewriteNotesAttachmentIds,
   prepareAccountsForBackup,
+  collectSecretsForBackup,
+  restoreBackupSecrets,
   collectExportSettings,
   buildBackupManifest,
 } from './backupService.js';
 import { scrubSensitivePasswordsFromPayload } from './localFolderBackup.js';
 import { isRasterImageAttachment } from './noteService.js';
 import { cryptoService } from './cryptoService.js';
-import { initVault, sealSecret, wipeVaultKeys, __resetVaultMemoryForTests } from './localSecretVault.js';
+import {
+  initVault,
+  sealSecret,
+  setCachedLocalSecret,
+  getCachedLocalSecret,
+  VAULT_V2_PREFIX,
+  wipeVaultKeys,
+  __resetVaultMemoryForTests,
+} from './localSecretVault.js';
 import {
   BUYO_BACKUP_APP_NAME,
   FM_BACKUP_APP_NAME,
@@ -409,6 +419,60 @@ async function runTests() {
         !('smtpPassword' in exportedSettings) &&
         !('pinHash' in exportedSettings),
       '13.4b: Exported settings NEVER include API keys, SMTP credentials, or PIN hashes'
+    );
+  } finally {
+    (globalThis as any).localStorage = prevLs;
+  }
+
+  // 13.5: Encrypted backup of API Key & SMTP secrets (blocked without passphrase, portable unseal, re-seal on restore)
+  const mockSecretStorage = new Map<string, string>();
+  (globalThis as any).localStorage = {
+    getItem: (k: string) => (mockSecretStorage.has(k) ? mockSecretStorage.get(k)! : null),
+    setItem: (k: string, v: string) => { mockSecretStorage.set(k, v); },
+    removeItem: (k: string) => { mockSecretStorage.delete(k); },
+    get length() { return mockSecretStorage.size; },
+    key: (i: number) => Array.from(mockSecretStorage.keys())[i] ?? null,
+  };
+  try {
+    const sampleKeysPool = JSON.stringify(['AIzaSyTestKeyOne1234567890']);
+    const sampleSmtp = JSON.stringify({ host: 'smtp.gmail.com', port: 587, user: 'buyo@example.com', pass: 'app-pass-16ch' });
+    await setCachedLocalSecret('fm_gemini_api_keys_pool', sampleKeysPool);
+    await setCachedLocalSecret('fm_user_smtp_vault', sampleSmtp);
+
+    let blockedPlainSecrets = false;
+    try {
+      await collectSecretsForBackup({ includeSecrets: true, passphrase: '' });
+    } catch {
+      blockedPlainSecrets = true;
+    }
+    assert(blockedPlainSecrets, '13.5a: Export with includeSecrets=true and empty passphrase is blocked');
+
+    const omittedSecrets = await collectSecretsForBackup({ includeSecrets: false, passphrase: '' });
+    assert(omittedSecrets === undefined, '13.5b: Export with includeSecrets=false omits API Key & SMTP');
+
+    const portableSecrets = await collectSecretsForBackup({
+      includeSecrets: true,
+      passphrase: 'StrongBackupPassword#2026',
+    });
+    assert(
+      portableSecrets?.geminiApiKeysPool === sampleKeysPool && portableSecrets?.smtpConfig === sampleSmtp,
+      '13.5c: Encrypted export unseals Gemini API Key pool and SMTP config for cross-device/domain portability'
+    );
+
+    // Simulate fresh device / new domain restore
+    mockSecretStorage.clear();
+    await wipeVaultKeys();
+    __resetVaultMemoryForTests();
+    await initVault({ isLockEnabled: false });
+
+    const restored = await restoreBackupSecrets(portableSecrets, 'skip');
+    assert(
+      restored &&
+        getCachedLocalSecret('fm_gemini_api_keys_pool') === sampleKeysPool &&
+        getCachedLocalSecret('fm_user_smtp_vault') === sampleSmtp &&
+        (mockSecretStorage.get('fm_gemini_api_keys_pool') || '').startsWith(VAULT_V2_PREFIX) &&
+        (mockSecretStorage.get('fm_user_smtp_vault') || '').startsWith(VAULT_V2_PREFIX),
+      '13.5d: restoreBackupSecrets restores and re-seals API Key & SMTP with local AES-GCM-256 vault'
     );
   } finally {
     (globalThis as any).localStorage = prevLs;

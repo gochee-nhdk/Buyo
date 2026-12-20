@@ -66,10 +66,12 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
     const [importConflictStrategy, setImportConflictStrategy] =
       useState<BackupImportOptions['conflictStrategy']>('skip');
     const [restoreSettingsOnImport, setRestoreSettingsOnImport] = useState(false);
+    const [restoreSecretsOnImport, setRestoreSecretsOnImport] = useState(true);
     const backupFileInputRef = useRef<HTMLInputElement>(null);
 
     const [exportPassword, setExportPassword] = useState('');
     const [includeAccountPasswords, setIncludeAccountPasswords] = useState(true);
+    const [includeSecretsInBackup, setIncludeSecretsInBackup] = useState(true);
     const [showExportPassword, setShowExportPassword] = useState(false);
     const [importPassword, setImportPassword] = useState('');
     const [showImportPassword, setShowImportPassword] = useState(false);
@@ -259,11 +261,13 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
       }
     };
 
+    const requiresBackupPassphrase = includeAccountPasswords || includeSecretsInBackup;
+
     const handleExportFMBackup = async () => {
       const trimmedPass = exportPassword.trim();
-      if (includeAccountPasswords && !trimmedPass) {
+      if (requiresBackupPassphrase && !trimmedPass) {
         toast.error(
-          'Bắt buộc nhập mật khẩu mã hoá (Passphrase) khi xuất kèm mật khẩu tài khoản, hoặc bỏ chọn "Kèm mật khẩu tài khoản".',
+          'Bắt buộc nhập mật khẩu mã hoá (Passphrase) khi xuất kèm mật khẩu tài khoản hoặc API Key / SMTP.',
           { duration: 6000 }
         );
         return;
@@ -274,16 +278,19 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
         await backupService.exportFullBackup({
           includeActivities: true,
           includeAccountPasswords,
+          includeSecrets: includeSecretsInBackup,
           passphrase: trimmedPass || undefined,
         });
         if (trimmedPass) {
           toast.success(
-            '🔒 Đã xuất file .buyobackup MÃ HOÁ (AES-GCM-256) thành công! Hãy nhớ mật khẩu để giải mã.',
+            includeSecretsInBackup
+              ? '🔒 Đã xuất file .buyobackup MÃ HOÁ (AES-GCM-256) kèm API Key & SMTP thành công!'
+              : '🔒 Đã xuất file .buyobackup MÃ HOÁ (AES-GCM-256) thành công! Hãy nhớ mật khẩu để giải mã.',
             { duration: 6000 }
           );
         } else {
           toast.success(
-            '✅ Đã xuất file .buyobackup không mã hoá (đã tự động loại bỏ mật khẩu tài khoản để đảm bảo an toàn).',
+            '✅ Đã xuất file .buyobackup không mã hoá (đã loại bỏ mật khẩu tài khoản, API Key & SMTP).',
             { duration: 5500 }
           );
         }
@@ -307,6 +314,7 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
             {
               conflictStrategy: importConflictStrategy,
               restoreSettings: restoreSettingsOnImport,
+              restoreSecrets: restoreSecretsOnImport,
               passphrase: password,
             },
             (msg) => setImportProgress(msg)
@@ -322,8 +330,9 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
               result.notes +
               (result.todos || 0) +
               result.attachments;
+            const secretSuffix = result.secretsRestored ? ', API Key & SMTP' : '';
             toast.success(
-              `✅ Nhập thành công ${total} mục! (${result.links} Links, ${result.accounts} TK, ${result.stores} CH, ${result.notes} Ghi chú, ${result.todos || 0} To-do, ${result.attachments} Tệp)`,
+              `✅ Nhập thành công ${total} mục! (${result.links} Links, ${result.accounts} TK, ${result.stores} CH, ${result.notes} Ghi chú, ${result.todos || 0} To-do, ${result.attachments} Tệp${secretSuffix})`,
               { duration: 7000 }
             );
             await onRefreshStats();
@@ -351,7 +360,7 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
           setImportProgress('');
         }
       },
-      [importConflictStrategy, restoreSettingsOnImport, onRefreshStats, onRefreshSyncStatus]
+      [importConflictStrategy, restoreSettingsOnImport, restoreSecretsOnImport, onRefreshStats, onRefreshSyncStatus]
     );
 
     const handleImportFMBackup = useCallback(
@@ -676,19 +685,19 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
                 className="text-[12px] font-semibold text-[#1d1d1f] dark:text-white flex items-center gap-1.5"
               >
                 <SFLock size={13} className="text-[#0071e3]" />
-                Mật khẩu bảo vệ file sao lưu {includeAccountPasswords ? '(Bắt buộc khi kèm mật khẩu tài khoản):' : '(Tùy chọn — AES-GCM-256):'}
+                Mật khẩu bảo vệ file sao lưu {requiresBackupPassphrase ? '(Bắt buộc khi kèm dữ liệu nhạy cảm):' : '(Tùy chọn — AES-GCM-256):'}
               </label>
               {exportPassword.trim() ? (
                 <span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium">
                   🔒 Đã bật mã hoá AES-GCM-256
                 </span>
-              ) : includeAccountPasswords ? (
+              ) : requiresBackupPassphrase ? (
                 <span className="text-[11px] text-rose-600 dark:text-rose-400 font-medium">
                   ⚠️ Bắt buộc nhập mật khẩu mã hoá
                 </span>
               ) : (
                 <span className="text-[11px] text-[#86868b] dark:text-[#a1a1a6] font-medium">
-                  Xuất không mã hoá (đã loại mật khẩu TK)
+                  Xuất không mã hoá (đã loại mật khẩu, API Key &amp; SMTP)
                 </span>
               )}
             </div>
@@ -697,8 +706,8 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
                 id="fm-backup-export-password"
                 type={showExportPassword ? 'text' : 'password'}
                 placeholder={
-                  includeAccountPasswords
-                    ? 'Nhập mật khẩu mã hoá AES-GCM-256 để bảo vệ mật khẩu tài khoản...'
+                  requiresBackupPassphrase
+                    ? 'Nhập mật khẩu mã hoá AES-GCM-256 để bảo vệ mật khẩu, API Key & SMTP...'
                     : 'Nhập mật khẩu nếu muốn mã hoá toàn bộ file (có thể để trống)...'
                 }
                 value={exportPassword}
@@ -715,24 +724,28 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
                 {showExportPassword ? <SFEyeSlash size={15} /> : <SFEye size={15} />}
               </button>
             </div>
-            <div className="pt-1">
+            <div className="pt-1 space-y-2">
               <AppleCheckbox
                 checked={includeAccountPasswords}
                 onChange={setIncludeAccountPasswords}
-                label="Kèm mật khẩu tài khoản trong file sao lưu (bắt buộc nhập mật khẩu mã hoá AES-GCM-256; API Key & SMTP luôn được loại trừ)"
+                label="Kèm mật khẩu tài khoản trong file sao lưu (bắt buộc mã hoá AES-GCM-256)"
+              />
+              <AppleCheckbox
+                checked={includeSecretsInBackup}
+                onChange={setIncludeSecretsInBackup}
+                label="Kèm API Key Gemini & cấu hình SMTP (bắt buộc mã hoá AES-GCM-256 — chuyển máy/đổi tên miền không cần cài lại)"
               />
             </div>
-            {!exportPassword.trim() && includeAccountPasswords && (
+            {!exportPassword.trim() && requiresBackupPassphrase && (
               <div
                 role="alert"
                 className="flex items-start gap-2 px-3 py-2 rounded-lg bg-amber-500/10 dark:bg-amber-500/15 border border-amber-500/25 text-[11.5px] text-amber-800 dark:text-amber-300 leading-relaxed"
               >
                 <SFShieldFill size={13} className="shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
                 <span>
-                  <strong>Chính sách bảo mật:</strong> Để tránh lộ mật khẩu khi gửi file{' '}
-                  <code className="font-mono">.buyobackup</code> qua email/Zalo, bạn phải nhập mật khẩu mã hoá{' '}
-                  <strong>AES-GCM-256</strong> ở trên. Nếu chỉ muốn xuất không mã hoá, hãy bỏ chọn{' '}
-                  <strong>&ldquo;Kèm mật khẩu tài khoản&rdquo;</strong>.
+                  <strong>Chính sách bảo mật:</strong> Để tránh lộ mật khẩu, API Key hoặc SMTP khi gửi file{' '}
+                  <code className="font-mono">.buyobackup</code>, bạn phải nhập mật khẩu mã hoá{' '}
+                  <strong>AES-GCM-256</strong> ở trên. Nếu muốn xuất không mã hoá, hãy bỏ chọn các mục nhạy cảm.
                 </span>
               </div>
             )}
@@ -743,15 +756,15 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
               variant="glassProminent"
               size="sm"
               onClick={handleExportFMBackup}
-              disabled={isExportingBackup || (includeAccountPasswords && !exportPassword.trim())}
+              disabled={isExportingBackup || (requiresBackupPassphrase && !exportPassword.trim())}
               icon={isExportingBackup ? <SFArrowClockwise size={15} className="animate-spin" /> : <SFArrowUpDocument size={15} />}
               title={
-                includeAccountPasswords && !exportPassword.trim()
-                  ? 'Nhập mật khẩu mã hoá hoặc bỏ chọn kèm mật khẩu tài khoản để xuất'
+                requiresBackupPassphrase && !exportPassword.trim()
+                  ? 'Nhập mật khẩu mã hoá hoặc bỏ chọn dữ liệu nhạy cảm để xuất'
                   : 'Xuất toàn bộ dữ liệu ra file .buyobackup'
               }
             >
-              {isExportingBackup ? 'Đang xuất…' : exportPassword.trim() ? 'Xuất mã hóa' : includeAccountPasswords ? 'Nhập mật khẩu để xuất' : 'Xuất không mật khẩu'}
+              {isExportingBackup ? 'Đang xuất…' : exportPassword.trim() ? 'Xuất mã hóa' : requiresBackupPassphrase ? 'Nhập mật khẩu để xuất' : 'Xuất không mật khẩu'}
             </Button>
 
             <Button
@@ -802,13 +815,22 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
                 </button>
               ))}
             </div>
-            <AppleCheckbox
-              checked={restoreSettingsOnImport}
-              onChange={setRestoreSettingsOnImport}
-              size="sm"
-              label="Khôi phục cài đặt giao diện (theme) từ backup"
-              title="Khôi phục trạng thái giao diện đã lưu trong tệp sao lưu"
-            />
+            <div className="space-y-2">
+              <AppleCheckbox
+                checked={restoreSecretsOnImport}
+                onChange={setRestoreSecretsOnImport}
+                size="sm"
+                label="Khôi phục API Key Gemini & cấu hình SMTP (nếu có trong file mã hoá)"
+                title="Tự động giải mã và lưu lại API Key & cấu hình SMTP vào kho bảo mật thiết bị"
+              />
+              <AppleCheckbox
+                checked={restoreSettingsOnImport}
+                onChange={setRestoreSettingsOnImport}
+                size="sm"
+                label="Khôi phục cài đặt giao diện (theme) từ backup"
+                title="Khôi phục trạng thái giao diện đã lưu trong tệp sao lưu"
+              />
+            </div>
           </div>
 
           {isImportingBackup && importProgress && (
@@ -935,41 +957,26 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
 
           <div
             onClick={() => setExportExcelIncludePasswords(!exportExcelIncludePasswords)}
-            className={`pt-1 rounded-[16px] p-3.5 border transition-colors cursor-pointer flex items-center justify-between gap-3 ${
-              exportExcelIncludePasswords
-                ? 'bg-amber-500/[0.07] dark:bg-amber-400/[0.08] border-amber-500/25 dark:border-amber-400/25'
-                : 'bg-black/[0.025] dark:bg-white/[0.04] border-black/8 dark:border-white/10'
-            }`}
+            className="rounded-[16px] px-4 py-3.5 bg-black/[0.025] dark:bg-white/[0.04] hover:bg-black/[0.04] dark:hover:bg-white/[0.06] border border-black/[0.06] dark:border-white/[0.08] transition-colors duration-180 cursor-pointer flex items-center justify-between gap-4 select-none"
           >
-            <div className="flex items-start gap-2.5 min-w-0">
+            <div className="flex items-center gap-3 min-w-0">
               <span
-                className={`mt-0.5 w-7 h-7 rounded-[9px] flex items-center justify-center shrink-0 ${
+                className={`w-8 h-8 rounded-[9px] flex items-center justify-center shrink-0 transition-colors duration-200 ${
                   exportExcelIncludePasswords
-                    ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
-                    : 'bg-emerald-500/12 text-emerald-600 dark:text-emerald-400'
+                    ? 'bg-[#0071e3]/12 dark:bg-[#2997ff]/18 text-[#0071e3] dark:text-[#2997ff]'
+                    : 'bg-black/[0.05] dark:bg-white/[0.08] text-[#6e6e73] dark:text-[#a1a1a6]'
                 }`}
               >
-                {exportExcelIncludePasswords ? <SFEye size={14} /> : <SFEyeSlash size={14} />}
+                {exportExcelIncludePasswords ? <SFEye size={15} /> : <SFEyeSlash size={15} />}
               </span>
               <div className="min-w-0">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-[13px] font-semibold text-[#1d1d1f] dark:text-white">
-                    Cho phép xuất file Excel kèm mật khẩu
-                  </span>
-                  <span
-                    className={`px-2 py-0.5 rounded-full text-[10.5px] font-semibold ${
-                      exportExcelIncludePasswords
-                        ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
-                        : 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
-                    }`}
-                  >
-                    {exportExcelIncludePasswords ? 'Đang bật • Hiện mật khẩu gốc' : 'Đang tắt • Ẩn dạng ••••••••'}
-                  </span>
+                <div className="text-[13.5px] font-medium text-[#1d1d1f] dark:text-white tracking-[-0.01em] leading-snug">
+                  Xuất file Excel kèm mật khẩu gốc
                 </div>
-                <p className="text-[11.5px] text-[#6e6e73] dark:text-[#a1a1a6] mt-0.5 leading-snug">
+                <p className="text-[12px] text-[#86868b] dark:text-[#a1a1a6] mt-0.5 leading-snug">
                   {exportExcelIncludePasswords
-                    ? 'Tệp Excel xuất toàn bộ hoặc Sheet ACCOUNT sẽ chứa mật khẩu gốc (đồng bộ với nút Xuất ở Bàn làm việc).'
-                    : 'Mặc định ẩn mật khẩu dạng •••••••• để an toàn khi chia sẻ file Excel. Bật lên nếu cần sao lưu mật khẩu gốc.'}
+                    ? 'Sheet ACCOUNT sẽ hiển thị mật khẩu gốc khi xuất — hãy cẩn trọng khi chia sẻ tệp.'
+                    : 'Mật khẩu trong sheet ACCOUNT được ẩn dạng •••••••• để an toàn khi chia sẻ.'}
                 </p>
               </div>
             </div>
@@ -977,20 +984,20 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
               type="button"
               role="switch"
               aria-checked={exportExcelIncludePasswords}
-              aria-label="Cho phép xuất file Excel kèm mật khẩu"
+              aria-label="Xuất file Excel kèm mật khẩu gốc"
               onClick={(e) => {
                 e.stopPropagation();
                 setExportExcelIncludePasswords(!exportExcelIncludePasswords);
               }}
-              className={`relative inline-flex h-[26px] w-[46px] shrink-0 items-center rounded-full transition-colors duration-200 cursor-pointer ${
+              className={`relative inline-flex h-[24px] w-[42px] shrink-0 items-center rounded-full transition-colors duration-200 ease-spring cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/40 ${
                 exportExcelIncludePasswords
-                  ? 'bg-amber-500 dark:bg-amber-400'
-                  : 'bg-black/15 dark:bg-white/20'
+                  ? 'bg-[#34c759] dark:bg-[#30d158]'
+                  : 'bg-black/[0.16] dark:bg-white/[0.22]'
               }`}
             >
               <span
-                className={`inline-block h-[22px] w-[22px] rounded-full bg-white shadow-sm transition-transform duration-200 ${
-                  exportExcelIncludePasswords ? 'translate-x-[22px]' : 'translate-x-[2px]'
+                className={`inline-block h-[20px] w-[20px] rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,0.22),0_0.5px_1px_rgba(0,0,0,0.1)] transition-transform duration-200 ease-spring ${
+                  exportExcelIncludePasswords ? 'translate-x-[20px]' : 'translate-x-[2px]'
                 }`}
               />
             </button>

@@ -129,16 +129,16 @@ export const AccountTableRow = React.memo<AccountTableRowProps>(({
         </button>
       </td>
 
-      {/* Password (Apple 1-Click Copy) */}
-      <td className="px-3.5 py-3 min-w-[150px] max-w-[220px]">
-        <div className="flex items-center gap-1.5">
+      {/* Password (Apple 1-Click Copy — aligned eye column across all rows) */}
+      <td className="px-3.5 py-3 min-w-[170px] max-w-[220px]">
+        <div className="flex items-center justify-between gap-2 w-full max-w-[204px]">
           <button
             type="button"
             onClick={() => onCopy(item.password || '', 'mật khẩu', `pass-${item.id}`)}
-            className="inline-flex items-center gap-1.5 px-2 py-1 -ml-2 rounded-lg bg-transparent hover:bg-[#0066cc]/[0.08] dark:hover:bg-[#0A84FF]/22 font-mono text-[13px] font-[450] text-[#1d1d1f] dark:text-[#f5f5f7] hover:text-[#0066cc] dark:hover:text-[#70D7FF] transition-[transform,opacity,background-color,border-color,color] duration-150 active:scale-[0.97] active:bg-[#0066cc]/[0.15] dark:active:bg-[#0A84FF]/30 cursor-pointer group/pass select-none touch-manipulation"
+            className="inline-flex items-center justify-start gap-1.5 min-w-0 flex-1 px-2 py-1 -ml-2 rounded-lg bg-transparent hover:bg-[#0066cc]/[0.08] dark:hover:bg-[#0A84FF]/22 font-mono text-[13px] font-[450] text-[#1d1d1f] dark:text-[#f5f5f7] hover:text-[#0066cc] dark:hover:text-[#70D7FF] transition-[transform,opacity,background-color,border-color,color] duration-150 active:scale-[0.97] active:bg-[#0066cc]/[0.15] dark:active:bg-[#0A84FF]/30 cursor-pointer group/pass select-none touch-manipulation"
             title="Bấm để sao chép Mật Khẩu"
           >
-            <span className="truncate max-w-[130px] tracking-wide">
+            <span className="truncate tracking-wide">
               {showPassword ? item.password : '••••••••'}
             </span>
             {copiedKey === `pass-${item.id}` ? (
@@ -152,6 +152,7 @@ export const AccountTableRow = React.memo<AccountTableRowProps>(({
             onClick={() => onTogglePassword(item.id)}
             className="w-6 h-6 rounded-full flex items-center justify-center text-[#76767b] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10 active:bg-black/10 dark:active:bg-white/20 transition-[transform,opacity,background-color,border-color,color] duration-150 active:scale-85 cursor-pointer shrink-0 touch-manipulation"
             title={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+            aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
           >
             {showPassword ? (
               <SFEyeSlash size={14} className="text-[#0066cc] dark:text-[#2997ff]" />

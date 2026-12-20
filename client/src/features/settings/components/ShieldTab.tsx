@@ -34,6 +34,7 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
   }) => {
     const [isRequestingPersistence, setIsRequestingPersistence] = useState(false);
     const [showPersistenceGuideModal, setShowPersistenceGuideModal] = useState(false);
+    const [persistenceDiagnostic, setPersistenceDiagnostic] = useState<string | null>(null);
 
     const isLockEnabled = useSecurityStore((s) => s.isLockEnabled);
     const lockMode = useSecurityStore((s) => s.lockMode);
@@ -82,11 +83,18 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
       setShowPinRemoveModal(true);
     };
 
+    const getNotificationPermState = (): 'granted' | 'denied' | 'default' | 'unsupported' => {
+      if (typeof Notification === 'undefined') return 'unsupported';
+      return Notification.permission;
+    };
+
     const handleRequestPersistentStorage = async () => {
       setIsRequestingPersistence(true);
+      setPersistenceDiagnostic(null);
       try {
         const res = await persistentStorage.requestPersistence();
         if (res.success) {
+          setShowPersistenceGuideModal(false);
           toast.success(res.message, { duration: 6000 });
         } else if (res.reason === 'browser_denied') {
           setShowPersistenceGuideModal(true);
@@ -94,6 +102,47 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
           toast(res.message, { icon: 'ℹ️', duration: 6000 });
         }
         await onRefreshSyncStatus();
+      } finally {
+        setIsRequestingPersistence(false);
+      }
+    };
+
+    const handleGrantAndEnablePersistence = async () => {
+      setIsRequestingPersistence(true);
+      setPersistenceDiagnostic(null);
+      try {
+        let notifState = getNotificationPermState();
+        if (notifState === 'default' && typeof Notification !== 'undefined') {
+          try {
+            notifState = await Notification.requestPermission();
+          } catch (err) {
+            console.warn('[ShieldTab] Notification permission error:', err);
+          }
+        }
+
+        const res = await persistentStorage.requestPersistence({ allowNotificationPrompt: false });
+        await onRefreshSyncStatus();
+
+        if (res.success) {
+          setShowPersistenceGuideModal(false);
+          setPersistenceDiagnostic(null);
+          toast.success(res.message, { duration: 6000 });
+          return;
+        }
+
+        if (notifState === 'denied') {
+          setPersistenceDiagnostic(
+            'Trình duyệt đang chặn quyền Thông báo cho trang này nên không thể bật hộp thoại cấp quyền. Hãy bấm biểu tượng ổ khóa trên thanh địa chỉ → cho phép Thông báo, hoặc nhấn Ctrl + D để lưu Bookmark rồi bấm Thử lại.'
+          );
+        } else if (notifState === 'granted') {
+          setPersistenceDiagnostic(
+            'Thông báo đã được bật nhưng trình duyệt vẫn yêu cầu mức độ tin cậy cao hơn. Hãy nhấn Ctrl + D để lưu Bookmark hoặc cài Buyo làm ứng dụng (PWA), sau đó bấm Thử lại.'
+          );
+        } else {
+          setPersistenceDiagnostic(
+            'Trình duyệt chưa cấp quyền lưu trữ vĩnh viễn (có thể bạn đang dùng cửa sổ Ẩn danh hoặc chưa xác nhận hộp thoại Thông báo). Hãy lưu Bookmark (Ctrl + D) rồi thử lại.'
+          );
+        }
       } finally {
         setIsRequestingPersistence(false);
       }
@@ -300,7 +349,10 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
         {/* Persistence Guidance Modal */}
         <AppleLiquidDialog
           isOpen={showPersistenceGuideModal}
-          onClose={() => setShowPersistenceGuideModal(false)}
+          onClose={() => {
+            setShowPersistenceGuideModal(false);
+            setPersistenceDiagnostic(null);
+          }}
           zIndex={10020}
           title="Kích hoạt khóa lưu trữ vĩnh viễn"
           contentClassName="w-full max-w-lg p-6 rounded-[24px] bg-white dark:bg-[#1c1c1e] border border-black/10 dark:border-white/12 shadow-2xl space-y-4"
@@ -336,9 +388,31 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
 
             <div className="flex items-start gap-2.5">
               <span className="w-5 h-5 rounded-full bg-[#0071e3] text-white flex items-center justify-center text-xs font-bold shrink-0 mt-0.5">3</span>
-              <p className="text-[12.5px] text-[#1d1d1f] dark:text-white leading-normal">
-                <strong>Cấp quyền Thông báo:</strong> Khi bạn cho phép nhận thông báo, trình duyệt Chrome &amp; Edge sẽ tự động nâng cấp quyền lưu trữ thành <strong>Vĩnh viễn</strong> ngay lập tức.
-              </p>
+              <div className="text-[12.5px] text-[#1d1d1f] dark:text-white leading-normal space-y-1">
+                <p>
+                  <strong>Cấp quyền Thông báo:</strong> Khi bạn cho phép nhận thông báo, trình duyệt Chrome &amp; Edge sẽ tự động nâng cấp quyền lưu trữ thành <strong>Vĩnh viễn</strong> ngay lập tức.
+                </p>
+                <div className="inline-flex items-center gap-1.5 text-[11px] font-medium">
+                  <span className="text-[#86868b] dark:text-[#a1a1a6]">Trạng thái Thông báo:</span>
+                  <span
+                    className={
+                      getNotificationPermState() === 'granted'
+                        ? 'text-emerald-600 dark:text-emerald-400'
+                        : getNotificationPermState() === 'denied'
+                        ? 'text-rose-600 dark:text-rose-400'
+                        : 'text-amber-600 dark:text-amber-400'
+                    }
+                  >
+                    {getNotificationPermState() === 'granted'
+                      ? 'Đã cấp quyền'
+                      : getNotificationPermState() === 'denied'
+                      ? 'Đang bị trình duyệt chặn'
+                      : getNotificationPermState() === 'default'
+                      ? 'Chưa cấp quyền'
+                      : 'Không hỗ trợ'}
+                  </span>
+                </div>
+              </div>
             </div>
 
             <div className="flex items-start gap-2.5">
@@ -349,26 +423,39 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
             </div>
           </div>
 
+          {persistenceDiagnostic && (
+            <div
+              role="status"
+              className="px-3.5 py-2.5 rounded-xl bg-amber-500/10 dark:bg-amber-400/12 border border-amber-500/25 text-[12px] text-amber-800 dark:text-amber-300 leading-relaxed"
+            >
+              {persistenceDiagnostic}
+            </div>
+          )}
+
           <div className="flex items-center justify-end gap-2 pt-2">
-            <Button variant="glass" size="sm" onClick={() => setShowPersistenceGuideModal(false)} className="rounded-full px-4 text-xs">
+            <Button
+              variant="glass"
+              size="sm"
+              onClick={() => {
+                setShowPersistenceGuideModal(false);
+                setPersistenceDiagnostic(null);
+              }}
+              className="rounded-full px-4 text-xs"
+            >
               Đóng
             </Button>
             <Button
               variant="glassProminent"
               size="sm"
-              onClick={async () => {
-                setShowPersistenceGuideModal(false);
-                if (typeof Notification !== 'undefined') {
-                  try {
-                    await Notification.requestPermission();
-                  } catch (err) {
-                    console.warn('[ShieldTab] Notification permission error:', err);
-                  }
-                }
-                await handleRequestPersistentStorage();
-              }}
+              disabled={isRequestingPersistence}
+              onClick={handleGrantAndEnablePersistence}
+              icon={isRequestingPersistence ? <SFArrowClockwise size={14} className="animate-spin text-white" /> : undefined}
             >
-              Cấp quyền &amp; Bật
+              {isRequestingPersistence
+                ? 'Đang kiểm tra…'
+                : persistenceDiagnostic
+                ? 'Thử lại'
+                : 'Cấp quyền & Bật'}
             </Button>
           </div>
         </AppleLiquidDialog>

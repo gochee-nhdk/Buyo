@@ -18,7 +18,13 @@ import { STORES, idbGetAll, idbPut, idbBulkPut, idbClear } from './storage/index
 import { noteService } from './noteService';
 import { registerSnapshotPayloadProvider } from './autoBackupManager';
 import { cryptoService } from './cryptoService';
-import { sealSecret, unsealSecret } from './localSecretVault';
+import {
+  sealSecret,
+  unsealSecret,
+  getCachedLocalSecret,
+  setCachedLocalSecret,
+  removeCachedLocalSecret,
+} from './localSecretVault';
 import { sanitizeUrl } from '@/lib/utils';
 import { useNoteStore } from '@/stores/note-store';
 import { useUiStore, type Theme } from '@/stores/ui-store';
@@ -34,6 +40,7 @@ import {
   FMBackupFile,
   FMBackupManifest,
   FMBackupPayload,
+  FMBackupSecrets,
   BackupExportOptions,
   BackupImportOptions,
   BackupImportResult,
@@ -266,6 +273,88 @@ export async function prepareAccountsForBackup(
   );
 }
 
+const SECRET_BACKUP_KEYS = {
+  geminiApiKeysPool: ['fm_gemini_api_keys_pool', 'fm_gemini_keys_pool'] as const,
+  geminiApiKey: ['fm_gemini_api_key', 'gemini_api_key'] as const,
+  smtpConfig: ['fm_user_smtp_vault', 'fm_local_smtp_config_v1'] as const,
+};
+
+async function readUnsealedLocalSecret(keys: readonly string[]): Promise<string> {
+  for (const key of keys) {
+    const cached = getCachedLocalSecret(key);
+    if (cached && cached.trim()) return cached.trim();
+    if (typeof localStorage !== 'undefined') {
+      const raw = localStorage.getItem(key);
+      if (raw && raw.trim()) {
+        try {
+          const unsealed = await unsealSecret(raw);
+          if (unsealed && unsealed.trim()) return unsealed.trim();
+        } catch {
+          // Skip unreadable ciphertext
+        }
+      }
+    }
+  }
+  return '';
+}
+
+/**
+ * Collect portable unsealed API Keys & SMTP configuration for encrypted .buyobackup exports.
+ * Strictly requires a non-empty AES-GCM-256 passphrase so secrets are NEVER written in plaintext.
+ */
+export async function collectSecretsForBackup(
+  options: Pick<BackupExportOptions, 'includeSecrets' | 'passphrase'> = {}
+): Promise<FMBackupSecrets | undefined> {
+  if (!options.includeSecrets) return undefined;
+  const hasPassphrase = Boolean(options.passphrase && options.passphrase.trim().length > 0);
+  if (!hasPassphrase) {
+    throw new Error(
+      'Bắt buộc nhập mật khẩu mã hoá (Passphrase) khi sao lưu kèm API Key & cấu hình SMTP.'
+    );
+  }
+
+  const [geminiApiKeysPool, geminiApiKey, smtpConfig] = await Promise.all([
+    readUnsealedLocalSecret(SECRET_BACKUP_KEYS.geminiApiKeysPool),
+    readUnsealedLocalSecret(SECRET_BACKUP_KEYS.geminiApiKey),
+    readUnsealedLocalSecret(SECRET_BACKUP_KEYS.smtpConfig),
+  ]);
+
+  const secrets: FMBackupSecrets = {};
+  if (geminiApiKeysPool) secrets.geminiApiKeysPool = geminiApiKeysPool;
+  if (geminiApiKey) secrets.geminiApiKey = geminiApiKey;
+  if (smtpConfig) secrets.smtpConfig = smtpConfig;
+
+  return Object.keys(secrets).length > 0 ? secrets : undefined;
+}
+
+/**
+ * Restore portable API Keys & SMTP configuration from a decrypted backup payload,
+ * re-sealing each secret with the local device AES-GCM-256 vault.
+ */
+export async function restoreBackupSecrets(
+  secrets: FMBackupSecrets | undefined,
+  conflictStrategy: BackupImportOptions['conflictStrategy'] = 'skip'
+): Promise<boolean> {
+  if (!secrets || typeof secrets !== 'object' || Array.isArray(secrets)) return false;
+  let restoredAny = false;
+
+  const applySecret = async (targetKey: string, fallbackKeys: readonly string[], incoming: unknown) => {
+    if (typeof incoming !== 'string' || !incoming.trim()) return;
+    if (conflictStrategy === 'skip') {
+      const existing = await readUnsealedLocalSecret(fallbackKeys);
+      if (existing) return;
+    }
+    await setCachedLocalSecret(targetKey, incoming.trim());
+    restoredAny = true;
+  };
+
+  await applySecret('fm_gemini_api_keys_pool', SECRET_BACKUP_KEYS.geminiApiKeysPool, secrets.geminiApiKeysPool);
+  await applySecret('fm_gemini_api_key', SECRET_BACKUP_KEYS.geminiApiKey, secrets.geminiApiKey);
+  await applySecret('fm_user_smtp_vault', SECRET_BACKUP_KEYS.smtpConfig, secrets.smtpConfig);
+
+  return restoredAny;
+}
+
 function assertSafeJsonDepth(value: unknown, depth = 0): void {
   if (depth > MAX_JSON_DEPTH) {
     throw new Error('Cấu trúc dữ liệu JSON quá sâu hoặc không hợp lệ.');
@@ -473,12 +562,12 @@ function base64ToBlob(base64: string, mimeType: string): Blob {
 // EXPORT
 // ──────────────────────────────────────────────
 async function exportFullBackup(options: BackupExportOptions = {}): Promise<void> {
-  const { includeActivities = true, includeAccountPasswords = true } = options;
+  const { includeActivities = true, includeAccountPasswords = true, includeSecrets = false } = options;
   const trimmedPassphrase = options.passphrase?.trim() || '';
 
-  if (includeAccountPasswords && !trimmedPassphrase) {
+  if ((includeAccountPasswords || includeSecrets) && !trimmedPassphrase) {
     throw new Error(
-      'Bắt buộc nhập mật khẩu mã hoá (Passphrase) khi sao lưu kèm mật khẩu tài khoản. Hãy nhập mật khẩu bảo vệ hoặc bỏ chọn "Kèm mật khẩu tài khoản".'
+      'Bắt buộc nhập mật khẩu mã hoá (Passphrase) khi sao lưu kèm mật khẩu tài khoản hoặc API Key / SMTP. Hãy nhập mật khẩu bảo vệ hoặc bỏ chọn các mục nhạy cảm.'
     );
   }
 
@@ -492,10 +581,16 @@ async function exportFullBackup(options: BackupExportOptions = {}): Promise<void
     idbGetAll<StoredAttachment>(STORES.ATTACHMENTS),
   ]);
 
-  const accounts = await prepareAccountsForBackup(rawAccounts, {
-    includeAccountPasswords,
-    passphrase: trimmedPassphrase,
-  });
+  const [accounts, secrets] = await Promise.all([
+    prepareAccountsForBackup(rawAccounts, {
+      includeAccountPasswords,
+      passphrase: trimmedPassphrase,
+    }),
+    collectSecretsForBackup({
+      includeSecrets,
+      passphrase: trimmedPassphrase,
+    }),
+  ]);
 
   const textNotes = allNotes.filter((n) => n.noteType !== 'checklist');
   const todoNotes = allNotes.filter((n) => n.noteType === 'checklist');
@@ -551,7 +646,7 @@ async function exportFullBackup(options: BackupExportOptions = {}): Promise<void
   const settings = collectExportSettings();
   const manifest = buildBackupManifest(links, accounts, stores, remappedNotes, attachments, rawActivities, settings);
 
-  // 4. Build payload (preserves 100% rich note formatting, checklists, reminders, attachments, activities & settings)
+  // 4. Build payload (preserves 100% rich note formatting, checklists, reminders, attachments, activities, settings & encrypted secrets)
   const payload: FMBackupPayload = {
     links,
     accounts,
@@ -560,6 +655,7 @@ async function exportFullBackup(options: BackupExportOptions = {}): Promise<void
     attachments,
     activities: rawActivities,
     settings,
+    ...(secrets ? { secrets } : {}),
     manifest,
   };
 
@@ -702,6 +798,9 @@ interface WorkspaceRollbackSnapshot {
   preferredEmailRaw: string | null;
   preferredEmailProviderRaw: string | null;
   preferredAiModelRaw: string | null;
+  geminiApiKeysPoolRaw: string | null;
+  geminiApiKeyRaw: string | null;
+  smtpVaultRaw: string | null;
   theme: Theme;
 }
 
@@ -732,6 +831,12 @@ async function restoreWorkspaceSnapshot(snapshot: WorkspaceRollbackSnapshot): Pr
     restoreOptionalStorageKey('fm_preferred_email', snapshot.preferredEmailRaw);
     restoreOptionalStorageKey('fm_preferred_email_provider', snapshot.preferredEmailProviderRaw);
     restoreOptionalStorageKey('gemini_preferred_model', snapshot.preferredAiModelRaw);
+    if (snapshot.geminiApiKeysPoolRaw === null) removeCachedLocalSecret('fm_gemini_api_keys_pool');
+    else restoreOptionalStorageKey('fm_gemini_api_keys_pool', snapshot.geminiApiKeysPoolRaw);
+    if (snapshot.geminiApiKeyRaw === null) removeCachedLocalSecret('fm_gemini_api_key');
+    else restoreOptionalStorageKey('fm_gemini_api_key', snapshot.geminiApiKeyRaw);
+    if (snapshot.smtpVaultRaw === null) removeCachedLocalSecret('fm_user_smtp_vault');
+    else restoreOptionalStorageKey('fm_user_smtp_vault', snapshot.smtpVaultRaw);
   } catch (_) {}
 
   try {
@@ -818,7 +923,7 @@ async function importFullBackup(
     return result;
   }
 
-  const { conflictStrategy, restoreSettings = false } = options;
+  const { conflictStrategy, restoreSettings = false, restoreSecrets = true } = options;
   const now = new Date().toISOString();
 
   // ── Step 3: Capture full pre-import rollback snapshot & conflict baseline
@@ -844,6 +949,9 @@ async function importFullBackup(
   let preferredEmailRaw: string | null = null;
   let preferredEmailProviderRaw: string | null = null;
   let preferredAiModelRaw: string | null = null;
+  let geminiApiKeysPoolRaw: string | null = null;
+  let geminiApiKeyRaw: string | null = null;
+  let smtpVaultRaw: string | null = null;
   try {
     if (typeof localStorage !== 'undefined') {
       uiPreferencesRaw = localStorage.getItem('fm-ui-preferences');
@@ -851,6 +959,9 @@ async function importFullBackup(
       preferredEmailRaw = localStorage.getItem('fm_preferred_email');
       preferredEmailProviderRaw = localStorage.getItem('fm_preferred_email_provider');
       preferredAiModelRaw = localStorage.getItem('gemini_preferred_model');
+      geminiApiKeysPoolRaw = localStorage.getItem('fm_gemini_api_keys_pool');
+      geminiApiKeyRaw = localStorage.getItem('fm_gemini_api_key');
+      smtpVaultRaw = localStorage.getItem('fm_user_smtp_vault');
     }
   } catch (_) {}
 
@@ -871,6 +982,9 @@ async function importFullBackup(
     preferredEmailRaw,
     preferredEmailProviderRaw,
     preferredAiModelRaw,
+    geminiApiKeysPoolRaw,
+    geminiApiKeyRaw,
+    smtpVaultRaw,
     theme: previousTheme,
   };
 
@@ -1157,6 +1271,12 @@ async function importFullBackup(
       if (typeof uiStoreSettings.lowPowerMode === 'boolean') {
         useUiStore.getState().setLowPowerMode(uiStoreSettings.lowPowerMode);
       }
+    }
+
+    // ── Step 10b: Restore encrypted API Keys & SMTP vault (re-sealed with local AES-GCM-256 vault)
+    if (restoreSecrets && payload.secrets) {
+      progress('Đang khôi phục API Key & cấu hình SMTP...');
+      result.secretsRestored = await restoreBackupSecrets(payload.secrets, conflictStrategy);
     }
   } catch (writeErr: any) {
     // Automatic rollback on write error or QuotaExceededError so existing workspace data remains intact

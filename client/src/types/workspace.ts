@@ -191,7 +191,16 @@ export interface FMBackupPayload {
     preferredAiModel?: string;
     [key: string]: unknown;
   };
+  /** Portable unsealed API Key & SMTP vault snapshot — ONLY written inside AES-GCM-256 encrypted backups */
+  secrets?: FMBackupSecrets;
   manifest?: FMBackupManifest;
+}
+
+/** Optional encrypted-only secret payload for cross-device / domain migration */
+export interface FMBackupSecrets {
+  geminiApiKeysPool?: string;
+  geminiApiKey?: string;
+  smtpConfig?: string;
 }
 
 /** Top-level .buyobackup (and legacy .fmbackup) file structure */
@@ -220,13 +229,15 @@ export interface FMBackupFile {
 export interface BackupExportOptions {
   includeActivities?: boolean;       // default: true
   includeAccountPasswords?: boolean; // default: true (requires passphrase when true)
-  passphrase?: string;               // Required when includeAccountPasswords is true; optional otherwise
+  includeSecrets?: boolean;          // default: false (API Key & SMTP; requires passphrase when true)
+  passphrase?: string;               // Required when includeAccountPasswords or includeSecrets is true
 }
 
 /** Options for import */
 export interface BackupImportOptions {
   conflictStrategy: 'skip' | 'overwrite' | 'merge';
   restoreSettings?: boolean;   // default: false (safer)
+  restoreSecrets?: boolean;    // default: true when encrypted backup contains secrets
   passphrase?: string;         // Required if backup was encrypted
 }
 
@@ -241,6 +252,7 @@ export interface BackupImportResult {
   attachments: number;
   poOrders?: number;
   poFolders?: number;
+  secretsRestored?: boolean;
   skipped: number;
   errors: string[];
 }
