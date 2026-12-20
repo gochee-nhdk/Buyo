@@ -237,8 +237,7 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
     }
 
     return (
-      <div className="relative rounded-[22px] border border-white/70 dark:border-white/10 bg-white dark:bg-[#141418]/95 overflow-hidden shadow-[0_8px_28px_rgba(0,0,0,0.04)] dark:shadow-[0_8px_28px_rgba(0,0,0,0.4)]">
-        <div className="absolute top-0 inset-x-0 h-px bg-gradient-to-r from-transparent via-white/80 dark:via-white/20 to-transparent pointer-events-none z-30" />
+      <div className="relative z-0 isolate rounded-[22px] border border-white/70 dark:border-white/10 bg-white dark:bg-[#141418]/95 overflow-hidden shadow-[0_8px_28px_rgba(0,0,0,0.04)] dark:shadow-[0_8px_28px_rgba(0,0,0,0.4)]">
 
         <div className="relative">
           {/* 1. SHEET: QUICK LINKS */}

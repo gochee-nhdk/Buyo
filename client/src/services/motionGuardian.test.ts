@@ -255,6 +255,11 @@ assert.ok(
   !/className="relative\s+z-(?:40|50)/.test(workspaceSearchBarTsx),
   'WorkspaceSearchBar root container must stay below .sticky-liquid-header (z-index < 40)'
 );
+assert.ok(
+  /className="relative\s+z-0\s+isolate\b/.test(workspaceTablesTsx) &&
+    !/\bz-(?:30|40|50)\b/.test(workspaceTablesTsx),
+  'WorkspaceTables must isolate its stacking context at z-0 and never use z-30+ that slices through WorkspaceSearchBar dropdowns'
+);
 console.log('[PASS] 7. 120fps Compositor, Zero-Delay Click & Anti-Lag Regression Guards passed');
 console.log('[PASS] 8. Sticky Header Layer-Stacking Anti-Regression Guard passed');
 
