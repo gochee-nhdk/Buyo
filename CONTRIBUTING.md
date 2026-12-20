@@ -1,6 +1,6 @@
 # Hướng Dẫn Đóng Góp (Contributing Guide)
 
-Cảm ơn bạn đã quan tâm và đóng góp cho dự án **Buyo — Gọn việc trọn nhịp**!
+Cảm ơn bạn đã quan tâm và đóng góp cho dự án **Buyo - Gọn việc trọn nhịp**!
 
 - **Ứng dụng trực tuyến:** [https://buyo-studio.vercel.app/](https://buyo-studio.vercel.app/)
 - **Kho mã nguồn:** `gochee-nhdk/Buyo`

@@ -112,11 +112,12 @@ export const SettingsPage: React.FC<{ isActive?: boolean }> = ({ isActive = true
 
   useEffect(() => {
     if (!isActive) return;
-    const rafId = window.requestAnimationFrame(() => {
+    // Defer IndexedDB & storage estimate queries past the 220ms sidebar spring glide
+    const timerId = window.setTimeout(() => {
       void loadStats();
       void loadStorageAndSyncStatus();
-    });
-    return () => window.cancelAnimationFrame(rafId);
+    }, 220);
+    return () => window.clearTimeout(timerId);
   }, [isActive, loadStats, loadStorageAndSyncStatus]);
 
   useEffect(() => {

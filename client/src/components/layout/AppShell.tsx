@@ -109,7 +109,11 @@ export const AppShell: React.FC = () => {
     const warmChunks = () => {
       void loadQuickNoteWindow().catch(() => {});
       void loadCommandPalette().catch(() => {});
-      void prefetchSettingsPage().catch(() => {});
+      void prefetchSettingsPage()
+        .then(() => {
+          React.startTransition(() => setHasVisitedSettings(true));
+        })
+        .catch(() => {});
       void loadExcelImportModal().catch(() => {});
     };
 
@@ -226,7 +230,13 @@ export const AppShell: React.FC = () => {
 
   useEffect(() => {
     if (isWorkspaceRoute && !hasVisitedWorkspace) setHasVisitedWorkspace(true);
-    if (isSettingsRoute && !hasVisitedSettings) setHasVisitedSettings(true);
+    if (isSettingsRoute && !hasVisitedSettings) {
+      void prefetchSettingsPage().catch(() => {});
+      const timerId = window.setTimeout(() => {
+        React.startTransition(() => setHasVisitedSettings(true));
+      }, 180);
+      return () => window.clearTimeout(timerId);
+    }
   }, [isWorkspaceRoute, isSettingsRoute, hasVisitedWorkspace, hasVisitedSettings]);
 
   const activeTabKey = location.pathname.startsWith('/settings')

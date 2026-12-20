@@ -278,6 +278,7 @@ export function useAppleTabSpring(
 
     state.lastTime = performance.now();
     state.animating = true;
+    let isFirstFrame = true;
     // Lock final layout size once BEFORE rAF so the spring loop is 100% GPU compositor-only (zero layout thrashing)
     if (isVertical) {
       pill.style.height = `${targetSize}px`;
@@ -294,8 +295,11 @@ export function useAppleTabSpring(
       const rawDt = (now - state.lastTime) / 1000;
       state.lastTime = now;
 
-      // Clamp dt: min 0.5ms, max 50ms (prevent blow-ups during tab sleep)
-      const dtTotal = Math.min(Math.max(rawDt, 0.0005), 0.050);
+      // On the first rAF frame after a route switch, cap dt to 16.7ms so any commit latency
+      // never causes the pill to teleport/stutter on frame 1; cap subsequent frames at 50ms.
+      const maxDt = isFirstFrame ? 0.0167 : 0.050;
+      isFirstFrame = false;
+      const dtTotal = Math.min(Math.max(rawDt, 0.0005), maxDt);
 
       // 8 sub-steps per frame → silky 120fps physics stability
       const SUB = 8;

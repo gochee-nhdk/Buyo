@@ -1,8 +1,8 @@
 {
   "id": "/",
-  "name": "Buyo — Gọn việc trọn nhịp",
+  "name": "Buyo - Gọn việc trọn nhịp",
   "short_name": "Buyo",
-  "description": "Buyo — Gọn việc trọn nhịp. Không gian làm việc thông minh & Trợ lý thu mua chuẩn Apple Liquid Glass.",
+  "description": "Buyo - Gọn việc trọn nhịp. Không gian làm việc thông minh & Trợ lý thu mua chuẩn Apple Liquid Glass.",
   "start_url": "/",
   "display": "standalone",
   "orientation": "any",
