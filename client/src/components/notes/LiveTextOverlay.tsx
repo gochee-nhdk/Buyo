@@ -816,7 +816,7 @@ export const LiveTextOverlay: React.FC<LiveTextOverlayProps> = ({
                       <span
                         style={{
                           position: 'absolute',
-                          left: `${word.leftPct}%`,
+                          left: `${Math.min(100, word.leftPct + 1)}%`,
                           top: `${word.topPct}%`,
                           fontSize: '1px',
                           lineHeight: 1,

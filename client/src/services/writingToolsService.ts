@@ -2138,7 +2138,8 @@ export interface GeminiLiveTextBlock {
   box: [number, number, number, number];
 }
 
-const MASKED_DOTS_ONLY_REGEX = /^[•●*·.]{2,}$/;
+const MASKED_DOTS_ONLY_REGEX = /^[•●*·.…\-\s]{2,}$/;
+const HAS_ALNUM_REGEX = /[\p{L}\p{N}]/u;
 
 const normalizeLiveTextBlockEntry = (entry: any): GeminiLiveTextBlock | null => {
   const rawText = typeof entry?.t === 'string'
@@ -2148,13 +2149,15 @@ const normalizeLiveTextBlockEntry = (entry: any): GeminiLiveTextBlock | null => 
     : '';
   const text = rawText
     .replace(/[\u200B-\u200D\uFEFF\u00AD]/g, '')
+    .replace(/\s+/g, ' ')
     .replace(/＠/g, '@')
     .replace(/[：]/g, ':')
     .replace(/[／]/g, '/')
     .replace(/[＋]/g, '+')
     .replace(/([a-zA-Z0-9._%+-])\s*@\s*([a-zA-Z0-9-]+(?:\s*\.\s*[a-zA-Z0-9-]+)+)/g, (_m: string, u: string, d: string) => `${u}@${d.replace(/\s+/g, '')}`)
     .replace(/https?\s*[:;]\s*[\/\\]\s*[\/\\]\s*/gi, (m: string) => (/^https/i.test(m) ? 'https://' : 'http://'))
-    .replace(/\bwww\s*[.,]\s*([a-zA-Z0-9-]+)/gi, 'www.$1');
+    .replace(/\bwww\s*[.,]\s*([a-zA-Z0-9-]+)/gi, 'www.$1')
+    .trim();
   const rawBox = Array.isArray(entry?.b)
     ? entry.b
     : Array.isArray(entry?.box)
@@ -2162,7 +2165,7 @@ const normalizeLiveTextBlockEntry = (entry: any): GeminiLiveTextBlock | null => 
     : Array.isArray(entry?.box_2d)
     ? entry.box_2d
     : null;
-  if (!text || MASKED_DOTS_ONLY_REGEX.test(text) || !rawBox || rawBox.length !== 4) return null;
+  if (!text || MASKED_DOTS_ONLY_REGEX.test(text) || !HAS_ALNUM_REGEX.test(text) || !rawBox || rawBox.length !== 4) return null;
   const nums = rawBox.map((v: any) => Number(v));
   if (nums.some((n: number) => !Number.isFinite(n))) return null;
 
@@ -2170,7 +2173,11 @@ const normalizeLiveTextBlockEntry = (entry: any): GeminiLiveTextBlock | null => 
   const xmin = Math.max(0, Math.min(1000, nums[1]));
   const ymax = Math.max(0, Math.min(1000, nums[2]));
   const xmax = Math.max(0, Math.min(1000, nums[3]));
-  if (xmax <= xmin || ymax <= ymin) return null;
+  const boxW = xmax - xmin;
+  const boxH = ymax - ymin;
+  if (boxW < 3 || boxH < 4) return null;
+  // Reject abnormally huge non-text boxes (e.g. entire modal/photo mistakenly boxed as a text line)
+  if (boxH > 260 || (boxW * boxH) / 1_000_000 > 0.35) return null;
 
   return { text, box: [ymin, xmin, ymax, xmax] };
 };
@@ -2181,17 +2188,26 @@ const deduplicateLiveTextBlocks = (blocks: GeminiLiveTextBlock[]): GeminiLiveTex
     const [ay0, ax0, ay1, ax1] = cand.box;
     const areaA = Math.max(1, (ax1 - ax0) * (ay1 - ay0));
     const normText = cand.text.toLowerCase().replace(/\s+/g, ' ');
-    const isDup = out.some((prev) => {
-      if (prev.text.toLowerCase().replace(/\s+/g, ' ') !== normText) return false;
+    const dupIdx = out.findIndex((prev) => {
       const [by0, bx0, by1, bx1] = prev.box;
       const ix = Math.max(0, Math.min(ax1, bx1) - Math.max(ax0, bx0));
       const iy = Math.max(0, Math.min(ay1, by1) - Math.max(ay0, by0));
       const inter = ix * iy;
       if (inter <= 0) return false;
       const areaB = Math.max(1, (bx1 - bx0) * (by1 - by0));
-      return inter / (areaA + areaB - inter) >= 0.8;
+      const iou = inter / (areaA + areaB - inter);
+      const overlapMin = inter / Math.min(areaA, areaB);
+      const prevNorm = prev.text.toLowerCase().replace(/\s+/g, ' ');
+      if (prevNorm === normText && (iou >= 0.55 || overlapMin >= 0.75)) return true;
+      // Same exact region duplicated with a truncated/garbled variant: keep the longer, richer text
+      if (iou >= 0.72 && (prevNorm.includes(normText) || normText.includes(prevNorm))) return true;
+      return false;
     });
-    if (!isDup) out.push(cand);
+    if (dupIdx === -1) {
+      out.push(cand);
+    } else if (cand.text.length > out[dupIdx].text.length) {
+      out[dupIdx] = cand;
+    }
   }
   return out;
 };
@@ -2285,13 +2301,17 @@ export const extractLiveTextBlocksWithGeminiFailover = async (
   const base64Data = dataUrlMatch[2];
 
   const bboxPrompt =
-    'Exhaustive full-frame multilingual OCR (Vietnamese, English, CJK, mixed). Scan EVERY region of the image systematically from top-left to bottom-right — NEVER stop early or skip small, low-contrast, or dark-background text.\n' +
-    'Capture 100% of visible text: window titles, browser URL/address bars, bookmark bars, tabs, sidebars, search inputs, white text on colored/blue buttons, badges, table headers & every cell, emails, links, phone/hotline numbers, addresses, store codes, timestamps, status bars, and captions.\n' +
-    'Return ONLY a compact JSON array: [{"t":"exact text","b":[ymin,xmin,ymax,xmax]}]\n' +
-    'Rules:\n' +
-    '- "t": 100% verbatim characters and Vietnamese diacritics. Preserve URLs, bare domains, emails (no spaces around @ or dots), and exact digits (never confuse 0/O or 1/l/I). Never summarize, translate, or omit small UI text. Skip masked password dots (••••).\n' +
-    '- "b": tight integer [ymin,xmin,ymax,xmax] normalized 0..1000 enclosing the full text span including Vietnamese marks and trailing chars.\n' +
-    '- Keep continuous text on the same visual line in ONE box. Only split horizontally across distinct table columns, badges, tabs, or separate buttons. Return [] if no text.';
+    'Precision full-frame multilingual OCR (Vietnamese, English, mixed). Systematically scan ALL 4 vertical bands from top-left to bottom-right so ZERO real text is missed:\n' +
+    '1) Top chrome: window titles, browser URL/address bar, bookmarks bar, tabs.\n' +
+    '2) Upper UI: page headings, search placeholders, tabs, pills, white text on colored/blue buttons, badges.\n' +
+    '3) Main content: table headers & every cell, usernames, emails, full URLs, hotlines/phones, addresses, store codes, notes, formatting labels, card captions.\n' +
+    '4) Bottom chrome: footer buttons, status bars, timestamps, taskbar clock/date.\n' +
+    'Return ONLY a JSON array: [{"t":"exact text","b":[ymin,xmin,ymax,xmax]}]\n' +
+    'STRICT ACCURACY RULES:\n' +
+    '- "t": 100% verbatim characters and Vietnamese diacritics. Never truncate leading/trailing characters of URLs or domains (preserve full "https://..." and subdomains like "maps.app.goo.gl/..." or "fm-workspace.vercel.app"). Preserve exact digits (never confuse 0/O, 1/l/I, 5/S, 8/B). Never translate, guess, or paraphrase.\n' +
+    '- "b": TIGHT integer [ymin,xmin,ymax,xmax] (0..1000) enclosing ONLY the text glyphs (NOT surrounding button borders, icons, avatars, or padding).\n' +
+    '- EXCLUDE non-text completely: NEVER emit icons, emojis, checkboxes, avatars, logos without readable words, masked password dots (••••••), pure punctuation/dividers (|, /, •, —, ...), or unreadable tiny preview thumbnails.\n' +
+    '- Keep continuous text on one line together, but ALWAYS split separate buttons, toolbar items, badges, tabs, and table columns into separate entries. Return [] if no readable text.';
 
   const liveTextResponseSchema = {
     type: 'ARRAY',

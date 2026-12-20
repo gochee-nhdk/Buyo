@@ -36,12 +36,12 @@ const fakeWindow: any = {
 (globalThis as any).document = fakeDocument;
 (globalThis as any).Worker = function FakeWorker() {};
 
-// 1. Verify CACHE_KEY_VERSION bumped to v8 and cache key is content-addressed (imageId-independent for 0ms hits)
+// 1. Verify CACHE_KEY_VERSION bumped to v9 and cache key is content-addressed (imageId-independent for 0ms hits)
 const key = buildLiveTextCacheKey('img-1', 'data:image/png;base64,abc123');
 const keySameContent = buildLiveTextCacheKey('img-other-id', 'data:image/png;base64,abc123');
-assert.ok(key.startsWith('v8::'), `Expected cache key to start with "v8::", got "${key}"`);
+assert.ok(key.startsWith('v9::'), `Expected cache key to start with "v9::", got "${key}"`);
 assert.strictEqual(key, keySameContent, 'Identical image URLs must share the same content-addressed cache key');
-console.log('[PASS] 1. buildLiveTextCacheKey uses content-addressed v8 key');
+console.log('[PASS] 1. buildLiveTextCacheKey uses content-addressed v9 key');
 
 // 2. Verify getCachedLiveTextSync returns null on miss and empty URL
 assert.strictEqual(getCachedLiveTextSync('img-1', 'data:image/png;base64,abc123'), null);
@@ -339,4 +339,65 @@ console.log('✓ v6 Smart Entity extraction (Money, Bank/MST, Date, Smart Link/E
   assert.ok(snappedVn.words[0].bbox.x1 * W <= 79, `Expected word 0 ('Giao') x1 <= 79, got ${snappedVn.words[0].bbox.x1 * W}`);
   assert.ok(snappedVn.words[1].bbox.x0 * W >= 83, `Expected word 1 ('diện') x0 >= 83, got ${snappedVn.words[1].bbox.x0 * W}`);
   console.log('✓ snapLineAndWordsToPixels aligns To-do overhang, excludes icons, keeps VN under-dots & snaps per-word boxes!');
+
+  // Case C (v9): White pill button on gray background must snap tightly to text glyphs, NOT bloat to button height
+  const pillBuf = new Uint8ClampedArray(W * H * 4);
+  for (let i = 0; i < W * H; i += 1) {
+    pillBuf[i * 4] = 212;
+    pillBuf[i * 4 + 1] = 216;
+    pillBuf[i * 4 + 2] = 222;
+    pillBuf[i * 4 + 3] = 255;
+  }
+  for (let y = 12; y <= 48; y += 1) {
+    for (let x = 30; x <= 170; x += 1) {
+      const idx = (y * W + x) * 4;
+      pillBuf[idx] = 255;
+      pillBuf[idx + 1] = 255;
+      pillBuf[idx + 2] = 255;
+    }
+  }
+  for (let y = 24; y <= 36; y += 1) {
+    for (let x = 52; x <= 148; x += 1) {
+      if ((x - 52) % 8 < 5) {
+        const idx = (y * W + x) * 4;
+        pillBuf[idx] = 28;
+        pillBuf[idx + 1] = 30;
+        pillBuf[idx + 2] = 36;
+      }
+    }
+  }
+  const snappedPill = snapLineAndWordsToPixels(pillBuf, W, H, 'Writing Tools', {
+    x0: 50 / W,
+    y0: 22 / H,
+    x1: 150 / W,
+    y1: 38 / H,
+  });
+  const pillBoxH = (snappedPill.bbox.y1 - snappedPill.bbox.y0) * H;
+  assert.ok(pillBoxH <= 18, `Expected pill text height <= 18px (not bloated to 36px button), got ${pillBoxH}`);
+  console.log('✓ v9 pill-button pixel snapper locks to glyph ink inside buttons without bloating to button chrome!');
+}
+
+// v9 Smart Chips: RFC hostname validation (reject leading hyphen) & truncated subdomain suffix deduplication
+{
+  const brokenHostA = ['-workspace', 'example', 'app'].join('.');
+  const brokenHostB = ['-broken', 'example', 'com'].join('.');
+  const fullSubHost = ['maps', 'short', 'example', 'gl'].join('.');
+  const truncSubHost = ['short', 'example', 'gl'].join('.');
+  const brokenSample = [
+    `URL bị cắt OCR: ${brokenHostA} và ${brokenHostB}/path`,
+    `Link chuẩn: ${scheme}${fullSubHost}/abc123XYZ và đoạn lặp ${truncSubHost}/abc123XYZ`,
+  ].join('\n');
+  const v9Chips = extractSmartChipsFromText(brokenSample);
+  const urlChips = v9Chips.filter((c) => c.type === 'url');
+  assert.ok(
+    !urlChips.some((c) => c.label.startsWith('-') || c.value.includes('://-')),
+    `Must reject invalid leading-hyphen domains, got: ${JSON.stringify(urlChips)}`
+  );
+  assert.strictEqual(
+    urlChips.length,
+    1,
+    `Must deduplicate truncated subdomain suffix when full URL exists, got: ${JSON.stringify(urlChips)}`
+  );
+  assert.strictEqual(urlChips[0].value, `${scheme}${fullSubHost}/abc123XYZ`);
+  console.log('✓ v9 Smart Chips rejects invalid leading-hyphen domains & deduplicates truncated subdomain suffixes!');
 }

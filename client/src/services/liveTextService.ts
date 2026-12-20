@@ -62,7 +62,7 @@ const IDB_NAME = 'fm_live_text_cache';
 const IDB_VERSION = 1;
 const IDB_STORE = 'entries';
 const IDB_LRU_LIMIT = 200;
-const CACHE_KEY_VERSION = 'v8';
+const CACHE_KEY_VERSION = 'v9';
 const MAX_IMAGE_EDGE = 1800;
 const FAST_SCAN_EDGE = 1800;
 const MIN_UPSCALE_TRIGGER_EDGE = 720;
@@ -74,12 +74,12 @@ const WORKER_INIT_TIMEOUT_MS = 20000;
 const RECOGNIZE_TIMEOUT_MS = 25000;
 const WORKER_IDLE_TIMEOUT_MS = 180_000;
 
-const MIN_WORD_CONFIDENCE = 26;
-const MIN_MULTI_CHAR_WORD_CONFIDENCE = 14;
-const MIN_LINE_CONFIDENCE = 18;
-const MIN_SINGLE_CHAR_CONFIDENCE = 50;
+const MIN_WORD_CONFIDENCE = 38;
+const MIN_MULTI_CHAR_WORD_CONFIDENCE = 28;
+const MIN_LINE_CONFIDENCE = 32;
+const MIN_SINGLE_CHAR_CONFIDENCE = 65;
 const ALNUM_REGEX = /[\p{L}\p{N}]/u;
-const MASKED_DOTS_ONLY_REGEX = /^[•●*·.]{2,}$/;
+const MASKED_DOTS_ONLY_REGEX = /^[•●*·.…\-\s]{2,}$/;
 const ALNUM_GLOBAL_REGEX = /[\p{L}\p{N}]/gu;
 
 const SELF_HOSTED_WORKER_PATH = '/ocr/worker.min.js';
@@ -580,15 +580,24 @@ function analyzeBackgroundPolarity(img: HTMLImageElement): { isDarkBg: boolean; 
     const data = sctx.getImageData(0, 0, sampleSize, sampleSize).data;
     let sumLum = 0;
     let darkPixels = 0;
+    let saturatedDarkPixels = 0;
     const pixels = sampleSize * sampleSize;
     for (let i = 0; i < data.length; i += 4) {
-      const lum = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+      const r = data[i];
+      const g = data[i + 1];
+      const b = data[i + 2];
+      const lum = 0.299 * r + 0.587 * g + 0.114 * b;
       sumLum += lum;
-      if (lum < 105) darkPixels += 1;
+      if (lum < 115) darkPixels += 1;
+      const maxC = Math.max(r, g, b);
+      const minC = Math.min(r, g, b);
+      if (lum < 165 && maxC - minC >= 70) saturatedDarkPixels += 1;
     }
     const darkRatio = darkPixels / pixels;
+    const accentRatio = saturatedDarkPixels / pixels;
     const isDarkBg = sumLum / pixels < 95 && darkRatio > 0.72;
-    const isMixedPolarity = !isDarkBg && darkRatio >= 0.12 && darkRatio <= 0.78;
+    // Trigger dual-polarity pass even on light screenshots with slim dark browser bars or blue pill buttons
+    const isMixedPolarity = !isDarkBg && (darkRatio >= 0.04 || accentRatio >= 0.025) && darkRatio <= 0.85;
     return { isDarkBg, isMixedPolarity };
   } catch {
     return { isDarkBg: false, isMixedPolarity: false };
@@ -899,7 +908,7 @@ function isValidOcrWord(
   canvasWidth: number,
   canvasHeight: number
 ): boolean {
-  if (!wordText) return false;
+  if (!wordText || MASKED_DOTS_ONLY_REGEX.test(wordText)) return false;
   if (!wb || wb.x1 <= wb.x0 || wb.y1 <= wb.y0) return false;
 
   const conf = typeof confidence === 'number' && Number.isFinite(confidence) ? confidence : 100;
@@ -914,22 +923,24 @@ function isValidOcrWord(
 
   // Reject sub-pixel specks and abnormally huge photo/graphic false positives
   if (normH < 0.005 || boxH < 5 || boxW < 2) return false;
-  if (normH > 0.22 && conf < 82) return false;
+  if (normH > 0.22 && conf < 85) return false;
   if (normW > 0.92 && wordText.length < 4) return false;
 
   const hasAlnum = ALNUM_REGEX.test(wordText);
   if (!hasAlnum) {
     // Allow high-confidence short punctuation connectors (e.g. ":", "-", "/") only
-    if (wordText.length > 2 || conf < 75) return false;
+    if (wordText.length > 2 || conf < 80) return false;
   }
+  // Reject noisy symbol-heavy hallucinations from UI icons/borders (e.g. "=[}", "~|_a")
+  if (wordText.length >= 3 && alnumCount / wordText.length < 0.45 && conf < 78) return false;
 
   // Reject wildly stretched boxes (hallucinations spanning blank margins or photos)
   const charCount = Math.max(1, wordText.length);
   const perCharAspect = boxW / (boxH * charCount);
-  if (perCharAspect > 4.2 && conf < 82) return false;
+  if (perCharAspect > 3.6 && conf < 84) return false;
 
   // Reject thin vertical border/hairline noise (e.g. "|" or "/" from photo edges)
-  if (!hasAlnum && boxH / Math.max(1, boxW) > 5) return false;
+  if (!hasAlnum && boxH / Math.max(1, boxW) > 4) return false;
 
   return true;
 }
@@ -1210,19 +1221,23 @@ export function snapLineAndWordsToPixels(
   const bh = Math.max(4, by1 - by0);
 
   const padX = Math.max(8, Math.min(Math.round(bh * 1.4), Math.round(bw * 0.38)));
-  const padY = Math.max(4, Math.min(18, Math.round(bh * 0.48)));
+  const padY = Math.max(4, Math.min(14, Math.round(bh * 0.42)));
   const rx0 = Math.max(0, bx0 - padX);
   const ry0 = Math.max(0, by0 - padY);
   const rx1 = Math.min(imgW - 1, bx1 + padX);
   const ry1 = Math.min(imgH - 1, by1 + padY);
 
-  // Estimate local background RGB from the top & bottom rows of the search window
+  // Estimate local background RGB from 2px immediately above & below [by0..by1] across [bx0..bx1].
+  // Staying within 2px keeps samples INSIDE pill buttons/cells (using the button's surface as background)
+  // while avoiding glyph cap/baseline pixels on by0/by1 themselves.
   const bgRs: number[] = [];
   const bgGs: number[] = [];
   const bgBs: number[] = [];
-  const stepX = Math.max(1, Math.floor((rx1 - rx0 + 1) / 48));
-  for (const rowY of [ry0, ry1]) {
-    for (let x = rx0; x <= rx1; x += stepX) {
+  const stepX = Math.max(1, Math.floor((bx1 - bx0 + 1) / 36));
+  const bgTopY = Math.max(0, by0 - 2);
+  const bgBotY = Math.min(imgH - 1, by1 + 2);
+  for (const rowY of [bgTopY, bgBotY]) {
+    for (let x = bx0; x <= bx1; x += stepX) {
       const idx = (rowY * imgW + x) * 4;
       bgRs.push(rgba[idx]);
       bgGs.push(rgba[idx + 1]);
@@ -1250,11 +1265,13 @@ export function snapLineAndWordsToPixels(
     }
   }
   if (maxDist < 20) return fallback();
-  const inkThresh = Math.max(18, Math.min(48, maxDist * 0.32));
+  const inkThresh = Math.max(18, Math.min(48, maxDist * 0.34));
 
   // 1. Vertical ink projection: expand outward from core center, bridging Vietnamese diacritic gaps
-  const coreX0 = Math.max(rx0, bx0 - Math.round(bh * 0.45));
-  const coreX1 = Math.min(rx1, bx1 + Math.round(bh * 0.45));
+  //    while ignoring solid outer UI borders/pill edges (>= 88% row fill outside [by0..by1]).
+  const coreX0 = Math.max(rx0, bx0 - Math.round(bh * 0.35));
+  const coreX1 = Math.min(rx1, bx1 + Math.round(bh * 0.35));
+  const coreSpanW = Math.max(1, coreX1 - coreX0 + 1);
   const winH = ry1 - ry0 + 1;
   const rowInk = new Int32Array(winH);
   for (let y = ry0; y <= ry1; y += 1) {
@@ -1262,7 +1279,8 @@ export function snapLineAndWordsToPixels(
     for (let x = coreX0; x <= coreX1; x += 1) {
       if (inkDist(x, y) >= inkThresh) count += 1;
     }
-    rowInk[y - ry0] = count;
+    const isOuterBorder = (y < by0 || y > by1) && count >= coreSpanW * 0.88 && coreSpanW >= 18;
+    rowInk[y - ry0] = isOuterBorder ? 0 : count;
   }
 
   // Find vertical seed inside [by0..by1]
@@ -1277,7 +1295,7 @@ export function snapLineAndWordsToPixels(
   }
   if (peakRow < 0 || peakCount === 0) return fallback();
 
-  const maxVertGap = Math.max(3, Math.round(bh * 0.28));
+  const maxVertGap = Math.max(3, Math.min(6, Math.round(bh * 0.28)));
   let sy0 = peakRow;
   let gap = 0;
   for (let y = peakRow - 1; y >= ry0; y -= 1) {
@@ -1301,6 +1319,8 @@ export function snapLineAndWordsToPixels(
     }
   }
   const snappedH = Math.max(4, sy1 - sy0 + 1);
+  // Guardrail: never bloat vertically into surrounding button/card chrome
+  if (snappedH > bh * 1.55) return fallback();
 
   // 2. Horizontal ink projection inside [sy0..sy1]
   const winW = rx1 - rx0 + 1;
@@ -1366,9 +1386,9 @@ export function snapLineAndWordsToPixels(
   }
   if (sx1 <= sx0) return fallback();
 
-  // Guardrail: never collapse a line to a tiny noise speck
+  // Guardrail: never collapse to a tiny speck or bloat horizontally into neighboring UI controls
   const snappedW = sx1 - sx0 + 1;
-  if (snappedW < bw * 0.25 || snappedH < bh * 0.4) return fallback();
+  if (snappedW < bw * 0.25 || snappedH < bh * 0.4 || snappedW > bw * 1.75) return fallback();
 
   const pad = 1;
   const finalX0 = clamp01((sx0 - pad) / imgW);
@@ -1545,13 +1565,15 @@ async function tryGeminiVisionBBoxPrimary(
   const lines: LiveTextLine[] = [];
   for (const block of blocks) {
     const text = block.text.trim();
-    if (!text) continue;
+    if (!text || MASKED_DOTS_ONLY_REGEX.test(text) || !ALNUM_REGEX.test(text)) continue;
     const [ymin, xmin, ymax, xmax] = block.box;
     const x0 = clamp01(xmin / 1000);
     const y0 = clamp01(ymin / 1000);
     const x1 = clamp01(xmax / 1000);
     const y1 = clamp01(ymax / 1000);
-    if (x1 <= x0 || y1 <= y0) continue;
+    const normW = x1 - x0;
+    const normH = y1 - y0;
+    if (normW < 0.003 || normH < 0.004 || normH > 0.25 || normW * normH > 0.35) continue;
 
     const approxBBox: LiveTextBBox = { x0, y0, x1, y1 };
     const snapped = pixels
@@ -1574,8 +1596,8 @@ async function tryGeminiVisionBBoxPrimary(
     return a.bbox.x0 - b.bbox.x0;
   });
 
-  // Smart same-line fragment merging & deduplication: merges accidental horizontal splits on the same visual line
-  // (e.g. "Mua" + "•" + "Farmers Market") while keeping distinct table columns separated.
+  // Smart same-line fragment merging & deduplication: merges accidental tight splits on the same visual line
+  // while keeping distinct toolbar buttons, badges, and table columns cleanly separated.
   const mergedLines: LiveTextLine[] = [];
   for (const current of lines) {
     const prev = mergedLines[mergedLines.length - 1];
@@ -1591,22 +1613,31 @@ async function tryGeminiVisionBBoxPrimary(
     const sameRow = overlapY / minH >= 0.55 && maxH / minH <= 1.45;
     const gapX = current.bbox.x0 - prev.bbox.x1;
 
-    if (sameRow && gapX <= minH * 1.15) {
-      // Skip near-identical duplicate fragment fully contained inside previous line
+    if (sameRow) {
       const overlapX = Math.min(prev.bbox.x1, current.bbox.x1) - Math.max(prev.bbox.x0, current.bbox.x0);
       const currW = Math.max(0.001, current.bbox.x1 - current.bbox.x0);
-      if (overlapX / currW >= 0.8 && prev.text.toLowerCase().includes(current.text.toLowerCase())) {
+      // Drop duplicate/overlapping fragment on the same spot
+      if (overlapX / currW >= 0.72) {
+        const prevLower = prev.text.toLowerCase();
+        const currLower = current.text.toLowerCase();
+        if (prevLower.includes(currLower)) continue;
+        if (currLower.includes(prevLower) && current.text.length > prev.text.length) {
+          mergedLines[mergedLines.length - 1] = current;
+          continue;
+        }
+      }
+      // Only fuse tightly adjacent fragments (<= 0.55x line height) so separate buttons never fuse
+      if (gapX >= -minH * 0.15 && gapX <= minH * 0.55) {
+        prev.text = `${prev.text} ${current.text}`.replace(/\s+/g, ' ').trim();
+        prev.bbox = {
+          x0: Math.min(prev.bbox.x0, current.bbox.x0),
+          y0: Math.min(prev.bbox.y0, current.bbox.y0),
+          x1: Math.max(prev.bbox.x1, current.bbox.x1),
+          y1: Math.max(prev.bbox.y1, current.bbox.y1),
+        };
+        prev.words = [...prev.words, ...current.words];
         continue;
       }
-      prev.text = `${prev.text} ${current.text}`.replace(/\s+/g, ' ').trim();
-      prev.bbox = {
-        x0: Math.min(prev.bbox.x0, current.bbox.x0),
-        y0: Math.min(prev.bbox.y0, current.bbox.y0),
-        x1: Math.max(prev.bbox.x1, current.bbox.x1),
-        y1: Math.max(prev.bbox.y1, current.bbox.y1),
-      };
-      prev.words = [...prev.words, ...current.words];
-      continue;
     }
     mergedLines.push(current);
   }
@@ -2196,17 +2227,25 @@ export function extractSmartChipsFromText(fullText: string): SmartOcrChip[] {
     }
   }
 
+  const isValidDnsHostname = (host: string): boolean => {
+    if (!host || !host.includes('.') || host.startsWith('-') || host.endsWith('-')) return false;
+    const labels = host.split('.');
+    return labels.every((lbl) => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(lbl));
+  };
+
   // 2. Full URLs (http:// or https://)
   const fullUrlHosts = new Set<string>();
+  const capturedUrlEntries: Array<{ host: string; path: string }> = [];
   const urlMatches = normalized.match(/https?:\/\/[^\s<>"'\u201C\u201D\u2018\u2019]+/gi) ?? [];
   for (const raw of urlMatches) {
     const cleaned = trimBalancedUrlEnd(raw);
     try {
       const parsed = new URL(cleaned);
       const host = parsed.hostname.replace(/^www\./i, '').toLowerCase();
-      if (!host.includes('.')) continue;
+      if (!isValidDnsHostname(host)) continue;
       fullUrlHosts.add(host);
       const pathPart = parsed.pathname && parsed.pathname !== '/' ? parsed.pathname : '';
+      capturedUrlEntries.push({ host, path: pathPart.toLowerCase() });
       const label = `${host}${pathPart.length > 26 ? `${pathPart.slice(0, 26)}…` : pathPart}`;
       pushUnique({ type: 'url', label, value: cleaned });
     } catch {
@@ -2220,7 +2259,7 @@ export function extractSmartChipsFromText(fullText: string): SmartOcrChip[] {
     .replace(/https?:\/\/[^\s<>"'\u201C\u201D\u2018\u2019]+/gi, ' ');
   const bareDomainMatches =
     textWithoutEmailsAndUrls.match(
-      /(?<![@/\w])(?:www\.)?[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)*\.(?:com|vn|net|org|app|io|me|co|edu|gov|gg|ly|gle|dev|ai|gl|be|to|sh|tv|cc|info|biz|site|store|shop|cloud|tech|page|link|xyz|pro|online|digital|agency|studio|design|news|blog|media|live|vip|top|asia|us|uk|jp|kr|sg|au|ca|de|fr|tw|hk|cn|th|my|id|ph|eu|in|ee|ms|so|fm|im|it|es|nl|ch|se|pl|br|nz)(?:\.(?:vn|uk|au|sg|tw|jp|kr|hk|cn|th|my|id|ph|in|nz|br|mx|za))?(?:\/[^\s<>"'\u201C\u201D\u2018\u2019]*)?/gi
+      /(?<![@/\w.-])(?:www\.)?[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?)*\.(?:com|vn|net|org|app|io|me|co|edu|gov|gg|ly|gle|dev|ai|gl|be|to|sh|tv|cc|info|biz|site|store|shop|cloud|tech|page|link|xyz|pro|online|digital|agency|studio|design|news|blog|media|live|vip|top|asia|us|uk|jp|kr|sg|au|ca|de|fr|tw|hk|cn|th|my|id|ph|eu|in|ee|ms|so|fm|im|it|es|nl|ch|se|pl|br|nz)(?:\.(?:vn|uk|au|sg|tw|jp|kr|hk|cn|th|my|id|ph|in|nz|br|mx|za))?(?:\/[^\s<>"'\u201C\u201D\u2018\u2019]*)?/gi
     ) ?? [];
   for (const rawBare of bareDomainMatches) {
     const cleaned = trimBalancedUrlEnd(rawBare);
@@ -2228,6 +2267,7 @@ export function extractSmartChipsFromText(fullText: string): SmartOcrChip[] {
     const lowerClean = cleaned.toLowerCase();
     const hasPath = lowerClean.includes('/');
     const hostOnly = (hasPath ? lowerClean.slice(0, lowerClean.indexOf('/')) : lowerClean).replace(/^www\./, '');
+    if (!isValidDnsHostname(hostOnly)) continue;
     const hostLabels = hostOnly.split('.');
     const ext = hostLabels[hostLabels.length - 1] ?? '';
     // Avoid false positives on code/script filenames like deploy.sh, main.cc, lib.so, script.pl
@@ -2244,9 +2284,20 @@ export function extractSmartChipsFromText(fullText: string): SmartOcrChip[] {
     try {
       const parsed = new URL(withProto);
       const host = parsed.hostname.replace(/^www\./i, '').toLowerCase();
+      if (!isValidDnsHostname(host)) continue;
       const pathPart = parsed.pathname && parsed.pathname !== '/' ? parsed.pathname : '';
-      // Skip bare homepage duplicate if a richer full URL on the same host was already captured
+      // Skip bare homepage duplicate or truncated subdomain suffix of an already-captured URL (e.g. app.goo.gl/xyz when maps.app.goo.gl/xyz exists)
       if (!pathPart && fullUrlHosts.has(host)) continue;
+      if (
+        capturedUrlEntries.some(
+          (entry) =>
+            entry.host.endsWith(`.${host}`) &&
+            (entry.path === pathPart.toLowerCase() || (!pathPart && entry.path.length > 0))
+        )
+      ) {
+        continue;
+      }
+      capturedUrlEntries.push({ host, path: pathPart.toLowerCase() });
       const label = `${host}${pathPart.length > 26 ? `${pathPart.slice(0, 26)}…` : pathPart}`;
       pushUnique({ type: 'url', label, value: withProto });
     } catch {
