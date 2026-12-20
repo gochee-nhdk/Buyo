@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button';
 import { CloseButton } from '@/components/ui/close-button';
 import { AppleLiquidDialog } from '@/components/ui/AppleLiquidDialog';
 import { AppleListbox } from '@/components/ui/AppleListbox';
+import { useAppleTabSpring, motionTokens } from '@/lib/motion';
 import { ImportPreviewResult, DuplicateStrategy, ExcelTargetDataset } from '@/types/workspace';
 import toast from 'react-hot-toast';
 
@@ -32,6 +33,19 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
   const [loading, setLoading] = useState(false);
   const [dragActive, setDragActive] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const duplicateTrackRef = useRef<HTMLDivElement>(null);
+  const duplicatePillRef = useRef<HTMLDivElement>(null);
+
+  useAppleTabSpring(
+    duplicateTrackRef,
+    duplicatePillRef,
+    step === 'preview' ? duplicateStrategy : '',
+    {
+      ...motionTokens.spring,
+      allowDeformation: true,
+      orientation: 'horizontal',
+    }
+  );
 
   const handleReset = () => {
     setStep('upload');
@@ -273,7 +287,7 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
             {/* Sheets Breakdown Inset Grouped List */}
             <div className="space-y-1.5">
               <div className="px-1 flex items-center justify-between">
-                <h4 className="text-[11.5px] font-semibold text-[#6e6e73] dark:text-[#98989f] uppercase tracking-[0.04em]">
+                <h4 className="text-[12.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
                   Ánh xạ dữ liệu theo sheet
                 </h4>
                 <span className="text-[11.5px] text-[#86868b] dark:text-[#8e8e93] tabular-nums">
@@ -349,10 +363,21 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
 
             {/* Duplicate Strategy Segmented Control */}
             <div className="space-y-1.5">
-              <div className="px-1 text-[11.5px] font-semibold text-[#6e6e73] dark:text-[#98989f] uppercase tracking-[0.04em]">
+              <div className="px-1 text-[12.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
                 Khi phát hiện bản ghi trùng lặp
               </div>
-              <div className="p-1 rounded-[12px] bg-black/[0.05] dark:bg-white/[0.08] grid grid-cols-1 sm:grid-cols-3 gap-1">
+              <div
+                ref={duplicateTrackRef}
+                role="tablist"
+                aria-label="Xử lý khi phát hiện bản ghi trùng lặp"
+                className="relative p-1 rounded-[12px] bg-black/[0.05] dark:bg-white/[0.08] border border-black/[0.05] dark:border-white/[0.08] grid grid-cols-3 gap-1 select-none"
+              >
+                <div
+                  ref={duplicatePillRef}
+                  data-layout-id="excel-duplicate-strategy-pill"
+                  aria-hidden="true"
+                  className="absolute inset-y-1 left-0 rounded-[9px] pointer-events-none z-0 bg-white dark:bg-[#3a3a3c] shadow-[0_1px_4px_rgba(0,0,0,0.12),0_0.5px_1px_rgba(0,0,0,0.06)] dark:shadow-[0_2px_6px_rgba(0,0,0,0.4),inset_0_0.5px_0_rgba(255,255,255,0.14)] border border-black/[0.04] dark:border-white/[0.08] origin-center transform-gpu opacity-0 transition-opacity duration-150"
+                />
                 {(
                   [
                     { id: 'update', label: 'Cập nhật bản cũ' },
@@ -365,14 +390,22 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
                     <button
                       key={opt.id}
                       type="button"
+                      role="tab"
+                      aria-selected={active}
+                      data-tab-id={opt.id}
                       onClick={() => setDuplicateStrategy(opt.id)}
-                      className={`px-3 py-1.5 rounded-[9px] text-[12.5px] transition-[background-color,color,box-shadow,transform] duration-180 ease-spring active:scale-[0.98] ${
+                      className={`relative z-10 px-2 sm:px-3 py-1.5 rounded-[9px] text-[11.5px] sm:text-[12.5px] leading-tight whitespace-nowrap cursor-pointer transition-[color,transform] duration-180 ease-spring active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/50 ${
                         active
-                          ? 'bg-white dark:bg-[#3a3a3c] text-[#1d1d1f] dark:text-[#f5f5f7] font-semibold shadow-[0_1px_3px_rgba(0,0,0,0.12),0_0.5px_1px_rgba(0,0,0,0.06)]'
+                          ? 'text-[#1d1d1f] dark:text-[#f5f5f7] font-semibold'
                           : 'text-[#6e6e73] dark:text-[#aeaeb2] hover:text-[#1d1d1f] dark:hover:text-[#f5f5f7] font-medium'
                       }`}
                     >
-                      {opt.label}
+                      <span className="inline-grid">
+                        <span aria-hidden="true" className="col-start-1 row-start-1 invisible font-semibold select-none pointer-events-none">
+                          {opt.label}
+                        </span>
+                        <span className="col-start-1 row-start-1">{opt.label}</span>
+                      </span>
                     </button>
                   );
                 })}
