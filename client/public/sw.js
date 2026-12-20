@@ -56,8 +56,13 @@ self.addEventListener('install', (event) => {
 });
 
 self.addEventListener('message', (event) => {
-  if (event.data && event.data.type === 'SKIP_WAITING') {
+  if (!event.data) return;
+  if (event.data.type === 'SKIP_WAITING') {
     self.skipWaiting();
+    return;
+  }
+  if (event.data.type === 'GET_BUILD_ID' && event.ports && event.ports[0]) {
+    event.ports[0].postMessage({ buildId: BUILD_ID });
   }
 });
 

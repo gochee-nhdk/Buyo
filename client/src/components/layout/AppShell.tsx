@@ -277,7 +277,14 @@ export const AppShell: React.FC = () => {
       }
       if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
         const regs = await navigator.serviceWorker.getRegistrations().catch(() => []);
-        await Promise.all(regs.map((r) => r.update().catch(() => undefined)));
+        await Promise.all(
+          regs.map(async (r) => {
+            await r.update().catch(() => undefined);
+            if (r.waiting) {
+              r.waiting.postMessage({ type: 'SKIP_WAITING' });
+            }
+          })
+        );
       }
     } catch {
       // Proceed with clean reload even if Cache Storage is unavailable

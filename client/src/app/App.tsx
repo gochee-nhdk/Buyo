@@ -10,6 +10,14 @@ import { useNoteStore } from '@/stores/note-store';
 import { reminderService } from '@/services/reminderService';
 import { warmupBackend } from '@/lib/api';
 import { startApiKeyHealthMonitor } from '@/services/apiKeyHealth';
+import {
+  SW_UPDATE_POLL_INTERVAL_MS,
+  createThrottledUpdateChecker,
+  decideControllerChangeAction,
+  decideWaitingWorkerAction,
+  queryWorkerBuildId,
+  readAppBuildId,
+} from '@/lib/swUpdate';
 
 /**
  * ThemeSync — listens to the store theme, resolves system/auto preference,
@@ -125,15 +133,27 @@ function ServiceWorkerUpdater() {
       return;
     }
 
+    const appBuildId = readAppBuildId();
+    let isDisposed = false;
     let refreshing = false;
-    const handleControllerChange = () => {
+    let userConfirmedReload = false;
+    let reloadFallbackTimer: number | null = null;
+    let pollTimer: number | null = null;
+    let activeReg: ServiceWorkerRegistration | null = null;
+    let activeInstallingWorker: ServiceWorker | null = null;
+
+    const triggerReload = () => {
       if (refreshing) return;
       refreshing = true;
+      if (reloadFallbackTimer !== null) {
+        window.clearTimeout(reloadFallbackTimer);
+        reloadFallbackTimer = null;
+      }
       window.location.reload();
     };
-    navigator.serviceWorker.addEventListener('controllerchange', handleControllerChange);
 
-    const promptUpdate = (waitingWorker: ServiceWorker) => {
+    const showUpdateToast = (onReload: () => void) => {
+      if (isDisposed) return;
       toast(
         (t) => (
           <div
@@ -145,7 +165,7 @@ function ServiceWorkerUpdater() {
               type="button"
               onClick={() => {
                 toast.dismiss(t.id);
-                waitingWorker.postMessage({ type: 'SKIP_WAITING' });
+                onReload();
               }}
               className="px-3 py-1 rounded-full text-[12px] font-semibold text-white bg-[#0071e3] hover:bg-[#0077ed] shrink-0 transition-colors cursor-pointer"
             >
@@ -157,9 +177,45 @@ function ServiceWorkerUpdater() {
       );
     };
 
-    let isDisposed = false;
-    let activeReg: ServiceWorkerRegistration | null = null;
-    let activeInstallingWorker: ServiceWorker | null = null;
+    const promptUpdate = (waitingWorker: ServiceWorker) => {
+      showUpdateToast(() => {
+        userConfirmedReload = true;
+        waitingWorker.postMessage({ type: 'SKIP_WAITING' });
+        // Safety fallback if controllerchange never fires for an edge-case worker state
+        reloadFallbackTimer = window.setTimeout(triggerReload, 1500);
+      });
+    };
+
+    const handleWaitingWorker = async (waitingWorker: ServiceWorker) => {
+      if (isDisposed || !navigator.serviceWorker.controller) return;
+      const swBuildId = await queryWorkerBuildId(waitingWorker);
+      if (isDisposed) return;
+      const action = decideWaitingWorkerAction(appBuildId, swBuildId);
+      if (action === 'activate-silently') {
+        // Page already loaded this exact build via Network-First navigation:
+        // let the matching SW take over in the background without prompting or reloading.
+        waitingWorker.postMessage({ type: 'SKIP_WAITING' });
+        return;
+      }
+      promptUpdate(waitingWorker);
+    };
+
+    const handleControllerChange = async () => {
+      if (isDisposed || refreshing) return;
+      if (userConfirmedReload) {
+        triggerReload();
+        return;
+      }
+      const activeSwBuildId = await queryWorkerBuildId(navigator.serviceWorker.controller);
+      if (isDisposed || refreshing) return;
+      const action = decideControllerChangeAction(userConfirmedReload, appBuildId, activeSwBuildId);
+      if (action === 'reload') {
+        triggerReload();
+      } else if (action === 'prompt-reload') {
+        showUpdateToast(triggerReload);
+      }
+    };
+    navigator.serviceWorker.addEventListener('controllerchange', handleControllerChange);
 
     const handleStateChange = () => {
       if (
@@ -168,49 +224,95 @@ function ServiceWorkerUpdater() {
         activeInstallingWorker.state === 'installed' &&
         navigator.serviceWorker.controller
       ) {
-        promptUpdate(activeInstallingWorker);
+        void handleWaitingWorker(activeInstallingWorker);
       }
+    };
+
+    const watchInstallingWorker = (worker: ServiceWorker | null) => {
+      if (activeInstallingWorker) {
+        activeInstallingWorker.removeEventListener('statechange', handleStateChange);
+      }
+      activeInstallingWorker = worker;
+      if (!worker) return;
+      if (worker.state === 'installed' && navigator.serviceWorker.controller) {
+        void handleWaitingWorker(worker);
+        return;
+      }
+      worker.addEventListener('statechange', handleStateChange);
     };
 
     const handleUpdateFound = () => {
       if (isDisposed || !activeReg) return;
-      if (activeInstallingWorker) {
-        activeInstallingWorker.removeEventListener('statechange', handleStateChange);
+      watchInstallingWorker(activeReg.installing);
+    };
+
+    const checkForUpdates = createThrottledUpdateChecker(async () => {
+      if (isDisposed || !activeReg) return;
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+      await activeReg.update();
+    });
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        void checkForUpdates();
       }
-      const newWorker = activeReg.installing;
-      if (!newWorker) return;
-      activeInstallingWorker = newWorker;
-      newWorker.addEventListener('statechange', handleStateChange);
+    };
+
+    const handleFocus = () => {
+      void checkForUpdates();
+    };
+
+    const handleOnline = () => {
+      void checkForUpdates(true);
     };
 
     const registerSw = async () => {
       try {
-        const reg = await navigator.serviceWorker.register('/sw.js');
+        const reg = await navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' });
         if (isDisposed) return;
         activeReg = reg;
-        if (reg.waiting && navigator.serviceWorker.controller) {
-          promptUpdate(reg.waiting);
-        }
         reg.addEventListener('updatefound', handleUpdateFound);
+        if (reg.waiting && navigator.serviceWorker.controller) {
+          void handleWaitingWorker(reg.waiting);
+        } else if (reg.installing) {
+          watchInstallingWorker(reg.installing);
+        }
+        document.addEventListener('visibilitychange', handleVisibilityChange);
+        window.addEventListener('focus', handleFocus);
+        window.addEventListener('online', handleOnline);
+        pollTimer = window.setInterval(() => {
+          if (document.visibilityState === 'visible') {
+            void checkForUpdates();
+          }
+        }, SW_UPDATE_POLL_INTERVAL_MS);
       } catch {
         // Non-blocking SW registration
       }
     };
 
     if (document.readyState === 'complete') {
-      registerSw();
+      void registerSw();
     } else {
       window.addEventListener('load', registerSw, { once: true });
     }
 
     return () => {
       isDisposed = true;
+      if (reloadFallbackTimer !== null) {
+        window.clearTimeout(reloadFallbackTimer);
+      }
+      if (pollTimer !== null) {
+        window.clearInterval(pollTimer);
+      }
       if (activeReg) {
         activeReg.removeEventListener('updatefound', handleUpdateFound);
       }
       if (activeInstallingWorker) {
         activeInstallingWorker.removeEventListener('statechange', handleStateChange);
       }
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('focus', handleFocus);
+      window.removeEventListener('online', handleOnline);
       navigator.serviceWorker.removeEventListener('controllerchange', handleControllerChange);
       window.removeEventListener('load', registerSw);
     };

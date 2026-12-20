@@ -9,14 +9,18 @@ const stampServiceWorkerBuildId = {
   closeBundle() {
     const distDir = path.resolve(__dirname, 'dist');
     const swPath = path.join(distDir, 'sw.js');
-    if (!fs.existsSync(swPath)) return;
     const indexPath = path.join(distDir, 'index.html');
-    const seed = fs.existsSync(indexPath)
-      ? fs.readFileSync(indexPath, 'utf8')
-      : String(Date.now());
+    const rawIndex = fs.existsSync(indexPath) ? fs.readFileSync(indexPath, 'utf8') : '';
+    const rawSw = fs.existsSync(swPath) ? fs.readFileSync(swPath, 'utf8') : '';
+    if (!rawIndex && !rawSw) return;
+    const seed = `${rawIndex}\n${rawSw}` || String(Date.now());
     const buildId = crypto.createHash('sha256').update(seed).digest('hex').slice(0, 12);
-    const content = fs.readFileSync(swPath, 'utf8').replace(/__BUILD_ID__/g, buildId);
-    fs.writeFileSync(swPath, content, 'utf8');
+    if (rawIndex) {
+      fs.writeFileSync(indexPath, rawIndex.replace(/__BUILD_ID__/g, buildId), 'utf8');
+    }
+    if (rawSw) {
+      fs.writeFileSync(swPath, rawSw.replace(/__BUILD_ID__/g, buildId), 'utf8');
+    }
   },
 };
 
