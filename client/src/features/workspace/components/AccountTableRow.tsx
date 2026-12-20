@@ -110,54 +110,68 @@ export const AccountTableRow = React.memo<AccountTableRowProps>(({
         </div>
       </td>
 
-      {/* Username (Apple 1-Click Copy Text) */}
+      {/* Username (Apple 1-Click Copy Chip) */}
       <td className="px-3.5 py-3 min-w-[130px] max-w-[210px]">
         <button
           type="button"
           onClick={() => onCopy(item.username, 'tài khoản', `user-${item.id}`)}
-          className="inline-flex items-center gap-1.5 px-2 py-1 -ml-2 rounded-lg bg-transparent hover:bg-[#0066cc]/[0.08] dark:hover:bg-[#0A84FF]/22 font-mono text-[13px] font-[450] text-[#1d1d1f] dark:text-[#f5f5f7] hover:text-[#0066cc] dark:hover:text-[#70D7FF] transition-[transform,opacity,background-color,border-color,color] duration-150 active:scale-[0.97] active:bg-[#0066cc]/[0.15] dark:active:bg-[#0A84FF]/30 cursor-pointer group/user max-w-full touch-manipulation"
+          className={`inline-flex items-center gap-1.5 px-2.5 py-1 -ml-2.5 rounded-[9px] font-mono text-[13px] font-[450] transition-[transform,background-color,color,box-shadow] duration-150 ease-spring active:scale-[0.97] cursor-pointer group/user max-w-full touch-manipulation ${
+            copiedKey === `user-${item.id}`
+              ? 'bg-[#34c759]/12 dark:bg-[#30d158]/18 text-[#1d8348] dark:text-[#5de47a]'
+              : 'bg-transparent hover:bg-[#0071e3]/[0.08] dark:hover:bg-[#0A84FF]/[0.18] text-[#1d1d1f] dark:text-[#f5f5f7] hover:text-[#0066cc] dark:hover:text-[#70D7FF] active:bg-[#0071e3]/[0.14] dark:active:bg-[#0A84FF]/28'
+          }`}
           title={`Bấm để sao chép Tên Đăng Nhập: ${item.username}`}
         >
-          <span className="truncate max-w-[150px]">
+          <span className="truncate max-w-[150px] leading-snug">
             {item.username}
           </span>
           {copiedKey === `user-${item.id}` ? (
-            <SFCheckmark size={13} className="text-[#34c759] dark:text-[#5DE47A] shrink-0" />
+            <SFCheckmark size={12.5} className="text-[#34c759] dark:text-[#5DE47A] shrink-0" />
           ) : (
-            <SFSquareOnSquare size={13} className="text-[#86868b] opacity-0 group-hover/user:opacity-100 group-hover/user:text-[#0066cc] dark:group-hover/user:text-[#70D7FF] transition-opacity duration-150 shrink-0" />
+            <SFSquareOnSquare size={12.5} className="text-[#86868b] opacity-0 group-hover/user:opacity-100 group-hover/user:text-[#0066cc] dark:group-hover/user:text-[#70D7FF] transition-opacity duration-150 shrink-0" />
           )}
         </button>
       </td>
 
-      {/* Password (Apple 1-Click Copy — aligned eye column across all rows) */}
+      {/* Password (Apple 1-Click Copy Chip — tight pill hugging content + aligned eye column) */}
       <td className="px-3.5 py-3 min-w-[170px] max-w-[220px]">
         <div className="flex items-center justify-between gap-2 w-full max-w-[204px]">
-          <button
-            type="button"
-            onClick={() => onCopy(item.password || '', 'mật khẩu', `pass-${item.id}`)}
-            className="inline-flex items-center justify-start gap-1.5 min-w-0 flex-1 px-2 py-1 -ml-2 rounded-lg bg-transparent hover:bg-[#0066cc]/[0.08] dark:hover:bg-[#0A84FF]/22 font-mono text-[13px] font-[450] text-[#1d1d1f] dark:text-[#f5f5f7] hover:text-[#0066cc] dark:hover:text-[#70D7FF] transition-[transform,opacity,background-color,border-color,color] duration-150 active:scale-[0.97] active:bg-[#0066cc]/[0.15] dark:active:bg-[#0A84FF]/30 cursor-pointer group/pass select-none touch-manipulation"
-            title="Bấm để sao chép Mật Khẩu"
-          >
-            <span className="truncate tracking-wide">
-              {showPassword ? item.password : '••••••••'}
-            </span>
-            {copiedKey === `pass-${item.id}` ? (
-              <SFCheckmark size={13} className="text-[#34c759] dark:text-[#5DE47A] shrink-0" />
-            ) : (
-              <SFSquareOnSquare size={13} className="text-[#86868b] opacity-0 group-hover/pass:opacity-100 group-hover/pass:text-[#0066cc] dark:group-hover/pass:text-[#70D7FF] transition-opacity duration-150 shrink-0" />
-            )}
-          </button>
+          <div className="min-w-0 flex-1 flex items-center">
+            <button
+              type="button"
+              onClick={() => onCopy(item.password || '', 'mật khẩu', `pass-${item.id}`)}
+              className={`inline-flex items-center gap-1.5 max-w-full px-2.5 py-1 -ml-2.5 rounded-[9px] font-mono text-[13px] font-[450] transition-[transform,background-color,color,box-shadow] duration-150 ease-spring active:scale-[0.97] cursor-pointer group/pass select-none touch-manipulation ${
+                copiedKey === `pass-${item.id}`
+                  ? 'bg-[#34c759]/12 dark:bg-[#30d158]/18 text-[#1d8348] dark:text-[#5de47a]'
+                  : 'bg-transparent hover:bg-[#0071e3]/[0.08] dark:hover:bg-[#0A84FF]/[0.18] text-[#1d1d1f] dark:text-[#f5f5f7] hover:text-[#0066cc] dark:hover:text-[#70D7FF] active:bg-[#0071e3]/[0.14] dark:active:bg-[#0A84FF]/28'
+              }`}
+              title="Bấm để sao chép Mật Khẩu"
+            >
+              <span
+                className={`truncate leading-snug ${
+                  showPassword ? 'tracking-normal' : 'tracking-[0.14em] text-[12px]'
+                }`}
+              >
+                {showPassword ? item.password : '••••••••'}
+              </span>
+              {copiedKey === `pass-${item.id}` ? (
+                <SFCheckmark size={12.5} className="text-[#34c759] dark:text-[#5DE47A] shrink-0" />
+              ) : (
+                <SFSquareOnSquare size={12.5} className="text-[#86868b] opacity-0 group-hover/pass:opacity-100 group-hover/pass:text-[#0066cc] dark:group-hover/pass:text-[#70D7FF] transition-opacity duration-150 shrink-0" />
+              )}
+            </button>
+          </div>
           <button
             type="button"
             onClick={() => onTogglePassword(item.id)}
-            className="w-6 h-6 rounded-full flex items-center justify-center text-[#76767b] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10 active:bg-black/10 dark:active:bg-white/20 transition-[transform,opacity,background-color,border-color,color] duration-150 active:scale-85 cursor-pointer shrink-0 touch-manipulation"
+            className="w-7 h-7 rounded-full flex items-center justify-center text-[#76767b] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/[0.05] dark:hover:bg-white/[0.1] active:bg-black/[0.1] dark:active:bg-white/[0.18] transition-[transform,opacity,background-color,color] duration-150 ease-spring active:scale-90 cursor-pointer shrink-0 touch-manipulation"
             title={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
             aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
           >
             {showPassword ? (
-              <SFEyeSlash size={14} className="text-[#0066cc] dark:text-[#2997ff]" />
+              <SFEyeSlash size={14} className="text-[#0071e3] dark:text-[#2997ff]" />
             ) : (
-              <SFEye size={14} className="opacity-60 hover:opacity-100 transition-opacity duration-150" />
+              <SFEye size={14} className="opacity-55 group-hover:opacity-90 hover:opacity-100 transition-opacity duration-150" />
             )}
           </button>
         </div>
