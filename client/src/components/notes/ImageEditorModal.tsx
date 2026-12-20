@@ -431,7 +431,6 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
     }
     if (activeTool === tool && tool !== 'select') {
       setActiveTool('select');
-      toast('Đã về chế độ trỏ chuột di chuyển', { icon: '👆', duration: 1500 });
     } else {
       if (tool !== 'crop') {
         setCropBox(null);
@@ -966,7 +965,6 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
       liveCropBoxRef.current = null;
       setCropAspectRatio(null);
       setActiveTool('select');
-      toast.success('Đã khôi phục ảnh về trạng thái ban đầu');
     };
 
     const cached = imageCacheRef.current.get(origUrl);
@@ -1032,7 +1030,6 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
     pushState([]);
     setSelectedAnnotationId(null);
     setConfirmClearOpen(false);
-    toast.success('Đã xóa tất cả nét vẽ và chú thích trên ảnh');
   }, [pushState]);
 
   // Draw arrow helper
@@ -1096,8 +1093,6 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
         rotation: 0,
         hasCropped: true,
       });
-
-      toast.success(`Đã cắt ảnh (${nextSize.w} × ${nextSize.h} px)`);
     };
     newImg.src = cropped.dataUrl;
   }, [cropBox, naturalSize, rotation, annotations, pushSnapshot]);
@@ -1777,7 +1772,6 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
           const remaining = annotations.filter((a) => a.id !== selectedAnnotationId);
           pushState(remaining);
           setSelectedAnnotationId(null);
-          toast.success('Đã xóa hộp chữ');
           return;
         }
 
@@ -2152,7 +2146,6 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
         const remaining = annotations.filter((a) => a.id !== selectedAnnotationId);
         pushState(remaining);
         setSelectedAnnotationId(null);
-        toast.success('Đã xóa đối tượng được chọn');
         return;
       }
 
@@ -3431,7 +3424,6 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                                 const result = await eyeDropper.open();
                                 if (result?.sRGBHex) {
                                   handleColorChange(result.sRGBHex.toUpperCase());
-                                  toast.success(`Đã hút màu: ${result.sRGBHex.toUpperCase()}`);
                                 }
                               } catch {
                                 // User cancelled eyedropper
@@ -3977,7 +3969,6 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                       const remaining = annotations.filter((a) => a.id !== selectedAnnotation.id);
                       pushState(remaining);
                       setSelectedAnnotationId(null);
-                      toast.success('Đã xóa đối tượng được chọn');
                     }}
                     aria-label="Xóa đối tượng đang chọn"
                     className={cn(

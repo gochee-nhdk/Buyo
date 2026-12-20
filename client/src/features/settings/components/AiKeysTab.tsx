@@ -119,20 +119,23 @@ export const AiKeysTab: React.FC = React.memo(() => {
       await flushPendingVaultWrites();
       setGeminiKeys(getGeminiKeysPool());
       setNewKeyInput('');
-      toast.success(`Đã thêm ${newItem.name} — Đang kiểm tra trạng thái thực tế...`);
+      const addToastId = `add-key-${newItem.id}`;
+      toast.loading(`Đang kiểm tra ${newItem.name}...`, { id: addToastId });
 
       setTestingKeyId(newItem.id);
       const res = await probePoolItemRealtime(newItem.id);
       await flushPendingVaultWrites();
       setGeminiKeys(getGeminiKeysPool());
       if (res?.status === 'active') {
-        toast.success(`${newItem.name}: Sẵn sàng (${res.model || 'Gemini Flash'} • ${res.latencyMs}ms)`);
+        toast.success(`${newItem.name}: Sẵn sàng (${res.model || 'Gemini Flash'} • ${res.latencyMs}ms)`, { id: addToastId });
       } else if (res?.status === 'quota_exceeded') {
-        toast(`${newItem.name}: Đã chạm hạn mức 429 — Sẵn sàng chuyển dự phòng.`, { icon: '⚠️' });
+        toast(`${newItem.name}: Đã chạm hạn mức 429 — Sẵn sàng chuyển dự phòng.`, { icon: '⚠️', id: addToastId });
       } else if (res?.status === 'network_error') {
-        toast(`${newItem.name}: Lỗi mạng khi kiểm tra, sẽ tự quét lại khi có mạng.`, { icon: '⚠️' });
+        toast(`${newItem.name}: Lỗi mạng khi kiểm tra, sẽ tự quét lại khi có mạng.`, { icon: '⚠️', id: addToastId });
       } else if (res) {
-        toast.error(`${newItem.name}: ${res.message}`);
+        toast.error(`${newItem.name}: ${res.message}`, { id: addToastId });
+      } else {
+        toast.dismiss(addToastId);
       }
     } finally {
       setIsAddingKey(false);
@@ -150,13 +153,11 @@ export const AiKeysTab: React.FC = React.memo(() => {
   const handleSetPrimaryGeminiKey = (id: string) => {
     setPrimaryKey(id);
     setGeminiKeys(getGeminiKeysPool());
-    toast.success('Đã chuyển thành Khóa chính ưu tiên số 1!');
   };
 
   const handleToggleActiveGeminiKey = (id: string, currentActive: boolean) => {
     updateGeminiKey(id, { isActive: !currentActive });
     setGeminiKeys(getGeminiKeysPool());
-    toast.success(!currentActive ? 'Đã kích hoạt khóa.' : 'Đã tạm dừng khóa.');
   };
 
   const handleTestSingleGeminiKey = async (item: GeminiKeyItem) => {

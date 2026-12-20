@@ -135,7 +135,6 @@ export const TodayFocusStrip: React.FC = React.memo(
           }
           setQuickTaskText('');
           if (collapsed) setCollapsed(false);
-          toast.success('Đã thêm việc cần làm!', { id: 'quick-todo-add' });
         } catch {
           toast.error('Không thể thêm việc lúc này.');
         }
@@ -152,7 +151,6 @@ export const TodayFocusStrip: React.FC = React.memo(
         if (!lines[item.lineIndex]) return;
         lines[item.lineIndex] = lines[item.lineIndex].replace(/\[\s*\]/, '[x]');
         await updateNote(target.id, { checklistContent: lines.join('\n') });
-        toast.success('Đã hoàn thành việc!', { id: 'quick-todo-done' });
       },
       [notes, updateNote]
     );

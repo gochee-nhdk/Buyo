@@ -272,7 +272,6 @@ export const useNoteStore = create<NoteStoreState>((set, get) => ({
   togglePinned: () => {
     const next = !get().isPinned;
     set({ isPinned: next });
-    toast.success(next ? 'Đã ghim nổi ghi chú' : 'Đã bỏ ghim nổi', { id: 'note-pin-window' });
   },
 
   createNote: async (type: 'note' | 'checklist' = 'note', initialContent?: string) => {
@@ -447,10 +446,6 @@ export const useNoteStore = create<NoteStoreState>((set, get) => ({
         state.notes.map((n) => (n.id === id ? updated : n))
       ),
     }));
-
-    toast.success(updated.pinned ? 'Đã ghim ghi chú lên đầu' : 'Đã bỏ ghim ghi chú', {
-      id: 'note-pin-item',
-    });
   },
 
   changeColorNote: async (id: string, color: QuickNoteColor) => {

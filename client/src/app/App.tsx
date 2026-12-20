@@ -312,7 +312,7 @@ function ServiceWorkerUpdater() {
   return null;
 }
 
-const MAX_VISIBLE_TOASTS = 3;
+const MAX_VISIBLE_TOASTS = 2;
 
 function WorkspaceToaster() {
   const [bounds, setBounds] = useState<{ left: number; right: number }>({ left: 16, right: 16 });
@@ -404,7 +404,9 @@ function WorkspaceToaster() {
         zIndex: zIndexTokens.toast,
       }}
       toastOptions={{
-        duration: 2500,
+        duration: 2200,
+        success: { duration: 1800 },
+        error: { duration: 4200 },
       }}
     >
       {(t) => {

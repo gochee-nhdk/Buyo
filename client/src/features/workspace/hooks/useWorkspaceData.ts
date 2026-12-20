@@ -125,7 +125,6 @@ export function useWorkspaceData() {
         setAccounts(reindexed);
         try {
           await dataService.reorderAccounts(reindexed);
-          toast.success('Đã lưu thứ tự mới!', { id: 'reorder-toast', duration: 1200 });
         } catch {
           toast.error('Không thể lưu thứ tự');
           loadData({ silent: true });
@@ -137,7 +136,6 @@ export function useWorkspaceData() {
         setLinks(reindexed);
         try {
           await dataService.reorderLinks(reindexed);
-          toast.success('Đã lưu thứ tự mới!', { id: 'reorder-toast', duration: 1200 });
         } catch {
           toast.error('Không thể lưu thứ tự');
           loadData({ silent: true });
@@ -149,7 +147,6 @@ export function useWorkspaceData() {
         setStores(reindexed);
         try {
           await dataService.reorderStores(reindexed);
-          toast.success('Đã lưu thứ tự mới!', { id: 'reorder-toast', duration: 1200 });
         } catch {
           toast.error('Không thể lưu thứ tự');
           loadData({ silent: true });
@@ -169,9 +166,6 @@ export function useWorkspaceData() {
         return { ...l, favorite: nextFavorite };
       })
     );
-    toast.success(nextFavorite ? 'Đã thêm vào yêu thích' : 'Đã bỏ yêu thích', {
-      id: 'favorite-status',
-    });
     try {
       const updated = await dataService.toggleFavoriteLink(id);
       if (updated && isMountedRef.current) {
@@ -195,9 +189,6 @@ export function useWorkspaceData() {
         return { ...a, favorite: nextFavorite };
       })
     );
-    toast.success(nextFavorite ? 'Đã ghim tài khoản lên đầu' : 'Đã bỏ ghim tài khoản', {
-      id: 'favorite-status',
-    });
     try {
       const updated = await dataService.toggleFavoriteAccount(id);
       if (updated && isMountedRef.current) {
@@ -221,9 +212,6 @@ export function useWorkspaceData() {
         return { ...s, favorite: nextFavorite };
       })
     );
-    toast.success(nextFavorite ? 'Đã ghim cửa hàng lên đầu' : 'Đã bỏ ghim cửa hàng', {
-      id: 'favorite-status',
-    });
     try {
       const updated = await dataService.toggleFavoriteStore(id);
       if (updated && isMountedRef.current) {

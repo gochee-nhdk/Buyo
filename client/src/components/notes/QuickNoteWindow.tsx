@@ -874,7 +874,6 @@ export const QuickNoteWindow: React.FC = () => {
       return;
     }
 
-    toast.loading('Đang xử lý hình ảnh...', { id: 'note-img-process' });
     try {
       const newAttachments: NoteImageAttachment[] = [];
       let combinedHtml = '';
@@ -911,9 +910,6 @@ export const QuickNoteWindow: React.FC = () => {
         );
 
         playAppleChime();
-        toast.success(`Đã chèn ${newAttachments.length} hình ảnh trực tiếp vào ghi chú!`, { id: 'note-img-process' });
-      } else {
-        toast.dismiss('note-img-process');
       }
     } catch (err: any) {
       toast.error(err.message || 'Lỗi khi nạp ảnh', { id: 'note-img-process' });
@@ -932,7 +928,6 @@ export const QuickNoteWindow: React.FC = () => {
       return;
     }
 
-    toast.loading('Đang xử lý tệp tin...', { id: 'note-file-process' });
     try {
       const newAttachments: NoteImageAttachment[] = [];
       let combinedHtml = '';
@@ -977,9 +972,6 @@ export const QuickNoteWindow: React.FC = () => {
         }
 
         playAppleChime();
-        toast.success(`Đã đính kèm ${files.length} tệp tin vào văn bản ghi chú!`, { id: 'note-file-process' });
-      } else {
-        toast.dismiss('note-file-process');
       }
     } catch (err: any) {
       toast.error(err.message || 'Lỗi khi đính kèm tệp tin', { id: 'note-file-process' });
@@ -993,7 +985,6 @@ export const QuickNoteWindow: React.FC = () => {
     if (!activeNote) return;
     setIsCapturingScreen(true);
     try {
-      toast('Chọn màn hình hoặc cửa sổ để bật công cụ cắt ảnh...', { icon: '✂️', duration: 3500 });
       const snapshot = await captureScreenSnapshot();
       if (!snapshot) {
         setIsCapturingScreen(false);
@@ -1011,7 +1002,6 @@ export const QuickNoteWindow: React.FC = () => {
     setSnippingSnapshot(null);
     if (!activeNote || !croppedDataUrl) return;
 
-    toast.loading('Đang lưu vùng chụp vào ghi chú...', { id: 'note-crop-save' });
     try {
       const fileName = name || `Snip_${new Date().toLocaleTimeString('vi-VN').replace(/:/g, '-')}.jpg`;
       const newAttachment: NoteImageAttachment = {
@@ -1040,7 +1030,6 @@ export const QuickNoteWindow: React.FC = () => {
       );
 
       playAppleChime();
-      toast.success('✂️ Đã chèn ảnh chụp màn hình vào văn bản ghi chú!', { id: 'note-crop-save' });
     } catch (err: any) {
       toast.error(err.message || 'Lỗi khi lưu ảnh chụp', { id: 'note-crop-save' });
     }
@@ -1055,7 +1044,6 @@ export const QuickNoteWindow: React.FC = () => {
     setWritingToolLoading(false);
     setCurrentWritingAction(null);
     toast.dismiss('ai-writing');
-    toast('Đã dừng tác vụ AI.', { icon: '⏹️' });
   };
 
   const handleExecuteWritingTool = async (action: WritingToolAction) => {
@@ -1198,7 +1186,6 @@ export const QuickNoteWindow: React.FC = () => {
           duration: 4000,
         });
       }
-      toast.success('✨ Đã tạo bản nháp AI trực tiếp trong ghi chú!');
     } catch (err: any) {
       if (err.name === 'AbortError' || err.message?.includes('aborted') || controller.signal.aborted) {
         return;
@@ -1342,7 +1329,6 @@ export const QuickNoteWindow: React.FC = () => {
     }
 
     playAppleChime();
-    toast.success('Đã áp dụng bản nháp AI vào ghi chú!');
     setAiDraft(null);
     setAiDraftCopied(false);
     setIsDraftExpanded(false);
@@ -1429,7 +1415,6 @@ export const QuickNoteWindow: React.FC = () => {
         activeNoteIdRef.current = null;
         await createNote('checklist');
       }
-      toast.success('Chế độ To-do việc cần làm', { id: 'note-mode-toggle', duration: 1200 });
     } else {
       setEditorMode('text');
       setTypeFilter('note');
@@ -1447,7 +1432,6 @@ export const QuickNoteWindow: React.FC = () => {
         activeNoteIdRef.current = null;
         await createNote('note');
       }
-      toast.success('Chế độ Ghi chú văn bản', { id: 'note-mode-toggle', duration: 1200 });
     }
   };
 
@@ -1530,7 +1514,6 @@ export const QuickNoteWindow: React.FC = () => {
         setUnlockPasscode('');
         setUnlockError('');
         playAppleChime();
-        toast.success('Đã mở khóa ghi chú', { id: 'note-unlock-success' });
       } else {
         setUnlockShake(true);
         setUnlockError('Mã PIN không đúng. Vui lòng thử lại!');
@@ -1549,7 +1532,6 @@ export const QuickNoteWindow: React.FC = () => {
   const handleLockActiveNoteImmediately = () => {
     if (!activeNote) return;
     setUnlockedNoteIds((prev) => prev.filter((id) => id !== activeNote.id));
-    toast.success('Đã khóa ghi chú', { id: 'note-relocked' });
   };
 
   const handleOpenLockConfig = () => {
@@ -1949,7 +1931,6 @@ export const QuickNoteWindow: React.FC = () => {
           duration: 4000,
         });
       }
-      toast.success('✨ Đã tạo bản nháp AI trực tiếp trong ghi chú!');
     } catch (err: any) {
       if (err.name === 'AbortError' || err.message?.includes('aborted') || controller.signal.aborted) {
         return;
@@ -2033,7 +2014,6 @@ export const QuickNoteWindow: React.FC = () => {
     setLightboxZoom(1);
 
     playPopSound();
-    toast.success('Đã xóa hình ảnh khỏi ghi chú', { id: 'note-img-del' });
   };
 
   const handleDeleteFileFromPreview = async (fileUrl: string, fileName?: string, fileId?: string) => {
@@ -2108,7 +2088,6 @@ export const QuickNoteWindow: React.FC = () => {
     setFilePreviewModal(null);
     setIsPreviewFullscreen(false);
     playPopSound();
-    toast.success('Đã xóa tệp tin khỏi ghi chú!', { id: 'file-del-modal' });
   };
 
   const handleCopyImage = async (img: NoteImageAttachment) => {
@@ -2326,7 +2305,6 @@ export const QuickNoteWindow: React.FC = () => {
             if (activeNoteIdRef.current) {
               updateNote(activeNoteIdRef.current, { checklistContent: combined });
             }
-            toast.success(`Đã thêm ${cleanLines.length} đầu việc vào danh sách to-do!`, { id: 'note-paste-todo' });
           }
         }
         return;
@@ -2334,7 +2312,6 @@ export const QuickNoteWindow: React.FC = () => {
 
       if (imageFiles.length > 0) {
         e.preventDefault();
-        toast.loading('Đang dán ảnh từ clipboard...', { id: 'note-img-paste' });
         try {
           const newAttachments: NoteImageAttachment[] = [];
           let combinedHtml = '';
@@ -2361,7 +2338,6 @@ export const QuickNoteWindow: React.FC = () => {
             { immediate: true }
           );
           playAppleChime();
-          toast.success(`Đã dán ${newAttachments.length} hình ảnh vào ghi chú!`, { id: 'note-img-paste' });
         } catch (err: any) {
           toast.error(err.message || 'Lỗi khi dán hình ảnh', { id: 'note-img-paste' });
         }
@@ -3051,10 +3027,6 @@ export const QuickNoteWindow: React.FC = () => {
           const resultHtml = `&nbsp;<span class="apple-math-result-text">${mathRes.resultStr}</span>&nbsp;`;
           document.execCommand('insertHTML', false, resultHtml);
           playPopSound();
-          toast.success(`🧮 ${mathRes.matchedExpr} = ${mathRes.resultStr}`, {
-            id: 'math-notes',
-            duration: 2500,
-          });
           const updated = target.innerHTML;
           setLocalContent(updated);
           updateActiveNote({ content: updated });
@@ -3342,7 +3314,6 @@ export const QuickNoteWindow: React.FC = () => {
         if (fileId) {
           attachmentService.deleteAttachment(fileId).catch(console.error);
         }
-        const fileName = badge.getAttribute('data-file-name') || 'tệp đính kèm';
         const parentP = badge.parentElement;
         badge.remove();
         if (parentP && parentP.tagName.toLowerCase() === 'p' && parentP.children.length === 0 && !parentP.textContent?.trim()) {
@@ -3355,7 +3326,6 @@ export const QuickNoteWindow: React.FC = () => {
           updateNote(activeNoteIdRef.current, { content: updated });
         }
         playPopSound();
-        toast.success(`Đã xóa tệp "${fileName}" khỏi ghi chú!`, { id: 'file-del-badge' });
       }
       return;
     }
@@ -3390,7 +3360,6 @@ export const QuickNoteWindow: React.FC = () => {
 
       const imgEl = wrapper?.querySelector('img');
       const imgSrc = imgEl?.getAttribute('src') || '';
-      const imgAlt = imgEl?.getAttribute('alt') || 'hình ảnh';
       const noteIdAtClick = activeNoteIdRef.current;
       const imagesSnapshot = activeNote?.images || [];
 
@@ -3410,7 +3379,6 @@ export const QuickNoteWindow: React.FC = () => {
         if (noteIdAtClick && activeNoteIdRef.current === noteIdAtClick) {
           updateNote(noteIdAtClick, { content: updatedHtml, images: updatedImages });
         }
-        toast.success(`Đã xóa ${imgAlt} khỏi ghi chú!`, { id: 'img-del-inline' });
       };
 
       playPopSound();
@@ -3584,7 +3552,6 @@ export const QuickNoteWindow: React.FC = () => {
           setMathAnimatedRowIndex(lineIndex);
           setTimeout(() => setMathAnimatedRowIndex(null), 1200);
           playPopSound();
-          toast.success(`🧮 ${mathRes.matchedExpr} = ${mathRes.resultStr}`, { id: 'math-notes-row', duration: 2500 });
         }
       }
 
@@ -3717,7 +3684,6 @@ export const QuickNoteWindow: React.FC = () => {
     if (activeNoteIdRef.current) {
       updateNote(activeNoteIdRef.current, { checklistContent: newContent } as any);
     }
-    toast.success(completed ? 'Đã hoàn tất tất cả việc!' : 'Đã bỏ chọn tất cả!', { id: 'check-all' });
   };
 
   // 1-Click copy whole note
@@ -3832,7 +3798,6 @@ export const QuickNoteWindow: React.FC = () => {
         setLocalChecklist(nextChecklist);
         localChecklistRef.current = nextChecklist;
         updateNote(activeNote.id, { checklistContent: nextChecklist });
-        toast.success(`Đã nối thêm mẫu "${template.name}" vào cuối danh sách`, { id: 'note-template' });
         return;
       }
 
@@ -3846,7 +3811,6 @@ export const QuickNoteWindow: React.FC = () => {
         editorRef.current.innerHTML = nextHtml;
       }
       updateNote(activeNote.id, { content: nextHtml });
-      toast.success(`Đã nối thêm mẫu "${template.name}" vào cuối ghi chú`, { id: 'note-template' });
       return;
     }
 
@@ -3903,7 +3867,6 @@ export const QuickNoteWindow: React.FC = () => {
         title: nextTitle,
         checklistContent: tplChecklist,
       });
-      toast.success(`Đã áp dụng mẫu "${template.name}"`, { id: 'note-template' });
       return;
     }
 
@@ -3919,7 +3882,6 @@ export const QuickNoteWindow: React.FC = () => {
       title: nextTitle,
       content: safeTemplateHtml,
     });
-    toast.success(`Đã áp dụng mẫu "${template.name}"`, { id: 'note-template' });
   };
 
   // Custom Template CRUD handlers
@@ -4363,7 +4325,6 @@ export const QuickNoteWindow: React.FC = () => {
           const files = Array.from(e.dataTransfer.files);
           if (files.length === 0) return;
 
-          toast.loading('Đang xử lý tệp kéo thả...', { id: 'note-drop-process' });
           try {
             const newAttachments: NoteImageAttachment[] = [];
             let combinedHtml = '';
@@ -4402,7 +4363,6 @@ export const QuickNoteWindow: React.FC = () => {
                 );
               }
               playAppleChime();
-              toast.success(`Đã thêm ${files.length} tệp trực tiếp vào ghi chú!`, { id: 'note-drop-process' });
             }
           } catch (err: any) {
             toast.error(err.message || 'Lỗi khi xử lý tệp', { id: 'note-drop-process' });
@@ -4638,7 +4598,6 @@ export const QuickNoteWindow: React.FC = () => {
                                   e.stopPropagation();
                                   if (unlockedNoteIds.includes(note.id)) {
                                     setUnlockedNoteIds((prev) => prev.filter((id) => id !== note.id));
-                                    toast('Đã khóa lại ghi chú', { icon: '🔒', id: 'note-relocked' });
                                   } else {
                                     handleSelectNote(note.id);
                                     setTimeout(() => {

@@ -233,7 +233,6 @@ export const QuickPasteModal: React.FC<QuickPasteModalProps> = ({
         return;
       }
       handleTextChange(clipText);
-      toast.success('Đã dán nội dung từ Clipboard!', { id: 'qp-clip' });
     } catch {
       toast.error('Trình duyệt chặn đọc Clipboard tự động. Hãy bấm Ctrl+V vào ô bên dưới.', {
         id: 'qp-clip',

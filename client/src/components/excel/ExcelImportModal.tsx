@@ -117,9 +117,6 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
         ...previewData,
         sheets: updatedSheets,
       });
-      toast.success(`Đã cập nhật phân tích sheet "${sheetName}": ${newDataset} (${updatedSheet.validCount} dòng hợp lệ)`, {
-        id: 'sheet-mapping-update',
-      });
     } catch (err: any) {
       console.error('Lỗi khi phân tích lại sheet:', err);
       toast.error('Không thể cập nhật phân tích sheet này');

@@ -235,7 +235,7 @@ export const UnifiedWorkspacePage: React.FC = () => {
       .writeText(text)
       .then(() => {
         setCopiedKey(key);
-        toast.success(`Đã sao chép ${label}!`, { id: `copy-${key}` });
+        toast.success(`Đã sao chép ${label}`, { id: 'clipboard-copy', duration: 1500 });
         if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
         copyTimerRef.current = setTimeout(() => {
           copyTimerRef.current = null;
@@ -431,9 +431,7 @@ export const UnifiedWorkspacePage: React.FC = () => {
     if (opened === 0) {
       toast.error('Trình duyệt đang chặn mở nhiều tab (Pop-up). Hãy cho phép Pop-up cho trang này.');
     } else if (chosen.length > maxTabs) {
-      toast.success(`Đã mở ${opened}/${maxTabs} link đầu tiên (giới hạn 10 tab/lần).`);
-    } else {
-      toast.success(`Đã mở ${opened} link trong tab mới!`);
+      toast(`Đã mở ${opened}/${maxTabs} link đầu tiên (giới hạn 10 tab/lần).`, { icon: 'ℹ️' });
     }
   }, [activeTab, selectedIds, filteredLinks]);
 
