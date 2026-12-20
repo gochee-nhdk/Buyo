@@ -3,7 +3,7 @@ import { Drawer } from '@/components/ui/drawer';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { LinkItem } from '@/types/workspace';
-import { SFStar, SFStarFill, SFLink, SFExclamationmarkCircle } from 'sf-symbols-lib';
+import { SFLink, SFExclamationmarkCircle } from 'sf-symbols-lib';
 import { AppleListbox } from '@/components/ui/AppleListbox';
 import { AppleCheckbox } from '@/components/ui/AppleCheckbox';
 import toast from 'react-hot-toast';
@@ -281,16 +281,9 @@ export const LinkDrawerForm: React.FC<LinkDrawerFormProps> = ({
               checked={favorite}
               onChange={setFavorite}
               label={
-                <div className="flex items-center gap-2">
-                  {favorite ? (
-                    <SFStarFill size={16} className="text-amber-500" />
-                  ) : (
-                    <SFStar size={16} className="text-[#86868b]" />
-                  )}
-                  <span className="text-[12.5px] font-medium text-[#1d1d1f] dark:text-white">
-                    Đánh dấu liên kết yêu thích (Ghim lên đầu danh sách)
-                  </span>
-                </div>
+                <span className="text-[12.5px] font-medium text-[#1d1d1f] dark:text-white">
+                  Đánh dấu liên kết yêu thích (Ghim lên đầu danh sách)
+                </span>
               }
               title="Ghim liên kết này lên đầu danh sách"
             />
