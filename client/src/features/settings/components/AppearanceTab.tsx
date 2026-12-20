@@ -4,7 +4,7 @@ import { SFSunMaxFill, SFMoonFill, SFPaintpalette,
 import { AppleSwitch } from '@/components/ui/AppleCheckbox';
 import { useUiStore, resolveTheme } from '@/stores/ui-store';
 import { toggleThemeWithIris } from '@/lib/themeTransition';
-import { useAppleTabSpring } from '@/lib/motion';
+import { motionTokens, useAppleTabSpring } from '@/lib/motion';
 
 export const ThemeSegmentedControl: React.FC = React.memo(() => {
   const theme = useUiStore((s) => s.theme);
@@ -12,10 +12,9 @@ export const ThemeSegmentedControl: React.FC = React.memo(() => {
   const themePillRef = useRef<HTMLDivElement>(null);
 
   useAppleTabSpring(themeTrackRef, themePillRef, theme, {
-    stiffness: 380,
-    damping: 25,
-    mass: 0.75,
+    ...motionTokens.spring,
     allowDeformation: true,
+    orientation: 'horizontal',
   });
 
   return (

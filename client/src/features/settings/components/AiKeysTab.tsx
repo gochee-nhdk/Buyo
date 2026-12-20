@@ -345,7 +345,7 @@ export const AiKeysTab: React.FC = React.memo(() => {
         </div>
 
         <p className="text-[12.5px] text-[#86868b] dark:text-[#a1a1a6] leading-relaxed">
-          Khóa API được lưu cục bộ trên trình duyệt (tự động đi kèm khi xuất file <code>.fmbackup</code>) và được gửi qua header bảo mật <code>x-goog-api-key</code>. Hệ thống tự quét real-time khi mở app, khi quay lại tab, mỗi 5 phút tại đây, và cập nhật tức thì sau mỗi lần dùng AI.
+          Khóa API được lưu cục bộ trên trình duyệt (tự động đi kèm khi xuất file <code>.buyobackup</code>) và được gửi qua header bảo mật <code>x-goog-api-key</code>. Hệ thống tự quét real-time khi mở app, khi quay lại tab, mỗi 5 phút tại đây, và cập nhật tức thì sau mỗi lần dùng AI.
         </p>
 
         <div className="space-y-3">

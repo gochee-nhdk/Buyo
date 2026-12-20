@@ -14,7 +14,7 @@ import {
 } from '@/components/ui/AppleIcon';
 import { Button } from '@/components/ui/button';
 import { dataService } from '@/services/dataService';
-import { backupService } from '@/services/backupService';
+import { backupService, isSupportedBackupFilename } from '@/services/backupService';
 import { autoBackupManager, MAX_AUTO_SNAPSHOTS, type AutoSnapshotRecord } from '@/services/autoBackupManager';
 import { persistentStorage, type StorageStatus } from '@/services/storage/persistentStorage';
 import {
@@ -275,12 +275,12 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
         });
         if (trimmedPass) {
           toast.success(
-            '🔒 Đã xuất file .fmbackup MÃ HOÁ (AES-GCM-256) thành công! Hãy nhớ mật khẩu để giải mã.',
+            '🔒 Đã xuất file .buyobackup MÃ HOÁ (AES-GCM-256) thành công! Hãy nhớ mật khẩu để giải mã.',
             { duration: 6000 }
           );
         } else {
           toast.success(
-            '✅ Đã xuất file .fmbackup không mã hoá (đã tự động loại bỏ mật khẩu tài khoản để đảm bảo an toàn).',
+            '✅ Đã xuất file .buyobackup không mã hoá (đã tự động loại bỏ mật khẩu tài khoản để đảm bảo an toàn).',
             { duration: 5500 }
           );
         }
@@ -359,8 +359,8 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
           e.target.value = '';
         } catch (_) {}
 
-        if (!file.name.endsWith('.fmbackup')) {
-          toast.error('Vui lòng chọn file có đuôi .fmbackup hợp lệ.');
+        if (!isSupportedBackupFilename(file.name)) {
+          toast.error('Vui lòng chọn file có đuôi .buyobackup (hoặc .fmbackup cũ) hợp lệ.');
           return;
         }
 
@@ -476,7 +476,7 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
 
           {storageStatus?.usagePercent !== undefined && storageStatus.usagePercent >= 80 && (
             <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/25 text-[12.5px] text-amber-700 dark:text-amber-300">
-              ⚠️ Bộ nhớ trình duyệt đã dùng {storageStatus.usagePercent}%. Hãy xuất file .fmbackup hoặc dọn bớt tệp đính kèm cũ.
+              ⚠️ Bộ nhớ trình duyệt đã dùng {storageStatus.usagePercent}%. Hãy xuất file .buyobackup hoặc dọn bớt tệp đính kèm cũ.
             </div>
           )}
 
@@ -590,7 +590,7 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
           </div>
 
           <p className="text-[13px] text-[#86868b] dark:text-[#a1a1a6] leading-relaxed">
-            Tự động ghi bản sao <code className="text-[12px] px-1.5 py-0.5 rounded-md bg-black/[0.06] dark:bg-white/10 font-mono">FM_Workspace_AutoBackup_Latest.fmbackup</code> mỗi khi dữ liệu thay đổi. Chọn thư mục <strong>Google Drive</strong> hoặc <strong>OneDrive</strong> trên máy để có sao lưu 3-2-1 miễn phí — an toàn tuyệt đối kể cả khi xóa trắng trình duyệt. <em>(Vì bảo mật, bản tự động không ghi mật khẩu tài khoản thô ra đĩa.)</em>
+            Tự động ghi bản sao <code className="text-[12px] px-1.5 py-0.5 rounded-md bg-black/[0.06] dark:bg-white/10 font-mono">Buyo_AutoBackup_Latest.buyobackup</code> mỗi khi dữ liệu thay đổi. Chọn thư mục <strong>Google Drive</strong> hoặc <strong>OneDrive</strong> trên máy để có sao lưu 3-2-1 miễn phí — an toàn tuyệt đối kể cả khi xóa trắng trình duyệt. <em>(Vì bảo mật, bản tự động không ghi mật khẩu tài khoản thô ra đĩa.)</em>
           </p>
 
           {localFolderStatus?.lastSyncedAt && (
@@ -650,7 +650,7 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
             <div className="flex items-center gap-2">
               <SFShieldFill size={18} className="text-[#34c759]" />
               <h3 className="text-[15px] font-semibold text-[#1d1d1f] dark:text-white">
-                Sao lưu &amp; phục hồi toàn diện (.fmbackup)
+                Sao lưu &amp; phục hồi toàn diện (.buyobackup)
               </h3>
             </div>
             <div className="apple-badge-base apple-badge-success">
@@ -661,8 +661,8 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
 
           <p className="text-[13px] text-[#86868b] dark:text-[#a1a1a6] leading-relaxed">
             Xuất <strong className="text-[#1d1d1f] dark:text-[#f5f5f7] font-semibold">toàn bộ dữ liệu chi tiết (v1.2)</strong> ra file{' '}
-            <code className="text-[12px] px-1.5 py-0.5 rounded-md bg-black/[0.06] dark:bg-white/10 font-mono">.fmbackup</code>{' '}
-            — bao gồm Links, Tài khoản, Cửa hàng, <em>toàn bộ Ghi chú &amp; định dạng đầy đủ</em> (HTML, tiêu đề H1–H3, in đậm/nghiêng/gạch chân, màu chữ, bảng biểu, danh sách, checklist To-do, nhắc hẹn, ảnh &amp; tệp đính kèm), Lịch sử hoạt động và Cài đặt giao diện/AI.
+            <code className="text-[12px] px-1.5 py-0.5 rounded-md bg-black/[0.06] dark:bg-white/10 font-mono">.buyobackup</code>{' '}
+            (tương thích ngược hoàn toàn với file <code className="text-[12px] px-1 py-0.5 rounded-md bg-black/[0.05] dark:bg-white/10 font-mono">.fmbackup</code> cũ) — bao gồm Links, Tài khoản, Cửa hàng, <em>toàn bộ Ghi chú &amp; định dạng đầy đủ</em> (HTML, tiêu đề H1–H3, in đậm/nghiêng/gạch chân, màu chữ, bảng biểu, danh sách, checklist To-do, nhắc hẹn, ảnh &amp; tệp đính kèm), Lịch sử hoạt động và Cài đặt giao diện/AI.
             Hỗ trợ mã hóa AES-GCM-256 bằng mật khẩu cá nhân để bảo vệ 100% dữ liệu.
           </p>
 
@@ -727,7 +727,7 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
                 <SFShieldFill size={13} className="shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
                 <span>
                   <strong>Chính sách bảo mật:</strong> Để tránh lộ mật khẩu khi gửi file{' '}
-                  <code className="font-mono">.fmbackup</code> qua email/Zalo, bạn phải nhập mật khẩu mã hoá{' '}
+                  <code className="font-mono">.buyobackup</code> qua email/Zalo, bạn phải nhập mật khẩu mã hoá{' '}
                   <strong>AES-GCM-256</strong> ở trên. Nếu chỉ muốn xuất không mã hoá, hãy bỏ chọn{' '}
                   <strong>&ldquo;Kèm mật khẩu tài khoản&rdquo;</strong>.
                 </span>
@@ -745,7 +745,7 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
               title={
                 includeAccountPasswords && !exportPassword.trim()
                   ? 'Nhập mật khẩu mã hoá hoặc bỏ chọn kèm mật khẩu tài khoản để xuất'
-                  : 'Xuất toàn bộ dữ liệu ra file .fmbackup'
+                  : 'Xuất toàn bộ dữ liệu ra file .buyobackup'
               }
             >
               {isExportingBackup ? 'Đang xuất…' : exportPassword.trim() ? 'Xuất mã hóa' : includeAccountPasswords ? 'Nhập mật khẩu để xuất' : 'Xuất không mật khẩu'}
@@ -757,17 +757,17 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
               onClick={() => backupFileInputRef.current?.click()}
               disabled={isImportingBackup}
               icon={isImportingBackup ? <SFArrowClockwise size={15} className="animate-spin" /> : <SFArrowDownDocument size={15} className="text-emerald-600 dark:text-emerald-400" />}
-              title="Nhập dữ liệu từ file .fmbackup"
+              title="Nhập dữ liệu từ file .buyobackup (hoặc .fmbackup cũ)"
             >
-              {isImportingBackup ? 'Đang nhập…' : 'Nhập .fmbackup'}
+              {isImportingBackup ? 'Đang nhập…' : 'Nhập .buyobackup'}
             </Button>
 
             <input
               ref={backupFileInputRef}
               type="file"
-              name="fmbackup-file-upload"
+              name="buyobackup-file-upload"
               autoComplete="off"
-              accept=".fmbackup,application/json"
+              accept=".buyobackup,.fmbackup,application/json"
               className="sr-only"
               onChange={handleImportFMBackup}
             />
@@ -875,7 +875,7 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
           <div className="pt-2 border-t border-black/5 dark:border-white/8 flex items-start gap-2 text-[12px] text-[#76767b] dark:text-[#6e6e73]">
             <SFShieldFill size={12} className="text-[#34c759] shrink-0 mt-0.5" />
             <span>
-              File .fmbackup được xác thực bằng SHA-256 checksum và mã hoá AES-GCM-256 chuẩn quân đội. Mọi nội dung Ghi chú được lọc bảo mật (HTML sanitization) trước khi nhập để ngăn chặn mã độc.
+              File .buyobackup (và .fmbackup cũ) được xác thực bằng SHA-256 checksum và mã hoá AES-GCM-256 chuẩn quân đội. Mọi nội dung Ghi chú được lọc bảo mật (HTML sanitization) trước khi nhập để ngăn chặn mã độc.
             </span>
           </div>
         </div>

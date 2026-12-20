@@ -49,7 +49,7 @@ export function getBackupHealthStatus(hasWorkspaceData: boolean): BackupHealthSt
       lastBackupAt: null,
       daysSinceBackup: null,
       isOverdue: true,
-      label: 'Chưa từng xuất bản sao lưu (.fmbackup)',
+      label: 'Chưa từng xuất bản sao lưu (.buyobackup)',
     };
   }
   const daysSinceBackup = Math.floor((Date.now() - lastBackupAt) / (1000 * 60 * 60 * 24));

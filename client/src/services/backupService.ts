@@ -1,7 +1,7 @@
 import { recordBackupTimestamp } from './backupHealth';
 /**
- * FM Workspace — Full Backup & Restore Service
- * Format: .fmbackup (JSON with SHA-256 checksum)
+ * Buyo — Full Backup & Restore Service
+ * Format: .buyobackup (and backward-compatible legacy .fmbackup; JSON with SHA-256 checksum)
  *
  * Covers ALL data: Links, Accounts, Stores, Notes (images + HTML),
  * Attachments (Blob → base64), Activities, System Settings.
@@ -37,7 +37,8 @@ import {
   BackupExportOptions,
   BackupImportOptions,
   BackupImportResult,
-  FM_BACKUP_APP_NAME,
+  BUYO_BACKUP_APP_NAME,
+  ACCEPTED_BACKUP_APP_NAMES,
   FM_BACKUP_VERSION,
 } from '@/types/workspace';
 import type { StoredAttachment } from './attachmentService';
@@ -47,8 +48,15 @@ import type { StoredAttachment } from './attachmentService';
 // ──────────────────────────────────────────────
 const MAX_IMPORT_BYTES = 50 * 1024 * 1024; // 50 MB
 const MAX_JSON_DEPTH = 20;
-const BACKUP_FILE_EXT = '.fmbackup';
+export const BACKUP_FILE_EXT = '.buyobackup';
+export const LEGACY_BACKUP_FILE_EXT = '.fmbackup';
 const BACKUP_MIME = 'application/json';
+
+/** Accepts both new .buyobackup and legacy .fmbackup files (case-insensitive). */
+export function isSupportedBackupFilename(filename: string): boolean {
+  const lower = filename.toLowerCase();
+  return lower.endsWith(BACKUP_FILE_EXT) || lower.endsWith(LEGACY_BACKUP_FILE_EXT);
+}
 const DANGEROUS_PROTO_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 const ALLOWED_THEMES = new Set<Theme>(['light', 'dark', 'auto_time', 'system']);
 const ALLOWED_EMAIL_PROVIDERS = new Set<EmailProviderType>(['gmail', 'outlook', 'mailto']);
@@ -573,7 +581,7 @@ async function exportFullBackup(options: BackupExportOptions = {}): Promise<void
   const backupFile: FMBackupFile = {
     header: {
       version: FM_BACKUP_VERSION,
-      appName: FM_BACKUP_APP_NAME,
+      appName: BUYO_BACKUP_APP_NAME,
       exportedAt: new Date().toISOString(),
       checksum,
       encrypted: isEncrypted,
@@ -589,14 +597,14 @@ async function exportFullBackup(options: BackupExportOptions = {}): Promise<void
     payload: finalPayloadStr,
   };
 
-  // 7. Trigger download (compact JSON reduces .fmbackup size significantly)
+  // 7. Trigger download (compact JSON reduces .buyobackup size significantly)
   const blob = new Blob([JSON.stringify(backupFile)], { type: BACKUP_MIME });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   const dateStr = new Date().toISOString().slice(0, 10);
   const encSuffix = isEncrypted ? '_Encrypted' : '';
   a.href = url;
-  a.download = `FM_Workspace_Backup_${dateStr}${encSuffix}${BACKUP_FILE_EXT}`;
+  a.download = `Buyo_Backup_${dateStr}${encSuffix}${BACKUP_FILE_EXT}`;
   document.body.appendChild(a);
   a.click();
   setTimeout(() => {
@@ -633,7 +641,7 @@ async function validateBackupFile(file: File): Promise<BackupValidationResult> {
   // Guard 3: starts with valid JSON object
   const trimmed = raw.trimStart();
   if (!trimmed.startsWith('{')) {
-    return { valid: false, error: 'Định dạng file không hợp lệ (không phải .fmbackup).' };
+    return { valid: false, error: 'Định dạng file không hợp lệ (không phải .buyobackup hoặc .fmbackup).' };
   }
 
   let parsed: FMBackupFile;
@@ -643,12 +651,12 @@ async function validateBackupFile(file: File): Promise<BackupValidationResult> {
     return { valid: false, error: 'File JSON bị lỗi hoặc không hoàn chỉnh.' };
   }
 
-  // Guard 4: check required header fields
+  // Guard 4: check required header fields (accepts both BUYO and legacy FM_WORKSPACE)
   const h = parsed?.header;
   if (
     !h ||
     typeof h !== 'object' ||
-    h.appName !== FM_BACKUP_APP_NAME ||
+    !ACCEPTED_BACKUP_APP_NAMES.has(h.appName) ||
     !h.version ||
     typeof h.checksum !== 'string' ||
     !/^[a-f0-9]{64}$/i.test(h.checksum) ||
@@ -1326,7 +1334,7 @@ async function restoreFromAutoSnapshot(
   const syntheticFile: FMBackupFile = {
     header: {
       version: FM_BACKUP_VERSION,
-      appName: FM_BACKUP_APP_NAME,
+      appName: BUYO_BACKUP_APP_NAME,
       exportedAt: snapshot.createdAt || new Date().toISOString(),
       checksum: snapshot.checksum,
       encrypted: false,

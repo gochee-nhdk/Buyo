@@ -2,6 +2,7 @@ import {
   sanitizeNoteHTML,
   safeJsonParse,
   backupService,
+  isSupportedBackupFilename,
   rewriteAttachmentIdsInHtml,
   rewriteNotesAttachmentIds,
   prepareAccountsForBackup,
@@ -13,6 +14,7 @@ import { isRasterImageAttachment } from './noteService.js';
 import { cryptoService } from './cryptoService.js';
 import { initVault, sealSecret, wipeVaultKeys, __resetVaultMemoryForTests } from './localSecretVault.js';
 import {
+  BUYO_BACKUP_APP_NAME,
   FM_BACKUP_APP_NAME,
   FM_BACKUP_VERSION,
   type QuickNoteItem,
@@ -217,7 +219,7 @@ async function runTests() {
   const validBackup: FMBackupFile = {
     header: {
       version: FM_BACKUP_VERSION,
-      appName: FM_BACKUP_APP_NAME,
+      appName: BUYO_BACKUP_APP_NAME,
       exportedAt: new Date().toISOString(),
       checksum: validChecksum,
       encrypted: false,
@@ -226,8 +228,8 @@ async function runTests() {
     payload: payloadStr,
   };
 
-  const makeMockFile = (content: string, sizeOverride?: number): File => {
-    const f = new File([content], 'test.fmbackup', { type: 'application/json' });
+  const makeMockFile = (content: string, sizeOverride?: number, name = 'test.buyobackup'): File => {
+    const f = new File([content], name, { type: 'application/json' });
     if (sizeOverride !== undefined) {
       Object.defineProperty(f, 'size', { value: sizeOverride });
     }
@@ -235,7 +237,22 @@ async function runTests() {
   };
 
   const validRes = await backupService.validateBackupFile(makeMockFile(JSON.stringify(validBackup)));
-  assert(validRes.valid === true, '9.1: Valid .fmbackup passes SHA-256 checksum validation');
+  assert(validRes.valid === true, '9.1a: Valid .buyobackup (appName=BUYO) passes SHA-256 checksum validation');
+
+  const legacyBackup: FMBackupFile = {
+    ...validBackup,
+    header: { ...validBackup.header, appName: FM_BACKUP_APP_NAME },
+  };
+  const legacyRes = await backupService.validateBackupFile(makeMockFile(JSON.stringify(legacyBackup), undefined, 'legacy.fmbackup'));
+  assert(legacyRes.valid === true, '9.1b: Legacy .fmbackup (appName=FM_WORKSPACE) stays 100% backward compatible');
+
+  assert(
+    isSupportedBackupFilename('Buyo_Backup_2026-12-20.buyobackup') &&
+      isSupportedBackupFilename('FM_Workspace_Backup_2026-01-01.fmbackup') &&
+      isSupportedBackupFilename('UPPER.BUYOBACKUP') &&
+      !isSupportedBackupFilename('notes.json'),
+    '9.1c: Filename guard accepts .buyobackup & legacy .fmbackup and rejects unrelated extensions'
+  );
 
   // 9.2 Tampered payload rejected
   const tamperedBackup: FMBackupFile = {

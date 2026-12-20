@@ -100,7 +100,7 @@ async function runTests() {
   });
   assert(
     imageOnlyText === ATTACHMENT_ONLY_NOTE_PLACEHOLDER,
-    '4.1: Image/attachment-only note exports informative .fmbackup placeholder'
+    '4.1: Image/attachment-only note exports informative .buyobackup placeholder'
   );
   const normalNoteText = formatNotePlainContentForExcel({
     content: '<p>Báo giá tháng 12</p>',

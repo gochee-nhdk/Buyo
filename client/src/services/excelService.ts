@@ -26,7 +26,7 @@ import {
 const MAX_EXCEL_FILE_BYTES = 25 * 1024 * 1024; // 25 MB safety ceiling
 export const DEFAULT_MASK_PASSWORDS = true;
 export const ATTACHMENT_ONLY_NOTE_PLACEHOLDER =
-  '[Ghi chú chứa ảnh/tệp đính kèm — dùng tệp .fmbackup để sao lưu đầy đủ]';
+  '[Ghi chú chứa ảnh/tệp đính kèm — dùng tệp .buyobackup để sao lưu đầy đủ]';
 const VALID_NOTE_COLORS = new Set<QuickNoteColor>(['amber', 'blue', 'emerald', 'purple', 'rose']);
 
 const escapeHtmlText = (raw: string): string =>

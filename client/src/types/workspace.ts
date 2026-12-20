@@ -120,9 +120,14 @@ export interface QuickNoteItem {
 }
 
 
-// ==================== BACKUP SYSTEM (.fmbackup) ====================
+// ==================== BACKUP SYSTEM (.buyobackup / legacy .fmbackup) ====================
 
+export const BUYO_BACKUP_APP_NAME = 'BUYO' as const;
 export const FM_BACKUP_APP_NAME = 'FM_WORKSPACE' as const;
+export const ACCEPTED_BACKUP_APP_NAMES = new Set<string>([
+  BUYO_BACKUP_APP_NAME,
+  FM_BACKUP_APP_NAME,
+]);
 export const FM_BACKUP_VERSION = '1.2' as const;
 
 /** Serialized representation of a binary attachment (Blob → base64) */
@@ -189,11 +194,11 @@ export interface FMBackupPayload {
   manifest?: FMBackupManifest;
 }
 
-/** Top-level .fmbackup file structure */
+/** Top-level .buyobackup (and legacy .fmbackup) file structure */
 export interface FMBackupFile {
   header: {
     version: typeof FM_BACKUP_VERSION | '1.1' | '1.0';
-    appName: typeof FM_BACKUP_APP_NAME;
+    appName: typeof BUYO_BACKUP_APP_NAME | typeof FM_BACKUP_APP_NAME;
     exportedAt: string; // ISO timestamp
     checksum: string;   // SHA-256 hex of serialized payload string
     encrypted: boolean;

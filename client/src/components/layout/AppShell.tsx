@@ -238,7 +238,7 @@ export const AppShell: React.FC = () => {
   useEffect(() => {
     document.documentElement.style.setProperty(
       '--sidebar-width',
-      isSidebarCollapsed ? '72px' : '268px'
+      isSidebarCollapsed ? '72px' : '228px'
     );
   }, [isSidebarCollapsed]);
 
@@ -340,7 +340,7 @@ export const AppShell: React.FC = () => {
       {/* ─────────────────── visionOS Desktop Sidebar (Image 2) ─────────────────── */}
       <aside
         className={`hidden md:flex flex-col ${
-          isSidebarCollapsed ? 'w-[72px]' : 'w-[268px]'
+          isSidebarCollapsed ? 'w-[72px]' : 'w-[228px]'
         } vision-glass-sidebar shrink-0 h-full select-none z-30 transition-[width] duration-sidebar ease-motion-spring relative overflow-hidden`}
       >
 
@@ -349,14 +349,14 @@ export const AppShell: React.FC = () => {
           className={`border-b border-black/[0.06] dark:border-white/10 flex items-center ${
             isSidebarCollapsed
               ? 'py-3 px-2 flex-col gap-2.5 justify-center'
-              : 'h-[68px] px-3.5 justify-between gap-2.5'
+              : 'h-[68px] px-3 justify-between gap-1.5'
           }`}
         >
           <button
             type="button"
             onClick={handleLogoClick}
             className={`flex items-center ${
-              isSidebarCollapsed ? 'justify-center' : 'gap-3 text-left min-w-0 flex-1'
+              isSidebarCollapsed ? 'justify-center' : 'gap-2.5 text-left min-w-0 flex-1'
             } group cursor-pointer outline-none focus:outline-none focus-visible:outline-none ring-0 focus:ring-0 border-none select-none [-webkit-tap-highlight-color:transparent]`}
             title="Làm mới ứng dụng & dọn bộ nhớ tạm"
             aria-label="Làm mới ứng dụng và dọn bộ nhớ tạm"
@@ -450,11 +450,11 @@ export const AppShell: React.FC = () => {
             onClick={() => setImportModalOpen(true)}
             title={isSidebarCollapsed ? 'Import / Export Excel' : undefined}
             className={`flex items-center ${
-              isSidebarCollapsed ? 'justify-center w-11 h-11 aspect-square shrink-0 mx-auto px-0' : 'w-full gap-3 px-4 py-2.5'
+              isSidebarCollapsed ? 'justify-center w-11 h-11 aspect-square shrink-0 mx-auto px-0' : 'w-full justify-center gap-2 px-3 py-2.5'
             } rounded-full text-[13px] font-medium text-[#0088FF] dark:text-[#0091FF] liquid-lens-pill hover:!bg-white dark:hover:!bg-white/[0.14] transition-[transform,opacity,background-color,border-color,color] duration-180 ease-spring active:scale-[0.97] touch-manipulation cursor-pointer`}
           >
             <SFTablecells size={16} className="shrink-0 text-[#0088FF] dark:text-[#0091FF]" />
-            {!isSidebarCollapsed && <span>Import / Export Excel</span>}
+            {!isSidebarCollapsed && <span className="whitespace-nowrap">Import / Export Excel</span>}
           </button>
         </div>
       </aside>

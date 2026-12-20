@@ -286,10 +286,10 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       {
         type: 'setting',
         id: 'set-backup',
-        label: 'Sao lưu & phục hồi dữ liệu (.fmbackup / Excel)',
-        sub: 'Xuất nhập file .fmbackup mã hóa AES-GCM-256, Excel, trạng thái IndexedDB',
+        label: 'Sao lưu & phục hồi dữ liệu (.buyobackup / Excel)',
+        sub: 'Xuất nhập file .buyobackup mã hóa AES-GCM-256, Excel, trạng thái IndexedDB',
         tag: 'Cài đặt',
-        searchText: 'backup fmbackup excel xlsx indexeddb dung luong xuat nhap khoi phuc xoa sach reset du lieu',
+        searchText: 'backup buyobackup fmbackup excel xlsx indexeddb dung luong xuat nhap khoi phuc xoa sach reset du lieu',
         path: '/settings?tab=backup',
         icon: <SFArchivebox size={16} />,
         iconBg: 'bg-blue-500/12 dark:bg-blue-500/20',

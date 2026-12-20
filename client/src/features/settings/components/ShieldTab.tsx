@@ -106,7 +106,7 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
             <div className="flex items-center gap-2">
               <SFDesktopcomputer size={18} className="text-emerald-600 dark:text-emerald-400" />
               <h3 className="text-[15px] font-semibold text-[#1d1d1f] dark:text-white">
-                Chế độ Local-First &amp; sao lưu tệp tin (.fmbackup)
+                Chế độ Local-First &amp; sao lưu tệp tin (.buyobackup)
               </h3>
             </div>
             <div className="apple-badge-base apple-badge-success">
@@ -116,7 +116,7 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
           </div>
 
           <p className="text-[13px] text-[#86868b] dark:text-[#a1a1a6] leading-relaxed">
-            Toàn bộ dữ liệu (Liên kết, Tài khoản, Cửa hàng, Ghi chú, Việc cần làm và API Key) được lưu hoàn toàn cục bộ trong <strong className="text-[#1d1d1f] dark:text-white font-semibold">IndexedDB của trình duyệt</strong> — không gửi dữ liệu lên tài khoản đám mây. Bạn toàn quyền kiểm soát bằng cách <strong className="text-[#1d1d1f] dark:text-white font-semibold">Xuất / Nhập file <code>.fmbackup</code> hoặc Excel</strong> tại tab Sao lưu.
+            Toàn bộ dữ liệu (Liên kết, Tài khoản, Cửa hàng, Ghi chú, Việc cần làm và API Key) được lưu hoàn toàn cục bộ trong <strong className="text-[#1d1d1f] dark:text-white font-semibold">IndexedDB của trình duyệt</strong> — không gửi dữ liệu lên tài khoản đám mây. Bạn toàn quyền kiểm soát bằng cách <strong className="text-[#1d1d1f] dark:text-white font-semibold">Xuất / Nhập file <code>.buyobackup</code> hoặc Excel</strong> tại tab Sao lưu.
           </p>
 
           <div className="rounded-[16px] p-3.5 bg-white/70 dark:bg-black/30 border border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between flex-wrap gap-2">
@@ -344,7 +344,7 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
             <div className="flex items-start gap-2.5">
               <span className="w-5 h-5 rounded-full bg-[#34c759] text-white flex items-center justify-center text-xs font-bold shrink-0 mt-0.5">✓</span>
               <p className="text-[12.5px] text-emerald-600 dark:text-emerald-400 leading-normal">
-                <strong>Gợi ý an toàn:</strong> Bạn nên xuất tệp sao lưu <code>.fmbackup</code> định kỳ ở tab Sao lưu để lưu dự phòng trên máy tính hoặc USB.
+                <strong>Gợi ý an toàn:</strong> Bạn nên xuất tệp sao lưu <code>.buyobackup</code> định kỳ ở tab Sao lưu để lưu dự phòng trên máy tính hoặc USB.
               </p>
             </div>
           </div>

@@ -9,7 +9,7 @@
 const HANDLE_DB_NAME = 'FM_LOCAL_BACKUP_HANDLE_DB';
 const HANDLE_STORE = 'handles';
 const HANDLE_KEY = 'primary';
-const LATEST_BACKUP_FILENAME = 'FM_Workspace_AutoBackup_Latest.fmbackup';
+const LATEST_BACKUP_FILENAME = 'Buyo_AutoBackup_Latest.buyobackup';
 const META_STORAGE_KEY = 'fm_local_folder_backup_meta';
 
 interface DirectoryHandleLike {
