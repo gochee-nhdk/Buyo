@@ -1,4 +1,4 @@
-// Content script running ONLY on FM Workspace (fm-workspace.vercel.app / localhost:5173)
+// Content script running ONLY on Buyo (buyo-studio.vercel.app / localhost:5173)
 // Bridges sanitized Supplier/Issue snapshots <-> chrome.storage.local via same-origin postMessage.
 
 (function () {

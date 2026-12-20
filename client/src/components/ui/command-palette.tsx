@@ -24,11 +24,15 @@ import {
   SFLock,
   SFSquareOnSquare,
   SFCheckmark,
+  SFBoltFill,
+  SFSparkles,
 } from 'sf-symbols-lib';
 import toast from 'react-hot-toast';
 import { formatStoreSummary } from '@/features/workspace/utils/storeFormat';
 import { dataService } from '@/services/dataService';
 import { noteService } from '@/services/noteService';
+import { excelService } from '@/services/excelService';
+import { probeAllKeysRealtime } from '@/services/apiKeyHealth';
 import {
   LinkItem,
   AccountItem,
@@ -37,6 +41,7 @@ import {
 } from '@/types/workspace';
 import { useUiStore, resolveTheme } from '@/stores/ui-store';
 import { useNoteStore } from '@/stores/note-store';
+import { useSecurityStore } from '@/stores/security-store';
 import { cn, sanitizeUrl } from '@/lib/utils';
 import { CloseButton } from '@/components/ui/close-button';
 import { toggleThemeWithIris } from '@/lib/themeTransition';
@@ -57,6 +62,7 @@ interface PaletteItem {
   label: string;
   sub?: string;
   tag?: string;
+  isWorkflow?: boolean;
   searchText?: string;
   url?: string;
   mapsUrl?: string;
@@ -414,15 +420,124 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     []
   );
 
-  // Quick system actions
+  // Multi-step 1-click chained workflows (Apple Shortcuts style) + quick actions
   const systemActions = useMemo<PaletteItem[]>(
     () => [
+      {
+        type: 'action',
+        id: 'wf-start-shift',
+        label: 'Khởi động ca làm việc',
+        sub: 'Mở Bàn làm việc → Mở Ghi chú nhanh → Quét ngầm trạng thái khóa Gemini AI',
+        tag: 'Chuỗi · 3 bước',
+        isWorkflow: true,
+        searchText: 'khoi dong ca lam viec bat dau ngay moi workflow chuoi tac vu nhanh shortcuts',
+        icon: <SFBoltFill size={16} />,
+        iconBg: 'bg-[#0071e3]/12 dark:bg-[#0a84ff]/22',
+        iconColor: 'text-[#0071e3] dark:text-[#64d2ff]',
+        action: () => {
+          handleClose();
+          navigate('/?tab=links');
+          useNoteStore.getState().openNote();
+          probeAllKeysRealtime().catch(() => {});
+          toast.success('Đã khởi động ca làm việc: Bàn làm việc, Ghi chú & kiểm tra AI sẵn sàng.');
+        },
+      },
+      {
+        type: 'action',
+        id: 'wf-backup-report',
+        label: 'Sao lưu & Xuất báo cáo nhanh',
+        sub: 'Xuất file Excel 6 sheet → Mở ngay khu vực mã hóa .buyobackup',
+        tag: 'Chuỗi · 2 bước',
+        isWorkflow: true,
+        searchText: 'sao luu xuat bao cao excel buyobackup backup nhanh workflow chuoi tac vu',
+        icon: <SFArchivebox size={16} />,
+        iconBg: 'bg-emerald-500/12 dark:bg-emerald-500/20',
+        iconColor: 'text-emerald-600 dark:text-emerald-400',
+        action: () => {
+          handleClose();
+          const maskPasswords = !useUiStore.getState().exportExcelIncludePasswords;
+          navigate('/settings?tab=backup');
+          excelService
+            .exportFullWorkspace({ maskPasswords })
+            .then(() => {
+              toast.success('Đã tải Excel 6 sheet và mở sẵn trang sao lưu .buyobackup.');
+            })
+            .catch(() => {
+              toast.error('Không thể xuất file Excel lúc này.');
+            });
+        },
+      },
+      {
+        type: 'action',
+        id: 'wf-focus-mode',
+        label: 'Chế độ Tập trung sâu (Focus)',
+        sub: 'Chuyển giao diện Tối dịu mắt → Tạo ghi chú mới → Mở sẵn trình soạn thảo',
+        tag: 'Chuỗi · 3 bước',
+        isWorkflow: true,
+        searchText: 'tap trung sau focus mode dark mode ghi chu moi viet nhanh workflow chuoi tac vu',
+        icon: <SFMoonFill size={16} />,
+        iconBg: 'bg-indigo-500/12 dark:bg-indigo-500/20',
+        iconColor: 'text-indigo-600 dark:text-indigo-400',
+        action: () => {
+          handleClose();
+          if (!isDarkTheme) {
+            toggleThemeWithIris('dark');
+          }
+          useNoteStore.getState().createNote();
+          toast.success('Đã bật chế độ Tập trung sâu và tạo sẵn ghi chú mới.');
+        },
+      },
+      {
+        type: 'action',
+        id: 'wf-ai-health',
+        label: 'Kiểm tra sức khỏe AI & OCR',
+        sub: 'Mở trang Khóa API Gemini → Tự động quét xác thực hạn mức toàn bộ khóa',
+        tag: 'Chuỗi · 2 bước',
+        isWorkflow: true,
+        searchText: 'kiem tra suc khoe ai ocr gemini api key quet han muc quota workflow chuoi tac vu',
+        icon: <SFSparkles size={16} />,
+        iconBg: 'bg-violet-500/12 dark:bg-violet-500/20',
+        iconColor: 'text-violet-600 dark:text-violet-400',
+        action: () => {
+          handleClose();
+          navigate('/settings?tab=ai');
+          probeAllKeysRealtime()
+            .then((results) => {
+              const ready = results.filter((r) => r.status === 'active').length;
+              toast.success(ready > 0 ? `Quét xong: ${ready}/${results.length} khóa Gemini sẵn sàng.` : 'Đã quét xong danh sách khóa Gemini.');
+            })
+            .catch(() => {});
+        },
+      },
+      {
+        type: 'action',
+        id: 'wf-end-shift-lock',
+        label: 'Đóng ca an toàn (Xóa clipboard & Khóa)',
+        sub: 'Xóa trắng bộ nhớ tạm chống lộ mật khẩu → Khóa màn hình bảo vệ ngay',
+        tag: 'Chuỗi · 2 bước',
+        isWorkflow: true,
+        searchText: 'dong ca an toan khoa man hinh xoa clipboard pin lock shield workflow chuoi tac vu',
+        icon: <SFLock size={16} />,
+        iconBg: 'bg-rose-500/12 dark:bg-rose-500/20',
+        iconColor: 'text-rose-600 dark:text-rose-400',
+        action: () => {
+          handleClose();
+          navigator.clipboard?.writeText('').catch(() => {});
+          const sec = useSecurityStore.getState();
+          if (sec.isLockEnabled) {
+            sec.lockNow();
+          } else {
+            navigate('/settings?tab=shield');
+            toast('Đã xóa bộ nhớ tạm. Hãy bật mã PIN tại đây để khóa màn hình 1 chạm.');
+          }
+        },
+      },
       {
         type: 'action',
         id: 'act-quick-note',
         label: 'Mở cửa sổ Ghi chú nhanh',
         sub: 'Xem và chỉnh sửa ghi chú, việc cần làm (Alt + N)',
-        tag: 'Tác vụ',
+        tag: 'Thao tác',
         searchText: 'mo ghi chu quick note todo viec can lam alt n',
         icon: <SFSquareAndPencil size={16} />,
         iconBg: 'bg-amber-500/12 dark:bg-amber-500/20',
@@ -434,25 +549,10 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       },
       {
         type: 'action',
-        id: 'act-new-note',
-        label: 'Tạo ghi chú mới',
-        sub: 'Mở trình soạn thảo tạo ghi chú mới ngay lập tức',
-        tag: 'Tác vụ',
-        searchText: 'tao ghi chu moi them note',
-        icon: <SFSquareAndPencil size={16} />,
-        iconBg: 'bg-amber-500/12 dark:bg-amber-500/20',
-        iconColor: 'text-amber-600 dark:text-amber-400',
-        action: () => {
-          handleClose();
-          useNoteStore.getState().createNote();
-        },
-      },
-      {
-        type: 'action',
         id: 'act-import',
         label: 'Nhập dữ liệu từ file Excel',
         sub: 'Tải tệp bảng tính (.xlsx, .xls, .csv) vào hệ thống',
-        tag: 'Tác vụ',
+        tag: 'Thao tác',
         searchText: 'nhap excel import xlsx csv bang tinh',
         icon: <SFArrowDownDocument size={16} />,
         iconBg: 'bg-emerald-500/12 dark:bg-emerald-500/20',
@@ -471,7 +571,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         id: 'act-theme',
         label: `Chuyển sang giao diện ${isDarkTheme ? 'sáng (Light Mode)' : 'tối (Dark Mode)'}`,
         sub: 'Đổi nhanh tông màu giao diện Sáng / Tối',
-        tag: 'Tác vụ',
+        tag: 'Thao tác',
         searchText: 'chuyen giao dien sang toi dark mode light mode theme',
         icon: isDarkTheme ? <SFSunMaxFill size={16} /> : <SFMoonFill size={16} />,
         iconBg: 'bg-violet-500/12 dark:bg-violet-500/20',
@@ -486,7 +586,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         id: 'act-new-link',
         label: 'Thêm link mới',
         sub: 'Mở biểu mẫu thêm liên kết vào danh sách Links',
-        tag: 'Tác vụ',
+        tag: 'Thao tác',
         searchText: 'them link moi tao lien ket',
         icon: <SFLink size={16} />,
         iconBg: 'bg-sky-500/12 dark:bg-sky-500/20',
@@ -501,7 +601,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         id: 'act-new-account',
         label: 'Thêm tài khoản phần mềm mới',
         sub: 'Lưu thông tin đăng nhập mới vào danh sách Tài khoản',
-        tag: 'Tác vụ',
+        tag: 'Thao tác',
         searchText: 'them tai khoan moi tao account',
         icon: <SFShieldFill size={16} />,
         iconBg: 'bg-teal-500/12 dark:bg-teal-500/20',
@@ -516,7 +616,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         id: 'act-new-store',
         label: 'Thêm chi nhánh cửa hàng mới',
         sub: 'Đăng ký mã cửa hàng mới vào danh mục hệ thống',
-        tag: 'Tác vụ',
+        tag: 'Thao tác',
         searchText: 'them cua hang chi nhanh moi',
         icon: <SFStorefront size={16} />,
         iconBg: 'bg-amber-500/12 dark:bg-amber-500/20',
@@ -1136,9 +1236,11 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                         {item.tag && (
                           <span className={cn(
                             'text-[10.5px] font-medium px-1.5 py-0.5 rounded-md shrink-0',
-                            isSelected
-                              ? 'bg-black/[0.06] dark:bg-white/15 text-[#555558] dark:text-white/90'
-                              : 'bg-black/[0.045] dark:bg-white/[0.09] text-[#6e6e73] dark:text-[#c7c7cc]'
+                            item.isWorkflow
+                              ? 'bg-[#0071e3]/10 dark:bg-[#0a84ff]/20 text-[#0066cc] dark:text-[#64d2ff] font-semibold'
+                              : isSelected
+                                ? 'bg-black/[0.06] dark:bg-white/15 text-[#555558] dark:text-white/90'
+                                : 'bg-black/[0.045] dark:bg-white/[0.09] text-[#6e6e73] dark:text-[#c7c7cc]'
                           )}>
                             {item.tag}
                           </span>

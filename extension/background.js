@@ -1,8 +1,8 @@
-// FM Workspace — Zalo Web Sidekick (Service Worker)
+// Buyo — Zalo Web Sidekick (Service Worker)
 // Zero network calls, zero cookies/tokens access. Pure local storage + tab message relay.
 
 const FM_URL_PATTERNS = [
-  'https://fm-workspace.vercel.app/*',
+  'https://buyo-studio.vercel.app/*',
   'http://localhost:5173/*',
 ];
 
@@ -102,7 +102,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
             ? res.fm_workspace_origin.trim().replace(/\/+$/, '')
             : '';
         const allowedOrigins = new Set([
-          'https://fm-workspace.vercel.app',
+          'https://buyo-studio.vercel.app',
           'http://localhost:5173',
         ]);
         const safeOrigin = allowedOrigins.has(rawOrigin) ? rawOrigin : '';

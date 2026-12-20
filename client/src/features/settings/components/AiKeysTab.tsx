@@ -273,8 +273,8 @@ export const AiKeysTab: React.FC = React.memo(() => {
           </div>
         </div>
 
-        {/* Per-Feature AI Readiness Matrix — Apple Liquid Glass */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-stretch">
+        {/* Per-Feature AI Readiness Matrix — Apple System Settings HIG */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-stretch">
           {[
             {
               id: 'writing',
@@ -306,136 +306,140 @@ export const AiKeysTab: React.FC = React.memo(() => {
             <div
               key={id}
               title={cap.detail}
-              className={cn(
-                'flex flex-col justify-between gap-2 h-full p-3.5 rounded-[16px] border transition-[border-color,background-color] duration-180 ease-spring',
-                cap.ready
-                  ? 'bg-emerald-500/[0.045] dark:bg-emerald-400/[0.06] border-emerald-500/20 dark:border-emerald-400/20 shadow-[inset_0_1px_0_rgba(255,255,255,0.7),0_1px_3px_rgba(0,0,0,0.03)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
-                  : 'bg-amber-500/[0.045] dark:bg-amber-400/[0.06] border-amber-500/20 dark:border-amber-400/20 shadow-[inset_0_1px_0_rgba(255,255,255,0.7),0_1px_3px_rgba(0,0,0,0.03)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
-              )}
+              className="flex flex-col justify-between gap-2 h-full px-3.5 py-3 rounded-[16px] bg-black/[0.025] dark:bg-white/[0.04] border border-black/[0.06] dark:border-white/[0.08] transition-colors duration-180"
             >
               <div className="flex items-center justify-between gap-2 min-w-0">
-                <span className="text-[12.5px] font-semibold tracking-[-0.01em] text-[#1d1d1f] dark:text-white truncate">
+                <span className="text-[13px] font-semibold tracking-[-0.01em] text-[#1d1d1f] dark:text-[#f5f5f7] truncate">
                   {title}
                 </span>
                 <span
                   title={cap.label}
                   className={cn(
-                    'inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 text-[10.5px] font-semibold px-2 py-0.5 rounded-full border leading-tight',
+                    'inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 text-[11px] font-medium leading-none',
                     cap.ready
-                      ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border-emerald-500/20 dark:border-emerald-400/20'
-                      : 'bg-amber-500/12 text-amber-700 dark:text-amber-300 border-amber-500/20 dark:border-amber-400/20'
+                      ? 'text-[#1d8348] dark:text-[#30d158]'
+                      : 'text-[#c97200] dark:text-[#ffb340]'
                   )}
                 >
                   <span
                     aria-hidden="true"
                     className={cn(
                       'w-1.5 h-1.5 rounded-full shrink-0',
-                      cap.ready
-                        ? 'bg-emerald-500 shadow-[0_0_6px_rgba(16,185,129,0.65)]'
-                        : 'bg-amber-500 shadow-[0_0_6px_rgba(245,158,11,0.55)]'
+                      cap.ready ? 'bg-[#34c759]' : 'bg-[#ff9500]'
                     )}
                   />
                   <span>{pill}</span>
                 </span>
               </div>
-              <p className="text-[11px] text-[#6e6e73] dark:text-[#a1a1a6] leading-[1.4] line-clamp-2">
+              <p className="text-[11.5px] text-[#6e6e73] dark:text-[#a1a1a6] leading-[1.45] line-clamp-2">
                 {cap.detail}
               </p>
             </div>
           ))}
         </div>
 
-        <p className="text-[12.5px] text-[#86868b] dark:text-[#a1a1a6] leading-relaxed">
-          Khóa API được lưu cục bộ trên trình duyệt (tự động đi kèm khi xuất file <code>.buyobackup</code>) và được gửi qua header bảo mật <code>x-goog-api-key</code>. Hệ thống tự quét real-time khi mở app, khi quay lại tab, mỗi 5 phút tại đây, và cập nhật tức thì sau mỗi lần dùng AI.
+        <p className="text-[12px] text-[#6e6e73] dark:text-[#a1a1a6] leading-relaxed">
+          Khóa API lưu cục bộ trên trình duyệt (tùy chọn mã hoá kèm file{' '}
+          <code className="font-mono text-[11px] px-1 py-0.5 rounded bg-black/[0.045] dark:bg-white/[0.08] text-[#1d1d1f] dark:text-[#f5f5f7]">.buyobackup</code>
+          ) và gửi qua header <code className="font-mono text-[11px] px-1 py-0.5 rounded bg-black/[0.045] dark:bg-white/[0.08] text-[#1d1d1f] dark:text-[#f5f5f7]">x-goog-api-key</code>. Hệ thống tự kiểm tra trạng thái khi mở ứng dụng và sau mỗi lần dùng AI.
         </p>
 
-        <div className="space-y-3">
-          {geminiKeys.length === 0 ? (
-            <div className="p-8 rounded-2xl bg-black/[0.02] dark:bg-white/[0.02] border border-dashed border-black/10 dark:border-white/10 text-center">
-              <div className="w-12 h-12 rounded-full bg-[#0071e3]/10 text-[#0071e3] dark:text-[#2997ff] flex items-center justify-center mx-auto mb-3">
-                <SFKey size={22} />
-              </div>
-              <p className="text-[14px] font-medium text-[#1d1d1f] dark:text-white">Chưa có khóa API nào được cài đặt</p>
-              <p className="text-[12px] text-[#86868b] dark:text-[#a1a1a6] mt-1 max-w-sm mx-auto">
-                Hãy thêm khóa Google Gemini API bên dưới để kích hoạt toàn bộ tính năng AI Soạn thảo, Quét OCR ảnh và Tinh chỉnh Live Text.
-              </p>
+        {/* Grouped Inset Key List — Apple System Settings */}
+        {geminiKeys.length === 0 ? (
+          <div className="p-8 rounded-2xl bg-black/[0.02] dark:bg-white/[0.02] border border-dashed border-black/10 dark:border-white/10 text-center">
+            <div className="w-11 h-11 rounded-2xl bg-[#0071e3]/10 text-[#0071e3] dark:text-[#2997ff] flex items-center justify-center mx-auto mb-3">
+              <SFKey size={20} />
             </div>
-          ) : (
-            geminiKeys.map((item, idx) => {
+            <p className="text-[14px] font-semibold text-[#1d1d1f] dark:text-white">Chưa có khóa API nào</p>
+            <p className="text-[12px] text-[#6e6e73] dark:text-[#a1a1a6] mt-1 max-w-sm mx-auto">
+              Thêm khóa Google Gemini API bên dưới để kích hoạt AI Soạn thảo, Quét OCR ảnh và Live Text AI.
+            </p>
+          </div>
+        ) : (
+          <div className="rounded-[18px] bg-black/[0.02] dark:bg-white/[0.03] border border-black/[0.06] dark:border-white/[0.08] divide-y divide-black/[0.06] dark:divide-white/[0.08] overflow-hidden">
+            {geminiKeys.map((item, idx) => {
               const isPrimary = idx === 0;
               const isTesting = testingKeyId === item.id || item.status === 'checking';
+              const metaParts: string[] = [];
+              if (item.status === 'active') {
+                if (item.model) metaParts.push(item.model);
+                if (typeof item.latencyMs === 'number' && item.latencyMs > 0) metaParts.push(`${item.latencyMs}ms`);
+              } else if (item.statusMessage) {
+                metaParts.push(item.statusMessage);
+              }
+              if (item.lastCheckedAt) {
+                metaParts.push(`Kiểm tra ${formatRelativeAge(item.lastCheckedAt, nowTick)}`);
+              }
 
               return (
                 <div
                   key={item.id}
                   className={cn(
-                    'p-4 rounded-xl transition-[transform,opacity,background-color,border-color,color] duration-200 border',
-                    isPrimary
-                      ? 'bg-[#0071e3]/[0.03] dark:bg-[#0071e3]/[0.05] border-[#0071e3]/25 shadow-2xs'
-                      : 'bg-black/[0.02] dark:bg-white/[0.03] border-black/5 dark:border-white/5 hover:border-black/10 dark:hover:border-white/10',
-                    !item.isActive && 'opacity-50'
+                    'px-4 py-3.5 transition-colors duration-150',
+                    isPrimary && 'bg-[#0071e3]/[0.025] dark:bg-[#0a84ff]/[0.05]',
+                    !item.isActive && 'opacity-55'
                   )}
                 >
-                  <div className="flex items-start justify-between gap-3 flex-wrap sm:flex-nowrap">
+                  <div className="flex items-center justify-between gap-3 flex-wrap sm:flex-nowrap">
                     <div className="min-w-0 flex-1 space-y-1.5">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-[13.5px] font-semibold text-[#1d1d1f] dark:text-white">
+                        <span className="text-[13.5px] font-semibold tracking-[-0.01em] text-[#1d1d1f] dark:text-[#f5f5f7]">
                           {item.name}
                         </span>
-                        <span className="inline-flex items-center gap-1.5 text-[11px] font-medium px-2 py-0.5 rounded-full bg-black/[0.04] dark:bg-white/[0.06] text-[#1d1d1f] dark:text-white border border-black/5 dark:border-white/5 tracking-wide">
-                          <GeminiLogo className="w-3.5 h-3.5 shrink-0" />
-                          <span className="font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">{item.provider || 'Gemini'}</span>
+                        {isPrimary && (
+                          <span className="text-[10.5px] font-medium px-2 py-0.5 rounded-full bg-[#0071e3]/10 dark:bg-[#0a84ff]/18 text-[#0066cc] dark:text-[#64d2ff]">
+                            Mặc định
+                          </span>
+                        )}
+                        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#6e6e73] dark:text-[#a1a1a6]">
+                          <GeminiLogo className="w-3 h-3 shrink-0" />
+                          <span>{item.provider || 'Gemini'}</span>
                         </span>
 
-                        {isTesting && (
-                          <div className="apple-badge-base apple-badge-info text-[11px] py-0.5 px-2.5 min-h-[22px]">
+                        {isTesting ? (
+                          <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#0071e3] dark:text-[#2997ff]">
                             <SFArrowClockwise size={11} className="shrink-0 animate-spin" />
                             <span>Đang kiểm tra…</span>
-                          </div>
-                        )}
-                        {!isTesting && item.status === 'active' && (
-                          <div className="apple-badge-base apple-badge-success text-[11px] py-0.5 px-2.5 min-h-[22px]">
-                            <SFCheckmarkCircleFill size={11} className="shrink-0" />
-                            <span>
-                              Hoạt động{item.model ? ` (${item.model})` : ''}
-                              {typeof item.latencyMs === 'number' && item.latencyMs > 0 ? ` • ${item.latencyMs}ms` : ''}
-                            </span>
-                          </div>
-                        )}
-                        {!isTesting && item.status === 'quota_exceeded' && (
-                          <div
+                          </span>
+                        ) : item.status === 'active' ? (
+                          <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#1d8348] dark:text-[#30d158]">
+                            <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-[#34c759]" />
+                            <span>Hoạt động</span>
+                          </span>
+                        ) : item.status === 'quota_exceeded' ? (
+                          <span
                             title="Hết hạn mức (429) — Hệ thống tự chuyển sang khóa dự phòng"
-                            className="apple-badge-base apple-badge-warning text-[11px] py-0.5 px-2.5 min-h-[22px] whitespace-nowrap"
+                            className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#c97200] dark:text-[#ffb340]"
                           >
-                            <SFExclamationmarkTriangleFill size={11} className="shrink-0 text-amber-500" />
+                            <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-[#ff9500]" />
                             <span>Hết quota (429)</span>
-                          </div>
-                        )}
-                        {!isTesting && item.status === 'network_error' && (
-                          <div
+                          </span>
+                        ) : item.status === 'network_error' ? (
+                          <span
                             title="Lỗi kết nối mạng (không phải sai khóa)"
-                            className="apple-badge-base bg-sky-500/10 text-sky-600 dark:text-sky-400 border border-sky-500/20 text-[11px] py-0.5 px-2.5 min-h-[22px] whitespace-nowrap"
+                            className="inline-flex items-center gap-1.5 text-[11px] font-medium text-sky-600 dark:text-sky-400"
                           >
+                            <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-sky-500" />
                             <span>Lỗi mạng</span>
-                          </div>
-                        )}
-                        {!isTesting && item.status === 'invalid' && (
-                          <div className="apple-badge-base bg-red-500/10 text-red-600 dark:text-red-400 border border-red-500/20 text-[11px] py-0.5 px-2.5 min-h-[22px]">
-                            <span>Khóa không hợp lệ</span>
-                          </div>
-                        )}
-                        {!isTesting && item.status === 'unchecked' && (
-                          <div className="apple-badge-base apple-badge-neutral text-[11px] py-0.5 px-2.5 min-h-[22px]">
+                          </span>
+                        ) : item.status === 'invalid' ? (
+                          <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#d70015] dark:text-[#ff453a]">
+                            <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-[#ff3b30]" />
+                            <span>Không hợp lệ</span>
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#86868b]">
+                            <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-[#86868b]" />
                             <span>Chưa kiểm tra</span>
-                          </div>
+                          </span>
                         )}
                       </div>
 
-                      <div className="flex items-center gap-2 pt-1">
-                        <div className="font-mono text-[12px] text-[#1d1d1f] dark:text-white bg-white dark:bg-white/10 border border-black/10 dark:border-white/10 px-3 py-1.5 rounded-lg flex items-center gap-2 max-w-full overflow-hidden">
+                      <div className="flex items-center gap-2.5 flex-wrap">
+                        <div className="inline-flex items-center gap-1.5 font-mono text-[12px] text-[#1d1d1f] dark:text-[#f5f5f7] bg-white dark:bg-white/[0.07] border border-black/[0.08] dark:border-white/[0.1] px-2.5 py-1 rounded-lg max-w-full overflow-hidden">
                           <span className="truncate">
                             {item.key.length > 10
-                              ? `${item.key.substring(0, 6)}••••••••••••••••${item.key.slice(-4)}`
+                              ? `${item.key.substring(0, 6)}••••••••••••${item.key.slice(-4)}`
                               : '••••••••••••••••'}
                           </span>
                           <button
@@ -446,35 +450,32 @@ export const AiKeysTab: React.FC = React.memo(() => {
                                 .then(() => toast.success('Đã sao chép khóa API!'))
                                 .catch(() => toast.error('Không thể sao chép khóa API'));
                             }}
-                            className="touch-manipulation text-[#86868b] hover:text-[#0071e3] dark:hover:text-[#2997ff] p-1 rounded-md hover:bg-black/5 dark:hover:bg-white/10 transition-[color,background-color,transform] duration-180 ease-spring active:scale-90 cursor-pointer shrink-0"
+                            className="touch-manipulation text-[#86868b] hover:text-[#0071e3] dark:hover:text-[#2997ff] p-0.5 rounded hover:bg-black/5 dark:hover:bg-white/10 transition-colors cursor-pointer shrink-0"
                             title="Sao chép khóa API"
+                            aria-label="Sao chép khóa API"
                           >
-                            <SFSquareOnSquare size={13} />
+                            <SFSquareOnSquare size={12.5} />
                           </button>
                         </div>
-                      </div>
 
-                      {(item.statusMessage || item.lastCheckedAt) && (
-                        <p className="text-[12px] text-[#86868b] dark:text-[#a1a1a6] pt-0.5">
-                          {item.statusMessage}
-                          {item.lastCheckedAt && (
-                            <span className="opacity-70 ml-2">
-                              • Kiểm tra {formatRelativeAge(item.lastCheckedAt, nowTick)}
-                            </span>
-                          )}
-                        </p>
-                      )}
+                        {metaParts.length > 0 && (
+                          <span className="text-[11.5px] text-[#86868b] dark:text-[#98989f] tabular-nums">
+                            {metaParts.join(' · ')}
+                          </span>
+                        )}
+                      </div>
                     </div>
 
-                    <div className="flex items-center gap-1.5 shrink-0 self-center">
+                    <div className="flex items-center gap-1.5 shrink-0">
                       <button
                         type="button"
                         onClick={() => handleTestSingleGeminiKey(item)}
                         disabled={isTesting}
-                        className="touch-manipulation w-8 h-8 rounded-full flex items-center justify-center bg-black/5 dark:bg-white/10 hover:bg-black/10 dark:hover:bg-white/15 text-[#1d1d1f] dark:text-white transition-[transform,opacity,background-color,color] duration-180 ease-spring active:duration-120 cursor-pointer hover:scale-[1.06] active:scale-[0.93] disabled:opacity-50 disabled:hover:scale-100"
+                        className="touch-manipulation w-7.5 h-7.5 rounded-full flex items-center justify-center bg-black/[0.045] dark:bg-white/[0.08] hover:bg-black/[0.09] dark:hover:bg-white/[0.14] text-[#1d1d1f] dark:text-white transition-[transform,opacity,background-color] duration-150 ease-spring active:scale-95 cursor-pointer disabled:opacity-45"
                         title="Kiểm tra khóa này ngay"
+                        aria-label="Kiểm tra khóa này ngay"
                       >
-                        <SFArrowClockwise size={13} className={isTesting ? 'animate-spin' : ''} />
+                        <SFArrowClockwise size={12.5} className={isTesting ? 'animate-spin' : ''} />
                       </button>
 
                       {!isPrimary && (
@@ -484,10 +485,11 @@ export const AiKeysTab: React.FC = React.memo(() => {
                             triggerLiquidSpringClick(e.currentTarget);
                             handleSetPrimaryGeminiKey(item.id);
                           }}
-                          className="touch-manipulation w-8 h-8 rounded-full flex items-center justify-center bg-[#0071e3]/10 hover:bg-[#0071e3]/20 text-[#0071e3] dark:text-[#2997ff] transition-[transform,opacity,background-color,color] duration-180 ease-spring active:duration-120 cursor-pointer hover:scale-[1.06] active:scale-[0.93]"
-                          title="Đưa lên đầu danh sách (Làm khóa mặc định)"
+                          className="touch-manipulation w-7.5 h-7.5 rounded-full flex items-center justify-center bg-[#0071e3]/10 hover:bg-[#0071e3]/18 text-[#0071e3] dark:text-[#2997ff] transition-[transform,background-color] duration-150 ease-spring active:scale-95 cursor-pointer"
+                          title="Đặt làm khóa mặc định"
+                          aria-label="Đặt làm khóa mặc định"
                         >
-                          <SFArrowUp size={13} />
+                          <SFArrowUp size={12.5} />
                         </button>
                       )}
 
@@ -501,18 +503,19 @@ export const AiKeysTab: React.FC = React.memo(() => {
                       <button
                         type="button"
                         onClick={() => setKeyToDelete({ id: item.id, name: item.name })}
-                        className="touch-manipulation w-7 h-7 rounded-full text-[#86868b] hover:text-[#ff383c] hover:bg-red-500/10 flex items-center justify-center transition-[transform,background-color,color] duration-180 ease-spring active:duration-120 hover:scale-[1.06] active:scale-[0.93] cursor-pointer"
+                        className="touch-manipulation w-7 h-7 rounded-full text-[#86868b] hover:text-[#ff383c] hover:bg-red-500/10 flex items-center justify-center transition-[transform,background-color,color] duration-150 ease-spring active:scale-95 cursor-pointer"
                         title="Xóa khóa này"
+                        aria-label="Xóa khóa này"
                       >
-                        <SFTrash size={13} />
+                        <SFTrash size={12.5} />
                       </button>
                     </div>
                   </div>
                 </div>
               );
-            })
-          )}
-        </div>
+            })}
+          </div>
+        )}
 
         <div className="pt-4 border-t border-[#e0e0e0] dark:border-white/10 space-y-3.5">
           <div className="flex items-center justify-between gap-2 flex-wrap">

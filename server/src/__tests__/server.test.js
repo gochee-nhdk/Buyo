@@ -28,7 +28,7 @@ const {
 
 async function runTests() {
   process.env.LOCAL_DEV = 'true';
-  process.env.ALLOWED_ORIGINS = 'https://fm-workspace.vercel.app';
+  process.env.ALLOWED_ORIGINS = 'https://buyo-studio.vercel.app';
 
   const server = createServer();
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -103,14 +103,14 @@ async function runTests() {
     const corsRes = await fetch(`${baseUrl}/api/ai/verify-key`, {
       method: 'OPTIONS',
       headers: {
-        Origin: 'https://fm-workspace.vercel.app',
+        Origin: 'https://buyo-studio.vercel.app',
         'Access-Control-Request-Method': 'POST',
       },
     });
     assert.strictEqual(corsRes.status, 200, 'OPTIONS for allowed Vercel origin should return 200');
     assert.strictEqual(
       corsRes.headers.get('access-control-allow-origin'),
-      'https://fm-workspace.vercel.app',
+      'https://buyo-studio.vercel.app',
       'CORS header should allow Vercel origin'
     );
     assert.strictEqual(
@@ -475,7 +475,7 @@ async function runTests() {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            Origin: 'https://fm-workspace.vercel.app',
+            Origin: 'https://buyo-studio.vercel.app',
           },
           body: JSON.stringify({}),
         });

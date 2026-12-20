@@ -100,7 +100,7 @@ assert(
 
 // 18. Same-origin '/api' first on HTTPS production hosts (eliminates Render Free cold start)
 assert(
-  resolvePreferredApiBaseUrl('https://fm-backend.onrender.com', 'https://fm-workspace.vercel.app') === '/api',
+  resolvePreferredApiBaseUrl('https://fm-backend.onrender.com', 'https://buyo-studio.vercel.app') === '/api',
   '18. Production HTTPS origin prefers same-origin /api over external VITE_API_URL'
 );
 assert(
@@ -109,7 +109,7 @@ assert(
   '19. Localhost origin keeps configured VITE_API_URL'
 );
 assert(
-  resolvePreferredApiBaseUrl(undefined, 'https://fm-workspace.vercel.app') === '/api',
+  resolvePreferredApiBaseUrl(undefined, 'https://buyo-studio.vercel.app') === '/api',
   '20. Undefined VITE_API_URL on HTTPS origin resolves to /api'
 );
 

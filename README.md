@@ -9,7 +9,7 @@
 **Không gian làm việc cá nhân 100% Local-First (Personal Work OS)**  
 *Tập trung toàn bộ Tài khoản, Liên kết, Cửa hàng, Ghi chú, To-do, AI Writing Tools & Live Text OCR ngay trên trình duyệt — phản hồi tức thì, bảo mật tuyệt đối, hoạt động cả khi offline.*
 
-**[Truy cập ứng dụng trực tuyến: https://fm-workspace.vercel.app/](https://fm-workspace.vercel.app/)**
+**[Truy cập ứng dụng trực tuyến: https://buyo-studio.vercel.app/](https://buyo-studio.vercel.app/)**
 
 `React 18` • `TypeScript 5` • `Vite 6` • `100% Local-First IndexedDB` • `AES-GCM-256` • `PWA Đa Nền Tảng` • `MIT License`
 
@@ -49,9 +49,10 @@
 | **🏪 Danh bạ Cửa hàng (Store Directory)** | Tra cứu nhanh mã cửa hàng/kho, địa chỉ thực tế, phân loại khu vực và **xem bản đồ trực quan** ngay trong ứng dụng. |
 | **🖱️ Thao tác đa thiết bị** | Kéo-thả sắp xếp thứ tự trên chuột, cảm ứng & bàn phím (`Alt + ↑/↓`); tự động chuyển đổi giữa **Bảng Desktop** và **Thẻ Mobile** (`< 1024px`). |
 
-### 2. Tìm kiếm toàn năng — Buyo Spotlight (`Ctrl + K`)
-- Tra cứu tức thì (`< 10ms`) xuyên suốt Tài khoản, Links, Cửa hàng và toàn bộ mục Cài đặt.
-- Điều hướng 100% bằng bàn phím: `↑ / ↓ / Home / End`, `Tab` đổi nhóm lọc, `Enter` mở ngay, `Esc` đóng nhanh.
+### 2. Tìm kiếm & Chuỗi tác vụ — Buyo Spotlight (`Ctrl + K`)
+- Tra cứu tức thì (`< 10ms`) xuyên suốt Ghi chú, Tài khoản, Links, Cửa hàng và toàn bộ mục Cài đặt.
+- **Chuỗi tác vụ 1 chạm (Workflows):** Gom nhiều thao tác liên tiếp (Khởi động ca, Tập trung sâu, Sao lưu & xuất báo cáo, Kiểm tra sức khỏe AI, Đóng ca an toàn…) chỉ bằng 1 click hoặc phím `Enter`.
+- Điều hướng 100% bằng bàn phím: `↑ / ↓ / Home / End`, `Tab` đổi nhóm lọc, `Enter` chạy ngay, `Esc` đóng nhanh.
 
 ### 3. Ghi chú nhanh (`Alt + N`) & Việc cần làm (To-do)
 - **Cửa sổ nổi chuẩn macOS:** Linh hoạt chuyển giữa ghim góc (Docked), cửa sổ nổi kéo thả tự do (Compact) và toàn màn hình Mobile (`100dvh`).
@@ -88,7 +89,7 @@ Chạy trên **Google Gemini Flash** thế hệ mới nhất, tự động chuy�
 
 ### 7. Nhắc việc đa kênh & Đồng bộ Excel 6 Sheet
 - **Nhắc hẹn 3 kênh đồng thời:** Âm thanh Apple Chime, Thông báo hệ thống và gửi **Email tự động qua Gmail SMTP** theo giao diện Buyo tối giản.
-- **Xuất / Nhập Excel 6 Sheet chuẩn Apple HIG:** `TỔNG QUAN`, `LINK`, `ACCOUNT`, `DS CH`, `GHI CHÚ`, `VIỆC CẦN LÀM` — nhúng logo Buyo sắc nét nổi bật, mặc định **ẩn mật khẩu (`••••`)** khi xuất, cố định tiêu đề, AutoFilter và sẵn sàng in khổ ngang vừa 1 trang.
+- **Xuất / Nhập Excel 6 Sheet chuẩn Apple HIG:** `TỔNG QUAN`, `LINK`, `ACCOUNT`, `DS CH`, `GHI CHÚ`, `VIỆC CẦN LÀM` — nhúng logo Buyo sắc nét nổi bật, tùy chọn **ẩn hoặc kèm mật khẩu** ngay trong **Cài đặt → Sao lưu**, cố định tiêu đề, AutoFilter và sẵn sàng in khổ ngang vừa 1 trang.
 
 ---
 
@@ -130,7 +131,7 @@ flowchart TD
 | Lớp bảo vệ | Cơ chế kỹ thuật |
 |---|---|
 | **1. Lưu trữ 100% cục bộ** | Toàn bộ dữ liệu nằm trong **IndexedDB** của trình duyệt. Không có tài khoản đăng nhập máy chủ, không theo dõi (zero analytics/tracking). |
-| **2. Sao lưu `.buyobackup` mã hóa** | Hỗ trợ mã hóa đối xứng **AES-GCM-256** (dẫn xuất khóa **PBKDF2**) + kiểm tra toàn vẹn **SHA-256 checksum**, chống Prototype Pollution (`safeJsonParse`). **Tương thích ngược 100%** với file `.fmbackup` cũ. |
+| **2. Sao lưu `.buyobackup` mã hóa** | Hỗ trợ mã hóa đối xứng **AES-GCM-256** (dẫn xuất khóa **PBKDF2 600.000 vòng**) kèm tùy chọn sao lưu **Mật khẩu tài khoản, Gemini API Key & cấu hình SMTP** để chuyển máy/đổi tên miền không cần cài lại + kiểm tra toàn vẹn **SHA-256 checksum**. **Tương thích ngược 100%** với file `.fmbackup` cũ. |
 | **3. Sao lưu 3-2-1 & Snapshot tự động** | Tự động ghi gương `Buyo_AutoBackup_Latest.buyobackup` ra thư mục máy tính (hoặc thư mục Google Drive / OneDrive Desktop) và tự lưu **3 bản snapshot** cục bộ; bản tự động luôn tự lọc bỏ mật khẩu thô. |
 | **4. Khóa màn hình (Privacy Shield)** | Mã PIN 6 số băm **SHA-256**, chống dò mật khẩu (anti brute-force backoff), khóa tự động khi rời máy và mã khôi phục **Recovery Key**. |
 | **5. Chống lộ bí mật & XSS** | Tự xóa mật khẩu khỏi clipboard sau **45 giây**; khóa Gemini API lưu mã hóa cục bộ và gửi qua header `x-goog-api-key` (không lộ trên URL); làm sạch 100% HTML bằng **DOMPurify**. |
@@ -141,7 +142,7 @@ flowchart TD
 ## 📖 Hướng dẫn sử dụng nhanh
 
 ### Bước 1: Mở ứng dụng & cài thành App trên máy tính / điện thoại (30 giây)
-1. Truy cập **[https://fm-workspace.vercel.app/](https://fm-workspace.vercel.app/)** trên Chrome, Edge hoặc Safari.
+1. Truy cập **[https://buyo-studio.vercel.app/](https://buyo-studio.vercel.app/)** trên Chrome, Edge hoặc Safari.
 2. Trên **Chrome / Edge Desktop**, bấm biểu tượng **Cài đặt ứng dụng (Install Buyo)** trên thanh địa chỉ để ghim Buyo ra **Taskbar / Desktop** như phần mềm gốc.
 3. Trên **iOS / Android**, chọn **Chia sẻ → Thêm vào màn hình chính (Add to Home Screen)**.
 
@@ -182,7 +183,7 @@ flowchart TD
 ## 📂 Cấu trúc dự án
 
 ```text
-fm-workspace/
+Buyo/
 ├── api/                        # Vercel Serverless Functions (SMTP & AI relay)
 ├── client/                     # Ứng dụng Frontend SPA (React 18 + TypeScript + Vite 6)
 │   ├── api/                    # Bản đồng bộ Serverless Functions cho root client
@@ -214,9 +215,9 @@ fm-workspace/
 
 ### 1. Chạy cục bộ (Local Development)
 ```bash
-# Clone kho mã nguồn
-git clone https://github.com/gochee-nhdk/fm-workspace.git
-cd fm-workspace
+# Clone kho mã nguồn (GitHub: gochee-nhdk/Buyo)
+git clone git@github.com:gochee-nhdk/Buyo.git
+cd Buyo
 
 # Cài đặt toàn bộ dependencies cho cả Client & Server
 npm run setup

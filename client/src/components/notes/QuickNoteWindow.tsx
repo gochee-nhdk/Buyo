@@ -4507,7 +4507,7 @@ export const QuickNoteWindow: React.FC = () => {
                       type="button"
                       onClick={() => setSearchTerm('')}
                       aria-label="Xóa từ khóa tìm kiếm"
-                      className="w-4 h-4 rounded-full bg-black/[0.12] dark:bg-white/[0.16] hover:bg-black/[0.18] dark:hover:bg-white/[0.24] text-[#555558] dark:text-[#d1d1d6] flex items-center justify-center absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer transition-colors"
+                      className="w-4 h-4 rounded-full bg-black/[0.12] dark:bg-white/[0.16] hover:bg-black/[0.18] dark:hover:bg-white/[0.24] text-[#555558] dark:text-[#d1d1d6] flex items-center justify-center absolute right-2 inset-y-0 my-auto cursor-pointer active:scale-90 transition-[transform,background-color,color] duration-150 ease-spring"
                     >
                       <SFXmark size={9} />
                     </button>
@@ -7428,7 +7428,7 @@ export const QuickNoteWindow: React.FC = () => {
                       handlePrevImage();
                     }}
                     className={cn(
-                      "absolute left-4 sm:left-8 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-white/12 hover:bg-white/25 active:scale-90 text-white border border-white/18 flex items-center justify-center transition-[transform,opacity,background-color] duration-180 ease-spring hover:scale-105 touch-manipulation cursor-pointer shadow-lg z-20",
+                      "absolute left-4 sm:left-8 inset-y-0 my-auto w-11 h-11 rounded-full bg-white/12 hover:bg-white/25 active:scale-90 text-white border border-white/18 flex items-center justify-center transition-[transform,opacity,background-color] duration-180 ease-spring hover:scale-105 touch-manipulation cursor-pointer shadow-lg z-20",
                       lightboxPresence.isExiting && "opacity-0 scale-90 pointer-events-none"
                     )}
                     title="Ảnh trước (Phím Mũi tên trái)"
@@ -7534,7 +7534,7 @@ export const QuickNoteWindow: React.FC = () => {
                       handleNextImage();
                     }}
                     className={cn(
-                      "absolute right-4 sm:right-8 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-white/12 hover:bg-white/25 active:scale-90 text-white border border-white/18 flex items-center justify-center transition-[transform,opacity,background-color] duration-180 ease-spring hover:scale-105 touch-manipulation cursor-pointer shadow-lg z-20",
+                      "absolute right-4 sm:right-8 inset-y-0 my-auto w-11 h-11 rounded-full bg-white/12 hover:bg-white/25 active:scale-90 text-white border border-white/18 flex items-center justify-center transition-[transform,opacity,background-color] duration-180 ease-spring hover:scale-105 touch-manipulation cursor-pointer shadow-lg z-20",
                       lightboxPresence.isExiting && "opacity-0 scale-90 pointer-events-none"
                     )}
                     title="Ảnh kế tiếp (Phím Mũi tên phải)"

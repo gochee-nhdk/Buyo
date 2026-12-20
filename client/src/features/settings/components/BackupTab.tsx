@@ -717,7 +717,7 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
               <button
                 type="button"
                 onClick={() => setShowExportPassword(!showExportPassword)}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full flex items-center justify-center text-[#86868b] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10 transition-[transform,background-color,color] duration-180 ease-spring cursor-pointer select-none active:scale-90 touch-manipulation"
+                className="absolute right-2.5 inset-y-0 my-auto w-6 h-6 rounded-full flex items-center justify-center text-[#86868b] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10 transition-[transform,background-color,color] duration-180 ease-spring cursor-pointer select-none active:scale-90 touch-manipulation"
                 title={showExportPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
                 aria-label={showExportPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
               >
@@ -739,14 +739,21 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
             {!exportPassword.trim() && requiresBackupPassphrase && (
               <div
                 role="alert"
-                className="flex items-start gap-2 px-3 py-2 rounded-lg bg-amber-500/10 dark:bg-amber-500/15 border border-amber-500/25 text-[11.5px] text-amber-800 dark:text-amber-300 leading-relaxed"
+                className="flex items-start gap-3 px-3.5 py-3 rounded-2xl bg-black/[0.025] dark:bg-white/[0.04] border border-black/[0.06] dark:border-white/[0.08]"
               >
-                <SFShieldFill size={13} className="shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
-                <span>
-                  <strong>Chính sách bảo mật:</strong> Để tránh lộ mật khẩu, API Key hoặc SMTP khi gửi file{' '}
-                  <code className="font-mono">.buyobackup</code>, bạn phải nhập mật khẩu mã hoá{' '}
-                  <strong>AES-GCM-256</strong> ở trên. Nếu muốn xuất không mã hoá, hãy bỏ chọn các mục nhạy cảm.
-                </span>
+                <div className="w-7 h-7 rounded-xl bg-[#ff9500]/12 dark:bg-[#ff9f0a]/15 text-[#c97200] dark:text-[#ffb340] flex items-center justify-center shrink-0 mt-0.5">
+                  <SFShieldFill size={14} />
+                </div>
+                <div className="min-w-0 space-y-0.5">
+                  <p className="text-[12.5px] font-semibold tracking-[-0.01em] text-[#1d1d1f] dark:text-[#f5f5f7]">
+                    Cần đặt mật khẩu mã hoá AES-GCM-256
+                  </p>
+                  <p className="text-[11.5px] text-[#6e6e73] dark:text-[#a1a1a6] leading-relaxed">
+                    Mật khẩu tài khoản, API Key và SMTP chỉ được đóng gói vào file{' '}
+                    <code className="font-mono text-[11px] px-1 py-0.5 rounded bg-black/[0.05] dark:bg-white/[0.08] text-[#1d1d1f] dark:text-[#f5f5f7]">.buyobackup</code>{' '}
+                    khi đã mã hoá. Bỏ chọn các mục nhạy cảm nếu muốn xuất không mật khẩu.
+                  </p>
+                </div>
               </div>
             )}
           </div>

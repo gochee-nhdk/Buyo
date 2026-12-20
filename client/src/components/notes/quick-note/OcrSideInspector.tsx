@@ -617,7 +617,7 @@ export const OcrSideInspector: React.FC<OcrSideInspectorProps> = React.memo(
                       type="button"
                       onClick={() => onChangeSearchQuery('')}
                       aria-label="Xóa từ khóa lọc"
-                      className="absolute right-1.5 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-white/12 hover:bg-white/22 text-white/75 hover:text-white flex items-center justify-center active:scale-90 transition-[transform,background-color,color] duration-150 ease-spring cursor-pointer"
+                      className="absolute right-1.5 inset-y-0 my-auto w-5 h-5 rounded-full bg-white/12 hover:bg-white/22 text-white/75 hover:text-white flex items-center justify-center active:scale-90 transition-[transform,background-color,color] duration-150 ease-spring cursor-pointer touch-manipulation"
                     >
                       <SFXmark size={9} />
                     </button>

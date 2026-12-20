@@ -14,7 +14,7 @@ Tiện ích nội bộ 0đ chạy cạnh **Zalo Web (`chat.zalo.me`)** bằng **
 4. Ghim biểu tượng **FM Zalo Sidekick** lên thanh công cụ.
 
 ## Cách dùng hằng ngày
-1. Mở tab **FM Workspace** (`https://fm-workspace.vercel.app` hoặc `http://localhost:5173`) — Extension sẽ tự nhận danh sách **NCC** và **Sự vụ đang mở**.
+1. Mở tab **Buyo** (`https://buyo-studio.vercel.app` hoặc `http://localhost:5173`) — Extension sẽ tự nhận danh sách **NCC** và **Sự vụ đang mở**.
 2. Mở **Zalo Web** (`https://chat.zalo.me`) và bấm biểu tượng **FM Zalo Sidekick** để mở Side Panel bên phải.
 3. Khi bấm vào nhóm/nick Zalo của NCC, Side Panel tự đối chiếu tên hội thoại với **Tên nhóm/nick Zalo** của NCC để hiện ngay **Mã SAP, Giờ chốt PO, MOQ, Quy định đổi date**, các **Sự vụ đang mở**, và **Mẫu câu Zalo 1-chạm**.
 4. Bôi đen tin nhắn trên Zalo -> bấm **+ Ghim sự vụ** -> **Lấy chữ đang bôi đen trên Zalo** -> **Lưu về FM Workspace**.

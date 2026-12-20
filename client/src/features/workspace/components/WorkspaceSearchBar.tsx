@@ -134,7 +134,7 @@ export const WorkspaceSearchBar: React.FC<WorkspaceSearchBarProps> = React.memo(
               <CloseButton
                 onClick={() => onSearchChange('')}
                 size="xs"
-                className="absolute right-2.5 top-1/2 -translate-y-1/2"
+                className="absolute right-2.5 inset-y-0 my-auto"
                 label="Xóa"
                 title="Xóa"
               />

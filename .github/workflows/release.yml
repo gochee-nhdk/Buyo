@@ -35,15 +35,15 @@ jobs:
           mkdir -p release-pkg
           cp -r server client/dist package.json render.yaml vercel.json .env.example sbom-server.cdx.json sbom-client.cdx.json release-pkg/
           rm -rf release-pkg/server/node_modules
-          cd release-pkg && zip -r ../FM-Workspace-Release.zip . && cd ..
-          sha256sum FM-Workspace-Release.zip sbom-server.cdx.json sbom-client.cdx.json > checksums.sha256
+          cd release-pkg && zip -r ../Buyo-Release.zip . && cd ..
+          sha256sum Buyo-Release.zip sbom-server.cdx.json sbom-client.cdx.json > checksums.sha256
 
       - name: Upload Release Assets
         uses: softprops/action-gh-release@v2
         if: startsWith(github.ref, 'refs/tags/')
         with:
           files: |
-            FM-Workspace-Release.zip
+            Buyo-Release.zip
             sbom-server.cdx.json
             sbom-client.cdx.json
             checksums.sha256

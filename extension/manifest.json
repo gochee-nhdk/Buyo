@@ -15,7 +15,7 @@
   ],
   "host_permissions": [
     "https://chat.zalo.me/*",
-    "https://fm-workspace.vercel.app/*",
+    "https://buyo-studio.vercel.app/*",
     "http://localhost:5173/*"
   ],
   "background": {
@@ -36,7 +36,7 @@
   "content_scripts": [
     {
       "matches": [
-        "https://fm-workspace.vercel.app/*",
+        "https://buyo-studio.vercel.app/*",
         "http://localhost:5173/*"
       ],
       "js": [

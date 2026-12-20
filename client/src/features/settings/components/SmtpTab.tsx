@@ -218,7 +218,7 @@ export const SmtpTab: React.FC = React.memo(() => {
               <button
                 type="button"
                 onClick={() => setShowSmtpPassword(!showSmtpPassword)}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full flex items-center justify-center text-[#86868b] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10 transition-colors cursor-pointer select-none active:scale-90"
+                className="absolute right-2.5 inset-y-0 my-auto w-6 h-6 rounded-full flex items-center justify-center text-[#86868b] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10 transition-[transform,background-color,color] duration-150 ease-spring cursor-pointer select-none active:scale-90 touch-manipulation"
                 title={showSmtpPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
                 aria-label={showSmtpPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
               >

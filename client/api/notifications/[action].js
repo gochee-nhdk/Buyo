@@ -375,7 +375,7 @@ function buildReminderEmailHtml({
   const safeTo = defangAutoLink(escapeHtml(to || ''));
   const safePort = escapeHtml(String(smtpPort || 465));
 
-  const workspaceUrl = 'https://fm-workspace.vercel.app';
+  const workspaceUrl = 'https://buyo-studio.vercel.app';
   const logoUrl = `${workspaceUrl}/logo-circle.png?v=4`;
 
   const isTestEmail =
@@ -639,7 +639,7 @@ function buildReminderEmailHtml({
               </div>
               <div class="fm-muted" style="font-family:${FONT_TEXT};font-size:12px;font-weight:400;line-height:18px;color:#86868B;margin-top:2px;">
                 Email được gửi tự động từ cấu hình SMTP cá nhân trên
-                <a href="${workspaceUrl}" target="_blank" rel="noopener noreferrer" class="fm-accent-blue" style="color:#0071E3;text-decoration:none;"><span style="color:#0071E3;text-decoration:none;">fm-workspace.vercel.app</span></a>.
+                <a href="${workspaceUrl}" target="_blank" rel="noopener noreferrer" class="fm-accent-blue" style="color:#0071E3;text-decoration:none;"><span style="color:#0071E3;text-decoration:none;">buyo-studio.vercel.app</span></a>.
               </div>
             </td>
           </tr>

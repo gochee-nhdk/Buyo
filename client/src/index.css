@@ -147,6 +147,12 @@
 }
 
 @layer base {
+  /* Hide native Microsoft Edge / IE password reveal & clear icons so only Buyo's Apple SF Symbol eye shows */
+  input[type='password']::-ms-reveal,
+  input[type='password']::-ms-clear {
+    display: none;
+  }
+
   :root {
     /* Unified Apple HIG Motion Contract (100-150ms micro, 200-300ms overlay, 300-500ms layout) */
     --motion-duration-press: 100ms;
