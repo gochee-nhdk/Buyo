@@ -62,7 +62,7 @@ const IDB_NAME = 'fm_live_text_cache';
 const IDB_VERSION = 1;
 const IDB_STORE = 'entries';
 const IDB_LRU_LIMIT = 200;
-const CACHE_KEY_VERSION = 'v9';
+const CACHE_KEY_VERSION = 'v10';
 const MAX_IMAGE_EDGE = 1800;
 const FAST_SCAN_EDGE = 1800;
 const MIN_UPSCALE_TRIGGER_EDGE = 720;
@@ -1323,14 +1323,23 @@ export function snapLineAndWordsToPixels(
   if (snappedH > bh * 1.55) return fallback();
 
   // 2. Horizontal ink projection inside [sy0..sy1]
+  // Guard against pill/button surface-color steps outside [bx0..bx1]: stepping off a white pill
+  // onto a gray segmented bar creates solid full-height columns that ALSO extend above sy0 and below sy1
+  // (unlike real glyphs such as 'T'/'I' which have background above sy0 and below sy1).
   const winW = rx1 - rx0 + 1;
   const colInk = new Int32Array(winW);
+  const aboveY = Math.max(0, sy0 - 2);
+  const belowY = Math.min(imgH - 1, sy1 + 2);
   for (let x = rx0; x <= rx1; x += 1) {
     let count = 0;
     for (let y = sy0; y <= sy1; y += 1) {
       if (inkDist(x, y) >= inkThresh) count += 1;
     }
-    colInk[x - rx0] = count;
+    const continuesVertically =
+      inkDist(x, aboveY) >= inkThresh && inkDist(x, belowY) >= inkThresh;
+    const isSurfaceStep =
+      (x < bx0 || x > bx1) && count >= snappedH * 0.82 && snappedH >= 8 && continuesVertically;
+    colInk[x - rx0] = isSurfaceStep ? 0 : count;
   }
 
   // Collect contiguous horizontal ink runs
@@ -1347,7 +1356,7 @@ export function snapLineAndWordsToPixels(
   if (runStart >= 0) runs.push({ x0: runStart, x1: rx1 });
   if (runs.length === 0) return fallback();
 
-  // Seed with runs overlapping the original LLM box; expand across small char gaps only (avoids adjacent icons)
+  // Seed with runs overlapping the original LLM box; expand across small intra-word char gaps only
   const included = new Array<boolean>(runs.length).fill(false);
   let anySeed = false;
   for (let i = 0; i < runs.length; i += 1) {
@@ -1358,11 +1367,12 @@ export function snapLineAndWordsToPixels(
   }
   if (!anySeed) return fallback();
 
-  const maxCharExtendGap = Math.max(4, Math.round(snappedH * 0.55));
-  // Expand left for clipped leading letters (e.g. 'T' in 'To-do', 'G' in 'Giao diện')
+  const maxCharExtendGap = Math.max(3, Math.round(snappedH * 0.34));
+  const maxOutwardReach = Math.max(6, Math.round(snappedH * 0.95));
+  // Expand left for clipped leading letters (e.g. 'T' in 'To-do', 'G' in 'Giao diện') without crossing into icons/tabs
   for (let i = runs.length - 2; i >= 0; i -= 1) {
     if (!included[i] && included[i + 1]) {
-      if (runs[i + 1].x0 - runs[i].x1 <= maxCharExtendGap) {
+      if (runs[i + 1].x0 - runs[i].x1 <= maxCharExtendGap && bx0 - runs[i].x0 <= maxOutwardReach) {
         included[i] = true;
       }
     }
@@ -1370,20 +1380,40 @@ export function snapLineAndWordsToPixels(
   // Expand right for clipped trailing letters (e.g. 'n' in 'Giao diện')
   for (let i = 1; i < runs.length; i += 1) {
     if (!included[i] && included[i - 1]) {
-      if (runs[i].x0 - runs[i - 1].x1 <= maxCharExtendGap) {
+      if (runs[i].x0 - runs[i - 1].x1 <= maxCharExtendGap && runs[i].x1 - bx1 <= maxOutwardReach) {
         included[i] = true;
       }
     }
   }
 
-  let sx0 = imgW;
-  let sx1 = -1;
-  for (let i = 0; i < runs.length; i += 1) {
-    if (included[i]) {
-      if (runs[i].x0 < sx0) sx0 = runs[i].x0;
-      if (runs[i].x1 > sx1) sx1 = runs[i].x1;
+  const selectedRuns = runs.filter((_r, idx) => included[idx]);
+  if (selectedRuns.length === 0) return fallback();
+
+  // Trim accidental leading UI icon (e.g. envelope icon next to "Gửi mail") if LLM bbox overlapped it:
+  // when the first word has >= 2 chars, a square-ish leading blob separated by a wide icon gap (>= 0.45*h)
+  // from the actual text cannot be the first word itself.
+  const trimmedTokens = text.split(/\s+/).filter(Boolean);
+  const iconGapThresh = Math.max(5, Math.round(snappedH * 0.45));
+  if (trimmedTokens.length > 0 && trimmedTokens[0].length >= 2 && selectedRuns.length >= 2) {
+    let splitIdx = -1;
+    for (let i = 0; i < selectedRuns.length - 1; i += 1) {
+      const gap = selectedRuns[i + 1].x0 - selectedRuns[i].x1 - 1;
+      if (gap >= iconGapThresh) {
+        splitIdx = i;
+        break;
+      }
+    }
+    if (splitIdx >= 0) {
+      const leftClusterW = selectedRuns[splitIdx].x1 - selectedRuns[0].x0 + 1;
+      const rightSpanW = selectedRuns[selectedRuns.length - 1].x1 - selectedRuns[splitIdx + 1].x0 + 1;
+      if (leftClusterW <= snappedH * 1.45 && rightSpanW >= snappedH * 1.6) {
+        selectedRuns.splice(0, splitIdx + 1);
+      }
     }
   }
+
+  const sx0 = selectedRuns[0].x0;
+  const sx1 = selectedRuns[selectedRuns.length - 1].x1;
   if (sx1 <= sx0) return fallback();
 
   // Guardrail: never collapse to a tiny speck or bloat horizontally into neighboring UI controls
@@ -1533,13 +1563,109 @@ async function loadImageForVisionAndPixels(
     const dataUrl = canFastPassDataUrl
       ? imageUrl
       : (() => {
-          const webp = c.toDataURL('image/webp', 0.9);
-          return webp.startsWith('data:image/webp') ? webp : c.toDataURL('image/jpeg', 0.92);
+          const webp = c.toDataURL('image/webp', 0.94);
+          return webp.startsWith('data:image/webp') ? webp : c.toDataURL('image/jpeg', 0.95);
         })();
     return { dataUrl, pixels };
   } catch {
     return { dataUrl: imageUrl.startsWith('data:image/') ? imageUrl : null, pixels: null };
   }
+}
+
+/**
+ * Rejects standalone UI icon hallucinations (e.g. paper-plane send buttons, envelope/gear/close icons
+ * misread by Vision models as "A", "v", "x", "4", "7") while preserving real formatting toolbar rows
+ * ("B I U S H1 H2 H3") and numeric counter badges.
+ */
+export function isLikelyNonTextIconBlock(
+  candidate: { text: string; bbox: LiveTextBBox },
+  allBlocks: ReadonlyArray<{ text: string; bbox: LiveTextBBox }>,
+  pixels?: ImagePixelBuffer | null
+): boolean {
+  const text = candidate.text.trim();
+  if (!text || MASKED_DOTS_ONLY_REGEX.test(text) || !ALNUM_REGEX.test(text)) return true;
+  if (text.length > 2) return false;
+
+  const cw = Math.max(1e-4, candidate.bbox.x1 - candidate.bbox.x0);
+  const ch = Math.max(1e-4, candidate.bbox.y1 - candidate.bbox.y0);
+
+  // Check if this short token has a horizontal sibling on the same row (e.g. formatting toolbar B I U S H1 H2 H3)
+  const hasSameRowSibling = allBlocks.some((other) => {
+    if (other === candidate) return false;
+    const oh = Math.max(1e-4, other.bbox.y1 - other.bbox.y0);
+    const minH = Math.min(ch, oh);
+    const maxH = Math.max(ch, oh);
+    if (maxH / minH > 1.8) return false;
+    const overlapY = Math.min(candidate.bbox.y1, other.bbox.y1) - Math.max(candidate.bbox.y0, other.bbox.y0);
+    if (overlapY / minH < 0.45) return false;
+    const gapX = Math.max(other.bbox.x0 - candidate.bbox.x1, candidate.bbox.x0 - other.bbox.x1);
+    return gapX >= -minH * 0.2 && gapX <= minH * 5.2;
+  });
+  if (hasSameRowSibling) return false;
+
+  // Isolated 1-character non-digit (e.g. "A", "v", "x", "o", "l", "I") with no horizontal neighbors is almost always an icon
+  if (text.length === 1 && !/^[0-9]$/.test(text)) {
+    return true;
+  }
+
+  // For isolated 1-2 char blocks (including icon-lookalike digits like "4"/"7" on a solid paper-plane/play button),
+  // verify pixel fill density: solid filled geometric icons have much higher ink density than thin letter strokes.
+  if (pixels && pixels.width >= 8 && pixels.height >= 8) {
+    const px0 = Math.max(0, Math.min(pixels.width - 1, Math.round(candidate.bbox.x0 * pixels.width)));
+    const py0 = Math.max(0, Math.min(pixels.height - 1, Math.round(candidate.bbox.y0 * pixels.height)));
+    const px1 = Math.max(px0 + 1, Math.min(pixels.width - 1, Math.round(candidate.bbox.x1 * pixels.width)));
+    const py1 = Math.max(py0 + 1, Math.min(pixels.height - 1, Math.round(candidate.bbox.y1 * pixels.height)));
+    const bwPx = px1 - px0 + 1;
+    const bhPx = py1 - py0 + 1;
+    const aspectPx = bwPx / Math.max(1, bhPx);
+    if (aspectPx >= 0.62 && aspectPx <= 1.65 && bwPx >= 6 && bhPx >= 6) {
+      const bgRs: number[] = [];
+      const bgGs: number[] = [];
+      const bgBs: number[] = [];
+      const topY = Math.max(0, py0 - 2);
+      const botY = Math.min(pixels.height - 1, py1 + 2);
+      for (const y of [topY, botY]) {
+        for (let x = px0; x <= px1; x += 2) {
+          const idx = (y * pixels.width + x) * 4;
+          bgRs.push(pixels.data[idx]);
+          bgGs.push(pixels.data[idx + 1]);
+          bgBs.push(pixels.data[idx + 2]);
+        }
+      }
+      const bgR = medianChannel(bgRs);
+      const bgG = medianChannel(bgGs);
+      const bgB = medianChannel(bgBs);
+      let inkCount = 0;
+      let maxDist = 0;
+      const totalPx = bwPx * bhPx;
+      for (let y = py0; y <= py1; y += 1) {
+        for (let x = px0; x <= px1; x += 1) {
+          const idx = (y * pixels.width + x) * 4;
+          const dr = Math.abs(pixels.data[idx] - bgR);
+          const dg = Math.abs(pixels.data[idx + 1] - bgG);
+          const db = Math.abs(pixels.data[idx + 2] - bgB);
+          const d = dr * 0.3 + dg * 0.59 + db * 0.11 + Math.max(dr, dg, db) * 0.35;
+          if (d > maxDist) maxDist = d;
+        }
+      }
+      if (maxDist < 18) return true;
+      const thresh = Math.max(18, Math.min(48, maxDist * 0.34));
+      for (let y = py0; y <= py1; y += 1) {
+        for (let x = px0; x <= px1; x += 1) {
+          const idx = (y * pixels.width + x) * 4;
+          const dr = Math.abs(pixels.data[idx] - bgR);
+          const dg = Math.abs(pixels.data[idx + 1] - bgG);
+          const db = Math.abs(pixels.data[idx + 2] - bgB);
+          const d = dr * 0.3 + dg * 0.59 + db * 0.11 + Math.max(dr, dg, db) * 0.35;
+          if (d >= thresh) inkCount += 1;
+        }
+      }
+      const fillRatio = inkCount / Math.max(1, totalPx);
+      if (fillRatio >= 0.56 || fillRatio < 0.04) return true;
+    }
+  }
+
+  return false;
 }
 
 async function tryGeminiVisionBBoxPrimary(
@@ -1551,10 +1677,17 @@ async function tryGeminiVisionBBoxPrimary(
 
   let blocks: Awaited<ReturnType<typeof extractLiveTextBlocksWithGeminiFailover>> = null;
   let pixels: ImagePixelBuffer | null = null;
+  let nativeGapFillPromise: Promise<LiveTextResult | null> | null = null;
   try {
     const loaded = await loadImageForVisionAndPixels(imageUrl, signal);
     if (!loaded.dataUrl || signal?.aborted) return null;
     pixels = loaded.pixels;
+    // Run OS-native TextDetector concurrently (40-80ms, 0ms added latency) when available to gap-fill any missed UI labels
+    if (typeof (globalThis as unknown as { TextDetector?: unknown }).TextDetector === 'function') {
+      nativeGapFillPromise = preprocessImageToCanvas(imageUrl, signal)
+        .then(({ canvas, width, height, pad }) => tryNativeTextDetector(canvas, width, height, pad, signal))
+        .catch(() => null);
+    }
     blocks = await extractLiveTextBlocksWithGeminiFailover(loaded.dataUrl, signal);
   } catch (err) {
     if (signal?.aborted || isAbortError(err)) throw err;
@@ -1562,7 +1695,7 @@ async function tryGeminiVisionBBoxPrimary(
   }
   if (!blocks || signal?.aborted) return null;
 
-  const lines: LiveTextLine[] = [];
+  const preliminary: Array<{ text: string; bbox: LiveTextBBox }> = [];
   for (const block of blocks) {
     const text = block.text.trim();
     if (!text || MASKED_DOTS_ONLY_REGEX.test(text) || !ALNUM_REGEX.test(text)) continue;
@@ -1574,18 +1707,44 @@ async function tryGeminiVisionBBoxPrimary(
     const normW = x1 - x0;
     const normH = y1 - y0;
     if (normW < 0.003 || normH < 0.004 || normH > 0.25 || normW * normH > 0.35) continue;
+    preliminary.push({ text, bbox: { x0, y0, x1, y1 } });
+  }
 
-    const approxBBox: LiveTextBBox = { x0, y0, x1, y1 };
+  const lines: LiveTextLine[] = [];
+  for (const item of preliminary) {
+    if (isLikelyNonTextIconBlock(item, preliminary, pixels)) continue;
     const snapped = pixels
-      ? snapLineAndWordsToPixels(pixels.data, pixels.width, pixels.height, text, approxBBox)
-      : { bbox: approxBBox, words: buildProportionalWords(text, approxBBox) };
+      ? snapLineAndWordsToPixels(pixels.data, pixels.width, pixels.height, item.text, item.bbox)
+      : { bbox: item.bbox, words: buildProportionalWords(item.text, item.bbox) };
 
     lines.push({
-      text,
+      text: item.text,
       bbox: snapped.bbox,
       words: snapped.words,
       confidence: 98,
     });
+  }
+
+  // Merge any clean non-overlapping text lines caught by native TextDetector that Gemini missed
+  if (nativeGapFillPromise && !signal?.aborted) {
+    const nativeFill = await nativeGapFillPromise.catch(() => null);
+    if (nativeFill && nativeFill.lines.length > 0) {
+      for (const cand of nativeFill.lines) {
+        if (isLikelyNonTextIconBlock(cand, nativeFill.lines, pixels)) continue;
+        const cArea = Math.max(1e-6, (cand.bbox.x1 - cand.bbox.x0) * (cand.bbox.y1 - cand.bbox.y0));
+        const overlapsExisting = lines.some((existing) => {
+          const ix = Math.max(0, Math.min(cand.bbox.x1, existing.bbox.x1) - Math.max(cand.bbox.x0, existing.bbox.x0));
+          const iy = Math.max(0, Math.min(cand.bbox.y1, existing.bbox.y1) - Math.max(cand.bbox.y0, existing.bbox.y0));
+          const inter = ix * iy;
+          if (inter <= 0) return false;
+          const eArea = Math.max(1e-6, (existing.bbox.x1 - existing.bbox.x0) * (existing.bbox.y1 - existing.bbox.y0));
+          return inter / Math.min(cArea, eArea) >= 0.3;
+        });
+        if (!overlapsExisting) {
+          lines.push(cand);
+        }
+      }
+    }
   }
 
   // Sort top-to-bottom, then left-to-right for natural browser text selection order

@@ -11,6 +11,7 @@ console.log('=== LIVE TEXT SERVICE OCR ENGINE TESTS ===');
 const {
   buildLiveTextCacheKey, extractTabularTextFromLines, extractSmartChipsFromText,
   getCachedLiveTextSync,
+  isLikelyNonTextIconBlock,
   prefetchImagesLiveText,
   splitWordsIntoLineSegments,
   snapLineAndWordsToPixels,
@@ -36,12 +37,12 @@ const fakeWindow: any = {
 (globalThis as any).document = fakeDocument;
 (globalThis as any).Worker = function FakeWorker() {};
 
-// 1. Verify CACHE_KEY_VERSION bumped to v9 and cache key is content-addressed (imageId-independent for 0ms hits)
+// 1. Verify CACHE_KEY_VERSION bumped to v10 and cache key is content-addressed (imageId-independent for 0ms hits)
 const key = buildLiveTextCacheKey('img-1', 'data:image/png;base64,abc123');
 const keySameContent = buildLiveTextCacheKey('img-other-id', 'data:image/png;base64,abc123');
-assert.ok(key.startsWith('v9::'), `Expected cache key to start with "v9::", got "${key}"`);
+assert.ok(key.startsWith('v10::'), `Expected cache key to start with "v10::", got "${key}"`);
 assert.strictEqual(key, keySameContent, 'Identical image URLs must share the same content-addressed cache key');
-console.log('[PASS] 1. buildLiveTextCacheKey uses content-addressed v9 key');
+console.log('[PASS] 1. buildLiveTextCacheKey uses content-addressed v10 key');
 
 // 2. Verify getCachedLiveTextSync returns null on miss and empty URL
 assert.strictEqual(getCachedLiveTextSync('img-1', 'data:image/png;base64,abc123'), null);
@@ -267,13 +268,15 @@ console.log('✓ v6 Smart Entity extraction (Money, Bank/MST, Date, Smart Link/E
   console.log('✓ v7 Smart Entity extraction (wrapped URL/email, balanced parens, code guard, OCR phone repair, E.164 & 4-digit landline) passed!');
 }
 
-// Speed & accuracy config guardrails (minimal thinking + 1920px FullHD payload + 16384 tokens)
+// Speed & accuracy config guardrails (low thinking for full-frame multi-panel recall + 1920px FullHD + 16384 tokens)
 {
   const wtSrc = fs.readFileSync(path.resolve(__dirname, './writingToolsService.ts'), 'utf8');
+  const liveTextFnIdx = wtSrc.indexOf('extractLiveTextBlocksWithGeminiFailover');
+  const liveTextFnSrc = liveTextFnIdx >= 0 ? wtSrc.slice(liveTextFnIdx) : wtSrc;
   assert.ok(/GEMINI_FAST_VISION_EDGE\s*=\s*1920/.test(serviceSrc), 'GEMINI_FAST_VISION_EDGE must be 1920');
-  assert.ok(/thinkingLevel:\s*'minimal'/.test(wtSrc), 'OCR Gemini calls must use thinkingLevel: minimal for low latency');
-  assert.ok(/maxOutputTokens:\s*16384/.test(wtSrc), 'OCR Gemini calls must allow 16384 output tokens for dense screenshots');
-  console.log('✓ v8 OCR speed & coverage guardrails (1920px FullHD + minimal thinking + 16384 tokens) verified!');
+  assert.ok(/thinkingLevel:\s*'low'/.test(liveTextFnSrc), 'OCR Gemini BBox calls must use thinkingLevel: low for complete multi-panel & colored-pill recall');
+  assert.ok(/maxOutputTokens:\s*16384/.test(liveTextFnSrc), 'OCR Gemini calls must allow 16384 output tokens for dense screenshots');
+  console.log('✓ v10 OCR accuracy & coverage guardrails (1920px FullHD + low thinking + 16384 tokens) verified!');
 }
 
 // Pixel-accurate local ink-contrast snapping & per-word gap segmentation
@@ -400,4 +403,111 @@ console.log('✓ v6 Smart Entity extraction (Money, Bank/MST, Date, Smart Link/E
   );
   assert.strictEqual(urlChips[0].value, `${scheme}${fullSubHost}/abc123XYZ`);
   console.log('✓ v9 Smart Chips rejects invalid leading-hyphen domains & deduplicates truncated subdomain suffixes!');
+}
+
+// v10 Regression Tests: (1) Active white pill on gray segmented bar must NOT bleed left across pill edge or envelope icon;
+// (2) Isolated paper-plane icon hallucinations are rejected while formatting toolbars (B I U S H1 H2 H3) are preserved.
+{
+  const W = 240;
+  const H = 60;
+  const tabBuf = new Uint8ClampedArray(W * H * 4);
+  // Gray segmented bar background (218, 222, 228)
+  for (let i = 0; i < W * H; i += 1) {
+    tabBuf[i * 4] = 218;
+    tabBuf[i * 4 + 1] = 222;
+    tabBuf[i * 4 + 2] = 228;
+    tabBuf[i * 4 + 3] = 255;
+  }
+  // White active pill from x=80..210, y=12..48
+  for (let y = 12; y <= 48; y += 1) {
+    for (let x = 80; x <= 210; x += 1) {
+      const idx = (y * W + x) * 4;
+      tabBuf[idx] = 255;
+      tabBuf[idx + 1] = 255;
+      tabBuf[idx + 2] = 255;
+    }
+  }
+  // Blue envelope icon inside pill at x=92..106, y=24..36 (15x13px), followed by 9px gap, then "Gửi mail" at x=116..196
+  const paintBlue = (x0: number, y0: number, x1: number, y1: number) => {
+    for (let y = y0; y <= y1; y += 1) {
+      for (let x = x0; x <= x1; x += 1) {
+        const idx = (y * W + x) * 4;
+        tabBuf[idx] = 0;
+        tabBuf[idx + 1] = 113;
+        tabBuf[idx + 2] = 227;
+      }
+    }
+  };
+  paintBlue(92, 24, 106, 36); // envelope icon
+  // "Gửi" (x=116..144) with 2px intra-word char gaps
+  paintBlue(116, 24, 124, 36);
+  paintBlue(127, 24, 134, 36);
+  paintBlue(137, 24, 144, 36);
+  // "mail" (x=154..196)
+  paintBlue(154, 24, 166, 36);
+  paintBlue(169, 24, 177, 36);
+  paintBlue(180, 24, 185, 36);
+  paintBlue(188, 24, 196, 36);
+
+  // LLM bbox slightly overlapped the envelope icon (x0=96) and left pill edge
+  const snappedTab = snapLineAndWordsToPixels(tabBuf, W, H, 'Gửi mail', {
+    x0: 96 / W,
+    y0: 23 / H,
+    x1: 198 / W,
+    y1: 37 / H,
+  });
+  assert.ok(
+    snappedTab.bbox.x0 * W >= 112,
+    `Expected "Gửi mail" x0 >= 112 (must NOT bleed into envelope icon or gray bar), got ${snappedTab.bbox.x0 * W}`
+  );
+  assert.ok(
+    snappedTab.bbox.x1 * W >= 195 && snappedTab.bbox.x1 * W <= 201,
+    `Expected "Gửi mail" x1 near 197, got ${snappedTab.bbox.x1 * W}`
+  );
+
+  // Solid black paper-plane icon on white background (x=20..36, y=20..36 -> ~75% fill density)
+  const iconBuf = new Uint8ClampedArray(W * H * 4);
+  iconBuf.fill(255);
+  for (let y = 20; y <= 36; y += 1) {
+    for (let x = 20; x <= 36; x += 1) {
+      if (x - 20 <= (y - 20) + 12) {
+        const idx = (y * W + x) * 4;
+        iconBuf[idx] = 24;
+        iconBuf[idx + 1] = 24;
+        iconBuf[idx + 2] = 28;
+      }
+    }
+  }
+  const pixels = { data: iconBuf, width: W, height: H };
+  const isolatedIconA = { text: 'A', bbox: { x0: 20 / W, y0: 20 / H, x1: 36 / W, y1: 36 / H } };
+  const isolatedIcon4 = { text: '4', bbox: { x0: 20 / W, y0: 20 / H, x1: 36 / W, y1: 36 / H } };
+  assert.strictEqual(
+    isLikelyNonTextIconBlock(isolatedIconA, [isolatedIconA], pixels),
+    true,
+    'Isolated 1-char non-digit icon hallucination must be rejected'
+  );
+  assert.strictEqual(
+    isLikelyNonTextIconBlock(isolatedIcon4, [isolatedIcon4], pixels),
+    true,
+    'Isolated solid filled geometric icon hallucinated as digit must be rejected'
+  );
+
+  // Formatting toolbar row: B I U S H1 H2 H3 must ALL be preserved
+  const toolbar = [
+    { text: 'B', bbox: { x0: 0.65, y0: 0.56, x1: 0.665, y1: 0.585 } },
+    { text: 'I', bbox: { x0: 0.68, y0: 0.56, x1: 0.692, y1: 0.585 } },
+    { text: 'U', bbox: { x0: 0.71, y0: 0.56, x1: 0.725, y1: 0.585 } },
+    { text: 'S', bbox: { x0: 0.74, y0: 0.56, x1: 0.755, y1: 0.585 } },
+    { text: 'H1', bbox: { x0: 0.77, y0: 0.56, x1: 0.792, y1: 0.585 } },
+    { text: 'H2', bbox: { x0: 0.805, y0: 0.56, x1: 0.828, y1: 0.585 } },
+    { text: 'H3', bbox: { x0: 0.84, y0: 0.56, x1: 0.863, y1: 0.585 } },
+  ];
+  for (const item of toolbar) {
+    assert.strictEqual(
+      isLikelyNonTextIconBlock(item, toolbar),
+      false,
+      `Formatting toolbar label "${item.text}" must be preserved`
+    );
+  }
+  console.log('✓ v10 pixel snapper (pill edge & leading icon trim) + icon hallucination guard passed!');
 }

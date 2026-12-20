@@ -2146,6 +2146,8 @@ const normalizeLiveTextBlockEntry = (entry: any): GeminiLiveTextBlock | null => 
     .replace(/[：]/g, ':')
     .replace(/[／]/g, '/')
     .replace(/[＋]/g, '+')
+    .replace(/^[✓✔☑✉➤➔→←↑↓▸▾▶★☆•·|—–]+\s+/u, '')
+    .replace(/\s+[✓✔☑✉➤➔→←↑↓▸▾▶★☆•·|—–]+$/u, '')
     .replace(/([a-zA-Z0-9._%+-])\s*@\s*([a-zA-Z0-9-]+(?:\s*\.\s*[a-zA-Z0-9-]+)+)/g, (_m: string, u: string, d: string) => `${u}@${d.replace(/\s+/g, '')}`)
     .replace(/https?\s*[:;]\s*[\/\\]\s*[\/\\]\s*/gi, (m: string) => (/^https/i.test(m) ? 'https://' : 'http://'))
     .replace(/\bwww\s*[.,]\s*([a-zA-Z0-9-]+)/gi, 'www.$1')
@@ -2293,17 +2295,17 @@ export const extractLiveTextBlocksWithGeminiFailover = async (
   const base64Data = dataUrlMatch[2];
 
   const bboxPrompt =
-    'Precision full-frame multilingual OCR (Vietnamese, English, mixed). Systematically scan ALL 4 vertical bands from top-left to bottom-right so ZERO real text is missed:\n' +
-    '1) Top chrome: window titles, browser URL/address bar, bookmarks bar, tabs.\n' +
-    '2) Upper UI: page headings, search placeholders, tabs, pills, white text on colored/blue buttons, badges.\n' +
-    '3) Main content: table headers & every cell, usernames, emails, full URLs, hotlines/phones, addresses, store codes, notes, formatting labels, card captions.\n' +
-    '4) Bottom chrome: footer buttons, status bars, timestamps, taskbar clock/date.\n' +
+    'Precision full-frame multilingual OCR (Vietnamese, English, mixed). Systematically scan EVERY region from top-left to bottom-right—including EVERY floating modal, overlapping note/side panel, secondary card, and background window—so ZERO readable text is missed:\n' +
+    '1) Top & navigation chrome: window titles, address bars, bookmarks, segmented tabs (read EVERY tab label individually).\n' +
+    '2) Colored buttons, pills & status badges: NEVER miss white text on blue/colored pills (e.g. "Ghi chú", "Thêm Tài khoản"), green/colored status labels (e.g. "Đã lưu"), muted gray helper text, timestamps, or search placeholders.\n' +
+    '3) Main forms, tables & floating panels: headings, field labels, input values, emails, full URLs, hotlines/phones, addresses, store codes, card titles (e.g. "Notes", "KHO DC"), and rich-text formatting toolbar buttons (e.g. "B", "I", "U", "S", "H1", "H2", "H3" — emit each formatting label).\n' +
+    '4) Bottom chrome: footer buttons, status bars, taskbar clock/date.\n' +
     'Return ONLY a JSON array: [{"t":"exact text","b":[ymin,xmin,ymax,xmax]}]\n' +
     'STRICT ACCURACY RULES:\n' +
-    '- "t": 100% verbatim characters and Vietnamese diacritics. Never truncate leading/trailing characters of URLs or domains (preserve full "https://..." and subdomains like "maps.app.goo.gl/..." or "fm-workspace.vercel.app"). Preserve exact digits (never confuse 0/O, 1/l/I, 5/S, 8/B). Never translate, guess, or paraphrase.\n' +
-    '- "b": TIGHT integer [ymin,xmin,ymax,xmax] (0..1000) enclosing ONLY the text glyphs (NOT surrounding button borders, icons, avatars, or padding).\n' +
-    '- EXCLUDE non-text completely: NEVER emit icons, emojis, checkboxes, avatars, logos without readable words, masked password dots (••••••), pure punctuation/dividers (|, /, •, —, ...), or unreadable tiny preview thumbnails.\n' +
-    '- Keep continuous text on one line together, but ALWAYS split separate buttons, toolbar items, badges, tabs, and table columns into separate entries. Return [] if no readable text.';
+    '- "t": 100% verbatim characters and Vietnamese diacritics. Never truncate leading/trailing characters of URLs or domains. Preserve exact digits (never confuse 0/O, 1/l/I, 5/S, 8/B). Never translate, guess, or paraphrase.\n' +
+    '- "b": TIGHT integer [ymin,xmin,ymax,xmax] (0..1000) enclosing ONLY the text glyphs—NEVER include adjacent icons (envelope, shield, checkmark, paper-plane, gear) or button borders/padding inside "b".\n' +
+    '- ZERO ICON HALLUCINATIONS: NEVER emit standalone UI icons or icon buttons (paper-plane send icon, envelope/mail icon, gear/settings, trash, bell, close X, search magnifying glass, checkmark ✓ alone, checkboxes, arrows, avatars, masked password dots ••••••, pure punctuation, or unreadable tiny thumbnails). If a label has a leading icon (like "✓ Đã lưu" or "✉ Gửi mail"), output ONLY the text ("Đã lưu", "Gửi mail") with "b" tightly wrapping the letters only.\n' +
+    '- Keep continuous phrases on one line together, but ALWAYS split separate tabs, buttons, toolbar items, status badges, and table columns into separate entries. Return [] if no readable text.';
 
   const liveTextResponseSchema = {
     type: 'ARRAY',
@@ -2332,7 +2334,7 @@ export const extractLiveTextBlocksWithGeminiFailover = async (
             const reqController = new AbortController();
             const onOuterAbort = () => reqController.abort();
             signal?.addEventListener('abort', onOuterAbort, { once: true });
-            const reqTimer = setTimeout(() => reqController.abort(), 18000);
+            const reqTimer = setTimeout(() => reqController.abort(), 24000);
             let res: Response;
             try {
               res = await fetch(url, {
@@ -2360,7 +2362,7 @@ export const extractLiveTextBlocksWithGeminiFailover = async (
                     maxOutputTokens: 16384,
                     responseMimeType: 'application/json',
                     responseSchema: liveTextResponseSchema,
-                    thinkingLevel: 'minimal',
+                    thinkingLevel: 'low',
                   }),
                 }),
                 signal: reqController.signal,
