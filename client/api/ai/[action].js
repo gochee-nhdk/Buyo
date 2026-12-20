@@ -1203,7 +1203,7 @@ async function handleAiRoute(req, res, pathname) {
         attempts++;
         try {
           const systemPrompt =
-            'Bạn là Trợ lý AI Cấp cao chuyên trách Thu mua & Merchandising cho Farmers Market (Việt Nam). Hãy trả lời súc tích, chuyên nghiệp bằng tiếng Việt.';
+            'Bạn là Buyo AI — Trợ lý AI Cấp cao chuyên trách Thu mua & Merchandising (Việt Nam). Hãy trả lời súc tích, chuyên nghiệp bằng tiếng Việt.';
 
           if (!isVertexExpressKey(validKey) && /^gemini-(?:4|3\.5|2\.5)/i.test(chatModel)) {
             try {

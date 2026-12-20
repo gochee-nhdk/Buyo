@@ -1,10 +1,10 @@
 {
   "name": "procurement-assistant",
   "version": "1.0.0",
-  "author": "Farmers Market Vietnam",
+  "author": "Buyo",
   "license": "UNLICENSED",
   "private": true,
-  "description": "FM Workspace - Local-First Personal Work OS & Procurement Assistant for Farmers Market Vietnam",
+  "description": "Buyo — Gọn việc. Trọn nhịp. Local-First Personal Work OS & Procurement Assistant",
   "main": "server/src/index.js",
   "scripts": {
     "setup": "npm install && npm --prefix server install && npm --prefix client install --legacy-peer-deps && npm run build:all",

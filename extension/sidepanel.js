@@ -1,4 +1,4 @@
-// FM Workspace — Zalo Web Sidekick (Side Panel UI logic)
+// Buyo — Zalo Web Sidekick (Side Panel UI logic)
 // Strict MV3 CSP compliant (no inline handlers, no innerHTML with untrusted data).
 
 const DEFAULT_SNIPPETS = [
@@ -80,7 +80,7 @@ function renderSyncStatus() {
       : dt.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
     parts.push(`Đồng bộ ${timeStr} (${snapshot.suppliers.length} NCC)`);
   } else {
-    parts.push('Chưa có dữ liệu — hãy mở tab FM Workspace');
+    parts.push('Chưa có dữ liệu — hãy mở tab Buyo');
   }
   if (pendingCount > 0) {
     parts.push(`${pendingCount} sự vụ chờ đồng bộ`);
@@ -97,7 +97,7 @@ function renderSupplierSelect() {
   emptyOpt.textContent =
     snapshot.suppliers.length > 0
       ? '-- Chọn NCC thủ công --'
-      : '-- Chưa có NCC nào trong FM Workspace --';
+      : '-- Chưa có NCC nào trong Buyo --';
   select.appendChild(emptyOpt);
 
   for (const s of snapshot.suppliers) {
@@ -122,7 +122,7 @@ function renderSupplierCard() {
       'div',
       'sub',
       activeChatTitle
-        ? 'Chưa khớp NCC nào với hội thoại này. Hãy thêm tên nhóm Zalo vào mục "Tên nhóm/nick Zalo" của NCC trên FM Workspace hoặc chọn thủ công bên trên.'
+        ? 'Chưa khớp NCC nào với hội thoại này. Hãy thêm tên nhóm Zalo vào mục "Tên nhóm/nick Zalo" của NCC trên Buyo hoặc chọn thủ công bên trên.'
         : 'Mở một hội thoại NCC trên Zalo Web (chat.zalo.me) để tự động nhận diện Luật cứng NCC.'
     );
     container.appendChild(msg);
@@ -351,13 +351,13 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('btn-sync').addEventListener('click', () => {
     chrome.runtime.sendMessage({ type: 'SIDEKICK_REQUEST_SYNC' });
     queryLiveZaloState();
-    showToast('Đã gửi yêu cầu đồng bộ với tab FM Workspace');
+    showToast('Đã gửi yêu cầu đồng bộ với tab Buyo');
   });
 
   document.getElementById('btn-open-fm').addEventListener('click', () => {
     chrome.runtime.sendMessage({ type: 'SIDEKICK_OPEN_FM' }, (res) => {
       if (chrome.runtime.lastError || !res || !res.ok) {
-        showToast('Hãy mở tab FM Workspace trước để kết nối đồng bộ.');
+        showToast('Hãy mở tab Buyo trước để kết nối đồng bộ.');
       }
     });
   });
@@ -427,7 +427,7 @@ document.addEventListener('DOMContentLoaded', () => {
       }
       pinForm.reset();
       pinForm.style.display = 'none';
-      showToast('Đã ghim sự vụ! Tự động đồng bộ khi mở FM Workspace.');
+      showToast('Đã ghim sự vụ! Tự động đồng bộ khi mở Buyo.');
     });
   });
 });

@@ -417,7 +417,7 @@ class ReminderService {
         smtpPort: local.port || 587,
         smtpUser: maskedUser,
         fullUser: local.user,
-        senderName: local.senderName || 'Trợ Lý Thu Mua • Farmers Market',
+        senderName: local.senderName || 'Buyo • Trợ lý Thu mua',
       };
     }
 
@@ -466,7 +466,7 @@ class ReminderService {
 
     const cleanHost = config.host || 'smtp.gmail.com';
     const cleanPort = Number(config.port) || 465;
-    const cleanSender = config.senderName || 'Trợ Lý Thu Mua • Farmers Market';
+    const cleanSender = config.senderName || 'Buyo • Trợ lý Thu mua';
 
     // 1. Verify credentials live against SMTP relay (same-origin Vercel Function first -> Render fallback)
     let verifiedPort = cleanPort;

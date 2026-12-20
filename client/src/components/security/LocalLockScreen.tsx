@@ -230,7 +230,7 @@ export const LocalLockScreen: React.FC = () => {
             <SFLock size={22} />
           </div>
           <h3 className="font-semibold text-[16px] text-[#1d1d1f] dark:text-white leading-tight">
-            FM Workspace Đã Khóa
+            Buyo Đã Khóa
           </h3>
           <p className="text-[12px] min-h-[18px] transition-colors duration-150">
             {isLockedOut ? (

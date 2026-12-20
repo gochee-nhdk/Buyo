@@ -928,7 +928,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
             aria-label="Tìm ghi chú, links, tài khoản, cửa hàng, cài đặt"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Tìm kiếm trong FM Workspace..."
+            placeholder="Tìm kiếm trong Buyo..."
             className="w-full text-[16.5px] tracking-[-0.015em] bg-transparent text-[#1d1d1f] dark:text-white placeholder:text-[#86868b] dark:placeholder:text-[#8e8e93] border-0 outline-none ring-0 p-0 shadow-none font-normal"
             style={{ outline: 'none', boxShadow: 'none', border: 'none', caretColor: '#0071e3' }}
           />
@@ -1254,7 +1254,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           </div>
 
           <span className="font-semibold text-[11px] text-[#6e6e73] dark:text-[#8e8e93]">
-            FM Spotlight
+            Buyo Spotlight
           </span>
         </div>
       </div>

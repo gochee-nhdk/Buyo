@@ -161,20 +161,20 @@ if (require.main === module) {
   const { host, port, isRender } = resolveListenConfig(process.env);
 
   console.log(
-    `[FM Workspace Backend] Booting stateless proxy on http://${host}:${port} (node ${process.version}, render=${isRender}, env=${process.env.NODE_ENV || 'unset'})`
+    `[Buyo Backend] Booting stateless proxy on http://${host}:${port} (node ${process.version}, render=${isRender}, env=${process.env.NODE_ENV || 'unset'})`
   );
 
   server.on('error', (err) => {
-    console.error('[FM Workspace Backend] Fatal server error:', err?.code || err?.message || err);
+    console.error('[Buyo Backend] Fatal server error:', err?.code || err?.message || err);
     process.exit(1);
   });
 
   server.listen(port, host, () => {
-    console.log(`[FM Workspace Backend] Stateless proxy listening on http://${host}:${port}`);
+    console.log(`[Buyo Backend] Stateless proxy listening on http://${host}:${port}`);
   });
 
   const shutdown = (signal) => {
-    console.log(`[FM Workspace Backend] Received ${signal}, shutting down gracefully...`);
+    console.log(`[Buyo Backend] Received ${signal}, shutting down gracefully...`);
     server.close(() => {
       process.exit(0);
     });
@@ -184,11 +184,11 @@ if (require.main === module) {
   process.on('SIGINT', () => shutdown('SIGINT'));
   process.on('SIGTERM', () => shutdown('SIGTERM'));
   process.on('uncaughtException', (err) => {
-    console.error('[FM Workspace Backend] Uncaught exception:', redactLogSecrets(err?.stack || err));
+    console.error('[Buyo Backend] Uncaught exception:', redactLogSecrets(err?.stack || err));
     process.exit(1);
   });
   process.on('unhandledRejection', (reason) => {
-    console.error('[FM Workspace Backend] Unhandled rejection:', redactLogSecrets(reason?.stack || reason));
+    console.error('[Buyo Backend] Unhandled rejection:', redactLogSecrets(reason?.stack || reason));
     process.exit(1);
   });
 }

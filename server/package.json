@@ -1,7 +1,7 @@
 {
   "name": "fm-workspace-server",
   "version": "1.0.0",
-  "description": "FM Workspace Stateless AI & SMTP Relay Server (Render)",
+  "description": "Buyo Stateless AI & SMTP Relay Server (Render)",
   "license": "UNLICENSED",
   "private": true,
   "main": "src/index.js",

@@ -23,7 +23,7 @@ export const SmtpTab: React.FC = React.memo(() => {
   }>({ configured: false });
   const [smtpEmail, setSmtpEmail] = useState('');
   const [smtpPassword, setSmtpPassword] = useState('');
-  const [smtpSenderName, setSmtpSenderName] = useState('Trợ Lý Thu Mua • Farmers Market');
+  const [smtpSenderName, setSmtpSenderName] = useState('Buyo • Trợ lý Thu mua');
   const [isSavingSmtp, setIsSavingSmtp] = useState(false);
   const [testRecipient, setTestRecipient] = useState(() => reminderService.getPreferredEmail() || '');
   const [isSendingTest, setIsSendingTest] = useState(false);
@@ -119,9 +119,9 @@ export const SmtpTab: React.FC = React.memo(() => {
     try {
       const res = await reminderService.sendAutomatedEmail({
         to: recipient,
-        subject: '[Farmers Market] Kết nối gửi mail tự động đã sẵn sàng',
+        subject: '[Buyo] Kết nối gửi mail tự động đã sẵn sàng',
         content:
-          'Kính chào anh/chị,\nHệ thống gửi thư tự động của Trợ Lý Thu Mua • Farmers Market (FM Workspace) đã được kết nối và xác thực thành công.\nTừ thời điểm này, toàn bộ lịch nhắc ghi chú và các đầu việc thu mua quan trọng sẽ được gửi trực tiếp về hộp thư này đúng tiến độ.',
+          'Kính chào anh/chị,\nHệ thống gửi thư tự động của Buyo (Gọn việc. Trọn nhịp.) đã được kết nối và xác thực thành công.\nTừ thời điểm này, toàn bộ lịch nhắc ghi chú và các đầu việc quan trọng sẽ được gửi trực tiếp về hộp thư này đúng tiến độ.',
       });
       if (res.success) {
         toast.success(`✉️ Đã gửi email thực tế tới ${recipient}! Hãy kiểm tra hộp thư đến (hoặc thư mục Spam).`, { duration: 6500 });
@@ -233,7 +233,7 @@ export const SmtpTab: React.FC = React.memo(() => {
             </label>
             <input
               type="text"
-              placeholder="Trợ Lý Thu Mua • Farmers Market"
+              placeholder="Buyo • Trợ lý Thu mua"
               value={smtpSenderName}
               onChange={(e) => setSmtpSenderName(e.target.value)}
               className="w-full px-3.5 py-2 rounded-xl text-[13px] bg-white dark:bg-white/10 border border-black/12 dark:border-white/15 outline-none focus:border-[#0088FF] dark:focus:border-[#0091FF] focus:ring-2 focus:ring-[#0088FF]/25 text-[#1d1d1f] dark:text-white transition-[border-color] duration-180 ease-spring"

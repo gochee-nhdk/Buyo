@@ -77,7 +77,7 @@ async function handleApiRequest(req, res, forcedPath) {
     return res.status(200).json({
       status: 'ok',
       mode: 'local-first-stateless',
-      service: 'FM Workspace Backend Proxy (Render)',
+      service: 'Buyo Backend Proxy (Render)',
       timestamp: new Date().toISOString(),
     });
   }

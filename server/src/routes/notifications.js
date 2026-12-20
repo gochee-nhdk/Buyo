@@ -387,7 +387,7 @@ function buildReminderEmailHtml({
 }) {
   const safeNoteTitle = escapeHtml(noteTitle || '');
   const safeTaskText = escapeHtml(taskText || '');
-  const safeSubject = escapeHtml(subject || 'Thông báo từ FM Workspace');
+  const safeSubject = escapeHtml(subject || 'Thông báo từ Buyo');
   const safeSmtpHost = defangAutoLink(escapeHtml(smtpHost || 'smtp.gmail.com'));
   const safeTo = defangAutoLink(escapeHtml(to || ''));
   const safePort = escapeHtml(String(smtpPort || 465));
@@ -428,8 +428,8 @@ function buildReminderEmailHtml({
       : safeNoteTitle || safeSubject;
 
   const preheaderText = isTestEmail
-    ? `Kết nối Gmail SMTP (${smtpHost || 'smtp.gmail.com'}) đã xác thực thành công — Farmers Market.`
-    : `${taskText || noteTitle || subject || 'Nhắc việc từ FM Workspace'}${dueInfo ? ` · Hạn: ${dueInfo.fullDate}` : ''}`;
+    ? `Kết nối Gmail SMTP (${smtpHost || 'smtp.gmail.com'}) đã xác thực thành công — Buyo.`
+    : `${taskText || noteTitle || subject || 'Nhắc việc từ Buyo'}${dueInfo ? ` · Hạn: ${dueInfo.fullDate}` : ''}`;
 
   const bodyHtml = formatAppleBodyParagraphs(content, FONT_TEXT);
 
@@ -502,7 +502,7 @@ function buildReminderEmailHtml({
     )
     .join('');
 
-  const ctaLabel = isTestEmail ? 'Mở FM Workspace' : 'Xem trong FM Workspace';
+  const ctaLabel = isTestEmail ? 'Mở Buyo' : 'Xem trong Buyo';
 
   return `<!DOCTYPE html>
 <html lang="vi">
@@ -583,14 +583,14 @@ function buildReminderEmailHtml({
                     <table role="presentation" cellpadding="0" cellspacing="0" border="0">
                       <tr>
                         <td valign="middle" style="padding-right:10px;">
-                          <img src="${logoUrl}" width="32" height="32" alt="Farmers Market" style="display:block;width:32px;height:32px;border-radius:50%;border:0;outline:none;text-decoration:none;" />
+                          <img src="${logoUrl}" width="32" height="32" alt="Buyo" style="display:block;width:32px;height:32px;border-radius:50%;border:0;outline:none;text-decoration:none;" />
                         </td>
                         <td valign="middle">
                           <div class="fm-primary" style="font-family:${FONT_DISPLAY};font-size:15px;font-weight:600;line-height:19px;letter-spacing:-0.016em;color:#1D1D1F;">
-                            Farmers Market
+                            Buyo
                           </div>
                           <div class="fm-muted" style="font-family:${FONT_TEXT};font-size:12px;font-weight:400;line-height:15px;color:#86868B;">
-                            FM Workspace
+                            Gọn việc. Trọn nhịp.
                           </div>
                         </td>
                       </tr>
@@ -652,7 +652,7 @@ function buildReminderEmailHtml({
           <tr>
             <td class="fm-sep" style="padding:20px 0 0 0;border-top:1px solid #E5E5EA;">
               <div class="fm-muted" style="font-family:${FONT_TEXT};font-size:12px;font-weight:400;line-height:18px;color:#86868B;">
-                Farmers Market Vietnam &middot; Hệ thống nội bộ Trợ Lý Thu Mua
+                Buyo &middot; Gọn việc. Trọn nhịp.
               </div>
               <div class="fm-muted" style="font-family:${FONT_TEXT};font-size:12px;font-weight:400;line-height:18px;color:#86868B;margin-top:2px;">
                 Email được gửi tự động từ cấu hình SMTP cá nhân trên
@@ -738,7 +738,7 @@ async function handleNotificationsRoute(req, res, pathname) {
         smtpHost,
         smtpPort: check.port,
         smtpUser: cleanUser,
-        senderName: sanitizeHeaderValue(parsed.data.senderName || 'Trợ Lý Thu Mua • Farmers Market'),
+        senderName: sanitizeHeaderValue(parsed.data.senderName || 'Buyo • Trợ lý Thu mua'),
         message: 'Xác thực và kết nối máy chủ gửi thư SMTP thành công!',
       });
     }
@@ -778,7 +778,7 @@ async function handleNotificationsRoute(req, res, pathname) {
       pass: passedConfig.pass.replace(/\s+/g, ''),
       host: passedConfig.host || 'smtp.gmail.com',
       port: passedConfig.port || 465,
-      senderName: passedConfig.senderName || 'Trợ Lý Thu Mua • Farmers Market',
+      senderName: passedConfig.senderName || 'Buyo • Trợ lý Thu mua',
     };
 
     const cleanUser = sanitizeHeaderValue(String(activeConfig.user));
@@ -800,10 +800,10 @@ async function handleNotificationsRoute(req, res, pathname) {
     if (!ALLOWED_SMTP_PORTS.has(primaryPort)) {
       return sendError(res, 400, 'ValidationError', 'Cổng SMTP không được hỗ trợ.');
     }
-    const senderName = sanitizeHeaderValue(activeConfig.senderName || 'Trợ Lý Thu Mua • Farmers Market');
+    const senderName = sanitizeHeaderValue(activeConfig.senderName || 'Buyo • Trợ lý Thu mua');
 
     const mailSubject = sanitizeHeaderValue(
-      subject || `[FM Workspace] Nhắc việc: ${taskText || noteTitle || 'Thông báo từ hệ thống'}`
+      subject || `[Buyo] Nhắc việc: ${taskText || noteTitle || 'Thông báo từ hệ thống'}`
     );
 
     const mailHtml = buildReminderEmailHtml({
@@ -837,7 +837,7 @@ async function handleNotificationsRoute(req, res, pathname) {
           to: cleanTo,
           subject: mailSubject,
           html: mailHtml,
-          text: content || taskText || noteTitle || 'Thông báo từ FM Workspace',
+          text: content || taskText || noteTitle || 'Thông báo từ Buyo',
         });
         return res.status(200).json({
           success: true,

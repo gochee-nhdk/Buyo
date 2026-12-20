@@ -654,7 +654,7 @@ async function validateBackupFile(file: File): Promise<BackupValidationResult> {
     !/^[a-f0-9]{64}$/i.test(h.checksum) ||
     !h.exportedAt
   ) {
-    return { valid: false, error: 'File không phải backup hợp lệ của FM Workspace.' };
+    return { valid: false, error: 'File không phải backup hợp lệ của Buyo.' };
   }
 
   // Guard 5: version compatibility (100% backward compatible with v1.0, v1.1 and v1.2)

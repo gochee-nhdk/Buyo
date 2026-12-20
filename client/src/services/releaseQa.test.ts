@@ -138,7 +138,7 @@ async function runTests() {
       },
     ],
     columns: ['STT', 'Phần mềm', 'Tên đăng nhập', 'Mật khẩu', 'Đường dẫn', 'Ghi chú'],
-    subtitle: 'Két bảo mật Tài khoản Phần mềm • Farmers Market',
+    subtitle: 'Két bảo mật Tài khoản Phần mềm • Buyo',
     badgeText: '1 tài khoản • Mật khẩu đã ẩn',
   });
   const wsNote = buildAppleWorksheet({
@@ -155,7 +155,7 @@ async function runTests() {
       },
     ],
     columns: ['STT', 'Tiêu đề', 'Nội dung', 'Thẻ (Tags)', 'Màu sắc', 'Đã ghim', 'Ngày tạo', 'Ngày cập nhật'],
-    subtitle: 'Ghi chú Cá nhân • Farmers Market',
+    subtitle: 'Ghi chú Cá nhân • Buyo',
     badgeText: '1 ghi chú',
   });
   XLSX.utils.book_append_sheet(wb, wsAcc, 'ACCOUNT');
@@ -167,7 +167,7 @@ async function runTests() {
       { freezeRow: APPLE_HEADER_ROW_INDEX + 1, tabColorRgb: '5856D6', hideGridLines: true, landscape: true, embedLogo: true },
       { freezeRow: APPLE_HEADER_ROW_INDEX + 1, tabColorRgb: 'FF9500', hideGridLines: true, landscape: true, embedLogo: true },
     ],
-    { title: 'FM Workspace — QA Test', logoPng: logoBytes }
+    { title: 'Buyo — QA Test', logoPng: logoBytes }
   );
 
   const zipFiles = unzipSync(xlsxBytes);
@@ -179,7 +179,7 @@ async function runTests() {
 
   assert(
     Boolean(zipFiles['xl/media/logo.png']) && zipFiles['xl/media/logo.png'].length === logoBytes.length,
-    '6.1: Exported .xlsx embeds crisp FM Workspace app logo in xl/media/logo.png'
+    '6.1: Exported .xlsx embeds crisp Buyo app logo in xl/media/logo.png'
   );
   assert(
     drawing1Xml.includes('<xdr:oneCellAnchor>') && drawing1Xml.includes('r:embed="rId1"'),

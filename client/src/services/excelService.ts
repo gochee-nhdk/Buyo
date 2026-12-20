@@ -353,7 +353,7 @@ export interface AppleSheetBuildConfig {
 
 /**
  * Builds an Apple HIG-grade worksheet with:
- * - Rows 1-2: Branded FM Workspace header banner (Col A reserved for embedded 44x44 app logo)
+ * - Rows 1-2: Branded Buyo header banner (Col A reserved for embedded 44x44 app logo)
  * - Row 3: Generous whitespace spacer
  * - Row 4: Apple Deep Graphite table header with AutoFilter & Freeze Pane
  * - Rows 5+: Clean hairline-bordered zebra rows, wrapText + dynamic row heights, clickable URLs
@@ -363,7 +363,7 @@ export const buildAppleWorksheet = (config: AppleSheetBuildConfig): XLSX.WorkShe
     rows,
     columns,
     colRules = {},
-    appName = 'FM Workspace',
+    appName = 'Buyo',
     subtitle,
     badgeText = '',
     timestampText = `Xuất lúc ${formatExportTimestamp()}`,
@@ -642,7 +642,7 @@ export const applyWorksheetStyles = (
 
 /**
  * Serializes a SheetJS workbook to .xlsx bytes and applies Apple HIG OOXML enhancements
- * (embedded FM Workspace logo, gridless canvas, true freeze panes, tab colors, print setup).
+ * (embedded Buyo logo, gridless canvas, true freeze panes, tab colors, print setup).
  */
 export const buildAppleWorkbookBytes = async (
   wb: XLSX.WorkBook,
@@ -1276,7 +1276,7 @@ class ExcelService {
   }
 
   // ==================== EXPORT EXCEL (APPLE HIG EXECUTIVE STANDARD) ====================
-  // Export single dataset to .xlsx with FM Workspace logo, Apple HIG layout, auto-fit wrap & filters
+  // Export single dataset to .xlsx with Buyo logo, Apple HIG layout, auto-fit wrap & filters
   async exportDataset(dataset: 'LINK' | 'ACCOUNT' | 'STORE', options: { maskPasswords?: boolean } = {}): Promise<void> {
     const wb = XLSX.utils.book_new();
     const dateStamp = new Date().toISOString().slice(0, 10);
@@ -1298,7 +1298,7 @@ class ExcelService {
       const ws = buildAppleWorksheet({
         rows: exportRows,
         columns,
-        subtitle: 'Danh mục Liên kết & Lối tắt • Farmers Market',
+        subtitle: 'Danh mục Liên kết & Lối tắt • Buyo',
         badgeText: `${items.length} liên kết`,
         timestampText,
         colRules: {
@@ -1315,7 +1315,7 @@ class ExcelService {
       const bytes = await buildAppleWorkbookBytes(
         wb,
         [{ freezeRow: APPLE_HEADER_ROW_INDEX + 1, tabColorRgb: T.tabColors.LINK, hideGridLines: true, landscape: true, embedLogo: true }],
-        { title: 'FM Workspace — Danh mục Liên kết' }
+        { title: 'Buyo — Danh mục Liên kết' }
       );
       triggerXlsxDownload(bytes, `FM_Workspace_Links_${dateStamp}.xlsx`);
     } else if (dataset === 'ACCOUNT') {
@@ -1333,7 +1333,7 @@ class ExcelService {
       const ws = buildAppleWorksheet({
         rows: exportRows,
         columns,
-        subtitle: 'Két bảo mật Tài khoản Phần mềm • Farmers Market',
+        subtitle: 'Két bảo mật Tài khoản Phần mềm • Buyo',
         badgeText: `${items.length} tài khoản • ${maskPasswords ? 'Mật khẩu đã ẩn' : 'Hiển thị mật khẩu'}`,
         timestampText,
         colRules: {
@@ -1349,7 +1349,7 @@ class ExcelService {
       const bytes = await buildAppleWorkbookBytes(
         wb,
         [{ freezeRow: APPLE_HEADER_ROW_INDEX + 1, tabColorRgb: T.tabColors.ACCOUNT, hideGridLines: true, landscape: true, embedLogo: true }],
-        { title: 'FM Workspace — Tài khoản Phần mềm' }
+        { title: 'Buyo — Tài khoản Phần mềm' }
       );
       triggerXlsxDownload(bytes, `FM_Workspace_Accounts_${dateStamp}.xlsx`);
     } else if (dataset === 'STORE') {
@@ -1365,7 +1365,7 @@ class ExcelService {
       const ws = buildAppleWorksheet({
         rows: exportRows,
         columns,
-        subtitle: 'Danh sách Cửa hàng & Chi nhánh • Farmers Market',
+        subtitle: 'Danh sách Cửa hàng & Chi nhánh • Buyo',
         badgeText: `${items.length} chi nhánh`,
         timestampText,
         colRules: {
@@ -1380,7 +1380,7 @@ class ExcelService {
       const bytes = await buildAppleWorkbookBytes(
         wb,
         [{ freezeRow: APPLE_HEADER_ROW_INDEX + 1, tabColorRgb: T.tabColors.STORE, hideGridLines: true, landscape: true, embedLogo: true }],
-        { title: 'FM Workspace — Danh sách Cửa hàng' }
+        { title: 'Buyo — Danh sách Cửa hàng' }
       );
       triggerXlsxDownload(bytes, `FM_Workspace_Stores_${dateStamp}.xlsx`);
     }
@@ -1401,7 +1401,7 @@ class ExcelService {
     const wsLinks = buildAppleWorksheet({
       rows: sampleLinks,
       columns: ['STT', 'Hạng mục', 'Đường dẫn (Link)', 'Danh mục', 'Ghi chú'],
-      subtitle: 'Mẫu nhập liệu Liên kết • Farmers Market',
+      subtitle: 'Mẫu nhập liệu Liên kết • Buyo',
       badgeText: 'Mẫu nhập liệu chuẩn',
       timestampText,
       colRules: {
@@ -1420,7 +1420,7 @@ class ExcelService {
     const wsAccs = buildAppleWorksheet({
       rows: sampleAccounts,
       columns: ['STT', 'Phần mềm', 'Tên đăng nhập', 'Mật khẩu', 'Đường dẫn', 'Ghi chú'],
-      subtitle: 'Mẫu nhập liệu Tài khoản Phần mềm • Farmers Market',
+      subtitle: 'Mẫu nhập liệu Tài khoản Phần mềm • Buyo',
       badgeText: 'Mẫu nhập liệu chuẩn',
       timestampText,
       colRules: {
@@ -1441,7 +1441,7 @@ class ExcelService {
     const wsStores = buildAppleWorksheet({
       rows: sampleStores,
       columns: ['STT', 'Mã cửa hàng', 'Địa chỉ', 'Google Maps', 'Loại cửa hàng'],
-      subtitle: 'Mẫu nhập liệu Cửa hàng & Chi nhánh • Farmers Market',
+      subtitle: 'Mẫu nhập liệu Cửa hàng & Chi nhánh • Buyo',
       badgeText: 'Mẫu nhập liệu chuẩn',
       timestampText,
       colRules: {
@@ -1461,7 +1461,7 @@ class ExcelService {
         { freezeRow: APPLE_HEADER_ROW_INDEX + 1, tabColorRgb: T.tabColors.ACCOUNT, hideGridLines: true, landscape: true, embedLogo: true },
         { freezeRow: APPLE_HEADER_ROW_INDEX + 1, tabColorRgb: T.tabColors.STORE, hideGridLines: true, landscape: true, embedLogo: true },
       ],
-      { title: 'FM Workspace — Mẫu nhập liệu chuẩn' }
+      { title: 'Buyo — Mẫu nhập liệu chuẩn' }
     );
     triggerXlsxDownload(bytes, 'FM_WORKSPACE_TEMPLATE_MAU.xlsx');
   }
@@ -1491,7 +1491,7 @@ class ExcelService {
     const summaryRows = [
       {
         'DANH MỤC HỆ THỐNG': 'Ứng dụng & Hệ sinh thái',
-        'THÔNG SỐ / SỐ LƯỢNG': 'FM Workspace • Farmers Market',
+        'THÔNG SỐ / SỐ LƯỢNG': 'Buyo • Gọn việc. Trọn nhịp.',
         'CHI TIẾT & HƯỚNG DẪN': 'Báo cáo sao lưu chuẩn Apple HIG, trích xuất trực tiếp từ Workspace cá nhân',
       },
       {
@@ -1567,13 +1567,13 @@ class ExcelService {
       {
         'DANH MỤC HỆ THỐNG': '4. Tương thích Import ngược',
         'THÔNG SỐ / SỐ LƯỢNG': '100% Tương thích',
-        'CHI TIẾT & HƯỚNG DẪN': 'Tải lại tệp này vào mục Excel Hub của FM Workspace bất cứ lúc nào',
+        'CHI TIẾT & HƯỚNG DẪN': 'Tải lại tệp này vào mục Excel Hub của Buyo bất cứ lúc nào',
       },
     ];
     const wsSummary = buildAppleWorksheet({
       rows: summaryRows,
       columns: summaryColumns,
-      subtitle: 'Báo cáo Tổng quan Dữ liệu Workspace • Farmers Market',
+      subtitle: 'Báo cáo Tổng quan Dữ liệu • Buyo',
       badgeText: `Tổng cộng ${totalRecords} mục dữ liệu`,
       timestampText,
       isSummarySheet: true,
@@ -1598,7 +1598,7 @@ class ExcelService {
     const wsLinks = buildAppleWorksheet({
       rows: linkRows,
       columns: ['STT', 'Hạng mục', 'Đường dẫn (Link)', 'Danh mục', 'Ghi chú', 'Yêu thích', 'Ngày tạo'],
-      subtitle: 'Danh mục Liên kết & Lối tắt • Farmers Market',
+      subtitle: 'Danh mục Liên kết & Lối tắt • Buyo',
       badgeText: `${links.length} liên kết`,
       timestampText,
       colRules: {
@@ -1625,7 +1625,7 @@ class ExcelService {
     const wsAccs = buildAppleWorksheet({
       rows: accRows,
       columns: ['STT', 'Phần mềm', 'Tên đăng nhập', 'Mật khẩu', 'Đường dẫn', 'Ghi chú'],
-      subtitle: 'Két bảo mật Tài khoản Phần mềm • Farmers Market',
+      subtitle: 'Két bảo mật Tài khoản Phần mềm • Buyo',
       badgeText: `${accounts.length} tài khoản • ${maskPasswords ? 'Mật khẩu đã ẩn' : 'Hiển thị mật khẩu'}`,
       timestampText,
       colRules: {
@@ -1650,7 +1650,7 @@ class ExcelService {
     const wsStores = buildAppleWorksheet({
       rows: storeRows,
       columns: ['STT', 'Mã cửa hàng', 'Địa chỉ', 'Google Maps', 'Loại cửa hàng'],
-      subtitle: 'Danh sách Cửa hàng & Chi nhánh • Farmers Market',
+      subtitle: 'Danh sách Cửa hàng & Chi nhánh • Buyo',
       badgeText: `${stores.length} chi nhánh`,
       timestampText,
       colRules: {
@@ -1677,7 +1677,7 @@ class ExcelService {
     const wsNotes = buildAppleWorksheet({
       rows: noteRows,
       columns: ['STT', 'Tiêu đề', 'Nội dung', 'Thẻ (Tags)', 'Màu sắc', 'Đã ghim', 'Ngày tạo', 'Ngày cập nhật'],
-      subtitle: 'Ghi chú Cá nhân & Nghiệp vụ • Farmers Market',
+      subtitle: 'Ghi chú Cá nhân & Nghiệp vụ • Buyo',
       badgeText: `${textNotes.length} ghi chú`,
       timestampText,
       colRules: {
@@ -1707,7 +1707,7 @@ class ExcelService {
     const wsTodos = buildAppleWorksheet({
       rows: todoRows,
       columns: ['STT', 'Tiêu đề', 'Danh sách việc (Checklist)', 'Nhắc nhở', 'Màu sắc', 'Đã ghim', 'Ngày tạo', 'Ngày cập nhật'],
-      subtitle: 'Danh sách Việc cần làm & Nhắc nhở • Farmers Market',
+      subtitle: 'Danh sách Việc cần làm & Nhắc nhở • Buyo',
       badgeText: `${todoNotes.length} danh sách to-do`,
       timestampText,
       colRules: {
@@ -1734,7 +1734,7 @@ class ExcelService {
         { freezeRow: APPLE_HEADER_ROW_INDEX + 1, tabColorRgb: T.tabColors.NOTE, hideGridLines: true, landscape: true, embedLogo: true },
         { freezeRow: APPLE_HEADER_ROW_INDEX + 1, tabColorRgb: T.tabColors.TODO, hideGridLines: true, landscape: true, embedLogo: true },
       ],
-      { title: 'FM Workspace — Báo cáo Tổng hợp Workspace' }
+      { title: 'Buyo — Báo cáo Tổng hợp Dữ liệu' }
     );
     triggerXlsxDownload(bytes, fileName);
 

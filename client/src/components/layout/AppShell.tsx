@@ -322,7 +322,7 @@ export const AppShell: React.FC = () => {
     }, 180);
   }, []);
 
-  const pageTitle = PAGE_TITLES[location.pathname] ?? 'FM Workspace';
+  const pageTitle = PAGE_TITLES[location.pathname] ?? 'Buyo';
 
   // Security: While locked, do NOT render workspace DOM, notes, or tables behind the lock screen
   if (isLocked) {
@@ -361,16 +361,16 @@ export const AppShell: React.FC = () => {
             title="Làm mới ứng dụng & dọn bộ nhớ tạm"
             aria-label="Làm mới ứng dụng và dọn bộ nhớ tạm"
           >
-            <div className="w-[46px] h-[46px] rounded-full overflow-hidden bg-[#FAC426] flex items-center justify-center shadow-[0_4px_14px_rgba(250,196,38,0.34),0_1px_2px_rgba(0,0,0,0.08)] shrink-0 group-hover:scale-[1.04] group-active:scale-95 transition-transform duration-200 ease-spring">
-              <img src="/logo.png" alt="Farmers Market" className="w-full h-full object-cover scale-[1.04] rounded-full pointer-events-none" />
+            <div className="w-[44px] h-[44px] rounded-[13px] overflow-hidden bg-white dark:bg-[#1c1c1e] ring-1 ring-black/[0.06] dark:ring-white/[0.12] p-1 flex items-center justify-center shadow-[0_4px_14px_rgba(91,79,233,0.16),0_1px_3px_rgba(0,0,0,0.06)] shrink-0 group-hover:scale-[1.04] group-active:scale-95 transition-transform duration-200 ease-spring">
+              <img src="/logo.png?v=3" alt="Buyo" className="w-full h-full object-contain pointer-events-none" />
             </div>
             {!isSidebarCollapsed && (
               <div className="min-w-0 flex-1 flex flex-col justify-center select-none font-sans antialiased">
-                <span className="font-semibold text-[15px] leading-[1.15] tracking-[-0.022em] text-[#1d1d1f] dark:text-[#f5f5f7] whitespace-nowrap group-hover:text-[#0066cc] dark:group-hover:text-[#2997ff] transition-colors duration-180">
-                  Farmers Market
+                <span className="font-semibold text-[16px] leading-[1.15] tracking-[-0.025em] text-[#1d1d1f] dark:text-[#f5f5f7] whitespace-nowrap group-hover:text-[#0066cc] dark:group-hover:text-[#2997ff] transition-colors duration-180">
+                  Buyo
                 </span>
                 <span className="text-[11.5px] leading-[1.2] font-medium tracking-[-0.01em] text-[#6e6e73] dark:text-[#98989f] mt-0.5 whitespace-nowrap">
-                  FM Workspace
+                  Gọn việc. Trọn nhịp.
                 </span>
               </div>
             )}
@@ -481,15 +481,15 @@ export const AppShell: React.FC = () => {
               <SFLine3Horizontal size={20} />
             </button>
 
-            {/* Mobile Circular Logo */}
+            {/* Mobile Brand Logo */}
             <button
               type="button"
               onClick={handleLogoClick}
-              className="md:hidden w-10 h-10 rounded-full overflow-hidden bg-[#FAC426] flex items-center justify-center shadow-[0_2px_8px_rgba(250,196,38,0.3)] shrink-0 active:scale-95 transition-transform duration-micro ease-spring cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/50 dark:focus-visible:ring-[#2997ff]/60"
+              className="md:hidden w-10 h-10 rounded-[11px] overflow-hidden bg-white dark:bg-[#1c1c1e] ring-1 ring-black/[0.06] dark:ring-white/[0.12] p-1 flex items-center justify-center shadow-[0_2px_10px_rgba(91,79,233,0.16),0_1px_2px_rgba(0,0,0,0.06)] shrink-0 active:scale-95 transition-transform duration-micro ease-spring cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/50 dark:focus-visible:ring-[#2997ff]/60"
               title="Làm mới ứng dụng & dọn bộ nhớ tạm"
               aria-label="Làm mới ứng dụng và dọn bộ nhớ tạm"
             >
-              <img src="/logo.png" alt="Farmers Market" className="w-full h-full object-cover scale-[1.04] rounded-full" />
+              <img src="/logo.png?v=3" alt="Buyo" className="w-full h-full object-contain pointer-events-none" />
             </button>
 
             <div className="flex items-center gap-2 font-sans truncate min-w-0">
@@ -645,15 +645,15 @@ export const AppShell: React.FC = () => {
                   title="Làm mới ứng dụng & dọn bộ nhớ tạm"
                   aria-label="Làm mới ứng dụng và dọn bộ nhớ tạm"
                 >
-                  <div className="w-[46px] h-[46px] rounded-full overflow-hidden bg-[#FAC426] flex items-center justify-center shadow-[0_4px_14px_rgba(250,196,38,0.34),0_1px_2px_rgba(0,0,0,0.08)] shrink-0 group-hover:scale-[1.04] active:scale-95 transition-transform duration-200 ease-spring">
-                    <img src="/logo.png" alt="Farmers Market" className="w-full h-full object-cover scale-[1.04] rounded-full pointer-events-none" />
+                  <div className="w-[44px] h-[44px] rounded-[13px] overflow-hidden bg-white dark:bg-[#1c1c1e] ring-1 ring-black/[0.06] dark:ring-white/[0.12] p-1 flex items-center justify-center shadow-[0_4px_14px_rgba(91,79,233,0.16),0_1px_3px_rgba(0,0,0,0.06)] shrink-0 group-hover:scale-[1.04] active:scale-95 transition-transform duration-200 ease-spring">
+                    <img src="/logo.png?v=3" alt="Buyo" className="w-full h-full object-contain pointer-events-none" />
                   </div>
                   <div className="min-w-0 flex-1 flex flex-col justify-center select-none font-sans antialiased">
-                    <span className="font-semibold text-[15px] leading-[1.15] tracking-[-0.022em] text-[#1d1d1f] dark:text-[#f5f5f7] whitespace-nowrap group-hover:text-[#0066cc] dark:group-hover:text-[#2997ff] transition-colors duration-180">
-                      Farmers Market
+                    <span className="font-semibold text-[16px] leading-[1.15] tracking-[-0.025em] text-[#1d1d1f] dark:text-[#f5f5f7] whitespace-nowrap group-hover:text-[#0066cc] dark:group-hover:text-[#2997ff] transition-colors duration-180">
+                      Buyo
                     </span>
                     <span className="text-[11.5px] leading-[1.2] font-medium tracking-[-0.01em] text-[#6e6e73] dark:text-[#98989f] mt-0.5 whitespace-nowrap">
-                      FM Workspace
+                      Gọn việc. Trọn nhịp.
                     </span>
                   </div>
                 </button>

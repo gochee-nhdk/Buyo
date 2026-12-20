@@ -4120,8 +4120,8 @@ export const QuickNoteWindow: React.FC = () => {
     try {
       const res = await reminderService.sendAutomatedEmail({
         to: dest,
-        subject: `[Farmers Market] Thử nghiệm nhắc việc: ${localTitle.trim() || activeNote?.title || 'Ghi chú công việc'}`,
-        content: `Xin chào,\n\nĐây là email kiểm tra tính năng nhắc nhở tự động từ Trợ Lý Thu Mua Farmers Market.\n\nThời gian gửi: ${new Date().toLocaleString('vi-VN')}`,
+        subject: `[Buyo] Thử nghiệm nhắc việc: ${localTitle.trim() || activeNote?.title || 'Ghi chú công việc'}`,
+        content: `Xin chào,\n\nĐây là email kiểm tra tính năng nhắc nhở tự động từ Buyo • Trợ lý Thu mua.\n\nThời gian gửi: ${new Date().toLocaleString('vi-VN')}`,
         noteTitle: localTitle.trim() || activeNote?.title || 'Ghi chú công việc',
         taskText: 'Kiểm tra nhận thông báo công việc qua email thành công',
       });
@@ -4154,7 +4154,7 @@ export const QuickNoteWindow: React.FC = () => {
       const res = await reminderService.configureSmtp({
         user: smtpEmailInput.trim(),
         pass: smtpPassInput.trim(),
-        senderName: 'Trợ Lý Thu Mua Farmers Market',
+        senderName: 'Buyo • Trợ lý Thu mua',
       });
       toast.dismiss('smtp-cfg');
       if (res.success) {
@@ -4162,7 +4162,7 @@ export const QuickNoteWindow: React.FC = () => {
         setSmtpStatus({
           configured: true,
           smtpUser: smtpEmailInput.trim(),
-          senderName: 'Trợ Lý Thu Mua Farmers Market',
+          senderName: 'Buyo • Trợ lý Thu mua',
         });
         setShowSmtpConfig(false);
       } else {

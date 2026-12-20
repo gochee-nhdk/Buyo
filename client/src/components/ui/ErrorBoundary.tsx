@@ -139,7 +139,7 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
           <h1 className="text-[19px] font-bold text-[#1d1d1f] dark:text-[#f5f5f7] tracking-tight mb-2">
             {isChunkLoad
               ? 'Có phiên bản ứng dụng mới'
-              : this.props.fallbackTitle || 'FM Workspace gặp sự cố hiển thị'}
+              : this.props.fallbackTitle || 'Buyo gặp sự cố hiển thị'}
           </h1>
 
           <p className="text-[13.5px] text-[#86868b] dark:text-[#a1a1a6] leading-relaxed max-w-sm mb-4">

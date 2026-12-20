@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>FM Zalo Sidekick</title>
+  <title>Buyo — Zalo Sidekick</title>
   <style>
     :root {
       color-scheme: light dark;
@@ -155,13 +155,16 @@
 </head>
 <body>
   <div class="header">
-    <div>
-      <h1 class="title">FM Zalo Sidekick</h1>
-      <div id="sync-status" class="sub">Đang tải dữ liệu...</div>
+    <div class="row" style="gap: 10px;">
+      <img src="icons/icon-32.png" alt="Buyo" width="28" height="28" style="border-radius: 7px; flex-shrink: 0;" />
+      <div>
+        <h1 class="title">Buyo Zalo Sidekick</h1>
+        <div id="sync-status" class="sub">Đang tải dữ liệu...</div>
+      </div>
     </div>
     <div class="row">
-      <button id="btn-sync" class="btn" type="button" title="Đồng bộ lại từ tab FM Workspace">Đồng bộ</button>
-      <button id="btn-open-fm" class="btn btn-primary" type="button">Mở FM</button>
+      <button id="btn-sync" class="btn" type="button" title="Đồng bộ lại từ tab Buyo">Đồng bộ</button>
+      <button id="btn-open-fm" class="btn btn-primary" type="button">Mở Buyo</button>
     </div>
   </div>
 
@@ -229,7 +232,7 @@
       </div>
       <div class="row" style="justify-content:flex-end;">
         <button id="btn-cancel-pin" class="btn" type="button">Hủy</button>
-        <button class="btn btn-primary" type="submit">Lưu về FM Workspace</button>
+        <button class="btn btn-primary" type="submit">Lưu về Buyo</button>
       </div>
     </form>
 

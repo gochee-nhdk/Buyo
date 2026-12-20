@@ -1,16 +1,22 @@
 const BUILD_ID = '__BUILD_ID__';
-const CACHE_NAME = 'fm-workspace-shell-' + BUILD_ID;
+const CACHE_NAME = 'buyo-shell-' + BUILD_ID;
 const MAX_CACHE_ENTRIES = 100;
 const APP_SHELL_URLS = [
   '/',
   '/index.html',
   '/site.webmanifest',
+  '/favicon.ico',
   '/favicon.svg',
+  '/favicon-16x16.png',
+  '/favicon-32x32.png',
   '/favicon.png',
   '/apple-touch-icon.png',
   '/icon-192.png',
   '/icon-512.png',
+  '/icon-maskable-192.png',
+  '/icon-maskable-512.png',
   '/logo.png',
+  '/logo-circle.png',
   '/theme-init.js',
 ];
 const PROTECTED_SHELL_PATHS = new Set(APP_SHELL_URLS);

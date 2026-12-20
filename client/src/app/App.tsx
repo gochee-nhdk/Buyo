@@ -151,7 +151,7 @@ function ServiceWorkerUpdater() {
             onClick={(e) => e.stopPropagation()}
             className="flex items-center justify-between gap-3 text-macos-body text-fm-textPrimary"
           >
-            <span className="font-medium">Đã có bản cập nhật mới cho FM Workspace.</span>
+            <span className="font-medium">Đã có bản cập nhật mới cho Buyo.</span>
             <button
               type="button"
               onClick={() => {

@@ -9,7 +9,7 @@ export interface AppleSheetEnhancementOptions {
   hideGridLines?: boolean;
   /** Configure Landscape Fit-to-1-Page-Wide print layout. */
   landscape?: boolean;
-  /** Embed the FM Workspace app logo anchored cleanly in A1:A2. */
+  /** Embed the Buyo app logo anchored cleanly in A1:A2. */
   embedLogo?: boolean;
   /** Optional left-side print footer text. */
   footerLeft?: string;
@@ -27,7 +27,7 @@ const textEncoder = new TextEncoder();
 let cachedLogoPngPromise: Promise<Uint8Array | null> | null = null;
 
 /**
- * Fetches the crisp FM Workspace app icon (180x180 PNG) once and caches it in memory.
+ * Fetches the crisp Buyo app icon (256x256 PNG) once and caches it in memory.
  * Gracefully returns null in non-browser environments or offline uncached states.
  */
 export const fetchAppLogoPng = async (): Promise<Uint8Array | null> => {
@@ -90,7 +90,7 @@ const buildLogoDrawingXml = (drawingId: number): string => {
     `<xdr:ext cx="${sizeEmu}" cy="${sizeEmu}"/>` +
     `<xdr:pic>` +
     `<xdr:nvPicPr>` +
-    `<xdr:cNvPr id="${drawingId + 1}" name="FM Workspace Logo" descr="FM Workspace App Icon"/>` +
+    `<xdr:cNvPr id="${drawingId + 1}" name="Buyo Logo" descr="Buyo App Icon"/>` +
     `<xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr>` +
     `</xdr:nvPicPr>` +
     `<xdr:blipFill>` +
@@ -197,7 +197,7 @@ export const enhanceXlsxWithAppleOoxml = (
     xml = xml.replace(/<sheetViews>[\s\S]*?<\/sheetViews>/, newSheetViews);
 
     // 3. <pageMargins>, <pageSetup>, <headerFooter> (ECMA-376: must precede <ignoredErrors>)
-    const footerLeft = escapeXml(sheetCfg.footerLeft || 'FM Workspace • Farmers Market');
+    const footerLeft = escapeXml(sheetCfg.footerLeft || 'Buyo • Gọn việc. Trọn nhịp.');
     const printXml =
       `<pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/>` +
       `<pageSetup orientation="${sheetCfg.landscape !== false ? 'landscape' : 'portrait'}" fitToWidth="1" fitToHeight="0" paperSize="9"/>` +
@@ -250,7 +250,7 @@ export const enhanceXlsxWithAppleOoxml = (
   if (files['docProps/core.xml']) {
     let coreXml = textDecoder.decode(files['docProps/core.xml']);
     if (coreXml.includes('<dc:creator>')) {
-      coreXml = coreXml.replace(/<dc:creator>[\s\S]*?<\/dc:creator>/, '<dc:creator>FM Workspace</dc:creator>');
+      coreXml = coreXml.replace(/<dc:creator>[\s\S]*?<\/dc:creator>/, '<dc:creator>Buyo</dc:creator>');
     }
     if (options.title) {
       const safeTitle = escapeXml(options.title);
