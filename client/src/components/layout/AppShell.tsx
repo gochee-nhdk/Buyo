@@ -383,7 +383,7 @@ export const AppShell: React.FC = () => {
             aria-label="Làm mới ứng dụng và dọn bộ nhớ tạm"
           >
             <div className="w-[44px] h-[44px] rounded-[13px] overflow-hidden bg-white dark:bg-[#1c1c1e] ring-1 ring-black/[0.06] dark:ring-white/[0.12] p-1 flex items-center justify-center shadow-[0_4px_14px_rgba(91,79,233,0.16),0_1px_3px_rgba(0,0,0,0.06)] shrink-0 group-hover:scale-[1.04] group-active:scale-95 transition-transform duration-200 ease-spring">
-              <img src="/logo.png?v=5" alt="Buyo" className="w-full h-full object-contain pointer-events-none" />
+              <img src="/logo.png?v=4" alt="Buyo" className="w-full h-full object-contain pointer-events-none" />
             </div>
             {!isSidebarCollapsed && (
               <div className="min-w-0 flex-1 flex flex-col justify-center select-none font-sans antialiased">
@@ -510,7 +510,7 @@ export const AppShell: React.FC = () => {
               title="Làm mới ứng dụng & dọn bộ nhớ tạm"
               aria-label="Làm mới ứng dụng và dọn bộ nhớ tạm"
             >
-              <img src="/logo.png?v=5" alt="Buyo" className="w-full h-full object-contain pointer-events-none" />
+              <img src="/logo.png?v=4" alt="Buyo" className="w-full h-full object-contain pointer-events-none" />
             </button>
 
             <div className="flex items-center gap-2 font-sans truncate min-w-0">
@@ -667,7 +667,7 @@ export const AppShell: React.FC = () => {
                   aria-label="Làm mới ứng dụng và dọn bộ nhớ tạm"
                 >
                   <div className="w-[44px] h-[44px] rounded-[13px] overflow-hidden bg-white dark:bg-[#1c1c1e] ring-1 ring-black/[0.06] dark:ring-white/[0.12] p-1 flex items-center justify-center shadow-[0_4px_14px_rgba(91,79,233,0.16),0_1px_3px_rgba(0,0,0,0.06)] shrink-0 group-hover:scale-[1.04] active:scale-95 transition-transform duration-200 ease-spring">
-                    <img src="/logo.png?v=5" alt="Buyo" className="w-full h-full object-contain pointer-events-none" />
+                    <img src="/logo.png?v=4" alt="Buyo" className="w-full h-full object-contain pointer-events-none" />
                   </div>
                   <div className="min-w-0 flex-1 flex flex-col justify-center select-none font-sans antialiased">
                     <span className="font-semibold text-[16px] leading-[1.15] tracking-[-0.025em] text-[#1d1d1f] dark:text-[#f5f5f7] whitespace-nowrap group-hover:text-[#0066cc] dark:group-hover:text-[#2997ff] transition-colors duration-180">

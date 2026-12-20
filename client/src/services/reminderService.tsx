@@ -718,7 +718,7 @@ class ReminderService {
       try {
         const notif = new Notification(`${titlePrefix}${note.title || 'Ghi chú công việc'}`, {
           body: plainContent ? plainContent.slice(0, 140) : (isOverdue ? 'Công việc này đã quá hạn bạn đặt.' : 'Đã đến thời gian nhắc nhở công việc bạn đã đặt.'),
-          icon: '/logo.png?v=5',
+          icon: '/logo.png?v=4',
         });
         notif.onclick = () => {
           window.focus();
@@ -803,7 +803,7 @@ class ReminderService {
       try {
         const notif = new Notification(`${titlePrefix}${task.taskText}`, {
           body: `Ghi chú: "${note.title || 'Ghi chú mới'}" • ${isOverdue ? 'Đầu việc này đã quá hạn!' : 'Đã đến giờ thực hiện.'}`,
-          icon: '/logo.png?v=5',
+          icon: '/logo.png?v=4',
         });
         notif.onclick = () => {
           window.focus();
