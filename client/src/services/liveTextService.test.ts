@@ -36,12 +36,12 @@ const fakeWindow: any = {
 (globalThis as any).document = fakeDocument;
 (globalThis as any).Worker = function FakeWorker() {};
 
-// 1. Verify CACHE_KEY_VERSION bumped to v7 and cache key is content-addressed (imageId-independent for 0ms hits)
+// 1. Verify CACHE_KEY_VERSION bumped to v8 and cache key is content-addressed (imageId-independent for 0ms hits)
 const key = buildLiveTextCacheKey('img-1', 'data:image/png;base64,abc123');
 const keySameContent = buildLiveTextCacheKey('img-other-id', 'data:image/png;base64,abc123');
-assert.ok(key.startsWith('v7::'), `Expected cache key to start with "v7::", got "${key}"`);
+assert.ok(key.startsWith('v8::'), `Expected cache key to start with "v8::", got "${key}"`);
 assert.strictEqual(key, keySameContent, 'Identical image URLs must share the same content-addressed cache key');
-console.log('[PASS] 1. buildLiveTextCacheKey uses content-addressed v7 key');
+console.log('[PASS] 1. buildLiveTextCacheKey uses content-addressed v8 key');
 
 // 2. Verify getCachedLiveTextSync returns null on miss and empty URL
 assert.strictEqual(getCachedLiveTextSync('img-1', 'data:image/png;base64,abc123'), null);
@@ -267,12 +267,13 @@ console.log('✓ v6 Smart Entity extraction (Money, Bank/MST, Date, Smart Link/E
   console.log('✓ v7 Smart Entity extraction (wrapped URL/email, balanced parens, code guard, OCR phone repair, E.164 & 4-digit landline) passed!');
 }
 
-// Speed & accuracy config guardrails (minimal thinking + 1600px fast payload)
+// Speed & accuracy config guardrails (minimal thinking + 1920px FullHD payload + 16384 tokens)
 {
   const wtSrc = fs.readFileSync(path.resolve(__dirname, './writingToolsService.ts'), 'utf8');
-  assert.ok(/GEMINI_FAST_VISION_EDGE\s*=\s*1600/.test(serviceSrc), 'GEMINI_FAST_VISION_EDGE must be 1600');
+  assert.ok(/GEMINI_FAST_VISION_EDGE\s*=\s*1920/.test(serviceSrc), 'GEMINI_FAST_VISION_EDGE must be 1920');
   assert.ok(/thinkingLevel:\s*'minimal'/.test(wtSrc), 'OCR Gemini calls must use thinkingLevel: minimal for low latency');
-  console.log('✓ v7 OCR speed guardrails (1600px payload + minimal thinking) verified!');
+  assert.ok(/maxOutputTokens:\s*16384/.test(wtSrc), 'OCR Gemini calls must allow 16384 output tokens for dense screenshots');
+  console.log('✓ v8 OCR speed & coverage guardrails (1920px FullHD + minimal thinking + 16384 tokens) verified!');
 }
 
 // Pixel-accurate local ink-contrast snapping & per-word gap segmentation

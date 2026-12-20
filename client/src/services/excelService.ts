@@ -286,8 +286,8 @@ export const calculateAutoFitCols = (
 
   return keys.map((key, colIdx) => {
     const rule = rules[key] || {};
-    // Column A needs >= 10 chars (~76px) so the 44x44px embedded app logo has balanced padding
-    const minW = Math.max(colIdx === 0 ? 10 : 12, rule.min ?? 12);
+    // Column A needs >= 12 chars (~90px) so the prominent 62x62px embedded app logo has balanced padding
+    const minW = Math.max(colIdx === 0 ? 12 : 12, rule.min ?? 12);
     const maxW = rule.max ?? 68;
 
     let maxLineLen = key.length;
@@ -430,10 +430,10 @@ export const buildAppleWorksheet = (config: AppleSheetBuildConfig): XLSX.WorkShe
   // 4. Freeze Panes hint (also enforced cleanly in OOXML by enhanceXlsxWithAppleOoxml)
   ws['!views'] = [{ state: 'frozen', ySplit: APPLE_HEADER_ROW_INDEX + 1 }];
 
-  // 5. Dynamic Row Heights (prevents any URL or note clipping)
+  // 5. Dynamic Row Heights (prevents any URL or note clipping; 54pt Rows 1-2 frames the 62x62px logo)
   const rowHeights: XLSX.RowInfo[] = [
-    { hpt: 26 }, // Row 1: App Name & Badge
-    { hpt: 19 }, // Row 2: Subtitle & Timestamp
+    { hpt: 32 }, // Row 1: App Name & Badge
+    { hpt: 22 }, // Row 2: Subtitle & Timestamp
     { hpt: 10 }, // Row 3: Apple breathing-room spacer
     { hpt: 30 }, // Row 4: Table Header
   ];
@@ -486,7 +486,7 @@ export const buildAppleWorksheet = (config: AppleSheetBuildConfig): XLSX.WorkShe
           alignment: {
             vertical: 'center',
             horizontal: isRight ? 'right' : 'left',
-            indent: wideFirstCol && C === 0 ? 8 : 0,
+            indent: wideFirstCol && C === 0 ? 11 : 0,
           },
         };
         continue;
@@ -505,7 +505,7 @@ export const buildAppleWorksheet = (config: AppleSheetBuildConfig): XLSX.WorkShe
           alignment: {
             vertical: 'center',
             horizontal: isRight ? 'right' : 'left',
-            indent: wideFirstCol && C === 0 ? 8 : 0,
+            indent: wideFirstCol && C === 0 ? 11 : 0,
           },
           border: bannerBottomBorder,
         };
@@ -1723,7 +1723,7 @@ class ExcelService {
     });
     XLSX.utils.book_append_sheet(wb, wsTodos, 'VIỆC CẦN LÀM');
 
-    const fileName = `FM_WORKSPACE_BACKUP_${new Date().toISOString().slice(0, 10)}.xlsx`;
+    const fileName = `Buyo_Backup_${new Date().toISOString().slice(0, 10)}.xlsx`;
     const bytes = await buildAppleWorkbookBytes(
       wb,
       [

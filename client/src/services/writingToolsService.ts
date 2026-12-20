@@ -2273,10 +2273,10 @@ export const extractLiveTextBlocksWithGeminiFailover = async (
 
   const isAlreadyCompact =
     (imageDataUrl.startsWith('data:image/jpeg') || imageDataUrl.startsWith('data:image/webp')) &&
-    imageDataUrl.length <= 900_000;
+    imageDataUrl.length <= 1_400_000;
   const preparedImageDataUrl = isAlreadyCompact
     ? imageDataUrl
-    : await prepareOcrImageDataUrl(imageDataUrl, 1600, 1.2 * 1024 * 1024);
+    : await prepareOcrImageDataUrl(imageDataUrl, 1920, 1.6 * 1024 * 1024);
   if (signal?.aborted) return null;
 
   const dataUrlMatch = preparedImageDataUrl.match(/^data:(image\/[a-zA-Z0-9+.-]+);base64,(.+)$/s);
@@ -2285,22 +2285,23 @@ export const extractLiveTextBlocksWithGeminiFailover = async (
   const base64Data = dataUrlMatch[2];
 
   const bboxPrompt =
-    'High-precision exhaustive multilingual OCR (Vietnamese, English, CJK, mixed). Extract EVERY visible text line, table cell, header, URL bar, link, email, phone/hotline, bank/tax ID, amount, date, store code, badge, button, and caption in top-to-bottom, left-to-right order.\n' +
-    'Return ONLY JSON array: [{"text":"exact text","box_2d":[ymin,xmin,ymax,xmax]}]\n' +
+    'Exhaustive full-frame multilingual OCR (Vietnamese, English, CJK, mixed). Scan EVERY region of the image systematically from top-left to bottom-right — NEVER stop early or skip small, low-contrast, or dark-background text.\n' +
+    'Capture 100% of visible text: window titles, browser URL/address bars, bookmark bars, tabs, sidebars, search inputs, white text on colored/blue buttons, badges, table headers & every cell, emails, links, phone/hotline numbers, addresses, store codes, timestamps, status bars, and captions.\n' +
+    'Return ONLY a compact JSON array: [{"t":"exact text","b":[ymin,xmin,ymax,xmax]}]\n' +
     'Rules:\n' +
-    '- "text": 100% exact verbatim characters and Vietnamese diacritics. Preserve URLs, bare domains, emails (no spaces around @ or dots), and phone numbers with exact digits (never confuse 0/O or 1/l/I). Never summarize, translate, or omit small text. Skip masked password dots (••••).\n' +
-    '- "box_2d": tight non-overlapping integer [ymin,xmin,ymax,xmax] normalized 0..1000 enclosing the full text span including Vietnamese marks and trailing chars.\n' +
-    '- Keep continuous text on the same visual line in ONE single box (never split around bullets "•", "·", hyphens, or inside a sentence). Only split horizontally across distinct table columns, badges, or separate buttons. Return [] if no text.';
+    '- "t": 100% verbatim characters and Vietnamese diacritics. Preserve URLs, bare domains, emails (no spaces around @ or dots), and exact digits (never confuse 0/O or 1/l/I). Never summarize, translate, or omit small UI text. Skip masked password dots (••••).\n' +
+    '- "b": tight integer [ymin,xmin,ymax,xmax] normalized 0..1000 enclosing the full text span including Vietnamese marks and trailing chars.\n' +
+    '- Keep continuous text on the same visual line in ONE box. Only split horizontally across distinct table columns, badges, tabs, or separate buttons. Return [] if no text.';
 
   const liveTextResponseSchema = {
     type: 'ARRAY',
     items: {
       type: 'OBJECT',
       properties: {
-        text: { type: 'STRING' },
-        box_2d: { type: 'ARRAY', items: { type: 'INTEGER' } },
+        t: { type: 'STRING' },
+        b: { type: 'ARRAY', items: { type: 'INTEGER' } },
       },
-      required: ['text', 'box_2d'],
+      required: ['t', 'b'],
     },
   };
 
@@ -2319,7 +2320,7 @@ export const extractLiveTextBlocksWithGeminiFailover = async (
             const reqController = new AbortController();
             const onOuterAbort = () => reqController.abort();
             signal?.addEventListener('abort', onOuterAbort, { once: true });
-            const reqTimer = setTimeout(() => reqController.abort(), 10000);
+            const reqTimer = setTimeout(() => reqController.abort(), 18000);
             let res: Response;
             try {
               res = await fetch(url, {
@@ -2344,7 +2345,7 @@ export const extractLiveTextBlocksWithGeminiFailover = async (
                   ],
                   generationConfig: buildGeminiGenerationConfig(model, {
                     temperature: 0.0,
-                    maxOutputTokens: 8192,
+                    maxOutputTokens: 16384,
                     responseMimeType: 'application/json',
                     responseSchema: liveTextResponseSchema,
                     thinkingLevel: 'minimal',

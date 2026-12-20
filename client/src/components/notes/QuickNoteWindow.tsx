@@ -969,6 +969,13 @@ export const QuickNoteWindow: React.FC = () => {
           images: nextImages,
         });
 
+        if (newAttachments.length > 0) {
+          prefetchImagesLiveText(
+            newAttachments.map((a) => ({ id: a.id, url: a.url })),
+            { immediate: true }
+          );
+        }
+
         playAppleChime();
         toast.success(`Đã đính kèm ${files.length} tệp tin vào văn bản ghi chú!`, { id: 'note-file-process' });
       } else {
@@ -1026,6 +1033,11 @@ export const QuickNoteWindow: React.FC = () => {
         content: updatedHtml,
         images: nextImages,
       });
+
+      prefetchImagesLiveText(
+        [{ id: newAttachment.id, url: newAttachment.url }],
+        { immediate: true }
+      );
 
       playAppleChime();
       toast.success('✂️ Đã chèn ảnh chụp màn hình vào văn bản ghi chú!', { id: 'note-crop-save' });

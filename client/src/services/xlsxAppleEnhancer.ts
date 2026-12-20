@@ -75,10 +75,10 @@ const escapeXml = (str: string): string =>
  * using oneCellAnchor (so aspect ratio never distorts regardless of column width or DPI).
  */
 const buildLogoDrawingXml = (drawingId: number): string => {
-  // 44px x 44px = 419100 x 419100 EMU; centered inside ~72px Col A and 44pt Rows 1-2
-  const colOff = 133350;
-  const rowOff = 69850;
-  const sizeEmu = 419100;
+  // 62px x 62px = 590550 x 590550 EMU; prominent & centered inside ~90px Col A and 54pt (~72px) Rows 1-2
+  const colOff = 114300;
+  const rowOff = 47625;
+  const sizeEmu = 590550;
 
   return (
     `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +

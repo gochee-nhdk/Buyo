@@ -62,7 +62,7 @@ const IDB_NAME = 'fm_live_text_cache';
 const IDB_VERSION = 1;
 const IDB_STORE = 'entries';
 const IDB_LRU_LIMIT = 200;
-const CACHE_KEY_VERSION = 'v7';
+const CACHE_KEY_VERSION = 'v8';
 const MAX_IMAGE_EDGE = 1800;
 const FAST_SCAN_EDGE = 1800;
 const MIN_UPSCALE_TRIGGER_EDGE = 720;
@@ -566,14 +566,14 @@ function loadImageElement(imageUrl: string, signal?: AbortSignal): Promise<HTMLI
   });
 }
 
-function detectDarkBackground(img: HTMLImageElement): boolean {
+function analyzeBackgroundPolarity(img: HTMLImageElement): { isDarkBg: boolean; isMixedPolarity: boolean } {
   try {
     const sampleSize = 32;
     const sc = document.createElement('canvas');
     sc.width = sampleSize;
     sc.height = sampleSize;
     const sctx = sc.getContext('2d', { willReadFrequently: true });
-    if (!sctx) return false;
+    if (!sctx) return { isDarkBg: false, isMixedPolarity: false };
     sctx.fillStyle = '#ffffff';
     sctx.fillRect(0, 0, sampleSize, sampleSize);
     sctx.drawImage(img, 0, 0, sampleSize, sampleSize);
@@ -584,19 +584,21 @@ function detectDarkBackground(img: HTMLImageElement): boolean {
     for (let i = 0; i < data.length; i += 4) {
       const lum = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
       sumLum += lum;
-      if (lum < 96) darkPixels += 1;
+      if (lum < 105) darkPixels += 1;
     }
-    // Only invert genuinely dark-theme screenshots so mixed light/dark layouts are not destroyed
-    return sumLum / pixels < 95 && darkPixels / pixels > 0.72;
+    const darkRatio = darkPixels / pixels;
+    const isDarkBg = sumLum / pixels < 95 && darkRatio > 0.72;
+    const isMixedPolarity = !isDarkBg && darkRatio >= 0.12 && darkRatio <= 0.78;
+    return { isDarkBg, isMixedPolarity };
   } catch {
-    return false;
+    return { isDarkBg: false, isMixedPolarity: false };
   }
 }
 
 async function preprocessImageToCanvas(
   imageUrl: string,
   signal?: AbortSignal
-): Promise<{ canvas: HTMLCanvasElement; width: number; height: number; pad: number }> {
+): Promise<{ canvas: HTMLCanvasElement; invertedCanvas: HTMLCanvasElement | null; width: number; height: number; pad: number }> {
   let img: HTMLImageElement;
   let tempObjectUrl: string | null = null;
 
@@ -637,35 +639,37 @@ async function preprocessImageToCanvas(
     const width = Math.max(1, Math.round(naturalWidth * scale));
     const height = Math.max(1, Math.round(naturalHeight * scale));
     const pad = OCR_EDGE_PAD;
-    const isDarkBg = detectDarkBackground(img);
+    const { isDarkBg, isMixedPolarity } = analyzeBackgroundPolarity(img);
 
-    const canvas = document.createElement('canvas');
-    canvas.width = width + pad * 2;
-    canvas.height = height + pad * 2;
+    const renderFilteredCanvas = (invert: boolean): HTMLCanvasElement => {
+      const c = document.createElement('canvas');
+      c.width = width + pad * 2;
+      c.height = height + pad * 2;
+      const cx = c.getContext('2d', { willReadFrequently: false });
+      if (!cx) {
+        throw new Error('Không thể khởi tạo canvas xử lý ảnh.');
+      }
+      cx.fillStyle = '#ffffff';
+      cx.fillRect(0, 0, c.width, c.height);
+      cx.imageSmoothingEnabled = true;
+      cx.imageSmoothingQuality = 'high';
+      if ('filter' in cx) {
+        cx.filter = invert
+          ? 'grayscale(100%) invert(100%) contrast(132%) brightness(105%)'
+          : 'grayscale(100%) contrast(120%)';
+      }
+      cx.drawImage(img, pad, pad, width, height);
+      if ('filter' in cx) {
+        cx.filter = 'none';
+      }
+      return c;
+    };
 
-    const ctx = canvas.getContext('2d', { willReadFrequently: false });
-    if (!ctx) {
-      throw new Error('Không thể khởi tạo canvas xử lý ảnh.');
-    }
+    const canvas = renderFilteredCanvas(isDarkBg);
+    // Mixed light+dark screenshots (e.g. light app + dark browser bar/blue buttons) also prepare an inverted pass
+    const invertedCanvas = isMixedPolarity ? renderFilteredCanvas(true) : null;
 
-    // Solid white matte + 16px quiet border prevents Tesseract from clipping edge-aligned text
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = 'high';
-
-    // Grayscale + contrast sharpening strips colored UI chrome noise; auto-invert dark-mode screenshots so LSTM sees crisp dark-on-light text
-    if ('filter' in ctx) {
-      ctx.filter = isDarkBg
-        ? 'grayscale(100%) invert(100%) contrast(132%) brightness(105%)'
-        : 'grayscale(100%) contrast(120%)';
-    }
-    ctx.drawImage(img, pad, pad, width, height);
-    if ('filter' in ctx) {
-      ctx.filter = 'none';
-    }
-
-    return { canvas, width, height, pad };
+    return { canvas, invertedCanvas, width, height, pad };
   } finally {
     if (tempObjectUrl) {
       URL.revokeObjectURL(tempObjectUrl);
@@ -1148,7 +1152,7 @@ async function tryNativeTextDetector(
 }
 
 
-const GEMINI_FAST_VISION_EDGE = 1600;
+const GEMINI_FAST_VISION_EDGE = 1920;
 
 interface ImagePixelBuffer {
   data: Uint8ClampedArray;
@@ -1469,7 +1473,7 @@ async function loadImageForVisionAndPixels(
   if (signal?.aborted) return { dataUrl: null, pixels: null };
   const canFastPassDataUrl =
     (imageUrl.startsWith('data:image/webp') || imageUrl.startsWith('data:image/jpeg')) &&
-    imageUrl.length <= 900_000;
+    imageUrl.length <= 1_400_000;
 
   try {
     const img = await new Promise<HTMLImageElement>((resolve, reject) => {
@@ -1509,8 +1513,8 @@ async function loadImageForVisionAndPixels(
     const dataUrl = canFastPassDataUrl
       ? imageUrl
       : (() => {
-          const webp = c.toDataURL('image/webp', 0.88);
-          return webp.startsWith('data:image/webp') ? webp : c.toDataURL('image/jpeg', 0.9);
+          const webp = c.toDataURL('image/webp', 0.9);
+          return webp.startsWith('data:image/webp') ? webp : c.toDataURL('image/jpeg', 0.92);
         })();
     return { dataUrl, pixels };
   } catch {
@@ -1640,8 +1644,8 @@ async function executeOcrPipeline(
     }
   }
 
-  // 1. Preprocess image on detached canvas (downscaled <= 1600px, 16px quiet border, adaptive contrast)
-  const { canvas, width, height, pad } = await preprocessImageToCanvas(imageUrl, signal);
+  // 1. Preprocess image on detached canvas (downscaled <= 1800px, 16px quiet border, adaptive contrast + dual-polarity for mixed UI)
+  const { canvas, invertedCanvas, width, height, pad } = await preprocessImageToCanvas(imageUrl, signal);
   if (signal?.aborted) throw createAbortError();
 
   // 1.5 Ultra-fast OS-native TextDetector API path (40-90ms on Chrome/Edge when enabled)
@@ -1654,9 +1658,10 @@ async function executeOcrPipeline(
 
   // Encode compact high-quality WebP blob off main thread for fast worker transfer & Leptonica decode
   const ocrInput = await canvasToFastBlob(canvas);
+  const invertedInput = invertedCanvas ? await canvasToFastBlob(invertedCanvas) : null;
   if (signal?.aborted) throw createAbortError();
 
-  // 2. Run queued Tesseract.js recognition with block/line/word bounding boxes
+  // 2. Run queued Tesseract.js recognition with block/line/word bounding boxes (plus inverted pass for dark UI bars)
   let tesseractResult: LiveTextResult | null = null;
   let tesseractError: unknown = null;
 
@@ -1665,60 +1670,85 @@ async function executeOcrPipeline(
       const worker = await getOrCreateWorker();
       if (signal?.aborted) throw createAbortError();
 
+      const normWidth = width || Math.max(1, canvas.width - pad * 2);
+      const normHeight = height || Math.max(1, canvas.height - pad * 2);
+
+      const extractTesseractLines = (blocks: Array<{ paragraphs?: Array<{ lines?: Array<{ confidence?: number; words?: Array<{ text?: string; confidence?: number; bbox?: { x0: number; y0: number; x1: number; y1: number } }> }> }> }>): LiveTextLine[] => {
+        const extracted: LiveTextLine[] = [];
+        for (const block of blocks) {
+          for (const paragraph of block.paragraphs ?? []) {
+            for (const line of paragraph.lines ?? []) {
+              const validWords: LiveTextWord[] = [];
+              for (const word of line.words ?? []) {
+                const wordText = (word.text || '').trim();
+                const rawWb = word.bbox;
+                if (!rawWb) continue;
+                const wb = {
+                  x0: Math.max(0, rawWb.x0 - pad),
+                  y0: Math.max(0, rawWb.y0 - pad),
+                  x1: Math.min(normWidth, rawWb.x1 - pad),
+                  y1: Math.min(normHeight, rawWb.y1 - pad),
+                };
+                if (!isValidOcrWord(wordText, wb, word.confidence, normWidth, normHeight)) {
+                  continue;
+                }
+                validWords.push({
+                  text: wordText,
+                  bbox: {
+                    x0: clamp01(wb.x0 / normWidth),
+                    y0: clamp01(wb.y0 / normHeight),
+                    x1: clamp01(wb.x1 / normWidth),
+                    y1: clamp01(wb.y1 / normHeight),
+                  },
+                  confidence: word.confidence,
+                });
+              }
+              if (validWords.length === 0) continue;
+              const segments = splitWordsIntoLineSegments(validWords);
+              for (const segment of segments) {
+                const validated = buildValidatedLineSegment(segment, line.confidence);
+                if (validated) extracted.push(validated);
+              }
+            }
+          }
+        }
+        return extracted;
+      };
+
       const { data } = await withTimeout(
         worker.recognize(ocrInput, {}, { text: true, blocks: true }),
         RECOGNIZE_TIMEOUT_MS,
         'Nhận diện văn bản trên ảnh quá thời gian.',
         signal
       );
+      const lines = extractTesseractLines(data.blocks ?? []);
 
-      // Normalize strictly against unpadded image dimensions (subtracting OCR_EDGE_PAD border)
-      const normWidth = width || Math.max(1, canvas.width - pad * 2);
-      const normHeight = height || Math.max(1, canvas.height - pad * 2);
-
-      const lines: LiveTextLine[] = [];
-      const blocks = data.blocks ?? [];
-
-      for (const block of blocks) {
-        for (const paragraph of block.paragraphs ?? []) {
-          for (const line of paragraph.lines ?? []) {
-            const validWords: LiveTextWord[] = [];
-            for (const word of line.words ?? []) {
-              const wordText = (word.text || '').trim();
-              const rawWb = word.bbox;
-              if (!rawWb) continue;
-              const wb = {
-                x0: Math.max(0, rawWb.x0 - pad),
-                y0: Math.max(0, rawWb.y0 - pad),
-                x1: Math.min(normWidth, rawWb.x1 - pad),
-                y1: Math.min(normHeight, rawWb.y1 - pad),
-              };
-              if (!isValidOcrWord(wordText, wb, word.confidence, normWidth, normHeight)) {
-                continue;
-              }
-              validWords.push({
-                text: wordText,
-                bbox: {
-                  x0: clamp01(wb.x0 / normWidth),
-                  y0: clamp01(wb.y0 / normHeight),
-                  x1: clamp01(wb.x1 / normWidth),
-                  y1: clamp01(wb.y1 / normHeight),
-                },
-                confidence: word.confidence,
-              });
-            }
-
-            if (validWords.length === 0) continue;
-
-            // Split horizontally across table columns, photos, or wide blank margins
-            const segments = splitWordsIntoLineSegments(validWords);
-            for (const segment of segments) {
-              const validated = buildValidatedLineSegment(segment, line.confidence);
-              if (validated) {
-                lines.push(validated);
-              }
+      // Dual-polarity pass for mixed light+dark screenshots (captures dark browser bars, blue buttons & dark previews)
+      if (invertedInput && !signal?.aborted) {
+        try {
+          const { data: invData } = await withTimeout(
+            worker.recognize(invertedInput, {}, { text: true, blocks: true }),
+            RECOGNIZE_TIMEOUT_MS,
+            'Nhận diện văn bản vùng tối quá thời gian.',
+            signal
+          );
+          const invLines = extractTesseractLines(invData.blocks ?? []);
+          for (const cand of invLines) {
+            const cArea = Math.max(1e-6, (cand.bbox.x1 - cand.bbox.x0) * (cand.bbox.y1 - cand.bbox.y0));
+            const overlapsExisting = lines.some((existing) => {
+              const ix = Math.max(0, Math.min(cand.bbox.x1, existing.bbox.x1) - Math.max(cand.bbox.x0, existing.bbox.x0));
+              const iy = Math.max(0, Math.min(cand.bbox.y1, existing.bbox.y1) - Math.max(cand.bbox.y0, existing.bbox.y0));
+              const inter = ix * iy;
+              if (inter <= 0) return false;
+              const eArea = Math.max(1e-6, (existing.bbox.x1 - existing.bbox.x0) * (existing.bbox.y1 - existing.bbox.y0));
+              return inter / Math.min(cArea, eArea) >= 0.35;
+            });
+            if (!overlapsExisting) {
+              lines.push(cand);
             }
           }
+        } catch {
+          // Keep primary pass lines untouched if secondary pass fails
         }
       }
 
