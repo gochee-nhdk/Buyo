@@ -49,17 +49,38 @@ export interface TextEffects {
   blurRadius?: number;
 }
 
+export interface TextRunStyle {
+  color?: string;
+  fontFamily?: string;
+  fontSize?: number;
+  isBold?: boolean;
+  isItalic?: boolean;
+  isUnderline?: boolean;
+  isStrikethrough?: boolean;
+}
+
+export interface TextRun {
+  text: string;
+  style?: TextRunStyle;
+}
+
+export type TextCaseMode = 'none' | 'uppercase' | 'capitalize';
+
 export interface TextAnnotation extends BaseAnnotation {
   type: 'text';
   x: number;
   y: number;
   width?: number;
   text: string;
+  runs?: TextRun[];
   fontSize: number;
   fontFamily: string;
   textAlign?: 'left' | 'center' | 'right';
   isBold?: boolean;
   isItalic?: boolean;
+  isUnderline?: boolean;
+  isStrikethrough?: boolean;
+  textTransform?: TextCaseMode;
   effects?: TextEffects;
 }
 

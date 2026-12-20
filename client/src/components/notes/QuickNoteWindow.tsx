@@ -45,6 +45,7 @@ import {
   SFArrowDownRightAndArrowUpLeft,
   SFScissors,
   AppleNotesBadge,
+  ZaloLogo,
   SFTextBelowPhoto,
 } from '@/components/ui/AppleIcon';
 import { useNoteStore } from '@/stores/note-store';
@@ -7736,10 +7737,11 @@ export const QuickNoteWindow: React.FC = () => {
                                         );
                                       }
                                     }}
-                                    className="h-full px-2 border-l border-white/[0.10] text-[11.5px] font-semibold text-[#64D2FF] hover:bg-white/[0.1] active:scale-95 transition-[transform,background-color] duration-150 ease-spring cursor-pointer"
+                                    className="h-full px-2 border-l border-white/[0.10] inline-flex items-center justify-center hover:bg-[#0068FF]/20 active:scale-90 transition-[transform,background-color] duration-150 ease-spring cursor-pointer"
                                     title={`Mở Zalo ${chip.label}`}
+                                    aria-label={`Mở Zalo ${chip.label}`}
                                   >
-                                    Zalo
+                                    <ZaloLogo size={18} className="rounded-[4.5px] shadow-[0_1px_4px_rgba(0,104,255,0.45)]" />
                                   </button>
                                 )}
                                 <button
@@ -7833,11 +7835,11 @@ export const QuickNoteWindow: React.FC = () => {
                 );
               })()}
 
-              {/* Bottom Floating Pill - Zoom Controls, Counter & Live Text Hint */}
+              {/* Bottom Floating Pill - Apple Liquid Glass Zoom Controls, Counter & Live Text Hint */}
               <footer
                 onClick={(e) => e.stopPropagation()}
                 className={cn(
-                  "flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-[#14141a]/82 backdrop-blur-md border border-white/14 shadow-[0_14px_40px_rgba(0,0,0,0.52),inset_0_1px_0_rgba(255,255,255,0.14)] text-white text-[12px] shrink-0 z-20 transition-[transform,opacity] duration-200 ease-spring",
+                  "flex items-center gap-1 h-[38px] px-1.5 rounded-full bg-[#16161b]/86 backdrop-blur-xl border border-white/15 shadow-[0_14px_40px_rgba(0,0,0,0.52),inset_0_1px_0.5px_rgba(255,255,255,0.18)] text-white font-sans antialiased shrink-0 z-20 transition-[transform,opacity] duration-200 ease-spring",
                   lightboxPresence.isExiting
                     ? "translate-y-4 opacity-0 scale-95 pointer-events-none"
                     : "translate-y-0 opacity-100 scale-100"
@@ -7846,16 +7848,22 @@ export const QuickNoteWindow: React.FC = () => {
                 <button
                   type="button"
                   onClick={handleZoomOutLightbox}
-                  className="w-7 h-7 rounded-full hover:bg-white/18 active:scale-90 text-white/85 hover:text-white flex items-center justify-center transition-[transform,background-color,color] duration-180 ease-spring touch-manipulation cursor-pointer text-sm font-bold"
+                  aria-label="Thu nhỏ"
+                  className="w-7 h-7 rounded-full hover:bg-white/14 active:scale-90 text-white/80 hover:text-white flex items-center justify-center transition-[transform,background-color,color] duration-180 ease-spring touch-manipulation cursor-pointer"
                   title="Thu nhỏ (-)"
                 >
-                  -
+                  <SFMinus size={11.5} />
                 </button>
 
                 <button
                   type="button"
                   onClick={handleResetLightboxZoom}
-                  className="px-2.5 py-0.5 rounded-full hover:bg-white/18 active:scale-95 text-white/85 hover:text-white transition-[transform,background-color,color] duration-180 ease-spring touch-manipulation cursor-pointer font-mono text-[11px]"
+                  className={cn(
+                    "min-w-[46px] h-7 px-2 rounded-full active:scale-95 transition-[transform,background-color,color] duration-180 ease-spring touch-manipulation cursor-pointer font-sans text-[12px] font-semibold tabular-nums tracking-[-0.01em]",
+                    lightboxZoom !== 1
+                      ? "text-[#5AC8FA] bg-[#0A84FF]/16 hover:bg-[#0A84FF]/26"
+                      : "text-white/92 hover:bg-white/14"
+                  )}
                   title="Tỉ lệ ban đầu 100% (Phím 0 hoặc nhấp đúp)"
                 >
                   {Math.round(lightboxZoom * 100)}%
@@ -7865,17 +7873,17 @@ export const QuickNoteWindow: React.FC = () => {
                   type="button"
                   onClick={handleZoomInLightbox}
                   aria-label="Phóng to"
-                  className="w-7 h-7 rounded-full hover:bg-white/18 active:scale-90 text-white/85 hover:text-white flex items-center justify-center transition-[transform,background-color,color] duration-180 ease-spring touch-manipulation cursor-pointer text-sm font-bold"
+                  className="w-7 h-7 rounded-full hover:bg-white/14 active:scale-90 text-white/80 hover:text-white flex items-center justify-center transition-[transform,background-color,color] duration-180 ease-spring touch-manipulation cursor-pointer"
                   title="Phóng to (+)"
                 >
-                  +
+                  <SFPlus size={11.5} />
                 </button>
 
                 {liveTextInteractive && liveTextHasText && (
                   <>
-                    <span className="hidden md:inline-block w-[1px] h-3.5 bg-white/16" />
-                    <span className="hidden md:inline-flex items-center gap-1.5 text-[11px] text-white/70 pr-1 select-none">
-                      <span className="w-1.5 h-1.5 rounded-full bg-[#30D158]" />
+                    <span className="hidden md:inline-block w-px h-4 bg-white/15 mx-1.5" />
+                    <span className="hidden md:inline-flex items-center gap-1.5 font-sans text-[12px] font-medium tracking-[-0.01em] text-white/80 pr-2.5 select-none">
+                      <span className="w-1.5 h-1.5 rounded-full bg-[#30D158] shadow-[0_0_6px_rgba(48,209,88,0.65)] shrink-0" />
                       Kéo chọn chữ · Nhấp đúp để chép dòng
                     </span>
                   </>
@@ -7883,8 +7891,8 @@ export const QuickNoteWindow: React.FC = () => {
 
                 {noteImages.length > 1 && (
                   <>
-                    <span className="w-[1px] h-3.5 bg-white/20" />
-                    <span className="font-mono text-white/70 text-[11px]">
+                    <span className="w-px h-4 bg-white/15 mx-1" />
+                    <span className="font-sans text-[12px] font-medium tabular-nums tracking-[-0.01em] text-white/75 pr-2 select-none">
                       {currentImageIndex + 1} / {noteImages.length}
                     </span>
                   </>

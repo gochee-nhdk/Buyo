@@ -9,6 +9,7 @@ import {
   SFPlus,
   SFSquareOnSquare,
   SFXmark,
+  ZaloLogo,
 } from '@/components/ui/AppleIcon';
 import {
   SFArrowUpRight,
@@ -440,10 +441,11 @@ export const OcrSideInspector: React.FC<OcrSideInspectorProps> = React.memo(
                                       );
                                     }
                                   }}
-                                  className="h-7 px-2.5 rounded-full bg-[#0A84FF]/20 hover:bg-[#0A84FF]/34 border border-[#0A84FF]/30 text-[#8AC4FF] text-[11px] font-semibold inline-flex items-center active:scale-95 transition-[transform,opacity,background-color,border-color,color,box-shadow] duration-180 ease-spring cursor-pointer"
+                                  className="w-7 h-7 rounded-full bg-[#0068FF]/18 hover:bg-[#0068FF]/32 border border-[#0068FF]/35 inline-flex items-center justify-center active:scale-90 transition-[transform,opacity,background-color,border-color,color,box-shadow] duration-180 ease-spring cursor-pointer"
                                   title={`Mở Zalo ${chip.label}`}
+                                  aria-label={`Mở Zalo ${chip.label}`}
                                 >
-                                  Zalo
+                                  <ZaloLogo size={16} className="rounded-[4px]" />
                                 </button>
                               )}
                               <a

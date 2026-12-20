@@ -4,7 +4,11 @@ import type {
   Point,
   ShapeAnnotation,
   TextAnnotation,
+  TextCaseMode,
+  TextRun,
+  TextRunStyle,
 } from './types';
+import { applyTextCase } from './richTextHelpers';
 
 export function hexToRgba(hex: string, alpha: number): string {
   const cleanHex = hex.replace('#', '');
@@ -160,35 +164,244 @@ export function wrapTextLines(
   return wrapped;
 }
 
+export interface ResolvedRunSegment {
+  text: string;
+  width: number;
+  color: string;
+  fontSize: number;
+  fontFamily: string;
+  isBold: boolean;
+  isItalic: boolean;
+  isUnderline: boolean;
+  isStrikethrough: boolean;
+}
+
+export interface RichLayoutLine {
+  segments: ResolvedRunSegment[];
+  width: number;
+  lineHeight: number;
+}
+
+function resolveRunStyle(
+  base: TextAnnotation,
+  override?: TextRunStyle
+): Omit<ResolvedRunSegment, 'text' | 'width'> {
+  return {
+    color: override?.color || base.color,
+    fontSize: override?.fontSize || base.fontSize || 24,
+    fontFamily: override?.fontFamily || base.fontFamily || DEFAULT_FONT_FAMILY,
+    isBold: override?.isBold ?? Boolean(base.isBold),
+    isItalic: override?.isItalic ?? Boolean(base.isItalic),
+    isUnderline: override?.isUnderline ?? Boolean(base.isUnderline),
+    isStrikethrough: override?.isStrikethrough ?? Boolean(base.isStrikethrough),
+  };
+}
+
+function layoutRichTextLines(
+  ctx: CanvasRenderingContext2D,
+  t: TextAnnotation,
+  maxWidth?: number
+): RichLayoutLine[] {
+  const baseFontSize = t.fontSize || 24;
+  const baseLineHeight = baseFontSize * 1.25;
+  const sourceRuns: TextRun[] =
+    t.runs && t.runs.length > 0
+      ? t.runs.map((r) => ({
+          text: applyTextCase(r.text, t.textTransform),
+          style: r.style,
+        }))
+      : [{ text: applyTextCase(t.text, t.textTransform) }];
+
+  const paragraphs: Array<Array<{ text: string; style?: TextRunStyle }>> = [[]];
+  for (const run of sourceRuns) {
+    const parts = run.text.split('\n');
+    parts.forEach((part, idx) => {
+      if (idx > 0) paragraphs.push([]);
+      if (part.length > 0) {
+        paragraphs[paragraphs.length - 1].push({ text: part, style: run.style });
+      }
+    });
+  }
+
+  const lines: RichLayoutLine[] = [];
+
+  const finalizeLine = (segs: ResolvedRunSegment[]) => {
+    const trimmed = [...segs];
+    while (trimmed.length > 0 && /^\s+$/.test(trimmed[trimmed.length - 1].text)) {
+      trimmed.pop();
+    }
+    if (trimmed.length > 0) {
+      const last = trimmed[trimmed.length - 1];
+      const rtrimmed = last.text.replace(/\s+$/, '');
+      if (rtrimmed !== last.text) {
+        ctx.font = buildTextFont(last);
+        trimmed[trimmed.length - 1] = {
+          ...last,
+          text: rtrimmed,
+          width: ctx.measureText(rtrimmed).width,
+        };
+      }
+    }
+    let width = 0;
+    let maxFont = baseFontSize;
+    for (const s of trimmed) {
+      width += s.width;
+      if (s.fontSize > maxFont) maxFont = s.fontSize;
+    }
+    lines.push({
+      segments: trimmed,
+      width,
+      lineHeight: maxFont * 1.25,
+    });
+  };
+
+  for (const para of paragraphs) {
+    if (para.length === 0) {
+      lines.push({ segments: [], width: 0, lineHeight: baseLineHeight });
+      continue;
+    }
+
+    if (maxWidth == null || maxWidth <= 0) {
+      const segs: ResolvedRunSegment[] = [];
+      let totalW = 0;
+      let maxFont = baseFontSize;
+      for (const r of para) {
+        const resolved = resolveRunStyle(t, r.style);
+        ctx.font = buildTextFont(resolved);
+        const w = ctx.measureText(r.text).width;
+        segs.push({ text: r.text, width: w, ...resolved });
+        totalW += w;
+        if (resolved.fontSize > maxFont) maxFont = resolved.fontSize;
+      }
+      lines.push({ segments: segs, width: totalW, lineHeight: maxFont * 1.25 });
+      continue;
+    }
+
+    let currentSegs: ResolvedRunSegment[] = [];
+    let currentWidth = 0;
+
+    const pushSeg = (
+      txt: string,
+      resolved: Omit<ResolvedRunSegment, 'text' | 'width'>,
+      w: number
+    ) => {
+      const prev = currentSegs[currentSegs.length - 1];
+      if (
+        prev &&
+        prev.color === resolved.color &&
+        prev.fontSize === resolved.fontSize &&
+        prev.fontFamily === resolved.fontFamily &&
+        prev.isBold === resolved.isBold &&
+        prev.isItalic === resolved.isItalic &&
+        prev.isUnderline === resolved.isUnderline &&
+        prev.isStrikethrough === resolved.isStrikethrough
+      ) {
+        prev.text += txt;
+        prev.width += w;
+      } else {
+        currentSegs.push({ text: txt, width: w, ...resolved });
+      }
+      currentWidth += w;
+    };
+
+    const flushLine = () => {
+      finalizeLine(currentSegs);
+      currentSegs = [];
+      currentWidth = 0;
+    };
+
+    for (const run of para) {
+      const resolved = resolveRunStyle(t, run.style);
+      ctx.font = buildTextFont(resolved);
+      const tokens = run.text.match(/\S+\s*|\s+/g) || [run.text];
+
+      for (const token of tokens) {
+        const tokenW = ctx.measureText(token).width;
+        if (currentWidth + tokenW <= maxWidth) {
+          pushSeg(token, resolved, tokenW);
+          continue;
+        }
+
+        if (currentSegs.length > 0) {
+          flushLine();
+          const trimmedLead = token.replace(/^\s+/, '');
+          if (!trimmedLead) continue;
+          const trimmedW = ctx.measureText(trimmedLead).width;
+          if (trimmedW <= maxWidth) {
+            pushSeg(trimmedLead, resolved, trimmedW);
+            continue;
+          }
+          let chunk = '';
+          for (const ch of trimmedLead) {
+            const candidate = chunk + ch;
+            if (chunk && ctx.measureText(candidate).width > maxWidth) {
+              pushSeg(chunk, resolved, ctx.measureText(chunk).width);
+              flushLine();
+              chunk = ch;
+            } else {
+              chunk = candidate;
+            }
+          }
+          if (chunk) {
+            pushSeg(chunk, resolved, ctx.measureText(chunk).width);
+          }
+        } else {
+          let chunk = '';
+          for (const ch of token) {
+            const candidate = chunk + ch;
+            if (chunk && ctx.measureText(candidate).width > maxWidth) {
+              pushSeg(chunk, resolved, ctx.measureText(chunk).width);
+              flushLine();
+              chunk = ch;
+            } else {
+              chunk = candidate;
+            }
+          }
+          if (chunk) {
+            pushSeg(chunk, resolved, ctx.measureText(chunk).width);
+          }
+        }
+      }
+    }
+
+    if (currentSegs.length > 0) {
+      finalizeLine(currentSegs);
+    }
+  }
+
+  return lines.length > 0
+    ? lines
+    : [{ segments: [], width: 0, lineHeight: baseLineHeight }];
+}
+
 export function measureTextBox(
   ctx: CanvasRenderingContext2D,
   t: TextAnnotation
-): { textW: number; textH: number; lines: string[]; lineHeight: number } {
+): {
+  textW: number;
+  textH: number;
+  lines: string[];
+  richLines: RichLayoutLine[];
+  lineHeight: number;
+} {
   const fontSize = t.fontSize || 24;
   const lineHeight = fontSize * 1.25;
-  ctx.font = buildTextFont(t);
+  const hasFixedW = t.width != null && t.width > 0;
+  const boxWConstraint = hasFixedW ? Math.max(MIN_TEXT_BOX_WIDTH, t.width!) : undefined;
+  const richLines = layoutRichTextLines(ctx, t, boxWConstraint);
 
-  if (t.width != null && t.width > 0) {
-    const boxW = Math.max(MIN_TEXT_BOX_WIDTH, t.width);
-    const lines = wrapTextLines(ctx, t.text, boxW);
-    return {
-      textW: boxW,
-      textH: Math.max(1, lines.length) * lineHeight,
-      lines,
-      lineHeight,
-    };
-  }
-
-  const lines = wrapTextLines(ctx, t.text);
   let maxW = 0;
-  for (const l of lines) {
-    const w = ctx.measureText(l).width;
-    if (w > maxW) maxW = w;
+  let totalH = 0;
+  for (const rl of richLines) {
+    if (rl.width > maxW) maxW = rl.width;
+    totalH += rl.lineHeight;
   }
+
   return {
-    textW: Math.max(MIN_TEXT_BOX_WIDTH, Math.ceil(maxW)),
-    textH: Math.max(1, lines.length) * lineHeight,
-    lines,
+    textW: hasFixedW ? boxWConstraint! : Math.max(MIN_TEXT_BOX_WIDTH, Math.ceil(maxW)),
+    textH: Math.max(lineHeight, totalH),
+    lines: richLines.map((rl) => rl.segments.map((s) => s.text).join('')),
+    richLines,
     lineHeight,
   };
 }
@@ -201,6 +414,8 @@ export function measureInlineTextAutoWidth(
     fontFamily: string;
     isBold: boolean;
     isItalic: boolean;
+    textTransform?: TextCaseMode;
+    runs?: TextRun[];
   },
   maxAvailableWidth: number
 ): number {
@@ -209,8 +424,29 @@ export function measureInlineTextAutoWidth(
   if (!ctx) return Math.min(safeMax, Math.max(MIN_TEXT_BOX_WIDTH, 120));
 
   ctx.save();
+  if (style.runs && style.runs.length > 0 && text.length > 0) {
+    const tempAnn: TextAnnotation = {
+      id: '__measure__',
+      type: 'text',
+      color: '#FFFFFF',
+      strokeWidth: 2,
+      x: 0,
+      y: 0,
+      text,
+      runs: style.runs,
+      fontSize: style.fontSize,
+      fontFamily: style.fontFamily,
+      isBold: style.isBold,
+      isItalic: style.isItalic,
+      textTransform: style.textTransform,
+    };
+    const { textW } = measureTextBox(ctx, tempAnn);
+    ctx.restore();
+    return Math.min(safeMax, Math.max(MIN_TEXT_BOX_WIDTH, Math.ceil(textW) + 14));
+  }
+
   ctx.font = buildTextFont(style);
-  const sample = text.length > 0 ? text : 'Nhập văn bản...';
+  const sample = text.length > 0 ? applyTextCase(text, style.textTransform) : 'Nhập văn bản...';
   let maxW = 0;
   for (const line of sample.split('\n')) {
     const w = ctx.measureText(line).width;
@@ -218,7 +454,7 @@ export function measureInlineTextAutoWidth(
   }
   ctx.restore();
 
-  // Generous 14px caret/kerning room so single-line DOM textarea never clips or wraps prematurely
+  // Generous 14px caret/kerning room so single-line DOM editor never clips or wraps prematurely
   return Math.min(safeMax, Math.max(MIN_TEXT_BOX_WIDTH, Math.ceil(maxW) + 14));
 }
 
@@ -515,16 +751,10 @@ function drawAnnotationAndSelection(
     if (!textItem.text.trim()) return;
 
     ctx.save();
-    const { textW: boxW, lines, lineHeight } = measureTextBox(ctx, textItem);
+    const { textW: boxW, richLines } = measureTextBox(ctx, textItem);
     const align = textItem.textAlign || 'left';
-    ctx.textAlign = align;
-
-    const lineX =
-      align === 'center'
-        ? textItem.x + boxW / 2
-        : align === 'right'
-        ? textItem.x + boxW
-        : textItem.x;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
 
     const eff = textItem.effects;
     if (eff?.blurEnabled && (eff.blurRadius || 0) > 0) {
@@ -547,22 +777,62 @@ function drawAnnotationAndSelection(
       ctx.shadowOffsetY = 0;
     }
 
-    if (eff?.strokeEnabled && (eff.strokeWidth || 0) > 0) {
-      ctx.strokeStyle = eff.strokeColor || '#000000';
-      ctx.lineWidth = (eff.strokeWidth || 2) * 2;
-      ctx.lineJoin = 'round';
-      ctx.miterLimit = 2;
-      ctx.textBaseline = 'middle';
-      lines.forEach((line, index) => {
-        ctx.strokeText(line, lineX, textItem.y + index * lineHeight + lineHeight / 2);
-      });
-    }
+    const hasStroke = Boolean(eff?.strokeEnabled && (eff.strokeWidth || 0) > 0);
 
-    ctx.fillStyle = textItem.color;
-    ctx.textBaseline = 'middle';
-    lines.forEach((line, index) => {
-      ctx.fillText(line, lineX, textItem.y + index * lineHeight + lineHeight / 2);
-    });
+    let cursorY = textItem.y;
+    for (const rl of richLines) {
+      const lineCenterY = cursorY + rl.lineHeight / 2;
+      const lineStartX =
+        align === 'center'
+          ? textItem.x + (boxW - rl.width) / 2
+          : align === 'right'
+          ? textItem.x + boxW - rl.width
+          : textItem.x;
+
+      let cursorX = lineStartX;
+      for (const seg of rl.segments) {
+        ctx.font = buildTextFont(seg);
+
+        if (hasStroke) {
+          ctx.strokeStyle = eff!.strokeColor || '#000000';
+          ctx.lineWidth = (eff!.strokeWidth || 2) * 2;
+          ctx.lineJoin = 'round';
+          ctx.miterLimit = 2;
+          ctx.strokeText(seg.text, cursorX, lineCenterY);
+        }
+
+        ctx.fillStyle = seg.color;
+        ctx.fillText(seg.text, cursorX, lineCenterY);
+
+        // Draw per-segment Underline and/or Strikethrough decorations
+        if (seg.isUnderline || seg.isStrikethrough) {
+          const decLineW = Math.max(1.2, seg.fontSize * 0.065);
+          ctx.save();
+          ctx.strokeStyle = seg.color;
+          ctx.lineWidth = decLineW;
+          ctx.lineCap = 'round';
+          if (seg.isUnderline) {
+            const uY = lineCenterY + seg.fontSize * 0.44;
+            ctx.beginPath();
+            ctx.moveTo(cursorX, uY);
+            ctx.lineTo(cursorX + seg.width, uY);
+            ctx.stroke();
+          }
+          if (seg.isStrikethrough) {
+            const sY = lineCenterY + seg.fontSize * 0.03;
+            ctx.beginPath();
+            ctx.moveTo(cursorX, sY);
+            ctx.lineTo(cursorX + seg.width, sY);
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+
+        cursorX += seg.width;
+      }
+
+      cursorY += rl.lineHeight;
+    }
     ctx.restore();
   }
 

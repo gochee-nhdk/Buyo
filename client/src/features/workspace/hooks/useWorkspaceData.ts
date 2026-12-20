@@ -29,11 +29,19 @@ function reorderList<T extends { id: string }>(
   return updated;
 }
 
+interface WorkspaceDataSnapshot {
+  links: LinkItem[];
+  accounts: AccountItem[];
+  stores: StoreItem[];
+}
+
+let cachedWorkspaceSnapshot: WorkspaceDataSnapshot | null = null;
+
 export function useWorkspaceData() {
-  const [links, setLinks] = useState<LinkItem[]>([]);
-  const [accounts, setAccounts] = useState<AccountItem[]>([]);
-  const [stores, setStores] = useState<StoreItem[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [links, setLinks] = useState<LinkItem[]>(() => cachedWorkspaceSnapshot?.links ?? []);
+  const [accounts, setAccounts] = useState<AccountItem[]>(() => cachedWorkspaceSnapshot?.accounts ?? []);
+  const [stores, setStores] = useState<StoreItem[]>(() => cachedWorkspaceSnapshot?.stores ?? []);
+  const [loading, setLoading] = useState(() => cachedWorkspaceSnapshot === null);
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const requestIdRef = useRef(0);
@@ -49,7 +57,7 @@ export function useWorkspaceData() {
   const loadData = useCallback(async (options?: { silent?: boolean }) => {
     const reqId = ++requestIdRef.current;
     try {
-      if (!options?.silent) {
+      if (!options?.silent && cachedWorkspaceSnapshot === null) {
         setLoading(true);
       }
       setLoadError(null);
@@ -59,6 +67,7 @@ export function useWorkspaceData() {
         dataService.getStores(),
       ]);
       if (!isMountedRef.current || reqId !== requestIdRef.current) return;
+      cachedWorkspaceSnapshot = { links: l, accounts: a, stores: s };
       setLinks(l);
       setAccounts(a);
       setStores(s);
@@ -76,7 +85,7 @@ export function useWorkspaceData() {
   }, []);
 
   useEffect(() => {
-    loadData();
+    loadData({ silent: cachedWorkspaceSnapshot !== null });
   }, [loadData]);
 
   const upsertLink = useCallback((saved: LinkItem) => {

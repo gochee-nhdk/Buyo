@@ -14,6 +14,10 @@ import {
   SFTrash,
   SFBold,
   SFItalic,
+  SFUnderline,
+  SFStrikethrough,
+  SFMinus,
+  SFPlus,
   SFChevronDown,
   SFEyedropper,
   SFTextAlignleft,
@@ -36,12 +40,27 @@ import {
   type PathAnnotation,
   type ShapeAnnotation,
   type TextEffects,
+  type TextCaseMode,
+  type TextRun,
+  type TextRunStyle,
   type TextAnnotation,
   type Annotation,
   type ImageEditorModalProps,
   PRESET_COLORS,
   FONT_FAMILIES,
 } from './image-editor/types';
+import {
+  type BaseTextStyle,
+  hasCustomRunStyles,
+  runsToHtml,
+  extractRunsFromElement,
+  trimRichRuns,
+  inspectDomRangeStyle,
+  applyStylePatchToRange,
+  applyCaseTransformToRange,
+  clearPropertyAcrossEditor,
+  rescaleInlineEditorFontSizes,
+} from './image-editor/richTextHelpers';
 import {
   MIN_TEXT_BOX_WIDTH,
   getCanvasLogicalSize,
@@ -139,6 +158,9 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
   const fontDropdownRef = useRef<HTMLDivElement>(null);
   const [isBold, setIsBold] = useState<boolean>(true);
   const [isItalic, setIsItalic] = useState<boolean>(false);
+  const [isUnderline, setIsUnderline] = useState<boolean>(false);
+  const [isStrikethrough, setIsStrikethrough] = useState<boolean>(false);
+  const [textCase, setTextCase] = useState<TextCaseMode>('none');
 
   // Text Effects Popover state
   const [isTextEffectsOpen, setIsTextEffectsOpen] = useState<boolean>(false);
@@ -153,7 +175,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
     strokeColor: '#000000',
     strokeWidth: 2,
     blurEnabled: false,
-    blurRadius: 0,
+    blurRadius: 2,
   });
 
   const [rotation, setRotation] = useState<number>(0); // 0, 90, 180, 270
@@ -185,6 +207,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
     width?: number;
     isFixedWidth: boolean;
     text: string;
+    runs?: TextRun[];
   } | null>(null);
   const activeInlineTextRef = useRef(activeInlineText);
   activeInlineTextRef.current = activeInlineText;
@@ -197,21 +220,30 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
   const inlineFrameRef = useRef<HTMLDivElement>(null);
   const inlineFontSizeBadgeRef = useRef<HTMLSpanElement>(null);
   const inlineTextValueRef = useRef<string>('');
+  const savedInlineRangeRef = useRef<Range | null>(null);
   const isInlineComposingRef = useRef<boolean>(false);
   const lastInlineFrameWidthRef = useRef<number | null>(null);
   const inlineDragCleanupRef = useRef<(() => void) | null>(null);
   const displayScaleRef = useRef<number>(1);
   const textStyleRef = useRef({
+    color: selectedColor,
     fontSize: selectedFontSize,
     fontFamily: selectedFontFamily,
     isBold,
     isItalic,
+    isUnderline,
+    isStrikethrough,
+    textTransform: textCase,
   });
   textStyleRef.current = {
+    color: selectedColor,
     fontSize: selectedFontSize,
     fontFamily: selectedFontFamily,
     isBold,
     isItalic,
+    isUnderline,
+    isStrikethrough,
+    textTransform: textCase,
   };
 
   // Apple Liquid Glass popover spring enter/exit lifecycle
@@ -241,7 +273,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
   // Canvas DOM refs & measured stage interior size (ensures 1:1 exact canvas & CropOverlay bounds)
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const inlineTextareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const inlineTextareaRef = useRef<HTMLDivElement | null>(null);
   const [stageSize, setStageSize] = useState<{ w: number; h: number }>({ w: 0, h: 0 });
   const [editorZoom, setEditorZoom] = useState<number>(1);
   const [editorPan, setEditorPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
@@ -292,7 +324,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
 
   const handleRequestClose = useCallback(() => {
     const liveInlineText =
-      inlineTextareaRef.current?.value ??
+      inlineTextareaRef.current?.innerText ??
       inlineTextValueRef.current ??
       activeInlineTextRef.current?.text ??
       '';
@@ -414,11 +446,23 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
   };
 
   const handleColorChange = (col: string) => {
-    setSelectedColor(col);
-    setCustomHexInput(col);
-    if (selectedAnnotationId) {
-      const updated = annotations.map((a) => (a.id === selectedAnnotationId ? { ...a, color: col } : a));
-      pushState(updated);
+    const handledPartial = applyInlineRangeOrWholeStyle({ color: col }, () => {
+      setSelectedColor(col);
+      setCustomHexInput(col);
+      if (selectedAnnotationId) {
+        const updated = annotations.map((a) =>
+          a.id === selectedAnnotationId
+            ? a.type === 'text'
+              ? { ...a, color: col, runs: a.runs ? a.runs.map((r) => (r.style ? { ...r, style: { ...r.style, color: undefined } } : r)) : undefined }
+              : { ...a, color: col }
+            : a
+        );
+        pushState(updated);
+      }
+    });
+    if (handledPartial) {
+      setSelectedColor(col);
+      setCustomHexInput(col);
     }
   };
 
@@ -516,12 +560,74 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
     };
   }, []);
 
-  // Auto-grow inline textarea height to exact DOM scrollHeight so long/wrapped text is NEVER clipped
+  const getCurrentBaseTextStyle = useCallback((): BaseTextStyle => {
+    const s = textStyleRef.current;
+    return {
+      color: s.color,
+      fontFamily: s.fontFamily,
+      fontSize: s.fontSize,
+      isBold: s.isBold,
+      isItalic: s.isItalic,
+      isUnderline: s.isUnderline,
+      isStrikethrough: s.isStrikethrough,
+    };
+  }, []);
+
+  const getLiveInlineText = useCallback((): string => {
+    const el = inlineTextareaRef.current;
+    if (el) {
+      return extractRunsFromElement(el, getCurrentBaseTextStyle(), displayScaleRef.current || 1).text;
+    }
+    return inlineTextValueRef.current ?? activeInlineTextRef.current?.text ?? '';
+  }, [getCurrentBaseTextStyle]);
+
+  const getActiveInlineSelectionRange = useCallback((): Range | null => {
+    const el = inlineTextareaRef.current;
+    if (!el) return null;
+    const sel = window.getSelection();
+    if (sel && sel.rangeCount > 0) {
+      const liveRange = sel.getRangeAt(0);
+      if (el.contains(liveRange.commonAncestorContainer) && !liveRange.collapsed) {
+        savedInlineRangeRef.current = liveRange.cloneRange();
+        return liveRange;
+      }
+    }
+    const saved = savedInlineRangeRef.current;
+    if (saved && !saved.collapsed && el.contains(saved.commonAncestorContainer)) {
+      return saved;
+    }
+    return null;
+  }, []);
+
+  const syncToolbarFromInlineSelection = useCallback(() => {
+    const el = inlineTextareaRef.current;
+    if (!el || !activeInlineTextRef.current) return;
+    const sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0) return;
+    const range = sel.getRangeAt(0);
+    if (!el.contains(range.commonAncestorContainer)) return;
+    savedInlineRangeRef.current = range.cloneRange();
+    const inspected = inspectDomRangeStyle(
+      el,
+      range,
+      getCurrentBaseTextStyle(),
+      displayScaleRef.current || 1
+    );
+    setSelectedColor(inspected.color);
+    setCustomHexInput(inspected.color);
+    setSelectedFontFamily(inspected.fontFamily);
+    setSelectedFontSize(inspected.fontSize);
+    setIsBold(inspected.isBold);
+    setIsItalic(inspected.isItalic);
+    setIsUnderline(inspected.isUnderline);
+    setIsStrikethrough(inspected.isStrikethrough);
+  }, [getCurrentBaseTextStyle]);
+
+  // Auto-grow inline contentEditable height cleanly
   const syncInlineTextareaHeight = useCallback(() => {
     const el = inlineTextareaRef.current;
     if (!el) return;
     el.style.height = 'auto';
-    el.style.height = `${el.scrollHeight}px`;
   }, []);
 
   // Direct DOM width + height sync while typing/composing (ZERO React re-renders per keystroke!)
@@ -529,8 +635,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
     (overrideText?: string) => {
       const inline = activeInlineTextRef.current;
       if (!inline) return;
-      const val =
-        overrideText ?? inlineTextareaRef.current?.value ?? inlineTextValueRef.current ?? inline.text;
+      const val = overrideText ?? getLiveInlineText();
 
       if (!inline.isFixedWidth && inlineFrameRef.current && canvasRef.current) {
         const { w: logicalW } = getCanvasLogicalSize(canvasRef.current);
@@ -554,28 +659,79 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
 
       syncInlineTextareaHeight();
     },
-    [syncInlineTextareaHeight]
+    [getLiveInlineText, syncInlineTextareaHeight]
   );
 
-  // Focus inline textarea when newly opened & initialize uncontrolled IME value ref
+  const applyInlineRangeOrWholeStyle = useCallback(
+    (patch: Partial<TextRunStyle>, applyWhole: () => void): boolean => {
+      const el = inlineTextareaRef.current;
+      if (activeInlineTextRef.current && el) {
+        const range = getActiveInlineSelectionRange();
+        if (range) {
+          const nextRange = applyStylePatchToRange(
+            el,
+            range,
+            patch,
+            getCurrentBaseTextStyle(),
+            displayScaleRef.current || 1
+          );
+          if (nextRange) {
+            savedInlineRangeRef.current = nextRange.cloneRange();
+          }
+          inlineTextValueRef.current = getLiveInlineText();
+          syncInlineBoxDimensions(inlineTextValueRef.current);
+          return true;
+        }
+        clearPropertyAcrossEditor(el, patch);
+      }
+      applyWhole();
+      return false;
+    },
+    [getActiveInlineSelectionRange, getCurrentBaseTextStyle, getLiveInlineText, syncInlineBoxDimensions]
+  );
+
+  // Focus inline editor when newly opened & hydrate rich text HTML without controlled React re-renders
   const activeInlineTextIdKey = activeInlineText ? `${activeInlineText.id || 'new'}` : null;
   useEffect(() => {
     if (activeInlineTextIdKey && inlineTextareaRef.current) {
-      const initText = activeInlineTextRef.current?.text ?? '';
+      const inline = activeInlineTextRef.current;
+      const initText = inline?.text ?? '';
+      const initRuns = inline?.runs;
       inlineTextValueRef.current = initText;
+      savedInlineRangeRef.current = null;
       isInlineComposingRef.current = false;
       lastInlineFrameWidthRef.current = null;
       const el = inlineTextareaRef.current;
+      el.innerHTML = runsToHtml(initText, initRuns, displayScaleRef.current || 1);
       el.focus({ preventScroll: true });
-      const endPos = el.value.length;
-      el.setSelectionRange(endPos, endPos);
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      range.collapse(false);
+      const sel = window.getSelection();
+      if (sel) {
+        sel.removeAllRanges();
+        sel.addRange(range);
+      }
       syncInlineBoxDimensions(initText);
     }
   }, [activeInlineTextIdKey, syncInlineBoxDimensions]);
 
-  // Keep textarea box dimensions in sync whenever width, typography, or stage size changes
+  // Track selection changes inside the active inline rich text editor so toolbar stays in sync
+  useEffect(() => {
+    if (!activeInlineTextIdKey) return;
+    const onSelectionChange = () => {
+      syncToolbarFromInlineSelection();
+    };
+    document.addEventListener('selectionchange', onSelectionChange);
+    return () => document.removeEventListener('selectionchange', onSelectionChange);
+  }, [activeInlineTextIdKey, syncToolbarFromInlineSelection]);
+
+  // Keep inline box dimensions & per-run font sizes in sync whenever width, typography, or stage size changes
   useEffect(() => {
     if (activeInlineTextIdKey) {
+      if (inlineTextareaRef.current) {
+        rescaleInlineEditorFontSizes(inlineTextareaRef.current, displayScaleRef.current || 1);
+      }
       lastInlineFrameWidthRef.current = null;
       syncInlineBoxDimensions();
     }
@@ -587,6 +743,9 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
     selectedFontFamily,
     isBold,
     isItalic,
+    isUnderline,
+    isStrikethrough,
+    textCase,
     stageSize.w,
     stageSize.h,
     syncInlineBoxDimensions,
@@ -685,9 +844,11 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
     // Commit any active inline text cleanly before rotating coordinates
     let baseAnnotations = annotations;
     if (activeInlineText) {
-      const rawInline =
-        inlineTextareaRef.current?.value ?? inlineTextValueRef.current ?? activeInlineText.text;
-      const trimmed = rawInline.trim();
+      const baseStyle = getCurrentBaseTextStyle();
+      const extracted = inlineTextareaRef.current
+        ? extractRunsFromElement(inlineTextareaRef.current, baseStyle, displayScaleRef.current || 1)
+        : { text: inlineTextValueRef.current ?? activeInlineText.text, runs: activeInlineText.runs ?? [] };
+      const { text: trimmed, runs: trimmedRuns } = trimRichRuns(extracted.text, extracted.runs, baseStyle);
       if (trimmed) {
         const committedText: TextAnnotation = {
           id:
@@ -700,11 +861,15 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
           y: activeInlineText.canvasY,
           width: activeInlineText.isFixedWidth ? activeInlineText.width : undefined,
           text: trimmed,
+          runs: hasCustomRunStyles(trimmedRuns) ? trimmedRuns : undefined,
           fontSize: selectedFontSize,
           fontFamily: selectedFontFamily,
           textAlign: selectedTextAlign,
           isBold,
           isItalic,
+          isUnderline,
+          isStrikethrough,
+          textTransform: textCase,
           effects: { ...textEffects },
         };
         const exists = activeInlineText.id
@@ -720,6 +885,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
       inlineDragCleanupRef.current = null;
       setActiveInlineText(null);
       setIsInlineColorOpen(false);
+      savedInlineRangeRef.current = null;
       inlineTextValueRef.current = '';
       isInlineComposingRef.current = false;
       lastInlineFrameWidthRef.current = null;
@@ -757,8 +923,12 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
     selectedTextAlign,
     isBold,
     isItalic,
+    isUnderline,
+    isStrikethrough,
+    textCase,
     textEffects,
     hasCropped,
+    getCurrentBaseTextStyle,
     pushSnapshot,
   ]);
 
@@ -933,32 +1103,135 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
   }, [cropBox, naturalSize, rotation, annotations, pushSnapshot]);
 
   const handleFontFamilyChange = (font: string) => {
-    setSelectedFontFamily(font);
-    if (selectedAnnotationId) {
-      const updated = annotations.map((a) =>
-        a.id === selectedAnnotationId && a.type === 'text' ? { ...a, fontFamily: font } : a
-      );
-      pushState(updated);
+    const handledPartial = applyInlineRangeOrWholeStyle({ fontFamily: font }, () => {
+      setSelectedFontFamily(font);
+      if (selectedAnnotationId) {
+        const updated = annotations.map((a) =>
+          a.id === selectedAnnotationId && a.type === 'text'
+            ? {
+                ...a,
+                fontFamily: font,
+                runs: a.runs ? a.runs.map((r) => (r.style ? { ...r, style: { ...r.style, fontFamily: undefined } } : r)) : undefined,
+              }
+            : a
+        );
+        pushState(updated);
+      }
+    });
+    if (handledPartial) {
+      setSelectedFontFamily(font);
     }
   };
 
   const handleToggleBold = () => {
     const nextVal = !isBold;
-    setIsBold(nextVal);
-    if (selectedAnnotationId) {
-      const updated = annotations.map((a) =>
-        a.id === selectedAnnotationId && a.type === 'text' ? { ...a, isBold: nextVal } : a
-      );
-      pushState(updated);
+    const handledPartial = applyInlineRangeOrWholeStyle({ isBold: nextVal }, () => {
+      setIsBold(nextVal);
+      if (selectedAnnotationId) {
+        const updated = annotations.map((a) =>
+          a.id === selectedAnnotationId && a.type === 'text'
+            ? {
+                ...a,
+                isBold: nextVal,
+                runs: a.runs ? a.runs.map((r) => (r.style ? { ...r, style: { ...r.style, isBold: undefined } } : r)) : undefined,
+              }
+            : a
+        );
+        pushState(updated);
+      }
+    });
+    if (handledPartial) {
+      setIsBold(nextVal);
     }
   };
 
   const handleToggleItalic = () => {
     const nextVal = !isItalic;
-    setIsItalic(nextVal);
+    const handledPartial = applyInlineRangeOrWholeStyle({ isItalic: nextVal }, () => {
+      setIsItalic(nextVal);
+      if (selectedAnnotationId) {
+        const updated = annotations.map((a) =>
+          a.id === selectedAnnotationId && a.type === 'text'
+            ? {
+                ...a,
+                isItalic: nextVal,
+                runs: a.runs ? a.runs.map((r) => (r.style ? { ...r, style: { ...r.style, isItalic: undefined } } : r)) : undefined,
+              }
+            : a
+        );
+        pushState(updated);
+      }
+    });
+    if (handledPartial) {
+      setIsItalic(nextVal);
+    }
+  };
+
+  const handleToggleUnderline = () => {
+    const nextVal = !isUnderline;
+    const handledPartial = applyInlineRangeOrWholeStyle({ isUnderline: nextVal }, () => {
+      setIsUnderline(nextVal);
+      if (selectedAnnotationId) {
+        const updated = annotations.map((a) =>
+          a.id === selectedAnnotationId && a.type === 'text'
+            ? {
+                ...a,
+                isUnderline: nextVal,
+                runs: a.runs ? a.runs.map((r) => (r.style ? { ...r, style: { ...r.style, isUnderline: undefined } } : r)) : undefined,
+              }
+            : a
+        );
+        pushState(updated);
+      }
+    });
+    if (handledPartial) {
+      setIsUnderline(nextVal);
+    }
+  };
+
+  const handleToggleStrikethrough = () => {
+    const nextVal = !isStrikethrough;
+    const handledPartial = applyInlineRangeOrWholeStyle({ isStrikethrough: nextVal }, () => {
+      setIsStrikethrough(nextVal);
+      if (selectedAnnotationId) {
+        const updated = annotations.map((a) =>
+          a.id === selectedAnnotationId && a.type === 'text'
+            ? {
+                ...a,
+                isStrikethrough: nextVal,
+                runs: a.runs ? a.runs.map((r) => (r.style ? { ...r, style: { ...r.style, isStrikethrough: undefined } } : r)) : undefined,
+              }
+            : a
+        );
+        pushState(updated);
+      }
+    });
+    if (handledPartial) {
+      setIsStrikethrough(nextVal);
+    }
+  };
+
+  const handleCycleTextCase = () => {
+    const nextMode: TextCaseMode =
+      textCase === 'none' ? 'uppercase' : textCase === 'uppercase' ? 'capitalize' : 'none';
+    const el = inlineTextareaRef.current;
+    if (activeInlineTextRef.current && el) {
+      const range = getActiveInlineSelectionRange();
+      if (range) {
+        const nextRange = applyCaseTransformToRange(el, range, nextMode);
+        if (nextRange) {
+          savedInlineRangeRef.current = nextRange.cloneRange();
+        }
+        setTextCase(nextMode);
+        inlineTextValueRef.current = getLiveInlineText();
+        syncInlineBoxDimensions(inlineTextValueRef.current);
+        return;
+      }
+    }
+    setTextCase(nextMode);
     if (selectedAnnotationId) {
       const updated = annotations.map((a) =>
-        a.id === selectedAnnotationId && a.type === 'text' ? { ...a, isItalic: nextVal } : a
+        a.id === selectedAnnotationId && a.type === 'text' ? { ...a, textTransform: nextMode } : a
       );
       pushState(updated);
     }
@@ -976,12 +1249,23 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
 
   const handleFontSizeChange = (nextSize: number) => {
     const clamped = Math.min(80, Math.max(10, Math.round(nextSize)));
-    setSelectedFontSize(clamped);
-    if (selectedAnnotationId) {
-      const updated = annotations.map((a) =>
-        a.id === selectedAnnotationId && a.type === 'text' ? { ...a, fontSize: clamped } : a
-      );
-      pushState(updated);
+    const handledPartial = applyInlineRangeOrWholeStyle({ fontSize: clamped }, () => {
+      setSelectedFontSize(clamped);
+      if (selectedAnnotationId) {
+        const updated = annotations.map((a) =>
+          a.id === selectedAnnotationId && a.type === 'text'
+            ? {
+                ...a,
+                fontSize: clamped,
+                runs: a.runs ? a.runs.map((r) => (r.style ? { ...r, style: { ...r.style, fontSize: undefined } } : r)) : undefined,
+              }
+            : a
+        );
+        pushState(updated);
+      }
+    });
+    if (handledPartial) {
+      setSelectedFontSize(clamped);
     }
   };
 
@@ -1006,6 +1290,9 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
     setSelectedTextAlign(t.textAlign || 'left');
     setIsBold(Boolean(t.isBold));
     setIsItalic(Boolean(t.isItalic));
+    setIsUnderline(Boolean(t.isUnderline));
+    setIsStrikethrough(Boolean(t.isStrikethrough));
+    setTextCase(t.textTransform || 'none');
     if (t.effects) {
       setTextEffects((prev) => ({ ...prev, ...t.effects }));
     }
@@ -1044,8 +1331,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
     const startCanvasX = inline.canvasX;
     const startCanvasY = inline.canvasY;
     const startFontSize = textStyleRef.current.fontSize;
-    const liveText =
-      inlineTextareaRef.current?.value ?? inlineTextValueRef.current ?? inline.text;
+    const liveText = getLiveInlineText();
 
     const maxAvailW = Math.max(MIN_TEXT_BOX_WIDTH, logicalW - startCanvasX - 12);
     const startWidth =
@@ -1720,19 +2006,22 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
         width: t.width,
         isFixedWidth: typeof t.width === 'number' && t.width > 0,
         text: t.text,
+        runs: t.runs,
       });
     }
   };
 
-  // Commit typed text in-place and immediately clear selection (Apple Markup behavior)
+  // Commit typed rich text in-place and immediately clear selection (Apple Markup behavior)
   const commitActiveInlineText = (): {
     created: TextAnnotation | null;
     nextAnnotations: Annotation[];
   } => {
     if (!activeInlineText) return { created: null, nextAnnotations: annotations };
-    const rawValue =
-      inlineTextareaRef.current?.value ?? inlineTextValueRef.current ?? activeInlineText.text;
-    const trimmed = rawValue.trim();
+    const baseStyle = getCurrentBaseTextStyle();
+    const extracted = inlineTextareaRef.current
+      ? extractRunsFromElement(inlineTextareaRef.current, baseStyle, displayScaleRef.current || 1)
+      : { text: inlineTextValueRef.current ?? activeInlineText.text, runs: activeInlineText.runs ?? [] };
+    const { text: trimmed, runs: trimmedRuns } = trimRichRuns(extracted.text, extracted.runs, baseStyle);
     let created: TextAnnotation | null = null;
     let nextAnnotations = annotations;
 
@@ -1746,11 +2035,15 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
         y: activeInlineText.canvasY,
         width: activeInlineText.isFixedWidth ? activeInlineText.width : undefined,
         text: trimmed,
+        runs: hasCustomRunStyles(trimmedRuns) ? trimmedRuns : undefined,
         fontSize: selectedFontSize,
         fontFamily: selectedFontFamily,
         textAlign: selectedTextAlign,
         isBold,
         isItalic,
+        isUnderline,
+        isStrikethrough,
+        textTransform: textCase,
         effects: { ...textEffects },
       };
       const exists = activeInlineText.id
@@ -1768,6 +2061,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
     setSelectedAnnotationId(null);
     setActiveInlineText(null);
     setIsInlineColorOpen(false);
+    savedInlineRangeRef.current = null;
     inlineTextValueRef.current = '';
     isInlineComposingRef.current = false;
     lastInlineFrameWidthRef.current = null;
@@ -2283,13 +2577,11 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
             />
           )}
 
-          {/* Direct In-Image Inline Textarea Editor — 1:1 Canvas-Aligned, 120fps GPU Drag & Zero-Rerender IME */}
+          {/* Direct In-Image Rich Text Inline Editor — Per-Word/Per-Char Styling, 120fps GPU Drag & Native Vietnamese IME Safe */}
           {activeInlineText && displaySize && (() => {
             const inlineLeft = activeInlineText.canvasX * canvasScale - 11.5;
             const inlineTop = activeInlineText.canvasY * canvasScale - 7.5;
-            const liveText = inlineTextareaRef.current
-              ? inlineTextareaRef.current.value
-              : inlineTextValueRef.current;
+            const liveText = getLiveInlineText();
 
             // Compute available stage margins so toolbar & color popover never clip off-screen
             const stageMarginTop =
@@ -2300,9 +2592,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
             const spaceToRight = stageMarginRight + (displaySize.w - inlineLeft);
 
             const flipToolbarBelow = spaceAbove < 104;
-            const openColorPopoverBelow = flipToolbarBelow || spaceAbove < 172;
             const alignToolbarRight = spaceToRight < 316;
-            const alignInlineColorRight = spaceToRight < 268;
 
             const computedFontSizePx = Math.max(8, selectedFontSize * canvasScale);
             const maxAvailCanvasW = Math.max(
@@ -2320,6 +2610,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                       fontFamily: selectedFontFamily,
                       isBold,
                       isItalic,
+                      textTransform: textCase,
                     },
                     maxAvailCanvasW
                   );
@@ -2338,21 +2629,9 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                 })()
               : undefined;
 
-            const inlinePopoverAnimClass = openColorPopoverBelow
-              ? alignInlineColorRight
-                ? inlineColorPresence.isExiting
-                  ? 'apple-popover-close-tr'
-                  : 'apple-popover-tr'
-                : inlineColorPresence.isExiting
-                ? 'apple-popover-close-tl'
-                : 'apple-popover-tl'
-              : alignInlineColorRight
-              ? inlineColorPresence.isExiting
-                ? 'apple-popover-close-br'
-                : 'apple-popover-br'
-              : inlineColorPresence.isExiting
-              ? 'apple-popover-close-bl'
-              : 'apple-popover-bl';
+            const baseDecorations: string[] = [];
+            if (isUnderline) baseDecorations.push('underline');
+            if (isStrikethrough) baseDecorations.push('line-through');
 
             const keepTextareaFocus = (e: React.MouseEvent) => {
               e.preventDefault();
@@ -2398,6 +2677,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                     setSelectedAnnotationId(null);
                     setActiveInlineText(null);
                     setIsInlineColorOpen(false);
+                    savedInlineRangeRef.current = null;
                     inlineTextValueRef.current = '';
                     isInlineComposingRef.current = false;
                     lastInlineFrameWidthRef.current = null;
@@ -2464,35 +2744,50 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                     className="absolute -left-[6px] top-1 bottom-1 w-[11px] cursor-grab active:cursor-grabbing z-10 touch-none"
                   />
 
-                  {/* Uncontrolled Auto-Growing WYSIWYG Textarea — 0 React re-renders per keystroke, 100% native Vietnamese UniKey/EVKey/Telex/VNI safe */}
-                  <textarea
+                  {/* Uncontrolled Rich contentEditable Editor — Per-Word/Per-Character Styling + 0 React re-renders per keystroke + 100% Vietnamese UniKey/EVKey/Telex/VNI safe */}
+                  <div
                     key={activeInlineTextIdKey || 'new'}
                     ref={inlineTextareaRef}
-                    defaultValue={activeInlineText.text}
+                    contentEditable
+                    suppressContentEditableWarning
+                    role="textbox"
+                    aria-multiline="true"
+                    aria-label="Nhập văn bản trên ảnh"
+                    data-placeholder="Nhập văn bản..."
+                    spellCheck={false}
                     onCompositionStart={() => {
                       isInlineComposingRef.current = true;
                     }}
-                    onCompositionUpdate={(e) => {
-                      const val = e.currentTarget.value;
+                    onCompositionUpdate={() => {
+                      const val = getLiveInlineText();
                       inlineTextValueRef.current = val;
                       syncInlineBoxDimensions(val);
                     }}
-                    onCompositionEnd={(e) => {
+                    onCompositionEnd={() => {
                       isInlineComposingRef.current = false;
-                      const val = e.currentTarget.value;
+                      const val = getLiveInlineText();
                       inlineTextValueRef.current = val;
                       syncInlineBoxDimensions(val);
                     }}
-                    onChange={(e) => {
-                      const val = e.target.value;
+                    onInput={() => {
+                      const el = inlineTextareaRef.current;
+                      // Clean lone trailing <br> left when user deletes all characters so CSS :empty placeholder appears cleanly
+                      if (el && (el.innerHTML === '<br>' || el.innerHTML === '<div><br></div>')) {
+                        el.innerHTML = '';
+                      }
+                      const val = getLiveInlineText();
                       inlineTextValueRef.current = val;
                       syncInlineBoxDimensions(val);
                     }}
-                    placeholder="Nhập văn bản..."
-                    rows={1}
-                    spellCheck={false}
-                    autoCorrect="off"
-                    autoCapitalize="off"
+                    onPaste={(e) => {
+                      e.preventDefault();
+                      const plain = e.clipboardData?.getData('text/plain') || '';
+                      if (plain) {
+                        document.execCommand('insertText', false, plain);
+                      }
+                    }}
+                    onMouseUp={syncToolbarFromInlineSelection}
+                    onKeyUp={syncToolbarFromInlineSelection}
                     style={{
                       color: selectedColor,
                       caretColor: '#007AFF',
@@ -2502,10 +2797,18 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                       textAlign: selectedTextAlign,
                       fontWeight: isBold ? 700 : 500,
                       fontStyle: isItalic ? 'italic' : 'normal',
+                      textDecoration: baseDecorations.length > 0 ? baseDecorations.join(' ') : 'none',
+                      textTransform:
+                        textCase === 'uppercase'
+                          ? 'uppercase'
+                          : textCase === 'capitalize'
+                          ? 'capitalize'
+                          : 'none',
                       lineHeight: 1.25,
                       whiteSpace: 'pre-wrap',
                       overflowWrap: 'break-word',
                       wordBreak: 'break-word',
+                      minHeight: `${Math.round(computedFontSizePx * 1.25)}px`,
                       textShadow: shadowStyle,
                       WebkitTextStroke:
                         textEffects.strokeEnabled && (textEffects.strokeWidth || 0) > 0
@@ -2516,12 +2819,39 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                           ? `blur(${(textEffects.blurRadius || 0) * canvasScale}px)`
                           : undefined,
                     }}
-                    className="relative z-10 block w-full p-0 m-0 border-0 ring-0 focus:ring-0 focus:outline-none shadow-none bg-transparent resize-none placeholder:text-[#007AFF]/65 placeholder:font-medium overflow-hidden cursor-text select-text"
+                    className="relative z-10 block w-full p-0 m-0 border-0 ring-0 focus:ring-0 focus:outline-none shadow-none bg-transparent overflow-hidden cursor-text select-text empty:before:content-[attr(data-placeholder)] empty:before:text-[#007AFF]/65 empty:before:font-medium empty:before:pointer-events-none"
                     onKeyDown={(e) => {
                       // Always let IME composition keys pass untouched
                       if (e.nativeEvent.isComposing || e.keyCode === 229 || isInlineComposingRef.current) {
                         e.stopPropagation();
                         return;
+                      }
+                      if (e.ctrlKey || e.metaKey) {
+                        const key = e.key.toLowerCase();
+                        if (key === 'b') {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          handleToggleBold();
+                          return;
+                        }
+                        if (key === 'i') {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          handleToggleItalic();
+                          return;
+                        }
+                        if (key === 'u') {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          handleToggleUnderline();
+                          return;
+                        }
+                        if (key === 'x' && e.shiftKey) {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          handleToggleStrikethrough();
+                          return;
+                        }
                       }
                       if (e.key === 'Enter' && !e.shiftKey) {
                         e.preventDefault();
@@ -2993,31 +3323,40 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                   </div>
                 </button>
 
-                {/* Apple Minimalist Dark Studio Color Popover (No redundant headers/labels) */}
+                {/* Apple HIG Dark Studio Color Popover */}
                 {colorPickerPresence.shouldRender && (
                   <div className="absolute bottom-full mb-3 left-1/2 -translate-x-1/2 z-50">
                     <div
+                      onMouseDown={(e) => {
+                        if ((e.target as HTMLElement).tagName !== 'INPUT') {
+                          e.preventDefault();
+                        }
+                      }}
                       className={cn(
-                        "w-[264px] rounded-[20px] bg-[#16161b]/95 backdrop-blur-md border border-white/15 shadow-[0_24px_64px_rgba(0,0,0,0.72),inset_0_1px_0_rgba(255,255,255,0.18)] p-3 space-y-2.5 text-white select-none",
+                        "w-[292px] rounded-[20px] bg-[#18181d]/95 backdrop-blur-xl border border-white/15 shadow-[0_24px_64px_rgba(0,0,0,0.72),inset_0_1px_0_rgba(255,255,255,0.18)] p-3.5 space-y-3 text-white font-sans select-none",
                         colorPickerPresence.isExiting ? "apple-picker-close-up" : "apple-picker-open-up"
                       )}
                     >
-                      {/* Row 1: 9 Quick Swatches */}
-                      <div className="grid grid-cols-9 gap-1.5 py-0.5">
+                      {/* Row 1: 9 Quick Swatches with generous spacing so active ring never overlaps */}
+                      <div className="grid grid-cols-9 gap-2 py-0.5 px-0.5">
                         {PRESET_COLORS.map((col) => {
                           const isSelected = selectedColor.toLowerCase() === col.hex.toLowerCase();
+                          const isDarkSwatch = col.hex.toUpperCase() === '#1E293B';
                           return (
                             <button
                               key={col.hex}
                               type="button"
+                              onMouseDown={(e) => e.preventDefault()}
                               onClick={() => handleColorChange(col.hex)}
                               aria-label={`Chọn màu ${col.name}`}
                               aria-pressed={isSelected}
                               className={cn(
-                                "w-5.5 h-5.5 rounded-full relative flex items-center justify-center border",
+                                "w-[22px] h-[22px] rounded-full relative flex items-center justify-center border",
                                 SPRING_SWATCH_BTN,
                                 isSelected
-                                  ? "scale-110 border-white/90 ring-2 ring-[#0A84FF] ring-offset-2 ring-offset-[#16161b] shadow-[0_0_10px_rgba(10,132,255,0.5)]"
+                                  ? "border-white ring-[2px] ring-[#0A84FF] ring-offset-[2px] ring-offset-[#18181d] shadow-[0_0_10px_rgba(10,132,255,0.45)]"
+                                  : isDarkSwatch
+                                  ? "border-white/35 ring-1 ring-inset ring-white/15 hover:scale-110 hover:border-white/65"
                                   : "border-white/20 hover:scale-110 hover:border-white/55"
                               )}
                               style={{ backgroundColor: col.hex }}
@@ -3027,22 +3366,31 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                         })}
                       </div>
 
-                      {/* Row 2: Compact Spectrum Swatch + HEX Input + Eyedropper Icon */}
-                      <div className="flex items-center gap-1.5 pt-2.5 border-t border-white/10">
+                      {/* Row 2: Apple Spectrum Swatch + SF Pro HEX Input + Eyedropper */}
+                      <div className="flex items-center gap-2 pt-2.5 border-t border-white/10">
                         <label
-                          className="w-8 h-8 rounded-[10px] overflow-hidden border border-white/20 shrink-0 cursor-pointer shadow-[inset_0_1px_1px_rgba(255,255,255,0.25)] block touch-manipulation transition-transform duration-200 ease-spring hover:scale-[1.05] active:scale-[0.94]"
+                          className="relative w-8 h-8 rounded-[10px] shrink-0 cursor-pointer flex items-center justify-center touch-manipulation transition-transform duration-200 ease-spring hover:scale-[1.06] active:scale-[0.94] shadow-[0_2px_8px_rgba(0,0,0,0.35)]"
+                          style={{
+                            background:
+                              'conic-gradient(from 0deg, #FF3B30, #FF9500, #FFCC00, #34C759, #007AFF, #AF52DE, #FF2D55, #FF3B30)',
+                            padding: '2px',
+                          }}
                           title="Chọn màu quang phổ"
                         >
+                          <span
+                            className="w-full h-full rounded-[8px] border border-black/25 shadow-[inset_0_1px_1px_rgba(255,255,255,0.22)] block"
+                            style={{ backgroundColor: selectedColor }}
+                          />
                           <input
                             type="color"
                             aria-label="Chọn màu từ dải quang phổ"
                             value={/^#[0-9A-Fa-f]{6}$/.test(selectedColor) ? selectedColor : '#EF4444'}
                             onChange={(e) => handleColorChange(e.target.value.toUpperCase())}
-                            className="w-full h-full p-0 border-0 bg-transparent cursor-pointer [&::-webkit-color-swatch-wrapper]:p-0 [&::-webkit-color-swatch]:border-0"
+                            className="opacity-0 absolute inset-0 w-full h-full cursor-pointer"
                           />
                         </label>
-                        <div className="flex-1 flex items-center gap-1 h-8 px-2.5 rounded-[10px] bg-white/[0.07] border border-white/12 focus-within:border-[#0A84FF] focus-within:bg-white/[0.1] focus-within:ring-2 focus-within:ring-[#0A84FF]/30 transition-[background-color,border-color,box-shadow] duration-180 ease-spring">
-                          <span className="text-[11.5px] font-mono font-semibold text-white/75 select-none">
+                        <div className="flex-1 flex items-center gap-1 h-8 px-2.5 rounded-[10px] bg-white/[0.08] border border-white/12 focus-within:border-[#0A84FF] focus-within:bg-white/[0.11] focus-within:ring-2 focus-within:ring-[#0A84FF]/30 transition-[background-color,border-color,box-shadow] duration-180 ease-spring">
+                          <span className="text-[12px] font-sans font-semibold text-white/55 select-none">
                             #
                           </span>
                           <input
@@ -3069,13 +3417,14 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                               }
                             }}
                             onBlur={() => setCustomHexInput(selectedColor.toUpperCase())}
-                            className="w-full p-0 border-0 ring-0 focus:ring-0 focus:border-0 focus:outline-none shadow-none bg-transparent text-[12.5px] font-mono uppercase tracking-wider text-white placeholder:text-white/30"
+                            className="w-full p-0 border-0 ring-0 focus:ring-0 focus:border-0 focus:outline-none shadow-none bg-transparent text-[12.5px] font-sans font-semibold tabular-nums uppercase tracking-[0.04em] text-white placeholder:text-white/30"
                             placeholder="EF4444"
                           />
                         </div>
                         {supportsEyeDropper && (
                           <button
                             type="button"
+                            onMouseDown={(e) => e.preventDefault()}
                             onClick={async () => {
                               try {
                                 const eyeDropper = new (window as any).EyeDropper();
@@ -3090,7 +3439,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                             }}
                             aria-label="Hút màu từ màn hình"
                             className={cn(
-                              "w-8 h-8 rounded-[10px] flex items-center justify-center shrink-0 bg-white/[0.08] hover:bg-white/[0.16] border border-white/12 text-[#38BDF8]",
+                              "w-8 h-8 rounded-[10px] flex items-center justify-center shrink-0 bg-white/[0.08] hover:bg-white/[0.16] border border-white/12 text-[#5AC8FA]",
                               SPRING_ICON_BTN
                             )}
                             title="Hút màu từ màn hình"
@@ -3142,18 +3491,19 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                   />
                   <span
                     ref={strokeWidthDisplayRef}
-                    className="text-[11px] font-mono font-medium text-white/85 min-w-[26px] text-right tabular-nums select-none"
+                    className="text-[11.5px] font-sans font-medium text-white/85 min-w-[28px] text-right tabular-nums select-none"
                   >
                     {selectedStrokeWidth}px
                   </span>
                 </div>
               ) : (
                 /* Unified Apple Liquid Glass Typography Controls — Uniform h-8 Pill & Circle Geometry */
-                <div className="flex items-center gap-1.5">
+                <div className="flex items-center gap-1.5 font-sans">
                   {/* Font Family Pill Trigger */}
                   <div className="relative" ref={fontDropdownRef}>
                     <button
                       type="button"
+                      onMouseDown={(e) => e.preventDefault()}
                       onClick={() => {
                         const next = !isFontDropdownOpen;
                         setIsShapeMenuOpen(false);
@@ -3168,9 +3518,9 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                         "h-8 px-3 rounded-full bg-white/[0.08] hover:bg-white/[0.15] text-white/95 text-[12px] font-medium inline-flex items-center gap-1.5",
                         SPRING_COMPACT_BTN
                       )}
-                      title="Chọn phông chữ"
+                      title="Chọn phông chữ (hỗ trợ bôi đen từng từ)"
                     >
-                      <span className="truncate max-w-[108px]">
+                      <span className="truncate max-w-[100px]">
                         {FONT_FAMILIES.find((f) => f.value === selectedFontFamily)?.label.split('(')[0].trim() || 'Phông chữ'}
                       </span>
                       <SFChevronDown size={10} className={cn("transition-transform duration-200 ease-spring text-white/60 shrink-0", isFontDropdownOpen && "rotate-180")} />
@@ -3178,8 +3528,9 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
 
                     {fontDropdownPresence.shouldRender && (
                       <div
+                        onMouseDown={(e) => e.preventDefault()}
                         className={cn(
-                          "absolute bottom-full mb-2.5 left-0 w-64 rounded-[16px] bg-[#1c1c1e]/95 backdrop-blur-md border border-white/15 shadow-[0_24px_60px_rgba(0,0,0,0.72),inset_0_1px_0_rgba(255,255,255,0.16)] p-1.5 z-50 text-white",
+                          "absolute bottom-full mb-2.5 left-0 w-64 rounded-[16px] bg-[#1c1c1e]/95 backdrop-blur-xl border border-white/15 shadow-[0_24px_60px_rgba(0,0,0,0.72),inset_0_1px_0_rgba(255,255,255,0.16)] p-1.5 z-50 text-white",
                           fontDropdownPresence.isExiting ? "apple-popover-close-bl" : "apple-popover-bl"
                         )}
                       >
@@ -3190,6 +3541,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                               <button
                                 key={f.value}
                                 type="button"
+                                onMouseDown={(e) => e.preventDefault()}
                                 onClick={() => {
                                   handleFontFamilyChange(f.value);
                                   setIsFontDropdownOpen(false);
@@ -3223,10 +3575,11 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                     )}
                   </div>
 
-                  {/* Bold & Italic Segmented Capsule (h-8) */}
+                  {/* Rich Text Formatting Segmented Capsule: B / I / U / S / Aa (h-8) */}
                   <div className="h-8 p-0.5 rounded-full bg-white/[0.08] flex items-center gap-0.5">
                     <button
                       type="button"
+                      onMouseDown={(e) => e.preventDefault()}
                       onClick={handleToggleBold}
                       aria-label="In đậm"
                       aria-pressed={isBold}
@@ -3235,12 +3588,13 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                         SPRING_ICON_BTN,
                         isBold ? "bg-white/22 text-white shadow-2xs" : "text-white/65 hover:text-white hover:bg-white/10"
                       )}
-                      title="In đậm (Bold)"
+                      title="In đậm (Ctrl+B)"
                     >
                       <SFBold size={12} />
                     </button>
                     <button
                       type="button"
+                      onMouseDown={(e) => e.preventDefault()}
                       onClick={handleToggleItalic}
                       aria-label="In nghiêng"
                       aria-pressed={isItalic}
@@ -3249,9 +3603,62 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                         SPRING_ICON_BTN,
                         isItalic ? "bg-white/22 text-white shadow-2xs" : "text-white/65 hover:text-white hover:bg-white/10"
                       )}
-                      title="In nghiêng (Italic)"
+                      title="In nghiêng (Ctrl+I)"
                     >
                       <SFItalic size={12} />
+                    </button>
+                    <button
+                      type="button"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={handleToggleUnderline}
+                      aria-label="Gạch chân"
+                      aria-pressed={isUnderline}
+                      className={cn(
+                        "w-7 h-7 rounded-full flex items-center justify-center",
+                        SPRING_ICON_BTN,
+                        isUnderline ? "bg-white/22 text-white shadow-2xs" : "text-white/65 hover:text-white hover:bg-white/10"
+                      )}
+                      title="Gạch chân (Ctrl+U)"
+                    >
+                      <SFUnderline size={12} />
+                    </button>
+                    <button
+                      type="button"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={handleToggleStrikethrough}
+                      aria-label="Gạch ngang"
+                      aria-pressed={isStrikethrough}
+                      className={cn(
+                        "w-7 h-7 rounded-full flex items-center justify-center",
+                        SPRING_ICON_BTN,
+                        isStrikethrough ? "bg-white/22 text-white shadow-2xs" : "text-white/65 hover:text-white hover:bg-white/10"
+                      )}
+                      title="Gạch ngang (Ctrl+Shift+X)"
+                    >
+                      <SFStrikethrough size={12} />
+                    </button>
+                    <button
+                      type="button"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={handleCycleTextCase}
+                      aria-label="Chuyển kiểu chữ hoa/thường"
+                      aria-pressed={textCase !== 'none'}
+                      className={cn(
+                        "h-7 px-2 rounded-full flex items-center justify-center text-[11.5px] font-semibold tracking-[-0.02em]",
+                        SPRING_ICON_BTN,
+                        textCase !== 'none'
+                          ? "bg-[#0A84FF]/28 text-[#60a5fa] shadow-2xs"
+                          : "text-white/70 hover:text-white hover:bg-white/10"
+                      )}
+                      title={
+                        textCase === 'uppercase'
+                          ? 'Kiểu chữ: IN HOA (nhấn để chuyển Viết Hoa Đầu Từ)'
+                          : textCase === 'capitalize'
+                          ? 'Kiểu chữ: Viết Hoa Đầu Từ (nhấn để về bình thường)'
+                          : 'Chuyển kiểu chữ: Thường → IN HOA → Viết Hoa Đầu Từ'
+                      }
+                    >
+                      {textCase === 'uppercase' ? 'AA' : 'Aa'}
                     </button>
                   </div>
 
@@ -3259,6 +3666,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                   <div className="h-8 p-0.5 rounded-full bg-white/[0.08] flex items-center gap-0.5">
                     <button
                       type="button"
+                      onMouseDown={(e) => e.preventDefault()}
                       onClick={() => handleTextAlignChange('left')}
                       aria-label="Căn lề trái"
                       aria-pressed={selectedTextAlign === 'left'}
@@ -3273,6 +3681,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                     </button>
                     <button
                       type="button"
+                      onMouseDown={(e) => e.preventDefault()}
                       onClick={() => handleTextAlignChange('center')}
                       aria-label="Căn giữa"
                       aria-pressed={selectedTextAlign === 'center'}
@@ -3287,6 +3696,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                     </button>
                     <button
                       type="button"
+                      onMouseDown={(e) => e.preventDefault()}
                       onClick={() => handleTextAlignChange('right')}
                       aria-label="Căn lề phải"
                       aria-pressed={selectedTextAlign === 'right'}
@@ -3305,6 +3715,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                   <div className="relative" ref={textEffectsRef}>
                     <button
                       type="button"
+                      onMouseDown={(e) => e.preventDefault()}
                       onClick={() => {
                         const next = !isTextEffectsOpen;
                         setIsShapeMenuOpen(false);
@@ -3327,18 +3738,18 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                       <SFSparkles size={14} />
                     </button>
 
-                    {/* Text Effects Menu — Minimalist Apple Dark Studio Glass (No redundant box header) */}
+                    {/* Text Effects Menu — Apple HIG Dark Studio Glass with SF Pro Typography */}
                     {textEffectsPresence.shouldRender && (
                       <div
                         className={cn(
-                          "absolute bottom-full mb-2.5 right-0 w-[292px] rounded-[18px] bg-[#1c1c1e]/95 backdrop-blur-md border border-white/14 shadow-[0_24px_64px_rgba(0,0,0,0.72),inset_0_1px_0_rgba(255,255,255,0.16)] p-2.5 z-50 text-white",
+                          "absolute bottom-full mb-2.5 right-0 w-[296px] rounded-[20px] bg-[#18181d]/95 backdrop-blur-xl border border-white/14 shadow-[0_24px_64px_rgba(0,0,0,0.72),inset_0_1px_0_rgba(255,255,255,0.16)] p-2.5 z-50 text-white font-sans select-none",
                           textEffectsPresence.isExiting ? "apple-popover-close-br" : "apple-popover-br"
                         )}
                       >
-                        <div className="flex flex-col gap-2 text-[12px]">
+                        <div className="flex flex-col gap-2 text-[12.5px]">
                           {/* 1. Drop Shadow Controls */}
-                          <div className="flex flex-col gap-2 p-2.5 rounded-[12px] bg-white/[0.055] border border-white/[0.08]">
-                            <div className="flex items-center justify-between font-medium text-white/95">
+                          <div className="flex flex-col gap-2 p-2.5 rounded-[13px] bg-white/[0.06] border border-white/[0.08]">
+                            <div className="flex items-center justify-between font-semibold tracking-[-0.01em] text-white/95">
                               <span>Đổ bóng</span>
                               <AppleSwitch
                                 checked={textEffects.shadowEnabled || false}
@@ -3351,8 +3762,8 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                             </div>
                             {textEffects.shadowEnabled && (
                               <div className="flex flex-col gap-2.5 pt-2.5 border-t border-white/[0.08]">
-                                <div className="grid grid-cols-[80px_1fr_36px] items-center gap-2.5">
-                                  <span className="text-[11.5px] text-white/65 truncate">Độ nhòe</span>
+                                <div className="grid grid-cols-[80px_1fr_38px] items-center gap-2.5">
+                                  <span className="text-[11.5px] font-medium text-white/65 truncate">Độ nhòe</span>
                                   <input
                                     type="range"
                                     aria-label="Độ nhòe bóng chữ"
@@ -3367,10 +3778,10 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                                     }}
                                     className={cn("w-full", APPLE_SLIDER_CLASS)}
                                   />
-                                  <span className="text-[11px] font-mono text-white/85 text-right tabular-nums">{textEffects.shadowBlur ?? 6}px</span>
+                                  <span className="text-[11.5px] font-sans font-medium text-white/85 text-right tabular-nums">{textEffects.shadowBlur ?? 6}px</span>
                                 </div>
-                                <div className="grid grid-cols-[80px_1fr_36px] items-center gap-2.5">
-                                  <span className="text-[11.5px] text-white/65 truncate">Khoảng cách</span>
+                                <div className="grid grid-cols-[80px_1fr_38px] items-center gap-2.5">
+                                  <span className="text-[11.5px] font-medium text-white/65 truncate">Khoảng cách</span>
                                   <input
                                     type="range"
                                     aria-label="Khoảng cách bóng chữ"
@@ -3385,10 +3796,10 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                                     }}
                                     className={cn("w-full", APPLE_SLIDER_CLASS)}
                                   />
-                                  <span className="text-[11px] font-mono text-white/85 text-right tabular-nums">{textEffects.shadowOffset ?? 2}px</span>
+                                  <span className="text-[11.5px] font-sans font-medium text-white/85 text-right tabular-nums">{textEffects.shadowOffset ?? 2}px</span>
                                 </div>
-                                <div className="grid grid-cols-[80px_1fr_36px] items-center gap-2.5">
-                                  <span className="text-[11.5px] text-white/65 truncate">Góc đổ</span>
+                                <div className="grid grid-cols-[80px_1fr_38px] items-center gap-2.5">
+                                  <span className="text-[11.5px] font-medium text-white/65 truncate">Góc đổ</span>
                                   <input
                                     type="range"
                                     aria-label="Góc đổ bóng chữ"
@@ -3403,15 +3814,15 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                                     }}
                                     className={cn("w-full", APPLE_SLIDER_CLASS)}
                                   />
-                                  <span className="text-[11px] font-mono text-white/85 text-right tabular-nums">{textEffects.shadowAngle ?? 45}°</span>
+                                  <span className="text-[11.5px] font-sans font-medium text-white/85 text-right tabular-nums">{textEffects.shadowAngle ?? 45}°</span>
                                 </div>
                               </div>
                             )}
                           </div>
 
                           {/* 2. Text Outline / Stroke Controls */}
-                          <div className="flex flex-col gap-2 p-2.5 rounded-[12px] bg-white/[0.055] border border-white/[0.08]">
-                            <div className="flex items-center justify-between font-medium text-white/95">
+                          <div className="flex flex-col gap-2 p-2.5 rounded-[13px] bg-white/[0.06] border border-white/[0.08]">
+                            <div className="flex items-center justify-between font-semibold tracking-[-0.01em] text-white/95">
                               <span>Viền chữ</span>
                               <AppleSwitch
                                 checked={textEffects.strokeEnabled || false}
@@ -3424,8 +3835,8 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                             </div>
                             {textEffects.strokeEnabled && (
                               <div className="flex flex-col gap-2.5 pt-2.5 border-t border-white/[0.08]">
-                                <div className="grid grid-cols-[80px_1fr_36px] items-center gap-2.5">
-                                  <span className="text-[11.5px] text-white/65 truncate">Độ dày</span>
+                                <div className="grid grid-cols-[80px_1fr_38px] items-center gap-2.5">
+                                  <span className="text-[11.5px] font-medium text-white/65 truncate">Độ dày</span>
                                   <input
                                     type="range"
                                     aria-label="Độ dày viền chữ"
@@ -3440,23 +3851,29 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                                     }}
                                     className={cn("w-full", APPLE_SLIDER_CLASS)}
                                   />
-                                  <span className="text-[11px] font-mono text-white/85 text-right tabular-nums">{textEffects.strokeWidth ?? 2}px</span>
+                                  <span className="text-[11.5px] font-sans font-medium text-white/85 text-right tabular-nums">{textEffects.strokeWidth ?? 2}px</span>
                                 </div>
-                                <div className="grid grid-cols-[80px_1fr_36px] items-center gap-2.5">
-                                  <span className="text-[11.5px] text-white/85 truncate">Màu viền</span>
-                                  <span className="text-[11px] font-mono text-white/80 uppercase">
-                                    {textEffects.strokeColor || '#000000'}
+                                <div className="grid grid-cols-[80px_1fr_38px] items-center gap-2.5">
+                                  <span className="text-[11.5px] font-medium text-white/65 truncate">Màu viền</span>
+                                  <span className="text-[11.5px] font-sans font-medium text-white/85 tabular-nums uppercase tracking-[0.03em]">
+                                    {(textEffects.strokeColor || '#000000').toUpperCase()}
                                   </span>
                                   <div className="flex justify-end">
-                                    <input
-                                      type="color"
-                                      aria-label="Màu viền chữ"
-                                      value={textEffects.strokeColor || '#000000'}
-                                      onChange={(e) =>
-                                        updateTextEffects((prev) => ({ ...prev, strokeColor: e.target.value }))
-                                      }
-                                      className="w-6 h-6 rounded-full border border-white/30 bg-transparent cursor-pointer p-0 overflow-hidden [&::-webkit-color-swatch-wrapper]:p-0 [&::-webkit-color-swatch]:border-0 [&::-webkit-color-swatch]:rounded-full"
-                                    />
+                                    <label
+                                      className="relative w-6 h-6 rounded-full border border-white/35 shadow-[0_1px_4px_rgba(0,0,0,0.45),inset_0_1px_1px_rgba(255,255,255,0.18)] cursor-pointer transition-transform duration-150 ease-spring hover:scale-110 active:scale-95 block"
+                                      style={{ backgroundColor: textEffects.strokeColor || '#000000' }}
+                                      title="Chọn màu viền chữ"
+                                    >
+                                      <input
+                                        type="color"
+                                        aria-label="Màu viền chữ"
+                                        value={textEffects.strokeColor || '#000000'}
+                                        onChange={(e) =>
+                                          updateTextEffects((prev) => ({ ...prev, strokeColor: e.target.value.toUpperCase() }))
+                                        }
+                                        className="opacity-0 absolute inset-0 w-full h-full cursor-pointer"
+                                      />
+                                    </label>
                                   </div>
                                 </div>
                               </div>
@@ -3464,39 +3881,65 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                           </div>
 
                           {/* 3. Text Blur Controls */}
-                          <div className="flex flex-col gap-2 p-2.5 rounded-[12px] bg-white/[0.055] border border-white/[0.08]">
-                            <div className="flex items-center justify-between font-medium text-white/95">
+                          <div className="flex flex-col gap-2 p-2.5 rounded-[13px] bg-white/[0.06] border border-white/[0.08]">
+                            <div className="flex items-center justify-between font-semibold tracking-[-0.01em] text-white/95">
                               <span>Làm mờ</span>
                               <AppleSwitch
                                 checked={textEffects.blurEnabled || false}
                                 onChange={(checked) =>
-                                  updateTextEffects((prev) => ({ ...prev, blurEnabled: checked }))
+                                  updateTextEffects((prev) => ({
+                                    ...prev,
+                                    blurEnabled: checked,
+                                    blurRadius: checked ? Math.max(1, prev.blurRadius || 2) : prev.blurRadius,
+                                  }))
                                 }
                                 size="sm"
                                 title="Bật/tắt làm mờ chữ"
                               />
                             </div>
-                            {textEffects.blurEnabled && (
-                              <div className="grid grid-cols-[80px_1fr_36px] items-center gap-2.5 pt-2.5 border-t border-white/[0.08]">
-                                <span className="text-[11.5px] text-white/65 truncate">Mức mờ</span>
-                                <input
-                                  type="range"
-                                  aria-label="Mức làm mờ chữ"
-                                  min={1}
-                                  max={10}
-                                  value={textEffects.blurRadius ?? 2}
-                                  onChange={(e) =>
-                                    updateTextEffects((prev) => ({ ...prev, blurRadius: Number(e.target.value) }))
-                                  }
-                                  style={{
-                                    background: `linear-gradient(to right, #0A84FF 0%, #0A84FF ${Math.round((((textEffects.blurRadius ?? 2) - 1) / 9) * 100)}%, rgba(255,255,255,0.20) ${Math.round((((textEffects.blurRadius ?? 2) - 1) / 9) * 100)}%, rgba(255,255,255,0.20) 100%)`,
-                                  }}
-                                  className={cn("w-full", APPLE_SLIDER_CLASS)}
-                                />
-                                <span className="text-[11px] font-mono text-white/85 text-right tabular-nums">{textEffects.blurRadius ?? 2}px</span>
-                              </div>
-                            )}
+                            {textEffects.blurEnabled && (() => {
+                              const effectiveBlur = Math.max(1, textEffects.blurRadius || 2);
+                              const blurPct = Math.round(((effectiveBlur - 1) / 9) * 100);
+                              return (
+                                <div className="grid grid-cols-[80px_1fr_38px] items-center gap-2.5 pt-2.5 border-t border-white/[0.08]">
+                                  <span className="text-[11.5px] font-medium text-white/65 truncate">Mức mờ</span>
+                                  <input
+                                    type="range"
+                                    aria-label="Mức làm mờ chữ"
+                                    min={1}
+                                    max={10}
+                                    value={effectiveBlur}
+                                    onChange={(e) =>
+                                      updateTextEffects((prev) => ({ ...prev, blurRadius: Number(e.target.value) }))
+                                    }
+                                    style={{
+                                      background: `linear-gradient(to right, #0A84FF 0%, #0A84FF ${blurPct}%, rgba(255,255,255,0.20) ${blurPct}%, rgba(255,255,255,0.20) 100%)`,
+                                    }}
+                                    className={cn("w-full", APPLE_SLIDER_CLASS)}
+                                  />
+                                  <span className="text-[11.5px] font-sans font-medium text-white/85 text-right tabular-nums">{effectiveBlur}px</span>
+                                </div>
+                              );
+                            })()}
                           </div>
+
+                          {(textEffects.shadowEnabled || textEffects.strokeEnabled || textEffects.blurEnabled) && (
+                            <button
+                              type="button"
+                              onMouseDown={(e) => e.preventDefault()}
+                              onClick={() =>
+                                updateTextEffects((prev) => ({
+                                  ...prev,
+                                  shadowEnabled: false,
+                                  strokeEnabled: false,
+                                  blurEnabled: false,
+                                }))
+                              }
+                              className="h-7 rounded-[10px] bg-white/[0.06] hover:bg-white/[0.12] text-[11.5px] font-medium text-white/75 hover:text-white transition-colors cursor-pointer"
+                            >
+                              Tắt tất cả hiệu ứng
+                            </button>
+                          )}
                         </div>
                       </div>
                     )}
@@ -3515,9 +3958,9 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                         background: `linear-gradient(to right, #007AFF 0%, #007AFF ${fontSliderPct}%, rgba(255,255,255,0.22) ${fontSliderPct}%, rgba(255,255,255,0.22) 100%)`,
                       }}
                       className={cn("w-16 sm:w-20", APPLE_SLIDER_CLASS)}
-                      title={`Kích thước cỡ chữ: ${selectedFontSize}px`}
+                      title={`Kích thước cỡ chữ: ${selectedFontSize}px (hỗ trợ bôi đen từng từ)`}
                     />
-                    <span className="text-[11px] font-mono font-medium text-white/85 min-w-[28px] text-right tabular-nums select-none">
+                    <span className="text-[11.5px] font-sans font-medium text-white/85 min-w-[30px] text-right tabular-nums select-none">
                       {selectedFontSize}px
                     </span>
                   </div>
@@ -3555,7 +3998,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
         {activeTool !== 'crop' && imgLoaded && (
           <div
             onMouseDown={(e) => e.stopPropagation()}
-            className="flex items-center gap-0.5 h-[44px] px-1.5 rounded-full bg-[#16161a]/78 dark:bg-white/[0.08] backdrop-blur-md border border-white/15 shadow-[0_20px_60px_rgba(0,0,0,0.65),inset_0_1px_0.5px_rgba(255,255,255,0.28)] text-white select-none shrink-0"
+            className="flex items-center gap-0.5 h-[44px] px-1.5 rounded-full bg-[#16161a]/78 dark:bg-white/[0.08] backdrop-blur-xl border border-white/15 shadow-[0_20px_60px_rgba(0,0,0,0.65),inset_0_1px_0.5px_rgba(255,255,255,0.28)] text-white font-sans select-none shrink-0"
           >
             <button
               type="button"
@@ -3564,18 +4007,18 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
               aria-label="Thu nhỏ ảnh"
               title="Thu nhỏ (Ctrl + cuộn xuống)"
               className={cn(
-                'w-8 h-8 rounded-full flex items-center justify-center text-[15px] font-medium text-white/85 hover:text-white hover:bg-white/12 disabled:opacity-30 disabled:pointer-events-none',
+                'w-8 h-8 rounded-full flex items-center justify-center text-white/85 hover:text-white hover:bg-white/12 disabled:opacity-30 disabled:pointer-events-none',
                 SPRING_ICON_BTN
               )}
             >
-              −
+              <SFMinus size={11.5} />
             </button>
             <button
               type="button"
               onClick={resetEditorViewport}
               title={editorZoom !== 1 || editorPan.x !== 0 || editorPan.y !== 0 ? 'Nhấp để đặt lại 100% vừa khung' : 'Mức thu phóng hiện tại'}
               className={cn(
-                'min-w-[50px] h-8 px-2 rounded-full text-[12px] font-semibold tabular-nums transition-colors cursor-pointer',
+                'min-w-[52px] h-8 px-2 rounded-full text-[12px] font-sans font-semibold tracking-[-0.01em] tabular-nums transition-colors cursor-pointer',
                 editorZoom !== 1 || editorPan.x !== 0 || editorPan.y !== 0
                   ? 'text-[#5AC8FA] bg-[#0A84FF]/15 hover:bg-[#0A84FF]/25'
                   : 'text-white/95 hover:bg-white/10'
@@ -3590,16 +4033,16 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
               aria-label="Phóng to ảnh"
               title="Phóng to (Ctrl + cuộn lên)"
               className={cn(
-                'w-8 h-8 rounded-full flex items-center justify-center text-[15px] font-medium text-white/85 hover:text-white hover:bg-white/12 disabled:opacity-30 disabled:pointer-events-none',
+                'w-8 h-8 rounded-full flex items-center justify-center text-white/85 hover:text-white hover:bg-white/12 disabled:opacity-30 disabled:pointer-events-none',
                 SPRING_ICON_BTN
               )}
             >
-              +
+              <SFPlus size={11.5} />
             </button>
             {editorZoom > 1 && (
               <>
                 <span className="w-px h-4 bg-white/15 mx-1" />
-                <span className="hidden sm:inline text-[11px] font-medium text-white/75 pr-2">
+                <span className="hidden sm:inline text-[11.5px] font-sans font-medium text-white/75 pr-2">
                   Giữ Space để kéo
                 </span>
               </>

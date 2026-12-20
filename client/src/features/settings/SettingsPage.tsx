@@ -24,18 +24,19 @@ type SettingsTab = (typeof SETTINGS_TABS)[number];
 const isValidSettingsTab = (val: string | null): val is SettingsTab =>
   Boolean(val && (SETTINGS_TABS as readonly string[]).includes(val));
 
-export const SettingsPage: React.FC = () => {
+export const SettingsPage: React.FC<{ isActive?: boolean }> = ({ isActive = true }) => {
   const [searchParams, setSearchParams] = useSearchParams();
   const initialTab = searchParams.get('tab');
-  const [activeTab, setActiveTab] = useState<SettingsTab>(
-    isValidSettingsTab(initialTab) ? initialTab : 'backup'
-  );
+  const resolvedInitialTab: SettingsTab = isValidSettingsTab(initialTab) ? initialTab : 'backup';
+  const [activeTab, setActiveTab] = useState<SettingsTab>(resolvedInitialTab);
+  const [visitedTabs, setVisitedTabs] = useState<Set<SettingsTab>>(() => new Set([resolvedInitialTab]));
   const { animationClass } = useDirectionalTab(activeTab, SETTINGS_TABS);
 
   useEffect(() => {
     const paramTab = searchParams.get('tab');
     if (isValidSettingsTab(paramTab) && paramTab !== activeTab) {
       setActiveTab(paramTab);
+      setVisitedTabs((prev) => (prev.has(paramTab) ? prev : new Set(prev).add(paramTab)));
     }
   }, [searchParams, activeTab]);
 
@@ -43,6 +44,7 @@ export const SettingsPage: React.FC = () => {
     (tab: string) => {
       if (!isValidSettingsTab(tab)) return;
       setActiveTab(tab);
+      setVisitedTabs((prev) => (prev.has(tab) ? prev : new Set(prev).add(tab)));
       setSearchParams({ tab }, { replace: true });
     },
     [setSearchParams]
@@ -109,15 +111,21 @@ export const SettingsPage: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    loadStats();
-    loadStorageAndSyncStatus();
+    if (!isActive) return;
+    const rafId = window.requestAnimationFrame(() => {
+      void loadStats();
+      void loadStorageAndSyncStatus();
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, [isActive, loadStats, loadStorageAndSyncStatus]);
 
+  useEffect(() => {
     const unsub = autoBackupManager.subscribe((time, syncing) => {
       setLastAutoBackupTime(time);
       setIsAutoSyncing(syncing);
     });
     return unsub;
-  }, [loadStats, loadStorageAndSyncStatus]);
+  }, []);
 
   return (
     <div className="w-full pb-[calc(env(safe-area-inset-bottom,0px)+8rem)]">
@@ -140,35 +148,45 @@ export const SettingsPage: React.FC = () => {
 
       <div className="max-w-4xl mx-auto mt-6">
         <div className="relative">
-          <div className={activeTab === 'backup' ? `${animationClass} block` : 'hidden'}>
-            <BackupTab
-              counts={counts}
-              storageBytes={storageBytes}
-              onRefreshStats={loadStats}
-              onRefreshSyncStatus={loadStorageAndSyncStatus}
-            />
-          </div>
+          {visitedTabs.has('backup') && (
+            <div className={activeTab === 'backup' ? `${animationClass} block` : 'hidden'}>
+              <BackupTab
+                counts={counts}
+                storageBytes={storageBytes}
+                onRefreshStats={loadStats}
+                onRefreshSyncStatus={loadStorageAndSyncStatus}
+              />
+            </div>
+          )}
 
-          <div className={activeTab === 'shield' ? `${animationClass} block` : 'hidden'}>
-            <ShieldTab
-              storageStatus={storageStatus}
-              lastAutoBackupTime={lastAutoBackupTime}
-              isAutoSyncing={isAutoSyncing}
-              onRefreshSyncStatus={loadStorageAndSyncStatus}
-            />
-          </div>
+          {visitedTabs.has('shield') && (
+            <div className={activeTab === 'shield' ? `${animationClass} block` : 'hidden'}>
+              <ShieldTab
+                storageStatus={storageStatus}
+                lastAutoBackupTime={lastAutoBackupTime}
+                isAutoSyncing={isAutoSyncing}
+                onRefreshSyncStatus={loadStorageAndSyncStatus}
+              />
+            </div>
+          )}
 
-          <div className={activeTab === 'smtp' ? `${animationClass} block` : 'hidden'}>
-            <SmtpTab />
-          </div>
+          {visitedTabs.has('smtp') && (
+            <div className={activeTab === 'smtp' ? `${animationClass} block` : 'hidden'}>
+              <SmtpTab />
+            </div>
+          )}
 
-          <div className={activeTab === 'ai' ? `${animationClass} block` : 'hidden'}>
-            <AiKeysTab />
-          </div>
+          {visitedTabs.has('ai') && (
+            <div className={activeTab === 'ai' ? `${animationClass} block` : 'hidden'}>
+              <AiKeysTab />
+            </div>
+          )}
 
-          <div className={activeTab === 'appearance' ? `${animationClass} block` : 'hidden'}>
-            <AppearanceTab />
-          </div>
+          {visitedTabs.has('appearance') && (
+            <div className={activeTab === 'appearance' ? `${animationClass} block` : 'hidden'}>
+              <AppearanceTab />
+            </div>
+          )}
         </div>
       </div>
     </div>

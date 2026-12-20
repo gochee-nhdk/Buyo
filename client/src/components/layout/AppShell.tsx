@@ -23,11 +23,16 @@ const loadExcelImportModal = () =>
   import('@/components/excel/ExcelImportModal').then((m) => ({ default: m.ExcelImportModal }));
 const loadQuickNoteWindow = () =>
   import('@/components/notes/QuickNoteWindow').then((m) => ({ default: m.QuickNoteWindow }));
-const prefetchSettingsPage = () => import('@/features/settings/SettingsPage');
+const loadSettingsPage = () =>
+  import('@/features/settings/SettingsPage').then((m) => ({ default: m.SettingsPage }));
+const prefetchSettingsPage = loadSettingsPage;
+
+import { UnifiedWorkspacePage } from '@/features/workspace/UnifiedWorkspacePage';
 
 const CommandPalette = React.lazy(loadCommandPalette);
 const ExcelImportModal = React.lazy(loadExcelImportModal);
 const QuickNoteWindow = React.lazy(loadQuickNoteWindow);
+const SettingsPage = React.lazy(loadSettingsPage);
 import { useUiStore, resolveTheme } from '@/stores/ui-store';
 import { toggleThemeWithIris } from '@/lib/themeTransition';
 import { useNoteStore } from '@/stores/note-store';
@@ -43,7 +48,7 @@ import { cn } from '@/lib/utils';
 import { dataService } from '@/services/dataService';
 
 const navItems = [
-  { to: '/', label: 'Bàn làm việc chính', icon: <SFSquareGrid2x2 size={16} /> },
+  { to: '/', label: 'Bàn làm việc', icon: <SFSquareGrid2x2 size={16} /> },
   { to: '/settings', label: 'Cài đặt & Dữ liệu', icon: <SFGearshapeFill size={16} /> },
 ];
 
@@ -200,6 +205,19 @@ export const AppShell: React.FC = () => {
     };
   }, [recordActivity, checkAutoLock]);
 
+  const isWorkspaceRoute = location.pathname === '/';
+  const isSettingsRoute = location.pathname === '/settings';
+  const isPrimaryKeepAliveRoute = isWorkspaceRoute || isSettingsRoute;
+  const [hasVisitedWorkspace, setHasVisitedWorkspace] = useState(isWorkspaceRoute);
+  const [hasVisitedSettings, setHasVisitedSettings] = useState(isSettingsRoute);
+  const scrollPositionsRef = useRef<Record<string, number>>({});
+  const prevPathRef = useRef<string>(location.pathname);
+
+  useEffect(() => {
+    if (isWorkspaceRoute && !hasVisitedWorkspace) setHasVisitedWorkspace(true);
+    if (isSettingsRoute && !hasVisitedSettings) setHasVisitedSettings(true);
+  }, [isWorkspaceRoute, isSettingsRoute, hasVisitedWorkspace, hasVisitedSettings]);
+
   const activeTabKey = location.pathname.startsWith('/settings')
     ? '/settings'
     : '/';
@@ -226,9 +244,17 @@ export const AppShell: React.FC = () => {
     );
   }, [isSidebarCollapsed]);
 
-  // Scroll to top on route change
+  // Save & restore per-route scroll position smoothly without triggering layout thrash
   useEffect(() => {
-    mainRef.current?.scrollTo({ top: 0, behavior: 'instant' });
+    const el = mainRef.current;
+    const prevPath = prevPathRef.current;
+    if (el && prevPath !== location.pathname) {
+      scrollPositionsRef.current[prevPath] = el.scrollTop;
+      const nextTop = scrollPositionsRef.current[location.pathname] ?? 0;
+      el.scrollTo({ top: nextTop, behavior: 'instant' });
+      setIsScrolled(nextTop > 12);
+      prevPathRef.current = location.pathname;
+    }
   }, [location.pathname]);
 
   // ✅ Global Ctrl+K / ⌘K, Ctrl+\, and Alt+N / Ctrl+J listeners
@@ -560,13 +586,37 @@ export const AppShell: React.FC = () => {
           </div>
         </header>
 
-        {/* Page Content Viewport */}
+        {/* Page Content Viewport — Keep-Alive primary routes for 0ms lag-free switching */}
         <main ref={mainRef} className="flex-1 p-4 sm:p-5 lg:p-6 pl-[max(1rem,env(safe-area-inset-left,0px))] pr-[max(1rem,env(safe-area-inset-right,0px))] pb-24 sm:pb-24 lg:pb-24 overflow-y-auto overflow-x-hidden overscroll-y-contain [-webkit-overflow-scrolling:touch] scroll-smooth">
-          <div key={location.pathname} className="page-glide-enter">
-            <ErrorBoundary key={location.pathname} compact fallbackTitle="Trang này gặp sự cố hiển thị">
-              <Outlet />
-            </ErrorBoundary>
-          </div>
+          {hasVisitedWorkspace && (
+            <div
+              aria-hidden={!isWorkspaceRoute}
+              className={isWorkspaceRoute ? 'page-glide-enter' : 'hidden'}
+            >
+              <ErrorBoundary compact fallbackTitle="Bàn làm việc gặp sự cố hiển thị">
+                <UnifiedWorkspacePage />
+              </ErrorBoundary>
+            </div>
+          )}
+          {hasVisitedSettings && (
+            <div
+              aria-hidden={!isSettingsRoute}
+              className={isSettingsRoute ? 'page-glide-enter' : 'hidden'}
+            >
+              <ErrorBoundary compact fallbackTitle="Cài đặt & Dữ liệu gặp sự cố hiển thị">
+                <React.Suspense fallback={null}>
+                  <SettingsPage isActive={isSettingsRoute} />
+                </React.Suspense>
+              </ErrorBoundary>
+            </div>
+          )}
+          {!isPrimaryKeepAliveRoute && (
+            <div key={location.pathname} className="page-glide-enter">
+              <ErrorBoundary key={location.pathname} compact fallbackTitle="Trang này gặp sự cố hiển thị">
+                <Outlet />
+              </ErrorBoundary>
+            </div>
+          )}
         </main>
       </div>
 

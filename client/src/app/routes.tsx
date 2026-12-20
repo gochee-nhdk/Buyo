@@ -1,29 +1,14 @@
-import React from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { AppShell } from '@/components/layout/AppShell';
 import { NotFoundPage } from '@/components/ui/NotFoundPage';
-import { UnifiedWorkspacePage } from '@/features/workspace/UnifiedWorkspacePage';
-
-const SettingsPage = React.lazy(() =>
-  import('@/features/settings/SettingsPage').then((m) => ({ default: m.SettingsPage }))
-);
 
 export default function RoutesConfig() {
   return (
     <Routes>
       <Route path="/" element={<AppShell />}>
-        {/* Main Workspace (All-in-One Sheet View) */}
-        <Route index element={<UnifiedWorkspacePage />} />
-
-        {/* Unified Settings & Data Hub (Lazy-loaded route chunk) */}
-        <Route
-          path="settings"
-          element={
-            <React.Suspense fallback={null}>
-              <SettingsPage />
-            </React.Suspense>
-          }
-        />
+        {/* Main Workspace & Settings are rendered via Keep-Alive inside AppShell for zero-lag switching */}
+        <Route index element={null} />
+        <Route path="settings" element={null} />
 
         {/* Backward-compatible redirects */}
         <Route path="links" element={<Navigate to="/?tab=links" replace />} />
