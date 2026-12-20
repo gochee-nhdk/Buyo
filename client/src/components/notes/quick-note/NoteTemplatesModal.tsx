@@ -40,12 +40,12 @@ const TemplateTypeSwitcher: React.FC<{
       ref={trackRef}
       role="tablist"
       aria-label="Chọn loại mẫu"
-      className="liquid-glass-segmented-track touch-manipulation relative grid grid-cols-2 p-1 rounded-full select-none"
+      className="relative grid grid-cols-2 p-1 rounded-full bg-black/[0.055] dark:bg-white/[0.08] border border-black/[0.05] dark:border-white/10 select-none"
     >
       <span
         ref={pillRef}
         aria-hidden="true"
-        className="pointer-events-none absolute inset-y-1 left-0 rounded-full z-0 liquid-lens-pill-active origin-center transform-gpu opacity-0 transition-opacity duration-micro ease-spring before:content-[''] before:absolute before:inset-x-2.5 before:top-0 before:h-px before:bg-gradient-to-r before:from-transparent before:via-white/85 before:to-transparent before:opacity-80 dark:before:via-white/35"
+        className="pointer-events-none absolute top-1 bottom-1 left-0 rounded-full z-0 bg-white dark:bg-[#2c2c34] shadow-[0_1px_4px_rgba(0,0,0,0.12),0_0.5px_1px_rgba(0,0,0,0.06)] opacity-0 transition-opacity duration-150"
       />
       {(['note', 'checklist'] as const).map((typeOpt) => {
         const active = value === typeOpt;
@@ -57,15 +57,17 @@ const TemplateTypeSwitcher: React.FC<{
             data-tab-id={typeOpt}
             type="button"
             onClick={() => onChange(typeOpt)}
-            className={`group touch-manipulation transform-gpu relative z-10 h-8 rounded-full inline-flex items-center justify-center gap-1.5 text-[12.5px] tracking-[-0.01em] active:scale-[0.98] active:duration-press transition-[color,background-color,transform] duration-hover ease-spring cursor-pointer ${
+            className={`relative z-10 h-8 rounded-full inline-flex items-center justify-center gap-1.5 text-[12.5px] font-medium tracking-[-0.01em] transition-colors duration-200 cursor-pointer ${
               active
                 ? 'text-[#0071e3] dark:text-[#4da6ff] font-semibold'
-                : 'text-[#6e6e73] dark:text-[#a1a1a6] font-medium hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'
+                : 'text-[#6e6e73] dark:text-[#a1a1a6] hover:text-[#1d1d1f] dark:hover:text-white'
             }`}
           >
-            <span className="shrink-0 transition-transform duration-hover ease-spring group-hover:scale-[1.06] group-active:scale-95">
-              {typeOpt === 'note' ? <SFSquareAndPencil size={13} /> : <SFCheckmarkSquare size={13} />}
-            </span>
+            {typeOpt === 'note' ? (
+              <SFSquareAndPencil size={13} />
+            ) : (
+              <SFCheckmarkSquare size={13} />
+            )}
             <span>{typeOpt === 'note' ? 'Ghi chú' : 'To-do'}</span>
           </button>
         );
