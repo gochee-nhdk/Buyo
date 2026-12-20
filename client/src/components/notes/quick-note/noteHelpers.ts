@@ -1,6 +1,7 @@
 import { QuickNoteColor, NoteImageAttachment } from '@/types/workspace';
 import { sanitizeNoteHTML } from '@/services/backupService';
 import { attachmentService } from '@/services/attachmentService';
+import { linkifyNoteHtml } from './noteRichEntities';
 
 export const COLOR_MAP: Record<
   QuickNoteColor,
@@ -684,8 +685,8 @@ export const ensureHtml = (content: string, noteImages?: NoteImageAttachment[]):
     } catch {}
   }
 
-  if (/<(p|div|h[1-6]|ul|ol|li|b|strong|i|em|u|s|strike|br|span|img)\b[^>]*>/i.test(cleaned)) {
-    return sanitizeNoteHTML(cleaned.replace(/^#\s+(.*?)$/gm, '<h2>$1</h2>'));
+  if (/<(p|div|h[1-6]|ul|ol|li|b|strong|i|em|u|s|strike|br|span|img|a|font)\b[^>]*>/i.test(cleaned)) {
+    return sanitizeNoteHTML(linkifyNoteHtml(cleaned.replace(/^#\s+(.*?)$/gm, '<h2>$1</h2>')));
   }
   const rendered = cleaned
     .split('\n')
@@ -700,7 +701,7 @@ export const ensureHtml = (content: string, noteImages?: NoteImageAttachment[]):
       return `<p>${l}</p>`;
     })
     .join('');
-  return sanitizeNoteHTML(rendered);
+  return sanitizeNoteHTML(linkifyNoteHtml(rendered));
 };
 
 export const extractPlainText = (html: string): string => {

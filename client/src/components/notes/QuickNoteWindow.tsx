@@ -140,6 +140,16 @@ import {
   removeAttachmentFromHtml,
 } from './quick-note/noteHelpers';
 import {
+  NOTE_TEXT_COLORS,
+  NOTE_TEXT_COLOR_MAP,
+  type NoteTextColorId,
+  type NoteSmartEntityType,
+  detectActiveTextColorId,
+  applyNoteTextColor,
+  linkifyEditorDomPreservingSelection,
+  extractNoteActionEntities,
+} from './quick-note/noteRichEntities';
+import {
   type ExcelSheetPreview,
   type DocxBlock,
   type PptxSlide,
@@ -289,6 +299,27 @@ export const QuickNoteWindow: React.FC = () => {
   const [showCompactAiMenu, setShowCompactAiMenu] = useState(false);
   const compactAiPresence = useAnimatedPresence(showCompactAiMenu, 180);
   const compactAiMenuRef = useRef<HTMLDivElement>(null);
+
+  // Text color picker menus (Main toolbar + Floating selection toolbar)
+  const [showToolbarColorMenu, setShowToolbarColorMenu] = useState(false);
+  const toolbarColorPresence = useAnimatedPresence(showToolbarColorMenu, 180);
+  const toolbarColorMenuRef = useRef<HTMLDivElement>(null);
+  const [showFloatingColorMenu, setShowFloatingColorMenu] = useState(false);
+  const floatingColorPresence = useAnimatedPresence(showFloatingColorMenu, 180);
+  const floatingColorMenuRef = useRef<HTMLDivElement>(null);
+
+  // Inline Smart Entity (Phone / Email / URL) Quick-Action Popover & copy feedback
+  const [activeEntityPopover, setActiveEntityPopover] = useState<{
+    type: NoteSmartEntityType;
+    value: string;
+    label: string;
+    href: string;
+    top: number;
+    left: number;
+    openUp: boolean;
+  } | null>(null);
+  const entityPopoverRef = useRef<HTMLDivElement>(null);
+  const [copiedNoteEntityKey, setCopiedNoteEntityKey] = useState<string | null>(null);
 
   // Dedicated To-do item reminder modal state (Separate from note reminder modal)
   const [todoReminderTarget, setTodoReminderTarget] = useState<{
@@ -809,6 +840,48 @@ export const QuickNoteWindow: React.FC = () => {
   }, [showFloatingAiMenu]);
   const [mathAnimatedRowIndex, setMathAnimatedRowIndex] = useState<number | null>(null);
 
+  // Auto-close Text Color pickers & Smart Entity popover on outside click or Escape
+  useEffect(() => {
+    if (!showToolbarColorMenu && !showFloatingColorMenu && !activeEntityPopover) return;
+    const handleOutside = (e: MouseEvent) => {
+      const target = e.target as Node;
+      if (showToolbarColorMenu && toolbarColorMenuRef.current && !toolbarColorMenuRef.current.contains(target)) {
+        setShowToolbarColorMenu(false);
+      }
+      if (showFloatingColorMenu && floatingColorMenuRef.current && !floatingColorMenuRef.current.contains(target)) {
+        setShowFloatingColorMenu(false);
+      }
+      if (
+        activeEntityPopover &&
+        entityPopoverRef.current &&
+        !entityPopoverRef.current.contains(target) &&
+        !(target instanceof HTMLElement && target.closest('a.apple-note-entity'))
+      ) {
+        setActiveEntityPopover(null);
+      }
+    };
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setShowToolbarColorMenu(false);
+        setShowFloatingColorMenu(false);
+        setActiveEntityPopover(null);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    window.addEventListener('keydown', handleEsc);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      window.removeEventListener('keydown', handleEsc);
+    };
+  }, [showToolbarColorMenu, showFloatingColorMenu, activeEntityPopover]);
+
+  // Reset color pickers & entity popover cleanly when switching note or mode
+  useEffect(() => {
+    setShowToolbarColorMenu(false);
+    setShowFloatingColorMenu(false);
+    setActiveEntityPopover(null);
+  }, [activeNoteId, editorMode]);
+
   // Active text formatting states for toolbar highlighting
   const [activeFormats, setActiveFormats] = useState<{
     bold: boolean;
@@ -818,6 +891,7 @@ export const QuickNoteWindow: React.FC = () => {
     headingLevel: 0 | 1 | 2 | 3; // 0 = normal text, 1 = h1, 2 = h2, 3 = h3
     bullet: boolean;
     number: boolean;
+    textColor: NoteTextColorId;
   }>({
     bold: false,
     italic: false,
@@ -826,6 +900,7 @@ export const QuickNoteWindow: React.FC = () => {
     headingLevel: 0,
     bullet: false,
     number: false,
+    textColor: 'default',
   });
 
   // Initial load
@@ -1742,7 +1817,7 @@ export const QuickNoteWindow: React.FC = () => {
         const lastRect = lineRects.length > 0 ? lineRects[lineRects.length - 1] : firstRect;
 
         const toolbarHeight = 38;
-        const toolbarWidth = 330;
+        const toolbarWidth = 366;
         const toolbarHalfWidth = toolbarWidth / 2;
 
         const lastCharX = lastRect.left + lastRect.width;
@@ -1797,7 +1872,8 @@ export const QuickNoteWindow: React.FC = () => {
           const bullet = document.queryCommandState('insertUnorderedList');
           const number = document.queryCommandState('insertOrderedList');
           const headingLevel = detectHeadingLevel(sel);
-          setActiveFormats({ bold, italic, underline, strike, headingLevel, bullet, number });
+          const textColor = detectActiveTextColorId(sel, editorRef.current);
+          setActiveFormats({ bold, italic, underline, strike, headingLevel, bullet, number, textColor });
         } catch (_) {}
 
         return;
@@ -1814,12 +1890,14 @@ export const QuickNoteWindow: React.FC = () => {
       const number = document.queryCommandState('insertOrderedList');
       const sel = window.getSelection();
       const headingLevel = detectHeadingLevel(sel);
-      setActiveFormats({ bold, italic, underline, strike, headingLevel, bullet, number });
+      const textColor = detectActiveTextColorId(sel, editorRef.current);
+      setActiveFormats({ bold, italic, underline, strike, headingLevel, bullet, number, textColor });
     } catch (_) {}
 
     setSelectionState(null);
     setToolbarCoords(null);
     setShowFloatingAiMenu(false);
+    setShowFloatingColorMenu(false);
     if (!writingToolLoadingRef.current && !aiDraftRef.current) {
       setSelectionBounds(null);
     }
@@ -1915,8 +1993,10 @@ export const QuickNoteWindow: React.FC = () => {
       const strike = document.queryCommandState('strikeThrough');
       const bullet = document.queryCommandState('insertUnorderedList');
       const number = document.queryCommandState('insertOrderedList');
-      const headingLevel = detectHeadingLevel(window.getSelection());
-      setActiveFormats({ bold, italic, underline, strike, headingLevel, bullet, number });
+      const sel = window.getSelection();
+      const headingLevel = detectHeadingLevel(sel);
+      const textColor = detectActiveTextColorId(sel, targetEl);
+      setActiveFormats({ bold, italic, underline, strike, headingLevel, bullet, number, textColor });
     } catch (_) {}
 
     const updatedHtml = targetEl.innerHTML;
@@ -1928,6 +2008,67 @@ export const QuickNoteWindow: React.FC = () => {
     }, 300);
     playPopSound();
   };
+
+  const handleApplyTextColor = (colorId: NoteTextColorId) => {
+    const targetEl = editorRef.current;
+    if (!targetEl) return;
+    targetEl.focus();
+
+    applyNoteTextColor(targetEl, colorId);
+    setActiveFormats((prev) => ({ ...prev, textColor: colorId }));
+    setShowToolbarColorMenu(false);
+    setShowFloatingColorMenu(false);
+
+    const updatedHtml = targetEl.innerHTML;
+    setLocalContent(updatedHtml);
+    localContentRef.current = updatedHtml;
+    if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
+    debounceTimerRef.current = setTimeout(() => {
+      updateActiveNote({ content: updatedHtml });
+    }, 300);
+    playPopSound();
+  };
+
+  const handleCopyNoteEntity = useCallback(async (value: string, key: string, message: string) => {
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(value);
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = value;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+      }
+      setCopiedNoteEntityKey(key);
+      toast.success(message, { duration: 1500 });
+      playPopSound();
+      window.setTimeout(() => {
+        setCopiedNoteEntityKey((prev) => (prev === key ? null : prev));
+      }, 1500);
+    } catch {
+      toast.error('Không thể sao chép vào bộ nhớ tạm');
+    }
+  }, []);
+
+  const syncSmartEntitiesInEditor = useCallback(() => {
+    const targetEl = editorRef.current;
+    if (!targetEl) return;
+    const mutated = linkifyEditorDomPreservingSelection(targetEl);
+    if (!mutated) return;
+    const updatedHtml = targetEl.innerHTML;
+    localContentRef.current = updatedHtml;
+    setLocalContent(updatedHtml);
+    if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
+    debounceTimerRef.current = setTimeout(() => {
+      if (activeNoteIdRef.current) {
+        updateNote(activeNoteIdRef.current, { content: updatedHtml });
+      }
+    }, 300);
+  }, [updateNote]);
 
   const handleExecuteSelectedWritingTool = async (action: WritingToolAction) => {
     // Cancel any previous in-flight Writing Tools request cleanly
@@ -3207,6 +3348,24 @@ export const QuickNoteWindow: React.FC = () => {
       }
     }
     // ── End Markdown shortcuts ──────────────────────────────────────────────────
+
+    // Dismiss any open entity action pill while user is actively editing
+    if (activeEntityPopover) {
+      setActiveEntityPopover(null);
+    }
+
+    // Fast O(1) inline linkification trigger on Space or Enter (zero IME interference)
+    const isBoundaryKey =
+      !nativeEvent?.isComposing &&
+      !isDeleting &&
+      (nativeEvent?.data === ' ' || nativeEvent?.inputType === 'insertParagraph' || nativeEvent?.inputType === 'insertLineBreak');
+    if (isBoundaryKey) {
+      const sel = window.getSelection();
+      const focusText = sel?.focusNode?.textContent || '';
+      if (/@|\.|:\/\/|\d{4,}/.test(focusText)) {
+        syncSmartEntitiesInEditor();
+      }
+    }
   };
 
   const handleEditorPaste = (e: React.ClipboardEvent<HTMLDivElement>) => {
@@ -3214,6 +3373,9 @@ export const QuickNoteWindow: React.FC = () => {
     if (text && !e.clipboardData.types.includes('Files')) {
       e.preventDefault();
       document.execCommand('insertText', false, text);
+      if (/@|\.|:\/\/|\d{4,}/.test(text)) {
+        window.setTimeout(() => syncSmartEntitiesInEditor(), 0);
+      }
     }
   };
 
@@ -3559,7 +3721,69 @@ export const QuickNoteWindow: React.FC = () => {
       }
       return;
     }
+
+    // 6. Nhấp vào thực thể thông minh (SĐT / Email / Link) trong nội dung ghi chú
+    const entityEl = target.closest('a.apple-note-entity') as HTMLAnchorElement | null;
+    if (entityEl && editorRef.current?.contains(entityEl)) {
+      e.preventDefault();
+      const entityType = (entityEl.getAttribute('data-smart-entity') || 'url') as NoteSmartEntityType;
+      const entityValue = entityEl.getAttribute('data-entity-value') || entityEl.getAttribute('href') || '';
+      const entityLabel = entityEl.getAttribute('data-entity-label') || entityEl.textContent?.trim() || entityValue;
+      const entityHref = entityEl.getAttribute('href') || '';
+
+      // Ctrl+Click / Cmd+Click: mở trực tiếp hành động chính
+      if (e.ctrlKey || e.metaKey) {
+        if (entityType === 'url') {
+          const safeUrl = sanitizeUrl(entityValue || entityHref);
+          if (safeUrl) window.open(safeUrl, '_blank', 'noopener,noreferrer');
+        } else if (entityHref) {
+          window.location.href = entityHref;
+        }
+        setActiveEntityPopover(null);
+        return;
+      }
+
+      // Nhấp thường (không bôi đen): mở thanh tác vụ nhanh ngay sát thực thể mà vẫn giữ con trỏ chỉnh sửa
+      const sel = window.getSelection();
+      if (!sel || sel.isCollapsed) {
+        const canvasRect = canvasRef.current?.getBoundingClientRect();
+        const elRect = entityEl.getBoundingClientRect();
+        if (canvasRect) {
+          const rawLeft = elRect.left - canvasRect.left + elRect.width / 2;
+          const clampedLeft = Math.max(115, Math.min(canvasRect.width - 115, rawLeft));
+          const spaceAbove = elRect.top - canvasRect.top;
+          const openUp = spaceAbove >= 46;
+          const top = openUp
+            ? Math.max(4, elRect.top - canvasRect.top - 42)
+            : Math.min(canvasRect.height - 42, elRect.bottom - canvasRect.top + 6);
+          setActiveEntityPopover({
+            type: entityType,
+            value: entityValue,
+            label: entityLabel,
+            href: entityHref,
+            top,
+            left: clampedLeft,
+            openUp,
+          });
+          playPopSound();
+        }
+      }
+      return;
+    }
+
+    if (activeEntityPopover) {
+      setActiveEntityPopover(null);
+    }
   };
+
+  // ──────── Detected Smart Entities (Phone / Email / Link) for Quick Action Strip ────────
+  const detectedNoteEntities = useMemo(() => {
+    const rawSource =
+      editorMode === 'checklist'
+        ? localChecklist || ''
+        : extractPlainText(localContent || '');
+    return extractNoteActionEntities(rawSource);
+  }, [editorMode, localChecklist, localContent]);
 
   // ──────── Parse Checklist Rows & match taskReminders ────────
   const checklistRows: ChecklistRow[] = useMemo(() => {
@@ -5149,6 +5373,33 @@ export const QuickNoteWindow: React.FC = () => {
                   <button
                     type="button"
                     onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => {
+                      setShowCompactAiMenu(false);
+                      setShowToolbarColorMenu((prev) => !prev);
+                    }}
+                    className={`w-7 h-7 rounded-full hover:scale-105 active:scale-90 flex flex-col items-center justify-center transition-[transform,opacity,background-color,border-color,color] duration-150 ease-spring touch-manipulation cursor-pointer ${
+                      showToolbarColorMenu
+                        ? 'bg-[#0071e3]/12 text-[#0071e3] dark:text-[#4da6ff] ring-1 ring-[#0071e3]/30'
+                        : 'text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/6 dark:hover:bg-white/10'
+                    }`}
+                    title={`Đổi màu chữ (${NOTE_TEXT_COLOR_MAP[activeFormats.textColor].label})`}
+                    aria-label="Đổi màu chữ"
+                    aria-expanded={showToolbarColorMenu}
+                  >
+                    <span className="font-semibold text-[12px] leading-none select-none">A</span>
+                    <span
+                      className="w-3.5 h-[2.5px] rounded-full mt-[1.5px] transition-colors duration-150"
+                      style={{
+                        backgroundColor:
+                          activeFormats.textColor === 'default'
+                            ? 'currentColor'
+                            : NOTE_TEXT_COLOR_MAP[activeFormats.textColor].swatchHex,
+                      }}
+                    />
+                  </button>
+                  <button
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
                     onClick={() => handleApplyFormat('h1')}
                     className={`w-7 h-7 rounded-full hover:scale-105 active:scale-90 flex items-center justify-center transition-[transform,opacity,background-color,border-color,color] duration-150 ease-spring touch-manipulation cursor-pointer ${
                       activeFormats.headingLevel === 1
@@ -5215,6 +5466,64 @@ export const QuickNoteWindow: React.FC = () => {
                     <SFListNumber size={13.5} />
                   </button>
                 </div>
+
+                {/* Apple Liquid Glass Text Color Popover — Anchored on outer toolbar to avoid overflow-x clipping */}
+                {toolbarColorPresence.shouldRender && (
+                  <div
+                    ref={toolbarColorMenuRef}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={(e) => e.stopPropagation()}
+                    className={`absolute left-0 top-full mt-1.5 rounded-2xl bg-white dark:bg-[#1c1c1e] border border-black/10 dark:border-white/15 shadow-[0_20px_48px_-8px_rgba(0,0,0,0.22),0_4px_14px_rgba(0,0,0,0.06),inset_0_1px_1px_rgba(255,255,255,0.9)] dark:shadow-[0_20px_48px_rgba(0,0,0,0.7),inset_0_1px_1px_rgba(255,255,255,0.12)] px-2.5 py-2 z-50 select-none ${
+                      toolbarColorPresence.isExiting ? 'apple-popover-close-tl' : 'apple-popover-tl'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-3 mb-1.5 px-0.5">
+                      <span className="text-[11px] font-semibold text-[#6e6e73] dark:text-[#98989f]">Màu chữ</span>
+                      {activeFormats.textColor !== 'default' && (
+                        <button
+                          type="button"
+                          onMouseDown={(e) => e.preventDefault()}
+                          onClick={() => handleApplyTextColor('default')}
+                          className="text-[10.5px] font-medium text-[#0071e3] dark:text-[#4da6ff] hover:underline cursor-pointer"
+                        >
+                          Đặt lại
+                        </button>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      {NOTE_TEXT_COLORS.map((color) => {
+                        const isActive = activeFormats.textColor === color.id;
+                        return (
+                          <button
+                            key={color.id}
+                            type="button"
+                            onMouseDown={(e) => e.preventDefault()}
+                            onClick={() => handleApplyTextColor(color.id)}
+                            className={`w-6 h-6 rounded-full flex items-center justify-center transition-transform duration-150 ease-spring hover:scale-115 active:scale-90 cursor-pointer ${
+                              isActive
+                                ? 'ring-2 ring-[#0071e3] dark:ring-[#4da6ff] ring-offset-2 ring-offset-white dark:ring-offset-[#1c1c1e] scale-105'
+                                : 'ring-1 ring-black/10 dark:ring-white/15'
+                            }`}
+                            style={{
+                              backgroundColor:
+                                color.id === 'default' ? undefined : color.swatchHex,
+                            }}
+                            title={color.label}
+                            aria-label={`Màu chữ: ${color.label}`}
+                          >
+                            {color.id === 'default' ? (
+                              <span className="w-full h-full rounded-full bg-[#1d1d1f] dark:bg-[#f5f5f7] flex items-center justify-center text-[10px] font-bold text-white dark:text-[#1d1d1f] leading-none">
+                                A
+                              </span>
+                            ) : isActive ? (
+                              <SFCheckmark size={10} className="text-white drop-shadow-2xs" />
+                            ) : null}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
 
                 {/* Tools Dropdown trigger with outside click listener ref (Writing tools) */}
                 <div ref={compactAiMenuRef} className="relative shrink-0">
@@ -5627,8 +5936,12 @@ export const QuickNoteWindow: React.FC = () => {
                     onMouseDown={handleEditorMouseDown}
                     onMouseUp={handleEditorSelect}
                     onKeyUp={handleEditorSelect}
-                    onScroll={handleEditorSelect}
+                    onScroll={() => {
+                      handleEditorSelect();
+                      if (activeEntityPopover) setActiveEntityPopover(null);
+                    }}
                     onPaste={handleEditorPaste}
+                    onBlur={syncSmartEntitiesInEditor}
                     onClick={handleEditorClick}
                     className="flex-1 w-full bg-transparent border-0 outline-none shadow-none ring-0 focus:ring-0 focus:outline-none focus:border-none font-sans text-[14.5px] leading-relaxed text-[#1d1d1f] dark:text-[#f5f5f7] p-0 pr-1 selection:bg-purple-500/25 selection:text-[#1d1d1f] dark:selection:text-white overflow-y-auto overscroll-y-contain touch-pan-y min-h-0 [&_h1]:text-2xl [&_h1]:font-bold [&_h1_*]:font-bold [&_h1]:text-[#1d1d1f] dark:[&_h1]:text-white [&_h1]:mt-3 [&_h1]:mb-1.5 [&_h1]:leading-tight [&_h2]:text-xl [&_h2]:font-bold [&_h2_*]:font-bold [&_h2]:text-[#1d1d1f] dark:[&_h2]:text-white [&_h2]:mt-2 [&_h2]:mb-1 [&_h3]:text-[17px] [&_h3]:font-semibold [&_h3_*]:font-semibold [&_h3]:text-[#1d1d1f] dark:[&_h3]:text-white [&_h3]:mt-2 [&_h3]:mb-0.5 [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:my-1.5 [&_ol]:list-decimal [&_ol]:pl-5 [&_ol]:my-1.5 [&_li]:my-0.5 [&_b]:font-bold [&_strong]:font-bold [&_i]:italic [&_em]:italic [&_u]:underline [&_s]:line-through [&_img]:!max-w-[320px] [&_img]:!max-h-[220px] [&_img]:!w-auto [&_img]:!h-auto [&_img]:object-contain [&_img]:rounded-xl [&_img]:cursor-zoom-in [&_.apple-img-wrapper]:my-2 [&_.apple-img-wrapper_img]:!m-0 [&_.apple-img-wrapper_img]:!p-0 [&_.apple-img-wrapper_img]:!border-0 [&_.apple-img-wrapper_img]:!shadow-none [&_.apple-img-wrapper_img]:!block [&_.apple-file-attachment]:transition-colors hover:[&_.apple-file-attachment]:bg-black/[0.07] dark:hover:[&_.apple-file-attachment]:bg-white/[0.08] cursor-text scrollbar-thin [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-black/15 dark:[&::-webkit-scrollbar-thumb]:bg-white/20 [&::-webkit-scrollbar-thumb]:rounded-full hover:[&::-webkit-scrollbar-thumb]:bg-black/30"
                     style={{
@@ -5806,6 +6119,86 @@ export const QuickNoteWindow: React.FC = () => {
                         >
                           <span className="font-normal text-[13px] line-through decoration-[1.25px] leading-none select-none">S</span>
                         </button>
+
+                        {/* Floating Text Color Button & Popover */}
+                        <div ref={floatingColorMenuRef} className="relative">
+                          <button
+                            type="button"
+                            onMouseDown={(e) => {
+                              e.preventDefault();
+                              e.stopPropagation();
+                            }}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setShowFloatingAiMenu(false);
+                              setShowFloatingColorMenu((prev) => !prev);
+                            }}
+                            className={`w-7 h-7 rounded-full active:scale-90 flex flex-col items-center justify-center transition-[transform,opacity,background-color,color] cursor-pointer ${
+                              showFloatingColorMenu
+                                ? 'bg-[#0071e3]/12 text-[#0071e3] dark:text-[#4da6ff] ring-1 ring-[#0071e3]/30'
+                                : 'text-[#1d1d1f] dark:text-white hover:bg-black/5 dark:hover:bg-white/10'
+                            }`}
+                            title={`Đổi màu chữ (${NOTE_TEXT_COLOR_MAP[activeFormats.textColor].label})`}
+                            aria-label="Đổi màu chữ"
+                            aria-expanded={showFloatingColorMenu}
+                          >
+                            <span className="font-semibold text-[12px] leading-none select-none">A</span>
+                            <span
+                              className="w-3.5 h-[2.5px] rounded-full mt-[1.5px]"
+                              style={{
+                                backgroundColor:
+                                  activeFormats.textColor === 'default'
+                                    ? 'currentColor'
+                                    : NOTE_TEXT_COLOR_MAP[activeFormats.textColor].swatchHex,
+                              }}
+                            />
+                          </button>
+
+                          {floatingColorPresence.shouldRender && (
+                            <div
+                              onMouseDown={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                              }}
+                              className={`absolute left-1/2 -translate-x-1/2 rounded-2xl bg-white dark:bg-[#1c1c1e] border border-black/10 dark:border-white/15 shadow-[0_20px_48px_-8px_rgba(0,0,0,0.24),inset_0_1px_1px_rgba(255,255,255,0.9)] dark:shadow-[0_20px_48px_rgba(0,0,0,0.75)] px-2.5 py-2 z-50 select-none ${
+                                toolbarCoords.openMenuUp ? 'bottom-full mb-2' : 'top-full mt-2'
+                              } ${floatingColorPresence.isExiting ? 'apple-popover-close-tl' : 'apple-popover-tl'}`}
+                            >
+                              <div className="flex items-center gap-1.5">
+                                {NOTE_TEXT_COLORS.map((color) => {
+                                  const isActive = activeFormats.textColor === color.id;
+                                  return (
+                                    <button
+                                      key={color.id}
+                                      type="button"
+                                      onMouseDown={(e) => e.preventDefault()}
+                                      onClick={() => handleApplyTextColor(color.id)}
+                                      className={`w-5.5 h-5.5 rounded-full flex items-center justify-center transition-transform duration-150 ease-spring hover:scale-115 active:scale-90 cursor-pointer ${
+                                        isActive
+                                          ? 'ring-2 ring-[#0071e3] dark:ring-[#4da6ff] ring-offset-1.5 ring-offset-white dark:ring-offset-[#1c1c1e]'
+                                          : 'ring-1 ring-black/10 dark:ring-white/15'
+                                      }`}
+                                      style={{
+                                        backgroundColor:
+                                          color.id === 'default' ? undefined : color.swatchHex,
+                                      }}
+                                      title={color.label}
+                                      aria-label={`Màu chữ: ${color.label}`}
+                                    >
+                                      {color.id === 'default' ? (
+                                        <span className="w-full h-full rounded-full bg-[#1d1d1f] dark:bg-[#f5f5f7] flex items-center justify-center text-[9.5px] font-bold text-white dark:text-[#1d1d1f] leading-none">
+                                          A
+                                        </span>
+                                      ) : isActive ? (
+                                        <SFCheckmark size={9.5} className="text-white" />
+                                      ) : null}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          )}
+                        </div>
                       </div>
 
                       {/* Structure Formatting: Bullet, Number, Heading */}
@@ -6040,6 +6433,221 @@ export const QuickNoteWindow: React.FC = () => {
                       </div>
                     </div>
                   )}
+
+                  {/* Inline Smart Entity Quick-Action Pill (Phone / Email / Link) */}
+                  {activeEntityPopover && (() => {
+                    const pop = activeEntityPopover;
+                    const isHotline = pop.type === 'phone' && /^(?:1800|1900)/.test(pop.value);
+                    const copyKey = `pop-${pop.type}-${pop.value}`;
+                    const isCopied = copiedNoteEntityKey === copyKey;
+                    return (
+                      <div
+                        ref={entityPopoverRef}
+                        onMouseDown={(e) => e.preventDefault()}
+                        style={{ top: `${pop.top}px`, left: `${pop.left}px`, transform: 'translateX(-50%)' }}
+                        className="absolute z-40 inline-flex items-center gap-0.5 p-1 rounded-full bg-white dark:bg-[#1c1c1e] border border-black/[0.09] dark:border-white/[0.16] shadow-[0_14px_34px_-6px_rgba(0,0,0,0.22),inset_0_1px_1px_rgba(255,255,255,0.9)] dark:shadow-[0_16px_38px_rgba(0,0,0,0.72)] select-none apple-floating-toolbar-enter"
+                      >
+                        {pop.type === 'url' && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const safeUrl = sanitizeUrl(pop.value || pop.href);
+                              if (safeUrl) window.open(safeUrl, '_blank', 'noopener,noreferrer');
+                              setActiveEntityPopover(null);
+                            }}
+                            className="h-7 px-2.5 rounded-full inline-flex items-center gap-1.5 text-[11.5px] font-semibold text-[#0071e3] dark:text-[#4da6ff] hover:bg-[#0071e3]/10 active:scale-95 transition-[transform,background-color] duration-150 cursor-pointer"
+                            title={`Mở ${pop.value}`}
+                          >
+                            <SFLink size={11.5} />
+                            <span className="max-w-[140px] truncate">Mở liên kết</span>
+                            <SFArrowUpRight size={10} className="opacity-75" />
+                          </button>
+                        )}
+                        {pop.type === 'email' && (
+                          <a
+                            href={`mailto:${encodeURIComponent(pop.value.trim())}`}
+                            onClick={() => setActiveEntityPopover(null)}
+                            className="h-7 px-2.5 rounded-full inline-flex items-center gap-1.5 text-[11.5px] font-semibold text-[#5856d6] dark:text-[#7d7aff] hover:bg-[#5856d6]/10 active:scale-95 transition-[transform,background-color] duration-150"
+                            title={`Gửi email tới ${pop.value}`}
+                          >
+                            <SFEnvelope size={11.5} />
+                            <span>Gửi email</span>
+                          </a>
+                        )}
+                        {pop.type === 'phone' && (
+                          <>
+                            <a
+                              href={`tel:${pop.value.replace(/[^\d+*#]/g, '')}`}
+                              onClick={() => setActiveEntityPopover(null)}
+                              className="h-7 px-2.5 rounded-full inline-flex items-center gap-1.5 text-[11.5px] font-semibold tabular-nums text-[#248a3d] dark:text-[#30d158] hover:bg-[#34c759]/12 active:scale-95 transition-[transform,background-color] duration-150"
+                              title={`Gọi ${pop.label}`}
+                            >
+                              <SFPhone size={11.5} />
+                              <span>Gọi</span>
+                            </a>
+                            {!isHotline && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const cleanPhone = pop.value.replace(/[^\d+]/g, '');
+                                  if (cleanPhone) {
+                                    window.open(
+                                      ['https:', '', 'zalo.me', encodeURIComponent(cleanPhone)].join('/'),
+                                      '_blank',
+                                      'noopener,noreferrer'
+                                    );
+                                  }
+                                  setActiveEntityPopover(null);
+                                }}
+                                className="h-7 px-2 rounded-full inline-flex items-center gap-1 text-[11.5px] font-semibold text-[#0068FF] dark:text-[#4da6ff] hover:bg-[#0068FF]/10 active:scale-95 transition-[transform,background-color] duration-150 cursor-pointer"
+                                title={`Mở Zalo ${pop.label}`}
+                              >
+                                <ZaloLogo size={15} className="rounded-[4px]" />
+                                <span>Zalo</span>
+                              </button>
+                            )}
+                          </>
+                        )}
+                        <div className="w-[1px] h-4 bg-black/10 dark:bg-white/12 mx-0.5" />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const msg =
+                              pop.type === 'phone'
+                                ? `Đã chép SĐT ${pop.label}!`
+                                : pop.type === 'email'
+                                ? `Đã chép email ${pop.value}!`
+                                : `Đã chép link ${pop.label}!`;
+                            void handleCopyNoteEntity(pop.value, copyKey, msg);
+                          }}
+                          className="h-7 px-2 rounded-full inline-flex items-center gap-1 text-[11.5px] font-medium text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.06] dark:hover:bg-white/10 active:scale-95 transition-[transform,background-color] duration-150 cursor-pointer"
+                          title="Sao chép"
+                        >
+                          {isCopied ? (
+                            <SFCheckmark size={11.5} className="text-[#248a3d] dark:text-[#30d158]" />
+                          ) : (
+                            <SFSquareOnSquare size={11.5} />
+                          )}
+                          <span>{isCopied ? 'Đã chép' : 'Chép'}</span>
+                        </button>
+                      </div>
+                    );
+                  })()}
+                </div>
+              )}
+
+              {/* Smart Entities Strip (Auto-detected Phone / Email / Link) */}
+              {!isCompactWindow && detectedNoteEntities.length > 0 && (
+                <div
+                  className="pt-2 pb-1 flex items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden shrink-0 select-none"
+                  aria-label="Liên kết, email và số điện thoại được nhận diện"
+                >
+                  {detectedNoteEntities.map((chip) => {
+                    const copyKey = `note-chip-${chip.type}-${chip.value}`;
+                    const isCopied = copiedNoteEntityKey === copyKey;
+                    if (chip.type === 'phone') {
+                      const isHotline = /^(?:1800|1900)/.test(chip.value);
+                      return (
+                        <div
+                          key={copyKey}
+                          className="inline-flex items-center h-7 rounded-full bg-black/[0.035] dark:bg-white/[0.06] border border-black/[0.07] dark:border-white/[0.1] shrink-0 overflow-hidden shadow-2xs"
+                        >
+                          <a
+                            href={`tel:${chip.value.replace(/[^\d+*#]/g, '')}`}
+                            className="h-full pl-2.5 pr-2 inline-flex items-center gap-1.5 text-[11.5px] font-medium tabular-nums text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.05] dark:hover:bg-white/[0.08] active:scale-[0.98] transition-[transform,background-color] duration-150"
+                            title={`Gọi ${chip.label}`}
+                          >
+                            <SFPhone size={11} className="text-[#248a3d] dark:text-[#30d158] shrink-0" />
+                            <span className="whitespace-nowrap">{chip.label}</span>
+                          </a>
+                          {!isHotline && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const cleanPhone = chip.value.replace(/[^\d+]/g, '');
+                                if (cleanPhone) {
+                                  window.open(
+                                    ['https:', '', 'zalo.me', encodeURIComponent(cleanPhone)].join('/'),
+                                    '_blank',
+                                    'noopener,noreferrer'
+                                  );
+                                }
+                              }}
+                              className="h-full px-1.5 border-l border-black/[0.07] dark:border-white/[0.1] inline-flex items-center justify-center hover:bg-[#0068FF]/12 active:scale-90 transition-[transform,background-color] duration-150 cursor-pointer"
+                              title={`Mở Zalo ${chip.label}`}
+                              aria-label={`Mở Zalo ${chip.label}`}
+                            >
+                              <ZaloLogo size={15} className="rounded-[4px]" />
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => void handleCopyNoteEntity(chip.value, copyKey, `Đã chép SĐT ${chip.label}!`)}
+                            className="h-full px-2 border-l border-black/[0.07] dark:border-white/[0.1] text-[#6e6e73] dark:text-[#a1a1a6] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/[0.05] dark:hover:bg-white/[0.08] flex items-center justify-center active:scale-90 transition-[transform,background-color,color] duration-150 cursor-pointer"
+                            title="Sao chép SĐT"
+                            aria-label={`Sao chép SĐT ${chip.label}`}
+                          >
+                            {isCopied ? <SFCheckmark size={11} className="text-[#248a3d] dark:text-[#30d158]" /> : <SFSquareOnSquare size={11} />}
+                          </button>
+                        </div>
+                      );
+                    }
+                    if (chip.type === 'email') {
+                      return (
+                        <div
+                          key={copyKey}
+                          className="inline-flex items-center h-7 rounded-full bg-black/[0.035] dark:bg-white/[0.06] border border-black/[0.07] dark:border-white/[0.1] shrink-0 overflow-hidden shadow-2xs"
+                        >
+                          <a
+                            href={`mailto:${encodeURIComponent(chip.value.trim())}`}
+                            className="h-full pl-2.5 pr-2 inline-flex items-center gap-1.5 text-[11.5px] font-medium text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.05] dark:hover:bg-white/[0.08] active:scale-[0.98] transition-[transform,background-color] duration-150"
+                            title={`Gửi email tới ${chip.value}`}
+                          >
+                            <SFEnvelope size={11} className="text-[#5856d6] dark:text-[#7d7aff] shrink-0" />
+                            <span className="max-w-[160px] truncate">{chip.label}</span>
+                          </a>
+                          <button
+                            type="button"
+                            onClick={() => void handleCopyNoteEntity(chip.value, copyKey, `Đã chép email ${chip.value}!`)}
+                            className="h-full px-2 border-l border-black/[0.07] dark:border-white/[0.1] text-[#6e6e73] dark:text-[#a1a1a6] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/[0.05] dark:hover:bg-white/[0.08] flex items-center justify-center active:scale-90 transition-[transform,background-color,color] duration-150 cursor-pointer"
+                            title="Sao chép email"
+                            aria-label={`Sao chép email ${chip.value}`}
+                          >
+                            {isCopied ? <SFCheckmark size={11} className="text-[#248a3d] dark:text-[#30d158]" /> : <SFSquareOnSquare size={11} />}
+                          </button>
+                        </div>
+                      );
+                    }
+                    return (
+                      <div
+                        key={copyKey}
+                        className="inline-flex items-center h-7 rounded-full bg-black/[0.035] dark:bg-white/[0.06] border border-black/[0.07] dark:border-white/[0.1] shrink-0 overflow-hidden shadow-2xs"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const safeUrl = sanitizeUrl(chip.value);
+                            if (safeUrl) window.open(safeUrl, '_blank', 'noopener,noreferrer');
+                          }}
+                          className="h-full pl-2.5 pr-2 inline-flex items-center gap-1.5 text-[11.5px] font-medium text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.05] dark:hover:bg-white/[0.08] active:scale-[0.98] transition-[transform,background-color] duration-150 cursor-pointer"
+                          title={`Mở ${chip.value}`}
+                        >
+                          <SFLink size={11} className="text-[#0071e3] dark:text-[#4da6ff] shrink-0" />
+                          <span className="max-w-[155px] truncate">{chip.label}</span>
+                          <SFArrowUpRight size={9.5} className="text-[#86868b] shrink-0" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleCopyNoteEntity(chip.value, copyKey, `Đã chép link ${chip.label}!`)}
+                          className="h-full px-2 border-l border-black/[0.07] dark:border-white/[0.1] text-[#6e6e73] dark:text-[#a1a1a6] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/[0.05] dark:hover:bg-white/[0.08] flex items-center justify-center active:scale-90 transition-[transform,background-color,color] duration-150 cursor-pointer"
+                          title="Sao chép liên kết"
+                          aria-label={`Sao chép liên kết ${chip.label}`}
+                        >
+                          {isCopied ? <SFCheckmark size={11} className="text-[#248a3d] dark:text-[#30d158]" /> : <SFSquareOnSquare size={11} />}
+                        </button>
+                      </div>
+                    );
+                  })}
                 </div>
               )}
 

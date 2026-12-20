@@ -2450,6 +2450,96 @@ tbody td {
 }
 
 /* ==========================================================================
+   Apple Notes Adaptive Text Colors & Smart Data Detectors (Phone / Email / URL)
+   ========================================================================== */
+[data-note-color="gray"] { color: #6e6e73; }
+[data-note-color="red"] { color: #d70015; }
+[data-note-color="orange"] { color: #c93400; }
+[data-note-color="amber"] { color: #a16207; }
+[data-note-color="green"] { color: #248a3d; }
+[data-note-color="blue"] { color: #0071e3; }
+[data-note-color="purple"] { color: #8944ab; }
+[data-note-color="pink"] { color: #d30f45; }
+
+.dark [data-note-color="gray"] { color: #98989f !important; }
+.dark [data-note-color="red"] { color: #ff453a !important; }
+.dark [data-note-color="orange"] { color: #ff9f0a !important; }
+.dark [data-note-color="amber"] { color: #ffd60a !important; }
+.dark [data-note-color="green"] { color: #30d158 !important; }
+.dark [data-note-color="blue"] { color: #4da6ff !important; }
+.dark [data-note-color="purple"] { color: #bf5af2 !important; }
+.dark [data-note-color="pink"] { color: #ff375f !important; }
+
+.apple-note-entity {
+  text-decoration-line: underline;
+  text-decoration-thickness: 1.25px;
+  text-underline-offset: 2.5px;
+  border-radius: 5px;
+  padding: 0 1.5px;
+  margin: 0 -1.5px;
+  cursor: pointer;
+  transition: background-color 150ms ease, text-decoration-color 150ms ease;
+}
+
+.apple-note-entity-url {
+  color: #0071e3;
+  text-decoration-color: rgba(0, 113, 227, 0.36);
+}
+.apple-note-entity-url:hover {
+  background-color: rgba(0, 113, 227, 0.09);
+  text-decoration-color: rgba(0, 113, 227, 0.85);
+}
+.dark .apple-note-entity-url {
+  color: #4da6ff;
+  text-decoration-color: rgba(77, 166, 255, 0.4);
+}
+.dark .apple-note-entity-url:hover {
+  background-color: rgba(77, 166, 255, 0.14);
+  text-decoration-color: rgba(77, 166, 255, 0.9);
+}
+
+.apple-note-entity-email {
+  color: #5856d6;
+  text-decoration-color: rgba(88, 86, 214, 0.36);
+}
+.apple-note-entity-email:hover {
+  background-color: rgba(88, 86, 214, 0.09);
+  text-decoration-color: rgba(88, 86, 214, 0.85);
+}
+.dark .apple-note-entity-email {
+  color: #7d7aff;
+  text-decoration-color: rgba(125, 122, 255, 0.42);
+}
+.dark .apple-note-entity-email:hover {
+  background-color: rgba(125, 122, 255, 0.14);
+  text-decoration-color: rgba(125, 122, 255, 0.9);
+}
+
+.apple-note-entity-phone {
+  color: #248a3d;
+  font-variant-numeric: tabular-nums;
+  text-decoration-color: rgba(36, 138, 61, 0.36);
+}
+.apple-note-entity-phone:hover {
+  background-color: rgba(36, 138, 61, 0.09);
+  text-decoration-color: rgba(36, 138, 61, 0.85);
+}
+.dark .apple-note-entity-phone {
+  color: #30d158;
+  text-decoration-color: rgba(48, 209, 88, 0.42);
+}
+.dark .apple-note-entity-phone:hover {
+  background-color: rgba(48, 209, 88, 0.14);
+  text-decoration-color: rgba(48, 209, 88, 0.9);
+}
+
+/* Preserve explicit user-chosen text color when nested inside/around a detected entity */
+[data-note-color] > .apple-note-entity,
+.apple-note-entity [data-note-color] {
+  color: inherit;
+}
+
+/* ==========================================================================
    Apple macOS High-Contrast Grab & Drag Cursors (Visible on Light & Dark)
    Dual-tone: dark graphite silhouette with crisp 1.5px white outline & shadow
    ========================================================================== */
