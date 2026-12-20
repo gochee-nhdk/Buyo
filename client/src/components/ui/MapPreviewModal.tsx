@@ -247,7 +247,7 @@ export const MapPreviewModal: React.FC<MapPreviewModalProps> = ({
       zIndex={10010}
       title={currentStore ? `Bản đồ cửa hàng ${currentStore.storeCode}` : 'Bản đồ cửa hàng'}
       overlayClassName="p-3 sm:p-5 md:p-6"
-      contentClassName="relative w-full max-w-4xl bg-white/96 dark:bg-[#1c1c22]/96 rounded-[24px] border border-black/10 dark:border-white/15 shadow-[0_24px_80px_rgba(0,0,0,0.25),inset_0_1.5px_1px_rgba(255,255,255,0.95)] dark:shadow-[0_28px_84px_rgba(0,0,0,0.6),inset_0_1.5px_1px_rgba(255,255,255,0.12)] overflow-hidden flex flex-col z-10"
+      contentClassName="relative w-full max-w-4xl bg-white dark:bg-[#1c1c1e] rounded-[24px] border border-black/10 dark:border-white/15 shadow-[0_24px_80px_rgba(0,0,0,0.25),inset_0_1.5px_1px_rgba(255,255,255,0.95)] dark:shadow-[0_28px_84px_rgba(0,0,0,0.6),inset_0_1.5px_1px_rgba(255,255,255,0.12)] overflow-hidden flex flex-col z-10"
     >
       {currentStore && (
         <>
@@ -310,7 +310,7 @@ export const MapPreviewModal: React.FC<MapPreviewModalProps> = ({
               href={externalUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[12px] font-semibold text-white bg-gradient-to-b from-[#007aff] to-[#0062cc] shadow-[0_4px_12px_rgba(0,122,255,0.35),inset_0_1px_1px_rgba(255,255,255,0.6)] border border-white/30 active:scale-95 transition-[transform,opacity,background-color,border-color,color,box-shadow] cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[12px] font-semibold text-white bg-gradient-to-b from-[#007aff] to-[#0062cc] shadow-[0_4px_12px_rgba(0,122,255,0.35),inset_0_1px_1px_rgba(255,255,255,0.6)] border border-white/30 active:scale-95 transition-[transform,opacity,background-color,border-color,color] cursor-pointer"
               title="Mở trên ứng dụng Google Maps ngoài"
             >
               <SFLocationFill size={14} />
@@ -331,7 +331,7 @@ export const MapPreviewModal: React.FC<MapPreviewModalProps> = ({
         <div className="relative w-full h-[440px] sm:h-[490px] md:h-[540px] bg-[#eef0f3] dark:bg-[#121216] overflow-hidden">
           {/* Missing Location Warning Banner */}
           {hasNoAddress ? (
-            <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 p-6 text-center bg-white/80 dark:bg-black/70 backdrop-blur-md">
+            <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 p-6 text-center bg-white dark:bg-black/70">
               <div className="w-12 h-12 rounded-full bg-amber-500/15 flex items-center justify-center text-amber-600 dark:text-amber-400">
                 <SFExclamationmarkCircle size={24} />
               </div>
@@ -345,7 +345,7 @@ export const MapPreviewModal: React.FC<MapPreviewModalProps> = ({
                 href={externalUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="mt-2 inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#007aff] text-white text-xs font-semibold shadow-md active:scale-95 transition-[transform,opacity,background-color,border-color,color,box-shadow]"
+                className="mt-2 inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#007aff] text-white text-xs font-semibold shadow-md active:scale-95 transition-[transform,opacity,background-color,border-color,color]"
               >
                 <span>Tìm kiếm "{currentStore.storeCode}" trên Google Maps</span>
                 <SFArrowUpRightSquare size={14} />
@@ -356,7 +356,7 @@ export const MapPreviewModal: React.FC<MapPreviewModalProps> = ({
               {/* Apple Loading Skeleton with Smooth Cross-Fade */}
               <div
                 aria-hidden={!iframeLoading}
-                className={`absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-white/80 dark:bg-[#121216]/80 backdrop-blur-md transition-opacity duration-300 ${
+                className={`absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-white dark:bg-[#121216]/80 transition-opacity duration-300 ${
                   iframeLoading ? 'opacity-100' : 'opacity-0 pointer-events-none'
                 }`}
               >
@@ -386,7 +386,7 @@ export const MapPreviewModal: React.FC<MapPreviewModalProps> = ({
         </div>
 
         {/* Apple Liquid Glass Footer */}
-        <div className="px-5 sm:px-6 py-3.5 border-t border-black/[0.06] dark:border-white/10 flex items-center justify-between text-xs text-[#76767b] dark:text-[#a1a1a6] bg-[#fbfbfd]/80 dark:bg-white/[0.03] backdrop-blur-md">
+        <div className="px-5 sm:px-6 py-3.5 border-t border-black/[0.06] dark:border-white/10 flex items-center justify-between text-xs text-[#76767b] dark:text-[#a1a1a6] bg-[#fbfbfd]/80 dark:bg-white/[0.03]">
           <div className="flex items-center gap-2 min-w-0">
             <span className="w-2 h-2 rounded-full bg-[#34c759] shadow-[0_0_6px_rgba(52,199,89,0.7)] shrink-0" />
             <span className="truncate font-medium text-[#1d1d1f] dark:text-[#f5f5f7]">

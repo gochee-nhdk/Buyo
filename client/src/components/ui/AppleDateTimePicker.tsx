@@ -421,7 +421,7 @@ export const AppleDateTimePicker: React.FC<AppleDateTimePickerProps> = ({
           className={cn(
             'flex-1 flex items-center justify-between px-3 py-1.5 rounded-xl',
             'bg-black/[0.03] dark:bg-white/[0.05] hover:bg-[#0071e3]/10 dark:hover:bg-[#0071e3]/20',
-            'border border-black/5 dark:border-white/10 transition-[transform,opacity,background-color,border-color,color,box-shadow] cursor-pointer active:scale-95 group'
+            'border border-black/5 dark:border-white/10 transition-[transform,opacity,background-color,border-color,color] cursor-pointer active:scale-95 group'
           )}
           title="Cuộn chuột để đổi tháng, hoặc nhấp để mở bảng chọn tháng"
         >
@@ -445,7 +445,7 @@ export const AppleDateTimePicker: React.FC<AppleDateTimePickerProps> = ({
           className={cn(
             'flex-1 flex items-center justify-between px-3 py-1.5 rounded-xl',
             'bg-black/[0.03] dark:bg-white/[0.05] hover:bg-[#0071e3]/10 dark:hover:bg-[#0071e3]/20',
-            'border border-black/5 dark:border-white/10 transition-[transform,opacity,background-color,border-color,color,box-shadow] cursor-pointer active:scale-95 group'
+            'border border-black/5 dark:border-white/10 transition-[transform,opacity,background-color,border-color,color] cursor-pointer active:scale-95 group'
           )}
           title="Cuộn chuột để đổi năm, hoặc nhấp để mở bảng chọn năm"
         >
@@ -597,7 +597,7 @@ export const AppleDateTimePicker: React.FC<AppleDateTimePickerProps> = ({
           <button
             type="button"
             onClick={() => setIsOpen(false)}
-            className="px-4 py-1.5 rounded-xl text-[12px] font-semibold bg-[#0088FF] text-white hover:bg-[#0077ed] transition-[transform,opacity,background-color,border-color,color,box-shadow] duration-180 ease-spring cursor-pointer shadow-[0_2px_8px_rgba(0,136,255,0.35)] active:scale-95 shrink-0"
+            className="px-4 py-1.5 rounded-xl text-[12px] font-semibold bg-[#0088FF] text-white hover:bg-[#0077ed] transition-[transform,opacity,background-color,border-color,color] duration-180 ease-spring cursor-pointer shadow-[0_2px_8px_rgba(0,136,255,0.35)] active:scale-95 shrink-0"
           >
             Xong
           </button>
@@ -644,7 +644,7 @@ export const AppleDateTimePicker: React.FC<AppleDateTimePickerProps> = ({
                     type="button"
                     onClick={() => handleSelectMonthOrYear(navYear, mIdx)}
                     className={cn(
-                      'py-2.5 rounded-xl text-[12px] font-medium transition-[transform,background-color,color,box-shadow] duration-180 ease-spring cursor-pointer text-center active:scale-95',
+                      'py-2.5 rounded-xl text-[12px] font-medium transition-[transform,background-color,color] duration-180 ease-spring cursor-pointer text-center active:scale-95',
                       isCurrMonth
                         ? 'bg-[#0071e3] text-white font-semibold shadow-[0_2px_8px_rgba(0,113,227,0.35)]'
                         : 'bg-black/[0.025] dark:bg-white/[0.04] hover:bg-[#0071e3]/10 dark:hover:bg-[#0071e3]/20 hover:text-[#0071e3] dark:hover:text-[#2997ff] text-[#1d1d1f] dark:text-[#f5f5f7]'
@@ -669,7 +669,7 @@ export const AppleDateTimePicker: React.FC<AppleDateTimePickerProps> = ({
                     type="button"
                     onClick={() => handleSelectMonthOrYear(y, navMonth)}
                     className={cn(
-                      'py-2 rounded-xl text-[12px] font-medium transition-[transform,background-color,color,box-shadow] duration-180 ease-spring cursor-pointer tabular-nums text-center active:scale-95',
+                      'py-2 rounded-xl text-[12px] font-medium transition-[transform,background-color,color] duration-180 ease-spring cursor-pointer tabular-nums text-center active:scale-95',
                       isCurrYear
                         ? 'bg-[#0071e3] text-white font-semibold shadow-[0_2px_8px_rgba(0,113,227,0.35)]'
                         : 'bg-black/[0.025] dark:bg-white/[0.04] hover:bg-[#0071e3]/10 dark:hover:bg-[#0071e3]/20 hover:text-[#0071e3] dark:hover:text-[#2997ff] text-[#1d1d1f] dark:text-[#f5f5f7]'
@@ -707,7 +707,7 @@ export const AppleDateTimePicker: React.FC<AppleDateTimePickerProps> = ({
         }}
         className={cn(
           'w-full flex items-center justify-between px-3.5 py-2.5 rounded-2xl text-[12.5px] font-medium active:scale-95 transition-[transform,background-color,border-color] duration-hover ease-spring cursor-pointer shadow-2xs focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0088FF]/50 dark:focus-visible:ring-[#0091FF]/60',
-          'bg-white/95 dark:bg-[#1c1c22]/95 border border-black/10 dark:border-white/12',
+          'bg-white dark:bg-[#1c1c1e] border border-black/10 dark:border-white/12',
           'text-[#1d1d1f] dark:text-[#f5f5f7] hover:border-black/20 dark:hover:border-white/25',
           isOpen && 'border-[#0088FF] ring-2 ring-[#0088FF]/30 dark:border-[#0091FF] dark:ring-[#0091FF]/30 shadow-[0_0_14px_rgba(0,136,255,0.25)]'
         )}
@@ -744,7 +744,7 @@ export const AppleDateTimePicker: React.FC<AppleDateTimePickerProps> = ({
               'fixed inset-0 z-picker pointer-events-auto select-none',
               popoverCoords
                 ? 'overflow-visible'
-                : 'flex items-center justify-center p-4 bg-black/30 dark:bg-black/60 backdrop-blur-xs'
+                : 'flex items-center justify-center p-4 bg-black/30 dark:bg-black/60'
             )}
             onClick={() => setIsOpen(false)}
           >

@@ -32,13 +32,12 @@ export const QuickNoteFloatingButton: React.FC = () => {
         onClick={toggleNote}
         title="Ghi chú nhanh (Alt + N hoặc Ctrl + J)"
         aria-label="Mở ghi chú nhanh"
-        className={`group relative flex items-center gap-2.5 p-2.5 sm:px-4 sm:py-2.5 rounded-full
-          backdrop-blur-md bg-white/90 dark:bg-[#1c1c24]/92
+        className={`group relative flex items-center gap-2.5 p-2.5 sm:px-4 sm:py-2.5 rounded-full bg-white dark:bg-[#1c1c1e]
           border border-white/80 dark:border-white/25
           shadow-[0_12px_28px_-8px_rgba(0,0,0,0.16),inset_0_1.5px_1px_rgba(255,255,255,0.95),inset_0_-1.5px_1.5px_rgba(0,0,0,0.08)]
           hover:shadow-[0_16px_36px_-8px_rgba(245,158,11,0.32),inset_0_1.5px_1px_rgba(255,255,255,1)]
           hover:scale-[1.05] active:scale-[0.92]
-          transition-[transform,opacity,background-color,border-color,color,box-shadow] duration-200 ease-spring cursor-pointer
+          transition-[transform,opacity,background-color,border-color,color] duration-200 ease-spring cursor-pointer
           overflow-visible
         `}
       >

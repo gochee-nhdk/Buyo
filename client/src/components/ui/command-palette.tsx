@@ -894,7 +894,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       {/* Backdrop */}
       <div
         className={cn(
-          'fixed inset-0 bg-black/45 dark:bg-black/70 backdrop-blur-md',
+          'fixed inset-0 bg-black/45 dark:bg-black/70',
           isClosing ? 'liquid-backdrop-exit' : 'liquid-backdrop-enter'
         )}
         onClick={handleClose}
@@ -906,7 +906,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         aria-modal="true"
         aria-label="Tìm kiếm nhanh Spotlight"
         className={cn(
-          'relative w-[calc(100vw-24px)] sm:w-full max-w-2xl sm:max-w-[700px] max-h-[calc(100dvh-1.5rem)] sm:max-h-[calc(100dvh-7rem)] bg-white/98 dark:bg-[#1e1e24]/98 rounded-[22px] shadow-[0_32px_90px_rgba(0,0,0,0.32),0_10px_30px_rgba(0,0,0,0.12),inset_0_1.5px_1px_rgba(255,255,255,1)] dark:shadow-[0_36px_100px_rgba(0,0,0,0.85),0_12px_36px_rgba(0,0,0,0.6),inset_0_1.5px_1px_rgba(255,255,255,0.14)] border border-black/10 dark:border-white/14 overflow-hidden z-10 flex flex-col',
+          'relative w-[calc(100vw-24px)] sm:w-full max-w-2xl sm:max-w-[700px] max-h-[calc(100dvh-1.5rem)] sm:max-h-[calc(100dvh-7rem)] bg-white dark:bg-[#1c1c1e] rounded-[22px] shadow-[0_32px_90px_rgba(0,0,0,0.32),0_10px_30px_rgba(0,0,0,0.12),inset_0_1.5px_1px_rgba(255,255,255,1)] dark:shadow-[0_36px_100px_rgba(0,0,0,0.85),0_12px_36px_rgba(0,0,0,0.6),inset_0_1.5px_1px_rgba(255,255,255,0.14)] border border-black/10 dark:border-white/14 overflow-hidden overscroll-contain z-10 flex flex-col',
           isClosing ? 'liquid-droplet-exit' : 'liquid-droplet-enter'
         )}
       >
@@ -982,7 +982,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                 }
               }}
               className={cn(
-                'px-2.5 py-1 rounded-full font-semibold active:scale-95 transition-[transform,background-color,color,box-shadow] duration-150 ease-spring cursor-pointer flex items-center gap-1.5 whitespace-nowrap text-[12px]',
+                'px-2.5 py-1 rounded-full font-semibold active:scale-95 transition-[transform,background-color,color] duration-150 ease-spring cursor-pointer flex items-center gap-1.5 whitespace-nowrap text-[12px]',
                 activeCategory === cat.id
                   ? 'bg-[#0071e3] text-white shadow-[0_2px_8px_rgba(0,113,227,0.32)]'
                   : 'bg-black/[0.045] dark:bg-white/[0.07] text-[#555558] dark:text-[#d1d1d6] hover:bg-black/[0.08] dark:hover:bg-white/[0.13] hover:text-[#1d1d1f] dark:hover:text-white'
@@ -1163,7 +1163,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                           'inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold transition-[transform,background-color,color,opacity] duration-150 ease-spring active:scale-90 cursor-pointer shrink-0 border',
                           isCopied
                             ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30'
-                            : 'bg-white/80 dark:bg-white/[0.09] hover:bg-[#0071e3] hover:text-white dark:hover:bg-[#2997ff] text-[#555558] dark:text-[#d1d1d6] border-black/[0.07] dark:border-white/10 opacity-85 group-hover:opacity-100'
+                            : 'bg-white dark:bg-white/[0.09] hover:bg-[#0071e3] hover:text-white dark:hover:bg-[#2997ff] text-[#555558] dark:text-[#d1d1d6] border-black/[0.07] dark:border-white/10 opacity-85 group-hover:opacity-100'
                         )}
                         title={`Sao chép nhanh ${item.copyLabel || 'nội dung'}`}
                         aria-label={`Sao chép ${item.copyLabel || 'nội dung'}`}

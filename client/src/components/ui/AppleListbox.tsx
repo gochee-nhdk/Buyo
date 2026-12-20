@@ -189,7 +189,7 @@ export const AppleListbox: React.FC<AppleListboxProps> = ({
       }
       className={cn(
         !usePortal && 'absolute left-0 right-0 top-full mt-1.5 z-50',
-        'rounded-2xl bg-white/96 dark:bg-[#1c1c24]/96 backdrop-blur-md border border-black/10 dark:border-white/15 p-1.5 shadow-[0_24px_60px_-10px_rgba(0,0,0,0.28),0_6px_20px_rgba(0,0,0,0.08),inset_0_1px_1px_rgba(255,255,255,0.85)] dark:shadow-[0_28px_70px_-10px_rgba(0,0,0,0.7),0_8px_24px_rgba(0,0,0,0.4),inset_0_1px_1px_rgba(255,255,255,0.14)] select-none text-left',
+        'rounded-2xl bg-white dark:bg-[#1c1c1e] border border-black/10 dark:border-white/15 p-1.5 shadow-[0_24px_60px_-10px_rgba(0,0,0,0.28),0_6px_20px_rgba(0,0,0,0.08),inset_0_1px_1px_rgba(255,255,255,0.85)] dark:shadow-[0_28px_70px_-10px_rgba(0,0,0,0.7),0_8px_24px_rgba(0,0,0,0.4),inset_0_1px_1px_rgba(255,255,255,0.14)] select-none text-left',
         isExiting
           ? coords?.placement === 'top'
             ? 'apple-picker-close-up pointer-events-none'
@@ -200,7 +200,7 @@ export const AppleListbox: React.FC<AppleListboxProps> = ({
       )}
     >
       {/* Scrollable Items List */}
-      <div className="max-h-56 overflow-y-auto space-y-0.5 py-0.5 pr-0.5 scrollbar-thin">
+      <div className="max-h-56 overflow-y-auto overscroll-contain space-y-0.5 py-0.5 pr-0.5 scrollbar-thin">
         {normalizedOptions.map((opt) => {
           const isSelected = !isCustomSelected && opt.value === value;
           return (
@@ -211,7 +211,7 @@ export const AppleListbox: React.FC<AppleListboxProps> = ({
               aria-selected={isSelected}
               onClick={() => handleSelectOption(opt.value)}
               className={cn(
-                'w-full flex items-center justify-between px-3 py-2 rounded-xl text-[12.5px] active:scale-[0.98] transition-[transform,opacity,background-color,border-color,color,box-shadow] duration-150 ease-spring cursor-pointer text-left',
+                'w-full flex items-center justify-between px-3 py-2 rounded-xl text-[12.5px] active:scale-[0.98] transition-[transform,opacity,background-color,border-color,color] duration-150 ease-spring cursor-pointer text-left',
                 isSelected
                   ? 'bg-[#0088FF]/12 dark:bg-[#0091FF]/20 text-[#0088FF] dark:text-[#0091FF] font-semibold'
                   : 'text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.05] dark:hover:bg-white/[0.08] font-normal'
@@ -253,7 +253,7 @@ export const AppleListbox: React.FC<AppleListboxProps> = ({
             type="button"
             onClick={handleSelectCustom}
             className={cn(
-              'w-full flex items-center gap-2 px-3 py-2 rounded-xl text-[12.5px] active:scale-[0.98] transition-[transform,opacity,background-color,border-color,color,box-shadow] duration-150 ease-spring cursor-pointer text-left',
+              'w-full flex items-center gap-2 px-3 py-2 rounded-xl text-[12.5px] active:scale-[0.98] transition-[transform,opacity,background-color,border-color,color] duration-150 ease-spring cursor-pointer text-left',
               isCustomSelected
                 ? 'bg-[#0088FF]/12 dark:bg-[#0091FF]/20 text-[#0088FF] dark:text-[#0091FF] font-semibold'
                 : 'text-[#0088FF] dark:text-[#0091FF] hover:bg-[#0088FF]/10 font-medium'
@@ -293,7 +293,7 @@ export const AppleListbox: React.FC<AppleListboxProps> = ({
           compact ? 'px-3 py-1.5 rounded-control text-[12.5px]' : 'px-3.5 py-2.5 rounded-control',
           disabled
             ? 'opacity-40 cursor-not-allowed bg-fm-parchment dark:bg-white/5 border-black/10 dark:border-white/10 text-fm-textTertiary'
-            : 'cursor-pointer border bg-white/95 dark:bg-[#1c1c22]/95 text-fm-textPrimary shadow-2xs',
+            : 'cursor-pointer border bg-white dark:bg-[#1c1c1e] text-fm-textPrimary shadow-2xs',
           !disabled && isOpen
             ? 'border-macos-blue ring-2 ring-macos-blue/30 shadow-[0_0_14px_rgba(0,136,255,0.25)]'
             : !disabled && 'border-black/10 dark:border-white/12 hover:border-black/20 dark:hover:border-white/25',

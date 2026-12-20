@@ -159,7 +159,7 @@ export const WorkspaceSearchBar: React.FC<WorkspaceSearchBarProps> = React.memo(
                   aria-expanded={categoryDropdownOpen}
                   aria-haspopup="listbox"
                   onClick={() => setCategoryDropdownOpen((prev) => !prev)}
-                  className={`h-9 flex items-center gap-2 px-3.5 rounded-full text-[12.5px] font-medium transform-gpu transition-[transform,opacity,background-color,border-color,color,box-shadow] duration-140 ease-spring active:duration-75 hover:scale-[1.015] active:scale-[0.96] cursor-pointer select-none touch-manipulation ${
+                  className={`h-9 flex items-center gap-2 px-3.5 rounded-full text-[12.5px] font-medium transform-gpu transition-[transform,opacity,background-color,border-color,color] duration-140 ease-spring active:duration-75 hover:scale-[1.015] active:scale-[0.96] cursor-pointer select-none touch-manipulation ${
                     selectedCategory !== 'ALL'
                       ? 'fm-tinted-pill-surface font-semibold'
                       : 'liquid-lens-pill text-[#1d1d1f] dark:text-[#f5f5f7]'
@@ -187,7 +187,7 @@ export const WorkspaceSearchBar: React.FC<WorkspaceSearchBarProps> = React.memo(
                 </button>
 
                 {categoryPresence.shouldRender && (
-                  <div className={`absolute left-0 top-full mt-2 w-64 max-w-[calc(100vw-2rem)] rounded-2xl bg-white/98 dark:bg-[#1c1c24]/98 border border-black/10 dark:border-white/15 p-1.5 shadow-[0_20px_48px_-6px_rgba(0,0,0,0.22),0_6px_16px_rgba(0,0,0,0.08)] z-dropdown isolate ${categoryPresence.isExiting ? 'apple-popover-close-tl pointer-events-none' : 'apple-popover-tl'}`}>
+                  <div className={`absolute left-0 top-full mt-2 w-64 max-w-[calc(100vw-2rem)] rounded-2xl bg-white dark:bg-[#1c1c1e] border border-black/10 dark:border-white/15 p-1.5 shadow-[0_20px_48px_-6px_rgba(0,0,0,0.22),0_6px_16px_rgba(0,0,0,0.08)] z-dropdown isolate ${categoryPresence.isExiting ? 'apple-popover-close-tl pointer-events-none' : 'apple-popover-tl'}`}>
                     <div className="max-h-60 overflow-y-auto space-y-0.5 scrollbar-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                       <button
                         type="button"
@@ -252,7 +252,7 @@ export const WorkspaceSearchBar: React.FC<WorkspaceSearchBarProps> = React.memo(
                 aria-expanded={storeTypeDropdownOpen}
                 aria-haspopup="listbox"
                 onClick={() => setStoreTypeDropdownOpen((prev) => !prev)}
-                className={`h-9 flex items-center gap-2 px-3.5 rounded-full text-[12.5px] font-medium transform-gpu transition-[transform,opacity,background-color,border-color,color,box-shadow] duration-140 ease-spring active:duration-75 hover:scale-[1.015] active:scale-[0.96] cursor-pointer select-none touch-manipulation ${
+                className={`h-9 flex items-center gap-2 px-3.5 rounded-full text-[12.5px] font-medium transform-gpu transition-[transform,opacity,background-color,border-color,color] duration-140 ease-spring active:duration-75 hover:scale-[1.015] active:scale-[0.96] cursor-pointer select-none touch-manipulation ${
                   selectedStoreType !== 'ALL'
                     ? 'fm-tinted-pill-surface font-semibold'
                     : 'liquid-lens-pill text-[#1d1d1f] dark:text-[#f5f5f7]'
@@ -280,7 +280,7 @@ export const WorkspaceSearchBar: React.FC<WorkspaceSearchBarProps> = React.memo(
               </button>
 
               {storeTypePresence.shouldRender && (
-                <div className={`absolute left-0 top-full mt-2 w-60 max-w-[calc(100vw-2rem)] rounded-2xl bg-white/98 dark:bg-[#1c1c24]/98 border border-black/10 dark:border-white/15 p-1.5 shadow-[0_20px_48px_-6px_rgba(0,0,0,0.22),0_6px_16px_rgba(0,0,0,0.08)] z-dropdown isolate ${storeTypePresence.isExiting ? 'apple-popover-close-tl pointer-events-none' : 'apple-popover-tl'}`}>
+                <div className={`absolute left-0 top-full mt-2 w-60 max-w-[calc(100vw-2rem)] rounded-2xl bg-white dark:bg-[#1c1c1e] border border-black/10 dark:border-white/15 p-1.5 shadow-[0_20px_48px_-6px_rgba(0,0,0,0.22),0_6px_16px_rgba(0,0,0,0.08)] z-dropdown isolate ${storeTypePresence.isExiting ? 'apple-popover-close-tl pointer-events-none' : 'apple-popover-tl'}`}>
                   <div className="max-h-60 overflow-y-auto space-y-0.5 scrollbar-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                     <button
                       type="button"

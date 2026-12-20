@@ -30,7 +30,7 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
     <div
       role="status"
       className={cn(
-        'flex flex-col items-center justify-center p-8 md:p-12 text-center rounded-surface border border-dashed border-fm-hairline dark:border-white/12 bg-fm-pearl/50 dark:bg-white/5 backdrop-blur-md',
+        'flex flex-col items-center justify-center p-8 md:p-12 text-center rounded-surface border border-dashed border-fm-hairline dark:border-white/12 bg-fm-pearl/50 dark:bg-white/5',
         'animate-in fade-in-0 slide-in-from-bottom-1 duration-popover ease-spring fill-mode-both',
         className
       )}

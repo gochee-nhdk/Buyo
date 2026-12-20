@@ -1,8 +1,9 @@
 import { motionTokens } from './motion';
 
 /**
- * FM Workspace — Unified Apple HIG Design & Motion Tokens (Single Source of Truth)
- * --------------------------------------------------------------------------------
+ * FM Workspace — Unified Apple HIG Solid-Surface Design & Motion Tokens (Single Source of Truth)
+ * -----------------------------------------------------------------------------------------------
+ * Latest Apple HIG — Solid Surface Elevation Edition (Zero Liquid Glass, Zero backdrop-filter).
  * Mirrors CSS custom properties in `src/index.css` and Tailwind theme extensions
  * in `tailwind.config.ts`. Always reference these tokens instead of scattering
  * raw hex values, arbitrary radii, magic z-index numbers, or ad-hoc durations.
@@ -16,6 +17,7 @@ export const colorTokens = {
   },
   surface: {
     canvas: 'var(--background)',
+    primary: 'var(--fm-surface-card)',
     card: 'var(--fm-surface-card)',
     elevated: 'var(--surface-elevated)',
     modal: 'var(--fm-surface-modal)',
@@ -34,6 +36,21 @@ export const colorTokens = {
     danger: 'var(--fm-danger)',
     info: 'var(--fm-info)',
     focusRing: 'var(--fm-focus-ring)',
+  },
+} as const;
+
+/** Solid-surface Apple elevation tiers (Zero Liquid Glass, Zero blur, static lightweight shadows) */
+export const elevationTokens = {
+  canvas: 'var(--background)',
+  surface: 'var(--fm-surface-card)',
+  elevated: 'var(--surface-elevated)',
+  modal: 'var(--fm-surface-modal)',
+  scrim: 'var(--fm-scrim)',
+  shadow: {
+    xs: 'var(--fm-shadow-xs)',
+    sm: 'var(--fm-shadow-sm)',
+    md: 'var(--fm-shadow-md)',
+    modal: 'var(--fm-shadow-modal)',
   },
 } as const;
 
@@ -76,6 +93,13 @@ export const typographyTokens = {
   footnote: { size: '10px', lineHeight: '1.35', weight: 500, tracking: '0.01em' },
 } as const;
 
+/** Cross-device, Cross-OS & Cross-Browser ergonomics invariants */
+export const crossPlatformTokens = {
+  mobileInputMinFontPx: 16, // Prevents involuntary iOS Safari auto-zoom
+  touchTargetMinPx: 44,     // Apple HIG / WCAG touch target floor
+  viewportHeight: '100dvh', // Avoids iOS/Android URL bar clipping
+} as const;
+
 /** Unified overlay & surface z-index stacking contract */
 export const zIndexTokens = {
   base: 0,
@@ -102,9 +126,11 @@ export const zIndexTokens = {
 
 export const designTokens = {
   color: colorTokens,
+  elevation: elevationTokens,
   spacing: spacingTokens,
   radius: radiusTokens,
   typography: typographyTokens,
+  crossPlatform: crossPlatformTokens,
   zIndex: zIndexTokens,
   motion: motionTokens,
 } as const;

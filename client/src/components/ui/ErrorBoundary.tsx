@@ -131,7 +131,7 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
         <div className="ambient-glow-azure opacity-50 pointer-events-none" />
         <div className="ambient-glow-sunset opacity-35 pointer-events-none" />
 
-        <div className="apple-modal-panel-enter relative w-full max-w-lg p-6 sm:p-8 rounded-[28px] backdrop-blur-md bg-white/95 dark:bg-[#18181e]/95 border border-white/80 dark:border-white/15 shadow-[0_24px_80px_rgba(0,0,0,0.12),inset_0_1.5px_1px_rgba(255,255,255,1),inset_0_-1px_1.5px_rgba(0,0,0,0.06)] dark:shadow-[0_28px_90px_rgba(0,0,0,0.85),inset_0_1px_1px_rgba(255,255,255,0.18)] flex flex-col items-center text-center z-10">
+        <div className="apple-modal-panel-enter relative w-full max-w-lg p-6 sm:p-8 rounded-[28px] bg-white dark:bg-[#1c1c1e] border border-white/80 dark:border-white/15 shadow-[0_24px_80px_rgba(0,0,0,0.12),inset_0_1.5px_1px_rgba(255,255,255,1),inset_0_-1px_1.5px_rgba(0,0,0,0.06)] dark:shadow-[0_28px_90px_rgba(0,0,0,0.85),inset_0_1px_1px_rgba(255,255,255,0.18)] flex flex-col items-center text-center z-10">
           <div className="relative w-16 h-16 rounded-2xl bg-gradient-to-b from-amber-400/25 to-rose-500/15 dark:from-amber-400/20 dark:to-rose-500/20 border border-amber-500/30 flex items-center justify-center text-amber-500 dark:text-amber-400 shadow-lg shadow-amber-500/15 mb-4">
             <SFExclamationmarkTriangleFill size={30} className="drop-shadow-xs" />
           </div>
@@ -178,7 +178,7 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
                 <button
                   type="button"
                   onClick={this.handleCopyError}
-                  className="absolute top-2.5 right-2.5 px-2.5 py-1 rounded-lg text-[10.5px] font-medium bg-white/90 dark:bg-black/60 hover:bg-white dark:hover:bg-black/80 text-[#1d1d1f] dark:text-white border border-black/10 dark:border-white/10 flex items-center gap-1.5 cursor-pointer shadow-xs transition-colors outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/50 dark:focus-visible:ring-[#2997ff]/60"
+                  className="absolute top-2.5 right-2.5 px-2.5 py-1 rounded-lg text-[10.5px] font-medium bg-white dark:bg-black/60 hover:bg-white dark:hover:bg-black/80 text-[#1d1d1f] dark:text-white border border-black/10 dark:border-white/10 flex items-center gap-1.5 cursor-pointer shadow-xs transition-colors outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/50 dark:focus-visible:ring-[#2997ff]/60"
                   title="Sao chép lỗi"
                 >
                   {this.state.copied ? (
@@ -213,7 +213,7 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
             <button
               type="button"
               onClick={this.handleGoHome}
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-full bg-black/[0.04] dark:bg-white/[0.08] hover:bg-black/[0.08] dark:hover:bg-white/[0.14] text-[#1d1d1f] dark:text-[#f5f5f7] font-medium text-[13px] border border-black/[0.06] dark:border-white/10 active:scale-[0.98] transition-[transform,opacity,background-color,border-color,color,box-shadow] cursor-pointer"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-full bg-black/[0.04] dark:bg-white/[0.08] hover:bg-black/[0.08] dark:hover:bg-white/[0.14] text-[#1d1d1f] dark:text-[#f5f5f7] font-medium text-[13px] border border-black/[0.06] dark:border-white/10 active:scale-[0.98] transition-[transform,opacity,background-color,border-color,color] cursor-pointer"
             >
               <SFHouse size={14} />
               <span>Về trang chủ</span>

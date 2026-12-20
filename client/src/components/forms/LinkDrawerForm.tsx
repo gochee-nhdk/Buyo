@@ -276,7 +276,7 @@ export const LinkDrawerForm: React.FC<LinkDrawerFormProps> = ({
         </div>
 
         <div className="pt-2">
-          <div className="p-3.5 rounded-2xl border border-black/10 dark:border-white/12 bg-white/60 dark:bg-white/[0.04] hover:bg-white/80 dark:hover:bg-white/[0.08] transition-colors duration-180 ease-spring shadow-2xs">
+          <div className="p-3.5 rounded-2xl border border-black/10 dark:border-white/12 bg-white/60 dark:bg-white/[0.04] hover:bg-white dark:hover:bg-white/[0.08] transition-colors duration-180 ease-spring shadow-2xs">
             <AppleCheckbox
               checked={favorite}
               onChange={setFavorite}

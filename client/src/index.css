@@ -192,10 +192,15 @@
     --fm-danger: #ff383c;
     --fm-info: #0088ff;
     --fm-focus-ring: rgba(0, 136, 255, 0.50);
-    --fm-surface-card: rgba(255, 255, 255, 0.92);
-    --fm-surface-modal: rgba(255, 255, 255, 0.96);
+    --fm-surface-card: #ffffff;
+    --fm-surface-modal: #ffffff;
     --fm-border-hairline: rgba(0, 0, 0, 0.08);
-    --fm-border-strong: rgba(0, 0, 0, 0.16);
+    --fm-border-strong: rgba(0, 0, 0, 0.14);
+    --fm-scrim: rgba(0, 0, 0, 0.42);
+    --fm-shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.04);
+    --fm-shadow-sm: 0 2px 8px -2px rgba(0, 0, 0, 0.06), 0 1px 2px rgba(0, 0, 0, 0.04);
+    --fm-shadow-md: 0 8px 24px -6px rgba(0, 0, 0, 0.09), 0 2px 6px -1px rgba(0, 0, 0, 0.04);
+    --fm-shadow-modal: 0 20px 50px -12px rgba(0, 0, 0, 0.18), 0 4px 12px -2px rgba(0, 0, 0, 0.06);
 
     /* Mobile & Cross-Platform Safe Area Insets (iOS Safari, Dynamic Island, Android Nav Pill) */
     --sat: env(safe-area-inset-top, 0px);
@@ -211,41 +216,35 @@
     --control-radius: 12px;
     --pill-radius: 9999px;
 
-    /* Liquid Glass Tokens */
-    --glass-background: rgba(255, 255, 255, 0.78);
-    --glass-background-elevated: rgba(255, 255, 255, 0.92);
+    /* Solid-Surface Apple Elevation Tokens (Zero Liquid Glass, Zero Blur) */
+    --glass-background: #ffffff;
+    --glass-background-elevated: #ffffff;
     --glass-border: rgba(0, 0, 0, 0.08);
-    --glass-highlight: rgba(255, 255, 255, 0.9);
-    --glass-shadow: 0 4px 20px rgba(0, 0, 0, 0.04);
-    --lq-text: rgba(28, 28, 40, 0.95);
-    --lq-text-dim: rgba(28, 28, 40, 0.55);
-    --lq-tint: rgba(255, 255, 255, 0.48);
-    --lq-tint-deep: rgba(255, 255, 255, 0.14);
-    --lq-rim-hi: rgba(255, 255, 255, 0.85);
-    --lq-rim-lo: rgba(255, 255, 255, 0.28);
-    --lq-shadow: 0 24px 60px rgba(10, 15, 40, 0.35), 0 4px 14px rgba(10, 15, 40, 0.18);
-    --lq-highlight: rgba(255, 255, 255, 0.5);
-    --lq-control: rgba(255, 255, 255, 0.72);
-    --lq-control-rim: rgba(28, 28, 40, 0.16);
-    --lq-accent: #2f6bff;
-    --lq-danger: #e5484d;
-    --lq-danger-text: #c1272c;
-    --lq-scrim: rgba(12, 14, 28, 0.32);
+    --glass-highlight: rgba(255, 255, 255, 1);
+    --glass-shadow: 0 2px 8px -2px rgba(0, 0, 0, 0.06), 0 1px 2px rgba(0, 0, 0, 0.04);
+    --lq-text: #1d1d1f;
+    --lq-text-dim: #6e6e73;
+    --lq-tint: #f5f5f7;
+    --lq-tint-deep: #ebebf0;
+    --lq-rim-hi: rgba(0, 0, 0, 0.08);
+    --lq-rim-lo: rgba(0, 0, 0, 0.06);
+    --lq-shadow: 0 20px 50px -12px rgba(0, 0, 0, 0.18), 0 4px 12px -2px rgba(0, 0, 0, 0.06);
+    --lq-highlight: transparent;
+    --lq-control: #f2f2f7;
+    --lq-control-rim: rgba(0, 0, 0, 0.10);
+    --lq-accent: #0071e3;
+    --lq-danger: #ff3b30;
+    --lq-danger-text: #d70015;
+    --lq-scrim: rgba(0, 0, 0, 0.42);
 
-    /* macOS 27 Liquid Glass Optics (Regular Glass for Windows & Structural Chrome) */
-    --lg-regular-bg: rgba(255, 255, 255, 0.80);
-    --lg-regular-blur: 18px;
-    --lg-regular-saturate: 180%;
-    --lg-regular-border: rgba(255, 255, 255, 0.82);
-    --lg-regular-highlight: rgba(255, 255, 255, 0.95);
-    --lg-regular-shadow: 0 24px 70px rgba(0, 0, 0, 0.16), 0 4px 14px rgba(0, 0, 0, 0.05);
-
-    /* macOS 27 Clear Glass (for Floating Controls, Menus, Modals) */
-    --lg-clear-bg: rgba(255, 255, 255, 0.58);
-    --lg-clear-blur: 16px;
-    --lg-clear-saturate: 185%;
-    --lg-clear-border: rgba(255, 255, 255, 0.75);
-    --lg-clear-highlight: rgba(255, 255, 255, 0.98);
+    /* Solid-Surface Structural Chrome Tokens */
+    --lg-regular-bg: #ffffff;
+    --lg-regular-border: rgba(0, 0, 0, 0.08);
+    --lg-regular-highlight: transparent;
+    --lg-regular-shadow: 0 16px 40px -10px rgba(0, 0, 0, 0.14), 0 2px 8px rgba(0, 0, 0, 0.05);
+    --lg-clear-bg: #ffffff;
+    --lg-clear-border: rgba(0, 0, 0, 0.08);
+    --lg-clear-highlight: transparent;
 
     /* ==========================================================================
        Apple macOS 27 Official Design Tokens
@@ -309,46 +308,45 @@
     --fm-danger: #ff4245;
     --fm-info: #0091ff;
     --fm-focus-ring: rgba(0, 145, 255, 0.60);
-    --fm-surface-card: rgba(28, 28, 34, 0.92);
-    --fm-surface-modal: rgba(28, 28, 34, 0.96);
-    --fm-border-hairline: rgba(255, 255, 255, 0.12);
-    --fm-border-strong: rgba(255, 255, 255, 0.22);
-    
-    /* Dark Liquid Glass Tokens */
-    --glass-background: rgba(29, 29, 31, 0.78);
-    --glass-background-elevated: rgba(39, 39, 41, 0.92);
-    --glass-border: rgba(255, 255, 255, 0.12);
-    --glass-highlight: rgba(255, 255, 255, 0.16);
-    --glass-shadow: 0 10px 36px rgba(0, 0, 0, 0.45);
-    --lq-text: rgba(245, 246, 255, 0.96);
-    --lq-text-dim: rgba(245, 246, 255, 0.55);
-    --lq-tint: rgba(30, 32, 46, 0.62);
-    --lq-tint-deep: rgba(18, 20, 32, 0.4);
-    --lq-rim-hi: rgba(255, 255, 255, 0.5);
-    --lq-rim-lo: rgba(255, 255, 255, 0.12);
-    --lq-shadow: 0 24px 60px rgba(0, 0, 5, 0.55), 0 4px 14px rgba(0, 0, 5, 0.35);
-    --lq-highlight: rgba(255, 255, 255, 0.18);
-    --lq-control: rgba(126, 128, 146, 0.3);
-    --lq-control-rim: rgba(255, 255, 255, 0.22);
-    --lq-accent: #6f9dff;
-    --lq-danger: #ff7076;
-    --lq-danger-text: #ff7076;
-    --lq-scrim: rgba(0, 0, 6, 0.48);
+    --fm-surface-card: #1c1c1e;
+    --fm-surface-modal: #1c1c1e;
+    --fm-border-hairline: rgba(255, 255, 255, 0.11);
+    --fm-border-strong: rgba(255, 255, 255, 0.20);
+    --fm-scrim: rgba(0, 0, 0, 0.62);
+    --fm-shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.28);
+    --fm-shadow-sm: 0 2px 10px -2px rgba(0, 0, 0, 0.38), 0 1px 2px rgba(0, 0, 0, 0.24);
+    --fm-shadow-md: 0 10px 28px -6px rgba(0, 0, 0, 0.52), 0 2px 8px -2px rgba(0, 0, 0, 0.32);
+    --fm-shadow-modal: 0 24px 60px -12px rgba(0, 0, 0, 0.68), 0 4px 16px -2px rgba(0, 0, 0, 0.42);
 
-    /* macOS 27 Liquid Glass Optics (Dark Regular) */
-    --lg-regular-bg: rgba(24, 24, 30, 0.82);
-    --lg-regular-blur: 20px;
-    --lg-regular-saturate: 185%;
-    --lg-regular-border: rgba(255, 255, 255, 0.16);
-    --lg-regular-highlight: rgba(255, 255, 255, 0.35);
-    --lg-regular-shadow: 0 28px 80px rgba(0, 0, 0, 0.75), 0 6px 18px rgba(0, 0, 0, 0.45);
+    /* Dark Solid-Surface Apple Elevation Tokens (Zero Liquid Glass, Zero Blur) */
+    --glass-background: #1c1c1e;
+    --glass-background-elevated: #242426;
+    --glass-border: rgba(255, 255, 255, 0.11);
+    --glass-highlight: transparent;
+    --glass-shadow: 0 8px 24px rgba(0, 0, 0, 0.42);
+    --lq-text: #f5f5f7;
+    --lq-text-dim: #a1a1a6;
+    --lq-tint: #242426;
+    --lq-tint-deep: #18181b;
+    --lq-rim-hi: rgba(255, 255, 255, 0.14);
+    --lq-rim-lo: rgba(255, 255, 255, 0.09);
+    --lq-shadow: 0 24px 60px rgba(0, 0, 0, 0.62), 0 4px 14px rgba(0, 0, 0, 0.38);
+    --lq-highlight: transparent;
+    --lq-control: #2c2c2e;
+    --lq-control-rim: rgba(255, 255, 255, 0.14);
+    --lq-accent: #2997ff;
+    --lq-danger: #ff453a;
+    --lq-danger-text: #ff6961;
+    --lq-scrim: rgba(0, 0, 0, 0.62);
 
-    /* macOS 27 Clear Glass (Dark Clear) */
-    --lg-clear-bg: rgba(28, 28, 36, 0.58);
-    --lg-clear-blur: 18px;
-    --lg-clear-saturate: 190%;
-    --lg-clear-border: rgba(255, 255, 255, 0.18);
-    --lg-clear-highlight: rgba(255, 255, 255, 0.45);
+    /* Dark Solid-Surface Structural Chrome Tokens */
+    --lg-regular-bg: #1c1c1e;
+    --lg-regular-border: rgba(255, 255, 255, 0.12);
+    --lg-regular-highlight: transparent;
+    --lg-regular-shadow: 0 20px 56px rgba(0, 0, 0, 0.64), 0 4px 14px rgba(0, 0, 0, 0.38);
+    --lg-clear-bg: #242426;
+    --lg-clear-border: rgba(255, 255, 255, 0.14);
+    --lg-clear-highlight: transparent;
 
     /* Apple macOS 27 Official Design Tokens (Dark) */
     --macos-fill-primary: rgba(255, 255, 255, 0.10);
@@ -384,7 +382,7 @@
     margin: 0;
     padding: 0;
     overflow: hidden;
-    font-family: "SF Pro Text", "SF Pro Display", "SF Pro", -apple-system, BlinkMacSystemFont, "SF Compact", "Helvetica Neue", sans-serif;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Segoe UI", Roboto, "Helvetica Neue", system-ui, sans-serif;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
@@ -393,6 +391,17 @@
   body {
     @apply bg-[var(--background)] text-[var(--foreground)] antialiased relative selection:bg-[#0066cc]/20 selection:text-[#0066cc];
     letter-spacing: -0.011em;
+  }
+  button, a, input, select, textarea, [role="button"], [role="tab"] {
+    -webkit-tap-highlight-color: transparent;
+  }
+  /* Prevent involuntary iOS Safari auto-zoom when focusing form controls on phones */
+  @media (max-width: 639px) {
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+    textarea,
+    select {
+      font-size: 16px;
+    }
   }
 
   /* Smooth Apple crossfade for light/dark theme transition when OS theme changes passively */
@@ -584,9 +593,7 @@
 
 /* 1. Refined Apple Liquid Glass Pill (iOS 26 / macOS 26 Tahoe — Light, Crisp, Hairline Specular) */
 .liquid-lens-pill {
-  background: rgba(255, 255, 255, 0.78);
-  backdrop-filter: blur(12px) saturate(140%);
-  -webkit-backdrop-filter: blur(12px) saturate(140%);
+  background: #ffffff;
   border-radius: 9999px;
   border: 1px solid rgba(15, 23, 42, 0.09);
   box-shadow:
@@ -595,14 +602,13 @@
     0 4px 12px -4px rgba(0, 0, 0, 0.06);
   position: relative;
   transition: transform var(--motion-duration-hover) var(--motion-ease-spring),
-              box-shadow var(--motion-duration-hover) var(--motion-ease-spring),
               background-color var(--motion-duration-hover) var(--motion-ease-spring),
               border-color var(--motion-duration-hover) var(--motion-ease-spring),
               opacity var(--motion-duration-hover) var(--motion-ease-spring);
 }
 
 .liquid-lens-pill:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.92);
+  background: #f5f5f7;
   border-color: rgba(15, 23, 42, 0.13);
   box-shadow:
     inset 0 0.5px 0 0 rgba(255, 255, 255, 1),
@@ -611,9 +617,7 @@
 }
 
 .dark .liquid-lens-pill {
-  background: rgba(255, 255, 255, 0.075);
-  backdrop-filter: blur(12px) saturate(140%);
-  -webkit-backdrop-filter: blur(12px) saturate(140%);
+  background: #242426;
   border: 1px solid rgba(255, 255, 255, 0.13);
   box-shadow:
     inset 0 0.5px 0 0 rgba(255, 255, 255, 0.18),
@@ -622,7 +626,7 @@
 }
 
 .dark .liquid-lens-pill:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.12);
+  background: #2c2c2e;
   border-color: rgba(255, 255, 255, 0.2);
   box-shadow:
     inset 0 0.5px 0 0 rgba(255, 255, 255, 0.24),
@@ -632,9 +636,7 @@
 
 /* 2. Refined Apple Liquid Glass Circular Button (Floating & Header Action) */
 .liquid-lens-circle {
-  background: rgba(255, 255, 255, 0.78);
-  backdrop-filter: blur(12px) saturate(140%);
-  -webkit-backdrop-filter: blur(12px) saturate(140%);
+  background: #ffffff;
   border-radius: 9999px;
   border: 1px solid rgba(15, 23, 42, 0.09);
   box-shadow:
@@ -647,7 +649,6 @@
   cursor: pointer;
   user-select: none;
   transition: transform var(--motion-duration-hover) var(--motion-ease-spring),
-              box-shadow var(--motion-duration-hover) var(--motion-ease-spring),
               background-color var(--motion-duration-hover) var(--motion-ease-spring),
               border-color var(--motion-duration-hover) var(--motion-ease-spring);
 }
@@ -658,7 +659,7 @@
 
 .liquid-lens-circle:hover:not(:disabled) {
   transform: scale3d(1.035, 1.035, 1);
-  background: rgba(255, 255, 255, 0.94);
+  background: #f5f5f7;
   border-color: rgba(15, 23, 42, 0.13);
   box-shadow:
     inset 0 0.5px 0 0 rgba(255, 255, 255, 1),
@@ -672,7 +673,7 @@
 }
 
 .dark .liquid-lens-circle {
-  background: rgba(255, 255, 255, 0.08);
+  background: #242426;
   border: 1px solid rgba(255, 255, 255, 0.13);
   box-shadow:
     inset 0 0.5px 0 0 rgba(255, 255, 255, 0.18),
@@ -681,7 +682,7 @@
 }
 
 .dark .liquid-lens-circle:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.13);
+  background: #2c2c2e;
   border-color: rgba(255, 255, 255, 0.2);
   box-shadow:
     inset 0 0.5px 0 0 rgba(255, 255, 255, 0.24),
@@ -695,20 +696,9 @@
 }
 
 /* 3. visionOS Frosted Floating Sidebar Panel (Low-GPU optimized translucency) */
-/* Avoid double-pass nested GPU backdrop-filter inside already-blurred header & sidebar */
-header .liquid-lens-pill,
-header .liquid-lens-circle,
-.vision-glass-sidebar .liquid-lens-pill,
-.vision-glass-sidebar .liquid-lens-circle {
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-}
-
 .vision-glass-sidebar {
-  background: rgba(255, 255, 255, 0.72);
-  backdrop-filter: blur(12px) saturate(140%);
-  -webkit-backdrop-filter: blur(12px) saturate(140%);
-  border-right: 1px solid rgba(255, 255, 255, 0.65);
+  background: #ffffff;
+  border-right: 1px solid rgba(0, 0, 0, 0.08);
   box-shadow: 
     inset -1px 0 1px 0 rgba(255, 255, 255, 0.75),
     inset 1px 0 1px 0 rgba(255, 255, 255, 0.5),
@@ -718,9 +708,7 @@ header .liquid-lens-circle,
 }
 
 .dark .vision-glass-sidebar {
-  background: rgba(18, 18, 24, 0.76);
-  backdrop-filter: blur(12px) saturate(140%);
-  -webkit-backdrop-filter: blur(12px) saturate(140%);
+  background: #161618;
   border-right: 1px solid rgba(255, 255, 255, 0.10);
   box-shadow: 
     inset -1px 0 1px 0 rgba(255, 255, 255, 0.15),
@@ -730,10 +718,8 @@ header .liquid-lens-circle,
 /* 4. Enhanced Glass Material & Panels (GPU-lightweight Liquid Glass) */
 .liquid-glass,
 .glass-material {
-  background: rgba(255, 255, 255, 0.76);
-  backdrop-filter: blur(12px) saturate(140%);
-  -webkit-backdrop-filter: blur(12px) saturate(140%);
-  border: 1px solid rgba(255, 255, 255, 0.75);
+  background: #ffffff;
+  border: 1px solid rgba(0, 0, 0, 0.08);
   box-shadow: 
     inset 0 1.5px 1px 0 rgba(255, 255, 255, 0.92),
     inset 0 0 18px 0 rgba(255, 255, 255, 0.22),
@@ -746,9 +732,7 @@ header .liquid-lens-circle,
 
 .dark .liquid-glass,
 .dark .glass-material {
-  background: rgba(22, 22, 28, 0.78);
-  backdrop-filter: blur(12px) saturate(140%);
-  -webkit-backdrop-filter: blur(12px) saturate(140%);
+  background: #1c1c1e;
   border: 1px solid rgba(255, 255, 255, 0.14);
   box-shadow: 
     inset 0 1.5px 1px 0 rgba(255, 255, 255, 0.28),
@@ -760,17 +744,17 @@ header .liquid-lens-circle,
 
 /* 6. Translucent Frosted Glass Input Field (No nested backdrop-filter for low-end GPU perf) */
 .glass-input {
-  background: rgba(255, 255, 255, 0.78);
+  background: #ffffff;
   border: 1px solid rgba(0, 0, 0, 0.10);
   box-shadow: 
     inset 0 1.5px 3px 0 rgba(0, 0, 0, 0.05),
     0 1px 1px 0 rgba(255, 255, 255, 0.85);
   color: #1d1d1f;
-  transition: border-color 0.18s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.18s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: border-color 0.18s cubic-bezier(0.16, 1, 0.3, 1), 1, 0.3, 1), background-color 0.18s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .glass-input:focus {
-  background: rgba(255, 255, 255, 0.94);
+  background: #ffffff;
   border-color: #0071e3;
   box-shadow: 
     0 0 0 3.5px rgba(0, 113, 227, 0.20),
@@ -915,8 +899,6 @@ header .liquid-lens-circle,
 
 .fm-tinted-pill-surface {
   background: rgba(0, 122, 255, 0.09);
-  backdrop-filter: blur(12px) saturate(140%);
-  -webkit-backdrop-filter: blur(12px) saturate(140%);
   border: 1px solid rgba(0, 122, 255, 0.22);
   color: #0066cc;
   box-shadow:
@@ -945,8 +927,6 @@ header .liquid-lens-circle,
 
 .fm-danger-glass-pill {
   background: rgba(255, 59, 48, 0.08);
-  backdrop-filter: blur(12px) saturate(140%);
-  -webkit-backdrop-filter: blur(12px) saturate(140%);
   color: #d70015;
   border: 1px solid rgba(255, 59, 48, 0.18);
   border-radius: 9999px;
@@ -994,7 +974,7 @@ header .liquid-lens-circle,
   align-items: center;
   gap: 2px;
   position: relative;
-  transition: border-color 0.18s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.18s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: border-color 0.18s cubic-bezier(0.16, 1, 0.3, 1), 1, 0.3, 1), background-color 0.18s cubic-bezier(0.16, 1, 0.3, 1);
   scrollbar-width: none;
   -ms-overflow-style: none;
 }
@@ -1697,8 +1677,7 @@ header .liquid-lens-circle,
 .apple-img-delete-btn {
   transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1),
               background 0.18s ease,
-              color 0.18s ease,
-              box-shadow 0.18s ease;
+              color 0.18s ease;
 }
 .apple-file-preview-btn:hover {
   transform: scale(1.08);
@@ -1789,10 +1768,8 @@ tbody td {
   max-width: min(92vw, 460px);
   flex-shrink: 0;
   margin: 0 auto;
-  background: rgba(255, 255, 255, 0.94);
-  backdrop-filter: blur(12px) saturate(140%);
-  -webkit-backdrop-filter: blur(12px) saturate(140%);
-  border: 1px solid rgba(255, 255, 255, 0.9);
+  background: #ffffff;
+  border: 1px solid rgba(0, 0, 0, 0.09);
   box-shadow: 
     /* Specular highlights */
     inset 0 1.5px 1px 0 rgba(255, 255, 255, 1),
@@ -1816,7 +1793,7 @@ tbody td {
   overflow: hidden;
   cursor: pointer;
   white-space: normal;
-  transition: transform 0.24s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.24s ease, opacity 0.24s ease;
+  transition: transform 0.24s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.24s ease;
 }
 
 .liquid-glass-macos27-toast.toast-rich {
@@ -1839,9 +1816,7 @@ tbody td {
 }
 
 .dark .liquid-glass-macos27-toast {
-  background: rgba(28, 28, 34, 0.92);
-  backdrop-filter: blur(12px) saturate(140%);
-  -webkit-backdrop-filter: blur(12px) saturate(140%);
+  background: #1c1c1e;
   border: 1px solid rgba(255, 255, 255, 0.2);
   box-shadow: 
     inset 0 1.5px 1px 0 rgba(255, 255, 255, 0.35),
@@ -2117,7 +2092,7 @@ tbody td {
   box-shadow: 0 3px 12px rgba(0, 0, 0, 0.08);
   border: 1px solid rgba(0, 0, 0, 0.08);
   background: transparent;
-  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), 1, 0.3, 1);
 }
 
 .apple-img-wrapper img,
@@ -2152,9 +2127,7 @@ tbody td {
   min-width: 24px;
   min-height: 24px;
   border-radius: 9999px;
-  background: rgba(28, 28, 32, 0.52);
-  backdrop-filter: blur(14px) saturate(180%);
-  -webkit-backdrop-filter: blur(14px) saturate(180%);
+  background: rgba(28, 28, 30, 0.88);
   color: rgba(255, 255, 255, 0.94);
   border: 1px solid rgba(255, 255, 255, 0.24);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.22), inset 0 0.5px 0 rgba(255, 255, 255, 0.34);
@@ -2173,8 +2146,7 @@ tbody td {
               transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
               background-color 160ms ease,
               border-color 160ms ease,
-              color 160ms ease,
-              box-shadow 160ms ease;
+              color 160ms ease;
   z-index: 25;
   user-select: none;
   line-height: 1;
@@ -2247,24 +2219,21 @@ tbody td {
   0% {
     opacity: 1;
     transform: scale3d(1, 1, 1) translate3d(0, 0, 0);
-    filter: blur(0px);
   }
   28% {
     opacity: 0.88;
     transform: scale3d(1.025, 1.025, 1) translate3d(0, -1px, 0);
-    filter: blur(0.6px);
   }
   100% {
     opacity: 0;
     transform: scale3d(0.76, 0.76, 1) translate3d(0, -8px, 0);
-    filter: blur(8px);
   }
 }
 
 .apple-img-wrapper.apple-img-vanishing {
   pointer-events: none !important;
   transform-origin: center center;
-  will-change: transform, opacity, filter;
+  will-change: transform, opacity;
   animation: appleImageVanish 260ms cubic-bezier(0.32, 0.72, 0, 1) forwards;
 }
 
@@ -2277,7 +2246,7 @@ tbody td {
 /* Apple File Attachment Card Buttons (Preview, Download, Delete) - Apple Neutral Minimalist Glass */
 .apple-file-attachment button,
 .apple-file-attachment a {
-  transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+  transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.18s ease, border-color 0.18s ease;
 }
 
 .apple-file-attachment .apple-file-preview-btn,
@@ -2321,31 +2290,11 @@ tbody td {
    Cross-OS & Legacy Device Compatibility Fallbacks
    (Older iOS 14/15 Safari, Android 9/10 WebView, Low-RAM/Low-Core PCs)
    ========================================================================== */
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .glass-material,
-  .liquid-glass-panel,
-  .liquid-lens-pill,
-  .liquid-lens-circle,
-  .glass-btn {
-    background-color: rgba(255, 255, 255, 0.96) !important;
-  }
-
-  .dark .glass-material,
-  .dark .liquid-glass-panel,
-  .dark .liquid-lens-pill,
-  .dark .liquid-lens-circle,
-  .dark .glass-btn {
-    background-color: rgba(34, 34, 40, 0.96) !important;
-  }
-}
-
 .fm-legacy-gpu .glass-material,
 .fm-legacy-gpu .liquid-glass-panel,
 .fm-legacy-gpu .liquid-lens-pill,
 .fm-legacy-gpu .liquid-lens-circle,
 .fm-legacy-gpu .glass-btn {
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
   background-color: rgba(255, 255, 255, 0.96);
 }
 
@@ -2375,8 +2324,6 @@ tbody td {
   .vision-glass-sidebar,
   .sticky-liquid-header,
   [data-layout-id="active-navigation-pill"] {
-    backdrop-filter: none !important;
-    -webkit-backdrop-filter: none !important;
   }
 
   .liquid-glass-segmented-track {
@@ -2590,8 +2537,6 @@ tbody td {
   pointer-events: none;
   background: rgba(168, 85, 247, 0.14);
   box-shadow: none;
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
   animation: appleAiHighlightBreathe 2.2s ease-in-out infinite;
   transform: translate3d(0, 0, 0);
 }
@@ -2600,8 +2545,6 @@ tbody td {
   border: none;
   background: rgba(192, 132, 252, 0.19);
   box-shadow: none;
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
 }
 
 @keyframes appleAiHighlightBreathe {
@@ -2834,9 +2777,7 @@ tbody td {
    Liquid Glass File Attachment Badge - Theme & Contrast Fixes
    ========================================================================== */
 .apple-file-attachment {
-  transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.18s ease, background-color 0.18s ease;
-  backdrop-filter: blur(12px) saturate(160%);
-  -webkit-backdrop-filter: blur(12px) saturate(160%);
+  transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.18s ease;
 }
 
 .apple-file-attachment:hover {
@@ -2845,13 +2786,13 @@ tbody td {
 }
 
 .dark .apple-file-attachment {
-  background: rgba(255, 255, 255, 0.07);
+  background: #242426;
   border: 1px solid rgba(255, 255, 255, 0.14);
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.12);
 }
 
 .dark .apple-file-attachment:hover {
-  background: rgba(255, 255, 255, 0.11);
+  background: #2c2c2e;
   border-color: rgba(255, 255, 255, 0.24);
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.2);
 }
@@ -3137,6 +3078,57 @@ button:not(:disabled):not([data-no-motion]):active,
   display: none;
 }
 
+
+/* ==========================================================================
+   Cross-OS Scrollbar Polish (Windows, Linux, macOS, Firefox, Chromium, Safari)
+   & Touch-Device Hover Safety (@media (hover: hover) and (pointer: fine))
+   ========================================================================== */
+.fm-scroll-stable {
+  scrollbar-gutter: stable;
+}
+
+.scrollbar-thin,
+.fm-scroll-area {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(0, 0, 0, 0.20) transparent;
+}
+
+.dark .scrollbar-thin,
+.dark .fm-scroll-area {
+  scrollbar-color: rgba(255, 255, 255, 0.22) transparent;
+}
+
+.scrollbar-thin::-webkit-scrollbar,
+.fm-scroll-area::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.scrollbar-thin::-webkit-scrollbar-track,
+.fm-scroll-area::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.scrollbar-thin::-webkit-scrollbar-thumb,
+.fm-scroll-area::-webkit-scrollbar-thumb {
+  background-color: rgba(0, 0, 0, 0.18);
+  border-radius: 9999px;
+}
+
+.dark .scrollbar-thin::-webkit-scrollbar-thumb,
+.dark .fm-scroll-area::-webkit-scrollbar-thumb {
+  background-color: rgba(255, 255, 255, 0.22);
+}
+
+/* Prevent stuck hover states on touch screens (iOS / Android) */
+@media (hover: none) and (pointer: coarse) {
+  .liquid-lens-circle:hover:not(:disabled),
+  .liquid-glass-macos27-toast:hover,
+  .apple-file-attachment:hover {
+    transform: none;
+  }
+}
+
 /* ==========================================================================
    Always-On Apple HIG Motion Policy (Override OS Reduced Motion)
    All transitions & spring animations always execute at full fidelity even when
@@ -3153,8 +3145,6 @@ html[data-low-power="true"] *::after {
   animation-iteration-count: 1 !important;
   transition-duration: 0.01ms !important;
   scroll-behavior: auto !important;
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
 }
 
 html[data-low-power="true"] .ambient-canvas-mesh,

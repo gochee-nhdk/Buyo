@@ -306,7 +306,7 @@ export const AiKeysTab: React.FC = React.memo(() => {
               key={id}
               title={cap.detail}
               className={cn(
-                'flex flex-col justify-between gap-2 h-full p-3.5 rounded-[16px] border transition-[border-color,background-color,box-shadow] duration-180 ease-spring',
+                'flex flex-col justify-between gap-2 h-full p-3.5 rounded-[16px] border transition-[border-color,background-color] duration-180 ease-spring',
                 cap.ready
                   ? 'bg-emerald-500/[0.045] dark:bg-emerald-400/[0.06] border-emerald-500/20 dark:border-emerald-400/20 shadow-[inset_0_1px_0_rgba(255,255,255,0.7),0_1px_3px_rgba(0,0,0,0.03)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
                   : 'bg-amber-500/[0.045] dark:bg-amber-400/[0.06] border-amber-500/20 dark:border-amber-400/20 shadow-[inset_0_1px_0_rgba(255,255,255,0.7),0_1px_3px_rgba(0,0,0,0.03)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
@@ -368,7 +368,7 @@ export const AiKeysTab: React.FC = React.memo(() => {
                 <div
                   key={item.id}
                   className={cn(
-                    'p-4 rounded-xl transition-[transform,opacity,background-color,border-color,color,box-shadow] duration-200 border',
+                    'p-4 rounded-xl transition-[transform,opacity,background-color,border-color,color] duration-200 border',
                     isPrimary
                       ? 'bg-[#0071e3]/[0.03] dark:bg-[#0071e3]/[0.05] border-[#0071e3]/25 shadow-2xs'
                       : 'bg-black/[0.02] dark:bg-white/[0.03] border-black/5 dark:border-white/5 hover:border-black/10 dark:hover:border-white/10',

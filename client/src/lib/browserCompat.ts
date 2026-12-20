@@ -105,18 +105,14 @@ export function applyBrowserCompatGuards(): void {
     }) as typeof window.cancelIdleCallback;
   }
 
-  // 7. Auto-enable legacy GPU / low-memory class on older devices without backdrop-filter or <= 2 cores/GB
+  // 7. Auto-enable legacy GPU / low-memory class on low-spec devices (<= 2 cores or <= 2GB RAM)
   try {
-    const supportsBackdrop =
-      typeof CSS !== 'undefined' &&
-      typeof CSS.supports === 'function' &&
-      (CSS.supports('backdrop-filter', 'blur(1px)') || CSS.supports('-webkit-backdrop-filter', 'blur(1px)'));
     const cores = typeof navigator !== 'undefined' ? navigator.hardwareConcurrency || 4 : 4;
     const mem = typeof navigator !== 'undefined' ? (navigator as { deviceMemory?: number }).deviceMemory || 4 : 4;
-    if (!supportsBackdrop || cores <= 2 || mem <= 2) {
+    if (cores <= 2 || mem <= 2) {
       document.documentElement.classList.add('fm-legacy-gpu');
     }
   } catch {
-    // Ignore CSS.supports errors on very old engines
+    // Ignore feature-detection errors on very old engines
   }
 }

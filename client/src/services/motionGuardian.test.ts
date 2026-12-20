@@ -24,16 +24,20 @@ assert.ok(
 );
 console.log('[PASS] 1. Zero @media (prefers-reduced-motion: reduce) blocks remain in CSS/TSX');
 
-// 2. Verify index.css disables backdrop-filter and hides ambient layers under manual data-low-power="true"
+// 2. Verify Zero Liquid Glass / Zero backdrop-filter / Zero CSS blur() across index.css
 assert.ok(
-  /html\[data-low-power="true"\][\s\S]*?backdrop-filter\s*:\s*none\s*!important/i.test(indexCss),
-  'index.css must disable backdrop-filter when html[data-low-power="true"]'
+  !/(?:-webkit-)?backdrop-filter\s*:/i.test(indexCss),
+  'index.css must contain ZERO backdrop-filter declarations (Solid-Surface Anti-Lag policy)'
+);
+assert.ok(
+  !/filter\s*:\s*[^;]*blur\(/i.test(indexCss),
+  'index.css must contain ZERO filter: blur() declarations'
 );
 assert.ok(
   /html\[data-low-power="true"\]\s*\.ambient-canvas-mesh[\s\S]*?display\s*:\s*none\s*!important/i.test(indexCss),
   'index.css must hide ambient canvas layers when html[data-low-power="true"]'
 );
-console.log('[PASS] 2. index.css enforces manual low-power mode rules (no backdrop-filter, hidden ambient layers)');
+console.log('[PASS] 2. Zero Liquid Glass: index.css has 0 backdrop-filter and 0 filter: blur()');
 
 // 3. Verify main.tsx does not call motionGuardian.enforceMotion()
 const mainTsx = fs.readFileSync(path.resolve(__dirname, '../main.tsx'), 'utf8');
@@ -195,7 +199,7 @@ assert.ok(
   'dataService.ts must not block CRUD mutations on await this.logActivity()'
 );
 
-// Scan all .tsx files under client/src to prevent reintroducing backdrop-blur-3xl / backdrop-blur-[36px]
+// Scan all .tsx files under client/src to guarantee ZERO backdrop-blur (Zero Liquid Glass policy)
 const walkTsx = (dir: string): string[] => {
   const out: string[] = [];
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -206,13 +210,13 @@ const walkTsx = (dir: string): string[] => {
   return out;
 };
 const srcRoot = path.resolve(__dirname, '..');
-const heavyBlurFiles = walkTsx(srcRoot).filter((f) =>
-  /backdrop-blur-(?:xl|2xl|3xl|\[36px\])/.test(fs.readFileSync(f, 'utf8'))
+const blurFiles = walkTsx(srcRoot).filter((f) =>
+  /\bbackdrop-blur/.test(fs.readFileSync(f, 'utf8'))
 );
 assert.strictEqual(
-  heavyBlurFiles.length,
+  blurFiles.length,
   0,
-  `Disallowed heavy backdrop-blur-xl/2xl/3xl/[36px] found in: ${heavyBlurFiles.join(', ')}`
+  `Disallowed backdrop-blur found in: ${blurFiles.join(', ')}`
 );
 
 // Ensure opaque pill surfaces never run redundant backdrop-filter GPU readbacks

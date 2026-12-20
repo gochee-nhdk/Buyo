@@ -700,7 +700,7 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
                 }
                 value={exportPassword}
                 onChange={(e) => setExportPassword(e.target.value)}
-                className="w-full px-3.5 py-2 pr-10 rounded-xl text-[12.5px] bg-white/90 dark:bg-white/10 border border-black/10 dark:border-white/12 outline-none focus:border-[#0088FF] dark:focus:border-[#0091FF] focus:ring-2 focus:ring-[#0088FF]/25 text-[#1d1d1f] dark:text-white font-mono transition-[border-color,box-shadow] duration-180 ease-spring"
+                className="w-full px-3.5 py-2 pr-10 rounded-xl text-[12.5px] bg-white dark:bg-white/10 border border-black/10 dark:border-white/12 outline-none focus:border-[#0088FF] dark:focus:border-[#0091FF] focus:ring-2 focus:ring-[#0088FF]/25 text-[#1d1d1f] dark:text-white font-mono transition-[border-color] duration-180 ease-spring"
               />
               <button
                 type="button"
@@ -789,7 +789,7 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
                   onClick={() => setImportConflictStrategy(value)}
                   title={desc}
                   className={[
-                    'px-3.5 py-1.5 rounded-full text-[12px] font-semibold transform-gpu transition-[transform,box-shadow,background-color,border-color,color] duration-140 ease-spring active:duration-75 hover:scale-[1.015] active:scale-[0.96] touch-manipulation cursor-pointer select-none',
+                    'px-3.5 py-1.5 rounded-full text-[12px] font-semibold transform-gpu transition-[transform,background-color,border-color,color] duration-140 ease-spring active:duration-75 hover:scale-[1.015] active:scale-[0.96] touch-manipulation cursor-pointer select-none',
                     importConflictStrategy === value
                       ? 'fm-tinted-pill-surface'
                       : 'liquid-lens-pill text-[#555558] dark:text-[#d1d1d6]',
@@ -1052,7 +1052,7 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
           zIndex={10020}
           title="Mở khóa tệp sao lưu"
           overlayClassName="p-3 sm:p-4"
-          contentClassName="relative w-full max-w-[420px] p-5 sm:p-6 rounded-[24px] bg-white/96 dark:bg-[#1c1c24]/96 backdrop-blur-md border border-black/10 dark:border-white/15 shadow-[0_24px_80px_rgba(0,0,0,0.25),inset_0_1.5px_1px_rgba(255,255,255,0.95)] dark:shadow-[0_28px_84px_rgba(0,0,0,0.65),inset_0_1.5px_1px_rgba(255,255,255,0.12)] space-y-4"
+          contentClassName="relative w-full max-w-[420px] p-5 sm:p-6 rounded-[24px] bg-white dark:bg-[#1c1c1e] border border-black/10 dark:border-white/15 shadow-[0_24px_80px_rgba(0,0,0,0.25),inset_0_1.5px_1px_rgba(255,255,255,0.95)] dark:shadow-[0_28px_84px_rgba(0,0,0,0.65),inset_0_1.5px_1px_rgba(255,255,255,0.12)] space-y-4"
         >
           <CloseButton
             onClick={() => {
@@ -1083,7 +1083,7 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
             Nhập mật khẩu bạn đã đặt khi xuất tệp để giải mã và khôi phục dữ liệu vào workspace.
           </p>
 
-          <div className="flex items-center h-11 px-4 rounded-full bg-black/[0.04] dark:bg-white/[0.07] border border-black/[0.1] dark:border-white/[0.12] focus-within:border-[#0071e3] dark:focus-within:border-[#0A84FF] focus-within:ring-2 focus-within:ring-[#0071e3]/20 dark:focus-within:ring-[#0A84FF]/25 transition-[border-color,box-shadow] duration-150">
+          <div className="flex items-center h-11 px-4 rounded-full bg-black/[0.04] dark:bg-white/[0.07] border border-black/[0.1] dark:border-white/[0.12] focus-within:border-[#0071e3] dark:focus-within:border-[#0A84FF] focus-within:ring-2 focus-within:ring-[#0071e3]/20 dark:focus-within:ring-[#0A84FF]/25 transition-[border-color] duration-150">
             <input
               type={showImportPassword ? 'text' : 'password'}
               placeholder="Nhập mật khẩu giải mã..."

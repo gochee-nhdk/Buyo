@@ -129,7 +129,7 @@ export const FilePreviewLightbox: React.FC<FilePreviewLightboxProps> = React.mem
                         createdAt: new Date().toISOString(),
                       })
                     }
-                    className="w-8 h-8 rounded-full flex items-center justify-center bg-black/[0.04] dark:bg-white/[0.08] hover:bg-black/[0.08] dark:hover:bg-white/[0.16] text-[#48484a] hover:text-[#1d1d1f] dark:text-[#ebebf5] dark:hover:text-white border border-black/[0.06] dark:border-white/10 transition-[transform,opacity,background-color,border-color,color,box-shadow] duration-200 ease-out hover:scale-105 active:scale-90 cursor-pointer shadow-2xs shrink-0"
+                    className="w-8 h-8 rounded-full flex items-center justify-center bg-black/[0.04] dark:bg-white/[0.08] hover:bg-black/[0.08] dark:hover:bg-white/[0.16] text-[#48484a] hover:text-[#1d1d1f] dark:text-[#ebebf5] dark:hover:text-white border border-black/[0.06] dark:border-white/10 transition-[transform,opacity,background-color,border-color,color] duration-200 ease-out hover:scale-105 active:scale-90 cursor-pointer shadow-2xs shrink-0"
                     aria-label="Chỉnh sửa hình ảnh"
                     title="Chỉnh sửa hình ảnh"
                   >
@@ -140,7 +140,7 @@ export const FilePreviewLightbox: React.FC<FilePreviewLightboxProps> = React.mem
                 <button
                   type="button"
                   onClick={() => triggerDownload(currentFilePreview)}
-                  className="w-8 h-8 rounded-full flex items-center justify-center bg-black/[0.04] dark:bg-white/[0.08] hover:bg-black/[0.08] dark:hover:bg-white/[0.16] text-[#48484a] hover:text-[#1d1d1f] dark:text-[#ebebf5] dark:hover:text-white border border-black/[0.06] dark:border-white/10 transition-[transform,opacity,background-color,border-color,color,box-shadow] duration-200 ease-out hover:scale-105 active:scale-90 cursor-pointer shadow-2xs shrink-0"
+                  className="w-8 h-8 rounded-full flex items-center justify-center bg-black/[0.04] dark:bg-white/[0.08] hover:bg-black/[0.08] dark:hover:bg-white/[0.16] text-[#48484a] hover:text-[#1d1d1f] dark:text-[#ebebf5] dark:hover:text-white border border-black/[0.06] dark:border-white/10 transition-[transform,opacity,background-color,border-color,color] duration-200 ease-out hover:scale-105 active:scale-90 cursor-pointer shadow-2xs shrink-0"
                   aria-label="Tải xuống tệp tin"
                   title="Tải xuống tệp tin"
                 >
@@ -156,7 +156,7 @@ export const FilePreviewLightbox: React.FC<FilePreviewLightboxProps> = React.mem
                       currentFilePreview.fileId
                     )
                   }
-                  className="w-8 h-8 rounded-full flex items-center justify-center bg-black/[0.04] dark:bg-white/[0.08] hover:bg-black/[0.08] dark:hover:bg-white/[0.16] text-[#48484a] hover:text-[#1d1d1f] dark:text-[#ebebf5] dark:hover:text-white border border-black/[0.06] dark:border-white/10 transition-[transform,opacity,background-color,border-color,color,box-shadow] duration-200 ease-out hover:scale-105 active:scale-90 cursor-pointer shadow-2xs shrink-0"
+                  className="w-8 h-8 rounded-full flex items-center justify-center bg-black/[0.04] dark:bg-white/[0.08] hover:bg-black/[0.08] dark:hover:bg-white/[0.16] text-[#48484a] hover:text-[#1d1d1f] dark:text-[#ebebf5] dark:hover:text-white border border-black/[0.06] dark:border-white/10 transition-[transform,opacity,background-color,border-color,color] duration-200 ease-out hover:scale-105 active:scale-90 cursor-pointer shadow-2xs shrink-0"
                   aria-label="Xóa tệp này khỏi ghi chú"
                   title="Xóa tệp này khỏi ghi chú"
                 >
@@ -166,7 +166,7 @@ export const FilePreviewLightbox: React.FC<FilePreviewLightboxProps> = React.mem
                 <button
                   type="button"
                   onClick={onToggleFullscreen}
-                  className="w-8 h-8 rounded-full flex items-center justify-center bg-black/[0.04] dark:bg-white/[0.08] hover:bg-black/[0.08] dark:hover:bg-white/[0.16] text-[#48484a] hover:text-[#1d1d1f] dark:text-[#ebebf5] dark:hover:text-white border border-black/[0.06] dark:border-white/10 transition-[transform,opacity,background-color,border-color,color,box-shadow] duration-200 ease-out hover:scale-105 active:scale-90 cursor-pointer shadow-2xs shrink-0"
+                  className="w-8 h-8 rounded-full flex items-center justify-center bg-black/[0.04] dark:bg-white/[0.08] hover:bg-black/[0.08] dark:hover:bg-white/[0.16] text-[#48484a] hover:text-[#1d1d1f] dark:text-[#ebebf5] dark:hover:text-white border border-black/[0.06] dark:border-white/10 transition-[transform,opacity,background-color,border-color,color] duration-200 ease-out hover:scale-105 active:scale-90 cursor-pointer shadow-2xs shrink-0"
                   aria-label={isPreviewFullscreen ? 'Thu nhỏ cửa sổ' : 'Phóng to toàn màn hình'}
                   title={isPreviewFullscreen ? 'Thu nhỏ cửa sổ' : 'Phóng to toàn màn hình'}
                 >
@@ -180,7 +180,7 @@ export const FilePreviewLightbox: React.FC<FilePreviewLightboxProps> = React.mem
                 <CloseButton
                   onClick={onClose}
                   size="md"
-                  className="w-8 h-8 min-w-[32px] min-h-[32px] bg-black/[0.04] dark:bg-white/[0.08] hover:bg-black/[0.08] dark:hover:bg-white/[0.16] text-[#48484a] hover:text-[#1d1d1f] dark:text-[#ebebf5] dark:hover:text-white border border-black/[0.06] dark:border-white/10 transition-[transform,opacity,background-color,border-color,color,box-shadow] duration-200 ease-out hover:scale-105 active:scale-90 shadow-2xs"
+                  className="w-8 h-8 min-w-[32px] min-h-[32px] bg-black/[0.04] dark:bg-white/[0.08] hover:bg-black/[0.08] dark:hover:bg-white/[0.16] text-[#48484a] hover:text-[#1d1d1f] dark:text-[#ebebf5] dark:hover:text-white border border-black/[0.06] dark:border-white/10 transition-[transform,opacity,background-color,border-color,color] duration-200 ease-out hover:scale-105 active:scale-90 shadow-2xs"
                   title="Đóng xem trước (Esc)"
                 />
               </div>
@@ -526,7 +526,7 @@ export const FilePreviewLightbox: React.FC<FilePreviewLightboxProps> = React.mem
                   <button
                     type="button"
                     onClick={() => triggerDownload(currentFilePreview)}
-                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#0071e3] hover:bg-[#0077ed] text-white text-[13px] font-semibold shadow-md hover:shadow-lg transition-[transform,opacity,background-color,border-color,color,box-shadow] active:scale-95 cursor-pointer"
+                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#0071e3] hover:bg-[#0077ed] text-white text-[13px] font-semibold shadow-md hover:shadow-lg transition-[transform,opacity,background-color,border-color,color] active:scale-95 cursor-pointer"
                   >
                     <SFArrowDownToLine size={14} />
                     <span>Tải xuống tệp tin ({currentFilePreview.size || 'tệp đính kèm'})</span>

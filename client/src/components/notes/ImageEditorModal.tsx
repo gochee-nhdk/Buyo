@@ -113,13 +113,13 @@ export type {
 };
 
 const SPRING_ICON_BTN =
-  'touch-manipulation transition-[transform,background-color,color,box-shadow,border-color,opacity] duration-200 ease-spring hover:scale-[1.06] active:scale-[0.90] cursor-pointer';
+  'touch-manipulation transition-[transform,background-color,color,border-color,opacity] duration-200 ease-spring hover:scale-[1.06] active:scale-[0.90] cursor-pointer';
 
 const SPRING_COMPACT_BTN =
-  'touch-manipulation transition-[transform,background-color,color,box-shadow,border-color,opacity] duration-200 ease-spring hover:scale-[1.04] active:scale-[0.92] cursor-pointer';
+  'touch-manipulation transition-[transform,background-color,color,border-color,opacity] duration-200 ease-spring hover:scale-[1.04] active:scale-[0.92] cursor-pointer';
 
 const SPRING_SWATCH_BTN =
-  'touch-manipulation transition-[transform,box-shadow,border-color] duration-200 ease-bounce active:scale-[0.88] cursor-pointer';
+  'touch-manipulation transition-[transform,border-color] duration-200 ease-bounce active:scale-[0.88] cursor-pointer';
 
 export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
   isOpen,
@@ -1362,7 +1362,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
       toolbarHidden = true;
       document.body.style.cursor = activeCursor;
       setIsInlineColorOpen(false);
-      // Fade out floating toolbar during motion: eliminates expensive backdrop-blur re-blurring on every frame
+      // Fade out floating toolbar during motion: eliminates expensive re-blurring on every frame
       if (inlineToolbarRef.current) {
         inlineToolbarRef.current.style.opacity = '0';
         inlineToolbarRef.current.style.pointerEvents = 'none';
@@ -2642,7 +2642,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
               <div
                 ref={inlineToolbarRef}
                 className={cn(
-                  'absolute z-30 flex items-center gap-1 h-7 px-1.5 rounded-full bg-[#1c1c21]/92 backdrop-blur-md border border-white/18 shadow-[0_8px_24px_rgba(0,0,0,0.36),inset_0_1px_0_rgba(255,255,255,0.22)] text-white w-max antialiased origin-bottom',
+                  'absolute z-30 flex items-center gap-1 h-7 px-1.5 rounded-full bg-[#1c1c1e] border border-white/18 shadow-[0_8px_24px_rgba(0,0,0,0.36),inset_0_1px_0_rgba(255,255,255,0.22)] text-white w-max antialiased origin-bottom',
                   alignToolbarRight ? 'right-0' : 'left-0',
                   flipToolbarBelow
                     ? 'top-full mt-2 origin-top apple-popover-tl'
@@ -2922,7 +2922,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
         )}
       >
         <div className="flex items-center justify-center gap-2 sm:gap-2.5 flex-wrap max-w-[calc(100vw-24px)]">
-        <div className="flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-full bg-[#16161a]/78 dark:bg-white/[0.08] backdrop-blur-md border border-white/15 shadow-[0_20px_60px_rgba(0,0,0,0.65),inset_0_1px_0.5px_rgba(255,255,255,0.28)] text-white flex-nowrap overflow-x-auto scrollbar-none max-w-full justify-start sm:flex-wrap sm:overflow-visible sm:justify-center touch-pan-x">
+        <div className="flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-full bg-[#1c1c1e] dark:bg-white/[0.08] border border-white/15 shadow-[0_20px_60px_rgba(0,0,0,0.65),inset_0_1px_0.5px_rgba(255,255,255,0.28)] text-white flex-nowrap overflow-x-auto scrollbar-none max-w-full justify-start sm:flex-wrap sm:overflow-visible sm:justify-center touch-pan-x">
           {/* Primary Markup Tools — Uniform h-8 w-8 Circular Controls */}
           <div className="flex items-center gap-0.5">
             {/* Tool 1: Con trỏ chọn & di chuyển (Select) */}
@@ -3041,7 +3041,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                 <div className="absolute bottom-full mb-3 left-1/2 -translate-x-1/2 z-50">
                   <div
                     className={cn(
-                      "rounded-2xl bg-[#16161b]/95 backdrop-blur-md border border-white/15 shadow-[0_24px_60px_rgba(0,0,0,0.7),inset_0_1px_0_rgba(255,255,255,0.16)] p-1.5 flex items-center gap-1 select-none text-white",
+                      "rounded-2xl bg-[#1c1c1e] border border-white/15 shadow-[0_24px_60px_rgba(0,0,0,0.7),inset_0_1px_0_rgba(255,255,255,0.16)] p-1.5 flex items-center gap-1 select-none text-white",
                       shapeMenuPresence.isExiting ? "apple-picker-close-up" : "apple-picker-open-up"
                     )}
                   >
@@ -3333,7 +3333,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                         }
                       }}
                       className={cn(
-                        "w-[292px] rounded-[20px] bg-[#18181d]/96 backdrop-blur-md border border-white/15 shadow-[0_24px_64px_rgba(0,0,0,0.72),inset_0_1px_0_rgba(255,255,255,0.18)] p-3.5 space-y-3 text-white font-sans select-none",
+                        "w-[292px] rounded-[20px] bg-[#1c1c1e] border border-white/15 shadow-[0_24px_64px_rgba(0,0,0,0.72),inset_0_1px_0_rgba(255,255,255,0.18)] p-3.5 space-y-3 text-white font-sans select-none",
                         colorPickerPresence.isExiting ? "apple-picker-close-up" : "apple-picker-open-up"
                       )}
                     >
@@ -3389,7 +3389,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                             className="opacity-0 absolute inset-0 w-full h-full cursor-pointer"
                           />
                         </label>
-                        <div className="flex-1 flex items-center gap-1 h-8 px-2.5 rounded-[10px] bg-white/[0.08] border border-white/12 focus-within:border-[#0A84FF] focus-within:bg-white/[0.11] focus-within:ring-2 focus-within:ring-[#0A84FF]/30 transition-[background-color,border-color,box-shadow] duration-180 ease-spring">
+                        <div className="flex-1 flex items-center gap-1 h-8 px-2.5 rounded-[10px] bg-white/[0.08] border border-white/12 focus-within:border-[#0A84FF] focus-within:bg-white/[0.11] focus-within:ring-2 focus-within:ring-[#0A84FF]/30 transition-[background-color,border-color] duration-180 ease-spring">
                           <span className="text-[12px] font-sans font-semibold text-white/55 select-none">
                             #
                           </span>
@@ -3530,7 +3530,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                       <div
                         onMouseDown={(e) => e.preventDefault()}
                         className={cn(
-                          "absolute bottom-full mb-2.5 left-0 w-64 rounded-[16px] bg-[#1c1c1e]/96 backdrop-blur-md border border-white/15 shadow-[0_24px_60px_rgba(0,0,0,0.72),inset_0_1px_0_rgba(255,255,255,0.16)] p-1.5 z-50 text-white",
+                          "absolute bottom-full mb-2.5 left-0 w-64 rounded-[16px] bg-[#1c1c1e] border border-white/15 shadow-[0_24px_60px_rgba(0,0,0,0.72),inset_0_1px_0_rgba(255,255,255,0.16)] p-1.5 z-50 text-white",
                           fontDropdownPresence.isExiting ? "apple-popover-close-bl" : "apple-popover-bl"
                         )}
                       >
@@ -3742,7 +3742,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                     {textEffectsPresence.shouldRender && (
                       <div
                         className={cn(
-                          "absolute bottom-full mb-2.5 right-0 w-[296px] rounded-[20px] bg-[#18181d]/96 backdrop-blur-md border border-white/14 shadow-[0_24px_64px_rgba(0,0,0,0.72),inset_0_1px_0_rgba(255,255,255,0.16)] p-2.5 z-50 text-white font-sans select-none",
+                          "absolute bottom-full mb-2.5 right-0 w-[296px] rounded-[20px] bg-[#1c1c1e] border border-white/14 shadow-[0_24px_64px_rgba(0,0,0,0.72),inset_0_1px_0_rgba(255,255,255,0.16)] p-2.5 z-50 text-white font-sans select-none",
                           textEffectsPresence.isExiting ? "apple-popover-close-br" : "apple-popover-br"
                         )}
                       >
@@ -3998,7 +3998,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
         {activeTool !== 'crop' && imgLoaded && (
           <div
             onMouseDown={(e) => e.stopPropagation()}
-            className="flex items-center gap-0.5 h-[44px] px-1.5 rounded-full bg-[#16161a]/86 dark:bg-white/[0.10] backdrop-blur-md border border-white/15 shadow-[0_20px_60px_rgba(0,0,0,0.65),inset_0_1px_0.5px_rgba(255,255,255,0.28)] text-white font-sans select-none shrink-0"
+            className="flex items-center gap-0.5 h-[44px] px-1.5 rounded-full bg-[#1c1c1e] dark:bg-white/[0.10] border border-white/15 shadow-[0_20px_60px_rgba(0,0,0,0.65),inset_0_1px_0.5px_rgba(255,255,255,0.28)] text-white font-sans select-none shrink-0"
           >
             <button
               type="button"

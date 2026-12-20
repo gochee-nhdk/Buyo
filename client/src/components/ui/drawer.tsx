@@ -120,7 +120,7 @@ export const Drawer: React.FC<DrawerProps> = ({
       {/* Full-screen Liquid Glass backdrop blur */}
       <div
         className={cn(
-          'fixed inset-0 bg-black/40 dark:bg-black/60 backdrop-blur-md',
+          'fixed inset-0 bg-black/40 dark:bg-black/60',
           isExiting ? 'liquid-backdrop-exit pointer-events-none' : 'liquid-backdrop-enter pointer-events-auto'
         )}
         onClick={handleClose}
@@ -131,7 +131,7 @@ export const Drawer: React.FC<DrawerProps> = ({
         tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
         className={cn(
-          'relative w-full bg-white/96 dark:bg-[#1c1c22]/96 shadow-[0_24px_80px_rgba(0,0,0,0.25),inset_0_1.5px_1px_rgba(255,255,255,0.95)] dark:shadow-[0_28px_84px_rgba(0,0,0,0.6),inset_0_1.5px_1px_rgba(255,255,255,0.12)] border-t sm:border border-black/[0.08] dark:border-white/[0.12] rounded-t-window sm:rounded-modal rounded-b-none sm:rounded-b-modal flex flex-col max-h-[92vh] sm:max-h-[90vh] overflow-hidden z-10 pb-[env(safe-area-inset-bottom,0px)] outline-none',
+          'relative w-full bg-white dark:bg-[#1c1c1e] shadow-[0_24px_80px_rgba(0,0,0,0.25),inset_0_1.5px_1px_rgba(255,255,255,0.95)] dark:shadow-[0_28px_84px_rgba(0,0,0,0.6),inset_0_1.5px_1px_rgba(255,255,255,0.12)] border-t sm:border border-black/[0.08] dark:border-white/[0.12] rounded-t-window sm:rounded-modal rounded-b-none sm:rounded-b-modal flex flex-col max-h-[92vh] sm:max-h-[90vh] overflow-hidden z-10 pb-[env(safe-area-inset-bottom,0px)] outline-none',
           widths[width],
           isExiting ? 'apple-drawer-surface-exit pointer-events-none' : 'apple-drawer-surface-enter pointer-events-auto'
         )}

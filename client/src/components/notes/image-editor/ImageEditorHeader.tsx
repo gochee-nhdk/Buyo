@@ -54,7 +54,7 @@ interface ImageEditorHeaderProps {
 }
 
 const SPRING_HEADER_BTN =
-  'touch-manipulation transition-[transform,opacity,background-color,border-color,color,box-shadow] duration-200 ease-spring hover:scale-[1.06] active:scale-[0.90] cursor-pointer';
+  'touch-manipulation transition-[transform,opacity,background-color,border-color,color] duration-200 ease-spring hover:scale-[1.06] active:scale-[0.90] cursor-pointer';
 
 const HEADER_ACTION_BTN_CLASS =
   'w-9 h-9 rounded-full items-center justify-center bg-white/10 hover:bg-white/20 text-white/90 hover:text-white border border-white/15 shadow-xs hover:shadow-[0_4px_14px_rgba(255,255,255,0.12)]';
@@ -81,7 +81,7 @@ export const ImageEditorHeader: React.FC<ImageEditorHeaderProps> = React.memo(
     const displayTitle = formatEditorTitle(imageName);
 
     return (
-      <header className="h-14 sm:h-16 grid grid-cols-3 items-center px-3 sm:px-6 bg-[#0d0d11]/88 backdrop-blur-md border-b border-white/[0.08] shrink-0 z-30 antialiased">
+      <header className="h-14 sm:h-16 grid grid-cols-3 items-center px-3 sm:px-6 bg-[#0d0d11]/88 border-b border-white/[0.08] shrink-0 z-30 antialiased">
         <div className="flex items-center gap-2.5 min-w-0 justify-self-start">
           <div className="w-8 h-8 rounded-full bg-white/[0.09] border border-white/[0.1] text-white/90 flex items-center justify-center shrink-0">
             <SFPhoto size={15} />
@@ -96,7 +96,7 @@ export const ImageEditorHeader: React.FC<ImageEditorHeaderProps> = React.memo(
           </div>
         </div>
 
-        <div className="justify-self-center flex items-center gap-1 sm:gap-1.5 px-2 py-1 rounded-full bg-[#16161b]/85 border border-white/[0.12] backdrop-blur-md shadow-[0_8px_24px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.12)]">
+        <div className="justify-self-center flex items-center gap-1 sm:gap-1.5 px-2 py-1 rounded-full bg-[#16161b]/85 border border-white/[0.12] shadow-[0_8px_24px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.12)]">
           <button
             type="button"
             onClick={onUndo}

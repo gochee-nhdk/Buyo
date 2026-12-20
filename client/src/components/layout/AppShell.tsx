@@ -328,7 +328,6 @@ export const AppShell: React.FC = () => {
   if (isLocked) {
     return (
       <div className="h-screen w-full bg-[#f8f9fc] dark:bg-[#070709] relative overflow-hidden select-none">
-        {!lowPowerMode && <div className="ambient-canvas-mesh" />}
         <LocalLockScreen />
       </div>
     );
@@ -337,7 +336,6 @@ export const AppShell: React.FC = () => {
   return (
     <div className="h-screen h-[100dvh] w-full bg-[#f8f9fc] dark:bg-[#070709] flex flex-col md:flex-row text-[#1d1d1f] dark:text-[#f5f5f7] font-sans antialiased relative overflow-hidden select-none">
       {/* ─────────────────── Zero-GPU Ambient Canvas Mesh (hidden in Low-Power Mode) ─────────────────── */}
-      {!lowPowerMode && <div className="ambient-canvas-mesh" />}
 
       {/* ─────────────────── visionOS Desktop Sidebar (Image 2) ─────────────────── */}
       <aside
@@ -453,7 +451,7 @@ export const AppShell: React.FC = () => {
             title={isSidebarCollapsed ? 'Import / Export Excel' : undefined}
             className={`flex items-center ${
               isSidebarCollapsed ? 'justify-center w-11 h-11 aspect-square shrink-0 mx-auto px-0' : 'w-full gap-3 px-4 py-2.5'
-            } rounded-full text-[13px] font-medium text-[#0088FF] dark:text-[#0091FF] liquid-lens-pill hover:!bg-white/80 dark:hover:!bg-white/[0.14] transition-[transform,opacity,background-color,border-color,color,box-shadow] duration-180 ease-spring active:scale-[0.97] touch-manipulation cursor-pointer`}
+            } rounded-full text-[13px] font-medium text-[#0088FF] dark:text-[#0091FF] liquid-lens-pill hover:!bg-white dark:hover:!bg-white/[0.14] transition-[transform,opacity,background-color,border-color,color] duration-180 ease-spring active:scale-[0.97] touch-manipulation cursor-pointer`}
           >
             <SFTablecells size={16} className="shrink-0 text-[#0088FF] dark:text-[#0091FF]" />
             {!isSidebarCollapsed && <span>Import / Export Excel</span>}
@@ -466,10 +464,10 @@ export const AppShell: React.FC = () => {
         {/* Topbar: Hardware-Accelerated Translucent Liquid Glass Bar with Safe-Area Awareness */}
         <header
           className={cn(
-            "min-h-[calc(3.75rem+env(safe-area-inset-top,0px))] pt-[env(safe-area-inset-top,0px)] shrink-0 px-3 sm:px-6 border-b flex items-center justify-between z-20 transition-[background-color,border-color,box-shadow] duration-hover ease-out",
+            "min-h-[calc(3.75rem+env(safe-area-inset-top,0px))] pt-[env(safe-area-inset-top,0px)] shrink-0 px-3 sm:px-6 border-b flex items-center justify-between z-20 transition-[background-color,border-color] duration-hover ease-out",
             isScrolled
-              ? "bg-white/95 dark:bg-[#16161c]/95 backdrop-blur-sm border-black/[0.08] dark:border-white/10 shadow-[0_4px_16px_-2px_rgba(0,0,0,0.06),inset_0_-0.5px_0_rgba(255,255,255,0.1)] dark:shadow-[0_4px_16px_-2px_rgba(0,0,0,0.35),inset_0_-0.5px_0_rgba(255,255,255,0.05)]"
-              : "bg-white/82 dark:bg-[#16161c]/82 backdrop-blur-sm border-black/[0.04] dark:border-white/[0.06]"
+              ? "bg-white dark:bg-[#1c1c1e] border-black/[0.08] dark:border-white/10 shadow-[0_4px_16px_-2px_rgba(0,0,0,0.06),inset_0_-0.5px_0_rgba(255,255,255,0.1)] dark:shadow-[0_4px_16px_-2px_rgba(0,0,0,0.35),inset_0_-0.5px_0_rgba(255,255,255,0.05)]"
+              : "bg-white dark:bg-[#1c1c1e] border-black/[0.04] dark:border-white/[0.06]"
           )}
         >
           <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
@@ -506,7 +504,7 @@ export const AppShell: React.FC = () => {
             {/* Global Search Capsule (Spotlight pill - Icon on mobile, capsule on desktop) */}
             <button
               onClick={() => setCommandPaletteOpen(true)}
-              className="liquid-lens-pill group relative flex items-center justify-center sm:justify-start gap-2.5 w-9 h-9 sm:w-44 md:w-52 lg:w-64 sm:h-9 sm:pl-3 sm:pr-2.5 text-[#76767b] hover:text-[#1d1d1f] dark:hover:text-white text-[13px] transform-gpu transition-[transform,box-shadow,background-color,color] duration-140 ease-spring active:duration-75 hover:scale-[1.015] active:scale-[0.96] cursor-pointer"
+              className="liquid-lens-pill group relative flex items-center justify-center sm:justify-start gap-2.5 w-9 h-9 sm:w-44 md:w-52 lg:w-64 sm:h-9 sm:pl-3 sm:pr-2.5 text-[#76767b] hover:text-[#1d1d1f] dark:hover:text-white text-[13px] transform-gpu transition-[transform,background-color,color] duration-140 ease-spring active:duration-75 hover:scale-[1.015] active:scale-[0.96] cursor-pointer"
               aria-label={isMac ? 'Tìm kiếm nhanh (⌘K)' : 'Tìm kiếm nhanh (Ctrl+K)'}
               title={isMac ? 'Tìm kiếm nhanh (⌘K)' : 'Tìm kiếm nhanh (Ctrl+K)'}
             >
@@ -516,7 +514,7 @@ export const AppShell: React.FC = () => {
               <span className="hidden sm:inline-block flex-1 text-left truncate font-normal text-[12.5px] opacity-90 group-hover:opacity-100">
                 Tìm nhanh link, CH...
               </span>
-              <kbd className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-mono rounded-md bg-white/80 dark:bg-white/10 border border-black/10 dark:border-white/10 text-[#76767b] dark:text-[#a1a1a6] shadow-2xs group-hover:border-[#0088FF]/30 transition-colors">
+              <kbd className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-mono rounded-md bg-white dark:bg-white/10 border border-black/10 dark:border-white/10 text-[#76767b] dark:text-[#a1a1a6] shadow-2xs group-hover:border-[#0088FF]/30 transition-colors">
                 {isMac ? '⌘ K' : 'Ctrl + K'}
               </kbd>
             </button>
@@ -624,14 +622,14 @@ export const AppShell: React.FC = () => {
           <div role="dialog" aria-modal="true" aria-label="Menu điều hướng" className="fixed inset-0 z-shell-overlay md:hidden">
             <div
               className={cn(
-                "fixed inset-0 bg-black/50 backdrop-blur-md will-change-[opacity] [transform:translateZ(0)]",
+                "fixed inset-0 bg-black/50 will-change-[opacity] [transform:translateZ(0)]",
                 isMobileMenuClosing ? "liquid-backdrop-exit pointer-events-none" : "liquid-backdrop-enter pointer-events-auto"
               )}
               onClick={handleCloseMobileMenu}
             />
             <div
               className={cn(
-                "fixed inset-y-0 left-0 w-[285px] max-w-[85vw] pt-[max(1rem,env(safe-area-inset-top,0px))] pb-[max(1rem,env(safe-area-inset-bottom,0px))] pl-[max(0.75rem,env(safe-area-inset-left,0px))] bg-white/96 dark:bg-[#16161c]/96 shadow-2xl flex flex-col z-10 border-r border-black/[0.08] dark:border-white/10 select-none will-change-[transform] [transform:translateZ(0)]",
+                "fixed inset-y-0 left-0 w-[285px] max-w-[85vw] pt-[max(1rem,env(safe-area-inset-top,0px))] pb-[max(1rem,env(safe-area-inset-bottom,0px))] pl-[max(0.75rem,env(safe-area-inset-left,0px))] bg-white dark:bg-[#1c1c1e] shadow-2xl flex flex-col z-10 border-r border-black/[0.08] dark:border-white/10 select-none will-change-[transform] [transform:translateZ(0)]",
                 isMobileMenuClosing ? "apple-drawer-exit pointer-events-none" : "apple-drawer-enter pointer-events-auto"
               )}
             >
@@ -679,7 +677,7 @@ export const AppShell: React.FC = () => {
                       data-tab-id={item.to}
                       onClick={handleCloseMobileMenu}
                       className={({ isActive }) =>
-                        `relative flex items-center gap-3 px-3.5 h-11 rounded-full text-[13.5px] transition-[transform,opacity,background-color,border-color,color,box-shadow] duration-150 active:scale-[0.98] select-none ${
+                        `relative flex items-center gap-3 px-3.5 h-11 rounded-full text-[13.5px] transition-[transform,opacity,background-color,border-color,color] duration-150 active:scale-[0.98] select-none ${
                           isActive
                             ? 'fm-primary-pill-surface text-white font-semibold shadow-[0_4px_16px_rgba(0,136,255,0.35)]'
                             : 'text-[#555558] dark:text-[#a1a1a6] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/[0.04] dark:hover:bg-white/[0.06] font-medium'
@@ -713,7 +711,7 @@ export const AppShell: React.FC = () => {
                     handleCloseMobileMenu();
                     setImportModalOpen(true);
                   }}
-                  className="w-full flex items-center gap-3 px-4 py-2.5 rounded-full text-[13px] font-medium text-[#0088FF] dark:text-[#0091FF] liquid-lens-pill hover:!bg-white/80 dark:hover:!bg-white/[0.14] transition-[transform,opacity,background-color,border-color,color,box-shadow] duration-180 ease-spring active:scale-[0.97] touch-manipulation cursor-pointer"
+                  className="w-full flex items-center gap-3 px-4 py-2.5 rounded-full text-[13px] font-medium text-[#0088FF] dark:text-[#0091FF] liquid-lens-pill hover:!bg-white dark:hover:!bg-white/[0.14] transition-[transform,opacity,background-color,border-color,color] duration-180 ease-spring active:scale-[0.97] touch-manipulation cursor-pointer"
                 >
                   <SFTablecells size={16} className="shrink-0 text-[#0088FF] dark:text-[#0091FF]" />
                   <span>Import / Export Excel</span>

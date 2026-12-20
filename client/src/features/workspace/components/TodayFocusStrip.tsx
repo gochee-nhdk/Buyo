@@ -229,7 +229,7 @@ export const TodayFocusStrip: React.FC = React.memo(
           <div className="flex items-center gap-1.5 w-full md:w-auto">
             <form
               onSubmit={handleQuickAddTodo}
-              className="flex items-center flex-1 md:w-64 lg:w-72 h-9 rounded-full bg-white/85 dark:bg-white/[0.06] border border-black/[0.09] dark:border-white/[0.12] pl-3.5 pr-1 gap-1.5 shadow-[inset_0_1px_1px_rgba(0,0,0,0.02)] focus-within:bg-white dark:focus-within:bg-[#1e1e26] focus-within:border-[#0071e3] dark:focus-within:border-[#2997ff] focus-within:ring-[3px] focus-within:ring-[#0071e3]/15 dark:focus-within:ring-[#2997ff]/20 transition-[background-color,border-color,box-shadow] duration-180 ease-spring"
+              className="flex items-center flex-1 md:w-64 lg:w-72 h-9 rounded-full bg-white/85 dark:bg-white/[0.06] border border-black/[0.09] dark:border-white/[0.12] pl-3.5 pr-1 gap-1.5 shadow-[inset_0_1px_1px_rgba(0,0,0,0.02)] focus-within:bg-white dark:focus-within:bg-[#1e1e26] focus-within:border-[#0071e3] dark:focus-within:border-[#2997ff] focus-within:ring-[3px] focus-within:ring-[#0071e3]/15 dark:focus-within:ring-[#2997ff]/20 transition-[background-color,border-color] duration-180 ease-spring"
             >
               <input
                 type="text"
@@ -282,7 +282,7 @@ export const TodayFocusStrip: React.FC = React.memo(
                     key={`${task.noteId}-${task.lineIndex}`}
                     type="button"
                     onClick={() => handleCompleteInlineTodo(task)}
-                    className="group/task inline-flex items-center gap-1.5 max-w-full px-2.5 py-1 rounded-full text-[12px] bg-white/80 dark:bg-white/[0.06] hover:bg-emerald-500/10 dark:hover:bg-emerald-500/15 border border-black/[0.07] dark:border-white/[0.1] text-[#1d1d1f] dark:text-[#f5f5f7] active:scale-95 transition-[transform,background-color,border-color] duration-150 ease-spring cursor-pointer touch-manipulation"
+                    className="group/task inline-flex items-center gap-1.5 max-w-full px-2.5 py-1 rounded-full text-[12px] bg-white dark:bg-white/[0.06] hover:bg-emerald-500/10 dark:hover:bg-emerald-500/15 border border-black/[0.07] dark:border-white/[0.1] text-[#1d1d1f] dark:text-[#f5f5f7] active:scale-95 transition-[transform,background-color,border-color] duration-150 ease-spring cursor-pointer touch-manipulation"
                     title="Bấm để đánh dấu hoàn thành ngay"
                   >
                     <span className="w-4 h-4 rounded-full border border-black/20 dark:border-white/25 group-hover/task:border-emerald-500 group-hover/task:bg-emerald-500 text-transparent group-hover/task:text-white flex items-center justify-center transition-colors shrink-0">

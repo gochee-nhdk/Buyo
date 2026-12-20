@@ -303,7 +303,7 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
           onClose={() => setShowPersistenceGuideModal(false)}
           zIndex={10020}
           title="Kích hoạt khóa lưu trữ vĩnh viễn"
-          contentClassName="w-full max-w-lg p-6 rounded-[24px] bg-white/96 dark:bg-[#1e1e24]/96 border border-black/10 dark:border-white/12 shadow-2xl space-y-4"
+          contentClassName="w-full max-w-lg p-6 rounded-[24px] bg-white dark:bg-[#1c1c1e] border border-black/10 dark:border-white/12 shadow-2xl space-y-4"
         >
           <div className="flex items-center gap-3 text-[#1d1d1f] dark:text-white">
             <div className="w-11 h-11 rounded-2xl bg-gradient-to-b from-[#0071e3]/15 to-[#0071e3]/5 text-[#0071e3] dark:text-[#2997ff] flex items-center justify-center border border-[#0071e3]/20 shadow-xs">
@@ -386,7 +386,7 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
           zIndex={10020}
           title="Cài đặt khóa bảo vệ"
           overlayClassName="p-4"
-          contentClassName={`w-full max-w-[360px] bg-white/96 dark:bg-[#1c1c24]/96 rounded-[24px] border border-white/60 dark:border-white/12 shadow-[0_24px_60px_rgba(0,0,0,0.16),0_2px_8px_rgba(0,0,0,0.06),inset_0_1px_0_rgba(255,255,255,0.8)] dark:shadow-[0_24px_60px_rgba(0,0,0,0.7),0_2px_8px_rgba(0,0,0,0.3),inset_0_1px_0_rgba(255,255,255,0.1)] p-6 text-center space-y-5 relative cursor-default ${
+          contentClassName={`w-full max-w-[360px] bg-white dark:bg-[#1c1c1e] rounded-[24px] border border-white/60 dark:border-white/12 shadow-[0_24px_60px_rgba(0,0,0,0.16),0_2px_8px_rgba(0,0,0,0.06),inset_0_1px_0_rgba(255,255,255,0.8)] dark:shadow-[0_24px_60px_rgba(0,0,0,0.7),0_2px_8px_rgba(0,0,0,0.3),inset_0_1px_0_rgba(255,255,255,0.1)] p-6 text-center space-y-5 relative cursor-default ${
             pinMismatch ? 'apple-shake' : ''
           }`}
         >
@@ -530,7 +530,7 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
                     return (
                       <div
                         key={i}
-                        className={`w-4 h-4 rounded-full transition-[transform,opacity,background-color,border-color,color,box-shadow] duration-150 ${
+                        className={`w-4 h-4 rounded-full transition-[transform,opacity,background-color,border-color,color] duration-150 ${
                           pinMismatch
                             ? 'bg-rose-500 shadow-xs scale-110'
                             : isFilled
@@ -649,7 +649,7 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
           zIndex={10025}
           title="Gỡ bỏ khóa bảo vệ"
           overlayClassName="p-4"
-          contentClassName={`w-full max-w-[340px] bg-white/96 dark:bg-[#1c1c24]/96 rounded-[24px] border border-white/60 dark:border-white/12 shadow-[0_24px_60px_rgba(0,0,0,0.16),0_2px_8px_rgba(0,0,0,0.06),inset_0_1px_0_rgba(255,255,255,0.8)] dark:shadow-[0_24px_60px_rgba(0,0,0,0.7),0_2px_8px_rgba(0,0,0,0.3),inset_0_1px_0_rgba(255,255,255,0.1)] p-6 text-center space-y-5 relative cursor-default ${
+          contentClassName={`w-full max-w-[340px] bg-white dark:bg-[#1c1c1e] rounded-[24px] border border-white/60 dark:border-white/12 shadow-[0_24px_60px_rgba(0,0,0,0.16),0_2px_8px_rgba(0,0,0,0.06),inset_0_1px_0_rgba(255,255,255,0.8)] dark:shadow-[0_24px_60px_rgba(0,0,0,0.7),0_2px_8px_rgba(0,0,0,0.3),inset_0_1px_0_rgba(255,255,255,0.1)] p-6 text-center space-y-5 relative cursor-default ${
             pinRemoveMismatch ? 'apple-shake' : ''
           }`}
         >
@@ -730,7 +730,7 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
                   return (
                     <div
                       key={i}
-                      className={`w-4 h-4 rounded-full transition-[transform,opacity,background-color,border-color,color,box-shadow] duration-150 ${
+                      className={`w-4 h-4 rounded-full transition-[transform,opacity,background-color,border-color,color] duration-150 ${
                         pinRemoveMismatch
                           ? 'bg-rose-500 shadow-xs scale-110'
                           : isFilled
@@ -820,7 +820,7 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
           zIndex={10025}
           title="Xác thực mã bảo vệ hiện tại"
           overlayClassName="p-4"
-          contentClassName={`w-full max-w-[340px] bg-white/96 dark:bg-[#1c1c24]/96 rounded-[24px] border border-white/60 dark:border-white/12 shadow-[0_24px_60px_rgba(0,0,0,0.16),0_2px_8px_rgba(0,0,0,0.06),inset_0_1px_0_rgba(255,255,255,0.8)] dark:shadow-[0_24px_60px_rgba(0,0,0,0.7),0_2px_8px_rgba(0,0,0,0.3),inset_0_1px_0_rgba(255,255,255,0.1)] p-6 text-center space-y-5 relative cursor-default ${
+          contentClassName={`w-full max-w-[340px] bg-white dark:bg-[#1c1c1e] rounded-[24px] border border-white/60 dark:border-white/12 shadow-[0_24px_60px_rgba(0,0,0,0.16),0_2px_8px_rgba(0,0,0,0.06),inset_0_1px_0_rgba(255,255,255,0.8)] dark:shadow-[0_24px_60px_rgba(0,0,0,0.7),0_2px_8px_rgba(0,0,0,0.3),inset_0_1px_0_rgba(255,255,255,0.1)] p-6 text-center space-y-5 relative cursor-default ${
             oldPinMismatch ? 'apple-shake' : ''
           }`}
         >
@@ -916,7 +916,7 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
                   return (
                     <div
                       key={i}
-                      className={`w-4 h-4 rounded-full transition-[transform,opacity,background-color,border-color,color,box-shadow] duration-150 ${
+                      className={`w-4 h-4 rounded-full transition-[transform,opacity,background-color,border-color,color] duration-150 ${
                         oldPinMismatch
                           ? 'bg-rose-500 shadow-xs scale-110'
                           : isFilled
@@ -1016,7 +1016,7 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
           zIndex={10030}
           title="Mã Khôi Phục Khẩn Cấp (Recovery Key)"
           overlayClassName="p-4"
-          contentClassName="w-full max-w-md p-6 rounded-[24px] bg-white/96 dark:bg-[#1e1e24]/96 border border-black/10 dark:border-white/12 shadow-2xl space-y-4"
+          contentClassName="w-full max-w-md p-6 rounded-[24px] bg-white dark:bg-[#1c1c1e] border border-black/10 dark:border-white/12 shadow-2xl space-y-4"
         >
           <div className="space-y-1.5">
             <h3 className="font-semibold text-[16px] text-[#1d1d1f] dark:text-white">

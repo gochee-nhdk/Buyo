@@ -313,7 +313,7 @@ export const SnippingToolOverlay: React.FC<SnippingToolOverlayProps> = ({
       <div
         onMouseDown={(e) => e.stopPropagation()}
         onClick={(e) => e.stopPropagation()}
-        className="absolute top-5 inset-x-0 mx-auto w-fit flex items-center gap-3 px-4.5 py-2 rounded-full bg-black/80 dark:bg-[#1c1c1e]/90 backdrop-blur-md border border-white/20 text-white shadow-2xl text-[12.5px] font-medium z-50 animate-in slide-in-from-top-4 duration-200"
+        className="absolute top-5 inset-x-0 mx-auto w-fit flex items-center gap-3 px-4.5 py-2 rounded-full bg-black/80 dark:bg-[#1c1c1e] border border-white/20 text-white shadow-2xl text-[12.5px] font-medium z-50 animate-in slide-in-from-top-4 duration-200"
       >
         <div className="w-2.5 h-2.5 rounded-full bg-[#0071e3] animate-pulse" />
         <span>Kéo chuột để vẽ khung cắt ảnh (hoặc Enter để lưu)</span>
@@ -371,7 +371,7 @@ export const SnippingToolOverlay: React.FC<SnippingToolOverlayProps> = ({
           <div className="absolute -bottom-1.5 -right-1.5 w-3 h-3 bg-white border-2 border-[#0071e3] rounded-full shadow-xs pointer-events-none" />
 
           {/* Dimension Label */}
-          <div className="absolute -top-7 left-0 px-2 py-0.5 rounded text-[10.5px] font-mono bg-black/85 text-white backdrop-blur-md shadow-xs pointer-events-none border border-white/15">
+          <div className="absolute -top-7 left-0 px-2 py-0.5 rounded text-[10.5px] font-mono bg-black/85 text-white shadow-xs pointer-events-none border border-white/15">
             {Math.round(selection.w)} × {Math.round(selection.h)} px
           </div>
 
@@ -388,7 +388,7 @@ export const SnippingToolOverlay: React.FC<SnippingToolOverlayProps> = ({
                     : { bottom: '8px', right: '8px' }
                   : { bottom: '-52px', right: '0px' }),
               }}
-              className="flex items-center gap-1.5 p-1.5 rounded-full bg-black/85 dark:bg-[#1c1c1e]/90 backdrop-blur-md border border-white/20 shadow-2xl z-50 pointer-events-auto animate-in zoom-in-95 duration-150"
+              className="flex items-center gap-1.5 p-1.5 rounded-full bg-black/85 dark:bg-[#1c1c1e] border border-white/20 shadow-2xl z-50 pointer-events-auto animate-in zoom-in-95 duration-150"
             >
               {/* Confirm / Done Button */}
               <button
@@ -398,7 +398,7 @@ export const SnippingToolOverlay: React.FC<SnippingToolOverlayProps> = ({
                   e.stopPropagation();
                   handleConfirmCrop();
                 }}
-                className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#0071e3] hover:bg-[#0077ed] text-white text-[12px] font-semibold transition-[transform,opacity,background-color,border-color,color,box-shadow] cursor-pointer shadow-md shadow-[#0071e3]/40 active:scale-95"
+                className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#0071e3] hover:bg-[#0077ed] text-white text-[12px] font-semibold transition-[transform,opacity,background-color,border-color,color] cursor-pointer shadow-md shadow-[#0071e3]/40 active:scale-95"
                 title="Lưu vùng đã chọn vào ghi chú (Enter)"
               >
                 <SFCheckmark size={14} className="stroke-[3]" />
