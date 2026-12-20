@@ -1491,7 +1491,7 @@ class ExcelService {
     const summaryRows = [
       {
         'DANH MỤC HỆ THỐNG': 'Ứng dụng & Hệ sinh thái',
-        'THÔNG SỐ / SỐ LƯỢNG': 'Buyo • Gọn việc. Trọn nhịp.',
+        'THÔNG SỐ / SỐ LƯỢNG': 'Buyo • Gọn việc trọn nhịp',
         'CHI TIẾT & HƯỚNG DẪN': 'Báo cáo sao lưu chuẩn Apple HIG, trích xuất trực tiếp từ Workspace cá nhân',
       },
       {

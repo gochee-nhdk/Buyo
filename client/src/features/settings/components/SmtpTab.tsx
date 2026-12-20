@@ -121,7 +121,7 @@ export const SmtpTab: React.FC = React.memo(() => {
         to: recipient,
         subject: '[Buyo] Kết nối gửi mail tự động đã sẵn sàng',
         content:
-          'Kính chào anh/chị,\nHệ thống gửi thư tự động của Buyo (Gọn việc. Trọn nhịp.) đã được kết nối và xác thực thành công.\nTừ thời điểm này, toàn bộ lịch nhắc ghi chú và các đầu việc quan trọng sẽ được gửi trực tiếp về hộp thư này đúng tiến độ.',
+          'Kính chào anh/chị,\nHệ thống gửi thư tự động của Buyo (Gọn việc trọn nhịp) đã được kết nối và xác thực thành công.\nTừ thời điểm này, toàn bộ lịch nhắc ghi chú và các đầu việc quan trọng sẽ được gửi trực tiếp về hộp thư này đúng tiến độ.',
       });
       if (res.success) {
         toast.success(`✉️ Đã gửi email thực tế tới ${recipient}! Hãy kiểm tra hộp thư đến (hoặc thư mục Spam).`, { duration: 6500 });

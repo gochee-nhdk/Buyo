@@ -12,9 +12,11 @@ const APP_SHELL_URLS = [
   '/favicon.png',
   '/apple-touch-icon.png',
   '/icon-192.png',
+  '/icon-256.png',
   '/icon-512.png',
   '/icon-maskable-192.png',
   '/icon-maskable-512.png',
+  '/mstile-150x150.png',
   '/logo.png',
   '/logo-circle.png',
   '/theme-init.js',
@@ -128,6 +130,28 @@ self.addEventListener('fetch', (event) => {
           return res;
         });
       })
+    );
+    return;
+  }
+
+  // Manifest & brand icons: network-first so taskbar/favicon/logo updates propagate immediately
+  if (
+    url.pathname === '/site.webmanifest' ||
+    /^\/(favicon|icon-|apple-touch-icon|apple-app-icon|mstile-|logo|og-image)/.test(url.pathname)
+  ) {
+    event.respondWith(
+      fetch(req)
+        .then((res) => {
+          if (res && res.ok) {
+            const copy = res.clone();
+            caches
+              .open(CACHE_NAME)
+              .then((cache) => cache.put(req, copy).then(() => trimCache(CACHE_NAME, MAX_CACHE_ENTRIES)))
+              .catch(() => {});
+          }
+          return res;
+        })
+        .catch(() => caches.match(req))
     );
     return;
   }

@@ -36,7 +36,7 @@ export const fetchAppLogoPng = async (): Promise<Uint8Array | null> => {
   }
   if (!cachedLogoPngPromise) {
     cachedLogoPngPromise = (async () => {
-      for (const path of ['/logo.png', '/icon-512.png', '/apple-touch-icon.png']) {
+      for (const path of ['/logo.png?v=4', '/icon-512.png?v=4', '/apple-touch-icon.png?v=4']) {
         try {
           const res = await fetch(path, { cache: 'force-cache' });
           if (!res.ok) continue;
@@ -197,7 +197,7 @@ export const enhanceXlsxWithAppleOoxml = (
     xml = xml.replace(/<sheetViews>[\s\S]*?<\/sheetViews>/, newSheetViews);
 
     // 3. <pageMargins>, <pageSetup>, <headerFooter> (ECMA-376: must precede <ignoredErrors>)
-    const footerLeft = escapeXml(sheetCfg.footerLeft || 'Buyo • Gọn việc. Trọn nhịp.');
+    const footerLeft = escapeXml(sheetCfg.footerLeft || 'Buyo • Gọn việc trọn nhịp');
     const printXml =
       `<pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/>` +
       `<pageSetup orientation="${sheetCfg.landscape !== false ? 'landscape' : 'portrait'}" fitToWidth="1" fitToHeight="0" paperSize="9"/>` +

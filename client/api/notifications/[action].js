@@ -376,7 +376,7 @@ function buildReminderEmailHtml({
   const safePort = escapeHtml(String(smtpPort || 465));
 
   const workspaceUrl = 'https://fm-workspace.vercel.app';
-  const logoUrl = `${workspaceUrl}/logo-circle.png`;
+  const logoUrl = `${workspaceUrl}/logo-circle.png?v=4`;
 
   const isTestEmail =
     !taskText &&
@@ -573,7 +573,7 @@ function buildReminderEmailHtml({
                             Buyo
                           </div>
                           <div class="fm-muted" style="font-family:${FONT_TEXT};font-size:12px;font-weight:400;line-height:15px;color:#86868B;">
-                            Gọn việc. Trọn nhịp.
+                            Gọn việc trọn nhịp
                           </div>
                         </td>
                       </tr>
@@ -635,7 +635,7 @@ function buildReminderEmailHtml({
           <tr>
             <td class="fm-sep" style="padding:20px 0 0 0;border-top:1px solid #E5E5EA;">
               <div class="fm-muted" style="font-family:${FONT_TEXT};font-size:12px;font-weight:400;line-height:18px;color:#86868B;">
-                Buyo &middot; Gọn việc. Trọn nhịp.
+                Buyo &middot; Gọn việc trọn nhịp
               </div>
               <div class="fm-muted" style="font-family:${FONT_TEXT};font-size:12px;font-weight:400;line-height:18px;color:#86868B;margin-top:2px;">
                 Email được gửi tự động từ cấu hình SMTP cá nhân trên
