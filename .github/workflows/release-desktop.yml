@@ -14,10 +14,10 @@ jobs:
     runs-on: windows-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Setup Node.js 24
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v6
         with:
           node-version: '24'
 
@@ -43,11 +43,57 @@ jobs:
       - name: Build Tauri 2 Windows NSIS installer
         run: npx --yes @tauri-apps/cli@^2.13.1 build
 
-      - name: Upload NSIS installer artifact
-        uses: actions/upload-artifact@v4
+      - name: Prepare installer name, optional Authenticode signing & SHA-256
+        shell: pwsh
+        env:
+          WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
+          WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tauriConf = Get-Content 'src-tauri/tauri.conf.json' -Raw | ConvertFrom-Json
+          $version = $tauriConf.version
+          $srcInstaller = Get-ChildItem 'src-tauri/target/release/bundle/nsis/*-setup.exe' | Select-Object -First 1
+          if (-not $srcInstaller) {
+            throw 'Không tìm thấy file cài đặt NSIS sau khi build.'
+          }
+
+          $outDir = 'release-artifacts'
+          New-Item -ItemType Directory -Force -Path $outDir | Out-Null
+          $cleanName = "Buyo-Setup-$version.exe"
+          $destPath = Join-Path $outDir $cleanName
+          Copy-Item $srcInstaller.FullName $destPath -Force
+
+          if ($env:WINDOWS_CERTIFICATE -and $env:WINDOWS_CERTIFICATE_PASSWORD) {
+            $pfxPath = Join-Path $env:TEMP 'buyo-signing.pfx'
+            [IO.File]::WriteAllBytes($pfxPath, [Convert]::FromBase64String($env:WINDOWS_CERTIFICATE))
+            try {
+              $signtool = Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\bin\*\x64\signtool.exe' | Sort-Object FullName -Descending | Select-Object -First 1
+              if (-not $signtool) {
+                throw 'Không tìm thấy signtool.exe trong Windows SDK.'
+              }
+              & $signtool.FullName sign /f $pfxPath /p $env:WINDOWS_CERTIFICATE_PASSWORD /fd sha256 /tr http://timestamp.digicert.com /td sha256 $destPath
+              if ($LASTEXITCODE -ne 0) {
+                throw "signtool thất bại với mã lỗi $LASTEXITCODE"
+              }
+              Write-Host "Đã ký số Authenticode thành công cho $cleanName"
+            } finally {
+              Remove-Item $pfxPath -Force -ErrorAction SilentlyContinue
+            }
+          } else {
+            Write-Host 'Bỏ qua bước ký số Authenticode (chưa cấu hình WINDOWS_CERTIFICATE secret).'
+          }
+
+          $hash = (Get-FileHash -Path $destPath -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  $cleanName" | Out-File -FilePath (Join-Path $outDir 'SHA256SUMS.txt') -Encoding ascii -NoNewline
+          Get-ChildItem $outDir | Select-Object Name, Length
+
+      - name: Upload Buyo Windows Setup artifact
+        uses: actions/upload-artifact@v6
         with:
-          name: buyo-windows-nsis-installer
-          path: src-tauri/target/release/bundle/nsis/*.exe
+          name: Buyo-Windows-Setup
+          path: |
+            release-artifacts/Buyo-Setup-*.exe
+            release-artifacts/SHA256SUMS.txt
           retention-days: 30
 
       - name: Publish to GitHub Release on tag push
@@ -56,5 +102,7 @@ jobs:
         with:
           draft: true
           name: Buyo Desktop ${{ github.ref_name }}
-          body: 'Bản cài đặt Buyo Windows Desktop (.exe) được biên dịch tự động bằng Tauri 2.'
-          files: src-tauri/target/release/bundle/nsis/*.exe
+          body: 'Bản cài đặt Buyo Windows Desktop (.exe) kèm mã kiểm tra SHA-256.'
+          files: |
+            release-artifacts/Buyo-Setup-*.exe
+            release-artifacts/SHA256SUMS.txt

@@ -28,6 +28,8 @@
   "bundle": {
     "active": true,
     "targets": ["nsis"],
+    "publisher": "Buyo",
+    "shortDescription": "Buyo - Gọn việc trọn nhịp",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
@@ -37,6 +39,7 @@
     ],
     "windows": {
       "nsis": {
+        "installerIcon": "icons/icon.ico",
         "displayLanguageSelector": false,
         "installMode": "currentUser",
         "languages": ["Vietnamese", "English"]
