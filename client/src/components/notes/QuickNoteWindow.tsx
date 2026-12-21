@@ -319,6 +319,11 @@ export const QuickNoteWindow: React.FC = () => {
     left: number;
     openUp: boolean;
   } | null>(null);
+  const entityPopoverPresence = useAnimatedPresence(Boolean(activeEntityPopover), 160);
+  const lastEntityPopoverRef = useRef<typeof activeEntityPopover>(null);
+  if (activeEntityPopover) {
+    lastEntityPopoverRef.current = activeEntityPopover;
+  }
   const entityPopoverRef = useRef<HTMLDivElement>(null);
   const [copiedNoteEntityKey, setCopiedNoteEntityKey] = useState<string | null>(null);
 
@@ -6634,17 +6639,28 @@ export const QuickNoteWindow: React.FC = () => {
                   )}
 
                   {/* Inline Smart Entity Quick-Action Pill (Phone / Email / Link) — Icon-First Apple HIG */}
-                  {activeEntityPopover && (() => {
-                    const pop = activeEntityPopover;
+                  {entityPopoverPresence.shouldRender && lastEntityPopoverRef.current && (() => {
+                    const pop = activeEntityPopover || lastEntityPopoverRef.current;
                     const isZaloEligible = pop.type === 'phone' && isZaloEligiblePhone(pop.value);
                     const copyKey = `pop-${pop.type}-${pop.value}`;
                     const isCopied = copiedNoteEntityKey === copyKey;
+                    const motionClass = entityPopoverPresence.isExiting
+                      ? pop.openUp
+                        ? 'apple-entity-popover-exit-up pointer-events-none'
+                        : 'apple-entity-popover-exit-down pointer-events-none'
+                      : pop.openUp
+                        ? 'apple-entity-popover-enter-up'
+                        : 'apple-entity-popover-enter-down';
                     return (
                       <div
+                        key={`${pop.type}-${pop.value}-${pop.top}-${pop.left}`}
                         ref={entityPopoverRef}
                         onMouseDown={(e) => e.preventDefault()}
-                        style={{ top: `${pop.top}px`, left: `${pop.left}px`, transform: 'translateX(-50%)' }}
-                        className="absolute z-40 inline-flex items-center gap-0.5 p-1 rounded-full bg-white dark:bg-[#1c1c1e] border border-black/[0.09] dark:border-white/[0.16] shadow-[0_14px_34px_-6px_rgba(0,0,0,0.22),inset_0_1px_1px_rgba(255,255,255,0.9)] dark:shadow-[0_16px_38px_rgba(0,0,0,0.72)] select-none apple-floating-toolbar-enter"
+                        style={{ top: `${pop.top}px`, left: `${pop.left}px` }}
+                        className={cn(
+                          'absolute z-40 inline-flex items-center gap-0.5 p-1 rounded-full bg-white dark:bg-[#1c1c1e] border border-black/[0.09] dark:border-white/[0.16] shadow-[0_14px_34px_-6px_rgba(0,0,0,0.22),inset_0_1px_1px_rgba(255,255,255,0.9)] dark:shadow-[0_16px_38px_rgba(0,0,0,0.72)] select-none',
+                          motionClass
+                        )}
                       >
                         {pop.type === 'url' && (
                           <button
