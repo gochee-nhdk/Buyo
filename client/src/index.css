@@ -553,7 +553,7 @@
     isolation: isolate;
   }
 
-  /* Disable default UA cross-fade so Web Animations API drives pure 120fps GPU clip-path iris without conflict */
+  /* Drive View Transition iris declaratively in CSS from Frame 0 so WebView2 never paints an unclipped dark flash */
   ::view-transition-old(root),
   ::view-transition-new(root) {
     animation: none;
@@ -561,20 +561,26 @@
     will-change: clip-path;
   }
 
-  /* Sáng -> Tối: New dark snapshot expands outward from theme button above the light snapshot */
+  /* Sáng -> Tối: New dark snapshot expands outward from theme button above the stationary light snapshot */
   html[data-theme-transition="to-dark"]::view-transition-old(root) {
     z-index: 1;
+    animation: none;
+    opacity: 1;
   }
   html[data-theme-transition="to-dark"]::view-transition-new(root) {
     z-index: 999999;
+    animation: iris-reveal var(--iris-duration, 500ms) var(--iris-easing, cubic-bezier(0.22, 1, 0.36, 1)) both;
   }
 
-  /* Tối -> Sáng: Old dark snapshot contracts back into theme button, revealing light UI underneath */
+  /* Tối -> Sáng: Old dark snapshot contracts back into theme button, revealing stationary light UI underneath */
   html[data-theme-transition="to-light"]::view-transition-old(root) {
     z-index: 999999;
+    animation: iris-conceal var(--iris-duration, 460ms) var(--iris-easing, cubic-bezier(0.32, 0.72, 0, 1)) both;
   }
   html[data-theme-transition="to-light"]::view-transition-new(root) {
     z-index: 1;
+    animation: none;
+    opacity: 1;
   }
 
   button, input, select, textarea {
@@ -1540,6 +1546,8 @@
   animation: appleModalOpen var(--motion-duration-modal) var(--motion-ease-spring) forwards;
   transform: translateZ(0);
   backface-visibility: hidden;
+  will-change: transform, opacity;
+  contain: layout paint;
 }
 
 .apple-modal-exit,
@@ -1547,6 +1555,8 @@
   animation: appleModalClose var(--motion-duration-exit) var(--motion-ease-exit) forwards;
   transform: translateZ(0);
   backface-visibility: hidden;
+  will-change: transform, opacity;
+  contain: layout paint;
 }
 
 .liquid-backdrop-enter {

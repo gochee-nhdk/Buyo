@@ -5,6 +5,7 @@ use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Manager, WindowEvent};
 use tauri_plugin_notification::NotificationExt;
+use tauri_plugin_opener::OpenerExt;
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -14,6 +15,7 @@ struct DesktopRuntimeInfo {
     native_smtp: bool,
     native_backup: bool,
     native_notification: bool,
+    native_opener: bool,
 }
 
 #[tauri::command]
@@ -24,7 +26,32 @@ fn get_desktop_runtime_info(app: AppHandle) -> DesktopRuntimeInfo {
         native_smtp: true,
         native_backup: true,
         native_notification: true,
+        native_opener: true,
     }
+}
+
+fn is_allowed_external_url(raw: &str) -> bool {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() || trimmed.chars().any(|c| c.is_control()) {
+        return false;
+    }
+    let lower = trimmed.to_ascii_lowercase();
+    lower.starts_with("https://")
+        || lower.starts_with("http://")
+        || lower.starts_with("mailto:")
+        || lower.starts_with("tel:")
+}
+
+#[tauri::command]
+fn open_external_url(app: AppHandle, url: String) -> Result<bool, String> {
+    let trimmed = url.trim();
+    if !is_allowed_external_url(trimmed) {
+        return Err("Liên kết không thuộc giao thức được phép mở (chỉ hỗ trợ https, http, mailto, tel).".to_string());
+    }
+    app.opener()
+        .open_url(trimmed, None::<&str>)
+        .map_err(|e| format!("Không thể mở liên kết bằng ứng dụng mặc định của hệ thống: {e}"))?;
+    Ok(true)
 }
 
 #[tauri::command]
@@ -67,6 +94,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_opener::init())
         .setup(|app| {
             let show_item = MenuItem::with_id(app, "show", "Mở Buyo", true, None::<&str>)?;
             let quit_item =
@@ -110,6 +138,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             get_desktop_runtime_info,
+            open_external_url,
             send_native_notification,
             commands::smtp::verify_smtp,
             commands::smtp::send_reminder_email,
@@ -118,4 +147,26 @@ pub fn run() {
         ])
         .run(tauri::generate_context!())
         .expect("error while running Buyo desktop application");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_allowed_external_url;
+
+    #[test]
+    fn allows_safe_external_schemes() {
+        assert!(is_allowed_external_url("https://myaccount.google.com/apppasswords"));
+        assert!(is_allowed_external_url("http://example.com"));
+        assert!(is_allowed_external_url("mailto:test@example.com"));
+        assert!(is_allowed_external_url("tel:+84901234567"));
+    }
+
+    #[test]
+    fn blocks_unsafe_or_malformed_schemes() {
+        assert!(!is_allowed_external_url(""));
+        assert!(!is_allowed_external_url("file:///C:/Windows/System32/cmd.exe"));
+        assert!(!is_allowed_external_url("javascript:alert(1)"));
+        assert!(!is_allowed_external_url("data:text/html,<h1>x</h1>"));
+        assert!(!is_allowed_external_url("https://example.com\nnewline"));
+    }
 }

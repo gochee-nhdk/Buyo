@@ -1,4 +1,5 @@
 import { isSafeRetryableRequest, resolveApiBaseUrl, resolvePreferredApiBaseUrl } from './api.js';
+import { isAllowedExternalUrl } from './platform.js';
 
 function assert(condition: boolean, testName: string) {
   if (condition) {
@@ -130,4 +131,21 @@ assert(
   '23. Tauri custom protocol origin falls back to cloud API'
 );
 
-console.log('\n=== ALL 23 API CLIENT TESTS PASSED! ===');
+// 24-25. Desktop external URL allowlist (security boundary for Tauri opener)
+assert(
+  isAllowedExternalUrl('https://myaccount.google.com/apppasswords') === true &&
+    isAllowedExternalUrl('http://example.com') === true &&
+    isAllowedExternalUrl('mailto:buyo@example.com') === true &&
+    isAllowedExternalUrl('tel:+84901234567') === true,
+  '24. External URL allowlist permits https, http, mailto, and tel'
+);
+assert(
+  isAllowedExternalUrl('javascript:alert(1)') === false &&
+    isAllowedExternalUrl('file:///C:/Windows/cmd.exe') === false &&
+    isAllowedExternalUrl('data:text/html,<h1>x</h1>') === false &&
+    isAllowedExternalUrl('/notes') === false &&
+    isAllowedExternalUrl('https://example.com\nnewline') === false,
+  '25. External URL allowlist blocks unsafe schemes, relative paths, and control chars'
+);
+
+console.log('\n=== ALL 25 API CLIENT TESTS PASSED! ===');

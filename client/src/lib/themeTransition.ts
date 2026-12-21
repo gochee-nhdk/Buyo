@@ -130,12 +130,24 @@ function runViewTransition(
   isTransitioning = true;
   const root = document.documentElement;
 
-  // Set CSS Custom Properties for iris origin and radius so CSS animations can read them directly
+  // Clear any leftover passive crossfade class so it cannot fight the View Transition snapshot
+  root.classList.remove('theme-transition');
+
+  // Set CSS Custom Properties before startViewTransition so the compositor applies clip-path from Frame 0
+  const durationMs = isGoingDark
+    ? motionTokens.duration.themeIris
+    : motionTokens.duration.themeIrisClose;
+  const easing = isGoingDark
+    ? motionTokens.easing.iris
+    : motionTokens.easing.irisClose;
+
   root.style.setProperty('--iris-x', `${x.toFixed(1)}px`);
   root.style.setProperty('--iris-y', `${y.toFixed(1)}px`);
   root.style.setProperty('--iris-r', `${endRadius.toFixed(1)}px`);
+  root.style.setProperty('--iris-duration', `${durationMs}ms`);
+  root.style.setProperty('--iris-easing', easing);
 
-  // Signal CSS whether this transition is to-dark or to-light for proper z-index layering and CSS animations
+  // Signal CSS whether this transition is to-dark or to-light for z-index layering and declarative CSS animation
   root.dataset.themeTransition = isGoingDark ? 'to-dark' : 'to-light';
 
   let hasCleanedUp = false;
@@ -146,17 +158,19 @@ function runViewTransition(
     root.style.removeProperty('--iris-x');
     root.style.removeProperty('--iris-y');
     root.style.removeProperty('--iris-r');
+    root.style.removeProperty('--iris-duration');
+    root.style.removeProperty('--iris-easing');
     isTransitioning = false;
   };
 
-  // Fail-safe guard: guaranteed cleanup within 1100ms
-  const safetyTimer = setTimeout(cleanup, 1100);
+  // Fail-safe guard: guaranteed cleanup within duration + buffer
+  const safetyTimer = setTimeout(cleanup, durationMs + 600);
 
   try {
     const transition = doc.startViewTransition(() => {
       // Synchronous DOM flush: guarantees React finishes 100% of UI reconciliation
-      // BEFORE the browser captures the new snapshot. During the animation phase,
-      // React is completely idle, freeing the main thread for pure 120 FPS compositor execution.
+      // BEFORE the browser captures the new snapshot. CSS @keyframes iris-reveal / iris-conceal
+      // then drives the GPU clip-path from Frame 0 with zero JS microtask race.
       flushSync(() => {
         if (isGoingDark) {
           root.classList.add('dark');
@@ -167,43 +181,13 @@ function runViewTransition(
       });
     });
 
-    transition.ready
-      .then(() => {
-        const clipPath = [
-          `circle(0px at ${x.toFixed(1)}px ${y.toFixed(1)}px)`,
-          `circle(${endRadius.toFixed(1)}px at ${x.toFixed(1)}px ${y.toFixed(1)}px)`,
-        ];
-
-        // Single Web Animation drives 120fps GPU clip-path iris: expand on to-dark, contract on to-light
-        const animation = document.documentElement.animate(
-          {
-            clipPath: isGoingDark ? clipPath : [clipPath[1], clipPath[0]],
-          },
-          {
-            duration: isGoingDark
-              ? motionTokens.duration.themeIris
-              : motionTokens.duration.themeIrisClose,
-            easing: isGoingDark
-              ? motionTokens.easing.iris
-              : motionTokens.easing.irisClose,
-            pseudoElement: isGoingDark
-              ? '::view-transition-new(root)'
-              : '::view-transition-old(root)',
-            fill: 'both',
-          }
-        );
-
-        // ONLY clean up once the animation has completely reached 100% full screen
-        Promise.allSettled([animation.finished, transition.finished]).then(() => {
-          clearTimeout(safetyTimer);
-          cleanup();
-        });
-      })
-      .catch(() => {
+    Promise.resolve(transition.finished)
+      .catch(() => {})
+      .finally(() => {
         clearTimeout(safetyTimer);
         cleanup();
       });
-  } catch (err) {
+  } catch {
     clearTimeout(safetyTimer);
     cleanup();
     runGpuOverlayFallback(x, y, endRadius, isGoingDark, nextTarget);

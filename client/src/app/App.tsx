@@ -10,7 +10,7 @@ import { useNoteStore } from '@/stores/note-store';
 import { usePOStore } from '@/stores/po-store';
 import { reminderService } from '@/services/reminderService';
 import { warmupBackend } from '@/lib/api';
-import { isTauriDesktop } from '@/lib/platform';
+import { installDesktopExternalLinkBridge, isTauriDesktop } from '@/lib/platform';
 import { startApiKeyHealthMonitor } from '@/services/apiKeyHealth';
 import { zIndexTokens } from '@/lib/designTokens';
 import {
@@ -104,10 +104,14 @@ function WorkspaceDataBootstrap() {
     // Wake up Render stateless proxy early (fire-and-forget)
     warmupBackend();
 
+    // Route external https/http/mailto/tel links and window.open to OS default browser/apps on Desktop
+    const stopExternalLinkBridge = installDesktopExternalLinkBridge();
+
     // Start background reminder watcher & real-time API key health monitor
     const stopWatcher = reminderService.startMonitoring();
     const stopKeyMonitor = startApiKeyHealthMonitor();
     return () => {
+      stopExternalLinkBridge();
       stopWatcher();
       stopKeyMonitor();
     };

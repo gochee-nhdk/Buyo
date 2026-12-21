@@ -83,3 +83,85 @@ export async function desktopSendNotification(title: string, body: string): Prom
     return false;
   }
 }
+
+export function isAllowedExternalUrl(rawUrl?: string | null): boolean {
+  const trimmed = String(rawUrl || '').trim();
+  if (!trimmed) return false;
+  for (let i = 0; i < trimmed.length; i += 1) {
+    const code = trimmed.charCodeAt(i);
+    if (code <= 0x1f || code === 0x7f) return false;
+  }
+  const lower = trimmed.toLowerCase();
+  return (
+    lower.startsWith('https://') ||
+    lower.startsWith('http://') ||
+    lower.startsWith('mailto:') ||
+    lower.startsWith('tel:')
+  );
+}
+
+export async function desktopOpenExternalUrl(url: string): Promise<boolean> {
+  const trimmed = String(url || '').trim();
+  if (!isAllowedExternalUrl(trimmed)) return false;
+  try {
+    return await invokeTauri<boolean>('open_external_url', { url: trimmed });
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Installs a single global bridge on Tauri 2 Windows Desktop so every
+ * <a href="https://...">, <a href="tel:...">, <a href="mailto:...">, and
+ * window.open(...) opens natively in the user's default OS browser or app.
+ * No-op on Web/Vercel.
+ */
+export function installDesktopExternalLinkBridge(): () => void {
+  if (typeof window === 'undefined' || typeof document === 'undefined' || !isTauriDesktop()) {
+    return () => {};
+  }
+
+  const shouldInterceptExternal = (rawHref: string): boolean => {
+    const trimmed = rawHref.trim();
+    if (!isAllowedExternalUrl(trimmed)) return false;
+    // Keep same-origin Tauri internal navigations inside the app window
+    if (isTauriOrigin(trimmed)) return false;
+    return true;
+  };
+
+  const handleDocumentClick = (event: MouseEvent) => {
+    if (event.defaultPrevented || event.button !== 0) return;
+    const target = event.target as HTMLElement | null;
+    const anchor = target?.closest?.('a[href]') as HTMLAnchorElement | null;
+    if (!anchor) return;
+    if (anchor.hasAttribute('download')) return;
+
+    const rawHref = anchor.getAttribute('href') || '';
+    if (!shouldInterceptExternal(rawHref)) return;
+
+    event.preventDefault();
+    event.stopPropagation();
+    void desktopOpenExternalUrl(rawHref);
+  };
+
+  const originalOpen = window.open.bind(window);
+  window.open = ((
+    url?: string | URL,
+    target?: string,
+    features?: string
+  ): Window | null => {
+    const href = typeof url === 'string' ? url : url instanceof URL ? url.toString() : '';
+    if (href && shouldInterceptExternal(href)) {
+      void desktopOpenExternalUrl(href);
+      return null;
+    }
+    return originalOpen(url, target, features);
+  }) as typeof window.open;
+
+  document.addEventListener('click', handleDocumentClick, true);
+
+  return () => {
+    document.removeEventListener('click', handleDocumentClick, true);
+    window.open = originalOpen;
+  };
+}
