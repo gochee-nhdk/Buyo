@@ -281,36 +281,37 @@ async function runTests() {
   const parsedCompanyWb = XLSX.read(companyXlsxBytes, { type: 'array' });
   const companySheet = parsedCompanyWb.Sheets['ACCOUNT'];
   const companyBannerTitle = String(companySheet['B1']?.v || '');
-  const companyBannerSubtitle = String(companySheet['B2']?.v || '');
+  const companyRow2 = String(companySheet['B2']?.v || '');
   const companyRow3 = String(companySheet['B3']?.v || '');
   const companyRow4 = String(companySheet['B4']?.v || '');
   const companyRow5 = String(companySheet['B5']?.v || '');
-  const companyRow6 = String(companySheet['B6']?.v || '');
+  const companyReportTitle = String(companySheet['A7']?.v || '');
   const companyExtracted = extractStructuredRows(companySheet);
   const companySheetXml = new TextDecoder().decode(companyZip['xl/worksheets/sheet1.xml']);
   const companyDrawingXml = new TextDecoder().decode(companyZip['xl/drawings/drawing1.xml']);
-  const expectedHeaderRowIdx = APPLE_HEADER_ROW_INDEX + 4; // 4 dedicated company detail rows
+  const expectedHeaderRowIdx = 8; // Rows 1-5: Pure Company Zone, Row 6: Spacer, Row 7: Report Title, Row 8: Gap, Row 9 (idx 8): Table Header
   assert(
     companyBannerTitle === 'CÔNG TY TNHH THƯƠNG MẠI ALPHA' &&
-      companyBannerSubtitle === 'Két bảo mật Tài khoản Phần mềm' &&
-      companyRow3 === 'Mã số thuế: 0312345678' &&
-      companyRow4 === 'Người đại diện: Nguyễn Văn A' &&
-      companyRow5 === 'Số điện thoại: 028 3822 1234' &&
-      companyRow6 === 'Địa chỉ thuế: 123 Nguyễn Huệ, Quận 1, TP.HCM',
-    '8.1: Custom Company Profile lists each company detail on its own dedicated row (no crammed single line)'
+      companyRow2 === 'Mã số thuế: 0312345678' &&
+      companyRow3 === 'Người đại diện: Nguyễn Văn A' &&
+      companyRow4 === 'Số điện thoại: 028 3822 1234' &&
+      companyRow5 === 'Địa chỉ thuế: 123 Nguyễn Huệ, Quận 1, TP.HCM' &&
+      companyReportTitle === 'Két bảo mật Tài khoản Phần mềm',
+    '8.1: Custom Company Profile keeps Company & Logo Zone 100% pure and places Report Title cleanly outside'
   );
   assert(
     Boolean(companyZip['xl/media/logo.png']) &&
       companyZip['xl/media/logo.png'].length === logoBytes.length &&
-      companyDrawingXml.includes('cx="1295400" cy="1295400"'),
-    '8.2: Custom Company Profile embeds PNG logo and scales DrawingML size proportionally to info row height'
+      companyDrawingXml.includes('prst="ellipse"') &&
+      companyDrawingXml.includes('cx="1200150" cy="1200150"'),
+    '8.2: Custom Company Profile embeds circular-clipped (prst=ellipse) logo scaled strictly to Company Zone height'
   );
   assert(
     companySheetXml.includes(`ySplit="${expectedHeaderRowIdx + 1}"`) &&
       companyExtracted.detectedHeaderRowIndex === expectedHeaderRowIdx &&
       companyExtracted.rows.length === 1 &&
       companyExtracted.rows[0]['Phần mềm'] === 'ERP',
-    '8.3: Multi-row company header synchronizes OOXML freeze panes and preserves roundtrip Excel import'
+    '8.3: Pure 2-zone Company + Report header synchronizes OOXML freeze panes and preserves roundtrip Excel import'
   );
 
   const defaultWs = buildAppleWorksheet({

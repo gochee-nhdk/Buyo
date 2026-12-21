@@ -165,7 +165,7 @@ export const CompanyProfileTab: React.FC = React.memo(() => {
 
           <div className="flex-1 min-w-0 space-y-1.5">
             <div className="text-[13.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
-              Logo doanh nghiệp (Chuẩn hình tròn)
+              Logo doanh nghiệp
             </div>
             <p className="text-[12px] text-[#6e6e73] dark:text-[#98989d] leading-relaxed">
               Hỗ trợ PNG, JPG, WebP hoặc SVG tối đa 5 MB. Hệ thống tự động cắt chuẩn hình tròn PNG 256×256 sắc nét, không góc thô và tự co giãn cân đối theo số dòng thông tin trong file Excel.
@@ -346,31 +346,62 @@ export const CompanyProfileTab: React.FC = React.memo(() => {
         </div>
 
         <div className="rounded-[16px] overflow-hidden border border-black/10 dark:border-white/12 bg-white text-[#1d1d1f] shadow-2xs">
-          {/* Excel Multi-Row Brand Banner Preview */}
-          <div className="px-4 py-3.5 flex items-center gap-4 border-b border-[#d2d2d7]">
-            <div
-              style={{ width: `${previewLogoPx}px`, height: `${previewLogoPx}px` }}
-              className="rounded-full bg-white border border-black/8 flex items-center justify-center overflow-hidden shrink-0 shadow-2xs transition-[width,height] duration-200 ease-spring"
-            >
-              <img
-                src={logoDataUrl || '/logo.png'}
-                alt="Logo xem trước Excel"
-                className={logoDataUrl ? 'w-full h-full object-cover' : 'w-full h-full object-contain p-1.5'}
-              />
-            </div>
-            <div className="flex-1 min-w-0 space-y-0.5">
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
+          {isDraftConfigured ? (
+            <>
+              {/* Zone 1: Pure Company Identity & Circular Logo ONLY */}
+              <div className="px-4 py-3.5 flex items-center gap-4 border-b border-[#d2d2d7]">
+                <div
+                  style={{ width: `${previewLogoPx}px`, height: `${previewLogoPx}px` }}
+                  className="rounded-full bg-white border border-black/8 flex items-center justify-center overflow-hidden shrink-0 shadow-2xs transition-[width,height] duration-200 ease-spring"
+                >
+                  <img
+                    src={logoDataUrl || '/logo.png'}
+                    alt="Logo xem trước Excel"
+                    className={logoDataUrl ? 'w-full h-full object-cover' : 'w-full h-full object-contain p-1.5'}
+                  />
+                </div>
+                <div className="flex-1 min-w-0 space-y-0.5">
                   <div className="text-[15px] font-bold text-[#1d1d1f] truncate">
                     {previewTitle}
                   </div>
-                  <div
-                    className={
-                      previewDetailLines.length > 0
-                        ? 'text-[12px] font-semibold text-[#1d1d1f] leading-snug mt-0.5'
-                        : 'text-[11.5px] text-[#6e6e73] leading-snug mt-0.5'
-                    }
-                  >
+                  {previewDetailLines.length > 0 && (
+                    <div className="pt-0.5 space-y-0.5">
+                      {previewDetailLines.map((line) => (
+                        <div
+                          key={line}
+                          className="text-[11.5px] text-[#6e6e73] leading-snug break-words"
+                        >
+                          {line}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+              {/* Zone 2: Dedicated Report Title & Export Meta Bar */}
+              <div className="px-4 py-2.5 flex items-center justify-between gap-3 bg-white">
+                <div className="text-[13px] font-bold text-[#1d1d1f] truncate">
+                  {previewSubtitle}
+                </div>
+                <div className="hidden sm:block text-[10.5px] text-[#86868b] shrink-0">
+                  12 bản ghi • Xuất lúc {new Date().toLocaleDateString('vi-VN')}
+                </div>
+              </div>
+            </>
+          ) : (
+            /* Default Buyo 2-Row Brand Banner Preview */
+            <div className="px-4 py-3.5 flex items-center gap-4 border-b border-[#d2d2d7]">
+              <div className="w-[52px] h-[52px] rounded-xl bg-white border border-black/8 flex items-center justify-center overflow-hidden shrink-0 shadow-2xs">
+                <img
+                  src="/logo.png"
+                  alt="Logo Buyo"
+                  className="w-full h-full object-contain p-1.5"
+                />
+              </div>
+              <div className="flex-1 min-w-0 flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="text-[15px] font-bold text-[#1d1d1f] truncate">{previewTitle}</div>
+                  <div className="text-[11.5px] text-[#6e6e73] leading-snug mt-0.5 truncate">
                     {previewSubtitle}
                   </div>
                 </div>
@@ -379,21 +410,9 @@ export const CompanyProfileTab: React.FC = React.memo(() => {
                   <div className="text-[10.5px] text-[#86868b]">Xuất lúc {new Date().toLocaleDateString('vi-VN')}</div>
                 </div>
               </div>
-              {previewDetailLines.length > 0 && (
-                <div className="pt-0.5 space-y-0.5">
-                  {previewDetailLines.map((line) => (
-                    <div
-                      key={line}
-                      className="text-[11.5px] text-[#6e6e73] leading-snug break-words"
-                    >
-                      {line}
-                    </div>
-                  ))}
-                </div>
-              )}
             </div>
-          </div>
-          {/* Excel Row 4 Deep Graphite Table Header Preview */}
+          )}
+          {/* Excel Deep Graphite Table Header Preview */}
           <div className="bg-[#1d1d1f] text-white text-[11px] font-bold px-4 py-2 grid grid-cols-4 gap-2">
             <span>STT</span>
             <span>Mã / Chứng từ</span>

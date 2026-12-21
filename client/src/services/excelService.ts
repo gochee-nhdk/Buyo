@@ -393,6 +393,7 @@ export interface AppleWorksheetMeta {
   bannerHeightPt: number;
   colAWidthChars: number;
   wideFirstCol: boolean;
+  circularLogo: boolean;
 }
 
 /**
@@ -417,29 +418,37 @@ export const buildAppleWorksheet = (config: AppleSheetBuildConfig): XLSX.WorkShe
   } = config;
 
   const branding = resolveExcelBranding(subtitle, companyProfile);
+  const isCustomCompany = branding.isCustomCompany;
   const effectiveAppName = config.appName ?? branding.appName;
   const effectiveSubtitle = branding.subtitle;
   const detailLines = branding.detailLines;
-  const hasDetailLines = detailLines.length > 0;
 
   const colCount = Math.max(columns.length, 2);
   const lastColIdx = colCount - 1;
 
-  // Dynamic row indices (equals APPLE_HEADER_ROW_INDEX = 3 when no detailLines)
-  const lastBannerRowIdx = 1 + detailLines.length;
+  // Two clean modes:
+  // 1) Custom Company Profile: Zone 1 (Pure Company Logo + Company Name + Detail Lines ONLY) -> Spacer -> Zone 2 (Dedicated Report Title & Meta) -> Gap -> Table Header
+  // 2) Default Buyo Mode: 2-row Buyo Banner -> Spacer -> Table Header (APPLE_HEADER_ROW_INDEX = 3)
+  const lastBannerRowIdx = isCustomCompany ? detailLines.length : 1;
   const spacerRowIdx = lastBannerRowIdx + 1;
-  const headerRowIndex = spacerRowIdx + 1;
+  const reportTitleRowIdx = isCustomCompany ? spacerRowIdx + 1 : -1;
+  const preTableSpacerRowIdx = isCustomCompany ? reportTitleRowIdx + 1 : -1;
+  const headerRowIndex = isCustomCompany ? preTableSpacerRowIdx + 1 : spacerRowIdx + 1;
   const freezeRow = headerRowIndex + 1;
 
-  // Banner row heights + proportional circular logo sizing
-  const bannerRowHeights: XLSX.RowInfo[] = [
-    { hpt: hasDetailLines ? 30 : 32 }, // Row 1: Company / App Name & Badge
-    { hpt: hasDetailLines ? 20 : 22 }, // Row 2: Report Subtitle & Export Timestamp
-    ...detailLines.map((line) => ({ hpt: line.length > 92 ? 28 : 18 })), // Rows 3..N: 1 row per company detail
-  ];
-  const totalBannerPt = bannerRowHeights.reduce((sum, r) => sum + (r.hpt ?? 18), 0);
-  const logoSizePx = hasDetailLines
-    ? Math.min(136, Math.max(66, Math.round((totalBannerPt * 4) / 3) - 14))
+  // Zone 1 heights + proportional circular logo sizing (pure company info rows only)
+  const bannerRowHeights: XLSX.RowInfo[] = isCustomCompany
+    ? [
+        { hpt: detailLines.length > 0 ? 30 : 48 }, // Row 1: Company Name ONLY
+        ...detailLines.map((line) => ({ hpt: line.length > 92 ? 28 : 19 })), // Rows 2..N: Pure company details
+      ]
+    : [
+        { hpt: 32 }, // Row 1: Buyo & Badge
+        { hpt: 22 }, // Row 2: Subtitle & Export Timestamp
+      ];
+  const totalBannerPt = bannerRowHeights.reduce((sum, r) => sum + (r.hpt ?? 19), 0);
+  const logoSizePx = isCustomCompany
+    ? Math.min(126, Math.max(58, Math.round((totalBannerPt * 4) / 3) - 10))
     : 62;
 
   // 1. Pre-compute Column Widths so we know whether Col A is narrow (STT) or wide (Summary)
@@ -450,56 +459,84 @@ export const buildAppleWorksheet = (config: AppleSheetBuildConfig): XLSX.WorkShe
     const minColAForLogo = Math.ceil((logoSizePx + 24) / 7.5);
     cols[0].wch = Math.max(cols[0].wch ?? 12, minColAForLogo);
   }
-  const wideTextIndent = hasDetailLines ? Math.ceil((logoSizePx + 24) / 7.2) : 11;
+  const wideTextIndent = isCustomCompany ? Math.ceil((logoSizePx + 24) / 7.2) : 11;
 
-  // Split Row 1 & Row 2 into Title/Subtitle on left and Badge/Timestamp on right
+  // Split left title and right meta columns
   const hasRightMeta = colCount >= 3;
   const rightMetaSpan = colCount >= 5 ? 2 : 1;
   const titleEndCol = hasRightMeta ? lastColIdx - rightMetaSpan : lastColIdx;
   const rightStartCol = titleEndCol + 1;
 
-  // Construct AOA: Row 1 (Brand), Row 2 (Subtitle), Rows 3..N (Company Detail Lines), Spacer, Table Header, Data
-  const bannerRow1 = new Array(colCount).fill('');
-  bannerRow1[titleStartCol] = effectiveAppName;
-  if (hasRightMeta && badgeText) {
-    bannerRow1[rightStartCol] = badgeText;
-  }
-
-  const bannerRow2 = new Array(colCount).fill('');
-  bannerRow2[titleStartCol] = effectiveSubtitle;
-  if (hasRightMeta && timestampText) {
-    bannerRow2[rightStartCol] = timestampText;
-  }
-
-  const detailAoA = detailLines.map((line) => {
-    const r = new Array(colCount).fill('');
-    r[titleStartCol] = line;
-    return r;
-  });
-
-  const spacerRow = new Array(colCount).fill('');
   const dataAoA = rows.map((row) => columns.map((col) => (row[col] !== undefined && row[col] !== null ? row[col] : '')));
-
-  const fullAoA: any[][] = [bannerRow1, bannerRow2, ...detailAoA, spacerRow, columns, ...dataAoA];
-  const ws = XLSX.utils.aoa_to_sheet(fullAoA);
-  ws['!cols'] = cols;
-
-  // 2. Clean non-overlapping merges for Brand Banner
+  const fullAoA: any[][] = [];
   const merges: XLSX.Range[] = [];
-  if (titleEndCol > titleStartCol) {
-    merges.push({ s: { r: 0, c: titleStartCol }, e: { r: 0, c: titleEndCol } });
-    merges.push({ s: { r: 1, c: titleStartCol }, e: { r: 1, c: titleEndCol } });
-  }
-  if (hasRightMeta && lastColIdx > rightStartCol) {
-    merges.push({ s: { r: 0, c: rightStartCol }, e: { r: 0, c: lastColIdx } });
-    merges.push({ s: { r: 1, c: rightStartCol }, e: { r: 1, c: lastColIdx } });
-  }
-  for (let i = 0; i < detailLines.length; i++) {
-    const rIdx = 2 + i;
+
+  if (isCustomCompany) {
+    // Zone 1: Pure Company Identity & Logo Block (NO report title, NO badge, NO timestamp)
+    const companyNameRow = new Array(colCount).fill('');
+    companyNameRow[titleStartCol] = effectiveAppName;
+    fullAoA.push(companyNameRow);
     if (lastColIdx > titleStartCol) {
-      merges.push({ s: { r: rIdx, c: titleStartCol }, e: { r: rIdx, c: lastColIdx } });
+      merges.push({ s: { r: 0, c: titleStartCol }, e: { r: 0, c: lastColIdx } });
+    }
+
+    for (let i = 0; i < detailLines.length; i++) {
+      const r = new Array(colCount).fill('');
+      r[titleStartCol] = detailLines[i];
+      fullAoA.push(r);
+      if (lastColIdx > titleStartCol) {
+        merges.push({ s: { r: i + 1, c: titleStartCol }, e: { r: i + 1, c: lastColIdx } });
+      }
+    }
+
+    // Spacer separating Zone 1 (Company) from Zone 2 (Report Title)
+    fullAoA.push(new Array(colCount).fill(''));
+
+    // Zone 2: Dedicated Report Title & Export Meta Bar (starts cleanly at Col A)
+    const reportRow = new Array(colCount).fill('');
+    reportRow[0] = effectiveSubtitle;
+    const rightCombinedMeta = [badgeText, timestampText].filter(Boolean).join(' • ');
+    if (hasRightMeta && rightCombinedMeta) {
+      reportRow[rightStartCol] = rightCombinedMeta;
+    }
+    fullAoA.push(reportRow);
+    if (titleEndCol > 0) {
+      merges.push({ s: { r: reportTitleRowIdx, c: 0 }, e: { r: reportTitleRowIdx, c: titleEndCol } });
+    }
+    if (hasRightMeta && lastColIdx > rightStartCol) {
+      merges.push({ s: { r: reportTitleRowIdx, c: rightStartCol }, e: { r: reportTitleRowIdx, c: lastColIdx } });
+    }
+
+    // Compact breathing gap before Deep Graphite table header
+    fullAoA.push(new Array(colCount).fill(''));
+    fullAoA.push(columns, ...dataAoA);
+  } else {
+    // Default Buyo 2-row banner
+    const bannerRow1 = new Array(colCount).fill('');
+    bannerRow1[titleStartCol] = effectiveAppName;
+    if (hasRightMeta && badgeText) {
+      bannerRow1[rightStartCol] = badgeText;
+    }
+
+    const bannerRow2 = new Array(colCount).fill('');
+    bannerRow2[titleStartCol] = effectiveSubtitle;
+    if (hasRightMeta && timestampText) {
+      bannerRow2[rightStartCol] = timestampText;
+    }
+
+    fullAoA.push(bannerRow1, bannerRow2, new Array(colCount).fill(''), columns, ...dataAoA);
+    if (titleEndCol > titleStartCol) {
+      merges.push({ s: { r: 0, c: titleStartCol }, e: { r: 0, c: titleEndCol } });
+      merges.push({ s: { r: 1, c: titleStartCol }, e: { r: 1, c: titleEndCol } });
+    }
+    if (hasRightMeta && lastColIdx > rightStartCol) {
+      merges.push({ s: { r: 0, c: rightStartCol }, e: { r: 0, c: lastColIdx } });
+      merges.push({ s: { r: 1, c: rightStartCol }, e: { r: 1, c: lastColIdx } });
     }
   }
+
+  const ws = XLSX.utils.aoa_to_sheet(fullAoA);
+  ws['!cols'] = cols;
   ws['!merges'] = merges;
 
   // 3. AutoFilter strictly on the data table (headerRowIndex to last data row)
@@ -517,11 +554,19 @@ export const buildAppleWorksheet = (config: AppleSheetBuildConfig): XLSX.WorkShe
   ws['!views'] = [{ state: 'frozen', ySplit: freezeRow }];
 
   // 5. Dynamic Row Heights (prevents any URL or note clipping; frames proportionally scaled logo)
-  const rowHeights: XLSX.RowInfo[] = [
-    ...bannerRowHeights,
-    { hpt: 10 }, // Apple breathing-room spacer
-    { hpt: 30 }, // Table Header
-  ];
+  const rowHeights: XLSX.RowInfo[] = isCustomCompany
+    ? [
+        ...bannerRowHeights,
+        { hpt: 10 }, // Spacer below Zone 1 (Company Identity)
+        { hpt: 26 }, // Zone 2: Dedicated Report Title & Export Meta
+        { hpt: 6 }, // Compact gap before Table Header
+        { hpt: 30 }, // Table Header
+      ]
+    : [
+        ...bannerRowHeights,
+        { hpt: 10 }, // Apple breathing-room spacer
+        { hpt: 30 }, // Table Header
+      ];
 
   for (const row of rows) {
     let maxLines = 1;
@@ -557,9 +602,9 @@ export const buildAppleWorksheet = (config: AppleSheetBuildConfig): XLSX.WorkShe
       if (!ws[addr]) ws[addr] = { t: 's', v: '' };
       const cell = ws[addr];
 
-      // Row 1: Company / App Name & Status Badge
+      // Zone 1, Row 1: Pure Company Name (or Buyo + Badge in default mode)
       if (R === 0) {
-        const isRight = hasRightMeta && C >= rightStartCol;
+        const isRight = !isCustomCompany && hasRightMeta && C >= rightStartCol;
         cell.s = {
           fill: { fgColor: { rgb: T.surfaceWhite } },
           font: {
@@ -573,53 +618,70 @@ export const buildAppleWorksheet = (config: AppleSheetBuildConfig): XLSX.WorkShe
             horizontal: isRight ? 'right' : 'left',
             indent: wideFirstCol && C === 0 ? wideTextIndent : 0,
           },
+          ...(R === lastBannerRowIdx ? { border: bannerBottomBorder } : {}),
         };
         continue;
       }
 
-      // Row 2: Report Subtitle & Export Timestamp
-      if (R === 1) {
+      // Zone 1, Rows 2..N: Pure Company Detail Lines (custom mode) OR Buyo Subtitle + Timestamp (default mode)
+      if (R >= 1 && R <= lastBannerRowIdx) {
+        if (isCustomCompany) {
+          cell.s = {
+            fill: { fgColor: { rgb: T.surfaceWhite } },
+            font: {
+              name: T.fontFamily,
+              sz: 9.5,
+              color: { rgb: T.inkSecondary },
+            },
+            alignment: {
+              vertical: 'center',
+              horizontal: 'left',
+              indent: wideFirstCol && C === 0 ? wideTextIndent : 0,
+              wrapText: true,
+            },
+            ...(R === lastBannerRowIdx ? { border: bannerBottomBorder } : {}),
+          };
+        } else {
+          const isRight = hasRightMeta && C >= rightStartCol;
+          cell.s = {
+            fill: { fgColor: { rgb: T.surfaceWhite } },
+            font: {
+              name: T.fontFamily,
+              sz: isRight ? 9 : 9.5,
+              color: { rgb: isRight ? T.inkTertiary : T.inkSecondary },
+            },
+            alignment: {
+              vertical: 'center',
+              horizontal: isRight ? 'right' : 'left',
+              indent: wideFirstCol && C === 0 ? wideTextIndent : 0,
+            },
+            ...(R === lastBannerRowIdx ? { border: bannerBottomBorder } : {}),
+          };
+        }
+        continue;
+      }
+
+      // Zone 2: Dedicated Report Title & Export Meta Bar (strictly outside Company & Logo Zone)
+      if (isCustomCompany && R === reportTitleRowIdx) {
         const isRight = hasRightMeta && C >= rightStartCol;
         cell.s = {
           fill: { fgColor: { rgb: T.surfaceWhite } },
           font: {
             name: T.fontFamily,
-            sz: isRight ? 9 : hasDetailLines ? 10 : 9.5,
-            bold: !isRight && hasDetailLines,
-            color: { rgb: isRight ? T.inkTertiary : hasDetailLines ? T.inkPrimary : T.inkSecondary },
+            sz: isRight ? 9 : 13,
+            bold: !isRight,
+            color: { rgb: isRight ? T.inkTertiary : T.inkPrimary },
           },
           alignment: {
             vertical: 'center',
             horizontal: isRight ? 'right' : 'left',
-            indent: wideFirstCol && C === 0 ? wideTextIndent : 0,
           },
-          ...(R === lastBannerRowIdx ? { border: bannerBottomBorder } : {}),
         };
         continue;
       }
 
-      // Rows 3..N: Row-by-row Company Detail Lines (MST, Người đại diện, SĐT, Địa chỉ thuế)
-      if (R >= 2 && R <= lastBannerRowIdx) {
-        cell.s = {
-          fill: { fgColor: { rgb: T.surfaceWhite } },
-          font: {
-            name: T.fontFamily,
-            sz: 9.5,
-            color: { rgb: T.inkSecondary },
-          },
-          alignment: {
-            vertical: 'center',
-            horizontal: 'left',
-            indent: wideFirstCol && C === 0 ? wideTextIndent : 0,
-            wrapText: true,
-          },
-          ...(R === lastBannerRowIdx ? { border: bannerBottomBorder } : {}),
-        };
-        continue;
-      }
-
-      // Spacer row: Pure white whitespace
-      if (R === spacerRowIdx) {
+      // Pure white spacer rows
+      if (R === spacerRowIdx || (isCustomCompany && R === preTableSpacerRowIdx)) {
         cell.s = { fill: { fgColor: { rgb: T.surfaceWhite } } };
         continue;
       }
@@ -756,6 +818,7 @@ export const buildAppleWorksheet = (config: AppleSheetBuildConfig): XLSX.WorkShe
       bannerHeightPt: totalBannerPt,
       colAWidthChars: cols[0]?.wch ?? 12,
       wideFirstCol,
+      circularLogo: isCustomCompany,
     } satisfies AppleWorksheetMeta,
     enumerable: false,
     configurable: true,
@@ -809,6 +872,7 @@ export const buildAppleWorkbookBytes = async (
       bannerHeightPt: cfg.bannerHeightPt ?? meta.bannerHeightPt,
       colAWidthChars: cfg.colAWidthChars ?? meta.colAWidthChars,
       wideFirstCol: cfg.wideFirstCol ?? meta.wideFirstCol,
+      circularLogo: cfg.circularLogo ?? meta.circularLogo,
     };
   });
 

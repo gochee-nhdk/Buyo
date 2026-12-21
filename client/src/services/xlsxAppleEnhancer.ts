@@ -11,6 +11,8 @@ export interface AppleSheetEnhancementOptions {
   landscape?: boolean;
   /** Embed the Buyo / Company logo anchored cleanly in Column A spanning the header banner. */
   embedLogo?: boolean;
+  /** Clip the embedded logo to a crisp native OOXML circle (used for custom company logos). */
+  circularLogo?: boolean;
   /** Target 1:1 logo diameter in pixels (dynamically scaled to match company info rows). */
   logoSizePx?: number;
   /** Total header banner height in points (used to vertically center the logo cleanly). */
@@ -95,10 +97,10 @@ const buildLogoDrawingXml = (drawingId: number, sheetCfg?: AppleSheetEnhancement
   let sizeEmu = 590550; // Default 62px x 62px for standard 2-row Buyo banner
 
   if (isCustomSize && sheetCfg) {
-    const sizePx = Math.min(136, Math.max(62, Math.round(sheetCfg.logoSizePx ?? 62)));
+    const sizePx = Math.min(136, Math.max(56, Math.round(sheetCfg.logoSizePx ?? 62)));
     sizeEmu = sizePx * EMU_PER_PX;
-    const bannerEmu = Math.max(54, sheetCfg.bannerHeightPt ?? 54) * EMU_PER_PT;
-    rowOff = Math.max(38100, Math.round((bannerEmu - sizeEmu) / 2));
+    const bannerEmu = Math.max(48, sheetCfg.bannerHeightPt ?? 54) * EMU_PER_PT;
+    rowOff = Math.max(28575, Math.round((bannerEmu - sizeEmu) / 2));
 
     if (sheetCfg.wideFirstCol) {
       colOff = 114300; // 12px left margin on wide summary sheets
@@ -107,6 +109,8 @@ const buildLogoDrawingXml = (drawingId: number, sheetCfg?: AppleSheetEnhancement
       colOff = Math.max(76200, Math.round(((colAPx - sizePx) / 2) * EMU_PER_PX));
     }
   }
+
+  const geometryPreset = sheetCfg?.circularLogo ? 'ellipse' : 'rect';
 
   return (
     `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
@@ -127,7 +131,7 @@ const buildLogoDrawingXml = (drawingId: number, sheetCfg?: AppleSheetEnhancement
     `</xdr:blipFill>` +
     `<xdr:spPr>` +
     `<a:xfrm><a:off x="0" y="0"/><a:ext cx="${sizeEmu}" cy="${sizeEmu}"/></a:xfrm>` +
-    `<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>` +
+    `<a:prstGeom prst="${geometryPreset}"><a:avLst/></a:prstGeom>` +
     `</xdr:spPr>` +
     `</xdr:pic>` +
     `<xdr:clientData/>` +
