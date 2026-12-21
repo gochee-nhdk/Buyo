@@ -368,7 +368,7 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
                   aria-multiselectable="true"
                   className="w-full text-left text-[13px] text-[#1d1d1f] dark:text-[#f5f5f7]"
                 >
-                  <thead className="bg-[#f5f5f7]/98 dark:bg-[#181820]/98 border-b border-black/[0.08] dark:border-white/[0.12] text-[12px] font-bold text-[#1d1d1f] dark:text-white select-none sticky top-0 z-10 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+                  <thead className="bg-[#f5f5f7] dark:bg-[#181820] border-b border-black/[0.08] dark:border-white/[0.12] text-[12px] font-bold text-[#1d1d1f] dark:text-white select-none sticky top-0 z-10 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
                     <tr>
                       <th className="w-10 px-2 py-3.5 text-center">
                         <input
@@ -574,7 +574,7 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
                   aria-multiselectable="true"
                   className="w-full text-left text-[13px] text-[#1d1d1f] dark:text-white"
                 >
-                  <thead className="bg-[#f5f5f7]/98 dark:bg-[#181820]/98 border-b border-black/[0.08] dark:border-white/[0.12] text-[12px] font-bold text-[#1d1d1f] dark:text-white select-none sticky top-0 z-10 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+                  <thead className="bg-[#f5f5f7] dark:bg-[#181820] border-b border-black/[0.08] dark:border-white/[0.12] text-[12px] font-bold text-[#1d1d1f] dark:text-white select-none sticky top-0 z-10 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
                     <tr>
                       <th className="w-10 px-2 py-3.5 text-center">
                         <input
@@ -776,7 +776,7 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
                   aria-multiselectable="true"
                   className="w-full text-left text-[13px] text-[#1d1d1f] dark:text-white"
                 >
-                  <thead className="bg-[#f5f5f7]/98 dark:bg-[#181820]/98 border-b border-black/[0.08] dark:border-white/[0.12] text-[12px] font-bold text-[#1d1d1f] dark:text-white select-none sticky top-0 z-10 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+                  <thead className="bg-[#f5f5f7] dark:bg-[#181820] border-b border-black/[0.08] dark:border-white/[0.12] text-[12px] font-bold text-[#1d1d1f] dark:text-white select-none sticky top-0 z-10 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
                     <tr>
                       <th className="w-10 px-2 py-3.5 text-center">
                         <input

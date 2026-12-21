@@ -61,19 +61,21 @@ export const StoreTableRow = React.memo<StoreTableRowProps>(({
         dragHandlePressedRef.current = false;
         onDragEnd();
       }}
-      className={`content-auto transition-colors duration-micro ease-spring group relative ${
+      className={`content-auto transition-colors duration-150 ease-out group relative ${
         isDragged
-          ? 'opacity-30 bg-[#0066cc]/5 dark:bg-[#2997ff]/5'
+          ? 'opacity-30 bg-[#f2f7fd] dark:bg-[#151b24]'
           : isSelected
-          ? 'bg-[#0066cc]/[0.08] dark:bg-[#2997ff]/[0.1] shadow-[inset_3px_0_0_#0066cc] dark:shadow-[inset_3px_0_0_#2997ff]'
+          ? 'bg-[#ebf3fc] dark:bg-[#172536] shadow-[inset_3px_0_0_#0071e3] dark:shadow-[inset_3px_0_0_#2997ff]'
+          : isDragOver
+          ? 'bg-[#f2f7fd] dark:bg-[#151e2b]'
           : item.favorite
-          ? 'bg-amber-500/[0.03] dark:bg-amber-400/[0.04] hover:bg-amber-500/[0.06] dark:hover:bg-amber-400/[0.08]'
-          : 'hover:bg-[#f2f4f8] dark:hover:bg-white/[0.05]'
+          ? 'bg-[#fffcf5] dark:bg-[#1c1a14] hover:bg-[#fef6e4] dark:hover:bg-[#252117]'
+          : 'bg-white dark:bg-[#141418] hover:bg-[#f5f6f9] dark:hover:bg-[#1e1e24]'
       } ${
         isDragOver && !isDragged
           ? dropPosition === 'top'
-            ? 'shadow-[inset_0_2px_0_#0066cc] dark:shadow-[inset_0_2px_0_#2997ff] bg-[#0066cc]/[0.04] dark:bg-[#2997ff]/[0.06]'
-            : 'shadow-[inset_0_-2px_0_#0066cc] dark:shadow-[inset_0_-2px_0_#2997ff] bg-[#0066cc]/[0.04] dark:bg-[#2997ff]/[0.06]'
+            ? 'shadow-[inset_0_2px_0_#0066cc] dark:shadow-[inset_0_2px_0_#2997ff]'
+            : 'shadow-[inset_0_-2px_0_#0066cc] dark:shadow-[inset_0_-2px_0_#2997ff]'
           : ''
       }`}
     >
@@ -184,10 +186,16 @@ export const StoreTableRow = React.memo<StoreTableRowProps>(({
 
       {/* Actions */}
       <td
-        className={`sticky right-0 z-10 px-3 sm:px-4 py-2.5 text-right whitespace-nowrap w-[128px] min-w-[128px] border-l border-black/[0.04] dark:border-white/[0.06] transition-colors duration-200 ease-spring ${
-          isSelected
-            ? 'bg-[#ebf3fb] dark:bg-[#16212f] group-hover:bg-[#e5effa] dark:group-hover:bg-[#192638]'
-            : 'bg-white dark:bg-[#141418] group-hover:bg-[#f8f9fc] dark:group-hover:bg-[#1a1a20]'
+        className={`sticky right-0 z-10 px-3 sm:px-4 py-2.5 text-right whitespace-nowrap w-[128px] min-w-[128px] border-l border-black/[0.04] dark:border-white/[0.06] transition-colors duration-150 ease-out ${
+          isDragged
+            ? 'bg-[#f2f7fd] dark:bg-[#151b24]'
+            : isSelected
+            ? 'bg-[#ebf3fc] dark:bg-[#172536]'
+            : isDragOver
+            ? 'bg-[#f2f7fd] dark:bg-[#151e2b]'
+            : item.favorite
+            ? 'bg-[#fffcf5] dark:bg-[#1c1a14] group-hover:bg-[#fef6e4] dark:group-hover:bg-[#252117]'
+            : 'bg-white dark:bg-[#141418] group-hover:bg-[#f5f6f9] dark:group-hover:bg-[#1e1e24]'
         }`}
       >
         <div className="inline-flex items-center justify-end gap-1 opacity-90 group-hover:opacity-100 transition-opacity duration-150">

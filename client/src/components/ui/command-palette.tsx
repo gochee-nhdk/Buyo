@@ -62,7 +62,6 @@ interface PaletteItem {
   label: string;
   sub?: string;
   tag?: string;
-  isWorkflow?: boolean;
   searchText?: string;
   url?: string;
   mapsUrl?: string;
@@ -428,8 +427,6 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         id: 'wf-start-shift',
         label: 'Khởi động ca làm việc',
         sub: 'Mở Bàn làm việc → Mở Ghi chú nhanh → Quét ngầm trạng thái khóa Gemini AI',
-        tag: 'Chuỗi · 3 bước',
-        isWorkflow: true,
         searchText: 'khoi dong ca lam viec bat dau ngay moi workflow chuoi tac vu nhanh shortcuts',
         icon: <SFBoltFill size={16} />,
         iconBg: 'bg-[#0071e3]/12 dark:bg-[#0a84ff]/22',
@@ -447,8 +444,6 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         id: 'wf-backup-report',
         label: 'Sao lưu & Xuất báo cáo nhanh',
         sub: 'Xuất file Excel 6 sheet → Mở ngay khu vực mã hóa .buyobackup',
-        tag: 'Chuỗi · 2 bước',
-        isWorkflow: true,
         searchText: 'sao luu xuat bao cao excel buyobackup backup nhanh workflow chuoi tac vu',
         icon: <SFArchivebox size={16} />,
         iconBg: 'bg-emerald-500/12 dark:bg-emerald-500/20',
@@ -472,8 +467,6 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         id: 'wf-focus-mode',
         label: 'Chế độ Tập trung sâu (Focus)',
         sub: 'Chuyển giao diện Tối dịu mắt → Tạo ghi chú mới → Mở sẵn trình soạn thảo',
-        tag: 'Chuỗi · 3 bước',
-        isWorkflow: true,
         searchText: 'tap trung sau focus mode dark mode ghi chu moi viet nhanh workflow chuoi tac vu',
         icon: <SFMoonFill size={16} />,
         iconBg: 'bg-indigo-500/12 dark:bg-indigo-500/20',
@@ -492,8 +485,6 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         id: 'wf-ai-health',
         label: 'Kiểm tra sức khỏe AI & OCR',
         sub: 'Mở trang Khóa API Gemini → Tự động quét xác thực hạn mức toàn bộ khóa',
-        tag: 'Chuỗi · 2 bước',
-        isWorkflow: true,
         searchText: 'kiem tra suc khoe ai ocr gemini api key quet han muc quota workflow chuoi tac vu',
         icon: <SFSparkles size={16} />,
         iconBg: 'bg-violet-500/12 dark:bg-violet-500/20',
@@ -514,8 +505,6 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         id: 'wf-end-shift-lock',
         label: 'Đóng ca an toàn (Xóa clipboard & Khóa)',
         sub: 'Xóa trắng bộ nhớ tạm chống lộ mật khẩu → Khóa màn hình bảo vệ ngay',
-        tag: 'Chuỗi · 2 bước',
-        isWorkflow: true,
         searchText: 'dong ca an toan khoa man hinh xoa clipboard pin lock shield workflow chuoi tac vu',
         icon: <SFLock size={16} />,
         iconBg: 'bg-rose-500/12 dark:bg-rose-500/20',
@@ -1143,7 +1132,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                 </div>
               ) : (
                 <div>
-                  <div className="flex items-center gap-1.5 text-[12px] font-semibold text-[#3a3a3c] dark:text-[#e5e5ea] mb-2">
+                  <div className="flex items-center gap-1.5 text-[12px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] mb-2">
                     Tìm kiếm phổ biến
                   </div>
                   <div className="flex flex-wrap gap-1.5">
@@ -1161,7 +1150,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                 </div>
               )}
 
-              <div className="border-t border-black/[0.06] dark:border-white/10 pt-2.5 text-[12px] font-semibold text-[#3a3a3c] dark:text-[#e5e5ea]">
+              <div className="border-t border-black/[0.06] dark:border-white/10 pt-2.5 text-[12px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
                 {activeCategory === 'all' ? 'Đề xuất hàng đầu' : filterTabs.find((t) => t.id === activeCategory)?.label}
               </div>
             </div>
@@ -1169,7 +1158,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
 
           {/* Clean Sentence-case Results Header when searching */}
           {query && (
-            <div className="px-1.5 pt-0.5 pb-1 text-[12px] font-semibold text-[#3a3a3c] dark:text-[#e5e5ea] flex items-center justify-between">
+            <div className="px-1.5 pt-0.5 pb-1 text-[12px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] flex items-center justify-between">
               <span>
                 Kết quả cho &ldquo;{query}&rdquo; ({results.length})
               </span>
@@ -1236,11 +1225,9 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                         {item.tag && (
                           <span className={cn(
                             'text-[10.5px] font-medium px-1.5 py-0.5 rounded-md shrink-0',
-                            item.isWorkflow
-                              ? 'bg-[#0071e3]/10 dark:bg-[#0a84ff]/20 text-[#0066cc] dark:text-[#64d2ff] font-semibold'
-                              : isSelected
-                                ? 'bg-black/[0.06] dark:bg-white/15 text-[#555558] dark:text-white/90'
-                                : 'bg-black/[0.045] dark:bg-white/[0.09] text-[#6e6e73] dark:text-[#c7c7cc]'
+                            isSelected
+                              ? 'bg-black/[0.06] dark:bg-white/15 text-[#555558] dark:text-white/90'
+                              : 'bg-black/[0.045] dark:bg-white/[0.09] text-[#6e6e73] dark:text-[#c7c7cc]'
                           )}>
                             {item.tag}
                           </span>

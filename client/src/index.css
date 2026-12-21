@@ -1944,10 +1944,8 @@ tbody td {
   border-color: rgba(255, 255, 255, 0.08);
 }
 
-/* Dark mode: table row hover fix */
-.dark tr:hover td {
-  background: rgba(255, 255, 255, 0.04);
-}
+/* Dark mode: table row hover is controlled per-row (AccountTableRow, LinkTableRow, StoreTableRow)
+   so sticky action columns match the row surface without double-tinting */
 
 /* Dark mode: card backgrounds that might be white */
 .dark .bg-white {

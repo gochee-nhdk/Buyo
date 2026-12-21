@@ -65,17 +65,19 @@ export const AccountTableRow = React.memo<AccountTableRowProps>(({
       }}
       className={`content-auto transition-colors duration-150 ease-out group relative ${
         isDragged
-          ? 'opacity-30 bg-[#0071e3]/[0.05] dark:bg-[#2997ff]/[0.06]'
+          ? 'opacity-30 bg-[#f2f7fd] dark:bg-[#151b24]'
           : isSelected
           ? 'bg-[#ebf3fc] dark:bg-[#172536] shadow-[inset_3px_0_0_#0071e3] dark:shadow-[inset_3px_0_0_#2997ff]'
+          : isDragOver
+          ? 'bg-[#f2f7fd] dark:bg-[#151e2b]'
           : item.favorite
           ? 'bg-[#fffcf5] dark:bg-[#1c1a14] hover:bg-[#fef6e4] dark:hover:bg-[#252117]'
           : 'bg-white dark:bg-[#141418] hover:bg-[#f5f6f9] dark:hover:bg-[#1e1e24]'
       } ${
         isDragOver && !isDragged
           ? dropPosition === 'top'
-            ? 'shadow-[inset_0_2px_0_#0066cc] dark:shadow-[inset_0_2px_0_#2997ff] bg-[#0066cc]/[0.04] dark:bg-[#2997ff]/[0.06]'
-            : 'shadow-[inset_0_-2px_0_#0066cc] dark:shadow-[inset_0_-2px_0_#2997ff] bg-[#0066cc]/[0.04] dark:bg-[#2997ff]/[0.06]'
+            ? 'shadow-[inset_0_2px_0_#0066cc] dark:shadow-[inset_0_2px_0_#2997ff]'
+            : 'shadow-[inset_0_-2px_0_#0066cc] dark:shadow-[inset_0_-2px_0_#2997ff]'
           : ''
       }`}
     >
@@ -237,6 +239,8 @@ export const AccountTableRow = React.memo<AccountTableRowProps>(({
             ? 'bg-[#f2f7fd] dark:bg-[#151b24]'
             : isSelected
             ? 'bg-[#ebf3fc] dark:bg-[#172536]'
+            : isDragOver
+            ? 'bg-[#f2f7fd] dark:bg-[#151e2b]'
             : item.favorite
             ? 'bg-[#fffcf5] dark:bg-[#1c1a14] group-hover:bg-[#fef6e4] dark:group-hover:bg-[#252117]'
             : 'bg-white dark:bg-[#141418] group-hover:bg-[#f5f6f9] dark:group-hover:bg-[#1e1e24]'
