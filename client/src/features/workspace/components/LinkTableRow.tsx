@@ -19,7 +19,6 @@ export interface LinkTableRowProps {
   dropPosition: 'top' | 'bottom' | null;
   copiedKey: string | null;
   isSelected?: boolean;
-  isLastPinned?: boolean;
   onToggleSelect?: (id: string, e: React.MouseEvent) => void;
   onToggleFavorite?: (id: string, e: React.MouseEvent) => void;
   onDragStart: (id: string, e: React.DragEvent) => void;
@@ -37,7 +36,6 @@ export const LinkTableRow = React.memo<LinkTableRowProps>(({
   isDragged,
   copiedKey,
   isSelected,
-  isLastPinned,
   onToggleSelect,
   onToggleFavorite,
   onDragOver,
@@ -65,8 +63,6 @@ export const LinkTableRow = React.memo<LinkTableRowProps>(({
           ? 'bg-[#0071e3]/[0.06] dark:bg-[#2997ff]/[0.1] shadow-[inset_3px_0_0_#0071e3] dark:shadow-[inset_3px_0_0_#2997ff]'
           : isSelected
           ? 'bg-[#ebf3fc] dark:bg-[#172536] shadow-[inset_3px_0_0_#0071e3] dark:shadow-[inset_3px_0_0_#2997ff]'
-          : item.favorite && isLastPinned
-          ? 'bg-white dark:bg-[#141418] hover:bg-[#f6f7fa] dark:hover:bg-[#1c1c22] shadow-[inset_0_-1px_0_rgba(0,0,0,0.09)] dark:shadow-[inset_0_-1px_0_rgba(255,255,255,0.12)]'
           : 'bg-white dark:bg-[#141418] hover:bg-[#f6f7fa] dark:hover:bg-[#1c1c22]'
       }`}
     >
@@ -203,8 +199,6 @@ export const LinkTableRow = React.memo<LinkTableRowProps>(({
             ? 'bg-[#f0f6fd] dark:bg-[#17202c] opacity-55'
             : isSelected
             ? 'bg-[#ebf3fc] dark:bg-[#172536]'
-            : item.favorite && isLastPinned
-            ? 'bg-white dark:bg-[#141418] group-hover:bg-[#f6f7fa] dark:group-hover:bg-[#1c1c22] shadow-[inset_0_-1px_0_rgba(0,0,0,0.09)] dark:shadow-[inset_0_-1px_0_rgba(255,255,255,0.12)]'
             : 'bg-white dark:bg-[#141418] group-hover:bg-[#f6f7fa] dark:group-hover:bg-[#1c1c22]'
         }`}
       >

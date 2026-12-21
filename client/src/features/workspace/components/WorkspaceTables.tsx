@@ -177,36 +177,6 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
       setInsertionRailY(Math.round(y));
     }, [activeTab, draggedId, dragOverId, dropPosition]);
 
-    const lastPinnedLinkId = useMemo(() => {
-      let lastId: string | null = null;
-      let hasUnpinned = false;
-      for (const item of filteredLinks) {
-        if (item.favorite) lastId = item.id;
-        else hasUnpinned = true;
-      }
-      return lastId && hasUnpinned ? lastId : null;
-    }, [filteredLinks]);
-
-    const lastPinnedAccountId = useMemo(() => {
-      let lastId: string | null = null;
-      let hasUnpinned = false;
-      for (const item of filteredAccounts) {
-        if (item.favorite) lastId = item.id;
-        else hasUnpinned = true;
-      }
-      return lastId && hasUnpinned ? lastId : null;
-    }, [filteredAccounts]);
-
-    const lastPinnedStoreId = useMemo(() => {
-      let lastId: string | null = null;
-      let hasUnpinned = false;
-      for (const item of filteredStores) {
-        if (item.favorite) lastId = item.id;
-        else hasUnpinned = true;
-      }
-      return lastId && hasUnpinned ? lastId : null;
-    }, [filteredStores]);
-
     // 120fps FLIP row-glide animation when pinning/unpinning or reordering rows
     useLayoutEffect(() => {
       const contextKey = `${activeTab}|${search.trim()}|${selectedCategory}|${selectedStoreType}`;
@@ -619,7 +589,6 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
                         <LinkTableRow
                           key={item.id}
                           item={item}
-                          isLastPinned={item.id === lastPinnedLinkId}
                           isDragged={draggedId === item.id}
                           isDragOver={dragOverId === item.id}
                           dropPosition={dragOverId === item.id ? dropPosition : null}
@@ -852,7 +821,6 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
                         <AccountTableRow
                           key={item.id}
                           item={item}
-                          isLastPinned={item.id === lastPinnedAccountId}
                           isDragged={draggedId === item.id}
                           isDragOver={dragOverId === item.id}
                           dropPosition={dragOverId === item.id ? dropPosition : null}
@@ -1079,7 +1047,6 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
                         <StoreTableRow
                           key={item.id}
                           item={item}
-                          isLastPinned={item.id === lastPinnedStoreId}
                           isDragged={draggedId === item.id}
                           isDragOver={dragOverId === item.id}
                           dropPosition={dragOverId === item.id ? dropPosition : null}
