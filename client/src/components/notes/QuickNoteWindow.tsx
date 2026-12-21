@@ -1019,8 +1019,22 @@ export const QuickNoteWindow: React.FC = () => {
       savedRange = lastEditorRangeRef.current.cloneRange();
     }
 
+    const isEmptyEditableBlock = (el: Node | null): boolean => {
+      if (!(el instanceof HTMLElement)) return false;
+      if (el.tagName !== 'P' && el.tagName !== 'DIV') return false;
+      if (el.querySelector('.apple-file-attachment, .apple-img-wrapper, img')) return false;
+      return (el.textContent || '').replace(/\u200B|\u00A0/g, '').trim().length === 0;
+    };
+
     const tempContainer = document.createElement('div');
     tempContainer.innerHTML = safeHtml;
+    const insertedCards = Array.from(
+      tempContainer.querySelectorAll<HTMLElement>('.apple-file-attachment, .apple-img-wrapper')
+    );
+    const endsWithMedia = Boolean(
+      tempContainer.lastElementChild?.querySelector('.apple-file-attachment, .apple-img-wrapper')
+    );
+
     const frag = document.createDocumentFragment();
     let node: ChildNode | null;
     let lastNode: ChildNode | null = null;
@@ -1028,40 +1042,94 @@ export const QuickNoteWindow: React.FC = () => {
       lastNode = frag.appendChild(node);
     }
 
+    // Add exactly ONE trailing blank line after the whole batch (never between items)
+    let trailingBlock: HTMLParagraphElement | null = null;
+    if (endsWithMedia) {
+      trailingBlock = document.createElement('p');
+      trailingBlock.appendChild(document.createElement('br'));
+      lastNode = frag.appendChild(trailingBlock);
+    }
+
     if (savedRange) {
       targetEl.focus();
-      // Check if cursor or selection touches an attachment card or image wrapper
       const anchorNode = savedRange.startContainer;
       const anchorEl = anchorNode instanceof Element ? anchorNode : anchorNode?.parentElement;
       const insideCard = anchorEl?.closest('.apple-file-attachment, .apple-img-wrapper');
 
-      if (insideCard) {
-        savedRange.setStartAfter(insideCard);
-        savedRange.collapse(true);
-      } else if (!savedRange.collapsed) {
-        const cloned = savedRange.cloneContents();
-        if (cloned.querySelector('.apple-file-attachment, .apple-img-wrapper')) {
-          savedRange.collapse(false);
-        } else {
-          savedRange.deleteContents();
-        }
+      let directBlock: HTMLElement | null = anchorEl instanceof HTMLElement ? anchorEl : null;
+      while (directBlock && directBlock.parentElement !== targetEl) {
+        directBlock = directBlock.parentElement;
       }
 
-      savedRange.insertNode(frag);
+      if (insideCard) {
+        const cardBlock =
+          insideCard.parentElement && insideCard.parentElement.parentElement === targetEl
+            ? insideCard.parentElement
+            : null;
+        if (cardBlock) {
+          if (isEmptyEditableBlock(cardBlock.nextElementSibling)) {
+            cardBlock.nextElementSibling?.remove();
+          }
+          cardBlock.after(frag);
+        } else {
+          savedRange.setStartAfter(insideCard);
+          savedRange.collapse(true);
+          savedRange.insertNode(frag);
+        }
+      } else if (directBlock && isEmptyEditableBlock(directBlock)) {
+        directBlock.replaceWith(frag);
+      } else if (
+        directBlock &&
+        (directBlock.tagName === 'P' || directBlock.tagName === 'DIV') &&
+        savedRange.collapsed
+      ) {
+        const tailRange = document.createRange();
+        tailRange.selectNodeContents(directBlock);
+        tailRange.setStart(savedRange.endContainer, savedRange.endOffset);
+        const isAtBlockEnd = tailRange.toString().replace(/\u200B/g, '').trim().length === 0;
+        if (isAtBlockEnd) {
+          directBlock.after(frag);
+        } else {
+          savedRange.insertNode(frag);
+        }
+      } else {
+        if (!savedRange.collapsed) {
+          const cloned = savedRange.cloneContents();
+          if (cloned.querySelector('.apple-file-attachment, .apple-img-wrapper')) {
+            savedRange.collapse(false);
+          } else {
+            savedRange.deleteContents();
+          }
+        }
+        savedRange.insertNode(frag);
+      }
+
       const selAfter = window.getSelection();
-      if (lastNode && selAfter) {
+      if (selAfter) {
         const caretRange = document.createRange();
-        caretRange.setStartAfter(lastNode);
-        caretRange.collapse(true);
+        if (trailingBlock) {
+          caretRange.setStart(trailingBlock, 0);
+          caretRange.collapse(true);
+        } else if (lastNode) {
+          caretRange.setStartAfter(lastNode);
+          caretRange.collapse(true);
+        }
         selAfter.removeAllRanges();
         selAfter.addRange(caretRange);
         lastEditorRangeRef.current = caretRange.cloneRange();
       }
     } else {
-      // Nếu người dùng chưa click vào vị trí bất kỳ trong note -> tự động thêm xuống cuối cùng
+      // Strip redundant trailing empty <p><br></p> so consecutive drops stack tightly without blank lines
+      while (
+        targetEl.lastChild &&
+        ((targetEl.lastChild.nodeType === Node.TEXT_NODE &&
+          !(targetEl.lastChild.textContent || '').trim()) ||
+          isEmptyEditableBlock(targetEl.lastChild))
+      ) {
+        targetEl.lastChild.remove();
+      }
       targetEl.appendChild(frag);
       lastEditorRangeRef.current = null;
-      // Cuộn mượt xuống cuối để thấy file vừa chèn
       requestAnimationFrame(() => {
         if (targetEl) {
           targetEl.scrollTop = targetEl.scrollHeight;
@@ -1069,7 +1137,24 @@ export const QuickNoteWindow: React.FC = () => {
       });
     }
 
+    // Snapshot clean HTML BEFORE applying transient spring entrance classes
     const updated = targetEl.innerHTML;
+
+    // Trigger 120fps GPU-only staggered Apple spring entrance on newly inserted attachments
+    if (insertedCards.length > 0) {
+      insertedCards.forEach((card, idx) => {
+        const delayMs = Math.min(idx * 38, 190);
+        card.style.setProperty('--apple-enter-delay', `${delayMs}ms`);
+        card.classList.add('apple-attachment-entering');
+        const cleanup = () => {
+          card.classList.remove('apple-attachment-entering');
+          card.style.removeProperty('--apple-enter-delay');
+        };
+        card.addEventListener('animationend', cleanup, { once: true });
+        window.setTimeout(cleanup, 480 + delayMs);
+      });
+    }
+
     setLocalContent(updated);
     localContentRef.current = updated;
     if (!options?.skipSave && activeNoteIdRef.current) {
@@ -6058,7 +6143,7 @@ export const QuickNoteWindow: React.FC = () => {
                     onPaste={handleEditorPaste}
                     onBlur={syncSmartEntitiesInEditor}
                     onClick={handleEditorClick}
-                    className="flex-1 w-full bg-transparent border-0 outline-none shadow-none ring-0 focus:ring-0 focus:outline-none focus:border-none font-sans text-[14.5px] leading-relaxed text-[#1d1d1f] dark:text-[#f5f5f7] p-0 pr-1 selection:bg-purple-500/25 selection:text-[#1d1d1f] dark:selection:text-white overflow-y-auto overscroll-y-contain touch-pan-y min-h-0 [&_h1]:text-2xl [&_h1]:font-bold [&_h1_*]:font-bold [&_h1]:text-[#1d1d1f] dark:[&_h1]:text-white [&_h1]:mt-3 [&_h1]:mb-1.5 [&_h1]:leading-tight [&_h2]:text-xl [&_h2]:font-bold [&_h2_*]:font-bold [&_h2]:text-[#1d1d1f] dark:[&_h2]:text-white [&_h2]:mt-2 [&_h2]:mb-1 [&_h3]:text-[17px] [&_h3]:font-semibold [&_h3_*]:font-semibold [&_h3]:text-[#1d1d1f] dark:[&_h3]:text-white [&_h3]:mt-2 [&_h3]:mb-0.5 [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:my-1.5 [&_ol]:list-decimal [&_ol]:pl-5 [&_ol]:my-1.5 [&_li]:my-0.5 [&_b]:font-bold [&_strong]:font-bold [&_i]:italic [&_em]:italic [&_u]:underline [&_s]:line-through [&_img]:!max-w-[320px] [&_img]:!max-h-[220px] [&_img]:!w-auto [&_img]:!h-auto [&_img]:object-contain [&_img]:rounded-xl [&_img]:cursor-zoom-in [&_.apple-img-wrapper]:my-2 [&_.apple-img-wrapper_img]:!m-0 [&_.apple-img-wrapper_img]:!p-0 [&_.apple-img-wrapper_img]:!border-0 [&_.apple-img-wrapper_img]:!shadow-none [&_.apple-img-wrapper_img]:!block [&_.apple-file-attachment]:transition-colors hover:[&_.apple-file-attachment]:bg-black/[0.07] dark:hover:[&_.apple-file-attachment]:bg-white/[0.08] cursor-text scrollbar-thin [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-black/15 dark:[&::-webkit-scrollbar-thumb]:bg-white/20 [&::-webkit-scrollbar-thumb]:rounded-full hover:[&::-webkit-scrollbar-thumb]:bg-black/30"
+                    className="flex-1 w-full bg-transparent border-0 outline-none shadow-none ring-0 focus:ring-0 focus:outline-none focus:border-none font-sans text-[14.5px] leading-relaxed text-[#1d1d1f] dark:text-[#f5f5f7] p-0 pr-1 selection:bg-purple-500/25 selection:text-[#1d1d1f] dark:selection:text-white overflow-y-auto overscroll-y-contain touch-pan-y min-h-0 [&_h1]:text-2xl [&_h1]:font-bold [&_h1_*]:font-bold [&_h1]:text-[#1d1d1f] dark:[&_h1]:text-white [&_h1]:mt-3 [&_h1]:mb-1.5 [&_h1]:leading-tight [&_h2]:text-xl [&_h2]:font-bold [&_h2_*]:font-bold [&_h2]:text-[#1d1d1f] dark:[&_h2]:text-white [&_h2]:mt-2 [&_h2]:mb-1 [&_h3]:text-[17px] [&_h3]:font-semibold [&_h3_*]:font-semibold [&_h3]:text-[#1d1d1f] dark:[&_h3]:text-white [&_h3]:mt-2 [&_h3]:mb-0.5 [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:my-1.5 [&_ol]:list-decimal [&_ol]:pl-5 [&_ol]:my-1.5 [&_li]:my-0.5 [&_b]:font-bold [&_strong]:font-bold [&_i]:italic [&_em]:italic [&_u]:underline [&_s]:line-through [&_img]:!max-w-[320px] [&_img]:!max-h-[220px] [&_img]:!w-auto [&_img]:!h-auto [&_img]:object-contain [&_img]:rounded-xl [&_img]:cursor-zoom-in [&_.apple-img-wrapper]:my-1.5 [&_.apple-img-wrapper_img]:!m-0 [&_.apple-img-wrapper_img]:!p-0 [&_.apple-img-wrapper_img]:!border-0 [&_.apple-img-wrapper_img]:!shadow-none [&_.apple-img-wrapper_img]:!block cursor-text scrollbar-thin [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-black/15 dark:[&::-webkit-scrollbar-thumb]:bg-white/20 [&::-webkit-scrollbar-thumb]:rounded-full hover:[&::-webkit-scrollbar-thumb]:bg-black/30"
                     style={{
                       border: 'none',
                       outline: 'none',

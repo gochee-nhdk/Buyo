@@ -552,10 +552,10 @@ export const getAppleDocSvg = (ext: string): string => {
 export const generateInlineImageHtml = (dataUrl: string, name: string): string => {
   const safeSrc = escapeHtmlAttr(sanitizeMediaUrl(dataUrl));
   const safeAlt = escapeHtmlAttr(name || 'Hình ảnh');
-  return `<p><span class="apple-img-wrapper" contenteditable="false" data-media-type="image" style="position: relative; display: inline-flex; line-height: 0; font-size: 0; padding: 0; margin: 6px 0; max-width: 100%; vertical-align: middle; border-radius: 14px; overflow: hidden; box-shadow: 0 3px 12px rgba(0,0,0,0.08); border: 1px solid rgba(0,0,0,0.08); background: transparent;">
+  return `<p><span class="apple-img-wrapper" contenteditable="false" data-media-type="image" style="position: relative; display: inline-flex; line-height: 0; font-size: 0; padding: 0; margin: 4px 0; max-width: 100%; vertical-align: middle; border-radius: 14px; overflow: hidden; box-shadow: 0 3px 12px rgba(0,0,0,0.08); border: 1px solid rgba(0,0,0,0.08); background: transparent;">
     <img src="${safeSrc}" alt="${safeAlt}" class="apple-note-inline-img" style="max-width: 320px; max-height: 220px; width: auto; height: auto; object-fit: contain; border-radius: 13px; display: block; margin: 0; padding: 0; border: none; box-shadow: none; vertical-align: top; line-height: 0; cursor: zoom-in;" title="Nhấp để xem ảnh đầy đủ" />
     <button type="button" class="apple-img-delete-btn" title="Xóa hình ảnh này" aria-label="Xóa hình ảnh này"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4.25h11M5.5 4.25V2.9a1.15 1.15 0 0 1 1.15-1.15h2.7a1.15 1.15 0 0 1 1.15 1.15v1.35m1.75 0v8.6a1.4 1.4 0 0 1-1.4 1.4H5.15a1.4 1.4 0 0 1-1.4-1.4v-8.6"/><line x1="6.5" y1="7" x2="6.5" y2="11.75"/><line x1="9.5" y1="7" x2="9.5" y2="11.75"/></svg></button>
-  </span></p><p><br></p>`;
+  </span></p>`;
 };
 
 export const generateFileCardHtml = (fileIdOrUrl: string, fileName: string, ext: string, sizeStr: string): string => {
@@ -582,7 +582,7 @@ export const generateFileCardHtml = (fileIdOrUrl: string, fileName: string, ext:
       <a href="${downloadHref}" download="${safeName}" class="apple-file-download-btn" title="Tải xuống tệp ${safeName}" aria-label="Tải xuống ${safeName}"><svg width="12.5" height="12.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5v8M4.5 7.5L8 11l3.5-3.5M2.5 13h11"/></svg></a>
       <button type="button" class="apple-file-delete-btn" title="Xóa tệp đính kèm" aria-label="Xóa ${safeName}"><svg width="12.5" height="12.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4.2h11M5.5 4.2V2.9a1.1 1.1 0 0 1 1.1-1.1h2.8a1.1 1.1 0 0 1 1.1 1.1v1.3m1.6 0v8.7a1.3 1.3 0 0 1-1.3 1.3H5.2a1.3 1.3 0 0 1-1.3-1.3V4.2"/><line x1="6.6" y1="7.1" x2="6.6" y2="11.6"/><line x1="9.4" y1="7.1" x2="9.4" y2="11.6"/></svg></button>
     </span>
-  </span></p><p><br></p>`;
+  </span></p>`;
 };
 
 export const ensureHtml = (content: string, noteImages?: NoteImageAttachment[]): string => {
