@@ -1958,6 +1958,23 @@ tbody td {
   background-color: rgba(28, 28, 34, 0.85);
 }
 
+/* Isolated authentic white A4 paper sheet for Word (.docx) preview — immune to dark-mode surface & table overrides */
+.docx-paper-sheet,
+.dark .docx-paper-sheet {
+  background-color: #ffffff;
+  color: #1d1d1f;
+  color-scheme: light;
+}
+.dark .docx-paper-sheet tbody td,
+.dark .docx-paper-sheet thead th {
+  color: #1d1d1f;
+}
+.dark .docx-paper-sheet table,
+.dark .docx-paper-sheet td,
+.dark .docx-paper-sheet th {
+  border-color: #c7c7cc;
+}
+
 /* Dark mode: improved scroll area styling */
 .dark ::-webkit-scrollbar {
   width: 5px;

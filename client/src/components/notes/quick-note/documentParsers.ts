@@ -698,6 +698,8 @@ const parseWordTable = (
   stylesMap: Map<string, WordStyleInfo>
 ): DocxBlock | null => {
   const tblPr = Array.from(tblEl.children).find((c) => c.nodeName === 'w:tblPr');
+  const tblStyleVal = (tblPr?.getElementsByTagName('w:tblStyle')[0]?.getAttribute('w:val') || '').toLowerCase();
+  const hasStyledGrid = tblStyleVal.includes('grid') || tblStyleVal.includes('list');
   const tblBordersEl = tblPr?.getElementsByTagName('w:tblBorders')[0];
   const defaultBorderTop = parseWordBorder(tblBordersEl?.getElementsByTagName('w:top')[0]);
   const defaultBorderBottom = parseWordBorder(tblBordersEl?.getElementsByTagName('w:bottom')[0]);
@@ -705,6 +707,16 @@ const parseWordTable = (
   const defaultBorderRight = parseWordBorder(tblBordersEl?.getElementsByTagName('w:right')[0]);
   const defaultInsideH = parseWordBorder(tblBordersEl?.getElementsByTagName('w:insideH')[0]);
   const defaultInsideV = parseWordBorder(tblBordersEl?.getElementsByTagName('w:insideV')[0]);
+  const definedDefaultBorders = [
+    defaultBorderTop,
+    defaultBorderBottom,
+    defaultBorderLeft,
+    defaultBorderRight,
+    defaultInsideH,
+    defaultInsideV,
+  ].filter((b) => b !== undefined);
+  const allDefaultBordersNone =
+    definedDefaultBorders.length > 0 && definedDefaultBorders.every((b) => b === 'none');
 
   const tblGrid = Array.from(tblEl.children).find((c) => c.nodeName === 'w:tblGrid');
   const gridCols = tblGrid ? Array.from(tblGrid.getElementsByTagName('w:gridCol')) : [];
@@ -717,6 +729,7 @@ const parseWordTable = (
   const richTableRows: DocxTableCell[][] = [];
   const plainTableRows: string[][] = [];
   let hasAnyVisibleBorder =
+    (hasStyledGrid && !allDefaultBordersNone) ||
     isVisibleBorder(defaultBorderTop) ||
     isVisibleBorder(defaultBorderBottom) ||
     isVisibleBorder(defaultBorderLeft) ||

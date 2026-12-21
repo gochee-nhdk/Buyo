@@ -593,13 +593,17 @@ export const FilePreviewLightbox: React.FC<FilePreviewLightboxProps> = React.mem
                   </div>
                 )
               ) : extLower === 'docx' && docxPreview && docxPreview.length > 0 ? (
-                <div className="w-full flex-1 overflow-y-auto py-6 sm:py-10 px-3 sm:px-8 flex justify-center items-start">
+                <div className="w-full flex-1 overflow-y-auto bg-[#e8e8ed] dark:bg-[#141417] py-6 sm:py-10 px-3 sm:px-8 flex justify-center items-start">
                   <div
                     className={cn(
-                      'w-full transition-[max-width] duration-spatial ease-fluid bg-white text-[#1d1d1f] rounded-[8px] border border-black/[0.08] dark:border-white/[0.12] px-8 sm:px-14 md:px-16 py-10 sm:py-14 shadow-[0_8px_30px_rgba(0,0,0,0.08),0_1px_3px_rgba(0,0,0,0.04)] dark:shadow-[0_18px_48px_rgba(0,0,0,0.65)] text-left select-text space-y-2.5 shrink-0 h-fit',
+                      'docx-paper-sheet w-full transition-[max-width] duration-spatial ease-fluid rounded-[8px] border border-black/[0.08] dark:border-white/[0.12] px-8 sm:px-14 md:px-16 py-10 sm:py-14 shadow-[0_8px_30px_rgba(0,0,0,0.08),0_1px_3px_rgba(0,0,0,0.04)] dark:shadow-[0_20px_56px_rgba(0,0,0,0.68)] text-left select-text space-y-2.5 shrink-0 h-fit',
                       isPreviewFullscreen ? 'max-w-[960px]' : 'max-w-[794px]'
                     )}
-                    style={{ fontFamily: '"Times New Roman", "SF Pro Text", Georgia, serif' }}
+                    style={{
+                      backgroundColor: '#ffffff',
+                      color: '#1d1d1f',
+                      fontFamily: '"Times New Roman", "SF Pro Text", Georgia, serif',
+                    }}
                   >
                     {docxPreview.map((b, idx) => renderDocxBlock(b, idx))}
                   </div>
