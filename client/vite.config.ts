@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import tailwindcss from '@tailwindcss/vite';
 import path from 'path';
 import fs from 'fs';
 import crypto from 'crypto';
@@ -7,7 +8,7 @@ import crypto from 'crypto';
 const stampServiceWorkerBuildId = {
   name: 'stamp-service-worker-build-id',
   closeBundle() {
-    const distDir = path.resolve(__dirname, 'dist');
+    const distDir = path.resolve(import.meta.dirname, 'dist');
     const swPath = path.join(distDir, 'sw.js');
     const indexPath = path.join(distDir, 'index.html');
     const rawIndex = fs.existsSync(indexPath) ? fs.readFileSync(indexPath, 'utf8') : '';
@@ -33,6 +34,7 @@ const stampServiceWorkerBuildId = {
 
 export default defineConfig({
   plugins: [
+    tailwindcss(),
     react({
       babel: {
         plugins: [['babel-plugin-react-compiler', { target: '19' }]],
@@ -41,7 +43,7 @@ export default defineConfig({
     stampServiceWorkerBuildId,
   ],
   resolve: {
-    alias: { '@': path.resolve(__dirname, './src') }
+    alias: { '@': path.resolve(import.meta.dirname, './src') }
   },
   server: {
     host: '127.0.0.1',
