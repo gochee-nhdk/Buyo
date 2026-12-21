@@ -15,8 +15,8 @@ import {
 import { Button } from '@/components/ui/button';
 import { dataService } from '@/services/dataService';
 import { backupService, isSupportedBackupFilename } from '@/services/backupService';
-import { autoBackupManager, MAX_AUTO_SNAPSHOTS, type AutoSnapshotRecord } from '@/services/autoBackupManager';
-import { persistentStorage, type StorageStatus } from '@/services/storage/persistentStorage';
+import { autoBackupManager, MAX_AUTO_SNAPSHOTS, trimAutoSnapshots, type AutoSnapshotRecord } from '@/services/autoBackupManager';
+import { persistentStorage, STORAGE_WARNING_THRESHOLD, type StorageStatus } from '@/services/storage/persistentStorage';
 import {
   disconnectLocalBackupFolder,
   getLocalFolderStatus,
@@ -79,6 +79,7 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
     const [showPasswordPromptModal, setShowPasswordPromptModal] = useState(false);
     const [storageStatus, setStorageStatus] = useState<StorageStatus | null>(null);
     const [isRequestingPersist, setIsRequestingPersist] = useState(false);
+    const [isReclaimingStorage, setIsReclaimingStorage] = useState(false);
     const [localFolderStatus, setLocalFolderStatus] = useState<LocalFolderBackupStatus | null>(null);
     const [isSyncingFolder, setIsSyncingFolder] = useState(false);
     const [autoSnapshots, setAutoSnapshots] = useState<AutoSnapshotRecord[]>([]);
@@ -149,6 +150,22 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
         toast.error(err?.message || 'Lỗi khi khôi phục bản chụp tự động.');
       } finally {
         setIsRestoringSnapshot(false);
+      }
+    };
+
+    const handleReclaimStorage = async () => {
+      setIsReclaimingStorage(true);
+      try {
+        const res = await persistentStorage.reclaimStorageSpace(trimAutoSnapshots);
+        await Promise.all([onRefreshStats(), onRefreshSyncStatus(), refreshStorageAndFolder()]);
+        const freedText = res.freedBytes > 0 ? ` (~${formatBytes(res.freedBytes)})` : '';
+        toast.success(
+          `Đã dọn ${res.deletedSnapshots} bản chụp cũ và ${res.deletedCaches} bộ nhớ đệm${freedText}. Dữ liệu chính vẫn giữ nguyên.`
+        );
+      } catch {
+        toast.error('Không thể dọn bộ nhớ đệm lúc này.');
+      } finally {
+        setIsReclaimingStorage(false);
       }
     };
 
@@ -465,14 +482,27 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
                 ? `${storageStatus.usagePercent ?? 0}% / ${formatBytes(storageStatus.quotaBytes)}`
                 : 'Dung lượng';
               const quotaTitle = storageStatus?.quotaBytes
-                ? `Đã dùng ${storageStatus.usagePercent ?? 0}% / ${formatBytes(storageStatus.quotaBytes)}`
+                ? `Đã dùng ${storageStatus.usagePercent ?? 0}% / ${formatBytes(storageStatus.quotaBytes)} (hạn mức do trình duyệt tự cấp theo ổ cứng trống)`
                 : 'Dung lượng đang sử dụng';
+              const healthLevel = storageStatus?.healthLevel ?? 'ok';
+              const cardTone =
+                healthLevel === 'critical'
+                  ? 'bg-rose-500/10 dark:bg-rose-500/15 border-rose-500/30'
+                  : healthLevel === 'warning'
+                  ? 'bg-amber-500/10 dark:bg-amber-500/15 border-amber-500/30'
+                  : 'bg-[#f5f5f7]/75 dark:bg-white/[0.045] border-black/[0.06] dark:border-white/[0.08]';
+              const valueTone =
+                healthLevel === 'critical'
+                  ? 'text-rose-600 dark:text-rose-400'
+                  : healthLevel === 'warning'
+                  ? 'text-amber-600 dark:text-amber-400'
+                  : 'text-[#0071e3] dark:text-[#64d2ff]';
               return (
                 <div
                   title={quotaTitle}
-                  className="min-h-[84px] px-3 py-3.5 rounded-[16px] bg-[#f5f5f7]/75 dark:bg-white/[0.045] border border-black/[0.06] dark:border-white/[0.08] flex flex-col items-center justify-center"
+                  className={`min-h-[84px] px-3 py-3.5 rounded-[16px] border flex flex-col items-center justify-center ${cardTone}`}
                 >
-                  <div className="text-[22px] leading-[28px] font-semibold tracking-tight tabular-nums text-[#0071e3] dark:text-[#64d2ff] whitespace-nowrap">
+                  <div className={`text-[22px] leading-[28px] font-semibold tracking-tight tabular-nums whitespace-nowrap ${valueTone}`}>
                     {sizeNumber}
                     {sizeUnit && (
                       <span className="text-[12.5px] font-medium ml-0.5 opacity-80">{sizeUnit}</span>
@@ -486,9 +516,28 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
             })()}
           </div>
 
-          {storageStatus?.usagePercent !== undefined && storageStatus.usagePercent >= 80 && (
-            <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/25 text-[12.5px] text-amber-700 dark:text-amber-300">
-              ⚠️ Bộ nhớ trình duyệt đã dùng {storageStatus.usagePercent}%. Hãy xuất file .buyobackup hoặc dọn bớt tệp đính kèm cũ.
+          {storageStatus?.usagePercent !== undefined && storageStatus.usagePercent >= STORAGE_WARNING_THRESHOLD && (
+            <div
+              className={`p-3 rounded-xl border text-[12.5px] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 ${
+                storageStatus.healthLevel === 'critical'
+                  ? 'bg-rose-500/10 border-rose-500/30 text-rose-700 dark:text-rose-300'
+                  : 'bg-amber-500/10 border-amber-500/25 text-amber-700 dark:text-amber-300'
+              }`}
+            >
+              <span>
+                {storageStatus.healthLevel === 'critical' ? '🚨' : '⚠️'} Bộ nhớ trình duyệt đã dùng{' '}
+                <strong>{storageStatus.usagePercent}%</strong>. Hãy xuất file .buyobackup, bật đồng bộ Thư mục cục bộ hoặc dọn bớt bộ nhớ đệm & ảnh chụp cũ.
+              </span>
+              <Button
+                type="button"
+                variant="glass"
+                size="sm"
+                onClick={handleReclaimStorage}
+                disabled={isReclaimingStorage}
+                className="shrink-0"
+              >
+                {isReclaimingStorage ? 'Đang dọn...' : 'Dọn đệm & bản chụp cũ'}
+              </Button>
             </div>
           )}
 

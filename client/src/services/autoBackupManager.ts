@@ -122,6 +122,26 @@ export async function deleteAutoSnapshot(id: string): Promise<boolean> {
   }
 }
 
+/**
+ * Trim excess auto-snapshots to reclaim IndexedDB quota while always keeping
+ * at least the newest recovery point (`keepCount >= 1`).
+ */
+export async function trimAutoSnapshots(keepCount = 1): Promise<number> {
+  const safeKeep = Math.max(1, keepCount);
+  try {
+    const all = await snapshotTx<AutoSnapshotRecord[]>('readonly', (s) => s.getAll());
+    if (!all || all.length <= safeKeep) return 0;
+    const sorted = [...all].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    const toDelete = sorted.slice(safeKeep);
+    for (const stale of toDelete) {
+      await snapshotTx('readwrite', (s) => s.delete(stale.id));
+    }
+    return toDelete.length;
+  } catch (_) {
+    return 0;
+  }
+}
+
 async function saveAutoSnapshot(record: AutoSnapshotRecord): Promise<void> {
   // Never attempt to seal/write snapshots while vault is locked
   if (!isVaultUnlocked()) return;

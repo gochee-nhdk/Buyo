@@ -15,6 +15,11 @@ import {
   excelService,
 } from './excelService.js';
 import { sortLinksWithFavorites } from '../features/workspace/utils/linkSort.js';
+import {
+  getStorageHealthLevel,
+  STORAGE_WARNING_THRESHOLD,
+  STORAGE_CRITICAL_THRESHOLD,
+} from './storage/persistentStorage.js';
 
 function assert(condition: boolean, testName: string) {
   if (condition) {
@@ -223,6 +228,20 @@ async function runTests() {
       noteRoundtrip.rows[0].title === 'Lịch giao hàng Tết' &&
       noteRoundtrip.rows[0].pinned === true,
     '6.7: Importer cleanly roundtrips Apple HIG GHI CHÚ sheet with branded banner'
+  );
+
+  // 7. Storage quota warning threshold checks (80% warning, 90% critical)
+  assert(
+    STORAGE_WARNING_THRESHOLD === 80 &&
+      STORAGE_CRITICAL_THRESHOLD === 90 &&
+      getStorageHealthLevel(undefined) === 'ok' &&
+      getStorageHealthLevel(Number.NaN) === 'ok' &&
+      getStorageHealthLevel(79.9) === 'ok' &&
+      getStorageHealthLevel(80) === 'warning' &&
+      getStorageHealthLevel(89.9) === 'warning' &&
+      getStorageHealthLevel(90) === 'critical' &&
+      getStorageHealthLevel(100) === 'critical',
+    '7.1: Storage health level thresholds classify <80% ok, 80-89.9% warning, >=90% critical'
   );
 
   console.log('\n=== ALL COMMERCIAL RELEASE QA UNIT TESTS PASSED! ===');

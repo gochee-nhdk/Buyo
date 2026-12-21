@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
-import { NavLink, Outlet, useLocation } from 'react-router-dom';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import {
   SFSquareGrid2x2,
@@ -46,6 +46,8 @@ import { LocalLockScreen } from '@/components/security/LocalLockScreen';
 import { ErrorBoundary } from '@/components/ui/ErrorBoundary';
 import { cn } from '@/lib/utils';
 import { dataService } from '@/services/dataService';
+import { persistentStorage, type StorageHealthLevel } from '@/services/storage/persistentStorage';
+import { autoBackupManager, trimAutoSnapshots } from '@/services/autoBackupManager';
 
 const navItems = [
   { to: '/', label: 'Bàn làm việc', icon: <SFSquareGrid2x2 size={16} /> },
@@ -166,8 +168,87 @@ export const AppShell: React.FC = () => {
   const checkAutoLock = useSecurityStore((state) => state.checkAutoLock);
 
   const location = useLocation();
+  const navigate = useNavigate();
   const mainRef = useRef<HTMLElement>(null);
   const [isScrolled, setIsScrolled] = useState(false);
+  const lastStorageWarnLevelRef = useRef<StorageHealthLevel>('ok');
+  const lastStorageCheckAtRef = useRef<number>(0);
+
+  // Global automatic storage quota watcher (alerts at >= 80%, auto-trims old snapshots at >= 90%)
+  useEffect(() => {
+    if (typeof window === 'undefined' || !navigator.storage?.estimate) return;
+    let cancelled = false;
+
+    const checkStorageQuota = async (force = false) => {
+      const now = Date.now();
+      if (!force && now - lastStorageCheckAtRef.current < 5 * 60 * 1000) return;
+      lastStorageCheckAtRef.current = now;
+      try {
+        const status = await persistentStorage.getStatus();
+        if (cancelled) return;
+        const level = status.healthLevel ?? 'ok';
+        if (level === 'ok') {
+          lastStorageWarnLevelRef.current = 'ok';
+          return;
+        }
+        if (level === lastStorageWarnLevelRef.current) return;
+        lastStorageWarnLevelRef.current = level;
+
+        const usedLabel = persistentStorage.formatBytes(status.usageBytes);
+        const quotaLabel = persistentStorage.formatBytes(status.quotaBytes);
+        const pct = status.usagePercent ?? 80;
+
+        if (level === 'critical') {
+          void trimAutoSnapshots(1).catch(() => {});
+        }
+
+        toast(
+          (t) => (
+            <div className="flex items-center gap-3 text-[13px]">
+              <span className="leading-snug">
+                {level === 'critical'
+                  ? `Bộ nhớ trình duyệt gần đầy (${pct}% · ${usedLabel}/${quotaLabel}). Đã tự dọn bản chụp cũ — hãy xuất .buyobackup ngay.`
+                  : `Bộ nhớ trình duyệt đã dùng ${pct}% (${usedLabel}/${quotaLabel}). Nên sao lưu .buyobackup hoặc dọn bớt tệp đính kèm cũ.`}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  toast.dismiss(t.id);
+                  navigate('/settings?tab=backup');
+                }}
+                className="shrink-0 px-2.5 py-1 rounded-full bg-[#0071e3] text-white text-[12px] font-semibold cursor-pointer"
+              >
+                Kiểm tra
+              </button>
+            </div>
+          ),
+          {
+            id: 'buyo-storage-quota-warning',
+            duration: level === 'critical' ? 14000 : 10000,
+            icon: level === 'critical' ? '🚨' : '⚠️',
+          }
+        );
+      } catch {
+        // Ignore storage estimate failures in restricted browser modes
+      }
+    };
+
+    const startupTimer = window.setTimeout(() => {
+      void checkStorageQuota(true);
+    }, 3000);
+
+    const unsub = autoBackupManager.subscribe((time, syncing) => {
+      if (!syncing && time) {
+        void checkStorageQuota(false);
+      }
+    });
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(startupTimer);
+      unsub();
+    };
+  }, [navigate]);
 
   useEffect(() => {
     const el = mainRef.current;

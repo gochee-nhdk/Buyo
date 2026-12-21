@@ -5,13 +5,32 @@
  * when disk space is tight or cache cleanup occurs.
  */
 
+export const STORAGE_WARNING_THRESHOLD = 80;
+export const STORAGE_CRITICAL_THRESHOLD = 90;
+
+export type StorageHealthLevel = 'ok' | 'warning' | 'critical';
+
+export function getStorageHealthLevel(usagePercent?: number): StorageHealthLevel {
+  if (typeof usagePercent !== 'number' || Number.isNaN(usagePercent)) return 'ok';
+  if (usagePercent >= STORAGE_CRITICAL_THRESHOLD) return 'critical';
+  if (usagePercent >= STORAGE_WARNING_THRESHOLD) return 'warning';
+  return 'ok';
+}
+
 export interface StorageStatus {
   isPersisted: boolean;
   supported: boolean;
   quotaBytes?: number;
   usageBytes?: number;
   usagePercent?: number;
+  healthLevel?: StorageHealthLevel;
   isSecureContext?: boolean;
+}
+
+export interface StorageReclaimResult {
+  deletedSnapshots: number;
+  deletedCaches: number;
+  freedBytes: number;
 }
 
 export type PersistenceResult = 
@@ -150,7 +169,55 @@ export const persistentStorage = {
       quotaBytes,
       usageBytes,
       usagePercent,
+      healthLevel: getStorageHealthLevel(usagePercent),
       isSecureContext,
+    };
+  },
+
+  /**
+   * Safely reclaim browser storage by trimming old auto-snapshots (keeping the newest 1)
+   * and clearing Cache Storage buckets without touching IndexedDB workspace data or localStorage.
+   */
+  async reclaimStorageSpace(
+    trimSnapshotsFn?: (keepCount?: number) => Promise<number>
+  ): Promise<StorageReclaimResult> {
+    let beforeBytes = 0;
+    try {
+      if (typeof navigator !== 'undefined' && navigator.storage?.estimate) {
+        beforeBytes = (await navigator.storage.estimate()).usage || 0;
+      }
+    } catch (_) {}
+
+    let deletedSnapshots = 0;
+    if (trimSnapshotsFn) {
+      try {
+        deletedSnapshots = await trimSnapshotsFn(1);
+      } catch (_) {}
+    }
+
+    let deletedCaches = 0;
+    try {
+      if (typeof window !== 'undefined' && 'caches' in window) {
+        const keys = await window.caches.keys();
+        for (const key of keys) {
+          if (await window.caches.delete(key)) {
+            deletedCaches += 1;
+          }
+        }
+      }
+    } catch (_) {}
+
+    let afterBytes = beforeBytes;
+    try {
+      if (typeof navigator !== 'undefined' && navigator.storage?.estimate) {
+        afterBytes = (await navigator.storage.estimate()).usage || 0;
+      }
+    } catch (_) {}
+
+    return {
+      deletedSnapshots,
+      deletedCaches,
+      freedBytes: Math.max(0, beforeBytes - afterBytes),
     };
   },
 
