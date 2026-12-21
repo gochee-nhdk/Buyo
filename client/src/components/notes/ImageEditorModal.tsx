@@ -3983,10 +3983,10 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                   <div className="relative" ref={fontSizePopoverRef}>
                     <div
                       className={cn(
-                        "h-8 px-1 rounded-full border flex items-center gap-0.5 transition-[background-color,border-color] duration-180 ease-spring",
+                        "h-8 px-1 rounded-full border flex items-center gap-0.5 transition-[background-color,border-color,box-shadow] duration-180 ease-spring",
                         isFontSizeOpen
-                          ? "bg-white/[0.14] border-[#0A84FF]/60"
-                          : "bg-white/[0.08] border-white/[0.08] hover:bg-white/[0.12]"
+                          ? "bg-white/[0.13] border-[#0A84FF]/65 shadow-[0_0_0_2px_rgba(10,132,255,0.18)]"
+                          : "bg-white/[0.08] border-white/[0.10] hover:bg-white/[0.11]"
                       )}
                     >
                       <button
@@ -3996,12 +3996,15 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                         }
                         aria-label="Giảm cỡ chữ"
                         title="Giảm cỡ chữ (giữ Shift để giảm 10px)"
-                        className="w-6 h-6 rounded-full flex items-center justify-center text-white/80 hover:text-white hover:bg-white/12 active:scale-90 transition-[transform,background-color,color] duration-150 ease-spring cursor-pointer select-none text-[14px] leading-none font-medium"
+                        className="w-6 h-6 rounded-full flex items-center justify-center text-white/80 hover:text-white hover:bg-white/12 active:scale-90 transition-[transform,background-color,color] duration-150 ease-spring cursor-pointer select-none text-[14px] leading-none font-medium shrink-0"
                       >
                         −
                       </button>
 
-                      <div className="flex items-center px-1">
+                      <label
+                        className="h-6 px-2 rounded-full bg-white/[0.07] hover:bg-white/[0.11] focus-within:bg-white/[0.16] focus-within:ring-1 focus-within:ring-[#0A84FF]/75 flex items-center justify-center gap-0.5 cursor-text transition-[background-color,box-shadow] duration-150 ease-spring"
+                        title="Nhập bất kỳ cỡ chữ nào (không giới hạn) hoặc dùng phím ↑/↓"
+                      >
                         <input
                           type="text"
                           inputMode="numeric"
@@ -4035,14 +4038,13 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                               handleFontSizeChange(selectedFontSize - getFontStep(selectedFontSize, e.shiftKey));
                             }
                           }}
-                          style={{ width: `${Math.max(2, fontSizeDraft.length || 2) * 8 + 4}px` }}
-                          className="bg-transparent text-right text-[12px] font-sans font-semibold text-white tabular-nums outline-none focus:text-[#64D2FF] transition-colors max-w-[54px]"
-                          title="Nhập bất kỳ cỡ chữ nào (không giới hạn) hoặc dùng phím ↑/↓"
+                          style={{ width: `${Math.min(5.5, Math.max(2, (fontSizeDraft.length || 2) + 0.35))}ch` }}
+                          className="!border-0 !p-0 !m-0 !bg-transparent !shadow-none !ring-0 !outline-none appearance-none h-5 leading-none text-right text-[12px] font-sans font-semibold text-white tabular-nums focus:text-[#64D2FF] transition-colors"
                         />
-                        <span className="text-[10.5px] font-medium text-white/55 ml-0.5 select-none pointer-events-none">
+                        <span className="text-[10px] font-medium text-white/55 select-none pointer-events-none leading-none">
                           px
                         </span>
-                      </div>
+                      </label>
 
                       <button
                         type="button"
@@ -4051,12 +4053,12 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                         }
                         aria-label="Tăng cỡ chữ"
                         title="Tăng cỡ chữ (giữ Shift để tăng 10px)"
-                        className="w-6 h-6 rounded-full flex items-center justify-center text-white/80 hover:text-white hover:bg-white/12 active:scale-90 transition-[transform,background-color,color] duration-150 ease-spring cursor-pointer select-none text-[14px] leading-none font-medium"
+                        className="w-6 h-6 rounded-full flex items-center justify-center text-white/80 hover:text-white hover:bg-white/12 active:scale-90 transition-[transform,background-color,color] duration-150 ease-spring cursor-pointer select-none text-[14px] leading-none font-medium shrink-0"
                       >
                         +
                       </button>
 
-                      <span className="w-px h-3.5 bg-white/15 mx-0.5 shrink-0" />
+                      <span className="w-px h-3.5 bg-white/14 mx-0.5 shrink-0" />
 
                       <button
                         type="button"
@@ -4070,9 +4072,9 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                         aria-label="Mở bảng chọn nhanh cỡ chữ"
                         title="Thanh trượt & cỡ chữ gợi ý"
                         className={cn(
-                          "w-6 h-6 rounded-full flex items-center justify-center transition-[transform,background-color,color] duration-150 ease-spring active:scale-90 cursor-pointer",
+                          "w-6 h-6 rounded-full flex items-center justify-center transition-[transform,background-color,color] duration-150 ease-spring active:scale-90 cursor-pointer shrink-0",
                           isFontSizeOpen
-                            ? "bg-[#0A84FF] text-white"
+                            ? "bg-[#0A84FF] text-white shadow-[0_2px_8px_rgba(10,132,255,0.45)]"
                             : "text-white/75 hover:text-white hover:bg-white/12"
                         )}
                       >
@@ -4089,22 +4091,22 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                     {fontSizePresence.shouldRender && (
                       <div
                         className={cn(
-                          "absolute bottom-full right-0 mb-2.5 w-[252px] p-3 rounded-[18px] bg-[#1c1c1e]/96 border border-white/14 shadow-[0_22px_54px_rgba(0,0,0,0.68),inset_0_0.5px_0_rgba(255,255,255,0.14)] z-50 select-none",
+                          "absolute bottom-full right-0 mb-2.5 w-[268px] p-3.5 rounded-[20px] bg-[#1c1c1e]/96 border border-white/14 shadow-[0_24px_56px_rgba(0,0,0,0.72),inset_0_0.5px_0_rgba(255,255,255,0.16)] z-50 select-none",
                           fontSizePresence.isExiting ? "apple-picker-close-up" : "apple-picker-open-up"
                         )}
                       >
-                        <div className="flex items-center justify-between mb-2.5">
-                          <span className="text-[11.5px] font-semibold text-white/90 tracking-[-0.01em]">
+                        <div className="flex items-center justify-between mb-3">
+                          <span className="text-[12px] font-semibold text-white/92 tracking-[-0.01em]">
                             Kích thước chữ
                           </span>
-                          <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-[#0A84FF]/20 text-[#64D2FF] tabular-nums">
+                          <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-[#0A84FF]/22 text-[#64D2FF] tabular-nums tracking-[-0.01em]">
                             {selectedFontSize}px{selectedFontSize > FONT_SLIDER_MAX ? ' · Tuỳ chỉnh' : ''}
                           </span>
                         </div>
 
                         {/* Smooth Apple Scrub Slider (8px – 240px, unlimited via direct input or +) */}
-                        <div className="flex items-center gap-2 mb-3">
-                          <span className="text-[10px] font-medium text-white/45 tabular-nums">8</span>
+                        <div className="flex items-center gap-2.5 px-2.5 py-2 rounded-[12px] bg-white/[0.05] border border-white/[0.07] mb-3">
+                          <span className="text-[10px] font-medium text-white/48 tabular-nums">8</span>
                           <input
                             type="range"
                             aria-label="Thanh trượt cỡ chữ nhanh"
@@ -4117,11 +4119,11 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                             }}
                             className={cn("flex-1", APPLE_SLIDER_CLASS)}
                           />
-                          <span className="text-[10px] font-medium text-white/45 tabular-nums">240+</span>
+                          <span className="text-[10px] font-medium text-white/48 tabular-nums">240+</span>
                         </div>
 
                         {/* Quick Apple Preset Grid */}
-                        <div className="grid grid-cols-5 gap-1">
+                        <div className="grid grid-cols-5 gap-1.5">
                           {FONT_SIZE_PRESETS.map((preset) => {
                             const active = selectedFontSize === preset;
                             return (
@@ -4130,10 +4132,10 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                                 type="button"
                                 onClick={() => handleFontSizeChange(preset)}
                                 className={cn(
-                                  "h-7 rounded-[9px] text-[11.5px] font-medium tabular-nums active:scale-92 transition-[transform,background-color,color] duration-150 ease-spring cursor-pointer",
+                                  "h-7 rounded-[10px] text-[11.5px] font-medium tabular-nums active:scale-92 transition-[transform,background-color,color,box-shadow] duration-150 ease-spring cursor-pointer",
                                   active
-                                    ? "bg-[#0A84FF] text-white shadow-[0_2px_8px_rgba(10,132,255,0.4)]"
-                                    : "bg-white/[0.06] text-white/80 hover:bg-white/[0.14] hover:text-white"
+                                    ? "fm-primary-pill-surface text-white font-semibold"
+                                    : "bg-white/[0.06] text-white/82 hover:bg-white/[0.14] hover:text-white"
                                 )}
                               >
                                 {preset}

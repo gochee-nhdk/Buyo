@@ -207,6 +207,82 @@ export const compressImageFile = async (
   });
 };
 
+interface CaptureControllerLike {
+  setFocusBehavior?: (behavior: 'focus-captured-surface' | 'no-focus-change') => void;
+}
+
+/**
+ * Requests a display capture stream while instructing Chromium/Edge NOT to switch OS/browser focus
+ * away from Buyo when the user selects a browser tab or application window.
+ */
+async function requestDisplayStreamKeepingFocus(): Promise<MediaStream> {
+  let controller: CaptureControllerLike | null = null;
+  if (typeof window !== 'undefined' && 'CaptureController' in window) {
+    try {
+      const Ctor = (window as unknown as { CaptureController: new () => CaptureControllerLike }).CaptureController;
+      controller = new Ctor();
+      controller.setFocusBehavior?.('no-focus-change');
+    } catch {
+      controller = null;
+    }
+  }
+
+  const displayOptions: DisplayMediaStreamOptions & {
+    controller?: CaptureControllerLike;
+    surfaceSwitching?: 'include' | 'exclude';
+    selfBrowserSurface?: 'include' | 'exclude';
+  } = {
+    video: {
+      displaySurface: 'monitor',
+    },
+    audio: false,
+    ...(controller ? { controller } : {}),
+    surfaceSwitching: 'exclude',
+    selfBrowserSurface: 'include',
+  };
+
+  let stream: MediaStream;
+  try {
+    stream = await navigator.mediaDevices.getDisplayMedia(displayOptions);
+  } catch (err: any) {
+    // Fallback for browsers rejecting experimental controller/surfaceSwitching options with TypeError
+    if (err?.name === 'TypeError' && controller) {
+      stream = await navigator.mediaDevices.getDisplayMedia({
+        video: { displaySurface: 'monitor' },
+        audio: false,
+      });
+    } else {
+      throw err;
+    }
+  }
+
+  // Re-assert no-focus-change immediately upon resolution for browser tabs / windows
+  if (controller?.setFocusBehavior) {
+    try {
+      const track = stream.getVideoTracks()[0];
+      const surface = (track?.getSettings?.() as { displaySurface?: string } | undefined)?.displaySurface;
+      if (surface === 'browser' || surface === 'window') {
+        controller.setFocusBehavior('no-focus-change');
+      }
+    } catch {
+      // Ignore InvalidStateError (e.g. monitor surface or already finalized)
+    }
+  }
+
+  return stream;
+}
+
+async function waitForVideoFrameReady(video: HTMLVideoElement): Promise<void> {
+  if (video.readyState < 2) {
+    await new Promise<void>((resolve) => {
+      const done = () => resolve();
+      video.addEventListener('loadeddata', done, { once: true });
+      setTimeout(done, 250);
+    });
+  }
+  await new Promise<void>((resolve) => requestAnimationFrame(() => setTimeout(resolve, 160)));
+}
+
 /**
  * Capture current screen / window / tab using standard Web Screen Capture API
  */
@@ -217,27 +293,18 @@ export const captureScreenViaMedia = async (): Promise<ProcessedImage | null> =>
 
   let stream: MediaStream | null = null;
   try {
-    // Prompt browser screen / window picker
-    stream = await navigator.mediaDevices.getDisplayMedia({
-      video: {
-        displaySurface: 'monitor',
-      },
-      audio: false,
-    });
+    stream = await requestDisplayStreamKeepingFocus();
 
     const track = stream.getVideoTracks()[0];
     if (!track) {
       throw new Error('Không nhận được luồng hình ảnh từ màn hình.');
     }
 
-    // Render frame to offscreen video element
     const video = document.createElement('video');
     video.srcObject = stream;
     video.muted = true;
     await video.play();
-
-    // Small delay to ensure the video frame renders
-    await new Promise((resolve) => setTimeout(resolve, 350));
+    await waitForVideoFrameReady(video);
 
     const width = video.videoWidth || 1920;
     const height = video.videoHeight || 1080;
@@ -254,13 +321,16 @@ export const captureScreenViaMedia = async (): Promise<ProcessedImage | null> =>
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(video, 0, 0, width, height);
 
-    // Stop all media tracks immediately so the recording/sharing indicator in browser closes
     track.stop();
     stream.getTracks().forEach((t) => t.stop());
     video.srcObject = null;
     stream = null;
+    try {
+      window.focus();
+    } catch {
+      // Ignore focus restriction
+    }
 
-    // Convert to FullHD+ WebP (crisp UI text without JPEG 4:2:0 blur; falls back to JPEG 96%)
     const { dataUrl, ext } = encodeCanvasHD(canvas, 0.95);
     const estimatedSize = estimateDataUrlBytes(dataUrl, width * height);
 
@@ -274,12 +344,10 @@ export const captureScreenViaMedia = async (): Promise<ProcessedImage | null> =>
       size: estimatedSize,
     };
   } catch (err: any) {
-    // If stream is open on error, ensure it stops
     if (stream) {
       stream.getTracks().forEach((t) => t.stop());
     }
 
-    // User cancelled native prompt
     if (err.name === 'NotAllowedError' || err.message?.includes('Permission denied')) {
       return null;
     }
@@ -297,12 +365,7 @@ export const captureScreenSnapshot = async (): Promise<string | null> => {
 
   let stream: MediaStream | null = null;
   try {
-    stream = await navigator.mediaDevices.getDisplayMedia({
-      video: {
-        displaySurface: 'monitor',
-      },
-      audio: false,
-    });
+    stream = await requestDisplayStreamKeepingFocus();
 
     const track = stream.getVideoTracks()[0];
     if (!track) {
@@ -313,8 +376,7 @@ export const captureScreenSnapshot = async (): Promise<string | null> => {
     video.srcObject = stream;
     video.muted = true;
     await video.play();
-
-    await new Promise((resolve) => setTimeout(resolve, 350));
+    await waitForVideoFrameReady(video);
 
     const width = video.videoWidth || 1920;
     const height = video.videoHeight || 1080;
@@ -333,6 +395,11 @@ export const captureScreenSnapshot = async (): Promise<string | null> => {
     stream.getTracks().forEach((t) => t.stop());
     video.srcObject = null;
     stream = null;
+    try {
+      window.focus();
+    } catch {
+      // Ignore focus restriction
+    }
 
     return encodeCanvasHD(canvas, 0.95).dataUrl;
   } catch (err: any) {

@@ -405,8 +405,8 @@ export const SnippingToolOverlay: React.FC<SnippingToolOverlayProps> = ({
     </div>
   );
 
-  // Place pixel badge cleanly above selection, or tucked inside top-left if near top edge
-  const badgeInsideTop = selection ? selection.y < 44 : false;
+  // Place pixel badge cleanly above selection (clearing the NW handle), or tucked inside top-left if near top edge
+  const badgeInsideTop = selection ? selection.y < 52 : false;
 
   return (
     <div
@@ -419,8 +419,7 @@ export const SnippingToolOverlay: React.FC<SnippingToolOverlayProps> = ({
       onPointerUp={finishDragSession}
       onPointerCancel={finishDragSession}
       className={cn(
-        'fixed inset-0 z-[99999] bg-[#0a0a0c] select-none overflow-hidden flex items-center justify-center touch-none',
-        isInteracting ? 'cursor-crosshair' : 'cursor-crosshair',
+        'fixed inset-0 z-[99999] bg-[#0a0a0c] select-none overflow-hidden flex items-center justify-center touch-none cursor-crosshair',
         isClosing ? 'liquid-backdrop-exit' : 'liquid-backdrop-enter'
       )}
     >
@@ -457,7 +456,7 @@ export const SnippingToolOverlay: React.FC<SnippingToolOverlayProps> = ({
           className="absolute z-20 cursor-move touch-none"
         >
           {/* Crisp Apple Selection Border */}
-          <div className="absolute inset-0 border-[1.5px] border-[#0A84FF] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.65)] pointer-events-none" />
+          <div className="absolute inset-0 border-[1.5px] border-[#0A84FF] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.68)] pointer-events-none" />
 
           {/* Subtle Rule-of-Thirds Grid (fades in smoothly while dragging/resizing like macOS/iOS Photos) */}
           <div
@@ -472,13 +471,13 @@ export const SnippingToolOverlay: React.FC<SnippingToolOverlayProps> = ({
             <div className="absolute inset-x-0 top-2/3 h-px bg-white/35" />
           </div>
 
-          {/* True Natural Pixel Dimension Pill */}
+          {/* True Natural Pixel Dimension Pill (clear of NW handle) */}
           {naturalDims && (
             <div
               onPointerDown={stopControlPointerDown}
               className={cn(
-                'absolute left-0 px-2 py-0.5 rounded-[7px] bg-[#1c1c1e]/92 border border-white/14 text-white text-[11px] font-medium tabular-nums tracking-tight whitespace-nowrap pointer-events-none shadow-[0_4px_14px_rgba(0,0,0,0.4)] transition-transform duration-150 ease-spring',
-                badgeInsideTop ? 'top-2 left-2' : '-top-7 left-0'
+                'absolute px-2.5 py-0.5 rounded-full bg-[#1c1c1e]/94 border border-white/14 text-white text-[11px] font-medium tabular-nums tracking-[-0.01em] whitespace-nowrap pointer-events-none shadow-[0_6px_18px_rgba(0,0,0,0.45),inset_0_0.5px_0_rgba(255,255,255,0.14)] transition-[top,opacity,transform] duration-150 ease-spring',
+                badgeInsideTop ? 'top-3 left-3' : '-top-8 left-3'
               )}
             >
               {naturalDims.w} × {naturalDims.h} px
@@ -507,73 +506,77 @@ export const SnippingToolOverlay: React.FC<SnippingToolOverlayProps> = ({
         </div>
       )}
 
-      {/* Apple macOS-Style Floating Bottom Control HUD (Zero Collision with Top-Edge Selections) */}
-      <div
-        onPointerDown={stopControlPointerDown}
-        onClick={(e) => e.stopPropagation()}
-        className={cn(
-          'fixed bottom-6 left-1/2 -translate-x-1/2 z-[100001] flex items-center gap-1.5 p-1.5 rounded-full bg-[#1c1c1e]/95 border border-white/14 shadow-[0_20px_50px_rgba(0,0,0,0.6),inset_0_0.5px_0_rgba(255,255,255,0.14)] text-white',
-          isClosing ? 'apple-modal-exit' : 'apple-modal-enter'
-        )}
-      >
-        {!hasValidSelection ? (
-          <div className="flex items-center gap-1.5 pl-2.5 pr-1">
-            <SFCrop size={13.5} className="text-[#0A84FF] shrink-0" />
-            <span className="text-[12.5px] font-medium text-white/90 whitespace-nowrap">
-              Kéo chọn vùng ảnh
-            </span>
-          </div>
-        ) : (
+      {/* Apple macOS-Style Floating Bottom Control HUD (Dedicated centering wrapper so spring transform never shifts horizontal alignment) */}
+      <div className="fixed bottom-6 inset-x-0 z-[100001] flex justify-center px-4 pointer-events-none">
+        <div
+          onPointerDown={stopControlPointerDown}
+          onClick={(e) => e.stopPropagation()}
+          className={cn(
+            'pointer-events-auto flex items-center gap-1 p-1.5 rounded-full bg-[#1c1c1e]/96 border border-white/14 shadow-[0_22px_54px_rgba(0,0,0,0.64),inset_0_0.5px_0_rgba(255,255,255,0.16)] text-white',
+            isClosing ? 'apple-modal-exit' : 'apple-modal-enter'
+          )}
+        >
+          {!hasValidSelection ? (
+            <div className="flex items-center gap-2 pl-3 pr-2 h-8">
+              <SFCrop size={13.5} className="text-[#0A84FF] shrink-0" />
+              <span className="text-[12.5px] font-medium text-white/92 tracking-[-0.01em] whitespace-nowrap">
+                Kéo chọn vùng ảnh
+              </span>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onPointerDown={stopControlPointerDown}
+              onClick={() => confirmCrop()}
+              disabled={isCapturing}
+              className="h-8 px-3.5 rounded-full fm-primary-pill-surface text-[12.5px] font-semibold tracking-[-0.01em] flex items-center gap-1.5 active:scale-95 transition-[transform,opacity] duration-150 ease-spring cursor-pointer disabled:opacity-60 whitespace-nowrap"
+              title="Xác nhận cắt vùng đã chọn (Enter)"
+            >
+              <SFCheckmark size={12.5} />
+              <span>Cắt ảnh</span>
+            </button>
+          )}
+
+          <span className="w-px h-4 bg-white/14 mx-0.5 shrink-0" />
+
+          {hasValidSelection && (
+            <button
+              type="button"
+              onPointerDown={stopControlPointerDown}
+              onClick={() => setSelection(null)}
+              className="h-8 px-3 rounded-full text-[12px] font-medium text-white/82 hover:text-white hover:bg-white/10 active:scale-95 transition-[transform,background-color,color] duration-150 ease-spring flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+              title="Vẽ lại vùng chọn"
+            >
+              <SFArrowCounterclockwise size={12.5} />
+              <span className="hidden sm:inline">Vẽ lại</span>
+            </button>
+          )}
+
           <button
             type="button"
             onPointerDown={stopControlPointerDown}
-            onClick={() => confirmCrop()}
+            onClick={handleCaptureFullScreen}
             disabled={isCapturing}
-            className="h-8 px-3.5 rounded-full fm-primary-pill-surface text-[12.5px] font-semibold flex items-center gap-1.5 active:scale-95 transition-[transform,opacity] duration-150 ease-spring cursor-pointer disabled:opacity-60"
-            title="Xác nhận cắt vùng đã chọn (Enter)"
+            className="h-8 px-3 rounded-full text-[12px] font-medium text-[#64D2FF] hover:text-white hover:bg-[#0A84FF]/22 active:scale-95 transition-[transform,background-color,color] duration-150 ease-spring flex items-center gap-1.5 cursor-pointer disabled:opacity-60 whitespace-nowrap"
+            title="Chụp toàn bộ ảnh"
           >
-            <SFCheckmark size={12.5} />
-            <span>Cắt ảnh</span>
+            <SFViewfinder size={13} />
+            <span className="hidden sm:inline">Toàn ảnh</span>
           </button>
-        )}
 
-        <span className="w-px h-4 bg-white/14 mx-0.5 shrink-0" />
+          <span className="w-px h-4 bg-white/14 mx-0.5 shrink-0" />
 
-        {hasValidSelection && (
           <button
             type="button"
             onPointerDown={stopControlPointerDown}
-            onClick={() => setSelection(null)}
-            className="h-8 px-2.5 rounded-full text-[12px] font-medium text-white/80 hover:text-white hover:bg-white/10 active:scale-95 transition-[transform,background-color,color] duration-150 ease-spring flex items-center gap-1.5 cursor-pointer"
-            title="Vẽ lại vùng chọn"
+            onClick={() => handleCloseAnimated()}
+            className="w-8 h-8 rounded-full flex items-center justify-center text-white/75 hover:text-white hover:bg-white/12 active:scale-90 transition-[transform,background-color,color] duration-150 ease-spring cursor-pointer shrink-0"
+            title="Hủy (Esc)"
+            aria-label="Hủy chụp vùng ảnh"
           >
-            <SFArrowCounterclockwise size={12.5} />
-            <span className="hidden sm:inline">Vẽ lại</span>
+            <SFXmark size={12.5} />
           </button>
-        )}
-
-        <button
-          type="button"
-          onPointerDown={stopControlPointerDown}
-          onClick={handleCaptureFullScreen}
-          disabled={isCapturing}
-          className="h-8 px-2.5 rounded-full text-[12px] font-medium text-[#64D2FF] hover:text-white hover:bg-[#0A84FF]/22 active:scale-95 transition-[transform,background-color,color] duration-150 ease-spring flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
-          title="Chụp toàn bộ ảnh"
-        >
-          <SFViewfinder size={13} />
-          <span className="hidden sm:inline">Toàn ảnh</span>
-        </button>
-
-        <button
-          type="button"
-          onPointerDown={stopControlPointerDown}
-          onClick={() => handleCloseAnimated()}
-          className="w-8 h-8 rounded-full flex items-center justify-center text-white/75 hover:text-white hover:bg-white/12 active:scale-90 transition-[transform,background-color,color] duration-150 ease-spring cursor-pointer"
-          title="Hủy (Esc)"
-          aria-label="Hủy chụp vùng ảnh"
-        >
-          <SFXmark size={12.5} />
-        </button>
+        </div>
       </div>
     </div>
   );
