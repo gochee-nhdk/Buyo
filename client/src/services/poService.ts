@@ -81,6 +81,29 @@ const STATUS_PRIORITY: Record<string, number> = {
   cancelled: 5,
 };
 
+/**
+ * Deduplicates branchCode when branchAddress already begins with it
+ * (e.g. "DC02" + "DC02, 552 Quốc Lộ 13..." -> "DC02, 552 Quốc Lộ 13...").
+ */
+export function formatBranchDisplay(branchCode?: string, branchAddress?: string): string {
+  const code = (branchCode || '').trim();
+  const addr = (branchAddress || '').trim();
+  if (!code) return addr;
+  if (!addr) return code;
+  const codeLower = code.toLowerCase();
+  const addrLower = addr.toLowerCase();
+  if (
+    addrLower === codeLower ||
+    addrLower.startsWith(`${codeLower},`) ||
+    addrLower.startsWith(`${codeLower} `) ||
+    addrLower.startsWith(`${codeLower}-`) ||
+    addrLower.startsWith(`${codeLower}·`)
+  ) {
+    return addr;
+  }
+  return `${code} · ${addr}`;
+}
+
 export function sortPurchaseOrders(
   orders: PurchaseOrderRecord[],
   todayISO: string = getVietnamTodayISO()
@@ -310,6 +333,15 @@ class POService {
 
     const CONCURRENCY = 4;
     let cursor = 0;
+    // Serialize only the fast dedupe+IndexedDB commit step so parallel workers
+    // never race when two files in the same batch share a hash or PO number.
+    let commitChain: Promise<void> = Promise.resolve();
+
+    const enqueueCommit = (task: () => Promise<void>): Promise<void> => {
+      const next = commitChain.then(task, task);
+      commitChain = next.catch(() => {});
+      return next;
+    };
 
     const worker = async () => {
       while (cursor < queue.length) {
@@ -324,74 +356,79 @@ class POService {
             callbacks?.onItemUpdate?.({ ...uploadItem });
           });
 
-          const hash = parsed.record.sourceHash;
-          const poKey = (parsed.record.poNumber || '').trim().toUpperCase();
+          await enqueueCommit(async () => {
+            const hash = parsed.record.sourceHash;
+            const poKey = (parsed.record.poNumber || '').trim().toUpperCase();
 
-          // Exact byte-identical file already imported -> skip cleanly
-          const exactDup = byHash.get(hash);
-          if (exactDup) {
-            duplicates++;
-            uploadItem.status = 'duplicate';
-            uploadItem.poNumber = exactDup.poNumber;
-            uploadItem.vendorName = exactDup.vendorName;
-            uploadItem.elapsedMs = parsed.elapsedMs;
-            uploadItem.method = parsed.record.extractionMethod;
-            callbacks?.onItemUpdate?.({ ...uploadItem });
-            continue;
-          }
+            // Exact byte-identical file already imported -> skip cleanly
+            const exactDup = byHash.get(hash);
+            if (exactDup) {
+              duplicates++;
+              uploadItem.status = 'duplicate';
+              uploadItem.poNumber = exactDup.poNumber;
+              uploadItem.vendorName = exactDup.vendorName;
+              uploadItem.elapsedMs = parsed.elapsedMs;
+              uploadItem.method = parsed.record.extractionMethod;
+              callbacks?.onItemUpdate?.({ ...uploadItem });
+              return;
+            }
 
-          const now = new Date().toISOString();
-          const samePo = poKey ? byPoNumber.get(poKey) : undefined;
+            const now = new Date().toISOString();
+            const samePo = poKey ? byPoNumber.get(poKey) : undefined;
 
-          if (samePo) {
-            // Re-uploaded revised PO with same PO number -> preserve tracking status if already received
-            const fileRefId =
-              (await this.saveOriginalFile(samePo.id, file, hash)) ?? samePo.fileRefId;
-            const nextRecord: PurchaseOrderRecord = {
-              ...samePo,
-              ...parsed.record,
-              id: samePo.id,
-              status: samePo.status === 'received' || samePo.status === 'cancelled' ? samePo.status : parsed.record.status,
-              receivedAt: samePo.receivedAt ?? null,
-              trackingNote: samePo.trackingNote,
-              remindedAt: samePo.deliveryDate !== parsed.record.deliveryDate ? {} : samePo.remindedAt,
-              fileRefId,
-              createdAt: samePo.createdAt,
-              updatedAt: now,
-            };
-            await idbPut<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS, nextRecord);
-            byHash.set(hash, nextRecord);
-            byPoNumber.set(poKey, nextRecord);
-            updated++;
-            uploadItem.status = 'done';
-            uploadItem.poNumber = nextRecord.poNumber;
-            uploadItem.vendorName = nextRecord.vendorName;
-            uploadItem.elapsedMs = parsed.elapsedMs;
-            uploadItem.method = nextRecord.extractionMethod;
-            callbacks?.onItemUpdate?.({ ...uploadItem });
-            callbacks?.onPOReady?.(nextRecord, 'updated');
-          } else {
-            const newId = generatePOId('po');
-            const fileRefId = await this.saveOriginalFile(newId, file, hash);
-            const newRecord: PurchaseOrderRecord = {
-              ...parsed.record,
-              id: newId,
-              fileRefId,
-              createdAt: now,
-              updatedAt: now,
-            };
-            await idbPut<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS, newRecord);
-            byHash.set(hash, newRecord);
-            if (poKey) byPoNumber.set(poKey, newRecord);
-            created++;
-            uploadItem.status = 'done';
-            uploadItem.poNumber = newRecord.poNumber;
-            uploadItem.vendorName = newRecord.vendorName;
-            uploadItem.elapsedMs = parsed.elapsedMs;
-            uploadItem.method = newRecord.extractionMethod;
-            callbacks?.onItemUpdate?.({ ...uploadItem });
-            callbacks?.onPOReady?.(newRecord, 'created');
-          }
+            if (samePo) {
+              // Re-uploaded revised PO with same PO number -> preserve tracking status if already received
+              const fileRefId =
+                (await this.saveOriginalFile(samePo.id, file, hash)) ?? samePo.fileRefId;
+              const nextRecord: PurchaseOrderRecord = {
+                ...samePo,
+                ...parsed.record,
+                id: samePo.id,
+                status:
+                  samePo.status === 'received' || samePo.status === 'cancelled'
+                    ? samePo.status
+                    : parsed.record.status,
+                receivedAt: samePo.receivedAt ?? null,
+                trackingNote: samePo.trackingNote,
+                remindedAt: samePo.deliveryDate !== parsed.record.deliveryDate ? {} : samePo.remindedAt,
+                fileRefId,
+                createdAt: samePo.createdAt,
+                updatedAt: now,
+              };
+              await idbPut<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS, nextRecord);
+              byHash.set(hash, nextRecord);
+              byPoNumber.set(poKey, nextRecord);
+              updated++;
+              uploadItem.status = 'done';
+              uploadItem.poNumber = nextRecord.poNumber;
+              uploadItem.vendorName = nextRecord.vendorName;
+              uploadItem.elapsedMs = parsed.elapsedMs;
+              uploadItem.method = nextRecord.extractionMethod;
+              callbacks?.onItemUpdate?.({ ...uploadItem });
+              callbacks?.onPOReady?.(nextRecord, 'updated');
+            } else {
+              const newId = generatePOId('po');
+              const fileRefId = await this.saveOriginalFile(newId, file, hash);
+              const newRecord: PurchaseOrderRecord = {
+                ...parsed.record,
+                id: newId,
+                fileRefId,
+                createdAt: now,
+                updatedAt: now,
+              };
+              await idbPut<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS, newRecord);
+              byHash.set(hash, newRecord);
+              if (poKey) byPoNumber.set(poKey, newRecord);
+              created++;
+              uploadItem.status = 'done';
+              uploadItem.poNumber = newRecord.poNumber;
+              uploadItem.vendorName = newRecord.vendorName;
+              uploadItem.elapsedMs = parsed.elapsedMs;
+              uploadItem.method = newRecord.extractionMethod;
+              callbacks?.onItemUpdate?.({ ...uploadItem });
+              callbacks?.onPOReady?.(newRecord, 'created');
+            }
+          });
         } catch (err: any) {
           errors++;
           uploadItem.status = 'error';

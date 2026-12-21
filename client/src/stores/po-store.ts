@@ -121,6 +121,13 @@ export const usePOStore = create<POStoreState>((set, get) => ({
           });
         },
       });
+      // Authoritative sync with IndexedDB after batch finishes
+      try {
+        const synced = await poService.getAllPOs();
+        set({ orders: synced, urgentCount: countUrgent(synced), initialized: true });
+      } catch {
+        // Keep streamed state if read-back fails
+      }
       return summary;
     } finally {
       set({ isUploading: false });
@@ -175,19 +182,34 @@ export const usePOStore = create<POStoreState>((set, get) => ({
   },
 
   deleteOrder: async (id) => {
+    const target = get().orders.find((o) => o.id === id);
     await poService.deletePO(id);
     set((state) => {
       const next = state.orders.filter((o) => o.id !== id);
-      return { orders: next, urgentCount: countUrgent(next) };
+      const deletedPoKey = target?.poNumber?.trim().toUpperCase();
+      const nextQueue = deletedPoKey
+        ? state.uploadQueue.filter((q) => (q.poNumber || '').trim().toUpperCase() !== deletedPoKey)
+        : state.uploadQueue;
+      return { orders: next, urgentCount: countUrgent(next), uploadQueue: nextQueue };
     });
   },
 
   deleteBatchOrders: async (ids) => {
-    await poService.deleteBatchPOs(ids);
     const idSet = new Set(ids);
+    const deletedPoKeys = new Set(
+      get()
+        .orders.filter((o) => idSet.has(o.id))
+        .map((o) => (o.poNumber || '').trim().toUpperCase())
+        .filter(Boolean)
+    );
+    await poService.deleteBatchPOs(ids);
     set((state) => {
       const next = state.orders.filter((o) => !idSet.has(o.id));
-      return { orders: next, urgentCount: countUrgent(next) };
+      const nextQueue =
+        deletedPoKeys.size > 0
+          ? state.uploadQueue.filter((q) => !deletedPoKeys.has((q.poNumber || '').trim().toUpperCase()))
+          : state.uploadQueue;
+      return { orders: next, urgentCount: countUrgent(next), uploadQueue: nextQueue };
     });
   },
 

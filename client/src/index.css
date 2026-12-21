@@ -1522,6 +1522,37 @@
   backface-visibility: hidden;
 }
 
+/* Native Apple Right-Docked Sheet / Inspector Drawer Slide Motion (120 FPS Spring Physics) */
+@keyframes appleRightDrawerSlideIn {
+  0% {
+    transform: translate3d(100%, 0, 0);
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes appleRightDrawerSlideOut {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(100%, 0, 0);
+  }
+}
+
+.apple-right-drawer-enter {
+  animation: appleRightDrawerSlideIn var(--motion-duration-drawer) var(--motion-ease-spring) forwards;
+  transform: translateZ(0);
+  backface-visibility: hidden;
+}
+
+.apple-right-drawer-exit {
+  animation: appleRightDrawerSlideOut var(--motion-duration-exit) var(--motion-ease-exit) forwards;
+  transform: translateZ(0);
+  backface-visibility: hidden;
+}
+
 /* Apple Quick Look / Photos Image Lightbox & Editor Spring Physics (120 FPS, GPU-accelerated) */
 @keyframes appleLightboxStageEnter {
   0% {

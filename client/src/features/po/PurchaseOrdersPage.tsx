@@ -24,6 +24,7 @@ import { poService } from '@/services/poService';
 import { usePOStore } from '@/stores/po-store';
 import { PODetailDrawer } from './PODetailDrawer';
 import { POReminderSettingsModal } from './POReminderSettingsModal';
+import { QuickCopyChip } from './QuickCopyChip';
 
 type POFilterTab = 'all' | 'due_today' | 'overdue' | 'upcoming' | 'needs_review' | 'received';
 
@@ -88,6 +89,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
   const [isDragOver, setIsDragOver] = useState(false);
   const [selectedPoId, setSelectedPoId] = useState<string | null>(null);
   const [checkedIds, setCheckedIds] = useState<Set<string>>(new Set());
+  const [isBatchDeleting, setIsBatchDeleting] = useState(false);
   const [reminderModalOpen, setReminderModalOpen] = useState(false);
   const [quickBusyId, setQuickBusyId] = useState<string | null>(null);
 
@@ -251,8 +253,16 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
     });
   };
 
+  const visibleCheckedIds = useMemo(
+    () => filteredOrders.filter((o) => checkedIds.has(o.id)).map((o) => o.id),
+    [filteredOrders, checkedIds]
+  );
+
+  const allVisibleChecked =
+    filteredOrders.length > 0 && visibleCheckedIds.length === filteredOrders.length;
+
   const handleToggleCheckAll = () => {
-    if (checkedIds.size === filteredOrders.length && filteredOrders.length > 0) {
+    if (allVisibleChecked) {
       setCheckedIds(new Set());
     } else {
       setCheckedIds(new Set(filteredOrders.map((o) => o.id)));
@@ -260,11 +270,17 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
   };
 
   const handleBatchDelete = async () => {
-    if (checkedIds.size === 0) return;
-    const ids = Array.from(checkedIds);
-    await deleteBatchOrders(ids);
-    setCheckedIds(new Set());
-    toast.success(`Đã xoá ${ids.length} đơn PO`);
+    if (visibleCheckedIds.length === 0 || isBatchDeleting) return;
+    setIsBatchDeleting(true);
+    try {
+      await deleteBatchOrders(visibleCheckedIds);
+      setCheckedIds(new Set());
+      toast.success(`Đã xoá ${visibleCheckedIds.length} đơn PO`);
+    } catch {
+      toast.error('Không thể xoá các đơn PO đã chọn');
+    } finally {
+      setIsBatchDeleting(false);
+    }
   };
 
   const handleExportExcel = () => {
@@ -292,10 +308,10 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
           type="button"
           onClick={() => setActiveTab((prev) => (prev === 'due_today' ? 'all' : 'due_today'))}
           className={cn(
-            'text-left p-4 rounded-2xl bg-white dark:bg-[#1c1c1e] border transition-[border-color,transform] duration-micro ease-spring active:scale-[0.985] cursor-pointer',
+            'text-left p-4 rounded-[20px] bg-white dark:bg-[#141418]/95 border shadow-[0_4px_16px_rgba(0,0,0,0.03)] dark:shadow-[0_4px_16px_rgba(0,0,0,0.28)] transition-[border-color,box-shadow,transform] duration-micro ease-spring hover:-translate-y-[1px] hover:shadow-[0_8px_24px_rgba(0,0,0,0.06)] active:scale-[0.985] cursor-pointer',
             activeTab === 'due_today'
               ? 'border-amber-500 ring-1 ring-amber-500/30'
-              : 'border-black/[0.06] dark:border-white/[0.08] hover:border-amber-500/40'
+              : 'border-white/70 dark:border-white/10 hover:border-amber-500/40'
           )}
         >
           <div className="flex items-center justify-between">
@@ -315,10 +331,10 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
           type="button"
           onClick={() => setActiveTab((prev) => (prev === 'overdue' ? 'all' : 'overdue'))}
           className={cn(
-            'text-left p-4 rounded-2xl bg-white dark:bg-[#1c1c1e] border transition-[border-color,transform] duration-micro ease-spring active:scale-[0.985] cursor-pointer',
+            'text-left p-4 rounded-[20px] bg-white dark:bg-[#141418]/95 border shadow-[0_4px_16px_rgba(0,0,0,0.03)] dark:shadow-[0_4px_16px_rgba(0,0,0,0.28)] transition-[border-color,box-shadow,transform] duration-micro ease-spring hover:-translate-y-[1px] hover:shadow-[0_8px_24px_rgba(0,0,0,0.06)] active:scale-[0.985] cursor-pointer',
             activeTab === 'overdue'
               ? 'border-rose-500 ring-1 ring-rose-500/30'
-              : 'border-black/[0.06] dark:border-white/[0.08] hover:border-rose-500/40'
+              : 'border-white/70 dark:border-white/10 hover:border-rose-500/40'
           )}
         >
           <div className="flex items-center justify-between">
@@ -338,10 +354,10 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
           type="button"
           onClick={() => setActiveTab((prev) => (prev === 'upcoming' ? 'all' : 'upcoming'))}
           className={cn(
-            'text-left p-4 rounded-2xl bg-white dark:bg-[#1c1c1e] border transition-[border-color,transform] duration-micro ease-spring active:scale-[0.985] cursor-pointer',
+            'text-left p-4 rounded-[20px] bg-white dark:bg-[#141418]/95 border shadow-[0_4px_16px_rgba(0,0,0,0.03)] dark:shadow-[0_4px_16px_rgba(0,0,0,0.28)] transition-[border-color,box-shadow,transform] duration-micro ease-spring hover:-translate-y-[1px] hover:shadow-[0_8px_24px_rgba(0,0,0,0.06)] active:scale-[0.985] cursor-pointer',
             activeTab === 'upcoming'
               ? 'border-[#0071e3] ring-1 ring-[#0071e3]/30'
-              : 'border-black/[0.06] dark:border-white/[0.08] hover:border-[#0071e3]/40'
+              : 'border-white/70 dark:border-white/10 hover:border-[#0071e3]/40'
           )}
         >
           <div className="flex items-center justify-between">
@@ -357,7 +373,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
           </div>
         </button>
 
-        <div className="p-4 rounded-2xl bg-white dark:bg-[#1c1c1e] border border-black/[0.06] dark:border-white/[0.08]">
+        <div className="p-4 rounded-[20px] bg-white dark:bg-[#141418]/95 border border-white/70 dark:border-white/10 shadow-[0_4px_16px_rgba(0,0,0,0.03)] dark:shadow-[0_4px_16px_rgba(0,0,0,0.28)]">
           <div className="flex items-center justify-between">
             <span className="text-[12.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
               Giá trị đang chờ giao
@@ -590,14 +606,15 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
             )}
           </div>
 
-          {checkedIds.size > 0 && (
+          {visibleCheckedIds.length > 0 && (
             <button
               type="button"
+              disabled={isBatchDeleting}
               onClick={handleBatchDelete}
-              className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full bg-rose-600 hover:bg-rose-700 text-white text-[12.5px] font-semibold transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full bg-rose-600 hover:bg-rose-700 text-white text-[12.5px] font-semibold transition-[background-color,transform] duration-micro ease-spring active:scale-[0.97] disabled:opacity-60 cursor-pointer"
             >
               <SFTrash size={13} />
-              Xoá ({checkedIds.size})
+              Xoá ({visibleCheckedIds.length})
             </button>
           )}
 
@@ -621,8 +638,8 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
         </div>
       </div>
 
-      {/* Main PO Table / Empty State */}
-      <div className="rounded-2xl bg-white dark:bg-[#1c1c1e] border border-black/[0.06] dark:border-white/[0.08] overflow-hidden shadow-2xs">
+      {/* Main PO Table / Empty State — aligned 1:1 with Buyo WorkspaceTables Apple HIG surface */}
+      <div className="rounded-[22px] border border-white/70 dark:border-white/10 bg-white dark:bg-[#141418]/95 overflow-hidden shadow-[0_8px_28px_rgba(0,0,0,0.04)] dark:shadow-[0_8px_28px_rgba(0,0,0,0.4)]">
         {loading && !initialized ? (
           <div className="p-10 text-center text-[13.5px] text-[#6e6e73] dark:text-[#a1a1a6]">
             Đang tải danh sách đơn mua hàng...
@@ -646,54 +663,58 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
         ) : (
           <>
             {/* Desktop Table */}
-            <div className="hidden md:block overflow-x-auto">
-              <table className="w-full text-left border-collapse text-[13px]">
-                <thead>
-                  <tr className="bg-[#f8f9fc] dark:bg-[#252528] border-b border-black/[0.06] dark:border-white/10">
-                    <th className="py-3 pl-4 pr-2 w-9">
+            <div className="hidden md:block overflow-x-auto scrollbar-thin">
+              <table className="w-full text-left border-collapse text-[13px] text-[#1d1d1f] dark:text-[#f5f5f7]">
+                <thead className="bg-[#f8f8fa] dark:bg-[#19191f] border-b border-black/[0.06] dark:border-white/[0.08] text-[11.5px] font-semibold tracking-[0.01em] text-[#6e6e73] dark:text-[#98989d] select-none">
+                  <tr>
+                    <th className="w-10 px-2 py-3 text-center">
                       <input
                         type="checkbox"
-                        checked={filteredOrders.length > 0 && checkedIds.size === filteredOrders.length}
+                        checked={allVisibleChecked}
                         onChange={handleToggleCheckAll}
                         aria-label="Chọn tất cả đơn PO"
-                        className="w-4 h-4 rounded accent-[#0071e3] cursor-pointer"
+                        className="w-4 h-4 rounded text-[#0066cc] dark:text-[#2997ff] accent-[#0071e3] border-black/20 dark:border-white/20 focus:ring-0 focus:ring-offset-0 cursor-pointer active:scale-90 transition-transform duration-100 align-middle"
                       />
                     </th>
-                    <th className="py-3 px-3 font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">Số PO</th>
-                    <th className="py-3 px-3 font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">Nhà cung cấp</th>
-                    <th className="py-3 px-3 font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">Ngày giao</th>
-                    <th className="py-3 px-3 font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">Mặt hàng</th>
-                    <th className="py-3 px-3 font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] text-right">Tổng tiền hàng</th>
-                    <th className="py-3 px-3 font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">Trạng thái</th>
-                    <th className="py-3 pl-3 pr-4 font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] text-right">Thao tác</th>
+                    <th className="py-3 px-3.5 whitespace-nowrap">Số PO</th>
+                    <th className="py-3 px-3.5 whitespace-nowrap">Nhà Cung Cấp</th>
+                    <th className="py-3 px-3.5 whitespace-nowrap">Ngày Giao</th>
+                    <th className="py-3 px-3.5 whitespace-nowrap">Mặt Hàng & Mã Hàng</th>
+                    <th className="py-3 px-3.5 whitespace-nowrap text-right">Tổng Tiền Hàng</th>
+                    <th className="py-3 px-3.5 whitespace-nowrap">Trạng Thái</th>
+                    <th className="py-3 px-4 whitespace-nowrap text-right border-l border-black/[0.06] dark:border-white/[0.08]">Thao Tác</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-black/[0.05] dark:divide-white/[0.06]">
+                <tbody className="divide-y divide-black/[0.045] dark:divide-white/[0.055]">
                   {filteredOrders.map((po) => {
                     const st = computePOStatus(po, todayISO);
                     const badge = STATUS_BADGE[st];
                     const totalQty = po.items.reduce((sum, it) => sum + (it.qtyOrdered || 0), 0);
                     const isPending = po.status === 'scheduled' || po.status === 'partially_received';
+                    const firstItemCode = po.items[0]?.internalCode?.trim() || '';
                     return (
                       <tr
                         key={po.id}
                         onClick={() => setSelectedPoId(po.id)}
-                        className="hover:bg-black/[0.02] dark:hover:bg-white/[0.03] transition-colors cursor-pointer"
+                        className="hover:bg-[#f5f7fa]/85 dark:hover:bg-white/[0.03] transition-colors duration-micro cursor-pointer"
                       >
-                        <td className="py-3 pl-4 pr-2" onClick={(e) => handleToggleCheck(e, po.id)}>
+                        <td className="w-10 px-2 py-3 text-center" onClick={(e) => handleToggleCheck(e, po.id)}>
                           <input
                             type="checkbox"
                             checked={checkedIds.has(po.id)}
                             onChange={() => {}}
                             aria-label={`Chọn đơn ${po.poNumber}`}
-                            className="w-4 h-4 rounded accent-[#0071e3] cursor-pointer"
+                            className="w-4 h-4 rounded text-[#0066cc] dark:text-[#2997ff] accent-[#0071e3] border-black/20 dark:border-white/20 focus:ring-0 focus:ring-offset-0 cursor-pointer active:scale-90 transition-transform duration-100 align-middle"
                           />
                         </td>
-                        <td className="py-3 px-3 align-middle">
+                        <td className="py-3 px-3.5 align-middle">
                           <div className="flex items-center gap-1.5">
-                            <span className="font-mono font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
-                              {po.poNumber}
-                            </span>
+                            <QuickCopyChip
+                              value={po.poNumber}
+                              label="số PO"
+                              size="sm"
+                              stopPropagation
+                            />
                             {po.needsReview && (
                               <span title="Cần kiểm tra đối soát toán học">
                                 <SFExclamationmarkTriangleFill
@@ -704,12 +725,12 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
                             )}
                           </div>
                           {po.note && (
-                            <div className="text-[11.5px] text-[#6e6e73] dark:text-[#a1a1a6] truncate max-w-[140px]">
+                            <div className="mt-0.5 pl-0.5 text-[11.5px] text-[#6e6e73] dark:text-[#a1a1a6] truncate max-w-[155px]">
                               {po.note}
                             </div>
                           )}
                         </td>
-                        <td className="py-3 px-3 align-middle max-w-[260px]">
+                        <td className="py-3 px-3.5 align-middle max-w-[260px]">
                           <div className="font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] truncate">
                             {po.vendorName || 'Chưa rõ NCC'}
                           </div>
@@ -717,7 +738,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
                             {po.vendorCode || '—'}
                           </div>
                         </td>
-                        <td className="py-3 px-3 align-middle whitespace-nowrap">
+                        <td className="py-3 px-3.5 align-middle whitespace-nowrap">
                           <div
                             className={cn(
                               'font-semibold tabular-nums',
@@ -730,27 +751,37 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
                           >
                             {formatISODateVi(po.deliveryDate)}
                           </div>
-                          <div className="text-[11px] text-[#6e6e73] dark:text-[#a1a1a6]">
+                          <div className="text-[11px] text-[#6e6e73] dark:text-[#a1a1a6] tabular-nums">
                             Đặt: {formatISODateVi(po.documentDate)}
                           </div>
                         </td>
-                        <td className="py-3 px-3 align-middle max-w-[220px]">
+                        <td className="py-3 px-3.5 align-middle max-w-[250px]">
                           <div className="text-[#1d1d1f] dark:text-[#f5f5f7] truncate font-medium">
                             {po.items[0]?.itemName || '—'}
                           </div>
-                          <div className="text-[11.5px] text-[#6e6e73] dark:text-[#a1a1a6] tabular-nums">
-                            {po.items.length} SKU · SL {totalQty.toLocaleString('vi-VN')}
+                          <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11.5px] text-[#6e6e73] dark:text-[#a1a1a6] tabular-nums">
+                            {firstItemCode && (
+                              <QuickCopyChip
+                                value={firstItemCode}
+                                label="mã hàng"
+                                size="xs"
+                                stopPropagation
+                              />
+                            )}
+                            <span>
+                              {po.items.length} SKU · SL {totalQty.toLocaleString('vi-VN')}
+                            </span>
                           </div>
                         </td>
-                        <td className="py-3 px-3 align-middle text-right font-semibold tabular-nums text-[#1d1d1f] dark:text-[#f5f5f7] whitespace-nowrap">
+                        <td className="py-3 px-3.5 align-middle text-right font-semibold tabular-nums text-[#1d1d1f] dark:text-[#f5f5f7] whitespace-nowrap">
                           {formatVND(po.grandTotal)}
                         </td>
-                        <td className="py-3 px-3 align-middle whitespace-nowrap">
+                        <td className="py-3 px-3.5 align-middle whitespace-nowrap">
                           <span className={cn('px-2.5 py-0.5 rounded-full text-[11.5px] font-semibold', badge.className)}>
                             {badge.label}
                           </span>
                         </td>
-                        <td className="py-3 pl-3 pr-4 align-middle text-right whitespace-nowrap">
+                        <td className="py-3 px-4 align-middle text-right whitespace-nowrap border-l border-black/[0.045] dark:border-white/[0.055]">
                           {isPending ? (
                             <button
                               type="button"
@@ -762,7 +793,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
                               Đã về đủ
                             </button>
                           ) : (
-                            <span className="text-[12px] font-medium text-[#0071e3] dark:text-[#4da6ff]">
+                            <span className="text-[12px] font-semibold text-[#0071e3] dark:text-[#4da6ff]">
                               Chi tiết
                             </span>
                           )}
@@ -780,6 +811,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
                 const st = computePOStatus(po, todayISO);
                 const badge = STATUS_BADGE[st];
                 const isPending = po.status === 'scheduled' || po.status === 'partially_received';
+                const firstItemCode = po.items[0]?.internalCode?.trim() || '';
                 return (
                   <div
                     key={po.id}
@@ -787,9 +819,12 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
                     className="p-4 space-y-2 active:bg-black/[0.03] dark:active:bg-white/[0.04] cursor-pointer"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-[13.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
-                        {po.poNumber}
-                      </span>
+                      <QuickCopyChip
+                        value={po.poNumber}
+                        label="số PO"
+                        size="sm"
+                        stopPropagation
+                      />
                       <span className={cn('px-2.5 py-0.5 rounded-full text-[11px] font-semibold', badge.className)}>
                         {badge.label}
                       </span>
@@ -797,6 +832,19 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
                     <div className="text-[13.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] truncate">
                       {po.vendorName || 'Chưa rõ NCC'}
                     </div>
+                    {firstItemCode && (
+                      <div className="flex items-center gap-1.5">
+                        <QuickCopyChip
+                          value={firstItemCode}
+                          label="mã hàng"
+                          size="xs"
+                          stopPropagation
+                        />
+                        <span className="text-[11.5px] text-[#6e6e73] dark:text-[#a1a1a6] truncate">
+                          {po.items[0]?.itemName}
+                        </span>
+                      </div>
+                    )}
                     <div className="flex items-center justify-between text-[12.5px] text-[#6e6e73] dark:text-[#a1a1a6]">
                       <span>Giao: {formatISODateVi(po.deliveryDate)}</span>
                       <span className="font-bold text-[#1d1d1f] dark:text-[#f5f5f7] tabular-nums">
@@ -809,7 +857,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
                           type="button"
                           disabled={quickBusyId === po.id}
                           onClick={(e) => handleQuickMarkReceived(e, po)}
-                          className="inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full bg-emerald-600 text-white text-[12px] font-semibold cursor-pointer"
+                          className="inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full bg-emerald-600 text-white text-[12px] font-semibold transition-transform duration-micro ease-spring active:scale-[0.96] cursor-pointer"
                         >
                           <SFCheckmark size={11} />
                           Xác nhận đã về đủ

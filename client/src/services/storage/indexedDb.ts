@@ -357,5 +357,7 @@ export const idbClearAll = async (): Promise<void> => {
     idbClear(STORES.ACTIVITIES),
     idbClear(STORES.NOTES),
     idbClear(STORES.ATTACHMENTS),
+    idbClear(STORES.PURCHASE_ORDERS),
+    idbClear(STORES.PO_FILES),
   ]);
 };

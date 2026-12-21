@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import toast from 'react-hot-toast';
 import { SFBellBadgeFill, SFEnvelope } from '@/components/ui/AppleIcon';
+import { AppleListbox, type AppleListboxOption } from '@/components/ui/AppleListbox';
 import { CloseButton } from '@/components/ui/close-button';
 import { useAnimatedPresence } from '@/hooks/useAnimatedPresence';
 import { acquireBodyScrollLock } from '@/lib/scrollLock';
@@ -14,6 +15,57 @@ interface POReminderSettingsModalProps {
   open: boolean;
   onClose: () => void;
 }
+
+const NOTIFY_HOUR_OPTIONS: AppleListboxOption[] = [6, 7, 8, 9, 10, 11, 13, 14, 15, 16].map((h) => ({
+  value: String(h),
+  label: `${String(h).padStart(2, '0')}:00`,
+}));
+
+interface AppleSwitchProps {
+  checked: boolean;
+  onChange: (next: boolean) => void;
+  ariaLabel: string;
+}
+
+const AppleSwitch: React.FC<AppleSwitchProps> = ({ checked, onChange, ariaLabel }) => (
+  <button
+    type="button"
+    role="switch"
+    aria-checked={checked}
+    aria-label={ariaLabel}
+    onClick={() => onChange(!checked)}
+    className={cn(
+      'relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors duration-200 ease-spring cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/50 active:scale-[0.96]',
+      checked ? 'bg-[#34c759]' : 'bg-black/15 dark:bg-white/20'
+    )}
+  >
+    <span
+      className={cn(
+        'inline-block h-5 w-5 rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,0.22)] transform transition-transform duration-200 ease-spring',
+        checked ? 'translate-x-[22px]' : 'translate-x-[2px]'
+      )}
+    />
+  </button>
+);
+
+interface ToggleRowProps {
+  label: string;
+  description: string;
+  checked: boolean;
+  onChange: (next: boolean) => void;
+}
+
+const ToggleRow: React.FC<ToggleRowProps> = ({ label, description, checked, onChange }) => (
+  <div className="flex items-center justify-between gap-4 py-3">
+    <div className="min-w-0">
+      <div className="text-[13.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">{label}</div>
+      <div className="text-[12px] text-[#6e6e73] dark:text-[#a1a1a6] mt-0.5 leading-snug">
+        {description}
+      </div>
+    </div>
+    <AppleSwitch checked={checked} onChange={onChange} ariaLabel={label} />
+  </div>
+);
 
 export const POReminderSettingsModal: React.FC<POReminderSettingsModalProps> = ({
   open,
@@ -74,37 +126,6 @@ export const POReminderSettingsModal: React.FC<POReminderSettingsModalProps> = (
     onClose();
   };
 
-  const ToggleRow: React.FC<{
-    label: string;
-    description: string;
-    checked: boolean;
-    onChange: (next: boolean) => void;
-  }> = ({ label, description, checked, onChange }) => (
-    <div className="flex items-center justify-between gap-4 py-2.5">
-      <div className="min-w-0">
-        <div className="text-[13.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">{label}</div>
-        <div className="text-[12px] text-[#6e6e73] dark:text-[#a1a1a6] mt-0.5">{description}</div>
-      </div>
-      <button
-        type="button"
-        role="switch"
-        aria-checked={checked}
-        onClick={() => onChange(!checked)}
-        className={cn(
-          'relative inline-flex h-6 w-11 shrink-0 rounded-full transition-colors duration-200 ease-spring cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/50',
-          checked ? 'bg-[#34c759]' : 'bg-black/15 dark:bg-white/20'
-        )}
-      >
-        <span
-          className={cn(
-            'inline-block h-5 w-5 rounded-full bg-white shadow-sm transform transition-transform duration-200 ease-spring mt-0.5',
-            checked ? 'translate-x-5.5' : 'translate-x-0.5'
-          )}
-        />
-      </button>
-    </div>
-  );
-
   return createPortal(
     <div
       role="dialog"
@@ -122,23 +143,23 @@ export const POReminderSettingsModal: React.FC<POReminderSettingsModalProps> = (
 
       <div
         className={cn(
-          'relative z-10 w-full max-w-[480px] rounded-3xl bg-white dark:bg-[#1c1c1e] border border-black/[0.08] dark:border-white/12 shadow-2xl overflow-hidden will-change-[transform,opacity] [transform:translateZ(0)]',
+          'relative z-10 w-full max-w-[480px] rounded-[24px] bg-white dark:bg-[#1c1c1e] border border-black/[0.08] dark:border-white/12 shadow-[0_24px_64px_rgba(0,0,0,0.22)] dark:shadow-[0_24px_64px_rgba(0,0,0,0.65)] overflow-hidden will-change-[transform,opacity] [transform:translateZ(0)]',
           isExiting ? 'apple-modal-exit pointer-events-none' : 'apple-modal-enter pointer-events-auto'
         )}
       >
-        <div className="px-5 py-4 border-b border-black/[0.06] dark:border-white/10 flex items-center justify-between gap-3 bg-[#f8f9fc] dark:bg-[#161618]">
+        <div className="px-5 py-4 border-b border-black/[0.06] dark:border-white/10 flex items-center justify-between gap-3 bg-[#f8f8fa] dark:bg-[#161618]">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center">
               <SFBellBadgeFill size={16} />
             </div>
-            <h2 className="text-[16px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
+            <h2 className="text-[16px] font-semibold tracking-tight text-[#1d1d1f] dark:text-[#f5f5f7]">
               Cài đặt nhắc giao hàng PO
             </h2>
           </div>
           <CloseButton onClick={onClose} size="sm" label="Đóng cài đặt nhắc" title="Đóng" />
         </div>
 
-        <div className="p-5 space-y-4 max-h-[75vh] overflow-y-auto">
+        <div className="p-5 space-y-3.5 max-h-[75vh] overflow-y-auto">
           <div className="divide-y divide-black/[0.06] dark:divide-white/[0.08]">
             <ToggleRow
               label="Bật tự động nhắc giao hàng"
@@ -166,36 +187,30 @@ export const POReminderSettingsModal: React.FC<POReminderSettingsModalProps> = (
             />
           </div>
 
-          {/* Notify Hour */}
-          <div className="p-3.5 rounded-2xl bg-[#f8f9fc] dark:bg-[#252528] border border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between gap-3">
-            <div>
-              <label
-                htmlFor="po-notify-hour"
-                className="block text-[13px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]"
-              >
+          {/* Notify Hour — Native AppleListbox (replaces raw browser <select>) */}
+          <div className="p-3.5 rounded-2xl bg-[#f8f8fa] dark:bg-[#252528] border border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <div className="text-[13px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
                 Giờ bắt đầu nhắc trong ngày
-              </label>
+              </div>
               <span className="text-[12px] text-[#6e6e73] dark:text-[#a1a1a6]">
                 Áp dụng cho nhắc D-0 và tổng hợp quá hạn
               </span>
             </div>
-            <select
-              id="po-notify-hour"
-              value={reminderSettings.notifyHour}
-              onChange={(e) => updateReminderSettings({ notifyHour: Number(e.target.value) })}
-              className="h-9 px-3 rounded-xl bg-white dark:bg-[#1c1c1e] border border-black/12 dark:border-white/15 text-[16px] sm:text-[13.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] outline-none focus:border-[#0071e3]"
-            >
-              {[6, 7, 8, 9, 10, 11, 13, 14, 15, 16].map((h) => (
-                <option key={h} value={h}>
-                  {String(h).padStart(2, '0')}:00
-                </option>
-              ))}
-            </select>
+            <AppleListbox
+              compact
+              usePortal
+              value={String(reminderSettings.notifyHour)}
+              onChange={(val) => updateReminderSettings({ notifyHour: Number(val) })}
+              options={NOTIFY_HOUR_OPTIONS}
+              className="w-[104px] shrink-0"
+              triggerClassName="h-9 rounded-xl bg-white dark:bg-[#1c1c1e] border-black/12 dark:border-white/15 font-semibold tabular-nums text-[13.5px]"
+            />
           </div>
 
           {/* Desktop Notification Permission */}
-          <div className="p-3.5 rounded-2xl bg-[#f8f9fc] dark:bg-[#252528] border border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between gap-3">
-            <div>
+          <div className="p-3.5 rounded-2xl bg-[#f8f8fa] dark:bg-[#252528] border border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between gap-3">
+            <div className="min-w-0">
               <div className="text-[13px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
                 Thông báo trình duyệt (Desktop)
               </div>
@@ -208,30 +223,16 @@ export const POReminderSettingsModal: React.FC<POReminderSettingsModalProps> = (
               </div>
             </div>
             {notifPerm === 'granted' ? (
-              <button
-                type="button"
-                role="switch"
-                aria-checked={reminderSettings.notifyDesktop}
-                onClick={() =>
-                  updateReminderSettings({ notifyDesktop: !reminderSettings.notifyDesktop })
-                }
-                className={cn(
-                  'relative inline-flex h-6 w-11 shrink-0 rounded-full transition-colors duration-200 ease-spring cursor-pointer',
-                  reminderSettings.notifyDesktop ? 'bg-[#34c759]' : 'bg-black/15 dark:bg-white/20'
-                )}
-              >
-                <span
-                  className={cn(
-                    'inline-block h-5 w-5 rounded-full bg-white shadow-sm transform transition-transform duration-200 ease-spring mt-0.5',
-                    reminderSettings.notifyDesktop ? 'translate-x-5.5' : 'translate-x-0.5'
-                  )}
-                />
-              </button>
+              <AppleSwitch
+                checked={reminderSettings.notifyDesktop}
+                onChange={(v) => updateReminderSettings({ notifyDesktop: v })}
+                ariaLabel="Thông báo trình duyệt (Desktop)"
+              />
             ) : (
               <button
                 type="button"
                 onClick={handleRequestNotif}
-                className="h-8 px-3 rounded-full bg-[#0071e3] hover:bg-[#0077ed] text-white text-[12px] font-semibold shrink-0 cursor-pointer"
+                className="h-8 px-3.5 rounded-full bg-[#0071e3] hover:bg-[#0077ed] text-white text-[12px] font-semibold shrink-0 transition-[background-color,transform] duration-micro ease-spring active:scale-[0.96] cursor-pointer"
               >
                 Cấp quyền
               </button>
@@ -239,7 +240,7 @@ export const POReminderSettingsModal: React.FC<POReminderSettingsModalProps> = (
           </div>
 
           {/* SMTP Email Toggle */}
-          <div className="p-3.5 rounded-2xl bg-[#f8f9fc] dark:bg-[#252528] border border-black/[0.06] dark:border-white/[0.08] space-y-2.5">
+          <div className="p-3.5 rounded-2xl bg-[#f8f8fa] dark:bg-[#252528] border border-black/[0.06] dark:border-white/[0.08] space-y-2.5">
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-2">
                 <SFEnvelope size={14} className="text-[#0071e3] dark:text-[#4da6ff]" />
@@ -247,23 +248,11 @@ export const POReminderSettingsModal: React.FC<POReminderSettingsModalProps> = (
                   Gửi email nhắc qua SMTP
                 </span>
               </div>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={reminderSettings.notifyEmail}
-                onClick={() => updateReminderSettings({ notifyEmail: !reminderSettings.notifyEmail })}
-                className={cn(
-                  'relative inline-flex h-6 w-11 shrink-0 rounded-full transition-colors duration-200 ease-spring cursor-pointer',
-                  reminderSettings.notifyEmail ? 'bg-[#34c759]' : 'bg-black/15 dark:bg-white/20'
-                )}
-              >
-                <span
-                  className={cn(
-                    'inline-block h-5 w-5 rounded-full bg-white shadow-sm transform transition-transform duration-200 ease-spring mt-0.5',
-                    reminderSettings.notifyEmail ? 'translate-x-5.5' : 'translate-x-0.5'
-                  )}
-                />
-              </button>
+              <AppleSwitch
+                checked={reminderSettings.notifyEmail}
+                onChange={(v) => updateReminderSettings({ notifyEmail: v })}
+                ariaLabel="Gửi email nhắc qua SMTP"
+              />
             </div>
             {reminderSettings.notifyEmail && (
               <div>
@@ -279,25 +268,25 @@ export const POReminderSettingsModal: React.FC<POReminderSettingsModalProps> = (
                   value={emailInput}
                   onChange={(e) => setEmailInput(e.target.value)}
                   placeholder="buyer@company.vn"
-                  className="w-full h-9 px-3 rounded-xl bg-white dark:bg-[#1c1c1e] border border-black/12 dark:border-white/15 text-[16px] sm:text-[13.5px] text-[#1d1d1f] dark:text-[#f5f5f7] outline-none focus:border-[#0071e3]"
+                  className="w-full h-9 px-3 rounded-xl bg-white dark:bg-[#1c1c1e] border border-black/12 dark:border-white/15 text-[16px] sm:text-[13.5px] text-[#1d1d1f] dark:text-[#f5f5f7] outline-none focus:border-[#0071e3] focus:ring-2 focus:ring-[#0071e3]/15 transition-[border-color,box-shadow] duration-micro"
                 />
               </div>
             )}
           </div>
         </div>
 
-        <div className="px-5 py-3.5 border-t border-black/[0.06] dark:border-white/10 bg-[#f8f9fc] dark:bg-[#161618] flex justify-end gap-2">
+        <div className="px-5 py-3.5 border-t border-black/[0.06] dark:border-white/10 bg-[#f8f8fa] dark:bg-[#161618] flex justify-end gap-2">
           <button
             type="button"
             onClick={onClose}
-            className="h-9 px-4 rounded-full text-[13px] font-semibold text-[#555558] dark:text-[#a1a1a6] hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
+            className="h-9 px-4 rounded-full text-[13px] font-semibold text-[#555558] dark:text-[#a1a1a6] hover:bg-black/[0.05] dark:hover:bg-white/10 transition-[background-color,transform] duration-micro ease-spring active:scale-[0.97] cursor-pointer"
           >
             Đóng
           </button>
           <button
             type="button"
             onClick={handleSave}
-            className="h-9 px-5 rounded-full bg-[#0071e3] hover:bg-[#0077ed] text-white text-[13px] font-semibold transition-colors cursor-pointer"
+            className="h-9 px-5 rounded-full bg-[#0071e3] hover:bg-[#0077ed] text-white text-[13px] font-semibold transition-[background-color,transform] duration-micro ease-spring active:scale-[0.97] shadow-xs cursor-pointer"
           >
             Lưu cài đặt
           </button>

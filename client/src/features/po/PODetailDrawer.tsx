@@ -22,8 +22,9 @@ import { motionTokens } from '@/lib/motion';
 import { cn } from '@/lib/utils';
 import type { POComputedStatus, PurchaseOrderRecord } from '@/types/po';
 import { computePOStatus, formatISODateVi, getVietnamTodayISO } from '@/services/poParser';
-import { poService } from '@/services/poService';
+import { formatBranchDisplay, poService } from '@/services/poService';
 import { usePOStore } from '@/stores/po-store';
+import { QuickCopyChip } from './QuickCopyChip';
 
 interface PODetailDrawerProps {
   po: PurchaseOrderRecord | null;
@@ -264,23 +265,29 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose }) =
         )}
       />
 
-      {/* Slide-over Panel */}
+      {/* Slide-over Panel (Right-docked Apple HIG Sheet) */}
       <div
         className={cn(
-          'relative z-10 w-full max-w-[760px] h-full bg-white dark:bg-[#1c1c1e] border-l border-black/[0.08] dark:border-white/10 shadow-2xl flex flex-col will-change-[transform] [transform:translateZ(0)]',
-          isExiting ? 'apple-drawer-exit pointer-events-none' : 'apple-drawer-enter pointer-events-auto'
+          'relative z-10 w-full max-w-[760px] h-full sm:rounded-l-[24px] overflow-hidden bg-white dark:bg-[#1c1c1e] border-l border-black/[0.08] dark:border-white/10 shadow-[0_20px_64px_rgba(0,0,0,0.22)] dark:shadow-[0_20px_64px_rgba(0,0,0,0.65)] flex flex-col will-change-[transform] [transform:translateZ(0)]',
+          isExiting
+            ? 'apple-right-drawer-exit pointer-events-none'
+            : 'apple-right-drawer-enter pointer-events-auto'
         )}
       >
         {/* Header */}
-        <div className="px-5 py-4 border-b border-black/[0.06] dark:border-white/10 flex items-start justify-between gap-3 shrink-0 bg-[#f8f9fc] dark:bg-[#161618]">
+        <div className="px-5 py-4 border-b border-black/[0.06] dark:border-white/10 flex items-start justify-between gap-3 shrink-0 bg-[#f8f8fa] dark:bg-[#161618]">
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <div className="w-8 h-8 rounded-xl bg-[#0071e3]/12 dark:bg-[#0a84ff]/20 text-[#0071e3] dark:text-[#4da6ff] flex items-center justify-center shrink-0">
                 <SFShippingboxFill size={16} />
               </div>
-              <h2 className="text-[17px] font-semibold tracking-tight text-[#1d1d1f] dark:text-[#f5f5f7] truncate">
-                {activePo.poNumber}
-              </h2>
+              <h2 className="sr-only">{activePo.poNumber}</h2>
+              <QuickCopyChip
+                value={activePo.poNumber}
+                label="số PO"
+                size="md"
+                alwaysShowIcon
+              />
               <span className={cn('px-2.5 py-0.5 rounded-full text-[11.5px] font-semibold', statusMeta.badgeClass)}>
                 {statusMeta.label}
               </span>
@@ -440,10 +447,10 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose }) =
               </div>
             </div>
             {(activePo.branchCode || activePo.branchAddress) && (
-              <div className="col-span-2 sm:col-span-3 p-3 rounded-2xl bg-[#f8f9fc] dark:bg-[#252528] border border-black/[0.06] dark:border-white/[0.08]">
+              <div className="col-span-2 sm:col-span-3 p-3 rounded-2xl bg-[#f8f8fa] dark:bg-[#252528] border border-black/[0.06] dark:border-white/[0.08]">
                 <div className="text-[12px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">Chi nhánh / Địa điểm giao</div>
                 <div className="mt-0.5 text-[13px] text-[#3a3a3c] dark:text-[#d1d1d6]">
-                  {[activePo.branchCode, activePo.branchAddress].filter(Boolean).join(' · ')}
+                  {formatBranchDisplay(activePo.branchCode, activePo.branchAddress)}
                 </div>
               </div>
             )}
@@ -484,27 +491,39 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose }) =
               )}
             </div>
 
-            <div className="rounded-2xl border border-black/[0.08] dark:border-white/10 overflow-x-auto bg-white dark:bg-[#1c1c1e]">
+            <div className="rounded-[18px] border border-black/[0.07] dark:border-white/10 overflow-x-auto bg-white dark:bg-[#141418]/95 shadow-[0_4px_16px_rgba(0,0,0,0.03)] dark:shadow-none">
               <table className="w-full text-left border-collapse text-[12.5px]">
-                <thead>
-                  <tr className="bg-[#f8f9fc] dark:bg-[#252528] border-b border-black/[0.06] dark:border-white/10">
-                    <th className="py-2.5 px-3 font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">Mã hàng / Barcode</th>
-                    <th className="py-2.5 px-3 font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">Tên mặt hàng</th>
-                    <th className="py-2.5 px-2.5 font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] text-right">SL đặt</th>
-                    <th className="py-2.5 px-2.5 font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] text-right">Thực nhận</th>
-                    <th className="py-2.5 px-2.5 font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">ĐVT</th>
-                    <th className="py-2.5 px-3 font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] text-right">Thành tiền</th>
+                <thead className="bg-[#f8f8fa] dark:bg-[#19191f] border-b border-black/[0.06] dark:border-white/[0.08] text-[11.5px] font-semibold tracking-[0.01em] text-[#6e6e73] dark:text-[#98989d] select-none">
+                  <tr>
+                    <th className="py-2.5 px-3 whitespace-nowrap">Mã Hàng / Barcode</th>
+                    <th className="py-2.5 px-3 whitespace-nowrap">Tên Mặt Hàng</th>
+                    <th className="py-2.5 px-2.5 whitespace-nowrap text-right">SL Đặt</th>
+                    <th className="py-2.5 px-2.5 whitespace-nowrap text-right">Thực Nhận</th>
+                    <th className="py-2.5 px-2.5 whitespace-nowrap">ĐVT</th>
+                    <th className="py-2.5 px-3 whitespace-nowrap text-right">Thành Tiền</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-black/[0.05] dark:divide-white/[0.06]">
+                <tbody className="divide-y divide-black/[0.045] dark:divide-white/[0.055]">
                   {activePo.items.map((item) => (
-                    <tr key={item.lineNo} className="hover:bg-black/[0.02] dark:hover:bg-white/[0.03]">
+                    <tr key={item.lineNo} className="hover:bg-[#f5f7fa]/80 dark:hover:bg-white/[0.03] transition-colors duration-micro">
                       <td className="py-2.5 px-3 align-top">
-                        <div className="font-mono text-[12px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
-                          {item.internalCode || '—'}
-                        </div>
-                        <div className="font-mono text-[11px] text-[#6e6e73] dark:text-[#a1a1a6]">
-                          {item.barcode || '—'}
+                        <div className="flex flex-col items-start gap-1">
+                          <QuickCopyChip
+                            value={item.internalCode}
+                            label="mã hàng"
+                            size="sm"
+                            className="text-[12px]"
+                          />
+                          {item.barcode ? (
+                            <QuickCopyChip
+                              value={item.barcode}
+                              label="barcode"
+                              size="xs"
+                              className="bg-transparent dark:bg-transparent text-[#6e6e73] dark:text-[#a1a1a6] font-normal"
+                            />
+                          ) : (
+                            <span className="px-1.5 font-mono text-[11px] text-[#86868b]">—</span>
+                          )}
                         </div>
                       </td>
                       <td className="py-2.5 px-3 align-top">
