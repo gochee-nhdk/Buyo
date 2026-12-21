@@ -3296,6 +3296,17 @@ export const QuickNoteWindow: React.FC = () => {
   // IMPORTANT: Never overwrite innerHTML while the editor is actively focused, otherwise the cursor jumps to start of note
   // when typing Space after a phone number or deleting digits that unlink a smart entity.
   const lastHydratedKeyRef = useRef<string>('');
+  const placeholderRef = useRef<HTMLDivElement | null>(null);
+  const syncPlaceholderVisibility = (html: string) => {
+    if (!placeholderRef.current) return;
+    const trimmed = (html || '').trim();
+    const isEmpty =
+      !trimmed ||
+      trimmed === '<p><br></p>' ||
+      trimmed === '<br>' ||
+      trimmed === '<div><br></div>';
+    placeholderRef.current.style.display = isEmpty ? '' : 'none';
+  };
   useLayoutEffect(() => {
     if (isOpen && editorMode === 'text' && !isNoteLocked && editorRef.current) {
       if (document.activeElement === editorRef.current) return;
@@ -3306,6 +3317,7 @@ export const QuickNoteWindow: React.FC = () => {
         lastHydratedKeyRef.current = hydrationKey;
         editorRef.current.innerHTML = html;
       }
+      syncPlaceholderVisibility(html);
     } else if (editorMode !== 'text' || isNoteLocked) {
       lastHydratedKeyRef.current = '';
     }
@@ -3407,8 +3419,9 @@ export const QuickNoteWindow: React.FC = () => {
       }
     }
 
-    // Keep typing 100% zero-re-render: update ref immediately, defer React state & IndexedDB save
+    // Keep typing 100% zero-re-render: update ref & placeholder DOM immediately, defer React state & IndexedDB save
     localContentRef.current = html;
+    syncPlaceholderVisibility(html);
 
     if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
     debounceTimerRef.current = setTimeout(() => {
@@ -6143,15 +6156,23 @@ export const QuickNoteWindow: React.FC = () => {
                     </div>
                   )}
 
-                  {/* Placeholder overlay when empty */}
-                  {(!localContent ||
-                    localContent === '<p><br></p>' ||
-                    localContent === '<br>' ||
-                    localContent.trim() === '') && (
-                    <div className="absolute top-0 left-0 text-[#86868b]/50 dark:text-[#636366]/60 text-[14.5px] pointer-events-none select-none">
-                      Gõ ghi chú, kế hoạch thu mua, thông tin cần nhớ... (Phím tắt Alt + N)
-                    </div>
-                  )}
+                  {/* Placeholder overlay when empty (synced via ref for zero-re-render instant toggle) */}
+                  <div
+                    ref={placeholderRef}
+                    style={{
+                      display:
+                        !localContent ||
+                        localContent === '<p><br></p>' ||
+                        localContent === '<br>' ||
+                        localContent === '<div><br></div>' ||
+                        localContent.trim() === ''
+                          ? undefined
+                          : 'none',
+                    }}
+                    className="absolute top-0 left-0 text-[#86868b]/50 dark:text-[#636366]/60 text-[14.5px] pointer-events-none select-none"
+                  >
+                    Gõ ghi chú, kế hoạch thu mua, thông tin cần nhớ... (Phím tắt Alt + N)
+                  </div>
 
                   {/* Main ContentEditable Editor */}
                   <div
@@ -6162,6 +6183,9 @@ export const QuickNoteWindow: React.FC = () => {
                     suppressContentEditableWarning
                     onKeyDown={handleEditorKeyDown}
                     onInput={handleEditorInput}
+                    onCompositionStart={() => {
+                      if (placeholderRef.current) placeholderRef.current.style.display = 'none';
+                    }}
                     onSelect={handleEditorSelect}
                     onMouseDown={handleEditorMouseDown}
                     onMouseUp={handleEditorSelect}
