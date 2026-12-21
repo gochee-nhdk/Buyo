@@ -1,6 +1,7 @@
 import { isSafeRetryableRequest, resolveApiBaseUrl, resolvePreferredApiBaseUrl } from './api.js';
 import {
   bytesToBase64,
+  ensureFilenameExtension,
   isAllowedExternalUrl,
   sanitizeDownloadFilename,
   saveOrDownloadFile,
@@ -194,4 +195,11 @@ try {
   (globalThis as { window?: unknown }).window = prevWindow;
 }
 
-console.log('\n=== ALL 28 API CLIENT TESTS PASSED! ===');
+assert(
+  ensureFilenameExtension('PO-2026-001', 'application/pdf') === 'PO-2026-001.pdf' &&
+    ensureFilenameExtension('Bao_cao', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet') === 'Bao_cao.xlsx' &&
+    ensureFilenameExtension('invoice.png', 'application/pdf') === 'invoice.png',
+  '29. ensureFilenameExtension infers missing extensions from MIME and preserves existing ones'
+);
+
+console.log('\n=== ALL 29 API CLIENT TESTS PASSED! ===');

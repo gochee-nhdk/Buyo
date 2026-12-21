@@ -230,7 +230,11 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose }) =
         toast.error('Không tìm thấy tệp gốc đính kèm trên thiết bị này');
         return;
       }
-      await openOrDownloadBlobFile(stored.blob, stored.name || `${activePo.poNumber}.pdf`);
+      await openOrDownloadBlobFile(
+        stored.blob,
+        stored.name || `${activePo.poNumber}.pdf`,
+        stored.mimeType || stored.blob.type
+      );
     } catch {
       toast.error('Không thể mở tệp PO gốc');
     }

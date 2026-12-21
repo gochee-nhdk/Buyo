@@ -126,6 +126,23 @@ export interface SaveOrDownloadFileOptions {
   mimeType?: string;
 }
 
+const MIME_TO_EXTENSION: Record<string, string> = {
+  'application/pdf': 'pdf',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'xlsx',
+  'application/vnd.ms-excel': 'xls',
+  'text/csv': 'csv',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx',
+  'application/msword': 'doc',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation': 'pptx',
+  'application/vnd.ms-powerpoint': 'ppt',
+  'text/plain': 'txt',
+  'image/png': 'png',
+  'image/jpeg': 'jpg',
+  'image/webp': 'webp',
+  'image/gif': 'gif',
+  'image/bmp': 'bmp',
+};
+
 export function sanitizeDownloadFilename(raw?: string | null): string {
   const base = String(raw || '')
     .split(/[\\/]/)
@@ -138,6 +155,15 @@ export function sanitizeDownloadFilename(raw?: string | null): string {
     return 'buyo-file';
   }
   return cleaned;
+}
+
+export function ensureFilenameExtension(filename: string, mimeType?: string | null): string {
+  const safe = sanitizeDownloadFilename(filename);
+  const hasExt = /\.[a-z0-9]{1,16}$/i.test(safe);
+  if (hasExt) return safe;
+  const normalizedMime = String(mimeType || '').split(';')[0].trim().toLowerCase();
+  const inferredExt = MIME_TO_EXTENSION[normalizedMime];
+  return inferredExt ? `${safe}.${inferredExt}` : safe;
 }
 
 export function bytesToBase64(bytes: Uint8Array): string {
@@ -270,9 +296,10 @@ export async function saveOrDownloadFile(
  */
 export async function openOrDownloadBlobFile(
   blob: Blob,
-  filename: string
+  filename: string,
+  mimeType?: string
 ): Promise<DesktopSaveFileResult> {
-  const safeName = sanitizeDownloadFilename(filename);
+  const safeName = ensureFilenameExtension(filename, mimeType || blob.type);
 
   if (isTauriDesktop()) {
     const contentBase64 = await blobToBase64(blob);

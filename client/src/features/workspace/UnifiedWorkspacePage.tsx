@@ -20,6 +20,7 @@ import { ConfirmDeleteDialog } from '@/components/ui/ConfirmDeleteDialog';
 import { MapPreviewModal } from '@/components/ui/MapPreviewModal';
 import { SegmentedNavigation } from '@/components/ui/SegmentedNavigation';
 import { useDirectionalTab } from '@/lib/motion';
+import { desktopOpenExternalUrl, isTauriDesktop } from '@/lib/platform';
 import { sanitizeUrl } from '@/lib/utils';
 import toast from 'react-hot-toast';
 import { useWorkspaceData, type WorkspaceTabType, type DeleteTarget } from './hooks/useWorkspaceData';
@@ -414,7 +415,7 @@ export const UnifiedWorkspacePage: React.FC = () => {
   }, [activeTab, filteredLinks, filteredAccounts, filteredStores, selectedIds.size]);
 
 
-  const handleBatchOpenLinks = useCallback(() => {
+  const handleBatchOpenLinks = useCallback(async () => {
     if (activeTab !== 'links' || selectedIds.size === 0) return;
     const chosen = filteredLinks.filter((l) => selectedIds.has(l.id) && l.link?.trim());
     if (chosen.length === 0) {
@@ -423,15 +424,25 @@ export const UnifiedWorkspacePage: React.FC = () => {
     }
     const maxTabs = 10;
     const targets = chosen.slice(0, maxTabs);
+    const desktopMode = isTauriDesktop();
     let opened = 0;
     for (const item of targets) {
       const safeUrl = sanitizeUrl(item.link);
       if (!safeUrl) continue;
-      const win = window.open(safeUrl, '_blank', 'noopener,noreferrer');
-      if (win) opened += 1;
+      if (desktopMode) {
+        const ok = await desktopOpenExternalUrl(safeUrl);
+        if (ok) opened += 1;
+      } else {
+        const win = window.open(safeUrl, '_blank', 'noopener,noreferrer');
+        if (win) opened += 1;
+      }
     }
     if (opened === 0) {
-      toast.error('Trình duyệt đang chặn mở nhiều tab (Pop-up). Hãy cho phép Pop-up cho trang này.');
+      toast.error(
+        desktopMode
+          ? 'Không thể mở các liên kết đã chọn bằng trình duyệt mặc định.'
+          : 'Trình duyệt đang chặn mở nhiều tab (Pop-up). Hãy cho phép Pop-up cho trang này.'
+      );
     } else if (chosen.length > maxTabs) {
       toast(`Đã mở ${opened}/${maxTabs} link đầu tiên (giới hạn 10 tab/lần).`, { icon: 'ℹ️' });
     }
