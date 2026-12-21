@@ -262,6 +262,7 @@ export const QuickNoteWindow: React.FC = () => {
   const [noteToDelete, setNoteToDelete] = useState<{ id: string; title: string } | null>(null);
 
   const [showSidebar, setShowSidebar] = useState(false);
+  const sidebarPresence = useAnimatedPresence(showSidebar, motionTokens.duration.exit);
   const [searchTerm, setSearchTerm] = useState('');
   const [typeFilter, setTypeFilter] = useState<'all' | 'note' | 'checklist'>('all');
   const [copied, setCopied] = useState(false);
@@ -4978,27 +4979,23 @@ export const QuickNoteWindow: React.FC = () => {
         <div className="absolute left-6 right-6 top-0 h-[1px] bg-gradient-to-r from-transparent via-white/80 dark:via-white/20 to-transparent pointer-events-none z-20" />
 
         {/* ───────── Collapsible Notes List Sidebar (Absolute Overlay — không thu nhỏ editor) ───────── */}
-        {!isCompactWindow && (
+        {!isCompactWindow && sidebarPresence.shouldRender && (
           <>
             {/* Transparent Click-Outside Dismiss Layer — keeps Note editor 100% bright & clean (macOS Apple Notes HIG) */}
             <div
               onClick={() => setShowSidebar(false)}
               className={cn(
                 "absolute inset-0 z-20 bg-transparent",
-                showSidebar ? "pointer-events-auto" : "pointer-events-none"
+                sidebarPresence.isExiting ? "pointer-events-none" : "pointer-events-auto"
               )}
             />
             <div
-              aria-hidden={!showSidebar}
-              style={{
-                transitionDuration: `${showSidebar ? motionTokens.duration.sidebar : motionTokens.duration.exit}ms`,
-                transitionTimingFunction: showSidebar
-                  ? motionTokens.easing.smooth
-                  : motionTokens.easing.fluid,
-              }}
+              aria-hidden={sidebarPresence.isExiting}
               className={cn(
-                "absolute top-0 left-0 bottom-0 w-full max-w-[288px] z-30 flex flex-col bg-[#fbfbfd] dark:bg-[#1c1c1e] shrink-0 border-r border-black/[0.08] dark:border-white/[0.10] shadow-[8px_0_28px_rgba(0,0,0,0.08)] dark:shadow-[10px_0_32px_rgba(0,0,0,0.45)] transition-[transform,opacity] will-change-[transform,opacity]",
-                showSidebar ? "translate-x-0 opacity-100 pointer-events-auto" : "-translate-x-full opacity-0 pointer-events-none"
+                "absolute top-0 left-0 bottom-0 w-full max-w-[288px] z-30 flex flex-col bg-[#fbfbfd] dark:bg-[#1c1c1e] shrink-0 border-r border-black/[0.08] dark:border-white/[0.10] shadow-[8px_0_28px_rgba(0,0,0,0.08)] dark:shadow-[10px_0_32px_rgba(0,0,0,0.45)] will-change-[transform] [transform:translateZ(0)]",
+                sidebarPresence.isExiting
+                  ? "apple-drawer-exit pointer-events-none"
+                  : "apple-drawer-enter pointer-events-auto"
               )}
             >
               {/* Sidebar Header: Authentic macOS Apple Notes translucent header */}
