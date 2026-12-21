@@ -22,6 +22,7 @@ import type { POComputedStatus, PurchaseOrderRecord } from '@/types/po';
 import { computePOStatus, formatISODateVi, getVietnamTodayISO, stripPOPrefix } from '@/services/poParser';
 import { poService } from '@/services/poService';
 import { usePOStore } from '@/stores/po-store';
+import { ConfirmDeleteDialog } from '@/components/ui/ConfirmDeleteDialog';
 import { PODetailDrawer } from './PODetailDrawer';
 import { POReminderSettingsModal } from './POReminderSettingsModal';
 import { QuickCopyChip } from './QuickCopyChip';
@@ -90,6 +91,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
   const [selectedPoId, setSelectedPoId] = useState<string | null>(null);
   const [checkedIds, setCheckedIds] = useState<Set<string>>(new Set());
   const [isBatchDeleting, setIsBatchDeleting] = useState(false);
+  const [confirmBatchDeleteOpen, setConfirmBatchDeleteOpen] = useState(false);
   const [reminderModalOpen, setReminderModalOpen] = useState(false);
   const [quickBusyId, setQuickBusyId] = useState<string | null>(null);
 
@@ -253,10 +255,25 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
     });
   };
 
-  const visibleCheckedIds = useMemo(
-    () => filteredOrders.filter((o) => checkedIds.has(o.id)).map((o) => o.id),
+  const visibleCheckedOrders = useMemo(
+    () => filteredOrders.filter((o) => checkedIds.has(o.id)),
     [filteredOrders, checkedIds]
   );
+
+  const visibleCheckedIds = useMemo(
+    () => visibleCheckedOrders.map((o) => o.id),
+    [visibleCheckedOrders]
+  );
+
+  const batchDeleteItemLabel = useMemo(() => {
+    if (visibleCheckedOrders.length === 0) return undefined;
+    const preview = visibleCheckedOrders
+      .slice(0, 3)
+      .map((o) => o.poNumber)
+      .join(', ');
+    const remaining = visibleCheckedOrders.length - 3;
+    return remaining > 0 ? `${preview} (+${remaining} đơn khác)` : preview;
+  }, [visibleCheckedOrders]);
 
   const allVisibleChecked =
     filteredOrders.length > 0 && visibleCheckedIds.length === filteredOrders.length;
@@ -632,7 +649,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
             <button
               type="button"
               disabled={isBatchDeleting}
-              onClick={handleBatchDelete}
+              onClick={() => setConfirmBatchDeleteOpen(true)}
               className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full bg-rose-600 hover:bg-rose-700 text-white text-[12.5px] font-semibold transition-[background-color,transform] duration-micro ease-spring active:scale-[0.97] disabled:opacity-60 cursor-pointer"
             >
               <SFTrash size={13} />
@@ -922,6 +939,27 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
       <POReminderSettingsModal
         open={reminderModalOpen}
         onClose={() => setReminderModalOpen(false)}
+      />
+
+      {/* Apple HIG Batch Delete Confirmation Dialog */}
+      <ConfirmDeleteDialog
+        isOpen={confirmBatchDeleteOpen}
+        onClose={() => setConfirmBatchDeleteOpen(false)}
+        onConfirm={handleBatchDelete}
+        isLoading={isBatchDeleting}
+        title={
+          visibleCheckedIds.length === 1
+            ? 'Xoá đơn PO đã chọn?'
+            : `Xoá ${visibleCheckedIds.length} đơn PO đã chọn?`
+        }
+        itemLabel={batchDeleteItemLabel}
+        description="Hành động này không thể hoàn tác. Các đơn mua hàng, danh sách mặt hàng và tệp PO gốc lưu cục bộ sẽ bị xoá vĩnh viễn."
+        confirmText={
+          visibleCheckedIds.length === 1
+            ? 'Xác nhận xoá'
+            : `Xoá ${visibleCheckedIds.length} đơn PO`
+        }
+        cancelText="Huỷ bỏ"
       />
     </div>
   );
