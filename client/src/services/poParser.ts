@@ -714,9 +714,12 @@ export async function extractPOWithGemini(
         const controller = new AbortController();
         const timeoutId = setTimeout(() => controller.abort(), 25000);
         try {
-          const res = await fetch(`${buildUrl(model)}?key=${encodeURIComponent(apiKey)}`, {
+          const res = await fetch(buildUrl(model), {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: {
+              'Content-Type': 'application/json',
+              'x-goog-api-key': apiKey,
+            },
             body: JSON.stringify(body),
             signal: controller.signal,
           });

@@ -1,7 +1,7 @@
 import { motionTokens } from './motion';
 
 /**
- * FM Workspace — Unified Apple HIG Solid-Surface Design & Motion Tokens (Single Source of Truth)
+ * Buyo — Unified Apple HIG Solid-Surface Design & Motion Tokens (Single Source of Truth)
  * -----------------------------------------------------------------------------------------------
  * Latest Apple HIG — Solid Surface Elevation Edition (Zero Liquid Glass, Zero backdrop-filter).
  * Mirrors CSS custom properties in `src/index.css` and Tailwind theme extensions

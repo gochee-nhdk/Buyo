@@ -619,7 +619,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     [isDarkTheme, onOpenImportModal, navigate, handleClose]
   );
 
-  // Filter, score, and rank results across every entity in FM Workspace
+  // Filter, score, and rank results across every entity in Buyo
   const { results, counts } = useMemo(() => {
     const normalizedQuery = normalizeSearchText(query);
     const tokens = normalizedQuery ? normalizedQuery.split(' ').filter(Boolean) : [];

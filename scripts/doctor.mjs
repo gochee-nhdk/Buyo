@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * FM Workspace Doctor — single-command quality, security, and bundle-size gate.
+ * Buyo Doctor — single-command quality, security, and bundle-size gate.
  * Usage:
  *   node scripts/doctor.mjs              # Full local check: lint + test + build + leak + bundle budget
  *   node scripts/doctor.mjs --check-only # Post-build check only (for CI after lint/test/build)
@@ -185,8 +185,8 @@ try {
   checkUrlKeyLeaks();
   checkStaticRegressionGuards();
   checkBundleBudgets();
-  console.log('\n✓ FM Workspace Doctor: ALL CHECKS PASSED.');
+  console.log('\n✓ Buyo Doctor: ALL CHECKS PASSED.');
 } catch (err) {
-  console.error(`\n✗ FM Workspace Doctor failed: ${err?.message || err}`);
+  console.error(`\n✗ Buyo Doctor failed: ${err?.message || err}`);
   process.exit(1);
 }

@@ -1,7 +1,7 @@
-# 📖 Cẩm Nang Sử Dụng Toàn Diện FM Workspace OS
-### Thiết Kế Chuẩn Liquid Glass • Tốc Độ 120 FPS Siêu Mượt • Bảo Mật Local-First
+# 📖 Cẩm Nang Sử Dụng Toàn Diện Buyo
+### Gọn việc trọn nhịp • Thiết Kế Chuẩn Apple HIG • Bảo Mật 100% Local-First
 
-> Chào mừng bạn đến với **FM Workspace** — Không gian làm việc, trợ lý tác nghiệp và tính toán số liệu chuyên nghiệp được xây dựng theo ngôn ngữ thiết kế **Liquid Glass**. 
+> Chào mừng bạn đến với **Buyo** — Không gian làm việc cá nhân, trợ lý tác nghiệp và quản lý PO chuyên nghiệp được xây dựng theo chuẩn thiết kế **Apple HIG**.
 
 ---
 
@@ -18,7 +18,7 @@
 10. [🤖 Trợ Lý Biên Tập AI (Writing Tools & Intelligence)](#10-tro-ly-bien-tap-ai-writing-tools--intelligence)
 11. [⏰ Hẹn Giờ & Nhắc Nhở Đa Kênh (Desktop & Email Alert)](#11-hen-gio--nhac-nho-da-kenh-desktop--email-alert)
 12. [🔒 Khóa Bảo Vệ Ghi Chú Riêng Tư Bằng Mã PIN 6 Số](#12-khoa-bao-ve-ghi-chu-rieng-tu-bang-ma-pin-6-so)
-13. [💾 Sao Lưu & Phục Hồi Dữ Liệu Toàn Diện (.fmbackup)](#13-sao-luu--phuc-hoi-du-lieu-toan-dien-fmbackup)
+13. [💾 Sao Lưu & Phục Hồi Dữ Liệu Toàn Diện (.buyobackup)](#13-sao-luu--phuc-hoi-du-lieu-toan-dien-buyobackup)
 14. [📊 Nạp & Xuất Bảng Tính Excel (.xlsx)](#14-nap--xuat-bang-tinh-excel-xlsx)
 15. [🌗 Tùy Chỉnh Giao Diện Sáng / Tối / Tự Động](#15-tuy-chinh-giao-dien-sang--toi--tu-dong)
 
@@ -26,7 +26,7 @@
 
 ## 1. ⌨️ Bảng Phím Tắt Toàn Năng (Shortcuts)
 
-FM Workspace hỗ trợ đầy đủ các phím tắt tiêu chuẩn giúp bạn thao tác với tốc độ tức thì mà không cần dùng chuột:
+Buyo hỗ trợ đầy đủ các phím tắt tiêu chuẩn giúp bạn thao tác với tốc độ tức thì mà không cần dùng chuột:
 
 | Phím tắt (Windows) | Phím tắt (macOS) | Tác vụ |
 |---|---|---|
@@ -44,7 +44,7 @@ FM Workspace hỗ trợ đầy đủ các phím tắt tiêu chuẩn giúp bạn 
 
 Thanh tìm kiếm Spotlight được thiết kế như viên nang kính lỏng nổi giữa màn hình:
 
-- **Tìm kiếm tức thì**: Gõ bất kỳ ký tự nào để tìm nhanh tên phần mềm, tài khoản, link làm việc, mã cửa hàng (ví dụ: `FM09`, `FM18`) hoặc tác vụ hệ thống.
+- **Tìm kiếm tức thì**: Gõ bất kỳ ký tự nào để tìm nhanh tên phần mềm, tài khoản, link làm việc, mã cửa hàng (ví dụ: `CH09`, `CH18`), đơn PO hoặc tác vụ hệ thống.
 - **Lọc theo tab bằng phím Tab**: Bấm phím **Tab** hoặc nhấp vào các viên thuốc (Tất cả, Liên kết, Tài khoản, Cửa hàng, Tác vụ) để lọc chính xác phạm vi tìm kiếm.
 - **Thực thi 1 chạm**: Dùng phím mũi tên `↑` `↓` để duyệt kết quả và bấm **Enter** để mở đường link, sao chép mật khẩu hoặc mở bản đồ cửa hàng ngay lập tức.
 
@@ -152,12 +152,12 @@ Tích hợp công nghệ trí tuệ nhân tạo (Google Gemini) để hỗ trợ
 
 ---
 
-## 13. 💾 Sao Lưu & Phục Hồi Dữ Liệu Toàn Diện (.fmbackup)
+## 13. 💾 Sao Lưu & Phục Hồi Dữ Liệu Toàn Diện (.buyobackup)
 
-Định dạng sao lưu độc quyền thế hệ mới của FM Workspace, giải quyết triệt để vấn đề chuyển dữ liệu sang máy tính mới:
+Định dạng sao lưu mã hóa AES-GCM-256 của Buyo (tương thích ngược khi phục hồi file `.fmbackup` cũ), giải quyết triệt để vấn đề chuyển dữ liệu sang máy tính mới:
 
-- **Bao gồm toàn bộ 100% dữ liệu**: Xuất tất cả Links, Tài khoản (kèm mật khẩu), Cửa hàng, toàn bộ Ghi chú (kể cả ảnh đính kèm dạng Base64 và tệp tin) cùng Cài đặt giao diện.
-- **Bảo vệ toàn vẹn bằng SHA-256**: Mỗi file sao lưu `.fmbackup` đều được ký mã băm cryptographic SHA-256. Hệ thống sẽ tự động phát hiện và ngăn chặn nếu file bị chỉnh sửa trái phép hoặc bị lỗi hỏng.
+- **Bao gồm toàn bộ 100% dữ liệu**: Xuất tất cả Links, Tài khoản (kèm mật khẩu), Cửa hàng, Đơn PO, toàn bộ Ghi chú (kể cả ảnh đính kèm và tệp tin) cùng Cài đặt giao diện.
+- **Bảo vệ toàn vẹn bằng SHA-256**: Mỗi file sao lưu `.buyobackup` đều được ký mã băm cryptographic SHA-256. Hệ thống sẽ tự động phát hiện và ngăn chặn nếu file bị chỉnh sửa trái phép hoặc bị lỗi hỏng.
 - **Chống mã độc (HTML Sanitization)**: Khi nhập file, hệ thống sẽ lọc sạch mọi mã script nguy hiểm để bảo vệ an toàn cho máy tính của bạn.
 - **Lựa chọn xử lý trùng lặp**:
   - *Bỏ qua trùng*: Dữ liệu đã có trên máy được giữ nguyên.
@@ -184,4 +184,4 @@ Vào mục **Cài đặt & Dữ liệu** ➔ **Giao diện**:
 
 ---
 
-*FM Workspace — Tác nghiệp thông minh, tốc độ vượt trội và bảo mật tối đa!* 🌿
+*Buyo — Gọn việc trọn nhịp, tốc độ vượt trội và bảo mật tối đa!*

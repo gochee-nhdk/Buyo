@@ -420,7 +420,7 @@ Apple's whitespace is the product's pedestal. Every tile begins with at least 64
 
 ---
 
-## FM Workspace Liquid Glass System (macOS 27 / iOS)
+## Buyo Design Surface System (macOS / iOS)
 
 > **Canonical Implementation:** `client/tailwind.config.ts`, `client/src/index.css`, and `client/src/components/ui/`.
 

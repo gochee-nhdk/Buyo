@@ -2,7 +2,7 @@ import { motionTokens } from '../lib/motion';
 
 /**
  * ==============================================================================
- * FM WORKSPACE - ALWAYS-ON APPLE MOTION HELPER
+ * BUYO - ALWAYS-ON APPLE MOTION HELPER
  * ==============================================================================
  * Animations and spring transitions ALWAYS run at full fidelity regardless of
  * OS/browser `prefers-reduced-motion: reduce` settings. Only an explicit
