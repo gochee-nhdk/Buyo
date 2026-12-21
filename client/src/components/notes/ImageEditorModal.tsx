@@ -49,6 +49,7 @@ import {
   PRESET_COLORS,
   FONT_FAMILIES,
 } from './image-editor/types';
+import { AppleColorSpectrum } from './image-editor/AppleColorSpectrum';
 import {
   type BaseTextStyle,
   hasCustomRunStyles,
@@ -147,6 +148,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
 
   // Advanced Color Picker state
   const [isColorPickerOpen, setIsColorPickerOpen] = useState<boolean>(false);
+  const [isMainSpectrumOpen, setIsMainSpectrumOpen] = useState<boolean>(false);
   const [customHexInput, setCustomHexInput] = useState<string>('#EF4444');
   const colorPickerRef = useRef<HTMLDivElement>(null);
 
@@ -164,6 +166,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
 
   // Text Effects Popover state
   const [isTextEffectsOpen, setIsTextEffectsOpen] = useState<boolean>(false);
+  const [isStrokeColorOpen, setIsStrokeColorOpen] = useState<boolean>(false);
   const textEffectsRef = useRef<HTMLDivElement>(null);
   const [textEffects, setTextEffects] = useState<TextEffects>({
     shadowEnabled: false,
@@ -264,6 +267,14 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
   const fontDropdownPresence = useAnimatedPresence(isFontDropdownOpen, motionTokens.duration.exit);
   const textEffectsPresence = useAnimatedPresence(isTextEffectsOpen, motionTokens.duration.exit);
   const fontSizePresence = useAnimatedPresence(isFontSizeOpen, motionTokens.duration.exit);
+
+  useEffect(() => {
+    if (!colorPickerPresence.shouldRender) setIsMainSpectrumOpen(false);
+  }, [colorPickerPresence.shouldRender]);
+
+  useEffect(() => {
+    if (!textEffectsPresence.shouldRender) setIsStrokeColorOpen(false);
+  }, [textEffectsPresence.shouldRender]);
 
   // Loaded Image state
   const [imgLoaded, setImgLoaded] = useState<boolean>(false);
@@ -3395,29 +3406,30 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                         })}
                       </div>
 
-                      {/* Row 2: Apple Spectrum Swatch + SF Pro HEX Input + Eyedropper */}
+                      {/* Row 2: Apple Spectrum Toggle + SF Pro HEX Input + Eyedropper */}
                       <div className="flex items-center gap-2 pt-2.5 border-t border-white/10">
-                        <label
-                          className="relative w-8 h-8 rounded-[10px] shrink-0 cursor-pointer flex items-center justify-center touch-manipulation transition-transform duration-200 ease-spring hover:scale-[1.06] active:scale-[0.94] shadow-[0_2px_8px_rgba(0,0,0,0.35)]"
+                        <button
+                          type="button"
+                          onMouseDown={(e) => e.preventDefault()}
+                          onClick={() => setIsMainSpectrumOpen((prev) => !prev)}
+                          aria-label="Mở bảng màu quang phổ"
+                          aria-expanded={isMainSpectrumOpen}
+                          className={cn(
+                            "relative w-8 h-8 rounded-[10px] shrink-0 cursor-pointer flex items-center justify-center touch-manipulation transition-[transform,box-shadow] duration-200 ease-spring hover:scale-[1.06] active:scale-[0.94] shadow-[0_2px_8px_rgba(0,0,0,0.35)]",
+                            isMainSpectrumOpen && "ring-2 ring-[#0A84FF] ring-offset-2 ring-offset-[#1c1c1e]"
+                          )}
                           style={{
                             background:
                               'conic-gradient(from 0deg, #FF3B30, #FF9500, #FFCC00, #34C759, #007AFF, #AF52DE, #FF2D55, #FF3B30)',
                             padding: '2px',
                           }}
-                          title="Chọn màu quang phổ"
+                          title="Mở bảng màu quang phổ"
                         >
                           <span
                             className="w-full h-full rounded-[8px] border border-black/25 shadow-[inset_0_1px_1px_rgba(255,255,255,0.22)] block"
                             style={{ backgroundColor: selectedColor }}
                           />
-                          <input
-                            type="color"
-                            aria-label="Chọn màu từ dải quang phổ"
-                            value={/^#[0-9A-Fa-f]{6}$/.test(selectedColor) ? selectedColor : '#EF4444'}
-                            onChange={(e) => handleColorChange(e.target.value.toUpperCase())}
-                            className="opacity-0 absolute inset-0 w-full h-full cursor-pointer"
-                          />
-                        </label>
+                        </button>
                         <div className="flex-1 flex items-center gap-1 h-8 px-2.5 rounded-[10px] bg-white/[0.08] border border-white/12 focus-within:border-[#0A84FF] focus-within:bg-white/[0.11] focus-within:ring-2 focus-within:ring-[#0A84FF]/30 transition-[background-color,border-color] duration-180 ease-spring">
                           <span className="text-[12px] font-sans font-semibold text-white/55 select-none">
                             #
@@ -3475,6 +3487,27 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                             <SFEyedropper size={14} />
                           </button>
                         )}
+                      </div>
+
+                      {/* Smooth Apple Spring Disclosure for 2D Spectrum + Hue Slider */}
+                      <div
+                        className={cn(
+                          "grid transition-[grid-template-rows,opacity] duration-240 ease-spring",
+                          isMainSpectrumOpen
+                            ? "grid-rows-[1fr] opacity-100"
+                            : "grid-rows-[0fr] opacity-0 pointer-events-none !mt-0"
+                        )}
+                      >
+                        <div className="overflow-hidden">
+                          <div className="pt-2.5 border-t border-white/10">
+                            <AppleColorSpectrum
+                              value={selectedColor}
+                              onChange={handleColorChange}
+                              showSwatches={false}
+                              showHexRow={false}
+                            />
+                          </div>
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -3772,211 +3805,324 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                       <SFSparkles size={14} />
                     </button>
 
-                    {/* Text Effects Menu — Apple HIG Dark Studio Glass with SF Pro Typography */}
-                    {textEffectsPresence.shouldRender && (
-                      <div
-                        className={cn(
-                          "absolute bottom-full mb-2.5 right-0 w-[296px] rounded-[20px] bg-[#1c1c1e] border border-white/14 shadow-[0_24px_64px_rgba(0,0,0,0.72),inset_0_1px_0_rgba(255,255,255,0.16)] p-2.5 z-50 text-white font-sans select-none",
-                          textEffectsPresence.isExiting ? "apple-popover-close-br" : "apple-popover-br"
-                        )}
-                      >
-                        <div className="flex flex-col gap-2 text-[12.5px]">
-                          {/* 1. Drop Shadow Controls */}
-                          <div className="flex flex-col gap-2 p-2.5 rounded-[13px] bg-white/[0.06] border border-white/[0.08]">
-                            <div className="flex items-center justify-between font-semibold tracking-[-0.01em] text-white/95">
-                              <span>Đổ bóng</span>
-                              <AppleSwitch
-                                checked={textEffects.shadowEnabled || false}
-                                onChange={(checked) =>
-                                  updateTextEffects((prev) => ({ ...prev, shadowEnabled: checked }))
-                                }
-                                size="sm"
-                                title="Bật/tắt đổ bóng chữ"
-                              />
-                            </div>
-                            {textEffects.shadowEnabled && (
-                              <div className="flex flex-col gap-2.5 pt-2.5 border-t border-white/[0.08]">
-                                <div className="grid grid-cols-[80px_1fr_38px] items-center gap-2.5">
-                                  <span className="text-[11.5px] font-medium text-white/65 truncate">Độ nhòe</span>
-                                  <input
-                                    type="range"
-                                    aria-label="Độ nhòe bóng chữ"
-                                    min={0}
-                                    max={20}
-                                    value={textEffects.shadowBlur ?? 6}
-                                    onChange={(e) =>
-                                      updateTextEffects((prev) => ({ ...prev, shadowBlur: Number(e.target.value) }))
-                                    }
-                                    style={{
-                                      background: `linear-gradient(to right, #0A84FF 0%, #0A84FF ${Math.round(((textEffects.shadowBlur ?? 6) / 20) * 100)}%, rgba(255,255,255,0.20) ${Math.round(((textEffects.shadowBlur ?? 6) / 20) * 100)}%, rgba(255,255,255,0.20) 100%)`,
-                                    }}
-                                    className={cn("w-full", APPLE_SLIDER_CLASS)}
-                                  />
-                                  <span className="text-[11.5px] font-sans font-medium text-white/85 text-right tabular-nums">{textEffects.shadowBlur ?? 6}px</span>
-                                </div>
-                                <div className="grid grid-cols-[80px_1fr_38px] items-center gap-2.5">
-                                  <span className="text-[11.5px] font-medium text-white/65 truncate">Khoảng cách</span>
-                                  <input
-                                    type="range"
-                                    aria-label="Khoảng cách bóng chữ"
-                                    min={0}
-                                    max={15}
-                                    value={textEffects.shadowOffset ?? 2}
-                                    onChange={(e) =>
-                                      updateTextEffects((prev) => ({ ...prev, shadowOffset: Number(e.target.value) }))
-                                    }
-                                    style={{
-                                      background: `linear-gradient(to right, #0A84FF 0%, #0A84FF ${Math.round(((textEffects.shadowOffset ?? 2) / 15) * 100)}%, rgba(255,255,255,0.20) ${Math.round(((textEffects.shadowOffset ?? 2) / 15) * 100)}%, rgba(255,255,255,0.20) 100%)`,
-                                    }}
-                                    className={cn("w-full", APPLE_SLIDER_CLASS)}
-                                  />
-                                  <span className="text-[11.5px] font-sans font-medium text-white/85 text-right tabular-nums">{textEffects.shadowOffset ?? 2}px</span>
-                                </div>
-                                <div className="grid grid-cols-[80px_1fr_38px] items-center gap-2.5">
-                                  <span className="text-[11.5px] font-medium text-white/65 truncate">Góc đổ</span>
-                                  <input
-                                    type="range"
-                                    aria-label="Góc đổ bóng chữ"
-                                    min={0}
-                                    max={360}
-                                    value={textEffects.shadowAngle ?? 45}
-                                    onChange={(e) =>
-                                      updateTextEffects((prev) => ({ ...prev, shadowAngle: Number(e.target.value) }))
-                                    }
-                                    style={{
-                                      background: `linear-gradient(to right, #0A84FF 0%, #0A84FF ${Math.round(((textEffects.shadowAngle ?? 45) / 360) * 100)}%, rgba(255,255,255,0.20) ${Math.round(((textEffects.shadowAngle ?? 45) / 360) * 100)}%, rgba(255,255,255,0.20) 100%)`,
-                                    }}
-                                    className={cn("w-full", APPLE_SLIDER_CLASS)}
-                                  />
-                                  <span className="text-[11.5px] font-sans font-medium text-white/85 text-right tabular-nums">{textEffects.shadowAngle ?? 45}°</span>
-                                </div>
-                              </div>
-                            )}
-                          </div>
-
-                          {/* 2. Text Outline / Stroke Controls */}
-                          <div className="flex flex-col gap-2 p-2.5 rounded-[13px] bg-white/[0.06] border border-white/[0.08]">
-                            <div className="flex items-center justify-between font-semibold tracking-[-0.01em] text-white/95">
-                              <span>Viền chữ</span>
-                              <AppleSwitch
-                                checked={textEffects.strokeEnabled || false}
-                                onChange={(checked) =>
-                                  updateTextEffects((prev) => ({ ...prev, strokeEnabled: checked }))
-                                }
-                                size="sm"
-                                title="Bật/tắt viền chữ"
-                              />
-                            </div>
-                            {textEffects.strokeEnabled && (
-                              <div className="flex flex-col gap-2.5 pt-2.5 border-t border-white/[0.08]">
-                                <div className="grid grid-cols-[80px_1fr_38px] items-center gap-2.5">
-                                  <span className="text-[11.5px] font-medium text-white/65 truncate">Độ dày</span>
-                                  <input
-                                    type="range"
-                                    aria-label="Độ dày viền chữ"
-                                    min={1}
-                                    max={8}
-                                    value={textEffects.strokeWidth ?? 2}
-                                    onChange={(e) =>
-                                      updateTextEffects((prev) => ({ ...prev, strokeWidth: Number(e.target.value) }))
-                                    }
-                                    style={{
-                                      background: `linear-gradient(to right, #0A84FF 0%, #0A84FF ${Math.round((((textEffects.strokeWidth ?? 2) - 1) / 7) * 100)}%, rgba(255,255,255,0.20) ${Math.round((((textEffects.strokeWidth ?? 2) - 1) / 7) * 100)}%, rgba(255,255,255,0.20) 100%)`,
-                                    }}
-                                    className={cn("w-full", APPLE_SLIDER_CLASS)}
-                                  />
-                                  <span className="text-[11.5px] font-sans font-medium text-white/85 text-right tabular-nums">{textEffects.strokeWidth ?? 2}px</span>
-                                </div>
-                                <div className="grid grid-cols-[80px_1fr_38px] items-center gap-2.5">
-                                  <span className="text-[11.5px] font-medium text-white/65 truncate">Màu viền</span>
-                                  <span className="text-[11.5px] font-sans font-medium text-white/85 tabular-nums uppercase tracking-[0.03em]">
-                                    {(textEffects.strokeColor || '#000000').toUpperCase()}
-                                  </span>
-                                  <div className="flex justify-end">
-                                    <label
-                                      className="relative w-6 h-6 rounded-full border border-white/35 shadow-[0_1px_4px_rgba(0,0,0,0.45),inset_0_1px_1px_rgba(255,255,255,0.18)] cursor-pointer transition-transform duration-150 ease-spring hover:scale-110 active:scale-95 block"
-                                      style={{ backgroundColor: textEffects.strokeColor || '#000000' }}
-                                      title="Chọn màu viền chữ"
-                                    >
-                                      <input
-                                        type="color"
-                                        aria-label="Màu viền chữ"
-                                        value={textEffects.strokeColor || '#000000'}
-                                        onChange={(e) =>
-                                          updateTextEffects((prev) => ({ ...prev, strokeColor: e.target.value.toUpperCase() }))
-                                        }
-                                        className="opacity-0 absolute inset-0 w-full h-full cursor-pointer"
-                                      />
-                                    </label>
-                                  </div>
-                                </div>
-                              </div>
-                            )}
-                          </div>
-
-                          {/* 3. Text Blur Controls */}
-                          <div className="flex flex-col gap-2 p-2.5 rounded-[13px] bg-white/[0.06] border border-white/[0.08]">
-                            <div className="flex items-center justify-between font-semibold tracking-[-0.01em] text-white/95">
-                              <span>Làm mờ</span>
-                              <AppleSwitch
-                                checked={textEffects.blurEnabled || false}
-                                onChange={(checked) =>
-                                  updateTextEffects((prev) => ({
-                                    ...prev,
-                                    blurEnabled: checked,
-                                    blurRadius: checked ? Math.max(1, prev.blurRadius || 2) : prev.blurRadius,
-                                  }))
-                                }
-                                size="sm"
-                                title="Bật/tắt làm mờ chữ"
-                              />
-                            </div>
-                            {textEffects.blurEnabled && (() => {
-                              const effectiveBlur = Math.max(1, textEffects.blurRadius || 2);
-                              const blurPct = Math.round(((effectiveBlur - 1) / 9) * 100);
-                              return (
-                                <div className="grid grid-cols-[80px_1fr_38px] items-center gap-2.5 pt-2.5 border-t border-white/[0.08]">
-                                  <span className="text-[11.5px] font-medium text-white/65 truncate">Mức mờ</span>
-                                  <input
-                                    type="range"
-                                    aria-label="Mức làm mờ chữ"
-                                    min={1}
-                                    max={10}
-                                    value={effectiveBlur}
-                                    onChange={(e) =>
-                                      updateTextEffects((prev) => ({ ...prev, blurRadius: Number(e.target.value) }))
-                                    }
-                                    style={{
-                                      background: `linear-gradient(to right, #0A84FF 0%, #0A84FF ${blurPct}%, rgba(255,255,255,0.20) ${blurPct}%, rgba(255,255,255,0.20) 100%)`,
-                                    }}
-                                    className={cn("w-full", APPLE_SLIDER_CLASS)}
-                                  />
-                                  <span className="text-[11.5px] font-sans font-medium text-white/85 text-right tabular-nums">{effectiveBlur}px</span>
-                                </div>
-                              );
-                            })()}
-                          </div>
-
-                          {(textEffects.shadowEnabled || textEffects.strokeEnabled || textEffects.blurEnabled) && (
+                    {/* Text Effects Menu — Apple HIG Dark Studio Inspector with Smooth Spring Accordions & Custom Spectrum Picker */}
+                    {textEffectsPresence.shouldRender && (() => {
+                      const hasAnyEffect = Boolean(
+                        textEffects.shadowEnabled || textEffects.strokeEnabled || textEffects.blurEnabled
+                      );
+                      const effectiveBlur = Math.max(1, textEffects.blurRadius || 2);
+                      const blurPct = Math.round(((effectiveBlur - 1) / 9) * 100);
+                      const activeStrokeHex = (textEffects.strokeColor || '#000000').toUpperCase();
+                      return (
+                        <div
+                          onMouseDown={(e) => {
+                            if ((e.target as HTMLElement).tagName !== 'INPUT') {
+                              e.preventDefault();
+                            }
+                          }}
+                          className={cn(
+                            "absolute bottom-full mb-2.5 right-0 w-[304px] rounded-[20px] bg-[#1c1c1e]/98 border border-white/14 shadow-[0_26px_64px_rgba(0,0,0,0.74),inset_0_0.5px_0_rgba(255,255,255,0.16)] p-3 z-50 text-white font-sans select-none",
+                            textEffectsPresence.isExiting ? "apple-popover-close-br" : "apple-popover-br"
+                          )}
+                        >
+                          {/* Inspector Header */}
+                          <div className="flex items-center justify-between px-1 pb-2.5">
+                            <span className="text-[12px] font-semibold tracking-[-0.01em] text-white/92">
+                              Hiệu ứng chữ
+                            </span>
                             <button
                               type="button"
                               onMouseDown={(e) => e.preventDefault()}
-                              onClick={() =>
+                              onClick={() => {
+                                setIsStrokeColorOpen(false);
                                 updateTextEffects((prev) => ({
                                   ...prev,
                                   shadowEnabled: false,
                                   strokeEnabled: false,
                                   blurEnabled: false,
-                                }))
-                              }
-                              className="h-7 rounded-[10px] bg-white/[0.06] hover:bg-white/[0.12] text-[11.5px] font-medium text-white/75 hover:text-white transition-colors cursor-pointer"
+                                }));
+                              }}
+                              disabled={!hasAnyEffect}
+                              className={cn(
+                                "h-6 px-2.5 rounded-full text-[11px] font-medium transition-[opacity,transform,background-color,color] duration-180 ease-spring",
+                                hasAnyEffect
+                                  ? "opacity-100 scale-100 bg-white/[0.08] hover:bg-white/[0.15] text-[#64D2FF] active:scale-95 cursor-pointer"
+                                  : "opacity-0 scale-95 pointer-events-none"
+                              )}
                             >
-                              Tắt tất cả hiệu ứng
+                              Đặt lại
                             </button>
-                          )}
+                          </div>
+
+                          <div className="flex flex-col gap-2 text-[12.5px]">
+                            {/* 1. Drop Shadow Controls */}
+                            <div
+                              className={cn(
+                                "rounded-[14px] border px-3 py-2.5 transition-[background-color,border-color] duration-200 ease-spring",
+                                textEffects.shadowEnabled
+                                  ? "bg-white/[0.075] border-white/[0.12]"
+                                  : "bg-white/[0.045] border-white/[0.07]"
+                              )}
+                            >
+                              <div className="flex items-center justify-between font-semibold tracking-[-0.01em] text-white/95">
+                                <span>Đổ bóng</span>
+                                <AppleSwitch
+                                  checked={textEffects.shadowEnabled || false}
+                                  onChange={(checked) =>
+                                    updateTextEffects((prev) => ({ ...prev, shadowEnabled: checked }))
+                                  }
+                                  size="sm"
+                                  title="Bật/tắt đổ bóng chữ"
+                                />
+                              </div>
+                              <div
+                                className={cn(
+                                  "grid transition-[grid-template-rows,opacity] duration-240 ease-spring",
+                                  textEffects.shadowEnabled
+                                    ? "grid-rows-[1fr] opacity-100"
+                                    : "grid-rows-[0fr] opacity-0 pointer-events-none"
+                                )}
+                              >
+                                <div className="overflow-hidden">
+                                  <div className="flex flex-col gap-2.5 pt-2.5 mt-2.5 border-t border-white/[0.08]">
+                                    <div className="grid grid-cols-[76px_1fr_36px] items-center gap-2.5">
+                                      <span className="text-[11.5px] font-medium text-white/65 truncate">Độ nhòe</span>
+                                      <input
+                                        type="range"
+                                        aria-label="Độ nhòe bóng chữ"
+                                        min={0}
+                                        max={20}
+                                        value={textEffects.shadowBlur ?? 6}
+                                        onChange={(e) =>
+                                          updateTextEffects((prev) => ({ ...prev, shadowBlur: Number(e.target.value) }))
+                                        }
+                                        style={{
+                                          background: `linear-gradient(to right, #0A84FF 0%, #0A84FF ${Math.round(((textEffects.shadowBlur ?? 6) / 20) * 100)}%, rgba(255,255,255,0.20) ${Math.round(((textEffects.shadowBlur ?? 6) / 20) * 100)}%, rgba(255,255,255,0.20) 100%)`,
+                                        }}
+                                        className={cn("w-full", APPLE_SLIDER_CLASS)}
+                                      />
+                                      <span className="text-[11.5px] font-sans font-medium text-white/85 text-right tabular-nums">
+                                        {textEffects.shadowBlur ?? 6}px
+                                      </span>
+                                    </div>
+                                    <div className="grid grid-cols-[76px_1fr_36px] items-center gap-2.5">
+                                      <span className="text-[11.5px] font-medium text-white/65 truncate">Khoảng cách</span>
+                                      <input
+                                        type="range"
+                                        aria-label="Khoảng cách bóng chữ"
+                                        min={0}
+                                        max={15}
+                                        value={textEffects.shadowOffset ?? 2}
+                                        onChange={(e) =>
+                                          updateTextEffects((prev) => ({ ...prev, shadowOffset: Number(e.target.value) }))
+                                        }
+                                        style={{
+                                          background: `linear-gradient(to right, #0A84FF 0%, #0A84FF ${Math.round(((textEffects.shadowOffset ?? 2) / 15) * 100)}%, rgba(255,255,255,0.20) ${Math.round(((textEffects.shadowOffset ?? 2) / 15) * 100)}%, rgba(255,255,255,0.20) 100%)`,
+                                        }}
+                                        className={cn("w-full", APPLE_SLIDER_CLASS)}
+                                      />
+                                      <span className="text-[11.5px] font-sans font-medium text-white/85 text-right tabular-nums">
+                                        {textEffects.shadowOffset ?? 2}px
+                                      </span>
+                                    </div>
+                                    <div className="grid grid-cols-[76px_1fr_36px] items-center gap-2.5">
+                                      <span className="text-[11.5px] font-medium text-white/65 truncate">Góc đổ</span>
+                                      <input
+                                        type="range"
+                                        aria-label="Góc đổ bóng chữ"
+                                        min={0}
+                                        max={360}
+                                        value={textEffects.shadowAngle ?? 45}
+                                        onChange={(e) =>
+                                          updateTextEffects((prev) => ({ ...prev, shadowAngle: Number(e.target.value) }))
+                                        }
+                                        style={{
+                                          background: `linear-gradient(to right, #0A84FF 0%, #0A84FF ${Math.round(((textEffects.shadowAngle ?? 45) / 360) * 100)}%, rgba(255,255,255,0.20) ${Math.round(((textEffects.shadowAngle ?? 45) / 360) * 100)}%, rgba(255,255,255,0.20) 100%)`,
+                                        }}
+                                        className={cn("w-full", APPLE_SLIDER_CLASS)}
+                                      />
+                                      <span className="text-[11.5px] font-sans font-medium text-white/85 text-right tabular-nums">
+                                        {textEffects.shadowAngle ?? 45}°
+                                      </span>
+                                    </div>
+                                  </div>
+                                </div>
+                              </div>
+                            </div>
+
+                            {/* 2. Text Outline / Stroke Controls */}
+                            <div
+                              className={cn(
+                                "rounded-[14px] border px-3 py-2.5 transition-[background-color,border-color] duration-200 ease-spring",
+                                textEffects.strokeEnabled
+                                  ? "bg-white/[0.075] border-white/[0.12]"
+                                  : "bg-white/[0.045] border-white/[0.07]"
+                              )}
+                            >
+                              <div className="flex items-center justify-between font-semibold tracking-[-0.01em] text-white/95">
+                                <span>Viền chữ</span>
+                                <AppleSwitch
+                                  checked={textEffects.strokeEnabled || false}
+                                  onChange={(checked) => {
+                                    if (!checked) setIsStrokeColorOpen(false);
+                                    updateTextEffects((prev) => ({ ...prev, strokeEnabled: checked }));
+                                  }}
+                                  size="sm"
+                                  title="Bật/tắt viền chữ"
+                                />
+                              </div>
+                              <div
+                                className={cn(
+                                  "grid transition-[grid-template-rows,opacity] duration-240 ease-spring",
+                                  textEffects.strokeEnabled
+                                    ? "grid-rows-[1fr] opacity-100"
+                                    : "grid-rows-[0fr] opacity-0 pointer-events-none"
+                                )}
+                              >
+                                <div className="overflow-hidden">
+                                  <div className="flex flex-col gap-2.5 pt-2.5 mt-2.5 border-t border-white/[0.08]">
+                                    <div className="grid grid-cols-[76px_1fr_36px] items-center gap-2.5">
+                                      <span className="text-[11.5px] font-medium text-white/65 truncate">Độ dày</span>
+                                      <input
+                                        type="range"
+                                        aria-label="Độ dày viền chữ"
+                                        min={1}
+                                        max={8}
+                                        value={textEffects.strokeWidth ?? 2}
+                                        onChange={(e) =>
+                                          updateTextEffects((prev) => ({ ...prev, strokeWidth: Number(e.target.value) }))
+                                        }
+                                        style={{
+                                          background: `linear-gradient(to right, #0A84FF 0%, #0A84FF ${Math.round((((textEffects.strokeWidth ?? 2) - 1) / 7) * 100)}%, rgba(255,255,255,0.20) ${Math.round((((textEffects.strokeWidth ?? 2) - 1) / 7) * 100)}%, rgba(255,255,255,0.20) 100%)`,
+                                        }}
+                                        className={cn("w-full", APPLE_SLIDER_CLASS)}
+                                      />
+                                      <span className="text-[11.5px] font-sans font-medium text-white/85 text-right tabular-nums">
+                                        {textEffects.strokeWidth ?? 2}px
+                                      </span>
+                                    </div>
+
+                                    {/* Apple Dark Studio Stroke Color Trigger (replaces native OS light dialog) */}
+                                    <div className="flex items-center justify-between gap-2">
+                                      <span className="text-[11.5px] font-medium text-white/65">Màu viền</span>
+                                      <button
+                                        type="button"
+                                        onMouseDown={(e) => e.preventDefault()}
+                                        onClick={() => setIsStrokeColorOpen((prev) => !prev)}
+                                        aria-expanded={isStrokeColorOpen}
+                                        aria-label="Chọn màu viền chữ"
+                                        className={cn(
+                                          "h-7 pl-2 pr-2 rounded-full border flex items-center gap-2 transition-[background-color,border-color,transform] duration-180 ease-spring active:scale-[0.97] cursor-pointer",
+                                          isStrokeColorOpen
+                                            ? "bg-white/[0.14] border-[#0A84FF]/65"
+                                            : "bg-white/[0.06] border-white/[0.10] hover:bg-white/[0.11]"
+                                        )}
+                                      >
+                                        <span
+                                          className="w-4 h-4 rounded-full border border-white/35 shadow-[inset_0_1px_1px_rgba(255,255,255,0.2)] shrink-0"
+                                          style={{ backgroundColor: activeStrokeHex }}
+                                        />
+                                        <span className="text-[11.5px] font-sans font-semibold text-white/90 tabular-nums uppercase tracking-[0.03em]">
+                                          {activeStrokeHex}
+                                        </span>
+                                        <SFChevronDown
+                                          size={9.5}
+                                          className={cn(
+                                            "text-white/55 transition-transform duration-200 ease-spring",
+                                            isStrokeColorOpen ? "rotate-180 text-[#64D2FF]" : "rotate-0"
+                                          )}
+                                        />
+                                      </button>
+                                    </div>
+
+                                    {/* Smooth Apple Spring Disclosure for Inline Dark Studio Color Spectrum */}
+                                    <div
+                                      className={cn(
+                                        "grid transition-[grid-template-rows,opacity] duration-240 ease-spring",
+                                        isStrokeColorOpen
+                                          ? "grid-rows-[1fr] opacity-100"
+                                          : "grid-rows-[0fr] opacity-0 pointer-events-none -mt-2.5"
+                                      )}
+                                    >
+                                      <div className="overflow-hidden">
+                                        <div className="pt-2.5 border-t border-white/[0.08]">
+                                          <AppleColorSpectrum
+                                            value={activeStrokeHex}
+                                            onChange={(hex) =>
+                                              updateTextEffects((prev) => ({ ...prev, strokeColor: hex }))
+                                            }
+                                            showSwatches
+                                            showHexRow
+                                            supportsEyeDropper={supportsEyeDropper}
+                                          />
+                                        </div>
+                                      </div>
+                                    </div>
+                                  </div>
+                                </div>
+                              </div>
+                            </div>
+
+                            {/* 3. Text Blur Controls */}
+                            <div
+                              className={cn(
+                                "rounded-[14px] border px-3 py-2.5 transition-[background-color,border-color] duration-200 ease-spring",
+                                textEffects.blurEnabled
+                                  ? "bg-white/[0.075] border-white/[0.12]"
+                                  : "bg-white/[0.045] border-white/[0.07]"
+                              )}
+                            >
+                              <div className="flex items-center justify-between font-semibold tracking-[-0.01em] text-white/95">
+                                <span>Làm mờ</span>
+                                <AppleSwitch
+                                  checked={textEffects.blurEnabled || false}
+                                  onChange={(checked) =>
+                                    updateTextEffects((prev) => ({
+                                      ...prev,
+                                      blurEnabled: checked,
+                                      blurRadius: checked ? Math.max(1, prev.blurRadius || 2) : prev.blurRadius,
+                                    }))
+                                  }
+                                  size="sm"
+                                  title="Bật/tắt làm mờ chữ"
+                                />
+                              </div>
+                              <div
+                                className={cn(
+                                  "grid transition-[grid-template-rows,opacity] duration-240 ease-spring",
+                                  textEffects.blurEnabled
+                                    ? "grid-rows-[1fr] opacity-100"
+                                    : "grid-rows-[0fr] opacity-0 pointer-events-none"
+                                )}
+                              >
+                                <div className="overflow-hidden">
+                                  <div className="grid grid-cols-[76px_1fr_36px] items-center gap-2.5 pt-2.5 mt-2.5 border-t border-white/[0.08]">
+                                    <span className="text-[11.5px] font-medium text-white/65 truncate">Mức mờ</span>
+                                    <input
+                                      type="range"
+                                      aria-label="Mức làm mờ chữ"
+                                      min={1}
+                                      max={10}
+                                      value={effectiveBlur}
+                                      onChange={(e) =>
+                                        updateTextEffects((prev) => ({ ...prev, blurRadius: Number(e.target.value) }))
+                                      }
+                                      style={{
+                                        background: `linear-gradient(to right, #0A84FF 0%, #0A84FF ${blurPct}%, rgba(255,255,255,0.20) ${blurPct}%, rgba(255,255,255,0.20) 100%)`,
+                                      }}
+                                      className={cn("w-full", APPLE_SLIDER_CLASS)}
+                                    />
+                                    <span className="text-[11.5px] font-sans font-medium text-white/85 text-right tabular-nums">
+                                      {effectiveBlur}px
+                                    </span>
+                                  </div>
+                                </div>
+                              </div>
+                            </div>
+                          </div>
                         </div>
-                      </div>
-                    )}
+                      );
+                    })()}
                   </div>
 
                   {/* Apple Unlimited Font Size Pill (Inline Editable + Steppers + Spring Preset/Slider Popover) */}
