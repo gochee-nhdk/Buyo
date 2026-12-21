@@ -1,7 +1,7 @@
 import { BrowserRouter } from 'react-router-dom';
 import toast, { Toaster, resolveValue, useToasterStore } from 'react-hot-toast';
 import { Suspense, useEffect, useRef, useState } from 'react';
-import { SFCheckmarkCircleFill, SFExclamationmarkCircle, SFInfoCircle, SFArrowClockwise } from 'sf-symbols-lib';
+import { SFCheckmarkCircleFill, SFExclamationmarkCircle, SFInfoCircle, SFArrowClockwise, SFXmark } from 'sf-symbols-lib';
 import { Analytics } from '@vercel/analytics/react';
 import { ErrorBoundary } from '@/components/ui/ErrorBoundary';
 import RoutesConfig from './routes';
@@ -123,6 +123,63 @@ function LowPowerSync() {
   return null;
 }
 
+function UpdateAvailableToast({
+  toastId,
+  onReload,
+}: {
+  toastId: string;
+  onReload: () => void;
+}) {
+  const [isUpdating, setIsUpdating] = useState(false);
+
+  return (
+    <div
+      onClick={(e) => e.stopPropagation()}
+      className="flex items-center justify-between gap-3 w-full"
+    >
+      <div className="flex items-center gap-2.5 min-w-0">
+        <div className="w-7 h-7 rounded-full bg-[#0071e3]/12 dark:bg-[#0a84ff]/20 text-[#0071e3] dark:text-[#4da6ff] flex items-center justify-center shrink-0">
+          <SFArrowClockwise size={13.5} className={isUpdating ? 'animate-spin' : undefined} />
+        </div>
+        <div className="min-w-0">
+          <div className="text-[13px] font-semibold tracking-[-0.01em] text-[#1d1d1f] dark:text-[#f5f5f7] leading-tight truncate">
+            Bản cập nhật mới
+          </div>
+          <div className="text-[11.5px] font-normal text-[#6e6e73] dark:text-[#a1a1a6] leading-tight truncate mt-0.5">
+            {isUpdating ? 'Đang làm mới Buyo...' : 'Sẵn sàng áp dụng cho Buyo'}
+          </div>
+        </div>
+      </div>
+
+      <div className="flex items-center gap-1 shrink-0">
+        <button
+          type="button"
+          disabled={isUpdating}
+          onClick={() => {
+            if (isUpdating) return;
+            setIsUpdating(true);
+            onReload();
+          }}
+          className="h-7 px-3 rounded-full text-[12px] font-semibold text-white bg-[#0071e3] hover:bg-[#0077ed] active:scale-[0.96] disabled:opacity-75 disabled:cursor-wait transition-[background-color,transform,opacity] duration-micro ease-spring cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-macos-blue/50"
+        >
+          {isUpdating ? 'Đang tải...' : 'Cập nhật'}
+        </button>
+        {!isUpdating && (
+          <button
+            type="button"
+            onClick={() => toast.dismiss(toastId)}
+            aria-label="Để sau"
+            title="Để sau"
+            className="w-6 h-6 rounded-full inline-flex items-center justify-center text-[#86868b] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/[0.06] dark:hover:bg-white/10 active:scale-90 transition-[color,background-color,transform] duration-micro ease-spring cursor-pointer"
+          >
+            <SFXmark size={11} />
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function ServiceWorkerUpdater() {
   useEffect(() => {
     if (
@@ -149,30 +206,15 @@ function ServiceWorkerUpdater() {
         window.clearTimeout(reloadFallbackTimer);
         reloadFallbackTimer = null;
       }
-      window.location.reload();
+      requestAnimationFrame(() => {
+        window.location.reload();
+      });
     };
 
     const showUpdateToast = (onReload: () => void) => {
       if (isDisposed) return;
       toast(
-        (t) => (
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="flex items-center justify-between gap-3 text-macos-body text-fm-textPrimary"
-          >
-            <span className="font-medium">Đã có bản cập nhật mới cho Buyo.</span>
-            <button
-              type="button"
-              onClick={() => {
-                toast.dismiss(t.id);
-                onReload();
-              }}
-              className="px-3 py-1 rounded-pill text-macos-callout font-semibold text-white bg-fm-accent hover:bg-fm-accentHover active:scale-[0.98] shrink-0 transition-[background-color,transform] duration-micro ease-spring cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-macos-blue/50"
-            >
-              Tải lại
-            </button>
-          </div>
-        ),
+        (t) => <UpdateAvailableToast toastId={t.id} onReload={onReload} />,
         { id: 'sw-update-available', duration: Infinity }
       );
     };
@@ -181,8 +223,8 @@ function ServiceWorkerUpdater() {
       showUpdateToast(() => {
         userConfirmedReload = true;
         waitingWorker.postMessage({ type: 'SKIP_WAITING' });
-        // Safety fallback if controllerchange never fires for an edge-case worker state
-        reloadFallbackTimer = window.setTimeout(triggerReload, 1500);
+        // Fast safety fallback if controllerchange never fires for an edge-case worker state
+        reloadFallbackTimer = window.setTimeout(triggerReload, 900);
       });
     };
 
@@ -276,6 +318,9 @@ function ServiceWorkerUpdater() {
           void handleWaitingWorker(reg.waiting);
         } else if (reg.installing) {
           watchInstallingWorker(reg.installing);
+        } else {
+          // Kick off immediate non-blocking update check right after mount
+          void checkForUpdates(true);
         }
         document.addEventListener('visibilitychange', handleVisibilityChange);
         window.addEventListener('focus', handleFocus);
@@ -290,11 +335,7 @@ function ServiceWorkerUpdater() {
       }
     };
 
-    if (document.readyState === 'complete') {
-      void registerSw();
-    } else {
-      window.addEventListener('load', registerSw, { once: true });
-    }
+    void registerSw();
 
     return () => {
       isDisposed = true;
@@ -314,7 +355,6 @@ function ServiceWorkerUpdater() {
       window.removeEventListener('focus', handleFocus);
       window.removeEventListener('online', handleOnline);
       navigator.serviceWorker.removeEventListener('controllerchange', handleControllerChange);
-      window.removeEventListener('load', registerSw);
     };
   }, []);
 

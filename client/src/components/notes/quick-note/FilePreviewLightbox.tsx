@@ -106,11 +106,11 @@ const renderDocxBlock = (b: DocxBlock, idx: number, inTableCell = false): React.
         className="my-8 flex items-center gap-3 select-none"
         aria-label="Ngắt trang"
       >
-        <div className="flex-1 h-px bg-black/10 dark:bg-white/15" />
-        <span className="text-[10.5px] font-medium text-[#86868b] tracking-wide uppercase">
+        <div className="flex-1 h-px bg-black/12" />
+        <span className="text-[10.5px] font-medium text-[#6e6e73] tracking-wide">
           Ngắt trang
         </span>
-        <div className="flex-1 h-px bg-black/10 dark:bg-white/15" />
+        <div className="flex-1 h-px bg-black/12" />
       </div>
     );
   }
@@ -139,7 +139,7 @@ const renderDocxBlock = (b: DocxBlock, idx: number, inTableCell = false): React.
         key={idx}
         style={blockStyle}
         className={cn(
-          'text-[21px] font-bold text-[#1d1d1f] dark:text-white pt-2 pb-1.5 tracking-tight',
+          'text-[21px] font-bold text-[#1d1d1f] pt-2 pb-1.5 tracking-tight',
           alignClass
         )}
       >
@@ -153,7 +153,7 @@ const renderDocxBlock = (b: DocxBlock, idx: number, inTableCell = false): React.
         key={idx}
         style={blockStyle}
         className={cn(
-          'text-[17.5px] font-bold text-[#1d1d1f] dark:text-white pt-2 pb-1 tracking-tight',
+          'text-[17.5px] font-bold text-[#1d1d1f] pt-2 pb-1 tracking-tight',
           alignClass
         )}
       >
@@ -167,7 +167,7 @@ const renderDocxBlock = (b: DocxBlock, idx: number, inTableCell = false): React.
         key={idx}
         style={blockStyle}
         className={cn(
-          'text-[15px] font-semibold text-[#1d1d1f] dark:text-white pt-1.5',
+          'text-[15px] font-semibold text-[#1d1d1f] pt-1.5',
           alignClass
         )}
       >
@@ -180,9 +180,9 @@ const renderDocxBlock = (b: DocxBlock, idx: number, inTableCell = false): React.
       <div
         key={idx}
         style={blockStyle}
-        className="flex items-start gap-2.5 text-[14px] leading-[1.65] text-[#1d1d1f] dark:text-[#f5f5f7] pl-4"
+        className="flex items-start gap-2.5 text-[14px] leading-[1.65] text-[#1d1d1f] pl-4"
       >
-        <span className="text-[#1d1d1f] dark:text-[#f5f5f7] select-none mt-[1px]">•</span>
+        <span className="text-[#1d1d1f] select-none mt-[1px]">•</span>
         <span className={cn('flex-1', alignClass)}>{renderDocxRuns(b.runs, b.text)}</span>
       </div>
     );
@@ -213,10 +213,10 @@ const renderDocxBlock = (b: DocxBlock, idx: number, inTableCell = false): React.
                       cellStyle.width = `${cell.widthPercent}%`;
                     }
                     if (hasBorders) {
-                      cellStyle.borderTop = cell.borderTop || '1px solid #d2d2d7';
-                      cellStyle.borderRight = cell.borderRight || '1px solid #d2d2d7';
-                      cellStyle.borderBottom = cell.borderBottom || '1px solid #d2d2d7';
-                      cellStyle.borderLeft = cell.borderLeft || '1px solid #d2d2d7';
+                      cellStyle.borderTop = cell.borderTop === 'none' ? 'none' : cell.borderTop || '1px solid #c7c7cc';
+                      cellStyle.borderRight = cell.borderRight === 'none' ? 'none' : cell.borderRight || '1px solid #c7c7cc';
+                      cellStyle.borderBottom = cell.borderBottom === 'none' ? 'none' : cell.borderBottom || '1px solid #c7c7cc';
+                      cellStyle.borderLeft = cell.borderLeft === 'none' ? 'none' : cell.borderLeft || '1px solid #c7c7cc';
                     }
                     return (
                       <td
@@ -225,7 +225,7 @@ const renderDocxBlock = (b: DocxBlock, idx: number, inTableCell = false): React.
                         rowSpan={cell.rowSpan > 1 ? cell.rowSpan : undefined}
                         style={cellStyle}
                         className={cn(
-                          'text-[13.5px] leading-[1.55] break-words',
+                          'text-[13.5px] leading-[1.55] text-[#1d1d1f] break-words',
                           hasBorders ? 'px-2.5 py-1.5' : 'px-1.5 py-1'
                         )}
                       >
@@ -246,14 +246,14 @@ const renderDocxBlock = (b: DocxBlock, idx: number, inTableCell = false): React.
     if (b.tableRows) {
       return (
         <div key={idx} className="overflow-x-auto my-4">
-          <table className="w-full border-collapse text-[13px] border border-[#d2d2d7] dark:border-white/15">
+          <table className="w-full border-collapse text-[13px] text-[#1d1d1f] border border-[#c7c7cc]">
             <tbody>
               {b.tableRows.map((tr, rIdx) => (
                 <tr key={rIdx}>
                   {tr.map((tc, cIdx) => (
                     <td
                       key={cIdx}
-                      className="px-2.5 py-1.5 border border-[#d2d2d7] dark:border-white/15"
+                      className="px-2.5 py-1.5 border border-[#c7c7cc]"
                     >
                       {tc}
                     </td>
@@ -273,7 +273,7 @@ const renderDocxBlock = (b: DocxBlock, idx: number, inTableCell = false): React.
       style={blockStyle}
       className={cn(
         inTableCell ? 'text-[13.5px] leading-[1.5]' : 'text-[14.5px] leading-[1.7]',
-        'text-[#1d1d1f] dark:text-[#e5e5ea] whitespace-pre-wrap',
+        'text-[#1d1d1f] whitespace-pre-wrap',
         b.bold && 'font-bold',
         alignClass
       )}
@@ -323,14 +323,14 @@ export const FilePreviewLightbox: React.FC<FilePreviewLightboxProps> = React.mem
         zIndex={10010}
         title={currentFilePreview ? `Xem trước tệp ${currentFilePreview.name}` : 'Xem trước tệp'}
         overlayClassName={cn(
-          'transition-[padding] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]',
+          'transition-[padding] duration-spatial ease-fluid',
           isPreviewFullscreen ? 'p-0 sm:p-0' : 'p-3 sm:p-6'
         )}
         contentClassName={cn(
-          'relative bg-white dark:bg-[#1c1c20] flex flex-col overflow-hidden transition-[width,height,max-width,max-height,border-radius,box-shadow,transform] duration-320 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-[width,height,transform,border-radius]',
+          'relative bg-white dark:bg-[#1c1c20] flex flex-col overflow-hidden transition-[width,height,max-width,max-height,border-radius,box-shadow] duration-spatial ease-fluid will-change-[width,height,max-width,max-height,border-radius]',
           isPreviewFullscreen
-            ? 'w-full h-full max-w-none max-h-none rounded-none shadow-none border-0'
-            : 'w-full max-w-5xl h-[86vh] max-h-[860px] rounded-[22px] shadow-[0_28px_72px_-12px_rgba(0,0,0,0.42),0_6px_20px_rgba(0,0,0,0.12)] border border-black/[0.08] dark:border-white/[0.12]'
+            ? 'w-full max-w-[100vw] h-[100dvh] max-h-[100dvh] rounded-none shadow-none border-0'
+            : 'w-full max-w-[1024px] h-[86dvh] max-h-[860px] rounded-[22px] shadow-[0_28px_72px_-12px_rgba(0,0,0,0.42),0_6px_20px_rgba(0,0,0,0.12)] border border-black/[0.08] dark:border-white/[0.12]'
         )}
       >
         {currentFilePreview && (
@@ -596,8 +596,8 @@ export const FilePreviewLightbox: React.FC<FilePreviewLightboxProps> = React.mem
                 <div className="w-full flex-1 overflow-y-auto py-6 sm:py-10 px-3 sm:px-8 flex justify-center items-start">
                   <div
                     className={cn(
-                      'w-full transition-[max-width] duration-300 bg-white dark:bg-[#1c1c20] rounded-[6px] border border-black/[0.08] dark:border-white/[0.1] px-8 sm:px-14 md:px-16 py-10 sm:py-14 shadow-[0_8px_30px_rgba(0,0,0,0.08),0_1px_3px_rgba(0,0,0,0.04)] dark:shadow-[0_12px_40px_rgba(0,0,0,0.5)] text-left select-text space-y-2.5 shrink-0 h-fit',
-                      isPreviewFullscreen ? 'max-w-[1040px]' : 'max-w-[794px]'
+                      'w-full transition-[max-width] duration-spatial ease-fluid bg-white text-[#1d1d1f] rounded-[8px] border border-black/[0.08] dark:border-white/[0.12] px-8 sm:px-14 md:px-16 py-10 sm:py-14 shadow-[0_8px_30px_rgba(0,0,0,0.08),0_1px_3px_rgba(0,0,0,0.04)] dark:shadow-[0_18px_48px_rgba(0,0,0,0.65)] text-left select-text space-y-2.5 shrink-0 h-fit',
+                      isPreviewFullscreen ? 'max-w-[960px]' : 'max-w-[794px]'
                     )}
                     style={{ fontFamily: '"Times New Roman", "SF Pro Text", Georgia, serif' }}
                   >

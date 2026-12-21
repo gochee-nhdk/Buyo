@@ -1,6 +1,6 @@
 export const BUILD_ID_PLACEHOLDER = '__BUILD_ID__';
-export const SW_UPDATE_POLL_INTERVAL_MS = 60_000;
-export const SW_UPDATE_MIN_THROTTLE_MS = 30_000;
+export const SW_UPDATE_POLL_INTERVAL_MS = 20_000;
+export const SW_UPDATE_MIN_THROTTLE_MS = 8_000;
 
 export type WaitingWorkerAction = 'activate-silently' | 'prompt-update';
 export type ControllerChangeAction = 'reload' | 'prompt-reload' | 'ignore';
@@ -56,7 +56,7 @@ export function decideControllerChangeAction(
 
 export function queryWorkerBuildId(
   worker: Pick<ServiceWorker, 'postMessage' | 'state'> | null | undefined,
-  timeoutMs = 1500
+  timeoutMs = 600
 ): Promise<string | null> {
   if (!worker || worker.state === 'redundant' || typeof MessageChannel === 'undefined') {
     return Promise.resolve(null);

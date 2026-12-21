@@ -455,7 +455,8 @@ const HIGHLIGHT_COLOR_MAP: Record<string, string> = {
 const parseWordBorder = (el: Element | undefined | null): string | undefined => {
   if (!el) return undefined;
   const val = (el.getAttribute('w:val') || '').toLowerCase();
-  if (!val || val === 'none' || val === 'nil') return undefined;
+  if (!val) return undefined;
+  if (val === 'none' || val === 'nil') return 'none';
   const sz = parseInt(el.getAttribute('w:sz') || '4', 10);
   const px = Math.max(1, Math.min(3, Math.round(sz / 6)));
   const color = normalizeHexColor(el.getAttribute('w:color')) || '#1d1d1f';
@@ -463,7 +464,100 @@ const parseWordBorder = (el: Element | undefined | null): string | undefined => 
   return `${px}px ${style} ${color}`;
 };
 
-const parseParagraphRuns = (pEl: Element, relImageMap: Map<string, string>): { runs: DocxRun[]; text: string } => {
+interface WordStyleInfo {
+  bold?: boolean;
+  italic?: boolean;
+  underline?: boolean;
+  color?: string;
+  fontSize?: number;
+  fontFamily?: string;
+  align?: 'left' | 'center' | 'right' | 'justify';
+  basedOn?: string;
+  name?: string;
+}
+
+const parseWordStylesMap = (stylesBytes?: Uint8Array): Map<string, WordStyleInfo> => {
+  const map = new Map<string, WordStyleInfo>();
+  if (!stylesBytes) return map;
+  try {
+    const parser = new DOMParser();
+    const xml = parser.parseFromString(new TextDecoder('utf-8').decode(stylesBytes), 'application/xml');
+    const styleEls = Array.from(xml.getElementsByTagName('w:style'));
+    for (const sEl of styleEls) {
+      const id = sEl.getAttribute('w:styleId') || '';
+      if (!id) continue;
+      const name = sEl.getElementsByTagName('w:name')[0]?.getAttribute('w:val') || undefined;
+      const basedOn = sEl.getElementsByTagName('w:basedOn')[0]?.getAttribute('w:val') || undefined;
+      const pPr = Array.from(sEl.children).find((c) => c.nodeName === 'w:pPr');
+      const rPr = Array.from(sEl.children).find((c) => c.nodeName === 'w:rPr');
+
+      const jcVal = pPr?.getElementsByTagName('w:jc')[0]?.getAttribute('w:val') || '';
+      const align: WordStyleInfo['align'] =
+        jcVal === 'center'
+          ? 'center'
+          : jcVal === 'right'
+          ? 'right'
+          : jcVal === 'both' || jcVal === 'distribute'
+          ? 'justify'
+          : jcVal === 'left'
+          ? 'left'
+          : undefined;
+
+      const boldEl = rPr?.getElementsByTagName('w:b')[0];
+      const italicEl = rPr?.getElementsByTagName('w:i')[0];
+      const uEl = rPr?.getElementsByTagName('w:u')[0];
+      const rawColor = rPr?.getElementsByTagName('w:color')[0]?.getAttribute('w:val');
+      const szVal = parseInt(rPr?.getElementsByTagName('w:sz')[0]?.getAttribute('w:val') || '', 10);
+      const rFonts = rPr?.getElementsByTagName('w:rFonts')[0];
+
+      map.set(id, {
+        name,
+        basedOn,
+        align,
+        bold: boldEl ? isWordFlagOn(boldEl) : undefined,
+        italic: italicEl ? isWordFlagOn(italicEl) : undefined,
+        underline: uEl ? (uEl.getAttribute('w:val') || 'single') !== 'none' : undefined,
+        color: rawColor && rawColor !== 'auto' ? normalizeHexColor(rawColor) : undefined,
+        fontSize: Number.isFinite(szVal) && szVal > 0 ? Math.round((szVal / 2) * (96 / 72)) : undefined,
+        fontFamily: rFonts?.getAttribute('w:ascii') || rFonts?.getAttribute('w:hAnsi') || undefined,
+      });
+    }
+  } catch {
+    // Non-blocking styles fallback
+  }
+  return map;
+};
+
+const resolveWordStyle = (styleId: string, stylesMap: Map<string, WordStyleInfo>): WordStyleInfo => {
+  const chain: WordStyleInfo[] = [];
+  const visited = new Set<string>();
+  let curr: string | undefined = styleId;
+  while (curr && !visited.has(curr)) {
+    visited.add(curr);
+    const info = stylesMap.get(curr);
+    if (!info) break;
+    chain.unshift(info);
+    curr = info.basedOn;
+  }
+  const merged: WordStyleInfo = {};
+  for (const item of chain) {
+    if (item.name !== undefined) merged.name = item.name;
+    if (item.align !== undefined) merged.align = item.align;
+    if (item.bold !== undefined) merged.bold = item.bold;
+    if (item.italic !== undefined) merged.italic = item.italic;
+    if (item.underline !== undefined) merged.underline = item.underline;
+    if (item.color !== undefined) merged.color = item.color;
+    if (item.fontSize !== undefined) merged.fontSize = item.fontSize;
+    if (item.fontFamily !== undefined) merged.fontFamily = item.fontFamily;
+  }
+  return merged;
+};
+
+const parseParagraphRuns = (
+  pEl: Element,
+  relImageMap: Map<string, string>,
+  inheritedStyle?: WordStyleInfo
+): { runs: DocxRun[]; text: string } => {
   const runs: DocxRun[] = [];
   let plain = '';
 
@@ -477,19 +571,30 @@ const parseParagraphRuns = (pEl: Element, relImageMap: Map<string, string>): { r
       if (name !== 'w:r') continue;
 
       const rPr = child.getElementsByTagName('w:rPr')[0];
-      const bold = isWordFlagOn(rPr?.getElementsByTagName('w:b')[0]);
-      const italic = isWordFlagOn(rPr?.getElementsByTagName('w:i')[0]);
-      const underlineEl = rPr?.getElementsByTagName('w:u')[0];
-      const underline = Boolean(underlineEl && (underlineEl.getAttribute('w:val') || 'single') !== 'none');
+      const bEl = rPr?.getElementsByTagName('w:b')[0];
+      const iEl = rPr?.getElementsByTagName('w:i')[0];
+      const uEl = rPr?.getElementsByTagName('w:u')[0];
+      const bold = bEl ? isWordFlagOn(bEl) : Boolean(inheritedStyle?.bold);
+      const italic = iEl ? isWordFlagOn(iEl) : Boolean(inheritedStyle?.italic);
+      const underline = uEl ? (uEl.getAttribute('w:val') || 'single') !== 'none' : Boolean(inheritedStyle?.underline);
       const strike = isWordFlagOn(rPr?.getElementsByTagName('w:strike')[0]);
       const rawColor = rPr?.getElementsByTagName('w:color')[0]?.getAttribute('w:val');
-      const color = rawColor && rawColor !== 'auto' ? normalizeHexColor(rawColor) : undefined;
+      const color =
+        rawColor && rawColor !== 'auto'
+          ? normalizeHexColor(rawColor)
+          : rawColor === 'auto'
+          ? undefined
+          : inheritedStyle?.color;
       const hlVal = rPr?.getElementsByTagName('w:highlight')[0]?.getAttribute('w:val') || '';
       const highlight = HIGHLIGHT_COLOR_MAP[hlVal];
       const szVal = parseInt(rPr?.getElementsByTagName('w:sz')[0]?.getAttribute('w:val') || '', 10);
-      const fontSize = Number.isFinite(szVal) && szVal > 0 ? Math.round((szVal / 2) * 1.2) : undefined;
+      const fontSize =
+        Number.isFinite(szVal) && szVal > 0
+          ? Math.round((szVal / 2) * (96 / 72))
+          : inheritedStyle?.fontSize;
       const rFonts = rPr?.getElementsByTagName('w:rFonts')[0];
-      const fontFamily = rFonts?.getAttribute('w:ascii') || rFonts?.getAttribute('w:hAnsi') || undefined;
+      const fontFamily =
+        rFonts?.getAttribute('w:ascii') || rFonts?.getAttribute('w:hAnsi') || inheritedStyle?.fontFamily || undefined;
 
       for (const rc of Array.from(child.children)) {
         if (rc.nodeName === 'w:t') {
@@ -506,7 +611,8 @@ const parseParagraphRuns = (pEl: Element, relImageMap: Map<string, string>): { r
           plain += '\n';
         } else if (rc.nodeName === 'w:drawing' || rc.nodeName === 'w:pict') {
           const blip = rc.getElementsByTagName('a:blip')[0];
-          const embedId = blip?.getAttribute('r:embed');
+          const vmlImg = rc.getElementsByTagName('v:imagedata')[0];
+          const embedId = blip?.getAttribute('r:embed') || vmlImg?.getAttribute('r:id');
           if (embedId && relImageMap.has(embedId)) {
             runs.push({ imageUrl: relImageMap.get(embedId) });
           }
@@ -519,18 +625,26 @@ const parseParagraphRuns = (pEl: Element, relImageMap: Map<string, string>): { r
   return { runs, text: plain };
 };
 
-const parseWordParagraph = (child: Element, relImageMap: Map<string, string>): DocxBlock | null => {
-  const { runs, text: fullText } = parseParagraphRuns(child, relImageMap);
+const parseWordParagraph = (
+  child: Element,
+  relImageMap: Map<string, string>,
+  stylesMap: Map<string, WordStyleInfo>
+): DocxBlock | null => {
+  const pPr = Array.from(child.children).find((c) => c.nodeName === 'w:pPr');
+  const pStyle = pPr?.getElementsByTagName('w:pStyle')[0]?.getAttribute('w:val') || '';
+  const resolvedStyle = pStyle ? resolveWordStyle(pStyle, stylesMap) : undefined;
+
+  const { runs, text: fullText } = parseParagraphRuns(child, relImageMap, resolvedStyle);
   const hasImage = runs.some((r) => Boolean(r.imageUrl));
   if (!fullText.trim() && !hasImage) return null;
 
-  const pPr = Array.from(child.children).find((c) => c.nodeName === 'w:pPr');
   const jcEl = pPr?.getElementsByTagName('w:jc')[0];
   const jcVal = jcEl?.getAttribute('w:val') || '';
-  let align: 'left' | 'center' | 'right' | 'justify' = 'left';
+  let align: 'left' | 'center' | 'right' | 'justify' = resolvedStyle?.align || 'left';
   if (jcVal === 'center') align = 'center';
   else if (jcVal === 'right') align = 'right';
   else if (jcVal === 'both' || jcVal === 'distribute') align = 'justify';
+  else if (jcVal === 'left') align = 'left';
 
   const spacing = pPr?.getElementsByTagName('w:spacing')[0];
   const beforeTwip = parseInt(spacing?.getAttribute('w:before') || '', 10);
@@ -546,18 +660,17 @@ const parseWordParagraph = (child: Element, relImageMap: Map<string, string>): D
   const indentLeft = Number.isFinite(leftTwip) ? Math.min(120, Math.round(leftTwip / 20)) : undefined;
   const firstLineIndent = Number.isFinite(firstTwip) ? Math.min(60, Math.round(firstTwip / 20)) : undefined;
 
-  const pStyle = pPr?.getElementsByTagName('w:pStyle')[0]?.getAttribute('w:val') || '';
   const numPr = pPr?.getElementsByTagName('w:numPr')[0];
   const allBold = runs.length > 0 && runs.filter((r) => r.text?.trim()).every((r) => r.bold);
 
-  const lowerStyle = pStyle.toLowerCase();
-  if (lowerStyle.includes('heading1') || lowerStyle === '1' || lowerStyle === 'title') {
+  const lowerStyle = `${pStyle} ${resolvedStyle?.name || ''}`.toLowerCase();
+  if (lowerStyle.includes('heading 1') || lowerStyle.includes('heading1') || pStyle === '1' || lowerStyle.includes('title')) {
     return { type: 'h1', text: fullText, runs, align, spaceBefore, spaceAfter, lineHeight };
   }
-  if (lowerStyle.includes('heading2') || lowerStyle === '2' || lowerStyle === 'subtitle') {
+  if (lowerStyle.includes('heading 2') || lowerStyle.includes('heading2') || pStyle === '2' || lowerStyle.includes('subtitle')) {
     return { type: 'h2', text: fullText, runs, align, spaceBefore, spaceAfter, lineHeight };
   }
-  if (lowerStyle.includes('heading3') || lowerStyle === '3') {
+  if (lowerStyle.includes('heading 3') || lowerStyle.includes('heading3') || pStyle === '3') {
     return { type: 'h3', text: fullText, runs, align, spaceBefore, spaceAfter, lineHeight };
   }
   if (numPr) {
@@ -577,7 +690,13 @@ const parseWordParagraph = (child: Element, relImageMap: Map<string, string>): D
   };
 };
 
-const parseWordTable = (tblEl: Element, relImageMap: Map<string, string>): DocxBlock | null => {
+const isVisibleBorder = (border?: string): boolean => Boolean(border && border !== 'none');
+
+const parseWordTable = (
+  tblEl: Element,
+  relImageMap: Map<string, string>,
+  stylesMap: Map<string, WordStyleInfo>
+): DocxBlock | null => {
   const tblPr = Array.from(tblEl.children).find((c) => c.nodeName === 'w:tblPr');
   const tblBordersEl = tblPr?.getElementsByTagName('w:tblBorders')[0];
   const defaultBorderTop = parseWordBorder(tblBordersEl?.getElementsByTagName('w:top')[0]);
@@ -597,9 +716,13 @@ const parseWordTable = (tblEl: Element, relImageMap: Map<string, string>): DocxB
   const trList = Array.from(tblEl.children).filter((c) => c.nodeName === 'w:tr');
   const richTableRows: DocxTableCell[][] = [];
   const plainTableRows: string[][] = [];
-  let hasAnyVisibleBorder = Boolean(
-    defaultBorderTop || defaultBorderBottom || defaultBorderLeft || defaultBorderRight || defaultInsideH || defaultInsideV
-  );
+  let hasAnyVisibleBorder =
+    isVisibleBorder(defaultBorderTop) ||
+    isVisibleBorder(defaultBorderBottom) ||
+    isVisibleBorder(defaultBorderLeft) ||
+    isVisibleBorder(defaultBorderRight) ||
+    isVisibleBorder(defaultInsideH) ||
+    isVisibleBorder(defaultInsideV);
 
   // Track active vMerge roots per visual column index
   const activeVMerge = new Map<number, DocxTableCell>();
@@ -630,11 +753,14 @@ const parseWordTable = (tblEl: Element, relImageMap: Map<string, string>): DocxB
       let cellPlain = '';
       for (const ch of Array.from(tc.children)) {
         if (ch.nodeName === 'w:p') {
-          const parsed = parseWordParagraph(ch, relImageMap);
+          const parsed = parseWordParagraph(ch, relImageMap, stylesMap);
           if (parsed) {
             cellBlocks.push(parsed);
             if (parsed.text) cellPlain += (cellPlain ? '\n' : '') + parsed.text;
           }
+        } else if (ch.nodeName === 'w:tbl') {
+          const nested = parseWordTable(ch, relImageMap, stylesMap);
+          if (nested) cellBlocks.push(nested);
         }
       }
 
@@ -649,7 +775,9 @@ const parseWordTable = (tblEl: Element, relImageMap: Map<string, string>): DocxB
       const bBottom = parseWordBorder(tcBorders?.getElementsByTagName('w:bottom')[0]) ?? (r === trList.length - 1 ? defaultBorderBottom : defaultInsideH);
       const bLeft = parseWordBorder(tcBorders?.getElementsByTagName('w:left')[0]) ?? (c === 0 ? defaultBorderLeft : defaultInsideV);
       const bRight = parseWordBorder(tcBorders?.getElementsByTagName('w:right')[0]) ?? (c === tcList.length - 1 ? defaultBorderRight : defaultInsideV);
-      if (bTop || bBottom || bLeft || bRight) hasAnyVisibleBorder = true;
+      if (isVisibleBorder(bTop) || isVisibleBorder(bBottom) || isVisibleBorder(bLeft) || isVisibleBorder(bRight)) {
+        hasAnyVisibleBorder = true;
+      }
 
       let widthPercent: number | undefined;
       if (tableColWidths) {
@@ -706,6 +834,7 @@ export const parseDocxFromDataUrl = async (dataUrl: string): Promise<DocxBlock[]
       buf,
       (name) =>
         name === 'word/document.xml' ||
+        name === 'word/styles.xml' ||
         name === 'word/_rels/document.xml.rels' ||
         name.startsWith('word/media/')
     );
@@ -716,6 +845,9 @@ export const parseDocxFromDataUrl = async (dataUrl: string): Promise<DocxBlock[]
     const decoder = new TextDecoder('utf-8');
     const docXmlText = decoder.decode(docBytes);
     const parser = new DOMParser();
+
+    // Parse word/styles.xml so Heading/Title/custom paragraph styles inherit alignment, bold & font metrics
+    const stylesMap = parseWordStylesMap(entries.get('word/styles.xml'));
 
     // Build image relationship map (rId -> base64 data URL)
     const relImageMap = new Map<string, string>();
@@ -740,20 +872,29 @@ export const parseDocxFromDataUrl = async (dataUrl: string): Promise<DocxBlock[]
     if (!body) return null;
 
     const blocks: DocxBlock[] = [];
-    for (const child of Array.from(body.children)) {
-      if (child.nodeName === 'w:p') {
-        const hasPageBreak = Array.from(child.getElementsByTagName('w:br')).some(
-          (br) => br.getAttribute('w:type') === 'page'
-        );
-        const parsed = parseWordParagraph(child, relImageMap);
-        if (parsed) blocks.push(parsed);
-        if (hasPageBreak) blocks.push({ type: 'pagebreak' });
-      } else if (child.nodeName === 'w:tbl') {
-        const parsedTbl = parseWordTable(child, relImageMap);
-        if (parsedTbl) blocks.push(parsedTbl);
+    const walkBodyNodes = (container: Element) => {
+      for (const child of Array.from(container.children)) {
+        if (child.nodeName === 'w:p') {
+          const hasPageBreak = Array.from(child.getElementsByTagName('w:br')).some(
+            (br) => br.getAttribute('w:type') === 'page'
+          );
+          const parsed = parseWordParagraph(child, relImageMap, stylesMap);
+          if (parsed) blocks.push(parsed);
+          if (hasPageBreak) blocks.push({ type: 'pagebreak' });
+        } else if (child.nodeName === 'w:tbl') {
+          const parsedTbl = parseWordTable(child, relImageMap, stylesMap);
+          if (parsedTbl) blocks.push(parsedTbl);
+        } else if (child.nodeName === 'w:sdt') {
+          // Unwrap Structured Document Tags (e.g. Table of Contents / MỤC LỤC, Cover Page blocks)
+          const sdtContent = Array.from(child.children).find((c) => c.nodeName === 'w:sdtContent');
+          if (sdtContent) walkBodyNodes(sdtContent);
+        } else if (child.nodeName === 'w:sdtContent') {
+          walkBodyNodes(child);
+        }
       }
-    }
+    };
 
+    walkBodyNodes(body);
     return blocks.length > 0 ? blocks : null;
   } catch (e) {
     console.error('Lỗi khi đọc file docx:', e);

@@ -53,12 +53,20 @@ async function trimCache(cacheName, maxEntries) {
   } catch (_) {}
 }
 
+const CORE_SHELL_URLS = [
+  '/',
+  '/index.html',
+  '/site.webmanifest',
+  '/theme-init.js',
+];
+
 self.addEventListener('install', (event) => {
-  // Resilient per-URL pre-caching so a single flaky asset never aborts SW install
+  // Fast-install critical shell only (<150ms) so updates surface immediately;
+  // brand icons & hashed assets are cached lazily on fetch while still protected in PROTECTED_SHELL_PATHS.
   event.waitUntil(
     caches
       .open(CACHE_NAME)
-      .then((cache) => Promise.allSettled(APP_SHELL_URLS.map((url) => cache.add(url))))
+      .then((cache) => Promise.allSettled(CORE_SHELL_URLS.map((url) => cache.add(url))))
       .catch(() => {})
   );
 });
@@ -75,13 +83,13 @@ self.addEventListener('message', (event) => {
 });
 
 self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    caches
-      .keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))
-      .then(() => self.clients.claim())
-      .catch(() => {})
-  );
+  const cleanOldCaches = caches
+    .keys()
+    .then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))
+    .catch(() => {});
+
+  // Claim clients immediately in parallel with old-cache cleanup so controllerchange fires without lag
+  event.waitUntil(Promise.all([self.clients.claim(), cleanOldCaches]).catch(() => {}));
 });
 
 self.addEventListener('fetch', (event) => {

@@ -2247,6 +2247,35 @@ tbody td {
   transition-duration: 90ms;
 }
 
+/* GPU-composited Apple File Attachment Vanish Animation (synced with appleImageVanish) */
+@keyframes appleFileVanish {
+  0% {
+    opacity: 1;
+    transform: scale3d(1, 1, 1) translate3d(0, 0, 0);
+  }
+  26% {
+    opacity: 0.9;
+    transform: scale3d(1.018, 1.018, 1) translate3d(0, -1px, 0);
+  }
+  100% {
+    opacity: 0;
+    transform: scale3d(0.86, 0.86, 1) translate3d(0, -6px, 0);
+  }
+}
+
+.apple-file-attachment.apple-file-vanishing {
+  pointer-events: none !important;
+  transform-origin: center center;
+  will-change: transform, opacity;
+  animation: appleFileVanish 240ms cubic-bezier(0.32, 0.72, 0, 1) forwards;
+}
+
+.apple-file-attachment.apple-file-vanishing .apple-file-attachment-actions {
+  opacity: 0 !important;
+  pointer-events: none !important;
+  transition: opacity 90ms ease-out;
+}
+
 /* Apple File Attachment Card Buttons (Preview, Download, Delete) - Clean Borderless Ghost */
 .apple-file-attachment button,
 .apple-file-attachment a {

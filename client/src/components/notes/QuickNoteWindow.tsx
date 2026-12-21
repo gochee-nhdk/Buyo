@@ -2315,7 +2315,11 @@ export const QuickNoteWindow: React.FC = () => {
       debounceTimerRef.current = null;
     }
 
-    // 1. Xóa đúng phần tử tệp/ảnh trong editor DOM
+    const noteIdAtDelete = activeNoteIdRef.current;
+    const imagesSnapshot = activeNote?.images || [];
+    const matchedNodes: HTMLElement[] = [];
+
+    // 1. Tìm đúng phần tử tệp/ảnh trong editor DOM để chạy hiệu ứng tan biến chuẩn Apple
     if (editorRef.current) {
       const elements = Array.from(editorRef.current.querySelectorAll('.apple-file-attachment, .apple-img-wrapper, img'));
       elements.forEach((el) => {
@@ -2330,53 +2334,71 @@ export const QuickNoteWindow: React.FC = () => {
             (fileUrl && (u === fileUrl || a?.getAttribute('href') === fileUrl)) ||
             (fileName && (n === fileName || a?.getAttribute('download') === fileName))
           ) {
-            const parent = el.parentElement;
-            el.remove();
-            if (parent && parent.tagName.toLowerCase() === 'p' && parent.children.length === 0 && !parent.textContent?.trim()) {
-              parent.remove();
-            }
+            matchedNodes.push(el as HTMLElement);
           }
         } else {
           const img = el.tagName.toLowerCase() === 'img' ? (el as HTMLImageElement) : el.querySelector('img');
           const src = img?.getAttribute('src') || '';
           const alt = img?.getAttribute('alt') || '';
           if ((fileUrl && src === fileUrl) || (fileName && alt === fileName)) {
-            const targetContainer = el.closest('.apple-img-wrapper') || el;
-            const parent = targetContainer.parentElement;
-            targetContainer.remove();
-            if (parent && parent.tagName.toLowerCase() === 'p' && parent.children.length === 0 && !parent.textContent?.trim()) {
-              parent.remove();
+            const targetContainer = (el.closest('.apple-img-wrapper') || el) as HTMLElement;
+            if (!matchedNodes.includes(targetContainer)) {
+              matchedNodes.push(targetContainer);
             }
           }
         }
       });
     }
 
-    // 2. Dọn dẹp an toàn qua DOMParser (tuyệt đối không dùng regex làm hỏng thẻ lân cận)
-    const baseContent = editorRef.current ? editorRef.current.innerHTML : (localContentRef.current || activeNote?.content || '');
-    const updatedHtml = removeAttachmentFromHtml(baseContent, fileUrl, fileName);
-
-    // 3. Nếu là hình ảnh, gỡ bỏ khỏi activeNote.images
-    const updatedImages = (activeNote?.images || []).filter(
-      (img) => (fileUrl ? img.url !== fileUrl : true) && (fileName ? img.name !== fileName : true)
-    );
-
-    setLocalContent(updatedHtml);
-    localContentRef.current = updatedHtml;
-    if (editorRef.current && editorRef.current.innerHTML !== updatedHtml) {
-      editorRef.current.innerHTML = updatedHtml;
-    }
-
-    if (activeNoteIdRef.current) {
-      await updateNote(activeNoteIdRef.current, {
-        content: updatedHtml,
-        images: updatedImages,
+    const finalizeDelete = async () => {
+      matchedNodes.forEach((node) => {
+        if (!node.isConnected) return;
+        const parent = node.parentElement;
+        node.remove();
+        if (parent && parent.tagName.toLowerCase() === 'p' && parent.children.length === 0 && !parent.textContent?.trim()) {
+          parent.remove();
+        }
       });
-    }
+
+      // 2. Dọn dẹp an toàn qua DOMParser (tuyệt đối không dùng regex làm hỏng thẻ lân cận)
+      const baseContent = editorRef.current ? editorRef.current.innerHTML : (localContentRef.current || activeNote?.content || '');
+      const updatedHtml = removeAttachmentFromHtml(baseContent, fileUrl, fileName);
+
+      // 3. Nếu là hình ảnh, gỡ bỏ khỏi activeNote.images
+      const updatedImages = imagesSnapshot.filter(
+        (img) => (fileUrl ? img.url !== fileUrl : true) && (fileName ? img.name !== fileName : true)
+      );
+
+      setLocalContent(updatedHtml);
+      localContentRef.current = updatedHtml;
+      if (editorRef.current && editorRef.current.innerHTML !== updatedHtml) {
+        editorRef.current.innerHTML = updatedHtml;
+      }
+
+      if (noteIdAtDelete && activeNoteIdRef.current === noteIdAtDelete) {
+        await updateNote(noteIdAtDelete, {
+          content: updatedHtml,
+          images: updatedImages,
+        });
+      }
+    };
 
     setFilePreviewModal(null);
     setIsPreviewFullscreen(false);
     playPopSound();
+
+    if (matchedNodes.length > 0) {
+      matchedNodes.forEach((node) => {
+        node.classList.add(
+          node.classList.contains('apple-file-attachment') ? 'apple-file-vanishing' : 'apple-img-vanishing'
+        );
+      });
+      window.setTimeout(() => {
+        void finalizeDelete();
+      }, 235);
+    } else {
+      await finalizeDelete();
+    }
   };
 
   const handleCopyImage = async (img: NoteImageAttachment) => {
@@ -3613,7 +3635,7 @@ export const QuickNoteWindow: React.FC = () => {
   const handleEditorClick = (e: React.MouseEvent<HTMLDivElement>) => {
     const target = e.target as HTMLElement;
 
-    // 1. Nhấp vào nút Xóa tệp đính kèm (✕)
+    // 1. Nhấp vào nút Xóa tệp đính kèm (✕) — hiệu ứng tan biến GPU-only chuẩn Apple
     const fileDeleteBtn = target.closest('.apple-file-delete-btn');
     if (fileDeleteBtn) {
       e.preventDefault();
@@ -3624,22 +3646,32 @@ export const QuickNoteWindow: React.FC = () => {
       }
       const badge = fileDeleteBtn.closest('.apple-file-attachment') as HTMLElement | null;
       if (badge) {
+        if (badge.classList.contains('apple-file-vanishing')) return;
         const fileId = badge.getAttribute('data-file-id');
-        if (fileId) {
-          attachmentService.deleteAttachment(fileId).catch(console.error);
-        }
-        const parentP = badge.parentElement;
-        badge.remove();
-        if (parentP && parentP.tagName.toLowerCase() === 'p' && parentP.children.length === 0 && !parentP.textContent?.trim()) {
-          parentP.remove();
-        }
-        const updated = editorRef.current?.innerHTML || '';
-        setLocalContent(updated);
-        localContentRef.current = updated;
-        if (activeNoteIdRef.current) {
-          updateNote(activeNoteIdRef.current, { content: updated });
-        }
+        const noteIdAtClick = activeNoteIdRef.current;
+
+        const finalizeFileDelete = () => {
+          if (fileId) {
+            attachmentService.deleteAttachment(fileId).catch(console.error);
+          }
+          if (badge.isConnected) {
+            const parentP = badge.parentElement;
+            badge.remove();
+            if (parentP && parentP.tagName.toLowerCase() === 'p' && parentP.children.length === 0 && !parentP.textContent?.trim()) {
+              parentP.remove();
+            }
+          }
+          const updated = editorRef.current?.innerHTML || '';
+          setLocalContent(updated);
+          localContentRef.current = updated;
+          if (noteIdAtClick && activeNoteIdRef.current === noteIdAtClick) {
+            updateNote(noteIdAtClick, { content: updated });
+          }
+        };
+
         playPopSound();
+        badge.classList.add('apple-file-vanishing');
+        window.setTimeout(finalizeFileDelete, 235);
       }
       return;
     }
@@ -6489,13 +6521,10 @@ export const QuickNoteWindow: React.FC = () => {
                     </div>
                   )}
 
-                  {/* Inline Smart Entity Quick-Action Pill (Phone / Email / Link) */}
+                  {/* Inline Smart Entity Quick-Action Pill (Phone / Email / Link) — Icon-First Apple HIG */}
                   {activeEntityPopover && (() => {
                     const pop = activeEntityPopover;
-                    const phoneKey = pop.type === 'phone' ? normalizePhoneKey(pop.value) : '';
                     const isZaloEligible = pop.type === 'phone' && isZaloEligiblePhone(pop.value);
-                    const isZaloHidden = isZaloEligible && hiddenZaloPhones.has(phoneKey);
-                    const showZaloButton = isZaloEligible && !isZaloHidden;
                     const copyKey = `pop-${pop.type}-${pop.value}`;
                     const isCopied = copiedNoteEntityKey === copyKey;
                     return (
@@ -6513,23 +6542,22 @@ export const QuickNoteWindow: React.FC = () => {
                               if (safeUrl) window.open(safeUrl, '_blank', 'noopener,noreferrer');
                               setActiveEntityPopover(null);
                             }}
-                            className="h-7 px-2.5 rounded-full inline-flex items-center gap-1.5 text-[11.5px] font-semibold text-[#0071e3] dark:text-[#4da6ff] hover:bg-[#0071e3]/10 active:scale-95 transition-[transform,background-color] duration-150 cursor-pointer"
+                            className="w-7 h-7 rounded-full inline-flex items-center justify-center text-[#0071e3] dark:text-[#4da6ff] hover:bg-[#0071e3]/12 active:scale-90 transition-[transform,background-color] duration-micro ease-spring cursor-pointer"
                             title={`Mở ${pop.value}`}
+                            aria-label={`Mở liên kết ${pop.value}`}
                           >
-                            <SFLink size={11.5} />
-                            <span className="max-w-[140px] truncate">Mở liên kết</span>
-                            <SFArrowUpRight size={10} className="opacity-75" />
+                            <SFArrowUpRight size={13} />
                           </button>
                         )}
                         {pop.type === 'email' && (
                           <a
                             href={`mailto:${encodeURIComponent(pop.value.trim())}`}
                             onClick={() => setActiveEntityPopover(null)}
-                            className="h-7 px-2.5 rounded-full inline-flex items-center gap-1.5 text-[11.5px] font-semibold text-[#5856d6] dark:text-[#7d7aff] hover:bg-[#5856d6]/10 active:scale-95 transition-[transform,background-color] duration-150"
+                            className="w-7 h-7 rounded-full inline-flex items-center justify-center text-[#5856d6] dark:text-[#7d7aff] hover:bg-[#5856d6]/12 active:scale-90 transition-[transform,background-color] duration-micro ease-spring"
                             title={`Gửi email tới ${pop.value}`}
+                            aria-label={`Gửi email tới ${pop.value}`}
                           >
-                            <SFEnvelope size={11.5} />
-                            <span>Gửi email</span>
+                            <SFEnvelope size={13} />
                           </a>
                         )}
                         {pop.type === 'phone' && (
@@ -6537,13 +6565,13 @@ export const QuickNoteWindow: React.FC = () => {
                             <a
                               href={`tel:${pop.value.replace(/[^\d+*#]/g, '')}`}
                               onClick={() => setActiveEntityPopover(null)}
-                              className="h-7 px-2.5 rounded-full inline-flex items-center gap-1.5 text-[11.5px] font-semibold tabular-nums text-[#248a3d] dark:text-[#30d158] hover:bg-[#34c759]/12 active:scale-95 transition-[transform,background-color] duration-150"
+                              className="w-7 h-7 rounded-full inline-flex items-center justify-center text-[#248a3d] dark:text-[#30d158] hover:bg-[#34c759]/14 active:scale-90 transition-[transform,background-color] duration-micro ease-spring"
                               title={`Gọi ${pop.label}`}
+                              aria-label={`Gọi ${pop.label}`}
                             >
-                              <SFPhone size={11.5} />
-                              <span>Gọi</span>
+                              <SFPhone size={13} />
                             </a>
-                            {showZaloButton && (
+                            {isZaloEligible && (
                               <button
                                 type="button"
                                 onClick={() => {
@@ -6557,26 +6585,16 @@ export const QuickNoteWindow: React.FC = () => {
                                   }
                                   setActiveEntityPopover(null);
                                 }}
-                                className="h-7 px-2 rounded-full inline-flex items-center gap-1 text-[11.5px] font-semibold text-[#0068FF] dark:text-[#4da6ff] hover:bg-[#0068FF]/10 active:scale-95 transition-[transform,background-color] duration-150 cursor-pointer"
+                                className="w-7 h-7 rounded-full inline-flex items-center justify-center hover:bg-[#0068FF]/12 active:scale-90 transition-[transform,background-color] duration-micro ease-spring cursor-pointer"
                                 title={`Mở Zalo ${pop.label}`}
+                                aria-label={`Mở Zalo ${pop.label}`}
                               >
-                                <ZaloLogo size={15} className="rounded-[4px]" />
-                                <span>Zalo</span>
-                              </button>
-                            )}
-                            {isZaloEligible && (
-                              <button
-                                type="button"
-                                onClick={() => toggleHiddenZaloPhone(pop.value)}
-                                className="h-7 px-2 rounded-full inline-flex items-center gap-1 text-[11px] font-medium text-[#6e6e73] dark:text-[#a1a1a6] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/[0.06] dark:hover:bg-white/10 active:scale-95 transition-[transform,background-color,color] duration-150 cursor-pointer"
-                                title={isZaloHidden ? 'Hiện lại nút Zalo cho số này' : 'Đánh dấu số này không dùng Zalo (ẩn nút Zalo)'}
-                              >
-                                <span>{isZaloHidden ? 'Hiện Zalo' : 'Ẩn Zalo'}</span>
+                                <ZaloLogo size={16} className="rounded-[4px]" />
                               </button>
                             )}
                           </>
                         )}
-                        <div className="w-[1px] h-4 bg-black/10 dark:bg-white/12 mx-0.5" />
+                        <div className="w-[1px] h-3.5 bg-black/10 dark:bg-white/12 mx-0.5" />
                         <button
                           type="button"
                           onClick={() => {
@@ -6588,15 +6606,15 @@ export const QuickNoteWindow: React.FC = () => {
                                 : `Đã chép link ${pop.label}!`;
                             void handleCopyNoteEntity(pop.value, copyKey, msg);
                           }}
-                          className="h-7 px-2 rounded-full inline-flex items-center gap-1 text-[11.5px] font-medium text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.06] dark:hover:bg-white/10 active:scale-95 transition-[transform,background-color] duration-150 cursor-pointer"
-                          title="Sao chép"
+                          className="w-7 h-7 rounded-full inline-flex items-center justify-center text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.06] dark:hover:bg-white/10 active:scale-90 transition-[transform,background-color] duration-micro ease-spring cursor-pointer"
+                          title={isCopied ? 'Đã sao chép' : 'Sao chép'}
+                          aria-label={isCopied ? 'Đã sao chép' : 'Sao chép'}
                         >
                           {isCopied ? (
-                            <SFCheckmark size={11.5} className="text-[#248a3d] dark:text-[#30d158]" />
+                            <SFCheckmark size={13} className="text-[#248a3d] dark:text-[#30d158]" />
                           ) : (
-                            <SFSquareOnSquare size={11.5} />
+                            <SFSquareOnSquare size={13} />
                           )}
-                          <span>{isCopied ? 'Đã chép' : 'Chép'}</span>
                         </button>
                       </div>
                     );
