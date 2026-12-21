@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { SFTrash, SFSquareOnSquare, SFArrowUpRightSquare } from 'sf-symbols-lib';
+import { CloseButton } from '@/components/ui/close-button';
 
 interface BatchActionBarProps {
   selectedCount: number;
@@ -13,6 +14,12 @@ interface BatchActionBarProps {
 export const BatchActionBar: React.FC<BatchActionBarProps> = React.memo(
   ({ selectedCount, onBatchCopy, onBatchOpenLinks, onBatchDelete, onClearSelection }) => {
     const [centerX, setCenterX] = useState<number | null>(null);
+    // Keep last non-zero count during the 220ms exit transition so the badge never flashes "0"
+    const [displayCount, setDisplayCount] = useState(selectedCount);
+
+    useEffect(() => {
+      if (selectedCount > 0) setDisplayCount(selectedCount);
+    }, [selectedCount]);
 
     useEffect(() => {
       if (typeof window === 'undefined' || typeof document === 'undefined') return;
@@ -50,28 +57,39 @@ export const BatchActionBar: React.FC<BatchActionBarProps> = React.memo(
     if (typeof document === 'undefined') return null;
 
     const isVisible = selectedCount > 0;
+    const shownCount = isVisible ? selectedCount : displayCount;
+
+    const actionBtnBase =
+      'inline-flex items-center justify-center gap-1.5 h-9 sm:h-8 px-3 sm:px-3.5 rounded-pill text-[13px] font-medium tracking-[-0.01em] select-none cursor-pointer touch-manipulation transform-gpu transition-[transform,background-color,border-color,color,opacity] duration-micro ease-spring active:scale-[0.97] focus:outline-none focus-visible:ring-2 focus-visible:ring-macos-blue/50';
 
     return createPortal(
       <div
+        role="toolbar"
+        aria-label="Thao tác hàng loạt"
         aria-hidden={!isVisible}
         style={centerX !== null ? { left: `${centerX}px` } : undefined}
-        className={`fixed bottom-[calc(env(safe-area-inset-bottom,0px)+1.5rem)] ${
+        className={`fixed bottom-[calc(env(safe-area-inset-bottom,0px)+1.25rem)] sm:bottom-[calc(env(safe-area-inset-bottom,0px)+1.5rem)] ${
           centerX === null ? 'left-1/2' : ''
-        } -translate-x-1/2 z-50 max-w-[calc(100vw-1.5rem)] transition-[transform,opacity,visibility] duration-220 ease-spring ${
+        } -translate-x-1/2 z-50 max-w-[calc(100vw-max(1.5rem,env(safe-area-inset-left,0px)+env(safe-area-inset-right,0px)))] transition-[transform,opacity,visibility] duration-220 ease-spring ${
           isVisible
             ? 'translate-y-0 opacity-100 scale-100 pointer-events-auto visible'
-            : 'translate-y-16 opacity-0 scale-95 pointer-events-none invisible'
+            : 'translate-y-12 opacity-0 scale-[0.96] pointer-events-none invisible'
         }`}
       >
-        <div className="flex items-center gap-2 sm:gap-3 px-2.5 sm:px-4 py-2 rounded-full bg-white dark:bg-[#1c1c1e] border border-black/10 dark:border-white/15 shadow-[0_12px_36px_-6px_rgba(0,0,0,0.14),0_2px_10px_-2px_rgba(0,0,0,0.06)] dark:shadow-[0_16px_44px_-6px_rgba(0,0,0,0.6)] text-[13px] whitespace-nowrap">
-          <span className="flex items-center gap-2 font-medium text-[#1d1d1f] dark:text-white pl-0.5">
-            <span className="min-w-5 h-5 px-1.5 rounded-full bg-[#0071e3] dark:bg-[#0A84FF] text-white flex items-center justify-center text-[11px] font-bold tabular-nums">
-              {selectedCount}
+        <div className="flex items-center gap-1.5 p-1.5 rounded-pill bg-white dark:bg-[#1c1c1e] border border-black/[0.09] dark:border-white/[0.14] shadow-[0_20px_50px_-12px_rgba(0,0,0,0.18),0_4px_14px_-2px_rgba(0,0,0,0.06),inset_0_1px_0_rgba(255,255,255,0.95)] dark:shadow-[0_24px_60px_-12px_rgba(0,0,0,0.72),0_4px_16px_-2px_rgba(0,0,0,0.45),inset_0_0.5px_0_rgba(255,255,255,0.16)] whitespace-nowrap">
+          <div
+            aria-live="polite"
+            className="flex items-center gap-2 pl-1.5 pr-1 select-none"
+          >
+            <span className="min-w-[26px] h-[26px] sm:min-w-[24px] sm:h-[24px] px-1.5 rounded-pill fm-primary-pill-surface text-white inline-flex items-center justify-center text-[12px] font-semibold tabular-nums leading-none">
+              {shownCount}
             </span>
-            <span className="hidden sm:inline font-semibold">đã chọn</span>
-          </span>
+            <span className="hidden sm:inline text-[13px] font-semibold tracking-[-0.01em] text-fm-textPrimary">
+              đã chọn
+            </span>
+          </div>
 
-          <div className="h-4 w-px bg-black/12 dark:bg-white/15" />
+          <div aria-hidden="true" className="h-4 w-px bg-black/[0.1] dark:bg-white/[0.14] shrink-0 mx-0.5" />
 
           {onBatchOpenLinks && (
             <button
@@ -79,11 +97,13 @@ export const BatchActionBar: React.FC<BatchActionBarProps> = React.memo(
               tabIndex={isVisible ? 0 : -1}
               disabled={!isVisible}
               onClick={onBatchOpenLinks}
-              className="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-1.5 rounded-full bg-emerald-500/14 dark:bg-emerald-400/18 hover:bg-emerald-500/22 text-emerald-700 dark:text-emerald-300 active:scale-95 transition-[transform,opacity,background-color,color] duration-150 ease-spring font-semibold text-[12.5px] cursor-pointer touch-manipulation"
+              className={`${actionBtnBase} liquid-lens-pill text-fm-textPrimary`}
               title="Mở đồng loạt các link đã chọn trong tab mới"
             >
-              <SFArrowUpRightSquare size={13} />
-              <span>Mở<span className="hidden sm:inline"> ({selectedCount})</span></span>
+              <SFArrowUpRightSquare size={14} className="text-[#248A3D] dark:text-[#30D158] shrink-0" />
+              <span>
+                Mở<span className="hidden sm:inline tabular-nums"> ({shownCount})</span>
+              </span>
             </button>
           )}
 
@@ -93,10 +113,10 @@ export const BatchActionBar: React.FC<BatchActionBarProps> = React.memo(
               tabIndex={isVisible ? 0 : -1}
               disabled={!isVisible}
               onClick={onBatchCopy}
-              className="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-1.5 rounded-full bg-[#0071e3]/12 dark:bg-[#2997ff]/18 hover:bg-[#0071e3]/20 text-[#0066cc] dark:text-[#2997ff] active:scale-95 transition-[transform,opacity,background-color,color] duration-150 ease-spring font-semibold text-[12.5px] cursor-pointer touch-manipulation"
+              className={`${actionBtnBase} fm-tinted-pill-surface macos-btn-bordered-tinted`}
               title="Sao chép danh sách các mục đã chọn (chuẩn gửi Zalo / Email)"
             >
-              <SFSquareOnSquare size={13} />
+              <SFSquareOnSquare size={14} className="shrink-0" />
               <span>Sao chép</span>
             </button>
           )}
@@ -106,21 +126,26 @@ export const BatchActionBar: React.FC<BatchActionBarProps> = React.memo(
             tabIndex={isVisible ? 0 : -1}
             disabled={!isVisible}
             onClick={onBatchDelete}
-            className="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-1.5 rounded-full bg-rose-500 hover:bg-rose-600 text-white active:scale-95 transition-[transform,opacity,background-color,border-color,color] duration-150 font-medium text-[12.5px] cursor-pointer touch-manipulation shadow-xs"
+            className={`${actionBtnBase} fm-danger-glass-pill macos-btn-bordered-destructive`}
+            title={`Xóa ${shownCount} mục đã chọn`}
           >
-            <SFTrash size={13} />
-            <span>Xóa<span className="hidden sm:inline"> {selectedCount} mục</span></span>
+            <SFTrash size={14} className="shrink-0" />
+            <span>
+              Xóa<span className="hidden sm:inline tabular-nums"> {shownCount} mục</span>
+            </span>
           </button>
 
-          <button
-            type="button"
+          <div aria-hidden="true" className="h-4 w-px bg-black/[0.1] dark:bg-white/[0.14] shrink-0 mx-0.5" />
+
+          <CloseButton
+            size="md"
             tabIndex={isVisible ? 0 : -1}
             disabled={!isVisible}
             onClick={onClearSelection}
-            className="px-2 sm:px-2.5 py-1 rounded-full text-xs text-[#6e6e73] dark:text-[#a1a1a6] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/[0.05] dark:hover:bg-white/[0.08] active:scale-95 transition-[transform,opacity,background-color,color] duration-150 cursor-pointer touch-manipulation font-medium"
-          >
-            Bỏ chọn<span className="hidden sm:inline"> (Esc)</span>
-          </button>
+            label="Bỏ chọn tất cả (Esc)"
+            title="Bỏ chọn (Esc)"
+            className="w-9 h-9 sm:w-8 sm:h-8"
+          />
         </div>
       </div>,
       document.body
