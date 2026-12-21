@@ -20,6 +20,7 @@ import { CloseButton } from '@/components/ui/close-button';
 import { useAnimatedPresence } from '@/hooks/useAnimatedPresence';
 import { acquireBodyScrollLock } from '@/lib/scrollLock';
 import { motionTokens } from '@/lib/motion';
+import { openOrDownloadBlobFile } from '@/lib/platform';
 import { cn } from '@/lib/utils';
 import type { POComputedStatus, PurchaseOrderRecord } from '@/types/po';
 import { computePOStatus, formatISODateVi, getVietnamTodayISO, stripPOPrefix } from '@/services/poParser';
@@ -229,9 +230,7 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose }) =
         toast.error('Không tìm thấy tệp gốc đính kèm trên thiết bị này');
         return;
       }
-      const url = URL.createObjectURL(stored.blob);
-      window.open(url, '_blank', 'noopener,noreferrer');
-      window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      await openOrDownloadBlobFile(stored.blob, stored.name || `${activePo.poNumber}.pdf`);
     } catch {
       toast.error('Không thể mở tệp PO gốc');
     }

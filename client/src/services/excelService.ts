@@ -1541,7 +1541,7 @@ class ExcelService {
         [{ freezeRow: APPLE_HEADER_ROW_INDEX + 1, tabColorRgb: T.tabColors.LINK, hideGridLines: true, landscape: true, embedLogo: true }],
         { title: 'Buyo - Danh mục Liên kết' }
       );
-      triggerXlsxDownload(bytes, `Buyo_LienKet_${dateStamp}.xlsx`);
+      await triggerXlsxDownload(bytes, `Buyo_LienKet_${dateStamp}.xlsx`);
     } else if (dataset === 'ACCOUNT') {
       const maskPasswords = options.maskPasswords ?? DEFAULT_MASK_PASSWORDS;
       const items = await dataService.getAccounts();
@@ -1575,7 +1575,7 @@ class ExcelService {
         [{ freezeRow: APPLE_HEADER_ROW_INDEX + 1, tabColorRgb: T.tabColors.ACCOUNT, hideGridLines: true, landscape: true, embedLogo: true }],
         { title: 'Buyo - Tài khoản Phần mềm' }
       );
-      triggerXlsxDownload(bytes, `Buyo_TaiKhoan_${dateStamp}.xlsx`);
+      await triggerXlsxDownload(bytes, `Buyo_TaiKhoan_${dateStamp}.xlsx`);
     } else if (dataset === 'STORE') {
       const items = await dataService.getStores();
       const columns = ['STT', 'Mã cửa hàng', 'Địa chỉ', 'Google Maps', 'Loại cửa hàng'];
@@ -1606,7 +1606,7 @@ class ExcelService {
         [{ freezeRow: APPLE_HEADER_ROW_INDEX + 1, tabColorRgb: T.tabColors.STORE, hideGridLines: true, landscape: true, embedLogo: true }],
         { title: 'Buyo - Danh sách Cửa hàng' }
       );
-      triggerXlsxDownload(bytes, `Buyo_CuaHang_${dateStamp}.xlsx`);
+      await triggerXlsxDownload(bytes, `Buyo_CuaHang_${dateStamp}.xlsx`);
     }
 
     await dataService.logActivity('export', dataset, 'export-single', `Xuất Excel tập dữ liệu: ${dataset}`);
@@ -1687,7 +1687,7 @@ class ExcelService {
       ],
       { title: 'Buyo - Mẫu nhập liệu chuẩn' }
     );
-    triggerXlsxDownload(bytes, 'Buyo_Template_Mau.xlsx');
+    await triggerXlsxDownload(bytes, 'Buyo_Template_Mau.xlsx');
   }
 
   // Export full workspace to a multi-sheet Apple HIG workbook with Executive Cover + Logo
@@ -2014,7 +2014,7 @@ class ExcelService {
       ],
       { title: 'Buyo - Báo cáo Tổng hợp Dữ liệu' }
     );
-    triggerXlsxDownload(bytes, fileName);
+    await triggerXlsxDownload(bytes, fileName);
 
     await dataService.logActivity(
       'export',

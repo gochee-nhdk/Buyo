@@ -110,10 +110,196 @@ export async function desktopOpenExternalUrl(url: string): Promise<boolean> {
   }
 }
 
+export interface DesktopSaveFileResult {
+  saved: boolean;
+  cancelled: boolean;
+  path?: string | null;
+  bytes?: number;
+}
+
+export interface SaveOrDownloadFileOptions {
+  blob?: Blob;
+  bytes?: Uint8Array;
+  dataUrl?: string;
+  url?: string;
+  filename: string;
+  mimeType?: string;
+}
+
+export function sanitizeDownloadFilename(raw?: string | null): string {
+  const base = String(raw || '')
+    .split(/[\\/]/)
+    .pop()
+    ?.trim() || '';
+  const cleaned = base
+    .replace(/[\x00-\x1f\x7f<>:"/\\|?*]/g, '_')
+    .replace(/^[.\s]+|[.\s]+$/g, '');
+  if (!cleaned || cleaned === '.' || cleaned === '..') {
+    return 'buyo-file';
+  }
+  return cleaned;
+}
+
+export function bytesToBase64(bytes: Uint8Array): string {
+  if (bytes.byteLength === 0) return '';
+  if (typeof btoa === 'function') {
+    const chunkSize = 0x8000;
+    let binary = '';
+    for (let offset = 0; offset < bytes.byteLength; offset += chunkSize) {
+      const slice = bytes.subarray(offset, offset + chunkSize);
+      binary += String.fromCharCode(...slice);
+    }
+    return btoa(binary);
+  }
+  // Fallback for Node test environments
+  const BufferCtor = (globalThis as unknown as { Buffer?: { from: (b: Uint8Array) => { toString: (enc: string) => string } } }).Buffer;
+  if (BufferCtor) {
+    return BufferCtor.from(bytes).toString('base64');
+  }
+  throw new Error('Base64 encoder is not available in this environment.');
+}
+
+export async function blobToBase64(blob: Blob): Promise<string> {
+  if (typeof FileReader !== 'undefined') {
+    return new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const result = typeof reader.result === 'string' ? reader.result : '';
+        const marker = ';base64,';
+        const idx = result.indexOf(marker);
+        resolve(idx >= 0 ? result.slice(idx + marker.length) : '');
+      };
+      reader.onerror = () => reject(reader.error || new Error('Không thể đọc dữ liệu tệp để tải xuống.'));
+      reader.readAsDataURL(blob);
+    });
+  }
+  const buffer = await blob.arrayBuffer();
+  return bytesToBase64(new Uint8Array(buffer));
+}
+
+async function resolveDownloadBase64(options: SaveOrDownloadFileOptions): Promise<string> {
+  if (options.dataUrl) {
+    const marker = ';base64,';
+    const idx = options.dataUrl.indexOf(marker);
+    if (idx >= 0) {
+      return options.dataUrl.slice(idx + marker.length);
+    }
+    const res = await fetch(options.dataUrl);
+    return blobToBase64(await res.blob());
+  }
+  if (options.blob) {
+    return blobToBase64(options.blob);
+  }
+  if (options.bytes) {
+    return bytesToBase64(options.bytes);
+  }
+  if (options.url) {
+    const res = await fetch(options.url);
+    return blobToBase64(await res.blob());
+  }
+  throw new Error('Không có dữ liệu tệp để tải xuống.');
+}
+
+/**
+ * Unified cross-platform file download helper.
+ * - Tauri 2 Windows Desktop: opens native Windows Save As dialog (defaulting to Downloads)
+ *   and writes atomically via Rust `save_downloaded_file` (never blocked by WebView2).
+ * - Web (Vercel): triggers standard `<a download>` flow cleanly.
+ */
+export async function saveOrDownloadFile(
+  options: SaveOrDownloadFileOptions
+): Promise<DesktopSaveFileResult> {
+  const safeName = sanitizeDownloadFilename(options.filename);
+
+  if (isTauriDesktop()) {
+    const contentBase64 = await resolveDownloadBase64(options);
+    return invokeTauri<DesktopSaveFileResult>('save_downloaded_file', {
+      filename: safeName,
+      contentBase64,
+    });
+  }
+
+  if (typeof window === 'undefined' || typeof document === 'undefined') {
+    return { saved: false, cancelled: false };
+  }
+
+  let href = options.dataUrl || options.url || '';
+  let shouldRevoke = false;
+
+  if (!href) {
+    let blob = options.blob;
+    if (!blob && options.bytes) {
+      const copy = new Uint8Array(options.bytes.byteLength);
+      copy.set(options.bytes);
+      blob = new Blob([copy.buffer], {
+        type: options.mimeType || 'application/octet-stream',
+      });
+    }
+    if (!blob) {
+      throw new Error('Không có dữ liệu tệp để tải xuống.');
+    }
+    href = URL.createObjectURL(blob);
+    shouldRevoke = true;
+  }
+
+  const anchor = document.createElement('a');
+  anchor.href = href;
+  anchor.download = safeName;
+  anchor.style.display = 'none';
+  document.body.appendChild(anchor);
+  anchor.click();
+  window.setTimeout(() => {
+    if (document.body.contains(anchor)) {
+      document.body.removeChild(anchor);
+    }
+    if (shouldRevoke) {
+      try {
+        URL.revokeObjectURL(href);
+      } catch (_) {}
+    }
+  }, 1000);
+
+  return { saved: true, cancelled: false };
+}
+
+/**
+ * Opens a locally stored Blob file (e.g. PO PDF/Excel) cleanly across Web and Desktop.
+ * - Tauri 2 Windows Desktop: writes to a temp preview file and opens in default OS app
+ *   (Excel / PDF viewer / Photos) via Rust `open_local_blob_file`.
+ * - Web: opens an object URL in a new browser tab.
+ */
+export async function openOrDownloadBlobFile(
+  blob: Blob,
+  filename: string
+): Promise<DesktopSaveFileResult> {
+  const safeName = sanitizeDownloadFilename(filename);
+
+  if (isTauriDesktop()) {
+    const contentBase64 = await blobToBase64(blob);
+    return invokeTauri<DesktopSaveFileResult>('open_local_blob_file', {
+      filename: safeName,
+      contentBase64,
+    });
+  }
+
+  if (typeof window === 'undefined') {
+    return { saved: false, cancelled: false };
+  }
+
+  const url = URL.createObjectURL(blob);
+  window.open(url, '_blank', 'noopener,noreferrer');
+  window.setTimeout(() => {
+    try {
+      URL.revokeObjectURL(url);
+    } catch (_) {}
+  }, 60_000);
+  return { saved: true, cancelled: false };
+}
+
 /**
  * Installs a single global bridge on Tauri 2 Windows Desktop so every
- * <a href="https://...">, <a href="tel:...">, <a href="mailto:...">, and
- * window.open(...) opens natively in the user's default OS browser or app.
+ * <a href="https://...">, <a href="tel:...">, <a href="mailto:...">,
+ * <a download href="blob:/data:...">, and window.open(...) works natively.
  * No-op on Web/Vercel.
  */
 export function installDesktopExternalLinkBridge(): () => void {
@@ -134,9 +320,22 @@ export function installDesktopExternalLinkBridge(): () => void {
     const target = event.target as HTMLElement | null;
     const anchor = target?.closest?.('a[href]') as HTMLAnchorElement | null;
     if (!anchor) return;
-    if (anchor.hasAttribute('download')) return;
 
     const rawHref = anchor.getAttribute('href') || '';
+    if (anchor.hasAttribute('download')) {
+      const lowerHref = rawHref.trim().toLowerCase();
+      if (lowerHref.startsWith('blob:') || lowerHref.startsWith('data:')) {
+        event.preventDefault();
+        event.stopPropagation();
+        const filename = anchor.getAttribute('download') || 'buyo-file';
+        void saveOrDownloadFile({
+          ...(lowerHref.startsWith('data:') ? { dataUrl: rawHref } : { url: rawHref }),
+          filename,
+        });
+      }
+      return;
+    }
+
     if (!shouldInterceptExternal(rawHref)) return;
 
     event.preventDefault();

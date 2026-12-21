@@ -11,6 +11,7 @@ import {
 import { CloseButton } from '@/components/ui/close-button';
 import { AppleLiquidDialog } from '@/components/ui/AppleLiquidDialog';
 import { attachmentService } from '@/services/attachmentService';
+import { saveOrDownloadFile } from '@/lib/platform';
 import type { NoteImageAttachment } from '@/types/workspace';
 import { getAppleDocSvg } from './noteHelpers';
 import type {
@@ -302,15 +303,13 @@ export const FilePreviewLightbox: React.FC<FilePreviewLightboxProps> = React.mem
   }) => {
     const triggerDownload = (file: FilePreviewData) => {
       if (file.fileId) {
-        attachmentService.downloadAttachment(file.fileId, file.name);
+        void attachmentService.downloadAttachment(file.fileId, file.name);
       } else {
         const dlUrl = previewBlobUrl || file.url;
-        const a = document.createElement('a');
-        a.href = dlUrl;
-        a.download = file.name;
-        document.body.appendChild(a);
-        a.click();
-        setTimeout(() => a.remove(), 120);
+        void saveOrDownloadFile({
+          ...(dlUrl.startsWith('data:') ? { dataUrl: dlUrl } : { url: dlUrl }),
+          filename: file.name,
+        });
       }
     };
 

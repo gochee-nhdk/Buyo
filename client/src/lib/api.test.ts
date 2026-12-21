@@ -1,5 +1,10 @@
 import { isSafeRetryableRequest, resolveApiBaseUrl, resolvePreferredApiBaseUrl } from './api.js';
-import { isAllowedExternalUrl } from './platform.js';
+import {
+  bytesToBase64,
+  isAllowedExternalUrl,
+  sanitizeDownloadFilename,
+  saveOrDownloadFile,
+} from './platform.js';
 
 function assert(condition: boolean, testName: string) {
   if (condition) {
@@ -148,4 +153,45 @@ assert(
   '25. External URL allowlist blocks unsafe schemes, relative paths, and control chars'
 );
 
-console.log('\n=== ALL 25 API CLIENT TESTS PASSED! ===');
+// 26-28. Cross-platform file download sanitization, base64 encoding, and Tauri IPC bridge
+assert(
+  sanitizeDownloadFilename('../../Windows/System32/evil.xlsx') === 'evil.xlsx' &&
+    sanitizeDownloadFilename('Buyo: Báo cáo <Q4>?.xlsx') === 'Buyo_ Báo cáo _Q4__.xlsx' &&
+    sanitizeDownloadFilename('  ...  ') === 'buyo-file',
+  '26. Download filename sanitizer blocks path traversal and invalid Windows chars'
+);
+assert(
+  bytesToBase64(new Uint8Array([72, 101, 108, 108, 111, 32, 66, 117, 121, 111])) === 'SGVsbG8gQnV5bw==',
+  '27. bytesToBase64 encodes binary buffers cleanly'
+);
+
+// 28. Tauri desktop saveOrDownloadFile invokes native Rust save_downloaded_file command
+const prevWindow = (globalThis as { window?: unknown }).window;
+let invokedCmd = '';
+let invokedArgs: Record<string, unknown> | undefined;
+(globalThis as { window?: unknown }).window = {
+  __TAURI_INTERNALS__: {
+    invoke: async (cmd: string, args?: Record<string, unknown>) => {
+      invokedCmd = cmd;
+      invokedArgs = args;
+      return { saved: true, cancelled: false, path: 'C:\\Users\\Demo\\Downloads\\Buyo.xlsx', bytes: 4 };
+    },
+  },
+};
+try {
+  const saveRes = await saveOrDownloadFile({
+    bytes: new Uint8Array([80, 75, 3, 4]),
+    filename: '../Buyo.xlsx',
+  });
+  assert(
+    saveRes.saved === true &&
+      invokedCmd === 'save_downloaded_file' &&
+      invokedArgs?.filename === 'Buyo.xlsx' &&
+      invokedArgs?.contentBase64 === 'UEsDBA==',
+    '28. saveOrDownloadFile routes binary downloads to native Tauri save_downloaded_file'
+  );
+} finally {
+  (globalThis as { window?: unknown }).window = prevWindow;
+}
+
+console.log('\n=== ALL 28 API CLIENT TESTS PASSED! ===');

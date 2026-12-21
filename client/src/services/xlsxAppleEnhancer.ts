@@ -1,4 +1,5 @@
 import { unzipSync, zipSync } from 'fflate';
+import { saveOrDownloadFile } from '../lib/platform';
 
 export interface AppleSheetEnhancementOptions {
   /** Number of top rows to freeze (e.g. 4 freezes brand banner + table header). */
@@ -299,24 +300,12 @@ export const enhanceXlsxWithAppleOoxml = (
 };
 
 /**
- * Triggers a clean browser download for an enhanced .xlsx Uint8Array.
+ * Triggers a clean download for an enhanced .xlsx Uint8Array across Web and Tauri Desktop.
  */
-export const triggerXlsxDownload = (bytes: Uint8Array, fileName: string): void => {
-  if (typeof window === 'undefined' || typeof document === 'undefined') return;
-  const copy = new Uint8Array(bytes.byteLength);
-  copy.set(bytes);
-  const blob = new Blob([copy.buffer], {
-    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+export const triggerXlsxDownload = async (bytes: Uint8Array, fileName: string): Promise<void> => {
+  await saveOrDownloadFile({
+    bytes,
+    filename: fileName,
+    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   });
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement('a');
-  anchor.href = url;
-  anchor.download = fileName;
-  anchor.style.display = 'none';
-  document.body.appendChild(anchor);
-  anchor.click();
-  setTimeout(() => {
-    document.body.removeChild(anchor);
-    URL.revokeObjectURL(url);
-  }, 1000);
 };

@@ -1,4 +1,5 @@
 import { recordBackupTimestamp } from './backupHealth';
+import { saveOrDownloadFile } from '../lib/platform';
 /**
  * Buyo - Full Backup & Restore Service
  * Format: .buyobackup (and backward-compatible legacy .fmbackup; JSON with SHA-256 checksum)
@@ -772,19 +773,13 @@ async function exportFullBackup(options: BackupExportOptions = {}): Promise<void
 
   // 7. Trigger download (compact JSON reduces .buyobackup size significantly)
   const blob = new Blob([JSON.stringify(backupFile)], { type: BACKUP_MIME });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
   const dateStr = new Date().toISOString().slice(0, 10);
   const encSuffix = isEncrypted ? '_Encrypted' : '';
-  a.href = url;
-  a.download = `Buyo_Backup_${dateStr}${encSuffix}${BACKUP_FILE_EXT}`;
-  document.body.appendChild(a);
-  a.click();
-  setTimeout(() => {
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-  }, 200);
-  recordBackupTimestamp();
+  const filename = `Buyo_Backup_${dateStr}${encSuffix}${BACKUP_FILE_EXT}`;
+  const result = await saveOrDownloadFile({ blob, filename, mimeType: BACKUP_MIME });
+  if (result.saved) {
+    recordBackupTimestamp();
+  }
 }
 
 // ──────────────────────────────────────────────

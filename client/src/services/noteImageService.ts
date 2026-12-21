@@ -1,6 +1,7 @@
 /**
  * Service to handle Image compression, Screen Capture, and Clipboard operations for Notes
  */
+import { saveOrDownloadFile } from '../lib/platform';
 
 export interface ProcessedImage {
   dataUrl: string;
@@ -412,15 +413,10 @@ export const captureScreenSnapshot = async (): Promise<string | null> => {
 };
 
 /**
- * Trigger download of image to local disk
+ * Trigger download of image to local disk across Web and Tauri Desktop
  */
 export const downloadImage = (dataUrl: string, filename = 'note-image.jpg'): void => {
-  const link = document.createElement('a');
-  link.href = dataUrl;
-  link.download = filename;
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
+  void saveOrDownloadFile({ dataUrl, filename });
 };
 
 /**

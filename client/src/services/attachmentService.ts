@@ -1,6 +1,7 @@
 import { STORES, idbGetById, idbGetByIndex, idbPut, idbDelete } from './storage/indexedDb';
 import { formatFileSize } from './noteImageService';
 import { autoBackupManager } from './autoBackupManager';
+import { saveOrDownloadFile } from '../lib/platform';
 
 export interface StoredAttachment {
   id: string;
@@ -198,20 +199,11 @@ export const attachmentService = {
   async downloadAttachment(id: string, fallbackName?: string): Promise<void> {
     const att = await this.getAttachmentBlob(id);
     if (!att) return;
-    const tempUrl = URL.createObjectURL(att.blob);
-    const a = document.createElement('a');
-    a.href = tempUrl;
-    a.download = fallbackName || att.name || 'tep_tin';
-    document.body.appendChild(a);
-    a.click();
-    setTimeout(() => {
-      if (document.body.contains(a)) {
-        document.body.removeChild(a);
-      }
-      try {
-        URL.revokeObjectURL(tempUrl);
-      } catch (_) {}
-    }, 1000);
+    await saveOrDownloadFile({
+      blob: att.blob,
+      filename: fallbackName || att.name || 'tep_tin',
+      mimeType: att.blob.type || 'application/octet-stream',
+    });
   },
 
   /**

@@ -16,6 +16,7 @@ struct DesktopRuntimeInfo {
     native_backup: bool,
     native_notification: bool,
     native_opener: bool,
+    native_download: bool,
 }
 
 #[tauri::command]
@@ -27,6 +28,7 @@ fn get_desktop_runtime_info(app: AppHandle) -> DesktopRuntimeInfo {
         native_backup: true,
         native_notification: true,
         native_opener: true,
+        native_download: true,
     }
 }
 
@@ -144,6 +146,8 @@ pub fn run() {
             commands::smtp::send_reminder_email,
             commands::backup::pick_backup_folder,
             commands::backup::write_backup_file,
+            commands::download::save_downloaded_file,
+            commands::download::open_local_blob_file,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Buyo desktop application");

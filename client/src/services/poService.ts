@@ -646,7 +646,7 @@ class POService {
   async exportPOsToExcel(orders: PurchaseOrderRecord[]): Promise<void> {
     const bytes = await this.buildPOExportWorkbookBytes(orders);
     const dateStamp = getVietnamTodayISO();
-    triggerXlsxDownload(bytes, `Buyo_QuanLy_PO_${dateStamp}.xlsx`);
+    await triggerXlsxDownload(bytes, `Buyo_QuanLy_PO_${dateStamp}.xlsx`);
   }
 }
 
