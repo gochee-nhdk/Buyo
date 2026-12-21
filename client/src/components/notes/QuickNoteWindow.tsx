@@ -245,14 +245,12 @@ const QuickNoteModeSwitcher: React.FC<{
 
 export const QuickNoteWindow: React.FC = () => {
   const isOpen = useNoteStore((s) => s.isOpen);
-  const isMinimized = useNoteStore((s) => s.isMinimized);
   const activeNoteId = useNoteStore((s) => s.activeNoteId);
   const activeTextNoteId = useNoteStore((s) => s.activeTextNoteId);
   const activeChecklistId = useNoteStore((s) => s.activeChecklistId);
   const notes = useNoteStore((s) => s.notes);
   const loadNotes = useNoteStore((s) => s.loadNotes);
   const closeNote = useNoteStore((s) => s.closeNote);
-  const setMinimized = useNoteStore((s) => s.setMinimized);
   const createNote = useNoteStore((s) => s.createNote);
   const selectNote = useNoteStore((s) => s.selectNote);
   const updateNote = useNoteStore((s) => s.updateNote);
@@ -353,7 +351,6 @@ export const QuickNoteWindow: React.FC = () => {
   const canvasRef = useRef<HTMLDivElement>(null);
 
   const [isWindowClosing, setIsWindowClosing] = useState(false);
-  const [isWindowMinimizing, setIsWindowMinimizing] = useState(false);
   const closeWindowTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [isCompactWindow, setIsCompactWindow] = useState(false);
@@ -1970,12 +1967,12 @@ export const QuickNoteWindow: React.FC = () => {
 
   // Listen to document selectionchange for real-time tracking
   useEffect(() => {
-    if (!isOpen || isMinimized || editorMode !== 'text') return;
+    if (!isOpen || editorMode !== 'text') return;
     document.addEventListener('selectionchange', handleEditorSelect);
     return () => {
       document.removeEventListener('selectionchange', handleEditorSelect);
     };
-  }, [isOpen, isMinimized, editorMode, handleEditorSelect]);
+  }, [isOpen, editorMode, handleEditorSelect]);
 
   const handleApplyFormat = (
     format: 'bold' | 'italic' | 'underline' | 'strike' | 'bullet' | 'number' | 'h1' | 'h2' | 'h3'
@@ -2568,10 +2565,10 @@ export const QuickNoteWindow: React.FC = () => {
   };
   // ─────────────────────────────────────────────────────────────────────────
   useEffect(() => {
-    if (!isOpen || isMinimized) return;
+    if (!isOpen) return;
 
     const handleGlobalPaste = async (e: ClipboardEvent) => {
-      if (!isOpen || isMinimized || !activeNote) return;
+      if (!isOpen || !activeNote) return;
 
       const items = e.clipboardData?.items;
       if (!items) return;
@@ -2657,7 +2654,7 @@ export const QuickNoteWindow: React.FC = () => {
 
     window.addEventListener('paste', handleGlobalPaste);
     return () => window.removeEventListener('paste', handleGlobalPaste);
-  }, [isOpen, isMinimized, activeNote, editorMode, updateActiveNote, insertHtmlIntoEditor, localChecklist, updateNote]);
+  }, [isOpen, activeNote, editorMode, updateActiveNote, insertHtmlIntoEditor, localChecklist, updateNote]);
 
   // Load and parse in-app file preview when filePreviewModal changes
   useEffect(() => {
@@ -2809,12 +2806,12 @@ export const QuickNoteWindow: React.FC = () => {
 
   // Eagerly hydrate IndexedDB Live Text cache (<2ms) & pre-index uncached images in background (Zalo-style 0ms open)
   useEffect(() => {
-    if (!isOpen || isMinimized || noteImages.length === 0) return;
+    if (!isOpen || noteImages.length === 0) return;
     const imgList = noteImages.map((img) => ({ id: img.id, url: img.url }));
     void hydrateLiveTextMemoryCache(imgList).then(() => {
       prefetchImagesLiveText(imgList);
     });
-  }, [isOpen, isMinimized, activeNote?.id, noteImages]);
+  }, [isOpen, activeNote?.id, noteImages]);
 
   const currentImageIndex = lightboxImage
     ? noteImages.findIndex(
@@ -3057,15 +3054,6 @@ export const QuickNoteWindow: React.FC = () => {
     }, 200);
   }, [closeNote, savePendingDraft]);
 
-  const handleMinimizeNote = useCallback(() => {
-    savePendingDraft(activeNoteIdRef.current);
-    setIsWindowMinimizing(true);
-    if (closeWindowTimerRef.current) clearTimeout(closeWindowTimerRef.current);
-    closeWindowTimerRef.current = setTimeout(() => {
-      setIsWindowMinimizing(false);
-      setMinimized(true);
-    }, 200);
-  }, [setMinimized, savePendingDraft]);
 
   // Clean up closing timer & any in-flight Writing Tools request on unmount
   useEffect(() => {
@@ -4637,8 +4625,7 @@ export const QuickNoteWindow: React.FC = () => {
     toast.success('Đã hủy lịch nhắc nhở toàn bộ ghi chú', { id: 'reminder-removed' });
   };
 
-  // Only render if opened and not currently minimized (unless minimizing/closing animation is running)
-  if (!isOpen || (isMinimized && !isWindowMinimizing && !isWindowClosing)) return null;
+  if (!isOpen) return null;
 
   const currentW = isCompactWindow
     ? compactSize.width
@@ -4661,7 +4648,7 @@ export const QuickNoteWindow: React.FC = () => {
         <div
           className={cn(
             "fixed inset-0 bg-black/40 z-quick-note-backdrop will-change-[opacity] [transform:translateZ(0)]",
-            (isWindowClosing || isWindowMinimizing) ? "liquid-backdrop-exit" : "liquid-backdrop-enter"
+            isWindowClosing ? "liquid-backdrop-exit" : "liquid-backdrop-enter"
           )}
           onClick={handleCloseNote}
           aria-hidden="true"
@@ -4703,7 +4690,7 @@ export const QuickNoteWindow: React.FC = () => {
                     ? "shadow-[0_12px_36px_-8px_rgba(0,0,0,0.09),0_2px_10px_-2px_rgba(0,0,0,0.04),inset_0_1px_0_rgba(255,255,255,0.9)] dark:shadow-[0_16px_44px_-8px_rgba(0,0,0,0.52),0_4px_12px_-2px_rgba(0,0,0,0.28),inset_0_1px_0_rgba(255,255,255,0.12)] transition-[right,bottom,width,height,border-radius] duration-200 ease-spring"
                     : "shadow-[-4px_-4px_24px_rgba(0,0,0,0.05),-1px_-1px_6px_rgba(0,0,0,0.03),inset_1px_1px_0_rgba(255,255,255,0.9)] dark:shadow-[-6px_-6px_32px_rgba(0,0,0,0.36),-1px_-1px_10px_rgba(0,0,0,0.22),inset_1px_1px_0_rgba(255,255,255,0.12)] transition-[right,bottom,width,height,border-radius] duration-200 ease-spring"
               ),
-          (isWindowClosing || isWindowMinimizing)
+          isWindowClosing
             ? (isMobileScreen ? "apple-bottom-sheet-exit pointer-events-none" : "liquid-droplet-exit pointer-events-none")
             : (isMobileScreen ? "apple-bottom-sheet-enter" : "liquid-droplet-enter")
         )}
@@ -5223,17 +5210,6 @@ export const QuickNoteWindow: React.FC = () => {
                 </div>
               )}
 
-              {/* 1.5. Apple Window Minimize: Ẩn xuống góc */}
-              <button
-                type="button"
-                onClick={handleMinimizeNote}
-                className="hidden sm:flex w-7 h-7 rounded-full items-center justify-center text-[#76767b] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10 transition-[transform,opacity,background-color,border-color,color] duration-150 ease-spring cursor-pointer active:scale-90"
-                title="Ẩn xuống góc (Alt + N để mở lại)"
-                aria-label="Ẩn cửa sổ ghi chú"
-              >
-                <SFMinus size={13} />
-              </button>
-
               {/* 2. Apple Window Mode Toggle: Đổi kích thước cửa sổ nằm kế bên nút đóng (Chỉ trên Desktop) */}
               <button
                 type="button"
@@ -5249,7 +5225,7 @@ export const QuickNoteWindow: React.FC = () => {
               <CloseButton
                 onClick={handleCloseNote}
                 size="sm"
-                title="Đóng (Esc)"
+                title="Đóng (Esc / Alt + N)"
               />
             </div>
           </div>

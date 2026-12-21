@@ -6,7 +6,6 @@ import toast from 'react-hot-toast';
 
 interface NoteStoreState {
   isOpen: boolean;
-  isMinimized: boolean;
   isPinned: boolean;
   activeNoteId: string | null;
   activeTextNoteId: string | null;
@@ -20,7 +19,6 @@ interface NoteStoreState {
   openNote: (id?: string) => void;
   closeNote: () => void;
   toggleNote: () => void;
-  setMinimized: (minimized: boolean) => void;
   togglePinned: () => void;
   createNote: (type?: 'note' | 'checklist', initialContent?: string) => Promise<QuickNoteItem>;
   selectNote: (id: string) => void;
@@ -42,7 +40,6 @@ const noteUpdateRevisions = new Map<string, number>();
 
 export const useNoteStore = create<NoteStoreState>((set, get) => ({
   isOpen: false,
-  isMinimized: false,
   isPinned: false,
   activeNoteId: null,
   activeTextNoteId: null,
@@ -226,7 +223,6 @@ export const useNoteStore = create<NoteStoreState>((set, get) => ({
       const isChecklist = target?.noteType === 'checklist';
       set({
         isOpen: true,
-        isMinimized: false,
         activeNoteId: id,
         activeTextNoteId: isChecklist ? activeTextNoteId : id,
         activeChecklistId: isChecklist ? id : activeChecklistId,
@@ -238,7 +234,6 @@ export const useNoteStore = create<NoteStoreState>((set, get) => ({
       const validChecklistId = (activeChecklistId && checklistNotes.some((n) => n.id === activeChecklistId)) ? activeChecklistId : checklistNotes[0]?.id || null;
       set({
         isOpen: true,
-        isMinimized: false,
         activeTextNoteId: validTextId,
         activeChecklistId: validChecklistId,
         activeNoteId: activeNoteId || validTextId || validChecklistId,
@@ -248,25 +243,20 @@ export const useNoteStore = create<NoteStoreState>((set, get) => ({
       void get().createNote().catch((err) => {
         console.warn('Auto-create note failed:', err);
       });
-      set({ isOpen: true, isMinimized: false });
+      set({ isOpen: true });
     }
   },
 
   closeNote: () => {
-    set({ isOpen: false, isMinimized: false });
+    set({ isOpen: false });
   },
 
   toggleNote: () => {
-    const { isOpen, isMinimized } = get();
-    if (isOpen && !isMinimized) {
+    if (get().isOpen) {
       set({ isOpen: false });
     } else {
       get().openNote();
     }
-  },
-
-  setMinimized: (isMinimized: boolean) => {
-    set({ isMinimized });
   },
 
   togglePinned: () => {
@@ -296,7 +286,6 @@ export const useNoteStore = create<NoteStoreState>((set, get) => ({
       activeTextNoteId: isChecklist ? state.activeTextNoteId : newNote.id,
       activeChecklistId: isChecklist ? newNote.id : state.activeChecklistId,
       isOpen: true,
-      isMinimized: false,
     }));
 
     return newNote;
@@ -310,7 +299,6 @@ export const useNoteStore = create<NoteStoreState>((set, get) => ({
       activeNoteId: id,
       activeTextNoteId: isChecklist ? state.activeTextNoteId : id,
       activeChecklistId: isChecklist ? id : state.activeChecklistId,
-      isMinimized: false,
     }));
   },
 

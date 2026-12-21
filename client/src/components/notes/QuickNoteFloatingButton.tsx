@@ -6,7 +6,6 @@ import { useAnimatedPresence } from '@/hooks/useAnimatedPresence';
 
 export const QuickNoteFloatingButton: React.FC = () => {
   const isOpen = useNoteStore((s) => s.isOpen);
-  const isMinimized = useNoteStore((s) => s.isMinimized);
   const toggleNote = useNoteStore((s) => s.toggleNote);
   // Count only text notes here; To-do lists are a separate note type and live
   // in their own tab, so including them makes the Notes badge misleading.
@@ -14,10 +13,10 @@ export const QuickNoteFloatingButton: React.FC = () => {
     s.notes.reduce((acc, note) => acc + (note.noteType !== 'checklist' ? 1 : 0), 0)
   );
 
-  const isVisible = !(isOpen && !isMinimized);
+  const isVisible = !isOpen;
   const { shouldRender, isExiting } = useAnimatedPresence(isVisible, motionTokens.duration.exit);
 
-  // When note window is open (and not minimized), unmount after exit spring completes
+  // When note window is open, unmount after exit spring completes
   if (!shouldRender) {
     return null;
   }
