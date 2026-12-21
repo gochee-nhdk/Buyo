@@ -59,6 +59,24 @@ export function getVietnamCurrentHour(now: Date = new Date()): number {
   return new Date(utcMs).getUTCHours();
 }
 
+export function getVietnamCurrentMinuteOfDay(now: Date = new Date()): number {
+  try {
+    const parts = new Intl.DateTimeFormat('en-GB', {
+      timeZone: VIETNAM_TZ,
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    }).formatToParts(now);
+    const h = Number(parts.find((p) => p.type === 'hour')?.value);
+    const m = Number(parts.find((p) => p.type === 'minute')?.value);
+    if (Number.isFinite(h) && Number.isFinite(m)) return (h % 24) * 60 + m;
+  } catch {
+    // Fallback below
+  }
+  const vn = new Date(now.getTime() + 7 * 60 * 60 * 1000);
+  return vn.getUTCHours() * 60 + vn.getUTCMinutes();
+}
+
 export function addDaysToISO(isoDate: string, days: number): string {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return isoDate;
   const [y, m, d] = isoDate.split('-').map(Number);

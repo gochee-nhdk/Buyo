@@ -205,6 +205,9 @@ function sanitizePOReminderSettings(raw: unknown): Record<string, unknown> | nul
   if (typeof src.notifyHour === 'number' && Number.isInteger(src.notifyHour) && src.notifyHour >= 0 && src.notifyHour <= 23) {
     clean.notifyHour = src.notifyHour;
   }
+  if (typeof src.notifyMinute === 'number' && Number.isInteger(src.notifyMinute) && src.notifyMinute >= 0 && src.notifyMinute <= 59) {
+    clean.notifyMinute = src.notifyMinute;
+  }
   if (typeof src.notifyDesktop === 'boolean') clean.notifyDesktop = src.notifyDesktop;
   if (typeof src.notifyEmail === 'boolean') clean.notifyEmail = src.notifyEmail;
   if (typeof src.recipientEmail === 'string' && src.recipientEmail.trim().length <= 254) {

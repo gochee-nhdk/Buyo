@@ -9,7 +9,7 @@ import {
   addDaysToISO,
   computePOStatus,
   formatISODateVi,
-  getVietnamCurrentHour,
+  getVietnamCurrentMinuteOfDay,
   getVietnamTodayISO,
 } from './poParser';
 import type { POReminderSettings, PurchaseOrderRecord } from '@/types/po';
@@ -928,7 +928,8 @@ class ReminderService {
 
     const todayISO = getVietnamTodayISO();
     const tomorrowISO = addDaysToISO(todayISO, 1);
-    const currentHour = getVietnamCurrentHour();
+    const currentMinutes = getVietnamCurrentMinuteOfDay();
+    const targetMinutes = settings.notifyHour * 60 + (settings.notifyMinute ?? 0);
     const nowISO = new Date().toISOString();
 
     const overdueForDigest: PurchaseOrderRecord[] = [];
@@ -943,7 +944,7 @@ class ReminderService {
       if (
         settings.notifyOnDeliveryDay &&
         status === 'due_today' &&
-        currentHour >= settings.notifyHour &&
+        currentMinutes >= targetMinutes &&
         !po.remindedAt?.d0
       ) {
         await this.firePOReminder(po, 'd0', settings, nowISO);
@@ -953,7 +954,7 @@ class ReminderService {
       if (
         settings.notifyDMinus1 &&
         po.deliveryDate === tomorrowISO &&
-        currentHour >= 16 &&
+        currentMinutes >= 16 * 60 &&
         !po.remindedAt?.dMinus1
       ) {
         await this.firePOReminder(po, 'dMinus1', settings, nowISO);
@@ -963,7 +964,7 @@ class ReminderService {
       if (
         settings.notifyOverdueDigest &&
         status === 'overdue' &&
-        currentHour >= settings.notifyHour &&
+        currentMinutes >= targetMinutes &&
         po.remindedAt?.lastOverdueDate !== todayISO
       ) {
         overdueForDigest.push(po);

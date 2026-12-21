@@ -39,6 +39,7 @@ export const DEFAULT_PO_REMINDER_SETTINGS: POReminderSettings = {
   notifyOnDeliveryDay: true,
   notifyOverdueDigest: true,
   notifyHour: 8,
+  notifyMinute: 0,
   notifyDesktop: true,
   notifyEmail: false,
   recipientEmail: '',

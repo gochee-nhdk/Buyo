@@ -16,10 +16,12 @@ interface POReminderSettingsModalProps {
   onClose: () => void;
 }
 
-const NOTIFY_HOUR_OPTIONS: AppleListboxOption[] = Array.from({ length: 24 }, (_, h) => ({
-  value: String(h),
-  label: `${String(h).padStart(2, '0')}:00`,
-}));
+const NOTIFY_TIME_OPTIONS: AppleListboxOption[] = Array.from({ length: 24 * 12 }, (_, idx) => {
+  const h = Math.floor(idx / 12);
+  const m = (idx % 12) * 5;
+  const label = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+  return { value: label, label };
+});
 
 interface AppleSwitchProps {
   checked: boolean;
@@ -200,9 +202,16 @@ export const POReminderSettingsModal: React.FC<POReminderSettingsModalProps> = (
             <AppleListbox
               compact
               usePortal
-              value={String(reminderSettings.notifyHour)}
-              onChange={(val) => updateReminderSettings({ notifyHour: Number(val) })}
-              options={NOTIFY_HOUR_OPTIONS}
+              value={`${String(reminderSettings.notifyHour).padStart(2, '0')}:${String(Math.floor((reminderSettings.notifyMinute ?? 0) / 5) * 5).padStart(2, '0')}`}
+              onChange={(val) => {
+                const [hStr, mStr] = val.split(':');
+                const notifyHour = Number(hStr);
+                const notifyMinute = Number(mStr);
+                if (Number.isInteger(notifyHour) && Number.isInteger(notifyMinute)) {
+                  updateReminderSettings({ notifyHour, notifyMinute });
+                }
+              }}
+              options={NOTIFY_TIME_OPTIONS}
               className="w-[104px] shrink-0"
               triggerClassName="h-9 rounded-xl bg-white dark:bg-[#1c1c1e] border-black/12 dark:border-white/15 font-semibold tabular-nums text-[13.5px]"
             />

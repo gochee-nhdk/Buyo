@@ -102,6 +102,10 @@ export const AppleListbox: React.FC<AppleListboxProps> = ({
   useLayoutEffect(() => {
     if (isOpen) {
       updateCoords();
+      requestAnimationFrame(() => {
+        const selected = popoverRef.current?.querySelector<HTMLElement>('[aria-selected="true"]');
+        selected?.scrollIntoView({ block: 'center', behavior: 'instant' as ScrollBehavior });
+      });
     }
   }, [isOpen, updateCoords]);
 

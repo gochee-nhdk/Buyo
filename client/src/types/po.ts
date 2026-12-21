@@ -102,6 +102,7 @@ export interface POReminderSettings {
   notifyOnDeliveryDay: boolean;
   notifyOverdueDigest: boolean;
   notifyHour: number;       // 0..23 local Vietnam hour (default 8)
+  notifyMinute?: number;    // 0..55 in 5-minute steps (default 0)
   notifyDesktop: boolean;
   notifyEmail: boolean;
   recipientEmail: string;
