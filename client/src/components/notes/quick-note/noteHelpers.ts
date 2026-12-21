@@ -1,7 +1,7 @@
 import { QuickNoteColor, NoteImageAttachment } from '@/types/workspace';
 import { sanitizeNoteHTML } from '@/services/backupService';
 import { attachmentService } from '@/services/attachmentService';
-import { linkifyNoteHtml } from './noteRichEntities';
+import { linkifyContainerDom, linkifyNoteHtml } from './noteRichEntities';
 
 export const COLOR_MAP: Record<
   QuickNoteColor,
@@ -585,8 +585,27 @@ export const generateFileCardHtml = (fileIdOrUrl: string, fileName: string, ext:
   </span></p>`;
 };
 
+const ENSURE_HTML_CACHE_LIMIT = 24;
+const ensureHtmlCache = new Map<string, string>();
+const IMG_DELETE_BTN_SVG = `<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4.25h11M5.5 4.25V2.9a1.15 1.15 0 0 1 1.15-1.15h2.7a1.15 1.15 0 0 1 1.15 1.15v1.35m1.75 0v8.6a1.4 1.4 0 0 1-1.4 1.4H5.15a1.4 1.4 0 0 1-1.4-1.4v-8.6"/><line x1="6.5" y1="7" x2="6.5" y2="11.75"/><line x1="9.5" y1="7" x2="9.5" y2="11.75"/></svg>`;
+
+const getImagesCacheSig = (noteImages?: NoteImageAttachment[]): string => {
+  if (!noteImages || noteImages.length === 0) return '';
+  return noteImages.map((img) => `${img.id || ''}:${img.url?.length || 0}`).join('|');
+};
+
 export const ensureHtml = (content: string, noteImages?: NoteImageAttachment[]): string => {
   if (!content) return '<p><br></p>';
+
+  // Fast O(1) cache hit: avoids re-running DOMPurify + DOMParser on multi-MB Base64 notes
+  const cacheKey = `${content.length}:${content.slice(0, 64)}:${content.slice(-64)}|${getImagesCacheSig(noteImages)}`;
+  const cached = ensureHtmlCache.get(cacheKey);
+  if (cached !== undefined && cached !== '') {
+    ensureHtmlCache.delete(cacheKey);
+    ensureHtmlCache.set(cacheKey, cached);
+    return cached;
+  }
+
   let cleaned = sanitizeNoteHTML(content);
 
   cleaned = cleaned
@@ -603,43 +622,59 @@ export const ensureHtml = (content: string, noteImages?: NoteImageAttachment[]):
     cleaned = cleaned.replace(/<span class=["']apple-img-action-bar["'][^>]*>[\s\S]*?<\/span>/gi, '');
   }
 
-  if (typeof document !== 'undefined' && cleaned.includes('<img')) {
-    try {
-      const parser = new DOMParser();
-      const doc = parser.parseFromString(cleaned, 'text/html');
-      let modified = false;
-      const imgs = Array.from(doc.querySelectorAll('img'));
-      imgs.forEach((img, idx) => {
-        let src = img.getAttribute('src') || '';
-        if ((src.startsWith('blob:') || !src) && noteImages && noteImages.length > 0) {
-          const matchImg = noteImages[idx] || noteImages.find((item) => item.url?.startsWith('data:image/'));
-          if (matchImg?.url && matchImg.url.startsWith('data:image/')) {
-            src = matchImg.url;
-            img.setAttribute('src', src);
-            modified = true;
+  const isHtmlContent = /<(p|div|h[1-6]|ul|ol|li|b|strong|i|em|u|s|strike|br|span|img|a|font)\b[^>]*>/i.test(cleaned);
+
+  let result: string;
+  if (isHtmlContent) {
+    const normalizedHtml = cleaned.replace(/^#\s+(.*?)$/gm, '<h2>$1</h2>');
+    if (typeof document !== 'undefined') {
+      try {
+        // Single DOMParser pass for images, file cards, and smart entity linkification
+        const parser = new DOMParser();
+        const doc = parser.parseFromString(normalizedHtml, 'text/html');
+        let modified = false;
+
+        const imgs = doc.querySelectorAll('img');
+        imgs.forEach((img, idx) => {
+          let src = img.getAttribute('src') || '';
+          if ((src.startsWith('blob:') || !src) && noteImages && noteImages.length > 0) {
+            const matchImg = noteImages[idx] || noteImages.find((item) => item.url?.startsWith('data:image/'));
+            if (matchImg?.url && matchImg.url.startsWith('data:image/')) {
+              src = matchImg.url;
+              img.setAttribute('src', src);
+              modified = true;
+            } else if (src.startsWith('blob:')) {
+              img.setAttribute('src', '');
+              modified = true;
+            }
           } else if (src.startsWith('blob:')) {
             img.setAttribute('src', '');
             modified = true;
           }
-        } else if (src.startsWith('blob:')) {
-          img.setAttribute('src', '');
-          modified = true;
-        }
 
-        if (!img.closest('.apple-img-wrapper')) {
-          modified = true;
-          const safeSrc = escapeHtmlAttr(sanitizeMediaUrl(src));
-          const safeAlt = escapeHtmlAttr(img.getAttribute('alt') || 'Hình ảnh');
-          const span = document.createElement('span');
-          span.className = 'apple-img-wrapper';
-          span.setAttribute('contenteditable', 'false');
-          span.setAttribute('data-media-type', 'image');
-          span.setAttribute('style', 'position: relative; display: inline-flex; line-height: 0; font-size: 0; padding: 0; margin: 6px 0; max-width: 100%; vertical-align: middle; border-radius: 14px; overflow: hidden; box-shadow: 0 3px 12px rgba(0,0,0,0.08); border: 1px solid rgba(0,0,0,0.08); background: transparent;');
-          span.innerHTML = `<img src="${safeSrc}" alt="${safeAlt}" class="apple-note-inline-img" style="max-width: 320px; max-height: 220px; width: auto; height: auto; object-fit: contain; border-radius: 13px; display: block; margin: 0; padding: 0; border: none; box-shadow: none; vertical-align: top; line-height: 0; cursor: zoom-in;" title="Nhấp để xem ảnh đầy đủ" /><button type="button" class="apple-img-delete-btn" title="Xóa hình ảnh này" aria-label="Xóa hình ảnh này"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4.25h11M5.5 4.25V2.9a1.15 1.15 0 0 1 1.15-1.15h2.7a1.15 1.15 0 0 1 1.15 1.15v1.35m1.75 0v8.6a1.4 1.4 0 0 1-1.4 1.4H5.15a1.4 1.4 0 0 1-1.4-1.4v-8.6"/><line x1="6.5" y1="7" x2="6.5" y2="11.75"/><line x1="9.5" y1="7" x2="9.5" y2="11.75"/></svg></button>`;
-          img.replaceWith(span);
-        } else {
+          // Decode inline images off the critical frame when switching from To-do to Notes
+          if (img.getAttribute('decoding') !== 'async') {
+            img.setAttribute('decoding', 'async');
+            modified = true;
+          }
+          if (img.getAttribute('loading') !== 'lazy') {
+            img.setAttribute('loading', 'lazy');
+            modified = true;
+          }
+
           const wrapper = img.closest('.apple-img-wrapper');
-          if (wrapper) {
+          if (!wrapper) {
+            modified = true;
+            const safeSrc = escapeHtmlAttr(sanitizeMediaUrl(src));
+            const safeAlt = escapeHtmlAttr(img.getAttribute('alt') || 'Hình ảnh');
+            const span = document.createElement('span');
+            span.className = 'apple-img-wrapper';
+            span.setAttribute('contenteditable', 'false');
+            span.setAttribute('data-media-type', 'image');
+            span.setAttribute('style', 'position: relative; display: inline-flex; line-height: 0; font-size: 0; padding: 0; margin: 6px 0; max-width: 100%; vertical-align: middle; border-radius: 14px; overflow: hidden; box-shadow: 0 3px 12px rgba(0,0,0,0.08); border: 1px solid rgba(0,0,0,0.08); background: transparent;');
+            span.innerHTML = `<img src="${safeSrc}" alt="${safeAlt}" decoding="async" loading="lazy" class="apple-note-inline-img" style="max-width: 320px; max-height: 220px; width: auto; height: auto; object-fit: contain; border-radius: 13px; display: block; margin: 0; padding: 0; border: none; box-shadow: none; vertical-align: top; line-height: 0; cursor: zoom-in;" title="Nhấp để xem ảnh đầy đủ" /><button type="button" class="apple-img-delete-btn" title="Xóa hình ảnh này" aria-label="Xóa hình ảnh này">${IMG_DELETE_BTN_SVG}</button>`;
+            img.replaceWith(span);
+          } else {
             if (img.getAttribute('src') !== src) {
               img.setAttribute('src', src);
               modified = true;
@@ -652,76 +687,82 @@ export const ensureHtml = (content: string, noteImages?: NoteImageAttachment[]):
               btn.className = 'apple-img-delete-btn';
               btn.setAttribute('title', 'Xóa hình ảnh này');
               btn.setAttribute('aria-label', 'Xóa hình ảnh này');
-              btn.innerHTML = `<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4.25h11M5.5 4.25V2.9a1.15 1.15 0 0 1 1.15-1.15h2.7a1.15 1.15 0 0 1 1.15 1.15v1.35m1.75 0v8.6a1.4 1.4 0 0 1-1.4 1.4H5.15a1.4 1.4 0 0 1-1.4-1.4v-8.6"/><line x1="6.5" y1="7" x2="6.5" y2="11.75"/><line x1="9.5" y1="7" x2="9.5" y2="11.75"/></svg>`;
+              btn.innerHTML = IMG_DELETE_BTN_SVG;
               wrapper.appendChild(btn);
-            } else {
+            } else if (
+              existingBtn.hasAttribute('style') ||
+              existingBtn.getAttribute('title') !== 'Xóa hình ảnh này' ||
+              existingBtn.innerHTML !== IMG_DELETE_BTN_SVG
+            ) {
               modified = true;
               existingBtn.removeAttribute('style');
               existingBtn.setAttribute('title', 'Xóa hình ảnh này');
               existingBtn.setAttribute('aria-label', 'Xóa hình ảnh này');
-              existingBtn.innerHTML = `<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4.25h11M5.5 4.25V2.9a1.15 1.15 0 0 1 1.15-1.15h2.7a1.15 1.15 0 0 1 1.15 1.15v1.35m1.75 0v8.6a1.4 1.4 0 0 1-1.4 1.4H5.15a1.4 1.4 0 0 1-1.4-1.4v-8.6"/><line x1="6.5" y1="7" x2="6.5" y2="11.75"/><line x1="9.5" y1="7" x2="9.5" y2="11.75"/></svg>`;
+              existingBtn.innerHTML = IMG_DELETE_BTN_SVG;
             }
           }
-        }
-      });
-      if (modified) cleaned = doc.body.innerHTML;
-    } catch {}
+        });
+
+        const fileCards = doc.querySelectorAll('.apple-file-attachment');
+        fileCards.forEach((card) => {
+          const hasIcon = !!card.querySelector('.apple-file-icon');
+          const hasActions = !!card.querySelector('.apple-file-preview-btn, .apple-file-download-btn, .apple-file-delete-btn');
+          const hasLegacyCard =
+            !hasIcon ||
+            !card.querySelector('.apple-file-attachment-meta') ||
+            Boolean(card.getAttribute('style')) ||
+            card.outerHTML.includes('buyo-doc-') ||
+            card.outerHTML.includes('rgba(0,113,227') ||
+            card.outerHTML.includes('rgba(52,199,89') ||
+            card.outerHTML.includes('rgba(255,59,48');
+          if (!hasIcon || !hasActions || hasLegacyCard) {
+            modified = true;
+            const fileId = card.getAttribute('data-file-id') || '';
+            const fileUrl = card.getAttribute('data-file-url') || '';
+            const fileName = card.getAttribute('data-file-name') || card.querySelector('.apple-file-attachment-title')?.textContent?.trim() || 'Tệp đính kèm';
+            let ext = card.getAttribute('data-file-ext') || '';
+            if (!ext && fileName.includes('.')) ext = fileName.split('.').pop() || '';
+            const sizeStr = card.getAttribute('data-file-size') || card.querySelector('.apple-file-attachment-size')?.textContent?.trim() || '';
+
+            const freshHtml = generateFileCardHtml(fileId || fileUrl || '#', fileName, ext, sizeStr);
+            const tempDiv = document.createElement('div');
+            tempDiv.innerHTML = freshHtml;
+            const freshCard = tempDiv.querySelector('.apple-file-attachment');
+            if (freshCard) card.replaceWith(freshCard);
+          }
+        });
+
+        const linkified = linkifyContainerDom(doc.body);
+        result = modified || linkified ? sanitizeNoteHTML(doc.body.innerHTML) : normalizedHtml;
+      } catch {
+        result = normalizedHtml;
+      }
+    } else {
+      result = sanitizeNoteHTML(linkifyNoteHtml(normalizedHtml));
+    }
+  } else {
+    const rendered = cleaned
+      .split('\n')
+      .map((line) => {
+        const l = line.trim();
+        if (!l) return '<p><br></p>';
+        if (l.startsWith('# ')) return `<h2>${l.substring(2)}</h2>`;
+        if (/^(?:-\s*)?\[([ xX])\]/.test(l)) return `<p>${l}</p>`;
+        if (l.startsWith('- ')) return `<ul><li>${l.substring(2)}</li></ul>`;
+        const numMatch = l.match(/^(\d+)\.\s+(.*)$/);
+        if (numMatch) return `<ol><li>${numMatch[2]}</li></ol>`;
+        return `<p>${l}</p>`;
+      })
+      .join('');
+    result = sanitizeNoteHTML(linkifyNoteHtml(rendered));
   }
 
-  if (typeof document !== 'undefined' && cleaned.includes('apple-file-attachment')) {
-    try {
-      const parser = new DOMParser();
-      const doc = parser.parseFromString(cleaned, 'text/html');
-      let modified = false;
-      const fileCards = Array.from(doc.querySelectorAll('.apple-file-attachment'));
-      fileCards.forEach((card) => {
-        const hasIcon = !!card.querySelector('.apple-file-icon');
-        const hasActions = !!card.querySelector('.apple-file-preview-btn, .apple-file-download-btn, .apple-file-delete-btn');
-        const hasLegacyCard =
-          !hasIcon ||
-          !card.querySelector('.apple-file-attachment-meta') ||
-          Boolean(card.getAttribute('style')) ||
-          card.outerHTML.includes('buyo-doc-') ||
-          card.outerHTML.includes('rgba(0,113,227') ||
-          card.outerHTML.includes('rgba(52,199,89') ||
-          card.outerHTML.includes('rgba(255,59,48');
-        if (!hasIcon || !hasActions || hasLegacyCard) {
-          modified = true;
-          const fileId = card.getAttribute('data-file-id') || '';
-          const fileUrl = card.getAttribute('data-file-url') || '';
-          const fileName = card.getAttribute('data-file-name') || card.querySelector('.apple-file-attachment-title')?.textContent?.trim() || 'Tệp đính kèm';
-          let ext = card.getAttribute('data-file-ext') || '';
-          if (!ext && fileName.includes('.')) ext = fileName.split('.').pop() || '';
-          const sizeStr = card.getAttribute('data-file-size') || card.querySelector('.apple-file-attachment-size')?.textContent?.trim() || '';
-
-          const freshHtml = generateFileCardHtml(fileId || fileUrl || '#', fileName, ext, sizeStr);
-          const tempDiv = document.createElement('div');
-          tempDiv.innerHTML = freshHtml;
-          const freshCard = tempDiv.querySelector('.apple-file-attachment');
-          if (freshCard) card.replaceWith(freshCard);
-        }
-      });
-      if (modified) cleaned = doc.body.innerHTML;
-    } catch {}
+  if (ensureHtmlCache.size >= ENSURE_HTML_CACHE_LIMIT) {
+    const oldestKey = ensureHtmlCache.keys().next().value;
+    if (oldestKey !== undefined) ensureHtmlCache.delete(oldestKey);
   }
-
-  if (/<(p|div|h[1-6]|ul|ol|li|b|strong|i|em|u|s|strike|br|span|img|a|font)\b[^>]*>/i.test(cleaned)) {
-    return sanitizeNoteHTML(linkifyNoteHtml(cleaned.replace(/^#\s+(.*?)$/gm, '<h2>$1</h2>')));
-  }
-  const rendered = cleaned
-    .split('\n')
-    .map((line) => {
-      const l = line.trim();
-      if (!l) return '<p><br></p>';
-      if (l.startsWith('# ')) return `<h2>${l.substring(2)}</h2>`;
-      if (/^(?:-\s*)?\[([ xX])\]/.test(l)) return `<p>${l}</p>`;
-      if (l.startsWith('- ')) return `<ul><li>${l.substring(2)}</li></ul>`;
-      const numMatch = l.match(/^(\d+)\.\s+(.*)$/);
-      if (numMatch) return `<ol><li>${numMatch[2]}</li></ol>`;
-      return `<p>${l}</p>`;
-    })
-    .join('');
-  return sanitizeNoteHTML(linkifyNoteHtml(rendered));
+  ensureHtmlCache.set(cacheKey, result);
+  return result;
 };
 
 export const extractPlainText = (html: string): string => {

@@ -3295,14 +3295,19 @@ export const QuickNoteWindow: React.FC = () => {
   // Ensure editorRef.current has the content when mounted, switching to text mode, active note changes, OR when unlocked!
   // IMPORTANT: Never overwrite innerHTML while the editor is actively focused, otherwise the cursor jumps to start of note
   // when typing Space after a phone number or deleting digits that unlink a smart entity.
+  const lastHydratedKeyRef = useRef<string>('');
   useLayoutEffect(() => {
     if (isOpen && editorMode === 'text' && !isNoteLocked && editorRef.current) {
       if (document.activeElement === editorRef.current) return;
       const source = localContentRef.current || activeNote?.content || '';
       const html = ensureHtml(source, activeNote?.images);
-      if (editorRef.current.innerHTML !== html) {
+      const hydrationKey = `${activeNote?.id || ''}:${html.length}:${html.slice(0, 48)}:${html.slice(-48)}`;
+      if (lastHydratedKeyRef.current !== hydrationKey || editorRef.current.childNodes.length === 0) {
+        lastHydratedKeyRef.current = hydrationKey;
         editorRef.current.innerHTML = html;
       }
+    } else if (editorMode !== 'text' || isNoteLocked) {
+      lastHydratedKeyRef.current = '';
     }
   }, [isOpen, editorMode, activeNote?.id, isNoteLocked, activeNote?.images]);
 
@@ -6152,13 +6157,6 @@ export const QuickNoteWindow: React.FC = () => {
                   <div
                     ref={(el) => {
                       (editorRef as any).current = el;
-                      if (el && document.activeElement !== el) {
-                        const source = localContentRef.current || activeNote?.content || '';
-                        const html = ensureHtml(source, activeNote?.images);
-                        if (el.innerHTML !== html) {
-                          el.innerHTML = html;
-                        }
-                      }
                     }}
                     contentEditable
                     suppressContentEditableWarning
