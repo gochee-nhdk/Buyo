@@ -47,7 +47,7 @@ interface WorkspaceTablesProps {
   draggedId: string | null;
   dragOverId: string | null;
   dropPosition: 'top' | 'bottom' | null;
-  dragGhostRef?: React.RefObject<HTMLDivElement>;
+  dragGhostRef?: React.RefObject<HTMLDivElement | null>;
   onDragStart: (id: string, e: React.DragEvent) => void;
   onDragOver: (id: string, e: React.DragEvent) => void;
   onDragLeave: (id: string, e: React.DragEvent) => void;

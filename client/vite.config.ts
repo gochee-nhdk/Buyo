@@ -32,7 +32,14 @@ const stampServiceWorkerBuildId = {
 };
 
 export default defineConfig({
-  plugins: [react(), stampServiceWorkerBuildId],
+  plugins: [
+    react({
+      babel: {
+        plugins: [['babel-plugin-react-compiler', { target: '19' }]],
+      },
+    }),
+    stampServiceWorkerBuildId,
+  ],
   resolve: {
     alias: { '@': path.resolve(__dirname, './src') }
   },
@@ -47,11 +54,34 @@ export default defineConfig({
     cssTarget: ['chrome111', 'safari16.4'],
     rollupOptions: {
       output: {
-        manualChunks: {
-          'vendor-react': ['react', 'react-dom', 'react-router-dom'],
-          'vendor-excel-style': ['xlsx-js-style'],
-          'vendor-icons': ['sf-symbols-lib'],
-          'vendor-utils': ['clsx', 'tailwind-merge', 'zustand', 'axios'],
+        manualChunks(id) {
+          const normalized = id.replace(/\\/g, '/');
+          if (!normalized.includes('/node_modules/')) return undefined;
+          if (
+            normalized.includes('/node_modules/react/') ||
+            normalized.includes('/node_modules/react-dom/') ||
+            normalized.includes('/node_modules/react-router') ||
+            normalized.includes('/node_modules/scheduler/')
+          ) {
+            return 'vendor-react';
+          }
+          if (normalized.includes('/node_modules/xlsx-js-style/')) {
+            return 'vendor-excel-style';
+          }
+          if (normalized.includes('/node_modules/sf-symbols-lib/')) {
+            return 'vendor-icons';
+          }
+          if (
+            normalized.includes('/node_modules/clsx/') ||
+            normalized.includes('/node_modules/tailwind-merge/') ||
+            normalized.includes('/node_modules/zustand/') ||
+            normalized.includes('/node_modules/axios/') ||
+            normalized.includes('/node_modules/zod/') ||
+            normalized.includes('/node_modules/dompurify/')
+          ) {
+            return 'vendor-utils';
+          }
+          return undefined;
         }
       }
     },
