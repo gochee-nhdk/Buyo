@@ -70,10 +70,8 @@ export const StoreTableRow = React.memo<StoreTableRowProps>(({
           ? 'bg-[#0071e3]/[0.06] dark:bg-[#2997ff]/[0.1] shadow-[inset_3px_0_0_#0071e3] dark:shadow-[inset_3px_0_0_#2997ff]'
           : isSelected
           ? 'bg-[#ebf3fc] dark:bg-[#172536] shadow-[inset_3px_0_0_#0071e3] dark:shadow-[inset_3px_0_0_#2997ff]'
-          : item.favorite
-          ? isLastPinned
-            ? 'bg-[#fffcf4] dark:bg-[#1e1b13] hover:bg-[#fff7e6] dark:hover:bg-[#272216] shadow-[inset_3px_0_0_#FF9F0A,inset_0_-1.5px_0_rgba(255,159,10,0.28)] dark:shadow-[inset_3px_0_0_#FFB340,inset_0_-1.5px_0_rgba(255,179,64,0.28)]'
-            : 'bg-[#fffcf4] dark:bg-[#1e1b13] hover:bg-[#fff7e6] dark:hover:bg-[#272216] shadow-[inset_3px_0_0_#FF9F0A] dark:shadow-[inset_3px_0_0_#FFB340]'
+          : item.favorite && isLastPinned
+          ? 'bg-white dark:bg-[#141418] hover:bg-[#f6f7fa] dark:hover:bg-[#1c1c22] shadow-[inset_0_-1px_0_rgba(0,0,0,0.09)] dark:shadow-[inset_0_-1px_0_rgba(255,255,255,0.12)]'
           : 'bg-white dark:bg-[#141418] hover:bg-[#f6f7fa] dark:hover:bg-[#1c1c22]'
       }`}
     >
@@ -218,10 +216,8 @@ export const StoreTableRow = React.memo<StoreTableRowProps>(({
             ? 'bg-[#f0f6fd] dark:bg-[#17202c] opacity-55'
             : isSelected
             ? 'bg-[#ebf3fc] dark:bg-[#172536]'
-            : item.favorite
-            ? isLastPinned
-              ? 'bg-[#fffcf4] dark:bg-[#1e1b13] group-hover:bg-[#fff7e6] dark:group-hover:bg-[#272216] shadow-[inset_0_-1.5px_0_rgba(255,159,10,0.28)] dark:shadow-[inset_0_-1.5px_0_rgba(255,179,64,0.28)]'
-              : 'bg-[#fffcf4] dark:bg-[#1e1b13] group-hover:bg-[#fff7e6] dark:group-hover:bg-[#272216]'
+            : item.favorite && isLastPinned
+            ? 'bg-white dark:bg-[#141418] group-hover:bg-[#f6f7fa] dark:group-hover:bg-[#1c1c22] shadow-[inset_0_-1px_0_rgba(0,0,0,0.09)] dark:shadow-[inset_0_-1px_0_rgba(255,255,255,0.12)]'
             : 'bg-white dark:bg-[#141418] group-hover:bg-[#f6f7fa] dark:group-hover:bg-[#1c1c22]'
         }`}
       >

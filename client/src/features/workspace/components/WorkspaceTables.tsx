@@ -478,9 +478,7 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
                           className={`p-3.5 space-y-2.5 transition-colors duration-200 ease-spring ${
                             selectedIds.has(item.id)
                               ? 'bg-[#0066cc]/[0.07] dark:bg-[#2997ff]/[0.1]'
-                              : item.favorite
-                                ? 'bg-[#fffbf2] dark:bg-[#1e1b13] border-l-[2.5px] border-l-[#FF9F0A]'
-                                : 'bg-transparent'
+                              : 'bg-transparent'
                           }`}
                         >
                           <div className="flex items-start justify-between gap-2">
@@ -691,9 +689,7 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
                           className={`p-3.5 space-y-2.5 transition-colors duration-200 ease-spring ${
                             selectedIds.has(item.id)
                               ? 'bg-[#0066cc]/[0.07] dark:bg-[#2997ff]/[0.1]'
-                              : item.favorite
-                                ? 'bg-[#fffbf2] dark:bg-[#1e1b13] border-l-[2.5px] border-l-[#FF9F0A]'
-                                : 'bg-transparent'
+                              : 'bg-transparent'
                           }`}
                         >
                           <div className="flex items-start justify-between gap-2">
@@ -927,9 +923,7 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
                           className={`p-3.5 space-y-2.5 transition-colors duration-200 ease-spring ${
                             selectedIds.has(item.id)
                               ? 'bg-[#0066cc]/[0.07] dark:bg-[#2997ff]/[0.1]'
-                              : item.favorite
-                                ? 'bg-[#fffbf2] dark:bg-[#1e1b13] border-l-[2.5px] border-l-[#FF9F0A]'
-                                : 'bg-transparent'
+                              : 'bg-transparent'
                           }`}
                         >
                           <div className="flex items-start justify-between gap-2">
