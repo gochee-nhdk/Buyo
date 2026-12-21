@@ -202,6 +202,7 @@ export const POReminderSettingsModal: React.FC<POReminderSettingsModalProps> = (
             <AppleListbox
               compact
               usePortal
+              infiniteLoop
               value={`${String(reminderSettings.notifyHour).padStart(2, '0')}:${String(Math.floor((reminderSettings.notifyMinute ?? 0) / 5) * 5).padStart(2, '0')}`}
               onChange={(val) => {
                 const [hStr, mStr] = val.split(':');

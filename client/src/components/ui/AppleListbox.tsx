@@ -31,6 +31,7 @@ export interface AppleListboxProps {
   disabled?: boolean;
   error?: string;
   usePortal?: boolean;
+  infiniteLoop?: boolean;
 }
 
 export const AppleListbox: React.FC<AppleListboxProps> = ({
@@ -50,11 +51,14 @@ export const AppleListbox: React.FC<AppleListboxProps> = ({
   disabled = false,
   error,
   usePortal = true,
+  infiniteLoop = false,
 }) => {
   const triggerId = useId();
   const [isOpen, setIsOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const loopCycleHeightRef = useRef<number>(0);
   const { shouldRender, isExiting } = useAnimatedPresence(isOpen, motionTokens.duration.exit);
 
   // Floating coordinates for portaled popover
@@ -99,15 +103,46 @@ export const AppleListbox: React.FC<AppleListboxProps> = ({
     });
   }, [compact]);
 
+  const handleLoopScroll = useCallback(() => {
+    if (!infiniteLoop) return;
+    const el = listRef.current;
+    const oneCycle = loopCycleHeightRef.current;
+    if (!el || oneCycle <= 0) return;
+    while (el.scrollTop < oneCycle * 0.35) {
+      el.scrollTop += oneCycle;
+    }
+    while (el.scrollTop >= oneCycle * 1.65) {
+      el.scrollTop -= oneCycle;
+    }
+  }, [infiniteLoop]);
+
   useLayoutEffect(() => {
     if (isOpen) {
       updateCoords();
       requestAnimationFrame(() => {
-        const selected = popoverRef.current?.querySelector<HTMLElement>('[aria-selected="true"]');
-        selected?.scrollIntoView({ block: 'center', behavior: 'instant' as ScrollBehavior });
+        const listEl = listRef.current;
+        if (!listEl) return;
+        if (infiniteLoop) {
+          const copy0 = listEl.querySelector<HTMLElement>('[data-loop-start="0"]');
+          const copy1 = listEl.querySelector<HTMLElement>('[data-loop-start="1"]');
+          if (copy0 && copy1) {
+            loopCycleHeightRef.current = copy1.offsetTop - copy0.offsetTop;
+          }
+          const target =
+            listEl.querySelector<HTMLElement>('[data-loop-middle="true"][aria-selected="true"]') ||
+            copy1;
+          if (target) {
+            listEl.scrollTop = Math.max(0, target.offsetTop - (listEl.clientHeight - target.offsetHeight) / 2);
+          }
+          return;
+        }
+        const selected = listEl.querySelector<HTMLElement>('[aria-selected="true"]');
+        if (selected) {
+          listEl.scrollTop = Math.max(0, selected.offsetTop - (listEl.clientHeight - selected.offsetHeight) / 2);
+        }
       });
     }
-  }, [isOpen, updateCoords]);
+  }, [isOpen, updateCoords, infiniteLoop]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -204,47 +239,58 @@ export const AppleListbox: React.FC<AppleListboxProps> = ({
       )}
     >
       {/* Scrollable Items List */}
-      <div className="max-h-56 overflow-y-auto overscroll-contain space-y-0.5 scrollbar-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        {normalizedOptions.map((opt) => {
-          const isSelected = !isCustomSelected && opt.value === value;
-          return (
-            <button
-              key={opt.value}
-              type="button"
-              role="option"
-              aria-selected={isSelected}
-              onClick={() => handleSelectOption(opt.value)}
-              className={cn(
-                'w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-[11px] text-[13px] tracking-[-0.01em] active:scale-[0.98] transition-[transform,background-color,color] duration-140 ease-spring cursor-pointer text-left',
-                isSelected
-                  ? 'bg-[#0071e3]/[0.1] dark:bg-[#2997ff]/[0.18] text-[#0071e3] dark:text-[#2997ff] font-semibold'
-                  : 'text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.045] dark:hover:bg-white/[0.08] font-normal'
-              )}
-            >
-              <span className="flex items-center gap-2 min-w-0">
-                <span className="w-4 flex items-center justify-center shrink-0">
-                  {isSelected && (
-                    <SFCheckmark size={11.5} className="text-[#0071e3] dark:text-[#2997ff]" />
-                  )}
+      <div
+        ref={listRef}
+        onScroll={infiniteLoop ? handleLoopScroll : undefined}
+        className="relative max-h-56 overflow-y-auto overscroll-contain flex flex-col gap-0.5 scrollbar-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      >
+        {(infiniteLoop && normalizedOptions.length > 0 ? [0, 1, 2] : [1]).map((copyIdx) =>
+          normalizedOptions.map((opt, optIdx) => {
+            const isSelected = !isCustomSelected && opt.value === value;
+            const isMiddleCopy = copyIdx === 1;
+            return (
+              <button
+                key={infiniteLoop ? `${copyIdx}:${opt.value}` : opt.value}
+                type="button"
+                role="option"
+                aria-selected={isSelected}
+                aria-hidden={infiniteLoop && !isMiddleCopy ? true : undefined}
+                tabIndex={infiniteLoop && !isMiddleCopy ? -1 : undefined}
+                data-loop-start={infiniteLoop && optIdx === 0 ? String(copyIdx) : undefined}
+                data-loop-middle={infiniteLoop && isMiddleCopy ? 'true' : undefined}
+                onClick={() => handleSelectOption(opt.value)}
+                className={cn(
+                  'w-full shrink-0 flex items-center justify-between gap-2 px-2.5 py-2 rounded-[11px] text-[13px] tracking-[-0.01em] active:scale-[0.98] transition-[transform,background-color,color] duration-140 ease-spring cursor-pointer text-left',
+                  isSelected
+                    ? 'bg-[#0071e3]/[0.1] dark:bg-[#2997ff]/[0.18] text-[#0071e3] dark:text-[#2997ff] font-semibold'
+                    : 'text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.045] dark:hover:bg-white/[0.08] font-normal'
+                )}
+              >
+                <span className="flex items-center gap-2 min-w-0">
+                  <span className="w-4 flex items-center justify-center shrink-0">
+                    {isSelected && (
+                      <SFCheckmark size={11.5} className="text-[#0071e3] dark:text-[#2997ff]" />
+                    )}
+                  </span>
+                  <span className="truncate">{opt.label}</span>
                 </span>
-                <span className="truncate">{opt.label}</span>
-              </span>
 
-              {typeof opt.count === 'number' && (
-                <span
-                  className={cn(
-                    'text-[11.5px] tabular-nums min-w-[20px] text-right shrink-0',
-                    isSelected
-                      ? 'text-[#0071e3]/85 dark:text-[#2997ff]/90 font-semibold'
-                      : 'text-[#86868b] dark:text-[#98989f] font-medium'
-                  )}
-                >
-                  {opt.count}
-                </span>
-              )}
-            </button>
-          );
-        })}
+                {typeof opt.count === 'number' && (
+                  <span
+                    className={cn(
+                      'text-[11.5px] tabular-nums min-w-[20px] text-right shrink-0',
+                      isSelected
+                        ? 'text-[#0071e3]/85 dark:text-[#2997ff]/90 font-semibold'
+                        : 'text-[#86868b] dark:text-[#98989f] font-medium'
+                    )}
+                  >
+                    {opt.count}
+                  </span>
+                )}
+              </button>
+            );
+          })
+        )}
       </div>
 
       {/* Custom Option: "+ Nhập nhóm mới..." */}
