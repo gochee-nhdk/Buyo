@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: farmers-market-procurement-api
+    name: buyo-api
     env: node
     plan: free # Zero-Cost Free Web Service on Render
     region: singapore

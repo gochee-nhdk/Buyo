@@ -123,12 +123,11 @@ try {
   assert.strictEqual(capGemini.imageOcr.ready, true);
   assert.strictEqual(capGemini.liveTextRefine.ready, true);
 
-  const capDeepSeek = getFeatureCapabilities([
-    { id: '2', name: 'K2', key: 'sk-deepseek-12345678901234567890', provider: 'deepseek', isActive: true, status: 'active' },
+  const capNonGemini = getFeatureCapabilities([
+    { id: '2', name: 'K2', key: 'sk-legacy-12345678901234567890', provider: 'gemini', isActive: true, status: 'active' },
   ]);
-  assert.strictEqual(capDeepSeek.writingTools.ready, true);
-  assert.strictEqual(capDeepSeek.imageOcr.ready, false, 'DeepSeek key cannot do Gemini Vision OCR');
-  console.log('[PASS] 5. Feature capabilities accurately distinguish Gemini Vision vs text-only keys');
+  assert.strictEqual(capNonGemini.imageOcr.ready, false, 'Non-Gemini key cannot do Gemini Vision OCR');
+  console.log('[PASS] 5. Feature capabilities accurately exclude non-Gemini keys from Vision OCR');
 
   console.log('=== ALL API KEY HEALTH TESTS PASSED ===');
 } finally {

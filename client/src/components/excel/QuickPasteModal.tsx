@@ -51,7 +51,7 @@ const TAB_META: Record<
     title: 'Dán nhanh Tài khoản',
     columns: ['Phần mềm', 'Tên đăng nhập', 'Mật khẩu', 'Link', 'Ghi chú'],
     placeholder:
-      'SAP Business One\tkhanh.nguyen\tMatKhau123\thttps://sap.farmersmarket.vn\tThu mua',
+      'SAP Business One\tnguyen.van.a\tMatKhau123\thttps://erp.company.com\tThu mua',
     minCols: 2,
     headerKeywords: ['phần mềm', 'software', 'tên đăng nhập', 'username', 'tài khoản', 'mật khẩu'],
   },

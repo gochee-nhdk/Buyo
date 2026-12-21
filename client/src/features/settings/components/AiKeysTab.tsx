@@ -113,6 +113,10 @@ export const AiKeysTab: React.FC = React.memo(() => {
       toast.error('Vui lòng nhập Google Gemini API Key.');
       return;
     }
+    if (key.startsWith('sk-')) {
+      toast.error('Buyo chỉ hỗ trợ khóa Google Gemini API (bắt đầu bằng AIza... hoặc AQ...).');
+      return;
+    }
     if (geminiKeys.some((k) => k.key === key)) {
       toast.error('Khóa API này đã tồn tại trong danh sách.');
       return;

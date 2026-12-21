@@ -103,7 +103,7 @@ async function runTests() {
   assert(tamperRejected, '3.1: Tampered AES-GCM ciphertext is cryptographically rejected');
 
   // 4. Transparent one-way migration from legacy fmv1: XOR -> fmv2: AES-GCM-256
-  const legacySmtp = JSON.stringify({ user: 'buyer@farmersmarket.vn', pass: 'app-pass-16chars' });
+  const legacySmtp = JSON.stringify({ user: 'buyer@company.com', pass: 'app-pass-16chars' });
   store.set('fm_local_smtp_config_v1', makeLegacyV1Ciphertext(legacySmtp));
   const migratedCount = await migrateLegacySecrets();
   const upgradedRaw = store.get('fm_local_smtp_config_v1') || '';
@@ -159,12 +159,12 @@ async function runTests() {
   );
 
   // 7. Atomic Change PIN -> Alphanumeric Passphrase
-  const changed = await changePinVaultProtection('246810', 'FarmersMarket#2026!', 'passphrase', 100_000);
+  const changed = await changePinVaultProtection('246810', 'BuyoVault#2026!', 'passphrase', 100_000);
   assert(changed, '7.1: changePinVaultProtection atomically re-wraps master key with strong Passphrase');
   lockVault();
   assert(!(await unlockVaultWithSecret('246810')), '7.2: Old PIN is rejected after switching to Passphrase');
   assert(
-    await unlockVaultWithSecret('FarmersMarket#2026!'),
+    await unlockVaultWithSecret('BuyoVault#2026!'),
     '7.3: New Passphrase unwraps master key and preserves prior secrets'
   );
   assert(
@@ -174,7 +174,7 @@ async function runTests() {
 
   // 8. Recovery Key wrapping & data-preserving recovery
   const recoveryCode = 'FMABCD1234EFGH5678';
-  const wrappedRecovery = await wrapVaultKeyForRecovery('FarmersMarket#2026!', recoveryCode, 100_000);
+  const wrappedRecovery = await wrapVaultKeyForRecovery('BuyoVault#2026!', recoveryCode, 100_000);
   assert(wrappedRecovery, '8.1: wrapVaultKeyForRecovery wraps active master key with Recovery Key');
   lockVault();
   assert(

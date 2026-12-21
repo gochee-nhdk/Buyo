@@ -1252,7 +1252,7 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
                 <strong className="text-[#1d1d1f] dark:text-white">1. Kiến trúc Local-First:</strong> Toàn bộ ghi chú, công việc, danh bạ cửa hàng, liên kết và khóa bí mật (API Key, SMTP) được lưu trực tiếp trong IndexedDB / bộ nhớ cục bộ trên thiết bị của bạn và có thể mã hóa bằng AES-256 khi bật Screen Shield.
               </p>
               <p>
-                <strong className="text-[#1d1d1f] dark:text-white">2. Xử lý AI &amp; Email (Stateless Proxy):</strong> Khi bạn chủ động kích hoạt tính năng Trợ lý AI hoặc gửi thông báo SMTP, yêu cầu chỉ đi qua máy chủ trung gian phi trạng thái (không lưu lịch sử nội dung hay khóa API vào cơ sở dữ liệu) để kết nối trực tiếp đến nhà cung cấp AI (Google Gemini, OpenAI, Anthropic, DeepSeek) hoặc máy chủ SMTP do bạn cấu hình.
+                <strong className="text-[#1d1d1f] dark:text-white">2. Xử lý AI &amp; Email (Stateless Proxy):</strong> Khi bạn chủ động kích hoạt tính năng Trợ lý AI hoặc gửi thông báo SMTP, yêu cầu chỉ đi qua máy chủ trung gian phi trạng thái (không lưu lịch sử nội dung hay khóa API vào cơ sở dữ liệu) để kết nối trực tiếp đến Google Gemini API hoặc máy chủ SMTP do doanh nghiệp/bạn cấu hình.
               </p>
               <p>
                 <strong className="text-[#1d1d1f] dark:text-white">3. Quyền riêng tư &amp; Đo lường:</strong> Buyo không bán dữ liệu, không đặt cookie quảng cáo và tôn trọng tín hiệu <code>Do Not Track</code> cũng như công tắc tắt đo lường hiệu năng ẩn danh tại mục Bảo mật.
@@ -1267,13 +1267,13 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
                 Điều khoản sử dụng — Buyo
               </h3>
               <p>
-                <strong className="text-[#1d1d1f] dark:text-white">1. Bản quyền phần mềm:</strong> Buyo (&ldquo;Gọn việc trọn nhịp&rdquo;) là phần mềm độc quyền thuộc bản quyền của Buyo / Farmers Market Team (All Rights Reserved). Nghiêm cấm sao chép, phân phối lại hoặc khai thác thương mại trái phép mã nguồn khi chưa có văn bản chấp thuận.
+                <strong className="text-[#1d1d1f] dark:text-white">1. Bản quyền phần mềm:</strong> Buyo (&ldquo;Gọn việc trọn nhịp&rdquo;) là phần mềm độc quyền thuộc bản quyền của Buyo (All Rights Reserved). Nghiêm cấm sao chép, phân phối lại hoặc khai thác thương mại trái phép mã nguồn khi chưa có văn bản chấp thuận.
               </p>
               <p>
                 <strong className="text-[#1d1d1f] dark:text-white">2. Trách nhiệm sao lưu &amp; khóa bảo vệ:</strong> Do dữ liệu được lưu 100% cục bộ trên thiết bị và mã hóa đầu cuối khi bật PIN/Passphrase, bạn chịu trách nhiệm sao lưu định kỳ tệp <code>.buyobackup</code> và lưu giữ Mã khôi phục (Recovery Key).
               </p>
               <p>
-                <strong className="text-[#1d1d1f] dark:text-white">3. Dịch vụ bên thứ ba (BYOK):</strong> Khi tự cung cấp API Key của bên thứ ba (Gemini, OpenAI, Anthropic, DeepSeek) hoặc tài khoản SMTP, bạn cam kết tuân thủ điều khoản sử dụng và hạn mức chi phí của các nhà cung cấp tương ứng.
+                <strong className="text-[#1d1d1f] dark:text-white">3. Dịch vụ bên thứ ba (BYOK):</strong> Khi tự cung cấp khóa API Google Gemini hoặc tài khoản SMTP nội bộ, bạn cam kết tuân thủ điều khoản sử dụng và hạn mức chi phí của Google và nhà cung cấp dịch vụ email tương ứng.
               </p>
               <p>
                 <strong className="text-[#1d1d1f] dark:text-white">4. Giới hạn trách nhiệm:</strong> Phần mềm được cung cấp theo nguyên trạng (&ldquo;as is&rdquo;); chúng tôi không chịu trách nhiệm đối với tổn thất dữ liệu phát sinh do xóa dữ liệu trình duyệt, mất thiết bị hoặc quên mã khôi phục.

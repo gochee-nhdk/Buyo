@@ -129,7 +129,7 @@ async function runTests() {
   // 6. Apple HIG Excel Standard: Embedded Logo OOXML + ECMA-376 compliance + Import Roundtrip
   const logoPath = path.resolve(process.cwd(), 'public', 'logo.png');
   const logoBytes = new Uint8Array(fs.readFileSync(logoPath));
-  const samplePortalUrl = ['https:', '', 'portal.farmersmarket.local', 'dispatcher'].join('/');
+  const samplePortalUrl = ['https:', '', 'portal.company.local', 'dispatcher'].join('/');
   const wb = XLSX.utils.book_new();
   const wsAcc = buildAppleWorksheet({
     rows: [
@@ -139,7 +139,7 @@ async function runTests() {
         'Tên đăng nhập': 'LOG32',
         'Mật khẩu': '••••••••',
         'Đường dẫn': samplePortalUrl,
-        'Ghi chú': 'Dùng để đặt hàng, kiểm soát tồn kho toàn hệ thống Farmers Market',
+        'Ghi chú': 'Dùng để đặt hàng, kiểm soát tồn kho toàn hệ thống doanh nghiệp',
       },
     ],
     columns: ['STT', 'Phần mềm', 'Tên đăng nhập', 'Mật khẩu', 'Đường dẫn', 'Ghi chú'],

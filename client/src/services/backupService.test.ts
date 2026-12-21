@@ -47,11 +47,11 @@ async function runTests() {
 
   // 1. Adversarial HTML / XSS / SVG / MathML / Data-URI / CSS Sanitization for Notes
   const dirtyNote =
-    '<p>Xin chào <script>alert("xss")</script> <strong>Farmers Market</strong></p><img src="x" onerror="steal()"/>';
+    '<p>Xin chào <script>alert("xss")</script> <strong>Buyo Enterprise</strong></p><img src="x" onerror="steal()"/>';
   const cleanNote = sanitizeNoteHTML(dirtyNote);
   assert(!cleanNote.includes('<script>'), '1.1: Strips <script> tags from note HTML');
   assert(!cleanNote.includes('onerror'), '1.2: Strips onerror handlers from note HTML');
-  assert(cleanNote.includes('Farmers Market'), '1.3: Preserves legitimate note text and markup');
+  assert(cleanNote.includes('Buyo Enterprise'), '1.3: Preserves legitimate note text and markup');
 
   // 1.4 SVG XSS vectors (onload, animate onbegin, foreignObject, xlink:href)
   const svgXss =
@@ -359,7 +359,7 @@ async function runTests() {
       software: 'Bravo ERP',
       username: 'buyer01',
       password: sealedAccPass,
-      link: 'https://bravo.farmersmarket.vn',
+      link: 'https://erp.company.com',
       note: 'ERP',
       createdAt: '2026-01-01',
       updatedAt: '2026-01-01',

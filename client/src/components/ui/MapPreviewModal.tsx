@@ -159,9 +159,9 @@ export function getMapEmbedUrl(
     };
   }
 
-  // 4. Fallback: Search by Store Code + Farmers Market
+  // 4. Fallback: Search by Store Code
   if (storeCode && storeCode.trim()) {
-    const fallbackQuery = `Farmers Market ${storeCode.trim()}, Hồ Chí Minh, Việt Nam`;
+    const fallbackQuery = `${storeCode.trim()}, Việt Nam`;
     return {
       url: `https://www.google.com/maps?q=${encodeURIComponent(fallbackQuery)}&hl=vi&t=m&z=16&output=embed`,
       queryUsed: fallbackQuery,
@@ -184,7 +184,7 @@ export function getExternalMapUrl(address: string, googleMaps?: string, storeCod
   if (googleMaps && /^https?:\/\//i.test(googleMaps.trim())) {
     return googleMaps.trim();
   }
-  const query = address ? cleanAddressForMap(address) : `Farmers Market ${storeCode || ''}`;
+  const query = address ? cleanAddressForMap(address) : storeCode || '';
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
 }
 

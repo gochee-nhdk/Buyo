@@ -35,7 +35,7 @@ export type GeminiKeyStatus =
   | 'network_error'
   | 'checking'
   | 'unchecked';
-export type AIProvider = 'gemini' | 'deepseek' | 'openai' | 'claude' | 'custom';
+export type AIProvider = 'gemini';
 
 export const API_KEY_HEALTH_EVENT = 'fm:api-key-health';
 
@@ -194,22 +194,7 @@ export const sanitizeAiWritingOutput = (rawText: string): string => {
   return text;
 };
 
-export const detectProvider = (key: string): AIProvider => {
-  const clean = (key || '').trim();
-  if (!clean) return 'gemini';
-  if (clean.startsWith('sk-ant-')) return 'claude';
-  if (
-    clean.startsWith('sk-proj-') ||
-    clean.startsWith('sk-svcacct-') ||
-    clean.startsWith('sk-admin-') ||
-    /^sk-[A-Za-z0-9]{20}T3BlbkFJ[A-Za-z0-9]{20}$/.test(clean)
-  ) {
-    return 'openai';
-  }
-  if (clean.startsWith('sk-deepseek-') || clean.startsWith('sk-')) return 'deepseek';
-  if (clean.startsWith('AIza') || clean.startsWith('AQ.')) return 'gemini';
-  return 'gemini';
-};
+export const detectProvider = (_key: string): AIProvider => 'gemini';
 
 export const getStoredGeminiKey = (): string => {
   const pool = getGeminiKeysPool();
@@ -947,117 +932,8 @@ export const testGeminiApiKey = async (
 };
 
 /**
- * Kiểm tra khóa API của DeepSeek
- */
-export const testDeepSeekKey = async (
-  key: string
-): Promise<{ success: boolean; status: GeminiKeyStatus; message: string; model?: string; provider: AIProvider }> => {
-  const cleanKey = key.trim();
-  try {
-    const res = await fetch('https://api.deepseek.com/chat/completions', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${cleanKey}`,
-      },
-      body: JSON.stringify({
-        model: 'deepseek-chat',
-        messages: [{ role: 'user', content: 'Trả lời đúng 1 chữ: OK' }],
-        max_tokens: 5,
-      }),
-    });
-
-    if (res.ok) {
-      return {
-        success: true,
-        status: 'active',
-        message: 'Khóa API DeepSeek hoạt động chính xác! (Model: deepseek-chat)',
-        model: 'deepseek-chat',
-        provider: 'deepseek',
-      };
-    }
-
-    if (res.status === 429) {
-      return {
-        success: false,
-        status: 'quota_exceeded',
-        message: 'Hết hạn mức DeepSeek (429) — Hệ thống sẽ tự động dùng khóa dự phòng.',
-        model: 'deepseek-chat',
-        provider: 'deepseek',
-      };
-    }
-
-    const err = await res.json().catch(() => ({}));
-    return {
-      success: false,
-      status: 'invalid',
-      message: err.error?.message || `Xác thực DeepSeek thất bại (Mã lỗi ${res.status})`,
-      provider: 'deepseek',
-    };
-  } catch (err: any) {
-    return {
-      success: false,
-      status: 'invalid',
-      message: err.message || 'Lỗi mạng khi kết nối tới máy chủ DeepSeek',
-      provider: 'deepseek',
-    };
-  }
-};
-
-/**
- * Kiểm tra khóa API của OpenAI
- */
-export const testOpenAiKey = async (
-  key: string
-): Promise<{ success: boolean; status: GeminiKeyStatus; message: string; model?: string; provider: AIProvider }> => {
-  const cleanKey = key.trim();
-  try {
-    const res = await fetch('https://api.openai.com/v1/models', {
-      headers: {
-        Authorization: `Bearer ${cleanKey}`,
-      },
-    });
-
-    if (res.ok) {
-      return {
-        success: true,
-        status: 'active',
-        message: 'Khóa API OpenAI hoạt động chính xác! (Model: gpt-4o-mini)',
-        model: 'gpt-4o-mini',
-        provider: 'openai',
-      };
-    }
-
-    if (res.status === 429) {
-      return {
-        success: false,
-        status: 'quota_exceeded',
-        message: 'Hết hạn mức OpenAI (429) — Hệ thống sẽ tự động dùng khóa dự phòng.',
-        model: 'gpt-4o-mini',
-        provider: 'openai',
-      };
-    }
-
-    const err = await res.json().catch(() => ({}));
-    return {
-      success: false,
-      status: 'invalid',
-      message: err.error?.message || `Xác thực OpenAI thất bại (Mã lỗi ${res.status})`,
-      provider: 'openai',
-    };
-  } catch (err: any) {
-    return {
-      success: false,
-      status: 'invalid',
-      message: err.message || 'Lỗi kết nối tới OpenAI',
-      provider: 'openai',
-    };
-  }
-};
-
-/**
- * Kiểm tra trạng thái của một khóa duy nhất thuộc bất kỳ nhà cung cấp nào (Gemini, DeepSeek, OpenAI, Claude...)
- * Kết hợp xác thực qua máy chủ backend (/api/ai/verify-key) để tránh tuyệt đối lỗi CORS trên trình duyệt
+ * Kiểm tra trạng thái của một khóa Google Gemini API duy nhất (AIza... hoặc AQ...)
+ * Kết hợp xác thực qua máy chủ backend (/api/ai/verify-key) khi cần tránh lỗi CORS trên trình duyệt
  */
 export const testSingleGeminiKey = async (
   key: string
@@ -1081,60 +957,13 @@ export const testSingleGeminiKey = async (
     };
   }
 
-  // Provider routing based on key prefix
-  if (cleanKey.startsWith('sk-ant-')) {
-    try {
-      const res = await api.post(
-        '/ai/verify-key',
-        { apiKey: cleanKey, provider: 'claude' },
-        { suppressErrorToast: true }
-      );
-      if (res.data?.success) {
-        return {
-          success: true,
-          status: 'active',
-          message: res.data.message || `Khóa API Anthropic Claude hoạt động chính xác! (${res.data.model || 'claude-3-5-haiku-20241022'})`,
-          model: res.data.model || 'claude-3-5-haiku-20241022',
-          provider: 'claude',
-        };
-      }
-      if (res.data?.status === 'quota_exceeded') {
-        return {
-          success: false,
-          status: 'quota_exceeded',
-          message: res.data.message || 'Hết hạn mức Anthropic Claude (429) — Hệ thống sẽ tự động dùng khóa dự phòng.',
-          model: res.data.model || 'claude-3-5-haiku-20241022',
-          provider: 'claude',
-        };
-      }
-      return {
-        success: false,
-        status: 'invalid',
-        message: res.data?.message || 'Xác thực Anthropic Claude thất bại.',
-        provider: 'claude',
-      };
-    } catch (err: any) {
-      const status = err?.response?.status;
-      const errMsg = err?.response?.data?.message || err?.message;
-      if (status === 429) {
-        return {
-          success: false,
-          status: 'quota_exceeded',
-          message: errMsg || 'Hết hạn mức Anthropic Claude (429).',
-          provider: 'claude',
-        };
-      }
-      return {
-        success: false,
-        status: 'invalid',
-        message: errMsg || 'Không thể kết nối máy chủ để xác thực khóa Anthropic Claude.',
-        provider: 'claude',
-      };
-    }
-  } else if (cleanKey.startsWith('sk-proj-')) {
-    return testOpenAiKey(cleanKey);
-  } else if (cleanKey.startsWith('sk-')) {
-    return testDeepSeekKey(cleanKey);
+  if (cleanKey.startsWith('sk-')) {
+    return {
+      success: false,
+      status: 'invalid',
+      message: 'Buyo chỉ hỗ trợ khóa Google Gemini API (bắt đầu bằng AIza... hoặc AQ...).',
+      provider: 'gemini',
+    };
   }
 
   // 1. Thử xác thực trực tiếp từ trình duyệt trước (phản hồi thời gian thực, trực tiếp từ kết nối của người dùng tới Google)
@@ -1547,8 +1376,8 @@ export const localTransform = (text: string, action: WritingToolAction): string 
 /**
  * Execute Apple Intelligence Writing Tool
  * Privacy-first multi-tier pipeline with automatic backup keys failover:
- * 1. Direct Browser API for Gemini / OpenAI / DeepSeek (API keys stay on user's device, never transit our server)
- * 2. Backend AI Proxy (/api/ai/writing-tool) ONLY as fallback for CORS-blocked providers (e.g. Anthropic Claude) or network failures
+ * 1. Direct Browser API for Google Gemini (API keys stay on user's device, never transit our server)
+ * 2. Backend AI Proxy (/api/ai/writing-tool) ONLY as fallback on network/CORS failures
  * 3. Resilient local offline NLP / local dictionary fallback
  */
 export const runWritingTool = async (
@@ -1567,7 +1396,7 @@ export const runWritingTool = async (
   const activeKeys = getActiveGeminiKeys();
   const rawKeyStrings = activeKeys.map((k) => k.key.trim()).filter(Boolean);
 
-  // Tier 1: Direct browser API first (Gemini, OpenAI, DeepSeek — keeps API keys off our backend)
+  // Tier 1: Direct browser API first (Google Gemini — keeps API keys off our backend)
   if (activeKeys.length > 0) {
     if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
 
@@ -1602,80 +1431,12 @@ export const runWritingTool = async (
       prompt = `Hãy sửa đúng chính tả tiếng Việt, chuẩn hóa dấu thanh, dấu câu, ngắt câu, viết hoa đầu câu trong văn bản sau mà KHÔNG làm thay đổi cấu trúc hay ý nghĩa câu. Trả về DUY NHẤT toàn văn bản hoàn chỉnh sau khi sửa để người dùng có thể sử dụng ngay:\n\n${trimmed}`;
     }
 
-    // Helper function to call appropriate API provider
+    // Helper function to call Google Gemini API directly
     const callProviderApi = async (keyItem: GeminiKeyItem, pr: string, sig?: AbortSignal): Promise<string> => {
       const cleanKey = keyItem.key.trim();
-      const prov = keyItem.provider || detectProvider(cleanKey);
-
-      if (prov === 'claude' || cleanKey.startsWith('sk-ant-')) {
-        throw new Error('CLAUDE_REQUIRES_PROXY');
+      if (cleanKey.startsWith('sk-')) {
+        throw new Error('Buyo chỉ hỗ trợ khóa Google Gemini API (bắt đầu bằng AIza... hoặc AQ...).');
       }
-
-      if (prov === 'deepseek' || (cleanKey.startsWith('sk-') && !cleanKey.startsWith('sk-ant-') && prov !== 'openai')) {
-        const res = await fetch('https://api.deepseek.com/chat/completions', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${cleanKey}`,
-          },
-          body: JSON.stringify({
-            model: 'deepseek-chat',
-            messages: [
-              {
-                role: 'system',
-                content: systemInstruction,
-              },
-              { role: 'user', content: pr },
-            ],
-            temperature: 0.2,
-          }),
-          signal: sig,
-        });
-
-        if (!res.ok) {
-          const errData = await res.json().catch(() => ({}));
-          throw new Error(errData.error?.message || `Lỗi DeepSeek HTTP ${res.status}`);
-        }
-
-        const data = await res.json();
-        const text = data.choices?.[0]?.message?.content?.trim();
-        if (!text) throw new Error('Không nhận được phản hồi từ DeepSeek');
-        return sanitizeAiWritingOutput(text);
-      }
-
-      if (prov === 'openai') {
-        const res = await fetch('https://api.openai.com/v1/chat/completions', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${cleanKey}`,
-          },
-          body: JSON.stringify({
-            model: 'gpt-4o-mini',
-            messages: [
-              {
-                role: 'system',
-                content: systemInstruction,
-              },
-              { role: 'user', content: pr },
-            ],
-            temperature: 0.2,
-          }),
-          signal: sig,
-        });
-
-        if (!res.ok) {
-          const errData = await res.json().catch(() => ({}));
-          throw new Error(errData.error?.message || `Lỗi OpenAI HTTP ${res.status}`);
-        }
-
-        const data = await res.json();
-        const text = data.choices?.[0]?.message?.content?.trim();
-        if (!text) throw new Error('Không nhận được phản hồi từ OpenAI');
-        return sanitizeAiWritingOutput(text);
-      }
-
-      // Default: Google Gemini
       return callGeminiApi(pr, cleanKey, systemInstruction, sig);
     };
 
@@ -1699,10 +1460,6 @@ export const runWritingTool = async (
         };
       } catch (err: any) {
         if (signal?.aborted) throw err;
-        if (err?.message === 'CLAUDE_REQUIRES_PROXY') {
-          // Do not mark Anthropic Claude key invalid; it will be handled by Tier 2 backend proxy
-          continue;
-        }
         const lower = (err?.message || '').toLowerCase();
         const isQuota = /429|quota|rate.?limit|exhausted|resource/i.test(lower);
         const isNetwork = /failed to fetch|network|timeout|aborted|offline|cors|err_internet/i.test(lower);
@@ -1722,7 +1479,7 @@ export const runWritingTool = async (
 
   if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
 
-  // Tier 2: Backend AI proxy fallback (used for Anthropic Claude CORS proxy or direct network errors)
+  // Tier 2: Backend AI proxy fallback (used on direct network or CORS errors)
   if (rawKeyStrings.length > 0) {
     try {
       const backendRes = await callBackendWritingTool(trimmed, action, rawKeyStrings, signal);
@@ -1993,10 +1750,10 @@ export const extractTextFromImageWithFailover = async (
     throw new Error('Chưa cấu hình API Key. Vui lòng cài đặt khóa API trong Cài đặt → API Key.');
   }
 
-  // Nếu tất cả các khóa đều là DeepSeek (chỉ text, không hỗ trợ Vision)
-  const allTextOnly = activeKeys.every((k) => k.provider === 'deepseek' || k.key.trim().startsWith('sk-'));
-  if (allTextOnly) {
-    throw new Error('Tính năng quét chữ từ ảnh (OCR) cần khóa hỗ trợ hình ảnh (Google Gemini). Vui lòng thêm khóa Gemini trong Cài đặt → API Key.');
+  // Nếu tất cả các khóa đều không phải Google Gemini (VD: khóa sk-* cũ)
+  const allNonGemini = activeKeys.every((k) => k.key.trim().startsWith('sk-'));
+  if (allNonGemini) {
+    throw new Error('Tính năng quét chữ từ ảnh (OCR) yêu cầu khóa Google Gemini API (AIza... hoặc AQ...). Vui lòng thêm khóa Gemini trong Cài đặt → API Key.');
   }
 
   throw new Error(lastErr || 'Không thể trích xuất văn bản từ ảnh qua các khóa API hiện có');

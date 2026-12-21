@@ -271,7 +271,7 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
     const handleRestoreSeedData = async () => {
       try {
         await dataService.restoreSeedData();
-        toast.success('🎉 Đã khôi phục toàn bộ dữ liệu mẫu mặc định của Farmers Market!');
+        toast.success('🎉 Đã khôi phục toàn bộ dữ liệu mẫu mặc định của Buyo!');
         await onRefreshStats();
       } catch {
         toast.error('Lỗi khi khôi phục dữ liệu mẫu');
@@ -1107,7 +1107,7 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
             </h3>
           </div>
           <p className="text-[13px] text-[#86868b] dark:text-[#a1a1a6] leading-relaxed">
-            Bạn có thể chủ động khôi phục dữ liệu mẫu ban đầu của Farmers Market hoặc dọn sạch hoàn toàn để bắt đầu nhập dữ liệu mới. Hãy tải file sao lưu trước khi thực hiện các thao tác này.
+            Bạn có thể chủ động khôi phục dữ liệu mẫu ban đầu của doanh nghiệp hoặc dọn sạch hoàn toàn để bắt đầu nhập dữ liệu mới. Hãy tải file sao lưu trước khi thực hiện các thao tác này.
           </p>
           <div className="flex items-center gap-3 flex-wrap pt-1">
             <Button
@@ -1115,7 +1115,7 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
               size="sm"
               onClick={() => setConfirmSeedRestoreOpen(true)}
               icon={<SFArrowClockwise size={15} className="text-[#0071e3] dark:text-[#2997ff]" />}
-              title="Khôi phục dữ liệu mẫu ban đầu của Farmers Market"
+              title="Khôi phục dữ liệu mẫu ban đầu"
             >
               Khôi phục mẫu
             </Button>
@@ -1145,7 +1145,7 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
           onClose={() => setConfirmSeedRestoreOpen(false)}
           onConfirm={handleRestoreSeedData}
           title="Khôi phục dữ liệu mẫu ban đầu?"
-          description="Hành động này sẽ ghi đè và nạp lại toàn bộ danh mục liên kết, tài khoản và cửa hàng mặc định của Farmers Market."
+          description="Hành động này sẽ ghi đè và nạp lại toàn bộ danh mục liên kết, tài khoản và địa điểm mẫu mặc định."
         />
 
         <ConfirmDeleteDialog

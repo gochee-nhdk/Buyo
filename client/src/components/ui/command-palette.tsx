@@ -714,7 +714,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     const allStores: PaletteItem[] = stores.map((s) => ({
       type: 'store',
       id: s.id,
-      label: `${s.storeCode} — Cửa hàng Farmers Market`,
+      label: `${s.storeCode} — Chi nhánh / Địa điểm`,
       sub: s.address || 'Chưa cập nhật địa chỉ',
       tag: s.storeCode,
       searchText: `${s.storeCode} ${s.address || ''} ${s.googleMaps || ''}`,

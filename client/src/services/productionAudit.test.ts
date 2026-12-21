@@ -62,26 +62,18 @@ async function runTests() {
   __resetVaultMemoryForTests();
   await initVault({ isLockEnabled: false });
 
-  // C1: Multi-provider detection & addGeminiKey classification
-  assert(detectProvider('sk-ant-api03-secret123456') === 'claude', 'C1.1: Detects sk-ant-* as Claude');
-  assert(detectProvider('sk-proj-secret123456') === 'openai', 'C1.2: Detects sk-proj-* as OpenAI');
-  assert(detectProvider('sk-svcacct-secret123456') === 'openai', 'C1.3: Detects sk-svcacct-* as OpenAI');
-  assert(detectProvider('sk-deepseek-secret123456') === 'deepseek', 'C1.4: Detects sk-deepseek-* as DeepSeek');
-  assert(detectProvider('AIzaSyValidGeminiKey123456') === 'gemini', 'C1.5: Detects AIza* as Gemini');
-  assert(detectProvider('AQ.Ab8RN6VertexExpressKey') === 'gemini', 'C1.6: Detects AQ.* as Gemini/Vertex');
+  // C1: Google Gemini-only key detection & exclusion of non-Gemini keys from Vision OCR
+  assert(detectProvider('AIzaSyValidGeminiKey123456') === 'gemini', 'C1.1: Detects AIza* as Gemini');
+  assert(detectProvider('AQ.Ab8RN6VertexExpressKey') === 'gemini', 'C1.2: Detects AQ.* as Gemini/Vertex');
 
-  const claudeItem = addGeminiKey('sk-ant-api03-testkey999', 'Claude Key');
-  const openaiItem = addGeminiKey('sk-svcacct-testkey999', 'OpenAI Service Key');
   const geminiItem = addGeminiKey('AIzaSyTestGeminiKey999', 'Gemini Key');
-  assert(claudeItem.provider === 'claude', 'C1.7: addGeminiKey assigns claude provider to sk-ant- key');
-  assert(openaiItem.provider === 'openai', 'C1.8: addGeminiKey assigns openai provider to sk-svcacct- key');
-  assert(geminiItem.provider === 'gemini', 'C1.9: addGeminiKey assigns gemini provider to AIza key');
+  assert(geminiItem.provider === 'gemini', 'C1.3: addGeminiKey assigns gemini provider to AIza key');
 
-  // Legacy misclassified sk-ant- with provider:'gemini' is self-healed & excluded from Gemini Vision
+  // Legacy misclassified sk-ant- with provider:'gemini' is excluded from Gemini Vision & Writing Tools
   saveGeminiKeysPool([
     {
       id: 'legacy_misclassified',
-      name: 'Old Claude',
+      name: 'Old Non-Gemini',
       key: 'sk-ant-api03-legacy123',
       provider: 'gemini',
       isActive: true,
@@ -90,11 +82,10 @@ async function runTests() {
   ]);
   await flushPendingVaultWrites();
   const healedPool = getGeminiKeysPool();
-  assert(healedPool[0]?.provider === 'claude', 'C1.10: Legacy misclassified sk-ant- key self-heals to claude');
   const caps = getFeatureCapabilities(healedPool);
   assert(
-    caps.writingTools.ready === true && caps.imageOcr.ready === false,
-    'C1.11: Claude-only pool enables Writing Tools but NOT Gemini Vision OCR'
+    caps.imageOcr.ready === false,
+    'C1.4: Non-Gemini sk-* key is excluded from Gemini Vision OCR'
   );
 
   // C2: Deleting the LAST API key permanently clears legacy fallback keys (zero resurrection)

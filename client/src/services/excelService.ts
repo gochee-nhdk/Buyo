@@ -1395,7 +1395,7 @@ class ExcelService {
     const T = APPLE_EXCEL_TOKENS;
 
     const sampleLinks = [
-      { STT: 1, 'Hạng mục': 'Hệ thống Bravo', 'Đường dẫn (Link)': 'https://bravo.farmersmarket.vn', 'Danh mục': 'ERP & Kế toán', 'Ghi chú': 'Hệ thống ERP nhập chứng từ' },
+      { STT: 1, 'Hạng mục': 'Hệ thống ERP Nội Bộ', 'Đường dẫn (Link)': 'https://erp.company.com', 'Danh mục': 'ERP & Kế toán', 'Ghi chú': 'Hệ thống ERP nhập chứng từ' },
       { STT: 2, 'Hạng mục': 'Báo cáo Thu Mua', 'Đường dẫn (Link)': 'https://docs.google.com/spreadsheets/', 'Danh mục': 'Báo cáo', 'Ghi chú': 'File theo dõi tiến độ' },
     ];
     const wsLinks = buildAppleWorksheet({
@@ -1415,7 +1415,7 @@ class ExcelService {
     XLSX.utils.book_append_sheet(wb, wsLinks, 'LINK');
 
     const sampleAccounts = [
-      { STT: 1, 'Phần mềm': 'Bravo ERP', 'Tên đăng nhập': 'thumua01', 'Mật khẩu': 'Bravo@2026', 'Đường dẫn': 'https://bravo.farmersmarket.vn', 'Ghi chú': 'Tài khoản duyệt PO' },
+      { STT: 1, 'Phần mềm': 'ERP Nội Bộ', 'Tên đăng nhập': 'thumua01', 'Mật khẩu': 'Example@2026', 'Đường dẫn': 'https://erp.company.com', 'Ghi chú': 'Tài khoản duyệt PO' },
     ];
     const wsAccs = buildAppleWorksheet({
       rows: sampleAccounts,
@@ -1435,8 +1435,8 @@ class ExcelService {
     XLSX.utils.book_append_sheet(wb, wsAccs, 'ACCOUNT');
 
     const sampleStores = [
-      { STT: 1, 'Mã cửa hàng': 'FM01', 'Địa chỉ': '496 Nguyễn Thị Minh Khai, P.2, Q.3', 'Google Maps': 'https://maps.google.com/?q=Farmers+Market', 'Loại cửa hàng': 'Standard' },
-      { STT: 2, 'Mã cửa hàng': 'FM02', 'Địa chỉ': '218 Hai Bà Trưng, P.Tân Định, Q.1', 'Google Maps': 'https://maps.google.com/?q=Farmers+Market', 'Loại cửa hàng': 'Standard' },
+      { STT: 1, 'Mã cửa hàng': 'CN01', 'Địa chỉ': '123 Đường Mẫu, Quận 1, TP. Hồ Chí Minh', 'Google Maps': 'https://maps.google.com/?q=Ho+Chi+Minh', 'Loại cửa hàng': 'Standard' },
+      { STT: 2, 'Mã cửa hàng': 'CN02', 'Địa chỉ': '456 Đường Mẫu, Quận 3, TP. Hồ Chí Minh', 'Google Maps': 'https://maps.google.com/?q=Ho+Chi+Minh', 'Loại cửa hàng': 'Standard' },
     ];
     const wsStores = buildAppleWorksheet({
       rows: sampleStores,

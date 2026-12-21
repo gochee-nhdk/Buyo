@@ -135,17 +135,17 @@ console.log('ALL LIVE TEXT SERVICE TESTS PASSED!');
 
 // Big Update v5: Email (including OCR-spaced), bare-domain URLs, VN landlines/hotlines
 const v5Sample = [
-  'Liên hệ: tien.nguyen @ farmersmarket.vn hoặc khanh@fm.vn',
-  'Truy cập fm-workspace.vercel.app hoặc zalo.me/g/fmteam',
+  'Liên hệ: tien.nguyen @ company.com hoặc user@company.com',
+  'Truy cập fm-workspace.vercel.app hoặc zalo.me/g/buyoteam',
   'Hotline: 1900 1234 | Văn phòng: 028 3822 1234 | Di động: +84 909.123.456',
   'Cửa hàng áp dụng: FM01, FF05',
 ].join('\n');
 const v5Chips = extractSmartChipsFromText(v5Sample);
-assert.ok(v5Chips.some((c) => c.type === 'email' && c.value === 'tien.nguyen@farmersmarket.vn'), 'Detects & repairs OCR-spaced email');
-assert.ok(v5Chips.some((c) => c.type === 'email' && c.value === 'khanh@fm.vn'), 'Detects standard email');
+assert.ok(v5Chips.some((c) => c.type === 'email' && c.value === 'tien.nguyen@company.com'), 'Detects & repairs OCR-spaced email');
+assert.ok(v5Chips.some((c) => c.type === 'email' && c.value === 'user@company.com'), 'Detects standard email');
 assert.ok(v5Chips.some((c) => c.type === 'url' && c.value === 'https://fm-workspace.vercel.app'), 'Detects bare domain URL');
-assert.ok(v5Chips.some((c) => c.type === 'url' && c.value === 'https://zalo.me/g/fmteam'), 'Detects bare path URL');
-assert.ok(!v5Chips.some((c) => c.type === 'url' && c.label.includes('farmersmarket.vn')), 'Does not duplicate email domain as URL');
+assert.ok(v5Chips.some((c) => c.type === 'url' && c.value === 'https://zalo.me/g/buyoteam'), 'Detects bare path URL');
+assert.ok(!v5Chips.some((c) => c.type === 'url' && c.label.includes('company.com')), 'Does not duplicate email domain as URL');
 assert.ok(v5Chips.some((c) => c.type === 'phone' && c.value === '19001234'), 'Detects 1900 hotline');
 assert.ok(v5Chips.some((c) => c.type === 'phone' && c.value === '02838221234'), 'Detects 028 landline');
 assert.ok(v5Chips.some((c) => c.type === 'phone' && c.value === '0909123456'), 'Normalizes +84 mobile phone');
@@ -153,7 +153,7 @@ assert.ok(v5Chips.some((c) => c.type === 'store' && c.value === 'FM01'), 'Detect
 console.log('✓ v5 Smart Entity extraction (Email, bare URL, VN mobile/landline/hotline, Store) passed!');
 
 // Edge case: domain inside full URL query string must not produce a spurious bare-domain chip
-const queryUrlSample = ['https:', '', 'example.com', 'a.png?next=farmersmarket.vn'].join('/');
+const queryUrlSample = ['https:', '', 'example.com', 'a.png?next=company.com'].join('/');
 const queryUrlChips = extractSmartChipsFromText(`Link: ${queryUrlSample}`);
 const urlChipsOnly = queryUrlChips.filter((c) => c.type === 'url');
 assert.strictEqual(urlChipsOnly.length, 1, `Expected 1 URL chip, got ${urlChipsOnly.length}`);

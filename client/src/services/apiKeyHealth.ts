@@ -49,7 +49,7 @@ function fetchWithTimeout(url: string, init: RequestInit = {}, timeoutMs = PROBE
 function isGeminiCapableKey(item: GeminiKeyItem): boolean {
   const k = item.key.trim();
   if (!k || k.includes('••••')) return false;
-  // Never treat OpenAI/Claude/DeepSeek sk-* keys as Gemini Vision capable even if misclassified in legacy storage
+  // Never treat non-Gemini sk-* keys as Gemini Vision capable even if present in legacy storage
   if (k.startsWith('sk-')) return false;
   if (k.startsWith('AIza') || k.startsWith('AQ.')) return true;
   return item.provider === 'gemini';
@@ -277,67 +277,6 @@ async function probeViaBackend(cleanKey: string, provider: AIProvider): Promise<
   }
 }
 
-async function probeOpenAiOrDeepSeek(cleanKey: string, provider: 'openai' | 'deepseek'): Promise<KeyProbeResult> {
-  const startedAt = Date.now();
-  const isOpenAi = provider === 'openai';
-  const url = isOpenAi
-    ? 'https://api.openai.com/v1/chat/completions'
-    : 'https://api.deepseek.com/chat/completions';
-  const model = isOpenAi ? 'gpt-4o-mini' : 'deepseek-chat';
-
-  try {
-    const res = await fetchWithTimeout(url, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${cleanKey}`,
-      },
-      body: JSON.stringify({
-        model,
-        messages: [{ role: 'user', content: 'OK' }],
-        max_tokens: 1,
-      }),
-    });
-    const latencyMs = Date.now() - startedAt;
-    if (res.ok) {
-      return {
-        success: true,
-        status: 'active',
-        provider,
-        model,
-        latencyMs,
-        message: `Hoạt động thực tế (${model} • ${latencyMs}ms)`,
-      };
-    }
-    if (res.status === 429) {
-      return {
-        success: false,
-        status: 'quota_exceeded',
-        provider,
-        model,
-        latencyMs,
-        message: `Hết hạn mức ${isOpenAi ? 'OpenAI' : 'DeepSeek'} (429).`,
-      };
-    }
-    const errData = await res.json().catch(() => ({}));
-    return {
-      success: false,
-      status: 'invalid',
-      provider,
-      latencyMs,
-      message: errData.error?.message || `Xác thực thất bại (HTTP ${res.status})`,
-    };
-  } catch (err: any) {
-    return {
-      success: false,
-      status: 'network_error',
-      provider,
-      latencyMs: Date.now() - startedAt,
-      message: err?.name === 'AbortError' ? 'Quá thời gian phản hồi (Timeout)' : 'Lỗi kết nối mạng',
-    };
-  }
-}
-
 /**
  * Probe a single API key with in-flight deduplication and real quota verification.
  */
@@ -375,20 +314,17 @@ export async function probeKeyRealtime(key: string): Promise<KeyProbeResult> {
   const existing = inFlightProbes.get(cleanKey);
   if (existing) return existing;
 
-  const provider = detectProvider(cleanKey);
-  const promise = (async (): Promise<KeyProbeResult> => {
-    if (provider === 'claude') {
-      return probeViaBackend(cleanKey, 'claude');
-    }
-    if (provider === 'openai' || provider === 'deepseek') {
-      const direct = await probeOpenAiOrDeepSeek(cleanKey, provider);
-      if (direct.status === 'network_error') {
-        const proxy = await probeViaBackend(cleanKey, provider);
-        if (proxy.status !== 'network_error') return proxy;
-      }
-      return direct;
-    }
+  if (cleanKey.startsWith('sk-')) {
+    return {
+      success: false,
+      status: 'invalid',
+      provider: 'gemini',
+      latencyMs: 0,
+      message: 'Buyo chỉ hỗ trợ khóa Google Gemini API (AIza... hoặc AQ...).',
+    };
+  }
 
+  const promise = (async (): Promise<KeyProbeResult> => {
     // Gemini / Vertex Express (AQ.)
     const direct = await probeGeminiDirect(cleanKey);
     if (direct.status === 'network_error' || (isVertexExpressKey(cleanKey) && !direct.success)) {

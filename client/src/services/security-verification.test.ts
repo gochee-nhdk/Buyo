@@ -30,9 +30,9 @@ async function runSecurityVerification() {
   assert(sanitizeUrl('data:image/svg+xml,<svg onload=alert(1)>') === '', 'Failed to block data:image/svg+xml');
   assert(sanitizeUrl('blob:https://evil.com') === '', 'Failed to block blob:');
   assert(sanitizeUrl('file:///etc/passwd') === '', 'Failed to block file:');
-  assert(sanitizeUrl('https://farmersmarket.vn') === 'https://farmersmarket.vn', 'Failed safe https');
-  assert(sanitizeUrl('farmersmarket.vn') === 'https://farmersmarket.vn', 'Failed domain prefix');
-  assert(sanitizeUrl('//farmersmarket.vn/po') === 'https://farmersmarket.vn/po', 'Failed protocol-relative https');
+  assert(sanitizeUrl('https://company.com') === 'https://company.com', 'Failed safe https');
+  assert(sanitizeUrl('company.com') === 'https://company.com', 'Failed domain prefix');
+  assert(sanitizeUrl('//company.com/po') === 'https://company.com/po', 'Failed protocol-relative https');
   console.log('[PASS] sanitizeUrl: 12/12 test vectors blocked/sanitized correctly');
 
   console.log('=== VERIFYING SAFE MATH AST EVALUATOR (ZERO NEW FUNCTION / EVAL) ===');
@@ -53,8 +53,8 @@ async function runSecurityVerification() {
 
   console.log('=== VERIFYING AES-GCM-256 + PBKDF2 CRYPTO SERVICE ===');
   const secretPlaintext = JSON.stringify({
-    note: 'Đơn hàng Farmers Market 🍎 — PO #FM-2026-009',
-    credentials: { user: 'procurement@farmersmarket.vn' },
+    note: 'Đơn hàng Buyo Enterprise 🍎 — PO #PO-2026-009',
+    credentials: { user: 'procurement@company.com' },
   });
   const passphrase = 'Strong-Passphrase!2026#FM';
 
@@ -136,8 +136,8 @@ async function runSecurityVerification() {
   );
 
   // Deterministic SHA-256 verification
-  const hashA = await cryptoService.sha256('farmers-market-integrity');
-  const hashB = await cryptoService.sha256('farmers-market-integrity');
+  const hashA = await cryptoService.sha256('buyo-integrity');
+  const hashB = await cryptoService.sha256('buyo-integrity');
   assert(hashA === hashB && /^[a-f0-9]{64}$/.test(hashA), 'SHA-256 must be deterministic 64-char hex');
   console.log('[PASS] cryptoService: 11/11 AES-GCM-256 / PBKDF2 / tamper / DoS vectors passed');
 

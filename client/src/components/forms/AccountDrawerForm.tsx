@@ -149,7 +149,7 @@ export const AccountDrawerForm: React.FC<AccountDrawerFormProps> = ({
           </label>
           <Input
             id="account-username"
-            placeholder="user@farmersmarket.vn hoặc username"
+            placeholder="user@company.com hoặc username"
             value={username}
             onChange={(e) => {
               setUsername(e.target.value);
