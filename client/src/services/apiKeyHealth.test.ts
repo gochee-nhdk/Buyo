@@ -151,7 +151,10 @@ try {
     if (u.includes('aiplatform.googleapis.com')) {
       return new Response(JSON.stringify({ error: { status: 'NOT_FOUND', message: 'Not found' } }), { status: 404 });
     }
-    return new Response(JSON.stringify({ error: { status: 'UNAUTHENTICATED', message: 'API_KEY_INVALID' } }), { status: 401 });
+    if (u.includes('generativelanguage.googleapis.com')) {
+      return new Response(JSON.stringify({ error: { status: 'UNAUTHENTICATED', message: 'API_KEY_INVALID' } }), { status: 401 });
+    }
+    throw new TypeError('Failed to fetch');
   }) as any;
 
   const r7 = await probeKeyRealtime('AQ.Ab8TEST_NO_FALSE_INVALID_002');

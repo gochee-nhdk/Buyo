@@ -77,7 +77,6 @@ export default defineConfig({
             normalized.includes('/node_modules/clsx/') ||
             normalized.includes('/node_modules/tailwind-merge/') ||
             normalized.includes('/node_modules/zustand/') ||
-            normalized.includes('/node_modules/axios/') ||
             normalized.includes('/node_modules/zod/') ||
             normalized.includes('/node_modules/dompurify/')
           ) {

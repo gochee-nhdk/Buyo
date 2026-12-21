@@ -1,5 +1,5 @@
 import React from 'react';
-import axios, { AxiosError } from 'axios';
+
 import { noteService } from './noteService';
 import { QuickNoteItem, TaskReminder, EmailProviderType } from '@/types/workspace';
 import { useNoteStore } from '@/stores/note-store';
@@ -18,7 +18,7 @@ import {
   SFExclamationmarkTriangleFill,
   SFShippingboxFill,
 } from '@/components/ui/AppleIcon';
-import { api, COLD_START_TIMEOUT_MS, formatApiErrorMessage, getApiBaseUrl } from '@/lib/api';
+import { api, COLD_START_TIMEOUT_MS, formatApiErrorMessage, getApiBaseUrl, HttpError } from '@/lib/api';
 import {
   getCachedLocalSecret,
   setCachedLocalSecret,
@@ -165,8 +165,11 @@ async function postSmtpEndpoint<T = Record<string, any>>(
   const canFallbackToExternal = externalBase !== '/api' && !isRenderFreeHost(externalBase);
 
   try {
-    const res = await axios.post(sameOriginUrl, payload, {
+    const res = await api.post(sameOriginUrl, payload, {
+      baseURL: '',
       timeout: 32000,
+      suppressErrorToast: true,
+      _usedFallbackBaseUrl: true,
       headers: { 'Content-Type': 'application/json' },
     });
     if (isJsonApiPayload(res.data) && 'success' in res.data) {
@@ -177,7 +180,7 @@ async function postSmtpEndpoint<T = Record<string, any>>(
       throw new Error('Máy chủ gửi thư chưa phản hồi đúng định dạng JSON.');
     }
   } catch (err: unknown) {
-    const axErr = err as AxiosError<any>;
+    const axErr = err as HttpError<any>;
     const status = axErr?.response?.status;
     const data = axErr?.response?.data;
 
