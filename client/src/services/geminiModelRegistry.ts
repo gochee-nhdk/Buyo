@@ -81,6 +81,7 @@ export const buildGeminiGenerationConfig = (
     responseMimeType?: string;
     responseSchema?: Record<string, unknown>;
     thinkingLevel?: 'minimal' | 'low' | 'medium' | 'high';
+    mediaResolution?: 'MEDIA_RESOLUTION_LOW' | 'MEDIA_RESOLUTION_MEDIUM' | 'MEDIA_RESOLUTION_HIGH';
   } = {}
 ) => {
   const {
@@ -89,6 +90,7 @@ export const buildGeminiGenerationConfig = (
     responseMimeType,
     responseSchema,
     thinkingLevel = 'low',
+    mediaResolution,
   } = options;
   const lower = (model || '').toLowerCase();
   const supportsThinkingLevel =
@@ -113,6 +115,7 @@ export const buildGeminiGenerationConfig = (
       maxOutputTokens: effectiveTokens,
       ...(responseMimeType ? { responseMimeType } : {}),
       ...(responseSchema ? { responseSchema } : {}),
+      ...(mediaResolution ? { mediaResolution } : {}),
       thinkingConfig: { thinkingLevel: effectiveThinkingLevel },
     };
   }
@@ -122,6 +125,7 @@ export const buildGeminiGenerationConfig = (
     ...(maxOutputTokens ? { maxOutputTokens } : {}),
     ...(responseMimeType ? { responseMimeType } : {}),
     ...(responseSchema ? { responseSchema } : {}),
+    ...(mediaResolution ? { mediaResolution } : {}),
     ...(is25 ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
   };
 };

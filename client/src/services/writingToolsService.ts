@@ -2169,9 +2169,9 @@ const normalizeLiveTextBlockEntry = (entry: any): GeminiLiveTextBlock | null => 
   const xmax = Math.max(0, Math.min(1000, nums[3]));
   const boxW = xmax - xmin;
   const boxH = ymax - ymin;
-  if (boxW < 3 || boxH < 4) return null;
+  if (boxW < 2 || boxH < 2) return null;
   // Reject abnormally huge non-text boxes (e.g. entire modal/photo mistakenly boxed as a text line)
-  if (boxH > 260 || (boxW * boxH) / 1_000_000 > 0.35) return null;
+  if (boxH > 280 || (boxW * boxH) / 1_000_000 > 0.38) return null;
 
   return { text, box: [ymin, xmin, ymax, xmax] };
 };
@@ -2282,11 +2282,13 @@ export const extractLiveTextBlocksWithGeminiFailover = async (
   if (visionKeys.length === 0) return null;
 
   const isAlreadyCompact =
-    (imageDataUrl.startsWith('data:image/jpeg') || imageDataUrl.startsWith('data:image/webp')) &&
-    imageDataUrl.length <= 1_400_000;
+    (imageDataUrl.startsWith('data:image/png') ||
+      imageDataUrl.startsWith('data:image/jpeg') ||
+      imageDataUrl.startsWith('data:image/webp')) &&
+    imageDataUrl.length <= 1_800_000;
   const preparedImageDataUrl = isAlreadyCompact
     ? imageDataUrl
-    : await prepareOcrImageDataUrl(imageDataUrl, 1920, 1.6 * 1024 * 1024);
+    : await prepareOcrImageDataUrl(imageDataUrl, 2560, 1.8 * 1024 * 1024);
   if (signal?.aborted) return null;
 
   const dataUrlMatch = preparedImageDataUrl.match(/^data:(image\/[a-zA-Z0-9+.-]+);base64,(.+)$/s);
@@ -2295,17 +2297,17 @@ export const extractLiveTextBlocksWithGeminiFailover = async (
   const base64Data = dataUrlMatch[2];
 
   const bboxPrompt =
-    'Precision full-frame multilingual OCR (Vietnamese, English, mixed). Systematically scan EVERY region from top-left to bottom-right—including EVERY floating modal, overlapping note/side panel, secondary card, and background window—so ZERO readable text is missed:\n' +
-    '1) Top & navigation chrome: window titles, address bars, bookmarks, segmented tabs (read EVERY tab label individually).\n' +
-    '2) Colored buttons, pills & status badges: NEVER miss white text on blue/colored pills (e.g. "Ghi chú", "Thêm Tài khoản"), green/colored status labels (e.g. "Đã lưu"), muted gray helper text, timestamps, or search placeholders.\n' +
-    '3) Main forms, tables & floating panels: headings, field labels, input values, emails, full URLs, hotlines/phones, addresses, store codes, card titles (e.g. "Notes", "KHO DC"), and rich-text formatting toolbar buttons (e.g. "B", "I", "U", "S", "H1", "H2", "H3" — emit each formatting label).\n' +
-    '4) Bottom chrome: footer buttons, status bars, taskbar clock/date.\n' +
+    'Exhaustive full-frame multilingual OCR (Vietnamese, English, code, UI). Systematically scan EVERY visual line from top-left to bottom-right—do NOT stop early and do NOT skip ANY readable text, including dimmed background windows, dark-mode text, inline code/commands, muted gray helper captions, footnotes, and small pills:\n' +
+    '1) Top & navigation chrome: window titles, address bars, bookmarks, segmented tabs (emit EVERY tab label individually).\n' +
+    '2) Colored buttons, pills & status badges: NEVER miss white text on blue/colored pills (e.g. "Ghi chú", "Thêm Tài khoản"), green/colored status labels (e.g. "Đã lưu"), muted gray helper text, disclaimers, timestamps, or search placeholders.\n' +
+    '3) Main prose, code blocks, forms, tables & floating panels: EVERY line of paragraphs, bullet points, inline code snippets (e.g. "useAnimatedPresence", "cubic-bezier(0.22, 1, 0.36, 1)", terminal commands like "git -C D:\\Buyo push origin main"), headings, field labels, input values, emails, full URLs, hotlines/phones, addresses, store codes, and rich-text formatting buttons ("B", "I", "U", "S", "H1", "H2", "H3").\n' +
+    '4) Dimmed background & bottom chrome: readable text behind semi-transparent overlays, footer buttons, status bars, taskbar clock/date.\n' +
     'Return ONLY a JSON array: [{"t":"exact text","b":[ymin,xmin,ymax,xmax]}]\n' +
     'STRICT ACCURACY RULES:\n' +
-    '- "t": 100% verbatim characters and Vietnamese diacritics. Never truncate leading/trailing characters of URLs or domains. Preserve exact digits (never confuse 0/O, 1/l/I, 5/S, 8/B). Never translate, guess, or paraphrase.\n' +
+    '- "t": 100% verbatim characters, punctuation, and Vietnamese diacritics (sắc/huyền/hỏi/ngã/nặng, ă/â/đ/ê/ô/ơ/ư). Never truncate leading/trailing characters of URLs, paths, or code. Preserve exact digits and letters (never confuse 0/O, 1/l/I, 5/S, 8/B). Never translate, summarize, guess, or omit lines.\n' +
     '- "b": TIGHT integer [ymin,xmin,ymax,xmax] (0..1000) enclosing ONLY the text glyphs—NEVER include adjacent icons (envelope, shield, checkmark, paper-plane, gear) or button borders/padding inside "b".\n' +
     '- ZERO ICON HALLUCINATIONS: NEVER emit standalone UI icons or icon buttons (paper-plane send icon, envelope/mail icon, gear/settings, trash, bell, close X, search magnifying glass, checkmark ✓ alone, checkboxes, arrows, avatars, masked password dots ••••••, pure punctuation, or unreadable tiny thumbnails). If a label has a leading icon (like "✓ Đã lưu" or "✉ Gửi mail"), output ONLY the text ("Đã lưu", "Gửi mail") with "b" tightly wrapping the letters only.\n' +
-    '- Keep continuous phrases on one line together, but ALWAYS split separate tabs, buttons, toolbar items, status badges, and table columns into separate entries. Return [] if no readable text.';
+    '- Emit one entry per visual text line (keeping continuous phrases and inline code on the same visual line together), while ALWAYS splitting separate tabs, buttons, toolbar items, status badges, and table columns into separate entries. Return [] if no readable text.';
 
   const liveTextResponseSchema = {
     type: 'ARRAY',
@@ -2331,45 +2333,52 @@ export const extractLiveTextBlocksWithGeminiFailover = async (
           if (signal?.aborted) return null;
           try {
             const url = buildUrl(model);
-            const reqController = new AbortController();
-            const onOuterAbort = () => reqController.abort();
-            signal?.addEventListener('abort', onOuterAbort, { once: true });
-            const reqTimer = setTimeout(() => reqController.abort(), 24000);
-            let res: Response;
-            try {
-              res = await fetch(url, {
-                method: 'POST',
-                headers: {
-                  'Content-Type': 'application/json',
-                  'x-goog-api-key': keyObj.key.trim(),
-                },
-                body: JSON.stringify({
-                  contents: [
-                    {
-                      parts: [
-                        {
-                          inlineData: {
-                            mimeType,
-                            data: base64Data,
+            const sendVisionRequest = async (useHighMediaRes: boolean): Promise<Response> => {
+              const reqController = new AbortController();
+              const onOuterAbort = () => reqController.abort();
+              signal?.addEventListener('abort', onOuterAbort, { once: true });
+              const reqTimer = setTimeout(() => reqController.abort(), 24000);
+              try {
+                return await fetch(url, {
+                  method: 'POST',
+                  headers: {
+                    'Content-Type': 'application/json',
+                    'x-goog-api-key': keyObj.key.trim(),
+                  },
+                  body: JSON.stringify({
+                    contents: [
+                      {
+                        parts: [
+                          { text: bboxPrompt },
+                          {
+                            inlineData: {
+                              mimeType,
+                              data: base64Data,
+                            },
                           },
-                        },
-                        { text: bboxPrompt },
-                      ],
-                    },
-                  ],
-                  generationConfig: buildGeminiGenerationConfig(model, {
-                    temperature: 0.0,
-                    maxOutputTokens: 16384,
-                    responseMimeType: 'application/json',
-                    responseSchema: liveTextResponseSchema,
-                    thinkingLevel: 'low',
+                        ],
+                      },
+                    ],
+                    generationConfig: buildGeminiGenerationConfig(model, {
+                      temperature: 0.0,
+                      maxOutputTokens: 16384,
+                      responseMimeType: 'application/json',
+                      responseSchema: liveTextResponseSchema,
+                      thinkingLevel: 'low',
+                      ...(useHighMediaRes ? { mediaResolution: 'MEDIA_RESOLUTION_HIGH' as const } : {}),
+                    }),
                   }),
-                }),
-                signal: reqController.signal,
-              });
-            } finally {
-              clearTimeout(reqTimer);
-              signal?.removeEventListener('abort', onOuterAbort);
+                  signal: reqController.signal,
+                });
+              } finally {
+                clearTimeout(reqTimer);
+                signal?.removeEventListener('abort', onOuterAbort);
+              }
+            };
+            let res = await sendVisionRequest(true);
+            // Defensive compatibility: if an older/custom endpoint rejects mediaResolution with 400, retry once without it
+            if (res.status === 400 && !signal?.aborted) {
+              res = await sendVisionRequest(false);
             }
             if (!res.ok) {
               // Short-circuit invalid or rate-limited keys immediately instead of retrying more models with the same key

@@ -62,11 +62,11 @@ const IDB_NAME = 'fm_live_text_cache';
 const IDB_VERSION = 1;
 const IDB_STORE = 'entries';
 const IDB_LRU_LIMIT = 200;
-const CACHE_KEY_VERSION = 'v10';
-const MAX_IMAGE_EDGE = 1800;
-const FAST_SCAN_EDGE = 1800;
-const MIN_UPSCALE_TRIGGER_EDGE = 720;
-const MAX_UPSCALE_EDGE = 1440;
+const CACHE_KEY_VERSION = 'v11';
+const MAX_IMAGE_EDGE = 2200;
+const FAST_SCAN_EDGE = 2200;
+const MIN_UPSCALE_TRIGGER_EDGE = 1200;
+const MAX_UPSCALE_EDGE = 2000;
 const MAX_REFINE_LINES = 200;
 const MAX_PREFETCH_IMAGES = 8;
 const OCR_EDGE_PAD = 16;
@@ -74,9 +74,9 @@ const WORKER_INIT_TIMEOUT_MS = 20000;
 const RECOGNIZE_TIMEOUT_MS = 25000;
 const WORKER_IDLE_TIMEOUT_MS = 180_000;
 
-const MIN_WORD_CONFIDENCE = 38;
-const MIN_MULTI_CHAR_WORD_CONFIDENCE = 28;
-const MIN_LINE_CONFIDENCE = 32;
+const MIN_WORD_CONFIDENCE = 34;
+const MIN_MULTI_CHAR_WORD_CONFIDENCE = 22;
+const MIN_LINE_CONFIDENCE = 26;
 const MIN_SINGLE_CHAR_CONFIDENCE = 65;
 const ALNUM_REGEX = /[\p{L}\p{N}]/u;
 const MASKED_DOTS_ONLY_REGEX = /^[•●*·.…\-\s]{2,}$/;
@@ -664,8 +664,8 @@ async function preprocessImageToCanvas(
       cx.imageSmoothingQuality = 'high';
       if ('filter' in cx) {
         cx.filter = invert
-          ? 'grayscale(100%) invert(100%) contrast(132%) brightness(105%)'
-          : 'grayscale(100%) contrast(120%)';
+          ? 'grayscale(100%) invert(100%) contrast(145%) brightness(98%)'
+          : 'grayscale(100%) contrast(125%)';
       }
       cx.drawImage(img, pad, pad, width, height);
       if ('filter' in cx) {
@@ -693,17 +693,8 @@ function canvasToFastBlob(canvas: HTMLCanvasElement): Promise<Blob | HTMLCanvasE
       return;
     }
     try {
-      canvas.toBlob(
-        (blob) => {
-          if (blob) {
-            resolve(blob);
-            return;
-          }
-          canvas.toBlob((pngBlob) => resolve(pngBlob || canvas), 'image/png');
-        },
-        'image/webp',
-        0.94
-      );
+      // Lossless PNG preserves 1px Vietnamese diacritic dots cleanly for Tesseract/Leptonica
+      canvas.toBlob((pngBlob) => resolve(pngBlob || canvas), 'image/png');
     } catch {
       resolve(canvas);
     }
@@ -922,7 +913,7 @@ function isValidOcrWord(
   const normH = boxH / canvasHeight;
 
   // Reject sub-pixel specks and abnormally huge photo/graphic false positives
-  if (normH < 0.005 || boxH < 5 || boxW < 2) return false;
+  if (normH < 0.003 || boxH < 4 || boxW < 2) return false;
   if (normH > 0.22 && conf < 85) return false;
   if (normW > 0.92 && wordText.length < 4) return false;
 
@@ -1163,7 +1154,106 @@ async function tryNativeTextDetector(
 }
 
 
-const GEMINI_FAST_VISION_EDGE = 1920;
+const GEMINI_FAST_VISION_EDGE = 2560;
+
+export interface SpatialTileSpec {
+  yStart: number;
+  yEnd: number;
+}
+
+/**
+ * Adaptive vertical band tiling for dense/high-resolution screenshots:
+ * - Compact images (<1100w & <850h) use 1 full-frame tile (single call).
+ * - Standard desktop/mobile screenshots (>=1100w or >=850h) split into 2 overlapping horizontal bands
+ *   running in parallel (2x effective visual token density, half output length per call, 0ms added latency).
+ * - Ultra-tall scrolling captures (aspect >= 1.55 & height >= 1400) split into 3 overlapping bands.
+ */
+export function computeSpatialTiles(width: number, height: number): SpatialTileSpec[] {
+  if (width < 1100 && height < 850) {
+    return [{ yStart: 0, yEnd: 1 }];
+  }
+  if (height >= 1400 && height / Math.max(1, width) >= 1.55) {
+    return [
+      { yStart: 0, yEnd: 0.38 },
+      { yStart: 0.31, yEnd: 0.69 },
+      { yStart: 0.62, yEnd: 1 },
+    ];
+  }
+  return [
+    { yStart: 0, yEnd: 0.54 },
+    { yStart: 0.46, yEnd: 1 },
+  ];
+}
+
+/**
+ * Remaps tile-local [ymin, xmin, ymax, xmax] (0..1000) coordinates back to full-frame [0..1000]
+ * and deduplicates overlapping seam blocks (always preserving the longer, unclipped line).
+ */
+export function mergeTiledGeminiBlocks(
+  tileResults: ReadonlyArray<{
+    tile: SpatialTileSpec;
+    blocks: ReadonlyArray<{ text: string; box: [number, number, number, number] }>;
+  }>
+): Array<{ text: string; box: [number, number, number, number] }> {
+  const remapped: Array<{
+    text: string;
+    box: [number, number, number, number];
+    nearInteriorSeam: boolean;
+  }> = [];
+
+  for (const { tile, blocks } of tileResults) {
+    const spanY = Math.max(0.01, tile.yEnd - tile.yStart);
+    const hasTopSeam = tile.yStart > 0;
+    const hasBottomSeam = tile.yEnd < 1;
+    for (const block of blocks) {
+      const [ty0, tx0, ty1, tx1] = block.box;
+      const fullY0 = Math.max(0, Math.min(1000, Math.round((tile.yStart + (ty0 / 1000) * spanY) * 1000)));
+      const fullY1 = Math.max(fullY0 + 1, Math.min(1000, Math.round((tile.yStart + (ty1 / 1000) * spanY) * 1000)));
+      const nearInteriorSeam = (hasTopSeam && ty0 <= 12) || (hasBottomSeam && ty1 >= 988);
+      remapped.push({
+        text: block.text,
+        box: [fullY0, tx0, fullY1, tx1],
+        nearInteriorSeam,
+      });
+    }
+  }
+
+  const merged: typeof remapped = [];
+  for (const cand of remapped) {
+    const [ay0, ax0, ay1, ax1] = cand.box;
+    const areaA = Math.max(1, (ax1 - ax0) * (ay1 - ay0));
+    const normA = cand.text.toLowerCase().replace(/\s+/g, ' ').trim();
+
+    const dupIdx = merged.findIndex((prev) => {
+      const [by0, bx0, by1, bx1] = prev.box;
+      const ix = Math.max(0, Math.min(ax1, bx1) - Math.max(ax0, bx0));
+      const iy = Math.max(0, Math.min(ay1, by1) - Math.max(ay0, by0));
+      const inter = ix * iy;
+      if (inter <= 0) return false;
+      const areaB = Math.max(1, (bx1 - bx0) * (by1 - by0));
+      const iou = inter / (areaA + areaB - inter);
+      const overlapMin = inter / Math.min(areaA, areaB);
+      const normB = prev.text.toLowerCase().replace(/\s+/g, ' ').trim();
+      if (normA === normB && (iou >= 0.35 || overlapMin >= 0.55)) return true;
+      if ((iou >= 0.55 || overlapMin >= 0.72) && (normA.includes(normB) || normB.includes(normA))) return true;
+      return iou >= 0.72;
+    });
+
+    if (dupIdx === -1) {
+      merged.push(cand);
+    } else {
+      const existing = merged[dupIdx];
+      const candBetter =
+        (existing.nearInteriorSeam && !cand.nearInteriorSeam) ||
+        (existing.nearInteriorSeam === cand.nearInteriorSeam && cand.text.length > existing.text.length);
+      if (candBetter) {
+        merged[dupIdx] = cand;
+      }
+    }
+  }
+
+  return merged.map(({ text, box }) => ({ text, box }));
+}
 
 interface ImagePixelBuffer {
   data: Uint8ClampedArray;
@@ -1516,14 +1606,37 @@ export function snapLineAndWordsToPixels(
   return { bbox: snappedLineBBox, words };
 }
 
+function encodeCanvasForVision(canvas: HTMLCanvasElement): string {
+  // Prefer lossless PNG for crisp small-text UI tiles when compact, else high-quality WebP/JPEG
+  if (canvas.width * canvas.height <= 2_100_000) {
+    try {
+      const png = canvas.toDataURL('image/png');
+      if (png.startsWith('data:image/png') && png.length <= 1_450_000) {
+        return png;
+      }
+    } catch {
+      // Fall through to WebP/JPEG
+    }
+  }
+  try {
+    const webp = canvas.toDataURL('image/webp', 0.96);
+    if (webp.startsWith('data:image/webp')) return webp;
+  } catch {
+    // Fall through to JPEG
+  }
+  return canvas.toDataURL('image/jpeg', 0.96);
+}
+
 async function loadImageForVisionAndPixels(
   imageUrl: string,
   signal?: AbortSignal
-): Promise<{ dataUrl: string | null; pixels: ImagePixelBuffer | null }> {
-  if (signal?.aborted) return { dataUrl: null, pixels: null };
-  const canFastPassDataUrl =
-    (imageUrl.startsWith('data:image/webp') || imageUrl.startsWith('data:image/jpeg')) &&
-    imageUrl.length <= 1_400_000;
+): Promise<{
+  tiles: Array<{ tile: SpatialTileSpec; dataUrl: string }>;
+  pixels: ImagePixelBuffer | null;
+}> {
+  if (signal?.aborted) return { tiles: [], pixels: null };
+  const fallbackSingle = (): Array<{ tile: SpatialTileSpec; dataUrl: string }> =>
+    imageUrl.startsWith('data:image/') ? [{ tile: { yStart: 0, yEnd: 1 }, dataUrl: imageUrl }] : [];
 
   try {
     const img = await new Promise<HTMLImageElement>((resolve, reject) => {
@@ -1534,17 +1647,19 @@ async function loadImageForVisionAndPixels(
       el.onerror = () => reject(new Error('Image load failed'));
       el.src = imageUrl;
     });
-    if (signal?.aborted) return { dataUrl: null, pixels: null };
-    const maxDim = Math.max(1, img.naturalWidth || img.width, img.naturalHeight || img.height);
+    if (signal?.aborted) return { tiles: [], pixels: null };
+    const natW = img.naturalWidth || img.width;
+    const natH = img.naturalHeight || img.height;
+    const maxDim = Math.max(1, natW, natH);
     const scale = Math.min(1, GEMINI_FAST_VISION_EDGE / maxDim);
-    const w = Math.max(1, Math.round((img.naturalWidth || img.width) * scale));
-    const h = Math.max(1, Math.round((img.naturalHeight || img.height) * scale));
+    const w = Math.max(1, Math.round(natW * scale));
+    const h = Math.max(1, Math.round(natH * scale));
     const c = document.createElement('canvas');
     c.width = w;
     c.height = h;
     const ctx = c.getContext('2d', { willReadFrequently: true });
     if (!ctx) {
-      return { dataUrl: imageUrl.startsWith('data:image/') ? imageUrl : null, pixels: null };
+      return { tiles: fallbackSingle(), pixels: null };
     }
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, w, h);
@@ -1560,15 +1675,38 @@ async function loadImageForVisionAndPixels(
       pixels = null;
     }
 
-    const dataUrl = canFastPassDataUrl
-      ? imageUrl
-      : (() => {
-          const webp = c.toDataURL('image/webp', 0.94);
-          return webp.startsWith('data:image/webp') ? webp : c.toDataURL('image/jpeg', 0.95);
-        })();
-    return { dataUrl, pixels };
+    const tileSpecs = computeSpatialTiles(w, h);
+    if (tileSpecs.length === 1) {
+      const canFastPass =
+        scale === 1 &&
+        (imageUrl.startsWith('data:image/png') ||
+          imageUrl.startsWith('data:image/webp') ||
+          imageUrl.startsWith('data:image/jpeg')) &&
+        imageUrl.length <= 1_600_000;
+      return {
+        tiles: [{ tile: tileSpecs[0], dataUrl: canFastPass ? imageUrl : encodeCanvasForVision(c) }],
+        pixels,
+      };
+    }
+
+    const tiles: Array<{ tile: SpatialTileSpec; dataUrl: string }> = [];
+    for (const tile of tileSpecs) {
+      const sy = Math.max(0, Math.floor(tile.yStart * h));
+      const ey = Math.min(h, Math.ceil(tile.yEnd * h));
+      const th = Math.max(1, ey - sy);
+      const tc = document.createElement('canvas');
+      tc.width = w;
+      tc.height = th;
+      const tctx = tc.getContext('2d');
+      if (!tctx) continue;
+      tctx.fillStyle = '#ffffff';
+      tctx.fillRect(0, 0, w, th);
+      tctx.drawImage(c, 0, sy, w, th, 0, 0, w, th);
+      tiles.push({ tile, dataUrl: encodeCanvasForVision(tc) });
+    }
+    return { tiles: tiles.length > 0 ? tiles : fallbackSingle(), pixels };
   } catch {
-    return { dataUrl: imageUrl.startsWith('data:image/') ? imageUrl : null, pixels: null };
+    return { tiles: fallbackSingle(), pixels: null };
   }
 }
 
@@ -1680,7 +1818,7 @@ async function tryGeminiVisionBBoxPrimary(
   let nativeGapFillPromise: Promise<LiveTextResult | null> | null = null;
   try {
     const loaded = await loadImageForVisionAndPixels(imageUrl, signal);
-    if (!loaded.dataUrl || signal?.aborted) return null;
+    if (loaded.tiles.length === 0 || signal?.aborted) return null;
     pixels = loaded.pixels;
     // Run OS-native TextDetector concurrently (40-80ms, 0ms added latency) when available to gap-fill any missed UI labels
     if (typeof (globalThis as unknown as { TextDetector?: unknown }).TextDetector === 'function') {
@@ -1688,7 +1826,21 @@ async function tryGeminiVisionBBoxPrimary(
         .then(({ canvas, width, height, pad }) => tryNativeTextDetector(canvas, width, height, pad, signal))
         .catch(() => null);
     }
-    blocks = await extractLiveTextBlocksWithGeminiFailover(loaded.dataUrl, signal);
+    if (loaded.tiles.length === 1) {
+      blocks = await extractLiveTextBlocksWithGeminiFailover(loaded.tiles[0].dataUrl, signal);
+    } else {
+      // Parallel high-res spatial tiling: 2x–3x visual token density with zero added wall-clock latency
+      const tileOutputs = await Promise.all(
+        loaded.tiles.map(async ({ tile, dataUrl }) => {
+          const tileBlocks = await extractLiveTextBlocksWithGeminiFailover(dataUrl, signal);
+          return tileBlocks ? { tile, blocks: tileBlocks } : null;
+        })
+      );
+      const validTileOutputs = tileOutputs.filter(
+        (item): item is { tile: SpatialTileSpec; blocks: NonNullable<typeof blocks> } => item !== null
+      );
+      blocks = validTileOutputs.length > 0 ? mergeTiledGeminiBlocks(validTileOutputs) : null;
+    }
   } catch (err) {
     if (signal?.aborted || isAbortError(err)) throw err;
     return null;
@@ -1706,7 +1858,7 @@ async function tryGeminiVisionBBoxPrimary(
     const y1 = clamp01(ymax / 1000);
     const normW = x1 - x0;
     const normH = y1 - y0;
-    if (normW < 0.003 || normH < 0.004 || normH > 0.25 || normW * normH > 0.35) continue;
+    if (normW < 0.002 || normH < 0.002 || normH > 0.28 || normW * normH > 0.38) continue;
     preliminary.push({ text, bbox: { x0, y0, x1, y1 } });
   }
 

@@ -9,9 +9,13 @@ const __dirname = path.dirname(__filename);
 console.log('=== LIVE TEXT SERVICE OCR ENGINE TESTS ===');
 
 const {
-  buildLiveTextCacheKey, extractTabularTextFromLines, extractSmartChipsFromText,
+  buildLiveTextCacheKey,
+  computeSpatialTiles,
+  extractTabularTextFromLines,
+  extractSmartChipsFromText,
   getCachedLiveTextSync,
   isLikelyNonTextIconBlock,
+  mergeTiledGeminiBlocks,
   prefetchImagesLiveText,
   splitWordsIntoLineSegments,
   snapLineAndWordsToPixels,
@@ -37,12 +41,12 @@ const fakeWindow: any = {
 (globalThis as any).document = fakeDocument;
 (globalThis as any).Worker = function FakeWorker() {};
 
-// 1. Verify CACHE_KEY_VERSION bumped to v10 and cache key is content-addressed (imageId-independent for 0ms hits)
+// 1. Verify CACHE_KEY_VERSION bumped to v11 and cache key is content-addressed (imageId-independent for 0ms hits)
 const key = buildLiveTextCacheKey('img-1', 'data:image/png;base64,abc123');
 const keySameContent = buildLiveTextCacheKey('img-other-id', 'data:image/png;base64,abc123');
-assert.ok(key.startsWith('v10::'), `Expected cache key to start with "v10::", got "${key}"`);
+assert.ok(key.startsWith('v11::'), `Expected cache key to start with "v11::", got "${key}"`);
 assert.strictEqual(key, keySameContent, 'Identical image URLs must share the same content-addressed cache key');
-console.log('[PASS] 1. buildLiveTextCacheKey uses content-addressed v10 key');
+console.log('[PASS] 1. buildLiveTextCacheKey uses content-addressed v11 key');
 
 // 2. Verify getCachedLiveTextSync returns null on miss and empty URL
 assert.strictEqual(getCachedLiveTextSync('img-1', 'data:image/png;base64,abc123'), null);
@@ -90,9 +94,9 @@ assert.strictEqual(
 );
 console.log('[PASS] 4. prefetchImagesLiveText skips background prefetch in Low-Power Mode');
 
-// 5. Verify constants in liveTextService.ts source (MAX_IMAGE_EDGE=1600, WORKER_IDLE_TIMEOUT_MS=180_000, inFlightScans)
+// 5. Verify constants in liveTextService.ts source (MAX_IMAGE_EDGE=2200, WORKER_IDLE_TIMEOUT_MS=180_000, inFlightScans)
 const serviceSrc = fs.readFileSync(path.resolve(__dirname, './liveTextService.ts'), 'utf8');
-assert.ok(/const\s+MAX_IMAGE_EDGE\s*=\s*1800\s*;/.test(serviceSrc), 'MAX_IMAGE_EDGE must be 1800');
+assert.ok(/const\s+MAX_IMAGE_EDGE\s*=\s*2200\s*;/.test(serviceSrc), 'MAX_IMAGE_EDGE must be 2200');
 assert.ok(
   /const\s+WORKER_IDLE_TIMEOUT_MS\s*=\s*180_000\s*;/.test(serviceSrc),
   'WORKER_IDLE_TIMEOUT_MS must be 180_000'
@@ -268,15 +272,16 @@ console.log('✓ v6 Smart Entity extraction (Money, Bank/MST, Date, Smart Link/E
   console.log('✓ v7 Smart Entity extraction (wrapped URL/email, balanced parens, code guard, OCR phone repair, E.164 & 4-digit landline) passed!');
 }
 
-// Speed & accuracy config guardrails (low thinking for full-frame multi-panel recall + 1920px FullHD + 16384 tokens)
+// Speed & accuracy config guardrails (MEDIA_RESOLUTION_HIGH + 2560px FullHD+ + parallel tiling + low thinking + 16384 tokens)
 {
   const wtSrc = fs.readFileSync(path.resolve(__dirname, './writingToolsService.ts'), 'utf8');
   const liveTextFnIdx = wtSrc.indexOf('extractLiveTextBlocksWithGeminiFailover');
   const liveTextFnSrc = liveTextFnIdx >= 0 ? wtSrc.slice(liveTextFnIdx) : wtSrc;
-  assert.ok(/GEMINI_FAST_VISION_EDGE\s*=\s*1920/.test(serviceSrc), 'GEMINI_FAST_VISION_EDGE must be 1920');
+  assert.ok(/GEMINI_FAST_VISION_EDGE\s*=\s*2560/.test(serviceSrc), 'GEMINI_FAST_VISION_EDGE must be 2560');
+  assert.ok(/MEDIA_RESOLUTION_HIGH/.test(liveTextFnSrc), 'OCR Gemini BBox calls must request MEDIA_RESOLUTION_HIGH');
   assert.ok(/thinkingLevel:\s*'low'/.test(liveTextFnSrc), 'OCR Gemini BBox calls must use thinkingLevel: low for complete multi-panel & colored-pill recall');
   assert.ok(/maxOutputTokens:\s*16384/.test(liveTextFnSrc), 'OCR Gemini calls must allow 16384 output tokens for dense screenshots');
-  console.log('✓ v10 OCR accuracy & coverage guardrails (1920px FullHD + low thinking + 16384 tokens) verified!');
+  console.log('✓ v11 OCR accuracy & coverage guardrails (2560px + MEDIA_RESOLUTION_HIGH + low thinking + 16384 tokens) verified!');
 }
 
 // Pixel-accurate local ink-contrast snapping & per-word gap segmentation
@@ -510,4 +515,41 @@ console.log('✓ v6 Smart Entity extraction (Money, Bank/MST, Date, Smart Link/E
     );
   }
   console.log('✓ v10 pixel snapper (pill edge & leading icon trim) + icon hallucination guard passed!');
+}
+
+// v11 Adaptive Spatial Tiling & Seam Deduplication Tests
+{
+  const compactTiles = computeSpatialTiles(800, 600);
+  assert.strictEqual(compactTiles.length, 1, 'Compact image must use 1 full-frame tile');
+
+  const desktopTiles = computeSpatialTiles(1920, 1080);
+  assert.strictEqual(desktopTiles.length, 2, '1920x1080 desktop screenshot must use 2 overlapping horizontal bands');
+  assert.ok(desktopTiles[0].yEnd > desktopTiles[1].yStart, '2-band tiles must overlap at seam');
+
+  const tallTiles = computeSpatialTiles(1080, 2400);
+  assert.strictEqual(tallTiles.length, 3, 'Ultra-tall scrolling screenshot must use 3 overlapping bands');
+  assert.ok(tallTiles[0].yEnd > tallTiles[1].yStart && tallTiles[1].yEnd > tallTiles[2].yStart, '3-band tiles must overlap at both seams');
+
+  // Seam merge: top band clipped line near bottom edge (ty1=995) vs bottom band complete line (ty0=110) -> keep complete line!
+  const merged = mergeTiledGeminiBlocks([
+    {
+      tile: { yStart: 0, yEnd: 0.54 },
+      blocks: [
+        { text: 'Tiêu đề đầu trang', box: [100, 50, 150, 400] },
+        { text: 'git -C D:\\Buyo', box: [935, 320, 995, 520] }, // clipped right on seam (~full y: 505..537)
+      ],
+    },
+    {
+      tile: { yStart: 0.46, yEnd: 1.0 },
+      blocks: [
+        { text: 'git -C D:\\Buyo push origin main', box: [83, 320, 143, 680] }, // complete (~full y: 505..537)
+        { text: 'Gemini is AI and can make mistakes.', box: [860, 400, 895, 620] },
+      ],
+    },
+  ]);
+  assert.strictEqual(merged.length, 3, `Expected 3 merged deduplicated lines, got ${merged.length}`);
+  assert.ok(merged.some((b) => b.text === 'Tiêu đề đầu trang' && b.box[0] === 54), 'Remaps top band y coordinates accurately');
+  assert.ok(merged.some((b) => b.text === 'git -C D:\\Buyo push origin main'), 'Keeps complete unclipped line at seam');
+  assert.ok(merged.some((b) => b.text === 'Gemini is AI and can make mistakes.' && b.box[0] >= 920), 'Remaps bottom band y coordinates accurately');
+  console.log('✓ v11 adaptive parallel spatial tiling & seam deduplication passed!');
 }
