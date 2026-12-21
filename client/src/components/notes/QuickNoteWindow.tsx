@@ -3280,6 +3280,13 @@ export const QuickNoteWindow: React.FC = () => {
           setReminderDate('');
         }
         setReminderDesktop(activeNote.reminderNotifyDesktop ?? true);
+      } else if (activeNote.noteType === 'checklist' && editorMode === 'checklist') {
+        // Sync external updates (e.g. completing a task from TodayFocusStrip) immediately into QuickNoteWindow
+        const externalChecklist = cleanChecklistText((activeNote as any).checklistContent || '');
+        if (externalChecklist !== localChecklistRef.current) {
+          setLocalChecklist(externalChecklist);
+          localChecklistRef.current = externalChecklist;
+        }
       }
     }
   }, [activeNote, editorMode, savePendingDraft]);

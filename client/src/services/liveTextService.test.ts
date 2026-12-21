@@ -41,12 +41,12 @@ const fakeWindow: any = {
 (globalThis as any).document = fakeDocument;
 (globalThis as any).Worker = function FakeWorker() {};
 
-// 1. Verify CACHE_KEY_VERSION bumped to v11 and cache key is content-addressed (imageId-independent for 0ms hits)
+// 1. Verify CACHE_KEY_VERSION bumped to v12 and cache key is content-addressed (imageId-independent for 0ms hits)
 const key = buildLiveTextCacheKey('img-1', 'data:image/png;base64,abc123');
 const keySameContent = buildLiveTextCacheKey('img-other-id', 'data:image/png;base64,abc123');
-assert.ok(key.startsWith('v11::'), `Expected cache key to start with "v11::", got "${key}"`);
+assert.ok(key.startsWith('v12::'), `Expected cache key to start with "v12::", got "${key}"`);
 assert.strictEqual(key, keySameContent, 'Identical image URLs must share the same content-addressed cache key');
-console.log('[PASS] 1. buildLiveTextCacheKey uses content-addressed v11 key');
+console.log('[PASS] 1. buildLiveTextCacheKey uses content-addressed v12 key');
 
 // 2. Verify getCachedLiveTextSync returns null on miss and empty URL
 assert.strictEqual(getCachedLiveTextSync('img-1', 'data:image/png;base64,abc123'), null);
@@ -517,14 +517,17 @@ console.log('✓ v6 Smart Entity extraction (Money, Bank/MST, Date, Smart Link/E
   console.log('✓ v10 pixel snapper (pill edge & leading icon trim) + icon hallucination guard passed!');
 }
 
-// v11 Adaptive Spatial Tiling & Seam Deduplication Tests
+// v12 Adaptive Spatial Tiling & Seam Deduplication Tests
 {
   const compactTiles = computeSpatialTiles(800, 600);
   assert.strictEqual(compactTiles.length, 1, 'Compact image must use 1 full-frame tile');
 
-  const desktopTiles = computeSpatialTiles(1920, 1080);
-  assert.strictEqual(desktopTiles.length, 2, '1920x1080 desktop screenshot must use 2 overlapping horizontal bands');
-  assert.ok(desktopTiles[0].yEnd > desktopTiles[1].yStart, '2-band tiles must overlap at seam');
+  const standardDesktopTiles = computeSpatialTiles(1920, 1080);
+  assert.strictEqual(standardDesktopTiles.length, 1, '1920x1080 single-screen capture uses 1 full-frame high-res call to avoid 429 bursts');
+
+  const ultraResTiles = computeSpatialTiles(2560, 1440);
+  assert.strictEqual(ultraResTiles.length, 2, 'Ultra-large >2200w capture uses 2 overlapping horizontal bands');
+  assert.ok(ultraResTiles[0].yEnd > ultraResTiles[1].yStart, '2-band tiles must overlap at seam');
 
   const tallTiles = computeSpatialTiles(1080, 2400);
   assert.strictEqual(tallTiles.length, 3, 'Ultra-tall scrolling screenshot must use 3 overlapping bands');

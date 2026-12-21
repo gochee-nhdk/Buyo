@@ -2333,12 +2333,35 @@ export const extractLiveTextBlocksWithGeminiFailover = async (
           if (signal?.aborted) return null;
           try {
             const url = buildUrl(model);
-            const sendVisionRequest = async (useHighMediaRes: boolean): Promise<Response> => {
+            const sendVisionRequest = async (
+              tier: 'full' | 'no-media-res' | 'minimal'
+            ): Promise<Response> => {
               const reqController = new AbortController();
               const onOuterAbort = () => reqController.abort();
               signal?.addEventListener('abort', onOuterAbort, { once: true });
-              const reqTimer = setTimeout(() => reqController.abort(), 24000);
+              const reqTimer = setTimeout(() => reqController.abort(), 28000);
               try {
+                const generationConfig =
+                  tier === 'full'
+                    ? buildGeminiGenerationConfig(model, {
+                        temperature: 0.0,
+                        maxOutputTokens: 16384,
+                        responseMimeType: 'application/json',
+                        responseSchema: liveTextResponseSchema,
+                        thinkingLevel: 'low',
+                        mediaResolution: 'MEDIA_RESOLUTION_HIGH',
+                      })
+                    : tier === 'no-media-res'
+                    ? buildGeminiGenerationConfig(model, {
+                        maxOutputTokens: 16384,
+                        responseMimeType: 'application/json',
+                        responseSchema: liveTextResponseSchema,
+                        thinkingLevel: 'low',
+                      })
+                    : {
+                        maxOutputTokens: 16384,
+                        responseMimeType: 'application/json',
+                      };
                 return await fetch(url, {
                   method: 'POST',
                   headers: {
@@ -2359,14 +2382,7 @@ export const extractLiveTextBlocksWithGeminiFailover = async (
                         ],
                       },
                     ],
-                    generationConfig: buildGeminiGenerationConfig(model, {
-                      temperature: 0.0,
-                      maxOutputTokens: 16384,
-                      responseMimeType: 'application/json',
-                      responseSchema: liveTextResponseSchema,
-                      thinkingLevel: 'low',
-                      ...(useHighMediaRes ? { mediaResolution: 'MEDIA_RESOLUTION_HIGH' as const } : {}),
-                    }),
+                    generationConfig,
                   }),
                   signal: reqController.signal,
                 });
@@ -2375,21 +2391,34 @@ export const extractLiveTextBlocksWithGeminiFailover = async (
                 signal?.removeEventListener('abort', onOuterAbort);
               }
             };
-            let res = await sendVisionRequest(true);
-            // Defensive compatibility: if an older/custom endpoint rejects mediaResolution with 400, retry once without it
+            let res = await sendVisionRequest('full');
+            // Compatibility ladder: if an endpoint rejects mediaResolution or temperature:0 with HTTP 400, step down gracefully
             if (res.status === 400 && !signal?.aborted) {
-              res = await sendVisionRequest(false);
+              res = await sendVisionRequest('no-media-res');
+            }
+            if (res.status === 400 && !signal?.aborted) {
+              res = await sendVisionRequest('minimal');
+            }
+            // Brief single backoff retry for transient 429 burst before declaring quota exceeded
+            if (res.status === 429 && !signal?.aborted) {
+              await new Promise((r) => setTimeout(r, 850));
+              if (!signal?.aborted) {
+                res = await sendVisionRequest('no-media-res');
+              }
             }
             if (!res.ok) {
-              // Short-circuit invalid or rate-limited keys immediately instead of retrying more models with the same key
-              if (res.status === 401 || res.status === 403 || res.status === 429) {
+              if (res.status === 401 || res.status === 403) {
                 updateGeminiKey(keyObj.id, {
-                  status: res.status === 429 ? 'quota_exceeded' : 'invalid',
-                  statusMessage: res.status === 429 ? 'Hết hạn mức (429)' : `Lỗi xác thực (${res.status})`,
+                  status: 'invalid',
+                  statusMessage: `Lỗi xác thực (${res.status})`,
                   lastCheckedAt: new Date().toISOString(),
                 });
                 skipCurrentKey = true;
                 break;
+              }
+              if (res.status === 429) {
+                // Move to next model/key without permanently locking out the key on a transient RPM spike
+                continue;
               }
               continue;
             }

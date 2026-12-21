@@ -13,11 +13,85 @@ import { noteService } from '@/services/noteService';
 import toast from 'react-hot-toast';
 
 const COLLAPSE_STORAGE_KEY = 'fm_today_strip_collapsed';
+const PENDING_TODO_LINE_REGEX = /^(?:[-*•]\s*)?\[\s*\][ \t]*(.+)$/;
+const COMPLETED_TODO_LINE_REGEX = /^(?:[-*•]\s*)?\[x\]/i;
 
-interface PendingTodoItem {
+export interface PendingTodoItem {
   noteId: string;
   lineIndex: number;
   text: string;
+}
+
+interface TaskReminderLike {
+  lineIndex?: number;
+  taskText?: string;
+  reminderAt?: string;
+  reminderCompleted?: boolean;
+}
+
+interface ChecklistLikeNote<TReminder extends TaskReminderLike = TaskReminderLike> {
+  checklistContent?: string;
+  content?: string;
+  taskReminders?: TReminder[];
+}
+
+export function getNormalizedChecklistLines(note: Pick<ChecklistLikeNote, 'checklistContent' | 'content'>): string[] {
+  const rawSource =
+    note.checklistContent && note.checklistContent.trim().length > 0
+      ? note.checklistContent
+      : (note.content || '').replace(/<[^>]+>/g, '\n');
+  return rawSource.split(/\r?\n/);
+}
+
+/**
+ * Pure helper that toggles a pending checklist item to completed `[x]` reliably,
+ * handling HTML-fallback notes, CRLF line endings, shifted indices, and taskReminders sync.
+ */
+export function completeChecklistTodoInNote<TReminder extends TaskReminderLike = TaskReminderLike>(
+  note: ChecklistLikeNote<TReminder>,
+  item: Pick<PendingTodoItem, 'lineIndex' | 'text'>
+): { checklistContent: string; taskReminders?: TReminder[] } | null {
+  const lines = getNormalizedChecklistLines(note);
+  const normalizedTarget = item.text.trim();
+
+  let targetIdx = -1;
+  const directLine = lines[item.lineIndex];
+  if (directLine !== undefined) {
+    const directMatch = directLine.trim().match(PENDING_TODO_LINE_REGEX);
+    if (directMatch && directMatch[1].trim() === normalizedTarget) {
+      targetIdx = item.lineIndex;
+    }
+  }
+
+  // Fallback: locate the first matching pending line by exact text if indices shifted
+  if (targetIdx === -1) {
+    targetIdx = lines.findIndex((line) => {
+      const m = line.trim().match(PENDING_TODO_LINE_REGEX);
+      return Boolean(m && m[1].trim() === normalizedTarget);
+    });
+  }
+
+  // Secondary fallback: if directLine is still any unchecked checkbox line, complete it
+  if (targetIdx === -1 && directLine !== undefined && PENDING_TODO_LINE_REGEX.test(directLine.trim())) {
+    targetIdx = item.lineIndex;
+  }
+
+  if (targetIdx === -1) return null;
+
+  lines[targetIdx] = lines[targetIdx].replace(/\[\s*\]/, '[x]');
+
+  const updatedReminders = Array.isArray(note.taskReminders)
+    ? note.taskReminders.map((tr) =>
+        tr.lineIndex === targetIdx || (tr.taskText && tr.taskText.trim() === normalizedTarget)
+          ? { ...tr, reminderCompleted: true }
+          : tr
+      )
+    : note.taskReminders;
+
+  return {
+    checklistContent: lines.join('\n'),
+    ...(updatedReminders !== undefined ? { taskReminders: updatedReminders } : {}),
+  };
 }
 
 export const TodayFocusStrip: React.FC = React.memo(
@@ -64,11 +138,10 @@ export const TodayFocusStrip: React.FC = React.memo(
       for (const note of notes) {
         if (note.noteType === 'checklist') {
           if (!firstTodoNoteId) firstTodoNoteId = note.id;
-          const rawChecklist = (note.checklistContent || note.content || '').replace(/<[^>]+>/g, '\n');
-          const lines = rawChecklist.split('\n');
+          const lines = getNormalizedChecklistLines(note);
           lines.forEach((line, lineIndex) => {
             const trimmed = line.trim();
-            const pendingMatch = trimmed.match(/^(?:-\s*)?\[\s*\][ \t]*(.+)$/);
+            const pendingMatch = trimmed.match(PENDING_TODO_LINE_REGEX);
             if (pendingMatch) {
               pendingTasks += 1;
               if (topPending.length < 3) {
@@ -78,7 +151,7 @@ export const TodayFocusStrip: React.FC = React.memo(
                   text: pendingMatch[1].trim(),
                 });
               }
-            } else if (/^(?:-\s*)?\[x\]/i.test(trimmed)) {
+            } else if (COMPLETED_TODO_LINE_REGEX.test(trimmed)) {
               completedTasks += 1;
             }
           });
@@ -142,17 +215,36 @@ export const TodayFocusStrip: React.FC = React.memo(
       [quickTaskText, notes, updateNote, loadNotes, collapsed]
     );
 
+    const [completingKeys, setCompletingKeys] = useState<Record<string, boolean>>({});
+
     const handleCompleteInlineTodo = useCallback(
       async (item: PendingTodoItem) => {
+        const key = `${item.noteId}-${item.lineIndex}`;
+        if (completingKeys[key]) return;
         const target = notes.find((n) => n.id === item.noteId);
         if (!target) return;
-        const raw = target.checklistContent || target.content || '';
-        const lines = raw.split('\n');
-        if (!lines[item.lineIndex]) return;
-        lines[item.lineIndex] = lines[item.lineIndex].replace(/\[\s*\]/, '[x]');
-        await updateNote(target.id, { checklistContent: lines.join('\n') });
+
+        const nextUpdate = completeChecklistTodoInNote(target, item);
+        if (!nextUpdate) {
+          toast.error('Không tìm thấy dòng công việc để cập nhật.');
+          return;
+        }
+
+        setCompletingKeys((prev) => ({ ...prev, [key]: true }));
+        try {
+          await updateNote(target.id, nextUpdate);
+        } catch {
+          toast.error('Không thể đánh dấu hoàn thành lúc này.');
+        } finally {
+          setCompletingKeys((prev) => {
+            if (!prev[key]) return prev;
+            const copy = { ...prev };
+            delete copy[key];
+            return copy;
+          });
+        }
       },
-      [notes, updateNote]
+      [completingKeys, notes, updateNote]
     );
 
     const handleOpenTodos = useCallback(() => {

@@ -62,7 +62,7 @@ const IDB_NAME = 'fm_live_text_cache';
 const IDB_VERSION = 1;
 const IDB_STORE = 'entries';
 const IDB_LRU_LIMIT = 200;
-const CACHE_KEY_VERSION = 'v11';
+const CACHE_KEY_VERSION = 'v12';
 const MAX_IMAGE_EDGE = 2200;
 const FAST_SCAN_EDGE = 2200;
 const MIN_UPSCALE_TRIGGER_EDGE = 1200;
@@ -1162,16 +1162,13 @@ export interface SpatialTileSpec {
 }
 
 /**
- * Adaptive vertical band tiling for dense/high-resolution screenshots:
- * - Compact images (<1100w & <850h) use 1 full-frame tile (single call).
- * - Standard desktop/mobile screenshots (>=1100w or >=850h) split into 2 overlapping horizontal bands
- *   running in parallel (2x effective visual token density, half output length per call, 0ms added latency).
+ * Adaptive vertical band tiling for ultra-tall or ultra-high-res captures:
+ * - Standard single-screen desktop/mobile captures (<=2200w & <=1800h, aspect < 1.55) use 1 full-frame
+ *   MEDIA_RESOLUTION_HIGH call (avoids 429 RPM bursts, halves quota usage, eliminates seam clipping).
  * - Ultra-tall scrolling captures (aspect >= 1.55 & height >= 1400) split into 3 overlapping bands.
+ * - Ultra-large 4K/HiDPI captures (>2200w or >1800h) split into 2 overlapping horizontal bands.
  */
 export function computeSpatialTiles(width: number, height: number): SpatialTileSpec[] {
-  if (width < 1100 && height < 850) {
-    return [{ yStart: 0, yEnd: 1 }];
-  }
   if (height >= 1400 && height / Math.max(1, width) >= 1.55) {
     return [
       { yStart: 0, yEnd: 0.38 },
@@ -1179,10 +1176,13 @@ export function computeSpatialTiles(width: number, height: number): SpatialTileS
       { yStart: 0.62, yEnd: 1 },
     ];
   }
-  return [
-    { yStart: 0, yEnd: 0.54 },
-    { yStart: 0.46, yEnd: 1 },
-  ];
+  if (width > 2200 || height > 1800) {
+    return [
+      { yStart: 0, yEnd: 0.54 },
+      { yStart: 0.46, yEnd: 1 },
+    ];
+  }
+  return [{ yStart: 0, yEnd: 1 }];
 }
 
 /**
@@ -1607,24 +1607,14 @@ export function snapLineAndWordsToPixels(
 }
 
 function encodeCanvasForVision(canvas: HTMLCanvasElement): string {
-  // Prefer lossless PNG for crisp small-text UI tiles when compact, else high-quality WebP/JPEG
-  if (canvas.width * canvas.height <= 2_100_000) {
-    try {
-      const png = canvas.toDataURL('image/png');
-      if (png.startsWith('data:image/png') && png.length <= 1_450_000) {
-        return png;
-      }
-    } catch {
-      // Fall through to WebP/JPEG
-    }
-  }
+  // High-quality WebP keeps 1920x1080 screenshots ~5-8x smaller than PNG while preserving razor-sharp glyphs
   try {
-    const webp = canvas.toDataURL('image/webp', 0.96);
-    if (webp.startsWith('data:image/webp')) return webp;
+    const webp = canvas.toDataURL('image/webp', 0.94);
+    if (webp.startsWith('data:image/webp') && webp.length <= 1_600_000) return webp;
   } catch {
     // Fall through to JPEG
   }
-  return canvas.toDataURL('image/jpeg', 0.96);
+  return canvas.toDataURL('image/jpeg', 0.94);
 }
 
 async function loadImageForVisionAndPixels(
@@ -1829,17 +1819,28 @@ async function tryGeminiVisionBBoxPrimary(
     if (loaded.tiles.length === 1) {
       blocks = await extractLiveTextBlocksWithGeminiFailover(loaded.tiles[0].dataUrl, signal);
     } else {
-      // Parallel high-res spatial tiling: 2x–3x visual token density with zero added wall-clock latency
-      const tileOutputs = await Promise.all(
-        loaded.tiles.map(async ({ tile, dataUrl }) => {
-          const tileBlocks = await extractLiveTextBlocksWithGeminiFailover(dataUrl, signal);
-          return tileBlocks ? { tile, blocks: tileBlocks } : null;
-        })
-      );
-      const validTileOutputs = tileOutputs.filter(
-        (item): item is { tile: SpatialTileSpec; blocks: NonNullable<typeof blocks> } => item !== null
-      );
-      blocks = validTileOutputs.length > 0 ? mergeTiledGeminiBlocks(validTileOutputs) : null;
+      // Rate-safe sequential spatial tiling: prevents 429 RPM bursts on single-key tiers
+      type TileBlockList = NonNullable<Awaited<ReturnType<typeof extractLiveTextBlocksWithGeminiFailover>>>;
+      const validTileOutputs: Array<{ tile: SpatialTileSpec; blocks: TileBlockList }> = [];
+      for (const { tile, dataUrl } of loaded.tiles) {
+        if (signal?.aborted) return null;
+        const tileBlocks = await extractLiveTextBlocksWithGeminiFailover(dataUrl, signal);
+        if (tileBlocks) {
+          validTileOutputs.push({ tile, blocks: tileBlocks });
+        }
+      }
+      if (validTileOutputs.length === loaded.tiles.length) {
+        blocks = mergeTiledGeminiBlocks(validTileOutputs);
+      } else if (!signal?.aborted) {
+        // Never accept a half-scanned tiled image: fall back cleanly to a single full-frame scan
+        const fullFrameBlocks = await extractLiveTextBlocksWithGeminiFailover(imageUrl, signal);
+        blocks =
+          fullFrameBlocks && fullFrameBlocks.length > 0
+            ? fullFrameBlocks
+            : validTileOutputs.length > 0
+            ? mergeTiledGeminiBlocks(validTileOutputs)
+            : null;
+      }
     }
   } catch (err) {
     if (signal?.aborted || isAbortError(err)) throw err;

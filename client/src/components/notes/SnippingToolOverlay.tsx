@@ -1,16 +1,16 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
-import { createPortal } from 'react-dom';
-import { acquireBodyScrollLock } from '@/lib/scrollLock';
 import {
   SFCheckmark,
-  SFXmark,
   SFArrowCounterclockwise,
-  SFCamera,
+  SFViewfinder,
+  SFXmark,
+  SFCrop,
 } from 'sf-symbols-lib';
+import { cn } from '../../lib/utils';
 
 interface SnippingToolOverlayProps {
   snapshotDataUrl: string;
-  onCropComplete: (croppedDataUrl: string, name: string, size: number) => void;
+  onCropComplete: (croppedDataUrl: string, name?: string, size?: number) => void;
   onCancel: () => void;
 }
 
@@ -21,422 +21,560 @@ interface Rect {
   h: number;
 }
 
+interface ImageBounds {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+  width: number;
+  height: number;
+  naturalWidth: number;
+  naturalHeight: number;
+}
+
+type DragMode =
+  | 'draw'
+  | 'move'
+  | 'nw'
+  | 'n'
+  | 'ne'
+  | 'e'
+  | 'se'
+  | 's'
+  | 'sw'
+  | 'w';
+
+interface DragSession {
+  mode: DragMode;
+  pointerId: number;
+  startX: number;
+  startY: number;
+  originRect: Rect;
+}
+
+const MIN_SELECTION_PX = 12;
+
+const clamp = (val: number, min: number, max: number) =>
+  Math.min(max, Math.max(min, val));
+
 export const SnippingToolOverlay: React.FC<SnippingToolOverlayProps> = ({
   snapshotDataUrl,
   onCropComplete,
   onCancel,
 }) => {
-  const [isMouseDown, setIsMouseDown] = useState(false);
-  const [startPos, setStartPos] = useState<{ x: number; y: number } | null>(null);
-  const [selection, setSelection] = useState<Rect | null>(null);
-  const [isDraggingBox, setIsDraggingBox] = useState(false);
-  const [dragOffset, setDragOffset] = useState<{ x: number; y: number } | null>(null);
-  const [imageSize, setImageSize] = useState<{ naturalW: number; naturalH: number } | null>(null);
-
-  const imageRef = useRef<HTMLImageElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const imgRef = useRef<HTMLImageElement>(null);
+  const dragSessionRef = useRef<DragSession | null>(null);
 
-  // Read natural image dimensions once loaded
-  const handleImageLoad = () => {
-    if (!imageRef.current) return;
-    setImageSize({
-      naturalW: imageRef.current.naturalWidth || window.innerWidth,
-      naturalH: imageRef.current.naturalHeight || window.innerHeight,
-    });
-  };
+  const [bounds, setBounds] = useState<ImageBounds | null>(null);
+  const [selection, setSelection] = useState<Rect | null>(null);
+  const [isInteracting, setIsInteracting] = useState(false);
+  const [isClosing, setIsClosing] = useState(false);
+  const [isCapturing, setIsCapturing] = useState(false);
 
-  // Compute exact image layout inside window (contain fit)
-  const getImageBounds = useCallback(() => {
-    const winW = window.innerWidth;
-    const winH = window.innerHeight;
-    if (!imageSize || imageSize.naturalW <= 0 || imageSize.naturalH <= 0) {
-      return { left: 0, top: 0, width: winW, height: winH, scaleX: 1, scaleY: 1 };
+  const measureImageBounds = useCallback((): ImageBounds | null => {
+    const img = imgRef.current;
+    if (!img) return null;
+    const rect = img.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return null;
+    const next: ImageBounds = {
+      left: rect.left,
+      top: rect.top,
+      right: rect.right,
+      bottom: rect.bottom,
+      width: rect.width,
+      height: rect.height,
+      naturalWidth: img.naturalWidth || Math.round(rect.width),
+      naturalHeight: img.naturalHeight || Math.round(rect.height),
+    };
+    setBounds(next);
+    return next;
+  }, []);
+
+  useEffect(() => {
+    const img = imgRef.current;
+    const onResize = () => {
+      const prevBounds = bounds;
+      const nextBounds = measureImageBounds();
+      if (!prevBounds || !nextBounds) return;
+      // Preserve relative selection position cleanly across window resize
+      setSelection((prev) => {
+        if (!prev) return null;
+        const rx = (prev.x - prevBounds.left) / Math.max(1, prevBounds.width);
+        const ry = (prev.y - prevBounds.top) / Math.max(1, prevBounds.height);
+        const rw = prev.w / Math.max(1, prevBounds.width);
+        const rh = prev.h / Math.max(1, prevBounds.height);
+        return {
+          x: nextBounds.left + rx * nextBounds.width,
+          y: nextBounds.top + ry * nextBounds.height,
+          w: Math.max(MIN_SELECTION_PX, rw * nextBounds.width),
+          h: Math.max(MIN_SELECTION_PX, rh * nextBounds.height),
+        };
+      });
+    };
+
+    window.addEventListener('resize', onResize);
+    let observer: ResizeObserver | null = null;
+    if (img && typeof ResizeObserver !== 'undefined') {
+      observer = new ResizeObserver(() => measureImageBounds());
+      observer.observe(img);
     }
+    return () => {
+      window.removeEventListener('resize', onResize);
+      observer?.disconnect();
+    };
+  }, [bounds, measureImageBounds]);
 
-    const { naturalW, naturalH } = imageSize;
-    const imgRatio = naturalW / naturalH;
-    const winRatio = winW / winH;
+  const handleCloseAnimated = useCallback(
+    (afterClose?: () => void) => {
+      if (isClosing) return;
+      setIsClosing(true);
+      window.setTimeout(() => {
+        if (afterClose) afterClose();
+        else onCancel();
+      }, 160);
+    },
+    [isClosing, onCancel]
+  );
 
-    let width = winW;
-    let height = winH;
-    let left = 0;
-    let top = 0;
+  const confirmCrop = useCallback(
+    (overrideRect?: Rect) => {
+      if (isCapturing) return;
+      const img = imgRef.current;
+      const activeBounds = measureImageBounds() || bounds;
+      const targetRect = overrideRect || selection;
+      if (!img || !activeBounds || !targetRect) return;
+      if (targetRect.w < MIN_SELECTION_PX || targetRect.h < MIN_SELECTION_PX) return;
 
-    if (Math.abs(imgRatio - winRatio) < 0.005) {
-      width = winW;
-      height = winH;
-      left = 0;
-      top = 0;
-    } else if (winRatio > imgRatio) {
-      height = winH;
-      width = winH * imgRatio;
-      left = (winW - width) / 2;
-    } else {
-      width = winW;
-      height = winW / imgRatio;
-      top = (winH - height) / 2;
-    }
+      setIsCapturing(true);
+      try {
+        const scaleX = activeBounds.naturalWidth / Math.max(1, activeBounds.width);
+        const scaleY = activeBounds.naturalHeight / Math.max(1, activeBounds.height);
 
-    const scaleX = naturalW / width;
-    const scaleY = naturalH / height;
+        const clampedLeft = clamp(targetRect.x, activeBounds.left, activeBounds.right);
+        const clampedTop = clamp(targetRect.y, activeBounds.top, activeBounds.bottom);
+        const clampedRight = clamp(targetRect.x + targetRect.w, clampedLeft, activeBounds.right);
+        const clampedBottom = clamp(targetRect.y + targetRect.h, clampedTop, activeBounds.bottom);
 
-    return { left, top, width, height, scaleX, scaleY };
-  }, [imageSize]);
+        const cropX = Math.max(0, Math.round((clampedLeft - activeBounds.left) * scaleX));
+        const cropY = Math.max(0, Math.round((clampedTop - activeBounds.top) * scaleY));
+        const cropW = Math.min(
+          activeBounds.naturalWidth - cropX,
+          Math.max(1, Math.round((clampedRight - clampedLeft) * scaleX))
+        );
+        const cropH = Math.min(
+          activeBounds.naturalHeight - cropY,
+          Math.max(1, Math.round((clampedBottom - clampedTop) * scaleY))
+        );
 
-  // Crop image according to selection rectangle with subpixel-accurate coordinate scaling
-  const handleConfirmCrop = useCallback(() => {
-    if (!imageRef.current) return;
-    const img = imageRef.current;
-    const bounds = getImageBounds();
-    const naturalW = img.naturalWidth || window.innerWidth;
-    const naturalH = img.naturalHeight || window.innerHeight;
+        const canvas = document.createElement('canvas');
+        canvas.width = cropW;
+        canvas.height = cropH;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          setIsCapturing(false);
+          return;
+        }
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(img, cropX, cropY, cropW, cropH, 0, 0, cropW, cropH);
 
-    let cropX = 0;
-    let cropY = 0;
-    let cropW = naturalW;
-    let cropH = naturalH;
+        const now = new Date();
+        const pad2 = (n: number) => String(n).padStart(2, '0');
+        const fileName = `Screenshot_${pad2(now.getHours())}-${pad2(now.getMinutes())}-${pad2(now.getSeconds())}.png`;
+        const croppedDataUrl = canvas.toDataURL('image/png');
+        const approxSize = Math.max(1, Math.round(((croppedDataUrl.length - croppedDataUrl.indexOf(',') - 1) * 3) / 4));
+        handleCloseAnimated(() => onCropComplete(croppedDataUrl, fileName, approxSize));
+      } catch {
+        setIsCapturing(false);
+      }
+    },
+    [bounds, handleCloseAnimated, isCapturing, measureImageBounds, onCropComplete, selection]
+  );
 
-    if (selection && selection.w >= 15 && selection.h >= 15) {
-      // Map screen coordinates relative to image bounds
-      const relX = selection.x - bounds.left;
-      const relY = selection.y - bounds.top;
+  const handleCaptureFullScreen = useCallback(() => {
+    const activeBounds = measureImageBounds() || bounds;
+    if (!activeBounds) return;
+    const fullRect: Rect = {
+      x: activeBounds.left,
+      y: activeBounds.top,
+      w: activeBounds.width,
+      h: activeBounds.height,
+    };
+    setSelection(fullRect);
+    confirmCrop(fullRect);
+  }, [bounds, confirmCrop, measureImageBounds]);
 
-      cropX = Math.max(0, Math.round(relX * bounds.scaleX));
-      cropY = Math.max(0, Math.round(relY * bounds.scaleY));
-      cropW = Math.min(naturalW - cropX, Math.round(selection.w * bounds.scaleX));
-      cropH = Math.min(naturalH - cropY, Math.round(selection.h * bounds.scaleY));
-    }
-
-    if (cropW <= 0 || cropH <= 0) return;
-
-    const canvas = document.createElement('canvas');
-    canvas.width = cropW;
-    canvas.height = cropH;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(img, cropX, cropY, cropW, cropH, 0, 0, cropW, cropH);
-
-    const webpUrl = canvas.toDataURL('image/webp', 0.94);
-    const useWebp = webpUrl.startsWith('data:image/webp');
-    const croppedDataUrl = useWebp ? webpUrl : canvas.toDataURL('image/jpeg', 0.95);
-    canvas.width = 0;
-    canvas.height = 0;
-    const commaIdx = croppedDataUrl.indexOf(',');
-    const estimatedSize = Math.max(1, Math.round((croppedDataUrl.length - (commaIdx + 1)) * 0.75));
-
-    const now = new Date();
-    const timeStr = `${String(now.getHours()).padStart(2, '0')}-${String(now.getMinutes()).padStart(2, '0')}-${String(now.getSeconds()).padStart(2, '0')}`;
-    const name = `Snip_${timeStr}.${useWebp ? 'webp' : 'jpg'}`;
-
-    onCropComplete(croppedDataUrl, name, estimatedSize);
-  }, [selection, getImageBounds, onCropComplete]);
-
-  // Capture full screen directly
-  const handleFullFrame = useCallback(() => {
-    if (!imageRef.current) return;
-    const img = imageRef.current;
-    const naturalW = img.naturalWidth || window.innerWidth;
-    const naturalH = img.naturalHeight || window.innerHeight;
-
-    const canvas = document.createElement('canvas');
-    canvas.width = naturalW;
-    canvas.height = naturalH;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    ctx.drawImage(img, 0, 0);
-    const webpUrl = canvas.toDataURL('image/webp', 0.94);
-    const useWebp = webpUrl.startsWith('data:image/webp');
-    const dataUrl = useWebp ? webpUrl : canvas.toDataURL('image/jpeg', 0.95);
-    canvas.width = 0;
-    canvas.height = 0;
-    const commaIdx = dataUrl.indexOf(',');
-    const estimatedSize = Math.max(1, Math.round((dataUrl.length - (commaIdx + 1)) * 0.75));
-
-    const now = new Date();
-    const timeStr = `${String(now.getHours()).padStart(2, '0')}-${String(now.getMinutes()).padStart(2, '0')}-${String(now.getSeconds()).padStart(2, '0')}`;
-    onCropComplete(dataUrl, `Screenshot_Full_${timeStr}.${useWebp ? 'webp' : 'jpg'}`, estimatedSize);
-  }, [onCropComplete]);
-
-  // Keyboard navigation: Escape to cancel, Enter to confirm selection
+  // Keyboard shortcuts: Escape to cancel, Enter to confirm, Backspace/Delete to redraw
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
-        e.stopPropagation();
-        onCancel();
-      } else if (e.key === 'Enter') {
-        if (selection && selection.w >= 15 && selection.h >= 15) {
-          e.preventDefault();
-          e.stopPropagation();
-          handleConfirmCrop();
-        }
+        handleCloseAnimated();
+      } else if (e.key === 'Enter' && selection && selection.w >= MIN_SELECTION_PX && selection.h >= MIN_SELECTION_PX) {
+        e.preventDefault();
+        confirmCrop();
+      } else if ((e.key === 'Backspace' || e.key === 'Delete') && selection && !isInteracting) {
+        e.preventDefault();
+        setSelection(null);
       }
     };
-    window.addEventListener('keydown', handleKeyDown, true);
-    return () => window.removeEventListener('keydown', handleKeyDown, true);
-  }, [onCancel, selection, handleConfirmCrop]);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [confirmCrop, handleCloseAnimated, isInteracting, selection]);
 
-  const handleMouseDown = (e: React.MouseEvent) => {
-    // Only left click
-    if (e.button !== 0) return;
-    const x = e.clientX;
-    const y = e.clientY;
-    setIsMouseDown(true);
-    setStartPos({ x, y });
-    setSelection(null);
+  const startDragSession = (
+    e: React.PointerEvent,
+    mode: DragMode,
+    originRect: Rect
+  ) => {
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    const activeBounds = measureImageBounds() || bounds;
+    if (!activeBounds) return;
+
+    e.preventDefault();
+    e.stopPropagation();
+
+    const startX = clamp(e.clientX, activeBounds.left, activeBounds.right);
+    const startY = clamp(e.clientY, activeBounds.top, activeBounds.bottom);
+
+    dragSessionRef.current = {
+      mode,
+      pointerId: e.pointerId,
+      startX,
+      startY,
+      originRect,
+    };
+    setIsInteracting(true);
+
+    try {
+      containerRef.current?.setPointerCapture(e.pointerId);
+    } catch {
+      // Ignore synthetic pointer capture failures
+    }
   };
 
-  const handleMouseMove = (e: React.MouseEvent) => {
-    // If dragging to reposition existing selection box
-    if (isDraggingBox && selection && dragOffset) {
-      const newX = Math.max(0, Math.min(window.innerWidth - selection.w, e.clientX - dragOffset.x));
-      const newY = Math.max(0, Math.min(window.innerHeight - selection.h, e.clientY - dragOffset.y));
-      setSelection({
-        ...selection,
-        x: newX,
-        y: newY,
-      });
+  const handleBackdropPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    const activeBounds = measureImageBounds() || bounds;
+    if (!activeBounds) return;
+
+    const cx = clamp(e.clientX, activeBounds.left, activeBounds.right);
+    const cy = clamp(e.clientY, activeBounds.top, activeBounds.bottom);
+    const initialRect: Rect = { x: cx, y: cy, w: 0, h: 0 };
+    setSelection(initialRect);
+    startDragSession(e, 'draw', initialRect);
+  };
+
+  const handleContainerPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const session = dragSessionRef.current;
+    if (!session || session.pointerId !== e.pointerId) return;
+    const activeBounds = bounds || measureImageBounds();
+    if (!activeBounds) return;
+
+    const cx = clamp(e.clientX, activeBounds.left, activeBounds.right);
+    const cy = clamp(e.clientY, activeBounds.top, activeBounds.bottom);
+    const dx = cx - session.startX;
+    const dy = cy - session.startY;
+    const orig = session.originRect;
+
+    if (session.mode === 'draw') {
+      const x = Math.min(session.startX, cx);
+      const y = Math.min(session.startY, cy);
+      const w = Math.abs(cx - session.startX);
+      const h = Math.abs(cy - session.startY);
+      setSelection({ x, y, w, h });
       return;
     }
 
-    // Dragging to create new selection
-    if (!isMouseDown || !startPos) return;
-    const x = e.clientX;
-    const y = e.clientY;
+    if (session.mode === 'move') {
+      const nextX = clamp(orig.x + dx, activeBounds.left, activeBounds.right - orig.w);
+      const nextY = clamp(orig.y + dy, activeBounds.top, activeBounds.bottom - orig.h);
+      setSelection({ x: nextX, y: nextY, w: orig.w, h: orig.h });
+      return;
+    }
 
-    const rectX = Math.min(startPos.x, x);
-    const rectY = Math.min(startPos.y, y);
-    const rectW = Math.abs(x - startPos.x);
-    const rectH = Math.abs(y - startPos.y);
+    // 8-direction resize strictly clamped within imageBounds
+    let left = orig.x;
+    let top = orig.y;
+    let right = orig.x + orig.w;
+    let bottom = orig.y + orig.h;
+
+    if (session.mode.includes('w')) {
+      left = clamp(orig.x + dx, activeBounds.left, right - MIN_SELECTION_PX);
+    }
+    if (session.mode.includes('e')) {
+      right = clamp(orig.x + orig.w + dx, left + MIN_SELECTION_PX, activeBounds.right);
+    }
+    if (session.mode.includes('n')) {
+      top = clamp(orig.y + dy, activeBounds.top, bottom - MIN_SELECTION_PX);
+    }
+    if (session.mode.includes('s')) {
+      bottom = clamp(orig.y + orig.h + dy, top + MIN_SELECTION_PX, activeBounds.bottom);
+    }
 
     setSelection({
-      x: rectX,
-      y: rectY,
-      w: rectW,
-      h: rectH,
+      x: left,
+      y: top,
+      w: Math.max(MIN_SELECTION_PX, right - left),
+      h: Math.max(MIN_SELECTION_PX, bottom - top),
     });
   };
 
-  const handleMouseUp = () => {
-    setIsMouseDown(false);
-    setIsDraggingBox(false);
-    setDragOffset(null);
-    setStartPos(null);
-    // If selection is too tiny (< 15px), reset
-    if (selection && (selection.w < 15 || selection.h < 15)) {
-      setSelection(null);
+  const finishDragSession = (e: React.PointerEvent<HTMLDivElement>) => {
+    const session = dragSessionRef.current;
+    if (!session || session.pointerId !== e.pointerId) return;
+
+    dragSessionRef.current = null;
+    setIsInteracting(false);
+
+    try {
+      if (containerRef.current?.hasPointerCapture(e.pointerId)) {
+        containerRef.current.releasePointerCapture(e.pointerId);
+      }
+    } catch {
+      // Ignore
     }
-  };
 
-  // Start dragging the existing selection box
-  const handleBoxMouseDown = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    if (e.button !== 0 || !selection) return;
-    setIsDraggingBox(true);
-    setDragOffset({
-      x: e.clientX - selection.x,
-      y: e.clientY - selection.y,
+    setSelection((prev) => {
+      if (!prev || prev.w < MIN_SELECTION_PX || prev.h < MIN_SELECTION_PX) {
+        return null;
+      }
+      return prev;
     });
   };
 
-  const imageBounds = getImageBounds();
+  const hasValidSelection = Boolean(
+    selection && selection.w >= MIN_SELECTION_PX && selection.h >= MIN_SELECTION_PX
+  );
 
-  // Determine whether action pill flips above selection box to stay in viewport
-  const spaceBelow = selection ? window.innerHeight - (selection.y + selection.h) : 100;
-  const flipActionUp = spaceBelow < 55;
+  // True natural cropped pixel dimensions
+  const naturalDims =
+    hasValidSelection && selection && bounds
+      ? {
+          w: Math.max(1, Math.round((selection.w / Math.max(1, bounds.width)) * bounds.naturalWidth)),
+          h: Math.max(1, Math.round((selection.h / Math.max(1, bounds.height)) * bounds.naturalHeight)),
+        }
+      : null;
 
-  useEffect(() => acquireBodyScrollLock(), []);
+  // Stop pointerdown propagation on all floating controls so clicking HUD buttons never triggers backdrop draw
+  const stopControlPointerDown = (e: React.PointerEvent) => {
+    e.stopPropagation();
+  };
 
-  return createPortal(
+  const renderCornerHandle = (
+    mode: 'nw' | 'ne' | 'sw' | 'se',
+    posClass: string,
+    cursorClass: string
+  ) => (
+    <div
+      key={mode}
+      role="presentation"
+      onPointerDown={(e) => selection && startDragSession(e, mode, selection)}
+      className={cn(
+        'absolute w-6 h-6 flex items-center justify-center z-30 touch-none group/handle',
+        posClass,
+        cursorClass
+      )}
+    >
+      <span className="w-3 h-3 rounded-full bg-white border-[2px] border-[#0A84FF] shadow-[0_2px_6px_rgba(0,0,0,0.45)] transition-transform duration-150 ease-spring group-hover/handle:scale-125 group-active/handle:scale-110" />
+    </div>
+  );
+
+  const renderEdgeHandle = (
+    mode: 'n' | 's' | 'w' | 'e',
+    posClass: string,
+    barClass: string,
+    cursorClass: string
+  ) => (
+    <div
+      key={mode}
+      role="presentation"
+      onPointerDown={(e) => selection && startDragSession(e, mode, selection)}
+      className={cn(
+        'absolute flex items-center justify-center z-20 touch-none group/edge',
+        posClass,
+        cursorClass
+      )}
+    >
+      <span
+        className={cn(
+          'rounded-full bg-white/90 shadow-[0_1px_4px_rgba(0,0,0,0.45)] transition-transform duration-150 ease-spring group-hover/edge:scale-115 group-hover/edge:bg-white',
+          barClass
+        )}
+      />
+    </div>
+  );
+
+  // Place pixel badge cleanly above selection, or tucked inside top-left if near top edge
+  const badgeInsideTop = selection ? selection.y < 44 : false;
+
+  return (
     <div
       ref={containerRef}
       role="dialog"
       aria-modal="true"
-      aria-label="Công cụ chụp cắt màn hình"
-      onPointerDown={handleMouseDown}
-      onPointerMove={handleMouseMove}
-      onPointerUp={handleMouseUp}
-      className="fixed inset-0 z-snipping cursor-crosshair select-none touch-none overflow-hidden bg-black/90 apple-backdrop-enter"
-      style={{ userSelect: 'none' }}
+      aria-label="Chụp & cắt vùng ảnh màn hình"
+      onPointerDown={handleBackdropPointerDown}
+      onPointerMove={handleContainerPointerMove}
+      onPointerUp={finishDragSession}
+      onPointerCancel={finishDragSession}
+      className={cn(
+        'fixed inset-0 z-[99999] bg-[#0a0a0c] select-none overflow-hidden flex items-center justify-center touch-none',
+        isInteracting ? 'cursor-crosshair' : 'cursor-crosshair',
+        isClosing ? 'liquid-backdrop-exit' : 'liquid-backdrop-enter'
+      )}
     >
-      {/* Background Frozen Snapshot Image */}
+      {/* Fullscreen Screenshot Stage */}
       <img
-        ref={imageRef}
+        ref={imgRef}
         src={snapshotDataUrl}
-        alt="Screen Snapshot"
-        onLoad={handleImageLoad}
-        style={{
-          position: 'absolute',
-          left: `${imageBounds.left}px`,
-          top: `${imageBounds.top}px`,
-          width: `${imageBounds.width}px`,
-          height: `${imageBounds.height}px`,
-        }}
-        className="select-none pointer-events-none"
+        alt="Ảnh chụp màn hình để cắt"
+        draggable={false}
+        onLoad={measureImageBounds}
+        className="max-w-full max-h-full object-contain pointer-events-none select-none"
       />
 
-      {/* Dimmed Overlay with Cutout Hole via SVG Mask (Zero flickering, 100% crisp) */}
-      <svg
-        className="absolute inset-0 w-full h-full pointer-events-none z-10"
-        width="100%"
-        height="100%"
-      >
-        <defs>
-          <mask id="snipping-cutout-mask" maskUnits="userSpaceOnUse">
-            {/* White background: dimmed mask is visible */}
-            <rect width="100%" height="100%" fill="white" />
-            {/* Black rectangle: cutout hole where screen snapshot shines through 100% */}
-            {selection && selection.w > 0 && selection.h > 0 && (
-              <rect
-                x={selection.x}
-                y={selection.y}
-                width={selection.w}
-                height={selection.h}
-                fill="black"
-              />
-            )}
-          </mask>
-        </defs>
-        <rect
-          width="100%"
-          height="100%"
-          fill="rgba(0, 0, 0, 0.48)"
-          mask="url(#snipping-cutout-mask)"
-        />
-      </svg>
+      {/* Dimmed Scrim when no selection yet */}
+      {!selection && (
+        <div className="absolute inset-0 bg-black/48 pointer-events-none transition-opacity duration-200 ease-spring" />
+      )}
 
-      {/* ───────── Top Floating Instruction Pill ───────── */}
-      <div
-        onMouseDown={(e) => e.stopPropagation()}
-        onClick={(e) => e.stopPropagation()}
-        className="absolute top-5 inset-x-0 mx-auto w-fit flex items-center gap-3 px-4.5 py-2 rounded-full bg-black/80 dark:bg-[#1c1c1e] border border-white/20 text-white shadow-2xl text-[12.5px] font-medium z-50 animate-in slide-in-from-top-4 duration-200"
-      >
-        <div className="w-2.5 h-2.5 rounded-full bg-[#0071e3] animate-pulse" />
-        <span>Kéo chuột để vẽ khung cắt ảnh (hoặc Enter để lưu)</span>
-        <span className="text-white/30">|</span>
-        <button
-          type="button"
-          onMouseDown={(e) => e.stopPropagation()}
-          onClick={(e) => {
-            e.stopPropagation();
-            handleFullFrame();
-          }}
-          className="text-[#2997ff] hover:text-white transition-colors cursor-pointer font-semibold flex items-center gap-1.5"
-          title="Lấy toàn bộ màn hình"
-        >
-          <SFCamera size={14} />
-          <span>Toàn màn hình</span>
-        </button>
-        <span className="text-white/30">|</span>
-        <button
-          type="button"
-          onMouseDown={(e) => e.stopPropagation()}
-          onClick={(e) => {
-            e.stopPropagation();
-            onCancel();
-          }}
-          className="text-white/70 hover:text-rose-400 transition-colors cursor-pointer flex items-center gap-1.5"
-          title="Hủy thao tác chụp (Esc)"
-        >
-          <SFXmark size={14} />
-          <span>Hủy (Esc)</span>
-        </button>
-      </div>
-
-      {/* ───────── Active Selection Box & Handles ───────── */}
-      {selection && selection.w > 0 && selection.h > 0 && (
+      {/* Selection Spotlight Frame + 8 Interactive Resize Handles */}
+      {selection && (
         <div
-          onMouseDown={handleBoxMouseDown}
+          onPointerDown={(e) => startDragSession(e, 'move', selection)}
           onDoubleClick={(e) => {
             e.stopPropagation();
-            handleConfirmCrop();
+            if (hasValidSelection) confirmCrop();
           }}
-          className="absolute border-2 border-[#0071e3] shadow-[0_0_16px_rgba(0,113,227,0.5)] z-20 cursor-move"
           style={{
-            left: `${selection.x}px`,
-            top: `${selection.y}px`,
-            width: `${selection.w}px`,
-            height: `${selection.h}px`,
+            left: selection.x,
+            top: selection.y,
+            width: selection.w,
+            height: selection.h,
+            boxShadow: '0 0 0 9999px rgba(0, 0, 0, 0.56)',
           }}
-          title="Kéo để di chuyển vùng cắt, nhấp đúp để lưu ngay"
+          className="absolute z-20 cursor-move touch-none"
         >
-          {/* Corner Grab Marks */}
-          <div className="absolute -top-1.5 -left-1.5 w-3 h-3 bg-white border-2 border-[#0071e3] rounded-full shadow-xs pointer-events-none" />
-          <div className="absolute -top-1.5 -right-1.5 w-3 h-3 bg-white border-2 border-[#0071e3] rounded-full shadow-xs pointer-events-none" />
-          <div className="absolute -bottom-1.5 -left-1.5 w-3 h-3 bg-white border-2 border-[#0071e3] rounded-full shadow-xs pointer-events-none" />
-          <div className="absolute -bottom-1.5 -right-1.5 w-3 h-3 bg-white border-2 border-[#0071e3] rounded-full shadow-xs pointer-events-none" />
+          {/* Crisp Apple Selection Border */}
+          <div className="absolute inset-0 border-[1.5px] border-[#0A84FF] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.65)] pointer-events-none" />
 
-          {/* Dimension Label */}
-          <div className="absolute -top-7 left-0 px-2 py-0.5 rounded text-[10.5px] font-mono bg-black/85 text-white shadow-xs pointer-events-none border border-white/15">
-            {Math.round(selection.w)} × {Math.round(selection.h)} px
+          {/* Subtle Rule-of-Thirds Grid (fades in smoothly while dragging/resizing like macOS/iOS Photos) */}
+          <div
+            className={cn(
+              'absolute inset-0 pointer-events-none transition-opacity duration-200 ease-spring',
+              isInteracting ? 'opacity-100' : 'opacity-0'
+            )}
+          >
+            <div className="absolute inset-y-0 left-1/3 w-px bg-white/35" />
+            <div className="absolute inset-y-0 left-2/3 w-px bg-white/35" />
+            <div className="absolute inset-x-0 top-1/3 h-px bg-white/35" />
+            <div className="absolute inset-x-0 top-2/3 h-px bg-white/35" />
           </div>
 
-          {/* Floating Actions Strip (Responsive, Never Cut Off, 100% Clickable) */}
-          {!isMouseDown && !isDraggingBox && selection.w >= 20 && selection.h >= 20 && (
+          {/* True Natural Pixel Dimension Pill */}
+          {naturalDims && (
             <div
-              onMouseDown={(e) => e.stopPropagation()}
-              onClick={(e) => e.stopPropagation()}
-              style={{
-                position: 'absolute',
-                ...(flipActionUp
-                  ? selection.y >= 50
-                    ? { top: '-48px', right: '0px' }
-                    : { bottom: '8px', right: '8px' }
-                  : { bottom: '-52px', right: '0px' }),
-              }}
-              className="flex items-center gap-1.5 p-1.5 rounded-full bg-black/85 dark:bg-[#1c1c1e] border border-white/20 shadow-2xl z-50 pointer-events-auto animate-in zoom-in-95 duration-150"
+              onPointerDown={stopControlPointerDown}
+              className={cn(
+                'absolute left-0 px-2 py-0.5 rounded-[7px] bg-[#1c1c1e]/92 border border-white/14 text-white text-[11px] font-medium tabular-nums tracking-tight whitespace-nowrap pointer-events-none shadow-[0_4px_14px_rgba(0,0,0,0.4)] transition-transform duration-150 ease-spring',
+                badgeInsideTop ? 'top-2 left-2' : '-top-7 left-0'
+              )}
             >
-              {/* Confirm / Done Button */}
-              <button
-                type="button"
-                onMouseDown={(e) => e.stopPropagation()}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleConfirmCrop();
-                }}
-                className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#0071e3] hover:bg-[#0077ed] text-white text-[12px] font-semibold transition-[transform,opacity,background-color,border-color,color] cursor-pointer shadow-md shadow-[#0071e3]/40 active:scale-95"
-                title="Lưu vùng đã chọn vào ghi chú (Enter)"
-              >
-                <SFCheckmark size={14} className="stroke-[3]" />
-                <span>Xác nhận</span>
-              </button>
-
-              {/* Redo Button */}
-              <button
-                type="button"
-                onMouseDown={(e) => e.stopPropagation()}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setSelection(null);
-                }}
-                className="w-8 h-8 rounded-full hover:bg-white/15 text-white/80 hover:text-white flex items-center justify-center transition-colors cursor-pointer active:scale-95"
-                title="Vẽ lại khung khác"
-              >
-                <SFArrowCounterclockwise size={14} />
-              </button>
-
-              {/* Cancel Button */}
-              <button
-                type="button"
-                onMouseDown={(e) => e.stopPropagation()}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onCancel();
-                }}
-                className="w-8 h-8 rounded-full hover:bg-rose-500/25 text-rose-400 hover:text-rose-300 flex items-center justify-center transition-colors cursor-pointer active:scale-95"
-                title="Hủy bỏ (Esc)"
-              >
-                <SFXmark size={15} />
-              </button>
+              {naturalDims.w} × {naturalDims.h} px
             </div>
+          )}
+
+          {/* 4 Interactive Corner Resize Handles */}
+          {hasValidSelection && (
+            <>
+              {renderCornerHandle('nw', '-top-3 -left-3', 'cursor-nwse-resize')}
+              {renderCornerHandle('ne', '-top-3 -right-3', 'cursor-nesw-resize')}
+              {renderCornerHandle('sw', '-bottom-3 -left-3', 'cursor-nesw-resize')}
+              {renderCornerHandle('se', '-bottom-3 -right-3', 'cursor-nwse-resize')}
+
+              {/* 4 Interactive Edge Resize Handles */}
+              {selection.w >= 56 &&
+                renderEdgeHandle('n', '-top-2 left-5 right-5 h-4', 'w-7 h-1', 'cursor-ns-resize')}
+              {selection.w >= 56 &&
+                renderEdgeHandle('s', '-bottom-2 left-5 right-5 h-4', 'w-7 h-1', 'cursor-ns-resize')}
+              {selection.h >= 56 &&
+                renderEdgeHandle('w', '-left-2 top-5 bottom-5 w-4', 'h-7 w-1', 'cursor-ew-resize')}
+              {selection.h >= 56 &&
+                renderEdgeHandle('e', '-right-2 top-5 bottom-5 w-4', 'h-7 w-1', 'cursor-ew-resize')}
+            </>
           )}
         </div>
       )}
-    </div>,
-    document.body
+
+      {/* Apple macOS-Style Floating Bottom Control HUD (Zero Collision with Top-Edge Selections) */}
+      <div
+        onPointerDown={stopControlPointerDown}
+        onClick={(e) => e.stopPropagation()}
+        className={cn(
+          'fixed bottom-6 left-1/2 -translate-x-1/2 z-[100001] flex items-center gap-1.5 p-1.5 rounded-full bg-[#1c1c1e]/95 border border-white/14 shadow-[0_20px_50px_rgba(0,0,0,0.6),inset_0_0.5px_0_rgba(255,255,255,0.14)] text-white',
+          isClosing ? 'apple-modal-exit' : 'apple-modal-enter'
+        )}
+      >
+        {!hasValidSelection ? (
+          <div className="flex items-center gap-1.5 pl-2.5 pr-1">
+            <SFCrop size={13.5} className="text-[#0A84FF] shrink-0" />
+            <span className="text-[12.5px] font-medium text-white/90 whitespace-nowrap">
+              Kéo chọn vùng ảnh
+            </span>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onPointerDown={stopControlPointerDown}
+            onClick={() => confirmCrop()}
+            disabled={isCapturing}
+            className="h-8 px-3.5 rounded-full fm-primary-pill-surface text-[12.5px] font-semibold flex items-center gap-1.5 active:scale-95 transition-[transform,opacity] duration-150 ease-spring cursor-pointer disabled:opacity-60"
+            title="Xác nhận cắt vùng đã chọn (Enter)"
+          >
+            <SFCheckmark size={12.5} />
+            <span>Cắt ảnh</span>
+          </button>
+        )}
+
+        <span className="w-px h-4 bg-white/14 mx-0.5 shrink-0" />
+
+        {hasValidSelection && (
+          <button
+            type="button"
+            onPointerDown={stopControlPointerDown}
+            onClick={() => setSelection(null)}
+            className="h-8 px-2.5 rounded-full text-[12px] font-medium text-white/80 hover:text-white hover:bg-white/10 active:scale-95 transition-[transform,background-color,color] duration-150 ease-spring flex items-center gap-1.5 cursor-pointer"
+            title="Vẽ lại vùng chọn"
+          >
+            <SFArrowCounterclockwise size={12.5} />
+            <span className="hidden sm:inline">Vẽ lại</span>
+          </button>
+        )}
+
+        <button
+          type="button"
+          onPointerDown={stopControlPointerDown}
+          onClick={handleCaptureFullScreen}
+          disabled={isCapturing}
+          className="h-8 px-2.5 rounded-full text-[12px] font-medium text-[#64D2FF] hover:text-white hover:bg-[#0A84FF]/22 active:scale-95 transition-[transform,background-color,color] duration-150 ease-spring flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+          title="Chụp toàn bộ ảnh"
+        >
+          <SFViewfinder size={13} />
+          <span className="hidden sm:inline">Toàn ảnh</span>
+        </button>
+
+        <button
+          type="button"
+          onPointerDown={stopControlPointerDown}
+          onClick={() => handleCloseAnimated()}
+          className="w-8 h-8 rounded-full flex items-center justify-center text-white/75 hover:text-white hover:bg-white/12 active:scale-90 transition-[transform,background-color,color] duration-150 ease-spring cursor-pointer"
+          title="Hủy (Esc)"
+          aria-label="Hủy chụp vùng ảnh"
+        >
+          <SFXmark size={12.5} />
+        </button>
+      </div>
+    </div>
   );
 };

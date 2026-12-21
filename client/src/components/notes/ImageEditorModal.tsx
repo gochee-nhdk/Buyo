@@ -247,6 +247,14 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
   };
 
   // Apple Liquid Glass popover spring enter/exit lifecycle
+  const [isFontSizeOpen, setIsFontSizeOpen] = useState<boolean>(false);
+  const [fontSizeDraft, setFontSizeDraft] = useState<string>(() => String(selectedFontSize));
+  const fontSizePopoverRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    setFontSizeDraft(String(selectedFontSize));
+  }, [selectedFontSize]);
+
   const inlineColorPresence = useAnimatedPresence(
     isInlineColorOpen && Boolean(activeInlineText),
     motionTokens.duration.exit
@@ -255,6 +263,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
   const colorPickerPresence = useAnimatedPresence(isColorPickerOpen, motionTokens.duration.exit);
   const fontDropdownPresence = useAnimatedPresence(isFontDropdownOpen, motionTokens.duration.exit);
   const textEffectsPresence = useAnimatedPresence(isTextEffectsOpen, motionTokens.duration.exit);
+  const fontSizePresence = useAnimatedPresence(isFontSizeOpen, motionTokens.duration.exit);
 
   // Loaded Image state
   const [imgLoaded, setImgLoaded] = useState<boolean>(false);
@@ -412,6 +421,9 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
       }
       if (textEffectsRef.current && !textEffectsRef.current.contains(target)) {
         setIsTextEffectsOpen(false);
+      }
+      if (fontSizePopoverRef.current && !fontSizePopoverRef.current.contains(target)) {
+        setIsFontSizeOpen(false);
       }
       if (shapeMenuRef.current && !shapeMenuRef.current.contains(target)) {
         setIsShapeMenuOpen(false);
@@ -1243,7 +1255,8 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
   };
 
   const handleFontSizeChange = (nextSize: number) => {
-    const clamped = Math.min(80, Math.max(10, Math.round(nextSize)));
+    if (!Number.isFinite(nextSize)) return;
+    const clamped = Math.max(6, Math.round(nextSize));
     const handledPartial = applyInlineRangeOrWholeStyle({ fontSize: clamped }, () => {
       setSelectedFontSize(clamped);
       if (selectedAnnotationId) {
@@ -1411,7 +1424,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
           MIN_TEXT_BOX_WIDTH,
           Math.min(logicalW - startCanvasX, Math.round(startWidth + dxCanvas))
         );
-        const nextFont = Math.min(80, Math.max(10, Math.round(startFontSize + dyCanvas * 0.22)));
+        const nextFont = Math.max(6, Math.round(startFontSize + dyCanvas * 0.22));
         finalWidth = nextW;
         finalFontSize = nextFont;
         if (inlineFrameRef.current) {
@@ -1616,7 +1629,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
           MIN_TEXT_BOX_WIDTH,
           Math.min(logicalW - orig.x, Math.round((orig.width || MIN_TEXT_BOX_WIDTH) + dx))
         );
-        const nextFont = Math.min(80, Math.max(10, Math.round(orig.fontSize + dy * 0.2)));
+        const nextFont = Math.max(6, Math.round(orig.fontSize + dy * 0.2));
         return { ...orig, width: nextW, fontSize: nextFont };
       }
 
@@ -2395,7 +2408,30 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
 
   // Dynamic slider track fill percentages for Apple-style compact sliders
   const strokeSliderPct = Math.round(((selectedStrokeWidth - 1) / (40 - 1)) * 100);
-  const fontSliderPct = Math.round(((selectedFontSize - 10) / (80 - 10)) * 100);
+  const FONT_SLIDER_MIN = 8;
+  const FONT_SLIDER_MAX = 240;
+  const FONT_SIZE_PRESETS = [12, 16, 24, 32, 48, 64, 96, 128, 200, 300] as const;
+  const fontSliderPct = Math.min(
+    100,
+    Math.max(0, Math.round(((selectedFontSize - FONT_SLIDER_MIN) / (FONT_SLIDER_MAX - FONT_SLIDER_MIN)) * 100))
+  );
+  const getFontStep = (current: number, shiftKey?: boolean) => {
+    if (shiftKey) return 10;
+    if (current < 48) return 2;
+    if (current < 120) return 4;
+    if (current < 240) return 8;
+    return 16;
+  };
+  const commitFontSizeDraft = () => {
+    const parsed = parseInt(fontSizeDraft.replace(/[^0-9]/g, ''), 10);
+    if (Number.isFinite(parsed) && parsed > 0) {
+      const applied = Math.max(6, parsed);
+      handleFontSizeChange(applied);
+      setFontSizeDraft(String(applied));
+    } else {
+      setFontSizeDraft(String(selectedFontSize));
+    }
+  };
   const APPLE_SLIDER_CLASS =
     'appearance-none h-1 rounded-full cursor-pointer outline-none touch-manipulation [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-3.5 [&::-webkit-slider-thumb]:h-3.5 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-white [&::-webkit-slider-thumb]:shadow-[0_1px_4px_rgba(0,0,0,0.45)] [&::-webkit-slider-thumb]:transition-transform [&::-webkit-slider-thumb]:duration-150 [&::-webkit-slider-thumb]:ease-spring hover:[&::-webkit-slider-thumb]:scale-115 active:[&::-webkit-slider-thumb]:scale-95 [&::-moz-range-thumb]:w-3.5 [&::-moz-range-thumb]:h-3.5 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:bg-white [&::-moz-range-thumb]:shadow-[0_1px_4px_rgba(0,0,0,0.45)]';
 
@@ -3943,24 +3979,170 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                     )}
                   </div>
 
-                  {/* Clean Compact Font Size Slider Pill (h-8, 10px–80px) */}
-                  <div className="h-8 px-2.5 rounded-full bg-white/[0.08] flex items-center gap-2">
-                    <input
-                      type="range"
-                      aria-label="Kích thước cỡ chữ"
-                      min={10}
-                      max={80}
-                      value={selectedFontSize}
-                      onChange={(e) => handleFontSizeChange(Number(e.target.value))}
-                      style={{
-                        background: `linear-gradient(to right, #007AFF 0%, #007AFF ${fontSliderPct}%, rgba(255,255,255,0.22) ${fontSliderPct}%, rgba(255,255,255,0.22) 100%)`,
-                      }}
-                      className={cn("w-16 sm:w-20", APPLE_SLIDER_CLASS)}
-                      title={`Kích thước cỡ chữ: ${selectedFontSize}px (hỗ trợ bôi đen từng từ)`}
-                    />
-                    <span className="text-[11.5px] font-sans font-medium text-white/85 min-w-[30px] text-right tabular-nums select-none">
-                      {selectedFontSize}px
-                    </span>
+                  {/* Apple Unlimited Font Size Pill (Inline Editable + Steppers + Spring Preset/Slider Popover) */}
+                  <div className="relative" ref={fontSizePopoverRef}>
+                    <div
+                      className={cn(
+                        "h-8 px-1 rounded-full border flex items-center gap-0.5 transition-[background-color,border-color] duration-180 ease-spring",
+                        isFontSizeOpen
+                          ? "bg-white/[0.14] border-[#0A84FF]/60"
+                          : "bg-white/[0.08] border-white/[0.08] hover:bg-white/[0.12]"
+                      )}
+                    >
+                      <button
+                        type="button"
+                        onClick={(e) =>
+                          handleFontSizeChange(selectedFontSize - getFontStep(selectedFontSize, e.shiftKey))
+                        }
+                        aria-label="Giảm cỡ chữ"
+                        title="Giảm cỡ chữ (giữ Shift để giảm 10px)"
+                        className="w-6 h-6 rounded-full flex items-center justify-center text-white/80 hover:text-white hover:bg-white/12 active:scale-90 transition-[transform,background-color,color] duration-150 ease-spring cursor-pointer select-none text-[14px] leading-none font-medium"
+                      >
+                        −
+                      </button>
+
+                      <div className="flex items-center px-1">
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          aria-label="Nhập kích thước cỡ chữ không giới hạn"
+                          value={fontSizeDraft}
+                          onChange={(e) => {
+                            const digitsOnly = e.target.value.replace(/[^0-9]/g, '');
+                            setFontSizeDraft(digitsOnly);
+                            const num = parseInt(digitsOnly, 10);
+                            if (Number.isFinite(num) && num >= 6) {
+                              handleFontSizeChange(num);
+                            }
+                          }}
+                          onFocus={(e) => e.currentTarget.select()}
+                          onBlur={commitFontSizeDraft}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              commitFontSizeDraft();
+                              e.currentTarget.blur();
+                            } else if (e.key === 'Escape') {
+                              e.preventDefault();
+                              setFontSizeDraft(String(selectedFontSize));
+                              setIsFontSizeOpen(false);
+                              e.currentTarget.blur();
+                            } else if (e.key === 'ArrowUp') {
+                              e.preventDefault();
+                              handleFontSizeChange(selectedFontSize + getFontStep(selectedFontSize, e.shiftKey));
+                            } else if (e.key === 'ArrowDown') {
+                              e.preventDefault();
+                              handleFontSizeChange(selectedFontSize - getFontStep(selectedFontSize, e.shiftKey));
+                            }
+                          }}
+                          style={{ width: `${Math.max(2, fontSizeDraft.length || 2) * 8 + 4}px` }}
+                          className="bg-transparent text-right text-[12px] font-sans font-semibold text-white tabular-nums outline-none focus:text-[#64D2FF] transition-colors max-w-[54px]"
+                          title="Nhập bất kỳ cỡ chữ nào (không giới hạn) hoặc dùng phím ↑/↓"
+                        />
+                        <span className="text-[10.5px] font-medium text-white/55 ml-0.5 select-none pointer-events-none">
+                          px
+                        </span>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={(e) =>
+                          handleFontSizeChange(selectedFontSize + getFontStep(selectedFontSize, e.shiftKey))
+                        }
+                        aria-label="Tăng cỡ chữ"
+                        title="Tăng cỡ chữ (giữ Shift để tăng 10px)"
+                        className="w-6 h-6 rounded-full flex items-center justify-center text-white/80 hover:text-white hover:bg-white/12 active:scale-90 transition-[transform,background-color,color] duration-150 ease-spring cursor-pointer select-none text-[14px] leading-none font-medium"
+                      >
+                        +
+                      </button>
+
+                      <span className="w-px h-3.5 bg-white/15 mx-0.5 shrink-0" />
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsFontSizeOpen((prev) => !prev);
+                          setIsTextEffectsOpen(false);
+                          setIsFontDropdownOpen(false);
+                          setIsColorPickerOpen(false);
+                        }}
+                        aria-expanded={isFontSizeOpen}
+                        aria-label="Mở bảng chọn nhanh cỡ chữ"
+                        title="Thanh trượt & cỡ chữ gợi ý"
+                        className={cn(
+                          "w-6 h-6 rounded-full flex items-center justify-center transition-[transform,background-color,color] duration-150 ease-spring active:scale-90 cursor-pointer",
+                          isFontSizeOpen
+                            ? "bg-[#0A84FF] text-white"
+                            : "text-white/75 hover:text-white hover:bg-white/12"
+                        )}
+                      >
+                        <SFChevronDown
+                          size={10}
+                          className={cn(
+                            "transition-transform duration-200 ease-spring",
+                            isFontSizeOpen ? "rotate-180" : "rotate-0"
+                          )}
+                        />
+                      </button>
+                    </div>
+
+                    {fontSizePresence.shouldRender && (
+                      <div
+                        className={cn(
+                          "absolute bottom-full right-0 mb-2.5 w-[252px] p-3 rounded-[18px] bg-[#1c1c1e]/96 border border-white/14 shadow-[0_22px_54px_rgba(0,0,0,0.68),inset_0_0.5px_0_rgba(255,255,255,0.14)] z-50 select-none",
+                          fontSizePresence.isExiting ? "apple-picker-close-up" : "apple-picker-open-up"
+                        )}
+                      >
+                        <div className="flex items-center justify-between mb-2.5">
+                          <span className="text-[11.5px] font-semibold text-white/90 tracking-[-0.01em]">
+                            Kích thước chữ
+                          </span>
+                          <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-[#0A84FF]/20 text-[#64D2FF] tabular-nums">
+                            {selectedFontSize}px{selectedFontSize > FONT_SLIDER_MAX ? ' · Tuỳ chỉnh' : ''}
+                          </span>
+                        </div>
+
+                        {/* Smooth Apple Scrub Slider (8px – 240px, unlimited via direct input or +) */}
+                        <div className="flex items-center gap-2 mb-3">
+                          <span className="text-[10px] font-medium text-white/45 tabular-nums">8</span>
+                          <input
+                            type="range"
+                            aria-label="Thanh trượt cỡ chữ nhanh"
+                            min={FONT_SLIDER_MIN}
+                            max={FONT_SLIDER_MAX}
+                            value={Math.min(FONT_SLIDER_MAX, Math.max(FONT_SLIDER_MIN, selectedFontSize))}
+                            onChange={(e) => handleFontSizeChange(Number(e.target.value))}
+                            style={{
+                              background: `linear-gradient(to right, #0A84FF 0%, #0A84FF ${fontSliderPct}%, rgba(255,255,255,0.20) ${fontSliderPct}%, rgba(255,255,255,0.20) 100%)`,
+                            }}
+                            className={cn("flex-1", APPLE_SLIDER_CLASS)}
+                          />
+                          <span className="text-[10px] font-medium text-white/45 tabular-nums">240+</span>
+                        </div>
+
+                        {/* Quick Apple Preset Grid */}
+                        <div className="grid grid-cols-5 gap-1">
+                          {FONT_SIZE_PRESETS.map((preset) => {
+                            const active = selectedFontSize === preset;
+                            return (
+                              <button
+                                key={preset}
+                                type="button"
+                                onClick={() => handleFontSizeChange(preset)}
+                                className={cn(
+                                  "h-7 rounded-[9px] text-[11.5px] font-medium tabular-nums active:scale-92 transition-[transform,background-color,color] duration-150 ease-spring cursor-pointer",
+                                  active
+                                    ? "bg-[#0A84FF] text-white shadow-[0_2px_8px_rgba(10,132,255,0.4)]"
+                                    : "bg-white/[0.06] text-white/80 hover:bg-white/[0.14] hover:text-white"
+                                )}
+                              >
+                                {preset}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
                   </div>
                 </div>
               )}
