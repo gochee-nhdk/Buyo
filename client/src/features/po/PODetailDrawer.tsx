@@ -1,0 +1,654 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
+import toast from 'react-hot-toast';
+import {
+  SFArrowClockwise,
+  SFCalendar,
+  SFCheckmark,
+  SFCheckmarkCircleFill,
+  SFClock,
+  SFExclamationmarkTriangleFill,
+  SFEye,
+  SFPencil,
+  SFShippingboxFill,
+  SFSparkles,
+  SFTrash,
+  SFXmark,
+} from '@/components/ui/AppleIcon';
+import { CloseButton } from '@/components/ui/close-button';
+import { useAnimatedPresence } from '@/hooks/useAnimatedPresence';
+import { acquireBodyScrollLock } from '@/lib/scrollLock';
+import { motionTokens } from '@/lib/motion';
+import { cn } from '@/lib/utils';
+import type { POComputedStatus, PurchaseOrderRecord } from '@/types/po';
+import { computePOStatus, formatISODateVi, getVietnamTodayISO } from '@/services/poParser';
+import { poService } from '@/services/poService';
+import { usePOStore } from '@/stores/po-store';
+
+interface PODetailDrawerProps {
+  po: PurchaseOrderRecord | null;
+  onClose: () => void;
+}
+
+const formatVND = (amount: number): string =>
+  `${Math.round(amount || 0).toLocaleString('vi-VN')} ₫`;
+
+const STATUS_META: Record<
+  POComputedStatus,
+  { label: string; badgeClass: string }
+> = {
+  due_today: {
+    label: 'Giao hôm nay',
+    badgeClass:
+      'bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30',
+  },
+  overdue: {
+    label: 'Quá hạn giao',
+    badgeClass:
+      'bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/30',
+  },
+  scheduled: {
+    label: 'Chờ giao hàng',
+    badgeClass:
+      'bg-[#0071e3]/12 text-[#0066cc] dark:text-[#4da6ff] border border-[#0071e3]/25',
+  },
+  partially_received: {
+    label: 'Về một phần',
+    badgeClass:
+      'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-500/30',
+  },
+  received: {
+    label: 'Đã nhận đủ',
+    badgeClass:
+      'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30',
+  },
+  cancelled: {
+    label: 'Đã huỷ',
+    badgeClass:
+      'bg-black/[0.06] dark:bg-white/10 text-[#6e6e73] dark:text-[#a1a1a6] border border-black/10 dark:border-white/10',
+  },
+};
+
+export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose }) => {
+  const isOpen = Boolean(po);
+  const { shouldRender, isExiting } = useAnimatedPresence(isOpen, motionTokens.duration.exit);
+  const [cachedPo, setCachedPo] = useState<PurchaseOrderRecord | null>(po);
+
+  const markReceived = usePOStore((s) => s.markReceived);
+  const markPartialReceived = usePOStore((s) => s.markPartialReceived);
+  const rescheduleDelivery = usePOStore((s) => s.rescheduleDelivery);
+  const markCancelled = usePOStore((s) => s.markCancelled);
+  const updateOrder = usePOStore((s) => s.updateOrder);
+  const deleteOrder = usePOStore((s) => s.deleteOrder);
+
+  const [isPartialMode, setIsPartialMode] = useState(false);
+  const [receivedDraft, setReceivedDraft] = useState<Record<number, string>>({});
+  const [isRescheduleOpen, setIsRescheduleOpen] = useState(false);
+  const [newDeliveryDate, setNewDeliveryDate] = useState('');
+  const [trackingNote, setTrackingNote] = useState('');
+  const [isBusy, setIsBusy] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
+  useEffect(() => {
+    if (po) {
+      setCachedPo(po);
+      setIsPartialMode(false);
+      setIsRescheduleOpen(false);
+      setConfirmDelete(false);
+      setNewDeliveryDate(po.deliveryDate || getVietnamTodayISO());
+      setTrackingNote(po.trackingNote || '');
+      const draft: Record<number, string> = {};
+      for (const item of po.items) {
+        draft[item.lineNo] = String(item.qtyReceived ?? item.qtyOrdered);
+      }
+      setReceivedDraft(draft);
+    }
+  }, [po]);
+
+  useEffect(() => {
+    if (!shouldRender) return;
+    const release = acquireBodyScrollLock();
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => {
+      release();
+      window.removeEventListener('keydown', handleKey);
+    };
+  }, [shouldRender, onClose]);
+
+  const activePo = po ?? cachedPo;
+  const computedStatus = useMemo<POComputedStatus>(
+    () => (activePo ? computePOStatus(activePo) : 'scheduled'),
+    [activePo]
+  );
+
+  if (!shouldRender || !activePo) return null;
+
+  const statusMeta = STATUS_META[computedStatus];
+  const isClosed = activePo.status === 'received' || activePo.status === 'cancelled';
+
+  const handleMarkReceived = async () => {
+    setIsBusy(true);
+    try {
+      await markReceived(activePo.id, trackingNote.trim() || undefined);
+      toast.success(`Đã xác nhận nhận đủ đơn ${activePo.poNumber}`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Không thể cập nhật trạng thái PO');
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  const handleSavePartial = async () => {
+    setIsBusy(true);
+    try {
+      const receivedByLine: Record<number, number> = {};
+      for (const item of activePo.items) {
+        const val = parseFloat(receivedDraft[item.lineNo] ?? '0');
+        receivedByLine[item.lineNo] = Number.isFinite(val) && val >= 0 ? val : 0;
+      }
+      await markPartialReceived(activePo.id, receivedByLine, trackingNote.trim() || undefined);
+      setIsPartialMode(false);
+      toast.success(`Đã cập nhật số lượng thực nhận cho ${activePo.poNumber}`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Không thể cập nhật số lượng thực nhận');
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  const handleSaveReschedule = async () => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(newDeliveryDate)) {
+      toast.error('Vui lòng chọn ngày giao hàng hợp lệ');
+      return;
+    }
+    setIsBusy(true);
+    try {
+      await rescheduleDelivery(activePo.id, newDeliveryDate, trackingNote.trim() || undefined);
+      setIsRescheduleOpen(false);
+      toast.success(`Đã hẹn giao lại ${activePo.poNumber} sang ${formatISODateVi(newDeliveryDate)}`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Không thể dời ngày giao hàng');
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  const handleCancelOrder = async () => {
+    setIsBusy(true);
+    try {
+      await markCancelled(activePo.id, trackingNote.trim() || undefined);
+      toast.success(`Đã đánh dấu huỷ đơn ${activePo.poNumber}`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Không thể huỷ đơn PO');
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  const handleReopenOrder = async () => {
+    setIsBusy(true);
+    try {
+      await updateOrder(activePo.id, {
+        status: 'scheduled',
+        receivedAt: null,
+        remindedAt: {},
+      });
+      toast.success(`Đã mở lại theo dõi đơn ${activePo.poNumber}`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Không thể mở lại đơn PO');
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  const handleSaveNote = async () => {
+    setIsBusy(true);
+    try {
+      await updateOrder(activePo.id, { trackingNote: trackingNote.trim() });
+      toast.success('Đã lưu ghi chú theo dõi');
+    } catch {
+      toast.error('Không thể lưu ghi chú');
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  const handleOpenSourceFile = async () => {
+    try {
+      if (!activePo.fileRefId) {
+        toast.error('Không tìm thấy tệp gốc đính kèm trên thiết bị này');
+        return;
+      }
+      const stored = await poService.getPOFile(activePo.fileRefId);
+      if (!stored?.blob) {
+        toast.error('Không tìm thấy tệp gốc đính kèm trên thiết bị này');
+        return;
+      }
+      const url = URL.createObjectURL(stored.blob);
+      window.open(url, '_blank', 'noopener,noreferrer');
+      window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    } catch {
+      toast.error('Không thể mở tệp PO gốc');
+    }
+  };
+
+  const handleDelete = async () => {
+    setIsBusy(true);
+    try {
+      await deleteOrder(activePo.id);
+      toast.success(`Đã xoá đơn ${activePo.poNumber}`);
+      onClose();
+    } catch {
+      toast.error('Không thể xoá đơn PO');
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  return createPortal(
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Chi tiết đơn mua hàng ${activePo.poNumber}`}
+      className="fixed inset-0 z-shell-overlay flex justify-end"
+    >
+      {/* Solid dark scrim (zero backdrop-filter per Apple HIG solid-surface standard) */}
+      <div
+        onClick={onClose}
+        className={cn(
+          'fixed inset-0 bg-black/45 will-change-[opacity] [transform:translateZ(0)]',
+          isExiting ? 'liquid-backdrop-exit pointer-events-none' : 'liquid-backdrop-enter pointer-events-auto'
+        )}
+      />
+
+      {/* Slide-over Panel */}
+      <div
+        className={cn(
+          'relative z-10 w-full max-w-[760px] h-full bg-white dark:bg-[#1c1c1e] border-l border-black/[0.08] dark:border-white/10 shadow-2xl flex flex-col will-change-[transform] [transform:translateZ(0)]',
+          isExiting ? 'apple-drawer-exit pointer-events-none' : 'apple-drawer-enter pointer-events-auto'
+        )}
+      >
+        {/* Header */}
+        <div className="px-5 py-4 border-b border-black/[0.06] dark:border-white/10 flex items-start justify-between gap-3 shrink-0 bg-[#f8f9fc] dark:bg-[#161618]">
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="w-8 h-8 rounded-xl bg-[#0071e3]/12 dark:bg-[#0a84ff]/20 text-[#0071e3] dark:text-[#4da6ff] flex items-center justify-center shrink-0">
+                <SFShippingboxFill size={16} />
+              </div>
+              <h2 className="text-[17px] font-semibold tracking-tight text-[#1d1d1f] dark:text-[#f5f5f7] truncate">
+                {activePo.poNumber}
+              </h2>
+              <span className={cn('px-2.5 py-0.5 rounded-full text-[11.5px] font-semibold', statusMeta.badgeClass)}>
+                {statusMeta.label}
+              </span>
+              {activePo.extractionMethod === 'gemini-vision' && (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-violet-500/12 text-violet-700 dark:text-violet-300 border border-violet-500/25">
+                  <SFSparkles size={10} />
+                  Gemini Vision
+                </span>
+              )}
+            </div>
+            <p className="mt-1.5 text-[13.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] truncate">
+              {activePo.vendorName || 'Chưa rõ nhà cung cấp'}
+              {activePo.vendorCode ? (
+                <span className="ml-2 font-mono text-[12px] font-normal text-[#6e6e73] dark:text-[#a1a1a6]">
+                  ({activePo.vendorCode})
+                </span>
+              ) : null}
+            </p>
+          </div>
+          <CloseButton onClick={onClose} size="md" label="Đóng chi tiết PO" title="Đóng (Esc)" />
+        </div>
+
+        {/* Scrollable Body */}
+        <div className="flex-1 overflow-y-auto p-5 space-y-5">
+          {/* Quick 1-click Tracking Action Bar */}
+          <div className="flex flex-wrap items-center gap-2">
+            {!isClosed ? (
+              <>
+                <button
+                  type="button"
+                  disabled={isBusy}
+                  onClick={handleMarkReceived}
+                  className="inline-flex items-center gap-1.5 h-9 px-4 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-[13px] font-semibold transition-[background-color,transform] duration-micro ease-spring active:scale-[0.97] disabled:opacity-60 cursor-pointer"
+                >
+                  <SFCheckmarkCircleFill size={14} />
+                  Đã nhận đủ
+                </button>
+                <button
+                  type="button"
+                  disabled={isBusy}
+                  onClick={() => setIsPartialMode((v) => !v)}
+                  className={cn(
+                    'inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full text-[13px] font-semibold border transition-[background-color,transform] duration-micro ease-spring active:scale-[0.97] cursor-pointer',
+                    isPartialMode
+                      ? 'bg-indigo-600 text-white border-indigo-600'
+                      : 'bg-white dark:bg-[#2c2c2e] text-[#1d1d1f] dark:text-[#f5f5f7] border-black/10 dark:border-white/15 hover:bg-black/[0.04] dark:hover:bg-white/10'
+                  )}
+                >
+                  <SFPencil size={13} />
+                  Về một phần
+                </button>
+                <button
+                  type="button"
+                  disabled={isBusy}
+                  onClick={() => setIsRescheduleOpen((v) => !v)}
+                  className={cn(
+                    'inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full text-[13px] font-semibold border transition-[background-color,transform] duration-micro ease-spring active:scale-[0.97] cursor-pointer',
+                    isRescheduleOpen
+                      ? 'bg-[#0071e3] text-white border-[#0071e3]'
+                      : 'bg-white dark:bg-[#2c2c2e] text-[#1d1d1f] dark:text-[#f5f5f7] border-black/10 dark:border-white/15 hover:bg-black/[0.04] dark:hover:bg-white/10'
+                  )}
+                >
+                  <SFCalendar size={13} />
+                  Hẹn giao lại
+                </button>
+                <button
+                  type="button"
+                  disabled={isBusy}
+                  onClick={handleCancelOrder}
+                  className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full text-[13px] font-semibold bg-white dark:bg-[#2c2c2e] text-rose-600 dark:text-rose-400 border border-rose-500/25 hover:bg-rose-500/10 transition-[background-color,transform] duration-micro ease-spring active:scale-[0.97] cursor-pointer"
+                >
+                  <SFXmark size={12} />
+                  Huỷ đơn
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                disabled={isBusy}
+                onClick={handleReopenOrder}
+                className="inline-flex items-center gap-1.5 h-9 px-4 rounded-full bg-[#0071e3] hover:bg-[#0077ed] text-white text-[13px] font-semibold transition-[background-color,transform] duration-micro ease-spring active:scale-[0.97] cursor-pointer"
+              >
+                <SFArrowClockwise size={13} />
+                Mở lại theo dõi
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={handleOpenSourceFile}
+              className="ml-auto inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full text-[13px] font-semibold bg-[#f2f2f7] dark:bg-[#2c2c2e] text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/10 dark:hover:bg-white/15 transition-[background-color,transform] duration-micro ease-spring active:scale-[0.97] cursor-pointer"
+            >
+              <SFEye size={14} />
+              Xem file gốc
+            </button>
+          </div>
+
+          {/* Inline Reschedule Panel */}
+          {isRescheduleOpen && (
+            <div className="p-4 rounded-2xl bg-[#f8f9fc] dark:bg-[#252528] border border-black/[0.08] dark:border-white/10 flex flex-wrap items-end gap-3">
+              <div className="flex-1 min-w-[180px]">
+                <label className="block text-[12.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] mb-1.5">
+                  Ngày giao hàng mới
+                </label>
+                <input
+                  type="date"
+                  value={newDeliveryDate}
+                  onChange={(e) => setNewDeliveryDate(e.target.value)}
+                  className="w-full h-9 px-3 rounded-xl bg-white dark:bg-[#1c1c1e] border border-black/12 dark:border-white/15 text-[16px] sm:text-[13.5px] text-[#1d1d1f] dark:text-[#f5f5f7] outline-none focus:border-[#0071e3]"
+                />
+              </div>
+              <button
+                type="button"
+                disabled={isBusy}
+                onClick={handleSaveReschedule}
+                className="h-9 px-4 rounded-full bg-[#0071e3] hover:bg-[#0077ed] text-white text-[13px] font-semibold transition-colors duration-micro cursor-pointer"
+              >
+                Lưu lịch giao mới
+              </button>
+            </div>
+          )}
+
+          {/* Reconciliation Alert */}
+          {activePo.needsReview && (
+            <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-start gap-2.5">
+              <SFExclamationmarkTriangleFill size={16} className="text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+              <div className="text-[12.5px] text-[#1d1d1f] dark:text-[#f5f5f7] space-y-1">
+                <div className="font-semibold">Cần kiểm tra đối soát toán học</div>
+                {activePo.discrepancyNotes.map((note: string, idx: number) => (
+                  <p key={idx} className="text-[#555558] dark:text-[#d1d1d6]">
+                    {note}
+                  </p>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Metadata Grid */}
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+            <div className="p-3 rounded-2xl bg-[#f8f9fc] dark:bg-[#252528] border border-black/[0.06] dark:border-white/[0.08]">
+              <div className="text-[12px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">Ngày giao hàng</div>
+              <div className="mt-1 text-[14px] font-semibold text-[#0071e3] dark:text-[#4da6ff] flex items-center gap-1.5">
+                <SFClock size={13} />
+                {formatISODateVi(activePo.deliveryDate)}
+              </div>
+            </div>
+            <div className="p-3 rounded-2xl bg-[#f8f9fc] dark:bg-[#252528] border border-black/[0.06] dark:border-white/[0.08]">
+              <div className="text-[12px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">Ngày chứng từ</div>
+              <div className="mt-1 text-[13.5px] font-medium text-[#1d1d1f] dark:text-[#f5f5f7]">
+                {formatISODateVi(activePo.documentDate)}
+              </div>
+            </div>
+            <div className="p-3 rounded-2xl bg-[#f8f9fc] dark:bg-[#252528] border border-black/[0.06] dark:border-white/[0.08]">
+              <div className="text-[12px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">Tổng tiền hàng</div>
+              <div className="mt-1 text-[14px] font-bold text-[#1d1d1f] dark:text-[#f5f5f7] tabular-nums">
+                {formatVND(activePo.grandTotal)}
+              </div>
+            </div>
+            {(activePo.branchCode || activePo.branchAddress) && (
+              <div className="col-span-2 sm:col-span-3 p-3 rounded-2xl bg-[#f8f9fc] dark:bg-[#252528] border border-black/[0.06] dark:border-white/[0.08]">
+                <div className="text-[12px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">Chi nhánh / Địa điểm giao</div>
+                <div className="mt-0.5 text-[13px] text-[#3a3a3c] dark:text-[#d1d1d6]">
+                  {[activePo.branchCode, activePo.branchAddress].filter(Boolean).join(' · ')}
+                </div>
+              </div>
+            )}
+            {(activePo.note || activePo.buyerName) && (
+              <div className="col-span-2 sm:col-span-3 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {activePo.note && (
+                  <div className="p-3 rounded-2xl bg-[#f8f9fc] dark:bg-[#252528] border border-black/[0.06] dark:border-white/[0.08]">
+                    <div className="text-[12px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">Ghi chú chứng từ</div>
+                    <div className="mt-0.5 text-[13px] text-[#3a3a3c] dark:text-[#d1d1d6]">{activePo.note}</div>
+                  </div>
+                )}
+                {activePo.buyerName && (
+                  <div className="p-3 rounded-2xl bg-[#f8f9fc] dark:bg-[#252528] border border-black/[0.06] dark:border-white/[0.08]">
+                    <div className="text-[12px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">Người phụ trách mua hàng</div>
+                    <div className="mt-0.5 text-[13px] text-[#3a3a3c] dark:text-[#d1d1d6]">{activePo.buyerName}</div>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Line Items Table */}
+          <div>
+            <div className="flex items-center justify-between mb-2.5">
+              <h3 className="text-[14px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
+                Danh sách mặt hàng ({activePo.items.length} dòng)
+              </h3>
+              {isPartialMode && (
+                <button
+                  type="button"
+                  disabled={isBusy}
+                  onClick={handleSavePartial}
+                  className="inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-[12.5px] font-semibold transition-colors cursor-pointer"
+                >
+                  <SFCheckmark size={12} />
+                  Lưu số lượng thực nhận
+                </button>
+              )}
+            </div>
+
+            <div className="rounded-2xl border border-black/[0.08] dark:border-white/10 overflow-x-auto bg-white dark:bg-[#1c1c1e]">
+              <table className="w-full text-left border-collapse text-[12.5px]">
+                <thead>
+                  <tr className="bg-[#f8f9fc] dark:bg-[#252528] border-b border-black/[0.06] dark:border-white/10">
+                    <th className="py-2.5 px-3 font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">Mã hàng / Barcode</th>
+                    <th className="py-2.5 px-3 font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">Tên mặt hàng</th>
+                    <th className="py-2.5 px-2.5 font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] text-right">SL đặt</th>
+                    <th className="py-2.5 px-2.5 font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] text-right">Thực nhận</th>
+                    <th className="py-2.5 px-2.5 font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">ĐVT</th>
+                    <th className="py-2.5 px-3 font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] text-right">Thành tiền</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-black/[0.05] dark:divide-white/[0.06]">
+                  {activePo.items.map((item) => (
+                    <tr key={item.lineNo} className="hover:bg-black/[0.02] dark:hover:bg-white/[0.03]">
+                      <td className="py-2.5 px-3 align-top">
+                        <div className="font-mono text-[12px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
+                          {item.internalCode || '—'}
+                        </div>
+                        <div className="font-mono text-[11px] text-[#6e6e73] dark:text-[#a1a1a6]">
+                          {item.barcode || '—'}
+                        </div>
+                      </td>
+                      <td className="py-2.5 px-3 align-top">
+                        <div className="font-medium text-[#1d1d1f] dark:text-[#f5f5f7] leading-snug">
+                          {item.itemName}
+                        </div>
+                        <div className="text-[11px] text-[#6e6e73] dark:text-[#a1a1a6] mt-0.5 tabular-nums">
+                          Đơn giá: {formatVND(item.unitPriceAfterDiscount || item.unitPriceBeforeVat)} · VAT {item.vatPct}%
+                        </div>
+                      </td>
+                      <td className="py-2.5 px-2.5 align-top text-right font-semibold tabular-nums text-[#1d1d1f] dark:text-[#f5f5f7]">
+                        {item.qtyOrdered.toLocaleString('vi-VN')}
+                      </td>
+                      <td className="py-2.5 px-2.5 align-top text-right tabular-nums">
+                        {isPartialMode ? (
+                          <input
+                            type="number"
+                            min={0}
+                            step="any"
+                            value={receivedDraft[item.lineNo] ?? '0'}
+                            onChange={(e) =>
+                              setReceivedDraft((prev) => ({ ...prev, [item.lineNo]: e.target.value }))
+                            }
+                            className="w-20 h-8 px-2 text-right rounded-lg bg-[#f8f9fc] dark:bg-[#2c2c2e] border border-indigo-500/40 text-[16px] sm:text-[13px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] outline-none focus:border-indigo-500"
+                          />
+                        ) : (
+                          <span
+                            className={cn(
+                              'font-semibold',
+                              (item.qtyReceived ?? 0) >= item.qtyOrdered
+                                ? 'text-emerald-600 dark:text-emerald-400'
+                                : (item.qtyReceived ?? 0) > 0
+                                ? 'text-indigo-600 dark:text-indigo-400'
+                                : 'text-[#6e6e73] dark:text-[#a1a1a6]'
+                            )}
+                          >
+                            {(item.qtyReceived ?? 0).toLocaleString('vi-VN')}
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-2.5 px-2.5 align-top text-[#3a3a3c] dark:text-[#d1d1d6]">
+                        {item.uom || '—'}
+                      </td>
+                      <td className="py-2.5 px-3 align-top text-right font-semibold tabular-nums text-[#1d1d1f] dark:text-[#f5f5f7]">
+                        {formatVND(item.lineTotalBeforeVat)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Financial Totals */}
+            <div className="mt-3 p-4 rounded-2xl bg-[#f8f9fc] dark:bg-[#252528] border border-black/[0.06] dark:border-white/[0.08] space-y-1.5 text-[13px]">
+              <div className="flex justify-between">
+                <span className="text-[#555558] dark:text-[#a1a1a6]">Tổng cộng trước thuế VAT</span>
+                <span className="font-medium tabular-nums text-[#1d1d1f] dark:text-[#f5f5f7]">
+                  {formatVND(activePo.subtotalBeforeVat)}
+                </span>
+              </div>
+              {activePo.orderDiscountAmount > 0 && (
+                <div className="flex justify-between">
+                  <span className="text-[#555558] dark:text-[#a1a1a6]">Chiết khấu đơn hàng</span>
+                  <span className="font-medium tabular-nums text-rose-600 dark:text-rose-400">
+                    -{formatVND(activePo.orderDiscountAmount)}
+                  </span>
+                </div>
+              )}
+              <div className="flex justify-between">
+                <span className="text-[#555558] dark:text-[#a1a1a6]">Tổng tiền thuế VAT</span>
+                <span className="font-medium tabular-nums text-[#1d1d1f] dark:text-[#f5f5f7]">
+                  {formatVND(activePo.vatTotal)}
+                </span>
+              </div>
+              <div className="pt-2 mt-1.5 border-t border-black/[0.08] dark:border-white/10 flex justify-between items-center">
+                <span className="font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">Tổng tiền hàng</span>
+                <span className="text-[16px] font-bold tabular-nums text-[#0071e3] dark:text-[#4da6ff]">
+                  {formatVND(activePo.grandTotal)}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* Tracking Note */}
+          <div>
+            <label className="block text-[13px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] mb-1.5">
+              Ghi chú theo dõi giao nhận
+            </label>
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={trackingNote}
+                onChange={(e) => setTrackingNote(e.target.value)}
+                placeholder="VD: Tài xế báo giao lúc 14h, thiếu 2 thùng..."
+                className="flex-1 h-9 px-3 rounded-xl bg-[#f8f9fc] dark:bg-[#252528] border border-black/10 dark:border-white/12 text-[16px] sm:text-[13.5px] text-[#1d1d1f] dark:text-[#f5f5f7] outline-none focus:border-[#0071e3]"
+              />
+              <button
+                type="button"
+                disabled={isBusy}
+                onClick={handleSaveNote}
+                className="h-9 px-4 rounded-xl bg-[#f2f2f7] dark:bg-[#2c2c2e] hover:bg-black/10 dark:hover:bg-white/15 text-[13px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] transition-colors cursor-pointer"
+              >
+                Lưu
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Footer */}
+        <div className="px-5 py-3.5 border-t border-black/[0.06] dark:border-white/10 bg-[#f8f9fc] dark:bg-[#161618] flex items-center justify-between gap-3 shrink-0">
+          <div className="text-[11.5px] text-[#6e6e73] dark:text-[#a1a1a6] truncate">
+            Tệp nguồn: <span className="font-medium text-[#1d1d1f] dark:text-[#f5f5f7]">{activePo.sourceFileName}</span>
+          </div>
+          {confirmDelete ? (
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setConfirmDelete(false)}
+                className="h-8 px-3 rounded-full text-[12px] font-semibold text-[#555558] dark:text-[#a1a1a6] hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
+              >
+                Thôi
+              </button>
+              <button
+                type="button"
+                disabled={isBusy}
+                onClick={handleDelete}
+                className="h-8 px-3.5 rounded-full bg-rose-600 hover:bg-rose-700 text-white text-[12px] font-semibold cursor-pointer"
+              >
+                Xác nhận xoá
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setConfirmDelete(true)}
+              className="inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-[12.5px] font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer shrink-0"
+            >
+              <SFTrash size={13} />
+              Xoá đơn
+            </button>
+          )}
+        </div>
+      </div>
+    </div>,
+    document.body
+  );
+};

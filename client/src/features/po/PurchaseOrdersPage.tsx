@@ -1,0 +1,837 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import toast from 'react-hot-toast';
+import {
+  SFArrowClockwise,
+  SFArrowUpDocument,
+  SFBellBadgeFill,
+  SFCheckmark,
+  SFCheckmarkCircleFill,
+  SFClockFill,
+  SFExclamationmarkTriangleFill,
+  SFMagnifyingglass,
+  SFShippingboxFill,
+  SFTablecells,
+  SFTrash,
+  SFTrayAndArrowUp,
+  SFXmark,
+} from '@/components/ui/AppleIcon';
+import { useAppleTabSpring, motionTokens } from '@/lib/motion';
+import { cn } from '@/lib/utils';
+import type { POComputedStatus, PurchaseOrderRecord } from '@/types/po';
+import { computePOStatus, formatISODateVi, getVietnamTodayISO } from '@/services/poParser';
+import { poService } from '@/services/poService';
+import { usePOStore } from '@/stores/po-store';
+import { PODetailDrawer } from './PODetailDrawer';
+import { POReminderSettingsModal } from './POReminderSettingsModal';
+
+type POFilterTab = 'all' | 'due_today' | 'overdue' | 'upcoming' | 'needs_review' | 'received';
+
+const FILTER_TABS: Array<{ id: POFilterTab; label: string }> = [
+  { id: 'all', label: 'Tất cả' },
+  { id: 'due_today', label: 'Hôm nay' },
+  { id: 'overdue', label: 'Quá hạn' },
+  { id: 'upcoming', label: 'Chờ giao' },
+  { id: 'needs_review', label: 'Cần kiểm tra' },
+  { id: 'received', label: 'Đã về' },
+];
+
+const formatVND = (amount: number): string =>
+  `${Math.round(amount || 0).toLocaleString('vi-VN')} ₫`;
+
+const STATUS_BADGE: Record<POComputedStatus, { label: string; className: string }> = {
+  due_today: {
+    label: 'Giao hôm nay',
+    className: 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30',
+  },
+  overdue: {
+    label: 'Quá hạn',
+    className: 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/30',
+  },
+  scheduled: {
+    label: 'Chờ giao',
+    className: 'bg-[#0071e3]/12 text-[#0066cc] dark:text-[#4da6ff] border border-[#0071e3]/25',
+  },
+  partially_received: {
+    label: 'Về một phần',
+    className: 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-500/30',
+  },
+  received: {
+    label: 'Đã nhận đủ',
+    className: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30',
+  },
+  cancelled: {
+    label: 'Đã huỷ',
+    className: 'bg-black/[0.06] dark:bg-white/10 text-[#6e6e73] dark:text-[#a1a1a6] border border-black/10 dark:border-white/10',
+  },
+};
+
+export interface PurchaseOrdersPageProps {
+  isActive?: boolean;
+}
+
+export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive = true }) => {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const orders = usePOStore((s) => s.orders);
+  const loading = usePOStore((s) => s.loading);
+  const initialized = usePOStore((s) => s.initialized);
+  const isUploading = usePOStore((s) => s.isUploading);
+  const uploadQueue = usePOStore((s) => s.uploadQueue);
+  const loadOrders = usePOStore((s) => s.loadOrders);
+  const uploadFiles = usePOStore((s) => s.uploadFiles);
+  const clearUploadQueue = usePOStore((s) => s.clearUploadQueue);
+  const markReceived = usePOStore((s) => s.markReceived);
+  const deleteBatchOrders = usePOStore((s) => s.deleteBatchOrders);
+
+  const [activeTab, setActiveTab] = useState<POFilterTab>('all');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [isDragOver, setIsDragOver] = useState(false);
+  const [selectedPoId, setSelectedPoId] = useState<string | null>(null);
+  const [checkedIds, setCheckedIds] = useState<Set<string>>(new Set());
+  const [reminderModalOpen, setReminderModalOpen] = useState(false);
+  const [quickBusyId, setQuickBusyId] = useState<string | null>(null);
+
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const tabTrackRef = useRef<HTMLDivElement>(null);
+  const tabPillRef = useRef<HTMLDivElement>(null);
+
+  useAppleTabSpring(tabTrackRef, tabPillRef, activeTab, {
+    ...motionTokens.spring,
+    allowDeformation: true,
+    orientation: 'horizontal',
+  });
+
+  useEffect(() => {
+    if (!initialized) {
+      void loadOrders();
+    }
+  }, [initialized, loadOrders]);
+
+  // Support deep link ?po=<id> from reminder toast / desktop notification
+  useEffect(() => {
+    const poParam = searchParams.get('po');
+    if (poParam && orders.some((o) => o.id === poParam)) {
+      setSelectedPoId(poParam);
+      const next = new URLSearchParams(searchParams);
+      next.delete('po');
+      setSearchParams(next, { replace: true });
+    }
+  }, [searchParams, orders, setSearchParams]);
+
+  const handleFilesSelected = useCallback(
+    async (rawFiles: FileList | File[]) => {
+      const files = Array.from(rawFiles).filter((f) => {
+        const lower = f.name.toLowerCase();
+        return (
+          f.type === 'application/pdf' ||
+          lower.endsWith('.pdf') ||
+          f.type.startsWith('image/') ||
+          /\.(png|jpe?g|webp)$/i.test(lower)
+        );
+      });
+
+      if (files.length === 0) {
+        toast.error('Vui lòng chọn tệp PDF hoặc ảnh chụp PO (JPG, PNG, WEBP)');
+        return;
+      }
+
+      const summary = await uploadFiles(files);
+      const parts: string[] = [];
+      if (summary.created > 0) parts.push(`+${summary.created} đơn mới`);
+      if (summary.updated > 0) parts.push(`${summary.updated} cập nhật`);
+      if (summary.duplicates > 0) parts.push(`${summary.duplicates} trùng`);
+      if (summary.errors > 0) parts.push(`${summary.errors} lỗi`);
+
+      if (summary.created > 0 || summary.updated > 0) {
+        toast.success(`Quét xong ${files.length} tệp: ${parts.join(' · ')}`);
+      } else if (summary.errors > 0) {
+        toast.error(`Không thể trích xuất ${summary.errors} tệp PO`);
+      } else {
+        toast(`Tất cả ${summary.duplicates} tệp PO đã tồn tại trong hệ thống`);
+      }
+    },
+    [uploadFiles]
+  );
+
+  // Allow Ctrl+V pasting PO screenshots directly when page is active
+  useEffect(() => {
+    if (!isActive) return;
+    const onPaste = (e: ClipboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) {
+        return;
+      }
+      const pastedFiles = Array.from(e.clipboardData?.files ?? []);
+      if (pastedFiles.length > 0) {
+        e.preventDefault();
+        void handleFilesSelected(pastedFiles);
+      }
+    };
+    window.addEventListener('paste', onPaste);
+    return () => window.removeEventListener('paste', onPaste);
+  }, [isActive, handleFilesSelected]);
+
+  const todayISO = getVietnamTodayISO();
+
+  const metrics = useMemo(() => {
+    let dueToday = 0;
+    let overdue = 0;
+    let upcoming = 0;
+    let needsReview = 0;
+    let received = 0;
+    let openValue = 0;
+
+    for (const po of orders) {
+      const st = computePOStatus(po, todayISO);
+      if (st === 'due_today') dueToday++;
+      else if (st === 'overdue') overdue++;
+      else if (st === 'scheduled' || st === 'partially_received') upcoming++;
+      else if (st === 'received') received++;
+
+      if (po.needsReview || po.confidence < 0.85) needsReview++;
+      if (po.status === 'scheduled' || po.status === 'partially_received') {
+        openValue += po.grandTotal || 0;
+      }
+    }
+
+    return { dueToday, overdue, upcoming, needsReview, received, openValue };
+  }, [orders, todayISO]);
+
+  const filteredOrders = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return orders.filter((po) => {
+      const st = computePOStatus(po, todayISO);
+      if (activeTab === 'due_today' && st !== 'due_today') return false;
+      if (activeTab === 'overdue' && st !== 'overdue') return false;
+      if (activeTab === 'upcoming' && st !== 'scheduled' && st !== 'partially_received') return false;
+      if (activeTab === 'needs_review' && !po.needsReview && po.confidence >= 0.85) return false;
+      if (activeTab === 'received' && st !== 'received') return false;
+
+      if (!q) return true;
+      if (po.poNumber.toLowerCase().includes(q)) return true;
+      if (po.vendorName.toLowerCase().includes(q)) return true;
+      if (po.vendorCode.toLowerCase().includes(q)) return true;
+      if ((po.note || '').toLowerCase().includes(q)) return true;
+      if ((po.branchCode || '').toLowerCase().includes(q)) return true;
+      if ((po.branchAddress || '').toLowerCase().includes(q)) return true;
+      return po.items.some(
+        (it) =>
+          it.internalCode.toLowerCase().includes(q) ||
+          it.barcode.toLowerCase().includes(q) ||
+          it.itemName.toLowerCase().includes(q)
+      );
+    });
+  }, [orders, activeTab, searchQuery, todayISO]);
+
+  const selectedPo = useMemo(
+    () => (selectedPoId ? orders.find((o) => o.id === selectedPoId) ?? null : null),
+    [orders, selectedPoId]
+  );
+
+  const handleQuickMarkReceived = async (e: React.MouseEvent, po: PurchaseOrderRecord) => {
+    e.stopPropagation();
+    setQuickBusyId(po.id);
+    try {
+      await markReceived(po.id);
+      toast.success(`Đã nhận đủ ${po.poNumber}`);
+    } catch {
+      toast.error('Không thể cập nhật trạng thái');
+    } finally {
+      setQuickBusyId(null);
+    }
+  };
+
+  const handleToggleCheck = (e: React.MouseEvent, id: string) => {
+    e.stopPropagation();
+    setCheckedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const handleToggleCheckAll = () => {
+    if (checkedIds.size === filteredOrders.length && filteredOrders.length > 0) {
+      setCheckedIds(new Set());
+    } else {
+      setCheckedIds(new Set(filteredOrders.map((o) => o.id)));
+    }
+  };
+
+  const handleBatchDelete = async () => {
+    if (checkedIds.size === 0) return;
+    const ids = Array.from(checkedIds);
+    await deleteBatchOrders(ids);
+    setCheckedIds(new Set());
+    toast.success(`Đã xoá ${ids.length} đơn PO`);
+  };
+
+  const handleExportExcel = () => {
+    if (filteredOrders.length === 0) {
+      toast.error('Không có đơn PO nào để xuất Excel');
+      return;
+    }
+    try {
+      poService.exportPOsToExcel(filteredOrders);
+      toast.success(`Đã xuất ${filteredOrders.length} đơn PO ra file Excel`);
+    } catch {
+      toast.error('Xuất file Excel thất bại');
+    }
+  };
+
+  const uploadDoneCount = uploadQueue.filter(
+    (u) => u.status === 'done' || u.status === 'duplicate' || u.status === 'error'
+  ).length;
+
+  return (
+    <div className="max-w-[1440px] mx-auto space-y-4">
+      {/* Top Action Header & KPI Strip */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <button
+          type="button"
+          onClick={() => setActiveTab((prev) => (prev === 'due_today' ? 'all' : 'due_today'))}
+          className={cn(
+            'text-left p-4 rounded-2xl bg-white dark:bg-[#1c1c1e] border transition-[border-color,transform] duration-micro ease-spring active:scale-[0.985] cursor-pointer',
+            activeTab === 'due_today'
+              ? 'border-amber-500 ring-1 ring-amber-500/30'
+              : 'border-black/[0.06] dark:border-white/[0.08] hover:border-amber-500/40'
+          )}
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-[12.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
+              Giao hôm nay
+            </span>
+            <span className="w-7 h-7 rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center">
+              <SFClockFill size={14} />
+            </span>
+          </div>
+          <div className="mt-2 text-[24px] font-bold tracking-tight tabular-nums text-amber-600 dark:text-amber-400">
+            {metrics.dueToday}
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab((prev) => (prev === 'overdue' ? 'all' : 'overdue'))}
+          className={cn(
+            'text-left p-4 rounded-2xl bg-white dark:bg-[#1c1c1e] border transition-[border-color,transform] duration-micro ease-spring active:scale-[0.985] cursor-pointer',
+            activeTab === 'overdue'
+              ? 'border-rose-500 ring-1 ring-rose-500/30'
+              : 'border-black/[0.06] dark:border-white/[0.08] hover:border-rose-500/40'
+          )}
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-[12.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
+              Quá hạn chưa về
+            </span>
+            <span className="w-7 h-7 rounded-xl bg-rose-500/15 text-rose-600 dark:text-rose-400 flex items-center justify-center">
+              <SFExclamationmarkTriangleFill size={14} />
+            </span>
+          </div>
+          <div className="mt-2 text-[24px] font-bold tracking-tight tabular-nums text-rose-600 dark:text-rose-400">
+            {metrics.overdue}
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab((prev) => (prev === 'upcoming' ? 'all' : 'upcoming'))}
+          className={cn(
+            'text-left p-4 rounded-2xl bg-white dark:bg-[#1c1c1e] border transition-[border-color,transform] duration-micro ease-spring active:scale-[0.985] cursor-pointer',
+            activeTab === 'upcoming'
+              ? 'border-[#0071e3] ring-1 ring-[#0071e3]/30'
+              : 'border-black/[0.06] dark:border-white/[0.08] hover:border-[#0071e3]/40'
+          )}
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-[12.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
+              Chờ giao hàng
+            </span>
+            <span className="w-7 h-7 rounded-xl bg-[#0071e3]/12 text-[#0071e3] dark:text-[#4da6ff] flex items-center justify-center">
+              <SFShippingboxFill size={14} />
+            </span>
+          </div>
+          <div className="mt-2 text-[24px] font-bold tracking-tight tabular-nums text-[#0071e3] dark:text-[#4da6ff]">
+            {metrics.upcoming}
+          </div>
+        </button>
+
+        <div className="p-4 rounded-2xl bg-white dark:bg-[#1c1c1e] border border-black/[0.06] dark:border-white/[0.08]">
+          <div className="flex items-center justify-between">
+            <span className="text-[12.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
+              Giá trị đang chờ giao
+            </span>
+            <span className="w-7 h-7 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+              <SFCheckmarkCircleFill size={14} />
+            </span>
+          </div>
+          <div className="mt-2 text-[20px] sm:text-[22px] font-bold tracking-tight tabular-nums text-[#1d1d1f] dark:text-[#f5f5f7] truncate">
+            {formatVND(metrics.openValue)}
+          </div>
+        </div>
+      </div>
+
+      {/* Ultra-Fast Bulk PO Dropzone */}
+      <div
+        onDragOver={(e) => {
+          e.preventDefault();
+          if (!isDragOver) setIsDragOver(true);
+        }}
+        onDragLeave={(e) => {
+          e.preventDefault();
+          setIsDragOver(false);
+        }}
+        onDrop={(e) => {
+          e.preventDefault();
+          setIsDragOver(false);
+          if (e.dataTransfer?.files?.length) {
+            void handleFilesSelected(e.dataTransfer.files);
+          }
+        }}
+        onClick={() => fileInputRef.current?.click()}
+        role="button"
+        tabIndex={0}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            fileInputRef.current?.click();
+          }
+        }}
+        className={cn(
+          'rounded-2xl border-2 border-dashed px-5 py-4 transition-[border-color,background-color,transform] duration-micro ease-spring cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/50',
+          isDragOver
+            ? 'border-[#0071e3] bg-[#0071e3]/[0.07] scale-[1.005]'
+            : 'border-black/12 dark:border-white/15 bg-white dark:bg-[#1c1c1e] hover:border-[#0071e3]/60 hover:bg-[#0071e3]/[0.02]'
+        )}
+      >
+        <input
+          ref={fileInputRef}
+          type="file"
+          multiple
+          accept=".pdf,application/pdf,image/png,image/jpeg,image/webp"
+          className="hidden"
+          onChange={(e) => {
+            if (e.target.files?.length) {
+              void handleFilesSelected(e.target.files);
+              e.target.value = '';
+            }
+          }}
+        />
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
+          <div className="flex items-center gap-3.5 min-w-0">
+            <div className="w-11 h-11 rounded-2xl bg-[#0071e3]/12 dark:bg-[#0a84ff]/20 text-[#0071e3] dark:text-[#4da6ff] flex items-center justify-center shrink-0">
+              {isUploading ? (
+                <SFArrowClockwise size={20} className="animate-spin" />
+              ) : (
+                <SFTrayAndArrowUp size={20} />
+              )}
+            </div>
+            <div className="min-w-0 text-center sm:text-left">
+              <div className="text-[14.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
+                {isUploading
+                  ? `Đang quét hàng loạt (${uploadDoneCount}/${uploadQueue.length} tệp)...`
+                  : 'Kéo thả hàng loạt file PO (PDF hoặc ảnh chụp) vào đây'}
+              </div>
+              <p className="text-[12.5px] text-[#6e6e73] dark:text-[#a1a1a6] mt-0.5">
+                Tự động tách NCC, số PO, ngày giao, mã hàng, barcode, số lượng, tổng tiền và tự nhắc đúng ngày giao · Hỗ trợ Ctrl+V dán ảnh
+              </p>
+            </div>
+          </div>
+
+          <span className="inline-flex items-center gap-1.5 h-9 px-4 rounded-full bg-[#0071e3] text-white text-[13px] font-semibold shrink-0 shadow-xs">
+            <SFArrowUpDocument size={14} />
+            Chọn tệp PO
+          </span>
+        </div>
+
+        {/* Live Streaming Upload Progress Strip */}
+        {uploadQueue.length > 0 && (
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="mt-3.5 pt-3 border-t border-black/[0.06] dark:border-white/[0.08] space-y-2"
+          >
+            <div className="flex items-center justify-between text-[12px]">
+              <span className="font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
+                Tiến trình nhập ({uploadDoneCount}/{uploadQueue.length})
+              </span>
+              {!isUploading && (
+                <button
+                  type="button"
+                  onClick={clearUploadQueue}
+                  className="inline-flex items-center gap-1 text-[#6e6e73] hover:text-[#1d1d1f] dark:hover:text-white font-medium cursor-pointer"
+                >
+                  <SFXmark size={11} />
+                  Ẩn danh sách
+                </button>
+              )}
+            </div>
+            <div className="h-1.5 w-full rounded-full bg-black/[0.06] dark:bg-white/10 overflow-hidden">
+              <div
+                className="h-full bg-[#0071e3] transition-[width] duration-200 ease-smooth"
+                style={{
+                  width: `${uploadQueue.length > 0 ? Math.round((uploadDoneCount / uploadQueue.length) * 100) : 0}%`,
+                }}
+              />
+            </div>
+            <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto">
+              {uploadQueue.map((item) => (
+                <span
+                  key={item.id}
+                  className={cn(
+                    'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11.5px] font-medium border',
+                    item.status === 'done'
+                      ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/25'
+                      : item.status === 'duplicate'
+                      ? 'bg-black/[0.04] dark:bg-white/[0.08] text-[#555558] dark:text-[#d1d1d6] border-black/10 dark:border-white/10'
+                      : item.status === 'error'
+                      ? 'bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-500/25'
+                      : 'bg-[#0071e3]/10 text-[#0066cc] dark:text-[#4da6ff] border-[#0071e3]/25'
+                  )}
+                  title={item.error || item.fileName}
+                >
+                  <span className="truncate max-w-[160px]">{item.poNumber || item.fileName}</span>
+                  {item.status === 'done' && <SFCheckmark size={10} />}
+                  {item.status === 'duplicate' && <span>(Trùng)</span>}
+                  {item.status === 'error' && <span>(Lỗi)</span>}
+                  {item.status === 'ai_fallback' && <span>(AI)</span>}
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Filter & Search Toolbar */}
+      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+        {/* Segmented Filter Control with Apple Spring Pill */}
+        <div className="overflow-x-auto scrollbar-none">
+          <div
+            ref={tabTrackRef}
+            className="relative inline-flex items-center p-1 rounded-full bg-black/[0.05] dark:bg-white/[0.08] border border-black/[0.05] dark:border-white/[0.06]"
+          >
+            <div
+              ref={tabPillRef}
+              aria-hidden="true"
+              className="absolute top-1 bottom-1 left-0 rounded-full bg-white dark:bg-[#2c2c2e] shadow-xs pointer-events-none z-0"
+              style={{ opacity: 0 }}
+            />
+            {FILTER_TABS.map((tab) => {
+              const count =
+                tab.id === 'all'
+                  ? orders.length
+                  : tab.id === 'due_today'
+                  ? metrics.dueToday
+                  : tab.id === 'overdue'
+                  ? metrics.overdue
+                  : tab.id === 'upcoming'
+                  ? metrics.upcoming
+                  : tab.id === 'needs_review'
+                  ? metrics.needsReview
+                  : metrics.received;
+              const active = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  data-tab-id={tab.id}
+                  onClick={() => setActiveTab(tab.id)}
+                  className={cn(
+                    'relative z-10 inline-flex items-center gap-1.5 px-3.5 h-8 rounded-full text-[12.5px] whitespace-nowrap transition-colors duration-micro cursor-pointer',
+                    active
+                      ? 'font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]'
+                      : 'font-medium text-[#555558] dark:text-[#a1a1a6] hover:text-[#1d1d1f] dark:hover:text-white'
+                  )}
+                >
+                  <span>{tab.label}</span>
+                  {count > 0 && (
+                    <span
+                      className={cn(
+                        'px-1.5 py-0.2 rounded-full text-[11px] font-semibold tabular-nums',
+                        tab.id === 'overdue'
+                          ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
+                          : tab.id === 'due_today'
+                          ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                          : 'bg-black/[0.06] dark:bg-white/12 text-[#555558] dark:text-[#d1d1d6]'
+                      )}
+                    >
+                      {count}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Search + Right Actions */}
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative flex-1 sm:w-72 sm:flex-none">
+            <SFMagnifyingglass
+              size={14}
+              className="absolute left-3 top-1/2 -translate-y-1/2 text-[#6e6e73] dark:text-[#a1a1a6] pointer-events-none"
+            />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Tìm số PO, NCC, mã hàng, barcode..."
+              className="w-full h-9 pl-9 pr-8 rounded-full bg-white dark:bg-[#1c1c1e] border border-black/10 dark:border-white/12 text-[16px] sm:text-[13.5px] text-[#1d1d1f] dark:text-[#f5f5f7] outline-none focus:border-[#0071e3]"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                aria-label="Xoá từ khoá tìm kiếm"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full flex items-center justify-center text-[#6e6e73] hover:bg-black/10 dark:hover:bg-white/15 cursor-pointer"
+              >
+                <SFXmark size={10} />
+              </button>
+            )}
+          </div>
+
+          {checkedIds.size > 0 && (
+            <button
+              type="button"
+              onClick={handleBatchDelete}
+              className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full bg-rose-600 hover:bg-rose-700 text-white text-[12.5px] font-semibold transition-colors cursor-pointer"
+            >
+              <SFTrash size={13} />
+              Xoá ({checkedIds.size})
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setReminderModalOpen(true)}
+            className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full bg-white dark:bg-[#1c1c1e] border border-black/10 dark:border-white/12 hover:bg-black/[0.03] dark:hover:bg-white/[0.06] text-[12.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] transition-colors cursor-pointer"
+          >
+            <SFBellBadgeFill size={14} className="text-amber-500" />
+            Nhắc giao hàng
+          </button>
+
+          <button
+            type="button"
+            onClick={handleExportExcel}
+            className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full bg-white dark:bg-[#1c1c1e] border border-black/10 dark:border-white/12 hover:bg-black/[0.03] dark:hover:bg-white/[0.06] text-[12.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] transition-colors cursor-pointer"
+          >
+            <SFTablecells size={14} className="text-emerald-600 dark:text-emerald-400" />
+            Xuất Excel
+          </button>
+        </div>
+      </div>
+
+      {/* Main PO Table / Empty State */}
+      <div className="rounded-2xl bg-white dark:bg-[#1c1c1e] border border-black/[0.06] dark:border-white/[0.08] overflow-hidden shadow-2xs">
+        {loading && !initialized ? (
+          <div className="p-10 text-center text-[13.5px] text-[#6e6e73] dark:text-[#a1a1a6]">
+            Đang tải danh sách đơn mua hàng...
+          </div>
+        ) : filteredOrders.length === 0 ? (
+          <div className="p-12 text-center">
+            <div className="w-12 h-12 rounded-2xl bg-[#0071e3]/10 text-[#0071e3] dark:text-[#4da6ff] flex items-center justify-center mx-auto">
+              <SFShippingboxFill size={22} />
+            </div>
+            <h3 className="mt-3 text-[15px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
+              {orders.length === 0
+                ? 'Chưa có đơn mua hàng (PO) nào'
+                : 'Không tìm thấy đơn PO phù hợp'}
+            </h3>
+            <p className="mt-1 text-[13px] text-[#6e6e73] dark:text-[#a1a1a6] max-w-md mx-auto">
+              {orders.length === 0
+                ? 'Kéo thả hàng loạt file PO (PDF hoặc ảnh chụp) vào khung phía trên để tự động trích xuất và bật nhắc ngày giao hàng.'
+                : 'Thử đổi bộ lọc trạng thái hoặc nhập từ khoá khác (số PO, tên NCC, mã hàng, barcode).'}
+            </p>
+          </div>
+        ) : (
+          <>
+            {/* Desktop Table */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-left border-collapse text-[13px]">
+                <thead>
+                  <tr className="bg-[#f8f9fc] dark:bg-[#252528] border-b border-black/[0.06] dark:border-white/10">
+                    <th className="py-3 pl-4 pr-2 w-9">
+                      <input
+                        type="checkbox"
+                        checked={filteredOrders.length > 0 && checkedIds.size === filteredOrders.length}
+                        onChange={handleToggleCheckAll}
+                        aria-label="Chọn tất cả đơn PO"
+                        className="w-4 h-4 rounded accent-[#0071e3] cursor-pointer"
+                      />
+                    </th>
+                    <th className="py-3 px-3 font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">Số PO</th>
+                    <th className="py-3 px-3 font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">Nhà cung cấp</th>
+                    <th className="py-3 px-3 font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">Ngày giao</th>
+                    <th className="py-3 px-3 font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">Mặt hàng</th>
+                    <th className="py-3 px-3 font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] text-right">Tổng tiền hàng</th>
+                    <th className="py-3 px-3 font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">Trạng thái</th>
+                    <th className="py-3 pl-3 pr-4 font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] text-right">Thao tác</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-black/[0.05] dark:divide-white/[0.06]">
+                  {filteredOrders.map((po) => {
+                    const st = computePOStatus(po, todayISO);
+                    const badge = STATUS_BADGE[st];
+                    const totalQty = po.items.reduce((sum, it) => sum + (it.qtyOrdered || 0), 0);
+                    const isPending = po.status === 'scheduled' || po.status === 'partially_received';
+                    return (
+                      <tr
+                        key={po.id}
+                        onClick={() => setSelectedPoId(po.id)}
+                        className="hover:bg-black/[0.02] dark:hover:bg-white/[0.03] transition-colors cursor-pointer"
+                      >
+                        <td className="py-3 pl-4 pr-2" onClick={(e) => handleToggleCheck(e, po.id)}>
+                          <input
+                            type="checkbox"
+                            checked={checkedIds.has(po.id)}
+                            onChange={() => {}}
+                            aria-label={`Chọn đơn ${po.poNumber}`}
+                            className="w-4 h-4 rounded accent-[#0071e3] cursor-pointer"
+                          />
+                        </td>
+                        <td className="py-3 px-3 align-middle">
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-mono font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
+                              {po.poNumber}
+                            </span>
+                            {po.needsReview && (
+                              <span title="Cần kiểm tra đối soát toán học">
+                                <SFExclamationmarkTriangleFill
+                                  size={13}
+                                  className="text-amber-500 shrink-0"
+                                />
+                              </span>
+                            )}
+                          </div>
+                          {po.note && (
+                            <div className="text-[11.5px] text-[#6e6e73] dark:text-[#a1a1a6] truncate max-w-[140px]">
+                              {po.note}
+                            </div>
+                          )}
+                        </td>
+                        <td className="py-3 px-3 align-middle max-w-[260px]">
+                          <div className="font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] truncate">
+                            {po.vendorName || 'Chưa rõ NCC'}
+                          </div>
+                          <div className="text-[11.5px] font-mono text-[#6e6e73] dark:text-[#a1a1a6]">
+                            {po.vendorCode || '—'}
+                          </div>
+                        </td>
+                        <td className="py-3 px-3 align-middle whitespace-nowrap">
+                          <div
+                            className={cn(
+                              'font-semibold tabular-nums',
+                              st === 'overdue'
+                                ? 'text-rose-600 dark:text-rose-400'
+                                : st === 'due_today'
+                                ? 'text-amber-600 dark:text-amber-400'
+                                : 'text-[#1d1d1f] dark:text-[#f5f5f7]'
+                            )}
+                          >
+                            {formatISODateVi(po.deliveryDate)}
+                          </div>
+                          <div className="text-[11px] text-[#6e6e73] dark:text-[#a1a1a6]">
+                            Đặt: {formatISODateVi(po.documentDate)}
+                          </div>
+                        </td>
+                        <td className="py-3 px-3 align-middle max-w-[220px]">
+                          <div className="text-[#1d1d1f] dark:text-[#f5f5f7] truncate font-medium">
+                            {po.items[0]?.itemName || '—'}
+                          </div>
+                          <div className="text-[11.5px] text-[#6e6e73] dark:text-[#a1a1a6] tabular-nums">
+                            {po.items.length} SKU · SL {totalQty.toLocaleString('vi-VN')}
+                          </div>
+                        </td>
+                        <td className="py-3 px-3 align-middle text-right font-semibold tabular-nums text-[#1d1d1f] dark:text-[#f5f5f7] whitespace-nowrap">
+                          {formatVND(po.grandTotal)}
+                        </td>
+                        <td className="py-3 px-3 align-middle whitespace-nowrap">
+                          <span className={cn('px-2.5 py-0.5 rounded-full text-[11.5px] font-semibold', badge.className)}>
+                            {badge.label}
+                          </span>
+                        </td>
+                        <td className="py-3 pl-3 pr-4 align-middle text-right whitespace-nowrap">
+                          {isPending ? (
+                            <button
+                              type="button"
+                              disabled={quickBusyId === po.id}
+                              onClick={(e) => handleQuickMarkReceived(e, po)}
+                              className="inline-flex items-center gap-1 h-7 px-3 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-[12px] font-semibold transition-[background-color,transform] duration-micro ease-spring active:scale-[0.96] disabled:opacity-60 cursor-pointer"
+                            >
+                              <SFCheckmark size={11} />
+                              Đã về đủ
+                            </button>
+                          ) : (
+                            <span className="text-[12px] font-medium text-[#0071e3] dark:text-[#4da6ff]">
+                              Chi tiết
+                            </span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Mobile Card List */}
+            <div className="md:hidden divide-y divide-black/[0.06] dark:divide-white/[0.08]">
+              {filteredOrders.map((po) => {
+                const st = computePOStatus(po, todayISO);
+                const badge = STATUS_BADGE[st];
+                const isPending = po.status === 'scheduled' || po.status === 'partially_received';
+                return (
+                  <div
+                    key={po.id}
+                    onClick={() => setSelectedPoId(po.id)}
+                    className="p-4 space-y-2 active:bg-black/[0.03] dark:active:bg-white/[0.04] cursor-pointer"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-[13.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
+                        {po.poNumber}
+                      </span>
+                      <span className={cn('px-2.5 py-0.5 rounded-full text-[11px] font-semibold', badge.className)}>
+                        {badge.label}
+                      </span>
+                    </div>
+                    <div className="text-[13.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] truncate">
+                      {po.vendorName || 'Chưa rõ NCC'}
+                    </div>
+                    <div className="flex items-center justify-between text-[12.5px] text-[#6e6e73] dark:text-[#a1a1a6]">
+                      <span>Giao: {formatISODateVi(po.deliveryDate)}</span>
+                      <span className="font-bold text-[#1d1d1f] dark:text-[#f5f5f7] tabular-nums">
+                        {formatVND(po.grandTotal)}
+                      </span>
+                    </div>
+                    {isPending && (
+                      <div className="pt-1">
+                        <button
+                          type="button"
+                          disabled={quickBusyId === po.id}
+                          onClick={(e) => handleQuickMarkReceived(e, po)}
+                          className="inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full bg-emerald-600 text-white text-[12px] font-semibold cursor-pointer"
+                        >
+                          <SFCheckmark size={11} />
+                          Xác nhận đã về đủ
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </>
+        )}
+      </div>
+
+      {/* Slide-Over Detail Drawer */}
+      <PODetailDrawer po={selectedPo} onClose={() => setSelectedPoId(null)} />
+
+      {/* Reminder Settings Modal */}
+      <POReminderSettingsModal
+        open={reminderModalOpen}
+        onClose={() => setReminderModalOpen(false)}
+      />
+    </div>
+  );
+};

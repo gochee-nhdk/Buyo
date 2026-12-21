@@ -27,7 +27,9 @@ import {
 } from './localSecretVault';
 import { sanitizeUrl } from '@/lib/utils';
 import { useNoteStore } from '@/stores/note-store';
+import { usePOStore } from '@/stores/po-store';
 import { useUiStore, type Theme } from '@/stores/ui-store';
+import type { PurchaseOrderRecord } from '@/types/po';
 import DOMPurify from 'dompurify';
 import {
   LinkItem,
@@ -572,13 +574,14 @@ async function exportFullBackup(options: BackupExportOptions = {}): Promise<void
   }
 
   // 1. Collect all data from IndexedDB & noteService in parallel (guarantees both IDB + localStorage cache)
-  const [links, rawAccounts, stores, allNotes, rawActivities, rawAttachments] = await Promise.all([
+  const [links, rawAccounts, stores, allNotes, rawActivities, rawAttachments, purchaseOrders] = await Promise.all([
     idbGetAll<LinkItem>(STORES.LINKS),
     idbGetAll<AccountItem>(STORES.ACCOUNTS),
     idbGetAll<StoreItem>(STORES.STORES),
     noteService.getAllNotes(),
     includeActivities ? idbGetAll<ActivityLogItem>(STORES.ACTIVITIES) : Promise.resolve([]),
     idbGetAll<StoredAttachment>(STORES.ATTACHMENTS),
+    idbGetAll<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS).catch(() => [] as PurchaseOrderRecord[]),
   ]);
 
   const [accounts, secrets] = await Promise.all([
@@ -646,7 +649,7 @@ async function exportFullBackup(options: BackupExportOptions = {}): Promise<void
   const settings = collectExportSettings();
   const manifest = buildBackupManifest(links, accounts, stores, remappedNotes, attachments, rawActivities, settings);
 
-  // 4. Build payload (preserves 100% rich note formatting, checklists, reminders, attachments, activities, settings & encrypted secrets)
+  // 4. Build payload (preserves 100% rich note formatting, checklists, reminders, attachments, POs, activities, settings & encrypted secrets)
   const payload: FMBackupPayload = {
     links,
     accounts,
@@ -654,6 +657,7 @@ async function exportFullBackup(options: BackupExportOptions = {}): Promise<void
     notes: remappedNotes,
     attachments,
     activities: rawActivities,
+    poOrders: purchaseOrders,
     settings,
     ...(secrets ? { secrets } : {}),
     manifest,
@@ -688,6 +692,7 @@ async function exportFullBackup(options: BackupExportOptions = {}): Promise<void
         notes: textNotes.length,
         todos: todoNotes.length,
         attachments: attachments.length,
+        poOrders: purchaseOrders.length,
       },
     },
     payload: finalPayloadStr,
@@ -793,6 +798,7 @@ interface WorkspaceRollbackSnapshot {
   notes: QuickNoteItem[];
   activities: ActivityLogItem[];
   attachments: StoredAttachment[];
+  purchaseOrders: PurchaseOrderRecord[];
   uiPreferencesRaw: string | null;
   sidebarCollapsedRaw: string | null;
   preferredEmailRaw: string | null;
@@ -824,6 +830,7 @@ async function restoreWorkspaceSnapshot(snapshot: WorkspaceRollbackSnapshot): Pr
   await restoreStore(STORES.NOTES, snapshot.notes);
   await restoreStore(STORES.ACTIVITIES, snapshot.activities);
   await restoreStore(STORES.ATTACHMENTS, snapshot.attachments);
+  await restoreStore(STORES.PURCHASE_ORDERS, snapshot.purchaseOrders);
 
   try {
     restoreOptionalStorageKey('fm-ui-preferences', snapshot.uiPreferencesRaw);
@@ -935,6 +942,7 @@ async function importFullBackup(
     existingNotes,
     existingActivities,
     existingAttachments,
+    existingPOs,
   ] = await Promise.all([
     idbGetAll<LinkItem>(STORES.LINKS),
     idbGetAll<AccountItem>(STORES.ACCOUNTS),
@@ -942,6 +950,7 @@ async function importFullBackup(
     idbGetAll<QuickNoteItem>(STORES.NOTES),
     idbGetAll<ActivityLogItem>(STORES.ACTIVITIES),
     idbGetAll<StoredAttachment>(STORES.ATTACHMENTS),
+    idbGetAll<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS).catch(() => [] as PurchaseOrderRecord[]),
   ]);
 
   let uiPreferencesRaw: string | null = null;
@@ -977,6 +986,7 @@ async function importFullBackup(
     notes: existingNotes.map((x) => ({ ...x })),
     activities: existingActivities.map((x) => ({ ...x })),
     attachments: existingAttachments.map((x) => ({ ...x })),
+    purchaseOrders: existingPOs.map((x) => ({ ...x })),
     uiPreferencesRaw,
     sidebarCollapsedRaw,
     preferredEmailRaw,
@@ -1224,7 +1234,42 @@ async function importFullBackup(
       await idbPut<ActivityLogItem>(STORES.ACTIVITIES, { ...act, id: nextActId });
     }
 
-    // Note: Legacy poOrders/poFolders/suppliers/issues in older backups are safely ignored
+    // ── Step 9b: Import Purchase Orders (only structured Buyo PO records with poNumber & items)
+    if (Array.isArray(payload.poOrders) && payload.poOrders.length > 0) {
+      progress('Đang nhập Đơn mua hàng (PO)...');
+      const existingPOIds = new Set(existingPOs.map((e) => e.id));
+      for (const rawPo of payload.poOrders) {
+        if (!rawPo || typeof rawPo !== 'object') continue;
+        const po = rawPo as Partial<PurchaseOrderRecord>;
+        if (!po.poNumber || !Array.isArray(po.items)) continue;
+        const dup = existingPOs.find(
+          (e) => e.id === po.id || (po.poNumber && norm(e.poNumber) === norm(po.poNumber))
+        );
+        if (dup) {
+          if (conflictStrategy === 'skip') {
+            result.skipped++;
+            continue;
+          }
+          if (conflictStrategy === 'overwrite') {
+            await idbPut<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS, {
+              ...(po as PurchaseOrderRecord),
+              id: dup.id,
+              updatedAt: now,
+            });
+            result.poOrders = (result.poOrders || 0) + 1;
+            continue;
+          }
+        }
+        const nextPoId = !po.id || existingPOIds.has(po.id) ? mintId('po') : po.id;
+        existingPOIds.add(nextPoId);
+        await idbPut<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS, {
+          ...(po as PurchaseOrderRecord),
+          id: nextPoId,
+          updatedAt: now,
+        });
+        result.poOrders = (result.poOrders || 0) + 1;
+      }
+    }
 
     // ── Step 10: Restore full settings (opt-in only, allowlisted theme + non-sensitive app preferences)
     if (restoreSettings && payload.settings && typeof payload.settings === 'object' && !Array.isArray(payload.settings)) {
@@ -1294,6 +1339,7 @@ async function importFullBackup(
     result.notes = 0;
     result.todos = 0;
     result.attachments = 0;
+    result.poOrders = 0;
     result.skipped = 0;
     result.success = false;
 
@@ -1308,17 +1354,18 @@ async function importFullBackup(
     return result;
   }
 
-  // ── Step 11: Sync notes cache to localStorage and refresh active UI store
+  // ── Step 11: Sync notes cache to localStorage and refresh active UI stores
   try {
     const allNotesFromIdb = await idbGetAll<QuickNoteItem>(STORES.NOTES);
     noteService.saveLocalStorageNotesDirect(allNotesFromIdb);
     await useNoteStore.getState().loadNotes();
+    await usePOStore.getState().loadOrders({ silent: true });
   } catch (err) {
-    console.warn('Note store reload error after backup import:', err);
+    console.warn('Store reload error after backup import:', err);
   }
 
   result.success = result.errors.length === 0 || (
-    result.links + result.accounts + result.stores + result.notes + result.todos + result.attachments > 0
+    result.links + result.accounts + result.stores + result.notes + result.todos + result.attachments + (result.poOrders || 0) > 0
   );
 
   return result;
@@ -1334,13 +1381,14 @@ async function generateBackupPayload(
 ): Promise<{ payloadStr: string; checksum: string; itemCounts: any }> {
   const includeAttachments = options.includeAttachments !== false;
 
-  const [links, rawAccounts, stores, allNotes, rawActivities, rawAttachments] = await Promise.all([
+  const [links, rawAccounts, stores, allNotes, rawActivities, rawAttachments, purchaseOrders] = await Promise.all([
     idbGetAll<LinkItem>(STORES.LINKS),
     idbGetAll<AccountItem>(STORES.ACCOUNTS),
     idbGetAll<StoreItem>(STORES.STORES),
     noteService.getAllNotes(),
     idbGetAll<ActivityLogItem>(STORES.ACTIVITIES),
     includeAttachments ? idbGetAll<StoredAttachment>(STORES.ATTACHMENTS) : Promise.resolve([] as StoredAttachment[]),
+    idbGetAll<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS).catch(() => [] as PurchaseOrderRecord[]),
   ]);
 
   const accounts: AccountItem[] = await Promise.all(
@@ -1403,6 +1451,7 @@ async function generateBackupPayload(
     notes: remappedNotes,
     attachments,
     activities: rawActivities,
+    poOrders: purchaseOrders,
     settings,
     manifest,
   };
@@ -1420,6 +1469,7 @@ async function generateBackupPayload(
       notes: textNotes.length,
       todos: todoNotes.length,
       attachments: attachments.length,
+      poOrders: purchaseOrders.length,
     },
   };
 }

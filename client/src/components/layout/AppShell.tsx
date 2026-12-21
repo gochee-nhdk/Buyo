@@ -4,6 +4,7 @@ import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import {
   SFSquareGrid2x2,
+  SFShippingboxFill,
   SFGearshapeFill,
   SFMagnifyingglass,
   SFLine3Horizontal,
@@ -23,6 +24,9 @@ const loadExcelImportModal = () =>
   import('@/components/excel/ExcelImportModal').then((m) => ({ default: m.ExcelImportModal }));
 const loadQuickNoteWindow = () =>
   import('@/components/notes/QuickNoteWindow').then((m) => ({ default: m.QuickNoteWindow }));
+const loadPurchaseOrdersPage = () =>
+  import('@/features/po/PurchaseOrdersPage').then((m) => ({ default: m.PurchaseOrdersPage }));
+const prefetchPurchaseOrdersPage = loadPurchaseOrdersPage;
 const loadSettingsPage = () =>
   import('@/features/settings/SettingsPage').then((m) => ({ default: m.SettingsPage }));
 const prefetchSettingsPage = loadSettingsPage;
@@ -32,10 +36,12 @@ import { UnifiedWorkspacePage } from '@/features/workspace/UnifiedWorkspacePage'
 const CommandPalette = React.lazy(loadCommandPalette);
 const ExcelImportModal = React.lazy(loadExcelImportModal);
 const QuickNoteWindow = React.lazy(loadQuickNoteWindow);
+const PurchaseOrdersPage = React.lazy(loadPurchaseOrdersPage);
 const SettingsPage = React.lazy(loadSettingsPage);
 import { useUiStore, resolveTheme } from '@/stores/ui-store';
 import { toggleThemeWithIris } from '@/lib/themeTransition';
 import { useNoteStore } from '@/stores/note-store';
+import { usePOStore } from '@/stores/po-store';
 import { Button } from '@/components/ui/button';
 import { CloseButton } from '@/components/ui/close-button';
 import { useAppleTabSpring, motionTokens } from '@/lib/motion';
@@ -51,12 +57,14 @@ import { autoBackupManager, trimAutoSnapshots } from '@/services/autoBackupManag
 
 const navItems = [
   { to: '/', label: 'Bàn làm việc', icon: <SFSquareGrid2x2 size={16} /> },
-  { to: '/settings', label: 'Cài đặt & Dữ liệu', icon: <SFGearshapeFill size={16} /> },
+  { to: '/purchase-orders', label: 'Quản lý PO', icon: <SFShippingboxFill size={16} /> },
+  { to: '/settings', label: 'Cài đặt', icon: <SFGearshapeFill size={16} /> },
 ];
 
 const PAGE_TITLES: Record<string, string> = {
   '/': 'Bàn làm việc',
-  '/settings': 'Cài đặt & Dữ liệu',
+  '/purchase-orders': 'Quản lý PO',
+  '/settings': 'Cài đặt',
 };
 
 const isApplePlatform = (): boolean => {
@@ -111,6 +119,11 @@ export const AppShell: React.FC = () => {
     const warmChunks = () => {
       void loadQuickNoteWindow().catch(() => {});
       void loadCommandPalette().catch(() => {});
+      void prefetchPurchaseOrdersPage()
+        .then(() => {
+          React.startTransition(() => setHasVisitedPO(true));
+        })
+        .catch(() => {});
       void prefetchSettingsPage()
         .then(() => {
           React.startTransition(() => setHasVisitedSettings(true));
@@ -159,6 +172,7 @@ export const AppShell: React.FC = () => {
   const notesCount = useNoteStore((state) =>
     state.notes.reduce((acc, n) => (n.noteType !== 'checklist' ? acc + 1 : acc), 0)
   );
+  const poUrgentCount = usePOStore((state) => state.urgentCount);
 
   const isLockEnabled = useSecurityStore((state) => state.isLockEnabled);
   const isLocked = useSecurityStore((state) => state.isLocked);
@@ -302,15 +316,21 @@ export const AppShell: React.FC = () => {
   }, [isLockEnabled, isLocked, autoLockMinutes, recordActivity, checkAutoLock]);
 
   const isWorkspaceRoute = location.pathname === '/';
+  const isPORoute = location.pathname === '/purchase-orders';
   const isSettingsRoute = location.pathname === '/settings';
-  const isPrimaryKeepAliveRoute = isWorkspaceRoute || isSettingsRoute;
+  const isPrimaryKeepAliveRoute = isWorkspaceRoute || isPORoute || isSettingsRoute;
   const [hasVisitedWorkspace, setHasVisitedWorkspace] = useState(isWorkspaceRoute);
+  const [hasVisitedPO, setHasVisitedPO] = useState(isPORoute);
   const [hasVisitedSettings, setHasVisitedSettings] = useState(isSettingsRoute);
   const scrollPositionsRef = useRef<Record<string, number>>({});
   const prevPathRef = useRef<string>(location.pathname);
 
   useEffect(() => {
     if (isWorkspaceRoute && !hasVisitedWorkspace) setHasVisitedWorkspace(true);
+    if (isPORoute && !hasVisitedPO) {
+      void prefetchPurchaseOrdersPage().catch(() => {});
+      React.startTransition(() => setHasVisitedPO(true));
+    }
     if (isSettingsRoute && !hasVisitedSettings) {
       void prefetchSettingsPage().catch(() => {});
       const timerId = window.setTimeout(() => {
@@ -318,10 +338,12 @@ export const AppShell: React.FC = () => {
       }, 180);
       return () => window.clearTimeout(timerId);
     }
-  }, [isWorkspaceRoute, isSettingsRoute, hasVisitedWorkspace, hasVisitedSettings]);
+  }, [isWorkspaceRoute, isPORoute, isSettingsRoute, hasVisitedWorkspace, hasVisitedPO, hasVisitedSettings]);
 
   const activeTabKey = location.pathname.startsWith('/settings')
     ? '/settings'
+    : location.pathname.startsWith('/purchase-orders')
+    ? '/purchase-orders'
     : '/';
   const sidebarTrackRef = useRef<HTMLDivElement>(null);
   const sidebarPillRef = useRef<HTMLDivElement>(null);
@@ -518,7 +540,13 @@ export const AppShell: React.FC = () => {
                 to={item.to}
                 end={item.to === '/'}
                 data-tab-id={item.to}
-                onPointerEnter={item.to === '/settings' ? () => void prefetchSettingsPage().catch(() => {}) : undefined}
+                onPointerEnter={
+                  item.to === '/settings'
+                    ? () => void prefetchSettingsPage().catch(() => {})
+                    : item.to === '/purchase-orders'
+                    ? () => void prefetchPurchaseOrdersPage().catch(() => {})
+                    : undefined
+                }
                 title={isSidebarCollapsed ? item.label : undefined}
                 className={({ isActive }) =>
                   `relative z-10 flex items-center ${
@@ -542,6 +570,19 @@ export const AppShell: React.FC = () => {
                     {!isSidebarCollapsed && (
                       <span className={`truncate whitespace-nowrap flex-1 ${isActive ? 'text-white font-semibold drop-shadow-[0_1px_1px_rgba(0,0,0,0.2)]' : ''}`}>
                         {item.label}
+                      </span>
+                    )}
+                    {item.to === '/purchase-orders' && poUrgentCount > 0 && (
+                      <span
+                        className={cn(
+                          'min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-bold flex items-center justify-center tabular-nums shrink-0',
+                          isSidebarCollapsed ? 'absolute -top-0.5 -right-0.5' : '',
+                          isActive
+                            ? 'bg-white text-[#0071e3]'
+                            : 'bg-rose-500 text-white shadow-2xs'
+                        )}
+                      >
+                        {poUrgentCount > 99 ? '99+' : poUrgentCount}
                       </span>
                     )}
                   </>
@@ -702,12 +743,24 @@ export const AppShell: React.FC = () => {
               </ErrorBoundary>
             </div>
           )}
+          {hasVisitedPO && (
+            <div
+              aria-hidden={!isPORoute}
+              className={isPORoute ? 'page-glide-enter' : 'hidden'}
+            >
+              <ErrorBoundary compact fallbackTitle="Quản lý PO gặp sự cố hiển thị">
+                <React.Suspense fallback={null}>
+                  <PurchaseOrdersPage isActive={isPORoute} />
+                </React.Suspense>
+              </ErrorBoundary>
+            </div>
+          )}
           {hasVisitedSettings && (
             <div
               aria-hidden={!isSettingsRoute}
               className={isSettingsRoute ? 'page-glide-enter' : 'hidden'}
             >
-              <ErrorBoundary compact fallbackTitle="Cài đặt & Dữ liệu gặp sự cố hiển thị">
+              <ErrorBoundary compact fallbackTitle="Cài đặt gặp sự cố hiển thị">
                 <React.Suspense fallback={null}>
                   <SettingsPage isActive={isSettingsRoute} />
                 </React.Suspense>
@@ -804,6 +857,16 @@ export const AppShell: React.FC = () => {
                           <span className={`truncate whitespace-nowrap flex-1 ${isActive ? 'text-white font-semibold drop-shadow-[0_1px_1px_rgba(0,0,0,0.2)]' : ''}`}>
                             {item.label}
                           </span>
+                          {item.to === '/purchase-orders' && poUrgentCount > 0 && (
+                            <span
+                              className={cn(
+                                'min-w-[20px] h-[20px] px-1.5 rounded-full text-[10.5px] font-bold flex items-center justify-center tabular-nums shrink-0',
+                                isActive ? 'bg-white text-[#0071e3]' : 'bg-rose-500 text-white'
+                              )}
+                            >
+                              {poUrgentCount > 99 ? '99+' : poUrgentCount}
+                            </span>
+                          )}
                         </>
                       )}
                     </NavLink>

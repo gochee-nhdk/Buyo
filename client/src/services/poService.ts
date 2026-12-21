@@ -1,0 +1,499 @@
+import XLSX from 'xlsx-js-style';
+import {
+  STORES,
+  idbGetAll,
+  idbGetById,
+  idbPut,
+  idbDelete,
+} from './storage/indexedDb';
+import type {
+  POBatchUploadItem,
+  POReminderSettings,
+  PurchaseOrderItem,
+  PurchaseOrderRecord,
+  StoredPOFile,
+} from '@/types/po';
+import {
+  computePOStatus,
+  formatISODateVi,
+  getVietnamTodayISO,
+  parsePOFile,
+  reconcilePurchaseOrder,
+} from './poParser';
+
+const PO_REMINDER_SETTINGS_KEY = 'fm_po_reminder_settings_v1';
+const MAX_STORED_FILE_BYTES = 12 * 1024 * 1024; // 12 MB per original PDF/image
+
+function generatePOId(prefix = 'po'): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return `${prefix}_${crypto.randomUUID()}`;
+  }
+  return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 9)}`;
+}
+
+export const DEFAULT_PO_REMINDER_SETTINGS: POReminderSettings = {
+  enabled: true,
+  notifyDMinus1: false,
+  notifyOnDeliveryDay: true,
+  notifyOverdueDigest: true,
+  notifyHour: 8,
+  notifyDesktop: true,
+  notifyEmail: false,
+  recipientEmail: '',
+};
+
+export function getPOReminderSettings(): POReminderSettings {
+  try {
+    if (typeof localStorage === 'undefined') return { ...DEFAULT_PO_REMINDER_SETTINGS };
+    const raw = localStorage.getItem(PO_REMINDER_SETTINGS_KEY);
+    if (!raw) return { ...DEFAULT_PO_REMINDER_SETTINGS };
+    const parsed = JSON.parse(raw);
+    return {
+      ...DEFAULT_PO_REMINDER_SETTINGS,
+      ...(parsed && typeof parsed === 'object' ? parsed : {}),
+    };
+  } catch {
+    return { ...DEFAULT_PO_REMINDER_SETTINGS };
+  }
+}
+
+export function savePOReminderSettings(next: Partial<POReminderSettings>): POReminderSettings {
+  const merged: POReminderSettings = {
+    ...getPOReminderSettings(),
+    ...next,
+  };
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(PO_REMINDER_SETTINGS_KEY, JSON.stringify(merged));
+    }
+  } catch {
+    // Ignore storage write errors in private browsing mode
+  }
+  return merged;
+}
+
+const STATUS_PRIORITY: Record<string, number> = {
+  overdue: 0,
+  due_today: 1,
+  partially_received: 2,
+  scheduled: 3,
+  received: 4,
+  cancelled: 5,
+};
+
+export function sortPurchaseOrders(
+  orders: PurchaseOrderRecord[],
+  todayISO: string = getVietnamTodayISO()
+): PurchaseOrderRecord[] {
+  return [...orders].sort((a, b) => {
+    const sa = STATUS_PRIORITY[computePOStatus(a, todayISO)] ?? 9;
+    const sb = STATUS_PRIORITY[computePOStatus(b, todayISO)] ?? 9;
+    if (sa !== sb) return sa - sb;
+    // Within active groups, earliest deliveryDate first
+    if (a.deliveryDate && b.deliveryDate && a.deliveryDate !== b.deliveryDate) {
+      return a.deliveryDate.localeCompare(b.deliveryDate);
+    }
+    return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
+  });
+}
+
+class POService {
+  async getAllPOs(): Promise<PurchaseOrderRecord[]> {
+    const items = await idbGetAll<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS);
+    return sortPurchaseOrders(items);
+  }
+
+  async getPOById(id: string): Promise<PurchaseOrderRecord | undefined> {
+    return (await idbGetById<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS, id)) ?? undefined;
+  }
+
+  async savePO(record: PurchaseOrderRecord): Promise<PurchaseOrderRecord> {
+    const updated: PurchaseOrderRecord = {
+      ...record,
+      updatedAt: new Date().toISOString(),
+    };
+    await idbPut<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS, updated);
+    return updated;
+  }
+
+  async updatePO(
+    id: string,
+    patch: Partial<Omit<PurchaseOrderRecord, 'id' | 'createdAt'>>
+  ): Promise<PurchaseOrderRecord> {
+    const existing = await idbGetById<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS, id);
+    if (!existing) throw new Error('Đơn PO không tồn tại.');
+
+    const deliveryChanged =
+      typeof patch.deliveryDate === 'string' &&
+      patch.deliveryDate.trim() !== '' &&
+      patch.deliveryDate !== existing.deliveryDate;
+
+    const merged: PurchaseOrderRecord = {
+      ...existing,
+      ...patch,
+      // Reset delivery reminder markers automatically when delivery date is rescheduled
+      ...(deliveryChanged ? { remindedAt: {} } : {}),
+      updatedAt: new Date().toISOString(),
+    };
+
+    const recon = reconcilePurchaseOrder(merged);
+    merged.needsReview = recon.needsReview;
+    merged.discrepancyNotes = recon.discrepancyNotes;
+    merged.confidence = Math.max(merged.confidence, recon.confidence);
+
+    await idbPut<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS, merged);
+    return merged;
+  }
+
+  async markReceived(id: string, trackingNote?: string): Promise<PurchaseOrderRecord> {
+    const existing = await idbGetById<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS, id);
+    if (!existing) throw new Error('Đơn PO không tồn tại.');
+
+    const completedItems: PurchaseOrderItem[] = existing.items.map((it) => ({
+      ...it,
+      qtyReceived: it.qtyOrdered,
+    }));
+
+    const updated: PurchaseOrderRecord = {
+      ...existing,
+      items: completedItems,
+      status: 'received',
+      receivedAt: new Date().toISOString(),
+      ...(trackingNote !== undefined ? { trackingNote } : {}),
+      updatedAt: new Date().toISOString(),
+    };
+    await idbPut<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS, updated);
+    return updated;
+  }
+
+  async markPartialReceived(
+    id: string,
+    receivedByLine: Record<number, number>,
+    trackingNote?: string
+  ): Promise<PurchaseOrderRecord> {
+    const existing = await idbGetById<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS, id);
+    if (!existing) throw new Error('Đơn PO không tồn tại.');
+
+    const updatedItems = existing.items.map((it) => {
+      const val = receivedByLine[it.lineNo];
+      return {
+        ...it,
+        qtyReceived: typeof val === 'number' && Number.isFinite(val) && val >= 0 ? val : it.qtyReceived,
+      };
+    });
+
+    const allFull =
+      updatedItems.length > 0 &&
+      updatedItems.every((it) => (it.qtyReceived ?? 0) >= it.qtyOrdered);
+
+    const updated: PurchaseOrderRecord = {
+      ...existing,
+      items: updatedItems,
+      status: allFull ? 'received' : 'partially_received',
+      receivedAt: allFull ? new Date().toISOString() : existing.receivedAt ?? null,
+      ...(trackingNote !== undefined ? { trackingNote } : {}),
+      updatedAt: new Date().toISOString(),
+    };
+    await idbPut<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS, updated);
+    return updated;
+  }
+
+  async rescheduleDelivery(
+    id: string,
+    newDeliveryDate: string,
+    trackingNote?: string
+  ): Promise<PurchaseOrderRecord> {
+    return this.updatePO(id, {
+      deliveryDate: newDeliveryDate,
+      status: 'scheduled',
+      receivedAt: null,
+      ...(trackingNote !== undefined ? { trackingNote } : {}),
+    });
+  }
+
+  async markCancelled(id: string, trackingNote?: string): Promise<PurchaseOrderRecord> {
+    const existing = await idbGetById<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS, id);
+    if (!existing) throw new Error('Đơn PO không tồn tại.');
+    const updated: PurchaseOrderRecord = {
+      ...existing,
+      status: 'cancelled',
+      ...(trackingNote !== undefined ? { trackingNote } : {}),
+      updatedAt: new Date().toISOString(),
+    };
+    await idbPut<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS, updated);
+    return updated;
+  }
+
+  async deletePO(id: string): Promise<void> {
+    const existing = await idbGetById<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS, id);
+    await idbDelete(STORES.PURCHASE_ORDERS, id);
+    if (existing?.fileRefId) {
+      await idbDelete(STORES.PO_FILES, existing.fileRefId).catch(() => {});
+    }
+  }
+
+  async deleteBatchPOs(ids: string[]): Promise<void> {
+    await Promise.all(ids.map((id) => this.deletePO(id)));
+  }
+
+  async getPOFile(fileRefId: string): Promise<StoredPOFile | undefined> {
+    return (await idbGetById<StoredPOFile>(STORES.PO_FILES, fileRefId)) ?? undefined;
+  }
+
+  private async saveOriginalFile(
+    poId: string,
+    file: File,
+    hash: string
+  ): Promise<string | undefined> {
+    if (file.size > MAX_STORED_FILE_BYTES) return undefined;
+    try {
+      const fileRefId = generatePOId('pofile');
+      const record: StoredPOFile = {
+        id: fileRefId,
+        poId,
+        name: file.name,
+        mimeType: file.type || (file.name.toLowerCase().endsWith('.pdf') ? 'application/pdf' : 'image/jpeg'),
+        size: file.size,
+        blob: file,
+        hash,
+        createdAt: new Date().toISOString(),
+      };
+      await idbPut<StoredPOFile>(STORES.PO_FILES, record);
+      return fileRefId;
+    } catch {
+      return undefined;
+    }
+  }
+
+  /**
+   * High-speed concurrent batch ingestion pipeline (4 parallel workers).
+   * Streams each parsed PO straight into IndexedDB + notifies caller immediately.
+   */
+  async importPOFiles(
+    files: File[],
+    callbacks?: {
+      onItemUpdate?: (item: POBatchUploadItem) => void;
+      onPOReady?: (po: PurchaseOrderRecord, action: 'created' | 'updated') => void;
+    }
+  ): Promise<{
+    created: number;
+    updated: number;
+    duplicates: number;
+    errors: number;
+  }> {
+    const existingAll = await this.getAllPOs();
+    const byHash = new Map<string, PurchaseOrderRecord>();
+    const byPoNumber = new Map<string, PurchaseOrderRecord>();
+    for (const po of existingAll) {
+      if (po.sourceHash) byHash.set(po.sourceHash, po);
+      if (po.poNumber) byPoNumber.set(po.poNumber.toUpperCase(), po);
+    }
+
+    let created = 0;
+    let updated = 0;
+    let duplicates = 0;
+    let errors = 0;
+
+    const queue: Array<{ file: File; uploadItem: POBatchUploadItem }> = files.map((file) => ({
+      file,
+      uploadItem: {
+        id: generatePOId('up'),
+        fileName: file.name,
+        fileSize: file.size,
+        status: 'queued',
+      },
+    }));
+
+    for (const entry of queue) {
+      callbacks?.onItemUpdate?.({ ...entry.uploadItem });
+    }
+
+    const CONCURRENCY = 4;
+    let cursor = 0;
+
+    const worker = async () => {
+      while (cursor < queue.length) {
+        const idx = cursor++;
+        const { file, uploadItem } = queue[idx];
+        try {
+          uploadItem.status = 'parsing';
+          callbacks?.onItemUpdate?.({ ...uploadItem });
+
+          const parsed = await parsePOFile(file, (stage) => {
+            uploadItem.status = stage;
+            callbacks?.onItemUpdate?.({ ...uploadItem });
+          });
+
+          const hash = parsed.record.sourceHash;
+          const poKey = (parsed.record.poNumber || '').trim().toUpperCase();
+
+          // Exact byte-identical file already imported -> skip cleanly
+          const exactDup = byHash.get(hash);
+          if (exactDup) {
+            duplicates++;
+            uploadItem.status = 'duplicate';
+            uploadItem.poNumber = exactDup.poNumber;
+            uploadItem.vendorName = exactDup.vendorName;
+            uploadItem.elapsedMs = parsed.elapsedMs;
+            uploadItem.method = parsed.record.extractionMethod;
+            callbacks?.onItemUpdate?.({ ...uploadItem });
+            continue;
+          }
+
+          const now = new Date().toISOString();
+          const samePo = poKey ? byPoNumber.get(poKey) : undefined;
+
+          if (samePo) {
+            // Re-uploaded revised PO with same PO number -> preserve tracking status if already received
+            const fileRefId =
+              (await this.saveOriginalFile(samePo.id, file, hash)) ?? samePo.fileRefId;
+            const nextRecord: PurchaseOrderRecord = {
+              ...samePo,
+              ...parsed.record,
+              id: samePo.id,
+              status: samePo.status === 'received' || samePo.status === 'cancelled' ? samePo.status : parsed.record.status,
+              receivedAt: samePo.receivedAt ?? null,
+              trackingNote: samePo.trackingNote,
+              remindedAt: samePo.deliveryDate !== parsed.record.deliveryDate ? {} : samePo.remindedAt,
+              fileRefId,
+              createdAt: samePo.createdAt,
+              updatedAt: now,
+            };
+            await idbPut<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS, nextRecord);
+            byHash.set(hash, nextRecord);
+            byPoNumber.set(poKey, nextRecord);
+            updated++;
+            uploadItem.status = 'done';
+            uploadItem.poNumber = nextRecord.poNumber;
+            uploadItem.vendorName = nextRecord.vendorName;
+            uploadItem.elapsedMs = parsed.elapsedMs;
+            uploadItem.method = nextRecord.extractionMethod;
+            callbacks?.onItemUpdate?.({ ...uploadItem });
+            callbacks?.onPOReady?.(nextRecord, 'updated');
+          } else {
+            const newId = generatePOId('po');
+            const fileRefId = await this.saveOriginalFile(newId, file, hash);
+            const newRecord: PurchaseOrderRecord = {
+              ...parsed.record,
+              id: newId,
+              fileRefId,
+              createdAt: now,
+              updatedAt: now,
+            };
+            await idbPut<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS, newRecord);
+            byHash.set(hash, newRecord);
+            if (poKey) byPoNumber.set(poKey, newRecord);
+            created++;
+            uploadItem.status = 'done';
+            uploadItem.poNumber = newRecord.poNumber;
+            uploadItem.vendorName = newRecord.vendorName;
+            uploadItem.elapsedMs = parsed.elapsedMs;
+            uploadItem.method = newRecord.extractionMethod;
+            callbacks?.onItemUpdate?.({ ...uploadItem });
+            callbacks?.onPOReady?.(newRecord, 'created');
+          }
+        } catch (err: any) {
+          errors++;
+          uploadItem.status = 'error';
+          uploadItem.error = err?.message || 'Không thể đọc file này';
+          callbacks?.onItemUpdate?.({ ...uploadItem });
+        }
+      }
+    };
+
+    const workers = Array.from({ length: Math.min(CONCURRENCY, queue.length) }, () => worker());
+    await Promise.all(workers);
+
+    return { created, updated, duplicates, errors };
+  }
+
+  exportPOsToExcel(orders: PurchaseOrderRecord[]): void {
+    const todayISO = getVietnamTodayISO();
+    const statusLabel = (po: PurchaseOrderRecord): string => {
+      switch (computePOStatus(po, todayISO)) {
+        case 'due_today': return 'Đến hạn hôm nay';
+        case 'overdue': return 'Quá hạn';
+        case 'scheduled': return 'Chờ giao';
+        case 'partially_received': return 'Về một phần';
+        case 'received': return 'Đã nhận đủ';
+        case 'cancelled': return 'Đã huỷ';
+      }
+    };
+
+    const summaryRows = orders.map((po, idx) => ({
+      'STT': idx + 1,
+      'Số chứng từ (PO)': po.poNumber || '—',
+      'Mã NCC': po.vendorCode || '—',
+      'Tên NCC': po.vendorName || '—',
+      'Ngày chứng từ': formatISODateVi(po.documentDate),
+      'Ngày giao hàng': formatISODateVi(po.deliveryDate),
+      'Chi nhánh / Kho': po.branchCode || po.branchAddress || '—',
+      'Số dòng SKU': po.items.length,
+      'Tổng tiền hàng (VND)': po.grandTotal,
+      'Trạng thái': statusLabel(po),
+      'Ghi chú': po.trackingNote || po.note || '',
+    }));
+
+    const detailRows: Array<Record<string, unknown>> = [];
+    for (const po of orders) {
+      if (po.items.length === 0) {
+        detailRows.push({
+          'Số PO': po.poNumber || '—',
+          'Mã NCC': po.vendorCode || '—',
+          'Tên NCC': po.vendorName || '—',
+          'Ngày giao hàng': formatISODateVi(po.deliveryDate),
+          'Mã hàng': '',
+          'Barcode/PLU': '',
+          'Tên mặt hàng': '',
+          'SL đặt': 0,
+          'SL thực nhận': '',
+          'ĐVT': '',
+          'Thành tiền trước VAT': 0,
+          'Tổng tiền hàng PO': po.grandTotal,
+          'Trạng thái': statusLabel(po),
+        });
+      } else {
+        for (const it of po.items) {
+          detailRows.push({
+            'Số PO': po.poNumber || '—',
+            'Mã NCC': po.vendorCode || '—',
+            'Tên NCC': po.vendorName || '—',
+            'Ngày giao hàng': formatISODateVi(po.deliveryDate),
+            'Mã hàng': it.internalCode,
+            'Barcode/PLU': it.barcode,
+            'Tên mặt hàng': it.itemName,
+            'SL đặt': it.qtyOrdered,
+            'SL thực nhận': it.qtyReceived ?? '',
+            'ĐVT': it.uom,
+            'Thành tiền trước VAT': it.lineTotalBeforeVat,
+            'Tổng tiền hàng PO': po.grandTotal,
+            'Trạng thái': statusLabel(po),
+          });
+        }
+      }
+    }
+
+    const wb = XLSX.utils.book_new();
+    const wsSummary = XLSX.utils.json_to_sheet(summaryRows);
+    const wsDetail = XLSX.utils.json_to_sheet(detailRows);
+
+    wsSummary['!cols'] = [
+      { wch: 6 }, { wch: 16 }, { wch: 12 }, { wch: 32 },
+      { wch: 14 }, { wch: 14 }, { wch: 20 }, { wch: 12 },
+      { wch: 20 }, { wch: 18 }, { wch: 26 },
+    ];
+    wsDetail['!cols'] = [
+      { wch: 14 }, { wch: 12 }, { wch: 28 }, { wch: 14 },
+      { wch: 14 }, { wch: 18 }, { wch: 34 }, { wch: 10 },
+      { wch: 12 }, { wch: 10 }, { wch: 18 }, { wch: 18 }, { wch: 16 },
+    ];
+
+    XLSX.utils.book_append_sheet(wb, wsSummary, 'TONG HOP PO');
+    XLSX.utils.book_append_sheet(wb, wsDetail, 'CHI TIET MAT HANG');
+
+    const dateStamp = getVietnamTodayISO();
+    XLSX.writeFile(wb, `Buyo_QuanLy_PO_${dateStamp}.xlsx`);
+  }
+}
+
+export const poService = new POService();

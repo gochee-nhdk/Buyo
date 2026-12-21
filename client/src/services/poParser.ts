@@ -1,0 +1,860 @@
+import type {
+  POComputedStatus,
+  POParseResult,
+  POParseTextToken,
+  PurchaseOrderItem,
+  PurchaseOrderRecord,
+} from '@/types/po';
+import {
+  buildGeminiGenerationConfig,
+  FALLBACK_STABLE_FLASH_MODELS,
+  getGeminiGenerateContentEndpoints,
+} from './geminiModelRegistry';
+import { getGeminiKeysPool } from './writingToolsService';
+
+const VIETNAM_TZ = 'Asia/Ho_Chi_Minh';
+const RECONCILIATION_TOLERANCE_VND = 1.01;
+const Y_ROW_TOLERANCE = 4.5;
+
+/**
+ * Returns today's calendar date in Vietnam timezone (YYYY-MM-DD).
+ * Never uses UTC ISO slicing so 00:00–06:59 GMT+7 never shifts backward by 1 day.
+ */
+export function getVietnamTodayISO(now: Date = new Date()): string {
+  try {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: VIETNAM_TZ,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).formatToParts(now);
+    const y = parts.find((p) => p.type === 'year')?.value;
+    const m = parts.find((p) => p.type === 'month')?.value;
+    const d = parts.find((p) => p.type === 'day')?.value;
+    if (y && m && d) return `${y}-${m}-${d}`;
+  } catch {
+    // Fallback below if Intl timeZone is unavailable
+  }
+  const utcMs = now.getTime() + 7 * 60 * 60 * 1000;
+  const vn = new Date(utcMs);
+  const y = vn.getUTCFullYear();
+  const m = String(vn.getUTCMonth() + 1).padStart(2, '0');
+  const d = String(vn.getUTCDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+export function getVietnamCurrentHour(now: Date = new Date()): number {
+  try {
+    const parts = new Intl.DateTimeFormat('en-GB', {
+      timeZone: VIETNAM_TZ,
+      hour: '2-digit',
+      hour12: false,
+    }).formatToParts(now);
+    const h = Number(parts.find((p) => p.type === 'hour')?.value);
+    if (Number.isFinite(h)) return h % 24;
+  } catch {
+    // Fallback below
+  }
+  const utcMs = now.getTime() + 7 * 60 * 60 * 1000;
+  return new Date(utcMs).getUTCHours();
+}
+
+export function addDaysToISO(isoDate: string, days: number): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return isoDate;
+  const [y, m, d] = isoDate.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d + days));
+  const yy = dt.getUTCFullYear();
+  const mm = String(dt.getUTCMonth() + 1).padStart(2, '0');
+  const dd = String(dt.getUTCDate()).padStart(2, '0');
+  return `${yy}-${mm}-${dd}`;
+}
+
+export function diffDaysISO(fromISO: string, toISO: string): number | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(fromISO) || !/^\d{4}-\d{2}-\d{2}$/.test(toISO)) return null;
+  const [y1, m1, d1] = fromISO.split('-').map(Number);
+  const [y2, m2, d2] = toISO.split('-').map(Number);
+  const t1 = Date.UTC(y1, m1 - 1, d1);
+  const t2 = Date.UTC(y2, m2 - 1, d2);
+  return Math.round((t2 - t1) / 86400000);
+}
+
+export function formatISODateVi(isoDate: string | undefined | null): string {
+  if (!isoDate) return '—';
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate.trim());
+  if (!m) return isoDate;
+  return `${m[3]}/${m[2]}/${m[1]}`;
+}
+
+export function normalizeVietnameseDate(raw: string | undefined | null): string {
+  if (!raw) return '';
+  const clean = raw.trim();
+  const iso = /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/.exec(clean);
+  if (iso) {
+    return `${iso[1]}-${iso[2].padStart(2, '0')}-${iso[3].padStart(2, '0')}`;
+  }
+  const dmy = /(\d{1,2})[./-](\d{1,2})[./-](\d{4})/.exec(clean);
+  if (dmy) {
+    const day = Number(dmy[1]);
+    const month = Number(dmy[2]);
+    const year = Number(dmy[3]);
+    if (month >= 1 && month <= 12 && day >= 1 && day <= 31 && year >= 2000 && year <= 2100) {
+      return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    }
+  }
+  return '';
+}
+
+export function parseMoneyNumber(raw: string | number | undefined | null): number {
+  if (typeof raw === 'number') return Number.isFinite(raw) ? raw : 0;
+  if (!raw) return 0;
+  let str = String(raw).trim().replace(/[^\d.,-]/g, '');
+  if (!str) return 0;
+  // Standard SAP/VN PO format: 1,040,498.00 or 4,725,000.00
+  if (str.includes(',') && str.includes('.')) {
+    const lastComma = str.lastIndexOf(',');
+    const lastDot = str.lastIndexOf('.');
+    if (lastDot > lastComma) {
+      str = str.replace(/,/g, '');
+    } else {
+      str = str.replace(/\./g, '').replace(',', '.');
+    }
+  } else if (str.includes(',')) {
+    const parts = str.split(',');
+    if (parts[parts.length - 1].length === 3) {
+      str = str.replace(/,/g, '');
+    } else {
+      str = str.replace(',', '.');
+    }
+  }
+  const num = Number(str);
+  return Number.isFinite(num) ? num : 0;
+}
+
+export function computePOStatus(
+  po: Pick<PurchaseOrderRecord, 'status' | 'deliveryDate'>,
+  todayISO: string = getVietnamTodayISO()
+): POComputedStatus {
+  if (po.status === 'received' || po.status === 'cancelled' || po.status === 'partially_received') {
+    return po.status;
+  }
+  if (!po.deliveryDate || !/^\d{4}-\d{2}-\d{2}$/.test(po.deliveryDate)) {
+    return 'scheduled';
+  }
+  if (po.deliveryDate === todayISO) return 'due_today';
+  if (po.deliveryDate < todayISO) return 'overdue';
+  return 'scheduled';
+}
+
+export async function sha256HexFromBytes(bytes: ArrayBuffer | Uint8Array): Promise<string> {
+  const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  if (typeof crypto !== 'undefined' && crypto.subtle) {
+    const copy = new Uint8Array(u8.byteLength);
+    copy.set(u8);
+    const digest = await crypto.subtle.digest('SHA-256', copy.buffer);
+    return Array.from(new Uint8Array(digest))
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('');
+  }
+  // Deterministic fallback hash for non-WebCrypto test runtimes
+  let h1 = 0xdeadbeef;
+  let h2 = 0x41c6ce57;
+  for (let i = 0; i < u8.length; i++) {
+    h1 = Math.imul(h1 ^ u8[i], 2654435761);
+    h2 = Math.imul(h2 ^ u8[i], 1597334677);
+  }
+  return `${(h1 >>> 0).toString(16).padStart(8, '0')}${(h2 >>> 0).toString(16).padStart(8, '0')}`;
+}
+
+interface GroupedRow {
+  page: number;
+  y: number;
+  tokens: POParseTextToken[];
+  text: string;
+}
+
+/**
+ * Reconstruct logical lines from PDF coordinate tokens by clustering Y within tolerance
+ * and sorting left-to-right by X. Solves stream-order scrambling in SAP/Crystal Reports PDFs.
+ */
+export function groupTokensIntoRows(tokens: POParseTextToken[]): GroupedRow[] {
+  const byPage = new Map<number, POParseTextToken[]>();
+  for (const tok of tokens) {
+    const clean = tok.text.replace(/\s+/g, ' ').trim();
+    if (!clean) continue;
+    const list = byPage.get(tok.page) ?? [];
+    list.push({ ...tok, text: clean });
+    byPage.set(tok.page, list);
+  }
+
+  const allRows: GroupedRow[] = [];
+  const sortedPages = Array.from(byPage.keys()).sort((a, b) => a - b);
+
+  for (const page of sortedPages) {
+    const pageTokens = byPage.get(page)!;
+    // PDF coordinate system: higher Y is higher on the page
+    pageTokens.sort((a, b) => {
+      if (Math.abs(b.y - a.y) > Y_ROW_TOLERANCE) return b.y - a.y;
+      return a.x - b.x;
+    });
+
+    const pageRows: Array<{ y: number; tokens: POParseTextToken[] }> = [];
+    for (const tok of pageTokens) {
+      let target = pageRows.find((r) => Math.abs(r.y - tok.y) <= Y_ROW_TOLERANCE);
+      if (!target) {
+        target = { y: tok.y, tokens: [] };
+        pageRows.push(target);
+      }
+      target.tokens.push(tok);
+    }
+
+    // Re-sort rows top-to-bottom and tokens left-to-right
+    pageRows.sort((a, b) => b.y - a.y);
+    for (const r of pageRows) {
+      r.tokens.sort((a, b) => a.x - b.x);
+      allRows.push({
+        page,
+        y: r.y,
+        tokens: r.tokens,
+        text: r.tokens.map((t) => t.text).join(' '),
+      });
+    }
+  }
+
+  return allRows;
+}
+
+const ITEM_LINE_RE =
+  /^(\d{1,3})\s+([A-Z0-9][A-Z0-9._-]{2,24})\s+(\d{5,18}|[A-Z0-9-]{4,18})?\s*(.+?)\s+(\d[\d,.]*)\s+([^\d\s][^\d]{0,18}?)\s+(\d[\d,.]*)\s+(\d[\d,.]*)\s+(\d[\d,.]*)\s+(\d[\d,.]*)\s+(\d[\d,.]*)(?:\s+(\d{1,2}[./-]\d{1,2}[./-]\d{2,4}))?$/i;
+
+function parseItemRowText(rowText: string): PurchaseOrderItem | null {
+  const clean = rowText.replace(/\s+/g, ' ').trim();
+  const m = ITEM_LINE_RE.exec(clean);
+  if (!m) return null;
+
+  const lineNo = Number(m[1]);
+  const internalCode = (m[2] || '').trim();
+  let barcode = (m[3] || '').trim();
+  let itemName = (m[4] || '').trim();
+
+  // If barcode looks like part of the item name (not mostly digits), fold it back into itemName
+  if (barcode && !/^\d{6,18}$/.test(barcode)) {
+    itemName = `${barcode} ${itemName}`.trim();
+    barcode = '';
+  }
+
+  const qtyOrdered = parseMoneyNumber(m[5]);
+  const uom = (m[6] || '').trim();
+  const unitPriceBeforeVat = parseMoneyNumber(m[7]);
+  const discountPct = parseMoneyNumber(m[8]);
+  const unitPriceAfterDiscount = parseMoneyNumber(m[9]);
+  const vatPct = parseMoneyNumber(m[10]);
+  const lineTotalBeforeVat = parseMoneyNumber(m[11]);
+  const expiryDate = m[12] ? normalizeVietnameseDate(m[12]) || m[12] : undefined;
+
+  if (!internalCode || !itemName || qtyOrdered <= 0) return null;
+
+  return {
+    lineNo,
+    internalCode,
+    barcode,
+    itemName,
+    qtyOrdered,
+    qtyReceived: null,
+    uom,
+    unitPriceBeforeVat,
+    discountPct,
+    unitPriceAfterDiscount,
+    vatPct,
+    lineTotalBeforeVat,
+    ...(expiryDate ? { expiryDate } : {}),
+  };
+}
+
+function extractFallbackFromFileName(fileName: string): {
+  poNumber?: string;
+  vendorName?: string;
+  note?: string;
+} {
+  const base = fileName.replace(/\.[^.]+$/, '').trim();
+  // Pattern: "124986 - JUST VIỆT - ANTSOMI" or "PO-124986 - NCC"
+  const parts = base.split(/\s*-\s*/).map((p) => p.trim()).filter(Boolean);
+  const out: { poNumber?: string; vendorName?: string; note?: string } = {};
+  if (parts.length > 0) {
+    const numMatch = /^(?:PO[-_\s]*)?(\d{4,10})$/i.exec(parts[0]);
+    if (numMatch) {
+      out.poNumber = `PO-${numMatch[1]}`;
+    }
+  }
+  if (parts.length >= 2) {
+    out.vendorName = parts[1];
+  }
+  if (parts.length >= 3) {
+    out.note = parts.slice(2).join(' - ');
+  }
+  return out;
+}
+
+/**
+ * Mathematical Reconciliation Gate (±1 VND tolerance for VAT rounding).
+ * Flags missing critical fields or arithmetic mismatches without blocking import.
+ */
+export function reconcilePurchaseOrder(
+  record: Omit<PurchaseOrderRecord, 'id' | 'createdAt' | 'updatedAt' | 'fileRefId'>
+): { needsReview: boolean; discrepancyNotes: string[]; confidence: number } {
+  const notes: string[] = [];
+  let penalty = 0;
+
+  if (!record.poNumber) {
+    notes.push('Thiếu số chứng từ (PO)');
+    penalty += 0.35;
+  }
+  if (!record.vendorName) {
+    notes.push('Thiếu tên nhà cung cấp');
+    penalty += 0.2;
+  }
+  if (!record.deliveryDate) {
+    notes.push('Thiếu ngày giao hàng');
+    penalty += 0.3;
+  }
+  if (record.items.length === 0) {
+    notes.push('Không trích xuất được dòng mặt hàng nào');
+    penalty += 0.4;
+  }
+
+  if (record.items.length > 0) {
+    const itemsSum = record.items.reduce((acc, it) => acc + (it.lineTotalBeforeVat || 0), 0);
+    if (record.subtotalBeforeVat > 0 && Math.abs(itemsSum - record.subtotalBeforeVat) > RECONCILIATION_TOLERANCE_VND) {
+      const diff = Math.round(itemsSum - record.subtotalBeforeVat);
+      notes.push(`Tổng dòng hàng (${itemsSum.toLocaleString('vi-VN')}) lệch Tổng trước VAT (${record.subtotalBeforeVat.toLocaleString('vi-VN')}): ${diff > 0 ? '+' : ''}${diff.toLocaleString('vi-VN')} ₫`);
+      penalty += 0.25;
+    }
+  }
+
+  if (record.subtotalBeforeVat > 0 && record.subtotalAfterDiscount > 0) {
+    const expectedAfterDiscount = record.subtotalBeforeVat - record.orderDiscountAmount;
+    if (Math.abs(expectedAfterDiscount - record.subtotalAfterDiscount) > RECONCILIATION_TOLERANCE_VND) {
+      notes.push('Tổng tiền sau chiết khấu chưa khớp phép trừ chiết khấu đơn hàng');
+      penalty += 0.15;
+    }
+  }
+
+  if (record.grandTotal > 0 && record.subtotalAfterDiscount > 0) {
+    const expectedGrand = record.subtotalAfterDiscount + record.vatTotal;
+    if (Math.abs(expectedGrand - record.grandTotal) > RECONCILIATION_TOLERANCE_VND) {
+      const diff = Math.round(expectedGrand - record.grandTotal);
+      notes.push(`Tổng tiền hàng (${record.grandTotal.toLocaleString('vi-VN')}) lệch Tổng sau CK + VAT (${expectedGrand.toLocaleString('vi-VN')}): ${diff > 0 ? '+' : ''}${diff.toLocaleString('vi-VN')} ₫`);
+      penalty += 0.25;
+    }
+  }
+
+  const confidence = Math.max(0.05, Math.min(1, Number((1 - penalty).toFixed(2))));
+  return {
+    needsReview: notes.length > 0,
+    discrepancyNotes: notes,
+    confidence,
+  };
+}
+
+/**
+ * Pure coordinate-based PO parser (Tier 1, zero-LLM).
+ * Runs in < 10ms on standard ERP/SAP PDF exports.
+ */
+export function parsePOTextItems(
+  tokens: POParseTextToken[],
+  fileName: string,
+  sourceHash: string,
+  pageCount = 1,
+  startedAt = Date.now()
+): POParseResult {
+  const rows = groupTokensIntoRows(tokens);
+  const fullText = rows.map((r) => r.text).join('\n');
+
+  let poNumber = '';
+  let documentDate = '';
+  let deliveryDate = '';
+  let vendorCode = '';
+  let vendorName = '';
+  let vendorPhone = '';
+  let branchCode = '';
+  let branchAddress = '';
+  let note = '';
+  let buyerName = '';
+
+  let subtotalBeforeVat = 0;
+  let orderDiscountPct = 0;
+  let orderDiscountAmount = 0;
+  let subtotalAfterDiscount = 0;
+  let vatTotal = 0;
+  let grandTotal = 0;
+
+  const items: PurchaseOrderItem[] = [];
+  let inItemsSection = false;
+  let inFooterSignature = false;
+
+  for (let i = 0; i < rows.length; i++) {
+    const line = rows[i].text;
+
+    // Header metadata extraction (handles glued tokens like "Mã NCC:V0002011Tên NCC:HỘ KINH DOANH...")
+    if (!vendorCode) {
+      const mCode = /Mã\s*NCC\s*:\s*([A-Z0-9._-]+?)(?=\s*Tên\s*NCC|\s|$)/i.exec(line);
+      if (mCode) {
+        vendorCode = mCode[1].trim();
+      }
+    }
+    if (!vendorName) {
+      const mName = /Tên\s*NCC\s*:\s*(.+?)(?=\s*(?:Mã\s*NCC|Số\s*ĐT|Số\s*hiệu|$))/i.exec(line);
+      if (mName) {
+        vendorName = mName[1].trim();
+      }
+    }
+    if (!vendorPhone) {
+      const mPhone = /Số\s*ĐT\s*NCC\s*:\s*([0-9+().\s-]{6,25})/i.exec(line);
+      if (mPhone) vendorPhone = mPhone[1].trim();
+    }
+    if (!poNumber) {
+      const mPo = /Số\s*(?:hiệu\s*)?chứng\s*từ\s*:\s*([A-Z0-9/_-]+)/i.exec(line);
+      if (mPo) poNumber = mPo[1].trim();
+    }
+    if (!documentDate) {
+      const mDocDate = /Ngày\s*chứng\s*từ\s*:\s*(\d{1,2}[./-]\d{1,2}[./-]\d{4})/i.exec(line);
+      if (mDocDate) documentDate = normalizeVietnameseDate(mDocDate[1]);
+    }
+    if (!deliveryDate) {
+      const mDelDate = /Ngày\s*giao\s*hàng\s*:\s*(\d{1,2}[./-]\d{1,2}[./-]\d{4})/i.exec(line);
+      if (mDelDate) deliveryDate = normalizeVietnameseDate(mDelDate[1]);
+    }
+    if (!note) {
+      const mNote = /^Ghi\s*chú\s*:\s*(.+)$/i.exec(line);
+      if (mNote) note = mNote[1].trim();
+    }
+    if (!branchAddress) {
+      const mBranch = /Chi\s*nhánh\s*yêu\s*cầu\s*:\s*(.+)$/i.exec(line);
+      if (mBranch) {
+        branchAddress = mBranch[1].trim();
+        const codeMatch = /^([A-Z]{2,4}\d{1,3})\b/i.exec(branchAddress);
+        if (codeMatch) branchCode = codeMatch[1].toUpperCase();
+      }
+    }
+
+    // Detect table header start
+    if (/(?:Internal\s*Code|Barcode\/PLU|Mặt\s*hàng)/i.test(line)) {
+      inItemsSection = true;
+      continue;
+    }
+
+    // Detect totals block
+    if (/TỔNG\s*CỘNG\s*TRƯỚC\s*THUẾ\s*VAT/i.test(line)) {
+      inItemsSection = false;
+      const numMatch = line.match(/([\d,]+\.\d{2}|[\d.,]+)\s*$/);
+      if (numMatch) subtotalBeforeVat = parseMoneyNumber(numMatch[1]);
+      continue;
+    }
+    if (/CHIẾT\s*KHẤU\s*ĐƠN\s*HÀNG/i.test(line)) {
+      inItemsSection = false;
+      const pctMatch = /CHIẾT\s*KHẤU\s*ĐƠN\s*HÀNG\s*([\d.,]+)\s*\(%\)/i.exec(line);
+      if (pctMatch) orderDiscountPct = parseMoneyNumber(pctMatch[1]);
+      const amtMatch = line.match(/([\d,]+\.\d{2})\s*$/);
+      if (amtMatch) orderDiscountAmount = parseMoneyNumber(amtMatch[1]);
+      continue;
+    }
+    if (/TỔNG\s*TIỀN\s*SAU\s*CHIẾT\s*KHẤU/i.test(line)) {
+      inItemsSection = false;
+      const numMatch = line.match(/([\d,]+\.\d{2}|[\d.,]+)\s*$/);
+      if (numMatch) subtotalAfterDiscount = parseMoneyNumber(numMatch[1]);
+      continue;
+    }
+    if (/TỔNG\s*TIỀN\s*THUẾ\s*VAT/i.test(line)) {
+      inItemsSection = false;
+      const numMatch = line.match(/([\d,]+\.\d{2}|[\d.,]+)\s*$/);
+      if (numMatch) vatTotal = parseMoneyNumber(numMatch[1]);
+      continue;
+    }
+    if (/TỔNG\s*TIỀN\s*HÀNG/i.test(line)) {
+      inItemsSection = false;
+      const numMatch = line.match(/([\d,]+\.\d{2}|[\d.,]+)\s*$/);
+      if (numMatch) grandTotal = parseMoneyNumber(numMatch[1]);
+      continue;
+    }
+
+    if (/Người\s*đặt\s*hàng/i.test(line)) {
+      inFooterSignature = true;
+      continue;
+    }
+    if (inFooterSignature && !buyerName && line.length >= 3 && line.length <= 60 && !/\d/.test(line)) {
+      buyerName = line.trim();
+      inFooterSignature = false;
+      continue;
+    }
+
+    // Parse item lines (supports wrapped multi-line item names)
+    if (inItemsSection) {
+      const parsed = parseItemRowText(line);
+      if (parsed) {
+        items.push(parsed);
+      } else if (items.length > 0 && !/^\d+\s+[A-Z0-9]/i.test(line) && !/^\(VND\)|^\(%\)|^khấu/i.test(line)) {
+        // Continuation line for previous item's wrapped name
+        const isPureNumbers = /^[\d.,%\s]+$/.test(line);
+        if (!isPureNumbers && line.length <= 120) {
+          items[items.length - 1].itemName = `${items[items.length - 1].itemName} ${line}`.replace(/\s+/g, ' ').trim();
+        }
+      }
+    }
+  }
+
+  // Fallback to filename ONLY for fields genuinely missing inside PDF
+  const fnFallback = extractFallbackFromFileName(fileName);
+  if (!poNumber && fnFallback.poNumber) poNumber = fnFallback.poNumber;
+  if (!vendorName && fnFallback.vendorName) vendorName = fnFallback.vendorName;
+  if (!note && fnFallback.note) note = fnFallback.note;
+
+  // Derive subtotal/grandTotal if one of them was omitted on a non-standard template
+  if (subtotalBeforeVat === 0 && items.length > 0) {
+    subtotalBeforeVat = items.reduce((s, it) => s + it.lineTotalBeforeVat, 0);
+  }
+  if (subtotalAfterDiscount === 0 && subtotalBeforeVat > 0) {
+    subtotalAfterDiscount = Math.max(0, subtotalBeforeVat - orderDiscountAmount);
+  }
+  if (grandTotal === 0 && subtotalAfterDiscount > 0) {
+    grandTotal = subtotalAfterDiscount + vatTotal;
+  }
+
+  const baseRecord: Omit<PurchaseOrderRecord, 'id' | 'createdAt' | 'updatedAt' | 'fileRefId'> = {
+    poNumber,
+    documentDate,
+    deliveryDate,
+    vendorCode,
+    vendorName,
+    ...(vendorPhone ? { vendorPhone } : {}),
+    ...(branchCode ? { branchCode } : {}),
+    ...(branchAddress ? { branchAddress } : {}),
+    ...(note ? { note } : {}),
+    ...(buyerName ? { buyerName } : {}),
+    items,
+    subtotalBeforeVat,
+    orderDiscountPct,
+    orderDiscountAmount,
+    subtotalAfterDiscount,
+    vatTotal,
+    grandTotal,
+    status: 'scheduled',
+    needsReview: false,
+    discrepancyNotes: [],
+    extractionMethod: 'pdf-vector',
+    confidence: 1,
+    sourceFileName: fileName,
+    sourceHash,
+    fileMimeType: 'application/pdf',
+  };
+
+  const recon = reconcilePurchaseOrder(baseRecord);
+  baseRecord.needsReview = recon.needsReview;
+  baseRecord.discrepancyNotes = recon.discrepancyNotes;
+  baseRecord.confidence = recon.confidence;
+
+  return {
+    record: baseRecord,
+    rawTextLength: fullText.length,
+    pageCount,
+    elapsedMs: Math.max(1, Date.now() - startedAt),
+  };
+}
+
+let pdfjsLoadedPromise: Promise<typeof import('pdfjs-dist')> | null = null;
+
+async function getPdfJs(): Promise<typeof import('pdfjs-dist')> {
+  if (!pdfjsLoadedPromise) {
+    pdfjsLoadedPromise = (async () => {
+      const pdfjs = await import('pdfjs-dist');
+      if (typeof window !== 'undefined' && !pdfjs.GlobalWorkerOptions.workerSrc) {
+        const workerModule = await import('pdfjs-dist/build/pdf.worker.min.mjs?url');
+        pdfjs.GlobalWorkerOptions.workerSrc = workerModule.default;
+      }
+      return pdfjs;
+    })();
+  }
+  return pdfjsLoadedPromise;
+}
+
+export async function extractPdfCoordinateTokens(
+  buffer: ArrayBuffer
+): Promise<{ tokens: POParseTextToken[]; pageCount: number }> {
+  const pdfjs = await getPdfJs();
+  // Clone bytes so pdfjs transferring the buffer to its Web Worker never detaches caller's copy
+  const copy = new Uint8Array(buffer.byteLength);
+  copy.set(new Uint8Array(buffer));
+
+  const loadingTask = pdfjs.getDocument({
+    data: copy,
+    useSystemFonts: true,
+  });
+
+  const doc = await loadingTask.promise;
+  try {
+    const tokens: POParseTextToken[] = [];
+    for (let pageNum = 1; pageNum <= doc.numPages; pageNum++) {
+      const page = await doc.getPage(pageNum);
+      const textContent = await page.getTextContent();
+      for (const rawItem of textContent.items) {
+        if (!('str' in rawItem) || !rawItem.str || !rawItem.str.trim()) continue;
+        const tx = rawItem.transform;
+        tokens.push({
+          text: rawItem.str,
+          x: Number(tx[4]) || 0,
+          y: Number(tx[5]) || 0,
+          page: pageNum,
+        });
+      }
+      page.cleanup();
+    }
+    return { tokens, pageCount: doc.numPages };
+  } finally {
+    await loadingTask.destroy().catch(() => {});
+  }
+}
+
+function arrayBufferToBase64(buffer: ArrayBuffer): string {
+  const bytes = new Uint8Array(buffer);
+  const chunkSize = 0x8000;
+  const parts: string[] = [];
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    parts.push(String.fromCharCode(...bytes.subarray(i, i + chunkSize)));
+  }
+  return btoa(parts.join(''));
+}
+
+const GEMINI_PO_PROMPT = `Trích xuất chính xác toàn bộ thông tin Đơn mua hàng (PO) từ tài liệu này thành JSON thuần (không markdown).
+Schema bắt buộc:
+{
+  "poNumber": "string (ví dụ PO-124986)",
+  "documentDate": "YYYY-MM-DD",
+  "deliveryDate": "YYYY-MM-DD",
+  "vendorCode": "string (ví dụ V0000344)",
+  "vendorName": "string",
+  "vendorPhone": "string",
+  "branchCode": "string (ví dụ DC02)",
+  "branchAddress": "string",
+  "note": "string",
+  "buyerName": "string",
+  "subtotalBeforeVat": number,
+  "orderDiscountPct": number,
+  "orderDiscountAmount": number,
+  "subtotalAfterDiscount": number,
+  "vatTotal": number,
+  "grandTotal": number,
+  "items": [
+    {
+      "lineNo": number,
+      "internalCode": "string",
+      "barcode": "string",
+      "itemName": "string",
+      "qtyOrdered": number,
+      "uom": "string",
+      "unitPriceBeforeVat": number,
+      "discountPct": number,
+      "unitPriceAfterDiscount": number,
+      "vatPct": number,
+      "lineTotalBeforeVat": number,
+      "expiryDate": "string"
+    }
+  ]
+}
+Quy tắc:
+- Giữ nguyên chính xác số chứng từ, mã NCC, mã hàng, barcode, tên hàng, số lượng, ĐVT và tổng tiền hàng từ chứng từ gốc.
+- Ngày định dạng YYYY-MM-DD. Số tiền/số lượng là kiểu number (không dấu phẩy).`;
+
+/**
+ * Tier 3 Fallback: Gemini Vision / Multimodal PDF extraction for scanned PDFs or images.
+ * Uses user's existing Google Gemini key pool (fm_gemini_api_keys_pool) & stable Flash models.
+ */
+export async function extractPOWithGemini(
+  buffer: ArrayBuffer,
+  mimeType: string,
+  fileName: string,
+  sourceHash: string,
+  startedAt = Date.now()
+): Promise<POParseResult> {
+  const pool = getGeminiKeysPool().filter((k) => k.isActive && k.key && k.key.trim());
+  if (pool.length === 0) {
+    throw new Error(
+      'File ảnh/PDF scan cần Google Gemini API Key để quét. Hãy thêm key tại Cài đặt → Trí tuệ nhân tạo.'
+    );
+  }
+
+  const base64Data = arrayBufferToBase64(buffer);
+  const models = FALLBACK_STABLE_FLASH_MODELS;
+  let lastError = 'Không thể quét tài liệu bằng Gemini.';
+
+  for (const keyItem of pool.slice(0, 3)) {
+    const apiKey = keyItem.key.trim();
+    const endpoints = getGeminiGenerateContentEndpoints(apiKey);
+    const candidateModels = keyItem.model ? [keyItem.model, ...models.filter((m) => m !== keyItem.model)] : models;
+
+    for (const model of candidateModels.slice(0, 2)) {
+      const generationConfig = buildGeminiGenerationConfig(model, {
+        temperature: 0.1,
+        maxOutputTokens: 4096,
+        responseMimeType: 'application/json',
+        thinkingLevel: 'minimal',
+      });
+
+      const body = {
+        contents: [
+          {
+            role: 'user',
+            parts: [
+              { text: GEMINI_PO_PROMPT },
+              { inlineData: { mimeType, data: base64Data } },
+            ],
+          },
+        ],
+        generationConfig,
+      };
+
+      for (const buildUrl of endpoints) {
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 25000);
+        try {
+          const res = await fetch(`${buildUrl(model)}?key=${encodeURIComponent(apiKey)}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body),
+            signal: controller.signal,
+          });
+          clearTimeout(timeoutId);
+
+          if (!res.ok) {
+            lastError = `Gemini HTTP ${res.status}`;
+            if (res.status === 429 || res.status === 401 || res.status === 403) break;
+            continue;
+          }
+
+          const json = await res.json();
+          const textPart =
+            json?.candidates?.[0]?.content?.parts
+              ?.filter((p: any) => typeof p?.text === 'string' && !p?.thought)
+              ?.map((p: any) => p.text)
+              ?.join('') || '';
+          const cleaned = textPart.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
+          const parsed = JSON.parse(cleaned);
+
+          const items: PurchaseOrderItem[] = Array.isArray(parsed.items)
+            ? parsed.items.map((it: any, idx: number) => ({
+                lineNo: Number(it.lineNo) || idx + 1,
+                internalCode: String(it.internalCode || '').trim(),
+                barcode: String(it.barcode || '').trim(),
+                itemName: String(it.itemName || '').trim(),
+                qtyOrdered: parseMoneyNumber(it.qtyOrdered),
+                qtyReceived: null,
+                uom: String(it.uom || '').trim(),
+                unitPriceBeforeVat: parseMoneyNumber(it.unitPriceBeforeVat),
+                discountPct: parseMoneyNumber(it.discountPct),
+                unitPriceAfterDiscount: parseMoneyNumber(it.unitPriceAfterDiscount),
+                vatPct: parseMoneyNumber(it.vatPct),
+                lineTotalBeforeVat: parseMoneyNumber(it.lineTotalBeforeVat),
+                ...(it.expiryDate ? { expiryDate: String(it.expiryDate).trim() } : {}),
+              }))
+            : [];
+
+          const fnFallback = extractFallbackFromFileName(fileName);
+          const baseRecord: Omit<PurchaseOrderRecord, 'id' | 'createdAt' | 'updatedAt' | 'fileRefId'> = {
+            poNumber: String(parsed.poNumber || fnFallback.poNumber || '').trim(),
+            documentDate: normalizeVietnameseDate(parsed.documentDate),
+            deliveryDate: normalizeVietnameseDate(parsed.deliveryDate),
+            vendorCode: String(parsed.vendorCode || '').trim(),
+            vendorName: String(parsed.vendorName || fnFallback.vendorName || '').trim(),
+            ...(parsed.vendorPhone ? { vendorPhone: String(parsed.vendorPhone).trim() } : {}),
+            ...(parsed.branchCode ? { branchCode: String(parsed.branchCode).trim() } : {}),
+            ...(parsed.branchAddress ? { branchAddress: String(parsed.branchAddress).trim() } : {}),
+            ...(parsed.note || fnFallback.note ? { note: String(parsed.note || fnFallback.note).trim() } : {}),
+            ...(parsed.buyerName ? { buyerName: String(parsed.buyerName).trim() } : {}),
+            items,
+            subtotalBeforeVat: parseMoneyNumber(parsed.subtotalBeforeVat),
+            orderDiscountPct: parseMoneyNumber(parsed.orderDiscountPct),
+            orderDiscountAmount: parseMoneyNumber(parsed.orderDiscountAmount),
+            subtotalAfterDiscount: parseMoneyNumber(parsed.subtotalAfterDiscount),
+            vatTotal: parseMoneyNumber(parsed.vatTotal),
+            grandTotal: parseMoneyNumber(parsed.grandTotal),
+            status: 'scheduled',
+            needsReview: false,
+            discrepancyNotes: [],
+            extractionMethod: 'gemini-vision',
+            confidence: 0.92,
+            sourceFileName: fileName,
+            sourceHash,
+            fileMimeType: mimeType,
+          };
+
+          const recon = reconcilePurchaseOrder(baseRecord);
+          baseRecord.needsReview = recon.needsReview;
+          baseRecord.discrepancyNotes = recon.discrepancyNotes;
+          baseRecord.confidence = Math.min(0.95, recon.confidence);
+
+          return {
+            record: baseRecord,
+            rawTextLength: cleaned.length,
+            pageCount: 1,
+            elapsedMs: Math.max(1, Date.now() - startedAt),
+          };
+        } catch (err: any) {
+          clearTimeout(timeoutId);
+          lastError = err?.name === 'AbortError' ? 'Quá thời gian phản hồi Gemini' : err?.message || lastError;
+        }
+      }
+    }
+  }
+
+  throw new Error(lastError);
+}
+
+/**
+ * Unified 3-Tier Hybrid PO File Parser:
+ * 1. PDF vector -> pdfjs-dist Y/X coordinate parser (zero-LLM, ~10-30ms)
+ * 2. Reconciliation Gate -> verifies ±1 VND math and critical fields
+ * 3. Scanned PDF (no text) or Image (JPG/PNG/WEBP) -> automatic Gemini Vision fallback
+ */
+export async function parsePOFile(
+  file: File,
+  onStageChange?: (stage: 'parsing' | 'ai_fallback') => void
+): Promise<POParseResult> {
+  const startedAt = Date.now();
+  const buffer = await file.arrayBuffer();
+  const sourceHash = await sha256HexFromBytes(buffer);
+  const mimeType = (file.type || '').toLowerCase();
+  const isPdf = mimeType === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+  const isImage =
+    mimeType.startsWith('image/') || /\.(jpe?g|png|webp|bmp|heic|heif)$/i.test(file.name);
+
+  if (!isPdf && !isImage) {
+    throw new Error('Chỉ hỗ trợ file PDF hoặc ảnh chụp đơn hàng (JPG, PNG, WEBP).');
+  }
+
+  if (isPdf) {
+    onStageChange?.('parsing');
+    const { tokens, pageCount } = await extractPdfCoordinateTokens(buffer);
+    const vectorResult = parsePOTextItems(tokens, file.name, sourceHash, pageCount, startedAt);
+
+    // If PDF has real text and extracted core PO data, return immediately without touching AI
+    if (vectorResult.rawTextLength >= 60 && (vectorResult.record.poNumber || vectorResult.record.items.length > 0)) {
+      return vectorResult;
+    }
+
+    // Scanned PDF (image-only PDF) -> try Gemini Vision fallback if key exists
+    const hasGeminiKey = getGeminiKeysPool().some((k) => k.isActive && k.key?.trim());
+    if (hasGeminiKey) {
+      onStageChange?.('ai_fallback');
+      return extractPOWithGemini(buffer, 'application/pdf', file.name, sourceHash, startedAt);
+    }
+
+    vectorResult.record.needsReview = true;
+    vectorResult.record.discrepancyNotes = [
+      ...vectorResult.record.discrepancyNotes,
+      'PDF dạng ảnh scan không có lớp text. Hãy thêm Google Gemini API Key trong Cài đặt để quét tự động.',
+    ];
+    return vectorResult;
+  }
+
+  // Image file -> Gemini Vision
+  onStageChange?.('ai_fallback');
+  const resolvedMime = mimeType || 'image/jpeg';
+  return extractPOWithGemini(buffer, resolvedMime, file.name, sourceHash, startedAt);
+}

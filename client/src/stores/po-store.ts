@@ -1,0 +1,198 @@
+import { create } from 'zustand';
+import type {
+  POBatchUploadItem,
+  POReminderSettings,
+  PurchaseOrderRecord,
+} from '@/types/po';
+import {
+  getPOReminderSettings,
+  poService,
+  savePOReminderSettings,
+  sortPurchaseOrders,
+} from '@/services/poService';
+import { computePOStatus, getVietnamTodayISO } from '@/services/poParser';
+
+interface POStoreState {
+  orders: PurchaseOrderRecord[];
+  loading: boolean;
+  initialized: boolean;
+  isUploading: boolean;
+  uploadQueue: POBatchUploadItem[];
+  reminderSettings: POReminderSettings;
+  urgentCount: number; // due_today + overdue count for sidebar badge
+
+  loadOrders: (options?: { silent?: boolean }) => Promise<void>;
+  uploadFiles: (files: File[]) => Promise<{
+    created: number;
+    updated: number;
+    duplicates: number;
+    errors: number;
+  }>;
+  clearUploadQueue: () => void;
+  markReceived: (id: string, trackingNote?: string) => Promise<PurchaseOrderRecord>;
+  markPartialReceived: (
+    id: string,
+    receivedByLine: Record<number, number>,
+    trackingNote?: string
+  ) => Promise<PurchaseOrderRecord>;
+  rescheduleDelivery: (
+    id: string,
+    newDeliveryDate: string,
+    trackingNote?: string
+  ) => Promise<PurchaseOrderRecord>;
+  markCancelled: (id: string, trackingNote?: string) => Promise<PurchaseOrderRecord>;
+  updateOrder: (
+    id: string,
+    patch: Partial<Omit<PurchaseOrderRecord, 'id' | 'createdAt'>>
+  ) => Promise<PurchaseOrderRecord>;
+  deleteOrder: (id: string) => Promise<void>;
+  deleteBatchOrders: (ids: string[]) => Promise<void>;
+  updateReminderSettings: (patch: Partial<POReminderSettings>) => void;
+}
+
+function countUrgent(orders: PurchaseOrderRecord[]): number {
+  const todayISO = getVietnamTodayISO();
+  let count = 0;
+  for (const po of orders) {
+    const st = computePOStatus(po, todayISO);
+    if (st === 'due_today' || st === 'overdue') count++;
+  }
+  return count;
+}
+
+export const usePOStore = create<POStoreState>((set, get) => ({
+  orders: [],
+  loading: false,
+  initialized: false,
+  isUploading: false,
+  uploadQueue: [],
+  reminderSettings: getPOReminderSettings(),
+  urgentCount: 0,
+
+  loadOrders: async (options) => {
+    if (!options?.silent && !get().initialized) {
+      set({ loading: true });
+    }
+    try {
+      const orders = await poService.getAllPOs();
+      set({
+        orders,
+        loading: false,
+        initialized: true,
+        urgentCount: countUrgent(orders),
+      });
+    } catch (err) {
+      console.warn('Failed to load purchase orders:', err);
+      set({ loading: false, initialized: true });
+    }
+  },
+
+  uploadFiles: async (files) => {
+    if (!files.length) {
+      return { created: 0, updated: 0, duplicates: 0, errors: 0 };
+    }
+    set({ isUploading: true, uploadQueue: [] });
+    try {
+      const summary = await poService.importPOFiles(files, {
+        onItemUpdate: (item) => {
+          set((state) => {
+            const idx = state.uploadQueue.findIndex((x) => x.id === item.id);
+            if (idx === -1) {
+              return { uploadQueue: [...state.uploadQueue, item] };
+            }
+            const next = [...state.uploadQueue];
+            next[idx] = item;
+            return { uploadQueue: next };
+          });
+        },
+        onPOReady: (po) => {
+          // Stream each parsed PO straight into the live list immediately
+          set((state) => {
+            const existsIdx = state.orders.findIndex((o) => o.id === po.id);
+            const nextRaw =
+              existsIdx >= 0
+                ? state.orders.map((o) => (o.id === po.id ? po : o))
+                : [po, ...state.orders];
+            const sorted = sortPurchaseOrders(nextRaw);
+            return {
+              orders: sorted,
+              urgentCount: countUrgent(sorted),
+            };
+          });
+        },
+      });
+      return summary;
+    } finally {
+      set({ isUploading: false });
+    }
+  },
+
+  clearUploadQueue: () => set({ uploadQueue: [] }),
+
+  markReceived: async (id, trackingNote) => {
+    const updated = await poService.markReceived(id, trackingNote);
+    set((state) => {
+      const sorted = sortPurchaseOrders(state.orders.map((o) => (o.id === id ? updated : o)));
+      return { orders: sorted, urgentCount: countUrgent(sorted) };
+    });
+    return updated;
+  },
+
+  markPartialReceived: async (id, receivedByLine, trackingNote) => {
+    const updated = await poService.markPartialReceived(id, receivedByLine, trackingNote);
+    set((state) => {
+      const sorted = sortPurchaseOrders(state.orders.map((o) => (o.id === id ? updated : o)));
+      return { orders: sorted, urgentCount: countUrgent(sorted) };
+    });
+    return updated;
+  },
+
+  rescheduleDelivery: async (id, newDeliveryDate, trackingNote) => {
+    const updated = await poService.rescheduleDelivery(id, newDeliveryDate, trackingNote);
+    set((state) => {
+      const sorted = sortPurchaseOrders(state.orders.map((o) => (o.id === id ? updated : o)));
+      return { orders: sorted, urgentCount: countUrgent(sorted) };
+    });
+    return updated;
+  },
+
+  markCancelled: async (id, trackingNote) => {
+    const updated = await poService.markCancelled(id, trackingNote);
+    set((state) => {
+      const sorted = sortPurchaseOrders(state.orders.map((o) => (o.id === id ? updated : o)));
+      return { orders: sorted, urgentCount: countUrgent(sorted) };
+    });
+    return updated;
+  },
+
+  updateOrder: async (id, patch) => {
+    const updated = await poService.updatePO(id, patch);
+    set((state) => {
+      const sorted = sortPurchaseOrders(state.orders.map((o) => (o.id === id ? updated : o)));
+      return { orders: sorted, urgentCount: countUrgent(sorted) };
+    });
+    return updated;
+  },
+
+  deleteOrder: async (id) => {
+    await poService.deletePO(id);
+    set((state) => {
+      const next = state.orders.filter((o) => o.id !== id);
+      return { orders: next, urgentCount: countUrgent(next) };
+    });
+  },
+
+  deleteBatchOrders: async (ids) => {
+    await poService.deleteBatchPOs(ids);
+    const idSet = new Set(ids);
+    set((state) => {
+      const next = state.orders.filter((o) => !idSet.has(o.id));
+      return { orders: next, urgentCount: countUrgent(next) };
+    });
+  },
+
+  updateReminderSettings: (patch) => {
+    const updated = savePOReminderSettings(patch);
+    set({ reminderSettings: updated });
+  },
+}));

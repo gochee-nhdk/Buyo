@@ -7,6 +7,7 @@ import { ErrorBoundary } from '@/components/ui/ErrorBoundary';
 import RoutesConfig from './routes';
 import { useUiStore, resolveTheme } from '@/stores/ui-store';
 import { useNoteStore } from '@/stores/note-store';
+import { usePOStore } from '@/stores/po-store';
 import { reminderService } from '@/services/reminderService';
 import { warmupBackend } from '@/lib/api';
 import { startApiKeyHealthMonitor } from '@/services/apiKeyHealth';
@@ -92,10 +93,12 @@ function ThemeSync() {
 
 function WorkspaceDataBootstrap() {
   const loadNotes = useNoteStore((s) => s.loadNotes);
+  const loadOrders = usePOStore((s) => s.loadOrders);
 
   useEffect(() => {
-    // Load local IndexedDB notes immediately
+    // Load local IndexedDB notes & purchase orders immediately
     loadNotes().catch(() => {});
+    loadOrders({ silent: true }).catch(() => {});
 
     // Wake up Render stateless proxy early (fire-and-forget)
     warmupBackend();
@@ -107,7 +110,7 @@ function WorkspaceDataBootstrap() {
       stopWatcher();
       stopKeyMonitor();
     };
-  }, [loadNotes]);
+  }, [loadNotes, loadOrders]);
 
   return null;
 }

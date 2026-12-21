@@ -1,6 +1,6 @@
 // Native IndexedDB Engine with high-performance persistent storage
 const DB_NAME = 'FM_WORKSPACE_DB';
-const DB_VERSION = 6;
+const DB_VERSION = 7;
 const LEGACY_FAKE_TOKEN = 'cloud-web-session';
 
 const readPersistedUserId = (): string | null => {
@@ -71,6 +71,8 @@ export const STORES = {
   ACTIVITIES: 'activities',
   NOTES: 'notes',
   ATTACHMENTS: 'attachments',
+  PURCHASE_ORDERS: 'purchase_orders',
+  PO_FILES: 'po_files',
 } as const;
 
 export type StoreName = (typeof STORES)[keyof typeof STORES];
@@ -143,6 +145,21 @@ export const getDB = (): Promise<IDBDatabase> => {
             attachStore.createIndex('hash', 'hash', { unique: false });
           }
         } catch (_) {}
+      }
+
+      if (!db.objectStoreNames.contains(STORES.PURCHASE_ORDERS)) {
+        const poStore = db.createObjectStore(STORES.PURCHASE_ORDERS, { keyPath: 'id' });
+        poStore.createIndex('poNumber', 'poNumber', { unique: false });
+        poStore.createIndex('deliveryDate', 'deliveryDate', { unique: false });
+        poStore.createIndex('status', 'status', { unique: false });
+        poStore.createIndex('vendorCode', 'vendorCode', { unique: false });
+        poStore.createIndex('sourceHash', 'sourceHash', { unique: false });
+      }
+
+      if (!db.objectStoreNames.contains(STORES.PO_FILES)) {
+        const poFileStore = db.createObjectStore(STORES.PO_FILES, { keyPath: 'id' });
+        poFileStore.createIndex('poId', 'poId', { unique: false });
+        poFileStore.createIndex('hash', 'hash', { unique: false });
       }
 
       if (db.objectStoreNames.contains('suppliers')) {

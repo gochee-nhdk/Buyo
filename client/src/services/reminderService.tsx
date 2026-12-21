@@ -3,6 +3,21 @@ import axios, { AxiosError } from 'axios';
 import { noteService } from './noteService';
 import { QuickNoteItem, TaskReminder, EmailProviderType } from '@/types/workspace';
 import { useNoteStore } from '@/stores/note-store';
+import { usePOStore } from '@/stores/po-store';
+import { getPOReminderSettings, poService } from './poService';
+import {
+  addDaysToISO,
+  computePOStatus,
+  formatISODateVi,
+  getVietnamCurrentHour,
+  getVietnamTodayISO,
+} from './poParser';
+import type { POReminderSettings, PurchaseOrderRecord } from '@/types/po';
+import {
+  SFClockFill,
+  SFExclamationmarkTriangleFill,
+  SFShippingboxFill,
+} from '@/components/ui/AppleIcon';
 import { api, COLD_START_TIMEOUT_MS, formatApiErrorMessage, getApiBaseUrl } from '@/lib/api';
 import {
   getCachedLocalSecret,
@@ -202,6 +217,9 @@ class ReminderService {
         if (msg.type === 'REMINDER_FIRED' && msg.key) {
           this.recentlyFired.set(msg.key, msg.firedAt || Date.now());
           void useNoteStore.getState().loadNotes().catch(() => {});
+          if (msg.key.startsWith('po:')) {
+            void usePOStore.getState().loadOrders({ silent: true }).catch(() => {});
+          }
         }
       };
       this.channel = bc;
@@ -622,19 +640,40 @@ class ReminderService {
   /**
    * Scan for notes and individual checklist items that have reached reminder time
    */
+  private navigateToPO(poId?: string): void {
+    try {
+      const target = poId ? `/purchase-orders?po=${encodeURIComponent(poId)}` : '/purchase-orders';
+      if (typeof window !== 'undefined') {
+        window.history.pushState({}, '', target);
+        window.dispatchEvent(new PopStateEvent('popstate'));
+      }
+    } catch (_) {}
+  }
+
   async checkDueReminders(): Promise<void> {
     if (this.isChecking) return;
 
-    // Zero-IO fast path: skip opening IndexedDB every 20s when loaded notes have zero active reminders
+    // Zero-IO fast path: skip opening IndexedDB every 20s when neither notes nor POs have active reminders
     const noteStoreState = useNoteStore.getState();
-    if (!noteStoreState.loading && noteStoreState.notes.length > 0) {
-      const hasPending = noteStoreState.notes.some(
-        (n) =>
-          (Boolean(n.reminderAt) && !n.reminderCompleted) ||
-          (Array.isArray(n.taskReminders) &&
-            n.taskReminders.some((tr) => Boolean(tr.reminderAt) && !tr.reminderCompleted))
-      );
-      if (!hasPending) return;
+    const poStoreState = usePOStore.getState();
+    const poSettings = getPOReminderSettings();
+    const hasPendingNote = noteStoreState.notes.some(
+      (n) =>
+        (Boolean(n.reminderAt) && !n.reminderCompleted) ||
+        (Array.isArray(n.taskReminders) &&
+          n.taskReminders.some((tr) => Boolean(tr.reminderAt) && !tr.reminderCompleted))
+    );
+    const hasPendingPO =
+      poSettings.enabled &&
+      poStoreState.orders.some((p) => p.status === 'scheduled' || p.status === 'partially_received');
+
+    if (
+      !noteStoreState.loading &&
+      poStoreState.initialized &&
+      !hasPendingNote &&
+      !hasPendingPO
+    ) {
+      return;
     }
 
     this.isChecking = true;
@@ -684,6 +723,9 @@ class ReminderService {
             console.warn(`Error processing reminder for note ${note.id}:`, noteErr);
           }
         }
+
+        // 3. Purchase Order (PO) delivery-date reminders
+        await this.checkDuePOReminders();
       });
     } catch (err) {
       console.warn('Reminder check error:', err);
@@ -866,6 +908,244 @@ class ReminderService {
       }).catch((err) => {
         console.warn('Auto send task reminder email failed:', err);
       });
+    }
+  }
+
+  /**
+   * Scan open Purchase Orders for D-0 delivery day, D-1 heads-up, and D+1+ overdue digest
+   */
+  private async checkDuePOReminders(): Promise<void> {
+    const settings = getPOReminderSettings();
+    if (!settings.enabled) return;
+
+    let orders: PurchaseOrderRecord[];
+    try {
+      orders = await poService.getAllPOs();
+    } catch {
+      return;
+    }
+    if (orders.length === 0) return;
+
+    const todayISO = getVietnamTodayISO();
+    const tomorrowISO = addDaysToISO(todayISO, 1);
+    const currentHour = getVietnamCurrentHour();
+    const nowISO = new Date().toISOString();
+
+    const overdueForDigest: PurchaseOrderRecord[] = [];
+
+    for (const po of orders) {
+      if (po.status !== 'scheduled' && po.status !== 'partially_received') continue;
+      if (!po.deliveryDate) continue;
+
+      const status = computePOStatus(po, todayISO);
+
+      // 1. D-0: Delivery day reminder
+      if (
+        settings.notifyOnDeliveryDay &&
+        status === 'due_today' &&
+        currentHour >= settings.notifyHour &&
+        !po.remindedAt?.d0
+      ) {
+        await this.firePOReminder(po, 'd0', settings, nowISO);
+      }
+
+      // 2. D-1: Heads-up reminder at 16:00+ the day before
+      if (
+        settings.notifyDMinus1 &&
+        po.deliveryDate === tomorrowISO &&
+        currentHour >= 16 &&
+        !po.remindedAt?.dMinus1
+      ) {
+        await this.firePOReminder(po, 'dMinus1', settings, nowISO);
+      }
+
+      // 3. D+1+: Collect overdue POs for 1 daily consolidated digest
+      if (
+        settings.notifyOverdueDigest &&
+        status === 'overdue' &&
+        currentHour >= settings.notifyHour &&
+        po.remindedAt?.lastOverdueDate !== todayISO
+      ) {
+        overdueForDigest.push(po);
+      }
+    }
+
+    if (overdueForDigest.length > 0) {
+      await this.firePOOverdueDigest(overdueForDigest, todayISO, settings);
+    }
+  }
+
+  private async firePOReminder(
+    po: PurchaseOrderRecord,
+    kind: 'd0' | 'dMinus1',
+    settings: POReminderSettings,
+    nowISO: string
+  ): Promise<void> {
+    const dedupeKey = `po:${po.id}:${kind}:${po.deliveryDate}`;
+    if (this.hasRecentlyFired(dedupeKey)) return;
+    this.markReminderFired(dedupeKey, po.id);
+
+    // Persist reminder marker BEFORE showing toast/email so concurrent tabs never double-fire
+    await poService.updatePO(po.id, {
+      remindedAt: {
+        ...(po.remindedAt || {}),
+        ...(kind === 'd0' ? { d0: nowISO } : { dMinus1: nowISO }),
+      },
+    });
+    await usePOStore.getState().loadOrders({ silent: true }).catch(() => {});
+
+    const isToday = kind === 'd0';
+    const heading = isToday
+      ? `Hôm nay giao hàng: ${po.poNumber}`
+      : `Ngày mai giao hàng: ${po.poNumber}`;
+    const detail = `${po.vendorName || 'Nhà cung cấp'} · ${po.items.length} SKU · ${Math.round(po.grandTotal || 0).toLocaleString('vi-VN')} ₫`;
+
+    if (settings.notifyDesktop && typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
+      try {
+        const notif = new Notification(heading, {
+          body: `${detail} — Kiểm tra hàng thực tế đã về kho chưa.`,
+          icon: '/logo.png?v=4',
+        });
+        notif.onclick = () => {
+          window.focus();
+          this.navigateToPO(po.id);
+        };
+      } catch (_) {}
+    }
+
+    toast(
+      (t) => (
+        <div className="flex items-center gap-3 p-1">
+          <div className={`w-9 h-9 rounded-2xl border flex items-center justify-center shrink-0 shadow-xs ${isToday ? 'bg-amber-500/15 border-amber-500/25 text-amber-600 dark:text-amber-400' : 'bg-[#0071e3]/12 border-[#0071e3]/25 text-[#0071e3] dark:text-[#4da6ff]'}`}>
+            {isToday ? <SFClockFill size={16} /> : <SFShippingboxFill size={16} />}
+          </div>
+          <div className="flex-1 min-w-0">
+            <span className={`text-[11px] font-semibold ${isToday ? 'text-amber-600 dark:text-amber-400' : 'text-[#0071e3] dark:text-[#4da6ff]'}`}>
+              {isToday ? 'Đến ngày giao hàng PO' : 'Nhắc trước ngày giao PO'}
+            </span>
+            <p className="font-semibold text-[13px] text-[#1d1d1f] dark:text-[#f5f5f7] truncate">
+              {po.poNumber} · {po.vendorName || 'Nhà cung cấp'}
+            </p>
+            <p className="text-[11.5px] text-[#6e6e73] dark:text-[#a1a1a6] truncate">
+              Giao {formatISODateVi(po.deliveryDate)} · {po.items.length} SKU · {Math.round(po.grandTotal || 0).toLocaleString('vi-VN')} ₫
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              toast.dismiss(t.id);
+              this.navigateToPO(po.id);
+            }}
+            className="px-3 py-1 rounded-full text-[11.5px] font-semibold bg-[#0071e3] text-white hover:bg-[#0077ed] transition-colors cursor-pointer shrink-0"
+          >
+            Kiểm tra
+          </button>
+        </div>
+      ),
+      {
+        id: `po-reminder-${po.id}-${kind}`,
+        duration: 14000,
+      }
+    );
+
+    const targetEmail = (settings.recipientEmail && settings.recipientEmail.trim()) || this.getPreferredEmail();
+    if (settings.notifyEmail && targetEmail) {
+      void this.sendAutomatedEmail({
+        to: targetEmail,
+        subject: `[Buyo PO] ${heading}`,
+        content: `Đơn mua hàng ${po.poNumber} (${po.vendorName}) có lịch giao hàng ngày ${formatISODateVi(po.deliveryDate)}. Tổng ${po.items.length} mặt hàng, giá trị ${Math.round(po.grandTotal || 0).toLocaleString('vi-VN')} ₫. Vui lòng kiểm tra hàng thực tế đã về kho chưa và cập nhật trạng thái trên Buyo.`,
+        noteTitle: heading,
+        dueAt: po.deliveryDate,
+      }).catch(() => {});
+    }
+  }
+
+  private async firePOOverdueDigest(
+    overdueList: PurchaseOrderRecord[],
+    todayISO: string,
+    settings: POReminderSettings
+  ): Promise<void> {
+    const dedupeKey = `po:overdue_digest:${todayISO}`;
+    if (this.hasRecentlyFired(dedupeKey)) return;
+    this.markReminderFired(dedupeKey, overdueList[0].id);
+
+    for (const po of overdueList) {
+      await poService.updatePO(po.id, {
+        remindedAt: {
+          ...(po.remindedAt || {}),
+          lastOverdueDate: todayISO,
+        },
+      });
+    }
+    await usePOStore.getState().loadOrders({ silent: true }).catch(() => {});
+
+    const count = overdueList.length;
+    const preview = overdueList
+      .slice(0, 3)
+      .map((p) => `${p.poNumber} (${p.vendorName || 'NCC'})`)
+      .join(', ');
+    const heading = `${count} đơn PO quá hạn giao chưa xác nhận về`;
+
+    if (settings.notifyDesktop && typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
+      try {
+        const notif = new Notification(heading, {
+          body: `${preview}${count > 3 ? ` và ${count - 3} đơn khác` : ''}`,
+          icon: '/logo.png?v=4',
+        });
+        notif.onclick = () => {
+          window.focus();
+          this.navigateToPO(overdueList.length === 1 ? overdueList[0].id : undefined);
+        };
+      } catch (_) {}
+    }
+
+    toast(
+      (t) => (
+        <div className="flex items-center gap-3 p-1">
+          <div className="w-9 h-9 rounded-2xl bg-rose-500/15 border border-rose-500/25 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0 shadow-xs">
+            <SFExclamationmarkTriangleFill size={16} />
+          </div>
+          <div className="flex-1 min-w-0">
+            <span className="text-[11px] font-semibold text-rose-600 dark:text-rose-400">
+              Tổng hợp PO quá hạn
+            </span>
+            <p className="font-semibold text-[13px] text-[#1d1d1f] dark:text-[#f5f5f7] truncate">
+              {heading}
+            </p>
+            <p className="text-[11.5px] text-[#6e6e73] dark:text-[#a1a1a6] truncate">
+              {preview}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              toast.dismiss(t.id);
+              this.navigateToPO(overdueList.length === 1 ? overdueList[0].id : undefined);
+            }}
+            className="px-3 py-1 rounded-full text-[11.5px] font-semibold bg-rose-600 text-white hover:bg-rose-700 transition-colors cursor-pointer shrink-0"
+          >
+            Xem ngay
+          </button>
+        </div>
+      ),
+      {
+        id: `po-overdue-digest-${todayISO}`,
+        duration: 16000,
+      }
+    );
+
+    const targetEmail = (settings.recipientEmail && settings.recipientEmail.trim()) || this.getPreferredEmail();
+    if (settings.notifyEmail && targetEmail) {
+      const lines = overdueList
+        .map((p) => `- ${p.poNumber} | ${p.vendorName} | Hạn giao: ${formatISODateVi(p.deliveryDate)} | ${Math.round(p.grandTotal || 0).toLocaleString('vi-VN')} ₫`)
+        .join('\n');
+      void this.sendAutomatedEmail({
+        to: targetEmail,
+        subject: `[Buyo PO] ${heading}`,
+        content: `Danh sách ${count} đơn mua hàng đã quá ngày giao dự kiến nhưng chưa xác nhận nhận hàng:\n${lines}`,
+        noteTitle: heading,
+        dueAt: todayISO,
+      }).catch(() => {});
     }
   }
 }
