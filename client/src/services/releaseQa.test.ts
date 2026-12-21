@@ -282,25 +282,35 @@ async function runTests() {
   const companySheet = parsedCompanyWb.Sheets['ACCOUNT'];
   const companyBannerTitle = String(companySheet['B1']?.v || '');
   const companyBannerSubtitle = String(companySheet['B2']?.v || '');
+  const companyRow3 = String(companySheet['B3']?.v || '');
+  const companyRow4 = String(companySheet['B4']?.v || '');
+  const companyRow5 = String(companySheet['B5']?.v || '');
+  const companyRow6 = String(companySheet['B6']?.v || '');
   const companyExtracted = extractStructuredRows(companySheet);
+  const companySheetXml = new TextDecoder().decode(companyZip['xl/worksheets/sheet1.xml']);
+  const companyDrawingXml = new TextDecoder().decode(companyZip['xl/drawings/drawing1.xml']);
+  const expectedHeaderRowIdx = APPLE_HEADER_ROW_INDEX + 4; // 4 dedicated company detail rows
   assert(
     companyBannerTitle === 'CÔNG TY TNHH THƯƠNG MẠI ALPHA' &&
-      companyBannerSubtitle.includes('MST: 0312345678') &&
-      companyBannerSubtitle.includes('Đại diện: Nguyễn Văn A') &&
-      companyBannerSubtitle.includes('SĐT: 028 3822 1234') &&
-      companyBannerSubtitle.includes('Đ/c thuế: 123 Nguyễn Huệ, Quận 1, TP.HCM') &&
-      !companyBannerSubtitle.includes('Buyo'),
-    '8.1: Custom Company Profile replaces Buyo header with company name, MST, rep, phone & tax address'
+      companyBannerSubtitle === 'Két bảo mật Tài khoản Phần mềm' &&
+      companyRow3 === 'Mã số thuế: 0312345678' &&
+      companyRow4 === 'Người đại diện: Nguyễn Văn A' &&
+      companyRow5 === 'Số điện thoại: 028 3822 1234' &&
+      companyRow6 === 'Địa chỉ thuế: 123 Nguyễn Huệ, Quận 1, TP.HCM',
+    '8.1: Custom Company Profile lists each company detail on its own dedicated row (no crammed single line)'
   );
   assert(
-    Boolean(companyZip['xl/media/logo.png']) && companyZip['xl/media/logo.png'].length === logoBytes.length,
-    '8.2: Custom Company Profile embeds custom company PNG logo into xl/media/logo.png'
+    Boolean(companyZip['xl/media/logo.png']) &&
+      companyZip['xl/media/logo.png'].length === logoBytes.length &&
+      companyDrawingXml.includes('cx="1295400" cy="1295400"'),
+    '8.2: Custom Company Profile embeds PNG logo and scales DrawingML size proportionally to info row height'
   );
   assert(
-    companyExtracted.detectedHeaderRowIndex === APPLE_HEADER_ROW_INDEX &&
+    companySheetXml.includes(`ySplit="${expectedHeaderRowIdx + 1}"`) &&
+      companyExtracted.detectedHeaderRowIndex === expectedHeaderRowIdx &&
       companyExtracted.rows.length === 1 &&
       companyExtracted.rows[0]['Phần mềm'] === 'ERP',
-    '8.3: Company-branded Excel worksheet preserves APPLE_HEADER_ROW_INDEX and roundtrip import'
+    '8.3: Multi-row company header synchronizes OOXML freeze panes and preserves roundtrip Excel import'
   );
 
   const defaultWs = buildAppleWorksheet({

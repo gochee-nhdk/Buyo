@@ -25,7 +25,6 @@ import {
 } from './xlsxAppleEnhancer';
 import {
   decodeCompanyLogoPng,
-  formatCompanyMetaLine,
   getCompanyProfile,
   hasCompanyProfile,
   resolveExcelBranding,
@@ -387,12 +386,23 @@ export interface AppleSheetBuildConfig {
   companyProfile?: CompanyProfile | null;
 }
 
+export interface AppleWorksheetMeta {
+  headerRowIndex: number;
+  freezeRow: number;
+  logoSizePx: number;
+  bannerHeightPt: number;
+  colAWidthChars: number;
+  wideFirstCol: boolean;
+}
+
 /**
  * Builds an Apple HIG-grade worksheet with:
- * - Rows 1-2: Branded Company / Buyo header banner (Col A reserved for embedded 62x62 logo)
- * - Row 3: Generous whitespace spacer
- * - Row 4: Apple Deep Graphite table header with AutoFilter & Freeze Pane
- * - Rows 5+: Clean hairline-bordered zebra rows, wrapText + dynamic row heights, clickable URLs
+ * - Top Brand Banner: Company Name (or Buyo), Report Subtitle, and optional row-by-row
+ *   company details (MST, Người đại diện, SĐT, Địa chỉ thuế), paired with a circular logo
+ *   scaled proportionally to the exact height of the company info rows.
+ * - Whitespace spacer row
+ * - Apple Deep Graphite table header with AutoFilter & dynamic Freeze Pane
+ * - Clean hairline-bordered zebra rows, wrapText + dynamic row heights, clickable URLs
  */
 export const buildAppleWorksheet = (config: AppleSheetBuildConfig): XLSX.WorkSheet => {
   const {
@@ -409,15 +419,38 @@ export const buildAppleWorksheet = (config: AppleSheetBuildConfig): XLSX.WorkShe
   const branding = resolveExcelBranding(subtitle, companyProfile);
   const effectiveAppName = config.appName ?? branding.appName;
   const effectiveSubtitle = branding.subtitle;
-  const hasLongCompanySubtitle = branding.isCustomCompany && effectiveSubtitle.length > 72;
+  const detailLines = branding.detailLines;
+  const hasDetailLines = detailLines.length > 0;
 
   const colCount = Math.max(columns.length, 2);
   const lastColIdx = colCount - 1;
+
+  // Dynamic row indices (equals APPLE_HEADER_ROW_INDEX = 3 when no detailLines)
+  const lastBannerRowIdx = 1 + detailLines.length;
+  const spacerRowIdx = lastBannerRowIdx + 1;
+  const headerRowIndex = spacerRowIdx + 1;
+  const freezeRow = headerRowIndex + 1;
+
+  // Banner row heights + proportional circular logo sizing
+  const bannerRowHeights: XLSX.RowInfo[] = [
+    { hpt: hasDetailLines ? 30 : 32 }, // Row 1: Company / App Name & Badge
+    { hpt: hasDetailLines ? 20 : 22 }, // Row 2: Report Subtitle & Export Timestamp
+    ...detailLines.map((line) => ({ hpt: line.length > 92 ? 28 : 18 })), // Rows 3..N: 1 row per company detail
+  ];
+  const totalBannerPt = bannerRowHeights.reduce((sum, r) => sum + (r.hpt ?? 18), 0);
+  const logoSizePx = hasDetailLines
+    ? Math.min(136, Math.max(66, Math.round((totalBannerPt * 4) / 3) - 14))
+    : 62;
 
   // 1. Pre-compute Column Widths so we know whether Col A is narrow (STT) or wide (Summary)
   const cols = calculateAutoFitCols(rows, colRules, columns);
   const wideFirstCol = (cols[0]?.wch ?? 10) >= 22;
   const titleStartCol = wideFirstCol ? 0 : 1;
+  if (!wideFirstCol && cols[0]) {
+    const minColAForLogo = Math.ceil((logoSizePx + 24) / 7.5);
+    cols[0].wch = Math.max(cols[0].wch ?? 12, minColAForLogo);
+  }
+  const wideTextIndent = hasDetailLines ? Math.ceil((logoSizePx + 24) / 7.2) : 11;
 
   // Split Row 1 & Row 2 into Title/Subtitle on left and Badge/Timestamp on right
   const hasRightMeta = colCount >= 3;
@@ -425,7 +458,7 @@ export const buildAppleWorksheet = (config: AppleSheetBuildConfig): XLSX.WorkShe
   const titleEndCol = hasRightMeta ? lastColIdx - rightMetaSpan : lastColIdx;
   const rightStartCol = titleEndCol + 1;
 
-  // Construct AOA: Row 1 (Brand), Row 2 (Subtitle), Row 3 (Spacer), Row 4 (Table Header), Rows 5+ (Data)
+  // Construct AOA: Row 1 (Brand), Row 2 (Subtitle), Rows 3..N (Company Detail Lines), Spacer, Table Header, Data
   const bannerRow1 = new Array(colCount).fill('');
   bannerRow1[titleStartCol] = effectiveAppName;
   if (hasRightMeta && badgeText) {
@@ -438,14 +471,20 @@ export const buildAppleWorksheet = (config: AppleSheetBuildConfig): XLSX.WorkShe
     bannerRow2[rightStartCol] = timestampText;
   }
 
+  const detailAoA = detailLines.map((line) => {
+    const r = new Array(colCount).fill('');
+    r[titleStartCol] = line;
+    return r;
+  });
+
   const spacerRow = new Array(colCount).fill('');
   const dataAoA = rows.map((row) => columns.map((col) => (row[col] !== undefined && row[col] !== null ? row[col] : '')));
 
-  const fullAoA: any[][] = [bannerRow1, bannerRow2, spacerRow, columns, ...dataAoA];
+  const fullAoA: any[][] = [bannerRow1, bannerRow2, ...detailAoA, spacerRow, columns, ...dataAoA];
   const ws = XLSX.utils.aoa_to_sheet(fullAoA);
   ws['!cols'] = cols;
 
-  // 2. Clean non-overlapping merges for Brand Banner (Rows 1-2)
+  // 2. Clean non-overlapping merges for Brand Banner
   const merges: XLSX.Range[] = [];
   if (titleEndCol > titleStartCol) {
     merges.push({ s: { r: 0, c: titleStartCol }, e: { r: 0, c: titleEndCol } });
@@ -455,28 +494,33 @@ export const buildAppleWorksheet = (config: AppleSheetBuildConfig): XLSX.WorkShe
     merges.push({ s: { r: 0, c: rightStartCol }, e: { r: 0, c: lastColIdx } });
     merges.push({ s: { r: 1, c: rightStartCol }, e: { r: 1, c: lastColIdx } });
   }
+  for (let i = 0; i < detailLines.length; i++) {
+    const rIdx = 2 + i;
+    if (lastColIdx > titleStartCol) {
+      merges.push({ s: { r: rIdx, c: titleStartCol }, e: { r: rIdx, c: lastColIdx } });
+    }
+  }
   ws['!merges'] = merges;
 
-  // 3. AutoFilter strictly on the data table (Row 4 to last data row)
-  const lastDataRowIdx = APPLE_HEADER_ROW_INDEX + rows.length;
+  // 3. AutoFilter strictly on the data table (headerRowIndex to last data row)
+  const lastDataRowIdx = headerRowIndex + rows.length;
   if (!isSummarySheet) {
     ws['!autofilter'] = {
       ref: XLSX.utils.encode_range({
-        s: { r: APPLE_HEADER_ROW_INDEX, c: 0 },
-        e: { r: Math.max(APPLE_HEADER_ROW_INDEX, lastDataRowIdx), c: lastColIdx },
+        s: { r: headerRowIndex, c: 0 },
+        e: { r: Math.max(headerRowIndex, lastDataRowIdx), c: lastColIdx },
       }),
     };
   }
 
   // 4. Freeze Panes hint (also enforced cleanly in OOXML by enhanceXlsxWithAppleOoxml)
-  ws['!views'] = [{ state: 'frozen', ySplit: APPLE_HEADER_ROW_INDEX + 1 }];
+  ws['!views'] = [{ state: 'frozen', ySplit: freezeRow }];
 
-  // 5. Dynamic Row Heights (prevents any URL or note clipping; 54pt+ Rows 1-2 frames the 62x62px logo)
+  // 5. Dynamic Row Heights (prevents any URL or note clipping; frames proportionally scaled logo)
   const rowHeights: XLSX.RowInfo[] = [
-    { hpt: 32 }, // Row 1: Company / App Name & Badge
-    { hpt: hasLongCompanySubtitle ? 34 : 22 }, // Row 2: Subtitle (+ Company Tax/Contact Info) & Timestamp
-    { hpt: 10 }, // Row 3: Apple breathing-room spacer
-    { hpt: 30 }, // Row 4: Table Header
+    ...bannerRowHeights,
+    { hpt: 10 }, // Apple breathing-room spacer
+    { hpt: 30 }, // Table Header
   ];
 
   for (const row of rows) {
@@ -513,7 +557,7 @@ export const buildAppleWorksheet = (config: AppleSheetBuildConfig): XLSX.WorkShe
       if (!ws[addr]) ws[addr] = { t: 's', v: '' };
       const cell = ws[addr];
 
-      // Row 1: App Name & Status Badge
+      // Row 1: Company / App Name & Status Badge
       if (R === 0) {
         const isRight = hasRightMeta && C >= rightStartCol;
         cell.s = {
@@ -527,35 +571,55 @@ export const buildAppleWorksheet = (config: AppleSheetBuildConfig): XLSX.WorkShe
           alignment: {
             vertical: 'center',
             horizontal: isRight ? 'right' : 'left',
-            indent: wideFirstCol && C === 0 ? 11 : 0,
+            indent: wideFirstCol && C === 0 ? wideTextIndent : 0,
           },
         };
         continue;
       }
 
-      // Row 2: Subtitle (+ optional company metadata) & Export Timestamp with subtle bottom divider
+      // Row 2: Report Subtitle & Export Timestamp
       if (R === 1) {
         const isRight = hasRightMeta && C >= rightStartCol;
         cell.s = {
           fill: { fgColor: { rgb: T.surfaceWhite } },
           font: {
             name: T.fontFamily,
-            sz: isRight ? 9 : 9.5,
-            color: { rgb: isRight ? T.inkTertiary : T.inkSecondary },
+            sz: isRight ? 9 : hasDetailLines ? 10 : 9.5,
+            bold: !isRight && hasDetailLines,
+            color: { rgb: isRight ? T.inkTertiary : hasDetailLines ? T.inkPrimary : T.inkSecondary },
           },
           alignment: {
             vertical: 'center',
             horizontal: isRight ? 'right' : 'left',
-            indent: wideFirstCol && C === 0 ? 11 : 0,
-            wrapText: !isRight && hasLongCompanySubtitle,
+            indent: wideFirstCol && C === 0 ? wideTextIndent : 0,
           },
-          border: bannerBottomBorder,
+          ...(R === lastBannerRowIdx ? { border: bannerBottomBorder } : {}),
         };
         continue;
       }
 
-      // Row 3: Pure white whitespace spacer
-      if (R === 2) {
+      // Rows 3..N: Row-by-row Company Detail Lines (MST, Người đại diện, SĐT, Địa chỉ thuế)
+      if (R >= 2 && R <= lastBannerRowIdx) {
+        cell.s = {
+          fill: { fgColor: { rgb: T.surfaceWhite } },
+          font: {
+            name: T.fontFamily,
+            sz: 9.5,
+            color: { rgb: T.inkSecondary },
+          },
+          alignment: {
+            vertical: 'center',
+            horizontal: 'left',
+            indent: wideFirstCol && C === 0 ? wideTextIndent : 0,
+            wrapText: true,
+          },
+          ...(R === lastBannerRowIdx ? { border: bannerBottomBorder } : {}),
+        };
+        continue;
+      }
+
+      // Spacer row: Pure white whitespace
+      if (R === spacerRowIdx) {
         cell.s = { fill: { fgColor: { rgb: T.surfaceWhite } } };
         continue;
       }
@@ -565,8 +629,8 @@ export const buildAppleWorksheet = (config: AppleSheetBuildConfig): XLSX.WorkShe
       const isRightNumCol = isRightAlignedNumberHeader(headerLower);
       const isMoneyCol = isCurrencyHeader(headerLower);
 
-      // Row 4: Apple Deep Graphite Table Header
-      if (R === APPLE_HEADER_ROW_INDEX) {
+      // Apple Deep Graphite Table Header
+      if (R === headerRowIndex) {
         cell.s = {
           fill: { fgColor: { rgb: T.headerBg } },
           font: {
@@ -585,8 +649,8 @@ export const buildAppleWorksheet = (config: AppleSheetBuildConfig): XLSX.WorkShe
         continue;
       }
 
-      // Rows 5+: Data Rows
-      const dataIdx = R - (APPLE_HEADER_ROW_INDEX + 1);
+      // Data Rows
+      const dataIdx = R - (headerRowIndex + 1);
       const isLastDataRow = R === fullAoA.length - 1;
       const rawVal = String(cell.v ?? '').trim();
 
@@ -682,6 +746,21 @@ export const buildAppleWorksheet = (config: AppleSheetBuildConfig): XLSX.WorkShe
     }
   }
 
+  // Attach non-enumerable layout metadata so buildAppleWorkbookBytes automatically
+  // synchronizes freezeRow and proportional circular logo geometry for every sheet.
+  Object.defineProperty(ws, '__appleMeta', {
+    value: {
+      headerRowIndex,
+      freezeRow,
+      logoSizePx,
+      bannerHeightPt: totalBannerPt,
+      colAWidthChars: cols[0]?.wch ?? 12,
+      wideFirstCol,
+    } satisfies AppleWorksheetMeta,
+    enumerable: false,
+    configurable: true,
+  });
+
   return ws;
 };
 
@@ -701,7 +780,7 @@ export const applyWorksheetStyles = (
 
 /**
  * Serializes a SheetJS workbook to .xlsx bytes and applies Apple HIG OOXML enhancements
- * (embedded Buyo logo, gridless canvas, true freeze panes, tab colors, print setup).
+ * (embedded proportionally scaled logo, gridless canvas, true freeze panes, tab colors, print setup).
  */
 export const buildAppleWorkbookBytes = async (
   wb: XLSX.WorkBook,
@@ -717,8 +796,24 @@ export const buildAppleWorkbookBytes = async (
     effectiveProfile?.companyName?.trim() && options.title
       ? options.title.replace(/^Buyo\s*[—-]\s*/i, `${effectiveProfile.companyName.trim()} — `)
       : options.title;
+
+  const mergedEnhancements: AppleSheetEnhancementOptions[] = sheetEnhancements.map((cfg, idx) => {
+    const sheetName = wb.SheetNames[idx];
+    const ws = sheetName ? (wb.Sheets[sheetName] as (XLSX.WorkSheet & { __appleMeta?: AppleWorksheetMeta }) | undefined) : undefined;
+    const meta = ws?.__appleMeta;
+    if (!meta) return cfg;
+    return {
+      ...cfg,
+      freezeRow: cfg.freezeRow === 0 ? 0 : meta.freezeRow,
+      logoSizePx: cfg.logoSizePx ?? meta.logoSizePx,
+      bannerHeightPt: cfg.bannerHeightPt ?? meta.bannerHeightPt,
+      colAWidthChars: cfg.colAWidthChars ?? meta.colAWidthChars,
+      wideFirstCol: cfg.wideFirstCol ?? meta.wideFirstCol,
+    };
+  });
+
   return enhanceXlsxWithAppleOoxml(rawBytes, {
-    sheets: sheetEnhancements,
+    sheets: mergedEnhancements,
     logoPng,
     title: effectiveTitle,
   });
@@ -1555,11 +1650,51 @@ class ExcelService {
     const hasCompany = hasCompanyProfile(companyProfile);
     const companySummaryRows = hasCompany
       ? [
-          {
-            'DANH MỤC HỆ THỐNG': 'Đơn vị / Doanh nghiệp',
-            'THÔNG SỐ / SỐ LƯỢNG': shieldFormula(companyProfile.companyName || 'Buyo • Gọn việc trọn nhịp'),
-            'CHI TIẾT & HƯỚNG DẪN': shieldFormula(formatCompanyMetaLine(companyProfile) || 'Thông tin doanh nghiệp được cấu hình trong Buyo'),
-          },
+          ...(companyProfile.companyName
+            ? [
+                {
+                  'DANH MỤC HỆ THỐNG': 'Đơn vị / Doanh nghiệp',
+                  'THÔNG SỐ / SỐ LƯỢNG': shieldFormula(companyProfile.companyName),
+                  'CHI TIẾT & HƯỚNG DẪN': 'Tên doanh nghiệp hiển thị trên đầu trang báo cáo Excel',
+                },
+              ]
+            : []),
+          ...(companyProfile.taxCode
+            ? [
+                {
+                  'DANH MỤC HỆ THỐNG': 'Mã số thuế',
+                  'THÔNG SỐ / SỐ LƯỢNG': shieldFormula(companyProfile.taxCode),
+                  'CHI TIẾT & HƯỚNG DẪN': 'Mã số thuế doanh nghiệp được thiết lập trong Cài đặt Buyo',
+                },
+              ]
+            : []),
+          ...(companyProfile.representative
+            ? [
+                {
+                  'DANH MỤC HỆ THỐNG': 'Người đại diện',
+                  'THÔNG SỐ / SỐ LƯỢNG': shieldFormula(companyProfile.representative),
+                  'CHI TIẾT & HƯỚNG DẪN': 'Người đại diện pháp luật / phụ trách đơn vị',
+                },
+              ]
+            : []),
+          ...(companyProfile.phone
+            ? [
+                {
+                  'DANH MỤC HỆ THỐNG': 'Số điện thoại',
+                  'THÔNG SỐ / SỐ LƯỢNG': shieldFormula(companyProfile.phone),
+                  'CHI TIẾT & HƯỚNG DẪN': 'Số điện thoại liên hệ của doanh nghiệp',
+                },
+              ]
+            : []),
+          ...(companyProfile.taxAddress
+            ? [
+                {
+                  'DANH MỤC HỆ THỐNG': 'Địa chỉ thuế',
+                  'THÔNG SỐ / SỐ LƯỢNG': shieldFormula(companyProfile.taxAddress),
+                  'CHI TIẾT & HƯỚNG DẪN': 'Địa chỉ đăng ký kinh doanh / xuất hoá đơn thuế',
+                },
+              ]
+            : []),
         ]
       : [
           {

@@ -9,8 +9,16 @@ export interface AppleSheetEnhancementOptions {
   hideGridLines?: boolean;
   /** Configure Landscape Fit-to-1-Page-Wide print layout. */
   landscape?: boolean;
-  /** Embed the Buyo app logo anchored cleanly in A1:A2. */
+  /** Embed the Buyo / Company logo anchored cleanly in Column A spanning the header banner. */
   embedLogo?: boolean;
+  /** Target 1:1 logo diameter in pixels (dynamically scaled to match company info rows). */
+  logoSizePx?: number;
+  /** Total header banner height in points (used to vertically center the logo cleanly). */
+  bannerHeightPt?: number;
+  /** Column A width in Excel character units (used to horizontally center the logo in Col A). */
+  colAWidthChars?: number;
+  /** True when Column A is a wide text column (e.g. Summary sheet) so logo stays left-aligned. */
+  wideFirstCol?: boolean;
   /** Optional left-side print footer text. */
   footerLeft?: string;
 }
@@ -71,14 +79,34 @@ const escapeXml = (str: string): string =>
     .replace(/'/g, '&apos;');
 
 /**
- * Builds an OOXML DrawingML XML with a 1:1 square app logo anchored cleanly inside A1:A2
+ * Builds an OOXML DrawingML XML with a 1:1 logo anchored cleanly inside Column A
  * using oneCellAnchor (so aspect ratio never distorts regardless of column width or DPI).
+ * Scales smoothly to match the exact vertical span of the company info rows.
  */
-const buildLogoDrawingXml = (drawingId: number): string => {
-  // 62px x 62px = 590550 x 590550 EMU; prominent & centered inside ~90px Col A and 54pt (~72px) Rows 1-2
-  const colOff = 114300;
-  const rowOff = 47625;
-  const sizeEmu = 590550;
+const buildLogoDrawingXml = (drawingId: number, sheetCfg?: AppleSheetEnhancementOptions): string => {
+  const EMU_PER_PX = 9525;
+  const EMU_PER_PT = 12700;
+  const isCustomSize = Boolean(
+    sheetCfg && (sheetCfg.logoSizePx !== undefined || sheetCfg.bannerHeightPt !== undefined)
+  );
+
+  let colOff = 114300;
+  let rowOff = 47625;
+  let sizeEmu = 590550; // Default 62px x 62px for standard 2-row Buyo banner
+
+  if (isCustomSize && sheetCfg) {
+    const sizePx = Math.min(136, Math.max(62, Math.round(sheetCfg.logoSizePx ?? 62)));
+    sizeEmu = sizePx * EMU_PER_PX;
+    const bannerEmu = Math.max(54, sheetCfg.bannerHeightPt ?? 54) * EMU_PER_PT;
+    rowOff = Math.max(38100, Math.round((bannerEmu - sizeEmu) / 2));
+
+    if (sheetCfg.wideFirstCol) {
+      colOff = 114300; // 12px left margin on wide summary sheets
+    } else {
+      const colAPx = Math.round((sheetCfg.colAWidthChars ?? 12) * 7.5 + 5);
+      colOff = Math.max(76200, Math.round(((colAPx - sizePx) / 2) * EMU_PER_PX));
+    }
+  }
 
   return (
     `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
@@ -215,7 +243,7 @@ export const enhanceXlsxWithAppleOoxml = (
       const drawingRelsPath = `xl/drawings/_rels/drawing${sheetNum}.xml.rels`;
       const sheetRelsPath = `xl/worksheets/_rels/sheet${sheetNum}.xml.rels`;
 
-      files[drawingPath] = textEncoder.encode(buildLogoDrawingXml(sheetNum));
+      files[drawingPath] = textEncoder.encode(buildLogoDrawingXml(sheetNum, sheetCfg));
       files[drawingRelsPath] = textEncoder.encode(buildLogoDrawingRelsXml());
 
       const existingRels = files[sheetRelsPath] ? textDecoder.decode(files[sheetRelsPath]) : null;

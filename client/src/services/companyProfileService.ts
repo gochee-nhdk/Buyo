@@ -187,8 +187,8 @@ export function decodeCompanyLogoPng(logoDataUrl?: string | null): Uint8Array | 
 
 /**
  * Converts any uploaded logo image (PNG, JPG, WebP, SVG) into a crisp,
- * aspect-ratio-preserved 256x256 transparent PNG data URL suitable for
- * both UI display and embedded Excel DrawingML logos.
+ * circular-masked 256x256 transparent PNG data URL (cover-fit + subtle hairline ring)
+ * suitable for both UI display and proportionally scaled Excel DrawingML logos.
  */
 export async function processCompanyLogoFile(file: File): Promise<string> {
   if (!file) throw new Error('Chưa chọn tệp logo.');
@@ -221,16 +221,33 @@ export async function processCompanyLogoFile(file: File): Promise<string> {
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
 
-    // Fit cleanly inside square with slight optical padding (6px) so logo never clips in Excel/UI
-    const pad = 6;
-    const maxDim = TARGET_LOGO_CANVAS_PX - pad * 2;
-    const scale = Math.min(maxDim / srcW, maxDim / srcH);
+    const center = TARGET_LOGO_CANVAS_PX / 2;
+    const radius = center - 4; // 4px anti-aliased edge breathing room
+    const diameter = radius * 2;
+
+    // Circular mask + centered cover-fit so square/rectangular logos fill cleanly with no raw corners
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(center, center, radius, 0, Math.PI * 2);
+    ctx.closePath();
+    ctx.clip();
+
+    const scale = Math.max(diameter / srcW, diameter / srcH);
     const drawW = Math.max(1, Math.round(srcW * scale));
     const drawH = Math.max(1, Math.round(srcH * scale));
     const offsetX = Math.round((TARGET_LOGO_CANVAS_PX - drawW) / 2);
     const offsetY = Math.round((TARGET_LOGO_CANVAS_PX - drawH) / 2);
 
     ctx.drawImage(img, offsetX, offsetY, drawW, drawH);
+    ctx.restore();
+
+    // Subtle Apple hairline border so white/light logos remain crisp on white Excel sheets
+    ctx.beginPath();
+    ctx.arc(center, center, radius - 1, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.08)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
     const dataUrl = canvas.toDataURL('image/png');
     if (dataUrl.length > MAX_LOGO_DATA_URL_CHARS) {
       throw new Error('Ảnh logo sau xử lý vẫn quá lớn. Hãy chọn logo đơn giản hơn.');
@@ -246,7 +263,22 @@ export interface ResolvedExcelBranding {
   appName: string;
   subtitle: string;
   companyMetaLine: string;
+  detailLines: string[];
   logoPng: Uint8Array | null;
+}
+
+/**
+ * Returns individual formatted Vietnamese company detail rows (one line per configured field)
+ * for clean multi-row rendering in Excel headers and Settings live preview.
+ */
+export function getCompanyDetailLines(profile?: CompanyProfile | null): string[] {
+  if (!profile) return [];
+  const lines: string[] = [];
+  if (profile.taxCode?.trim()) lines.push(`Mã số thuế: ${profile.taxCode.trim()}`);
+  if (profile.representative?.trim()) lines.push(`Người đại diện: ${profile.representative.trim()}`);
+  if (profile.phone?.trim()) lines.push(`Số điện thoại: ${profile.phone.trim()}`);
+  if (profile.taxAddress?.trim()) lines.push(`Địa chỉ thuế: ${profile.taxAddress.trim()}`);
+  return lines;
 }
 
 /**
@@ -264,8 +296,8 @@ export function formatCompanyMetaLine(profile?: CompanyProfile | null): string {
 
 /**
  * Resolves Excel header branding for any worksheet/workbook export:
- * - If Company Profile is configured: uses companyName (fallback 'Buyo'), company logo PNG
- *   (fallback Buyo logo in workbook builder), and appends MST / Đại diện / SĐT / Địa chỉ thuế.
+ * - If Company Profile is configured: uses companyName (fallback 'Buyo'), clean report subtitle,
+ *   row-by-row detailLines (MST / Người đại diện / Số điện thoại / Địa chỉ thuế), and circular company logo PNG.
  * - If Company Profile is empty: preserves 100% default Buyo branding.
  */
 export function resolveExcelBranding(
@@ -281,21 +313,23 @@ export function resolveExcelBranding(
       appName: 'Buyo',
       subtitle: defaultSubtitle,
       companyMetaLine: '',
+      detailLines: [],
       logoPng: null,
     };
   }
 
   const cleanBaseSubtitle = defaultSubtitle.replace(/\s*•\s*Buyo\s*$/i, '').trim();
   const companyMetaLine = formatCompanyMetaLine(profile);
+  const detailLines = getCompanyDetailLines(profile);
   const appName = profile.companyName?.trim() || 'Buyo';
-  const subtitle = companyMetaLine ? `${cleanBaseSubtitle} • ${companyMetaLine}` : cleanBaseSubtitle;
   const logoPng = decodeCompanyLogoPng(profile.logoDataUrl);
 
   return {
     isCustomCompany: true,
     appName,
-    subtitle,
+    subtitle: cleanBaseSubtitle,
     companyMetaLine,
+    detailLines,
     logoPng,
   };
 }

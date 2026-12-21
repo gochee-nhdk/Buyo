@@ -13,7 +13,7 @@ import type { CompanyProfile } from '@/types/workspace';
 import {
   COMPANY_PROFILE_UPDATED_EVENT,
   clearCompanyProfile,
-  formatCompanyMetaLine,
+  getCompanyDetailLines,
   getCompanyProfile,
   hasCompanyProfile,
   processCompanyLogoFile,
@@ -82,7 +82,7 @@ export const CompanyProfileTab: React.FC = React.memo(() => {
     try {
       const processedPng = await processCompanyLogoFile(file);
       setLogoDataUrl(processedPng);
-      toast.success('Đã tải logo doanh nghiệp (tối ưu chuẩn PNG cho Excel). Bấm Lưu để áp dụng.');
+      toast.success('Đã tải logo chuẩn hình tròn PNG sắc nét cho Excel. Bấm Lưu để áp dụng.');
     } catch (err: any) {
       toast.error(err?.message || 'Không thể xử lý tệp logo.');
     } finally {
@@ -111,13 +111,13 @@ export const CompanyProfileTab: React.FC = React.memo(() => {
     toast.success('Đã xoá hồ sơ doanh nghiệp — file Excel sẽ dùng logo & thông tin mặc định của Buyo.');
   };
 
-  const previewMetaLine = formatCompanyMetaLine(draftProfile);
+  const previewDetailLines = isDraftConfigured ? getCompanyDetailLines(draftProfile) : [];
   const previewTitle = isDraftConfigured ? companyName.trim() || 'Buyo' : 'Buyo';
   const previewSubtitle = isDraftConfigured
-    ? previewMetaLine
-      ? `Báo cáo Tổng hợp Đơn mua hàng (PO) • ${previewMetaLine}`
-      : 'Báo cáo Tổng hợp Đơn mua hàng (PO)'
+    ? 'Báo cáo Tổng hợp Đơn mua hàng (PO)'
     : 'Báo cáo Tổng hợp Đơn mua hàng (PO) • Buyo';
+  const previewLogoPx =
+    previewDetailLines.length === 0 ? 52 : Math.min(108, 52 + previewDetailLines.length * 14);
 
   return (
     <div className="space-y-6">
@@ -151,12 +151,12 @@ export const CompanyProfileTab: React.FC = React.memo(() => {
 
         {/* Logo Upload Block */}
         <div className="rounded-[18px] p-4 bg-[#f5f5f7]/80 dark:bg-white/[0.04] border border-black/[0.06] dark:border-white/[0.08] flex flex-col sm:flex-row items-start sm:items-center gap-4">
-          <div className="w-[72px] h-[72px] rounded-[16px] bg-white dark:bg-[#2c2c2e] border border-black/10 dark:border-white/12 flex items-center justify-center overflow-hidden shrink-0 shadow-2xs">
+          <div className="w-[76px] h-[76px] rounded-full bg-white dark:bg-[#2c2c2e] border border-black/10 dark:border-white/12 flex items-center justify-center overflow-hidden shrink-0 shadow-2xs">
             {logoDataUrl ? (
               <img
                 src={logoDataUrl}
                 alt="Logo doanh nghiệp"
-                className="w-full h-full object-contain p-1.5"
+                className="w-full h-full object-cover"
               />
             ) : (
               <SFPhoto size={28} className="text-[#86868b] dark:text-[#98989d]" />
@@ -165,10 +165,10 @@ export const CompanyProfileTab: React.FC = React.memo(() => {
 
           <div className="flex-1 min-w-0 space-y-1.5">
             <div className="text-[13.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
-              Logo doanh nghiệp
+              Logo doanh nghiệp (Chuẩn hình tròn)
             </div>
             <p className="text-[12px] text-[#6e6e73] dark:text-[#98989d] leading-relaxed">
-              Hỗ trợ PNG (nên dùng nền trong suốt), JPG, WebP hoặc SVG tối đa 5 MB. Hệ thống tự động chuẩn hoá sang PNG 256×256 sắc nét để nhúng trực tiếp vào file Excel.
+              Hỗ trợ PNG, JPG, WebP hoặc SVG tối đa 5 MB. Hệ thống tự động cắt chuẩn hình tròn PNG 256×256 sắc nét, không góc thô và tự co giãn cân đối theo số dòng thông tin trong file Excel.
             </p>
             <div className="flex items-center gap-2 pt-1 flex-wrap">
               <input
@@ -346,26 +346,51 @@ export const CompanyProfileTab: React.FC = React.memo(() => {
         </div>
 
         <div className="rounded-[16px] overflow-hidden border border-black/10 dark:border-white/12 bg-white text-[#1d1d1f] shadow-2xs">
-          {/* Excel Row 1-2 Brand Banner Preview */}
-          <div className="px-4 py-3.5 flex items-center gap-3.5 border-b border-[#d2d2d7]">
-            <div className="w-12 h-12 rounded-xl bg-white border border-black/8 flex items-center justify-center overflow-hidden shrink-0">
+          {/* Excel Multi-Row Brand Banner Preview */}
+          <div className="px-4 py-3.5 flex items-center gap-4 border-b border-[#d2d2d7]">
+            <div
+              style={{ width: `${previewLogoPx}px`, height: `${previewLogoPx}px` }}
+              className="rounded-full bg-white border border-black/8 flex items-center justify-center overflow-hidden shrink-0 shadow-2xs transition-[width,height] duration-200 ease-spring"
+            >
               <img
                 src={logoDataUrl || '/logo.png'}
                 alt="Logo xem trước Excel"
-                className="w-full h-full object-contain p-1"
+                className={logoDataUrl ? 'w-full h-full object-cover' : 'w-full h-full object-contain p-1.5'}
               />
             </div>
-            <div className="flex-1 min-w-0">
-              <div className="text-[15px] font-bold text-[#1d1d1f] truncate">
-                {previewTitle}
+            <div className="flex-1 min-w-0 space-y-0.5">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="text-[15px] font-bold text-[#1d1d1f] truncate">
+                    {previewTitle}
+                  </div>
+                  <div
+                    className={
+                      previewDetailLines.length > 0
+                        ? 'text-[12px] font-semibold text-[#1d1d1f] leading-snug mt-0.5'
+                        : 'text-[11.5px] text-[#6e6e73] leading-snug mt-0.5'
+                    }
+                  >
+                    {previewSubtitle}
+                  </div>
+                </div>
+                <div className="hidden sm:block text-right shrink-0">
+                  <div className="text-[11px] font-semibold text-[#0066cc]">12 bản ghi</div>
+                  <div className="text-[10.5px] text-[#86868b]">Xuất lúc {new Date().toLocaleDateString('vi-VN')}</div>
+                </div>
               </div>
-              <div className="text-[11.5px] text-[#6e6e73] leading-snug mt-0.5 break-words">
-                {previewSubtitle}
-              </div>
-            </div>
-            <div className="hidden sm:block text-right shrink-0">
-              <div className="text-[11px] font-semibold text-[#0066cc]">12 bản ghi</div>
-              <div className="text-[10.5px] text-[#86868b]">Xuất lúc {new Date().toLocaleDateString('vi-VN')}</div>
+              {previewDetailLines.length > 0 && (
+                <div className="pt-0.5 space-y-0.5">
+                  {previewDetailLines.map((line) => (
+                    <div
+                      key={line}
+                      className="text-[11.5px] text-[#6e6e73] leading-snug break-words"
+                    >
+                      {line}
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
           {/* Excel Row 4 Deep Graphite Table Header Preview */}
