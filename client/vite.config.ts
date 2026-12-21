@@ -43,8 +43,8 @@ export default defineConfig({
     proxy: { '/api': 'http://127.0.0.1:3000' }
   },
   build: {
-    target: ['es2020', 'chrome87', 'edge88', 'firefox78', 'safari14'],
-    cssTarget: ['chrome87', 'safari14'],
+    target: ['es2022', 'chrome111', 'edge111', 'firefox128', 'safari16.4'],
+    cssTarget: ['chrome111', 'safari16.4'],
     rollupOptions: {
       output: {
         manualChunks: {

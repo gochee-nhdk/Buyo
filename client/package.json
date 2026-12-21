@@ -9,7 +9,7 @@
     "test": "tsx src/lib/api.test.ts && tsx src/lib/swUpdate.test.ts && tsx src/services/vault.test.ts && tsx src/services/productionAudit.test.ts && tsx src/services/backupService.test.ts && tsx src/services/security-verification.test.ts && tsx src/services/writingToolsService.test.ts && tsx src/services/liveTextService.test.ts && tsx src/services/motionGuardian.test.ts && tsx src/services/apiKeyHealth.test.ts && tsx src/services/releaseQa.test.ts && tsx src/services/poParser.test.ts && tsx src/components/notes/image-editor/richTextHelpers.test.ts && tsx src/components/notes/quick-note/noteRichEntities.test.ts",
     "postinstall": "node scripts/postinstall-sf-symbols.cjs",
     "build": "node scripts/postinstall-sf-symbols.cjs && tsc && vite build",
-    "lint": "node scripts/postinstall-sf-symbols.cjs && tsc --noEmit",
+    "lint": "node scripts/postinstall-sf-symbols.cjs && tsc --noEmit && oxlint src --quiet",
     "preview": "vite preview"
   },
   "dependencies": {
@@ -28,21 +28,22 @@
     "tesseract.js": "^7.0.0",
     "xlsx-js-style": "^1.2.0",
     "zod": "^4.6.7",
-    "zustand": "^4.5.2"
+    "zustand": "^5.1.0"
   },
   "devDependencies": {
     "@tailwindcss/forms": "^0.5.7",
     "@types/dompurify": "^3.0.5",
-    "@types/node": "^20.11.24",
+    "@types/node": "^26.6.12",
     "@types/react": "^18.2.66",
     "@types/react-dom": "^18.2.22",
     "@vitejs/plugin-react": "^4.7.0",
     "autoprefixer": "^10.4.19",
+    "oxlint": "^1.98.0",
     "postcss": "^8.4.38",
     "tailwindcss": "^3.4.3",
     "tailwindcss-animate": "^1.0.7",
     "tsx": "^4.23.15",
-    "typescript": "^5.2.2",
+    "typescript": "^7.1.2",
     "vite": "^6.4.6"
   },
   "allowScripts": {
