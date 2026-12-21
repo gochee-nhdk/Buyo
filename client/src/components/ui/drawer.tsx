@@ -115,7 +115,7 @@ export const Drawer: React.FC<DrawerProps> = ({
       role="dialog"
       aria-modal="true"
       aria-label={title || 'Bảng chức năng'}
-      className="fixed inset-0 z-drawer overflow-hidden flex items-end sm:items-center justify-center p-0 sm:p-6 select-none"
+      className="fixed inset-0 z-drawer overflow-hidden flex items-end sm:items-center justify-center pt-[env(safe-area-inset-top,0px)] pl-[env(safe-area-inset-left,0px)] pr-[env(safe-area-inset-right,0px)] pb-0 sm:p-6 select-none"
     >
       {/* Full-screen Liquid Glass backdrop blur */}
       <div
@@ -131,7 +131,7 @@ export const Drawer: React.FC<DrawerProps> = ({
         tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
         className={cn(
-          'relative w-full bg-white dark:bg-[#1c1c1e] shadow-[0_24px_80px_rgba(0,0,0,0.25),inset_0_1.5px_1px_rgba(255,255,255,0.95)] dark:shadow-[0_28px_84px_rgba(0,0,0,0.6),inset_0_1.5px_1px_rgba(255,255,255,0.12)] border-t sm:border border-black/[0.08] dark:border-white/[0.12] rounded-t-window sm:rounded-modal rounded-b-none sm:rounded-b-modal flex flex-col max-h-[92vh] sm:max-h-[90vh] overflow-hidden z-10 pb-[env(safe-area-inset-bottom,0px)] outline-none',
+          'relative w-full bg-white dark:bg-[#1c1c1e] shadow-[0_24px_80px_rgba(0,0,0,0.25),inset_0_1.5px_1px_rgba(255,255,255,0.95)] dark:shadow-[0_28px_84px_rgba(0,0,0,0.6),inset_0_1.5px_1px_rgba(255,255,255,0.12)] border-t sm:border border-black/[0.08] dark:border-white/[0.12] rounded-t-window sm:rounded-modal rounded-b-none sm:rounded-b-modal flex flex-col max-h-[calc(100dvh-env(safe-area-inset-top,0px)-0.75rem)] sm:max-h-[90dvh] overflow-hidden z-10 pb-[env(safe-area-inset-bottom,0px)] outline-none',
           widths[width],
           isExiting ? 'apple-drawer-surface-exit pointer-events-none' : 'apple-drawer-surface-enter pointer-events-auto'
         )}

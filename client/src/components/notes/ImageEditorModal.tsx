@@ -136,6 +136,19 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
     return acquireBodyScrollLock();
   }, [shouldRender]);
 
+  // Lazy-load decorative Image Editor Google Fonts only when the editor opens (keeps initial FCP fast & CSP-compliant)
+  useEffect(() => {
+    if (!isOpen || typeof document === 'undefined') return;
+    const linkId = 'buyo-image-editor-google-fonts';
+    if (document.getElementById(linkId)) return;
+    const link = document.createElement('link');
+    link.id = linkId;
+    link.rel = 'stylesheet';
+    link.href =
+      'https://fonts.googleapis.com/css2?family=Dancing+Script:wght@500;700&family=Inter:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Lora:ital,wght@0,400;0,600;0,700;1,400&family=Merriweather:ital,wght@0,400;0,700;1,400&family=Montserrat:ital,wght@0,400;0,600;0,700;1,400&family=Oswald:wght@400;600;700&family=Pacifico&family=Playfair+Display:ital,wght@0,500;0,700;1,500&family=Plus+Jakarta+Sans:ital,wght@0,400;0,600;0,700;1,400&display=swap';
+    document.head.appendChild(link);
+  }, [isOpen]);
+
   // Current active tool (toggling off active tool switches directly to 'select' mode)
   const [activeTool, setActiveTool] = useState<AnnotationTool>('pen');
   const [selectedShapeVariant, setSelectedShapeVariant] = useState<ShapeVariant>('rect');
@@ -2471,7 +2484,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
       aria-modal="true"
       aria-label="Chỉnh sửa hình ảnh Apple Markup"
       className={cn(
-        "fixed inset-0 h-[100dvh] max-h-[100dvh] pb-[env(safe-area-inset-bottom,0px)] z-image-editor flex flex-col bg-[#0a0a0e]/96 select-none overflow-hidden antialiased will-change-[opacity]",
+        "fixed inset-0 h-[100dvh] max-h-[100dvh] pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)] pl-[env(safe-area-inset-left,0px)] pr-[env(safe-area-inset-right,0px)] z-image-editor flex flex-col bg-[#0a0a0e]/96 select-none overflow-hidden antialiased will-change-[opacity]",
         isExiting ? "liquid-backdrop-exit pointer-events-none" : "liquid-backdrop-enter pointer-events-auto"
       )}
       style={{ fontFamily: '"SF Pro Text", "SF Pro", -apple-system, BlinkMacSystemFont, sans-serif' }}

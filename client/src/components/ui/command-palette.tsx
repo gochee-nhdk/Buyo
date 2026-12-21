@@ -979,7 +979,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   ];
 
   return createPortal(
-    <div className="fixed inset-0 z-spotlight flex items-start justify-center pt-[calc(env(safe-area-inset-top,0px)+0.75rem)] sm:pt-20 px-3 sm:px-4 pb-[env(safe-area-inset-bottom,0px)]">
+    <div className="fixed inset-0 z-spotlight flex items-start justify-center pt-[calc(env(safe-area-inset-top,0px)+0.75rem)] sm:pt-20 pl-[max(0.75rem,env(safe-area-inset-left,0px))] pr-[max(0.75rem,env(safe-area-inset-right,0px))] sm:px-4 pb-[env(safe-area-inset-bottom,0px)]">
       {/* Backdrop */}
       <div
         className={cn(

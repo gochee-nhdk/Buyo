@@ -207,12 +207,6 @@
     --fm-shadow-sm: 0 2px 8px -2px rgba(0, 0, 0, 0.06), 0 1px 2px rgba(0, 0, 0, 0.04);
     --fm-shadow-md: 0 8px 24px -6px rgba(0, 0, 0, 0.09), 0 2px 6px -1px rgba(0, 0, 0, 0.04);
     --fm-shadow-modal: 0 20px 50px -12px rgba(0, 0, 0, 0.18), 0 4px 12px -2px rgba(0, 0, 0, 0.06);
-
-    /* Mobile & Cross-Platform Safe Area Insets (iOS Safari, Dynamic Island, Android Nav Pill) */
-    --sat: env(safe-area-inset-top, 0px);
-    --sab: env(safe-area-inset-bottom, 0px);
-    --sal: env(safe-area-inset-left, 0px);
-    --sar: env(safe-area-inset-right, 0px);
     
     /* Concentric Corner Radii Family (macOS 27: outerRadius = innerRadius + padding) */
     --window-radius: 28px;

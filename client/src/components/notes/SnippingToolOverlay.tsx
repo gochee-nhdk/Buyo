@@ -507,7 +507,7 @@ export const SnippingToolOverlay: React.FC<SnippingToolOverlayProps> = ({
       )}
 
       {/* Apple macOS-Style Floating Bottom Control HUD (Dedicated centering wrapper so spring transform never shifts horizontal alignment) */}
-      <div className="fixed bottom-6 inset-x-0 z-[100001] flex justify-center px-4 pointer-events-none">
+      <div className="fixed bottom-[calc(env(safe-area-inset-bottom,0px)+1.5rem)] inset-x-0 z-[100001] flex justify-center pl-[max(1rem,env(safe-area-inset-left,0px))] pr-[max(1rem,env(safe-area-inset-right,0px))] pointer-events-none">
         <div
           onPointerDown={stopControlPointerDown}
           onClick={(e) => e.stopPropagation()}

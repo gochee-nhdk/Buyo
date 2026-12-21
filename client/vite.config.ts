@@ -15,8 +15,15 @@ const stampServiceWorkerBuildId = {
     if (!rawIndex && !rawSw) return;
     const seed = `${rawIndex}\n${rawSw}` || String(Date.now());
     const buildId = crypto.createHash('sha256').update(seed).digest('hex').slice(0, 12);
+    const appOrigin = (
+      process.env.VITE_PUBLIC_APP_URL ||
+      (process.env.VERCEL_PROJECT_PRODUCTION_URL
+        ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+        : '')
+    ).replace(/\/+$/, '');
     if (rawIndex) {
-      fs.writeFileSync(indexPath, rawIndex.replace(/__BUILD_ID__/g, buildId), 'utf8');
+      const stampedIndex = rawIndex.replace(/__BUILD_ID__/g, buildId).replace(/__APP_ORIGIN__/g, appOrigin);
+      fs.writeFileSync(indexPath, stampedIndex, 'utf8');
     }
     if (rawSw) {
       fs.writeFileSync(swPath, rawSw.replace(/__BUILD_ID__/g, buildId), 'utf8');

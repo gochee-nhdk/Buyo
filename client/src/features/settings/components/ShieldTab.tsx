@@ -12,6 +12,7 @@ import {
   SFBookmark,
 } from '@/components/ui/AppleIcon';
 import { Button } from '@/components/ui/button';
+import { AppleSwitch } from '@/components/ui/AppleCheckbox';
 import { persistentStorage, StorageStatus } from '@/services/storage/persistentStorage';
 import { AppleLiquidDialog } from '@/components/ui/AppleLiquidDialog';
 import { AppleListbox } from '@/components/ui/AppleListbox';
@@ -60,6 +61,36 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
     const [oldPinInput, setOldPinInput] = useState('');
     const [oldPinMismatch, setOldPinMismatch] = useState(false);
     const [generatedRecoveryKey, setGeneratedRecoveryKey] = useState<string | null>(null);
+    const [legalModal, setLegalModal] = useState<'privacy' | 'terms' | null>(null);
+    const isBrowserDntEnabled =
+      typeof navigator !== 'undefined' &&
+      (navigator.doNotTrack === '1' ||
+        navigator.doNotTrack === 'yes' ||
+        (typeof window !== 'undefined' &&
+          ((window as unknown as { doNotTrack?: string }).doNotTrack === '1' ||
+            (window as unknown as { doNotTrack?: string }).doNotTrack === 'yes')));
+    const [analyticsOptOut, setAnalyticsOptOut] = useState<boolean>(() => {
+      try {
+        return window.localStorage.getItem('buyo_analytics_opt_out') === '1';
+      } catch {
+        return false;
+      }
+    });
+    const handleToggleAnalytics = (allowAnalytics: boolean) => {
+      const nextOptOut = !allowAnalytics;
+      setAnalyticsOptOut(nextOptOut);
+      try {
+        if (nextOptOut) {
+          window.localStorage.setItem('buyo_analytics_opt_out', '1');
+        } else {
+          window.localStorage.removeItem('buyo_analytics_opt_out');
+        }
+      } catch {
+        // ignore storage quota errors
+      }
+      window.dispatchEvent(new Event('buyo:analytics-pref-changed'));
+      toast.success(nextOptOut ? 'Đã tắt đo lường hiệu năng ẩn danh.' : 'Đã bật đo lường hiệu năng ẩn danh.');
+    };
     const pinTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
     useEffect(() => {
@@ -344,6 +375,63 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
               </Button>
             </div>
           )}
+        </div>
+
+        {/* Legal, Privacy & Analytics Consent Card */}
+        <div className="glass-material rounded-[22px] p-6 shadow-xs space-y-4">
+          <div className="flex items-center justify-between pb-3 border-b border-[#e0e0e0] dark:border-white/10 flex-wrap gap-2">
+            <div className="flex items-center gap-2">
+              <SFCheckmarkShieldFill size={18} className="text-[#0071e3] dark:text-[#2997ff]" />
+              <h3 className="text-[15px] font-semibold text-[#1d1d1f] dark:text-white">
+                Pháp lý &amp; Quyền riêng tư
+              </h3>
+            </div>
+            <div className="apple-badge-base apple-badge-neutral">
+              <span>Tuân thủ Local-First</span>
+            </div>
+          </div>
+
+          <p className="text-[13px] text-[#86868b] dark:text-[#a1a1a6] leading-relaxed">
+            Buyo không thu thập hay lưu trữ dữ liệu công việc cá nhân trên máy chủ trung tâm. Bạn có thể xem chi tiết Chính sách bảo mật, Điều khoản sử dụng hoặc tắt hoàn toàn đo lường hiệu năng ẩn danh bất cứ lúc nào.
+          </p>
+
+          <div className="rounded-[16px] p-3.5 bg-black/[0.025] dark:bg-white/[0.04] border border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between gap-4">
+            <div className="space-y-0.5 min-w-0">
+              <div className="text-[13px] font-medium text-[#1d1d1f] dark:text-white">
+                Đo lường hiệu năng ẩn danh (Vercel Analytics)
+              </div>
+              <p className="text-[11.5px] text-[#86868b] dark:text-[#a1a1a6]">
+                {isBrowserDntEnabled
+                  ? 'Trình duyệt của bạn đang bật Do Not Track (DNT) — Buyo tự động tôn trọng và tắt hoàn toàn đo lường.'
+                  : 'Chỉ ghi nhận lượt truy cập ẩn danh, không dùng cookie theo dõi và không gửi nội dung ghi chú hay khóa API.'}
+              </p>
+            </div>
+            <AppleSwitch
+              checked={!isBrowserDntEnabled && !analyticsOptOut}
+              disabled={isBrowserDntEnabled}
+              onChange={handleToggleAnalytics}
+              title="Bật hoặc tắt đo lường hiệu năng ẩn danh"
+            />
+          </div>
+
+          <div className="pt-1 flex items-center gap-2.5 flex-wrap">
+            <Button
+              type="button"
+              variant="glass"
+              size="sm"
+              onClick={() => setLegalModal('privacy')}
+            >
+              Chính sách bảo mật
+            </Button>
+            <Button
+              type="button"
+              variant="glass"
+              size="sm"
+              onClick={() => setLegalModal('terms')}
+            >
+              Điều khoản sử dụng
+            </Button>
+          </div>
         </div>
 
         {/* Persistence Guidance Modal */}
@@ -1142,6 +1230,59 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
               onClick={() => setGeneratedRecoveryKey(null)}
             >
               Tôi đã lưu an toàn
+            </Button>
+          </div>
+        </AppleLiquidDialog>
+
+        {/* Privacy Policy & Terms of Service Modal */}
+        <AppleLiquidDialog
+          isOpen={legalModal !== null}
+          onClose={() => setLegalModal(null)}
+          zIndex={10030}
+          title={legalModal === 'privacy' ? 'Chính sách bảo mật' : 'Điều khoản sử dụng'}
+          overlayClassName="p-4"
+          contentClassName="w-full max-w-lg max-h-[82dvh] overflow-y-auto p-6 rounded-[24px] bg-white dark:bg-[#1c1c1e] border border-black/10 dark:border-white/12 shadow-2xl space-y-4"
+        >
+          {legalModal === 'privacy' ? (
+            <div className="space-y-3 text-[13px] text-[#555558] dark:text-[#a1a1a6] leading-relaxed">
+              <h3 className="font-semibold text-[16px] text-[#1d1d1f] dark:text-white">
+                Chính sách bảo mật — Buyo
+              </h3>
+              <p>
+                <strong className="text-[#1d1d1f] dark:text-white">1. Kiến trúc Local-First:</strong> Toàn bộ ghi chú, công việc, danh bạ cửa hàng, liên kết và khóa bí mật (API Key, SMTP) được lưu trực tiếp trong IndexedDB / bộ nhớ cục bộ trên thiết bị của bạn và có thể mã hóa bằng AES-256 khi bật Screen Shield.
+              </p>
+              <p>
+                <strong className="text-[#1d1d1f] dark:text-white">2. Xử lý AI &amp; Email (Stateless Proxy):</strong> Khi bạn chủ động kích hoạt tính năng Trợ lý AI hoặc gửi thông báo SMTP, yêu cầu chỉ đi qua máy chủ trung gian phi trạng thái (không lưu lịch sử nội dung hay khóa API vào cơ sở dữ liệu) để kết nối trực tiếp đến nhà cung cấp AI (Google Gemini, OpenAI, Anthropic, DeepSeek) hoặc máy chủ SMTP do bạn cấu hình.
+              </p>
+              <p>
+                <strong className="text-[#1d1d1f] dark:text-white">3. Quyền riêng tư &amp; Đo lường:</strong> Buyo không bán dữ liệu, không đặt cookie quảng cáo và tôn trọng tín hiệu <code>Do Not Track</code> cũng như công tắc tắt đo lường hiệu năng ẩn danh tại mục Bảo mật.
+              </p>
+              <p>
+                <strong className="text-[#1d1d1f] dark:text-white">4. Quyền kiểm soát dữ liệu:</strong> Bạn toàn quyền xuất toàn bộ dữ liệu ra tệp <code>.buyobackup</code> / Excel hoặc xóa sạch dữ liệu cục bộ trên thiết bị bất kỳ lúc nào.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-3 text-[13px] text-[#555558] dark:text-[#a1a1a6] leading-relaxed">
+              <h3 className="font-semibold text-[16px] text-[#1d1d1f] dark:text-white">
+                Điều khoản sử dụng — Buyo
+              </h3>
+              <p>
+                <strong className="text-[#1d1d1f] dark:text-white">1. Bản quyền phần mềm:</strong> Buyo (&ldquo;Gọn việc trọn nhịp&rdquo;) là phần mềm độc quyền thuộc bản quyền của Buyo / Farmers Market Team (All Rights Reserved). Nghiêm cấm sao chép, phân phối lại hoặc khai thác thương mại trái phép mã nguồn khi chưa có văn bản chấp thuận.
+              </p>
+              <p>
+                <strong className="text-[#1d1d1f] dark:text-white">2. Trách nhiệm sao lưu &amp; khóa bảo vệ:</strong> Do dữ liệu được lưu 100% cục bộ trên thiết bị và mã hóa đầu cuối khi bật PIN/Passphrase, bạn chịu trách nhiệm sao lưu định kỳ tệp <code>.buyobackup</code> và lưu giữ Mã khôi phục (Recovery Key).
+              </p>
+              <p>
+                <strong className="text-[#1d1d1f] dark:text-white">3. Dịch vụ bên thứ ba (BYOK):</strong> Khi tự cung cấp API Key của bên thứ ba (Gemini, OpenAI, Anthropic, DeepSeek) hoặc tài khoản SMTP, bạn cam kết tuân thủ điều khoản sử dụng và hạn mức chi phí của các nhà cung cấp tương ứng.
+              </p>
+              <p>
+                <strong className="text-[#1d1d1f] dark:text-white">4. Giới hạn trách nhiệm:</strong> Phần mềm được cung cấp theo nguyên trạng (&ldquo;as is&rdquo;); chúng tôi không chịu trách nhiệm đối với tổn thất dữ liệu phát sinh do xóa dữ liệu trình duyệt, mất thiết bị hoặc quên mã khôi phục.
+              </p>
+            </div>
+          )}
+          <div className="flex items-center justify-end pt-2 border-t border-black/[0.06] dark:border-white/10">
+            <Button variant="glassProminent" size="sm" onClick={() => setLegalModal(null)}>
+              Đã hiểu
             </Button>
           </div>
         </AppleLiquidDialog>

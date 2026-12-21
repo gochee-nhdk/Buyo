@@ -511,6 +511,39 @@ function WorkspaceToaster() {
   );
 }
 
+const ANALYTICS_OPT_OUT_KEY = 'buyo_analytics_opt_out';
+
+function readAnalyticsEnabled(): boolean {
+  if (import.meta.env.VITE_ENABLE_VERCEL_ANALYTICS !== 'true') return false;
+  if (typeof navigator !== 'undefined') {
+    const dnt =
+      navigator.doNotTrack ||
+      (window as unknown as { doNotTrack?: string }).doNotTrack;
+    if (dnt === '1' || dnt === 'yes') return false;
+  }
+  try {
+    return window.localStorage.getItem(ANALYTICS_OPT_OUT_KEY) !== '1';
+  } catch {
+    return true;
+  }
+}
+
+function ConsentAwareAnalytics() {
+  const [enabled, setEnabled] = useState<boolean>(readAnalyticsEnabled);
+
+  useEffect(() => {
+    const sync = () => setEnabled(readAnalyticsEnabled());
+    window.addEventListener('buyo:analytics-pref-changed', sync);
+    window.addEventListener('storage', sync);
+    return () => {
+      window.removeEventListener('buyo:analytics-pref-changed', sync);
+      window.removeEventListener('storage', sync);
+    };
+  }, []);
+
+  return enabled ? <Analytics /> : null;
+}
+
 export default function App() {
   return (
     <BrowserRouter>
@@ -523,7 +556,7 @@ export default function App() {
           <RoutesConfig />
         </Suspense>
       </ErrorBoundary>
-      {import.meta.env.VITE_ENABLE_VERCEL_ANALYTICS === 'true' && <Analytics />}
+      <ConsentAwareAnalytics />
       <WorkspaceToaster />
     </BrowserRouter>
   );

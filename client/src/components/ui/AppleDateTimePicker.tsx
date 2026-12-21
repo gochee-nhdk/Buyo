@@ -744,7 +744,7 @@ export const AppleDateTimePicker: React.FC<AppleDateTimePickerProps> = ({
               'fixed inset-0 z-picker pointer-events-auto select-none',
               popoverCoords
                 ? 'overflow-visible'
-                : 'flex items-center justify-center p-4 bg-black/30 dark:bg-black/60'
+                : 'flex items-center justify-center pt-[max(1rem,env(safe-area-inset-top,0px))] pb-[max(1rem,env(safe-area-inset-bottom,0px))] pl-[max(1rem,env(safe-area-inset-left,0px))] pr-[max(1rem,env(safe-area-inset-right,0px))] bg-black/30 dark:bg-black/60'
             )}
             onClick={() => setIsOpen(false)}
           >

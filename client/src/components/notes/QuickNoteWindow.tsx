@@ -4777,7 +4777,7 @@ export const QuickNoteWindow: React.FC = () => {
         className={cn(
           "fixed z-quick-note bg-white dark:bg-[#1c1c1e] flex flex-col overflow-hidden font-sans select-none [transform:translateZ(0)]",
           isMobileScreen
-            ? "rounded-none border-0 max-w-none max-h-[100dvh] shadow-none pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)]"
+            ? "rounded-none border-0 max-w-none max-h-[100dvh] shadow-none pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)] pl-[env(safe-area-inset-left,0px)] pr-[env(safe-area-inset-right,0px)]"
             : cn(
                 "max-w-[calc(100vw-32px)] max-h-[calc(100dvh-32px)]",
                 isCompactWindow
@@ -8066,7 +8066,7 @@ export const QuickNoteWindow: React.FC = () => {
                 }
               }}
               className={cn(
-                "fixed inset-0 z-quick-note-submodal bg-black/82 dark:bg-black/90 flex flex-col items-center justify-between p-4 sm:p-6 select-none will-change-[opacity]",
+                "fixed inset-0 z-quick-note-submodal bg-black/82 dark:bg-black/90 flex flex-col items-center justify-between pt-[max(1rem,env(safe-area-inset-top,0px))] pb-[max(1rem,env(safe-area-inset-bottom,0px))] pl-[max(1rem,env(safe-area-inset-left,0px))] pr-[max(1rem,env(safe-area-inset-right,0px))] sm:p-6 select-none will-change-[opacity]",
                 lightboxPresence.isExiting
                   ? "liquid-backdrop-exit pointer-events-none"
                   : "liquid-backdrop-enter pointer-events-auto"
@@ -8116,7 +8116,7 @@ export const QuickNoteWindow: React.FC = () => {
                     onPointerEnter={() => { void preloadImageEditorModal(); }}
                     onFocus={() => { void preloadImageEditorModal(); }}
                     onClick={() => setIsEditingImage(true)}
-                    className="w-8 h-8 rounded-full flex items-center justify-center text-white/80 hover:text-white hover:bg-white/12 active:scale-90 transition-[transform,background-color,color] duration-180 ease-spring hover:scale-105 touch-manipulation cursor-pointer shrink-0"
+                    className="w-10 h-10 sm:w-8 sm:h-8 rounded-full flex items-center justify-center text-white/80 hover:text-white hover:bg-white/12 active:scale-90 transition-[transform,background-color,color] duration-180 ease-spring hover:scale-105 touch-manipulation cursor-pointer shrink-0"
                     title="Chỉnh sửa ảnh (Bút vẽ, Dạ quang, Text, Cắt ảnh) - Phím E"
                   >
                     <SFPencil size={14} />

@@ -57,7 +57,7 @@ const SPRING_HEADER_BTN =
   'touch-manipulation transition-[transform,opacity,background-color,border-color,color] duration-200 ease-spring hover:scale-[1.06] active:scale-[0.90] cursor-pointer';
 
 const HEADER_ACTION_BTN_CLASS =
-  'w-9 h-9 rounded-full items-center justify-center bg-white/10 hover:bg-white/20 text-white/90 hover:text-white border border-white/15 shadow-xs hover:shadow-[0_4px_14px_rgba(255,255,255,0.12)]';
+  'w-10 h-10 sm:w-9 sm:h-9 rounded-full items-center justify-center bg-white/10 hover:bg-white/20 text-white/90 hover:text-white border border-white/15 shadow-xs hover:shadow-[0_4px_14px_rgba(255,255,255,0.12)]';
 
 export const ImageEditorHeader: React.FC<ImageEditorHeaderProps> = React.memo(
   ({
@@ -81,7 +81,7 @@ export const ImageEditorHeader: React.FC<ImageEditorHeaderProps> = React.memo(
     const displayTitle = formatEditorTitle(imageName);
 
     return (
-      <header className="h-14 sm:h-16 grid grid-cols-3 items-center px-3 sm:px-6 bg-[#0d0d11]/88 border-b border-white/[0.08] shrink-0 z-30 antialiased">
+      <header className="min-h-[3.5rem] sm:min-h-[4rem] py-1.5 grid grid-cols-3 items-center px-3 sm:px-6 bg-[#0d0d11]/88 border-b border-white/[0.08] shrink-0 z-30 antialiased">
         <div className="flex items-center gap-2.5 min-w-0 justify-self-start">
           <div className="w-8 h-8 rounded-full bg-white/[0.09] border border-white/[0.1] text-white/90 flex items-center justify-center shrink-0">
             <SFPhoto size={15} />
@@ -103,7 +103,7 @@ export const ImageEditorHeader: React.FC<ImageEditorHeaderProps> = React.memo(
             disabled={!canUndo}
             aria-label="Hoàn tác"
             className={cn(
-              'w-8 h-8 rounded-full flex items-center justify-center text-white/90 hover:text-white hover:bg-white/15',
+              'w-10 h-10 sm:w-8 sm:h-8 rounded-full flex items-center justify-center text-white/90 hover:text-white hover:bg-white/15',
               SPRING_HEADER_BTN,
               !canUndo && 'opacity-35 pointer-events-none'
             )}
@@ -118,7 +118,7 @@ export const ImageEditorHeader: React.FC<ImageEditorHeaderProps> = React.memo(
             disabled={!canRedo}
             aria-label="Làm lại"
             className={cn(
-              'w-8 h-8 rounded-full flex items-center justify-center text-white/90 hover:text-white hover:bg-white/15',
+              'w-10 h-10 sm:w-8 sm:h-8 rounded-full flex items-center justify-center text-white/90 hover:text-white hover:bg-white/15',
               SPRING_HEADER_BTN,
               !canRedo && 'opacity-35 pointer-events-none'
             )}
@@ -135,7 +135,7 @@ export const ImageEditorHeader: React.FC<ImageEditorHeaderProps> = React.memo(
             disabled={!canReset}
             aria-label="Khôi phục ảnh gốc"
             className={cn(
-              'h-8 px-2.5 rounded-full flex items-center justify-center text-[12px] font-medium text-white/90 hover:text-white hover:bg-white/15 whitespace-nowrap',
+              'h-10 sm:h-8 px-2.5 rounded-full flex items-center justify-center text-[12px] font-medium text-white/90 hover:text-white hover:bg-white/15 whitespace-nowrap',
               SPRING_HEADER_BTN,
               !canReset && 'opacity-35 pointer-events-none'
             )}
@@ -150,7 +150,7 @@ export const ImageEditorHeader: React.FC<ImageEditorHeaderProps> = React.memo(
             disabled={annotationCount === 0}
             aria-label="Xóa tất cả chú thích"
             className={cn(
-              'w-8 h-8 rounded-full flex items-center justify-center text-white/90 hover:text-white hover:bg-white/15',
+              'w-10 h-10 sm:w-8 sm:h-8 rounded-full flex items-center justify-center text-white/90 hover:text-white hover:bg-white/15',
               SPRING_HEADER_BTN,
               annotationCount === 0 && 'opacity-35 pointer-events-none'
             )}

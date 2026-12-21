@@ -210,7 +210,7 @@ export const LocalLockScreen: React.FC = () => {
       role="dialog"
       aria-modal="true"
       aria-label="Màn hình khóa ứng dụng"
-      className="fixed inset-0 z-lockscreen flex items-center justify-center p-4 bg-black/40 dark:bg-black/60 select-none animate-fade-in"
+      className="fixed inset-0 z-lockscreen flex items-center justify-center pt-[max(1rem,env(safe-area-inset-top,0px))] pb-[max(1rem,env(safe-area-inset-bottom,0px))] pl-[max(1rem,env(safe-area-inset-left,0px))] pr-[max(1rem,env(safe-area-inset-right,0px))] bg-black/40 dark:bg-black/60 select-none animate-fade-in"
     >
       {/* Apple Solid-Surface Dialog Card */}
       <div
@@ -276,7 +276,7 @@ export const LocalLockScreen: React.FC = () => {
                 setIsError(false);
               }}
               placeholder="Nhập mật khẩu bảo vệ..."
-              className="w-full px-3.5 py-2.5 rounded-xl text-[14px] bg-black/[0.04] dark:bg-white/[0.08] border border-black/10 dark:border-white/15 text-[#1d1d1f] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#0071e3]/40 disabled:opacity-45"
+              className="w-full px-3.5 py-2.5 rounded-xl text-[16px] sm:text-[14px] bg-black/[0.04] dark:bg-white/[0.08] border border-black/10 dark:border-white/15 text-[#1d1d1f] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#0071e3]/40 disabled:opacity-45"
               aria-label="Nhập mật khẩu mở khóa"
             />
             <button

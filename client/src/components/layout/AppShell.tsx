@@ -437,6 +437,12 @@ export const AppShell: React.FC = () => {
 
   return (
     <div className="h-screen h-[100dvh] w-full bg-[#f8f9fc] dark:bg-[#070709] flex flex-col md:flex-row text-[#1d1d1f] dark:text-[#f5f5f7] font-sans antialiased relative overflow-hidden select-none">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-[calc(env(safe-area-inset-top,0px)+0.75rem)] focus:left-[calc(env(safe-area-inset-left,0px)+0.75rem)] focus:z-[10000] focus:px-4 focus:py-2 focus:rounded-full focus:bg-[#0071e3] focus:text-white focus:text-[13px] focus:font-semibold focus:shadow-lg focus:outline-none focus:ring-2 focus:ring-white/80"
+      >
+        Chuyển đến nội dung chính
+      </a>
       {/* ─────────────────── Zero-GPU Ambient Canvas Mesh (hidden in Low-Power Mode) ─────────────────── */}
 
       {/* ─────────────────── visionOS Desktop Sidebar (Image 2) ─────────────────── */}
@@ -566,7 +572,7 @@ export const AppShell: React.FC = () => {
         {/* Topbar: Hardware-Accelerated Translucent Liquid Glass Bar with Safe-Area Awareness */}
         <header
           className={cn(
-            "min-h-[calc(3.75rem+env(safe-area-inset-top,0px))] pt-[env(safe-area-inset-top,0px)] shrink-0 px-3 sm:px-6 border-b flex items-center justify-between z-20 transition-[background-color,border-color] duration-hover ease-out",
+            "min-h-[calc(3.75rem+env(safe-area-inset-top,0px))] pt-[env(safe-area-inset-top,0px)] pl-[max(0.75rem,env(safe-area-inset-left,0px))] pr-[max(0.75rem,env(safe-area-inset-right,0px))] sm:pl-[max(1.5rem,env(safe-area-inset-left,0px))] sm:pr-[max(1.5rem,env(safe-area-inset-right,0px))] shrink-0 border-b flex items-center justify-between z-20 transition-[background-color,border-color] duration-hover ease-out",
             isScrolled
               ? "bg-white dark:bg-[#1c1c1e] border-black/[0.08] dark:border-white/10 shadow-[0_4px_16px_-2px_rgba(0,0,0,0.06),inset_0_-0.5px_0_rgba(255,255,255,0.1)] dark:shadow-[0_4px_16px_-2px_rgba(0,0,0,0.35),inset_0_-0.5px_0_rgba(255,255,255,0.05)]"
               : "bg-white dark:bg-[#1c1c1e] border-black/[0.04] dark:border-white/[0.06]"
@@ -606,7 +612,7 @@ export const AppShell: React.FC = () => {
             {/* Global Search Capsule (Spotlight pill - Icon on mobile, capsule on desktop) */}
             <button
               onClick={() => setCommandPaletteOpen(true)}
-              className="liquid-lens-pill group relative flex items-center justify-center sm:justify-start gap-2.5 w-9 h-9 sm:w-44 md:w-52 lg:w-64 sm:h-9 sm:pl-3 sm:pr-2.5 text-[#76767b] hover:text-[#1d1d1f] dark:hover:text-white text-[13px] transform-gpu transition-[transform,background-color,color] duration-140 ease-spring active:duration-75 hover:scale-[1.015] active:scale-[0.96] cursor-pointer"
+              className="liquid-lens-pill group relative flex items-center justify-center sm:justify-start gap-2.5 w-10 h-10 sm:w-44 md:w-52 lg:w-64 sm:h-9 sm:pl-3 sm:pr-2.5 text-[#76767b] hover:text-[#1d1d1f] dark:hover:text-white text-[13px] transform-gpu transition-[transform,background-color,color] duration-140 ease-spring active:duration-75 hover:scale-[1.015] active:scale-[0.96] cursor-pointer"
               aria-label={isMac ? 'Tìm kiếm nhanh (⌘K)' : 'Tìm kiếm nhanh (Ctrl+K)'}
               title={isMac ? 'Tìm kiếm nhanh (⌘K)' : 'Tìm kiếm nhanh (Ctrl+K)'}
             >
@@ -639,7 +645,7 @@ export const AppShell: React.FC = () => {
             {isLockEnabled && (
               <button
                 onClick={() => lockNow()}
-                className="liquid-lens-circle w-9 h-9 sm:w-10 sm:h-10 group cursor-pointer"
+                className="liquid-lens-circle w-10 h-10 group cursor-pointer"
                 title="Khóa bảo vệ màn hình ngay"
                 aria-label="Khóa màn hình làm việc"
               >
@@ -650,7 +656,7 @@ export const AppShell: React.FC = () => {
             {/* Quick Note Button — Hiển thị đồng nhất trên cả Desktop và Mobile */}
             <button
               onClick={() => toggleNote()}
-              className="liquid-lens-circle w-9 h-9 sm:w-10 sm:h-10 group relative"
+              className="liquid-lens-circle w-10 h-10 group relative"
               title={isMac ? 'Notes (⌥N hoặc ⌘J)' : 'Notes (Alt + N hoặc Ctrl + J)'}
               aria-label="Mở hoặc đóng Notes"
             >
@@ -666,7 +672,7 @@ export const AppShell: React.FC = () => {
             <button
               data-theme-toggle="true"
               onClick={(e) => toggleThemeWithIris(undefined, e)}
-              className="liquid-lens-circle w-9 h-9 sm:w-10 sm:h-10 group cursor-pointer"
+              className="liquid-lens-circle w-10 h-10 group cursor-pointer"
               title={
                 resolveTheme(theme) === 'dark'
                   ? 'Chế độ Tối — Nhấp để đổi sang Sáng'
@@ -685,7 +691,7 @@ export const AppShell: React.FC = () => {
         </header>
 
         {/* Page Content Viewport — Keep-Alive primary routes for 0ms lag-free switching */}
-        <main ref={mainRef} className="flex-1 p-4 sm:p-5 lg:p-6 pl-[max(1rem,env(safe-area-inset-left,0px))] pr-[max(1rem,env(safe-area-inset-right,0px))] pb-24 sm:pb-24 lg:pb-24 overflow-y-auto overflow-x-hidden overscroll-y-contain [-webkit-overflow-scrolling:touch]">
+        <main id="main-content" tabIndex={-1} ref={mainRef} className="flex-1 p-4 sm:p-5 lg:p-6 pl-[max(1rem,env(safe-area-inset-left,0px))] pr-[max(1rem,env(safe-area-inset-right,0px))] pb-24 sm:pb-24 lg:pb-24 overflow-y-auto overflow-x-hidden overscroll-y-contain [-webkit-overflow-scrolling:touch] focus:outline-none">
           {hasVisitedWorkspace && (
             <div
               aria-hidden={!isWorkspaceRoute}
