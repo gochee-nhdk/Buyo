@@ -20,6 +20,7 @@ import {
   parsePOFile,
   reconcilePurchaseOrder,
 } from './poParser';
+import { triggerXlsxDownload } from './xlsxAppleEnhancer';
 
 const PO_REMINDER_SETTINGS_KEY = 'fm_po_reminder_settings_v1';
 const MAX_STORED_FILE_BYTES = 12 * 1024 * 1024; // 12 MB per original PDF/image
@@ -444,7 +445,16 @@ class POService {
     return { created, updated, duplicates, errors };
   }
 
-  exportPOsToExcel(orders: PurchaseOrderRecord[]): void {
+  async buildPOExportWorkbookBytes(
+    orders: PurchaseOrderRecord[],
+    options: { logoPng?: Uint8Array | null } = {}
+  ): Promise<Uint8Array> {
+    const {
+      APPLE_HEADER_ROW_INDEX,
+      buildAppleWorkbookBytes,
+      buildAppleWorksheet,
+      shieldFormula,
+    } = await import('./excelService');
     const todayISO = getVietnamTodayISO();
     const statusLabel = (po: PurchaseOrderRecord): string => {
       switch (computePOStatus(po, todayISO)) {
@@ -457,27 +467,70 @@ class POService {
       }
     };
 
+    const timestampText = `Xuất lúc ${new Date().toLocaleString('vi-VN', {
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+    })}`;
+
+    const totalValue = orders.reduce((sum, po) => sum + (po.grandTotal || 0), 0);
+
+    const summaryColumns = [
+      'STT',
+      'Số chứng từ (PO)',
+      'Mã NCC',
+      'Tên NCC',
+      'Ngày chứng từ',
+      'Ngày giao hàng',
+      'Chi nhánh / Kho',
+      'Số dòng SKU',
+      'Tổng tiền hàng (VND)',
+      'Trạng thái',
+      'Ghi chú',
+    ];
+
     const summaryRows = orders.map((po, idx) => ({
-      'STT': idx + 1,
-      'Số chứng từ (PO)': po.poNumber || '—',
-      'Mã NCC': po.vendorCode || '—',
-      'Tên NCC': po.vendorName || '—',
+      STT: idx + 1,
+      'Số chứng từ (PO)': shieldFormula(po.poNumber || '—'),
+      'Mã NCC': shieldFormula(po.vendorCode || '—'),
+      'Tên NCC': shieldFormula(po.vendorName || '—'),
       'Ngày chứng từ': formatISODateVi(po.documentDate),
       'Ngày giao hàng': formatISODateVi(po.deliveryDate),
-      'Chi nhánh / Kho': po.branchCode || po.branchAddress || '—',
+      'Chi nhánh / Kho': shieldFormula(po.branchCode || po.branchAddress || '—'),
       'Số dòng SKU': po.items.length,
-      'Tổng tiền hàng (VND)': po.grandTotal,
+      'Tổng tiền hàng (VND)': Math.round(po.grandTotal || 0),
       'Trạng thái': statusLabel(po),
-      'Ghi chú': po.trackingNote || po.note || '',
+      'Ghi chú': shieldFormula(po.trackingNote || po.note || ''),
     }));
 
-    const detailRows: Array<Record<string, unknown>> = [];
+    const detailColumns = [
+      'STT',
+      'Số PO',
+      'Mã NCC',
+      'Tên NCC',
+      'Ngày giao hàng',
+      'Mã hàng',
+      'Barcode/PLU',
+      'Tên mặt hàng',
+      'SL đặt',
+      'SL thực nhận',
+      'ĐVT',
+      'Thành tiền trước VAT',
+      'Tổng tiền hàng PO',
+      'Trạng thái',
+    ];
+
+    const detailRows: Array<Record<string, any>> = [];
+    let detailIdx = 1;
     for (const po of orders) {
       if (po.items.length === 0) {
         detailRows.push({
-          'Số PO': po.poNumber || '—',
-          'Mã NCC': po.vendorCode || '—',
-          'Tên NCC': po.vendorName || '—',
+          STT: detailIdx++,
+          'Số PO': shieldFormula(po.poNumber || '—'),
+          'Mã NCC': shieldFormula(po.vendorCode || '—'),
+          'Tên NCC': shieldFormula(po.vendorName || '—'),
           'Ngày giao hàng': formatISODateVi(po.deliveryDate),
           'Mã hàng': '',
           'Barcode/PLU': '',
@@ -486,24 +539,25 @@ class POService {
           'SL thực nhận': '',
           'ĐVT': '',
           'Thành tiền trước VAT': 0,
-          'Tổng tiền hàng PO': po.grandTotal,
+          'Tổng tiền hàng PO': Math.round(po.grandTotal || 0),
           'Trạng thái': statusLabel(po),
         });
       } else {
         for (const it of po.items) {
           detailRows.push({
-            'Số PO': po.poNumber || '—',
-            'Mã NCC': po.vendorCode || '—',
-            'Tên NCC': po.vendorName || '—',
+            STT: detailIdx++,
+            'Số PO': shieldFormula(po.poNumber || '—'),
+            'Mã NCC': shieldFormula(po.vendorCode || '—'),
+            'Tên NCC': shieldFormula(po.vendorName || '—'),
             'Ngày giao hàng': formatISODateVi(po.deliveryDate),
-            'Mã hàng': it.internalCode,
-            'Barcode/PLU': it.barcode,
-            'Tên mặt hàng': it.itemName,
+            'Mã hàng': shieldFormula(it.internalCode || ''),
+            'Barcode/PLU': shieldFormula(it.barcode || ''),
+            'Tên mặt hàng': shieldFormula(it.itemName || ''),
             'SL đặt': it.qtyOrdered,
             'SL thực nhận': it.qtyReceived ?? '',
-            'ĐVT': it.uom,
-            'Thành tiền trước VAT': it.lineTotalBeforeVat,
-            'Tổng tiền hàng PO': po.grandTotal,
+            'ĐVT': shieldFormula(it.uom || ''),
+            'Thành tiền trước VAT': Math.round(it.lineTotalBeforeVat || 0),
+            'Tổng tiền hàng PO': Math.round(po.grandTotal || 0),
             'Trạng thái': statusLabel(po),
           });
         }
@@ -511,25 +565,83 @@ class POService {
     }
 
     const wb = XLSX.utils.book_new();
-    const wsSummary = XLSX.utils.json_to_sheet(summaryRows);
-    const wsDetail = XLSX.utils.json_to_sheet(detailRows);
+    const wsSummary = buildAppleWorksheet({
+      rows: summaryRows,
+      columns: summaryColumns,
+      subtitle: 'Báo cáo Tổng hợp Đơn mua hàng (PO) • Buyo',
+      badgeText: `${orders.length} đơn PO • ${Math.round(totalValue).toLocaleString('vi-VN')} ₫`,
+      timestampText,
+      colRules: {
+        STT: { min: 12, max: 12 },
+        'Số chứng từ (PO)': { min: 18, max: 22 },
+        'Mã NCC': { min: 13, max: 16 },
+        'Tên NCC': { min: 32, max: 48 },
+        'Ngày chứng từ': { min: 15, max: 18 },
+        'Ngày giao hàng': { min: 15, max: 18 },
+        'Chi nhánh / Kho': { min: 16, max: 28 },
+        'Số dòng SKU': { min: 14, max: 16 },
+        'Tổng tiền hàng (VND)': { min: 22, max: 26 },
+        'Trạng thái': { min: 17, max: 20 },
+        'Ghi chú': { min: 22, max: 44 },
+      },
+    });
 
-    wsSummary['!cols'] = [
-      { wch: 6 }, { wch: 16 }, { wch: 12 }, { wch: 32 },
-      { wch: 14 }, { wch: 14 }, { wch: 20 }, { wch: 12 },
-      { wch: 20 }, { wch: 18 }, { wch: 26 },
-    ];
-    wsDetail['!cols'] = [
-      { wch: 14 }, { wch: 12 }, { wch: 28 }, { wch: 14 },
-      { wch: 14 }, { wch: 18 }, { wch: 34 }, { wch: 10 },
-      { wch: 12 }, { wch: 10 }, { wch: 18 }, { wch: 18 }, { wch: 16 },
-    ];
+    const wsDetail = buildAppleWorksheet({
+      rows: detailRows,
+      columns: detailColumns,
+      subtitle: 'Chi tiết Danh sách Mặt hàng theo PO • Buyo',
+      badgeText: `${detailRows.length} dòng hàng • ${orders.length} đơn PO`,
+      timestampText,
+      colRules: {
+        STT: { min: 12, max: 12 },
+        'Số PO': { min: 16, max: 20 },
+        'Mã NCC': { min: 13, max: 16 },
+        'Tên NCC': { min: 28, max: 44 },
+        'Ngày giao hàng': { min: 15, max: 18 },
+        'Mã hàng': { min: 14, max: 18 },
+        'Barcode/PLU': { min: 18, max: 22 },
+        'Tên mặt hàng': { min: 32, max: 48 },
+        'SL đặt': { min: 11, max: 14 },
+        'SL thực nhận': { min: 14, max: 16 },
+        'ĐVT': { min: 10, max: 14 },
+        'Thành tiền trước VAT': { min: 21, max: 25 },
+        'Tổng tiền hàng PO': { min: 21, max: 25 },
+        'Trạng thái': { min: 17, max: 20 },
+      },
+    });
 
-    XLSX.utils.book_append_sheet(wb, wsSummary, 'TONG HOP PO');
-    XLSX.utils.book_append_sheet(wb, wsDetail, 'CHI TIET MAT HANG');
+    XLSX.utils.book_append_sheet(wb, wsSummary, 'TỔNG HỢP PO');
+    XLSX.utils.book_append_sheet(wb, wsDetail, 'CHI TIẾT MẶT HÀNG');
 
+    return buildAppleWorkbookBytes(
+      wb,
+      [
+        {
+          freezeRow: APPLE_HEADER_ROW_INDEX + 1,
+          tabColorRgb: '0071E3',
+          hideGridLines: true,
+          landscape: true,
+          embedLogo: true,
+        },
+        {
+          freezeRow: APPLE_HEADER_ROW_INDEX + 1,
+          tabColorRgb: '5856D6',
+          hideGridLines: true,
+          landscape: true,
+          embedLogo: true,
+        },
+      ],
+      {
+        title: 'Buyo — Báo cáo Quản lý PO',
+        ...(options.logoPng !== undefined ? { logoPng: options.logoPng } : {}),
+      }
+    );
+  }
+
+  async exportPOsToExcel(orders: PurchaseOrderRecord[]): Promise<void> {
+    const bytes = await this.buildPOExportWorkbookBytes(orders);
     const dateStamp = getVietnamTodayISO();
-    XLSX.writeFile(wb, `Buyo_QuanLy_PO_${dateStamp}.xlsx`);
+    triggerXlsxDownload(bytes, `Buyo_QuanLy_PO_${dateStamp}.xlsx`);
   }
 }
 

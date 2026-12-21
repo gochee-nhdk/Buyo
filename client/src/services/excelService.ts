@@ -250,6 +250,10 @@ const APPLE_EXCEL_TOKENS = {
   accentBlue: '0066CC',
   badgeGreenText: '1B873F',
   badgeGreenBg: 'EDF9F0',
+  badgeRoseText: 'BE123C',
+  badgeRoseBg: 'FFF1F2',
+  badgeAmberText: 'B45309',
+  badgeAmberBg: 'FEF3C7',
   tabColors: {
     OVERVIEW: '1D1D1F',
     LINK: '0071E3',
@@ -257,6 +261,8 @@ const APPLE_EXCEL_TOKENS = {
     STORE: '34C759',
     NOTE: 'FF9500',
     TODO: '30B0C7',
+    PO_SUMMARY: '0071E3',
+    PO_DETAIL: '5856D6',
   },
 } as const;
 
@@ -326,14 +332,35 @@ const isCenterAlignedHeader = (headerLower: string): boolean =>
   headerLower.includes('loại') ||
   headerLower.includes('ghim') ||
   headerLower.includes('màu') ||
-  headerLower.includes('mật khẩu');
+  headerLower.includes('mật khẩu') ||
+  headerLower.includes('đvt') ||
+  headerLower.includes('barcode') ||
+  headerLower.includes('trạng thái') ||
+  headerLower.includes('chi nhánh');
+
+const isRightAlignedNumberHeader = (headerLower: string): boolean =>
+  headerLower.includes('tiền') ||
+  headerLower.includes('vnd') ||
+  headerLower.includes('đơn giá') ||
+  headerLower.startsWith('sl ') ||
+  headerLower.includes('số lượng') ||
+  headerLower.includes('số dòng') ||
+  headerLower.includes('sku');
+
+const isCurrencyHeader = (headerLower: string): boolean =>
+  headerLower.includes('tiền') ||
+  headerLower.includes('vnd') ||
+  headerLower.includes('đơn giá');
 
 const isPrimaryTitleHeader = (headerLower: string): boolean =>
   headerLower.includes('hạng mục') ||
   headerLower.includes('phần mềm') ||
   headerLower.includes('mã cửa hàng') ||
   headerLower.includes('tiêu đề') ||
-  headerLower.includes('danh mục hệ thống');
+  headerLower.includes('danh mục hệ thống') ||
+  headerLower.includes('số chứng từ') ||
+  headerLower === 'số po' ||
+  headerLower.includes('tên ncc');
 
 const isUrlHeader = (headerLower: string): boolean =>
   headerLower.includes('đường dẫn') ||
@@ -520,6 +547,8 @@ export const buildAppleWorksheet = (config: AppleSheetBuildConfig): XLSX.WorkShe
 
       const headerLower = headerKeysLower[C] || '';
       const isCenterCol = isCenterAlignedHeader(headerLower);
+      const isRightNumCol = isRightAlignedNumberHeader(headerLower);
+      const isMoneyCol = isCurrencyHeader(headerLower);
 
       // Row 4: Apple Deep Graphite Table Header
       if (R === APPLE_HEADER_ROW_INDEX) {
@@ -533,7 +562,7 @@ export const buildAppleWorksheet = (config: AppleSheetBuildConfig): XLSX.WorkShe
           },
           alignment: {
             vertical: 'center',
-            horizontal: isCenterCol ? 'center' : 'left',
+            horizontal: isRightNumCol ? 'right' : isCenterCol ? 'center' : 'left',
             wrapText: true,
           },
           border: headerBorder,
@@ -578,25 +607,40 @@ export const buildAppleWorksheet = (config: AppleSheetBuildConfig): XLSX.WorkShe
       const isMaskedPwd = rawVal === '••••••••';
       const isPositiveBool = (headerLower.includes('thích') || headerLower.includes('ghim')) && rawVal === 'Có';
       const isNegativeBool = (headerLower.includes('thích') || headerLower.includes('ghim')) && rawVal === 'Không';
+      const isStatusCol = headerLower.includes('trạng thái');
+      const isPositiveStatus = isStatusCol && rawVal === 'Đã nhận đủ';
+      const isDangerStatus = isStatusCol && rawVal === 'Quá hạn';
+      const isWarningStatus = isStatusCol && (rawVal === 'Đến hạn hôm nay' || rawVal === 'Về một phần');
       const isSecondaryMeta = headerLower === 'stt' || headerLower === 'no' || headerLower.includes('ngày');
 
       if (isUrl) {
         cell.l = { Target: rawVal, Tooltip: 'Mở liên kết' };
       }
+      if (typeof cell.v === 'number' && (isMoneyCol || isRightNumCol)) {
+        cell.z = '#,##0';
+      }
 
       let fillRgb: string = isZebra ? T.surfaceZebra : T.surfaceWhite;
       let fontColor: string = T.inkPrimary;
-      let isBold = isPrimaryTitleHeader(headerLower);
+      let isBold = isPrimaryTitleHeader(headerLower) || (isMoneyCol && headerLower.includes('tổng tiền'));
 
       if (isUrl) {
         fontColor = T.accentBlue;
         isBold = false;
-      } else if (isMaskedPwd || isNegativeBool || isSecondaryMeta) {
-        fontColor = T.inkTertiary;
-      } else if (isPositiveBool) {
+      } else if (isPositiveBool || isPositiveStatus) {
         fillRgb = T.badgeGreenBg;
         fontColor = T.badgeGreenText;
         isBold = true;
+      } else if (isDangerStatus) {
+        fillRgb = T.badgeRoseBg;
+        fontColor = T.badgeRoseText;
+        isBold = true;
+      } else if (isWarningStatus) {
+        fillRgb = T.badgeAmberBg;
+        fontColor = T.badgeAmberText;
+        isBold = true;
+      } else if (isMaskedPwd || isNegativeBool || isSecondaryMeta) {
+        fontColor = T.inkTertiary;
       }
 
       cell.s = {
@@ -610,8 +654,8 @@ export const buildAppleWorksheet = (config: AppleSheetBuildConfig): XLSX.WorkShe
         },
         alignment: {
           vertical: 'center',
-          horizontal: isCenterCol ? 'center' : 'left',
-          wrapText: !isCenterCol,
+          horizontal: isRightNumCol ? 'right' : isCenterCol ? 'center' : 'left',
+          wrapText: !isCenterCol && !isRightNumCol,
         },
         border: {
           bottom: {

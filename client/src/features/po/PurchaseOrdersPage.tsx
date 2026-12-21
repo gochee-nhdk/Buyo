@@ -300,13 +300,13 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
     }
   };
 
-  const handleExportExcel = () => {
+  const handleExportExcel = async () => {
     if (filteredOrders.length === 0) {
       toast.error('Không có đơn PO nào để xuất Excel');
       return;
     }
     try {
-      poService.exportPOsToExcel(filteredOrders);
+      await poService.exportPOsToExcel(filteredOrders);
       toast.success(`Đã xuất ${filteredOrders.length} đơn PO ra file Excel`);
     } catch {
       toast.error('Xuất file Excel thất bại');
