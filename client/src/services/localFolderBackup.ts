@@ -6,11 +6,14 @@
  * Security rule: Auto-mirrored files ALWAYS strip plaintext account passwords.
  */
 
+import { desktopPickBackupFolder, desktopWriteBackupFile, isTauriDesktop } from '@/lib/platform';
+
 const HANDLE_DB_NAME = 'FM_LOCAL_BACKUP_HANDLE_DB';
 const HANDLE_STORE = 'handles';
 const HANDLE_KEY = 'primary';
 const LATEST_BACKUP_FILENAME = 'Buyo_AutoBackup_Latest.buyobackup';
 const META_STORAGE_KEY = 'fm_local_folder_backup_meta';
+const TAURI_FOLDER_PATH_KEY = 'fm_tauri_backup_folder_path';
 
 interface DirectoryHandleLike {
   name: string;
@@ -34,7 +37,35 @@ export interface LocalFolderBackupStatus {
 }
 
 export function isLocalFolderBackupSupported(): boolean {
+  if (isTauriDesktop()) return true;
   return typeof window !== 'undefined' && typeof (window as any).showDirectoryPicker === 'function';
+}
+
+function getTauriBackupFolderPath(): string | null {
+  try {
+    if (typeof localStorage === 'undefined') return null;
+    const val = localStorage.getItem(TAURI_FOLDER_PATH_KEY);
+    return val && val.trim() ? val.trim() : null;
+  } catch {
+    return null;
+  }
+}
+
+function setTauriBackupFolderPath(folderPath: string | null): void {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    if (folderPath && folderPath.trim()) {
+      localStorage.setItem(TAURI_FOLDER_PATH_KEY, folderPath.trim());
+    } else {
+      localStorage.removeItem(TAURI_FOLDER_PATH_KEY);
+    }
+  } catch {}
+}
+
+function extractFolderLabel(folderPath: string): string {
+  const normalized = folderPath.replace(/[\\/]+$/, '');
+  const parts = normalized.split(/[\\/]/).filter(Boolean);
+  return parts[parts.length - 1] || folderPath;
 }
 
 function openHandleDb(): Promise<IDBDatabase> {
@@ -142,6 +173,16 @@ async function sha256Hex(text: string): Promise<string> {
 export async function getLocalFolderStatus(): Promise<LocalFolderBackupStatus> {
   const supported = isLocalFolderBackupSupported();
   const meta = readMeta();
+  if (isTauriDesktop()) {
+    const folderPath = getTauriBackupFolderPath();
+    return {
+      supported: true,
+      connected: Boolean(folderPath),
+      folderName: folderPath ? extractFolderLabel(folderPath) : null,
+      permission: folderPath ? 'granted' : 'none',
+      ...meta,
+    };
+  }
   if (!supported) {
     return {
       supported: false,
@@ -179,6 +220,17 @@ export async function getLocalFolderStatus(): Promise<LocalFolderBackupStatus> {
 }
 
 export async function pickLocalBackupFolder(): Promise<LocalFolderBackupStatus> {
+  if (isTauriDesktop()) {
+    const selectedPath = await desktopPickBackupFolder();
+    if (!selectedPath) {
+      const abortErr = new Error('Đã hủy chọn thư mục.');
+      abortErr.name = 'AbortError';
+      throw abortErr;
+    }
+    setTauriBackupFolderPath(selectedPath);
+    writeMeta({ lastSyncedAt: readMeta().lastSyncedAt, lastError: null });
+    return getLocalFolderStatus();
+  }
   if (!isLocalFolderBackupSupported()) {
     throw new Error('Trình duyệt hiện tại chưa hỗ trợ File System Access API (hãy dùng Chrome hoặc Edge trên máy tính).');
   }
@@ -200,6 +252,7 @@ export async function pickLocalBackupFolder(): Promise<LocalFolderBackupStatus> 
 }
 
 export async function disconnectLocalBackupFolder(): Promise<void> {
+  setTauriBackupFolderPath(null);
   try {
     await handleTx('readwrite', (s) => s.delete(HANDLE_KEY));
   } catch {}
@@ -220,6 +273,45 @@ export async function syncPayloadToLocalFolder(
   options: { requestPermissionIfNeeded?: boolean } = {}
 ): Promise<boolean> {
   if (!isLocalFolderBackupSupported()) return false;
+
+  if (isTauriDesktop()) {
+    const folderPath = getTauriBackupFolderPath();
+    if (!folderPath) return false;
+    try {
+      const scrubbedPayload = scrubSensitivePasswordsFromPayload(payloadStr);
+      const checksum = await sha256Hex(scrubbedPayload);
+      const nowIso = new Date().toISOString();
+      const backupFile = {
+        header: {
+          appName: 'BUYO',
+          version: '1.2',
+          exportedAt: nowIso,
+          checksum,
+          encrypted: false,
+          totalItems: {
+            links: Number(itemCounts.links ?? 0),
+            accounts: Number(itemCounts.accounts ?? 0),
+            stores: Number(itemCounts.stores ?? 0),
+            notes: Number(itemCounts.notes ?? 0),
+            todos: Number(itemCounts.todos ?? 0),
+            attachments: Number(itemCounts.attachments ?? 0),
+            poOrders: Number(itemCounts.poOrders ?? 0),
+          },
+        },
+        payload: scrubbedPayload,
+      };
+      await desktopWriteBackupFile(folderPath, LATEST_BACKUP_FILENAME, JSON.stringify(backupFile));
+      writeMeta({ lastSyncedAt: nowIso, lastError: null });
+      return true;
+    } catch (err: any) {
+      writeMeta({
+        lastSyncedAt: readMeta().lastSyncedAt,
+        lastError: err?.message || String(err) || 'Không thể ghi file sao lưu vào thư mục Windows.',
+      });
+      return false;
+    }
+  }
+
   const handle = await getStoredHandle();
   if (!handle) return false;
 

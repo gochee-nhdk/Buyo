@@ -17,6 +17,8 @@ server/.env.local
 dist/
 dist-electron/
 electron/dist/
+src-tauri/target/
+src-tauri/gen/
 .tsup/
 client/dist/
 .vercel/

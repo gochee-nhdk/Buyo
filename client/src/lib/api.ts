@@ -1,4 +1,5 @@
 import toast from 'react-hot-toast';
+import { isTauriOrigin } from './platform';
 
 export interface ApiRequestConfig {
   method?: string;
@@ -78,6 +79,10 @@ const isProductionHttpsOrigin = (origin?: string): boolean => {
  * to eliminate Render Free 30-55s wake-up latency, falling back to `VITE_API_URL` only if needed.
  */
 export const resolvePreferredApiBaseUrl = (rawUrl?: string, runtimeOrigin?: string): string => {
+  if (isTauriOrigin(runtimeOrigin)) {
+    const fallbackOrigin = rawUrl && rawUrl.trim() ? rawUrl : 'https://fm-workspace-2.onrender.com';
+    return resolveApiBaseUrl(fallbackOrigin);
+  }
   if (isProductionHttpsOrigin(runtimeOrigin)) return '/api';
   return resolveApiBaseUrl(rawUrl);
 };

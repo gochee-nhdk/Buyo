@@ -113,4 +113,21 @@ assert(
   '20. Undefined VITE_API_URL on HTTPS origin resolves to /api'
 );
 
-console.log('\n=== ALL 20 API CLIENT TESTS PASSED! ===');
+// 21. Tauri Desktop origins resolve to configured VITE_API_URL or cloud fallback
+const tauriWinOrigin = ['http:', '', 'tauri.localhost'].join('/');
+const expectedCloudFallback = resolveApiBaseUrl('https://fm-workspace-2.onrender.com');
+assert(
+  resolvePreferredApiBaseUrl('https://fm-backend.onrender.com', tauriWinOrigin) ===
+    'https://fm-backend.onrender.com/api',
+  '21. Tauri Windows origin preserves configured VITE_API_URL'
+);
+assert(
+  resolvePreferredApiBaseUrl(undefined, tauriWinOrigin) === expectedCloudFallback,
+  '22. Tauri Windows origin without VITE_API_URL falls back to cloud API'
+);
+assert(
+  resolvePreferredApiBaseUrl(undefined, 'tauri://localhost') === expectedCloudFallback,
+  '23. Tauri custom protocol origin falls back to cloud API'
+);
+
+console.log('\n=== ALL 23 API CLIENT TESTS PASSED! ===');

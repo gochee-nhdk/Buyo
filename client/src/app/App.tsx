@@ -10,6 +10,7 @@ import { useNoteStore } from '@/stores/note-store';
 import { usePOStore } from '@/stores/po-store';
 import { reminderService } from '@/services/reminderService';
 import { warmupBackend } from '@/lib/api';
+import { isTauriDesktop } from '@/lib/platform';
 import { startApiKeyHealthMonitor } from '@/services/apiKeyHealth';
 import { zIndexTokens } from '@/lib/designTokens';
 import {
@@ -190,6 +191,7 @@ function ServiceWorkerUpdater() {
   useEffect(() => {
     if (
       typeof window === 'undefined' ||
+      isTauriDesktop() ||
       !('serviceWorker' in navigator) ||
       window.location.protocol !== 'https:'
     ) {

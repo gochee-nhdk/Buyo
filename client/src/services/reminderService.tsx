@@ -20,6 +20,12 @@ import {
 } from '@/components/ui/AppleIcon';
 import { api, COLD_START_TIMEOUT_MS, formatApiErrorMessage, getApiBaseUrl, HttpError } from '@/lib/api';
 import {
+  desktopSendNotification,
+  desktopSendReminderEmail,
+  desktopVerifySmtp,
+  isTauriDesktop,
+} from '@/lib/platform';
+import {
   getCachedLocalSecret,
   setCachedLocalSecret,
   removeCachedLocalSecret,
@@ -159,6 +165,12 @@ async function postSmtpEndpoint<T = Record<string, any>>(
   endpointPath: '/notifications/verify-smtp' | '/notifications/send-reminder-email',
   payload: Record<string, unknown>
 ): Promise<T> {
+  if (isTauriDesktop()) {
+    if (endpointPath === '/notifications/verify-smtp') {
+      return desktopVerifySmtp<T>(payload);
+    }
+    return desktopSendReminderEmail<T>(payload);
+  }
   const sameOriginUrl = `/api${endpointPath}`;
   const externalBase = getApiBaseUrl();
   // Render Free blocks outbound SMTP ports 465/587 and cold-starts slowly; never fall back to it for SMTP
@@ -356,6 +368,9 @@ class ReminderService {
    * Request browser notification permission
    */
   async requestNotificationPermission(): Promise<boolean> {
+    if (isTauriDesktop()) {
+      return true;
+    }
     if (!('Notification' in window)) {
       return false;
     }
@@ -759,10 +774,14 @@ class ReminderService {
     const plainContent = stripHtmlToText(note.content);
 
     // 1. Desktop Notification
-    if (note.reminderNotifyDesktop !== false && 'Notification' in window && Notification.permission === 'granted') {
+    const noteNotifTitle = `${titlePrefix}${note.title || 'Ghi chú công việc'}`;
+    const noteNotifBody = plainContent ? plainContent.slice(0, 140) : (isOverdue ? 'Công việc này đã quá hạn bạn đặt.' : 'Đã đến thời gian nhắc nhở công việc bạn đã đặt.');
+    if (note.reminderNotifyDesktop !== false && isTauriDesktop()) {
+      void desktopSendNotification(noteNotifTitle, noteNotifBody);
+    } else if (note.reminderNotifyDesktop !== false && 'Notification' in window && Notification.permission === 'granted') {
       try {
-        const notif = new Notification(`${titlePrefix}${note.title || 'Ghi chú công việc'}`, {
-          body: plainContent ? plainContent.slice(0, 140) : (isOverdue ? 'Công việc này đã quá hạn bạn đặt.' : 'Đã đến thời gian nhắc nhở công việc bạn đã đặt.'),
+        const notif = new Notification(noteNotifTitle, {
+          body: noteNotifBody,
           icon: '/logo.png?v=4',
         });
         notif.onclick = () => {
@@ -844,10 +863,14 @@ class ReminderService {
     const titlePrefix = isOverdue ? '⚠️ Nhắc việc quá hạn: ' : '⏰ Nhắc việc: ';
 
     // 1. Desktop Notification
-    if (note.reminderNotifyDesktop !== false && 'Notification' in window && Notification.permission === 'granted') {
+    const taskNotifTitle = `${titlePrefix}${task.taskText}`;
+    const taskNotifBody = `Ghi chú: "${note.title || 'Ghi chú mới'}" • ${isOverdue ? 'Đầu việc này đã quá hạn!' : 'Đã đến giờ thực hiện.'}`;
+    if (note.reminderNotifyDesktop !== false && isTauriDesktop()) {
+      void desktopSendNotification(taskNotifTitle, taskNotifBody);
+    } else if (note.reminderNotifyDesktop !== false && 'Notification' in window && Notification.permission === 'granted') {
       try {
-        const notif = new Notification(`${titlePrefix}${task.taskText}`, {
-          body: `Ghi chú: "${note.title || 'Ghi chú mới'}" • ${isOverdue ? 'Đầu việc này đã quá hạn!' : 'Đã đến giờ thực hiện.'}`,
+        const notif = new Notification(taskNotifTitle, {
+          body: taskNotifBody,
           icon: '/logo.png?v=4',
         });
         notif.onclick = () => {
@@ -1004,10 +1027,13 @@ class ReminderService {
       : `Ngày mai giao hàng: ${po.poNumber}`;
     const detail = `${po.vendorName || 'Nhà cung cấp'} · ${po.items.length} SKU · ${Math.round(po.grandTotal || 0).toLocaleString('vi-VN')} ₫`;
 
-    if (settings.notifyDesktop && typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
+    const poBody = `${detail} - Kiểm tra hàng thực tế đã về kho chưa.`;
+    if (settings.notifyDesktop && isTauriDesktop()) {
+      void desktopSendNotification(heading, poBody);
+    } else if (settings.notifyDesktop && typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
       try {
         const notif = new Notification(heading, {
-          body: `${detail} - Kiểm tra hàng thực tế đã về kho chưa.`,
+          body: poBody,
           icon: '/logo.png?v=4',
         });
         notif.onclick = () => {
@@ -1090,10 +1116,13 @@ class ReminderService {
       .join(', ');
     const heading = `${count} đơn PO quá hạn giao chưa xác nhận về`;
 
-    if (settings.notifyDesktop && typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
+    const overdueBody = `${preview}${count > 3 ? ` và ${count - 3} đơn khác` : ''}`;
+    if (settings.notifyDesktop && isTauriDesktop()) {
+      void desktopSendNotification(heading, overdueBody);
+    } else if (settings.notifyDesktop && typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
       try {
         const notif = new Notification(heading, {
-          body: `${preview}${count > 3 ? ` và ${count - 3} đơn khác` : ''}`,
+          body: overdueBody,
           icon: '/logo.png?v=4',
         });
         notif.onclick = () => {
