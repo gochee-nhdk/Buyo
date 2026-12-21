@@ -5901,169 +5901,192 @@ export const QuickNoteWindow: React.FC = () => {
               {/* ──────────────── CONTENT AREA: TEXT VS INTERACTIVE CHECKLIST ──────────────── */}
               {editorMode === 'checklist' ? (
                 <div className="flex-1 flex flex-col min-h-0 overflow-y-auto overscroll-y-contain touch-pan-y px-0 py-0.5">
-                  {/* Apple Inset Grouped Container */}
-                  <div className="rounded-2xl border border-black/[0.08] dark:border-white/[0.1] bg-black/[0.015] dark:bg-white/[0.025] shadow-xs overflow-hidden flex flex-col">
-                    {/* Integrated Sleek Progress Header */}
+                  {/* Apple Reminders macOS 27 / iOS 26 Inset Grouped List */}
+                  <div className="rounded-[20px] border border-black/[0.07] dark:border-white/[0.09] bg-white dark:bg-[#1c1c1e] shadow-[0_2px_10px_rgba(0,0,0,0.03),0_1px_2px_rgba(0,0,0,0.02)] dark:shadow-[0_2px_12px_rgba(0,0,0,0.28)] overflow-hidden flex flex-col">
+                    {/* Apple HIG Progress Header */}
                     {checklistTotal > 0 && (
-                      <div className="px-3.5 py-2.5 bg-black/[0.02] dark:bg-white/[0.03] border-b border-black/[0.06] dark:border-white/[0.08] flex flex-col gap-1.5">
-                        <div className="flex items-center justify-between text-[11.5px]">
-                          <div className="flex items-center gap-1.5 font-medium text-slate-700 dark:text-slate-300">
-                            <span>Tiến độ:</span>
-                            <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+                      <div className="px-4 pt-3 pb-3 bg-[#f5f5f7]/65 dark:bg-white/[0.03] border-b border-black/[0.06] dark:border-white/[0.08] flex flex-col gap-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2 text-[12px] tracking-[-0.01em]">
+                            <span className="font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">Tiến độ</span>
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold tabular-nums bg-[#34c759]/12 dark:bg-[#30d158]/18 text-[#1e8e3e] dark:text-[#30d158]">
                               {checklistCompleted}/{checklistTotal}
                             </span>
-                            <span className="text-slate-400 dark:text-slate-500 font-normal">
-                              ({checklistPercent}%)
+                            <span className="text-[11.5px] font-medium tabular-nums text-[#86868b] dark:text-[#98989f]">
+                              {checklistPercent}%
                             </span>
                           </div>
-                          <div>
-                            {checklistCompleted < checklistTotal ? (
-                              <button
-                                type="button"
-                                onClick={() => handleToggleAllChecklist(true)}
-                                className="text-[11.5px] font-medium text-[#0071e3] dark:text-[#2997ff] hover:underline cursor-pointer transition-colors"
-                              >
-                                Xong tất cả
-                              </button>
-                            ) : (
-                              <button
-                                type="button"
-                                onClick={() => handleToggleAllChecklist(false)}
-                                className="text-[11.5px] font-medium text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 hover:underline cursor-pointer transition-colors"
-                              >
-                                Bỏ chọn
-                              </button>
-                            )}
-                          </div>
+                          {checklistCompleted < checklistTotal ? (
+                            <button
+                              type="button"
+                              onClick={() => handleToggleAllChecklist(true)}
+                              className="px-2.5 py-1 rounded-full text-[11.5px] font-semibold tracking-[-0.01em] text-[#0071e3] dark:text-[#409cff] hover:bg-[#0071e3]/[0.09] dark:hover:bg-[#0a84ff]/[0.16] active:scale-95 transition-[transform,background-color,color] duration-150 ease-spring cursor-pointer"
+                            >
+                              Xong tất cả
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => handleToggleAllChecklist(false)}
+                              className="px-2.5 py-1 rounded-full text-[11.5px] font-medium tracking-[-0.01em] text-[#6e6e73] dark:text-[#98989f] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/[0.05] dark:hover:bg-white/[0.08] active:scale-95 transition-[transform,background-color,color] duration-150 ease-spring cursor-pointer"
+                            >
+                              Bỏ chọn
+                            </button>
+                          )}
                         </div>
-                        {/* Fluid Mini Progress Track */}
-                        <div className="w-full h-1 bg-black/[0.06] dark:bg-white/[0.08] rounded-full overflow-hidden">
+                        {/* Fluid Apple Progress Track */}
+                        <div className="w-full h-[5px] bg-black/[0.06] dark:bg-white/[0.09] rounded-full overflow-hidden">
                           <div
-                            className="h-full bg-emerald-500 dark:bg-emerald-400 transition-[width,background-color] duration-220 ease-spring rounded-full"
+                            className="h-full bg-[#34c759] dark:bg-[#30d158] transition-[width,background-color] duration-220 ease-spring rounded-full"
                             style={{ width: `${checklistPercent}%` }}
                           />
                         </div>
                       </div>
                     )}
 
-                    {/* Interactive Checklist Rows with Hairline Dividers */}
-                    <div className="divide-y divide-black/[0.05] dark:divide-white/[0.06]">
-                      {checklistRows.map((row) => (
-                        <div
-                          key={`row-${row.lineIndex}`}
-                          className={`group flex items-center gap-3 px-3.5 py-2 transition-colors duration-150 relative ${
-                            mathAnimatedRowIndex === row.lineIndex
-                              ? 'animate-math-flash bg-[#0071e3]/10'
-                              : row.completed
-                              ? 'bg-black/[0.01] dark:bg-white/[0.01]'
-                              : 'hover:bg-black/[0.025] dark:hover:bg-white/[0.035]'
-                          }`}
-                        >
-                          {/* Apple Reminders Circular Checkbox with Tactile Physics */}
-                          <button
-                            type="button"
-                            onClick={() => handleToggleChecklistRow(row.lineIndex)}
-                            disabled={!row.text.trim()}
-                            className={`w-5 h-5 rounded-full flex items-center justify-center transition-[transform,opacity,background-color,border-color] duration-200 ease-spring cursor-pointer shrink-0 active:scale-85 my-auto ${
-                              row.completed
-                                ? 'bg-[#34c759] dark:bg-[#30d158] text-white shadow-xs border-transparent'
-                                : 'border-[1.5px] border-black/30 dark:border-white/35 hover:border-[#0071e3] dark:hover:border-[#2997ff] bg-transparent hover:bg-black/[0.03] dark:hover:bg-white/[0.05]'
-                            } ${!row.text.trim() ? 'cursor-not-allowed opacity-40 hover:border-black/30 hover:bg-transparent dark:hover:border-white/35 dark:hover:bg-transparent' : ''}`}
-                            role="checkbox"
-                            aria-checked={row.completed}
-                            title={row.text.trim() ? (row.completed ? 'Đánh dấu chưa xong' : 'Đánh dấu đã hoàn thành') : 'Nhập tên công việc trước'}
-                            aria-label={row.text.trim() ? (row.completed ? 'Đánh dấu chưa xong' : 'Đánh dấu đã hoàn thành') : 'Nhập tên công việc trước'}
-                          >
-                            <SFCheckmark
-                              size={11}
-                              className={`text-white transition-[transform,opacity] duration-200 ease-spring ${
-                                row.completed ? 'opacity-100 scale-100' : 'opacity-0 scale-50'
-                              }`}
-                            />
-                          </button>
-
-                          {/* Inline Editable Task Text Input with Smooth Strikethrough Animation */}
-                          <input
-                            type="text"
-                            value={row.text}
-                            onChange={(e) => handleUpdateChecklistRowText(row.lineIndex, e.target.value)}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter') {
-                                e.preventDefault();
-                                handleInsertChecklistRowAfter(row.lineIndex);
-                              } else if (e.key === 'Backspace' && row.text === '') {
-                                e.preventDefault();
-                                handleDeleteChecklistRow(row.lineIndex);
-                              }
-                            }}
-                            placeholder="Nhập việc cần làm..."
-                            className={`checklist-item-input flex-1 bg-transparent !border-0 !border-none !outline-none !shadow-none !ring-0 text-[13.5px] leading-snug py-1 transition-colors duration-200 ease-spring ${
-                              row.completed
-                                ? 'line-through text-[#86868b] dark:text-[#76767b] opacity-75'
-                                : 'no-underline text-[#1d1d1f] dark:text-[#f5f5f7] opacity-100'
+                    {/* Interactive Checklist Rows with Apple Inset Separators */}
+                    <div className="flex flex-col">
+                      {checklistRows.map((row, idx) => {
+                        const isReminderOverdue =
+                          Boolean(row.reminderAt) && !row.completed && new Date(row.reminderAt!).getTime() < Date.now();
+                        return (
+                          <div
+                            key={`row-${row.lineIndex}`}
+                            className={`group flex items-center gap-3 px-4 min-h-[44px] py-1.5 transition-colors duration-150 relative ${
+                              mathAnimatedRowIndex === row.lineIndex
+                                ? 'animate-math-flash bg-[#0071e3]/10'
+                                : row.completed
+                                ? 'bg-black/[0.01] dark:bg-white/[0.015]'
+                                : 'hover:bg-black/[0.025] dark:hover:bg-white/[0.035]'
                             }`}
-                          />
-
-                          {/* Apple Reminders Action Group: Active reminder badge stays visible; hover actions fade in cleanly */}
-                          <div className="flex items-center gap-1 shrink-0 ml-auto select-none">
-                            {row.reminderAt ? (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setTodoReminderTarget({
-                                    lineIndex: row.lineIndex,
-                                    taskId: row.taskId,
-                                    taskText: row.text,
-                                    reminderAt: toDatetimeLocal(new Date(row.reminderAt!)),
-                                  });
-                                }}
-                                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium tracking-tight text-[#0071e3] dark:text-[#2997ff] bg-[#0071e3]/10 dark:bg-[#2997ff]/15 hover:bg-[#0071e3]/18 dark:hover:bg-[#2997ff]/25 active:scale-95 transition-[transform,opacity,background-color,border-color,color] cursor-pointer border border-[#0071e3]/20 dark:border-[#2997ff]/25 shadow-2xs"
-                                title="Nhấp để đổi giờ hoặc hủy nhắc cho việc này"
-                              >
-                                <SFClock size={13} className="text-[#0071e3] dark:text-[#2997ff] shrink-0" />
-                                <span className="leading-none">{formatReminderBadge(row.reminderAt)}</span>
-                              </button>
-                            ) : (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setTodoReminderTarget({
-                                    lineIndex: row.lineIndex,
-                                    taskId: row.taskId,
-                                    taskText: row.text,
-                                    reminderAt: toDatetimeLocal(new Date(Date.now() + 30 * 60 * 1000)),
-                                  });
-                                }}
-                                className="w-7 h-7 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 focus-within:opacity-100 focus-visible:opacity-100 text-[#86868b] dark:text-[#a1a1a6] hover:text-[#0071e3] dark:hover:text-[#2997ff] hover:bg-black/[0.05] dark:hover:bg-white/[0.08] active:scale-90 transition-[transform,opacity,background-color,border-color,color] cursor-pointer"
-                                title="Hẹn giờ nhắc cho công việc này"
-                                aria-label="Hẹn giờ nhắc"
-                              >
-                                <SFClock size={16} />
-                              </button>
+                          >
+                            {/* Apple Inset Hairline Separator aligned to text column */}
+                            {idx > 0 && (
+                              <span
+                                aria-hidden="true"
+                                className="pointer-events-none absolute top-0 left-[49px] right-4 h-px bg-black/[0.06] dark:bg-white/[0.07]"
+                              />
                             )}
 
-                            {/* Delete row button (Apple Reminders Subtle Round Button) */}
+                            {/* Apple Reminders Circular Checkbox with Tactile Physics */}
                             <button
                               type="button"
-                              onClick={() => handleDeleteChecklistRow(row.lineIndex)}
-                              className="w-7 h-7 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 focus-within:opacity-100 focus-visible:opacity-100 text-[#86868b] dark:text-[#a1a1a6] hover:text-[#ff3b30] dark:hover:text-[#ff453a] hover:bg-rose-500/10 active:scale-90 transition-[transform,opacity,background-color,border-color,color] cursor-pointer"
-                              title="Xóa công việc này"
-                              aria-label="Xóa công việc"
+                              onClick={() => handleToggleChecklistRow(row.lineIndex)}
+                              disabled={!row.text.trim()}
+                              className={`w-[21px] h-[21px] rounded-full flex items-center justify-center transition-[transform,opacity,background-color,border-color] duration-200 ease-spring cursor-pointer shrink-0 active:scale-85 my-auto ${
+                                row.completed
+                                  ? 'bg-[#34c759] dark:bg-[#30d158] text-white border-transparent shadow-[0_1px_2px_rgba(52,199,89,0.28)]'
+                                  : 'border-[1.75px] border-[#c7c7cc] dark:border-[#545458] hover:border-[#0071e3] dark:hover:border-[#409cff] bg-transparent hover:bg-[#0071e3]/[0.05] dark:hover:bg-[#0a84ff]/[0.1]'
+                              } ${!row.text.trim() ? 'cursor-not-allowed opacity-40 hover:border-[#c7c7cc] hover:bg-transparent dark:hover:border-[#545458] dark:hover:bg-transparent' : ''}`}
+                              role="checkbox"
+                              aria-checked={row.completed}
+                              title={row.text.trim() ? (row.completed ? 'Đánh dấu chưa xong' : 'Đánh dấu đã hoàn thành') : 'Nhập tên công việc trước'}
+                              aria-label={row.text.trim() ? (row.completed ? 'Đánh dấu chưa xong' : 'Đánh dấu đã hoàn thành') : 'Nhập tên công việc trước'}
                             >
-                              <SFXmark size={12.5} />
+                              <SFCheckmark
+                                size={11.5}
+                                className={`text-white transition-[transform,opacity] duration-200 ease-spring ${
+                                  row.completed ? 'opacity-100 scale-100' : 'opacity-0 scale-50'
+                                }`}
+                              />
                             </button>
+
+                            {/* Inline Editable Task Text Input with Smooth Strikethrough */}
+                            <input
+                              type="text"
+                              value={row.text}
+                              onChange={(e) => handleUpdateChecklistRowText(row.lineIndex, e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') {
+                                  e.preventDefault();
+                                  handleInsertChecklistRowAfter(row.lineIndex);
+                                } else if (e.key === 'Backspace' && row.text === '') {
+                                  e.preventDefault();
+                                  handleDeleteChecklistRow(row.lineIndex);
+                                }
+                              }}
+                              placeholder="Nhập việc cần làm..."
+                              className={`checklist-item-input flex-1 min-w-0 bg-transparent !border-0 !border-none !outline-none !shadow-none !ring-0 text-[14px] tracking-[-0.01em] leading-snug py-1 transition-colors duration-200 ease-spring placeholder:text-[#8e8e93] dark:placeholder:text-[#636366] ${
+                                row.completed
+                                  ? 'line-through text-[#8e8e93] dark:text-[#636366]'
+                                  : 'no-underline text-[#1d1d1f] dark:text-[#f5f5f7]'
+                              }`}
+                            />
+
+                            {/* Apple Reminders Action Group */}
+                            <div className="flex items-center gap-1 shrink-0 ml-auto select-none">
+                              {row.reminderAt ? (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setTodoReminderTarget({
+                                      lineIndex: row.lineIndex,
+                                      taskId: row.taskId,
+                                      taskText: row.text,
+                                      reminderAt: toDatetimeLocal(new Date(row.reminderAt!)),
+                                    });
+                                  }}
+                                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11.5px] font-medium tracking-[-0.01em] tabular-nums active:scale-95 transition-[transform,opacity,background-color,color] duration-150 ease-spring cursor-pointer ${
+                                    isReminderOverdue
+                                      ? 'text-[#ff3b30] dark:text-[#ff453a] bg-[#ff3b30]/[0.1] dark:bg-[#ff453a]/[0.16] hover:bg-[#ff3b30]/[0.16] dark:hover:bg-[#ff453a]/[0.24]'
+                                      : 'text-[#0071e3] dark:text-[#409cff] bg-[#0071e3]/[0.1] dark:bg-[#0a84ff]/[0.16] hover:bg-[#0071e3]/[0.16] dark:hover:bg-[#0a84ff]/[0.24]'
+                                  }`}
+                                  title="Nhấp để đổi giờ hoặc xóa lịch nhắc cho việc này"
+                                >
+                                  <SFClock
+                                    size={12.5}
+                                    className={isReminderOverdue ? 'text-[#ff3b30] dark:text-[#ff453a] shrink-0' : 'text-[#0071e3] dark:text-[#409cff] shrink-0'}
+                                  />
+                                  <span className="leading-none">{formatReminderBadge(row.reminderAt)}</span>
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setTodoReminderTarget({
+                                      lineIndex: row.lineIndex,
+                                      taskId: row.taskId,
+                                      taskText: row.text,
+                                      reminderAt: toDatetimeLocal(new Date(Date.now() + 30 * 60 * 1000)),
+                                    });
+                                  }}
+                                  className="w-7 h-7 rounded-full flex items-center justify-center sm:opacity-0 sm:group-hover:opacity-100 focus-within:opacity-100 focus-visible:opacity-100 text-[#8e8e93] dark:text-[#8e8e93] hover:text-[#0071e3] dark:hover:text-[#409cff] hover:bg-black/[0.05] dark:hover:bg-white/[0.08] active:scale-90 transition-[transform,opacity,background-color,color] duration-150 cursor-pointer"
+                                  title="Hẹn giờ nhắc cho công việc này"
+                                  aria-label="Hẹn giờ nhắc"
+                                >
+                                  <SFClock size={15.5} />
+                                </button>
+                              )}
+
+                              {/* Delete row button (Apple Reminders Subtle Round Button) */}
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteChecklistRow(row.lineIndex)}
+                                className="w-7 h-7 rounded-full flex items-center justify-center sm:opacity-0 sm:group-hover:opacity-100 focus-within:opacity-100 focus-visible:opacity-100 text-[#8e8e93] dark:text-[#8e8e93] hover:text-[#ff3b30] dark:hover:text-[#ff453a] hover:bg-[#ff3b30]/[0.1] active:scale-90 transition-[transform,opacity,background-color,color] duration-150 cursor-pointer"
+                                title="Xóa công việc này"
+                                aria-label="Xóa công việc"
+                              >
+                                <SFXmark size={12} />
+                              </button>
+                            </div>
                           </div>
-                        </div>
-                      ))}
+                        );
+                      })}
 
                       {/* Add New Item Row inside grouped list — 1:1 aligned with checkbox column */}
                       <button
                         type="button"
                         onClick={() => handleInsertChecklistRowAfter()}
-                        className="w-full flex items-center gap-3 px-3.5 py-2.5 text-[13px] text-[#86868b] dark:text-[#76767b] hover:text-[#0071e3] dark:hover:text-[#2997ff] hover:bg-black/[0.02] dark:hover:bg-white/[0.02] active:scale-[0.99] transition-[transform,background-color,color] duration-150 ease-spring touch-manipulation cursor-pointer text-left"
+                        className="group/add relative w-full flex items-center gap-3 px-4 min-h-[44px] py-2 text-[13.5px] font-medium tracking-[-0.01em] text-[#8e8e93] dark:text-[#8e8e93] hover:text-[#0071e3] dark:hover:text-[#409cff] hover:bg-black/[0.02] dark:hover:bg-white/[0.03] active:scale-[0.995] transition-[transform,background-color,color] duration-150 ease-spring touch-manipulation cursor-pointer text-left"
                       >
-                        <span className="w-5 h-5 flex items-center justify-center shrink-0">
-                          <SFPlus size={14} className="text-[#0071e3] dark:text-[#2997ff]" />
+                        {checklistRows.length > 0 && (
+                          <span
+                            aria-hidden="true"
+                            className="pointer-events-none absolute top-0 left-[49px] right-4 h-px bg-black/[0.06] dark:bg-white/[0.07]"
+                          />
+                        )}
+                        <span className="w-[21px] h-[21px] rounded-full bg-[#0071e3]/[0.1] dark:bg-[#0a84ff]/[0.16] group-hover/add:bg-[#0071e3] dark:group-hover/add:bg-[#0a84ff] text-[#0071e3] dark:text-[#409cff] group-hover/add:text-white flex items-center justify-center shrink-0 transition-colors duration-150">
+                          <SFPlus size={12} />
                         </span>
                         <span>Thêm mục mới...</span>
                       </button>
@@ -7165,302 +7188,354 @@ export const QuickNoteWindow: React.FC = () => {
                   </div>
       </div>
 
-      {/* ─────────────────── Apple Liquid Glass Master Reminder Modal (Apple Liquid Glass Blur & Translucency) ─────────────────── */}
+      {/* ─────────────────── Apple macOS 27 / iOS 26 HIG Master Reminder Sheet ─────────────────── */}
       <AppleLiquidDialog
         isOpen={Boolean(showReminderModal && activeNote)}
         onClose={() => setShowReminderModal(false)}
         zIndex={10005}
         title="Cài lịch nhắc nhở"
         overlayClassName="p-4"
-        contentClassName="w-full max-w-[460px] max-h-[85dvh] flex flex-col bg-white dark:bg-[#1c1c1e] rounded-[26px] border border-white/60 dark:border-white/12 shadow-[0_24px_60px_rgba(0,0,0,0.16),0_2px_8px_rgba(0,0,0,0.06),inset_0_1px_0_rgba(255,255,255,0.8)] dark:shadow-[0_24px_60px_rgba(0,0,0,0.7),0_2px_8px_rgba(0,0,0,0.3),inset_0_1px_0_rgba(255,255,255,0.1)] overflow-hidden text-left"
+        contentClassName="w-full max-w-[448px] max-h-[86dvh] flex flex-col bg-white dark:bg-[#1c1c1e] rounded-[28px] border border-black/[0.08] dark:border-white/[0.12] shadow-[0_24px_60px_rgba(0,0,0,0.16),0_2px_8px_rgba(0,0,0,0.06),inset_0_1px_0_rgba(255,255,255,0.85)] dark:shadow-[0_24px_60px_rgba(0,0,0,0.72),0_2px_8px_rgba(0,0,0,0.32),inset_0_1px_0_rgba(255,255,255,0.09)] overflow-hidden text-left"
       >
-        {activeNote && (
-          <>
-        {/* Fixed Header */}
-        <div className="p-4 sm:px-5 border-b border-black/[0.06] dark:border-white/10 flex items-center justify-between shrink-0 bg-black/[0.01] dark:bg-white/[0.02]">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-8 h-8 rounded-xl bg-gradient-to-b from-amber-500/20 to-amber-600/10 text-amber-600 dark:text-amber-400 flex items-center justify-center border border-amber-500/20 shadow-2xs shrink-0">
-              <SFBellBadge size={16} />
-            </div>
-            <div className="min-w-0">
-              <h4 className="font-semibold text-[14.5px] text-[#1d1d1f] dark:text-white leading-tight truncate">
-                Cài Lịch Nhắc Nhở
-              </h4>
-              <p className="text-[11.5px] text-[#6e6e73] dark:text-[#a1a1a6] truncate mt-0.5">
-                {activeNote?.title ? `Cho "${activeNote.title}"` : 'Hẹn giờ thông báo tự động'}
-              </p>
-            </div>
-          </div>
-          <CloseButton
-            onClick={() => setShowReminderModal(false)}
-            size="sm"
-          />
-        </div>
+        {activeNote && (() => {
+          const nowDate = new Date();
+          const nowMinutes = nowDate.getHours() * 60 + nowDate.getMinutes();
 
-        {/* Scrollable Body with Ultra-Thin Apple Scrollbar */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4 [&::-webkit-scrollbar]:w-1 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-black/15 dark:[&::-webkit-scrollbar-thumb]:bg-white/20 [&::-webkit-scrollbar-thumb]:rounded-full hover:[&::-webkit-scrollbar-thumb]:bg-black/25">
-          {/* Section 1: Quick Presets */}
-          <div className="space-y-2">
-            <label className="text-[12.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] flex items-center gap-1.5 block">
-              <SFWandAndSparkles size={13} className="text-amber-500" />
-              <span>Gợi ý thời gian nhanh</span>
-            </label>
-            <div className="grid grid-cols-2 gap-1.5">
-              <button
-                type="button"
-                onClick={() => handleApplyPreset(30)}
-                className="px-3 py-2 rounded-xl text-[12px] font-medium bg-black/[0.03] dark:bg-white/[0.06] hover:bg-amber-500/15 text-[#1d1d1f] dark:text-[#f5f5f7] hover:text-amber-700 dark:hover:text-amber-300 transition-[transform,opacity,background-color,border-color,color] text-left border border-black/[0.06] dark:border-white/10 hover:border-amber-500/30 cursor-pointer shadow-2xs active:scale-[0.98]"
-              >
-                ⚡ Sau 30 phút nữa
-              </button>
-              {(() => {
-                const nowDate = new Date();
-                const nowMinutes = nowDate.getHours() * 60 + nowDate.getMinutes();
-                if (nowMinutes < 14 * 60 + 55) {
-                  return (
-                    <button
-                      type="button"
-                      onClick={() => handleApplyPresetTime(15, 0)}
-                      className="px-3 py-2 rounded-xl text-[12px] font-medium bg-black/[0.03] dark:bg-white/[0.06] hover:bg-amber-500/15 text-[#1d1d1f] dark:text-[#f5f5f7] hover:text-amber-700 dark:hover:text-amber-300 transition-[transform,opacity,background-color,border-color,color] text-left border border-black/[0.06] dark:border-white/10 hover:border-amber-500/30 cursor-pointer shadow-2xs active:scale-[0.98]"
-                    >
-                      ☀️ Chiều nay 15:00
-                    </button>
-                  );
+          const buildTimeSlot = (hours: number, minutes: number, tomorrow = false) => {
+            const t = new Date();
+            if (tomorrow) t.setDate(t.getDate() + 1);
+            t.setHours(hours, minutes, 0, 0);
+            if (!tomorrow && t.getTime() <= Date.now()) t.setDate(t.getDate() + 1);
+            return toDatetimeLocal(t);
+          };
+          const buildNextMondayVal = () => {
+            const t = new Date();
+            const day = t.getDay();
+            const diff = t.getDate() + ((7 - day + 1) % 7 || 7);
+            t.setDate(diff);
+            t.setHours(8, 30, 0, 0);
+            return toDatetimeLocal(t);
+          };
+
+          const secondPreset =
+            nowMinutes < 14 * 60 + 55
+              ? {
+                  key: 'afternoon-today',
+                  label: 'Chiều nay',
+                  time: '15:00',
+                  icon: <SFSunMax size={14.5} />,
+                  active: reminderDate === buildTimeSlot(15, 0),
+                  onSelect: () => handleApplyPresetTime(15, 0),
                 }
-                if (nowMinutes < 17 * 60 + 55) {
-                  return (
-                    <button
-                      type="button"
-                      onClick={() => handleApplyPresetTime(18, 0)}
-                      className="px-3 py-2 rounded-xl text-[12px] font-medium bg-black/[0.03] dark:bg-white/[0.06] hover:bg-amber-500/15 text-[#1d1d1f] dark:text-[#f5f5f7] hover:text-amber-700 dark:hover:text-amber-300 transition-[transform,opacity,background-color,border-color,color] text-left border border-black/[0.06] dark:border-white/10 hover:border-amber-500/30 cursor-pointer shadow-2xs active:scale-[0.98]"
-                    >
-                      🌆 Cuối ngày 18:00
-                    </button>
-                  );
+              : nowMinutes < 17 * 60 + 55
+              ? {
+                  key: 'evening-today',
+                  label: 'Cuối ngày',
+                  time: '18:00',
+                  icon: <SFMoon size={14.5} />,
+                  active: reminderDate === buildTimeSlot(18, 0),
+                  onSelect: () => handleApplyPresetTime(18, 0),
                 }
-                return (
-                  <button
-                    type="button"
-                    onClick={() => handleApplyPreset(60)}
-                    className="px-3 py-2 rounded-xl text-[12px] font-medium bg-black/[0.03] dark:bg-white/[0.06] hover:bg-amber-500/15 text-[#1d1d1f] dark:text-[#f5f5f7] hover:text-amber-700 dark:hover:text-amber-300 transition-[transform,opacity,background-color,border-color,color] text-left border border-black/[0.06] dark:border-white/10 hover:border-amber-500/30 cursor-pointer shadow-2xs active:scale-[0.98]"
-                  >
-                    ⏱️ Sau 1 giờ nữa
-                  </button>
-                );
-              })()}
-              <button
-                type="button"
-                onClick={() => handleApplyPresetTime(9, 0, true)}
-                className="px-3 py-2 rounded-xl text-[12px] font-medium bg-black/[0.03] dark:bg-white/[0.06] hover:bg-amber-500/15 text-[#1d1d1f] dark:text-[#f5f5f7] hover:text-amber-700 dark:hover:text-amber-300 transition-[transform,opacity,background-color,border-color,color] text-left border border-black/[0.06] dark:border-white/10 hover:border-amber-500/30 cursor-pointer shadow-2xs active:scale-[0.98]"
-              >
-                🌅 Sáng mai 09:00
-              </button>
-              <button
-                type="button"
-                onClick={handleApplyNextMonday}
-                className="px-3 py-2 rounded-xl text-[12px] font-medium bg-black/[0.03] dark:bg-white/[0.06] hover:bg-amber-500/15 text-[#1d1d1f] dark:text-[#f5f5f7] hover:text-amber-700 dark:hover:text-amber-300 transition-[transform,opacity,background-color,border-color,color] text-left border border-black/[0.06] dark:border-white/10 hover:border-amber-500/30 cursor-pointer shadow-2xs active:scale-[0.98]"
-              >
-                📅 Thứ Hai tới 08:30
-              </button>
-            </div>
-          </div>
+              : {
+                  key: 'one-hour',
+                  label: 'Sau 1 giờ',
+                  time: '+60 phút',
+                  icon: <SFClock size={14.5} />,
+                  active: false,
+                  onSelect: () => handleApplyPreset(60),
+                };
 
-          {/* Section 2: Custom Date & Time Picker */}
-          <div className="space-y-2">
-            <label className="text-[12.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] flex items-center gap-1.5 block">
-              <SFClock size={13} className="text-[#0071e3] dark:text-[#2997ff]" />
-              <span>Thời gian nhắc hẹn cụ thể</span>
-            </label>
-            <AppleDateTimePicker
-              value={reminderDate}
-              onChange={setReminderDate}
-            />
-          </div>
+          const noteQuickPresets = [
+            {
+              key: 'thirty-min',
+              label: 'Sau 30 phút',
+              time: '+30 phút',
+              icon: <SFClock size={14.5} />,
+              active: false,
+              onSelect: () => handleApplyPreset(30),
+            },
+            secondPreset,
+            {
+              key: 'tomorrow-morning',
+              label: 'Sáng mai',
+              time: '09:00',
+              icon: <SFSunrise size={14.5} />,
+              active: reminderDate === buildTimeSlot(9, 0, true),
+              onSelect: () => handleApplyPresetTime(9, 0, true),
+            },
+            {
+              key: 'next-monday',
+              label: 'Thứ Hai tới',
+              time: '08:30',
+              icon: <SFCalendar size={14.5} />,
+              active: reminderDate === buildNextMondayVal(),
+              onSelect: handleApplyNextMonday,
+            },
+          ];
 
-          {/* Section 4: Notification Channels */}
-          <div className="pt-3 border-t border-black/[0.06] dark:border-white/10 space-y-3">
-            <label className="text-[12.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] block">
-              Kênh nhận thông báo
-            </label>
-
-            {/* Option 1: Desktop Browser Notification */}
-            <div className="flex items-center justify-between p-3 rounded-2xl bg-black/[0.02] dark:bg-white/[0.04] border border-black/[0.06] dark:border-white/10 hover:bg-black/[0.04] dark:hover:bg-white/[0.06] transition-colors">
-              <div className="flex items-center gap-2.5">
-                <div className="w-7 h-7 rounded-xl bg-[#0071e3]/15 text-[#0071e3] flex items-center justify-center shrink-0">
-                  <SFBell size={14} />
-                </div>
-                <div>
-                  <div className="text-[12.5px] font-semibold text-[#1d1d1f] dark:text-white">
-                    Thông báo màn hình (Desktop)
+          return (
+            <>
+              {/* Unified Apple Sheet Header */}
+              <div className="px-5 pt-5 pb-4 border-b border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between gap-3 shrink-0">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-10 h-10 rounded-[13px] bg-[#0071e3]/[0.1] dark:bg-[#0a84ff]/[0.18] text-[#0071e3] dark:text-[#409cff] flex items-center justify-center shrink-0">
+                    <SFBellBadge size={18} />
                   </div>
-                  <div className="text-[11px] text-[#86868b] dark:text-[#a1a1a6]">
-                    Hiện popup và phát chuông khi đến hạn
+                  <div className="min-w-0">
+                    <h4 className="font-semibold text-[16px] tracking-[-0.02em] text-[#1d1d1f] dark:text-white leading-tight truncate">
+                      Cài lịch nhắc nhở
+                    </h4>
+                    <p className="flex items-center gap-1.5 text-[12.5px] tracking-[-0.005em] text-[#6e6e73] dark:text-[#98989f] truncate mt-0.5">
+                      <span className="w-1.5 h-1.5 rounded-full bg-[#0071e3] dark:bg-[#409cff] shrink-0" />
+                      <span className="truncate">{activeNote?.title || 'Hẹn giờ thông báo tự động'}</span>
+                    </p>
                   </div>
                 </div>
-              </div>
-              <AppleSwitch
-                checked={reminderDesktop}
-                onChange={setReminderDesktop}
-                size="sm"
-                title="Bật/tắt thông báo màn hình"
-              />
-            </div>
-
-            {/* Option 2: Email Notification */}
-            <div className="p-3 rounded-2xl bg-black/[0.02] dark:bg-white/[0.04] border border-black/[0.06] dark:border-white/10 space-y-2.5">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-7 h-7 rounded-xl bg-purple-500/15 text-purple-600 dark:text-purple-400 flex items-center justify-center shrink-0">
-                    <SFEnvelope size={14} />
-                  </div>
-                  <div>
-                    <div className="text-[12.5px] font-semibold text-[#1d1d1f] dark:text-white">
-                      Gửi email nhắc nhở tự động
-                    </div>
-                    <div className="text-[11px] text-[#86868b] dark:text-[#a1a1a6]">
-                      Nhận thư nhắc việc đến hòm thư của bạn
-                    </div>
-                  </div>
-                </div>
-                <AppleSwitch
-                  checked={reminderNotifyEmail}
-                  onChange={setReminderNotifyEmail}
+                <CloseButton
+                  onClick={() => setShowReminderModal(false)}
                   size="sm"
-                  title="Bật/tắt gửi email nhắc nhở"
                 />
               </div>
 
-              {reminderNotifyEmail && (
-                <div className="pt-2 border-t border-black/[0.04] dark:border-white/10 space-y-2 animate-in fade-in duration-150">
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="email"
-                      value={reminderEmail}
-                      onChange={(e) => setReminderEmail(e.target.value)}
-                      placeholder="Địa chỉ email nhận (VD: your_email@gmail.com)"
-                      className="flex-1 px-3 py-2 rounded-xl text-[12px] bg-white dark:bg-black/20 border border-black/15 dark:border-white/20 outline-none focus:border-[#0071e3] text-[#1d1d1f] dark:text-white shadow-2xs"
-                    />
-                    <button
-                      type="button"
-                      disabled={isSendingTestEmail}
-                      onClick={handleSendTestEmail}
-                      className="px-3 py-2 rounded-xl text-[11.5px] font-medium bg-[#0071e3]/10 hover:bg-[#0071e3]/20 text-[#0071e3] dark:text-[#2997ff] border border-[#0071e3]/20 flex items-center gap-1.5 transition-[transform,opacity,background-color,border-color,color] cursor-pointer disabled:opacity-50 shrink-0"
-                      title="Gửi thử một email mẫu để kiểm tra hòm thư"
-                    >
-                      {isSendingTestEmail ? <SFArrowClockwise size={12} className="animate-spin" /> : <SFPaperplaneFill size={12} />}
-                      <span>Gửi thử</span>
-                    </button>
+              {/* Scrollable Body */}
+              <div className="flex-1 overflow-y-auto px-5 py-4 space-y-5 [&::-webkit-scrollbar]:w-1 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-black/15 dark:[&::-webkit-scrollbar-thumb]:bg-white/20 [&::-webkit-scrollbar-thumb]:rounded-full">
+                {/* Section 1: Apple Quick Preset Tiles */}
+                <div className="space-y-2">
+                  <div className="text-[12px] font-semibold tracking-[-0.01em] text-[#6e6e73] dark:text-[#98989f] px-0.5">
+                    Gợi ý nhanh
                   </div>
-
-                  {/* SMTP status indicator & inline configuration */}
-                  <div className="flex items-center justify-between text-[11px] px-1 text-[#1d1d1f] dark:text-white font-medium">
-                    <span className="flex items-center gap-1">
-                      <span className={`w-1.5 h-1.5 rounded-full ${smtpStatus?.configured ? 'bg-emerald-500' : 'bg-amber-500'}`} />
-                      <span>
-                        {smtpStatus?.configured
-                          ? `Máy chủ gửi thư: ${smtpStatus.smtpUser || 'Đã kích hoạt'}`
-                          : 'Chưa cấu hình máy chủ gửi Gmail'}
-                      </span>
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setShowSmtpConfig(!showSmtpConfig)}
-                      className="text-[#0071e3] hover:underline font-medium cursor-pointer"
-                    >
-                      {showSmtpConfig ? 'Ẩn cấu hình' : 'Cấu hình SMTP'}
-                    </button>
-                  </div>
-
-                  {showSmtpConfig && (
-                    <div className="p-3 rounded-xl bg-black/[0.03] dark:bg-white/[0.04] border border-black/10 dark:border-white/10 space-y-2 animate-in fade-in duration-150">
-                      <div className="flex items-center justify-between">
-                        <span className="font-semibold text-[11.5px] text-[#1d1d1f] dark:text-white">
-                          Cài đặt Gmail App Password
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => setShowSmtpConfig(false)}
-                          className="text-[#86868b] hover:text-[#1d1d1f] text-[11px]"
-                        >
-                          Đóng
-                        </button>
-                      </div>
-                      <p className="text-[11px] text-[#86868b] leading-tight">
-                        Nhập tài khoản Gmail và Mật khẩu ứng dụng (Google App Password 16 chữ cái) để hệ thống gửi thư:
-                      </p>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                        <input
-                          type="email"
-                          value={smtpEmailInput}
-                          onChange={(e) => setSmtpEmailInput(e.target.value)}
-                          placeholder="Email gửi (VD: mygmail@gmail.com)"
-                          className="px-2.5 py-1.5 rounded-lg text-[11.5px] bg-white dark:bg-black/30 border border-black/15 dark:border-white/20 outline-none"
-                        />
-                        <input
-                          type="password"
-                          value={smtpPassInput}
-                          onChange={(e) => setSmtpPassInput(e.target.value)}
-                          placeholder="Mật khẩu ứng dụng (16 ký tự)"
-                          className="px-2.5 py-1.5 rounded-lg text-[11.5px] bg-white dark:bg-black/30 border border-black/15 dark:border-white/20 outline-none"
-                        />
-                      </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    {noteQuickPresets.map((preset) => (
                       <button
+                        key={preset.key}
                         type="button"
-                        disabled={isConfiguringSmtp}
-                        onClick={handleSaveSmtpConfig}
-                        className="w-full py-1.5 rounded-lg bg-[#0071e3] text-white font-semibold text-[11.5px] hover:bg-[#0077ed] transition-[transform,opacity,background-color,border-color,color] cursor-pointer disabled:opacity-50"
+                        onClick={preset.onSelect}
+                        className={`flex items-center gap-2.5 px-3 py-2.5 rounded-[16px] border text-left transition-[transform,background-color,border-color,color] duration-150 ease-spring active:scale-[0.98] cursor-pointer ${
+                          preset.active
+                            ? 'bg-[#0071e3]/[0.1] dark:bg-[#0a84ff]/[0.2] border-[#0071e3]/40 dark:border-[#0a84ff]/50 text-[#0071e3] dark:text-[#409cff]'
+                            : 'bg-[#f5f5f7] dark:bg-[#2c2c2e]/80 hover:bg-[#ebebf0] dark:hover:bg-[#3a3a3c] border-black/[0.05] dark:border-white/[0.08] text-[#1d1d1f] dark:text-[#f5f5f7]'
+                        }`}
                       >
-                        {isConfiguringSmtp ? 'Đang kiểm tra kết nối...' : 'Lưu & Kích hoạt gửi thư'}
+                        <span
+                          className={`w-8 h-8 rounded-[10px] flex items-center justify-center shrink-0 transition-colors duration-150 ${
+                            preset.active
+                              ? 'bg-[#0071e3] dark:bg-[#0a84ff] text-white'
+                              : 'bg-white dark:bg-white/[0.1] text-[#0071e3] dark:text-[#409cff] shadow-[0_1px_2px_rgba(0,0,0,0.05)]'
+                          }`}
+                        >
+                          {preset.icon}
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-[13px] font-semibold tracking-[-0.01em] leading-tight truncate">
+                            {preset.label}
+                          </span>
+                          <span className="block text-[11.5px] tabular-nums text-[#6e6e73] dark:text-[#98989f] mt-0.5">
+                            {preset.time}
+                          </span>
+                        </span>
                       </button>
-                    </div>
-                  )}
+                    ))}
+                  </div>
                 </div>
-              )}
-            </div>
-          </div>
-        </div>
 
-        {/* Fixed Pinned Footer */}
-        <div className="p-3.5 sm:px-5 border-t border-black/[0.06] dark:border-white/10 shrink-0 bg-black/[0.01] dark:bg-white/[0.02] flex items-center justify-between gap-2">
-          {activeNote.reminderAt ? (
-            <button
-              type="button"
-              onClick={handleRemoveNoteReminder}
-              className="px-3 py-1.5 rounded-full text-[12px] font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer"
-            >
-              Hủy lịch ghi chú
-            </button>
-          ) : <div />}
+                {/* Section 2: Custom Date & Time Picker */}
+                <div className="space-y-2">
+                  <label className="block text-[12px] font-semibold tracking-[-0.01em] text-[#6e6e73] dark:text-[#98989f] px-0.5">
+                    Ngày &amp; giờ tùy chỉnh
+                  </label>
+                  <AppleDateTimePicker
+                    value={reminderDate}
+                    onChange={setReminderDate}
+                  />
+                </div>
 
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setShowReminderModal(false)}
-              className="px-3.5 py-1.5 rounded-full text-[12px] font-medium text-[#1d1d1f] dark:text-[#f5f5f7] bg-black/[0.04] dark:bg-white/[0.08] hover:bg-black/[0.08] dark:hover:bg-white/[0.14] border border-black/5 dark:border-white/10 transition-colors cursor-pointer active:scale-95"
-            >
-              Đóng
-            </button>
-            <button
-              type="button"
-              onClick={handleSaveReminder}
-              className="px-4.5 py-1.5 rounded-full text-[12px] font-semibold bg-[#0071e3] hover:bg-[#0077ed] text-white shadow-xs transition-[transform,opacity,background-color,border-color,color] cursor-pointer active:scale-95 whitespace-nowrap"
-            >
-              Lưu lịch nhắc
-            </button>
-          </div>
-        </div>
-        </>
-        )}
+                {/* Section 3: Apple Inset Grouped Notification Channels */}
+                <div className="space-y-2">
+                  <label className="block text-[12px] font-semibold tracking-[-0.01em] text-[#6e6e73] dark:text-[#98989f] px-0.5">
+                    Kênh nhận thông báo
+                  </label>
+
+                  <div className="rounded-[18px] bg-[#f5f5f7]/85 dark:bg-[#2c2c2e]/75 border border-black/[0.06] dark:border-white/[0.08] divide-y divide-black/[0.06] dark:divide-white/[0.08] overflow-hidden">
+                    {/* Row 1: Desktop Notification */}
+                    <div className="flex items-center justify-between gap-3 px-3.5 py-3">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-8 h-8 rounded-[10px] bg-[#0071e3]/[0.12] dark:bg-[#0a84ff]/[0.18] text-[#0071e3] dark:text-[#409cff] flex items-center justify-center shrink-0">
+                          <SFBell size={15} />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="text-[13px] font-semibold tracking-[-0.01em] text-[#1d1d1f] dark:text-white leading-tight">
+                            Thông báo trên thiết bị
+                          </div>
+                          <div className="text-[11.5px] text-[#6e6e73] dark:text-[#98989f] mt-0.5">
+                            Hiện thông báo và phát chuông khi đến hạn
+                          </div>
+                        </div>
+                      </div>
+                      <AppleSwitch
+                        checked={reminderDesktop}
+                        onChange={setReminderDesktop}
+                        size="sm"
+                        title="Bật/tắt thông báo trên thiết bị"
+                      />
+                    </div>
+
+                    {/* Row 2: Email Notification */}
+                    <div className="px-3.5 py-3 space-y-2.5">
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="w-8 h-8 rounded-[10px] bg-[#af52de]/[0.12] dark:bg-[#bf5af2]/[0.18] text-[#af52de] dark:text-[#bf5af2] flex items-center justify-center shrink-0">
+                            <SFEnvelope size={15} />
+                          </div>
+                          <div className="min-w-0">
+                            <div className="text-[13px] font-semibold tracking-[-0.01em] text-[#1d1d1f] dark:text-white leading-tight">
+                              Gửi email nhắc nhở tự động
+                            </div>
+                            <div className="text-[11.5px] text-[#6e6e73] dark:text-[#98989f] mt-0.5">
+                              Nhận thư nhắc việc đến hòm thư của bạn
+                            </div>
+                          </div>
+                        </div>
+                        <AppleSwitch
+                          checked={reminderNotifyEmail}
+                          onChange={setReminderNotifyEmail}
+                          size="sm"
+                          title="Bật/tắt gửi email nhắc nhở"
+                        />
+                      </div>
+
+                      {reminderNotifyEmail && (
+                        <div className="pt-2.5 border-t border-black/[0.06] dark:border-white/[0.08] space-y-2 animate-in fade-in duration-150">
+                          <div className="flex items-center gap-2">
+                            <input
+                              type="email"
+                              value={reminderEmail}
+                              onChange={(e) => setReminderEmail(e.target.value)}
+                              placeholder="Địa chỉ email nhận (VD: ten@congty.com)"
+                              className="flex-1 px-3 py-2 rounded-[11px] text-[12.5px] bg-white dark:bg-[#1c1c1e] border border-black/[0.1] dark:border-white/[0.14] outline-none focus:border-[#0071e3] dark:focus:border-[#409cff] text-[#1d1d1f] dark:text-white"
+                            />
+                            <button
+                              type="button"
+                              disabled={isSendingTestEmail}
+                              onClick={handleSendTestEmail}
+                              className="fm-tinted-pill-surface px-3 py-2 rounded-full text-[12px] font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50 shrink-0 active:scale-95"
+                              title="Gửi thử một email mẫu để kiểm tra hòm thư"
+                            >
+                              {isSendingTestEmail ? <SFArrowClockwise size={12} className="animate-spin" /> : <SFPaperplaneFill size={12} />}
+                              <span>Gửi thử</span>
+                            </button>
+                          </div>
+
+                          {/* SMTP status indicator & inline configuration */}
+                          <div className="flex items-center justify-between text-[11.5px] px-0.5 text-[#1d1d1f] dark:text-white font-medium">
+                            <span className="flex items-center gap-1.5 min-w-0">
+                              <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${smtpStatus?.configured ? 'bg-[#34c759]' : 'bg-[#ff9500]'}`} />
+                              <span className="truncate">
+                                {smtpStatus?.configured
+                                  ? `Máy chủ gửi thư: ${smtpStatus.smtpUser || 'Đã kích hoạt'}`
+                                  : 'Chưa cấu hình máy chủ gửi Gmail'}
+                              </span>
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => setShowSmtpConfig(!showSmtpConfig)}
+                              className="text-[#0071e3] dark:text-[#409cff] hover:underline font-semibold cursor-pointer shrink-0 ml-2"
+                            >
+                              {showSmtpConfig ? 'Ẩn cấu hình' : 'Cấu hình SMTP'}
+                            </button>
+                          </div>
+
+                          {showSmtpConfig && (
+                            <div className="p-3 rounded-[14px] bg-white dark:bg-[#1c1c1e] border border-black/[0.08] dark:border-white/[0.1] space-y-2 animate-in fade-in duration-150">
+                              <div className="flex items-center justify-between">
+                                <span className="font-semibold text-[12px] text-[#1d1d1f] dark:text-white">
+                                  Cài đặt mật khẩu ứng dụng Gmail
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => setShowSmtpConfig(false)}
+                                  className="text-[#8e8e93] hover:text-[#1d1d1f] dark:hover:text-white text-[11.5px] cursor-pointer"
+                                >
+                                  Ẩn
+                                </button>
+                              </div>
+                              <p className="text-[11.5px] text-[#6e6e73] dark:text-[#98989f] leading-snug">
+                                Nhập tài khoản Gmail và Mật khẩu ứng dụng (16 ký tự) để hệ thống gửi thư tự động:
+                              </p>
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                                <input
+                                  type="email"
+                                  value={smtpEmailInput}
+                                  onChange={(e) => setSmtpEmailInput(e.target.value)}
+                                  placeholder="Email gửi (VD: ten@gmail.com)"
+                                  className="px-2.5 py-1.5 rounded-[10px] text-[12px] bg-[#f5f5f7] dark:bg-[#2c2c2e] border border-black/[0.08] dark:border-white/[0.12] outline-none focus:border-[#0071e3]"
+                                />
+                                <input
+                                  type="password"
+                                  value={smtpPassInput}
+                                  onChange={(e) => setSmtpPassInput(e.target.value)}
+                                  placeholder="Mật khẩu ứng dụng (16 ký tự)"
+                                  className="px-2.5 py-1.5 rounded-[10px] text-[12px] bg-[#f5f5f7] dark:bg-[#2c2c2e] border border-black/[0.08] dark:border-white/[0.12] outline-none focus:border-[#0071e3]"
+                                />
+                              </div>
+                              <button
+                                type="button"
+                                disabled={isConfiguringSmtp}
+                                onClick={handleSaveSmtpConfig}
+                                className="fm-primary-pill-surface w-full py-1.5 rounded-full font-semibold text-[12px] cursor-pointer disabled:opacity-50 active:scale-[0.98]"
+                              >
+                                {isConfiguringSmtp ? 'Đang kiểm tra kết nối...' : 'Lưu & kích hoạt gửi thư'}
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Unified Apple Sheet Footer */}
+              <div className="px-5 py-3.5 border-t border-black/[0.06] dark:border-white/[0.08] shrink-0 flex items-center justify-between gap-2">
+                {activeNote.reminderAt ? (
+                  <button
+                    type="button"
+                    onClick={handleRemoveNoteReminder}
+                    className="px-3 py-1.5 rounded-full text-[12.5px] font-medium tracking-[-0.01em] text-[#ff3b30] dark:text-[#ff453a] hover:bg-[#ff3b30]/[0.1] active:scale-95 transition-[transform,background-color] duration-150 cursor-pointer"
+                  >
+                    Xóa lịch nhắc
+                  </button>
+                ) : <div />}
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowReminderModal(false)}
+                    className="liquid-lens-pill px-4 py-1.5 rounded-full text-[12.5px] font-medium tracking-[-0.01em] text-[#1d1d1f] dark:text-[#f5f5f7] cursor-pointer active:scale-95"
+                  >
+                    Hủy
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleSaveReminder}
+                    className="fm-primary-pill-surface px-4.5 py-1.5 rounded-full text-[12.5px] font-semibold tracking-[-0.01em] cursor-pointer active:scale-95 whitespace-nowrap"
+                  >
+                    Lưu lịch nhắc
+                  </button>
+                </div>
+              </div>
+            </>
+          );
+        })()}
       </AppleLiquidDialog>
 
-      {/* ─────────────────── Dedicated Apple HIG To-do Item Reminder Modal ─────────────────── */}
+      {/* ─────────────────── Unified Apple macOS 27 / iOS 26 HIG To-do Item Reminder Sheet ─────────────────── */}
       <AppleLiquidDialog
         isOpen={Boolean(todoReminderTarget)}
         onClose={() => setTodoReminderTarget(null)}
         zIndex={10006}
         title="Hẹn giờ nhắc việc"
         overlayClassName="p-4"
-        contentClassName="w-full max-w-[392px] flex flex-col bg-white dark:bg-[#1c1c1e] rounded-[26px] border border-white/60 dark:border-white/12 shadow-[0_24px_60px_rgba(0,0,0,0.16),0_2px_8px_rgba(0,0,0,0.06),inset_0_1px_0_rgba(255,255,255,0.8)] dark:shadow-[0_24px_60px_rgba(0,0,0,0.7),0_2px_8px_rgba(0,0,0,0.3),inset_0_1px_0_rgba(255,255,255,0.1)] overflow-hidden text-left"
+        contentClassName="w-full max-w-[408px] flex flex-col bg-white dark:bg-[#1c1c1e] rounded-[28px] border border-black/[0.08] dark:border-white/[0.12] shadow-[0_24px_60px_rgba(0,0,0,0.16),0_2px_8px_rgba(0,0,0,0.06),inset_0_1px_0_rgba(255,255,255,0.85)] dark:shadow-[0_24px_60px_rgba(0,0,0,0.72),0_2px_8px_rgba(0,0,0,0.32),inset_0_1px_0_rgba(255,255,255,0.09)] overflow-hidden text-left"
       >
         {todoReminderTarget && (() => {
           const buildEvening = () => {
@@ -7493,7 +7568,7 @@ export const QuickNoteWindow: React.FC = () => {
               key: 'evening',
               label: 'Tối nay',
               time: eveningLabel,
-              icon: <SFMoon size={14} />,
+              icon: <SFMoon size={14.5} />,
               active: todoReminderTarget.reminderAt === eveningVal,
               onSelect: () =>
                 setTodoReminderTarget((prev) => (prev ? { ...prev, reminderAt: buildEvening() } : null)),
@@ -7502,7 +7577,7 @@ export const QuickNoteWindow: React.FC = () => {
               key: 'morning',
               label: 'Sáng mai',
               time: '09:00',
-              icon: <SFSunrise size={14} />,
+              icon: <SFSunrise size={14.5} />,
               active: todoReminderTarget.reminderAt === tomorrowMorningVal,
               onSelect: () =>
                 setTodoReminderTarget((prev) => (prev ? { ...prev, reminderAt: buildTomorrowMorning() } : null)),
@@ -7511,7 +7586,7 @@ export const QuickNoteWindow: React.FC = () => {
               key: 'afternoon',
               label: 'Chiều mai',
               time: '14:00',
-              icon: <SFSunMax size={14} />,
+              icon: <SFSunMax size={14.5} />,
               active: todoReminderTarget.reminderAt === tomorrowAfternoonVal,
               onSelect: () =>
                 setTodoReminderTarget((prev) => (prev ? { ...prev, reminderAt: buildTomorrowAfternoon() } : null)),
@@ -7520,7 +7595,7 @@ export const QuickNoteWindow: React.FC = () => {
               key: 'one-hour',
               label: 'Sau 1 giờ',
               time: '+60 phút',
-              icon: <SFClock size={14} />,
+              icon: <SFClock size={14.5} />,
               active: false,
               onSelect: () =>
                 setTodoReminderTarget((prev) => (prev ? { ...prev, reminderAt: buildInOneHour() } : null)),
@@ -7529,18 +7604,18 @@ export const QuickNoteWindow: React.FC = () => {
 
           return (
             <>
-              {/* Header */}
-              <div className="px-5 py-4 border-b border-black/[0.06] dark:border-white/10 flex items-center justify-between gap-3 shrink-0 bg-black/[0.01] dark:bg-white/[0.02]">
+              {/* Unified Apple Sheet Header */}
+              <div className="px-5 pt-5 pb-4 border-b border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between gap-3 shrink-0">
                 <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-9 h-9 rounded-2xl bg-[#0071e3]/12 text-[#0071e3] dark:text-[#2997ff] flex items-center justify-center border border-[#0071e3]/15 shrink-0">
-                    <SFBell size={16.5} />
+                  <div className="w-10 h-10 rounded-[13px] bg-[#0071e3]/[0.1] dark:bg-[#0a84ff]/[0.18] text-[#0071e3] dark:text-[#409cff] flex items-center justify-center shrink-0">
+                    <SFBell size={18} />
                   </div>
                   <div className="min-w-0">
-                    <h4 className="font-semibold text-[15px] tracking-[-0.01em] text-[#1d1d1f] dark:text-white leading-tight truncate">
+                    <h4 className="font-semibold text-[16px] tracking-[-0.02em] text-[#1d1d1f] dark:text-white leading-tight truncate">
                       Hẹn giờ nhắc việc
                     </h4>
-                    <p className="flex items-center gap-1.5 text-[12px] text-[#6e6e73] dark:text-[#a1a1a6] truncate mt-0.5 max-w-[248px]">
-                      <span className="w-1.5 h-1.5 rounded-full bg-[#0071e3] dark:bg-[#2997ff] shrink-0" />
+                    <p className="flex items-center gap-1.5 text-[12.5px] tracking-[-0.005em] text-[#6e6e73] dark:text-[#98989f] truncate mt-0.5 max-w-[256px]">
+                      <span className="w-1.5 h-1.5 rounded-full bg-[#0071e3] dark:bg-[#409cff] shrink-0" />
                       <span className="truncate">{todoReminderTarget.taskText || 'Việc cần làm'}</span>
                     </p>
                   </div>
@@ -7552,7 +7627,7 @@ export const QuickNoteWindow: React.FC = () => {
               </div>
 
               {/* Body */}
-              <div className="px-5 py-4 space-y-4">
+              <div className="px-5 py-4 space-y-5">
                 {/* Quick Preset Tiles (Apple Reminders SF Symbols) */}
                 <div className="space-y-2">
                   <div className="text-[12px] font-semibold tracking-[-0.01em] text-[#6e6e73] dark:text-[#98989f] px-0.5">
@@ -7564,26 +7639,26 @@ export const QuickNoteWindow: React.FC = () => {
                         key={preset.key}
                         type="button"
                         onClick={preset.onSelect}
-                        className={`flex items-center gap-2.5 px-3 py-2.5 rounded-[14px] border text-left transition-[transform,background-color,border-color,color] duration-150 ease-spring active:scale-[0.98] cursor-pointer ${
+                        className={`flex items-center gap-2.5 px-3 py-2.5 rounded-[16px] border text-left transition-[transform,background-color,border-color,color] duration-150 ease-spring active:scale-[0.98] cursor-pointer ${
                           preset.active
-                            ? 'bg-[#0071e3]/12 dark:bg-[#2997ff]/20 border-[#0071e3]/35 dark:border-[#2997ff]/45 text-[#0066cc] dark:text-[#64d2ff]'
-                            : 'bg-black/[0.025] dark:bg-white/[0.045] hover:bg-black/[0.05] dark:hover:bg-white/[0.08] border-black/[0.06] dark:border-white/10 text-[#1d1d1f] dark:text-white'
+                            ? 'bg-[#0071e3]/[0.1] dark:bg-[#0a84ff]/[0.2] border-[#0071e3]/40 dark:border-[#0a84ff]/50 text-[#0071e3] dark:text-[#409cff]'
+                            : 'bg-[#f5f5f7] dark:bg-[#2c2c2e]/80 hover:bg-[#ebebf0] dark:hover:bg-[#3a3a3c] border-black/[0.05] dark:border-white/[0.08] text-[#1d1d1f] dark:text-[#f5f5f7]'
                         }`}
                       >
                         <span
-                          className={`w-7 h-7 rounded-xl flex items-center justify-center shrink-0 ${
+                          className={`w-8 h-8 rounded-[10px] flex items-center justify-center shrink-0 transition-colors duration-150 ${
                             preset.active
-                              ? 'bg-[#0071e3] text-white'
-                              : 'bg-white dark:bg-white/10 text-[#0071e3] dark:text-[#2997ff] shadow-2xs'
+                              ? 'bg-[#0071e3] dark:bg-[#0a84ff] text-white'
+                              : 'bg-white dark:bg-white/[0.1] text-[#0071e3] dark:text-[#409cff] shadow-[0_1px_2px_rgba(0,0,0,0.05)]'
                           }`}
                         >
                           {preset.icon}
                         </span>
                         <span className="min-w-0 flex-1">
-                          <span className="block text-[12.5px] font-semibold leading-tight truncate">
+                          <span className="block text-[13px] font-semibold tracking-[-0.01em] leading-tight truncate">
                             {preset.label}
                           </span>
-                          <span className="block text-[11px] tabular-nums text-[#6e6e73] dark:text-[#98989f] mt-0.5">
+                          <span className="block text-[11.5px] tabular-nums text-[#6e6e73] dark:text-[#98989f] mt-0.5">
                             {preset.time}
                           </span>
                         </span>
@@ -7594,7 +7669,7 @@ export const QuickNoteWindow: React.FC = () => {
 
                 {/* Date & Time Picker */}
                 <div className="space-y-2">
-                  <label className="block text-[12px] font-semibold tracking-[-0.01em] text-[#1d1d1f] dark:text-[#f5f5f7] px-0.5">
+                  <label className="block text-[12px] font-semibold tracking-[-0.01em] text-[#6e6e73] dark:text-[#98989f] px-0.5">
                     Ngày &amp; giờ tùy chỉnh
                   </label>
                   <AppleDateTimePicker
@@ -7606,8 +7681,8 @@ export const QuickNoteWindow: React.FC = () => {
                 </div>
               </div>
 
-              {/* Footer Actions */}
-              <div className="px-5 py-3.5 border-t border-black/[0.06] dark:border-white/10 flex items-center justify-between gap-2 shrink-0 bg-black/[0.01] dark:bg-white/[0.02]">
+              {/* Unified Apple Sheet Footer */}
+              <div className="px-5 py-3.5 border-t border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between gap-2 shrink-0">
                 {todoReminderTarget.reminderAt ? (
                   <button
                     type="button"
@@ -7620,7 +7695,7 @@ export const QuickNoteWindow: React.FC = () => {
                       );
                       setTodoReminderTarget(null);
                     }}
-                    className="px-3 py-1.5 rounded-full text-[12px] font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer active:scale-95"
+                    className="px-3 py-1.5 rounded-full text-[12.5px] font-medium tracking-[-0.01em] text-[#ff3b30] dark:text-[#ff453a] hover:bg-[#ff3b30]/[0.1] active:scale-95 transition-[transform,background-color] duration-150 cursor-pointer"
                   >
                     Xóa lịch nhắc
                   </button>
@@ -7630,7 +7705,7 @@ export const QuickNoteWindow: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setTodoReminderTarget(null)}
-                    className="px-3.5 py-1.5 rounded-full text-[12px] font-medium text-[#1d1d1f] dark:text-[#f5f5f7] bg-black/[0.045] dark:bg-white/[0.08] hover:bg-black/[0.08] dark:hover:bg-white/[0.14] border border-black/5 dark:border-white/10 transition-colors cursor-pointer active:scale-95"
+                    className="liquid-lens-pill px-4 py-1.5 rounded-full text-[12.5px] font-medium tracking-[-0.01em] text-[#1d1d1f] dark:text-[#f5f5f7] cursor-pointer active:scale-95"
                   >
                     Hủy
                   </button>
@@ -7651,7 +7726,7 @@ export const QuickNoteWindow: React.FC = () => {
                       );
                       setTodoReminderTarget(null);
                     }}
-                    className="px-4 py-1.5 rounded-full text-[12px] font-semibold bg-[#0071e3] hover:bg-[#0077ed] text-white shadow-xs transition-[transform,opacity,background-color,border-color,color] cursor-pointer active:scale-95 whitespace-nowrap"
+                    className="fm-primary-pill-surface px-4.5 py-1.5 rounded-full text-[12.5px] font-semibold tracking-[-0.01em] cursor-pointer active:scale-95 whitespace-nowrap"
                   >
                     Lưu lịch nhắc
                   </button>
