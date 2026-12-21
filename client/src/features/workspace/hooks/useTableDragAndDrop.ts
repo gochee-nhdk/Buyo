@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef, useEffect } from 'react';
+import { useState, useCallback, useRef, useEffect, useLayoutEffect } from 'react';
 import type { WorkspaceTabType } from './useWorkspaceData';
 
 export function useTableDragAndDrop(
@@ -20,6 +20,19 @@ export function useTableDragAndDrop(
   const draggedIdRef = useRef<string | null>(null);
   const dragOverIdRef = useRef<string | null>(null);
   const dropPositionRef = useRef<'top' | 'bottom' | null>(null);
+  const dragGhostRef = useRef<HTMLDivElement>(null);
+  const pointerPosRef = useRef<{ x: number; y: number } | null>(null);
+
+  const positionGhost = useCallback((clientX: number, clientY: number) => {
+    pointerPosRef.current = { x: clientX, y: clientY };
+    const el = dragGhostRef.current;
+    if (!el) return;
+    const maxX = Math.max(12, window.innerWidth - 316);
+    const maxY = Math.max(12, window.innerHeight - 56);
+    const x = Math.min(Math.max(12, clientX + 16), maxX);
+    const y = Math.min(Math.max(12, clientY - 22), maxY);
+    el.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+  }, []);
 
   const resetDragState = useCallback(() => {
     pointerActiveRef.current = false;
@@ -27,10 +40,36 @@ export function useTableDragAndDrop(
     draggedIdRef.current = null;
     dragOverIdRef.current = null;
     dropPositionRef.current = null;
+    pointerPosRef.current = null;
     setDraggedId(null);
     setDragOverId(null);
     setDropPosition(null);
   }, []);
+
+  // Lock grabbing cursor, prevent accidental text selection, allow Esc cancel, and snap initial ghost position
+  useLayoutEffect(() => {
+    if (!draggedId) return;
+    if (pointerPosRef.current) {
+      positionGhost(pointerPosRef.current.x, pointerPosRef.current.y);
+    }
+    const prevCursor = document.body.style.cursor;
+    const prevUserSelect = document.body.style.userSelect;
+    document.body.style.cursor = 'grabbing';
+    document.body.style.userSelect = 'none';
+
+    const onKeyDown = (ev: KeyboardEvent) => {
+      if (ev.key === 'Escape') {
+        resetDragState();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+
+    return () => {
+      document.body.style.cursor = prevCursor;
+      document.body.style.userSelect = prevUserSelect;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [draggedId, positionGhost, resetDragState]);
 
   const updateDropTargetFromPoint = useCallback((clientX: number, clientY: number) => {
     const sourceId = draggedIdRef.current;
@@ -75,6 +114,7 @@ export function useTableDragAndDrop(
       if (!pointerActiveRef.current) return;
       if (pointerIdRef.current !== null && e.pointerId !== pointerIdRef.current) return;
       if (e.cancelable) e.preventDefault();
+      positionGhost(e.clientX, e.clientY);
       updateDropTargetFromPoint(e.clientX, e.clientY);
     };
 
@@ -94,6 +134,7 @@ export function useTableDragAndDrop(
       const touch = e.touches[0];
       if (!touch) return;
       if (e.cancelable) e.preventDefault();
+      positionGhost(touch.clientX, touch.clientY);
       updateDropTargetFromPoint(touch.clientX, touch.clientY);
     };
 
@@ -122,7 +163,7 @@ export function useTableDragAndDrop(
       window.removeEventListener('touchend', onWindowTouchEnd);
       window.removeEventListener('touchcancel', onWindowTouchCancel);
     };
-  }, [commitPointerDrop, resetDragState, updateDropTargetFromPoint]);
+  }, [commitPointerDrop, positionGhost, resetDragState, updateDropTargetFromPoint]);
 
   const handleDragStart = useCallback((id: string, e: React.DragEvent) => {
     e.dataTransfer.setData('text/plain', id);
@@ -187,14 +228,17 @@ export function useTableDragAndDrop(
     pointerActiveRef.current = true;
     pointerIdRef.current = e.pointerId;
     draggedIdRef.current = id;
+    pointerPosRef.current = { x: e.clientX, y: e.clientY };
     setDraggedId(id);
   }, []);
 
-  const handleTouchStart = useCallback((id: string, _e: React.TouchEvent) => {
+  const handleTouchStart = useCallback((id: string, e: React.TouchEvent) => {
     if (pointerActiveRef.current) return;
     pointerActiveRef.current = true;
     pointerIdRef.current = null;
     draggedIdRef.current = id;
+    const touch = e.touches[0];
+    if (touch) { pointerPosRef.current = { x: touch.clientX, y: touch.clientY }; }
     setDraggedId(id);
   }, []);
 
@@ -215,6 +259,7 @@ export function useTableDragAndDrop(
     draggedId,
     dragOverId,
     dropPosition,
+    dragGhostRef,
     handleDragStart,
     handleDragOver,
     handleDragLeave,

@@ -35,8 +35,6 @@ export interface LinkTableRowProps {
 export const LinkTableRow = React.memo<LinkTableRowProps>(({
   item,
   isDragged,
-  isDragOver,
-  dropPosition,
   copiedKey,
   isSelected,
   isLastPinned,
@@ -64,24 +62,14 @@ export const LinkTableRow = React.memo<LinkTableRowProps>(({
       }}
       className={`content-auto transition-[background-color,box-shadow,opacity] duration-180 ease-smooth group relative ${
         isDragged
-          ? 'opacity-30 bg-[#f2f7fd] dark:bg-[#151b24]'
+          ? 'bg-[#0071e3]/[0.06] dark:bg-[#2997ff]/[0.1] shadow-[inset_3px_0_0_#0071e3] dark:shadow-[inset_3px_0_0_#2997ff]'
           : isSelected
           ? 'bg-[#ebf3fc] dark:bg-[#172536] shadow-[inset_3px_0_0_#0071e3] dark:shadow-[inset_3px_0_0_#2997ff]'
-          : isDragOver
-          ? 'bg-[#f2f7fd] dark:bg-[#151e2b]'
           : item.favorite
-          ? 'bg-[#fffbf2] dark:bg-[#1e1b13] hover:bg-[#fff6e3] dark:hover:bg-[#272216] shadow-[inset_2.5px_0_0_#FF9F0A] dark:shadow-[inset_2.5px_0_0_#FFB340]'
+          ? isLastPinned
+            ? 'bg-[#fffcf4] dark:bg-[#1e1b13] hover:bg-[#fff7e6] dark:hover:bg-[#272216] shadow-[inset_3px_0_0_#FF9F0A,inset_0_-1.5px_0_rgba(255,159,10,0.28)] dark:shadow-[inset_3px_0_0_#FFB340,inset_0_-1.5px_0_rgba(255,179,64,0.28)]'
+            : 'bg-[#fffcf4] dark:bg-[#1e1b13] hover:bg-[#fff7e6] dark:hover:bg-[#272216] shadow-[inset_3px_0_0_#FF9F0A] dark:shadow-[inset_3px_0_0_#FFB340]'
           : 'bg-white dark:bg-[#141418] hover:bg-[#f6f7fa] dark:hover:bg-[#1c1c22]'
-      } ${
-        isLastPinned && !isDragOver
-          ? 'border-b-[1.5px] border-b-amber-500/22 dark:border-b-amber-400/22'
-          : ''
-      } ${
-        isDragOver && !isDragged
-          ? dropPosition === 'top'
-            ? 'shadow-[inset_0_2px_0_#0066cc] dark:shadow-[inset_0_2px_0_#2997ff]'
-            : 'shadow-[inset_0_-2px_0_#0066cc] dark:shadow-[inset_0_-2px_0_#2997ff]'
-          : ''
       }`}
     >
       {/* Selection Checkbox */}
@@ -106,7 +94,11 @@ export const LinkTableRow = React.memo<LinkTableRowProps>(({
             onMouseUp={() => { dragHandlePressedRef.current = false; }}
             onPointerDown={() => { dragHandlePressedRef.current = true; }}
             onPointerUp={() => { dragHandlePressedRef.current = false; }}
-            className="opacity-30 group-hover:opacity-75 hover:opacity-100 cursor-grab active:cursor-grabbing text-[#8e8e93] hover:text-[#0071e3] dark:hover:text-[#2997ff] transition-[transform,opacity,color] duration-150 ease-spring p-1 rounded touch-none select-none shrink-0"
+            className={`w-6 h-6 flex items-center justify-center rounded-md cursor-grab active:cursor-grabbing transition-[transform,opacity,color,background-color] duration-150 ease-spring touch-none select-none shrink-0 ${
+              isDragged
+                ? 'opacity-100 text-[#0071e3] dark:text-[#2997ff] bg-[#0071e3]/12 dark:bg-[#2997ff]/20'
+                : 'opacity-30 group-hover:opacity-80 hover:opacity-100 text-[#8e8e93] hover:text-[#0071e3] dark:hover:text-[#2997ff] hover:bg-black/[0.04] dark:hover:bg-white/[0.07]'
+            }`}
             title="Kéo thả để sắp xếp thứ tự tùy ý (hoặc Alt + ↑ / ↓)"
           >
             <SFLine3Horizontal size={12.5} />
@@ -133,9 +125,18 @@ export const LinkTableRow = React.memo<LinkTableRowProps>(({
             </button>
           )}
 
-          <span className="truncate tracking-[-0.01em]" title={item.hangMuc}>
+          <span
+            className={`truncate tracking-[-0.01em] transition-opacity duration-150 ${isDragged ? 'opacity-45' : ''}`}
+            title={item.hangMuc}
+          >
             {item.hangMuc}
           </span>
+
+          {isDragged && (
+            <span className="shrink-0 text-[10.5px] font-semibold px-2 py-0.5 rounded-full bg-[#0071e3]/12 dark:bg-[#2997ff]/20 text-[#0071e3] dark:text-[#2997ff] whitespace-nowrap">
+              Đang di chuyển
+            </span>
+          )}
         </div>
       </td>
 
@@ -201,13 +202,13 @@ export const LinkTableRow = React.memo<LinkTableRowProps>(({
       <td
         className={`sticky right-0 z-10 px-3 sm:px-4 py-2.5 text-right whitespace-nowrap w-[96px] min-w-[96px] border-l border-black/[0.05] dark:border-white/[0.07] transition-colors duration-180 ease-smooth ${
           isDragged
-            ? 'bg-[#f2f7fd] dark:bg-[#151b24]'
+            ? 'bg-[#f0f6fd] dark:bg-[#17202c] opacity-55'
             : isSelected
             ? 'bg-[#ebf3fc] dark:bg-[#172536]'
-            : isDragOver
-            ? 'bg-[#f2f7fd] dark:bg-[#151e2b]'
             : item.favorite
-            ? 'bg-[#fffbf2] dark:bg-[#1e1b13] group-hover:bg-[#fff6e3] dark:group-hover:bg-[#272216]'
+            ? isLastPinned
+              ? 'bg-[#fffcf4] dark:bg-[#1e1b13] group-hover:bg-[#fff7e6] dark:group-hover:bg-[#272216] shadow-[inset_0_-1.5px_0_rgba(255,159,10,0.28)] dark:shadow-[inset_0_-1.5px_0_rgba(255,179,64,0.28)]'
+              : 'bg-[#fffcf4] dark:bg-[#1e1b13] group-hover:bg-[#fff7e6] dark:group-hover:bg-[#272216]'
             : 'bg-white dark:bg-[#141418] group-hover:bg-[#f6f7fa] dark:group-hover:bg-[#1c1c22]'
         }`}
       >

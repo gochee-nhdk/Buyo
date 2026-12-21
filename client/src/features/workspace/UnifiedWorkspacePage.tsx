@@ -80,6 +80,7 @@ export const UnifiedWorkspacePage: React.FC = () => {
     draggedId,
     dragOverId,
     dropPosition,
+    dragGhostRef,
     handleDragStart,
     handleDragOver,
     handleDragLeave,
@@ -620,6 +621,7 @@ export const UnifiedWorkspacePage: React.FC = () => {
               draggedId={draggedId}
               dragOverId={dragOverId}
               dropPosition={dropPosition}
+              dragGhostRef={dragGhostRef}
               onDragStart={handleDragStart}
               onDragOver={handleDragOver}
               onDragLeave={handleDragLeave}

@@ -1,8 +1,10 @@
-import React, { useRef, useEffect, useLayoutEffect, useMemo, useCallback } from 'react';
+import React, { useRef, useState, useEffect, useLayoutEffect, useMemo, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import {
   SFLink,
   SFShieldFill,
   SFStorefront,
+  SFLine3Horizontal,
   SFArrowUpRightSquare,
   SFCheckmark,
   SFSquareOnSquare,
@@ -45,6 +47,7 @@ interface WorkspaceTablesProps {
   draggedId: string | null;
   dragOverId: string | null;
   dropPosition: 'top' | 'bottom' | null;
+  dragGhostRef?: React.RefObject<HTMLDivElement>;
   onDragStart: (id: string, e: React.DragEvent) => void;
   onDragOver: (id: string, e: React.DragEvent) => void;
   onDragLeave: (id: string, e: React.DragEvent) => void;
@@ -90,6 +93,7 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
     draggedId,
     dragOverId,
     dropPosition,
+    dragGhostRef,
     onDragStart,
     onDragOver,
     onDragLeave,
@@ -123,11 +127,55 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
       search.trim() || selectedStoreType !== 'ALL'
     );
 
+    const tableStageRef = useRef<HTMLDivElement>(null);
     const linksBodyRef = useRef<HTMLTableSectionElement>(null);
     const accountsBodyRef = useRef<HTMLTableSectionElement>(null);
     const storesBodyRef = useRef<HTMLTableSectionElement>(null);
     const prevRowTopsRef = useRef<Map<string, number>>(new Map());
     const prevFlipContextRef = useRef<string>('');
+    const [insertionRailY, setInsertionRailY] = useState<number | null>(null);
+
+    const activeDraggedMeta = useMemo(() => {
+      if (!draggedId) return null;
+      if (activeTab === 'links') {
+        const found = filteredLinks.find((l) => l.id === draggedId);
+        return found ? { title: found.hangMuc, sub: found.category || '', favorite: !!found.favorite } : null;
+      }
+      if (activeTab === 'accounts') {
+        const found = filteredAccounts.find((a) => a.id === draggedId);
+        return found ? { title: found.software, sub: found.username || '', favorite: !!found.favorite } : null;
+      }
+      const found = filteredStores.find((s) => s.id === draggedId);
+      return found ? { title: found.storeCode, sub: found.type || '', favorite: !!found.favorite } : null;
+    }, [activeTab, draggedId, filteredLinks, filteredAccounts, filteredStores]);
+
+    // Compute exact full-width Apple Insertion Rail Y coordinate (spans cleanly above sticky Actions column)
+    useLayoutEffect(() => {
+      if (!draggedId || !dragOverId || !dropPosition || draggedId === dragOverId) {
+        setInsertionRailY(null);
+        return;
+      }
+      const stage = tableStageRef.current;
+      const tbody =
+        activeTab === 'links'
+          ? linksBodyRef.current
+          : activeTab === 'accounts'
+            ? accountsBodyRef.current
+            : storesBodyRef.current;
+      if (!stage || !tbody) {
+        setInsertionRailY(null);
+        return;
+      }
+      const targetRow = tbody.querySelector<HTMLTableRowElement>(`tr[data-row-id="${CSS.escape(dragOverId)}"]`);
+      if (!targetRow) {
+        setInsertionRailY(null);
+        return;
+      }
+      const stageRect = stage.getBoundingClientRect();
+      const rowRect = targetRow.getBoundingClientRect();
+      const y = dropPosition === 'top' ? rowRect.top - stageRect.top : rowRect.bottom - stageRect.top;
+      setInsertionRailY(Math.round(y));
+    }, [activeTab, draggedId, dragOverId, dropPosition]);
 
     const lastPinnedLinkId = useMemo(() => {
       let lastId: string | null = null;
@@ -368,7 +416,26 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
     return (
       <div className="relative z-0 isolate rounded-[22px] border border-white/70 dark:border-white/10 bg-white dark:bg-[#141418]/95 overflow-hidden shadow-[0_8px_28px_rgba(0,0,0,0.04)] dark:shadow-[0_8px_28px_rgba(0,0,0,0.4)]">
 
-        <div className="relative">
+        <div ref={tableStageRef} className="relative">
+          {/* Full-Width 120fps Apple Insertion Rail (renders cleanly above sticky Actions column) */}
+          {insertionRailY !== null && (
+            <div
+              aria-hidden="true"
+              className="hidden lg:block pointer-events-none absolute top-0 left-2.5 right-2.5 z-20 will-change-transform"
+              style={{
+                transform: `translate3d(0, ${insertionRailY - 1}px, 0)`,
+                transition: 'transform 140ms var(--motion-ease-spring)',
+              }}
+            >
+              <div className="relative h-[2.5px] w-full rounded-full bg-[#0071e3] dark:bg-[#0A84FF] shadow-[0_0_10px_rgba(0,113,227,0.45)]">
+                <span className="absolute -left-1 -top-[3.75px] w-[10px] h-[10px] rounded-full bg-white dark:bg-[#141418] border-[2.5px] border-[#0071e3] dark:border-[#0A84FF] shadow-[0_1px_4px_rgba(0,113,227,0.4)]" />
+                <span className="absolute right-2 -top-[10px] px-2 py-[1.5px] rounded-full bg-[#0071e3] dark:bg-[#0A84FF] text-white text-[10px] font-semibold tracking-[0.01em] shadow-[0_2px_8px_rgba(0,113,227,0.35)]">
+                  Chèn tại đây
+                </span>
+              </div>
+            </div>
+          )}
+
           {/* 1. SHEET: QUICK LINKS */}
           {activeTab === 'links' && (
           <div
@@ -1046,6 +1113,33 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
           </div>
           )}
         </div>
+
+        {/* Floating Apple Drag Preview Pill (120fps direct translate3d via portal to document.body) */}
+        {activeDraggedMeta && typeof document !== 'undefined' && createPortal(
+          <div
+            ref={dragGhostRef}
+            aria-hidden="true"
+            className="fixed top-0 left-0 z-[9999] pointer-events-none will-change-transform"
+          >
+            <div className="apple-drag-lift-in flex items-center gap-2 max-w-[300px] px-3.5 py-2 rounded-[14px] bg-white dark:bg-[#24242a] border border-[#0071e3]/35 dark:border-[#2997ff]/45 shadow-[0_14px_34px_rgba(0,0,0,0.16),0_2px_8px_rgba(0,113,227,0.16)]">
+              <span className="w-5 h-5 rounded-md bg-[#0071e3]/12 dark:bg-[#2997ff]/20 text-[#0071e3] dark:text-[#2997ff] flex items-center justify-center shrink-0">
+                <SFLine3Horizontal size={11.5} />
+              </span>
+              {activeDraggedMeta.favorite && (
+                <SFPinFill size={11.5} className="text-[#D97706] dark:text-[#FFB340] rotate-[32deg] shrink-0" />
+              )}
+              <span className="text-[13px] font-semibold text-[#1d1d1f] dark:text-white truncate tracking-[-0.01em]">
+                {activeDraggedMeta.title}
+              </span>
+              {activeDraggedMeta.sub && (
+                <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-black/[0.05] dark:bg-white/[0.1] text-[#6e6e73] dark:text-[#a1a1a6] truncate max-w-[90px] shrink-0">
+                  {activeDraggedMeta.sub}
+                </span>
+              )}
+            </div>
+          </div>,
+          document.body
+        )}
       </div>
     );
   }

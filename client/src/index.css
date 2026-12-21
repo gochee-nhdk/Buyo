@@ -1730,6 +1730,22 @@
   animation: applePinPop 320ms var(--motion-ease-spring) both;
 }
 
+/* Apple Floating Drag Preview Pill Lift-In (GPU transform + opacity only, zero blur) */
+@keyframes appleDragLiftIn {
+  0% {
+    opacity: 0;
+    transform: scale3d(0.92, 0.92, 1);
+  }
+  100% {
+    opacity: 1;
+    transform: scale3d(1, 1, 1);
+  }
+}
+
+.apple-drag-lift-in {
+  animation: appleDragLiftIn 180ms var(--motion-ease-spring) both;
+}
+
 /* Fluid Animation Hardware Acceleration & GPU Compositing */
 .apple-tab-content-enter,
 .apple-tab-content-enter-rev,

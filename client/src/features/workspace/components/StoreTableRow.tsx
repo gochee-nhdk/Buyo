@@ -39,8 +39,6 @@ export interface StoreTableRowProps {
 export const StoreTableRow = React.memo<StoreTableRowProps>(({
   item,
   isDragged,
-  isDragOver,
-  dropPosition,
   copiedKey,
   isSelected,
   isLastPinned,
@@ -69,24 +67,14 @@ export const StoreTableRow = React.memo<StoreTableRowProps>(({
       }}
       className={`content-auto transition-[background-color,box-shadow,opacity] duration-180 ease-smooth group relative ${
         isDragged
-          ? 'opacity-30 bg-[#f2f7fd] dark:bg-[#151b24]'
+          ? 'bg-[#0071e3]/[0.06] dark:bg-[#2997ff]/[0.1] shadow-[inset_3px_0_0_#0071e3] dark:shadow-[inset_3px_0_0_#2997ff]'
           : isSelected
           ? 'bg-[#ebf3fc] dark:bg-[#172536] shadow-[inset_3px_0_0_#0071e3] dark:shadow-[inset_3px_0_0_#2997ff]'
-          : isDragOver
-          ? 'bg-[#f2f7fd] dark:bg-[#151e2b]'
           : item.favorite
-          ? 'bg-[#fffbf2] dark:bg-[#1e1b13] hover:bg-[#fff6e3] dark:hover:bg-[#272216] shadow-[inset_2.5px_0_0_#FF9F0A] dark:shadow-[inset_2.5px_0_0_#FFB340]'
+          ? isLastPinned
+            ? 'bg-[#fffcf4] dark:bg-[#1e1b13] hover:bg-[#fff7e6] dark:hover:bg-[#272216] shadow-[inset_3px_0_0_#FF9F0A,inset_0_-1.5px_0_rgba(255,159,10,0.28)] dark:shadow-[inset_3px_0_0_#FFB340,inset_0_-1.5px_0_rgba(255,179,64,0.28)]'
+            : 'bg-[#fffcf4] dark:bg-[#1e1b13] hover:bg-[#fff7e6] dark:hover:bg-[#272216] shadow-[inset_3px_0_0_#FF9F0A] dark:shadow-[inset_3px_0_0_#FFB340]'
           : 'bg-white dark:bg-[#141418] hover:bg-[#f6f7fa] dark:hover:bg-[#1c1c22]'
-      } ${
-        isLastPinned && !isDragOver
-          ? 'border-b-[1.5px] border-b-amber-500/22 dark:border-b-amber-400/22'
-          : ''
-      } ${
-        isDragOver && !isDragged
-          ? dropPosition === 'top'
-            ? 'shadow-[inset_0_2px_0_#0066cc] dark:shadow-[inset_0_2px_0_#2997ff]'
-            : 'shadow-[inset_0_-2px_0_#0066cc] dark:shadow-[inset_0_-2px_0_#2997ff]'
-          : ''
       }`}
     >
       {/* Selection Checkbox */}
@@ -111,7 +99,11 @@ export const StoreTableRow = React.memo<StoreTableRowProps>(({
             onMouseUp={() => { dragHandlePressedRef.current = false; }}
             onPointerDown={() => { dragHandlePressedRef.current = true; }}
             onPointerUp={() => { dragHandlePressedRef.current = false; }}
-            className="opacity-30 group-hover:opacity-75 hover:opacity-100 cursor-grab active:cursor-grabbing text-[#8e8e93] hover:text-[#0071e3] dark:hover:text-[#2997ff] transition-[transform,opacity,color] duration-150 ease-spring p-1 rounded touch-none select-none shrink-0"
+            className={`w-6 h-6 flex items-center justify-center rounded-md cursor-grab active:cursor-grabbing transition-[transform,opacity,color,background-color] duration-150 ease-spring touch-none select-none shrink-0 ${
+              isDragged
+                ? 'opacity-100 text-[#0071e3] dark:text-[#2997ff] bg-[#0071e3]/12 dark:bg-[#2997ff]/20'
+                : 'opacity-30 group-hover:opacity-80 hover:opacity-100 text-[#8e8e93] hover:text-[#0071e3] dark:hover:text-[#2997ff] hover:bg-black/[0.04] dark:hover:bg-white/[0.07]'
+            }`}
             title="Kéo thả để sắp xếp thứ tự tùy ý (hoặc Alt + ↑ / ↓)"
           >
             <SFLine3Horizontal size={12.5} />
@@ -139,7 +131,7 @@ export const StoreTableRow = React.memo<StoreTableRowProps>(({
           <button
             type="button"
             onClick={() => onCopy(item.storeCode || '', 'mã cửa hàng', `store-code-${item.id}`)}
-            className="inline-flex items-center gap-1.5 px-2 py-1 -ml-2 rounded-lg bg-transparent hover:bg-[#0066cc]/[0.08] dark:hover:bg-[#2997ff]/15 font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] hover:text-[#0066cc] dark:hover:text-[#2997ff] transition-[transform,opacity,background-color,border-color,color] duration-150 active:scale-[0.97] active:bg-[#0066cc]/[0.15] dark:active:bg-[#2997ff]/25 cursor-pointer group/code max-w-full touch-manipulation"
+            className={`inline-flex items-center gap-1.5 px-2 py-1 -ml-2 rounded-lg bg-transparent hover:bg-[#0066cc]/[0.08] dark:hover:bg-[#2997ff]/15 font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] hover:text-[#0066cc] dark:hover:text-[#2997ff] transition-[transform,opacity,background-color,border-color,color] duration-150 active:scale-[0.97] active:bg-[#0066cc]/[0.15] dark:active:bg-[#2997ff]/25 cursor-pointer group/code max-w-full touch-manipulation ${isDragged ? 'opacity-45' : ''}`}
             title={`Bấm để sao chép Mã cửa hàng: ${item.storeCode}`}
           >
             <span className="truncate">{item.storeCode}</span>
@@ -149,6 +141,11 @@ export const StoreTableRow = React.memo<StoreTableRowProps>(({
               <SFSquareOnSquare size={12} className="text-[#86868b] opacity-0 group-hover/code:opacity-100 group-hover/code:text-[#0066cc] dark:group-hover/code:text-[#2997ff] transition-opacity duration-150 shrink-0" />
             )}
           </button>
+          {isDragged && (
+            <span className="shrink-0 text-[10.5px] font-semibold px-2 py-0.5 rounded-full bg-[#0071e3]/12 dark:bg-[#2997ff]/20 text-[#0071e3] dark:text-[#2997ff] whitespace-nowrap">
+              Đang di chuyển
+            </span>
+          )}
         </div>
       </td>
 
@@ -218,13 +215,13 @@ export const StoreTableRow = React.memo<StoreTableRowProps>(({
       <td
         className={`sticky right-0 z-10 px-3 sm:px-4 py-2.5 text-right whitespace-nowrap w-[128px] min-w-[128px] border-l border-black/[0.05] dark:border-white/[0.07] transition-colors duration-180 ease-smooth ${
           isDragged
-            ? 'bg-[#f2f7fd] dark:bg-[#151b24]'
+            ? 'bg-[#f0f6fd] dark:bg-[#17202c] opacity-55'
             : isSelected
             ? 'bg-[#ebf3fc] dark:bg-[#172536]'
-            : isDragOver
-            ? 'bg-[#f2f7fd] dark:bg-[#151e2b]'
             : item.favorite
-            ? 'bg-[#fffbf2] dark:bg-[#1e1b13] group-hover:bg-[#fff6e3] dark:group-hover:bg-[#272216]'
+            ? isLastPinned
+              ? 'bg-[#fffcf4] dark:bg-[#1e1b13] group-hover:bg-[#fff7e6] dark:group-hover:bg-[#272216] shadow-[inset_0_-1.5px_0_rgba(255,159,10,0.28)] dark:shadow-[inset_0_-1.5px_0_rgba(255,179,64,0.28)]'
+              : 'bg-[#fffcf4] dark:bg-[#1e1b13] group-hover:bg-[#fff7e6] dark:group-hover:bg-[#272216]'
             : 'bg-white dark:bg-[#141418] group-hover:bg-[#f6f7fa] dark:group-hover:bg-[#1c1c22]'
         }`}
       >
