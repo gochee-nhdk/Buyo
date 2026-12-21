@@ -138,23 +138,26 @@ function UpdateAvailableToast({
   return (
     <div
       onClick={(e) => e.stopPropagation()}
-      className="flex items-center justify-between gap-3 w-full"
+      className="flex items-center justify-between gap-3.5 w-full"
     >
-      <div className="flex items-center gap-2.5 min-w-0">
-        <div className="w-7 h-7 rounded-full bg-[#0071e3]/12 dark:bg-[#0a84ff]/20 text-[#0071e3] dark:text-[#4da6ff] flex items-center justify-center shrink-0">
-          <SFArrowClockwise size={13.5} className={isUpdating ? 'animate-spin' : undefined} />
+      <div className="flex items-center gap-3 flex-1 min-w-0">
+        <div className="w-9 h-9 rounded-full bg-[#0071e3]/12 dark:bg-[#0a84ff]/20 text-[#0071e3] dark:text-[#4da6ff] flex items-center justify-center shrink-0">
+          <SFArrowClockwise
+            size={16}
+            className={isUpdating ? 'apple-continuous-spin' : undefined}
+          />
         </div>
-        <div className="min-w-0">
-          <div className="text-[13px] font-semibold tracking-[-0.01em] text-[#1d1d1f] dark:text-[#f5f5f7] leading-tight truncate">
+        <div className="flex-1 min-w-0">
+          <div className="text-[14px] font-semibold tracking-[-0.015em] text-[#1d1d1f] dark:text-[#f5f5f7] leading-snug">
             Bản cập nhật mới
           </div>
-          <div className="text-[11.5px] font-normal text-[#6e6e73] dark:text-[#a1a1a6] leading-tight truncate mt-0.5">
-            {isUpdating ? 'Đang làm mới Buyo...' : 'Sẵn sàng áp dụng cho Buyo'}
+          <div className="text-[12.5px] font-normal text-[#6e6e73] dark:text-[#a1a1a6] leading-snug mt-0.5">
+            {isUpdating ? 'Đang làm mới Buyo...' : 'Phiên bản mới nhất đã sẵn sàng'}
           </div>
         </div>
       </div>
 
-      <div className="flex items-center gap-1 shrink-0">
+      <div className="flex items-center gap-1.5 shrink-0">
         <button
           type="button"
           disabled={isUpdating}
@@ -163,7 +166,7 @@ function UpdateAvailableToast({
             setIsUpdating(true);
             onReload();
           }}
-          className="h-7 px-3 rounded-full text-[12px] font-semibold text-white bg-[#0071e3] hover:bg-[#0077ed] active:scale-[0.96] disabled:opacity-75 disabled:cursor-wait transition-[background-color,transform,opacity] duration-micro ease-spring cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-macos-blue/50"
+          className="h-8 px-3.5 rounded-full text-[12.5px] font-semibold whitespace-nowrap text-white bg-[#0071e3] hover:bg-[#0077ed] active:scale-[0.96] disabled:opacity-80 disabled:cursor-wait transition-[background-color,transform,opacity] duration-micro ease-spring cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-macos-blue/50"
         >
           {isUpdating ? 'Đang tải...' : 'Cập nhật'}
         </button>
@@ -173,9 +176,9 @@ function UpdateAvailableToast({
             onClick={() => toast.dismiss(toastId)}
             aria-label="Để sau"
             title="Để sau"
-            className="w-6 h-6 rounded-full inline-flex items-center justify-center text-[#86868b] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/[0.06] dark:hover:bg-white/10 active:scale-90 transition-[color,background-color,transform] duration-micro ease-spring cursor-pointer"
+            className="w-7 h-7 rounded-full inline-flex items-center justify-center text-[#86868b] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/[0.06] dark:hover:bg-white/10 active:scale-90 transition-[color,background-color,transform] duration-micro ease-spring cursor-pointer"
           >
-            <SFXmark size={11} />
+            <SFXmark size={12} />
           </button>
         )}
       </div>
@@ -215,7 +218,7 @@ function ServiceWorkerUpdater() {
     };
 
     const showUpdateToast = (onReload: () => void) => {
-      if (isDisposed) return;
+      if (isDisposed || userConfirmedReload) return;
       toast(
         (t) => <UpdateAvailableToast toastId={t.id} onReload={onReload} />,
         { id: 'sw-update-available', duration: Infinity }
@@ -497,7 +500,7 @@ function WorkspaceToaster() {
                 >
                   {isSuccess && <SFCheckmarkCircleFill size={15} />}
                   {isError && <SFExclamationmarkCircle size={15} />}
-                  {isLoading && <SFArrowClockwise size={15} className="animate-spin" />}
+                  {isLoading && <SFArrowClockwise size={15} className="apple-continuous-spin" />}
                   {!isSuccess && !isError && !isLoading && <SFInfoCircle size={15} />}
                 </div>
 

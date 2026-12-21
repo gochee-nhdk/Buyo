@@ -1993,9 +1993,10 @@ tbody td {
 
 .liquid-glass-macos27-toast.toast-rich {
   border-radius: 20px;
-  padding: 10px 14px;
-  min-width: min(92vw, 320px);
-  max-width: min(92vw, 430px);
+  padding: 12px 16px;
+  width: auto;
+  min-width: min(calc(100vw - 24px), 368px);
+  max-width: min(calc(100vw - 24px), 480px);
   justify-content: flex-start;
 }
 
@@ -2885,34 +2886,27 @@ tbody td {
    Apple Dynamic Island Toast Spring Keyframes - 120fps Liquid Physics
    ========================================================================== */
 
-/* Entry: fluid Dynamic Island spring drop - pure GPU composited 120fps */
+/* Entry: crisp vertical glide without scale distortion so SF Pro text never shrinks or blurs */
 @keyframes appleToastSpringEnter {
   0% {
     opacity: 0;
-    transform: translate3d(0, -24px, 0) scale3d(0.88, 0.88, 1);
-  }
-  55% {
-    opacity: 1;
-    transform: translate3d(0, 3px, 0) scale3d(1.018, 1.018, 1);
-  }
-  80% {
-    transform: translate3d(0, -1px, 0) scale3d(0.997, 0.997, 1);
+    transform: translate3d(0, -16px, 0);
   }
   100% {
     opacity: 1;
-    transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
+    transform: translate3d(0, 0, 0);
   }
 }
 
-/* Exit: silky upward dissolve & gentle shrink - pure GPU composited */
+/* Exit: smooth upward dissolve without text squishing */
 @keyframes appleToastSpringExit {
   0% {
     opacity: 1;
-    transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
+    transform: translate3d(0, 0, 0);
   }
   100% {
     opacity: 0;
-    transform: translate3d(0, -18px, 0) scale3d(0.92, 0.92, 1);
+    transform: translate3d(0, -12px, 0);
   }
 }
 
@@ -2922,6 +2916,22 @@ tbody td {
 
 .apple-toast-exit {
   animation: appleToastSpringExit var(--motion-duration-exit) var(--motion-ease-exit) forwards !important;
+}
+
+/* Continuous 360-degree spinner that runs smoothly until task completion */
+@keyframes appleContinuousSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.apple-continuous-spin {
+  animation: appleContinuousSpin 0.85s linear infinite !important;
+  transform-origin: center center;
+  will-change: transform;
 }
 
 /* ==========================================================================
@@ -3753,6 +3763,11 @@ html[data-low-power="true"] *::after {
   animation-iteration-count: 1 !important;
   transition-duration: 0.01ms !important;
   scroll-behavior: auto !important;
+}
+
+html[data-low-power="true"] .apple-continuous-spin {
+  animation-duration: 0.85s !important;
+  animation-iteration-count: infinite !important;
 }
 
 html[data-low-power="true"] .ambient-canvas-mesh,

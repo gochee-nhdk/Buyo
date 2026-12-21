@@ -780,7 +780,7 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
                 {showExportPassword ? <SFEyeSlash size={15} /> : <SFEye size={15} />}
               </button>
             </div>
-            <div className="pt-1 space-y-2">
+            <div className="pt-1 flex flex-col items-start gap-2.5">
               <AppleCheckbox
                 checked={includeAccountPasswords}
                 onChange={setIncludeAccountPasswords}
@@ -878,7 +878,7 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
                 </button>
               ))}
             </div>
-            <div className="space-y-2">
+            <div className="flex flex-col items-start gap-2.5 pt-0.5">
               <AppleCheckbox
                 checked={restoreSecretsOnImport}
                 onChange={setRestoreSecretsOnImport}
