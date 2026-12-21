@@ -2339,6 +2339,73 @@ tbody td {
   transform: scale(0.9);
 }
 
+/* GPU-composited Apple Drag & Drop Overlay Motion (120fps transform + opacity only, zero blur) */
+@keyframes appleDropScrimEnter {
+  0% { opacity: 0; }
+  100% { opacity: 1; }
+}
+
+@keyframes appleDropScrimExit {
+  0% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@keyframes appleDropCardEnter {
+  0% {
+    opacity: 0;
+    transform: scale3d(0.92, 0.92, 1) translate3d(0, 10px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: scale3d(1, 1, 1) translate3d(0, 0, 0);
+  }
+}
+
+@keyframes appleDropCardExit {
+  0% {
+    opacity: 1;
+    transform: scale3d(1, 1, 1) translate3d(0, 0, 0);
+  }
+  100% {
+    opacity: 0;
+    transform: scale3d(0.95, 0.95, 1) translate3d(0, 6px, 0);
+  }
+}
+
+@keyframes appleDropIconFloat {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
+  }
+  50% {
+    transform: translate3d(0, -4px, 0) scale3d(1.03, 1.03, 1);
+  }
+}
+
+.apple-dropzone-scrim-enter {
+  will-change: opacity;
+  animation: appleDropScrimEnter 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.apple-dropzone-scrim-exit {
+  will-change: opacity;
+  animation: appleDropScrimExit 170ms cubic-bezier(0.32, 0, 0.67, 0) both;
+}
+
+.apple-dropzone-card-enter {
+  will-change: transform, opacity;
+  animation: appleDropCardEnter 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.apple-dropzone-card-exit {
+  will-change: transform, opacity;
+  animation: appleDropCardExit 170ms cubic-bezier(0.32, 0, 0.67, 0) both;
+}
+
+.apple-dropzone-icon-float {
+  will-change: transform;
+  animation: appleDropIconFloat 2.4s ease-in-out infinite;
+}
+
 /* Concentric Apple Focus Rings for Liquid Glass Controls */
 .liquid-glass-segmented-track button:focus-visible {
   outline: 2px solid #0088FF;

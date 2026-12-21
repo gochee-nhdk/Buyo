@@ -710,6 +710,7 @@ export const QuickNoteWindow: React.FC = () => {
   // Image & Screenshot states
   const [isCapturingScreen, setIsCapturingScreen] = useState(false);
   const [isDraggingFile, setIsDraggingFile] = useState(false);
+  const dropOverlayPresence = useAnimatedPresence(isDraggingFile, motionTokens.duration.exit);
   const [lightboxImage, setLightboxImage] = useState<NoteImageAttachment | null>(null);
   const lightboxPresence = useAnimatedPresence(Boolean(lightboxImage), 220);
   const lastLightboxImageRef = useRef<NoteImageAttachment | null>(null);
@@ -4696,10 +4697,13 @@ export const QuickNoteWindow: React.FC = () => {
         )}
         onClick={(e) => e.stopPropagation()}
         onDragOver={(e) => {
+          if (!e.dataTransfer?.types?.includes('Files')) return;
           e.preventDefault();
+          e.dataTransfer.dropEffect = editorMode === 'checklist' ? 'none' : 'copy';
           if (!isDraggingFile) setIsDraggingFile(true);
         }}
         onDragLeave={(e) => {
+          if (!isDraggingFile) return;
           e.preventDefault();
           if (e.currentTarget.contains(e.relatedTarget as Node)) return;
           setIsDraggingFile(false);
@@ -4812,18 +4816,65 @@ export const QuickNoteWindow: React.FC = () => {
           </>
         )}
 
-        {/* Drag & Drop Visual Indicator Overlay */}
-        {isDraggingFile && (
-          <div className="absolute inset-0 z-50 bg-[#0071e3]/10 dark:bg-[#0071e3]/20 border-2 border-dashed border-[#0071e3] rounded-[28px] flex flex-col items-center justify-center p-6 animate-in fade-in zoom-in-95 pointer-events-none">
-            <div className="w-14 h-14 rounded-2xl bg-[#0071e3] text-white flex items-center justify-center shadow-lg shadow-[#0071e3]/30 mb-3 animate-bounce">
-              <SFPhotoBadgePlus size={28} />
+        {/* Apple HIG Drag & Drop Overlay (Concentric Frame + Elevated Surface Card) */}
+        {dropOverlayPresence.shouldRender && (
+          <div
+            className={cn(
+              "absolute inset-0 z-50 rounded-[inherit] bg-[#f5f5f7]/90 dark:bg-[#141418]/90 flex items-center justify-center p-5 pointer-events-none select-none",
+              dropOverlayPresence.isExiting ? "apple-dropzone-scrim-exit" : "apple-dropzone-scrim-enter"
+            )}
+          >
+            {/* Concentric inset drop perimeter matching window geometry */}
+            <div
+              className={cn(
+                "absolute inset-3.5 rounded-[20px] border-[1.5px] border-dashed transition-colors duration-200",
+                editorMode === 'checklist'
+                  ? "border-amber-500/45 dark:border-amber-400/45 bg-amber-500/[0.03] dark:bg-amber-400/[0.04]"
+                  : "border-[#0071e3]/45 dark:border-[#0a84ff]/50 bg-[#0071e3]/[0.03] dark:bg-[#0a84ff]/[0.05]"
+              )}
+            />
+
+            {/* Elevated Apple Drop Card — isolates copy cleanly from background note content */}
+            <div
+              className={cn(
+                "relative z-10 w-full max-w-[296px] px-6 py-6 rounded-[24px] bg-white dark:bg-[#1e1e22] border border-black/[0.08] dark:border-white/[0.12] flex flex-col items-center text-center",
+                "shadow-[0_20px_50px_-12px_rgba(0,0,0,0.16),0_4px_14px_-4px_rgba(0,113,227,0.14),inset_0_1px_0_rgba(255,255,255,0.92)] dark:shadow-[0_24px_60px_-12px_rgba(0,0,0,0.68),0_0_0_1px_rgba(10,132,255,0.2),inset_0_1px_0_rgba(255,255,255,0.08)]",
+                dropOverlayPresence.isExiting ? "apple-dropzone-card-exit" : "apple-dropzone-card-enter"
+              )}
+            >
+              <div
+                className={cn(
+                  "w-14 h-14 rounded-[18px] text-white flex items-center justify-center mb-3.5",
+                  editorMode === 'checklist'
+                    ? "bg-gradient-to-b from-[#ff9f0a] to-[#ff8000] shadow-[0_10px_24px_-6px_rgba(255,149,0,0.45),inset_0_1px_0_rgba(255,255,255,0.35)]"
+                    : "bg-gradient-to-b from-[#0a84ff] to-[#0071e3] shadow-[0_10px_24px_-6px_rgba(0,113,227,0.48),inset_0_1px_0_rgba(255,255,255,0.35)] apple-dropzone-icon-float"
+                )}
+              >
+                {editorMode === 'checklist' ? <SFCheckmarkSquare size={26} /> : <SFPhotoBadgePlus size={27} />}
+              </div>
+
+              <p className="text-[15px] font-semibold tracking-[-0.015em] text-[#1d1d1f] dark:text-[#f5f5f7]">
+                {editorMode === 'checklist' ? 'Chuyển sang Ghi chú để đính kèm' : 'Thả tệp hoặc ảnh vào đây'}
+              </p>
+              <p className="text-[12.5px] leading-[1.45] text-[#6e6e73] dark:text-[#98989d] mt-1">
+                {editorMode === 'checklist'
+                  ? 'Tab To-do chỉ quản lý danh sách việc cần làm'
+                  : 'Tự động tối ưu và đính kèm ngay vào ghi chú'}
+              </p>
+
+              {editorMode !== 'checklist' && (
+                <div className="flex items-center justify-center gap-1.5 mt-3.5">
+                  {['Ảnh', 'PDF', 'Word', 'Excel'].map((fmt) => (
+                    <span
+                      key={fmt}
+                      className="px-2 py-0.5 rounded-full text-[10.5px] font-medium bg-black/[0.045] dark:bg-white/[0.08] text-[#6e6e73] dark:text-[#a1a1a6]"
+                    >
+                      {fmt}
+                    </span>
+                  ))}
+                </div>
+              )}
             </div>
-            <p className="text-[16px] font-bold text-[#1d1d1f] dark:text-white">
-              Thả hình ảnh vào đây
-            </p>
-            <p className="text-[12px] text-[#0071e3] dark:text-[#2997ff] mt-1 font-medium">
-              Tự động nén và đính kèm vào ghi chú
-            </p>
           </div>
         )}
         {/* Top Meniscus Specular Reflection (inset from rounded corner to prevent left-corner seam) */}
