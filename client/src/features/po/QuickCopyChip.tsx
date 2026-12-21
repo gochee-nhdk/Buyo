@@ -99,7 +99,7 @@ export const QuickCopyChip: React.FC<QuickCopyChipProps> = ({
       aria-label={`Sao chép ${label} ${payload}`}
       className={cn(
         'group/copy inline-flex items-center max-w-full cursor-pointer select-none border-0 transition-[background-color,color,transform] duration-micro ease-spring active:scale-[0.97] outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/40',
-        mono && 'font-mono',
+        mono && 'tabular-nums',
         sizeStyles,
         copied
           ? 'bg-[#34c759]/14 dark:bg-[#30d158]/20 text-[#1d8348] dark:text-[#5de47a]'

@@ -783,7 +783,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
                                 stopPropagation
                               />
                             ) : (
-                              <span className="text-[11.5px] font-mono text-[#6e6e73] dark:text-[#a1a1a6]">—</span>
+                              <span className="text-[11.5px] text-[#6e6e73] dark:text-[#a1a1a6]">—</span>
                             )}
                           </div>
                         </td>

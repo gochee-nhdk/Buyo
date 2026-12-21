@@ -529,7 +529,7 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose }) =
                               className="bg-transparent dark:bg-transparent text-[#6e6e73] dark:text-[#a1a1a6] font-normal"
                             />
                           ) : (
-                            <span className="px-1.5 font-mono text-[11px] text-[#86868b]">—</span>
+                            <span className="px-1.5 text-[11px] text-[#86868b]">—</span>
                           )}
                         </div>
                       </td>

@@ -325,6 +325,24 @@ async function runTests() {
     '8.4: Empty Company Profile falls back cleanly to default Buyo branding'
   );
 
+  // 9. Unified Apple SF Pro Typography Anti-Regression Guard
+  const tailwindCfgPath = path.resolve(process.cwd(), 'tailwind.config.ts');
+  const indexCssPath = path.resolve(process.cwd(), 'src', 'index.css');
+  const tailwindCfgText = fs.readFileSync(tailwindCfgPath, 'utf8');
+  const indexCssText = fs.readFileSync(indexCssPath, 'utf8');
+  assert(
+    tailwindCfgText.includes('mono:') &&
+      tailwindCfgText.includes('"SF Pro Text"') &&
+      !/Consolas|Courier New|ui-monospace/i.test(tailwindCfgText),
+    '9.1: Tailwind fontFamily.mono enforces Apple SF Pro with zero Consolas/Courier fallback'
+  );
+  assert(
+    indexCssText.includes('SF-Pro-Text-RegularItalic.otf') &&
+      indexCssText.includes('code, kbd, samp, pre') &&
+      !/ui-monospace|Consolas|Courier New/i.test(indexCssText),
+    '9.2: Global index.css registers Apple SF Pro Italics and blocks Windows monospace fallback'
+  );
+
   console.log('\n=== ALL COMMERCIAL RELEASE QA UNIT TESTS PASSED! ===');
 }
 

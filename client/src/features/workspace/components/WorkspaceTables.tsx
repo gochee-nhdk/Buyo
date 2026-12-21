@@ -712,7 +712,7 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
                             >
                               <div className="min-w-0">
                                 <span className="block text-[10.5px] text-[#86868b] font-medium">Tài khoản</span>
-                                <span className="block font-mono text-[13px] text-[#1d1d1f] dark:text-white truncate">
+                                <span className="block tabular-nums text-[13px] text-[#1d1d1f] dark:text-white truncate">
                                   {item.username}
                                 </span>
                               </div>
@@ -731,7 +731,7 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
                               >
                                 <div className="min-w-0">
                                   <span className="block text-[10.5px] text-[#86868b] font-medium">Mật khẩu</span>
-                                  <span className="block font-mono text-[13px] text-[#1d1d1f] dark:text-white truncate">
+                                  <span className="block tabular-nums text-[13px] text-[#1d1d1f] dark:text-white truncate">
                                     {isShown ? item.password : '••••••••'}
                                   </span>
                                 </div>

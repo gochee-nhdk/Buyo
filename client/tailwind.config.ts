@@ -35,6 +35,16 @@ export default {
           'system-ui',
           'sans-serif',
         ],
+        // Unified Apple HIG typography: enforce SF Pro with tabular-nums for crisp aligned codes & figures.
+        mono: [
+          '-apple-system',
+          'BlinkMacSystemFont',
+          '"SF Pro Text"',
+          '"SF Pro Display"',
+          '"SF Pro"',
+          'system-ui',
+          'sans-serif',
+        ],
       },
       colors: {
         fm: {
