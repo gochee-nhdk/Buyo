@@ -284,4 +284,16 @@ for (const [tsKey, cssVar, ms] of tokenPairs) {
 }
 console.log('[PASS] 9. Motion Tokens (motion.ts <-> index.css) Single Source of Truth Guard passed');
 
+// 10. Zero Ambiguous Tailwind Arbitrary Easing Guard (arbitrary ease brackets conflict with tailwindcss-animate)
+const arbitraryEasePattern = new RegExp('\\b' + 'ease' + '-\\[[^\\]]+\\]');
+const arbitraryEaseFiles = walkTsx(srcRoot).filter((f) =>
+  arbitraryEasePattern.test(fs.readFileSync(f, 'utf8'))
+);
+assert.strictEqual(
+  arbitraryEaseFiles.length,
+  0,
+  `Ambiguous arbitrary Tailwind easing class found (use named tokens ease-smooth/ease-spring/ease-fluid/ease-snappy/ease-exit instead): ${arbitraryEaseFiles.join(', ')}`
+);
+console.log('[PASS] 10. Zero Ambiguous Tailwind Arbitrary Easing Guard passed');
+
 console.log('=== ALL WCAG REDUCED-MOTION, LOW-POWER & ANTI-LAG PERFORMANCE TESTS PASSED ===');
