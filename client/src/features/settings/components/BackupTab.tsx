@@ -425,7 +425,7 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
             <div className="flex items-center gap-2">
               <SFInternaldrive size={18} className="text-[#0071e3] dark:text-[#2997ff]" />
               <h3 className="text-[15px] font-semibold text-[#1d1d1f] dark:text-white">
-                Trạng thái lưu trữ (IndexedDB)
+                Trạng thái lưu trữ
               </h3>
             </div>
             <div className="flex items-center gap-2 flex-wrap">
@@ -443,7 +443,7 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
                   title="Yêu cầu trình duyệt bảo vệ IndexedDB khỏi bị tự động xóa"
                 >
                   <SFShieldFill size={12} className="shrink-0" />
-                  <span>{isRequestingPersist ? 'Đang kích hoạt...' : 'Chưa khóa lưu trữ — Bật ngay'}</span>
+                  <span>{isRequestingPersist ? 'Đang kích hoạt...' : 'Chưa khóa lưu trữ - Bật ngay'}</span>
                 </button>
               )}
               <button
@@ -558,7 +558,7 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
             <div className="flex items-center gap-2">
               <SFShieldFill size={18} className="text-[#0071e3] dark:text-[#2997ff]" />
               <h3 className="text-[15px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
-                Bản chụp tự động trong trình duyệt (Auto-Snapshots)
+                Bản chụp tự động trong trình duyệt
               </h3>
             </div>
             <div className="flex items-center gap-2 flex-wrap">
@@ -642,7 +642,7 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
             <div className="flex items-center gap-2">
               <SFInternaldrive size={18} className="text-[#0071e3] dark:text-[#2997ff]" />
               <h3 className="text-[15px] font-semibold text-[#1d1d1f] dark:text-white">
-                Đồng bộ tự động ra thư mục máy tính (0đ)
+                Đồng bộ tự động ra thư mục máy tính
               </h3>
             </div>
             {localFolderStatus?.connected ? (
@@ -658,7 +658,7 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
           </div>
 
           <p className="text-[13px] text-[#86868b] dark:text-[#a1a1a6] leading-relaxed">
-            Tự động ghi bản sao <code className="text-[12px] px-1.5 py-0.5 rounded-md bg-black/[0.06] dark:bg-white/10 font-mono">Buyo_AutoBackup_Latest.buyobackup</code> mỗi khi dữ liệu thay đổi. Chọn thư mục <strong>Google Drive</strong> hoặc <strong>OneDrive</strong> trên máy để có sao lưu 3-2-1 miễn phí — an toàn tuyệt đối kể cả khi xóa trắng trình duyệt. <em>(Vì bảo mật, bản tự động không ghi mật khẩu tài khoản thô ra đĩa.)</em>
+            Tự động ghi bản sao <code className="text-[12px] px-1.5 py-0.5 rounded-md bg-black/[0.06] dark:bg-white/10 font-mono">Buyo_AutoBackup_Latest.buyobackup</code> mỗi khi dữ liệu thay đổi. Chọn thư mục <strong>Google Drive</strong> hoặc <strong>OneDrive</strong> trên máy để có sao lưu 3-2-1 miễn phí - an toàn tuyệt đối kể cả khi xóa trắng trình duyệt. <em>(Vì bảo mật, bản tự động không ghi mật khẩu tài khoản thô ra đĩa.)</em>
           </p>
 
           {localFolderStatus?.lastSyncedAt && (
@@ -718,7 +718,7 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
             <div className="flex items-center gap-2">
               <SFShieldFill size={18} className="text-[#34c759]" />
               <h3 className="text-[15px] font-semibold text-[#1d1d1f] dark:text-white">
-                Sao lưu &amp; phục hồi toàn diện (.buyobackup)
+                Sao lưu &amp; phục hồi toàn diện
               </h3>
             </div>
             <div className="apple-badge-base apple-badge-success">
@@ -730,7 +730,7 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
           <p className="text-[13px] text-[#86868b] dark:text-[#a1a1a6] leading-relaxed">
             Xuất <strong className="text-[#1d1d1f] dark:text-[#f5f5f7] font-semibold">toàn bộ dữ liệu chi tiết (v1.2)</strong> ra file{' '}
             <code className="text-[12px] px-1.5 py-0.5 rounded-md bg-black/[0.06] dark:bg-white/10 font-mono">.buyobackup</code>{' '}
-            (tương thích ngược hoàn toàn với file <code className="text-[12px] px-1 py-0.5 rounded-md bg-black/[0.05] dark:bg-white/10 font-mono">.fmbackup</code> cũ) — bao gồm Links, Tài khoản, Cửa hàng, <strong>Đơn mua hàng (PO) &amp; lịch nhắc giao hàng</strong>, <strong>Thông tin doanh nghiệp (Logo, Tên công ty, MST, Địa chỉ thuế, Người đại diện, SĐT)</strong>, <em>toàn bộ Ghi chú &amp; định dạng đầy đủ</em> (HTML, tiêu đề H1–H3, in đậm/nghiêng/gạch chân, màu chữ, bảng biểu, danh sách, checklist To-do, nhắc hẹn, ảnh &amp; tệp đính kèm), Lịch sử hoạt động và toàn bộ Cài đặt hệ thống.
+            (tương thích ngược hoàn toàn với file <code className="text-[12px] px-1 py-0.5 rounded-md bg-black/[0.05] dark:bg-white/10 font-mono">.fmbackup</code> cũ) - bao gồm Links, Tài khoản, Cửa hàng, <strong>Đơn mua hàng (PO) &amp; lịch nhắc giao hàng</strong>, <strong>Thông tin doanh nghiệp (Logo, Tên công ty, MST, Địa chỉ thuế, Người đại diện, SĐT)</strong>, <em>toàn bộ Ghi chú &amp; định dạng đầy đủ</em> (HTML, tiêu đề H1-H3, in đậm/nghiêng/gạch chân, màu chữ, bảng biểu, danh sách, checklist To-do, nhắc hẹn, ảnh &amp; tệp đính kèm), Lịch sử hoạt động và toàn bộ Cài đặt hệ thống.
             Hỗ trợ mã hóa AES-GCM-256 bằng mật khẩu cá nhân để bảo vệ 100% dữ liệu.
           </p>
 
@@ -741,7 +741,7 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
                 className="text-[12px] font-semibold text-[#1d1d1f] dark:text-white flex items-center gap-1.5"
               >
                 <SFLock size={13} className="text-[#0071e3]" />
-                Mật khẩu bảo vệ file sao lưu {requiresBackupPassphrase ? '(Bắt buộc khi kèm dữ liệu nhạy cảm):' : '(Tùy chọn — AES-GCM-256):'}
+                Mật khẩu bảo vệ file sao lưu {requiresBackupPassphrase ? '(Bắt buộc khi kèm dữ liệu nhạy cảm):' : '(Tùy chọn - AES-GCM-256):'}
               </label>
               {exportPassword.trim() ? (
                 <span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium">
@@ -789,7 +789,7 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
               <AppleCheckbox
                 checked={includeSecretsInBackup}
                 onChange={setIncludeSecretsInBackup}
-                label="Kèm API Key Gemini & cấu hình SMTP (bắt buộc mã hoá AES-GCM-256 — chuyển máy/đổi tên miền không cần cài lại)"
+                label="Kèm API Key Gemini & cấu hình SMTP (bắt buộc mã hoá AES-GCM-256 - chuyển máy/đổi tên miền không cần cài lại)"
               />
             </div>
             {!exportPassword.trim() && requiresBackupPassphrase && (
@@ -1038,7 +1038,7 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
                 </div>
                 <p className="text-[12px] text-[#86868b] dark:text-[#a1a1a6] mt-0.5 leading-snug">
                   {exportExcelIncludePasswords
-                    ? 'Sheet ACCOUNT sẽ hiển thị mật khẩu gốc khi xuất — hãy cẩn trọng khi chia sẻ tệp.'
+                    ? 'Sheet ACCOUNT sẽ hiển thị mật khẩu gốc khi xuất - hãy cẩn trọng khi chia sẻ tệp.'
                     : 'Mật khẩu trong sheet ACCOUNT được ẩn dạng •••••••• để an toàn khi chia sẻ.'}
                 </p>
               </div>

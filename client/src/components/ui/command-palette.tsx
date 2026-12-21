@@ -649,7 +649,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           .join(' • ');
         sub =
           total > 0
-            ? `${done}/${total} việc hoàn thành${previewItems ? ` — ${previewItems}` : ''}`
+            ? `${done}/${total} việc hoàn thành${previewItems ? ` - ${previewItems}` : ''}`
             : plainBody || 'Danh sách việc cần làm';
       } else {
         sub = plainBody ? plainBody.slice(0, 120) : 'Ghi chú trống';
@@ -714,7 +714,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     const allStores: PaletteItem[] = stores.map((s) => ({
       type: 'store',
       id: s.id,
-      label: `${s.storeCode} — Chi nhánh / Địa điểm`,
+      label: `${s.storeCode} - Chi nhánh / Địa điểm`,
       sub: s.address || 'Chưa cập nhật địa chỉ',
       tag: s.storeCode,
       searchText: `${s.storeCode} ${s.address || ''} ${s.googleMaps || ''}`,
@@ -1099,7 +1099,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           ref={listRef}
           className="flex-1 min-h-0 max-h-[440px] sm:max-h-[470px] overflow-y-auto overscroll-contain px-3.5 py-3 space-y-2 scroll-smooth"
         >
-          {/* Single clean chip row when query is empty (Recent OR Quick Suggestions — never both stacked) */}
+          {/* Single clean chip row when query is empty (Recent OR Quick Suggestions - never both stacked) */}
           {!query && (
             <div className="px-1.5 pb-1.5 space-y-3">
               {recentSearches.length > 0 ? (

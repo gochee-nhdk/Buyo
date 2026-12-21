@@ -21,7 +21,7 @@ Cảm ơn bạn đã quan tâm và đóng góp cho dự án **Buyo - Gọn việ
    ```
 4. Thực hiện thay đổi và tuân thủ các tiêu chuẩn của Buyo:
    - Giao diện tuân thủ chuẩn **Apple HIG & Liquid Glass** (font SF Pro, chuyển động spring mượt mà, hỗ trợ Sáng/Tối và Chế độ máy yếu).
-   - Giữ nguyên kiến trúc **100% Local-First** — không lưu dữ liệu cá nhân hay bí mật của người dùng lên máy chủ.
+   - Giữ nguyên kiến trúc **100% Local-First** - không lưu dữ liệu cá nhân hay bí mật của người dùng lên máy chủ.
    - Không commit thông tin nhạy cảm (API Keys, mật khẩu, email cá nhân).
 5. Tạo commit theo chuẩn Conventional Commits:
    ```bash

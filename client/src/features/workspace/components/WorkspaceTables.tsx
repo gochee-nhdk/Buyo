@@ -431,7 +431,7 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
               </div>
             ) : (
               <>
-                {/* Mobile/Tablet Card Layout (< 1024px) — zero horizontal table scroll */}
+                {/* Mobile/Tablet Card Layout (< 1024px) - zero horizontal table scroll */}
                 <div className="lg:hidden divide-y divide-black/[0.06] dark:divide-white/[0.08]">
                   {loading ? (
                     <div className="p-4 space-y-3">

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Buyo Doctor — single-command quality, security, and bundle-size gate.
+ * Buyo Doctor - single-command quality, security, and bundle-size gate.
  * Usage:
  *   node scripts/doctor.mjs              # Full local check: lint + test + build + leak + bundle budget
  *   node scripts/doctor.mjs --check-only # Post-build check only (for CI after lint/test/build)

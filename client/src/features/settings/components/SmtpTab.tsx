@@ -154,7 +154,7 @@ export const SmtpTab: React.FC = React.memo(() => {
           <div className="flex items-center gap-2">
             <SFEnvelope size={20} className="text-[#0071e3] dark:text-[#2997ff]" />
             <h3 className="text-[15px] font-semibold text-[#1d1d1f] dark:text-white">
-              Cấu hình gửi mail tự động (Gmail SMTP)
+              Cấu hình gửi mail tự động
             </h3>
           </div>
           <div className="flex items-center gap-2">
@@ -172,7 +172,7 @@ export const SmtpTab: React.FC = React.memo(() => {
         </div>
 
         <p className="text-[13px] text-[#86868b] dark:text-[#a1a1a6] leading-relaxed">
-          Hệ thống sử dụng máy chủ SMTP của Google để gửi thông báo nhắc việc và email trực tiếp đến hòm thư của bạn. Thông tin cấu hình chỉ lưu cục bộ trên trình duyệt này — hãy bấm <strong>Gỡ tài khoản</strong> nếu sử dụng trên máy tính dùng chung.
+          Hệ thống sử dụng máy chủ SMTP của Google để gửi thông báo nhắc việc và email trực tiếp đến hòm thư của bạn. Thông tin cấu hình chỉ lưu cục bộ trên trình duyệt này - hãy bấm <strong>Gỡ tài khoản</strong> nếu sử dụng trên máy tính dùng chung.
         </p>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

@@ -207,7 +207,7 @@ export interface FMBackupPayload {
     analyticsOptOut?: boolean;
     [key: string]: unknown;
   };
-  /** Portable unsealed API Key & SMTP vault snapshot — ONLY written inside AES-GCM-256 encrypted backups */
+  /** Portable unsealed API Key & SMTP vault snapshot - ONLY written inside AES-GCM-256 encrypted backups */
   secrets?: FMBackupSecrets;
   manifest?: FMBackupManifest;
 }

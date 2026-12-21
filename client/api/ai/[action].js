@@ -399,7 +399,7 @@ async function handleAiRoute(req, res, pathname) {
       });
     }
 
-    // Google Gemini / Vertex AI Express (AQ.*) — ALWAYS verifies real quota with 1-token generateContent
+    // Google Gemini / Vertex AI Express (AQ.*) - ALWAYS verifies real quota with 1-token generateContent
     const startedAt = Date.now();
     try {
       const isVertexKey = isVertexExpressKey(cleanKey);
@@ -441,7 +441,7 @@ async function handleAiRoute(req, res, pathname) {
               status: 'quota_exceeded',
               provider: 'gemini',
               latencyMs: Date.now() - startedAt,
-              message: 'Hết hạn mức yêu cầu (Quota 429) — Hệ thống sẽ tự động chuyển khóa dự phòng.',
+              message: 'Hết hạn mức yêu cầu (Quota 429) - Hệ thống sẽ tự động chuyển khóa dự phòng.',
             });
           } else {
             const errJson = await listRes.json().catch(() => ({}));
@@ -523,7 +523,7 @@ async function handleAiRoute(req, res, pathname) {
 
             if (fetchRes.status === 429) {
               sawQuota = true;
-              lastErrMsg = 'Hết hạn mức yêu cầu (Quota 429) — Hệ thống sẽ tự động dùng khóa dự phòng.';
+              lastErrMsg = 'Hết hạn mức yêu cầu (Quota 429) - Hệ thống sẽ tự động dùng khóa dự phòng.';
               if (isVertexKey && preferredModel && pingModel === preferredModel) break;
               continue;
             }
@@ -595,7 +595,7 @@ async function handleAiRoute(req, res, pathname) {
         latencyMs,
         message: sawNetworkError
           ? 'Không thể kết nối tới máy chủ Google Gemini (lỗi mạng hoặc quá thời gian).'
-          : redactSecrets(`Chưa phản hồi mô hình khả dụng (${lastErrMsg || 'tạm gián đoạn'}) — Không phải do sai khóa.`),
+          : redactSecrets(`Chưa phản hồi mô hình khả dụng (${lastErrMsg || 'tạm gián đoạn'}) - Không phải do sai khóa.`),
       });
     } catch (_) {
       return res.status(503).json({
@@ -966,7 +966,7 @@ async function handleAiRoute(req, res, pathname) {
         attempts++;
         try {
           const systemPrompt =
-            'Bạn là Buyo AI — Trợ lý AI Cấp cao chuyên trách Thu mua & Merchandising (Việt Nam). Hãy trả lời súc tích, chuyên nghiệp bằng tiếng Việt.';
+            'Bạn là Buyo AI - Trợ lý AI Cấp cao chuyên trách Thu mua & Merchandising (Việt Nam). Hãy trả lời súc tích, chuyên nghiệp bằng tiếng Việt.';
 
           if (!isVertexExpressKey(validKey) && /^gemini-(?:4|3\.5|2\.5)/i.test(chatModel)) {
             try {

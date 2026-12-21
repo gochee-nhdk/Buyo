@@ -187,7 +187,7 @@ export const POReminderSettingsModal: React.FC<POReminderSettingsModalProps> = (
             />
           </div>
 
-          {/* Notify Hour — Native AppleListbox (replaces raw browser <select>) */}
+          {/* Notify Hour - Native AppleListbox (replaces raw browser <select>) */}
           <div className="p-3.5 rounded-2xl bg-[#f8f8fa] dark:bg-[#252528] border border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between gap-3">
             <div className="min-w-0">
               <div className="text-[13px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">

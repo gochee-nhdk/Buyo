@@ -172,7 +172,7 @@ async function postSmtpEndpoint<T = Record<string, any>>(
     if (isJsonApiPayload(res.data) && 'success' in res.data) {
       return res.data as T;
     }
-    // Same-origin returned non-JSON (e.g. SPA HTML fallback) — try external backend if configured
+    // Same-origin returned non-JSON (e.g. SPA HTML fallback) - try external backend if configured
     if (!canFallbackToExternal) {
       throw new Error('Máy chủ gửi thư chưa phản hồi đúng định dạng JSON.');
     }
@@ -1003,7 +1003,7 @@ class ReminderService {
     if (settings.notifyDesktop && typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
       try {
         const notif = new Notification(heading, {
-          body: `${detail} — Kiểm tra hàng thực tế đã về kho chưa.`,
+          body: `${detail} - Kiểm tra hàng thực tế đã về kho chưa.`,
           icon: '/logo.png?v=4',
         });
         notif.onclick = () => {

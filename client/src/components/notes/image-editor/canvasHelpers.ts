@@ -865,7 +865,7 @@ function drawAnnotationAndSelection(
       const boxH = textH + padY * 2;
       const radius = 8 * invScale;
 
-      // 100% transparent interior — subtle white contrast halo + crisp Apple Blue border
+      // 100% transparent interior - subtle white contrast halo + crisp Apple Blue border
       ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)';
       ctx.lineWidth = 3 * invScale;
       ctx.beginPath();
@@ -929,7 +929,7 @@ function drawAnnotationAndSelection(
         ctx.stroke();
       }
 
-      // Top-right quick-delete × button (18px dark Apple glass circle — shown in Canvas Selected Mode)
+      // Top-right quick-delete × button (18px dark Apple glass circle - shown in Canvas Selected Mode)
       const closeX = boxX + boxW;
       const closeY = boxY;
       const closeRadius = 9 * invScale;
@@ -1091,7 +1091,7 @@ export function renderEditorCanvas(params: {
   ctx.restore();
 
   const invScale = getCanvasInvScale(canvas);
-  // Filter hiddenAnnotationId ONLY from committed annotations — never hide extraAnnotation (live drag/resize preview!)
+  // Filter hiddenAnnotationId ONLY from committed annotations - never hide extraAnnotation (live drag/resize preview!)
   const baseToDraw = hiddenAnnotationId
     ? annotations.filter((a) => a.id !== hiddenAnnotationId)
     : annotations;

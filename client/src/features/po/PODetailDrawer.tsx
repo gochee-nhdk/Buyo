@@ -482,9 +482,14 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose }) =
           {/* Line Items Table */}
           <div>
             <div className="flex items-center justify-between mb-2.5">
-              <h3 className="text-[14px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
-                Danh sách mặt hàng ({activePo.items.length} dòng)
-              </h3>
+              <div className="flex items-center gap-2">
+                <h3 className="text-[14px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
+                  Danh sách mặt hàng
+                </h3>
+                <span className="text-[11.5px] font-medium px-2 py-0.5 rounded-full bg-black/[0.05] dark:bg-white/[0.08] text-[#6e6e73] dark:text-[#a1a1a6] tabular-nums">
+                  {activePo.items.length} dòng
+                </span>
+              </div>
               {isPartialMode && (
                 <button
                   type="button"
@@ -529,7 +534,7 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose }) =
                               className="bg-transparent dark:bg-transparent text-[#6e6e73] dark:text-[#a1a1a6] font-normal"
                             />
                           ) : (
-                            <span className="px-1.5 text-[11px] text-[#86868b]">—</span>
+                            <span className="px-1.5 text-[11px] text-[#86868b]">-</span>
                           )}
                         </div>
                       </td>
@@ -572,7 +577,7 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose }) =
                         )}
                       </td>
                       <td className="py-2.5 px-2.5 align-top text-[#3a3a3c] dark:text-[#d1d1d6]">
-                        {item.uom || '—'}
+                        {item.uom || '-'}
                       </td>
                       <td className="py-2.5 px-3 align-top text-right font-semibold tabular-nums text-[#1d1d1f] dark:text-[#f5f5f7]">
                         {formatVND(item.lineTotalBeforeVat)}

@@ -295,7 +295,7 @@ function redactLogSecrets(value) {
 }
 
 /**
- * Structured JSON security audit logger (OWASP A09:2025 — zero PII or secrets).
+ * Structured JSON security audit logger (OWASP A09:2025 - zero PII or secrets).
  */
 function logSecurityEvent(event, meta = {}, level = 'warn') {
   const safeMeta = {};

@@ -158,7 +158,7 @@ export const AppearanceTab: React.FC = React.memo(() => {
         </p>
         <p className="text-[12px] text-fm-textTertiary">
           {lowPowerMode
-            ? 'Đang bật Chế độ máy yếu — ưu tiên hiệu năng & tiết kiệm pin.'
+            ? 'Đang bật Chế độ máy yếu - ưu tiên hiệu năng & tiết kiệm pin.'
             : 'Tự động kích hoạt khi máy có ≤ 4 nhân CPU (hiệu ứng luôn chạy đầy đủ bất kể cài đặt Reduce Motion của hệ điều hành).'}
         </p>
       </div>

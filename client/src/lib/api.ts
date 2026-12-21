@@ -32,7 +32,7 @@ const isProductionHttpsOrigin = (origin?: string): boolean => {
 
 /**
  * Prefer same-origin `/api` (Vercel Free Serverless, <1s cold start) on HTTPS production hosts
- * to eliminate Render Free 30–55s wake-up latency, falling back to `VITE_API_URL` only if needed.
+ * to eliminate Render Free 30-55s wake-up latency, falling back to `VITE_API_URL` only if needed.
  */
 export const resolvePreferredApiBaseUrl = (rawUrl?: string, runtimeOrigin?: string): string => {
   if (isProductionHttpsOrigin(runtimeOrigin)) return '/api';
@@ -102,7 +102,7 @@ export const formatApiErrorMessage = (
   const rawMessage = String(err?.message || '');
 
   if (status !== undefined && RETRYABLE_STATUSES.has(status)) {
-    return 'Máy chủ đang khởi động lại (Render Free), vui lòng chờ 10–20 giây rồi bấm thử lại.';
+    return 'Máy chủ đang khởi động lại (Render Free), vui lòng chờ 10-20 giây rồi bấm thử lại.';
   }
   if (status === 429) {
     return 'Bạn đang gửi quá nhiều yêu cầu. Vui lòng đợi ít phút rồi thử lại.';
@@ -119,7 +119,7 @@ export const formatApiErrorMessage = (
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
       return 'Thiết bị đang mất kết nối Internet. Vui lòng kiểm tra lại mạng và thử lại.';
     }
-    return 'Không thể kết nối tới máy chủ gửi thư (máy chủ có thể đang khởi động trong 30–55 giây hoặc mạng bị gián đoạn). Vui lòng chờ vài giây rồi thử lại.';
+    return 'Không thể kết nối tới máy chủ gửi thư (máy chủ có thể đang khởi động trong 30-55 giây hoặc mạng bị gián đoạn). Vui lòng chờ vài giây rồi thử lại.';
   }
 
   return sanitizeUserErrorMessage(rawMessage, fallback);
@@ -176,7 +176,7 @@ api.interceptors.response.use(
         }
         if (retryCount === 0 && (config.showWakeupToast || (isIdempotentSmtp && !suppressErrorToast))) {
           toast.loading(
-            'Máy chủ đang khởi động lại (Render Free, khoảng 30–55 giây), đang tự động thử lại…',
+            'Máy chủ đang khởi động lại (Render Free, khoảng 30-55 giây), đang tự động thử lại…',
             {
               id: RENDER_WAKEUP_TOAST_ID,
               duration: COLD_START_TIMEOUT_MS,

@@ -42,7 +42,7 @@ interface SecurityState {
   checkAutoLock: () => void;
 }
 
-// Per-device unique salt — generated once, stored independently from PIN hash
+// Per-device unique salt - generated once, stored independently from PIN hash
 const DEVICE_SALT_KEY = 'fm_device_salt_v1';
 const PIN_PBKDF2_ITERATIONS = 600_000;
 const MIN_LEGACY_PBKDF2_ITERATIONS = 100_000;

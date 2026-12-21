@@ -138,7 +138,7 @@ export const AiKeysTab: React.FC = React.memo(() => {
       if (res?.status === 'active') {
         toast.success(`${newItem.name}: Sẵn sàng (${res.model || 'Gemini Flash'} • ${res.latencyMs}ms)`, { id: addToastId });
       } else if (res?.status === 'quota_exceeded') {
-        toast(`${newItem.name}: Đã chạm hạn mức 429 — Sẵn sàng chuyển dự phòng.`, { icon: '⚠️', id: addToastId });
+        toast(`${newItem.name}: Đã chạm hạn mức 429 - Sẵn sàng chuyển dự phòng.`, { icon: '⚠️', id: addToastId });
       } else if (res?.status === 'network_error') {
         toast(`${newItem.name}: Lỗi mạng khi kiểm tra, sẽ tự quét lại khi có mạng.`, { icon: '⚠️', id: addToastId });
       } else if (res) {
@@ -183,7 +183,7 @@ export const AiKeysTab: React.FC = React.memo(() => {
       if (res.status === 'active') {
         toast.success(`${item.name}: Hoạt động tốt! (${res.model || 'Gemini Flash'} • ${res.latencyMs}ms)`);
       } else if (res.status === 'quota_exceeded') {
-        toast('Khóa đã hết hạn mức (429) — Hệ thống sẽ dùng khóa dự phòng!', { icon: '⚠️' });
+        toast('Khóa đã hết hạn mức (429) - Hệ thống sẽ dùng khóa dự phòng!', { icon: '⚠️' });
       } else if (res.status === 'network_error') {
         toast(`${item.name}: ${res.message}`, { icon: '⚠️' });
       } else {
@@ -236,7 +236,7 @@ export const AiKeysTab: React.FC = React.memo(() => {
           <div className="flex items-center gap-2">
             <SFKey size={18} className="text-[#0071e3] dark:text-[#2997ff]" />
             <h3 className="text-[15px] font-semibold text-[#1d1d1f] dark:text-white">
-              Khóa API Gemini (AI &amp; OCR)
+              Khóa API Gemini
             </h3>
           </div>
 
@@ -286,7 +286,7 @@ export const AiKeysTab: React.FC = React.memo(() => {
           </div>
         </div>
 
-        {/* Per-Feature AI Readiness Matrix — Apple System Settings HIG */}
+        {/* Per-Feature AI Readiness Matrix - Apple System Settings HIG */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-stretch">
           {[
             {
@@ -357,7 +357,7 @@ export const AiKeysTab: React.FC = React.memo(() => {
           ) và gửi qua header <code className="font-mono text-[11px] px-1 py-0.5 rounded bg-black/[0.045] dark:bg-white/[0.08] text-[#1d1d1f] dark:text-[#f5f5f7]">x-goog-api-key</code>. Hệ thống tự kiểm tra trạng thái khi mở ứng dụng và sau mỗi lần dùng AI.
         </p>
 
-        {/* Grouped Inset Key List — Apple System Settings */}
+        {/* Grouped Inset Key List - Apple System Settings */}
         {geminiKeys.length === 0 ? (
           <div className="p-8 rounded-2xl bg-black/[0.02] dark:bg-white/[0.02] border border-dashed border-black/10 dark:border-white/10 text-center">
             <div className="w-11 h-11 rounded-2xl bg-[#0071e3]/10 text-[#0071e3] dark:text-[#2997ff] flex items-center justify-center mx-auto mb-3">
@@ -421,7 +421,7 @@ export const AiKeysTab: React.FC = React.memo(() => {
                           </span>
                         ) : item.status === 'quota_exceeded' ? (
                           <span
-                            title="Hết hạn mức (429) — Hệ thống tự chuyển sang khóa dự phòng"
+                            title="Hết hạn mức (429) - Hệ thống tự chuyển sang khóa dự phòng"
                             className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#c97200] dark:text-[#ffb340]"
                           >
                             <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-[#ff9500]" />

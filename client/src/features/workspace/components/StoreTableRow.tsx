@@ -169,7 +169,7 @@ export const StoreTableRow = React.memo<StoreTableRowProps>(({
             {item.type}
           </span>
         ) : (
-          <span className="text-xs text-[#a1a1a6] opacity-50">—</span>
+          <span className="text-xs text-[#a1a1a6] opacity-50">-</span>
         )}
       </td>
 
@@ -220,7 +220,7 @@ export const StoreTableRow = React.memo<StoreTableRowProps>(({
             type="button"
             onClick={() => onCopy(formatStoreSummary(item), 'thông tin cửa hàng', `store-summary-${item.id}`)}
             className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-[#0066cc]/10 dark:hover:bg-[#2997ff]/15 active:bg-[#0066cc]/20 text-[#76767b] hover:text-[#0066cc] dark:hover:text-[#2997ff] transition-[transform,opacity,background-color,border-color,color] duration-150 ease-spring active:scale-90 touch-manipulation cursor-pointer"
-            title="Sao chép chuẩn Zalo/Email ([Mã CH] — Địa chỉ — Link Maps)"
+            title="Sao chép chuẩn Zalo/Email ([Mã CH] - Địa chỉ - Link Maps)"
             aria-label="Sao chép thông tin chuẩn cửa hàng"
           >
             {copiedKey === `store-summary-${item.id}` ? (

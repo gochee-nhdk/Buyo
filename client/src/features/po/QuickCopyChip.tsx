@@ -66,7 +66,7 @@ export const QuickCopyChip: React.FC<QuickCopyChipProps> = ({
   const displayText = (value || '').trim();
   const payload = (copyValue ?? displayText).trim();
   if (!displayText) {
-    return <span className="text-[#86868b] dark:text-[#98989d]">—</span>;
+    return <span className="text-[#86868b] dark:text-[#98989d]">-</span>;
   }
 
   const handleCopy = async (e: React.MouseEvent<HTMLButtonElement>) => {

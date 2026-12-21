@@ -45,7 +45,7 @@ export const BUILTIN_NOTE_TEMPLATES: QuickNoteTemplate[] = [
     icon: 'calendar',
     color: 'amber',
     noteType: 'note',
-    title: 'Trao đổi NCC — Báo date',
+    title: 'Trao đổi NCC - Báo date',
     contentHtml:
       '<p><strong>Nhà cung cấp:</strong> </p>' +
       '<p><strong>Mã SP / Tên SP:</strong> </p>' +
@@ -323,7 +323,7 @@ export function formatNoteForZaloMessage(
     if (cleanTitle) {
       out.push(
         style === 'work'
-          ? `[${cleanTitle.toUpperCase()}] — ${dateTag}`
+          ? `[${cleanTitle.toUpperCase()}] - ${dateTag}`
           : `${cleanTitle} (${dateTag})`
       );
     }
@@ -389,7 +389,7 @@ export function formatNoteForZaloMessage(
 
   const out: string[] = [];
   if (cleanTitle) {
-    out.push(`[${cleanTitle.toUpperCase()}] — ${dateTag}`);
+    out.push(`[${cleanTitle.toUpperCase()}] - ${dateTag}`);
   }
   out.push('Gửi anh/chị thông tin:');
   out.push('');

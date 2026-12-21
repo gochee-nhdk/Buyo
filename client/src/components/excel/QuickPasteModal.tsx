@@ -505,7 +505,7 @@ export const QuickPasteModal: React.FC<QuickPasteModalProps> = ({
                           key={cIdx}
                           className="px-3 py-1.5 max-w-[180px] truncate text-[#1d1d1f] dark:text-[#f5f5f7]"
                         >
-                          {row.cols[cIdx] || '—'}
+                          {row.cols[cIdx] || '-'}
                         </td>
                       ))}
                     </tr>

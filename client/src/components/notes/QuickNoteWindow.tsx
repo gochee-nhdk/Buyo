@@ -1885,7 +1885,7 @@ export const QuickNoteWindow: React.FC = () => {
     toast.success('Đã cài mật khẩu 6 số bảo vệ ghi chú thành công!', { id: 'note-lock-set' });
   };
 
-  /** Returns heading level (1–3) for the node at the current cursor position, 0 if not a heading */
+  /** Returns heading level (1-3) for the node at the current cursor position, 0 if not a heading */
   const detectHeadingLevel = (sel: Selection | null): 0 | 1 | 2 | 3 => {
     if (!sel) return 0;
     const anchor = sel.anchorNode;
@@ -3623,7 +3623,7 @@ export const QuickNoteWindow: React.FC = () => {
       return;
     }
 
-    // 3. Enter key handling — Word-like behavior
+    // 3. Enter key handling - Word-like behavior
     if (e.key === 'Enter') {
       const sel = window.getSelection();
       if (sel && sel.rangeCount > 0) {
@@ -3658,7 +3658,7 @@ export const QuickNoteWindow: React.FC = () => {
           // 3c. Enter on NON-EMPTY list item → let browser handle it naturally.
           // The browser contentEditable already creates the next <li> (with bullet or incremented number).
           // We only need to sync state after the browser finishes.
-          // Do NOT preventDefault here — allow the default browser behavior.
+          // Do NOT preventDefault here - allow the default browser behavior.
           // Sync after a microtask so the DOM is updated.
           requestAnimationFrame(() => {
             if (editorRef.current) {
@@ -3740,7 +3740,7 @@ export const QuickNoteWindow: React.FC = () => {
   const handleEditorClick = (e: React.MouseEvent<HTMLDivElement>) => {
     const target = e.target as HTMLElement;
 
-    // 1. Nhấp vào nút Xóa tệp đính kèm (✕) — hiệu ứng tan biến GPU-only chuẩn Apple
+    // 1. Nhấp vào nút Xóa tệp đính kèm (✕) - hiệu ứng tan biến GPU-only chuẩn Apple
     const fileDeleteBtn = target.closest('.apple-file-delete-btn');
     if (fileDeleteBtn) {
       e.preventDefault();
@@ -3797,7 +3797,7 @@ export const QuickNoteWindow: React.FC = () => {
       }
     }
 
-    // 2. Nhấp vào nút Xóa nhanh hình ảnh trực tiếp — hiệu ứng tan biến GPU-only mượt mà
+    // 2. Nhấp vào nút Xóa nhanh hình ảnh trực tiếp - hiệu ứng tan biến GPU-only mượt mà
     const imgDeleteBtn = target.closest('.apple-img-delete-btn');
     if (imgDeleteBtn) {
       e.preventDefault();
@@ -4950,7 +4950,7 @@ export const QuickNoteWindow: React.FC = () => {
               )}
             />
 
-            {/* Elevated Apple Drop Card — isolates copy cleanly from background note content */}
+            {/* Elevated Apple Drop Card - isolates copy cleanly from background note content */}
             <div
               className={cn(
                 "relative z-10 w-full max-w-[324px] px-7 py-6 rounded-[24px] bg-white dark:bg-[#2c2c2e] border border-black/[0.08] dark:border-white/[0.12] flex flex-col items-center text-center",
@@ -4996,10 +4996,10 @@ export const QuickNoteWindow: React.FC = () => {
         {/* Top Meniscus Specular Reflection (inset from rounded corner to prevent left-corner seam) */}
         <div className="absolute left-6 right-6 top-0 h-[1px] bg-gradient-to-r from-transparent via-white/80 dark:via-white/20 to-transparent pointer-events-none z-20" />
 
-        {/* ───────── Collapsible Notes List Sidebar (Absolute Overlay — không thu nhỏ editor) ───────── */}
+        {/* ───────── Collapsible Notes List Sidebar (Absolute Overlay - không thu nhỏ editor) ───────── */}
         {!isCompactWindow && sidebarPresence.shouldRender && (
           <>
-            {/* Transparent Click-Outside Dismiss Layer — keeps Note editor 100% bright & clean (macOS Apple Notes HIG) */}
+            {/* Transparent Click-Outside Dismiss Layer - keeps Note editor 100% bright & clean (macOS Apple Notes HIG) */}
             <div
               onClick={() => setShowSidebar(false)}
               className={cn(
@@ -5073,7 +5073,7 @@ export const QuickNoteWindow: React.FC = () => {
                 </div>
               </div>
 
-            {/* Notes List — Authentic macOS Apple Notes borderless rows */}
+            {/* Notes List - Authentic macOS Apple Notes borderless rows */}
             <div className="flex-1 overflow-y-auto overscroll-y-contain touch-pan-y px-2 py-2 space-y-0.5 [scrollbar-width:thin] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-black/15 dark:[&::-webkit-scrollbar-thumb]:bg-white/20" style={{ contain: 'layout' }}>
               {filteredNotes.length === 0 ? (
                 <div className="py-10 px-4 text-center">
@@ -5132,7 +5132,7 @@ export const QuickNoteWindow: React.FC = () => {
                     >
                       {/* Content */}
                       <div className="min-w-0">
-                        {/* Title row with inline Pin & Hover Actions — zero floating boxes */}
+                        {/* Title row with inline Pin & Hover Actions - zero floating boxes */}
                         <div className="flex items-center justify-between gap-2 mb-0.5 min-w-0">
                           <div className="flex items-center gap-1.5 min-w-0 flex-1">
                             {note.isLocked && (
@@ -5169,7 +5169,7 @@ export const QuickNoteWindow: React.FC = () => {
                                     ? 'text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/12'
                                     : 'text-[#0071e3] dark:text-[#2997ff] hover:bg-[#0071e3]/12'
                                 }`}
-                                title={unlockedNoteIds.includes(note.id) ? 'Đang mở khóa — Nhấp để khóa lại' : 'Đang khóa — Nhấp để nhập mã PIN mở khóa'}
+                                title={unlockedNoteIds.includes(note.id) ? 'Đang mở khóa - Nhấp để khóa lại' : 'Đang khóa - Nhấp để nhập mã PIN mở khóa'}
                               >
                                 {unlockedNoteIds.includes(note.id) ? <SFLockOpen size={11.5} /> : <SFLock size={11.5} />}
                               </button>
@@ -5294,7 +5294,7 @@ export const QuickNoteWindow: React.FC = () => {
                 </span>
               </div>
 
-              {/* Apple macOS Fluid Mode Switcher Capsule — synced with project-wide useAppleTabSpring */}
+              {/* Apple macOS Fluid Mode Switcher Capsule - synced with project-wide useAppleTabSpring */}
               <QuickNoteModeSwitcher
                 editorMode={editorMode}
                 isCompactWindow={isCompactWindow}
@@ -5343,7 +5343,7 @@ export const QuickNoteWindow: React.FC = () => {
                     title={
                       activeNote.isLocked
                         ? unlockedNoteIds.includes(activeNote.id)
-                          ? 'Ghi chú đang mở khóa — Nhấp để khóa lại ngay'
+                          ? 'Ghi chú đang mở khóa - Nhấp để khóa lại ngay'
                           : 'Ghi chú đang bị khóa mật khẩu (Nhập mã PIN để xem)'
                         : 'Cài mật khẩu bảo vệ ghi chú (Khóa riêng tư)'
                     }
@@ -5384,7 +5384,7 @@ export const QuickNoteWindow: React.FC = () => {
                 {isCompactWindow ? <SFArrowUpLeftAndArrowDownRight size={13.5} /> : <SFArrowDownRightAndArrowUpLeft size={13.5} />}
               </button>
 
-              {/* 3. Close window — nút đóng ngoài cùng bên phải */}
+              {/* 3. Close window - nút đóng ngoài cùng bên phải */}
               <CloseButton
                 onClick={handleCloseNote}
                 size="sm"
@@ -5417,7 +5417,7 @@ export const QuickNoteWindow: React.FC = () => {
                     Nhập mã PIN 6 số để mở khóa ghi chú này
                   </p>
 
-                  {/* 6 PIN Indicator Circles — Chuẩn Apple, tự nhận phím gõ */}
+                  {/* 6 PIN Indicator Circles - Chuẩn Apple, tự nhận phím gõ */}
                   <div className="flex items-center gap-3.5 my-6 relative cursor-pointer">
                     {[0, 1, 2, 3, 4, 5].map((idx) => {
                       const isFilled = idx < unlockPasscode.length;
@@ -5474,7 +5474,7 @@ export const QuickNoteWindow: React.FC = () => {
                 />
               </div>
 
-              {/* Note Metadata Row: Timestamp, Auto-save status, Per-Note Reminder Button, Color Tags — ẨN trong compact mode */}
+              {/* Note Metadata Row: Timestamp, Auto-save status, Per-Note Reminder Button, Color Tags - ẨN trong compact mode */}
               {!isCompactWindow && (
               <div className="flex items-center justify-between gap-3 text-[11px] text-[#86868b] dark:text-[#76767b] pb-2.5 pt-1 border-b border-black/[0.04] dark:border-white/[0.06] mb-3 shrink-0">
                 <div className="flex items-center gap-2 whitespace-nowrap min-w-0">
@@ -5547,7 +5547,7 @@ export const QuickNoteWindow: React.FC = () => {
               </div>
               )} {/* end !isCompactWindow metadata row */}
 
-              {/* In-place Quick Formatting & Tools Strip — ẨN trong compact mode HOẶC khi đang ở chế độ To-do */}
+              {/* In-place Quick Formatting & Tools Strip - ẨN trong compact mode HOẶC khi đang ở chế độ To-do */}
               {!isCompactWindow && editorMode !== 'checklist' && (
               <div className="flex items-center justify-between gap-1.5 pb-2 mb-2 border-b border-black/[0.06] dark:border-white/10 shrink-0 select-none relative">
                 {/* Collapsible Rich-Text Formatting Controls with Liquid Spring Physics */}
@@ -5708,7 +5708,7 @@ export const QuickNoteWindow: React.FC = () => {
                   </button>
                 </div>
 
-                {/* Apple HIG Capsule Text Color Popover — Anchored on outer toolbar to avoid overflow-x clipping */}
+                {/* Apple HIG Capsule Text Color Popover - Anchored on outer toolbar to avoid overflow-x clipping */}
                 {toolbarColorPresence.shouldRender && (
                   <div
                     ref={toolbarColorMenuRef}
@@ -6091,7 +6091,7 @@ export const QuickNoteWindow: React.FC = () => {
                         );
                       })}
 
-                      {/* Add New Item Row inside grouped list — 1:1 aligned with checkbox column */}
+                      {/* Add New Item Row inside grouped list - 1:1 aligned with checkbox column */}
                       <button
                         type="button"
                         onClick={() => handleInsertChecklistRowAfter()}
@@ -6557,7 +6557,7 @@ export const QuickNoteWindow: React.FC = () => {
                           <SFWandAndSparkles size={13.5} />
                         </button>
 
-                        {/* Apple Writing Tools Contextual Menu — Tự động tính chiều cao để không bao giờ bị cắt xén ngoài đỉnh/đáy */}
+                        {/* Apple Writing Tools Contextual Menu - Tự động tính chiều cao để không bao giờ bị cắt xén ngoài đỉnh/đáy */}
                         {floatingAiPresence.shouldRender && (
                           <div
                             onMouseDown={(e) => {
@@ -6687,7 +6687,7 @@ export const QuickNoteWindow: React.FC = () => {
                     </div>
                   )}
 
-                  {/* Inline Smart Entity Quick-Action Pill (Phone / Email / Link) — Icon-First Apple HIG */}
+                  {/* Inline Smart Entity Quick-Action Pill (Phone / Email / Link) - Icon-First Apple HIG */}
                   {entityPopoverPresence.shouldRender && lastEntityPopoverRef.current && (() => {
                     const pop = activeEntityPopover || lastEntityPopoverRef.current;
                     const isZaloEligible = pop.type === 'phone' && isZaloEligiblePhone(pop.value);
@@ -6914,7 +6914,7 @@ export const QuickNoteWindow: React.FC = () => {
                 </div>
               )}
 
-              {/* Bottom Quick Tools Bar - Apple Liquid Glass Dock — ẨN trong compact mode */}
+              {/* Bottom Quick Tools Bar - Apple Liquid Glass Dock - ẨN trong compact mode */}
               {!isCompactWindow && (
               <div className="pt-3 border-t border-black/[0.04] dark:border-white/[0.06] flex items-center justify-between gap-2 shrink-0">
                 {/* Left: Content Insertion & Quick Tools (Tách biệt hoàn toàn: Chỉ hiển thị trong chế độ Ghi chú văn bản) */}
@@ -8169,7 +8169,7 @@ export const QuickNoteWindow: React.FC = () => {
                   : "liquid-backdrop-enter pointer-events-auto"
               )}
             >
-              {/* Top Floating Pill Capsule Toolbar — Unified Apple Dark Pro Studio */}
+              {/* Top Floating Pill Capsule Toolbar - Unified Apple Dark Pro Studio */}
               <header
                 onClick={(e) => e.stopPropagation()}
                 className={cn(
@@ -8206,7 +8206,7 @@ export const QuickNoteWindow: React.FC = () => {
                   )}
                 </div>
 
-                {/* Unified Borderless Ghost Controls — 100% consistent with ImageEditor Studio Dock */}
+                {/* Unified Borderless Ghost Controls - 100% consistent with ImageEditor Studio Dock */}
                 <div className="flex items-center gap-1 shrink-0">
                   <button
                     type="button"
@@ -8243,7 +8243,7 @@ export const QuickNoteWindow: React.FC = () => {
                         : !liveTextHasText
                         ? 'Chưa phát hiện chữ trong ảnh này'
                         : liveTextHighlightAll
-                        ? 'Đang làm nổi bật toàn bộ chữ — bấm để tắt'
+                        ? 'Đang làm nổi bật toàn bộ chữ - bấm để tắt'
                         : liveTextRefining
                         ? 'Làm nổi bật toàn bộ chữ trong ảnh (đang tinh chỉnh dấu...)'
                         : 'Làm nổi bật toàn bộ chữ trong ảnh'
@@ -8283,7 +8283,7 @@ export const QuickNoteWindow: React.FC = () => {
                       liveTextScanning
                         ? 'Đang nhận diện chữ trong ảnh...'
                         : liveTextError
-                        ? `${liveTextStatus.error || 'Lỗi nhận diện chữ'} — Bấm để quét lại`
+                        ? `${liveTextStatus.error || 'Lỗi nhận diện chữ'} - Bấm để quét lại`
                         : liveTextHasText
                         ? `Mở bảng xem & sửa toàn bộ ${liveTextStatus.lineCount} dòng chữ`
                         : 'Không tìm thấy chữ trong ảnh này'
@@ -8715,7 +8715,7 @@ export const QuickNoteWindow: React.FC = () => {
                       <span className="hidden sm:block w-px h-5 bg-white/[0.14] mx-0.5 shrink-0" />
                     )}
 
-                    {/* Pinned Primary Actions — never clipped or scrolled off-screen */}
+                    {/* Pinned Primary Actions - never clipped or scrolled off-screen */}
                     <div
                       className={cn(
                         "flex items-center justify-end gap-1.5 shrink-0",

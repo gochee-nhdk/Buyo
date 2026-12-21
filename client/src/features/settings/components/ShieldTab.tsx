@@ -249,7 +249,7 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
             <div className="flex items-center gap-2">
               <SFDesktopcomputer size={18} className="text-emerald-600 dark:text-emerald-400" />
               <h3 className="text-[15px] font-semibold text-[#1d1d1f] dark:text-white">
-                Chế độ Local-First &amp; sao lưu tệp tin (.buyobackup)
+                Chế độ Local-First &amp; sao lưu tệp tin
               </h3>
             </div>
             <div className="apple-badge-base apple-badge-success">
@@ -259,7 +259,7 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
           </div>
 
           <p className="text-[13px] text-[#86868b] dark:text-[#a1a1a6] leading-relaxed">
-            Toàn bộ dữ liệu (Liên kết, Tài khoản, Cửa hàng, Ghi chú, Việc cần làm và API Key) được lưu hoàn toàn cục bộ trong <strong className="text-[#1d1d1f] dark:text-white font-semibold">IndexedDB của trình duyệt</strong> — không gửi dữ liệu lên tài khoản đám mây. Bạn toàn quyền kiểm soát bằng cách <strong className="text-[#1d1d1f] dark:text-white font-semibold">Xuất / Nhập file <code>.buyobackup</code> hoặc Excel</strong> tại tab Sao lưu.
+            Toàn bộ dữ liệu (Liên kết, Tài khoản, Cửa hàng, Ghi chú, Việc cần làm và API Key) được lưu hoàn toàn cục bộ trong <strong className="text-[#1d1d1f] dark:text-white font-semibold">IndexedDB của trình duyệt</strong> - không gửi dữ liệu lên tài khoản đám mây. Bạn toàn quyền kiểm soát bằng cách <strong className="text-[#1d1d1f] dark:text-white font-semibold">Xuất / Nhập file <code>.buyobackup</code> hoặc Excel</strong> tại tab Sao lưu.
           </p>
 
           <div className="rounded-[16px] p-3.5 bg-white/70 dark:bg-black/30 border border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between flex-wrap gap-2">
@@ -278,7 +278,7 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
             <div className="flex items-center gap-2">
               <SFShieldFill size={18} className="text-[#34c759]" />
               <h3 className="text-[15px] font-semibold text-[#1d1d1f] dark:text-white">
-                Quyền khóa lưu trữ bền vững (Persistent Storage API)
+                Quyền khóa lưu trữ bền vững
               </h3>
             </div>
             <div className={`apple-badge-base ${storageStatus.isPersisted ? 'apple-badge-success' : 'apple-badge-warning'}`}>
@@ -324,7 +324,7 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
             <div className="flex items-center gap-2">
               <SFLock size={18} className="text-[#0071e3] dark:text-[#2997ff]" />
               <h3 className="text-[15px] font-semibold text-[#1d1d1f] dark:text-white">
-                Khóa màn hình cục bộ (Screen Shield)
+                Khóa màn hình cục bộ
               </h3>
             </div>
             <div className="flex items-center gap-3">
@@ -342,7 +342,7 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
           </div>
 
           <p className="text-[13px] text-[#86868b] dark:text-[#a1a1a6] leading-relaxed">
-            Thiết lập <strong>mã PIN 6 số</strong> hoặc <strong>Passphrase (chữ &amp; số)</strong> để khóa màn hình và mã hóa mật mã kho bí mật cục bộ (API Key, SMTP, mật khẩu tài khoản). Khóa chính được bọc bằng <strong>AES-KW + PBKDF2-SHA256 (600.000 vòng)</strong> — không có mã mở khóa thì không thể giải mã dữ liệu ngay cả khi mở DevTools.
+            Thiết lập <strong>mã PIN 6 số</strong> hoặc <strong>Passphrase (chữ &amp; số)</strong> để khóa màn hình và mã hóa mật mã kho bí mật cục bộ (API Key, SMTP, mật khẩu tài khoản). Khóa chính được bọc bằng <strong>AES-KW + PBKDF2-SHA256 (600.000 vòng)</strong> - không có mã mở khóa thì không thể giải mã dữ liệu ngay cả khi mở DevTools.
           </p>
 
           <div className="pt-2 flex items-center justify-between flex-wrap gap-3">
@@ -455,7 +455,7 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
           </div>
 
           <p className="text-[13px] text-[#86868b] dark:text-[#a1a1a6] leading-relaxed">
-            Buyo là không gian làm việc và quản lý mua hàng (PO) nội bộ dành cho mọi doanh nghiệp theo kiến trúc Local-First — không thu thập hay lưu trữ dữ liệu vận hành, đơn hàng hay hồ sơ doanh nghiệp trên máy chủ trung tâm. Bạn có thể xem chi tiết Chính sách bảo mật, Điều khoản sử dụng hoặc tắt đo lường hiệu năng ẩn danh bất cứ lúc nào.
+            Buyo là không gian làm việc và quản lý mua hàng (PO) nội bộ dành cho mọi doanh nghiệp theo kiến trúc Local-First - không thu thập hay lưu trữ dữ liệu vận hành, đơn hàng hay hồ sơ doanh nghiệp trên máy chủ trung tâm. Bạn có thể xem chi tiết Chính sách bảo mật, Điều khoản sử dụng hoặc tắt đo lường hiệu năng ẩn danh bất cứ lúc nào.
           </p>
 
           <div className="rounded-[16px] p-3.5 bg-black/[0.025] dark:bg-white/[0.04] border border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between gap-4">
@@ -465,7 +465,7 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
               </div>
               <p className="text-[11.5px] text-[#86868b] dark:text-[#a1a1a6]">
                 {isBrowserDntEnabled
-                  ? 'Trình duyệt của bạn đang bật Do Not Track (DNT) — Buyo tự động tôn trọng và tắt hoàn toàn đo lường.'
+                  ? 'Trình duyệt của bạn đang bật Do Not Track (DNT) - Buyo tự động tôn trọng và tắt hoàn toàn đo lường.'
                   : 'Chỉ ghi nhận lượt truy cập ẩn danh, không dùng cookie theo dõi và không gửi nội dung ghi chú hay khóa API.'}
               </p>
             </div>
@@ -651,7 +651,7 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
                 {setupMode === 'passphrase'
                   ? pinMismatch
                     ? 'Mật khẩu xác nhận không khớp!'
-                    : 'Đặt mật khẩu chữ & số (tối thiểu 8 ký tự — chống dò offline mạnh nhất)'
+                    : 'Đặt mật khẩu chữ & số (tối thiểu 8 ký tự - chống dò offline mạnh nhất)'
                   : pinInput.length < 6
                   ? 'Nhập mã PIN 6 số mới'
                   : pinMismatch
@@ -1351,13 +1351,13 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
           {legalModal === 'privacy' ? (
             <div className="space-y-3 text-[13px] text-[#555558] dark:text-[#a1a1a6] leading-relaxed">
               <h3 className="font-semibold text-[16px] text-[#1d1d1f] dark:text-white">
-                Chính sách bảo mật — Buyo
+                Chính sách bảo mật - Buyo
               </h3>
               <p className="text-[11.5px] text-[#86868b] dark:text-[#98989d]">
                 Cập nhật lần cuối: Tháng 12/2026 • Áp dụng cho toàn bộ người dùng và doanh nghiệp sử dụng Buyo
               </p>
               <p>
-                <strong className="text-[#1d1d1f] dark:text-white">1. Kiến trúc 100% Local-First:</strong> Toàn bộ dữ liệu tác nghiệp của doanh nghiệp — gồm Links, Tài khoản phần mềm, Danh bạ cửa hàng/chi nhánh, Đơn mua hàng (PO) &amp; tệp PDF/ảnh gốc, Ghi chú định dạng đầy đủ, Việc cần làm, Hồ sơ doanh nghiệp (Logo, Tên công ty, MST, Địa chỉ thuế, Người đại diện, SĐT) và khóa bí mật (API Key, SMTP) — được lưu trực tiếp trong IndexedDB / bộ nhớ cục bộ trên thiết bị của bạn và mã hóa AES-GCM-256 tại thiết bị.
+                <strong className="text-[#1d1d1f] dark:text-white">1. Kiến trúc 100% Local-First:</strong> Toàn bộ dữ liệu tác nghiệp của doanh nghiệp - gồm Links, Tài khoản phần mềm, Danh bạ cửa hàng/chi nhánh, Đơn mua hàng (PO) &amp; tệp PDF/ảnh gốc, Ghi chú định dạng đầy đủ, Việc cần làm, Hồ sơ doanh nghiệp (Logo, Tên công ty, MST, Địa chỉ thuế, Người đại diện, SĐT) và khóa bí mật (API Key, SMTP) - được lưu trực tiếp trong IndexedDB / bộ nhớ cục bộ trên thiết bị của bạn và mã hóa AES-GCM-256 tại thiết bị.
               </p>
               <p>
                 <strong className="text-[#1d1d1f] dark:text-white">2. Xử lý AI, OCR &amp; Email (Stateless Relay):</strong> Các tệp PO PDF thuần văn bản được trích xuất 100% offline ngay trên trình duyệt. Khi bạn chủ động kích hoạt Trợ lý AI, Live Text OCR đám mây hoặc gửi email nhắc giao hàng qua SMTP, yêu cầu chỉ đi qua máy chủ chuyển tiếp phi trạng thái (không ghi log nội dung, không lưu tệp PO hay khóa API vào cơ sở dữ liệu) để kết nối trực tiếp tới Google Gemini API hoặc máy chủ SMTP do bạn tự cấu hình.
@@ -1372,7 +1372,7 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
           ) : (
             <div className="space-y-3 text-[13px] text-[#555558] dark:text-[#a1a1a6] leading-relaxed">
               <h3 className="font-semibold text-[16px] text-[#1d1d1f] dark:text-white">
-                Điều khoản sử dụng — Buyo
+                Điều khoản sử dụng - Buyo
               </h3>
               <p className="text-[11.5px] text-[#86868b] dark:text-[#98989d]">
                 Cập nhật lần cuối: Tháng 12/2026 • Áp dụng cho phiên bản thương mại &amp; triển khai nội bộ doanh nghiệp

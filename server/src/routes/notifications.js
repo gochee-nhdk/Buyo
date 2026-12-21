@@ -179,7 +179,7 @@ function isPrivateOrReservedIp(ip) {
       }
       if (g[2] === 0x0001) return true;
     }
-    // 6to4 2002::/16 — check embedded IPv4
+    // 6to4 2002::/16 - check embedded IPv4
     if (g[0] === 0x2002) {
       if (isPrivateOrReservedIPv4Octets(g[1] >> 8, g[1] & 0xff, g[2] >> 8, g[2] & 0xff)) {
         return true;
@@ -428,7 +428,7 @@ function buildReminderEmailHtml({
       : safeNoteTitle || safeSubject;
 
   const preheaderText = isTestEmail
-    ? `Kết nối Gmail SMTP (${smtpHost || 'smtp.gmail.com'}) đã xác thực thành công — Buyo.`
+    ? `Kết nối Gmail SMTP (${smtpHost || 'smtp.gmail.com'}) đã xác thực thành công - Buyo.`
     : `${taskText || noteTitle || subject || 'Nhắc việc từ Buyo'}${dueInfo ? ` · Hạn: ${dueInfo.fullDate}` : ''}`;
 
   const bodyHtml = formatAppleBodyParagraphs(content, FONT_TEXT);

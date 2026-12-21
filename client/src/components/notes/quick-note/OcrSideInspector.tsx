@@ -710,7 +710,7 @@ export const OcrSideInspector: React.FC<OcrSideInspectorProps> = React.memo(
           )}
         </div>
 
-        {/* Sticky Footer Actions — Compact Apple Liquid Glass Pill Bar */}
+        {/* Sticky Footer Actions - Compact Apple Liquid Glass Pill Bar */}
         <div className="px-3 py-2.5 border-t border-white/[0.09] bg-black/20 grid grid-cols-3 gap-1.5 shrink-0">
           <button
             type="button"

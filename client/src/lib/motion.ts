@@ -2,12 +2,12 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { useUiStore } from '../stores/ui-store';
 
 /**
- * Apple macOS / iOS Liquid Glass Motion System Tokens — 120 FPS Edition
+ * Apple macOS / iOS Liquid Glass Motion System Tokens - 120 FPS Edition
  * ─────────────────────────────────────────────────────────────────────
  * Master specification for durations, bezier curves, scales, and elevation.
  * Physics: spring stiffness/damping tuned to match Apple UISpringTimingParameters
  * on ProMotion (120Hz) displays. All keyframe animations use
- * cubic-bezier(0.16, 1, 0.3, 1) — Apple's signature "out-exponential" curve.
+ * cubic-bezier(0.16, 1, 0.3, 1) - Apple's signature "out-exponential" curve.
  *
  * Principles:
  *  - Immediate tactile response (< 16 ms visual latency)
@@ -18,21 +18,21 @@ import { useUiStore } from '../stores/ui-store';
  */
 export const motionTokens = {
   duration: {
-    press:      100,  // 100ms — tactile press instant feedback (Apple micro 100-150ms)
-    micro:      120,  // 120ms — micro-interaction (icon swap, checkbox, badge)
-    hover:      150,  // 150ms — hover state morphing
-    tabContent: 140,  // 140ms — crisp directional tab content glide
-    exit:       180,  // 180ms — unified ease-in exit timing (faster than enter)
-    popover:    220,  // 220ms — fluid Apple popover/dropdown expand (overlay 200-300ms)
-    modal:      260,  // 260ms — snappy modal/bottom sheet entrance (overlay 200-300ms)
-    drawer:     280,  // 280ms — side drawer slide-in (overlay 200-300ms)
-    toast:      280,  // 280ms — Dynamic Island HUD toast entrance (overlay 200-300ms)
-    sidebar:    300,  // 300ms — sidebar width layout morph (layout 300-500ms)
-    spatial:    320,  // 320ms — large spatial transitions (lightbox, window morph)
-    themeIris:  500,  // 500ms — circular iris theme transition (Light -> Dark expand)
-    themeIrisClose: 460, // 460ms — circular iris theme transition (Dark -> Light contract)
+    press:      100,  // 100ms - tactile press instant feedback (Apple micro 100-150ms)
+    micro:      120,  // 120ms - micro-interaction (icon swap, checkbox, badge)
+    hover:      150,  // 150ms - hover state morphing
+    tabContent: 140,  // 140ms - crisp directional tab content glide
+    exit:       180,  // 180ms - unified ease-in exit timing (faster than enter)
+    popover:    220,  // 220ms - fluid Apple popover/dropdown expand (overlay 200-300ms)
+    modal:      260,  // 260ms - snappy modal/bottom sheet entrance (overlay 200-300ms)
+    drawer:     280,  // 280ms - side drawer slide-in (overlay 200-300ms)
+    toast:      280,  // 280ms - Dynamic Island HUD toast entrance (overlay 200-300ms)
+    sidebar:    300,  // 300ms - sidebar width layout morph (layout 300-500ms)
+    spatial:    320,  // 320ms - large spatial transitions (lightbox, window morph)
+    themeIris:  500,  // 500ms - circular iris theme transition (Light -> Dark expand)
+    themeIrisClose: 460, // 460ms - circular iris theme transition (Dark -> Light contract)
   },
-  stagger: 35, // 35ms — Apple list/card stagger interval (30-50ms)
+  stagger: 35, // 35ms - Apple list/card stagger interval (30-50ms)
   staggerCap: 280, // Max cumulative stagger delay (ms) so long lists stay crisp
   tiers: {
     micro: { min: 100, max: 150, default: 120 },
@@ -52,13 +52,13 @@ export const motionTokens = {
     exit:        'cubic-bezier(0.32, 0, 0.67, 0)',
     // Subtle physical badge bounce (slight overshoot)
     subtleBounce:'cubic-bezier(0.34, 1.18, 0.64, 1)',
-    // Theme iris clip-path curve — Apple fluid deceleration
+    // Theme iris clip-path curve - Apple fluid deceleration
     iris:        'cubic-bezier(0.22, 1, 0.36, 1)',
     irisClose:   'cubic-bezier(0.32, 0.72, 0, 1)',
     // Linear for shimmer/orb float
     linear:      'linear',
   },
-  // Physical spring config for useAppleTabSpring — critically tuned Apple UISpring (ζ ≈ 0.94)
+  // Physical spring config for useAppleTabSpring - critically tuned Apple UISpring (ζ ≈ 0.94)
   spring: {
     stiffness: 520,  // Crisp immediate impulse without overdamped sluggish tail
     damping:   32,   // Critically tuned damping (ζ ≈ 0.94) for smooth, zero-jitter settle
@@ -166,12 +166,12 @@ export function useTabIndicator(
 }
 
 /**
- * Apple-Quality macOS / Liquid Glass Shared Navigation Pill Spring Engine — 120 FPS
+ * Apple-Quality macOS / Liquid Glass Shared Navigation Pill Spring Engine - 120 FPS
  *
  * Implements an authentic continuous physical spring simulation:
  * - Spring: stiffness 480, damping 32, mass 0.65
  * - 8 sub-steps per frame for silky 120fps stability
- * - Velocity-based liquid deformation (scaleX stretch 1.000–1.040, scaleY squash 0.985–1.000)
+ * - Velocity-based liquid deformation (scaleX stretch 1.000-1.040, scaleY squash 0.985-1.000)
  * - True physical continuity: Position & width morph simultaneously
  * - Fully interruptible: Rapid clicking immediately redirects momentum
  * - Settling precision: dist < 0.08px, speed < 0.8px/s
@@ -320,7 +320,7 @@ export function useAppleTabSpring(
       const dist  = Math.abs(state.pos - state.targetPos) + Math.abs(state.size - state.targetSize);
       const speed = Math.abs(state.vPos) + Math.abs(state.vSize);
 
-      // Tight settling — eliminates micro-jitter at rest
+      // Tight settling - eliminates micro-jitter at rest
       if (dist < 0.08 && speed < 0.8) {
         state.pos = state.targetPos;
         state.size = state.targetSize;

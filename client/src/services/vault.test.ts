@@ -126,7 +126,7 @@ async function runTests() {
   await enablePinVaultProtection('246810', 'pin', 100_000);
   const sealedUnderPin = await sealSecret('BravoERP$SuperSecret99');
 
-  // Lock vault — clears key & RAM cache
+  // Lock vault - clears key & RAM cache
   lockVault();
   assert(!isVaultUnlocked(), '6.1: lockVault clears active key from memory');
   assert(

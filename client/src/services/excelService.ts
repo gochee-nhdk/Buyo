@@ -33,7 +33,7 @@ import {
 const MAX_EXCEL_FILE_BYTES = 25 * 1024 * 1024; // 25 MB safety ceiling
 export const DEFAULT_MASK_PASSWORDS = true;
 export const ATTACHMENT_ONLY_NOTE_PLACEHOLDER =
-  '[Ghi chú chứa ảnh/tệp đính kèm — dùng tệp .buyobackup để sao lưu đầy đủ]';
+  '[Ghi chú chứa ảnh/tệp đính kèm - dùng tệp .buyobackup để sao lưu đầy đủ]';
 const VALID_NOTE_COLORS = new Set<QuickNoteColor>(['amber', 'blue', 'emerald', 'purple', 'rose']);
 
 const escapeHtmlText = (raw: string): string =>
@@ -857,7 +857,7 @@ export const buildAppleWorkbookBytes = async (
   const logoPng = options.logoPng !== undefined ? options.logoPng : (customLogoPng ?? (await fetchAppLogoPng()));
   const effectiveTitle =
     effectiveProfile?.companyName?.trim() && options.title
-      ? options.title.replace(/^Buyo\s*[—-]\s*/i, `${effectiveProfile.companyName.trim()} — `)
+      ? options.title.replace(/^Buyo\s*[\u2014-]\s*/i, `${effectiveProfile.companyName.trim()} - `)
       : options.title;
 
   const mergedEnhancements: AppleSheetEnhancementOptions[] = sheetEnhancements.map((cfg, idx) => {
@@ -1539,7 +1539,7 @@ class ExcelService {
       const bytes = await buildAppleWorkbookBytes(
         wb,
         [{ freezeRow: APPLE_HEADER_ROW_INDEX + 1, tabColorRgb: T.tabColors.LINK, hideGridLines: true, landscape: true, embedLogo: true }],
-        { title: 'Buyo — Danh mục Liên kết' }
+        { title: 'Buyo - Danh mục Liên kết' }
       );
       triggerXlsxDownload(bytes, `Buyo_LienKet_${dateStamp}.xlsx`);
     } else if (dataset === 'ACCOUNT') {
@@ -1573,7 +1573,7 @@ class ExcelService {
       const bytes = await buildAppleWorkbookBytes(
         wb,
         [{ freezeRow: APPLE_HEADER_ROW_INDEX + 1, tabColorRgb: T.tabColors.ACCOUNT, hideGridLines: true, landscape: true, embedLogo: true }],
-        { title: 'Buyo — Tài khoản Phần mềm' }
+        { title: 'Buyo - Tài khoản Phần mềm' }
       );
       triggerXlsxDownload(bytes, `Buyo_TaiKhoan_${dateStamp}.xlsx`);
     } else if (dataset === 'STORE') {
@@ -1604,7 +1604,7 @@ class ExcelService {
       const bytes = await buildAppleWorkbookBytes(
         wb,
         [{ freezeRow: APPLE_HEADER_ROW_INDEX + 1, tabColorRgb: T.tabColors.STORE, hideGridLines: true, landscape: true, embedLogo: true }],
-        { title: 'Buyo — Danh sách Cửa hàng' }
+        { title: 'Buyo - Danh sách Cửa hàng' }
       );
       triggerXlsxDownload(bytes, `Buyo_CuaHang_${dateStamp}.xlsx`);
     }
@@ -1685,7 +1685,7 @@ class ExcelService {
         { freezeRow: APPLE_HEADER_ROW_INDEX + 1, tabColorRgb: T.tabColors.ACCOUNT, hideGridLines: true, landscape: true, embedLogo: true },
         { freezeRow: APPLE_HEADER_ROW_INDEX + 1, tabColorRgb: T.tabColors.STORE, hideGridLines: true, landscape: true, embedLogo: true },
       ],
-      { title: 'Buyo — Mẫu nhập liệu chuẩn' }
+      { title: 'Buyo - Mẫu nhập liệu chuẩn' }
     );
     triggerXlsxDownload(bytes, 'Buyo_Template_Mau.xlsx');
   }
@@ -2012,7 +2012,7 @@ class ExcelService {
         { freezeRow: APPLE_HEADER_ROW_INDEX + 1, tabColorRgb: T.tabColors.NOTE, hideGridLines: true, landscape: true, embedLogo: true },
         { freezeRow: APPLE_HEADER_ROW_INDEX + 1, tabColorRgb: T.tabColors.TODO, hideGridLines: true, landscape: true, embedLogo: true },
       ],
-      { title: 'Buyo — Báo cáo Tổng hợp Dữ liệu' }
+      { title: 'Buyo - Báo cáo Tổng hợp Dữ liệu' }
     );
     triggerXlsxDownload(bytes, fileName);
 

@@ -910,7 +910,7 @@ export const testGeminiApiKey = async (
       return {
         success: false,
         isQuota: true,
-        message: 'Khóa API đang chạm hạn mức tần suất (429 Too Many Requests) — Hệ thống sẽ tự động dùng khóa dự phòng.',
+        message: 'Khóa API đang chạm hạn mức tần suất (429 Too Many Requests) - Hệ thống sẽ tự động dùng khóa dự phòng.',
       };
     }
 
@@ -956,7 +956,7 @@ export const testGeminiApiKey = async (
       return {
         success: false,
         isQuota: true,
-        message: 'Khóa API đang chạm hạn mức (Quota 429) — Hệ thống sẽ tự động chuyển khóa dự phòng.',
+        message: 'Khóa API đang chạm hạn mức (Quota 429) - Hệ thống sẽ tự động chuyển khóa dự phòng.',
       };
     }
 
@@ -1116,7 +1116,7 @@ export const testAllGeminiKeys = async (
 };
 
 /**
- * Intelligent local text transformer — high-quality offline fallback
+ * Intelligent local text transformer - high-quality offline fallback
  * Uses NLP-inspired heuristics to produce genuinely useful output
  */
 export const localTransform = (text: string, action: WritingToolAction): string => {
@@ -1131,7 +1131,7 @@ export const localTransform = (text: string, action: WritingToolAction): string 
       .replace(/^\d+\.\s+/, '')
       .trim();
 
-  // Helper: Vietnamese sentence detection — ends with ? ! . or newline before capital
+  // Helper: Vietnamese sentence detection - ends with ? ! . or newline before capital
   const splitIntoSentences = (txt: string): string[] => {
     return txt
       .replace(/([.!?。？！])\s+/g, '$1\n')
@@ -1140,7 +1140,7 @@ export const localTransform = (text: string, action: WritingToolAction): string 
       .filter((s) => s.length > 2);
   };
 
-  // Helper: detect important lines — lines with numbers, dates, amounts, or long content
+  // Helper: detect important lines - lines with numbers, dates, amounts, or long content
   const isImportantLine = (l: string): boolean =>
     /[\d,]+/.test(l) || // numbers
     /\d{1,2}\/\d{1,2}/.test(l) || // dates
@@ -1196,7 +1196,7 @@ export const localTransform = (text: string, action: WritingToolAction): string 
     }
 
     case 'concise': {
-      // Shorten: remove filler words, trim repeated phrases, keep key info — KHÔNG kèm đếm từ
+      // Shorten: remove filler words, trim repeated phrases, keep key info - KHÔNG kèm đếm từ
       const fillerPattern = /\b(hôm nay|ngày mai|vui lòng|cần phải|chú ý rằng|lưu ý rằng|thật ra|thực ra|về cơ bản|thực tế là|đúng là|rất là|cực kỳ|vô cùng|thực sự là|nói chung là)\s*/gi;
       const redundantPatterns = /\s+(để mà|cho nên|vì vậy|do đó)\s+/gi;
       const shortened = lines.map((l) => {
@@ -1449,7 +1449,7 @@ export const runWritingTool = async (
   const activeKeys = getActiveGeminiKeys();
   const rawKeyStrings = activeKeys.map((k) => k.key.trim()).filter(Boolean);
 
-  // Tier 1: Direct browser API first (Google Gemini — keeps API keys off our backend)
+  // Tier 1: Direct browser API first (Google Gemini - keeps API keys off our backend)
   if (activeKeys.length > 0) {
     if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
 
@@ -1521,7 +1521,7 @@ export const runWritingTool = async (
             status: classified,
             statusMessage:
               classified === 'quota_exceeded'
-                ? 'Hết hạn mức (Quota 429) — Đã tự động chuyển sang khóa dự phòng'
+                ? 'Hết hạn mức (Quota 429) - Đã tự động chuyển sang khóa dự phòng'
                 : classified === 'network_error'
                 ? 'Lỗi kết nối mạng khi gọi AI (không phải do sai khóa)'
                 : err?.message || 'Khóa API không hợp lệ',
@@ -1976,8 +1976,8 @@ const normalizeLiveTextBlockEntry = (entry: any): GeminiLiveTextBlock | null => 
     .replace(/[：]/g, ':')
     .replace(/[／]/g, '/')
     .replace(/[＋]/g, '+')
-    .replace(/^[✓✔☑✉➤➔→←↑↓▸▾▶★☆•·|—–]+\s+/u, '')
-    .replace(/\s+[✓✔☑✉➤➔→←↑↓▸▾▶★☆•·|—–]+$/u, '')
+    .replace(/^[✓✔☑✉➤➔→←↑↓▸▾▶★☆•·|\u2014\u2013]+\s+/u, '')
+    .replace(/\s+[✓✔☑✉➤➔→←↑↓▸▾▶★☆•·|\u2014\u2013]+$/u, '')
     .replace(/([a-zA-Z0-9._%+-])\s*@\s*([a-zA-Z0-9-]+(?:\s*\.\s*[a-zA-Z0-9-]+)+)/g, (_m: string, u: string, d: string) => `${u}@${d.replace(/\s+/g, '')}`)
     .replace(/https?\s*[:;]\s*[\/\\]\s*[\/\\]\s*/gi, (m: string) => (/^https/i.test(m) ? 'https://' : 'http://'))
     .replace(/\bwww\s*[.,]\s*([a-zA-Z0-9-]+)/gi, 'www.$1')
@@ -2094,7 +2094,7 @@ const parseGeminiLiveTextBlocksResponse = (rawText: string): GeminiLiveTextBlock
 /**
  * Fast Gemini Vision OCR returning exact line-level text + [ymin, xmin, ymax, xmax] (0..1000) bounding boxes.
  * Captures 100% of visible UI text (including colored buttons, badges, timestamps, search bars, emails & Vietnamese diacritics)
- * in a single fast Flash call (~1.2–2.2s) instead of slow client-side WASM + separate refinement.
+ * in a single fast Flash call (~1.2-2.2s) instead of slow client-side WASM + separate refinement.
  */
 export const extractLiveTextBlocksWithGeminiFailover = async (
   imageDataUrl: string,
@@ -2127,7 +2127,7 @@ export const extractLiveTextBlocksWithGeminiFailover = async (
   const base64Data = dataUrlMatch[2];
 
   const bboxPrompt =
-    'Exhaustive full-frame multilingual OCR (Vietnamese, English, code, UI). Systematically scan EVERY visual line from top-left to bottom-right—do NOT stop early and do NOT skip ANY readable text, including dimmed background windows, dark-mode text, inline code/commands, muted gray helper captions, footnotes, and small pills:\n' +
+    'Exhaustive full-frame multilingual OCR (Vietnamese, English, code, UI). Systematically scan EVERY visual line from top-left to bottom-right-do NOT stop early and do NOT skip ANY readable text, including dimmed background windows, dark-mode text, inline code/commands, muted gray helper captions, footnotes, and small pills:\n' +
     '1) Top & navigation chrome: window titles, address bars, bookmarks, segmented tabs (emit EVERY tab label individually).\n' +
     '2) Colored buttons, pills & status badges: NEVER miss white text on blue/colored pills (e.g. "Ghi chú", "Thêm Tài khoản"), green/colored status labels (e.g. "Đã lưu"), muted gray helper text, disclaimers, timestamps, or search placeholders.\n' +
     '3) Main prose, code blocks, forms, tables & floating panels: EVERY line of paragraphs, bullet points, inline code snippets (e.g. "useAnimatedPresence", "cubic-bezier(0.22, 1, 0.36, 1)", terminal commands like "git -C D:\\Buyo push origin main"), headings, field labels, input values, emails, full URLs, hotlines/phones, addresses, store codes, and rich-text formatting buttons ("B", "I", "U", "S", "H1", "H2", "H3").\n' +
@@ -2135,7 +2135,7 @@ export const extractLiveTextBlocksWithGeminiFailover = async (
     'Return ONLY a JSON array: [{"t":"exact text","b":[ymin,xmin,ymax,xmax]}]\n' +
     'STRICT ACCURACY RULES:\n' +
     '- "t": 100% verbatim characters, punctuation, and Vietnamese diacritics (sắc/huyền/hỏi/ngã/nặng, ă/â/đ/ê/ô/ơ/ư). Never truncate leading/trailing characters of URLs, paths, or code. Preserve exact digits and letters (never confuse 0/O, 1/l/I, 5/S, 8/B). Never translate, summarize, guess, or omit lines.\n' +
-    '- "b": TIGHT integer [ymin,xmin,ymax,xmax] (0..1000) enclosing ONLY the text glyphs—NEVER include adjacent icons (envelope, shield, checkmark, paper-plane, gear) or button borders/padding inside "b".\n' +
+    '- "b": TIGHT integer [ymin,xmin,ymax,xmax] (0..1000) enclosing ONLY the text glyphs-NEVER include adjacent icons (envelope, shield, checkmark, paper-plane, gear) or button borders/padding inside "b".\n' +
     '- ZERO ICON HALLUCINATIONS: NEVER emit standalone UI icons or icon buttons (paper-plane send icon, envelope/mail icon, gear/settings, trash, bell, close X, search magnifying glass, checkmark ✓ alone, checkboxes, arrows, avatars, masked password dots ••••••, pure punctuation, or unreadable tiny thumbnails). If a label has a leading icon (like "✓ Đã lưu" or "✉ Gửi mail"), output ONLY the text ("Đã lưu", "Gửi mail") with "b" tightly wrapping the letters only.\n' +
     '- Emit one entry per visual text line (keeping continuous phrases and inline code on the same visual line together), while ALWAYS splitting separate tabs, buttons, toolbar items, status badges, and table columns into separate entries. Return [] if no readable text.';
 

@@ -451,7 +451,7 @@ export const UnifiedWorkspacePage: React.FC = () => {
     } else {
       lines = filteredAccounts
         .filter((a) => selectedIds.has(a.id))
-        .map((a) => `• ${a.software} — TK: ${a.username}${a.link ? ` (${a.link})` : ''}`);
+        .map((a) => `• ${a.software} - TK: ${a.username}${a.link ? ` (${a.link})` : ''}`);
     }
     if (lines.length === 0) return;
     try {

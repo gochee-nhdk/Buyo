@@ -156,7 +156,7 @@ export const AccountTableRow = React.memo<AccountTableRowProps>(({
         </button>
       </td>
 
-      {/* Password (Apple 1-Click Copy Chip — tight pill hugging content + aligned eye column) */}
+      {/* Password (Apple 1-Click Copy Chip - tight pill hugging content + aligned eye column) */}
       <td className="px-3.5 py-3 min-w-[170px] max-w-[220px]">
         <div className="flex items-center justify-between gap-2 w-full max-w-[204px]">
           <div className="min-w-0 flex-1 flex items-center">
@@ -242,14 +242,14 @@ export const AccountTableRow = React.memo<AccountTableRowProps>(({
             </button>
           </div>
         ) : (
-          <span className="text-xs text-[#a1a1a6] opacity-50">—</span>
+          <span className="text-xs text-[#a1a1a6] opacity-50">-</span>
         )}
       </td>
 
       {/* Note */}
       <td className="px-3.5 py-3 text-slate-500 dark:text-slate-400 min-w-[120px] max-w-[240px] select-text">
         <span className="truncate block select-text" title={item.note || ''}>
-          {item.note || <span className="opacity-40 text-xs select-none">—</span>}
+          {item.note || <span className="opacity-40 text-xs select-none">-</span>}
         </span>
       </td>
 

@@ -18,7 +18,7 @@ const Y_ROW_TOLERANCE = 4.5;
 
 /**
  * Returns today's calendar date in Vietnam timezone (YYYY-MM-DD).
- * Never uses UTC ISO slicing so 00:00–06:59 GMT+7 never shifts backward by 1 day.
+ * Never uses UTC ISO slicing so 00:00-06:59 GMT+7 never shifts backward by 1 day.
  */
 export function getVietnamTodayISO(now: Date = new Date()): string {
   try {
@@ -79,7 +79,7 @@ export function diffDaysISO(fromISO: string, toISO: string): number | null {
 }
 
 export function formatISODateVi(isoDate: string | undefined | null): string {
-  if (!isoDate) return '—';
+  if (!isoDate) return '-';
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate.trim());
   if (!m) return isoDate;
   return `${m[3]}/${m[2]}/${m[1]}`;
@@ -358,7 +358,7 @@ export function reconcilePurchaseOrder(
   }
 
   if (record.items.length > 0 && record.grandTotal <= 0) {
-    notes.push('Tổng tiền hàng bằng 0 ₫ — cần kiểm tra lại chứng từ gốc (hàng khuyến mãi hoặc quét sót số tiền)');
+    notes.push('Tổng tiền hàng bằng 0 ₫ - cần kiểm tra lại chứng từ gốc (hàng khuyến mãi hoặc quét sót số tiền)');
     penalty += 0.35;
   }
 

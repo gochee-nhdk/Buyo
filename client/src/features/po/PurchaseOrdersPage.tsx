@@ -405,7 +405,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
         </div>
       </div>
 
-      {/* Ultra-Fast Bulk PO Dropzone — Apple HIG Solid-Surface Card */}
+      {/* Ultra-Fast Bulk PO Dropzone - Apple HIG Solid-Surface Card */}
       <div
         onDragOver={(e) => {
           e.preventDefault();
@@ -487,7 +487,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
           </span>
         </div>
 
-        {/* Live Streaming Upload Progress Strip — Apple HIG borderless soft-tinted chips */}
+        {/* Live Streaming Upload Progress Strip - Apple HIG borderless soft-tinted chips */}
         {uploadQueue.length > 0 && (
           <div
             onClick={(e) => e.stopPropagation()}
@@ -677,7 +677,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
         </div>
       </div>
 
-      {/* Main PO Table / Empty State — aligned 1:1 with Buyo WorkspaceTables Apple HIG surface */}
+      {/* Main PO Table / Empty State - aligned 1:1 with Buyo WorkspaceTables Apple HIG surface */}
       <div className="rounded-[22px] border border-white/70 dark:border-white/10 bg-white dark:bg-[#141418]/95 overflow-hidden shadow-[0_8px_28px_rgba(0,0,0,0.04)] dark:shadow-[0_8px_28px_rgba(0,0,0,0.4)]">
         {loading && !initialized ? (
           <div className="p-10 text-center text-[13.5px] text-[#6e6e73] dark:text-[#a1a1a6]">
@@ -783,7 +783,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
                                 stopPropagation
                               />
                             ) : (
-                              <span className="text-[11.5px] text-[#6e6e73] dark:text-[#a1a1a6]">—</span>
+                              <span className="text-[11.5px] text-[#6e6e73] dark:text-[#a1a1a6]">-</span>
                             )}
                           </div>
                         </td>
@@ -806,7 +806,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
                         </td>
                         <td className="py-3 px-3.5 align-middle max-w-[250px]">
                           <div className="text-[#1d1d1f] dark:text-[#f5f5f7] truncate font-medium">
-                            {po.items[0]?.itemName || '—'}
+                            {po.items[0]?.itemName || '-'}
                           </div>
                           <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11.5px] text-[#6e6e73] dark:text-[#a1a1a6] tabular-nums">
                             {firstItemCode && (

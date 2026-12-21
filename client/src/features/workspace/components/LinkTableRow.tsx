@@ -181,14 +181,14 @@ export const LinkTableRow = React.memo<LinkTableRowProps>(({
             {item.category}
           </span>
         ) : (
-          <span className="text-xs text-[#a1a1a6] opacity-50">—</span>
+          <span className="text-xs text-[#a1a1a6] opacity-50">-</span>
         )}
       </td>
 
       {/* Note */}
       <td className="px-3.5 py-3 text-[#6e6e73] dark:text-[#98989d] min-w-[130px] max-w-[260px] select-text">
         <span className="truncate block select-text" title={item.note || ''}>
-          {item.note || <span className="opacity-40 text-xs select-none">—</span>}
+          {item.note || <span className="opacity-40 text-xs select-none">-</span>}
         </span>
       </td>
 

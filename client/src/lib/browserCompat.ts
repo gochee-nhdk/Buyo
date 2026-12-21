@@ -1,6 +1,6 @@
 /**
  * Lightweight runtime compatibility guards & polyfills for older devices and OS versions
- * (iOS 14–15 Safari, older Android 9/10 WebViews, older Windows/macOS browsers, non-HTTPS LAN contexts).
+ * (iOS 14-15 Safari, older Android 9/10 WebViews, older Windows/macOS browsers, non-HTTPS LAN contexts).
  * Runs synchronously before React mounts so no component or service crashes on missing modern APIs.
  */
 

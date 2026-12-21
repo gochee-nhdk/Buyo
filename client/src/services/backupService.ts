@@ -1,6 +1,6 @@
 import { recordBackupTimestamp } from './backupHealth';
 /**
- * Buyo — Full Backup & Restore Service
+ * Buyo - Full Backup & Restore Service
  * Format: .buyobackup (and backward-compatible legacy .fmbackup; JSON with SHA-256 checksum)
  *
  * Covers ALL data: Links, Accounts, Stores, Notes (images + HTML),
@@ -449,7 +449,7 @@ function constantTimeEqual(a: string, b: string): boolean {
 }
 
 // ──────────────────────────────────────────────
-// SHA-256 CHECKSUM (Web Crypto API — built-in)
+// SHA-256 CHECKSUM (Web Crypto API - built-in)
 // ──────────────────────────────────────────────
 async function sha256Hex(text: string): Promise<string> {
   const encoder = new TextEncoder();
@@ -664,7 +664,7 @@ async function exportFullBackup(options: BackupExportOptions = {}): Promise<void
       if (att.blob) {
         dataBase64 = await blobToBase64(att.blob);
       } else if (att.dataUrl) {
-        // Already a data URL — strip prefix
+        // Already a data URL - strip prefix
         const parts = att.dataUrl.split(',');
         dataBase64 = parts[1] ?? '';
       }
@@ -690,7 +690,7 @@ async function exportFullBackup(options: BackupExportOptions = {}): Promise<void
         createdAt: att.createdAt,
       });
     } catch (_) {
-      // Skip unreadable attachments — don't fail the whole export
+      // Skip unreadable attachments - don't fail the whole export
     }
   }
 
@@ -853,7 +853,7 @@ async function validateBackupFile(file: File): Promise<BackupValidationResult> {
   if (!constantTimeEqual(computedChecksum.toLowerCase(), h.checksum.toLowerCase())) {
     return {
       valid: false,
-      error: 'Checksum không khớp — file có thể đã bị chỉnh sửa hoặc hỏng. Import bị từ chối để bảo vệ dữ liệu.',
+      error: 'Checksum không khớp - file có thể đã bị chỉnh sửa hoặc hỏng. Import bị từ chối để bảo vệ dữ liệu.',
     };
   }
 
@@ -1447,7 +1447,7 @@ async function importFullBackup(
     }
   } catch (writeErr: any) {
     // Automatic rollback on write error or QuotaExceededError so existing workspace data remains intact
-    progress('Phát hiện lỗi ghi dữ liệu — đang hoàn tác về trạng thái trước khi nhập...');
+    progress('Phát hiện lỗi ghi dữ liệu - đang hoàn tác về trạng thái trước khi nhập...');
     try {
       await restoreWorkspaceSnapshot(rollbackSnapshot);
     } catch (rollbackErr: any) {
@@ -1634,7 +1634,7 @@ async function restoreFromAutoSnapshot(
       todos: 0,
       attachments: 0,
       skipped: 0,
-      errors: ['Checksum của bản chụp tự động không khớp — khôi phục bị hủy để bảo vệ dữ liệu.'],
+      errors: ['Checksum của bản chụp tự động không khớp - khôi phục bị hủy để bảo vệ dữ liệu.'],
     };
   }
 

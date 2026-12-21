@@ -3,7 +3,7 @@ import { sanitizeUrl } from '@/lib/utils';
 
 /**
  * Formats a store record into a single crisp line ready to paste into Zalo or Email:
- * "[FM01] — 99 Hoàng Hoa Thám, ... — https://maps.google.com/..."
+ * "[FM01] - 99 Hoàng Hoa Thám, ... - https://maps.google.com/..."
  */
 export function formatStoreSummary(item: Pick<StoreItem, 'storeCode' | 'address' | 'googleMaps'>): string {
   const parts: string[] = [];
@@ -15,5 +15,5 @@ export function formatStoreSummary(item: Pick<StoreItem, 'storeCode' | 'address'
   if (address) parts.push(address);
   if (maps) parts.push(maps);
 
-  return parts.join(' — ');
+  return parts.join(' - ');
 }

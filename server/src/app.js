@@ -117,12 +117,12 @@ async function handleApiRequest(req, res, forcedPath) {
   }
 
   try {
-    // 1. AI Proxy Routes (Stateless — no user account required)
+    // 1. AI Proxy Routes (Stateless - no user account required)
     if (pathname.startsWith('/ai/')) {
       return await handleAiRoute(req, res, pathname);
     }
 
-    // 3. Notifications / SMTP Relay Routes (Stateless — no user account required)
+    // 3. Notifications / SMTP Relay Routes (Stateless - no user account required)
     if (pathname.startsWith('/notifications/')) {
       return await handleNotificationsRoute(req, res, pathname);
     }

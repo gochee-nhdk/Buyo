@@ -494,12 +494,12 @@ class POService {
 
     const summaryRows = orders.map((po, idx) => ({
       STT: idx + 1,
-      'Số chứng từ (PO)': shieldFormula(po.poNumber || '—'),
-      'Mã NCC': shieldFormula(po.vendorCode || '—'),
-      'Tên NCC': shieldFormula(po.vendorName || '—'),
+      'Số chứng từ (PO)': shieldFormula(po.poNumber || '-'),
+      'Mã NCC': shieldFormula(po.vendorCode || '-'),
+      'Tên NCC': shieldFormula(po.vendorName || '-'),
       'Ngày chứng từ': formatISODateVi(po.documentDate),
       'Ngày giao hàng': formatISODateVi(po.deliveryDate),
-      'Chi nhánh / Kho': shieldFormula(po.branchCode || po.branchAddress || '—'),
+      'Chi nhánh / Kho': shieldFormula(po.branchCode || po.branchAddress || '-'),
       'Số dòng SKU': po.items.length,
       'Tổng tiền hàng (VND)': Math.round(po.grandTotal || 0),
       'Trạng thái': statusLabel(po),
@@ -529,9 +529,9 @@ class POService {
       if (po.items.length === 0) {
         detailRows.push({
           STT: detailIdx++,
-          'Số PO': shieldFormula(po.poNumber || '—'),
-          'Mã NCC': shieldFormula(po.vendorCode || '—'),
-          'Tên NCC': shieldFormula(po.vendorName || '—'),
+          'Số PO': shieldFormula(po.poNumber || '-'),
+          'Mã NCC': shieldFormula(po.vendorCode || '-'),
+          'Tên NCC': shieldFormula(po.vendorName || '-'),
           'Ngày giao hàng': formatISODateVi(po.deliveryDate),
           'Mã hàng': '',
           'Barcode/PLU': '',
@@ -547,9 +547,9 @@ class POService {
         for (const it of po.items) {
           detailRows.push({
             STT: detailIdx++,
-            'Số PO': shieldFormula(po.poNumber || '—'),
-            'Mã NCC': shieldFormula(po.vendorCode || '—'),
-            'Tên NCC': shieldFormula(po.vendorName || '—'),
+            'Số PO': shieldFormula(po.poNumber || '-'),
+            'Mã NCC': shieldFormula(po.vendorCode || '-'),
+            'Tên NCC': shieldFormula(po.vendorName || '-'),
             'Ngày giao hàng': formatISODateVi(po.deliveryDate),
             'Mã hàng': shieldFormula(it.internalCode || ''),
             'Barcode/PLU': shieldFormula(it.barcode || ''),
@@ -635,7 +635,7 @@ class POService {
         },
       ],
       {
-        title: 'Buyo — Báo cáo Quản lý PO',
+        title: 'Buyo - Báo cáo Quản lý PO',
         ...(options.logoPng !== undefined ? { logoPng: options.logoPng } : {}),
         ...(options.companyProfile !== undefined ? { companyProfile: options.companyProfile } : {}),
       }

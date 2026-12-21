@@ -221,7 +221,7 @@ export const AppShell: React.FC = () => {
             <div className="flex items-center gap-3 text-[13px]">
               <span className="leading-snug">
                 {level === 'critical'
-                  ? `Bộ nhớ trình duyệt gần đầy (${pct}% · ${usedLabel}/${quotaLabel}). Đã tự dọn bản chụp cũ — hãy xuất .buyobackup ngay.`
+                  ? `Bộ nhớ trình duyệt gần đầy (${pct}% · ${usedLabel}/${quotaLabel}). Đã tự dọn bản chụp cũ - hãy xuất .buyobackup ngay.`
                   : `Bộ nhớ trình duyệt đã dùng ${pct}% (${usedLabel}/${quotaLabel}). Nên sao lưu .buyobackup hoặc dọn bớt tệp đính kèm cũ.`}
               </span>
               <button
@@ -275,7 +275,7 @@ export const AppShell: React.FC = () => {
     return () => el.removeEventListener('scroll', handleScroll);
   }, []);
 
-  // Security: Activity monitor for auto-lock — only active when lock & timer are enabled
+  // Security: Activity monitor for auto-lock - only active when lock & timer are enabled
   useEffect(() => {
     if (!isLockEnabled || isLocked || autoLockMinutes <= 0) return;
 
@@ -694,7 +694,7 @@ export const AppShell: React.FC = () => {
               </button>
             )}
 
-            {/* Quick Note Button — Hiển thị đồng nhất trên cả Desktop và Mobile */}
+            {/* Quick Note Button - Hiển thị đồng nhất trên cả Desktop và Mobile */}
             <button
               onClick={() => toggleNote()}
               className="liquid-lens-circle w-10 h-10 group relative"
@@ -709,15 +709,15 @@ export const AppShell: React.FC = () => {
               )}
             </button>
 
-            {/* Theme Toggle — 3D Liquid Lens Circle Button with Expanding Circular Iris Transition */}
+            {/* Theme Toggle - 3D Liquid Lens Circle Button with Expanding Circular Iris Transition */}
             <button
               data-theme-toggle="true"
               onClick={(e) => toggleThemeWithIris(undefined, e)}
               className="liquid-lens-circle w-10 h-10 group cursor-pointer"
               title={
                 resolveTheme(theme) === 'dark'
-                  ? 'Chế độ Tối — Nhấp để đổi sang Sáng'
-                  : 'Chế độ Sáng — Nhấp để đổi sang Tối'
+                  ? 'Chế độ Tối - Nhấp để đổi sang Sáng'
+                  : 'Chế độ Sáng - Nhấp để đổi sang Tối'
               }
               aria-label="Chuyển chế độ giao diện Sáng / Tối"
               aria-pressed={resolveTheme(theme) === 'dark'}
@@ -731,7 +731,7 @@ export const AppShell: React.FC = () => {
           </div>
         </header>
 
-        {/* Page Content Viewport — Keep-Alive primary routes for 0ms lag-free switching */}
+        {/* Page Content Viewport - Keep-Alive primary routes for 0ms lag-free switching */}
         <main id="main-content" tabIndex={-1} ref={mainRef} className="flex-1 p-4 sm:p-5 lg:p-6 pl-[max(1rem,env(safe-area-inset-left,0px))] pr-[max(1rem,env(safe-area-inset-right,0px))] pb-24 sm:pb-24 lg:pb-24 overflow-y-auto overflow-x-hidden overscroll-y-contain [-webkit-overflow-scrolling:touch] focus:outline-none">
           {hasVisitedWorkspace && (
             <div

@@ -1,9 +1,9 @@
 import { motionTokens } from './motion';
 
 /**
- * Buyo — Unified Apple HIG Solid-Surface Design & Motion Tokens (Single Source of Truth)
+ * Buyo - Unified Apple HIG Solid-Surface Design & Motion Tokens (Single Source of Truth)
  * -----------------------------------------------------------------------------------------------
- * Latest Apple HIG — Solid Surface Elevation Edition (Zero Liquid Glass, Zero backdrop-filter).
+ * Latest Apple HIG - Solid Surface Elevation Edition (Zero Liquid Glass, Zero backdrop-filter).
  * Mirrors CSS custom properties in `src/index.css` and Tailwind theme extensions
  * in `tailwind.config.ts`. Always reference these tokens instead of scattering
  * raw hex values, arbitrary radii, magic z-index numbers, or ad-hoc durations.

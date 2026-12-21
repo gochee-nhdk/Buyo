@@ -411,7 +411,7 @@ function buildReminderEmailHtml({
       : safeNoteTitle || safeSubject;
 
   const preheaderText = isTestEmail
-    ? `Kết nối Gmail SMTP (${smtpHost || 'smtp.gmail.com'}) đã xác thực thành công — Buyo.`
+    ? `Kết nối Gmail SMTP (${smtpHost || 'smtp.gmail.com'}) đã xác thực thành công - Buyo.`
     : `${taskText || noteTitle || subject || 'Nhắc việc từ Buyo'}${dueInfo ? ` · Hạn: ${dueInfo.fullDate}` : ''}`;
 
   const bodyHtml = formatAppleBodyParagraphs(content, FONT_TEXT);

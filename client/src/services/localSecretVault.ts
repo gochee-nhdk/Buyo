@@ -118,7 +118,7 @@ function fromBase64(b64: string): Uint8Array {
 }
 
 // ────────────────────────────────────────────────────────────────────────────
-// Legacy v1 decoder (READ-ONLY — strictly for one-way migration to fmv2:)
+// Legacy v1 decoder (READ-ONLY - strictly for one-way migration to fmv2:)
 // ────────────────────────────────────────────────────────────────────────────
 function getLegacyOriginSalt(): string {
   if (typeof window !== 'undefined' && window.location?.origin) {

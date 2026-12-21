@@ -108,7 +108,7 @@ export const CompanyProfileTab: React.FC = React.memo(() => {
   const handleResetDefault = () => {
     clearCompanyProfile();
     hydrateFromStorage();
-    toast.success('Đã xoá hồ sơ doanh nghiệp — file Excel sẽ dùng logo & thông tin mặc định của Buyo.');
+    toast.success('Đã xoá hồ sơ doanh nghiệp - file Excel sẽ dùng logo & thông tin mặc định của Buyo.');
   };
 
   const previewDetailLines = isDraftConfigured ? getCompanyDetailLines(draftProfile) : [];
@@ -126,7 +126,7 @@ export const CompanyProfileTab: React.FC = React.memo(() => {
           <div className="flex items-center gap-2">
             <SFBuilding2 size={18} className="text-[#0071e3] dark:text-[#2997ff]" />
             <h3 className="text-[15px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
-              Thông tin doanh nghiệp (Tùy chọn)
+              Thông tin doanh nghiệp
             </h3>
           </div>
           <div className="flex items-center gap-2 flex-wrap">

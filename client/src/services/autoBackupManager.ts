@@ -218,7 +218,7 @@ class AutoBackupManager {
       }, 10000);
     }
 
-    // 3. Periodic snapshot every 3 minutes — skip when idle/unchanged or tab is hidden to save CPU/IO
+    // 3. Periodic snapshot every 3 minutes - skip when idle/unchanged or tab is hidden to save CPU/IO
     this.intervalTimer = setInterval(() => {
       if (!this.isDirty) return;
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;

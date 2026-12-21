@@ -2630,7 +2630,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
             />
           )}
 
-          {/* Direct In-Image Rich Text Inline Editor — Per-Word/Per-Char Styling, 120fps GPU Drag & Native Vietnamese IME Safe */}
+          {/* Direct In-Image Rich Text Inline Editor - Per-Word/Per-Char Styling, 120fps GPU Drag & Native Vietnamese IME Safe */}
           {activeInlineText && displaySize && (() => {
             const inlineLeft = activeInlineText.canvasX * canvasScale - 11.5;
             const inlineTop = activeInlineText.canvasY * canvasScale - 7.5;
@@ -2690,7 +2690,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
               e.preventDefault();
             };
 
-            // Sleek Apple Liquid Glass Floating Action Pill — single move grip, delete & confirm
+            // Sleek Apple Liquid Glass Floating Action Pill - single move grip, delete & confirm
             const toolbarEl = (
               <div
                 ref={inlineToolbarRef}
@@ -2780,7 +2780,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                   style={{ width: boxScreenWidth + 23 }}
                   className="relative z-10 rounded-[10px] border-[1.5px] border-[#0A84FF] bg-transparent px-2.5 py-1.5 shadow-[0_0_0_1px_rgba(255,255,255,0.75),0_4px_16px_rgba(10,132,255,0.18)] apple-inline-text-enter"
                 >
-                  {/* Generous Invisible Perimeter Edge Drag Strips — grab ANY border edge to move smoothly */}
+                  {/* Generous Invisible Perimeter Edge Drag Strips - grab ANY border edge to move smoothly */}
                   <div
                     onPointerDown={(e) => startInlineDrag(e, 'move')}
                     title="Kéo viền để di chuyển"
@@ -2797,7 +2797,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                     className="absolute -left-[6px] top-1 bottom-1 w-[11px] cursor-grab active:cursor-grabbing z-10 touch-none"
                   />
 
-                  {/* Uncontrolled Rich contentEditable Editor — Per-Word/Per-Character Styling + 0 React re-renders per keystroke + 100% Vietnamese UniKey/EVKey/Telex/VNI safe */}
+                  {/* Uncontrolled Rich contentEditable Editor - Per-Word/Per-Character Styling + 0 React re-renders per keystroke + 100% Vietnamese UniKey/EVKey/Telex/VNI safe */}
                   <div
                     key={activeInlineTextIdKey || 'new'}
                     ref={inlineTextareaRef}
@@ -2976,7 +2976,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
       >
         <div className="flex items-center justify-center gap-2 sm:gap-2.5 flex-wrap max-w-[calc(100vw-24px)]">
         <div className="flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-full bg-[#1c1c1e] dark:bg-white/[0.08] border border-white/15 shadow-[0_20px_60px_rgba(0,0,0,0.65),inset_0_1px_0.5px_rgba(255,255,255,0.28)] text-white flex-nowrap overflow-x-auto scrollbar-none max-w-full justify-start sm:flex-wrap sm:overflow-visible sm:justify-center touch-pan-x">
-          {/* Primary Markup Tools — Uniform h-8 w-8 Circular Controls */}
+          {/* Primary Markup Tools - Uniform h-8 w-8 Circular Controls */}
           <div className="flex items-center gap-0.5">
             {/* Tool 1: Con trỏ chọn & di chuyển (Select) */}
             <button
@@ -3066,7 +3066,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                     ? "bg-[#007AFF] text-white shadow-[0_2px_10px_rgba(0,122,255,0.5),inset_0_1px_0.5px_rgba(255,255,255,0.35)]"
                     : "text-white/75 hover:text-white hover:bg-white/12"
                 )}
-                title="Kẻ khung hình học (Phím U — Vuông, Bo góc, Tròn, Elip, Tam giác, Ngôi sao)"
+                title="Kẻ khung hình học (Phím U - Vuông, Bo góc, Tròn, Elip, Tam giác, Ngôi sao)"
               >
                 {selectedShapeVariant === 'circle' || selectedShapeVariant === 'ellipse' ? (
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
@@ -3339,7 +3339,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
             </span>
           ) : showColorAndProps ? (
             <>
-              {/* Advanced Compact Color Trigger — Uniform h-8 w-8 Circle */}
+              {/* Advanced Compact Color Trigger - Uniform h-8 w-8 Circle */}
               <div className="relative" ref={colorPickerRef}>
                 <button
                   type="button"
@@ -3571,7 +3571,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                   </span>
                 </div>
               ) : (
-                /* Unified Apple Liquid Glass Typography Controls — Uniform h-8 Pill & Circle Geometry */
+                /* Unified Apple Liquid Glass Typography Controls - Uniform h-8 Pill & Circle Geometry */
                 <div className="flex items-center gap-1.5 font-sans">
                   {/* Font Family Pill Trigger */}
                   <div className="relative" ref={fontDropdownRef}>
@@ -3818,7 +3818,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                       <SFSparkles size={14} />
                     </button>
 
-                    {/* Text Effects Menu — Apple HIG Dark Studio Inspector with Smooth Spring Accordions & Custom Spectrum Picker */}
+                    {/* Text Effects Menu - Apple HIG Dark Studio Inspector with Smooth Spring Accordions & Custom Spectrum Picker */}
                     {textEffectsPresence.shouldRender && (() => {
                       const hasAnyEffect = Boolean(
                         textEffects.shadowEnabled || textEffects.strokeEnabled || textEffects.blurEnabled
@@ -4263,7 +4263,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                           </span>
                         </div>
 
-                        {/* Smooth Apple Scrub Slider (8px – 240px, unlimited via direct input or +) */}
+                        {/* Smooth Apple Scrub Slider (8px - 240px, unlimited via direct input or +) */}
                         <div className="flex items-center gap-2.5 px-2.5 py-2 rounded-[12px] bg-white/[0.05] border border-white/[0.07] mb-3">
                           <span className="text-[10px] font-medium text-white/48 tabular-nums">8</span>
                           <input
@@ -4334,7 +4334,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
           ) : null}
         </div>
 
-        {/* Balanced Apple Liquid Glass Zoom Capsule — aligned with bottom markup dock */}
+        {/* Balanced Apple Liquid Glass Zoom Capsule - aligned with bottom markup dock */}
         {activeTool !== 'crop' && imgLoaded && (
           <div
             onMouseDown={(e) => e.stopPropagation()}

@@ -37,7 +37,7 @@ const PROBE_TIMEOUT_MS = 10_000;
 const MAX_CONCURRENT_PROBES = 1; // Sequential probing prevents self-inflicted Vertex/AI Studio burst 429s
 const PROBE_STAGGER_MS = 300; // Polite gap between keys when scanning a pool
 const QUOTA_RETRY_DELAY_MS = 750; // Single short backoff retry on transient burst 429
-const AUTO_SCAN_STALE_MS = 10 * 60 * 1000; // 10 min stale window — avoids burning RPM quota on tab switches
+const AUTO_SCAN_STALE_MS = 10 * 60 * 1000; // 10 min stale window - avoids burning RPM quota on tab switches
 const QUOTA_COOLDOWN_MS = 2 * 60 * 1000; // 2 min cooldown before auto-reprobing a 429 key
 
 const inFlightProbes = new Map<string, Promise<KeyProbeResult>>();
@@ -198,7 +198,7 @@ async function probeGeminiDirect(cleanKey: string, preferredModel?: string): Pro
 
         if (res.status === 429) {
           sawQuota = true;
-          lastErrMsg = 'Khóa đã hết hạn mức (Quota 429) — Hệ thống tự chuyển sang khóa dự phòng.';
+          lastErrMsg = 'Khóa đã hết hạn mức (Quota 429) - Hệ thống tự chuyển sang khóa dự phòng.';
           // If the key's known working model hit 429 on Vertex Express, don't hammer 3 more models immediately
           if (isVertexKey && rememberedModel && model === rememberedModel) {
             break;
@@ -237,7 +237,7 @@ async function probeGeminiDirect(cleanKey: string, preferredModel?: string): Pro
           break;
         }
 
-        // 404 NOT_FOUND means this specific model is unavailable on this endpoint — try next model, never mark key invalid
+        // 404 NOT_FOUND means this specific model is unavailable on this endpoint - try next model, never mark key invalid
         if (res.status === 404 || errStatus === 'NOT_FOUND') {
           continue;
         }
@@ -275,8 +275,8 @@ async function probeGeminiDirect(cleanKey: string, preferredModel?: string): Pro
     provider: 'gemini',
     latencyMs,
     message: sawNetwork
-      ? `Lỗi kết nối mạng (${lastErrMsg}) — Không phải do sai khóa.`
-      : `Chưa phản hồi mô hình khả dụng (${lastErrMsg || 'tạm gián đoạn'}) — Không phải do sai khóa.`,
+      ? `Lỗi kết nối mạng (${lastErrMsg}) - Không phải do sai khóa.`
+      : `Chưa phản hồi mô hình khả dụng (${lastErrMsg || 'tạm gián đoạn'}) - Không phải do sai khóa.`,
   };
 }
 
@@ -408,7 +408,7 @@ export async function probeKeyRealtime(
   const promise = (async (): Promise<KeyProbeResult> => {
     // Gemini / Vertex Express (AQ.)
     const direct = await probeGeminiDirect(cleanKey, preferredModel);
-    // Only fall back to backend proxy on genuine network/CORS/5xx failures — never on 429 quota or authoritative invalid
+    // Only fall back to backend proxy on genuine network/CORS/5xx failures - never on 429 quota or authoritative invalid
     if (direct.status === 'network_error') {
       const proxy = await probeViaBackend(cleanKey, 'gemini', preferredModel);
       if (proxy.status !== 'network_error') return proxy;
@@ -498,8 +498,8 @@ export function getFeatureCapabilities(pool: GeminiKeyItem[]): FeatureCapability
           ready: false,
           label: quotaOnlyAny ? 'Đang hết quota' : 'Chế độ Offline',
           detail: quotaOnlyAny
-            ? 'Tất cả khóa đã chạm 429 — tự động dùng xử lý nội bộ'
-            : 'Chưa có khóa hoạt động — đang dùng bộ xử lý offline dự phòng',
+            ? 'Tất cả khóa đã chạm 429 - tự động dùng xử lý nội bộ'
+            : 'Chưa có khóa hoạt động - đang dùng bộ xử lý offline dự phòng',
         },
     imageOcr: readyGemini.length > 0
       ? {

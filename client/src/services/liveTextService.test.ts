@@ -124,7 +124,7 @@ console.log('ALL LIVE TEXT SERVICE TESTS PASSED!');
 // Test Smart Chips extraction (URLs, Store codes, VN Phone numbers)
 {
   const chips = extractSmartChipsFromText(
-    'Cửa hàng FM01 & FF02 — Liên hệ 0909 123 456 — https://fm-workspace.vercel.app/test'
+    'Cửa hàng FM01 & FF02 - Liên hệ 0909 123 456 - https://fm-workspace.vercel.app/test'
   );
   assert.ok(chips.some((c) => c.type === 'url' && c.value.includes('fm-workspace.vercel.app')));
   assert.ok(chips.some((c) => c.type === 'store' && c.value === 'FM01'));

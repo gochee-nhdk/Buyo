@@ -1,4 +1,4 @@
-# Security Policy — Buyo (2026 Standard)
+# Security Policy - Buyo (2026 Standard)
 
 **Buyo** (*Gọn việc trọn nhịp*) operates on a **100% Local-First, Stateless Proxy** architecture: all user data stays in the browser (`IndexedDB` + Web Crypto API), while the Node.js backend (`client/api/` on Vercel, `server/` on Render) acts strictly as a stateless AI/SMTP proxy with zero server-side user database.
 
@@ -14,29 +14,29 @@
 
 ## Security Controls Implemented (OWASP Top 10:2025 & ASVS 5.0.0)
 
-1. **A01:2025 — Broken Access Control & SSRF Protection**
+1. **A01:2025 - Broken Access Control & SSRF Protection**
    - Strict allowlisted `Origin` enforcement on all hosted `POST` endpoints (`client/api/_lib/http.js`, `server/src/lib/http.js`), anchored to `https://buyo-studio.vercel.app`.
    - Full SSRF defense on SMTP relay (`assertSafeSmtpHost`): blocks private/reserved IPv4 & IPv6, octal/hex/decimal/shorthand IP notations, NAT64/6to4/link-local/cloud metadata endpoints, DNS-rebinding via resolved IP pinning, and restricts ports to `{25, 465, 587, 2525}`.
-2. **A02:2025 — Security Misconfiguration**
+2. **A02:2025 - Security Misconfiguration**
    - Hardened HTTP headers on both Vercel (`vercel.json`) and API responses: `Strict-Transport-Security: max-age=63072000; includeSubDomains; preload`, strict `Content-Security-Policy`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Resource-Policy: same-origin`, `X-Permitted-Cross-Domain-Policies: none`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy`, and `Cache-Control: no-store` on APIs.
    - Production stack traces and internal error details are suppressed (`isHostedEnvironment()`).
-3. **A03:2025 — Software Supply Chain Failures**
+3. **A03:2025 - Software Supply Chain Failures**
    - Locked dependencies (`package-lock.json`), CI secret scanning (`gitleaks`), SCA (`npm audit --audit-level=high`), SAST (`github/codeql-action@v3`), CycloneDX SBOM generation (`sbom-server.cdx.json`, `sbom-client.cdx.json`), and SHA-256 release checksums (`checksums.sha256`).
-4. **A04:2025 — Cryptographic Failures**
+4. **A04:2025 - Cryptographic Failures**
    - Outbound SMTP enforces `minVersion: 'TLSv1.2'` and `rejectUnauthorized: true`.
    - Local secret vault (`localSecretVault.ts`), PIN/passphrase screen lock (`security-store.ts`), and encrypted `.buyobackup` exports (`cryptoService.ts`, including optional account passwords, Gemini API keys, and Gmail SMTP configuration) use **AES-GCM-256** + **PBKDF2-HMAC-SHA256 (600,000 iterations)** via Web Crypto API (`SubtleCrypto`).
    - Sensitive data (passwords, API keys, SMTP credentials) can **never** be exported unencrypted into `.buyobackup`; automatic folder snapshots always strip raw secrets.
    - Static gate (`scripts/doctor.mjs`) blocks `?key=` URL leaks and hardcoded API key patterns.
-5. **A05:2025 — Injection**
-   - DOMPurify HTML sanitization (`sanitizeNoteHTML`), strict URL protocol allowlist (`sanitizeUrl`), AST-based math evaluator (`safeEvaluateMath` — zero `eval()` / `new Function()`), prototype-pollution stripping (`__proto__`, `constructor`, `prototype`), JSON nesting/node caps (`MAX_JSON_DEPTH=12`, `MAX_JSON_NODES=10000`), Zod schema validation, and CRLF header-injection blocking.
-6. **A06:2025 & A07:2025 — Rate Limiting & Brute-Force Protection**
+5. **A05:2025 - Injection**
+   - DOMPurify HTML sanitization (`sanitizeNoteHTML`), strict URL protocol allowlist (`sanitizeUrl`), AST-based math evaluator (`safeEvaluateMath` - zero `eval()` / `new Function()`), prototype-pollution stripping (`__proto__`, `constructor`, `prototype`), JSON nesting/node caps (`MAX_JSON_DEPTH=12`, `MAX_JSON_NODES=10000`), Zod schema validation, and CRLF header-injection blocking.
+6. **A06:2025 & A07:2025 - Rate Limiting & Brute-Force Protection**
    - Per-IP sliding rate limits on AI and SMTP endpoints with proxy-safe IP resolution (`getClientIp`).
    - Local PIN lock enforces timing-safe comparison and exponential lockout (15s → 30s → 1m → 5m → 15m) with recovery key and full local wipe (`wipeAndResetAllLocalData`).
-7. **A08:2025 — Software & Data Integrity**
+7. **A08:2025 - Software & Data Integrity**
    - Deterministic SHA-256 checksums on `.buyobackup` archives and GitHub release artifacts, with backward-compatible verification for legacy `.fmbackup` files.
-8. **A09:2025 — Security Logging & Monitoring**
+8. **A09:2025 - Security Logging & Monitoring**
    - Structured JSON security audit logs (`logSecurityEvent`) with automatic secret redaction (`redactLogSecrets`) for `auth.origin_denied`, `ratelimit.exceeded`, `ssrf.smtp_blocked`, and `server.unhandled_error`, without logging PII, passwords, or API keys.
-9. **A10:2025 — Mishandling of Exceptional Conditions**
+9. **A10:2025 - Mishandling of Exceptional Conditions**
    - Fail-closed origin, SSRF, and decryption checks with generic user-facing error messages in production.
 
 ## Data Privacy & Vietnam Compliance (Law 91/2025/QH15 & Law 60/2024/QH15)

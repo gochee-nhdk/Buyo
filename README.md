@@ -7,7 +7,7 @@
 ### **Gọn việc trọn nhịp**
 
 **Không gian làm việc & Quản lý PO nội bộ doanh nghiệp 100% Local-First (Enterprise Work OS)**  
-*Tập trung toàn bộ Quản lý Đơn mua hàng (PO), Tài khoản phần mềm, Liên kết, Danh bạ cửa hàng/chi nhánh, Ghi chú, To-do, Hồ sơ doanh nghiệp, AI Writing Tools & Live Text OCR ngay trên trình duyệt — phản hồi tức thì, bảo mật tuyệt đối, sẵn sàng cho mọi doanh nghiệp.*
+*Tập trung toàn bộ Quản lý Đơn mua hàng (PO), Tài khoản phần mềm, Liên kết, Danh bạ cửa hàng/chi nhánh, Ghi chú, To-do, Hồ sơ doanh nghiệp, AI Writing Tools & Live Text OCR ngay trên trình duyệt - phản hồi tức thì, bảo mật tuyệt đối, sẵn sàng cho mọi doanh nghiệp.*
 
 **[Truy cập ứng dụng trực tuyến: https://buyo-studio.vercel.app/](https://buyo-studio.vercel.app/)**
 
@@ -27,7 +27,7 @@
 
 ## ✨ Giới thiệu dự án
 
-**Buyo** là nền tảng không gian làm việc & theo dõi đơn mua hàng (PO) nội bộ dành cho **mọi doanh nghiệp và đội nhóm vận hành** theo triết lý **100% Local-First** — không cần tạo tài khoản đám mây, không lưu dữ liệu vận hành lên máy chủ trung tâm. Mọi dữ liệu hằng ngày (đơn mua hàng PO, tài khoản phần mềm, liên kết nội bộ, danh bạ cửa hàng/chi nhánh, hồ sơ doanh nghiệp, ghi chú đa phương tiện và việc cần làm) đều lưu trực tiếp trên thiết bị với **độ trễ dưới 50ms**, hoạt động mượt mà trên **Windows, macOS, Android và iOS**.
+**Buyo** là nền tảng không gian làm việc & theo dõi đơn mua hàng (PO) nội bộ dành cho **mọi doanh nghiệp và đội nhóm vận hành** theo triết lý **100% Local-First** - không cần tạo tài khoản đám mây, không lưu dữ liệu vận hành lên máy chủ trung tâm. Mọi dữ liệu hằng ngày (đơn mua hàng PO, tài khoản phần mềm, liên kết nội bộ, danh bạ cửa hàng/chi nhánh, hồ sơ doanh nghiệp, ghi chú đa phương tiện và việc cần làm) đều lưu trực tiếp trên thiết bị với **độ trễ dưới 50ms**, hoạt động mượt mà trên **Windows, macOS, Android và iOS**.
 
 | Trụ cột thiết kế | Giá trị thực tế cho doanh nghiệp |
 |---|---|
@@ -36,7 +36,7 @@
 | **🏢 Hồ sơ doanh nghiệp tùy chọn (White-Label Excel)** | Thiết lập tùy chọn Logo, Tên công ty, MST, Địa chỉ thuế, Người đại diện, SĐT để tự động gắn thương hiệu doanh nghiệp lên mọi file Excel xuất ra. |
 | **🎨 Thẩm mỹ Apple HIG & ProMotion 120 FPS** | Bề mặt đặc chuẩn Apple HIG, tiêu đề bảng in đậm rõ nét, chuyển động lò xo mượt mà, hỗ trợ Sáng / Tối / Theo giờ / Hệ thống. |
 | **🛡️ An toàn dữ liệu & Sao lưu 3-2-1** | Khóa màn hình PIN 6 số, tự xóa clipboard sau 45 giây, sao lưu toàn diện `.buyobackup` v1.2 mã hóa **AES-GCM-256** & đồng bộ thư mục cục bộ. |
-| **🤖 AI Thông minh theo cơ chế BYOK** | Kết nối trực tiếp khóa Google Gemini API của doanh nghiệp/cá nhân — hỗ trợ **failover nhiều key**, 9 công cụ biên tập & **Live Text OCR v8**. |
+| **🤖 AI Thông minh theo cơ chế BYOK** | Kết nối trực tiếp khóa Google Gemini API của doanh nghiệp/cá nhân - hỗ trợ **failover nhiều key**, 9 công cụ biên tập & **Live Text OCR v8**. |
 
 ---
 
@@ -53,7 +53,7 @@
 ### 2. Quản lý Đơn mua hàng (PO) & Tự động nhắc giao hàng
 - **Quét hàng loạt siêu tốc (Batch Upload):** Kéo-thả hoặc chọn cùng lúc nhiều file PO (`.pdf` hoặc ảnh chụp / `Ctrl + V`), tự động trích xuất offline 100% cho PDF thuần văn bản (và tự động dự phòng AI Vision cho ảnh chụp/PDF scan): **Tên NCC, Mã NCC, Số PO, Ngày chứng từ, Ngày giao hàng, Chi nhánh/Kho, Mã hàng, Barcode/PLU, Tên mặt hàng, Số lượng, ĐVT, Tổng tiền hàng**.
 - **Chống trùng lặp & Đối soát thông minh:** Tự nhận diện file/số PO trùng theo SHA-256, đối soát dòng hàng vs. tổng tiền, gắn nhãn kiểm tra khi phát hiện sai lệch.
-- **Theo dõi giao nhận & Nhắc lịch 24h:** Tự động phân trạng thái (*Chờ giao, Đến hạn hôm nay, Quá hạn, Về một phần, Đã nhận đủ, Đã huỷ*), hỗ trợ chọn lịch giao chuẩn Apple (`AppleDatePicker`), copy nhanh 1 chạm **Số PO (tự bỏ tiền tố `PO-`)**, **Mã NCC**, **Mã hàng**, xác nhận xoá an toàn và nhắc giao hàng qua Thông báo hệ thống + Email SMTP theo khung giờ 00:00–23:00.
+- **Theo dõi giao nhận & Nhắc lịch 24h:** Tự động phân trạng thái (*Chờ giao, Đến hạn hôm nay, Quá hạn, Về một phần, Đã nhận đủ, Đã huỷ*), hỗ trợ chọn lịch giao chuẩn Apple (`AppleDatePicker`), copy nhanh 1 chạm **Số PO (tự bỏ tiền tố `PO-`)**, **Mã NCC**, **Mã hàng**, xác nhận xoá an toàn và nhắc giao hàng qua Thông báo hệ thống + Email SMTP theo khung giờ 00:00-23:00.
 - **Xuất Excel PO chuẩn Apple HIG:** Xuất 2 sheet **TỔNG HỢP PO** và **CHI TIẾT MẶT HÀNG** với định dạng số tiền `#,##0`, thẻ trạng thái màu trực quan và tự động gắn logo/thông tin doanh nghiệp.
 
 ### 3. Hồ sơ Doanh nghiệp tùy chọn & Xuất Excel chuẩn thương hiệu
@@ -61,23 +61,23 @@
 - Khi đã thiết lập, **mọi file Excel xuất từ Buyo** (Tài khoản, Liên kết, Cửa hàng, Đơn mua hàng PO, Mẫu nhập liệu, Báo cáo tổng hợp 6 sheet) đều tự động thay thế logo & tiêu đề Buyo bằng **logo & thông tin doanh nghiệp của bạn**; khi để trống, hệ thống giữ nguyên nhận diện mặc định của Buyo.
 - Tự động đồng bộ vào **Auto-Snapshots**, **Thư mục sao lưu cục bộ** và file **`.buyobackup`**.
 
-### 4. Tìm kiếm & Chuỗi tác vụ — Buyo Spotlight (`Ctrl + K`)
+### 4. Tìm kiếm & Chuỗi tác vụ - Buyo Spotlight (`Ctrl + K`)
 - Tra cứu tức thì (`< 10ms`) xuyên suốt Ghi chú, Tài khoản, Links, Cửa hàng và toàn bộ mục Cài đặt.
 - **Chuỗi tác vụ 1 chạm (Workflows):** Gom nhiều thao tác liên tiếp (Khởi động ca, Tập trung sâu, Sao lưu & xuất báo cáo, Kiểm tra sức khỏe AI, Đóng ca an toàn…) chỉ bằng 1 click hoặc phím `Enter`.
 - Điều hướng 100% bằng bàn phím: `↑ / ↓ / Home / End`, `Tab` đổi nhóm lọc, `Enter` chạy ngay, `Esc` đóng nhanh.
 
 ### 3. Ghi chú nhanh (`Alt + N`) & Việc cần làm (To-do)
 - **Cửa sổ nổi chuẩn macOS:** Linh hoạt chuyển giữa ghim góc (Docked), cửa sổ nổi kéo thả tự do (Compact) và toàn màn hình Mobile (`100dvh`).
-- **Soạn thảo Rich-Text & Math Notes:** Hỗ trợ định dạng `B / I / U / S / H1–H3`, danh sách, bảng biểu, tự tính toán khi gõ `=` (ví dụ: `150 * 32000 = 4,800,000`).
+- **Soạn thảo Rich-Text & Math Notes:** Hỗ trợ định dạng `B / I / U / S / H1-H3`, danh sách, bảng biểu, tự tính toán khi gõ `=` (ví dụ: `150 * 32000 = 4,800,000`).
 - **Đa phương tiện & Khóa riêng tư:** Dán ảnh `Ctrl+V`, kéo-thả ảnh/tệp, chụp cắt vùng màn hình tích hợp (**Snipping Tool**), khóa bảo vệ từng ghi chú nhạy cảm.
 
-### 4. Live Text OCR v8 — Nhận diện & sao chép chữ trên ảnh tức thì
+### 4. Live Text OCR v8 - Nhận diện & sao chép chữ trên ảnh tức thì
 > [!TIP]
 > Vừa tải ảnh, dán `Ctrl + V` hay chụp màn hình xong là Buyo tự động quét chữ ngầm ngay lập tức. Khi bạn bấm mở ảnh, toàn bộ văn bản đã sẵn sàng để bôi đen hoặc nhấp đúp sao chép trong **0ms**.
 
 - **Quét nền ngay khi vừa nạp ảnh:** Tự động kích hoạt nhận diện ngầm tức thì ở **tất cả 5 cách đưa ảnh vào** (chọn ảnh, đính kèm tệp, dán `Ctrl+V`, kéo-thả, chụp màn hình) và lưu cache bền vững trên IndexedDB (`v8`).
 - **Đầy đủ & chính xác cao (FullHD 1920px):**
-  - **Chế độ AI Vision (khi có Gemini API Key):** Quét toàn khung hình ở độ phân giải `1920px` với schema JSON nén gọn `{"t","b"}` và giới hạn `16.384` tokens — bắt trọn cả chữ nhỏ 10–12px trên thanh địa chỉ, nút màu, nền tối, bảng tính và dấu tiếng Việt.
+  - **Chế độ AI Vision (khi có Gemini API Key):** Quét toàn khung hình ở độ phân giải `1920px` với schema JSON nén gọn `{"t","b"}` và giới hạn `16.384` tokens - bắt trọn cả chữ nhỏ 10-12px trên thanh địa chỉ, nút màu, nền tối, bảng tính và dấu tiếng Việt.
   - **Chế độ Offline (không cần mạng / không cần Key):** Chạy **Tesseract.js WASM nội bộ** tích hợp **quét 2 cực sáng/tối (Dual-Polarity)** cho ảnh hỗn hợp nên vẫn nhận diện được chữ trắng trên thanh công cụ nền tối hoặc nút xanh.
 - **Smart Chips tự động:** Tự trích xuất và cho phép bấm mở/gọi/copy nhanh **URL, Email, Số điện thoại/Zalo, Mã cửa hàng, Số tiền, Ngày tháng, Số tài khoản / MST**.
 
@@ -101,7 +101,7 @@ Chạy trên **Google Gemini Flash** thế hệ mới nhất, tự động chuy�
 
 ### 7. Nhắc việc đa kênh & Đồng bộ Excel chuẩn Apple HIG
 - **Nhắc hẹn 3 kênh đồng thời:** Âm thanh Apple Chime, Thông báo hệ thống và gửi **Email tự động qua Gmail SMTP** theo giao diện Buyo tối giản (cho cả Ghi chú, To-do và Đơn mua hàng PO).
-- **Xuất / Nhập Excel chuẩn Apple HIG:** Xuất đơn lẻ từng phân hệ (`LINK`, `ACCOUNT`, `DS CH`, `QUẢN LÝ PO`), mẫu nhập liệu chuẩn hoặc báo cáo tổng hợp 6 Sheet (`TỔNG QUAN`, `LINK`, `ACCOUNT`, `DS CH`, `GHI CHÚ`, `VIỆC CẦN LÀM`) — tự động nhúng **logo & thông tin doanh nghiệp** (hoặc logo Buyo mặc định), tùy chọn **ẩn hoặc kèm mật khẩu**, cố định tiêu đề, AutoFilter và sẵn sàng in khổ ngang vừa 1 trang.
+- **Xuất / Nhập Excel chuẩn Apple HIG:** Xuất đơn lẻ từng phân hệ (`LINK`, `ACCOUNT`, `DS CH`, `QUẢN LÝ PO`), mẫu nhập liệu chuẩn hoặc báo cáo tổng hợp 6 Sheet (`TỔNG QUAN`, `LINK`, `ACCOUNT`, `DS CH`, `GHI CHÚ`, `VIỆC CẦN LÀM`) - tự động nhúng **logo & thông tin doanh nghiệp** (hoặc logo Buyo mặc định), tùy chọn **ẩn hoặc kèm mật khẩu**, cố định tiêu đề, AutoFilter và sẵn sàng in khổ ngang vừa 1 trang.
 
 ---
 
@@ -109,7 +109,7 @@ Chạy trên **Google Gemini Flash** thế hệ mới nhất, tự động chuy�
 
 ```mermaid
 flowchart TD
-    User(["👤 Người dùng / Doanh nghiệp — Desktop / Mobile / PWA"]) --> SPA["Buyo Frontend SPA (Vercel Edge)\nReact 18 • TypeScript 5 • Vite 6 • Tailwind CSS • Zustand"]
+    User(["👤 Người dùng / Doanh nghiệp - Desktop / Mobile / PWA"]) --> SPA["Buyo Frontend SPA (Vercel Edge)\nReact 18 • TypeScript 5 • Vite 6 • Tailwind CSS • Zustand"]
 
     subgraph LocalFirst ["💾 100% Local-First trên Thiết bị (Không lưu đám mây)"]
         SPA --> MainDB[("FM_WORKSPACE_DB (IndexedDB)\nLinks • Accounts • Stores • POs & PDFs • Notes • Todos • Attachments")]
@@ -165,7 +165,7 @@ flowchart TD
 
 ### Bước 3: Bật AI Writing Tools & Live Text OCR siêu chuẩn (Khuyên dùng)
 1. Vào **Cài đặt & Dữ liệu → Khóa AI (Gemini)**.
-2. Dán khóa **Google Gemini API** (có thể lấy miễn phí tại Google AI Studio — hỗ trợ thêm nhiều key để tự động chuyển dự phòng khi hết hạn mức).
+2. Dán khóa **Google Gemini API** (có thể lấy miễn phí tại Google AI Studio - hỗ trợ thêm nhiều key để tự động chuyển dự phòng khi hết hạn mức).
 3. Từ lúc này, cả **9 công cụ AI Writing Tools** và **Live Text OCR v8 (1920px)** sẽ hoạt động tự động.
 
 ### Bước 4: Thiết lập sao lưu an toàn 3-2-1 (Không lo mất dữ liệu)
@@ -257,6 +257,6 @@ npm run build
 ---
 
 <div align="center">
-  <p><b>Buyo</b> — <i>Gọn việc trọn nhịp</i></p>
+  <p><b>Buyo</b> - <i>Gọn việc trọn nhịp</i></p>
   <p>Phát hành theo giấy phép MIT • © 2026 Buyo Workspace</p>
 </div>

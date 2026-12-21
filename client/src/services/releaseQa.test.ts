@@ -172,7 +172,7 @@ async function runTests() {
       { freezeRow: APPLE_HEADER_ROW_INDEX + 1, tabColorRgb: '5856D6', hideGridLines: true, landscape: true, embedLogo: true },
       { freezeRow: APPLE_HEADER_ROW_INDEX + 1, tabColorRgb: 'FF9500', hideGridLines: true, landscape: true, embedLogo: true },
     ],
-    { title: 'Buyo — QA Test', logoPng: logoBytes }
+    { title: 'Buyo - QA Test', logoPng: logoBytes }
   );
 
   const zipFiles = unzipSync(xlsxBytes);
@@ -275,7 +275,7 @@ async function runTests() {
   const companyXlsxBytes = await buildAppleWorkbookBytes(
     companyWb,
     [{ freezeRow: APPLE_HEADER_ROW_INDEX + 1, tabColorRgb: '5856D6', hideGridLines: true, landscape: true, embedLogo: true }],
-    { title: 'Buyo — Tài khoản Phần mềm', companyProfile: customCompany }
+    { title: 'Buyo - Tài khoản Phần mềm', companyProfile: customCompany }
   );
   const companyZip = unzipSync(companyXlsxBytes);
   const parsedCompanyWb = XLSX.read(companyXlsxBytes, { type: 'array' });
@@ -342,6 +342,46 @@ async function runTests() {
       indexCssText.includes('code, kbd, samp, pre') &&
       !/ui-monospace|Consolas|Courier New/i.test(indexCssText),
     '9.2: Global index.css registers Apple SF Pro Italics and blocks Windows monospace fallback'
+  );
+
+  // 10. Permanent Copy & Heading Hygiene Anti-Regression Guards
+  const srcRoot = path.resolve(process.cwd(), 'src');
+  const dashViolations: string[] = [];
+  const headingParenViolations: string[] = [];
+  const scanSrc = (dir: string) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const fullPath = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        scanSrc(fullPath);
+      } else if (/\.(ts|tsx|css)$/.test(entry.name)) {
+        const text = fs.readFileSync(fullPath, 'utf8');
+        const relPath = path.relative(srcRoot, fullPath);
+        if (/[\u2013\u2014]/.test(text)) {
+          dashViolations.push(relPath);
+        }
+        if (entry.name.endsWith('.tsx')) {
+          const lines = text.split(/\r?\n/);
+          for (let i = 0; i < lines.length; i++) {
+            if (/<h[1-4]\b/i.test(lines[i])) {
+              const block = lines.slice(i, Math.min(lines.length, i + 4)).join(' ').replace(/\s+/g, ' ');
+              const m = block.match(/<h([1-4])\b[^>]*>(.*?)<\/h\1>/i);
+              if (m && /\([^)]+\)/.test(m[2])) {
+                headingParenViolations.push(`${relPath}:${i + 1} -> ${m[2].trim()}`);
+              }
+            }
+          }
+        }
+      }
+    }
+  };
+  scanSrc(srcRoot);
+  assert(
+    dashViolations.length === 0,
+    `10.1: Zero em-dash/en-dash characters across client/src (found: ${dashViolations.join(', ')})`
+  );
+  assert(
+    headingParenViolations.length === 0,
+    `10.2: Zero parenthetical secondary text inside major headings h1-h4 across client/src (found: ${headingParenViolations.join('; ')})`
   );
 
   console.log('\n=== ALL COMMERCIAL RELEASE QA UNIT TESTS PASSED! ===');

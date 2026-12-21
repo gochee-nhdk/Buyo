@@ -53,7 +53,7 @@ async function runSecurityVerification() {
 
   console.log('=== VERIFYING AES-GCM-256 + PBKDF2 CRYPTO SERVICE ===');
   const secretPlaintext = JSON.stringify({
-    note: 'Đơn hàng Buyo Enterprise 🍎 — PO #PO-2026-009',
+    note: 'Đơn hàng Buyo Enterprise 🍎 - PO #PO-2026-009',
     credentials: { user: 'procurement@company.com' },
   });
   const passphrase = 'Strong-Passphrase!2026#FM';

@@ -408,7 +408,7 @@ class DataService {
 
   // ==================== SYSTEM ACTIONS ====================
   async clearAllData(): Promise<void> {
-    // IMPORTANT: Log BEFORE clearing — after clear, the activity store is also wiped!
+    // IMPORTANT: Log BEFORE clearing - after clear, the activity store is also wiped!
     void this.logActivity('delete', 'ALL', 'all', 'Đã xóa toàn bộ dữ liệu workspace');
     await idbClearAll();
     // Law 91/2025/QH15 Right to Erasure: also purge secondary IndexedDB stores (OCR text cache & auto-snapshots)

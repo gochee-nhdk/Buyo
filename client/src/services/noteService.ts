@@ -268,7 +268,7 @@ export const noteService = {
               reader.onerror = reject;
               reader.readAsDataURL(att.blob);
             });
-            // Keep binary blob as single source of truth in IDB — do NOT persist dataUrl alongside blob
+            // Keep binary blob as single source of truth in IDB - do NOT persist dataUrl alongside blob
           } catch (_) {}
         }
 

@@ -1,7 +1,7 @@
 # 📖 Cẩm Nang Sử Dụng Toàn Diện Buyo
 ### Gọn việc trọn nhịp • Thiết Kế Chuẩn Apple HIG • Bảo Mật 100% Local-First
 
-> Chào mừng bạn đến với **Buyo** — Không gian làm việc cá nhân, trợ lý tác nghiệp và quản lý PO chuyên nghiệp được xây dựng theo chuẩn thiết kế **Apple HIG**.
+> Chào mừng bạn đến với **Buyo** - Không gian làm việc cá nhân, trợ lý tác nghiệp và quản lý PO chuyên nghiệp được xây dựng theo chuẩn thiết kế **Apple HIG**.
 
 ---
 
@@ -184,4 +184,4 @@ Vào mục **Cài đặt & Dữ liệu** ➔ **Giao diện**:
 
 ---
 
-*Buyo — Gọn việc trọn nhịp, tốc độ vượt trội và bảo mật tối đa!*
+*Buyo - Gọn việc trọn nhịp, tốc độ vượt trội và bảo mật tối đa!*

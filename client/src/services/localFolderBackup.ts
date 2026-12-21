@@ -1,5 +1,5 @@
 /**
- * Local Folder Auto-Backup (File System Access API — 0đ)
+ * Local Folder Auto-Backup (File System Access API - 0đ)
  * Mirrors workspace backups to a user-selected local folder (or Google Drive / OneDrive Desktop folder)
  * so clearing browser site data never causes total data loss.
  *

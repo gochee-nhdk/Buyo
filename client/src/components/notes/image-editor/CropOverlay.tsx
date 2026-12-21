@@ -311,7 +311,7 @@ export const CropOverlay: React.FC<CropOverlayProps> = React.memo(
             }}
             className="absolute border border-white/95 shadow-[0_0_0_1px_rgba(0,0,0,0.32)]"
           >
-            {/* Subtle Rule-of-Thirds grid lines — smoothly revealed while dragging/resizing */}
+            {/* Subtle Rule-of-Thirds grid lines - smoothly revealed while dragging/resizing */}
             <div
               aria-hidden="true"
               className={cn(

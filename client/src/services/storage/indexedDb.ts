@@ -221,7 +221,7 @@ export const getDB = (): Promise<IDBDatabase> => {
     };
 
     request.onblocked = () => {
-      console.warn('IndexedDB open blocked by another tab — waiting for connection release.');
+      console.warn('IndexedDB open blocked by another tab - waiting for connection release.');
     };
 
     request.onerror = (event) => {

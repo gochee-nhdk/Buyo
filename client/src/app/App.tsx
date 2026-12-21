@@ -22,7 +22,7 @@ import {
 } from '@/lib/swUpdate';
 
 /**
- * ThemeSync — listens to the store theme, resolves system/auto preference,
+ * ThemeSync - listens to the store theme, resolves system/auto preference,
  * and syncs the `dark` class on <html> with a smooth Apple crossfade transition.
  * Also reacts to OS preference changes in real-time so theme auto-updates when
  * user changes system setting.

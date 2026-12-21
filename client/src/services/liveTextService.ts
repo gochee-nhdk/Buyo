@@ -1977,7 +1977,7 @@ async function executeOcrPipeline(
   const signal = options?.signal;
   if (signal?.aborted) throw createAbortError();
 
-  // 0. Ultra-accurate & fast Gemini Vision BBox OCR primary path when user has an active Gemini API key (~1.2–2.2s, 99%+ Vietnamese & small-UI coverage)
+  // 0. Ultra-accurate & fast Gemini Vision BBox OCR primary path when user has an active Gemini API key (~1.2-2.2s, 99%+ Vietnamese & small-UI coverage)
   if (options?.allowGeminiFallback !== false && hasActiveGeminiVisionKey()) {
     const visionPrimary = await tryGeminiVisionBBoxPrimary(imageUrl, signal);
     if (signal?.aborted) throw createAbortError();
@@ -2298,7 +2298,7 @@ export async function recognizeImageLiveText(
 
   const cacheKey = buildLiveTextCacheKey(imageId, imageUrl);
 
-  // 1. Fast cache hit (<10ms from IDB / <1ms from memory — true 0ms open)
+  // 1. Fast cache hit (<10ms from IDB / <1ms from memory - true 0ms open)
   if (!options?.forceRefresh) {
     const cached = await readCache(cacheKey);
     if (signal?.aborted) throw createAbortError();
@@ -2331,7 +2331,7 @@ export async function recognizeImageLiveText(
     }
   }
 
-  // 2.5 Progressive native-first preview (~40–80ms on Chrome/Edge with TextDetector) while Gemini Vision runs
+  // 2.5 Progressive native-first preview (~40-80ms on Chrome/Edge with TextDetector) while Gemini Vision runs
   const hasNativeDetector = typeof (globalThis as unknown as { TextDetector?: unknown }).TextDetector === 'function';
   let emittedNativePreview = false;
   if (hasNativeDetector && hasActiveGeminiVisionKey() && options?.onRawResult) {
@@ -2492,7 +2492,7 @@ export function extractSmartChipsFromText(fullText: string): SmartOcrChip[] {
     .replace(/：/g, ':')
     .replace(/／/g, '/')
     .replace(/＋/g, '+')
-    .replace(/[–—−]/g, '-')
+    .replace(/[\u2013\u2014−]/g, '-')
     .replace(/（/g, '(')
     .replace(/）/g, ')')
     // Rejoin multi-line wrapped emails (e.g. "user.name@\nexample.vn" or "user.name\n@example.vn")

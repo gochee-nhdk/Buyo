@@ -42,8 +42,8 @@ export const detectDefaultLowPowerMode = (): boolean => {
 };
 
 /**
- * Time-based theme: auto dark between 18:00 – 06:00 (evening/night/early morning)
- * light between 06:00 – 18:00
+ * Time-based theme: auto dark between 18:00 - 06:00 (evening/night/early morning)
+ * light between 06:00 - 18:00
  */
 export const getTimeBasedTheme = (): 'light' | 'dark' => {
   const hour = new Date().getHours();
