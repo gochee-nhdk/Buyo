@@ -345,14 +345,14 @@ export const CompanyProfileTab: React.FC = React.memo(() => {
           </span>
         </div>
 
-        <div className="rounded-[16px] overflow-hidden border border-black/10 dark:border-white/12 bg-white text-[#1d1d1f] shadow-2xs">
+        <div className="rounded-[16px] overflow-hidden border border-black/10 dark:border-white/12 bg-white dark:bg-[#1c1c1e] text-[#1d1d1f] dark:text-[#f5f5f7] shadow-2xs">
           {isDraftConfigured ? (
             <>
               {/* Zone 1: Pure Company Identity & Circular Logo ONLY */}
-              <div className="px-4 py-3.5 flex items-center gap-4 border-b border-[#d2d2d7]">
+              <div className="px-4 py-3.5 flex items-center gap-4 border-b border-[#d2d2d7] dark:border-white/12">
                 <div
                   style={{ width: `${previewLogoPx}px`, height: `${previewLogoPx}px` }}
-                  className="rounded-full bg-white border border-black/8 flex items-center justify-center overflow-hidden shrink-0 shadow-2xs transition-[width,height] duration-200 ease-spring"
+                  className="rounded-full bg-white dark:bg-[#2c2c2e] border border-black/8 dark:border-white/12 flex items-center justify-center overflow-hidden shrink-0 shadow-2xs transition-[width,height] duration-200 ease-spring"
                 >
                   <img
                     src={logoDataUrl || '/logo.png'}
@@ -361,7 +361,7 @@ export const CompanyProfileTab: React.FC = React.memo(() => {
                   />
                 </div>
                 <div className="flex-1 min-w-0 space-y-0.5">
-                  <div className="text-[15px] font-bold text-[#1d1d1f] truncate">
+                  <div className="text-[15px] font-bold text-[#1d1d1f] dark:text-[#f5f5f7] truncate">
                     {previewTitle}
                   </div>
                   {previewDetailLines.length > 0 && (
@@ -369,7 +369,7 @@ export const CompanyProfileTab: React.FC = React.memo(() => {
                       {previewDetailLines.map((line) => (
                         <div
                           key={line}
-                          className="text-[11.5px] text-[#6e6e73] leading-snug break-words"
+                          className="text-[11.5px] text-[#6e6e73] dark:text-[#a1a1a6] leading-snug break-words"
                         >
                           {line}
                         </div>
@@ -379,19 +379,19 @@ export const CompanyProfileTab: React.FC = React.memo(() => {
                 </div>
               </div>
               {/* Zone 2: Dedicated Report Title & Export Meta Bar */}
-              <div className="px-4 py-2.5 flex items-center justify-between gap-3 bg-white">
-                <div className="text-[13px] font-bold text-[#1d1d1f] truncate">
+              <div className="px-4 py-2.5 flex items-center justify-between gap-3 bg-white dark:bg-[#1c1c1e]">
+                <div className="text-[13px] font-bold text-[#1d1d1f] dark:text-[#f5f5f7] truncate">
                   {previewSubtitle}
                 </div>
-                <div className="hidden sm:block text-[10.5px] text-[#86868b] shrink-0">
+                <div className="hidden sm:block text-[10.5px] text-[#86868b] dark:text-[#98989d] shrink-0">
                   12 bản ghi • Xuất lúc {new Date().toLocaleDateString('vi-VN')}
                 </div>
               </div>
             </>
           ) : (
             /* Default Buyo 2-Row Brand Banner Preview */
-            <div className="px-4 py-3.5 flex items-center gap-4 border-b border-[#d2d2d7]">
-              <div className="w-[52px] h-[52px] rounded-xl bg-white border border-black/8 flex items-center justify-center overflow-hidden shrink-0 shadow-2xs">
+            <div className="px-4 py-3.5 flex items-center gap-4 border-b border-[#d2d2d7] dark:border-white/12">
+              <div className="w-[52px] h-[52px] rounded-xl bg-white dark:bg-[#2c2c2e] border border-black/8 dark:border-white/12 flex items-center justify-center overflow-hidden shrink-0 shadow-2xs">
                 <img
                   src="/logo.png"
                   alt="Logo Buyo"
@@ -400,20 +400,20 @@ export const CompanyProfileTab: React.FC = React.memo(() => {
               </div>
               <div className="flex-1 min-w-0 flex items-center justify-between gap-3">
                 <div className="min-w-0">
-                  <div className="text-[15px] font-bold text-[#1d1d1f] truncate">{previewTitle}</div>
-                  <div className="text-[11.5px] text-[#6e6e73] leading-snug mt-0.5 truncate">
+                  <div className="text-[15px] font-bold text-[#1d1d1f] dark:text-[#f5f5f7] truncate">{previewTitle}</div>
+                  <div className="text-[11.5px] text-[#6e6e73] dark:text-[#a1a1a6] leading-snug mt-0.5 truncate">
                     {previewSubtitle}
                   </div>
                 </div>
                 <div className="hidden sm:block text-right shrink-0">
-                  <div className="text-[11px] font-semibold text-[#0066cc]">12 bản ghi</div>
-                  <div className="text-[10.5px] text-[#86868b]">Xuất lúc {new Date().toLocaleDateString('vi-VN')}</div>
+                  <div className="text-[11px] font-semibold text-[#0066cc] dark:text-[#2997ff]">12 bản ghi</div>
+                  <div className="text-[10.5px] text-[#86868b] dark:text-[#98989d]">Xuất lúc {new Date().toLocaleDateString('vi-VN')}</div>
                 </div>
               </div>
             </div>
           )}
           {/* Excel Deep Graphite Table Header Preview */}
-          <div className="bg-[#1d1d1f] text-white text-[11px] font-bold px-4 py-2 grid grid-cols-4 gap-2">
+          <div className="bg-[#1d1d1f] dark:bg-[#2c2c2e] text-white text-[11px] font-bold px-4 py-2 grid grid-cols-4 gap-2 border-t border-transparent dark:border-white/10">
             <span>STT</span>
             <span>Mã / Chứng từ</span>
             <span>Nội dung chi tiết</span>
