@@ -120,6 +120,17 @@ export interface QuickNoteItem {
 }
 
 
+/** Optional Enterprise / Company Profile for custom Excel export branding & backups */
+export interface CompanyProfile {
+  logoDataUrl?: string;    // Crisp PNG data URL (<= 256x256)
+  companyName?: string;    // Tên công ty
+  taxCode?: string;        // Mã số thuế
+  taxAddress?: string;     // Địa chỉ thuế
+  representative?: string; // Người đại diện
+  phone?: string;          // Số điện thoại
+  updatedAt?: string;
+}
+
 // ==================== BACKUP SYSTEM (.buyobackup / legacy .fmbackup) ====================
 
 export const BUYO_BACKUP_APP_NAME = 'BUYO' as const;
@@ -165,6 +176,8 @@ export interface FMBackupManifest {
     withReminders: number;
   };
   attachments: { total: number; totalBytes: number };
+  poOrders?: { total: number; received: number; active: number };
+  hasCompanyProfile?: boolean;
   activities: { total: number };
   settingsKeys: string[];
 }
@@ -177,7 +190,9 @@ export interface FMBackupPayload {
   notes: QuickNoteItem[]; // Full rich HTML formatting + checklistContent + images[] + taskReminders
   attachments: SerializedAttachment[];
   activities: ActivityLogItem[];
-  poOrders?: unknown[];     // legacy v1.1 backward compatibility
+  poOrders?: unknown[];     // Purchase Orders (structured Buyo PO records)
+  poReminderSettings?: Record<string, unknown>; // PO delivery reminder schedule & preferences
+  companyProfile?: CompanyProfile | null;       // Optional Enterprise Profile (incl. logo PNG)
   poFolders?: unknown[];   // legacy v1.1 backward compatibility
   suppliers?: unknown[];   // legacy backward compatibility (removed)
   issues?: unknown[];      // legacy backward compatibility (removed)
@@ -189,6 +204,7 @@ export interface FMBackupPayload {
     preferredEmail?: string;
     preferredEmailProvider?: EmailProviderType;
     preferredAiModel?: string;
+    analyticsOptOut?: boolean;
     [key: string]: unknown;
   };
   /** Portable unsealed API Key & SMTP vault snapshot — ONLY written inside AES-GCM-256 encrypted backups */
@@ -252,6 +268,7 @@ export interface BackupImportResult {
   attachments: number;
   poOrders?: number;
   poFolders?: number;
+  companyProfileRestored?: boolean;
   secretsRestored?: boolean;
   skipped: number;
   errors: string[];

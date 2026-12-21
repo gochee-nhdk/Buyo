@@ -6,12 +6,12 @@
 
 ### **Gọn việc trọn nhịp**
 
-**Không gian làm việc cá nhân 100% Local-First (Personal Work OS)**  
-*Tập trung toàn bộ Tài khoản, Liên kết, Cửa hàng, Ghi chú, To-do, AI Writing Tools & Live Text OCR ngay trên trình duyệt — phản hồi tức thì, bảo mật tuyệt đối, hoạt động cả khi offline.*
+**Không gian làm việc & Quản lý PO nội bộ doanh nghiệp 100% Local-First (Enterprise Work OS)**  
+*Tập trung toàn bộ Quản lý Đơn mua hàng (PO), Tài khoản phần mềm, Liên kết, Danh bạ cửa hàng/chi nhánh, Ghi chú, To-do, Hồ sơ doanh nghiệp, AI Writing Tools & Live Text OCR ngay trên trình duyệt — phản hồi tức thì, bảo mật tuyệt đối, sẵn sàng cho mọi doanh nghiệp.*
 
 **[Truy cập ứng dụng trực tuyến: https://buyo-studio.vercel.app/](https://buyo-studio.vercel.app/)**
 
-`React 18` • `TypeScript 5` • `Vite 6` • `100% Local-First IndexedDB` • `AES-GCM-256` • `PWA Đa Nền Tảng` • `MIT License`
+`React 18` • `TypeScript 5` • `Vite 6` • `100% Local-First IndexedDB` • `AES-GCM-256` • `PO PDF Parser` • `PWA Đa Nền Tảng` • `MIT License`
 
 [Giới thiệu](#-giới-thiệu-dự-án) •
 [Tính năng](#-hệ-sinh-thái-tính-năng) •
@@ -27,15 +27,16 @@
 
 ## ✨ Giới thiệu dự án
 
-**Buyo** là ứng dụng web & PWA (Progressive Web App) theo triết lý **100% Local-First** — không cần tạo tài khoản, không lưu dữ liệu cá nhân lên máy chủ bên thứ ba. Mọi thông tin công việc hằng ngày (tài khoản phần mềm, liên kết nội bộ, danh bạ cửa hàng/kho, ghi chú đa phương tiện, danh sách việc cần làm và nhắc hẹn) đều nằm gọn trong trình duyệt của bạn với **độ trễ dưới 50ms**, tối ưu mượt mà trên cả **Windows, macOS, Android và iOS**.
+**Buyo** là nền tảng không gian làm việc & theo dõi đơn mua hàng (PO) nội bộ dành cho **mọi doanh nghiệp và đội nhóm vận hành** theo triết lý **100% Local-First** — không cần tạo tài khoản đám mây, không lưu dữ liệu vận hành lên máy chủ trung tâm. Mọi dữ liệu hằng ngày (đơn mua hàng PO, tài khoản phần mềm, liên kết nội bộ, danh bạ cửa hàng/chi nhánh, hồ sơ doanh nghiệp, ghi chú đa phương tiện và việc cần làm) đều lưu trực tiếp trên thiết bị với **độ trễ dưới 50ms**, hoạt động mượt mà trên **Windows, macOS, Android và iOS**.
 
-| Trụ cột thiết kế | Giá trị thực tế cho người dùng |
+| Trụ cột thiết kế | Giá trị thực tế cho doanh nghiệp |
 |---|---|
-| **⚡ 100% Local-First & Offline-Ready** | Dữ liệu lưu trực tiếp trên **IndexedDB** của thiết bị. Mở tức thì, bấm F5 hay mất mạng vẫn làm việc bình thường. |
-| **🎨 Thẩm mỹ Apple HIG & ProMotion 120 FPS** | Bộ font **SF Pro**, chuyển động lò xo chuẩn Apple (`stiffness: 520, damping: 32`), hỗ trợ Sáng / Tối / Theo giờ / Hệ thống. |
-| **🛡️ An toàn dữ liệu nhiều lớp** | Khóa màn hình PIN 6 số, tự xóa clipboard sau 45 giây, sao lưu `.buyobackup` mã hóa **AES-GCM-256** & sao lưu 3-2-1 ra thư mục máy. |
-| **🤖 AI Thông minh theo cơ chế BYOK** | Kết nối trực tiếp khóa Google Gemini API của chính bạn — hỗ trợ **failover nhiều key**, 9 công cụ biên tập & **Live Text OCR v8**. |
-| **🪶 Thích ứng máy cấu hình yếu** | Tích hợp **Chế độ máy yếu (Low-Power Mode)** tự phát hiện thiết bị `≤ 4 nhân CPU`, tắt hiệu ứng nặng để giữ mượt mọi lúc. |
+| **⚡ 100% Local-First & Offline-Ready** | Dữ liệu lưu trực tiếp trên **IndexedDB** của thiết bị. Mở tức thì, bấm F5 hay mất mạng vẫn vận hành bình thường. |
+| **📦 Quản lý PO siêu tốc & Nhắc giao tự động** | Kéo-thả hàng loạt file PO (PDF/ảnh), tự trích xuất 100% thông tin NCC, mã hàng, barcode, số lượng, tổng tiền & tự nhắc đúng ngày giao (24h). |
+| **🏢 Hồ sơ doanh nghiệp tùy chọn (White-Label Excel)** | Thiết lập tùy chọn Logo, Tên công ty, MST, Địa chỉ thuế, Người đại diện, SĐT để tự động gắn thương hiệu doanh nghiệp lên mọi file Excel xuất ra. |
+| **🎨 Thẩm mỹ Apple HIG & ProMotion 120 FPS** | Bề mặt đặc chuẩn Apple HIG, tiêu đề bảng in đậm rõ nét, chuyển động lò xo mượt mà, hỗ trợ Sáng / Tối / Theo giờ / Hệ thống. |
+| **🛡️ An toàn dữ liệu & Sao lưu 3-2-1** | Khóa màn hình PIN 6 số, tự xóa clipboard sau 45 giây, sao lưu toàn diện `.buyobackup` v1.2 mã hóa **AES-GCM-256** & đồng bộ thư mục cục bộ. |
+| **🤖 AI Thông minh theo cơ chế BYOK** | Kết nối trực tiếp khóa Google Gemini API của doanh nghiệp/cá nhân — hỗ trợ **failover nhiều key**, 9 công cụ biên tập & **Live Text OCR v8**. |
 
 ---
 
@@ -44,12 +45,23 @@
 ### 1. Bàn làm việc hợp nhất (Unified Workspace)
 | Phân hệ | Tính năng nổi bật |
 |---|---|
-| **🔐 Tài khoản (Account Vault)** | Lưu tài khoản phần mềm tác nghiệp (SAP, POS, Base, Mail…), ẩn/hiện mật khẩu, sao chép 1 chạm kèm **tự xóa clipboard sau 45 giây**. |
+| **🔐 Tài khoản (Account Vault)** | Lưu tài khoản phần mềm tác nghiệp doanh nghiệp (ERP, SAP, POS, Portal, Mail…), ẩn/hiện mật khẩu, sao chép 1 chạm kèm **tự xóa clipboard sau 45 giây**. |
 | **🔗 Lối tắt Liên kết (Links)** | Phân nhóm theo danh mục, **ghim Yêu thích (`★`)** tự động lên đầu bảng, lọc nhanh và mở 1 chạm. |
-| **🏪 Danh bạ Cửa hàng (Store Directory)** | Tra cứu nhanh mã cửa hàng/kho, địa chỉ thực tế, phân loại khu vực và **xem bản đồ trực quan** ngay trong ứng dụng. |
+| **🏪 Danh bạ Cửa hàng / Chi nhánh** | Tra cứu nhanh mã cửa hàng/kho, địa chỉ thực tế, phân loại khu vực và **xem bản đồ trực quan** ngay trong ứng dụng. |
 | **🖱️ Thao tác đa thiết bị** | Kéo-thả sắp xếp thứ tự trên chuột, cảm ứng & bàn phím (`Alt + ↑/↓`); tự động chuyển đổi giữa **Bảng Desktop** và **Thẻ Mobile** (`< 1024px`). |
 
-### 2. Tìm kiếm & Chuỗi tác vụ — Buyo Spotlight (`Ctrl + K`)
+### 2. Quản lý Đơn mua hàng (PO) & Tự động nhắc giao hàng
+- **Quét hàng loạt siêu tốc (Batch Upload):** Kéo-thả hoặc chọn cùng lúc nhiều file PO (`.pdf` hoặc ảnh chụp / `Ctrl + V`), tự động trích xuất offline 100% cho PDF thuần văn bản (và tự động dự phòng AI Vision cho ảnh chụp/PDF scan): **Tên NCC, Mã NCC, Số PO, Ngày chứng từ, Ngày giao hàng, Chi nhánh/Kho, Mã hàng, Barcode/PLU, Tên mặt hàng, Số lượng, ĐVT, Tổng tiền hàng**.
+- **Chống trùng lặp & Đối soát thông minh:** Tự nhận diện file/số PO trùng theo SHA-256, đối soát dòng hàng vs. tổng tiền, gắn nhãn kiểm tra khi phát hiện sai lệch.
+- **Theo dõi giao nhận & Nhắc lịch 24h:** Tự động phân trạng thái (*Chờ giao, Đến hạn hôm nay, Quá hạn, Về một phần, Đã nhận đủ, Đã huỷ*), hỗ trợ chọn lịch giao chuẩn Apple (`AppleDatePicker`), copy nhanh 1 chạm **Số PO (tự bỏ tiền tố `PO-`)**, **Mã NCC**, **Mã hàng**, xác nhận xoá an toàn và nhắc giao hàng qua Thông báo hệ thống + Email SMTP theo khung giờ 00:00–23:00.
+- **Xuất Excel PO chuẩn Apple HIG:** Xuất 2 sheet **TỔNG HỢP PO** và **CHI TIẾT MẶT HÀNG** với định dạng số tiền `#,##0`, thẻ trạng thái màu trực quan và tự động gắn logo/thông tin doanh nghiệp.
+
+### 3. Hồ sơ Doanh nghiệp tùy chọn & Xuất Excel chuẩn thương hiệu
+- Thiết lập **tùy chọn (không bắt buộc)** tại **Cài đặt → Doanh nghiệp**: **Logo doanh nghiệp** (tự động chuẩn hoá PNG 256×256), **Tên công ty**, **Mã số thuế**, **Địa chỉ thuế**, **Người đại diện**, **Số điện thoại**.
+- Khi đã thiết lập, **mọi file Excel xuất từ Buyo** (Tài khoản, Liên kết, Cửa hàng, Đơn mua hàng PO, Mẫu nhập liệu, Báo cáo tổng hợp 6 sheet) đều tự động thay thế logo & tiêu đề Buyo bằng **logo & thông tin doanh nghiệp của bạn**; khi để trống, hệ thống giữ nguyên nhận diện mặc định của Buyo.
+- Tự động đồng bộ vào **Auto-Snapshots**, **Thư mục sao lưu cục bộ** và file **`.buyobackup`**.
+
+### 4. Tìm kiếm & Chuỗi tác vụ — Buyo Spotlight (`Ctrl + K`)
 - Tra cứu tức thì (`< 10ms`) xuyên suốt Ghi chú, Tài khoản, Links, Cửa hàng và toàn bộ mục Cài đặt.
 - **Chuỗi tác vụ 1 chạm (Workflows):** Gom nhiều thao tác liên tiếp (Khởi động ca, Tập trung sâu, Sao lưu & xuất báo cáo, Kiểm tra sức khỏe AI, Đóng ca an toàn…) chỉ bằng 1 click hoặc phím `Enter`.
 - Điều hướng 100% bằng bàn phím: `↑ / ↓ / Home / End`, `Tab` đổi nhóm lọc, `Enter` chạy ngay, `Esc` đóng nhanh.
@@ -87,9 +99,9 @@ Chạy trên **Google Gemini Flash** thế hệ mới nhất, tự động chuy�
 - Độ sắc nét **HiDPI Retina 2×**, hỗ trợ bút vẽ, bút dạ quang, 5 hình học, mũi tên, tẩy, cắt ảnh (Crop theo tỷ lệ) và xoay 90°.
 - Hộp văn bản **WYSIWYG chuẩn tiếng Việt Telex/VNI** không nhảy chữ, tự giãn chiều cao, kéo di chuyển mượt 120 FPS và hút màu (Eyedropper).
 
-### 7. Nhắc việc đa kênh & Đồng bộ Excel 6 Sheet
-- **Nhắc hẹn 3 kênh đồng thời:** Âm thanh Apple Chime, Thông báo hệ thống và gửi **Email tự động qua Gmail SMTP** theo giao diện Buyo tối giản.
-- **Xuất / Nhập Excel 6 Sheet chuẩn Apple HIG:** `TỔNG QUAN`, `LINK`, `ACCOUNT`, `DS CH`, `GHI CHÚ`, `VIỆC CẦN LÀM` — nhúng logo Buyo sắc nét nổi bật, tùy chọn **ẩn hoặc kèm mật khẩu** ngay trong **Cài đặt → Sao lưu**, cố định tiêu đề, AutoFilter và sẵn sàng in khổ ngang vừa 1 trang.
+### 7. Nhắc việc đa kênh & Đồng bộ Excel chuẩn Apple HIG
+- **Nhắc hẹn 3 kênh đồng thời:** Âm thanh Apple Chime, Thông báo hệ thống và gửi **Email tự động qua Gmail SMTP** theo giao diện Buyo tối giản (cho cả Ghi chú, To-do và Đơn mua hàng PO).
+- **Xuất / Nhập Excel chuẩn Apple HIG:** Xuất đơn lẻ từng phân hệ (`LINK`, `ACCOUNT`, `DS CH`, `QUẢN LÝ PO`), mẫu nhập liệu chuẩn hoặc báo cáo tổng hợp 6 Sheet (`TỔNG QUAN`, `LINK`, `ACCOUNT`, `DS CH`, `GHI CHÚ`, `VIỆC CẦN LÀM`) — tự động nhúng **logo & thông tin doanh nghiệp** (hoặc logo Buyo mặc định), tùy chọn **ẩn hoặc kèm mật khẩu**, cố định tiêu đề, AutoFilter và sẵn sàng in khổ ngang vừa 1 trang.
 
 ---
 
@@ -97,18 +109,18 @@ Chạy trên **Google Gemini Flash** thế hệ mới nhất, tự động chuy�
 
 ```mermaid
 flowchart TD
-    User(["👤 Người dùng — Desktop / Mobile / PWA"]) --> SPA["Buyo Frontend SPA (Vercel Edge)\nReact 18 • TypeScript 5 • Vite 6 • Tailwind CSS • Zustand"]
+    User(["👤 Người dùng / Doanh nghiệp — Desktop / Mobile / PWA"]) --> SPA["Buyo Frontend SPA (Vercel Edge)\nReact 18 • TypeScript 5 • Vite 6 • Tailwind CSS • Zustand"]
 
     subgraph LocalFirst ["💾 100% Local-First trên Thiết bị (Không lưu đám mây)"]
-        SPA --> MainDB[("FM_WORKSPACE_DB (IndexedDB)\nLinks • Accounts • Stores • Notes • Todos • Attachments")]
-        SPA --> SnapDB[("FM_AUTO_SNAPSHOTS_DB\n3 bản snapshot phục hồi tự động")]
+        SPA --> MainDB[("FM_WORKSPACE_DB (IndexedDB)\nLinks • Accounts • Stores • POs & PDFs • Notes • Todos • Attachments")]
+        SPA --> SnapDB[("FM_AUTO_SNAPSHOTS_DB\n5 bản snapshot mã hoá AES-GCM-256 phục hồi tự động")]
         SPA --> OcrDB[("fm_live_text_cache (v8)\nCache OCR 0ms • Dual-Polarity Tesseract WASM")]
         SPA --> LocalFolder["📂 Thư mục máy / Drive Desktop\nBuyo_AutoBackup_Latest.buyobackup (3-2-1)"]
     end
 
     subgraph Stateless ["☁️ Dịch vụ Ngoại vi Stateless (Không lưu dữ liệu)"]
         SPA -->|"HTTPS /api/notifications/*"| Relay["Vercel Serverless / Express Relay\nNodemailer Gmail SMTP TLS • Origin & SSRF Guard"]
-        SPA -->|"HTTPS x-goog-api-key (BYOK)"| Gemini["Google Gemini Flash API\nWriting Tools • Live Text OCR v8 (1920px)"]
+        SPA -->|"HTTPS x-goog-api-key (BYOK)"| Gemini["Google Gemini Flash API\nWriting Tools • Live Text OCR v8 • PO Scan Fallback"]
     end
 ```
 
@@ -126,15 +138,15 @@ flowchart TD
 ## 🛡️ Bảo mật & An toàn dữ liệu
 
 > [!IMPORTANT]
-> Buyo hoạt động theo nguyên tắc **Zero-Trust Cloud / Local-First**: toàn bộ tài khoản, ghi chú, ảnh và tệp đính kèm chỉ lưu trên máy của bạn, không bao giờ gửi về máy chủ Buyo.
+> Buyo hoạt động theo nguyên tắc **Zero-Trust Cloud / Local-First**: toàn bộ tài khoản, đơn mua hàng (PO), hồ sơ doanh nghiệp, ghi chú, ảnh và tệp đính kèm chỉ lưu trên máy của bạn, không bao giờ lưu trữ trên máy chủ Buyo.
 
 | Lớp bảo vệ | Cơ chế kỹ thuật |
 |---|---|
-| **1. Lưu trữ 100% cục bộ** | Toàn bộ dữ liệu nằm trong **IndexedDB** của trình duyệt. Không có tài khoản đăng nhập máy chủ, không theo dõi (zero analytics/tracking). |
-| **2. Sao lưu `.buyobackup` mã hóa** | Hỗ trợ mã hóa đối xứng **AES-GCM-256** (dẫn xuất khóa **PBKDF2 600.000 vòng**) kèm tùy chọn sao lưu **Mật khẩu tài khoản, Gemini API Key & cấu hình SMTP** để chuyển máy/đổi tên miền không cần cài lại + kiểm tra toàn vẹn **SHA-256 checksum**. **Tương thích ngược 100%** với file `.fmbackup` cũ. |
-| **3. Sao lưu 3-2-1 & Snapshot tự động** | Tự động ghi gương `Buyo_AutoBackup_Latest.buyobackup` ra thư mục máy tính (hoặc thư mục Google Drive / OneDrive Desktop) và tự lưu **3 bản snapshot** cục bộ; bản tự động luôn tự lọc bỏ mật khẩu thô. |
-| **4. Khóa màn hình (Privacy Shield)** | Mã PIN 6 số băm **SHA-256**, chống dò mật khẩu (anti brute-force backoff), khóa tự động khi rời máy và mã khôi phục **Recovery Key**. |
-| **5. Chống lộ bí mật & XSS** | Tự xóa mật khẩu khỏi clipboard sau **45 giây**; khóa Gemini API lưu mã hóa cục bộ và gửi qua header `x-goog-api-key` (không lộ trên URL); làm sạch 100% HTML bằng **DOMPurify**. |
+| **1. Lưu trữ 100% cục bộ** | Toàn bộ dữ liệu nằm trong **IndexedDB** của trình duyệt. Không có tài khoản đăng nhập máy chủ, không đặt cookie quảng cáo, tôn trọng `Do Not Track` và cho phép tắt đo lường ẩn danh trong Cài đặt. |
+| **2. Sao lưu `.buyobackup` v1.2 toàn diện** | Sao lưu chi tiết 100% dữ liệu: Links, Tài khoản, Cửa hàng, **Đơn PO & lịch nhắc giao**, **Hồ sơ doanh nghiệp (Logo PNG, Tên công ty, MST, Địa chỉ thuế, Người đại diện, SĐT)**, Ghi chú đầy đủ định dạng HTML/checklist/ảnh/tệp đính kèm, Cài đặt hệ thống; hỗ trợ mã hóa **AES-GCM-256** (**PBKDF2 600.000 vòng**) + **SHA-256 checksum**. Tương thích ngược 100% với `.fmbackup`. |
+| **3. Sao lưu 3-2-1 & Auto-Snapshots** | Tự động ghi gương `Buyo_AutoBackup_Latest.buyobackup` ra thư mục máy tính (hoặc Google Drive / OneDrive Desktop) và tự lưu **5 bản snapshot** mã hoá cục bộ; bản tự động luôn tự lọc bỏ mật khẩu thô & bí mật. |
+| **4. Khóa màn hình (Screen Shield)** | Mã PIN 6 số băm **PBKDF2 / SHA-256**, chống dò mật khẩu (anti brute-force backoff), khóa tự động khi rời máy và mã khôi phục **Recovery Key (`BUYO-...`)**. |
+| **5. Chống lộ bí mật & XSS** | Tự xóa mật khẩu khỏi clipboard sau **45 giây**; khóa Gemini API & SMTP lưu mã hóa cục bộ và gửi qua header `x-goog-api-key` (không lộ trên URL); làm sạch 100% HTML bằng **DOMPurify**. |
 | **6. Phòng thủ hạ tầng (OWASP)** | HTTP Security Headers chuẩn production (`Content-Security-Policy`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`), chặn SSRF cho SMTP, kiểm soát Trusted Origin và tự che bí mật trong log (`redactSecrets`). |
 
 ---
@@ -193,12 +205,13 @@ Buyo/
 │       ├── components/
 │       │   ├── layout/         # AppShell (228px Sidebar), Header, Mobile Drawer
 │       │   ├── notes/          # QuickNoteWindow, ImageEditorModal, LiveTextOverlay, SnippingTool
-│       │   └── ui/             # AppleLiquidDialog, CommandPalette, AppleDateTimePicker, Controls
+│       │   └── ui/             # AppleLiquidDialog, CommandPalette, AppleDatePicker, AppleDateTimePicker
 │       ├── features/
 │       │   ├── workspace/      # UnifiedWorkspacePage, WorkspaceTables, Drag & Drop, MapPreview
-│       │   └── settings/       # AppearanceTab, ShieldTab, BackupTab, AiKeysTab, SmtpTab
-│       ├── services/           # dataService, backupService, excelService, liveTextService, writingToolsService
-│       └── stores/             # Zustand stores (ui-store, note-store, security-store)
+│       │   ├── po/             # PurchaseOrdersPage, PODetailDrawer, POReminderModal
+│       │   └── settings/       # BackupTab, CompanyProfileTab, ShieldTab, SmtpTab, AiKeysTab, AppearanceTab
+│       ├── services/           # dataService, poParser, poService, companyProfileService, backupService, excelService
+│       └── stores/             # Zustand stores (ui-store, note-store, po-store, security-store)
 ├── server/                     # Express stateless SMTP & AI relay + security test suite
 ├── docs/                       # Logo nhận diện thương hiệu Buyo cho GitHub
 ├── vercel.json                 # Cấu hình Rewrite & HTTP Security Headers / CSP

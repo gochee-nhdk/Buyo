@@ -6,19 +6,22 @@ import {
   SFShieldFill,
   SFArchivebox,
   SFKey,
+  SFBuilding2,
 } from '@/components/ui/AppleIcon';
 import { dataService } from '@/services/dataService';
+import { poService } from '@/services/poService';
 import { persistentStorage, StorageStatus } from '@/services/storage/persistentStorage';
 import { autoBackupManager } from '@/services/autoBackupManager';
 import { SegmentedNavigation } from '@/components/ui/SegmentedNavigation';
 import { useDirectionalTab } from '@/lib/motion';
 import { BackupTab, type WorkspaceCounts } from './components/BackupTab';
+import { CompanyProfileTab } from './components/CompanyProfileTab';
 import { ShieldTab } from './components/ShieldTab';
 import { SmtpTab } from './components/SmtpTab';
 import { AiKeysTab } from './components/AiKeysTab';
 import { AppearanceTab } from './components/AppearanceTab';
 
-const SETTINGS_TABS = ['backup', 'shield', 'smtp', 'ai', 'appearance'] as const;
+const SETTINGS_TABS = ['backup', 'company', 'shield', 'smtp', 'ai', 'appearance'] as const;
 type SettingsTab = (typeof SETTINGS_TABS)[number];
 
 const isValidSettingsTab = (val: string | null): val is SettingsTab =>
@@ -56,6 +59,7 @@ export const SettingsPage: React.FC<{ isActive?: boolean }> = ({ isActive = true
     stores: 0,
     notes: 0,
     todos: 0,
+    poOrders: 0,
     activities: 0,
   });
   const [storageBytes, setStorageBytes] = useState<number>(0);
@@ -73,14 +77,18 @@ export const SettingsPage: React.FC<{ isActive?: boolean }> = ({ isActive = true
 
   const loadStats = useCallback(async () => {
     try {
-      const summary = await dataService.getWorkspaceSummary();
-      const acts = await dataService.getActivities(100);
+      const [summary, acts, pos] = await Promise.all([
+        dataService.getWorkspaceSummary(),
+        dataService.getActivities(100),
+        poService.getAllPOs().catch(() => []),
+      ]);
       setCounts({
         links: summary.totalLinks,
         accounts: summary.totalAccounts,
         stores: summary.totalStores,
         notes: summary.totalNotes ?? 0,
         todos: summary.totalTodos ?? 0,
+        poOrders: pos.length,
         activities: acts.length,
       });
 
@@ -138,6 +146,7 @@ export const SettingsPage: React.FC<{ isActive?: boolean }> = ({ isActive = true
             onChange={handleTabChange}
             items={[
               { id: 'backup', label: 'Sao lưu', icon: <SFArchivebox size={15} /> },
+              { id: 'company', label: 'Doanh nghiệp', icon: <SFBuilding2 size={15} /> },
               { id: 'shield', label: 'Bảo mật', icon: <SFShieldFill size={15} /> },
               { id: 'smtp', label: 'Gửi mail', icon: <SFEnvelope size={15} /> },
               { id: 'ai', label: 'API Key', icon: <SFKey size={15} /> },
@@ -157,6 +166,12 @@ export const SettingsPage: React.FC<{ isActive?: boolean }> = ({ isActive = true
                 onRefreshStats={loadStats}
                 onRefreshSyncStatus={loadStorageAndSyncStatus}
               />
+            </div>
+          )}
+
+          {visitedTabs.has('company') && (
+            <div className={activeTab === 'company' ? `${animationClass} block` : 'hidden'}>
+              <CompanyProfileTab />
             </div>
           )}
 

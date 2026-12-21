@@ -13,6 +13,7 @@ import type {
   PurchaseOrderRecord,
   StoredPOFile,
 } from '@/types/po';
+import type { CompanyProfile } from '@/types/workspace';
 import {
   computePOStatus,
   formatISODateVi,
@@ -447,7 +448,7 @@ class POService {
 
   async buildPOExportWorkbookBytes(
     orders: PurchaseOrderRecord[],
-    options: { logoPng?: Uint8Array | null } = {}
+    options: { logoPng?: Uint8Array | null; companyProfile?: CompanyProfile | null } = {}
   ): Promise<Uint8Array> {
     const {
       APPLE_HEADER_ROW_INDEX,
@@ -571,6 +572,7 @@ class POService {
       subtitle: 'Báo cáo Tổng hợp Đơn mua hàng (PO) • Buyo',
       badgeText: `${orders.length} đơn PO • ${Math.round(totalValue).toLocaleString('vi-VN')} ₫`,
       timestampText,
+      ...(options.companyProfile !== undefined ? { companyProfile: options.companyProfile } : {}),
       colRules: {
         STT: { min: 12, max: 12 },
         'Số chứng từ (PO)': { min: 18, max: 22 },
@@ -592,6 +594,7 @@ class POService {
       subtitle: 'Chi tiết Danh sách Mặt hàng theo PO • Buyo',
       badgeText: `${detailRows.length} dòng hàng • ${orders.length} đơn PO`,
       timestampText,
+      ...(options.companyProfile !== undefined ? { companyProfile: options.companyProfile } : {}),
       colRules: {
         STT: { min: 12, max: 12 },
         'Số PO': { min: 16, max: 20 },
@@ -634,6 +637,7 @@ class POService {
       {
         title: 'Buyo — Báo cáo Quản lý PO',
         ...(options.logoPng !== undefined ? { logoPng: options.logoPng } : {}),
+        ...(options.companyProfile !== undefined ? { companyProfile: options.companyProfile } : {}),
       }
     );
   }

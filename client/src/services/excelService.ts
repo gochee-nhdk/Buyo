@@ -9,6 +9,7 @@ import {
   ExcelTargetDataset,
   SheetPreview,
   ImportPreviewResult,
+  CompanyProfile,
 } from '@/types/workspace';
 import { idbGetAll, idbBulkPut, idbPut, STORES } from './storage/indexedDb';
 import { sealSecret } from './localSecretVault';
@@ -22,6 +23,13 @@ import {
   fetchAppLogoPng,
   triggerXlsxDownload,
 } from './xlsxAppleEnhancer';
+import {
+  decodeCompanyLogoPng,
+  formatCompanyMetaLine,
+  getCompanyProfile,
+  hasCompanyProfile,
+  resolveExcelBranding,
+} from './companyProfileService';
 
 const MAX_EXCEL_FILE_BYTES = 25 * 1024 * 1024; // 25 MB safety ceiling
 export const DEFAULT_MASK_PASSWORDS = true;
@@ -376,11 +384,12 @@ export interface AppleSheetBuildConfig {
   badgeText?: string;
   timestampText?: string;
   isSummarySheet?: boolean;
+  companyProfile?: CompanyProfile | null;
 }
 
 /**
  * Builds an Apple HIG-grade worksheet with:
- * - Rows 1-2: Branded Buyo header banner (Col A reserved for embedded 44x44 app logo)
+ * - Rows 1-2: Branded Company / Buyo header banner (Col A reserved for embedded 62x62 logo)
  * - Row 3: Generous whitespace spacer
  * - Row 4: Apple Deep Graphite table header with AutoFilter & Freeze Pane
  * - Rows 5+: Clean hairline-bordered zebra rows, wrapText + dynamic row heights, clickable URLs
@@ -390,12 +399,17 @@ export const buildAppleWorksheet = (config: AppleSheetBuildConfig): XLSX.WorkShe
     rows,
     columns,
     colRules = {},
-    appName = 'Buyo',
     subtitle,
     badgeText = '',
     timestampText = `Xuất lúc ${formatExportTimestamp()}`,
     isSummarySheet = false,
+    companyProfile,
   } = config;
+
+  const branding = resolveExcelBranding(subtitle, companyProfile);
+  const effectiveAppName = config.appName ?? branding.appName;
+  const effectiveSubtitle = branding.subtitle;
+  const hasLongCompanySubtitle = branding.isCustomCompany && effectiveSubtitle.length > 72;
 
   const colCount = Math.max(columns.length, 2);
   const lastColIdx = colCount - 1;
@@ -413,13 +427,13 @@ export const buildAppleWorksheet = (config: AppleSheetBuildConfig): XLSX.WorkShe
 
   // Construct AOA: Row 1 (Brand), Row 2 (Subtitle), Row 3 (Spacer), Row 4 (Table Header), Rows 5+ (Data)
   const bannerRow1 = new Array(colCount).fill('');
-  bannerRow1[titleStartCol] = appName;
+  bannerRow1[titleStartCol] = effectiveAppName;
   if (hasRightMeta && badgeText) {
     bannerRow1[rightStartCol] = badgeText;
   }
 
   const bannerRow2 = new Array(colCount).fill('');
-  bannerRow2[titleStartCol] = subtitle;
+  bannerRow2[titleStartCol] = effectiveSubtitle;
   if (hasRightMeta && timestampText) {
     bannerRow2[rightStartCol] = timestampText;
   }
@@ -457,10 +471,10 @@ export const buildAppleWorksheet = (config: AppleSheetBuildConfig): XLSX.WorkShe
   // 4. Freeze Panes hint (also enforced cleanly in OOXML by enhanceXlsxWithAppleOoxml)
   ws['!views'] = [{ state: 'frozen', ySplit: APPLE_HEADER_ROW_INDEX + 1 }];
 
-  // 5. Dynamic Row Heights (prevents any URL or note clipping; 54pt Rows 1-2 frames the 62x62px logo)
+  // 5. Dynamic Row Heights (prevents any URL or note clipping; 54pt+ Rows 1-2 frames the 62x62px logo)
   const rowHeights: XLSX.RowInfo[] = [
-    { hpt: 32 }, // Row 1: App Name & Badge
-    { hpt: 22 }, // Row 2: Subtitle & Timestamp
+    { hpt: 32 }, // Row 1: Company / App Name & Badge
+    { hpt: hasLongCompanySubtitle ? 34 : 22 }, // Row 2: Subtitle (+ Company Tax/Contact Info) & Timestamp
     { hpt: 10 }, // Row 3: Apple breathing-room spacer
     { hpt: 30 }, // Row 4: Table Header
   ];
@@ -519,7 +533,7 @@ export const buildAppleWorksheet = (config: AppleSheetBuildConfig): XLSX.WorkShe
         continue;
       }
 
-      // Row 2: Subtitle & Export Timestamp with subtle bottom divider
+      // Row 2: Subtitle (+ optional company metadata) & Export Timestamp with subtle bottom divider
       if (R === 1) {
         const isRight = hasRightMeta && C >= rightStartCol;
         cell.s = {
@@ -533,6 +547,7 @@ export const buildAppleWorksheet = (config: AppleSheetBuildConfig): XLSX.WorkShe
             vertical: 'center',
             horizontal: isRight ? 'right' : 'left',
             indent: wideFirstCol && C === 0 ? 11 : 0,
+            wrapText: !isRight && hasLongCompanySubtitle,
           },
           border: bannerBottomBorder,
         };
@@ -691,15 +706,21 @@ export const applyWorksheetStyles = (
 export const buildAppleWorkbookBytes = async (
   wb: XLSX.WorkBook,
   sheetEnhancements: AppleSheetEnhancementOptions[],
-  options: { title?: string; logoPng?: Uint8Array | null } = {}
+  options: { title?: string; logoPng?: Uint8Array | null; companyProfile?: CompanyProfile | null } = {}
 ): Promise<Uint8Array> => {
   const rawArray = XLSX.write(wb, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer | Uint8Array;
   const rawBytes = rawArray instanceof Uint8Array ? rawArray : new Uint8Array(rawArray);
-  const logoPng = options.logoPng !== undefined ? options.logoPng : await fetchAppLogoPng();
+  const effectiveProfile = options.companyProfile !== undefined ? options.companyProfile : getCompanyProfile();
+  const customLogoPng = hasCompanyProfile(effectiveProfile) ? decodeCompanyLogoPng(effectiveProfile?.logoDataUrl) : null;
+  const logoPng = options.logoPng !== undefined ? options.logoPng : (customLogoPng ?? (await fetchAppLogoPng()));
+  const effectiveTitle =
+    effectiveProfile?.companyName?.trim() && options.title
+      ? options.title.replace(/^Buyo\s*[—-]\s*/i, `${effectiveProfile.companyName.trim()} — `)
+      : options.title;
   return enhanceXlsxWithAppleOoxml(rawBytes, {
     sheets: sheetEnhancements,
     logoPng,
-    title: options.title,
+    title: effectiveTitle,
   });
 };
 
@@ -1361,7 +1382,7 @@ class ExcelService {
         [{ freezeRow: APPLE_HEADER_ROW_INDEX + 1, tabColorRgb: T.tabColors.LINK, hideGridLines: true, landscape: true, embedLogo: true }],
         { title: 'Buyo — Danh mục Liên kết' }
       );
-      triggerXlsxDownload(bytes, `FM_Workspace_Links_${dateStamp}.xlsx`);
+      triggerXlsxDownload(bytes, `Buyo_LienKet_${dateStamp}.xlsx`);
     } else if (dataset === 'ACCOUNT') {
       const maskPasswords = options.maskPasswords ?? DEFAULT_MASK_PASSWORDS;
       const items = await dataService.getAccounts();
@@ -1395,7 +1416,7 @@ class ExcelService {
         [{ freezeRow: APPLE_HEADER_ROW_INDEX + 1, tabColorRgb: T.tabColors.ACCOUNT, hideGridLines: true, landscape: true, embedLogo: true }],
         { title: 'Buyo — Tài khoản Phần mềm' }
       );
-      triggerXlsxDownload(bytes, `FM_Workspace_Accounts_${dateStamp}.xlsx`);
+      triggerXlsxDownload(bytes, `Buyo_TaiKhoan_${dateStamp}.xlsx`);
     } else if (dataset === 'STORE') {
       const items = await dataService.getStores();
       const columns = ['STT', 'Mã cửa hàng', 'Địa chỉ', 'Google Maps', 'Loại cửa hàng'];
@@ -1426,7 +1447,7 @@ class ExcelService {
         [{ freezeRow: APPLE_HEADER_ROW_INDEX + 1, tabColorRgb: T.tabColors.STORE, hideGridLines: true, landscape: true, embedLogo: true }],
         { title: 'Buyo — Danh sách Cửa hàng' }
       );
-      triggerXlsxDownload(bytes, `FM_Workspace_Stores_${dateStamp}.xlsx`);
+      triggerXlsxDownload(bytes, `Buyo_CuaHang_${dateStamp}.xlsx`);
     }
 
     await dataService.logActivity('export', dataset, 'export-single', `Xuất Excel tập dữ liệu: ${dataset}`);
@@ -1507,7 +1528,7 @@ class ExcelService {
       ],
       { title: 'Buyo — Mẫu nhập liệu chuẩn' }
     );
-    triggerXlsxDownload(bytes, 'FM_WORKSPACE_TEMPLATE_MAU.xlsx');
+    triggerXlsxDownload(bytes, 'Buyo_Template_Mau.xlsx');
   }
 
   // Export full workspace to a multi-sheet Apple HIG workbook with Executive Cover + Logo
@@ -1530,14 +1551,28 @@ class ExcelService {
     const timestampText = `Xuất lúc ${exportDateStr}`;
     const totalRecords = links.length + accounts.length + stores.length + textNotes.length + todoNotes.length;
 
+    const companyProfile = getCompanyProfile();
+    const hasCompany = hasCompanyProfile(companyProfile);
+    const companySummaryRows = hasCompany
+      ? [
+          {
+            'DANH MỤC HỆ THỐNG': 'Đơn vị / Doanh nghiệp',
+            'THÔNG SỐ / SỐ LƯỢNG': shieldFormula(companyProfile.companyName || 'Buyo • Gọn việc trọn nhịp'),
+            'CHI TIẾT & HƯỚNG DẪN': shieldFormula(formatCompanyMetaLine(companyProfile) || 'Thông tin doanh nghiệp được cấu hình trong Buyo'),
+          },
+        ]
+      : [
+          {
+            'DANH MỤC HỆ THỐNG': 'Ứng dụng & Hệ sinh thái',
+            'THÔNG SỐ / SỐ LƯỢNG': 'Buyo • Gọn việc trọn nhịp',
+            'CHI TIẾT & HƯỚNG DẪN': 'Báo cáo dữ liệu nội bộ doanh nghiệp chuẩn Apple HIG, xuất trực tiếp từ Buyo',
+          },
+        ];
+
     // Sheet 1: TỔNG QUAN (Executive Summary & Index)
     const summaryColumns = ['DANH MỤC HỆ THỐNG', 'THÔNG SỐ / SỐ LƯỢNG', 'CHI TIẾT & HƯỚNG DẪN'];
     const summaryRows = [
-      {
-        'DANH MỤC HỆ THỐNG': 'Ứng dụng & Hệ sinh thái',
-        'THÔNG SỐ / SỐ LƯỢNG': 'Buyo • Gọn việc trọn nhịp',
-        'CHI TIẾT & HƯỚNG DẪN': 'Báo cáo sao lưu chuẩn Apple HIG, trích xuất trực tiếp từ Workspace cá nhân',
-      },
+      ...companySummaryRows,
       {
         'DANH MỤC HỆ THỐNG': 'Thời gian trích xuất dữ liệu',
         'THÔNG SỐ / SỐ LƯỢNG': exportDateStr,
@@ -1561,17 +1596,17 @@ class ExcelService {
       {
         'DANH MỤC HỆ THỐNG': '1. Lối tắt Liên kết (Sheet: LINK)',
         'THÔNG SỐ / SỐ LƯỢNG': `${links.length} liên kết`,
-        'CHI TIẾT & HƯỚNG DẪN': 'Danh mục links Bravo, ERP, Báo cáo, Drive, Portal, Form mẫu',
+        'CHI TIẾT & HƯỚNG DẪN': 'Danh mục đường dẫn ERP, Báo cáo, Drive, Portal, Form mẫu nội bộ',
       },
       {
         'DANH MỤC HỆ THỐNG': '2. Két bảo mật Tài khoản (Sheet: ACCOUNT)',
         'THÔNG SỐ / SỐ LƯỢNG': `${accounts.length} tài khoản`,
-        'CHI TIẾT & HƯỚNG DẪN': 'Thông tin tài khoản phần mềm tác nghiệp (SAP, POS, Bravo, Portal...)',
+        'CHI TIẾT & HƯỚNG DẪN': 'Thông tin tài khoản phần mềm tác nghiệp doanh nghiệp (ERP, SAP, POS, Portal...)',
       },
       {
         'DANH MỤC HỆ THỐNG': '3. Danh mục Cửa hàng (Sheet: DS CH)',
         'THÔNG SỐ / SỐ LƯỢNG': `${stores.length} chi nhánh`,
-        'CHI TIẾT & HƯỚNG DẪN': 'Tra cứu mã chi nhánh FM, địa chỉ thực tế và vị trí Google Maps',
+        'CHI TIẾT & HƯỚNG DẪN': 'Tra cứu mã chi nhánh/cửa hàng, địa chỉ thực tế và vị trí Google Maps',
       },
       {
         'DANH MỤC HỆ THỐNG': '4. Ghi chú Cá nhân (Sheet: GHI CHÚ)',

@@ -182,7 +182,7 @@ export const SmtpTab: React.FC = React.memo(() => {
             </label>
             <input
               type="email"
-              placeholder="vd: thumua.farmers@gmail.com"
+              placeholder="vd: thumua@doanhnghiep.vn"
               value={smtpEmail}
               onChange={(e) => setSmtpEmail(e.target.value)}
               className="w-full px-3.5 py-2 rounded-xl text-[13px] bg-white dark:bg-white/10 border border-black/12 dark:border-white/15 outline-none focus:border-[#0088FF] dark:focus:border-[#0091FF] focus:ring-2 focus:ring-[#0088FF]/25 text-[#1d1d1f] dark:text-white transition-[border-color] duration-180 ease-spring"

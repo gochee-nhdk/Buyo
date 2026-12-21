@@ -15,6 +15,12 @@ import { scrubSensitivePasswordsFromPayload } from './localFolderBackup.js';
 import { isRasterImageAttachment } from './noteService.js';
 import { cryptoService } from './cryptoService.js';
 import {
+  sanitizeCompanyProfile,
+  hasCompanyProfile,
+  decodeCompanyLogoPng,
+  formatCompanyMetaLine,
+} from './companyProfileService.js';
+import {
   initVault,
   sealSecret,
   setCachedLocalSecret,
@@ -556,6 +562,58 @@ async function runTests() {
   } finally {
     (globalThis as any).localStorage = prevLs2;
   }
+
+  // 17. Company Profile sanitization, PNG magic bytes validation, PO manifest & secrets scrubbing
+  const cleanCo = sanitizeCompanyProfile({
+    companyName: '  Công ty TNHH   Alpha  ',
+    taxCode: '0312345678',
+    taxAddress: '123 Nguyễn Huệ, Q.1, TP.HCM',
+    representative: 'Nguyễn Văn A',
+    phone: '028 3822 1234',
+    logoDataUrl: 'data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=', // must be rejected (only PNG allowed)
+  });
+  assert(
+    hasCompanyProfile(cleanCo) &&
+      cleanCo.companyName === 'Công ty TNHH Alpha' &&
+      !cleanCo.logoDataUrl &&
+      formatCompanyMetaLine(cleanCo).includes('MST: 0312345678'),
+    '17.1: sanitizeCompanyProfile normalizes fields and rejects non-PNG/SVG logo data URIs'
+  );
+  assert(
+    decodeCompanyLogoPng('data:image/png;base64,AAAA') === null,
+    '17.2: decodeCompanyLogoPng rejects base64 payloads without valid PNG magic bytes'
+  );
+  const poManifest = buildBackupManifest(
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    { theme: 'system' },
+    [{ id: 'po_1', poNumber: 'PO-12345', status: 'received', items: [] } as any],
+    cleanCo
+  );
+  assert(
+    poManifest.poOrders?.total === 1 &&
+      poManifest.poOrders?.received === 1 &&
+      poManifest.hasCompanyProfile === true,
+    '17.3: buildBackupManifest accurately tracks PO orders and Company Profile presence'
+  );
+  const scrubbedWithSecrets = JSON.parse(
+    scrubSensitivePasswordsFromPayload(
+      JSON.stringify({
+        accounts: [],
+        notes: [],
+        secrets: { geminiApiKey: 'AIzaSySecret' },
+        companyProfile: cleanCo,
+      })
+    )
+  );
+  assert(
+    !('secrets' in scrubbedWithSecrets) && scrubbedWithSecrets.companyProfile?.taxCode === '0312345678',
+    '17.4: Local folder auto-backup strips secrets while preserving Company Profile'
+  );
 
   console.log('\n=== ALL BACKUP & RESTORE SECURITY & INTEGRITY TESTS PASSED! ===');
 }

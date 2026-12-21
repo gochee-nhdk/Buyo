@@ -455,7 +455,7 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
           </div>
 
           <p className="text-[13px] text-[#86868b] dark:text-[#a1a1a6] leading-relaxed">
-            Buyo không thu thập hay lưu trữ dữ liệu công việc cá nhân trên máy chủ trung tâm. Bạn có thể xem chi tiết Chính sách bảo mật, Điều khoản sử dụng hoặc tắt hoàn toàn đo lường hiệu năng ẩn danh bất cứ lúc nào.
+            Buyo là không gian làm việc và quản lý mua hàng (PO) nội bộ dành cho mọi doanh nghiệp theo kiến trúc Local-First — không thu thập hay lưu trữ dữ liệu vận hành, đơn hàng hay hồ sơ doanh nghiệp trên máy chủ trung tâm. Bạn có thể xem chi tiết Chính sách bảo mật, Điều khoản sử dụng hoặc tắt đo lường hiệu năng ẩn danh bất cứ lúc nào.
           </p>
 
           <div className="rounded-[16px] p-3.5 bg-black/[0.025] dark:bg-white/[0.04] border border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between gap-4">
@@ -1353,17 +1353,20 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
               <h3 className="font-semibold text-[16px] text-[#1d1d1f] dark:text-white">
                 Chính sách bảo mật — Buyo
               </h3>
-              <p>
-                <strong className="text-[#1d1d1f] dark:text-white">1. Kiến trúc Local-First:</strong> Toàn bộ ghi chú, công việc, danh bạ cửa hàng, liên kết và khóa bí mật (API Key, SMTP) được lưu trực tiếp trong IndexedDB / bộ nhớ cục bộ trên thiết bị của bạn và có thể mã hóa bằng AES-256 khi bật Screen Shield.
+              <p className="text-[11.5px] text-[#86868b] dark:text-[#98989d]">
+                Cập nhật lần cuối: Tháng 12/2026 • Áp dụng cho toàn bộ người dùng và doanh nghiệp sử dụng Buyo
               </p>
               <p>
-                <strong className="text-[#1d1d1f] dark:text-white">2. Xử lý AI &amp; Email (Stateless Proxy):</strong> Khi bạn chủ động kích hoạt tính năng Trợ lý AI hoặc gửi thông báo SMTP, yêu cầu chỉ đi qua máy chủ trung gian phi trạng thái (không lưu lịch sử nội dung hay khóa API vào cơ sở dữ liệu) để kết nối trực tiếp đến Google Gemini API hoặc máy chủ SMTP do doanh nghiệp/bạn cấu hình.
+                <strong className="text-[#1d1d1f] dark:text-white">1. Kiến trúc 100% Local-First:</strong> Toàn bộ dữ liệu tác nghiệp của doanh nghiệp — gồm Links, Tài khoản phần mềm, Danh bạ cửa hàng/chi nhánh, Đơn mua hàng (PO) &amp; tệp PDF/ảnh gốc, Ghi chú định dạng đầy đủ, Việc cần làm, Hồ sơ doanh nghiệp (Logo, Tên công ty, MST, Địa chỉ thuế, Người đại diện, SĐT) và khóa bí mật (API Key, SMTP) — được lưu trực tiếp trong IndexedDB / bộ nhớ cục bộ trên thiết bị của bạn và mã hóa AES-GCM-256 tại thiết bị.
               </p>
               <p>
-                <strong className="text-[#1d1d1f] dark:text-white">3. Quyền riêng tư &amp; Đo lường:</strong> Buyo không bán dữ liệu, không đặt cookie quảng cáo và tôn trọng tín hiệu <code>Do Not Track</code> cũng như công tắc tắt đo lường hiệu năng ẩn danh tại mục Bảo mật.
+                <strong className="text-[#1d1d1f] dark:text-white">2. Xử lý AI, OCR &amp; Email (Stateless Relay):</strong> Các tệp PO PDF thuần văn bản được trích xuất 100% offline ngay trên trình duyệt. Khi bạn chủ động kích hoạt Trợ lý AI, Live Text OCR đám mây hoặc gửi email nhắc giao hàng qua SMTP, yêu cầu chỉ đi qua máy chủ chuyển tiếp phi trạng thái (không ghi log nội dung, không lưu tệp PO hay khóa API vào cơ sở dữ liệu) để kết nối trực tiếp tới Google Gemini API hoặc máy chủ SMTP do bạn tự cấu hình.
               </p>
               <p>
-                <strong className="text-[#1d1d1f] dark:text-white">4. Quyền kiểm soát dữ liệu:</strong> Bạn toàn quyền xuất toàn bộ dữ liệu ra tệp <code>.buyobackup</code> / Excel hoặc xóa sạch dữ liệu cục bộ trên thiết bị bất kỳ lúc nào.
+                <strong className="text-[#1d1d1f] dark:text-white">3. Quyền riêng tư &amp; Không theo dõi:</strong> Buyo không bán dữ liệu, không đặt cookie quảng cáo và luôn tôn trọng tín hiệu <code>Do Not Track</code> cũng như công tắc tắt đo lường hiệu năng ẩn danh tại mục Bảo mật.
+              </p>
+              <p>
+                <strong className="text-[#1d1d1f] dark:text-white">4. Toàn quyền sở hữu &amp; Sao lưu 3-2-1:</strong> Bạn và doanh nghiệp sở hữu toàn bộ dữ liệu của mình, có thể xuất file <code>.buyobackup</code> (mã hóa AES-GCM-256), đồng bộ tự động ra thư mục cục bộ/Cloud Drive, xuất Excel mang thương hiệu doanh nghiệp hoặc xóa trắng dữ liệu thiết bị bất kỳ lúc nào.
               </p>
             </div>
           ) : (
@@ -1371,17 +1374,23 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
               <h3 className="font-semibold text-[16px] text-[#1d1d1f] dark:text-white">
                 Điều khoản sử dụng — Buyo
               </h3>
-              <p>
-                <strong className="text-[#1d1d1f] dark:text-white">1. Bản quyền phần mềm:</strong> Buyo (&ldquo;Gọn việc trọn nhịp&rdquo;) là phần mềm độc quyền thuộc bản quyền của Buyo (All Rights Reserved). Nghiêm cấm sao chép, phân phối lại hoặc khai thác thương mại trái phép mã nguồn khi chưa có văn bản chấp thuận.
+              <p className="text-[11.5px] text-[#86868b] dark:text-[#98989d]">
+                Cập nhật lần cuối: Tháng 12/2026 • Áp dụng cho phiên bản thương mại &amp; triển khai nội bộ doanh nghiệp
               </p>
               <p>
-                <strong className="text-[#1d1d1f] dark:text-white">2. Trách nhiệm sao lưu &amp; khóa bảo vệ:</strong> Do dữ liệu được lưu 100% cục bộ trên thiết bị và mã hóa đầu cuối khi bật PIN/Passphrase, bạn chịu trách nhiệm sao lưu định kỳ tệp <code>.buyobackup</code> và lưu giữ Mã khôi phục (Recovery Key).
+                <strong className="text-[#1d1d1f] dark:text-white">1. Phạm vi sử dụng &amp; Bản quyền:</strong> Buyo (&ldquo;Gọn việc trọn nhịp&rdquo;) là nền tảng không gian làm việc và theo dõi đơn mua hàng (PO) nội bộ dành cho cá nhân và mọi tổ chức, doanh nghiệp. Mã nguồn và nhận diện Buyo được bảo hộ bản quyền theo giấy phép phát hành công bố tại kho dự án chính thức.
               </p>
               <p>
-                <strong className="text-[#1d1d1f] dark:text-white">3. Dịch vụ bên thứ ba (BYOK):</strong> Khi tự cung cấp khóa API Google Gemini hoặc tài khoản SMTP nội bộ, bạn cam kết tuân thủ điều khoản sử dụng và hạn mức chi phí của Google và nhà cung cấp dịch vụ email tương ứng.
+                <strong className="text-[#1d1d1f] dark:text-white">2. Dữ liệu doanh nghiệp &amp; Thương hiệu xuất báo cáo:</strong> Bạn chịu trách nhiệm về tính chính xác và quyền sử dụng đối với logo, mã số thuế, thông tin doanh nghiệp và chứng từ PO được nhập vào hệ thống hoặc xuất ra tệp Excel.
               </p>
               <p>
-                <strong className="text-[#1d1d1f] dark:text-white">4. Giới hạn trách nhiệm:</strong> Phần mềm được cung cấp theo nguyên trạng (&ldquo;as is&rdquo;); chúng tôi không chịu trách nhiệm đối với tổn thất dữ liệu phát sinh do xóa dữ liệu trình duyệt, mất thiết bị hoặc quên mã khôi phục.
+                <strong className="text-[#1d1d1f] dark:text-white">3. Trách nhiệm sao lưu &amp; Mã khôi phục:</strong> Vì Buyo vận hành Local-First và mã hóa đầu cuối khi bật PIN/Passphrase (zero-knowledge), bạn chịu trách nhiệm sao lưu định kỳ tệp <code>.buyobackup</code> (hoặc bật đồng bộ thư mục cục bộ) và lưu giữ an toàn Mã khôi phục (Recovery Key).
+              </p>
+              <p>
+                <strong className="text-[#1d1d1f] dark:text-white">4. Dịch vụ bên thứ ba (BYOK):</strong> Khi tự cung cấp khóa API Google Gemini hoặc tài khoản SMTP doanh nghiệp, bạn cam kết tuân thủ chính sách sử dụng, bảo mật nội bộ và hạn mức chi phí của nhà cung cấp dịch vụ tương ứng.
+              </p>
+              <p>
+                <strong className="text-[#1d1d1f] dark:text-white">5. Giới hạn trách nhiệm:</strong> Phần mềm được cung cấp theo nguyên trạng (&ldquo;as is&rdquo;); nhà phát triển không chịu trách nhiệm đối với mất mát dữ liệu phát sinh do xóa dữ liệu trình duyệt, hỏng/mất thiết bị, quên mật khẩu sao lưu hoặc sai sót nhập liệu chứng từ.
               </p>
             </div>
           )}

@@ -122,6 +122,9 @@ export function scrubSensitivePasswordsFromPayload(payloadStr: string): string {
       password: '',
     }));
   }
+  if (parsed && typeof parsed === 'object' && 'secrets' in parsed) {
+    delete parsed.secrets;
+  }
   return JSON.stringify(parsed);
 }
 
@@ -240,7 +243,7 @@ export async function syncPayloadToLocalFolder(
 
     const backupFile = {
       header: {
-        appName: 'FM_WORKSPACE',
+        appName: 'BUYO',
         version: '1.2',
         exportedAt: nowIso,
         checksum,
@@ -252,6 +255,7 @@ export async function syncPayloadToLocalFolder(
           notes: Number(itemCounts.notes ?? 0),
           todos: Number(itemCounts.todos ?? 0),
           attachments: Number(itemCounts.attachments ?? 0),
+          poOrders: Number(itemCounts.poOrders ?? 0),
         },
       },
       payload: scrubbedPayload,

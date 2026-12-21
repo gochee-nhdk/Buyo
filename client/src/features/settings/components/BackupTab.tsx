@@ -40,6 +40,7 @@ export interface WorkspaceCounts {
   stores: number;
   notes: number;
   todos: number;
+  poOrders?: number;
   activities: number;
 }
 
@@ -65,7 +66,7 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
     const [importResult, setImportResult] = useState<BackupImportResult | null>(null);
     const [importConflictStrategy, setImportConflictStrategy] =
       useState<BackupImportOptions['conflictStrategy']>('skip');
-    const [restoreSettingsOnImport, setRestoreSettingsOnImport] = useState(false);
+    const [restoreSettingsOnImport, setRestoreSettingsOnImport] = useState(true);
     const [restoreSecretsOnImport, setRestoreSecretsOnImport] = useState(true);
     const backupFileInputRef = useRef<HTMLInputElement>(null);
 
@@ -134,9 +135,9 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
           restoreSettings: true,
         });
         if (res.success) {
-          const total = res.links + res.accounts + res.stores + res.notes + (res.todos || 0) + res.attachments;
+          const total = res.links + res.accounts + res.stores + res.notes + (res.todos || 0) + res.attachments + (res.poOrders || 0);
           toast.success(
-            `✅ Đã khôi phục ${total} mục từ bản chụp tự động (giữ nguyên định dạng ghi chú)!`,
+            `✅ Đã khôi phục ${total} mục từ bản chụp tự động (gồm PO, hồ sơ doanh nghiệp & định dạng ghi chú)!`,
             { duration: 6000 }
           );
           await onRefreshStats();
@@ -346,10 +347,15 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
               result.stores +
               result.notes +
               (result.todos || 0) +
-              result.attachments;
-            const secretSuffix = result.secretsRestored ? ', API Key & SMTP' : '';
+              result.attachments +
+              (result.poOrders || 0);
+            const extraParts: string[] = [];
+            if (result.poOrders) extraParts.push(`${result.poOrders} PO`);
+            if (result.companyProfileRestored) extraParts.push('Hồ sơ DN');
+            if (result.secretsRestored) extraParts.push('API Key & SMTP');
+            const extraSuffix = extraParts.length > 0 ? `, ${extraParts.join(', ')}` : '';
             toast.success(
-              `✅ Nhập thành công ${total} mục! (${result.links} Links, ${result.accounts} TK, ${result.stores} CH, ${result.notes} Ghi chú, ${result.todos || 0} To-do, ${result.attachments} Tệp${secretSuffix})`,
+              `✅ Nhập thành công ${total} mục! (${result.links} Links, ${result.accounts} TK, ${result.stores} CH, ${result.notes} Ghi chú, ${result.todos || 0} To-do, ${result.attachments} Tệp${extraSuffix})`,
               { duration: 7000 }
             );
             await onRefreshStats();
@@ -453,11 +459,12 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
             </div>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 text-center">
+          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5 text-center">
             {[
               { label: 'Links lưu trữ', value: String(counts.links), tone: 'text-[#1d1d1f] dark:text-[#f5f5f7]' },
               { label: 'Tài khoản', value: String(counts.accounts), tone: 'text-[#1d1d1f] dark:text-[#f5f5f7]' },
               { label: 'Cửa hàng', value: String(counts.stores), tone: 'text-[#1d1d1f] dark:text-[#f5f5f7]' },
+              { label: 'Đơn PO', value: String(counts.poOrders ?? 0), tone: 'text-[#5856d6] dark:text-[#bf5af2]' },
               { label: 'Ghi chú', value: String(counts.notes), tone: 'text-[#d97706] dark:text-[#ffb340]' },
               { label: 'Việc cần làm', value: String(counts.todos), tone: 'text-[#0071e3] dark:text-[#64d2ff]' },
             ].map((item) => (
@@ -577,7 +584,7 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
           </div>
 
           <p className="text-[13px] text-[#86868b] dark:text-[#a1a1a6] leading-relaxed">
-            Hệ thống tự động chụp toàn bộ Links, Tài khoản, Cửa hàng, Ghi chú (giữ nguyên toàn bộ định dạng HTML, tiêu đề, màu chữ, bảng biểu, checklist, nhắc hẹn) và Cài đặt mỗi khi dữ liệu thay đổi hoặc khi đóng tab, mã hóa AES-GCM-256 trong IndexedDB.
+            Hệ thống tự động chụp toàn bộ Links, Tài khoản, Cửa hàng, Đơn mua hàng (PO) &amp; lịch nhắc giao, Thông tin doanh nghiệp (logo &amp; MST), Ghi chú (giữ nguyên toàn bộ định dạng HTML, tiêu đề, màu chữ, bảng biểu, checklist, nhắc hẹn) và Cài đặt hệ thống mỗi khi dữ liệu thay đổi hoặc khi đóng tab, mã hóa AES-GCM-256 trong IndexedDB.
             {lastAutoBackupTime && (
               <>
                 {' '}Cập nhật gần nhất:{' '}
@@ -607,7 +614,7 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
                       )}
                     </div>
                     <p className="text-[11.5px] text-[#6e6e73] dark:text-[#a1a1a6] tabular-nums">
-                      {snap.counts?.links ?? 0} Links • {snap.counts?.accounts ?? 0} TK • {snap.counts?.stores ?? 0} CH • {snap.counts?.notes ?? 0} Ghi chú • {snap.counts?.todos ?? 0} Việc cần làm
+                      {snap.counts?.links ?? 0} Links • {snap.counts?.accounts ?? 0} TK • {snap.counts?.stores ?? 0} CH • {snap.counts?.poOrders ?? 0} PO • {snap.counts?.notes ?? 0} Ghi chú • {snap.counts?.todos ?? 0} Việc cần làm
                     </p>
                   </div>
                   <Button
@@ -723,7 +730,7 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
           <p className="text-[13px] text-[#86868b] dark:text-[#a1a1a6] leading-relaxed">
             Xuất <strong className="text-[#1d1d1f] dark:text-[#f5f5f7] font-semibold">toàn bộ dữ liệu chi tiết (v1.2)</strong> ra file{' '}
             <code className="text-[12px] px-1.5 py-0.5 rounded-md bg-black/[0.06] dark:bg-white/10 font-mono">.buyobackup</code>{' '}
-            (tương thích ngược hoàn toàn với file <code className="text-[12px] px-1 py-0.5 rounded-md bg-black/[0.05] dark:bg-white/10 font-mono">.fmbackup</code> cũ) — bao gồm Links, Tài khoản, Cửa hàng, <em>toàn bộ Ghi chú &amp; định dạng đầy đủ</em> (HTML, tiêu đề H1–H3, in đậm/nghiêng/gạch chân, màu chữ, bảng biểu, danh sách, checklist To-do, nhắc hẹn, ảnh &amp; tệp đính kèm), Lịch sử hoạt động và Cài đặt giao diện/AI.
+            (tương thích ngược hoàn toàn với file <code className="text-[12px] px-1 py-0.5 rounded-md bg-black/[0.05] dark:bg-white/10 font-mono">.fmbackup</code> cũ) — bao gồm Links, Tài khoản, Cửa hàng, <strong>Đơn mua hàng (PO) &amp; lịch nhắc giao hàng</strong>, <strong>Thông tin doanh nghiệp (Logo, Tên công ty, MST, Địa chỉ thuế, Người đại diện, SĐT)</strong>, <em>toàn bộ Ghi chú &amp; định dạng đầy đủ</em> (HTML, tiêu đề H1–H3, in đậm/nghiêng/gạch chân, màu chữ, bảng biểu, danh sách, checklist To-do, nhắc hẹn, ảnh &amp; tệp đính kèm), Lịch sử hoạt động và toàn bộ Cài đặt hệ thống.
             Hỗ trợ mã hóa AES-GCM-256 bằng mật khẩu cá nhân để bảo vệ 100% dữ liệu.
           </p>
 

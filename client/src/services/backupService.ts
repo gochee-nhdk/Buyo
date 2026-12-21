@@ -32,11 +32,19 @@ import { useUiStore, type Theme } from '@/stores/ui-store';
 import type { PurchaseOrderRecord } from '@/types/po';
 import DOMPurify from 'dompurify';
 import {
+  COMPANY_PROFILE_STORAGE_KEY,
+  getCompanyProfile,
+  hasCompanyProfile,
+  sanitizeCompanyProfile,
+  saveCompanyProfile,
+} from './companyProfileService';
+import {
   LinkItem,
   AccountItem,
   StoreItem,
   ActivityLogItem,
   QuickNoteItem,
+  CompanyProfile,
   SerializedAttachment,
   EmailProviderType,
   FMBackupFile,
@@ -160,10 +168,49 @@ export function collectExportSettings(): FMBackupPayload['settings'] {
       if (preferredAiModel && /^[a-z0-9._-]{2,80}$/i.test(preferredAiModel)) {
         extraSettings.preferredAiModel = preferredAiModel;
       }
+
+      const analyticsOptOut = localStorage.getItem('fm_analytics_opt_out');
+      if (analyticsOptOut === '1' || analyticsOptOut === 'true') {
+        extraSettings.analyticsOptOut = true;
+      }
     }
   } catch (_) {}
 
   return { ...extraSettings, theme };
+}
+
+const PO_REMINDER_SETTINGS_STORAGE_KEY = 'fm_po_reminder_settings_v1';
+
+function collectPOReminderSettingsForBackup(): Record<string, unknown> | undefined {
+  try {
+    if (typeof localStorage === 'undefined') return undefined;
+    const raw = localStorage.getItem(PO_REMINDER_SETTINGS_STORAGE_KEY);
+    if (!raw) return undefined;
+    const parsed = safeJsonParse<Record<string, unknown>>(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return undefined;
+    return parsed;
+  } catch {
+    return undefined;
+  }
+}
+
+function sanitizePOReminderSettings(raw: unknown): Record<string, unknown> | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const src = raw as Record<string, unknown>;
+  const clean: Record<string, unknown> = {};
+  if (typeof src.enabled === 'boolean') clean.enabled = src.enabled;
+  if (typeof src.notifyDMinus1 === 'boolean') clean.notifyDMinus1 = src.notifyDMinus1;
+  if (typeof src.notifyOnDeliveryDay === 'boolean') clean.notifyOnDeliveryDay = src.notifyOnDeliveryDay;
+  if (typeof src.notifyOverdueDigest === 'boolean') clean.notifyOverdueDigest = src.notifyOverdueDigest;
+  if (typeof src.notifyHour === 'number' && Number.isInteger(src.notifyHour) && src.notifyHour >= 0 && src.notifyHour <= 23) {
+    clean.notifyHour = src.notifyHour;
+  }
+  if (typeof src.notifyDesktop === 'boolean') clean.notifyDesktop = src.notifyDesktop;
+  if (typeof src.notifyEmail === 'boolean') clean.notifyEmail = src.notifyEmail;
+  if (typeof src.recipientEmail === 'string' && src.recipientEmail.trim().length <= 254) {
+    clean.recipientEmail = src.recipientEmail.trim();
+  }
+  return Object.keys(clean).length > 0 ? clean : null;
 }
 
 export function buildBackupManifest(
@@ -173,7 +220,9 @@ export function buildBackupManifest(
   allNotes: QuickNoteItem[],
   attachments: SerializedAttachment[],
   activities: ActivityLogItem[],
-  settings: FMBackupPayload['settings']
+  settings: FMBackupPayload['settings'],
+  purchaseOrders: PurchaseOrderRecord[] = [],
+  companyProfile?: CompanyProfile | null
 ): FMBackupManifest {
   const textNotes = allNotes.filter((n) => n.noteType !== 'checklist');
   const todoNotes = allNotes.filter((n) => n.noteType === 'checklist');
@@ -230,6 +279,12 @@ export function buildBackupManifest(
       total: attachments.length,
       totalBytes: attachments.reduce((sum, a) => sum + (Number(a.size) || 0), 0),
     },
+    poOrders: {
+      total: purchaseOrders.length,
+      received: purchaseOrders.filter((po) => po.status === 'received').length,
+      active: purchaseOrders.filter((po) => po.status !== 'received' && po.status !== 'cancelled').length,
+    },
+    hasCompanyProfile: hasCompanyProfile(companyProfile),
     activities: { total: activities.length },
     settingsKeys: Object.keys(settings).sort(),
   };
@@ -645,11 +700,23 @@ async function exportFullBackup(options: BackupExportOptions = {}): Promise<void
     includeAccountPasswords ? n : { ...n, password: '' }
   );
 
-  // 3. Collect full settings (non-sensitive) & granular manifest
+  // 3. Collect full settings, Company Profile, PO reminder settings & granular manifest
   const settings = collectExportSettings();
-  const manifest = buildBackupManifest(links, accounts, stores, remappedNotes, attachments, rawActivities, settings);
+  const companyProfile = getCompanyProfile();
+  const poReminderSettings = collectPOReminderSettingsForBackup();
+  const manifest = buildBackupManifest(
+    links,
+    accounts,
+    stores,
+    remappedNotes,
+    attachments,
+    rawActivities,
+    settings,
+    purchaseOrders,
+    companyProfile
+  );
 
-  // 4. Build payload (preserves 100% rich note formatting, checklists, reminders, attachments, POs, activities, settings & encrypted secrets)
+  // 4. Build payload (preserves 100% rich note formatting, checklists, reminders, attachments, POs, company profile, activities, settings & encrypted secrets)
   const payload: FMBackupPayload = {
     links,
     accounts,
@@ -658,6 +725,8 @@ async function exportFullBackup(options: BackupExportOptions = {}): Promise<void
     attachments,
     activities: rawActivities,
     poOrders: purchaseOrders,
+    ...(poReminderSettings ? { poReminderSettings } : {}),
+    ...(hasCompanyProfile(companyProfile) ? { companyProfile } : {}),
     settings,
     ...(secrets ? { secrets } : {}),
     manifest,
@@ -804,6 +873,9 @@ interface WorkspaceRollbackSnapshot {
   preferredEmailRaw: string | null;
   preferredEmailProviderRaw: string | null;
   preferredAiModelRaw: string | null;
+  analyticsOptOutRaw: string | null;
+  companyProfileRaw: string | null;
+  poReminderSettingsRaw: string | null;
   geminiApiKeysPoolRaw: string | null;
   geminiApiKeyRaw: string | null;
   smtpVaultRaw: string | null;
@@ -838,6 +910,9 @@ async function restoreWorkspaceSnapshot(snapshot: WorkspaceRollbackSnapshot): Pr
     restoreOptionalStorageKey('fm_preferred_email', snapshot.preferredEmailRaw);
     restoreOptionalStorageKey('fm_preferred_email_provider', snapshot.preferredEmailProviderRaw);
     restoreOptionalStorageKey('gemini_preferred_model', snapshot.preferredAiModelRaw);
+    restoreOptionalStorageKey('fm_analytics_opt_out', snapshot.analyticsOptOutRaw);
+    restoreOptionalStorageKey(COMPANY_PROFILE_STORAGE_KEY, snapshot.companyProfileRaw);
+    restoreOptionalStorageKey(PO_REMINDER_SETTINGS_STORAGE_KEY, snapshot.poReminderSettingsRaw);
     if (snapshot.geminiApiKeysPoolRaw === null) removeCachedLocalSecret('fm_gemini_api_keys_pool');
     else restoreOptionalStorageKey('fm_gemini_api_keys_pool', snapshot.geminiApiKeysPoolRaw);
     if (snapshot.geminiApiKeyRaw === null) removeCachedLocalSecret('fm_gemini_api_key');
@@ -958,6 +1033,9 @@ async function importFullBackup(
   let preferredEmailRaw: string | null = null;
   let preferredEmailProviderRaw: string | null = null;
   let preferredAiModelRaw: string | null = null;
+  let analyticsOptOutRaw: string | null = null;
+  let companyProfileRaw: string | null = null;
+  let poReminderSettingsRaw: string | null = null;
   let geminiApiKeysPoolRaw: string | null = null;
   let geminiApiKeyRaw: string | null = null;
   let smtpVaultRaw: string | null = null;
@@ -968,6 +1046,9 @@ async function importFullBackup(
       preferredEmailRaw = localStorage.getItem('fm_preferred_email');
       preferredEmailProviderRaw = localStorage.getItem('fm_preferred_email_provider');
       preferredAiModelRaw = localStorage.getItem('gemini_preferred_model');
+      analyticsOptOutRaw = localStorage.getItem('fm_analytics_opt_out');
+      companyProfileRaw = localStorage.getItem(COMPANY_PROFILE_STORAGE_KEY);
+      poReminderSettingsRaw = localStorage.getItem(PO_REMINDER_SETTINGS_STORAGE_KEY);
       geminiApiKeysPoolRaw = localStorage.getItem('fm_gemini_api_keys_pool');
       geminiApiKeyRaw = localStorage.getItem('fm_gemini_api_key');
       smtpVaultRaw = localStorage.getItem('fm_user_smtp_vault');
@@ -992,6 +1073,9 @@ async function importFullBackup(
     preferredEmailRaw,
     preferredEmailProviderRaw,
     preferredAiModelRaw,
+    analyticsOptOutRaw,
+    companyProfileRaw,
+    poReminderSettingsRaw,
     geminiApiKeysPoolRaw,
     geminiApiKeyRaw,
     smtpVaultRaw,
@@ -1271,6 +1355,34 @@ async function importFullBackup(
       }
     }
 
+    // ── Step 9c: Restore optional Company Profile (logo PNG + enterprise details)
+    if (payload.companyProfile && typeof payload.companyProfile === 'object') {
+      const incomingCompany = sanitizeCompanyProfile(payload.companyProfile);
+      if (hasCompanyProfile(incomingCompany)) {
+        const existingCompany = getCompanyProfile();
+        if (conflictStrategy === 'overwrite' || !hasCompanyProfile(existingCompany)) {
+          progress('Đang khôi phục thông tin doanh nghiệp...');
+          saveCompanyProfile(incomingCompany, { triggerSync: false });
+          result.companyProfileRestored = true;
+        }
+      }
+    }
+
+    // ── Step 9d: Restore PO Reminder Settings
+    if ((restoreSettings || conflictStrategy === 'overwrite') && payload.poReminderSettings) {
+      const cleanPoSettings = sanitizePOReminderSettings(payload.poReminderSettings);
+      if (cleanPoSettings && typeof localStorage !== 'undefined') {
+        try {
+          const existingRaw = localStorage.getItem(PO_REMINDER_SETTINGS_STORAGE_KEY);
+          const existingObj = existingRaw ? safeJsonParse<Record<string, unknown>>(existingRaw) : {};
+          localStorage.setItem(
+            PO_REMINDER_SETTINGS_STORAGE_KEY,
+            JSON.stringify({ ...(existingObj && typeof existingObj === 'object' ? existingObj : {}), ...cleanPoSettings })
+          );
+        } catch (_) {}
+      }
+    }
+
     // ── Step 10: Restore full settings (opt-in only, allowlisted theme + non-sensitive app preferences)
     if (restoreSettings && payload.settings && typeof payload.settings === 'object' && !Array.isArray(payload.settings)) {
       const uiStoreSettings: Record<string, unknown> = {};
@@ -1283,7 +1395,13 @@ async function importFullBackup(
           }
           continue;
         }
-        if (k === 'sidebarCollapsed' || k === 'preferredEmail' || k === 'preferredEmailProvider' || k === 'preferredAiModel') {
+        if (
+          k === 'sidebarCollapsed' ||
+          k === 'preferredEmail' ||
+          k === 'preferredEmailProvider' ||
+          k === 'preferredAiModel' ||
+          k === 'analyticsOptOut'
+        ) {
           continue;
         }
         uiStoreSettings[k] = v;
@@ -1307,6 +1425,10 @@ async function importFullBackup(
         }
         if (typeof rawSettings.preferredAiModel === 'string' && /^[a-z0-9._-]{2,80}$/i.test(rawSettings.preferredAiModel.trim())) {
           localStorage.setItem('gemini_preferred_model', rawSettings.preferredAiModel.trim());
+        }
+        if (typeof rawSettings.analyticsOptOut === 'boolean') {
+          if (rawSettings.analyticsOptOut) localStorage.setItem('fm_analytics_opt_out', '1');
+          else localStorage.removeItem('fm_analytics_opt_out');
         }
       }
 
@@ -1365,7 +1487,8 @@ async function importFullBackup(
   }
 
   result.success = result.errors.length === 0 || (
-    result.links + result.accounts + result.stores + result.notes + result.todos + result.attachments + (result.poOrders || 0) > 0
+    result.links + result.accounts + result.stores + result.notes + result.todos + result.attachments + (result.poOrders || 0) > 0 ||
+    Boolean(result.companyProfileRestored)
   );
 
   return result;
@@ -1442,7 +1565,19 @@ async function generateBackupPayload(
     ? rewriteNotesAttachmentIds(allNotes, exportAttachmentIdRemap)
     : allNotes;
   const settings = collectExportSettings();
-  const manifest = buildBackupManifest(links, accounts, stores, remappedNotes, attachments, rawActivities, settings);
+  const companyProfile = getCompanyProfile();
+  const poReminderSettings = collectPOReminderSettingsForBackup();
+  const manifest = buildBackupManifest(
+    links,
+    accounts,
+    stores,
+    remappedNotes,
+    attachments,
+    rawActivities,
+    settings,
+    purchaseOrders,
+    companyProfile
+  );
 
   const payload: FMBackupPayload = {
     links,
@@ -1452,6 +1587,8 @@ async function generateBackupPayload(
     attachments,
     activities: rawActivities,
     poOrders: purchaseOrders,
+    ...(poReminderSettings ? { poReminderSettings } : {}),
+    ...(hasCompanyProfile(companyProfile) ? { companyProfile } : {}),
     settings,
     manifest,
   };
@@ -1515,6 +1652,7 @@ async function restoreFromAutoSnapshot(
         notes: Number(snapshot.counts?.notes ?? 0),
         todos: Number(snapshot.counts?.todos ?? 0),
         attachments: Number(snapshot.counts?.attachments ?? 0),
+        poOrders: Number(snapshot.counts?.poOrders ?? 0),
       },
     },
     payload: snapshot.payload,

@@ -244,6 +244,77 @@ async function runTests() {
     '7.1: Storage health level thresholds classify <80% ok, 80-89.9% warning, >=90% critical'
   );
 
+  // 8. Optional Company Profile Excel Branding (Custom Logo + Tax/Contact Metadata vs Default Buyo)
+  const customLogoDataUrl = `data:image/png;base64,${Buffer.from(logoBytes).toString('base64')}`;
+  const customCompany = {
+    logoDataUrl: customLogoDataUrl,
+    companyName: 'CÔNG TY TNHH THƯƠNG MẠI ALPHA',
+    taxCode: '0312345678',
+    taxAddress: '123 Nguyễn Huệ, Quận 1, TP.HCM',
+    representative: 'Nguyễn Văn A',
+    phone: '028 3822 1234',
+  };
+  const companyWb = XLSX.utils.book_new();
+  const wsCompanyAcc = buildAppleWorksheet({
+    rows: [
+      {
+        STT: 1,
+        'Phần mềm': 'ERP',
+        'Tên đăng nhập': 'admin',
+        'Mật khẩu': '••••••••',
+        'Đường dẫn': samplePortalUrl,
+        'Ghi chú': 'Tài khoản quản trị',
+      },
+    ],
+    columns: ['STT', 'Phần mềm', 'Tên đăng nhập', 'Mật khẩu', 'Đường dẫn', 'Ghi chú'],
+    subtitle: 'Két bảo mật Tài khoản Phần mềm • Buyo',
+    badgeText: '1 tài khoản',
+    companyProfile: customCompany,
+  });
+  XLSX.utils.book_append_sheet(companyWb, wsCompanyAcc, 'ACCOUNT');
+  const companyXlsxBytes = await buildAppleWorkbookBytes(
+    companyWb,
+    [{ freezeRow: APPLE_HEADER_ROW_INDEX + 1, tabColorRgb: '5856D6', hideGridLines: true, landscape: true, embedLogo: true }],
+    { title: 'Buyo — Tài khoản Phần mềm', companyProfile: customCompany }
+  );
+  const companyZip = unzipSync(companyXlsxBytes);
+  const parsedCompanyWb = XLSX.read(companyXlsxBytes, { type: 'array' });
+  const companySheet = parsedCompanyWb.Sheets['ACCOUNT'];
+  const companyBannerTitle = String(companySheet['B1']?.v || '');
+  const companyBannerSubtitle = String(companySheet['B2']?.v || '');
+  const companyExtracted = extractStructuredRows(companySheet);
+  assert(
+    companyBannerTitle === 'CÔNG TY TNHH THƯƠNG MẠI ALPHA' &&
+      companyBannerSubtitle.includes('MST: 0312345678') &&
+      companyBannerSubtitle.includes('Đại diện: Nguyễn Văn A') &&
+      companyBannerSubtitle.includes('SĐT: 028 3822 1234') &&
+      companyBannerSubtitle.includes('Đ/c thuế: 123 Nguyễn Huệ, Quận 1, TP.HCM') &&
+      !companyBannerSubtitle.includes('Buyo'),
+    '8.1: Custom Company Profile replaces Buyo header with company name, MST, rep, phone & tax address'
+  );
+  assert(
+    Boolean(companyZip['xl/media/logo.png']) && companyZip['xl/media/logo.png'].length === logoBytes.length,
+    '8.2: Custom Company Profile embeds custom company PNG logo into xl/media/logo.png'
+  );
+  assert(
+    companyExtracted.detectedHeaderRowIndex === APPLE_HEADER_ROW_INDEX &&
+      companyExtracted.rows.length === 1 &&
+      companyExtracted.rows[0]['Phần mềm'] === 'ERP',
+    '8.3: Company-branded Excel worksheet preserves APPLE_HEADER_ROW_INDEX and roundtrip import'
+  );
+
+  const defaultWs = buildAppleWorksheet({
+    rows: [{ STT: 1, 'Mã cửa hàng': 'CN01', 'Địa chỉ': 'Quận 1' }],
+    columns: ['STT', 'Mã cửa hàng', 'Địa chỉ'],
+    subtitle: 'Danh sách Cửa hàng & Chi nhánh • Buyo',
+    companyProfile: null,
+  });
+  assert(
+    String(defaultWs['B1']?.v || '') === 'Buyo' &&
+      String(defaultWs['B2']?.v || '') === 'Danh sách Cửa hàng & Chi nhánh • Buyo',
+    '8.4: Empty Company Profile falls back cleanly to default Buyo branding'
+  );
+
   console.log('\n=== ALL COMMERCIAL RELEASE QA UNIT TESTS PASSED! ===');
 }
 
