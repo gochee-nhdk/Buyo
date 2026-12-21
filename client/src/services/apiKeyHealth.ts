@@ -34,16 +34,44 @@ export interface FeatureCapabilitySummary {
 }
 
 const PROBE_TIMEOUT_MS = 10_000;
-const MAX_CONCURRENT_PROBES = 3;
-const AUTO_SCAN_STALE_MS = 60 * 1000; // 1 min stale window for realtime accuracy
-const QUOTA_COOLDOWN_MS = 45 * 1000; // 45s cooldown before re-probing 429
+const MAX_CONCURRENT_PROBES = 1; // Sequential probing prevents self-inflicted Vertex/AI Studio burst 429s
+const PROBE_STAGGER_MS = 300; // Polite gap between keys when scanning a pool
+const QUOTA_RETRY_DELAY_MS = 750; // Single short backoff retry on transient burst 429
+const AUTO_SCAN_STALE_MS = 10 * 60 * 1000; // 10 min stale window — avoids burning RPM quota on tab switches
+const QUOTA_COOLDOWN_MS = 2 * 60 * 1000; // 2 min cooldown before auto-reprobing a 429 key
 
 const inFlightProbes = new Map<string, Promise<KeyProbeResult>>();
+const workingModelByKey = new Map<string, string>();
 
 function fetchWithTimeout(url: string, init: RequestInit = {}, timeoutMs = PROBE_TIMEOUT_MS): Promise<Response> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   return fetch(url, { ...init, signal: controller.signal }).finally(() => clearTimeout(timer));
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function parseRetryAfterMs(res: Response): number {
+  const raw = res.headers?.get?.('retry-after');
+  if (!raw) return QUOTA_RETRY_DELAY_MS;
+  const secs = Number(raw);
+  if (Number.isFinite(secs) && secs > 0) {
+    return Math.min(1500, Math.max(350, Math.round(secs * 1000)));
+  }
+  return QUOTA_RETRY_DELAY_MS;
+}
+
+function prioritizeModels(models: string[], preferredModel?: string): string[] {
+  const ordered: string[] = [];
+  if (preferredModel && isStableFlashGeminiModel(preferredModel)) {
+    ordered.push(preferredModel);
+  }
+  for (const m of models) {
+    if (m && !ordered.includes(m)) ordered.push(m);
+  }
+  return ordered;
 }
 
 function isGeminiCapableKey(item: GeminiKeyItem): boolean {
@@ -55,12 +83,14 @@ function isGeminiCapableKey(item: GeminiKeyItem): boolean {
   return item.provider === 'gemini';
 }
 
-async function probeGeminiDirect(cleanKey: string): Promise<KeyProbeResult> {
+async function probeGeminiDirect(cleanKey: string, preferredModel?: string): Promise<KeyProbeResult> {
   const startedAt = Date.now();
-  let candidateModels = [...FALLBACK_FLASH_MODELS];
+  const isVertexKey = isVertexExpressKey(cleanKey);
+  const rememberedModel = preferredModel || workingModelByKey.get(cleanKey);
+  let candidateModels = prioritizeModels([...FALLBACK_FLASH_MODELS], rememberedModel);
 
   // Step 1: ListModels via x-goog-api-key header (never put key in URL query string)
-  if (!isVertexExpressKey(cleanKey)) {
+  if (!isVertexKey) {
     try {
       const listRes = await fetchWithTimeout('https://generativelanguage.googleapis.com/v1beta/models', {
         headers: { 'x-goog-api-key': cleanKey },
@@ -74,7 +104,10 @@ async function probeGeminiDirect(cleanKey: string): Promise<KeyProbeResult> {
           .filter((name: string) => isStableFlashGeminiModel(name));
 
         if (supported.length > 0) {
-          candidateModels = sortGeminiModelsNewestFirst(supported).slice(0, 3);
+          const sorted = sortGeminiModelsNewestFirst(supported);
+          // Only prioritize rememberedModel if Google still lists it as supported
+          const validPreferred = rememberedModel && sorted.includes(rememberedModel) ? rememberedModel : undefined;
+          candidateModels = prioritizeModels(sorted, validPreferred).slice(0, 4);
         }
       } else if (listRes.status === 429) {
         return {
@@ -109,12 +142,23 @@ async function probeGeminiDirect(cleanKey: string): Promise<KeyProbeResult> {
   let sawInvalid = false;
   let sawNetwork = false;
   let lastErrMsg = '';
+  let didQuotaBackoffRetry = false;
 
-  for (const buildUrl of endpoints) {
-    for (const model of candidateModels) {
+  for (let endpointIdx = 0; endpointIdx < endpoints.length; endpointIdx++) {
+    const buildUrl = endpoints[endpointIdx];
+    const isAuthoritativeEndpoint = !isVertexKey || endpointIdx === 0;
+
+    // For Vertex Express (AQ.) keys, if aiplatform.googleapis.com already reported quota or network/5xx,
+    // do NOT fall through to generativelanguage.googleapis.com (which rejects AQ. keys with 401/403).
+    if (isVertexKey && endpointIdx > 0 && (sawQuota || sawNetwork)) {
+      break;
+    }
+
+    for (let mIdx = 0; mIdx < candidateModels.length; mIdx++) {
+      const model = candidateModels[mIdx];
       const modelStartedAt = Date.now();
-      try {
-        const res = await fetchWithTimeout(buildUrl(model), {
+      const sendProbe = () =>
+        fetchWithTimeout(buildUrl(model), {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -126,8 +170,19 @@ async function probeGeminiDirect(cleanKey: string): Promise<KeyProbeResult> {
           }),
         });
 
+      try {
+        let res = await sendProbe();
+
+        // Single polite backoff retry on transient burst 429 for the primary/remembered model
+        if (res.status === 429 && isAuthoritativeEndpoint && !didQuotaBackoffRetry && (model === rememberedModel || mIdx === 0)) {
+          didQuotaBackoffRetry = true;
+          await sleep(parseRetryAfterMs(res));
+          res = await sendProbe();
+        }
+
         if (res.ok) {
           const latencyMs = Math.max(1, Date.now() - modelStartedAt);
+          workingModelByKey.set(cleanKey, model);
           try {
             localStorage.setItem('gemini_preferred_model', model);
           } catch (_) {}
@@ -144,6 +199,10 @@ async function probeGeminiDirect(cleanKey: string): Promise<KeyProbeResult> {
         if (res.status === 429) {
           sawQuota = true;
           lastErrMsg = 'Khóa đã hết hạn mức (Quota 429) — Hệ thống tự chuyển sang khóa dự phòng.';
+          // If the key's known working model hit 429 on Vertex Express, don't hammer 3 more models immediately
+          if (isVertexKey && rememberedModel && model === rememberedModel) {
+            break;
+          }
           continue;
         }
 
@@ -170,8 +229,17 @@ async function probeGeminiDirect(cleanKey: string): Promise<KeyProbeResult> {
           errStatus === 'PERMISSION_DENIED' ||
           /API_KEY_INVALID|key not valid|PERMISSION_DENIED/i.test(errMsg)
         ) {
-          sawInvalid = true;
+          // Only mark invalid if the authoritative endpoint rejected the key (never let generativelanguage
+          // 401/403 poison a valid Vertex AI Express AQ. key).
+          if (isAuthoritativeEndpoint) {
+            sawInvalid = true;
+          }
           break;
+        }
+
+        // 404 NOT_FOUND means this specific model is unavailable on this endpoint — try next model, never mark key invalid
+        if (res.status === 404 || errStatus === 'NOT_FOUND') {
+          continue;
         }
       } catch (err: any) {
         sawNetwork = true;
@@ -196,30 +264,39 @@ async function probeGeminiDirect(cleanKey: string): Promise<KeyProbeResult> {
       status: 'invalid',
       provider: 'gemini',
       latencyMs,
-      message: 'Khóa API không hợp lệ hoặc đã bị vô hiệu hóa trên Google AI Studio.',
+      message: isVertexKey
+        ? 'Khóa Vertex AI Express (AQ.) không hợp lệ hoặc đã bị thu hồi.'
+        : 'Khóa API không hợp lệ hoặc đã bị vô hiệu hóa trên Google AI Studio.',
     };
   }
   return {
     success: false,
-    status: sawNetwork ? 'network_error' : 'invalid',
+    status: 'network_error',
     provider: 'gemini',
     latencyMs,
     message: sawNetwork
       ? `Lỗi kết nối mạng (${lastErrMsg}) — Không phải do sai khóa.`
-      : `Không thể xác thực khóa Gemini: ${lastErrMsg || 'Lỗi không xác định'}`,
+      : `Chưa phản hồi mô hình khả dụng (${lastErrMsg || 'tạm gián đoạn'}) — Không phải do sai khóa.`,
   };
 }
 
-async function probeViaBackend(cleanKey: string, provider: AIProvider): Promise<KeyProbeResult> {
+async function probeViaBackend(cleanKey: string, provider: AIProvider, preferredModel?: string): Promise<KeyProbeResult> {
   const startedAt = Date.now();
   try {
     const res = await api.post(
       '/ai/verify-key',
-      { apiKey: cleanKey, provider },
+      {
+        apiKey: cleanKey,
+        provider,
+        ...(preferredModel && isStableFlashGeminiModel(preferredModel) ? { model: preferredModel } : {}),
+      },
       { suppressErrorToast: true, timeout: PROBE_TIMEOUT_MS + 5000 }
     );
     const latencyMs = res.data?.latencyMs ?? Date.now() - startedAt;
     if (res.data?.success) {
+      if (res.data?.model && isStableFlashGeminiModel(res.data.model)) {
+        workingModelByKey.set(cleanKey, res.data.model);
+      }
       return {
         success: true,
         status: 'active',
@@ -264,7 +341,7 @@ async function probeViaBackend(cleanKey: string, provider: AIProvider): Promise<
         status: 'network_error',
         provider,
         latencyMs,
-        message: serverMsg || 'Không thể kết nối máy chủ kiểm tra (lỗi mạng hoặc Render đang khởi động).',
+        message: serverMsg || 'Không thể kết nối máy chủ kiểm tra (lỗi mạng hoặc máy chủ đang khởi động).',
       };
     }
     return {
@@ -280,7 +357,10 @@ async function probeViaBackend(cleanKey: string, provider: AIProvider): Promise<
 /**
  * Probe a single API key with in-flight deduplication and real quota verification.
  */
-export async function probeKeyRealtime(key: string): Promise<KeyProbeResult> {
+export async function probeKeyRealtime(
+  key: string,
+  options?: { preferredModel?: string }
+): Promise<KeyProbeResult> {
   const cleanKey = (key || '').trim();
   if (!cleanKey) {
     return {
@@ -324,11 +404,13 @@ export async function probeKeyRealtime(key: string): Promise<KeyProbeResult> {
     };
   }
 
+  const preferredModel = options?.preferredModel;
   const promise = (async (): Promise<KeyProbeResult> => {
     // Gemini / Vertex Express (AQ.)
-    const direct = await probeGeminiDirect(cleanKey);
-    if (direct.status === 'network_error' || (isVertexExpressKey(cleanKey) && !direct.success)) {
-      const proxy = await probeViaBackend(cleanKey, 'gemini');
+    const direct = await probeGeminiDirect(cleanKey, preferredModel);
+    // Only fall back to backend proxy on genuine network/CORS/5xx failures — never on 429 quota or authoritative invalid
+    if (direct.status === 'network_error') {
+      const proxy = await probeViaBackend(cleanKey, 'gemini', preferredModel);
       if (proxy.status !== 'network_error') return proxy;
     }
     return direct;
@@ -348,7 +430,7 @@ export async function probePoolItemRealtime(keyId: string): Promise<KeyProbeResu
   if (!item) return null;
 
   updateGeminiKey(keyId, { status: 'checking' });
-  const res = await probeKeyRealtime(item.key);
+  const res = await probeKeyRealtime(item.key, { preferredModel: item.model });
 
   updateGeminiKey(keyId, {
     status: res.status,
@@ -362,7 +444,7 @@ export async function probePoolItemRealtime(keyId: string): Promise<KeyProbeResu
 }
 
 /**
- * Probe all keys in the pool with bounded concurrency (max 3) and live per-item updates.
+ * Probe all keys in the pool sequentially with polite staggering to prevent Google RPM burst 429s.
  */
 export async function probeAllKeysRealtime(options?: { onlyActive?: boolean; onlyStale?: boolean }): Promise<GeminiKeyItem[]> {
   const pool = getGeminiKeysPool();
@@ -380,8 +462,12 @@ export async function probeAllKeysRealtime(options?: { onlyActive?: boolean; onl
   let cursor = 0;
   const worker = async () => {
     while (cursor < targets.length) {
-      const target = targets[cursor++];
+      const currentIdx = cursor++;
+      const target = targets[currentIdx];
       if (!target) break;
+      if (currentIdx > 0 && PROBE_STAGGER_MS > 0) {
+        await sleep(PROBE_STAGGER_MS);
+      }
       await probePoolItemRealtime(target.id);
     }
   };

@@ -90,12 +90,12 @@ export const AiKeysTab: React.FC = React.memo(() => {
     // Tick relative timestamps every 15s
     const clockTimer = window.setInterval(() => setNowTick(Date.now()), 15_000);
 
-    // Auto-rescan every 2 minutes while API Keys tab is mounted
+    // Gentle periodic re-check every 5 minutes for stale/cooling-down keys only (avoids burning RPM quota)
     const rescanTimer = window.setInterval(() => {
       if (document.visibilityState === 'visible' && getGeminiKeysPool().length > 0) {
-        probeAllKeysRealtime({ onlyActive: true }).catch(() => {});
+        probeAllKeysRealtime({ onlyActive: true, onlyStale: true }).catch(() => {});
       }
-    }, 2 * 60 * 1000);
+    }, 5 * 60 * 1000);
 
     return () => {
       window.removeEventListener(API_KEY_HEALTH_EVENT, syncFromStorage);

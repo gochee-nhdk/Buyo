@@ -129,6 +129,56 @@ try {
   assert.strictEqual(capNonGemini.imageOcr.ready, false, 'Non-Gemini key cannot do Gemini Vision OCR');
   console.log('[PASS] 5. Feature capabilities accurately exclude non-Gemini keys from Vision OCR');
 
+  // 6. Vertex AI Express (AQ.) key: preferredModel probed FIRST in 1 request instead of 4
+  const aqCalls: string[] = [];
+  globalThis.fetch = (async (url: any) => {
+    aqCalls.push(String(url));
+    if (String(url).includes('gemini-3.1-flash-lite:generateContent')) {
+      return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: 'OK' }] } }] }), { status: 200 });
+    }
+    return new Response(JSON.stringify({ error: { status: 'NOT_FOUND', message: 'Model not found' } }), { status: 404 });
+  }) as any;
+
+  const r6 = await probeKeyRealtime('AQ.Ab8TEST_PREFERRED_MODEL_001', { preferredModel: 'gemini-3.1-flash-lite' });
+  assert.strictEqual(r6.status, 'active');
+  assert.strictEqual(r6.model, 'gemini-3.1-flash-lite');
+  assert.strictEqual(aqCalls.length, 1, `Expected 1 request when preferredModel works, got ${aqCalls.length}`);
+  console.log('[PASS] 6. Vertex AQ. key hits preferredModel on request #1 (no wasted 404 probes)');
+
+  // 7. Vertex AI Express (AQ.) key: generativelanguage 401/403 must NEVER poison aiplatform 404/503 into false "invalid"
+  globalThis.fetch = (async (url: any) => {
+    const u = String(url);
+    if (u.includes('aiplatform.googleapis.com')) {
+      return new Response(JSON.stringify({ error: { status: 'NOT_FOUND', message: 'Not found' } }), { status: 404 });
+    }
+    return new Response(JSON.stringify({ error: { status: 'UNAUTHENTICATED', message: 'API_KEY_INVALID' } }), { status: 401 });
+  }) as any;
+
+  const r7 = await probeKeyRealtime('AQ.Ab8TEST_NO_FALSE_INVALID_002');
+  assert.strictEqual(r7.status, 'network_error', 'AQ. key with aiplatform 404 + generativelanguage 401 must NOT be marked invalid');
+  console.log('[PASS] 7. Secondary generativelanguage 401 never poisons valid Vertex AQ. key into invalid');
+
+  // 8. Vertex AI Express (AQ.) key: transient burst 429 recovers cleanly on single backoff retry
+  let burstAttempts = 0;
+  globalThis.fetch = (async (url: any) => {
+    if (String(url).includes('gemini-3.1-flash-lite:generateContent')) {
+      burstAttempts += 1;
+      if (burstAttempts === 1) {
+        return new Response(JSON.stringify({ error: { message: 'RESOURCE_EXHAUSTED' } }), {
+          status: 429,
+          headers: { 'retry-after': '0.4' },
+        });
+      }
+      return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: 'OK' }] } }] }), { status: 200 });
+    }
+    return new Response(JSON.stringify({ error: { status: 'NOT_FOUND' } }), { status: 404 });
+  }) as any;
+
+  const r8 = await probeKeyRealtime('AQ.Ab8TEST_BURST_RECOVERY_003', { preferredModel: 'gemini-3.1-flash-lite' });
+  assert.strictEqual(r8.status, 'active', 'Transient single burst 429 should recover cleanly on backoff retry');
+  assert.strictEqual(burstAttempts, 2, 'Should perform exactly 1 backoff retry');
+  console.log('[PASS] 8. Transient burst 429 recovers cleanly on polite backoff retry');
+
   console.log('=== ALL API KEY HEALTH TESTS PASSED ===');
 } finally {
   globalThis.fetch = originalFetch;

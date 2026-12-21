@@ -611,31 +611,68 @@ function setBoundedDynamicModelCache(keyFp: string, models: string[]): void {
 /**
  * Tự động truy vấn và nhận diện mô hình Flash ổn định mới nhất của từng API Key từ Google ModelService.
  */
-export const discoverBestFlashModels = async (apiKey: string): Promise<string[]> => {
+const workingModelByKeyFp = new Map<string, string>();
+
+function rememberWorkingModelForKey(cleanKey: string, model: string): void {
+  if (!cleanKey || !isStableFlashGeminiModel(model)) return;
+  const fp = fingerprintKey(cleanKey);
+  if (workingModelByKeyFp.size >= MAX_DYNAMIC_MODEL_CACHE && !workingModelByKeyFp.has(fp)) {
+    const oldest = workingModelByKeyFp.keys().next().value;
+    if (oldest) workingModelByKeyFp.delete(oldest);
+  }
+  workingModelByKeyFp.set(fp, model);
+  try {
+    localStorage.setItem('gemini_preferred_model', model);
+  } catch (_) {}
+}
+
+function classifyRuntimeKeyError(errMsg: string): 'quota_exceeded' | 'network_error' | 'invalid' | null {
+  const lower = (errMsg || '').toLowerCase();
+  if (/429|quota|rate.?limit|exhausted|resource_exhausted/i.test(lower)) {
+    return 'quota_exceeded';
+  }
+  if (/401|403|api_key_invalid|key not valid|unauthenticated|permission_denied|unauthorized/i.test(lower)) {
+    return 'invalid';
+  }
+  if (/failed to fetch|network|timeout|aborted|offline|cors|err_internet|500|502|503|504|overloaded|unavailable/i.test(lower)) {
+    return 'network_error';
+  }
+  return null;
+}
+
+export const discoverBestFlashModels = async (apiKey: string, preferredModel?: string): Promise<string[]> => {
   const cleanKey = apiKey.trim();
   if (!cleanKey || cleanKey.includes('••••')) {
     return [...FALLBACK_STABLE_FLASH_MODELS];
   }
 
+  const keyFp = fingerprintKey(cleanKey);
+  const remembered = (preferredModel && isStableFlashGeminiModel(preferredModel) ? preferredModel : undefined) || workingModelByKeyFp.get(keyFp);
+
   // Vertex AI Express keys (AQ.) do not use Google AI Studio ListModels endpoint
   if (cleanKey.startsWith('AQ.')) {
-    return [...FALLBACK_STABLE_FLASH_MODELS];
+    return remembered
+      ? [remembered, ...FALLBACK_STABLE_FLASH_MODELS.filter((m) => m !== remembered)]
+      : [...FALLBACK_STABLE_FLASH_MODELS];
   }
 
   // Tận dụng cache ngắn hạn (10 phút) keyed by non-reversible fingerprint
-  const keyFp = fingerprintKey(cleanKey);
   const cached = dynamicModelCache.get(keyFp);
   if (cached && Date.now() - cached.timestamp < 10 * 60 * 1000) {
-    return cached.models;
+    return remembered
+      ? [remembered, ...cached.models.filter((m) => m !== remembered)]
+      : cached.models;
   }
 
-  let preferred: string | null = null;
-  try {
-    const rawPreferred = localStorage.getItem('gemini_preferred_model');
-    if (rawPreferred && isStableFlashGeminiModel(rawPreferred)) {
-      preferred = rawPreferred;
-    }
-  } catch (_) {}
+  let preferred: string | null = remembered || null;
+  if (!preferred) {
+    try {
+      const rawPreferred = localStorage.getItem('gemini_preferred_model');
+      if (rawPreferred && isStableFlashGeminiModel(rawPreferred)) {
+        preferred = rawPreferred;
+      }
+    } catch (_) {}
+  }
 
   const fetchAndCacheModels = async (): Promise<string[] | null> => {
     const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
@@ -691,19 +728,25 @@ const callGeminiApi = async (
   prompt: string,
   apiKey: string,
   systemInstruction?: string,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  preferredModel?: string
 ): Promise<string> => {
   if (signal?.aborted) {
     throw new DOMException('Aborted', 'AbortError');
   }
-  const discoveredModels = await discoverBestFlashModels(apiKey);
+  const cleanKey = apiKey.trim();
+  const isVertexKey = isVertexExpressKey(cleanKey);
+  const discoveredModels = await discoverBestFlashModels(cleanKey, preferredModel);
   const models = Array.from(new Set(discoveredModels))
     .filter((m): m is string => typeof m === 'string' && isStableFlashGeminiModel(m))
-    .slice(0, 3);
-  const endpoints = getGeminiGenerateContentEndpoints(apiKey);
+    .slice(0, 6);
+  const endpoints = getGeminiGenerateContentEndpoints(cleanKey);
   let lastError: Error | null = null;
+  let primaryEndpointSawQuotaOrNetwork = false;
 
-  for (const buildUrl of endpoints) {
+  for (let epIdx = 0; epIdx < endpoints.length; epIdx++) {
+    if (isVertexKey && epIdx > 0 && primaryEndpointSawQuotaOrNetwork) break;
+    const buildUrl = endpoints[epIdx];
     for (const model of models) {
       if (signal?.aborted) {
         throw new DOMException('Aborted', 'AbortError');
@@ -714,7 +757,7 @@ const callGeminiApi = async (
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            'x-goog-api-key': apiKey.trim(),
+            'x-goog-api-key': cleanKey,
           },
           body: JSON.stringify({
             contents: [{ parts: [{ text: prompt }] }],
@@ -735,17 +778,27 @@ const callGeminiApi = async (
 
         if (!response.ok) {
           const errorData = await response.json().catch(() => ({}));
-          throw new Error(errorData.error?.message || `Lỗi Gemini API (${model}): ${response.status}`);
+          const msg = errorData.error?.message || `Lỗi Gemini API (${model}): ${response.status}`;
+          if (epIdx === 0 && (response.status === 429 || response.status >= 500)) {
+            primaryEndpointSawQuotaOrNetwork = true;
+          }
+          // Don't let generativelanguage 401/403 overwrite an authoritative Vertex AI Express error
+          if (isVertexKey && epIdx > 0 && (response.status === 401 || response.status === 403)) {
+            break;
+          }
+          throw new Error(msg);
         }
 
         const data = await response.json();
         const text = extractGeminiCandidateText(data);
         if (!text) throw new Error('Không nhận được nội dung từ Gemini');
-        try {
-          localStorage.setItem('gemini_preferred_model', model);
-        } catch (_) {}
+        rememberWorkingModelForKey(cleanKey, model);
         return sanitizeAiWritingOutput(text);
       } catch (err: any) {
+        if (signal?.aborted) throw err;
+        if (epIdx === 0 && /failed to fetch|network|timeout|429|50\d/i.test(String(err?.message || ''))) {
+          primaryEndpointSawQuotaOrNetwork = true;
+        }
         lastError = err;
       }
     }
@@ -1437,7 +1490,7 @@ export const runWritingTool = async (
       if (cleanKey.startsWith('sk-')) {
         throw new Error('Buyo chỉ hỗ trợ khóa Google Gemini API (bắt đầu bằng AIza... hoặc AQ...).');
       }
-      return callGeminiApi(pr, cleanKey, systemInstruction, sig);
+      return callGeminiApi(pr, cleanKey, systemInstruction, sig, keyItem.model);
     };
 
     // Try keys sequentially until one succeeds
@@ -1446,9 +1499,11 @@ export const runWritingTool = async (
       try {
         const result = await callProviderApi(keyObj, prompt, signal);
         const cleanResult = sanitizeAiWritingOutput(result);
+        const resolvedModel = workingModelByKeyFp.get(fingerprintKey(keyObj.key.trim())) || keyObj.model;
         // Mark key active
         updateGeminiKey(keyObj.id, {
           status: 'active',
+          model: resolvedModel,
           statusMessage: 'Hoạt động tốt',
           lastCheckedAt: new Date().toISOString(),
         });
@@ -1460,18 +1515,19 @@ export const runWritingTool = async (
         };
       } catch (err: any) {
         if (signal?.aborted) throw err;
-        const lower = (err?.message || '').toLowerCase();
-        const isQuota = /429|quota|rate.?limit|exhausted|resource/i.test(lower);
-        const isNetwork = /failed to fetch|network|timeout|aborted|offline|cors|err_internet/i.test(lower);
-        updateGeminiKey(keyObj.id, {
-          status: isQuota ? 'quota_exceeded' : isNetwork ? 'network_error' : 'invalid',
-          statusMessage: isQuota
-            ? 'Hết hạn mức (Quota Exceeded) — Đã tự động chuyển sang khóa dự phòng'
-            : isNetwork
-            ? 'Lỗi kết nối mạng khi gọi AI (không phải do sai khóa)'
-            : err?.message || 'Khóa API không hợp lệ',
-          lastCheckedAt: new Date().toISOString(),
-        });
+        const classified = classifyRuntimeKeyError(err?.message || '');
+        if (classified) {
+          updateGeminiKey(keyObj.id, {
+            status: classified,
+            statusMessage:
+              classified === 'quota_exceeded'
+                ? 'Hết hạn mức (Quota 429) — Đã tự động chuyển sang khóa dự phòng'
+                : classified === 'network_error'
+                ? 'Lỗi kết nối mạng khi gọi AI (không phải do sai khóa)'
+                : err?.message || 'Khóa API không hợp lệ',
+            lastCheckedAt: new Date().toISOString(),
+          });
+        }
         console.warn(`Key #${i + 1} (${keyObj.name}) failed, attempting next key in pool...`, err?.message);
       }
     }
@@ -1582,21 +1638,27 @@ export const prepareOcrImageDataUrl = async (
 export const extractTextFromImageDirect = async (
   imageDataUrl: string,
   apiKey: string,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  preferredModel?: string
 ): Promise<string> => {
   const dataUrlMatch = imageDataUrl.match(/^data:(image\/[a-zA-Z0-9+.-]+);base64,(.+)$/s);
   if (!dataUrlMatch) throw new Error('Định dạng ảnh không hợp lệ');
   const mimeType = dataUrlMatch[1];
   const base64Data = dataUrlMatch[2];
 
-  const models = await discoverBestFlashModels(apiKey);
-  const endpoints = getGeminiGenerateContentEndpoints(apiKey);
+  const cleanKey = apiKey.trim();
+  const isVertexKey = isVertexExpressKey(cleanKey);
+  const models = await discoverBestFlashModels(cleanKey, preferredModel);
+  const endpoints = getGeminiGenerateContentEndpoints(cleanKey);
   let lastErr = '';
+  let primaryEndpointSawQuotaOrNetwork = false;
 
   const ocrPrompt =
     'Bạn là chuyên gia OCR văn bản chuyên nghiệp. Hãy trích xuất TOÀN BỘ nội dung chữ/văn bản xuất hiện trong hình ảnh một cách đầy đủ và chính xác 100%:\n- Nhận diện chính xác từng từ tiếng Việt có dấu, số hiệu, mã chứng từ (PO, SKU), ngày tháng, giờ giấc, tên riêng, email, số điện thoại.\n- Giữ nguyên trật tự trên-dưới, cấu trúc từng dòng, đoạn văn và các danh sách có đánh số.\n- Không tự ý tóm tắt, không sửa từ, không bỏ qua các dòng chữ nhỏ, chữ ký hay ghi chú ở cuối.\n- Nếu trong ảnh hoàn toàn không có bất kỳ ký tự chữ hay số nào, hãy trả về chính xác: [KHÔNG CÓ VĂN BẢN]\n- Chỉ trả về duy nhất nội dung văn bản thuần túy được trích xuất, tuyệt đối không thêm lời mở đầu hay giải thích.';
 
-  for (const buildUrl of endpoints) {
+  for (let epIdx = 0; epIdx < endpoints.length; epIdx++) {
+    if (isVertexKey && epIdx > 0 && primaryEndpointSawQuotaOrNetwork) break;
+    const buildUrl = endpoints[epIdx];
     for (const model of models) {
       try {
         const url = buildUrl(model);
@@ -1604,7 +1666,7 @@ export const extractTextFromImageDirect = async (
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            'x-goog-api-key': apiKey.trim(),
+            'x-goog-api-key': cleanKey,
           },
           body: JSON.stringify({
             contents: [
@@ -1631,15 +1693,23 @@ export const extractTextFromImageDirect = async (
 
         if (!res.ok) {
           const err = await res.json().catch(() => ({}));
+          if (epIdx === 0 && (res.status === 429 || res.status >= 500)) {
+            primaryEndpointSawQuotaOrNetwork = true;
+          }
+          if (isVertexKey && epIdx > 0 && (res.status === 401 || res.status === 403)) {
+            break;
+          }
           lastErr = err.error?.message || `HTTP ${res.status}`;
           continue;
         }
 
         const data = await res.json();
         const extracted = extractGeminiCandidateText(data);
+        rememberWorkingModelForKey(cleanKey, model);
         return extracted;
       } catch (err: any) {
         if (signal?.aborted) throw err;
+        if (epIdx === 0) primaryEndpointSawQuotaOrNetwork = true;
         lastErr = err.message || 'Lỗi mạng khi kết nối Gemini Vision';
       }
     }
@@ -1675,9 +1745,11 @@ export const extractTextFromImageWithFailover = async (
     const keyObj = candidateKeys[i];
     if (isGeminiVisionKey(keyObj)) {
       try {
-        const text = await extractTextFromImageDirect(preparedImageDataUrl, keyObj.key, signal);
+        const text = await extractTextFromImageDirect(preparedImageDataUrl, keyObj.key, signal, keyObj.model);
+        const resolvedModel = workingModelByKeyFp.get(fingerprintKey(keyObj.key.trim())) || keyObj.model;
         updateGeminiKey(keyObj.id, {
           status: 'active',
+          model: resolvedModel,
           statusMessage: 'Hoạt động tốt',
           lastCheckedAt: new Date().toISOString(),
         });
@@ -1700,18 +1772,19 @@ export const extractTextFromImageWithFailover = async (
         };
       } catch (err: any) {
         if (signal?.aborted) throw err;
-        const lower = (err?.message || '').toLowerCase();
-        const isQuota = /429|quota|rate.?limit|exhausted/i.test(lower);
-        const isNetwork = /failed to fetch|network|timeout|aborted|offline|cors/i.test(lower);
-        updateGeminiKey(keyObj.id, {
-          status: isQuota ? 'quota_exceeded' : isNetwork ? 'network_error' : 'invalid',
-          statusMessage: isQuota
-            ? 'Hết hạn mức (429)'
-            : isNetwork
-            ? 'Lỗi kết nối mạng khi quét OCR'
-            : err?.message,
-          lastCheckedAt: new Date().toISOString(),
-        });
+        const classified = classifyRuntimeKeyError(err?.message || '');
+        if (classified) {
+          updateGeminiKey(keyObj.id, {
+            status: classified,
+            statusMessage:
+              classified === 'quota_exceeded'
+                ? 'Hết hạn mức (429)'
+                : classified === 'network_error'
+                ? 'Lỗi kết nối mạng khi quét OCR'
+                : err?.message,
+            lastCheckedAt: new Date().toISOString(),
+          });
+        }
         lastErr = err?.message || 'Lỗi xử lý ảnh';
       }
     }
@@ -2080,12 +2153,16 @@ export const extractLiveTextBlocksWithGeminiFailover = async (
 
   for (const keyObj of visionKeys.slice(0, 2)) {
     if (signal?.aborted) return null;
+    const cleanKey = keyObj.key.trim();
+    const isVertexKey = isVertexExpressKey(cleanKey);
     let skipCurrentKey = false;
     try {
-      const models = (await discoverBestFlashModels(keyObj.key)).slice(0, 2);
-      const endpoints = getGeminiGenerateContentEndpoints(keyObj.key);
-      for (const buildUrl of endpoints) {
+      const models = (await discoverBestFlashModels(cleanKey, keyObj.model)).slice(0, 4);
+      const endpoints = getGeminiGenerateContentEndpoints(cleanKey);
+      for (let epIdx = 0; epIdx < endpoints.length; epIdx++) {
         if (skipCurrentKey) break;
+        const isAuthoritativeEndpoint = !isVertexKey || epIdx === 0;
+        const buildUrl = endpoints[epIdx];
         for (const model of models) {
           if (signal?.aborted) return null;
           try {
@@ -2123,7 +2200,7 @@ export const extractLiveTextBlocksWithGeminiFailover = async (
                   method: 'POST',
                   headers: {
                     'Content-Type': 'application/json',
-                    'x-goog-api-key': keyObj.key.trim(),
+                    'x-goog-api-key': cleanKey,
                   },
                   body: JSON.stringify({
                     contents: [
@@ -2165,12 +2242,14 @@ export const extractLiveTextBlocksWithGeminiFailover = async (
             }
             if (!res.ok) {
               if (res.status === 401 || res.status === 403) {
-                updateGeminiKey(keyObj.id, {
-                  status: 'invalid',
-                  statusMessage: `Lỗi xác thực (${res.status})`,
-                  lastCheckedAt: new Date().toISOString(),
-                });
-                skipCurrentKey = true;
+                if (isAuthoritativeEndpoint) {
+                  updateGeminiKey(keyObj.id, {
+                    status: 'invalid',
+                    statusMessage: `Lỗi xác thực (${res.status})`,
+                    lastCheckedAt: new Date().toISOString(),
+                  });
+                  skipCurrentKey = true;
+                }
                 break;
               }
               if (res.status === 429) {
@@ -2183,8 +2262,10 @@ export const extractLiveTextBlocksWithGeminiFailover = async (
             const rawText = extractGeminiCandidateText(data);
             const parsed = parseGeminiLiveTextBlocksResponse(rawText);
             if (parsed !== null) {
+              rememberWorkingModelForKey(cleanKey, model);
               updateGeminiKey(keyObj.id, {
                 status: 'active',
+                model,
                 statusMessage: 'Hoạt động tốt',
                 lastCheckedAt: new Date().toISOString(),
               });

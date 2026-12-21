@@ -402,10 +402,21 @@ async function handleAiRoute(req, res, pathname) {
     // Google Gemini / Vertex AI Express (AQ.*) — ALWAYS verifies real quota with 1-token generateContent
     const startedAt = Date.now();
     try {
-      let candidateModels = [...FALLBACK_STABLE_FLASH_MODELS];
+      const isVertexKey = isVertexExpressKey(cleanKey);
+      const cachedWorking = getCachedWorkingModel(cleanKey);
+      const preferredModel = (model && isStableFlashGeminiModel(model) ? model : undefined) || cachedWorking;
+      const prioritize = (list) => {
+        const ordered = [];
+        if (preferredModel) ordered.push(preferredModel);
+        for (const m of list) {
+          if (m && !ordered.includes(m)) ordered.push(m);
+        }
+        return ordered;
+      };
+      let candidateModels = prioritize([...FALLBACK_STABLE_FLASH_MODELS]);
 
       // Step 1: Discover models (skip ListModels for AQ. Vertex Express keys)
-      if (!isVertexExpressKey(cleanKey)) {
+      if (!isVertexKey) {
         try {
           const listRes = await fetch('https://generativelanguage.googleapis.com/v1beta/models', {
             headers: { 'x-goog-api-key': cleanKey },
@@ -418,7 +429,11 @@ async function handleAiRoute(req, res, pathname) {
               .map((m) => (m.name || '').replace(/^models\//, ''))
               .filter(isStableFlashGeminiModel);
             if (models.length > 0) {
-              candidateModels = sortGeminiModelsNewestFirst(models).slice(0, 3);
+              const sorted = sortGeminiModelsNewestFirst(models);
+              const validPref = preferredModel && sorted.includes(preferredModel) ? preferredModel : undefined;
+              candidateModels = validPref
+                ? [validPref, ...sorted.filter((m) => m !== validPref)].slice(0, 4)
+                : sorted.slice(0, 4);
             }
           } else if (listRes.status === 429) {
             return res.status(200).json({
@@ -447,7 +462,7 @@ async function handleAiRoute(req, res, pathname) {
       }
 
       // Step 2: Real 1-token inference probe to verify live quota (catches 429 even when ListModels returns 200)
-      const endpointsToTry = isVertexExpressKey(cleanKey)
+      const endpointsToTry = isVertexKey
         ? [
             (m) => ({
               url: `https://aiplatform.googleapis.com/v1/publishers/google/models/${encodeURIComponent(m)}:generateContent`,
@@ -470,8 +485,16 @@ async function handleAiRoute(req, res, pathname) {
       let sawNetworkError = false;
       let lastErrMsg = '';
 
-      for (const buildTarget of endpointsToTry) {
-        for (const pingModel of candidateModels.slice(0, 3)) {
+      for (let endpointIdx = 0; endpointIdx < endpointsToTry.length; endpointIdx++) {
+        const buildTarget = endpointsToTry[endpointIdx];
+        const isAuthoritativeEndpoint = !isVertexKey || endpointIdx === 0;
+
+        // Never fall through to generativelanguage.googleapis.com for AQ. keys if aiplatform already hit 429/5xx
+        if (isVertexKey && endpointIdx > 0 && (sawQuota || sawNetworkError)) {
+          break;
+        }
+
+        for (const pingModel of candidateModels.slice(0, 6)) {
           const modelStartedAt = Date.now();
           try {
             const target = buildTarget(pingModel);
@@ -501,6 +524,7 @@ async function handleAiRoute(req, res, pathname) {
             if (fetchRes.status === 429) {
               sawQuota = true;
               lastErrMsg = 'Hết hạn mức yêu cầu (Quota 429) — Hệ thống sẽ tự động dùng khóa dự phòng.';
+              if (isVertexKey && preferredModel && pingModel === preferredModel) break;
               continue;
             }
 
@@ -527,8 +551,14 @@ async function handleAiRoute(req, res, pathname) {
               errStatus === 'PERMISSION_DENIED' ||
               /API_KEY_INVALID|key not valid|PERMISSION_DENIED/i.test(errMsg)
             ) {
-              sawInvalid = true;
-              break; // Try next endpoint if AQ. key
+              if (isAuthoritativeEndpoint) {
+                sawInvalid = true;
+              }
+              break;
+            }
+
+            if (fetchRes.status === 404 || errStatus === 'NOT_FOUND') {
+              continue;
             }
           } catch (probeErr) {
             sawNetworkError = true;
@@ -553,24 +583,19 @@ async function handleAiRoute(req, res, pathname) {
           status: 'invalid',
           provider: 'gemini',
           latencyMs,
-          message: 'Khóa API không hợp lệ hoặc đã bị vô hiệu hóa trên Google AI Studio.',
+          message: isVertexKey
+            ? 'Khóa Vertex AI Express (AQ.) không hợp lệ hoặc đã bị thu hồi.'
+            : 'Khóa API không hợp lệ hoặc đã bị vô hiệu hóa trên Google AI Studio.',
         });
       }
-      if (sawNetworkError) {
-        return res.status(503).json({
-          success: false,
-          status: 'network_error',
-          provider: 'gemini',
-          latencyMs,
-          message: 'Không thể kết nối tới máy chủ Google Gemini (lỗi mạng hoặc quá thời gian).',
-        });
-      }
-      return res.status(400).json({
+      return res.status(503).json({
         success: false,
-        status: 'invalid',
+        status: 'network_error',
         provider: 'gemini',
         latencyMs,
-        message: redactSecrets(`Xác thực API Key Gemini thất bại: ${lastErrMsg || 'Lỗi không xác định'}`),
+        message: sawNetworkError
+          ? 'Không thể kết nối tới máy chủ Google Gemini (lỗi mạng hoặc quá thời gian).'
+          : redactSecrets(`Chưa phản hồi mô hình khả dụng (${lastErrMsg || 'tạm gián đoạn'}) — Không phải do sai khóa.`),
       });
     } catch (_) {
       return res.status(503).json({
