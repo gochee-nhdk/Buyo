@@ -68,7 +68,7 @@ function createRandomRecoveryKey(): string {
   for (let i = 0; i < bytes.length; i++) {
     chars += RECOVERY_ALPHABET[bytes[i] % RECOVERY_ALPHABET.length];
   }
-  return `FM-${chars.slice(0, 4)}-${chars.slice(4, 8)}-${chars.slice(8, 12)}-${chars.slice(12, 16)}`;
+  return `BUYO-${chars.slice(0, 4)}-${chars.slice(4, 8)}-${chars.slice(8, 12)}-${chars.slice(12, 16)}`;
 }
 
 let inMemoryDeviceSalt: string | null = null;

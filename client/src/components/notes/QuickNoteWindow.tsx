@@ -7301,7 +7301,7 @@ export const QuickNoteWindow: React.FC = () => {
               <div className="flex-1 overflow-y-auto px-5 py-4 space-y-5 [&::-webkit-scrollbar]:w-1 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-black/15 dark:[&::-webkit-scrollbar-thumb]:bg-white/20 [&::-webkit-scrollbar-thumb]:rounded-full">
                 {/* Section 1: Apple Quick Preset Tiles */}
                 <div className="space-y-2">
-                  <div className="text-[12px] font-semibold tracking-[-0.01em] text-[#6e6e73] dark:text-[#98989f] px-0.5">
+                  <div className="text-[13px] font-semibold tracking-[-0.01em] text-[#1d1d1f] dark:text-[#f5f5f7] px-0.5">
                     Gợi ý nhanh
                   </div>
                   <div className="grid grid-cols-2 gap-2">
@@ -7340,7 +7340,7 @@ export const QuickNoteWindow: React.FC = () => {
 
                 {/* Section 2: Custom Date & Time Picker */}
                 <div className="space-y-2">
-                  <label className="block text-[12px] font-semibold tracking-[-0.01em] text-[#6e6e73] dark:text-[#98989f] px-0.5">
+                  <label className="block text-[13px] font-semibold tracking-[-0.01em] text-[#1d1d1f] dark:text-[#f5f5f7] px-0.5">
                     Ngày &amp; giờ tùy chỉnh
                   </label>
                   <AppleDateTimePicker
@@ -7351,7 +7351,7 @@ export const QuickNoteWindow: React.FC = () => {
 
                 {/* Section 3: Apple Inset Grouped Notification Channels */}
                 <div className="space-y-2">
-                  <label className="block text-[12px] font-semibold tracking-[-0.01em] text-[#6e6e73] dark:text-[#98989f] px-0.5">
+                  <label className="block text-[13px] font-semibold tracking-[-0.01em] text-[#1d1d1f] dark:text-[#f5f5f7] px-0.5">
                     Kênh nhận thông báo
                   </label>
 
@@ -7630,7 +7630,7 @@ export const QuickNoteWindow: React.FC = () => {
               <div className="px-5 py-4 space-y-5">
                 {/* Quick Preset Tiles (Apple Reminders SF Symbols) */}
                 <div className="space-y-2">
-                  <div className="text-[12px] font-semibold tracking-[-0.01em] text-[#6e6e73] dark:text-[#98989f] px-0.5">
+                  <div className="text-[13px] font-semibold tracking-[-0.01em] text-[#1d1d1f] dark:text-[#f5f5f7] px-0.5">
                     Gợi ý nhanh
                   </div>
                   <div className="grid grid-cols-2 gap-2">
@@ -7669,7 +7669,7 @@ export const QuickNoteWindow: React.FC = () => {
 
                 {/* Date & Time Picker */}
                 <div className="space-y-2">
-                  <label className="block text-[12px] font-semibold tracking-[-0.01em] text-[#6e6e73] dark:text-[#98989f] px-0.5">
+                  <label className="block text-[13px] font-semibold tracking-[-0.01em] text-[#1d1d1f] dark:text-[#f5f5f7] px-0.5">
                     Ngày &amp; giờ tùy chỉnh
                   </label>
                   <AppleDateTimePicker

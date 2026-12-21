@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useSecurityStore } from '@/stores/security-store';
-import { SFShieldFill, SFLock, SFDeleteLeft } from 'sf-symbols-lib';
+import { SFShieldFill, SFLock, SFDeleteLeft, SFEye, SFEyeSlash } from 'sf-symbols-lib';
 import toast from 'react-hot-toast';
 
 function formatLockoutCountdown(totalSeconds: number): string {
@@ -23,6 +23,7 @@ export const LocalLockScreen: React.FC = () => {
   const wipeAndResetAllLocalData = useSecurityStore((s) => s.wipeAndResetAllLocalData);
   const isPassphraseMode = lockMode === 'passphrase';
   const [pin, setPin] = useState('');
+  const [showPassphrase, setShowPassphrase] = useState(false);
   const [isShaking, setIsShaking] = useState(false);
   const [isError, setIsError] = useState(false);
   const [isVerifying, setIsVerifying] = useState(false);
@@ -263,26 +264,37 @@ export const LocalLockScreen: React.FC = () => {
             onClick={(e) => e.stopPropagation()}
             className="space-y-2.5 my-2"
           >
-            <input
-              ref={inputRef}
-              id="local-lock-screen-pin-input"
-              type="password"
-              autoComplete="current-password"
-              autoFocus
-              disabled={isLockedOut || recoveryMode !== 'none' || isVerifying}
-              value={pin}
-              onChange={(e) => {
-                setPin(e.target.value);
-                setIsError(false);
-              }}
-              placeholder="Nhập mật khẩu bảo vệ..."
-              className="w-full px-3.5 py-2.5 rounded-xl text-[16px] sm:text-[14px] bg-black/[0.04] dark:bg-white/[0.08] border border-black/10 dark:border-white/15 text-[#1d1d1f] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#0071e3]/40 disabled:opacity-45"
-              aria-label="Nhập mật khẩu mở khóa"
-            />
+            <div className="relative flex items-center">
+              <input
+                ref={inputRef}
+                id="local-lock-screen-pin-input"
+                type={showPassphrase ? 'text' : 'password'}
+                autoComplete="current-password"
+                autoFocus
+                disabled={isLockedOut || recoveryMode !== 'none' || isVerifying}
+                value={pin}
+                onChange={(e) => {
+                  setPin(e.target.value);
+                  setIsError(false);
+                }}
+                placeholder="Nhập mật khẩu bảo vệ..."
+                className="w-full pl-3.5 pr-10 py-2.5 rounded-[14px] text-[16px] sm:text-[14px] bg-[#f5f5f7] dark:bg-white/[0.08] border border-black/[0.1] dark:border-white/[0.14] text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#86868b] dark:placeholder:text-[#98989f] outline-none focus:outline-none focus:border-[#0071e3] dark:focus:border-[#2997ff] focus:ring-3 focus:ring-[#0071e3]/20 disabled:opacity-45 transition-[border-color,box-shadow] duration-150"
+                aria-label="Nhập mật khẩu mở khóa"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassphrase((v) => !v)}
+                className="absolute right-2 inset-y-0 my-auto w-8 h-8 rounded-full flex items-center justify-center text-[#6e6e73] dark:text-[#a1a1a6] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/[0.06] dark:hover:bg-white/[0.1] active:scale-95 transition-[transform,background-color,color] duration-150 ease-spring cursor-pointer touch-manipulation"
+                title={showPassphrase ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                aria-label={showPassphrase ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+              >
+                {showPassphrase ? <SFEyeSlash size={16} /> : <SFEye size={16} />}
+              </button>
+            </div>
             <button
               type="submit"
               disabled={isLockedOut || isVerifying || !pin.trim()}
-              className="w-full py-2 rounded-xl text-[13px] font-semibold text-white bg-[#0071e3] hover:bg-[#0077ed] disabled:opacity-40 transition-colors cursor-pointer"
+              className="fm-primary-pill-surface w-full py-2.5 rounded-full text-[13.5px] font-semibold tracking-[-0.01em] disabled:opacity-40 cursor-pointer active:scale-[0.98]"
             >
               {isVerifying ? 'Đang mở khóa...' : 'Mở khóa'}
             </button>
@@ -389,8 +401,8 @@ export const LocalLockScreen: React.FC = () => {
           >
             {recoveryKeyHash && (
               <form onSubmit={handleRecoveryKeySubmit} className="space-y-2 pb-3 border-b border-black/10 dark:border-white/10">
-                <p className="text-[11.5px] font-semibold text-[#1d1d1f] dark:text-white">
-                  Mở khóa bằng Mã Khôi Phục (Recovery Key)
+                <p className="text-[12.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] tracking-[-0.01em]">
+                  Mở khóa bằng mã khôi phục (Recovery Key)
                 </p>
                 <input
                   type="text"
@@ -399,18 +411,18 @@ export const LocalLockScreen: React.FC = () => {
                     setRecoveryKeyInput(e.target.value);
                     if (recoveryKeyError) setRecoveryKeyError('');
                   }}
-                  placeholder="FM-XXXX-XXXX-XXXX-XXXX"
-                  className="w-full px-3 py-2 sm:py-1.5 rounded-xl text-[16px] sm:text-[12px] font-mono bg-white dark:bg-black/40 border border-black/10 dark:border-white/15 text-[#1d1d1f] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#0071e3]/40"
+                  placeholder="BUYO-XXXX-XXXX-XXXX-XXXX"
+                  className="w-full px-3 py-2 sm:py-1.5 rounded-[12px] text-[16px] sm:text-[12.5px] font-mono bg-white dark:bg-black/40 border border-black/10 dark:border-white/15 text-[#1d1d1f] dark:text-[#f5f5f7] outline-none focus:outline-none focus:border-[#0071e3] focus:ring-3 focus:ring-[#0071e3]/20"
                 />
                 {recoveryKeyError && (
-                  <p className="text-[11px] text-rose-500 font-medium">{recoveryKeyError}</p>
+                  <p className="text-[11.5px] text-[#ff3b30] dark:text-[#ff453a] font-medium">{recoveryKeyError}</p>
                 )}
                 <button
                   type="submit"
                   disabled={isVerifyingRecovery || !recoveryKeyInput.trim()}
-                  className="w-full py-1.5 rounded-xl text-[11.5px] font-medium text-white bg-[#0071e3] hover:bg-[#0077ed] disabled:opacity-40 transition-colors cursor-pointer"
+                  className="fm-primary-pill-surface w-full py-2 rounded-full text-[12px] font-semibold disabled:opacity-40 cursor-pointer active:scale-[0.98]"
                 >
-                  {isVerifyingRecovery ? 'Đang xác thực...' : 'Xác thực Mã Khôi Phục'}
+                  {isVerifyingRecovery ? 'Đang xác thực...' : 'Xác thực mã khôi phục'}
                 </button>
               </form>
             )}

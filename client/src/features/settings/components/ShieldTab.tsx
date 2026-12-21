@@ -11,13 +11,69 @@ import {
   SFKey,
   SFBookmark,
 } from '@/components/ui/AppleIcon';
+import { SFEye, SFEyeSlash } from 'sf-symbols-lib';
 import { Button } from '@/components/ui/button';
 import { AppleSwitch } from '@/components/ui/AppleCheckbox';
 import { persistentStorage, StorageStatus } from '@/services/storage/persistentStorage';
 import { AppleLiquidDialog } from '@/components/ui/AppleLiquidDialog';
 import { AppleListbox } from '@/components/ui/AppleListbox';
 import { useSecurityStore } from '@/stores/security-store';
+import { motionTokens, useAppleTabSpring } from '@/lib/motion';
 import toast from 'react-hot-toast';
+
+const LockModeSwitcher: React.FC<{
+  value: 'pin' | 'passphrase';
+  onChange: (value: 'pin' | 'passphrase') => void;
+}> = React.memo(({ value, onChange }) => {
+  const trackRef = useRef<HTMLDivElement>(null);
+  const pillRef = useRef<HTMLDivElement>(null);
+
+  useAppleTabSpring(trackRef, pillRef, value, {
+    ...motionTokens.spring,
+    allowDeformation: true,
+    orientation: 'horizontal',
+  });
+
+  return (
+    <div
+      ref={trackRef}
+      role="tablist"
+      aria-label="Chọn phương thức khóa bảo vệ"
+      onClick={(e) => e.stopPropagation()}
+      className="relative grid grid-cols-2 p-1 rounded-full bg-black/[0.055] dark:bg-white/[0.08] border border-black/[0.05] dark:border-white/[0.1] select-none"
+    >
+      <span
+        ref={pillRef}
+        aria-hidden="true"
+        className="pointer-events-none absolute top-1 bottom-1 left-0 rounded-full z-0 bg-white dark:bg-[#2c2c34] shadow-[0_1px_4px_rgba(0,0,0,0.12),0_0.5px_1px_rgba(0,0,0,0.06)] opacity-0 transition-opacity duration-150"
+      />
+      {([
+        { id: 'pin', label: 'Mã PIN 6 số' },
+        { id: 'passphrase', label: 'Passphrase mạnh' },
+      ] as const).map((opt) => {
+        const active = value === opt.id;
+        return (
+          <button
+            key={opt.id}
+            role="tab"
+            aria-selected={active}
+            data-tab-id={opt.id}
+            type="button"
+            onClick={() => onChange(opt.id)}
+            className={`relative z-10 h-8.5 rounded-full inline-flex items-center justify-center text-[12.5px] tracking-[-0.01em] transition-colors duration-200 cursor-pointer touch-manipulation ${
+              active
+                ? 'text-[#1d1d1f] dark:text-[#f5f5f7] font-semibold'
+                : 'text-[#6e6e73] dark:text-[#a1a1a6] font-medium hover:text-[#1d1d1f] dark:hover:text-white'
+            }`}
+          >
+            {opt.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+});
+LockModeSwitcher.displayName = 'LockModeSwitcher';
 
 interface ShieldTabProps {
   storageStatus: StorageStatus;
@@ -53,13 +109,17 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
     const [pinInput, setPinInput] = useState('');
     const [pinConfirmInput, setPinConfirmInput] = useState('');
     const [pinMismatch, setPinMismatch] = useState(false);
+    const [showNewPassphrase, setShowNewPassphrase] = useState(false);
+    const [showConfirmPassphrase, setShowConfirmPassphrase] = useState(false);
     const [showPinSetupModal, setShowPinSetupModal] = useState(false);
     const [showPinRemoveModal, setShowPinRemoveModal] = useState(false);
     const [pinRemoveInput, setPinRemoveInput] = useState('');
     const [pinRemoveMismatch, setPinRemoveMismatch] = useState(false);
+    const [showRemovePassphrase, setShowRemovePassphrase] = useState(false);
     const [verifyOldPinIntent, setVerifyOldPinIntent] = useState<'change-pin' | 'generate-recovery' | null>(null);
     const [oldPinInput, setOldPinInput] = useState('');
     const [oldPinMismatch, setOldPinMismatch] = useState(false);
+    const [showVerifyOldPassphrase, setShowVerifyOldPassphrase] = useState(false);
     const [generatedRecoveryKey, setGeneratedRecoveryKey] = useState<string | null>(null);
     const [legalModal, setLegalModal] = useState<'privacy' | 'terms' | null>(null);
     const isBrowserDntEnabled =
@@ -105,12 +165,15 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
       setPinInput('');
       setPinConfirmInput('');
       setPinMismatch(false);
+      setShowNewPassphrase(false);
+      setShowConfirmPassphrase(false);
       setShowPinSetupModal(true);
     };
 
     const openPinRemoveModal = () => {
       setPinRemoveInput('');
       setPinRemoveMismatch(false);
+      setShowRemovePassphrase(false);
       setShowPinRemoveModal(true);
     };
 
@@ -557,11 +620,13 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
             setPinInput('');
             setPinConfirmInput('');
             setPinMismatch(false);
+            setShowNewPassphrase(false);
+            setShowConfirmPassphrase(false);
           }}
           zIndex={10020}
           title="Cài đặt khóa bảo vệ"
           overlayClassName="p-4"
-          contentClassName={`w-full max-w-[360px] bg-white dark:bg-[#1c1c1e] rounded-[24px] border border-white/60 dark:border-white/12 shadow-[0_24px_60px_rgba(0,0,0,0.16),0_2px_8px_rgba(0,0,0,0.06),inset_0_1px_0_rgba(255,255,255,0.8)] dark:shadow-[0_24px_60px_rgba(0,0,0,0.7),0_2px_8px_rgba(0,0,0,0.3),inset_0_1px_0_rgba(255,255,255,0.1)] p-6 text-center space-y-5 relative cursor-default ${
+          contentClassName={`w-full max-w-[380px] bg-white dark:bg-[#1c1c1e] rounded-[28px] border border-black/[0.08] dark:border-white/[0.12] shadow-[0_24px_60px_rgba(0,0,0,0.18),0_2px_8px_rgba(0,0,0,0.06)] dark:shadow-[0_24px_60px_rgba(0,0,0,0.72),0_2px_8px_rgba(0,0,0,0.32)] p-6 text-center space-y-5 relative cursor-default ${
             pinMismatch ? 'apple-shake' : ''
           }`}
         >
@@ -576,13 +641,13 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
             className="space-y-4"
           >
             <div className="space-y-1.5 pointer-events-none">
-              <div className="w-12 h-12 rounded-2xl bg-gradient-to-b from-[#0071e3]/15 to-[#0071e3]/5 text-[#0071e3] dark:text-[#2997ff] flex items-center justify-center border border-[#0071e3]/20 shadow-xs mx-auto mb-2">
+              <div className="w-12 h-12 rounded-[15px] bg-[#0071e3]/[0.12] dark:bg-[#0a84ff]/[0.18] text-[#0071e3] dark:text-[#409cff] flex items-center justify-center border border-[#0071e3]/15 dark:border-[#0a84ff]/25 mx-auto mb-2.5">
                 <SFKey size={22} />
               </div>
-              <h3 className="font-semibold text-[16px] text-[#1d1d1f] dark:text-white leading-tight">
+              <h3 className="font-semibold text-[17px] tracking-[-0.02em] text-[#1d1d1f] dark:text-[#f5f5f7] leading-tight">
                 {isLockEnabled ? 'Đổi khóa bảo vệ' : 'Cài khóa bảo vệ kho dữ liệu'}
               </h3>
-              <p className="text-[12px] text-[#86868b] dark:text-[#a1a1a6] min-h-[18px]">
+              <p className="text-[12.5px] text-[#6e6e73] dark:text-[#a1a1a6] leading-snug min-h-[18px]">
                 {setupMode === 'passphrase'
                   ? pinMismatch
                     ? 'Mật khẩu xác nhận không khớp!'
@@ -595,47 +660,22 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
               </p>
             </div>
 
-            {/* Mode Switcher: PIN 6 số vs Passphrase */}
-            <div
-              onClick={(e) => e.stopPropagation()}
-              className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-black/[0.04] dark:bg-white/[0.06]"
-            >
-              <button
-                type="button"
-                onClick={() => {
-                  setSetupMode('pin');
-                  setPinInput('');
-                  setPinConfirmInput('');
-                  setPinMismatch(false);
-                }}
-                className={`py-1.5 rounded-lg text-[12px] font-medium transition-colors cursor-pointer ${
-                  setupMode === 'pin'
-                    ? 'bg-white dark:bg-[#2c2c34] text-[#1d1d1f] dark:text-white shadow-xs'
-                    : 'text-[#86868b] dark:text-[#a1a1a6]'
-                }`}
-              >
-                Mã PIN 6 số
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setSetupMode('passphrase');
-                  setPinInput('');
-                  setPinConfirmInput('');
-                  setPinMismatch(false);
-                }}
-                className={`py-1.5 rounded-lg text-[12px] font-medium transition-colors cursor-pointer ${
-                  setupMode === 'passphrase'
-                    ? 'bg-white dark:bg-[#2c2c34] text-[#1d1d1f] dark:text-white shadow-xs'
-                    : 'text-[#86868b] dark:text-[#a1a1a6]'
-                }`}
-              >
-                Passphrase mạnh
-              </button>
-            </div>
+            {/* Mode Switcher: Apple Spring Sliding Pill (PIN 6 số vs Passphrase) */}
+            <LockModeSwitcher
+              value={setupMode}
+              onChange={(nextMode) => {
+                setSetupMode(nextMode);
+                setPinInput('');
+                setPinConfirmInput('');
+                setPinMismatch(false);
+                setShowNewPassphrase(false);
+                setShowConfirmPassphrase(false);
+              }}
+            />
 
             {setupMode === 'passphrase' ? (
               <form
+                key="passphrase-form"
                 onClick={(e) => e.stopPropagation()}
                 onSubmit={async (e) => {
                   e.preventDefault();
@@ -657,6 +697,8 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
                     setPinInput('');
                     setPinConfirmInput('');
                     setPinMismatch(false);
+                    setShowNewPassphrase(false);
+                    setShowConfirmPassphrase(false);
                     toast.success('🛡️ Đã mã hóa kho dữ liệu bằng Passphrase thành công!');
                   } catch (err: any) {
                     toast.error(err?.message || 'Không thể thiết lập Passphrase.');
@@ -664,33 +706,57 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
                     setIsBusyLockOp(false);
                   }
                 }}
-                className="space-y-2.5 text-left"
+                className="space-y-3 text-left animate-in fade-in duration-200"
               >
-                <input
-                  type="password"
-                  autoFocus
-                  value={pinInput}
-                  onChange={(e) => {
-                    setPinInput(e.target.value);
-                    setPinMismatch(false);
-                  }}
-                  placeholder="Nhập Passphrase mới (≥ 8 ký tự)"
-                  className="w-full px-3.5 py-2 rounded-xl text-[13px] bg-black/[0.04] dark:bg-white/[0.08] border border-black/10 dark:border-white/15 text-[#1d1d1f] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#0071e3]/40"
-                />
-                <input
-                  type="password"
-                  value={pinConfirmInput}
-                  onChange={(e) => {
-                    setPinConfirmInput(e.target.value);
-                    setPinMismatch(false);
-                  }}
-                  placeholder="Nhập lại Passphrase để xác nhận"
-                  className="w-full px-3.5 py-2 rounded-xl text-[13px] bg-black/[0.04] dark:bg-white/[0.08] border border-black/10 dark:border-white/15 text-[#1d1d1f] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#0071e3]/40"
-                />
+                <div className="relative flex items-center">
+                  <input
+                    type={showNewPassphrase ? 'text' : 'password'}
+                    autoFocus
+                    autoComplete="new-password"
+                    value={pinInput}
+                    onChange={(e) => {
+                      setPinInput(e.target.value);
+                      setPinMismatch(false);
+                    }}
+                    placeholder="Nhập Passphrase mới (≥ 8 ký tự)"
+                    className="w-full pl-3.5 pr-10 py-2.5 rounded-[14px] text-[16px] sm:text-[13.5px] bg-[#f5f5f7] dark:bg-white/[0.08] border border-black/[0.1] dark:border-white/[0.14] text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#86868b] dark:placeholder:text-[#98989f] outline-none focus:outline-none focus:border-[#0071e3] dark:focus:border-[#2997ff] focus:ring-3 focus:ring-[#0071e3]/20 transition-[border-color,box-shadow] duration-150"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowNewPassphrase((v) => !v)}
+                    className="absolute right-2 inset-y-0 my-auto w-8 h-8 rounded-full flex items-center justify-center text-[#6e6e73] dark:text-[#a1a1a6] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/[0.06] dark:hover:bg-white/[0.1] active:scale-95 transition-[transform,background-color,color] duration-150 ease-spring cursor-pointer touch-manipulation"
+                    title={showNewPassphrase ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                    aria-label={showNewPassphrase ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                  >
+                    {showNewPassphrase ? <SFEyeSlash size={16} /> : <SFEye size={16} />}
+                  </button>
+                </div>
+                <div className="relative flex items-center">
+                  <input
+                    type={showConfirmPassphrase ? 'text' : 'password'}
+                    autoComplete="new-password"
+                    value={pinConfirmInput}
+                    onChange={(e) => {
+                      setPinConfirmInput(e.target.value);
+                      setPinMismatch(false);
+                    }}
+                    placeholder="Nhập lại Passphrase để xác nhận"
+                    className="w-full pl-3.5 pr-10 py-2.5 rounded-[14px] text-[16px] sm:text-[13.5px] bg-[#f5f5f7] dark:bg-white/[0.08] border border-black/[0.1] dark:border-white/[0.14] text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#86868b] dark:placeholder:text-[#98989f] outline-none focus:outline-none focus:border-[#0071e3] dark:focus:border-[#2997ff] focus:ring-3 focus:ring-[#0071e3]/20 transition-[border-color,box-shadow] duration-150"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowConfirmPassphrase((v) => !v)}
+                    className="absolute right-2 inset-y-0 my-auto w-8 h-8 rounded-full flex items-center justify-center text-[#6e6e73] dark:text-[#a1a1a6] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/[0.06] dark:hover:bg-white/[0.1] active:scale-95 transition-[transform,background-color,color] duration-150 ease-spring cursor-pointer touch-manipulation"
+                    title={showConfirmPassphrase ? 'Ẩn mật khẩu xác nhận' : 'Hiện mật khẩu xác nhận'}
+                    aria-label={showConfirmPassphrase ? 'Ẩn mật khẩu xác nhận' : 'Hiện mật khẩu xác nhận'}
+                  >
+                    {showConfirmPassphrase ? <SFEyeSlash size={16} /> : <SFEye size={16} />}
+                  </button>
+                </div>
                 <button
                   type="submit"
                   disabled={isBusyLockOp || pinInput.length < 8 || !pinConfirmInput}
-                  className="w-full py-2 rounded-xl text-[12.5px] font-semibold text-white bg-[#0071e3] hover:bg-[#0077ed] disabled:opacity-40 transition-colors cursor-pointer"
+                  className="fm-primary-pill-surface w-full py-2.5 rounded-full text-[13.5px] font-semibold tracking-[-0.01em] disabled:opacity-40 cursor-pointer active:scale-[0.98]"
                 >
                   {isBusyLockOp ? 'Đang mã hóa kho...' : 'Lưu Passphrase & Mã hóa'}
                 </button>
@@ -794,7 +860,7 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
               </>
             )}
 
-            <div className="flex items-center justify-end w-full pt-2 border-t border-black/[0.06] dark:border-white/10">
+            <div className="flex items-center justify-end w-full pt-3 border-t border-black/[0.06] dark:border-white/[0.08]">
               <button
                 type="button"
                 disabled={isBusyLockOp}
@@ -804,8 +870,10 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
                   setPinInput('');
                   setPinConfirmInput('');
                   setPinMismatch(false);
+                  setShowNewPassphrase(false);
+                  setShowConfirmPassphrase(false);
                 }}
-                className="px-3.5 py-1.5 rounded-full text-[12px] font-medium text-[#1d1d1f] dark:text-[#f5f5f7] bg-black/[0.04] dark:bg-white/[0.08] hover:bg-black/[0.08] dark:hover:bg-white/[0.14] border border-black/5 dark:border-white/10 transition-colors cursor-pointer active:scale-95"
+                className="liquid-lens-pill px-4 py-1.5 rounded-full text-[12.5px] font-medium tracking-[-0.01em] text-[#1d1d1f] dark:text-[#f5f5f7] cursor-pointer active:scale-95"
               >
                 Hủy
               </button>
@@ -820,11 +888,12 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
             setShowPinRemoveModal(false);
             setPinRemoveInput('');
             setPinRemoveMismatch(false);
+            setShowRemovePassphrase(false);
           }}
           zIndex={10025}
           title="Gỡ bỏ khóa bảo vệ"
           overlayClassName="p-4"
-          contentClassName={`w-full max-w-[340px] bg-white dark:bg-[#1c1c1e] rounded-[24px] border border-white/60 dark:border-white/12 shadow-[0_24px_60px_rgba(0,0,0,0.16),0_2px_8px_rgba(0,0,0,0.06),inset_0_1px_0_rgba(255,255,255,0.8)] dark:shadow-[0_24px_60px_rgba(0,0,0,0.7),0_2px_8px_rgba(0,0,0,0.3),inset_0_1px_0_rgba(255,255,255,0.1)] p-6 text-center space-y-5 relative cursor-default ${
+          contentClassName={`w-full max-w-[360px] bg-white dark:bg-[#1c1c1e] rounded-[28px] border border-black/[0.08] dark:border-white/[0.12] shadow-[0_24px_60px_rgba(0,0,0,0.18),0_2px_8px_rgba(0,0,0,0.06)] dark:shadow-[0_24px_60px_rgba(0,0,0,0.72),0_2px_8px_rgba(0,0,0,0.32)] p-6 text-center space-y-5 relative cursor-default ${
             pinRemoveMismatch ? 'apple-shake' : ''
           }`}
         >
@@ -839,13 +908,13 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
             className="space-y-4"
           >
             <div className="space-y-1.5 pointer-events-none">
-              <div className="w-12 h-12 rounded-2xl bg-gradient-to-b from-rose-500/15 to-rose-500/5 text-rose-600 dark:text-rose-400 flex items-center justify-center border border-rose-500/20 shadow-xs mx-auto mb-2">
+              <div className="w-12 h-12 rounded-[15px] bg-[#ff3b30]/[0.12] dark:bg-[#ff453a]/[0.18] text-[#ff3b30] dark:text-[#ff453a] flex items-center justify-center border border-[#ff3b30]/15 dark:border-[#ff453a]/25 mx-auto mb-2.5">
                 <SFLockOpen size={22} />
               </div>
-              <h3 className="font-semibold text-[16px] text-[#1d1d1f] dark:text-white leading-tight">
+              <h3 className="font-semibold text-[17px] tracking-[-0.02em] text-[#1d1d1f] dark:text-[#f5f5f7] leading-tight">
                 {isPassphraseLock ? 'Xác nhận gỡ Passphrase' : 'Xác nhận gỡ mã PIN'}
               </h3>
-              <p className="text-[12px] text-[#86868b] dark:text-[#a1a1a6] min-h-[18px]">
+              <p className="text-[12.5px] text-[#6e6e73] dark:text-[#a1a1a6] leading-snug min-h-[18px]">
                 {pinRemoveMismatch
                   ? `${isPassphraseLock ? 'Passphrase' : 'Mã PIN'} không đúng! Vui lòng thử lại`
                   : isPassphraseLock
@@ -868,6 +937,7 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
                       setShowPinRemoveModal(false);
                       setPinRemoveInput('');
                       setPinRemoveMismatch(false);
+                      setShowRemovePassphrase(false);
                     } else {
                       setPinRemoveMismatch(true);
                       toast.error('Passphrase không chính xác!', { id: 'pin-remove-fail' });
@@ -876,24 +946,36 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
                     setIsBusyLockOp(false);
                   }
                 }}
-                className="space-y-2.5"
+                className="space-y-3"
               >
-                <input
-                  id="settings-apple-pin-remove-input"
-                  type="password"
-                  autoFocus
-                  value={pinRemoveInput}
-                  onChange={(e) => {
-                    setPinRemoveInput(e.target.value);
-                    setPinRemoveMismatch(false);
-                  }}
-                  placeholder="Nhập Passphrase hiện tại..."
-                  className="w-full px-3.5 py-2 rounded-xl text-[13px] bg-black/[0.04] dark:bg-white/[0.08] border border-black/10 dark:border-white/15 text-[#1d1d1f] dark:text-white focus:outline-none focus:ring-2 focus:ring-rose-500/40"
-                />
+                <div className="relative flex items-center">
+                  <input
+                    id="settings-apple-pin-remove-input"
+                    type={showRemovePassphrase ? 'text' : 'password'}
+                    autoFocus
+                    autoComplete="current-password"
+                    value={pinRemoveInput}
+                    onChange={(e) => {
+                      setPinRemoveInput(e.target.value);
+                      setPinRemoveMismatch(false);
+                    }}
+                    placeholder="Nhập Passphrase hiện tại..."
+                    className="w-full pl-3.5 pr-10 py-2.5 rounded-[14px] text-[16px] sm:text-[13.5px] bg-[#f5f5f7] dark:bg-white/[0.08] border border-black/[0.1] dark:border-white/[0.14] text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#86868b] dark:placeholder:text-[#98989f] outline-none focus:outline-none focus:border-[#ff3b30] dark:focus:border-[#ff453a] focus:ring-3 focus:ring-[#ff3b30]/20 transition-[border-color,box-shadow] duration-150"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowRemovePassphrase((v) => !v)}
+                    className="absolute right-2 inset-y-0 my-auto w-8 h-8 rounded-full flex items-center justify-center text-[#6e6e73] dark:text-[#a1a1a6] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/[0.06] dark:hover:bg-white/[0.1] active:scale-95 transition-[transform,background-color,color] duration-150 ease-spring cursor-pointer touch-manipulation"
+                    title={showRemovePassphrase ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                    aria-label={showRemovePassphrase ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                  >
+                    {showRemovePassphrase ? <SFEyeSlash size={16} /> : <SFEye size={16} />}
+                  </button>
+                </div>
                 <button
                   type="submit"
                   disabled={isBusyLockOp || !pinRemoveInput}
-                  className="w-full py-2 rounded-xl text-[12.5px] font-semibold text-white bg-rose-600 hover:bg-rose-700 disabled:opacity-40 transition-colors cursor-pointer"
+                  className="fm-danger-pill-surface w-full py-2.5 rounded-full text-[13.5px] font-semibold tracking-[-0.01em] disabled:opacity-40 cursor-pointer active:scale-[0.98]"
                 >
                   {isBusyLockOp ? 'Đang xử lý...' : 'Xác nhận gỡ khóa'}
                 </button>
@@ -967,7 +1049,7 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
               </div>
             )}
 
-            <div className="flex items-center justify-end pt-2 border-t border-black/[0.06] dark:border-white/10">
+            <div className="flex items-center justify-end pt-3 border-t border-black/[0.06] dark:border-white/[0.08]">
               <button
                 type="button"
                 disabled={isBusyLockOp}
@@ -975,8 +1057,9 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
                   setShowPinRemoveModal(false);
                   setPinRemoveInput('');
                   setPinRemoveMismatch(false);
+                  setShowRemovePassphrase(false);
                 }}
-                className="px-3.5 py-1.5 rounded-full text-[12px] font-medium text-[#1d1d1f] dark:text-[#f5f5f7] bg-black/[0.04] dark:bg-white/[0.08] hover:bg-black/[0.08] dark:hover:bg-white/[0.14] border border-black/5 dark:border-white/10 transition-colors cursor-pointer active:scale-95"
+                className="liquid-lens-pill px-4 py-1.5 rounded-full text-[12.5px] font-medium tracking-[-0.01em] text-[#1d1d1f] dark:text-[#f5f5f7] cursor-pointer active:scale-95"
               >
                 Hủy
               </button>
@@ -991,11 +1074,12 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
             setVerifyOldPinIntent(null);
             setOldPinInput('');
             setOldPinMismatch(false);
+            setShowVerifyOldPassphrase(false);
           }}
           zIndex={10025}
           title="Xác thực mã bảo vệ hiện tại"
           overlayClassName="p-4"
-          contentClassName={`w-full max-w-[340px] bg-white dark:bg-[#1c1c1e] rounded-[24px] border border-white/60 dark:border-white/12 shadow-[0_24px_60px_rgba(0,0,0,0.16),0_2px_8px_rgba(0,0,0,0.06),inset_0_1px_0_rgba(255,255,255,0.8)] dark:shadow-[0_24px_60px_rgba(0,0,0,0.7),0_2px_8px_rgba(0,0,0,0.3),inset_0_1px_0_rgba(255,255,255,0.1)] p-6 text-center space-y-5 relative cursor-default ${
+          contentClassName={`w-full max-w-[360px] bg-white dark:bg-[#1c1c1e] rounded-[28px] border border-black/[0.08] dark:border-white/[0.12] shadow-[0_24px_60px_rgba(0,0,0,0.18),0_2px_8px_rgba(0,0,0,0.06)] dark:shadow-[0_24px_60px_rgba(0,0,0,0.72),0_2px_8px_rgba(0,0,0,0.32)] p-6 text-center space-y-5 relative cursor-default ${
             oldPinMismatch ? 'apple-shake' : ''
           }`}
         >
@@ -1010,17 +1094,17 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
             className="space-y-4"
           >
             <div className="space-y-1.5 pointer-events-none">
-              <div className="w-12 h-12 rounded-2xl bg-gradient-to-b from-[#0071e3]/15 to-[#0071e3]/5 text-[#0071e3] dark:text-[#2997ff] flex items-center justify-center border border-[#0071e3]/20 shadow-xs mx-auto mb-2">
+              <div className="w-12 h-12 rounded-[15px] bg-[#0071e3]/[0.12] dark:bg-[#0a84ff]/[0.18] text-[#0071e3] dark:text-[#409cff] flex items-center justify-center border border-[#0071e3]/15 dark:border-[#0a84ff]/25 mx-auto mb-2.5">
                 <SFKey size={22} />
               </div>
-              <h3 className="font-semibold text-[16px] text-[#1d1d1f] dark:text-white leading-tight">
+              <h3 className="font-semibold text-[17px] tracking-[-0.02em] text-[#1d1d1f] dark:text-[#f5f5f7] leading-tight">
                 {isPassphraseLock ? 'Xác thực Passphrase hiện tại' : 'Xác thực mã PIN hiện tại'}
               </h3>
-              <p className="text-[12px] text-[#86868b] dark:text-[#a1a1a6] min-h-[18px]">
+              <p className="text-[12.5px] text-[#6e6e73] dark:text-[#a1a1a6] leading-snug min-h-[18px]">
                 {oldPinMismatch
                   ? `${isPassphraseLock ? 'Passphrase' : 'Mã PIN'} hiện tại không đúng! Vui lòng thử lại`
                   : verifyOldPinIntent === 'generate-recovery'
-                  ? `Nhập ${isPassphraseLock ? 'Passphrase' : 'mã PIN 6 số'} hiện tại để tạo Mã Khôi Phục`
+                  ? `Nhập ${isPassphraseLock ? 'Passphrase' : 'mã PIN 6 số'} hiện tại để tạo mã khôi phục`
                   : `Nhập ${isPassphraseLock ? 'Passphrase' : 'mã PIN 6 số'} hiện tại trước khi đổi khóa mới`}
               </p>
             </div>
@@ -1040,17 +1124,20 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
                       setVerifyOldPinIntent(null);
                       setOldPinInput('');
                       setOldPinMismatch(false);
+                      setShowVerifyOldPassphrase(false);
                       if (intent === 'change-pin') {
                         setVerifiedOldSecret(currentSecret);
                         setSetupMode(lockMode);
                         setPinInput('');
                         setPinConfirmInput('');
                         setPinMismatch(false);
+                        setShowNewPassphrase(false);
+                        setShowConfirmPassphrase(false);
                         setShowPinSetupModal(true);
                       } else if (intent === 'generate-recovery') {
                         const newKey = await generateRecoveryKey(currentSecret);
                         setGeneratedRecoveryKey(newKey);
-                        toast.success('🛡️ Đã tạo Mã Khôi Phục mới & bọc khóa kho. Hãy lưu lại ở nơi an toàn!');
+                        toast.success('🛡️ Đã tạo mã khôi phục mới & bọc khóa kho. Hãy lưu lại ở nơi an toàn!');
                       }
                     } else {
                       setOldPinMismatch(true);
@@ -1062,24 +1149,36 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
                     setIsBusyLockOp(false);
                   }
                 }}
-                className="space-y-2.5"
+                className="space-y-3"
               >
-                <input
-                  id="settings-apple-pin-verify-old-input"
-                  type="password"
-                  autoFocus
-                  value={oldPinInput}
-                  onChange={(e) => {
-                    setOldPinInput(e.target.value);
-                    setOldPinMismatch(false);
-                  }}
-                  placeholder="Nhập Passphrase hiện tại..."
-                  className="w-full px-3.5 py-2 rounded-xl text-[13px] bg-black/[0.04] dark:bg-white/[0.08] border border-black/10 dark:border-white/15 text-[#1d1d1f] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#0071e3]/40"
-                />
+                <div className="relative flex items-center">
+                  <input
+                    id="settings-apple-pin-verify-old-input"
+                    type={showVerifyOldPassphrase ? 'text' : 'password'}
+                    autoFocus
+                    autoComplete="current-password"
+                    value={oldPinInput}
+                    onChange={(e) => {
+                      setOldPinInput(e.target.value);
+                      setOldPinMismatch(false);
+                    }}
+                    placeholder="Nhập Passphrase hiện tại..."
+                    className="w-full pl-3.5 pr-10 py-2.5 rounded-[14px] text-[16px] sm:text-[13.5px] bg-[#f5f5f7] dark:bg-white/[0.08] border border-black/[0.1] dark:border-white/[0.14] text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#86868b] dark:placeholder:text-[#98989f] outline-none focus:outline-none focus:border-[#0071e3] dark:focus:border-[#2997ff] focus:ring-3 focus:ring-[#0071e3]/20 transition-[border-color,box-shadow] duration-150"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowVerifyOldPassphrase((v) => !v)}
+                    className="absolute right-2 inset-y-0 my-auto w-8 h-8 rounded-full flex items-center justify-center text-[#6e6e73] dark:text-[#a1a1a6] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/[0.06] dark:hover:bg-white/[0.1] active:scale-95 transition-[transform,background-color,color] duration-150 ease-spring cursor-pointer touch-manipulation"
+                    title={showVerifyOldPassphrase ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                    aria-label={showVerifyOldPassphrase ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                  >
+                    {showVerifyOldPassphrase ? <SFEyeSlash size={16} /> : <SFEye size={16} />}
+                  </button>
+                </div>
                 <button
                   type="submit"
                   disabled={isBusyLockOp || !oldPinInput}
-                  className="w-full py-2 rounded-xl text-[12.5px] font-semibold text-white bg-[#0071e3] hover:bg-[#0077ed] disabled:opacity-40 transition-colors cursor-pointer"
+                  className="fm-primary-pill-surface w-full py-2.5 rounded-full text-[13.5px] font-semibold tracking-[-0.01em] disabled:opacity-40 cursor-pointer active:scale-[0.98]"
                 >
                   {isBusyLockOp ? 'Đang xác thực...' : 'Tiếp tục'}
                 </button>
@@ -1167,7 +1266,7 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
               </div>
             )}
 
-            <div className="flex items-center justify-end pt-2 border-t border-black/[0.06] dark:border-white/10">
+            <div className="flex items-center justify-end pt-3 border-t border-black/[0.06] dark:border-white/[0.08]">
               <button
                 type="button"
                 disabled={isBusyLockOp}
@@ -1175,8 +1274,9 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
                   setVerifyOldPinIntent(null);
                   setOldPinInput('');
                   setOldPinMismatch(false);
+                  setShowVerifyOldPassphrase(false);
                 }}
-                className="px-3.5 py-1.5 rounded-full text-[12px] font-medium text-[#1d1d1f] dark:text-[#f5f5f7] bg-black/[0.04] dark:bg-white/[0.08] hover:bg-black/[0.08] dark:hover:bg-white/[0.14] border border-black/5 dark:border-white/10 transition-colors cursor-pointer active:scale-95"
+                className="liquid-lens-pill px-4 py-1.5 rounded-full text-[12.5px] font-medium tracking-[-0.01em] text-[#1d1d1f] dark:text-[#f5f5f7] cursor-pointer active:scale-95"
               >
                 Hủy
               </button>
@@ -1189,48 +1289,53 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
           isOpen={Boolean(generatedRecoveryKey)}
           onClose={() => setGeneratedRecoveryKey(null)}
           zIndex={10030}
-          title="Mã Khôi Phục Khẩn Cấp (Recovery Key)"
+          title="Mã khôi phục khẩn cấp (Recovery Key)"
           overlayClassName="p-4"
-          contentClassName="w-full max-w-md p-6 rounded-[24px] bg-white dark:bg-[#1c1c1e] border border-black/10 dark:border-white/12 shadow-2xl space-y-4"
+          contentClassName="w-full max-w-[420px] p-6 rounded-[28px] bg-white dark:bg-[#1c1c1e] border border-black/[0.08] dark:border-white/[0.12] shadow-[0_24px_60px_rgba(0,0,0,0.18),0_2px_8px_rgba(0,0,0,0.06)] dark:shadow-[0_24px_60px_rgba(0,0,0,0.72),0_2px_8px_rgba(0,0,0,0.32)] space-y-5"
         >
-          <div className="space-y-1.5">
-            <h3 className="font-semibold text-[16px] text-[#1d1d1f] dark:text-white">
-              Lưu Mã Khôi Phục Của Bạn
-            </h3>
-            <p className="text-[12.5px] text-[#86868b] dark:text-[#a1a1a6] leading-relaxed">
-              Mã này chỉ hiển thị <strong>duy nhất một lần</strong> và chỉ được lưu dưới dạng hàm băm PBKDF2-SHA256. Nếu quên mã PIN, bạn có thể dùng mã này để mở khóa mà không mất dữ liệu.
-            </p>
+          <div className="flex items-start gap-3.5">
+            <div className="w-11 h-11 rounded-[14px] bg-[#0071e3]/[0.12] dark:bg-[#0a84ff]/[0.18] text-[#0071e3] dark:text-[#409cff] flex items-center justify-center border border-[#0071e3]/15 dark:border-[#0a84ff]/25 shrink-0">
+              <SFKey size={20} />
+            </div>
+            <div className="space-y-1 min-w-0">
+              <h3 className="font-semibold text-[17px] tracking-[-0.02em] text-[#1d1d1f] dark:text-[#f5f5f7] leading-tight">
+                Lưu mã khôi phục của bạn
+              </h3>
+              <p className="text-[12.5px] text-[#6e6e73] dark:text-[#a1a1a6] leading-relaxed">
+                Mã này chỉ hiển thị <strong className="font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">duy nhất một lần</strong> và chỉ được lưu dưới dạng hàm băm PBKDF2-SHA256. Nếu quên mật khẩu, bạn có thể dùng mã này để mở khóa mà không mất dữ liệu.
+              </p>
+            </div>
           </div>
 
-          <div className="p-3.5 rounded-2xl bg-black/[0.04] dark:bg-white/[0.06] border border-black/10 dark:border-white/12 text-center">
-            <code className="text-[15px] font-mono font-semibold tracking-wider text-[#1d1d1f] dark:text-white select-all">
+          <div className="px-4 py-4 rounded-[16px] bg-[#f5f5f7] dark:bg-[#2c2c2e]/85 border border-black/[0.07] dark:border-white/[0.1] text-center">
+            <code className="text-[15.5px] font-mono font-semibold tracking-[0.06em] tabular-nums text-[#1d1d1f] dark:text-[#f5f5f7] select-all">
               {generatedRecoveryKey}
             </code>
           </div>
 
-          <div className="flex items-center justify-end gap-2 pt-2">
-            <Button
-              variant="glass"
-              size="sm"
+          <div className="flex items-center justify-end gap-2 pt-3 border-t border-black/[0.06] dark:border-white/[0.08]">
+            <button
+              type="button"
               onClick={async () => {
                 if (!generatedRecoveryKey) return;
                 try {
                   await navigator.clipboard.writeText(generatedRecoveryKey);
-                  toast.success('Đã sao chép Mã Khôi Phục vào clipboard!');
+                  toast.success('Đã sao chép mã khôi phục vào clipboard!');
                 } catch {
                   toast.error('Không thể tự động sao chép. Vui lòng bôi đen và copy thủ công.');
                 }
               }}
+              className="liquid-lens-pill px-4 py-1.5 rounded-full text-[12.5px] font-medium tracking-[-0.01em] text-[#1d1d1f] dark:text-[#f5f5f7] cursor-pointer active:scale-95"
             >
               Sao chép mã
-            </Button>
-            <Button
-              variant="glassProminent"
-              size="sm"
+            </button>
+            <button
+              type="button"
               onClick={() => setGeneratedRecoveryKey(null)}
+              className="fm-primary-pill-surface px-4 py-1.5 rounded-full text-[12.5px] font-semibold tracking-[-0.01em] cursor-pointer active:scale-95"
             >
               Tôi đã lưu an toàn
-            </Button>
+            </button>
           </div>
         </AppleLiquidDialog>
 

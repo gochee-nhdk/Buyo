@@ -149,7 +149,7 @@ export const StoreDrawerForm: React.FC<StoreDrawerFormProps> = ({
           </label>
           <Input
             id="store-code"
-            placeholder="vd: FM01, FM09, FM-DISTRICT7..."
+            placeholder="vd: CH01, CN02, KHO-Q7..."
             className="uppercase placeholder:normal-case"
             value={storeCode}
             onChange={(e) => {
