@@ -324,12 +324,12 @@ export const FilePreviewLightbox: React.FC<FilePreviewLightboxProps> = React.mem
         title={currentFilePreview ? `Xem trước tệp ${currentFilePreview.name}` : 'Xem trước tệp'}
         overlayClassName={cn(
           'transition-[padding] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]',
-          isPreviewFullscreen ? 'p-0' : 'p-3 sm:p-6'
+          isPreviewFullscreen ? 'p-0 sm:p-0' : 'p-3 sm:p-6'
         )}
         contentClassName={cn(
           'relative bg-white dark:bg-[#1c1c20] flex flex-col overflow-hidden transition-[width,height,max-width,max-height,border-radius,box-shadow,transform] duration-320 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-[width,height,transform,border-radius]',
           isPreviewFullscreen
-            ? 'w-screen h-dvh max-w-[100vw] max-h-[100dvh] rounded-none shadow-none border-0'
+            ? 'w-full h-full max-w-none max-h-none rounded-none shadow-none border-0'
             : 'w-full max-w-5xl h-[86vh] max-h-[860px] rounded-[22px] shadow-[0_28px_72px_-12px_rgba(0,0,0,0.42),0_6px_20px_rgba(0,0,0,0.12)] border border-black/[0.08] dark:border-white/[0.12]'
         )}
       >
@@ -595,7 +595,10 @@ export const FilePreviewLightbox: React.FC<FilePreviewLightboxProps> = React.mem
               ) : extLower === 'docx' && docxPreview && docxPreview.length > 0 ? (
                 <div className="w-full flex-1 overflow-y-auto py-6 sm:py-10 px-3 sm:px-8 flex justify-center items-start">
                   <div
-                    className="w-full max-w-[794px] bg-white dark:bg-[#1c1c20] rounded-[6px] border border-black/[0.08] dark:border-white/[0.1] px-8 sm:px-14 md:px-16 py-10 sm:py-14 shadow-[0_8px_30px_rgba(0,0,0,0.08),0_1px_3px_rgba(0,0,0,0.04)] dark:shadow-[0_12px_40px_rgba(0,0,0,0.5)] text-left select-text space-y-2.5 shrink-0 h-fit"
+                    className={cn(
+                      'w-full transition-[max-width] duration-300 bg-white dark:bg-[#1c1c20] rounded-[6px] border border-black/[0.08] dark:border-white/[0.1] px-8 sm:px-14 md:px-16 py-10 sm:py-14 shadow-[0_8px_30px_rgba(0,0,0,0.08),0_1px_3px_rgba(0,0,0,0.04)] dark:shadow-[0_12px_40px_rgba(0,0,0,0.5)] text-left select-text space-y-2.5 shrink-0 h-fit',
+                      isPreviewFullscreen ? 'max-w-[1040px]' : 'max-w-[794px]'
+                    )}
                     style={{ fontFamily: '"Times New Roman", "SF Pro Text", Georgia, serif' }}
                   >
                     {docxPreview.map((b, idx) => renderDocxBlock(b, idx))}
@@ -606,7 +609,10 @@ export const FilePreviewLightbox: React.FC<FilePreviewLightboxProps> = React.mem
                   {pptxPreview.map((s) => (
                     <div
                       key={s.slideNum}
-                      className="max-w-2xl mx-auto rounded-2xl bg-white dark:bg-[#1a1a20] border border-black/10 dark:border-white/10 p-6 shadow-md text-left space-y-2.5"
+                      className={cn(
+                        'mx-auto transition-[max-width] duration-300 rounded-2xl bg-white dark:bg-[#1a1a20] border border-black/10 dark:border-white/10 p-6 shadow-md text-left space-y-2.5',
+                        isPreviewFullscreen ? 'max-w-5xl' : 'max-w-2xl'
+                      )}
                     >
                       <div className="flex items-center justify-between pb-2 border-b border-black/[0.06] dark:border-white/10">
                         <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#d24726]/12 text-[#d24726]">
@@ -637,7 +643,12 @@ export const FilePreviewLightbox: React.FC<FilePreviewLightboxProps> = React.mem
                   className="max-w-full max-h-full object-contain rounded-xl shadow-md"
                 />
               ) : previewTextContent != null ? (
-                <pre className="w-full h-full max-w-4xl bg-white dark:bg-[#1a1a20] rounded-xl border border-black/[0.08] dark:border-white/10 p-4 text-[12.5px] font-mono text-[#1d1d1f] dark:text-[#f5f5f7] overflow-auto whitespace-pre-wrap select-text">
+                <pre
+                  className={cn(
+                    'w-full h-full bg-white dark:bg-[#1a1a20] rounded-xl border border-black/[0.08] dark:border-white/10 p-4 text-[12.5px] font-mono text-[#1d1d1f] dark:text-[#f5f5f7] overflow-auto whitespace-pre-wrap select-text',
+                    isPreviewFullscreen ? 'max-w-none' : 'max-w-4xl'
+                  )}
+                >
                   {previewTextContent}
                 </pre>
               ) : (
