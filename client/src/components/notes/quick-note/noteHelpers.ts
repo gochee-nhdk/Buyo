@@ -768,7 +768,7 @@ export const ensureHtml = (content: string, noteImages?: NoteImageAttachment[]):
 export const extractPlainText = (html: string): string => {
   if (!html) return '';
   if (!/<[a-z][\s\S]*>/i.test(html)) return html;
-  let cleaned = html.length > 50000 ? html.replace(/data:[^"'\s)]+/g, '') : html;
+  let cleaned = html.includes('data:') ? html.replace(/data:[^"'\s)]+/g, '') : html;
   cleaned = cleaned.replace(
     /<span\b[^>]*class=["'][^"']*apple-file-attachment[^"']*["'][^>]*data-file-name=["']([^"']+)["'][^>]*>[\s\S]*?<\/span>/gi,
     ' 📎 $1 '

@@ -62,7 +62,7 @@ const IDB_NAME = 'fm_live_text_cache';
 const IDB_VERSION = 1;
 const IDB_STORE = 'entries';
 const IDB_LRU_LIMIT = 200;
-const CACHE_KEY_VERSION = 'v12';
+const CACHE_KEY_VERSION = 'v13';
 const MAX_IMAGE_EDGE = 2200;
 const FAST_SCAN_EDGE = 2200;
 const MIN_UPSCALE_TRIGGER_EDGE = 1200;
@@ -664,8 +664,8 @@ async function preprocessImageToCanvas(
       cx.imageSmoothingQuality = 'high';
       if ('filter' in cx) {
         cx.filter = invert
-          ? 'grayscale(100%) invert(100%) contrast(145%) brightness(98%)'
-          : 'grayscale(100%) contrast(125%)';
+          ? 'grayscale(100%) invert(100%) contrast(165%) brightness(106%)'
+          : 'grayscale(100%) contrast(130%)';
       }
       cx.drawImage(img, pad, pad, width, height);
       if ('filter' in cx) {
@@ -1354,8 +1354,13 @@ export function snapLineAndWordsToPixels(
       if (d > maxDist) maxDist = d;
     }
   }
-  if (maxDist < 20) return fallback();
-  const inkThresh = Math.max(18, Math.min(48, maxDist * 0.34));
+  const bgLum = bgR * 0.299 + bgG * 0.587 + bgB * 0.114;
+  const isDarkSurface = bgLum < 68;
+  const minPeakDist = isDarkSurface ? 13 : 20;
+  if (maxDist < minPeakDist) return fallback();
+  const inkThresh = isDarkSurface
+    ? Math.max(12, Math.min(44, maxDist * 0.28))
+    : Math.max(18, Math.min(48, maxDist * 0.34));
 
   // 1. Vertical ink projection: expand outward from core center, bridging Vietnamese diacritic gaps
   //    while ignoring solid outer UI borders/pill edges (>= 88% row fill outside [by0..by1]).
@@ -1607,14 +1612,20 @@ export function snapLineAndWordsToPixels(
 }
 
 function encodeCanvasForVision(canvas: HTMLCanvasElement): string {
-  // High-quality WebP keeps 1920x1080 screenshots ~5-8x smaller than PNG while preserving razor-sharp glyphs
+  // Prefer lossless PNG when compact (<= 1.4MB) to avoid 4:2:0 chroma blur on small dark-mode/colored UI text
   try {
-    const webp = canvas.toDataURL('image/webp', 0.94);
+    const png = canvas.toDataURL('image/png');
+    if (png.startsWith('data:image/png') && png.length <= 1_400_000) return png;
+  } catch {
+    // Fall through to high-quality WebP
+  }
+  try {
+    const webp = canvas.toDataURL('image/webp', 0.96);
     if (webp.startsWith('data:image/webp') && webp.length <= 1_600_000) return webp;
   } catch {
     // Fall through to JPEG
   }
-  return canvas.toDataURL('image/jpeg', 0.94);
+  return canvas.toDataURL('image/jpeg', 0.95);
 }
 
 async function loadImageForVisionAndPixels(
@@ -1819,16 +1830,23 @@ async function tryGeminiVisionBBoxPrimary(
     if (loaded.tiles.length === 1) {
       blocks = await extractLiveTextBlocksWithGeminiFailover(loaded.tiles[0].dataUrl, signal);
     } else {
-      // Rate-safe sequential spatial tiling: prevents 429 RPM bursts on single-key tiers
+      // Run up to 2 tiles concurrently when 2+ Gemini keys are active; stay sequential on single-key tiers to avoid 429
       type TileBlockList = NonNullable<Awaited<ReturnType<typeof extractLiveTextBlocksWithGeminiFailover>>>;
       const validTileOutputs: Array<{ tile: SpatialTileSpec; blocks: TileBlockList }> = [];
-      for (const { tile, dataUrl } of loaded.tiles) {
-        if (signal?.aborted) return null;
-        const tileBlocks = await extractLiveTextBlocksWithGeminiFailover(dataUrl, signal);
-        if (tileBlocks) {
-          validTileOutputs.push({ tile, blocks: tileBlocks });
+      const tileConcurrency = getActiveGeminiKeys().length >= 2 ? 2 : 1;
+      let tileCursor = 0;
+      const runTileWorker = async () => {
+        while (tileCursor < loaded.tiles.length) {
+          if (signal?.aborted) return;
+          const item = loaded.tiles[tileCursor++];
+          if (!item) continue;
+          const tileBlocks = await extractLiveTextBlocksWithGeminiFailover(item.dataUrl, signal);
+          if (tileBlocks) {
+            validTileOutputs.push({ tile: item.tile, blocks: tileBlocks });
+          }
         }
-      }
+      };
+      await Promise.all(Array.from({ length: Math.min(tileConcurrency, loaded.tiles.length) }, () => runTileWorker()));
       if (validTileOutputs.length === loaded.tiles.length) {
         blocks = mergeTiledGeminiBlocks(validTileOutputs);
       } else if (!signal?.aborted) {
@@ -1864,7 +1882,13 @@ async function tryGeminiVisionBBoxPrimary(
   }
 
   const lines: LiveTextLine[] = [];
-  for (const item of preliminary) {
+  const shouldYieldBatches = preliminary.length > 32;
+  for (let i = 0; i < preliminary.length; i += 1) {
+    if (signal?.aborted) return null;
+    if (shouldYieldBatches && i > 0 && i % 24 === 0) {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+    const item = preliminary[i];
     if (isLikelyNonTextIconBlock(item, preliminary, pixels)) continue;
     const snapped = pixels
       ? snapLineAndWordsToPixels(pixels.data, pixels.width, pixels.height, item.text, item.bbox)

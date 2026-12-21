@@ -19,7 +19,8 @@
         "minHeight": 640,
         "center": true,
         "resizable": true,
-        "additionalBrowserArgs": "--disable-background-timer-throttling --disable-renderer-backgrounding --enable-gpu-rasterization --enable-zero-copy"
+        "dragDropEnabled": false,
+        "additionalBrowserArgs": "--disable-background-timer-throttling --disable-renderer-backgrounding --disable-features=CalculateNativeWinOcclusion --enable-gpu-rasterization --enable-zero-copy --enable-smooth-scrolling"
       }
     ],
     "security": {

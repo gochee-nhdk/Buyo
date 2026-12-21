@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback, startTransition, useDeferredValue } from 'react';
 import { createPortal } from 'react-dom';
 import { cn, sanitizeUrl } from '@/lib/utils';
 import { motionTokens, useAppleTabSpring } from '@/lib/motion';
@@ -1700,40 +1700,46 @@ export const QuickNoteWindow: React.FC = () => {
     // Drop the previous editor's live DOM immediately; the next mode is hydrated
     // only from its own store fields by the active-note synchronization effect.
     if (editorRef.current) editorRef.current.replaceChildren();
-    setLocalContent('');
+    lastHydratedKeyRef.current = '';
     localContentRef.current = '';
 
     if (isTargetChecklist) {
-      setEditorMode('checklist');
-      setTypeFilter('checklist');
-      setLocalChecklist('- [ ] ');
-      localChecklistRef.current = '- [ ] ';
-
       const checklistNotes = notes.filter((n) => n.noteType === 'checklist');
-      if (checklistNotes.length > 0) {
-        const targetId = (activeChecklistId && checklistNotes.some((n) => n.id === activeChecklistId))
-          ? activeChecklistId
-          : checklistNotes[0].id;
-        activeNoteIdRef.current = null; // Bắt buộc re-sync toàn bộ state ngăn to-do
-        selectNote(targetId);
-      } else {
+      startTransition(() => {
+        setLocalContent('');
+        setEditorMode('checklist');
+        setTypeFilter('checklist');
+        setLocalChecklist('- [ ] ');
+        localChecklistRef.current = '- [ ] ';
+        if (checklistNotes.length > 0) {
+          const targetId = (activeChecklistId && checklistNotes.some((n) => n.id === activeChecklistId))
+            ? activeChecklistId
+            : checklistNotes[0].id;
+          activeNoteIdRef.current = null; // Bắt buộc re-sync toàn bộ state ngăn to-do
+          selectNote(targetId);
+        }
+      });
+      if (checklistNotes.length === 0) {
         activeNoteIdRef.current = null;
         await createNote('checklist');
       }
     } else {
-      setEditorMode('text');
-      setTypeFilter('note');
-      setLocalChecklist('- [ ] ');
-      localChecklistRef.current = '- [ ] ';
-
       const textNotes = notes.filter((n) => n.noteType !== 'checklist');
-      if (textNotes.length > 0) {
-        const targetId = (activeTextNoteId && textNotes.some((n) => n.id === activeTextNoteId))
-          ? activeTextNoteId
-          : textNotes[0].id;
-        activeNoteIdRef.current = null; // Bắt buộc re-sync toàn bộ state ngăn ghi chú
-        selectNote(targetId);
-      } else {
+      startTransition(() => {
+        setLocalContent('');
+        setEditorMode('text');
+        setTypeFilter('note');
+        setLocalChecklist('- [ ] ');
+        localChecklistRef.current = '- [ ] ';
+        if (textNotes.length > 0) {
+          const targetId = (activeTextNoteId && textNotes.some((n) => n.id === activeTextNoteId))
+            ? activeTextNoteId
+            : textNotes[0].id;
+          activeNoteIdRef.current = null; // Bắt buộc re-sync toàn bộ state ngăn ghi chú
+          selectNote(targetId);
+        }
+      });
+      if (textNotes.length === 0) {
         activeNoteIdRef.current = null;
         await createNote('note');
       }
@@ -2896,13 +2902,23 @@ export const QuickNoteWindow: React.FC = () => {
       .filter((img) => Boolean(img.url));
   }, [activeNote?.content, activeNote?.images, localContent]);
 
-  // Eagerly hydrate IndexedDB Live Text cache (<2ms) & pre-index uncached images in background (Zalo-style 0ms open)
+  // Hydrate IndexedDB Live Text cache immediately (<2ms), but defer heavy canvas OCR prefetch
+  // until after the To-do <-> Ghi chú transition settles (650ms) so mode switching stays locked at 120 FPS.
   useEffect(() => {
     if (!isOpen || noteImages.length === 0) return;
+    let cancelled = false;
     const imgList = noteImages.map((img) => ({ id: img.id, url: img.url }));
+    let prefetchTimer: number | null = null;
     void hydrateLiveTextMemoryCache(imgList).then(() => {
-      prefetchImagesLiveText(imgList);
+      if (cancelled) return;
+      prefetchTimer = window.setTimeout(() => {
+        if (!cancelled) prefetchImagesLiveText(imgList);
+      }, 650);
     });
+    return () => {
+      cancelled = true;
+      if (prefetchTimer !== null) window.clearTimeout(prefetchTimer);
+    };
   }, [isOpen, activeNote?.id, noteImages]);
 
   const currentImageIndex = lightboxImage
@@ -3265,7 +3281,12 @@ export const QuickNoteWindow: React.FC = () => {
           setLocalChecklist('- [ ] ');
           localChecklistRef.current = '- [ ] ';
           if (editorRef.current) {
-            editorRef.current.innerHTML = html;
+            const hydrationKey = `${activeNote.id}:${html.length}:${html.slice(0, 48)}:${html.slice(-48)}`;
+            if (lastHydratedKeyRef.current !== hydrationKey || editorRef.current.childNodes.length === 0) {
+              lastHydratedKeyRef.current = hydrationKey;
+              editorRef.current.innerHTML = html;
+            }
+            syncPlaceholderVisibility(html);
           }
         }
 
@@ -3983,13 +4004,14 @@ export const QuickNoteWindow: React.FC = () => {
   };
 
   // ──────── Detected Smart Entities (Phone / Email / Link) for Quick Action Strip ────────
+  const deferredLocalContent = useDeferredValue(localContent);
   const detectedNoteEntities = useMemo(() => {
     const rawSource =
       editorMode === 'checklist'
         ? localChecklist || ''
-        : extractPlainText(localContent || '');
+        : extractPlainText(deferredLocalContent || '');
     return extractNoteActionEntities(rawSource);
-  }, [editorMode, localChecklist, localContent]);
+  }, [editorMode, localChecklist, deferredLocalContent]);
 
   // ──────── Parse Checklist Rows & match taskReminders ────────
   const checklistRows: ChecklistRow[] = useMemo(() => {
