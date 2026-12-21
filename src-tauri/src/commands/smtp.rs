@@ -12,7 +12,6 @@ pub struct VerifySmtpRequest {
     pub pass: String,
     pub host: Option<String>,
     pub port: Option<u16>,
-    pub sender_name: Option<String>,
 }
 
 #[derive(Serialize)]
