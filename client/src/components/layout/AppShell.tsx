@@ -429,7 +429,7 @@ export const AppShell: React.FC = () => {
   // Security: While locked, do NOT render workspace DOM, notes, or tables behind the lock screen
   if (isLocked) {
     return (
-      <div className="h-screen w-full bg-[#f8f9fc] dark:bg-[#070709] relative overflow-hidden select-none">
+      <div className="h-screen h-[100dvh] w-full bg-[#f8f9fc] dark:bg-[#070709] relative overflow-hidden select-none">
         <LocalLockScreen />
       </div>
     );

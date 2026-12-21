@@ -658,7 +658,7 @@ export const AppleDateTimePicker: React.FC<AppleDateTimePickerProps> = ({
           ) : (
             <div
               ref={yearListContainerRef}
-              className="grid grid-cols-3 gap-1.5 flex-1 min-h-0 overflow-y-auto scrollbar-thin pr-1 py-0.5 content-start select-none"
+              className="grid grid-cols-3 gap-1.5 flex-1 min-h-0 overflow-y-auto overscroll-contain scrollbar-thin pr-1 py-0.5 content-start select-none"
             >
               {YEAR_LIST.map((y) => {
                 const isCurrYear = y === navYear;

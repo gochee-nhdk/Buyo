@@ -535,10 +535,17 @@
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
     overscroll-behavior-y: none;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(0, 0, 0, 0.20) transparent;
   }
 
   html.dark {
     color-scheme: dark;
+    scrollbar-color: rgba(255, 255, 255, 0.22) transparent;
+  }
+
+  button, a, [role="button"] {
+    -webkit-tap-highlight-color: transparent;
   }
 
   /* Cross-OS Touch & Mobile Safari Ergonomics:
@@ -2500,14 +2507,6 @@ tbody td {
 
 /* Accessibility: Honor Reduce Transparency */
 @media (prefers-reduced-transparency: reduce) {
-  .liquid-glass-segmented-track,
-  .liquid-glass,
-  .glass-material,
-  .vision-glass-sidebar,
-  .sticky-liquid-header,
-  [data-layout-id="active-navigation-pill"] {
-  }
-
   .liquid-glass-segmented-track {
     background: #e5e5ea !important;
     border-color: #c6c6c8 !important;

@@ -39,7 +39,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     ref
   ) => {
     const baseStyles =
-      'group touch-manipulation transform-gpu inline-flex items-center justify-center font-medium transition-[transform,background-color,border-color,opacity,filter] duration-micro ease-spring active:duration-press focus:outline-none focus-visible:ring-2 focus-visible:ring-macos-blue/50 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#1c1c21] focus-visible:shadow-[0_0_12px_rgba(0,136,255,0.35)] disabled:opacity-40 disabled:cursor-not-allowed select-none hover:scale-[1.012] active:scale-[0.98] disabled:hover:scale-100 disabled:active:scale-100 disabled:hover:brightness-100 tracking-tight relative overflow-hidden shrink-0 font-sans cursor-pointer';
+      'group touch-manipulation transform-gpu inline-flex items-center justify-center font-medium transition-[transform,background-color,border-color,opacity] duration-micro ease-spring active:duration-press focus:outline-none focus-visible:ring-2 focus-visible:ring-macos-blue/50 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#1c1c21] focus-visible:shadow-[0_0_12px_rgba(0,136,255,0.35)] disabled:opacity-40 disabled:cursor-not-allowed select-none hover:scale-[1.012] active:scale-[0.98] disabled:hover:scale-100 disabled:active:scale-100 tracking-tight relative overflow-hidden shrink-0 font-sans cursor-pointer';
 
     const variants = {
       primary:

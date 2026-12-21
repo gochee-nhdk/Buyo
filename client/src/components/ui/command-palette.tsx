@@ -1097,7 +1097,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         {/* Content Body */}
         <div
           ref={listRef}
-          className="flex-1 min-h-0 max-h-[440px] sm:max-h-[470px] overflow-y-auto px-3.5 py-3 space-y-2 scroll-smooth"
+          className="flex-1 min-h-0 max-h-[440px] sm:max-h-[470px] overflow-y-auto overscroll-contain px-3.5 py-3 space-y-2 scroll-smooth"
         >
           {/* Single clean chip row when query is empty (Recent OR Quick Suggestions — never both stacked) */}
           {!query && (
