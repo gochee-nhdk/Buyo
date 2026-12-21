@@ -104,12 +104,22 @@ export function normalizeVietnameseDate(raw: string | undefined | null): string 
   return '';
 }
 
+/**
+ * Returns the raw PO identifier after the leading "PO-" prefix (e.g. "PO-124442" -> "124442").
+ */
+export function stripPOPrefix(poNumber: string | undefined | null): string {
+  const clean = (poNumber || '').trim();
+  if (!clean) return '';
+  const stripped = clean.replace(/^PO[-_\s]+/i, '').trim();
+  return stripped || clean;
+}
+
 export function parseMoneyNumber(raw: string | number | undefined | null): number {
   if (typeof raw === 'number') return Number.isFinite(raw) ? raw : 0;
   if (!raw) return 0;
   let str = String(raw).trim().replace(/[^\d.,-]/g, '');
   if (!str) return 0;
-  // Standard SAP/VN PO format: 1,040,498.00 or 4,725,000.00
+  // Standard SAP/VN PO format: 1,040,498.00, 1.040.498,00, or 36.900.000
   if (str.includes(',') && str.includes('.')) {
     const lastComma = str.lastIndexOf(',');
     const lastDot = str.lastIndexOf('.');
@@ -120,10 +130,16 @@ export function parseMoneyNumber(raw: string | number | undefined | null): numbe
     }
   } else if (str.includes(',')) {
     const parts = str.split(',');
-    if (parts[parts.length - 1].length === 3) {
+    if (parts.length > 2 || parts[parts.length - 1].length === 3) {
       str = str.replace(/,/g, '');
     } else {
       str = str.replace(',', '.');
+    }
+  } else if (str.includes('.')) {
+    const parts = str.split('.');
+    // Multiple dots (e.g. "36.900.000") are unambiguously VN thousands separators
+    if (parts.length > 2) {
+      str = str.replace(/\./g, '');
     }
   }
   const num = Number(str);
@@ -248,7 +264,10 @@ function parseItemRowText(rowText: string): PurchaseOrderItem | null {
   const discountPct = parseMoneyNumber(m[8]);
   const unitPriceAfterDiscount = parseMoneyNumber(m[9]);
   const vatPct = parseMoneyNumber(m[10]);
-  const lineTotalBeforeVat = parseMoneyNumber(m[11]);
+  let lineTotalBeforeVat = parseMoneyNumber(m[11]);
+  if (lineTotalBeforeVat === 0 && qtyOrdered > 0 && (unitPriceAfterDiscount > 0 || unitPriceBeforeVat > 0)) {
+    lineTotalBeforeVat = Math.round(qtyOrdered * (unitPriceAfterDiscount || unitPriceBeforeVat));
+  }
   const expiryDate = m[12] ? normalizeVietnameseDate(m[12]) || m[12] : undefined;
 
   if (!internalCode || !itemName || qtyOrdered <= 0) return null;
@@ -336,6 +355,11 @@ export function reconcilePurchaseOrder(
       notes.push('Tổng tiền sau chiết khấu chưa khớp phép trừ chiết khấu đơn hàng');
       penalty += 0.15;
     }
+  }
+
+  if (record.items.length > 0 && record.grandTotal <= 0) {
+    notes.push('Tổng tiền hàng bằng 0 ₫ — cần kiểm tra lại chứng từ gốc (hàng khuyến mãi hoặc quét sót số tiền)');
+    penalty += 0.35;
   }
 
   if (record.grandTotal > 0 && record.subtotalAfterDiscount > 0) {
@@ -442,37 +466,51 @@ export function parsePOTextItems(
       continue;
     }
 
+    // Helper for totals where Crystal Reports shifts bold right-aligned amounts by > 4.5pt onto an adjacent row
+    const readTotalAmount = (rowIdx: number): number | null => {
+      const sameRow = rows[rowIdx].text.match(/([\d.,]+)\s*(?:VND|VNĐ|₫|đ)?\s*$/i);
+      if (sameRow && /\d/.test(sameRow[1])) return parseMoneyNumber(sameRow[1]);
+      for (const offset of [1, -1]) {
+        const adj = rows[rowIdx + offset];
+        if (!adj || adj.page !== rows[rowIdx].page) continue;
+        if (Math.abs(adj.y - rows[rowIdx].y) > 14) continue;
+        const pureNum = /^([\d.,]+)\s*(?:VND|VNĐ|₫|đ)?$/i.exec(adj.text.trim());
+        if (pureNum && /\d/.test(pureNum[1])) return parseMoneyNumber(pureNum[1]);
+      }
+      return null;
+    };
+
     // Detect totals block
     if (/TỔNG\s*CỘNG\s*TRƯỚC\s*THUẾ\s*VAT/i.test(line)) {
       inItemsSection = false;
-      const numMatch = line.match(/([\d,]+\.\d{2}|[\d.,]+)\s*$/);
-      if (numMatch) subtotalBeforeVat = parseMoneyNumber(numMatch[1]);
+      const val = readTotalAmount(i);
+      if (val !== null) subtotalBeforeVat = val;
       continue;
     }
     if (/CHIẾT\s*KHẤU\s*ĐƠN\s*HÀNG/i.test(line)) {
       inItemsSection = false;
       const pctMatch = /CHIẾT\s*KHẤU\s*ĐƠN\s*HÀNG\s*([\d.,]+)\s*\(%\)/i.exec(line);
       if (pctMatch) orderDiscountPct = parseMoneyNumber(pctMatch[1]);
-      const amtMatch = line.match(/([\d,]+\.\d{2})\s*$/);
+      const amtMatch = line.match(/([\d,]+\.\d{2}|[\d.]+,\d{2})\s*(?:VND|VNĐ|₫|đ)?\s*$/i);
       if (amtMatch) orderDiscountAmount = parseMoneyNumber(amtMatch[1]);
       continue;
     }
     if (/TỔNG\s*TIỀN\s*SAU\s*CHIẾT\s*KHẤU/i.test(line)) {
       inItemsSection = false;
-      const numMatch = line.match(/([\d,]+\.\d{2}|[\d.,]+)\s*$/);
-      if (numMatch) subtotalAfterDiscount = parseMoneyNumber(numMatch[1]);
+      const val = readTotalAmount(i);
+      if (val !== null) subtotalAfterDiscount = val;
       continue;
     }
     if (/TỔNG\s*TIỀN\s*THUẾ\s*VAT/i.test(line)) {
       inItemsSection = false;
-      const numMatch = line.match(/([\d,]+\.\d{2}|[\d.,]+)\s*$/);
-      if (numMatch) vatTotal = parseMoneyNumber(numMatch[1]);
+      const val = readTotalAmount(i);
+      if (val !== null) vatTotal = val;
       continue;
     }
     if (/TỔNG\s*TIỀN\s*HÀNG/i.test(line)) {
       inItemsSection = false;
-      const numMatch = line.match(/([\d,]+\.\d{2}|[\d.,]+)\s*$/);
-      if (numMatch) grandTotal = parseMoneyNumber(numMatch[1]);
+      const val = readTotalAmount(i);
+      if (val !== null) grandTotal = val;
       continue;
     }
 
@@ -507,12 +545,19 @@ export function parsePOTextItems(
   if (!vendorName && fnFallback.vendorName) vendorName = fnFallback.vendorName;
   if (!note && fnFallback.note) note = fnFallback.note;
 
-  // Derive subtotal/grandTotal if one of them was omitted on a non-standard template
+  // Derive subtotal/VAT/grandTotal if any footer total was missed or shifted on a non-standard template
   if (subtotalBeforeVat === 0 && items.length > 0) {
     subtotalBeforeVat = items.reduce((s, it) => s + it.lineTotalBeforeVat, 0);
   }
   if (subtotalAfterDiscount === 0 && subtotalBeforeVat > 0) {
     subtotalAfterDiscount = Math.max(0, subtotalBeforeVat - orderDiscountAmount);
+  }
+  if (vatTotal === 0 && grandTotal === 0 && items.length > 0) {
+    const computedVat = items.reduce(
+      (s, it) => s + Math.round((it.lineTotalBeforeVat || 0) * ((it.vatPct || 0) / 100)),
+      0
+    );
+    if (computedVat > 0) vatTotal = computedVat;
   }
   if (grandTotal === 0 && subtotalAfterDiscount > 0) {
     grandTotal = subtotalAfterDiscount + vatTotal;
@@ -836,16 +881,37 @@ export async function parsePOFile(
     const { tokens, pageCount } = await extractPdfCoordinateTokens(buffer);
     const vectorResult = parsePOTextItems(tokens, file.name, sourceHash, pageCount, startedAt);
 
-    // If PDF has real text and extracted core PO data, return immediately without touching AI
-    if (vectorResult.rawTextLength >= 60 && (vectorResult.record.poNumber || vectorResult.record.items.length > 0)) {
+    const hasCriticalGap =
+      vectorResult.record.items.length === 0 ||
+      vectorResult.record.grandTotal <= 0 ||
+      !vectorResult.record.deliveryDate;
+
+    // If PDF has real text and extracted complete core PO data, return immediately without touching AI
+    if (vectorResult.rawTextLength >= 60 && vectorResult.record.poNumber && !hasCriticalGap) {
       return vectorResult;
     }
 
-    // Scanned PDF (image-only PDF) -> try Gemini Vision fallback if key exists
+    // Scanned PDF or incomplete Tier-1 parse (e.g. missed grandTotal/items) -> try Gemini Vision recovery if key exists
     const hasGeminiKey = getGeminiKeysPool().some((k) => k.isActive && k.key?.trim());
     if (hasGeminiKey) {
-      onStageChange?.('ai_fallback');
-      return extractPOWithGemini(buffer, 'application/pdf', file.name, sourceHash, startedAt);
+      try {
+        onStageChange?.('ai_fallback');
+        const aiResult = await extractPOWithGemini(buffer, 'application/pdf', file.name, sourceHash, startedAt);
+        if (
+          aiResult.record.grandTotal > vectorResult.record.grandTotal ||
+          aiResult.record.items.length > vectorResult.record.items.length ||
+          vectorResult.rawTextLength < 60
+        ) {
+          return aiResult;
+        }
+      } catch {
+        // Keep Tier-1 vector result if Gemini Vision is unavailable
+        if (vectorResult.rawTextLength >= 60) return vectorResult;
+      }
+    }
+
+    if (vectorResult.rawTextLength >= 60 && (vectorResult.record.poNumber || vectorResult.record.items.length > 0)) {
+      return vectorResult;
     }
 
     vectorResult.record.needsReview = true;

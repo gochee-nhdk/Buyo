@@ -16,7 +16,7 @@ interface POReminderSettingsModalProps {
   onClose: () => void;
 }
 
-const NOTIFY_HOUR_OPTIONS: AppleListboxOption[] = [6, 7, 8, 9, 10, 11, 13, 14, 15, 16].map((h) => ({
+const NOTIFY_HOUR_OPTIONS: AppleListboxOption[] = Array.from({ length: 24 }, (_, h) => ({
   value: String(h),
   label: `${String(h).padStart(2, '0')}:00`,
 }));

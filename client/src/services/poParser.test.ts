@@ -8,6 +8,7 @@ import {
   diffDaysISO,
   normalizeVietnameseDate,
   parseMoneyNumber,
+  stripPOPrefix,
 } from './poParser.js';
 import type { POParseTextToken } from '../types/po.js';
 
@@ -109,5 +110,26 @@ assert.strictEqual(computePOStatus({ status: 'scheduled', deliveryDate: '2026-12
 assert.strictEqual(computePOStatus({ status: 'received', deliveryDate: '2026-12-10' }, '2026-12-21'), 'received');
 assert.strictEqual(computePOStatus({ status: 'partially_received', deliveryDate: '2026-12-10' }, '2026-12-21'), 'partially_received');
 assert.strictEqual(parseMoneyNumber('1,040,498.00'), 1040498);
+assert.strictEqual(parseMoneyNumber('36.900.000'), 36900000);
+assert.strictEqual(stripPOPrefix('PO-124442'), '124442');
+assert.strictEqual(stripPOPrefix('po_998877'), '998877');
 assert.ok(/^\d{4}-\d{2}-\d{2}$/.test(getVietnamTodayISO()));
-console.log('[PASS] 4. Date & PO Status state machine verified');
+console.log('[PASS] 4. Date, Money, stripPOPrefix & PO Status state machine verified');
+
+// 5. Adjacent-row Y-shifted total & zero-total reconciliation guard
+const shiftedTokens: POParseTextToken[] = [
+  { page: 1, y: 740, x: 402.0, text: 'Mã NCC:V0001332Tên NCC:HỢP TÁC XÃ THƯƠNG MẠI QUẬN 3 (UNILEVER)' },
+  { page: 1, y: 717, x: 15.8, text: 'Số hiệu chứng từ: PO-124442' },
+  { page: 1, y: 706, x: 15.8, text: 'Ngày chứng từ: 09/12/2026' },
+  { page: 1, y: 706, x: 402.0, text: 'Ngày giao hàng: 15/12/2026' },
+  { page: 1, y: 621, x: 193.9, text: 'STT Internal Code Barcode/PLU Mặt hàng Số lượng DVT' },
+  { page: 1, y: 599, x: 19.1, text: '1 I0029304 8935001712345 Kẹo nhai trái cây hỗn hợp Mentos 105,3 g 1,476.00 Hộp 25,000.00 0.00 25,000.00 8.00 36,900,000.00' },
+  // Simulate Crystal Reports bold-font baseline shift (> 4.5pt between label and amount)
+  { page: 1, y: 540, x: 228.0, text: 'TỔNG TIỀN HÀNG' },
+  { page: 1, y: 532, x: 516.7, text: '39,852,000.00' },
+];
+const resShifted = parsePOTextItems(shiftedTokens, '124442.pdf', 'hash_124442', 1);
+assert.strictEqual(resShifted.record.grandTotal, 39852000);
+const zeroCheck = reconcilePurchaseOrder({ ...resShifted.record, grandTotal: 0 });
+assert.strictEqual(zeroCheck.needsReview, true);
+console.log('[PASS] 5. Adjacent-row total recovery & zero-total reconciliation guard verified');

@@ -15,13 +15,14 @@ import {
   SFTrash,
   SFXmark,
 } from '@/components/ui/AppleIcon';
+import { AppleDatePicker } from '@/components/ui/AppleDatePicker';
 import { CloseButton } from '@/components/ui/close-button';
 import { useAnimatedPresence } from '@/hooks/useAnimatedPresence';
 import { acquireBodyScrollLock } from '@/lib/scrollLock';
 import { motionTokens } from '@/lib/motion';
 import { cn } from '@/lib/utils';
 import type { POComputedStatus, PurchaseOrderRecord } from '@/types/po';
-import { computePOStatus, formatISODateVi, getVietnamTodayISO } from '@/services/poParser';
+import { computePOStatus, formatISODateVi, getVietnamTodayISO, stripPOPrefix } from '@/services/poParser';
 import { formatBranchDisplay, poService } from '@/services/poService';
 import { usePOStore } from '@/stores/po-store';
 import { QuickCopyChip } from './QuickCopyChip';
@@ -284,6 +285,7 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose }) =
               <h2 className="sr-only">{activePo.poNumber}</h2>
               <QuickCopyChip
                 value={activePo.poNumber}
+                copyValue={stripPOPrefix(activePo.poNumber)}
                 label="số PO"
                 size="md"
                 alwaysShowIcon
@@ -292,20 +294,26 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose }) =
                 {statusMeta.label}
               </span>
               {activePo.extractionMethod === 'gemini-vision' && (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-violet-500/12 text-violet-700 dark:text-violet-300 border border-violet-500/25">
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-violet-500/12 text-violet-700 dark:text-violet-300">
                   <SFSparkles size={10} />
                   Gemini Vision
                 </span>
               )}
             </div>
-            <p className="mt-1.5 text-[13.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] truncate">
-              {activePo.vendorName || 'Chưa rõ nhà cung cấp'}
+            <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+              <p className="text-[13.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] truncate">
+                {activePo.vendorName || 'Chưa rõ nhà cung cấp'}
+              </p>
               {activePo.vendorCode ? (
-                <span className="ml-2 font-mono text-[12px] font-normal text-[#6e6e73] dark:text-[#a1a1a6]">
-                  ({activePo.vendorCode})
-                </span>
+                <QuickCopyChip
+                  value={activePo.vendorCode}
+                  label="mã NCC"
+                  size="xs"
+                  alwaysShowIcon
+                  className="text-[#6e6e73] dark:text-[#a1a1a6] font-medium"
+                />
               ) : null}
-            </p>
+            </div>
           </div>
           <CloseButton onClick={onClose} size="md" label="Đóng chi tiết PO" title="Đóng (Esc)" />
         </div>
@@ -385,25 +393,24 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose }) =
             </button>
           </div>
 
-          {/* Inline Reschedule Panel */}
+          {/* Inline Reschedule Panel (Apple HIG Date Picker) */}
           {isRescheduleOpen && (
-            <div className="p-4 rounded-2xl bg-[#f8f9fc] dark:bg-[#252528] border border-black/[0.08] dark:border-white/10 flex flex-wrap items-end gap-3">
-              <div className="flex-1 min-w-[180px]">
-                <label className="block text-[12.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] mb-1.5">
+            <div className="p-4 rounded-[20px] bg-[#f8f8fa] dark:bg-[#252528] border border-black/[0.07] dark:border-white/10 flex flex-wrap items-end gap-3 apple-popover-enter">
+              <div className="flex-1 min-w-[190px]">
+                <div className="block text-[12.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] mb-1.5">
                   Ngày giao hàng mới
-                </label>
-                <input
-                  type="date"
+                </div>
+                <AppleDatePicker
                   value={newDeliveryDate}
-                  onChange={(e) => setNewDeliveryDate(e.target.value)}
-                  className="w-full h-9 px-3 rounded-xl bg-white dark:bg-[#1c1c1e] border border-black/12 dark:border-white/15 text-[16px] sm:text-[13.5px] text-[#1d1d1f] dark:text-[#f5f5f7] outline-none focus:border-[#0071e3]"
+                  onChange={setNewDeliveryDate}
+                  ariaLabel="Ngày giao hàng mới"
                 />
               </div>
               <button
                 type="button"
                 disabled={isBusy}
                 onClick={handleSaveReschedule}
-                className="h-9 px-4 rounded-full bg-[#0071e3] hover:bg-[#0077ed] text-white text-[13px] font-semibold transition-colors duration-micro cursor-pointer"
+                className="h-9 px-4 rounded-full bg-[#0071e3] hover:bg-[#0077ed] text-white text-[13px] font-semibold transition-[background-color,transform] duration-micro ease-spring active:scale-[0.97] shadow-xs cursor-pointer"
               >
                 Lưu lịch giao mới
               </button>
@@ -493,7 +500,7 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose }) =
 
             <div className="rounded-[18px] border border-black/[0.07] dark:border-white/10 overflow-x-auto bg-white dark:bg-[#141418]/95 shadow-[0_4px_16px_rgba(0,0,0,0.03)] dark:shadow-none">
               <table className="w-full text-left border-collapse text-[12.5px]">
-                <thead className="bg-[#f8f8fa] dark:bg-[#19191f] border-b border-black/[0.06] dark:border-white/[0.08] text-[11.5px] font-semibold tracking-[0.01em] text-[#6e6e73] dark:text-[#98989d] select-none">
+                <thead className="bg-[#f8f8fa] dark:bg-[#19191f] border-b border-black/[0.06] dark:border-white/[0.08] text-[12px] font-bold tracking-[0.01em] text-[#1d1d1f] dark:text-[#f5f5f7] select-none">
                   <tr>
                     <th className="py-2.5 px-3 whitespace-nowrap">Mã Hàng / Barcode</th>
                     <th className="py-2.5 px-3 whitespace-nowrap">Tên Mặt Hàng</th>

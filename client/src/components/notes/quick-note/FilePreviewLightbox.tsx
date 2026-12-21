@@ -518,13 +518,13 @@ export const FilePreviewLightbox: React.FC<FilePreviewLightboxProps> = React.mem
                             </colgroup>
                             <thead>
                               <tr className="sticky top-0 z-20 bg-[#f3f4f6] dark:bg-[#25252a]">
-                                <th className="sticky left-0 z-30 w-[42px] h-6 px-1 text-center text-[10.5px] font-semibold text-[#6e6e73] dark:text-[#98989f] bg-[#e9ebef] dark:bg-[#2a2a30] border-r border-b border-[#d0d5dd] dark:border-white/15 select-none">
+                                <th className="sticky left-0 z-30 w-[42px] h-6 px-1 text-center text-[10.5px] font-bold text-[#1d1d1f] dark:text-[#f5f5f7] bg-[#e9ebef] dark:bg-[#2a2a30] border-r border-b border-[#d0d5dd] dark:border-white/15 select-none">
                                   #
                                 </th>
                                 {Array.from({ length: colCount }).map((_, cIdx) => (
                                   <th
                                     key={cIdx}
-                                    className="h-6 px-2 text-center text-[11px] font-semibold text-[#48484a] dark:text-[#c7c7cc] border-r border-b border-[#d0d5dd] dark:border-white/15 whitespace-nowrap select-none"
+                                    className="h-6 px-2 text-center text-[11px] font-bold text-[#1d1d1f] dark:text-[#f5f5f7] border-r border-b border-[#d0d5dd] dark:border-white/15 whitespace-nowrap select-none"
                                   >
                                     {getExcelColLabel(cIdx)}
                                   </th>

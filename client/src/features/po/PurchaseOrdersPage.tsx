@@ -19,7 +19,7 @@ import {
 import { useAppleTabSpring, motionTokens } from '@/lib/motion';
 import { cn } from '@/lib/utils';
 import type { POComputedStatus, PurchaseOrderRecord } from '@/types/po';
-import { computePOStatus, formatISODateVi, getVietnamTodayISO } from '@/services/poParser';
+import { computePOStatus, formatISODateVi, getVietnamTodayISO, stripPOPrefix } from '@/services/poParser';
 import { poService } from '@/services/poService';
 import { usePOStore } from '@/stores/po-store';
 import { PODetailDrawer } from './PODetailDrawer';
@@ -388,7 +388,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
         </div>
       </div>
 
-      {/* Ultra-Fast Bulk PO Dropzone */}
+      {/* Ultra-Fast Bulk PO Dropzone — Apple HIG Solid-Surface Card */}
       <div
         onDragOver={(e) => {
           e.preventDefault();
@@ -415,10 +415,10 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
           }
         }}
         className={cn(
-          'rounded-2xl border-2 border-dashed px-5 py-4 transition-[border-color,background-color,transform] duration-micro ease-spring cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/50',
+          'group rounded-[22px] border px-5 py-4 transition-[border-color,background-color,box-shadow,transform] duration-micro ease-spring cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/45',
           isDragOver
-            ? 'border-[#0071e3] bg-[#0071e3]/[0.07] scale-[1.005]'
-            : 'border-black/12 dark:border-white/15 bg-white dark:bg-[#1c1c1e] hover:border-[#0071e3]/60 hover:bg-[#0071e3]/[0.02]'
+            ? 'border-[#0071e3]/50 bg-[#0071e3]/[0.05] dark:bg-[#0a84ff]/[0.12] ring-2 ring-[#0071e3]/20 shadow-[0_12px_32px_rgba(0,113,227,0.12)] scale-[1.004]'
+            : 'border-white/70 dark:border-white/10 bg-white dark:bg-[#141418]/95 shadow-[0_6px_22px_rgba(0,0,0,0.035)] dark:shadow-[0_6px_22px_rgba(0,0,0,0.34)] hover:border-[#0071e3]/35 hover:shadow-[0_10px_28px_rgba(0,113,227,0.08)] dark:hover:shadow-[0_10px_28px_rgba(0,0,0,0.45)]'
         )}
       >
         <input
@@ -434,19 +434,28 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
             }
           }}
         />
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-3.5">
           <div className="flex items-center gap-3.5 min-w-0">
-            <div className="w-11 h-11 rounded-2xl bg-[#0071e3]/12 dark:bg-[#0a84ff]/20 text-[#0071e3] dark:text-[#4da6ff] flex items-center justify-center shrink-0">
+            <div
+              className={cn(
+                'w-11 h-11 rounded-[15px] flex items-center justify-center shrink-0 transition-[transform,background-color] duration-micro ease-spring',
+                isDragOver
+                  ? 'bg-[#0071e3] text-white scale-105 shadow-[0_6px_16px_rgba(0,113,227,0.3)]'
+                  : 'bg-[#0071e3]/10 dark:bg-[#0a84ff]/18 text-[#0071e3] dark:text-[#4da6ff] group-hover:scale-[1.04] group-hover:bg-[#0071e3]/15'
+              )}
+            >
               {isUploading ? (
-                <SFArrowClockwise size={20} className="animate-spin" />
+                <SFArrowClockwise size={19} className="animate-spin" />
               ) : (
-                <SFTrayAndArrowUp size={20} />
+                <SFTrayAndArrowUp size={19} />
               )}
             </div>
             <div className="min-w-0 text-center sm:text-left">
-              <div className="text-[14.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
+              <div className="text-[14.5px] font-semibold tracking-[-0.01em] text-[#1d1d1f] dark:text-[#f5f5f7]">
                 {isUploading
                   ? `Đang quét hàng loạt (${uploadDoneCount}/${uploadQueue.length} tệp)...`
+                  : isDragOver
+                  ? 'Thả tệp PO vào đây để quét ngay'
                   : 'Kéo thả hàng loạt file PO (PDF hoặc ảnh chụp) vào đây'}
               </div>
               <p className="text-[12.5px] text-[#6e6e73] dark:text-[#a1a1a6] mt-0.5">
@@ -455,62 +464,75 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
             </div>
           </div>
 
-          <span className="inline-flex items-center gap-1.5 h-9 px-4 rounded-full bg-[#0071e3] text-white text-[13px] font-semibold shrink-0 shadow-xs">
+          <span className="inline-flex items-center gap-1.5 h-9 px-4 rounded-full bg-[#0071e3] group-hover:bg-[#0077ed] text-white text-[13px] font-semibold shrink-0 shadow-[0_2px_8px_rgba(0,113,227,0.22)] transition-[background-color,transform,box-shadow] duration-micro ease-spring group-active:scale-[0.97]">
             <SFArrowUpDocument size={14} />
             Chọn tệp PO
           </span>
         </div>
 
-        {/* Live Streaming Upload Progress Strip */}
+        {/* Live Streaming Upload Progress Strip — Apple HIG borderless soft-tinted chips */}
         {uploadQueue.length > 0 && (
           <div
             onClick={(e) => e.stopPropagation()}
-            className="mt-3.5 pt-3 border-t border-black/[0.06] dark:border-white/[0.08] space-y-2"
+            className="mt-4 pt-3.5 border-t border-black/[0.06] dark:border-white/[0.08] space-y-2.5 animate-fade-in-up"
           >
             <div className="flex items-center justify-between text-[12px]">
-              <span className="font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
-                Tiến trình nhập ({uploadDoneCount}/{uploadQueue.length})
-              </span>
+              <div className="inline-flex items-center gap-2">
+                <span className="font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] tabular-nums">
+                  Tiến trình nhập ({uploadDoneCount}/{uploadQueue.length})
+                </span>
+                {!isUploading && uploadDoneCount === uploadQueue.length && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 text-[11px] font-semibold">
+                    <SFCheckmark size={9} />
+                    Hoàn tất
+                  </span>
+                )}
+              </div>
               {!isUploading && (
                 <button
                   type="button"
                   onClick={clearUploadQueue}
-                  className="inline-flex items-center gap-1 text-[#6e6e73] hover:text-[#1d1d1f] dark:hover:text-white font-medium cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11.5px] text-[#6e6e73] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/[0.05] dark:hover:bg-white/[0.08] font-medium transition-[color,background-color,transform] duration-micro ease-spring active:scale-[0.96] cursor-pointer"
                 >
-                  <SFXmark size={11} />
+                  <SFXmark size={10} />
                   Ẩn danh sách
                 </button>
               )}
             </div>
-            <div className="h-1.5 w-full rounded-full bg-black/[0.06] dark:bg-white/10 overflow-hidden">
+            <div className="h-1.5 w-full rounded-full bg-black/[0.06] dark:bg-white/[0.09] overflow-hidden">
               <div
-                className="h-full bg-[#0071e3] transition-[width] duration-200 ease-smooth"
+                className={cn(
+                  'h-full rounded-full transition-[width,background-color] duration-300 ease-smooth',
+                  !isUploading && uploadDoneCount === uploadQueue.length
+                    ? 'bg-[#34c759] dark:bg-[#30d158]'
+                    : 'bg-[#0071e3] dark:bg-[#0a84ff]'
+                )}
                 style={{
                   width: `${uploadQueue.length > 0 ? Math.round((uploadDoneCount / uploadQueue.length) * 100) : 0}%`,
                 }}
               />
             </div>
-            <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto">
+            <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto scrollbar-thin">
               {uploadQueue.map((item) => (
                 <span
                   key={item.id}
                   className={cn(
-                    'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11.5px] font-medium border',
+                    'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11.5px] font-semibold tabular-nums transition-[background-color,transform] duration-micro ease-spring',
                     item.status === 'done'
-                      ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/25'
+                      ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
                       : item.status === 'duplicate'
-                      ? 'bg-black/[0.04] dark:bg-white/[0.08] text-[#555558] dark:text-[#d1d1d6] border-black/10 dark:border-white/10'
+                      ? 'bg-black/[0.05] dark:bg-white/[0.09] text-[#555558] dark:text-[#d1d1d6]'
                       : item.status === 'error'
-                      ? 'bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-500/25'
-                      : 'bg-[#0071e3]/10 text-[#0066cc] dark:text-[#4da6ff] border-[#0071e3]/25'
+                      ? 'bg-rose-500/12 text-rose-700 dark:text-rose-300'
+                      : 'bg-[#0071e3]/12 text-[#0066cc] dark:text-[#4da6ff]'
                   )}
                   title={item.error || item.fileName}
                 >
                   <span className="truncate max-w-[160px]">{item.poNumber || item.fileName}</span>
                   {item.status === 'done' && <SFCheckmark size={10} />}
-                  {item.status === 'duplicate' && <span>(Trùng)</span>}
-                  {item.status === 'error' && <span>(Lỗi)</span>}
-                  {item.status === 'ai_fallback' && <span>(AI)</span>}
+                  {item.status === 'duplicate' && <span className="font-medium opacity-75">Trùng</span>}
+                  {item.status === 'error' && <span className="font-medium">Lỗi</span>}
+                  {item.status === 'ai_fallback' && <span className="font-medium">AI</span>}
                 </span>
               ))}
             </div>
@@ -665,7 +687,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
             {/* Desktop Table */}
             <div className="hidden md:block overflow-x-auto scrollbar-thin">
               <table className="w-full text-left border-collapse text-[13px] text-[#1d1d1f] dark:text-[#f5f5f7]">
-                <thead className="bg-[#f8f8fa] dark:bg-[#19191f] border-b border-black/[0.06] dark:border-white/[0.08] text-[11.5px] font-semibold tracking-[0.01em] text-[#6e6e73] dark:text-[#98989d] select-none">
+                <thead className="bg-[#f8f8fa] dark:bg-[#19191f] border-b border-black/[0.06] dark:border-white/[0.08] text-[12px] font-bold tracking-[0.01em] text-[#1d1d1f] dark:text-[#f5f5f7] select-none">
                   <tr>
                     <th className="w-10 px-2 py-3 text-center">
                       <input
@@ -711,6 +733,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
                           <div className="flex items-center gap-1.5">
                             <QuickCopyChip
                               value={po.poNumber}
+                              copyValue={stripPOPrefix(po.poNumber)}
                               label="số PO"
                               size="sm"
                               stopPropagation
@@ -725,7 +748,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
                             )}
                           </div>
                           {po.note && (
-                            <div className="mt-0.5 pl-0.5 text-[11.5px] text-[#6e6e73] dark:text-[#a1a1a6] truncate max-w-[155px]">
+                            <div className="mt-0.5 pl-1.5 text-[11.5px] text-[#6e6e73] dark:text-[#a1a1a6] truncate max-w-[155px]">
                               {po.note}
                             </div>
                           )}
@@ -734,8 +757,17 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
                           <div className="font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] truncate">
                             {po.vendorName || 'Chưa rõ NCC'}
                           </div>
-                          <div className="text-[11.5px] font-mono text-[#6e6e73] dark:text-[#a1a1a6]">
-                            {po.vendorCode || '—'}
+                          <div className="mt-0.5">
+                            {po.vendorCode ? (
+                              <QuickCopyChip
+                                value={po.vendorCode}
+                                label="mã NCC"
+                                size="xs"
+                                stopPropagation
+                              />
+                            ) : (
+                              <span className="text-[11.5px] font-mono text-[#6e6e73] dark:text-[#a1a1a6]">—</span>
+                            )}
                           </div>
                         </td>
                         <td className="py-3 px-3.5 align-middle whitespace-nowrap">
@@ -821,6 +853,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
                     <div className="flex items-center justify-between gap-2">
                       <QuickCopyChip
                         value={po.poNumber}
+                        copyValue={stripPOPrefix(po.poNumber)}
                         label="số PO"
                         size="sm"
                         stopPropagation
@@ -829,8 +862,18 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
                         {badge.label}
                       </span>
                     </div>
-                    <div className="text-[13.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] truncate">
-                      {po.vendorName || 'Chưa rõ NCC'}
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-[13.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] truncate">
+                        {po.vendorName || 'Chưa rõ NCC'}
+                      </span>
+                      {po.vendorCode && (
+                        <QuickCopyChip
+                          value={po.vendorCode}
+                          label="mã NCC"
+                          size="xs"
+                          stopPropagation
+                        />
+                      )}
                     </div>
                     {firstItemCode && (
                       <div className="flex items-center gap-1.5">
