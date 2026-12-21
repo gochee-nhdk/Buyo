@@ -6,6 +6,8 @@ import {
   SFMappinAndEllipse,
   SFArrowUpRightSquare,
   SFDocumentOnClipboard,
+  SFPin,
+  SFPinFill,
   SFPencil,
   SFTrash,
 } from 'sf-symbols-lib';
@@ -20,7 +22,9 @@ export interface StoreTableRowProps {
   dropPosition: 'top' | 'bottom' | null;
   copiedKey: string | null;
   isSelected?: boolean;
+  isLastPinned?: boolean;
   onToggleSelect?: (id: string, e: React.MouseEvent) => void;
+  onToggleFavorite?: (id: string, e: React.MouseEvent) => void;
   onDragStart: (id: string, e: React.DragEvent) => void;
   onDragOver: (id: string, e: React.DragEvent) => void;
   onDragLeave: (id: string, e: React.DragEvent) => void;
@@ -39,7 +43,9 @@ export const StoreTableRow = React.memo<StoreTableRowProps>(({
   dropPosition,
   copiedKey,
   isSelected,
+  isLastPinned,
   onToggleSelect,
+  onToggleFavorite,
   onDragOver,
   onDragLeave,
   onDrop,
@@ -61,7 +67,7 @@ export const StoreTableRow = React.memo<StoreTableRowProps>(({
         dragHandlePressedRef.current = false;
         onDragEnd();
       }}
-      className={`content-auto transition-colors duration-150 ease-out group relative ${
+      className={`content-auto transition-[background-color,box-shadow,opacity] duration-180 ease-smooth group relative ${
         isDragged
           ? 'opacity-30 bg-[#f2f7fd] dark:bg-[#151b24]'
           : isSelected
@@ -69,8 +75,12 @@ export const StoreTableRow = React.memo<StoreTableRowProps>(({
           : isDragOver
           ? 'bg-[#f2f7fd] dark:bg-[#151e2b]'
           : item.favorite
-          ? 'bg-[#fffcf5] dark:bg-[#1c1a14] hover:bg-[#fef6e4] dark:hover:bg-[#252117]'
-          : 'bg-white dark:bg-[#141418] hover:bg-[#f5f6f9] dark:hover:bg-[#1e1e24]'
+          ? 'bg-[#fffbf2] dark:bg-[#1e1b13] hover:bg-[#fff6e3] dark:hover:bg-[#272216] shadow-[inset_2.5px_0_0_#FF9F0A] dark:shadow-[inset_2.5px_0_0_#FFB340]'
+          : 'bg-white dark:bg-[#141418] hover:bg-[#f6f7fa] dark:hover:bg-[#1c1c22]'
+      } ${
+        isLastPinned && !isDragOver
+          ? 'border-b-[1.5px] border-b-amber-500/22 dark:border-b-amber-400/22'
+          : ''
       } ${
         isDragOver && !isDragged
           ? dropPosition === 'top'
@@ -86,26 +96,46 @@ export const StoreTableRow = React.memo<StoreTableRowProps>(({
             type="checkbox"
             checked={!!isSelected}
             onChange={(e) => onToggleSelect(item.id, e as unknown as React.MouseEvent)}
-            className="w-4 h-4 rounded text-[#0066cc] dark:text-[#2997ff] border-black/20 dark:border-white/20 focus:ring-0 focus:ring-offset-0 cursor-pointer active:scale-90 transition-transform duration-100 touch-manipulation align-middle"
+            className="w-4 h-4 rounded-[5px] text-[#0071e3] dark:text-[#2997ff] border-black/20 dark:border-white/20 focus:ring-0 focus:ring-offset-0 cursor-pointer active:scale-90 transition-transform duration-150 ease-spring touch-manipulation align-middle"
             title="Chọn để thao tác hàng loạt (Xóa hoặc quản lý)"
           />
         )}
       </td>
 
-      {/* Store Code (1-Click Copyable) */}
-      <td className="px-4 py-3 font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] min-w-[100px]">
-        <div className="flex items-center gap-1.5 truncate">
+      {/* Store Code + 1-Tap Apple Pin */}
+      <td className="px-4 py-3 font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] min-w-[120px]">
+        <div className="flex items-center gap-1.5 min-w-0">
           <span
             data-drag-handle="true"
             onMouseDown={() => { dragHandlePressedRef.current = true; }}
             onMouseUp={() => { dragHandlePressedRef.current = false; }}
             onPointerDown={() => { dragHandlePressedRef.current = true; }}
             onPointerUp={() => { dragHandlePressedRef.current = false; }}
-            className="opacity-40 group-hover:opacity-80 hover:opacity-100 cursor-grab active:cursor-grabbing text-[#8e8e93] hover:text-[#0066cc] dark:hover:text-[#2997ff] transition-[transform,opacity,background-color,border-color,color] p-1 rounded touch-none select-none shrink-0"
+            className="opacity-30 group-hover:opacity-75 hover:opacity-100 cursor-grab active:cursor-grabbing text-[#8e8e93] hover:text-[#0071e3] dark:hover:text-[#2997ff] transition-[transform,opacity,color] duration-150 ease-spring p-1 rounded touch-none select-none shrink-0"
             title="Kéo thả để sắp xếp thứ tự tùy ý (hoặc Alt + ↑ / ↓)"
           >
-            <SFLine3Horizontal size={13} />
+            <SFLine3Horizontal size={12.5} />
           </span>
+          {onToggleFavorite && (
+            <button
+              type="button"
+              onClick={(e) => onToggleFavorite(item.id, e)}
+              aria-label={item.favorite ? 'Bỏ ghim cửa hàng' : 'Ghim cửa hàng lên đầu'}
+              aria-pressed={!!item.favorite}
+              title={item.favorite ? 'Đã ghim lên đầu • Bấm để bỏ ghim' : 'Ghim lên đầu danh sách'}
+              className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 transition-[transform,opacity,background-color,color] duration-180 ease-spring active:scale-85 cursor-pointer touch-manipulation ${
+                item.favorite
+                  ? 'opacity-100 bg-[#FF9F0A]/[0.14] hover:bg-[#FF9F0A]/[0.24] text-[#D97706] dark:text-[#FFB340]'
+                  : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100 scale-90 group-hover:scale-100 text-[#8e8e93] hover:text-[#D97706] dark:hover:text-[#FFB340] hover:bg-[#FF9F0A]/[0.12]'
+              }`}
+            >
+              {item.favorite ? (
+                <SFPinFill size={11.5} className="apple-pin-pop" />
+              ) : (
+                <SFPin size={11.5} className="rotate-[32deg]" />
+              )}
+            </button>
+          )}
           <button
             type="button"
             onClick={() => onCopy(item.storeCode || '', 'mã cửa hàng', `store-code-${item.id}`)}
@@ -186,7 +216,7 @@ export const StoreTableRow = React.memo<StoreTableRowProps>(({
 
       {/* Actions */}
       <td
-        className={`sticky right-0 z-10 px-3 sm:px-4 py-2.5 text-right whitespace-nowrap w-[128px] min-w-[128px] border-l border-black/[0.04] dark:border-white/[0.06] transition-colors duration-150 ease-out ${
+        className={`sticky right-0 z-10 px-3 sm:px-4 py-2.5 text-right whitespace-nowrap w-[128px] min-w-[128px] border-l border-black/[0.05] dark:border-white/[0.07] transition-colors duration-180 ease-smooth ${
           isDragged
             ? 'bg-[#f2f7fd] dark:bg-[#151b24]'
             : isSelected
@@ -194,8 +224,8 @@ export const StoreTableRow = React.memo<StoreTableRowProps>(({
             : isDragOver
             ? 'bg-[#f2f7fd] dark:bg-[#151e2b]'
             : item.favorite
-            ? 'bg-[#fffcf5] dark:bg-[#1c1a14] group-hover:bg-[#fef6e4] dark:group-hover:bg-[#252117]'
-            : 'bg-white dark:bg-[#141418] group-hover:bg-[#f5f6f9] dark:group-hover:bg-[#1e1e24]'
+            ? 'bg-[#fffbf2] dark:bg-[#1e1b13] group-hover:bg-[#fff6e3] dark:group-hover:bg-[#272216]'
+            : 'bg-white dark:bg-[#141418] group-hover:bg-[#f6f7fa] dark:group-hover:bg-[#1c1c22]'
         }`}
       >
         <div className="inline-flex items-center justify-end gap-1 opacity-90 group-hover:opacity-100 transition-opacity duration-150">

@@ -1,4 +1,4 @@
-import React, { useRef, useEffect, useCallback } from 'react';
+import React, { useRef, useEffect, useLayoutEffect, useMemo, useCallback } from 'react';
 import {
   SFLink,
   SFShieldFill,
@@ -12,6 +12,8 @@ import {
   SFDocumentOnClipboard,
   SFPencil,
   SFTrash,
+  SFPin,
+  SFPinFill,
 } from 'sf-symbols-lib';
 import { EmptyState } from '@/components/ui/empty-state';
 import { TableSkeleton } from '@/components/ui/loading';
@@ -57,11 +59,14 @@ interface WorkspaceTablesProps {
   onTogglePassword: (id: string) => void;
   onEditLink: (item: LinkItem) => void;
   onDeleteLink: (item: LinkItem) => void;
+  onToggleFavoriteLink?: (id: string, e: React.MouseEvent) => void;
   onEditAccount: (item: AccountItem) => void;
   onDeleteAccount: (item: AccountItem) => void;
+  onToggleFavoriteAccount?: (id: string, e: React.MouseEvent) => void;
   onPreviewMapStore: (item: StoreItem) => void;
   onEditStore: (item: StoreItem) => void;
   onDeleteStore: (item: StoreItem) => void;
+  onToggleFavoriteStore?: (id: string, e: React.MouseEvent) => void;
 }
 
 export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
@@ -99,11 +104,14 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
     onTogglePassword,
     onEditLink,
     onDeleteLink,
+    onToggleFavoriteLink,
     onEditAccount,
     onDeleteAccount,
+    onToggleFavoriteAccount,
     onPreviewMapStore,
     onEditStore,
     onDeleteStore,
+    onToggleFavoriteStore,
   }) => {
     const openImportModal = () =>
       window.dispatchEvent(new CustomEvent('fm:open-import'));
@@ -118,6 +126,127 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
     const linksBodyRef = useRef<HTMLTableSectionElement>(null);
     const accountsBodyRef = useRef<HTMLTableSectionElement>(null);
     const storesBodyRef = useRef<HTMLTableSectionElement>(null);
+    const prevRowTopsRef = useRef<Map<string, number>>(new Map());
+    const prevFlipContextRef = useRef<string>('');
+
+    const lastPinnedLinkId = useMemo(() => {
+      let lastId: string | null = null;
+      let hasUnpinned = false;
+      for (const item of filteredLinks) {
+        if (item.favorite) lastId = item.id;
+        else hasUnpinned = true;
+      }
+      return lastId && hasUnpinned ? lastId : null;
+    }, [filteredLinks]);
+
+    const lastPinnedAccountId = useMemo(() => {
+      let lastId: string | null = null;
+      let hasUnpinned = false;
+      for (const item of filteredAccounts) {
+        if (item.favorite) lastId = item.id;
+        else hasUnpinned = true;
+      }
+      return lastId && hasUnpinned ? lastId : null;
+    }, [filteredAccounts]);
+
+    const lastPinnedStoreId = useMemo(() => {
+      let lastId: string | null = null;
+      let hasUnpinned = false;
+      for (const item of filteredStores) {
+        if (item.favorite) lastId = item.id;
+        else hasUnpinned = true;
+      }
+      return lastId && hasUnpinned ? lastId : null;
+    }, [filteredStores]);
+
+    // 120fps FLIP row-glide animation when pinning/unpinning or reordering rows
+    useLayoutEffect(() => {
+      const contextKey = `${activeTab}|${search.trim()}|${selectedCategory}|${selectedStoreType}`;
+      const tbody =
+        activeTab === 'links'
+          ? linksBodyRef.current
+          : activeTab === 'accounts'
+            ? accountsBodyRef.current
+            : storesBodyRef.current;
+      const activeItems: Array<{ id: string }> =
+        activeTab === 'links'
+          ? filteredLinks
+          : activeTab === 'accounts'
+            ? filteredAccounts
+            : filteredStores;
+
+      if (loading || !tbody) {
+        prevRowTopsRef.current.clear();
+        prevFlipContextRef.current = contextKey;
+        return;
+      }
+
+      const rows = Array.from(tbody.querySelectorAll<HTMLTableRowElement>(':scope > tr'));
+      const nextTops = new Map<string, number>();
+      const rowById = new Map<string, HTMLTableRowElement>();
+
+      rows.forEach((tr, idx) => {
+        const item = activeItems[idx];
+        if (!item) return;
+        // Clear any lingering transform before measuring true layout position
+        if (tr.style.transform || tr.style.transition) {
+          tr.style.transition = '';
+          tr.style.transform = '';
+        }
+        nextTops.set(item.id, tr.getBoundingClientRect().top);
+        rowById.set(item.id, tr);
+      });
+
+      const timers: number[] = [];
+      const shouldAnimate =
+        prevFlipContextRef.current === contextKey &&
+        !draggedId &&
+        prevRowTopsRef.current.size > 0;
+
+      if (shouldAnimate) {
+        const movedRows: HTMLTableRowElement[] = [];
+        nextTops.forEach((nextTop, id) => {
+          const prevTop = prevRowTopsRef.current.get(id);
+          if (prevTop === undefined) return;
+          const dy = prevTop - nextTop;
+          if (Math.abs(dy) >= 2 && Math.abs(dy) <= 1800) {
+            const tr = rowById.get(id);
+            if (!tr) return;
+            tr.style.transition = 'none';
+            tr.style.transform = `translate3d(0, ${dy}px, 0)`;
+            movedRows.push(tr);
+          }
+        });
+
+        if (movedRows.length > 0) {
+          // Commit inverted positions before starting GPU spring glide
+          void tbody.offsetHeight;
+          movedRows.forEach((tr) => {
+            tr.style.transition = 'transform 320ms var(--motion-ease-spring)';
+            tr.style.transform = 'translate3d(0, 0, 0)';
+            const cleanup = () => {
+              tr.style.transition = '';
+              tr.style.transform = '';
+              tr.removeEventListener('transitionend', onEnd);
+            };
+            const onEnd = (ev: TransitionEvent) => {
+              if (ev.target === tr && ev.propertyName === 'transform') {
+                cleanup();
+              }
+            };
+            tr.addEventListener('transitionend', onEnd);
+            timers.push(window.setTimeout(cleanup, 360));
+          });
+        }
+      }
+
+      prevRowTopsRef.current = nextTops;
+      prevFlipContextRef.current = contextKey;
+
+      return () => {
+        timers.forEach((id) => window.clearTimeout(id));
+      };
+    }, [activeTab, loading, search, selectedCategory, selectedStoreType, draggedId, filteredLinks, filteredAccounts, filteredStores]);
 
     // Sync ARIA row attributes (data-row-id, aria-selected, roving tabIndex) onto rendered <tr> elements
     useEffect(() => {
@@ -279,10 +408,12 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
                       return (
                         <div
                           key={item.id}
-                          className={`p-3.5 space-y-2.5 transition-colors ${
+                          className={`p-3.5 space-y-2.5 transition-colors duration-200 ease-spring ${
                             selectedIds.has(item.id)
                               ? 'bg-[#0066cc]/[0.07] dark:bg-[#2997ff]/[0.1]'
-                              : 'bg-transparent'
+                              : item.favorite
+                                ? 'bg-[#fffbf2] dark:bg-[#1e1b13] border-l-[2.5px] border-l-[#FF9F0A]'
+                                : 'bg-transparent'
                           }`}
                         >
                           <div className="flex items-start justify-between gap-2">
@@ -299,6 +430,23 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
                               </div>
                             </div>
                             <div className="flex items-center gap-0.5 shrink-0">
+                              {onToggleFavoriteLink && (
+                                <button
+                                  type="button"
+                                  onClick={(e) => onToggleFavoriteLink(item.id, e)}
+                                  className={`w-10 h-10 rounded-full flex items-center justify-center transition-[color,background-color,transform] duration-200 ease-spring active:scale-90 touch-manipulation cursor-pointer ${
+                                    item.favorite
+                                      ? 'text-[#FF9500] dark:text-[#FF9F0A] bg-[#FF9500]/[0.12] dark:bg-[#FF9F0A]/[0.16]'
+                                      : 'text-[#8e8e93] hover:text-[#FF9500] hover:bg-[#FF9500]/[0.08]'
+                                  }`}
+                                  aria-label={item.favorite ? 'Bỏ ghim' : 'Ghim lên đầu'}
+                                  aria-pressed={Boolean(item.favorite)}
+                                >
+                                  <span key={item.favorite ? 'pinned' : 'unpinned'} className={item.favorite ? 'apple-pin-pop inline-flex' : 'inline-flex'}>
+                                    {item.favorite ? <SFPinFill size={14} /> : <SFPin size={14} />}
+                                  </span>
+                                </button>
+                              )}
                               <button
                                 type="button"
                                 onClick={() => onEditLink(item)}
@@ -368,9 +516,9 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
                   aria-multiselectable="true"
                   className="w-full text-left text-[13px] text-[#1d1d1f] dark:text-[#f5f5f7]"
                 >
-                  <thead className="bg-[#f5f5f7] dark:bg-[#181820] border-b border-black/[0.08] dark:border-white/[0.12] text-[12px] font-bold text-[#1d1d1f] dark:text-white select-none sticky top-0 z-10 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+                  <thead className="bg-[#f8f8fa] dark:bg-[#19191f] border-b border-black/[0.06] dark:border-white/[0.08] text-[11.5px] font-semibold tracking-[0.01em] text-[#6e6e73] dark:text-[#98989d] select-none sticky top-0 z-10">
                     <tr>
-                      <th className="w-10 px-2 py-3.5 text-center">
+                      <th className="w-10 px-2 py-3 text-center">
                         <input
                           type="checkbox"
                           checked={filteredLinks.length > 0 && selectedIds.size === filteredLinks.length}
@@ -380,11 +528,11 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
                           aria-label="Chọn tất cả liên kết"
                         />
                       </th>
-                      <th className="px-4 py-3.5 whitespace-nowrap min-w-[140px] max-w-[220px] text-[#1d1d1f] dark:text-white font-bold">Tên Hạng Mục</th>
-                      <th className="px-3.5 py-3.5 whitespace-nowrap min-w-[130px] text-[#1d1d1f] dark:text-white font-bold">Đường Dẫn</th>
-                      <th className="px-3.5 py-3.5 whitespace-nowrap min-w-[110px] text-[#1d1d1f] dark:text-white font-bold">Danh Mục</th>
-                      <th className="px-3.5 py-3.5 whitespace-nowrap min-w-[130px] max-w-[240px] text-[#1d1d1f] dark:text-white font-bold">Ghi Chú</th>
-                      <th className="sticky right-0 z-20 px-4 py-3.5 text-right whitespace-nowrap w-[96px] min-w-[96px] bg-[#f5f5f7] dark:bg-[#181820] border-l border-black/[0.06] dark:border-white/[0.08] text-[#1d1d1f] dark:text-white font-bold">Thao Tác</th>
+                      <th className="px-4 py-3 whitespace-nowrap min-w-[140px] max-w-[220px]">Tên Hạng Mục</th>
+                      <th className="px-3.5 py-3 whitespace-nowrap min-w-[130px]">Đường Dẫn</th>
+                      <th className="px-3.5 py-3 whitespace-nowrap min-w-[110px]">Danh Mục</th>
+                      <th className="px-3.5 py-3 whitespace-nowrap min-w-[130px] max-w-[240px]">Ghi Chú</th>
+                      <th className="sticky right-0 z-20 px-4 py-3 text-right whitespace-nowrap w-[96px] min-w-[96px] bg-[#f8f8fa] dark:bg-[#19191f] border-l border-black/[0.06] dark:border-white/[0.08]">Thao Tác</th>
                     </tr>
                   </thead>
                   <tbody
@@ -397,21 +545,23 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
                     }
                     onPointerDown={handleTbodyPointerDown}
                     onTouchStart={handleTbodyTouchStart}
-                    className="divide-y divide-black/[0.04] dark:divide-white/5"
+                    className="divide-y divide-black/[0.045] dark:divide-white/[0.055]"
                   >
                     {loading ? (
-                      <TableSkeleton colSpan={7} rows={6} />
+                      <TableSkeleton colSpan={6} rows={6} />
                     ) : (
                       filteredLinks.map((item) => (
                         <LinkTableRow
                           key={item.id}
                           item={item}
+                          isLastPinned={item.id === lastPinnedLinkId}
                           isDragged={draggedId === item.id}
                           isDragOver={dragOverId === item.id}
                           dropPosition={dragOverId === item.id ? dropPosition : null}
                           copiedKey={copiedKey && copiedKey.endsWith(item.id) ? copiedKey : null}
                           isSelected={selectedIds.has(item.id)}
                           onToggleSelect={onToggleSelect}
+                          onToggleFavorite={onToggleFavoriteLink}
                           onDragStart={onDragStart}
                           onDragOver={onDragOver}
                           onDragLeave={onDragLeave}
@@ -469,7 +619,16 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
                       const safeHref = sanitizeUrl(item.link);
                       const isShown = !!showPasswordMap[item.id];
                       return (
-                        <div key={item.id} className="p-3.5 space-y-2.5">
+                        <div
+                          key={item.id}
+                          className={`p-3.5 space-y-2.5 transition-colors duration-200 ease-spring ${
+                            selectedIds.has(item.id)
+                              ? 'bg-[#0066cc]/[0.07] dark:bg-[#2997ff]/[0.1]'
+                              : item.favorite
+                                ? 'bg-[#fffbf2] dark:bg-[#1e1b13] border-l-[2.5px] border-l-[#FF9F0A]'
+                                : 'bg-transparent'
+                          }`}
+                        >
                           <div className="flex items-start justify-between gap-2">
                             <div className="flex items-center gap-2 min-w-0 flex-1">
                               <p className="text-[14.5px] font-semibold text-[#1d1d1f] dark:text-white truncate">
@@ -477,6 +636,23 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
                               </p>
                             </div>
                             <div className="flex items-center gap-0.5 shrink-0">
+                              {onToggleFavoriteAccount && (
+                                <button
+                                  type="button"
+                                  onClick={(e) => onToggleFavoriteAccount(item.id, e)}
+                                  className={`w-10 h-10 rounded-full flex items-center justify-center transition-[color,background-color,transform] duration-200 ease-spring active:scale-90 touch-manipulation cursor-pointer ${
+                                    item.favorite
+                                      ? 'text-[#FF9500] dark:text-[#FF9F0A] bg-[#FF9500]/[0.12] dark:bg-[#FF9F0A]/[0.16]'
+                                      : 'text-[#8e8e93] hover:text-[#FF9500] hover:bg-[#FF9500]/[0.08]'
+                                  }`}
+                                  aria-label={item.favorite ? 'Bỏ ghim' : 'Ghim lên đầu'}
+                                  aria-pressed={Boolean(item.favorite)}
+                                >
+                                  <span key={item.favorite ? 'pinned' : 'unpinned'} className={item.favorite ? 'apple-pin-pop inline-flex' : 'inline-flex'}>
+                                    {item.favorite ? <SFPinFill size={14} /> : <SFPin size={14} />}
+                                  </span>
+                                </button>
+                              )}
                               <button
                                 type="button"
                                 onClick={() => onEditAccount(item)}
@@ -574,9 +750,9 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
                   aria-multiselectable="true"
                   className="w-full text-left text-[13px] text-[#1d1d1f] dark:text-white"
                 >
-                  <thead className="bg-[#f5f5f7] dark:bg-[#181820] border-b border-black/[0.08] dark:border-white/[0.12] text-[12px] font-bold text-[#1d1d1f] dark:text-white select-none sticky top-0 z-10 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+                  <thead className="bg-[#f8f8fa] dark:bg-[#19191f] border-b border-black/[0.06] dark:border-white/[0.08] text-[11.5px] font-semibold tracking-[0.01em] text-[#6e6e73] dark:text-[#98989d] select-none sticky top-0 z-10">
                     <tr>
-                      <th className="w-10 px-2 py-3.5 text-center">
+                      <th className="w-10 px-2 py-3 text-center">
                         <input
                           type="checkbox"
                           checked={filteredAccounts.length > 0 && selectedIds.size === filteredAccounts.length}
@@ -586,12 +762,12 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
                           aria-label="Chọn tất cả tài khoản"
                         />
                       </th>
-                      <th className="px-4 py-3.5 whitespace-nowrap min-w-[120px] max-w-[160px] text-[#1d1d1f] dark:text-white font-bold">Phần Mềm</th>
-                      <th className="px-3.5 py-3.5 whitespace-nowrap min-w-[130px] max-w-[210px] text-[#1d1d1f] dark:text-white font-bold">Tên Đăng Nhập</th>
-                      <th className="px-3.5 py-3.5 whitespace-nowrap min-w-[150px] max-w-[220px] text-[#1d1d1f] dark:text-white font-bold">Mật Khẩu</th>
-                      <th className="px-3.5 py-3.5 whitespace-nowrap min-w-[130px] text-[#1d1d1f] dark:text-white font-bold">Trang Đăng Nhập</th>
-                      <th className="px-3.5 py-3.5 whitespace-nowrap min-w-[120px] max-w-[240px] text-[#1d1d1f] dark:text-white font-bold">Ghi Chú</th>
-                      <th className="sticky right-0 z-20 px-4 py-3.5 text-right whitespace-nowrap w-[96px] min-w-[96px] bg-[#f5f5f7] dark:bg-[#181820] border-l border-black/[0.06] dark:border-white/[0.08] text-[#1d1d1f] dark:text-white font-bold">Thao Tác</th>
+                      <th className="px-4 py-3 whitespace-nowrap min-w-[120px] max-w-[160px]">Phần Mềm</th>
+                      <th className="px-3.5 py-3 whitespace-nowrap min-w-[130px] max-w-[210px]">Tên Đăng Nhập</th>
+                      <th className="px-3.5 py-3 whitespace-nowrap min-w-[150px] max-w-[220px]">Mật Khẩu</th>
+                      <th className="px-3.5 py-3 whitespace-nowrap min-w-[130px]">Trang Đăng Nhập</th>
+                      <th className="px-3.5 py-3 whitespace-nowrap min-w-[120px] max-w-[240px]">Ghi Chú</th>
+                      <th className="sticky right-0 z-20 px-4 py-3 text-right whitespace-nowrap w-[96px] min-w-[96px] bg-[#f8f8fa] dark:bg-[#19191f] border-l border-black/[0.06] dark:border-white/[0.08]">Thao Tác</th>
                     </tr>
                   </thead>
                   <tbody
@@ -604,7 +780,7 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
                     }
                     onPointerDown={handleTbodyPointerDown}
                     onTouchStart={handleTbodyTouchStart}
-                    className="divide-y divide-black/[0.04] dark:divide-white/5"
+                    className="divide-y divide-black/[0.045] dark:divide-white/[0.055]"
                   >
                     {loading ? (
                       <TableSkeleton colSpan={7} rows={6} />
@@ -613,6 +789,7 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
                         <AccountTableRow
                           key={item.id}
                           item={item}
+                          isLastPinned={item.id === lastPinnedAccountId}
                           isDragged={draggedId === item.id}
                           isDragOver={dragOverId === item.id}
                           dropPosition={dragOverId === item.id ? dropPosition : null}
@@ -620,6 +797,7 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
                           showPassword={!!showPasswordMap[item.id]}
                           isSelected={selectedIds.has(item.id)}
                           onToggleSelect={onToggleSelect}
+                          onToggleFavorite={onToggleFavoriteAccount}
                           onTogglePassword={onTogglePassword}
                           onDragStart={onDragStart}
                           onDragOver={onDragOver}
@@ -677,7 +855,16 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
                     filteredStores.map((item) => {
                       const safeMaps = sanitizeUrl(item.googleMaps);
                       return (
-                        <div key={item.id} className="p-3.5 space-y-2.5">
+                        <div
+                          key={item.id}
+                          className={`p-3.5 space-y-2.5 transition-colors duration-200 ease-spring ${
+                            selectedIds.has(item.id)
+                              ? 'bg-[#0066cc]/[0.07] dark:bg-[#2997ff]/[0.1]'
+                              : item.favorite
+                                ? 'bg-[#fffbf2] dark:bg-[#1e1b13] border-l-[2.5px] border-l-[#FF9F0A]'
+                                : 'bg-transparent'
+                          }`}
+                        >
                           <div className="flex items-start justify-between gap-2">
                             <div className="flex items-center gap-2 flex-wrap min-w-0">
                               <button
@@ -699,6 +886,23 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
                               )}
                             </div>
                             <div className="flex items-center gap-0.5 shrink-0">
+                              {onToggleFavoriteStore && (
+                                <button
+                                  type="button"
+                                  onClick={(e) => onToggleFavoriteStore(item.id, e)}
+                                  className={`w-10 h-10 rounded-full flex items-center justify-center transition-[color,background-color,transform] duration-200 ease-spring active:scale-90 touch-manipulation cursor-pointer ${
+                                    item.favorite
+                                      ? 'text-[#FF9500] dark:text-[#FF9F0A] bg-[#FF9500]/[0.12] dark:bg-[#FF9F0A]/[0.16]'
+                                      : 'text-[#8e8e93] hover:text-[#FF9500] hover:bg-[#FF9500]/[0.08]'
+                                  }`}
+                                  aria-label={item.favorite ? 'Bỏ ghim' : 'Ghim lên đầu'}
+                                  aria-pressed={Boolean(item.favorite)}
+                                >
+                                  <span key={item.favorite ? 'pinned' : 'unpinned'} className={item.favorite ? 'apple-pin-pop inline-flex' : 'inline-flex'}>
+                                    {item.favorite ? <SFPinFill size={14} /> : <SFPin size={14} />}
+                                  </span>
+                                </button>
+                              )}
                               <button
                                 type="button"
                                 onClick={() => onEditStore(item)}
@@ -776,9 +980,9 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
                   aria-multiselectable="true"
                   className="w-full text-left text-[13px] text-[#1d1d1f] dark:text-white"
                 >
-                  <thead className="bg-[#f5f5f7] dark:bg-[#181820] border-b border-black/[0.08] dark:border-white/[0.12] text-[12px] font-bold text-[#1d1d1f] dark:text-white select-none sticky top-0 z-10 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+                  <thead className="bg-[#f8f8fa] dark:bg-[#19191f] border-b border-black/[0.06] dark:border-white/[0.08] text-[11.5px] font-semibold tracking-[0.01em] text-[#6e6e73] dark:text-[#98989d] select-none sticky top-0 z-10">
                     <tr>
-                      <th className="w-10 px-2 py-3.5 text-center">
+                      <th className="w-10 px-2 py-3 text-center">
                         <input
                           type="checkbox"
                           checked={filteredStores.length > 0 && selectedIds.size === filteredStores.length}
@@ -788,11 +992,11 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
                           aria-label="Chọn tất cả cửa hàng"
                         />
                       </th>
-                      <th className="px-4 py-3.5 whitespace-nowrap min-w-[100px] text-[#1d1d1f] dark:text-white font-bold">Mã Cửa Hàng</th>
-                      <th className="px-3.5 py-3.5 whitespace-nowrap min-w-[240px] max-w-[550px] text-[#1d1d1f] dark:text-white font-bold">Địa Chỉ Cửa Hàng</th>
-                      <th className="px-3.5 py-3.5 whitespace-nowrap min-w-[110px] text-[#1d1d1f] dark:text-white font-bold">Khu Vực / Loại</th>
-                      <th className="px-3.5 py-3.5 whitespace-nowrap min-w-[130px] text-[#1d1d1f] dark:text-white font-bold">Google Maps</th>
-                      <th className="sticky right-0 z-20 px-4 py-3.5 text-right whitespace-nowrap w-[128px] min-w-[128px] bg-[#f5f5f7] dark:bg-[#181820] border-l border-black/[0.06] dark:border-white/[0.08] text-[#1d1d1f] dark:text-white font-bold">Thao Tác</th>
+                      <th className="px-4 py-3 whitespace-nowrap min-w-[100px]">Mã Cửa Hàng</th>
+                      <th className="px-3.5 py-3 whitespace-nowrap min-w-[240px] max-w-[550px]">Địa Chỉ Cửa Hàng</th>
+                      <th className="px-3.5 py-3 whitespace-nowrap min-w-[110px]">Khu Vực / Loại</th>
+                      <th className="px-3.5 py-3 whitespace-nowrap min-w-[130px]">Google Maps</th>
+                      <th className="sticky right-0 z-20 px-4 py-3 text-right whitespace-nowrap w-[128px] min-w-[128px] bg-[#f8f8fa] dark:bg-[#19191f] border-l border-black/[0.06] dark:border-white/[0.08]">Thao Tác</th>
                     </tr>
                   </thead>
                   <tbody
@@ -805,7 +1009,7 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
                     }
                     onPointerDown={handleTbodyPointerDown}
                     onTouchStart={handleTbodyTouchStart}
-                    className="divide-y divide-black/[0.04] dark:divide-white/5"
+                    className="divide-y divide-black/[0.045] dark:divide-white/[0.055]"
                   >
                     {loading ? (
                       <TableSkeleton colSpan={6} rows={6} />
@@ -814,12 +1018,14 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
                         <StoreTableRow
                           key={item.id}
                           item={item}
+                          isLastPinned={item.id === lastPinnedStoreId}
                           isDragged={draggedId === item.id}
                           isDragOver={dragOverId === item.id}
                           dropPosition={dragOverId === item.id ? dropPosition : null}
                           copiedKey={copiedKey && copiedKey.endsWith(item.id) ? copiedKey : null}
                           isSelected={selectedIds.has(item.id)}
                           onToggleSelect={onToggleSelect}
+                          onToggleFavorite={onToggleFavoriteStore}
                           onDragStart={onDragStart}
                           onDragOver={onDragOver}
                           onDragLeave={onDragLeave}

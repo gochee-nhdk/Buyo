@@ -1713,6 +1713,23 @@
   transform: scale(0.92);
 }
 
+/* Apple Pinned Row Spring Pop (GPU transform-only, zero blur) */
+@keyframes applePinPop {
+  0% {
+    transform: scale3d(0.76, 0.76, 1) rotate(10deg);
+  }
+  55% {
+    transform: scale3d(1.16, 1.16, 1) rotate(36deg);
+  }
+  100% {
+    transform: scale3d(1, 1, 1) rotate(32deg);
+  }
+}
+
+.apple-pin-pop {
+  animation: applePinPop 320ms var(--motion-ease-spring) both;
+}
+
 /* Fluid Animation Hardware Acceleration & GPU Compositing */
 .apple-tab-content-enter,
 .apple-tab-content-enter-rev,

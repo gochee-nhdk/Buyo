@@ -634,11 +634,14 @@ export const UnifiedWorkspacePage: React.FC = () => {
               onTogglePassword={handleTogglePassword}
               onEditLink={handleEditLink}
               onDeleteLink={handleDeleteLink}
+              onToggleFavoriteLink={handleToggleFavorite}
               onEditAccount={handleEditAccount}
               onDeleteAccount={handleDeleteAccount}
+              onToggleFavoriteAccount={handleToggleFavoriteAccount}
               onPreviewMapStore={handlePreviewMapStore}
-          onEditStore={handleEditStore}
-          onDeleteStore={handleDeleteStore}
+              onEditStore={handleEditStore}
+              onDeleteStore={handleDeleteStore}
+              onToggleFavoriteStore={handleToggleFavoriteStore}
         />
 
         <LinkDrawerForm
