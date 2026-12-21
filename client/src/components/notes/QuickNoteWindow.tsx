@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback, startTransition, useDeferredValue } from 'react';
 import { createPortal } from 'react-dom';
 import { cn, sanitizeUrl } from '@/lib/utils';
+import { isTauriDesktop, desktopOpenExternalUrl } from '@/lib/platform';
 import { motionTokens, useAppleTabSpring } from '@/lib/motion';
 import {
   SFDocument,
@@ -3964,7 +3965,11 @@ export const QuickNoteWindow: React.FC = () => {
           const safeUrl = sanitizeUrl(entityValue || entityHref);
           if (safeUrl) window.open(safeUrl, '_blank', 'noopener,noreferrer');
         } else if (entityHref) {
-          window.location.href = entityHref;
+          if (isTauriDesktop()) {
+            void desktopOpenExternalUrl(entityHref);
+          } else {
+            window.location.href = entityHref;
+          }
         }
         setActiveEntityPopover(null);
         return;
@@ -6203,6 +6208,7 @@ export const QuickNoteWindow: React.FC = () => {
                     }}
                     contentEditable
                     suppressContentEditableWarning
+                    spellCheck={false}
                     onKeyDown={handleEditorKeyDown}
                     onInput={handleEditorInput}
                     onCompositionStart={() => {

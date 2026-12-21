@@ -2,6 +2,7 @@ import { isSafeRetryableRequest, resolveApiBaseUrl, resolvePreferredApiBaseUrl }
 import {
   bytesToBase64,
   ensureFilenameExtension,
+  installDesktopExternalLinkBridge,
   isAllowedExternalUrl,
   sanitizeDownloadFilename,
   saveOrDownloadFile,
@@ -202,4 +203,65 @@ assert(
   '29. ensureFilenameExtension infers missing extensions from MIME and preserves existing ones'
 );
 
-console.log('\n=== ALL 29 API CLIENT TESTS PASSED! ===');
+// 30. installDesktopExternalLinkBridge uses bubble phase and yields to QuickNote popups
+const prevDoc = (globalThis as { document?: unknown }).document;
+const prevWin30 = (globalThis as { window?: unknown }).window;
+let registeredCapture: boolean | undefined;
+let clickListener: ((ev: unknown) => void) | null = null;
+const openedUrls: string[] = [];
+(globalThis as { window?: unknown }).window = {
+  open: () => null,
+  __TAURI_INTERNALS__: {
+    invoke: async (cmd: string, args?: { url?: string }) => {
+      if (cmd === 'open_external_url' && args?.url) openedUrls.push(args.url);
+      return true;
+    },
+  },
+};
+(globalThis as { document?: unknown }).document = {
+  addEventListener: (_type: string, fn: (ev: unknown) => void, capture?: boolean) => {
+    clickListener = fn;
+    registeredCapture = capture;
+  },
+  removeEventListener: () => {},
+};
+try {
+  const teardown = installDesktopExternalLinkBridge();
+  const fakeAnchor = {
+    getAttribute: (name: string) => (name === 'href' ? 'tel:0918696538' : null),
+    hasAttribute: () => false,
+  };
+  const fakeTarget = { closest: () => fakeAnchor };
+  let preventedCalls = 0;
+  // (a) QuickNote entity popup already prevented default -> bridge must NOT open external URL
+  clickListener?.({
+    defaultPrevented: true,
+    button: 0,
+    target: fakeTarget,
+    preventDefault: () => {
+      preventedCalls += 1;
+    },
+  });
+  // (b) Unhandled external anchor (e.g. popup action button) -> bridge opens via Tauri
+  clickListener?.({
+    defaultPrevented: false,
+    button: 0,
+    target: fakeTarget,
+    preventDefault: () => {
+      preventedCalls += 1;
+    },
+  });
+  teardown();
+  assert(
+    registeredCapture === false &&
+      openedUrls.length === 1 &&
+      openedUrls[0] === 'tel:0918696538' &&
+      preventedCalls === 1,
+    '30. installDesktopExternalLinkBridge runs in bubble phase and respects defaultPrevented'
+  );
+} finally {
+  (globalThis as { document?: unknown }).document = prevDoc;
+  (globalThis as { window?: unknown }).window = prevWin30;
+}
+
+console.log('\n=== ALL 30 API CLIENT TESTS PASSED! ===');

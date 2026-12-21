@@ -42,6 +42,7 @@
     "windows": {
       "nsis": {
         "installerIcon": "icons/icon.ico",
+        "installerHooks": "./windows/hooks.nsh",
         "displayLanguageSelector": false,
         "installMode": "currentUser",
         "languages": ["Vietnamese", "English"]

@@ -353,7 +353,6 @@ export function installDesktopExternalLinkBridge(): () => void {
       const lowerHref = rawHref.trim().toLowerCase();
       if (lowerHref.startsWith('blob:') || lowerHref.startsWith('data:')) {
         event.preventDefault();
-        event.stopPropagation();
         const filename = anchor.getAttribute('download') || 'buyo-file';
         void saveOrDownloadFile({
           ...(lowerHref.startsWith('data:') ? { dataUrl: rawHref } : { url: rawHref }),
@@ -366,7 +365,6 @@ export function installDesktopExternalLinkBridge(): () => void {
     if (!shouldInterceptExternal(rawHref)) return;
 
     event.preventDefault();
-    event.stopPropagation();
     void desktopOpenExternalUrl(rawHref);
   };
 
@@ -384,10 +382,12 @@ export function installDesktopExternalLinkBridge(): () => void {
     return originalOpen(url, target, features);
   }) as typeof window.open;
 
-  document.addEventListener('click', handleDocumentClick, true);
+  // Use bubble phase (false) so component handlers (e.g. QuickNote entity popups)
+  // can run first and call event.preventDefault() without being swallowed.
+  document.addEventListener('click', handleDocumentClick, false);
 
   return () => {
-    document.removeEventListener('click', handleDocumentClick, true);
+    document.removeEventListener('click', handleDocumentClick, false);
     window.open = originalOpen;
   };
 }
