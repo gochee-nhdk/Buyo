@@ -17,36 +17,69 @@ const SINGLE_PASS_HTML_ENTITIES: Record<string, string> = {
 
 function decodeHtmlEntitiesOnce(input: string): string {
   return input.replace(
-    /&(nbsp|amp|lt|gt|quot|#39|apos);/gi,
-    (match, name: string) => SINGLE_PASS_HTML_ENTITIES[name.toLowerCase()] ?? match
+    /&(nbsp|amp|lt|gt|quot|#39|apos|#x[0-9a-f]+|#[0-9]+);/gi,
+    (match, name: string) => {
+      const lower = name.toLowerCase();
+      if (lower in SINGLE_PASS_HTML_ENTITIES) {
+        return SINGLE_PASS_HTML_ENTITIES[lower];
+      }
+      if (lower.startsWith('#x')) {
+        const code = Number.parseInt(lower.slice(2), 16);
+        return Number.isFinite(code) && code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : match;
+      }
+      if (lower.startsWith('#')) {
+        const code = Number.parseInt(lower.slice(1), 10);
+        return Number.isFinite(code) && code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : match;
+      }
+      return match;
+    }
   );
 }
 
+const VOID_HTML_TAGS = new Set([
+  'area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param', 'source', 'track', 'wbr',
+]);
+
 /**
- * Linear-time HTML tag stripper for headless/Node environments (zero polynomial regexes,
- * immune to nested-tag bypasses like `<scr<script>ipt>`).
+ * Linear-time HTML tag stripper with zero DOM parsing and zero regex tag filters.
+ * Immune to nested-tag bypasses (`<scr<script>ipt>`), ReDoS, and DOMParser XSS sinks.
  */
 function stripHtmlTagsLinear(
   html: string,
-  options: { blockSeparator: string; preserveListBullets?: boolean }
+  options: { blockSeparator: string; preserveListBullets?: boolean; stripAttachments?: boolean }
 ): string {
-  const { blockSeparator, preserveListBullets = false } = options;
+  const { blockSeparator, preserveListBullets = false, stripAttachments = false } = options;
   const out: string[] = [];
   const len = html.length;
   let i = 0;
   let skipUntilCloseTag: string | null = null;
+  let skipAttachmentTag: string | null = null;
+  let skipAttachmentDepth = 0;
 
   while (i < len) {
     const ch = html[i];
     if (ch === '<') {
-      const closeIdx = html.indexOf('>', i + 1);
+      let quote: string | null = null;
+      let closeIdx = -1;
+      for (let j = i + 1; j < len; j += 1) {
+        const c = html[j];
+        if (quote) {
+          if (c === quote) quote = null;
+        } else if (c === '"' || c === "'") {
+          quote = c;
+        } else if (c === '>') {
+          closeIdx = j;
+          break;
+        }
+      }
       if (closeIdx === -1) {
-        // Unclosed tag fragment at end of string: drop safely
         break;
       }
+
       const rawTag = html.slice(i + 1, closeIdx).trim();
       const lowerTag = rawTag.toLowerCase();
       const isClosing = lowerTag.startsWith('/');
+      const isSelfClosing = lowerTag.endsWith('/');
       const namePart = (isClosing ? lowerTag.slice(1) : lowerTag).split(/[\s/]/, 1)[0] || '';
 
       if (skipUntilCloseTag) {
@@ -57,10 +90,39 @@ function stripHtmlTagsLinear(
         continue;
       }
 
+      if (skipAttachmentTag) {
+        if (namePart === skipAttachmentTag) {
+          if (isClosing) {
+            skipAttachmentDepth -= 1;
+            if (skipAttachmentDepth <= 0) {
+              skipAttachmentTag = null;
+              skipAttachmentDepth = 0;
+            }
+          } else if (!isSelfClosing && !VOID_HTML_TAGS.has(namePart)) {
+            skipAttachmentDepth += 1;
+          }
+        }
+        i = closeIdx + 1;
+        continue;
+      }
+
       if (!isClosing && (namePart === 'script' || namePart === 'style')) {
-        if (!lowerTag.endsWith('/')) {
+        if (!isSelfClosing) {
           skipUntilCloseTag = namePart;
         }
+        i = closeIdx + 1;
+        continue;
+      }
+
+      if (
+        stripAttachments &&
+        !isClosing &&
+        !isSelfClosing &&
+        !VOID_HTML_TAGS.has(namePart) &&
+        (lowerTag.includes('apple-file-attachment') || lowerTag.includes('apple-img-wrapper'))
+      ) {
+        skipAttachmentTag = namePart;
+        skipAttachmentDepth = 1;
         i = closeIdx + 1;
         continue;
       }
@@ -86,13 +148,13 @@ function stripHtmlTagsLinear(
       continue;
     }
 
-    if (!skipUntilCloseTag) {
+    if (!skipUntilCloseTag && !skipAttachmentTag) {
       out.push(ch);
     }
     i += 1;
   }
 
-  return decodeHtmlEntitiesOnce(out.join(''));
+  return decodeHtmlEntitiesOnce(out.join('')).replace(/\u00a0/g, ' ');
 }
 
 export interface HtmlToPlainTextOptions {
@@ -105,45 +167,18 @@ export interface HtmlToPlainTextOptions {
 }
 
 /**
- * Safely converts an HTML string into plain text using DOMParser in browsers
- * and a linear-time character scanner + single-pass entity decoder in Node/tests.
+ * Safely converts an HTML string into plain text using a linear-time character scanner
+ * and single-pass entity decoder (zero DOMParser HTML parsing, zero regex tag filters).
  */
 export function htmlToPlainText(
   html?: string | null,
   options: HtmlToPlainTextOptions = {}
 ): string {
   if (!html) return '';
-  const blockSeparator = options.blockSeparator ?? ' ';
-
-  if (typeof DOMParser !== 'undefined') {
-    try {
-      const doc = new DOMParser().parseFromString(html, 'text/html');
-      doc.querySelectorAll('script, style').forEach((el) => el.remove());
-      if (options.stripAttachments) {
-        doc
-          .querySelectorAll('.apple-file-attachment, .apple-img-wrapper, img')
-          .forEach((el) => el.remove());
-      }
-      if (options.preserveListBullets) {
-        doc.querySelectorAll('li').forEach((li) => {
-          li.insertBefore(doc.createTextNode('• '), li.firstChild);
-        });
-      }
-      doc.querySelectorAll('br').forEach((br) => {
-        br.replaceWith(doc.createTextNode(blockSeparator));
-      });
-      doc.querySelectorAll('p, div, li, blockquote, h1, h2, h3, h4, h5, h6').forEach((el) => {
-        el.appendChild(doc.createTextNode(blockSeparator));
-      });
-      return (doc.body.textContent || '').replace(/\u00a0/g, ' ');
-    } catch {
-      // Fallback to linear scanner below
-    }
-  }
-
   return stripHtmlTagsLinear(html, {
-    blockSeparator,
+    blockSeparator: options.blockSeparator ?? ' ',
     preserveListBullets: options.preserveListBullets,
+    stripAttachments: options.stripAttachments,
   });
 }
 

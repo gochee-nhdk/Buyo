@@ -553,49 +553,182 @@ export function sanitizeNoteHTML(dirty: string): string {
     } catch {}
   }
 
-  // 2. Headless/Defense-in-depth sanitizer pass (fixed-point convergence loop prevents nested-tag bypasses)
-  const DANGEROUS_BLOCK_RE =
-    /<(script|style|math|foreignobject|noscript|template|iframe|object|applet)\b[^>]*>[\s\S]*?<\/\1\s*>/gi;
-  const DANGEROUS_TAG_RE =
-    /<\/?(?:script|style|iframe|object|embed|form|input|select|textarea|base|meta|link|frame|frameset|applet|template|noscript|marquee|math|mtext|mglyph|malignmark|annotation-xml|foreignobject|animate|animatetransform|animatemotion|set|use|handler|discard|feimage)\b[^>]*>/gi;
-  const DANGEROUS_ATTR_RE =
-    /\s+(?:on[a-z0-9_-]+|srcdoc|xlink:href|formaction|dynsrc|lowsrc)\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]*)/gi;
+  // 2. Headless/Defense-in-depth linear-time HTML tokenizer (zero regex tag/attribute filters)
+  return sanitizeHtmlLinear(clean);
+}
 
-  let prevClean: string;
-  let passes = 0;
-  do {
-    prevClean = clean;
-    clean = clean.replace(DANGEROUS_BLOCK_RE, '');
-    clean = clean.replace(DANGEROUS_TAG_RE, '');
-    clean = clean.replace(DANGEROUS_ATTR_RE, '');
-    passes += 1;
-  } while (clean !== prevClean && passes < 8);
+const FORBIDDEN_BLOCK_TAGS = new Set([
+  'script', 'style', 'math', 'foreignobject', 'noscript', 'template', 'iframe', 'object', 'applet',
+]);
 
-  // Inspect and neutralize dangerous URI schemes in href/src/action (handles entity encoding, whitespace, data:image/svg+xml)
-  clean = clean.replace(
-    /\b(href|src|action)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi,
-    (fullMatch, attrName: string, dq?: string, sq?: string, uq?: string) => {
-      const rawVal = dq ?? sq ?? uq ?? '';
-      if (isDangerousUriValue(rawVal)) {
-        return `${attrName}=""`;
-      }
-      return fullMatch;
-    }
+const FORBIDDEN_HTML_TAGS = new Set([
+  'script', 'style', 'iframe', 'object', 'embed', 'form', 'input', 'select', 'textarea',
+  'base', 'meta', 'link', 'frame', 'frameset', 'applet', 'template', 'noscript', 'marquee',
+  'math', 'mtext', 'mglyph', 'malignmark', 'annotation-xml',
+  'foreignobject', 'animate', 'animatetransform', 'animatemotion', 'set', 'use', 'handler', 'discard', 'feimage',
+]);
+
+const FORBIDDEN_HTML_ATTRS = new Set([
+  'srcdoc', 'xlink:href', 'formaction', 'dynsrc', 'lowsrc',
+]);
+
+function isDangerousCssValue(styleVal: string): boolean {
+  const lower = styleVal.toLowerCase();
+  return (
+    lower.includes('expression(') ||
+    lower.includes('url(') ||
+    lower.includes('-moz-binding') ||
+    lower.includes('behavior:') ||
+    lower.includes('@import') ||
+    lower.includes('javascript:') ||
+    /(?:expression\s*\(|url\s*\(|behavior\s*:|javascript\s*:)/i.test(styleVal)
   );
+}
 
-  // Strip dangerous CSS constructs inside style attributes (expression, url(), -moz-binding, behavior, @import, javascript:)
-  clean = clean.replace(
-    /\bstyle\s*=\s*(?:"([^"]*)"|'([^']*)')/gi,
-    (fullMatch, dq?: string, sq?: string) => {
-      const styleVal = dq ?? sq ?? '';
-      if (/(?:expression\s*\(|url\s*\(|-moz-binding|behavior\s*:|@import|javascript\s*:)/i.test(styleVal)) {
-        return 'style=""';
-      }
-      return fullMatch;
+function sanitizeTagAttributes(rawAttrs: string): string {
+  const out: string[] = [];
+  const len = rawAttrs.length;
+  let i = 0;
+
+  while (i < len) {
+    while (i < len && /\s/.test(rawAttrs[i])) i += 1;
+    if (i >= len || rawAttrs[i] === '/') break;
+
+    const nameStart = i;
+    while (i < len && !/[\s=/>]/.test(rawAttrs[i])) i += 1;
+    const attrName = rawAttrs.slice(nameStart, i);
+    if (!attrName) {
+      i += 1;
+      continue;
     }
-  );
 
-  return clean;
+    while (i < len && /\s/.test(rawAttrs[i])) i += 1;
+    let hasValue = false;
+    let quoteChar = '';
+    let attrVal = '';
+
+    if (i < len && rawAttrs[i] === '=') {
+      hasValue = true;
+      i += 1;
+      while (i < len && /\s/.test(rawAttrs[i])) i += 1;
+      if (i < len && (rawAttrs[i] === '"' || rawAttrs[i] === "'")) {
+        quoteChar = rawAttrs[i];
+        i += 1;
+        const valStart = i;
+        while (i < len && rawAttrs[i] !== quoteChar) i += 1;
+        attrVal = rawAttrs.slice(valStart, i);
+        if (i < len && rawAttrs[i] === quoteChar) i += 1;
+      } else {
+        const valStart = i;
+        while (i < len && !/[\s>]/.test(rawAttrs[i])) i += 1;
+        attrVal = rawAttrs.slice(valStart, i);
+      }
+    }
+
+    const lowerName = attrName.toLowerCase();
+    if (lowerName.startsWith('on') || FORBIDDEN_HTML_ATTRS.has(lowerName)) {
+      continue;
+    }
+
+    if (hasValue && (lowerName === 'href' || lowerName === 'src' || lowerName === 'action')) {
+      if (isDangerousUriValue(attrVal)) {
+        out.push(`${attrName}=""`);
+        continue;
+      }
+    }
+
+    if (hasValue && lowerName === 'style') {
+      if (isDangerousCssValue(attrVal)) {
+        out.push('style=""');
+        continue;
+      }
+    }
+
+    if (hasValue) {
+      const q = quoteChar || '"';
+      out.push(`${attrName}=${q}${attrVal}${q}`);
+    } else {
+      out.push(attrName);
+    }
+  }
+
+  return out.length > 0 ? ` ${out.join(' ')}` : '';
+}
+
+function sanitizeHtmlLinear(input: string): string {
+  const out: string[] = [];
+  const len = input.length;
+  let i = 0;
+  let skipBlockTag: string | null = null;
+
+  while (i < len) {
+    if (input[i] === '<') {
+      let quote: string | null = null;
+      let closeIdx = -1;
+      for (let j = i + 1; j < len; j += 1) {
+        const c = input[j];
+        if (quote) {
+          if (c === quote) quote = null;
+        } else if (c === '"' || c === "'") {
+          quote = c;
+        } else if (c === '>') {
+          closeIdx = j;
+          break;
+        }
+      }
+      if (closeIdx === -1) {
+        break;
+      }
+
+      const inner = input.slice(i + 1, closeIdx).trim();
+      if (!inner || inner.startsWith('!--')) {
+        i = closeIdx + 1;
+        continue;
+      }
+
+      const isClosing = inner.startsWith('/');
+      const isSelfClosing = !isClosing && inner.endsWith('/');
+      const body = (isClosing ? inner.slice(1) : isSelfClosing ? inner.slice(0, -1) : inner).trim();
+      let nameEnd = 0;
+      while (nameEnd < body.length && !/[\s/]/.test(body[nameEnd])) nameEnd += 1;
+      const tagName = body.slice(0, nameEnd);
+      const lowerTag = tagName.toLowerCase();
+
+      if (skipBlockTag) {
+        if (isClosing && lowerTag === skipBlockTag) {
+          skipBlockTag = null;
+        }
+        i = closeIdx + 1;
+        continue;
+      }
+
+      if (!tagName || FORBIDDEN_HTML_TAGS.has(lowerTag)) {
+        if (!isClosing && !isSelfClosing && FORBIDDEN_BLOCK_TAGS.has(lowerTag)) {
+          skipBlockTag = lowerTag;
+        }
+        i = closeIdx + 1;
+        continue;
+      }
+
+      if (isClosing) {
+        out.push(`</${tagName}>`);
+      } else {
+        const rest = body.slice(nameEnd);
+        const cleanAttrs = sanitizeTagAttributes(rest);
+        out.push(`<${tagName}${cleanAttrs}${isSelfClosing ? ' /' : ''}>`);
+      }
+
+      i = closeIdx + 1;
+      continue;
+    }
+
+    if (!skipBlockTag) {
+      out.push(input[i]);
+    }
+    i += 1;
+  }
+
+  return out.join('');
 }
 
 // ──────────────────────────────────────────────

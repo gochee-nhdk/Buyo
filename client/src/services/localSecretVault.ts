@@ -470,16 +470,7 @@ export async function flushPendingVaultWrites(): Promise<void> {
   await Promise.allSettled(Array.from(pendingWrites));
 }
 
-export async function sealSecret(plaintext: string): Promise<string> {
-  if (!plaintext) return '';
-  if (plaintext.startsWith(VAULT_V2_PREFIX)) {
-    const parts = plaintext.slice(VAULT_V2_PREFIX.length).split(':');
-    if (parts.length === 2 && parts[0].length >= 16 && parts[1].length >= 16) {
-      // Re-encode validated AES-GCM IV + ciphertext bytes to prevent unencrypted passthrough
-      return `${VAULT_V2_PREFIX}${toBase64(fromBase64(parts[0]))}:${toBase64(fromBase64(parts[1]))}`;
-    }
-  }
-
+async function ensureActiveVaultKey(): Promise<CryptoKey> {
   if (!activeVaultKey) {
     if (vaultLockedByPolicy || isSecurityLockEnabledInStorage() || (await hasWrappedMasterKey())) {
       throw new Error('VAULT_LOCKED: Không thể mã hóa khi ứng dụng đang khóa.');
@@ -489,8 +480,16 @@ export async function sealSecret(plaintext: string): Promise<string> {
       throw new Error('VAULT_LOCKED: Không thể khởi tạo khóa mã hóa cục bộ.');
     }
   }
+  return activeVaultKey;
+}
 
-  return encryptWithKey(activeVaultKey, plaintext);
+export async function sealSecret(plaintext: string): Promise<string> {
+  if (!plaintext) return '';
+  const key = await ensureActiveVaultKey();
+  const effectivePlaintext = plaintext.startsWith(VAULT_V2_PREFIX)
+    ? await decryptWithKey(key, plaintext)
+    : plaintext;
+  return encryptWithKey(key, effectivePlaintext);
 }
 
 export async function unsealSecret(stored: string | null | undefined): Promise<string> {
@@ -559,12 +558,16 @@ export function setCachedLocalSecret(storageKey: string, plaintext: string): Pro
   unlockedSecretCache.set(storageKey, plaintext);
   const task = (async () => {
     try {
-      const sealed = await sealSecret(plaintext);
+      const key = await ensureActiveVaultKey();
+      const effectivePlaintext = plaintext.startsWith(VAULT_V2_PREFIX)
+        ? await decryptWithKey(key, plaintext)
+        : plaintext;
+      const sealed = await encryptWithKey(key, effectivePlaintext);
       // Guard against out-of-order async writes, concurrent deletes, or vault lock/wipe
       if (vaultEpoch !== writeEpoch || keyWriteVersions.get(storageKey) !== writeVersion) {
         return;
       }
-      if (typeof localStorage !== 'undefined' && sealed.startsWith(VAULT_V2_PREFIX)) {
+      if (typeof localStorage !== 'undefined') {
         localStorage.setItem(storageKey, sealed);
       }
     } catch (err) {
