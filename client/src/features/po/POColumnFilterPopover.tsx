@@ -164,13 +164,12 @@ const PopoverSortSegmented: React.FC<PopoverSortSegmentedProps> = ({
       ref={trackRef}
       role="radiogroup"
       aria-label={ariaLabel}
-      className="relative grid grid-cols-3 p-1 rounded-full bg-[#e8e8ed]/90 dark:bg-[#141418] shadow-[inset_0_1px_2px_rgba(0,0,0,0.05)] dark:shadow-[inset_0_1px_3px_rgba(0,0,0,0.45)]"
+      className="liquid-glass-segmented-track touch-manipulation p-1 !grid grid-cols-3 w-full relative select-none"
     >
       <div
         ref={pillRef}
         aria-hidden="true"
-        className="absolute top-1 bottom-1 left-0 rounded-full bg-white dark:bg-[#36363c] shadow-[0_1px_4px_rgba(0,0,0,0.1),0_0.5px_1px_rgba(0,0,0,0.05)] dark:shadow-[0_2px_8px_rgba(0,0,0,0.45),inset_0_0.5px_0_rgba(255,255,255,0.16)] pointer-events-none z-0"
-        style={{ opacity: 0 }}
+        className="absolute inset-y-1 left-0 rounded-pill pointer-events-none z-0 liquid-lens-pill-active origin-center transform-gpu opacity-0 transition-opacity duration-micro ease-spring before:content-[''] before:absolute before:inset-x-2.5 before:top-0 before:h-px before:bg-gradient-to-r before:from-transparent before:via-white/85 before:to-transparent before:opacity-80 dark:before:via-white/35"
       />
       {(
         [
@@ -189,13 +188,21 @@ const PopoverSortSegmented: React.FC<PopoverSortSegmentedProps> = ({
             data-tab-id={seg.id}
             onClick={() => onChange(seg.id)}
             className={cn(
-              'relative z-10 h-7 rounded-full text-[11.5px] transition-[color,transform] duration-micro ease-spring active:scale-[0.96] cursor-pointer truncate px-1.5',
+              'group touch-manipulation transform-gpu relative z-10 inline-flex h-[28px] items-center justify-center rounded-pill text-[11.5px] leading-none select-none cursor-pointer px-1.5 active:scale-[0.98] active:duration-press focus:outline-none focus-visible:ring-2 focus-visible:ring-macos-blue/50 transition-[color,background-color,transform] duration-hover ease-spring',
               active
-                ? 'text-[#0071e3] dark:text-[#64b5ff] font-bold'
-                : 'text-[#555558] dark:text-[#a1a1a6] hover:text-[#1d1d1f] dark:hover:text-white font-medium'
+                ? 'font-semibold text-fm-accent dark:text-white'
+                : 'font-medium text-fm-textSecondary hover:text-fm-textPrimary hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'
             )}
           >
-            {seg.label}
+            <span className="inline-grid max-w-full">
+              <span
+                aria-hidden="true"
+                className="col-start-1 row-start-1 invisible font-semibold select-none pointer-events-none truncate"
+              >
+                {seg.label}
+              </span>
+              <span className="col-start-1 row-start-1 truncate">{seg.label}</span>
+            </span>
           </button>
         );
       })}

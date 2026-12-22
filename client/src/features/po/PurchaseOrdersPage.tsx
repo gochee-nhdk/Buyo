@@ -204,6 +204,10 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
   const [popoverAnchorEl, setPopoverAnchorEl] = useState<HTMLElement | null>(null);
   const [visibleCount, setVisibleCount] = useState<number>(PO_PAGE_SIZE);
   const deferredSearchQuery = useDeferredValue(searchQuery);
+  const deferredActiveTab = useDeferredValue(activeTab);
+  const deferredViewMode = useDeferredValue(viewMode);
+  const deferredSortKey = useDeferredValue(sortKey);
+  const deferredSortDir = useDeferredValue(sortDir);
   const isDesktop = useIsDesktop();
 
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -524,10 +528,8 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
   }, []);
 
   const handleSetSort = useCallback((key: POSortKey | null, dir: POSortDir) => {
-    React.startTransition(() => {
-      setSortKey(key);
-      setSortDir(dir);
-    });
+    setSortKey(key);
+    setSortDir(dir);
   }, []);
 
   const handleOpenColumnPopover = useCallback(
@@ -557,12 +559,12 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
 
     const matched = preparedRows.filter((row) => {
       const { po, status: st } = row;
-      if (activeTab === 'action_needed' && !row.isPending && !po.needsReview && po.confidence >= 0.85) return false;
-      if (activeTab === 'due_today' && st !== 'due_today') return false;
-      if (activeTab === 'overdue' && st !== 'overdue') return false;
-      if (activeTab === 'upcoming' && st !== 'scheduled' && st !== 'partially_received') return false;
-      if (activeTab === 'needs_review' && !po.needsReview && po.confidence >= 0.85) return false;
-      if (activeTab === 'received' && st !== 'received') return false;
+      if (deferredActiveTab === 'action_needed' && !row.isPending && !po.needsReview && po.confidence >= 0.85) return false;
+      if (deferredActiveTab === 'due_today' && st !== 'due_today') return false;
+      if (deferredActiveTab === 'overdue' && st !== 'overdue') return false;
+      if (deferredActiveTab === 'upcoming' && st !== 'scheduled' && st !== 'partially_received') return false;
+      if (deferredActiveTab === 'needs_review' && !po.needsReview && po.confidence >= 0.85) return false;
+      if (deferredActiveTab === 'received' && st !== 'received') return false;
 
       if (branchFilter !== 'all' && row.branchLabel !== branchFilter) return false;
       if (vendorFilter !== 'all' && row.vendorNameTrimmed !== vendorFilter) return false;
@@ -593,20 +595,20 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
       return row.searchBlob.includes(q) || (Boolean(qStripped) && row.searchBlob.includes(qStripped));
     });
 
-    if (!sortKey) return matched;
+    if (!deferredSortKey) return matched;
 
-    const dir = sortDir === 'asc' ? 1 : -1;
+    const dir = deferredSortDir === 'asc' ? 1 : -1;
     return [...matched].sort((a, b) => {
       let cmp = 0;
-      if (sortKey === 'poNumber') {
+      if (deferredSortKey === 'poNumber') {
         cmp = a.cleanPoNumber.localeCompare(b.cleanPoNumber, 'vi', { numeric: true });
-      } else if (sortKey === 'vendorName') {
+      } else if (deferredSortKey === 'vendorName') {
         cmp = a.vendorNameTrimmed.localeCompare(b.vendorNameTrimmed, 'vi');
-      } else if (sortKey === 'deliveryDate') {
+      } else if (deferredSortKey === 'deliveryDate') {
         cmp = (a.po.deliveryDate || '9999-99-99').localeCompare(b.po.deliveryDate || '9999-99-99');
-      } else if (sortKey === 'grandTotal') {
+      } else if (deferredSortKey === 'grandTotal') {
         cmp = (a.po.grandTotal || 0) - (b.po.grandTotal || 0);
-      } else if (sortKey === 'status') {
+      } else if (deferredSortKey === 'status') {
         const sa = STATUS_SORT_ORDER[a.status] ?? 9;
         const sb = STATUS_SORT_ORDER[b.status] ?? 9;
         cmp = sa - sb;
@@ -615,7 +617,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
     });
   }, [
     preparedRows,
-    activeTab,
+    deferredActiveTab,
     deferredSearchQuery,
     todayISO,
     branchFilter,
@@ -627,8 +629,8 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
     statusFilters,
     checkFilter,
     onlyNeedsReview,
-    sortKey,
-    sortDir,
+    deferredSortKey,
+    deferredSortDir,
   ]);
 
   const filteredOrders = useMemo(() => filteredRows.map((r) => r.po), [filteredRows]);
@@ -785,7 +787,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
   };
 
   const supplierGroups = useMemo<SupplierPOGroup[]>(() => {
-    if (viewMode !== 'supplier') return [];
+    if (deferredViewMode !== 'supplier') return [];
     const map = new Map<string, SupplierPOGroup>();
     for (let i = 0; i < filteredRows.length; i++) {
       const row = filteredRows[i];
@@ -821,7 +823,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
         b.totalValue - a.totalValue ||
         a.vendorName.localeCompare(b.vendorName, 'vi')
     );
-  }, [filteredRows, viewMode]);
+  }, [filteredRows, deferredViewMode]);
 
   const handleToggleVendorGroup = useCallback((key: string) => {
     setCollapsedVendors((prev) => {
@@ -914,7 +916,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-1.5">
           <button
             type="button"
-            onClick={() => React.startTransition(() => setActiveTab((prev) => (prev === 'due_today' ? 'all' : 'due_today')))}
+            onClick={() => setActiveTab((prev) => (prev === 'due_today' ? 'all' : 'due_today'))}
             className={cn(
               'flex items-center justify-between gap-2 px-3.5 py-2 rounded-[13px] text-left transition-[background-color,transform] duration-micro ease-spring active:scale-[0.98] cursor-pointer',
               activeTab === 'due_today'
@@ -937,7 +939,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
 
           <button
             type="button"
-            onClick={() => React.startTransition(() => setActiveTab((prev) => (prev === 'overdue' ? 'all' : 'overdue')))}
+            onClick={() => setActiveTab((prev) => (prev === 'overdue' ? 'all' : 'overdue'))}
             className={cn(
               'flex items-center justify-between gap-2 px-3.5 py-2 rounded-[13px] text-left transition-[background-color,transform] duration-micro ease-spring active:scale-[0.98] cursor-pointer',
               activeTab === 'overdue'
@@ -960,7 +962,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
 
           <button
             type="button"
-            onClick={() => React.startTransition(() => setActiveTab((prev) => (prev === 'upcoming' ? 'all' : 'upcoming')))}
+            onClick={() => setActiveTab((prev) => (prev === 'upcoming' ? 'all' : 'upcoming'))}
             className={cn(
               'flex items-center justify-between gap-2 px-3.5 py-2 rounded-[13px] text-left transition-[background-color,transform] duration-micro ease-spring active:scale-[0.98] cursor-pointer',
               activeTab === 'upcoming'
@@ -983,7 +985,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
 
           <button
             type="button"
-            onClick={() => React.startTransition(() => setActiveTab((prev) => (prev === 'action_needed' ? 'all' : 'action_needed')))}
+            onClick={() => setActiveTab((prev) => (prev === 'action_needed' ? 'all' : 'action_needed'))}
             title="Nhấn để lọc tất cả đơn đang chờ xử lý"
             className={cn(
               'flex items-center justify-between gap-2 px-3.5 py-2 rounded-[13px] text-left transition-[background-color,transform] duration-micro ease-spring active:scale-[0.98] cursor-pointer',
@@ -1135,17 +1137,18 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
 
       {/* Tier 1 Toolbar: Smart Filter Tabs + Primary Actions */}
       <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-2.5">
-        {/* Segmented Filter Control with 120fps Apple Spring Pill */}
-        <div className="shrink-0 max-w-full overflow-x-auto scrollbar-none">
+        {/* Segmented Filter Control - 1:1 synced with SegmentedNavigation (Settings & Workspace) */}
+        <div className="shrink-0 max-w-full overflow-x-auto scrollbar-none py-0.5">
           <div
             ref={tabTrackRef}
-            className="relative inline-flex items-center p-1 rounded-full bg-[#e8e8ed]/90 dark:bg-[#16161a] border border-black/[0.05] dark:border-white/[0.07] shadow-[inset_0_1px_2px_rgba(0,0,0,0.05)] dark:shadow-[inset_0_1px_3px_rgba(0,0,0,0.45)]"
+            role="tablist"
+            aria-label="Lọc trạng thái đơn mua hàng"
+            className="liquid-glass-segmented-track touch-manipulation p-1 inline-flex items-center self-start shrink-0 relative select-none"
           >
             <div
               ref={tabPillRef}
               aria-hidden="true"
-              className="absolute top-1 bottom-1 left-0 rounded-full bg-white dark:bg-[#36363c] shadow-[0_1px_4px_rgba(0,0,0,0.1),0_0.5px_1px_rgba(0,0,0,0.05)] dark:shadow-[0_2px_8px_rgba(0,0,0,0.45),inset_0_0.5px_0_rgba(255,255,255,0.16)] pointer-events-none z-0"
-              style={{ opacity: 0 }}
+              className="absolute inset-y-1 left-0 rounded-pill pointer-events-none z-0 liquid-lens-pill-active origin-center transform-gpu opacity-0 transition-opacity duration-micro ease-spring before:content-[''] before:absolute before:inset-x-2.5 before:top-0 before:h-px before:bg-gradient-to-r before:from-transparent before:via-white/85 before:to-transparent before:opacity-80 dark:before:via-white/35"
             />
             {FILTER_TABS.map((tab) => {
               const count =
@@ -1167,16 +1170,26 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
                 <button
                   key={tab.id}
                   type="button"
+                  role="tab"
+                  aria-selected={active}
                   data-tab-id={tab.id}
-                  onClick={() => React.startTransition(() => setActiveTab(tab.id))}
+                  onClick={() => setActiveTab(tab.id)}
                   className={cn(
-                    'relative z-10 inline-flex items-center gap-1.5 px-2.5 sm:px-3 h-8 rounded-full text-[12.5px] whitespace-nowrap transition-[color,transform] duration-micro ease-spring active:scale-[0.97] cursor-pointer',
+                    'group touch-manipulation transform-gpu relative z-10 inline-flex h-[30px] items-center justify-center gap-1.5 whitespace-nowrap rounded-pill px-2.5 sm:px-3 text-[12.5px] leading-none select-none cursor-pointer active:scale-[0.98] active:duration-press focus:outline-none focus-visible:ring-2 focus-visible:ring-macos-blue/50 transition-[color,background-color,transform] duration-hover ease-spring',
                     active
-                      ? 'font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]'
-                      : 'font-medium text-[#555558] dark:text-[#a1a1a6] hover:text-[#1d1d1f] dark:hover:text-white'
+                      ? 'font-semibold text-fm-accent dark:text-white'
+                      : 'font-medium text-fm-textSecondary hover:text-fm-textPrimary hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'
                   )}
                 >
-                  <span>{tab.label}</span>
+                  <span className="inline-grid">
+                    <span
+                      aria-hidden="true"
+                      className="col-start-1 row-start-1 invisible font-semibold select-none pointer-events-none"
+                    >
+                      {tab.label}
+                    </span>
+                    <span className="col-start-1 row-start-1">{tab.label}</span>
+                  </span>
                   {count > 0 && (
                     <span
                       className={cn(
@@ -1188,7 +1201,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
                           : tab.id === 'action_needed'
                           ? 'bg-[#0071e3]/14 text-[#0066cc] dark:text-[#64b5ff]'
                           : active
-                          ? 'bg-black/[0.07] dark:bg-white/14 text-[#1d1d1f] dark:text-[#f5f5f7]'
+                          ? 'bg-black/[0.07] dark:bg-white/16 text-[#1d1d1f] dark:text-white'
                           : 'bg-black/[0.06] dark:bg-white/10 text-[#555558] dark:text-[#d1d1d6]'
                       )}
                     >
@@ -1319,42 +1332,63 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
               : `${filteredRows.length}/${orders.length} đơn PO`}
           </span>
 
-          {/* View Mode Switcher: List vs Grouped by Supplier (120fps Apple Spring Pill) */}
+          {/* View Mode Switcher - 1:1 synced with SegmentedNavigation (Settings & Workspace) */}
           <div
             ref={viewTrackRef}
-            className="relative inline-flex items-center p-1 rounded-full bg-[#e8e8ed]/90 dark:bg-[#16161a] border border-black/[0.05] dark:border-white/[0.07] shadow-[inset_0_1px_2px_rgba(0,0,0,0.05)] dark:shadow-[inset_0_1px_3px_rgba(0,0,0,0.45)]"
+            role="tablist"
+            aria-label="Chế độ hiển thị danh sách PO"
+            className="liquid-glass-segmented-track touch-manipulation p-1 inline-flex items-center shrink-0 relative select-none"
           >
             <div
               ref={viewPillRef}
               aria-hidden="true"
-              className="absolute top-1 bottom-1 left-0 rounded-full bg-white dark:bg-[#36363c] shadow-[0_1px_4px_rgba(0,0,0,0.1),0_0.5px_1px_rgba(0,0,0,0.05)] dark:shadow-[0_2px_8px_rgba(0,0,0,0.45),inset_0_0.5px_0_rgba(255,255,255,0.16)] pointer-events-none z-0"
-              style={{ opacity: 0 }}
+              className="absolute inset-y-1 left-0 rounded-pill pointer-events-none z-0 liquid-lens-pill-active origin-center transform-gpu opacity-0 transition-opacity duration-micro ease-spring before:content-[''] before:absolute before:inset-x-2.5 before:top-0 before:h-px before:bg-gradient-to-r before:from-transparent before:via-white/85 before:to-transparent before:opacity-80 dark:before:via-white/35"
             />
             <button
               type="button"
+              role="tab"
+              aria-selected={viewMode === 'list'}
               data-tab-id="list"
-              onClick={() => React.startTransition(() => setViewMode('list'))}
+              onClick={() => setViewMode('list')}
               className={cn(
-                'relative z-10 h-7 px-3 rounded-full text-[12px] font-semibold transition-[color,transform] duration-micro ease-spring active:scale-[0.97] cursor-pointer whitespace-nowrap',
+                'group touch-manipulation transform-gpu relative z-10 inline-flex h-[30px] items-center justify-center rounded-pill px-3 text-[12.5px] leading-none select-none cursor-pointer whitespace-nowrap active:scale-[0.98] active:duration-press focus:outline-none focus-visible:ring-2 focus-visible:ring-macos-blue/50 transition-[color,background-color,transform] duration-hover ease-spring',
                 viewMode === 'list'
-                  ? 'text-[#1d1d1f] dark:text-[#f5f5f7]'
-                  : 'text-[#555558] dark:text-[#a1a1a6] hover:text-[#1d1d1f] dark:hover:text-white'
+                  ? 'font-semibold text-fm-accent dark:text-white'
+                  : 'font-medium text-fm-textSecondary hover:text-fm-textPrimary hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'
               )}
             >
-              Danh sách
+              <span className="inline-grid">
+                <span
+                  aria-hidden="true"
+                  className="col-start-1 row-start-1 invisible font-semibold select-none pointer-events-none"
+                >
+                  Danh sách
+                </span>
+                <span className="col-start-1 row-start-1">Danh sách</span>
+              </span>
             </button>
             <button
               type="button"
+              role="tab"
+              aria-selected={viewMode === 'supplier'}
               data-tab-id="supplier"
-              onClick={() => React.startTransition(() => setViewMode('supplier'))}
+              onClick={() => setViewMode('supplier')}
               className={cn(
-                'relative z-10 h-7 px-3 rounded-full text-[12px] font-semibold transition-[color,transform] duration-micro ease-spring active:scale-[0.97] cursor-pointer whitespace-nowrap',
+                'group touch-manipulation transform-gpu relative z-10 inline-flex h-[30px] items-center justify-center rounded-pill px-3 text-[12.5px] leading-none select-none cursor-pointer whitespace-nowrap active:scale-[0.98] active:duration-press focus:outline-none focus-visible:ring-2 focus-visible:ring-macos-blue/50 transition-[color,background-color,transform] duration-hover ease-spring',
                 viewMode === 'supplier'
-                  ? 'text-[#1d1d1f] dark:text-[#f5f5f7]'
-                  : 'text-[#555558] dark:text-[#a1a1a6] hover:text-[#1d1d1f] dark:hover:text-white'
+                  ? 'font-semibold text-fm-accent dark:text-white'
+                  : 'font-medium text-fm-textSecondary hover:text-fm-textPrimary hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'
               )}
             >
-              Theo NCC
+              <span className="inline-grid">
+                <span
+                  aria-hidden="true"
+                  className="col-start-1 row-start-1 invisible font-semibold select-none pointer-events-none"
+                >
+                  Theo NCC
+                </span>
+                <span className="col-start-1 row-start-1">Theo NCC</span>
+              </span>
             </button>
           </div>
         </div>
@@ -1418,7 +1452,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
               </button>
             )}
           </div>
-        ) : viewMode === 'supplier' ? (
+        ) : deferredViewMode === 'supplier' ? (
           <div className="divide-y divide-black/[0.06] dark:divide-white/[0.08]">
             {supplierGroups.map((group) => {
               const isCollapsed = collapsedVendors.has(group.key);
