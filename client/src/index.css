@@ -1232,24 +1232,6 @@
   contain-intrinsic-size: auto 62px;
 }
 
-/* Edge/Chrome PWA Window Controls Overlay (WCO) safe-area & native drag region */
-@media (display-mode: window-controls-overlay) {
-  .wco-header-bar {
-    padding-right: max(1.5rem, calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + 0.75rem)) !important;
-    -webkit-app-region: drag;
-    app-region: drag;
-  }
-  .wco-header-bar button,
-  .wco-header-bar a,
-  .wco-header-bar input {
-    -webkit-app-region: no-drag;
-    app-region: no-drag;
-  }
-  .wco-drawer-header {
-    padding-top: max(1rem, calc(env(titlebar-area-height, 0px) + 0.75rem)) !important;
-  }
-}
-
 /* ==========================================================================
    MacBook Liquid Droplet Motion & Tab Open/Close Physics - 120fps
    ========================================================================== */

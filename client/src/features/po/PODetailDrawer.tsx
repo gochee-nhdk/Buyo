@@ -280,8 +280,8 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose }) =
             : 'apple-right-drawer-enter pointer-events-auto'
         )}
       >
-        {/* Header - safe-area & PWA window-controls-overlay aware so close button never collides */}
-        <div className="wco-drawer-header px-5 pt-[max(1rem,calc(env(titlebar-area-height,0px)+0.5rem),env(safe-area-inset-top,0px))] pb-4 border-b border-black/[0.06] dark:border-white/10 flex items-start justify-between gap-3 shrink-0 bg-[#f8f8fa] dark:bg-[#161618]">
+        {/* Header */}
+        <div className="px-5 pt-[max(1rem,env(safe-area-inset-top,0px))] pb-4 border-b border-black/[0.06] dark:border-white/10 flex items-start justify-between gap-3 shrink-0 bg-[#f8f8fa] dark:bg-[#161618]">
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <div className="w-8 h-8 rounded-xl bg-[#0071e3]/12 dark:bg-[#0a84ff]/20 text-[#0071e3] dark:text-[#4da6ff] flex items-center justify-center shrink-0">

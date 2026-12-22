@@ -31,7 +31,6 @@ import toast from 'react-hot-toast';
 import { formatStoreSummary } from '@/features/workspace/utils/storeFormat';
 import { dataService } from '@/services/dataService';
 import { noteService } from '@/services/noteService';
-import { excelService } from '@/services/excelService';
 import { probeAllKeysRealtime } from '@/services/apiKeyHealth';
 import {
   LinkItem,
@@ -452,8 +451,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           handleClose();
           const maskPasswords = !useUiStore.getState().exportExcelIncludePasswords;
           navigate('/settings?tab=backup');
-          excelService
-            .exportFullWorkspace({ maskPasswords })
+          import('@/services/excelService')
+            .then(({ excelService }) => excelService.exportFullWorkspace({ maskPasswords }))
             .then(() => {
               toast.success('Đã tải Excel 6 sheet và mở sẵn trang sao lưu .buyobackup.');
             })

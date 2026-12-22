@@ -1,4 +1,3 @@
-import XLSX from 'xlsx-js-style';
 import {
   STORES,
   idbGetAll,
@@ -602,6 +601,7 @@ class POService {
       }
     }
 
+    const { default: XLSX } = await import('xlsx-js-style');
     const wb = XLSX.utils.book_new();
     const wsSummary = buildAppleWorksheet({
       rows: summaryRows,

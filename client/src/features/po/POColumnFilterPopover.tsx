@@ -3,7 +3,6 @@ import { createPortal } from 'react-dom';
 import {
   SFCalendar,
   SFCheckmark,
-  SFChevronDown,
   SFChevronLeft,
   SFChevronRight,
   SFMagnifyingglass,
@@ -30,6 +29,7 @@ export interface POColumnFilterCounts {
   date: Record<Exclude<PODatePreset, 'custom'>, number>;
   amount: Record<POAmountTier, number>;
   status: Record<POComputedStatus, number>;
+  byDate: Record<string, number>;
 }
 
 export interface POColumnFilterPopoverProps {
@@ -165,6 +165,8 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
   const todayISO = getVietnamTodayISO();
   const initialDate = parseISO(dateFrom) ?? parseISO(dateTo) ?? parseISO(todayISO) ?? { year: 2026, month: 11, day: 22 };
   const [showCustomCalendar, setShowCustomCalendar] = useState(datePreset === 'custom');
+  const [pickingEnd, setPickingEnd] = useState<'from' | 'to'>('from');
+  const [hoverDateISO, setHoverDateISO] = useState<string | null>(null);
   const [viewYear, setViewYear] = useState(initialDate.year);
   const [viewMonth, setViewMonth] = useState(initialDate.month);
 
@@ -173,6 +175,8 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
       setRenderedKey(openPopover);
       if (openPopover === 'deliveryDate') {
         setShowCustomCalendar(datePreset === 'custom' || Boolean(dateFrom || dateTo));
+        setPickingEnd('from');
+        setHoverDateISO(null);
         const parsed = parseISO(dateFrom) ?? parseISO(dateTo) ?? parseISO(todayISO);
         if (parsed) {
           setViewYear(parsed.year);
@@ -203,19 +207,27 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
 
     const updatePosition = () => {
       const rect = el.getBoundingClientRect();
-      const margin = 10;
+      const margin = 12;
+      const measuredH = popoverRef.current?.offsetHeight || 0;
       const estimatedH =
-        activeKey === 'deliveryDate' ? (showCustomCalendar ? 480 : 300) : 300;
+        measuredH > 40
+          ? measuredH
+          : activeKey === 'deliveryDate'
+          ? showCustomCalendar
+            ? 356
+            : 278
+          : 290;
 
       const alignRight = activeKey === 'grandTotal' || activeKey === 'status';
       let left = alignRight ? rect.right - popoverWidth : rect.left;
       left = Math.max(margin, Math.min(left, window.innerWidth - popoverWidth - margin));
 
       const spaceBelow = window.innerHeight - rect.bottom - margin;
-      const openAbove = spaceBelow < Math.min(estimatedH, 300) && rect.top > estimatedH * 0.6;
-      const top = openAbove
-        ? Math.max(margin, rect.top - estimatedH - 6)
-        : Math.max(margin, rect.bottom + 6);
+      const fitsBelow = spaceBelow >= estimatedH;
+      const fitsAbove = rect.top - margin >= estimatedH;
+      const openAbove = !fitsBelow && fitsAbove;
+      let top = openAbove ? rect.top - estimatedH - 6 : rect.bottom + 6;
+      top = Math.max(margin, Math.min(top, window.innerHeight - estimatedH - margin));
 
       const anchorCenterX = rect.left + rect.width / 2;
       const originPx = Math.max(20, Math.min(popoverWidth - 20, Math.round(anchorCenterX - left)));
@@ -228,13 +240,21 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
     };
 
     updatePosition();
+    const rafId = requestAnimationFrame(updatePosition);
+    let ro: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined' && popoverRef.current) {
+      ro = new ResizeObserver(updatePosition);
+      ro.observe(popoverRef.current);
+    }
     window.addEventListener('resize', updatePosition);
     window.addEventListener('scroll', updatePosition, true);
     return () => {
+      cancelAnimationFrame(rafId);
+      ro?.disconnect();
       window.removeEventListener('resize', updatePosition);
       window.removeEventListener('scroll', updatePosition, true);
     };
-  }, [shouldRender, activeKey, anchorEl, popoverWidth, showCustomCalendar]);
+  }, [shouldRender, activeKey, anchorEl, popoverRef, popoverWidth, showCustomCalendar]);
 
   const calendarCells = useMemo(() => {
     const firstOfMonth = new Date(Date.UTC(viewYear, viewMonth, 1));
@@ -257,7 +277,8 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
         inMonth: true,
       });
     }
-    while (cells.length < 42) {
+    const targetCells = cells.length <= 35 ? 35 : 42;
+    while (cells.length < targetCells) {
       const nextIdx = cells.length - startOffset - daysInMonth + 1;
       const dt = new Date(Date.UTC(viewYear, viewMonth + 1, nextIdx));
       cells.push({
@@ -289,9 +310,10 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
 
   const handlePickCalendarDate = (iso: string) => {
     setDatePreset('custom');
-    if (!dateFrom || (dateFrom && dateTo)) {
+    if (pickingEnd === 'from' || !dateFrom) {
       setDateFrom(iso);
-      setDateTo('');
+      setDateTo(iso);
+      setPickingEnd('to');
       return;
     }
     if (iso < dateFrom) {
@@ -300,6 +322,8 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
     } else {
       setDateTo(iso);
     }
+    setPickingEnd('from');
+    setHoverDateISO(null);
   };
 
   if (!shouldRender || !activeKey || !coords || typeof document === 'undefined') {
@@ -380,7 +404,7 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
         transformOrigin: `${coords.originX} ${coords.originY}`,
       }}
       className={cn(
-        'rounded-[18px] bg-white dark:bg-[#1c1c1e] border border-black/[0.09] dark:border-white/[0.14] shadow-[0_20px_52px_rgba(0,0,0,0.16),0_2px_8px_rgba(0,0,0,0.06)] dark:shadow-[0_20px_52px_rgba(0,0,0,0.62)] p-2.5 select-none',
+        'max-h-[calc(100dvh-24px)] overflow-y-auto scrollbar-thin rounded-[18px] bg-white dark:bg-[#1c1c1e] border border-black/[0.09] dark:border-white/[0.14] shadow-[0_20px_52px_rgba(0,0,0,0.16),0_2px_8px_rgba(0,0,0,0.06)] dark:shadow-[0_20px_52px_rgba(0,0,0,0.62)] p-2.5 select-none',
         isExiting ? 'apple-popover-exit pointer-events-none' : 'apple-popover-enter pointer-events-auto'
       )}
     >
@@ -542,204 +566,271 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
       )}
 
       {activeKey === 'deliveryDate' && (
-        <div className="space-y-0.5">
-          {DATE_OPTIONS.map((opt) => {
-            const c = counts.date[opt.id] ?? 0;
-            const active = datePreset === opt.id;
-            return (
+        showCustomCalendar ? (
+          <div className="space-y-2 animate-fade-in-up">
+            {/* Compact Drill-In Back Bar + 1-Click Presets */}
+            <div className="flex items-center justify-between gap-1.5">
               <button
-                key={opt.id}
                 type="button"
-                onClick={() => {
-                  setDatePreset(opt.id);
-                  setDateFrom('');
-                  setDateTo('');
-                  setShowCustomCalendar(false);
-                  onClose();
-                }}
-                className={optionBtn(active, opt.id !== 'all' && c === 0)}
+                onClick={() => setShowCustomCalendar(false)}
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-full text-[11.5px] font-semibold text-[#0071e3] dark:text-[#64b5ff] hover:bg-[#0071e3]/10 dark:hover:bg-[#0a84ff]/15 transition-[background-color,transform] duration-micro ease-spring active:scale-95 cursor-pointer"
               >
-                <span>{opt.label}</span>
-                <span className="inline-flex items-center gap-1.5 shrink-0">
-                  {renderCountBadge(c, active)}
-                  {active && <SFCheckmark size={11} />}
-                </span>
+                <SFChevronLeft size={9.5} />
+                <span>Quay lại</span>
               </button>
-            );
-          })}
-
-          {/* Apple HIG Custom Date Range Trigger & Inline Calendar */}
-          <div className="pt-1.5 mt-1 border-t border-black/[0.06] dark:border-white/[0.08]">
-            <button
-              type="button"
-              onClick={() => setShowCustomCalendar((prev) => !prev)}
-              className={cn(
-                'w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-[10px] text-[12.5px] font-semibold transition-[background-color,color,transform] duration-micro ease-spring active:scale-[0.98] cursor-pointer',
-                showCustomCalendar || datePreset === 'custom'
-                  ? 'bg-[#0071e3]/10 dark:bg-[#0a84ff]/18 text-[#0066cc] dark:text-[#64b5ff]'
-                  : 'text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.045] dark:hover:bg-white/[0.07]'
-              )}
-            >
-              <span className="inline-flex items-center gap-2">
-                <SFCalendar size={12.5} />
-                <span>Chọn khoảng ngày tuỳ chỉnh</span>
-              </span>
-              <SFChevronDown
-                size={10}
-                className={cn(
-                  'transition-transform duration-micro ease-spring',
-                  showCustomCalendar ? 'rotate-180' : ''
-                )}
-              />
-            </button>
-
-            {showCustomCalendar && (
-              <div className="mt-2 p-2.5 rounded-[14px] bg-[#f5f5f7] dark:bg-[#2c2c2e]/80 border border-black/[0.06] dark:border-white/[0.08] space-y-2 animate-fade-in-up">
-                <div className="grid grid-cols-2 gap-1.5">
-                  <div
-                    className={cn(
-                      'px-2.5 py-1.5 rounded-[10px] bg-white dark:bg-[#1c1c1e] border text-left transition-colors duration-micro',
-                      !dateFrom || (dateFrom && dateTo)
-                        ? 'border-[#0071e3]/50'
-                        : 'border-black/[0.08] dark:border-white/[0.1]'
-                    )}
-                  >
-                    <div className="text-[10px] font-semibold text-[#6e6e73] dark:text-[#98989d]">
-                      Từ ngày
-                    </div>
-                    <div className="text-[12px] font-bold tabular-nums text-[#1d1d1f] dark:text-[#f5f5f7]">
-                      {dateFrom ? formatISODateVi(dateFrom) : 'Chọn ngày'}
-                    </div>
-                  </div>
-                  <div
-                    className={cn(
-                      'px-2.5 py-1.5 rounded-[10px] bg-white dark:bg-[#1c1c1e] border text-left transition-colors duration-micro',
-                      dateFrom && !dateTo
-                        ? 'border-[#0071e3]/70 ring-2 ring-[#0071e3]/15'
-                        : 'border-black/[0.08] dark:border-white/[0.1]'
-                    )}
-                  >
-                    <div className="text-[10px] font-semibold text-[#6e6e73] dark:text-[#98989d]">
-                      Đến ngày
-                    </div>
-                    <div className="text-[12px] font-bold tabular-nums text-[#1d1d1f] dark:text-[#f5f5f7]">
-                      {dateTo ? formatISODateVi(dateTo) : 'Chọn ngày'}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between px-0.5">
-                  <span className="text-[12.5px] font-bold tracking-[-0.012em] text-[#1d1d1f] dark:text-[#f5f5f7]">
-                    Tháng {viewMonth + 1}, {viewYear}
-                  </span>
-                  <div className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={goPrevMonth}
-                      aria-label="Tháng trước"
-                      className="w-6.5 h-6.5 rounded-full flex items-center justify-center bg-white dark:bg-[#1c1c1e] border border-black/[0.07] dark:border-white/[0.1] text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.04] dark:hover:bg-white/[0.08] transition-[background-color,transform] duration-micro ease-spring active:scale-90 cursor-pointer"
-                    >
-                      <SFChevronLeft size={10} />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={goNextMonth}
-                      aria-label="Tháng sau"
-                      className="w-6.5 h-6.5 rounded-full flex items-center justify-center bg-white dark:bg-[#1c1c1e] border border-black/[0.07] dark:border-white/[0.1] text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.04] dark:hover:bg-white/[0.08] transition-[background-color,transform] duration-micro ease-spring active:scale-90 cursor-pointer"
-                    >
-                      <SFChevronRight size={10} />
-                    </button>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-7">
-                  {WEEKDAYS_VI.map((wd) => (
-                    <div
-                      key={wd}
-                      className="h-6 flex items-center justify-center text-[10.5px] font-bold text-[#6e6e73] dark:text-[#98989d]"
-                    >
-                      {wd}
-                    </div>
-                  ))}
-                </div>
-
-                <div className="grid grid-cols-7 gap-y-0.5">
-                  {calendarCells.map((cell) => {
-                    const isStart = Boolean(dateFrom && cell.iso === dateFrom);
-                    const isEnd = Boolean(dateTo && cell.iso === dateTo);
-                    const isEndpoint = isStart || isEnd;
-                    const isInRange = Boolean(
-                      dateFrom && dateTo && cell.iso > dateFrom && cell.iso < dateTo
-                    );
-                    const isToday = cell.iso === todayISO;
-                    return (
-                      <button
-                        key={cell.iso}
-                        type="button"
-                        onClick={() => handlePickCalendarDate(cell.iso)}
-                        className={cn(
-                          'relative h-7.5 w-full flex items-center justify-center text-[12px] tabular-nums transition-[background-color,color,transform] duration-micro ease-spring active:scale-90 cursor-pointer',
-                          isEndpoint
-                            ? 'rounded-full bg-[#0071e3] dark:bg-[#0a84ff] text-white font-bold shadow-[0_2px_8px_rgba(0,113,227,0.32)]'
-                            : isInRange
-                            ? 'bg-[#0071e3]/14 dark:bg-[#0a84ff]/24 text-[#0066cc] dark:text-[#64b5ff] font-semibold'
-                            : cell.inMonth
-                            ? 'rounded-full text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.07] dark:hover:bg-white/[0.1] font-medium'
-                            : 'rounded-full text-[#86868b]/55 dark:text-[#636366] hover:bg-black/[0.04] dark:hover:bg-white/[0.06] font-normal'
-                        )}
-                      >
-                        <span>{cell.day}</span>
-                        {isToday && !isEndpoint && (
-                          <span className="absolute bottom-1 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full bg-[#0071e3] dark:bg-[#64b5ff]" />
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                <div className="flex items-center justify-between gap-1.5 pt-1.5 border-t border-black/[0.06] dark:border-white/[0.08]">
-                  <div className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setDateFrom(todayISO);
-                        setDateTo(todayISO);
-                        setDatePreset('custom');
-                      }}
-                      className="px-2 py-1 rounded-full bg-white dark:bg-[#1c1c1e] border border-black/[0.07] dark:border-white/[0.1] text-[11px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] hover:border-[#0071e3]/45 transition-[border-color,transform] duration-micro ease-spring active:scale-95 cursor-pointer"
-                    >
-                      Hôm nay
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setDateFrom(todayISO);
-                        setDateTo(addDaysToISO(todayISO, 6));
-                        setDatePreset('custom');
-                      }}
-                      className="px-2 py-1 rounded-full bg-white dark:bg-[#1c1c1e] border border-black/[0.07] dark:border-white/[0.1] text-[11px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] hover:border-[#0071e3]/45 transition-[border-color,transform] duration-micro ease-spring active:scale-95 cursor-pointer"
-                    >
-                      7 ngày
-                    </button>
-                  </div>
-                  {(dateFrom || dateTo) && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setDateFrom('');
-                        setDateTo('');
-                        setDatePreset('all');
-                      }}
-                      className="px-2 py-1 rounded-full text-[11px] font-semibold text-[#ff3b30] dark:text-[#ff453a] hover:bg-rose-500/10 transition-colors duration-micro cursor-pointer"
-                    >
-                      Xoá
-                    </button>
-                  )}
-                </div>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDateFrom(todayISO);
+                    setDateTo(todayISO);
+                    setDatePreset('custom');
+                    setPickingEnd('from');
+                  }}
+                  className="px-2 py-0.5 rounded-full bg-[#f5f5f7] dark:bg-[#2c2c2e] text-[11px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.08] dark:hover:bg-white/[0.14] transition-[background-color,transform] duration-micro ease-spring active:scale-95 cursor-pointer"
+                >
+                  Hôm nay
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDateFrom(todayISO);
+                    setDateTo(addDaysToISO(todayISO, 6));
+                    setDatePreset('custom');
+                    setPickingEnd('from');
+                  }}
+                  className="px-2 py-0.5 rounded-full bg-[#f5f5f7] dark:bg-[#2c2c2e] text-[11px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.08] dark:hover:bg-white/[0.14] transition-[background-color,transform] duration-micro ease-spring active:scale-95 cursor-pointer"
+                >
+                  7 ngày
+                </button>
               </div>
-            )}
+            </div>
+
+            {/* Interactive From / To Target Selector Pills */}
+            <div className="grid grid-cols-2 gap-1.5">
+              <button
+                type="button"
+                onClick={() => setPickingEnd('from')}
+                className={cn(
+                  'px-2.5 py-1.5 rounded-[10px] bg-[#f5f5f7] dark:bg-[#2c2c2e] border text-left transition-[border-color,box-shadow,background-color] duration-micro cursor-pointer',
+                  pickingEnd === 'from'
+                    ? 'bg-white dark:bg-[#1c1c1e] border-[#0071e3] ring-2 ring-[#0071e3]/15'
+                    : 'border-transparent hover:border-black/[0.1] dark:hover:border-white/[0.12]'
+                )}
+              >
+                <div className="text-[10px] font-semibold text-[#6e6e73] dark:text-[#98989d]">
+                  Từ ngày
+                </div>
+                <div className="text-[12px] font-bold tabular-nums text-[#1d1d1f] dark:text-[#f5f5f7]">
+                  {dateFrom ? formatISODateVi(dateFrom) : 'Chọn ngày'}
+                </div>
+              </button>
+              <button
+                type="button"
+                onClick={() => setPickingEnd('to')}
+                className={cn(
+                  'px-2.5 py-1.5 rounded-[10px] bg-[#f5f5f7] dark:bg-[#2c2c2e] border text-left transition-[border-color,box-shadow,background-color] duration-micro cursor-pointer',
+                  pickingEnd === 'to'
+                    ? 'bg-white dark:bg-[#1c1c1e] border-[#0071e3] ring-2 ring-[#0071e3]/15'
+                    : 'border-transparent hover:border-black/[0.1] dark:hover:border-white/[0.12]'
+                )}
+              >
+                <div className="text-[10px] font-semibold text-[#6e6e73] dark:text-[#98989d]">
+                  Đến ngày
+                </div>
+                <div className="text-[12px] font-bold tabular-nums text-[#1d1d1f] dark:text-[#f5f5f7]">
+                  {dateTo ? formatISODateVi(dateTo) : 'Chọn ngày'}
+                </div>
+              </button>
+            </div>
+
+            {/* Month Navigation */}
+            <div className="flex items-center justify-between px-0.5">
+              <span className="text-[12.5px] font-bold tracking-[-0.012em] text-[#1d1d1f] dark:text-[#f5f5f7]">
+                Tháng {viewMonth + 1}, {viewYear}
+              </span>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={goPrevMonth}
+                  aria-label="Tháng trước"
+                  className="w-6.5 h-6.5 rounded-full flex items-center justify-center bg-[#f5f5f7] dark:bg-[#2c2c2e] text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.08] dark:hover:bg-white/[0.14] transition-[background-color,transform] duration-micro ease-spring active:scale-90 cursor-pointer"
+                >
+                  <SFChevronLeft size={10} />
+                </button>
+                <button
+                  type="button"
+                  onClick={goNextMonth}
+                  aria-label="Tháng sau"
+                  className="w-6.5 h-6.5 rounded-full flex items-center justify-center bg-[#f5f5f7] dark:bg-[#2c2c2e] text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.08] dark:hover:bg-white/[0.14] transition-[background-color,transform] duration-micro ease-spring active:scale-90 cursor-pointer"
+                >
+                  <SFChevronRight size={10} />
+                </button>
+              </div>
+            </div>
+
+            {/* Weekday Header */}
+            <div className="grid grid-cols-7">
+              {WEEKDAYS_VI.map((wd) => (
+                <div
+                  key={wd}
+                  className="h-5 flex items-center justify-center text-[10px] font-bold text-[#6e6e73] dark:text-[#98989d]"
+                >
+                  {wd}
+                </div>
+              ))}
+            </div>
+
+            {/* Compact Calendar Grid with Live Hover Range Preview & PO-Day Dots */}
+            <div
+              className="grid grid-cols-7 gap-y-0.5"
+              onMouseLeave={() => setHoverDateISO(null)}
+            >
+              {calendarCells.map((cell) => {
+                const previewFrom =
+                  pickingEnd === 'to' && dateFrom && hoverDateISO
+                    ? hoverDateISO < dateFrom
+                      ? hoverDateISO
+                      : dateFrom
+                    : dateFrom;
+                const previewTo =
+                  pickingEnd === 'to' && dateFrom && hoverDateISO
+                    ? hoverDateISO < dateFrom
+                      ? dateFrom
+                      : hoverDateISO
+                    : dateTo;
+                const isStart = Boolean(previewFrom && cell.iso === previewFrom);
+                const isEnd = Boolean(previewTo && cell.iso === previewTo);
+                const isEndpoint = isStart || isEnd;
+                const isInRange = Boolean(
+                  previewFrom && previewTo && cell.iso > previewFrom && cell.iso < previewTo
+                );
+                const isToday = cell.iso === todayISO;
+                const dayOrderCount = counts.byDate[cell.iso] || 0;
+                return (
+                  <button
+                    key={cell.iso}
+                    type="button"
+                    title={
+                      dayOrderCount > 0
+                        ? `${formatISODateVi(cell.iso)}: ${dayOrderCount} đơn PO`
+                        : formatISODateVi(cell.iso)
+                    }
+                    onMouseEnter={() => {
+                      if (pickingEnd === 'to' && dateFrom) setHoverDateISO(cell.iso);
+                    }}
+                    onClick={() => handlePickCalendarDate(cell.iso)}
+                    className={cn(
+                      'relative h-7 w-full flex items-center justify-center text-[12px] tabular-nums transition-[background-color,color,transform] duration-micro ease-spring active:scale-90 cursor-pointer',
+                      isEndpoint
+                        ? 'rounded-full bg-[#0071e3] dark:bg-[#0a84ff] text-white font-bold shadow-[0_2px_6px_rgba(0,113,227,0.3)]'
+                        : isInRange
+                        ? 'bg-[#0071e3]/12 dark:bg-[#0a84ff]/22 text-[#0066cc] dark:text-[#64b5ff] font-semibold'
+                        : cell.inMonth
+                        ? 'rounded-full text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.06] dark:hover:bg-white/[0.1] font-medium'
+                        : 'rounded-full text-[#86868b]/50 dark:text-[#636366] hover:bg-black/[0.04] dark:hover:bg-white/[0.06] font-normal'
+                    )}
+                  >
+                    <span>{cell.day}</span>
+                    {!isEndpoint && (dayOrderCount > 0 || isToday) && (
+                      <span
+                        className={cn(
+                          'absolute bottom-0.5 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full',
+                          isToday
+                            ? 'bg-amber-500'
+                            : 'bg-[#0071e3]/75 dark:bg-[#64b5ff]/85'
+                        )}
+                      />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Action Bar: Instant Done + Clear */}
+            <div className="flex items-center justify-between gap-1.5 pt-1.5 border-t border-black/[0.06] dark:border-white/[0.08]">
+              <span className="text-[10.5px] text-[#6e6e73] dark:text-[#98989d] truncate">
+                {pickingEnd === 'to' && dateFrom
+                  ? 'Chọn ngày kết thúc'
+                  : 'Chấm xanh: ngày có đơn PO'}
+              </span>
+              <div className="flex items-center gap-1 shrink-0">
+                {(dateFrom || dateTo) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDateFrom('');
+                      setDateTo('');
+                      setDatePreset('all');
+                      setPickingEnd('from');
+                    }}
+                    className="px-2 py-1 rounded-full text-[11px] font-semibold text-[#ff3b30] dark:text-[#ff453a] hover:bg-rose-500/10 transition-colors duration-micro cursor-pointer"
+                  >
+                    Xoá
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="px-2.5 py-1 rounded-full bg-[#0071e3] hover:bg-[#0077ed] text-white text-[11px] font-semibold transition-[background-color,transform] duration-micro ease-spring active:scale-95 cursor-pointer"
+                >
+                  Xong
+                </button>
+              </div>
+            </div>
           </div>
-        </div>
+        ) : (
+          <div className="space-y-0.5">
+            {DATE_OPTIONS.map((opt) => {
+              const c = counts.date[opt.id] ?? 0;
+              const active = datePreset === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => {
+                    setDatePreset(opt.id);
+                    setDateFrom('');
+                    setDateTo('');
+                    setShowCustomCalendar(false);
+                    onClose();
+                  }}
+                  className={optionBtn(active, opt.id !== 'all' && c === 0)}
+                >
+                  <span>{opt.label}</span>
+                  <span className="inline-flex items-center gap-1.5 shrink-0">
+                    {renderCountBadge(c, active)}
+                    {active && <SFCheckmark size={11} />}
+                  </span>
+                </button>
+              );
+            })}
+
+            {/* Drill-In Custom Date Range Trigger */}
+            <div className="pt-1.5 mt-1 border-t border-black/[0.06] dark:border-white/[0.08]">
+              <button
+                type="button"
+                onClick={() => setShowCustomCalendar(true)}
+                className={cn(
+                  'w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-[10px] text-[12.5px] font-semibold transition-[background-color,color,transform] duration-micro ease-spring active:scale-[0.98] cursor-pointer',
+                  datePreset === 'custom'
+                    ? 'bg-[#0071e3]/10 dark:bg-[#0a84ff]/18 text-[#0066cc] dark:text-[#64b5ff]'
+                    : 'text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.045] dark:hover:bg-white/[0.07]'
+                )}
+              >
+                <span className="inline-flex items-center gap-2 truncate">
+                  <SFCalendar size={12.5} className="shrink-0" />
+                  <span className="truncate">
+                    {datePreset === 'custom' && (dateFrom || dateTo)
+                      ? `${dateFrom ? formatISODateVi(dateFrom) : '...'} - ${dateTo ? formatISODateVi(dateTo) : '...'}`
+                      : 'Chọn khoảng ngày tuỳ chỉnh'}
+                  </span>
+                </span>
+                <SFChevronRight size={10} className="shrink-0 opacity-70" />
+              </button>
+            </div>
+          </div>
+        )
       )}
 
       {activeKey === 'grandTotal' && (

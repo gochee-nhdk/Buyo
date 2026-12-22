@@ -627,6 +627,10 @@ export function parsePOTextItems(
 }
 
 let pdfjsLoadedPromise: Promise<typeof import('pdfjs-dist')> | null = null;
+let sharedPdfWorker: InstanceType<typeof import('pdfjs-dist').PDFWorker> | null = null;
+let activePdfTasks = 0;
+let workerIdleTimer: ReturnType<typeof setTimeout> | null = null;
+const PDF_WORKER_IDLE_MS = 30_000;
 
 async function getPdfJs(): Promise<typeof import('pdfjs-dist')> {
   if (!pdfjsLoadedPromise) {
@@ -642,21 +646,51 @@ async function getPdfJs(): Promise<typeof import('pdfjs-dist')> {
   return pdfjsLoadedPromise;
 }
 
+function schedulePdfWorkerCleanup(): void {
+  if (workerIdleTimer) {
+    clearTimeout(workerIdleTimer);
+    workerIdleTimer = null;
+  }
+  if (activePdfTasks > 0 || !sharedPdfWorker) return;
+  workerIdleTimer = setTimeout(() => {
+    workerIdleTimer = null;
+    if (activePdfTasks === 0 && sharedPdfWorker) {
+      try {
+        sharedPdfWorker.destroy();
+      } catch {
+        // Ignore worker teardown error
+      }
+      sharedPdfWorker = null;
+    }
+  }, PDF_WORKER_IDLE_MS);
+}
+
 export async function extractPdfCoordinateTokens(
   buffer: ArrayBuffer
 ): Promise<{ tokens: POParseTextToken[]; pageCount: number }> {
   const pdfjs = await getPdfJs();
+  if (workerIdleTimer) {
+    clearTimeout(workerIdleTimer);
+    workerIdleTimer = null;
+  }
+  activePdfTasks++;
+
   // Clone bytes so pdfjs transferring the buffer to its Web Worker never detaches caller's copy
   const copy = new Uint8Array(buffer.byteLength);
   copy.set(new Uint8Array(buffer));
 
+  if (typeof window !== 'undefined' && !sharedPdfWorker && typeof pdfjs.PDFWorker === 'function') {
+    sharedPdfWorker = new pdfjs.PDFWorker();
+  }
+
   const loadingTask = pdfjs.getDocument({
     data: copy,
     useSystemFonts: true,
+    ...(sharedPdfWorker ? { worker: sharedPdfWorker } : {}),
   });
 
-  const doc = await loadingTask.promise;
   try {
+    const doc = await loadingTask.promise;
     const pageIndices = Array.from({ length: doc.numPages }, (_, i) => i + 1);
     const pageTokenLists = await Promise.all(
       pageIndices.map(async (pageNum) => {
@@ -684,6 +718,8 @@ export async function extractPdfCoordinateTokens(
     return { tokens, pageCount: doc.numPages };
   } finally {
     await loadingTask.destroy().catch(() => {});
+    activePdfTasks = Math.max(0, activePdfTasks - 1);
+    schedulePdfWorkerCleanup();
   }
 }
 

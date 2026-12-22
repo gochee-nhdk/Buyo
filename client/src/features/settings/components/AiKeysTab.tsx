@@ -87,8 +87,10 @@ export const AiKeysTab: React.FC = React.memo(() => {
       probeAllKeysRealtime({ onlyActive: true, onlyStale: true }).catch(() => {});
     }
 
-    // Tick relative timestamps every 15s
-    const clockTimer = window.setInterval(() => setNowTick(Date.now()), 15_000);
+    // Tick relative timestamps every 15s only while tab is visible (saves idle CPU wakeups)
+    const clockTimer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') setNowTick(Date.now());
+    }, 15_000);
 
     // Gentle periodic re-check every 5 minutes for stale/cooling-down keys only (avoids burning RPM quota)
     const rescanTimer = window.setInterval(() => {

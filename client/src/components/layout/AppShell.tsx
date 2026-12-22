@@ -110,25 +110,22 @@ export const AppShell: React.FC = () => {
     }
   }, [isNoteOpen, hasOpenedQuickNote]);
 
-  // Prefetch frequently clicked lazy chunks during browser idle time so first click has 0ms network wait
+  // Warm only the tiny keyboard-triggered CommandPalette (30 kB) on idle;
+  // heavy chunks (QuickNoteWindow 358 kB, Settings 137 kB, PO 99 kB) load on hover/focus intent to save RAM.
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const conn = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
     if (conn?.saveData || conn?.effectiveType === '2g' || conn?.effectiveType === 'slow-2g') return;
 
-    const warmChunks = () => {
-      void loadQuickNoteWindow().catch(() => {});
+    const warmKeyboardChunk = () => {
       void loadCommandPalette().catch(() => {});
-      void prefetchPurchaseOrdersPage().catch(() => {});
-      void prefetchSettingsPage().catch(() => {});
-      void loadExcelImportModal().catch(() => {});
     };
 
     if ('requestIdleCallback' in window) {
-      const idleId = window.requestIdleCallback(warmChunks, { timeout: 2500 });
+      const idleId = window.requestIdleCallback(warmKeyboardChunk, { timeout: 3000 });
       return () => window.cancelIdleCallback(idleId);
     }
-    const timerId = setTimeout(warmChunks, 1200);
+    const timerId = setTimeout(warmKeyboardChunk, 1500);
     return () => clearTimeout(timerId);
   }, []);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState<boolean>(() => {
@@ -602,10 +599,10 @@ export const AppShell: React.FC = () => {
 
       {/* ─────────────────── Main Content Canvas ─────────────────── */}
       <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden relative z-10 bg-[#f8f9fc] dark:bg-[#121216]">
-        {/* Topbar: Hardware-Accelerated Solid-Surface Bar with Safe-Area & WCO Awareness */}
+        {/* Topbar: Hardware-Accelerated Solid-Surface Bar */}
         <header
           className={cn(
-            "wco-header-bar min-h-[calc(3.75rem+env(safe-area-inset-top,0px))] pt-[env(safe-area-inset-top,0px)] pl-[max(0.75rem,env(safe-area-inset-left,0px))] pr-[max(0.75rem,env(safe-area-inset-right,0px))] sm:pl-[max(1.5rem,env(safe-area-inset-left,0px))] sm:pr-[max(1.5rem,env(safe-area-inset-right,0px))] shrink-0 border-b flex items-center justify-between z-20 transition-[background-color,border-color] duration-hover ease-out",
+            "min-h-[calc(3.75rem+env(safe-area-inset-top,0px))] pt-[env(safe-area-inset-top,0px)] pl-[max(0.75rem,env(safe-area-inset-left,0px))] pr-[max(0.75rem,env(safe-area-inset-right,0px))] sm:pl-[max(1.5rem,env(safe-area-inset-left,0px))] sm:pr-[max(1.5rem,env(safe-area-inset-right,0px))] shrink-0 border-b flex items-center justify-between z-20 transition-[background-color,border-color] duration-hover ease-out",
             isScrolled
               ? "bg-white dark:bg-[#1c1c1e] border-black/[0.08] dark:border-white/10 shadow-[0_4px_16px_-2px_rgba(0,0,0,0.06),inset_0_-0.5px_0_rgba(255,255,255,0.1)] dark:shadow-[0_4px_16px_-2px_rgba(0,0,0,0.35),inset_0_-0.5px_0_rgba(255,255,255,0.05)]"
               : "bg-white dark:bg-[#1c1c1e] border-black/[0.04] dark:border-white/[0.06]"
@@ -645,6 +642,8 @@ export const AppShell: React.FC = () => {
             {/* Global Search Capsule (Spotlight pill - Icon on mobile, capsule on desktop) */}
             <button
               onClick={() => setCommandPaletteOpen(true)}
+              onPointerEnter={() => void loadCommandPalette().catch(() => {})}
+              onFocus={() => void loadCommandPalette().catch(() => {})}
               className="liquid-lens-pill group relative flex items-center justify-center sm:justify-start gap-2.5 w-10 h-10 sm:w-44 md:w-52 lg:w-64 sm:h-9 sm:pl-3 sm:pr-2.5 text-[#76767b] hover:text-[#1d1d1f] dark:hover:text-white text-[13px] transform-gpu transition-[transform,background-color,color] duration-140 ease-spring active:duration-75 hover:scale-[1.015] active:scale-[0.96] cursor-pointer"
               aria-label={isMac ? 'Tìm kiếm nhanh (⌘K)' : 'Tìm kiếm nhanh (Ctrl+K)'}
               title={isMac ? 'Tìm kiếm nhanh (⌘K)' : 'Tìm kiếm nhanh (Ctrl+K)'}
@@ -666,6 +665,7 @@ export const AppShell: React.FC = () => {
                 variant="liquiGlass"
                 size="sm"
                 onClick={() => setImportModalOpen(true)}
+                onPointerEnter={() => void loadExcelImportModal().catch(() => {})}
                 className="hidden sm:inline-flex"
                 icon={<SFArrowDownDocument size={14} className="text-emerald-600 dark:text-emerald-400" />}
                 title="Nhập file Excel vào hệ thống"
@@ -689,6 +689,8 @@ export const AppShell: React.FC = () => {
             {/* Quick Note Button - Hiển thị đồng nhất trên cả Desktop và Mobile */}
             <button
               onClick={() => toggleNote()}
+              onPointerEnter={() => void loadQuickNoteWindow().catch(() => {})}
+              onFocus={() => void loadQuickNoteWindow().catch(() => {})}
               className="liquid-lens-circle w-10 h-10 group relative"
               title={isMac ? 'Notes (⌥N hoặc ⌘J)' : 'Notes (Alt + N hoặc Ctrl + J)'}
               aria-label="Mở hoặc đóng Notes"

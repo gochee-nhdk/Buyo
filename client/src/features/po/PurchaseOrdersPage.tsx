@@ -382,12 +382,16 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
         received: 0,
         cancelled: 0,
       },
+      byDate: {},
     };
 
     for (let i = 0; i < preparedRows.length; i++) {
       const { po, status: st } = preparedRows[i];
       if (po.needsReview || po.confidence < 0.85) counts.needsReview++;
 
+      if (po.deliveryDate) {
+        counts.byDate[po.deliveryDate] = (counts.byDate[po.deliveryDate] || 0) + 1;
+      }
       if (po.deliveryDate === todayISO) counts.date.today++;
       if (po.deliveryDate && po.deliveryDate >= todayISO && po.deliveryDate <= next7ISO) {
         counts.date.next_7_days++;
