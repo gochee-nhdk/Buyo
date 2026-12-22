@@ -20,6 +20,7 @@ import {
   decideWaitingWorkerAction,
   fetchLatestBuildId,
   isNewerBuildAvailable,
+  purgeAppShellCaches,
   queryWorkerBuildId,
   readAppBuildId,
 } from '@/lib/swUpdate';
@@ -159,41 +160,56 @@ function UpdateAvailableToast({
   return (
     <div
       onClick={(e) => e.stopPropagation()}
-      className="flex items-center justify-between gap-3.5 w-full"
+      className={`flex items-center justify-center transition-[padding] duration-260 ease-spring ${
+        isUpdating ? 'px-2 py-0.5' : ''
+      }`}
     >
-      <div className="flex items-center gap-3 flex-1 min-w-0">
+      <div className="flex items-center gap-3 min-w-0">
         <div className="w-9 h-9 rounded-full bg-[#0071e3]/12 dark:bg-[#0a84ff]/20 text-[#0071e3] dark:text-[#4da6ff] flex items-center justify-center shrink-0">
-          <SFArrowClockwise
-            size={16}
-            className={isUpdating ? 'apple-continuous-spin' : undefined}
-          />
+          <span
+            aria-hidden="true"
+            className={isUpdating ? 'inline-flex items-center justify-center apple-continuous-spin' : 'inline-flex items-center justify-center'}
+          >
+            <SFArrowClockwise size={16} />
+          </span>
         </div>
-        <div className="flex-1 min-w-0">
-          <div className="text-[14px] font-semibold tracking-[-0.015em] text-[#1d1d1f] dark:text-[#f5f5f7] leading-snug">
-            Bản cập nhật mới
+        <div className="min-w-0 text-left">
+          <div className="text-[13.5px] font-semibold tracking-[-0.015em] text-[#1d1d1f] dark:text-[#f5f5f7] leading-snug whitespace-nowrap">
+            {isUpdating ? 'Đang cập nhật Buyo...' : 'Bản cập nhật mới'}
           </div>
-          <div className="text-[12.5px] font-normal text-[#6e6e73] dark:text-[#a1a1a6] leading-snug mt-0.5">
-            {isUpdating ? 'Đang làm mới Buyo...' : 'Phiên bản mới nhất đã sẵn sàng'}
+          <div className="text-[12px] font-normal text-[#6e6e73] dark:text-[#a1a1a6] leading-snug mt-0.5 whitespace-nowrap">
+            {isUpdating ? 'Đang tải phiên bản mới nhất' : 'Phiên bản mới nhất đã sẵn sàng'}
           </div>
         </div>
       </div>
 
-      <div className="flex items-center gap-1.5 shrink-0">
-        <button
-          type="button"
-          disabled={isUpdating}
-          onClick={() => {
-            if (isUpdating) return;
-            setIsUpdating(true);
-            onReload();
-          }}
-          className="h-8 px-3.5 rounded-full text-[12.5px] font-semibold whitespace-nowrap text-white bg-[#0071e3] hover:bg-[#0077ed] active:scale-[0.96] disabled:opacity-80 disabled:cursor-wait transition-[background-color,transform,opacity] duration-micro ease-spring cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-macos-blue/50"
-        >
-          {isUpdating ? 'Đang tải...' : 'Cập nhật'}
-        </button>
-        {!isUpdating && (
+      {/* Smooth horizontal grid-collapse so pill re-centers around the center axis on update */}
+      <div
+        aria-hidden={isUpdating}
+        className={`grid transition-[grid-template-columns,opacity,transform,margin] duration-260 ease-spring ${
+          isUpdating
+            ? 'grid-cols-[0fr] opacity-0 scale-90 ml-0 pointer-events-none'
+            : 'grid-cols-[1fr] opacity-100 scale-100 ml-3.5'
+        }`}
+      >
+        <div className="overflow-hidden flex items-center gap-1.5">
           <button
             type="button"
+            disabled={isUpdating}
+            tabIndex={isUpdating ? -1 : 0}
+            onClick={() => {
+              if (isUpdating) return;
+              setIsUpdating(true);
+              onReload();
+            }}
+            className="h-8 px-3.5 rounded-full text-[12.5px] font-semibold whitespace-nowrap text-white bg-[#0071e3] hover:bg-[#0077ed] active:scale-[0.96] transition-[background-color,transform] duration-micro ease-spring cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-macos-blue/50"
+          >
+            Cập nhật
+          </button>
+          <button
+            type="button"
+            disabled={isUpdating}
+            tabIndex={isUpdating ? -1 : 0}
             onClick={() => toast.dismiss(toastId)}
             aria-label="Để sau"
             title="Để sau"
@@ -201,7 +217,7 @@ function UpdateAvailableToast({
           >
             <SFXmark size={12} />
           </button>
-        )}
+        </div>
       </div>
     </div>
   );
@@ -238,6 +254,59 @@ function ServiceWorkerUpdater() {
       });
     };
 
+    const applyCleanUpdate = async (waitingWorker?: ServiceWorker | null) => {
+      if (userConfirmedReload) return;
+      userConfirmedReload = true;
+      const startedAt = Date.now();
+      const MIN_SMOOTH_MS = 380;
+
+      const finishReload = () => {
+        const elapsed = Date.now() - startedAt;
+        const remaining = Math.max(0, MIN_SMOOTH_MS - elapsed);
+        if (remaining > 0) {
+          reloadFallbackTimer = window.setTimeout(triggerReload, remaining);
+        } else {
+          triggerReload();
+        }
+      };
+
+      // Clear all CacheStorage shell caches in parallel so reload fetches 100% fresh build assets
+      const cachePurgePromise = purgeAppShellCaches();
+
+      const targetWaiting = waitingWorker ?? activeReg?.waiting ?? null;
+      if (targetWaiting && targetWaiting.state !== 'redundant') {
+        try {
+          targetWaiting.postMessage({ type: 'SKIP_WAITING' });
+        } catch {
+          // Fallback below will still purge caches and reload
+        }
+        // Safety fallback if controllerchange never fires; spinner continues rotating until reload
+        reloadFallbackTimer = window.setTimeout(() => {
+          void cachePurgePromise.finally(triggerReload);
+        }, 1200);
+        return;
+      }
+
+      // Detected early via /version.json before waiting SW finished installing:
+      // pull latest SW registration + clear CacheStorage, then reload cleanly.
+      if (activeReg) {
+        await Promise.allSettled([
+          cachePurgePromise,
+          activeReg.update().catch(() => undefined),
+        ]);
+        if (activeReg.waiting && activeReg.waiting.state !== 'redundant') {
+          try {
+            activeReg.waiting.postMessage({ type: 'SKIP_WAITING' });
+          } catch {}
+          reloadFallbackTimer = window.setTimeout(triggerReload, 900);
+          return;
+        }
+      } else {
+        await cachePurgePromise;
+      }
+      finishReload();
+    };
+
     const showUpdateToast = (onReload: () => void) => {
       if (isDisposed || userConfirmedReload) return;
       toast(
@@ -248,10 +317,7 @@ function ServiceWorkerUpdater() {
 
     const promptUpdate = (waitingWorker: ServiceWorker) => {
       showUpdateToast(() => {
-        userConfirmedReload = true;
-        waitingWorker.postMessage({ type: 'SKIP_WAITING' });
-        // Fast safety fallback if controllerchange never fires for an edge-case worker state
-        reloadFallbackTimer = window.setTimeout(triggerReload, 900);
+        void applyCleanUpdate(waitingWorker);
       });
     };
 
@@ -272,16 +338,18 @@ function ServiceWorkerUpdater() {
     const handleControllerChange = async () => {
       if (isDisposed || refreshing) return;
       if (userConfirmedReload) {
-        triggerReload();
+        void purgeAppShellCaches().finally(triggerReload);
         return;
       }
       const activeSwBuildId = await queryWorkerBuildId(navigator.serviceWorker.controller);
       if (isDisposed || refreshing) return;
       const action = decideControllerChangeAction(userConfirmedReload, appBuildId, activeSwBuildId);
       if (action === 'reload') {
-        triggerReload();
+        void purgeAppShellCaches().finally(triggerReload);
       } else if (action === 'prompt-reload') {
-        showUpdateToast(triggerReload);
+        showUpdateToast(() => {
+          void applyCleanUpdate(null);
+        });
       }
     };
     if (hasServiceWorker) {
@@ -334,13 +402,7 @@ function ServiceWorkerUpdater() {
           updateChannel?.postMessage({ type: 'UPDATE_AVAILABLE', buildId: remoteBuildId });
         } catch {}
         showUpdateToast(() => {
-          userConfirmedReload = true;
-          if (activeReg?.waiting) {
-            activeReg.waiting.postMessage({ type: 'SKIP_WAITING' });
-            reloadFallbackTimer = window.setTimeout(triggerReload, 900);
-          } else {
-            triggerReload();
-          }
+          void applyCleanUpdate(activeReg?.waiting ?? null);
         });
       }
     });
@@ -388,8 +450,9 @@ function ServiceWorkerUpdater() {
 
     const registerSw = async () => {
       startUpdateListeners();
+      // Kick off immediate /version.json check in parallel with SW registration for fastest detection
+      void checkForUpdates(true);
       if (!hasServiceWorker) {
-        void checkForUpdates(true);
         return;
       }
       try {
@@ -402,12 +465,10 @@ function ServiceWorkerUpdater() {
         } else if (reg.installing) {
           watchInstallingWorker(reg.installing);
         } else {
-          // Kick off immediate non-blocking update check right after mount
-          void checkForUpdates(true);
+          void reg.update().catch(() => undefined);
         }
       } catch {
-        // Fallback: keep /version.json polling active even if SW registration fails
-        void checkForUpdates(true);
+        // /version.json polling remains active even if SW registration fails
       }
     };
 
@@ -554,11 +615,16 @@ function WorkspaceToaster() {
         const isLoading = t.type === 'loading';
         const resolvedMsg = resolveValue(t.message, t);
         const isCustomReactNode = typeof resolvedMsg !== 'string' && typeof resolvedMsg !== 'number';
+        const isUpdateToast = t.id === 'sw-update-available';
 
         return (
           <div
-            onClick={() => toast.dismiss(t.id)}
-            className={`liquid-glass-macos27-toast ${isCustomReactNode ? 'toast-rich' : ''} group cursor-pointer select-none ${
+            onClick={() => {
+              if (!isUpdateToast) toast.dismiss(t.id);
+            }}
+            className={`liquid-glass-macos27-toast ${isUpdateToast ? 'toast-update' : isCustomReactNode ? 'toast-rich' : ''} group ${
+              isUpdateToast ? 'cursor-default' : 'cursor-pointer'
+            } select-none ${
               t.visible ? 'apple-toast-enter' : 'apple-toast-exit pointer-events-none'
             }`}
           >

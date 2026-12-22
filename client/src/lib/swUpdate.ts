@@ -1,6 +1,6 @@
 export const BUILD_ID_PLACEHOLDER = '__BUILD_ID__';
-export const SW_UPDATE_POLL_INTERVAL_MS = 12_000;
-export const SW_UPDATE_MIN_THROTTLE_MS = 4_000;
+export const SW_UPDATE_POLL_INTERVAL_MS = 8_000;
+export const SW_UPDATE_MIN_THROTTLE_MS = 2_500;
 export const SW_UPDATE_BROADCAST_CHANNEL = 'buyo-sw-update';
 
 export type WaitingWorkerAction = 'activate-silently' | 'prompt-update';
@@ -144,4 +144,18 @@ export function createThrottledUpdateChecker(
       inFlight = false;
     }
   };
+}
+
+/**
+ * Purges all Service Worker CacheStorage entries before an explicit app update reload.
+ * User data is stored in IndexedDB/localStorage and is completely untouched.
+ */
+export async function purgeAppShellCaches(): Promise<void> {
+  if (typeof caches === 'undefined') return;
+  try {
+    const keys = await caches.keys();
+    await Promise.allSettled(keys.map((key) => caches.delete(key)));
+  } catch {
+    // Ignore restricted/private-mode CacheStorage errors
+  }
 }

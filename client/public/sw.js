@@ -111,7 +111,7 @@ self.addEventListener('fetch', (event) => {
       (async () => {
         try {
           const preloaded = await event.preloadResponse;
-          const res = preloaded || (await fetch(req));
+          const res = preloaded || (await fetch(req, { cache: 'no-cache' }));
           if (res && res.ok) {
             const copy = res.clone();
             caches

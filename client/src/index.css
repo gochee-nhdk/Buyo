@@ -2125,6 +2125,19 @@ tbody td {
   justify-content: flex-start;
 }
 
+.liquid-glass-macos27-toast.toast-update {
+  border-radius: 9999px;
+  padding: 8px 12px 8px 10px;
+  width: fit-content;
+  min-width: 0;
+  max-width: min(calc(100vw - 24px), 460px);
+  margin: 0 auto;
+  justify-content: center;
+  transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1),
+              opacity 0.24s ease,
+              padding 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
 .liquid-glass-macos27-toast:hover {
   transform: translateY(-1.5px) scale(1.012);
   box-shadow: 
@@ -3057,7 +3070,8 @@ summary:focus-visible,
 }
 
 .apple-continuous-spin {
-  animation: appleContinuousSpin 0.85s linear infinite !important;
+  display: inline-flex;
+  animation: appleContinuousSpin 0.78s linear infinite !important;
   transform-origin: center center;
   will-change: transform;
 }
