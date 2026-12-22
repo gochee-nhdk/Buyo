@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 
 import { createPortal } from 'react-dom';
 import toast from 'react-hot-toast';
 import { SFSquareOnSquare } from '@/components/ui/AppleIcon';
+import { useAnimatedPresence } from '@/hooks/useAnimatedPresence';
 import { motionTokens } from '@/lib/motion';
 import {
   extractSmartChipsFromText,
@@ -233,6 +234,12 @@ export const LiveTextOverlay: React.FC<LiveTextOverlayProps> = ({
     return { state: 'scanning', fullText: '', lineCount: 0 };
   });
   const [selectionPill, setSelectionPill] = useState<SelectionPillState | null>(null);
+  const lastSelectionPillRef = useRef<SelectionPillState | null>(null);
+  useEffect(() => {
+    if (selectionPill) {
+      lastSelectionPillRef.current = selectionPill;
+    }
+  }, [selectionPill]);
   const [copiedLineKey, setCopiedLineKey] = useState<string | null>(null);
   const [imageRect, setImageRect] = useState<RenderedImageRect>({
     left: 0,
@@ -527,6 +534,8 @@ export const LiveTextOverlay: React.FC<LiveTextOverlayProps> = ({
 
   const hasText = renderedLines.length > 0;
   const isInteractive = enabled && hasText;
+  const isSelectionPillOpen = isInteractive && Boolean(selectionPill);
+  const selectionPillPresence = useAnimatedPresence(isSelectionPillOpen, motionTokens.duration.exit);
 
   // Detect drag-to-select inside .fm-live-text-layer and position Floating Copy Pill
   const updateSelectionPill = useCallback(() => {
@@ -851,49 +860,59 @@ export const LiveTextOverlay: React.FC<LiveTextOverlayProps> = ({
           ))}
       </div>
 
-      {/* Floating Apple Dark Glass Copy Pill on text selection */}
-      {isInteractive &&
-        selectionPill &&
+      {/* Floating Apple Solid-Surface Copy Pill on text selection (Apple 2027 Spring Enter/Exit) */}
+      {selectionPillPresence.shouldRender &&
         typeof document !== 'undefined' &&
-        createPortal(
-          <div
-            role="toolbar"
-            aria-label="Sao chép văn bản đã chọn"
-            style={{
-              position: 'fixed',
-              left: `${selectionPill.left}px`,
-              top: `${selectionPill.top}px`,
-              transform:
-                selectionPill.placement === 'above'
-                  ? 'translate(-50%, -100%)'
-                  : 'translate(-50%, 0)',
-            }}
-            onMouseDown={(e) => {
-              // Preserve browser text selection while clicking the copy pill
-              e.preventDefault();
-              e.stopPropagation();
-            }}
-            onClick={(e) => e.stopPropagation()}
-            className="z-live-text pointer-events-auto select-none"
-          >
-            <button
-              type="button"
+        (() => {
+          const activePill = selectionPill ?? lastSelectionPillRef.current;
+          if (!activePill) return null;
+          const pillMotionClass = selectionPillPresence.isExiting
+            ? activePill.placement === 'above'
+              ? 'apple-popover-close-bc'
+              : 'apple-popover-close-tc'
+            : activePill.placement === 'above'
+              ? 'apple-popover-bc'
+              : 'apple-popover-tc';
+          return createPortal(
+            <div
+              role="toolbar"
+              aria-label="Sao chép văn bản đã chọn"
+              style={{
+                position: 'fixed',
+                left: `${activePill.left}px`,
+                top: `${activePill.top}px`,
+                transform:
+                  activePill.placement === 'above'
+                    ? 'translate(-50%, -100%)'
+                    : 'translate(-50%, 0)',
+              }}
               onMouseDown={(e) => {
+                // Preserve browser text selection while clicking the copy pill
                 e.preventDefault();
                 e.stopPropagation();
               }}
-              onClick={handleCopySelectionPill}
-              className="apple-popover-tc flex items-center gap-1.5 px-3 py-1.5 bg-[#1c1c1e] hover:bg-[#1f1f26] border border-white/15 rounded-full shadow-2xl text-white text-[12px] font-medium tracking-[-0.01em] active:scale-95 transition-[transform,background-color] duration-150 cursor-pointer whitespace-nowrap"
+              onClick={(e) => e.stopPropagation()}
+              className={`z-live-text select-none ${selectionPillPresence.isExiting ? 'pointer-events-none' : 'pointer-events-auto'}`}
             >
-              <SFSquareOnSquare size={12.5} className="text-[#60A5FA] shrink-0" />
-              <span>Sao chép</span>
-              <span className="text-[10.5px] font-mono text-white/55 pl-0.5">
-                {selectionPill.text.length}
-              </span>
-            </button>
-          </div>,
-          document.body
-        )}
+              <button
+                type="button"
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                }}
+                onClick={handleCopySelectionPill}
+                className={`${pillMotionClass} flex items-center gap-1.5 px-3 py-1.5 bg-[#1c1c1e] hover:bg-[#1f1f26] border border-white/15 rounded-full shadow-2xl text-white text-[12px] font-medium tracking-[-0.01em] active:scale-95 transition-[transform,background-color] duration-micro ease-spring cursor-pointer whitespace-nowrap`}
+              >
+                <SFSquareOnSquare size={12.5} className="text-[#60A5FA] shrink-0" />
+                <span>Sao chép</span>
+                <span className="text-[10.5px] font-mono tabular-nums text-white/55 pl-0.5">
+                  {activePill.text.length}
+                </span>
+              </button>
+            </div>,
+            document.body
+          );
+        })()}
     </>
   );
 };

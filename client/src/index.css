@@ -1365,6 +1365,42 @@
   backface-visibility: hidden;
 }
 
+@keyframes applePopoverOpenTC {
+  0% {
+    opacity: 0;
+    transform: scale3d(0.92, 0.92, 1) translate3d(0, -6px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: scale3d(1, 1, 1) translate3d(0, 0, 0);
+  }
+}
+
+@keyframes applePopoverOpenBC {
+  0% {
+    opacity: 0;
+    transform: scale3d(0.92, 0.92, 1) translate3d(0, 6px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: scale3d(1, 1, 1) translate3d(0, 0, 0);
+  }
+}
+
+.apple-popover-tc {
+  transform-origin: center top;
+  animation: applePopoverOpenTC var(--motion-duration-popover) var(--motion-ease-spring) both;
+  will-change: transform, opacity;
+  backface-visibility: hidden;
+}
+
+.apple-popover-bc {
+  transform-origin: center bottom;
+  animation: applePopoverOpenBC var(--motion-duration-popover) var(--motion-ease-spring) both;
+  will-change: transform, opacity;
+  backface-visibility: hidden;
+}
+
 /* Apple Popover Liquid Glass Physics Exits (Closing Animations - 120 FPS GPU-only) */
 @keyframes applePopoverCloseTR {
   0% {
@@ -1434,6 +1470,44 @@
 .apple-popover-close-bl {
   transform-origin: bottom left;
   animation: applePopoverCloseBL var(--motion-duration-exit) var(--motion-ease-exit) both;
+  backface-visibility: hidden;
+  pointer-events: none;
+}
+
+@keyframes applePopoverCloseTC {
+  0% {
+    opacity: 1;
+    transform: scale3d(1, 1, 1) translate3d(0, 0, 0);
+  }
+  100% {
+    opacity: 0;
+    transform: scale3d(0.93, 0.93, 1) translate3d(0, -5px, 0);
+  }
+}
+
+@keyframes applePopoverCloseBC {
+  0% {
+    opacity: 1;
+    transform: scale3d(1, 1, 1) translate3d(0, 0, 0);
+  }
+  100% {
+    opacity: 0;
+    transform: scale3d(0.93, 0.93, 1) translate3d(0, 5px, 0);
+  }
+}
+
+.apple-popover-close-tc {
+  transform-origin: center top;
+  animation: applePopoverCloseTC var(--motion-duration-exit) var(--motion-ease-exit) both;
+  will-change: transform, opacity;
+  backface-visibility: hidden;
+  pointer-events: none;
+}
+
+.apple-popover-close-bc {
+  transform-origin: center bottom;
+  animation: applePopoverCloseBC var(--motion-duration-exit) var(--motion-ease-exit) both;
+  will-change: transform, opacity;
   backface-visibility: hidden;
   pointer-events: none;
 }
@@ -1954,6 +2028,10 @@
 .apple-modal-exit,
 .apple-popover-enter,
 .apple-popover-exit,
+.apple-popover-tc,
+.apple-popover-bc,
+.apple-popover-close-tc,
+.apple-popover-close-bc,
 .liquid-droplet-enter,
 .liquid-droplet-exit,
 .apple-lightbox-stage-enter,
