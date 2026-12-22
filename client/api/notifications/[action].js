@@ -289,6 +289,11 @@ function mapSmtpErrorMessage(err) {
 
 function formatEditorialDate(date = new Date()) {
   try {
+    if (typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date.trim())) {
+      const [year, month, day] = date.trim().split('-');
+      const formatted = `${day}/${month}/${year}`;
+      return { shortHeader: formatted, fullDate: formatted };
+    }
     const d = date instanceof Date ? date : new Date(date);
     if (Number.isNaN(d.getTime())) throw new Error('Invalid date');
     const parts = new Intl.DateTimeFormat('vi-VN', {
@@ -380,10 +385,17 @@ function buildReminderEmailHtml({
 
   const isTestEmail =
     !taskText &&
-    /kiểm tra|kết nối.*smtp|smtp.*sẵn sàng|gửi mail tự động đã sẵn sàng|test/i.test(
+    /(?:kiểm tra\s*(?:kết nối|smtp|email|mail)|kết nối.*smtp|smtp.*sẵn sàng|gửi mail tự động đã sẵn sàng|\btest\s*(?:smtp|email|mail|kết nối)\b|\bsmtp\s*test\b)/i.test(
       `${subject || ''} ${noteTitle || ''} ${content || ''}`
     );
-  const isOverdue = dueAt ? new Date(dueAt).getTime() < Date.now() : false;
+  const dueDateObj = dueAt
+    ? /^\d{4}-\d{2}-\d{2}$/.test(String(dueAt).trim())
+      ? new Date(`${String(dueAt).trim()}T23:59:59+07:00`)
+      : new Date(dueAt)
+    : null;
+  const isOverdue = dueDateObj && !Number.isNaN(dueDateObj.getTime())
+    ? dueDateObj.getTime() < Date.now()
+    : false;
 
   const sentInfo = formatEditorialDate(new Date());
   const dueInfo = dueAt ? formatEditorialDate(dueAt) : null;

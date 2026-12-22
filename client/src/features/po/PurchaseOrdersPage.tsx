@@ -3,12 +3,16 @@ import { useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import {
   SFArrowClockwise,
+  SFArrowUpArrowDown,
   SFArrowUpDocument,
   SFBellBadgeFill,
   SFCheckmark,
   SFCheckmarkCircleFill,
+  SFChevronDown,
+  SFChevronUp,
   SFClockFill,
   SFExclamationmarkTriangleFill,
+  SFLine3HorizontalDecrease,
   SFMagnifyingglass,
   SFShippingboxFill,
   SFTablecells,
@@ -19,13 +23,27 @@ import {
 import { useAppleTabSpring, motionTokens } from '@/lib/motion';
 import { cn } from '@/lib/utils';
 import type { POComputedStatus, PurchaseOrderRecord } from '@/types/po';
-import { computePOStatus, formatISODateVi, getVietnamTodayISO, stripPOPrefix } from '@/services/poParser';
+import {
+  addDaysToISO,
+  computePOStatus,
+  formatISODateVi,
+  getVietnamTodayISO,
+  stripPOPrefix,
+} from '@/services/poParser';
 import { poService } from '@/services/poService';
 import { usePOStore } from '@/stores/po-store';
 import { ConfirmDeleteDialog } from '@/components/ui/ConfirmDeleteDialog';
 import { PODetailDrawer } from './PODetailDrawer';
 import { POReminderSettingsModal } from './POReminderSettingsModal';
 import { QuickCopyChip } from './QuickCopyChip';
+import {
+  POActiveFilterStrip,
+  type POAmountTier,
+  type PODatePreset,
+  type POSortDir,
+  type POSortKey,
+} from './POActiveFilterStrip';
+import { POColumnFilterPopover, type POColumnPopoverKey } from './POColumnFilterPopover';
 
 type POFilterTab = 'all' | 'due_today' | 'overdue' | 'upcoming' | 'needs_review' | 'received';
 
@@ -36,6 +54,31 @@ const FILTER_TABS: Array<{ id: POFilterTab; label: string }> = [
   { id: 'upcoming', label: 'Chờ giao' },
   { id: 'needs_review', label: 'Cần kiểm tra' },
   { id: 'received', label: 'Đã về' },
+];
+
+const STATUS_SORT_ORDER: Record<POComputedStatus, number> = {
+  overdue: 0,
+  due_today: 1,
+  partially_received: 2,
+  scheduled: 3,
+  received: 4,
+  cancelled: 5,
+};
+
+const AMOUNT_TIERS: Array<{ id: POAmountTier; label: string }> = [
+  { id: 'all', label: 'Tất cả giá trị' },
+  { id: 'under_5m', label: 'Dưới 5 triệu' },
+  { id: '5m_20m', label: '5 - 20 triệu' },
+  { id: '20m_50m', label: '20 - 50 triệu' },
+  { id: 'over_50m', label: 'Trên 50 triệu' },
+];
+
+const DATE_PRESETS: Array<{ id: PODatePreset; label: string }> = [
+  { id: 'all', label: 'Mọi ngày giao' },
+  { id: 'today', label: 'Hôm nay' },
+  { id: 'next_7_days', label: '7 ngày tới' },
+  { id: 'this_month', label: 'Tháng này' },
+  { id: 'overdue', label: 'Quá hạn' },
 ];
 
 const formatVND = (amount: number): string =>
@@ -68,6 +111,15 @@ const STATUS_BADGE: Record<POComputedStatus, { label: string; className: string 
   },
 };
 
+const ALL_STATUS_KEYS: POComputedStatus[] = [
+  'overdue',
+  'due_today',
+  'scheduled',
+  'partially_received',
+  'received',
+  'cancelled',
+];
+
 export interface PurchaseOrdersPageProps {
   isActive?: boolean;
 }
@@ -95,15 +147,54 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
   const [reminderModalOpen, setReminderModalOpen] = useState(false);
   const [quickBusyId, setQuickBusyId] = useState<string | null>(null);
 
+  // Column Sorting & Filtering State (Apple HIG Table Header Filters)
+  const [sortKey, setSortKey] = useState<POSortKey | null>(null);
+  const [sortDir, setSortDir] = useState<POSortDir>('asc');
+  const [branchFilter, setBranchFilter] = useState<string>('all');
+  const [vendorFilter, setVendorFilter] = useState<string>('all');
+  const [vendorSearch, setVendorSearch] = useState('');
+  const [datePreset, setDatePreset] = useState<PODatePreset>('all');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
+  const [amountTier, setAmountTier] = useState<POAmountTier>('all');
+  const [statusFilters, setStatusFilters] = useState<POComputedStatus[]>([]);
+  const [onlyNeedsReview, setOnlyNeedsReview] = useState(false);
+  const [openPopover, setOpenPopover] = useState<POColumnPopoverKey | null>(null);
+  const [popoverPos, setPopoverPos] = useState<{ top: number; left: number }>({ top: 0, left: 0 });
+
   const fileInputRef = useRef<HTMLInputElement>(null);
   const tabTrackRef = useRef<HTMLDivElement>(null);
   const tabPillRef = useRef<HTMLDivElement>(null);
+  const popoverRef = useRef<HTMLDivElement>(null);
 
   useAppleTabSpring(tabTrackRef, tabPillRef, activeTab, {
     ...motionTokens.spring,
     allowDeformation: true,
     orientation: 'horizontal',
   });
+
+  // Close column filter popover on outside click, Escape, or viewport scroll/resize
+  useEffect(() => {
+    if (!openPopover) return;
+    const handlePointerDown = (e: MouseEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (popoverRef.current?.contains(target)) return;
+      if (target?.closest('[data-po-filter-trigger="true"]')) return;
+      setOpenPopover(null);
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpenPopover(null);
+    };
+    const handleResize = () => setOpenPopover(null);
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('resize', handleResize);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('resize', handleResize);
+    };
+  }, [openPopover]);
 
   useEffect(() => {
     if (!initialized) {
@@ -201,9 +292,110 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
     return { dueToday, overdue, upcoming, needsReview, received, openValue };
   }, [orders, todayISO]);
 
+  const uniqueBranches = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const po of orders) {
+      const label = (po.branchCode || po.note || '').trim();
+      if (!label) continue;
+      map.set(label, (map.get(label) || 0) + 1);
+    }
+    return Array.from(map.entries())
+      .map(([name, count]) => ({ name, count }))
+      .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'vi'));
+  }, [orders]);
+
+  const uniqueVendors = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const po of orders) {
+      const name = (po.vendorName || '').trim();
+      if (!name) continue;
+      map.set(name, (map.get(name) || 0) + 1);
+    }
+    return Array.from(map.entries())
+      .map(([name, count]) => ({ name, count }))
+      .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'vi'));
+  }, [orders]);
+
+  const filteredVendorsForPopover = useMemo(() => {
+    const q = vendorSearch.trim().toLowerCase();
+    if (!q) return uniqueVendors;
+    return uniqueVendors.filter((v) => v.name.toLowerCase().includes(q));
+  }, [uniqueVendors, vendorSearch]);
+
+  const activeColumnFilterCount = useMemo(() => {
+    let count = 0;
+    if (branchFilter !== 'all') count++;
+    if (vendorFilter !== 'all') count++;
+    if (datePreset !== 'all' || dateFrom || dateTo) count++;
+    if (amountTier !== 'all') count++;
+    if (statusFilters.length > 0) count++;
+    if (onlyNeedsReview) count++;
+    return count;
+  }, [branchFilter, vendorFilter, datePreset, dateFrom, dateTo, amountTier, statusFilters, onlyNeedsReview]);
+
+  const resetColumnFilters = useCallback(() => {
+    setBranchFilter('all');
+    setVendorFilter('all');
+    setVendorSearch('');
+    setDatePreset('all');
+    setDateFrom('');
+    setDateTo('');
+    setAmountTier('all');
+    setStatusFilters([]);
+    setOnlyNeedsReview(false);
+    setSortKey(null);
+    setSortDir('asc');
+    setOpenPopover(null);
+  }, []);
+
+  const handleCycleSort = useCallback((key: POSortKey) => {
+    setSortKey((prevKey) => {
+      if (prevKey !== key) {
+        setSortDir(key === 'grandTotal' ? 'desc' : 'asc');
+        return key;
+      }
+      if (sortDir === 'asc') {
+        setSortDir('desc');
+        return key;
+      }
+      setSortDir('asc');
+      return null;
+    });
+  }, [sortDir]);
+
+  const handleOpenColumnPopover = useCallback(
+    (e: React.MouseEvent<HTMLButtonElement>, key: POColumnPopoverKey) => {
+      e.stopPropagation();
+      if (openPopover === key) {
+        setOpenPopover(null);
+        return;
+      }
+      const rect = e.currentTarget.getBoundingClientRect();
+      const popoverW = key === 'vendor' ? 288 : key === 'deliveryDate' ? 276 : 244;
+      const clampedLeft = Math.max(
+        12,
+        Math.min(rect.left, window.innerWidth - popoverW - 12)
+      );
+      const top = Math.min(rect.bottom + 8, window.innerHeight - 340);
+      setPopoverPos({ top: Math.max(12, top), left: clampedLeft });
+      setOpenPopover(key);
+    },
+    [openPopover]
+  );
+
+  const toggleStatusFilter = useCallback((st: POComputedStatus) => {
+    setStatusFilters((prev) =>
+      prev.includes(st) ? prev.filter((item) => item !== st) : [...prev, st]
+    );
+  }, []);
+
   const filteredOrders = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return orders.filter((po) => {
+    const qStripped = stripPOPrefix(searchQuery).toLowerCase();
+    const next7ISO = addDaysToISO(todayISO, 7);
+    const monthPrefix = todayISO.slice(0, 7);
+
+    const matched = orders.filter((po) => {
       const st = computePOStatus(po, todayISO);
       if (activeTab === 'due_today' && st !== 'due_today') return false;
       if (activeTab === 'overdue' && st !== 'overdue') return false;
@@ -211,7 +403,43 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
       if (activeTab === 'needs_review' && !po.needsReview && po.confidence >= 0.85) return false;
       if (activeTab === 'received' && st !== 'received') return false;
 
+      // Column filter: Branch / Warehouse / Note
+      if (branchFilter !== 'all') {
+        const poBranch = (po.branchCode || po.note || '').trim();
+        if (poBranch !== branchFilter) return false;
+      }
+
+      // Column filter: Vendor
+      if (vendorFilter !== 'all' && (po.vendorName || '').trim() !== vendorFilter) {
+        return false;
+      }
+
+      // Column filter: Delivery Date preset & custom range
+      if (datePreset === 'today' && po.deliveryDate !== todayISO) return false;
+      if (datePreset === 'next_7_days') {
+        if (!po.deliveryDate || po.deliveryDate < todayISO || po.deliveryDate > next7ISO) return false;
+      }
+      if (datePreset === 'this_month') {
+        if (!po.deliveryDate || !po.deliveryDate.startsWith(monthPrefix)) return false;
+      }
+      if (datePreset === 'overdue' && st !== 'overdue') return false;
+      if (dateFrom && (!po.deliveryDate || po.deliveryDate < dateFrom)) return false;
+      if (dateTo && (!po.deliveryDate || po.deliveryDate > dateTo)) return false;
+
+      // Column filter: Grand Total tier
+      const total = po.grandTotal || 0;
+      if (amountTier === 'under_5m' && total >= 5_000_000) return false;
+      if (amountTier === '5m_20m' && (total < 5_000_000 || total > 20_000_000)) return false;
+      if (amountTier === '20m_50m' && (total < 20_000_000 || total > 50_000_000)) return false;
+      if (amountTier === 'over_50m' && total <= 50_000_000) return false;
+
+      // Column filter: Statuses & Review flag
+      if (statusFilters.length > 0 && !statusFilters.includes(st)) return false;
+      if (onlyNeedsReview && !po.needsReview && po.confidence >= 0.85) return false;
+
       if (!q) return true;
+      const cleanPoNum = stripPOPrefix(po.poNumber).toLowerCase();
+      if (cleanPoNum.includes(q) || (qStripped && cleanPoNum.includes(qStripped))) return true;
       if (po.poNumber.toLowerCase().includes(q)) return true;
       if (po.vendorName.toLowerCase().includes(q)) return true;
       if (po.vendorCode.toLowerCase().includes(q)) return true;
@@ -225,7 +453,45 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
           it.itemName.toLowerCase().includes(q)
       );
     });
-  }, [orders, activeTab, searchQuery, todayISO]);
+
+    if (!sortKey) return matched;
+
+    const dir = sortDir === 'asc' ? 1 : -1;
+    return [...matched].sort((a, b) => {
+      let cmp = 0;
+      if (sortKey === 'poNumber') {
+        cmp = stripPOPrefix(a.poNumber).localeCompare(stripPOPrefix(b.poNumber), 'vi', {
+          numeric: true,
+        });
+      } else if (sortKey === 'vendorName') {
+        cmp = (a.vendorName || '').localeCompare(b.vendorName || '', 'vi');
+      } else if (sortKey === 'deliveryDate') {
+        cmp = (a.deliveryDate || '9999-99-99').localeCompare(b.deliveryDate || '9999-99-99');
+      } else if (sortKey === 'grandTotal') {
+        cmp = (a.grandTotal || 0) - (b.grandTotal || 0);
+      } else if (sortKey === 'status') {
+        const sa = STATUS_SORT_ORDER[computePOStatus(a, todayISO)] ?? 9;
+        const sb = STATUS_SORT_ORDER[computePOStatus(b, todayISO)] ?? 9;
+        cmp = sa - sb;
+      }
+      return cmp * dir;
+    });
+  }, [
+    orders,
+    activeTab,
+    searchQuery,
+    todayISO,
+    branchFilter,
+    vendorFilter,
+    datePreset,
+    dateFrom,
+    dateTo,
+    amountTier,
+    statusFilters,
+    onlyNeedsReview,
+    sortKey,
+    sortDir,
+  ]);
 
   const selectedPo = useMemo(
     () => (selectedPoId ? orders.find((o) => o.id === selectedPoId) ?? null : null),
@@ -413,7 +679,9 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
         }}
         onDragLeave={(e) => {
           e.preventDefault();
-          setIsDragOver(false);
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+            setIsDragOver(false);
+          }
         }}
         onDrop={(e) => {
           e.preventDefault();
@@ -432,10 +700,10 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
           }
         }}
         className={cn(
-          'group rounded-[22px] border px-5 py-4 transition-[border-color,background-color,box-shadow,transform] duration-micro ease-spring cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/45',
+          'group relative overflow-hidden rounded-[22px] border px-5 py-4 transition-[border-color,background-color,box-shadow,transform] duration-micro ease-spring cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/45',
           isDragOver
-            ? 'border-[#0071e3]/50 bg-[#0071e3]/[0.05] dark:bg-[#0a84ff]/[0.12] ring-2 ring-[#0071e3]/20 shadow-[0_12px_32px_rgba(0,113,227,0.12)] scale-[1.004]'
-            : 'border-white/70 dark:border-white/10 bg-white dark:bg-[#141418]/95 shadow-[0_6px_22px_rgba(0,0,0,0.035)] dark:shadow-[0_6px_22px_rgba(0,0,0,0.34)] hover:border-[#0071e3]/35 hover:shadow-[0_10px_28px_rgba(0,113,227,0.08)] dark:hover:shadow-[0_10px_28px_rgba(0,0,0,0.45)]'
+            ? 'border-[#0071e3] bg-[#0071e3]/[0.055] dark:bg-[#0a84ff]/[0.14] ring-[3px] ring-[#0071e3]/18 shadow-[0_14px_36px_rgba(0,113,227,0.16)] scale-[1.005]'
+            : 'border-black/[0.08] dark:border-white/[0.11] bg-white dark:bg-[#141418] shadow-[0_4px_20px_rgba(0,0,0,0.035)] dark:shadow-[0_6px_24px_rgba(0,0,0,0.36)] hover:border-[#0071e3]/45 hover:shadow-[0_10px_28px_rgba(0,113,227,0.09)] dark:hover:border-[#0a84ff]/45 dark:hover:shadow-[0_10px_28px_rgba(0,0,0,0.48)] active:scale-[0.997]'
         )}
       >
         <input
@@ -451,37 +719,44 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
             }
           }}
         />
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-3.5">
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-3.5 min-w-0">
             <div
               className={cn(
-                'w-11 h-11 rounded-[15px] flex items-center justify-center shrink-0 transition-[transform,background-color] duration-micro ease-spring',
+                'w-12 h-12 rounded-[16px] flex items-center justify-center shrink-0 transition-[transform,background-color,box-shadow,color] duration-micro ease-spring',
                 isDragOver
-                  ? 'bg-[#0071e3] text-white scale-105 shadow-[0_6px_16px_rgba(0,113,227,0.3)]'
-                  : 'bg-[#0071e3]/10 dark:bg-[#0a84ff]/18 text-[#0071e3] dark:text-[#4da6ff] group-hover:scale-[1.04] group-hover:bg-[#0071e3]/15'
+                  ? 'bg-[#0071e3] text-white scale-[1.06] -translate-y-0.5 shadow-[0_8px_20px_rgba(0,113,227,0.34)]'
+                  : 'bg-[#0071e3]/[0.1] dark:bg-[#0a84ff]/[0.18] text-[#0071e3] dark:text-[#5ac8fa] group-hover:scale-[1.05] group-hover:-translate-y-0.5 group-hover:bg-[#0071e3]/[0.14]'
               )}
             >
               {isUploading ? (
-                <SFArrowClockwise size={19} className="animate-spin" />
+                <SFArrowClockwise size={20} className="animate-spin" />
               ) : (
-                <SFTrayAndArrowUp size={19} />
+                <SFTrayAndArrowUp size={20} />
               )}
             </div>
             <div className="min-w-0 text-center sm:text-left">
-              <div className="text-[14.5px] font-semibold tracking-[-0.01em] text-[#1d1d1f] dark:text-[#f5f5f7]">
+              <div className="text-[15px] font-bold tracking-[-0.015em] text-[#1d1d1f] dark:text-[#f5f5f7] leading-snug">
                 {isUploading
                   ? `Đang quét hàng loạt (${uploadDoneCount}/${uploadQueue.length} tệp)...`
                   : isDragOver
                   ? 'Thả tệp PO vào đây để quét ngay'
                   : 'Kéo thả hàng loạt file PO (PDF hoặc ảnh chụp) vào đây'}
               </div>
-              <p className="text-[12.5px] text-[#6e6e73] dark:text-[#a1a1a6] mt-0.5">
-                Tự động tách NCC, số PO, ngày giao, mã hàng, barcode, số lượng, tổng tiền và tự nhắc đúng ngày giao · Hỗ trợ Ctrl+V dán ảnh
-              </p>
+              <div className="mt-1 flex flex-wrap items-center justify-center sm:justify-start gap-x-2 gap-y-1 text-[12.5px] text-[#6e6e73] dark:text-[#a1a1a6]">
+                <span>Tự động tách NCC, số PO, ngày giao, mã hàng, barcode, số lượng, tổng tiền</span>
+                <span className="hidden sm:inline text-black/20 dark:text-white/20">·</span>
+                <span className="inline-flex items-center gap-1 text-[12px] font-medium text-[#1d1d1f]/80 dark:text-[#f5f5f7]/80">
+                  <kbd className="px-1.5 py-0.5 rounded-[6px] bg-[#f5f5f7] dark:bg-[#2c2c2e] border border-black/[0.08] dark:border-white/[0.12] text-[10.5px] font-semibold font-sans text-[#1d1d1f] dark:text-[#f5f5f7]">
+                    Ctrl+V
+                  </kbd>
+                  <span>dán ảnh nhanh</span>
+                </span>
+              </div>
             </div>
           </div>
 
-          <span className="inline-flex items-center gap-1.5 h-9 px-4 rounded-full bg-[#0071e3] group-hover:bg-[#0077ed] text-white text-[13px] font-semibold shrink-0 shadow-[0_2px_8px_rgba(0,113,227,0.22)] transition-[background-color,transform,box-shadow] duration-micro ease-spring group-active:scale-[0.97]">
+          <span className="inline-flex items-center gap-1.5 h-9.5 px-4.5 rounded-full bg-[#0071e3] group-hover:bg-[#0077ed] text-white text-[13px] font-semibold tracking-[-0.01em] shrink-0 shadow-[0_3px_10px_rgba(0,113,227,0.26)] group-hover:shadow-[0_6px_16px_rgba(0,113,227,0.34)] transition-[background-color,transform,box-shadow] duration-micro ease-spring group-active:scale-[0.96]">
             <SFArrowUpDocument size={14} />
             Chọn tệp PO
           </span>
@@ -557,18 +832,18 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
         )}
       </div>
 
-      {/* Filter & Search Toolbar */}
+      {/* Filter & Search Toolbar - Apple HIG Solid-Surface Controls */}
       <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
-        {/* Segmented Filter Control with Apple Spring Pill */}
+        {/* Segmented Filter Control with 120fps Apple Spring Pill */}
         <div className="overflow-x-auto scrollbar-none">
           <div
             ref={tabTrackRef}
-            className="relative inline-flex items-center p-1 rounded-full bg-black/[0.05] dark:bg-white/[0.08] border border-black/[0.05] dark:border-white/[0.06]"
+            className="relative inline-flex items-center p-1 rounded-full bg-[#e8e8ed]/85 dark:bg-[#1c1c1e] border border-black/[0.06] dark:border-white/[0.08] shadow-[inset_0_1px_2px_rgba(0,0,0,0.04)]"
           >
             <div
               ref={tabPillRef}
               aria-hidden="true"
-              className="absolute top-1 bottom-1 left-0 rounded-full bg-white dark:bg-[#2c2c2e] shadow-xs pointer-events-none z-0"
+              className="absolute top-1 bottom-1 left-0 rounded-full bg-white dark:bg-[#2c2c2e] shadow-[0_1px_4px_rgba(0,0,0,0.09),0_1px_1px_rgba(0,0,0,0.04)] pointer-events-none z-0"
               style={{ opacity: 0 }}
             />
             {FILTER_TABS.map((tab) => {
@@ -592,7 +867,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
                   data-tab-id={tab.id}
                   onClick={() => setActiveTab(tab.id)}
                   className={cn(
-                    'relative z-10 inline-flex items-center gap-1.5 px-3.5 h-8 rounded-full text-[12.5px] whitespace-nowrap transition-colors duration-micro cursor-pointer',
+                    'relative z-10 inline-flex items-center gap-1.5 px-3.5 h-8 rounded-full text-[12.5px] whitespace-nowrap transition-[color,transform] duration-micro ease-spring active:scale-[0.97] cursor-pointer',
                     active
                       ? 'font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]'
                       : 'font-medium text-[#555558] dark:text-[#a1a1a6] hover:text-[#1d1d1f] dark:hover:text-white'
@@ -602,12 +877,14 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
                   {count > 0 && (
                     <span
                       className={cn(
-                        'px-1.5 py-0.2 rounded-full text-[11px] font-semibold tabular-nums',
+                        'min-w-[18px] h-[18px] px-1.5 inline-flex items-center justify-center rounded-full text-[11px] font-semibold tabular-nums transition-colors duration-micro',
                         tab.id === 'overdue'
                           ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
                           : tab.id === 'due_today'
                           ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
-                          : 'bg-black/[0.06] dark:bg-white/12 text-[#555558] dark:text-[#d1d1d6]'
+                          : active
+                          ? 'bg-black/[0.07] dark:bg-white/14 text-[#1d1d1f] dark:text-[#f5f5f7]'
+                          : 'bg-black/[0.06] dark:bg-white/10 text-[#555558] dark:text-[#d1d1d6]'
                       )}
                     >
                       {count}
@@ -624,23 +901,23 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
           <div className="relative flex-1 sm:w-72 sm:flex-none">
             <SFMagnifyingglass
               size={14}
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-[#6e6e73] dark:text-[#a1a1a6] pointer-events-none"
+              className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#6e6e73] dark:text-[#a1a1a6] pointer-events-none"
             />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Tìm số PO, NCC, mã hàng, barcode..."
-              className="w-full h-9 pl-9 pr-8 rounded-full bg-white dark:bg-[#1c1c1e] border border-black/10 dark:border-white/12 text-[16px] sm:text-[13.5px] text-[#1d1d1f] dark:text-[#f5f5f7] outline-none focus:border-[#0071e3]"
+              className="w-full h-9.5 pl-9.5 pr-8 rounded-full bg-white dark:bg-[#1c1c1e] border border-black/[0.1] dark:border-white/[0.12] text-[16px] sm:text-[13.5px] text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#86868b] shadow-[0_1px_3px_rgba(0,0,0,0.03)] outline-none transition-[border-color,box-shadow] duration-micro ease-smooth focus:border-[#0071e3] focus:ring-[3px] focus:ring-[#0071e3]/15"
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => setSearchQuery('')}
                 aria-label="Xoá từ khoá tìm kiếm"
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full flex items-center justify-center text-[#6e6e73] hover:bg-black/10 dark:hover:bg-white/15 cursor-pointer"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full flex items-center justify-center bg-black/[0.06] dark:bg-white/[0.12] text-[#6e6e73] dark:text-[#d1d1d6] hover:bg-black/[0.12] dark:hover:bg-white/[0.2] transition-[background-color,transform] duration-micro ease-spring active:scale-90 cursor-pointer"
               >
-                <SFXmark size={10} />
+                <SFXmark size={9.5} />
               </button>
             )}
           </div>
@@ -650,7 +927,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
               type="button"
               disabled={isBatchDeleting}
               onClick={() => setConfirmBatchDeleteOpen(true)}
-              className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full bg-rose-600 hover:bg-rose-700 text-white text-[12.5px] font-semibold transition-[background-color,transform] duration-micro ease-spring active:scale-[0.97] disabled:opacity-60 cursor-pointer"
+              className="inline-flex items-center gap-1.5 h-9.5 px-3.5 rounded-full bg-rose-600 hover:bg-rose-700 text-white text-[12.5px] font-semibold shadow-[0_2px_8px_rgba(225,29,72,0.24)] transition-[background-color,transform,box-shadow] duration-micro ease-spring active:scale-[0.96] disabled:opacity-60 cursor-pointer"
             >
               <SFTrash size={13} />
               Xoá ({visibleCheckedIds.length})
@@ -660,7 +937,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
           <button
             type="button"
             onClick={() => setReminderModalOpen(true)}
-            className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full bg-white dark:bg-[#1c1c1e] border border-black/10 dark:border-white/12 hover:bg-black/[0.03] dark:hover:bg-white/[0.06] text-[12.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 h-9.5 px-3.5 rounded-full bg-white dark:bg-[#1c1c1e] border border-black/[0.1] dark:border-white/[0.12] hover:border-black/[0.16] dark:hover:border-white/[0.2] hover:bg-[#f5f5f7] dark:hover:bg-[#2c2c2e] text-[12.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] shadow-[0_1px_3px_rgba(0,0,0,0.03)] transition-[background-color,border-color,transform,box-shadow] duration-micro ease-spring active:scale-[0.96] cursor-pointer"
           >
             <SFBellBadgeFill size={14} className="text-amber-500" />
             Nhắc giao hàng
@@ -669,13 +946,37 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
           <button
             type="button"
             onClick={handleExportExcel}
-            className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full bg-white dark:bg-[#1c1c1e] border border-black/10 dark:border-white/12 hover:bg-black/[0.03] dark:hover:bg-white/[0.06] text-[12.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 h-9.5 px-3.5 rounded-full bg-white dark:bg-[#1c1c1e] border border-black/[0.1] dark:border-white/[0.12] hover:border-black/[0.16] dark:hover:border-white/[0.2] hover:bg-[#f5f5f7] dark:hover:bg-[#2c2c2e] text-[12.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] shadow-[0_1px_3px_rgba(0,0,0,0.03)] transition-[background-color,border-color,transform,box-shadow] duration-micro ease-spring active:scale-[0.96] cursor-pointer"
           >
             <SFTablecells size={14} className="text-emerald-600 dark:text-emerald-400" />
             Xuất Excel
           </button>
         </div>
       </div>
+
+      {/* Active Column Filter Chips Strip */}
+      <POActiveFilterStrip
+        branchFilter={branchFilter}
+        vendorFilter={vendorFilter}
+        datePreset={datePreset}
+        dateFrom={dateFrom}
+        dateTo={dateTo}
+        amountTier={amountTier}
+        statusFilters={statusFilters}
+        onlyNeedsReview={onlyNeedsReview}
+        sortKey={sortKey}
+        sortDir={sortDir}
+        filteredCount={filteredOrders.length}
+        totalCount={orders.length}
+        onClearBranch={() => setBranchFilter('all')}
+        onClearVendor={() => setVendorFilter('all')}
+        onClearDate={() => { setDatePreset('all'); setDateFrom(''); setDateTo(''); }}
+        onClearAmount={() => setAmountTier('all')}
+        onToggleStatus={toggleStatusFilter}
+        onClearNeedsReview={() => setOnlyNeedsReview(false)}
+        onClearSort={() => setSortKey(null)}
+        onResetAll={resetColumnFilters}
+      />
 
       {/* Main PO Table / Empty State - aligned 1:1 with Buyo WorkspaceTables Apple HIG surface */}
       <div className="rounded-[22px] border border-white/70 dark:border-white/10 bg-white dark:bg-[#141418]/95 overflow-hidden shadow-[0_8px_28px_rgba(0,0,0,0.04)] dark:shadow-[0_8px_28px_rgba(0,0,0,0.4)]">
@@ -690,7 +991,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
             </div>
             <h3 className="mt-3 text-[15px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
               {orders.length === 0
-                ? 'Chưa có đơn mua hàng (PO) nào'
+                ? 'Chưa có đơn mua hàng nào'
                 : 'Không tìm thấy đơn PO phù hợp'}
             </h3>
             <p className="mt-1 text-[13px] text-[#6e6e73] dark:text-[#a1a1a6] max-w-md mx-auto">
@@ -698,6 +999,16 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
                 ? 'Kéo thả hàng loạt file PO (PDF hoặc ảnh chụp) vào khung phía trên để tự động trích xuất và bật nhắc ngày giao hàng.'
                 : 'Thử đổi bộ lọc trạng thái hoặc nhập từ khoá khác (số PO, tên NCC, mã hàng, barcode).'}
             </p>
+            {activeColumnFilterCount > 0 && (
+              <button
+                type="button"
+                onClick={resetColumnFilters}
+                className="mt-4 inline-flex items-center gap-1.5 h-8.5 px-4 rounded-full bg-[#0071e3] hover:bg-[#0077ed] text-white text-[12.5px] font-semibold transition-[background-color,transform] duration-micro ease-spring active:scale-[0.96] cursor-pointer"
+              >
+                <SFXmark size={10} />
+                Đặt lại bộ lọc cột
+              </button>
+            )}
           </div>
         ) : (
           <>
@@ -706,7 +1017,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
               <table className="w-full text-left border-collapse text-[13px] text-[#1d1d1f] dark:text-[#f5f5f7]">
                 <thead className="bg-[#f8f8fa] dark:bg-[#19191f] border-b border-black/[0.06] dark:border-white/[0.08] text-[12px] font-bold tracking-[0.01em] text-[#1d1d1f] dark:text-[#f5f5f7] select-none">
                   <tr>
-                    <th className="w-10 px-2 py-3 text-center">
+                    <th className="w-10 px-2 py-2.5 text-center">
                       <input
                         type="checkbox"
                         checked={allVisibleChecked}
@@ -715,13 +1026,163 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
                         className="w-4 h-4 rounded text-[#0066cc] dark:text-[#2997ff] accent-[#0071e3] border-black/20 dark:border-white/20 focus:ring-0 focus:ring-offset-0 cursor-pointer active:scale-90 transition-transform duration-100 align-middle"
                       />
                     </th>
-                    <th className="py-3 px-3.5 whitespace-nowrap">Số PO</th>
-                    <th className="py-3 px-3.5 whitespace-nowrap">Nhà Cung Cấp</th>
-                    <th className="py-3 px-3.5 whitespace-nowrap">Ngày Giao</th>
-                    <th className="py-3 px-3.5 whitespace-nowrap">Mặt Hàng & Mã Hàng</th>
-                    <th className="py-3 px-3.5 whitespace-nowrap text-right">Tổng Tiền Hàng</th>
-                    <th className="py-3 px-3.5 whitespace-nowrap">Trạng Thái</th>
-                    <th className="py-3 px-4 whitespace-nowrap text-right border-l border-black/[0.06] dark:border-white/[0.08]">Thao Tác</th>
+                    <th className="py-2.5 px-3.5 whitespace-nowrap">
+                      <div className="inline-flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => handleCycleSort('poNumber')}
+                          className="inline-flex items-center gap-1 py-1 px-1.5 -ml-1.5 rounded-[8px] font-bold text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.05] dark:hover:bg-white/[0.08] transition-[background-color,transform] duration-micro ease-spring active:scale-[0.97] cursor-pointer"
+                        >
+                          <span>Số PO</span>
+                          {sortKey === 'poNumber' ? (
+                            sortDir === 'asc' ? <SFChevronUp size={10} className="text-[#0071e3]" /> : <SFChevronDown size={10} className="text-[#0071e3]" />
+                          ) : (
+                            <SFArrowUpArrowDown size={10} className="opacity-40" />
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          data-po-filter-trigger="true"
+                          onClick={(e) => handleOpenColumnPopover(e, 'branch')}
+                          title="Lọc theo kho & đối soát"
+                          aria-label="Lọc cột Số PO"
+                          className={cn(
+                            'w-6 h-6 rounded-[7px] inline-flex items-center justify-center transition-[background-color,color,transform] duration-micro ease-spring active:scale-90 cursor-pointer',
+                            branchFilter !== 'all' || onlyNeedsReview || openPopover === 'branch'
+                              ? 'bg-[#0071e3]/14 text-[#0071e3] dark:bg-[#0a84ff]/22 dark:text-[#64b5ff]'
+                              : 'text-[#6e6e73] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/[0.05] dark:hover:bg-white/[0.08]'
+                          )}
+                        >
+                          <SFLine3HorizontalDecrease size={11} />
+                        </button>
+                      </div>
+                    </th>
+                    <th className="py-2.5 px-3.5 whitespace-nowrap">
+                      <div className="inline-flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => handleCycleSort('vendorName')}
+                          className="inline-flex items-center gap-1 py-1 px-1.5 -ml-1.5 rounded-[8px] font-bold text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.05] dark:hover:bg-white/[0.08] transition-[background-color,transform] duration-micro ease-spring active:scale-[0.97] cursor-pointer"
+                        >
+                          <span>Nhà Cung Cấp</span>
+                          {sortKey === 'vendorName' ? (
+                            sortDir === 'asc' ? <SFChevronUp size={10} className="text-[#0071e3]" /> : <SFChevronDown size={10} className="text-[#0071e3]" />
+                          ) : (
+                            <SFArrowUpArrowDown size={10} className="opacity-40" />
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          data-po-filter-trigger="true"
+                          onClick={(e) => handleOpenColumnPopover(e, 'vendor')}
+                          title="Lọc theo nhà cung cấp"
+                          aria-label="Lọc cột Nhà Cung Cấp"
+                          className={cn(
+                            'w-6 h-6 rounded-[7px] inline-flex items-center justify-center transition-[background-color,color,transform] duration-micro ease-spring active:scale-90 cursor-pointer',
+                            vendorFilter !== 'all' || openPopover === 'vendor'
+                              ? 'bg-[#0071e3]/14 text-[#0071e3] dark:bg-[#0a84ff]/22 dark:text-[#64b5ff]'
+                              : 'text-[#6e6e73] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/[0.05] dark:hover:bg-white/[0.08]'
+                          )}
+                        >
+                          <SFLine3HorizontalDecrease size={11} />
+                        </button>
+                      </div>
+                    </th>
+                    <th className="py-2.5 px-3.5 whitespace-nowrap">
+                      <div className="inline-flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => handleCycleSort('deliveryDate')}
+                          className="inline-flex items-center gap-1 py-1 px-1.5 -ml-1.5 rounded-[8px] font-bold text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.05] dark:hover:bg-white/[0.08] transition-[background-color,transform] duration-micro ease-spring active:scale-[0.97] cursor-pointer"
+                        >
+                          <span>Ngày Giao</span>
+                          {sortKey === 'deliveryDate' ? (
+                            sortDir === 'asc' ? <SFChevronUp size={10} className="text-[#0071e3]" /> : <SFChevronDown size={10} className="text-[#0071e3]" />
+                          ) : (
+                            <SFArrowUpArrowDown size={10} className="opacity-40" />
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          data-po-filter-trigger="true"
+                          onClick={(e) => handleOpenColumnPopover(e, 'deliveryDate')}
+                          title="Lọc theo ngày giao"
+                          aria-label="Lọc cột Ngày Giao"
+                          className={cn(
+                            'w-6 h-6 rounded-[7px] inline-flex items-center justify-center transition-[background-color,color,transform] duration-micro ease-spring active:scale-90 cursor-pointer',
+                            datePreset !== 'all' || openPopover === 'deliveryDate'
+                              ? 'bg-[#0071e3]/14 text-[#0071e3] dark:bg-[#0a84ff]/22 dark:text-[#64b5ff]'
+                              : 'text-[#6e6e73] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/[0.05] dark:hover:bg-white/[0.08]'
+                          )}
+                        >
+                          <SFLine3HorizontalDecrease size={11} />
+                        </button>
+                      </div>
+                    </th>
+                    <th className="py-2.5 px-3.5 whitespace-nowrap">Mặt Hàng & Mã Hàng</th>
+                    <th className="py-2.5 px-3.5 whitespace-nowrap text-right">
+                      <div className="inline-flex items-center justify-end gap-1">
+                        <button
+                          type="button"
+                          onClick={() => handleCycleSort('grandTotal')}
+                          className="inline-flex items-center gap-1 py-1 px-1.5 rounded-[8px] font-bold text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.05] dark:hover:bg-white/[0.08] transition-[background-color,transform] duration-micro ease-spring active:scale-[0.97] cursor-pointer"
+                        >
+                          <span>Tổng Tiền Hàng</span>
+                          {sortKey === 'grandTotal' ? (
+                            sortDir === 'asc' ? <SFChevronUp size={10} className="text-[#0071e3]" /> : <SFChevronDown size={10} className="text-[#0071e3]" />
+                          ) : (
+                            <SFArrowUpArrowDown size={10} className="opacity-40" />
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          data-po-filter-trigger="true"
+                          onClick={(e) => handleOpenColumnPopover(e, 'grandTotal')}
+                          title="Lọc theo khoảng tổng tiền"
+                          aria-label="Lọc cột Tổng Tiền Hàng"
+                          className={cn(
+                            'w-6 h-6 rounded-[7px] inline-flex items-center justify-center transition-[background-color,color,transform] duration-micro ease-spring active:scale-90 cursor-pointer',
+                            amountTier !== 'all' || openPopover === 'grandTotal'
+                              ? 'bg-[#0071e3]/14 text-[#0071e3] dark:bg-[#0a84ff]/22 dark:text-[#64b5ff]'
+                              : 'text-[#6e6e73] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/[0.05] dark:hover:bg-white/[0.08]'
+                          )}
+                        >
+                          <SFLine3HorizontalDecrease size={11} />
+                        </button>
+                      </div>
+                    </th>
+                    <th className="py-2.5 px-3.5 whitespace-nowrap">
+                      <div className="inline-flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => handleCycleSort('status')}
+                          className="inline-flex items-center gap-1 py-1 px-1.5 -ml-1.5 rounded-[8px] font-bold text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.05] dark:hover:bg-white/[0.08] transition-[background-color,transform] duration-micro ease-spring active:scale-[0.97] cursor-pointer"
+                        >
+                          <span>Trạng Thái</span>
+                          {sortKey === 'status' ? (
+                            sortDir === 'asc' ? <SFChevronUp size={10} className="text-[#0071e3]" /> : <SFChevronDown size={10} className="text-[#0071e3]" />
+                          ) : (
+                            <SFArrowUpArrowDown size={10} className="opacity-40" />
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          data-po-filter-trigger="true"
+                          onClick={(e) => handleOpenColumnPopover(e, 'status')}
+                          title="Lọc theo trạng thái"
+                          aria-label="Lọc cột Trạng Thái"
+                          className={cn(
+                            'w-6 h-6 rounded-[7px] inline-flex items-center justify-center transition-[background-color,color,transform] duration-micro ease-spring active:scale-90 cursor-pointer',
+                            statusFilters.length > 0 || openPopover === 'status'
+                              ? 'bg-[#0071e3]/14 text-[#0071e3] dark:bg-[#0a84ff]/22 dark:text-[#64b5ff]'
+                              : 'text-[#6e6e73] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/[0.05] dark:hover:bg-white/[0.08]'
+                          )}
+                        >
+                          <SFLine3HorizontalDecrease size={11} />
+                        </button>
+                      </div>
+                    </th>
+                    <th className="py-2.5 px-4 whitespace-nowrap text-right border-l border-black/[0.06] dark:border-white/[0.08]">Thao Tác</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-black/[0.045] dark:divide-white/[0.055]">
@@ -749,7 +1210,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
                         <td className="py-3 px-3.5 align-middle">
                           <div className="flex items-center gap-1.5">
                             <QuickCopyChip
-                              value={po.poNumber}
+                              value={stripPOPrefix(po.poNumber)}
                               copyValue={stripPOPrefix(po.poNumber)}
                               label="số PO"
                               size="sm"
@@ -869,7 +1330,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
                   >
                     <div className="flex items-center justify-between gap-2">
                       <QuickCopyChip
-                        value={po.poNumber}
+                        value={stripPOPrefix(po.poNumber)}
                         copyValue={stripPOPrefix(po.poNumber)}
                         label="số PO"
                         size="sm"
@@ -931,6 +1392,35 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
           </>
         )}
       </div>
+
+      {/* Apple HIG Solid-Surface Column Filter Popover */}
+      <POColumnFilterPopover
+        openPopover={openPopover}
+        popoverPos={popoverPos}
+        popoverRef={popoverRef}
+        uniqueBranches={uniqueBranches.map((b) => b.name)}
+        branchFilter={branchFilter}
+        setBranchFilter={setBranchFilter}
+        filteredVendors={filteredVendorsForPopover.map((v) => v.name)}
+        vendorFilter={vendorFilter}
+        setVendorFilter={setVendorFilter}
+        vendorSearch={vendorSearch}
+        setVendorSearch={setVendorSearch}
+        datePreset={datePreset}
+        setDatePreset={setDatePreset}
+        dateFrom={dateFrom}
+        setDateFrom={setDateFrom}
+        dateTo={dateTo}
+        setDateTo={setDateTo}
+        amountTier={amountTier}
+        setAmountTier={setAmountTier}
+        statusFilters={statusFilters}
+        onToggleStatus={toggleStatusFilter}
+        onClearStatus={() => setStatusFilters([])}
+        onlyNeedsReview={onlyNeedsReview}
+        setOnlyNeedsReview={setOnlyNeedsReview}
+        onClose={() => setOpenPopover(null)}
+      />
 
       {/* Slide-Over Detail Drawer */}
       <PODetailDrawer po={selectedPo} onClose={() => setSelectedPoId(null)} />

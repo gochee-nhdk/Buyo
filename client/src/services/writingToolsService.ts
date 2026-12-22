@@ -2127,14 +2127,14 @@ export const extractLiveTextBlocksWithGeminiFailover = async (
   const base64Data = dataUrlMatch[2];
 
   const bboxPrompt =
-    'Exhaustive full-frame multilingual OCR (Vietnamese, English, code, UI). Systematically scan EVERY visual line from top-left to bottom-right-do NOT stop early and do NOT skip ANY readable text, including dimmed background windows, dark-mode text, inline code/commands, muted gray helper captions, footnotes, and small pills:\n' +
+    'Exhaustive full-frame multilingual OCR (Vietnamese, English, numbers, SKUs, PO numbers, barcodes, prices, code, UI). Systematically scan EVERY visual line from top-left to bottom-right-do NOT stop early and do NOT skip ANY readable text, including dimmed background windows, dark-mode text, inline code/commands, muted gray helper captions, footnotes, table cells, and small pills:\n' +
     '1) Top & navigation chrome: window titles, address bars, bookmarks, segmented tabs (emit EVERY tab label individually).\n' +
     '2) Colored buttons, pills & status badges: NEVER miss white text on blue/colored pills (e.g. "Ghi chú", "Thêm Tài khoản"), green/colored status labels (e.g. "Đã lưu"), muted gray helper text, disclaimers, timestamps, or search placeholders.\n' +
-    '3) Main prose, code blocks, forms, tables & floating panels: EVERY line of paragraphs, bullet points, inline code snippets (e.g. "useAnimatedPresence", "cubic-bezier(0.22, 1, 0.36, 1)", terminal commands like "git -C D:\\Buyo push origin main"), headings, field labels, input values, emails, full URLs, hotlines/phones, addresses, store codes, and rich-text formatting buttons ("B", "I", "U", "S", "H1", "H2", "H3").\n' +
+    '3) Main prose, tables, receipts/POs, code blocks & forms: EVERY line of paragraphs, bullet points, SKU/barcode/PO numbers, quantities, unit prices, totals, dates, inline code snippets, terminal commands, headings, field labels, input values, emails, full URLs, hotlines/phones, addresses, store codes, and rich-text formatting buttons ("B", "I", "U", "S", "H1", "H2", "H3").\n' +
     '4) Dimmed background & bottom chrome: readable text behind semi-transparent overlays, footer buttons, status bars, taskbar clock/date.\n' +
     'Return ONLY a JSON array: [{"t":"exact text","b":[ymin,xmin,ymax,xmax]}]\n' +
     'STRICT ACCURACY RULES:\n' +
-    '- "t": 100% verbatim characters, punctuation, and Vietnamese diacritics (sắc/huyền/hỏi/ngã/nặng, ă/â/đ/ê/ô/ơ/ư). Never truncate leading/trailing characters of URLs, paths, or code. Preserve exact digits and letters (never confuse 0/O, 1/l/I, 5/S, 8/B). Never translate, summarize, guess, or omit lines.\n' +
+    '- "t": 100% verbatim characters, punctuation, and Vietnamese diacritics (sắc/huyền/hỏi/ngã/nặng, ă/â/đ/ê/ô/ơ/ư). Never truncate leading/trailing characters of URLs, paths, numbers, or code. Preserve exact digits and letters (never confuse 0/O, 1/l/I, 5/S, 8/B). Never translate, summarize, guess, or omit lines.\n' +
     '- "b": TIGHT integer [ymin,xmin,ymax,xmax] (0..1000) enclosing ONLY the text glyphs-NEVER include adjacent icons (envelope, shield, checkmark, paper-plane, gear) or button borders/padding inside "b".\n' +
     '- ZERO ICON HALLUCINATIONS: NEVER emit standalone UI icons or icon buttons (paper-plane send icon, envelope/mail icon, gear/settings, trash, bell, close X, search magnifying glass, checkmark ✓ alone, checkboxes, arrows, avatars, masked password dots ••••••, pure punctuation, or unreadable tiny thumbnails). If a label has a leading icon (like "✓ Đã lưu" or "✉ Gửi mail"), output ONLY the text ("Đã lưu", "Gửi mail") with "b" tightly wrapping the letters only.\n' +
     '- Emit one entry per visual text line (keeping continuous phrases and inline code on the same visual line together), while ALWAYS splitting separate tabs, buttons, toolbar items, status badges, and table columns into separate entries. Return [] if no readable text.';
@@ -2151,7 +2151,7 @@ export const extractLiveTextBlocksWithGeminiFailover = async (
     },
   };
 
-  for (const keyObj of visionKeys.slice(0, 2)) {
+  for (const keyObj of visionKeys.slice(0, 4)) {
     if (signal?.aborted) return null;
     const cleanKey = keyObj.key.trim();
     const isVertexKey = isVertexExpressKey(cleanKey);
@@ -2173,7 +2173,7 @@ export const extractLiveTextBlocksWithGeminiFailover = async (
               const reqController = new AbortController();
               const onOuterAbort = () => reqController.abort();
               signal?.addEventListener('abort', onOuterAbort, { once: true });
-              const reqTimer = setTimeout(() => reqController.abort(), 28000);
+              const reqTimer = setTimeout(() => reqController.abort(), 24000);
               try {
                 const generationConfig =
                   tier === 'full'
@@ -2187,12 +2187,14 @@ export const extractLiveTextBlocksWithGeminiFailover = async (
                       })
                     : tier === 'no-media-res'
                     ? buildGeminiGenerationConfig(model, {
+                        temperature: 0.0,
                         maxOutputTokens: 16384,
                         responseMimeType: 'application/json',
                         responseSchema: liveTextResponseSchema,
                         thinkingLevel: 'low',
                       })
                     : {
+                        temperature: 0.0,
                         maxOutputTokens: 16384,
                         responseMimeType: 'application/json',
                       };

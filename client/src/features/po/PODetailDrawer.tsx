@@ -253,11 +253,13 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose }) =
     }
   };
 
+  const displayPoNumber = stripPOPrefix(activePo.poNumber);
+
   return createPortal(
     <div
       role="dialog"
       aria-modal="true"
-      aria-label={`Chi tiết đơn mua hàng ${activePo.poNumber}`}
+      aria-label={`Chi tiết đơn mua hàng ${displayPoNumber}`}
       className="fixed inset-0 z-shell-overlay flex justify-end"
     >
       {/* Solid dark scrim (zero backdrop-filter per Apple HIG solid-surface standard) */}
@@ -285,10 +287,10 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose }) =
               <div className="w-8 h-8 rounded-xl bg-[#0071e3]/12 dark:bg-[#0a84ff]/20 text-[#0071e3] dark:text-[#4da6ff] flex items-center justify-center shrink-0">
                 <SFShippingboxFill size={16} />
               </div>
-              <h2 className="sr-only">{activePo.poNumber}</h2>
+              <h2 className="sr-only">{displayPoNumber}</h2>
               <QuickCopyChip
-                value={activePo.poNumber}
-                copyValue={stripPOPrefix(activePo.poNumber)}
+                value={displayPoNumber}
+                copyValue={displayPoNumber}
                 label="số PO"
                 size="md"
                 alwaysShowIcon

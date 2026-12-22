@@ -1319,13 +1319,16 @@ async function importFullBackup(
     // ── Step 9b: Import Purchase Orders (only structured Buyo PO records with poNumber & items)
     if (Array.isArray(payload.poOrders) && payload.poOrders.length > 0) {
       progress('Đang nhập Đơn mua hàng (PO)...');
+      const normalizePoNum = (val?: string) =>
+        (val || '').trim().replace(/^#?\s*PO\s*[-_.:/\s]+/i, '').replace(/^#?\s*PO(?=[0-9]{3,})/i, '').trim();
       const existingPOIds = new Set(existingPOs.map((e) => e.id));
       for (const rawPo of payload.poOrders) {
         if (!rawPo || typeof rawPo !== 'object') continue;
         const po = rawPo as Partial<PurchaseOrderRecord>;
         if (!po.poNumber || !Array.isArray(po.items)) continue;
+        const cleanPoNumber = normalizePoNum(po.poNumber);
         const dup = existingPOs.find(
-          (e) => e.id === po.id || (po.poNumber && norm(e.poNumber) === norm(po.poNumber))
+          (e) => e.id === po.id || (cleanPoNumber && norm(normalizePoNum(e.poNumber)) === norm(cleanPoNumber))
         );
         if (dup) {
           if (conflictStrategy === 'skip') {
@@ -1335,6 +1338,7 @@ async function importFullBackup(
           if (conflictStrategy === 'overwrite') {
             await idbPut<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS, {
               ...(po as PurchaseOrderRecord),
+              poNumber: cleanPoNumber,
               id: dup.id,
               updatedAt: now,
             });
@@ -1346,6 +1350,7 @@ async function importFullBackup(
         existingPOIds.add(nextPoId);
         await idbPut<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS, {
           ...(po as PurchaseOrderRecord),
+          poNumber: cleanPoNumber,
           id: nextPoId,
           updatedAt: now,
         });

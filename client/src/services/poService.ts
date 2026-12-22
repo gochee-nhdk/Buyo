@@ -20,6 +20,7 @@ import {
   getVietnamTodayISO,
   parsePOFile,
   reconcilePurchaseOrder,
+  stripPOPrefix,
 } from './poParser';
 import { triggerXlsxDownload } from './xlsxAppleEnhancer';
 
@@ -125,17 +126,44 @@ export function sortPurchaseOrders(
 
 class POService {
   async getAllPOs(): Promise<PurchaseOrderRecord[]> {
-    const items = await idbGetAll<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS);
+    const rawItems = await idbGetAll<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS);
+    // Auto-normalize any legacy PO numbers that still carry a "PO-" prefix so UI, search, export & dedup stay 100% consistent
+    const migrations: Promise<void>[] = [];
+    const items = rawItems.map((po) => {
+      const normalized = stripPOPrefix(po.poNumber);
+      if (normalized && normalized !== po.poNumber) {
+        const fixed: PurchaseOrderRecord = { ...po, poNumber: normalized };
+        migrations.push(
+          idbPut<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS, fixed)
+            .then(() => undefined)
+            .catch(() => undefined)
+        );
+        return fixed;
+      }
+      return po;
+    });
+    if (migrations.length > 0) {
+      await Promise.all(migrations);
+    }
     return sortPurchaseOrders(items);
   }
 
   async getPOById(id: string): Promise<PurchaseOrderRecord | undefined> {
-    return (await idbGetById<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS, id)) ?? undefined;
+    const found = await idbGetById<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS, id);
+    if (!found) return undefined;
+    const normalized = stripPOPrefix(found.poNumber);
+    if (normalized && normalized !== found.poNumber) {
+      const fixed: PurchaseOrderRecord = { ...found, poNumber: normalized };
+      await idbPut<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS, fixed).catch(() => {});
+      return fixed;
+    }
+    return found;
   }
 
   async savePO(record: PurchaseOrderRecord): Promise<PurchaseOrderRecord> {
     const updated: PurchaseOrderRecord = {
       ...record,
+      poNumber: stripPOPrefix(record.poNumber),
       updatedAt: new Date().toISOString(),
     };
     await idbPut<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS, updated);
@@ -154,9 +182,15 @@ class POService {
       patch.deliveryDate.trim() !== '' &&
       patch.deliveryDate !== existing.deliveryDate;
 
+    const nextPoNumber =
+      typeof patch.poNumber === 'string'
+        ? stripPOPrefix(patch.poNumber)
+        : stripPOPrefix(existing.poNumber);
+
     const merged: PurchaseOrderRecord = {
       ...existing,
       ...patch,
+      poNumber: nextPoNumber,
       // Reset delivery reminder markers automatically when delivery date is rescheduled
       ...(deliveryChanged ? { remindedAt: {} } : {}),
       updatedAt: new Date().toISOString(),
@@ -312,7 +346,8 @@ class POService {
     const byPoNumber = new Map<string, PurchaseOrderRecord>();
     for (const po of existingAll) {
       if (po.sourceHash) byHash.set(po.sourceHash, po);
-      if (po.poNumber) byPoNumber.set(po.poNumber.toUpperCase(), po);
+      const cleanKey = stripPOPrefix(po.poNumber).toUpperCase();
+      if (cleanKey) byPoNumber.set(cleanKey, po);
     }
 
     let created = 0;
@@ -334,7 +369,7 @@ class POService {
       callbacks?.onItemUpdate?.({ ...entry.uploadItem });
     }
 
-    const CONCURRENCY = 4;
+    const CONCURRENCY = 6;
     let cursor = 0;
     // Serialize only the fast dedupe+IndexedDB commit step so parallel workers
     // never race when two files in the same batch share a hash or PO number.
@@ -361,7 +396,8 @@ class POService {
 
           await enqueueCommit(async () => {
             const hash = parsed.record.sourceHash;
-            const poKey = (parsed.record.poNumber || '').trim().toUpperCase();
+            parsed.record.poNumber = stripPOPrefix(parsed.record.poNumber);
+            const poKey = parsed.record.poNumber.toUpperCase();
 
             // Exact byte-identical file already imported -> skip cleanly
             const exactDup = byHash.get(hash);

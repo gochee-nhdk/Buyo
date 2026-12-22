@@ -43,7 +43,7 @@ const po124985Tokens: POParseTextToken[] = [
 ];
 
 const res1 = parsePOTextItems(po124985Tokens, '124985 - LÀ RƯỢU VIỆT - ANTSOMI.pdf', 'hash_124985', 1);
-assert.strictEqual(res1.record.poNumber, 'PO-124985');
+assert.strictEqual(res1.record.poNumber, '124985');
 assert.strictEqual(res1.record.vendorCode, 'V0002011');
 assert.strictEqual(res1.record.vendorName, 'HỘ KINH DOANH LÀ RƯỢU VIỆT');
 assert.strictEqual(res1.record.documentDate, '2026-12-13');
@@ -83,7 +83,7 @@ const po124986Tokens: POParseTextToken[] = [
 ];
 
 const res2 = parsePOTextItems(po124986Tokens, '124986 - JUST VIỆT - ANTSOMI.pdf', 'hash_124986', 1);
-assert.strictEqual(res2.record.poNumber, 'PO-124986');
+assert.strictEqual(res2.record.poNumber, '124986');
 assert.strictEqual(res2.record.vendorCode, 'V0000344');
 assert.strictEqual(res2.record.vendorName, 'CÔNG TY TNHH JUST VIET');
 assert.strictEqual(res2.record.deliveryDate, '2026-12-16');
@@ -113,6 +113,9 @@ assert.strictEqual(parseMoneyNumber('1,040,498.00'), 1040498);
 assert.strictEqual(parseMoneyNumber('36.900.000'), 36900000);
 assert.strictEqual(stripPOPrefix('PO-124442'), '124442');
 assert.strictEqual(stripPOPrefix('po_998877'), '998877');
+assert.strictEqual(stripPOPrefix('#PO-125816'), '125816');
+assert.strictEqual(stripPOPrefix('PO 125855'), '125855');
+assert.strictEqual(stripPOPrefix('PO125851'), '125851');
 assert.ok(/^\d{4}-\d{2}-\d{2}$/.test(getVietnamTodayISO()));
 console.log('[PASS] 4. Date, Money, stripPOPrefix & PO Status state machine verified');
 
@@ -129,6 +132,7 @@ const shiftedTokens: POParseTextToken[] = [
   { page: 1, y: 532, x: 516.7, text: '39,852,000.00' },
 ];
 const resShifted = parsePOTextItems(shiftedTokens, '124442.pdf', 'hash_124442', 1);
+assert.strictEqual(resShifted.record.poNumber, '124442');
 assert.strictEqual(resShifted.record.grandTotal, 39852000);
 const zeroCheck = reconcilePurchaseOrder({ ...resShifted.record, grandTotal: 0 });
 assert.strictEqual(zeroCheck.needsReview, true);

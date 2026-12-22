@@ -1,0 +1,173 @@
+import React from 'react';
+import { SFXmark } from '@/components/ui/AppleIcon';
+import type { POComputedStatus } from '@/types/po';
+import { formatISODateVi } from '@/services/poParser';
+
+export type POSortKey = 'poNumber' | 'vendorName' | 'deliveryDate' | 'grandTotal' | 'status';
+export type POSortDir = 'asc' | 'desc';
+export type PODatePreset = 'all' | 'today' | 'next_7_days' | 'this_month' | 'overdue' | 'custom';
+export type POAmountTier = 'all' | 'under_5m' | '5m_20m' | '20m_50m' | 'over_50m';
+
+const DATE_PRESET_LABELS: Record<PODatePreset, string> = {
+  all: 'Tất cả',
+  today: 'Giao hôm nay',
+  next_7_days: '7 ngày tới',
+  this_month: 'Tháng này',
+  overdue: 'Quá hạn',
+  custom: 'Khoảng ngày',
+};
+
+const AMOUNT_TIER_LABELS: Record<POAmountTier, string> = {
+  all: 'Tất cả',
+  under_5m: 'Dưới 5 triệu',
+  '5m_20m': '5 - 20 triệu',
+  '20m_50m': '20 - 50 triệu',
+  over_50m: 'Trên 50 triệu',
+};
+
+const STATUS_LABELS: Record<POComputedStatus, string> = {
+  overdue: 'Quá hạn',
+  due_today: 'Giao hôm nay',
+  scheduled: 'Chờ giao',
+  partially_received: 'Nhận một phần',
+  received: 'Đã nhận đủ',
+  cancelled: 'Đã huỷ',
+};
+
+const SORT_LABELS: Record<POSortKey, string> = {
+  poNumber: 'Số PO',
+  vendorName: 'Nhà cung cấp',
+  deliveryDate: 'Ngày giao',
+  grandTotal: 'Tổng tiền',
+  status: 'Trạng thái',
+};
+
+export interface POActiveFilterStripProps {
+  branchFilter: string;
+  vendorFilter: string;
+  datePreset: PODatePreset;
+  dateFrom: string;
+  dateTo: string;
+  amountTier: POAmountTier;
+  statusFilters: POComputedStatus[];
+  onlyNeedsReview: boolean;
+  sortKey: POSortKey | null;
+  sortDir: POSortDir;
+  filteredCount: number;
+  totalCount: number;
+  onClearBranch: () => void;
+  onClearVendor: () => void;
+  onClearDate: () => void;
+  onClearAmount: () => void;
+  onToggleStatus: (st: POComputedStatus) => void;
+  onClearNeedsReview: () => void;
+  onClearSort: () => void;
+  onResetAll: () => void;
+}
+
+const Chip: React.FC<{ label: string; value: string; onRemove: () => void }> = ({
+  label,
+  value,
+  onRemove,
+}) => (
+  <span className="inline-flex items-center gap-1.5 h-7 pl-2.5 pr-1.5 rounded-full bg-[#0071e3]/10 dark:bg-[#0a84ff]/18 text-[12px] text-[#0066cc] dark:text-[#64b5ff] font-medium transition-[background-color,transform] duration-micro ease-spring">
+    <span className="text-[#6e6e73] dark:text-[#a1a1a6] font-normal">{label}:</span>
+    <span className="font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] max-w-[160px] truncate">{value}</span>
+    <button
+      type="button"
+      onClick={onRemove}
+      aria-label={`Bỏ lọc ${label}`}
+      className="w-4 h-4 rounded-full flex items-center justify-center hover:bg-black/10 dark:hover:bg-white/15 text-[#6e6e73] dark:text-[#a1a1a6] hover:text-[#1d1d1f] dark:hover:text-white transition-colors duration-micro cursor-pointer"
+    >
+      <SFXmark size={9} />
+    </button>
+  </span>
+);
+
+export const POActiveFilterStrip: React.FC<POActiveFilterStripProps> = ({
+  branchFilter,
+  vendorFilter,
+  datePreset,
+  dateFrom,
+  dateTo,
+  amountTier,
+  statusFilters,
+  onlyNeedsReview,
+  sortKey,
+  sortDir,
+  filteredCount,
+  totalCount,
+  onClearBranch,
+  onClearVendor,
+  onClearDate,
+  onClearAmount,
+  onToggleStatus,
+  onClearNeedsReview,
+  onClearSort,
+  onResetAll,
+}) => {
+  const hasAny =
+    branchFilter !== 'all' ||
+    vendorFilter !== 'all' ||
+    datePreset !== 'all' ||
+    amountTier !== 'all' ||
+    statusFilters.length > 0 ||
+    onlyNeedsReview ||
+    sortKey !== null;
+
+  if (!hasAny) return null;
+
+  const dateText =
+    datePreset === 'custom'
+      ? `${dateFrom ? formatISODateVi(dateFrom) : '...'} - ${dateTo ? formatISODateVi(dateTo) : '...'}`
+      : DATE_PRESET_LABELS[datePreset];
+
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-[16px] bg-white dark:bg-[#141418] border border-black/[0.06] dark:border-white/[0.09] shadow-[0_2px_10px_rgba(0,0,0,0.025)] animate-fade-in-up">
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className="text-[12px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] mr-1 tabular-nums">
+          Đang lọc ({filteredCount}/{totalCount}):
+        </span>
+        {branchFilter !== 'all' && (
+          <Chip label="Kho" value={branchFilter} onRemove={onClearBranch} />
+        )}
+        {vendorFilter !== 'all' && (
+          <Chip label="NCC" value={vendorFilter} onRemove={onClearVendor} />
+        )}
+        {datePreset !== 'all' && (
+          <Chip label="Ngày giao" value={dateText} onRemove={onClearDate} />
+        )}
+        {amountTier !== 'all' && (
+          <Chip label="Tổng tiền" value={AMOUNT_TIER_LABELS[amountTier]} onRemove={onClearAmount} />
+        )}
+        {statusFilters.map((st) => (
+          <Chip
+            key={st}
+            label="Trạng thái"
+            value={STATUS_LABELS[st]}
+            onRemove={() => onToggleStatus(st)}
+          />
+        ))}
+        {onlyNeedsReview && (
+          <Chip label="Đối soát" value="Cần kiểm tra" onRemove={onClearNeedsReview} />
+        )}
+        {sortKey && (
+          <Chip
+            label="Sắp xếp"
+            value={`${SORT_LABELS[sortKey]} (${sortDir === 'asc' ? 'Tăng dần' : 'Giảm dần'})`}
+            onRemove={onClearSort}
+          />
+        )}
+      </div>
+
+      <button
+        type="button"
+        onClick={onResetAll}
+        className="inline-flex items-center gap-1 h-7 px-2.5 rounded-full text-[12px] font-semibold text-[#0071e3] dark:text-[#4da6ff] hover:bg-[#0071e3]/10 dark:hover:bg-[#0a84ff]/15 transition-[background-color,transform] duration-micro ease-spring active:scale-[0.96] cursor-pointer shrink-0"
+      >
+        <SFXmark size={10} />
+        Xoá tất cả bộ lọc
+      </button>
+    </div>
+  );
+};

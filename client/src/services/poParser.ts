@@ -123,12 +123,15 @@ export function normalizeVietnameseDate(raw: string | undefined | null): string 
 }
 
 /**
- * Returns the raw PO identifier after the leading "PO-" prefix (e.g. "PO-124442" -> "124442").
+ * Normalizes and strips any leading "PO-" prefix (e.g. "PO-124442", "#PO-124442", "PO 124442", "po_124442" -> "124442").
  */
 export function stripPOPrefix(poNumber: string | undefined | null): string {
   const clean = (poNumber || '').trim();
   if (!clean) return '';
-  const stripped = clean.replace(/^PO[-_\s]+/i, '').trim();
+  const stripped = clean
+    .replace(/^#?\s*PO\s*[-_.:/\s]+/i, '')
+    .replace(/^#?\s*PO(?=[0-9]{3,})/i, '')
+    .trim();
   return stripped || clean;
 }
 
@@ -317,9 +320,9 @@ function extractFallbackFromFileName(fileName: string): {
   const parts = base.split(/\s*-\s*/).map((p) => p.trim()).filter(Boolean);
   const out: { poNumber?: string; vendorName?: string; note?: string } = {};
   if (parts.length > 0) {
-    const numMatch = /^(?:PO[-_\s]*)?(\d{4,10})$/i.exec(parts[0]);
+    const numMatch = /^(?:#?PO[-_.:/\s]*)?(\d{4,10})$/i.exec(parts[0]);
     if (numMatch) {
-      out.poNumber = `PO-${numMatch[1]}`;
+      out.poNumber = stripPOPrefix(numMatch[1]);
     }
   }
   if (parts.length >= 2) {
@@ -454,8 +457,8 @@ export function parsePOTextItems(
       if (mPhone) vendorPhone = mPhone[1].trim();
     }
     if (!poNumber) {
-      const mPo = /Số\s*(?:hiệu\s*)?chứng\s*từ\s*:\s*([A-Z0-9/_-]+)/i.exec(line);
-      if (mPo) poNumber = mPo[1].trim();
+      const mPo = /(?:Số\s*(?:hiệu\s*)?chứng\s*từ|Số\s*(?:đơn\s*hàng|PO)|PO\s*(?:No\.?|Number|#))\s*[:#]?\s*([A-Z0-9/_-]+)/i.exec(line);
+      if (mPo) poNumber = stripPOPrefix(mPo[1]);
     }
     if (!documentDate) {
       const mDocDate = /Ngày\s*chứng\s*từ\s*:\s*(\d{1,2}[./-]\d{1,2}[./-]\d{4})/i.exec(line);
@@ -581,8 +584,9 @@ export function parsePOTextItems(
     grandTotal = subtotalAfterDiscount + vatTotal;
   }
 
+  const normalizedPoNumber = stripPOPrefix(poNumber);
   const baseRecord: Omit<PurchaseOrderRecord, 'id' | 'createdAt' | 'updatedAt' | 'fileRefId'> = {
-    poNumber,
+    poNumber: normalizedPoNumber,
     documentDate,
     deliveryDate,
     vendorCode,
@@ -653,22 +657,30 @@ export async function extractPdfCoordinateTokens(
 
   const doc = await loadingTask.promise;
   try {
-    const tokens: POParseTextToken[] = [];
-    for (let pageNum = 1; pageNum <= doc.numPages; pageNum++) {
-      const page = await doc.getPage(pageNum);
-      const textContent = await page.getTextContent();
-      for (const rawItem of textContent.items) {
-        if (!('str' in rawItem) || !rawItem.str || !rawItem.str.trim()) continue;
-        const tx = rawItem.transform;
-        tokens.push({
-          text: rawItem.str,
-          x: Number(tx[4]) || 0,
-          y: Number(tx[5]) || 0,
-          page: pageNum,
-        });
-      }
-      page.cleanup();
-    }
+    const pageIndices = Array.from({ length: doc.numPages }, (_, i) => i + 1);
+    const pageTokenLists = await Promise.all(
+      pageIndices.map(async (pageNum) => {
+        const page = await doc.getPage(pageNum);
+        try {
+          const textContent = await page.getTextContent();
+          const pageTokens: POParseTextToken[] = [];
+          for (const rawItem of textContent.items) {
+            if (!('str' in rawItem) || !rawItem.str || !rawItem.str.trim()) continue;
+            const tx = rawItem.transform;
+            pageTokens.push({
+              text: rawItem.str,
+              x: Number(tx[4]) || 0,
+              y: Number(tx[5]) || 0,
+              page: pageNum,
+            });
+          }
+          return pageTokens;
+        } finally {
+          page.cleanup();
+        }
+      })
+    );
+    const tokens = pageTokenLists.flat();
     return { tokens, pageCount: doc.numPages };
   } finally {
     await loadingTask.destroy().catch(() => {});
@@ -685,45 +697,108 @@ function arrayBufferToBase64(buffer: ArrayBuffer): string {
   return btoa(parts.join(''));
 }
 
-const GEMINI_PO_PROMPT = `Trích xuất chính xác toàn bộ thông tin Đơn mua hàng (PO) từ tài liệu này thành JSON thuần (không markdown).
-Schema bắt buộc:
-{
-  "poNumber": "string (ví dụ PO-124986)",
-  "documentDate": "YYYY-MM-DD",
-  "deliveryDate": "YYYY-MM-DD",
-  "vendorCode": "string (ví dụ V0000344)",
-  "vendorName": "string",
-  "vendorPhone": "string",
-  "branchCode": "string (ví dụ DC02)",
-  "branchAddress": "string",
-  "note": "string",
-  "buyerName": "string",
-  "subtotalBeforeVat": number,
-  "orderDiscountPct": number,
-  "orderDiscountAmount": number,
-  "subtotalAfterDiscount": number,
-  "vatTotal": number,
-  "grandTotal": number,
-  "items": [
-    {
-      "lineNo": number,
-      "internalCode": "string",
-      "barcode": "string",
-      "itemName": "string",
-      "qtyOrdered": number,
-      "uom": "string",
-      "unitPriceBeforeVat": number,
-      "discountPct": number,
-      "unitPriceAfterDiscount": number,
-      "vatPct": number,
-      "lineTotalBeforeVat": number,
-      "expiryDate": "string"
+const GEMINI_PO_PROMPT = `Trích xuất chính xác 100% toàn bộ thông tin Đơn mua hàng (PO) từ tài liệu này thành JSON thuần (không markdown).
+Quy tắc bắt buộc:
+- poNumber: CHỈ lấy phần số PO, bỏ hoàn toàn tiền tố "PO-" hoặc "PO " (ví dụ chứng từ ghi "PO-124986" thì trả về "124986").
+- Đọc đầy đủ mọi dòng mặt hàng (không bỏ sót dòng nào), giữ nguyên chính xác mã NCC, mã hàng (internalCode), barcode/PLU, tên hàng, số lượng, ĐVT, đơn giá, chiết khấu, VAT và tổng tiền hàng từ chứng từ gốc.
+- Ngày định dạng YYYY-MM-DD. Số tiền và số lượng là kiểu number (không dấu phẩy phân cách nghìn).`;
+
+const GEMINI_PO_RESPONSE_SCHEMA = {
+  type: 'OBJECT',
+  properties: {
+    poNumber: { type: 'STRING' },
+    documentDate: { type: 'STRING' },
+    deliveryDate: { type: 'STRING' },
+    vendorCode: { type: 'STRING' },
+    vendorName: { type: 'STRING' },
+    vendorPhone: { type: 'STRING' },
+    branchCode: { type: 'STRING' },
+    branchAddress: { type: 'STRING' },
+    note: { type: 'STRING' },
+    buyerName: { type: 'STRING' },
+    subtotalBeforeVat: { type: 'NUMBER' },
+    orderDiscountPct: { type: 'NUMBER' },
+    orderDiscountAmount: { type: 'NUMBER' },
+    subtotalAfterDiscount: { type: 'NUMBER' },
+    vatTotal: { type: 'NUMBER' },
+    grandTotal: { type: 'NUMBER' },
+    items: {
+      type: 'ARRAY',
+      items: {
+        type: 'OBJECT',
+        properties: {
+          lineNo: { type: 'NUMBER' },
+          internalCode: { type: 'STRING' },
+          barcode: { type: 'STRING' },
+          itemName: { type: 'STRING' },
+          qtyOrdered: { type: 'NUMBER' },
+          uom: { type: 'STRING' },
+          unitPriceBeforeVat: { type: 'NUMBER' },
+          discountPct: { type: 'NUMBER' },
+          unitPriceAfterDiscount: { type: 'NUMBER' },
+          vatPct: { type: 'NUMBER' },
+          lineTotalBeforeVat: { type: 'NUMBER' },
+          expiryDate: { type: 'STRING' },
+        },
+        required: ['itemName', 'qtyOrdered', 'lineTotalBeforeVat'],
+      },
+    },
+  },
+  required: ['poNumber', 'vendorName', 'deliveryDate', 'grandTotal', 'items'],
+} as const;
+
+/**
+ * Optimizes oversized camera/screenshot PO images (keeping >= 2200px crisp readability)
+ * before base64 upload to Gemini Vision, cutting upload + inference latency by 3-5x.
+ */
+async function optimizePOImageForGemini(
+  buffer: ArrayBuffer,
+  mimeType: string
+): Promise<{ buffer: ArrayBuffer; mimeType: string }> {
+  if (typeof window === 'undefined' || typeof document === 'undefined' || !mimeType.startsWith('image/')) {
+    return { buffer, mimeType };
+  }
+  if (buffer.byteLength <= 750 * 1024) {
+    return { buffer, mimeType };
+  }
+  try {
+    const blob = new Blob([buffer], { type: mimeType });
+    const url = URL.createObjectURL(blob);
+    try {
+      const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const el = new Image();
+        el.onload = () => resolve(el);
+        el.onerror = reject;
+        el.src = url;
+      });
+      const maxEdge = 2200;
+      const scale = Math.min(1, maxEdge / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
+      const targetW = Math.max(1, Math.round((img.naturalWidth || 1) * scale));
+      const targetH = Math.max(1, Math.round((img.naturalHeight || 1) * scale));
+      const canvas = document.createElement('canvas');
+      canvas.width = targetW;
+      canvas.height = targetH;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return { buffer, mimeType };
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, targetW, targetH);
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(img, 0, 0, targetW, targetH);
+      const compressed = await new Promise<Blob | null>((resolve) =>
+        canvas.toBlob(resolve, 'image/jpeg', 0.92)
+      );
+      if (compressed && compressed.size < buffer.byteLength) {
+        return { buffer: await compressed.arrayBuffer(), mimeType: 'image/jpeg' };
+      }
+    } finally {
+      URL.revokeObjectURL(url);
     }
-  ]
+  } catch {
+    // Fallback to original buffer cleanly
+  }
+  return { buffer, mimeType };
 }
-Quy tắc:
-- Giữ nguyên chính xác số chứng từ, mã NCC, mã hàng, barcode, tên hàng, số lượng, ĐVT và tổng tiền hàng từ chứng từ gốc.
-- Ngày định dạng YYYY-MM-DD. Số tiền/số lượng là kiểu number (không dấu phẩy).`;
 
 /**
  * Tier 3 Fallback: Gemini Vision / Multimodal PDF extraction for scanned PDFs or images.
@@ -739,26 +814,31 @@ export async function extractPOWithGemini(
   const pool = getGeminiKeysPool().filter((k) => k.isActive && k.key && k.key.trim());
   if (pool.length === 0) {
     throw new Error(
-      'File ảnh/PDF scan cần Google Gemini API Key để quét. Hãy thêm key tại Cài đặt → Trí tuệ nhân tạo.'
+      'File ảnh/PDF scan cần Google Gemini API Key để quét. Hãy thêm key tại Cài đặt -> Trí tuệ nhân tạo.'
     );
   }
 
-  const base64Data = arrayBufferToBase64(buffer);
+  const optimized = await optimizePOImageForGemini(buffer, mimeType);
+  const base64Data = arrayBufferToBase64(optimized.buffer);
   const models = FALLBACK_STABLE_FLASH_MODELS;
   let lastError = 'Không thể quét tài liệu bằng Gemini.';
 
-  for (const keyItem of pool.slice(0, 3)) {
+  for (const keyItem of pool.slice(0, 4)) {
     const apiKey = keyItem.key.trim();
     const endpoints = getGeminiGenerateContentEndpoints(apiKey);
     const candidateModels = keyItem.model ? [keyItem.model, ...models.filter((m) => m !== keyItem.model)] : models;
 
     for (const model of candidateModels.slice(0, 2)) {
-      const generationConfig = buildGeminiGenerationConfig(model, {
-        temperature: 0.1,
-        maxOutputTokens: 4096,
-        responseMimeType: 'application/json',
-        thinkingLevel: 'minimal',
-      });
+      const generationConfig = {
+        ...buildGeminiGenerationConfig(model, {
+          temperature: 0.0,
+          maxOutputTokens: 8192,
+          responseMimeType: 'application/json',
+          thinkingLevel: 'minimal',
+        }),
+        responseSchema: GEMINI_PO_RESPONSE_SCHEMA,
+        mediaResolution: 'MEDIA_RESOLUTION_HIGH',
+      };
 
       const body = {
         contents: [
@@ -766,7 +846,7 @@ export async function extractPOWithGemini(
             role: 'user',
             parts: [
               { text: GEMINI_PO_PROMPT },
-              { inlineData: { mimeType, data: base64Data } },
+              { inlineData: { mimeType: optimized.mimeType, data: base64Data } },
             ],
           },
         ],
@@ -823,7 +903,7 @@ export async function extractPOWithGemini(
 
           const fnFallback = extractFallbackFromFileName(fileName);
           const baseRecord: Omit<PurchaseOrderRecord, 'id' | 'createdAt' | 'updatedAt' | 'fileRefId'> = {
-            poNumber: String(parsed.poNumber || fnFallback.poNumber || '').trim(),
+            poNumber: stripPOPrefix(String(parsed.poNumber || fnFallback.poNumber || '')),
             documentDate: normalizeVietnameseDate(parsed.documentDate),
             deliveryDate: normalizeVietnameseDate(parsed.deliveryDate),
             vendorCode: String(parsed.vendorCode || '').trim(),

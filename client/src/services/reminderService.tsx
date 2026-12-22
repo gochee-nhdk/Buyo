@@ -11,6 +11,7 @@ import {
   formatISODateVi,
   getVietnamCurrentMinuteOfDay,
   getVietnamTodayISO,
+  stripPOPrefix,
 } from './poParser';
 import type { POReminderSettings, PurchaseOrderRecord } from '@/types/po';
 import {
@@ -1022,9 +1023,10 @@ class ReminderService {
     await usePOStore.getState().loadOrders({ silent: true }).catch(() => {});
 
     const isToday = kind === 'd0';
+    const cleanPoNumber = stripPOPrefix(po.poNumber);
     const heading = isToday
-      ? `Hôm nay giao hàng: ${po.poNumber}`
-      : `Ngày mai giao hàng: ${po.poNumber}`;
+      ? `Hôm nay giao hàng: ${cleanPoNumber}`
+      : `Ngày mai giao hàng: ${cleanPoNumber}`;
     const detail = `${po.vendorName || 'Nhà cung cấp'} · ${po.items.length} SKU · ${Math.round(po.grandTotal || 0).toLocaleString('vi-VN')} ₫`;
 
     const poBody = `${detail} - Kiểm tra hàng thực tế đã về kho chưa.`;
@@ -1054,7 +1056,7 @@ class ReminderService {
               {isToday ? 'Đến ngày giao hàng PO' : 'Nhắc trước ngày giao PO'}
             </span>
             <p className="font-semibold text-[13px] text-[#1d1d1f] dark:text-[#f5f5f7] truncate">
-              {po.poNumber} · {po.vendorName || 'Nhà cung cấp'}
+              {cleanPoNumber} · {po.vendorName || 'Nhà cung cấp'}
             </p>
             <p className="text-[11.5px] text-[#6e6e73] dark:text-[#a1a1a6] truncate">
               Giao {formatISODateVi(po.deliveryDate)} · {po.items.length} SKU · {Math.round(po.grandTotal || 0).toLocaleString('vi-VN')} ₫
@@ -1083,7 +1085,7 @@ class ReminderService {
       void this.sendAutomatedEmail({
         to: targetEmail,
         subject: `[Buyo PO] ${heading}`,
-        content: `Đơn mua hàng ${po.poNumber} (${po.vendorName}) có lịch giao hàng ngày ${formatISODateVi(po.deliveryDate)}. Tổng ${po.items.length} mặt hàng, giá trị ${Math.round(po.grandTotal || 0).toLocaleString('vi-VN')} ₫. Vui lòng kiểm tra hàng thực tế đã về kho chưa và cập nhật trạng thái trên Buyo.`,
+        content: `Đơn mua hàng ${cleanPoNumber} (${po.vendorName}) có lịch giao hàng ngày ${formatISODateVi(po.deliveryDate)}. Tổng ${po.items.length} mặt hàng, giá trị ${Math.round(po.grandTotal || 0).toLocaleString('vi-VN')} ₫. Vui lòng kiểm tra hàng thực tế đã về kho chưa và cập nhật trạng thái trên Buyo.`,
         noteTitle: heading,
         dueAt: po.deliveryDate,
       }).catch(() => {});
@@ -1112,7 +1114,7 @@ class ReminderService {
     const count = overdueList.length;
     const preview = overdueList
       .slice(0, 3)
-      .map((p) => `${p.poNumber} (${p.vendorName || 'NCC'})`)
+      .map((p) => `${stripPOPrefix(p.poNumber)} (${p.vendorName || 'NCC'})`)
       .join(', ');
     const heading = `${count} đơn PO quá hạn giao chưa xác nhận về`;
 
@@ -1170,7 +1172,7 @@ class ReminderService {
     const targetEmail = (settings.recipientEmail && settings.recipientEmail.trim()) || this.getPreferredEmail();
     if (settings.notifyEmail && targetEmail) {
       const lines = overdueList
-        .map((p) => `- ${p.poNumber} | ${p.vendorName} | Hạn giao: ${formatISODateVi(p.deliveryDate)} | ${Math.round(p.grandTotal || 0).toLocaleString('vi-VN')} ₫`)
+        .map((p) => `- ${stripPOPrefix(p.poNumber)} | ${p.vendorName} | Hạn giao: ${formatISODateVi(p.deliveryDate)} | ${Math.round(p.grandTotal || 0).toLocaleString('vi-VN')} ₫`)
         .join('\n');
       void this.sendAutomatedEmail({
         to: targetEmail,
