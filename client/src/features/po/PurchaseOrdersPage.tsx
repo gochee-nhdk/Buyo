@@ -1839,7 +1839,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
                         )}
                       </button>
                     </th>
-                    <th className="sticky right-0 z-20 py-2.5 px-3 whitespace-nowrap text-right bg-[#f8f8fa] dark:bg-[#19191f] border-l border-black/[0.06] dark:border-white/[0.08]">Thao Tác</th>
+                    <th className="sticky right-0 z-20 py-2.5 px-4 whitespace-nowrap text-center bg-[#f8f8fa] dark:bg-[#19191f] border-l border-black/[0.06] dark:border-white/[0.08]">Thao Tác</th>
                   </tr>
                 </thead>
                   <tbody className="divide-y divide-black/[0.045] dark:divide-white/[0.055]">

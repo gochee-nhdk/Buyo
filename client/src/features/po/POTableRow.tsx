@@ -202,17 +202,17 @@ export const PODesktopRow: React.FC<PORowProps> = React.memo(
             )}
           </div>
         </td>
-        <td className="sticky right-0 z-10 py-2.5 px-3 align-middle text-right whitespace-nowrap bg-white dark:bg-[#141418] group-hover:bg-[#f5f7fa] dark:group-hover:bg-[#1c1c22] border-l border-black/[0.06] dark:border-white/[0.08] transition-colors duration-micro">
+        <td className="sticky right-0 z-10 py-2.5 px-4 align-middle text-center whitespace-nowrap bg-white dark:bg-[#141418] group-hover:bg-[#f5f7fa] dark:group-hover:bg-[#1c1c22] border-l border-black/[0.06] dark:border-white/[0.08] transition-colors duration-micro">
           {isPending ? (
-            <div className="inline-flex items-center justify-end gap-1.5">
+            <div className="inline-flex items-center justify-center gap-2">
               <button
                 type="button"
                 disabled={isBusy}
                 title="Đánh dấu đơn đã nhận đủ hàng"
                 onClick={(e) => onQuickMarkReceived(e, po)}
-                className="group/btn inline-flex items-center gap-1 h-7 px-2.5 rounded-full text-[11.5px] font-semibold bg-emerald-500/14 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-600 dark:hover:bg-emerald-600 hover:text-white active:scale-[0.96] transition-[background-color,color,transform] duration-200 ease-spring disabled:opacity-60 cursor-pointer"
+                className="group/btn inline-flex items-center justify-center gap-1.5 min-w-[88px] h-7 px-3 rounded-full text-[11.5px] font-semibold bg-emerald-500/14 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-600 dark:hover:bg-emerald-600 hover:text-white active:scale-[0.96] transition-[background-color,color,transform] duration-200 ease-spring disabled:opacity-60 cursor-pointer"
               >
-                <SFCheckmark size={10.5} className="transition-transform duration-200 ease-spring group-hover/btn:scale-110" />
+                <SFCheckmark size={10.5} className="transition-transform duration-200 ease-spring group-hover/btn:scale-110 shrink-0" />
                 <span>Đã nhận</span>
               </button>
               <button
@@ -222,22 +222,22 @@ export const PODesktopRow: React.FC<PORowProps> = React.memo(
                 title={isUnreceivedChecked ? 'Đã check xác nhận chưa giao (nhấn để bỏ đánh dấu)' : 'Đánh dấu đã kiểm tra và xác nhận chưa giao'}
                 onClick={(e) => onToggleUnreceivedChecked(e, po)}
                 className={cn(
-                  'group/btn inline-flex items-center gap-1 h-7 px-2.5 rounded-full text-[11.5px] font-semibold hover:bg-amber-600 dark:hover:bg-amber-600 hover:text-white active:scale-[0.96] transition-[background-color,color,transform] duration-200 ease-spring disabled:opacity-60 cursor-pointer',
+                  'group/btn inline-flex items-center justify-center gap-1.5 min-w-[88px] h-7 px-3 rounded-full text-[11.5px] font-semibold hover:bg-amber-600 dark:hover:bg-amber-600 hover:text-white active:scale-[0.96] transition-[background-color,color,transform] duration-200 ease-spring disabled:opacity-60 cursor-pointer',
                   isUnreceivedChecked
                     ? 'bg-amber-500/16 dark:bg-amber-500/24 text-amber-700 dark:text-amber-300'
                     : 'bg-black/[0.05] dark:bg-white/[0.09] text-[#3a3a3c] dark:text-[#e5e5ea]'
                 )}
               >
                 {isUnreceivedChecked ? (
-                  <SFCheckmark size={10} className="transition-transform duration-200 ease-spring group-hover/btn:scale-110" />
+                  <SFCheckmark size={10} className="transition-transform duration-200 ease-spring group-hover/btn:scale-110 shrink-0" />
                 ) : (
-                  <SFClockFill size={10} className="transition-transform duration-200 ease-spring group-hover/btn:scale-110 group-hover/btn:-rotate-12" />
+                  <SFClockFill size={10} className="transition-transform duration-200 ease-spring group-hover/btn:scale-110 group-hover/btn:-rotate-12 shrink-0" />
                 )}
                 <span>{isUnreceivedChecked ? 'Đã check' : 'Chưa giao'}</span>
               </button>
             </div>
           ) : (
-            <span className="text-[12px] font-semibold text-[#0071e3] dark:text-[#4da6ff]">
+            <span className="inline-flex items-center justify-center h-7 px-3 rounded-full text-[11.5px] font-semibold bg-[#0071e3]/10 dark:bg-[#0a84ff]/18 text-[#0071e3] dark:text-[#64b5ff]">
               Chi tiết
             </span>
           )}
