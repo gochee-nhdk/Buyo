@@ -366,17 +366,17 @@ export const TodayFocusStrip: React.FC = React.memo(
             }`}
           >
             <div className="overflow-hidden">
-              <div className="pt-2 border-t border-black/[0.05] dark:border-white/[0.07] flex items-center gap-2 flex-wrap">
+              <div className="pt-2.5 border-t border-black/[0.05] dark:border-white/[0.07] flex items-center gap-2 flex-wrap">
                 {summary.topPending.map((task) => (
                   <button
                     key={`${task.noteId}-${task.lineIndex}`}
                     type="button"
                     onClick={() => handleCompleteInlineTodo(task)}
-                    className="group/task inline-flex items-center gap-1.5 max-w-full px-2.5 py-1 rounded-full text-[12px] bg-white dark:bg-white/[0.06] hover:bg-emerald-500/10 dark:hover:bg-emerald-500/15 border border-black/[0.07] dark:border-white/[0.1] text-[#1d1d1f] dark:text-[#f5f5f7] active:scale-95 transition-[transform,background-color,border-color] duration-150 ease-spring cursor-pointer touch-manipulation"
+                    className="group/task inline-flex items-center gap-2 h-8 max-w-full pl-2 pr-3.5 rounded-full text-[12.5px] font-medium leading-none bg-black/[0.045] dark:bg-white/[0.08] hover:bg-emerald-500/12 dark:hover:bg-emerald-500/18 text-[#1d1d1f] dark:text-[#f5f5f7] active:scale-95 transition-[transform,background-color,color] duration-150 ease-spring cursor-pointer touch-manipulation"
                     title="Bấm để đánh dấu hoàn thành ngay"
                   >
-                    <span className="w-4 h-4 rounded-full border border-black/20 dark:border-white/25 group-hover/task:border-emerald-500 group-hover/task:bg-emerald-500 text-transparent group-hover/task:text-white flex items-center justify-center transition-colors shrink-0">
-                      <SFCheckmark size={9.5} />
+                    <span className="w-[18px] h-[18px] rounded-full border-[1.5px] border-black/22 dark:border-white/28 group-hover/task:border-emerald-500 group-hover/task:bg-emerald-500 text-transparent group-hover/task:text-white flex items-center justify-center transition-colors duration-150 shrink-0">
+                      <SFCheckmark size={10} />
                     </span>
                     <span className="truncate max-w-[220px] sm:max-w-[260px]">{task.text}</span>
                   </button>
@@ -385,7 +385,7 @@ export const TodayFocusStrip: React.FC = React.memo(
                   <button
                     type="button"
                     onClick={handleOpenTodos}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11.5px] font-semibold text-[#0066cc] dark:text-[#2997ff] hover:bg-[#0071e3]/10 transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1 h-8 px-3 rounded-full text-[12px] font-semibold leading-none text-[#0066cc] dark:text-[#2997ff] bg-[#0071e3]/10 dark:bg-[#2997ff]/14 hover:bg-[#0071e3]/16 dark:hover:bg-[#2997ff]/22 active:scale-95 transition-[transform,background-color] duration-150 ease-spring cursor-pointer"
                   >
                     <span>+{summary.pendingTasks - summary.topPending.length} việc khác</span>
                     <SFArrowRight size={10.5} />

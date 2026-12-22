@@ -246,6 +246,7 @@ const QuickNoteModeSwitcher: React.FC<{
 
 export const QuickNoteWindow: React.FC = () => {
   const isOpen = useNoteStore((s) => s.isOpen);
+  const windowPresence = useAnimatedPresence(isOpen, 200);
   const activeNoteId = useNoteStore((s) => s.activeNoteId);
   const activeTextNoteId = useNoteStore((s) => s.activeTextNoteId);
   const activeChecklistId = useNoteStore((s) => s.activeChecklistId);
@@ -942,9 +943,11 @@ export const QuickNoteWindow: React.FC = () => {
     textColor: 'default',
   });
 
-  // Initial load
+  // Initial load only if store is not yet hydrated by App boot
   useEffect(() => {
-    loadNotes();
+    if (useNoteStore.getState().notes.length === 0) {
+      void loadNotes();
+    }
   }, [loadNotes]);
 
   // One-time self-healing data repair: restore notes corrupted by old regex noteType bug
@@ -3163,6 +3166,16 @@ export const QuickNoteWindow: React.FC = () => {
     }, 200);
   }, [closeNote, savePendingDraft]);
 
+  // Flush pending draft when closed externally (header toggle button or Alt+N / Ctrl+J)
+  const prevIsOpenRef = useRef(isOpen);
+  useEffect(() => {
+    if (prevIsOpenRef.current && !isOpen) {
+      savePendingDraft(activeNoteIdRef.current);
+      setUnlockedNoteIds([]);
+      setIsWindowClosing(false);
+    }
+    prevIsOpenRef.current = isOpen;
+  }, [isOpen, savePendingDraft]);
 
   // Clean up closing timer & any in-flight Writing Tools request on unmount
   useEffect(() => {
@@ -4769,7 +4782,8 @@ export const QuickNoteWindow: React.FC = () => {
     toast.success('Đã hủy lịch nhắc nhở toàn bộ ghi chú', { id: 'reminder-removed' });
   };
 
-  if (!isOpen) return null;
+  if (!windowPresence.shouldRender) return null;
+  const isExiting = isWindowClosing || !isOpen;
 
   const currentW = isCompactWindow
     ? compactSize.width
@@ -4792,7 +4806,7 @@ export const QuickNoteWindow: React.FC = () => {
         <div
           className={cn(
             "fixed inset-0 bg-black/40 z-quick-note-backdrop will-change-[opacity] [transform:translateZ(0)]",
-            isWindowClosing ? "liquid-backdrop-exit" : "liquid-backdrop-enter"
+            isExiting ? "liquid-backdrop-exit" : "liquid-backdrop-enter"
           )}
           onClick={handleCloseNote}
           aria-hidden="true"
@@ -4828,13 +4842,13 @@ export const QuickNoteWindow: React.FC = () => {
                 isCompactWindow
                   ? "rounded-[26px] border border-black/[0.08] dark:border-white/[0.15]"
                   : "rounded-tl-[26px] rounded-tr-none rounded-br-none rounded-bl-none border-t border-l border-r-0 border-b-0 border-black/[0.08] dark:border-white/[0.14]",
-                (isDraggingCompact || isResizing || isWindowClosing)
+                (isDraggingCompact || isResizing || isExiting)
                   ? "shadow-[0_18px_48px_-10px_rgba(0,0,0,0.14),0_4px_14px_-2px_rgba(0,0,0,0.06)] dark:shadow-[0_22px_56px_-10px_rgba(0,0,0,0.62)] transition-none select-none pointer-events-auto"
                   : isCompactWindow
                     ? "shadow-[0_12px_36px_-8px_rgba(0,0,0,0.09),0_2px_10px_-2px_rgba(0,0,0,0.04),inset_0_1px_0_rgba(255,255,255,0.9)] dark:shadow-[0_16px_44px_-8px_rgba(0,0,0,0.52),0_4px_12px_-2px_rgba(0,0,0,0.28),inset_0_1px_0_rgba(255,255,255,0.12)] transition-[right,bottom,width,height,border-radius] duration-200 ease-spring"
                     : "shadow-[-4px_-4px_24px_rgba(0,0,0,0.05),-1px_-1px_6px_rgba(0,0,0,0.03),inset_1px_1px_0_rgba(255,255,255,0.9)] dark:shadow-[-6px_-6px_32px_rgba(0,0,0,0.36),-1px_-1px_10px_rgba(0,0,0,0.22),inset_1px_1px_0_rgba(255,255,255,0.12)] transition-[right,bottom,width,height,border-radius] duration-200 ease-spring"
               ),
-          isWindowClosing
+          isExiting
             ? (isMobileScreen ? "apple-bottom-sheet-exit pointer-events-none" : "liquid-droplet-exit pointer-events-none")
             : (isMobileScreen ? "apple-bottom-sheet-enter" : "liquid-droplet-enter")
         )}

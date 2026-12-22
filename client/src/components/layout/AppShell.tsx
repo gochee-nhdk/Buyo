@@ -16,7 +16,6 @@ import {
   SFSquareAndPencil,
 } from '@/components/ui/AppleIcon';
 import { SFLock } from 'sf-symbols-lib';
-import { QuickNoteFloatingButton } from '@/components/notes/QuickNoteFloatingButton';
 
 const loadCommandPalette = () =>
   import('@/components/ui/command-palette').then((m) => ({ default: m.CommandPalette }));
@@ -110,22 +109,23 @@ export const AppShell: React.FC = () => {
     }
   }, [isNoteOpen, hasOpenedQuickNote]);
 
-  // Warm only the tiny keyboard-triggered CommandPalette (30 kB) on idle;
-  // heavy chunks (QuickNoteWindow 358 kB, Settings 137 kB, PO 99 kB) load on hover/focus intent to save RAM.
+  // Warm CommandPalette and QuickNoteWindow JS chunks during browser idle time
+  // (module cache only, DOM stays unmounted until opened so RAM stays low while first click is 0ms).
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const conn = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
     if (conn?.saveData || conn?.effectiveType === '2g' || conn?.effectiveType === 'slow-2g') return;
 
-    const warmKeyboardChunk = () => {
+    const warmFrequentChunks = () => {
       void loadCommandPalette().catch(() => {});
+      void loadQuickNoteWindow().catch(() => {});
     };
 
     if ('requestIdleCallback' in window) {
-      const idleId = window.requestIdleCallback(warmKeyboardChunk, { timeout: 3000 });
+      const idleId = window.requestIdleCallback(warmFrequentChunks, { timeout: 2200 });
       return () => window.cancelIdleCallback(idleId);
     }
-    const timerId = setTimeout(warmKeyboardChunk, 1500);
+    const timerId = setTimeout(warmFrequentChunks, 900);
     return () => clearTimeout(timerId);
   }, []);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState<boolean>(() => {
@@ -564,11 +564,17 @@ export const AppShell: React.FC = () => {
                     {item.to === '/purchase-orders' && poUrgentCount > 0 && (
                       <span
                         className={cn(
-                          'min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-bold flex items-center justify-center tabular-nums shrink-0',
-                          isSidebarCollapsed ? 'absolute -top-0.5 -right-0.5' : '',
+                          'rounded-full leading-none flex items-center justify-center tabular-nums shrink-0 transition-colors duration-micro',
+                          isSidebarCollapsed
+                            ? 'absolute -top-0.5 -right-0.5 min-w-[17px] h-[17px] px-1 text-[9.5px] font-bold'
+                            : 'min-w-[22px] h-5 px-1.5 text-[11px] font-semibold',
                           isActive
-                            ? 'bg-white text-[#0071e3]'
-                            : 'bg-rose-500 text-white shadow-2xs'
+                            ? isSidebarCollapsed
+                              ? 'bg-[#ffffff] text-[#0071e3]'
+                              : 'bg-white/25 text-white'
+                            : isSidebarCollapsed
+                              ? 'bg-rose-500 text-white'
+                              : 'bg-rose-500/14 dark:bg-rose-500/20 text-rose-600 dark:text-rose-400'
                         )}
                       >
                         {poUrgentCount > 99 ? '99+' : poUrgentCount}
@@ -686,18 +692,31 @@ export const AppShell: React.FC = () => {
               </button>
             )}
 
-            {/* Quick Note Button - Hiển thị đồng nhất trên cả Desktop và Mobile */}
+            {/* Quick Note Button - Single unified trigger for Desktop and Mobile */}
             <button
+              type="button"
               onClick={() => toggleNote()}
               onPointerEnter={() => void loadQuickNoteWindow().catch(() => {})}
+              onPointerDown={() => void loadQuickNoteWindow().catch(() => {})}
               onFocus={() => void loadQuickNoteWindow().catch(() => {})}
-              className="liquid-lens-circle w-10 h-10 group relative"
-              title={isMac ? 'Notes (⌥N hoặc ⌘J)' : 'Notes (Alt + N hoặc Ctrl + J)'}
-              aria-label="Mở hoặc đóng Notes"
+              className={cn(
+                'liquid-lens-circle w-10 h-10 group relative cursor-pointer active:scale-95 transition-[transform,background-color,color] duration-micro ease-spring',
+                isNoteOpen && '!bg-amber-500/18 dark:!bg-amber-400/22 !border-transparent'
+              )}
+              title={isMac ? 'Ghi chú (⌥N hoặc ⌘J)' : 'Ghi chú (Alt + N hoặc Ctrl + J)'}
+              aria-label="Mở hoặc đóng Ghi chú"
+              aria-expanded={isNoteOpen}
+              aria-pressed={isNoteOpen}
             >
-              <SFSquareAndPencil size={16} className="text-amber-500 dark:text-amber-400 group-hover:scale-110 transition-transform duration-200" />
+              <SFSquareAndPencil
+                size={16}
+                className={cn(
+                  'text-amber-500 dark:text-amber-400 transition-transform duration-200 ease-spring',
+                  isNoteOpen ? 'scale-110 -rotate-3' : 'group-hover:scale-110'
+                )}
+              />
               {notesCount > 0 && (
-                <span className="absolute -top-1 -right-1 min-w-[17px] h-[17px] px-1 text-[9.5px] font-bold bg-amber-500 text-white rounded-full flex items-center justify-center shadow-xs border border-white dark:border-zinc-900 pointer-events-none">
+                <span className="absolute -top-1 -right-1 min-w-[17px] h-[17px] px-1 text-[9.5px] font-bold leading-none bg-amber-500 text-white rounded-full flex items-center justify-center tabular-nums pointer-events-none">
                   {notesCount}
                 </span>
               )}
@@ -726,7 +745,7 @@ export const AppShell: React.FC = () => {
         </header>
 
         {/* Page Content Viewport - Keep-Alive primary routes for 0ms lag-free switching */}
-        <main id="main-content" tabIndex={-1} ref={mainRef} className="flex-1 p-4 sm:p-5 lg:p-6 pl-[max(1rem,env(safe-area-inset-left,0px))] pr-[max(1rem,env(safe-area-inset-right,0px))] pb-24 sm:pb-24 lg:pb-24 overflow-y-auto overflow-x-hidden overscroll-y-contain [-webkit-overflow-scrolling:touch] focus:outline-none">
+        <main id="main-content" tabIndex={-1} ref={mainRef} className="flex-1 p-4 sm:p-5 lg:p-6 pl-[max(1rem,env(safe-area-inset-left,0px))] pr-[max(1rem,env(safe-area-inset-right,0px))] pb-24 sm:pb-24 lg:pb-24 overflow-y-auto overflow-x-hidden fm-scroll-stable overscroll-y-contain [-webkit-overflow-scrolling:touch] focus:outline-none">
           {hasVisitedWorkspace && (
             <div
               aria-hidden={!isWorkspaceRoute}
@@ -915,7 +934,7 @@ export const AppShell: React.FC = () => {
         </React.Suspense>
       )}
 
-      {/* Quick Note Floating Capsule & Interactive Window (Immediate mount on open, prefetched on idle) */}
+      {/* Quick Note Interactive Window (Immediate mount on open, prefetched on idle) */}
       {(isNoteOpen || hasOpenedQuickNote) && (
         <ErrorBoundary compact fallbackTitle="Cửa sổ Ghi chú nhanh gặp sự cố">
           <React.Suspense fallback={null}>
@@ -923,7 +942,6 @@ export const AppShell: React.FC = () => {
           </React.Suspense>
         </ErrorBoundary>
       )}
-      <QuickNoteFloatingButton />
 
       {/* Local Privacy Screen Shield */}
       <LocalLockScreen />

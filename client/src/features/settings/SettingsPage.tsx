@@ -29,28 +29,22 @@ const isValidSettingsTab = (val: string | null): val is SettingsTab =>
 
 export const SettingsPage: React.FC<{ isActive?: boolean }> = ({ isActive = true }) => {
   const [searchParams, setSearchParams] = useSearchParams();
-  const initialTab = searchParams.get('tab');
-  const resolvedInitialTab: SettingsTab = isValidSettingsTab(initialTab) ? initialTab : 'backup';
-  const [activeTab, setActiveTab] = useState<SettingsTab>(resolvedInitialTab);
-  const [visitedTabs, setVisitedTabs] = useState<Set<SettingsTab>>(() => new Set([resolvedInitialTab]));
+  const paramTab = searchParams.get('tab');
+  const activeTab: SettingsTab = isValidSettingsTab(paramTab) ? paramTab : 'backup';
+  const [visitedTabs, setVisitedTabs] = useState<Set<SettingsTab>>(() => new Set([activeTab]));
   const { animationClass } = useDirectionalTab(activeTab, SETTINGS_TABS);
 
   useEffect(() => {
-    const paramTab = searchParams.get('tab');
-    if (isValidSettingsTab(paramTab) && paramTab !== activeTab) {
-      setActiveTab(paramTab);
-      setVisitedTabs((prev) => (prev.has(paramTab) ? prev : new Set(prev).add(paramTab)));
-    }
-  }, [searchParams, activeTab]);
+    setVisitedTabs((prev) => (prev.has(activeTab) ? prev : new Set(prev).add(activeTab)));
+  }, [activeTab]);
 
   const handleTabChange = useCallback(
     (tab: string) => {
-      if (!isValidSettingsTab(tab)) return;
-      setActiveTab(tab);
+      if (!isValidSettingsTab(tab) || tab === activeTab) return;
       setVisitedTabs((prev) => (prev.has(tab) ? prev : new Set(prev).add(tab)));
       setSearchParams({ tab }, { replace: true });
     },
-    [setSearchParams]
+    [activeTab, setSearchParams]
   );
 
   const [counts, setCounts] = useState<WorkspaceCounts>({
