@@ -506,7 +506,7 @@ export const AppShell: React.FC = () => {
         </div>
 
         {/* Navigation Items - Native macOS Sidebar Styling with fluid sliding active indicator */}
-        <nav className="p-3 space-y-2 flex-1 overflow-y-auto select-none">
+        <nav aria-label="Điều hướng chính" className="p-3 space-y-2 flex-1 overflow-y-auto select-none">
 
           {/* Dedicated Tab Track Container with Apple Spring Sliding Pill */}
           <div ref={sidebarTrackRef} className="relative flex flex-col gap-1.5">
@@ -743,7 +743,8 @@ export const AppShell: React.FC = () => {
         </header>
 
         {/* Page Content Viewport - Keep-Alive primary routes for 0ms lag-free switching */}
-        <main id="main-content" tabIndex={-1} ref={mainRef} className="flex-1 p-4 sm:p-5 lg:p-6 pl-[max(1rem,env(safe-area-inset-left,0px))] pr-[max(1rem,env(safe-area-inset-right,0px))] pb-[calc(6rem+env(safe-area-inset-bottom,0px))] overflow-y-auto overflow-x-hidden fm-scroll-stable overscroll-y-contain [-webkit-overflow-scrolling:touch] focus:outline-none">
+        <main id="main-content" tabIndex={-1} ref={mainRef} className="adaptive-workspace-main flex-1 p-4 sm:p-5 lg:p-6 pl-[max(1rem,env(safe-area-inset-left,0px))] pr-[max(1rem,env(safe-area-inset-right,0px))] pb-[calc(6rem+env(safe-area-inset-bottom,0px))] overflow-y-auto overflow-x-hidden fm-scroll-stable overscroll-y-contain [-webkit-overflow-scrolling:touch] focus:outline-none">
+          <div className="adaptive-workspace-inner max-w-[1680px] mx-auto w-full">
           {hasVisitedWorkspace && (
             <div
               aria-hidden={!isWorkspaceRoute}
@@ -788,6 +789,7 @@ export const AppShell: React.FC = () => {
               </ErrorBoundary>
             </div>
           )}
+          </div>
         </main>
       </div>
 

@@ -328,4 +328,25 @@ assert.strictEqual(
 );
 console.log('[PASS] 11. Cross-Platform, Apple HIG 2027 linear() Spring & Legacy Hardware Guards passed');
 
+// 12. WCAG 2.2 AA Focus Visible (Light+Dark), Windows Forced Colors & Adaptive Container Queries Guards
+assert.ok(
+  /button:focus-visible[\s\S]*?outline:\s*2px solid #0071e3/i.test(indexCss) &&
+    /\.dark button:focus-visible[\s\S]*?outline:\s*2px solid #5AC8FA/i.test(indexCss),
+  'index.css must define high-contrast :focus-visible rings for both Light and Dark modes (WCAG 2.2 SC 2.4.7)'
+);
+assert.ok(
+  /@media\s*\(\s*forced-colors\s*:\s*active\s*\)/i.test(indexCss),
+  'index.css must include @media (forced-colors: active) support for Windows High Contrast mode'
+);
+assert.ok(
+  /@container\s+workspace-main\s*\(\s*max-width\s*:\s*599px\s*\)/i.test(indexCss) &&
+    /@media\s*\(\s*max-width\s*:\s*360px\s*\)/i.test(indexCss),
+  'index.css must include adaptive @container workspace-main and 320px reflow guard rules'
+);
+assert.ok(
+  /adaptive-workspace-main/.test(appShellTsx) && /aria-label="Điều hướng chính"/.test(appShellTsx),
+  'AppShell.tsx must wire adaptive-workspace-main container and labeled primary navigation landmark'
+);
+console.log('[PASS] 12. WCAG 2.2 AA Focus, Forced Colors, 320px Reflow & Container Query Guards passed');
+
 console.log('=== ALL WCAG REDUCED-MOTION, LOW-POWER & ANTI-LAG PERFORMANCE TESTS PASSED ===');

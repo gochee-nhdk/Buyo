@@ -2263,11 +2263,23 @@ tbody td {
 .dark .hover\:bg-black\/\[0\.04\]:hover { background-color: rgba(255, 255, 255, 0.08); }
 .dark .hover\:bg-black\/\[0\.08\]:hover { background-color: rgba(255, 255, 255, 0.12); }
 
-/* Dark mode: focus rings use bright Apple accent blue on interactive controls only (never override outline-none inputs) */
+/* WCAG 2.2 AA (SC 2.4.7) unified keyboard focus rings for both Light and Dark modes (never triggered on pointer click) */
+button:focus-visible,
+a:focus-visible,
+[role="button"]:focus-visible,
+summary:focus-visible,
+[tabindex]:not([tabindex="-1"]):focus-visible {
+  outline: 2px solid #0071e3;
+  outline-offset: 2px;
+}
+
 .dark button:focus-visible,
 .dark a:focus-visible,
-.dark [role="button"]:focus-visible {
-  outline-color: #5AC8FA;
+.dark [role="button"]:focus-visible,
+.dark summary:focus-visible,
+.dark [tabindex]:not([tabindex="-1"]):focus-visible {
+  outline: 2px solid #5AC8FA;
+  outline-offset: 2px;
 }
 
 /* ==========================================================================
@@ -3934,8 +3946,73 @@ html.dark[data-low-power="true"] .sticky-liquid-header {
   background-color: #121216 !important;
 }
 
+/* ==========================================================================
+   Cross-Platform Adaptive Container Queries, 320px Reflow & Windows Forced Colors
+   (WCAG 2.2 AA SC 1.4.10 Reflow + MDN Baseline Container Queries & Forced Colors)
+   ========================================================================== */
+@supports (container-type: inline-size) {
+  .adaptive-workspace-main {
+    container-type: inline-size;
+    container-name: workspace-main;
+  }
 
+  @container workspace-main (max-width: 599px) {
+    .adaptive-workspace-inner {
+      --adaptive-section-gap: 0.75rem;
+    }
+  }
 
+  @container workspace-main (min-width: 600px) and (max-width: 839px) {
+    .adaptive-workspace-inner {
+      --adaptive-section-gap: 1rem;
+    }
+  }
 
+  @container workspace-main (min-width: 840px) {
+    .adaptive-workspace-inner {
+      --adaptive-section-gap: 1.25rem;
+    }
+  }
+}
 
+/* WCAG 2.2 SC 1.4.10 Reflow guard for 320 CSS px narrow viewports & split-screen windows */
+@media (max-width: 360px) {
+  .adaptive-workspace-main {
+    padding-left: max(0.625rem, env(safe-area-inset-left, 0px)) !important;
+    padding-right: max(0.625rem, env(safe-area-inset-right, 0px)) !important;
+  }
+}
+
+/* Windows High Contrast / Forced Colors accessibility support (MDN Baseline) */
+@media (forced-colors: active) {
+  .fm-primary-pill-surface,
+  .fm-tinted-pill-surface,
+  .fm-danger-pill-surface,
+  .fm-danger-glass-pill,
+  .fm-success-pill-surface,
+  .glass-btn-prominent,
+  .liquid-lens-circle,
+  .liquid-lens-pill,
+  .apple-status-action {
+    border: 1px solid ButtonText !important;
+  }
+
+  .glass-material,
+  .vision-glass-sidebar,
+  .sticky-liquid-header,
+  .liquid-glass-macos27-toast,
+  [role="dialog"] > div:last-child {
+    border: 1px solid CanvasText !important;
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  [role="button"]:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: 2px solid Highlight !important;
+    outline-offset: 2px !important;
+  }
+}
 
