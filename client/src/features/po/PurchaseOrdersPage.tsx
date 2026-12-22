@@ -3,7 +3,6 @@ import { useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import {
   SFArrowClockwise,
-  SFArrowUpArrowDown,
   SFArrowUpDocument,
   SFBellBadgeFill,
   SFCheckmark,
@@ -12,7 +11,6 @@ import {
   SFChevronUp,
   SFClockFill,
   SFExclamationmarkTriangleFill,
-  SFLine3HorizontalDecrease,
   SFMagnifyingglass,
   SFShippingboxFill,
   SFTablecells,
@@ -160,7 +158,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
   const [statusFilters, setStatusFilters] = useState<POComputedStatus[]>([]);
   const [onlyNeedsReview, setOnlyNeedsReview] = useState(false);
   const [openPopover, setOpenPopover] = useState<POColumnPopoverKey | null>(null);
-  const [popoverPos, setPopoverPos] = useState<{ top: number; left: number }>({ top: 0, left: 0 });
+  const [popoverAnchorEl, setPopoverAnchorEl] = useState<HTMLElement | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const tabTrackRef = useRef<HTMLDivElement>(null);
@@ -348,20 +346,10 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
     setOpenPopover(null);
   }, []);
 
-  const handleCycleSort = useCallback((key: POSortKey) => {
-    setSortKey((prevKey) => {
-      if (prevKey !== key) {
-        setSortDir(key === 'grandTotal' ? 'desc' : 'asc');
-        return key;
-      }
-      if (sortDir === 'asc') {
-        setSortDir('desc');
-        return key;
-      }
-      setSortDir('asc');
-      return null;
-    });
-  }, [sortDir]);
+  const handleSetSort = useCallback((key: POSortKey | null, dir: POSortDir) => {
+    setSortKey(key);
+    setSortDir(dir);
+  }, []);
 
   const handleOpenColumnPopover = useCallback(
     (e: React.MouseEvent<HTMLButtonElement>, key: POColumnPopoverKey) => {
@@ -370,14 +358,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
         setOpenPopover(null);
         return;
       }
-      const rect = e.currentTarget.getBoundingClientRect();
-      const popoverW = key === 'vendor' ? 288 : key === 'deliveryDate' ? 276 : 244;
-      const clampedLeft = Math.max(
-        12,
-        Math.min(rect.left, window.innerWidth - popoverW - 12)
-      );
-      const top = Math.min(rect.bottom + 8, window.innerHeight - 340);
-      setPopoverPos({ top: Math.max(12, top), left: clampedLeft });
+      setPopoverAnchorEl(e.currentTarget);
       setOpenPopover(key);
     },
     [openPopover]
@@ -690,20 +671,11 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
             void handleFilesSelected(e.dataTransfer.files);
           }
         }}
-        onClick={() => fileInputRef.current?.click()}
-        role="button"
-        tabIndex={0}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            fileInputRef.current?.click();
-          }
-        }}
         className={cn(
-          'group relative overflow-hidden rounded-[22px] border px-5 py-4 transition-[border-color,background-color,box-shadow,transform] duration-micro ease-spring cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/45',
+          'relative overflow-hidden rounded-[22px] border border-dashed px-5 py-4 transition-[border-color,background-color,box-shadow] duration-micro ease-smooth',
           isDragOver
-            ? 'border-[#0071e3] bg-[#0071e3]/[0.055] dark:bg-[#0a84ff]/[0.14] ring-[3px] ring-[#0071e3]/18 shadow-[0_14px_36px_rgba(0,113,227,0.16)] scale-[1.005]'
-            : 'border-black/[0.08] dark:border-white/[0.11] bg-white dark:bg-[#141418] shadow-[0_4px_20px_rgba(0,0,0,0.035)] dark:shadow-[0_6px_24px_rgba(0,0,0,0.36)] hover:border-[#0071e3]/45 hover:shadow-[0_10px_28px_rgba(0,113,227,0.09)] dark:hover:border-[#0a84ff]/45 dark:hover:shadow-[0_10px_28px_rgba(0,0,0,0.48)] active:scale-[0.997]'
+            ? 'border-[#0071e3] bg-[#0071e3]/[0.055] dark:bg-[#0a84ff]/[0.14] ring-[3px] ring-[#0071e3]/18 shadow-[0_14px_36px_rgba(0,113,227,0.16)]'
+            : 'border-black/[0.12] dark:border-white/[0.14] bg-white dark:bg-[#141418] shadow-[0_4px_20px_rgba(0,0,0,0.03)] dark:shadow-[0_6px_24px_rgba(0,0,0,0.36)] hover:border-[#0071e3]/40 dark:hover:border-[#0a84ff]/40'
         )}
       >
         <input
@@ -723,20 +695,20 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
           <div className="flex items-center gap-3.5 min-w-0">
             <div
               className={cn(
-                'w-12 h-12 rounded-[16px] flex items-center justify-center shrink-0 transition-[transform,background-color,box-shadow,color] duration-micro ease-spring',
+                'w-11 h-11 rounded-[14px] flex items-center justify-center shrink-0 transition-[transform,background-color,box-shadow,color] duration-micro ease-spring',
                 isDragOver
-                  ? 'bg-[#0071e3] text-white scale-[1.06] -translate-y-0.5 shadow-[0_8px_20px_rgba(0,113,227,0.34)]'
-                  : 'bg-[#0071e3]/[0.1] dark:bg-[#0a84ff]/[0.18] text-[#0071e3] dark:text-[#5ac8fa] group-hover:scale-[1.05] group-hover:-translate-y-0.5 group-hover:bg-[#0071e3]/[0.14]'
+                  ? 'bg-[#0071e3] text-white scale-[1.06] shadow-[0_8px_20px_rgba(0,113,227,0.32)]'
+                  : 'bg-[#0071e3]/[0.09] dark:bg-[#0a84ff]/[0.18] text-[#0071e3] dark:text-[#5ac8fa]'
               )}
             >
               {isUploading ? (
-                <SFArrowClockwise size={20} className="animate-spin" />
+                <SFArrowClockwise size={19} className="animate-spin" />
               ) : (
-                <SFTrayAndArrowUp size={20} />
+                <SFTrayAndArrowUp size={19} />
               )}
             </div>
             <div className="min-w-0 text-center sm:text-left">
-              <div className="text-[15px] font-bold tracking-[-0.015em] text-[#1d1d1f] dark:text-[#f5f5f7] leading-snug">
+              <div className="text-[14.5px] font-bold tracking-[-0.015em] text-[#1d1d1f] dark:text-[#f5f5f7] leading-snug">
                 {isUploading
                   ? `Đang quét hàng loạt (${uploadDoneCount}/${uploadQueue.length} tệp)...`
                   : isDragOver
@@ -756,10 +728,14 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
             </div>
           </div>
 
-          <span className="inline-flex items-center gap-1.5 h-9.5 px-4.5 rounded-full bg-[#0071e3] group-hover:bg-[#0077ed] text-white text-[13px] font-semibold tracking-[-0.01em] shrink-0 shadow-[0_3px_10px_rgba(0,113,227,0.26)] group-hover:shadow-[0_6px_16px_rgba(0,113,227,0.34)] transition-[background-color,transform,box-shadow] duration-micro ease-spring group-active:scale-[0.96]">
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            className="inline-flex items-center gap-1.5 h-9.5 px-4.5 rounded-full bg-[#0071e3] hover:bg-[#0077ed] text-white text-[13px] font-semibold tracking-[-0.01em] shrink-0 shadow-[0_3px_10px_rgba(0,113,227,0.24)] hover:shadow-[0_6px_16px_rgba(0,113,227,0.32)] transition-[background-color,transform,box-shadow] duration-micro ease-spring active:scale-[0.96] cursor-pointer"
+          >
             <SFArrowUpDocument size={14} />
             Chọn tệp PO
-          </span>
+          </button>
         </div>
 
         {/* Live Streaming Upload Progress Strip - Apple HIG borderless soft-tinted chips */}
@@ -1027,160 +1003,155 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
                       />
                     </th>
                     <th className="py-2.5 px-3.5 whitespace-nowrap">
-                      <div className="inline-flex items-center gap-1">
-                        <button
-                          type="button"
-                          onClick={() => handleCycleSort('poNumber')}
-                          className="inline-flex items-center gap-1 py-1 px-1.5 -ml-1.5 rounded-[8px] font-bold text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.05] dark:hover:bg-white/[0.08] transition-[background-color,transform] duration-micro ease-spring active:scale-[0.97] cursor-pointer"
-                        >
-                          <span>Số PO</span>
-                          {sortKey === 'poNumber' ? (
-                            sortDir === 'asc' ? <SFChevronUp size={10} className="text-[#0071e3]" /> : <SFChevronDown size={10} className="text-[#0071e3]" />
-                          ) : (
-                            <SFArrowUpArrowDown size={10} className="opacity-40" />
-                          )}
-                        </button>
-                        <button
-                          type="button"
-                          data-po-filter-trigger="true"
-                          onClick={(e) => handleOpenColumnPopover(e, 'branch')}
-                          title="Lọc theo kho & đối soát"
-                          aria-label="Lọc cột Số PO"
-                          className={cn(
-                            'w-6 h-6 rounded-[7px] inline-flex items-center justify-center transition-[background-color,color,transform] duration-micro ease-spring active:scale-90 cursor-pointer',
-                            branchFilter !== 'all' || onlyNeedsReview || openPopover === 'branch'
-                              ? 'bg-[#0071e3]/14 text-[#0071e3] dark:bg-[#0a84ff]/22 dark:text-[#64b5ff]'
-                              : 'text-[#6e6e73] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/[0.05] dark:hover:bg-white/[0.08]'
-                          )}
-                        >
-                          <SFLine3HorizontalDecrease size={11} />
-                        </button>
-                      </div>
+                      <button
+                        type="button"
+                        data-po-filter-trigger="true"
+                        onClick={(e) => handleOpenColumnPopover(e, 'branch')}
+                        aria-expanded={openPopover === 'branch'}
+                        className={cn(
+                          'inline-flex items-center gap-1.5 py-1 px-2 -ml-2 rounded-[9px] font-bold transition-[background-color,color,transform] duration-micro ease-spring active:scale-[0.97] cursor-pointer',
+                          openPopover === 'branch' || branchFilter !== 'all' || onlyNeedsReview || sortKey === 'poNumber'
+                            ? 'bg-[#0071e3]/12 dark:bg-[#0a84ff]/20 text-[#0071e3] dark:text-[#64b5ff]'
+                            : 'text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.05] dark:hover:bg-white/[0.08]'
+                        )}
+                      >
+                        <span>Số PO</span>
+                        {(branchFilter !== 'all' || onlyNeedsReview) && (
+                          <span className="w-1.5 h-1.5 rounded-full bg-[#0071e3] dark:bg-[#64b5ff]" />
+                        )}
+                        {sortKey === 'poNumber' && sortDir === 'asc' ? (
+                          <SFChevronUp size={9.5} />
+                        ) : (
+                          <SFChevronDown
+                            size={9.5}
+                            className={cn(
+                              'transition-transform duration-micro ease-spring',
+                              openPopover === 'branch' ? 'rotate-180' : sortKey === 'poNumber' ? '' : 'opacity-45'
+                            )}
+                          />
+                        )}
+                      </button>
                     </th>
                     <th className="py-2.5 px-3.5 whitespace-nowrap">
-                      <div className="inline-flex items-center gap-1">
-                        <button
-                          type="button"
-                          onClick={() => handleCycleSort('vendorName')}
-                          className="inline-flex items-center gap-1 py-1 px-1.5 -ml-1.5 rounded-[8px] font-bold text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.05] dark:hover:bg-white/[0.08] transition-[background-color,transform] duration-micro ease-spring active:scale-[0.97] cursor-pointer"
-                        >
-                          <span>Nhà Cung Cấp</span>
-                          {sortKey === 'vendorName' ? (
-                            sortDir === 'asc' ? <SFChevronUp size={10} className="text-[#0071e3]" /> : <SFChevronDown size={10} className="text-[#0071e3]" />
-                          ) : (
-                            <SFArrowUpArrowDown size={10} className="opacity-40" />
-                          )}
-                        </button>
-                        <button
-                          type="button"
-                          data-po-filter-trigger="true"
-                          onClick={(e) => handleOpenColumnPopover(e, 'vendor')}
-                          title="Lọc theo nhà cung cấp"
-                          aria-label="Lọc cột Nhà Cung Cấp"
-                          className={cn(
-                            'w-6 h-6 rounded-[7px] inline-flex items-center justify-center transition-[background-color,color,transform] duration-micro ease-spring active:scale-90 cursor-pointer',
-                            vendorFilter !== 'all' || openPopover === 'vendor'
-                              ? 'bg-[#0071e3]/14 text-[#0071e3] dark:bg-[#0a84ff]/22 dark:text-[#64b5ff]'
-                              : 'text-[#6e6e73] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/[0.05] dark:hover:bg-white/[0.08]'
-                          )}
-                        >
-                          <SFLine3HorizontalDecrease size={11} />
-                        </button>
-                      </div>
+                      <button
+                        type="button"
+                        data-po-filter-trigger="true"
+                        onClick={(e) => handleOpenColumnPopover(e, 'vendor')}
+                        aria-expanded={openPopover === 'vendor'}
+                        className={cn(
+                          'inline-flex items-center gap-1.5 py-1 px-2 -ml-2 rounded-[9px] font-bold transition-[background-color,color,transform] duration-micro ease-spring active:scale-[0.97] cursor-pointer',
+                          openPopover === 'vendor' || vendorFilter !== 'all' || sortKey === 'vendorName'
+                            ? 'bg-[#0071e3]/12 dark:bg-[#0a84ff]/20 text-[#0071e3] dark:text-[#64b5ff]'
+                            : 'text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.05] dark:hover:bg-white/[0.08]'
+                        )}
+                      >
+                        <span>Nhà Cung Cấp</span>
+                        {vendorFilter !== 'all' && (
+                          <span className="w-1.5 h-1.5 rounded-full bg-[#0071e3] dark:bg-[#64b5ff]" />
+                        )}
+                        {sortKey === 'vendorName' && sortDir === 'asc' ? (
+                          <SFChevronUp size={9.5} />
+                        ) : (
+                          <SFChevronDown
+                            size={9.5}
+                            className={cn(
+                              'transition-transform duration-micro ease-spring',
+                              openPopover === 'vendor' ? 'rotate-180' : sortKey === 'vendorName' ? '' : 'opacity-45'
+                            )}
+                          />
+                        )}
+                      </button>
                     </th>
                     <th className="py-2.5 px-3.5 whitespace-nowrap">
-                      <div className="inline-flex items-center gap-1">
-                        <button
-                          type="button"
-                          onClick={() => handleCycleSort('deliveryDate')}
-                          className="inline-flex items-center gap-1 py-1 px-1.5 -ml-1.5 rounded-[8px] font-bold text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.05] dark:hover:bg-white/[0.08] transition-[background-color,transform] duration-micro ease-spring active:scale-[0.97] cursor-pointer"
-                        >
-                          <span>Ngày Giao</span>
-                          {sortKey === 'deliveryDate' ? (
-                            sortDir === 'asc' ? <SFChevronUp size={10} className="text-[#0071e3]" /> : <SFChevronDown size={10} className="text-[#0071e3]" />
-                          ) : (
-                            <SFArrowUpArrowDown size={10} className="opacity-40" />
-                          )}
-                        </button>
-                        <button
-                          type="button"
-                          data-po-filter-trigger="true"
-                          onClick={(e) => handleOpenColumnPopover(e, 'deliveryDate')}
-                          title="Lọc theo ngày giao"
-                          aria-label="Lọc cột Ngày Giao"
-                          className={cn(
-                            'w-6 h-6 rounded-[7px] inline-flex items-center justify-center transition-[background-color,color,transform] duration-micro ease-spring active:scale-90 cursor-pointer',
-                            datePreset !== 'all' || openPopover === 'deliveryDate'
-                              ? 'bg-[#0071e3]/14 text-[#0071e3] dark:bg-[#0a84ff]/22 dark:text-[#64b5ff]'
-                              : 'text-[#6e6e73] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/[0.05] dark:hover:bg-white/[0.08]'
-                          )}
-                        >
-                          <SFLine3HorizontalDecrease size={11} />
-                        </button>
-                      </div>
+                      <button
+                        type="button"
+                        data-po-filter-trigger="true"
+                        onClick={(e) => handleOpenColumnPopover(e, 'deliveryDate')}
+                        aria-expanded={openPopover === 'deliveryDate'}
+                        className={cn(
+                          'inline-flex items-center gap-1.5 py-1 px-2 -ml-2 rounded-[9px] font-bold transition-[background-color,color,transform] duration-micro ease-spring active:scale-[0.97] cursor-pointer',
+                          openPopover === 'deliveryDate' || datePreset !== 'all' || Boolean(dateFrom || dateTo) || sortKey === 'deliveryDate'
+                            ? 'bg-[#0071e3]/12 dark:bg-[#0a84ff]/20 text-[#0071e3] dark:text-[#64b5ff]'
+                            : 'text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.05] dark:hover:bg-white/[0.08]'
+                        )}
+                      >
+                        <span>Ngày Giao</span>
+                        {(datePreset !== 'all' || Boolean(dateFrom || dateTo)) && (
+                          <span className="w-1.5 h-1.5 rounded-full bg-[#0071e3] dark:bg-[#64b5ff]" />
+                        )}
+                        {sortKey === 'deliveryDate' && sortDir === 'asc' ? (
+                          <SFChevronUp size={9.5} />
+                        ) : (
+                          <SFChevronDown
+                            size={9.5}
+                            className={cn(
+                              'transition-transform duration-micro ease-spring',
+                              openPopover === 'deliveryDate' ? 'rotate-180' : sortKey === 'deliveryDate' ? '' : 'opacity-45'
+                            )}
+                          />
+                        )}
+                      </button>
                     </th>
                     <th className="py-2.5 px-3.5 whitespace-nowrap">Mặt Hàng & Mã Hàng</th>
                     <th className="py-2.5 px-3.5 whitespace-nowrap text-right">
-                      <div className="inline-flex items-center justify-end gap-1">
-                        <button
-                          type="button"
-                          onClick={() => handleCycleSort('grandTotal')}
-                          className="inline-flex items-center gap-1 py-1 px-1.5 rounded-[8px] font-bold text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.05] dark:hover:bg-white/[0.08] transition-[background-color,transform] duration-micro ease-spring active:scale-[0.97] cursor-pointer"
-                        >
-                          <span>Tổng Tiền Hàng</span>
-                          {sortKey === 'grandTotal' ? (
-                            sortDir === 'asc' ? <SFChevronUp size={10} className="text-[#0071e3]" /> : <SFChevronDown size={10} className="text-[#0071e3]" />
-                          ) : (
-                            <SFArrowUpArrowDown size={10} className="opacity-40" />
-                          )}
-                        </button>
-                        <button
-                          type="button"
-                          data-po-filter-trigger="true"
-                          onClick={(e) => handleOpenColumnPopover(e, 'grandTotal')}
-                          title="Lọc theo khoảng tổng tiền"
-                          aria-label="Lọc cột Tổng Tiền Hàng"
-                          className={cn(
-                            'w-6 h-6 rounded-[7px] inline-flex items-center justify-center transition-[background-color,color,transform] duration-micro ease-spring active:scale-90 cursor-pointer',
-                            amountTier !== 'all' || openPopover === 'grandTotal'
-                              ? 'bg-[#0071e3]/14 text-[#0071e3] dark:bg-[#0a84ff]/22 dark:text-[#64b5ff]'
-                              : 'text-[#6e6e73] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/[0.05] dark:hover:bg-white/[0.08]'
-                          )}
-                        >
-                          <SFLine3HorizontalDecrease size={11} />
-                        </button>
-                      </div>
+                      <button
+                        type="button"
+                        data-po-filter-trigger="true"
+                        onClick={(e) => handleOpenColumnPopover(e, 'grandTotal')}
+                        aria-expanded={openPopover === 'grandTotal'}
+                        className={cn(
+                          'inline-flex items-center justify-end gap-1.5 py-1 px-2 -mr-2 rounded-[9px] font-bold transition-[background-color,color,transform] duration-micro ease-spring active:scale-[0.97] cursor-pointer',
+                          openPopover === 'grandTotal' || amountTier !== 'all' || sortKey === 'grandTotal'
+                            ? 'bg-[#0071e3]/12 dark:bg-[#0a84ff]/20 text-[#0071e3] dark:text-[#64b5ff]'
+                            : 'text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.05] dark:hover:bg-white/[0.08]'
+                        )}
+                      >
+                        <span>Tổng Tiền Hàng</span>
+                        {amountTier !== 'all' && (
+                          <span className="w-1.5 h-1.5 rounded-full bg-[#0071e3] dark:bg-[#64b5ff]" />
+                        )}
+                        {sortKey === 'grandTotal' && sortDir === 'asc' ? (
+                          <SFChevronUp size={9.5} />
+                        ) : (
+                          <SFChevronDown
+                            size={9.5}
+                            className={cn(
+                              'transition-transform duration-micro ease-spring',
+                              openPopover === 'grandTotal' ? 'rotate-180' : sortKey === 'grandTotal' ? '' : 'opacity-45'
+                            )}
+                          />
+                        )}
+                      </button>
                     </th>
                     <th className="py-2.5 px-3.5 whitespace-nowrap">
-                      <div className="inline-flex items-center gap-1">
-                        <button
-                          type="button"
-                          onClick={() => handleCycleSort('status')}
-                          className="inline-flex items-center gap-1 py-1 px-1.5 -ml-1.5 rounded-[8px] font-bold text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.05] dark:hover:bg-white/[0.08] transition-[background-color,transform] duration-micro ease-spring active:scale-[0.97] cursor-pointer"
-                        >
-                          <span>Trạng Thái</span>
-                          {sortKey === 'status' ? (
-                            sortDir === 'asc' ? <SFChevronUp size={10} className="text-[#0071e3]" /> : <SFChevronDown size={10} className="text-[#0071e3]" />
-                          ) : (
-                            <SFArrowUpArrowDown size={10} className="opacity-40" />
-                          )}
-                        </button>
-                        <button
-                          type="button"
-                          data-po-filter-trigger="true"
-                          onClick={(e) => handleOpenColumnPopover(e, 'status')}
-                          title="Lọc theo trạng thái"
-                          aria-label="Lọc cột Trạng Thái"
-                          className={cn(
-                            'w-6 h-6 rounded-[7px] inline-flex items-center justify-center transition-[background-color,color,transform] duration-micro ease-spring active:scale-90 cursor-pointer',
-                            statusFilters.length > 0 || openPopover === 'status'
-                              ? 'bg-[#0071e3]/14 text-[#0071e3] dark:bg-[#0a84ff]/22 dark:text-[#64b5ff]'
-                              : 'text-[#6e6e73] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/[0.05] dark:hover:bg-white/[0.08]'
-                          )}
-                        >
-                          <SFLine3HorizontalDecrease size={11} />
-                        </button>
-                      </div>
+                      <button
+                        type="button"
+                        data-po-filter-trigger="true"
+                        onClick={(e) => handleOpenColumnPopover(e, 'status')}
+                        aria-expanded={openPopover === 'status'}
+                        className={cn(
+                          'inline-flex items-center gap-1.5 py-1 px-2 -ml-2 rounded-[9px] font-bold transition-[background-color,color,transform] duration-micro ease-spring active:scale-[0.97] cursor-pointer',
+                          openPopover === 'status' || statusFilters.length > 0 || sortKey === 'status'
+                            ? 'bg-[#0071e3]/12 dark:bg-[#0a84ff]/20 text-[#0071e3] dark:text-[#64b5ff]'
+                            : 'text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.05] dark:hover:bg-white/[0.08]'
+                        )}
+                      >
+                        <span>Trạng Thái</span>
+                        {statusFilters.length > 0 && (
+                          <span className="w-1.5 h-1.5 rounded-full bg-[#0071e3] dark:bg-[#64b5ff]" />
+                        )}
+                        {sortKey === 'status' && sortDir === 'asc' ? (
+                          <SFChevronUp size={9.5} />
+                        ) : (
+                          <SFChevronDown
+                            size={9.5}
+                            className={cn(
+                              'transition-transform duration-micro ease-spring',
+                              openPopover === 'status' ? 'rotate-180' : sortKey === 'status' ? '' : 'opacity-45'
+                            )}
+                          />
+                        )}
+                      </button>
                     </th>
                     <th className="py-2.5 px-4 whitespace-nowrap text-right border-l border-black/[0.06] dark:border-white/[0.08]">Thao Tác</th>
                   </tr>
@@ -1393,11 +1364,14 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
         )}
       </div>
 
-      {/* Apple HIG Solid-Surface Column Filter Popover */}
+      {/* Apple HIG Solid-Surface Column Filter & Sort Popover */}
       <POColumnFilterPopover
         openPopover={openPopover}
-        popoverPos={popoverPos}
+        anchorEl={popoverAnchorEl}
         popoverRef={popoverRef}
+        sortKey={sortKey}
+        sortDir={sortDir}
+        onSetSort={handleSetSort}
         uniqueBranches={uniqueBranches.map((b) => b.name)}
         branchFilter={branchFilter}
         setBranchFilter={setBranchFilter}
