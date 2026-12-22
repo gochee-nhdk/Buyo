@@ -92,7 +92,12 @@ export const PODesktopRow: React.FC<PORowProps> = React.memo(
     return (
       <tr
         onClick={() => onSelect(po.id)}
-        className="group bg-white dark:bg-[#141418] hover:bg-[#f5f7fa] dark:hover:bg-[#1c1c22] transition-colors duration-micro cursor-pointer"
+        className={cn(
+          'group transition-colors duration-micro cursor-pointer',
+          checked
+            ? 'bg-[#ebf3fc] dark:bg-[#172536] hover:bg-[#e1eefc] dark:hover:bg-[#1e324a]'
+            : 'bg-white dark:bg-[#141418] hover:bg-[#f2f5fa] dark:hover:bg-[#262630]'
+        )}
       >
         <td className="w-11 min-w-[44px] pl-4 pr-2 py-2.5 text-center" onClick={(e) => onToggleCheck(e, po.id)}>
           <input
@@ -202,7 +207,14 @@ export const PODesktopRow: React.FC<PORowProps> = React.memo(
             )}
           </div>
         </td>
-        <td className="sticky right-0 z-10 py-2.5 px-4 align-middle text-center whitespace-nowrap bg-white dark:bg-[#141418] group-hover:bg-[#f5f7fa] dark:group-hover:bg-[#1c1c22] border-l border-black/[0.06] dark:border-white/[0.08] transition-colors duration-micro">
+        <td
+          className={cn(
+            'sticky right-0 z-10 py-2.5 px-4 align-middle text-center whitespace-nowrap border-l border-black/[0.06] dark:border-white/[0.08] dark:group-hover:border-white/[0.13] transition-colors duration-micro',
+            checked
+              ? 'bg-[#ebf3fc] dark:bg-[#172536] group-hover:bg-[#e1eefc] dark:group-hover:bg-[#1e324a]'
+              : 'bg-white dark:bg-[#141418] group-hover:bg-[#f2f5fa] dark:group-hover:bg-[#262630]'
+          )}
+        >
           {isPending ? (
             <div className="inline-flex items-center justify-center gap-2">
               <button
@@ -258,7 +270,7 @@ export const POMobileCard: React.FC<PORowProps> = React.memo(
     return (
       <div
         onClick={() => onSelect(po.id)}
-        className="po-row-perf p-4 space-y-2 active:bg-black/[0.03] dark:active:bg-white/[0.04] cursor-pointer"
+        className="po-row-perf p-4 space-y-2 hover:bg-[#f5f7fa] dark:hover:bg-[#22222b] active:bg-black/[0.03] dark:active:bg-white/[0.05] transition-colors duration-micro cursor-pointer"
       >
         <div className="flex items-center justify-between gap-2">
           <QuickCopyChip

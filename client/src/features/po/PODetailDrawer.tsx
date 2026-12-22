@@ -724,7 +724,7 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose }) =
                 </thead>
                 <tbody className="divide-y divide-black/[0.045] dark:divide-white/[0.055]">
                   {activePo.items.map((item) => (
-                    <tr key={item.lineNo} className="hover:bg-[#f5f7fa]/80 dark:hover:bg-white/[0.03] transition-colors duration-micro">
+                    <tr key={item.lineNo} className="hover:bg-[#f2f5fa] dark:hover:bg-[#262630] transition-colors duration-micro">
                       <td className="py-2.5 px-3 align-top whitespace-nowrap">
                         <div className="flex flex-col items-start gap-0.5">
                           <QuickCopyChip

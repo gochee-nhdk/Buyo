@@ -69,8 +69,8 @@ export const AccountTableRow = React.memo<AccountTableRowProps>(({
         isDragged
           ? 'bg-[#0071e3]/[0.06] dark:bg-[#2997ff]/[0.1] shadow-[inset_3px_0_0_#0071e3] dark:shadow-[inset_3px_0_0_#2997ff]'
           : isSelected
-          ? 'bg-[#ebf3fc] dark:bg-[#172536] shadow-[inset_3px_0_0_#0071e3] dark:shadow-[inset_3px_0_0_#2997ff]'
-          : 'bg-white dark:bg-[#141418] hover:bg-[#f6f7fa] dark:hover:bg-[#1c1c22]'
+          ? 'bg-[#ebf3fc] dark:bg-[#172536] hover:bg-[#e1eefc] dark:hover:bg-[#1e324a] shadow-[inset_3px_0_0_#0071e3] dark:shadow-[inset_3px_0_0_#2997ff]'
+          : 'bg-white dark:bg-[#141418] hover:bg-[#f2f5fa] dark:hover:bg-[#262630]'
       }`}
     >
       {/* Selection Checkbox */}
@@ -257,8 +257,8 @@ export const AccountTableRow = React.memo<AccountTableRowProps>(({
           isDragged
             ? 'bg-[#f0f6fd] dark:bg-[#17202c] opacity-55'
             : isSelected
-            ? 'bg-[#ebf3fc] dark:bg-[#172536]'
-            : 'bg-white dark:bg-[#141418] group-hover:bg-[#f6f7fa] dark:group-hover:bg-[#1c1c22]'
+            ? 'bg-[#ebf3fc] dark:bg-[#172536] group-hover:bg-[#e1eefc] dark:group-hover:bg-[#1e324a]'
+            : 'bg-white dark:bg-[#141418] group-hover:bg-[#f2f5fa] dark:group-hover:bg-[#262630]'
         }`}
       >
         <div className="inline-flex items-center justify-end gap-1 opacity-90 group-hover:opacity-100 transition-opacity duration-150">

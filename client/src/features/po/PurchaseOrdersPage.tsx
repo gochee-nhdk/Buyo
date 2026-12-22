@@ -1577,7 +1577,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
                   key={group.key}
                   className="bg-white dark:bg-[#141418] [content-visibility:auto] [contain-intrinsic-size:auto_56px]"
                 >
-                  <div className="px-3.5 py-2.5 bg-[#f8f8fa] dark:bg-[#19191f] hover:bg-[#f2f2f7] dark:hover:bg-[#1f1f26] flex flex-wrap items-center justify-between gap-2.5 transition-colors duration-micro select-none">
+                  <div className="px-3.5 py-2.5 bg-[#f8f8fa] dark:bg-[#19191f] hover:bg-[#f2f2f7] dark:hover:bg-[#262630] flex flex-wrap items-center justify-between gap-2.5 transition-colors duration-micro select-none">
                     <div className="flex items-center gap-2 min-w-0 flex-1">
                       <button
                         type="button"
