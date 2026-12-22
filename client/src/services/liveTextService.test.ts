@@ -94,12 +94,16 @@ assert.strictEqual(
 );
 console.log('[PASS] 4. prefetchImagesLiveText skips background prefetch in Low-Power Mode');
 
-// 5. Verify constants in liveTextService.ts source (MAX_IMAGE_EDGE=2200, WORKER_IDLE_TIMEOUT_MS=180_000, inFlightScans)
+// 5. Verify constants in liveTextService.ts source (MAX_IMAGE_EDGE=2200, WORKER_IDLE_TIMEOUT_MS=45_000, MEMORY_LRU_LIMIT=40, inFlightScans)
 const serviceSrc = fs.readFileSync(path.resolve(__dirname, './liveTextService.ts'), 'utf8');
 assert.ok(/const\s+MAX_IMAGE_EDGE\s*=\s*2200\s*;/.test(serviceSrc), 'MAX_IMAGE_EDGE must be 2200');
 assert.ok(
-  /const\s+WORKER_IDLE_TIMEOUT_MS\s*=\s*180_000\s*;/.test(serviceSrc),
-  'WORKER_IDLE_TIMEOUT_MS must be 180_000'
+  /const\s+WORKER_IDLE_TIMEOUT_MS\s*=\s*45_000\s*;/.test(serviceSrc),
+  'WORKER_IDLE_TIMEOUT_MS must be 45_000 for fast idle RAM release'
+);
+assert.ok(
+  /const\s+MEMORY_LRU_LIMIT\s*=\s*40\s*;/.test(serviceSrc),
+  'MEMORY_LRU_LIMIT must be 40 to bound JS heap memory'
 );
 assert.ok(
   /const\s+inFlightScans\s*=\s*new\s+Map<string,\s*Promise<LiveTextResult>>\(\)\s*;/.test(serviceSrc),

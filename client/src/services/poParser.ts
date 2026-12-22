@@ -263,33 +263,72 @@ export function groupTokensIntoRows(tokens: POParseTextToken[]): GroupedRow[] {
 const ITEM_LINE_RE =
   /^(\d{1,3})\s+([A-Z0-9][A-Z0-9._-]{2,24})\s+(\d{5,18}|[A-Z0-9-]{4,18})?\s*(.+?)\s+(\d[\d,.]*)\s+([^\d\s][^\d]{0,18}?)\s+(\d[\d,.]*)\s+(\d[\d,.]*)\s+(\d[\d,.]*)\s+(\d[\d,.]*)\s+(\d[\d,.]*)(?:\s+(\d{1,2}[./-]\d{1,2}[./-]\d{2,4}))?$/i;
 
+// Compact vendor PO row fallback: omits discount columns (qty, uom, unitPrice, optional vatPct, lineTotal)
+const ITEM_LINE_COMPACT_RE =
+  /^(\d{1,3})\s+([A-Z0-9][A-Z0-9._-]{2,24})\s+(\d{5,18})?\s*(.+?)\s+(\d[\d,.]*)\s+([^\d\s][^\d]{0,18}?)\s+(\d[\d,.]*)(?:\s+(\d{1,2}(?:[.,]\d{1,2})?)%?)?\s+(\d[\d,.]*)(?:\s+(\d{1,2}[./-]\d{1,2}[./-]\d{2,4}))?$/i;
+
 function parseItemRowText(rowText: string): PurchaseOrderItem | null {
   const clean = rowText.replace(/\s+/g, ' ').trim();
   const m = ITEM_LINE_RE.exec(clean);
-  if (!m) return null;
+  if (m) {
+    const lineNo = Number(m[1]);
+    const internalCode = (m[2] || '').trim();
+    let barcode = (m[3] || '').trim();
+    let itemName = (m[4] || '').trim();
 
-  const lineNo = Number(m[1]);
-  const internalCode = (m[2] || '').trim();
-  let barcode = (m[3] || '').trim();
-  let itemName = (m[4] || '').trim();
+    // If barcode looks like part of the item name (not mostly digits), fold it back into itemName
+    if (barcode && !/^\d{6,18}$/.test(barcode)) {
+      itemName = `${barcode} ${itemName}`.trim();
+      barcode = '';
+    }
 
-  // If barcode looks like part of the item name (not mostly digits), fold it back into itemName
-  if (barcode && !/^\d{6,18}$/.test(barcode)) {
-    itemName = `${barcode} ${itemName}`.trim();
-    barcode = '';
+    const qtyOrdered = parseMoneyNumber(m[5]);
+    const uom = (m[6] || '').trim();
+    const unitPriceBeforeVat = parseMoneyNumber(m[7]);
+    const discountPct = parseMoneyNumber(m[8]);
+    const unitPriceAfterDiscount = parseMoneyNumber(m[9]);
+    const vatPct = parseMoneyNumber(m[10]);
+    let lineTotalBeforeVat = parseMoneyNumber(m[11]);
+    if (lineTotalBeforeVat === 0 && qtyOrdered > 0 && (unitPriceAfterDiscount > 0 || unitPriceBeforeVat > 0)) {
+      lineTotalBeforeVat = Math.round(qtyOrdered * (unitPriceAfterDiscount || unitPriceBeforeVat));
+    }
+    const expiryDate = m[12] ? normalizeVietnameseDate(m[12]) || m[12] : undefined;
+
+    if (!internalCode || !itemName || qtyOrdered <= 0) return null;
+
+    return {
+      lineNo,
+      internalCode,
+      barcode,
+      itemName,
+      qtyOrdered,
+      qtyReceived: null,
+      uom,
+      unitPriceBeforeVat,
+      discountPct,
+      unitPriceAfterDiscount,
+      vatPct,
+      lineTotalBeforeVat,
+      ...(expiryDate ? { expiryDate } : {}),
+    };
   }
 
-  const qtyOrdered = parseMoneyNumber(m[5]);
-  const uom = (m[6] || '').trim();
-  const unitPriceBeforeVat = parseMoneyNumber(m[7]);
-  const discountPct = parseMoneyNumber(m[8]);
-  const unitPriceAfterDiscount = parseMoneyNumber(m[9]);
-  const vatPct = parseMoneyNumber(m[10]);
-  let lineTotalBeforeVat = parseMoneyNumber(m[11]);
-  if (lineTotalBeforeVat === 0 && qtyOrdered > 0 && (unitPriceAfterDiscount > 0 || unitPriceBeforeVat > 0)) {
-    lineTotalBeforeVat = Math.round(qtyOrdered * (unitPriceAfterDiscount || unitPriceBeforeVat));
+  const mc = ITEM_LINE_COMPACT_RE.exec(clean);
+  if (!mc) return null;
+
+  const lineNo = Number(mc[1]);
+  const internalCode = (mc[2] || '').trim();
+  const barcode = (mc[3] || '').trim();
+  const itemName = (mc[4] || '').trim();
+  const qtyOrdered = parseMoneyNumber(mc[5]);
+  const uom = (mc[6] || '').trim();
+  const unitPriceBeforeVat = parseMoneyNumber(mc[7]);
+  const vatPct = mc[8] ? parseMoneyNumber(mc[8]) : 0;
+  let lineTotalBeforeVat = parseMoneyNumber(mc[9]);
+  if (lineTotalBeforeVat === 0 && qtyOrdered > 0 && unitPriceBeforeVat > 0) {
+    lineTotalBeforeVat = Math.round(qtyOrdered * unitPriceBeforeVat);
   }
-  const expiryDate = m[12] ? normalizeVietnameseDate(m[12]) || m[12] : undefined;
+  const expiryDate = mc[10] ? normalizeVietnameseDate(mc[10]) || mc[10] : undefined;
 
   if (!internalCode || !itemName || qtyOrdered <= 0) return null;
 
@@ -302,8 +341,8 @@ function parseItemRowText(rowText: string): PurchaseOrderItem | null {
     qtyReceived: null,
     uom,
     unitPriceBeforeVat,
-    discountPct,
-    unitPriceAfterDiscount,
+    discountPct: 0,
+    unitPriceAfterDiscount: unitPriceBeforeVat,
     vatPct,
     lineTotalBeforeVat,
     ...(expiryDate ? { expiryDate } : {}),
@@ -439,33 +478,33 @@ export function parsePOTextItems(
   for (let i = 0; i < rows.length; i++) {
     const line = rows[i].text;
 
-    // Header metadata extraction (handles glued tokens like "Mã NCC:V0002011Tên NCC:HỘ KINH DOANH...")
+    // Header metadata extraction (handles glued tokens like "Mã NCC:V0002011Tên NCC:HỘ KINH DOANH..." and multi-ERP labels)
     if (!vendorCode) {
-      const mCode = /Mã\s*NCC\s*:\s*([A-Z0-9._-]+?)(?=\s*Tên\s*NCC|\s|$)/i.exec(line);
+      const mCode = /(?:Mã\s*(?:NCC|nhà\s*cung\s*cấp)|Vendor\s*Code|Supplier\s*Code)\s*:\s*([A-Z0-9._-]+?)(?=\s*(?:Tên\s*NCC|Nhà\s*cung\s*cấp)|\s|$)/i.exec(line);
       if (mCode) {
         vendorCode = mCode[1].trim();
       }
     }
     if (!vendorName) {
-      const mName = /Tên\s*NCC\s*:\s*(.+?)(?=\s*(?:Mã\s*NCC|Số\s*ĐT|Số\s*hiệu|$))/i.exec(line);
+      const mName = /(?:Tên\s*NCC|Nhà\s*cung\s*cấp|Vendor\s*Name|Supplier)\s*:\s*(.+?)(?=\s*(?:Mã\s*NCC|Số\s*ĐT|Số\s*hiệu|Ngày\s*|$))/i.exec(line);
       if (mName) {
         vendorName = mName[1].trim();
       }
     }
     if (!vendorPhone) {
-      const mPhone = /Số\s*ĐT\s*NCC\s*:\s*([0-9+().\s-]{6,25})/i.exec(line);
+      const mPhone = /(?:Số\s*ĐT\s*NCC|Điện\s*thoại\s*NCC|SĐT\s*NCC)\s*:\s*([0-9+().\s-]{6,25})/i.exec(line);
       if (mPhone) vendorPhone = mPhone[1].trim();
     }
     if (!poNumber) {
-      const mPo = /(?:Số\s*(?:hiệu\s*)?chứng\s*từ|Số\s*(?:đơn\s*hàng|PO)|PO\s*(?:No\.?|Number|#))\s*[:#]?\s*([A-Z0-9/_-]+)/i.exec(line);
+      const mPo = /(?:Số\s*(?:hiệu\s*)?chứng\s*từ|Số\s*(?:đơn\s*(?:đặt\s*)?hàng|PO)|Mã\s*đơn\s*hàng|PO\s*(?:No\.?|Number|#))\s*[:#]?\s*([A-Z0-9/_-]+)/i.exec(line);
       if (mPo) poNumber = stripPOPrefix(mPo[1]);
     }
     if (!documentDate) {
-      const mDocDate = /Ngày\s*chứng\s*từ\s*:\s*(\d{1,2}[./-]\d{1,2}[./-]\d{4})/i.exec(line);
+      const mDocDate = /(?:Ngày\s*(?:chứng\s*từ|đặt\s*hàng|lập)|PO\s*Date|Order\s*Date)\s*:\s*(\d{1,2}[./-]\d{1,2}[./-]\d{4})/i.exec(line);
       if (mDocDate) documentDate = normalizeVietnameseDate(mDocDate[1]);
     }
     if (!deliveryDate) {
-      const mDelDate = /Ngày\s*giao\s*hàng\s*:\s*(\d{1,2}[./-]\d{1,2}[./-]\d{4})/i.exec(line);
+      const mDelDate = /(?:Ngày\s*(?:giao\s*hàng|giao\s*dự\s*kiến|nhận\s*hàng)|Delivery\s*Date|Expected\s*Delivery)\s*:\s*(\d{1,2}[./-]\d{1,2}[./-]\d{4})/i.exec(line);
       if (mDelDate) deliveryDate = normalizeVietnameseDate(mDelDate[1]);
     }
     if (!note) {
@@ -630,7 +669,7 @@ let pdfjsLoadedPromise: Promise<typeof import('pdfjs-dist')> | null = null;
 let sharedPdfWorker: InstanceType<typeof import('pdfjs-dist').PDFWorker> | null = null;
 let activePdfTasks = 0;
 let workerIdleTimer: ReturnType<typeof setTimeout> | null = null;
-const PDF_WORKER_IDLE_MS = 30_000;
+const PDF_WORKER_IDLE_MS = 20_000;
 
 async function getPdfJs(): Promise<typeof import('pdfjs-dist')> {
   if (!pdfjsLoadedPromise) {
@@ -814,18 +853,29 @@ async function optimizePOImageForGemini(
       const canvas = document.createElement('canvas');
       canvas.width = targetW;
       canvas.height = targetH;
-      const ctx = canvas.getContext('2d');
-      if (!ctx) return { buffer, mimeType };
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(0, 0, targetW, targetH);
-      ctx.imageSmoothingEnabled = true;
-      ctx.imageSmoothingQuality = 'high';
-      ctx.drawImage(img, 0, 0, targetW, targetH);
-      const compressed = await new Promise<Blob | null>((resolve) =>
-        canvas.toBlob(resolve, 'image/jpeg', 0.92)
-      );
-      if (compressed && compressed.size < buffer.byteLength) {
-        return { buffer: await compressed.arrayBuffer(), mimeType: 'image/jpeg' };
+      try {
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return { buffer, mimeType };
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, targetW, targetH);
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(img, 0, 0, targetW, targetH);
+        const webpBlob = await new Promise<Blob | null>((resolve) =>
+          canvas.toBlob(resolve, 'image/webp', 0.92)
+        );
+        if (webpBlob && webpBlob.type === 'image/webp' && webpBlob.size < buffer.byteLength) {
+          return { buffer: await webpBlob.arrayBuffer(), mimeType: 'image/webp' };
+        }
+        const jpegBlob = await new Promise<Blob | null>((resolve) =>
+          canvas.toBlob(resolve, 'image/jpeg', 0.92)
+        );
+        if (jpegBlob && jpegBlob.size < buffer.byteLength) {
+          return { buffer: await jpegBlob.arrayBuffer(), mimeType: 'image/jpeg' };
+        }
+      } finally {
+        canvas.width = 0;
+        canvas.height = 0;
       }
     } finally {
       URL.revokeObjectURL(url);
@@ -865,18 +915,7 @@ export async function extractPOWithGemini(
     const candidateModels = keyItem.model ? [keyItem.model, ...models.filter((m) => m !== keyItem.model)] : models;
 
     for (const model of candidateModels.slice(0, 2)) {
-      const generationConfig = {
-        ...buildGeminiGenerationConfig(model, {
-          temperature: 0.0,
-          maxOutputTokens: 8192,
-          responseMimeType: 'application/json',
-          thinkingLevel: 'minimal',
-        }),
-        responseSchema: GEMINI_PO_RESPONSE_SCHEMA,
-        mediaResolution: 'MEDIA_RESOLUTION_HIGH',
-      };
-
-      const body = {
+      const buildRequestBody = (tier: 'full' | 'no-media-res' | 'minimal') => ({
         contents: [
           {
             role: 'user',
@@ -886,23 +925,65 @@ export async function extractPOWithGemini(
             ],
           },
         ],
-        generationConfig,
-      };
+        generationConfig:
+          tier === 'full'
+            ? {
+                ...buildGeminiGenerationConfig(model, {
+                  temperature: 0.0,
+                  maxOutputTokens: 8192,
+                  responseMimeType: 'application/json',
+                  thinkingLevel: 'minimal',
+                }),
+                responseSchema: GEMINI_PO_RESPONSE_SCHEMA,
+                mediaResolution: 'MEDIA_RESOLUTION_HIGH',
+              }
+            : tier === 'no-media-res'
+            ? {
+                ...buildGeminiGenerationConfig(model, {
+                  temperature: 0.0,
+                  maxOutputTokens: 8192,
+                  responseMimeType: 'application/json',
+                  thinkingLevel: 'minimal',
+                }),
+                responseSchema: GEMINI_PO_RESPONSE_SCHEMA,
+              }
+            : {
+                temperature: 0.0,
+                maxOutputTokens: 8192,
+                responseMimeType: 'application/json',
+              },
+      });
 
       for (const buildUrl of endpoints) {
-        const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 25000);
+        const sendPORequest = async (tier: 'full' | 'no-media-res' | 'minimal') => {
+          const controller = new AbortController();
+          const timeoutId = setTimeout(() => controller.abort(), 25000);
+          try {
+            return await fetch(buildUrl(model), {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'x-goog-api-key': apiKey,
+              },
+              body: JSON.stringify(buildRequestBody(tier)),
+              signal: controller.signal,
+            });
+          } finally {
+            clearTimeout(timeoutId);
+          }
+        };
         try {
-          const res = await fetch(buildUrl(model), {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'x-goog-api-key': apiKey,
-            },
-            body: JSON.stringify(body),
-            signal: controller.signal,
-          });
-          clearTimeout(timeoutId);
+          let res = await sendPORequest('full');
+          if (res.status === 400) {
+            res = await sendPORequest('no-media-res');
+          }
+          if (res.status === 400) {
+            res = await sendPORequest('minimal');
+          }
+          if (res.status === 429) {
+            await new Promise((r) => setTimeout(r, 700));
+            res = await sendPORequest('no-media-res');
+          }
 
           if (!res.ok) {
             lastError = `Gemini HTTP ${res.status}`;
@@ -978,7 +1059,6 @@ export async function extractPOWithGemini(
             elapsedMs: Math.max(1, Date.now() - startedAt),
           };
         } catch (err: any) {
-          clearTimeout(timeoutId);
           lastError = err?.name === 'AbortError' ? 'Quá thời gian phản hồi Gemini' : err?.message || lastError;
         }
       }

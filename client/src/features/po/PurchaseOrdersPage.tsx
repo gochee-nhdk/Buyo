@@ -961,9 +961,9 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
       </div>
 
       {/* Filter & Search Toolbar - Apple HIG Solid-Surface Controls */}
-      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+      <div className="flex flex-col 2xl:flex-row 2xl:items-center justify-between gap-2.5">
         {/* Segmented Filter Control with 120fps Apple Spring Pill */}
-        <div className="overflow-x-auto scrollbar-none">
+        <div className="shrink-0 max-w-full overflow-x-auto scrollbar-none">
           <div
             ref={tabTrackRef}
             className="relative inline-flex items-center p-1 rounded-full bg-[#e8e8ed]/85 dark:bg-[#1c1c1e] border border-black/[0.06] dark:border-white/[0.08] shadow-[inset_0_1px_2px_rgba(0,0,0,0.04)]"
@@ -995,7 +995,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
                   data-tab-id={tab.id}
                   onClick={() => React.startTransition(() => setActiveTab(tab.id))}
                   className={cn(
-                    'relative z-10 inline-flex items-center gap-1.5 px-3.5 h-8 rounded-full text-[12.5px] whitespace-nowrap transition-[color,transform] duration-micro ease-spring active:scale-[0.97] cursor-pointer',
+                    'relative z-10 inline-flex items-center gap-1.5 px-3 h-8 rounded-full text-[12.5px] whitespace-nowrap transition-[color,transform] duration-micro ease-spring active:scale-[0.97] cursor-pointer',
                     active
                       ? 'font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]'
                       : 'font-medium text-[#555558] dark:text-[#a1a1a6] hover:text-[#1d1d1f] dark:hover:text-white'
@@ -1025,8 +1025,8 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
         </div>
 
         {/* Search + Right Actions */}
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative flex-1 sm:w-72 sm:flex-none">
+        <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 2xl:shrink-0">
+          <div className="relative flex-1 min-w-[200px] sm:max-w-[340px] 2xl:w-64 2xl:flex-none">
             <SFMagnifyingglass
               size={14}
               className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#6e6e73] dark:text-[#a1a1a6] pointer-events-none"
@@ -1055,7 +1055,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
               type="button"
               disabled={isBatchDeleting}
               onClick={() => setConfirmBatchDeleteOpen(true)}
-              className="inline-flex items-center gap-1.5 h-9.5 px-3.5 rounded-full bg-rose-600 hover:bg-rose-700 text-white text-[12.5px] font-semibold shadow-[0_2px_8px_rgba(225,29,72,0.24)] transition-[background-color,transform,box-shadow] duration-micro ease-spring active:scale-[0.96] disabled:opacity-60 cursor-pointer"
+              className="inline-flex items-center gap-1.5 h-9.5 px-3.5 rounded-full bg-rose-600 hover:bg-rose-700 text-white text-[12.5px] font-semibold whitespace-nowrap shrink-0 shadow-[0_2px_8px_rgba(225,29,72,0.24)] transition-[background-color,transform,box-shadow] duration-micro ease-spring active:scale-[0.96] disabled:opacity-60 cursor-pointer"
             >
               <SFTrash size={13} />
               Xoá ({visibleCheckedIds.length})
@@ -1065,7 +1065,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
           <button
             type="button"
             onClick={() => setReminderModalOpen(true)}
-            className="inline-flex items-center gap-1.5 h-9.5 px-3.5 rounded-full bg-white dark:bg-[#1c1c1e] border border-black/[0.1] dark:border-white/[0.12] hover:border-black/[0.16] dark:hover:border-white/[0.2] hover:bg-[#f5f5f7] dark:hover:bg-[#2c2c2e] text-[12.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] shadow-[0_1px_3px_rgba(0,0,0,0.03)] transition-[background-color,border-color,transform,box-shadow] duration-micro ease-spring active:scale-[0.96] cursor-pointer"
+            className="inline-flex items-center gap-1.5 h-9.5 px-3.5 rounded-full bg-white dark:bg-[#1c1c1e] border border-black/[0.1] dark:border-white/[0.12] hover:border-black/[0.16] dark:hover:border-white/[0.2] hover:bg-[#f5f5f7] dark:hover:bg-[#2c2c2e] text-[12.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] whitespace-nowrap shrink-0 shadow-[0_1px_3px_rgba(0,0,0,0.03)] transition-[background-color,border-color,transform,box-shadow] duration-micro ease-spring active:scale-[0.96] cursor-pointer"
           >
             <SFBellBadgeFill size={14} className="text-amber-500" />
             Nhắc giao hàng
@@ -1074,7 +1074,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
           <button
             type="button"
             onClick={handleExportExcel}
-            className="inline-flex items-center gap-1.5 h-9.5 px-3.5 rounded-full bg-white dark:bg-[#1c1c1e] border border-black/[0.1] dark:border-white/[0.12] hover:border-black/[0.16] dark:hover:border-white/[0.2] hover:bg-[#f5f5f7] dark:hover:bg-[#2c2c2e] text-[12.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] shadow-[0_1px_3px_rgba(0,0,0,0.03)] transition-[background-color,border-color,transform,box-shadow] duration-micro ease-spring active:scale-[0.96] cursor-pointer"
+            className="inline-flex items-center gap-1.5 h-9.5 px-3.5 rounded-full bg-white dark:bg-[#1c1c1e] border border-black/[0.1] dark:border-white/[0.12] hover:border-black/[0.16] dark:hover:border-white/[0.2] hover:bg-[#f5f5f7] dark:hover:bg-[#2c2c2e] text-[12.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] whitespace-nowrap shrink-0 shadow-[0_1px_3px_rgba(0,0,0,0.03)] transition-[background-color,border-color,transform,box-shadow] duration-micro ease-spring active:scale-[0.96] cursor-pointer"
           >
             <SFTablecells size={14} className="text-emerald-600 dark:text-emerald-400" />
             Xuất Excel
@@ -1147,7 +1147,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
                 <table className="w-full text-left border-collapse text-[13px] text-[#1d1d1f] dark:text-[#f5f5f7]">
                 <thead className="bg-[#f8f8fa] dark:bg-[#19191f] border-b border-black/[0.06] dark:border-white/[0.08] text-[12px] font-bold tracking-[0.01em] text-[#1d1d1f] dark:text-[#f5f5f7] select-none">
                   <tr>
-                    <th className="w-10 px-2 py-2.5 text-center">
+                    <th className="w-11 min-w-[44px] pl-4 pr-2 py-2.5 text-center">
                       <input
                         type="checkbox"
                         checked={allVisibleChecked}
@@ -1156,7 +1156,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
                         className="w-4 h-4 rounded text-[#0066cc] dark:text-[#2997ff] accent-[#0071e3] border-black/20 dark:border-white/20 focus:ring-0 focus:ring-offset-0 cursor-pointer active:scale-90 transition-transform duration-100 align-middle"
                       />
                     </th>
-                    <th className="py-2.5 px-3.5 whitespace-nowrap">
+                    <th className="py-2.5 px-2.5 whitespace-nowrap">
                       <button
                         type="button"
                         data-po-filter-trigger="true"
@@ -1186,7 +1186,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
                         )}
                       </button>
                     </th>
-                    <th className="py-2.5 px-3.5 whitespace-nowrap">
+                    <th className="py-2.5 px-2.5 whitespace-nowrap">
                       <button
                         type="button"
                         data-po-filter-trigger="true"
@@ -1216,7 +1216,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
                         )}
                       </button>
                     </th>
-                    <th className="py-2.5 px-3.5 whitespace-nowrap">
+                    <th className="py-2.5 px-2.5 whitespace-nowrap">
                       <button
                         type="button"
                         data-po-filter-trigger="true"
@@ -1246,8 +1246,8 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
                         )}
                       </button>
                     </th>
-                    <th className="py-2.5 px-3.5 whitespace-nowrap">Mặt Hàng & Mã Hàng</th>
-                    <th className="py-2.5 px-3.5 whitespace-nowrap text-right">
+                    <th className="py-2.5 px-2.5 whitespace-nowrap">Mặt Hàng & Mã Hàng</th>
+                    <th className="py-2.5 px-2.5 whitespace-nowrap text-right">
                       <button
                         type="button"
                         data-po-filter-trigger="true"
@@ -1277,7 +1277,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
                         )}
                       </button>
                     </th>
-                    <th className="py-2.5 px-3.5 whitespace-nowrap">
+                    <th className="py-2.5 px-2.5 whitespace-nowrap">
                       <button
                         type="button"
                         data-po-filter-trigger="true"
@@ -1307,7 +1307,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
                         )}
                       </button>
                     </th>
-                    <th className="py-2.5 px-4 whitespace-nowrap text-right border-l border-black/[0.06] dark:border-white/[0.08]">Thao Tác</th>
+                    <th className="sticky right-0 z-20 py-2.5 px-3 whitespace-nowrap text-right bg-[#f8f8fa] dark:bg-[#19191f] border-l border-black/[0.06] dark:border-white/[0.08]">Thao Tác</th>
                   </tr>
                 </thead>
                   <tbody className="divide-y divide-black/[0.045] dark:divide-white/[0.055]">

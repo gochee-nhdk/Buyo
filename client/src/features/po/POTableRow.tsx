@@ -79,9 +79,9 @@ export const PODesktopRow: React.FC<PORowProps> = React.memo(
     return (
       <tr
         onClick={() => onSelect(po.id)}
-        className="po-row-perf hover:bg-[#f5f7fa]/85 dark:hover:bg-white/[0.03] transition-colors duration-micro cursor-pointer"
+        className="group bg-white dark:bg-[#141418] hover:bg-[#f5f7fa] dark:hover:bg-[#1c1c22] transition-colors duration-micro cursor-pointer"
       >
-        <td className="w-10 px-2 py-3 text-center" onClick={(e) => onToggleCheck(e, po.id)}>
+        <td className="w-11 min-w-[44px] pl-4 pr-2 py-3 text-center" onClick={(e) => onToggleCheck(e, po.id)}>
           <input
             type="checkbox"
             checked={checked}
@@ -90,7 +90,7 @@ export const PODesktopRow: React.FC<PORowProps> = React.memo(
             className="w-4 h-4 rounded text-[#0066cc] dark:text-[#2997ff] accent-[#0071e3] border-black/20 dark:border-white/20 focus:ring-0 focus:ring-offset-0 cursor-pointer active:scale-90 transition-transform duration-100 align-middle"
           />
         </td>
-        <td className="py-3 px-3.5 align-middle">
+        <td className="py-3 px-2.5 align-middle whitespace-nowrap">
           <div className="flex items-center gap-1.5">
             <QuickCopyChip
               value={cleanPoNumber}
@@ -106,12 +106,12 @@ export const PODesktopRow: React.FC<PORowProps> = React.memo(
             )}
           </div>
           {po.note && (
-            <div className="mt-0.5 pl-1.5 text-[11.5px] text-[#6e6e73] dark:text-[#a1a1a6] truncate max-w-[155px]">
+            <div className="mt-0.5 pl-1.5 text-[11.5px] text-[#6e6e73] dark:text-[#a1a1a6] truncate max-w-[140px]">
               {po.note}
             </div>
           )}
         </td>
-        <td className="py-3 px-3.5 align-middle max-w-[260px]">
+        <td className="py-3 px-2.5 align-middle max-w-[205px] xl:max-w-[235px]">
           <div className="flex items-center gap-1.5">
             {po.vendorCode ? (
               <QuickCopyChip
@@ -129,7 +129,7 @@ export const PODesktopRow: React.FC<PORowProps> = React.memo(
             {po.vendorName || 'Chưa rõ NCC'}
           </div>
         </td>
-        <td className="py-3 px-3.5 align-middle whitespace-nowrap">
+        <td className="py-3 px-2.5 align-middle whitespace-nowrap">
           <div
             className={cn(
               'font-semibold tabular-nums',
@@ -146,7 +146,7 @@ export const PODesktopRow: React.FC<PORowProps> = React.memo(
             Đặt: {documentDateLabel}
           </div>
         </td>
-        <td className="py-3 px-3.5 align-middle max-w-[250px]">
+        <td className="py-3 px-2.5 align-middle max-w-[195px] xl:max-w-[225px]">
           <div className="text-[#1d1d1f] dark:text-[#f5f5f7] truncate font-medium">
             {firstItemName}
           </div>
@@ -164,10 +164,10 @@ export const PODesktopRow: React.FC<PORowProps> = React.memo(
             </span>
           </div>
         </td>
-        <td className="py-3 px-3.5 align-middle text-right font-semibold tabular-nums text-[#1d1d1f] dark:text-[#f5f5f7] whitespace-nowrap">
+        <td className="py-3 px-2.5 align-middle text-right font-semibold tabular-nums text-[#1d1d1f] dark:text-[#f5f5f7] whitespace-nowrap">
           {grandTotalLabel}
         </td>
-        <td className="py-3 px-3.5 align-middle whitespace-nowrap">
+        <td className="py-3 px-2.5 align-middle whitespace-nowrap">
           <div className="flex flex-col items-start gap-1">
             <span className={cn('px-2.5 py-0.5 rounded-full text-[11.5px] font-semibold', badge.className)}>
               {badge.label}
@@ -183,7 +183,7 @@ export const PODesktopRow: React.FC<PORowProps> = React.memo(
             )}
           </div>
         </td>
-        <td className="py-3 px-4 align-middle text-right whitespace-nowrap border-l border-black/[0.045] dark:border-white/[0.055]">
+        <td className="sticky right-0 z-10 py-3 px-3 align-middle text-right whitespace-nowrap bg-white dark:bg-[#141418] group-hover:bg-[#f5f7fa] dark:group-hover:bg-[#1c1c22] border-l border-black/[0.06] dark:border-white/[0.08] transition-colors duration-micro">
           {isPending ? (
             <div className="inline-flex items-center justify-end gap-1.5">
               <button
@@ -206,9 +206,9 @@ export const PODesktopRow: React.FC<PORowProps> = React.memo(
                 type="button"
                 disabled={isBusy}
                 onClick={(e) => onQuickMarkReceived(e, po)}
-                className="inline-flex items-center gap-1 h-7 px-3 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-[12px] font-semibold transition-[background-color,transform] duration-micro ease-spring active:scale-[0.96] disabled:opacity-60 cursor-pointer"
+                className="inline-flex items-center gap-1 h-7 px-2.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-[11.5px] font-semibold transition-[background-color,transform] duration-micro ease-spring active:scale-[0.96] disabled:opacity-60 cursor-pointer"
               >
-                <SFCheckmark size={11} />
+                <SFCheckmark size={10.5} />
                 Đã về đủ
               </button>
             </div>

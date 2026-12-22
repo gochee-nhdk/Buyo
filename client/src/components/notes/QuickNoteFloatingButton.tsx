@@ -23,7 +23,7 @@ export const QuickNoteFloatingButton: React.FC = () => {
 
   return (
     <div
-      className={`hidden sm:block fixed bottom-[calc(env(safe-area-inset-bottom,0px)+1.25rem)] right-[calc(env(safe-area-inset-right,0px)+1.25rem)] z-40 print:hidden ${
+      className={`hidden sm:block fixed bottom-[calc(env(safe-area-inset-bottom,0px)+1rem)] right-[calc(env(safe-area-inset-right,0px)+1rem)] z-40 print:hidden ${
         isExiting ? 'apple-modal-panel-exit pointer-events-none' : 'apple-modal-panel-enter'
       }`}
     >
@@ -31,39 +31,21 @@ export const QuickNoteFloatingButton: React.FC = () => {
         onClick={toggleNote}
         title="Ghi chú nhanh (Alt + N hoặc Ctrl + J)"
         aria-label="Mở ghi chú nhanh"
-        className={`group relative flex items-center gap-2.5 p-2.5 sm:px-4 sm:py-2.5 rounded-full bg-white dark:bg-[#1c1c1e]
-          border border-white/80 dark:border-white/25
-          shadow-[0_12px_28px_-8px_rgba(0,0,0,0.16),inset_0_1.5px_1px_rgba(255,255,255,0.95),inset_0_-1.5px_1.5px_rgba(0,0,0,0.08)]
-          hover:shadow-[0_16px_36px_-8px_rgba(245,158,11,0.32),inset_0_1.5px_1px_rgba(255,255,255,1)]
-          hover:scale-[1.05] active:scale-[0.92]
-          transition-[transform,opacity,background-color,border-color,color] duration-200 ease-spring cursor-pointer
+        className={`group relative flex items-center justify-center w-11 h-11 rounded-full bg-white dark:bg-[#1c1c1e]
+          border border-black/[0.08] dark:border-white/20
+          shadow-[0_10px_24px_-6px_rgba(0,0,0,0.16),inset_0_1px_0_rgba(255,255,255,0.9)]
+          hover:shadow-[0_14px_30px_-6px_rgba(245,158,11,0.32)]
+          hover:scale-[1.06] active:scale-[0.92]
+          transition-[transform,opacity,background-color,border-color,box-shadow] duration-200 ease-spring cursor-pointer
           overflow-visible
         `}
       >
-        {/* Subtle static amber rim glow (zero idle GPU animation) */}
-        <span className="absolute -inset-0.5 rounded-full bg-gradient-to-r from-amber-400/15 via-amber-300/10 to-amber-500/15 pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-200" />
-
-        {/* Specular Meniscus Highlight */}
-        <div className="absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-white/90 dark:via-white/30 to-transparent pointer-events-none rounded-t-full" />
-
-        {/* Icon with bouncy tactile spring on hover */}
-        <div className="relative flex items-center justify-center w-8 h-8 sm:w-7 sm:h-7 rounded-full bg-gradient-to-tr from-amber-500 to-amber-400 text-white shadow-sm shadow-amber-500/40 group-hover:rotate-[-10deg] group-hover:scale-110 active:scale-90 transition-transform duration-200 ease-spring">
-          <SFSquareAndPencil size={17} />
+        <div className="relative flex items-center justify-center w-8 h-8 rounded-full bg-gradient-to-tr from-amber-500 to-amber-400 text-white shadow-sm shadow-amber-500/35 group-hover:rotate-[-8deg] group-hover:scale-105 active:scale-90 transition-transform duration-200 ease-spring">
+          <SFSquareAndPencil size={16} />
         </div>
 
-        {/* Label (Desktop only) */}
-        <div className="hidden sm:flex flex-col items-start leading-none pr-1 select-none">
-          <span className="text-[13px] font-semibold text-slate-800 dark:text-slate-100 tracking-tight">
-            Ghi chú
-          </span>
-          <span className="text-[10px] font-mono font-medium text-slate-400 dark:text-slate-400 mt-0.5">
-            Alt+N
-          </span>
-        </div>
-
-        {/* Badge counter if notes exist with bouncy hover */}
         {noteCount > 0 && (
-          <span className="max-sm:absolute max-sm:-top-1.5 max-sm:-right-1.5 flex items-center justify-center min-w-[20px] h-[20px] px-1 text-[10px] font-bold text-amber-950 dark:text-amber-100 bg-amber-300 dark:bg-amber-500 rounded-full border-2 border-white dark:border-[#1c1c24] shadow-sm group-hover:scale-110 group-hover:-translate-y-0.5 transition-transform duration-200 ease-spring">
+          <span className="absolute -top-1 -right-1 flex items-center justify-center min-w-[19px] h-[19px] px-1 text-[10px] font-bold text-amber-950 dark:text-amber-100 bg-amber-300 dark:bg-amber-500 rounded-full border-2 border-white dark:border-[#1c1c24] shadow-xs group-hover:scale-110 transition-transform duration-200 ease-spring">
             {noteCount}
           </span>
         )}

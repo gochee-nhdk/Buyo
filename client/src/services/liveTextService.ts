@@ -62,6 +62,7 @@ const IDB_NAME = 'fm_live_text_cache';
 const IDB_VERSION = 1;
 const IDB_STORE = 'entries';
 const IDB_LRU_LIMIT = 200;
+const MEMORY_LRU_LIMIT = 40;
 const CACHE_KEY_VERSION = 'v13';
 const MAX_IMAGE_EDGE = 2200;
 const FAST_SCAN_EDGE = 2200;
@@ -72,7 +73,7 @@ const MAX_PREFETCH_IMAGES = 8;
 const OCR_EDGE_PAD = 16;
 const WORKER_INIT_TIMEOUT_MS = 20000;
 const RECOGNIZE_TIMEOUT_MS = 25000;
-const WORKER_IDLE_TIMEOUT_MS = 180_000;
+const WORKER_IDLE_TIMEOUT_MS = 45_000;
 
 const MIN_WORD_CONFIDENCE = 34;
 const MIN_MULTI_CHAR_WORD_CONFIDENCE = 22;
@@ -223,9 +224,10 @@ function setMemoryCache(cacheKey: string, result: LiveTextResult): void {
     memoryCache.delete(cacheKey);
   }
   memoryCache.set(cacheKey, result);
-  if (memoryCache.size > IDB_LRU_LIMIT) {
+  while (memoryCache.size > MEMORY_LRU_LIMIT) {
     const oldestKey = memoryCache.keys().next().value;
-    if (oldestKey !== undefined) memoryCache.delete(oldestKey);
+    if (oldestKey === undefined) break;
+    memoryCache.delete(oldestKey);
   }
 }
 
@@ -1612,20 +1614,20 @@ export function snapLineAndWordsToPixels(
 }
 
 function encodeCanvasForVision(canvas: HTMLCanvasElement): string {
-  // Prefer lossless PNG when compact (<= 1.4MB) to avoid 4:2:0 chroma blur on small dark-mode/colored UI text
+  // Prefer lossless PNG when compact (<= 700KB), else crisp high-quality WebP (~45% smaller payload, faster upload)
   try {
     const png = canvas.toDataURL('image/png');
-    if (png.startsWith('data:image/png') && png.length <= 1_400_000) return png;
+    if (png.startsWith('data:image/png') && png.length <= 700_000) return png;
   } catch {
     // Fall through to high-quality WebP
   }
   try {
-    const webp = canvas.toDataURL('image/webp', 0.96);
-    if (webp.startsWith('data:image/webp') && webp.length <= 1_600_000) return webp;
+    const webp = canvas.toDataURL('image/webp', 0.95);
+    if (webp.startsWith('data:image/webp') && webp.length <= 1_400_000) return webp;
   } catch {
     // Fall through to JPEG
   }
-  return canvas.toDataURL('image/jpeg', 0.95);
+  return canvas.toDataURL('image/jpeg', 0.94);
 }
 
 async function loadImageForVisionAndPixels(
@@ -1658,54 +1660,64 @@ async function loadImageForVisionAndPixels(
     const c = document.createElement('canvas');
     c.width = w;
     c.height = h;
-    const ctx = c.getContext('2d', { willReadFrequently: true });
-    if (!ctx) {
-      return { tiles: fallbackSingle(), pixels: null };
-    }
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, w, h);
-    ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(img, 0, 0, w, h);
-
-    let pixels: ImagePixelBuffer | null = null;
     try {
-      const imgData = ctx.getImageData(0, 0, w, h);
-      pixels = { data: imgData.data, width: w, height: h };
-    } catch {
-      pixels = null;
-    }
+      const ctx = c.getContext('2d', { willReadFrequently: true });
+      if (!ctx) {
+        return { tiles: fallbackSingle(), pixels: null };
+      }
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, w, h);
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(img, 0, 0, w, h);
 
-    const tileSpecs = computeSpatialTiles(w, h);
-    if (tileSpecs.length === 1) {
-      const canFastPass =
-        scale === 1 &&
-        (imageUrl.startsWith('data:image/png') ||
-          imageUrl.startsWith('data:image/webp') ||
-          imageUrl.startsWith('data:image/jpeg')) &&
-        imageUrl.length <= 1_600_000;
-      return {
-        tiles: [{ tile: tileSpecs[0], dataUrl: canFastPass ? imageUrl : encodeCanvasForVision(c) }],
-        pixels,
-      };
-    }
+      let pixels: ImagePixelBuffer | null = null;
+      try {
+        const imgData = ctx.getImageData(0, 0, w, h);
+        pixels = { data: imgData.data, width: w, height: h };
+      } catch {
+        pixels = null;
+      }
 
-    const tiles: Array<{ tile: SpatialTileSpec; dataUrl: string }> = [];
-    for (const tile of tileSpecs) {
-      const sy = Math.max(0, Math.floor(tile.yStart * h));
-      const ey = Math.min(h, Math.ceil(tile.yEnd * h));
-      const th = Math.max(1, ey - sy);
-      const tc = document.createElement('canvas');
-      tc.width = w;
-      tc.height = th;
-      const tctx = tc.getContext('2d');
-      if (!tctx) continue;
-      tctx.fillStyle = '#ffffff';
-      tctx.fillRect(0, 0, w, th);
-      tctx.drawImage(c, 0, sy, w, th, 0, 0, w, th);
-      tiles.push({ tile, dataUrl: encodeCanvasForVision(tc) });
+      const tileSpecs = computeSpatialTiles(w, h);
+      if (tileSpecs.length === 1) {
+        const canFastPass =
+          scale === 1 &&
+          (imageUrl.startsWith('data:image/png') ||
+            imageUrl.startsWith('data:image/webp') ||
+            imageUrl.startsWith('data:image/jpeg')) &&
+          imageUrl.length <= 1_400_000;
+        return {
+          tiles: [{ tile: tileSpecs[0], dataUrl: canFastPass ? imageUrl : encodeCanvasForVision(c) }],
+          pixels,
+        };
+      }
+
+      const tiles: Array<{ tile: SpatialTileSpec; dataUrl: string }> = [];
+      for (const tile of tileSpecs) {
+        const sy = Math.max(0, Math.floor(tile.yStart * h));
+        const ey = Math.min(h, Math.ceil(tile.yEnd * h));
+        const th = Math.max(1, ey - sy);
+        const tc = document.createElement('canvas');
+        tc.width = w;
+        tc.height = th;
+        try {
+          const tctx = tc.getContext('2d');
+          if (!tctx) continue;
+          tctx.fillStyle = '#ffffff';
+          tctx.fillRect(0, 0, w, th);
+          tctx.drawImage(c, 0, sy, w, th, 0, 0, w, th);
+          tiles.push({ tile, dataUrl: encodeCanvasForVision(tc) });
+        } finally {
+          tc.width = 0;
+          tc.height = 0;
+        }
+      }
+      return { tiles: tiles.length > 0 ? tiles : fallbackSingle(), pixels };
+    } finally {
+      c.width = 0;
+      c.height = 0;
     }
-    return { tiles: tiles.length > 0 ? tiles : fallbackSingle(), pixels };
   } catch {
     return { tiles: fallbackSingle(), pixels: null };
   }

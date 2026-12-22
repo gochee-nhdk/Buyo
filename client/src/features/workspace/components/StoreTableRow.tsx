@@ -63,7 +63,7 @@ export const StoreTableRow = React.memo<StoreTableRowProps>(({
         dragHandlePressedRef.current = false;
         onDragEnd();
       }}
-      className={`content-auto transition-[background-color,box-shadow,opacity] duration-180 ease-smooth group relative ${
+      className={`transition-[background-color,box-shadow,opacity] duration-180 ease-smooth group relative ${
         isDragged
           ? 'bg-[#0071e3]/[0.06] dark:bg-[#2997ff]/[0.1] shadow-[inset_3px_0_0_#0071e3] dark:shadow-[inset_3px_0_0_#2997ff]'
           : isSelected
@@ -72,7 +72,7 @@ export const StoreTableRow = React.memo<StoreTableRowProps>(({
       }`}
     >
       {/* Selection Checkbox */}
-      <td className="w-10 px-2 py-3 text-center">
+      <td className="w-11 min-w-[44px] pl-4 pr-2 py-3 text-center">
         {onToggleSelect && (
           <input
             type="checkbox"

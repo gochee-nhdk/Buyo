@@ -553,7 +553,7 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
                 >
                   <thead className="bg-[#f8f8fa] dark:bg-[#19191f] border-b border-black/[0.06] dark:border-white/[0.08] text-[12px] font-bold tracking-[0.01em] text-[#1d1d1f] dark:text-[#f5f5f7] select-none sticky top-0 z-10">
                     <tr>
-                      <th className="w-10 px-2 py-3 text-center">
+                      <th className="w-11 min-w-[44px] pl-4 pr-2 py-3 text-center">
                         <input
                           type="checkbox"
                           checked={filteredLinks.length > 0 && selectedIds.size === filteredLinks.length}
@@ -784,7 +784,7 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
                 >
                   <thead className="bg-[#f8f8fa] dark:bg-[#19191f] border-b border-black/[0.06] dark:border-white/[0.08] text-[12px] font-bold tracking-[0.01em] text-[#1d1d1f] dark:text-[#f5f5f7] select-none sticky top-0 z-10">
                     <tr>
-                      <th className="w-10 px-2 py-3 text-center">
+                      <th className="w-11 min-w-[44px] pl-4 pr-2 py-3 text-center">
                         <input
                           type="checkbox"
                           checked={filteredAccounts.length > 0 && selectedIds.size === filteredAccounts.length}
@@ -1011,7 +1011,7 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
                 >
                   <thead className="bg-[#f8f8fa] dark:bg-[#19191f] border-b border-black/[0.06] dark:border-white/[0.08] text-[12px] font-bold tracking-[0.01em] text-[#1d1d1f] dark:text-[#f5f5f7] select-none sticky top-0 z-10">
                     <tr>
-                      <th className="w-10 px-2 py-3 text-center">
+                      <th className="w-11 min-w-[44px] pl-4 pr-2 py-3 text-center">
                         <input
                           type="checkbox"
                           checked={filteredStores.length > 0 && selectedIds.size === filteredStores.length}
