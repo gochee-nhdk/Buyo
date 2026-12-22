@@ -80,7 +80,10 @@ const STATUS_SORT_ORDER: Record<POComputedStatus, number> = {
   cancelled: 5,
 };
 
-const PO_PAGE_SIZE = 40;
+const PO_PAGE_SIZE = 25;
+const SUPPLIER_GROUP_PAGE_SIZE = 10;
+const SUPPLIER_INITIAL_EXPANDED_COUNT = 2;
+const SUPPLIER_GROUP_ROW_LIMIT = 6;
 
 const formatVND = (amount: number): string =>
   `${Math.round(amount || 0).toLocaleString('vi-VN')} ₫`;
@@ -161,7 +164,7 @@ export interface PurchaseOrdersPageProps {
   isActive?: boolean;
 }
 
-export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive = true }) => {
+export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(({ isActive = true }) => {
   const [searchParams, setSearchParams] = useSearchParams();
   const orders = usePOStore((s) => s.orders);
   const loading = usePOStore((s) => s.loading);
@@ -177,7 +180,9 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
 
   const [activeTab, setActiveTab] = useState<POFilterTab>('all');
   const [viewMode, setViewMode] = useState<POViewMode>('list');
-  const [collapsedVendors, setCollapsedVendors] = useState<Set<string>>(new Set());
+  const [vendorExpandOverride, setVendorExpandOverride] = useState<Record<string, boolean>>({});
+  const [expandedVendorAllRows, setExpandedVendorAllRows] = useState<Set<string>>(new Set());
+  const [visibleGroupCount, setVisibleGroupCount] = useState<number>(SUPPLIER_GROUP_PAGE_SIZE);
   const [searchQuery, setSearchQuery] = useState('');
   const [isDragOver, setIsDragOver] = useState(false);
   const [selectedPoId, setSelectedPoId] = useState<string | null>(null);
@@ -217,6 +222,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
   const viewPillRef = useRef<HTMLDivElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
   const loadMoreRef = useRef<HTMLDivElement>(null);
+  const loadMoreGroupsRef = useRef<HTMLDivElement>(null);
 
   useAppleTabSpring(tabTrackRef, tabPillRef, activeTab, {
     ...motionTokens.spring,
@@ -637,6 +643,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
 
   useEffect(() => {
     setVisibleCount(PO_PAGE_SIZE);
+    setVisibleGroupCount(SUPPLIER_GROUP_PAGE_SIZE);
   }, [
     activeTab,
     deferredSearchQuery,
@@ -825,14 +832,59 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
     );
   }, [filteredRows, deferredViewMode]);
 
-  const handleToggleVendorGroup = useCallback((key: string) => {
-    setCollapsedVendors((prev) => {
+  const hasMoreGroups = deferredViewMode === 'supplier' && visibleGroupCount < supplierGroups.length;
+  useEffect(() => {
+    if (!hasMoreGroups || !isActive) return;
+    const sentinel = loadMoreGroupsRef.current;
+    if (!sentinel || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          setVisibleGroupCount((prev) => Math.min(prev + SUPPLIER_GROUP_PAGE_SIZE, supplierGroups.length));
+        }
+      },
+      { rootMargin: '400px 0px' }
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [hasMoreGroups, isActive, supplierGroups.length]);
+
+  const visibleSupplierGroups = useMemo(
+    () => supplierGroups.slice(0, visibleGroupCount),
+    [supplierGroups, visibleGroupCount]
+  );
+
+  const isVendorGroupExpanded = useCallback(
+    (key: string, index: number): boolean => {
+      const override = vendorExpandOverride[key];
+      return override !== undefined ? override : index < SUPPLIER_INITIAL_EXPANDED_COUNT;
+    },
+    [vendorExpandOverride]
+  );
+
+  const handleToggleVendorGroup = useCallback((key: string, currentExpanded: boolean) => {
+    setVendorExpandOverride((prev) => ({
+      ...prev,
+      [key]: !currentExpanded,
+    }));
+  }, []);
+
+  const handleToggleVendorAllRows = useCallback((key: string) => {
+    setExpandedVendorAllRows((prev) => {
       const next = new Set(prev);
       if (next.has(key)) next.delete(key);
       else next.add(key);
       return next;
     });
   }, []);
+
+  const handleCollapseAllVendors = useCallback(() => {
+    const next: Record<string, boolean> = {};
+    for (let i = 0; i < supplierGroups.length; i++) {
+      next[supplierGroups[i].key] = false;
+    }
+    setVendorExpandOverride(next);
+  }, [supplierGroups]);
 
   const handleCopySupplierZalo = useCallback(async (e: React.MouseEvent, group: SupplierPOGroup) => {
     e.stopPropagation();
@@ -1327,10 +1379,19 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
 
         <div className="flex items-center gap-2.5 shrink-0">
           <span className="hidden md:inline text-[12px] font-medium text-[#6e6e73] dark:text-[#a1a1a6] tabular-nums">
-            {viewMode === 'supplier'
+            {deferredViewMode === 'supplier'
               ? `${supplierGroups.length} NCC · ${filteredRows.length} đơn`
               : `${filteredRows.length}/${orders.length} đơn PO`}
           </span>
+          {deferredViewMode === 'supplier' && supplierGroups.length > 0 && (
+            <button
+              type="button"
+              onClick={handleCollapseAllVendors}
+              className="hidden sm:inline-flex items-center h-7 px-2.5 rounded-full bg-black/[0.045] dark:bg-white/[0.08] hover:bg-black/[0.08] dark:hover:bg-white/[0.13] text-[11.5px] font-semibold text-[#555558] dark:text-[#d1d1d6] transition-[background-color,transform] duration-micro ease-spring active:scale-[0.96] cursor-pointer whitespace-nowrap"
+            >
+              Thu gọn tất cả
+            </button>
+          )}
 
           {/* View Mode Switcher - 1:1 synced with SegmentedNavigation (Settings & Workspace) */}
           <div
@@ -1454,18 +1515,27 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
           </div>
         ) : deferredViewMode === 'supplier' ? (
           <div className="divide-y divide-black/[0.06] dark:divide-white/[0.08]">
-            {supplierGroups.map((group) => {
-              const isCollapsed = collapsedVendors.has(group.key);
+            {visibleSupplierGroups.map((group, groupIdx) => {
+              const isExpanded = isVendorGroupExpanded(group.key, groupIdx);
+              const showAllVendorRows = expandedVendorAllRows.has(group.key);
+              const displayedGroupRows = showAllVendorRows
+                ? group.rows
+                : group.rows.slice(0, SUPPLIER_GROUP_ROW_LIMIT);
+              const hiddenVendorRowCount = group.rows.length - displayedGroupRows.length;
               return (
-                <div key={group.key} className="bg-white dark:bg-[#141418]">
+                <div
+                  key={group.key}
+                  className="bg-white dark:bg-[#141418] [content-visibility:auto] [contain-intrinsic-size:auto_56px]"
+                >
                   <div
                     role="button"
                     tabIndex={0}
-                    onClick={() => handleToggleVendorGroup(group.key)}
+                    aria-expanded={isExpanded}
+                    onClick={() => handleToggleVendorGroup(group.key, isExpanded)}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter' || e.key === ' ') {
                         e.preventDefault();
-                        handleToggleVendorGroup(group.key);
+                        handleToggleVendorGroup(group.key, isExpanded);
                       }
                     }}
                     className="px-4 py-3 bg-[#f8f8fa] dark:bg-[#19191f] hover:bg-[#f2f2f7] dark:hover:bg-[#1f1f26] flex flex-wrap items-center justify-between gap-2.5 transition-colors duration-micro cursor-pointer select-none"
@@ -1475,7 +1545,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
                         size={11}
                         className={cn(
                           'text-[#6e6e73] dark:text-[#a1a1a6] shrink-0 transition-transform duration-200 ease-spring',
-                          isCollapsed && '-rotate-90'
+                          !isExpanded && '-rotate-90'
                         )}
                       />
                       {group.vendorCode && (
@@ -1522,19 +1592,13 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
                     </div>
                   </div>
 
-                  <div
-                    aria-hidden={isCollapsed}
-                    className={cn(
-                      'grid transition-[grid-template-rows,opacity] duration-200 ease-smooth',
-                      isCollapsed ? 'grid-rows-[0fr] opacity-0 pointer-events-none' : 'grid-rows-[1fr] opacity-100'
-                    )}
-                  >
-                    <div className="overflow-hidden min-h-0">
+                  {isExpanded && (
+                    <div className="page-glide-enter">
                       {isDesktop ? (
                         <div className="overflow-x-auto scrollbar-thin border-t border-black/[0.05] dark:border-white/[0.07]">
                           <table className="w-full text-left border-collapse text-[13px] text-[#1d1d1f] dark:text-[#f5f5f7]">
                             <tbody className="divide-y divide-black/[0.045] dark:divide-white/[0.055]">
-                              {group.rows.map((row) => (
+                              {displayedGroupRows.map((row) => (
                                 <PODesktopRow
                                   key={row.po.id}
                                   row={row}
@@ -1551,7 +1615,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
                         </div>
                       ) : (
                         <div className="divide-y divide-black/[0.06] dark:divide-white/[0.08] border-t border-black/[0.05] dark:border-white/[0.07]">
-                          {group.rows.map((row) => (
+                          {displayedGroupRows.map((row) => (
                             <POMobileCard
                               key={row.po.id}
                               row={row}
@@ -1565,11 +1629,45 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
                           ))}
                         </div>
                       )}
+                      {(hiddenVendorRowCount > 0 || (showAllVendorRows && group.rows.length > SUPPLIER_GROUP_ROW_LIMIT)) && (
+                        <div className="px-4 py-2 border-t border-black/[0.04] dark:border-white/[0.06] bg-[#fafafc] dark:bg-[#16161b] flex items-center justify-center">
+                          <button
+                            type="button"
+                            onClick={() => handleToggleVendorAllRows(group.key)}
+                            className="inline-flex items-center gap-1.5 h-7 px-3 rounded-full bg-black/[0.05] dark:bg-white/[0.08] hover:bg-black/[0.09] dark:hover:bg-white/[0.14] text-[12px] font-semibold text-[#0071e3] dark:text-[#64b5ff] transition-[background-color,transform] duration-micro ease-spring active:scale-[0.96] cursor-pointer"
+                          >
+                            {hiddenVendorRowCount > 0
+                              ? `Xem thêm ${hiddenVendorRowCount} đơn của NCC này`
+                              : 'Thu gọn bớt đơn'}
+                          </button>
+                        </div>
+                      )}
                     </div>
-                  </div>
+                  )}
                 </div>
               );
             })}
+            {hasMoreGroups && (
+              <div
+                ref={loadMoreGroupsRef}
+                className="px-4 py-3.5 flex items-center justify-center gap-3 bg-[#f8f8fa] dark:bg-[#19191f]"
+              >
+                <span className="text-[12px] font-medium text-[#6e6e73] dark:text-[#a1a1a6] tabular-nums">
+                  Đang hiển thị {visibleSupplierGroups.length}/{supplierGroups.length} nhà cung cấp
+                </span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setVisibleGroupCount((prev) =>
+                      Math.min(prev + SUPPLIER_GROUP_PAGE_SIZE, supplierGroups.length)
+                    )
+                  }
+                  className="inline-flex items-center h-7.5 px-3 rounded-full bg-[#0071e3]/10 dark:bg-[#0a84ff]/18 hover:bg-[#0071e3]/18 dark:hover:bg-[#0a84ff]/28 text-[12px] font-semibold text-[#0071e3] dark:text-[#64b5ff] transition-[background-color,transform] duration-micro ease-spring active:scale-[0.96] cursor-pointer"
+                >
+                  Tải thêm {Math.min(SUPPLIER_GROUP_PAGE_SIZE, supplierGroups.length - visibleSupplierGroups.length)} NCC
+                </button>
+              </div>
+            )}
           </div>
         ) : (
           <>
@@ -1859,4 +1957,5 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
       />
     </div>
   );
-};
+});
+PurchaseOrdersPage.displayName = 'PurchaseOrdersPage';

@@ -44,7 +44,7 @@ function resolveWorkspaceTab(raw: string | null): WorkspaceTabType {
   return 'accounts';
 }
 
-export const UnifiedWorkspacePage: React.FC = () => {
+export const UnifiedWorkspacePage: React.FC = React.memo(() => {
   const [searchParams, setSearchParams] = useSearchParams();
   const tabFromUrl = searchParams.get('tab');
 
@@ -751,4 +751,5 @@ export const UnifiedWorkspacePage: React.FC = () => {
       </div>
     </div>
   );
-};
+});
+UnifiedWorkspacePage.displayName = 'UnifiedWorkspacePage';

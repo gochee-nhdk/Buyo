@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import React, { useState, useRef, useEffect, useCallback, useDeferredValue } from 'react';
 import { createPortal } from 'react-dom';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
@@ -71,6 +71,21 @@ const isApplePlatform = (): boolean => {
   return /Mac|iPhone|iPad|iPod/i.test(platform);
 };
 
+/** Lightweight solid-surface placeholder shown for ~200ms during cold first-mount so sidebar spring stays at 120fps */
+const RouteMountSkeleton: React.FC = () => (
+  <div aria-busy="true" aria-label="Đang tải trang" className="max-w-[1440px] mx-auto space-y-3 page-glide-enter">
+    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      {[0, 1, 2, 3].map((idx) => (
+        <div
+          key={idx}
+          className="h-[76px] rounded-[18px] bg-white dark:bg-[#1c1c1e] border border-black/[0.05] dark:border-white/[0.07] animate-pulse"
+        />
+      ))}
+    </div>
+    <div className="h-[320px] rounded-[22px] bg-white dark:bg-[#1c1c1e] border border-black/[0.05] dark:border-white/[0.07] animate-pulse" />
+  </div>
+);
+
 export const AppShell: React.FC = () => {
   const isMac = isApplePlatform();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -108,23 +123,25 @@ export const AppShell: React.FC = () => {
     }
   }, [isNoteOpen, hasOpenedQuickNote]);
 
-  // Warm CommandPalette and QuickNoteWindow JS chunks during browser idle time
-  // (module cache only, DOM stays unmounted until opened so RAM stays low while first click is 0ms).
+  // Warm primary route chunks + CommandPalette/QuickNoteWindow JS modules during browser idle right after F5
+  // (module cache only, DOM stays unmounted until visited so RAM stays low while first sidebar click has 0ms network/parse stall).
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const conn = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
     if (conn?.saveData || conn?.effectiveType === '2g' || conn?.effectiveType === 'slow-2g') return;
 
     const warmFrequentChunks = () => {
+      void prefetchPurchaseOrdersPage().catch(() => {});
+      void prefetchSettingsPage().catch(() => {});
       void loadCommandPalette().catch(() => {});
       void loadQuickNoteWindow().catch(() => {});
     };
 
     if ('requestIdleCallback' in window) {
-      const idleId = window.requestIdleCallback(warmFrequentChunks, { timeout: 2200 });
+      const idleId = window.requestIdleCallback(warmFrequentChunks, { timeout: 1400 });
       return () => window.cancelIdleCallback(idleId);
     }
-    const timerId = setTimeout(warmFrequentChunks, 900);
+    const timerId = setTimeout(warmFrequentChunks, 650);
     return () => clearTimeout(timerId);
   }, []);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState<boolean>(() => {
@@ -153,6 +170,7 @@ export const AppShell: React.FC = () => {
   }, []);
 
   const theme = useUiStore((state) => state.theme);
+  const lowPowerMode = useUiStore((state) => state.lowPowerMode);
 
   const toggleNote = useNoteStore((state) => state.toggleNote);
   // Count only text notes (excluding To-do checklists) to stay 100% consistent with QuickNoteFloatingButton badge
@@ -302,30 +320,57 @@ export const AppShell: React.FC = () => {
     };
   }, [isLockEnabled, isLocked, autoLockMinutes, recordActivity, checkAutoLock]);
 
+  const deferredPathname = useDeferredValue(location.pathname);
   const isWorkspaceRoute = location.pathname === '/';
   const isPORoute = location.pathname === '/purchase-orders';
   const isSettingsRoute = location.pathname === '/settings';
-  const isPrimaryKeepAliveRoute = isWorkspaceRoute || isPORoute || isSettingsRoute;
+  const isWorkspaceVisible = deferredPathname === '/';
+  const isPOVisible = deferredPathname === '/purchase-orders';
+  const isSettingsVisible = deferredPathname === '/settings';
+  const isPrimaryKeepAliveRoute = isWorkspaceVisible || isPOVisible || isSettingsVisible;
   const [hasVisitedWorkspace, setHasVisitedWorkspace] = useState(isWorkspaceRoute);
   const [hasVisitedPO, setHasVisitedPO] = useState(isPORoute);
   const [hasVisitedSettings, setHasVisitedSettings] = useState(isSettingsRoute);
   const scrollPositionsRef = useRef<Record<string, number>>({});
   const prevPathRef = useRef<string>(location.pathname);
 
+  // Defer cold first-mount of unvisited primary routes past the sidebar spring glide (~210ms)
+  // so switching tabs right after F5 never blocks the 120fps sidebar pill animation.
   useEffect(() => {
-    if (isWorkspaceRoute && !hasVisitedWorkspace) setHasVisitedWorkspace(true);
+    const coldDelayMs = lowPowerMode ? 0 : 210;
+    if (isWorkspaceRoute && !hasVisitedWorkspace) {
+      if (coldDelayMs === 0) {
+        React.startTransition(() => setHasVisitedWorkspace(true));
+        return;
+      }
+      const timerId = window.setTimeout(() => {
+        React.startTransition(() => setHasVisitedWorkspace(true));
+      }, coldDelayMs);
+      return () => window.clearTimeout(timerId);
+    }
     if (isPORoute && !hasVisitedPO) {
       void prefetchPurchaseOrdersPage().catch(() => {});
-      React.startTransition(() => setHasVisitedPO(true));
+      if (coldDelayMs === 0) {
+        React.startTransition(() => setHasVisitedPO(true));
+        return;
+      }
+      const timerId = window.setTimeout(() => {
+        React.startTransition(() => setHasVisitedPO(true));
+      }, coldDelayMs);
+      return () => window.clearTimeout(timerId);
     }
     if (isSettingsRoute && !hasVisitedSettings) {
       void prefetchSettingsPage().catch(() => {});
+      if (coldDelayMs === 0) {
+        React.startTransition(() => setHasVisitedSettings(true));
+        return;
+      }
       const timerId = window.setTimeout(() => {
         React.startTransition(() => setHasVisitedSettings(true));
-      }, 180);
+      }, coldDelayMs);
       return () => window.clearTimeout(timerId);
     }
-  }, [isWorkspaceRoute, isPORoute, isSettingsRoute, hasVisitedWorkspace, hasVisitedPO, hasVisitedSettings]);
+  }, [isWorkspaceRoute, isPORoute, isSettingsRoute, hasVisitedWorkspace, hasVisitedPO, hasVisitedSettings, lowPowerMode]);
 
   const activeTabKey = location.pathname.startsWith('/settings')
     ? '/settings'
@@ -353,18 +398,20 @@ export const AppShell: React.FC = () => {
     );
   }, [isSidebarCollapsed]);
 
-  // Save & restore per-route scroll position smoothly without triggering layout thrash
+  // Save & restore per-route scroll position on the next frame to avoid synchronous layout reflow during sidebar spring launch
   useEffect(() => {
     const el = mainRef.current;
     const prevPath = prevPathRef.current;
-    if (el && prevPath !== location.pathname) {
-      scrollPositionsRef.current[prevPath] = el.scrollTop;
-      const nextTop = scrollPositionsRef.current[location.pathname] ?? 0;
+    if (!el || prevPath === deferredPathname) return;
+    scrollPositionsRef.current[prevPath] = el.scrollTop;
+    const nextTop = scrollPositionsRef.current[deferredPathname] ?? 0;
+    prevPathRef.current = deferredPathname;
+    const rafId = window.requestAnimationFrame(() => {
       el.scrollTo({ top: nextTop, behavior: 'instant' });
-      setIsScrolled(nextTop > 12);
-      prevPathRef.current = location.pathname;
-    }
-  }, [location.pathname]);
+      setIsScrolled((prev) => (prev !== (nextTop > 12) ? nextTop > 12 : prev));
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, [deferredPathname]);
 
   // ✅ Global Ctrl+K / ⌘K, Ctrl+\, and Alt+N / Ctrl+J listeners
   useEffect(() => {
@@ -745,43 +792,49 @@ export const AppShell: React.FC = () => {
         {/* Page Content Viewport - Keep-Alive primary routes for 0ms lag-free switching */}
         <main id="main-content" tabIndex={-1} ref={mainRef} className="adaptive-workspace-main flex-1 p-4 sm:p-5 lg:p-6 pl-[max(1rem,env(safe-area-inset-left,0px))] pr-[max(1rem,env(safe-area-inset-right,0px))] pb-[calc(6rem+env(safe-area-inset-bottom,0px))] overflow-y-auto overflow-x-hidden fm-scroll-stable overscroll-y-contain [-webkit-overflow-scrolling:touch] focus:outline-none">
           <div className="adaptive-workspace-inner max-w-[1680px] mx-auto w-full">
-          {hasVisitedWorkspace && (
+          {hasVisitedWorkspace ? (
             <div
-              aria-hidden={!isWorkspaceRoute}
-              style={{ contain: 'layout style' }}
-              className={isWorkspaceRoute ? 'page-glide-enter' : 'hidden'}
+              aria-hidden={!isWorkspaceVisible}
+              style={{ contain: 'layout style paint' }}
+              className={isWorkspaceVisible ? 'page-glide-enter' : 'hidden'}
             >
               <ErrorBoundary compact fallbackTitle="Bàn làm việc gặp sự cố hiển thị">
                 <UnifiedWorkspacePage />
               </ErrorBoundary>
             </div>
-          )}
-          {hasVisitedPO && (
+          ) : isWorkspaceVisible ? (
+            <RouteMountSkeleton />
+          ) : null}
+          {hasVisitedPO ? (
             <div
-              aria-hidden={!isPORoute}
-              style={{ contain: 'layout style' }}
-              className={isPORoute ? 'page-glide-enter' : 'hidden'}
+              aria-hidden={!isPOVisible}
+              style={{ contain: 'layout style paint' }}
+              className={isPOVisible ? 'page-glide-enter' : 'hidden'}
             >
               <ErrorBoundary compact fallbackTitle="Quản lý PO gặp sự cố hiển thị">
-                <React.Suspense fallback={null}>
-                  <PurchaseOrdersPage isActive={isPORoute} />
+                <React.Suspense fallback={<RouteMountSkeleton />}>
+                  <PurchaseOrdersPage isActive={isPOVisible} />
                 </React.Suspense>
               </ErrorBoundary>
             </div>
-          )}
-          {hasVisitedSettings && (
+          ) : isPOVisible ? (
+            <RouteMountSkeleton />
+          ) : null}
+          {hasVisitedSettings ? (
             <div
-              aria-hidden={!isSettingsRoute}
-              style={{ contain: 'layout style' }}
-              className={isSettingsRoute ? 'page-glide-enter' : 'hidden'}
+              aria-hidden={!isSettingsVisible}
+              style={{ contain: 'layout style paint' }}
+              className={isSettingsVisible ? 'page-glide-enter' : 'hidden'}
             >
               <ErrorBoundary compact fallbackTitle="Cài đặt gặp sự cố hiển thị">
-                <React.Suspense fallback={null}>
-                  <SettingsPage isActive={isSettingsRoute} />
+                <React.Suspense fallback={<RouteMountSkeleton />}>
+                  <SettingsPage isActive={isSettingsVisible} />
                 </React.Suspense>
               </ErrorBoundary>
             </div>
-          )}
+          ) : isSettingsVisible ? (
+            <RouteMountSkeleton />
+          ) : null}
           {!isPrimaryKeepAliveRoute && (
             <div key={location.pathname} className="page-glide-enter">
               <ErrorBoundary key={location.pathname} compact fallbackTitle="Trang này gặp sự cố hiển thị">

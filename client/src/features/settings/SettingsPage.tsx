@@ -27,7 +27,7 @@ type SettingsTab = (typeof SETTINGS_TABS)[number];
 const isValidSettingsTab = (val: string | null): val is SettingsTab =>
   Boolean(val && (SETTINGS_TABS as readonly string[]).includes(val));
 
-export const SettingsPage: React.FC<{ isActive?: boolean }> = ({ isActive = true }) => {
+export const SettingsPage: React.FC<{ isActive?: boolean }> = React.memo(({ isActive = true }) => {
   const [searchParams, setSearchParams] = useSearchParams();
   const paramTab = searchParams.get('tab');
   const activeTab: SettingsTab = isValidSettingsTab(paramTab) ? paramTab : 'backup';
@@ -201,4 +201,5 @@ export const SettingsPage: React.FC<{ isActive?: boolean }> = ({ isActive = true
       </div>
     </div>
   );
-};
+});
+SettingsPage.displayName = 'SettingsPage';
