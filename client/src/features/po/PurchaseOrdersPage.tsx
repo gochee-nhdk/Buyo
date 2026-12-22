@@ -883,7 +883,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="inline-flex items-center gap-1.5 h-9.5 px-4.5 rounded-full bg-[#0071e3] hover:bg-[#0077ed] text-white text-[13px] font-semibold tracking-[-0.01em] shrink-0 shadow-[0_3px_10px_rgba(0,113,227,0.24)] hover:shadow-[0_6px_16px_rgba(0,113,227,0.32)] transition-[background-color,transform,box-shadow] duration-micro ease-spring active:scale-[0.96] cursor-pointer"
+            className="inline-flex items-center gap-1.5 h-9.5 px-4.5 rounded-full bg-[#0071e3] hover:bg-[#0077ed] active:bg-[#0066cc] text-white text-[13px] font-semibold tracking-[-0.01em] shrink-0 transition-[background-color,transform] duration-micro ease-spring active:scale-[0.97] cursor-pointer"
           >
             <SFArrowUpDocument size={14} />
             Chọn tệp PO

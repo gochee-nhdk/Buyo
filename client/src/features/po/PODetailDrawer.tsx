@@ -358,7 +358,7 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose }) =
                   type="button"
                   disabled={isBusy}
                   onClick={handleMarkReceived}
-                  className="group/btn inline-flex items-center gap-1.5 h-9 px-4 rounded-full text-[13px] font-semibold bg-emerald-500/14 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-600 dark:hover:bg-emerald-500 hover:text-white hover:shadow-[0_4px_12px_-2px_rgba(16,185,129,0.34)] hover:-translate-y-[0.5px] active:scale-[0.95] active:translate-y-0 transition-[background-color,color,box-shadow,transform] duration-200 ease-spring disabled:opacity-60 cursor-pointer"
+                  className="group/btn inline-flex items-center gap-1.5 h-9 px-4 rounded-full text-[13px] font-semibold bg-emerald-500/14 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-600 dark:hover:bg-emerald-600 hover:text-white active:scale-[0.96] transition-[background-color,color,transform] duration-200 ease-spring disabled:opacity-60 cursor-pointer"
                 >
                   <SFCheckmarkCircleFill size={14} className="transition-transform duration-200 ease-spring group-hover/btn:scale-110" />
                   <span>Đã nhận</span>
@@ -369,7 +369,7 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose }) =
                   aria-pressed={isUnreceivedChecked}
                   onClick={handleToggleUnreceivedChecked}
                   className={cn(
-                    'group/btn inline-flex items-center gap-1.5 h-9 px-4 rounded-full text-[13px] font-semibold hover:bg-amber-500 dark:hover:bg-amber-500 hover:text-white hover:shadow-[0_4px_12px_-2px_rgba(245,158,11,0.34)] hover:-translate-y-[0.5px] active:scale-[0.95] active:translate-y-0 transition-[background-color,color,box-shadow,transform] duration-200 ease-spring disabled:opacity-60 cursor-pointer',
+                    'group/btn inline-flex items-center gap-1.5 h-9 px-4 rounded-full text-[13px] font-semibold hover:bg-amber-600 dark:hover:bg-amber-600 hover:text-white active:scale-[0.96] transition-[background-color,color,transform] duration-200 ease-spring disabled:opacity-60 cursor-pointer',
                     isUnreceivedChecked
                       ? 'bg-amber-500/16 dark:bg-amber-500/24 text-amber-700 dark:text-amber-300'
                       : 'bg-black/[0.05] dark:bg-white/[0.09] text-[#3a3a3c] dark:text-[#e5e5ea]'
@@ -387,9 +387,9 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose }) =
                   disabled={isBusy}
                   onClick={() => setIsPartialMode((v) => !v)}
                   className={cn(
-                    'group/btn inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full text-[13px] font-semibold hover:bg-indigo-600 dark:hover:bg-indigo-500 hover:text-white hover:shadow-[0_4px_12px_-2px_rgba(79,70,229,0.34)] hover:-translate-y-[0.5px] active:scale-[0.95] active:translate-y-0 transition-[background-color,color,box-shadow,transform] duration-200 ease-spring cursor-pointer',
+                    'group/btn inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full text-[13px] font-semibold hover:bg-indigo-600 dark:hover:bg-indigo-600 hover:text-white active:scale-[0.96] transition-[background-color,color,transform] duration-200 ease-spring cursor-pointer',
                     isPartialMode
-                      ? 'bg-indigo-600 text-white shadow-[0_4px_12px_-2px_rgba(79,70,229,0.34)]'
+                      ? 'bg-indigo-600 text-white'
                       : 'bg-black/[0.05] dark:bg-white/[0.09] text-[#1d1d1f] dark:text-[#f5f5f7]'
                   )}
                 >
@@ -401,9 +401,9 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose }) =
                   disabled={isBusy}
                   onClick={() => setIsRescheduleOpen((v) => !v)}
                   className={cn(
-                    'group/btn inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full text-[13px] font-semibold hover:bg-[#0071e3] dark:hover:bg-[#0a84ff] hover:text-white hover:shadow-[0_4px_12px_-2px_rgba(0,113,227,0.34)] hover:-translate-y-[0.5px] active:scale-[0.95] active:translate-y-0 transition-[background-color,color,box-shadow,transform] duration-200 ease-spring cursor-pointer',
+                    'group/btn inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full text-[13px] font-semibold hover:bg-[#0071e3] dark:hover:bg-[#0a84ff] hover:text-white active:scale-[0.96] transition-[background-color,color,transform] duration-200 ease-spring cursor-pointer',
                     isRescheduleOpen
-                      ? 'bg-[#0071e3] text-white shadow-[0_4px_12px_-2px_rgba(0,113,227,0.34)]'
+                      ? 'bg-[#0071e3] text-white'
                       : 'bg-black/[0.05] dark:bg-white/[0.09] text-[#1d1d1f] dark:text-[#f5f5f7]'
                   )}
                 >
@@ -414,7 +414,7 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose }) =
                   type="button"
                   disabled={isBusy}
                   onClick={handleCancelOrder}
-                  className="group/btn inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full text-[13px] font-semibold bg-rose-500/12 dark:bg-rose-500/20 text-rose-600 dark:text-rose-400 hover:bg-rose-600 dark:hover:bg-rose-500 hover:text-white hover:shadow-[0_4px_12px_-2px_rgba(225,29,72,0.34)] hover:-translate-y-[0.5px] active:scale-[0.95] active:translate-y-0 transition-[background-color,color,box-shadow,transform] duration-200 ease-spring cursor-pointer"
+                  className="group/btn inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full text-[13px] font-semibold bg-rose-500/12 dark:bg-rose-500/20 text-rose-600 dark:text-rose-400 hover:bg-rose-600 dark:hover:bg-rose-600 hover:text-white active:scale-[0.96] transition-[background-color,color,transform] duration-200 ease-spring cursor-pointer"
                 >
                   <SFXmark size={12} className="transition-transform duration-200 ease-spring group-hover/btn:scale-110" />
                   <span>Huỷ đơn</span>

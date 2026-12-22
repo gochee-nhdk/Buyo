@@ -213,7 +213,7 @@ export const AccountTableRow = React.memo<AccountTableRowProps>(({
                   onCopy(item.username, 'tên đăng nhập (sẵn sàng Ctrl+V)', `login-user-${item.id}`);
                 }
               }}
-              className="group/acc inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[12px] font-semibold bg-[#0071e3]/12 dark:bg-[#0a84ff]/20 text-[#0066cc] dark:text-[#64d2ff] hover:bg-[#0071e3] dark:hover:bg-[#0a84ff] hover:text-white hover:shadow-[0_4px_12px_-2px_rgba(0,113,227,0.34)] hover:-translate-y-[0.5px] active:scale-[0.95] active:translate-y-0 transition-[background-color,color,box-shadow,transform] duration-200 ease-spring cursor-pointer touch-manipulation"
+              className="group/acc inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[12px] font-semibold bg-[#0071e3]/12 dark:bg-[#0a84ff]/20 text-[#0066cc] dark:text-[#64d2ff] hover:bg-[#0071e3] dark:hover:bg-[#0a84ff] hover:text-white active:scale-[0.96] transition-[background-color,color,transform] duration-200 ease-spring cursor-pointer touch-manipulation"
               title="Mở trang đăng nhập & tự sao chép Tên đăng nhập"
             >
               <span>Đăng nhập</span>

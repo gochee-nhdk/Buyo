@@ -142,7 +142,7 @@ export const LinkTableRow = React.memo<LinkTableRowProps>(({
               href={sanitizeUrl(item.link)}
               target="_blank"
               rel="noopener noreferrer"
-              className="group/link inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[12px] font-semibold bg-[#0071e3]/12 dark:bg-[#0a84ff]/20 text-[#0066cc] dark:text-[#64d2ff] hover:bg-[#0071e3] dark:hover:bg-[#0a84ff] hover:text-white hover:shadow-[0_4px_12px_-2px_rgba(0,113,227,0.34)] hover:-translate-y-[0.5px] active:scale-[0.95] active:translate-y-0 transition-[background-color,color,box-shadow,transform] duration-200 ease-spring cursor-pointer touch-manipulation"
+              className="group/link inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[12px] font-semibold bg-[#0071e3]/12 dark:bg-[#0a84ff]/20 text-[#0066cc] dark:text-[#64d2ff] hover:bg-[#0071e3] dark:hover:bg-[#0a84ff] hover:text-white active:scale-[0.96] transition-[background-color,color,transform] duration-200 ease-spring cursor-pointer touch-manipulation"
               title="Mở liên kết trong tab mới"
             >
               <span>Mở link</span>

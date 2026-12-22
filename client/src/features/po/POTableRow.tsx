@@ -191,7 +191,7 @@ export const PODesktopRow: React.FC<PORowProps> = React.memo(
                 disabled={isBusy}
                 title="Đánh dấu đơn đã nhận đủ hàng"
                 onClick={(e) => onQuickMarkReceived(e, po)}
-                className="group/btn inline-flex items-center gap-1 h-7 px-2.5 rounded-full text-[11.5px] font-semibold bg-emerald-500/14 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-600 dark:hover:bg-emerald-500 hover:text-white hover:shadow-[0_4px_12px_-2px_rgba(16,185,129,0.34)] hover:-translate-y-[0.5px] active:scale-[0.95] active:translate-y-0 transition-[background-color,color,box-shadow,transform] duration-200 ease-spring disabled:opacity-60 cursor-pointer"
+                className="group/btn inline-flex items-center gap-1 h-7 px-2.5 rounded-full text-[11.5px] font-semibold bg-emerald-500/14 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-600 dark:hover:bg-emerald-600 hover:text-white active:scale-[0.96] transition-[background-color,color,transform] duration-200 ease-spring disabled:opacity-60 cursor-pointer"
               >
                 <SFCheckmark size={10.5} className="transition-transform duration-200 ease-spring group-hover/btn:scale-110" />
                 <span>Đã nhận</span>
@@ -203,7 +203,7 @@ export const PODesktopRow: React.FC<PORowProps> = React.memo(
                 title={isUnreceivedChecked ? 'Đã check xác nhận chưa giao (nhấn để bỏ đánh dấu)' : 'Đánh dấu đã kiểm tra và xác nhận chưa giao'}
                 onClick={(e) => onToggleUnreceivedChecked(e, po)}
                 className={cn(
-                  'group/btn inline-flex items-center gap-1 h-7 px-2.5 rounded-full text-[11.5px] font-semibold hover:bg-amber-500 dark:hover:bg-amber-500 hover:text-white hover:shadow-[0_4px_12px_-2px_rgba(245,158,11,0.34)] hover:-translate-y-[0.5px] active:scale-[0.95] active:translate-y-0 transition-[background-color,color,box-shadow,transform] duration-200 ease-spring disabled:opacity-60 cursor-pointer',
+                  'group/btn inline-flex items-center gap-1 h-7 px-2.5 rounded-full text-[11.5px] font-semibold hover:bg-amber-600 dark:hover:bg-amber-600 hover:text-white active:scale-[0.96] transition-[background-color,color,transform] duration-200 ease-spring disabled:opacity-60 cursor-pointer',
                   isUnreceivedChecked
                     ? 'bg-amber-500/16 dark:bg-amber-500/24 text-amber-700 dark:text-amber-300'
                     : 'bg-black/[0.05] dark:bg-white/[0.09] text-[#3a3a3c] dark:text-[#e5e5ea]'
@@ -300,7 +300,7 @@ export const POMobileCard: React.FC<PORowProps> = React.memo(
               type="button"
               disabled={isBusy}
               onClick={(e) => onQuickMarkReceived(e, po)}
-              className="group/btn inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full text-[12px] font-semibold bg-emerald-500/14 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-600 dark:hover:bg-emerald-500 hover:text-white hover:shadow-[0_4px_12px_-2px_rgba(16,185,129,0.34)] hover:-translate-y-[0.5px] active:scale-[0.95] active:translate-y-0 transition-[background-color,color,box-shadow,transform] duration-200 ease-spring disabled:opacity-60 cursor-pointer"
+              className="group/btn inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full text-[12px] font-semibold bg-emerald-500/14 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-600 dark:hover:bg-emerald-600 hover:text-white active:scale-[0.96] transition-[background-color,color,transform] duration-200 ease-spring disabled:opacity-60 cursor-pointer"
             >
               <SFCheckmark size={11} className="transition-transform duration-200 ease-spring group-hover/btn:scale-110" />
               <span>Đã nhận</span>
@@ -311,7 +311,7 @@ export const POMobileCard: React.FC<PORowProps> = React.memo(
               aria-pressed={isUnreceivedChecked}
               onClick={(e) => onToggleUnreceivedChecked(e, po)}
               className={cn(
-                'group/btn inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full text-[12px] font-semibold hover:bg-amber-500 dark:hover:bg-amber-500 hover:text-white hover:shadow-[0_4px_12px_-2px_rgba(245,158,11,0.34)] hover:-translate-y-[0.5px] active:scale-[0.95] active:translate-y-0 transition-[background-color,color,box-shadow,transform] duration-200 ease-spring disabled:opacity-60 cursor-pointer',
+                'group/btn inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full text-[12px] font-semibold hover:bg-amber-600 dark:hover:bg-amber-600 hover:text-white active:scale-[0.96] transition-[background-color,color,transform] duration-200 ease-spring disabled:opacity-60 cursor-pointer',
                 isUnreceivedChecked
                   ? 'bg-amber-500/16 dark:bg-amber-500/24 text-amber-700 dark:text-amber-300'
                   : 'bg-black/[0.05] dark:bg-white/[0.09] text-[#3a3a3c] dark:text-[#e5e5ea]'

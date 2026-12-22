@@ -396,7 +396,7 @@ export const QuickPasteModal: React.FC<QuickPasteModalProps> = ({
               type="button"
               disabled={scanningImage}
               onClick={() => imageInputRef.current?.click()}
-              className="group/btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[12px] font-semibold bg-amber-500/14 dark:bg-amber-500/20 text-amber-700 dark:text-amber-300 hover:bg-amber-500 dark:hover:bg-amber-500 hover:text-white hover:shadow-[0_4px_12px_-2px_rgba(245,158,11,0.34)] hover:-translate-y-[0.5px] active:scale-[0.95] active:translate-y-0 transition-[background-color,color,box-shadow,transform] duration-200 ease-spring cursor-pointer touch-manipulation disabled:opacity-50"
+              className="group/btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[12px] font-semibold bg-amber-500/14 dark:bg-amber-500/20 text-amber-700 dark:text-amber-300 hover:bg-amber-600 dark:hover:bg-amber-600 hover:text-white active:scale-[0.96] transition-[background-color,color,transform] duration-200 ease-spring cursor-pointer touch-manipulation disabled:opacity-50"
               title="Chọn ảnh hoặc bấm Ctrl+V ảnh vào ô bên dưới để quét chữ tự động"
             >
               {scanningImage ? (
@@ -410,7 +410,7 @@ export const QuickPasteModal: React.FC<QuickPasteModalProps> = ({
             <button
               type="button"
               onClick={handlePasteFromClipboard}
-              className="group/btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[12px] font-semibold bg-[#0071e3]/12 dark:bg-[#0a84ff]/20 text-[#0066cc] dark:text-[#64d2ff] hover:bg-[#0071e3] dark:hover:bg-[#0a84ff] hover:text-white hover:shadow-[0_4px_12px_-2px_rgba(0,113,227,0.34)] hover:-translate-y-[0.5px] active:scale-[0.95] active:translate-y-0 transition-[background-color,color,box-shadow,transform] duration-200 ease-spring cursor-pointer touch-manipulation"
+              className="group/btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[12px] font-semibold bg-[#0071e3]/12 dark:bg-[#0a84ff]/20 text-[#0066cc] dark:text-[#64d2ff] hover:bg-[#0071e3] dark:hover:bg-[#0a84ff] hover:text-white active:scale-[0.96] transition-[background-color,color,transform] duration-200 ease-spring cursor-pointer touch-manipulation"
             >
               <SFDocumentOnClipboard size={13} className="transition-transform duration-200 ease-spring group-hover/btn:scale-110" />
               <span>Dán Clipboard</span>

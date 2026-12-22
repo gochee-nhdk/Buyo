@@ -263,12 +263,12 @@ export const AiKeysTab: React.FC = React.memo(() => {
                   </div>
                 )}
                 {networkCount > 0 && (
-                  <div className="apple-badge-base bg-sky-500/10 text-sky-600 dark:text-sky-400 border border-sky-500/20">
+                  <div className="apple-badge-base bg-sky-500/12 dark:bg-sky-500/20 text-sky-700 dark:text-sky-300">
                     <span>{networkCount} lỗi mạng</span>
                   </div>
                 )}
                 {invalidCount > 0 && (
-                  <div className="apple-badge-base bg-red-500/10 text-red-600 dark:text-red-400 border border-red-500/20">
+                  <div className="apple-badge-base bg-rose-500/12 dark:bg-rose-500/20 text-rose-700 dark:text-rose-300">
                     <span>{invalidCount} khóa lỗi</span>
                   </div>
                 )}

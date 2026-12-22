@@ -39,7 +39,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     ref
   ) => {
     const baseStyles =
-      'group touch-manipulation transform-gpu inline-flex items-center justify-center font-medium transition-[transform,background-color,border-color,opacity] duration-micro ease-spring active:duration-press focus:outline-none focus-visible:ring-2 focus-visible:ring-macos-blue/50 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#1c1c21] focus-visible:shadow-[0_0_12px_rgba(0,136,255,0.35)] disabled:opacity-40 disabled:cursor-not-allowed select-none hover:scale-[1.012] active:scale-[0.98] disabled:hover:scale-100 disabled:active:scale-100 tracking-tight relative overflow-hidden shrink-0 font-sans cursor-pointer';
+      'group touch-manipulation transform-gpu inline-flex items-center justify-center font-medium transition-[transform,background-color,border-color,color,opacity] duration-micro ease-spring active:duration-press focus:outline-none focus-visible:ring-2 focus-visible:ring-macos-blue/50 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#1c1c21] disabled:opacity-40 disabled:cursor-not-allowed select-none hover:scale-[1.01] active:scale-[0.98] disabled:hover:scale-100 disabled:active:scale-100 tracking-tight relative overflow-hidden shrink-0 font-sans cursor-pointer';
 
     const variants = {
       primary:
@@ -82,8 +82,6 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       icon: 'gap-0',
     };
 
-    const hasSpecularSheen = variant !== 'ghost' && variant !== 'outline';
-
     return (
       <button
         ref={ref}
@@ -93,12 +91,6 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         className={cn(baseStyles, variants[variant as keyof typeof variants] || variants.primary, sizes[size], className)}
         {...props}
       >
-        {hasSpecularSheen && (
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 rounded-[inherit] bg-gradient-to-b from-white/12 via-white/[0.02] to-transparent opacity-0 transition-opacity duration-hover ease-spring group-hover:opacity-100 group-active:opacity-0 group-disabled:opacity-0"
-          />
-        )}
         <span className={cn('relative z-10 inline-flex items-center justify-center', contentGaps[size])}>
           {loading ? (
             <SFArrowClockwise size={15} className="animate-spin text-current shrink-0" />
