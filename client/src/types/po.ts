@@ -66,6 +66,7 @@ export interface PurchaseOrderRecord {
   fileMimeType?: string;
   remindedAt?: PORemindedMarkers;
   receivedAt?: string | null;
+  unreceivedCheckedAt?: string | null;
   trackingNote?: string;
   createdAt: string;
   updatedAt: string;

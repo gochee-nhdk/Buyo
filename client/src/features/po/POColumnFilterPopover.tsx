@@ -14,7 +14,13 @@ import { motionTokens } from '@/lib/motion';
 import { cn } from '@/lib/utils';
 import { addDaysToISO, formatISODateVi, getVietnamTodayISO } from '@/services/poParser';
 import type { POComputedStatus } from '@/types/po';
-import type { POAmountTier, PODatePreset, POSortDir, POSortKey } from './POActiveFilterStrip';
+import type {
+  POAmountTier,
+  PODatePreset,
+  POSortDir,
+  POSortKey,
+  POUnreceivedCheckFilter,
+} from './POActiveFilterStrip';
 
 export type POColumnPopoverKey = 'branch' | 'vendor' | 'deliveryDate' | 'grandTotal' | 'status';
 
@@ -26,6 +32,8 @@ export interface POFilterFacetOption {
 export interface POColumnFilterCounts {
   total: number;
   needsReview: number;
+  uncheckedPending: number;
+  checkedUnreceived: number;
   date: Record<Exclude<PODatePreset, 'custom'>, number>;
   amount: Record<POAmountTier, number>;
   status: Record<POComputedStatus, number>;
@@ -59,6 +67,8 @@ export interface POColumnFilterPopoverProps {
   statusFilters: POComputedStatus[];
   onToggleStatus: (st: POComputedStatus) => void;
   onClearStatus: () => void;
+  checkFilter: POUnreceivedCheckFilter;
+  setCheckFilter: (v: POUnreceivedCheckFilter) => void;
   onlyNeedsReview: boolean;
   setOnlyNeedsReview: (v: boolean) => void;
   onClose: () => void;
@@ -151,6 +161,8 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
   statusFilters,
   onToggleStatus,
   onClearStatus,
+  checkFilter,
+  setCheckFilter,
   onlyNeedsReview,
   setOnlyNeedsReview,
   onClose,
@@ -169,6 +181,7 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
   const [hoverDateISO, setHoverDateISO] = useState<string | null>(null);
   const [viewYear, setViewYear] = useState(initialDate.year);
   const [viewMonth, setViewMonth] = useState(initialDate.month);
+  const [monthSlideDir, setMonthSlideDir] = useState<'next' | 'prev' | null>(null);
 
   useEffect(() => {
     if (openPopover) {
@@ -291,6 +304,7 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
   }, [viewYear, viewMonth]);
 
   const goPrevMonth = () => {
+    setMonthSlideDir('prev');
     if (viewMonth === 0) {
       setViewYear((y) => y - 1);
       setViewMonth(11);
@@ -300,6 +314,7 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
   };
 
   const goNextMonth = () => {
+    setMonthSlideDir('next');
     if (viewMonth === 11) {
       setViewYear((y) => y + 1);
       setViewMonth(0);
@@ -341,7 +356,7 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
     (activeKey === 'vendor' && vendorFilter !== 'all') ||
     (activeKey === 'deliveryDate' && (datePreset !== 'all' || Boolean(dateFrom || dateTo))) ||
     (activeKey === 'grandTotal' && amountTier !== 'all') ||
-    (activeKey === 'status' && statusFilters.length > 0);
+    (activeKey === 'status' && (statusFilters.length > 0 || checkFilter !== 'all'));
 
   const handleResetCurrentColumn = () => {
     if (sortKey === sortCfg.sortKey) {
@@ -362,6 +377,7 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
       setAmountTier('all');
     } else if (activeKey === 'status') {
       onClearStatus();
+      setCheckFilter('all');
     }
     onClose();
   };
@@ -681,70 +697,115 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
               ))}
             </div>
 
-            {/* Compact Calendar Grid with Live Hover Range Preview & PO-Day Dots */}
-            <div
-              className="grid grid-cols-7 gap-y-0.5"
-              onMouseLeave={() => setHoverDateISO(null)}
-            >
-              {calendarCells.map((cell) => {
-                const previewFrom =
-                  pickingEnd === 'to' && dateFrom && hoverDateISO
-                    ? hoverDateISO < dateFrom
-                      ? hoverDateISO
-                      : dateFrom
-                    : dateFrom;
-                const previewTo =
-                  pickingEnd === 'to' && dateFrom && hoverDateISO
-                    ? hoverDateISO < dateFrom
-                      ? dateFrom
-                      : hoverDateISO
-                    : dateTo;
-                const isStart = Boolean(previewFrom && cell.iso === previewFrom);
-                const isEnd = Boolean(previewTo && cell.iso === previewTo);
-                const isEndpoint = isStart || isEnd;
-                const isInRange = Boolean(
-                  previewFrom && previewTo && cell.iso > previewFrom && cell.iso < previewTo
-                );
-                const isToday = cell.iso === todayISO;
-                const dayOrderCount = counts.byDate[cell.iso] || 0;
-                return (
-                  <button
-                    key={cell.iso}
-                    type="button"
-                    title={
-                      dayOrderCount > 0
-                        ? `${formatISODateVi(cell.iso)}: ${dayOrderCount} đơn PO`
-                        : formatISODateVi(cell.iso)
-                    }
-                    onMouseEnter={() => {
-                      if (pickingEnd === 'to' && dateFrom) setHoverDateISO(cell.iso);
-                    }}
-                    onClick={() => handlePickCalendarDate(cell.iso)}
-                    className={cn(
-                      'relative h-7 w-full flex items-center justify-center text-[12px] tabular-nums transition-[background-color,color,transform] duration-micro ease-spring active:scale-90 cursor-pointer',
-                      isEndpoint
-                        ? 'rounded-full bg-[#0071e3] dark:bg-[#0a84ff] text-white font-bold shadow-[0_2px_6px_rgba(0,113,227,0.3)]'
-                        : isInRange
-                        ? 'bg-[#0071e3]/12 dark:bg-[#0a84ff]/22 text-[#0066cc] dark:text-[#64b5ff] font-semibold'
-                        : cell.inMonth
-                        ? 'rounded-full text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.06] dark:hover:bg-white/[0.1] font-medium'
-                        : 'rounded-full text-[#86868b]/50 dark:text-[#636366] hover:bg-black/[0.04] dark:hover:bg-white/[0.06] font-normal'
-                    )}
-                  >
-                    <span>{cell.day}</span>
-                    {!isEndpoint && (dayOrderCount > 0 || isToday) && (
+            {/* Compact Apple Calendar Grid with Seamless Range Ribbon, Directional Slide & PO-Day Dots */}
+            <div className="overflow-hidden">
+              <div
+                key={`${viewYear}-${viewMonth}`}
+                className={cn(
+                  'grid grid-cols-7 gap-y-0.5',
+                  monthSlideDir === 'next'
+                    ? 'apple-cal-slide-next'
+                    : monthSlideDir === 'prev'
+                    ? 'apple-cal-slide-prev'
+                    : undefined
+                )}
+                onMouseLeave={() => setHoverDateISO(null)}
+              >
+                {calendarCells.map((cell, idx) => {
+                  const col = idx % 7;
+                  const previewFrom =
+                    pickingEnd === 'to' && dateFrom && hoverDateISO
+                      ? hoverDateISO < dateFrom
+                        ? hoverDateISO
+                        : dateFrom
+                      : dateFrom;
+                  const previewTo =
+                    pickingEnd === 'to' && dateFrom && hoverDateISO
+                      ? hoverDateISO < dateFrom
+                        ? dateFrom
+                        : hoverDateISO
+                      : dateTo;
+                  const hasRange = Boolean(previewFrom && previewTo && previewFrom !== previewTo);
+                  const isStart = Boolean(previewFrom && cell.iso === previewFrom);
+                  const isEnd = Boolean(previewTo && cell.iso === previewTo);
+                  const isEndpoint = isStart || isEnd;
+                  const isInRange = Boolean(
+                    previewFrom && previewTo && cell.iso > previewFrom && cell.iso < previewTo
+                  );
+                  const isToday = cell.iso === todayISO;
+                  const dayOrderCount = counts.byDate[cell.iso] || 0;
+                  return (
+                    <button
+                      key={cell.iso}
+                      type="button"
+                      title={
+                        dayOrderCount > 0
+                          ? `${formatISODateVi(cell.iso)}: ${dayOrderCount} đơn PO`
+                          : formatISODateVi(cell.iso)
+                      }
+                      onMouseEnter={() => {
+                        if (pickingEnd === 'to' && dateFrom) setHoverDateISO(cell.iso);
+                      }}
+                      onClick={() => handlePickCalendarDate(cell.iso)}
+                      className="group/day relative h-8 w-full flex items-center justify-center cursor-pointer outline-none"
+                    >
+                      {isInRange && (
+                        <span
+                          aria-hidden="true"
+                          className={cn(
+                            'absolute inset-y-[2px] inset-x-0 bg-[#0071e3]/[0.11] dark:bg-[#0a84ff]/[0.22] pointer-events-none',
+                            col === 0 && 'rounded-l-full',
+                            col === 6 && 'rounded-r-full'
+                          )}
+                        />
+                      )}
+                      {hasRange && isStart && !isEnd && (
+                        <span
+                          aria-hidden="true"
+                          className={cn(
+                            'absolute inset-y-[2px] left-1/2 right-0 bg-[#0071e3]/[0.11] dark:bg-[#0a84ff]/[0.22] pointer-events-none',
+                            col === 6 && 'rounded-r-full'
+                          )}
+                        />
+                      )}
+                      {hasRange && isEnd && !isStart && (
+                        <span
+                          aria-hidden="true"
+                          className={cn(
+                            'absolute inset-y-[2px] left-0 right-1/2 bg-[#0071e3]/[0.11] dark:bg-[#0a84ff]/[0.22] pointer-events-none',
+                            col === 0 && 'rounded-l-full'
+                          )}
+                        />
+                      )}
                       <span
                         className={cn(
-                          'absolute bottom-0.5 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full',
-                          isToday
-                            ? 'bg-amber-500'
-                            : 'bg-[#0071e3]/75 dark:bg-[#64b5ff]/85'
+                          'relative z-10 w-7 h-7 rounded-full flex items-center justify-center text-[12px] tabular-nums transition-[background-color,color,transform,box-shadow] duration-micro ease-spring group-active/day:scale-90',
+                          isEndpoint
+                            ? 'bg-[#0071e3] dark:bg-[#0a84ff] text-white font-bold shadow-[0_2px_8px_rgba(0,113,227,0.34)]'
+                            : isInRange
+                            ? 'text-[#0066cc] dark:text-[#64b5ff] font-semibold group-hover/day:bg-[#0071e3]/15'
+                            : cell.inMonth
+                            ? 'text-[#1d1d1f] dark:text-[#f5f5f7] font-medium group-hover/day:bg-black/[0.06] dark:group-hover/day:bg-white/[0.1]'
+                            : 'text-[#86868b]/50 dark:text-[#636366] font-normal group-hover/day:bg-black/[0.04] dark:group-hover/day:bg-white/[0.06]'
                         )}
-                      />
-                    )}
-                  </button>
-                );
-              })}
+                      >
+                        {cell.day}
+                      </span>
+                      {!isEndpoint && (dayOrderCount > 0 || isToday) && (
+                        <span
+                          aria-hidden="true"
+                          className={cn(
+                            'absolute bottom-[2px] left-1/2 -translate-x-1/2 z-20 w-1 h-1 rounded-full pointer-events-none',
+                            isToday
+                              ? 'bg-amber-500'
+                              : 'bg-[#0071e3]/80 dark:bg-[#64b5ff]/90'
+                          )}
+                        />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
             {/* Action Bar: Instant Done + Clear */}
@@ -879,11 +940,41 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
               </button>
             );
           })}
+          <div className="pt-1.5 mt-1 border-t border-black/[0.06] dark:border-white/[0.08] space-y-0.5">
+            <button
+              type="button"
+              onClick={() => setCheckFilter(checkFilter === 'unchecked' ? 'all' : 'unchecked')}
+              className={optionBtn(checkFilter === 'unchecked', counts.uncheckedPending === 0)}
+            >
+              <span className="inline-flex items-center gap-2">
+                <span className="w-2 h-2 rounded-full shrink-0 bg-[#8e8e93]" />
+                <span>Chưa check giao hàng</span>
+              </span>
+              <span className="inline-flex items-center gap-1.5 shrink-0">
+                {renderCountBadge(counts.uncheckedPending, checkFilter === 'unchecked')}
+                {checkFilter === 'unchecked' && <SFCheckmark size={11} />}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setCheckFilter(checkFilter === 'checked_unreceived' ? 'all' : 'checked_unreceived')}
+              className={optionBtn(checkFilter === 'checked_unreceived', counts.checkedUnreceived === 0)}
+            >
+              <span className="inline-flex items-center gap-2">
+                <span className="w-2 h-2 rounded-full shrink-0 bg-amber-500" />
+                <span>Đã check · Chưa giao</span>
+              </span>
+              <span className="inline-flex items-center gap-1.5 shrink-0">
+                {renderCountBadge(counts.checkedUnreceived, checkFilter === 'checked_unreceived')}
+                {checkFilter === 'checked_unreceived' && <SFCheckmark size={11} />}
+              </span>
+            </button>
+          </div>
         </div>
       )}
 
-      {/* Smart 1-Click Column Reset Footer (only rendered when this column is active) */}
-      {hasColumnActiveState && (
+      {/* Smart 1-Click Column Reset Footer (hidden inside custom calendar view which already has Xoá | Xong) */}
+      {hasColumnActiveState && !(activeKey === 'deliveryDate' && showCustomCalendar) && (
         <div className="pt-2 mt-2 border-t border-black/[0.06] dark:border-white/[0.08]">
           <button
             type="button"

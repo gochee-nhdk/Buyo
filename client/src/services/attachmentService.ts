@@ -15,7 +15,7 @@ export interface StoredAttachment {
 }
 
 // Bounded LRU object URL cache for zero-latency preview without unbounded memory growth
-const MAX_OBJECT_URL_CACHE_SIZE = 100;
+const MAX_OBJECT_URL_CACHE_SIZE = 36;
 const objectUrlCache = new Map<string, string>();
 
 function getCachedObjectUrl(id: string): string | undefined {

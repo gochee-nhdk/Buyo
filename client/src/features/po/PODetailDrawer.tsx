@@ -78,6 +78,7 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose }) =
   const [cachedPo, setCachedPo] = useState<PurchaseOrderRecord | null>(po);
 
   const markReceived = usePOStore((s) => s.markReceived);
+  const toggleUnreceivedChecked = usePOStore((s) => s.toggleUnreceivedChecked);
   const markPartialReceived = usePOStore((s) => s.markPartialReceived);
   const rescheduleDelivery = usePOStore((s) => s.rescheduleDelivery);
   const markCancelled = usePOStore((s) => s.markCancelled);
@@ -131,14 +132,32 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose }) =
 
   const statusMeta = STATUS_META[computedStatus];
   const isClosed = activePo.status === 'received' || activePo.status === 'cancelled';
+  const isUnreceivedChecked = Boolean(!isClosed && activePo.unreceivedCheckedAt);
 
   const handleMarkReceived = async () => {
     setIsBusy(true);
     try {
       await markReceived(activePo.id, trackingNote.trim() || undefined);
-      toast.success(`Đã xác nhận nhận đủ đơn ${activePo.poNumber}`);
+      toast.success(`Đã xác nhận nhận đủ đơn ${stripPOPrefix(activePo.poNumber)}`);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Không thể cập nhật trạng thái PO');
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  const handleToggleUnreceivedChecked = async () => {
+    setIsBusy(true);
+    try {
+      const nextState = !isUnreceivedChecked;
+      await toggleUnreceivedChecked(activePo.id, nextState);
+      toast.success(
+        nextState
+          ? `Đã check xác nhận chưa giao · ${stripPOPrefix(activePo.poNumber)}`
+          : `Đã bỏ đánh dấu chưa giao · ${stripPOPrefix(activePo.poNumber)}`
+      );
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Không thể cập nhật trạng thái kiểm tra');
     } finally {
       setIsBusy(false);
     }
@@ -298,6 +317,12 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose }) =
               <span className={cn('px-2.5 py-0.5 rounded-full text-[11.5px] font-semibold', statusMeta.badgeClass)}>
                 {statusMeta.label}
               </span>
+              {isUnreceivedChecked && (
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11.5px] font-semibold bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30">
+                  <SFClock size={10.5} />
+                  Đã check · Chưa giao
+                </span>
+              )}
               {activePo.extractionMethod === 'gemini-vision' && (
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-violet-500/12 text-violet-700 dark:text-violet-300">
                   <SFSparkles size={10} />
@@ -305,19 +330,19 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose }) =
                 </span>
               )}
             </div>
-            <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-              <p className="text-[13.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] truncate">
-                {activePo.vendorName || 'Chưa rõ nhà cung cấp'}
-              </p>
+            <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
               {activePo.vendorCode ? (
                 <QuickCopyChip
                   value={activePo.vendorCode}
                   label="mã NCC"
-                  size="xs"
+                  size="sm"
                   alwaysShowIcon
-                  className="text-[#6e6e73] dark:text-[#a1a1a6] font-medium"
+                  className="!ml-0 px-2 py-0.5 rounded-[8px] bg-black/[0.045] dark:bg-white/[0.08] text-[13px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]"
                 />
               ) : null}
+              <p className="text-[13.5px] font-semibold leading-snug text-[#1d1d1f] dark:text-[#f5f5f7] truncate">
+                {activePo.vendorName || 'Chưa rõ nhà cung cấp'}
+              </p>
             </div>
           </div>
           <CloseButton onClick={onClose} size="md" label="Đóng chi tiết PO" title="Đóng (Esc)" />
@@ -337,6 +362,21 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose }) =
                 >
                   <SFCheckmarkCircleFill size={14} />
                   Đã nhận đủ
+                </button>
+                <button
+                  type="button"
+                  disabled={isBusy}
+                  aria-pressed={isUnreceivedChecked}
+                  onClick={handleToggleUnreceivedChecked}
+                  className={cn(
+                    'inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full text-[13px] font-semibold border transition-[background-color,color,border-color,transform] duration-micro ease-spring active:scale-[0.97] disabled:opacity-60 cursor-pointer',
+                    isUnreceivedChecked
+                      ? 'bg-amber-500/15 dark:bg-amber-500/22 text-amber-700 dark:text-amber-300 border-amber-500/40 hover:bg-amber-500/22'
+                      : 'bg-white dark:bg-[#2c2c2e] text-[#1d1d1f] dark:text-[#f5f5f7] border-black/10 dark:border-white/15 hover:border-amber-500/40 hover:text-amber-700 dark:hover:text-amber-300 hover:bg-amber-500/[0.06]'
+                  )}
+                >
+                  {isUnreceivedChecked ? <SFCheckmark size={12.5} /> : <SFClock size={13} />}
+                  {isUnreceivedChecked ? 'Đã check · Chưa giao' : 'Xác nhận chưa giao'}
                 </button>
                 <button
                   type="button"

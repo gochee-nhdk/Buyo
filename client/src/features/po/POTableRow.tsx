@@ -1,5 +1,5 @@
 import React from 'react';
-import { SFCheckmark, SFExclamationmarkTriangleFill } from '@/components/ui/AppleIcon';
+import { SFCheckmark, SFClockFill, SFExclamationmarkTriangleFill } from '@/components/ui/AppleIcon';
 import { cn } from '@/lib/utils';
 import type { POComputedStatus, PurchaseOrderRecord } from '@/types/po';
 import { QuickCopyChip } from './QuickCopyChip';
@@ -55,12 +55,26 @@ interface PORowProps {
   onSelect: (id: string) => void;
   onToggleCheck: (e: React.MouseEvent, id: string) => void;
   onQuickMarkReceived: (e: React.MouseEvent, po: PurchaseOrderRecord) => void;
+  onToggleUnreceivedChecked: (e: React.MouseEvent, po: PurchaseOrderRecord) => void;
+}
+
+function formatShortCheckTime(iso?: string | null): string {
+  if (!iso) return '';
+  try {
+    const dt = new Date(iso);
+    if (Number.isNaN(dt.getTime())) return '';
+    return dt.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+  } catch {
+    return '';
+  }
 }
 
 export const PODesktopRow: React.FC<PORowProps> = React.memo(
-  ({ row, checked, isBusy, onSelect, onToggleCheck, onQuickMarkReceived }) => {
+  ({ row, checked, isBusy, onSelect, onToggleCheck, onQuickMarkReceived, onToggleUnreceivedChecked }) => {
     const { po, status, cleanPoNumber, totalQtyLabel, firstItemCode, firstItemName, deliveryDateLabel, documentDateLabel, grandTotalLabel, isPending } = row;
     const badge = PO_STATUS_BADGE[status];
+    const isUnreceivedChecked = Boolean(isPending && po.unreceivedCheckedAt);
+    const checkedTimeLabel = isUnreceivedChecked ? formatShortCheckTime(po.unreceivedCheckedAt) : '';
 
     return (
       <tr
@@ -98,20 +112,21 @@ export const PODesktopRow: React.FC<PORowProps> = React.memo(
           )}
         </td>
         <td className="py-3 px-3.5 align-middle max-w-[260px]">
-          <div className="font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] truncate">
-            {po.vendorName || 'Chưa rõ NCC'}
-          </div>
-          <div className="mt-0.5">
+          <div className="flex items-center gap-1.5">
             {po.vendorCode ? (
               <QuickCopyChip
                 value={po.vendorCode}
                 label="mã NCC"
-                size="xs"
+                size="sm"
                 stopPropagation
+                className="text-[12.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]"
               />
             ) : (
-              <span className="text-[11.5px] text-[#6e6e73] dark:text-[#a1a1a6]">-</span>
+              <span className="text-[12.5px] font-medium text-[#6e6e73] dark:text-[#a1a1a6]">-</span>
             )}
+          </div>
+          <div className="mt-0.5 text-[12.5px] font-medium text-[#515154] dark:text-[#c7c7cc] truncate">
+            {po.vendorName || 'Chưa rõ NCC'}
           </div>
         </td>
         <td className="py-3 px-3.5 align-middle whitespace-nowrap">
@@ -153,21 +168,50 @@ export const PODesktopRow: React.FC<PORowProps> = React.memo(
           {grandTotalLabel}
         </td>
         <td className="py-3 px-3.5 align-middle whitespace-nowrap">
-          <span className={cn('px-2.5 py-0.5 rounded-full text-[11.5px] font-semibold', badge.className)}>
-            {badge.label}
-          </span>
+          <div className="flex flex-col items-start gap-1">
+            <span className={cn('px-2.5 py-0.5 rounded-full text-[11.5px] font-semibold', badge.className)}>
+              {badge.label}
+            </span>
+            {isUnreceivedChecked && (
+              <span
+                title={checkedTimeLabel ? `Đã kiểm tra xác nhận chưa giao lúc ${checkedTimeLabel}` : 'Đã kiểm tra xác nhận chưa giao'}
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-semibold bg-amber-500/12 text-amber-700 dark:text-amber-300"
+              >
+                <SFClockFill size={9.5} />
+                Đã check · Chưa giao
+              </span>
+            )}
+          </div>
         </td>
         <td className="py-3 px-4 align-middle text-right whitespace-nowrap border-l border-black/[0.045] dark:border-white/[0.055]">
           {isPending ? (
-            <button
-              type="button"
-              disabled={isBusy}
-              onClick={(e) => onQuickMarkReceived(e, po)}
-              className="inline-flex items-center gap-1 h-7 px-3 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-[12px] font-semibold transition-[background-color,transform] duration-micro ease-spring active:scale-[0.96] disabled:opacity-60 cursor-pointer"
-            >
-              <SFCheckmark size={11} />
-              Đã về đủ
-            </button>
+            <div className="inline-flex items-center justify-end gap-1.5">
+              <button
+                type="button"
+                disabled={isBusy}
+                aria-pressed={isUnreceivedChecked}
+                title={isUnreceivedChecked ? 'Đã check xác nhận chưa giao (nhấn để bỏ đánh dấu)' : 'Đánh dấu đã kiểm tra và xác nhận chưa giao'}
+                onClick={(e) => onToggleUnreceivedChecked(e, po)}
+                className={cn(
+                  'inline-flex items-center gap-1 h-7 px-2.5 rounded-full text-[11.5px] font-semibold border transition-[background-color,color,border-color,transform] duration-micro ease-spring active:scale-[0.96] disabled:opacity-60 cursor-pointer',
+                  isUnreceivedChecked
+                    ? 'bg-amber-500/15 dark:bg-amber-500/20 text-amber-700 dark:text-amber-300 border-amber-500/35 hover:bg-amber-500/22'
+                    : 'bg-white dark:bg-[#2c2c2e] text-[#515154] dark:text-[#d1d1d6] border-black/[0.1] dark:border-white/[0.14] hover:border-amber-500/40 hover:text-amber-700 dark:hover:text-amber-300 hover:bg-amber-500/[0.06]'
+                )}
+              >
+                {isUnreceivedChecked ? <SFCheckmark size={10} /> : <SFClockFill size={10} />}
+                <span>{isUnreceivedChecked ? 'Đã check' : 'Chưa giao'}</span>
+              </button>
+              <button
+                type="button"
+                disabled={isBusy}
+                onClick={(e) => onQuickMarkReceived(e, po)}
+                className="inline-flex items-center gap-1 h-7 px-3 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-[12px] font-semibold transition-[background-color,transform] duration-micro ease-spring active:scale-[0.96] disabled:opacity-60 cursor-pointer"
+              >
+                <SFCheckmark size={11} />
+                Đã về đủ
+              </button>
+            </div>
           ) : (
             <span className="text-[12px] font-semibold text-[#0071e3] dark:text-[#4da6ff]">
               Chi tiết
@@ -182,9 +226,10 @@ export const PODesktopRow: React.FC<PORowProps> = React.memo(
 PODesktopRow.displayName = 'PODesktopRow';
 
 export const POMobileCard: React.FC<PORowProps> = React.memo(
-  ({ row, isBusy, onSelect, onQuickMarkReceived }) => {
+  ({ row, isBusy, onSelect, onQuickMarkReceived, onToggleUnreceivedChecked }) => {
     const { po, status, cleanPoNumber, firstItemCode, firstItemName, deliveryDateLabel, grandTotalLabel, isPending } = row;
     const badge = PO_STATUS_BADGE[status];
+    const isUnreceivedChecked = Boolean(isPending && po.unreceivedCheckedAt);
 
     return (
       <div
@@ -199,22 +244,31 @@ export const POMobileCard: React.FC<PORowProps> = React.memo(
             size="sm"
             stopPropagation
           />
-          <span className={cn('px-2.5 py-0.5 rounded-full text-[11px] font-semibold', badge.className)}>
-            {badge.label}
-          </span>
+          <div className="flex items-center gap-1.5 flex-wrap justify-end">
+            {isUnreceivedChecked && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-semibold bg-amber-500/12 text-amber-700 dark:text-amber-300">
+                <SFClockFill size={9.5} />
+                Đã check
+              </span>
+            )}
+            <span className={cn('px-2.5 py-0.5 rounded-full text-[11px] font-semibold', badge.className)}>
+              {badge.label}
+            </span>
+          </div>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-[13.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] truncate">
-            {po.vendorName || 'Chưa rõ NCC'}
-          </span>
           {po.vendorCode && (
             <QuickCopyChip
               value={po.vendorCode}
               label="mã NCC"
-              size="xs"
+              size="sm"
               stopPropagation
+              className="text-[13px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]"
             />
           )}
+          <span className="text-[13px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] truncate">
+            {po.vendorName || 'Chưa rõ NCC'}
+          </span>
         </div>
         {firstItemCode && (
           <div className="flex items-center gap-1.5">
@@ -236,15 +290,30 @@ export const POMobileCard: React.FC<PORowProps> = React.memo(
           </span>
         </div>
         {isPending && (
-          <div className="pt-1">
+          <div className="pt-1 flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={isBusy}
+              aria-pressed={isUnreceivedChecked}
+              onClick={(e) => onToggleUnreceivedChecked(e, po)}
+              className={cn(
+                'inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-[12px] font-semibold border transition-[background-color,color,border-color,transform] duration-micro ease-spring active:scale-[0.96] disabled:opacity-60 cursor-pointer',
+                isUnreceivedChecked
+                  ? 'bg-amber-500/15 dark:bg-amber-500/20 text-amber-700 dark:text-amber-300 border-amber-500/35'
+                  : 'bg-white dark:bg-[#2c2c2e] text-[#515154] dark:text-[#d1d1d6] border-black/[0.1] dark:border-white/[0.14]'
+              )}
+            >
+              {isUnreceivedChecked ? <SFCheckmark size={11} /> : <SFClockFill size={11} />}
+              <span>{isUnreceivedChecked ? 'Đã check · Chưa giao' : 'Xác nhận chưa giao'}</span>
+            </button>
             <button
               type="button"
               disabled={isBusy}
               onClick={(e) => onQuickMarkReceived(e, po)}
-              className="inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full bg-emerald-600 text-white text-[12px] font-semibold transition-transform duration-micro ease-spring active:scale-[0.96] cursor-pointer"
+              className="inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full bg-emerald-600 text-white text-[12px] font-semibold transition-transform duration-micro ease-spring active:scale-[0.96] disabled:opacity-60 cursor-pointer"
             >
               <SFCheckmark size={11} />
-              Xác nhận đã về đủ
+              Đã về đủ
             </button>
           </div>
         )}

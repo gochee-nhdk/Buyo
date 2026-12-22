@@ -7,6 +7,7 @@ export type POSortKey = 'poNumber' | 'vendorName' | 'deliveryDate' | 'grandTotal
 export type POSortDir = 'asc' | 'desc';
 export type PODatePreset = 'all' | 'today' | 'next_7_days' | 'this_month' | 'overdue' | 'custom';
 export type POAmountTier = 'all' | 'under_5m' | '5m_20m' | '20m_50m' | 'over_50m';
+export type POUnreceivedCheckFilter = 'all' | 'unchecked' | 'checked_unreceived';
 
 const DATE_PRESET_LABELS: Record<PODatePreset, string> = {
   all: 'Tất cả',
@@ -50,6 +51,7 @@ export interface POActiveFilterStripProps {
   dateTo: string;
   amountTier: POAmountTier;
   statusFilters: POComputedStatus[];
+  checkFilter: POUnreceivedCheckFilter;
   onlyNeedsReview: boolean;
   sortKey: POSortKey | null;
   sortDir: POSortDir;
@@ -60,6 +62,7 @@ export interface POActiveFilterStripProps {
   onClearDate: () => void;
   onClearAmount: () => void;
   onToggleStatus: (st: POComputedStatus) => void;
+  onClearCheckFilter: () => void;
   onClearNeedsReview: () => void;
   onClearSort: () => void;
   onResetAll: () => void;
@@ -92,6 +95,7 @@ export const POActiveFilterStrip: React.FC<POActiveFilterStripProps> = ({
   dateTo,
   amountTier,
   statusFilters,
+  checkFilter,
   onlyNeedsReview,
   sortKey,
   sortDir,
@@ -102,6 +106,7 @@ export const POActiveFilterStrip: React.FC<POActiveFilterStripProps> = ({
   onClearDate,
   onClearAmount,
   onToggleStatus,
+  onClearCheckFilter,
   onClearNeedsReview,
   onClearSort,
   onResetAll,
@@ -112,6 +117,7 @@ export const POActiveFilterStrip: React.FC<POActiveFilterStripProps> = ({
     datePreset !== 'all' ||
     amountTier !== 'all' ||
     statusFilters.length > 0 ||
+    checkFilter !== 'all' ||
     onlyNeedsReview ||
     sortKey !== null;
 
@@ -148,6 +154,13 @@ export const POActiveFilterStrip: React.FC<POActiveFilterStripProps> = ({
             onRemove={() => onToggleStatus(st)}
           />
         ))}
+        {checkFilter !== 'all' && (
+          <Chip
+            label="Kiểm tra giao"
+            value={checkFilter === 'checked_unreceived' ? 'Đã check · Chưa giao' : 'Chưa check'}
+            onRemove={onClearCheckFilter}
+          />
+        )}
         {onlyNeedsReview && (
           <Chip label="Đối soát" value="Cần kiểm tra" onRemove={onClearNeedsReview} />
         )}

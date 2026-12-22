@@ -30,6 +30,7 @@ interface POStoreState {
   }>;
   clearUploadQueue: () => void;
   markReceived: (id: string, trackingNote?: string) => Promise<PurchaseOrderRecord>;
+  toggleUnreceivedChecked: (id: string, checked?: boolean) => Promise<PurchaseOrderRecord>;
   markPartialReceived: (
     id: string,
     receivedByLine: Record<number, number>,
@@ -142,6 +143,16 @@ export const usePOStore = create<POStoreState>((set, get) => ({
       const sorted = sortPurchaseOrders(state.orders.map((o) => (o.id === id ? updated : o)));
       return { orders: sorted, urgentCount: countUrgent(sorted) };
     });
+    return updated;
+  },
+
+  toggleUnreceivedChecked: async (id, checked) => {
+    const current = get().orders.find((o) => o.id === id);
+    const nextChecked = checked !== undefined ? checked : !Boolean(current?.unreceivedCheckedAt);
+    const updated = await poService.markUnreceivedChecked(id, nextChecked);
+    set((state) => ({
+      orders: state.orders.map((o) => (o.id === id ? updated : o)),
+    }));
     return updated;
   },
 

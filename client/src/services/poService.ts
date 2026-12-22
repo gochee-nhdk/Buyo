@@ -19,6 +19,7 @@ import {
   getVietnamTodayISO,
   parsePOFile,
   reconcilePurchaseOrder,
+  sha256HexFromBytes,
   stripPOPrefix,
 } from './poParser';
 import { triggerXlsxDownload } from './xlsxAppleEnhancer';
@@ -218,6 +219,7 @@ class POService {
       items: completedItems,
       status: 'received',
       receivedAt: new Date().toISOString(),
+      unreceivedCheckedAt: null,
       ...(trackingNote !== undefined ? { trackingNote } : {}),
       updatedAt: new Date().toISOString(),
     };
@@ -250,7 +252,20 @@ class POService {
       items: updatedItems,
       status: allFull ? 'received' : 'partially_received',
       receivedAt: allFull ? new Date().toISOString() : existing.receivedAt ?? null,
+      ...(allFull ? { unreceivedCheckedAt: null } : {}),
       ...(trackingNote !== undefined ? { trackingNote } : {}),
+      updatedAt: new Date().toISOString(),
+    };
+    await idbPut<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS, updated);
+    return updated;
+  }
+
+  async markUnreceivedChecked(id: string, checked: boolean): Promise<PurchaseOrderRecord> {
+    const existing = await idbGetById<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS, id);
+    if (!existing) throw new Error('Đơn PO không tồn tại.');
+    const updated: PurchaseOrderRecord = {
+      ...existing,
+      unreceivedCheckedAt: checked ? new Date().toISOString() : null,
       updatedAt: new Date().toISOString(),
     };
     await idbPut<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS, updated);
@@ -266,6 +281,7 @@ class POService {
       deliveryDate: newDeliveryDate,
       status: 'scheduled',
       receivedAt: null,
+      unreceivedCheckedAt: null,
       ...(trackingNote !== undefined ? { trackingNote } : {}),
     });
   }
@@ -276,6 +292,7 @@ class POService {
     const updated: PurchaseOrderRecord = {
       ...existing,
       status: 'cancelled',
+      unreceivedCheckedAt: null,
       ...(trackingNote !== undefined ? { trackingNote } : {}),
       updatedAt: new Date().toISOString(),
     };
@@ -368,7 +385,7 @@ class POService {
       callbacks?.onItemUpdate?.({ ...entry.uploadItem });
     }
 
-    const CONCURRENCY = 6;
+    const CONCURRENCY = 8;
     let cursor = 0;
     // Serialize only the fast dedupe+IndexedDB commit step so parallel workers
     // never race when two files in the same batch share a hash or PO number.
@@ -388,10 +405,32 @@ class POService {
           uploadItem.status = 'parsing';
           callbacks?.onItemUpdate?.({ ...uploadItem });
 
-          const parsed = await parsePOFile(file, (stage) => {
-            uploadItem.status = stage;
-            callbacks?.onItemUpdate?.({ ...uploadItem });
-          });
+          // Fast pre-parse SHA-256 short-circuit: skips exact duplicates in <1ms without spawning PDF.js or AI
+          const startedAt = Date.now();
+          const buffer = await file.arrayBuffer();
+          const sourceHash = await sha256HexFromBytes(buffer);
+          const preDup = byHash.get(sourceHash);
+          if (preDup) {
+            await enqueueCommit(async () => {
+              duplicates++;
+              uploadItem.status = 'duplicate';
+              uploadItem.poNumber = preDup.poNumber;
+              uploadItem.vendorName = preDup.vendorName;
+              uploadItem.elapsedMs = Math.max(1, Date.now() - startedAt);
+              uploadItem.method = preDup.extractionMethod;
+              callbacks?.onItemUpdate?.({ ...uploadItem });
+            });
+            continue;
+          }
+
+          const parsed = await parsePOFile(
+            file,
+            (stage) => {
+              uploadItem.status = stage;
+              callbacks?.onItemUpdate?.({ ...uploadItem });
+            },
+            { buffer, sourceHash }
+          );
 
           await enqueueCommit(async () => {
             const hash = parsed.record.sourceHash;

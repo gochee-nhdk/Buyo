@@ -502,12 +502,12 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
                           </div>
 
                           {item.note && (
-                            <p className="text-[12.5px] text-[#6e6e73] dark:text-[#a1a1a6] line-clamp-2 pl-8">
+                            <p className="text-[12.5px] text-[#6e6e73] dark:text-[#a1a1a6] line-clamp-2">
                               {item.note}
                             </p>
                           )}
 
-                          <div className="flex items-center gap-2 pl-8 pt-0.5 flex-wrap">
+                          <div className="flex items-center gap-2 pt-0.5 flex-wrap">
                             {safeHref ? (
                               <>
                                 <a

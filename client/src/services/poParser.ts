@@ -996,11 +996,12 @@ export async function extractPOWithGemini(
  */
 export async function parsePOFile(
   file: File,
-  onStageChange?: (stage: 'parsing' | 'ai_fallback') => void
+  onStageChange?: (stage: 'parsing' | 'ai_fallback') => void,
+  precomputed?: { buffer: ArrayBuffer; sourceHash: string }
 ): Promise<POParseResult> {
   const startedAt = Date.now();
-  const buffer = await file.arrayBuffer();
-  const sourceHash = await sha256HexFromBytes(buffer);
+  const buffer = precomputed?.buffer ?? (await file.arrayBuffer());
+  const sourceHash = precomputed?.sourceHash ?? (await sha256HexFromBytes(buffer));
   const mimeType = (file.type || '').toLowerCase();
   const isPdf = mimeType === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
   const isImage =

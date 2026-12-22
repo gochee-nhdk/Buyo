@@ -40,6 +40,7 @@ import {
   type PODatePreset,
   type POSortDir,
   type POSortKey,
+  type POUnreceivedCheckFilter,
 } from './POActiveFilterStrip';
 import {
   POColumnFilterPopover,
@@ -114,6 +115,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
   const uploadFiles = usePOStore((s) => s.uploadFiles);
   const clearUploadQueue = usePOStore((s) => s.clearUploadQueue);
   const markReceived = usePOStore((s) => s.markReceived);
+  const toggleUnreceivedChecked = usePOStore((s) => s.toggleUnreceivedChecked);
   const deleteBatchOrders = usePOStore((s) => s.deleteBatchOrders);
 
   const [activeTab, setActiveTab] = useState<POFilterTab>('all');
@@ -137,6 +139,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
   const [dateTo, setDateTo] = useState('');
   const [amountTier, setAmountTier] = useState<POAmountTier>('all');
   const [statusFilters, setStatusFilters] = useState<POComputedStatus[]>([]);
+  const [checkFilter, setCheckFilter] = useState<POUnreceivedCheckFilter>('all');
   const [onlyNeedsReview, setOnlyNeedsReview] = useState(false);
   const [openPopover, setOpenPopover] = useState<POColumnPopoverKey | null>(null);
   const [popoverAnchorEl, setPopoverAnchorEl] = useState<HTMLElement | null>(null);
@@ -360,6 +363,8 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
     const counts: POColumnFilterCounts = {
       total: preparedRows.length,
       needsReview: 0,
+      uncheckedPending: 0,
+      checkedUnreceived: 0,
       date: {
         all: preparedRows.length,
         today: 0,
@@ -386,8 +391,12 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
     };
 
     for (let i = 0; i < preparedRows.length; i++) {
-      const { po, status: st } = preparedRows[i];
+      const { po, status: st, isPending } = preparedRows[i];
       if (po.needsReview || po.confidence < 0.85) counts.needsReview++;
+      if (isPending) {
+        if (po.unreceivedCheckedAt) counts.checkedUnreceived++;
+        else counts.uncheckedPending++;
+      }
 
       if (po.deliveryDate) {
         counts.byDate[po.deliveryDate] = (counts.byDate[po.deliveryDate] || 0) + 1;
@@ -422,9 +431,10 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
     if (datePreset !== 'all' || dateFrom || dateTo) count++;
     if (amountTier !== 'all') count++;
     if (statusFilters.length > 0) count++;
+    if (checkFilter !== 'all') count++;
     if (onlyNeedsReview) count++;
     return count;
-  }, [branchFilter, vendorFilter, datePreset, dateFrom, dateTo, amountTier, statusFilters, onlyNeedsReview]);
+  }, [branchFilter, vendorFilter, datePreset, dateFrom, dateTo, amountTier, statusFilters, checkFilter, onlyNeedsReview]);
 
   const resetColumnFilters = useCallback(() => {
     setBranchFilter('all');
@@ -435,6 +445,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
     setDateTo('');
     setAmountTier('all');
     setStatusFilters([]);
+    setCheckFilter('all');
     setOnlyNeedsReview(false);
     setSortKey(null);
     setSortDir('asc');
@@ -502,6 +513,8 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
       if (amountTier === 'over_50m' && total <= 50_000_000) return false;
 
       if (statusFilters.length > 0 && !statusFilters.includes(st)) return false;
+      if (checkFilter === 'checked_unreceived' && (!row.isPending || !po.unreceivedCheckedAt)) return false;
+      if (checkFilter === 'unchecked' && (!row.isPending || Boolean(po.unreceivedCheckedAt))) return false;
       if (onlyNeedsReview && !po.needsReview && po.confidence >= 0.85) return false;
 
       if (!q) return true;
@@ -540,6 +553,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
     dateTo,
     amountTier,
     statusFilters,
+    checkFilter,
     onlyNeedsReview,
     sortKey,
     sortDir,
@@ -559,6 +573,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
     dateTo,
     amountTier,
     statusFilters,
+    checkFilter,
     onlyNeedsReview,
     sortKey,
     sortDir,
@@ -610,6 +625,24 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
     },
     [markReceived]
   );
+
+  const handleToggleUnreceivedChecked = useCallback(async (e: React.MouseEvent, po: PurchaseOrderRecord) => {
+    e.stopPropagation();
+    setQuickBusyId(po.id);
+    try {
+      const nextChecked = !Boolean(po.unreceivedCheckedAt);
+      await toggleUnreceivedChecked(po.id, nextChecked);
+      toast.success(
+        nextChecked
+          ? `Đã check xác nhận chưa giao · ${stripPOPrefix(po.poNumber)}`
+          : `Đã bỏ đánh dấu chưa giao · ${stripPOPrefix(po.poNumber)}`
+      );
+    } catch {
+      toast.error('Không thể cập nhật trạng thái kiểm tra');
+    } finally {
+      setQuickBusyId(null);
+    }
+  }, [toggleUnreceivedChecked]);
 
   const handleToggleCheck = useCallback((e: React.MouseEvent, id: string) => {
     e.stopPropagation();
@@ -1058,6 +1091,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
         dateTo={dateTo}
         amountTier={amountTier}
         statusFilters={statusFilters}
+        checkFilter={checkFilter}
         onlyNeedsReview={onlyNeedsReview}
         sortKey={sortKey}
         sortDir={sortDir}
@@ -1068,6 +1102,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
         onClearDate={() => { setDatePreset('all'); setDateFrom(''); setDateTo(''); }}
         onClearAmount={() => setAmountTier('all')}
         onToggleStatus={toggleStatusFilter}
+        onClearCheckFilter={() => setCheckFilter('all')}
         onClearNeedsReview={() => setOnlyNeedsReview(false)}
         onClearSort={() => setSortKey(null)}
         onResetAll={resetColumnFilters}
@@ -1250,13 +1285,13 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
                         aria-expanded={openPopover === 'status'}
                         className={cn(
                           'inline-flex items-center gap-1.5 py-1 px-2 -ml-2 rounded-[9px] font-bold transition-[background-color,color,transform] duration-micro ease-spring active:scale-[0.97] cursor-pointer',
-                          openPopover === 'status' || statusFilters.length > 0 || sortKey === 'status'
+                          openPopover === 'status' || statusFilters.length > 0 || checkFilter !== 'all' || sortKey === 'status'
                             ? 'bg-[#0071e3]/12 dark:bg-[#0a84ff]/20 text-[#0071e3] dark:text-[#64b5ff]'
                             : 'text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.05] dark:hover:bg-white/[0.08]'
                         )}
                       >
                         <span>Trạng Thái</span>
-                        {statusFilters.length > 0 && (
+                        {(statusFilters.length > 0 || checkFilter !== 'all') && (
                           <span className="w-1.5 h-1.5 rounded-full bg-[#0071e3] dark:bg-[#64b5ff]" />
                         )}
                         {sortKey === 'status' && sortDir === 'asc' ? (
@@ -1285,6 +1320,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
                         onSelect={handleSelectPo}
                         onToggleCheck={handleToggleCheck}
                         onQuickMarkReceived={handleQuickMarkReceived}
+                        onToggleUnreceivedChecked={handleToggleUnreceivedChecked}
                       />
                     ))}
                   </tbody>
@@ -1301,6 +1337,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
                     onSelect={handleSelectPo}
                     onToggleCheck={handleToggleCheck}
                     onQuickMarkReceived={handleQuickMarkReceived}
+                    onToggleUnreceivedChecked={handleToggleUnreceivedChecked}
                   />
                 ))}
               </div>
@@ -1353,6 +1390,8 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
         statusFilters={statusFilters}
         onToggleStatus={toggleStatusFilter}
         onClearStatus={() => setStatusFilters([])}
+        checkFilter={checkFilter}
+        setCheckFilter={setCheckFilter}
         onlyNeedsReview={onlyNeedsReview}
         setOnlyNeedsReview={setOnlyNeedsReview}
         onClose={() => setOpenPopover(null)}
