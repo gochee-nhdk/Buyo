@@ -1418,7 +1418,7 @@ async function importFullBackup(
         if (Object.keys(uiStoreSettings).length > 0) {
           const uiPref = localStorage.getItem('fm-ui-preferences');
           const current = uiPref ? safeJsonParse<any>(uiPref) : { state: {}, version: 0 };
-          current.state = { ...(current.state || {}), ...uiStoreSettings };
+          current.state = { ...current.state, ...uiStoreSettings };
           localStorage.setItem('fm-ui-preferences', JSON.stringify(current));
         }
         if (typeof rawSettings.sidebarCollapsed === 'boolean') {

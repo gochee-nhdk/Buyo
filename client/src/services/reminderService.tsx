@@ -1017,7 +1017,7 @@ class ReminderService {
     // Persist reminder marker BEFORE showing toast/email so concurrent tabs never double-fire
     await poService.updatePO(po.id, {
       remindedAt: {
-        ...(po.remindedAt || {}),
+        ...po.remindedAt,
         ...(kind === 'd0' ? { d0: nowISO } : { dMinus1: nowISO }),
       },
     });
@@ -1049,7 +1049,7 @@ class ReminderService {
     toast(
       (t) => (
         <div className="flex items-center gap-3 p-1">
-          <div className={`w-9 h-9 rounded-2xl border flex items-center justify-center shrink-0 shadow-xs ${isToday ? 'bg-amber-500/15 border-amber-500/25 text-amber-600 dark:text-amber-400' : 'bg-[#0071e3]/12 border-[#0071e3]/25 text-[#0071e3] dark:text-[#4da6ff]'}`}>
+          <div className={`w-9 h-9 rounded-2xl flex items-center justify-center shrink-0 ${isToday ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400' : 'bg-[#0071e3]/12 text-[#0071e3] dark:text-[#4da6ff]'}`}>
             {isToday ? <SFClockFill size={16} /> : <SFShippingboxFill size={16} />}
           </div>
           <div className="flex-1 min-w-0">
@@ -1105,7 +1105,7 @@ class ReminderService {
     for (const po of overdueList) {
       await poService.updatePO(po.id, {
         remindedAt: {
-          ...(po.remindedAt || {}),
+          ...po.remindedAt,
           lastOverdueDate: todayISO,
         },
       });

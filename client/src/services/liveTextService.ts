@@ -1454,7 +1454,7 @@ export function snapLineAndWordsToPixels(
   if (runs.length === 0) return fallback();
 
   // Seed with runs overlapping the original LLM box; expand across small intra-word char gaps only
-  const included = new Array<boolean>(runs.length).fill(false);
+  const included: boolean[] = Array.from({ length: runs.length }, () => false);
   let anySeed = false;
   for (let i = 0; i < runs.length; i += 1) {
     if (runs[i].x1 >= bx0 && runs[i].x0 <= bx1) {

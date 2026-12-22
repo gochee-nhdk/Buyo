@@ -445,7 +445,7 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
                       return (
                         <div
                           key={item.id}
-                          className={`p-3.5 space-y-2.5 transition-colors duration-200 ease-spring ${
+                          className={`list-row-perf p-3.5 space-y-2.5 transition-colors duration-200 ease-spring ${
                             selectedIds.has(item.id)
                               ? 'bg-[#0066cc]/[0.07] dark:bg-[#2997ff]/[0.1]'
                               : 'bg-transparent'
@@ -655,7 +655,7 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
                       return (
                         <div
                           key={item.id}
-                          className={`p-3.5 space-y-2.5 transition-colors duration-200 ease-spring ${
+                          className={`list-row-perf p-3.5 space-y-2.5 transition-colors duration-200 ease-spring ${
                             selectedIds.has(item.id)
                               ? 'bg-[#0066cc]/[0.07] dark:bg-[#2997ff]/[0.1]'
                               : 'bg-transparent'
@@ -888,7 +888,7 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
                       return (
                         <div
                           key={item.id}
-                          className={`p-3.5 space-y-2.5 transition-colors duration-200 ease-spring ${
+                          className={`list-row-perf p-3.5 space-y-2.5 transition-colors duration-200 ease-spring ${
                             selectedIds.has(item.id)
                               ? 'bg-[#0066cc]/[0.07] dark:bg-[#2997ff]/[0.1]'
                               : 'bg-transparent'

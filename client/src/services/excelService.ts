@@ -470,10 +470,11 @@ export const buildAppleWorksheet = (config: AppleSheetBuildConfig): XLSX.WorkShe
   const dataAoA = rows.map((row) => columns.map((col) => (row[col] !== undefined && row[col] !== null ? row[col] : '')));
   const fullAoA: any[][] = [];
   const merges: XLSX.Range[] = [];
+  const createEmptyRow = () => Array.from({ length: colCount }, () => '');
 
   if (isCustomCompany) {
     // Zone 1: Pure Company Identity & Logo Block (NO report title, NO badge, NO timestamp)
-    const companyNameRow = new Array(colCount).fill('');
+    const companyNameRow = createEmptyRow();
     companyNameRow[titleStartCol] = effectiveAppName;
     fullAoA.push(companyNameRow);
     if (lastColIdx > titleStartCol) {
@@ -481,7 +482,7 @@ export const buildAppleWorksheet = (config: AppleSheetBuildConfig): XLSX.WorkShe
     }
 
     for (let i = 0; i < detailLines.length; i++) {
-      const r = new Array(colCount).fill('');
+      const r = createEmptyRow();
       r[titleStartCol] = detailLines[i];
       fullAoA.push(r);
       if (lastColIdx > titleStartCol) {
@@ -490,10 +491,10 @@ export const buildAppleWorksheet = (config: AppleSheetBuildConfig): XLSX.WorkShe
     }
 
     // Spacer separating Zone 1 (Company) from Zone 2 (Report Title)
-    fullAoA.push(new Array(colCount).fill(''));
+    fullAoA.push(createEmptyRow());
 
     // Zone 2: Dedicated Report Title & Export Meta Bar (starts cleanly at Col A)
-    const reportRow = new Array(colCount).fill('');
+    const reportRow = createEmptyRow();
     reportRow[0] = effectiveSubtitle;
     const rightCombinedMeta = [badgeText, timestampText].filter(Boolean).join(' • ');
     if (hasRightMeta && rightCombinedMeta) {
@@ -508,23 +509,23 @@ export const buildAppleWorksheet = (config: AppleSheetBuildConfig): XLSX.WorkShe
     }
 
     // Compact breathing gap before Deep Graphite table header
-    fullAoA.push(new Array(colCount).fill(''));
+    fullAoA.push(createEmptyRow());
     fullAoA.push(columns, ...dataAoA);
   } else {
     // Default Buyo 2-row banner
-    const bannerRow1 = new Array(colCount).fill('');
+    const bannerRow1 = createEmptyRow();
     bannerRow1[titleStartCol] = effectiveAppName;
     if (hasRightMeta && badgeText) {
       bannerRow1[rightStartCol] = badgeText;
     }
 
-    const bannerRow2 = new Array(colCount).fill('');
+    const bannerRow2 = createEmptyRow();
     bannerRow2[titleStartCol] = effectiveSubtitle;
     if (hasRightMeta && timestampText) {
       bannerRow2[rightStartCol] = timestampText;
     }
 
-    fullAoA.push(bannerRow1, bannerRow2, new Array(colCount).fill(''), columns, ...dataAoA);
+    fullAoA.push(bannerRow1, bannerRow2, createEmptyRow(), columns, ...dataAoA);
     if (titleEndCol > titleStartCol) {
       merges.push({ s: { r: 0, c: titleStartCol }, e: { r: 0, c: titleEndCol } });
       merges.push({ s: { r: 1, c: titleStartCol }, e: { r: 1, c: titleEndCol } });

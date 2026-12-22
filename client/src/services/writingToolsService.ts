@@ -1158,7 +1158,7 @@ export const localTransform = (text: string, action: WritingToolAction): string 
 
     case 'keypoints': {
       // Smart extraction: prioritize numbered items, action verbs, then general lines
-      const numbered = lines.filter((l) => /^\d+[\.\)]\s/.test(l.trim())).map(cleanLine);
+      const numbered = lines.filter((l) => /^\d+[.)]\s/.test(l.trim())).map(cleanLine);
       const actionLines = lines
         .filter((l) => /cần|phải|nên|đảm bảo|thực hiện|hoàn thành|kiểm tra|xem xét|báo cáo|liên hệ|gửi|nhận/i.test(l))
         .map(cleanLine);
@@ -1398,7 +1398,7 @@ export const localTransform = (text: string, action: WritingToolAction): string 
         if (!cleaned) continue;
 
         // Numbered line (e.g. 1. or 1)) or bullet
-        const isNumberedOrBullet = /^(?:\d+[\.\)]|[-*•])\s+/.test(line.trim());
+        const isNumberedOrBullet = /^(?:\d+[.)]|[-*•])\s+/.test(line.trim());
         // Starts with action verb or modal verb
         const startsWithVerb = actionableVerbRegex.test(cleaned);
 
@@ -1979,7 +1979,7 @@ const normalizeLiveTextBlockEntry = (entry: any): GeminiLiveTextBlock | null => 
     .replace(/^[✓✔☑✉➤➔→←↑↓▸▾▶★☆•·|\u2014\u2013]+\s+/u, '')
     .replace(/\s+[✓✔☑✉➤➔→←↑↓▸▾▶★☆•·|\u2014\u2013]+$/u, '')
     .replace(/([a-zA-Z0-9._%+-])\s*@\s*([a-zA-Z0-9-]+(?:\s*\.\s*[a-zA-Z0-9-]+)+)/g, (_m: string, u: string, d: string) => `${u}@${d.replace(/\s+/g, '')}`)
-    .replace(/https?\s*[:;]\s*[\/\\]\s*[\/\\]\s*/gi, (m: string) => (/^https/i.test(m) ? 'https://' : 'http://'))
+    .replace(/https?\s*[:;]\s*[/\\]\s*[/\\]\s*/gi, (m: string) => (/^https/i.test(m) ? 'https://' : 'http://'))
     .replace(/\bwww\s*[.,]\s*([a-zA-Z0-9-]+)/gi, 'www.$1')
     .trim();
   const rawBox = Array.isArray(entry?.b)

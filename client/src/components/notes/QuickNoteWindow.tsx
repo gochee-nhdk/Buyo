@@ -5163,7 +5163,7 @@ export const QuickNoteWindow: React.FC = () => {
                     <div
                       key={note.id}
                       onClick={() => handleSelectNote(note.id)}
-                      className={`group relative px-3 py-2.5 rounded-[10px] cursor-pointer transition-[background-color] duration-150 ${
+                      className={`list-row-perf group relative px-3 py-2.5 rounded-[10px] cursor-pointer transition-[background-color] duration-150 ${
                         isSelected
                           ? 'bg-[#0071e3]/[0.11] dark:bg-[#0A84FF]/[0.20]'
                           : 'hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'

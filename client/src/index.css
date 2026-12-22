@@ -1210,10 +1210,15 @@
   }
 }
 
-/* Content-visibility paint isolation for large PO tables (120fps scrolling) */
+/* Content-visibility paint isolation for large PO tables & mobile/note card lists (120fps scrolling) */
 .po-row-perf {
   content-visibility: auto;
   contain-intrinsic-size: auto 62px;
+}
+
+.list-row-perf {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 96px;
 }
 
 /* ==========================================================================

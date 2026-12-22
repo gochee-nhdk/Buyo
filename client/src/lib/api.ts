@@ -218,7 +218,7 @@ async function executeFetch<T = any>(config: ApiRequestConfig): Promise<ApiRespo
 
   const headers: Record<string, string> = {
     ...api.defaults.headers,
-    ...(config.headers || {}),
+    ...config.headers,
   };
 
   const init: RequestInit = {
