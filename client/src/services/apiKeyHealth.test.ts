@@ -147,11 +147,11 @@ try {
 
   // 7. Vertex AI Express (AQ.) key: generativelanguage 401/403 must NEVER poison aiplatform 404/503 into false "invalid"
   globalThis.fetch = (async (url: any) => {
-    const u = String(url);
-    if (u.includes('aiplatform.googleapis.com')) {
+    const hostname = new URL(String(url)).hostname;
+    if (hostname === 'aiplatform.googleapis.com') {
       return new Response(JSON.stringify({ error: { status: 'NOT_FOUND', message: 'Not found' } }), { status: 404 });
     }
-    if (u.includes('generativelanguage.googleapis.com')) {
+    if (hostname === 'generativelanguage.googleapis.com') {
       return new Response(JSON.stringify({ error: { status: 'UNAUTHENTICATED', message: 'API_KEY_INVALID' } }), { status: 401 });
     }
     throw new TypeError('Failed to fetch');

@@ -1,4 +1,5 @@
 import { api } from '@/lib/api';
+import { persistPreferredGeminiModel } from '@/lib/htmlText';
 import {
   FALLBACK_STABLE_FLASH_MODELS,
   isStableFlashGeminiModel,
@@ -621,9 +622,7 @@ function rememberWorkingModelForKey(cleanKey: string, model: string): void {
     if (oldest) workingModelByKeyFp.delete(oldest);
   }
   workingModelByKeyFp.set(fp, model);
-  try {
-    localStorage.setItem('gemini_preferred_model', model);
-  } catch {}
+  persistPreferredGeminiModel(model);
 }
 
 function classifyRuntimeKeyError(errMsg: string): 'quota_exceeded' | 'network_error' | 'invalid' | null {

@@ -1,3 +1,5 @@
+import { htmlToPlainText } from '@/lib/htmlText';
+
 export type QuickNoteTemplateIcon =
   | 'calendar'
   | 'transfer'
@@ -357,17 +359,10 @@ export function formatNoteForZaloMessage(
   }
 
   // Strip HTML while preserving structured key-value lines and list bullets
-  const text = rawContent
-    .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/<\/(p|div|li|h1|h2|h3|blockquote)>/gi, '\n')
-    .replace(/<li[^>]*>/gi, '• ')
-    .replace(/<[^>]+>/g, '')
-    .replace(/&nbsp;/gi, ' ')
-    .replace(/&amp;/gi, '&')
-    .replace(/&lt;/gi, '<')
-    .replace(/&gt;/gi, '>')
-    .replace(/&quot;/gi, '"')
-    .replace(/&#39;/gi, "'");
+  const text = htmlToPlainText(rawContent, {
+    blockSeparator: '\n',
+    preserveListBullets: true,
+  });
 
   const normalizedLines = text
     .split('\n')

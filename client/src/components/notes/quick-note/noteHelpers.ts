@@ -1,4 +1,5 @@
 import { QuickNoteColor, NoteImageAttachment } from '@/types/workspace';
+import { htmlToPlainText } from '@/lib/htmlText';
 import { sanitizeNoteHTML } from '@/services/backupService';
 import { attachmentService } from '@/services/attachmentService';
 import { linkifyContainerDom, linkifyNoteHtml } from './noteRichEntities';
@@ -118,17 +119,10 @@ export const playPopSound = () => {
 
 export const cleanChecklistText = (raw?: string | null): string => {
   if (!raw || !raw.trim()) return '- [ ] ';
-  const text = raw
-    .replace(/<span\b[^>]*class=["'][^"']*apple-file-attachment[^"']*["'][\s\S]*?<\/span>/gi, '')
-    .replace(/<div\b[^>]*class=["'][^"']*apple-img-wrapper[^"']*["'][\s\S]*?<\/div>/gi, '')
-    .replace(/<img\b[^>]*>/gi, '')
-    .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/<\/p>/gi, '\n')
-    .replace(/<\/div>/gi, '\n')
-    .replace(/<\/li>/gi, '\n')
-    .replace(/<[^>]+>/g, '')
-    .replace(/&nbsp;/g, ' ')
-    .replace(/\r\n/g, '\n');
+  const text = htmlToPlainText(raw, {
+    blockSeparator: '\n',
+    stripAttachments: true,
+  }).replace(/\r\n/g, '\n');
 
   const lines = text
     .split('\n')
@@ -143,12 +137,7 @@ export const cleanChecklistText = (raw?: string | null): string => {
 export const normalizeChecklistDraft = (raw?: string | null): string => {
   if (!raw || !raw.trim()) return '- [ ] ';
 
-  const cleaned = raw
-    .replace(/<br\s*\/?\s*>/gi, '\n')
-    .replace(/<\/(?:p|div|li)>/gi, '\n')
-    .replace(/<[^>]+>/g, '')
-    .replace(/&nbsp;/g, ' ')
-    .replace(/\r\n/g, '\n');
+  const cleaned = htmlToPlainText(raw, { blockSeparator: '\n' }).replace(/\r\n/g, '\n');
 
   const lines = cleaned
     .split('\n')

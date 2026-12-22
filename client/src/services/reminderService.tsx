@@ -20,6 +20,7 @@ import {
   SFShippingboxFill,
 } from '@/components/ui/AppleIcon';
 import { api, COLD_START_TIMEOUT_MS, formatApiErrorMessage, getApiBaseUrl, HttpError } from '@/lib/api';
+import { htmlToPlainText } from '@/lib/htmlText';
 
 import {
   getCachedLocalSecret,
@@ -124,17 +125,7 @@ function removeLocalSmtp(): void {
 
 function stripHtmlToText(html?: string | null): string {
   if (!html) return '';
-  return html
-    .replace(/<br\s*\/?>/gi, ' ')
-    .replace(/<\/(?:p|div|li|h[1-6])>/gi, ' ')
-    .replace(/<[^>]*>?/gm, '')
-    .replace(/&nbsp;/gi, ' ')
-    .replace(/&amp;/gi, '&')
-    .replace(/&lt;/gi, '<')
-    .replace(/&gt;/gi, '>')
-    .replace(/&quot;/gi, '"')
-    .replace(/\s+/g, ' ')
-    .trim();
+  return htmlToPlainText(html, { blockSeparator: ' ' }).replace(/\s+/g, ' ').trim();
 }
 
 /**
@@ -376,7 +367,7 @@ class ReminderService {
    */
   getPreferredEmail(): string {
     try {
-      const stored = localStorage.getItem(PREFERRED_EMAIL_KEY);
+      const stored = getCachedLocalSecret(PREFERRED_EMAIL_KEY);
       if (stored) return stored;
       const userStr = localStorage.getItem('user');
       if (userStr) {
@@ -390,11 +381,16 @@ class ReminderService {
   }
 
   /**
-   * Save user's preferred email
+   * Save user's preferred email (encrypted via localSecretVault AES-256-GCM)
    */
   setPreferredEmail(email: string): void {
     try {
-      localStorage.setItem(PREFERRED_EMAIL_KEY, email);
+      const trimmed = (email || '').trim();
+      if (!trimmed) {
+        removeCachedLocalSecret(PREFERRED_EMAIL_KEY);
+      } else {
+        void setCachedLocalSecret(PREFERRED_EMAIL_KEY, trimmed);
+      }
     } catch {}
   }
 

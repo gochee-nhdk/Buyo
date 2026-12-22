@@ -1,4 +1,5 @@
 import { api } from '@/lib/api';
+import { persistPreferredGeminiModel } from '@/lib/htmlText';
 import {
   getGeminiKeysPool,
   updateGeminiKey,
@@ -183,9 +184,7 @@ async function probeGeminiDirect(cleanKey: string, preferredModel?: string): Pro
         if (res.ok) {
           const latencyMs = Math.max(1, Date.now() - modelStartedAt);
           workingModelByKey.set(cleanKey, model);
-          try {
-            localStorage.setItem('gemini_preferred_model', model);
-          } catch {}
+          persistPreferredGeminiModel(model);
           return {
             success: true,
             status: 'active',

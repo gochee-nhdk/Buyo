@@ -62,7 +62,11 @@ function safeJsonParse(raw) {
 function normalizeOrigin(url) {
   if (!url || typeof url !== 'string') return '';
   if (HEADER_INJECTION_RE.test(url)) return '';
-  return url.trim().replace(/\/+$/, '');
+  let normalized = url.trim();
+  while (normalized.endsWith('/')) {
+    normalized = normalized.slice(0, -1);
+  }
+  return normalized;
 }
 
 function evaluateOrigin(req) {

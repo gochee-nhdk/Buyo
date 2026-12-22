@@ -149,7 +149,17 @@ assert.ok(v5Chips.some((c) => c.type === 'email' && c.value === 'tien.nguyen@com
 assert.ok(v5Chips.some((c) => c.type === 'email' && c.value === 'user@company.com'), 'Detects standard email');
 assert.ok(v5Chips.some((c) => c.type === 'url' && c.value === 'https://fm-workspace.vercel.app'), 'Detects bare domain URL');
 assert.ok(v5Chips.some((c) => c.type === 'url' && c.value === 'https://zalo.me/g/buyoteam'), 'Detects bare path URL');
-assert.ok(!v5Chips.some((c) => c.type === 'url' && c.label.includes('company.com')), 'Does not duplicate email domain as URL');
+assert.ok(
+  !v5Chips.some((c) => {
+    if (c.type !== 'url') return false;
+    try {
+      return new URL(c.value).hostname === 'company.com';
+    } catch {
+      return false;
+    }
+  }),
+  'Does not duplicate email domain as URL'
+);
 assert.ok(v5Chips.some((c) => c.type === 'phone' && c.value === '19001234'), 'Detects 1900 hotline');
 assert.ok(v5Chips.some((c) => c.type === 'phone' && c.value === '02838221234'), 'Detects 028 landline');
 assert.ok(v5Chips.some((c) => c.type === 'phone' && c.value === '0909123456'), 'Normalizes +84 mobile phone');

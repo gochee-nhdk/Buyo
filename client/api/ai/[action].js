@@ -8,8 +8,20 @@ import {
   buildOcrRefinePrompt,
 } from '../_lib/writingPrompts.js';
 
+const TOKEN_HASH_CACHE = new Map();
+const MAX_TOKEN_HASH_CACHE = 128;
+
 function hashToken(value) {
-  return crypto.createHash('sha256').update(String(value || '').trim()).digest('hex');
+  const normalized = String(value || '').trim();
+  const cached = TOKEN_HASH_CACHE.get(normalized);
+  if (cached) return cached;
+  const derived = crypto.scryptSync(normalized, 'buyo-conv-cache-v1', 32).toString('hex');
+  if (TOKEN_HASH_CACHE.size >= MAX_TOKEN_HASH_CACHE) {
+    const oldest = TOKEN_HASH_CACHE.keys().next().value;
+    if (oldest !== undefined) TOKEN_HASH_CACHE.delete(oldest);
+  }
+  TOKEN_HASH_CACHE.set(normalized, derived);
+  return derived;
 }
 
 function isSafeApiKey(value) {

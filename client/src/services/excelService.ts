@@ -16,6 +16,7 @@ import { sealSecret } from './localSecretVault';
 import { dataService } from './dataService';
 import { noteService } from './noteService';
 import { useNoteStore } from '@/stores/note-store';
+import { htmlToPlainText } from '@/lib/htmlText';
 import { sanitizeUrl } from '@/lib/utils';
 import {
   AppleSheetEnhancementOptions,
@@ -46,11 +47,7 @@ const escapeHtmlText = (raw: string): string =>
 
 export const formatNotePlainContentForExcel = (note: Pick<QuickNoteItem, 'content' | 'images'>): string => {
   const rawHtml = note.content || '';
-  const stripped = rawHtml
-    .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/<\/(?:p|div|li|h[1-6])>/gi, '\n')
-    .replace(/<[^>]+>/g, '')
-    .replace(/&nbsp;/gi, ' ')
+  const stripped = htmlToPlainText(rawHtml, { blockSeparator: '\n' })
     .replace(/\n{3,}/g, '\n\n')
     .trim();
   if (stripped) return stripped;

@@ -66,7 +66,8 @@ function createRandomRecoveryKey(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(16));
   let chars = '';
   for (let i = 0; i < bytes.length; i++) {
-    chars += RECOVERY_ALPHABET[bytes[i] % RECOVERY_ALPHABET.length];
+    // RECOVERY_ALPHABET has exact length 32 (2^5), so masking with 0x1f is 100% uniform without modulo bias
+    chars += RECOVERY_ALPHABET[bytes[i] & 0x1f];
   }
   return `BUYO-${chars.slice(0, 4)}-${chars.slice(4, 8)}-${chars.slice(8, 12)}-${chars.slice(12, 16)}`;
 }

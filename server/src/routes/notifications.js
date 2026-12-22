@@ -129,8 +129,16 @@ function expandIPv6(ip) {
   return nums;
 }
 
+function stripTrailingDots(value) {
+  let s = String(value || '').trim().toLowerCase();
+  while (s.endsWith('.')) {
+    s = s.slice(0, -1);
+  }
+  return s;
+}
+
 function isAlternativeIpNotation(host) {
-  const clean = String(host || '').trim().toLowerCase().replace(/\.+$/, '');
+  const clean = stripTrailingDots(host);
   if (!clean) return false;
   // Pure decimal or hex integer IP (e.g., 2130706433, 0x7f000001, 017700000001)
   if (/^(0x[0-9a-f]+|\d+)$/.test(clean)) return true;
@@ -202,7 +210,7 @@ function isPrivateOrReservedIp(ip) {
 }
 
 async function assertSafeSmtpHost(host) {
-  const normalized = String(host || '').trim().toLowerCase().replace(/\.+$/, '');
+  const normalized = stripTrailingDots(host);
   if (
     !normalized ||
     normalized === 'localhost' ||

@@ -553,21 +553,23 @@ export function sanitizeNoteHTML(dirty: string): string {
     } catch {}
   }
 
-  // 2. Headless/Defense-in-depth sanitizer pass to guarantee 100% defense even without DOM
-  // Strip dangerous block tags including their inner contents
-  clean = clean.replace(/<(script|style|math|foreignobject|noscript|template|iframe|object|applet)\b[^>]*>[\s\S]*?<\/\1>/gi, '');
+  // 2. Headless/Defense-in-depth sanitizer pass (fixed-point convergence loop prevents nested-tag bypasses)
+  const DANGEROUS_BLOCK_RE =
+    /<(script|style|math|foreignobject|noscript|template|iframe|object|applet)\b[^>]*>[\s\S]*?<\/\1\s*>/gi;
+  const DANGEROUS_TAG_RE =
+    /<\/?(?:script|style|iframe|object|embed|form|input|select|textarea|base|meta|link|frame|frameset|applet|template|noscript|marquee|math|mtext|mglyph|malignmark|annotation-xml|foreignobject|animate|animatetransform|animatemotion|set|use|handler|discard|feimage)\b[^>]*>/gi;
+  const DANGEROUS_ATTR_RE =
+    /\s+(?:on[a-z0-9_-]+|srcdoc|xlink:href|formaction|dynsrc|lowsrc)\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]*)/gi;
 
-  // Strip any remaining dangerous opening/closing/self-closing tags (HTML, SVG animation/use, MathML)
-  clean = clean.replace(
-    /<\/?(?:script|style|iframe|object|embed|form|input|select|textarea|base|meta|link|frame|frameset|applet|template|noscript|marquee|math|mtext|mglyph|malignmark|annotation-xml|foreignobject|animate|animatetransform|animatemotion|set|use|handler|discard|feimage)\b[^>]*>/gi,
-    ''
-  );
-
-  // Strip all on* event handler attributes and dangerous attributes (srcdoc, xlink:href, formaction, dynsrc, lowsrc)
-  clean = clean.replace(
-    /\s+(?:on[a-z0-9_-]+|srcdoc|xlink:href|formaction|dynsrc|lowsrc)\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]*)/gi,
-    ''
-  );
+  let prevClean: string;
+  let passes = 0;
+  do {
+    prevClean = clean;
+    clean = clean.replace(DANGEROUS_BLOCK_RE, '');
+    clean = clean.replace(DANGEROUS_TAG_RE, '');
+    clean = clean.replace(DANGEROUS_ATTR_RE, '');
+    passes += 1;
+  } while (clean !== prevClean && passes < 8);
 
   // Inspect and neutralize dangerous URI schemes in href/src/action (handles entity encoding, whitespace, data:image/svg+xml)
   clean = clean.replace(
@@ -910,18 +912,19 @@ async function restoreWorkspaceSnapshot(snapshot: WorkspaceRollbackSnapshot): Pr
   try {
     restoreOptionalStorageKey('fm-ui-preferences', snapshot.uiPreferencesRaw);
     restoreOptionalStorageKey('fm_sidebar_collapsed', snapshot.sidebarCollapsedRaw);
-    restoreOptionalStorageKey('fm_preferred_email', snapshot.preferredEmailRaw);
     restoreOptionalStorageKey('fm_preferred_email_provider', snapshot.preferredEmailProviderRaw);
     restoreOptionalStorageKey('gemini_preferred_model', snapshot.preferredAiModelRaw);
     restoreOptionalStorageKey('fm_analytics_opt_out', snapshot.analyticsOptOutRaw);
     restoreOptionalStorageKey(COMPANY_PROFILE_STORAGE_KEY, snapshot.companyProfileRaw);
     restoreOptionalStorageKey(PO_REMINDER_SETTINGS_STORAGE_KEY, snapshot.poReminderSettingsRaw);
+    if (snapshot.preferredEmailRaw === null) removeCachedLocalSecret('fm_preferred_email');
+    else await setCachedLocalSecret('fm_preferred_email', snapshot.preferredEmailRaw);
     if (snapshot.geminiApiKeysPoolRaw === null) removeCachedLocalSecret('fm_gemini_api_keys_pool');
-    else restoreOptionalStorageKey('fm_gemini_api_keys_pool', snapshot.geminiApiKeysPoolRaw);
+    else await setCachedLocalSecret('fm_gemini_api_keys_pool', snapshot.geminiApiKeysPoolRaw);
     if (snapshot.geminiApiKeyRaw === null) removeCachedLocalSecret('fm_gemini_api_key');
-    else restoreOptionalStorageKey('fm_gemini_api_key', snapshot.geminiApiKeyRaw);
+    else await setCachedLocalSecret('fm_gemini_api_key', snapshot.geminiApiKeyRaw);
     if (snapshot.smtpVaultRaw === null) removeCachedLocalSecret('fm_user_smtp_vault');
-    else restoreOptionalStorageKey('fm_user_smtp_vault', snapshot.smtpVaultRaw);
+    else await setCachedLocalSecret('fm_user_smtp_vault', snapshot.smtpVaultRaw);
   } catch {}
 
   try {

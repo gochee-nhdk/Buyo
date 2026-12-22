@@ -2,6 +2,7 @@
  * Pure Web cross-platform file & external URL utilities for Buyo.
  * Zero desktop/Tauri/Rust IPC baggage; works uniformly across mobile, tablet, and desktop browsers.
  */
+import { toSafeDownloadUrl } from '@/lib/htmlText';
 
 export function isAllowedExternalUrl(rawUrl?: string | null): boolean {
   const trimmed = String(rawUrl || '').trim();
@@ -147,8 +148,18 @@ export async function saveOrDownloadFile(
     shouldRevoke = true;
   }
 
+  const safeHref = toSafeDownloadUrl(href);
+  if (!safeHref) {
+    if (shouldRevoke) {
+      try {
+        URL.revokeObjectURL(href);
+      } catch {}
+    }
+    throw new Error('Đường dẫn tệp tải xuống không hợp lệ hoặc không an toàn.');
+  }
+
   const anchor = document.createElement('a');
-  anchor.href = href;
+  anchor.href = safeHref;
   anchor.download = safeName;
   anchor.style.display = 'none';
   document.body.appendChild(anchor);

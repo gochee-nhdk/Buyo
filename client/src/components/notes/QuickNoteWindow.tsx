@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback, startTransition, useDeferredValue } from 'react';
 import { createPortal } from 'react-dom';
+import { toSafeMediaUrl } from '@/lib/htmlText';
 import { cn, sanitizeUrl } from '@/lib/utils';
 import { motionTokens, useAppleTabSpring } from '@/lib/motion';
 import {
@@ -8443,7 +8444,7 @@ export const QuickNoteWindow: React.FC = () => {
                   >
                     <img
                       ref={lightboxImgRef}
-                      src={activeImg.url}
+                      src={toSafeMediaUrl(activeImg.url)}
                       alt={activeImg.name || 'Ảnh chi tiết'}
                       draggable={false}
                       onError={(e) => {
@@ -8453,8 +8454,9 @@ export const QuickNoteWindow: React.FC = () => {
                         const fallback = noteImages.find(
                           (item) => (item.id === activeImg.id || item.name === activeImg.name) && item.url?.startsWith('data:image/')
                         );
-                        if (fallback?.url) {
-                          imgEl.src = fallback.url;
+                        const safeFallbackUrl = toSafeMediaUrl(fallback?.url);
+                        if (safeFallbackUrl) {
+                          imgEl.src = safeFallbackUrl;
                         }
                       }}
                       className="block w-auto h-auto max-h-[calc(100dvh-212px)] max-w-[90vw] object-contain select-none pointer-events-none"

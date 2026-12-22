@@ -374,9 +374,13 @@ class AutoBackupManager {
       }
 
       try {
+        const totalItems = Object.values(counts).reduce(
+          (sum, n) => sum + (Number.isFinite(n) ? n : 0),
+          0
+        );
         localStorage.setItem(
           'fm_local_auto_snapshot_meta',
-          JSON.stringify({ updatedAt: now.toISOString(), counts })
+          JSON.stringify({ updatedAt: now.toISOString(), totalItems })
         );
       } catch {}
       this.lastBackupTime = now;

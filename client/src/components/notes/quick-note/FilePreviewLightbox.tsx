@@ -11,6 +11,7 @@ import {
 import { CloseButton } from '@/components/ui/close-button';
 import { AppleLiquidDialog } from '@/components/ui/AppleLiquidDialog';
 import { attachmentService } from '@/services/attachmentService';
+import { toSafeMediaUrl } from '@/lib/htmlText';
 import { saveOrDownloadFile } from '@/lib/platform';
 import type { NoteImageAttachment } from '@/types/workspace';
 import { getAppleDocSvg } from './noteHelpers';
@@ -455,7 +456,7 @@ export const FilePreviewLightbox: React.FC<FilePreviewLightboxProps> = React.mem
               ) : extLower === 'pdf' ? (
                 <iframe
                   key={previewBlobUrl || currentFilePreview.url}
-                  src={previewBlobUrl || currentFilePreview.url}
+                  src={toSafeMediaUrl(previewBlobUrl || currentFilePreview.url, { allowPdf: true })}
                   className="w-full h-full border-0 bg-white"
                   title={currentFilePreview.name}
                 />
@@ -641,7 +642,7 @@ export const FilePreviewLightbox: React.FC<FilePreviewLightboxProps> = React.mem
                 </div>
               ) : ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'svg'].includes(extLower) ? (
                 <img
-                  src={previewBlobUrl || currentFilePreview.url}
+                  src={toSafeMediaUrl(previewBlobUrl || currentFilePreview.url)}
                   alt={currentFilePreview.name}
                   className="max-w-full max-h-full object-contain rounded-xl shadow-md"
                 />

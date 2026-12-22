@@ -472,7 +472,13 @@ export async function flushPendingVaultWrites(): Promise<void> {
 
 export async function sealSecret(plaintext: string): Promise<string> {
   if (!plaintext) return '';
-  if (plaintext.startsWith(VAULT_V2_PREFIX)) return plaintext;
+  if (plaintext.startsWith(VAULT_V2_PREFIX)) {
+    const parts = plaintext.slice(VAULT_V2_PREFIX.length).split(':');
+    if (parts.length === 2 && parts[0].length >= 16 && parts[1].length >= 16) {
+      // Re-encode validated AES-GCM IV + ciphertext bytes to prevent unencrypted passthrough
+      return `${VAULT_V2_PREFIX}${toBase64(fromBase64(parts[0]))}:${toBase64(fromBase64(parts[1]))}`;
+    }
+  }
 
   if (!activeVaultKey) {
     if (vaultLockedByPolicy || isSecurityLockEnabledInStorage() || (await hasWrappedMasterKey())) {
@@ -558,7 +564,7 @@ export function setCachedLocalSecret(storageKey: string, plaintext: string): Pro
       if (vaultEpoch !== writeEpoch || keyWriteVersions.get(storageKey) !== writeVersion) {
         return;
       }
-      if (typeof localStorage !== 'undefined') {
+      if (typeof localStorage !== 'undefined' && sealed.startsWith(VAULT_V2_PREFIX)) {
         localStorage.setItem(storageKey, sealed);
       }
     } catch (err) {

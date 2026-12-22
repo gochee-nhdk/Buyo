@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
+import { htmlToPlainText } from '@/lib/htmlText';
 import {
   SFMagnifyingglass,
   SFArrowUpRightSquare,
@@ -86,17 +87,7 @@ const normalizeSearchText = (value: string): string =>
 
 const stripHtmlToPlain = (html?: string): string => {
   if (!html) return '';
-  return html
-    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
-    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/&nbsp;/gi, ' ')
-    .replace(/&amp;/gi, '&')
-    .replace(/&lt;/gi, '<')
-    .replace(/&gt;/gi, '>')
-    .replace(/&quot;/gi, '"')
-    .replace(/\s+/g, ' ')
-    .trim();
+  return htmlToPlainText(html, { blockSeparator: ' ' }).replace(/\s+/g, ' ').trim();
 };
 
 const scoreMatch = (item: PaletteItem, normalizedTokens: string[]): number => {
