@@ -989,102 +989,100 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
         </div>
       )}
 
-      {/* Compact Clickable Apple HIG Metric Strip (1:1 glass-material parity with TodayFocusStrip) */}
-      <div className="glass-material rounded-[20px] p-1.5 shadow-xs transition-[background-color,border-color] duration-hover ease-spring">
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-1.5">
-          <button
-            type="button"
-            onClick={() => setActiveTab((prev) => (prev === 'due_today' ? 'all' : 'due_today'))}
-            className={cn(
-              'flex items-center justify-between gap-2 px-3.5 py-2 rounded-[13px] text-left transition-[background-color,transform] duration-micro ease-spring active:scale-[0.98] cursor-pointer',
-              activeTab === 'due_today'
-                ? 'bg-amber-500/[0.12] dark:bg-amber-500/[0.18]'
-                : 'bg-transparent hover:bg-black/[0.035] dark:hover:bg-white/[0.05]'
-            )}
-          >
-            <div className="flex items-center gap-2.5 min-w-0">
-              <span className="w-7 h-7 rounded-[10px] bg-amber-500/14 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
-                <SFClockFill size={13.5} />
-              </span>
-              <span className="text-[12.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] truncate">
-                Giao hôm nay
-              </span>
-            </div>
-            <span className="text-[20px] font-bold tracking-tight tabular-nums text-amber-600 dark:text-amber-400 shrink-0">
-              {metrics.dueToday}
+      {/* Compact Clickable Apple HIG Metric Bento Cards (4 separated solid-surface cards for instant scannability) */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+        <button
+          type="button"
+          onClick={() => setActiveTab((prev) => (prev === 'due_today' ? 'all' : 'due_today'))}
+          className={cn(
+            'flex items-center justify-between gap-3 px-4 py-2.5 rounded-[16px] border text-left shadow-2xs transition-[background-color,border-color,transform] duration-micro ease-spring active:scale-[0.98] cursor-pointer',
+            activeTab === 'due_today'
+              ? 'bg-amber-500/[0.11] dark:bg-amber-500/[0.18] border-amber-500/35 dark:border-amber-400/40'
+              : 'bg-white dark:bg-[#1c1c20] border-black/[0.08] dark:border-white/[0.10] hover:bg-[#f5f7fa] dark:hover:bg-[#262630] hover:border-black/[0.13] dark:hover:border-white/[0.18]'
+          )}
+        >
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span className="w-7.5 h-7.5 rounded-[10px] bg-amber-500/14 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+              <SFClockFill size={13.5} />
             </span>
-          </button>
+            <span className="text-[12.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] truncate">
+              Giao hôm nay
+            </span>
+          </div>
+          <span className="text-[20px] font-bold tracking-tight tabular-nums text-amber-600 dark:text-amber-400 shrink-0">
+            {metrics.dueToday}
+          </span>
+        </button>
 
-          <button
-            type="button"
-            onClick={() => setActiveTab((prev) => (prev === 'overdue' ? 'all' : 'overdue'))}
-            className={cn(
-              'flex items-center justify-between gap-2 px-3.5 py-2 rounded-[13px] text-left transition-[background-color,transform] duration-micro ease-spring active:scale-[0.98] cursor-pointer',
-              activeTab === 'overdue'
-                ? 'bg-rose-500/[0.12] dark:bg-rose-500/[0.18]'
-                : 'bg-transparent hover:bg-black/[0.035] dark:hover:bg-white/[0.05]'
-            )}
-          >
-            <div className="flex items-center gap-2.5 min-w-0">
-              <span className="w-7 h-7 rounded-[10px] bg-rose-500/14 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
-                <SFExclamationmarkTriangleFill size={13.5} />
-              </span>
-              <span className="text-[12.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] truncate">
-                Quá hạn chưa về
-              </span>
-            </div>
-            <span className="text-[20px] font-bold tracking-tight tabular-nums text-rose-600 dark:text-rose-400 shrink-0">
-              {metrics.overdue}
+        <button
+          type="button"
+          onClick={() => setActiveTab((prev) => (prev === 'overdue' ? 'all' : 'overdue'))}
+          className={cn(
+            'flex items-center justify-between gap-3 px-4 py-2.5 rounded-[16px] border text-left shadow-2xs transition-[background-color,border-color,transform] duration-micro ease-spring active:scale-[0.98] cursor-pointer',
+            activeTab === 'overdue'
+              ? 'bg-rose-500/[0.11] dark:bg-rose-500/[0.18] border-rose-500/35 dark:border-rose-400/40'
+              : 'bg-white dark:bg-[#1c1c20] border-black/[0.08] dark:border-white/[0.10] hover:bg-[#f5f7fa] dark:hover:bg-[#262630] hover:border-black/[0.13] dark:hover:border-white/[0.18]'
+          )}
+        >
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span className="w-7.5 h-7.5 rounded-[10px] bg-rose-500/14 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
+              <SFExclamationmarkTriangleFill size={13.5} />
             </span>
-          </button>
+            <span className="text-[12.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] truncate">
+              Quá hạn chưa về
+            </span>
+          </div>
+          <span className="text-[20px] font-bold tracking-tight tabular-nums text-rose-600 dark:text-rose-400 shrink-0">
+            {metrics.overdue}
+          </span>
+        </button>
 
-          <button
-            type="button"
-            onClick={() => setActiveTab((prev) => (prev === 'upcoming' ? 'all' : 'upcoming'))}
-            className={cn(
-              'flex items-center justify-between gap-2 px-3.5 py-2 rounded-[13px] text-left transition-[background-color,transform] duration-micro ease-spring active:scale-[0.98] cursor-pointer',
-              activeTab === 'upcoming'
-                ? 'bg-[#0071e3]/[0.10] dark:bg-[#0a84ff]/[0.18]'
-                : 'bg-transparent hover:bg-black/[0.035] dark:hover:bg-white/[0.05]'
-            )}
-          >
-            <div className="flex items-center gap-2.5 min-w-0">
-              <span className="w-7 h-7 rounded-[10px] bg-[#0071e3]/12 text-[#0071e3] dark:text-[#4da6ff] flex items-center justify-center shrink-0">
-                <SFShippingboxFill size={13.5} />
-              </span>
-              <span className="text-[12.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] truncate">
-                Chờ giao hàng
-              </span>
-            </div>
-            <span className="text-[20px] font-bold tracking-tight tabular-nums text-[#0071e3] dark:text-[#4da6ff] shrink-0">
-              {metrics.upcoming}
+        <button
+          type="button"
+          onClick={() => setActiveTab((prev) => (prev === 'upcoming' ? 'all' : 'upcoming'))}
+          className={cn(
+            'flex items-center justify-between gap-3 px-4 py-2.5 rounded-[16px] border text-left shadow-2xs transition-[background-color,border-color,transform] duration-micro ease-spring active:scale-[0.98] cursor-pointer',
+            activeTab === 'upcoming'
+              ? 'bg-[#0071e3]/[0.10] dark:bg-[#0a84ff]/[0.18] border-[#0071e3]/35 dark:border-[#0a84ff]/45'
+              : 'bg-white dark:bg-[#1c1c20] border-black/[0.08] dark:border-white/[0.10] hover:bg-[#f5f7fa] dark:hover:bg-[#262630] hover:border-black/[0.13] dark:hover:border-white/[0.18]'
+          )}
+        >
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span className="w-7.5 h-7.5 rounded-[10px] bg-[#0071e3]/12 text-[#0071e3] dark:text-[#4da6ff] flex items-center justify-center shrink-0">
+              <SFShippingboxFill size={13.5} />
             </span>
-          </button>
+            <span className="text-[12.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] truncate">
+              Chờ giao hàng
+            </span>
+          </div>
+          <span className="text-[20px] font-bold tracking-tight tabular-nums text-[#0071e3] dark:text-[#4da6ff] shrink-0">
+            {metrics.upcoming}
+          </span>
+        </button>
 
-          <button
-            type="button"
-            onClick={() => setActiveTab((prev) => (prev === 'action_needed' ? 'all' : 'action_needed'))}
-            title="Nhấn để lọc tất cả đơn đang chờ xử lý"
-            className={cn(
-              'flex items-center justify-between gap-2 px-3.5 py-2 rounded-[13px] text-left transition-[background-color,transform] duration-micro ease-spring active:scale-[0.98] cursor-pointer',
-              activeTab === 'action_needed'
-                ? 'bg-emerald-500/[0.12] dark:bg-emerald-500/[0.18]'
-                : 'bg-transparent hover:bg-black/[0.035] dark:hover:bg-white/[0.05]'
-            )}
-          >
-            <div className="flex items-center gap-2.5 min-w-0">
-              <span className="w-7 h-7 rounded-[10px] bg-emerald-500/14 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
-                <SFCheckmarkCircleFill size={13.5} />
-              </span>
-              <span className="text-[12.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] truncate">
-                Giá trị chờ giao
-              </span>
-            </div>
-            <span className="text-[15.5px] xl:text-[16.5px] font-bold tracking-tight tabular-nums text-[#1d1d1f] dark:text-[#f5f5f7] whitespace-nowrap shrink-0">
-              {formatVND(metrics.openValue)}
+        <button
+          type="button"
+          onClick={() => setActiveTab((prev) => (prev === 'action_needed' ? 'all' : 'action_needed'))}
+          title="Nhấn để lọc tất cả đơn đang chờ xử lý"
+          className={cn(
+            'flex items-center justify-between gap-3 px-4 py-2.5 rounded-[16px] border text-left shadow-2xs transition-[background-color,border-color,transform] duration-micro ease-spring active:scale-[0.98] cursor-pointer',
+            activeTab === 'action_needed'
+              ? 'bg-emerald-500/[0.11] dark:bg-emerald-500/[0.18] border-emerald-500/35 dark:border-emerald-400/40'
+              : 'bg-white dark:bg-[#1c1c20] border-black/[0.08] dark:border-white/[0.10] hover:bg-[#f5f7fa] dark:hover:bg-[#262630] hover:border-black/[0.13] dark:hover:border-white/[0.18]'
+          )}
+        >
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span className="w-7.5 h-7.5 rounded-[10px] bg-emerald-500/14 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+              <SFCheckmarkCircleFill size={13.5} />
             </span>
-          </button>
-        </div>
+            <span className="text-[12.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] truncate">
+              Giá trị chờ giao
+            </span>
+          </div>
+          <span className="text-[15.5px] xl:text-[16.5px] font-bold tracking-tight tabular-nums text-[#1d1d1f] dark:text-[#f5f5f7] whitespace-nowrap shrink-0">
+            {formatVND(metrics.openValue)}
+          </span>
+        </button>
       </div>
 
       {/* Full Bulk PO Dropzone shown inline ONLY when workspace is empty */}
