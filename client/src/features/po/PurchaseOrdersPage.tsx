@@ -630,7 +630,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
     e.stopPropagation();
     setQuickBusyId(po.id);
     try {
-      const nextChecked = !Boolean(po.unreceivedCheckedAt);
+      const nextChecked = !po.unreceivedCheckedAt;
       await toggleUnreceivedChecked(po.id, nextChecked);
       toast.success(
         nextChecked

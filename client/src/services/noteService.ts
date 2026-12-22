@@ -528,7 +528,7 @@ export const noteService = {
   async togglePin(id: string): Promise<QuickNoteItem | null> {
     const note = await this.getNoteById(id);
     if (!note) return null;
-    return this.saveNote({ ...note, pinned: !Boolean(note.pinned) });
+    return this.saveNote({ ...note, pinned: !note.pinned });
   },
 
   /**

@@ -623,8 +623,9 @@ class ReminderService {
     // Check immediately on startup
     void this.checkDueReminders().catch(() => {});
 
-    // Check every 20 seconds
+    // Check every 20 seconds only while tab is visible (visibilitychange re-checks immediately on return)
     this.timer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
       void this.checkDueReminders().catch(() => {});
     }, 20000);
 
@@ -699,7 +700,7 @@ class ReminderService {
 
     try {
       await this.withCrossTabLock(async () => {
-        const notes = await noteService.getAllNotes();
+        const notes = hasPendingNote || noteStoreState.loading ? await noteService.getAllNotes() : [];
         const now = Date.now();
 
         for (const note of notes) {

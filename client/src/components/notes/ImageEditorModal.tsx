@@ -271,10 +271,6 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
     setFontSizeDraft(String(selectedFontSize));
   }, [selectedFontSize]);
 
-  const inlineColorPresence = useAnimatedPresence(
-    isInlineColorOpen && Boolean(activeInlineText),
-    motionTokens.duration.exit
-  );
   const shapeMenuPresence = useAnimatedPresence(isShapeMenuOpen, motionTokens.duration.exit);
   const colorPickerPresence = useAnimatedPresence(isColorPickerOpen, motionTokens.duration.exit);
   const fontDropdownPresence = useAnimatedPresence(isFontDropdownOpen, motionTokens.duration.exit);

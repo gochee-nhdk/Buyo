@@ -142,12 +142,14 @@ export const compressImageFile = async (
   }
 
   // 2. Safe Fallback using Image loading and FileReader fallback (strictly NO blob: URLs returned)
-  return new Promise(async (resolve, reject) => {
-    let base64Fallback = '';
-    try {
-      base64Fallback = await fileToDataUrl(file);
-    } catch (_) {}
+  let base64Fallback = '';
+  try {
+    base64Fallback = await fileToDataUrl(file);
+  } catch {
+    base64Fallback = '';
+  }
 
+  return new Promise((resolve, reject) => {
     const objectUrl = URL.createObjectURL(file);
     const img = new Image();
     img.onload = () => {

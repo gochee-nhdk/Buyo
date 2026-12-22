@@ -50,7 +50,6 @@ import { useSecurityStore } from '@/stores/security-store';
 import { LocalLockScreen } from '@/components/security/LocalLockScreen';
 import { ErrorBoundary } from '@/components/ui/ErrorBoundary';
 import { cn } from '@/lib/utils';
-import { dataService } from '@/services/dataService';
 import { persistentStorage, type StorageHealthLevel } from '@/services/storage/persistentStorage';
 import { autoBackupManager, trimAutoSnapshots } from '@/services/autoBackupManager';
 
@@ -154,7 +153,6 @@ export const AppShell: React.FC = () => {
   }, []);
 
   const theme = useUiStore((state) => state.theme);
-  const lowPowerMode = useUiStore((state) => state.lowPowerMode);
 
   const toggleNote = useNoteStore((state) => state.toggleNote);
   // Count only text notes (excluding To-do checklists) to stay 100% consistent with QuickNoteFloatingButton badge

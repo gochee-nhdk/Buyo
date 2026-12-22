@@ -29,6 +29,11 @@ const stampServiceWorkerBuildId = {
     if (rawSw) {
       fs.writeFileSync(swPath, rawSw.replace(/__BUILD_ID__/g, buildId), 'utf8');
     }
+    fs.writeFileSync(
+      path.join(distDir, 'version.json'),
+      JSON.stringify({ buildId }),
+      'utf8'
+    );
   },
 };
 

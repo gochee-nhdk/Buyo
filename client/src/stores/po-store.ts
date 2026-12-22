@@ -148,7 +148,7 @@ export const usePOStore = create<POStoreState>((set, get) => ({
 
   toggleUnreceivedChecked: async (id, checked) => {
     const current = get().orders.find((o) => o.id === id);
-    const nextChecked = checked !== undefined ? checked : !Boolean(current?.unreceivedCheckedAt);
+    const nextChecked = checked !== undefined ? checked : !current?.unreceivedCheckedAt;
     const updated = await poService.markUnreceivedChecked(id, nextChecked);
     set((state) => ({
       orders: state.orders.map((o) => (o.id === id ? updated : o)),

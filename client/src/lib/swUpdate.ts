@@ -1,6 +1,7 @@
 export const BUILD_ID_PLACEHOLDER = '__BUILD_ID__';
-export const SW_UPDATE_POLL_INTERVAL_MS = 20_000;
-export const SW_UPDATE_MIN_THROTTLE_MS = 8_000;
+export const SW_UPDATE_POLL_INTERVAL_MS = 12_000;
+export const SW_UPDATE_MIN_THROTTLE_MS = 4_000;
+export const SW_UPDATE_BROADCAST_CHANNEL = 'buyo-sw-update';
 
 export type WaitingWorkerAction = 'activate-silently' | 'prompt-update';
 export type ControllerChangeAction = 'reload' | 'prompt-reload' | 'ignore';
@@ -16,6 +17,38 @@ export function readAppBuildId(doc: Document | null = typeof document !== 'undef
   if (!doc) return null;
   const meta = doc.querySelector('meta[name="fm-build-id"]');
   return normalizeBuildId(meta?.getAttribute('content'));
+}
+
+export function isNewerBuildAvailable(
+  appBuildId: string | null,
+  remoteBuildId: string | null
+): boolean {
+  const current = normalizeBuildId(appBuildId);
+  const remote = normalizeBuildId(remoteBuildId);
+  return Boolean(current && remote && current !== remote);
+}
+
+export async function fetchLatestBuildId(
+  fetchImpl: typeof fetch | undefined = typeof fetch !== 'undefined' ? fetch : undefined,
+  timeoutMs = 3500
+): Promise<string | null> {
+  if (!fetchImpl) return null;
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = controller ? window.setTimeout(() => controller.abort(), timeoutMs) : null;
+  try {
+    const res = await fetchImpl(`/version.json?t=${Date.now()}`, {
+      cache: 'no-store',
+      credentials: 'same-origin',
+      signal: controller?.signal,
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as { buildId?: string } | null;
+    return normalizeBuildId(data?.buildId);
+  } catch {
+    return null;
+  } finally {
+    if (timer !== null) window.clearTimeout(timer);
+  }
 }
 
 export function decideWaitingWorkerAction(

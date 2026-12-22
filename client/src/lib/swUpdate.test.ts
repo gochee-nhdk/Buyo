@@ -6,6 +6,7 @@ import {
   createThrottledUpdateChecker,
   decideControllerChangeAction,
   decideWaitingWorkerAction,
+  isNewerBuildAvailable,
   normalizeBuildId,
 } from './swUpdate';
 
@@ -84,8 +85,16 @@ async function run() {
   assert.match(indexHtml, /<meta\s+name="fm-build-id"\s+content="__BUILD_ID__"\s*\/?>/);
   assert.match(swJs, /GET_BUILD_ID/);
   assert.match(swJs, /SKIP_WAITING/);
+  assert.match(swJs, /\/version\.json/);
   assert.match(viteConfig, /rawIndex\.replace\(\/__BUILD_ID__\/g,\s*buildId\)/);
   assert.match(viteConfig, /rawSw\.replace\(\/__BUILD_ID__\/g,\s*buildId\)/);
+  assert.match(viteConfig, /version\.json/);
+
+  // 8. Fast remote build comparison via /version.json
+  assert.equal(isNewerBuildAvailable('build-v1', 'build-v2'), true);
+  assert.equal(isNewerBuildAvailable('build-v2', 'build-v2'), false);
+  assert.equal(isNewerBuildAvailable('build-v1', null), false);
+  assert.equal(isNewerBuildAvailable('build-v1', BUILD_ID_PLACEHOLDER), false);
 
   console.log('✅ swUpdate.test.ts: all Service Worker update lifecycle assertions passed');
 }

@@ -14,7 +14,7 @@ export function applyTextCase(text: string, mode?: TextCaseMode): string {
   if (!mode || mode === 'none') return text;
   if (mode === 'uppercase') return text.toLocaleUpperCase('vi-VN');
   if (mode === 'capitalize') {
-    return text.replace(/(^|[\s(\["'“‘-])(\p{L})/gu, (_, sep: string, ch: string) => {
+    return text.replace(/(^|[\s(["'“‘-])(\p{L})/gu, (_, sep: string, ch: string) => {
       return sep + ch.toLocaleUpperCase('vi-VN');
     });
   }

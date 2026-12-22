@@ -14,10 +14,13 @@ import { installDesktopExternalLinkBridge, isTauriDesktop } from '@/lib/platform
 import { startApiKeyHealthMonitor } from '@/services/apiKeyHealth';
 import { zIndexTokens } from '@/lib/designTokens';
 import {
+  SW_UPDATE_BROADCAST_CHANNEL,
   SW_UPDATE_POLL_INTERVAL_MS,
   createThrottledUpdateChecker,
   decideControllerChangeAction,
   decideWaitingWorkerAction,
+  fetchLatestBuildId,
+  isNewerBuildAvailable,
   queryWorkerBuildId,
   readAppBuildId,
 } from '@/lib/swUpdate';
@@ -228,6 +231,9 @@ function ServiceWorkerUpdater() {
     let pollTimer: number | null = null;
     let activeReg: ServiceWorkerRegistration | null = null;
     let activeInstallingWorker: ServiceWorker | null = null;
+    const updateChannel = typeof BroadcastChannel !== 'undefined'
+      ? new BroadcastChannel(SW_UPDATE_BROADCAST_CHANNEL)
+      : null;
 
     const triggerReload = () => {
       if (refreshing) return;
@@ -321,12 +327,49 @@ function ServiceWorkerUpdater() {
     const checkForUpdates = createThrottledUpdateChecker(async () => {
       if (isDisposed || !activeReg) return;
       if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
-      await activeReg.update();
+      const [remoteBuildId] = await Promise.all([
+        fetchLatestBuildId(),
+        activeReg.update().catch(() => undefined),
+      ]);
+      if (isDisposed) return;
+      if (activeReg.waiting && navigator.serviceWorker.controller) {
+        void handleWaitingWorker(activeReg.waiting);
+        return;
+      }
+      if (isNewerBuildAvailable(appBuildId, remoteBuildId)) {
+        try {
+          updateChannel?.postMessage({ type: 'UPDATE_AVAILABLE', buildId: remoteBuildId });
+        } catch {}
+        showUpdateToast(() => {
+          userConfirmedReload = true;
+          if (activeReg?.waiting) {
+            activeReg.waiting.postMessage({ type: 'SKIP_WAITING' });
+            reloadFallbackTimer = window.setTimeout(triggerReload, 900);
+          } else {
+            triggerReload();
+          }
+        });
+      }
     });
+
+    if (updateChannel) {
+      updateChannel.onmessage = (event: MessageEvent<{ type?: string; buildId?: string }>) => {
+        if (isDisposed || event.data?.type !== 'UPDATE_AVAILABLE') return;
+        if (isNewerBuildAvailable(appBuildId, event.data.buildId ?? null)) {
+          void checkForUpdates(true);
+        }
+      };
+    }
 
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'visible') {
         void checkForUpdates();
+      }
+    };
+
+    const handlePageShow = (event: PageTransitionEvent) => {
+      if (event.persisted || document.visibilityState === 'visible') {
+        void checkForUpdates(true);
       }
     };
 
@@ -353,6 +396,7 @@ function ServiceWorkerUpdater() {
           void checkForUpdates(true);
         }
         document.addEventListener('visibilitychange', handleVisibilityChange);
+        window.addEventListener('pageshow', handlePageShow);
         window.addEventListener('focus', handleFocus);
         window.addEventListener('online', handleOnline);
         pollTimer = window.setInterval(() => {
@@ -382,9 +426,14 @@ function ServiceWorkerUpdater() {
         activeInstallingWorker.removeEventListener('statechange', handleStateChange);
       }
       document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('pageshow', handlePageShow);
       window.removeEventListener('focus', handleFocus);
       window.removeEventListener('online', handleOnline);
       navigator.serviceWorker.removeEventListener('controllerchange', handleControllerChange);
+      if (updateChannel) {
+        updateChannel.onmessage = null;
+        updateChannel.close();
+      }
     };
   }, []);
 

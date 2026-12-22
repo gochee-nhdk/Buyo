@@ -99,7 +99,7 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith('/api/')) return;
-  if (url.pathname === '/sw.js') return;
+  if (url.pathname === '/sw.js' || url.pathname === '/version.json') return;
 
   // Navigation requests: network-first with offline fallback to cached shell
   if (req.mode === 'navigate') {

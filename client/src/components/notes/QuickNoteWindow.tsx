@@ -77,8 +77,6 @@ import {
   SFPhone,
   SFBuilding2,
   SFArrowUpRight,
-  SFTextAlignleft,
-  SFListBulletRectangle,
 } from 'sf-symbols-lib';
 import { WritingToolDraftPanel } from './quick-note/WritingToolDraftPanel';
 import { FilePreviewLightbox } from './quick-note/FilePreviewLightbox';
