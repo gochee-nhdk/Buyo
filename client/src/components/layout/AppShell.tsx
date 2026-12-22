@@ -602,10 +602,10 @@ export const AppShell: React.FC = () => {
 
       {/* ─────────────────── Main Content Canvas ─────────────────── */}
       <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden relative z-10 bg-[#f8f9fc] dark:bg-[#121216]">
-        {/* Topbar: Hardware-Accelerated Translucent Liquid Glass Bar with Safe-Area Awareness */}
+        {/* Topbar: Hardware-Accelerated Solid-Surface Bar with Safe-Area & WCO Awareness */}
         <header
           className={cn(
-            "min-h-[calc(3.75rem+env(safe-area-inset-top,0px))] pt-[env(safe-area-inset-top,0px)] pl-[max(0.75rem,env(safe-area-inset-left,0px))] pr-[max(0.75rem,env(safe-area-inset-right,0px))] sm:pl-[max(1.5rem,env(safe-area-inset-left,0px))] sm:pr-[max(1.5rem,env(safe-area-inset-right,0px))] shrink-0 border-b flex items-center justify-between z-20 transition-[background-color,border-color] duration-hover ease-out",
+            "wco-header-bar min-h-[calc(3.75rem+env(safe-area-inset-top,0px))] pt-[env(safe-area-inset-top,0px)] pl-[max(0.75rem,env(safe-area-inset-left,0px))] pr-[max(0.75rem,env(safe-area-inset-right,0px))] sm:pl-[max(1.5rem,env(safe-area-inset-left,0px))] sm:pr-[max(1.5rem,env(safe-area-inset-right,0px))] shrink-0 border-b flex items-center justify-between z-20 transition-[background-color,border-color] duration-hover ease-out",
             isScrolled
               ? "bg-white dark:bg-[#1c1c1e] border-black/[0.08] dark:border-white/10 shadow-[0_4px_16px_-2px_rgba(0,0,0,0.06),inset_0_-0.5px_0_rgba(255,255,255,0.1)] dark:shadow-[0_4px_16px_-2px_rgba(0,0,0,0.35),inset_0_-0.5px_0_rgba(255,255,255,0.05)]"
               : "bg-white dark:bg-[#1c1c1e] border-black/[0.04] dark:border-white/[0.06]"

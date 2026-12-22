@@ -41,7 +41,11 @@ import {
   type POSortDir,
   type POSortKey,
 } from './POActiveFilterStrip';
-import { POColumnFilterPopover, type POColumnPopoverKey } from './POColumnFilterPopover';
+import {
+  POColumnFilterPopover,
+  type POColumnFilterCounts,
+  type POColumnPopoverKey,
+} from './POColumnFilterPopover';
 
 type POFilterTab = 'all' | 'due_today' | 'overdue' | 'upcoming' | 'needs_review' | 'received';
 
@@ -67,6 +71,14 @@ const PO_PAGE_SIZE = 40;
 
 const formatVND = (amount: number): string =>
   `${Math.round(amount || 0).toLocaleString('vi-VN')} ₫`;
+
+const normalizeViText = (value: string): string =>
+  value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'd')
+    .toLowerCase();
 
 function useIsDesktop(): boolean {
   const [isDesktop, setIsDesktop] = useState<boolean>(() =>
@@ -256,18 +268,18 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
       const firstItemName = po.items[0]?.itemName || '-';
       const branchLabel = (po.branchCode || po.note || '').trim();
       const vendorNameTrimmed = (po.vendorName || '').trim();
-      const searchBlob = [
-        cleanPoNumber,
-        po.poNumber,
-        vendorNameTrimmed,
-        po.vendorCode,
-        po.note || '',
-        po.branchCode || '',
-        po.branchAddress || '',
-        ...itemParts,
-      ]
-        .join(' ')
-        .toLowerCase();
+      const searchBlob = normalizeViText(
+        [
+          cleanPoNumber,
+          po.poNumber,
+          vendorNameTrimmed,
+          po.vendorCode,
+          po.note || '',
+          po.branchCode || '',
+          po.branchAddress || '',
+          ...itemParts,
+        ].join(' ')
+      );
 
       return {
         po,
@@ -337,10 +349,67 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
   }, [orders]);
 
   const filteredVendorsForPopover = useMemo(() => {
-    const q = vendorSearch.trim().toLowerCase();
+    const q = normalizeViText(vendorSearch.trim());
     if (!q) return uniqueVendors;
-    return uniqueVendors.filter((v) => v.name.toLowerCase().includes(q));
+    return uniqueVendors.filter((v) => normalizeViText(v.name).includes(q));
   }, [uniqueVendors, vendorSearch]);
+
+  const filterCounts = useMemo<POColumnFilterCounts>(() => {
+    const next7ISO = addDaysToISO(todayISO, 7);
+    const monthPrefix = todayISO.slice(0, 7);
+    const counts: POColumnFilterCounts = {
+      total: preparedRows.length,
+      needsReview: 0,
+      date: {
+        all: preparedRows.length,
+        today: 0,
+        next_7_days: 0,
+        this_month: 0,
+        overdue: 0,
+      },
+      amount: {
+        all: preparedRows.length,
+        under_5m: 0,
+        '5m_20m': 0,
+        '20m_50m': 0,
+        over_50m: 0,
+      },
+      status: {
+        overdue: 0,
+        due_today: 0,
+        scheduled: 0,
+        partially_received: 0,
+        received: 0,
+        cancelled: 0,
+      },
+    };
+
+    for (let i = 0; i < preparedRows.length; i++) {
+      const { po, status: st } = preparedRows[i];
+      if (po.needsReview || po.confidence < 0.85) counts.needsReview++;
+
+      if (po.deliveryDate === todayISO) counts.date.today++;
+      if (po.deliveryDate && po.deliveryDate >= todayISO && po.deliveryDate <= next7ISO) {
+        counts.date.next_7_days++;
+      }
+      if (po.deliveryDate && po.deliveryDate.startsWith(monthPrefix)) {
+        counts.date.this_month++;
+      }
+      if (st === 'overdue') counts.date.overdue++;
+
+      const total = po.grandTotal || 0;
+      if (total < 5_000_000) counts.amount.under_5m++;
+      else if (total <= 20_000_000) counts.amount['5m_20m']++;
+      else if (total <= 50_000_000) counts.amount['20m_50m']++;
+      else counts.amount.over_50m++;
+
+      if (counts.status[st] !== undefined) {
+        counts.status[st]++;
+      }
+    }
+
+    return counts;
+  }, [preparedRows, todayISO]);
 
   const activeColumnFilterCount = useMemo(() => {
     let count = 0;
@@ -395,8 +464,8 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
   }, []);
 
   const filteredRows = useMemo(() => {
-    const q = deferredSearchQuery.trim().toLowerCase();
-    const qStripped = stripPOPrefix(deferredSearchQuery).toLowerCase();
+    const q = normalizeViText(deferredSearchQuery.trim());
+    const qStripped = normalizeViText(stripPOPrefix(deferredSearchQuery));
     const next7ISO = addDaysToISO(todayISO, 7);
     const monthPrefix = todayISO.slice(0, 7);
 
@@ -1260,10 +1329,11 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
         sortKey={sortKey}
         sortDir={sortDir}
         onSetSort={handleSetSort}
-        uniqueBranches={uniqueBranches.map((b) => b.name)}
+        counts={filterCounts}
+        uniqueBranches={uniqueBranches}
         branchFilter={branchFilter}
         setBranchFilter={setBranchFilter}
-        filteredVendors={filteredVendorsForPopover.map((v) => v.name)}
+        filteredVendors={filteredVendorsForPopover}
         vendorFilter={vendorFilter}
         setVendorFilter={setVendorFilter}
         vendorSearch={vendorSearch}

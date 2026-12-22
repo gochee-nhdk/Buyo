@@ -39,6 +39,22 @@ function ThemeSync() {
       const isCurrentlyDark = root.classList.contains('dark');
       const willBeDark = resolved === 'dark';
 
+      const syncThemeColorMeta = (dark: boolean) => {
+        const color = dark ? '#1c1c1e' : '#ffffff';
+        const metas = document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]');
+        if (metas.length > 0) {
+          metas.forEach((m) => {
+            m.removeAttribute('media');
+            m.setAttribute('content', color);
+          });
+        } else {
+          const meta = document.createElement('meta');
+          meta.name = 'theme-color';
+          meta.content = color;
+          document.head.appendChild(meta);
+        }
+      };
+
       // On initial mount, apply without triggering a transition jump
       if (!hasMountedRef.current) {
         hasMountedRef.current = true;
@@ -47,6 +63,7 @@ function ThemeSync() {
         } else {
           root.classList.remove('dark');
         }
+        syncThemeColorMeta(willBeDark);
         return;
       }
 
@@ -64,6 +81,7 @@ function ThemeSync() {
           root.classList.remove('dark');
         }
       }
+      syncThemeColorMeta(willBeDark);
     };
 
     applyTheme();

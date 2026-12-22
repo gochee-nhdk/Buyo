@@ -19,6 +19,19 @@ import type { POAmountTier, PODatePreset, POSortDir, POSortKey } from './POActiv
 
 export type POColumnPopoverKey = 'branch' | 'vendor' | 'deliveryDate' | 'grandTotal' | 'status';
 
+export interface POFilterFacetOption {
+  name: string;
+  count: number;
+}
+
+export interface POColumnFilterCounts {
+  total: number;
+  needsReview: number;
+  date: Record<Exclude<PODatePreset, 'custom'>, number>;
+  amount: Record<POAmountTier, number>;
+  status: Record<POComputedStatus, number>;
+}
+
 export interface POColumnFilterPopoverProps {
   openPopover: POColumnPopoverKey | null;
   anchorEl: HTMLElement | null;
@@ -26,10 +39,11 @@ export interface POColumnFilterPopoverProps {
   sortKey: POSortKey | null;
   sortDir: POSortDir;
   onSetSort: (key: POSortKey | null, dir: POSortDir) => void;
-  uniqueBranches: string[];
+  counts: POColumnFilterCounts;
+  uniqueBranches: POFilterFacetOption[];
   branchFilter: string;
   setBranchFilter: (v: string) => void;
-  filteredVendors: string[];
+  filteredVendors: POFilterFacetOption[];
   vendorFilter: string;
   setVendorFilter: (v: string) => void;
   vendorSearch: string;
@@ -52,7 +66,7 @@ export interface POColumnFilterPopoverProps {
 
 const WEEKDAYS_VI = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
 
-const DATE_OPTIONS: Array<{ id: PODatePreset; label: string }> = [
+const DATE_OPTIONS: Array<{ id: Exclude<PODatePreset, 'custom'>; label: string }> = [
   { id: 'all', label: 'Tất cả ngày giao' },
   { id: 'today', label: 'Giao hôm nay' },
   { id: 'next_7_days', label: 'Trong 7 ngày tới' },
@@ -77,12 +91,12 @@ const STATUS_OPTIONS: Array<{ id: POComputedStatus; label: string; dot: string }
   { id: 'cancelled', label: 'Đã huỷ', dot: 'bg-slate-400' },
 ];
 
-const TITLES: Record<POColumnPopoverKey, string> = {
-  branch: 'Số PO & Kho nhận',
-  vendor: 'Nhà Cung Cấp',
-  deliveryDate: 'Ngày Giao',
-  grandTotal: 'Tổng Tiền Hàng',
-  status: 'Trạng Thái',
+const ARIA_LABELS: Record<POColumnPopoverKey, string> = {
+  branch: 'Bộ lọc Số PO và Kho nhận',
+  vendor: 'Bộ lọc Nhà Cung Cấp',
+  deliveryDate: 'Bộ lọc Ngày Giao',
+  grandTotal: 'Bộ lọc Tổng Tiền Hàng',
+  status: 'Bộ lọc Trạng Thái',
 };
 
 const POPOVER_SORT_CONFIG: Record<
@@ -117,6 +131,7 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
   sortKey,
   sortDir,
   onSetSort,
+  counts,
   uniqueBranches,
   branchFilter,
   setBranchFilter,
@@ -145,8 +160,8 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
   const [renderedKey, setRenderedKey] = useState<POColumnPopoverKey | null>(openPopover);
   const [coords, setCoords] = useState<{ top: number; left: number; originX: string; originY: string } | null>(null);
   const lastAnchorRef = useRef<HTMLElement | null>(null);
+  const vendorSearchInputRef = useRef<HTMLInputElement>(null);
 
-  // Apple HIG Inline Calendar Date Range Picker state
   const todayISO = getVietnamTodayISO();
   const initialDate = parseISO(dateFrom) ?? parseISO(dateTo) ?? parseISO(todayISO) ?? { year: 2026, month: 11, day: 22 };
   const [showCustomCalendar, setShowCustomCalendar] = useState(datePreset === 'custom');
@@ -164,6 +179,11 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
           setViewMonth(parsed.month);
         }
       }
+      if (openPopover === 'vendor') {
+        requestAnimationFrame(() => {
+          vendorSearchInputRef.current?.focus({ preventScroll: true });
+        });
+      }
     }
   }, [openPopover, datePreset, dateFrom, dateTo, todayISO]);
 
@@ -174,7 +194,7 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
   }, [anchorEl]);
 
   const activeKey = openPopover ?? renderedKey;
-  const popoverWidth = activeKey === 'deliveryDate' ? 304 : activeKey === 'vendor' ? 296 : 272;
+  const popoverWidth = activeKey === 'deliveryDate' ? 296 : activeKey === 'vendor' ? 292 : 264;
 
   useLayoutEffect(() => {
     if (!shouldRender || !activeKey) return;
@@ -185,14 +205,14 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
       const rect = el.getBoundingClientRect();
       const margin = 10;
       const estimatedH =
-        activeKey === 'deliveryDate' ? (showCustomCalendar ? 520 : 340) : 340;
+        activeKey === 'deliveryDate' ? (showCustomCalendar ? 480 : 300) : 300;
 
       const alignRight = activeKey === 'grandTotal' || activeKey === 'status';
       let left = alignRight ? rect.right - popoverWidth : rect.left;
       left = Math.max(margin, Math.min(left, window.innerWidth - popoverWidth - margin));
 
       const spaceBelow = window.innerHeight - rect.bottom - margin;
-      const openAbove = spaceBelow < Math.min(estimatedH, 320) && rect.top > estimatedH * 0.6;
+      const openAbove = spaceBelow < Math.min(estimatedH, 300) && rect.top > estimatedH * 0.6;
       const top = openAbove
         ? Math.max(margin, rect.top - estimatedH - 6)
         : Math.max(margin, rect.bottom + 6);
@@ -291,20 +311,66 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
     sortKey === sortCfg.sortKey ? sortDir : 'default';
   const activeSortIndex = currentSortMode === 'default' ? 0 : currentSortMode === 'asc' ? 1 : 2;
 
-  const optionBtn = (active: boolean) =>
+  const hasColumnActiveState =
+    currentSortMode !== 'default' ||
+    (activeKey === 'branch' && (branchFilter !== 'all' || onlyNeedsReview)) ||
+    (activeKey === 'vendor' && vendorFilter !== 'all') ||
+    (activeKey === 'deliveryDate' && (datePreset !== 'all' || Boolean(dateFrom || dateTo))) ||
+    (activeKey === 'grandTotal' && amountTier !== 'all') ||
+    (activeKey === 'status' && statusFilters.length > 0);
+
+  const handleResetCurrentColumn = () => {
+    if (sortKey === sortCfg.sortKey) {
+      onSetSort(null, 'asc');
+    }
+    if (activeKey === 'branch') {
+      setBranchFilter('all');
+      setOnlyNeedsReview(false);
+    } else if (activeKey === 'vendor') {
+      setVendorFilter('all');
+      setVendorSearch('');
+    } else if (activeKey === 'deliveryDate') {
+      setDatePreset('all');
+      setDateFrom('');
+      setDateTo('');
+      setShowCustomCalendar(false);
+    } else if (activeKey === 'grandTotal') {
+      setAmountTier('all');
+    } else if (activeKey === 'status') {
+      onClearStatus();
+    }
+    onClose();
+  };
+
+  const optionBtn = (active: boolean, disabledLook = false) =>
     cn(
-      'w-full flex items-center justify-between gap-2 px-3 py-2 rounded-[11px] text-[13px] text-left transition-[background-color,color,transform] duration-micro ease-spring active:scale-[0.98] cursor-pointer',
+      'w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-[10px] text-[12.5px] text-left transition-[background-color,color,transform] duration-micro ease-spring active:scale-[0.98] cursor-pointer',
       active
         ? 'bg-[#0071e3]/12 dark:bg-[#0a84ff]/20 text-[#0066cc] dark:text-[#64b5ff] font-semibold'
+        : disabledLook
+        ? 'text-[#86868b] dark:text-[#636366] hover:bg-black/[0.03] dark:hover:bg-white/[0.05] font-normal'
         : 'text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.045] dark:hover:bg-white/[0.07] font-medium'
     );
+
+  const renderCountBadge = (count: number, active: boolean) => (
+    <span
+      className={cn(
+        'text-[11px] font-semibold tabular-nums px-1.5 py-0.5 rounded-full shrink-0',
+        active
+          ? 'bg-[#0071e3]/15 dark:bg-[#0a84ff]/25 text-[#0066cc] dark:text-[#64b5ff]'
+          : 'bg-black/[0.05] dark:bg-white/[0.08] text-[#6e6e73] dark:text-[#98989d]'
+      )}
+    >
+      {count}
+    </span>
+  );
 
   return createPortal(
     <div
       key={activeKey}
       ref={popoverRef}
       role="dialog"
-      aria-label={`Bộ lọc ${TITLES[activeKey]}`}
+      aria-label={ARIA_LABELS[activeKey]}
       style={{
         position: 'fixed',
         top: coords.top,
@@ -314,36 +380,20 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
         transformOrigin: `${coords.originX} ${coords.originY}`,
       }}
       className={cn(
-        'rounded-[20px] bg-white dark:bg-[#1c1c1e] border border-black/[0.09] dark:border-white/[0.14] shadow-[0_20px_52px_rgba(0,0,0,0.16),0_2px_8px_rgba(0,0,0,0.06)] dark:shadow-[0_20px_52px_rgba(0,0,0,0.62)] p-3 select-none',
+        'rounded-[18px] bg-white dark:bg-[#1c1c1e] border border-black/[0.09] dark:border-white/[0.14] shadow-[0_20px_52px_rgba(0,0,0,0.16),0_2px_8px_rgba(0,0,0,0.06)] dark:shadow-[0_20px_52px_rgba(0,0,0,0.62)] p-2.5 select-none',
         isExiting ? 'apple-popover-exit pointer-events-none' : 'apple-popover-enter pointer-events-auto'
       )}
     >
-      {/* Header */}
-      <div className="flex items-center justify-between gap-2 pb-2 mb-2.5 border-b border-black/[0.06] dark:border-white/[0.08]">
-        <span className="text-[13px] font-bold text-[#1d1d1f] dark:text-[#f5f5f7] tracking-[-0.012em]">
-          {TITLES[activeKey]}
-        </span>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Đóng bộ lọc"
-          className="w-6 h-6 rounded-full flex items-center justify-center text-[#6e6e73] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/[0.06] dark:hover:bg-white/[0.1] transition-[background-color,color,transform] duration-micro ease-spring active:scale-90 cursor-pointer"
-        >
-          <SFXmark size={10} />
-        </button>
-      </div>
-
-      {/* Unified Apple HIG Segmented Sort Control with GPU Sliding Pill */}
-      <div className="mb-2.5 pb-2.5 border-b border-black/[0.06] dark:border-white/[0.08]">
+      {/* Compact Apple HIG Segmented Sort Control with GPU Sliding Pill */}
+      <div className="mb-2 pb-2 border-b border-black/[0.06] dark:border-white/[0.08]">
         <div
           role="radiogroup"
-          aria-label={`Sắp xếp ${TITLES[activeKey]}`}
-          className="relative grid grid-cols-3 p-1 rounded-[12px] bg-[#f2f2f7] dark:bg-[#2c2c2e] shadow-[inset_0_1px_2px_rgba(0,0,0,0.04)]"
+          aria-label={`Sắp xếp ${ARIA_LABELS[activeKey]}`}
+          className="relative grid grid-cols-3 p-0.5 rounded-[11px] bg-[#f2f2f7] dark:bg-[#2c2c2e] shadow-[inset_0_1px_2px_rgba(0,0,0,0.04)]"
         >
-          {/* Fluid Apple Spring Sliding Pill */}
           <div
             aria-hidden="true"
-            className="absolute top-1 bottom-1 left-1 w-[calc((100%-8px)/3)] rounded-[9px] bg-white dark:bg-[#3a3a3c] shadow-[0_1px_3px_rgba(0,0,0,0.12),0_0.5px_1px_rgba(0,0,0,0.06)] pointer-events-none transition-transform duration-200 ease-spring will-change-transform"
+            className="absolute top-0.5 bottom-0.5 left-0.5 w-[calc((100%-4px)/3)] rounded-[9px] bg-white dark:bg-[#3a3a3c] shadow-[0_1px_3px_rgba(0,0,0,0.12),0_0.5px_1px_rgba(0,0,0,0.06)] pointer-events-none transition-transform duration-200 ease-spring will-change-transform"
             style={{
               transform: `translate3d(${activeSortIndex * 100}%, 0, 0)`,
             }}
@@ -383,65 +433,90 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
         </div>
       </div>
 
-      {/* Column-Specific Filter Body */}
+      {/* Column-Specific Smart Faceted Filter Body */}
       {activeKey === 'branch' && (
-        <div className="space-y-1 max-h-60 overflow-y-auto scrollbar-thin">
+        <div className="space-y-0.5 max-h-60 overflow-y-auto scrollbar-thin">
           <button
             type="button"
             onClick={() => { setBranchFilter('all'); onClose(); }}
             className={optionBtn(branchFilter === 'all')}
           >
             <span>Tất cả kho nhận</span>
-            {branchFilter === 'all' && <SFCheckmark size={12} />}
+            <span className="inline-flex items-center gap-1.5 shrink-0">
+              {renderCountBadge(counts.total, branchFilter === 'all')}
+              {branchFilter === 'all' && <SFCheckmark size={11} />}
+            </span>
           </button>
           {uniqueBranches.map((br) => (
             <button
-              key={br}
+              key={br.name}
               type="button"
-              onClick={() => { setBranchFilter(br); onClose(); }}
-              className={optionBtn(branchFilter === br)}
+              onClick={() => { setBranchFilter(br.name); onClose(); }}
+              className={optionBtn(branchFilter === br.name)}
             >
-              <span className="truncate">{br}</span>
-              {branchFilter === br && <SFCheckmark size={12} />}
+              <span className="truncate">{br.name}</span>
+              <span className="inline-flex items-center gap-1.5 shrink-0">
+                {renderCountBadge(br.count, branchFilter === br.name)}
+                {branchFilter === br.name && <SFCheckmark size={11} />}
+              </span>
             </button>
           ))}
-          <div className="pt-2 mt-1 border-t border-black/[0.06] dark:border-white/[0.08]">
+          <div className="pt-1.5 mt-1 border-t border-black/[0.06] dark:border-white/[0.08]">
             <button
               type="button"
               onClick={() => setOnlyNeedsReview(!onlyNeedsReview)}
-              className={optionBtn(onlyNeedsReview)}
+              className={optionBtn(onlyNeedsReview, counts.needsReview === 0)}
             >
-              <span>Chỉ hiện đơn cần kiểm tra</span>
-              {onlyNeedsReview && <SFCheckmark size={12} />}
+              <span>Chỉ đơn cần kiểm tra</span>
+              <span className="inline-flex items-center gap-1.5 shrink-0">
+                {renderCountBadge(counts.needsReview, onlyNeedsReview)}
+                {onlyNeedsReview && <SFCheckmark size={11} />}
+              </span>
             </button>
           </div>
         </div>
       )}
 
       {activeKey === 'vendor' && (
-        <div className="space-y-2">
+        <div className="space-y-1.5">
           <div className="relative">
             <SFMagnifyingglass
               size={12}
               className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[#6e6e73] pointer-events-none"
             />
             <input
+              ref={vendorSearchInputRef}
               type="text"
               value={vendorSearch}
               onChange={(e) => setVendorSearch(e.target.value)}
-              placeholder="Tìm nhanh NCC..."
-              className="w-full h-8.5 pl-8 pr-2.5 rounded-[10px] bg-[#f5f5f7] dark:bg-[#2c2c2e] border border-transparent focus:border-[#0071e3] text-[12.5px] text-[#1d1d1f] dark:text-[#f5f5f7] outline-none transition-colors duration-micro"
+              placeholder="Tìm nhanh NCC (không cần dấu)..."
+              className="w-full h-8 pl-8 pr-7 rounded-[10px] bg-[#f5f5f7] dark:bg-[#2c2c2e] border border-transparent focus:border-[#0071e3] text-[12.5px] text-[#1d1d1f] dark:text-[#f5f5f7] outline-none transition-colors duration-micro"
             />
+            {vendorSearch && (
+              <button
+                type="button"
+                onClick={() => setVendorSearch('')}
+                aria-label="Xoá tìm kiếm NCC"
+                className="absolute right-2 top-1/2 -translate-y-1/2 w-4.5 h-4.5 rounded-full bg-black/[0.08] dark:bg-white/[0.14] text-[#555558] dark:text-[#d1d1d6] flex items-center justify-center hover:bg-black/[0.14] cursor-pointer"
+              >
+                <SFXmark size={8.5} />
+              </button>
+            )}
           </div>
           <div className="space-y-0.5 max-h-56 overflow-y-auto scrollbar-thin">
-            <button
-              type="button"
-              onClick={() => { setVendorFilter('all'); onClose(); }}
-              className={optionBtn(vendorFilter === 'all')}
-            >
-              <span>Tất cả nhà cung cấp</span>
-              {vendorFilter === 'all' && <SFCheckmark size={12} />}
-            </button>
+            {!vendorSearch.trim() && (
+              <button
+                type="button"
+                onClick={() => { setVendorFilter('all'); onClose(); }}
+                className={optionBtn(vendorFilter === 'all')}
+              >
+                <span>Tất cả nhà cung cấp</span>
+                <span className="inline-flex items-center gap-1.5 shrink-0">
+                  {renderCountBadge(counts.total, vendorFilter === 'all')}
+                  {vendorFilter === 'all' && <SFCheckmark size={11} />}
+                </span>
+              </button>
+            )}
             {filteredVendors.length === 0 ? (
               <div className="py-4 text-center text-[12px] text-[#6e6e73] dark:text-[#a1a1a6]">
                 Không có NCC phù hợp
@@ -449,13 +524,16 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
             ) : (
               filteredVendors.map((v) => (
                 <button
-                  key={v}
+                  key={v.name}
                   type="button"
-                  onClick={() => { setVendorFilter(v); onClose(); }}
-                  className={optionBtn(vendorFilter === v)}
+                  onClick={() => { setVendorFilter(v.name); onClose(); }}
+                  className={optionBtn(vendorFilter === v.name)}
                 >
-                  <span className="truncate">{v}</span>
-                  {vendorFilter === v && <SFCheckmark size={12} />}
+                  <span className="truncate">{v.name}</span>
+                  <span className="inline-flex items-center gap-1.5 shrink-0">
+                    {renderCountBadge(v.count, vendorFilter === v.name)}
+                    {vendorFilter === v.name && <SFCheckmark size={11} />}
+                  </span>
                 </button>
               ))
             )}
@@ -464,39 +542,46 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
       )}
 
       {activeKey === 'deliveryDate' && (
-        <div className="space-y-1">
-          {DATE_OPTIONS.map((opt) => (
-            <button
-              key={opt.id}
-              type="button"
-              onClick={() => {
-                setDatePreset(opt.id);
-                setDateFrom('');
-                setDateTo('');
-                setShowCustomCalendar(false);
-                onClose();
-              }}
-              className={optionBtn(datePreset === opt.id)}
-            >
-              <span>{opt.label}</span>
-              {datePreset === opt.id && <SFCheckmark size={12} />}
-            </button>
-          ))}
+        <div className="space-y-0.5">
+          {DATE_OPTIONS.map((opt) => {
+            const c = counts.date[opt.id] ?? 0;
+            const active = datePreset === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => {
+                  setDatePreset(opt.id);
+                  setDateFrom('');
+                  setDateTo('');
+                  setShowCustomCalendar(false);
+                  onClose();
+                }}
+                className={optionBtn(active, opt.id !== 'all' && c === 0)}
+              >
+                <span>{opt.label}</span>
+                <span className="inline-flex items-center gap-1.5 shrink-0">
+                  {renderCountBadge(c, active)}
+                  {active && <SFCheckmark size={11} />}
+                </span>
+              </button>
+            );
+          })}
 
           {/* Apple HIG Custom Date Range Trigger & Inline Calendar */}
-          <div className="pt-2 mt-1.5 border-t border-black/[0.06] dark:border-white/[0.08]">
+          <div className="pt-1.5 mt-1 border-t border-black/[0.06] dark:border-white/[0.08]">
             <button
               type="button"
               onClick={() => setShowCustomCalendar((prev) => !prev)}
               className={cn(
-                'w-full flex items-center justify-between gap-2 px-3 py-2 rounded-[11px] text-[12.5px] font-semibold transition-[background-color,color,transform] duration-micro ease-spring active:scale-[0.98] cursor-pointer',
+                'w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-[10px] text-[12.5px] font-semibold transition-[background-color,color,transform] duration-micro ease-spring active:scale-[0.98] cursor-pointer',
                 showCustomCalendar || datePreset === 'custom'
                   ? 'bg-[#0071e3]/10 dark:bg-[#0a84ff]/18 text-[#0066cc] dark:text-[#64b5ff]'
                   : 'text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.045] dark:hover:bg-white/[0.07]'
               )}
             >
               <span className="inline-flex items-center gap-2">
-                <SFCalendar size={13} />
+                <SFCalendar size={12.5} />
                 <span>Chọn khoảng ngày tuỳ chỉnh</span>
               </span>
               <SFChevronDown
@@ -509,8 +594,7 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
             </button>
 
             {showCustomCalendar && (
-              <div className="mt-2 p-2.5 rounded-[16px] bg-[#f5f5f7] dark:bg-[#2c2c2e]/80 border border-black/[0.06] dark:border-white/[0.08] space-y-2.5 animate-fade-in-up">
-                {/* Selected Range Readout Pills */}
+              <div className="mt-2 p-2.5 rounded-[14px] bg-[#f5f5f7] dark:bg-[#2c2c2e]/80 border border-black/[0.06] dark:border-white/[0.08] space-y-2 animate-fade-in-up">
                 <div className="grid grid-cols-2 gap-1.5">
                   <div
                     className={cn(
@@ -544,9 +628,8 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
                   </div>
                 </div>
 
-                {/* Apple Calendar Month Bar */}
                 <div className="flex items-center justify-between px-0.5">
-                  <span className="text-[13px] font-bold tracking-[-0.012em] text-[#1d1d1f] dark:text-[#f5f5f7]">
+                  <span className="text-[12.5px] font-bold tracking-[-0.012em] text-[#1d1d1f] dark:text-[#f5f5f7]">
                     Tháng {viewMonth + 1}, {viewYear}
                   </span>
                   <div className="flex items-center gap-1">
@@ -569,7 +652,6 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
                   </div>
                 </div>
 
-                {/* Weekday Header */}
                 <div className="grid grid-cols-7">
                   {WEEKDAYS_VI.map((wd) => (
                     <div
@@ -581,7 +663,6 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
                   ))}
                 </div>
 
-                {/* Days Grid with Continuous Apple Range Highlight */}
                 <div className="grid grid-cols-7 gap-y-0.5">
                   {calendarCells.map((cell) => {
                     const isStart = Boolean(dateFrom && cell.iso === dateFrom);
@@ -616,7 +697,6 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
                   })}
                 </div>
 
-                {/* Quick Range Actions */}
                 <div className="flex items-center justify-between gap-1.5 pt-1.5 border-t border-black/[0.06] dark:border-white/[0.08]">
                   <div className="flex items-center gap-1">
                     <button
@@ -663,49 +743,64 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
       )}
 
       {activeKey === 'grandTotal' && (
-        <div className="space-y-1">
-          {AMOUNT_OPTIONS.map((opt) => (
-            <button
-              key={opt.id}
-              type="button"
-              onClick={() => { setAmountTier(opt.id); onClose(); }}
-              className={optionBtn(amountTier === opt.id)}
-            >
-              <span>{opt.label}</span>
-              {amountTier === opt.id && <SFCheckmark size={12} />}
-            </button>
-          ))}
+        <div className="space-y-0.5">
+          {AMOUNT_OPTIONS.map((opt) => {
+            const c = counts.amount[opt.id] ?? 0;
+            const active = amountTier === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => { setAmountTier(opt.id); onClose(); }}
+                className={optionBtn(active, opt.id !== 'all' && c === 0)}
+              >
+                <span>{opt.label}</span>
+                <span className="inline-flex items-center gap-1.5 shrink-0">
+                  {renderCountBadge(c, active)}
+                  {active && <SFCheckmark size={11} />}
+                </span>
+              </button>
+            );
+          })}
         </div>
       )}
 
       {activeKey === 'status' && (
-        <div className="space-y-1">
+        <div className="space-y-0.5">
           {STATUS_OPTIONS.map((opt) => {
             const checked = statusFilters.includes(opt.id);
+            const c = counts.status[opt.id] ?? 0;
             return (
               <button
                 key={opt.id}
                 type="button"
                 onClick={() => onToggleStatus(opt.id)}
-                className={optionBtn(checked)}
+                className={optionBtn(checked, c === 0)}
               >
                 <span className="inline-flex items-center gap-2">
                   <span className={cn('w-2 h-2 rounded-full shrink-0', opt.dot)} />
                   <span>{opt.label}</span>
                 </span>
-                {checked && <SFCheckmark size={12} />}
+                <span className="inline-flex items-center gap-1.5 shrink-0">
+                  {renderCountBadge(c, checked)}
+                  {checked && <SFCheckmark size={11} />}
+                </span>
               </button>
             );
           })}
-          {statusFilters.length > 0 && (
-            <button
-              type="button"
-              onClick={onClearStatus}
-              className="w-full mt-1.5 pt-2 border-t border-black/[0.06] dark:border-white/[0.08] text-center text-[12px] font-semibold text-[#0071e3] dark:text-[#4da6ff] hover:underline cursor-pointer"
-            >
-              Hiện tất cả trạng thái
-            </button>
-          )}
+        </div>
+      )}
+
+      {/* Smart 1-Click Column Reset Footer (only rendered when this column is active) */}
+      {hasColumnActiveState && (
+        <div className="pt-2 mt-2 border-t border-black/[0.06] dark:border-white/[0.08]">
+          <button
+            type="button"
+            onClick={handleResetCurrentColumn}
+            className="w-full py-1.5 rounded-[9px] text-[12px] font-semibold text-[#ff3b30] dark:text-[#ff453a] hover:bg-rose-500/10 transition-[background-color,transform] duration-micro ease-spring active:scale-[0.98] cursor-pointer"
+          >
+            Đặt lại bộ lọc cột này
+          </button>
         </div>
       )}
     </div>,
