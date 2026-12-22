@@ -1248,10 +1248,10 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                         type="button"
                         onClick={(e) => handleQuickCopy(e, item)}
                         className={cn(
-                          'inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold transition-[transform,background-color,color,opacity] duration-150 ease-spring active:scale-90 cursor-pointer shrink-0 border',
+                          'inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold transition-[background-color,color,box-shadow,transform,opacity] duration-200 ease-spring hover:-translate-y-[0.5px] active:scale-[0.95] active:translate-y-0 cursor-pointer shrink-0',
                           isCopied
-                            ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30'
-                            : 'bg-white dark:bg-white/[0.09] hover:bg-[#0071e3] hover:text-white dark:hover:bg-[#2997ff] text-[#555558] dark:text-[#d1d1d6] border-black/[0.07] dark:border-white/10 opacity-85 group-hover:opacity-100'
+                            ? 'bg-emerald-500/14 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300'
+                            : 'bg-black/[0.05] dark:bg-white/[0.09] hover:bg-[#0071e3] dark:hover:bg-[#0a84ff] hover:text-white hover:shadow-[0_4px_12px_-2px_rgba(0,113,227,0.34)] text-[#555558] dark:text-[#d1d1d6] opacity-90 group-hover:opacity-100'
                         )}
                         title={`Sao chép nhanh ${item.copyLabel || 'nội dung'}`}
                         aria-label={`Sao chép ${item.copyLabel || 'nội dung'}`}

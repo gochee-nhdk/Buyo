@@ -7,27 +7,27 @@ import { QuickCopyChip } from './QuickCopyChip';
 export const PO_STATUS_BADGE: Record<POComputedStatus, { label: string; className: string }> = {
   due_today: {
     label: 'Giao hôm nay',
-    className: 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30',
+    className: 'bg-amber-500/14 dark:bg-amber-500/20 text-amber-700 dark:text-amber-300',
   },
   overdue: {
     label: 'Quá hạn',
-    className: 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/30',
+    className: 'bg-rose-500/14 dark:bg-rose-500/20 text-rose-700 dark:text-rose-300',
   },
   scheduled: {
     label: 'Chờ giao',
-    className: 'bg-[#0071e3]/12 text-[#0066cc] dark:text-[#4da6ff] border border-[#0071e3]/25',
+    className: 'bg-[#0071e3]/12 dark:bg-[#0a84ff]/20 text-[#0066cc] dark:text-[#64d2ff]',
   },
   partially_received: {
     label: 'Về một phần',
-    className: 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-500/30',
+    className: 'bg-indigo-500/14 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300',
   },
   received: {
     label: 'Đã nhận đủ',
-    className: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30',
+    className: 'bg-emerald-500/14 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300',
   },
   cancelled: {
     label: 'Đã huỷ',
-    className: 'bg-black/[0.06] dark:bg-white/10 text-[#6e6e73] dark:text-[#a1a1a6] border border-black/10 dark:border-white/10',
+    className: 'bg-black/[0.06] dark:bg-white/[0.1] text-[#6e6e73] dark:text-[#a1a1a6]',
   },
 };
 
@@ -191,7 +191,7 @@ export const PODesktopRow: React.FC<PORowProps> = React.memo(
                 disabled={isBusy}
                 title="Đánh dấu đơn đã nhận đủ hàng"
                 onClick={(e) => onQuickMarkReceived(e, po)}
-                className="group/btn inline-flex items-center gap-1 h-7 px-2.5 rounded-full text-[11.5px] font-semibold border bg-emerald-500/14 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border-emerald-500/25 dark:border-emerald-400/30 shadow-[inset_0_1px_0_rgba(255,255,255,0.6),0_1px_2px_rgba(16,185,129,0.08)] hover:bg-emerald-600 hover:text-white hover:border-emerald-600 hover:shadow-[0_4px_12px_-2px_rgba(16,185,129,0.34)] hover:-translate-y-[0.5px] active:scale-[0.95] active:translate-y-0 transition-[background-color,color,border-color,box-shadow,transform] duration-200 ease-spring disabled:opacity-60 cursor-pointer"
+                className="group/btn inline-flex items-center gap-1 h-7 px-2.5 rounded-full text-[11.5px] font-semibold bg-emerald-500/14 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-600 dark:hover:bg-emerald-500 hover:text-white hover:shadow-[0_4px_12px_-2px_rgba(16,185,129,0.34)] hover:-translate-y-[0.5px] active:scale-[0.95] active:translate-y-0 transition-[background-color,color,box-shadow,transform] duration-200 ease-spring disabled:opacity-60 cursor-pointer"
               >
                 <SFCheckmark size={10.5} className="transition-transform duration-200 ease-spring group-hover/btn:scale-110" />
                 <span>Đã nhận</span>
@@ -203,10 +203,10 @@ export const PODesktopRow: React.FC<PORowProps> = React.memo(
                 title={isUnreceivedChecked ? 'Đã check xác nhận chưa giao (nhấn để bỏ đánh dấu)' : 'Đánh dấu đã kiểm tra và xác nhận chưa giao'}
                 onClick={(e) => onToggleUnreceivedChecked(e, po)}
                 className={cn(
-                  'group/btn inline-flex items-center gap-1 h-7 px-2.5 rounded-full text-[11.5px] font-semibold border hover:-translate-y-[0.5px] active:scale-[0.95] active:translate-y-0 transition-[background-color,color,border-color,box-shadow,transform] duration-200 ease-spring disabled:opacity-60 cursor-pointer',
+                  'group/btn inline-flex items-center gap-1 h-7 px-2.5 rounded-full text-[11.5px] font-semibold hover:bg-amber-500 dark:hover:bg-amber-500 hover:text-white hover:shadow-[0_4px_12px_-2px_rgba(245,158,11,0.34)] hover:-translate-y-[0.5px] active:scale-[0.95] active:translate-y-0 transition-[background-color,color,box-shadow,transform] duration-200 ease-spring disabled:opacity-60 cursor-pointer',
                   isUnreceivedChecked
-                    ? 'bg-amber-500/16 dark:bg-amber-500/24 text-amber-700 dark:text-amber-300 border-amber-500/35 dark:border-amber-400/35 shadow-[inset_0_1px_0_rgba(255,255,255,0.55),0_1px_3px_rgba(245,158,11,0.16)] hover:bg-amber-500/24 dark:hover:bg-amber-500/32 hover:shadow-[0_4px_12px_-2px_rgba(245,158,11,0.24)]'
-                    : 'bg-black/[0.045] dark:bg-white/[0.08] text-[#3a3a3c] dark:text-[#e5e5ea] border-black/[0.08] dark:border-white/[0.12] shadow-[inset_0_1px_0_rgba(255,255,255,0.7),0_1px_2px_rgba(0,0,0,0.04)] hover:bg-amber-500/14 dark:hover:bg-amber-500/22 hover:text-amber-700 dark:hover:text-amber-300 hover:border-amber-500/30 hover:shadow-[0_4px_12px_-2px_rgba(245,158,11,0.22)]'
+                    ? 'bg-amber-500/16 dark:bg-amber-500/24 text-amber-700 dark:text-amber-300'
+                    : 'bg-black/[0.05] dark:bg-white/[0.09] text-[#3a3a3c] dark:text-[#e5e5ea]'
                 )}
               >
                 {isUnreceivedChecked ? (
@@ -300,7 +300,7 @@ export const POMobileCard: React.FC<PORowProps> = React.memo(
               type="button"
               disabled={isBusy}
               onClick={(e) => onQuickMarkReceived(e, po)}
-              className="group/btn inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full text-[12px] font-semibold border bg-emerald-500/14 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border-emerald-500/25 dark:border-emerald-400/30 shadow-[inset_0_1px_0_rgba(255,255,255,0.6),0_1px_2px_rgba(16,185,129,0.08)] hover:bg-emerald-600 hover:text-white hover:border-emerald-600 hover:shadow-[0_4px_12px_-2px_rgba(16,185,129,0.34)] hover:-translate-y-[0.5px] active:scale-[0.95] active:translate-y-0 transition-[background-color,color,border-color,box-shadow,transform] duration-200 ease-spring disabled:opacity-60 cursor-pointer"
+              className="group/btn inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full text-[12px] font-semibold bg-emerald-500/14 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-600 dark:hover:bg-emerald-500 hover:text-white hover:shadow-[0_4px_12px_-2px_rgba(16,185,129,0.34)] hover:-translate-y-[0.5px] active:scale-[0.95] active:translate-y-0 transition-[background-color,color,box-shadow,transform] duration-200 ease-spring disabled:opacity-60 cursor-pointer"
             >
               <SFCheckmark size={11} className="transition-transform duration-200 ease-spring group-hover/btn:scale-110" />
               <span>Đã nhận</span>
@@ -311,10 +311,10 @@ export const POMobileCard: React.FC<PORowProps> = React.memo(
               aria-pressed={isUnreceivedChecked}
               onClick={(e) => onToggleUnreceivedChecked(e, po)}
               className={cn(
-                'group/btn inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full text-[12px] font-semibold border hover:-translate-y-[0.5px] active:scale-[0.95] active:translate-y-0 transition-[background-color,color,border-color,box-shadow,transform] duration-200 ease-spring disabled:opacity-60 cursor-pointer',
+                'group/btn inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full text-[12px] font-semibold hover:bg-amber-500 dark:hover:bg-amber-500 hover:text-white hover:shadow-[0_4px_12px_-2px_rgba(245,158,11,0.34)] hover:-translate-y-[0.5px] active:scale-[0.95] active:translate-y-0 transition-[background-color,color,box-shadow,transform] duration-200 ease-spring disabled:opacity-60 cursor-pointer',
                 isUnreceivedChecked
-                  ? 'bg-amber-500/16 dark:bg-amber-500/24 text-amber-700 dark:text-amber-300 border-amber-500/35 dark:border-amber-400/35 shadow-[inset_0_1px_0_rgba(255,255,255,0.55),0_1px_3px_rgba(245,158,11,0.16)] hover:bg-amber-500/24 dark:hover:bg-amber-500/32'
-                  : 'bg-black/[0.045] dark:bg-white/[0.08] text-[#3a3a3c] dark:text-[#e5e5ea] border-black/[0.08] dark:border-white/[0.12] shadow-[inset_0_1px_0_rgba(255,255,255,0.7),0_1px_2px_rgba(0,0,0,0.04)] hover:bg-amber-500/14 dark:hover:bg-amber-500/22 hover:text-amber-700 dark:hover:text-amber-300 hover:border-amber-500/30'
+                  ? 'bg-amber-500/16 dark:bg-amber-500/24 text-amber-700 dark:text-amber-300'
+                  : 'bg-black/[0.05] dark:bg-white/[0.09] text-[#3a3a3c] dark:text-[#e5e5ea]'
               )}
             >
               {isUnreceivedChecked ? (

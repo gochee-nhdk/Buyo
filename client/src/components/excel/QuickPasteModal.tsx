@@ -396,13 +396,13 @@ export const QuickPasteModal: React.FC<QuickPasteModalProps> = ({
               type="button"
               disabled={scanningImage}
               onClick={() => imageInputRef.current?.click()}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[12px] font-semibold bg-amber-500/12 dark:bg-amber-400/18 border border-amber-500/20 dark:border-amber-300/28 hover:bg-amber-500/20 dark:hover:bg-amber-400/26 text-amber-700 dark:text-amber-200 active:scale-95 transition-[transform,background-color,border-color] duration-150 ease-spring cursor-pointer touch-manipulation disabled:opacity-50"
+              className="group/btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[12px] font-semibold bg-amber-500/14 dark:bg-amber-500/20 text-amber-700 dark:text-amber-300 hover:bg-amber-500 dark:hover:bg-amber-500 hover:text-white hover:shadow-[0_4px_12px_-2px_rgba(245,158,11,0.34)] hover:-translate-y-[0.5px] active:scale-[0.95] active:translate-y-0 transition-[background-color,color,box-shadow,transform] duration-200 ease-spring cursor-pointer touch-manipulation disabled:opacity-50"
               title="Chọn ảnh hoặc bấm Ctrl+V ảnh vào ô bên dưới để quét chữ tự động"
             >
               {scanningImage ? (
                 <SFArrowClockwise size={13} className="animate-spin" />
               ) : (
-                <SFPhoto size={13} />
+                <SFPhoto size={13} className="transition-transform duration-200 ease-spring group-hover/btn:scale-110" />
               )}
               <span>{scanningImage ? 'Đang quét...' : 'Quét từ ảnh'}</span>
             </button>
@@ -410,9 +410,9 @@ export const QuickPasteModal: React.FC<QuickPasteModalProps> = ({
             <button
               type="button"
               onClick={handlePasteFromClipboard}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[12px] font-semibold bg-[#0071e3]/10 dark:bg-[#0A84FF]/22 border border-[#0071e3]/20 dark:border-[#64D2FF]/32 hover:bg-[#0071e3]/18 dark:hover:bg-[#0A84FF]/30 text-[#0066cc] dark:text-[#70D7FF] active:scale-95 transition-[transform,background-color,border-color] duration-150 ease-spring cursor-pointer touch-manipulation"
+              className="group/btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[12px] font-semibold bg-[#0071e3]/12 dark:bg-[#0a84ff]/20 text-[#0066cc] dark:text-[#64d2ff] hover:bg-[#0071e3] dark:hover:bg-[#0a84ff] hover:text-white hover:shadow-[0_4px_12px_-2px_rgba(0,113,227,0.34)] hover:-translate-y-[0.5px] active:scale-[0.95] active:translate-y-0 transition-[background-color,color,box-shadow,transform] duration-200 ease-spring cursor-pointer touch-manipulation"
             >
-              <SFDocumentOnClipboard size={13} />
+              <SFDocumentOnClipboard size={13} className="transition-transform duration-200 ease-spring group-hover/btn:scale-110" />
               <span>Dán Clipboard</span>
             </button>
           </div>

@@ -5360,11 +5360,11 @@ export const QuickNoteWindow: React.FC = () => {
                         toast('Vui lòng nhập mã PIN 6 số để mở khóa ghi chú', { icon: '🔒', id: 'lock-pin-hint' });
                       }
                     }}
-                    className={`w-7 h-7 rounded-full flex items-center justify-center hover:scale-105 active:scale-90 transition-[transform,opacity,background-color,border-color,color] duration-150 ease-spring touch-manipulation cursor-pointer ${
+                    className={`w-7 h-7 rounded-full flex items-center justify-center hover:scale-105 active:scale-90 transition-[transform,opacity,background-color,color] duration-150 ease-spring touch-manipulation cursor-pointer ${
                       activeNote.isLocked
                         ? unlockedNoteIds.includes(activeNote.id)
-                          ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30'
-                          : 'bg-[#0071e3]/15 text-[#0071e3] dark:text-[#2997ff] border border-[#0071e3]/30 shadow-xs'
+                          ? 'bg-emerald-500/14 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400'
+                          : 'bg-[#0071e3]/14 dark:bg-[#0a84ff]/20 text-[#0071e3] dark:text-[#64d2ff]'
                         : 'text-[#76767b] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10'
                     }`}
                     title={
