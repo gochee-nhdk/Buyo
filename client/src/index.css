@@ -2376,23 +2376,11 @@ summary:focus-visible,
    ========================================================================== */
 .sticky-liquid-header {
   position: sticky;
-  top: -1rem;
+  top: 0;
   z-index: 40;
   background-color: rgba(248, 249, 252, 0.985);
   border-bottom: 1px solid rgba(0, 0, 0, 0.08);
   box-shadow: 0 8px 24px -10px rgba(0, 0, 0, 0.06);
-}
-
-@media (min-width: 640px) {
-  .sticky-liquid-header {
-    top: -1.25rem;
-  }
-}
-
-@media (min-width: 1024px) {
-  .sticky-liquid-header {
-    top: -1.5rem;
-  }
 }
 
 .dark .sticky-liquid-header {
