@@ -84,7 +84,7 @@ export const QuickCopyChip: React.FC<QuickCopyChipProps> = ({
 
   const sizeStyles =
     size === 'xs'
-      ? 'px-1.5 py-0.5 text-[11.5px] rounded-[7px] gap-1'
+      ? 'px-1.5 py-0.5 -ml-1.5 text-[11.5px] rounded-[7px] gap-1'
       : size === 'md'
       ? 'px-2 py-0.5 -ml-1 text-[17px] font-bold tracking-tight rounded-[10px] gap-1.5'
       : 'px-1.5 py-0.5 -ml-1.5 text-[13px] font-semibold rounded-[8px] gap-1.5';

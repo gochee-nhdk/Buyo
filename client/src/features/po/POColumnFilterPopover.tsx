@@ -11,7 +11,7 @@ import {
 import { useAnchoredPopover } from '@/hooks/useAnchoredPopover';
 import { useAnimatedPresence } from '@/hooks/useAnimatedPresence';
 import { zIndexTokens } from '@/lib/designTokens';
-import { motionTokens } from '@/lib/motion';
+import { motionTokens, useAppleTabSpring } from '@/lib/motion';
 import { cn } from '@/lib/utils';
 import { addDaysToISO, formatISODateVi, getVietnamTodayISO } from '@/services/poParser';
 import type { POComputedStatus } from '@/types/po';
@@ -134,6 +134,74 @@ function toISO(year: number, monthZeroBased: number, day: number): string {
   const d = String(dt.getUTCDate()).padStart(2, '0');
   return `${y}-${m}-${d}`;
 }
+
+interface PopoverSortSegmentedProps {
+  ariaLabel: string;
+  currentSortMode: 'default' | 'asc' | 'desc';
+  ascLabel: string;
+  descLabel: string;
+  onChange: (mode: 'default' | 'asc' | 'desc') => void;
+}
+
+const PopoverSortSegmented: React.FC<PopoverSortSegmentedProps> = ({
+  ariaLabel,
+  currentSortMode,
+  ascLabel,
+  descLabel,
+  onChange,
+}) => {
+  const trackRef = useRef<HTMLDivElement>(null);
+  const pillRef = useRef<HTMLDivElement>(null);
+
+  useAppleTabSpring(trackRef, pillRef, currentSortMode, {
+    ...motionTokens.spring,
+    allowDeformation: true,
+    orientation: 'horizontal',
+  });
+
+  return (
+    <div
+      ref={trackRef}
+      role="radiogroup"
+      aria-label={ariaLabel}
+      className="relative grid grid-cols-3 p-1 rounded-full bg-[#e8e8ed]/90 dark:bg-[#141418] shadow-[inset_0_1px_2px_rgba(0,0,0,0.05)] dark:shadow-[inset_0_1px_3px_rgba(0,0,0,0.45)]"
+    >
+      <div
+        ref={pillRef}
+        aria-hidden="true"
+        className="absolute top-1 bottom-1 left-0 rounded-full bg-white dark:bg-[#36363c] shadow-[0_1px_4px_rgba(0,0,0,0.1),0_0.5px_1px_rgba(0,0,0,0.05)] dark:shadow-[0_2px_8px_rgba(0,0,0,0.45),inset_0_0.5px_0_rgba(255,255,255,0.16)] pointer-events-none z-0"
+        style={{ opacity: 0 }}
+      />
+      {(
+        [
+          { id: 'default', label: 'Mặc định' },
+          { id: 'asc', label: ascLabel },
+          { id: 'desc', label: descLabel },
+        ] as const
+      ).map((seg) => {
+        const active = currentSortMode === seg.id;
+        return (
+          <button
+            key={seg.id}
+            type="button"
+            role="radio"
+            aria-checked={active}
+            data-tab-id={seg.id}
+            onClick={() => onChange(seg.id)}
+            className={cn(
+              'relative z-10 h-7 rounded-full text-[11.5px] transition-[color,transform] duration-micro ease-spring active:scale-[0.96] cursor-pointer truncate px-1.5',
+              active
+                ? 'text-[#0071e3] dark:text-[#64b5ff] font-bold'
+                : 'text-[#555558] dark:text-[#a1a1a6] hover:text-[#1d1d1f] dark:hover:text-white font-medium'
+            )}
+          >
+            {seg.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+};
 
 export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
   openPopover,
@@ -305,7 +373,6 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
   const sortCfg = POPOVER_SORT_CONFIG[activeKey];
   const currentSortMode: 'default' | 'asc' | 'desc' =
     sortKey === sortCfg.sortKey ? sortDir : 'default';
-  const activeSortIndex = currentSortMode === 'default' ? 0 : currentSortMode === 'asc' ? 1 : 2;
 
   const hasColumnActiveState =
     currentSortMode !== 'default' ||
@@ -383,53 +450,21 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
         isExiting ? 'apple-popover-exit pointer-events-none' : 'apple-popover-enter pointer-events-auto'
       )}
     >
-      {/* Compact Apple HIG Segmented Sort Control with GPU Sliding Pill */}
+      {/* Compact Apple HIG Segmented Sort Control with 120fps Physics Spring Pill */}
       <div className="mb-2 pb-2 border-b border-black/[0.06] dark:border-white/[0.08]">
-        <div
-          role="radiogroup"
-          aria-label={`Sắp xếp ${ARIA_LABELS[activeKey]}`}
-          className="relative grid grid-cols-3 p-0.5 rounded-[11px] bg-[#f2f2f7] dark:bg-[#2c2c2e] shadow-[inset_0_1px_2px_rgba(0,0,0,0.04)]"
-        >
-          <div
-            aria-hidden="true"
-            className="absolute top-0.5 bottom-0.5 left-0.5 w-[calc((100%-4px)/3)] rounded-[9px] bg-white dark:bg-[#3a3a3c] shadow-[0_1px_3px_rgba(0,0,0,0.12),0_0.5px_1px_rgba(0,0,0,0.06)] pointer-events-none transition-transform duration-200 ease-spring will-change-transform"
-            style={{
-              transform: `translate3d(${activeSortIndex * 100}%, 0, 0)`,
-            }}
-          />
-          {(
-            [
-              { id: 'default', label: 'Mặc định' },
-              { id: 'asc', label: sortCfg.ascLabel },
-              { id: 'desc', label: sortCfg.descLabel },
-            ] as const
-          ).map((seg) => {
-            const active = currentSortMode === seg.id;
-            return (
-              <button
-                key={seg.id}
-                type="button"
-                role="radio"
-                aria-checked={active}
-                onClick={() => {
-                  if (seg.id === 'default') {
-                    onSetSort(null, 'asc');
-                  } else {
-                    onSetSort(sortCfg.sortKey, seg.id);
-                  }
-                }}
-                className={cn(
-                  'relative z-10 h-7 rounded-[9px] text-[11.5px] transition-[color,transform] duration-micro ease-spring active:scale-[0.96] cursor-pointer truncate px-1.5',
-                  active
-                    ? 'text-[#0071e3] dark:text-[#64b5ff] font-bold'
-                    : 'text-[#555558] dark:text-[#a1a1a6] hover:text-[#1d1d1f] dark:hover:text-white font-medium'
-                )}
-              >
-                {seg.label}
-              </button>
-            );
-          })}
-        </div>
+        <PopoverSortSegmented
+          ariaLabel={`Sắp xếp ${ARIA_LABELS[activeKey]}`}
+          currentSortMode={currentSortMode}
+          ascLabel={sortCfg.ascLabel}
+          descLabel={sortCfg.descLabel}
+          onChange={(mode) => {
+            if (mode === 'default') {
+              onSetSort(null, 'asc');
+            } else {
+              onSetSort(sortCfg.sortKey, mode);
+            }
+          }}
+        />
       </div>
 
       {/* Column-Specific Smart Faceted Filter Body */}

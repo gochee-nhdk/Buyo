@@ -608,7 +608,7 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose }) =
           )}
 
           {/* Unified Compact Apple Grouped Metadata Summary Card */}
-          <div className="rounded-[16px] bg-[#f8f9fc] dark:bg-[#252528] border border-black/[0.06] dark:border-white/[0.08] divide-y divide-black/[0.06] dark:divide-white/[0.08] overflow-hidden">
+          <div className="rounded-[16px] bg-[#f8f9fc] dark:bg-[#242428] border border-black/[0.06] dark:border-white/[0.08] divide-y divide-black/[0.06] dark:divide-white/[0.08] overflow-hidden">
             <div className="grid grid-cols-3 divide-x divide-black/[0.06] dark:divide-white/[0.08]">
               <div className="px-3.5 py-2.5">
                 <div className="text-[11px] font-semibold text-[#6e6e73] dark:text-[#a1a1a6]">
@@ -644,36 +644,42 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose }) =
               </div>
             </div>
 
-            {(activePo.branchCode || activePo.branchAddress || activePo.note || activePo.buyerName) && (
-              <div className="px-3.5 py-2.5 grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2 text-[12.5px]">
-                {(activePo.branchCode || activePo.branchAddress) && (
-                  <div className="sm:col-span-2 flex items-baseline gap-1.5 min-w-0">
-                    <span className="text-[11.5px] font-semibold text-[#6e6e73] dark:text-[#a1a1a6] shrink-0">
-                      Giao đến:
-                    </span>
-                    <span className="font-medium text-[#1d1d1f] dark:text-[#f5f5f7] truncate">
-                      {formatBranchDisplay(activePo.branchCode, activePo.branchAddress)}
-                    </span>
-                  </div>
+            {(activePo.branchCode || activePo.branchAddress) && (
+              <div className="px-3.5 py-2.5">
+                <div className="text-[11px] font-semibold text-[#6e6e73] dark:text-[#a1a1a6]">
+                  Địa điểm giao hàng
+                </div>
+                <div className="mt-0.5 text-[13px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] leading-snug">
+                  {formatBranchDisplay(activePo.branchCode, activePo.branchAddress)}
+                </div>
+              </div>
+            )}
+
+            {(activePo.note || activePo.buyerName) && (
+              <div
+                className={cn(
+                  'grid divide-y sm:divide-y-0 sm:divide-x divide-black/[0.06] dark:divide-white/[0.08]',
+                  activePo.note && activePo.buyerName ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1'
                 )}
+              >
                 {activePo.note && (
-                  <div className="flex items-baseline gap-1.5 min-w-0">
-                    <span className="text-[11.5px] font-semibold text-[#6e6e73] dark:text-[#a1a1a6] shrink-0">
-                      Ghi chú CT:
-                    </span>
-                    <span className="font-medium text-[#1d1d1f] dark:text-[#f5f5f7] truncate">
+                  <div className="px-3.5 py-2.5 min-w-0">
+                    <div className="text-[11px] font-semibold text-[#6e6e73] dark:text-[#a1a1a6]">
+                      Ghi chú chứng từ
+                    </div>
+                    <div className="mt-0.5 text-[13px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] truncate">
                       {activePo.note}
-                    </span>
+                    </div>
                   </div>
                 )}
                 {activePo.buyerName && (
-                  <div className="flex items-baseline gap-1.5 min-w-0">
-                    <span className="text-[11.5px] font-semibold text-[#6e6e73] dark:text-[#a1a1a6] shrink-0">
-                      Phụ trách:
-                    </span>
-                    <span className="font-medium text-[#1d1d1f] dark:text-[#f5f5f7] truncate">
+                  <div className="px-3.5 py-2.5 min-w-0">
+                    <div className="text-[11px] font-semibold text-[#6e6e73] dark:text-[#a1a1a6]">
+                      Người phụ trách
+                    </div>
+                    <div className="mt-0.5 text-[13px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] truncate">
                       {activePo.buyerName}
-                    </span>
+                    </div>
                   </div>
                 )}
               </div>

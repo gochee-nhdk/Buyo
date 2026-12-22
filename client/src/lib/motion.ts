@@ -408,6 +408,8 @@ export function useAppleTabSpring(
     });
 
     observer.observe(container);
+    const initialTarget = container.querySelector<HTMLElement>(`[data-tab-id="${activeTabId}"]`);
+    if (initialTarget) observer.observe(initialTarget);
     return () => observer.disconnect();
   }, [activeTabId, isVertical, snap]);
 }

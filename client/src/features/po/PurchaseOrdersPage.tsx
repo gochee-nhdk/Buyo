@@ -209,10 +209,18 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
   const fileInputRef = useRef<HTMLInputElement>(null);
   const tabTrackRef = useRef<HTMLDivElement>(null);
   const tabPillRef = useRef<HTMLDivElement>(null);
+  const viewTrackRef = useRef<HTMLDivElement>(null);
+  const viewPillRef = useRef<HTMLDivElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
   const loadMoreRef = useRef<HTMLDivElement>(null);
 
   useAppleTabSpring(tabTrackRef, tabPillRef, activeTab, {
+    ...motionTokens.spring,
+    allowDeformation: true,
+    orientation: 'horizontal',
+  });
+
+  useAppleTabSpring(viewTrackRef, viewPillRef, viewMode, {
     ...motionTokens.spring,
     allowDeformation: true,
     orientation: 'horizontal',
@@ -901,17 +909,17 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
         </div>
       )}
 
-      {/* Compact Clickable Apple HIG Metric Strip (reclaims ~140px vertical space) */}
-      <div className="rounded-[18px] bg-white dark:bg-[#141418] border border-black/[0.06] dark:border-white/[0.09] shadow-[0_2px_12px_rgba(0,0,0,0.03)] dark:shadow-[0_4px_18px_rgba(0,0,0,0.3)] overflow-hidden">
-        <div className="grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-black/[0.06] dark:divide-white/[0.08]">
+      {/* Compact Clickable Apple HIG Metric Strip (inset rounded pills, zero square-edge bleed) */}
+      <div className="rounded-[18px] bg-white dark:bg-[#141418] border border-black/[0.06] dark:border-white/[0.08] shadow-[0_2px_12px_rgba(0,0,0,0.03)] dark:shadow-[0_4px_18px_rgba(0,0,0,0.3)] p-1.5">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-1.5">
           <button
             type="button"
-            onClick={() => setActiveTab((prev) => (prev === 'due_today' ? 'all' : 'due_today'))}
+            onClick={() => React.startTransition(() => setActiveTab((prev) => (prev === 'due_today' ? 'all' : 'due_today')))}
             className={cn(
-              'flex items-center justify-between gap-2 px-4 py-2.5 text-left transition-colors duration-micro cursor-pointer',
+              'flex items-center justify-between gap-2 px-3.5 py-2 rounded-[13px] text-left transition-[background-color,transform] duration-micro ease-spring active:scale-[0.98] cursor-pointer',
               activeTab === 'due_today'
-                ? 'bg-amber-500/[0.09] dark:bg-amber-500/[0.14]'
-                : 'hover:bg-black/[0.025] dark:hover:bg-white/[0.03]'
+                ? 'bg-amber-500/[0.12] dark:bg-amber-500/[0.18]'
+                : 'bg-transparent hover:bg-black/[0.035] dark:hover:bg-white/[0.05]'
             )}
           >
             <div className="flex items-center gap-2.5 min-w-0">
@@ -929,12 +937,12 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
 
           <button
             type="button"
-            onClick={() => setActiveTab((prev) => (prev === 'overdue' ? 'all' : 'overdue'))}
+            onClick={() => React.startTransition(() => setActiveTab((prev) => (prev === 'overdue' ? 'all' : 'overdue')))}
             className={cn(
-              'flex items-center justify-between gap-2 px-4 py-2.5 text-left transition-colors duration-micro cursor-pointer',
+              'flex items-center justify-between gap-2 px-3.5 py-2 rounded-[13px] text-left transition-[background-color,transform] duration-micro ease-spring active:scale-[0.98] cursor-pointer',
               activeTab === 'overdue'
-                ? 'bg-rose-500/[0.09] dark:bg-rose-500/[0.14]'
-                : 'hover:bg-black/[0.025] dark:hover:bg-white/[0.03]'
+                ? 'bg-rose-500/[0.12] dark:bg-rose-500/[0.18]'
+                : 'bg-transparent hover:bg-black/[0.035] dark:hover:bg-white/[0.05]'
             )}
           >
             <div className="flex items-center gap-2.5 min-w-0">
@@ -952,12 +960,12 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
 
           <button
             type="button"
-            onClick={() => setActiveTab((prev) => (prev === 'upcoming' ? 'all' : 'upcoming'))}
+            onClick={() => React.startTransition(() => setActiveTab((prev) => (prev === 'upcoming' ? 'all' : 'upcoming')))}
             className={cn(
-              'flex items-center justify-between gap-2 px-4 py-2.5 text-left transition-colors duration-micro cursor-pointer',
+              'flex items-center justify-between gap-2 px-3.5 py-2 rounded-[13px] text-left transition-[background-color,transform] duration-micro ease-spring active:scale-[0.98] cursor-pointer',
               activeTab === 'upcoming'
-                ? 'bg-[#0071e3]/[0.08] dark:bg-[#0a84ff]/[0.15]'
-                : 'hover:bg-black/[0.025] dark:hover:bg-white/[0.03]'
+                ? 'bg-[#0071e3]/[0.10] dark:bg-[#0a84ff]/[0.18]'
+                : 'bg-transparent hover:bg-black/[0.035] dark:hover:bg-white/[0.05]'
             )}
           >
             <div className="flex items-center gap-2.5 min-w-0">
@@ -975,13 +983,13 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
 
           <button
             type="button"
-            onClick={() => setActiveTab((prev) => (prev === 'action_needed' ? 'all' : 'action_needed'))}
+            onClick={() => React.startTransition(() => setActiveTab((prev) => (prev === 'action_needed' ? 'all' : 'action_needed')))}
             title="Nhấn để lọc tất cả đơn đang chờ xử lý"
             className={cn(
-              'flex items-center justify-between gap-2 px-4 py-2.5 text-left transition-colors duration-micro cursor-pointer',
+              'flex items-center justify-between gap-2 px-3.5 py-2 rounded-[13px] text-left transition-[background-color,transform] duration-micro ease-spring active:scale-[0.98] cursor-pointer',
               activeTab === 'action_needed'
-                ? 'bg-emerald-500/[0.08] dark:bg-emerald-500/[0.14]'
-                : 'hover:bg-black/[0.025] dark:hover:bg-white/[0.03]'
+                ? 'bg-emerald-500/[0.12] dark:bg-emerald-500/[0.18]'
+                : 'bg-transparent hover:bg-black/[0.035] dark:hover:bg-white/[0.05]'
             )}
           >
             <div className="flex items-center gap-2.5 min-w-0">
@@ -1131,12 +1139,12 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
         <div className="shrink-0 max-w-full overflow-x-auto scrollbar-none">
           <div
             ref={tabTrackRef}
-            className="relative inline-flex items-center p-1 rounded-full bg-[#e8e8ed]/85 dark:bg-[#1c1c1e] border border-black/[0.06] dark:border-white/[0.08] shadow-[inset_0_1px_2px_rgba(0,0,0,0.04)]"
+            className="relative inline-flex items-center p-1 rounded-full bg-[#e8e8ed]/90 dark:bg-[#16161a] border border-black/[0.05] dark:border-white/[0.07] shadow-[inset_0_1px_2px_rgba(0,0,0,0.05)] dark:shadow-[inset_0_1px_3px_rgba(0,0,0,0.45)]"
           >
             <div
               ref={tabPillRef}
               aria-hidden="true"
-              className="absolute top-1 bottom-1 left-0 rounded-full bg-white dark:bg-[#2c2c2e] shadow-[0_1px_4px_rgba(0,0,0,0.09),0_1px_1px_rgba(0,0,0,0.04)] pointer-events-none z-0"
+              className="absolute top-1 bottom-1 left-0 rounded-full bg-white dark:bg-[#36363c] shadow-[0_1px_4px_rgba(0,0,0,0.1),0_0.5px_1px_rgba(0,0,0,0.05)] dark:shadow-[0_2px_8px_rgba(0,0,0,0.45),inset_0_0.5px_0_rgba(255,255,255,0.16)] pointer-events-none z-0"
               style={{ opacity: 0 }}
             />
             {FILTER_TABS.map((tab) => {
@@ -1257,7 +1265,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Tìm số PO, NCC, mã hàng, barcode..."
-              className="w-full h-9 pl-9 pr-8 rounded-full bg-white dark:bg-[#1c1c1e] border border-black/[0.09] dark:border-white/[0.12] text-[16px] sm:text-[13px] text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#86868b] shadow-[0_1px_3px_rgba(0,0,0,0.025)] outline-none transition-[border-color,box-shadow] duration-micro ease-smooth focus:border-[#0071e3] focus:ring-[3px] focus:ring-[#0071e3]/15"
+              className="w-full h-9 pl-9 pr-8 rounded-full bg-white dark:bg-[#1c1c20] border border-black/[0.07] dark:border-white/[0.08] text-[16px] sm:text-[13px] text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#86868b] shadow-[0_1px_2px_rgba(0,0,0,0.025)] dark:shadow-[inset_0_1px_2px_rgba(0,0,0,0.28)] outline-none transition-[border-color,background-color,box-shadow] duration-micro ease-smooth focus:bg-white dark:focus:bg-[#222227] focus:border-[#0071e3] dark:focus:border-[#0a84ff] focus:ring-[3px] focus:ring-[#0071e3]/15"
             />
             {searchQuery && (
               <button
@@ -1275,17 +1283,19 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
             type="button"
             aria-pressed={checkFilter === 'unchecked'}
             onClick={() =>
-              setCheckFilter((prev) => (prev === 'unchecked' ? 'all' : 'unchecked'))
+              React.startTransition(() =>
+                setCheckFilter((prev) => (prev === 'unchecked' ? 'all' : 'unchecked'))
+              )
             }
             title="Lọc nhanh các đơn chờ giao chưa được check xác nhận"
             className={cn(
-              'inline-flex items-center gap-1.5 h-9 px-3 rounded-full text-[12.5px] font-semibold whitespace-nowrap transition-[background-color,color,border-color,transform] duration-micro ease-spring active:scale-[0.96] cursor-pointer border',
+              'inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full text-[12.5px] font-semibold whitespace-nowrap border-0 transition-[background-color,color,transform] duration-micro ease-spring active:scale-[0.96] cursor-pointer',
               checkFilter === 'unchecked'
-                ? 'bg-amber-500/15 dark:bg-amber-500/22 border-amber-500/40 text-amber-700 dark:text-amber-300'
-                : 'bg-white dark:bg-[#1c1c1e] border-black/[0.09] dark:border-white/[0.12] text-[#3a3a3c] dark:text-[#e5e5ea] hover:bg-[#f5f5f7] dark:hover:bg-[#2c2c2e]'
+                ? 'bg-amber-500/15 dark:bg-amber-500/24 hover:bg-amber-500/22 dark:hover:bg-amber-500/30 text-amber-700 dark:text-amber-300'
+                : 'bg-black/[0.05] dark:bg-white/[0.08] hover:bg-black/[0.085] dark:hover:bg-white/[0.13] text-[#1d1d1f] dark:text-[#f5f5f7]'
             )}
           >
-            <SFClockFill size={12} className={checkFilter === 'unchecked' ? 'text-amber-600 dark:text-amber-400' : 'text-[#86868b]'} />
+            <SFClockFill size={12} className={checkFilter === 'unchecked' ? 'text-amber-600 dark:text-amber-400' : 'text-[#86868b] dark:text-[#a1a1a6]'} />
             <span>Chưa check</span>
             {filterCounts.uncheckedPending > 0 && (
               <span
@@ -1293,7 +1303,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
                   'min-w-[18px] h-[18px] px-1.5 inline-flex items-center justify-center rounded-full text-[11px] font-semibold tabular-nums',
                   checkFilter === 'unchecked'
                     ? 'bg-amber-500/20 text-amber-800 dark:text-amber-200'
-                    : 'bg-black/[0.06] dark:bg-white/10 text-[#555558] dark:text-[#d1d1d6]'
+                    : 'bg-black/[0.06] dark:bg-white/[0.11] text-[#555558] dark:text-[#d1d1d6]'
                 )}
               >
                 {filterCounts.uncheckedPending}
@@ -1309,28 +1319,39 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
               : `${filteredRows.length}/${orders.length} đơn PO`}
           </span>
 
-          {/* View Mode Switcher: List vs Grouped by Supplier */}
-          <div className="inline-flex items-center p-0.5 rounded-full bg-[#e8e8ed]/85 dark:bg-[#1c1c1e] border border-black/[0.06] dark:border-white/[0.08]">
+          {/* View Mode Switcher: List vs Grouped by Supplier (120fps Apple Spring Pill) */}
+          <div
+            ref={viewTrackRef}
+            className="relative inline-flex items-center p-1 rounded-full bg-[#e8e8ed]/90 dark:bg-[#16161a] border border-black/[0.05] dark:border-white/[0.07] shadow-[inset_0_1px_2px_rgba(0,0,0,0.05)] dark:shadow-[inset_0_1px_3px_rgba(0,0,0,0.45)]"
+          >
+            <div
+              ref={viewPillRef}
+              aria-hidden="true"
+              className="absolute top-1 bottom-1 left-0 rounded-full bg-white dark:bg-[#36363c] shadow-[0_1px_4px_rgba(0,0,0,0.1),0_0.5px_1px_rgba(0,0,0,0.05)] dark:shadow-[0_2px_8px_rgba(0,0,0,0.45),inset_0_0.5px_0_rgba(255,255,255,0.16)] pointer-events-none z-0"
+              style={{ opacity: 0 }}
+            />
             <button
               type="button"
-              onClick={() => setViewMode('list')}
+              data-tab-id="list"
+              onClick={() => React.startTransition(() => setViewMode('list'))}
               className={cn(
-                'h-7.5 px-3 rounded-full text-[12px] font-semibold transition-[background-color,color,box-shadow] duration-micro cursor-pointer',
+                'relative z-10 h-7 px-3 rounded-full text-[12px] font-semibold transition-[color,transform] duration-micro ease-spring active:scale-[0.97] cursor-pointer whitespace-nowrap',
                 viewMode === 'list'
-                  ? 'bg-white dark:bg-[#2c2c2e] text-[#1d1d1f] dark:text-[#f5f5f7] shadow-[0_1px_3px_rgba(0,0,0,0.08)]'
-                  : 'text-[#6e6e73] dark:text-[#a1a1a6] hover:text-[#1d1d1f] dark:hover:text-white'
+                  ? 'text-[#1d1d1f] dark:text-[#f5f5f7]'
+                  : 'text-[#555558] dark:text-[#a1a1a6] hover:text-[#1d1d1f] dark:hover:text-white'
               )}
             >
               Danh sách
             </button>
             <button
               type="button"
-              onClick={() => setViewMode('supplier')}
+              data-tab-id="supplier"
+              onClick={() => React.startTransition(() => setViewMode('supplier'))}
               className={cn(
-                'h-7.5 px-3 rounded-full text-[12px] font-semibold transition-[background-color,color,box-shadow] duration-micro cursor-pointer',
+                'relative z-10 h-7 px-3 rounded-full text-[12px] font-semibold transition-[color,transform] duration-micro ease-spring active:scale-[0.97] cursor-pointer whitespace-nowrap',
                 viewMode === 'supplier'
-                  ? 'bg-white dark:bg-[#2c2c2e] text-[#1d1d1f] dark:text-[#f5f5f7] shadow-[0_1px_3px_rgba(0,0,0,0.08)]'
-                  : 'text-[#6e6e73] dark:text-[#a1a1a6] hover:text-[#1d1d1f] dark:hover:text-white'
+                  ? 'text-[#1d1d1f] dark:text-[#f5f5f7]'
+                  : 'text-[#555558] dark:text-[#a1a1a6] hover:text-[#1d1d1f] dark:hover:text-white'
               )}
             >
               Theo NCC
@@ -1428,8 +1449,9 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
                           value={group.vendorCode}
                           label="mã NCC"
                           size="sm"
+                          alwaysShowIcon
                           stopPropagation
-                          className="text-[12px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] shrink-0"
+                          className="!ml-0 px-2 py-0.5 rounded-[7px] bg-black/[0.05] dark:bg-white/[0.09] text-[12px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] shrink-0"
                         />
                       )}
                       <span className="text-[13.5px] font-bold text-[#1d1d1f] dark:text-[#f5f5f7] truncate">
@@ -1466,43 +1488,51 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
                     </div>
                   </div>
 
-                  {!isCollapsed && (
-                    isDesktop ? (
-                      <div className="overflow-x-auto scrollbar-thin border-t border-black/[0.05] dark:border-white/[0.07]">
-                        <table className="w-full text-left border-collapse text-[13px] text-[#1d1d1f] dark:text-[#f5f5f7]">
-                          <tbody className="divide-y divide-black/[0.045] dark:divide-white/[0.055]">
-                            {group.rows.map((row) => (
-                              <PODesktopRow
-                                key={row.po.id}
-                                row={row}
-                                checked={checkedIds.has(row.po.id)}
-                                isBusy={quickBusyId === row.po.id}
-                                onSelect={handleSelectPo}
-                                onToggleCheck={handleToggleCheck}
-                                onQuickMarkReceived={handleQuickMarkReceived}
-                                onToggleUnreceivedChecked={handleToggleUnreceivedChecked}
-                              />
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    ) : (
-                      <div className="divide-y divide-black/[0.06] dark:divide-white/[0.08] border-t border-black/[0.05] dark:border-white/[0.07]">
-                        {group.rows.map((row) => (
-                          <POMobileCard
-                            key={row.po.id}
-                            row={row}
-                            checked={checkedIds.has(row.po.id)}
-                            isBusy={quickBusyId === row.po.id}
-                            onSelect={handleSelectPo}
-                            onToggleCheck={handleToggleCheck}
-                            onQuickMarkReceived={handleQuickMarkReceived}
-                            onToggleUnreceivedChecked={handleToggleUnreceivedChecked}
-                          />
-                        ))}
-                      </div>
-                    )
-                  )}
+                  <div
+                    aria-hidden={isCollapsed}
+                    className={cn(
+                      'grid transition-[grid-template-rows,opacity] duration-200 ease-smooth',
+                      isCollapsed ? 'grid-rows-[0fr] opacity-0 pointer-events-none' : 'grid-rows-[1fr] opacity-100'
+                    )}
+                  >
+                    <div className="overflow-hidden min-h-0">
+                      {isDesktop ? (
+                        <div className="overflow-x-auto scrollbar-thin border-t border-black/[0.05] dark:border-white/[0.07]">
+                          <table className="w-full text-left border-collapse text-[13px] text-[#1d1d1f] dark:text-[#f5f5f7]">
+                            <tbody className="divide-y divide-black/[0.045] dark:divide-white/[0.055]">
+                              {group.rows.map((row) => (
+                                <PODesktopRow
+                                  key={row.po.id}
+                                  row={row}
+                                  checked={checkedIds.has(row.po.id)}
+                                  isBusy={quickBusyId === row.po.id}
+                                  onSelect={handleSelectPo}
+                                  onToggleCheck={handleToggleCheck}
+                                  onQuickMarkReceived={handleQuickMarkReceived}
+                                  onToggleUnreceivedChecked={handleToggleUnreceivedChecked}
+                                />
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      ) : (
+                        <div className="divide-y divide-black/[0.06] dark:divide-white/[0.08] border-t border-black/[0.05] dark:border-white/[0.07]">
+                          {group.rows.map((row) => (
+                            <POMobileCard
+                              key={row.po.id}
+                              row={row}
+                              checked={checkedIds.has(row.po.id)}
+                              isBusy={quickBusyId === row.po.id}
+                              onSelect={handleSelectPo}
+                              onToggleCheck={handleToggleCheck}
+                              onQuickMarkReceived={handleQuickMarkReceived}
+                              onToggleUnreceivedChecked={handleToggleUnreceivedChecked}
+                            />
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
                 </div>
               );
             })}
