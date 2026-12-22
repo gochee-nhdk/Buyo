@@ -17,6 +17,7 @@ import {
   SFTrash,
   SFTrayAndArrowUp,
   SFXmark,
+  ZaloLogo,
 } from '@/components/ui/AppleIcon';
 import { useAppleTabSpring, motionTokens } from '@/lib/motion';
 import { cn } from '@/lib/utils';
@@ -34,6 +35,7 @@ import { ConfirmDeleteDialog } from '@/components/ui/ConfirmDeleteDialog';
 import { PODetailDrawer } from './PODetailDrawer';
 import { POReminderSettingsModal } from './POReminderSettingsModal';
 import { PODesktopRow, POMobileCard, type PreparedPORow } from './POTableRow';
+import { QuickCopyChip } from './QuickCopyChip';
 import {
   POActiveFilterStrip,
   type POAmountTier,
@@ -48,10 +50,20 @@ import {
   type POColumnPopoverKey,
 } from './POColumnFilterPopover';
 
-type POFilterTab = 'all' | 'due_today' | 'overdue' | 'upcoming' | 'needs_review' | 'received';
+type POFilterTab =
+  | 'all'
+  | 'action_needed'
+  | 'due_today'
+  | 'overdue'
+  | 'upcoming'
+  | 'needs_review'
+  | 'received';
+
+type POViewMode = 'list' | 'supplier';
 
 const FILTER_TABS: Array<{ id: POFilterTab; label: string }> = [
   { id: 'all', label: 'Tất cả' },
+  { id: 'action_needed', label: 'Cần xử lý' },
   { id: 'due_today', label: 'Hôm nay' },
   { id: 'overdue', label: 'Quá hạn' },
   { id: 'upcoming', label: 'Chờ giao' },
@@ -72,6 +84,51 @@ const PO_PAGE_SIZE = 40;
 
 const formatVND = (amount: number): string =>
   `${Math.round(amount || 0).toLocaleString('vi-VN')} ₫`;
+
+const calcOverdueDays = (deliveryISO: string, todayISO: string): number => {
+  if (!deliveryISO || deliveryISO >= todayISO) return 0;
+  const d1 = new Date(`${deliveryISO}T00:00:00Z`).getTime();
+  const d2 = new Date(`${todayISO}T00:00:00Z`).getTime();
+  if (Number.isNaN(d1) || Number.isNaN(d2)) return 0;
+  return Math.max(0, Math.round((d2 - d1) / 86_400_000));
+};
+
+async function copyTextToClipboard(text: string): Promise<boolean> {
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch {
+    // Fallback below
+  }
+  try {
+    const textarea = document.createElement('textarea');
+    textarea.value = text;
+    textarea.style.position = 'fixed';
+    textarea.style.left = '-9999px';
+    textarea.style.top = '-9999px';
+    document.body.appendChild(textarea);
+    textarea.focus();
+    textarea.select();
+    const ok = document.execCommand('copy');
+    document.body.removeChild(textarea);
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
+interface SupplierPOGroup {
+  key: string;
+  vendorCode: string;
+  vendorName: string;
+  rows: PreparedPORow[];
+  overdueCount: number;
+  uncheckedCount: number;
+  pendingCount: number;
+  totalValue: number;
+}
 
 const normalizeViText = (value: string): string =>
   value
@@ -119,6 +176,8 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
   const deleteBatchOrders = usePOStore((s) => s.deleteBatchOrders);
 
   const [activeTab, setActiveTab] = useState<POFilterTab>('all');
+  const [viewMode, setViewMode] = useState<POViewMode>('list');
+  const [collapsedVendors, setCollapsedVendors] = useState<Set<string>>(new Set());
   const [searchQuery, setSearchQuery] = useState('');
   const [isDragOver, setIsDragOver] = useState(false);
   const [selectedPoId, setSelectedPoId] = useState<string | null>(null);
@@ -296,6 +355,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
         documentDateLabel: formatISODateVi(po.documentDate),
         grandTotalLabel: formatVND(po.grandTotal),
         isPending: po.status === 'scheduled' || po.status === 'partially_received',
+        overdueDays: status === 'overdue' ? calcOverdueDays(po.deliveryDate, todayISO) : 0,
         branchLabel,
         vendorNameTrimmed,
         searchBlob,
@@ -304,6 +364,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
   }, [orders, todayISO]);
 
   const metrics = useMemo(() => {
+    let actionNeeded = 0;
     let dueToday = 0;
     let overdue = 0;
     let upcoming = 0;
@@ -318,13 +379,15 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
       else if (st === 'scheduled' || st === 'partially_received') upcoming++;
       else if (st === 'received') received++;
 
-      if (row.po.needsReview || row.po.confidence < 0.85) needsReview++;
+      const isReview = row.po.needsReview || row.po.confidence < 0.85;
+      if (isReview) needsReview++;
+      if (row.isPending || isReview) actionNeeded++;
       if (row.isPending) {
         openValue += row.po.grandTotal || 0;
       }
     }
 
-    return { dueToday, overdue, upcoming, needsReview, received, openValue };
+    return { actionNeeded, dueToday, overdue, upcoming, needsReview, received, openValue };
   }, [preparedRows]);
 
   const uniqueBranches = useMemo(() => {
@@ -486,6 +549,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
 
     const matched = preparedRows.filter((row) => {
       const { po, status: st } = row;
+      if (activeTab === 'action_needed' && !row.isPending && !po.needsReview && po.confidence >= 0.85) return false;
       if (activeTab === 'due_today' && st !== 'due_today') return false;
       if (activeTab === 'overdue' && st !== 'overdue') return false;
       if (activeTab === 'upcoming' && st !== 'scheduled' && st !== 'partially_received') return false;
@@ -712,256 +776,357 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
     }
   };
 
+  const supplierGroups = useMemo<SupplierPOGroup[]>(() => {
+    if (viewMode !== 'supplier') return [];
+    const map = new Map<string, SupplierPOGroup>();
+    for (let i = 0; i < filteredRows.length; i++) {
+      const row = filteredRows[i];
+      const code = (row.po.vendorCode || '').trim();
+      const name = row.vendorNameTrimmed || 'Chưa rõ nhà cung cấp';
+      const key = code || name;
+      let group = map.get(key);
+      if (!group) {
+        group = {
+          key,
+          vendorCode: code,
+          vendorName: name,
+          rows: [],
+          overdueCount: 0,
+          uncheckedCount: 0,
+          pendingCount: 0,
+          totalValue: 0,
+        };
+        map.set(key, group);
+      }
+      group.rows.push(row);
+      if (row.status === 'overdue') group.overdueCount++;
+      if (row.isPending) {
+        group.pendingCount++;
+        if (!row.po.unreceivedCheckedAt) group.uncheckedCount++;
+      }
+      group.totalValue += row.po.grandTotal || 0;
+    }
+    return Array.from(map.values()).sort(
+      (a, b) =>
+        b.overdueCount - a.overdueCount ||
+        b.pendingCount - a.pendingCount ||
+        b.totalValue - a.totalValue ||
+        a.vendorName.localeCompare(b.vendorName, 'vi')
+    );
+  }, [filteredRows, viewMode]);
+
+  const handleToggleVendorGroup = useCallback((key: string) => {
+    setCollapsedVendors((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  }, []);
+
+  const handleCopySupplierZalo = useCallback(async (e: React.MouseEvent, group: SupplierPOGroup) => {
+    e.stopPropagation();
+    const targetRows = group.rows.filter((r) => r.isPending);
+    const listRows = targetRows.length > 0 ? targetRows : group.rows;
+    const lines = [
+      `Chào anh/chị ${group.vendorName}, em gửi danh sách ${listRows.length} đơn PO cần kiểm tra lịch giao:`,
+      ...listRows.slice(0, 15).map((r) => {
+        const delayText = r.overdueDays > 0 ? ` - trễ ${r.overdueDays} ngày` : '';
+        const itemSummary = `${r.firstItemName}${r.po.items.length > 1 ? ` (+${r.po.items.length - 1} SKU)` : ''}`;
+        return `- PO ${r.cleanPoNumber} (giao ${r.deliveryDateLabel}${delayText}): ${itemSummary} · SL ${r.totalQtyLabel}`;
+      }),
+      listRows.length > 15 ? `- ... và ${listRows.length - 15} đơn PO khác` : '',
+      'Nhờ anh/chị xác nhận giúp em thời gian giao hàng dự kiến của các đơn trên nhé. Em cảm ơn!',
+    ].filter(Boolean);
+
+    const ok = await copyTextToClipboard(lines.join('\n'));
+    if (ok) {
+      toast.success(`Đã sao chép tin nhắn nhắc Zalo · ${group.vendorName}`);
+    } else {
+      toast.error('Không thể sao chép vào khay nhớ tạm');
+    }
+  }, []);
+
   const uploadDoneCount = uploadQueue.filter(
     (u) => u.status === 'done' || u.status === 'duplicate' || u.status === 'error'
   ).length;
 
   return (
-    <div className="max-w-[1440px] mx-auto space-y-4">
-      {/* Top Action Header & KPI Strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <button
-          type="button"
-          onClick={() => setActiveTab((prev) => (prev === 'due_today' ? 'all' : 'due_today'))}
-          className={cn(
-            'text-left p-4 rounded-[20px] bg-white dark:bg-[#141418]/95 border shadow-[0_4px_16px_rgba(0,0,0,0.03)] dark:shadow-[0_4px_16px_rgba(0,0,0,0.28)] transition-[border-color,box-shadow,transform] duration-micro ease-spring hover:-translate-y-[1px] hover:shadow-[0_8px_24px_rgba(0,0,0,0.06)] active:scale-[0.985] cursor-pointer',
-            activeTab === 'due_today'
-              ? 'border-amber-500 ring-1 ring-amber-500/30'
-              : 'border-white/70 dark:border-white/10 hover:border-amber-500/40'
-          )}
-        >
-          <div className="flex items-center justify-between">
-            <span className="text-[12.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
-              Giao hôm nay
-            </span>
-            <span className="w-7 h-7 rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center">
-              <SFClockFill size={14} />
-            </span>
-          </div>
-          <div className="mt-2 text-[24px] font-bold tracking-tight tabular-nums text-amber-600 dark:text-amber-400">
-            {metrics.dueToday}
-          </div>
-        </button>
+    <div
+      className="relative max-w-[1440px] mx-auto space-y-3"
+      onDragOver={(e) => {
+        e.preventDefault();
+        if (!isDragOver) setIsDragOver(true);
+      }}
+      onDragLeave={(e) => {
+        e.preventDefault();
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+          setIsDragOver(false);
+        }
+      }}
+      onDrop={(e) => {
+        e.preventDefault();
+        setIsDragOver(false);
+        if (e.dataTransfer?.files?.length) {
+          void handleFilesSelected(e.dataTransfer.files);
+        }
+      }}
+    >
+      <input
+        ref={fileInputRef}
+        type="file"
+        multiple
+        accept=".pdf,application/pdf,image/png,image/jpeg,image/webp"
+        className="hidden"
+        onChange={(e) => {
+          if (e.target.files?.length) {
+            void handleFilesSelected(e.target.files);
+            e.target.value = '';
+          }
+        }}
+      />
 
-        <button
-          type="button"
-          onClick={() => setActiveTab((prev) => (prev === 'overdue' ? 'all' : 'overdue'))}
-          className={cn(
-            'text-left p-4 rounded-[20px] bg-white dark:bg-[#141418]/95 border shadow-[0_4px_16px_rgba(0,0,0,0.03)] dark:shadow-[0_4px_16px_rgba(0,0,0,0.28)] transition-[border-color,box-shadow,transform] duration-micro ease-spring hover:-translate-y-[1px] hover:shadow-[0_8px_24px_rgba(0,0,0,0.06)] active:scale-[0.985] cursor-pointer',
-            activeTab === 'overdue'
-              ? 'border-rose-500 ring-1 ring-rose-500/30'
-              : 'border-white/70 dark:border-white/10 hover:border-rose-500/40'
-          )}
-        >
-          <div className="flex items-center justify-between">
-            <span className="text-[12.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
-              Quá hạn chưa về
-            </span>
-            <span className="w-7 h-7 rounded-xl bg-rose-500/15 text-rose-600 dark:text-rose-400 flex items-center justify-center">
-              <SFExclamationmarkTriangleFill size={14} />
-            </span>
+      {/* Full-Page Solid-Surface Drag & Drop Overlay (only visible while dragging files) */}
+      {isDragOver && orders.length > 0 && (
+        <div className="fixed inset-4 z-50 rounded-[24px] border-2 border-dashed border-[#0071e3] bg-white/95 dark:bg-[#141418]/95 shadow-[0_24px_64px_rgba(0,113,227,0.22)] flex flex-col items-center justify-center gap-3 pointer-events-none apple-popover-enter">
+          <div className="w-14 h-14 rounded-2xl bg-[#0071e3] text-white flex items-center justify-center shadow-[0_10px_28px_rgba(0,113,227,0.35)]">
+            <SFTrayAndArrowUp size={26} />
           </div>
-          <div className="mt-2 text-[24px] font-bold tracking-tight tabular-nums text-rose-600 dark:text-rose-400">
-            {metrics.overdue}
+          <div className="text-[17px] font-bold text-[#1d1d1f] dark:text-[#f5f5f7]">
+            Thả tệp PO vào đây để quét ngay
           </div>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab((prev) => (prev === 'upcoming' ? 'all' : 'upcoming'))}
-          className={cn(
-            'text-left p-4 rounded-[20px] bg-white dark:bg-[#141418]/95 border shadow-[0_4px_16px_rgba(0,0,0,0.03)] dark:shadow-[0_4px_16px_rgba(0,0,0,0.28)] transition-[border-color,box-shadow,transform] duration-micro ease-spring hover:-translate-y-[1px] hover:shadow-[0_8px_24px_rgba(0,0,0,0.06)] active:scale-[0.985] cursor-pointer',
-            activeTab === 'upcoming'
-              ? 'border-[#0071e3] ring-1 ring-[#0071e3]/30'
-              : 'border-white/70 dark:border-white/10 hover:border-[#0071e3]/40'
-          )}
-        >
-          <div className="flex items-center justify-between">
-            <span className="text-[12.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
-              Chờ giao hàng
-            </span>
-            <span className="w-7 h-7 rounded-xl bg-[#0071e3]/12 text-[#0071e3] dark:text-[#4da6ff] flex items-center justify-center">
-              <SFShippingboxFill size={14} />
-            </span>
-          </div>
-          <div className="mt-2 text-[24px] font-bold tracking-tight tabular-nums text-[#0071e3] dark:text-[#4da6ff]">
-            {metrics.upcoming}
-          </div>
-        </button>
-
-        <div className="p-4 rounded-[20px] bg-white dark:bg-[#141418]/95 border border-white/70 dark:border-white/10 shadow-[0_4px_16px_rgba(0,0,0,0.03)] dark:shadow-[0_4px_16px_rgba(0,0,0,0.28)]">
-          <div className="flex items-center justify-between">
-            <span className="text-[12.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
-              Giá trị đang chờ giao
-            </span>
-            <span className="w-7 h-7 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
-              <SFCheckmarkCircleFill size={14} />
-            </span>
-          </div>
-          <div className="mt-2 text-[20px] sm:text-[22px] font-bold tracking-tight tabular-nums text-[#1d1d1f] dark:text-[#f5f5f7] truncate">
-            {formatVND(metrics.openValue)}
+          <div className="text-[13px] text-[#6e6e73] dark:text-[#a1a1a6]">
+            Hỗ trợ hàng loạt tệp PDF và ảnh chụp (JPG, PNG, WEBP) · Tự động tách NCC, số PO, ngày giao & mặt hàng
           </div>
         </div>
-      </div>
+      )}
 
-      {/* Ultra-Fast Bulk PO Dropzone - Apple HIG Solid-Surface Card */}
-      <div
-        onDragOver={(e) => {
-          e.preventDefault();
-          if (!isDragOver) setIsDragOver(true);
-        }}
-        onDragLeave={(e) => {
-          e.preventDefault();
-          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
-            setIsDragOver(false);
-          }
-        }}
-        onDrop={(e) => {
-          e.preventDefault();
-          setIsDragOver(false);
-          if (e.dataTransfer?.files?.length) {
-            void handleFilesSelected(e.dataTransfer.files);
-          }
-        }}
-        className={cn(
-          'relative overflow-hidden rounded-[22px] border border-dashed px-5 py-4 transition-[border-color,background-color,box-shadow] duration-micro ease-smooth',
-          isDragOver
-            ? 'border-[#0071e3] bg-[#0071e3]/[0.055] dark:bg-[#0a84ff]/[0.14] ring-[3px] ring-[#0071e3]/18 shadow-[0_14px_36px_rgba(0,113,227,0.16)]'
-            : 'border-black/[0.12] dark:border-white/[0.14] bg-white dark:bg-[#141418] shadow-[0_4px_20px_rgba(0,0,0,0.03)] dark:shadow-[0_6px_24px_rgba(0,0,0,0.36)] hover:border-[#0071e3]/40 dark:hover:border-[#0a84ff]/40'
-        )}
-      >
-        <input
-          ref={fileInputRef}
-          type="file"
-          multiple
-          accept=".pdf,application/pdf,image/png,image/jpeg,image/webp"
-          className="hidden"
-          onChange={(e) => {
-            if (e.target.files?.length) {
-              void handleFilesSelected(e.target.files);
-              e.target.value = '';
-            }
-          }}
-        />
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-3.5 min-w-0">
-            <div
-              className={cn(
-                'w-11 h-11 rounded-[14px] flex items-center justify-center shrink-0 transition-[transform,background-color,box-shadow,color] duration-micro ease-spring',
-                isDragOver
-                  ? 'bg-[#0071e3] text-white scale-[1.06] shadow-[0_8px_20px_rgba(0,113,227,0.32)]'
-                  : 'bg-[#0071e3]/[0.09] dark:bg-[#0a84ff]/[0.18] text-[#0071e3] dark:text-[#5ac8fa]'
-              )}
-            >
-              {isUploading ? (
-                <SFArrowClockwise size={19} className="animate-spin" />
-              ) : (
-                <SFTrayAndArrowUp size={19} />
-              )}
+      {/* Compact Clickable Apple HIG Metric Strip (reclaims ~140px vertical space) */}
+      <div className="rounded-[18px] bg-white dark:bg-[#141418] border border-black/[0.06] dark:border-white/[0.09] shadow-[0_2px_12px_rgba(0,0,0,0.03)] dark:shadow-[0_4px_18px_rgba(0,0,0,0.3)] overflow-hidden">
+        <div className="grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-black/[0.06] dark:divide-white/[0.08]">
+          <button
+            type="button"
+            onClick={() => setActiveTab((prev) => (prev === 'due_today' ? 'all' : 'due_today'))}
+            className={cn(
+              'flex items-center justify-between gap-2 px-4 py-2.5 text-left transition-colors duration-micro cursor-pointer',
+              activeTab === 'due_today'
+                ? 'bg-amber-500/[0.09] dark:bg-amber-500/[0.14]'
+                : 'hover:bg-black/[0.025] dark:hover:bg-white/[0.03]'
+            )}
+          >
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className="w-7 h-7 rounded-[10px] bg-amber-500/14 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                <SFClockFill size={13.5} />
+              </span>
+              <span className="text-[12.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] truncate">
+                Giao hôm nay
+              </span>
             </div>
-            <div className="min-w-0 text-center sm:text-left">
-              <div className="text-[14.5px] font-bold tracking-[-0.015em] text-[#1d1d1f] dark:text-[#f5f5f7] leading-snug">
-                {isUploading
-                  ? `Đang quét hàng loạt (${uploadDoneCount}/${uploadQueue.length} tệp)...`
-                  : isDragOver
-                  ? 'Thả tệp PO vào đây để quét ngay'
-                  : 'Kéo thả hàng loạt file PO (PDF hoặc ảnh chụp) vào đây'}
-              </div>
-              <div className="mt-1 flex flex-wrap items-center justify-center sm:justify-start gap-x-2 gap-y-1 text-[12.5px] text-[#6e6e73] dark:text-[#a1a1a6]">
-                <span>Tự động tách NCC, số PO, ngày giao, mã hàng, barcode, số lượng, tổng tiền</span>
-                <span className="hidden sm:inline text-black/20 dark:text-white/20">·</span>
-                <span className="inline-flex items-center gap-1 text-[12px] font-medium text-[#1d1d1f]/80 dark:text-[#f5f5f7]/80">
-                  <kbd className="px-1.5 py-0.5 rounded-[6px] bg-[#f5f5f7] dark:bg-[#2c2c2e] border border-black/[0.08] dark:border-white/[0.12] text-[10.5px] font-semibold font-sans text-[#1d1d1f] dark:text-[#f5f5f7]">
-                    Ctrl+V
-                  </kbd>
-                  <span>dán ảnh nhanh</span>
-                </span>
-              </div>
-            </div>
-          </div>
+            <span className="text-[20px] font-bold tracking-tight tabular-nums text-amber-600 dark:text-amber-400 shrink-0">
+              {metrics.dueToday}
+            </span>
+          </button>
 
           <button
             type="button"
-            onClick={() => fileInputRef.current?.click()}
-            className="inline-flex items-center gap-1.5 h-9.5 px-4.5 rounded-full bg-[#0071e3] hover:bg-[#0077ed] active:bg-[#0066cc] text-white text-[13px] font-semibold tracking-[-0.01em] shrink-0 transition-[background-color,transform] duration-micro ease-spring active:scale-[0.97] cursor-pointer"
+            onClick={() => setActiveTab((prev) => (prev === 'overdue' ? 'all' : 'overdue'))}
+            className={cn(
+              'flex items-center justify-between gap-2 px-4 py-2.5 text-left transition-colors duration-micro cursor-pointer',
+              activeTab === 'overdue'
+                ? 'bg-rose-500/[0.09] dark:bg-rose-500/[0.14]'
+                : 'hover:bg-black/[0.025] dark:hover:bg-white/[0.03]'
+            )}
           >
-            <SFArrowUpDocument size={14} />
-            Chọn tệp PO
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className="w-7 h-7 rounded-[10px] bg-rose-500/14 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
+                <SFExclamationmarkTriangleFill size={13.5} />
+              </span>
+              <span className="text-[12.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] truncate">
+                Quá hạn chưa về
+              </span>
+            </div>
+            <span className="text-[20px] font-bold tracking-tight tabular-nums text-rose-600 dark:text-rose-400 shrink-0">
+              {metrics.overdue}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab((prev) => (prev === 'upcoming' ? 'all' : 'upcoming'))}
+            className={cn(
+              'flex items-center justify-between gap-2 px-4 py-2.5 text-left transition-colors duration-micro cursor-pointer',
+              activeTab === 'upcoming'
+                ? 'bg-[#0071e3]/[0.08] dark:bg-[#0a84ff]/[0.15]'
+                : 'hover:bg-black/[0.025] dark:hover:bg-white/[0.03]'
+            )}
+          >
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className="w-7 h-7 rounded-[10px] bg-[#0071e3]/12 text-[#0071e3] dark:text-[#4da6ff] flex items-center justify-center shrink-0">
+                <SFShippingboxFill size={13.5} />
+              </span>
+              <span className="text-[12.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] truncate">
+                Chờ giao hàng
+              </span>
+            </div>
+            <span className="text-[20px] font-bold tracking-tight tabular-nums text-[#0071e3] dark:text-[#4da6ff] shrink-0">
+              {metrics.upcoming}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab((prev) => (prev === 'action_needed' ? 'all' : 'action_needed'))}
+            title="Nhấn để lọc tất cả đơn đang chờ xử lý"
+            className={cn(
+              'flex items-center justify-between gap-2 px-4 py-2.5 text-left transition-colors duration-micro cursor-pointer',
+              activeTab === 'action_needed'
+                ? 'bg-emerald-500/[0.08] dark:bg-emerald-500/[0.14]'
+                : 'hover:bg-black/[0.025] dark:hover:bg-white/[0.03]'
+            )}
+          >
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className="w-7 h-7 rounded-[10px] bg-emerald-500/14 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                <SFCheckmarkCircleFill size={13.5} />
+              </span>
+              <span className="text-[12.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] truncate">
+                Giá trị chờ giao
+              </span>
+            </div>
+            <span className="text-[15.5px] xl:text-[16.5px] font-bold tracking-tight tabular-nums text-[#1d1d1f] dark:text-[#f5f5f7] whitespace-nowrap shrink-0">
+              {formatVND(metrics.openValue)}
+            </span>
           </button>
         </div>
-
-        {/* Live Streaming Upload Progress Strip - Apple HIG borderless soft-tinted chips */}
-        {uploadQueue.length > 0 && (
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="mt-4 pt-3.5 border-t border-black/[0.06] dark:border-white/[0.08] space-y-2.5 animate-fade-in-up"
-          >
-            <div className="flex items-center justify-between text-[12px]">
-              <div className="inline-flex items-center gap-2">
-                <span className="font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] tabular-nums">
-                  Tiến trình nhập ({uploadDoneCount}/{uploadQueue.length})
-                </span>
-                {!isUploading && uploadDoneCount === uploadQueue.length && (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 text-[11px] font-semibold">
-                    <SFCheckmark size={9} />
-                    Hoàn tất
-                  </span>
-                )}
-              </div>
-              {!isUploading && (
-                <button
-                  type="button"
-                  onClick={clearUploadQueue}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11.5px] text-[#6e6e73] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/[0.05] dark:hover:bg-white/[0.08] font-medium transition-[color,background-color,transform] duration-micro ease-spring active:scale-[0.96] cursor-pointer"
-                >
-                  <SFXmark size={10} />
-                  Ẩn danh sách
-                </button>
-              )}
-            </div>
-            <div className="h-1.5 w-full rounded-full bg-black/[0.06] dark:bg-white/[0.09] overflow-hidden">
-              <div
-                className={cn(
-                  'h-full rounded-full transition-[width,background-color] duration-300 ease-smooth',
-                  !isUploading && uploadDoneCount === uploadQueue.length
-                    ? 'bg-[#34c759] dark:bg-[#30d158]'
-                    : 'bg-[#0071e3] dark:bg-[#0a84ff]'
-                )}
-                style={{
-                  width: `${uploadQueue.length > 0 ? Math.round((uploadDoneCount / uploadQueue.length) * 100) : 0}%`,
-                }}
-              />
-            </div>
-            <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto scrollbar-thin">
-              {uploadQueue.map((item) => (
-                <span
-                  key={item.id}
-                  className={cn(
-                    'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11.5px] font-semibold tabular-nums transition-[background-color,transform] duration-micro ease-spring',
-                    item.status === 'done'
-                      ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
-                      : item.status === 'duplicate'
-                      ? 'bg-black/[0.05] dark:bg-white/[0.09] text-[#555558] dark:text-[#d1d1d6]'
-                      : item.status === 'error'
-                      ? 'bg-rose-500/12 text-rose-700 dark:text-rose-300'
-                      : 'bg-[#0071e3]/12 text-[#0066cc] dark:text-[#4da6ff]'
-                  )}
-                  title={item.error || item.fileName}
-                >
-                  <span className="truncate max-w-[160px]">{item.poNumber || item.fileName}</span>
-                  {item.status === 'done' && <SFCheckmark size={10} />}
-                  {item.status === 'duplicate' && <span className="font-medium opacity-75">Trùng</span>}
-                  {item.status === 'error' && <span className="font-medium">Lỗi</span>}
-                  {item.status === 'ai_fallback' && <span className="font-medium">AI</span>}
-                </span>
-              ))}
-            </div>
-          </div>
-        )}
       </div>
 
-      {/* Filter & Search Toolbar - Apple HIG Solid-Surface Controls */}
-      <div className="flex flex-col 2xl:flex-row 2xl:items-center justify-between gap-2.5">
+      {/* Full Bulk PO Dropzone shown inline ONLY when workspace is empty */}
+      {orders.length === 0 && (
+        <div
+          className={cn(
+            'relative overflow-hidden rounded-[20px] border border-dashed px-5 py-4 transition-[border-color,background-color,box-shadow] duration-micro ease-smooth',
+            isDragOver
+              ? 'border-[#0071e3] bg-[#0071e3]/[0.055] dark:bg-[#0a84ff]/[0.14] ring-[3px] ring-[#0071e3]/18 shadow-[0_14px_36px_rgba(0,113,227,0.16)]'
+              : 'border-black/[0.12] dark:border-white/[0.14] bg-white dark:bg-[#141418] shadow-[0_4px_20px_rgba(0,0,0,0.03)] dark:shadow-[0_6px_24px_rgba(0,0,0,0.36)] hover:border-[#0071e3]/40 dark:hover:border-[#0a84ff]/40'
+          )}
+        >
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div className="flex items-center gap-3.5 min-w-0">
+              <div
+                className={cn(
+                  'w-10 h-10 rounded-[13px] flex items-center justify-center shrink-0 transition-[transform,background-color,box-shadow,color] duration-micro ease-spring',
+                  isDragOver
+                    ? 'bg-[#0071e3] text-white scale-[1.06] shadow-[0_8px_20px_rgba(0,113,227,0.32)]'
+                    : 'bg-[#0071e3]/[0.09] dark:bg-[#0a84ff]/[0.18] text-[#0071e3] dark:text-[#5ac8fa]'
+                )}
+              >
+                {isUploading ? (
+                  <SFArrowClockwise size={18} className="animate-spin" />
+                ) : (
+                  <SFTrayAndArrowUp size={18} />
+                )}
+              </div>
+              <div className="min-w-0 text-center sm:text-left">
+                <div className="text-[14px] font-bold tracking-[-0.015em] text-[#1d1d1f] dark:text-[#f5f5f7] leading-snug">
+                  {isUploading
+                    ? `Đang quét hàng loạt (${uploadDoneCount}/${uploadQueue.length} tệp)...`
+                    : isDragOver
+                    ? 'Thả tệp PO vào đây để quét ngay'
+                    : 'Kéo thả hàng loạt file PO (PDF hoặc ảnh chụp) vào đây'}
+                </div>
+                <div className="mt-0.5 flex flex-wrap items-center justify-center sm:justify-start gap-x-2 gap-y-1 text-[12px] text-[#6e6e73] dark:text-[#a1a1a6]">
+                  <span>Tự động tách NCC, số PO, ngày giao, mã hàng, barcode, số lượng, tổng tiền</span>
+                  <span className="hidden sm:inline text-black/20 dark:text-white/20">·</span>
+                  <span className="inline-flex items-center gap-1 text-[11.5px] font-medium text-[#1d1d1f]/80 dark:text-[#f5f5f7]/80">
+                    <kbd className="px-1.5 py-0.5 rounded-[6px] bg-[#f5f5f7] dark:bg-[#2c2c2e] border border-black/[0.08] dark:border-white/[0.12] text-[10px] font-semibold font-sans text-[#1d1d1f] dark:text-[#f5f5f7]">
+                      Ctrl+V
+                    </kbd>
+                    <span>dán ảnh nhanh</span>
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="inline-flex items-center gap-1.5 h-9 px-4 rounded-full bg-[#0071e3] hover:bg-[#0077ed] active:bg-[#0066cc] text-white text-[13px] font-semibold tracking-[-0.01em] shrink-0 transition-[background-color,transform] duration-micro ease-spring active:scale-[0.97] cursor-pointer"
+            >
+              <SFArrowUpDocument size={14} />
+              Chọn tệp PO
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Live Streaming Upload Progress Strip (visible only while uploading or reviewing recent batch) */}
+      {uploadQueue.length > 0 && (
+        <div className="px-4 py-3 rounded-[18px] bg-white dark:bg-[#141418] border border-black/[0.06] dark:border-white/[0.09] shadow-[0_2px_10px_rgba(0,0,0,0.03)] space-y-2 animate-fade-in-up">
+          <div className="flex items-center justify-between text-[12px]">
+            <div className="inline-flex items-center gap-2">
+              {isUploading && <SFArrowClockwise size={13} className="animate-spin text-[#0071e3]" />}
+              <span className="font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] tabular-nums">
+                Tiến trình nhập ({uploadDoneCount}/{uploadQueue.length})
+              </span>
+              {!isUploading && uploadDoneCount === uploadQueue.length && (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 text-[11px] font-semibold">
+                  <SFCheckmark size={9} />
+                  Hoàn tất
+                </span>
+              )}
+            </div>
+            {!isUploading && (
+              <button
+                type="button"
+                onClick={clearUploadQueue}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11.5px] text-[#6e6e73] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/[0.05] dark:hover:bg-white/[0.08] font-medium transition-[color,background-color,transform] duration-micro ease-spring active:scale-[0.96] cursor-pointer"
+              >
+                <SFXmark size={10} />
+                Ẩn danh sách
+              </button>
+            )}
+          </div>
+          <div className="h-1.5 w-full rounded-full bg-black/[0.06] dark:bg-white/[0.09] overflow-hidden">
+            <div
+              className={cn(
+                'h-full rounded-full transition-[width,background-color] duration-300 ease-smooth',
+                !isUploading && uploadDoneCount === uploadQueue.length
+                  ? 'bg-[#34c759] dark:bg-[#30d158]'
+                  : 'bg-[#0071e3] dark:bg-[#0a84ff]'
+              )}
+              style={{
+                width: `${uploadQueue.length > 0 ? Math.round((uploadDoneCount / uploadQueue.length) * 100) : 0}%`,
+              }}
+            />
+          </div>
+          <div className="flex flex-wrap gap-1.5 max-h-20 overflow-y-auto scrollbar-thin">
+            {uploadQueue.map((item) => (
+              <span
+                key={item.id}
+                className={cn(
+                  'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold tabular-nums transition-[background-color,transform] duration-micro ease-spring',
+                  item.status === 'done'
+                    ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
+                    : item.status === 'duplicate'
+                    ? 'bg-black/[0.05] dark:bg-white/[0.09] text-[#555558] dark:text-[#d1d1d6]'
+                    : item.status === 'error'
+                    ? 'bg-rose-500/12 text-rose-700 dark:text-rose-300'
+                    : 'bg-[#0071e3]/12 text-[#0066cc] dark:text-[#4da6ff]'
+                )}
+                title={item.error || item.fileName}
+              >
+                <span className="truncate max-w-[160px]">{item.poNumber || item.fileName}</span>
+                {item.status === 'done' && <SFCheckmark size={9.5} />}
+                {item.status === 'duplicate' && <span className="font-medium opacity-75">Trùng</span>}
+                {item.status === 'error' && <span className="font-medium">Lỗi</span>}
+                {item.status === 'ai_fallback' && <span className="font-medium">AI</span>}
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Tier 1 Toolbar: Smart Filter Tabs + Primary Actions */}
+      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-2.5">
         {/* Segmented Filter Control with 120fps Apple Spring Pill */}
         <div className="shrink-0 max-w-full overflow-x-auto scrollbar-none">
           <div
@@ -978,6 +1143,8 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
               const count =
                 tab.id === 'all'
                   ? orders.length
+                  : tab.id === 'action_needed'
+                  ? metrics.actionNeeded
                   : tab.id === 'due_today'
                   ? metrics.dueToday
                   : tab.id === 'overdue'
@@ -995,7 +1162,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
                   data-tab-id={tab.id}
                   onClick={() => React.startTransition(() => setActiveTab(tab.id))}
                   className={cn(
-                    'relative z-10 inline-flex items-center gap-1.5 px-3 h-8 rounded-full text-[12.5px] whitespace-nowrap transition-[color,transform] duration-micro ease-spring active:scale-[0.97] cursor-pointer',
+                    'relative z-10 inline-flex items-center gap-1.5 px-2.5 sm:px-3 h-8 rounded-full text-[12.5px] whitespace-nowrap transition-[color,transform] duration-micro ease-spring active:scale-[0.97] cursor-pointer',
                     active
                       ? 'font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]'
                       : 'font-medium text-[#555558] dark:text-[#a1a1a6] hover:text-[#1d1d1f] dark:hover:text-white'
@@ -1010,6 +1177,8 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
                           ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
                           : tab.id === 'due_today'
                           ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                          : tab.id === 'action_needed'
+                          ? 'bg-[#0071e3]/14 text-[#0066cc] dark:text-[#64b5ff]'
                           : active
                           ? 'bg-black/[0.07] dark:bg-white/14 text-[#1d1d1f] dark:text-[#f5f5f7]'
                           : 'bg-black/[0.06] dark:bg-white/10 text-[#555558] dark:text-[#d1d1d6]'
@@ -1024,11 +1193,63 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
           </div>
         </div>
 
-        {/* Search + Right Actions */}
-        <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 2xl:shrink-0">
-          <div className="relative flex-1 min-w-[200px] sm:max-w-[340px] 2xl:w-64 2xl:flex-none">
+        {/* Primary Right Action Buttons */}
+        <div className="flex flex-wrap items-center gap-2 xl:shrink-0">
+          {visibleCheckedIds.length > 0 && (
+            <button
+              type="button"
+              disabled={isBatchDeleting}
+              onClick={() => setConfirmBatchDeleteOpen(true)}
+              className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full bg-rose-600 hover:bg-rose-700 text-white text-[12.5px] font-semibold whitespace-nowrap shrink-0 shadow-[0_2px_8px_rgba(225,29,72,0.24)] transition-[background-color,transform,box-shadow] duration-micro ease-spring active:scale-[0.96] disabled:opacity-60 cursor-pointer"
+            >
+              <SFTrash size={13} />
+              Xoá ({visibleCheckedIds.length})
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setReminderModalOpen(true)}
+            className="inline-flex items-center gap-1.5 h-9 px-3 rounded-full bg-white dark:bg-[#1c1c1e] border border-black/[0.1] dark:border-white/[0.12] hover:border-black/[0.16] dark:hover:border-white/[0.2] hover:bg-[#f5f5f7] dark:hover:bg-[#2c2c2e] text-[12.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] whitespace-nowrap shrink-0 shadow-[0_1px_3px_rgba(0,0,0,0.03)] transition-[background-color,border-color,transform,box-shadow] duration-micro ease-spring active:scale-[0.96] cursor-pointer"
+          >
+            <SFBellBadgeFill size={13.5} className="text-amber-500" />
+            Nhắc giao
+          </button>
+
+          <button
+            type="button"
+            onClick={handleExportExcel}
+            className="inline-flex items-center gap-1.5 h-9 px-3 rounded-full bg-white dark:bg-[#1c1c1e] border border-black/[0.1] dark:border-white/[0.12] hover:border-black/[0.16] dark:hover:border-white/[0.2] hover:bg-[#f5f5f7] dark:hover:bg-[#2c2c2e] text-[12.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] whitespace-nowrap shrink-0 shadow-[0_1px_3px_rgba(0,0,0,0.03)] transition-[background-color,border-color,transform,box-shadow] duration-micro ease-spring active:scale-[0.96] cursor-pointer"
+          >
+            <SFTablecells size={13.5} className="text-emerald-600 dark:text-emerald-400" />
+            Xuất Excel
+          </button>
+
+          {orders.length > 0 && (
+            <button
+              type="button"
+              disabled={isUploading}
+              onClick={() => fileInputRef.current?.click()}
+              title="Chọn tệp PDF/ảnh PO, kéo thả vào màn hình hoặc nhấn Ctrl+V để dán ảnh nhanh"
+              className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full bg-[#0071e3] hover:bg-[#0077ed] active:bg-[#0066cc] text-white text-[12.5px] font-semibold whitespace-nowrap shrink-0 transition-[background-color,transform] duration-micro ease-spring active:scale-[0.97] disabled:opacity-60 cursor-pointer"
+            >
+              {isUploading ? (
+                <SFArrowClockwise size={13.5} className="animate-spin" />
+              ) : (
+                <SFArrowUpDocument size={13.5} />
+              )}
+              <span>{isUploading ? `${uploadDoneCount}/${uploadQueue.length}` : 'Nhập PO'}</span>
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Tier 2 Productivity Bar: Search + 1-Click Unchecked Filter + List/Supplier View Switcher */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[240px]">
+          <div className="relative flex-1 min-w-[220px] max-w-[380px]">
             <SFMagnifyingglass
-              size={14}
+              size={13.5}
               className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#6e6e73] dark:text-[#a1a1a6] pointer-events-none"
             />
             <input
@@ -1036,7 +1257,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Tìm số PO, NCC, mã hàng, barcode..."
-              className="w-full h-9.5 pl-9.5 pr-8 rounded-full bg-white dark:bg-[#1c1c1e] border border-black/[0.1] dark:border-white/[0.12] text-[16px] sm:text-[13.5px] text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#86868b] shadow-[0_1px_3px_rgba(0,0,0,0.03)] outline-none transition-[border-color,box-shadow] duration-micro ease-smooth focus:border-[#0071e3] focus:ring-[3px] focus:ring-[#0071e3]/15"
+              className="w-full h-9 pl-9 pr-8 rounded-full bg-white dark:bg-[#1c1c1e] border border-black/[0.09] dark:border-white/[0.12] text-[16px] sm:text-[13px] text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#86868b] shadow-[0_1px_3px_rgba(0,0,0,0.025)] outline-none transition-[border-color,box-shadow] duration-micro ease-smooth focus:border-[#0071e3] focus:ring-[3px] focus:ring-[#0071e3]/15"
             />
             {searchQuery && (
               <button
@@ -1050,35 +1271,71 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
             )}
           </div>
 
-          {visibleCheckedIds.length > 0 && (
+          <button
+            type="button"
+            aria-pressed={checkFilter === 'unchecked'}
+            onClick={() =>
+              setCheckFilter((prev) => (prev === 'unchecked' ? 'all' : 'unchecked'))
+            }
+            title="Lọc nhanh các đơn chờ giao chưa được check xác nhận"
+            className={cn(
+              'inline-flex items-center gap-1.5 h-9 px-3 rounded-full text-[12.5px] font-semibold whitespace-nowrap transition-[background-color,color,border-color,transform] duration-micro ease-spring active:scale-[0.96] cursor-pointer border',
+              checkFilter === 'unchecked'
+                ? 'bg-amber-500/15 dark:bg-amber-500/22 border-amber-500/40 text-amber-700 dark:text-amber-300'
+                : 'bg-white dark:bg-[#1c1c1e] border-black/[0.09] dark:border-white/[0.12] text-[#3a3a3c] dark:text-[#e5e5ea] hover:bg-[#f5f5f7] dark:hover:bg-[#2c2c2e]'
+            )}
+          >
+            <SFClockFill size={12} className={checkFilter === 'unchecked' ? 'text-amber-600 dark:text-amber-400' : 'text-[#86868b]'} />
+            <span>Chưa check</span>
+            {filterCounts.uncheckedPending > 0 && (
+              <span
+                className={cn(
+                  'min-w-[18px] h-[18px] px-1.5 inline-flex items-center justify-center rounded-full text-[11px] font-semibold tabular-nums',
+                  checkFilter === 'unchecked'
+                    ? 'bg-amber-500/20 text-amber-800 dark:text-amber-200'
+                    : 'bg-black/[0.06] dark:bg-white/10 text-[#555558] dark:text-[#d1d1d6]'
+                )}
+              >
+                {filterCounts.uncheckedPending}
+              </span>
+            )}
+          </button>
+        </div>
+
+        <div className="flex items-center gap-2.5 shrink-0">
+          <span className="hidden md:inline text-[12px] font-medium text-[#6e6e73] dark:text-[#a1a1a6] tabular-nums">
+            {viewMode === 'supplier'
+              ? `${supplierGroups.length} NCC · ${filteredRows.length} đơn`
+              : `${filteredRows.length}/${orders.length} đơn PO`}
+          </span>
+
+          {/* View Mode Switcher: List vs Grouped by Supplier */}
+          <div className="inline-flex items-center p-0.5 rounded-full bg-[#e8e8ed]/85 dark:bg-[#1c1c1e] border border-black/[0.06] dark:border-white/[0.08]">
             <button
               type="button"
-              disabled={isBatchDeleting}
-              onClick={() => setConfirmBatchDeleteOpen(true)}
-              className="inline-flex items-center gap-1.5 h-9.5 px-3.5 rounded-full bg-rose-600 hover:bg-rose-700 text-white text-[12.5px] font-semibold whitespace-nowrap shrink-0 shadow-[0_2px_8px_rgba(225,29,72,0.24)] transition-[background-color,transform,box-shadow] duration-micro ease-spring active:scale-[0.96] disabled:opacity-60 cursor-pointer"
+              onClick={() => setViewMode('list')}
+              className={cn(
+                'h-7.5 px-3 rounded-full text-[12px] font-semibold transition-[background-color,color,box-shadow] duration-micro cursor-pointer',
+                viewMode === 'list'
+                  ? 'bg-white dark:bg-[#2c2c2e] text-[#1d1d1f] dark:text-[#f5f5f7] shadow-[0_1px_3px_rgba(0,0,0,0.08)]'
+                  : 'text-[#6e6e73] dark:text-[#a1a1a6] hover:text-[#1d1d1f] dark:hover:text-white'
+              )}
             >
-              <SFTrash size={13} />
-              Xoá ({visibleCheckedIds.length})
+              Danh sách
             </button>
-          )}
-
-          <button
-            type="button"
-            onClick={() => setReminderModalOpen(true)}
-            className="inline-flex items-center gap-1.5 h-9.5 px-3.5 rounded-full bg-white dark:bg-[#1c1c1e] border border-black/[0.1] dark:border-white/[0.12] hover:border-black/[0.16] dark:hover:border-white/[0.2] hover:bg-[#f5f5f7] dark:hover:bg-[#2c2c2e] text-[12.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] whitespace-nowrap shrink-0 shadow-[0_1px_3px_rgba(0,0,0,0.03)] transition-[background-color,border-color,transform,box-shadow] duration-micro ease-spring active:scale-[0.96] cursor-pointer"
-          >
-            <SFBellBadgeFill size={14} className="text-amber-500" />
-            Nhắc giao hàng
-          </button>
-
-          <button
-            type="button"
-            onClick={handleExportExcel}
-            className="inline-flex items-center gap-1.5 h-9.5 px-3.5 rounded-full bg-white dark:bg-[#1c1c1e] border border-black/[0.1] dark:border-white/[0.12] hover:border-black/[0.16] dark:hover:border-white/[0.2] hover:bg-[#f5f5f7] dark:hover:bg-[#2c2c2e] text-[12.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] whitespace-nowrap shrink-0 shadow-[0_1px_3px_rgba(0,0,0,0.03)] transition-[background-color,border-color,transform,box-shadow] duration-micro ease-spring active:scale-[0.96] cursor-pointer"
-          >
-            <SFTablecells size={14} className="text-emerald-600 dark:text-emerald-400" />
-            Xuất Excel
-          </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('supplier')}
+              className={cn(
+                'h-7.5 px-3 rounded-full text-[12px] font-semibold transition-[background-color,color,box-shadow] duration-micro cursor-pointer',
+                viewMode === 'supplier'
+                  ? 'bg-white dark:bg-[#2c2c2e] text-[#1d1d1f] dark:text-[#f5f5f7] shadow-[0_1px_3px_rgba(0,0,0,0.08)]'
+                  : 'text-[#6e6e73] dark:text-[#a1a1a6] hover:text-[#1d1d1f] dark:hover:text-white'
+              )}
+            >
+              Theo NCC
+            </button>
+          </div>
         </div>
       </div>
 
@@ -1139,6 +1396,116 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
                 Đặt lại bộ lọc cột
               </button>
             )}
+          </div>
+        ) : viewMode === 'supplier' ? (
+          <div className="divide-y divide-black/[0.06] dark:divide-white/[0.08]">
+            {supplierGroups.map((group) => {
+              const isCollapsed = collapsedVendors.has(group.key);
+              return (
+                <div key={group.key} className="bg-white dark:bg-[#141418]">
+                  <div
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => handleToggleVendorGroup(group.key)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        handleToggleVendorGroup(group.key);
+                      }
+                    }}
+                    className="px-4 py-3 bg-[#f8f8fa] dark:bg-[#19191f] hover:bg-[#f2f2f7] dark:hover:bg-[#1f1f26] flex flex-wrap items-center justify-between gap-2.5 transition-colors duration-micro cursor-pointer select-none"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                      <SFChevronDown
+                        size={11}
+                        className={cn(
+                          'text-[#6e6e73] dark:text-[#a1a1a6] shrink-0 transition-transform duration-200 ease-spring',
+                          isCollapsed && '-rotate-90'
+                        )}
+                      />
+                      {group.vendorCode && (
+                        <QuickCopyChip
+                          value={group.vendorCode}
+                          label="mã NCC"
+                          size="sm"
+                          stopPropagation
+                          className="text-[12px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] shrink-0"
+                        />
+                      )}
+                      <span className="text-[13.5px] font-bold text-[#1d1d1f] dark:text-[#f5f5f7] truncate">
+                        {group.vendorName}
+                      </span>
+                      <span className="px-2 py-0.5 rounded-full bg-black/[0.05] dark:bg-white/[0.09] text-[11px] font-semibold text-[#555558] dark:text-[#d1d1d6] tabular-nums shrink-0">
+                        {group.rows.length} đơn
+                      </span>
+                      {group.overdueCount > 0 && (
+                        <span className="px-2 py-0.5 rounded-full bg-rose-500/14 text-rose-600 dark:text-rose-400 text-[11px] font-semibold tabular-nums shrink-0">
+                          {group.overdueCount} quá hạn
+                        </span>
+                      )}
+                      {group.uncheckedCount > 0 && (
+                        <span className="px-2 py-0.5 rounded-full bg-amber-500/14 text-amber-700 dark:text-amber-300 text-[11px] font-semibold tabular-nums shrink-0">
+                          {group.uncheckedCount} chưa check
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-2.5 shrink-0">
+                      <span className="text-[13px] font-bold tabular-nums text-[#1d1d1f] dark:text-[#f5f5f7] whitespace-nowrap">
+                        {formatVND(group.totalValue)}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={(e) => void handleCopySupplierZalo(e, group)}
+                        title="Sao chép danh sách các đơn PO chờ giao của NCC này để gửi Zalo"
+                        className="inline-flex items-center gap-1.5 h-7.5 px-2.5 rounded-full text-[11.5px] font-semibold bg-[#0068ff]/10 dark:bg-[#0a84ff]/18 text-[#0068ff] dark:text-[#64b5ff] hover:bg-[#0068ff] hover:text-white transition-[background-color,color,transform] duration-micro ease-spring active:scale-[0.96] cursor-pointer"
+                      >
+                        <ZaloLogo size={13} />
+                        <span>Nhắc Zalo</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {!isCollapsed && (
+                    isDesktop ? (
+                      <div className="overflow-x-auto scrollbar-thin border-t border-black/[0.05] dark:border-white/[0.07]">
+                        <table className="w-full text-left border-collapse text-[13px] text-[#1d1d1f] dark:text-[#f5f5f7]">
+                          <tbody className="divide-y divide-black/[0.045] dark:divide-white/[0.055]">
+                            {group.rows.map((row) => (
+                              <PODesktopRow
+                                key={row.po.id}
+                                row={row}
+                                checked={checkedIds.has(row.po.id)}
+                                isBusy={quickBusyId === row.po.id}
+                                onSelect={handleSelectPo}
+                                onToggleCheck={handleToggleCheck}
+                                onQuickMarkReceived={handleQuickMarkReceived}
+                                onToggleUnreceivedChecked={handleToggleUnreceivedChecked}
+                              />
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    ) : (
+                      <div className="divide-y divide-black/[0.06] dark:divide-white/[0.08] border-t border-black/[0.05] dark:border-white/[0.07]">
+                        {group.rows.map((row) => (
+                          <POMobileCard
+                            key={row.po.id}
+                            row={row}
+                            checked={checkedIds.has(row.po.id)}
+                            isBusy={quickBusyId === row.po.id}
+                            onSelect={handleSelectPo}
+                            onToggleCheck={handleToggleCheck}
+                            onQuickMarkReceived={handleQuickMarkReceived}
+                            onToggleUnreceivedChecked={handleToggleUnreceivedChecked}
+                          />
+                        ))}
+                      </div>
+                    )
+                  )}
+                </div>
+              );
+            })}
           </div>
         ) : (
           <>

@@ -43,6 +43,7 @@ export interface PreparedPORow {
   documentDateLabel: string;
   grandTotalLabel: string;
   isPending: boolean;
+  overdueDays: number;
   branchLabel: string;
   vendorNameTrimmed: string;
   searchBlob: string;
@@ -71,7 +72,19 @@ function formatShortCheckTime(iso?: string | null): string {
 
 export const PODesktopRow: React.FC<PORowProps> = React.memo(
   ({ row, checked, isBusy, onSelect, onToggleCheck, onQuickMarkReceived, onToggleUnreceivedChecked }) => {
-    const { po, status, cleanPoNumber, totalQtyLabel, firstItemCode, firstItemName, deliveryDateLabel, documentDateLabel, grandTotalLabel, isPending } = row;
+    const {
+      po,
+      status,
+      cleanPoNumber,
+      totalQtyLabel,
+      firstItemCode,
+      firstItemName,
+      deliveryDateLabel,
+      documentDateLabel,
+      grandTotalLabel,
+      isPending,
+      overdueDays,
+    } = row;
     const badge = PO_STATUS_BADGE[status];
     const isUnreceivedChecked = Boolean(isPending && po.unreceivedCheckedAt);
     const checkedTimeLabel = isUnreceivedChecked ? formatShortCheckTime(po.unreceivedCheckedAt) : '';
@@ -81,7 +94,7 @@ export const PODesktopRow: React.FC<PORowProps> = React.memo(
         onClick={() => onSelect(po.id)}
         className="group bg-white dark:bg-[#141418] hover:bg-[#f5f7fa] dark:hover:bg-[#1c1c22] transition-colors duration-micro cursor-pointer"
       >
-        <td className="w-11 min-w-[44px] pl-4 pr-2 py-3 text-center" onClick={(e) => onToggleCheck(e, po.id)}>
+        <td className="w-11 min-w-[44px] pl-4 pr-2 py-2.5 text-center" onClick={(e) => onToggleCheck(e, po.id)}>
           <input
             type="checkbox"
             checked={checked}
@@ -90,7 +103,7 @@ export const PODesktopRow: React.FC<PORowProps> = React.memo(
             className="w-4 h-4 rounded text-[#0066cc] dark:text-[#2997ff] accent-[#0071e3] border-black/20 dark:border-white/20 focus:ring-0 focus:ring-offset-0 cursor-pointer active:scale-90 transition-transform duration-100 align-middle"
           />
         </td>
-        <td className="py-3 px-2.5 align-middle whitespace-nowrap">
+        <td className="py-2.5 px-2.5 align-middle whitespace-nowrap">
           <div className="flex items-center gap-1.5">
             <QuickCopyChip
               value={cleanPoNumber}
@@ -106,12 +119,12 @@ export const PODesktopRow: React.FC<PORowProps> = React.memo(
             )}
           </div>
           {po.note && (
-            <div className="mt-0.5 pl-1.5 text-[11.5px] text-[#6e6e73] dark:text-[#a1a1a6] truncate max-w-[140px]">
+            <div className="mt-0.5 pl-1.5 text-[11px] text-[#6e6e73] dark:text-[#a1a1a6] truncate max-w-[140px]">
               {po.note}
             </div>
           )}
         </td>
-        <td className="py-3 px-2.5 align-middle max-w-[205px] xl:max-w-[235px]">
+        <td className="py-2.5 px-2.5 align-middle max-w-[215px] xl:max-w-[250px]">
           <div className="flex items-center gap-1.5">
             {po.vendorCode ? (
               <QuickCopyChip
@@ -125,14 +138,14 @@ export const PODesktopRow: React.FC<PORowProps> = React.memo(
               <span className="text-[12.5px] font-medium text-[#6e6e73] dark:text-[#a1a1a6]">-</span>
             )}
           </div>
-          <div className="mt-0.5 text-[12.5px] font-medium text-[#515154] dark:text-[#c7c7cc] truncate">
+          <div className="mt-0.5 text-[12px] font-medium text-[#515154] dark:text-[#c7c7cc] truncate">
             {po.vendorName || 'Chưa rõ NCC'}
           </div>
         </td>
-        <td className="py-3 px-2.5 align-middle whitespace-nowrap">
+        <td className="py-2.5 px-2.5 align-middle whitespace-nowrap">
           <div
             className={cn(
-              'font-semibold tabular-nums',
+              'font-semibold tabular-nums text-[13px]',
               status === 'overdue'
                 ? 'text-rose-600 dark:text-rose-400'
                 : status === 'due_today'
@@ -142,15 +155,21 @@ export const PODesktopRow: React.FC<PORowProps> = React.memo(
           >
             {deliveryDateLabel}
           </div>
-          <div className="text-[11px] text-[#6e6e73] dark:text-[#a1a1a6] tabular-nums">
-            Đặt: {documentDateLabel}
+          <div className="text-[11px] tabular-nums">
+            {status === 'overdue' && overdueDays > 0 ? (
+              <span className="font-semibold text-rose-600/85 dark:text-rose-400/90">
+                Trễ {overdueDays} ngày
+              </span>
+            ) : (
+              <span className="text-[#6e6e73] dark:text-[#a1a1a6]">Đặt: {documentDateLabel}</span>
+            )}
           </div>
         </td>
-        <td className="py-3 px-2.5 align-middle max-w-[195px] xl:max-w-[225px]">
-          <div className="text-[#1d1d1f] dark:text-[#f5f5f7] truncate font-medium">
+        <td className="py-2.5 px-2.5 align-middle max-w-[205px] xl:max-w-[240px]">
+          <div className="text-[#1d1d1f] dark:text-[#f5f5f7] truncate font-medium text-[13px]">
             {firstItemName}
           </div>
-          <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11.5px] text-[#6e6e73] dark:text-[#a1a1a6] tabular-nums">
+          <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-[#6e6e73] dark:text-[#a1a1a6] tabular-nums">
             {firstItemCode && (
               <QuickCopyChip
                 value={firstItemCode}
@@ -164,11 +183,11 @@ export const PODesktopRow: React.FC<PORowProps> = React.memo(
             </span>
           </div>
         </td>
-        <td className="py-3 px-2.5 align-middle text-right font-semibold tabular-nums text-[#1d1d1f] dark:text-[#f5f5f7] whitespace-nowrap">
+        <td className="py-2.5 px-2.5 align-middle text-right font-semibold tabular-nums text-[#1d1d1f] dark:text-[#f5f5f7] whitespace-nowrap">
           {grandTotalLabel}
         </td>
-        <td className="py-3 px-2.5 align-middle whitespace-nowrap">
-          <div className="flex flex-col items-start gap-1">
+        <td className="py-2.5 px-2.5 align-middle whitespace-nowrap">
+          <div className="flex flex-wrap items-center gap-1.5">
             <span className={cn('px-2.5 py-0.5 rounded-full text-[11.5px] font-semibold', badge.className)}>
               {badge.label}
             </span>
@@ -177,13 +196,13 @@ export const PODesktopRow: React.FC<PORowProps> = React.memo(
                 title={checkedTimeLabel ? `Đã kiểm tra xác nhận chưa giao lúc ${checkedTimeLabel}` : 'Đã kiểm tra xác nhận chưa giao'}
                 className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-semibold bg-amber-500/12 text-amber-700 dark:text-amber-300"
               >
-                <SFClockFill size={9.5} />
-                Đã check · Chưa giao
+                <SFClockFill size={9} />
+                Đã check
               </span>
             )}
           </div>
         </td>
-        <td className="sticky right-0 z-10 py-3 px-3 align-middle text-right whitespace-nowrap bg-white dark:bg-[#141418] group-hover:bg-[#f5f7fa] dark:group-hover:bg-[#1c1c22] border-l border-black/[0.06] dark:border-white/[0.08] transition-colors duration-micro">
+        <td className="sticky right-0 z-10 py-2.5 px-3 align-middle text-right whitespace-nowrap bg-white dark:bg-[#141418] group-hover:bg-[#f5f7fa] dark:group-hover:bg-[#1c1c22] border-l border-black/[0.06] dark:border-white/[0.08] transition-colors duration-micro">
           {isPending ? (
             <div className="inline-flex items-center justify-end gap-1.5">
               <button
@@ -232,7 +251,7 @@ PODesktopRow.displayName = 'PODesktopRow';
 
 export const POMobileCard: React.FC<PORowProps> = React.memo(
   ({ row, isBusy, onSelect, onQuickMarkReceived, onToggleUnreceivedChecked }) => {
-    const { po, status, cleanPoNumber, firstItemCode, firstItemName, deliveryDateLabel, grandTotalLabel, isPending } = row;
+    const { po, status, cleanPoNumber, firstItemCode, firstItemName, deliveryDateLabel, grandTotalLabel, isPending, overdueDays } = row;
     const badge = PO_STATUS_BADGE[status];
     const isUnreceivedChecked = Boolean(isPending && po.unreceivedCheckedAt);
 
@@ -289,7 +308,14 @@ export const POMobileCard: React.FC<PORowProps> = React.memo(
           </div>
         )}
         <div className="flex items-center justify-between text-[12.5px] text-[#6e6e73] dark:text-[#a1a1a6]">
-          <span>Giao: {deliveryDateLabel}</span>
+          <span className="tabular-nums">
+            Giao: {deliveryDateLabel}
+            {status === 'overdue' && overdueDays > 0 && (
+              <span className="ml-1.5 font-semibold text-rose-600 dark:text-rose-400">
+                (Trễ {overdueDays} ngày)
+              </span>
+            )}
+          </span>
           <span className="font-bold text-[#1d1d1f] dark:text-[#f5f5f7] tabular-nums">
             {grandTotalLabel}
           </span>
