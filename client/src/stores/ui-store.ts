@@ -28,17 +28,22 @@ const getSystemPreference = (): 'light' | 'dark' => {
 
 /**
  * Default low-power mode detection:
- * Enabled automatically only when device has <= 4 logical CPU cores.
+ * Enabled automatically on legacy/low-spec devices with <= 4 logical CPU cores
+ * or <= 2 GB reported deviceMemory.
  * Intentionally ignores OS `prefers-reduced-motion: reduce` per Always-On Motion policy.
  */
 export const detectDefaultLowPowerMode = (): boolean => {
-  if (typeof window === 'undefined') return false;
+  if (typeof window === 'undefined' || typeof navigator === 'undefined') return false;
   const lowCpuCores =
-    typeof navigator !== 'undefined' &&
     typeof navigator.hardwareConcurrency === 'number' &&
     navigator.hardwareConcurrency > 0 &&
     navigator.hardwareConcurrency <= 4;
-  return lowCpuCores;
+  const deviceMemory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
+  const lowMemory =
+    typeof deviceMemory === 'number' &&
+    deviceMemory > 0 &&
+    deviceMemory <= 2;
+  return lowCpuCores || lowMemory;
 };
 
 /**

@@ -743,7 +743,7 @@ export const AppShell: React.FC = () => {
         </header>
 
         {/* Page Content Viewport - Keep-Alive primary routes for 0ms lag-free switching */}
-        <main id="main-content" tabIndex={-1} ref={mainRef} className="flex-1 p-4 sm:p-5 lg:p-6 pl-[max(1rem,env(safe-area-inset-left,0px))] pr-[max(1rem,env(safe-area-inset-right,0px))] pb-24 sm:pb-24 lg:pb-24 overflow-y-auto overflow-x-hidden fm-scroll-stable overscroll-y-contain [-webkit-overflow-scrolling:touch] focus:outline-none">
+        <main id="main-content" tabIndex={-1} ref={mainRef} className="flex-1 p-4 sm:p-5 lg:p-6 pl-[max(1rem,env(safe-area-inset-left,0px))] pr-[max(1rem,env(safe-area-inset-right,0px))] pb-[calc(6rem+env(safe-area-inset-bottom,0px))] overflow-y-auto overflow-x-hidden fm-scroll-stable overscroll-y-contain [-webkit-overflow-scrolling:touch] focus:outline-none">
           {hasVisitedWorkspace && (
             <div
               aria-hidden={!isWorkspaceRoute}

@@ -491,14 +491,26 @@
     --macos-window-bg: #1E1E1E;
     --macos-separator: rgba(255, 255, 255, 0.15);
   }
+  /* Progressive Apple HIG 2027 Native CSS linear() Physical Spring Physics
+     (Chrome 113+, Edge 113+, Firefox 112+, Safari 17.2+; older browsers keep cubic-bezier fallbacks) */
+  @supports (animation-timing-function: linear(0, 1)) {
+    :root {
+      --motion-ease-spring: linear(0, 0.012, 0.047 2.2%, 0.172 4.8%, 0.569 11.4%, 0.779 16.2%, 0.903 21.1%, 0.968 26.2%, 0.996 31.8%, 1.007 38.4%, 1.008 46.5%, 1.002 65%, 1);
+      --motion-ease-snappy: linear(0, 0.018, 0.068 2.1%, 0.238 4.7%, 0.678 10.6%, 0.869 15.3%, 0.958 20.5%, 0.994 26.8%, 1.004 35.4%, 1.002 52%, 1);
+      --motion-ease-bounce: linear(0, 0.014, 0.056 2.1%, 0.21 4.6%, 0.642 10.1%, 0.892 14.5%, 1.018 19.3%, 1.052 24.4%, 1.038 31.2%, 1.008 42.5%, 0.998 58%, 1);
+    }
+  }
+
   html, body, #root {
     height: 100%;
     margin: 0;
     padding: 0;
     overflow: hidden;
-    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Segoe UI", Roboto, "Helvetica Neue", system-ui, sans-serif;
+    overscroll-behavior: none;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Segoe UI", Roboto, "Ubuntu", "Cantarell", "Noto Sans", "Helvetica Neue", system-ui, sans-serif;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    font-synthesis-weight: none;
     text-rendering: optimizeLegibility;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
@@ -2054,13 +2066,10 @@ tbody td {
   color: #f5f5f7;
 }
 
-/* Subtle Apple glass fluid specular gleam across the capsule */
+/* Subtle Apple glass fluid specular gleam across the capsule (100% GPU compositor-only transform) */
 .apple-toast-shimmer {
   position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  inset: 0;
   border-radius: inherit;
   pointer-events: none;
   background: linear-gradient(
@@ -2070,12 +2079,8 @@ tbody td {
     rgba(255, 255, 255, 0.4) 40%,
     transparent 55%
   );
-  background-size: 200% 100%;
-  animation: appleGlassGleam 1.2s cubic-bezier(0.16, 1, 0.3, 1) 1;
-}
-
-.apple-toast-shimmer:hover {
-  animation: appleGlassGleam 1.2s cubic-bezier(0.16, 1, 0.3, 1) 1;
+  transform: translate3d(-120%, 0, 0);
+  animation: appleGlassGleam 1.1s var(--motion-ease-smooth) 1 both;
 }
 
 .dark .apple-toast-shimmer {
@@ -2086,16 +2091,15 @@ tbody td {
     rgba(255, 255, 255, 0.18) 40%,
     transparent 55%
   );
-  background-size: 200% 100%;
 }
 
-/* Glass specular gleam - faster, GPU-only background-position */
+/* Glass specular gleam - pure GPU translate3d (zero main-thread repaints) */
 @keyframes appleGlassGleam {
   0% {
-    background-position: 220% 0;
+    transform: translate3d(-120%, 0, 0);
   }
   100% {
-    background-position: -220% 0;
+    transform: translate3d(120%, 0, 0);
   }
 }
 
@@ -2382,8 +2386,7 @@ tbody td {
   opacity: 0;
   pointer-events: none;
   transform: scale3d(0.84, 0.84, 1) translate3d(0, -2px, 0);
-  will-change: transform, opacity;
-  transition: opacity 200ms cubic-bezier(0.22, 1, 0.36, 1),
+  transition: opacity 200ms var(--motion-ease-smooth),
               transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
               background-color 160ms ease,
               border-color 160ms ease,
@@ -3676,7 +3679,7 @@ button:not(:disabled):not([data-no-motion]),
 
 button:not(:disabled):not([data-no-motion]):active,
 [role="button"]:not([aria-disabled="true"]):not([data-no-motion]):active {
-  transform: scale(0.965);
+  transform: scale3d(0.965, 0.965, 1);
   transition-duration: var(--motion-duration-press);
 }
 
@@ -3686,11 +3689,11 @@ button:not(:disabled):not([data-no-motion]):active,
 @keyframes appleDraftCardEnter {
   0% {
     opacity: 0;
-    transform: translateY(14px) scale(0.96);
+    transform: translate3d(0, 14px, 0) scale3d(0.96, 0.96, 1);
   }
   100% {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
   }
 }
 
@@ -3701,7 +3704,7 @@ button:not(:disabled):not([data-no-motion]):active,
 /* Motion Policy: Always keep Apple Liquid Glass animations active regardless of OS reduced-motion or battery-saver settings */
 
 /* ==========================================================================
-   Universal Tailwind-Style Micro Animations (Always Available)
+   Universal Tailwind-Style Micro Animations (Always Available, GPU-Only)
    ========================================================================== */
 @keyframes universalFadeIn {
   from { opacity: 0; }
@@ -3709,23 +3712,23 @@ button:not(:disabled):not([data-no-motion]):active,
 }
 
 @keyframes universalZoomIn95 {
-  from { opacity: 0; transform: scale(0.95); }
-  to { opacity: 1; transform: scale(1); }
+  from { opacity: 0; transform: scale3d(0.95, 0.95, 1); }
+  to { opacity: 1; transform: scale3d(1, 1, 1); }
 }
 
 @keyframes universalZoomIn75 {
-  from { opacity: 0; transform: scale(0.75); }
-  to { opacity: 1; transform: scale(1); }
+  from { opacity: 0; transform: scale3d(0.75, 0.75, 1); }
+  to { opacity: 1; transform: scale3d(1, 1, 1); }
 }
 
 @keyframes universalSlideDown {
-  from { opacity: 0; transform: translateY(-8px); }
-  to { opacity: 1; transform: translateY(0); }
+  from { opacity: 0; transform: translate3d(0, -8px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
 }
 
 @keyframes universalSlideUp {
-  from { opacity: 0; transform: translateY(8px); }
-  to { opacity: 1; transform: translateY(0); }
+  from { opacity: 0; transform: translate3d(0, 8px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
 }
 
 .animate-in {
@@ -3770,10 +3773,12 @@ button:not(:disabled):not([data-no-motion]):active,
 
 /* ==========================================================================
    Cross-OS Scrollbar Polish (Windows, Linux, macOS, Firefox, Chromium, Safari)
-   & Touch-Device Hover Safety (@media (hover: hover) and (pointer: fine))
+   & Touch-Device Hover Safety + WCAG 2.2 / Apple HIG Coarse-Pointer Targets
    ========================================================================== */
-.fm-scroll-stable {
-  scrollbar-gutter: stable;
+@media (hover: hover) and (pointer: fine) {
+  .fm-scroll-stable {
+    scrollbar-gutter: stable;
+  }
 }
 
 .scrollbar-thin,
@@ -3809,12 +3814,55 @@ button:not(:disabled):not([data-no-motion]):active,
   background-color: rgba(255, 255, 255, 0.22);
 }
 
-/* Prevent stuck hover states on touch screens (iOS / Android) */
-@media (hover: none) and (pointer: coarse) {
+/* Prevent stuck hover states on touch screens (iPhone, iPad, Android) */
+@media (hover: none) {
   .liquid-lens-circle:hover:not(:disabled),
+  .liquid-lens-pill:hover:not(:disabled),
   .liquid-glass-macos27-toast:hover,
-  .apple-file-attachment:hover {
+  .apple-file-attachment:hover,
+  .apple-file-preview-btn:hover,
+  .apple-file-download-btn:hover,
+  .apple-file-delete-btn:hover {
     transform: none;
+  }
+
+  .fm-tinted-pill-surface:hover:not(:disabled) {
+    background: rgba(0, 113, 227, 0.11);
+    color: #0066cc;
+  }
+  .dark .fm-tinted-pill-surface:hover:not(:disabled) {
+    background: rgba(10, 132, 255, 0.18);
+    color: #64d2ff;
+  }
+  .fm-danger-glass-pill:hover:not(:disabled) {
+    background: rgba(255, 59, 48, 0.11);
+    color: #d70015;
+  }
+  .dark .fm-danger-glass-pill:hover:not(:disabled) {
+    background: rgba(255, 69, 58, 0.18);
+    color: #ff6961;
+  }
+}
+
+/* Apple HIG & WCAG 2.2 Comfortable Touch Target Ergonomics on Phones & Tablets */
+@media (pointer: coarse) {
+  .liquid-glass-segmented-track {
+    height: 42px;
+  }
+
+  .apple-file-attachment .apple-file-preview-btn,
+  .apple-file-attachment .apple-file-download-btn,
+  .apple-file-attachment .apple-file-delete-btn {
+    width: 36px;
+    height: 36px;
+  }
+
+  .apple-img-wrapper .apple-img-delete-btn,
+  .apple-img-delete-btn {
+    width: 32px;
+    height: 32px;
+    min-width: 32px;
+    min-height: 32px;
   }
 }
 

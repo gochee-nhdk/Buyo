@@ -296,4 +296,36 @@ assert.strictEqual(
 );
 console.log('[PASS] 10. Zero Ambiguous Tailwind Arbitrary Easing Guard passed');
 
+// 11. Cross-Platform / Cross-OS / Apple HIG 2027 linear() Spring & Legacy Hardware Guards
+assert.ok(
+  /@supports\s*\(\s*animation-timing-function\s*:\s*linear\(0,\s*1\)\s*\)/.test(indexCss) &&
+    /--motion-ease-spring:\s*linear\(/.test(indexCss),
+  'index.css must progressively enhance --motion-ease-spring with native CSS linear() spring inside @supports'
+);
+const gleamMatch = indexCss.match(/@keyframes\s+appleGlassGleam\s*\{[\s\S]*?\}\s*\}/);
+assert.ok(
+  gleamMatch && !/background-position/.test(gleamMatch[0]) && /translate3d/.test(gleamMatch[0]),
+  'appleGlassGleam must use GPU-only translate3d instead of main-thread background-position repaints'
+);
+assert.ok(
+  /@media\s*\(\s*hover\s*:\s*none\s*\)/.test(indexCss) &&
+    /@media\s*\(\s*pointer\s*:\s*coarse\s*\)/.test(indexCss),
+  'index.css must include touch hover-safety (@media (hover: none)) and coarse-pointer ergonomics (@media (pointer: coarse))'
+);
+const indexHtml = fs.readFileSync(path.resolve(__dirname, '../../index.html'), 'utf8');
+assert.ok(
+  /media="print"\s+onload="this\.media='all'"/.test(indexHtml),
+  'index.html must load optional Google Fonts asynchronously so initial render is never blocked'
+);
+Object.defineProperty(globalThis, 'navigator', {
+  value: { hardwareConcurrency: 8, deviceMemory: 2 },
+  configurable: true,
+});
+assert.strictEqual(
+  detectDefaultLowPowerMode(),
+  true,
+  'deviceMemory <= 2 GB must auto-enable lowPowerMode even when hardwareConcurrency > 4'
+);
+console.log('[PASS] 11. Cross-Platform, Apple HIG 2027 linear() Spring & Legacy Hardware Guards passed');
+
 console.log('=== ALL WCAG REDUCED-MOTION, LOW-POWER & ANTI-LAG PERFORMANCE TESTS PASSED ===');
