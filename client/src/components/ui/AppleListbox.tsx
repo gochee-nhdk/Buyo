@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect, useCallback, useLayoutEffect, useId
 import { createPortal } from 'react-dom';
 import { cn } from '@/lib/utils';
 import { SFChevronDown, SFCheckmark, SFPlus } from 'sf-symbols-lib';
+import { useAnchoredPopover } from '@/hooks/useAnchoredPopover';
 import { useAnimatedPresence } from '@/hooks/useAnimatedPresence';
 import { motionTokens } from '@/lib/motion';
 import { zIndexTokens } from '@/lib/designTokens';
@@ -61,47 +62,22 @@ export const AppleListbox: React.FC<AppleListboxProps> = ({
   const loopCycleHeightRef = useRef<number>(0);
   const { shouldRender, isExiting } = useAnimatedPresence(isOpen, motionTokens.duration.exit);
 
-  // Floating coordinates for portaled popover
-  const [coords, setCoords] = useState<{
-    top?: number;
-    bottom?: number;
-    left: number;
-    width: number;
-    placement: 'bottom' | 'top';
-  } | null>(null);
-
   // Normalize options into AppleListboxOption[]
   const normalizedOptions: AppleListboxOption[] = options.map((opt) =>
     typeof opt === 'string' ? { value: opt, label: opt } : opt
   );
 
-  const updateCoords = useCallback(() => {
-    if (!triggerRef.current) return;
-    const rect = triggerRef.current.getBoundingClientRect();
-    const viewportH = window.innerHeight;
-    const viewportW = window.innerWidth;
-    const estimatedH = 240;
-
-    const spaceBelow = viewportH - rect.bottom;
-    const spaceAbove = rect.top;
-
-    let placement: 'bottom' | 'top' = 'bottom';
-
-    // If space below is not enough for the listbox and space above is larger, place on top
-    if (spaceBelow < estimatedH && spaceAbove > spaceBelow) {
-      placement = 'top';
-    }
-
-    const popoverWidth = Math.max(compact ? 180 : 0, rect.width);
-
-    setCoords({
-      top: placement === 'bottom' ? rect.bottom + 6 : undefined,
-      bottom: placement === 'top' ? viewportH - rect.top + 6 : undefined,
-      left: Math.max(8, Math.min(viewportW - popoverWidth - 8, rect.left)),
-      width: popoverWidth,
-      placement,
-    });
-  }, [compact]);
+  // Floating coordinates for portaled popover (layout-shift & scroll safe)
+  const coords = useAnchoredPopover({
+    active: Boolean(usePortal && shouldRender),
+    anchorEl: triggerRef.current,
+    popoverWidth: (anchorW) => Math.max(compact ? 180 : 0, anchorW),
+    preferredHeight: 240,
+    align: 'start',
+    gap: 6,
+    margin: 8,
+    onAnchorHidden: isOpen ? () => setIsOpen(false) : undefined,
+  });
 
   const handleLoopScroll = useCallback(() => {
     if (!infiniteLoop) return;
@@ -118,7 +94,6 @@ export const AppleListbox: React.FC<AppleListboxProps> = ({
 
   useLayoutEffect(() => {
     if (isOpen) {
-      updateCoords();
       requestAnimationFrame(() => {
         const listEl = listRef.current;
         if (!listEl) return;
@@ -142,20 +117,7 @@ export const AppleListbox: React.FC<AppleListboxProps> = ({
         }
       });
     }
-  }, [isOpen, updateCoords, infiniteLoop]);
-
-  useEffect(() => {
-    if (!isOpen) return;
-    const handleScrollOrResize = () => {
-      updateCoords();
-    };
-    window.addEventListener('scroll', handleScrollOrResize, true);
-    window.addEventListener('resize', handleScrollOrResize);
-    return () => {
-      window.removeEventListener('scroll', handleScrollOrResize, true);
-      window.removeEventListener('resize', handleScrollOrResize);
-    };
-  }, [isOpen, updateCoords]);
+  }, [isOpen, infiniteLoop]);
 
   // Close on click outside
   useEffect(() => {
@@ -221,8 +183,9 @@ export const AppleListbox: React.FC<AppleListboxProps> = ({
               bottom: coords.placement === 'top' ? `${coords.bottom}px` : 'auto',
               left: `${coords.left}px`,
               width: `${coords.width}px`,
+              maxHeight: `${coords.maxHeight}px`,
               zIndex: zIndexTokens.dialog,
-              transformOrigin: coords.placement === 'top' ? 'bottom center' : 'top center',
+              transformOrigin: `${coords.originX} ${coords.originY}`,
             }
           : undefined
       }

@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   SFCalendar,
@@ -8,6 +8,7 @@ import {
   SFMagnifyingglass,
   SFXmark,
 } from '@/components/ui/AppleIcon';
+import { useAnchoredPopover } from '@/hooks/useAnchoredPopover';
 import { useAnimatedPresence } from '@/hooks/useAnimatedPresence';
 import { zIndexTokens } from '@/lib/designTokens';
 import { motionTokens } from '@/lib/motion';
@@ -170,8 +171,6 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
   const isOpen = Boolean(openPopover);
   const { shouldRender, isExiting } = useAnimatedPresence(isOpen, motionTokens.duration.exit);
   const [renderedKey, setRenderedKey] = useState<POColumnPopoverKey | null>(openPopover);
-  const [coords, setCoords] = useState<{ top: number; left: number; originX: string; originY: string } | null>(null);
-  const lastAnchorRef = useRef<HTMLElement | null>(null);
   const vendorSearchInputRef = useRef<HTMLInputElement>(null);
 
   const todayISO = getVietnamTodayISO();
@@ -204,70 +203,28 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
     }
   }, [openPopover, datePreset, dateFrom, dateTo, todayISO]);
 
-  useEffect(() => {
-    if (anchorEl) {
-      lastAnchorRef.current = anchorEl;
-    }
-  }, [anchorEl]);
-
   const activeKey = openPopover ?? renderedKey;
   const popoverWidth = activeKey === 'deliveryDate' ? 296 : activeKey === 'vendor' ? 292 : 264;
+  const preferredHeight =
+    activeKey === 'deliveryDate'
+      ? showCustomCalendar
+        ? 390
+        : 290
+      : activeKey === 'status'
+      ? 380
+      : 320;
+  const align = activeKey === 'grandTotal' || activeKey === 'status' ? 'end' : 'start';
 
-  useLayoutEffect(() => {
-    if (!shouldRender || !activeKey) return;
-    const el = anchorEl ?? lastAnchorRef.current;
-    if (!el) return;
-
-    const updatePosition = () => {
-      const rect = el.getBoundingClientRect();
-      const margin = 12;
-      const measuredH = popoverRef.current?.offsetHeight || 0;
-      const estimatedH =
-        measuredH > 40
-          ? measuredH
-          : activeKey === 'deliveryDate'
-          ? showCustomCalendar
-            ? 356
-            : 278
-          : 290;
-
-      const alignRight = activeKey === 'grandTotal' || activeKey === 'status';
-      let left = alignRight ? rect.right - popoverWidth : rect.left;
-      left = Math.max(margin, Math.min(left, window.innerWidth - popoverWidth - margin));
-
-      const spaceBelow = window.innerHeight - rect.bottom - margin;
-      const fitsBelow = spaceBelow >= estimatedH;
-      const fitsAbove = rect.top - margin >= estimatedH;
-      const openAbove = !fitsBelow && fitsAbove;
-      let top = openAbove ? rect.top - estimatedH - 6 : rect.bottom + 6;
-      top = Math.max(margin, Math.min(top, window.innerHeight - estimatedH - margin));
-
-      const anchorCenterX = rect.left + rect.width / 2;
-      const originPx = Math.max(20, Math.min(popoverWidth - 20, Math.round(anchorCenterX - left)));
-      setCoords({
-        top,
-        left,
-        originX: `${originPx}px`,
-        originY: openAbove ? 'bottom' : 'top',
-      });
-    };
-
-    updatePosition();
-    const rafId = requestAnimationFrame(updatePosition);
-    let ro: ResizeObserver | null = null;
-    if (typeof ResizeObserver !== 'undefined' && popoverRef.current) {
-      ro = new ResizeObserver(updatePosition);
-      ro.observe(popoverRef.current);
-    }
-    window.addEventListener('resize', updatePosition);
-    window.addEventListener('scroll', updatePosition, true);
-    return () => {
-      cancelAnimationFrame(rafId);
-      ro?.disconnect();
-      window.removeEventListener('resize', updatePosition);
-      window.removeEventListener('scroll', updatePosition, true);
-    };
-  }, [shouldRender, activeKey, anchorEl, popoverRef, popoverWidth, showCustomCalendar]);
+  const coords = useAnchoredPopover({
+    active: Boolean(shouldRender && activeKey),
+    anchorEl,
+    popoverWidth,
+    preferredHeight,
+    align,
+    gap: 6,
+    margin: 12,
+    onAnchorHidden: isOpen ? onClose : undefined,
+  });
 
   const calendarCells = useMemo(() => {
     const firstOfMonth = new Date(Date.UTC(viewYear, viewMonth, 1));
@@ -413,14 +370,16 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
       aria-label={ARIA_LABELS[activeKey]}
       style={{
         position: 'fixed',
-        top: coords.top,
+        top: coords.placement === 'bottom' ? coords.top : undefined,
+        bottom: coords.placement === 'top' ? coords.bottom : undefined,
         left: coords.left,
-        width: popoverWidth,
+        width: coords.width,
+        maxHeight: coords.maxHeight,
         zIndex: zIndexTokens.dialog,
         transformOrigin: `${coords.originX} ${coords.originY}`,
       }}
       className={cn(
-        'max-h-[calc(100dvh-24px)] overflow-y-auto scrollbar-thin rounded-[18px] bg-white dark:bg-[#1c1c1e] border border-black/[0.09] dark:border-white/[0.14] shadow-[0_20px_52px_rgba(0,0,0,0.16),0_2px_8px_rgba(0,0,0,0.06)] dark:shadow-[0_20px_52px_rgba(0,0,0,0.62)] p-2.5 select-none',
+        'overflow-y-auto scrollbar-thin rounded-[18px] bg-white dark:bg-[#1c1c1e] border border-black/[0.09] dark:border-white/[0.14] shadow-[0_20px_52px_rgba(0,0,0,0.16),0_2px_8px_rgba(0,0,0,0.06)] dark:shadow-[0_20px_52px_rgba(0,0,0,0.62)] p-2.5 select-none',
         isExiting ? 'apple-popover-exit pointer-events-none' : 'apple-popover-enter pointer-events-auto'
       )}
     >

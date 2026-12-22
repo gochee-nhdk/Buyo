@@ -1,6 +1,7 @@
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { SFCalendar, SFChevronLeft, SFChevronRight } from 'sf-symbols-lib';
+import { useAnchoredPopover } from '@/hooks/useAnchoredPopover';
 import { useAnimatedPresence } from '@/hooks/useAnimatedPresence';
 import { motionTokens } from '@/lib/motion';
 import { zIndexTokens } from '@/lib/designTokens';
@@ -46,11 +47,21 @@ export const AppleDatePicker: React.FC<AppleDatePickerProps> = ({
   const [isOpen, setIsOpen] = useState(false);
   const [viewYear, setViewYear] = useState(initialParsed.year);
   const [viewMonth, setViewMonth] = useState(initialParsed.month);
-  const [popoverCoords, setPopoverCoords] = useState<{ top: number; left: number } | null>(null);
 
   const triggerRef = useRef<HTMLButtonElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
   const { shouldRender, isExiting } = useAnimatedPresence(isOpen, motionTokens.duration.exit);
+
+  const popoverCoords = useAnchoredPopover({
+    active: shouldRender,
+    anchorEl: triggerRef.current,
+    popoverWidth: 292,
+    preferredHeight: 336,
+    align: 'start',
+    gap: 6,
+    margin: 10,
+    onAnchorHidden: isOpen ? () => setIsOpen(false) : undefined,
+  });
 
   useEffect(() => {
     if (isOpen) {
@@ -62,33 +73,7 @@ export const AppleDatePicker: React.FC<AppleDatePickerProps> = ({
     }
   }, [isOpen, value, todayISO]);
 
-  useLayoutEffect(() => {
-    if (!shouldRender || !triggerRef.current) return;
-    const updatePosition = () => {
-      if (!triggerRef.current) return;
-      const rect = triggerRef.current.getBoundingClientRect();
-      const POPOVER_W = 292;
-      const POPOVER_H = 336;
-      const margin = 8;
-      let left = rect.left;
-      if (left + POPOVER_W > window.innerWidth - margin) {
-        left = Math.max(margin, window.innerWidth - POPOVER_W - margin);
-      }
-      const spaceBelow = window.innerHeight - rect.bottom;
-      const top =
-        spaceBelow < POPOVER_H + margin && rect.top > POPOVER_H + margin
-          ? rect.top - POPOVER_H - 6
-          : rect.bottom + 6;
-      setPopoverCoords({ top, left });
-    };
-    updatePosition();
-    window.addEventListener('resize', updatePosition);
-    window.addEventListener('scroll', updatePosition, true);
-    return () => {
-      window.removeEventListener('resize', updatePosition);
-      window.removeEventListener('scroll', updatePosition, true);
-    };
-  }, [shouldRender]);
+
 
   useEffect(() => {
     if (!isOpen) return;
@@ -208,12 +193,16 @@ export const AppleDatePicker: React.FC<AppleDatePickerProps> = ({
             aria-label="Lịch chọn ngày"
             style={{
               position: 'fixed',
-              top: popoverCoords.top,
+              top: popoverCoords.placement === 'bottom' ? popoverCoords.top : undefined,
+              bottom: popoverCoords.placement === 'top' ? popoverCoords.bottom : undefined,
               left: popoverCoords.left,
+              width: popoverCoords.width,
+              maxHeight: popoverCoords.maxHeight,
               zIndex: zIndexTokens.dialog + 10,
+              transformOrigin: `${popoverCoords.originX} ${popoverCoords.originY}`,
             }}
             className={cn(
-              'w-[292px] rounded-[22px] bg-white dark:bg-[#1c1c1e] border border-black/[0.08] dark:border-white/12 shadow-[0_18px_48px_rgba(0,0,0,0.16)] dark:shadow-[0_18px_48px_rgba(0,0,0,0.6)] p-3.5 select-none will-change-[transform,opacity] [transform:translateZ(0)]',
+              'overflow-y-auto scrollbar-thin rounded-[22px] bg-white dark:bg-[#1c1c1e] border border-black/[0.08] dark:border-white/12 shadow-[0_18px_48px_rgba(0,0,0,0.16)] dark:shadow-[0_18px_48px_rgba(0,0,0,0.6)] p-3.5 select-none will-change-[transform,opacity] [transform:translateZ(0)]',
               isExiting ? 'apple-popover-exit pointer-events-none' : 'apple-popover-enter pointer-events-auto'
             )}
           >

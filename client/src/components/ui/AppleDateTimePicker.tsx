@@ -8,6 +8,7 @@ import {
   SFChevronUp,
   SFXmark,
 } from '@/components/ui/AppleIcon';
+import { useAnchoredPopover } from '@/hooks/useAnchoredPopover';
 import { useAnimatedPresence } from '@/hooks/useAnimatedPresence';
 
 export interface AppleDateTimePickerProps {
@@ -125,75 +126,18 @@ export const AppleDateTimePicker: React.FC<AppleDateTimePickerProps> = ({
   const triggerRef = useRef<HTMLButtonElement>(null);
   const currentDate = useMemo(() => parseDatetimeLocal(value), [value]);
 
-  // Floating Popover positioning
-  const [popoverCoords, setPopoverCoords] = useState<{
-    top?: number;
-    bottom?: number;
-    left: number;
-    placement: 'bottom' | 'top';
-  } | null>(null);
-
-  const calculateCoords = useCallback(() => {
-    if (!triggerRef.current) return;
-    const rect = triggerRef.current.getBoundingClientRect();
-    const pickerWidth = 288;
-    const pickerHeight = 330;
-    const viewportH = window.innerHeight;
-    const viewportW = window.innerWidth;
-
-    // Check if on compact mobile viewport
-    const isMobileViewport = viewportW < 480 || viewportH < 560;
-    if (isMobileViewport) {
-      setPopoverCoords(null); // Centered modal pop-up
-      return;
-    }
-
-    const spaceBelow = viewportH - rect.bottom;
-    const spaceAbove = rect.top;
-
-    let placement: 'bottom' | 'top' = 'bottom';
-
-    if (spaceBelow < pickerHeight && spaceAbove > spaceBelow) {
-      placement = 'top';
-    }
-
-    let left = rect.left + (rect.width - pickerWidth) / 2;
-    left = Math.max(12, Math.min(viewportW - pickerWidth - 12, left));
-
-    let topVal: number | undefined;
-    let bottomVal: number | undefined;
-
-    if (placement === 'bottom') {
-      topVal = rect.bottom + 6;
-      if (topVal + pickerHeight > viewportH - 12) {
-        topVal = Math.max(12, viewportH - pickerHeight - 12);
-      }
-    } else {
-      bottomVal = viewportH - rect.top + 6;
-      if (viewportH - bottomVal - pickerHeight < 12) {
-        bottomVal = Math.max(12, viewportH - 12 - pickerHeight);
-      }
-    }
-
-    setPopoverCoords({
-      top: topVal,
-      bottom: bottomVal,
-      left,
-      placement,
-    });
-  }, []);
-
-  useEffect(() => {
-    if (isOpen && !embedded) {
-      calculateCoords();
-      window.addEventListener('resize', calculateCoords);
-      window.addEventListener('scroll', calculateCoords, true);
-      return () => {
-        window.removeEventListener('resize', calculateCoords);
-        window.removeEventListener('scroll', calculateCoords, true);
-      };
-    }
-  }, [isOpen, embedded, calculateCoords]);
+  // Floating Popover positioning (layout-shift & scroll safe)
+  const popoverCoords = useAnchoredPopover({
+    active: Boolean(shouldRenderDropdown && !embedded),
+    anchorEl: triggerRef.current,
+    popoverWidth: 288,
+    preferredHeight: 330,
+    align: 'center',
+    gap: 6,
+    margin: 12,
+    disableWhen: (w, h) => w < 480 || h < 560,
+    onAnchorHidden: isOpen ? () => setIsOpen(false) : undefined,
+  });
 
   // Calendar navigation state (month & year)
   const [navYear, setNavYear] = useState(currentDate.getFullYear());
@@ -701,10 +645,7 @@ export const AppleDateTimePicker: React.FC<AppleDateTimePickerProps> = ({
       <button
         ref={triggerRef}
         type="button"
-        onClick={() => {
-          calculateCoords();
-          setIsOpen(!isOpen);
-        }}
+        onClick={() => setIsOpen((prev) => !prev)}
         className={cn(
           'w-full flex items-center justify-between px-3.5 py-2.5 rounded-2xl text-[12.5px] font-medium active:scale-95 transition-[transform,background-color,border-color] duration-hover ease-spring cursor-pointer shadow-2xs focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0088FF]/50 dark:focus-visible:ring-[#0091FF]/60',
           'bg-white dark:bg-[#1c1c1e] border border-black/10 dark:border-white/12',
@@ -764,7 +705,8 @@ export const AppleDateTimePicker: React.FC<AppleDateTimePickerProps> = ({
                       top: popoverCoords.placement === 'bottom' ? `${popoverCoords.top}px` : 'auto',
                       bottom: popoverCoords.placement === 'top' ? `${popoverCoords.bottom}px` : 'auto',
                       left: `${popoverCoords.left}px`,
-                      transformOrigin: popoverCoords.placement === 'top' ? 'bottom center' : 'top center',
+                      maxHeight: `${popoverCoords.maxHeight}px`,
+                      transformOrigin: `${popoverCoords.originX} ${popoverCoords.originY}`,
                     }
                   : undefined
               }

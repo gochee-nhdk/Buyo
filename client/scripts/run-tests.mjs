@@ -22,6 +22,7 @@ const SUITES = [
   'src/services/poParser.test.ts',
   'src/components/notes/image-editor/richTextHelpers.test.ts',
   'src/components/notes/quick-note/noteRichEntities.test.ts',
+  'src/hooks/useAnchoredPopover.test.ts',
 ];
 
 const CLIENT_DIR = path.resolve(import.meta.dirname, '..');
