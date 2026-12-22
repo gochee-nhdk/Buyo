@@ -79,6 +79,14 @@ async function runTests() {
       { host: '127.0.0.1', port: 3001, isRender: false, isProdOrHosted: false }
     );
 
+    // 2c. Root package.json start script invokes node directly (no nested npm wrapper overhead on Render)
+    const rootPkg = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../../package.json'), 'utf8'));
+    assert.strictEqual(
+      rootPkg.scripts?.start,
+      'node server/src/index.js',
+      'Root start script must launch node server/src/index.js directly for fast Render boot'
+    );
+
     // 3. Account & Cloud Sync routes completely removed (404)
     for (const removedRoute of [
       '/api/auth/register',

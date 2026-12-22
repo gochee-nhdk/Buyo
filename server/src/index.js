@@ -1,4 +1,5 @@
-require('dotenv/config');
+const path = require('path');
+require('dotenv').config({ path: path.resolve(__dirname, '../.env'), quiet: true });
 const http = require('http');
 const { URL } = require('url');
 const { handleApiRequest, getMaxBodyBytesForPath } = require('./app');
@@ -99,9 +100,35 @@ function readRawBody(req, maxBytes) {
   });
 }
 
+const HEALTH_PATHS = new Set(['/', '/health', '/api/health']);
+
 function createServer() {
+  let loggedFirstHealthProbe = false;
   const server = http.createServer(async (req, res) => {
     enhanceResponse(res);
+
+    // Zero-allocation synchronous fast-path for Render port-scan & health probes
+    const method = (req.method || 'GET').toUpperCase();
+    const cleanPath = (req.url || '/').split('?')[0].replace(/\/+$/, '') || '/';
+    if ((method === 'GET' || method === 'HEAD') && HEALTH_PATHS.has(cleanPath) && !req.headers.origin) {
+      applyCorsAndSecurityHeaders(req, res);
+      if (!loggedFirstHealthProbe && process.env.RENDER) {
+        loggedFirstHealthProbe = true;
+        console.log(`[Buyo Backend] Health probe ${method} ${cleanPath} -> 200 OK`);
+      }
+      if (method === 'HEAD') {
+        res.status(200).end();
+        return;
+      }
+      res.status(200).json({
+        status: 'ok',
+        mode: 'local-first-stateless',
+        service: 'Buyo Backend Proxy (Render)',
+        timestamp: new Date().toISOString(),
+      });
+      return;
+    }
+
     req.query = parseQuery(req.url);
 
     try {
@@ -170,7 +197,9 @@ if (require.main === module) {
   });
 
   server.listen(port, host, () => {
-    console.log(`[Buyo Backend] Stateless proxy listening on http://${host}:${port}`);
+    const addr = server.address();
+    const boundLabel = addr && typeof addr === 'object' ? `${addr.address}:${addr.port} (${addr.family})` : `${host}:${port}`;
+    console.log(`[Buyo Backend] Stateless proxy listening on http://${boundLabel}`);
   });
 
   const shutdown = (signal) => {
