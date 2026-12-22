@@ -358,10 +358,10 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose }) =
                   type="button"
                   disabled={isBusy}
                   onClick={handleMarkReceived}
-                  className="inline-flex items-center gap-1.5 h-9 px-4 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-[13px] font-semibold transition-[background-color,transform] duration-micro ease-spring active:scale-[0.97] disabled:opacity-60 cursor-pointer"
+                  className="group/btn inline-flex items-center gap-1.5 h-9 px-4 rounded-full text-[13px] font-semibold border bg-emerald-500/14 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border-emerald-500/25 dark:border-emerald-400/30 shadow-[inset_0_1px_0_rgba(255,255,255,0.6),0_1px_2px_rgba(16,185,129,0.08)] hover:bg-emerald-600 hover:text-white hover:border-emerald-600 hover:shadow-[0_4px_12px_-2px_rgba(16,185,129,0.34)] hover:-translate-y-[0.5px] active:scale-[0.95] active:translate-y-0 transition-[background-color,color,border-color,box-shadow,transform] duration-200 ease-spring disabled:opacity-60 cursor-pointer"
                 >
-                  <SFCheckmarkCircleFill size={14} />
-                  Đã nhận đủ
+                  <SFCheckmarkCircleFill size={14} className="transition-transform duration-200 ease-spring group-hover/btn:scale-110" />
+                  <span>Đã nhận</span>
                 </button>
                 <button
                   type="button"
@@ -369,14 +369,18 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose }) =
                   aria-pressed={isUnreceivedChecked}
                   onClick={handleToggleUnreceivedChecked}
                   className={cn(
-                    'inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full text-[13px] font-semibold border transition-[background-color,color,border-color,transform] duration-micro ease-spring active:scale-[0.97] disabled:opacity-60 cursor-pointer',
+                    'group/btn inline-flex items-center gap-1.5 h-9 px-4 rounded-full text-[13px] font-semibold border hover:-translate-y-[0.5px] active:scale-[0.95] active:translate-y-0 transition-[background-color,color,border-color,box-shadow,transform] duration-200 ease-spring disabled:opacity-60 cursor-pointer',
                     isUnreceivedChecked
-                      ? 'bg-amber-500/15 dark:bg-amber-500/22 text-amber-700 dark:text-amber-300 border-amber-500/40 hover:bg-amber-500/22'
-                      : 'bg-white dark:bg-[#2c2c2e] text-[#1d1d1f] dark:text-[#f5f5f7] border-black/10 dark:border-white/15 hover:border-amber-500/40 hover:text-amber-700 dark:hover:text-amber-300 hover:bg-amber-500/[0.06]'
+                      ? 'bg-amber-500/16 dark:bg-amber-500/24 text-amber-700 dark:text-amber-300 border-amber-500/35 dark:border-amber-400/35 shadow-[inset_0_1px_0_rgba(255,255,255,0.55),0_1px_3px_rgba(245,158,11,0.16)] hover:bg-amber-500/24 dark:hover:bg-amber-500/32 hover:shadow-[0_4px_12px_-2px_rgba(245,158,11,0.24)]'
+                      : 'bg-black/[0.045] dark:bg-white/[0.08] text-[#3a3a3c] dark:text-[#e5e5ea] border-black/[0.08] dark:border-white/[0.12] shadow-[inset_0_1px_0_rgba(255,255,255,0.7),0_1px_2px_rgba(0,0,0,0.04)] hover:bg-amber-500/14 dark:hover:bg-amber-500/22 hover:text-amber-700 dark:hover:text-amber-300 hover:border-amber-500/30 hover:shadow-[0_4px_12px_-2px_rgba(245,158,11,0.22)]'
                   )}
                 >
-                  {isUnreceivedChecked ? <SFCheckmark size={12.5} /> : <SFClock size={13} />}
-                  {isUnreceivedChecked ? 'Đã check · Chưa giao' : 'Xác nhận chưa giao'}
+                  {isUnreceivedChecked ? (
+                    <SFCheckmark size={12.5} className="transition-transform duration-200 ease-spring group-hover/btn:scale-110" />
+                  ) : (
+                    <SFClock size={13} className="transition-transform duration-200 ease-spring group-hover/btn:scale-110 group-hover/btn:-rotate-12" />
+                  )}
+                  <span>{isUnreceivedChecked ? 'Đã check' : 'Chưa giao'}</span>
                 </button>
                 <button
                   type="button"
