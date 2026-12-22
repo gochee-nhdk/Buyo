@@ -143,7 +143,7 @@ export const POReminderSettingsModal: React.FC<POReminderSettingsModalProps> = (
       role="dialog"
       aria-modal="true"
       aria-label="Cài đặt nhắc giao hàng PO"
-      className="fixed inset-0 z-shell-overlay flex items-center justify-center p-4"
+      className="fixed inset-0 z-modal flex items-center justify-center p-4"
     >
       <div
         onClick={onClose}

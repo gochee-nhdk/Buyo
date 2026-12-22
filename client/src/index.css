@@ -1210,20 +1210,26 @@
   background: radial-gradient(circle, rgba(0, 100, 220, 0.16) 0%, rgba(20, 40, 100, 0.08) 40%, transparent 65%);
 }
 
-/* Spatial Glide Page Transition - faster with micro-overshoot */
+/* Spatial Glide Page Transition - pure GPU translate+opacity (zero scale re-rasterization) */
 .page-glide-enter {
-  animation: pageGlideIn var(--motion-duration-exit) var(--motion-ease-spring) both;
+  animation: pageGlideIn var(--motion-duration-tab) var(--motion-ease-spring) both;
 }
 
 @keyframes pageGlideIn {
   0% {
     opacity: 0;
-    transform: translate3d(0, 8px, 0) scale(0.992);
+    transform: translate3d(0, 6px, 0);
   }
   100% {
     opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
+    transform: translate3d(0, 0, 0);
   }
+}
+
+/* Content-visibility paint isolation for large PO tables (120fps scrolling) */
+.po-row-perf {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 62px;
 }
 
 /* ==========================================================================
@@ -1439,6 +1445,46 @@
 .apple-popover-close-bl {
   transform-origin: bottom left;
   animation: applePopoverCloseBL var(--motion-duration-exit) var(--motion-ease-exit) both;
+  backface-visibility: hidden;
+  pointer-events: none;
+}
+
+/* Universal Anchor-Aware Apple Popover Enter / Exit (respects inline transformOrigin) */
+@keyframes applePopoverEnter {
+  0% {
+    opacity: 0;
+    transform: scale3d(0.92, 0.92, 1) translate3d(0, -6px, 0);
+  }
+  65% {
+    opacity: 1;
+    transform: scale3d(1.01, 1.01, 1) translate3d(0, 0.5px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: scale3d(1, 1, 1) translate3d(0, 0, 0);
+  }
+}
+
+@keyframes applePopoverExit {
+  0% {
+    opacity: 1;
+    transform: scale3d(1, 1, 1) translate3d(0, 0, 0);
+  }
+  100% {
+    opacity: 0;
+    transform: scale3d(0.94, 0.94, 1) translate3d(0, -5px, 0);
+  }
+}
+
+.apple-popover-enter {
+  animation: applePopoverEnter var(--motion-duration-popover) var(--motion-ease-spring) both;
+  will-change: transform, opacity;
+  backface-visibility: hidden;
+}
+
+.apple-popover-exit {
+  animation: applePopoverExit var(--motion-duration-exit) var(--motion-ease-exit) both;
+  will-change: transform, opacity;
   backface-visibility: hidden;
   pointer-events: none;
 }
@@ -1917,6 +1963,8 @@
 .apple-tab-content-enter-rev,
 .apple-modal-enter,
 .apple-modal-exit,
+.apple-popover-enter,
+.apple-popover-exit,
 .liquid-droplet-enter,
 .liquid-droplet-exit,
 .apple-lightbox-stage-enter,

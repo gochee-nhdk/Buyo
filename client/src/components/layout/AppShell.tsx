@@ -119,16 +119,8 @@ export const AppShell: React.FC = () => {
     const warmChunks = () => {
       void loadQuickNoteWindow().catch(() => {});
       void loadCommandPalette().catch(() => {});
-      void prefetchPurchaseOrdersPage()
-        .then(() => {
-          React.startTransition(() => setHasVisitedPO(true));
-        })
-        .catch(() => {});
-      void prefetchSettingsPage()
-        .then(() => {
-          React.startTransition(() => setHasVisitedSettings(true));
-        })
-        .catch(() => {});
+      void prefetchPurchaseOrdersPage().catch(() => {});
+      void prefetchSettingsPage().catch(() => {});
       void loadExcelImportModal().catch(() => {});
     };
 
@@ -723,9 +715,9 @@ export const AppShell: React.FC = () => {
               aria-pressed={resolveTheme(theme) === 'dark'}
             >
               {resolveTheme(theme) === 'dark' ? (
-                <SFSunMaxFill size={16} className="text-amber-400 filter drop-shadow-[0_0_8px_rgba(251,191,36,0.7)] group-hover:rotate-45 transition-transform duration-300" />
+                <SFSunMaxFill size={16} className="text-amber-400 group-hover:rotate-45 transition-transform duration-200 ease-spring" />
               ) : (
-                <SFMoonFill size={16} className="text-[#0066cc] filter drop-shadow-[0_0_8px_rgba(0,102,204,0.5)] group-hover:-rotate-12 transition-transform duration-300" />
+                <SFMoonFill size={16} className="text-[#0066cc] group-hover:-rotate-12 transition-transform duration-200 ease-spring" />
               )}
             </button>
           </div>
@@ -736,6 +728,7 @@ export const AppShell: React.FC = () => {
           {hasVisitedWorkspace && (
             <div
               aria-hidden={!isWorkspaceRoute}
+              style={{ contain: 'layout style' }}
               className={isWorkspaceRoute ? 'page-glide-enter' : 'hidden'}
             >
               <ErrorBoundary compact fallbackTitle="Bàn làm việc gặp sự cố hiển thị">
@@ -746,6 +739,7 @@ export const AppShell: React.FC = () => {
           {hasVisitedPO && (
             <div
               aria-hidden={!isPORoute}
+              style={{ contain: 'layout style' }}
               className={isPORoute ? 'page-glide-enter' : 'hidden'}
             >
               <ErrorBoundary compact fallbackTitle="Quản lý PO gặp sự cố hiển thị">
@@ -758,6 +752,7 @@ export const AppShell: React.FC = () => {
           {hasVisitedSettings && (
             <div
               aria-hidden={!isSettingsRoute}
+              style={{ contain: 'layout style' }}
               className={isSettingsRoute ? 'page-glide-enter' : 'hidden'}
             >
               <ErrorBoundary compact fallbackTitle="Cài đặt gặp sự cố hiển thị">
@@ -780,7 +775,7 @@ export const AppShell: React.FC = () => {
       {/* ─────────────────── visionOS Mobile Drawer Menu (100% Desktop Parity & Spring Physics) ─────────────────── */}
       {shouldRenderMobileMenu &&
         createPortal(
-          <div role="dialog" aria-modal="true" aria-label="Menu điều hướng" className="fixed inset-0 z-shell-overlay md:hidden">
+          <div role="dialog" aria-modal="true" aria-label="Menu điều hướng" className="fixed inset-0 z-drawer md:hidden">
             <div
               className={cn(
                 "fixed inset-0 bg-black/50 will-change-[opacity] [transform:translateZ(0)]",

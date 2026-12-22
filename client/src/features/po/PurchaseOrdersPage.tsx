@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import {
@@ -33,7 +33,7 @@ import { usePOStore } from '@/stores/po-store';
 import { ConfirmDeleteDialog } from '@/components/ui/ConfirmDeleteDialog';
 import { PODetailDrawer } from './PODetailDrawer';
 import { POReminderSettingsModal } from './POReminderSettingsModal';
-import { QuickCopyChip } from './QuickCopyChip';
+import { PODesktopRow, POMobileCard, type PreparedPORow } from './POTableRow';
 import {
   POActiveFilterStrip,
   type POAmountTier,
@@ -63,60 +63,29 @@ const STATUS_SORT_ORDER: Record<POComputedStatus, number> = {
   cancelled: 5,
 };
 
-const AMOUNT_TIERS: Array<{ id: POAmountTier; label: string }> = [
-  { id: 'all', label: 'Tất cả giá trị' },
-  { id: 'under_5m', label: 'Dưới 5 triệu' },
-  { id: '5m_20m', label: '5 - 20 triệu' },
-  { id: '20m_50m', label: '20 - 50 triệu' },
-  { id: 'over_50m', label: 'Trên 50 triệu' },
-];
-
-const DATE_PRESETS: Array<{ id: PODatePreset; label: string }> = [
-  { id: 'all', label: 'Mọi ngày giao' },
-  { id: 'today', label: 'Hôm nay' },
-  { id: 'next_7_days', label: '7 ngày tới' },
-  { id: 'this_month', label: 'Tháng này' },
-  { id: 'overdue', label: 'Quá hạn' },
-];
+const PO_PAGE_SIZE = 40;
 
 const formatVND = (amount: number): string =>
   `${Math.round(amount || 0).toLocaleString('vi-VN')} ₫`;
 
-const STATUS_BADGE: Record<POComputedStatus, { label: string; className: string }> = {
-  due_today: {
-    label: 'Giao hôm nay',
-    className: 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30',
-  },
-  overdue: {
-    label: 'Quá hạn',
-    className: 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/30',
-  },
-  scheduled: {
-    label: 'Chờ giao',
-    className: 'bg-[#0071e3]/12 text-[#0066cc] dark:text-[#4da6ff] border border-[#0071e3]/25',
-  },
-  partially_received: {
-    label: 'Về một phần',
-    className: 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-500/30',
-  },
-  received: {
-    label: 'Đã nhận đủ',
-    className: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30',
-  },
-  cancelled: {
-    label: 'Đã huỷ',
-    className: 'bg-black/[0.06] dark:bg-white/10 text-[#6e6e73] dark:text-[#a1a1a6] border border-black/10 dark:border-white/10',
-  },
-};
+function useIsDesktop(): boolean {
+  const [isDesktop, setIsDesktop] = useState<boolean>(() =>
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(min-width: 768px)').matches
+      : true
+  );
 
-const ALL_STATUS_KEYS: POComputedStatus[] = [
-  'overdue',
-  'due_today',
-  'scheduled',
-  'partially_received',
-  'received',
-  'cancelled',
-];
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(min-width: 768px)');
+    const onChange = (e: MediaQueryListEvent) => setIsDesktop(e.matches);
+    setIsDesktop(mq.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
+  return isDesktop;
+}
 
 export interface PurchaseOrdersPageProps {
   isActive?: boolean;
@@ -159,11 +128,15 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
   const [onlyNeedsReview, setOnlyNeedsReview] = useState(false);
   const [openPopover, setOpenPopover] = useState<POColumnPopoverKey | null>(null);
   const [popoverAnchorEl, setPopoverAnchorEl] = useState<HTMLElement | null>(null);
+  const [visibleCount, setVisibleCount] = useState<number>(PO_PAGE_SIZE);
+  const deferredSearchQuery = useDeferredValue(searchQuery);
+  const isDesktop = useIsDesktop();
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const tabTrackRef = useRef<HTMLDivElement>(null);
   const tabPillRef = useRef<HTMLDivElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
+  const loadMoreRef = useRef<HTMLDivElement>(null);
 
   useAppleTabSpring(tabTrackRef, tabPillRef, activeTab, {
     ...motionTokens.spring,
@@ -266,6 +239,55 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
 
   const todayISO = getVietnamTodayISO();
 
+  const preparedRows = useMemo<PreparedPORow[]>(() => {
+    return orders.map((po) => {
+      const status = computePOStatus(po, todayISO);
+      const cleanPoNumber = stripPOPrefix(po.poNumber);
+      let totalQty = 0;
+      const itemParts: string[] = [];
+      for (let i = 0; i < po.items.length; i++) {
+        const it = po.items[i];
+        totalQty += it.qtyOrdered || 0;
+        if (it.internalCode) itemParts.push(it.internalCode);
+        if (it.barcode) itemParts.push(it.barcode);
+        if (it.itemName) itemParts.push(it.itemName);
+      }
+      const firstItemCode = po.items[0]?.internalCode?.trim() || '';
+      const firstItemName = po.items[0]?.itemName || '-';
+      const branchLabel = (po.branchCode || po.note || '').trim();
+      const vendorNameTrimmed = (po.vendorName || '').trim();
+      const searchBlob = [
+        cleanPoNumber,
+        po.poNumber,
+        vendorNameTrimmed,
+        po.vendorCode,
+        po.note || '',
+        po.branchCode || '',
+        po.branchAddress || '',
+        ...itemParts,
+      ]
+        .join(' ')
+        .toLowerCase();
+
+      return {
+        po,
+        status,
+        cleanPoNumber,
+        totalQty,
+        totalQtyLabel: totalQty.toLocaleString('vi-VN'),
+        firstItemCode,
+        firstItemName,
+        deliveryDateLabel: formatISODateVi(po.deliveryDate),
+        documentDateLabel: formatISODateVi(po.documentDate),
+        grandTotalLabel: formatVND(po.grandTotal),
+        isPending: po.status === 'scheduled' || po.status === 'partially_received',
+        branchLabel,
+        vendorNameTrimmed,
+        searchBlob,
+      };
+    });
+  }, [orders, todayISO]);
+
   const metrics = useMemo(() => {
     let dueToday = 0;
     let overdue = 0;
@@ -274,21 +296,21 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
     let received = 0;
     let openValue = 0;
 
-    for (const po of orders) {
-      const st = computePOStatus(po, todayISO);
+    for (const row of preparedRows) {
+      const st = row.status;
       if (st === 'due_today') dueToday++;
       else if (st === 'overdue') overdue++;
       else if (st === 'scheduled' || st === 'partially_received') upcoming++;
       else if (st === 'received') received++;
 
-      if (po.needsReview || po.confidence < 0.85) needsReview++;
-      if (po.status === 'scheduled' || po.status === 'partially_received') {
-        openValue += po.grandTotal || 0;
+      if (row.po.needsReview || row.po.confidence < 0.85) needsReview++;
+      if (row.isPending) {
+        openValue += row.po.grandTotal || 0;
       }
     }
 
     return { dueToday, overdue, upcoming, needsReview, received, openValue };
-  }, [orders, todayISO]);
+  }, [preparedRows]);
 
   const uniqueBranches = useMemo(() => {
     const map = new Map<string, number>();
@@ -347,8 +369,10 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
   }, []);
 
   const handleSetSort = useCallback((key: POSortKey | null, dir: POSortDir) => {
-    setSortKey(key);
-    setSortDir(dir);
+    React.startTransition(() => {
+      setSortKey(key);
+      setSortDir(dir);
+    });
   }, []);
 
   const handleOpenColumnPopover = useCallback(
@@ -370,32 +394,23 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
     );
   }, []);
 
-  const filteredOrders = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    const qStripped = stripPOPrefix(searchQuery).toLowerCase();
+  const filteredRows = useMemo(() => {
+    const q = deferredSearchQuery.trim().toLowerCase();
+    const qStripped = stripPOPrefix(deferredSearchQuery).toLowerCase();
     const next7ISO = addDaysToISO(todayISO, 7);
     const monthPrefix = todayISO.slice(0, 7);
 
-    const matched = orders.filter((po) => {
-      const st = computePOStatus(po, todayISO);
+    const matched = preparedRows.filter((row) => {
+      const { po, status: st } = row;
       if (activeTab === 'due_today' && st !== 'due_today') return false;
       if (activeTab === 'overdue' && st !== 'overdue') return false;
       if (activeTab === 'upcoming' && st !== 'scheduled' && st !== 'partially_received') return false;
       if (activeTab === 'needs_review' && !po.needsReview && po.confidence >= 0.85) return false;
       if (activeTab === 'received' && st !== 'received') return false;
 
-      // Column filter: Branch / Warehouse / Note
-      if (branchFilter !== 'all') {
-        const poBranch = (po.branchCode || po.note || '').trim();
-        if (poBranch !== branchFilter) return false;
-      }
+      if (branchFilter !== 'all' && row.branchLabel !== branchFilter) return false;
+      if (vendorFilter !== 'all' && row.vendorNameTrimmed !== vendorFilter) return false;
 
-      // Column filter: Vendor
-      if (vendorFilter !== 'all' && (po.vendorName || '').trim() !== vendorFilter) {
-        return false;
-      }
-
-      // Column filter: Delivery Date preset & custom range
       if (datePreset === 'today' && po.deliveryDate !== todayISO) return false;
       if (datePreset === 'next_7_days') {
         if (!po.deliveryDate || po.deliveryDate < todayISO || po.deliveryDate > next7ISO) return false;
@@ -407,32 +422,17 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
       if (dateFrom && (!po.deliveryDate || po.deliveryDate < dateFrom)) return false;
       if (dateTo && (!po.deliveryDate || po.deliveryDate > dateTo)) return false;
 
-      // Column filter: Grand Total tier
       const total = po.grandTotal || 0;
       if (amountTier === 'under_5m' && total >= 5_000_000) return false;
       if (amountTier === '5m_20m' && (total < 5_000_000 || total > 20_000_000)) return false;
       if (amountTier === '20m_50m' && (total < 20_000_000 || total > 50_000_000)) return false;
       if (amountTier === 'over_50m' && total <= 50_000_000) return false;
 
-      // Column filter: Statuses & Review flag
       if (statusFilters.length > 0 && !statusFilters.includes(st)) return false;
       if (onlyNeedsReview && !po.needsReview && po.confidence >= 0.85) return false;
 
       if (!q) return true;
-      const cleanPoNum = stripPOPrefix(po.poNumber).toLowerCase();
-      if (cleanPoNum.includes(q) || (qStripped && cleanPoNum.includes(qStripped))) return true;
-      if (po.poNumber.toLowerCase().includes(q)) return true;
-      if (po.vendorName.toLowerCase().includes(q)) return true;
-      if (po.vendorCode.toLowerCase().includes(q)) return true;
-      if ((po.note || '').toLowerCase().includes(q)) return true;
-      if ((po.branchCode || '').toLowerCase().includes(q)) return true;
-      if ((po.branchAddress || '').toLowerCase().includes(q)) return true;
-      return po.items.some(
-        (it) =>
-          it.internalCode.toLowerCase().includes(q) ||
-          it.barcode.toLowerCase().includes(q) ||
-          it.itemName.toLowerCase().includes(q)
-      );
+      return row.searchBlob.includes(q) || (Boolean(qStripped) && row.searchBlob.includes(qStripped));
     });
 
     if (!sortKey) return matched;
@@ -441,26 +441,24 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
     return [...matched].sort((a, b) => {
       let cmp = 0;
       if (sortKey === 'poNumber') {
-        cmp = stripPOPrefix(a.poNumber).localeCompare(stripPOPrefix(b.poNumber), 'vi', {
-          numeric: true,
-        });
+        cmp = a.cleanPoNumber.localeCompare(b.cleanPoNumber, 'vi', { numeric: true });
       } else if (sortKey === 'vendorName') {
-        cmp = (a.vendorName || '').localeCompare(b.vendorName || '', 'vi');
+        cmp = a.vendorNameTrimmed.localeCompare(b.vendorNameTrimmed, 'vi');
       } else if (sortKey === 'deliveryDate') {
-        cmp = (a.deliveryDate || '9999-99-99').localeCompare(b.deliveryDate || '9999-99-99');
+        cmp = (a.po.deliveryDate || '9999-99-99').localeCompare(b.po.deliveryDate || '9999-99-99');
       } else if (sortKey === 'grandTotal') {
-        cmp = (a.grandTotal || 0) - (b.grandTotal || 0);
+        cmp = (a.po.grandTotal || 0) - (b.po.grandTotal || 0);
       } else if (sortKey === 'status') {
-        const sa = STATUS_SORT_ORDER[computePOStatus(a, todayISO)] ?? 9;
-        const sb = STATUS_SORT_ORDER[computePOStatus(b, todayISO)] ?? 9;
+        const sa = STATUS_SORT_ORDER[a.status] ?? 9;
+        const sb = STATUS_SORT_ORDER[b.status] ?? 9;
         cmp = sa - sb;
       }
       return cmp * dir;
     });
   }, [
-    orders,
+    preparedRows,
     activeTab,
-    searchQuery,
+    deferredSearchQuery,
     todayISO,
     branchFilter,
     vendorFilter,
@@ -474,25 +472,73 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
     sortDir,
   ]);
 
+  const filteredOrders = useMemo(() => filteredRows.map((r) => r.po), [filteredRows]);
+
+  useEffect(() => {
+    setVisibleCount(PO_PAGE_SIZE);
+  }, [
+    activeTab,
+    deferredSearchQuery,
+    branchFilter,
+    vendorFilter,
+    datePreset,
+    dateFrom,
+    dateTo,
+    amountTier,
+    statusFilters,
+    onlyNeedsReview,
+    sortKey,
+    sortDir,
+  ]);
+
+  const hasMoreRows = visibleCount < filteredRows.length;
+  useEffect(() => {
+    if (!hasMoreRows || !isActive) return;
+    const sentinel = loadMoreRef.current;
+    if (!sentinel || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          setVisibleCount((prev) => Math.min(prev + PO_PAGE_SIZE, filteredRows.length));
+        }
+      },
+      { rootMargin: '400px 0px' }
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [hasMoreRows, isActive, filteredRows.length]);
+
+  const visibleRows = useMemo(
+    () => filteredRows.slice(0, visibleCount),
+    [filteredRows, visibleCount]
+  );
+
   const selectedPo = useMemo(
     () => (selectedPoId ? orders.find((o) => o.id === selectedPoId) ?? null : null),
     [orders, selectedPoId]
   );
 
-  const handleQuickMarkReceived = async (e: React.MouseEvent, po: PurchaseOrderRecord) => {
-    e.stopPropagation();
-    setQuickBusyId(po.id);
-    try {
-      await markReceived(po.id);
-      toast.success(`Đã nhận đủ ${po.poNumber}`);
-    } catch {
-      toast.error('Không thể cập nhật trạng thái');
-    } finally {
-      setQuickBusyId(null);
-    }
-  };
+  const handleSelectPo = useCallback((id: string) => {
+    setSelectedPoId(id);
+  }, []);
 
-  const handleToggleCheck = (e: React.MouseEvent, id: string) => {
+  const handleQuickMarkReceived = useCallback(
+    async (e: React.MouseEvent, po: PurchaseOrderRecord) => {
+      e.stopPropagation();
+      setQuickBusyId(po.id);
+      try {
+        await markReceived(po.id);
+        toast.success(`Đã nhận đủ ${stripPOPrefix(po.poNumber)}`);
+      } catch {
+        toast.error('Không thể cập nhật trạng thái');
+      } finally {
+        setQuickBusyId(null);
+      }
+    },
+    [markReceived]
+  );
+
+  const handleToggleCheck = useCallback((e: React.MouseEvent, id: string) => {
     e.stopPropagation();
     setCheckedIds((prev) => {
       const next = new Set(prev);
@@ -500,7 +546,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
       else next.add(id);
       return next;
     });
-  };
+  }, []);
 
   const visibleCheckedOrders = useMemo(
     () => filteredOrders.filter((o) => checkedIds.has(o.id)),
@@ -841,7 +887,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
                   key={tab.id}
                   type="button"
                   data-tab-id={tab.id}
-                  onClick={() => setActiveTab(tab.id)}
+                  onClick={() => React.startTransition(() => setActiveTab(tab.id))}
                   className={cn(
                     'relative z-10 inline-flex items-center gap-1.5 px-3.5 h-8 rounded-full text-[12.5px] whitespace-nowrap transition-[color,transform] duration-micro ease-spring active:scale-[0.97] cursor-pointer',
                     active
@@ -988,9 +1034,9 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
           </div>
         ) : (
           <>
-            {/* Desktop Table */}
-            <div className="hidden md:block overflow-x-auto scrollbar-thin">
-              <table className="w-full text-left border-collapse text-[13px] text-[#1d1d1f] dark:text-[#f5f5f7]">
+            {isDesktop ? (
+              <div className="overflow-x-auto scrollbar-thin">
+                <table className="w-full text-left border-collapse text-[13px] text-[#1d1d1f] dark:text-[#f5f5f7]">
                 <thead className="bg-[#f8f8fa] dark:bg-[#19191f] border-b border-black/[0.06] dark:border-white/[0.08] text-[12px] font-bold tracking-[0.01em] text-[#1d1d1f] dark:text-[#f5f5f7] select-none">
                   <tr>
                     <th className="w-10 px-2 py-2.5 text-center">
@@ -1156,210 +1202,52 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = ({ isActive
                     <th className="py-2.5 px-4 whitespace-nowrap text-right border-l border-black/[0.06] dark:border-white/[0.08]">Thao Tác</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-black/[0.045] dark:divide-white/[0.055]">
-                  {filteredOrders.map((po) => {
-                    const st = computePOStatus(po, todayISO);
-                    const badge = STATUS_BADGE[st];
-                    const totalQty = po.items.reduce((sum, it) => sum + (it.qtyOrdered || 0), 0);
-                    const isPending = po.status === 'scheduled' || po.status === 'partially_received';
-                    const firstItemCode = po.items[0]?.internalCode?.trim() || '';
-                    return (
-                      <tr
-                        key={po.id}
-                        onClick={() => setSelectedPoId(po.id)}
-                        className="hover:bg-[#f5f7fa]/85 dark:hover:bg-white/[0.03] transition-colors duration-micro cursor-pointer"
-                      >
-                        <td className="w-10 px-2 py-3 text-center" onClick={(e) => handleToggleCheck(e, po.id)}>
-                          <input
-                            type="checkbox"
-                            checked={checkedIds.has(po.id)}
-                            onChange={() => {}}
-                            aria-label={`Chọn đơn ${po.poNumber}`}
-                            className="w-4 h-4 rounded text-[#0066cc] dark:text-[#2997ff] accent-[#0071e3] border-black/20 dark:border-white/20 focus:ring-0 focus:ring-offset-0 cursor-pointer active:scale-90 transition-transform duration-100 align-middle"
-                          />
-                        </td>
-                        <td className="py-3 px-3.5 align-middle">
-                          <div className="flex items-center gap-1.5">
-                            <QuickCopyChip
-                              value={stripPOPrefix(po.poNumber)}
-                              copyValue={stripPOPrefix(po.poNumber)}
-                              label="số PO"
-                              size="sm"
-                              stopPropagation
-                            />
-                            {po.needsReview && (
-                              <span title="Cần kiểm tra đối soát toán học">
-                                <SFExclamationmarkTriangleFill
-                                  size={13}
-                                  className="text-amber-500 shrink-0"
-                                />
-                              </span>
-                            )}
-                          </div>
-                          {po.note && (
-                            <div className="mt-0.5 pl-1.5 text-[11.5px] text-[#6e6e73] dark:text-[#a1a1a6] truncate max-w-[155px]">
-                              {po.note}
-                            </div>
-                          )}
-                        </td>
-                        <td className="py-3 px-3.5 align-middle max-w-[260px]">
-                          <div className="font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] truncate">
-                            {po.vendorName || 'Chưa rõ NCC'}
-                          </div>
-                          <div className="mt-0.5">
-                            {po.vendorCode ? (
-                              <QuickCopyChip
-                                value={po.vendorCode}
-                                label="mã NCC"
-                                size="xs"
-                                stopPropagation
-                              />
-                            ) : (
-                              <span className="text-[11.5px] text-[#6e6e73] dark:text-[#a1a1a6]">-</span>
-                            )}
-                          </div>
-                        </td>
-                        <td className="py-3 px-3.5 align-middle whitespace-nowrap">
-                          <div
-                            className={cn(
-                              'font-semibold tabular-nums',
-                              st === 'overdue'
-                                ? 'text-rose-600 dark:text-rose-400'
-                                : st === 'due_today'
-                                ? 'text-amber-600 dark:text-amber-400'
-                                : 'text-[#1d1d1f] dark:text-[#f5f5f7]'
-                            )}
-                          >
-                            {formatISODateVi(po.deliveryDate)}
-                          </div>
-                          <div className="text-[11px] text-[#6e6e73] dark:text-[#a1a1a6] tabular-nums">
-                            Đặt: {formatISODateVi(po.documentDate)}
-                          </div>
-                        </td>
-                        <td className="py-3 px-3.5 align-middle max-w-[250px]">
-                          <div className="text-[#1d1d1f] dark:text-[#f5f5f7] truncate font-medium">
-                            {po.items[0]?.itemName || '-'}
-                          </div>
-                          <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11.5px] text-[#6e6e73] dark:text-[#a1a1a6] tabular-nums">
-                            {firstItemCode && (
-                              <QuickCopyChip
-                                value={firstItemCode}
-                                label="mã hàng"
-                                size="xs"
-                                stopPropagation
-                              />
-                            )}
-                            <span>
-                              {po.items.length} SKU · SL {totalQty.toLocaleString('vi-VN')}
-                            </span>
-                          </div>
-                        </td>
-                        <td className="py-3 px-3.5 align-middle text-right font-semibold tabular-nums text-[#1d1d1f] dark:text-[#f5f5f7] whitespace-nowrap">
-                          {formatVND(po.grandTotal)}
-                        </td>
-                        <td className="py-3 px-3.5 align-middle whitespace-nowrap">
-                          <span className={cn('px-2.5 py-0.5 rounded-full text-[11.5px] font-semibold', badge.className)}>
-                            {badge.label}
-                          </span>
-                        </td>
-                        <td className="py-3 px-4 align-middle text-right whitespace-nowrap border-l border-black/[0.045] dark:border-white/[0.055]">
-                          {isPending ? (
-                            <button
-                              type="button"
-                              disabled={quickBusyId === po.id}
-                              onClick={(e) => handleQuickMarkReceived(e, po)}
-                              className="inline-flex items-center gap-1 h-7 px-3 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-[12px] font-semibold transition-[background-color,transform] duration-micro ease-spring active:scale-[0.96] disabled:opacity-60 cursor-pointer"
-                            >
-                              <SFCheckmark size={11} />
-                              Đã về đủ
-                            </button>
-                          ) : (
-                            <span className="text-[12px] font-semibold text-[#0071e3] dark:text-[#4da6ff]">
-                              Chi tiết
-                            </span>
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-
-            {/* Mobile Card List */}
-            <div className="md:hidden divide-y divide-black/[0.06] dark:divide-white/[0.08]">
-              {filteredOrders.map((po) => {
-                const st = computePOStatus(po, todayISO);
-                const badge = STATUS_BADGE[st];
-                const isPending = po.status === 'scheduled' || po.status === 'partially_received';
-                const firstItemCode = po.items[0]?.internalCode?.trim() || '';
-                return (
-                  <div
-                    key={po.id}
-                    onClick={() => setSelectedPoId(po.id)}
-                    className="p-4 space-y-2 active:bg-black/[0.03] dark:active:bg-white/[0.04] cursor-pointer"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <QuickCopyChip
-                        value={stripPOPrefix(po.poNumber)}
-                        copyValue={stripPOPrefix(po.poNumber)}
-                        label="số PO"
-                        size="sm"
-                        stopPropagation
+                  <tbody className="divide-y divide-black/[0.045] dark:divide-white/[0.055]">
+                    {visibleRows.map((row) => (
+                      <PODesktopRow
+                        key={row.po.id}
+                        row={row}
+                        checked={checkedIds.has(row.po.id)}
+                        isBusy={quickBusyId === row.po.id}
+                        onSelect={handleSelectPo}
+                        onToggleCheck={handleToggleCheck}
+                        onQuickMarkReceived={handleQuickMarkReceived}
                       />
-                      <span className={cn('px-2.5 py-0.5 rounded-full text-[11px] font-semibold', badge.className)}>
-                        {badge.label}
-                      </span>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="text-[13.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] truncate">
-                        {po.vendorName || 'Chưa rõ NCC'}
-                      </span>
-                      {po.vendorCode && (
-                        <QuickCopyChip
-                          value={po.vendorCode}
-                          label="mã NCC"
-                          size="xs"
-                          stopPropagation
-                        />
-                      )}
-                    </div>
-                    {firstItemCode && (
-                      <div className="flex items-center gap-1.5">
-                        <QuickCopyChip
-                          value={firstItemCode}
-                          label="mã hàng"
-                          size="xs"
-                          stopPropagation
-                        />
-                        <span className="text-[11.5px] text-[#6e6e73] dark:text-[#a1a1a6] truncate">
-                          {po.items[0]?.itemName}
-                        </span>
-                      </div>
-                    )}
-                    <div className="flex items-center justify-between text-[12.5px] text-[#6e6e73] dark:text-[#a1a1a6]">
-                      <span>Giao: {formatISODateVi(po.deliveryDate)}</span>
-                      <span className="font-bold text-[#1d1d1f] dark:text-[#f5f5f7] tabular-nums">
-                        {formatVND(po.grandTotal)}
-                      </span>
-                    </div>
-                    {isPending && (
-                      <div className="pt-1">
-                        <button
-                          type="button"
-                          disabled={quickBusyId === po.id}
-                          onClick={(e) => handleQuickMarkReceived(e, po)}
-                          className="inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full bg-emerald-600 text-white text-[12px] font-semibold transition-transform duration-micro ease-spring active:scale-[0.96] cursor-pointer"
-                        >
-                          <SFCheckmark size={11} />
-                          Xác nhận đã về đủ
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <div className="divide-y divide-black/[0.06] dark:divide-white/[0.08]">
+                {visibleRows.map((row) => (
+                  <POMobileCard
+                    key={row.po.id}
+                    row={row}
+                    checked={checkedIds.has(row.po.id)}
+                    isBusy={quickBusyId === row.po.id}
+                    onSelect={handleSelectPo}
+                    onToggleCheck={handleToggleCheck}
+                    onQuickMarkReceived={handleQuickMarkReceived}
+                  />
+                ))}
+              </div>
+            )}
+            {hasMoreRows && (
+              <div
+                ref={loadMoreRef}
+                className="py-3 px-4 border-t border-black/[0.05] dark:border-white/[0.07] flex items-center justify-center bg-[#fafafa] dark:bg-[#17171c]"
+              >
+                <button
+                  type="button"
+                  onClick={() =>
+                    setVisibleCount((prev) => Math.min(prev + PO_PAGE_SIZE, filteredRows.length))
+                  }
+                  className="inline-flex items-center gap-1.5 h-8 px-4 rounded-full bg-black/[0.05] dark:bg-white/[0.09] hover:bg-black/[0.09] dark:hover:bg-white/[0.14] text-[12px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] tabular-nums transition-[background-color,transform] duration-micro ease-spring active:scale-[0.97] cursor-pointer"
+                >
+                  Hiển thị thêm ({visibleRows.length}/{filteredRows.length} đơn PO)
+                </button>
+              </div>
+            )}
           </>
         )}
       </div>

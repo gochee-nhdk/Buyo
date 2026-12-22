@@ -289,6 +289,7 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
   const sortCfg = POPOVER_SORT_CONFIG[activeKey];
   const currentSortMode: 'default' | 'asc' | 'desc' =
     sortKey === sortCfg.sortKey ? sortDir : 'default';
+  const activeSortIndex = currentSortMode === 'default' ? 0 : currentSortMode === 'asc' ? 1 : 2;
 
   const optionBtn = (active: boolean) =>
     cn(
@@ -300,6 +301,7 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
 
   return createPortal(
     <div
+      key={activeKey}
       ref={popoverRef}
       role="dialog"
       aria-label={`Bộ lọc ${TITLES[activeKey]}`}
@@ -312,7 +314,7 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
         transformOrigin: `${coords.originX} ${coords.originY}`,
       }}
       className={cn(
-        'rounded-[20px] bg-white dark:bg-[#1c1c1e] border border-black/[0.09] dark:border-white/[0.14] shadow-[0_20px_52px_rgba(0,0,0,0.16),0_2px_8px_rgba(0,0,0,0.06)] dark:shadow-[0_20px_52px_rgba(0,0,0,0.62)] p-3 select-none will-change-[transform,opacity] [transform:translateZ(0)]',
+        'rounded-[20px] bg-white dark:bg-[#1c1c1e] border border-black/[0.09] dark:border-white/[0.14] shadow-[0_20px_52px_rgba(0,0,0,0.16),0_2px_8px_rgba(0,0,0,0.06)] dark:shadow-[0_20px_52px_rgba(0,0,0,0.62)] p-3 select-none',
         isExiting ? 'apple-popover-exit pointer-events-none' : 'apple-popover-enter pointer-events-auto'
       )}
     >
@@ -331,12 +333,21 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
         </button>
       </div>
 
-      {/* Unified Apple HIG Segmented Sort Control inside Popover */}
+      {/* Unified Apple HIG Segmented Sort Control with GPU Sliding Pill */}
       <div className="mb-2.5 pb-2.5 border-b border-black/[0.06] dark:border-white/[0.08]">
-        <div className="text-[11px] font-bold uppercase tracking-[0.04em] text-[#6e6e73] dark:text-[#98989d] mb-1.5 px-0.5">
-          Sắp xếp
-        </div>
-        <div className="grid grid-cols-3 gap-1 p-1 rounded-[12px] bg-[#f2f2f7] dark:bg-[#2c2c2e]">
+        <div
+          role="radiogroup"
+          aria-label={`Sắp xếp ${TITLES[activeKey]}`}
+          className="relative grid grid-cols-3 p-1 rounded-[12px] bg-[#f2f2f7] dark:bg-[#2c2c2e] shadow-[inset_0_1px_2px_rgba(0,0,0,0.04)]"
+        >
+          {/* Fluid Apple Spring Sliding Pill */}
+          <div
+            aria-hidden="true"
+            className="absolute top-1 bottom-1 left-1 w-[calc((100%-8px)/3)] rounded-[9px] bg-white dark:bg-[#3a3a3c] shadow-[0_1px_3px_rgba(0,0,0,0.12),0_0.5px_1px_rgba(0,0,0,0.06)] pointer-events-none transition-transform duration-200 ease-spring will-change-transform"
+            style={{
+              transform: `translate3d(${activeSortIndex * 100}%, 0, 0)`,
+            }}
+          />
           {(
             [
               { id: 'default', label: 'Mặc định' },
@@ -349,6 +360,8 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
               <button
                 key={seg.id}
                 type="button"
+                role="radio"
+                aria-checked={active}
                 onClick={() => {
                   if (seg.id === 'default') {
                     onSetSort(null, 'asc');
@@ -357,9 +370,9 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
                   }
                 }}
                 className={cn(
-                  'h-7 rounded-[9px] text-[11.5px] transition-[background-color,color,box-shadow,transform] duration-micro ease-spring active:scale-[0.96] cursor-pointer truncate px-1.5',
+                  'relative z-10 h-7 rounded-[9px] text-[11.5px] transition-[color,transform] duration-micro ease-spring active:scale-[0.96] cursor-pointer truncate px-1.5',
                   active
-                    ? 'bg-white dark:bg-[#3a3a3c] text-[#0071e3] dark:text-[#64b5ff] font-bold shadow-[0_1px_3px_rgba(0,0,0,0.1)]'
+                    ? 'text-[#0071e3] dark:text-[#64b5ff] font-bold'
                     : 'text-[#555558] dark:text-[#a1a1a6] hover:text-[#1d1d1f] dark:hover:text-white font-medium'
                 )}
               >
