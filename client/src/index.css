@@ -3773,7 +3773,7 @@ button:not(:disabled):not([data-no-motion]),
 }
 
 button:not(:disabled):not([data-no-motion]):active,
-[role="button"]:not([aria-disabled="true"]):not([data-no-motion]):active {
+[role="button"]:not([aria-disabled="true"]):not([data-no-motion]):not(:has(button:active, a:active)):active {
   transform: scale3d(0.965, 0.965, 1);
   transition-duration: var(--motion-duration-press);
 }

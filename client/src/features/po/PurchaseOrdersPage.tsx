@@ -1527,53 +1527,56 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
                   key={group.key}
                   className="bg-white dark:bg-[#141418] [content-visibility:auto] [contain-intrinsic-size:auto_56px]"
                 >
-                  <div
-                    role="button"
-                    tabIndex={0}
-                    aria-expanded={isExpanded}
-                    onClick={() => handleToggleVendorGroup(group.key, isExpanded)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        handleToggleVendorGroup(group.key, isExpanded);
-                      }
-                    }}
-                    className="px-4 py-3 bg-[#f8f8fa] dark:bg-[#19191f] hover:bg-[#f2f2f7] dark:hover:bg-[#1f1f26] flex flex-wrap items-center justify-between gap-2.5 transition-colors duration-micro cursor-pointer select-none"
-                  >
-                    <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                      <SFChevronDown
-                        size={11}
-                        className={cn(
-                          'text-[#6e6e73] dark:text-[#a1a1a6] shrink-0 transition-transform duration-200 ease-spring',
-                          !isExpanded && '-rotate-90'
-                        )}
-                      />
+                  <div className="px-3.5 py-2.5 bg-[#f8f8fa] dark:bg-[#19191f] hover:bg-[#f2f2f7] dark:hover:bg-[#1f1f26] flex flex-wrap items-center justify-between gap-2.5 transition-colors duration-micro select-none">
+                    <div className="flex items-center gap-2 min-w-0 flex-1">
+                      <button
+                        type="button"
+                        aria-expanded={isExpanded}
+                        aria-label={isExpanded ? `Thu gọn ${group.vendorName}` : `Mở rộng ${group.vendorName}`}
+                        onClick={() => handleToggleVendorGroup(group.key, isExpanded)}
+                        className="w-7 h-7 rounded-full flex items-center justify-center text-[#6e6e73] dark:text-[#a1a1a6] hover:bg-black/[0.06] dark:hover:bg-white/[0.1] hover:text-[#1d1d1f] dark:hover:text-white transition-[background-color,color,transform] duration-micro ease-spring active:scale-90 shrink-0 cursor-pointer"
+                      >
+                        <SFChevronDown
+                          size={11}
+                          className={cn(
+                            'transition-transform duration-200 ease-spring',
+                            !isExpanded && '-rotate-90'
+                          )}
+                        />
+                      </button>
                       {group.vendorCode && (
                         <QuickCopyChip
                           value={group.vendorCode}
                           label="mã NCC"
                           size="sm"
                           alwaysShowIcon
-                          stopPropagation
                           className="!ml-0 px-2 py-0.5 rounded-[7px] bg-black/[0.05] dark:bg-white/[0.09] text-[12px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] shrink-0"
                         />
                       )}
-                      <span className="text-[13.5px] font-bold text-[#1d1d1f] dark:text-[#f5f5f7] truncate">
-                        {group.vendorName}
-                      </span>
-                      <span className="px-2 py-0.5 rounded-full bg-black/[0.05] dark:bg-white/[0.09] text-[11px] font-semibold text-[#555558] dark:text-[#d1d1d6] tabular-nums shrink-0">
-                        {group.rows.length} đơn
-                      </span>
-                      {group.overdueCount > 0 && (
-                        <span className="px-2 py-0.5 rounded-full bg-rose-500/14 text-rose-600 dark:text-rose-400 text-[11px] font-semibold tabular-nums shrink-0">
-                          {group.overdueCount} quá hạn
+                      <button
+                        type="button"
+                        data-no-motion
+                        aria-expanded={isExpanded}
+                        onClick={() => handleToggleVendorGroup(group.key, isExpanded)}
+                        className="flex items-center gap-2.5 min-w-0 flex-1 py-1 px-2 -mx-1 rounded-lg text-left hover:bg-black/[0.03] dark:hover:bg-white/[0.04] active:bg-black/[0.055] dark:active:bg-white/[0.07] transition-colors duration-micro cursor-pointer"
+                      >
+                        <span className="text-[13.5px] font-bold text-[#1d1d1f] dark:text-[#f5f5f7] truncate">
+                          {group.vendorName}
                         </span>
-                      )}
-                      {group.uncheckedCount > 0 && (
-                        <span className="px-2 py-0.5 rounded-full bg-amber-500/14 text-amber-700 dark:text-amber-300 text-[11px] font-semibold tabular-nums shrink-0">
-                          {group.uncheckedCount} chưa check
+                        <span className="px-2 py-0.5 rounded-full bg-black/[0.05] dark:bg-white/[0.09] text-[11px] font-semibold text-[#555558] dark:text-[#d1d1d6] tabular-nums shrink-0">
+                          {group.rows.length} đơn
                         </span>
-                      )}
+                        {group.overdueCount > 0 && (
+                          <span className="px-2 py-0.5 rounded-full bg-rose-500/14 text-rose-600 dark:text-rose-400 text-[11px] font-semibold tabular-nums shrink-0">
+                            {group.overdueCount} quá hạn
+                          </span>
+                        )}
+                        {group.uncheckedCount > 0 && (
+                          <span className="px-2 py-0.5 rounded-full bg-amber-500/14 text-amber-700 dark:text-amber-300 text-[11px] font-semibold tabular-nums shrink-0">
+                            {group.uncheckedCount} chưa check
+                          </span>
+                        )}
+                      </button>
                     </div>
 
                     <div className="flex items-center gap-2.5 shrink-0">
