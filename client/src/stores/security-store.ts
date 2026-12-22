@@ -66,7 +66,10 @@ function createRandomRecoveryKey(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(16));
   let chars = '';
   for (let i = 0; i < bytes.length; i++) {
+    const limit = 256 - (256 % RECOVERY_ALPHABET.length);
+    if (bytes[i] >= limit) continue;
     chars += RECOVERY_ALPHABET[bytes[i] % RECOVERY_ALPHABET.length];
+    if (chars.length === 16) break;
   }
   return `BUYO-${chars.slice(0, 4)}-${chars.slice(4, 8)}-${chars.slice(8, 12)}-${chars.slice(12, 16)}`;
 }
