@@ -493,6 +493,32 @@ async function runTests() {
           `POST ${hostedPostEndpoint} with valid allowed Origin should pass CORS and reach schema validation (400)`
         );
       }
+
+      // 15b. Live production origin https://fm-workspace.vercel.app must be allowed even when ALLOWED_ORIGINS is unset
+      const prevAllowedOrigins = process.env.ALLOWED_ORIGINS;
+      delete process.env.ALLOWED_ORIGINS;
+      try {
+        const fmWorkspaceRes = await fetch(`${baseUrl}/api/ai/verify-key`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Origin: 'https://fm-workspace.vercel.app',
+          },
+          body: JSON.stringify({}),
+        });
+        assert.strictEqual(
+          fmWorkspaceRes.status,
+          400,
+          'POST with https://fm-workspace.vercel.app must pass CORS and reach schema validation (400) even when ALLOWED_ORIGINS is unset'
+        );
+        assert.strictEqual(
+          fmWorkspaceRes.headers.get('access-control-allow-origin'),
+          'https://fm-workspace.vercel.app',
+          'CORS header must reflect https://fm-workspace.vercel.app'
+        );
+      } finally {
+        if (prevAllowedOrigins !== undefined) process.env.ALLOWED_ORIGINS = prevAllowedOrigins;
+      }
     } finally {
       if (prevLocalDev !== undefined) process.env.LOCAL_DEV = prevLocalDev;
       if (prevRender !== undefined) process.env.RENDER = prevRender;

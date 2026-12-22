@@ -1161,13 +1161,16 @@ const GEMINI_FAST_VISION_EDGE = 2560;
 export interface SpatialTileSpec {
   yStart: number;
   yEnd: number;
+  xStart?: number;
+  xEnd?: number;
 }
 
 /**
- * Adaptive vertical band tiling for ultra-tall or ultra-high-res captures:
+ * Adaptive 2D band tiling for ultra-tall, ultra-wide, or ultra-high-res captures:
  * - Standard single-screen desktop/mobile captures (<=2200w & <=1800h, aspect < 1.55) use 1 full-frame
  *   MEDIA_RESOLUTION_HIGH call (avoids 429 RPM bursts, halves quota usage, eliminates seam clipping).
- * - Ultra-tall scrolling captures (aspect >= 1.55 & height >= 1400) split into 3 overlapping bands.
+ * - Ultra-tall scrolling captures (aspect >= 1.55 & height >= 1400) split into 3 overlapping vertical bands.
+ * - Ultra-wide landscape tables/spreadsheets (width >= 2000 & width/height >= 2.1) split into 2 overlapping left/right bands.
  * - Ultra-large 4K/HiDPI captures (>2200w or >1800h) split into 2 overlapping horizontal bands.
  */
 export function computeSpatialTiles(width: number, height: number): SpatialTileSpec[] {
@@ -1176,6 +1179,12 @@ export function computeSpatialTiles(width: number, height: number): SpatialTileS
       { yStart: 0, yEnd: 0.38 },
       { yStart: 0.31, yEnd: 0.69 },
       { yStart: 0.62, yEnd: 1 },
+    ];
+  }
+  if (width >= 2000 && width / Math.max(1, height) >= 2.1) {
+    return [
+      { yStart: 0, yEnd: 1, xStart: 0, xEnd: 0.54 },
+      { yStart: 0, yEnd: 1, xStart: 0.46, xEnd: 1 },
     ];
   }
   if (width > 2200 || height > 1800) {
@@ -1204,17 +1213,28 @@ export function mergeTiledGeminiBlocks(
   }> = [];
 
   for (const { tile, blocks } of tileResults) {
+    const xStart = tile.xStart ?? 0;
+    const xEnd = tile.xEnd ?? 1;
+    const spanX = Math.max(0.01, xEnd - xStart);
     const spanY = Math.max(0.01, tile.yEnd - tile.yStart);
     const hasTopSeam = tile.yStart > 0;
     const hasBottomSeam = tile.yEnd < 1;
+    const hasLeftSeam = xStart > 0;
+    const hasRightSeam = xEnd < 1;
     for (const block of blocks) {
       const [ty0, tx0, ty1, tx1] = block.box;
       const fullY0 = Math.max(0, Math.min(1000, Math.round((tile.yStart + (ty0 / 1000) * spanY) * 1000)));
       const fullY1 = Math.max(fullY0 + 1, Math.min(1000, Math.round((tile.yStart + (ty1 / 1000) * spanY) * 1000)));
-      const nearInteriorSeam = (hasTopSeam && ty0 <= 12) || (hasBottomSeam && ty1 >= 988);
+      const fullX0 = Math.max(0, Math.min(1000, Math.round((xStart + (tx0 / 1000) * spanX) * 1000)));
+      const fullX1 = Math.max(fullX0 + 1, Math.min(1000, Math.round((xStart + (tx1 / 1000) * spanX) * 1000)));
+      const nearInteriorSeam =
+        (hasTopSeam && ty0 <= 12) ||
+        (hasBottomSeam && ty1 >= 988) ||
+        (hasLeftSeam && tx0 <= 12) ||
+        (hasRightSeam && tx1 >= 988);
       remapped.push({
         text: block.text,
-        box: [fullY0, tx0, fullY1, tx1],
+        box: [fullY0, fullX0, fullY1, fullX1],
         nearInteriorSeam,
       });
     }
@@ -1695,18 +1715,21 @@ async function loadImageForVisionAndPixels(
 
       const tiles: Array<{ tile: SpatialTileSpec; dataUrl: string }> = [];
       for (const tile of tileSpecs) {
+        const sx = Math.max(0, Math.floor((tile.xStart ?? 0) * w));
+        const ex = Math.min(w, Math.ceil((tile.xEnd ?? 1) * w));
+        const tw = Math.max(1, ex - sx);
         const sy = Math.max(0, Math.floor(tile.yStart * h));
         const ey = Math.min(h, Math.ceil(tile.yEnd * h));
         const th = Math.max(1, ey - sy);
         const tc = document.createElement('canvas');
-        tc.width = w;
+        tc.width = tw;
         tc.height = th;
         try {
           const tctx = tc.getContext('2d');
           if (!tctx) continue;
           tctx.fillStyle = '#ffffff';
-          tctx.fillRect(0, 0, w, th);
-          tctx.drawImage(c, 0, sy, w, th, 0, 0, w, th);
+          tctx.fillRect(0, 0, tw, th);
+          tctx.drawImage(c, sx, sy, tw, th, 0, 0, tw, th);
           tiles.push({ tile, dataUrl: encodeCanvasForVision(tc) });
         } finally {
           tc.width = 0;
@@ -1835,7 +1858,18 @@ async function tryGeminiVisionBBoxPrimary(
     // Run OS-native TextDetector concurrently (40-80ms, 0ms added latency) when available to gap-fill any missed UI labels
     if (typeof (globalThis as unknown as { TextDetector?: unknown }).TextDetector === 'function') {
       nativeGapFillPromise = preprocessImageToCanvas(imageUrl, signal)
-        .then(({ canvas, width, height, pad }) => tryNativeTextDetector(canvas, width, height, pad, signal))
+        .then(async ({ canvas, invertedCanvas, width, height, pad }) => {
+          try {
+            return await tryNativeTextDetector(canvas, width, height, pad, signal);
+          } finally {
+            canvas.width = 0;
+            canvas.height = 0;
+            if (invertedCanvas) {
+              invertedCanvas.width = 0;
+              invertedCanvas.height = 0;
+            }
+          }
+        })
         .catch(() => null);
     }
     if (loaded.tiles.length === 1) {
@@ -2024,167 +2058,177 @@ async function executeOcrPipeline(
 
   // 1. Preprocess image on detached canvas (downscaled <= 1800px, 16px quiet border, adaptive contrast + dual-polarity for mixed UI)
   const { canvas, invertedCanvas, width, height, pad } = await preprocessImageToCanvas(imageUrl, signal);
-  if (signal?.aborted) throw createAbortError();
-
-  // 1.5 Ultra-fast OS-native TextDetector API path (40-90ms on Chrome/Edge when enabled)
-  const nativeResult = await tryNativeTextDetector(canvas, width, height, pad, signal);
-  if (nativeResult && nativeResult.lines.length > 0) {
-    await writeCache(cacheKey, nativeResult);
-    return nativeResult;
-  }
-  if (signal?.aborted) throw createAbortError();
-
-  // Encode compact high-quality WebP blob off main thread for fast worker transfer & Leptonica decode
-  const ocrInput = await canvasToFastBlob(canvas);
-  const invertedInput = invertedCanvas ? await canvasToFastBlob(invertedCanvas) : null;
-  if (signal?.aborted) throw createAbortError();
-
-  // 2. Run queued Tesseract.js recognition with block/line/word bounding boxes (plus inverted pass for dark UI bars)
-  let tesseractResult: LiveTextResult | null = null;
-  let tesseractError: unknown = null;
-
   try {
-    tesseractResult = await enqueueWorkerTask<LiveTextResult>(async () => {
-      const worker = await getOrCreateWorker();
-      if (signal?.aborted) throw createAbortError();
+    if (signal?.aborted) throw createAbortError();
 
-      const normWidth = width || Math.max(1, canvas.width - pad * 2);
-      const normHeight = height || Math.max(1, canvas.height - pad * 2);
+    // 1.5 Ultra-fast OS-native TextDetector API path (40-90ms on Chrome/Edge when enabled)
+    const nativeResult = await tryNativeTextDetector(canvas, width, height, pad, signal);
+    if (nativeResult && nativeResult.lines.length > 0) {
+      await writeCache(cacheKey, nativeResult);
+      return nativeResult;
+    }
+    if (signal?.aborted) throw createAbortError();
 
-      const extractTesseractLines = (blocks: Array<{ paragraphs?: Array<{ lines?: Array<{ confidence?: number; words?: Array<{ text?: string; confidence?: number; bbox?: { x0: number; y0: number; x1: number; y1: number } }> }> }> }>): LiveTextLine[] => {
-        const extracted: LiveTextLine[] = [];
-        for (const block of blocks) {
-          for (const paragraph of block.paragraphs ?? []) {
-            for (const line of paragraph.lines ?? []) {
-              const validWords: LiveTextWord[] = [];
-              for (const word of line.words ?? []) {
-                const wordText = (word.text || '').trim();
-                const rawWb = word.bbox;
-                if (!rawWb) continue;
-                const wb = {
-                  x0: Math.max(0, rawWb.x0 - pad),
-                  y0: Math.max(0, rawWb.y0 - pad),
-                  x1: Math.min(normWidth, rawWb.x1 - pad),
-                  y1: Math.min(normHeight, rawWb.y1 - pad),
-                };
-                if (!isValidOcrWord(wordText, wb, word.confidence, normWidth, normHeight)) {
-                  continue;
+    // Encode compact high-quality WebP blob off main thread for fast worker transfer & Leptonica decode
+    const ocrInput = await canvasToFastBlob(canvas);
+    const invertedInput = invertedCanvas ? await canvasToFastBlob(invertedCanvas) : null;
+    if (signal?.aborted) throw createAbortError();
+
+    // 2. Run queued Tesseract.js recognition with block/line/word bounding boxes (plus inverted pass for dark UI bars)
+    let tesseractResult: LiveTextResult | null = null;
+    let tesseractError: unknown = null;
+
+    try {
+      tesseractResult = await enqueueWorkerTask<LiveTextResult>(async () => {
+        const worker = await getOrCreateWorker();
+        if (signal?.aborted) throw createAbortError();
+
+        const normWidth = width || Math.max(1, canvas.width - pad * 2);
+        const normHeight = height || Math.max(1, canvas.height - pad * 2);
+
+        const extractTesseractLines = (blocks: Array<{ paragraphs?: Array<{ lines?: Array<{ confidence?: number; words?: Array<{ text?: string; confidence?: number; bbox?: { x0: number; y0: number; x1: number; y1: number } }> }> }> }>): LiveTextLine[] => {
+          const extracted: LiveTextLine[] = [];
+          for (const block of blocks) {
+            for (const paragraph of block.paragraphs ?? []) {
+              for (const line of paragraph.lines ?? []) {
+                const validWords: LiveTextWord[] = [];
+                for (const word of line.words ?? []) {
+                  const wordText = (word.text || '').trim();
+                  const rawWb = word.bbox;
+                  if (!rawWb) continue;
+                  const wb = {
+                    x0: Math.max(0, rawWb.x0 - pad),
+                    y0: Math.max(0, rawWb.y0 - pad),
+                    x1: Math.min(normWidth, rawWb.x1 - pad),
+                    y1: Math.min(normHeight, rawWb.y1 - pad),
+                  };
+                  if (!isValidOcrWord(wordText, wb, word.confidence, normWidth, normHeight)) {
+                    continue;
+                  }
+                  validWords.push({
+                    text: wordText,
+                    bbox: {
+                      x0: clamp01(wb.x0 / normWidth),
+                      y0: clamp01(wb.y0 / normHeight),
+                      x1: clamp01(wb.x1 / normWidth),
+                      y1: clamp01(wb.y1 / normHeight),
+                    },
+                    confidence: word.confidence,
+                  });
                 }
-                validWords.push({
-                  text: wordText,
-                  bbox: {
-                    x0: clamp01(wb.x0 / normWidth),
-                    y0: clamp01(wb.y0 / normHeight),
-                    x1: clamp01(wb.x1 / normWidth),
-                    y1: clamp01(wb.y1 / normHeight),
-                  },
-                  confidence: word.confidence,
-                });
-              }
-              if (validWords.length === 0) continue;
-              const segments = splitWordsIntoLineSegments(validWords);
-              for (const segment of segments) {
-                const validated = buildValidatedLineSegment(segment, line.confidence);
-                if (validated) extracted.push(validated);
+                if (validWords.length === 0) continue;
+                const segments = splitWordsIntoLineSegments(validWords);
+                for (const segment of segments) {
+                  const validated = buildValidatedLineSegment(segment, line.confidence);
+                  if (validated) extracted.push(validated);
+                }
               }
             }
+          }
+          return extracted;
+        };
+
+        const { data } = await withTimeout(
+          worker.recognize(ocrInput, {}, { text: true, blocks: true }),
+          RECOGNIZE_TIMEOUT_MS,
+          'Nhận diện văn bản trên ảnh quá thời gian.',
+          signal
+        );
+        const lines = extractTesseractLines(data.blocks ?? []);
+
+        // Dual-polarity pass for mixed light+dark screenshots (captures dark browser bars, blue buttons & dark previews)
+        if (invertedInput && !signal?.aborted) {
+          try {
+            const { data: invData } = await withTimeout(
+              worker.recognize(invertedInput, {}, { text: true, blocks: true }),
+              RECOGNIZE_TIMEOUT_MS,
+              'Nhận diện văn bản vùng tối quá thời gian.',
+              signal
+            );
+            const invLines = extractTesseractLines(invData.blocks ?? []);
+            for (const cand of invLines) {
+              const cArea = Math.max(1e-6, (cand.bbox.x1 - cand.bbox.x0) * (cand.bbox.y1 - cand.bbox.y0));
+              const overlapsExisting = lines.some((existing) => {
+                const ix = Math.max(0, Math.min(cand.bbox.x1, existing.bbox.x1) - Math.max(cand.bbox.x0, existing.bbox.x0));
+                const iy = Math.max(0, Math.min(cand.bbox.y1, existing.bbox.y1) - Math.max(cand.bbox.y0, existing.bbox.y0));
+                const inter = ix * iy;
+                if (inter <= 0) return false;
+                const eArea = Math.max(1e-6, (existing.bbox.x1 - existing.bbox.x0) * (existing.bbox.y1 - existing.bbox.y0));
+                return inter / Math.min(cArea, eArea) >= 0.35;
+              });
+              if (!overlapsExisting) {
+                lines.push(cand);
+              }
+            }
+          } catch {
+            // Keep primary pass lines untouched if secondary pass fails
           }
         }
-        return extracted;
-      };
 
-      const { data } = await withTimeout(
-        worker.recognize(ocrInput, {}, { text: true, blocks: true }),
-        RECOGNIZE_TIMEOUT_MS,
-        'Nhận diện văn bản trên ảnh quá thời gian.',
-        signal
-      );
-      const lines = extractTesseractLines(data.blocks ?? []);
+        // Sort top-to-bottom, then left-to-right for natural browser text selection order
+        lines.sort((a, b) => {
+          const yDiff = a.bbox.y0 - b.bbox.y0;
+          const avgHeight = ((a.bbox.y1 - a.bbox.y0) + (b.bbox.y1 - b.bbox.y0)) / 2;
+          if (Math.abs(yDiff) > avgHeight * 0.5) return yDiff;
+          return a.bbox.x0 - b.bbox.x0;
+        });
 
-      // Dual-polarity pass for mixed light+dark screenshots (captures dark browser bars, blue buttons & dark previews)
-      if (invertedInput && !signal?.aborted) {
-        try {
-          const { data: invData } = await withTimeout(
-            worker.recognize(invertedInput, {}, { text: true, blocks: true }),
-            RECOGNIZE_TIMEOUT_MS,
-            'Nhận diện văn bản vùng tối quá thời gian.',
-            signal
-          );
-          const invLines = extractTesseractLines(invData.blocks ?? []);
-          for (const cand of invLines) {
-            const cArea = Math.max(1e-6, (cand.bbox.x1 - cand.bbox.x0) * (cand.bbox.y1 - cand.bbox.y0));
-            const overlapsExisting = lines.some((existing) => {
-              const ix = Math.max(0, Math.min(cand.bbox.x1, existing.bbox.x1) - Math.max(cand.bbox.x0, existing.bbox.x0));
-              const iy = Math.max(0, Math.min(cand.bbox.y1, existing.bbox.y1) - Math.max(cand.bbox.y0, existing.bbox.y0));
-              const inter = ix * iy;
-              if (inter <= 0) return false;
-              const eArea = Math.max(1e-6, (existing.bbox.x1 - existing.bbox.x0) * (existing.bbox.y1 - existing.bbox.y0));
-              return inter / Math.min(cArea, eArea) >= 0.35;
-            });
-            if (!overlapsExisting) {
-              lines.push(cand);
-            }
+        const fullText = lines.map((l) => l.text).join('\n');
+        return {
+          lines,
+          fullText,
+          refined: false,
+          hasAccurateBBoxes: true,
+          engine: 'tesseract',
+          updatedAt: Date.now(),
+        };
+      }, signal);
+    } catch (err) {
+      if (signal?.aborted || isAbortError(err)) throw err;
+      tesseractError = err;
+    }
+
+    if (signal?.aborted) throw createAbortError();
+
+    // 3. Fallback to Gemini Vision OCR if Tesseract returned empty or errored and a Gemini key is configured
+    if (!tesseractResult || tesseractResult.lines.length === 0) {
+      if (options?.allowGeminiFallback) {
+        const visionResult = await tryGeminiVisionFallback(canvas, imageUrl, signal);
+        if (signal?.aborted) throw createAbortError();
+
+        if (visionResult) {
+          if (visionResult.fullText.trim().length > 0) {
+            await writeCache(cacheKey, visionResult);
           }
-        } catch {
-          // Keep primary pass lines untouched if secondary pass fails
+          return visionResult;
         }
       }
 
-      // Sort top-to-bottom, then left-to-right for natural browser text selection order
-      lines.sort((a, b) => {
-        const yDiff = a.bbox.y0 - b.bbox.y0;
-        const avgHeight = ((a.bbox.y1 - a.bbox.y0) + (b.bbox.y1 - b.bbox.y0)) / 2;
-        if (Math.abs(yDiff) > avgHeight * 0.5) return yDiff;
-        return a.bbox.x0 - b.bbox.x0;
-      });
+      if (tesseractError) {
+        throw tesseractError;
+      }
 
-      const fullText = lines.map((l) => l.text).join('\n');
-      return {
-        lines,
-        fullText,
-        refined: false,
+      return tesseractResult ?? {
+        lines: [],
+        fullText: '',
+        refined: true,
         hasAccurateBBoxes: true,
-        engine: 'tesseract',
         updatedAt: Date.now(),
       };
-    }, signal);
-  } catch (err) {
-    if (signal?.aborted || isAbortError(err)) throw err;
-    tesseractError = err;
-  }
-
-  if (signal?.aborted) throw createAbortError();
-
-  // 3. Fallback to Gemini Vision OCR if Tesseract returned empty or errored and a Gemini key is configured
-  if (!tesseractResult || tesseractResult.lines.length === 0) {
-    if (options?.allowGeminiFallback) {
-      const visionResult = await tryGeminiVisionFallback(canvas, imageUrl, signal);
-      if (signal?.aborted) throw createAbortError();
-
-      if (visionResult) {
-        if (visionResult.fullText.trim().length > 0) {
-          await writeCache(cacheKey, visionResult);
-        }
-        return visionResult;
-      }
     }
 
-    if (tesseractError) {
-      throw tesseractError;
+    // Persist non-empty Tesseract result so reopening is instant
+    await writeCache(cacheKey, tesseractResult);
+    return tesseractResult;
+  } finally {
+    // Immediately release detached canvas GPU/RAM backing stores (prevents ~40MB/scan retention on mobile Safari/legacy devices)
+    canvas.width = 0;
+    canvas.height = 0;
+    if (invertedCanvas) {
+      invertedCanvas.width = 0;
+      invertedCanvas.height = 0;
     }
-
-    return tesseractResult ?? {
-      lines: [],
-      fullText: '',
-      refined: true,
-      hasAccurateBBoxes: true,
-      updatedAt: Date.now(),
-    };
   }
-
-  // Persist non-empty Tesseract result so reopening is instant
-  await writeCache(cacheKey, tesseractResult);
-  return tesseractResult;
 }
 
 function startInFlightScan(

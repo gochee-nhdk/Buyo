@@ -90,7 +90,8 @@ function evaluateOrigin(req) {
     const normalized = normalizeOrigin(candidate);
     if (normalized) envOrigins.add(normalized);
   }
-  // Always trust the canonical production Vercel frontend even when Render sets RENDER_EXTERNAL_URL
+  // Always trust the canonical production Vercel frontends even when Render sets RENDER_EXTERNAL_URL
+  envOrigins.add('https://fm-workspace.vercel.app');
   envOrigins.add('https://buyo-studio.vercel.app');
 
   let isAllowedOrigin = false;
