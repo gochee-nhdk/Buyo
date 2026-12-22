@@ -29,6 +29,7 @@ export function sanitizeUrl(url: string | null | undefined): string {
 
   // Strip invisible ASCII control characters, null bytes, backspaces, and zero-width spaces
   const clean = url
+    // oxlint-disable-next-line no-control-regex -- security sanitizer stripping control chars before scheme check
     .replace(/[\u0000-\u001F\u007F-\u009F\u200B-\u200D\uFEFF]/g, '')
     .trim();
 

@@ -20,12 +20,7 @@ import {
   SFShippingboxFill,
 } from '@/components/ui/AppleIcon';
 import { api, COLD_START_TIMEOUT_MS, formatApiErrorMessage, getApiBaseUrl, HttpError } from '@/lib/api';
-import {
-  desktopSendNotification,
-  desktopSendReminderEmail,
-  desktopVerifySmtp,
-  isTauriDesktop,
-} from '@/lib/platform';
+
 import {
   getCachedLocalSecret,
   setCachedLocalSecret,
@@ -62,7 +57,7 @@ function createTabId(): string {
     if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
       return crypto.randomUUID();
     }
-  } catch (_) {}
+  } catch {}
   return `tab_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
 }
 
@@ -80,7 +75,7 @@ function readFiredLog(): Record<string, number> {
       }
     }
     return cleaned;
-  } catch (_) {
+  } catch {
     return {};
   }
 }
@@ -88,7 +83,7 @@ function readFiredLog(): Record<string, number> {
 function writeFiredLog(log: Record<string, number>): void {
   try {
     localStorage.setItem(REMINDER_FIRED_LOG_KEY, JSON.stringify(log));
-  } catch (_) {}
+  } catch {}
 }
 
 interface StoredSmtpConfig {
@@ -110,7 +105,7 @@ function getLocalSmtp(): StoredSmtpConfig | null {
     const raw = localStorage.getItem(LOCAL_SMTP_KEY);
     if (!raw || raw.startsWith(VAULT_V2_PREFIX) || raw.startsWith('fmv1:')) return null;
     return JSON.parse(raw);
-  } catch (_) {
+  } catch {
     return null;
   }
 }
@@ -118,13 +113,13 @@ function getLocalSmtp(): StoredSmtpConfig | null {
 async function saveLocalSmtp(config: StoredSmtpConfig): Promise<void> {
   try {
     await setCachedLocalSecret(LOCAL_SMTP_KEY, JSON.stringify(config));
-  } catch (_) {}
+  } catch {}
 }
 
 function removeLocalSmtp(): void {
   try {
     removeCachedLocalSecret(LOCAL_SMTP_KEY);
-  } catch (_) {}
+  } catch {}
 }
 
 function stripHtmlToText(html?: string | null): string {
@@ -166,12 +161,6 @@ async function postSmtpEndpoint<T = Record<string, any>>(
   endpointPath: '/notifications/verify-smtp' | '/notifications/send-reminder-email',
   payload: Record<string, unknown>
 ): Promise<T> {
-  if (isTauriDesktop()) {
-    if (endpointPath === '/notifications/verify-smtp') {
-      return desktopVerifySmtp<T>(payload);
-    }
-    return desktopSendReminderEmail<T>(payload);
-  }
   const sameOriginUrl = `/api${endpointPath}`;
   const externalBase = getApiBaseUrl();
   // Render Free blocks outbound SMTP ports 465/587 and cold-starts slowly; never fall back to it for SMTP
@@ -239,7 +228,7 @@ class ReminderService {
         }
       };
       this.channel = bc;
-    } catch (_) {
+    } catch {
       this.channel = null;
     }
   }
@@ -248,7 +237,7 @@ class ReminderService {
     if (!this.channel) return;
     try {
       this.channel.close();
-    } catch (_) {}
+    } catch {}
     this.channel = null;
   }
 
@@ -288,7 +277,7 @@ class ReminderService {
         tabId: this.tabId,
         firedAt: now,
       } satisfies ReminderSyncMessage);
-    } catch (_) {}
+    } catch {}
   }
 
   private tryAcquireStorageLease(): boolean {
@@ -317,7 +306,7 @@ class ReminderService {
       if (!verifyRaw) return false;
       const verified = JSON.parse(verifyRaw) as Partial<ReminderLease>;
       return verified?.owner === this.tabId;
-    } catch (_) {
+    } catch {
       return true;
     }
   }
@@ -330,7 +319,7 @@ class ReminderService {
       if (existing?.owner === this.tabId) {
         localStorage.removeItem(REMINDER_LEASE_KEY);
       }
-    } catch (_) {}
+    } catch {}
   }
 
   private async withCrossTabLock(fn: () => Promise<void>): Promise<void> {
@@ -350,7 +339,7 @@ class ReminderService {
           }
         );
         return;
-      } catch (_) {
+      } catch {
         // Fall through to localStorage lease fallback
       }
     }
@@ -369,9 +358,6 @@ class ReminderService {
    * Request browser notification permission
    */
   async requestNotificationPermission(): Promise<boolean> {
-    if (isTauriDesktop()) {
-      return true;
-    }
     if (!('Notification' in window)) {
       return false;
     }
@@ -398,7 +384,7 @@ class ReminderService {
         if (user?.email) return user.email;
       }
       return '';
-    } catch (_) {
+    } catch {
       return '';
     }
   }
@@ -409,7 +395,7 @@ class ReminderService {
   setPreferredEmail(email: string): void {
     try {
       localStorage.setItem(PREFERRED_EMAIL_KEY, email);
-    } catch (_) {}
+    } catch {}
   }
 
   /**
@@ -418,7 +404,7 @@ class ReminderService {
   getPreferredProvider(): EmailProviderType {
     try {
       return (localStorage.getItem(PREFERRED_PROVIDER_KEY) as EmailProviderType) || 'gmail';
-    } catch (_) {
+    } catch {
       return 'gmail';
     }
   }
@@ -429,7 +415,7 @@ class ReminderService {
   setPreferredProvider(provider: EmailProviderType): void {
     try {
       localStorage.setItem(PREFERRED_PROVIDER_KEY, provider);
-    } catch (_) {}
+    } catch {}
   }
 
   /**
@@ -471,7 +457,7 @@ class ReminderService {
           senderName: res.data?.senderName,
         };
       }
-    } catch (_) {}
+    } catch {}
 
     return { configured: false };
   }
@@ -667,7 +653,7 @@ class ReminderService {
         window.history.pushState({}, '', target);
         window.dispatchEvent(new PopStateEvent('popstate'));
       }
-    } catch (_) {}
+    } catch {}
   }
 
   async checkDueReminders(): Promise<void> {
@@ -778,9 +764,7 @@ class ReminderService {
     // 1. Desktop Notification
     const noteNotifTitle = `${titlePrefix}${note.title || 'Ghi chú công việc'}`;
     const noteNotifBody = plainContent ? plainContent.slice(0, 140) : (isOverdue ? 'Công việc này đã quá hạn bạn đặt.' : 'Đã đến thời gian nhắc nhở công việc bạn đã đặt.');
-    if (note.reminderNotifyDesktop !== false && isTauriDesktop()) {
-      void desktopSendNotification(noteNotifTitle, noteNotifBody);
-    } else if (note.reminderNotifyDesktop !== false && 'Notification' in window && Notification.permission === 'granted') {
+    if (note.reminderNotifyDesktop !== false && 'Notification' in window && Notification.permission === 'granted') {
       try {
         const notif = new Notification(noteNotifTitle, {
           body: noteNotifBody,
@@ -790,7 +774,7 @@ class ReminderService {
           window.focus();
           useNoteStore.getState().openNote(note.id);
         };
-      } catch (_) {}
+      } catch {}
     }
 
     // 2. In-App Apple HUD Alert
@@ -867,9 +851,7 @@ class ReminderService {
     // 1. Desktop Notification
     const taskNotifTitle = `${titlePrefix}${task.taskText}`;
     const taskNotifBody = `Ghi chú: "${note.title || 'Ghi chú mới'}" • ${isOverdue ? 'Đầu việc này đã quá hạn!' : 'Đã đến giờ thực hiện.'}`;
-    if (note.reminderNotifyDesktop !== false && isTauriDesktop()) {
-      void desktopSendNotification(taskNotifTitle, taskNotifBody);
-    } else if (note.reminderNotifyDesktop !== false && 'Notification' in window && Notification.permission === 'granted') {
+    if (note.reminderNotifyDesktop !== false && 'Notification' in window && Notification.permission === 'granted') {
       try {
         const notif = new Notification(taskNotifTitle, {
           body: taskNotifBody,
@@ -879,7 +861,7 @@ class ReminderService {
           window.focus();
           useNoteStore.getState().openNote(note.id);
         };
-      } catch (_) {}
+      } catch {}
     }
 
     // 2. In-App Apple HUD Alert
@@ -1031,9 +1013,7 @@ class ReminderService {
     const detail = `${po.vendorName || 'Nhà cung cấp'} · ${po.items.length} SKU · ${Math.round(po.grandTotal || 0).toLocaleString('vi-VN')} ₫`;
 
     const poBody = `${detail} - Kiểm tra hàng thực tế đã về kho chưa.`;
-    if (settings.notifyDesktop && isTauriDesktop()) {
-      void desktopSendNotification(heading, poBody);
-    } else if (settings.notifyDesktop && typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
+    if (settings.notifyDesktop && typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
       try {
         const notif = new Notification(heading, {
           body: poBody,
@@ -1043,7 +1023,7 @@ class ReminderService {
           window.focus();
           this.navigateToPO(po.id);
         };
-      } catch (_) {}
+      } catch {}
     }
 
     toast(
@@ -1120,9 +1100,7 @@ class ReminderService {
     const heading = `${count} đơn PO quá hạn giao chưa xác nhận về`;
 
     const overdueBody = `${preview}${count > 3 ? ` và ${count - 3} đơn khác` : ''}`;
-    if (settings.notifyDesktop && isTauriDesktop()) {
-      void desktopSendNotification(heading, overdueBody);
-    } else if (settings.notifyDesktop && typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
+    if (settings.notifyDesktop && typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
       try {
         const notif = new Notification(heading, {
           body: overdueBody,
@@ -1132,7 +1110,7 @@ class ReminderService {
           window.focus();
           this.navigateToPO(overdueList.length === 1 ? overdueList[0].id : undefined);
         };
-      } catch (_) {}
+      } catch {}
     }
 
     toast(

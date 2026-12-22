@@ -7,7 +7,6 @@ import { CloseButton } from '@/components/ui/close-button';
 import { useAnimatedPresence } from '@/hooks/useAnimatedPresence';
 import { acquireBodyScrollLock } from '@/lib/scrollLock';
 import { motionTokens } from '@/lib/motion';
-import { isTauriDesktop } from '@/lib/platform';
 import { cn } from '@/lib/utils';
 import { usePOStore } from '@/stores/po-store';
 import { reminderService } from '@/services/reminderService';
@@ -82,7 +81,6 @@ export const POReminderSettingsModal: React.FC<POReminderSettingsModalProps> = (
     reminderSettings.recipientEmail || reminderService.getPreferredEmail() || ''
   );
   const [notifPerm, setNotifPerm] = useState<NotificationPermission | 'unsupported'>(() => {
-    if (isTauriDesktop()) return 'granted';
     if (typeof window === 'undefined' || !('Notification' in window)) return 'unsupported';
     return Notification.permission;
   });
@@ -90,9 +88,7 @@ export const POReminderSettingsModal: React.FC<POReminderSettingsModalProps> = (
   useEffect(() => {
     if (open) {
       setEmailInput(reminderSettings.recipientEmail || reminderService.getPreferredEmail() || '');
-      if (isTauriDesktop()) {
-        setNotifPerm('granted');
-      } else if (typeof window !== 'undefined' && 'Notification' in window) {
+      if (typeof window !== 'undefined' && 'Notification' in window) {
         setNotifPerm(Notification.permission);
       }
     }
@@ -115,18 +111,12 @@ export const POReminderSettingsModal: React.FC<POReminderSettingsModalProps> = (
 
   const handleRequestNotif = async () => {
     const granted = await reminderService.requestNotificationPermission();
-    if (isTauriDesktop()) {
-      setNotifPerm('granted');
-    } else if (typeof window !== 'undefined' && 'Notification' in window) {
+    if (typeof window !== 'undefined' && 'Notification' in window) {
       setNotifPerm(Notification.permission);
     }
     if (granted) {
       updateReminderSettings({ notifyDesktop: true });
-      toast.success(
-        isTauriDesktop()
-          ? 'Đã bật thông báo Windows cho nhắc giao hàng PO'
-          : 'Đã bật thông báo trình duyệt cho nhắc giao hàng PO'
-      );
+      toast.success('Đã bật thông báo trình duyệt cho nhắc giao hàng PO');
     } else {
       toast.error('Trình duyệt đang chặn thông báo. Hãy cấp quyền trong thanh địa chỉ.');
     }

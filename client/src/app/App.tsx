@@ -10,7 +10,6 @@ import { useNoteStore } from '@/stores/note-store';
 import { usePOStore } from '@/stores/po-store';
 import { reminderService } from '@/services/reminderService';
 import { warmupBackend } from '@/lib/api';
-import { installDesktopExternalLinkBridge, isTauriDesktop } from '@/lib/platform';
 import { startApiKeyHealthMonitor } from '@/services/apiKeyHealth';
 import { zIndexTokens } from '@/lib/designTokens';
 import {
@@ -125,14 +124,10 @@ function WorkspaceDataBootstrap() {
     // Wake up Render stateless proxy early (fire-and-forget)
     warmupBackend();
 
-    // Route external https/http/mailto/tel links and window.open to OS default browser/apps on Desktop
-    const stopExternalLinkBridge = installDesktopExternalLinkBridge();
-
     // Start background reminder watcher & real-time API key health monitor
     const stopWatcher = reminderService.startMonitoring();
     const stopKeyMonitor = startApiKeyHealthMonitor();
     return () => {
-      stopExternalLinkBridge();
       stopWatcher();
       stopKeyMonitor();
     };
@@ -214,14 +209,10 @@ function UpdateAvailableToast({
 
 function ServiceWorkerUpdater() {
   useEffect(() => {
-    if (
-      typeof window === 'undefined' ||
-      isTauriDesktop() ||
-      !('serviceWorker' in navigator) ||
-      window.location.protocol !== 'https:'
-    ) {
+    if (typeof window === 'undefined' || window.location.protocol !== 'https:') {
       return;
     }
+    const hasServiceWorker = 'serviceWorker' in navigator;
 
     const appBuildId = readAppBuildId();
     let isDisposed = false;
@@ -293,7 +284,9 @@ function ServiceWorkerUpdater() {
         showUpdateToast(triggerReload);
       }
     };
-    navigator.serviceWorker.addEventListener('controllerchange', handleControllerChange);
+    if (hasServiceWorker) {
+      navigator.serviceWorker.addEventListener('controllerchange', handleControllerChange);
+    }
 
     const handleStateChange = () => {
       if (
@@ -325,14 +318,14 @@ function ServiceWorkerUpdater() {
     };
 
     const checkForUpdates = createThrottledUpdateChecker(async () => {
-      if (isDisposed || !activeReg) return;
+      if (isDisposed) return;
       if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
       const [remoteBuildId] = await Promise.all([
         fetchLatestBuildId(),
-        activeReg.update().catch(() => undefined),
+        activeReg ? activeReg.update().catch(() => undefined) : Promise.resolve(undefined),
       ]);
       if (isDisposed) return;
-      if (activeReg.waiting && navigator.serviceWorker.controller) {
+      if (hasServiceWorker && activeReg?.waiting && navigator.serviceWorker.controller) {
         void handleWaitingWorker(activeReg.waiting);
         return;
       }
@@ -381,7 +374,24 @@ function ServiceWorkerUpdater() {
       void checkForUpdates(true);
     };
 
+    const startUpdateListeners = () => {
+      document.addEventListener('visibilitychange', handleVisibilityChange);
+      window.addEventListener('pageshow', handlePageShow);
+      window.addEventListener('focus', handleFocus);
+      window.addEventListener('online', handleOnline);
+      pollTimer = window.setInterval(() => {
+        if (document.visibilityState === 'visible') {
+          void checkForUpdates();
+        }
+      }, SW_UPDATE_POLL_INTERVAL_MS);
+    };
+
     const registerSw = async () => {
+      startUpdateListeners();
+      if (!hasServiceWorker) {
+        void checkForUpdates(true);
+        return;
+      }
       try {
         const reg = await navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' });
         if (isDisposed) return;
@@ -395,17 +405,9 @@ function ServiceWorkerUpdater() {
           // Kick off immediate non-blocking update check right after mount
           void checkForUpdates(true);
         }
-        document.addEventListener('visibilitychange', handleVisibilityChange);
-        window.addEventListener('pageshow', handlePageShow);
-        window.addEventListener('focus', handleFocus);
-        window.addEventListener('online', handleOnline);
-        pollTimer = window.setInterval(() => {
-          if (document.visibilityState === 'visible') {
-            void checkForUpdates();
-          }
-        }, SW_UPDATE_POLL_INTERVAL_MS);
       } catch {
-        // Non-blocking SW registration
+        // Fallback: keep /version.json polling active even if SW registration fails
+        void checkForUpdates(true);
       }
     };
 
@@ -429,7 +431,9 @@ function ServiceWorkerUpdater() {
       window.removeEventListener('pageshow', handlePageShow);
       window.removeEventListener('focus', handleFocus);
       window.removeEventListener('online', handleOnline);
-      navigator.serviceWorker.removeEventListener('controllerchange', handleControllerChange);
+      if (hasServiceWorker) {
+        navigator.serviceWorker.removeEventListener('controllerchange', handleControllerChange);
+      }
       if (updateChannel) {
         updateChannel.onmessage = null;
         updateChannel.close();
@@ -467,11 +471,16 @@ function WorkspaceToaster() {
     };
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(scheduleUpdateBounds) : null;
 
+    let mo: MutationObserver | null = null;
     const updateBounds = () => {
       const mainEl = document.querySelector('main');
       if (ro && mainEl !== observedMain) {
         if (observedMain) ro.unobserve(observedMain);
-        if (mainEl) ro.observe(mainEl);
+        if (mainEl) {
+          ro.observe(mainEl);
+          // Stop observing entire document.body mutations once <main> is mounted & tracked by ResizeObserver
+          mo?.disconnect();
+        }
         observedMain = mainEl;
       }
       if (mainEl) {
@@ -490,10 +499,8 @@ function WorkspaceToaster() {
       setBounds((prev) => (prev.left === 16 && prev.right === 16 ? prev : { left: 16, right: 16 }));
     };
 
-    updateBounds();
-    const raf = requestAnimationFrame(updateBounds);
     let pendingMutationRaf: number | null = null;
-    const mo =
+    mo =
       typeof MutationObserver !== 'undefined'
         ? new MutationObserver(() => {
             // Fast path: skip full-document querySelector while <main> is still mounted & observed
@@ -507,7 +514,11 @@ function WorkspaceToaster() {
             });
           })
         : null;
-    mo?.observe(document.body, { childList: true, subtree: true });
+    updateBounds();
+    const raf = requestAnimationFrame(updateBounds);
+    if (!observedMain) {
+      mo?.observe(document.body, { childList: true, subtree: true });
+    }
     window.addEventListener('resize', scheduleUpdateBounds, { passive: true });
 
     return () => {

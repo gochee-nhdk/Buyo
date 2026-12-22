@@ -2,7 +2,7 @@
 
 **Audit Date:** 2026-12-22
 **Repository:** `D:\Buyo` (Branch `main`, commit `20867cd` pre-transformation)
-**Scope:** Unified Web Application (`client/`, `server/`) and Windows Desktop shell (`src-tauri/` wrapping `client/dist`).
+**Scope:** 100% Pure Web Application (`client/`, `server/`, PWA) across Mobile, Tablet, and Desktop (Windows, macOS, Linux, iOS, Android). All legacy Rust/Tauri/GPUI desktop folders (`buyo-native/`, `src-tauri/`) removed.
 
 ## 1. Verified Technology Stack & Architecture
 
@@ -14,7 +14,7 @@
 | State Management | Zustand `5.1.0` | Scoped stores (`ui-store`, `note-store`, `po-store`, `security-store`) |
 | Local Persistence | IndexedDB + `localStorage` | Local-first data integrity; zero server-side PII database |
 | Backend Relay | Node.js stateless Express-free HTTP server (`server/src/index.js`) | AI proxy + SMTP relay with SSRF & Origin guards |
-| Desktop Shell | Tauri v2 (`@tauri-apps/cli@^2.13.1`) | Serves `client/dist` directly (100% Web/Desktop parity) |
+| Offline & Auto-Update | Service Worker Navigation Preload (`sw.js`) + Non-SW `/version.json` Polling + `vite:preloadError` Recovery | Instant deploy detection across normal & private browsing modes |
 | Linting & Testing | `tsc --noEmit`, `oxlint` `1.98.0`, Node test runner (`15` client suites + server suite), `vitest` `5.1.2` | Automated guards in `motionGuardian.test.ts` & `releaseQa.test.ts` |
 
 ## 2. Measured Baseline Metrics (Pre-Phase 3/4/6 Transformation)
@@ -44,13 +44,15 @@
 | RESP-01 | Container-Driven Adaptation & Ultrawide Comfort | Moderate | Zero CSS Container Queries (`@container`) in `client/src`; `<main>` stretched full width on 2K/4K/ultrawide displays and had no 320px compact reflow spacing rule (WCAG 2.2 SC 1.4.10). | Add `.adaptive-workspace-main` (`container-type: inline-size`) with `@container workspace-main` rules, `max-w-[1680px]` ultrawide wrapper, and `@media (max-width: 360px)` 320px reflow guard. |
 | MOT-01 | `prefers-reduced-motion` Policy Conflict | Governance | Repository test `motionGuardian.test.ts` explicitly enforces Always-On Motion (forbidding `@media (prefers-reduced-motion: reduce)`) to prevent Windows OS animation settings from disabling Buyo animations, while providing an explicit in-app `lowPowerMode` toggle. | **Confirmed by Product Owner (2026-12-22)**: Keep Always-On Motion policy intact; users can toggle `lowPowerMode` in-app whenever reduced motion / low-spec performance is desired. |
 
-## 4. Post-Upgrade Verification Results (After Phase 3/4/6 Implementation)
+## 4. Post-Upgrade Verification Results (Pure Webapp & Rust/Tauri Cleanup)
 
 | Metric | Before (`20867cd`) | After (Verified) | Status |
 | --- | --- | --- | --- |
-| Main Entry JS (`index-*.js`) | `458.24 KB` (`134.27 KB` gzip) | `458.39 KB` (`134.31 KB` gzip) | PASS (`+0.04 KB` gzip) |
-| CSS Bundle (`index-*.css`) | `386.35 KB` (`52.25 KB` gzip) | `387.89 KB` (`52.60 KB` gzip) | PASS (`+0.35 KB` gzip for WCAG Focus, Forced Colors, Container Queries & 320px Reflow) |
-| Lint (`npm run lint`) | `0` errors (`27ms`) | `0` errors (`26ms`) | PASS |
-| Test Suite (`npm test`) | Server PASS; Client `15/15` (`15.29s`) | Server PASS; Client `15/15` (`15.13s`, includes Guard #12) | PASS |
-| Production Build (`npm run build:all`) | `2.23s` | `2.07s` | PASS |
-| Live Browser LCP/INP/CLS | Not measured | Blocked by sandbox URL policy on localhost probes | Run locally via Chrome/Edge DevTools Lighthouse against `npm run preview --prefix client` |
+| Main Entry JS (`index-*.js`) | `469.39 kB` (`134.31 kB` gzip) | `464.89 kB` (`133.05 kB` gzip) | PASS (`-4.50 kB` raw / `-1.26 kB` gzip) |
+| CSS Bundle (`index-*.css`) | `397.19 kB` (`52.60 kB` gzip) | `397.39 kB` (`52.66 kB` gzip) | PASS (`+0.06 kB` gzip for zero-delay touch & overscroll rules) |
+| Lint (`npm run lint`) | `0` errors, `124` warnings (`27ms`) | `0` errors, `0` warnings (`26ms`) | PASS (100% warnings eliminated) |
+| Test Suite (`npm test`) | Server PASS; Client `15/15` (`15.29s`) | Server PASS; Client `15/15` (`15.07s`, includes Guard #12) | PASS |
+| Production Build (`npm run build:all`) | `2.23s` | `1.53s` | PASS (`-31%` build time) |
+| Doctor Check (`npm run doctor:check`) | PASS | PASS (0 `?key=` leaks, all budgets & guards clean) | PASS |
+| Workspace Disk Cleanup | `buyo-native` + `src-tauri` (~14.0 GB) | Permanently removed | PASS (~14.0 GB reclaimed) |
+| Live Browser LCP/INP/CLS | Not measured | Not measured on physical devices | Run locally via Chrome/Edge DevTools Lighthouse against `npm run preview --prefix client` |

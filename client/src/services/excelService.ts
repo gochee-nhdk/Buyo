@@ -76,6 +76,7 @@ const norm = (str: any): string => {
 export const sanitizeCellInput = (val: any, maxLength = 1000): string => {
   if (val === undefined || val === null) return '';
   let str = String(val).trim();
+  // oxlint-disable-next-line no-control-regex -- intentionally strips ASCII control chars from spreadsheet cells
   str = str.replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, '');
   if (str.length > maxLength) {
     str = str.slice(0, maxLength);
@@ -1487,7 +1488,7 @@ class ExcelService {
         const refreshedNotes = await idbGetAll<QuickNoteItem>(STORES.NOTES);
         noteService.saveLocalStorageNotesDirect(refreshedNotes);
         await useNoteStore.getState().loadNotes();
-      } catch (_) {}
+      } catch {}
     }
 
     await dataService.logActivity(

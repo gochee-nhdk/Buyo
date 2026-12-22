@@ -98,7 +98,7 @@ export const QuickPasteModal: React.FC<QuickPasteModalProps> = ({
   onClose,
   onImported,
 }) => {
-  const [targetTab, setTargetTab] = useState<WorkspaceTabType>('accounts');
+  const [targetTab, setTargetTab] = useState<WorkspaceTabType>(activeTab);
   const [rawText, setRawText] = useState('');
   const [skipHeader, setSkipHeader] = useState(false);
   const [skipDuplicates, setSkipDuplicates] = useState(true);
@@ -107,12 +107,12 @@ export const QuickPasteModal: React.FC<QuickPasteModalProps> = ({
   const [existingKeys, setExistingKeys] = useState<Set<string>>(new Set());
   const imageInputRef = useRef<HTMLInputElement>(null);
 
-  // Sync targetTab and reset header toggle when modal opens
+  // Sync targetTab with active workspace tab and reset header toggle when modal opens
   useEffect(() => {
     if (!isOpen) return;
-    setTargetTab('accounts');
+    setTargetTab(activeTab);
     setSkipHeader(false);
-  }, [isOpen]);
+  }, [isOpen, activeTab]);
 
   useEffect(() => {
     if (!isOpen) return;

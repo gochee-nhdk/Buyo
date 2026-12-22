@@ -18,6 +18,7 @@ const SAFE_LOGO_DATA_URL_RE = /^data:image\/png;base64,[A-Za-z0-9+/=\s]+$/i;
 
 function sanitizeTextField(val: unknown, maxLen: number): string {
   if (typeof val !== 'string') return '';
+  // oxlint-disable-next-line no-control-regex -- intentionally strips ASCII control chars from profile metadata
   return val.replace(/[\u0000-\u001F\u007F]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, maxLen);
 }
 

@@ -1737,7 +1737,6 @@ export function isLikelyNonTextIconBlock(
   if (!text || MASKED_DOTS_ONLY_REGEX.test(text) || !ALNUM_REGEX.test(text)) return true;
   if (text.length > 2) return false;
 
-  const cw = Math.max(1e-4, candidate.bbox.x1 - candidate.bbox.x0);
   const ch = Math.max(1e-4, candidate.bbox.y1 - candidate.bbox.y0);
 
   // Check if this short token has a horizontal sibling on the same row (e.g. formatting toolbar B I U S H1 H2 H3)

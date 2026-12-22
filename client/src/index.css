@@ -4016,3 +4016,26 @@ html.dark[data-low-power="true"] .sticky-liquid-header {
   }
 }
 
+/* ==========================================================================
+   Local-App Touch Responsiveness & Scroll Ergonomics (Zero 300ms Tap Delay)
+   ========================================================================== */
+html,
+body {
+  overscroll-behavior-y: contain;
+}
+
+button,
+a,
+[role="button"],
+[role="tab"],
+[role="menuitem"],
+[role="option"],
+input,
+select,
+textarea,
+label {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+

@@ -130,7 +130,7 @@ async function probeGeminiDirect(cleanKey: string, preferredModel?: string): Pro
           };
         }
       }
-    } catch (_) {
+    } catch {
       // Network/CORS failure on ListModels -> continue to inference probe / backend fallback
     }
   }
@@ -185,7 +185,7 @@ async function probeGeminiDirect(cleanKey: string, preferredModel?: string): Pro
           workingModelByKey.set(cleanKey, model);
           try {
             localStorage.setItem('gemini_preferred_model', model);
-          } catch (_) {}
+          } catch {}
           return {
             success: true,
             status: 'active',

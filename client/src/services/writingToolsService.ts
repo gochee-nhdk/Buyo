@@ -245,7 +245,7 @@ export const getGeminiKeysPool = (): GeminiKeyItem[] => {
         });
       }
     }
-  } catch (_) {}
+  } catch {}
 
   // Never overwrite an already-sealed fmv2: pool while vault is still initializing or locked
   if (hasSealedLocalSecret(GEMINI_KEYS_POOL_STORAGE)) {
@@ -293,7 +293,7 @@ export const saveGeminiKeysPool = (pool: GeminiKeyItem[]): void => {
         removeCachedLocalSecret(GEMINI_KEY_STORAGE);
       }
     }
-  } catch (_) {}
+  } catch {}
   if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
     window.dispatchEvent(new CustomEvent(API_KEY_HEALTH_EVENT, { detail: { pool } }));
   }
@@ -623,7 +623,7 @@ function rememberWorkingModelForKey(cleanKey: string, model: string): void {
   workingModelByKeyFp.set(fp, model);
   try {
     localStorage.setItem('gemini_preferred_model', model);
-  } catch (_) {}
+  } catch {}
 }
 
 function classifyRuntimeKeyError(errMsg: string): 'quota_exceeded' | 'network_error' | 'invalid' | null {
@@ -671,7 +671,7 @@ export const discoverBestFlashModels = async (apiKey: string, preferredModel?: s
       if (rawPreferred && isStableFlashGeminiModel(rawPreferred)) {
         preferred = rawPreferred;
       }
-    } catch (_) {}
+    } catch {}
   }
 
   const fetchAndCacheModels = async (): Promise<string[] | null> => {
@@ -697,11 +697,11 @@ export const discoverBestFlashModels = async (apiKey: string, preferredModel?: s
             if (sorted[0]) {
               localStorage.setItem('gemini_preferred_model', sorted[0]);
             }
-          } catch (_) {}
+          } catch {}
           return sorted;
         }
       }
-    } catch (_) {
+    } catch {
       // Network or CORS fallback
     } finally {
       if (timer !== null) clearTimeout(timer);
@@ -896,7 +896,7 @@ export const testGeminiApiKey = async (
       const bestModel = sorted[0] || FALLBACK_STABLE_FLASH_MODELS[0];
       try {
         localStorage.setItem('gemini_preferred_model', bestModel);
-      } catch (_) {}
+      } catch {}
 
       return {
         success: true,
@@ -923,7 +923,7 @@ export const testGeminiApiKey = async (
         message: 'Khóa API không hợp lệ hoặc đã bị vô hiệu hóa trên Google AI Studio.',
       };
     }
-  } catch (_) {
+  } catch {
     // Nếu gặp lỗi mạng / CORS thì chuyển sang bước 2 ping trực tiếp
   }
 
@@ -1058,7 +1058,7 @@ export const testSingleGeminiKey = async (
         provider: 'gemini',
       };
     }
-  } catch (_serverErr: any) {
+  } catch {
     // Không thể kết nối server proxy, tiếp tục dùng kết quả từ trình duyệt
   }
 
@@ -1844,7 +1844,7 @@ const parseRefinedOcrLinesResponse = (rawText: string, expectedLength: number): 
     if (!arr || arr.length !== expectedLength) return null;
     if (!arr.every((item: any) => typeof item === 'string')) return null;
     return arr;
-  } catch (_) {
+  } catch {
     return null;
   }
 };
@@ -1913,12 +1913,12 @@ export const refineOcrLinesWithAi = async (
               if (refined) {
                 return refined;
               }
-            } catch (_) {
+            } catch {
               if (signal?.aborted) return null;
             }
           }
         }
-      } catch (_) {
+      } catch {
         if (signal?.aborted) return null;
       }
     }
@@ -2273,12 +2273,12 @@ export const extractLiveTextBlocksWithGeminiFailover = async (
               });
               return deduplicateLiveTextBlocks(parsed);
             }
-          } catch (_) {
+          } catch {
             if (signal?.aborted) return null;
           }
         }
       }
-    } catch (_) {
+    } catch {
       if (signal?.aborted) return null;
     }
   }

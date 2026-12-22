@@ -135,7 +135,7 @@ export function collectExportSettings(): FMBackupPayload['settings'] {
     if (typeof liveTheme === 'string' && ALLOWED_THEMES.has(liveTheme as Theme)) {
       theme = liveTheme;
     }
-  } catch (_) {}
+  } catch {}
 
   try {
     if (typeof localStorage !== 'undefined') {
@@ -179,7 +179,7 @@ export function collectExportSettings(): FMBackupPayload['settings'] {
         extraSettings.analyticsOptOut = true;
       }
     }
-  } catch (_) {}
+  } catch {}
 
   return { ...extraSettings, theme };
 }
@@ -477,6 +477,7 @@ function decodeHtmlEntitiesForSchemeCheck(raw: string): string {
       const code = parseInt(dec, 10);
       return Number.isFinite(code) && code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : '';
     })
+    // oxlint-disable-next-line no-control-regex -- security sanitizer stripping control chars before URI scheme check
     .replace(/[\u0000-\u0020\u007F-\u009F\u200B-\u200D\uFEFF]+/g, '')
     .toLowerCase();
 }
@@ -549,7 +550,7 @@ export function sanitizeNoteHTML(dirty: string): string {
           ],
         });
       }
-    } catch (_) {}
+    } catch {}
   }
 
   // 2. Headless/Defense-in-depth sanitizer pass to guarantee 100% defense even without DOM
@@ -697,7 +698,7 @@ async function exportFullBackup(options: BackupExportOptions = {}): Promise<void
         hash,
         createdAt: att.createdAt,
       });
-    } catch (_) {
+    } catch {
       // Skip unreadable attachments - don't fail the whole export
     }
   }
@@ -806,7 +807,7 @@ async function validateBackupFile(file: File): Promise<BackupValidationResult> {
   let raw: string;
   try {
     raw = await file.text();
-  } catch (_) {
+  } catch {
     return { valid: false, error: 'Không thể đọc file. File có thể bị hỏng.' };
   }
 
@@ -819,7 +820,7 @@ async function validateBackupFile(file: File): Promise<BackupValidationResult> {
   let parsed: FMBackupFile;
   try {
     parsed = safeJsonParse<FMBackupFile>(raw);
-  } catch (_) {
+  } catch {
     return { valid: false, error: 'File JSON bị lỗi hoặc không hoàn chỉnh.' };
   }
 
@@ -921,15 +922,15 @@ async function restoreWorkspaceSnapshot(snapshot: WorkspaceRollbackSnapshot): Pr
     else restoreOptionalStorageKey('fm_gemini_api_key', snapshot.geminiApiKeyRaw);
     if (snapshot.smtpVaultRaw === null) removeCachedLocalSecret('fm_user_smtp_vault');
     else restoreOptionalStorageKey('fm_user_smtp_vault', snapshot.smtpVaultRaw);
-  } catch (_) {}
+  } catch {}
 
   try {
     useUiStore.getState().setTheme(snapshot.theme);
-  } catch (_) {}
+  } catch {}
 
   try {
     noteService.saveLocalStorageNotesDirect(snapshot.notes);
-  } catch (_) {}
+  } catch {}
 }
 
 // ──────────────────────────────────────────────
@@ -1002,7 +1003,7 @@ async function importFullBackup(
     if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
       throw new Error('Invalid backup payload structure');
     }
-  } catch (_) {
+  } catch {
     result.errors.push('Không thể giải mã payload từ file backup.');
     return result;
   }
@@ -1055,12 +1056,12 @@ async function importFullBackup(
       geminiApiKeyRaw = localStorage.getItem('fm_gemini_api_key');
       smtpVaultRaw = localStorage.getItem('fm_user_smtp_vault');
     }
-  } catch (_) {}
+  } catch {}
 
   let previousTheme: Theme = 'system';
   try {
     previousTheme = useUiStore.getState().theme;
-  } catch (_) {}
+  } catch {}
 
   const rollbackSnapshot: WorkspaceRollbackSnapshot = {
     links: existingLinks.map((x) => ({ ...x })),
@@ -1386,7 +1387,7 @@ async function importFullBackup(
             PO_REMINDER_SETTINGS_STORAGE_KEY,
             JSON.stringify({ ...(existingObj && typeof existingObj === 'object' ? existingObj : {}), ...cleanPoSettings })
           );
-        } catch (_) {}
+        } catch {}
       }
     }
 
@@ -1564,7 +1565,7 @@ async function generateBackupPayload(
           hash,
           createdAt: att.createdAt,
         });
-      } catch (_) {}
+      } catch {}
     }
   }
 

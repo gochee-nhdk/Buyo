@@ -390,7 +390,7 @@ export const safeEvaluateMath = (
       return result;
     }
     return null;
-  } catch (_) {
+  } catch {
     return null;
   }
 };

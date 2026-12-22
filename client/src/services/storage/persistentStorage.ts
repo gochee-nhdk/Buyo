@@ -81,7 +81,7 @@ export const persistentStorage = {
               message: '🛡️ Trình duyệt đã cấp quyền: Bộ nhớ được bảo vệ vĩnh viễn, không bao giờ bị xóa tự động!',
             };
           }
-        } catch (_) {}
+        } catch {}
       }
 
       // Execute navigator.storage.persist()
@@ -99,7 +99,7 @@ export const persistentStorage = {
           if (notifPerm === 'granted') {
             isPersisted = await navigator.storage.persist();
           }
-        } catch (_) {}
+        } catch {}
       }
 
       if (isPersisted) {
@@ -146,7 +146,7 @@ export const persistentStorage = {
       if (navigator.storage.persisted) {
         isPersisted = await navigator.storage.persisted();
       }
-    } catch (_) {}
+    } catch {}
 
     let quotaBytes: number | undefined;
     let usageBytes: number | undefined;
@@ -161,7 +161,7 @@ export const persistentStorage = {
           usagePercent = Math.min(100, Math.round((usageBytes / quotaBytes) * 1000) / 10);
         }
       }
-    } catch (_) {}
+    } catch {}
 
     return {
       isPersisted,
@@ -186,13 +186,13 @@ export const persistentStorage = {
       if (typeof navigator !== 'undefined' && navigator.storage?.estimate) {
         beforeBytes = (await navigator.storage.estimate()).usage || 0;
       }
-    } catch (_) {}
+    } catch {}
 
     let deletedSnapshots = 0;
     if (trimSnapshotsFn) {
       try {
         deletedSnapshots = await trimSnapshotsFn(1);
-      } catch (_) {}
+      } catch {}
     }
 
     let deletedCaches = 0;
@@ -205,14 +205,14 @@ export const persistentStorage = {
           }
         }
       }
-    } catch (_) {}
+    } catch {}
 
     let afterBytes = beforeBytes;
     try {
       if (typeof navigator !== 'undefined' && navigator.storage?.estimate) {
         afterBytes = (await navigator.storage.estimate()).usage || 0;
       }
-    } catch (_) {}
+    } catch {}
 
     return {
       deletedSnapshots,

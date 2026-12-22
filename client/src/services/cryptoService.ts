@@ -34,7 +34,7 @@ function base64ToBuffer(base64: string): Uint8Array {
   let binary: string;
   try {
     binary = atob(base64);
-  } catch (_) {
+  } catch {
     throw new Error('Gói dữ liệu mã hóa bị hỏng hoặc không đúng định dạng Base64.');
   }
   const buffer = new ArrayBuffer(binary.length);
@@ -185,7 +185,7 @@ export const cryptoService = {
 
       const dec = new TextDecoder();
       return dec.decode(decrypted);
-    } catch (_) {
+    } catch {
       throw new Error('Mật khẩu giải mã không chính xác hoặc dữ liệu sao lưu đã bị thay đổi!');
     }
   },

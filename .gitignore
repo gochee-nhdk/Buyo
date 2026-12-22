@@ -15,10 +15,6 @@ server/.env.local
 
 # Production builds & bundler output
 dist/
-dist-electron/
-electron/dist/
-src-tauri/target/
-src-tauri/gen/
 .tsup/
 client/dist/
 .vercel/

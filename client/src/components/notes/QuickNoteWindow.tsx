@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback, startTransition, useDeferredValue } from 'react';
 import { createPortal } from 'react-dom';
 import { cn, sanitizeUrl } from '@/lib/utils';
-import { isTauriDesktop, desktopOpenExternalUrl } from '@/lib/platform';
 import { motionTokens, useAppleTabSpring } from '@/lib/motion';
 import {
   SFDocument,
@@ -687,7 +686,7 @@ export const QuickNoteWindow: React.FC = () => {
   const activeNoteIdRef = useRef<string | null>(null);
   const lastEditorRangeRef = useRef<Range | null>(null);
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [hiddenZaloPhones, setHiddenZaloPhones] = useState<Set<string>>(() => {
+  const [hiddenZaloPhones] = useState<Set<string>>(() => {
     try {
       const raw = localStorage.getItem('buyo_hidden_zalo_phones_v1');
       if (!raw) return new Set<string>();
@@ -697,21 +696,6 @@ export const QuickNoteWindow: React.FC = () => {
       return new Set<string>();
     }
   });
-  const toggleHiddenZaloPhone = useCallback((phone: string) => {
-    const key = normalizePhoneKey(phone);
-    if (!key) return;
-    setHiddenZaloPhones((prev) => {
-      const next = new Set(prev);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      try {
-        localStorage.setItem('buyo_hidden_zalo_phones_v1', JSON.stringify(Array.from(next)));
-      } catch {
-        // ignore storage quota errors
-      }
-      return next;
-    });
-  }, []);
 
   // Image & Screenshot states
   const [isCapturingScreen, setIsCapturingScreen] = useState(false);
@@ -2036,11 +2020,11 @@ export const QuickNoteWindow: React.FC = () => {
           const headingLevel = detectHeadingLevel(sel);
           const textColor = detectActiveTextColorId(sel, editorRef.current);
           setActiveFormats({ bold, italic, underline, strike, headingLevel, bullet, number, textColor });
-        } catch (_) {}
+        } catch {}
 
         return;
       }
-    } catch (_) {}
+    } catch {}
 
     // Check formatting even for collapsed caret
     try {
@@ -2054,7 +2038,7 @@ export const QuickNoteWindow: React.FC = () => {
       const headingLevel = detectHeadingLevel(sel);
       const textColor = detectActiveTextColorId(sel, editorRef.current);
       setActiveFormats({ bold, italic, underline, strike, headingLevel, bullet, number, textColor });
-    } catch (_) {}
+    } catch {}
 
     setSelectionState(null);
     setToolbarCoords(null);
@@ -2159,7 +2143,7 @@ export const QuickNoteWindow: React.FC = () => {
       const headingLevel = detectHeadingLevel(sel);
       const textColor = detectActiveTextColorId(sel, targetEl);
       setActiveFormats({ bold, italic, underline, strike, headingLevel, bullet, number, textColor });
-    } catch (_) {}
+    } catch {}
 
     const updatedHtml = targetEl.innerHTML;
     setLocalContent(updatedHtml);
@@ -2564,7 +2548,7 @@ export const QuickNoteWindow: React.FC = () => {
         if (matched) {
           updatedHtml = doc.body.innerHTML;
         }
-      } catch (_) {}
+      } catch {}
     }
 
     if (editorRef.current && editorRef.current.innerHTML !== updatedHtml) {
@@ -2617,52 +2601,7 @@ export const QuickNoteWindow: React.FC = () => {
     };
   }, []);
 
-  const handleCopyLiveText = async () => {
-    if (liveTextStatus.state === 'error') {
-      setLiveTextRetryToken((n) => n + 1);
-      return;
-    }
-    const text = liveTextStatus.fullText.trim();
-    if (!text) return;
 
-    let copiedOk = false;
-    if (navigator.clipboard?.writeText) {
-      try {
-        await navigator.clipboard.writeText(text);
-        copiedOk = true;
-      } catch {
-        // Fallback below
-      }
-    }
-    if (!copiedOk) {
-      try {
-        const textarea = document.createElement('textarea');
-        textarea.value = text;
-        textarea.setAttribute('readonly', '');
-        textarea.style.position = 'fixed';
-        textarea.style.top = '-9999px';
-        textarea.style.left = '-9999px';
-        textarea.style.opacity = '0';
-        document.body.appendChild(textarea);
-        textarea.focus();
-        textarea.select();
-        copiedOk = document.execCommand('copy');
-        document.body.removeChild(textarea);
-      } catch {
-        copiedOk = false;
-      }
-    }
-
-    if (copiedOk) {
-      playAppleChime();
-      setLiveTextCopied(true);
-      if (liveTextCopiedTimerRef.current) clearTimeout(liveTextCopiedTimerRef.current);
-      liveTextCopiedTimerRef.current = setTimeout(() => setLiveTextCopied(false), 1600);
-      toast.success('Đã sao chép toàn bộ chữ trong ảnh!', { id: 'live-text-copy' });
-    } else {
-      toast.error('Không thể sao chép nội dung');
-    }
-  };
   // ─────────────────────────────────────────────────────────────────────────
   useEffect(() => {
     if (!isOpen) return;
@@ -3307,7 +3246,7 @@ export const QuickNoteWindow: React.FC = () => {
           try {
             const d = new Date(activeNote.reminderAt);
             setReminderDate(toDatetimeLocal(d));
-          } catch (_) {
+          } catch {
             setReminderDate('');
           }
         } else {
@@ -3526,7 +3465,7 @@ export const QuickNoteWindow: React.FC = () => {
             debounceTimerRef.current = setTimeout(() => {
               if (activeNoteIdRef.current) updateNote(activeNoteIdRef.current, { content: updated });
             }, 300);
-          } catch (_) {}
+          } catch {}
         };
 
         // "- " → unordered list
@@ -3976,11 +3915,7 @@ export const QuickNoteWindow: React.FC = () => {
           const safeUrl = sanitizeUrl(entityValue || entityHref);
           if (safeUrl) window.open(safeUrl, '_blank', 'noopener,noreferrer');
         } else if (entityHref) {
-          if (isTauriDesktop()) {
-            void desktopOpenExternalUrl(entityHref);
-          } else {
-            window.location.href = entityHref;
-          }
+          window.location.href = entityHref;
         }
         setActiveEntityPopover(null);
         return;
@@ -4615,7 +4550,7 @@ export const QuickNoteWindow: React.FC = () => {
     if (activeNote?.reminderAt) {
       try {
         setReminderDate(toDatetimeLocal(new Date(activeNote.reminderAt)));
-      } catch (_) {
+      } catch {
         setReminderDate(toDatetimeLocal(new Date(Date.now() + 30 * 60 * 1000)));
       }
     } else {

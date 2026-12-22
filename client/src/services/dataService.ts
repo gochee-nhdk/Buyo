@@ -101,7 +101,7 @@ class DataService {
       const sorted = items.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
       const stale = sorted.slice(maxEntries);
       await Promise.all(stale.map((item) => idbDelete(STORES.ACTIVITIES, item.id).catch(() => {})));
-    } catch (_) {}
+    } catch {}
   }
 
   async logActivity(
@@ -439,7 +439,7 @@ class DataService {
     this.initialized = true;
     try {
       await useNoteStore.getState().loadNotes();
-    } catch (_) {}
+    } catch {}
   }
 
   /** Explicitly restores default sample data (Factory Reset) */
@@ -455,7 +455,7 @@ class DataService {
     this.initialized = true;
     try {
       await useNoteStore.getState().loadNotes();
-    } catch (_) {}
+    } catch {}
     void this.logActivity('create', 'ALL', 'seed-restore', 'Đã khôi phục dữ liệu mẫu ban đầu');
   }
 

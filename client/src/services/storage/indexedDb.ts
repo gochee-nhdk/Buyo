@@ -13,7 +13,7 @@ const readPersistedUserId = (): string | null => {
     if (typeof parsed?.id === 'string' && parsed.id.trim()) {
       return parsed.id.trim();
     }
-  } catch (_) {}
+  } catch {}
   return null;
 };
 
@@ -33,7 +33,7 @@ export const closeDatabaseConnection = (): void => {
   if (dbInstance) {
     try {
       dbInstance.close();
-    } catch (_) {}
+    } catch {}
   }
   dbInstance = null;
   dbOpenPromise = null;
@@ -50,7 +50,7 @@ export const switchDatabaseUser = async (newUserId?: string | null): Promise<boo
   if (dbInstance) {
     try {
       dbInstance.close();
-    } catch (_) {}
+    } catch {}
   }
   dbInstance = null;
   dbOpenPromise = null;
@@ -144,7 +144,7 @@ export const getDB = (): Promise<IDBDatabase> => {
           if (!attachStore.indexNames.contains('hash')) {
             attachStore.createIndex('hash', 'hash', { unique: false });
           }
-        } catch (_) {}
+        } catch {}
       }
 
       if (!db.objectStoreNames.contains(STORES.PURCHASE_ORDERS)) {
@@ -177,7 +177,7 @@ export const getDB = (): Promise<IDBDatabase> => {
       if (openGeneration !== dbGeneration || openUserId !== activeUserId) {
         try {
           db.close();
-        } catch (_) {}
+        } catch {}
         if (dbOpenPromise === openPromise) {
           dbOpenPromise = null;
         }
@@ -194,7 +194,7 @@ export const getDB = (): Promise<IDBDatabase> => {
       db.onversionchange = () => {
         try {
           db.close();
-        } catch (_) {}
+        } catch {}
         if (dbInstance === db) {
           dbInstance = null;
         }

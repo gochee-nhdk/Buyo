@@ -1,88 +1,7 @@
 /**
- * Zero-dependency platform bridge between Web (Vercel) and Desktop (Tauri 2 Windows).
- * Keeps client/package.json free of desktop-only runtime packages and adds 0 KB bloat to Web.
+ * Pure Web cross-platform file & external URL utilities for Buyo.
+ * Zero desktop/Tauri/Rust IPC baggage; works uniformly across mobile, tablet, and desktop browsers.
  */
-
-interface TauriInternalsLike {
-  invoke: <T = unknown>(cmd: string, args?: Record<string, unknown>) => Promise<T>;
-}
-
-declare global {
-  interface Window {
-    __TAURI_INTERNALS__?: TauriInternalsLike;
-  }
-}
-
-export function isTauriOrigin(origin?: string | null): boolean {
-  const normalized = String(origin || '').trim().toLowerCase();
-  if (!normalized) return false;
-  return (
-    normalized.startsWith('tauri://') ||
-    normalized.startsWith('http://tauri.localhost') ||
-    normalized.startsWith('https://tauri.localhost')
-  );
-}
-
-export function isTauriDesktop(): boolean {
-  if (typeof window === 'undefined') return false;
-  if (typeof window.__TAURI_INTERNALS__?.invoke === 'function') {
-    return true;
-  }
-  return isTauriOrigin(window.location?.origin);
-}
-
-export async function invokeTauri<T = unknown>(
-  cmd: string,
-  args?: Record<string, unknown>
-): Promise<T> {
-  const invoke = typeof window !== 'undefined' ? window.__TAURI_INTERNALS__?.invoke : undefined;
-  if (typeof invoke !== 'function') {
-    throw new Error('Tauri runtime is not available in this environment.');
-  }
-  return invoke<T>(cmd, args);
-}
-
-export interface DesktopBackupWriteResult {
-  success: boolean;
-  path: string;
-  bytes: number;
-}
-
-export async function desktopPickBackupFolder(): Promise<string | null> {
-  return invokeTauri<string | null>('pick_backup_folder');
-}
-
-export async function desktopWriteBackupFile(
-  folderPath: string,
-  filename: string,
-  content: string
-): Promise<DesktopBackupWriteResult> {
-  return invokeTauri<DesktopBackupWriteResult>('write_backup_file', {
-    folderPath,
-    filename,
-    content,
-  });
-}
-
-export async function desktopVerifySmtp<T = { success?: boolean; smtpPort?: number; message?: string }>(
-  payload: Record<string, unknown>
-): Promise<T> {
-  return invokeTauri<T>('verify_smtp', { payload });
-}
-
-export async function desktopSendReminderEmail<T = { success?: boolean; message?: string }>(
-  payload: Record<string, unknown>
-): Promise<T> {
-  return invokeTauri<T>('send_reminder_email', { payload });
-}
-
-export async function desktopSendNotification(title: string, body: string): Promise<boolean> {
-  try {
-    return await invokeTauri<boolean>('send_native_notification', { title, body });
-  } catch {
-    return false;
-  }
-}
 
 export function isAllowedExternalUrl(rawUrl?: string | null): boolean {
   const trimmed = String(rawUrl || '').trim();
@@ -100,17 +19,7 @@ export function isAllowedExternalUrl(rawUrl?: string | null): boolean {
   );
 }
 
-export async function desktopOpenExternalUrl(url: string): Promise<boolean> {
-  const trimmed = String(url || '').trim();
-  if (!isAllowedExternalUrl(trimmed)) return false;
-  try {
-    return await invokeTauri<boolean>('open_external_url', { url: trimmed });
-  } catch {
-    return false;
-  }
-}
-
-export interface DesktopSaveFileResult {
+export interface SaveFileResult {
   saved: boolean;
   cancelled: boolean;
   path?: string | null;
@@ -144,11 +53,13 @@ const MIME_TO_EXTENSION: Record<string, string> = {
 };
 
 export function sanitizeDownloadFilename(raw?: string | null): string {
-  const base = String(raw || '')
-    .split(/[\\/]/)
-    .pop()
-    ?.trim() || '';
+  const base =
+    String(raw || '')
+      .split(/[\\/]/)
+      .pop()
+      ?.trim() || '';
   const cleaned = base
+    // oxlint-disable-next-line no-control-regex -- intentionally strips ASCII control chars from untrusted filenames
     .replace(/[\x00-\x1f\x7f<>:"/\\|?*]/g, '_')
     .replace(/^[.\s]+|[.\s]+$/g, '');
   if (!cleaned || cleaned === '.' || cleaned === '..') {
@@ -177,8 +88,9 @@ export function bytesToBase64(bytes: Uint8Array): string {
     }
     return btoa(binary);
   }
-  // Fallback for Node test environments
-  const BufferCtor = (globalThis as unknown as { Buffer?: { from: (b: Uint8Array) => { toString: (enc: string) => string } } }).Buffer;
+  const BufferCtor = (
+    globalThis as unknown as { Buffer?: { from: (b: Uint8Array) => { toString: (enc: string) => string } } }
+  ).Buffer;
   if (BufferCtor) {
     return BufferCtor.from(bytes).toString('base64');
   }
@@ -203,47 +115,14 @@ export async function blobToBase64(blob: Blob): Promise<string> {
   return bytesToBase64(new Uint8Array(buffer));
 }
 
-async function resolveDownloadBase64(options: SaveOrDownloadFileOptions): Promise<string> {
-  if (options.dataUrl) {
-    const marker = ';base64,';
-    const idx = options.dataUrl.indexOf(marker);
-    if (idx >= 0) {
-      return options.dataUrl.slice(idx + marker.length);
-    }
-    const res = await fetch(options.dataUrl);
-    return blobToBase64(await res.blob());
-  }
-  if (options.blob) {
-    return blobToBase64(options.blob);
-  }
-  if (options.bytes) {
-    return bytesToBase64(options.bytes);
-  }
-  if (options.url) {
-    const res = await fetch(options.url);
-    return blobToBase64(await res.blob());
-  }
-  throw new Error('Không có dữ liệu tệp để tải xuống.');
-}
-
 /**
- * Unified cross-platform file download helper.
- * - Tauri 2 Windows Desktop: opens native Windows Save As dialog (defaulting to Downloads)
- *   and writes atomically via Rust `save_downloaded_file` (never blocked by WebView2).
- * - Web (Vercel): triggers standard `<a download>` flow cleanly.
+ * Unified cross-platform browser file download helper.
+ * Triggers standard `<a download>` flow cleanly and revokes object URLs after handoff.
  */
 export async function saveOrDownloadFile(
   options: SaveOrDownloadFileOptions
-): Promise<DesktopSaveFileResult> {
+): Promise<SaveFileResult> {
   const safeName = sanitizeDownloadFilename(options.filename);
-
-  if (isTauriDesktop()) {
-    const contentBase64 = await resolveDownloadBase64(options);
-    return invokeTauri<DesktopSaveFileResult>('save_downloaded_file', {
-      filename: safeName,
-      contentBase64,
-    });
-  }
 
   if (typeof window === 'undefined' || typeof document === 'undefined') {
     return { saved: false, cancelled: false };
@@ -281,7 +160,7 @@ export async function saveOrDownloadFile(
     if (shouldRevoke) {
       try {
         URL.revokeObjectURL(href);
-      } catch (_) {}
+      } catch {}
     }
   }, 1000);
 
@@ -289,25 +168,15 @@ export async function saveOrDownloadFile(
 }
 
 /**
- * Opens a locally stored Blob file (e.g. PO PDF/Excel) cleanly across Web and Desktop.
- * - Tauri 2 Windows Desktop: writes to a temp preview file and opens in default OS app
- *   (Excel / PDF viewer / Photos) via Rust `open_local_blob_file`.
- * - Web: opens an object URL in a new browser tab.
+ * Opens a locally stored Blob file (e.g. PO PDF/Excel) in a new browser tab cleanly
+ * and automatically revokes its object URL after handoff.
  */
 export async function openOrDownloadBlobFile(
   blob: Blob,
   filename: string,
   mimeType?: string
-): Promise<DesktopSaveFileResult> {
-  const safeName = ensureFilenameExtension(filename, mimeType || blob.type);
-
-  if (isTauriDesktop()) {
-    const contentBase64 = await blobToBase64(blob);
-    return invokeTauri<DesktopSaveFileResult>('open_local_blob_file', {
-      filename: safeName,
-      contentBase64,
-    });
-  }
+): Promise<SaveFileResult> {
+  ensureFilenameExtension(filename, mimeType || blob.type);
 
   if (typeof window === 'undefined') {
     return { saved: false, cancelled: false };
@@ -318,76 +187,7 @@ export async function openOrDownloadBlobFile(
   window.setTimeout(() => {
     try {
       URL.revokeObjectURL(url);
-    } catch (_) {}
+    } catch {}
   }, 60_000);
   return { saved: true, cancelled: false };
-}
-
-/**
- * Installs a single global bridge on Tauri 2 Windows Desktop so every
- * <a href="https://...">, <a href="tel:...">, <a href="mailto:...">,
- * <a download href="blob:/data:...">, and window.open(...) works natively.
- * No-op on Web/Vercel.
- */
-export function installDesktopExternalLinkBridge(): () => void {
-  if (typeof window === 'undefined' || typeof document === 'undefined' || !isTauriDesktop()) {
-    return () => {};
-  }
-
-  const shouldInterceptExternal = (rawHref: string): boolean => {
-    const trimmed = rawHref.trim();
-    if (!isAllowedExternalUrl(trimmed)) return false;
-    // Keep same-origin Tauri internal navigations inside the app window
-    if (isTauriOrigin(trimmed)) return false;
-    return true;
-  };
-
-  const handleDocumentClick = (event: MouseEvent) => {
-    if (event.defaultPrevented || event.button !== 0) return;
-    const target = event.target as HTMLElement | null;
-    const anchor = target?.closest?.('a[href]') as HTMLAnchorElement | null;
-    if (!anchor) return;
-
-    const rawHref = anchor.getAttribute('href') || '';
-    if (anchor.hasAttribute('download')) {
-      const lowerHref = rawHref.trim().toLowerCase();
-      if (lowerHref.startsWith('blob:') || lowerHref.startsWith('data:')) {
-        event.preventDefault();
-        const filename = anchor.getAttribute('download') || 'buyo-file';
-        void saveOrDownloadFile({
-          ...(lowerHref.startsWith('data:') ? { dataUrl: rawHref } : { url: rawHref }),
-          filename,
-        });
-      }
-      return;
-    }
-
-    if (!shouldInterceptExternal(rawHref)) return;
-
-    event.preventDefault();
-    void desktopOpenExternalUrl(rawHref);
-  };
-
-  const originalOpen = window.open.bind(window);
-  window.open = ((
-    url?: string | URL,
-    target?: string,
-    features?: string
-  ): Window | null => {
-    const href = typeof url === 'string' ? url : url instanceof URL ? url.toString() : '';
-    if (href && shouldInterceptExternal(href)) {
-      void desktopOpenExternalUrl(href);
-      return null;
-    }
-    return originalOpen(url, target, features);
-  }) as typeof window.open;
-
-  // Use bubble phase (false) so component handlers (e.g. QuickNote entity popups)
-  // can run first and call event.preventDefault() without being swallowed.
-  document.addEventListener('click', handleDocumentClick, false);
-
-  return () => {
-    document.removeEventListener('click', handleDocumentClick, false);
-    window.open = originalOpen;
-  };
 }

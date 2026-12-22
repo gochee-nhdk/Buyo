@@ -292,6 +292,17 @@ export function useAppleTabSpring(
     const step = (now: number) => {
       if (!state.animating) return;
 
+      // Pause & snap cleanly if the tab is backgrounded so we never burn idle CPU/battery
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+        state.pos = state.targetPos;
+        state.size = state.targetSize;
+        state.vPos = 0;
+        state.vSize = 0;
+        state.animating = false;
+        snap(state.pos, state.size);
+        return;
+      }
+
       const rawDt = (now - state.lastTime) / 1000;
       state.lastTime = now;
 

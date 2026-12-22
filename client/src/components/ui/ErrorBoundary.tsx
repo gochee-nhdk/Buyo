@@ -71,7 +71,7 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
     try {
       sessionStorage.clear();
       localStorage.removeItem('fm_sidebar_collapsed');
-    } catch (_) {}
+    } catch {}
     window.location.href = '/';
   };
 

@@ -19,7 +19,6 @@ import { AppleLiquidDialog } from '@/components/ui/AppleLiquidDialog';
 import { AppleListbox } from '@/components/ui/AppleListbox';
 import { useSecurityStore } from '@/stores/security-store';
 import { motionTokens, useAppleTabSpring } from '@/lib/motion';
-import { isTauriDesktop } from '@/lib/platform';
 import toast from 'react-hot-toast';
 
 const LockModeSwitcher: React.FC<{
@@ -179,7 +178,6 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
     };
 
     const getNotificationPermState = (): 'granted' | 'denied' | 'default' | 'unsupported' => {
-      if (isTauriDesktop()) return 'granted';
       if (typeof Notification === 'undefined') return 'unsupported';
       return Notification.permission;
     };

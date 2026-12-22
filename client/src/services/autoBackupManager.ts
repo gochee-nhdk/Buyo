@@ -107,7 +107,7 @@ export async function listAutoSnapshots(): Promise<AutoSnapshotRecord[]> {
     return unsealed
       .filter((rec) => Boolean(rec.payload))
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  } catch (_) {
+  } catch {
     return [];
   }
 }
@@ -117,7 +117,7 @@ export async function deleteAutoSnapshot(id: string): Promise<boolean> {
   try {
     await snapshotTx('readwrite', (s) => s.delete(id));
     return true;
-  } catch (_) {
+  } catch {
     return false;
   }
 }
@@ -137,7 +137,7 @@ export async function trimAutoSnapshots(keepCount = 1): Promise<number> {
       await snapshotTx('readwrite', (s) => s.delete(stale.id));
     }
     return toDelete.length;
-  } catch (_) {
+  } catch {
     return 0;
   }
 }
@@ -189,7 +189,7 @@ class AutoBackupManager {
     this.listeners.forEach((cb) => {
       try {
         cb(this.lastBackupTime, this.isSyncing);
-      } catch (_) {}
+      } catch {}
     });
   }
 
@@ -203,7 +203,7 @@ class AutoBackupManager {
     // 1. Request persistent storage on startup
     try {
       await persistentStorage.requestPersistence();
-    } catch (_) {}
+    } catch {}
 
     // 2. Perform initial background sync during idle time after app startup (defer to avoid contention)
     if (typeof window !== 'undefined' && 'requestIdleCallback' in window) {
@@ -378,7 +378,7 @@ class AutoBackupManager {
           'fm_local_auto_snapshot_meta',
           JSON.stringify({ updatedAt: now.toISOString(), counts })
         );
-      } catch (_) {}
+      } catch {}
       this.lastBackupTime = now;
       this.isDirty = false;
       return true;

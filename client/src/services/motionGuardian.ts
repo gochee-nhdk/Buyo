@@ -47,7 +47,7 @@ export function triggerLiquidSpringClick(target: HTMLElement | null): void {
         fill: 'none',
       }
     );
-  } catch (_) {}
+  } catch {}
 }
 
 export const motionGuardian = new MotionGuardianAgent();

@@ -126,7 +126,7 @@ export const LocalLockScreen: React.FC = () => {
       if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
         try {
           navigator.vibrate([40, 50, 40]);
-        } catch (_) {}
+        } catch {}
       }
 
       // Tactile reset: stop shake and clear digits, but keep error message visible until next keystroke
@@ -150,7 +150,7 @@ export const LocalLockScreen: React.FC = () => {
     if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
       try {
         navigator.vibrate(10);
-      } catch (_) {}
+      } catch {}
     }
 
     const nextPin = pin + digit;
@@ -166,7 +166,7 @@ export const LocalLockScreen: React.FC = () => {
     if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
       try {
         navigator.vibrate(8);
-      } catch (_) {}
+      } catch {}
     }
     setPin((prev) => prev.slice(0, -1));
     setIsError(false);

@@ -34,7 +34,7 @@ function setCachedObjectUrl(id: string, url: string): void {
     if (prev && prev !== url) {
       try {
         URL.revokeObjectURL(prev);
-      } catch (_) {}
+      } catch {}
     }
     objectUrlCache.delete(id);
   }
@@ -46,7 +46,7 @@ function setCachedObjectUrl(id: string, url: string): void {
     if (oldestUrl) {
       try {
         URL.revokeObjectURL(oldestUrl);
-      } catch (_) {}
+      } catch {}
     }
   }
   objectUrlCache.set(id, url);
@@ -61,7 +61,7 @@ export async function computeBlobSha256(blob: Blob): Promise<string> {
     const hashBuffer = await crypto.subtle.digest('SHA-256', buffer);
     const hashArray = Array.from(new Uint8Array(hashBuffer));
     return hashArray.map((b) => b.toString(16).padStart(2, '0')).join('');
-  } catch (_) {
+  } catch {
     // Fallback pseudo-hash for non-crypto test environments
     return `hash_${blob.size}_${blob.type || 'bin'}`;
   }
@@ -88,7 +88,7 @@ export const attachmentService = {
             const rawBlob = duplicate.blob || file;
             bUrl = URL.createObjectURL(rawBlob);
             setCachedObjectUrl(duplicate.id, bUrl);
-          } catch (_) {}
+          } catch {}
         }
 
         return {
@@ -98,7 +98,7 @@ export const attachmentService = {
           url: bUrl || '',
         };
       }
-    } catch (_) {}
+    } catch {}
 
     const id = 'att_' + Date.now().toString(36) + '_' + Math.random().toString(36).substring(2, 8);
     const record: StoredAttachment = {
@@ -121,7 +121,7 @@ export const attachmentService = {
     try {
       bUrl = URL.createObjectURL(file);
       setCachedObjectUrl(id, bUrl);
-    } catch (_) {}
+    } catch {}
 
     return {
       id,
@@ -148,7 +148,7 @@ export const attachmentService = {
           const u8arr = new Uint8Array(bstr.length);
           for (let i = 0; i < bstr.length; i++) u8arr[i] = bstr.charCodeAt(i);
           blob = new Blob([u8arr], { type: mime });
-        } catch (_) {}
+        } catch {}
       }
 
       if (!blob) return null;
@@ -213,7 +213,7 @@ export const attachmentService = {
     for (const url of objectUrlCache.values()) {
       try {
         URL.revokeObjectURL(url);
-      } catch (_) {}
+      } catch {}
     }
     objectUrlCache.clear();
   },
@@ -233,14 +233,14 @@ export const attachmentService = {
     if (cachedUrl) {
       try {
         URL.revokeObjectURL(cachedUrl);
-      } catch (_) {}
+      } catch {}
       objectUrlCache.delete(id);
     }
     try {
       await idbDelete(STORES.ATTACHMENTS, id);
       autoBackupManager.scheduleSync(2500);
       return true;
-    } catch (_) {
+    } catch {
       return false;
     }
   },

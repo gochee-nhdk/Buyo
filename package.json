@@ -20,10 +20,7 @@
     "lint": "npm --prefix server run lint && npm --prefix client run lint",
     "test": "npm --prefix server test && npm --prefix client test",
     "doctor": "node scripts/doctor.mjs",
-    "doctor:check": "node scripts/doctor.mjs --check-only",
-    "desktop:dev": "npx --yes @tauri-apps/cli@^2.13.1 dev",
-    "desktop:build": "npx --yes @tauri-apps/cli@^2.13.1 build",
-    "desktop:icon": "npx --yes @tauri-apps/cli@^2.13.1 icon client/public/icon-512.png"
+    "doctor:check": "node scripts/doctor.mjs --check-only"
   },
   "devDependencies": {
     "concurrently": "^9.1.0"

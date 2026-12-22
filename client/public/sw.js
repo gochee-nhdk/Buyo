@@ -88,8 +88,12 @@ self.addEventListener('activate', (event) => {
     .then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))
     .catch(() => {});
 
-  // Claim clients immediately in parallel with old-cache cleanup so controllerchange fires without lag
-  event.waitUntil(Promise.all([self.clients.claim(), cleanOldCaches]).catch(() => {}));
+  const enableNavPreload = self.registration.navigationPreload
+    ? self.registration.navigationPreload.enable().catch(() => {})
+    : Promise.resolve();
+
+  // Claim clients & enable Navigation Preload in parallel with old-cache cleanup
+  event.waitUntil(Promise.all([self.clients.claim(), cleanOldCaches, enableNavPreload]).catch(() => {}));
 });
 
 self.addEventListener('fetch', (event) => {
@@ -101,11 +105,13 @@ self.addEventListener('fetch', (event) => {
   if (url.pathname.startsWith('/api/')) return;
   if (url.pathname === '/sw.js' || url.pathname === '/version.json') return;
 
-  // Navigation requests: network-first with offline fallback to cached shell
+  // Navigation requests: Navigation Preload -> network-first with offline fallback to cached shell
   if (req.mode === 'navigate') {
     event.respondWith(
-      fetch(req)
-        .then((res) => {
+      (async () => {
+        try {
+          const preloaded = await event.preloadResponse;
+          const res = preloaded || (await fetch(req));
           if (res && res.ok) {
             const copy = res.clone();
             caches
@@ -114,8 +120,10 @@ self.addEventListener('fetch', (event) => {
               .catch(() => {});
           }
           return res;
-        })
-        .catch(() => caches.match('/index.html'))
+        } catch {
+          return (await caches.match('/index.html')) || Response.error();
+        }
+      })()
     );
     return;
   }

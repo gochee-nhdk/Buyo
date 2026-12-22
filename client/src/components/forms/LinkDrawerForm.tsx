@@ -120,7 +120,7 @@ export const LinkDrawerForm: React.FC<LinkDrawerFormProps> = ({
         if (!['http:', 'https:'].includes(parsed.protocol.toLowerCase()) || !parsed.hostname.includes('.')) {
           errs.link = 'Đường dẫn không hợp lệ. Vui lòng nhập định dạng tên miền (vd: domain.com hoặc https://domain.com)';
         }
-      } catch (_) {
+      } catch {
         errs.link = 'Đường dẫn không hợp lệ. Vui lòng kiểm tra lại';
       }
     }

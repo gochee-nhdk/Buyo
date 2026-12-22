@@ -99,7 +99,7 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
         setStorageStatus(st);
         setLocalFolderStatus(folder);
         setAutoSnapshots(snaps);
-      } catch (_) {}
+      } catch {}
     }, []);
 
     useEffect(() => {
@@ -395,7 +395,7 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
         if (!isSupportedBackupFilename(file.name)) {
           try {
             inputEl.value = '';
-          } catch (_) {}
+          } catch {}
           toast.error('Vui lòng chọn file có đuôi .buyobackup (hoặc .fmbackup cũ) hợp lệ.');
           return;
         }
@@ -408,7 +408,7 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
         } finally {
           try {
             inputEl.value = '';
-          } catch (_) {}
+          } catch {}
         }
 
         if (!validation.valid || !validation.parsed) {
