@@ -18,6 +18,8 @@ import {
   SFXmark,
   ZaloLogo,
 } from '@/components/ui/AppleIcon';
+import { Button } from '@/components/ui/button';
+import { CloseButton } from '@/components/ui/close-button';
 import { useAppleTabSpring, motionTokens } from '@/lib/motion';
 import { cn } from '@/lib/utils';
 import type { POComputedStatus, PurchaseOrderRecord } from '@/types/po';
@@ -215,6 +217,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
   const isDesktop = useIsDesktop();
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const tabTrackRef = useRef<HTMLDivElement>(null);
   const tabPillRef = useRef<HTMLDivElement>(null);
   const viewTrackRef = useRef<HTMLDivElement>(null);
@@ -257,6 +260,27 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
       window.removeEventListener('resize', handleResize);
     };
   }, [openPopover]);
+
+  // Press '/' to focus PO search input (1:1 parity with WorkspaceSearchBar)
+  useEffect(() => {
+    if (!isActive) return;
+    const handleSlashShortcut = (event: KeyboardEvent) => {
+      if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey) return;
+      const target = event.target as HTMLElement | null;
+      const isEditable =
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable);
+      if (!isEditable) {
+        event.preventDefault();
+        searchInputRef.current?.focus();
+      }
+    };
+    window.addEventListener('keydown', handleSlashShortcut);
+    return () => window.removeEventListener('keydown', handleSlashShortcut);
+  }, [isActive]);
 
   useEffect(() => {
     if (!initialized) {
@@ -965,8 +989,8 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
         </div>
       )}
 
-      {/* Compact Clickable Apple HIG Metric Strip (inset rounded pills, zero square-edge bleed) */}
-      <div className="rounded-[18px] bg-white dark:bg-[#141418] border border-black/[0.06] dark:border-white/[0.08] shadow-[0_2px_12px_rgba(0,0,0,0.03)] dark:shadow-[0_4px_18px_rgba(0,0,0,0.3)] p-1.5">
+      {/* Compact Clickable Apple HIG Metric Strip (1:1 glass-material parity with TodayFocusStrip) */}
+      <div className="glass-material rounded-[20px] p-1.5 shadow-xs transition-[background-color,border-color] duration-hover ease-spring">
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-1.5">
           <button
             type="button"
@@ -1110,14 +1134,14 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
               </div>
             </div>
 
-            <button
-              type="button"
+            <Button
+              variant="primary"
+              className="h-[38px] px-4 rounded-full text-[13px] leading-none font-semibold shadow-sm whitespace-nowrap shrink-0"
               onClick={() => fileInputRef.current?.click()}
-              className="inline-flex items-center gap-1.5 h-9 px-4 rounded-full bg-[#0071e3] hover:bg-[#0077ed] active:bg-[#0066cc] text-white text-[13px] font-semibold tracking-[-0.01em] shrink-0 transition-[background-color,transform] duration-micro ease-spring active:scale-[0.97] cursor-pointer"
+              icon={<SFArrowUpDocument size={14} />}
             >
-              <SFArrowUpDocument size={14} />
               Chọn tệp PO
-            </button>
+            </Button>
           </div>
         </div>
       )}
@@ -1268,118 +1292,141 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
           </div>
         </div>
 
-        {/* Primary Right Action Buttons */}
+        {/* Primary Right Action Buttons - 1:1 synced with UnifiedWorkspacePage Button design system */}
         <div className="flex flex-wrap items-center gap-2 xl:shrink-0">
           {visibleCheckedIds.length > 0 && (
-            <button
-              type="button"
+            <Button
+              variant="danger"
+              size="sm"
               disabled={isBatchDeleting}
               onClick={() => setConfirmBatchDeleteOpen(true)}
-              className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full bg-rose-600 hover:bg-rose-700 text-white text-[12.5px] font-semibold whitespace-nowrap shrink-0 shadow-[0_2px_8px_rgba(225,29,72,0.24)] transition-[background-color,transform,box-shadow] duration-micro ease-spring active:scale-[0.96] disabled:opacity-60 cursor-pointer"
+              className="h-[38px] px-3.5 rounded-full text-[13px] leading-none font-semibold whitespace-nowrap shrink-0"
+              icon={<SFTrash size={13.5} />}
             >
-              <SFTrash size={13} />
               Xoá ({visibleCheckedIds.length})
-            </button>
+            </Button>
           )}
 
-          <button
-            type="button"
+          <Button
+            variant="liquiGlass"
+            size="sm"
             onClick={() => setReminderModalOpen(true)}
-            className="inline-flex items-center gap-1.5 h-9 px-3 rounded-full bg-white dark:bg-[#1c1c1e] border border-black/[0.1] dark:border-white/[0.12] hover:border-black/[0.16] dark:hover:border-white/[0.2] hover:bg-[#f5f5f7] dark:hover:bg-[#2c2c2e] text-[12.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] whitespace-nowrap shrink-0 shadow-[0_1px_3px_rgba(0,0,0,0.03)] transition-[background-color,border-color,transform,box-shadow] duration-micro ease-spring active:scale-[0.96] cursor-pointer"
+            className="h-[38px] px-3.5 sm:px-4 rounded-full text-[13px] leading-none font-medium whitespace-nowrap shrink-0"
+            icon={<SFBellBadgeFill size={14} className="text-amber-500" />}
           >
-            <SFBellBadgeFill size={13.5} className="text-amber-500" />
             Nhắc giao
-          </button>
+          </Button>
 
-          <button
-            type="button"
+          <Button
+            variant="liquiGlass"
+            size="sm"
             onClick={handleExportExcel}
-            className="inline-flex items-center gap-1.5 h-9 px-3 rounded-full bg-white dark:bg-[#1c1c1e] border border-black/[0.1] dark:border-white/[0.12] hover:border-black/[0.16] dark:hover:border-white/[0.2] hover:bg-[#f5f5f7] dark:hover:bg-[#2c2c2e] text-[12.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] whitespace-nowrap shrink-0 shadow-[0_1px_3px_rgba(0,0,0,0.03)] transition-[background-color,border-color,transform,box-shadow] duration-micro ease-spring active:scale-[0.96] cursor-pointer"
+            className="h-[38px] px-3.5 sm:px-4 rounded-full text-[13px] leading-none font-medium whitespace-nowrap shrink-0"
+            icon={<SFTablecells size={14} className="text-emerald-600 dark:text-emerald-400" />}
           >
-            <SFTablecells size={13.5} className="text-emerald-600 dark:text-emerald-400" />
             Xuất Excel
-          </button>
+          </Button>
 
           {orders.length > 0 && (
-            <button
-              type="button"
+            <Button
+              variant="primary"
               disabled={isUploading}
+              loading={isUploading}
               onClick={() => fileInputRef.current?.click()}
               title="Chọn tệp PDF/ảnh PO, kéo thả vào màn hình hoặc nhấn Ctrl+V để dán ảnh nhanh"
-              className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full bg-[#0071e3] hover:bg-[#0077ed] active:bg-[#0066cc] text-white text-[12.5px] font-semibold whitespace-nowrap shrink-0 transition-[background-color,transform] duration-micro ease-spring active:scale-[0.97] disabled:opacity-60 cursor-pointer"
+              className="h-[38px] px-4 rounded-full text-[13px] leading-none font-semibold shadow-sm whitespace-nowrap shrink-0"
+              icon={!isUploading ? <SFArrowUpDocument size={14} /> : undefined}
             >
-              {isUploading ? (
-                <SFArrowClockwise size={13.5} className="animate-spin" />
-              ) : (
-                <SFArrowUpDocument size={13.5} />
-              )}
-              <span>{isUploading ? `${uploadDoneCount}/${uploadQueue.length}` : 'Nhập PO'}</span>
-            </button>
+              {isUploading ? `${uploadDoneCount}/${uploadQueue.length}` : 'Nhập PO'}
+            </Button>
           )}
         </div>
       </div>
 
-      {/* Tier 2 Productivity Bar: Search + 1-Click Unchecked Filter + List/Supplier View Switcher */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[240px]">
-          <div className="relative flex-1 min-w-[220px] max-w-[380px]">
+      {/* Tier 2 Productivity Bar - 1:1 synced with WorkspaceSearchBar (glass-material + glass-input + '/' shortcut + liquid-lens-pill) */}
+      <div className="relative z-sticky glass-material rounded-[20px] p-3 sm:p-3.5 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 sm:gap-3 shadow-xs">
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-1 min-w-0">
+          <div className="relative w-full sm:w-80 md:w-96 shrink-0 group">
             <SFMagnifyingglass
-              size={13.5}
-              className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#6e6e73] dark:text-[#a1a1a6] pointer-events-none"
+              size={16}
+              className="text-[#76767b] dark:text-[#a1a1a6] group-focus-within:text-[#0071e3] dark:group-focus-within:text-[#2997ff] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none transition-colors"
             />
             <input
+              ref={searchInputRef}
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') {
+                  e.stopPropagation();
+                  if (searchQuery) {
+                    e.preventDefault();
+                    setSearchQuery('');
+                  } else {
+                    e.currentTarget.blur();
+                  }
+                }
+              }}
               placeholder="Tìm số PO, NCC, mã hàng, barcode..."
-              className="w-full h-9 pl-9 pr-8 rounded-full bg-white dark:bg-[#1c1c20] border border-black/[0.07] dark:border-white/[0.08] text-[16px] sm:text-[13px] text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#86868b] shadow-[0_1px_2px_rgba(0,0,0,0.025)] dark:shadow-[inset_0_1px_2px_rgba(0,0,0,0.28)] outline-none transition-[border-color,background-color,box-shadow] duration-micro ease-smooth focus:bg-white dark:focus:bg-[#222227] focus:border-[#0071e3] dark:focus:border-[#0a84ff] focus:ring-[3px] focus:ring-[#0071e3]/15"
+              className="glass-input w-full text-[13px] rounded-full pl-9 pr-9 py-2 placeholder:text-[#86868b]"
             />
-            {searchQuery && (
-              <button
-                type="button"
+            {searchQuery ? (
+              <CloseButton
                 onClick={() => setSearchQuery('')}
-                aria-label="Xoá từ khoá tìm kiếm"
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full flex items-center justify-center bg-black/[0.06] dark:bg-white/[0.12] text-[#6e6e73] dark:text-[#d1d1d6] hover:bg-black/[0.12] dark:hover:bg-white/[0.2] transition-[background-color,transform] duration-micro ease-spring active:scale-90 cursor-pointer"
+                size="xs"
+                className="absolute right-2.5 inset-y-0 my-auto"
+                label="Xoá từ khoá tìm kiếm"
+                title="Xoá"
+              />
+            ) : (
+              <kbd
+                aria-hidden="true"
+                className="hidden md:inline-flex items-center justify-center px-1.5 py-0.5 text-[10px] font-mono rounded-md bg-black/[0.04] dark:bg-white/[0.08] border border-black/[0.08] dark:border-white/[0.1] text-[#86868b] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"
               >
-                <SFXmark size={9.5} />
-              </button>
+                /
+              </kbd>
             )}
           </div>
 
-          <button
-            type="button"
-            aria-pressed={checkFilter === 'unchecked'}
-            onClick={() =>
-              React.startTransition(() =>
-                setCheckFilter((prev) => (prev === 'unchecked' ? 'all' : 'unchecked'))
-              )
-            }
-            title="Lọc nhanh các đơn chờ giao chưa được check xác nhận"
-            className={cn(
-              'inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full text-[12.5px] font-semibold whitespace-nowrap border-0 transition-[background-color,color,transform] duration-micro ease-spring active:scale-[0.96] cursor-pointer',
-              checkFilter === 'unchecked'
-                ? 'bg-amber-500/15 dark:bg-amber-500/24 hover:bg-amber-500/22 dark:hover:bg-amber-500/30 text-amber-700 dark:text-amber-300'
-                : 'bg-black/[0.05] dark:bg-white/[0.08] hover:bg-black/[0.085] dark:hover:bg-white/[0.13] text-[#1d1d1f] dark:text-[#f5f5f7]'
-            )}
-          >
-            <SFClockFill size={12} className={checkFilter === 'unchecked' ? 'text-amber-600 dark:text-amber-400' : 'text-[#86868b] dark:text-[#a1a1a6]'} />
-            <span>Chưa check</span>
-            {filterCounts.uncheckedPending > 0 && (
-              <span
-                className={cn(
-                  'min-w-[18px] h-[18px] px-1.5 inline-flex items-center justify-center rounded-full text-[11px] font-semibold tabular-nums',
-                  checkFilter === 'unchecked'
-                    ? 'bg-amber-500/20 text-amber-800 dark:text-amber-200'
-                    : 'bg-black/[0.06] dark:bg-white/[0.11] text-[#555558] dark:text-[#d1d1d6]'
-                )}
-              >
-                {filterCounts.uncheckedPending}
-              </span>
-            )}
-          </button>
+          <div className="flex items-center gap-2 flex-wrap">
+            <button
+              type="button"
+              aria-pressed={checkFilter === 'unchecked'}
+              onClick={() =>
+                React.startTransition(() =>
+                  setCheckFilter((prev) => (prev === 'unchecked' ? 'all' : 'unchecked'))
+                )
+              }
+              title="Lọc nhanh các đơn chờ giao chưa được check xác nhận"
+              className={cn(
+                'h-9 inline-flex items-center gap-2 px-3.5 rounded-full text-[12.5px] font-medium whitespace-nowrap transform-gpu transition-[transform,opacity,background-color,border-color,color] duration-140 ease-spring active:duration-75 hover:scale-[1.015] active:scale-[0.96] cursor-pointer select-none touch-manipulation',
+                checkFilter === 'unchecked'
+                  ? 'fm-tinted-pill-surface font-semibold'
+                  : 'liquid-lens-pill text-[#1d1d1f] dark:text-[#f5f5f7]'
+              )}
+            >
+              <SFClockFill
+                size={13}
+                className={checkFilter === 'unchecked' ? 'text-[#0071e3] dark:text-[#2997ff]' : 'text-[#8e8e93]'}
+              />
+              <span>Chưa check</span>
+              {filterCounts.uncheckedPending > 0 && (
+                <span
+                  className={cn(
+                    'min-w-[18px] h-[18px] px-1.5 inline-flex items-center justify-center rounded-full text-[11px] font-semibold tabular-nums',
+                    checkFilter === 'unchecked'
+                      ? 'bg-[#0071e3]/15 dark:bg-[#2997ff]/20 text-[#0071e3] dark:text-[#64b5ff]'
+                      : 'bg-black/[0.06] dark:bg-white/[0.11] text-[#555558] dark:text-[#d1d1d6]'
+                  )}
+                >
+                  {filterCounts.uncheckedPending}
+                </span>
+              )}
+            </button>
+          </div>
         </div>
 
-        <div className="flex items-center gap-2.5 shrink-0">
+        <div className="flex items-center justify-between sm:justify-end gap-2.5 shrink-0">
           <span className="hidden md:inline text-[12px] font-medium text-[#6e6e73] dark:text-[#a1a1a6] tabular-nums">
             {deferredViewMode === 'supplier'
               ? `${supplierGroups.length} NCC · ${filteredRows.length} đơn`
@@ -1389,7 +1436,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
             <button
               type="button"
               onClick={handleCollapseAllVendors}
-              className="hidden sm:inline-flex items-center h-7 px-2.5 rounded-full bg-black/[0.045] dark:bg-white/[0.08] hover:bg-black/[0.08] dark:hover:bg-white/[0.13] text-[11.5px] font-semibold text-[#555558] dark:text-[#d1d1d6] transition-[background-color,transform] duration-micro ease-spring active:scale-[0.96] cursor-pointer whitespace-nowrap"
+              className="hidden sm:inline-flex items-center h-9 px-3 rounded-full liquid-lens-pill text-[12px] font-medium text-[#1d1d1f] dark:text-[#f5f5f7] transform-gpu transition-[transform,background-color,color] duration-140 ease-spring active:duration-75 hover:scale-[1.015] active:scale-[0.96] cursor-pointer whitespace-nowrap select-none"
             >
               Thu gọn tất cả
             </button>
@@ -1505,14 +1552,15 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
                 : 'Thử đổi bộ lọc trạng thái hoặc nhập từ khoá khác (số PO, tên NCC, mã hàng, barcode).'}
             </p>
             {activeColumnFilterCount > 0 && (
-              <button
-                type="button"
+              <Button
+                variant="primary"
+                size="sm"
                 onClick={resetColumnFilters}
-                className="mt-4 inline-flex items-center gap-1.5 h-8.5 px-4 rounded-full bg-[#0071e3] hover:bg-[#0077ed] text-white text-[12.5px] font-semibold transition-[background-color,transform] duration-micro ease-spring active:scale-[0.96] cursor-pointer"
+                className="mt-4 h-[36px] px-4 rounded-full text-[12.5px] font-semibold"
+                icon={<SFXmark size={10} />}
               >
-                <SFXmark size={10} />
                 Đặt lại bộ lọc cột
-              </button>
+              </Button>
             )}
           </div>
         ) : deferredViewMode === 'supplier' ? (

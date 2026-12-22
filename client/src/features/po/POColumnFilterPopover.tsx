@@ -6,8 +6,8 @@ import {
   SFChevronLeft,
   SFChevronRight,
   SFMagnifyingglass,
-  SFXmark,
 } from '@/components/ui/AppleIcon';
+import { CloseButton } from '@/components/ui/close-button';
 import { useAnchoredPopover } from '@/hooks/useAnchoredPopover';
 import { useAnimatedPresence } from '@/hooks/useAnimatedPresence';
 import { zIndexTokens } from '@/lib/designTokens';
@@ -520,10 +520,10 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
 
       {activeKey === 'vendor' && (
         <div className="space-y-1.5">
-          <div className="relative">
+          <div className="relative group">
             <SFMagnifyingglass
-              size={12}
-              className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[#6e6e73] pointer-events-none"
+              size={13}
+              className="absolute left-3 top-1/2 -translate-y-1/2 text-[#76767b] dark:text-[#a1a1a6] group-focus-within:text-[#0071e3] dark:group-focus-within:text-[#2997ff] pointer-events-none transition-colors"
             />
             <input
               ref={vendorSearchInputRef}
@@ -531,17 +531,16 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
               value={vendorSearch}
               onChange={(e) => setVendorSearch(e.target.value)}
               placeholder="Tìm nhanh NCC (không cần dấu)..."
-              className="w-full h-8 pl-8 pr-7 rounded-[10px] bg-[#f5f5f7] dark:bg-[#2c2c2e] border border-transparent focus:border-[#0071e3] text-[12.5px] text-[#1d1d1f] dark:text-[#f5f5f7] outline-none transition-colors duration-micro"
+              className="glass-input w-full rounded-full pl-8 pr-8 py-1.5 text-[12.5px] placeholder:text-[#86868b]"
             />
             {vendorSearch && (
-              <button
-                type="button"
+              <CloseButton
                 onClick={() => setVendorSearch('')}
-                aria-label="Xoá tìm kiếm NCC"
-                className="absolute right-2 top-1/2 -translate-y-1/2 w-4.5 h-4.5 rounded-full bg-black/[0.08] dark:bg-white/[0.14] text-[#555558] dark:text-[#d1d1d6] flex items-center justify-center hover:bg-black/[0.14] cursor-pointer"
-              >
-                <SFXmark size={8.5} />
-              </button>
+                size="xs"
+                className="absolute right-2 inset-y-0 my-auto"
+                label="Xoá tìm kiếm NCC"
+                title="Xoá"
+              />
             )}
           </div>
           <div className="space-y-0.5 max-h-56 overflow-y-auto scrollbar-thin">
