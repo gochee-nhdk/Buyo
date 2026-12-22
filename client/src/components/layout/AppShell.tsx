@@ -43,7 +43,7 @@ import { useNoteStore } from '@/stores/note-store';
 import { usePOStore } from '@/stores/po-store';
 import { Button } from '@/components/ui/button';
 import { CloseButton } from '@/components/ui/close-button';
-import { useAppleTabSpring, motionTokens } from '@/lib/motion';
+import { motionTokens } from '@/lib/motion';
 import { useAnimatedPresence } from '@/hooks/useAnimatedPresence';
 import { acquireBodyScrollLock } from '@/lib/scrollLock';
 import { useSecurityStore } from '@/stores/security-store';
@@ -321,6 +321,7 @@ export const AppShell: React.FC = () => {
   }, [isLockEnabled, isLocked, autoLockMinutes, recordActivity, checkAutoLock]);
 
   const deferredPathname = useDeferredValue(location.pathname);
+  const deferredSearch = useDeferredValue(location.search);
   const isWorkspaceRoute = location.pathname === '/';
   const isPORoute = location.pathname === '/purchase-orders';
   const isSettingsRoute = location.pathname === '/settings';
@@ -333,6 +334,13 @@ export const AppShell: React.FC = () => {
   const [hasVisitedSettings, setHasVisitedSettings] = useState(isSettingsRoute);
   const scrollPositionsRef = useRef<Record<string, number>>({});
   const prevPathRef = useRef<string>(location.pathname);
+  // Freeze each keep-alive route's search string while hidden so React.memo skips 100% of hidden-route renders
+  const workspaceSearchRef = useRef<string>(isWorkspaceRoute ? location.search : '');
+  const poSearchRef = useRef<string>(isPORoute ? location.search : '');
+  const settingsSearchRef = useRef<string>(isSettingsRoute ? location.search : '');
+  if (isWorkspaceVisible) workspaceSearchRef.current = deferredSearch;
+  if (isPOVisible) poSearchRef.current = deferredSearch;
+  if (isSettingsVisible) settingsSearchRef.current = deferredSearch;
 
   // Defer cold first-mount of unvisited primary routes past the sidebar spring glide (~210ms)
   // so switching tabs right after F5 never blocks the 120fps sidebar pill animation.
@@ -372,19 +380,13 @@ export const AppShell: React.FC = () => {
     }
   }, [isWorkspaceRoute, isPORoute, isSettingsRoute, hasVisitedWorkspace, hasVisitedPO, hasVisitedSettings, lowPowerMode]);
 
-  const activeTabKey = location.pathname.startsWith('/settings')
-    ? '/settings'
+  // Exact uniform sidebar item geometry (h-10 = 40px + gap-1.5 = 6px => 46px stride)
+  // Pure GPU compositor translate3d runs off main thread - physically immune to JS frame drops
+  const activeNavIndex = location.pathname.startsWith('/settings')
+    ? 2
     : location.pathname.startsWith('/purchase-orders')
-    ? '/purchase-orders'
-    : '/';
-  const sidebarTrackRef = useRef<HTMLDivElement>(null);
-  const sidebarPillRef = useRef<HTMLDivElement>(null);
-
-  useAppleTabSpring(sidebarTrackRef, sidebarPillRef, activeTabKey, {
-    ...motionTokens.spring,
-    allowDeformation: true,
-    orientation: 'vertical',
-  });
+    ? 1
+    : 0;
 
   const handleCloseMobileMenu = useCallback(() => {
     setMobileMenuOpen(false);
@@ -555,17 +557,16 @@ export const AppShell: React.FC = () => {
         {/* Navigation Items - Native macOS Sidebar Styling with fluid sliding active indicator */}
         <nav aria-label="Điều hướng chính" className="p-3 space-y-2 flex-1 overflow-y-auto select-none">
 
-          {/* Dedicated Tab Track Container with Apple Spring Sliding Pill */}
-          <div ref={sidebarTrackRef} className="relative flex flex-col gap-1.5">
-            {/* Fluid Apple Spring Sliding Indicator for Sidebar Tabs */}
+          {/* Dedicated Tab Track Container with 100% GPU Compositor Sliding Pill */}
+          <div className="relative flex flex-col gap-1.5">
+            {/* Pure GPU Compositor Sliding Indicator (h-10 + gap-1.5 = 46px exact vertical stride) */}
             <div
-              ref={sidebarPillRef}
               data-layout-id="active-sidebar-pill"
               aria-hidden="true"
-              className={`absolute top-0 inset-x-0 mx-auto fm-primary-pill-surface rounded-full pointer-events-none z-0 ${
+              className={`absolute top-0 inset-x-0 mx-auto h-10 fm-primary-pill-surface rounded-full pointer-events-none z-0 will-change-transform transition-[transform,width] duration-300 ease-motion-spring ${
                 isSidebarCollapsed ? 'w-10' : 'w-full'
               }`}
-              style={{ opacity: 0 }}
+              style={{ transform: `translate3d(0, ${activeNavIndex * 46}px, 0)` }}
             />
 
             {navItems.map((item) => (
@@ -791,15 +792,15 @@ export const AppShell: React.FC = () => {
 
         {/* Page Content Viewport - Keep-Alive primary routes for 0ms lag-free switching */}
         <main id="main-content" tabIndex={-1} ref={mainRef} className="adaptive-workspace-main flex-1 p-4 sm:p-5 lg:p-6 pl-[max(1rem,env(safe-area-inset-left,0px))] pr-[max(1rem,env(safe-area-inset-right,0px))] pb-[calc(6rem+env(safe-area-inset-bottom,0px))] overflow-y-auto overflow-x-hidden fm-scroll-stable overscroll-y-contain [-webkit-overflow-scrolling:touch] focus:outline-none">
-          <div className="adaptive-workspace-inner max-w-[1680px] mx-auto w-full">
+          <div className="adaptive-workspace-inner relative max-w-[1680px] mx-auto w-full">
           {hasVisitedWorkspace ? (
             <div
               aria-hidden={!isWorkspaceVisible}
-              style={{ contain: 'layout style paint' }}
-              className={isWorkspaceVisible ? 'page-glide-enter' : 'hidden'}
+              style={isWorkspaceVisible ? { contentVisibility: 'visible', contain: 'layout style' } : { contentVisibility: 'hidden', contain: 'strict' }}
+              className={isWorkspaceVisible ? 'relative opacity-100 transition-opacity duration-150 ease-out' : 'absolute inset-x-0 top-0 h-0 overflow-hidden opacity-0 pointer-events-none select-none'}
             >
               <ErrorBoundary compact fallbackTitle="Bàn làm việc gặp sự cố hiển thị">
-                <UnifiedWorkspacePage />
+                <UnifiedWorkspacePage isActive={isWorkspaceVisible} routeSearch={workspaceSearchRef.current} />
               </ErrorBoundary>
             </div>
           ) : isWorkspaceVisible ? (
@@ -808,12 +809,12 @@ export const AppShell: React.FC = () => {
           {hasVisitedPO ? (
             <div
               aria-hidden={!isPOVisible}
-              style={{ contain: 'layout style paint' }}
-              className={isPOVisible ? 'page-glide-enter' : 'hidden'}
+              style={isPOVisible ? { contentVisibility: 'visible', contain: 'layout style' } : { contentVisibility: 'hidden', contain: 'strict' }}
+              className={isPOVisible ? 'relative opacity-100 transition-opacity duration-150 ease-out' : 'absolute inset-x-0 top-0 h-0 overflow-hidden opacity-0 pointer-events-none select-none'}
             >
               <ErrorBoundary compact fallbackTitle="Quản lý PO gặp sự cố hiển thị">
                 <React.Suspense fallback={<RouteMountSkeleton />}>
-                  <PurchaseOrdersPage isActive={isPOVisible} />
+                  <PurchaseOrdersPage isActive={isPOVisible} routeSearch={poSearchRef.current} />
                 </React.Suspense>
               </ErrorBoundary>
             </div>
@@ -823,12 +824,12 @@ export const AppShell: React.FC = () => {
           {hasVisitedSettings ? (
             <div
               aria-hidden={!isSettingsVisible}
-              style={{ contain: 'layout style paint' }}
-              className={isSettingsVisible ? 'page-glide-enter' : 'hidden'}
+              style={isSettingsVisible ? { contentVisibility: 'visible', contain: 'layout style' } : { contentVisibility: 'hidden', contain: 'strict' }}
+              className={isSettingsVisible ? 'relative opacity-100 transition-opacity duration-150 ease-out' : 'absolute inset-x-0 top-0 h-0 overflow-hidden opacity-0 pointer-events-none select-none'}
             >
               <ErrorBoundary compact fallbackTitle="Cài đặt gặp sự cố hiển thị">
                 <React.Suspense fallback={<RouteMountSkeleton />}>
-                  <SettingsPage isActive={isSettingsVisible} />
+                  <SettingsPage isActive={isSettingsVisible} routeSearch={settingsSearchRef.current} />
                 </React.Suspense>
               </ErrorBoundary>
             </div>

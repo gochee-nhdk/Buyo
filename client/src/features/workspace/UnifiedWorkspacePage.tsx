@@ -1,5 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback, useRef, startTransition } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import {
   SFLink,
   SFShieldFill,
@@ -44,17 +43,21 @@ function resolveWorkspaceTab(raw: string | null): WorkspaceTabType {
   return 'accounts';
 }
 
-export const UnifiedWorkspacePage: React.FC = React.memo(() => {
-  const [searchParams, setSearchParams] = useSearchParams();
-  const tabFromUrl = searchParams.get('tab');
+export const UnifiedWorkspacePage: React.FC<{ isActive?: boolean; routeSearch?: string }> = React.memo(({ isActive = true, routeSearch = '' }) => {
+  const [activeTab, setActiveTab] = useState<WorkspaceTabType>(() => {
+    const initialSearch = routeSearch || (typeof window !== 'undefined' ? window.location.search : '');
+    return resolveWorkspaceTab(new URLSearchParams(initialSearch).get('tab'));
+  });
 
-  const [activeTab, setActiveTab] = useState<WorkspaceTabType>(() => resolveWorkspaceTab(tabFromUrl));
-
-  // Keep activeTab in sync when URL query param changes (e.g. redirect or Back/Forward)
+  // Keep activeTab in sync when URL query param changes while this route is active
   useEffect(() => {
-    const resolved = resolveWorkspaceTab(tabFromUrl);
-    setActiveTab((prev) => (prev !== resolved ? resolved : prev));
-  }, [tabFromUrl]);
+    if (!isActive || !routeSearch) return;
+    const tabFromUrl = new URLSearchParams(routeSearch).get('tab');
+    if (tabFromUrl) {
+      const resolved = resolveWorkspaceTab(tabFromUrl);
+      setActiveTab((prev) => (prev !== resolved ? resolved : prev));
+    }
+  }, [isActive, routeSearch]);
 
   const { animationClass } = useDirectionalTab(activeTab, TAB_ORDER);
 
@@ -133,11 +136,13 @@ export const UnifiedWorkspacePage: React.FC = React.memo(() => {
 
   // Handle deep-link URL params: ?tab=<tab>&action=add and ?tab=<tab>&q=<query>
   useEffect(() => {
-    const actionFromUrl = searchParams.get('action');
-    const qFromUrl = searchParams.get('q');
+    if (!isActive || !routeSearch) return;
+    const params = new URLSearchParams(routeSearch);
+    const actionFromUrl = params.get('action');
+    const qFromUrl = params.get('q');
     if (actionFromUrl !== 'add' && qFromUrl === null) return;
 
-    const resolvedTab = resolveWorkspaceTab(tabFromUrl);
+    const resolvedTab = resolveWorkspaceTab(params.get('tab'));
 
     if (actionFromUrl === 'add') {
       if (resolvedTab === 'links') {
@@ -157,11 +162,12 @@ export const UnifiedWorkspacePage: React.FC = React.memo(() => {
       setDebouncedSearch(qFromUrl);
     }
 
-    const next = new URLSearchParams(searchParams);
-    next.delete('action');
-    next.delete('q');
-    setSearchParams(next, { replace: true });
-  }, [searchParams, tabFromUrl, setSearchParams]);
+    params.delete('action');
+    params.delete('q');
+    const nextSearch = params.toString();
+    const nextUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ''}${window.location.hash}`;
+    window.history.replaceState(window.history.state, '', nextUrl);
+  }, [isActive, routeSearch]);
 
   // Listen to global workspace refresh event (e.g. after Excel import)
   useEffect(() => {
@@ -206,19 +212,19 @@ export const UnifiedWorkspacePage: React.FC = React.memo(() => {
     setShowPasswordMap((prev) => ({ ...prev, [id]: !prev[id] }));
   }, []);
 
-  const handleTabChange = useCallback(
-    (tab: WorkspaceTabType) => {
-      setActiveTab(tab);
-      setSearch('');
-      setSelectedCategory('ALL');
-      setSelectedStoreType('ALL');
-      setSelectedIds(new Set());
-      startTransition(() => {
-        setSearchParams({ tab }, { replace: true });
-      });
-    },
-    [setSearchParams]
-  );
+  const handleTabChange = useCallback((tab: WorkspaceTabType) => {
+    setActiveTab(tab);
+    setSearch('');
+    setSelectedCategory('ALL');
+    setSelectedStoreType('ALL');
+    setSelectedIds(new Set());
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      params.set('tab', tab);
+      const nextUrl = `${window.location.pathname}?${params.toString()}${window.location.hash}`;
+      window.history.replaceState(window.history.state, '', nextUrl);
+    }
+  }, []);
 
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 

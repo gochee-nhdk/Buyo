@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { useSearchParams } from 'react-router-dom';
 import {
   SFPaintpalette,
   SFEnvelope,
@@ -27,12 +26,25 @@ type SettingsTab = (typeof SETTINGS_TABS)[number];
 const isValidSettingsTab = (val: string | null): val is SettingsTab =>
   Boolean(val && (SETTINGS_TABS as readonly string[]).includes(val));
 
-export const SettingsPage: React.FC<{ isActive?: boolean }> = React.memo(({ isActive = true }) => {
-  const [searchParams, setSearchParams] = useSearchParams();
-  const paramTab = searchParams.get('tab');
-  const activeTab: SettingsTab = isValidSettingsTab(paramTab) ? paramTab : 'backup';
+const resolveSettingsTab = (searchStr: string): SettingsTab => {
+  const param = new URLSearchParams(searchStr).get('tab');
+  return isValidSettingsTab(param) ? param : 'backup';
+};
+
+export const SettingsPage: React.FC<{ isActive?: boolean; routeSearch?: string }> = React.memo(({ isActive = true, routeSearch = '' }) => {
+  const [activeTab, setActiveTab] = useState<SettingsTab>(() =>
+    resolveSettingsTab(routeSearch || (typeof window !== 'undefined' ? window.location.search : ''))
+  );
   const [visitedTabs, setVisitedTabs] = useState<Set<SettingsTab>>(() => new Set([activeTab]));
   const { animationClass } = useDirectionalTab(activeTab, SETTINGS_TABS);
+
+  useEffect(() => {
+    if (!isActive || !routeSearch) return;
+    const param = new URLSearchParams(routeSearch).get('tab');
+    if (isValidSettingsTab(param)) {
+      setActiveTab((prev) => (prev !== param ? param : prev));
+    }
+  }, [isActive, routeSearch]);
 
   useEffect(() => {
     setVisitedTabs((prev) => (prev.has(activeTab) ? prev : new Set(prev).add(activeTab)));
@@ -41,10 +53,16 @@ export const SettingsPage: React.FC<{ isActive?: boolean }> = React.memo(({ isAc
   const handleTabChange = useCallback(
     (tab: string) => {
       if (!isValidSettingsTab(tab) || tab === activeTab) return;
+      setActiveTab(tab);
       setVisitedTabs((prev) => (prev.has(tab) ? prev : new Set(prev).add(tab)));
-      setSearchParams({ tab }, { replace: true });
+      if (typeof window !== 'undefined') {
+        const params = new URLSearchParams(window.location.search);
+        params.set('tab', tab);
+        const nextUrl = `${window.location.pathname}?${params.toString()}${window.location.hash}`;
+        window.history.replaceState(window.history.state, '', nextUrl);
+      }
     },
-    [activeTab, setSearchParams]
+    [activeTab]
   );
 
   const [counts, setCounts] = useState<WorkspaceCounts>({

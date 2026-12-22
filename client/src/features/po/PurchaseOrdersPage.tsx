@@ -1,5 +1,4 @@
 import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import {
   SFArrowClockwise,
@@ -162,10 +161,10 @@ function useIsDesktop(): boolean {
 
 export interface PurchaseOrdersPageProps {
   isActive?: boolean;
+  routeSearch?: string;
 }
 
-export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(({ isActive = true }) => {
-  const [searchParams, setSearchParams] = useSearchParams();
+export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(({ isActive = true, routeSearch = '' }) => {
   const orders = usePOStore((s) => s.orders);
   const loading = usePOStore((s) => s.loading);
   const initialized = usePOStore((s) => s.initialized);
@@ -265,16 +264,19 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
     }
   }, [initialized, loadOrders]);
 
-  // Support deep link ?po=<id> from reminder toast / desktop notification
+  // Support deep link ?po=<id> without subscribing to React Router LocationContext (prevents hidden-route re-renders)
   useEffect(() => {
-    const poParam = searchParams.get('po');
+    if (!isActive || !routeSearch) return;
+    const params = new URLSearchParams(routeSearch);
+    const poParam = params.get('po');
     if (poParam && orders.some((o) => o.id === poParam)) {
       setSelectedPoId(poParam);
-      const next = new URLSearchParams(searchParams);
-      next.delete('po');
-      setSearchParams(next, { replace: true });
+      params.delete('po');
+      const nextSearch = params.toString();
+      const nextUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ''}${window.location.hash}`;
+      window.history.replaceState(window.history.state, '', nextUrl);
     }
-  }, [searchParams, orders, setSearchParams]);
+  }, [isActive, routeSearch, orders]);
 
   const handleFilesSelected = useCallback(
     async (rawFiles: FileList | File[]) => {
@@ -1558,7 +1560,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
                         data-no-motion
                         aria-expanded={isExpanded}
                         onClick={() => handleToggleVendorGroup(group.key, isExpanded)}
-                        className="flex items-center gap-2.5 min-w-0 flex-1 py-1 px-2 -mx-1 rounded-lg text-left hover:bg-black/[0.03] dark:hover:bg-white/[0.04] active:bg-black/[0.055] dark:active:bg-white/[0.07] transition-colors duration-micro cursor-pointer"
+                        className="flex items-center gap-2.5 min-w-0 flex-1 py-1 text-left bg-transparent border-0 outline-none focus:outline-none cursor-pointer"
                       >
                         <span className="text-[13.5px] font-bold text-[#1d1d1f] dark:text-[#f5f5f7] truncate">
                           {group.vendorName}
