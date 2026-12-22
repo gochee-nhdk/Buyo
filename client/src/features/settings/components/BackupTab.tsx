@@ -388,25 +388,37 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
 
     const handleImportFMBackup = useCallback(
       async (e: React.ChangeEvent<HTMLInputElement>) => {
-        const file = e.target.files?.[0];
+        const inputEl = e.currentTarget;
+        const file = inputEl.files?.[0];
         if (!file) return;
-        try {
-          e.target.value = '';
-        } catch (_) {}
 
         if (!isSupportedBackupFilename(file.name)) {
+          try {
+            inputEl.value = '';
+          } catch (_) {}
           toast.error('Vui lòng chọn file có đuôi .buyobackup (hoặc .fmbackup cũ) hợp lệ.');
           return;
         }
 
-        // Read, parse, and verify SHA-256 checksum ONCE on selection; reuse parsed object for preview & import
-        const validation = await backupService.validateBackupFile(file);
+        // Show immediate busy feedback while reading and hashing large (20+ MB) backups on mobile
+        setIsImportingBackup(true);
+        let validation;
+        try {
+          validation = await backupService.validateBackupFile(file);
+        } finally {
+          try {
+            inputEl.value = '';
+          } catch (_) {}
+        }
+
         if (!validation.valid || !validation.parsed) {
+          setIsImportingBackup(false);
           toast.error(`❌ File không hợp lệ: ${validation.error}`, { duration: 7000 });
           return;
         }
 
         if (validation.header?.encrypted) {
+          setIsImportingBackup(false);
           setPendingEncryptedBackup(validation.parsed);
           setShowPasswordPromptModal(true);
           return;
@@ -841,12 +853,12 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
               {isImportingBackup ? 'Đang nhập…' : 'Nhập .buyobackup'}
             </Button>
 
+            {/* Omit accept attribute so iOS/iPadOS Files picker does not grey out custom .buyobackup/.fmbackup extensions */}
             <input
               ref={backupFileInputRef}
               type="file"
               name="buyobackup-file-upload"
               autoComplete="off"
-              accept=".buyobackup,.fmbackup,application/json"
               className="sr-only"
               onChange={handleImportFMBackup}
             />

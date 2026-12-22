@@ -266,8 +266,12 @@ async function runTests() {
     isSupportedBackupFilename('Buyo_Backup_2026-12-20.buyobackup') &&
       isSupportedBackupFilename('FM_Workspace_Backup_2026-01-01.fmbackup') &&
       isSupportedBackupFilename('UPPER.BUYOBACKUP') &&
-      !isSupportedBackupFilename('notes.json'),
-    '9.1c: Filename guard accepts .buyobackup & legacy .fmbackup and rejects unrelated extensions'
+      isSupportedBackupFilename('Buyo_Backup_2026-12-22.buyobackup.json') &&
+      isSupportedBackupFilename('Buyo_Backup_2026-12-22.buyobackup.txt') &&
+      isSupportedBackupFilename('FM_Workspace_Backup.fmbackup.json') &&
+      !isSupportedBackupFilename('notes.json') &&
+      !isSupportedBackupFilename('backup.txt'),
+    '9.1c: Filename guard accepts .buyobackup/.fmbackup (plus iOS .json/.txt suffixes) and rejects unrelated extensions'
   );
 
   // 9.2 Tampered payload rejected

@@ -384,6 +384,17 @@ async function runTests() {
     `10.2: Zero parenthetical secondary text inside major headings h1-h4 across client/src (found: ${headingParenViolations.join('; ')})`
   );
 
+  // 10.3 iOS Safari / Files picker anti-regression guard: custom backup input must omit `accept`
+  const backupTabSrc = fs.readFileSync(
+    path.join(srcRoot, 'features', 'settings', 'components', 'BackupTab.tsx'),
+    'utf8'
+  );
+  const backupInputMatch = backupTabSrc.match(/<input[\s\S]*?name="buyobackup-file-upload"[\s\S]*?\/>/);
+  assert(
+    Boolean(backupInputMatch) && !/\baccept\s*=/.test(backupInputMatch![0]),
+    '10.3: Backup file input must omit `accept` attribute so iOS/iPadOS Files picker never greys out .buyobackup/.fmbackup files'
+  );
+
   console.log('\n=== ALL COMMERCIAL RELEASE QA UNIT TESTS PASSED! ===');
 }
 

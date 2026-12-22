@@ -70,10 +70,14 @@ export const BACKUP_FILE_EXT = '.buyobackup';
 export const LEGACY_BACKUP_FILE_EXT = '.fmbackup';
 const BACKUP_MIME = 'application/json';
 
-/** Accepts both new .buyobackup and legacy .fmbackup files (case-insensitive). */
+/**
+ * Accepts .buyobackup and legacy .fmbackup files (case-insensitive), including
+ * .json/.txt suffixes that iOS Safari, Mail, or chat apps sometimes append on download.
+ */
 export function isSupportedBackupFilename(filename: string): boolean {
-  const lower = filename.toLowerCase();
-  return lower.endsWith(BACKUP_FILE_EXT) || lower.endsWith(LEGACY_BACKUP_FILE_EXT);
+  const lower = filename.trim().toLowerCase();
+  const base = lower.replace(/\.(?:json|txt)$/i, '');
+  return base.endsWith(BACKUP_FILE_EXT) || base.endsWith(LEGACY_BACKUP_FILE_EXT);
 }
 const DANGEROUS_PROTO_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 const ALLOWED_THEMES = new Set<Theme>(['light', 'dark', 'auto_time', 'system']);
