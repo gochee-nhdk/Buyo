@@ -7,23 +7,23 @@ import { QuickCopyChip } from './QuickCopyChip';
 export const PO_STATUS_BADGE: Record<POComputedStatus, { label: string; className: string }> = {
   due_today: {
     label: 'Giao hôm nay',
-    className: 'bg-amber-500/14 dark:bg-amber-500/20 text-amber-700 dark:text-amber-300',
+    className: 'bg-[#f59e0b]/14 dark:bg-[#f59e0b]/22 text-[#b45309] dark:text-[#fbbf24]',
   },
   overdue: {
     label: 'Quá hạn',
-    className: 'bg-rose-500/14 dark:bg-rose-500/20 text-rose-700 dark:text-rose-300',
+    className: 'bg-[#ff3b30]/14 dark:bg-[#ff453a]/22 text-[#d70015] dark:text-[#ff6961]',
   },
   scheduled: {
     label: 'Chờ giao',
-    className: 'bg-[#0071e3]/12 dark:bg-[#0a84ff]/20 text-[#0066cc] dark:text-[#64d2ff]',
+    className: 'bg-[#0071e3]/13 dark:bg-[#0a84ff]/22 text-[#0071e3] dark:text-[#5ac8fa]',
   },
   partially_received: {
     label: 'Về một phần',
-    className: 'bg-indigo-500/14 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300',
+    className: 'bg-[#5856d6]/12 dark:bg-[#5e5ce6]/22 text-[#5856d6] dark:text-[#a29bfe]',
   },
   received: {
     label: 'Đã nhận đủ',
-    className: 'bg-emerald-500/14 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300',
+    className: 'bg-[#10b981]/14 dark:bg-[#10b981]/22 text-[#047857] dark:text-[#34d399]',
   },
   cancelled: {
     label: 'Đã huỷ',

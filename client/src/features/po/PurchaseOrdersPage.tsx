@@ -74,6 +74,42 @@ const FILTER_TABS: Array<{ id: POFilterTab; label: string }> = [
   { id: 'received', label: 'Đã về' },
 ];
 
+const PO_TAB_COLOR_THEME: Record<
+  POFilterTab,
+  { activeText: string; badge: string; badgeActive?: string }
+> = {
+  all: {
+    activeText: 'text-[#1d1d1f] dark:text-[#f5f5f7]',
+    badge: 'bg-black/[0.06] dark:bg-white/10 text-[#555558] dark:text-[#d1d1d6]',
+    badgeActive: 'bg-black/[0.08] dark:bg-white/16 text-[#1d1d1f] dark:text-white',
+  },
+  action_needed: {
+    activeText: 'text-[#047857] dark:text-[#34d399]',
+    badge: 'bg-[#10b981]/14 dark:bg-[#10b981]/22 text-[#047857] dark:text-[#34d399]',
+  },
+  due_today: {
+    activeText: 'text-[#b45309] dark:text-[#fbbf24]',
+    badge: 'bg-[#f59e0b]/14 dark:bg-[#f59e0b]/22 text-[#b45309] dark:text-[#fbbf24]',
+  },
+  overdue: {
+    activeText: 'text-[#d70015] dark:text-[#ff6961]',
+    badge: 'bg-[#ff3b30]/14 dark:bg-[#ff453a]/22 text-[#d70015] dark:text-[#ff6961]',
+  },
+  upcoming: {
+    activeText: 'text-[#0071e3] dark:text-[#5ac8fa]',
+    badge: 'bg-[#0071e3]/13 dark:bg-[#0a84ff]/22 text-[#0071e3] dark:text-[#5ac8fa]',
+  },
+  needs_review: {
+    activeText: 'text-[#5856d6] dark:text-[#a29bfe]',
+    badge: 'bg-[#5856d6]/12 dark:bg-[#5e5ce6]/22 text-[#5856d6] dark:text-[#a29bfe]',
+  },
+  received: {
+    activeText: 'text-[#1d1d1f] dark:text-[#f5f5f7]',
+    badge: 'bg-black/[0.06] dark:bg-white/10 text-[#555558] dark:text-[#d1d1d6]',
+    badgeActive: 'bg-black/[0.08] dark:bg-white/16 text-[#1d1d1f] dark:text-white',
+  },
+};
+
 const STATUS_SORT_ORDER: Record<POComputedStatus, number> = {
   overdue: 0,
   due_today: 1,
@@ -1006,8 +1042,8 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
               label: 'Giao hôm nay',
               value: String(metrics.dueToday),
               Icon: SFClock,
-              activeCard: 'bg-[#fff4e5] dark:bg-[#2d2214] shadow-[0_4px_14px_-4px_rgba(0,0,0,0.08)] dark:shadow-[0_8px_22px_-6px_rgba(0,0,0,0.60)]',
-              iconIdle: 'bg-[#f59e0b]/12 text-[#b45309] dark:text-[#fbbf24]',
+              activeCard: 'bg-[#fff6e8] dark:bg-[#2a2013] shadow-[0_4px_14px_-4px_rgba(0,0,0,0.07)] dark:shadow-[0_8px_22px_-6px_rgba(0,0,0,0.60)]',
+              iconIdle: 'bg-[#f59e0b]/14 text-[#b45309] dark:text-[#fbbf24]',
               iconActive: 'bg-[#f59e0b] text-white',
               dotColor: 'bg-[#f59e0b]',
               valueColor: 'text-[#b45309] dark:text-[#fbbf24]',
@@ -1019,8 +1055,8 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
               label: 'Quá hạn chưa về',
               value: String(metrics.overdue),
               Icon: SFExclamationmarkTriangle,
-              activeCard: 'bg-[#ffecef] dark:bg-[#2e171c] shadow-[0_4px_14px_-4px_rgba(0,0,0,0.08)] dark:shadow-[0_8px_22px_-6px_rgba(0,0,0,0.60)]',
-              iconIdle: 'bg-[#ff3b30]/12 text-[#d70015] dark:text-[#ff6961]',
+              activeCard: 'bg-[#fff0f0] dark:bg-[#2c1619] shadow-[0_4px_14px_-4px_rgba(0,0,0,0.07)] dark:shadow-[0_8px_22px_-6px_rgba(0,0,0,0.60)]',
+              iconIdle: 'bg-[#ff3b30]/14 text-[#d70015] dark:text-[#ff6961]',
               iconActive: 'bg-[#ff3b30] text-white',
               dotColor: 'bg-[#ff3b30]',
               valueColor: 'text-[#d70015] dark:text-[#ff6961]',
@@ -1032,8 +1068,8 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
               label: 'Chờ giao hàng',
               value: String(metrics.upcoming),
               Icon: SFShippingbox,
-              activeCard: 'bg-[#eaf4ff] dark:bg-[#142538] shadow-[0_4px_14px_-4px_rgba(0,0,0,0.08)] dark:shadow-[0_8px_22px_-6px_rgba(0,0,0,0.60)]',
-              iconIdle: 'bg-[#0071e3]/12 text-[#0071e3] dark:text-[#5ac8fa]',
+              activeCard: 'bg-[#edf5ff] dark:bg-[#132336] shadow-[0_4px_14px_-4px_rgba(0,0,0,0.07)] dark:shadow-[0_8px_22px_-6px_rgba(0,0,0,0.60)]',
+              iconIdle: 'bg-[#0071e3]/13 text-[#0071e3] dark:text-[#5ac8fa]',
               iconActive: 'bg-[#0071e3] dark:bg-[#0a84ff] text-white',
               dotColor: 'bg-[#0071e3] dark:bg-[#0a84ff]',
               valueColor: 'text-[#0071e3] dark:text-[#5ac8fa]',
@@ -1045,11 +1081,11 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
               label: 'Giá trị chờ giao',
               value: formatVND(metrics.openValue),
               Icon: SFBanknote,
-              activeCard: 'bg-[#e9f9f0] dark:bg-[#142b20] shadow-[0_4px_14px_-4px_rgba(0,0,0,0.08)] dark:shadow-[0_8px_22px_-6px_rgba(0,0,0,0.60)]',
-              iconIdle: 'bg-[#10b981]/12 text-[#047857] dark:text-[#34d399]',
+              activeCard: 'bg-[#ecfaf2] dark:bg-[#12291f] shadow-[0_4px_14px_-4px_rgba(0,0,0,0.07)] dark:shadow-[0_8px_22px_-6px_rgba(0,0,0,0.60)]',
+              iconIdle: 'bg-[#10b981]/14 text-[#047857] dark:text-[#34d399]',
               iconActive: 'bg-[#10b981] text-white',
               dotColor: 'bg-[#10b981]',
-              valueColor: 'text-[#1d1d1f] dark:text-[#f5f5f7]',
+              valueColor: 'text-[#047857] dark:text-[#34d399]',
               isCurrency: true,
               title: `Nhấn để lọc tất cả đơn đang chờ xử lý: ${formatVND(metrics.openValue)}`,
             },
@@ -1272,6 +1308,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
                   ? metrics.needsReview
                   : metrics.received;
               const active = activeTab === tab.id;
+              const tabTheme = PO_TAB_COLOR_THEME[tab.id];
               return (
                 <button
                   key={tab.id}
@@ -1283,7 +1320,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
                   className={cn(
                     'group touch-manipulation transform-gpu relative z-10 inline-flex h-[30px] items-center justify-center gap-1.5 whitespace-nowrap rounded-pill px-2.5 sm:px-3 text-[12.5px] leading-none select-none cursor-pointer active:scale-[0.98] active:duration-press focus:outline-none focus-visible:ring-2 focus-visible:ring-macos-blue/50 transition-[color,background-color,transform] duration-hover ease-spring',
                     active
-                      ? 'font-semibold text-fm-accent dark:text-white'
+                      ? cn('font-semibold', tabTheme.activeText)
                       : 'font-medium text-fm-textSecondary hover:text-fm-textPrimary hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'
                   )}
                 >
@@ -1300,15 +1337,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
                     <span
                       className={cn(
                         'min-w-[18px] h-[18px] px-1.5 inline-flex items-center justify-center rounded-full text-[11px] font-semibold tabular-nums transition-colors duration-micro',
-                        tab.id === 'overdue'
-                          ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
-                          : tab.id === 'due_today'
-                          ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
-                          : tab.id === 'action_needed'
-                          ? 'bg-[#0071e3]/14 text-[#0066cc] dark:text-[#64b5ff]'
-                          : active
-                          ? 'bg-black/[0.07] dark:bg-white/16 text-[#1d1d1f] dark:text-white'
-                          : 'bg-black/[0.06] dark:bg-white/10 text-[#555558] dark:text-[#d1d1d6]'
+                        active && tabTheme.badgeActive ? tabTheme.badgeActive : tabTheme.badge
                       )}
                     >
                       {count}
