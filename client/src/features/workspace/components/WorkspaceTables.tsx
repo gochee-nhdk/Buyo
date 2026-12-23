@@ -741,7 +741,7 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
                               >
                                 <div className="min-w-0">
                                   <span className="block text-[10.5px] text-[#86868b] font-medium">Mật khẩu</span>
-                                  <span className="block tabular-nums text-[13px] text-[#1d1d1f] dark:text-white truncate">
+                                  <span className={`block tabular-nums text-[13px] text-[#1d1d1f] dark:text-white ${isShown ? 'break-all' : 'whitespace-nowrap tracking-[0.14em] text-[12px]'}`}>
                                     {isShown ? item.password : '••••••••'}
                                   </span>
                                 </div>
@@ -807,7 +807,7 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
                       </th>
                       <th className="px-4 py-3 whitespace-nowrap min-w-[120px] max-w-[160px]">Phần Mềm</th>
                       <th className="px-3.5 py-3 whitespace-nowrap min-w-[130px] max-w-[210px]">Tên Đăng Nhập</th>
-                      <th className="px-3.5 py-3 whitespace-nowrap min-w-[150px] max-w-[220px]">Mật Khẩu</th>
+                      <th className="px-3.5 py-3 whitespace-nowrap min-w-[190px]">Mật Khẩu</th>
                       <th className="px-3.5 py-3 whitespace-nowrap min-w-[130px]">Trang Đăng Nhập</th>
                       <th className="px-3.5 py-3 whitespace-nowrap min-w-[120px] max-w-[240px]">Ghi Chú</th>
                       <th className="sticky right-0 z-20 px-4 py-3 text-right whitespace-nowrap w-[96px] min-w-[96px] bg-[#f8f8fa] dark:bg-[#19191f] border-l border-black/[0.06] dark:border-white/[0.08]">Thao Tác</th>

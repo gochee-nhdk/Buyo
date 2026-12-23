@@ -148,34 +148,32 @@ export const AccountTableRow = React.memo<AccountTableRowProps>(({
         </button>
       </td>
 
-      {/* Password (Apple 1-Click Copy Chip - tight pill hugging content + aligned eye column) */}
-      <td className="px-3.5 py-3 min-w-[170px] max-w-[220px]">
-        <div className="inline-flex items-center gap-1.5 max-w-[204px]">
-          <div className="min-w-0 flex items-center">
-            <button
-              type="button"
-              onClick={() => onCopy(item.password || '', 'mật khẩu', `pass-${item.id}`)}
-              className={`inline-flex items-center gap-1.5 max-w-full px-2.5 py-1 -ml-2.5 rounded-[9px] tabular-nums text-[13px] font-[450] transition-[transform,background-color,color] duration-150 ease-spring active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/45 cursor-pointer group/pass select-none touch-manipulation ${
-                copiedKey === `pass-${item.id}`
-                  ? 'bg-[#34c759]/12 dark:bg-[#30d158]/18 text-[#1d8348] dark:text-[#5de47a]'
-                  : 'bg-transparent hover:bg-[#0071e3]/[0.08] dark:hover:bg-[#0A84FF]/[0.18] text-[#1d1d1f] dark:text-[#f5f5f7] hover:text-[#0066cc] dark:hover:text-[#70D7FF] active:bg-[#0071e3]/[0.14] dark:active:bg-[#0A84FF]/28'
+      {/* Password (Apple 1-Click Copy Chip - full readable password without ellipsis truncation) */}
+      <td className="px-3.5 py-3 min-w-[190px]">
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => onCopy(item.password || '', 'mật khẩu', `pass-${item.id}`)}
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1 -ml-2.5 rounded-[9px] tabular-nums text-[13px] font-[450] transition-[transform,background-color,color] duration-150 ease-spring active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/45 cursor-pointer group/pass select-none touch-manipulation ${
+              copiedKey === `pass-${item.id}`
+                ? 'bg-[#34c759]/12 dark:bg-[#30d158]/18 text-[#1d8348] dark:text-[#5de47a]'
+                : 'bg-transparent hover:bg-[#0071e3]/[0.08] dark:hover:bg-[#0A84FF]/[0.18] text-[#1d1d1f] dark:text-[#f5f5f7] hover:text-[#0066cc] dark:hover:text-[#70D7FF] active:bg-[#0071e3]/[0.14] dark:active:bg-[#0A84FF]/28'
+            }`}
+            title="Bấm để sao chép Mật Khẩu"
+          >
+            <span
+              className={`whitespace-nowrap leading-snug ${
+                showPassword ? 'tracking-normal' : 'tracking-[0.14em] text-[12px]'
               }`}
-              title="Bấm để sao chép Mật Khẩu"
             >
-              <span
-                className={`truncate leading-snug ${
-                  showPassword ? 'tracking-normal' : 'tracking-[0.14em] text-[12px]'
-                }`}
-              >
-                {showPassword ? item.password : '••••••••'}
-              </span>
-              {copiedKey === `pass-${item.id}` ? (
-                <SFCheckmark size={12.5} className="text-[#34c759] dark:text-[#5DE47A] shrink-0" />
-              ) : (
-                <SFSquareOnSquare size={12.5} className="text-[#86868b] opacity-0 group-hover/pass:opacity-100 group-hover/pass:text-[#0066cc] dark:group-hover/pass:text-[#70D7FF] transition-opacity duration-150 shrink-0" />
-              )}
-            </button>
-          </div>
+              {showPassword ? item.password : '••••••••'}
+            </span>
+            {copiedKey === `pass-${item.id}` ? (
+              <SFCheckmark size={12.5} className="text-[#34c759] dark:text-[#5DE47A] shrink-0" />
+            ) : (
+              <SFSquareOnSquare size={12.5} className="text-[#86868b] opacity-0 group-hover/pass:opacity-100 group-hover/pass:text-[#0066cc] dark:group-hover/pass:text-[#70D7FF] transition-opacity duration-150 shrink-0" />
+            )}
+          </button>
           <button
             type="button"
             onClick={() => onTogglePassword(item.id)}
