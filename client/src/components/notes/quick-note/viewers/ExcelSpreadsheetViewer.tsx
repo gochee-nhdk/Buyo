@@ -182,7 +182,7 @@ export const ExcelSpreadsheetViewer: React.FC<ExcelSpreadsheetViewerProps> = Rea
 
           <div className="flex items-center gap-2">
             {/* In-sheet Search */}
-            <div className="flex items-center gap-1 px-2 h-7 rounded-md bg-[#F3F4F6] dark:bg-[#262830] border border-black/[0.08] dark:border-white/[0.1]">
+            <div className="flex items-center gap-1.5 px-2.5 h-7 rounded-full bg-[#F3F4F6] dark:bg-[#262830] border border-black/[0.08] dark:border-white/[0.1] focus-within:bg-white dark:focus-within:bg-[#1E2027] focus-within:border-[#0071E3]/60 focus-within:ring-2 focus-within:ring-[#0071E3]/20 transition-[background-color,border-color] duration-150">
               <Search className="w-3.5 h-3.5 text-[#6B7280] shrink-0" />
               <input
                 type="text"
@@ -198,7 +198,8 @@ export const ExcelSpreadsheetViewer: React.FC<ExcelSpreadsheetViewerProps> = Rea
                   }
                 }}
                 placeholder="Tìm trong sheet..."
-                className="w-[125px] sm:w-[160px] bg-transparent text-[12px] text-[#111827] dark:text-[#F3F4F6] placeholder:text-[#9CA3AF] focus:outline-none"
+                aria-label="Tìm trong sheet"
+                className="w-[125px] sm:w-[160px] h-full bg-transparent border-0 p-0 text-[12px] leading-none text-[#111827] dark:text-[#F3F4F6] placeholder:text-[#9CA3AF] outline-none focus:outline-none focus-visible:outline-none ring-0 focus:ring-0 focus-visible:ring-0 shadow-none appearance-none"
               />
               {searchQuery ? (
                 <>

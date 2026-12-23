@@ -54,23 +54,24 @@ interface FidelityBadgeProps {
 export const PreviewFidelityBadge: React.FC<FidelityBadgeProps> = React.memo(
   ({ fidelity, hasMacros, parseTimeMs }) => {
     const info = FIDELITY_LABELS_VI[fidelity];
+    const badgeTitle =
+      typeof parseTimeMs === 'number' && parseTimeMs > 0
+        ? `${info.description} (xử lý trong ${parseTimeMs}ms)`
+        : info.description;
     return (
       <div className="flex flex-wrap items-center gap-1.5">
         <span
-          title={info.description}
-          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#E8F2FF] text-[#0055CC] dark:bg-[#1B2B44] dark:text-[#66B2FF] border border-[#C6DFFF] dark:border-[#2A4266]"
+          title={badgeTitle}
+          className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-[#E8F2FF] text-[#0055CC] dark:bg-[#1B2B44] dark:text-[#66B2FF]"
         >
           <IconShieldCheck className="w-3 h-3 shrink-0" />
           {info.shortLabel}
-          {typeof parseTimeMs === 'number' && parseTimeMs > 0 ? (
-            <span className="opacity-70 tabular-nums">· {parseTimeMs}ms</span>
-          ) : null}
         </span>
 
         {hasMacros ? (
           <span
             title="Chế độ chỉ đọc của Buyo tuyệt đối không chạy Macro VBA"
-            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#FFF4E5] text-[#B45309] dark:bg-[#3A2812] dark:text-[#FBBF24] border border-[#FDE68A] dark:border-[#6B4616]"
+            className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-[#FFF4E5] text-[#B45309] dark:bg-[#3A2812] dark:text-[#FBBF24]"
           >
             <IconShieldAlert className="w-3 h-3 shrink-0" />
             Macro đã vô hiệu hóa

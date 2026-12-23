@@ -164,11 +164,11 @@ export const FilePreviewLightbox: React.FC<FilePreviewLightboxProps> = React.mem
                 <button
                   type="button"
                   onClick={() => triggerDownload(currentFilePreview)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-black/[0.05] dark:bg-white/[0.08] hover:bg-black/[0.09] dark:hover:bg-white/[0.14] text-[#1d1d1f] dark:text-[#f5f5f7] text-[12px] font-medium transition-[transform,background-color,color] duration-150 ease-spring active:scale-[0.96] cursor-pointer"
+                  className="w-8 h-8 rounded-full flex items-center justify-center bg-black/[0.04] dark:bg-white/[0.08] hover:bg-black/[0.09] dark:hover:bg-white/[0.14] text-[#48484a] dark:text-[#ebebf5] hover:text-[#1d1d1f] dark:hover:text-white transition-[transform,background-color,color] duration-150 ease-spring active:scale-90 cursor-pointer"
                   title="Tải xuống tệp gốc"
+                  aria-label="Tải xuống tệp gốc"
                 >
-                  <SFArrowDownToLine size={13} />
-                  <span className="hidden sm:inline">Tải xuống</span>
+                  <SFArrowDownToLine size={14} />
                 </button>
 
                 <button
@@ -180,11 +180,11 @@ export const FilePreviewLightbox: React.FC<FilePreviewLightboxProps> = React.mem
                       currentFilePreview.fileId
                     )
                   }
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-[#ff3b30]/10 hover:bg-[#ff3b30]/18 text-[#ff3b30] dark:text-[#ff453a] text-[12px] font-medium transition-[transform,background-color,color] duration-150 ease-spring active:scale-[0.96] cursor-pointer"
+                  className="w-8 h-8 rounded-full flex items-center justify-center bg-[#ff3b30]/10 hover:bg-[#ff3b30]/18 text-[#ff3b30] dark:text-[#ff453a] transition-[transform,background-color,color] duration-150 ease-spring active:scale-90 cursor-pointer"
                   title="Xóa tệp đính kèm này"
+                  aria-label="Xóa tệp đính kèm này"
                 >
-                  <SFTrash size={13} />
-                  <span className="hidden sm:inline">Xóa</span>
+                  <SFTrash size={14} />
                 </button>
 
                 <button
