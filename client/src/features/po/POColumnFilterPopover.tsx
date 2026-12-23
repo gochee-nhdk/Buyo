@@ -472,7 +472,7 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
         transformOrigin: `${coords.originX} ${coords.originY}`,
       }}
       className={cn(
-        'overflow-y-auto scrollbar-thin rounded-[18px] bg-white dark:bg-[#1c1c1e] border border-black/[0.09] dark:border-white/[0.14] shadow-fm-popover dark:shadow-fm-popover-dark p-2.5 select-none',
+        'overflow-y-auto overscroll-contain scrollbar-thin rounded-[18px] bg-white dark:bg-[#1c1c1e] border border-black/[0.09] dark:border-white/[0.14] shadow-fm-popover dark:shadow-fm-popover-dark p-2.5 select-none',
         isExiting ? 'apple-popover-exit pointer-events-none' : 'apple-popover-enter pointer-events-auto'
       )}
     >
@@ -495,7 +495,7 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
 
       {/* Column-Specific Smart Faceted Filter Body */}
       {activeKey === 'branch' && (
-        <div className="space-y-0.5 max-h-60 overflow-y-auto scrollbar-thin">
+        <div className="space-y-0.5 max-h-60 overflow-y-auto overscroll-contain scrollbar-thin">
           <button
             type="button"
             onClick={() => { setBranchFilter('all'); onClose(); }}
@@ -562,7 +562,7 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
               />
             )}
           </div>
-          <div className="space-y-0.5 max-h-56 overflow-y-auto scrollbar-thin">
+          <div className="space-y-0.5 max-h-56 overflow-y-auto overscroll-contain scrollbar-thin">
             {!vendorSearch.trim() && (
               <button
                 type="button"

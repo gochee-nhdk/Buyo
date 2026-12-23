@@ -81,6 +81,7 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
     const [restoreSettingsOnImport, setRestoreSettingsOnImport] = useState(true);
     const [restoreSecretsOnImport, setRestoreSecretsOnImport] = useState(true);
     const backupFileInputRef = useRef<HTMLInputElement>(null);
+    const exportPasswordInputRef = useRef<HTMLInputElement>(null);
 
     const [exportPassword, setExportPassword] = useState('');
     const [includeAccountPasswords, setIncludeAccountPasswords] = useState(true);
@@ -862,6 +863,7 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
             </div>
             <div className="relative flex items-center">
               <input
+                ref={exportPasswordInputRef}
                 id="fm-backup-export-password"
                 type={showExportPassword ? 'text' : 'password'}
                 placeholder={
@@ -921,12 +923,22 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
             <Button
               variant="glassProminent"
               size="sm"
-              onClick={handleExportFMBackup}
-              disabled={isExportingBackup || (requiresBackupPassphrase && !exportPassword.trim())}
+              onClick={() => {
+                if (requiresBackupPassphrase && !exportPassword.trim()) {
+                  exportPasswordInputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                  exportPasswordInputRef.current?.focus({ preventScroll: true });
+                  toast('Nhập mật khẩu mã hoá AES-GCM-256 ở ô phía trên để xuất file sao lưu.', {
+                    id: 'backup-need-password',
+                  });
+                  return;
+                }
+                void handleExportFMBackup();
+              }}
+              disabled={isExportingBackup}
               icon={isExportingBackup ? <SFArrowClockwise size={15} className="animate-spin" /> : <SFArrowUpDocument size={15} />}
               title={
                 requiresBackupPassphrase && !exportPassword.trim()
-                  ? 'Nhập mật khẩu mã hoá hoặc bỏ chọn dữ liệu nhạy cảm để xuất'
+                  ? 'Nhấp để chuyển tới ô nhập mật khẩu mã hoá AES-GCM-256'
                   : 'Xuất toàn bộ dữ liệu ra file .buyobackup'
               }
             >

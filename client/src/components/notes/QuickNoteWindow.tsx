@@ -817,6 +817,7 @@ export const QuickNoteWindow: React.FC = () => {
   const [previewTextContent, setPreviewTextContent] = useState<string | null>(null);
   const [officePreview, setOfficePreview] = useState<OfficePreviewResult | null>(null);
   const [isSwitchingExcelSheet, setIsSwitchingExcelSheet] = useState(false);
+  const excelSheetAbortRef = useRef<AbortController | null>(null);
   const [isPreviewLoading, setIsPreviewLoading] = useState(false);
   const [previewBlobUrl, setPreviewBlobUrl] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -2755,6 +2756,8 @@ export const QuickNoteWindow: React.FC = () => {
 
   // Load and parse in-app file preview when filePreviewModal changes
   useEffect(() => {
+    excelSheetAbortRef.current?.abort();
+    excelSheetAbortRef.current = null;
     if (!filePreviewModal) {
       setPreviewTextContent(null);
       setOfficePreview(null);
@@ -2842,6 +2845,8 @@ export const QuickNoteWindow: React.FC = () => {
     return () => {
       isCancelled = true;
       abortController.abort();
+      excelSheetAbortRef.current?.abort();
+      excelSheetAbortRef.current = null;
       window.removeEventListener('keydown', handleEsc);
       if (localBlobUrl) {
         URL.revokeObjectURL(localBlobUrl);
@@ -8959,21 +8964,46 @@ export const QuickNoteWindow: React.FC = () => {
         onToggleFullscreen={() => setIsPreviewFullscreen((prev) => !prev)}
         onSelectExcelSheet={(idx) => {
           if (!officePreview || officePreview.kind !== 'excel') return;
+          excelSheetAbortRef.current?.abort();
+          excelSheetAbortRef.current = null;
           if (officePreview.loadedSheets[idx]) {
-            setOfficePreview({ ...officePreview, activeSheetIndex: idx });
+            setIsSwitchingExcelSheet(false);
+            setOfficePreview((prev) =>
+              prev && prev.kind === 'excel' ? { ...prev, activeSheetIndex: idx } : prev
+            );
             return;
           }
+          const controller = new AbortController();
+          excelSheetAbortRef.current = controller;
           setIsSwitchingExcelSheet(true);
           void loadExcelSheetOnDemand(
             officePreview,
             idx,
-            currentFilePreview?.name || 'workbook.xlsx'
+            currentFilePreview?.name || 'workbook.xlsx',
+            controller.signal
           )
             .then((updated) => {
-              setOfficePreview(updated);
+              if (controller.signal.aborted) return;
+              setOfficePreview((prev) => {
+                if (!prev || prev.kind !== 'excel') return updated;
+                return {
+                  ...updated,
+                  loadedSheets: {
+                    ...prev.loadedSheets,
+                    ...updated.loadedSheets,
+                  },
+                };
+              });
+            })
+            .catch((err: unknown) => {
+              if (err instanceof DOMException && err.name === 'AbortError') return;
+              console.error('Lỗi khi chuyển trang tính Excel:', err);
             })
             .finally(() => {
-              setIsSwitchingExcelSheet(false);
+              if (excelSheetAbortRef.current === controller) {
+                excelSheetAbortRef.current = null;
+                setIsSwitchingExcelSheet(false);
+              }
             });
         }}
         onEditImage={(image) => {
