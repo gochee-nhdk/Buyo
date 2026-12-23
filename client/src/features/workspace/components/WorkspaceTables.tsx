@@ -408,7 +408,7 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
             >
               <div className="relative h-[2.5px] w-full rounded-full bg-[#0071e3] dark:bg-[#0A84FF] shadow-[0_0_10px_rgba(0,113,227,0.45)]">
                 <span className="absolute -left-1 -top-[3.75px] w-[10px] h-[10px] rounded-full bg-white dark:bg-[#141418] border-[2.5px] border-[#0071e3] dark:border-[#0A84FF] shadow-[0_1px_4px_rgba(0,113,227,0.4)]" />
-                <span className="absolute right-2 -top-[10px] px-2 py-[1.5px] rounded-full bg-[#0071e3] dark:bg-[#0A84FF] text-white text-[10px] font-semibold tracking-[0.01em] shadow-[0_2px_8px_rgba(0,113,227,0.35)]">
+                <span className="absolute left-5 -top-[10px] px-2.5 py-[1.5px] rounded-full bg-[#0071e3] dark:bg-[#0A84FF] text-white text-[10px] font-semibold tracking-[0.01em] shadow-[0_2px_8px_rgba(0,113,227,0.38)]">
                   Chèn tại đây
                 </span>
               </div>
@@ -561,7 +561,7 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
                   aria-multiselectable="true"
                   className="w-full text-left text-[13px] text-[#1d1d1f] dark:text-[#f5f5f7]"
                 >
-                  <thead className="bg-[#f8f8fa] dark:bg-[#19191f] border-b border-black/[0.06] dark:border-white/[0.08] text-[12px] font-bold tracking-[0.01em] text-[#1d1d1f] dark:text-[#f5f5f7] select-none sticky top-0 z-10">
+                  <thead className="bg-[#f8f8fa] dark:bg-[#19191f] border-b border-black/[0.06] dark:border-white/[0.08] text-[12px] font-bold tracking-[0.01em] text-[#1d1d1f] dark:text-[#f5f5f7] select-none sticky top-0 z-20">
                     <tr>
                       <th className="w-11 min-w-[44px] pl-4 pr-2 py-3 text-center">
                         <input
@@ -592,7 +592,7 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
                     onTouchStart={handleTbodyTouchStart}
                     className="divide-y divide-black/[0.045] dark:divide-white/[0.055]"
                   >
-                    {loading ? (
+                    {loading && filteredLinks.length === 0 ? (
                       <TableSkeleton colSpan={6} rows={6} />
                     ) : (
                       filteredLinks.map((item) => (
@@ -793,7 +793,7 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
                   aria-multiselectable="true"
                   className="w-full text-left text-[13px] text-[#1d1d1f] dark:text-white"
                 >
-                  <thead className="bg-[#f8f8fa] dark:bg-[#19191f] border-b border-black/[0.06] dark:border-white/[0.08] text-[12px] font-bold tracking-[0.01em] text-[#1d1d1f] dark:text-[#f5f5f7] select-none sticky top-0 z-10">
+                  <thead className="bg-[#f8f8fa] dark:bg-[#19191f] border-b border-black/[0.06] dark:border-white/[0.08] text-[12px] font-bold tracking-[0.01em] text-[#1d1d1f] dark:text-[#f5f5f7] select-none sticky top-0 z-20">
                     <tr>
                       <th className="w-11 min-w-[44px] pl-4 pr-2 py-3 text-center">
                         <input
@@ -825,7 +825,7 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
                     onTouchStart={handleTbodyTouchStart}
                     className="divide-y divide-black/[0.045] dark:divide-white/[0.055]"
                   >
-                    {loading ? (
+                    {loading && filteredAccounts.length === 0 ? (
                       <TableSkeleton colSpan={7} rows={6} />
                     ) : (
                       filteredAccounts.map((item) => (
@@ -1021,7 +1021,7 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
                   aria-multiselectable="true"
                   className="w-full text-left text-[13px] text-[#1d1d1f] dark:text-white"
                 >
-                  <thead className="bg-[#f8f8fa] dark:bg-[#19191f] border-b border-black/[0.06] dark:border-white/[0.08] text-[12px] font-bold tracking-[0.01em] text-[#1d1d1f] dark:text-[#f5f5f7] select-none sticky top-0 z-10">
+                  <thead className="bg-[#f8f8fa] dark:bg-[#19191f] border-b border-black/[0.06] dark:border-white/[0.08] text-[12px] font-bold tracking-[0.01em] text-[#1d1d1f] dark:text-[#f5f5f7] select-none sticky top-0 z-20">
                     <tr>
                       <th className="w-11 min-w-[44px] pl-4 pr-2 py-3 text-center">
                         <input
@@ -1052,7 +1052,7 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
                     onTouchStart={handleTbodyTouchStart}
                     className="divide-y divide-black/[0.045] dark:divide-white/[0.055]"
                   >
-                    {loading ? (
+                    {loading && filteredStores.length === 0 ? (
                       <TableSkeleton colSpan={6} rows={6} />
                     ) : (
                       filteredStores.map((item) => (

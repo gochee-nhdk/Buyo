@@ -596,6 +596,22 @@ function WorkspaceToaster() {
       .forEach((t) => toast.dismiss(t.id));
   }, [toasts]);
 
+  const [hasOpenModalDialog, setHasOpenModalDialog] = useState(false);
+
+  // Shift toasts to bottom-center whenever a modal/drawer is open so they never cover drawer headers
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const checkOpenDialog = () => {
+      const open = Boolean(document.body.querySelector(':scope > [role="dialog"][aria-modal="true"]'));
+      setHasOpenModalDialog((prev) => (prev === open ? prev : open));
+    };
+    checkOpenDialog();
+    if (typeof MutationObserver === 'undefined') return;
+    const dialogObserver = new MutationObserver(checkOpenDialog);
+    dialogObserver.observe(document.body, { childList: true });
+    return () => dialogObserver.disconnect();
+  }, []);
+
   useEffect(() => {
     if (typeof window === 'undefined' || typeof document === 'undefined') return;
     let observedMain: Element | null = null;
@@ -671,11 +687,13 @@ function WorkspaceToaster() {
 
   return (
     <Toaster
-      position="top-center"
+      position={hasOpenModalDialog ? 'bottom-center' : 'top-center'}
       gutter={8}
       containerClassName="apple-toaster-container"
       containerStyle={{
-        top: 'calc(env(safe-area-inset-top, 0px) + 14px)',
+        ...(hasOpenModalDialog
+          ? { bottom: 'calc(env(safe-area-inset-bottom, 0px) + 18px)' }
+          : { top: 'calc(env(safe-area-inset-top, 0px) + 14px)' }),
         left: `${bounds.left}px`,
         right: `${bounds.right}px`,
         zIndex: zIndexTokens.toast,

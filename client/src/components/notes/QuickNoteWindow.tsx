@@ -3998,10 +3998,12 @@ export const QuickNoteWindow: React.FC = () => {
           const rawLeft = elRect.left - canvasRect.left + elRect.width / 2;
           const clampedLeft = Math.max(115, Math.min(canvasRect.width - 115, rawLeft));
           const spaceAbove = elRect.top - canvasRect.top;
-          const openUp = spaceAbove >= 46;
+          const spaceBelow = canvasRect.bottom - elRect.bottom;
+          // Prefer opening cleanly below the entity so it never covers password/text lines or file cards above
+          const openUp = spaceBelow < 48 && spaceAbove >= 48;
           const top = openUp
-            ? Math.max(4, elRect.top - canvasRect.top - 42)
-            : Math.min(canvasRect.height - 42, elRect.bottom - canvasRect.top + 6);
+            ? Math.max(4, elRect.top - canvasRect.top - 46)
+            : Math.min(canvasRect.height - 42, elRect.bottom - canvasRect.top + 8);
           setActiveEntityPopover({
             type: entityType,
             value: entityValue,
@@ -6001,9 +6003,9 @@ export const QuickNoteWindow: React.FC = () => {
                   <div className="rounded-[20px] border border-black/[0.07] dark:border-white/[0.09] bg-white dark:bg-[#1c1c1e] shadow-[0_2px_10px_rgba(0,0,0,0.03),0_1px_2px_rgba(0,0,0,0.02)] dark:shadow-[0_2px_12px_rgba(0,0,0,0.28)] overflow-hidden flex flex-col">
                     {/* Apple HIG Progress Header */}
                     {checklistTotal > 0 && (
-                      <div className="px-4 pt-3 pb-3 bg-[#f5f5f7]/65 dark:bg-white/[0.03] border-b border-black/[0.06] dark:border-white/[0.08] flex flex-col gap-2">
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-2 text-[12px] tracking-[-0.01em]">
+                      <div className="px-3 sm:px-4 pt-3 pb-3 bg-[#f5f5f7]/65 dark:bg-white/[0.03] border-b border-black/[0.06] dark:border-white/[0.08] flex flex-col gap-2">
+                        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
+                          <div className="flex items-center gap-1.5 sm:gap-2 text-[12px] tracking-[-0.01em] min-w-0">
                             <span className="font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">Tiến độ</span>
                             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold tabular-nums bg-[#34c759]/12 dark:bg-[#30d158]/18 text-[#1e8e3e] dark:text-[#30d158]">
                               {checklistCompleted}/{checklistTotal}
@@ -6048,7 +6050,7 @@ export const QuickNoteWindow: React.FC = () => {
                         return (
                           <div
                             key={`row-${row.lineIndex}`}
-                            className={`group flex items-center gap-3 px-4 min-h-[44px] py-1.5 transition-colors duration-150 relative ${
+                            className={`group flex items-center gap-2.5 sm:gap-3 px-3 sm:px-4 min-h-[44px] min-w-0 py-1.5 transition-colors duration-150 relative ${
                               mathAnimatedRowIndex === row.lineIndex
                                 ? 'animate-math-flash bg-[#0071e3]/10'
                                 : row.completed
@@ -6879,7 +6881,7 @@ export const QuickNoteWindow: React.FC = () => {
               {/* Smart Entities Strip (Auto-detected Phone / Email / Link) */}
               {!isCompactWindow && detectedNoteEntities.length > 0 && (
                 <div
-                  className="pt-2 pb-1 flex items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden shrink-0 select-none"
+                  className="pt-2 pb-1 pr-4 flex items-center gap-1.5 overflow-x-auto scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [mask-image:linear-gradient(to_right,black_calc(100%-18px),transparent)] shrink-0 select-none"
                   aria-label="Liên kết, email và số điện thoại được nhận diện"
                 >
                   {detectedNoteEntities.map((chip) => {

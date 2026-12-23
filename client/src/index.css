@@ -573,6 +573,13 @@
     will-change: clip-path;
   }
 
+  /* Freeze element-level CSS transitions during ViewTransition snapshot capture so sticky table cells never lag or flash */
+  html[data-theme-transition] *,
+  html[data-theme-transition] *::before,
+  html[data-theme-transition] *::after {
+    transition-duration: 0s !important;
+  }
+
   /* Sáng -> Tối: New dark snapshot expands outward from theme button above the stationary light snapshot */
   html[data-theme-transition="to-dark"]::view-transition-old(root) {
     z-index: 1;

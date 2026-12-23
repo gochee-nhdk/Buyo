@@ -45,7 +45,7 @@ export const WritingToolDraftPanel: React.FC<WritingToolDraftPanelProps> = React
       <div
         role="region"
         aria-label="Bản nháp Writing Tools"
-        className="absolute z-50 px-4 py-3.5 rounded-[22px] bg-white dark:bg-[#1c1c1e] border border-black/[0.08] dark:border-white/[0.12] shadow-fm-modal select-none flex flex-col gap-3 transition-[transform,opacity] duration-280 ease-spring apple-draft-card-enter"
+        className="absolute z-50 px-4 py-3.5 rounded-[22px] bg-white dark:bg-[#1c1c1e] border border-black/[0.1] dark:border-white/[0.15] ring-1 ring-black/[0.04] dark:ring-white/[0.06] shadow-[0_22px_54px_-12px_rgba(0,0,0,0.28)] dark:shadow-[0_26px_64px_-12px_rgba(0,0,0,0.78)] select-none flex flex-col gap-3 transition-[transform,opacity] duration-280 ease-spring apple-draft-card-enter"
         style={
           isDraftExpanded && aiDraft
             ? {
@@ -58,12 +58,12 @@ export const WritingToolDraftPanel: React.FC<WritingToolDraftPanelProps> = React
                 height: 'auto',
               }
             : {
-                bottom: '10px',
+                bottom: '14px',
                 left: '12px',
                 right: '12px',
                 maxWidth: '580px',
                 margin: '0 auto',
-                maxHeight: 'min(340px, calc(100% - 20px))',
+                maxHeight: 'min(320px, calc(100% - 28px))',
                 height: 'auto',
               }
         }
@@ -112,7 +112,7 @@ export const WritingToolDraftPanel: React.FC<WritingToolDraftPanelProps> = React
           </div>
         ) : (
           <div
-            className="apple-wt-prose text-[14.5px] leading-[1.6] text-[#1d1d1f] dark:text-[#f5f5f7] select-text overflow-y-auto scrollbar-thin [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-black/15 dark:[&::-webkit-scrollbar-thumb]:bg-white/20 [&::-webkit-scrollbar-thumb]:rounded-full px-0.5 pr-2 flex-1 min-h-0"
+            className="apple-wt-prose text-[14.5px] leading-[1.6] text-[#1d1d1f] dark:text-[#f5f5f7] select-text overflow-y-auto overscroll-contain scrollbar-thin [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-black/15 dark:[&::-webkit-scrollbar-thumb]:bg-white/20 [&::-webkit-scrollbar-thumb]:rounded-full px-0.5 pr-2 flex-1 min-h-0"
             dangerouslySetInnerHTML={{ __html: formattedDraftHtml }}
           />
         )}

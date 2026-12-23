@@ -2652,7 +2652,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
             const spaceAbove = stageMarginTop + inlineTop;
             const spaceToRight = stageMarginRight + (displaySize.w - inlineLeft);
 
-            const flipToolbarBelow = spaceAbove < 104;
+            const flipToolbarBelow = inlineTop < 48 || spaceAbove < 104;
             const alignToolbarRight = spaceToRight < 316;
 
             const computedFontSizePx = Math.max(8, selectedFontSize * canvasScale);
@@ -3842,7 +3842,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                             }
                           }}
                           className={cn(
-                            "absolute bottom-full mb-2.5 right-0 w-[304px] rounded-[20px] bg-[#1c1c1e]/98 border border-white/14 shadow-[0_26px_64px_rgba(0,0,0,0.74),inset_0_0.5px_0_rgba(255,255,255,0.16)] p-3 z-50 text-white font-sans select-none",
+                            "absolute bottom-full mb-2.5 right-0 w-[304px] max-h-[min(72vh,460px)] overflow-y-auto overscroll-contain scrollbar-thin rounded-[20px] bg-[#1c1c1e]/98 border border-white/14 shadow-[0_26px_64px_rgba(0,0,0,0.74),inset_0_0.5px_0_rgba(255,255,255,0.16)] p-3 z-50 text-white font-sans select-none",
                             textEffectsPresence.isExiting ? "apple-popover-close-br" : "apple-popover-br"
                           )}
                         >

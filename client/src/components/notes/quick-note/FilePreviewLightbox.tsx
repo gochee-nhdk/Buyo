@@ -264,8 +264,39 @@ export const FilePreviewLightbox: React.FC<FilePreviewLightboxProps> = React.mem
                   {previewTextContent}
                 </pre>
               ) : (
-                <div className="text-center p-8 text-[#86868b] text-[13px]">
-                  Không hỗ trợ xem trước định dạng này. Vui lòng tải xuống để mở tệp.
+                <div className="flex-1 w-full flex items-center justify-center p-6">
+                  <div className="w-full max-w-[380px] rounded-[22px] bg-white dark:bg-[#1c1c1e] border border-black/[0.08] dark:border-white/[0.1] shadow-[0_14px_36px_rgba(0,0,0,0.08)] dark:shadow-[0_18px_44px_rgba(0,0,0,0.45)] p-7 flex flex-col items-center text-center gap-3.5">
+                    <div
+                      className="w-16 h-16 flex items-center justify-center rounded-[18px] bg-[#f5f5f7] dark:bg-white/[0.06] border border-black/[0.05] dark:border-white/[0.08]"
+                      dangerouslySetInnerHTML={{ __html: getAppleDocSvg(extLower || 'file') }}
+                    />
+                    <div className="space-y-1 min-w-0 w-full">
+                      <p className="text-[15px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] tracking-[-0.015em] break-words">
+                        {currentFilePreview.name}
+                      </p>
+                      <div className="inline-flex items-center gap-1.5 text-[12px] font-medium text-[#6e6e73] dark:text-[#a1a1a6]">
+                        {extLower && (
+                          <span className="px-2 py-0.5 rounded-full bg-black/[0.05] dark:bg-white/[0.09] uppercase tracking-wide text-[10.5px] font-semibold">
+                            .{extLower}
+                          </span>
+                        )}
+                        {currentFilePreview.size && (
+                          <span className="tabular-nums">{currentFilePreview.size}</span>
+                        )}
+                      </div>
+                    </div>
+                    <p className="text-[13px] leading-relaxed text-[#6e6e73] dark:text-[#a1a1a6]">
+                      Định dạng tệp này không hỗ trợ xem trước trực tiếp trong trình duyệt. Hãy tải xuống để mở bằng ứng dụng tương ứng.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => triggerDownload(currentFilePreview)}
+                      className="mt-1 inline-flex items-center justify-center gap-2 h-9 px-4 rounded-full bg-[#0071e3] hover:bg-[#0077ed] dark:bg-[#0a84ff] dark:hover:bg-[#1c8eff] text-white text-[13px] font-semibold shadow-xs active:scale-[0.97] transition-[background-color,transform] duration-150 ease-spring cursor-pointer"
+                    >
+                      <SFArrowDownToLine size={14} />
+                      <span>Tải xuống tệp gốc</span>
+                    </button>
+                  </div>
                 </div>
               )}
             </div>

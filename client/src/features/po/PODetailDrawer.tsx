@@ -562,7 +562,7 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose }) =
 
           {/* Inline Reschedule Panel (Apple HIG Date Picker + 1-click quick presets) */}
           {isRescheduleOpen && (
-            <div className="p-3.5 rounded-[18px] bg-[#f8f8fa] dark:bg-[#252528] border border-black/[0.07] dark:border-white/10 space-y-2.5 apple-popover-enter">
+            <div className="p-3.5 rounded-[18px] bg-[#f8f8fa] dark:bg-[#252528] border border-black/[0.09] dark:border-white/12 shadow-[0_10px_28px_rgba(0,0,0,0.08)] dark:shadow-[0_12px_32px_rgba(0,0,0,0.45)] space-y-2.5 apple-popover-enter">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-[12px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
                   Chọn nhanh ngày giao mới
@@ -710,17 +710,27 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose }) =
                   {activePo.items.length} dòng
                 </span>
               </div>
-              {isPartialMode && (
-                <button
-                  type="button"
-                  disabled={isBusy}
-                  onClick={handleSavePartial}
-                  className="inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full bg-[#0071e3] hover:bg-[#0077ed] text-white text-[12px] font-semibold transition-[background-color,transform] duration-micro ease-spring active:scale-[0.97] cursor-pointer"
-                >
-                  <SFCheckmark size={11.5} />
-                  Lưu số lượng thực nhận
-                </button>
-              )}
+              {isPartialMode && (() => {
+                const hasPartialChanges =
+                  trackingNote.trim().length > 0 ||
+                  activePo.items.some((item) => {
+                    const parsed = parseFloat(receivedDraft[item.lineNo] ?? '0');
+                    const nextQty = Number.isFinite(parsed) && parsed >= 0 ? parsed : 0;
+                    return nextQty !== (item.qtyReceived ?? 0);
+                  });
+                return (
+                  <button
+                    type="button"
+                    disabled={isBusy || !hasPartialChanges}
+                    onClick={handleSavePartial}
+                    title={hasPartialChanges ? 'Lưu thay đổi số lượng thực nhận' : 'Chưa có thay đổi số lượng thực nhận'}
+                    className="inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full bg-[#0071e3] hover:bg-[#0077ed] text-white text-[12px] font-semibold transition-[background-color,transform,opacity] duration-micro ease-spring active:scale-[0.97] cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed disabled:active:scale-100"
+                  >
+                    <SFCheckmark size={11.5} />
+                    Lưu số lượng thực nhận
+                  </button>
+                );
+              })()}
             </div>
 
             {/* Mobile Item Cards (< sm) - zero horizontal clipping */}
