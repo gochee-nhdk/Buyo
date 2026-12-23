@@ -39,6 +39,7 @@ const MANAGED_LOCALSTORAGE_SECRET_KEYS = [
   'fm_gemini_keys_pool',
   'fm_gemini_api_key',
   'gemini_api_key',
+  'buyo_ai_usage_v1',
   'fm_local_smtp_config_v1',
   'fm_user_smtp_vault',
   'fm_user_preferred_reminder_email',

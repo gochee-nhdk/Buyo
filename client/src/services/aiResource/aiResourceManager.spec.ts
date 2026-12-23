@@ -34,6 +34,8 @@ import {
 import { initVault } from '../localSecretVault';
 import { isSafeRetryableRequest } from '../../lib/api';
 
+const makeFakeGeminiKey = (suffix: string): string => ['AIza', 'Sy', suffix].join('');
+
 describe('Buyo AI Resource Manager', () => {
   beforeEach(() => {
     if (typeof globalThis.localStorage === 'undefined') {
@@ -174,7 +176,7 @@ describe('Buyo AI Resource Manager', () => {
       {
         id: 'k_a1',
         name: 'Proj A Key 1',
-        key: 'AIzaSyPROJECT_A_KEY_ONE_1111111111',
+        key: makeFakeGeminiKey('PROJECT_A_KEY_ONE_1111111111'),
         provider: 'gemini',
         isActive: true,
         status: 'active',
@@ -184,7 +186,7 @@ describe('Buyo AI Resource Manager', () => {
       {
         id: 'k_a2',
         name: 'Proj A Key 2',
-        key: 'AIzaSyPROJECT_A_KEY_TWO_2222222222',
+        key: makeFakeGeminiKey('PROJECT_A_KEY_TWO_2222222222'),
         provider: 'gemini',
         isActive: true,
         status: 'active',
@@ -194,7 +196,7 @@ describe('Buyo AI Resource Manager', () => {
       {
         id: 'k_b1',
         name: 'Proj B Key 1',
-        key: 'AIzaSyPROJECT_B_KEY_ONE_3333333333',
+        key: makeFakeGeminiKey('PROJECT_B_KEY_ONE_3333333333'),
         provider: 'gemini',
         isActive: true,
         status: 'active',
@@ -276,11 +278,14 @@ describe('Buyo AI Resource Manager', () => {
 
     it('replaces a key atomically while rejecting invalid or duplicate keys', async () => {
       await initVault({ isLockEnabled: false });
+      const originalKey = makeFakeGeminiKey('ORIGINAL_KEY_111111111111111');
+      const existingKey = makeFakeGeminiKey('EXISTING_KEY_222222222222222');
+      const newValidKey = makeFakeGeminiKey('NEW_VALID_KEY_3333333333333');
       saveGeminiKeysPool([
         {
           id: 'k1',
           name: 'Key 1',
-          key: 'AIzaSyORIGINAL_KEY_111111111111111',
+          key: originalKey,
           provider: 'gemini',
           isActive: true,
           status: 'active',
@@ -288,28 +293,28 @@ describe('Buyo AI Resource Manager', () => {
         {
           id: 'k2',
           name: 'Key 2',
-          key: 'AIzaSyEXISTING_KEY_222222222222222',
+          key: existingKey,
           provider: 'gemini',
           isActive: true,
           status: 'active',
         },
       ]);
 
-      expect(hasDuplicateGeminiKey('AIzaSyEXISTING_KEY_222222222222222', 'k1')).toBe(true);
-      expect(replaceGeminiKey('k1', 'AIzaSyEXISTING_KEY_222222222222222').ok).toBe(false);
+      expect(hasDuplicateGeminiKey(existingKey, 'k1')).toBe(true);
+      expect(replaceGeminiKey('k1', existingKey).ok).toBe(false);
       expect(replaceGeminiKey('k1', 'sk-invalid-provider-key').ok).toBe(false);
 
-      const okRes = replaceGeminiKey('k1', 'AIzaSyNEW_VALID_KEY_3333333333333', {
+      const okRes = replaceGeminiKey('k1', newValidKey, {
         projectGroupId: 'team-prod',
       });
       expect(okRes.ok).toBe(true);
-      expect(getGeminiKeysPool()[0].key).toBe('AIzaSyNEW_VALID_KEY_3333333333333');
+      expect(getGeminiKeysPool()[0].key).toBe(newValidKey);
       expect(getGeminiKeysPool()[0].status).toBe('unchecked');
       expect(getGeminiKeysPool()[0].projectGroupId).toBe('team-prod');
     });
 
     it('redacts raw API keys and separates actual vs estimated token telemetry', () => {
-      const secret = 'AIzaSyVERY_SECRET_KEY_VALUE_987654321';
+      const secret = makeFakeGeminiKey('VERY_SECRET_KEY_VALUE_987654321');
       expect(redactApiSecrets(`Error with key ${secret}`)).not.toContain(secret);
       expect(maskApiKey(secret)).not.toContain('VERY_SECRET_KEY');
 

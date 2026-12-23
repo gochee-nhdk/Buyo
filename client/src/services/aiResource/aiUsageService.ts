@@ -5,6 +5,12 @@
  * NEVER stores raw API keys, prompts, or sensitive business documents.
  */
 
+import {
+  getCachedLocalSecret,
+  setCachedLocalSecret,
+  removeCachedLocalSecret,
+} from '../localSecretVault';
+
 export interface AiUsageRecord {
   credentialId: string;
   projectGroupId: string;
@@ -45,11 +51,10 @@ function keyOf(credentialId: string, model: string): string {
 
 function hydrate(): void {
   if (hydrated) return;
-  hydrated = true;
-  if (typeof localStorage === 'undefined') return;
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = getCachedLocalSecret(STORAGE_KEY);
     if (!raw) return;
+    hydrated = true;
     const list = JSON.parse(raw);
     if (!Array.isArray(list)) return;
     for (const r of list) {
@@ -61,9 +66,8 @@ function hydrate(): void {
 }
 
 function persist(): void {
-  if (typeof localStorage === 'undefined') return;
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(Array.from(usageMap.values())));
+    void setCachedLocalSecret(STORAGE_KEY, JSON.stringify(Array.from(usageMap.values())));
   } catch {}
 }
 
@@ -167,9 +171,7 @@ export function getAiUsageSummary(): AiUsageSummary {
 export function clearAiUsageStats(): void {
   usageMap.clear();
   hydrated = true;
-  if (typeof localStorage !== 'undefined') {
-    try {
-      localStorage.removeItem(STORAGE_KEY);
-    } catch {}
-  }
+  try {
+    removeCachedLocalSecret(STORAGE_KEY);
+  } catch {}
 }
