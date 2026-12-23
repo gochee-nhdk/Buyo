@@ -41,6 +41,7 @@ import { useUiStore, resolveTheme } from '@/stores/ui-store';
 import { toggleThemeWithIris } from '@/lib/themeTransition';
 import { useNoteStore } from '@/stores/note-store';
 import { usePOStore } from '@/stores/po-store';
+import { SETTINGS_RESTORED_EVENT } from '@/services/backupService';
 import { Button } from '@/components/ui/button';
 import { CloseButton } from '@/components/ui/close-button';
 import { motionTokens } from '@/lib/motion';
@@ -305,6 +306,24 @@ export const AppShell: React.FC = () => {
       }
       return next;
     });
+  }, []);
+
+  useEffect(() => {
+    const handleSettingsRestored = (event: Event) => {
+      const detail = (event as CustomEvent<{ sidebarCollapsed?: boolean }>).detail;
+      if (typeof detail?.sidebarCollapsed === 'boolean') {
+        setIsSidebarCollapsed(detail.sidebarCollapsed);
+        return;
+      }
+      try {
+        const saved = localStorage.getItem('fm_sidebar_collapsed');
+        if (saved !== null) setIsSidebarCollapsed(saved === 'true');
+      } catch {
+        // Ignore storage read errors
+      }
+    };
+    window.addEventListener(SETTINGS_RESTORED_EVENT, handleSettingsRestored);
+    return () => window.removeEventListener(SETTINGS_RESTORED_EVENT, handleSettingsRestored);
   }, []);
 
   const theme = useUiStore((state) => state.theme);

@@ -265,10 +265,10 @@ export function extractSheetFromWorkbook(
 
   const { frozenRows, frozenCols } = extractFreezePanes(sheet);
   let hasFormulas = false;
-  const rows: ExcelCellData[][] = new Array(renderedRows);
+  const rows: ExcelCellData[][] = Array.from({ length: renderedRows });
 
   for (let r = 0; r < renderedRows; r++) {
-    const rowArr: ExcelCellData[] = new Array(renderedCols);
+    const rowArr: ExcelCellData[] = Array.from({ length: renderedCols });
     const absRow = dims.startRow + r;
     for (let c = 0; c < renderedCols; c++) {
       const key = `${r}:${c}`;

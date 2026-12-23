@@ -2244,11 +2244,13 @@ tbody td {
   color: #ffffff;
   font-weight: 700;
 }
-/* Dark mode: table borders */
-.dark table,
-.dark td,
-.dark th {
-  border-color: rgba(255, 255, 255, 0.08);
+/* Dark mode: default table borders inside @layer base so Tailwind border & focus colors win */
+@layer base {
+  .dark table,
+  .dark td,
+  .dark th {
+    border-color: rgba(255, 255, 255, 0.08);
+  }
 }
 
 /* Dark mode: table row hover is controlled per-row (AccountTableRow, LinkTableRow, StoreTableRow)
@@ -2320,15 +2322,13 @@ tbody td {
   opacity: 1;
 }
 
-/* Dark mode: stat/metric number text */
-.dark [class*="text-2xl"],
-.dark [class*="text-3xl"],
-.dark [class*="text-4xl"] {
-  color: #f5f5f7;
-}
-
-/* Dark mode: default hairline dividers inside @layer base so Tailwind border & focus colors win */
+/* Dark mode: default metric text & hairline dividers inside @layer base so Tailwind utilities win */
 @layer base {
+  .dark [class*="text-2xl"],
+  .dark [class*="text-3xl"],
+  .dark [class*="text-4xl"] {
+    color: #f5f5f7;
+  }
   .dark hr,
   .dark .border-b,
   .dark .border-t {
