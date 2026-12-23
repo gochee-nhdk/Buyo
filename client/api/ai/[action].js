@@ -8,11 +8,14 @@ import {
   buildOcrRefinePrompt,
 } from '../_lib/writingPrompts.js';
 
-const EPHEMERAL_CACHE_HMAC_KEY = crypto.randomBytes(32);
+const EPHEMERAL_CACHE_SALT = crypto.randomBytes(32);
+const CACHE_KEY_INFO = Buffer.from('buyo-ai-cache-v1', 'utf8');
 
 function deriveCacheKey(value) {
   const normalized = String(value || '').trim();
-  return crypto.createHmac('sha256', EPHEMERAL_CACHE_HMAC_KEY).update(normalized).digest('hex');
+  return Buffer.from(
+    crypto.hkdfSync('sha256', Buffer.from(normalized, 'utf8'), EPHEMERAL_CACHE_SALT, CACHE_KEY_INFO, 32)
+  ).toString('hex');
 }
 
 function isSafeApiKey(value) {

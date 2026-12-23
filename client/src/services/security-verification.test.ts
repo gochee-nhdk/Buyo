@@ -72,6 +72,11 @@ async function runSecurityVerification() {
   assert(!cleanHtml.includes('javascript:'), 'javascript: in data-file-url must be stripped');
   assert(cleanHtml.includes('data:application/pdf;base64,JVBERi0='), 'Safe PDF data-file-url must be preserved');
 
+  // CodeQL js/incomplete-html-attribute-sanitization regression check
+  const attrBreakoutHtml = sanitizeNoteHTML('<span style=\'color: red" onmouseover="alert(1)\' title=foo"onclick=alert(1)>safe</span>');
+  assert(!attrBreakoutHtml.includes('onmouseover'), 'Style attribute quote breakout must be neutralized');
+  assert(!attrBreakoutHtml.includes('onclick="alert(1)"'), 'Unquoted attribute quote breakout must be escaped');
+
   // SEC-04: sanitizeMediaUrl & inert extractPlainText
   assert(sanitizeMediaUrl('data:text/html;base64,PHNjcmlwdD4=') === '#', 'sanitizeMediaUrl must block data:text/html');
   assert(sanitizeMediaUrl('data:image/svg+xml;base64,PHN2Zz4=') === '#', 'sanitizeMediaUrl must block data:image/svg+xml');

@@ -687,13 +687,13 @@ async function runTests() {
     }
     const serverAiSrc = fs.readFileSync(path.join(repoRoot, 'server', 'src', 'routes', 'ai.js'), 'utf8');
     const vercelAiSrc = fs.readFileSync(path.join(repoRoot, 'client', 'api', 'ai', '[action].js'), 'utf8');
-    for (const guard of ['isSafeApiKey', 'redactSecrets', 'parseSafeImageDataUrl', 'deriveCacheKey']) {
+    for (const guard of ['isSafeApiKey', 'redactSecrets', 'parseSafeImageDataUrl', 'deriveCacheKey', 'hkdfSync']) {
       assert.ok(serverAiSrc.includes(guard), `server ai.js missing guard: ${guard}`);
       assert.ok(vercelAiSrc.includes(guard), `client/api ai/[action].js missing guard: ${guard}`);
     }
-    for (const removedPattern of ['scryptSync', 'TOKEN_HASH_CACHE']) {
-      assert.strictEqual(serverAiSrc.includes(removedPattern), false, `server ai.js must not retain ${removedPattern} (SEC-02)`);
-      assert.strictEqual(vercelAiSrc.includes(removedPattern), false, `client/api ai/[action].js must not retain ${removedPattern} (SEC-02)`);
+    for (const removedPattern of ['createHmac', 'createHash', 'scryptSync', 'TOKEN_HASH_CACHE']) {
+      assert.strictEqual(serverAiSrc.includes(removedPattern), false, `server ai.js must not retain ${removedPattern} (CodeQL js/insufficient-password-hash & SEC-02)`);
+      assert.strictEqual(vercelAiSrc.includes(removedPattern), false, `client/api ai/[action].js must not retain ${removedPattern} (CodeQL js/insufficient-password-hash & SEC-02)`);
     }
 
     // 16. OWASP A09 Structured Redacted Security Audit Logging

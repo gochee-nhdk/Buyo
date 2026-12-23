@@ -181,6 +181,28 @@ const checkStaticRegressionGuards = () => {
     }
   }
 
+  // 4. Guard against CodeQL js/insufficient-password-hash & js/incomplete-html-attribute-sanitization regressions
+  for (const relAi of ['server/src/routes/ai.js', 'client/api/ai/[action].js']) {
+    const aiFile = path.join(ROOT, relAi);
+    if (fs.existsSync(aiFile)) {
+      const aiSrc = fs.readFileSync(aiFile, 'utf8');
+      if (!aiSrc.includes('hkdfSync')) {
+        violations.push(`${relAi} must derive API key cache keys with hkdfSync (RFC 5869 HKDF-SHA256, non-blocking & CodeQL-safe)`);
+      }
+      if (/\bcreateHmac\s*\(|\bcreateHash\s*\(/.test(aiSrc) || aiSrc.includes('TOKEN_HASH_CACHE')) {
+        violations.push(`${relAi} must NOT use createHmac/createHash on API keys or retain TOKEN_HASH_CACHE`);
+      }
+    }
+  }
+
+  const sanitizeHtmlFile = path.join(ROOT, 'client', 'src', 'lib', 'sanitizeHtml.ts');
+  if (fs.existsSync(sanitizeHtmlFile)) {
+    const sanitizeSrc = fs.readFileSync(sanitizeHtmlFile, 'utf8');
+    if (!sanitizeSrc.includes('escapeHtmlAttrValue(cleanedStyle)') || sanitizeSrc.includes('`style="${cleanedStyle}"`')) {
+      violations.push('client/src/lib/sanitizeHtml.ts must escape style attributes via escapeHtmlAttrValue(cleanedStyle) (CodeQL js/incomplete-html-attribute-sanitization)');
+    }
+  }
+
   if (violations.length > 0) {
     console.error('✗ Static anti-regression guard failed:');
     violations.forEach((v) => console.error(`  - ${v}`));

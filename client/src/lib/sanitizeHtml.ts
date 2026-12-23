@@ -271,13 +271,30 @@ export function sanitizeInlineStyle(styleVal: string): string {
     if (rawProp === 'display' && BLOCKED_DISPLAY_VALUES.has(valLower)) {
       continue;
     }
-    // Reject angle brackets or quotes that could break attribute serialization
-    if (/[<>"]/.test(rawVal)) continue;
+    // Reject angle brackets, quotes, or ampersands that could break HTML attribute serialization
+    if (/[<>"'&]/.test(rawVal)) continue;
 
     safeDecls.push(`${rawProp}: ${rawVal}`);
   }
 
   return safeDecls.join('; ');
+}
+
+function escapeHtmlAttrValue(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+function escapeHtmlAttrDelimiters(value: string): string {
+  return value
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
 }
 
 function sanitizeTagAttributes(rawAttrs: string): string {
@@ -342,7 +359,7 @@ function sanitizeTagAttributes(rawAttrs: string): string {
     if (hasValue && lowerName === 'style') {
       const cleanedStyle = sanitizeInlineStyle(attrVal);
       if (cleanedStyle) {
-        out.push(`style="${cleanedStyle}"`);
+        out.push(`style="${escapeHtmlAttrValue(cleanedStyle)}"`);
       } else {
         out.push('style=""');
       }
@@ -350,8 +367,7 @@ function sanitizeTagAttributes(rawAttrs: string): string {
     }
 
     if (hasValue) {
-      const q = quoteChar || '"';
-      out.push(`${attrName}=${q}${attrVal}${q}`);
+      out.push(`${attrName}="${escapeHtmlAttrDelimiters(attrVal)}"`);
     } else {
       out.push(attrName);
     }
