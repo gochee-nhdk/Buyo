@@ -301,10 +301,18 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose }) =
         toast.error('Không tìm thấy tệp gốc đính kèm trên thiết bị này');
         return;
       }
+      const poCode = stripPOPrefix(activePo.poNumber);
+      const vendorLabel = (activePo.vendorName || activePo.vendorCode || '').trim();
+      const poNoteLabel = (activePo.note || activePo.trackingNote || '').trim();
+      const formattedTabTitle =
+        [poCode, vendorLabel, poNoteLabel].filter(Boolean).join(' - ') ||
+        activePo.poNumber;
+
       await openOrDownloadBlobFile(
         stored.blob,
-        stored.name || `${activePo.poNumber}.pdf`,
-        stored.mimeType || stored.blob.type
+        `${formattedTabTitle}.pdf`,
+        stored.mimeType || stored.blob.type,
+        { title: formattedTabTitle }
       );
     } catch {
       toast.error('Không thể mở tệp PO gốc');

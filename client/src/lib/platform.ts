@@ -178,26 +178,73 @@ export async function saveOrDownloadFile(
   return { saved: true, cancelled: false };
 }
 
+function escapeViewerHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 /**
- * Opens a locally stored Blob file (e.g. PO PDF/Excel) in a new browser tab cleanly
- * and automatically revokes its object URL after handoff.
+ * Opens a locally stored Blob file (e.g. PO PDF/Image) in a new browser tab cleanly
+ * with a custom tab title and Buyo favicon (preventing raw PDF `/Title` metadata like
+ * "PO Final" from overriding the browser tab), and revokes object URLs after handoff.
  */
 export async function openOrDownloadBlobFile(
   blob: Blob,
   filename: string,
-  mimeType?: string
+  mimeType?: string,
+  options?: { title?: string }
 ): Promise<SaveFileResult> {
-  ensureFilenameExtension(filename, mimeType || blob.type);
+  const effectiveMime = (mimeType || blob.type || '').toLowerCase();
+  const safeName = ensureFilenameExtension(filename, effectiveMime);
+  const tabTitle = (options?.title || safeName.replace(/\.[^.]+$/, '') || 'Buyo Document').trim();
 
   if (typeof window === 'undefined') {
     return { saved: false, cancelled: false };
   }
 
-  const url = URL.createObjectURL(blob);
-  window.open(url, '_blank', 'noopener,noreferrer');
+  const fileUrl = URL.createObjectURL(blob);
+  const isPdf = effectiveMime === 'application/pdf' || safeName.toLowerCase().endsWith('.pdf');
+  const isImage = effectiveMime.startsWith('image/');
+
+  if (isPdf || isImage) {
+    const safeTitle = escapeViewerHtml(tabTitle);
+    const safeFileUrl = escapeViewerHtml(fileUrl);
+    const faviconHref =
+      typeof window.location?.origin === 'string' && window.location.origin.startsWith('http')
+        ? `${window.location.origin}/logo.png?v=4`
+        : '';
+    const faviconTag = faviconHref
+      ? `<link rel="icon" type="image/png" href="${escapeViewerHtml(faviconHref)}" />`
+      : '';
+    const bodyMarkup = isPdf
+      ? `<iframe src="${safeFileUrl}" title="${safeTitle}" style="position:fixed;inset:0;width:100%;height:100%;border:0;background:#1c1c1e;"></iframe>`
+      : `<div style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#111;padding:16px;box-sizing:border-box;"><img src="${safeFileUrl}" alt="${safeTitle}" style="max-width:100%;max-height:100%;object-fit:contain;border-radius:10px;" /></div>`;
+
+    const html = `<!doctype html><html lang="vi"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" /><title>${safeTitle}</title>${faviconTag}<style>html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#1c1c1e;}</style></head><body>${bodyMarkup}</body></html>`;
+    const wrapperBlob = new Blob([html], { type: 'text/html;charset=utf-8' });
+    const wrapperUrl = URL.createObjectURL(wrapperBlob);
+    window.open(wrapperUrl, '_blank', 'noopener,noreferrer');
+    window.setTimeout(() => {
+      try {
+        URL.revokeObjectURL(wrapperUrl);
+      } catch {}
+    }, 15_000);
+    window.setTimeout(() => {
+      try {
+        URL.revokeObjectURL(fileUrl);
+      } catch {}
+    }, 300_000);
+    return { saved: true, cancelled: false };
+  }
+
+  window.open(fileUrl, '_blank', 'noopener,noreferrer');
   window.setTimeout(() => {
     try {
-      URL.revokeObjectURL(url);
+      URL.revokeObjectURL(fileUrl);
     } catch {}
   }, 60_000);
   return { saved: true, cancelled: false };
