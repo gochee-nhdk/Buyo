@@ -2,23 +2,22 @@
 
 - **Dự án**: Buyo (Gọn việc trọn nhịp)
 - **Repository**: `https://github.com/gochee-nhdk/Buyo` (Workspace cục bộ: `D:\Buyo`)
-- **Nhánh & Commit nền**: `main` @ `50ca3ecbeb41efba863c578e5837483545332727`
+- **Nhánh & Commit nền (Pass 2)**: `main` @ `6abd49ac` (tiếp nối nền Pass 1 `755eba82` và tinh chỉnh KPI không viền `aafa6799` / `6abd49ac`)
 - **Ngày kiểm toán**: 23/12/2026
-- **Triết lý kỹ thuật áp dụng**: Performance-First UI, Minimum Visual Overhead, Maximum Operational Stability (Solid Surfaces, Zero Glassmorphism, Local-First Data Safety)
-- **Trạng thái Git**: Các thay đổi được giữ ở working tree (không `git add -A`, không commit, không push, không deploy production) để chủ dự án duyệt trực tiếp.
-
----
+- **Triết lý kỹ thuật áp dụng**: Performance-First UI, Minimum Visual Overhead, Maximum Operational Stability (Solid Surfaces, Zero Glassmorphism, Borderless Tonal KPI Elevation, Local-First Data Safety)
+- **Trạng thái Git**: Toàn bộ thay đổi Pass 2 được giữ nguyên tại working tree (không `git add -A`, không commit, không push, không deploy production) để chủ dự án duyệt trực tiếp.
 
 ## 1. Tóm tắt điều hành
 
-Cuộc kiểm toán toàn diện trên toàn bộ mã nguồn Buyo (138 file TypeScript/TSX trong `client/src`, file CSS toàn cục `client/src/index.css` dài 4.120 dòng, cấu hình Tailwind/Vite/PWA và bộ kiểm thử hồi quy) cho thấy kiến trúc nền tảng của Buyo đã được xây dựng rất kỷ luật:
-- **Không phát hiện** `backdrop-blur` / `backdrop-filter`, `transition-all`, thẻ `<select>` / `<input type="date">` thô, hoặc Zustand whole-store subscription (`use*Store()`).
-- **100% modal phụ** (`ExcelImportModal`, `QuickPasteModal`, `FilePreviewLightbox`, `NoteTemplatesModal`, `ConfirmDeleteDialog`, `MapPreviewModal`) đều kế thừa `AppleLiquidDialog` có sẵn `role="dialog"`, `aria-modal="true"`, phím `Escape` và focus trap.
-- **Bảo toàn tuyệt đối kiến trúc Local-First**: Không chạm vào IndexedDB (`FM_WORKSPACE_DB`, `FM_AUTO_SNAPSHOTS_DB`), `localStorage` (`fm_*`), định dạng backup, mã hóa Account Vault, hay logic nghiệp vụ Purchase Orders.
+Đợt kiểm toán và tối ưu hóa toàn diện **Pass 2** trên toàn bộ mã nguồn Buyo (139 file TypeScript/TSX/CSS trong `client/src`, cấu hình Vite/Tailwind/PWA và bộ kiểm thử hồi quy) đi sâu vào các phân hệ còn sót lại sau Pass 1: bảng dữ liệu Workspace (`AccountTableRow`, `LinkTableRow`, `StoreTableRow`), bộ lọc và chi tiết Purchase Orders (`POColumnFilterPopover`, `PurchaseOrdersPage`, `PODetailDrawer`, `POReminderSettingsModal`), trình xem và chỉnh sửa tệp/ảnh (`FilePreviewLightbox`, `ImageEditorModal`, `AppleColorSpectrum`), cửa sổ ghi chú (`QuickNoteWindow`), các modal hệ thống (`MapPreviewModal`, `ErrorBoundary`, `LocalLockScreen`, `ShieldTab`, `AiKeysTab`, `AppShell`) và CSS toàn cục (`index.css`).
 
-Tuy nhiên, kiểm toán sâu phát hiện **12 vấn đề thực tế** thuộc 4 nhóm: (1) Khả năng tiếp cận bàn phím và screen reader (P1), (2) Tàn dư hiệu ứng Liquid Glass / shimmer / animation vô hạn cạnh tranh (P1/P2), (3) Phân tầng `z-index` tùy tiện và ID form dễ xung đột (P2), và (4) Nợ kỹ thuật kiến trúc có chủ đích cần theo dõi dài hạn (P3). Toàn bộ các vấn đề P1/P2 có thể xử lý an toàn đã được tối ưu hóa trên **12 file** (giảm ròng 5 dòng mã nguồn: `+108 / -113`), giảm **5,53 kB raw (-1,37%)** dung lượng bundle CSS production, bổ sung **Guard #14** vào `motionGuardian.test.ts` để chống hồi quy vĩnh viễn, và vượt qua 100% kiểm thử (`doctor:check`, `lint`, `npm test` 16/16 suites + server security tests, `npm run build:all`).
-
----
+Kết quả nổi bật đã xác minh:
+- **Loại bỏ 100% paint-thrashing từ `box-shadow` trong `transition-[...]`**: Giảm từ **31 vị trí** xuống **0 vị trí** trên toàn bộ `client/src`.
+- **Loại bỏ GPU layout thrashing**: Gỡ `will-change-[width,height,max-width,max-height,border-radius]` trên `FilePreviewLightbox.tsx` (không thúc ép GPU giữ layer cho các thuộc tính layout).
+- **Thuần hóa Solid Surface & bỏ animation trang trí vô hạn**: Gỡ `apple-dropzone-icon-float` / `@keyframes appleDropIconFloat`, gỡ `ambient-glow-azure` / `ambient-glow-sunset` trên `ErrorBoundary`, gỡ specular hairline trên `QuickNoteWindow`, chuyển toàn bộ icon badge và nút CTA trên `MapPreviewModal`, `ErrorBoundary`, `LocalLockScreen`, `ShieldTab` và dropzone `QuickNoteWindow` về màu đặc chuẩn Apple HIG.
+- **Khôi phục chuẩn tiếp cận bàn phím WCAG 2.2 SC 2.4.7**: Bổ sung `:focus-visible` ring cho nút logo mobile drawer (`AppShell`), các nút chọn ngày lịch và chọn khoảng ngày (`POColumnFilterPopover`), trigger chọn ngày (`AppleDatePicker`), nút mở rộng nhóm nhà cung cấp (`PurchaseOrdersPage`), chip copy tài khoản/mật khẩu (`AccountTableRow`), nút CTA `MapPreviewModal` và các ô nhập liệu (`PODetailDrawer`, `AiKeysTab`).
+- **Dọn CSS chết trong `index.css`**: Xóa `.apple-dropzone-icon-float`, `@keyframes appleDropIconFloat`, `.liquid-glass-panel`, `.apple-stagger-item`, `.fm-scroll-area`, giúp **giảm mạnh `-9.92 kB` raw (-2,51%) và `-0.65 kB` gzip (-1,23%)** trên `dist/assets/index-*.css` chỉ riêng trong Pass 2 (tổng tích lũy từ baseline Pass 1 giảm **`-17.70 kB` raw / -4,38%**).
+- **Bảo toàn tuyệt đối dữ liệu & quy chuẩn người dùng**: Không đụng vào IndexedDB (`FM_WORKSPACE_DB`, `FM_AUTO_SNAPSHOTS_DB`), `localStorage` (`fm_*`), Account Vault, PO logic, OCR/Excel, `lowPowerMode`, hay thẻ KPI không viền (`border-0`) trên `PurchaseOrdersPage`. Bổ sung **Guard #15** vào `motionGuardian.test.ts` khóa vĩnh viễn mọi chuẩn Pass 2.
 
 ## 2. Phạm vi rà soát repository
 
@@ -34,155 +33,115 @@ Tuy nhiên, kiểm toán sâu phát hiện **12 vấn đề thực tế** thuộ
 | Linter / Test | `oxlint` `1.98.0`, `vitest` `5.1.2`, custom runner `run-tests.mjs` | `client/package.json` |
 | PDF / OCR / Excel | `pdfjs-dist` `6.5.438`, `tesseract.js` `7.0.0`, `xlsx-js-style` `1.2.0` | `client/package.json` |
 | Security & Icons | `dompurify` `3.4.17`, `sf-symbols-lib` `2.0.1` | `client/package.json` |
-| Runtime | Node.js `24.21.0` (engines khai báo `26.x`) | Runtime thực tế & `package.json` |
+| Runtime | Node.js `24.21.0` | Runtime thực tế |
 
-### 2.2. Các phân hệ và nhóm file đã kiểm toán
-- **Cấu hình & Core Shell**: `client/index.html`, `client/vite.config.ts`, `client/tailwind.config.ts`, `client/src/index.css`, `client/src/app/App.tsx`, `client/src/components/layout/AppShell.tsx`.
-- **Design System & Motion**: `client/src/lib/designTokens.ts`, `client/src/lib/motion.ts`, `client/src/components/ui/*` (`AppleLiquidDialog`, `drawer`, `button`, `input`, `command-palette`, `MapPreviewModal`).
-- **Nghiệp vụ cốt lõi**: `client/src/features/po/POTableRow.tsx`, `client/src/features/workspace/components/*` (`WorkspaceTables`, `TodayFocusStrip`), `client/src/components/notes/*` (`QuickNoteWindow`, `QuickNoteFloatingButton`, `SnippingToolOverlay`, `FilePreviewLightbox`, `image-editor/types.ts`).
-- **Bộ kiểm soát chất lượng & bảo mật**: `scripts/doctor.mjs`, `client/src/services/motionGuardian.test.ts`, `client/src/services/releaseQa.test.ts`, `server/src/__tests__/server.test.js`.
+### 2.2. Các phân hệ đã kiểm toán trong Pass 2
+- **Core Shell & Global CSS**: `client/src/index.css`, `client/src/components/layout/AppShell.tsx`.
+- **Workspace Tables**: `AccountTableRow.tsx`, `LinkTableRow.tsx`, `StoreTableRow.tsx`.
+- **Purchase Orders**: `PurchaseOrdersPage.tsx`, `POColumnFilterPopover.tsx`, `PODetailDrawer.tsx`, `POReminderSettingsModal.tsx`.
+- **Notes & Media**: `QuickNoteWindow.tsx`, `FilePreviewLightbox.tsx`, `ImageEditorModal.tsx`, `AppleColorSpectrum.tsx`.
+- **Shared UI, Security & Settings**: `AppleDatePicker.tsx`, `MapPreviewModal.tsx`, `ErrorBoundary.tsx`, `LocalLockScreen.tsx`, `ShieldTab.tsx`, `AiKeysTab.tsx`.
+- **Regression Guards**: `client/src/services/motionGuardian.test.ts`, `client/src/services/releaseQa.test.ts`, `scripts/doctor.mjs`.
 
----
+## 3. Bảng tổng hợp phát hiện UX/UI, Motion & Performance (Pass 2)
 
-## 3. Bảng tổng hợp phát hiện UX/UI (P0 / P1 / P2 / P3)
-
-| ID | Mức độ | Vị trí | Mô tả vấn đề (Root Cause) | Trạng thái xử lý |
+| ID | Mức độ | Vị trí | Mô tả vấn đề (Root Cause) | Trạng thái |
 | :--- | :--- | :--- | :--- | :--- |
-| UX-01 | **P1** | `client/src/features/po/POTableRow.tsx` | Dòng PO trên desktop (`<tr>`) và thẻ PO trên mobile (`<div>`) chỉ gắn `onClick`, thiếu `tabIndex={0}`, `role`, `onKeyDown` (Enter/Space) và `:focus-visible`, khiến người dùng bàn phím không thể mở chi tiết PO. | **Đã khắc phục** |
-| UX-02 | **P1** | `client/src/components/notes/QuickNoteWindow.tsx` | Danh sách ghi chú ở sidebar dùng `<div>` có `onClick` nhưng không hỗ trợ bàn phím (`role="button"`, `tabIndex={0}`, `aria-current`, `onKeyDown`). | **Đã khắc phục** |
-| UX-03 | **P1** | `client/src/components/layout/AppShell.tsx` | Nút logo thương hiệu trên sidebar cố tình triệt tiêu vòng focus bằng `focus-visible:outline-none ring-0 focus:ring-0`, vi phạm WCAG 2.2 SC 2.4.7 (Focus Visible). | **Đã khắc phục** |
-| UX-04 | **P1** | `client/src/app/App.tsx` | `WorkspaceToaster` không gắn live region (`role="alert"` / `role="status"`, `aria-live="assertive"` / `"polite"`), khiến trình đọc màn hình không thông báo toast lỗi hoặc xác nhận. | **Đã khắc phục** |
-| UX-05 | **P1** | `client/src/components/ui/input.tsx` | Thuộc tính `id` tạo từ `label.toLowerCase().replace(...)` dễ trùng lặp khi có 2 ô input cùng nhãn trong cùng view; thông báo lỗi và `helperText` chưa nối `aria-describedby`. | **Đã khắc phục** |
-| UX-06 | **P2** | `client/src/app/App.tsx`, `client/src/index.css` | Tàn dư hiệu ứng Liquid Glass: toast còn thẻ trang trí `.apple-toast-shimmer`, vòng icon dùng `bg-gradient-to-b` + colored glow shadow; `.liquid-lens-pill-active` và `.liquid-glass-macos27-toast:hover` dùng `linear-gradient` và 6 lớp inset shadow gây repaint tốn kém. | **Đã khắc phục** |
-| UX-07 | **P2** | `client/src/components/notes/QuickNoteWindow.tsx` | Pill trạng thái AI đang xử lý chạy đồng thời 2 animation vô hạn cạnh tranh (`animate-spin` trên vòng gradient + `animate-pulse` trên icon + chữ gradient), gây nhiễu thị giác và thiếu `role="status"`. | **Đã khắc phục** |
-| UX-08 | **P2** | `client/src/components/notes/QuickNoteFloatingButton.tsx` | Nút nổi thiếu `type="button"`, dùng nền gradient hổ phách + inset glow và chuyển động thuộc tính `box-shadow` trong `transition-[...]` (gây paint trên main thread), icon thiếu `aria-hidden="true"`. | **Đã khắc phục** |
-| UX-09 | **P2** | `client/src/components/ui/button.tsx`, `client/src/components/ui/input.tsx` | Spinner loading trong `Button` thiếu `aria-hidden="true"`; `Input` gắn thêm `focus:shadow-[0_0_14px_...]` dư thừa chồng lên `focus:ring-2`. | **Đã khắc phục** |
-| UX-10 | **P2** | `AppShell.tsx`, `SnippingToolOverlay.tsx`, `WorkspaceTables.tsx` | Sử dụng giá trị `z-index` tùy tiện (`z-[10000]`, `z-[99999]`, `z-[100001]`, `z-[9999]`) thay vì dùng các token phân lớp chuẩn (`z-spotlight`, `z-snipping`, `z-30`). | **Đã khắc phục** |
-| UX-11 | **P3** | `client/src/components/notes/QuickNoteWindow.tsx` | File nguyên khối `444 KB` (chunk lazy `358,36 kB` raw / `86,94 kB` gzip). Không ảnh hưởng TTI ban đầu do lazy-loaded, nhưng làm tăng chi phí bảo trì và độ trễ parse lần mở đầu. | **Ghi nhận đề xuất tách phase riêng** |
-| UX-12 | **P3** | `client/src/components/notes/QuickNoteWindow.tsx` & thanh công cụ editor | Một số nút icon compact (`w-5/h-5`, `w-6/h-6`) trên desktop toolbar. Đã có rule `@media (pointer: coarse)` trong `index.css` hỗ trợ một phần trên cảm ứng, nhưng cần kiểm chứng thực tế trên thiết bị chạm vật lý. | **Ghi nhận kiểm chứng thiết bị thật** |
+| P2-01 | **P1** | 13 file UI/Table/Modal (31 vị trí) | Dùng `transition-[...,box-shadow,...]` trên hàng bảng (`AccountTableRow`, `LinkTableRow`, `StoreTableRow`), chip `QuickNoteWindow`, bộ lọc PO, input mật khẩu và thanh công cụ chỉnh ảnh, gây repaint liên tục trên main thread khi hover/focus. | **Đã khắc phục (31 -> 0)** |
+| P2-02 | **P1** | `FilePreviewLightbox.tsx` | Gắn `transition-[width,height,max-width,max-height,border-radius,box-shadow]` kèm `will-change-[width,height,max-width,max-height,border-radius]`, gây ép layout reflow và lãng phí VRAM GPU. | **Đã khắc phục** |
+| P2-03 | **P1** | `AppShell.tsx`, `POColumnFilterPopover.tsx`, `PurchaseOrdersPage.tsx`, `AppleDatePicker.tsx`, `AccountTableRow.tsx`, `PODetailDrawer.tsx`, `AiKeysTab.tsx`, `MapPreviewModal.tsx` | Nhiều nút và ô nhập liệu dùng `outline-none` nhưng thiếu vòng `:focus-visible:ring-2`, làm mất dấu vị trí focus khi điều hướng bằng bàn phím (WCAG 2.2 SC 2.4.7). | **Đã khắc phục** |
+| P2-04 | **P2** | `MapPreviewModal.tsx`, `ErrorBoundary.tsx`, `LocalLockScreen.tsx`, `ShieldTab.tsx`, `QuickNoteWindow.tsx` | Còn tàn dư Liquid Glass: `bg-gradient-to-b` + inset specular shadows trên icon badge/CTA, 2 lớp `ambient-glow-*` trên `ErrorBoundary`, đường hairline gradient trên `QuickNoteWindow`. | **Đã khắc phục** |
+| P2-05 | **P2** | `index.css`, `QuickNoteWindow.tsx` | Dropzone giữ animation vô hạn `.apple-dropzone-icon-float` (`2.4s ease-in-out infinite`) và còn 4 selector CSS chết (`.liquid-glass-panel`, `.apple-stagger-item`, `.fm-scroll-area`, `@keyframes appleDropIconFloat`). | **Đã khắc phục** |
+| P2-06 | **P3** | `QuickNoteWindow.tsx` (`444 KB`), `ImageEditorModal.tsx` (`185 KB`) | Các module lazy-loaded có kích thước lớn; không ảnh hưởng TTI khởi động nhưng cần kế hoạch tách nhỏ thành sub-components ở chu kỳ kiến trúc riêng. | **Ghi nhận nợ kỹ thuật** |
+| P2-07 | **P3** | `motionGuardian.test.ts` (Guard #1/#4/#5/#6) | Chính sách **Always-On Motion** cố ý bỏ qua OS `prefers-reduced-motion: reduce` và thay bằng `lowPowerMode` trong app. Có mâu thuẫn với khuyến nghị WCAG 2.2 SC 2.3.3 nếu người dùng kỳ vọng đồng bộ cài đặt OS. | **Giữ nguyên theo policy, ghi nhận minh bạch** |
 
-*(Không phát hiện lỗi P0 làm hỏng dữ liệu, crash runtime hoặc rò rỉ bảo mật trong quá trình kiểm toán.)*
+*(Không phát hiện lỗi P0 làm hỏng dữ liệu, crash runtime hoặc rò rỉ bảo mật.)*
 
----
+## 4. Tối ưu hóa hệ thống Motion
 
-## 4. Phát hiện và tối ưu hóa hệ thống Motion
+1. **Xóa 100% `box-shadow` khỏi danh sách `transition-[...]`** trên toàn bộ 13 file (31 vị trí), chỉ giữ các thuộc tính GPU-composited (`transform`, `opacity`) và màu sắc nhẹ (`background-color`, `border-color`, `color`).
+2. **Xóa layout `will-change`** trên `FilePreviewLightbox.tsx` (`will-change-[width,height,max-width,max-height,border-radius]`).
+3. **Xóa animation trang trí vô hạn** `.apple-dropzone-icon-float` và `@keyframes appleDropIconFloat` khỏi `QuickNoteWindow.tsx` và `index.css`.
+4. **Khóa hồi quy bằng Guard #15** trong `client/src/services/motionGuardian.test.ts`, tự động chặn việc tái xuất hiện `box-shadow` transition, layout `will-change`, dropzone infinite float, mất focus ring hoặc thêm viền lên KPI cards.
 
-### 4.1. Thực trạng kiểm toán
-- Buyo đã sử dụng kiến trúc **CSS-only motion** tập trung tại `client/src/lib/motion.ts` và `client/src/index.css`, không phụ thuộc thư viện animation nặng bên thứ ba (không dùng Framer Motion / GSAP).
-- Phát hiện **2 utility animation vô hạn không còn sử dụng** trong `client/tailwind.config.ts` (`liquid-float` / `liquidFloat`, `ios-caustic` / `iosCaustic`) và **3 `@keyframes` chết** trong `client/src/index.css` (`macosMorphOpen`, `macosMorphClose`, `universalSlideUp`).
-- Phát hiện `box-shadow` nằm trong danh sách thuộc tính transition của `QuickNoteFloatingButton` và `.liquid-glass-macos27-toast:hover`, khiến trình duyệt phải tính toán repaint mỗi khung hình khi hover.
-- Phát hiện 2 animation vô hạn chạy song song trong pill trạng thái AI của `QuickNoteWindow`.
+## 5. Đặc tả Design System hợp nhất (Solid-Surface Apple HIG)
 
-### 4.2. Các tối ưu hóa đã triển khai
-1. **Xóa sạch animation & keyframe chết**: Loại bỏ `liquid-float`, `ios-caustic` khỏi `tailwind.config.ts` và 3 `@keyframes` chết khỏi `index.css` (giữ nguyên `@keyframes appleGlassGleam` và các luật đang được `motionGuardian.test.ts` bảo vệ).
-2. **Loại bỏ hiệu ứng shimmer & hover `box-shadow` repaint**: Bỏ `<div className="apple-toast-shimmer" />` trong `WorkspaceToaster`; bỏ `box-shadow` khỏi `transition-[...]` trên `QuickNoteFloatingButton` và `.liquid-glass-macos27-toast:hover`.
-3. **Thống nhất chỉ báo tiến trình AI**: Chuyển pill AI đang xử lý về 1 spinner đơn sắc trên bề mặt solid kèm `role="status" aria-live="polite"`.
-4. **Khóa hồi quy tự động**: Bổ sung **Guard #14** trong `client/src/services/motionGuardian.test.ts` để kiểm tra tự động mọi quy tắc mới sau mỗi lần chạy `npm test`.
-
----
-
-## 5. Đặc tả Design System hợp nhất
-
-Hệ thống giao diện Buyo chuẩn hóa theo các quy tắc bề mặt đặc (Solid-Surface Apple HIG):
-- **Bề mặt (Surfaces)**: Sử dụng màu đặc (`bg-white`, `dark:bg-[#1c1c1e]`, `bg-[#f5f5f7]`), viền tinh gọn (`border-black/10`, `dark:border-white/10`), tuyệt đối không dùng `backdrop-blur`, `backdrop-filter`, `linear-gradient` trang trí hay nhiều lớp inset shadow kiểu Liquid Glass.
-- **Màu ngữ nghĩa (Semantic Colors)**: Thành công `#34c759`, Cảnh báo/Lỗi `#ff3b30`, Thông tin/Tương tác `#0071e3`, Ghi chú nhanh `#ff9500` (solid fill, không glow shadow).
-- **Kiểu chữ (Typography)**: Giữ chuẩn SF Pro thống nhất cho toàn bộ UI (`releaseQa.test.ts` kiểm soát); giữ `Be Vietnam Pro` và `JetBrains Mono` tải bất đồng bộ (`media="print" onload="this.media='all'"`) vì đang được dùng làm font lựa chọn trong Canvas của `ImageEditorModal` (`client/src/components/notes/image-editor/types.ts`).
-- **Phân tầng Z-Index**: Bắt buộc sử dụng các token đã định nghĩa (`z-spotlight`, `z-snipping`, `z-30`, ...) thay vì các giá trị tùy tiện kiểu `z-[99999]`.
-- **Trạng thái Focus & Form**: Mọi thành phần tương tác phải hiển thị vòng `:focus-visible` rõ ràng (`focus-visible:ring-2`); mọi `Input` dùng `React.useId()` và nối `aria-describedby` với `error` / `helperText`.
-
----
+- **Bề mặt (Surfaces)**: Solid surface (`bg-white`, `dark:bg-[#1c1c1e]`, `bg-[#f5f5f7]`), không `backdrop-blur`, không `bg-gradient-to-*` trang trí, không `ambient-glow-*`, không inset specular shadow.
+- **PO KPI Cards (`PurchaseOrdersPage.tsx`)**: Bắt buộc **không viền (`border-0`)**, dùng tonal elevation (nền trắng sạch khi idle, nền tinted dịu khi active), icon SF Symbol 1 lớp dạng outline và chấm chỉ báo trạng thái active.
+- **Màu ngữ nghĩa**: Thành công `#34c759`, Cảnh báo/Lỗi `#ff3b30`, Tương tác `#0071e3` / `#0a84ff`, Ghi chú `#ff9500`.
+- **Phân tầng Z-Index**: 0 giá trị `z-[...]` tùy tiện trên toàn bộ `client/src`; dùng 100% token chuẩn (`z-drawer`, `z-spotlight`, `z-snipping`, `z-quick-note`).
+- **Focus & Keyboard**: Mọi nút, chip, ngày lịch và ô nhập liệu đều có `:focus-visible:ring-2` rõ ràng.
 
 ## 6. Đặc tả Motion System
 
-- **Nguyên tắc cốt lõi**: Ngắn gọn, có mục đích rõ ràng, có thể ngắt quãng (interruptible), ưu tiên chỉ animate thuộc tính GPU-composited (`transform`, `opacity`). Không animate `box-shadow`, `width`, `height`, `top`, `left`.
-- **Chi phí bằng 0 ở trạng thái tĩnh**: Không có animation trang trí chạy nền vô hạn (`liquid-float`, `ios-caustic`, `shimmer` sweep). Animation vô hạn chỉ được phép dùng cho chỉ báo trạng thái đang tải thực tế (như spinner) với đúng 1 chuyển động đơn nhất.
-- **Kiểm soát hồi quy**: Quản lý tập trung tại `client/src/lib/motion.ts` và được bảo vệ bởi 14 guard trong `client/src/services/motionGuardian.test.ts`.
-- **Chính sách chuyển động (Motion Policy)**: Buyo hiện duy trì chính sách **Always-On Motion** (không tự tắt animation theo OS `prefers-reduced-motion: reduce`, thay vào đó cung cấp chế độ `lowPowerMode` ngay trong ứng dụng). Xem phân tích chi tiết ở Mục 8.
-
----
+- **Nguyên tắc**: Chỉ animate `transform` / `opacity` cho chuyển động mượt; tuyệt đối không animate `box-shadow`, `width`, `height`.
+- **Trạng thái tĩnh 0 chi phí**: Không có animation trang trí chạy nền vô hạn.
+- **Bảo vệ tự động**: 15 guard trong `client/src/services/motionGuardian.test.ts` chạy mỗi lần `npm test`.
 
 ## 7. Báo cáo Hiệu năng (Before / After)
 
-### 7.1. Phương pháp đo và giới hạn môi trường
-- **Dữ liệu đo được thực tế**: Thời gian chạy `doctor:check`, `lint` (`tsc` + `oxlint`), `npm test` (server + 16 client suites), `npm run build:all` (`vite build` v8.4.5), và kích thước chính xác từng chunk production (raw & gzip) trước và sau khi tối ưu.
-- **Giới hạn trung thực**: Môi trường hiện tại không hỗ trợ chạy trình duyệt headless/CDP trên localhost, Lighthouse trực tiếp, RUM (Real User Monitoring), hoặc đo thực tế trên thiết bị di động/desktop vật lý. Do đó các chỉ số runtime trình duyệt (LCP, INP, CLS, JS Heap Memory) được ghi nhận trung thực là `N/A`.
-- **Chuẩn tham chiếu mục tiêu (web.dev Core Web Vitals)**: LCP <= 2,5s, INP <= 200ms, CLS <= 0,1 ở phân vị p75 (`https://web.dev/articles/vitals`).
+### 7.1. Phương pháp đo và giới hạn trung thực
+- **Đo trực tiếp trên máy cục bộ**: `npm run lint` (`tsc --noEmit` + `oxlint`), `npm test` (server + 16 client suites), `npm run build:all` (`vite v8.4.5`), `npm run doctor:check` và static code audit trên toàn bộ 139 file trong `client/src`.
+- **Giới hạn môi trường**: Không có headless browser/CDP trên localhost, Lighthouse trực tiếp, RUM hay thiết bị vật lý để đo live paint/FPS. Do đó các chỉ số runtime trình duyệt (`LCP`, `INP`, `CLS`, `JS Heap`) được ghi nhận trung thực là `N/A` (chuẩn mục tiêu tham chiếu `web.dev`: LCP <= 2,5s, INP <= 200ms, CLS <= 0,1 ở p75).
 
-### 7.2. Bảng so sánh Before / After
+### 7.2. Bảng so sánh Before / After (Pass 2)
 
-| Chỉ số | Trước tối ưu (Baseline) | Sau tối ưu (Verified) | Thay đổi (Delta) |
+| Chỉ số | Baseline Pass 2 (`6abd49ac`) | Sau tối ưu Pass 2 (Verified) | Thay đổi (Delta) |
 | :--- | :--- | :--- | :--- |
-| `dist/assets/index-*.css` (raw) | `403.74 kB` | `398.21 kB` | **`-5.53 kB` (-1,37%)** |
-| `dist/assets/index-*.css` (gzip) | `53.42 kB` | `52.93 kB` | **`-0.49 kB` (-0,92%)** |
-| `dist/assets/index-*.js` (raw / gzip) | `473.36 kB` / `135.56 kB` | `473.08 kB` / `135.52 kB` | `-0.28 kB` / `-0.04 kB` |
-| `dist/assets/QuickNoteWindow-*.js` (raw / gzip) | `358.37 kB` / `86.95 kB` | `358.36 kB` / `86.94 kB` | `-0.01 kB` / `-0.01 kB` |
-| `dist/assets/PurchaseOrdersPage-*.js` (raw / gzip) | `136.25 kB` / `30.34 kB` | `136.77 kB` / `30.47 kB` | `+0.52 kB` / `+0.13 kB` *(thêm a11y bàn phím)* |
-| `dist/assets/vendor-react-*.js` (raw / gzip) | `247.91 kB` / `78.54 kB` | `247.91 kB` / `78.54 kB` | `0.00 kB` |
-| `dist/assets/vendor-icons-*.js` (raw / gzip) | `184.55 kB` / `54.28 kB` | `184.55 kB` / `54.28 kB` | `0.00 kB` |
-| `vite build` duration | `2.31s` | `2.21s` | `-0.10s` |
-| `npm run build:all` total | `5123ms` | `5048ms` | `-75ms` |
-| `npm run doctor:check` (post-build) | `EXIT=0` (`890ms`) | `EXIT=0` (`683ms`) | PASS (tất cả budget đạt) |
-| `npm run lint` (`tsc` + `oxlint`) | `EXIT=0` (`2004ms`, 0 err) | `EXIT=0` (`2631ms`, 0 err) | PASS (0 warnings, 0 errors / 138 files) |
-| `npm test` (Server + Client 16 suites) | `EXIT=0` (`16983ms`) | `EXIT=0` (`17850ms`) | PASS (thêm Guard #14) |
-| Runtime LCP / INP / CLS / Memory | `N/A` (không có live browser) | `N/A` (không có live browser) | Cần đo bằng Lighthouse / DevTools thực tế |
+| `dist/assets/index-*.css` (raw) | `395.96 kB` | **`386.04 kB`** | **`-9.92 kB` (-2,51%)** *(tích lũy từ Pass 1: `-17.70 kB` / -4,38%)* |
+| `dist/assets/index-*.css` (gzip) | `52.78 kB` | **`52.13 kB`** | **`-0.65 kB` (-1,23%)** *(tích lũy từ Pass 1: `-1.29 kB` / -2,41%)* |
+| `dist/assets/index-*.js` (raw / gzip) | `473.08 kB` / `135.65 kB` | **`472.74 kB` / `135.48 kB`** | `-0.34 kB` / `-0.17 kB` |
+| `dist/assets/QuickNoteWindow-*.js` (raw / gzip) | `358.35 kB` / `86.93 kB` | **`357.75 kB` / `86.79 kB`** | `-0.60 kB` / `-0.14 kB` |
+| `dist/assets/ImageEditorModal-*.js` (raw / gzip) | `127.90 kB` / `34.38 kB` | **`127.82 kB` / `34.35 kB`** | `-0.08 kB` / `-0.03 kB` |
+| `dist/assets/SettingsPage-*.js` (raw / gzip) | `137.30 kB` / `31.05 kB` | **`137.25 kB` / `31.04 kB`** | `-0.05 kB` / `-0.01 kB` |
+| `dist/assets/PurchaseOrdersPage-*.js` (raw / gzip) | `132.13 kB` / `30.29 kB` | **`132.46 kB` / `30.28 kB`** | `+0.33 kB` raw / `-0.01 kB` gzip *(thêm focus-visible)* |
+| `transition-[...box-shadow...]` trong `client/src` | `31` | **`0`** | **`-31` (-100%)** |
+| `z-[...]` tùy tiện trong `client/src` | `0` | **`0`** | Giữ sạch `0` |
+| `backdrop-blur` / `backdrop-filter` trong code | `0` | **`0`** | Giữ sạch `0` |
+| Thời gian `vite build` | `2.13s` | **`1.68s`** | `-0.45s` |
+| Thời gian `oxlint` (138 files) | `34ms` | **`26ms`** | `-8ms` |
+| `LCP / INP / CLS / JS Heap` (Live Browser/RUM) | `N/A` | `N/A` | Không đo được do không có trình duyệt thực thi |
 
----
+## 8. Đánh giá Accessibility (WCAG 2.2 AA)
 
-## 8. Báo cáo Khả năng tiếp cận (Accessibility - WCAG 2.2)
+- **Đã củng cố**: Focus indicator (`SC 2.4.7`) trên mobile drawer logo, lịch PO, nút nhóm nhà cung cấp, chip copy bảng tài khoản, `AppleDatePicker`, `PODetailDrawer`, `AiKeysTab`, `MapPreviewModal`; `aria-hidden="true"` cho icon trang trí.
+- **Điểm cần lưu ý dài hạn**: Chính sách Always-On Motion (`motionGuardian.test.ts`) không tự động theo OS `prefers-reduced-motion: reduce`, thay vào đó phụ thuộc công tắc `lowPowerMode` trong Cài đặt. Giữ nguyên theo yêu cầu sản phẩm và ghi nhận rõ để người dùng chủ động cân nhắc nếu cần chứng nhận WCAG 2.2 AA/AAA nghiêm ngặt.
 
-### 8.1. Các cải tiến đã hoàn thành
-- **Điều hướng bàn phím (WCAG 2.2 SC 2.1.1)**: Bổ sung `tabIndex={0}`, `onKeyDown` (Enter/Space) và `:focus-visible` ring cho `PODesktopRow`, `POMobileCard` (`POTableRow.tsx`) và các mục danh sách ghi chú trong sidebar (`QuickNoteWindow.tsx`).
-- **Focus hiển thị rõ ràng (WCAG 2.2 SC 2.4.7)**: Khôi phục vòng `:focus-visible` trên nút logo sidebar (`AppShell.tsx`), loại bỏ `focus:shadow` dư thừa trên `Input`.
-- **Live Regions & ARIA Semantics (WCAG 2.2 SC 4.1.3)**: Gắn `role="alert"` + `aria-live="assertive"` (lỗi) và `role="status"` + `aria-live="polite"` (thành công/thông tin) cho `WorkspaceToaster` (`App.tsx`) và pill trạng thái AI (`QuickNoteWindow.tsx`).
-- **Liên kết nhãn và lỗi Form (WCAG 2.2 SC 1.3.1 / 3.3.1)**: Chuyển `Input` sang `React.useId()` và liên kết `aria-describedby` với thông báo lỗi/hướng dẫn.
-- **Ẩn icon trang trí khỏi Screen Reader**: Thêm `aria-hidden="true"` cho spinner nút bấm (`button.tsx`), icon toast (`App.tsx`) và icon nút nổi (`QuickNoteFloatingButton.tsx`).
+## 9. Kiểm chứng ổn định & an toàn dữ liệu
 
-### 8.2. Ghi chú quan trọng về xung đột chính sách Always-On Motion
-- Bộ kiểm thử `motionGuardian.test.ts` (Guard #1, #4, #5, #6) hiện thực thi nghiêm ngặt chính sách **Always-On Motion** của chủ dự án (không tự tắt animation khi hệ điều hành bật `prefers-reduced-motion: reduce`, thay vào đó cung cấp nút bật `lowPowerMode` trong cài đặt ứng dụng).
-- Đối chiếu với **Apple HIG Accessibility** (`https://developer.apple.com/design/human-interface-guidelines/accessibility`) và **WCAG 2.2 SC 2.3.3**, việc bỏ qua `prefers-reduced-motion: reduce` ở mức hệ điều hành là một **quyết định sản phẩm có chủ đích (Product Owner Trade-off)**. Cuộc kiểm toán tôn trọng tuyệt đối quyết định này và không tự ý thay đổi chính sách, đồng thời ghi nhận rõ để đội ngũ cân nhắc nếu sau này cần đạt chứng nhận tuân thủ WCAG AAA cho người dùng nhạy cảm với chuyển động.
+- **0 thay đổi** đối với `db.ts`, IndexedDB schema (`FM_WORKSPACE_DB`, `FM_AUTO_SNAPSHOTS_DB`), `localStorage` (`fm_*`), `vaultService`, `backupService`, `poParser`, `excelService`, `liveTextService`, và toàn bộ thư mục `server/`.
+- **Kết quả chạy 4 cổng kiểm tra sau tối ưu**:
+  1. `npm run lint`: `EXIT=0` (`tsc --noEmit` + `oxlint`: `0 warnings`, `0 errors` trên 138 file trong `26ms`).
+  2. `npm test`: `EXIT=0` (Backend security & health tests PASS + `16/16` client suites PASS trong `15.07s`, bao gồm **Guard #15** mới trong `motionGuardian.test.ts` và `releaseQa.test.ts`).
+  3. `npm run build:all`: `EXIT=0` (`vite v8.4.5`, `7187 modules transformed`, built in `1.68s`).
+  4. `npm run doctor:check`: `EXIT=0` (0 key leaks, static anti-regression PASS, bundle budgets PASS).
 
----
+## 10. Danh sách file đã thay đổi trong Pass 2
 
-## 9. Danh mục các file đã thay đổi
+1. `client/src/components/layout/AppShell.tsx`
+2. `client/src/components/notes/ImageEditorModal.tsx`
+3. `client/src/components/notes/QuickNoteWindow.tsx`
+4. `client/src/components/notes/image-editor/AppleColorSpectrum.tsx`
+5. `client/src/components/notes/quick-note/FilePreviewLightbox.tsx`
+6. `client/src/components/security/LocalLockScreen.tsx`
+7. `client/src/components/ui/AppleDatePicker.tsx`
+8. `client/src/components/ui/ErrorBoundary.tsx`
+9. `client/src/components/ui/MapPreviewModal.tsx`
+10. `client/src/features/po/POColumnFilterPopover.tsx`
+11. `client/src/features/po/PODetailDrawer.tsx`
+12. `client/src/features/po/POReminderSettingsModal.tsx`
+13. `client/src/features/po/PurchaseOrdersPage.tsx`
+14. `client/src/features/settings/components/AiKeysTab.tsx`
+15. `client/src/features/settings/components/ShieldTab.tsx`
+16. `client/src/features/workspace/components/AccountTableRow.tsx`
+17. `client/src/features/workspace/components/LinkTableRow.tsx`
+18. `client/src/features/workspace/components/StoreTableRow.tsx`
+19. `client/src/index.css`
+20. `client/src/services/motionGuardian.test.ts`
+21. `docs/audits/BUYO_UX_UI_MOTION_PERFORMANCE_AUDIT.md`
 
-Tổng cộng **12 file mã nguồn & kiểm thử** đã chỉnh sửa (`+108 / -113` dòng) và **1 file báo cáo** được tạo mới:
+## 11. Rủi ro còn tồn tại & Khuyến nghị tiếp theo
 
-1. `client/src/components/layout/AppShell.tsx`: Khôi phục `:focus-visible` ring cho nút logo sidebar; thay `focus:z-[10000]` bằng `focus:z-spotlight`.
-2. `client/src/features/po/POTableRow.tsx`: Thêm hỗ trợ bàn phím (`tabIndex={0}`, `onKeyDown` Enter/Space, `focus-visible`) cho `PODesktopRow` và `POMobileCard`.
-3. `client/src/components/notes/QuickNoteWindow.tsx`: Thêm hỗ trợ bàn phím + `aria-current` cho danh sách ghi chú sidebar; đơn giản hóa pill AI đang xử lý về 1 spinner solid kèm `role="status" aria-live="polite"`.
-4. `client/src/components/ui/input.tsx`: Dùng `React.useId()`, liên kết `aria-describedby` với `error`/`helperText`, bỏ `focus:shadow` dư thừa.
-5. `client/src/components/ui/button.tsx`: Thêm `aria-hidden="true"` cho spinner loading.
-6. `client/src/app/App.tsx`: Thêm `role`/`aria-live` cho toast trong `WorkspaceToaster`, bỏ `.apple-toast-shimmer`, chuyển vòng icon toast sang solid surface + `aria-hidden="true"`.
-7. `client/tailwind.config.ts`: Xóa 2 animation vô hạn không sử dụng (`liquid-float`, `ios-caustic`).
-8. `client/src/index.css`: Đơn giản hóa `.liquid-lens-pill-active` và `.liquid-glass-macos27-toast:hover` về solid surface (bỏ `linear-gradient`, 6 lớp inset shadow và hover `box-shadow` repaint); xóa 3 `@keyframes` chết (`macosMorphOpen`, `macosMorphClose`, `universalSlideUp`).
-9. `client/src/components/notes/QuickNoteFloatingButton.tsx`: Thêm `type="button"`, bỏ `box-shadow` khỏi transition, chuyển sang màu đặc `bg-[#ff9500]`, thêm `aria-hidden="true"` cho icon.
-10. `client/src/components/notes/SnippingToolOverlay.tsx`: Thay `z-[99999]` bằng `z-snipping` và `z-[100001]` bằng `z-30`.
-11. `client/src/features/workspace/components/WorkspaceTables.tsx`: Thay `z-[9999]` trên drag ghost portal bằng `z-spotlight`.
-12. `client/src/services/motionGuardian.test.ts`: Bổ sung Guard #14 kiểm soát hồi quy cho toàn bộ các tối ưu UX/UI, Motion và Accessibility mới.
-13. `docs/audits/BUYO_UX_UI_MOTION_PERFORMANCE_AUDIT.md`: Tài liệu báo cáo kiểm toán kỹ thuật (file này).
-
----
-
-## 10. Kết quả kiểm thử và xác minh cuối cùng
-
-Tất cả các lệnh kiểm tra đều chạy trực tiếp trên mã nguồn sau chỉnh sửa tại `D:\Buyo`:
-
-1. **`npm run lint`** -> `EXIT=0` (`2631ms`)
-   - Server JS syntax check (`node --check`): PASS
-   - Client `tsc --noEmit` + `oxlint src --quiet`: `Found 0 warnings and 0 errors. Finished in 33ms on 138 files with 96 rules using 16 threads.`
-2. **`npm test`** -> `EXIT=0` (`17850ms`)
-   - `fm-workspace-server`: `All stateless backend server & adversarial security tests passed.`
-   - `ai-procurement-client`: `Completed 16 suites in 15.17s (concurrency=6): 16 passed, 0 failed.` (bao gồm `motionGuardian.test.ts` với Guard #14 và `releaseQa.test.ts`).
-3. **`npm run build:all`** -> `EXIT=0` (`5048ms`)
-   - Vite `8.4.5`: `7187 modules transformed`, `built in 2.21s`.
-4. **`npm run doctor:check` (post-build)** -> `EXIT=0` (`683ms`)
-   - Zero `?key=` URL leaks, all static anti-regression & 2026 security baseline guards passed, all production bundle budgets within limits.
-
----
-
-## 11. Rủi ro còn tồn tại và lộ trình đề xuất
-
-1. **Tách kiến trúc `QuickNoteWindow.tsx` (P3)**: File hiện dài `444 KB` (`358,36 kB` chunk). Đề xuất tách thành các submodule (`NoteSidebar`, `NoteEditorCanvas`, `NoteAiToolbar`, `NoteAttachmentsPanel`) trong một đợt tái cấu trúc riêng có kiểm thử tích hợp để không ảnh hưởng luồng rich-text/checklist hiện tại.
-2. **Kiểm chứng thực tế trên trình duyệt & thiết bị thật**: Chạy Lighthouse (Mobile & Desktop), Chrome DevTools Performance trace (kiểm tra INP khi lọc bảng PO lớn và mở QuickNote), và kiểm tra kích thước vùng chạm 44x44 CSS px trên iOS/Android thực tế đối với các nút icon nhỏ trong thanh công cụ editor.
-3. **Dọn dẹp tên class legacy trong `index.css`**: Một số tên class mang tiền tố `.liquid-glass-*` vẫn được giữ lại để tương thích ngược với `motionGuardian.test.ts` dù phần hiển thị bên trong đã được chuyển sang bề mặt đặc. Có thể đổi tên đồng bộ trong một PR dọn dẹp CSS riêng.
-4. **Cân nhắc chính sách `prefers-reduced-motion`**: Nếu Buyo mở rộng sang đối tượng doanh nghiệp yêu cầu tuân thủ nghiêm ngặt WCAG 2.2 AA/AAA, có thể giữ mặc định Always-On nhưng tự động gợi ý bật `lowPowerMode` khi phát hiện hệ điều hành đang bật Reduce Motion.
+1. **Chưa kiểm chứng trên trình duyệt & thiết bị vật lý**: Cần mở bản build trên Chrome/Edge/Safari desktop và iOS/Android thực tế để kiểm tra Core Web Vitals (LCP, INP, CLS), vùng chạm (`pointer: coarse`) trên thanh công cụ `QuickNoteWindow`, và độ tương phản Dark Mode.
+2. **File nguyên khối lớn**: `QuickNoteWindow.tsx` (`357.75 kB` raw chunk) và `ImageEditorModal.tsx` (`127.82 kB` raw chunk) nên được tách theo sub-feature ở giai đoạn tái cấu trúc riêng để giảm chi phí parse lần mở đầu.
+3. **File lạ untracked ngoài phạm vi**: Trong working tree hiện có sẵn file untracked `h origin main` (từ thao tác gõ lệnh git trước đó của người dùng); công cụ kiểm toán đã giữ nguyên không xóa để đảm bảo an toàn git.

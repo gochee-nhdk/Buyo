@@ -915,7 +915,7 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose }) =
                 value={trackingNote}
                 onChange={(e) => setTrackingNote(e.target.value)}
                 placeholder="VD: Tài xế báo giao lúc 14h, thiếu 2 thùng..."
-                className="flex-1 h-9 px-3 rounded-xl bg-[#f8f9fc] dark:bg-[#252528] border border-black/10 dark:border-white/12 text-[16px] sm:text-[13px] text-[#1d1d1f] dark:text-[#f5f5f7] outline-none focus:border-[#0071e3]"
+                className="flex-1 h-9 px-3 rounded-xl bg-[#f8f9fc] dark:bg-[#252528] border border-black/10 dark:border-white/12 text-[16px] sm:text-[13px] text-[#1d1d1f] dark:text-[#f5f5f7] outline-none focus:border-[#0071e3] focus-visible:ring-2 focus-visible:ring-[#0071e3]/25"
               />
               <button
                 type="button"

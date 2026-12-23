@@ -327,7 +327,7 @@ export const FilePreviewLightbox: React.FC<FilePreviewLightboxProps> = React.mem
           isPreviewFullscreen ? 'p-0 sm:p-0' : 'p-3 sm:p-6'
         )}
         contentClassName={cn(
-          'relative bg-white dark:bg-[#1c1c20] flex flex-col overflow-hidden transition-[width,height,max-width,max-height,border-radius,box-shadow] duration-spatial ease-fluid will-change-[width,height,max-width,max-height,border-radius]',
+          'relative bg-white dark:bg-[#1c1c20] flex flex-col overflow-hidden transition-[border-radius] duration-spatial ease-fluid',
           isPreviewFullscreen
             ? 'w-full max-w-[100vw] h-[100dvh] max-h-[100dvh] pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)] pl-[env(safe-area-inset-left,0px)] pr-[env(safe-area-inset-right,0px)] rounded-none shadow-none border-0'
             : 'w-full max-w-[1024px] h-[86dvh] max-h-[860px] rounded-[22px] shadow-[0_28px_72px_-12px_rgba(0,0,0,0.42),0_6px_20px_rgba(0,0,0,0.12)] border border-black/[0.08] dark:border-white/[0.12]'

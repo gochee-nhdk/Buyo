@@ -65,7 +65,7 @@ export const AccountTableRow = React.memo<AccountTableRowProps>(({
         dragHandlePressedRef.current = false;
         onDragEnd();
       }}
-      className={`transition-[background-color,box-shadow,opacity] duration-180 ease-smooth group relative ${
+      className={`transition-[background-color,opacity] duration-180 ease-smooth group relative ${
         isDragged
           ? 'bg-[#0071e3]/[0.06] dark:bg-[#2997ff]/[0.1] shadow-[inset_3px_0_0_#0071e3] dark:shadow-[inset_3px_0_0_#2997ff]'
           : isSelected
@@ -138,7 +138,7 @@ export const AccountTableRow = React.memo<AccountTableRowProps>(({
         <button
           type="button"
           onClick={() => onCopy(item.username, 'tài khoản', `user-${item.id}`)}
-          className={`inline-flex items-center gap-1.5 px-2.5 py-1 -ml-2.5 rounded-[9px] tabular-nums text-[13px] font-[450] transition-[transform,background-color,color,box-shadow] duration-150 ease-spring active:scale-[0.97] cursor-pointer group/user max-w-full touch-manipulation ${
+          className={`inline-flex items-center gap-1.5 px-2.5 py-1 -ml-2.5 rounded-[9px] tabular-nums text-[13px] font-[450] transition-[transform,background-color,color] duration-150 ease-spring active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/45 cursor-pointer group/user max-w-full touch-manipulation ${
             copiedKey === `user-${item.id}`
               ? 'bg-[#34c759]/12 dark:bg-[#30d158]/18 text-[#1d8348] dark:text-[#5de47a]'
               : 'bg-transparent hover:bg-[#0071e3]/[0.08] dark:hover:bg-[#0A84FF]/[0.18] text-[#1d1d1f] dark:text-[#f5f5f7] hover:text-[#0066cc] dark:hover:text-[#70D7FF] active:bg-[#0071e3]/[0.14] dark:active:bg-[#0A84FF]/28'
@@ -163,7 +163,7 @@ export const AccountTableRow = React.memo<AccountTableRowProps>(({
             <button
               type="button"
               onClick={() => onCopy(item.password || '', 'mật khẩu', `pass-${item.id}`)}
-              className={`inline-flex items-center gap-1.5 max-w-full px-2.5 py-1 -ml-2.5 rounded-[9px] tabular-nums text-[13px] font-[450] transition-[transform,background-color,color,box-shadow] duration-150 ease-spring active:scale-[0.97] cursor-pointer group/pass select-none touch-manipulation ${
+              className={`inline-flex items-center gap-1.5 max-w-full px-2.5 py-1 -ml-2.5 rounded-[9px] tabular-nums text-[13px] font-[450] transition-[transform,background-color,color] duration-150 ease-spring active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/45 cursor-pointer group/pass select-none touch-manipulation ${
                 copiedKey === `pass-${item.id}`
                   ? 'bg-[#34c759]/12 dark:bg-[#30d158]/18 text-[#1d8348] dark:text-[#5de47a]'
                   : 'bg-transparent hover:bg-[#0071e3]/[0.08] dark:hover:bg-[#0A84FF]/[0.18] text-[#1d1d1f] dark:text-[#f5f5f7] hover:text-[#0066cc] dark:hover:text-[#70D7FF] active:bg-[#0071e3]/[0.14] dark:active:bg-[#0A84FF]/28'

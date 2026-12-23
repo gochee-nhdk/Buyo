@@ -4989,8 +4989,8 @@ export const QuickNoteWindow: React.FC = () => {
                 className={cn(
                   "w-[52px] h-[52px] rounded-[16px] text-white flex items-center justify-center mb-3.5",
                   editorMode === 'checklist'
-                    ? "bg-gradient-to-b from-[#ff9f0a] to-[#ff8000] shadow-[0_10px_24px_-6px_rgba(255,149,0,0.45),inset_0_1px_0_rgba(255,255,255,0.35)]"
-                    : "bg-gradient-to-b from-[#0a84ff] to-[#0071e3] shadow-[0_10px_24px_-6px_rgba(0,113,227,0.45),inset_0_1px_0_rgba(255,255,255,0.35)] apple-dropzone-icon-float"
+                    ? "bg-[#ff9500]"
+                    : "bg-[#0071e3] dark:bg-[#0a84ff]"
                 )}
               >
                 {editorMode === 'checklist' ? <SFCheckmarkSquare size={25} /> : <SFArrowDownToLine size={25} />}
@@ -5020,8 +5020,7 @@ export const QuickNoteWindow: React.FC = () => {
             </div>
           </div>
         )}
-        {/* Top Meniscus Specular Reflection (inset from rounded corner to prevent left-corner seam) */}
-        <div className="absolute left-6 right-6 top-0 h-[1px] bg-gradient-to-r from-transparent via-white/80 dark:via-white/20 to-transparent pointer-events-none z-20" />
+
 
         {/* ───────── Collapsible Notes List Sidebar (Absolute Overlay - không thu nhỏ editor) ───────── */}
         {!isCompactWindow && sidebarPresence.shouldRender && (
@@ -6853,7 +6852,7 @@ export const QuickNoteWindow: React.FC = () => {
                         >
                           <a
                             href={`tel:${chip.value.replace(/[^\d+*#]/g, '')}`}
-                            className="h-full pl-2.5 pr-2.5 rounded-full inline-flex items-center gap-1.5 text-[12px] font-medium tabular-nums text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-white dark:hover:bg-white/[0.12] hover:shadow-[0_1px_3px_rgba(0,0,0,0.08)] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/40 transition-[transform,background-color,box-shadow] duration-150"
+                            className="h-full pl-2.5 pr-2.5 rounded-full inline-flex items-center gap-1.5 text-[12px] font-medium tabular-nums text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-white dark:hover:bg-white/[0.12] hover:shadow-[0_1px_3px_rgba(0,0,0,0.08)] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/40 transition-[transform,background-color] duration-150"
                             title={`Gọi ${chip.label}`}
                           >
                             <SFPhone size={11.5} className="text-[#248a3d] dark:text-[#30d158] shrink-0" />
@@ -6873,7 +6872,7 @@ export const QuickNoteWindow: React.FC = () => {
                                   );
                                 }
                               }}
-                              className="w-[26px] h-[26px] rounded-full inline-flex items-center justify-center hover:bg-white dark:hover:bg-white/[0.12] hover:shadow-[0_1px_3px_rgba(0,0,0,0.08)] active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0068FF]/40 transition-[transform,background-color,box-shadow] duration-150 cursor-pointer shrink-0"
+                              className="w-[26px] h-[26px] rounded-full inline-flex items-center justify-center hover:bg-white dark:hover:bg-white/[0.12] hover:shadow-[0_1px_3px_rgba(0,0,0,0.08)] active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0068FF]/40 transition-[transform,background-color] duration-150 cursor-pointer shrink-0"
                               title={`Mở Zalo ${chip.label}`}
                               aria-label={`Mở Zalo ${chip.label}`}
                             >
@@ -6884,7 +6883,7 @@ export const QuickNoteWindow: React.FC = () => {
                             type="button"
                             onClick={() => void handleCopyNoteEntity(chip.value, copyKey, `Đã chép SĐT ${chip.label}!`)}
                             className={cn(
-                              "w-[26px] h-[26px] rounded-full inline-flex items-center justify-center active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/40 transition-[transform,background-color,color,box-shadow] duration-150 cursor-pointer shrink-0",
+                              "w-[26px] h-[26px] rounded-full inline-flex items-center justify-center active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/40 transition-[transform,background-color,color] duration-150 cursor-pointer shrink-0",
                               isCopied
                                 ? "bg-[#248a3d]/12 dark:bg-[#30d158]/20 text-[#248a3d] dark:text-[#30d158]"
                                 : "text-[#6e6e73] dark:text-[#a1a1a6] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-white dark:hover:bg-white/[0.12] hover:shadow-[0_1px_3px_rgba(0,0,0,0.08)]"
@@ -6905,7 +6904,7 @@ export const QuickNoteWindow: React.FC = () => {
                         >
                           <a
                             href={`mailto:${encodeURIComponent(chip.value.trim())}`}
-                            className="h-full pl-2.5 pr-2.5 rounded-full inline-flex items-center gap-1.5 text-[12px] font-medium text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-white dark:hover:bg-white/[0.12] hover:shadow-[0_1px_3px_rgba(0,0,0,0.08)] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/40 transition-[transform,background-color,box-shadow] duration-150"
+                            className="h-full pl-2.5 pr-2.5 rounded-full inline-flex items-center gap-1.5 text-[12px] font-medium text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-white dark:hover:bg-white/[0.12] hover:shadow-[0_1px_3px_rgba(0,0,0,0.08)] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/40 transition-[transform,background-color] duration-150"
                             title={`Gửi email tới ${chip.value}`}
                           >
                             <SFEnvelope size={11.5} className="text-[#5856d6] dark:text-[#7d7aff] shrink-0" />
@@ -6916,7 +6915,7 @@ export const QuickNoteWindow: React.FC = () => {
                             type="button"
                             onClick={() => void handleCopyNoteEntity(chip.value, copyKey, `Đã chép email ${chip.value}!`)}
                             className={cn(
-                              "w-[26px] h-[26px] rounded-full inline-flex items-center justify-center active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/40 transition-[transform,background-color,color,box-shadow] duration-150 cursor-pointer shrink-0",
+                              "w-[26px] h-[26px] rounded-full inline-flex items-center justify-center active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/40 transition-[transform,background-color,color] duration-150 cursor-pointer shrink-0",
                               isCopied
                                 ? "bg-[#248a3d]/12 dark:bg-[#30d158]/20 text-[#248a3d] dark:text-[#30d158]"
                                 : "text-[#6e6e73] dark:text-[#a1a1a6] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-white dark:hover:bg-white/[0.12] hover:shadow-[0_1px_3px_rgba(0,0,0,0.08)]"
@@ -6940,7 +6939,7 @@ export const QuickNoteWindow: React.FC = () => {
                             const safeUrl = sanitizeUrl(chip.value);
                             if (safeUrl) window.open(safeUrl, '_blank', 'noopener,noreferrer');
                           }}
-                          className="group/link h-full pl-2.5 pr-2.5 rounded-full inline-flex items-center gap-1.5 text-[12px] font-medium text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-white dark:hover:bg-white/[0.12] hover:shadow-[0_1px_3px_rgba(0,0,0,0.08)] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/40 transition-[transform,background-color,box-shadow] duration-150 cursor-pointer"
+                          className="group/link h-full pl-2.5 pr-2.5 rounded-full inline-flex items-center gap-1.5 text-[12px] font-medium text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-white dark:hover:bg-white/[0.12] hover:shadow-[0_1px_3px_rgba(0,0,0,0.08)] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/40 transition-[transform,background-color] duration-150 cursor-pointer"
                           title={`Mở ${chip.value}`}
                         >
                           <SFLink size={11.5} className="text-[#0071e3] dark:text-[#4da6ff] shrink-0" />
@@ -6952,7 +6951,7 @@ export const QuickNoteWindow: React.FC = () => {
                           type="button"
                           onClick={() => void handleCopyNoteEntity(chip.value, copyKey, `Đã chép link ${chip.label}!`)}
                           className={cn(
-                            "w-[26px] h-[26px] rounded-full inline-flex items-center justify-center active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/40 transition-[transform,background-color,color,box-shadow] duration-150 cursor-pointer shrink-0",
+                            "w-[26px] h-[26px] rounded-full inline-flex items-center justify-center active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/40 transition-[transform,background-color,color] duration-150 cursor-pointer shrink-0",
                             isCopied
                               ? "bg-[#248a3d]/12 dark:bg-[#30d158]/20 text-[#248a3d] dark:text-[#30d158]"
                               : "text-[#6e6e73] dark:text-[#a1a1a6] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-white dark:hover:bg-white/[0.12] hover:shadow-[0_1px_3px_rgba(0,0,0,0.08)]"

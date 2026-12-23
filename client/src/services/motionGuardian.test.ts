@@ -424,4 +424,54 @@ assert.ok(
 );
 console.log('[PASS] 14. Master Audit Accessibility, Solid-Surface Toast & Zero Dead Animation Guards passed');
 
+// 15. Master Audit Pass 2 Anti-Regression Guards (Zero Box-Shadow Transitions, Zero Layout will-change, Borderless PO KPI, Keyboard Focus Rings)
+const pass2NoBoxShadowFiles = [
+  path.join(srcDir, 'features', 'workspace', 'components', 'AccountTableRow.tsx'),
+  path.join(srcDir, 'features', 'workspace', 'components', 'LinkTableRow.tsx'),
+  path.join(srcDir, 'features', 'workspace', 'components', 'StoreTableRow.tsx'),
+  path.join(srcDir, 'components', 'ui', 'AppleDatePicker.tsx'),
+  path.join(srcDir, 'features', 'po', 'POColumnFilterPopover.tsx'),
+  path.join(srcDir, 'features', 'po', 'POReminderSettingsModal.tsx'),
+  path.join(srcDir, 'features', 'po', 'PurchaseOrdersPage.tsx'),
+  path.join(srcDir, 'components', 'security', 'LocalLockScreen.tsx'),
+  path.join(srcDir, 'features', 'settings', 'components', 'ShieldTab.tsx'),
+  path.join(srcDir, 'components', 'notes', 'quick-note', 'FilePreviewLightbox.tsx'),
+  path.join(srcDir, 'components', 'notes', 'QuickNoteWindow.tsx'),
+  path.join(srcDir, 'components', 'notes', 'image-editor', 'AppleColorSpectrum.tsx'),
+  path.join(srcDir, 'components', 'notes', 'ImageEditorModal.tsx'),
+];
+for (const filePath of pass2NoBoxShadowFiles) {
+  const src = fs.readFileSync(filePath, 'utf8');
+  assert.ok(
+    !/transition-\[[^\]]*box-shadow[^\]]*\]/.test(src),
+    `${path.basename(filePath)} must not animate box-shadow in transition-[...] (causes main-thread paint thrashing)`
+  );
+}
+const lightboxTsx = fs.readFileSync(
+  path.join(srcDir, 'components', 'notes', 'quick-note', 'FilePreviewLightbox.tsx'),
+  'utf8'
+);
+assert.ok(
+  !/will-change-\[width,height/.test(lightboxTsx),
+  'FilePreviewLightbox.tsx must not promote layout properties (width/height) via will-change'
+);
+assert.ok(
+  !/appleDropIconFloat|apple-dropzone-icon-float/.test(indexCss) &&
+    !/apple-dropzone-icon-float/.test(quickNoteTsx),
+  'index.css and QuickNoteWindow.tsx must not use continuous infinite dropzone float animation'
+);
+const poColFilterTsx = fs.readFileSync(
+  path.join(srcDir, 'features', 'po', 'POColumnFilterPopover.tsx'),
+  'utf8'
+);
+assert.ok(
+  /group\/day[^\n]*focus-visible:ring-2/.test(poColFilterTsx),
+  'POColumnFilterPopover.tsx calendar day buttons must preserve visible keyboard focus ring'
+);
+assert.ok(
+  /rounded-\[18px\]\s+border-0/.test(poPageTsx),
+  'PurchaseOrdersPage.tsx PO KPI cards must remain strictly borderless (border-0 tonal elevation)'
+);
+console.log('[PASS] 15. Master Audit Pass 2 Zero Box-Shadow Transitions, Focus Rings & Borderless KPI Guards passed');
+
 console.log('=== ALL WCAG REDUCED-MOTION, LOW-POWER & ANTI-LAG PERFORMANCE TESTS PASSED ===');

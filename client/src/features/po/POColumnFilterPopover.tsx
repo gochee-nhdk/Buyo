@@ -628,7 +628,7 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
                 type="button"
                 onClick={() => setPickingEnd('from')}
                 className={cn(
-                  'px-2.5 py-1.5 rounded-[10px] bg-[#f5f5f7] dark:bg-[#2c2c2e] border text-left transition-[border-color,box-shadow,background-color] duration-micro cursor-pointer',
+                  'px-2.5 py-1.5 rounded-[10px] bg-[#f5f5f7] dark:bg-[#2c2c2e] border text-left transition-[border-color,background-color] duration-micro cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/45',
                   pickingEnd === 'from'
                     ? 'bg-white dark:bg-[#1c1c1e] border-[#0071e3] ring-2 ring-[#0071e3]/15'
                     : 'border-transparent hover:border-black/[0.1] dark:hover:border-white/[0.12]'
@@ -645,7 +645,7 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
                 type="button"
                 onClick={() => setPickingEnd('to')}
                 className={cn(
-                  'px-2.5 py-1.5 rounded-[10px] bg-[#f5f5f7] dark:bg-[#2c2c2e] border text-left transition-[border-color,box-shadow,background-color] duration-micro cursor-pointer',
+                  'px-2.5 py-1.5 rounded-[10px] bg-[#f5f5f7] dark:bg-[#2c2c2e] border text-left transition-[border-color,background-color] duration-micro cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/45',
                   pickingEnd === 'to'
                     ? 'bg-white dark:bg-[#1c1c1e] border-[#0071e3] ring-2 ring-[#0071e3]/15'
                     : 'border-transparent hover:border-black/[0.1] dark:hover:border-white/[0.12]'
@@ -747,7 +747,7 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
                         if (pickingEnd === 'to' && dateFrom) setHoverDateISO(cell.iso);
                       }}
                       onClick={() => handlePickCalendarDate(cell.iso)}
-                      className="group/day relative h-8 w-full flex items-center justify-center cursor-pointer outline-none"
+                      className="group/day relative h-8 w-full flex items-center justify-center cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/50 focus-visible:rounded-full"
                     >
                       {isInRange && (
                         <span
@@ -779,7 +779,7 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
                       )}
                       <span
                         className={cn(
-                          'relative z-10 w-7 h-7 rounded-full flex items-center justify-center text-[12px] tabular-nums transition-[background-color,color,transform,box-shadow] duration-micro ease-spring group-active/day:scale-90',
+                          'relative z-10 w-7 h-7 rounded-full flex items-center justify-center text-[12px] tabular-nums transition-[background-color,color,transform] duration-micro ease-spring group-active/day:scale-90',
                           isEndpoint
                             ? 'bg-[#0071e3] dark:bg-[#0a84ff] text-white font-bold shadow-[0_2px_8px_rgba(0,113,227,0.34)]'
                             : isInRange

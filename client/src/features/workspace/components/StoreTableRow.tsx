@@ -63,7 +63,7 @@ export const StoreTableRow = React.memo<StoreTableRowProps>(({
         dragHandlePressedRef.current = false;
         onDragEnd();
       }}
-      className={`transition-[background-color,box-shadow,opacity] duration-180 ease-smooth group relative ${
+      className={`transition-[background-color,opacity] duration-180 ease-smooth group relative ${
         isDragged
           ? 'bg-[#0071e3]/[0.06] dark:bg-[#2997ff]/[0.1] shadow-[inset_3px_0_0_#0071e3] dark:shadow-[inset_3px_0_0_#2997ff]'
           : isSelected

@@ -128,12 +128,9 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
         role="alert"
         className="relative min-h-[100dvh] w-full flex items-center justify-center p-4 sm:p-8 bg-[#f5f5f7] dark:bg-[#121216] font-sans select-none overflow-hidden"
       >
-        <div className="ambient-glow-azure opacity-50 pointer-events-none" />
-        <div className="ambient-glow-sunset opacity-35 pointer-events-none" />
-
-        <div className="apple-modal-panel-enter relative w-full max-w-lg p-6 sm:p-8 rounded-[28px] bg-white dark:bg-[#1c1c1e] border border-white/80 dark:border-white/15 shadow-[0_24px_80px_rgba(0,0,0,0.12),inset_0_1.5px_1px_rgba(255,255,255,1),inset_0_-1px_1.5px_rgba(0,0,0,0.06)] dark:shadow-[0_28px_90px_rgba(0,0,0,0.85),inset_0_1px_1px_rgba(255,255,255,0.18)] flex flex-col items-center text-center z-10">
-          <div className="relative w-16 h-16 rounded-2xl bg-gradient-to-b from-amber-400/25 to-rose-500/15 dark:from-amber-400/20 dark:to-rose-500/20 border border-amber-500/30 flex items-center justify-center text-amber-500 dark:text-amber-400 shadow-lg shadow-amber-500/15 mb-4">
-            <SFExclamationmarkTriangleFill size={30} className="drop-shadow-xs" />
+        <div className="apple-modal-panel-enter relative w-full max-w-lg p-6 sm:p-8 rounded-[28px] bg-white dark:bg-[#1c1c1e] border border-black/[0.08] dark:border-white/15 shadow-[0_24px_64px_rgba(0,0,0,0.12)] dark:shadow-[0_28px_72px_rgba(0,0,0,0.75)] flex flex-col items-center text-center z-10">
+          <div aria-hidden="true" className="relative w-16 h-16 rounded-2xl bg-amber-500/12 dark:bg-amber-500/15 border border-amber-500/25 flex items-center justify-center text-amber-500 dark:text-amber-400 mb-4">
+            <SFExclamationmarkTriangleFill size={30} />
           </div>
 
           <h1 className="text-[19px] font-bold text-[#1d1d1f] dark:text-[#f5f5f7] tracking-tight mb-2">

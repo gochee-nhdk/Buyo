@@ -2689,14 +2689,7 @@ summary:focus-visible,
   }
 }
 
-@keyframes appleDropIconFloat {
-  0%, 100% {
-    transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
-  }
-  50% {
-    transform: translate3d(0, -4px, 0) scale3d(1.03, 1.03, 1);
-  }
-}
+
 
 .apple-dropzone-scrim-enter {
   will-change: opacity;
@@ -2718,10 +2711,7 @@ summary:focus-visible,
   animation: appleDropCardExit 170ms cubic-bezier(0.32, 0, 0.67, 0) both;
 }
 
-.apple-dropzone-icon-float {
-  will-change: transform;
-  animation: appleDropIconFloat 2.4s ease-in-out infinite;
-}
+
 
 /* Concentric Apple Focus Rings for Liquid Glass Controls */
 .liquid-glass-segmented-track button:focus-visible {
@@ -2739,7 +2729,6 @@ summary:focus-visible,
    (Older iOS 14/15 Safari, Android 9/10 WebView, Low-RAM/Low-Core PCs)
    ========================================================================== */
 .fm-legacy-gpu .glass-material,
-.fm-legacy-gpu .liquid-glass-panel,
 .fm-legacy-gpu .liquid-lens-pill,
 .fm-legacy-gpu .liquid-lens-circle,
 .fm-legacy-gpu .glass-btn {
@@ -2747,7 +2736,6 @@ summary:focus-visible,
 }
 
 .dark.fm-legacy-gpu .glass-material,
-.dark.fm-legacy-gpu .liquid-glass-panel,
 .dark.fm-legacy-gpu .liquid-lens-pill,
 .dark.fm-legacy-gpu .liquid-lens-circle,
 .dark.fm-legacy-gpu .glass-btn {
@@ -3705,9 +3693,7 @@ summary:focus-visible,
   );
 }
 
-.apple-stagger-item {
-  animation-delay: calc(min(var(--stagger-index, 0), 8) * var(--motion-stagger));
-}
+
 
 /* ==========================================================================
    Universal Apple Tactile Button Motion - 120 FPS Composited Spring Physics
@@ -3823,36 +3809,30 @@ button:not(:disabled):not([data-no-motion]):active,
   }
 }
 
-.scrollbar-thin,
-.fm-scroll-area {
+.scrollbar-thin {
   scrollbar-width: thin;
   scrollbar-color: rgba(0, 0, 0, 0.20) transparent;
 }
 
-.dark .scrollbar-thin,
-.dark .fm-scroll-area {
+.dark .scrollbar-thin {
   scrollbar-color: rgba(255, 255, 255, 0.22) transparent;
 }
 
-.scrollbar-thin::-webkit-scrollbar,
-.fm-scroll-area::-webkit-scrollbar {
+.scrollbar-thin::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 
-.scrollbar-thin::-webkit-scrollbar-track,
-.fm-scroll-area::-webkit-scrollbar-track {
+.scrollbar-thin::-webkit-scrollbar-track {
   background: transparent;
 }
 
-.scrollbar-thin::-webkit-scrollbar-thumb,
-.fm-scroll-area::-webkit-scrollbar-thumb {
+.scrollbar-thin::-webkit-scrollbar-thumb {
   background-color: rgba(0, 0, 0, 0.18);
   border-radius: 9999px;
 }
 
-.dark .scrollbar-thin::-webkit-scrollbar-thumb,
-.dark .fm-scroll-area::-webkit-scrollbar-thumb {
+.dark .scrollbar-thin::-webkit-scrollbar-thumb {
   background-color: rgba(255, 255, 255, 0.22);
 }
 

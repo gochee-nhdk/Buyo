@@ -278,7 +278,7 @@ export const POReminderSettingsModal: React.FC<POReminderSettingsModalProps> = (
                   value={emailInput}
                   onChange={(e) => setEmailInput(e.target.value)}
                   placeholder="buyer@company.vn"
-                  className="w-full h-9 px-3 rounded-xl bg-white dark:bg-[#1c1c1e] border border-black/12 dark:border-white/15 text-[16px] sm:text-[13.5px] text-[#1d1d1f] dark:text-[#f5f5f7] outline-none focus:border-[#0071e3] focus:ring-2 focus:ring-[#0071e3]/15 transition-[border-color,box-shadow] duration-micro"
+                  className="w-full h-9 px-3 rounded-xl bg-white dark:bg-[#1c1c1e] border border-black/12 dark:border-white/15 text-[16px] sm:text-[13.5px] text-[#1d1d1f] dark:text-[#f5f5f7] outline-none focus:border-[#0071e3] focus:ring-2 focus:ring-[#0071e3]/15 transition-colors duration-micro"
                 />
               </div>
             )}

@@ -509,7 +509,7 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
           contentClassName="w-full max-w-lg p-6 rounded-[24px] bg-white dark:bg-[#1c1c1e] border border-black/10 dark:border-white/12 shadow-2xl space-y-4"
         >
           <div className="flex items-center gap-3 text-[#1d1d1f] dark:text-white">
-            <div className="w-11 h-11 rounded-2xl bg-gradient-to-b from-[#0071e3]/15 to-[#0071e3]/5 text-[#0071e3] dark:text-[#2997ff] flex items-center justify-center border border-[#0071e3]/20 shadow-xs">
+            <div className="w-11 h-11 rounded-2xl bg-[#0071e3]/10 dark:bg-[#2997ff]/15 text-[#0071e3] dark:text-[#2997ff] flex items-center justify-center border border-[#0071e3]/20">
               <SFBookmark size={20} />
             </div>
             <div>
@@ -719,7 +719,7 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
                       setPinMismatch(false);
                     }}
                     placeholder="Nhập Passphrase mới (≥ 8 ký tự)"
-                    className="w-full pl-3.5 pr-10 py-2.5 rounded-[14px] text-[16px] sm:text-[13.5px] bg-[#f5f5f7] dark:bg-white/[0.08] border border-black/[0.1] dark:border-white/[0.14] text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#86868b] dark:placeholder:text-[#98989f] outline-none focus:outline-none focus:border-[#0071e3] dark:focus:border-[#2997ff] focus:ring-3 focus:ring-[#0071e3]/20 transition-[border-color,box-shadow] duration-150"
+                    className="w-full pl-3.5 pr-10 py-2.5 rounded-[14px] text-[16px] sm:text-[13.5px] bg-[#f5f5f7] dark:bg-white/[0.08] border border-black/[0.1] dark:border-white/[0.14] text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#86868b] dark:placeholder:text-[#98989f] outline-none focus:outline-none focus:border-[#0071e3] dark:focus:border-[#2997ff] focus:ring-3 focus:ring-[#0071e3]/20 transition-colors duration-150"
                   />
                   <button
                     type="button"
@@ -741,7 +741,7 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
                       setPinMismatch(false);
                     }}
                     placeholder="Nhập lại Passphrase để xác nhận"
-                    className="w-full pl-3.5 pr-10 py-2.5 rounded-[14px] text-[16px] sm:text-[13.5px] bg-[#f5f5f7] dark:bg-white/[0.08] border border-black/[0.1] dark:border-white/[0.14] text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#86868b] dark:placeholder:text-[#98989f] outline-none focus:outline-none focus:border-[#0071e3] dark:focus:border-[#2997ff] focus:ring-3 focus:ring-[#0071e3]/20 transition-[border-color,box-shadow] duration-150"
+                    className="w-full pl-3.5 pr-10 py-2.5 rounded-[14px] text-[16px] sm:text-[13.5px] bg-[#f5f5f7] dark:bg-white/[0.08] border border-black/[0.1] dark:border-white/[0.14] text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#86868b] dark:placeholder:text-[#98989f] outline-none focus:outline-none focus:border-[#0071e3] dark:focus:border-[#2997ff] focus:ring-3 focus:ring-[#0071e3]/20 transition-colors duration-150"
                   />
                   <button
                     type="button"
@@ -960,7 +960,7 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
                       setPinRemoveMismatch(false);
                     }}
                     placeholder="Nhập Passphrase hiện tại..."
-                    className="w-full pl-3.5 pr-10 py-2.5 rounded-[14px] text-[16px] sm:text-[13.5px] bg-[#f5f5f7] dark:bg-white/[0.08] border border-black/[0.1] dark:border-white/[0.14] text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#86868b] dark:placeholder:text-[#98989f] outline-none focus:outline-none focus:border-[#ff3b30] dark:focus:border-[#ff453a] focus:ring-3 focus:ring-[#ff3b30]/20 transition-[border-color,box-shadow] duration-150"
+                    className="w-full pl-3.5 pr-10 py-2.5 rounded-[14px] text-[16px] sm:text-[13.5px] bg-[#f5f5f7] dark:bg-white/[0.08] border border-black/[0.1] dark:border-white/[0.14] text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#86868b] dark:placeholder:text-[#98989f] outline-none focus:outline-none focus:border-[#ff3b30] dark:focus:border-[#ff453a] focus:ring-3 focus:ring-[#ff3b30]/20 transition-colors duration-150"
                   />
                   <button
                     type="button"
@@ -1163,7 +1163,7 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
                       setOldPinMismatch(false);
                     }}
                     placeholder="Nhập Passphrase hiện tại..."
-                    className="w-full pl-3.5 pr-10 py-2.5 rounded-[14px] text-[16px] sm:text-[13.5px] bg-[#f5f5f7] dark:bg-white/[0.08] border border-black/[0.1] dark:border-white/[0.14] text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#86868b] dark:placeholder:text-[#98989f] outline-none focus:outline-none focus:border-[#0071e3] dark:focus:border-[#2997ff] focus:ring-3 focus:ring-[#0071e3]/20 transition-[border-color,box-shadow] duration-150"
+                    className="w-full pl-3.5 pr-10 py-2.5 rounded-[14px] text-[16px] sm:text-[13.5px] bg-[#f5f5f7] dark:bg-white/[0.08] border border-black/[0.1] dark:border-white/[0.14] text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#86868b] dark:placeholder:text-[#98989f] outline-none focus:outline-none focus:border-[#0071e3] dark:focus:border-[#2997ff] focus:ring-3 focus:ring-[#0071e3]/20 transition-colors duration-150"
                   />
                   <button
                     type="button"

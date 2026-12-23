@@ -581,7 +581,7 @@ export const AiKeysTab: React.FC = React.memo(() => {
                 value={newKeyInput}
                 onChange={(e) => setNewKeyInput(e.target.value)}
                 placeholder="Dán mã Google Gemini API Key (AIzaSy... hoặc AQ.Ab...)"
-                className="w-full pl-9 pr-3.5 py-2 text-[13px] font-mono rounded-xl bg-white dark:bg-white/10 border border-black/15 dark:border-white/15 outline-none text-[#1d1d1f] dark:text-white placeholder-[#86868b] focus:border-[#0071e3] dark:focus:border-[#2997ff] transition-colors"
+                className="w-full pl-9 pr-3.5 py-2 text-[13px] font-mono rounded-xl bg-white dark:bg-white/10 border border-black/15 dark:border-white/15 outline-none text-[#1d1d1f] dark:text-white placeholder-[#86868b] focus:border-[#0071e3] dark:focus:border-[#2997ff] focus-visible:ring-2 focus-visible:ring-[#0071e3]/25 transition-colors"
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') {
                     e.preventDefault();

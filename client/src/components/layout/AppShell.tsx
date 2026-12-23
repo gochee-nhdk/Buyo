@@ -872,7 +872,7 @@ export const AppShell: React.FC = () => {
                     handleCloseMobileMenu();
                     void handleLogoClick(e);
                   }}
-                  className="flex items-center gap-3 text-left min-w-0 flex-1 group cursor-pointer outline-none select-none [-webkit-tap-highlight-color:transparent]"
+                  className="flex items-center gap-3 text-left min-w-0 flex-1 group cursor-pointer rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/50 select-none [-webkit-tap-highlight-color:transparent]"
                   title="Làm mới ứng dụng & dọn bộ nhớ tạm"
                   aria-label="Làm mới ứng dụng và dọn bộ nhớ tạm"
                 >

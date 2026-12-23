@@ -291,7 +291,7 @@ export const AppleColorSpectrum: React.FC<AppleColorSpectrumProps> = ({
                 aria-pressed={isSelected}
                 title={swatch.name}
                 className={cn(
-                  'w-5 h-5 rounded-full border transition-[transform,box-shadow,border-color] duration-150 ease-spring hover:scale-110 active:scale-90 cursor-pointer mx-auto',
+                  'w-5 h-5 rounded-full border transition-[transform,border-color] duration-150 ease-spring hover:scale-110 active:scale-90 cursor-pointer mx-auto',
                   isSelected
                     ? 'border-white ring-[2px] ring-[#0A84FF] ring-offset-[1.5px] ring-offset-[#1c1c1e]'
                     : swatch.hex === '#000000'
@@ -314,7 +314,7 @@ export const AppleColorSpectrum: React.FC<AppleColorSpectrumProps> = ({
             title={`Màu hiện tại: ${activeHex}`}
           />
 
-          <label className="flex-1 flex items-center gap-1 h-7 px-2.5 rounded-[9px] bg-white/[0.08] border border-white/12 focus-within:border-[#0A84FF] focus-within:bg-white/[0.12] focus-within:ring-2 focus-within:ring-[#0A84FF]/28 transition-[background-color,border-color,box-shadow] duration-180 ease-spring cursor-text">
+          <label className="flex-1 flex items-center gap-1 h-7 px-2.5 rounded-[9px] bg-white/[0.08] border border-white/12 focus-within:border-[#0A84FF] focus-within:bg-white/[0.12] focus-within:ring-2 focus-within:ring-[#0A84FF]/28 transition-[background-color,border-color] duration-180 ease-spring cursor-text">
             <span className="text-[11.5px] font-sans font-semibold text-white/50 select-none">#</span>
             <input
               type="text"

@@ -254,9 +254,9 @@ export const MapPreviewModal: React.FC<MapPreviewModalProps> = ({
           {/* Apple Window Header */}
         <div className="px-5 sm:px-6 py-3.5 border-b border-black/[0.06] dark:border-white/10 flex items-center justify-between gap-4 bg-[#fbfbfd]/90 dark:bg-white/[0.03] shrink-0">
           <div className="flex items-center gap-3.5 min-w-0">
-            {/* Apple Maps App Lens Icon */}
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-b from-[#2997ff] to-[#0066cc] flex items-center justify-center text-white shadow-[0_4px_12px_rgba(0,113,227,0.35),inset_0_1px_1px_rgba(255,255,255,0.7)] border border-white/40 shrink-0">
-              <SFMappinAndEllipse size={20} className="drop-shadow-xs" />
+            {/* Apple Maps Solid Icon Badge */}
+            <div aria-hidden="true" className="w-10 h-10 rounded-2xl bg-[#0071e3] dark:bg-[#0a84ff] flex items-center justify-center text-white shrink-0">
+              <SFMappinAndEllipse size={20} />
             </div>
 
             <div className="min-w-0">
@@ -310,7 +310,7 @@ export const MapPreviewModal: React.FC<MapPreviewModalProps> = ({
               href={externalUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[12px] font-semibold text-white bg-gradient-to-b from-[#007aff] to-[#0062cc] shadow-[0_4px_12px_rgba(0,122,255,0.35),inset_0_1px_1px_rgba(255,255,255,0.6)] border border-white/30 active:scale-95 transition-[transform,opacity,background-color,border-color,color] cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[12px] font-semibold text-white bg-[#0071e3] hover:bg-[#0062cc] dark:bg-[#0a84ff] dark:hover:bg-[#0071e3] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/50 focus-visible:ring-offset-2 transition-[transform,opacity,background-color,color] cursor-pointer"
               title="Mở trên ứng dụng Google Maps ngoài"
             >
               <SFLocationFill size={14} />

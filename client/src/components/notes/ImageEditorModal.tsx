@@ -3424,7 +3424,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                           aria-label="Mở bảng màu quang phổ"
                           aria-expanded={isMainSpectrumOpen}
                           className={cn(
-                            "relative w-8 h-8 rounded-[10px] shrink-0 cursor-pointer flex items-center justify-center touch-manipulation transition-[transform,box-shadow] duration-200 ease-spring hover:scale-[1.06] active:scale-[0.94] shadow-[0_2px_8px_rgba(0,0,0,0.35)]",
+                            "relative w-8 h-8 rounded-[10px] shrink-0 cursor-pointer flex items-center justify-center touch-manipulation transition-transform duration-200 ease-spring hover:scale-[1.06] active:scale-[0.94] shadow-[0_2px_8px_rgba(0,0,0,0.35)]",
                             isMainSpectrumOpen && "ring-2 ring-[#0A84FF] ring-offset-2 ring-offset-[#1c1c1e]"
                           )}
                           style={{
@@ -4138,7 +4138,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                   <div className="relative" ref={fontSizePopoverRef}>
                     <div
                       className={cn(
-                        "h-8 px-1 rounded-full border flex items-center gap-0.5 transition-[background-color,border-color,box-shadow] duration-180 ease-spring",
+                        "h-8 px-1 rounded-full border flex items-center gap-0.5 transition-[background-color,border-color] duration-180 ease-spring",
                         isFontSizeOpen
                           ? "bg-white/[0.13] border-[#0A84FF]/65 shadow-[0_0_0_2px_rgba(10,132,255,0.18)]"
                           : "bg-white/[0.08] border-white/[0.10] hover:bg-white/[0.11]"
@@ -4157,7 +4157,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                       </button>
 
                       <label
-                        className="h-6 px-2 rounded-full bg-white/[0.07] hover:bg-white/[0.11] focus-within:bg-white/[0.16] focus-within:ring-1 focus-within:ring-[#0A84FF]/75 flex items-center justify-center gap-0.5 cursor-text transition-[background-color,box-shadow] duration-150 ease-spring"
+                        className="h-6 px-2 rounded-full bg-white/[0.07] hover:bg-white/[0.11] focus-within:bg-white/[0.16] focus-within:ring-1 focus-within:ring-[#0A84FF]/75 flex items-center justify-center gap-0.5 cursor-text transition-colors duration-150 ease-spring"
                         title="Nhập bất kỳ cỡ chữ nào (không giới hạn) hoặc dùng phím ↑/↓"
                       >
                         <input
@@ -4287,7 +4287,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                                 type="button"
                                 onClick={() => handleFontSizeChange(preset)}
                                 className={cn(
-                                  "h-7 rounded-[10px] text-[11.5px] font-medium tabular-nums active:scale-92 transition-[transform,background-color,color,box-shadow] duration-150 ease-spring cursor-pointer",
+                                  "h-7 rounded-[10px] text-[11.5px] font-medium tabular-nums active:scale-92 transition-[transform,background-color,color] duration-150 ease-spring cursor-pointer",
                                   active
                                     ? "fm-primary-pill-surface text-white font-semibold"
                                     : "bg-white/[0.06] text-white/82 hover:bg-white/[0.14] hover:text-white"

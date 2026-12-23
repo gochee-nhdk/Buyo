@@ -1113,7 +1113,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
       {orders.length === 0 && (
         <div
           className={cn(
-            'relative overflow-hidden rounded-[20px] border border-dashed px-5 py-4 transition-[border-color,background-color,box-shadow] duration-micro ease-smooth',
+            'relative overflow-hidden rounded-[20px] border border-dashed px-5 py-4 transition-[border-color,background-color] duration-micro ease-smooth',
             isDragOver
               ? 'border-[#0071e3] bg-[#0071e3]/[0.055] dark:bg-[#0a84ff]/[0.14] ring-[3px] ring-[#0071e3]/18 shadow-[0_14px_36px_rgba(0,113,227,0.16)]'
               : 'border-black/[0.12] dark:border-white/[0.14] bg-white dark:bg-[#141418] shadow-[0_4px_20px_rgba(0,0,0,0.03)] dark:shadow-[0_6px_24px_rgba(0,0,0,0.36)] hover:border-[#0071e3]/40 dark:hover:border-[#0a84ff]/40'
@@ -1123,7 +1123,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
             <div className="flex items-center gap-3.5 min-w-0">
               <div
                 className={cn(
-                  'w-10 h-10 rounded-[13px] flex items-center justify-center shrink-0 transition-[transform,background-color,box-shadow,color] duration-micro ease-spring',
+                  'w-10 h-10 rounded-[13px] flex items-center justify-center shrink-0 transition-[transform,background-color,color] duration-micro ease-spring',
                   isDragOver
                     ? 'bg-[#0071e3] text-white scale-[1.06] shadow-[0_8px_20px_rgba(0,113,227,0.32)]'
                     : 'bg-[#0071e3]/[0.09] dark:bg-[#0a84ff]/[0.18] text-[#0071e3] dark:text-[#5ac8fa]'
@@ -1632,7 +1632,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
                             data-no-motion
                             aria-expanded={isExpanded}
                             onClick={() => handleToggleVendorGroup(group.key, isExpanded)}
-                            className="min-w-0 flex-1 py-0.5 text-left bg-transparent border-0 outline-none focus:outline-none cursor-pointer"
+                            className="min-w-0 flex-1 py-0.5 text-left bg-transparent border-0 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/45 cursor-pointer"
                           >
                             <span className="block text-[13.5px] font-bold text-[#1d1d1f] dark:text-[#f5f5f7] line-clamp-2 sm:truncate">
                               {group.vendorName}
