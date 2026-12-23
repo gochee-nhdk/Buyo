@@ -42,7 +42,7 @@ async function copyTextSafe(text: string): Promise<boolean> {
   }
 }
 
-export const QuickCopyChip: React.FC<QuickCopyChipProps> = ({
+export const QuickCopyChip: React.FC<QuickCopyChipProps> = React.memo(({
   value,
   copyValue,
   label,
@@ -126,4 +126,6 @@ export const QuickCopyChip: React.FC<QuickCopyChipProps> = ({
       )}
     </button>
   );
-};
+});
+
+QuickCopyChip.displayName = 'QuickCopyChip';

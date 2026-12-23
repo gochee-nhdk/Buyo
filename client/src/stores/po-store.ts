@@ -138,22 +138,65 @@ export const usePOStore = create<POStoreState>((set, get) => ({
   clearUploadQueue: () => set({ uploadQueue: [] }),
 
   markReceived: async (id, trackingNote) => {
-    const updated = await poService.markReceived(id, trackingNote);
-    set((state) => {
-      const sorted = sortPurchaseOrders(state.orders.map((o) => (o.id === id ? updated : o)));
-      return { orders: sorted, urgentCount: countUrgent(sorted) };
-    });
-    return updated;
+    const prevOrders = get().orders;
+    const prevUrgent = get().urgentCount;
+    const current = prevOrders.find((o) => o.id === id);
+    if (current) {
+      const nowIso = new Date().toISOString();
+      const optimistic: PurchaseOrderRecord = {
+        ...current,
+        items: current.items.map((it) => ({ ...it, qtyReceived: it.qtyOrdered })),
+        status: 'received',
+        receivedAt: nowIso,
+        unreceivedCheckedAt: null,
+        ...(trackingNote !== undefined ? { trackingNote } : {}),
+        updatedAt: nowIso,
+      };
+      const sorted = sortPurchaseOrders(prevOrders.map((o) => (o.id === id ? optimistic : o)));
+      set({ orders: sorted, urgentCount: countUrgent(sorted) });
+    }
+    try {
+      const updated = await poService.markReceived(id, trackingNote);
+      set((state) => {
+        const sorted = sortPurchaseOrders(state.orders.map((o) => (o.id === id ? updated : o)));
+        return { orders: sorted, urgentCount: countUrgent(sorted) };
+      });
+      return updated;
+    } catch (err) {
+      if (current) {
+        set({ orders: prevOrders, urgentCount: prevUrgent });
+      }
+      throw err;
+    }
   },
 
   toggleUnreceivedChecked: async (id, checked) => {
-    const current = get().orders.find((o) => o.id === id);
+    const prevOrders = get().orders;
+    const current = prevOrders.find((o) => o.id === id);
     const nextChecked = checked !== undefined ? checked : !current?.unreceivedCheckedAt;
-    const updated = await poService.markUnreceivedChecked(id, nextChecked);
-    set((state) => ({
-      orders: state.orders.map((o) => (o.id === id ? updated : o)),
-    }));
-    return updated;
+    if (current) {
+      const nowIso = new Date().toISOString();
+      const optimistic: PurchaseOrderRecord = {
+        ...current,
+        unreceivedCheckedAt: nextChecked ? nowIso : null,
+        updatedAt: nowIso,
+      };
+      set((state) => ({
+        orders: state.orders.map((o) => (o.id === id ? optimistic : o)),
+      }));
+    }
+    try {
+      const updated = await poService.markUnreceivedChecked(id, nextChecked);
+      set((state) => ({
+        orders: state.orders.map((o) => (o.id === id ? updated : o)),
+      }));
+      return updated;
+    } catch (err) {
+      if (current) {
+        set({ orders: prevOrders });
+      }
+      throw err;
+    }
   },
 
   markPartialReceived: async (id, receivedByLine, trackingNote) => {

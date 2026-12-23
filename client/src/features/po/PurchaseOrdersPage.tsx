@@ -87,8 +87,20 @@ const PO_PAGE_SIZE = 25;
 const SUPPLIER_GROUP_PAGE_SIZE = 10;
 const SUPPLIER_INITIAL_EXPANDED_COUNT = 2;
 
+const VI_NUMBER_FORMAT = new Intl.NumberFormat('vi-VN');
+const VI_TIME_FORMAT = new Intl.DateTimeFormat('vi-VN', { hour: '2-digit', minute: '2-digit' });
+
 const formatVND = (amount: number): string =>
-  `${Math.round(amount || 0).toLocaleString('vi-VN')} ₫`;
+  `${VI_NUMBER_FORMAT.format(Math.round(amount || 0))} ₫`;
+
+const formatShortCheckTime = (iso?: string | null): string => {
+  if (!iso) return '';
+  const dt = new Date(iso);
+  if (Number.isNaN(dt.getTime())) return '';
+  return VI_TIME_FORMAT.format(dt);
+};
+
+const PREPARED_ROW_CACHE = new WeakMap<PurchaseOrderRecord, { todayISO: string; row: PreparedPORow }>();
 
 const calcOverdueDays = (deliveryISO: string, todayISO: string): number => {
   if (!deliveryISO || deliveryISO >= todayISO) return 0;
@@ -359,6 +371,10 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
 
   const preparedRows = useMemo<PreparedPORow[]>(() => {
     return orders.map((po) => {
+      const cached = PREPARED_ROW_CACHE.get(po);
+      if (cached && cached.todayISO === todayISO) {
+        return cached.row;
+      }
       const status = computePOStatus(po, todayISO);
       const cleanPoNumber = stripPOPrefix(po.poNumber);
       let totalQty = 0;
@@ -386,24 +402,27 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
           ...itemParts,
         ].join(' ')
       );
-
-      return {
+      const isPending = po.status === 'scheduled' || po.status === 'partially_received';
+      const row: PreparedPORow = {
         po,
         status,
         cleanPoNumber,
         totalQty,
-        totalQtyLabel: totalQty.toLocaleString('vi-VN'),
+        totalQtyLabel: VI_NUMBER_FORMAT.format(totalQty),
         firstItemCode,
         firstItemName,
         deliveryDateLabel: formatISODateVi(po.deliveryDate),
         documentDateLabel: formatISODateVi(po.documentDate),
         grandTotalLabel: formatVND(po.grandTotal),
-        isPending: po.status === 'scheduled' || po.status === 'partially_received',
+        checkedTimeLabel: isPending && po.unreceivedCheckedAt ? formatShortCheckTime(po.unreceivedCheckedAt) : '',
+        isPending,
         overdueDays: status === 'overdue' ? calcOverdueDays(po.deliveryDate, todayISO) : 0,
         branchLabel,
         vendorNameTrimmed,
         searchBlob,
       };
+      PREPARED_ROW_CACHE.set(po, { todayISO, row });
+      return row;
     });
   }, [orders, todayISO]);
 
@@ -735,7 +754,6 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
 
   const handleToggleUnreceivedChecked = useCallback(async (e: React.MouseEvent, po: PurchaseOrderRecord) => {
     e.stopPropagation();
-    setQuickBusyId(po.id);
     try {
       const nextChecked = !po.unreceivedCheckedAt;
       await toggleUnreceivedChecked(po.id, nextChecked);
@@ -746,8 +764,6 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
       );
     } catch {
       toast.error('Không thể cập nhật trạng thái kiểm tra');
-    } finally {
-      setQuickBusyId(null);
     }
   }, [toggleUnreceivedChecked]);
 
@@ -1543,7 +1559,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
       />
 
       {/* Main PO Table / Empty State - aligned 1:1 with Buyo WorkspaceTables Apple HIG surface */}
-      <div className="rounded-[22px] border border-white/70 dark:border-white/10 bg-white dark:bg-[#141418]/95 overflow-hidden shadow-[0_8px_28px_rgba(0,0,0,0.04)] dark:shadow-[0_8px_28px_rgba(0,0,0,0.4)]">
+      <div className="rounded-[22px] bg-white dark:bg-[#141418] overflow-hidden shadow-[0_8px_28px_rgba(0,0,0,0.04)] dark:shadow-[0_8px_28px_rgba(0,0,0,0.4)]">
         {loading && !initialized ? (
           <div className="p-10 text-center text-[13.5px] text-[#6e6e73] dark:text-[#a1a1a6]">
             Đang tải danh sách đơn mua hàng...
@@ -1582,7 +1598,10 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
               return (
                 <div
                   key={group.key}
-                  className="bg-white dark:bg-[#141418] [content-visibility:auto] [contain-intrinsic-size:auto_56px]"
+                  className={cn(
+                    'bg-white dark:bg-[#141418]',
+                    !isExpanded && '[content-visibility:auto] [contain-intrinsic-size:auto_56px]'
+                  )}
                 >
                   <div className="px-3 sm:px-3.5 py-2.5 bg-[#f8f8fa] dark:bg-[#19191f] hover:bg-[#f2f2f7] dark:hover:bg-[#262630] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-2.5 transition-colors duration-micro select-none">
                     <div className="flex items-start sm:items-center gap-2 min-w-0 sm:flex-1">
@@ -1662,15 +1681,15 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
                     <div className="page-glide-enter">
                       {isDesktop ? (
                         <div className="overflow-x-auto scrollbar-thin border-t border-black/[0.05] dark:border-white/[0.07]">
-                          <table className="w-full text-left border-collapse text-[13px] text-[#1d1d1f] dark:text-[#f5f5f7]">
+                          <table className="w-full min-w-[960px] table-fixed text-left border-collapse text-[13px] text-[#1d1d1f] dark:text-[#f5f5f7]">
                             <colgroup>
-                              <col className="w-[44px]" />
-                              <col className="w-[118px]" />
-                              <col />
-                              <col className="w-[116px]" />
-                              <col />
-                              <col className="w-[132px]" />
-                              <col className="w-[156px]" />
+                              <col className="w-[40px]" />
+                              <col className="w-[100px]" />
+                              <col className="w-[22%]" />
+                              <col className="w-[102px]" />
+                              <col className="w-[24%]" />
+                              <col className="w-[122px]" />
+                              <col className="w-[136px]" />
                               <col className="w-[168px]" />
                             </colgroup>
                             <tbody className="divide-y divide-black/[0.045] dark:divide-white/[0.055]">
@@ -1736,20 +1755,20 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
           <>
             {isDesktop ? (
               <div className="overflow-x-auto scrollbar-thin">
-                <table className="w-full text-left border-collapse text-[13px] text-[#1d1d1f] dark:text-[#f5f5f7]">
+                <table className="w-full min-w-[960px] table-fixed text-left border-collapse text-[13px] text-[#1d1d1f] dark:text-[#f5f5f7]">
                 <colgroup>
-                  <col className="w-[44px]" />
-                  <col className="w-[118px]" />
-                  <col />
-                  <col className="w-[116px]" />
-                  <col />
-                  <col className="w-[132px]" />
-                  <col className="w-[156px]" />
+                  <col className="w-[40px]" />
+                  <col className="w-[100px]" />
+                  <col className="w-[22%]" />
+                  <col className="w-[102px]" />
+                  <col className="w-[24%]" />
+                  <col className="w-[122px]" />
+                  <col className="w-[136px]" />
                   <col className="w-[168px]" />
                 </colgroup>
                 <thead className="bg-[#f8f8fa] dark:bg-[#19191f] border-b border-black/[0.06] dark:border-white/[0.08] text-[12px] font-bold tracking-[0.01em] text-[#1d1d1f] dark:text-[#f5f5f7] select-none">
                   <tr>
-                    <th className="w-11 min-w-[44px] pl-4 pr-2 py-2.5 text-center">
+                    <th className="pl-3 pr-1.5 py-2.5 text-center">
                       <input
                         type="checkbox"
                         checked={allVisibleChecked}
@@ -1758,7 +1777,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
                         className="w-4 h-4 rounded text-[#0066cc] dark:text-[#2997ff] accent-[#0071e3] border-black/20 dark:border-white/20 focus:ring-0 focus:ring-offset-0 cursor-pointer active:scale-90 transition-transform duration-100 align-middle"
                       />
                     </th>
-                    <th className="w-[118px] max-w-[136px] py-2.5 px-2.5 whitespace-nowrap">
+                    <th className="py-2.5 px-2 whitespace-nowrap">
                       <button
                         type="button"
                         data-po-filter-trigger="true"
@@ -1788,7 +1807,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
                         )}
                       </button>
                     </th>
-                    <th className="min-w-[220px] py-2.5 px-2.5 whitespace-nowrap">
+                    <th className="py-2.5 px-2 whitespace-nowrap">
                       <button
                         type="button"
                         data-po-filter-trigger="true"
@@ -1818,7 +1837,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
                         )}
                       </button>
                     </th>
-                    <th className="w-[116px] py-2.5 px-2.5 whitespace-nowrap">
+                    <th className="py-2.5 px-2 whitespace-nowrap">
                       <button
                         type="button"
                         data-po-filter-trigger="true"
@@ -1848,8 +1867,8 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
                         )}
                       </button>
                     </th>
-                    <th className="min-w-[220px] py-2.5 px-2.5 whitespace-nowrap">Mặt Hàng & Mã Hàng</th>
-                    <th className="w-[132px] py-2.5 px-2.5 whitespace-nowrap text-right">
+                    <th className="py-2.5 px-2 whitespace-nowrap">Mặt Hàng & Mã Hàng</th>
+                    <th className="py-2.5 px-2 whitespace-nowrap text-right">
                       <button
                         type="button"
                         data-po-filter-trigger="true"
@@ -1879,7 +1898,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
                         )}
                       </button>
                     </th>
-                    <th className="w-[156px] py-2.5 px-2.5 whitespace-nowrap">
+                    <th className="py-2.5 px-2 whitespace-nowrap">
                       <button
                         type="button"
                         data-po-filter-trigger="true"
@@ -1909,7 +1928,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
                         )}
                       </button>
                     </th>
-                    <th className="sticky right-0 z-20 py-2.5 px-4 whitespace-nowrap text-center bg-[#f8f8fa] dark:bg-[#19191f] border-l border-black/[0.06] dark:border-white/[0.08]">Thao Tác</th>
+                    <th className="py-2.5 pl-2 pr-3 whitespace-nowrap text-right">Thao Tác</th>
                   </tr>
                 </thead>
                   <tbody className="divide-y divide-black/[0.045] dark:divide-white/[0.055]">

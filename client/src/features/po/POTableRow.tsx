@@ -42,6 +42,7 @@ export interface PreparedPORow {
   deliveryDateLabel: string;
   documentDateLabel: string;
   grandTotalLabel: string;
+  checkedTimeLabel: string;
   isPending: boolean;
   overdueDays: number;
   branchLabel: string;
@@ -59,17 +60,6 @@ interface PORowProps {
   onToggleUnreceivedChecked: (e: React.MouseEvent, po: PurchaseOrderRecord) => void;
 }
 
-function formatShortCheckTime(iso?: string | null): string {
-  if (!iso) return '';
-  try {
-    const dt = new Date(iso);
-    if (Number.isNaN(dt.getTime())) return '';
-    return dt.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
-  } catch {
-    return '';
-  }
-}
-
 export const PODesktopRow: React.FC<PORowProps> = React.memo(
   ({ row, checked, isBusy, onSelect, onToggleCheck, onQuickMarkReceived, onToggleUnreceivedChecked }) => {
     const {
@@ -82,12 +72,12 @@ export const PODesktopRow: React.FC<PORowProps> = React.memo(
       deliveryDateLabel,
       documentDateLabel,
       grandTotalLabel,
+      checkedTimeLabel,
       isPending,
       overdueDays,
     } = row;
     const badge = PO_STATUS_BADGE[status];
     const isUnreceivedChecked = Boolean(isPending && po.unreceivedCheckedAt);
-    const checkedTimeLabel = isUnreceivedChecked ? formatShortCheckTime(po.unreceivedCheckedAt) : '';
 
     return (
       <tr
@@ -101,13 +91,13 @@ export const PODesktopRow: React.FC<PORowProps> = React.memo(
           }
         }}
         className={cn(
-          'group transition-colors duration-micro cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5AC8FA]',
+          'group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5AC8FA]',
           checked
             ? 'bg-[#ebf3fc] dark:bg-[#172536] hover:bg-[#e1eefc] dark:hover:bg-[#1e324a]'
-            : 'bg-white dark:bg-[#141418] hover:bg-[#f2f5fa] dark:hover:bg-[#262630]'
+            : 'bg-white dark:bg-[#141418] hover:bg-[#f2f5fa] dark:hover:bg-[#22222b]'
         )}
       >
-        <td className="w-11 min-w-[44px] pl-4 pr-2 py-2.5 text-center" onClick={(e) => onToggleCheck(e, po.id)}>
+        <td className="pl-3 pr-1.5 py-2.5 text-center align-middle" onClick={(e) => onToggleCheck(e, po.id)}>
           <input
             type="checkbox"
             checked={checked}
@@ -116,8 +106,8 @@ export const PODesktopRow: React.FC<PORowProps> = React.memo(
             className="w-4 h-4 rounded text-[#0066cc] dark:text-[#2997ff] accent-[#0071e3] border-black/20 dark:border-white/20 focus:ring-0 focus:ring-offset-0 cursor-pointer active:scale-90 transition-transform duration-100 align-middle"
           />
         </td>
-        <td className="w-[118px] max-w-[136px] py-2.5 px-2.5 align-middle whitespace-nowrap">
-          <div className="flex items-center gap-1.5">
+        <td className="py-2.5 px-2 align-middle overflow-hidden">
+          <div className="flex items-center gap-1 min-w-0">
             <QuickCopyChip
               value={cleanPoNumber}
               copyValue={cleanPoNumber}
@@ -127,18 +117,18 @@ export const PODesktopRow: React.FC<PORowProps> = React.memo(
             />
             {po.needsReview && (
               <span title="Cần kiểm tra đối soát toán học">
-                <SFExclamationmarkTriangleFill size={13} className="text-amber-500 shrink-0" />
+                <SFExclamationmarkTriangleFill size={12.5} className="text-amber-500 shrink-0" />
               </span>
             )}
           </div>
           {po.note && (
-            <div className="mt-0.5 pl-1.5 text-[11px] text-[#6e6e73] dark:text-[#a1a1a6] truncate max-w-[116px]">
+            <div className="mt-0.5 text-[11px] text-[#6e6e73] dark:text-[#a1a1a6] truncate">
               {po.note}
             </div>
           )}
         </td>
-        <td className="min-w-[220px] max-w-[320px] xl:max-w-[380px] py-2.5 px-2.5 align-middle">
-          <div className="flex items-center gap-1.5">
+        <td className="py-2.5 px-2 align-middle overflow-hidden">
+          <div className="flex items-center gap-1 min-w-0">
             {po.vendorCode ? (
               <QuickCopyChip
                 value={po.vendorCode}
@@ -151,14 +141,17 @@ export const PODesktopRow: React.FC<PORowProps> = React.memo(
               <span className="text-[12.5px] font-medium text-[#6e6e73] dark:text-[#a1a1a6]">-</span>
             )}
           </div>
-          <div className="mt-0.5 text-[12px] font-medium text-[#515154] dark:text-[#c7c7cc] truncate">
+          <div
+            title={po.vendorName || 'Chưa rõ NCC'}
+            className="mt-0.5 text-[12px] font-medium text-[#515154] dark:text-[#c7c7cc] truncate"
+          >
             {po.vendorName || 'Chưa rõ NCC'}
           </div>
         </td>
-        <td className="w-[116px] py-2.5 px-2.5 align-middle whitespace-nowrap">
+        <td className="py-2.5 px-2 align-middle whitespace-nowrap">
           <div
             className={cn(
-              'font-semibold tabular-nums text-[13px]',
+              'font-semibold tabular-nums text-[12.5px]',
               status === 'overdue'
                 ? 'text-rose-600 dark:text-rose-400'
                 : status === 'due_today'
@@ -178,11 +171,14 @@ export const PODesktopRow: React.FC<PORowProps> = React.memo(
             )}
           </div>
         </td>
-        <td className="min-w-[220px] max-w-[320px] xl:max-w-[380px] py-2.5 px-2.5 align-middle">
-          <div className="text-[#1d1d1f] dark:text-[#f5f5f7] truncate font-medium text-[13px]">
+        <td className="py-2.5 px-2 align-middle overflow-hidden">
+          <div
+            title={firstItemName}
+            className="text-[#1d1d1f] dark:text-[#f5f5f7] truncate font-medium text-[12.5px]"
+          >
             {firstItemName}
           </div>
-          <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-[#6e6e73] dark:text-[#a1a1a6] tabular-nums">
+          <div className="mt-0.5 flex items-center gap-1.5 min-w-0 text-[11px] text-[#6e6e73] dark:text-[#a1a1a6] tabular-nums">
             {firstItemCode && (
               <QuickCopyChip
                 value={firstItemCode}
@@ -191,23 +187,23 @@ export const PODesktopRow: React.FC<PORowProps> = React.memo(
                 stopPropagation
               />
             )}
-            <span>
+            <span className="truncate">
               {po.items.length} SKU · SL {totalQtyLabel}
             </span>
           </div>
         </td>
-        <td className="w-[132px] py-2.5 px-2.5 align-middle text-right font-semibold tabular-nums text-[#1d1d1f] dark:text-[#f5f5f7] whitespace-nowrap">
+        <td className="py-2.5 px-2 align-middle text-right font-semibold tabular-nums text-[12.5px] text-[#1d1d1f] dark:text-[#f5f5f7] whitespace-nowrap">
           {grandTotalLabel}
         </td>
-        <td className="w-[156px] py-2.5 px-2.5 align-middle whitespace-nowrap">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className={cn('px-2.5 py-0.5 rounded-full text-[11.5px] font-semibold', badge.className)}>
+        <td className="py-2.5 px-2 align-middle">
+          <div className="flex flex-wrap items-center gap-1">
+            <span className={cn('px-2 py-0.5 rounded-full text-[11px] font-semibold whitespace-nowrap', badge.className)}>
               {badge.label}
             </span>
             {isUnreceivedChecked && (
               <span
                 title={checkedTimeLabel ? `Đã kiểm tra xác nhận chưa giao lúc ${checkedTimeLabel}` : 'Đã kiểm tra xác nhận chưa giao'}
-                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-semibold bg-amber-500/12 text-amber-700 dark:text-amber-300"
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-semibold whitespace-nowrap bg-amber-500/12 text-amber-700 dark:text-amber-300"
               >
                 <SFClockFill size={9} />
                 Đã check
@@ -215,24 +211,17 @@ export const PODesktopRow: React.FC<PORowProps> = React.memo(
             )}
           </div>
         </td>
-        <td
-          className={cn(
-            'sticky right-0 z-10 py-2.5 px-4 align-middle text-center whitespace-nowrap border-l border-black/[0.06] dark:border-white/[0.08] dark:group-hover:border-white/[0.13] transition-colors duration-micro',
-            checked
-              ? 'bg-[#ebf3fc] dark:bg-[#172536] group-hover:bg-[#e1eefc] dark:group-hover:bg-[#1e324a]'
-              : 'bg-white dark:bg-[#141418] group-hover:bg-[#f2f5fa] dark:group-hover:bg-[#262630]'
-          )}
-        >
+        <td className="py-2.5 pl-2 pr-3 align-middle text-right whitespace-nowrap">
           {isPending ? (
-            <div className="inline-flex items-center justify-center gap-2">
+            <div className="inline-flex items-center justify-end gap-1.5">
               <button
                 type="button"
                 disabled={isBusy}
                 title="Đánh dấu đơn đã nhận đủ hàng"
                 onClick={(e) => onQuickMarkReceived(e, po)}
-                className="group/btn inline-flex items-center justify-center gap-1.5 min-w-[88px] h-7 px-3 rounded-full text-[11.5px] font-semibold bg-emerald-500/14 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-600 dark:hover:bg-emerald-600 hover:text-white active:scale-[0.96] transition-[background-color,color,transform] duration-200 ease-spring disabled:opacity-60 cursor-pointer"
+                className="group/btn inline-flex items-center justify-center gap-1 h-7 px-2.5 rounded-full text-[11px] font-semibold bg-emerald-500/14 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-600 dark:hover:bg-emerald-600 hover:text-white active:scale-[0.96] transition-[background-color,color,transform] duration-micro ease-spring disabled:opacity-60 cursor-pointer"
               >
-                <SFCheckmark size={10.5} className="transition-transform duration-200 ease-spring group-hover/btn:scale-110 shrink-0" />
+                <SFCheckmark size={10} className="shrink-0" />
                 <span>Đã nhận</span>
               </button>
               <button
@@ -242,22 +231,22 @@ export const PODesktopRow: React.FC<PORowProps> = React.memo(
                 title={isUnreceivedChecked ? 'Đã check xác nhận chưa giao (nhấn để bỏ đánh dấu)' : 'Đánh dấu đã kiểm tra và xác nhận chưa giao'}
                 onClick={(e) => onToggleUnreceivedChecked(e, po)}
                 className={cn(
-                  'group/btn inline-flex items-center justify-center gap-1.5 min-w-[88px] h-7 px-3 rounded-full text-[11.5px] font-semibold hover:bg-amber-600 dark:hover:bg-amber-600 hover:text-white active:scale-[0.96] transition-[background-color,color,transform] duration-200 ease-spring disabled:opacity-60 cursor-pointer',
+                  'group/btn inline-flex items-center justify-center gap-1 h-7 px-2.5 rounded-full text-[11px] font-semibold hover:bg-amber-600 dark:hover:bg-amber-600 hover:text-white active:scale-[0.96] transition-[background-color,color,transform] duration-micro ease-spring disabled:opacity-60 cursor-pointer',
                   isUnreceivedChecked
                     ? 'bg-amber-500/16 dark:bg-amber-500/24 text-amber-700 dark:text-amber-300'
                     : 'bg-black/[0.05] dark:bg-white/[0.09] text-[#3a3a3c] dark:text-[#e5e5ea]'
                 )}
               >
                 {isUnreceivedChecked ? (
-                  <SFCheckmark size={10} className="transition-transform duration-200 ease-spring group-hover/btn:scale-110 shrink-0" />
+                  <SFCheckmark size={9.5} className="shrink-0" />
                 ) : (
-                  <SFClockFill size={10} className="transition-transform duration-200 ease-spring group-hover/btn:scale-110 group-hover/btn:-rotate-12 shrink-0" />
+                  <SFClockFill size={9.5} className="shrink-0" />
                 )}
                 <span>{isUnreceivedChecked ? 'Đã check' : 'Chưa giao'}</span>
               </button>
             </div>
           ) : (
-            <span className="inline-flex items-center justify-center h-7 px-3 rounded-full text-[11.5px] font-semibold bg-[#0071e3]/10 dark:bg-[#0a84ff]/18 text-[#0071e3] dark:text-[#64b5ff]">
+            <span className="inline-flex items-center justify-center h-7 px-3 rounded-full text-[11px] font-semibold bg-[#0071e3]/10 dark:bg-[#0a84ff]/18 text-[#0071e3] dark:text-[#64b5ff]">
               Chi tiết
             </span>
           )}
