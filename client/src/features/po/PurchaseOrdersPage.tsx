@@ -3,14 +3,16 @@ import toast from 'react-hot-toast';
 import {
   SFArrowClockwise,
   SFArrowUpDocument,
+  SFBanknote,
   SFBellBadgeFill,
   SFCheckmark,
-  SFCheckmarkCircleFill,
   SFChevronDown,
   SFChevronUp,
+  SFClock,
   SFClockFill,
-  SFExclamationmarkTriangleFill,
+  SFExclamationmarkTriangle,
   SFMagnifyingglass,
+  SFShippingbox,
   SFShippingboxFill,
   SFTablecells,
   SFTrash,
@@ -989,132 +991,122 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
         </div>
       )}
 
-      {/* Borderless Apple HIG 2027 Solid-Surface Metric Bento Cards (Zero borders, tonal depth + spring physics) */}
+      {/* Solid-Surface Apple HIG KPI Metric Cards (2-row hierarchy, zero double-container icons, zero shadow repaint) */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
-        <button
-          type="button"
-          aria-pressed={activeTab === 'due_today'}
-          onClick={() => setActiveTab((prev) => (prev === 'due_today' ? 'all' : 'due_today'))}
-          className={cn(
-            'group relative transform-gpu flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3 px-3.5 py-3 sm:px-4 sm:py-3 rounded-[20px] border-0 text-left select-none touch-manipulation cursor-pointer min-w-0 transition-[transform,background-color,box-shadow] duration-hover ease-spring hover:-translate-y-[1.5px] active:scale-[0.97] active:translate-y-0 active:duration-press',
-            activeTab === 'due_today'
-              ? 'bg-[#fff4e5] dark:bg-[#2d2214] shadow-[0_8px_22px_-8px_rgba(245,158,11,0.34),0_2px_6px_-1px_rgba(245,158,11,0.12)] dark:shadow-[0_10px_26px_-6px_rgba(0,0,0,0.65)]'
-              : 'bg-white dark:bg-[#1c1c20] shadow-[0_2px_10px_-2px_rgba(0,0,0,0.06),0_1px_2px_rgba(0,0,0,0.03)] dark:shadow-[0_6px_18px_-4px_rgba(0,0,0,0.52),0_1px_3px_rgba(0,0,0,0.32)] hover:bg-[#fafbfd] dark:hover:bg-[#24242a] hover:shadow-[0_10px_24px_-8px_rgba(0,0,0,0.10),0_2px_6px_-1px_rgba(0,0,0,0.04)] dark:hover:shadow-[0_12px_28px_-6px_rgba(0,0,0,0.68)]'
-          )}
-        >
-          <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 w-full sm:w-auto">
-            <span
+        {(
+          [
+            {
+              tab: 'due_today' as const,
+              label: 'Giao hôm nay',
+              value: String(metrics.dueToday),
+              Icon: SFClock,
+              activeCard: 'bg-[#fffaf0] dark:bg-[#292114] border-[#f59e0b]/45 dark:border-[#f59e0b]/50 ring-1 ring-[#f59e0b]/20',
+              iconIdle: 'bg-[#f59e0b]/12 text-[#b45309] dark:text-[#fbbf24]',
+              iconActive: 'bg-[#f59e0b] text-white',
+              dotColor: 'bg-[#f59e0b]',
+              valueColor: 'text-[#b45309] dark:text-[#fbbf24]',
+              isCurrency: false,
+              title: undefined,
+            },
+            {
+              tab: 'overdue' as const,
+              label: 'Quá hạn chưa về',
+              value: String(metrics.overdue),
+              Icon: SFExclamationmarkTriangle,
+              activeCard: 'bg-[#fff5f5] dark:bg-[#2a1619] border-[#ff3b30]/40 dark:border-[#ff453a]/45 ring-1 ring-[#ff3b30]/18',
+              iconIdle: 'bg-[#ff3b30]/12 text-[#d70015] dark:text-[#ff6961]',
+              iconActive: 'bg-[#ff3b30] text-white',
+              dotColor: 'bg-[#ff3b30]',
+              valueColor: 'text-[#d70015] dark:text-[#ff6961]',
+              isCurrency: false,
+              title: undefined,
+            },
+            {
+              tab: 'upcoming' as const,
+              label: 'Chờ giao hàng',
+              value: String(metrics.upcoming),
+              Icon: SFShippingbox,
+              activeCard: 'bg-[#f0f7ff] dark:bg-[#132336] border-[#0071e3]/40 dark:border-[#0a84ff]/45 ring-1 ring-[#0071e3]/18',
+              iconIdle: 'bg-[#0071e3]/12 text-[#0071e3] dark:text-[#5ac8fa]',
+              iconActive: 'bg-[#0071e3] dark:bg-[#0a84ff] text-white',
+              dotColor: 'bg-[#0071e3] dark:bg-[#0a84ff]',
+              valueColor: 'text-[#0071e3] dark:text-[#5ac8fa]',
+              isCurrency: false,
+              title: undefined,
+            },
+            {
+              tab: 'action_needed' as const,
+              label: 'Giá trị chờ giao',
+              value: formatVND(metrics.openValue),
+              Icon: SFBanknote,
+              activeCard: 'bg-[#f0fdf6] dark:bg-[#13291f] border-[#10b981]/40 dark:border-[#34d399]/45 ring-1 ring-[#10b981]/18',
+              iconIdle: 'bg-[#10b981]/12 text-[#047857] dark:text-[#34d399]',
+              iconActive: 'bg-[#10b981] text-white',
+              dotColor: 'bg-[#10b981]',
+              valueColor: 'text-[#1d1d1f] dark:text-[#f5f5f7]',
+              isCurrency: true,
+              title: `Nhấn để lọc tất cả đơn đang chờ xử lý: ${formatVND(metrics.openValue)}`,
+            },
+          ] as const
+        ).map(({ tab, label, value, Icon, activeCard, iconIdle, iconActive, dotColor, valueColor, isCurrency, title }) => {
+          const isActive = activeTab === tab;
+          return (
+            <button
+              key={tab}
+              type="button"
+              aria-pressed={isActive}
+              title={title}
+              onClick={() => setActiveTab((prev) => (prev === tab ? 'all' : tab))}
               className={cn(
-                'w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center shrink-0 transition-[transform,background-color,color,box-shadow] duration-hover ease-spring group-hover:scale-[1.08] group-active:scale-95',
-                activeTab === 'due_today'
-                  ? 'bg-amber-500 text-white shadow-[0_2px_8px_rgba(245,158,11,0.36)]'
-                  : 'bg-amber-500/14 text-amber-600 dark:text-amber-400'
+                'group relative flex flex-col justify-between gap-2.5 px-3.5 py-3 sm:px-4 sm:py-3.5 rounded-[16px] border text-left select-none touch-manipulation cursor-pointer min-w-0 transition-[transform,background-color,border-color] duration-micro ease-spring active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa] focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#070709]',
+                isActive
+                  ? activeCard
+                  : 'bg-white dark:bg-[#1c1c20] border-black/[0.07] dark:border-white/[0.09] shadow-[0_1px_2px_rgba(0,0,0,0.03)] hover:bg-[#fafafa] dark:hover:bg-[#222228] hover:border-black/[0.12] dark:hover:border-white/[0.15]'
               )}
             >
-              <SFClockFill size={13.5} />
-            </span>
-            <span className="text-[12px] sm:text-[13px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] tracking-[-0.01em] truncate">
-              Giao hôm nay
-            </span>
-          </div>
-          <span className="text-[20px] font-bold tracking-tight tabular-nums text-amber-600 dark:text-amber-400 leading-none shrink-0 pl-0.5 sm:pl-0 transition-transform duration-hover ease-spring group-hover:scale-[1.04] origin-left sm:origin-right">
-            {metrics.dueToday}
-          </span>
-        </button>
-
-        <button
-          type="button"
-          aria-pressed={activeTab === 'overdue'}
-          onClick={() => setActiveTab((prev) => (prev === 'overdue' ? 'all' : 'overdue'))}
-          className={cn(
-            'group relative transform-gpu flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3 px-3.5 py-3 sm:px-4 sm:py-3 rounded-[20px] border-0 text-left select-none touch-manipulation cursor-pointer min-w-0 transition-[transform,background-color,box-shadow] duration-hover ease-spring hover:-translate-y-[1.5px] active:scale-[0.97] active:translate-y-0 active:duration-press',
-            activeTab === 'overdue'
-              ? 'bg-[#ffecef] dark:bg-[#2e171c] shadow-[0_8px_22px_-8px_rgba(244,63,94,0.32),0_2px_6px_-1px_rgba(244,63,94,0.12)] dark:shadow-[0_10px_26px_-6px_rgba(0,0,0,0.65)]'
-              : 'bg-white dark:bg-[#1c1c20] shadow-[0_2px_10px_-2px_rgba(0,0,0,0.06),0_1px_2px_rgba(0,0,0,0.03)] dark:shadow-[0_6px_18px_-4px_rgba(0,0,0,0.52),0_1px_3px_rgba(0,0,0,0.32)] hover:bg-[#fafbfd] dark:hover:bg-[#24242a] hover:shadow-[0_10px_24px_-8px_rgba(0,0,0,0.10),0_2px_6px_-1px_rgba(0,0,0,0.04)] dark:hover:shadow-[0_12px_28px_-6px_rgba(0,0,0,0.68)]'
-          )}
-        >
-          <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 w-full sm:w-auto">
-            <span
-              className={cn(
-                'w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center shrink-0 transition-[transform,background-color,color,box-shadow] duration-hover ease-spring group-hover:scale-[1.08] group-active:scale-95',
-                activeTab === 'overdue'
-                  ? 'bg-rose-500 text-white shadow-[0_2px_8px_rgba(244,63,94,0.36)]'
-                  : 'bg-rose-500/14 text-rose-600 dark:text-rose-400'
-              )}
-            >
-              <SFExclamationmarkTriangleFill size={13.5} />
-            </span>
-            <span className="text-[12px] sm:text-[13px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] tracking-[-0.01em] truncate">
-              Quá hạn chưa về
-            </span>
-          </div>
-          <span className="text-[20px] font-bold tracking-tight tabular-nums text-rose-600 dark:text-rose-400 leading-none shrink-0 pl-0.5 sm:pl-0 transition-transform duration-hover ease-spring group-hover:scale-[1.04] origin-left sm:origin-right">
-            {metrics.overdue}
-          </span>
-        </button>
-
-        <button
-          type="button"
-          aria-pressed={activeTab === 'upcoming'}
-          onClick={() => setActiveTab((prev) => (prev === 'upcoming' ? 'all' : 'upcoming'))}
-          className={cn(
-            'group relative transform-gpu flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3 px-3.5 py-3 sm:px-4 sm:py-3 rounded-[20px] border-0 text-left select-none touch-manipulation cursor-pointer min-w-0 transition-[transform,background-color,box-shadow] duration-hover ease-spring hover:-translate-y-[1.5px] active:scale-[0.97] active:translate-y-0 active:duration-press',
-            activeTab === 'upcoming'
-              ? 'bg-[#eaf4ff] dark:bg-[#142538] shadow-[0_8px_22px_-8px_rgba(0,113,227,0.32),0_2px_6px_-1px_rgba(0,113,227,0.12)] dark:shadow-[0_10px_26px_-6px_rgba(0,0,0,0.65)]'
-              : 'bg-white dark:bg-[#1c1c20] shadow-[0_2px_10px_-2px_rgba(0,0,0,0.06),0_1px_2px_rgba(0,0,0,0.03)] dark:shadow-[0_6px_18px_-4px_rgba(0,0,0,0.52),0_1px_3px_rgba(0,0,0,0.32)] hover:bg-[#fafbfd] dark:hover:bg-[#24242a] hover:shadow-[0_10px_24px_-8px_rgba(0,0,0,0.10),0_2px_6px_-1px_rgba(0,0,0,0.04)] dark:hover:shadow-[0_12px_28px_-6px_rgba(0,0,0,0.68)]'
-          )}
-        >
-          <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 w-full sm:w-auto">
-            <span
-              className={cn(
-                'w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center shrink-0 transition-[transform,background-color,color,box-shadow] duration-hover ease-spring group-hover:scale-[1.08] group-active:scale-95',
-                activeTab === 'upcoming'
-                  ? 'bg-[#0071e3] dark:bg-[#0a84ff] text-white shadow-[0_2px_8px_rgba(0,113,227,0.36)]'
-                  : 'bg-[#0071e3]/12 text-[#0071e3] dark:text-[#4da6ff]'
-              )}
-            >
-              <SFShippingboxFill size={13.5} />
-            </span>
-            <span className="text-[12px] sm:text-[13px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] tracking-[-0.01em] truncate">
-              Chờ giao hàng
-            </span>
-          </div>
-          <span className="text-[20px] font-bold tracking-tight tabular-nums text-[#0071e3] dark:text-[#4da6ff] leading-none shrink-0 pl-0.5 sm:pl-0 transition-transform duration-hover ease-spring group-hover:scale-[1.04] origin-left sm:origin-right">
-            {metrics.upcoming}
-          </span>
-        </button>
-
-        <button
-          type="button"
-          aria-pressed={activeTab === 'action_needed'}
-          onClick={() => setActiveTab((prev) => (prev === 'action_needed' ? 'all' : 'action_needed'))}
-          title="Nhấn để lọc tất cả đơn đang chờ xử lý"
-          className={cn(
-            'group relative transform-gpu flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3 px-3.5 py-3 sm:px-4 sm:py-3 rounded-[20px] border-0 text-left select-none touch-manipulation cursor-pointer min-w-0 transition-[transform,background-color,box-shadow] duration-hover ease-spring hover:-translate-y-[1.5px] active:scale-[0.97] active:translate-y-0 active:duration-press',
-            activeTab === 'action_needed'
-              ? 'bg-[#e9f9f0] dark:bg-[#142b20] shadow-[0_8px_22px_-8px_rgba(16,185,129,0.32),0_2px_6px_-1px_rgba(16,185,129,0.12)] dark:shadow-[0_10px_26px_-6px_rgba(0,0,0,0.65)]'
-              : 'bg-white dark:bg-[#1c1c20] shadow-[0_2px_10px_-2px_rgba(0,0,0,0.06),0_1px_2px_rgba(0,0,0,0.03)] dark:shadow-[0_6px_18px_-4px_rgba(0,0,0,0.52),0_1px_3px_rgba(0,0,0,0.32)] hover:bg-[#fafbfd] dark:hover:bg-[#24242a] hover:shadow-[0_10px_24px_-8px_rgba(0,0,0,0.10),0_2px_6px_-1px_rgba(0,0,0,0.04)] dark:hover:shadow-[0_12px_28px_-6px_rgba(0,0,0,0.68)]'
-          )}
-        >
-          <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 w-full sm:w-auto">
-            <span
-              className={cn(
-                'w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center shrink-0 transition-[transform,background-color,color,box-shadow] duration-hover ease-spring group-hover:scale-[1.08] group-active:scale-95',
-                activeTab === 'action_needed'
-                  ? 'bg-emerald-500 text-white shadow-[0_2px_8px_rgba(16,185,129,0.36)]'
-                  : 'bg-emerald-500/14 text-emerald-600 dark:text-emerald-400'
-              )}
-            >
-              <SFCheckmarkCircleFill size={13.5} />
-            </span>
-            <span className="text-[12px] sm:text-[13px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] tracking-[-0.01em] truncate">
-              Giá trị chờ giao
-            </span>
-          </div>
-          <span className="text-[14.5px] sm:text-[15.5px] xl:text-[16.5px] font-bold tracking-tight tabular-nums text-[#1d1d1f] dark:text-[#f5f5f7] leading-none whitespace-nowrap max-w-full truncate pl-0.5 sm:pl-0 transition-transform duration-hover ease-spring group-hover:scale-[1.03] origin-left sm:origin-right">
-            {formatVND(metrics.openValue)}
-          </span>
-        </button>
+              <div className="flex items-center justify-between gap-2 min-w-0 w-full">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      'w-7 h-7 rounded-[9px] flex items-center justify-center shrink-0 transition-[background-color,color] duration-micro',
+                      isActive ? iconActive : iconIdle
+                    )}
+                  >
+                    <Icon size={14} />
+                  </span>
+                  <span
+                    className={cn(
+                      'text-[12.5px] sm:text-[13px] tracking-[-0.01em] truncate',
+                      isActive
+                        ? 'font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]'
+                        : 'font-medium text-[#6e6e73] dark:text-[#a1a1a6] group-hover:text-[#1d1d1f] dark:group-hover:text-[#f5f5f7]'
+                    )}
+                  >
+                    {label}
+                  </span>
+                </div>
+                {isActive && (
+                  <span
+                    aria-hidden="true"
+                    className={cn('w-1.5 h-1.5 rounded-full shrink-0', dotColor)}
+                  />
+                )}
+              </div>
+              <span
+                className={cn(
+                  'block w-full font-bold tracking-[-0.02em] tabular-nums leading-none truncate',
+                  isCurrency
+                    ? 'text-[18px] sm:text-[20px] xl:text-[21px]'
+                    : 'text-[22px] sm:text-[24px]',
+                  valueColor
+                )}
+              >
+                {value}
+              </span>
+            </button>
+          );
+        })}
       </div>
 
       {/* Full Bulk PO Dropzone shown inline ONLY when workspace is empty */}
