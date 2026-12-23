@@ -71,20 +71,146 @@ const isApplePlatform = (): boolean => {
   return /Mac|iPhone|iPad|iPod/i.test(platform);
 };
 
-/** Lightweight solid-surface placeholder shown for ~200ms during cold first-mount so sidebar spring stays at 120fps */
-const RouteMountSkeleton: React.FC = () => (
-  <div aria-busy="true" aria-label="Đang tải trang" className="max-w-[1440px] mx-auto space-y-3 page-glide-enter">
-    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-      {[0, 1, 2, 3].map((idx) => (
-        <div
-          key={idx}
-          className="h-[76px] rounded-[18px] bg-white dark:bg-[#1c1c1e] border border-black/[0.05] dark:border-white/[0.07] animate-pulse"
-        />
-      ))}
+type RouteSkeletonVariant = 'workspace' | 'po' | 'settings';
+
+/** Borderless solid-surface Apple-style route placeholder reusing GPU-composited .apple-skeleton-shimmer */
+const RouteMountSkeleton: React.FC<{ variant?: RouteSkeletonVariant }> = ({ variant = 'workspace' }) => {
+  if (variant === 'settings') {
+    return (
+      <div
+        role="status"
+        aria-busy="true"
+        aria-label="Đang tải Cài đặt"
+        className="max-w-[1040px] mx-auto pt-4 sm:pt-5 lg:pt-6 space-y-5 page-glide-enter"
+      >
+        {/* Centered segmented tab rail matching Settings navigation */}
+        <div className="flex justify-center">
+          <div className="h-[44px] w-full max-w-[640px] rounded-full bg-white dark:bg-[#1c1c1e] p-1.5 flex items-center gap-1.5">
+            <div className="h-full flex-[1.2] rounded-full apple-skeleton-shimmer" />
+            {[0, 1, 2, 3, 4].map((idx) => (
+              <div
+                key={idx}
+                className="h-3.5 flex-1 mx-2 rounded-full apple-skeleton-shimmer opacity-60 hidden sm:block"
+              />
+            ))}
+          </div>
+        </div>
+
+        {/* Primary grouped settings card (macOS / iPadOS System Settings rhythm) */}
+        <div className="rounded-[24px] bg-white dark:bg-[#1c1c1e] p-5 sm:p-6 space-y-6">
+          <div className="flex items-center gap-3.5">
+            <div className="w-10 h-10 rounded-[13px] shrink-0 apple-skeleton-shimmer" />
+            <div className="space-y-2 flex-1 min-w-0">
+              <div className="h-4 w-44 max-w-[60%] rounded-full apple-skeleton-shimmer" />
+              <div className="h-3 w-72 max-w-[85%] rounded-full apple-skeleton-shimmer opacity-65" />
+            </div>
+            <div className="hidden sm:block h-8 w-24 rounded-full shrink-0 apple-skeleton-shimmer opacity-75" />
+          </div>
+
+          <div className="space-y-3">
+            {[
+              { title: 'w-40', sub: 'w-64', pill: 'w-20' },
+              { title: 'w-32', sub: 'w-56', pill: 'w-12' },
+              { title: 'w-48', sub: 'w-72', pill: 'w-24' },
+              { title: 'w-36', sub: 'w-52', pill: 'w-12' },
+            ].map((row, idx) => (
+              <div
+                key={idx}
+                className="flex items-center gap-3.5 rounded-[16px] bg-black/[0.025] dark:bg-white/[0.03] px-4 py-3.5"
+              >
+                <div className="w-9 h-9 rounded-[11px] shrink-0 apple-skeleton-shimmer opacity-80" />
+                <div className="space-y-2 flex-1 min-w-0">
+                  <div className={`h-3.5 ${row.title} max-w-[55%] rounded-full apple-skeleton-shimmer`} />
+                  <div className={`h-2.5 ${row.sub} max-w-[80%] rounded-full apple-skeleton-shimmer opacity-55`} />
+                </div>
+                <div className={`h-7 ${row.pill} rounded-full shrink-0 apple-skeleton-shimmer opacity-70`} />
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Secondary compact grouped card */}
+        <div className="rounded-[24px] bg-white dark:bg-[#1c1c1e] p-5 sm:p-6 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3.5 flex-1 min-w-0">
+            <div className="w-9 h-9 rounded-[11px] shrink-0 apple-skeleton-shimmer opacity-80" />
+            <div className="space-y-2 flex-1 min-w-0">
+              <div className="h-3.5 w-36 max-w-[50%] rounded-full apple-skeleton-shimmer" />
+              <div className="h-2.5 w-60 max-w-[75%] rounded-full apple-skeleton-shimmer opacity-55" />
+            </div>
+          </div>
+          <div className="h-8 w-28 rounded-full shrink-0 apple-skeleton-shimmer opacity-70" />
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      role="status"
+      aria-busy="true"
+      aria-label={variant === 'po' ? 'Đang tải Quản lý PO' : 'Đang tải Bàn làm việc'}
+      className="max-w-[1440px] mx-auto pt-4 sm:pt-5 lg:pt-6 space-y-4 page-glide-enter"
+    >
+      {/* Borderless KPI summary cards with internal content rhythm */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        {[0, 1, 2, 3].map((idx) => (
+          <div
+            key={idx}
+            className="h-[88px] rounded-[20px] bg-white dark:bg-[#1c1c1e] p-4 flex flex-col justify-between"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="h-3 w-20 rounded-full apple-skeleton-shimmer opacity-65" />
+              <div className="w-6 h-6 rounded-[8px] apple-skeleton-shimmer opacity-70" />
+            </div>
+            <div className="h-5 w-16 rounded-full apple-skeleton-shimmer" />
+          </div>
+        ))}
+      </div>
+
+      {/* Filter pill bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="h-[40px] w-full max-w-[420px] rounded-full bg-white dark:bg-[#1c1c1e] p-1 flex items-center gap-1.5">
+          <div className="h-full w-24 rounded-full apple-skeleton-shimmer" />
+          <div className="h-3 w-16 mx-2 rounded-full apple-skeleton-shimmer opacity-55" />
+          <div className="h-3 w-16 mx-2 rounded-full apple-skeleton-shimmer opacity-55 hidden sm:block" />
+          <div className="h-3 w-14 mx-2 rounded-full apple-skeleton-shimmer opacity-55 hidden md:block" />
+        </div>
+        <div className="hidden sm:block h-[40px] w-56 rounded-full bg-white dark:bg-[#1c1c1e] p-1">
+          <div className="h-full w-full rounded-full apple-skeleton-shimmer opacity-60" />
+        </div>
+      </div>
+
+      {/* Borderless data surface with alternating tonal rows */}
+      <div className="rounded-[22px] bg-white dark:bg-[#1c1c1e] p-4 sm:p-5 space-y-2.5">
+        <div className="grid grid-cols-12 gap-3 px-3 py-2">
+          <div className="col-span-4 h-3 rounded-full apple-skeleton-shimmer opacity-50" />
+          <div className="col-span-3 h-3 rounded-full apple-skeleton-shimmer opacity-45" />
+          <div className="col-span-3 h-3 rounded-full apple-skeleton-shimmer opacity-45 hidden sm:block" />
+          <div className="col-span-2 h-3 rounded-full apple-skeleton-shimmer opacity-45 hidden sm:block" />
+        </div>
+        {[0, 1, 2, 3, 4].map((rowIdx) => (
+          <div
+            key={rowIdx}
+            className={`grid grid-cols-12 items-center gap-3 rounded-[14px] px-3 py-3.5 ${
+              rowIdx % 2 === 1 ? 'bg-black/[0.02] dark:bg-white/[0.025]' : ''
+            }`}
+          >
+            <div className="col-span-6 sm:col-span-4 flex items-center gap-3 min-w-0">
+              <div className="w-8 h-8 rounded-[10px] shrink-0 apple-skeleton-shimmer opacity-75" />
+              <div className="space-y-1.5 flex-1 min-w-0">
+                <div className="h-3.5 w-4/5 rounded-full apple-skeleton-shimmer" />
+                <div className="h-2.5 w-1/2 rounded-full apple-skeleton-shimmer opacity-55" />
+              </div>
+            </div>
+            <div className="col-span-4 sm:col-span-3 h-3 rounded-full apple-skeleton-shimmer opacity-65" />
+            <div className="col-span-3 h-6 w-20 rounded-full apple-skeleton-shimmer opacity-60 hidden sm:block" />
+            <div className="col-span-2 h-3 w-3/4 ml-auto rounded-full apple-skeleton-shimmer opacity-70 hidden sm:block" />
+          </div>
+        ))}
+      </div>
     </div>
-    <div className="h-[320px] rounded-[22px] bg-white dark:bg-[#1c1c1e] border border-black/[0.05] dark:border-white/[0.07] animate-pulse" />
-  </div>
-);
+  );
+};
 
 export const AppShell: React.FC = () => {
   const isMac = isApplePlatform();
@@ -804,7 +930,7 @@ export const AppShell: React.FC = () => {
               </ErrorBoundary>
             </div>
           ) : isWorkspaceVisible ? (
-            <RouteMountSkeleton />
+            <RouteMountSkeleton variant="workspace" />
           ) : null}
           {hasVisitedPO ? (
             <div
@@ -813,13 +939,13 @@ export const AppShell: React.FC = () => {
               className={isPOVisible ? 'relative pt-4 sm:pt-5 lg:pt-6 opacity-100 transition-opacity duration-150 ease-out' : 'absolute inset-x-0 top-0 h-0 overflow-hidden opacity-0 pointer-events-none select-none'}
             >
               <ErrorBoundary compact fallbackTitle="Quản lý PO gặp sự cố hiển thị">
-                <React.Suspense fallback={<RouteMountSkeleton />}>
+                <React.Suspense fallback={<RouteMountSkeleton variant="po" />}>
                   <PurchaseOrdersPage isActive={isPOVisible} routeSearch={poSearchRef.current} />
                 </React.Suspense>
               </ErrorBoundary>
             </div>
           ) : isPOVisible ? (
-            <RouteMountSkeleton />
+            <RouteMountSkeleton variant="po" />
           ) : null}
           {hasVisitedSettings ? (
             <div
@@ -828,13 +954,13 @@ export const AppShell: React.FC = () => {
               className={isSettingsVisible ? 'relative opacity-100 transition-opacity duration-150 ease-out' : 'absolute inset-x-0 top-0 h-0 overflow-hidden opacity-0 pointer-events-none select-none'}
             >
               <ErrorBoundary compact fallbackTitle="Cài đặt gặp sự cố hiển thị">
-                <React.Suspense fallback={<RouteMountSkeleton />}>
+                <React.Suspense fallback={<RouteMountSkeleton variant="settings" />}>
                   <SettingsPage isActive={isSettingsVisible} routeSearch={settingsSearchRef.current} />
                 </React.Suspense>
               </ErrorBoundary>
             </div>
           ) : isSettingsVisible ? (
-            <RouteMountSkeleton />
+            <RouteMountSkeleton variant="settings" />
           ) : null}
           {!isPrimaryKeepAliveRoute && (
             <div key={location.pathname} className="page-glide-enter pt-4 sm:pt-5 lg:pt-6">
