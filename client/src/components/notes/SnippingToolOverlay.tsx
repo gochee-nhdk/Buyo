@@ -247,14 +247,31 @@ export const SnippingToolOverlay: React.FC<SnippingToolOverlayProps> = ({
       });
     };
 
-    window.addEventListener('resize', onResize);
+    let resizeRafId: number | null = null;
+    const scheduleResize = () => {
+      if (resizeRafId !== null) return;
+      resizeRafId = window.requestAnimationFrame(() => {
+        resizeRafId = null;
+        onResize();
+      });
+    };
+    const scheduleMeasure = () => {
+      if (resizeRafId !== null) return;
+      resizeRafId = window.requestAnimationFrame(() => {
+        resizeRafId = null;
+        measureImageBounds();
+      });
+    };
+
+    window.addEventListener('resize', scheduleResize, { passive: true });
     let observer: ResizeObserver | null = null;
     if (img && typeof ResizeObserver !== 'undefined') {
-      observer = new ResizeObserver(() => measureImageBounds());
+      observer = new ResizeObserver(scheduleMeasure);
       observer.observe(img);
     }
     return () => {
-      window.removeEventListener('resize', onResize);
+      if (resizeRafId !== null) window.cancelAnimationFrame(resizeRafId);
+      window.removeEventListener('resize', scheduleResize);
       observer?.disconnect();
     };
   }, [measureImageBounds]);

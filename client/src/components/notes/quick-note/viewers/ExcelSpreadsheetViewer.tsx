@@ -36,7 +36,6 @@ const X = ({ className = 'w-3 h-3' }: { className?: string }) => (
     <path d="M18 6 6 18" /><path d="m6 6 12 12" />
   </svg>
 );
-const Loader2 = SFArrowClockwise;
 import { columnIndexToLabel } from '../../../../services/officePreview/excelParser';
 import type {
   ExcelCellData,
@@ -302,7 +301,7 @@ export const ExcelSpreadsheetViewer: React.FC<ExcelSpreadsheetViewerProps> = Rea
         >
           {isSwitchingSheet || !activeSheet ? (
             <div className="flex items-center justify-center h-full gap-2 text-[13px] text-[#4B5563]">
-              <Loader2 className="w-4 h-4 animate-spin text-[#007AFF]" />
+              <SFArrowClockwise size={16} aria-hidden="true" className="animate-spin text-[#0071e3]" />
               Đang nạp trang tính...
             </div>
           ) : activeSheet.rows.length === 0 ? (

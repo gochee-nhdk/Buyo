@@ -341,13 +341,23 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
       setStageSize((prev) => (prev.w === w && prev.h === h ? prev : { w, h }));
     };
 
+    let measureRafId: number | null = null;
+    const scheduleMeasure = () => {
+      if (measureRafId !== null) return;
+      measureRafId = window.requestAnimationFrame(() => {
+        measureRafId = null;
+        measure();
+      });
+    };
+
     measure();
-    const ro = new ResizeObserver(measure);
+    const ro = new ResizeObserver(scheduleMeasure);
     ro.observe(el);
-    window.addEventListener('resize', measure);
+    window.addEventListener('resize', scheduleMeasure, { passive: true });
     return () => {
+      if (measureRafId !== null) window.cancelAnimationFrame(measureRafId);
       ro.disconnect();
-      window.removeEventListener('resize', measure);
+      window.removeEventListener('resize', scheduleMeasure);
     };
   }, [shouldRender]);
 

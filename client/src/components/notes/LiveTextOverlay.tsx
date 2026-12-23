@@ -280,23 +280,33 @@ export const LiveTextOverlay: React.FC<LiveTextOverlayProps> = ({
       );
     };
 
+    let rectRafId: number | null = null;
+    const scheduleUpdateRect = () => {
+      if (rectRafId !== null) return;
+      rectRafId = window.requestAnimationFrame(() => {
+        rectRafId = null;
+        updateRect();
+      });
+    };
+
     updateRect();
 
     const observer =
-      typeof ResizeObserver !== 'undefined' ? new ResizeObserver(updateRect) : null;
+      typeof ResizeObserver !== 'undefined' ? new ResizeObserver(scheduleUpdateRect) : null;
     if (observer) {
       if (img) observer.observe(img);
       if (container) observer.observe(container);
     }
     if (img) {
-      img.addEventListener('load', updateRect);
+      img.addEventListener('load', scheduleUpdateRect);
     }
-    window.addEventListener('resize', updateRect);
+    window.addEventListener('resize', scheduleUpdateRect, { passive: true });
 
     return () => {
+      if (rectRafId !== null) window.cancelAnimationFrame(rectRafId);
       observer?.disconnect();
-      if (img) img.removeEventListener('load', updateRect);
-      window.removeEventListener('resize', updateRect);
+      if (img) img.removeEventListener('load', scheduleUpdateRect);
+      window.removeEventListener('resize', scheduleUpdateRect);
     };
   }, [imageRef, imageUrl]);
 

@@ -394,11 +394,12 @@ export const QuickNoteWindow: React.FC = () => {
   const [mobileViewport, setMobileViewport] = useState<{ top: number; height: number } | null>(null);
 
   useEffect(() => {
-    const handleResize = () => {
-      setIsMobileScreen(window.innerWidth < 768);
-    };
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(max-width: 767px)');
+    const onChange = (e: MediaQueryListEvent) => setIsMobileScreen(e.matches);
+    setIsMobileScreen(mq.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
   }, []);
 
   // Track iOS/Android VisualViewport when soft keyboard opens so formatting toolbar never collides with iOS status bar
@@ -408,16 +409,23 @@ export const QuickNoteWindow: React.FC = () => {
       return;
     }
     const vv = window.visualViewport;
+    let rafId: number | null = null;
     const syncViewport = () => {
-      setMobileViewport({
-        top: Math.max(0, Math.round(vv.offsetTop)),
-        height: Math.max(240, Math.round(vv.height)),
+      if (rafId !== null) return;
+      rafId = window.requestAnimationFrame(() => {
+        rafId = null;
+        const top = Math.max(0, Math.round(vv.offsetTop));
+        const height = Math.max(240, Math.round(vv.height));
+        setMobileViewport((prev) =>
+          prev && prev.top === top && prev.height === height ? prev : { top, height }
+        );
       });
     };
     syncViewport();
-    vv.addEventListener('resize', syncViewport);
-    vv.addEventListener('scroll', syncViewport);
+    vv.addEventListener('resize', syncViewport, { passive: true });
+    vv.addEventListener('scroll', syncViewport, { passive: true });
     return () => {
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
       vv.removeEventListener('resize', syncViewport);
       vv.removeEventListener('scroll', syncViewport);
     };
@@ -2041,7 +2049,7 @@ export const QuickNoteWindow: React.FC = () => {
         setToolbarCoords({ top, left, openMenuUp, maxMenuHeight });
         setSelectionState({ text, start: 0, end: text.length });
 
-        // Query active formatting states on current selection
+        // Query active formatting states on current selection (bail out when unchanged to avoid full-tree re-renders)
         try {
           const bold = document.queryCommandState('bold');
           const italic = document.queryCommandState('italic');
@@ -2051,14 +2059,25 @@ export const QuickNoteWindow: React.FC = () => {
           const number = document.queryCommandState('insertOrderedList');
           const headingLevel = detectHeadingLevel(sel);
           const textColor = detectActiveTextColorId(sel, editorRef.current);
-          setActiveFormats({ bold, italic, underline, strike, headingLevel, bullet, number, textColor });
+          setActiveFormats((prev) =>
+            prev.bold === bold &&
+            prev.italic === italic &&
+            prev.underline === underline &&
+            prev.strike === strike &&
+            prev.headingLevel === headingLevel &&
+            prev.bullet === bullet &&
+            prev.number === number &&
+            prev.textColor === textColor
+              ? prev
+              : { bold, italic, underline, strike, headingLevel, bullet, number, textColor }
+          );
         } catch {}
 
         return;
       }
     } catch {}
 
-    // Check formatting even for collapsed caret
+    // Check formatting even for collapsed caret (bail out when unchanged so typing triggers 0 redundant renders)
     try {
       const bold = document.queryCommandState('bold');
       const italic = document.queryCommandState('italic');
@@ -2069,7 +2088,18 @@ export const QuickNoteWindow: React.FC = () => {
       const sel = window.getSelection();
       const headingLevel = detectHeadingLevel(sel);
       const textColor = detectActiveTextColorId(sel, editorRef.current);
-      setActiveFormats({ bold, italic, underline, strike, headingLevel, bullet, number, textColor });
+      setActiveFormats((prev) =>
+        prev.bold === bold &&
+        prev.italic === italic &&
+        prev.underline === underline &&
+        prev.strike === strike &&
+        prev.headingLevel === headingLevel &&
+        prev.bullet === bullet &&
+        prev.number === number &&
+        prev.textColor === textColor
+          ? prev
+          : { bold, italic, underline, strike, headingLevel, bullet, number, textColor }
+      );
     } catch {}
 
     setSelectionState(null);

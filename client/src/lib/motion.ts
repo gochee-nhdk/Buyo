@@ -306,34 +306,44 @@ export function useAppleTabSpring(
     };
   }, [activeTabId, stiffness, damping, mass, allowDeformation, isVertical, reducedMotion, snap]);
 
-  // Handle container resize & visibility restoration
+  // Handle container resize & visibility restoration (rAF-coalesced to prevent layout thrashing)
   useEffect(() => {
     const container = containerRef.current;
     const pill = pillRef.current;
     if (!container || !pill || typeof ResizeObserver === 'undefined') return;
 
-    const observer = new ResizeObserver(() => {
-      const targetEl = container.querySelector<HTMLElement>(`[data-tab-id="${activeTabId}"]`);
-      if (!targetEl) return;
-      const targetPos = isVertical ? targetEl.offsetTop : targetEl.offsetLeft;
-      const targetSize = isVertical ? targetEl.offsetHeight : targetEl.offsetWidth;
-      if (targetSize <= 0) return;
+    let resizeRafId: number | null = null;
+    const scheduleSnap = () => {
+      if (resizeRafId !== null) return;
+      resizeRafId = requestAnimationFrame(() => {
+        resizeRafId = null;
+        const targetEl = container.querySelector<HTMLElement>(`[data-tab-id="${activeTabId}"]`);
+        if (!targetEl) return;
+        const targetPos = isVertical ? targetEl.offsetTop : targetEl.offsetLeft;
+        const targetSize = isVertical ? targetEl.offsetHeight : targetEl.offsetWidth;
+        if (targetSize <= 0) return;
 
-      const state = stateRef.current;
-      state.targetPos = targetPos;
-      state.targetSize = targetSize;
-      if (!state.animating || !state.initialized || state.size <= 0) {
-        state.pos = targetPos;
-        state.size = targetSize;
-        state.initialized = true;
-        snap(targetPos, targetSize);
-      }
-    });
+        const state = stateRef.current;
+        state.targetPos = targetPos;
+        state.targetSize = targetSize;
+        if (!state.animating || !state.initialized || state.size <= 0) {
+          state.pos = targetPos;
+          state.size = targetSize;
+          state.initialized = true;
+          snap(targetPos, targetSize);
+        }
+      });
+    };
+
+    const observer = new ResizeObserver(scheduleSnap);
 
     observer.observe(container);
     const initialTarget = container.querySelector<HTMLElement>(`[data-tab-id="${activeTabId}"]`);
     if (initialTarget) observer.observe(initialTarget);
-    return () => observer.disconnect();
+    return () => {
+      if (resizeRafId !== null) cancelAnimationFrame(resizeRafId);
+      observer.disconnect();
+    };
   }, [activeTabId, isVertical, snap]);
 }
 
