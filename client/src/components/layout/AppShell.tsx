@@ -73,72 +73,84 @@ const isApplePlatform = (): boolean => {
 
 type RouteSkeletonVariant = 'workspace' | 'po' | 'settings';
 
-/** Borderless solid-surface Apple-style route placeholder reusing GPU-composited .apple-skeleton-shimmer */
+/** Borderless Apple 2027 grouped-inset skeleton matching SettingsPage geometry 1:1 */
 const RouteMountSkeleton: React.FC<{ variant?: RouteSkeletonVariant }> = ({ variant = 'workspace' }) => {
   if (variant === 'settings') {
+    const bar = 'bg-black/[0.055] dark:bg-white/[0.065]';
+    const barSoft = 'bg-black/[0.04] dark:bg-white/[0.045]';
     return (
       <div
         role="status"
         aria-busy="true"
         aria-label="Đang tải Cài đặt"
-        className="max-w-[1040px] mx-auto pt-4 sm:pt-5 lg:pt-6 space-y-5 page-glide-enter"
+        className="w-full pb-[calc(env(safe-area-inset-bottom,0px)+8rem)] page-glide-enter"
       >
-        {/* Centered segmented tab rail matching Settings navigation */}
-        <div className="flex justify-center">
-          <div className="h-[44px] w-full max-w-[640px] rounded-full bg-white dark:bg-[#1c1c1e] p-1.5 flex items-center gap-1.5">
-            <div className="h-full flex-[1.2] rounded-full apple-skeleton-shimmer" />
-            {[0, 1, 2, 3, 4].map((idx) => (
-              <div
-                key={idx}
-                className="h-3.5 flex-1 mx-2 rounded-full apple-skeleton-shimmer opacity-60 hidden sm:block"
-              />
-            ))}
+        {/* Left-aligned segmented rail matching SettingsPage sticky header 1:1 */}
+        <div className="-mx-4 sm:-mx-5 lg:-mx-6 px-4 sm:px-5 lg:px-6 py-2.5">
+          <div className="max-w-4xl mx-auto flex items-center justify-start py-1.5 pl-1">
+            <div className="apple-skeleton-surface h-[42px] w-full max-w-[660px] rounded-full bg-white dark:bg-[#1c1c1e] border border-black/[0.045] dark:border-white/[0.055] p-1 flex items-center gap-1">
+              <div className="h-full w-[108px] shrink-0 rounded-full bg-black/[0.06] dark:bg-white/[0.1]" />
+              {['w-20', 'w-16', 'w-16', 'w-16', 'w-[72px]'].map((width, idx) => (
+                <div
+                  key={idx}
+                  className={`h-3 ${width} mx-2.5 rounded-full ${barSoft} hidden sm:block`}
+                />
+              ))}
+            </div>
           </div>
         </div>
 
-        {/* Primary grouped settings card (macOS / iPadOS System Settings rhythm) */}
-        <div className="rounded-[24px] bg-white dark:bg-[#1c1c1e] p-5 sm:p-6 space-y-6">
-          <div className="flex items-center gap-3.5">
-            <div className="w-10 h-10 rounded-[13px] shrink-0 apple-skeleton-shimmer" />
-            <div className="space-y-2 flex-1 min-w-0">
-              <div className="h-4 w-44 max-w-[60%] rounded-full apple-skeleton-shimmer" />
-              <div className="h-3 w-72 max-w-[85%] rounded-full apple-skeleton-shimmer opacity-65" />
-            </div>
-            <div className="hidden sm:block h-8 w-24 rounded-full shrink-0 apple-skeleton-shimmer opacity-75" />
-          </div>
-
-          <div className="space-y-3">
-            {[
-              { title: 'w-40', sub: 'w-64', pill: 'w-20' },
-              { title: 'w-32', sub: 'w-56', pill: 'w-12' },
-              { title: 'w-48', sub: 'w-72', pill: 'w-24' },
-              { title: 'w-36', sub: 'w-52', pill: 'w-12' },
-            ].map((row, idx) => (
-              <div
-                key={idx}
-                className="flex items-center gap-3.5 rounded-[16px] bg-black/[0.025] dark:bg-white/[0.03] px-4 py-3.5"
-              >
-                <div className="w-9 h-9 rounded-[11px] shrink-0 apple-skeleton-shimmer opacity-80" />
-                <div className="space-y-2 flex-1 min-w-0">
-                  <div className={`h-3.5 ${row.title} max-w-[55%] rounded-full apple-skeleton-shimmer`} />
-                  <div className={`h-2.5 ${row.sub} max-w-[80%] rounded-full apple-skeleton-shimmer opacity-55`} />
-                </div>
-                <div className={`h-7 ${row.pill} rounded-full shrink-0 apple-skeleton-shimmer opacity-70`} />
+        <div className="max-w-4xl mx-auto mt-6 space-y-5">
+          {/* Primary Apple System Settings grouped inset surface */}
+          <div className="apple-skeleton-surface rounded-[22px] bg-white dark:bg-[#1c1c1e] border border-black/[0.045] dark:border-white/[0.055]">
+            <div className="flex items-center gap-3.5 px-5 sm:px-6 py-5 border-b border-black/[0.045] dark:border-white/[0.055]">
+              <div className={`w-10 h-10 rounded-[12px] shrink-0 ${bar}`} />
+              <div className="space-y-2 flex-1 min-w-0">
+                <div className={`h-4 w-44 max-w-[55%] rounded-full ${bar}`} />
+                <div className={`h-3 w-72 max-w-[82%] rounded-full ${barSoft}`} />
               </div>
-            ))}
-          </div>
-        </div>
+              <div className={`hidden sm:block h-8 w-24 rounded-full shrink-0 ${bar}`} />
+            </div>
 
-        {/* Secondary compact grouped card */}
-        <div className="rounded-[24px] bg-white dark:bg-[#1c1c1e] p-5 sm:p-6 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3.5 flex-1 min-w-0">
-            <div className="w-9 h-9 rounded-[11px] shrink-0 apple-skeleton-shimmer opacity-80" />
-            <div className="space-y-2 flex-1 min-w-0">
-              <div className="h-3.5 w-36 max-w-[50%] rounded-full apple-skeleton-shimmer" />
-              <div className="h-2.5 w-60 max-w-[75%] rounded-full apple-skeleton-shimmer opacity-55" />
+            <div>
+              {[
+                { title: 'w-40', sub: 'w-64', pill: 'w-20' },
+                { title: 'w-32', sub: 'w-56', pill: 'w-11' },
+                { title: 'w-48', sub: 'w-72', pill: 'w-24' },
+                { title: 'w-36', sub: 'w-52', pill: 'w-11' },
+              ].map((row, idx, arr) => (
+                <div
+                  key={idx}
+                  className="relative flex items-center gap-3.5 px-5 sm:px-6 py-4"
+                >
+                  <div className={`w-9 h-9 rounded-[11px] shrink-0 ${barSoft}`} />
+                  <div className="space-y-2 flex-1 min-w-0">
+                    <div className={`h-3.5 ${row.title} max-w-[55%] rounded-full ${bar}`} />
+                    <div className={`h-2.5 ${row.sub} max-w-[80%] rounded-full ${barSoft}`} />
+                  </div>
+                  <div className={`h-7 ${row.pill} rounded-full shrink-0 ${barSoft}`} />
+                  {idx < arr.length - 1 && (
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute bottom-0 left-[70px] sm:left-[74px] right-5 sm:right-6 h-px bg-black/[0.045] dark:bg-white/[0.055]"
+                    />
+                  )}
+                </div>
+              ))}
             </div>
           </div>
-          <div className="h-8 w-28 rounded-full shrink-0 apple-skeleton-shimmer opacity-70" />
+
+          {/* Secondary compact grouped card */}
+          <div className="apple-skeleton-surface rounded-[22px] bg-white dark:bg-[#1c1c1e] border border-black/[0.045] dark:border-white/[0.055] px-5 sm:px-6 py-4.5 flex items-center justify-between gap-4">
+            <div className="flex items-center gap-3.5 flex-1 min-w-0">
+              <div className={`w-9 h-9 rounded-[11px] shrink-0 ${barSoft}`} />
+              <div className="space-y-2 flex-1 min-w-0">
+                <div className={`h-3.5 w-36 max-w-[50%] rounded-full ${bar}`} />
+                <div className={`h-2.5 w-60 max-w-[75%] rounded-full ${barSoft}`} />
+              </div>
+            </div>
+            <div className={`h-8 w-28 rounded-full shrink-0 ${bar}`} />
+          </div>
         </div>
       </div>
     );
