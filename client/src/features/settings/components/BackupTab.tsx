@@ -12,6 +12,7 @@ import {
   SFEyeSlash,
   SFLock,
 } from '@/components/ui/AppleIcon';
+import { SFExclamationmarkCircle } from 'sf-symbols-lib';
 import { Button } from '@/components/ui/button';
 import { dataService } from '@/services/dataService';
 import { backupService, isSupportedBackupFilename } from '@/services/backupService';
@@ -1037,72 +1038,157 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
             </div>
           )}
 
-          {importResult && !isImportingBackup && (
-            <div
-              className={[
-                'rounded-[16px] p-4 space-y-2',
-                importResult.success
-                  ? 'bg-emerald-500/10'
-                  : 'bg-red-500/10',
-              ].join(' ')}
-            >
-              <p
-                className={[
-                  'text-[13px] font-semibold',
-                  importResult.success ? 'text-emerald-700 dark:text-emerald-400' : 'text-red-600 dark:text-red-400',
-                ].join(' ')}
+          {importResult && !isImportingBackup && (() => {
+            const strategyLabels: Record<BackupImportOptions['conflictStrategy'], string> = {
+              skip: 'Bỏ qua trùng',
+              overwrite: 'Ghi đè trùng',
+              merge: 'Gộp tất cả',
+              replace: 'Khôi phục sạch',
+            };
+            const strategyLabel = strategyLabels[importConflictStrategy] || importConflictStrategy;
+            const metricTiles = [
+              { label: 'Links', count: importResult.links },
+              { label: 'Tài khoản', count: importResult.accounts },
+              { label: 'Cửa hàng', count: importResult.stores },
+              { label: 'Ghi chú', count: importResult.notes },
+              { label: 'Việc cần làm', count: importResult.todos || 0 },
+              { label: 'Tệp ghi chú', count: importResult.attachments },
+              { label: 'Đơn PO', count: importResult.poOrders || 0 },
+              { label: 'Tệp PO gốc', count: importResult.poFiles || 0 },
+            ];
+            const totalImported = metricTiles.reduce((sum, item) => sum + item.count, 0);
+            const statusSubtitle = importResult.success
+              ? totalImported > 0 && importResult.skipped > 0
+                ? `Đã nhập ${totalImported} mục mới · Giữ nguyên ${importResult.skipped} mục trùng lặp (${strategyLabel})`
+                : totalImported > 0
+                  ? `Đã nhập ${totalImported} mục mới vào không gian làm việc`
+                  : importResult.skipped > 0
+                    ? `Dữ liệu đã đồng bộ sẵn · Giữ nguyên ${importResult.skipped} mục trùng lặp (${strategyLabel})`
+                    : 'Hoàn tất kiểm tra tệp sao lưu'
+              : 'Một số mục chưa thể khôi phục hoàn toàn';
+            const hasMetaPills =
+              importResult.success &&
+              Boolean(
+                importResult.verified ||
+                  importResult.customTemplates ||
+                  importResult.companyProfileRestored ||
+                  importResult.secretsRestored
+              );
+
+            return (
+              <div
+                role="status"
+                aria-live="polite"
+                className="page-glide-enter rounded-[18px] p-4 sm:p-5 bg-[#f8f8fa] dark:bg-[#222226] border border-black/[0.07] dark:border-white/[0.1] space-y-3.5"
               >
-                {importResult.success ? '✅ Nhập dữ liệu thành công' : '⚠️ Nhập có lỗi'}
-              </p>
-              <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2 text-center">
-                {[
-                  { label: 'Links', count: importResult.links },
-                  { label: 'Tài khoản', count: importResult.accounts },
-                  { label: 'Cửa hàng', count: importResult.stores },
-                  { label: 'Ghi chú', count: importResult.notes },
-                  { label: 'Việc cần làm', count: importResult.todos || 0 },
-                  { label: 'Tệp ghi chú', count: importResult.attachments },
-                  { label: 'Đơn PO', count: importResult.poOrders || 0 },
-                  { label: 'Tệp PO gốc', count: importResult.poFiles || 0 },
-                ].map(({ label, count }) => (
-                  <div key={label} className="p-2 rounded-[10px] bg-white/50 dark:bg-white/5">
-                    <div className="text-[18px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] tabular-nums">{count}</div>
-                    <div className="text-[10.5px] text-[#6e6e73] dark:text-[#a1a1a6]">{label}</div>
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-start gap-3 min-w-0">
+                    <div
+                      className={[
+                        'w-8 h-8 rounded-[10px] flex items-center justify-center shrink-0 mt-0.5',
+                        importResult.success
+                          ? 'bg-[#34c759]/12 dark:bg-[#30d158]/16 text-[#1d8348] dark:text-[#30d158]'
+                          : 'bg-[#ff3b30]/12 dark:bg-[#ff453a]/16 text-[#d70015] dark:text-[#ff6961]',
+                      ].join(' ')}
+                    >
+                      {importResult.success ? (
+                        <SFCheckmarkCircleFill size={16} />
+                      ) : (
+                        <SFExclamationmarkCircle size={16} />
+                      )}
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-[14px] font-semibold tracking-[-0.012em] text-[#1d1d1f] dark:text-[#f5f5f7] leading-snug">
+                        {importResult.success ? 'Nhập dữ liệu thành công' : 'Nhập dữ liệu có lỗi'}
+                      </p>
+                      <p className="text-[12px] text-[#6e6e73] dark:text-[#a1a1a6] mt-0.5 leading-relaxed">
+                        {statusSubtitle}
+                      </p>
+                    </div>
                   </div>
-                ))}
+                  <CloseButton
+                    onClick={() => setImportResult(null)}
+                    size="sm"
+                    label="Đóng thông báo kết quả nhập"
+                    title="Đóng thông báo"
+                    className="shrink-0"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2 text-center">
+                  {metricTiles.map(({ label, count }) => {
+                    const hasImported = count > 0;
+                    return (
+                      <div
+                        key={label}
+                        className={[
+                          'px-2.5 py-2.5 rounded-[12px] border transition-colors',
+                          hasImported
+                            ? 'bg-[#34c759]/[0.06] dark:bg-[#30d158]/[0.1] border-[#34c759]/25 dark:border-[#30d158]/25'
+                            : 'bg-white dark:bg-[#1c1c1e] border-black/[0.05] dark:border-white/[0.07]',
+                        ].join(' ')}
+                      >
+                        <div
+                          className={[
+                            'text-[18px] font-semibold leading-tight tracking-[-0.02em] tabular-nums',
+                            hasImported
+                              ? 'text-[#1d8348] dark:text-[#30d158]'
+                              : 'text-[#86868b] dark:text-[#636366]',
+                          ].join(' ')}
+                        >
+                          {count}
+                        </div>
+                        <div className="text-[11px] font-medium text-[#6e6e73] dark:text-[#a1a1a6] mt-1 truncate">
+                          {label}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {hasMetaPills && (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {importResult.verified && (
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-[#34c759]/12 dark:bg-[#30d158]/16 text-[#1d8348] dark:text-[#30d158]">
+                        <SFShieldFill size={11} className="shrink-0" />
+                        Đã xác thực toàn vẹn SHA-256
+                      </span>
+                    )}
+                    {Boolean(importResult.customTemplates) && (
+                      <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-medium bg-black/[0.045] dark:bg-white/[0.08] text-[#555558] dark:text-[#d1d1d6]">
+                        {importResult.customTemplates} mẫu ghi chú tùy chỉnh
+                      </span>
+                    )}
+                    {importResult.companyProfileRestored && (
+                      <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-medium bg-black/[0.045] dark:bg-white/[0.08] text-[#555558] dark:text-[#d1d1d6]">
+                        Đã khôi phục hồ sơ doanh nghiệp
+                      </span>
+                    )}
+                    {importResult.secretsRestored && (
+                      <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-medium bg-black/[0.045] dark:bg-white/[0.08] text-[#555558] dark:text-[#d1d1d6]">
+                        Đã khôi phục API Key &amp; SMTP
+                      </span>
+                    )}
+                  </div>
+                )}
+
+                {importResult.errors.length > 0 && (
+                  <div className="rounded-[12px] px-3 py-2.5 bg-[#ff3b30]/[0.06] dark:bg-[#ff453a]/[0.1] border border-[#ff3b30]/15 dark:border-[#ff453a]/20 space-y-1">
+                    {importResult.errors.slice(0, 3).map((err, i) => (
+                      <p key={i} className="text-[11.5px] text-[#d70015] dark:text-[#ff6961] leading-relaxed">
+                        {err}
+                      </p>
+                    ))}
+                    {importResult.errors.length > 3 && (
+                      <p className="text-[11px] text-[#6e6e73] dark:text-[#a1a1a6]">
+                        Và {importResult.errors.length - 3} lỗi khác
+                      </p>
+                    )}
+                  </div>
+                )}
               </div>
-              {importResult.success && (
-                <div className="flex flex-wrap items-center gap-2 text-[11.5px] text-emerald-700 dark:text-emerald-300">
-                  {importResult.verified && <span>• Đã xác thực toàn vẹn SHA-256</span>}
-                  {Boolean(importResult.customTemplates) && <span>• {importResult.customTemplates} mẫu ghi chú tùy chỉnh</span>}
-                  {importResult.companyProfileRestored && <span>• Đã khôi phục hồ sơ doanh nghiệp</span>}
-                  {importResult.secretsRestored && <span>• Đã khôi phục API Key &amp; SMTP</span>}
-                </div>
-              )}
-              {importResult.skipped > 0 && (
-                <p className="text-[12px] text-[#86868b] dark:text-[#a1a1a6]">
-                  {importResult.skipped} mục bị bỏ qua do trùng lặp (theo chiến lược "{importConflictStrategy}")
-                </p>
-              )}
-              {importResult.errors.length > 0 && (
-                <div className="mt-1.5 space-y-1">
-                  {importResult.errors.slice(0, 3).map((err, i) => (
-                    <p key={i} className="text-[11.5px] text-red-500 dark:text-red-400">• {err}</p>
-                  ))}
-                  {importResult.errors.length > 3 && (
-                    <p className="text-[11.5px] text-[#86868b]">...và {importResult.errors.length - 3} lỗi khác</p>
-                  )}
-                </div>
-              )}
-              <button
-                type="button"
-                onClick={() => setImportResult(null)}
-                className="text-[11px] text-[#86868b] hover:text-[#1d1d1f] dark:hover:text-white transition-colors cursor-pointer"
-              >
-                Đóng thông báo ✕
-              </button>
-            </div>
-          )}
+            );
+          })()}
 
           <div className="pt-2 border-t border-black/5 dark:border-white/8 flex items-start gap-2 text-[12px] text-[#76767b] dark:text-[#6e6e73]">
             <SFShieldFill size={12} className="text-[#34c759] shrink-0 mt-0.5" />

@@ -148,9 +148,9 @@ export const AccountTableRow = React.memo<AccountTableRowProps>(({
         </button>
       </td>
 
-      {/* Password (Apple 1-Click Copy Chip - full readable password without ellipsis truncation) */}
+      {/* Password (Apple 1-Click Copy Chip - full readable password + vertically aligned eye column) */}
       <td className="px-3.5 py-3 min-w-[190px]">
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center justify-between gap-2 w-full">
           <button
             type="button"
             onClick={() => onCopy(item.password || '', 'mật khẩu', `pass-${item.id}`)}
