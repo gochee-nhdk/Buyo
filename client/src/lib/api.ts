@@ -103,11 +103,13 @@ export const isSafeRetryableRequest = (
   method: string,
   url: string,
   hasResponse: boolean,
+  isTimeout = false,
 ): boolean => {
   const normalizedMethod = (method || 'get').toLowerCase();
   if (normalizedMethod === 'get') return true;
   if (normalizedMethod === 'post' && isIdempotentSmtpUrl(url)) return true;
-  if (normalizedMethod === 'post' && !hasResponse && url.startsWith('/ai/')) return true;
+  // Never blindly retry ambiguous POST /ai/* timeouts (upstream may already have processed & billed)
+  if (normalizedMethod === 'post' && !hasResponse && !isTimeout && url.startsWith('/ai/')) return true;
   return false;
 };
 
@@ -309,7 +311,8 @@ async function requestWithInterceptors<T = any>(rawConfig: ApiRequestConfig): Pr
       const fallbackBase = getFallbackApiBaseUrl();
       if (fallbackBase) {
         const url = String(config.url || '');
-        const isSafeFallback = status === 404 || isSafeRetryableRequest(method, url, Boolean(error.response));
+        const isTimeout = error.code === 'ECONNABORTED' || /timeout/i.test(String(error.message || ''));
+        const isSafeFallback = status === 404 || isSafeRetryableRequest(method, url, Boolean(error.response), isTimeout);
         if (isSafeFallback) {
           config._usedFallbackBaseUrl = true;
           config.baseURL = fallbackBase;
@@ -322,7 +325,8 @@ async function requestWithInterceptors<T = any>(rawConfig: ApiRequestConfig): Pr
     if (isNetworkOrColdStart && !config.signal?.aborted) {
       const url = String(config.url || '');
       const isIdempotentSmtp = isIdempotentSmtpUrl(url);
-      const isRetryableMethod = isSafeRetryableRequest(method, url, Boolean(error.response));
+      const isTimeout = error.code === 'ECONNABORTED' || /timeout/i.test(String(error.message || ''));
+      const isRetryableMethod = isSafeRetryableRequest(method, url, Boolean(error.response), isTimeout);
       const retryCount = config._retryCount || 0;
 
       if (isRetryableMethod && retryCount < RETRY_DELAYS_MS.length) {

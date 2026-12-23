@@ -18,6 +18,14 @@ import {
   getGeminiGenerateContentEndpoints,
 } from './geminiModelRegistry';
 import { VAULT_UNLOCKED_EVENT } from './localSecretVault';
+import { classifyGeminiError } from './aiResource/quotaClassifier';
+import {
+  recordQuotaFailure,
+  recordQuotaSuccess,
+  resolveEffectiveProjectGroup,
+  getActiveCooldownForScope,
+} from './aiResource/quotaScopeManager';
+import { recordAiUsage } from './aiResource/aiUsageService';
 
 export interface KeyProbeResult {
   success: boolean;
@@ -447,15 +455,74 @@ export async function probePoolItemRealtime(keyId: string): Promise<KeyProbeResu
 
   updateGeminiKey(keyId, { status: 'checking' });
   const res = await probeKeyRealtime(item.key, { preferredModel: item.model });
+  const { projectGroupId, confidence } = resolveEffectiveProjectGroup(item);
+  const nowIso = new Date().toISOString();
 
-  updateGeminiKey(keyId, {
-    status: res.status,
-    statusMessage: res.message,
-    model: res.model || item.model,
-    provider: res.provider || item.provider || detectProvider(item.key),
-    latencyMs: res.latencyMs,
-    lastCheckedAt: new Date().toISOString(),
-  });
+  if (res.status === 'active') {
+    recordQuotaSuccess({
+      provider: res.provider || item.provider || 'gemini',
+      projectGroupId,
+      model: res.model || item.model,
+    });
+    recordAiUsage({
+      credentialId: item.id,
+      projectGroupId,
+      provider: res.provider || item.provider || 'gemini',
+      model: res.model || item.model || 'gemini-helium',
+      latencyMs: res.latencyMs,
+      estimatedInputTokens: 2,
+      estimatedOutputTokens: 1,
+    });
+    updateGeminiKey(keyId, {
+      status: 'active',
+      statusMessage: res.message,
+      model: res.model || item.model,
+      provider: res.provider || item.provider || detectProvider(item.key),
+      latencyMs: res.latencyMs,
+      lastCheckedAt: nowIso,
+      lastUsedAt: nowIso,
+      lastSuccessAt: nowIso,
+      lastErrorCategory: 'ACTIVE',
+      cooldownUntil: undefined,
+    });
+  } else {
+    const classified = classifyGeminiError({
+      httpStatus: res.status === 'quota_exceeded' ? 429 : res.status === 'invalid' ? 401 : undefined,
+      payload: { error: { message: res.message } },
+    });
+    if (classified.scope === 'project' || classified.scope === 'model') {
+      recordQuotaFailure({
+        provider: res.provider || item.provider || 'gemini',
+        projectGroupId,
+        confidence,
+        model: res.model || item.model,
+        category: classified.category,
+        scope: classified.scope,
+        cooldownMs: classified.retryAfterMs ?? QUOTA_COOLDOWN_MS,
+        resetAtIso: classified.resetAtIso,
+        resetConfidence: classified.resetConfidence,
+      });
+    }
+    recordAiUsage({
+      credentialId: item.id,
+      projectGroupId,
+      provider: res.provider || item.provider || 'gemini',
+      model: res.model || item.model || 'gemini-helium',
+      latencyMs: res.latencyMs,
+      isError: true,
+    });
+    updateGeminiKey(keyId, {
+      status: res.status,
+      statusMessage: res.message,
+      model: res.model || item.model,
+      provider: res.provider || item.provider || detectProvider(item.key),
+      latencyMs: res.latencyMs,
+      lastCheckedAt: nowIso,
+      lastUsedAt: nowIso,
+      lastErrorCategory: classified.category,
+      cooldownUntil: classified.resetAtIso || undefined,
+    });
+  }
   return res;
 }
 
@@ -465,12 +532,22 @@ export async function probePoolItemRealtime(keyId: string): Promise<KeyProbeResu
 export async function probeAllKeysRealtime(options?: { onlyActive?: boolean; onlyStale?: boolean }): Promise<GeminiKeyItem[]> {
   const pool = getGeminiKeysPool();
   const now = Date.now();
+  const exhaustedProjects = new Set<string>();
   const targets = pool.filter((item) => {
     if (options?.onlyActive && !item.isActive) return false;
-    if (options?.onlyStale && item.lastCheckedAt) {
-      const age = now - new Date(item.lastCheckedAt).getTime();
-      if (item.status === 'active' && age < AUTO_SCAN_STALE_MS) return false;
-      if (item.status === 'quota_exceeded' && age < QUOTA_COOLDOWN_MS) return false;
+    const { projectGroupId } = resolveEffectiveProjectGroup(item);
+    if (options?.onlyStale) {
+      if (exhaustedProjects.has(projectGroupId)) return false;
+      const scopeCooldown = getActiveCooldownForScope(item.provider || 'gemini', projectGroupId, item.model, now);
+      if (scopeCooldown) {
+        exhaustedProjects.add(projectGroupId);
+        return false;
+      }
+      if (item.lastCheckedAt) {
+        const age = now - new Date(item.lastCheckedAt).getTime();
+        if (item.status === 'active' && age < AUTO_SCAN_STALE_MS) return false;
+        if (item.status === 'quota_exceeded' && age < QUOTA_COOLDOWN_MS) return false;
+      }
     }
     return true;
   });
@@ -543,45 +620,27 @@ export function getFeatureCapabilities(pool: GeminiKeyItem[]): FeatureCapability
 }
 
 /**
- * Start background real-time health monitor:
- * - Scans active keys 3s after app boot (non-blocking)
- * - Re-scans stale / errored keys when returning to tab (visibilitychange) or coming back online
+ * Start passive-first background health monitor:
+ * - Never fires continuous active inference probes on tab switches (protects RPM/RPD quota).
+ * - Only probes genuinely 'unchecked' active keys once after boot / vault unlock.
  */
 export function startApiKeyHealthMonitor(): () => void {
   if (typeof window === 'undefined') return () => {};
 
-  const bootTimer = window.setTimeout(() => {
-    if (getGeminiKeysPool().length > 0) {
-      probeAllKeysRealtime({ onlyActive: true, onlyStale: true }).catch(() => {});
-    }
-  }, 3000);
-
-  const handleVisibility = () => {
-    if (document.visibilityState === 'visible' && getGeminiKeysPool().length > 0) {
-      probeAllKeysRealtime({ onlyActive: true, onlyStale: true }).catch(() => {});
+  const probeUncheckedOnly = () => {
+    const unchecked = getGeminiKeysPool().filter((k) => k.isActive && k.status === 'unchecked');
+    if (unchecked.length > 0) {
+      void probePoolItemRealtime(unchecked[0].id).catch(() => {});
     }
   };
 
-  const handleOnline = () => {
-    if (getGeminiKeysPool().length > 0) {
-      probeAllKeysRealtime({ onlyActive: true }).catch(() => {});
-    }
-  };
+  const bootTimer = window.setTimeout(probeUncheckedOnly, 3000);
+  const handleVaultUnlocked = () => probeUncheckedOnly();
 
-  const handleVaultUnlocked = () => {
-    if (getGeminiKeysPool().length > 0) {
-      probeAllKeysRealtime({ onlyActive: true, onlyStale: true }).catch(() => {});
-    }
-  };
-
-  document.addEventListener('visibilitychange', handleVisibility);
-  window.addEventListener('online', handleOnline);
   window.addEventListener(VAULT_UNLOCKED_EVENT, handleVaultUnlocked);
 
   return () => {
     window.clearTimeout(bootTimer);
-    document.removeEventListener('visibilitychange', handleVisibility);
-    window.removeEventListener('online', handleOnline);
     window.removeEventListener(VAULT_UNLOCKED_EVENT, handleVaultUnlocked);
   };
 }

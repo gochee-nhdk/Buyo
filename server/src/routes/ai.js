@@ -255,7 +255,7 @@ function extractGeminiText(data) {
 
 function classifyAiError(status, message, err) {
   const msg = String(message || err?.message || '');
-  if (err?.name === 'TimeoutError' || err?.name === 'AbortError' || /timeout|timed out|aborted/i.test(msg)) {
+  if (err?.name === 'TimeoutError' || err?.name === 'AbortError' || status === 504 || /timeout|timed out|aborted/i.test(msg)) {
     return 'TIMEOUT';
   }
   if (status === 429 || /429|quota|rate.?limit|resource_exhausted|exhausted/i.test(msg)) {
@@ -271,7 +271,27 @@ function classifyAiError(status, message, err) {
   return 'UPSTREAM_ERROR';
 }
 
-function sendAiFailure(res, errorCode, message) {
+function classifyDetailedErrorCategory(status, message, err) {
+  const msg = String(message || err?.message || '');
+  if (err?.name === 'TimeoutError' || err?.name === 'AbortError' || status === 504 || /timeout|timed out|aborted/i.test(msg)) {
+    return 'TIMEOUT';
+  }
+  if (status === 503 || status === 502) return 'UPSTREAM_OVERLOAD';
+  if (/billing|payment.?required/i.test(msg)) return 'BILLING_REQUIRED';
+  if (/spend.?limit|budget.?exceeded/i.test(msg)) return 'SPEND_LIMIT_EXCEEDED';
+  if (status === 429 || /RESOURCE_EXHAUSTED|quota|rate.?limit/i.test(msg)) {
+    if (/per.?day|daily|rpd|requestsperday/i.test(msg)) return 'DAILY_QUOTA_EXHAUSTED';
+    if (/tokens?.?per.?minute|tpm|tokensperminute/i.test(msg)) return 'RATE_LIMITED_TPM';
+    if (/requests?.?per.?minute|rpm|requestsperminute/i.test(msg)) return 'RATE_LIMITED_RPM';
+    return 'PROJECT_QUOTA_EXHAUSTED';
+  }
+  if (status === 404 || /NOT_FOUND/i.test(msg)) return 'MODEL_UNAVAILABLE';
+  if (status === 403 || /PERMISSION_DENIED/i.test(msg)) return 'PERMISSION_DENIED';
+  if (status === 401 || /API_KEY_INVALID|key not valid|UNAUTHENTICATED/i.test(msg)) return 'INVALID_KEY';
+  return 'UPSTREAM_ERROR';
+}
+
+function sendAiFailure(res, errorCode, message, extra = {}) {
   const statusMap = {
     NO_KEY: 400,
     INVALID_KEY: 401,
@@ -283,6 +303,7 @@ function sendAiFailure(res, errorCode, message) {
     success: false,
     error: 'AIProcessingError',
     errorCode: errorCode || 'UPSTREAM_ERROR',
+    errorCategory: extra.errorCategory || classifyDetailedErrorCategory(status, message),
     ...(errorCode === 'NO_KEY' ? { needsApiKey: true } : {}),
     message: redactSecrets(message || 'Lỗi xử lý AI'),
   });

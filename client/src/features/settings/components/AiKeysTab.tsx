@@ -25,6 +25,8 @@ import {
   getFeatureCapabilities,
   API_KEY_HEALTH_EVENT,
 } from '@/services/apiKeyHealth';
+import { getAiUsageSummary } from '@/services/aiResource/aiUsageService';
+import { resolveEffectiveProjectGroup } from '@/services/aiResource/quotaScopeManager';
 import { Button } from '@/components/ui/button';
 import { ConfirmDeleteDialog } from '@/components/ui/ConfirmDeleteDialog';
 import { AppleSwitch } from '@/components/ui/AppleCheckbox';
@@ -84,22 +86,10 @@ export const AiKeysTab: React.FC = React.memo(() => {
     // Sync immediately on mount in case initVault() resolved between initial render and effect commit
     syncFromStorage();
 
-    // Trigger realtime probe on tab open if any active key status is stale (>60s) or unchecked
-    if (getGeminiKeysPool().some((k) => k.isActive)) {
-      probeAllKeysRealtime({ onlyActive: true, onlyStale: true }).catch(() => {});
-    }
-
-    // Tick relative timestamps every 15s only while tab is visible (saves idle CPU wakeups)
+    // Tick relative timestamps every 15s only while tab is visible (no active API probing!)
     const clockTimer = window.setInterval(() => {
       if (document.visibilityState === 'visible') setNowTick(Date.now());
     }, 15_000);
-
-    // Gentle periodic re-check every 5 minutes for stale/cooling-down keys only (avoids burning RPM quota)
-    const rescanTimer = window.setInterval(() => {
-      if (document.visibilityState === 'visible' && getGeminiKeysPool().length > 0) {
-        probeAllKeysRealtime({ onlyActive: true, onlyStale: true }).catch(() => {});
-      }
-    }, 5 * 60 * 1000);
 
     return () => {
       window.removeEventListener(API_KEY_HEALTH_EVENT, syncFromStorage);
@@ -107,7 +97,6 @@ export const AiKeysTab: React.FC = React.memo(() => {
       window.removeEventListener(VAULT_LOCKED_EVENT, syncFromStorage);
       window.removeEventListener('storage', syncFromStorage);
       window.clearInterval(clockTimer);
-      window.clearInterval(rescanTimer);
     };
   }, []);
 
@@ -239,6 +228,7 @@ export const AiKeysTab: React.FC = React.memo(() => {
   const networkCount = geminiKeys.filter((k) => k.isActive && k.status === 'network_error').length;
   const invalidCount = geminiKeys.filter((k) => k.status === 'invalid').length;
   const capabilities = useMemo(() => getFeatureCapabilities(geminiKeys), [geminiKeys]);
+  const usageSummary = useMemo(() => getAiUsageSummary(), [geminiKeys, nowTick]);
 
   return (
     <div className="space-y-6">
@@ -290,7 +280,7 @@ export const AiKeysTab: React.FC = React.memo(() => {
               onClick={handleTestAllGeminiKeys}
               disabled={isTestingAllKeys || geminiKeys.length === 0}
               icon={<SFArrowClockwise size={13} className={isTestingAllKeys ? 'animate-spin' : ''} />}
-              title="Quét xác thực hạn mức thực tế (generateContent 1-token) của toàn bộ khóa"
+              title="Quét chủ động (tiêu thụ 1 token mỗi khóa) để xác thực hạn mức thực tế"
             >
               {isTestingAllKeys ? 'Đang quét…' : 'Quét tất cả'}
             </Button>
@@ -362,10 +352,31 @@ export const AiKeysTab: React.FC = React.memo(() => {
           ))}
         </div>
 
+        {usageSummary.totalRequests > 0 && (
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 px-3.5 py-2.5 rounded-[14px] bg-black/[0.025] dark:bg-white/[0.04] text-[11.5px] tabular-nums">
+            <div>
+              <span className="text-[#6e6e73] dark:text-[#a1a1a6] block">Yêu cầu cục bộ</span>
+              <span className="font-semibold text-[#1d1d1f] dark:text-white">{usageSummary.totalRequests.toLocaleString('vi-VN')}</span>
+            </div>
+            <div>
+              <span className="text-[#6e6e73] dark:text-[#a1a1a6] block">Token thực tế</span>
+              <span className="font-semibold text-[#1d1d1f] dark:text-white">{usageSummary.actualTotalTokens.toLocaleString('vi-VN')}</span>
+            </div>
+            <div>
+              <span className="text-[#6e6e73] dark:text-[#a1a1a6] block">Token ước tính</span>
+              <span className="font-semibold text-[#1d1d1f] dark:text-white">{usageSummary.estimatedTotalTokens.toLocaleString('vi-VN')}</span>
+            </div>
+            <div>
+              <span className="text-[#6e6e73] dark:text-[#a1a1a6] block">Lỗi / Failover</span>
+              <span className="font-semibold text-[#1d1d1f] dark:text-white">{usageSummary.totalErrors} / {usageSummary.totalFailovers}</span>
+            </div>
+          </div>
+        )}
+
         <p className="text-[12px] text-[#6e6e73] dark:text-[#a1a1a6] leading-relaxed">
           Khóa API lưu cục bộ trên trình duyệt (tùy chọn mã hoá kèm file{' '}
           <code className="font-mono text-[11px] px-1 py-0.5 rounded bg-black/[0.045] dark:bg-white/[0.08] text-[#1d1d1f] dark:text-[#f5f5f7]">.buyobackup</code>
-          ) và gửi qua header <code className="font-mono text-[11px] px-1 py-0.5 rounded bg-black/[0.045] dark:bg-white/[0.08] text-[#1d1d1f] dark:text-[#f5f5f7]">x-goog-api-key</code>. Hệ thống tự kiểm tra trạng thái khi mở ứng dụng và sau mỗi lần dùng AI.
+          ) và gửi qua header <code className="font-mono text-[11px] px-1 py-0.5 rounded bg-black/[0.045] dark:bg-white/[0.08] text-[#1d1d1f] dark:text-[#f5f5f7]">x-goog-api-key</code>. Trạng thái được cập nhật thụ động qua các lần dùng thật để tránh tốn quota; bấm Quét tất cả khi cần kiểm tra chủ động.
         </p>
 
         {/* Grouped Inset Key List - Apple System Settings */}
@@ -419,6 +430,17 @@ export const AiKeysTab: React.FC = React.memo(() => {
                           <GeminiLogo className="w-3 h-3 shrink-0" />
                           <span>{item.provider || 'Gemini'}</span>
                         </span>
+                        {(() => {
+                          const pg = resolveEffectiveProjectGroup(item);
+                          return (
+                            <span
+                              title={pg.confidence === 'unknown' ? 'Chưa xác định Project Group (chia sẻ phạm vi thận trọng, không tự giả định thêm quota)' : `Project Group (${pg.confidence})`}
+                              className="text-[10.5px] font-medium px-2 py-0.5 rounded-full bg-black/[0.04] dark:bg-white/[0.07] text-[#6e6e73] dark:text-[#a1a1a6]"
+                            >
+                              {pg.confidence === 'unknown' ? 'Project chưa rõ' : pg.projectGroupId}
+                            </span>
+                          );
+                        })()}
 
                         {isTesting ? (
                           <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#0071e3] dark:text-[#2997ff]">

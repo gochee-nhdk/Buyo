@@ -29,12 +29,32 @@ export interface GeminiKeyItem {
   lastCheckedAt?: string;
   model?: string;
   latencyMs?: number;
+  projectGroupId?: string;
+  projectGroupConfidence?: 'provider_confirmed' | 'user_configured' | 'unknown';
+  priority?: number;
+  lastErrorCategory?: string;
+  lastUsedAt?: string;
+  lastSuccessAt?: string;
+  cooldownUntil?: string;
 }
 
 const GEMINI_KEY_STORAGE = 'fm_gemini_api_key';
 const GEMINI_KEYS_POOL_STORAGE = 'fm_gemini_api_keys_pool';
 
 export const detectProvider = (_key: string): AIProvider => 'gemini';
+
+export const maskApiKey = (key: string): string => {
+  const clean = (key || '').trim();
+  if (!clean) return '••••••••••••••••';
+  if (clean.length <= 10) return '••••••••••••••••';
+  return `${clean.slice(0, 6)}••••••••••••${clean.slice(-4)}`;
+};
+
+export const hasDuplicateGeminiKey = (candidateKey: string, excludeId?: string): boolean => {
+  const clean = (candidateKey || '').trim();
+  if (!clean) return false;
+  return getGeminiKeysPool().some((item) => item.id !== excludeId && item.key.trim() === clean);
+};
 
 export const getStoredGeminiKey = (): string => {
   const pool = getGeminiKeysPool();
@@ -184,6 +204,53 @@ export const deleteGeminiKey = (id: string): void => {
   const pool = getGeminiKeysPool();
   const updated = pool.filter((item) => item.id !== id);
   saveGeminiKeysPool(updated);
+};
+
+/**
+ * Thay thế an toàn một khóa hiện có bằng khóa mới do người dùng cung cấp (nguyên tử, giữ khóa cũ nếu khóa mới rỗng/trùng)
+ */
+export const replaceGeminiKey = (
+  id: string,
+  newKey: string,
+  options?: { projectGroupId?: string; projectGroupConfidence?: 'provider_confirmed' | 'user_configured' | 'unknown' }
+): { ok: boolean; error?: string; item?: GeminiKeyItem } => {
+  const cleanKey = (newKey || '').trim();
+  if (!cleanKey) {
+    return { ok: false, error: 'Vui lòng nhập API Key thay thế.' };
+  }
+  if (cleanKey.startsWith('sk-')) {
+    return { ok: false, error: 'Buyo chỉ hỗ trợ khóa Google Gemini API (AIza... hoặc AQ...).' };
+  }
+  const pool = getGeminiKeysPool();
+  const target = pool.find((k) => k.id === id);
+  if (!target) {
+    return { ok: false, error: 'Không tìm thấy khóa API cần thay thế.' };
+  }
+  if (pool.some((k) => k.id !== id && k.key.trim() === cleanKey)) {
+    return { ok: false, error: 'API Key mới đã tồn tại trong danh sách.' };
+  }
+
+  const updatedItem: GeminiKeyItem = {
+    ...target,
+    key: cleanKey,
+    provider: detectProvider(cleanKey),
+    status: 'unchecked',
+    statusMessage: undefined,
+    lastErrorCategory: undefined,
+    cooldownUntil: undefined,
+    lastCheckedAt: undefined,
+    ...(options?.projectGroupId !== undefined
+      ? {
+          projectGroupId: options.projectGroupId.trim() || undefined,
+          projectGroupConfidence: options.projectGroupId.trim()
+            ? options.projectGroupConfidence || 'user_configured'
+            : 'unknown',
+        }
+      : {}),
+  };
+
+  saveGeminiKeysPool(pool.map((item) => (item.id === id ? updatedItem : item)));
+  return { ok: true, item: updatedItem };
 };
 
 /**
