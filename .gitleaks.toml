@@ -1,0 +1,14 @@
+title = "Buyo Gitleaks Configuration"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Allow clearly synthetic test fixtures in unit test files only"
+paths = [
+  '''\.test\.ts$''',
+  '''\.spec\.ts$''',
+]
+regexes = [
+  '''AIzaSy(Test|TEST|RealKey999|LEAKED|Secret|SensitiveTest|ValidGemini|StandardKey|CachedKey|_BackupKey|_Test_Secret|1234567890)[A-Za-z0-9_!@#]*''',
+]

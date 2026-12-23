@@ -26,6 +26,7 @@ const SUITES = [
   'src/components/notes/quick-note/checklistSpacePreservation.test.ts',
   'src/hooks/useAnchoredPopover.test.ts',
   'src/features/workspace/components/TodayFocusStrip.test.ts',
+  'src/services/storage/dbMigration.test.ts',
 ];
 
 const CLIENT_DIR = path.resolve(import.meta.dirname, '..');

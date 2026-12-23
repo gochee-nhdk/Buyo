@@ -18,6 +18,11 @@ import { backupService, isSupportedBackupFilename } from '@/services/backupServi
 import { autoBackupManager, MAX_AUTO_SNAPSHOTS, trimAutoSnapshots, type AutoSnapshotRecord } from '@/services/autoBackupManager';
 import { persistentStorage, STORAGE_WARNING_THRESHOLD, type StorageStatus } from '@/services/storage/persistentStorage';
 import {
+  cleanupLegacyFmStorage,
+  getLegacyFmStorageStatus,
+  type LegacyFmStorageStatus,
+} from '@/services/storage/dbMigration';
+import {
   disconnectLocalBackupFolder,
   getLocalFolderStatus,
   pickLocalBackupFolder,
@@ -88,6 +93,9 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
     const [storageStatus, setStorageStatus] = useState<StorageStatus | null>(null);
     const [isRequestingPersist, setIsRequestingPersist] = useState(false);
     const [isReclaimingStorage, setIsReclaimingStorage] = useState(false);
+    const [legacyStorageStatus, setLegacyStorageStatus] = useState<LegacyFmStorageStatus | null>(null);
+    const [confirmLegacyCleanupOpen, setConfirmLegacyCleanupOpen] = useState(false);
+    const [isCleaningLegacy, setIsCleaningLegacy] = useState(false);
     const [localFolderStatus, setLocalFolderStatus] = useState<LocalFolderBackupStatus | null>(null);
     const [isSyncingFolder, setIsSyncingFolder] = useState(false);
     const [autoSnapshots, setAutoSnapshots] = useState<AutoSnapshotRecord[]>([]);
@@ -98,14 +106,16 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
 
     const refreshStorageAndFolder = useCallback(async () => {
       try {
-        const [st, folder, snaps] = await Promise.all([
+        const [st, folder, snaps, legacy] = await Promise.all([
           persistentStorage.getStatus(),
           getLocalFolderStatus(),
           autoBackupManager.listSnapshots(),
+          getLegacyFmStorageStatus(),
         ]);
         setStorageStatus(st);
         setLocalFolderStatus(folder);
         setAutoSnapshots(snaps);
+        setLegacyStorageStatus(legacy);
       } catch {}
     }, []);
 
@@ -182,6 +192,26 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
         toast.error('Không thể dọn bộ nhớ đệm lúc này.');
       } finally {
         setIsReclaimingStorage(false);
+      }
+    };
+
+    const handleConfirmCleanupLegacyFm = async () => {
+      setConfirmLegacyCleanupOpen(false);
+      setIsCleaningLegacy(true);
+      try {
+        const res = await cleanupLegacyFmStorage();
+        await Promise.all([onRefreshStats(), refreshStorageAndFolder()]);
+        if (res.cleaned) {
+          toast.success(
+            `Đã giải phóng ${res.deletedDbs.length} kho lưu trữ cũ (FM_*). Dữ liệu Buyo hiện tại vẫn an toàn 100%.`
+          );
+        } else {
+          toast.error(res.reason || 'Chưa đủ điều kiện an toàn để dọn kho dữ liệu cũ.');
+        }
+      } catch {
+        toast.error('Không thể dọn kho dữ liệu cũ lúc này.');
+      } finally {
+        setIsCleaningLegacy(false);
       }
     };
 
@@ -594,6 +624,25 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
                 className="shrink-0"
               >
                 {isReclaimingStorage ? 'Đang dọn...' : 'Dọn đệm & bản chụp cũ'}
+              </Button>
+            </div>
+          )}
+
+          {legacyStorageStatus?.canSafelyCleanup && (
+            <div className="flex items-center justify-between gap-3 flex-wrap text-[12.5px] px-3.5 py-2.5 rounded-[14px] bg-[#0071e3]/[0.07] dark:bg-[#2997ff]/[0.12] text-[#1d1d1f] dark:text-[#f5f5f7]">
+              <span className="min-w-0">
+                Dữ liệu đã chuyển sang kho <strong>BUYO_*</strong> an toàn. Vẫn còn{' '}
+                <strong>{legacyStorageStatus.legacyDbNames.length}</strong> bản dự phòng cũ (<code className="text-[11.5px] font-mono">FM_*</code>) có thể dọn để tiết kiệm dung lượng.
+              </span>
+              <Button
+                type="button"
+                variant="glass"
+                size="sm"
+                onClick={() => setConfirmLegacyCleanupOpen(true)}
+                disabled={isCleaningLegacy}
+                className="shrink-0"
+              >
+                {isCleaningLegacy ? 'Đang dọn...' : 'Dọn dữ liệu cũ (FM_*)'}
               </Button>
             </div>
           )}
@@ -1231,6 +1280,18 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
           description={
             pendingRestoreSnapshot
               ? `Dữ liệu trùng khớp sẽ được khôi phục về mốc ${new Date(pendingRestoreSnapshot.createdAt).toLocaleString('vi-VN')} (giữ nguyên toàn bộ định dạng ghi chú và tự động hoàn tác nếu có lỗi).`
+              : ''
+          }
+        />
+
+        <ConfirmDeleteDialog
+          isOpen={confirmLegacyCleanupOpen}
+          onClose={() => setConfirmLegacyCleanupOpen(false)}
+          onConfirm={handleConfirmCleanupLegacyFm}
+          title="Dọn bản dự phòng cơ sở dữ liệu cũ (FM_*)?"
+          description={
+            legacyStorageStatus
+              ? `Hệ thống sẽ chỉ xóa ${legacyStorageStatus.legacyDbNames.length} kho lưu trữ cũ (${legacyStorageStatus.legacyDbNames.join(', ')}) sau khi đã xác thực kho BUYO_* hoạt động bình thường. Toàn bộ dữ liệu hiện tại của bạn vẫn giữ nguyên 100%.`
               : ''
           }
         />

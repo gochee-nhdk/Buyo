@@ -8,8 +8,7 @@
  */
 
 import { BUYO_BACKUP_APP_NAME, FM_BACKUP_VERSION } from '@/types/workspace';
-
-const HANDLE_DB_NAME = 'FM_LOCAL_BACKUP_HANDLE_DB';
+import { BUYO_DB_NAMES, ensureBuyoStorageMigrated, resolveLocalBackupHandleDbName } from './storage/dbMigration';
 const HANDLE_STORE = 'handles';
 const HANDLE_KEY = 'primary';
 const LATEST_BACKUP_FILENAME = 'Buyo_AutoBackup_Latest.buyobackup';
@@ -44,7 +43,9 @@ export function isLocalFolderBackupSupported(): boolean {
   return typeof window !== 'undefined' && typeof (window as any).showDirectoryPicker === 'function';
 }
 
-function openHandleDb(): Promise<IDBDatabase> {
+async function openHandleDb(): Promise<IDBDatabase> {
+  await ensureBuyoStorageMigrated().catch(() => undefined);
+  const handleDbName = resolveLocalBackupHandleDbName();
   return new Promise((resolve, reject) => {
     if (typeof indexedDB === 'undefined') {
       reject(new Error('IndexedDB unavailable'));
@@ -58,7 +59,7 @@ function openHandleDb(): Promise<IDBDatabase> {
         blockedTimer = null;
       }
     };
-    const req = indexedDB.open(HANDLE_DB_NAME, 1);
+    const req = indexedDB.open(handleDbName, 1);
     req.onupgradeneeded = () => {
       const db = req.result;
       if (!db.objectStoreNames.contains(HANDLE_STORE)) {
@@ -368,4 +369,4 @@ export async function syncPayloadToLocalFolder(
   }
 }
 
-export const LOCAL_BACKUP_HANDLE_DB_NAME = HANDLE_DB_NAME;
+export const LOCAL_BACKUP_HANDLE_DB_NAME = BUYO_DB_NAMES.LOCAL_BACKUP_HANDLE;

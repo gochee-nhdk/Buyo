@@ -6,6 +6,7 @@ import './index.css'
 import { initVault } from './services/localSecretVault'
 import { autoBackupManager } from './services/autoBackupManager'
 import { useSecurityStore } from './stores/security-store'
+import { ensureBuyoStorageMigrated } from './services/storage/dbMigration'
 
 // Kích hoạt lớp tương thích trình duyệt/OS cũ trước khi khởi chạy React
 applyBrowserCompatGuards();
@@ -27,9 +28,11 @@ if (typeof window !== 'undefined') {
   });
 }
 
-// Khởi tạo kho bí mật AES-GCM-256 cục bộ (tự động nâng cấp fmv1 -> fmv2 nếu không khóa PIN)
-// sau đó kích hoạt hệ thống tự động sao lưu dự phòng ngầm (chỉ chạy khi màn hình không khóa)
-initVault()
+// Khởi chạy di trú dữ liệu nội bộ (FM_* -> BUYO_*) không mất dữ liệu trước khi mở kho bí mật,
+// sau đó khởi tạo kho AES-GCM-256 cục bộ và kích hoạt tự động sao lưu ngầm (chỉ chạy khi không khóa)
+ensureBuyoStorageMigrated()
+  .catch(console.warn)
+  .then(() => initVault())
   .catch(console.warn)
   .finally(() => {
     if (!useSecurityStore.getState().isLocked) {

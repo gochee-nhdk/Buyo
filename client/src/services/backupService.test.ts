@@ -660,9 +660,9 @@ async function runTests() {
       '13.4b: Exported settings NEVER include API keys, SMTP credentials, or PIN hashes'
     );
 
-    // Encrypted secrets roundtrip
-    const sampleKeysPool = JSON.stringify([{ id: 'k1', name: 'Main', key: 'AIzaSyTestKeyOne1234567890', isActive: true, status: 'active' }]);
-    const sampleSmtp = JSON.stringify({ host: 'smtp.gmail.com', port: 465, user: 'buyo@example.com', pass: 'app-pass-16ch', configured: true });
+    // Encrypted secrets roundtrip (use low-entropy synthetic placeholder so secret scanners never false-positive)
+    const sampleKeysPool = JSON.stringify([{ id: 'k1', name: 'Main', key: 'test-gemini-placeholder-01', isActive: true, status: 'active' }]);
+    const sampleSmtp = JSON.stringify({ host: 'smtp.gmail.com', port: 465, user: 'buyo@example.com', pass: 'test-smtp-pass-01', configured: true });
     await setCachedLocalSecret('fm_gemini_api_keys_pool', sampleKeysPool);
     await setCachedLocalSecret('fm_user_smtp_vault', sampleSmtp);
     await flushPendingVaultWrites();

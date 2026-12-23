@@ -5,6 +5,7 @@ import {
   refineOcrLinesWithAi,
 } from '@/services/writingToolsService';
 import { getActiveGeminiKeys } from '@/services/geminiKeyPool';
+import { ensureBuyoStorageMigrated, resolveLiveTextCacheDbName } from './storage/dbMigration';
 
 export interface LiveTextBBox {
   x0: number; // normalized [0..1]
@@ -52,7 +53,7 @@ export interface RecognizeLiveTextOptions {
   onRefiningEnd?: () => void;
 }
 
-const IDB_NAME = 'fm_live_text_cache';
+
 const IDB_VERSION = 1;
 const IDB_STORE = 'entries';
 const IDB_LRU_LIMIT = 200;
@@ -164,9 +165,13 @@ function openCacheDb(): Promise<IDBDatabase | null> {
   if (typeof indexedDB === 'undefined') return Promise.resolve(null);
   if (dbPromise) return dbPromise;
 
-  dbPromise = new Promise<IDBDatabase | null>((resolve) => {
-    try {
-      const request = indexedDB.open(IDB_NAME, IDB_VERSION);
+  dbPromise = ensureBuyoStorageMigrated()
+    .catch(() => undefined)
+    .then(
+      () =>
+        new Promise<IDBDatabase | null>((resolve) => {
+          try {
+            const request = indexedDB.open(resolveLiveTextCacheDbName(), IDB_VERSION);
       request.onupgradeneeded = () => {
         const db = request.result;
         if (!db.objectStoreNames.contains(IDB_STORE)) {
@@ -191,11 +196,12 @@ function openCacheDb(): Promise<IDBDatabase | null> {
         dbPromise = null;
         resolve(null);
       };
-    } catch {
-      dbPromise = null;
-      resolve(null);
-    }
-  });
+          } catch {
+            dbPromise = null;
+            resolve(null);
+          }
+        })
+    );
 
   return dbPromise;
 }

@@ -8,12 +8,12 @@
 
 import { persistentStorage } from './storage/persistentStorage';
 import { withExclusiveStorageLock } from './storage/indexedDb';
+import { ensureBuyoStorageMigrated, resolveSnapshotDbName } from './storage/dbMigration';
 import { sealSecret, unsealSecret, isVaultUnlocked } from './localSecretVault';
 import { syncPayloadToLocalFolder } from './localFolderBackup';
 
 // Dedicated IndexedDB for real workspace snapshots (capped to last N)
 // Kept in its own database so the main workspace DB schema/version is untouched.
-const SNAPSHOT_DB_NAME = 'FM_AUTO_SNAPSHOTS_DB';
 const SNAPSHOT_STORE = 'snapshots';
 export const MAX_AUTO_SNAPSHOTS = 5;
 const MAX_PRE_RESTORE_SNAPSHOTS = 2;
@@ -78,7 +78,9 @@ async function resolveSnapshotPayloadProvider(): Promise<SnapshotPayloadProvider
   return snapshotPayloadProvider;
 }
 
-function openSnapshotDb(): Promise<IDBDatabase> {
+async function openSnapshotDb(): Promise<IDBDatabase> {
+  await ensureBuyoStorageMigrated().catch(() => undefined);
+  const snapshotDbName = resolveSnapshotDbName();
   return new Promise((resolve, reject) => {
     if (typeof indexedDB === 'undefined') {
       reject(new Error('IndexedDB unavailable'));
@@ -92,7 +94,7 @@ function openSnapshotDb(): Promise<IDBDatabase> {
         blockedTimer = null;
       }
     };
-    const req = indexedDB.open(SNAPSHOT_DB_NAME, 1);
+    const req = indexedDB.open(snapshotDbName, 1);
     req.onupgradeneeded = () => {
       const db = req.result;
       if (!db.objectStoreNames.contains(SNAPSHOT_STORE)) {

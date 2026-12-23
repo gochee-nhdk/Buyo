@@ -2076,23 +2076,16 @@ tbody td {
   position: relative;
   pointer-events: auto;
   border-radius: 9999px;
-  padding: 8px 18px 8px 11px;
+  padding: 9px 18px 9px 11px;
   width: fit-content;
   max-width: min(92vw, 460px);
   flex-shrink: 0;
   margin: 0 auto;
   background: #ffffff;
-  border: 1px solid rgba(0, 0, 0, 0.09);
-  box-shadow: 
-    /* Specular highlights */
-    inset 0 1.5px 1px 0 rgba(255, 255, 255, 1),
-    inset 0 0 16px 0 rgba(255, 255, 255, 0.35),
-    inset 0 -1.5px 2px 0 rgba(0, 0, 0, 0.05),
-    /* Delicate perimeter edge */
-    0 0 0 0.5px rgba(255, 255, 255, 0.7),
-    /* Elevated Apple shadow */
-    0 16px 38px -6px rgba(0, 0, 0, 0.16),
-    0 4px 14px -2px rgba(0, 0, 0, 0.08);
+  border: none;
+  box-shadow:
+    0 18px 44px -10px rgba(0, 0, 0, 0.14),
+    0 6px 18px -4px rgba(0, 0, 0, 0.06);
   color: #1d1d1f;
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", system-ui, sans-serif;
   font-size: 13.5px;
@@ -2106,15 +2099,17 @@ tbody td {
   overflow: hidden;
   cursor: pointer;
   white-space: normal;
-  transition: transform 0.24s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.24s ease;
+  backface-visibility: hidden;
+  will-change: transform, opacity;
+  transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease, box-shadow 0.26s ease;
 }
 
 .liquid-glass-macos27-toast.toast-rich {
-  border-radius: 20px;
-  padding: 12px 16px;
+  border-radius: 24px;
+  padding: 12px 14px;
   width: auto;
-  min-width: min(calc(100vw - 24px), 368px);
-  max-width: min(calc(100vw - 24px), 480px);
+  min-width: min(calc(100vw - 24px), 372px);
+  max-width: min(calc(100vw - 24px), 472px);
   justify-content: flex-start;
 }
 
@@ -2126,19 +2121,28 @@ tbody td {
   max-width: min(calc(100vw - 24px), 460px);
   margin: 0 auto;
   justify-content: center;
-  transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1),
-              opacity 0.24s ease,
-              padding 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+              opacity 0.22s ease,
+              padding 0.28s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .liquid-glass-macos27-toast:hover {
-  transform: translateY(-1px) scale(1.008);
+  transform: translate3d(0, -1px, 0) scale3d(1.006, 1.006, 1);
+  box-shadow:
+    0 22px 52px -10px rgba(0, 0, 0, 0.16),
+    0 8px 20px -4px rgba(0, 0, 0, 0.08);
+}
+
+.liquid-glass-macos27-toast:active {
+  transform: translate3d(0, 0, 0) scale3d(0.986, 0.986, 1);
 }
 
 .dark .liquid-glass-macos27-toast {
-  background: #1c1c1e;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55), 0 2px 8px rgba(0, 0, 0, 0.35);
+  background: #242426;
+  border: none;
+  box-shadow:
+    0 20px 48px -8px rgba(0, 0, 0, 0.6),
+    0 6px 18px -4px rgba(0, 0, 0, 0.35);
   color: #f5f5f7;
 }
 
@@ -3000,36 +3004,40 @@ summary:focus-visible,
    Apple Dynamic Island Toast Spring Keyframes - 120fps Liquid Physics
    ========================================================================== */
 
-/* Entry: crisp vertical glide without scale distortion so SF Pro text never shrinks or blurs */
+/* Entry: Apple 2027 Dynamic Banner spring glide (100% GPU compositor-only) */
 @keyframes appleToastSpringEnter {
   0% {
     opacity: 0;
-    transform: translate3d(0, -16px, 0);
+    transform: translate3d(0, -20px, 0) scale3d(0.95, 0.95, 1);
+  }
+  62% {
+    opacity: 1;
+    transform: translate3d(0, 2.5px, 0) scale3d(1.008, 1.008, 1);
   }
   100% {
     opacity: 1;
-    transform: translate3d(0, 0, 0);
+    transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
   }
 }
 
-/* Exit: smooth upward dissolve without text squishing */
+/* Exit: crisp upward retract without jitter */
 @keyframes appleToastSpringExit {
   0% {
     opacity: 1;
-    transform: translate3d(0, 0, 0);
+    transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
   }
   100% {
     opacity: 0;
-    transform: translate3d(0, -12px, 0);
+    transform: translate3d(0, -14px, 0) scale3d(0.96, 0.96, 1);
   }
 }
 
 .apple-toast-enter {
-  animation: appleToastSpringEnter var(--motion-duration-toast) var(--motion-ease-spring) both !important;
+  animation: appleToastSpringEnter 420ms cubic-bezier(0.22, 1, 0.36, 1) both !important;
 }
 
 .apple-toast-exit {
-  animation: appleToastSpringExit var(--motion-duration-exit) var(--motion-ease-exit) forwards !important;
+  animation: appleToastSpringExit 220ms cubic-bezier(0.4, 0, 1, 1) forwards !important;
 }
 
 /* Continuous 360-degree spinner that runs smoothly until task completion */

@@ -1,5 +1,10 @@
 // Native IndexedDB Engine with high-performance persistent storage & atomic multi-store transactions
-const DB_NAME = 'FM_WORKSPACE_DB';
+import {
+  ensureBuyoStorageMigrated,
+  ensureWorkspaceSchema,
+  resolveWorkspaceDbBaseName,
+} from './dbMigration';
+
 const DB_VERSION = 7;
 const LEGACY_FAKE_TOKEN = 'cloud-web-session';
 const OPEN_BLOCKED_TIMEOUT_MS = 8000;
@@ -179,8 +184,10 @@ let dbGeneration = 0;
 
 export const getActiveUserId = (): string | null => activeUserId;
 
-export const getActiveDbName = (): string =>
-  activeUserId ? `${DB_NAME}_${activeUserId}` : DB_NAME;
+export const getActiveDbName = (): string => {
+  const base = resolveWorkspaceDbBaseName();
+  return activeUserId ? `${base}_${activeUserId}` : base;
+};
 
 /**
  * Explicitly close any open IndexedDB handle before deleting databases (prevents `onblocked` hangs on Wipe).
@@ -257,88 +264,34 @@ export const getDB = (): Promise<IDBDatabase> => {
   const openGeneration = dbGeneration;
   const openUserId = activeUserId;
 
-  const openPromise = new Promise<IDBDatabase>((resolve, reject) => {
-    const dbName = getActiveDbName();
-    let settled = false;
-    let blockedTimer: ReturnType<typeof setTimeout> | null = null;
-    const clearBlockedTimer = () => {
-      if (blockedTimer !== null) {
-        clearTimeout(blockedTimer);
-        blockedTimer = null;
-      }
-    };
+  const openPromise = ensureBuyoStorageMigrated(openUserId)
+    .catch(() => undefined)
+    .then(
+      () =>
+        new Promise<IDBDatabase>((resolve, reject) => {
+          const dbName = getActiveDbName();
+          let settled = false;
+          let blockedTimer: ReturnType<typeof setTimeout> | null = null;
+          const clearBlockedTimer = () => {
+            if (blockedTimer !== null) {
+              clearTimeout(blockedTimer);
+              blockedTimer = null;
+            }
+          };
 
-    const request = idb.open(dbName, DB_VERSION);
+          const request = idb.open(dbName, DB_VERSION);
 
-    request.onupgradeneeded = (event) => {
-      const db = (event.target as IDBOpenDBRequest).result;
-      const upgradeTx = (event.target as IDBOpenDBRequest).transaction;
-
-      if (!db.objectStoreNames.contains(STORES.LINKS)) {
-        const linkStore = db.createObjectStore(STORES.LINKS, { keyPath: 'id' });
-        linkStore.createIndex('hangMuc', 'hangMuc', { unique: false });
-        linkStore.createIndex('category', 'category', { unique: false });
-        linkStore.createIndex('favorite', 'favorite', { unique: false });
-      }
-
-      if (!db.objectStoreNames.contains(STORES.ACCOUNTS)) {
-        const accStore = db.createObjectStore(STORES.ACCOUNTS, { keyPath: 'id' });
-        accStore.createIndex('software', 'software', { unique: false });
-        accStore.createIndex('username', 'username', { unique: false });
-      }
-
-      if (!db.objectStoreNames.contains(STORES.STORES)) {
-        const storeStore = db.createObjectStore(STORES.STORES, { keyPath: 'id' });
-        storeStore.createIndex('storeCode', 'storeCode', { unique: false });
-      }
-
-      if (!db.objectStoreNames.contains(STORES.ACTIVITIES)) {
-        const actStore = db.createObjectStore(STORES.ACTIVITIES, { keyPath: 'id' });
-        actStore.createIndex('timestamp', 'timestamp', { unique: false });
-      }
-
-      if (!db.objectStoreNames.contains(STORES.NOTES)) {
-        const noteStore = db.createObjectStore(STORES.NOTES, { keyPath: 'id' });
-        noteStore.createIndex('updatedAt', 'updatedAt', { unique: false });
-        noteStore.createIndex('pinned', 'pinned', { unique: false });
-        noteStore.createIndex('title', 'title', { unique: false });
-      }
-
-      if (!db.objectStoreNames.contains(STORES.ATTACHMENTS)) {
-        const attachStore = db.createObjectStore(STORES.ATTACHMENTS, { keyPath: 'id' });
-        attachStore.createIndex('createdAt', 'createdAt', { unique: false });
-        attachStore.createIndex('hash', 'hash', { unique: false });
-      } else if (upgradeTx) {
-        try {
-          const attachStore = upgradeTx.objectStore(STORES.ATTACHMENTS);
-          if (!attachStore.indexNames.contains('hash')) {
-            attachStore.createIndex('hash', 'hash', { unique: false });
-          }
-        } catch {}
-      }
-
-      if (!db.objectStoreNames.contains(STORES.PURCHASE_ORDERS)) {
-        const poStore = db.createObjectStore(STORES.PURCHASE_ORDERS, { keyPath: 'id' });
-        poStore.createIndex('poNumber', 'poNumber', { unique: false });
-        poStore.createIndex('deliveryDate', 'deliveryDate', { unique: false });
-        poStore.createIndex('status', 'status', { unique: false });
-        poStore.createIndex('vendorCode', 'vendorCode', { unique: false });
-        poStore.createIndex('sourceHash', 'sourceHash', { unique: false });
-      }
-
-      if (!db.objectStoreNames.contains(STORES.PO_FILES)) {
-        const poFileStore = db.createObjectStore(STORES.PO_FILES, { keyPath: 'id' });
-        poFileStore.createIndex('poId', 'poId', { unique: false });
-        poFileStore.createIndex('hash', 'hash', { unique: false });
-      }
-
-      if (db.objectStoreNames.contains('suppliers')) {
-        db.deleteObjectStore('suppliers');
-      }
-      if (db.objectStoreNames.contains('issues')) {
-        db.deleteObjectStore('issues');
-      }
-    };
+          request.onupgradeneeded = (event) => {
+            const db = (event.target as IDBOpenDBRequest).result;
+            const upgradeTx = (event.target as IDBOpenDBRequest).transaction;
+            ensureWorkspaceSchema(db, upgradeTx);
+            if (db.objectStoreNames.contains('suppliers')) {
+              db.deleteObjectStore('suppliers');
+            }
+            if (db.objectStoreNames.contains('issues')) {
+              db.deleteObjectStore('issues');
+            }
+          };
 
     request.onsuccess = (event) => {
       clearBlockedTimer();
@@ -429,7 +382,8 @@ export const getDB = (): Promise<IDBDatabase> => {
       console.error('IndexedDB open error:', (event.target as IDBOpenDBRequest).error);
       reject(normalizeIdbError((event.target as IDBOpenDBRequest).error, 'IndexedDB open failed'));
     };
-  });
+        })
+    );
 
   dbOpenPromise = openPromise;
   return openPromise;

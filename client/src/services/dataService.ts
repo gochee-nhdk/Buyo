@@ -488,6 +488,9 @@ class DataService {
             }
           });
         await Promise.all([
+          purgeSecondaryDb('buyo_live_text_cache'),
+          purgeSecondaryDb('BUYO_AUTO_SNAPSHOTS_DB'),
+          purgeSecondaryDb('BUYO_LOCAL_BACKUP_HANDLE_DB'),
           purgeSecondaryDb('fm_live_text_cache'),
           purgeSecondaryDb('FM_AUTO_SNAPSHOTS_DB'),
           purgeSecondaryDb('FM_LOCAL_BACKUP_HANDLE_DB'),

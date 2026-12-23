@@ -20,6 +20,7 @@ import {
   deleteVaultKeyRecord,
   clearVaultKeyStore,
 } from './storage/vaultKeyStore';
+import { ensureBuyoStorageMigrated, resolveSnapshotDbName } from './storage/dbMigration';
 import { STORES, idbGetAll, idbPut } from './storage/indexedDb';
 import type { AccountItem, QuickNoteItem } from '../types/workspace';
 
@@ -694,8 +695,9 @@ async function reencryptAllManagedSecrets(oldKey: CryptoKey | null, newKey: Cryp
 }
 
 async function reencryptAutoSnapshots(oldKey: CryptoKey | null, newKey: CryptoKey): Promise<void> {
+  await ensureBuyoStorageMigrated().catch(() => undefined);
   const db = await new Promise<IDBDatabase>((resolve, reject) => {
-    const req = indexedDB.open('FM_AUTO_SNAPSHOTS_DB', 1);
+    const req = indexedDB.open(resolveSnapshotDbName(), 1);
     req.onupgradeneeded = () => {
       if (!req.result.objectStoreNames.contains('snapshots')) {
         req.result.createObjectStore('snapshots', { keyPath: 'id' });

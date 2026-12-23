@@ -5,7 +5,14 @@
  * when PIN / Passphrase protection is enabled.
  */
 
-export const VAULT_KEY_DB_NAME = 'FM_VAULT_KEYS';
+import {
+  BUYO_DB_NAMES,
+  LEGACY_FM_DB_NAMES,
+  ensureBuyoStorageMigrated,
+  resolveVaultKeyDbName,
+} from './dbMigration';
+
+export const VAULT_KEY_DB_NAME = BUYO_DB_NAMES.VAULT_KEYS;
 const VAULT_KEY_STORE_NAME = 'keys';
 
 export const VAULT_KEY_SLOTS = {
@@ -36,7 +43,7 @@ function hasIndexedDb(): boolean {
   return typeof indexedDB !== 'undefined' && indexedDB !== null;
 }
 
-function openVaultKeyDb(): Promise<IDBDatabase> {
+function openVaultKeyDbByName(dbName: string): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     if (!hasIndexedDb()) {
       reject(new Error('IndexedDB unavailable'));
@@ -50,7 +57,7 @@ function openVaultKeyDb(): Promise<IDBDatabase> {
         blockedTimer = null;
       }
     };
-    const req = indexedDB.open(VAULT_KEY_DB_NAME, 1);
+    const req = indexedDB.open(dbName, 1);
     req.onupgradeneeded = () => {
       const db = req.result;
       if (!db.objectStoreNames.contains(VAULT_KEY_STORE_NAME)) {
@@ -94,6 +101,30 @@ function openVaultKeyDb(): Promise<IDBDatabase> {
   });
 }
 
+async function openVaultKeyDb(): Promise<IDBDatabase> {
+  await ensureBuyoStorageMigrated().catch(() => undefined);
+  return openVaultKeyDbByName(resolveVaultKeyDbName());
+}
+
+async function runKeyStoreTxOnDb<T>(
+  dbName: string,
+  mode: IDBTransactionMode,
+  action: (store: IDBObjectStore) => IDBRequest<T>
+): Promise<T> {
+  const db = await openVaultKeyDbByName(dbName);
+  try {
+    return await new Promise<T>((resolve, reject) => {
+      const tx = db.transaction(VAULT_KEY_STORE_NAME, mode);
+      const req = action(tx.objectStore(VAULT_KEY_STORE_NAME));
+      tx.oncomplete = () => resolve(req.result);
+      tx.onerror = () => reject(tx.error || req.error);
+      tx.onabort = () => reject(tx.error || new Error('Vault key transaction aborted'));
+    });
+  } finally {
+    db.close();
+  }
+}
+
 async function runKeyStoreTx<T>(
   mode: IDBTransactionMode,
   action: (store: IDBObjectStore) => IDBRequest<T>
@@ -118,7 +149,22 @@ export async function getVaultKeyRecord<T = unknown>(slot: VaultKeySlot): Promis
   }
   try {
     const val = await runKeyStoreTx<T | undefined>('readonly', (store) => store.get(slot));
-    return val ?? null;
+    if (val !== undefined && val !== null) {
+      return val;
+    }
+    // Belt-and-suspenders fallback: if a browser restricted copying a non-extractable CryptoKey
+    // across IndexedDB instances, read safely from the legacy FM_VAULT_KEYS DB without deleting it.
+    if (resolveVaultKeyDbName() !== LEGACY_FM_DB_NAMES.VAULT_KEYS) {
+      const legacyVal = await runKeyStoreTxOnDb<T | undefined>(
+        LEGACY_FM_DB_NAMES.VAULT_KEYS,
+        'readonly',
+        (store) => store.get(slot)
+      ).catch(() => undefined);
+      if (legacyVal !== undefined && legacyVal !== null) {
+        return legacyVal;
+      }
+    }
+    return null;
   } catch {
     return (memoryKeyStore.get(slot) as T | undefined) ?? null;
   }
@@ -145,14 +191,20 @@ export async function deleteVaultKeyRecord(slot: VaultKeySlot): Promise<void> {
 export async function clearVaultKeyStore(): Promise<void> {
   memoryKeyStore.clear();
   if (!hasIndexedDb()) return;
-  await new Promise<void>((resolve) => {
-    try {
-      const req = indexedDB.deleteDatabase(VAULT_KEY_DB_NAME);
-      req.onsuccess = () => resolve();
-      req.onerror = () => resolve();
-      req.onblocked = () => resolve();
-    } catch {
-      resolve();
-    }
-  });
+  const targets = [BUYO_DB_NAMES.VAULT_KEYS, LEGACY_FM_DB_NAMES.VAULT_KEYS];
+  await Promise.all(
+    targets.map(
+      (name) =>
+        new Promise<void>((resolve) => {
+          try {
+            const req = indexedDB.deleteDatabase(name);
+            req.onsuccess = () => resolve();
+            req.onerror = () => resolve();
+            req.onblocked = () => resolve();
+          } catch {
+            resolve();
+          }
+        })
+    )
+  );
 }

@@ -16,6 +16,7 @@ import {
 } from './poDateUtils';
 import type { POReminderSettings, PurchaseOrderRecord } from '@/types/po';
 import {
+  SFCheckmarkCircleFill,
   SFClockFill,
   SFExclamationmarkTriangleFill,
   SFShippingboxFill,
@@ -782,31 +783,44 @@ class ReminderService {
       } catch {}
     }
 
-    // 2. In-App Apple HUD Alert
+    // 2. In-App Apple 2027 Dynamic Banner Alert
     toast(
       (t) => (
-        <div className="flex items-center gap-3 p-1">
-          <div className={`w-9 h-9 rounded-2xl ${isOverdue ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400' : 'bg-amber-500/15 text-amber-600 dark:text-amber-400'} flex items-center justify-center shrink-0`}>
-            {isOverdue ? '⚠️' : '⏰'}
+        <div className="flex items-center gap-3.5">
+          <div
+            aria-hidden="true"
+            className={`w-10 h-10 rounded-[14px] flex items-center justify-center shrink-0 ${
+              isOverdue
+                ? 'bg-[#ff3b30]/12 text-[#d70015] dark:bg-[#ff453a]/18 dark:text-[#ff6961]'
+                : 'bg-[#ff9500]/12 text-[#c93400] dark:bg-[#ff9f0a]/18 dark:text-[#ffb340]'
+            }`}
+          >
+            {isOverdue ? <SFExclamationmarkTriangleFill size={19} /> : <SFClockFill size={19} />}
           </div>
-          <div className="flex-1 min-w-0">
-            <span className={`text-[11px] font-semibold ${isOverdue ? 'text-rose-600 dark:text-rose-400' : 'text-amber-600 dark:text-amber-400'}`}>
+          <div className="flex-1 min-w-0 space-y-0.5">
+            <span
+              className={`block text-[11.5px] font-semibold tracking-[-0.005em] leading-none ${
+                isOverdue ? 'text-[#d70015] dark:text-[#ff6961]' : 'text-[#c93400] dark:text-[#ffb340]'
+              }`}
+            >
               {isOverdue ? 'Đã quá hạn' : 'Đến giờ nhắc hẹn'}
             </span>
-            <p className="font-bold text-[13px] text-[#1d1d1f] dark:text-[#f5f5f7] truncate">
+            <p className="font-bold text-[14px] text-[#1d1d1f] dark:text-[#f5f5f7] tracking-[-0.015em] leading-snug truncate">
               {note.title || 'Ghi chú công việc'}
             </p>
-            <p className="text-[11.5px] text-[#86868b] dark:text-[#a1a1a6] truncate">
+            <p className="text-[12px] font-medium text-[#6e6e73] dark:text-[#98989d] leading-snug truncate">
               {plainContent ? plainContent.slice(0, 60) : 'Nhấp để mở xem chi tiết công việc'}
             </p>
           </div>
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex items-center shrink-0 pl-1">
             <button
-              onClick={() => {
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
                 toast.dismiss(t.id);
                 useNoteStore.getState().openNote(note.id);
               }}
-              className="px-3 py-1 rounded-full text-[11.5px] font-semibold bg-[#0071e3] text-white hover:bg-[#0077ed] transition-colors cursor-pointer"
+              className="h-8 px-3.5 rounded-full text-[12.5px] font-semibold bg-[#0071e3] text-white hover:bg-[#0077ed] active:scale-[0.96] transition-[background-color,transform] duration-150 cursor-pointer"
             >
               Mở xem
             </button>
@@ -873,31 +887,44 @@ class ReminderService {
       } catch {}
     }
 
-    // 2. In-App Apple HUD Alert
+    // 2. In-App Apple 2027 Dynamic Banner Alert
     toast(
       (t) => (
-        <div className="flex items-center gap-3 p-1">
-          <div className={`w-9 h-9 rounded-2xl ${isOverdue ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400' : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'} flex items-center justify-center shrink-0`}>
-            {isOverdue ? '⚠️' : '☑️'}
+        <div className="flex items-center gap-3.5">
+          <div
+            aria-hidden="true"
+            className={`w-10 h-10 rounded-[14px] flex items-center justify-center shrink-0 ${
+              isOverdue
+                ? 'bg-[#ff3b30]/12 text-[#d70015] dark:bg-[#ff453a]/18 dark:text-[#ff6961]'
+                : 'bg-[#34c759]/12 text-[#248a3d] dark:bg-[#30d158]/18 dark:text-[#30d158]'
+            }`}
+          >
+            {isOverdue ? <SFExclamationmarkTriangleFill size={19} /> : <SFCheckmarkCircleFill size={19} />}
           </div>
-          <div className="flex-1 min-w-0">
-            <span className={`text-[11px] font-semibold ${isOverdue ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'}`}>
+          <div className="flex-1 min-w-0 space-y-0.5">
+            <span
+              className={`block text-[11.5px] font-semibold tracking-[-0.005em] leading-none ${
+                isOverdue ? 'text-[#d70015] dark:text-[#ff6961]' : 'text-[#248a3d] dark:text-[#30d158]'
+              }`}
+            >
               {isOverdue ? 'Việc đã quá hạn' : 'Việc cần làm'}
             </span>
-            <p className="font-bold text-[13px] text-[#1d1d1f] dark:text-[#f5f5f7] truncate">
+            <p className="font-bold text-[14px] text-[#1d1d1f] dark:text-[#f5f5f7] tracking-[-0.015em] leading-snug truncate">
               {safeTaskText}
             </p>
-            <p className="text-[11px] text-[#86868b] dark:text-[#a1a1a6] truncate">
+            <p className="text-[12px] font-medium text-[#6e6e73] dark:text-[#98989d] leading-snug truncate">
               Trong: {note.title || 'Ghi chú mới'}
             </p>
           </div>
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex items-center shrink-0 pl-1">
             <button
-              onClick={() => {
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
                 toast.dismiss(t.id);
                 useNoteStore.getState().openNote(note.id);
               }}
-              className="px-3 py-1 rounded-full text-[11.5px] font-semibold bg-[#0071e3] text-white hover:bg-[#0077ed] transition-colors cursor-pointer"
+              className="h-8 px-3.5 rounded-full text-[12.5px] font-semibold bg-[#0071e3] text-white hover:bg-[#0077ed] active:scale-[0.96] transition-[background-color,transform] duration-150 cursor-pointer"
             >
               Mở note
             </button>
@@ -1040,28 +1067,40 @@ class ReminderService {
 
     toast(
       (t) => (
-        <div className="flex items-center gap-3 p-1">
-          <div className={`w-9 h-9 rounded-2xl flex items-center justify-center shrink-0 ${isToday ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400' : 'bg-[#0071e3]/12 text-[#0071e3] dark:text-[#4da6ff]'}`}>
-            {isToday ? <SFClockFill size={16} /> : <SFShippingboxFill size={16} />}
+        <div className="flex items-center gap-3.5">
+          <div
+            aria-hidden="true"
+            className={`w-10 h-10 rounded-[14px] flex items-center justify-center shrink-0 ${
+              isToday
+                ? 'bg-[#ff9500]/12 text-[#c93400] dark:bg-[#ff9f0a]/18 dark:text-[#ffb340]'
+                : 'bg-[#0071e3]/12 text-[#0071e3] dark:bg-[#0a84ff]/18 dark:text-[#4da6ff]'
+            }`}
+          >
+            {isToday ? <SFClockFill size={19} /> : <SFShippingboxFill size={19} />}
           </div>
-          <div className="flex-1 min-w-0">
-            <span className={`text-[11px] font-semibold ${isToday ? 'text-amber-600 dark:text-amber-400' : 'text-[#0071e3] dark:text-[#4da6ff]'}`}>
+          <div className="flex-1 min-w-0 space-y-0.5">
+            <span
+              className={`block text-[11.5px] font-semibold tracking-[-0.005em] leading-none ${
+                isToday ? 'text-[#c93400] dark:text-[#ffb340]' : 'text-[#0071e3] dark:text-[#4da6ff]'
+              }`}
+            >
               {isToday ? 'Đến ngày giao hàng PO' : 'Nhắc trước ngày giao PO'}
             </span>
-            <p className="font-semibold text-[13px] text-[#1d1d1f] dark:text-[#f5f5f7] truncate">
+            <p className="font-bold text-[14px] text-[#1d1d1f] dark:text-[#f5f5f7] tracking-[-0.015em] leading-snug truncate">
               {cleanPoNumber} · {po.vendorName || 'Nhà cung cấp'}
             </p>
-            <p className="text-[11.5px] text-[#6e6e73] dark:text-[#a1a1a6] truncate">
+            <p className="text-[12px] font-medium text-[#6e6e73] dark:text-[#98989d] leading-snug truncate">
               Giao {formatISODateVi(po.deliveryDate)} · {po.items.length} SKU · {Math.round(po.grandTotal || 0).toLocaleString('vi-VN')} ₫
             </p>
           </div>
           <button
             type="button"
-            onClick={() => {
+            onClick={(e) => {
+              e.stopPropagation();
               toast.dismiss(t.id);
               this.navigateToPO(po.id);
             }}
-            className="px-3 py-1 rounded-full text-[11.5px] font-semibold bg-[#0071e3] text-white hover:bg-[#0077ed] transition-colors cursor-pointer shrink-0"
+            className="h-8 px-3.5 rounded-full text-[12.5px] font-semibold bg-[#0071e3] text-white hover:bg-[#0077ed] active:scale-[0.96] transition-[background-color,transform] duration-150 cursor-pointer shrink-0"
           >
             Kiểm tra
           </button>
@@ -1128,28 +1167,32 @@ class ReminderService {
 
     toast(
       (t) => (
-        <div className="flex items-center gap-3 p-1">
-          <div className="w-9 h-9 rounded-2xl bg-rose-500/15 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
-            <SFExclamationmarkTriangleFill size={16} />
+        <div className="flex items-center gap-3.5">
+          <div
+            aria-hidden="true"
+            className="w-10 h-10 rounded-[14px] bg-[#ff3b30]/12 text-[#d70015] dark:bg-[#ff453a]/18 dark:text-[#ff6961] flex items-center justify-center shrink-0"
+          >
+            <SFExclamationmarkTriangleFill size={19} />
           </div>
-          <div className="flex-1 min-w-0">
-            <span className="text-[11px] font-semibold text-rose-600 dark:text-rose-400">
+          <div className="flex-1 min-w-0 space-y-0.5">
+            <span className="block text-[11.5px] font-semibold tracking-[-0.005em] leading-none text-[#d70015] dark:text-[#ff6961]">
               Tổng hợp PO quá hạn
             </span>
-            <p className="font-semibold text-[13px] text-[#1d1d1f] dark:text-[#f5f5f7] truncate">
+            <p className="font-bold text-[14px] text-[#1d1d1f] dark:text-[#f5f5f7] tracking-[-0.015em] leading-snug truncate">
               {heading}
             </p>
-            <p className="text-[11.5px] text-[#6e6e73] dark:text-[#a1a1a6] truncate">
+            <p className="text-[12px] font-medium text-[#6e6e73] dark:text-[#98989d] leading-snug truncate">
               {preview}
             </p>
           </div>
           <button
             type="button"
-            onClick={() => {
+            onClick={(e) => {
+              e.stopPropagation();
               toast.dismiss(t.id);
               this.navigateToPO(overdueList.length === 1 ? overdueList[0].id : undefined);
             }}
-            className="px-3 py-1 rounded-full text-[11.5px] font-semibold bg-rose-600 text-white hover:bg-rose-700 transition-colors cursor-pointer shrink-0"
+            className="h-8 px-3.5 rounded-full text-[12.5px] font-semibold bg-[#ff3b30] text-white hover:bg-[#e0332a] active:scale-[0.96] transition-[background-color,transform] duration-150 cursor-pointer shrink-0"
           >
             Xem ngay
           </button>

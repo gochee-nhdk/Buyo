@@ -24,7 +24,9 @@ import {
 const LOCAL_STORAGE_KEY_PREFIX = 'fm_quick_notes_cache';
 const getLocalStorageKey = (): string => {
   const dbName = getActiveDbName();
-  return dbName === 'FM_WORKSPACE_DB' ? LOCAL_STORAGE_KEY_PREFIX : `${LOCAL_STORAGE_KEY_PREFIX}_${dbName}`;
+  return dbName === 'BUYO_WORKSPACE_DB' || dbName === 'FM_WORKSPACE_DB'
+    ? LOCAL_STORAGE_KEY_PREFIX
+    : `${LOCAL_STORAGE_KEY_PREFIX}_${dbName}`;
 };
 
 const selfHealedDbs = new Set<string>();

@@ -195,11 +195,17 @@ async function verifyStoredHash(
 async function deleteAllIndexedDBDatabases(): Promise<void> {
   if (typeof indexedDB === 'undefined') return;
   const dbNames = new Set<string>([
+    'BUYO_WORKSPACE_DB',
     'FM_WORKSPACE_DB',
     getActiveDbName(),
+    'buyo_live_text_cache',
     'fm_live_text_cache',
+    'BUYO_AUTO_SNAPSHOTS_DB',
     'FM_AUTO_SNAPSHOTS_DB',
+    'BUYO_LOCAL_BACKUP_HANDLE_DB',
     'FM_LOCAL_BACKUP_HANDLE_DB',
+    'BUYO_VAULT_KEYS',
+    'FM_VAULT_KEYS',
     VAULT_KEY_DB_NAME,
   ]);
 
