@@ -347,7 +347,7 @@ export const MapPreviewModal: React.FC<MapPreviewModalProps> = ({
                 href={externalUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="mt-2 inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#007aff] text-white text-xs font-semibold shadow-md active:scale-95 transition-[transform,opacity,background-color,border-color,color]"
+                className="mt-2 inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#0071e3] hover:bg-[#0077ed] text-white text-xs font-semibold shadow-md active:scale-95 transition-[transform,opacity,background-color,border-color,color]"
               >
                 <span>Tìm kiếm "{currentStore.storeCode}" trên Google Maps</span>
                 <SFArrowUpRightSquare size={14} />

@@ -326,7 +326,7 @@ export const PowerPointSlideViewer: React.FC<PowerPointSlideViewerProps> = React
                   onClick={() => setActiveIndex(idx)}
                   className={`group flex flex-col gap-1 p-1.5 rounded-lg text-left transition-colors cursor-pointer ${
                     isActive
-                      ? 'bg-[#E8F2FF] dark:bg-[#1E2E4A] ring-2 ring-[#007AFF]'
+                      ? 'bg-[#E8F2FF] dark:bg-[#1E2E4A] ring-2 ring-[#0071e3] dark:ring-[#2997ff]'
                       : 'hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'
                   }`}
                 >

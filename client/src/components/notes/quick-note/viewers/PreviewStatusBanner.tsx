@@ -165,7 +165,7 @@ export const OfficePreviewErrorView: React.FC<OfficeErrorViewProps> = React.memo
             <button
               type="button"
               onClick={onDownload}
-              className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-full bg-[#007AFF] hover:bg-[#0066D6] text-white text-[13px] font-semibold transition-colors cursor-pointer"
+              className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-full bg-[#0071e3] hover:bg-[#0077ed] text-white text-[13px] font-semibold transition-colors cursor-pointer"
             >
               <SFArrowDownToLine size={14} />
               Tải tệp gốc về máy

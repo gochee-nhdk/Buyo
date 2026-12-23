@@ -400,7 +400,7 @@ export const ExcelSpreadsheetViewer: React.FC<ExcelSpreadsheetViewerProps> = Rea
                           whiteSpace: cell?.wrap ? 'pre-wrap' : 'nowrap',
                           overflow: 'hidden',
                           textOverflow: 'ellipsis',
-                          outline: isSelected ? '2px solid #007AFF' : undefined,
+                          outline: isSelected ? '2px solid #0071e3' : undefined,
                           outlineOffset: isSelected ? '-2px' : undefined,
                         };
 
