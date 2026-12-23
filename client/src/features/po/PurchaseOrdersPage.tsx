@@ -1,4 +1,4 @@
-import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import React, { startTransition, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import {
   SFArrowClockwise,
@@ -6,8 +6,6 @@ import {
   SFBanknote,
   SFBellBadgeFill,
   SFCheckmark,
-  SFChevronDown,
-  SFChevronUp,
   SFClock,
   SFClockFill,
   SFExclamationmarkTriangle,
@@ -18,7 +16,6 @@ import {
   SFTrash,
   SFTrayAndArrowUp,
   SFXmark,
-  ZaloLogo,
 } from '@/components/ui/AppleIcon';
 import { Button } from '@/components/ui/button';
 import { CloseButton } from '@/components/ui/close-button';
@@ -37,8 +34,8 @@ import { usePOStore } from '@/stores/po-store';
 import { ConfirmDeleteDialog } from '@/components/ui/ConfirmDeleteDialog';
 import { PODetailDrawer } from './PODetailDrawer';
 import { POReminderSettingsModal } from './POReminderSettingsModal';
-import { PODesktopRow, POMobileCard, type PreparedPORow } from './POTableRow';
-import { QuickCopyChip } from './QuickCopyChip';
+import type { PreparedPORow } from './POTableRow';
+import { POListSection, POSupplierSection, type SupplierPOGroup } from './POViewSections';
 import {
   POActiveFilterStrip,
   type POAmountTier,
@@ -125,6 +122,8 @@ const SUPPLIER_INITIAL_EXPANDED_COUNT = 2;
 
 const VI_NUMBER_FORMAT = new Intl.NumberFormat('vi-VN');
 const VI_TIME_FORMAT = new Intl.DateTimeFormat('vi-VN', { hour: '2-digit', minute: '2-digit' });
+const VI_COLLATOR = new Intl.Collator('vi');
+const VI_NUMERIC_COLLATOR = new Intl.Collator('vi', { numeric: true });
 
 const formatVND = (amount: number): string =>
   `${VI_NUMBER_FORMAT.format(Math.round(amount || 0))} ₫`;
@@ -172,16 +171,7 @@ async function copyTextToClipboard(text: string): Promise<boolean> {
   }
 }
 
-interface SupplierPOGroup {
-  key: string;
-  vendorCode: string;
-  vendorName: string;
-  rows: PreparedPORow[];
-  overdueCount: number;
-  uncheckedCount: number;
-  pendingCount: number;
-  totalValue: number;
-}
+
 
 const normalizeViText = (value: string): string =>
   value
@@ -230,6 +220,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
 
   const [activeTab, setActiveTab] = useState<POFilterTab>('all');
   const [viewMode, setViewMode] = useState<POViewMode>('list');
+  const [hasMountedSupplier, setHasMountedSupplier] = useState<boolean>(false);
   const [vendorExpandOverride, setVendorExpandOverride] = useState<Record<string, boolean>>({});
   const [visibleGroupCount, setVisibleGroupCount] = useState<number>(SUPPLIER_GROUP_PAGE_SIZE);
   const [searchQuery, setSearchQuery] = useState('');
@@ -259,9 +250,17 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
   const [visibleCount, setVisibleCount] = useState<number>(PO_PAGE_SIZE);
   const deferredSearchQuery = useDeferredValue(searchQuery);
   const deferredActiveTab = useDeferredValue(activeTab);
-  const deferredViewMode = useDeferredValue(viewMode);
   const deferredSortKey = useDeferredValue(sortKey);
   const deferredSortDir = useDeferredValue(sortDir);
+
+  const handleSwitchViewMode = useCallback((nextMode: POViewMode) => {
+    setViewMode((prev) => (prev === nextMode ? prev : nextMode));
+    if (nextMode === 'supplier') {
+      startTransition(() => {
+        setHasMountedSupplier(true);
+      });
+    }
+  }, []);
   const isDesktop = useIsDesktop();
 
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -688,9 +687,9 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
     return [...matched].sort((a, b) => {
       let cmp = 0;
       if (deferredSortKey === 'poNumber') {
-        cmp = a.cleanPoNumber.localeCompare(b.cleanPoNumber, 'vi', { numeric: true });
+        cmp = VI_NUMERIC_COLLATOR.compare(a.cleanPoNumber, b.cleanPoNumber);
       } else if (deferredSortKey === 'vendorName') {
-        cmp = a.vendorNameTrimmed.localeCompare(b.vendorNameTrimmed, 'vi');
+        cmp = VI_COLLATOR.compare(a.vendorNameTrimmed, b.vendorNameTrimmed);
       } else if (deferredSortKey === 'deliveryDate') {
         cmp = (a.po.deliveryDate || '9999-99-99').localeCompare(b.po.deliveryDate || '9999-99-99');
       } else if (deferredSortKey === 'grandTotal') {
@@ -741,7 +740,10 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
     sortDir,
   ]);
 
-  const hasMoreRows = visibleCount < filteredRows.length;
+  const hasMoreRows = viewMode === 'list' && visibleCount < filteredRows.length;
+  const handleLoadMoreRows = useCallback(() => {
+    setVisibleCount((prev) => Math.min(prev + PO_PAGE_SIZE, filteredRows.length));
+  }, [filteredRows.length]);
   useEffect(() => {
     if (!hasMoreRows || !isActive) return;
     const sentinel = loadMoreRef.current;
@@ -836,13 +838,13 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
   const allVisibleChecked =
     filteredOrders.length > 0 && visibleCheckedIds.length === filteredOrders.length;
 
-  const handleToggleCheckAll = () => {
+  const handleToggleCheckAll = useCallback(() => {
     if (allVisibleChecked) {
       setCheckedIds(new Set());
     } else {
       setCheckedIds(new Set(filteredOrders.map((o) => o.id)));
     }
-  };
+  }, [allVisibleChecked, filteredOrders]);
 
   const handleBatchDelete = async () => {
     if (visibleCheckedIds.length === 0 || isBatchDeleting) return;
@@ -872,7 +874,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
   };
 
   const supplierGroups = useMemo<SupplierPOGroup[]>(() => {
-    if (deferredViewMode !== 'supplier') return [];
+    if (!hasMountedSupplier) return [];
     const map = new Map<string, SupplierPOGroup>();
     for (let i = 0; i < filteredRows.length; i++) {
       const row = filteredRows[i];
@@ -906,11 +908,14 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
         b.overdueCount - a.overdueCount ||
         b.pendingCount - a.pendingCount ||
         b.totalValue - a.totalValue ||
-        a.vendorName.localeCompare(b.vendorName, 'vi')
+        VI_COLLATOR.compare(a.vendorName, b.vendorName)
     );
-  }, [filteredRows, deferredViewMode]);
+  }, [filteredRows, hasMountedSupplier]);
 
-  const hasMoreGroups = deferredViewMode === 'supplier' && visibleGroupCount < supplierGroups.length;
+  const hasMoreGroups = viewMode === 'supplier' && hasMountedSupplier && visibleGroupCount < supplierGroups.length;
+  const handleLoadMoreGroups = useCallback(() => {
+    setVisibleGroupCount((prev) => Math.min(prev + SUPPLIER_GROUP_PAGE_SIZE, supplierGroups.length));
+  }, [supplierGroups.length]);
   useEffect(() => {
     if (!hasMoreGroups || !isActive) return;
     const sentinel = loadMoreGroupsRef.current;
@@ -1484,11 +1489,11 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
 
         <div className="flex items-center justify-between sm:justify-end gap-2.5 shrink-0">
           <span className="hidden md:inline text-[12px] font-medium text-[#6e6e73] dark:text-[#a1a1a6] tabular-nums">
-            {deferredViewMode === 'supplier'
+            {viewMode === 'supplier' && hasMountedSupplier
               ? `${supplierGroups.length} NCC · ${filteredRows.length} đơn`
               : `${filteredRows.length}/${orders.length} đơn PO`}
           </span>
-          {deferredViewMode === 'supplier' && supplierGroups.length > 0 && (
+          {viewMode === 'supplier' && supplierGroups.length > 0 && (
             <button
               type="button"
               onClick={handleCollapseAllVendors}
@@ -1515,7 +1520,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
               role="tab"
               aria-selected={viewMode === 'list'}
               data-tab-id="list"
-              onClick={() => setViewMode('list')}
+              onClick={() => handleSwitchViewMode('list')}
               className={cn(
                 'group touch-manipulation transform-gpu relative z-10 inline-flex h-[30px] items-center justify-center rounded-pill px-3 text-[12.5px] leading-none select-none cursor-pointer whitespace-nowrap active:scale-[0.98] active:duration-press focus:outline-none focus-visible:ring-2 focus-visible:ring-macos-blue/50 transition-[color,background-color,transform] duration-hover ease-spring',
                 viewMode === 'list'
@@ -1538,7 +1543,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
               role="tab"
               aria-selected={viewMode === 'supplier'}
               data-tab-id="supplier"
-              onClick={() => setViewMode('supplier')}
+              onClick={() => handleSwitchViewMode('supplier')}
               className={cn(
                 'group touch-manipulation transform-gpu relative z-10 inline-flex h-[30px] items-center justify-center rounded-pill px-3 text-[12.5px] leading-none select-none cursor-pointer whitespace-nowrap active:scale-[0.98] active:duration-press focus:outline-none focus-visible:ring-2 focus-visible:ring-macos-blue/50 transition-[color,background-color,transform] duration-hover ease-spring',
                 viewMode === 'supplier'
@@ -1619,392 +1624,61 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
               </Button>
             )}
           </div>
-        ) : deferredViewMode === 'supplier' ? (
-          <div className="divide-y divide-black/[0.06] dark:divide-white/[0.08]">
-            {visibleSupplierGroups.map((group, groupIdx) => {
-              const isExpanded = isVendorGroupExpanded(group.key, groupIdx);
-              return (
-                <div
-                  key={group.key}
-                  className={cn(
-                    'bg-white dark:bg-[#141418]',
-                    !isExpanded && '[content-visibility:auto] [contain-intrinsic-size:auto_56px]'
-                  )}
-                >
-                  <div className="px-3 sm:px-3.5 py-2.5 bg-[#f8f8fa] dark:bg-[#19191f] hover:bg-[#f2f2f7] dark:hover:bg-[#262630] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-2.5 transition-colors duration-micro select-none">
-                    <div className="flex items-start sm:items-center gap-2 min-w-0 sm:flex-1">
-                      <button
-                        type="button"
-                        aria-expanded={isExpanded}
-                        aria-label={isExpanded ? `Thu gọn ${group.vendorName}` : `Mở rộng ${group.vendorName}`}
-                        onClick={() => handleToggleVendorGroup(group.key, isExpanded)}
-                        className="w-7 h-7 rounded-full flex items-center justify-center text-[#6e6e73] dark:text-[#a1a1a6] hover:bg-black/[0.06] dark:hover:bg-white/[0.1] hover:text-[#1d1d1f] dark:hover:text-white transition-[background-color,color,transform] duration-micro ease-spring active:scale-90 shrink-0 cursor-pointer mt-0.5 sm:mt-0"
-                      >
-                        <SFChevronDown
-                          size={11}
-                          className={cn(
-                            'transition-transform duration-200 ease-spring',
-                            !isExpanded && '-rotate-90'
-                          )}
-                        />
-                      </button>
-                      <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-2 min-w-0 flex-1">
-                        <div className="flex items-center gap-2 min-w-0 flex-1">
-                          {group.vendorCode && (
-                            <QuickCopyChip
-                              value={group.vendorCode}
-                              label="mã NCC"
-                              size="sm"
-                              alwaysShowIcon
-                              className="!ml-0 px-2 py-0.5 rounded-[7px] bg-black/[0.05] dark:bg-white/[0.09] text-[12px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] shrink-0"
-                            />
-                          )}
-                          <button
-                            type="button"
-                            data-no-motion
-                            aria-expanded={isExpanded}
-                            onClick={() => handleToggleVendorGroup(group.key, isExpanded)}
-                            className="min-w-0 flex-1 py-0.5 text-left bg-transparent border-0 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/45 cursor-pointer"
-                          >
-                            <span className="block text-[13.5px] font-bold text-[#1d1d1f] dark:text-[#f5f5f7] line-clamp-2 sm:truncate">
-                              {group.vendorName}
-                            </span>
-                          </button>
-                        </div>
-                        <div className="flex items-center flex-wrap gap-1.5 shrink-0">
-                          <span className="px-2 py-0.5 rounded-full bg-black/[0.05] dark:bg-white/[0.09] text-[11px] font-semibold text-[#555558] dark:text-[#d1d1d6] tabular-nums shrink-0">
-                            {group.rows.length} đơn
-                          </span>
-                          {group.overdueCount > 0 && (
-                            <span className="px-2 py-0.5 rounded-full bg-rose-500/14 text-rose-600 dark:text-rose-400 text-[11px] font-semibold tabular-nums shrink-0">
-                              {group.overdueCount} quá hạn
-                            </span>
-                          )}
-                          {group.uncheckedCount > 0 && (
-                            <span className="px-2 py-0.5 rounded-full bg-amber-500/14 text-amber-700 dark:text-amber-300 text-[11px] font-semibold tabular-nums shrink-0">
-                              {group.uncheckedCount} chưa check
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center justify-between sm:justify-end gap-2.5 shrink-0 pl-9 sm:pl-0">
-                      <span className="text-[13px] font-bold tabular-nums text-[#1d1d1f] dark:text-[#f5f5f7] whitespace-nowrap">
-                        {formatVND(group.totalValue)}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={(e) => void handleCopySupplierZalo(e, group)}
-                        title="Sao chép danh sách các đơn PO chờ giao của NCC này để gửi Zalo"
-                        className="inline-flex items-center gap-1.5 h-7.5 px-2.5 rounded-full text-[11.5px] font-semibold bg-[#0068ff]/10 dark:bg-[#0a84ff]/18 text-[#0068ff] dark:text-[#64b5ff] hover:bg-[#0068ff] hover:text-white transition-[background-color,color,transform] duration-micro ease-spring active:scale-[0.96] cursor-pointer"
-                      >
-                        <ZaloLogo size={13} />
-                        <span>Nhắc Zalo</span>
-                      </button>
-                    </div>
-                  </div>
-
-                  {isExpanded && (
-                    <div className="page-glide-enter">
-                      {isDesktop ? (
-                        <div className="overflow-x-auto scrollbar-thin border-t border-black/[0.05] dark:border-white/[0.07]">
-                          <table className="w-full min-w-[960px] table-fixed text-left border-collapse text-[13px] text-[#1d1d1f] dark:text-[#f5f5f7]">
-                            <colgroup>
-                              <col className="w-[40px]" />
-                              <col className="w-[100px]" />
-                              <col className="w-[22%]" />
-                              <col className="w-[102px]" />
-                              <col className="w-[24%]" />
-                              <col className="w-[122px]" />
-                              <col className="w-[136px]" />
-                              <col className="w-[168px]" />
-                            </colgroup>
-                            <tbody className="divide-y divide-black/[0.045] dark:divide-white/[0.055]">
-                              {group.rows.map((row) => (
-                                <PODesktopRow
-                                  key={row.po.id}
-                                  row={row}
-                                  checked={checkedIds.has(row.po.id)}
-                                  isBusy={quickBusyId === row.po.id}
-                                  onSelect={handleSelectPo}
-                                  onToggleCheck={handleToggleCheck}
-                                  onQuickMarkReceived={handleQuickMarkReceived}
-                                  onToggleUnreceivedChecked={handleToggleUnreceivedChecked}
-                                />
-                              ))}
-                            </tbody>
-                          </table>
-                        </div>
-                      ) : (
-                        <div className="divide-y divide-black/[0.06] dark:divide-white/[0.08] border-t border-black/[0.05] dark:border-white/[0.07]">
-                          {group.rows.map((row) => (
-                            <POMobileCard
-                              key={row.po.id}
-                              row={row}
-                              checked={checkedIds.has(row.po.id)}
-                              isBusy={quickBusyId === row.po.id}
-                              onSelect={handleSelectPo}
-                              onToggleCheck={handleToggleCheck}
-                              onQuickMarkReceived={handleQuickMarkReceived}
-                              onToggleUnreceivedChecked={handleToggleUnreceivedChecked}
-                            />
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-            {hasMoreGroups && (
-              <div
-                ref={loadMoreGroupsRef}
-                className="px-4 py-3.5 flex items-center justify-center gap-3 bg-[#f8f8fa] dark:bg-[#19191f]"
-              >
-                <span className="text-[12px] font-medium text-[#6e6e73] dark:text-[#a1a1a6] tabular-nums">
-                  Đang hiển thị {visibleSupplierGroups.length}/{supplierGroups.length} nhà cung cấp
-                </span>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setVisibleGroupCount((prev) =>
-                      Math.min(prev + SUPPLIER_GROUP_PAGE_SIZE, supplierGroups.length)
-                    )
-                  }
-                  className="inline-flex items-center h-7.5 px-3 rounded-full bg-[#0071e3]/10 dark:bg-[#0a84ff]/18 hover:bg-[#0071e3]/18 dark:hover:bg-[#0a84ff]/28 text-[12px] font-semibold text-[#0071e3] dark:text-[#64b5ff] transition-[background-color,transform] duration-micro ease-spring active:scale-[0.96] cursor-pointer"
-                >
-                  Tải thêm {Math.min(SUPPLIER_GROUP_PAGE_SIZE, supplierGroups.length - visibleSupplierGroups.length)} NCC
-                </button>
-              </div>
-            )}
-          </div>
         ) : (
           <>
-            {isDesktop ? (
-              <div className="overflow-x-auto scrollbar-thin">
-                <table className="w-full min-w-[960px] table-fixed text-left border-collapse text-[13px] text-[#1d1d1f] dark:text-[#f5f5f7]">
-                <colgroup>
-                  <col className="w-[40px]" />
-                  <col className="w-[100px]" />
-                  <col className="w-[22%]" />
-                  <col className="w-[102px]" />
-                  <col className="w-[24%]" />
-                  <col className="w-[122px]" />
-                  <col className="w-[136px]" />
-                  <col className="w-[168px]" />
-                </colgroup>
-                <thead className="bg-[#f8f8fa] dark:bg-[#19191f] border-b border-black/[0.06] dark:border-white/[0.08] text-[12px] font-bold tracking-[0.01em] text-[#1d1d1f] dark:text-[#f5f5f7] select-none">
-                  <tr>
-                    <th className="pl-3 pr-1.5 py-2.5 text-center">
-                      <input
-                        type="checkbox"
-                        checked={allVisibleChecked}
-                        onChange={handleToggleCheckAll}
-                        aria-label="Chọn tất cả đơn PO"
-                        className="w-4 h-4 rounded text-[#0066cc] dark:text-[#2997ff] accent-[#0071e3] border-black/20 dark:border-white/20 focus:ring-0 focus:ring-offset-0 cursor-pointer active:scale-90 transition-transform duration-100 align-middle"
-                      />
-                    </th>
-                    <th className="py-2.5 px-2 whitespace-nowrap">
-                      <button
-                        type="button"
-                        data-po-filter-trigger="true"
-                        onClick={(e) => handleOpenColumnPopover(e, 'branch')}
-                        aria-expanded={openPopover === 'branch'}
-                        className={cn(
-                          'inline-flex items-center gap-1.5 py-1 px-2 -ml-2 rounded-[9px] font-bold transition-[background-color,color,transform] duration-micro ease-spring active:scale-[0.97] cursor-pointer',
-                          openPopover === 'branch' || branchFilter !== 'all' || onlyNeedsReview || sortKey === 'poNumber'
-                            ? 'bg-[#0071e3]/12 dark:bg-[#0a84ff]/20 text-[#0071e3] dark:text-[#64b5ff]'
-                            : 'text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.05] dark:hover:bg-white/[0.08]'
-                        )}
-                      >
-                        <span>Số PO</span>
-                        {(branchFilter !== 'all' || onlyNeedsReview) && (
-                          <span className="w-1.5 h-1.5 rounded-full bg-[#0071e3] dark:bg-[#64b5ff]" />
-                        )}
-                        {sortKey === 'poNumber' && sortDir === 'asc' ? (
-                          <SFChevronUp size={9.5} />
-                        ) : (
-                          <SFChevronDown
-                            size={9.5}
-                            className={cn(
-                              'transition-transform duration-micro ease-spring',
-                              openPopover === 'branch' ? 'rotate-180' : sortKey === 'poNumber' ? '' : 'opacity-45'
-                            )}
-                          />
-                        )}
-                      </button>
-                    </th>
-                    <th className="py-2.5 px-2 whitespace-nowrap">
-                      <button
-                        type="button"
-                        data-po-filter-trigger="true"
-                        onClick={(e) => handleOpenColumnPopover(e, 'vendor')}
-                        aria-expanded={openPopover === 'vendor'}
-                        className={cn(
-                          'inline-flex items-center gap-1.5 py-1 px-2 -ml-2 rounded-[9px] font-bold transition-[background-color,color,transform] duration-micro ease-spring active:scale-[0.97] cursor-pointer',
-                          openPopover === 'vendor' || vendorFilter !== 'all' || sortKey === 'vendorName'
-                            ? 'bg-[#0071e3]/12 dark:bg-[#0a84ff]/20 text-[#0071e3] dark:text-[#64b5ff]'
-                            : 'text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.05] dark:hover:bg-white/[0.08]'
-                        )}
-                      >
-                        <span>Nhà Cung Cấp</span>
-                        {vendorFilter !== 'all' && (
-                          <span className="w-1.5 h-1.5 rounded-full bg-[#0071e3] dark:bg-[#64b5ff]" />
-                        )}
-                        {sortKey === 'vendorName' && sortDir === 'asc' ? (
-                          <SFChevronUp size={9.5} />
-                        ) : (
-                          <SFChevronDown
-                            size={9.5}
-                            className={cn(
-                              'transition-transform duration-micro ease-spring',
-                              openPopover === 'vendor' ? 'rotate-180' : sortKey === 'vendorName' ? '' : 'opacity-45'
-                            )}
-                          />
-                        )}
-                      </button>
-                    </th>
-                    <th className="py-2.5 px-2 whitespace-nowrap">
-                      <button
-                        type="button"
-                        data-po-filter-trigger="true"
-                        onClick={(e) => handleOpenColumnPopover(e, 'deliveryDate')}
-                        aria-expanded={openPopover === 'deliveryDate'}
-                        className={cn(
-                          'inline-flex items-center gap-1.5 py-1 px-2 -ml-2 rounded-[9px] font-bold transition-[background-color,color,transform] duration-micro ease-spring active:scale-[0.97] cursor-pointer',
-                          openPopover === 'deliveryDate' || datePreset !== 'all' || Boolean(dateFrom || dateTo) || sortKey === 'deliveryDate'
-                            ? 'bg-[#0071e3]/12 dark:bg-[#0a84ff]/20 text-[#0071e3] dark:text-[#64b5ff]'
-                            : 'text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.05] dark:hover:bg-white/[0.08]'
-                        )}
-                      >
-                        <span>Ngày Giao</span>
-                        {(datePreset !== 'all' || Boolean(dateFrom || dateTo)) && (
-                          <span className="w-1.5 h-1.5 rounded-full bg-[#0071e3] dark:bg-[#64b5ff]" />
-                        )}
-                        {sortKey === 'deliveryDate' && sortDir === 'asc' ? (
-                          <SFChevronUp size={9.5} />
-                        ) : (
-                          <SFChevronDown
-                            size={9.5}
-                            className={cn(
-                              'transition-transform duration-micro ease-spring',
-                              openPopover === 'deliveryDate' ? 'rotate-180' : sortKey === 'deliveryDate' ? '' : 'opacity-45'
-                            )}
-                          />
-                        )}
-                      </button>
-                    </th>
-                    <th className="py-2.5 px-2 whitespace-nowrap">Mặt Hàng & Mã Hàng</th>
-                    <th className="py-2.5 px-2 whitespace-nowrap text-right">
-                      <button
-                        type="button"
-                        data-po-filter-trigger="true"
-                        onClick={(e) => handleOpenColumnPopover(e, 'grandTotal')}
-                        aria-expanded={openPopover === 'grandTotal'}
-                        className={cn(
-                          'inline-flex items-center justify-end gap-1.5 py-1 px-2 -mr-2 rounded-[9px] font-bold transition-[background-color,color,transform] duration-micro ease-spring active:scale-[0.97] cursor-pointer',
-                          openPopover === 'grandTotal' || amountTier !== 'all' || sortKey === 'grandTotal'
-                            ? 'bg-[#0071e3]/12 dark:bg-[#0a84ff]/20 text-[#0071e3] dark:text-[#64b5ff]'
-                            : 'text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.05] dark:hover:bg-white/[0.08]'
-                        )}
-                      >
-                        <span>Tổng Tiền Hàng</span>
-                        {amountTier !== 'all' && (
-                          <span className="w-1.5 h-1.5 rounded-full bg-[#0071e3] dark:bg-[#64b5ff]" />
-                        )}
-                        {sortKey === 'grandTotal' && sortDir === 'asc' ? (
-                          <SFChevronUp size={9.5} />
-                        ) : (
-                          <SFChevronDown
-                            size={9.5}
-                            className={cn(
-                              'transition-transform duration-micro ease-spring',
-                              openPopover === 'grandTotal' ? 'rotate-180' : sortKey === 'grandTotal' ? '' : 'opacity-45'
-                            )}
-                          />
-                        )}
-                      </button>
-                    </th>
-                    <th className="py-2.5 px-2 whitespace-nowrap">
-                      <button
-                        type="button"
-                        data-po-filter-trigger="true"
-                        onClick={(e) => handleOpenColumnPopover(e, 'status')}
-                        aria-expanded={openPopover === 'status'}
-                        className={cn(
-                          'inline-flex items-center gap-1.5 py-1 px-2 -ml-2 rounded-[9px] font-bold transition-[background-color,color,transform] duration-micro ease-spring active:scale-[0.97] cursor-pointer',
-                          openPopover === 'status' || statusFilters.length > 0 || checkFilter !== 'all' || sortKey === 'status'
-                            ? 'bg-[#0071e3]/12 dark:bg-[#0a84ff]/20 text-[#0071e3] dark:text-[#64b5ff]'
-                            : 'text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.05] dark:hover:bg-white/[0.08]'
-                        )}
-                      >
-                        <span>Trạng Thái</span>
-                        {(statusFilters.length > 0 || checkFilter !== 'all') && (
-                          <span className="w-1.5 h-1.5 rounded-full bg-[#0071e3] dark:bg-[#64b5ff]" />
-                        )}
-                        {sortKey === 'status' && sortDir === 'asc' ? (
-                          <SFChevronUp size={9.5} />
-                        ) : (
-                          <SFChevronDown
-                            size={9.5}
-                            className={cn(
-                              'transition-transform duration-micro ease-spring',
-                              openPopover === 'status' ? 'rotate-180' : sortKey === 'status' ? '' : 'opacity-45'
-                            )}
-                          />
-                        )}
-                      </button>
-                    </th>
-                    <th className="py-2.5 pl-2 pr-3 whitespace-nowrap text-right">Thao Tác</th>
-                  </tr>
-                </thead>
-                  <tbody className="divide-y divide-black/[0.045] dark:divide-white/[0.055]">
-                    {visibleRows.map((row) => (
-                      <PODesktopRow
-                        key={row.po.id}
-                        row={row}
-                        checked={checkedIds.has(row.po.id)}
-                        isBusy={quickBusyId === row.po.id}
-                        onSelect={handleSelectPo}
-                        onToggleCheck={handleToggleCheck}
-                        onQuickMarkReceived={handleQuickMarkReceived}
-                        onToggleUnreceivedChecked={handleToggleUnreceivedChecked}
-                      />
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            ) : (
-              <div className="divide-y divide-black/[0.06] dark:divide-white/[0.08]">
-                {visibleRows.map((row) => (
-                  <POMobileCard
-                    key={row.po.id}
-                    row={row}
-                    checked={checkedIds.has(row.po.id)}
-                    isBusy={quickBusyId === row.po.id}
-                    onSelect={handleSelectPo}
-                    onToggleCheck={handleToggleCheck}
-                    onQuickMarkReceived={handleQuickMarkReceived}
-                    onToggleUnreceivedChecked={handleToggleUnreceivedChecked}
-                  />
-                ))}
-              </div>
-            )}
-            {hasMoreRows && (
-              <div
-                ref={loadMoreRef}
-                className="py-3 px-4 border-t border-black/[0.05] dark:border-white/[0.07] flex items-center justify-center bg-[#fafafa] dark:bg-[#17171c]"
-              >
-                <button
-                  type="button"
-                  onClick={() =>
-                    setVisibleCount((prev) => Math.min(prev + PO_PAGE_SIZE, filteredRows.length))
-                  }
-                  className="inline-flex items-center gap-1.5 h-8 px-4 rounded-full bg-black/[0.05] dark:bg-white/[0.09] hover:bg-black/[0.09] dark:hover:bg-white/[0.14] text-[12px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] tabular-nums transition-[background-color,transform] duration-micro ease-spring active:scale-[0.97] cursor-pointer"
-                >
-                  Hiển thị thêm ({visibleRows.length}/{filteredRows.length} đơn PO)
-                </button>
+            <div className={viewMode === 'list' ? undefined : 'hidden'}>
+              <POListSection
+                isDesktop={isDesktop}
+                visibleRows={visibleRows}
+                totalFilteredCount={filteredRows.length}
+                hasMoreRows={hasMoreRows}
+                pageSize={PO_PAGE_SIZE}
+                loadMoreRef={loadMoreRef}
+                checkedIds={checkedIds}
+                quickBusyId={quickBusyId}
+                allVisibleChecked={allVisibleChecked}
+                openPopover={openPopover}
+                sortKey={sortKey}
+                sortDir={sortDir}
+                branchFilter={branchFilter}
+                vendorFilter={vendorFilter}
+                datePreset={datePreset}
+                dateFrom={dateFrom}
+                dateTo={dateTo}
+                amountTier={amountTier}
+                statusFilters={statusFilters}
+                checkFilter={checkFilter}
+                onlyNeedsReview={onlyNeedsReview}
+                onToggleCheckAll={handleToggleCheckAll}
+                onOpenColumnPopover={handleOpenColumnPopover}
+                onSelectPo={handleSelectPo}
+                onToggleCheck={handleToggleCheck}
+                onQuickMarkReceived={handleQuickMarkReceived}
+                onToggleUnreceivedChecked={handleToggleUnreceivedChecked}
+                onLoadMoreRows={handleLoadMoreRows}
+              />
+            </div>
+            {hasMountedSupplier && (
+              <div className={viewMode === 'supplier' ? undefined : 'hidden'}>
+                <POSupplierSection
+                  isDesktop={isDesktop}
+                  visibleSupplierGroups={visibleSupplierGroups}
+                  totalSupplierCount={supplierGroups.length}
+                  hasMoreGroups={hasMoreGroups}
+                  groupPageSize={SUPPLIER_GROUP_PAGE_SIZE}
+                  loadMoreGroupsRef={loadMoreGroupsRef}
+                  checkedIds={checkedIds}
+                  quickBusyId={quickBusyId}
+                  formatVND={formatVND}
+                  isVendorGroupExpanded={isVendorGroupExpanded}
+                  onToggleVendorGroup={handleToggleVendorGroup}
+                  onCopySupplierZalo={handleCopySupplierZalo}
+                  onSelectPo={handleSelectPo}
+                  onToggleCheck={handleToggleCheck}
+                  onQuickMarkReceived={handleQuickMarkReceived}
+                  onToggleUnreceivedChecked={handleToggleUnreceivedChecked}
+                  onLoadMoreGroups={handleLoadMoreGroups}
+                />
               </div>
             )}
           </>

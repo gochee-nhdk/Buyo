@@ -553,4 +553,32 @@ assert.ok(
 );
 console.log('[PASS] 16. Wave 1 Zero Idle rAF Loops, Zero 9999px Scrims & Zero Dead Animation Class Guards passed');
 
+// 17. PO Danh sách <-> Theo NCC Keep-Alive & Anti-Lag Regression Guards
+const poViewSectionsTsx = fs.readFileSync(
+  path.join(srcDir, 'features', 'po', 'POViewSections.tsx'),
+  'utf8'
+);
+assert.ok(
+  /hasMountedSupplier/.test(poPageTsx) &&
+    /<POListSection\b/.test(poPageTsx) &&
+    /<POSupplierSection\b/.test(poPageTsx) &&
+    /viewMode === 'list' \? undefined : 'hidden'/.test(poPageTsx) &&
+    /viewMode === 'supplier' \? undefined : 'hidden'/.test(poPageTsx),
+  'PurchaseOrdersPage.tsx must keep POListSection and POSupplierSection mounted via CSS hidden + lazy hasMountedSupplier (no DOM unmount/remount storm)'
+);
+assert.ok(
+  !/if\s*\(\s*(?:deferredViewMode|viewMode)\s*!==\s*'supplier'\s*\)\s*return\s*\[\s*\]/.test(poPageTsx) &&
+    /new Intl\.Collator\('vi'\)/.test(poPageTsx),
+  'PurchaseOrdersPage.tsx must retain memoized supplierGroups across toggles and sort with Intl.Collator'
+);
+assert.ok(
+  /export const POListSection\b[^=]*=\s*React\.memo/.test(poViewSectionsTsx) &&
+    /export const POSupplierSection\b[^=]*=\s*React\.memo/.test(poViewSectionsTsx) &&
+    /SUPPLIER_GROUP_INITIAL_ROWS\s*=/.test(poViewSectionsTsx) &&
+    /\[contain:layout_style\]/.test(poViewSectionsTsx) &&
+    !/page-glide-enter/.test(poViewSectionsTsx),
+  'POViewSections.tsx must isolate both views with React.memo, contain:layout_style, capped initial supplier rows, and zero page-glide-enter on expanded supplier bodies'
+);
+console.log('[PASS] 17. PO Danh sách <-> Theo NCC Keep-Alive, Memoization & Anti-Lag Guards passed');
+
 console.log('=== ALL WCAG REDUCED-MOTION, LOW-POWER & ANTI-LAG PERFORMANCE TESTS PASSED ===');
