@@ -725,7 +725,11 @@ function WorkspaceToaster() {
                 >
                   {isSuccess && <SFCheckmarkCircleFill size={15} />}
                   {isError && <SFExclamationmarkCircle size={15} />}
-                  {isLoading && <SFArrowClockwise size={15} className="apple-continuous-spin" />}
+                  {isLoading && (
+                    <span className="apple-continuous-spin w-[15px] h-[15px] shrink-0">
+                      <SFArrowClockwise size={15} className="block" />
+                    </span>
+                  )}
                   {!isSuccess && !isError && !isLoading && <SFInfoCircle size={15} />}
                 </div>
 

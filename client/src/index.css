@@ -3048,21 +3048,27 @@ summary:focus-visible,
   animation: appleToastSpringExit 220ms cubic-bezier(0.4, 0, 1, 1) forwards !important;
 }
 
-/* Continuous 360-degree spinner that runs smoothly until task completion */
+/* Continuous 360-degree spinner that runs smoothly on the GPU until unmounted */
 @keyframes appleContinuousSpin {
   from {
-    transform: rotate(0deg);
+    transform: translateZ(0) rotate(0deg);
   }
   to {
-    transform: rotate(360deg);
+    transform: translateZ(0) rotate(360deg);
   }
 }
 
 .apple-continuous-spin {
   display: inline-flex;
+  align-items: center;
+  justify-content: center;
   animation: appleContinuousSpin 0.78s linear infinite !important;
+  animation-name: appleContinuousSpin !important;
+  animation-iteration-count: infinite !important;
+  animation-play-state: running !important;
   transform-origin: center center;
   will-change: transform;
+  backface-visibility: hidden;
 }
 
 /* ==========================================================================
@@ -4093,8 +4099,11 @@ html[data-low-power="true"] *::after {
 }
 
 html[data-low-power="true"] .apple-continuous-spin {
-  animation-duration: 0.85s !important;
+  animation-name: appleContinuousSpin !important;
+  animation-duration: 0.78s !important;
+  animation-timing-function: linear !important;
   animation-iteration-count: infinite !important;
+  animation-play-state: running !important;
 }
 
 html[data-low-power="true"] .ambient-canvas-mesh,
