@@ -991,7 +991,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
         </div>
       )}
 
-      {/* Solid-Surface Apple HIG KPI Metric Cards (2-row hierarchy, zero double-container icons, zero shadow repaint) */}
+      {/* Borderless Apple HIG Solid-Surface KPI Cards (Zero borders, tonal depth, 2-row hierarchy) */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
         {(
           [
@@ -1000,7 +1000,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
               label: 'Giao hôm nay',
               value: String(metrics.dueToday),
               Icon: SFClock,
-              activeCard: 'bg-[#fffaf0] dark:bg-[#292114] border-[#f59e0b]/45 dark:border-[#f59e0b]/50 ring-1 ring-[#f59e0b]/20',
+              activeCard: 'bg-[#fff4e5] dark:bg-[#2d2214] shadow-[0_4px_14px_-4px_rgba(0,0,0,0.08)] dark:shadow-[0_8px_22px_-6px_rgba(0,0,0,0.60)]',
               iconIdle: 'bg-[#f59e0b]/12 text-[#b45309] dark:text-[#fbbf24]',
               iconActive: 'bg-[#f59e0b] text-white',
               dotColor: 'bg-[#f59e0b]',
@@ -1013,7 +1013,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
               label: 'Quá hạn chưa về',
               value: String(metrics.overdue),
               Icon: SFExclamationmarkTriangle,
-              activeCard: 'bg-[#fff5f5] dark:bg-[#2a1619] border-[#ff3b30]/40 dark:border-[#ff453a]/45 ring-1 ring-[#ff3b30]/18',
+              activeCard: 'bg-[#ffecef] dark:bg-[#2e171c] shadow-[0_4px_14px_-4px_rgba(0,0,0,0.08)] dark:shadow-[0_8px_22px_-6px_rgba(0,0,0,0.60)]',
               iconIdle: 'bg-[#ff3b30]/12 text-[#d70015] dark:text-[#ff6961]',
               iconActive: 'bg-[#ff3b30] text-white',
               dotColor: 'bg-[#ff3b30]',
@@ -1026,7 +1026,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
               label: 'Chờ giao hàng',
               value: String(metrics.upcoming),
               Icon: SFShippingbox,
-              activeCard: 'bg-[#f0f7ff] dark:bg-[#132336] border-[#0071e3]/40 dark:border-[#0a84ff]/45 ring-1 ring-[#0071e3]/18',
+              activeCard: 'bg-[#eaf4ff] dark:bg-[#142538] shadow-[0_4px_14px_-4px_rgba(0,0,0,0.08)] dark:shadow-[0_8px_22px_-6px_rgba(0,0,0,0.60)]',
               iconIdle: 'bg-[#0071e3]/12 text-[#0071e3] dark:text-[#5ac8fa]',
               iconActive: 'bg-[#0071e3] dark:bg-[#0a84ff] text-white',
               dotColor: 'bg-[#0071e3] dark:bg-[#0a84ff]',
@@ -1039,7 +1039,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
               label: 'Giá trị chờ giao',
               value: formatVND(metrics.openValue),
               Icon: SFBanknote,
-              activeCard: 'bg-[#f0fdf6] dark:bg-[#13291f] border-[#10b981]/40 dark:border-[#34d399]/45 ring-1 ring-[#10b981]/18',
+              activeCard: 'bg-[#e9f9f0] dark:bg-[#142b20] shadow-[0_4px_14px_-4px_rgba(0,0,0,0.08)] dark:shadow-[0_8px_22px_-6px_rgba(0,0,0,0.60)]',
               iconIdle: 'bg-[#10b981]/12 text-[#047857] dark:text-[#34d399]',
               iconActive: 'bg-[#10b981] text-white',
               dotColor: 'bg-[#10b981]',
@@ -1058,10 +1058,10 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
               title={title}
               onClick={() => setActiveTab((prev) => (prev === tab ? 'all' : tab))}
               className={cn(
-                'group relative flex flex-col justify-between gap-2.5 px-3.5 py-3 sm:px-4 sm:py-3.5 rounded-[16px] border text-left select-none touch-manipulation cursor-pointer min-w-0 transition-[transform,background-color,border-color] duration-micro ease-spring active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa] focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#070709]',
+                'group relative flex flex-col justify-between gap-2.5 px-3.5 py-3 sm:px-4 sm:py-3.5 rounded-[18px] border-0 text-left select-none touch-manipulation cursor-pointer min-w-0 transition-[transform,background-color] duration-micro ease-spring active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa] focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#070709]',
                 isActive
                   ? activeCard
-                  : 'bg-white dark:bg-[#1c1c20] border-black/[0.07] dark:border-white/[0.09] shadow-[0_1px_2px_rgba(0,0,0,0.03)] hover:bg-[#fafafa] dark:hover:bg-[#222228] hover:border-black/[0.12] dark:hover:border-white/[0.15]'
+                  : 'bg-white dark:bg-[#1c1c20] shadow-[0_2px_10px_-2px_rgba(0,0,0,0.05),0_1px_2px_rgba(0,0,0,0.02)] dark:shadow-[0_6px_18px_-4px_rgba(0,0,0,0.48)] hover:bg-[#f7f8fa] dark:hover:bg-[#232329]'
               )}
             >
               <div className="flex items-center justify-between gap-2 min-w-0 w-full">
