@@ -3432,23 +3432,23 @@ summary:focus-visible,
 }
 
 /* ==========================================================================
-   Apple 2027 File Attachment Card & 1:1 Square Squircle Icon Tile
+   Apple 2027 File Attachment Card & Unified 1:1 Squircle Icon Tile
    ========================================================================== */
 .apple-file-attachment {
   display: inline-flex;
   align-items: center;
   gap: 12px;
-  width: min(100%, 400px);
+  width: min(100%, 408px);
   max-width: 100%;
   padding: 8px 10px 8px 8px;
   margin: 4px 0;
-  border-radius: 17px;
+  border-radius: 18px;
   background: #ffffff;
-  border: 1px solid rgba(0, 0, 0, 0.065);
+  border: 1px solid rgba(0, 0, 0, 0.06);
   box-shadow:
     0 1px 2px rgba(0, 0, 0, 0.04),
-    0 4px 12px rgba(0, 0, 0, 0.03),
-    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+    0 4px 12px rgba(0, 0, 0, 0.028),
+    inset 0 1px 0 rgba(255, 255, 255, 0.96);
   font-family: 'SF Pro Text', 'SF Pro Display', -apple-system, BlinkMacSystemFont, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -3460,9 +3460,9 @@ summary:focus-visible,
 
 .apple-file-attachment:hover {
   background: #ffffff;
-  border-color: rgba(0, 0, 0, 0.12);
+  border-color: rgba(0, 0, 0, 0.11);
   box-shadow:
-    0 8px 20px -6px rgba(0, 0, 0, 0.1),
+    0 8px 20px -6px rgba(0, 0, 0, 0.095),
     0 2px 6px rgba(0, 0, 0, 0.04);
   transform: translate3d(0, -1px, 0);
 }
@@ -3479,39 +3479,39 @@ summary:focus-visible,
   line-height: 1.28;
 }
 
-/* Apple 2027 symmetric 1:1 square squircle document tile (42x42) */
+/* Apple 2027 seamless 1:1 square squircle tile (44x44, zero outer border seam) */
 .apple-file-icon {
-  --file-accent: #475569;
-  --file-accent-end: #334155;
-  --file-glyph-dark: #cbd5e1;
-  --file-tint: #f8fafc;
-  --file-ring: rgba(15, 23, 42, 0.1);
+  --file-accent: #7c7c82;
+  --file-accent-end: #545458;
+  --file-shadow: rgba(0, 0, 0, 0.14);
   position: relative;
   display: inline-flex;
   flex-direction: column;
   align-items: stretch;
   justify-content: space-between;
-  width: 42px;
-  height: 42px;
-  border-radius: 11px;
+  width: 44px;
+  height: 44px;
+  aspect-ratio: 1 / 1;
+  box-sizing: border-box;
+  border-radius: 12px;
+  border: none;
   flex-shrink: 0;
   user-select: none;
   overflow: hidden;
-  background: linear-gradient(180deg, #ffffff 0%, var(--file-tint) 100%);
-  border: 1px solid var(--file-ring);
+  background: linear-gradient(180deg, var(--file-accent) 0%, var(--file-accent-end) 100%);
   box-shadow:
-    0 2px 6px rgba(0, 0, 0, 0.06),
-    0 0.5px 1px rgba(0, 0, 0, 0.04),
-    inset 0 1px 0 rgba(255, 255, 255, 0.96);
+    inset 0 1px 0 rgba(255, 255, 255, 0.32),
+    inset 0 0 0 0.5px rgba(0, 0, 0, 0.08),
+    0 2px 6px var(--file-shadow);
   transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 180ms ease;
 }
 
 .apple-file-attachment:hover .apple-file-icon {
   transform: translateY(-0.5px) scale(1.025);
   box-shadow:
-    0 4px 12px rgba(0, 0, 0, 0.1),
-    0 1px 3px rgba(0, 0, 0, 0.05),
-    inset 0 1px 0 rgba(255, 255, 255, 0.98);
+    inset 0 1px 0 rgba(255, 255, 255, 0.38),
+    inset 0 0 0 0.5px rgba(0, 0, 0, 0.1),
+    0 4px 12px var(--file-shadow);
 }
 
 /* Hidden to preserve crisp 4-corner Apple squircle symmetry */
@@ -3519,25 +3519,26 @@ summary:focus-visible,
   display: none;
 }
 
-/* Vector micro-glyph optically centered in upper zone */
+/* Crisp pure white vector glyph optically centered in upper zone */
 .apple-file-icon-glyph {
   display: flex;
   align-items: center;
   justify-content: center;
   flex: 1 1 auto;
   width: 100%;
-  padding-top: 0;
-  color: var(--file-accent);
+  padding-top: 1px;
+  color: #ffffff;
   pointer-events: none;
 }
 
 .apple-file-icon-glyph svg {
-  width: 17px;
-  height: 17px;
+  width: 19px;
+  height: 19px;
   display: block;
+  filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.16));
 }
 
-/* Flush Apple 2027 color-coded bottom extension band with authentic SF Pro typography */
+/* Seamless translucent bottom extension band inside squircle (zero corner bleed) */
 .apple-file-icon-ribbon {
   display: flex;
   align-items: center;
@@ -3546,133 +3547,108 @@ summary:focus-visible,
   height: 15px;
   flex-shrink: 0;
   padding-top: 0.5px;
-  background: linear-gradient(180deg, var(--file-accent) 0%, var(--file-accent-end) 100%);
+  background: rgba(0, 0, 0, 0.18);
+  border-top: 0.5px solid rgba(255, 255, 255, 0.16);
   color: #ffffff;
   font-family: 'SF Pro Display', 'SF Pro Text', -apple-system, BlinkMacSystemFont, sans-serif;
-  font-size: 7.8px;
+  font-size: 8.5px;
   font-weight: 700;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.045em;
   line-height: 1;
   text-transform: uppercase;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  text-shadow: 0 0.5px 1px rgba(0, 0, 0, 0.14);
-  box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.24);
+  text-shadow: 0 0.5px 1px rgba(0, 0, 0, 0.18);
   pointer-events: none;
 }
 
 .apple-file-icon.is-compact .apple-file-icon-ribbon {
-  font-size: 7px;
-  letter-spacing: 0.03em;
+  font-size: 7.8px;
+  letter-spacing: 0.025em;
 }
 
 .apple-file-icon-pdf {
-  --file-accent: #ff3b30;
-  --file-accent-end: #d70015;
-  --file-glyph-dark: #ff6961;
-  --file-tint: #fff6f6;
-  --file-ring: rgba(255, 59, 48, 0.2);
+  --file-accent: #ff453a;
+  --file-accent-end: #d11d15;
+  --file-shadow: rgba(209, 29, 21, 0.24);
 }
 
 .apple-file-icon-word {
-  --file-accent: #007aff;
-  --file-accent-end: #0051d5;
-  --file-glyph-dark: #4da3ff;
-  --file-tint: #f2f8ff;
-  --file-ring: rgba(0, 122, 255, 0.2);
+  --file-accent: #1a8cff;
+  --file-accent-end: #005ad6;
+  --file-shadow: rgba(0, 90, 214, 0.24);
 }
 
 .apple-file-icon-excel {
-  --file-accent: #248a3d;
-  --file-accent-end: #196b2e;
-  --file-glyph-dark: #34c759;
-  --file-tint: #f2fbf4;
-  --file-ring: rgba(36, 138, 61, 0.2);
+  --file-accent: #30b955;
+  --file-accent-end: #1b8737;
+  --file-shadow: rgba(27, 135, 55, 0.24);
 }
 
 .apple-file-icon-ppt {
-  --file-accent: #ff6b00;
-  --file-accent-end: #c94b00;
-  --file-glyph-dark: #ff9f0a;
-  --file-tint: #fff7f0;
-  --file-ring: rgba(255, 107, 0, 0.2);
+  --file-accent: #ff7a1a;
+  --file-accent-end: #d94d00;
+  --file-shadow: rgba(217, 77, 0, 0.24);
 }
 
 .apple-file-icon-exec {
-  --file-accent: #475569;
-  --file-accent-end: #1e293b;
-  --file-glyph-dark: #cbd5e1;
-  --file-tint: #f4f6f9;
-  --file-ring: rgba(71, 85, 105, 0.2);
+  --file-accent: #5c697a;
+  --file-accent-end: #333d4b;
+  --file-shadow: rgba(51, 61, 75, 0.24);
 }
 
 .apple-file-icon-archive {
-  --file-accent: #d97706;
-  --file-accent-end: #a15403;
-  --file-glyph-dark: #fbbf24;
-  --file-tint: #fffbeb;
-  --file-ring: rgba(217, 119, 6, 0.2);
+  --file-accent: #e8920c;
+  --file-accent-end: #b56500;
+  --file-shadow: rgba(181, 101, 0, 0.24);
 }
 
 .apple-file-icon-backup {
-  --file-accent: #5856d6;
-  --file-accent-end: #3634a3;
-  --file-glyph-dark: #8e8cff;
-  --file-tint: #f4f4ff;
-  --file-ring: rgba(88, 86, 214, 0.22);
+  --file-accent: #6b68f5;
+  --file-accent-end: #433fd4;
+  --file-shadow: rgba(67, 63, 212, 0.25);
 }
 
 .apple-file-icon-image {
-  --file-accent: #af52de;
-  --file-accent-end: #8944ab;
-  --file-glyph-dark: #da8fff;
-  --file-tint: #fbf5ff;
-  --file-ring: rgba(175, 82, 222, 0.2);
+  --file-accent: #be5ce8;
+  --file-accent-end: #8c36b8;
+  --file-shadow: rgba(140, 54, 184, 0.24);
 }
 
 .apple-file-icon-video {
-  --file-accent: #ff2d55;
-  --file-accent-end: #c41c3d;
-  --file-glyph-dark: #ff6482;
-  --file-tint: #fff4f6;
-  --file-ring: rgba(255, 45, 85, 0.2);
+  --file-accent: #ff375f;
+  --file-accent-end: #cc1b40;
+  --file-shadow: rgba(204, 27, 64, 0.24);
 }
 
 .apple-file-icon-audio {
-  --file-accent: #00a3c4;
-  --file-accent-end: #007791;
-  --file-glyph-dark: #5ac8fa;
-  --file-tint: #f2fbfe;
-  --file-ring: rgba(0, 163, 196, 0.2);
+  --file-accent: #18b8d9;
+  --file-accent-end: #007fa3;
+  --file-shadow: rgba(0, 127, 163, 0.24);
 }
 
 .apple-file-icon-code {
-  --file-accent: #0d9488;
-  --file-accent-end: #0f766e;
-  --file-glyph-dark: #2dd4bf;
-  --file-tint: #f0fdfa;
-  --file-ring: rgba(13, 148, 136, 0.2);
+  --file-accent: #14b8a6;
+  --file-accent-end: #0d8578;
+  --file-shadow: rgba(13, 133, 120, 0.24);
 }
 
 .apple-file-icon-text,
 .apple-file-icon-default {
-  --file-accent: #636366;
-  --file-accent-end: #48484a;
-  --file-glyph-dark: #aeaeb2;
-  --file-tint: #f7f7f9;
-  --file-ring: rgba(99, 99, 102, 0.18);
+  --file-accent: #7c7c82;
+  --file-accent-end: #545458;
+  --file-shadow: rgba(84, 84, 88, 0.22);
 }
 
 .dark .apple-file-icon {
-  background: linear-gradient(180deg, #2e2e34 0%, #232328 100%);
-  border-color: rgba(255, 255, 255, 0.12);
   box-shadow:
-    0 3px 10px rgba(0, 0, 0, 0.38),
-    inset 0 1px 0 rgba(255, 255, 255, 0.09);
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    inset 0 0 0 0.5px rgba(255, 255, 255, 0.14),
+    0 3px 10px rgba(0, 0, 0, 0.36);
 }
 
 .dark .apple-file-icon-glyph {
-  color: var(--file-glyph-dark);
+  color: #ffffff;
 }
 
 .apple-file-attachment-actions {
@@ -3683,26 +3659,26 @@ summary:focus-visible,
 }
 
 .dark .apple-file-attachment {
-  background: #232327;
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  background: #242428;
+  border: 1px solid rgba(255, 255, 255, 0.075);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
 
 .dark .apple-file-attachment:hover {
-  background: #2a2a2f;
-  border-color: rgba(255, 255, 255, 0.16);
-  box-shadow: 0 8px 22px -4px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  background: #2b2b30;
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow: 0 8px 22px -4px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.09);
   transform: translate3d(0, -1px, 0);
 }
 
-/* Force filename title to crisp SF Pro in light/dark mode (scoped strictly to metadata column) */
+/* Primary filename in crisp Apple SF Pro Text Semibold */
 .apple-file-attachment-title,
 .apple-file-attachment-meta > span:first-child {
   font-family: 'SF Pro Text', 'SF Pro Display', -apple-system, BlinkMacSystemFont, sans-serif;
   font-weight: 600;
   font-size: 13.5px;
-  line-height: 1.3;
-  letter-spacing: -0.015em;
+  line-height: 1.32;
+  letter-spacing: -0.016em;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -3715,17 +3691,17 @@ summary:focus-visible,
   color: #f5f5f7;
 }
 
-/* Subtitle metadata string (SF Pro + tabular-nums) */
+/* Secondary metadata in crisp Apple SF Pro Text Regular + tabular-nums */
 .apple-file-attachment-size,
 .apple-file-attachment-meta > span:last-child {
   font-family: 'SF Pro Text', 'SF Pro Display', -apple-system, BlinkMacSystemFont, sans-serif;
-  font-size: 11.5px;
-  font-weight: 500;
+  font-size: 12px;
+  font-weight: 400;
   line-height: 1.25;
   font-variant-numeric: tabular-nums;
-  letter-spacing: 0.005em;
+  letter-spacing: -0.005em;
   margin-top: 1.5px;
-  color: #86868b;
+  color: #6e6e73;
   -webkit-font-smoothing: antialiased;
 }
 
