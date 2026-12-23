@@ -1041,11 +1041,11 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
               tab: 'due_today' as const,
               label: 'Giao hôm nay',
               value: String(metrics.dueToday),
+              unit: 'đơn',
               Icon: SFClock,
               activeCard: 'bg-[#fff6e8] dark:bg-[#2a2013] shadow-[0_4px_14px_-4px_rgba(0,0,0,0.07)] dark:shadow-[0_8px_22px_-6px_rgba(0,0,0,0.60)]',
               iconIdle: 'bg-[#f59e0b]/14 text-[#b45309] dark:text-[#fbbf24]',
               iconActive: 'bg-[#f59e0b] text-white',
-              dotColor: 'bg-[#f59e0b]',
               valueColor: 'text-[#b45309] dark:text-[#fbbf24]',
               isCurrency: false,
               title: undefined,
@@ -1054,11 +1054,11 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
               tab: 'overdue' as const,
               label: 'Quá hạn chưa về',
               value: String(metrics.overdue),
+              unit: 'đơn',
               Icon: SFExclamationmarkTriangle,
               activeCard: 'bg-[#fff0f0] dark:bg-[#2c1619] shadow-[0_4px_14px_-4px_rgba(0,0,0,0.07)] dark:shadow-[0_8px_22px_-6px_rgba(0,0,0,0.60)]',
               iconIdle: 'bg-[#ff3b30]/14 text-[#d70015] dark:text-[#ff6961]',
               iconActive: 'bg-[#ff3b30] text-white',
-              dotColor: 'bg-[#ff3b30]',
               valueColor: 'text-[#d70015] dark:text-[#ff6961]',
               isCurrency: false,
               title: undefined,
@@ -1067,11 +1067,11 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
               tab: 'upcoming' as const,
               label: 'Chờ giao hàng',
               value: String(metrics.upcoming),
+              unit: 'đơn',
               Icon: SFShippingbox,
               activeCard: 'bg-[#edf5ff] dark:bg-[#132336] shadow-[0_4px_14px_-4px_rgba(0,0,0,0.07)] dark:shadow-[0_8px_22px_-6px_rgba(0,0,0,0.60)]',
               iconIdle: 'bg-[#0071e3]/13 text-[#0071e3] dark:text-[#5ac8fa]',
               iconActive: 'bg-[#0071e3] dark:bg-[#0a84ff] text-white',
-              dotColor: 'bg-[#0071e3] dark:bg-[#0a84ff]',
               valueColor: 'text-[#0071e3] dark:text-[#5ac8fa]',
               isCurrency: false,
               title: undefined,
@@ -1080,17 +1080,17 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
               tab: 'action_needed' as const,
               label: 'Giá trị chờ giao',
               value: formatVND(metrics.openValue),
+              unit: '',
               Icon: SFBanknote,
               activeCard: 'bg-[#ecfaf2] dark:bg-[#12291f] shadow-[0_4px_14px_-4px_rgba(0,0,0,0.07)] dark:shadow-[0_8px_22px_-6px_rgba(0,0,0,0.60)]',
               iconIdle: 'bg-[#10b981]/14 text-[#047857] dark:text-[#34d399]',
               iconActive: 'bg-[#10b981] text-white',
-              dotColor: 'bg-[#10b981]',
               valueColor: 'text-[#047857] dark:text-[#34d399]',
               isCurrency: true,
               title: `Nhấn để lọc tất cả đơn đang chờ xử lý: ${formatVND(metrics.openValue)}`,
             },
           ] as const
-        ).map(({ tab, label, value, Icon, activeCard, iconIdle, iconActive, dotColor, valueColor, isCurrency, title }) => {
+        ).map(({ tab, label, value, unit, Icon, activeCard, iconIdle, iconActive, valueColor, isCurrency, title }) => {
           const isActive = activeTab === tab;
           return (
             <button
@@ -1100,52 +1100,51 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
               title={title}
               onClick={() => setActiveTab((prev) => (prev === tab ? 'all' : tab))}
               className={cn(
-                'group relative flex flex-col justify-between gap-2.5 px-3.5 py-3 sm:px-4 sm:py-3.5 rounded-[18px] border-0 text-left select-none touch-manipulation cursor-pointer min-w-0 transition-[transform,background-color] duration-micro ease-spring active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa] focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#070709]',
+                'group relative flex flex-col justify-between gap-2 px-3.5 py-2.5 sm:px-4 sm:py-3 rounded-[18px] border-0 text-left select-none touch-manipulation cursor-pointer min-w-0 transition-[transform,background-color] duration-micro ease-spring active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa] focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#070709]',
                 isActive
                   ? activeCard
                   : 'bg-white dark:bg-[#1c1c20] shadow-[0_2px_10px_-2px_rgba(0,0,0,0.05),0_1px_2px_rgba(0,0,0,0.02)] dark:shadow-[0_6px_18px_-4px_rgba(0,0,0,0.48)] hover:bg-[#f7f8fa] dark:hover:bg-[#232329]'
               )}
             >
-              <div className="flex items-center justify-between gap-2 min-w-0 w-full">
-                <div className="flex items-center gap-2 min-w-0">
-                  <span
-                    aria-hidden="true"
-                    className={cn(
-                      'w-7 h-7 rounded-[9px] flex items-center justify-center shrink-0 transition-[background-color,color] duration-micro',
-                      isActive ? iconActive : iconIdle
-                    )}
-                  >
-                    <Icon size={14} />
+              <div className="flex items-center gap-2 min-w-0 w-full">
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    'w-7 h-7 rounded-[9px] flex items-center justify-center shrink-0 transition-[background-color,color] duration-micro',
+                    isActive ? iconActive : iconIdle
+                  )}
+                >
+                  <Icon size={14} />
+                </span>
+                <span
+                  className={cn(
+                    'text-[12.5px] sm:text-[13px] tracking-[-0.01em] truncate',
+                    isActive
+                      ? 'font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]'
+                      : 'font-medium text-[#6e6e73] dark:text-[#a1a1a6] group-hover:text-[#1d1d1f] dark:group-hover:text-[#f5f5f7]'
+                  )}
+                >
+                  {label}
+                </span>
+              </div>
+              <div className="flex items-baseline gap-1.5 min-w-0 w-full">
+                <span
+                  className={cn(
+                    'font-bold tracking-[-0.02em] tabular-nums leading-none truncate',
+                    isCurrency
+                      ? 'text-[18px] sm:text-[19.5px] xl:text-[21px]'
+                      : 'text-[22px] sm:text-[24px]',
+                    valueColor
+                  )}
+                >
+                  {value}
+                </span>
+                {unit && (
+                  <span className="text-[12px] font-medium text-[#86868b] dark:text-[#8e8e93] leading-none shrink-0">
+                    {unit}
                   </span>
-                  <span
-                    className={cn(
-                      'text-[12.5px] sm:text-[13px] tracking-[-0.01em] truncate',
-                      isActive
-                        ? 'font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]'
-                        : 'font-medium text-[#6e6e73] dark:text-[#a1a1a6] group-hover:text-[#1d1d1f] dark:group-hover:text-[#f5f5f7]'
-                    )}
-                  >
-                    {label}
-                  </span>
-                </div>
-                {isActive && (
-                  <span
-                    aria-hidden="true"
-                    className={cn('w-1.5 h-1.5 rounded-full shrink-0', dotColor)}
-                  />
                 )}
               </div>
-              <span
-                className={cn(
-                  'block w-full font-bold tracking-[-0.02em] tabular-nums leading-none truncate',
-                  isCurrency
-                    ? 'text-[18px] sm:text-[20px] xl:text-[21px]'
-                    : 'text-[22px] sm:text-[24px]',
-                  valueColor
-                )}
-              >
-                {value}
-              </span>
             </button>
           );
         })}
