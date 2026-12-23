@@ -327,7 +327,6 @@ export const AppShell: React.FC = () => {
   }, []);
 
   const theme = useUiStore((state) => state.theme);
-  const lowPowerMode = useUiStore((state) => state.lowPowerMode);
 
   const toggleNote = useNoteStore((state) => state.toggleNote);
   // Count only text notes (excluding To-do checklists) to stay 100% consistent with QuickNoteFloatingButton badge
@@ -499,43 +498,23 @@ export const AppShell: React.FC = () => {
   if (isPOVisible) poSearchRef.current = deferredSearch;
   if (isSettingsVisible) settingsSearchRef.current = deferredSearch;
 
-  // Defer cold first-mount of unvisited primary routes past the sidebar spring glide (~210ms)
-  // so switching tabs right after F5 never blocks the 120fps sidebar pill animation.
+  // Mount newly visited primary routes immediately inside startTransition (0ms artificial delay)
+  // so clicking Quản lý PO or Cài đặt never flashes an unnecessary 210ms RouteMountSkeleton.
   useEffect(() => {
-    const coldDelayMs = lowPowerMode ? 0 : 210;
     if (isWorkspaceRoute && !hasVisitedWorkspace) {
-      if (coldDelayMs === 0) {
-        React.startTransition(() => setHasVisitedWorkspace(true));
-        return;
-      }
-      const timerId = window.setTimeout(() => {
-        React.startTransition(() => setHasVisitedWorkspace(true));
-      }, coldDelayMs);
-      return () => window.clearTimeout(timerId);
+      React.startTransition(() => setHasVisitedWorkspace(true));
+      return;
     }
     if (isPORoute && !hasVisitedPO) {
       void prefetchPurchaseOrdersPage().catch(() => {});
-      if (coldDelayMs === 0) {
-        React.startTransition(() => setHasVisitedPO(true));
-        return;
-      }
-      const timerId = window.setTimeout(() => {
-        React.startTransition(() => setHasVisitedPO(true));
-      }, coldDelayMs);
-      return () => window.clearTimeout(timerId);
+      React.startTransition(() => setHasVisitedPO(true));
+      return;
     }
     if (isSettingsRoute && !hasVisitedSettings) {
       void prefetchSettingsPage().catch(() => {});
-      if (coldDelayMs === 0) {
-        React.startTransition(() => setHasVisitedSettings(true));
-        return;
-      }
-      const timerId = window.setTimeout(() => {
-        React.startTransition(() => setHasVisitedSettings(true));
-      }, coldDelayMs);
-      return () => window.clearTimeout(timerId);
+      React.startTransition(() => setHasVisitedSettings(true));
     }
-  }, [isWorkspaceRoute, isPORoute, isSettingsRoute, hasVisitedWorkspace, hasVisitedPO, hasVisitedSettings, lowPowerMode]);
+  }, [isWorkspaceRoute, isPORoute, isSettingsRoute, hasVisitedWorkspace, hasVisitedPO, hasVisitedSettings]);
 
   // Exact uniform sidebar item geometry (h-10 = 40px + gap-1.5 = 6px => 46px stride)
   // Pure GPU compositor translate3d runs off main thread - physically immune to JS frame drops

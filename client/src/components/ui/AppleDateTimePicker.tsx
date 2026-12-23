@@ -38,7 +38,8 @@ const MONTH_NAMES = [
   'Tháng 12',
 ];
 
-const YEAR_LIST = Array.from({ length: 130 }, (_, i) => 1970 + i);
+const CURRENT_YEAR = new Date().getFullYear();
+const DEFAULT_YEAR_LIST = Array.from({ length: 18 }, (_, i) => CURRENT_YEAR - 2 + i);
 
 const pad = (n: number) => n.toString().padStart(2, '0');
 
@@ -625,7 +626,10 @@ export const AppleDateTimePicker: React.FC<AppleDateTimePickerProps> = ({
               ref={yearListContainerRef}
               className="grid grid-cols-3 gap-1.5 flex-1 min-h-0 overflow-y-auto overscroll-contain scrollbar-thin pr-1 py-0.5 content-start select-none"
             >
-              {YEAR_LIST.map((y) => {
+              {(DEFAULT_YEAR_LIST.includes(navYear)
+                ? DEFAULT_YEAR_LIST
+                : [...DEFAULT_YEAR_LIST, navYear].sort((a, b) => a - b)
+              ).map((y) => {
                 const isCurrYear = y === navYear;
                 return (
                   <button

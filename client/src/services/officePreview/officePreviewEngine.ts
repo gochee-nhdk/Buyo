@@ -167,6 +167,47 @@ export function clearOfficePreviewCache(): void {
     disposeOfficePreview(val);
   }
   previewCache.clear();
+  terminateSharedExcelWorker();
+}
+
+let sharedExcelWorker: Worker | null = null;
+let sharedExcelWorkerKey: string | null = null;
+let sharedExcelWorkerIdleTimer: ReturnType<typeof setTimeout> | null = null;
+const EXCEL_WORKER_IDLE_TTL_MS = 90_000;
+
+function terminateSharedExcelWorker(): void {
+  if (sharedExcelWorkerIdleTimer !== null) {
+    clearTimeout(sharedExcelWorkerIdleTimer);
+    sharedExcelWorkerIdleTimer = null;
+  }
+  if (sharedExcelWorker) {
+    try {
+      sharedExcelWorker.terminate();
+    } catch {
+      // ignore
+    }
+    sharedExcelWorker = null;
+    sharedExcelWorkerKey = null;
+  }
+}
+
+function scheduleExcelWorkerIdleReap(): void {
+  if (sharedExcelWorkerIdleTimer !== null) {
+    clearTimeout(sharedExcelWorkerIdleTimer);
+  }
+  sharedExcelWorkerIdleTimer = setTimeout(() => {
+    terminateSharedExcelWorker();
+  }, EXCEL_WORKER_IDLE_TTL_MS);
+}
+
+function getOrCreateSharedExcelWorker(): Worker {
+  if (!sharedExcelWorker) {
+    sharedExcelWorker = new Worker(new URL('./excelPreview.worker.ts', import.meta.url), {
+      type: 'module',
+    });
+  }
+  scheduleExcelWorkerIdleReap();
+  return sharedExcelWorker;
 }
 
 async function parseSpreadsheetWithWorker(
@@ -174,7 +215,8 @@ async function parseSpreadsheetWithWorker(
   format: OfficeFormat,
   filename: string,
   sheetIndex: number,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  workbookKey?: string
 ): Promise<{
   usedWorker: boolean;
   sheetMetas: ExcelSheetMeta[];
@@ -195,28 +237,29 @@ async function parseSpreadsheetWithWorker(
         activeSheet: ExcelParsedSheet;
         diagnostics: PreviewDiagnostic[];
       }>((resolve, reject) => {
-        const worker = new Worker(new URL('./excelPreview.worker.ts', import.meta.url), {
-          type: 'module',
-        });
+        const worker = getOrCreateSharedExcelWorker();
         const reqId = ++workerRequestSeq;
 
-        const cleanup = () => {
+        const detach = () => {
           signal?.removeEventListener('abort', onAbort);
-          worker.terminate();
+          worker.removeEventListener('message', onMessage);
+          worker.removeEventListener('error', onError);
+          scheduleExcelWorkerIdleReap();
         };
 
         const onAbort = () => {
-          cleanup();
+          detach();
           reject(new DOMException('Aborted', 'AbortError'));
         };
 
-        signal?.addEventListener('abort', onAbort, { once: true });
-
-        worker.onmessage = (event: MessageEvent) => {
+        const onMessage = (event: MessageEvent) => {
           const data = event.data;
           if (!data || data.id !== reqId) return;
-          cleanup();
+          detach();
           if (data.ok) {
+            if (workbookKey && format !== 'csv') {
+              sharedExcelWorkerKey = workbookKey;
+            }
             resolve({
               sheetMetas: data.sheetMetas,
               activeSheet: data.activeSheet,
@@ -227,23 +270,44 @@ async function parseSpreadsheetWithWorker(
           }
         };
 
-        worker.onerror = (err) => {
-          cleanup();
+        const onError = (err: ErrorEvent) => {
+          detach();
+          terminateSharedExcelWorker();
           reject(new Error(err.message || 'Worker runtime error'));
         };
 
-        // Pass a cloned buffer so sourceBuffer remains usable for on-demand sheet switches
-        const copy = buffer.slice(0);
-        worker.postMessage(
-          {
+        signal?.addEventListener('abort', onAbort, { once: true });
+        worker.addEventListener('message', onMessage);
+        worker.addEventListener('error', onError);
+
+        const isHotInWorker = Boolean(
+          format !== 'csv' && workbookKey && sharedExcelWorkerKey === workbookKey
+        );
+
+        if (isHotInWorker) {
+          // Zero-copy message: worker already holds parsed workbook in RAM
+          worker.postMessage({
             id: reqId,
-            kind: format === 'csv' ? 'parse-csv' : 'parse-excel',
-            buffer: copy,
+            kind: 'parse-excel',
+            workbookKey,
             sheetIndex,
             filename,
-          },
-          [copy]
-        );
+          });
+        } else {
+          // Pass a cloned buffer so sourceBuffer remains usable for on-demand sheet switches
+          const copy = buffer.slice(0);
+          worker.postMessage(
+            {
+              id: reqId,
+              kind: format === 'csv' ? 'parse-csv' : 'parse-excel',
+              workbookKey,
+              buffer: copy,
+              sheetIndex,
+              filename,
+            },
+            [copy]
+          );
+        }
       });
 
       return { usedWorker: true, ...workerResult };
@@ -283,19 +347,21 @@ export async function loadExcelSheetOnDemand(
     return { ...preview, activeSheetIndex: sheetIndex };
   }
 
+  const workbookKey = `${preview.sourceExt}:${preview.fileSizeBytes}:${filename}`;
   const parsed = await parseSpreadsheetWithWorker(
     preview.sourceBuffer,
     preview.sourceExt,
     filename,
     sheetIndex,
-    signal
+    signal,
+    workbookKey
   );
 
   const updatedMetas = preview.sheetMetas.map((m, i) =>
     i === sheetIndex ? { ...m, hasFormulas: parsed.activeSheet.hasFormulas } : m
   );
 
-  return {
+  const updatedPreview: ExcelWorkbookPreview = {
     ...preview,
     sheetMetas: updatedMetas,
     activeSheetIndex: sheetIndex,
@@ -304,6 +370,16 @@ export async function loadExcelSheetOnDemand(
       [sheetIndex]: parsed.activeSheet,
     },
   };
+
+  // Sync newly loaded sheet back into previewCache so closing & reopening stays instant
+  for (const [key, cached] of previewCache.entries()) {
+    if (cached.kind === 'excel' && cached.sourceBuffer === preview.sourceBuffer) {
+      previewCache.set(key, updatedPreview);
+      break;
+    }
+  }
+
+  return updatedPreview;
 }
 
 /**
@@ -346,12 +422,14 @@ export async function loadOfficePreviewFromBuffer(
 
     if (family === 'excel') {
       const startedAt = performance.now();
+      const workbookKey = `${format}:${buffer.byteLength}:${meta.filename}`;
       const parsed = await parseSpreadsheetWithWorker(
         buffer,
         format,
         meta.filename,
         0,
-        signal
+        signal,
+        workbookKey
       );
       const excelResult: ExcelWorkbookPreview = {
         kind: 'excel',

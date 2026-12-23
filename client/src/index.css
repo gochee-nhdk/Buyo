@@ -2284,6 +2284,28 @@ tbody td {
   border-color: #c7c7cc;
 }
 
+/* Isolated authentic white spreadsheet canvas for Excel (.xlsx/.xls/.csv) preview - immune to dark-mode overrides */
+.excel-paper-sheet,
+.dark .excel-paper-sheet {
+  background-color: #ffffff;
+  color: #111827;
+  color-scheme: light;
+}
+.dark .excel-paper-sheet table {
+  background-color: #ffffff;
+  color: #111827;
+  border-color: #e2e8f0;
+}
+.dark .excel-paper-sheet thead th {
+  background-color: #f3f4f6;
+  color: #374151;
+  border-color: #cbd5e1;
+}
+.dark .excel-paper-sheet tbody td {
+  color: #111827;
+  border-color: #e2e8f0;
+}
+
 /* Dark mode: improved scroll area styling */
 .dark ::-webkit-scrollbar {
   width: 5px;

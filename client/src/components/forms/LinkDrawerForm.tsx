@@ -133,13 +133,14 @@ export const LinkDrawerForm: React.FC<LinkDrawerFormProps> = ({
     try {
       setSaving(true);
       const formattedLink = sanitizeUrl(link);
+      const normalizedStt = stt !== '' && Number.isFinite(Number(stt)) ? Math.max(1, Math.floor(Number(stt))) : null;
       await onSave({
         hangMuc: hangMuc.trim(),
         link: formattedLink,
         category: category.trim() || 'Chung',
         note: note.trim(),
         favorite,
-        stt: stt !== '' ? Number(stt) : null,
+        stt: normalizedStt,
       });
       onClose();
     } catch (err: any) {
@@ -252,9 +253,27 @@ export const LinkDrawerForm: React.FC<LinkDrawerFormProps> = ({
             <Input
               id="link-order"
               type="number"
+              min={1}
+              step={1}
+              inputMode="numeric"
               placeholder="Tự động"
               value={stt}
-              onChange={(e) => setStt(e.target.value === '' ? '' : Number(e.target.value))}
+              onKeyDown={(e) => {
+                if (e.key === '-' || e.key === '+' || e.key === 'e' || e.key === 'E' || e.key === '.') {
+                  e.preventDefault();
+                }
+              }}
+              onChange={(e) => {
+                const raw = e.target.value.trim();
+                if (raw === '') {
+                  setStt('');
+                  return;
+                }
+                const num = Math.floor(Number(raw));
+                if (Number.isFinite(num) && num >= 1) {
+                  setStt(num);
+                }
+              }}
             />
           </div>
         </div>

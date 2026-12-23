@@ -1999,49 +1999,43 @@ export const QuickNoteWindow: React.FC = () => {
           lineRects,
         });
 
-        const firstRect = lineRects.length > 0 ? lineRects[0] : { top: minTop, left: minLeft, width: maxRight - minLeft, height: 20 };
-        const lastRect = lineRects.length > 0 ? lineRects[lineRects.length - 1] : firstRect;
-
         const toolbarHeight = 38;
         const toolbarWidth = 366;
         const toolbarHalfWidth = toolbarWidth / 2;
+        const verticalGap = 10;
 
-        const lastCharX = lastRect.left + lastRect.width;
-        const spaceOnRight = canvasRect.width - (lastCharX + 10);
+        const selectionCenterX = (minLeft + maxRight) / 2;
+        const aboveTop = minTop - toolbarHeight - verticalGap;
+        const belowTop = maxBottom + verticalGap;
+        const hasRoomAbove = aboveTop >= 8;
+        const hasRoomBelow = belowTop + toolbarHeight <= canvasRect.height - 8;
 
-        let top = lastRect.top;
-        let centerX = lastCharX + 10 + toolbarHalfWidth;
-
-        // Ưu tiên cao nhất: Đặt thanh công cụ ngay đằng sau ký tự cuối cùng của vùng chọn trên cùng dòng
-        if (spaceOnRight >= toolbarWidth + 12) {
-          centerX = lastCharX + 10 + toolbarHalfWidth;
-          // Căn top từ lastRect.top trở xuống để TUYỆT ĐỐI không che dòng văn bản phía trên
-          top = Math.max(4, Math.min(canvasRect.height - toolbarHeight - 8, lastRect.top));
+        // Apple HIG: Always float cleanly ABOVE the selection so it never covers selected or adjacent text.
+        // Flip BELOW only when selection is too close to the top edge of the canvas.
+        let top: number;
+        let placedAbove = true;
+        if (hasRoomAbove) {
+          top = aboveTop;
+          placedAbove = true;
+        } else if (hasRoomBelow) {
+          top = belowTop;
+          placedAbove = false;
         } else {
-          // Nếu cuối dòng sát mép phải: đặt ngay bên dưới dòng cuối cùng của đoạn bôi đen
-          const belowLastLine = lastRect.top + lastRect.height + 8;
-          if (belowLastLine + toolbarHeight <= canvasRect.height - 8) {
-            top = belowLastLine;
-            centerX = Math.max(toolbarHalfWidth + 12, Math.min(canvasRect.width - toolbarHalfWidth - 12, lastCharX));
-          } else {
-            // Trường hợp sát đáy canvas: đặt phía trên vùng chọn
-            top = Math.max(4, firstRect.top - toolbarHeight - 8);
-            centerX = Math.max(toolbarHalfWidth + 12, Math.min(canvasRect.width - toolbarHalfWidth - 12, lastCharX));
-          }
+          top = Math.max(6, Math.min(canvasRect.height - toolbarHeight - 6, aboveTop));
+          placedAbove = true;
         }
 
-        // Clamp horizontal position so toolbar doesn't overflow container
+        // Clamp horizontal position centered on the selection so toolbar never overflows container
         const left = Math.max(
           toolbarHalfWidth + 12,
-          Math.min(canvasRect.width - toolbarHalfWidth - 12, centerX)
+          Math.min(canvasRect.width - toolbarHalfWidth - 12, selectionCenterX)
         );
 
-        // Tính khoảng trống thực tế trong canvas phía trên và phía dưới
         const spaceAbove = top;
         const spaceBelow = canvasRect.height - (top + toolbarHeight);
 
-        // Ưu tiên hướng có nhiều không gian hơn và không bị che khuất
-        const openMenuUp = top >= 200 || (spaceAbove > spaceBelow && top >= 140);
+        // Open color/AI popovers AWAY from the selected text whenever space allows
+        const openMenuUp = placedAbove ? spaceAbove >= 60 : spaceAbove > spaceBelow && spaceAbove >= 140;
         const maxMenuHeight = openMenuUp
           ? Math.max(130, Math.min(260, Math.max(130, top - 8)))
           : Math.max(130, Math.min(260, Math.max(130, spaceBelow - 8)));
@@ -4158,7 +4152,7 @@ export const QuickNoteWindow: React.FC = () => {
         if (targetNoteId) {
           void updateNote(targetNoteId, { checklistContent: newContent, taskReminders: updatedReminders } as any);
         }
-      }, 300);
+      }, 750);
     }
   };
 

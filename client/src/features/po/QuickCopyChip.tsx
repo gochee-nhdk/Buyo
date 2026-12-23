@@ -77,7 +77,7 @@ export const QuickCopyChip: React.FC<QuickCopyChipProps> = React.memo(({
       return;
     }
     setCopied(true);
-    toast.success(`Đã sao chép ${label}: ${payload}`, { duration: 1800 });
+    toast.success(`Đã sao chép ${label}: ${payload}`, { id: 'po-quick-copy', duration: 1800 });
     if (timerRef.current !== null) window.clearTimeout(timerRef.current);
     timerRef.current = window.setTimeout(() => setCopied(false), 1600);
   };

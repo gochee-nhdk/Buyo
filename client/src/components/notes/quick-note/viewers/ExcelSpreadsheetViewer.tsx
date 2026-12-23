@@ -297,7 +297,7 @@ export const ExcelSpreadsheetViewer: React.FC<ExcelSpreadsheetViewerProps> = Rea
         <div
           ref={scrollRef}
           onScroll={handleScroll}
-          className="flex-1 min-h-0 overflow-auto bg-white text-[#111827] relative"
+          className="excel-paper-sheet flex-1 min-h-0 overflow-auto bg-white dark:bg-white text-[#111827] dark:text-[#111827] relative"
         >
           {isSwitchingSheet || !activeSheet ? (
             <div className="flex items-center justify-center h-full gap-2 text-[13px] text-[#4B5563]">
@@ -310,7 +310,7 @@ export const ExcelSpreadsheetViewer: React.FC<ExcelSpreadsheetViewerProps> = Rea
             </div>
           ) : (
             <table
-              className="border-collapse table-fixed bg-white text-[#111827]"
+              className="border-collapse table-fixed bg-white dark:bg-white text-[#111827] dark:text-[#111827]"
               style={{
                 fontSize: `${Math.round(12 * zoom)}px`,
                 width: 'max-content',

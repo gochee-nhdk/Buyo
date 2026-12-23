@@ -36,6 +36,7 @@ export const StoreDrawerForm: React.FC<StoreDrawerFormProps> = ({
   const [googleMaps, setGoogleMaps] = useState('');
   const [type, setType] = useState('Standard');
   const [showMapPreview, setShowMapPreview] = useState(false);
+  const [mapLoaded, setMapLoaded] = useState(false);
   const [saving, setSaving] = useState(false);
   const [discardConfirmOpen, setDiscardConfirmOpen] = useState(false);
   const [errors, setErrors] = useState<{ storeCode?: string; address?: string }>({});
@@ -53,6 +54,7 @@ export const StoreDrawerForm: React.FC<StoreDrawerFormProps> = ({
       setType('Standard');
     }
     setShowMapPreview(false);
+    setMapLoaded(false);
     setDiscardConfirmOpen(false);
     setErrors({});
   }, [initialData, isOpen]);
@@ -205,7 +207,10 @@ export const StoreDrawerForm: React.FC<StoreDrawerFormProps> = ({
             <div className="mt-2.5">
               <button
                 type="button"
-                onClick={() => setShowMapPreview((prev) => !prev)}
+                onClick={() => {
+                  setMapLoaded(false);
+                  setShowMapPreview((prev) => !prev);
+                }}
                 className={cn(
                   "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium transition-[transform,opacity,background-color,color] duration-180 ease-spring cursor-pointer active:scale-95",
                   showMapPreview
@@ -218,7 +223,15 @@ export const StoreDrawerForm: React.FC<StoreDrawerFormProps> = ({
               </button>
 
               {showMapPreview && (
-                <div className="mt-2.5 rounded-2xl overflow-hidden border border-black/10 dark:border-white/15 h-56 bg-black/5 dark:bg-white/5 relative shadow-sm">
+                <div className="mt-2.5 rounded-2xl overflow-hidden border border-black/10 dark:border-white/15 h-56 bg-[#f2f2f7] dark:bg-[#1c1c1e] relative shadow-sm">
+                  {!mapLoaded && (
+                    <div className="absolute inset-0 flex items-center justify-center bg-[#f2f2f7] dark:bg-[#1c1c1e] text-[12px] text-[#6e6e73] dark:text-[#98989f] pointer-events-none z-10">
+                      <span className="inline-flex items-center gap-2">
+                        <span className="w-3.5 h-3.5 rounded-full border-2 border-[#0071e3]/30 border-t-[#0071e3] animate-spin" />
+                        Đang tải bản đồ...
+                      </span>
+                    </div>
+                  )}
                   <iframe
                     title="Xem trước bản đồ cửa hàng"
                     src={getMapEmbedUrl(address, googleMaps, storeCode).url}
@@ -229,7 +242,11 @@ export const StoreDrawerForm: React.FC<StoreDrawerFormProps> = ({
                     referrerPolicy="no-referrer"
                     allowFullScreen
                     loading="lazy"
-                    className="w-full h-full"
+                    onLoad={() => setMapLoaded(true)}
+                    className={cn(
+                      'w-full h-full transition-opacity duration-200 ease-out',
+                      mapLoaded ? 'opacity-100' : 'opacity-0'
+                    )}
                   />
                 </div>
               )}

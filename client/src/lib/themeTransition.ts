@@ -2,8 +2,10 @@ import { flushSync } from 'react-dom';
 import { resolveTheme, useUiStore, Theme } from '@/stores/ui-store';
 import { motionTokens } from '@/lib/motion';
 
-/** Guard against rapid spam-clicking while animation is in flight */
+/** Guard & cancellation handles for rapid theme switching */
 let isTransitioning = false;
+let activeViewTransition: { skipTransition?: () => void } | null = null;
+let activeCleanupFn: (() => void) | null = null;
 
 /**
  * Executes a hardware-accelerated circular iris theme transition originating
@@ -24,7 +26,16 @@ export const toggleThemeWithIris = (
   const stale = document.querySelectorAll('#theme-iris-overlay, #theme-iris-orb');
   stale.forEach((el) => el.remove());
 
-  if (isTransitioning) return;
+  // If user clicks rapidly while a transition is mid-flight, skip the old transition cleanly
+  // instead of dropping the click or causing a visual hitch.
+  if (isTransitioning) {
+    try {
+      activeViewTransition?.skipTransition?.();
+    } catch {
+      // ignore
+    }
+    activeCleanupFn?.();
+  }
 
   const { theme, setTheme } = useUiStore.getState();
   const currentResolved = resolveTheme(theme);
@@ -151,9 +162,17 @@ function runViewTransition(
   root.dataset.themeTransition = isGoingDark ? 'to-dark' : 'to-light';
 
   let hasCleanedUp = false;
+  let safetyTimer: ReturnType<typeof setTimeout> | null = null;
   const cleanup = () => {
     if (hasCleanedUp) return;
     hasCleanedUp = true;
+    if (safetyTimer !== null) {
+      clearTimeout(safetyTimer);
+      safetyTimer = null;
+    }
+    if (activeCleanupFn === cleanup) {
+      activeCleanupFn = null;
+    }
     delete root.dataset.themeTransition;
     root.style.removeProperty('--iris-x');
     root.style.removeProperty('--iris-y');
@@ -162,9 +181,10 @@ function runViewTransition(
     root.style.removeProperty('--iris-easing');
     isTransitioning = false;
   };
+  activeCleanupFn = cleanup;
 
   // Fail-safe guard: guaranteed cleanup within duration + buffer
-  const safetyTimer = setTimeout(cleanup, durationMs + 600);
+  safetyTimer = setTimeout(cleanup, durationMs + 600);
 
   try {
     const transition = doc.startViewTransition(() => {
@@ -180,15 +200,18 @@ function runViewTransition(
         useUiStore.getState().setTheme(nextTarget);
       });
     });
+    activeViewTransition = transition;
 
     Promise.resolve(transition.finished)
       .catch(() => {})
       .finally(() => {
-        clearTimeout(safetyTimer);
+        if (activeViewTransition === transition) {
+          activeViewTransition = null;
+        }
         cleanup();
       });
   } catch {
-    clearTimeout(safetyTimer);
+    activeViewTransition = null;
     cleanup();
     runGpuOverlayFallback(x, y, endRadius, isGoingDark, nextTarget);
   }

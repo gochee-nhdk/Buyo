@@ -139,7 +139,7 @@ export const WordDocumentViewer: React.FC<WordDocumentViewerProps> = React.memo(
       <PreviewDiagnosticsStrip diagnostics={payload.diagnostics} />
 
       {/* Paginated Paper Viewport: preserves authentic light paper canvas in both Light & Dark UI */}
-      <div className="flex-1 min-h-0 overflow-auto p-4 sm:p-6">
+      <div className="flex-1 min-h-0 overflow-auto overscroll-contain p-4 sm:p-6">
         <style>{`
           .buyo-docx-wrapper {
             background: transparent !important;
@@ -156,6 +156,9 @@ export const WordDocumentViewer: React.FC<WordDocumentViewerProps> = React.memo(
             margin-bottom: 0 !important;
             font-family: 'Times New Roman', 'Noto Serif', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
             overflow-wrap: break-word;
+            contain: layout paint;
+            transform: translateZ(0);
+            backface-visibility: hidden;
           }
           .buyo-docx-wrapper img {
             max-width: 100%;

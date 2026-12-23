@@ -546,9 +546,16 @@ class AutoBackupManager {
           poOrders: summary?.totalPOs ?? 0,
         };
 
-        // Real snapshot (throttled; manual/snapshot triggers always attempt, auto only if stale)
+        // Real snapshot (throttled across reloads using persisted latest snapshot timestamp; manual always attempts)
+        const latest = await getLatestAutoSnapshotMeta();
+        if (!this.lastSnapshotAt && latest?.createdAt) {
+          const parsedTs = Date.parse(latest.createdAt);
+          if (Number.isFinite(parsedTs)) {
+            this.lastSnapshotAt = parsedTs;
+          }
+        }
         const stale = !this.lastSnapshotAt || now.getTime() - this.lastSnapshotAt >= MIN_SNAPSHOT_INTERVAL_MS;
-        if (type !== 'auto' || stale) {
+        if (type === 'manual' || stale) {
           const provider = await resolveSnapshotPayloadProvider();
           if (provider) {
             try {
@@ -557,7 +564,6 @@ class AutoBackupManager {
                 includeAttachments: false,
                 includePOFiles: false,
               });
-              const latest = await getLatestAutoSnapshotMeta();
               if (!latest || latest.checksum !== checksum) {
                 const saved = await saveSnapshotAtomic({
                   id: `snap_${now.getTime().toString(36)}`,

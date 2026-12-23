@@ -2129,12 +2129,25 @@ export const extractLiveTextBlocksWithGeminiFailover = async (
             if (!res.ok) {
               if (res.status === 401 || res.status === 403) {
                 if (isAuthoritativeEndpoint) {
-                  updateGeminiKey(keyObj.id, {
-                    status: 'invalid',
-                    statusMessage: `Lỗi xác thực (${res.status})`,
-                    lastCheckedAt: new Date().toISOString(),
-                  });
-                  skipCurrentKey = true;
+                  const errBody = await res.json().catch(() => ({}));
+                  const errStatus = String(errBody?.error?.status || '');
+                  const errMsg = String(errBody?.error?.message || '');
+                  const isDefiniteKeyAuthFailure =
+                    res.status === 401 ||
+                    errStatus === 'UNAUTHENTICATED' ||
+                    /API_KEY_INVALID|key not valid|API key expired|API key not found/i.test(errMsg);
+                  if (isDefiniteKeyAuthFailure) {
+                    updateGeminiKey(keyObj.id, {
+                      status: 'invalid',
+                      statusMessage: `Lỗi xác thực (${res.status})`,
+                      lastCheckedAt: new Date().toISOString(),
+                    });
+                    skipCurrentKey = true;
+                    break;
+                  }
+                  // Model-specific or feature-specific 403 (e.g. preview model / mediaResolution / region):
+                  // try the next model without falsely poisoning a valid API key as invalid.
+                  continue;
                 }
                 break;
               }

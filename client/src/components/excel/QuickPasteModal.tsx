@@ -250,7 +250,18 @@ export const QuickPasteModal: React.FC<QuickPasteModalProps> = ({
 
     return effective.map((line) => {
       const cols = splitLineColumns(line);
-      const valid = cols.length >= meta.minCols && Boolean(cols[0]) && Boolean(cols[1]);
+      let valid = cols.length >= meta.minCols && Boolean(cols[0]) && Boolean(cols[1]);
+      if (valid && targetTab === 'stores') {
+        const codeCandidate = cols[0].trim();
+        // Reject URL schemes (e.g. "https:", "http:") or tokens containing invalid URL/punctuation chars as storeCode
+        const looksLikeUrlOrInvalidCode =
+          /^(?:https?|ftp|mailto):/i.test(codeCandidate) ||
+          /[:/\\?&#]/.test(codeCandidate) ||
+          codeCandidate.length > 32;
+        if (looksLikeUrlOrInvalidCode) {
+          valid = false;
+        }
+      }
       let isDuplicate = false;
 
       if (valid) {

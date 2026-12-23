@@ -104,13 +104,14 @@ export const AccountDrawerForm: React.FC<AccountDrawerFormProps> = ({
 
     try {
       setSaving(true);
+      const normalizedStt = stt !== '' && Number.isFinite(Number(stt)) ? Math.max(1, Math.floor(Number(stt))) : null;
       await onSave({
         software: software.trim(),
         username: username.trim(),
         password: password.trim(),
         link: sanitizeUrl(link),
         note: note.trim(),
-        stt: stt !== '' ? Number(stt) : null,
+        stt: normalizedStt,
         favorite,
       });
       onClose();
@@ -213,9 +214,27 @@ export const AccountDrawerForm: React.FC<AccountDrawerFormProps> = ({
           <Input
             id="account-order"
             type="number"
+            min={1}
+            step={1}
+            inputMode="numeric"
             placeholder="Tự động"
             value={stt}
-            onChange={(e) => setStt(e.target.value === '' ? '' : Number(e.target.value))}
+            onKeyDown={(e) => {
+              if (e.key === '-' || e.key === '+' || e.key === 'e' || e.key === 'E' || e.key === '.') {
+                e.preventDefault();
+              }
+            }}
+            onChange={(e) => {
+              const raw = e.target.value.trim();
+              if (raw === '') {
+                setStt('');
+                return;
+              }
+              const num = Math.floor(Number(raw));
+              if (Number.isFinite(num) && num >= 1) {
+                setStt(num);
+              }
+            }}
           />
         </div>
 

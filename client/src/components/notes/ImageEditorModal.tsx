@@ -1426,10 +1426,12 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
       const dyCanvas = dyScreenRaw * scaleY;
 
       if (mode === 'move') {
-        const maxCanvasX = Math.max(0, logicalW - Math.min(startWidth, 80));
-        const maxCanvasY = Math.max(0, logicalH - Math.min(frameHeightCanvas, 32));
-        const nextX = Math.max(0, Math.min(maxCanvasX, startCanvasX + dxCanvas));
-        const nextY = Math.max(0, Math.min(maxCanvasY, startCanvasY + dyCanvas));
+        const clampedBoxW = Math.min(startWidth, Math.max(40, logicalW - 16));
+        const clampedBoxH = Math.min(frameHeightCanvas, Math.max(24, logicalH - 16));
+        const maxCanvasX = Math.max(4, logicalW - clampedBoxW - 4);
+        const maxCanvasY = Math.max(4, logicalH - clampedBoxH - 4);
+        const nextX = Math.max(4, Math.min(maxCanvasX, startCanvasX + dxCanvas));
+        const nextY = Math.max(4, Math.min(maxCanvasY, startCanvasY + dyCanvas));
         finalCanvasX = nextX;
         finalCanvasY = nextY;
         const clampedDxScreen = (nextX - startCanvasX) * invScaleX;
