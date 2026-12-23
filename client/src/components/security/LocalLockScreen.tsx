@@ -227,7 +227,7 @@ export const LocalLockScreen: React.FC = () => {
       >
         {/* Header Icon */}
         <div className="space-y-1.5 pointer-events-none">
-          <div className="w-12 h-12 rounded-2xl bg-[#0071e3]/10 dark:bg-[#2997ff]/15 text-[#0071e3] dark:text-[#2997ff] flex items-center justify-center border border-[#0071e3]/20 mx-auto mb-2">
+          <div className="w-12 h-12 rounded-2xl bg-[#0071e3]/10 dark:bg-[#2997ff]/15 text-[#0071e3] dark:text-[#2997ff] flex items-center justify-center mx-auto mb-2">
             <SFLock size={22} />
           </div>
           <h3 className="font-semibold text-[16px] text-[#1d1d1f] dark:text-white leading-tight">
@@ -461,7 +461,7 @@ export const LocalLockScreen: React.FC = () => {
         {recoveryMode === 'wipe-confirm' && (
           <div
             onClick={(e) => e.stopPropagation()}
-            className="p-3.5 rounded-2xl bg-rose-500/10 dark:bg-rose-500/15 border border-rose-500/30 text-left space-y-2.5 animate-fade-in"
+            className="p-3.5 rounded-2xl bg-rose-500/10 dark:bg-rose-500/15 text-left space-y-2.5 animate-fade-in"
           >
             <p className="text-[11.5px] text-rose-600 dark:text-rose-300 font-semibold leading-relaxed">
               ⚠️ Xác nhận bước 2/2: Đặt lại ứng dụng &amp; Xóa toàn bộ dữ liệu cục bộ

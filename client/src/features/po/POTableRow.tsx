@@ -116,7 +116,7 @@ export const PODesktopRow: React.FC<PORowProps> = React.memo(
             className="w-4 h-4 rounded text-[#0066cc] dark:text-[#2997ff] accent-[#0071e3] border-black/20 dark:border-white/20 focus:ring-0 focus:ring-offset-0 cursor-pointer active:scale-90 transition-transform duration-100 align-middle"
           />
         </td>
-        <td className="py-2.5 px-2.5 align-middle whitespace-nowrap">
+        <td className="w-[118px] max-w-[136px] py-2.5 px-2.5 align-middle whitespace-nowrap">
           <div className="flex items-center gap-1.5">
             <QuickCopyChip
               value={cleanPoNumber}
@@ -132,12 +132,12 @@ export const PODesktopRow: React.FC<PORowProps> = React.memo(
             )}
           </div>
           {po.note && (
-            <div className="mt-0.5 pl-1.5 text-[11px] text-[#6e6e73] dark:text-[#a1a1a6] truncate max-w-[140px]">
+            <div className="mt-0.5 pl-1.5 text-[11px] text-[#6e6e73] dark:text-[#a1a1a6] truncate max-w-[116px]">
               {po.note}
             </div>
           )}
         </td>
-        <td className="py-2.5 px-2.5 align-middle max-w-[215px] xl:max-w-[250px]">
+        <td className="min-w-[220px] max-w-[320px] xl:max-w-[380px] py-2.5 px-2.5 align-middle">
           <div className="flex items-center gap-1.5">
             {po.vendorCode ? (
               <QuickCopyChip
@@ -155,7 +155,7 @@ export const PODesktopRow: React.FC<PORowProps> = React.memo(
             {po.vendorName || 'Chưa rõ NCC'}
           </div>
         </td>
-        <td className="py-2.5 px-2.5 align-middle whitespace-nowrap">
+        <td className="w-[116px] py-2.5 px-2.5 align-middle whitespace-nowrap">
           <div
             className={cn(
               'font-semibold tabular-nums text-[13px]',
@@ -178,7 +178,7 @@ export const PODesktopRow: React.FC<PORowProps> = React.memo(
             )}
           </div>
         </td>
-        <td className="py-2.5 px-2.5 align-middle max-w-[205px] xl:max-w-[240px]">
+        <td className="min-w-[220px] max-w-[320px] xl:max-w-[380px] py-2.5 px-2.5 align-middle">
           <div className="text-[#1d1d1f] dark:text-[#f5f5f7] truncate font-medium text-[13px]">
             {firstItemName}
           </div>
@@ -196,10 +196,10 @@ export const PODesktopRow: React.FC<PORowProps> = React.memo(
             </span>
           </div>
         </td>
-        <td className="py-2.5 px-2.5 align-middle text-right font-semibold tabular-nums text-[#1d1d1f] dark:text-[#f5f5f7] whitespace-nowrap">
+        <td className="w-[132px] py-2.5 px-2.5 align-middle text-right font-semibold tabular-nums text-[#1d1d1f] dark:text-[#f5f5f7] whitespace-nowrap">
           {grandTotalLabel}
         </td>
-        <td className="py-2.5 px-2.5 align-middle whitespace-nowrap">
+        <td className="w-[156px] py-2.5 px-2.5 align-middle whitespace-nowrap">
           <div className="flex flex-wrap items-center gap-1.5">
             <span className={cn('px-2.5 py-0.5 rounded-full text-[11.5px] font-semibold', badge.className)}>
               {badge.label}

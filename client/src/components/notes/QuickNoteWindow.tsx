@@ -5466,7 +5466,7 @@ export const QuickNoteWindow: React.FC = () => {
                   "w-full max-w-[340px] p-6 rounded-[26px] bg-white dark:bg-[#1c1c1e] border border-black/10 dark:border-white/12 shadow-[0_16px_40px_rgba(0,0,0,0.12)] flex flex-col items-center relative apple-modal-enter will-change-[transform,opacity]",
                   unlockShake && "apple-shake"
                 )}>
-                  <div className="w-14 h-14 rounded-2xl bg-gradient-to-b from-[#0071e3]/20 to-[#0071e3]/5 border border-[#0071e3]/25 flex items-center justify-center text-[#0071e3] dark:text-[#2997ff] shadow-md shadow-[#0071e3]/20 mb-3">
+                  <div className="w-14 h-14 rounded-2xl bg-[#0071e3]/12 dark:bg-[#0a84ff]/18 flex items-center justify-center text-[#0071e3] dark:text-[#2997ff] mb-3">
                     <SFLock size={26} />
                   </div>
                   <h3 className="text-[16px] font-bold text-[#1d1d1f] dark:text-white tracking-tight">
@@ -6317,7 +6317,7 @@ export const QuickNoteWindow: React.FC = () => {
                       <div
                         role="status"
                         aria-live="polite"
-                        className="absolute z-50 flex items-center gap-2 px-3 py-1.5 rounded-full bg-white dark:bg-[#1c1c1e] border border-[#0071e3]/30 dark:border-[#2997ff]/40 shadow-[0_8px_24px_rgba(0,0,0,0.14)] select-none animate-in fade-in zoom-in-95 duration-150 pointer-events-auto"
+                        className="absolute z-50 flex items-center gap-2 px-3 py-1.5 rounded-full bg-white dark:bg-[#1c1c1e] shadow-[0_8px_24px_rgba(0,0,0,0.14)] select-none animate-in fade-in zoom-in-95 duration-150 pointer-events-auto"
                         style={{
                           top: `${pillTop}px`,
                           left: `${pillLeft}px`,
@@ -7408,10 +7408,10 @@ export const QuickNoteWindow: React.FC = () => {
                         key={preset.key}
                         type="button"
                         onClick={preset.onSelect}
-                        className={`flex items-center gap-2.5 px-3 py-2.5 rounded-[16px] border text-left transition-[transform,background-color,border-color,color] duration-150 ease-spring active:scale-[0.98] cursor-pointer ${
+                        className={`flex items-center gap-2.5 px-3 py-2.5 rounded-[16px] text-left transition-[transform,background-color,color] duration-150 ease-spring active:scale-[0.98] cursor-pointer ${
                           preset.active
-                            ? 'bg-[#0071e3]/[0.1] dark:bg-[#0a84ff]/[0.2] border-[#0071e3]/40 dark:border-[#0a84ff]/50 text-[#0071e3] dark:text-[#409cff]'
-                            : 'bg-[#f5f5f7] dark:bg-[#2c2c2e]/80 hover:bg-[#ebebf0] dark:hover:bg-[#3a3a3c] border-black/[0.05] dark:border-white/[0.08] text-[#1d1d1f] dark:text-[#f5f5f7]'
+                            ? 'bg-[#0071e3]/[0.12] dark:bg-[#0a84ff]/[0.22] text-[#0071e3] dark:text-[#409cff]'
+                            : 'bg-[#f5f5f7] dark:bg-[#2c2c2e]/80 hover:bg-[#ebebf0] dark:hover:bg-[#3a3a3c] text-[#1d1d1f] dark:text-[#f5f5f7]'
                         }`}
                       >
                         <span
@@ -7737,10 +7737,10 @@ export const QuickNoteWindow: React.FC = () => {
                         key={preset.key}
                         type="button"
                         onClick={preset.onSelect}
-                        className={`flex items-center gap-2.5 px-3 py-2.5 rounded-[16px] border text-left transition-[transform,background-color,border-color,color] duration-150 ease-spring active:scale-[0.98] cursor-pointer ${
+                        className={`flex items-center gap-2.5 px-3 py-2.5 rounded-[16px] text-left transition-[transform,background-color,color] duration-150 ease-spring active:scale-[0.98] cursor-pointer ${
                           preset.active
-                            ? 'bg-[#0071e3]/[0.1] dark:bg-[#0a84ff]/[0.2] border-[#0071e3]/40 dark:border-[#0a84ff]/50 text-[#0071e3] dark:text-[#409cff]'
-                            : 'bg-[#f5f5f7] dark:bg-[#2c2c2e]/80 hover:bg-[#ebebf0] dark:hover:bg-[#3a3a3c] border-black/[0.05] dark:border-white/[0.08] text-[#1d1d1f] dark:text-[#f5f5f7]'
+                            ? 'bg-[#0071e3]/[0.12] dark:bg-[#0a84ff]/[0.22] text-[#0071e3] dark:text-[#409cff]'
+                            : 'bg-[#f5f5f7] dark:bg-[#2c2c2e]/80 hover:bg-[#ebebf0] dark:hover:bg-[#3a3a3c] text-[#1d1d1f] dark:text-[#f5f5f7]'
                         }`}
                       >
                         <span
@@ -7872,7 +7872,7 @@ export const QuickNoteWindow: React.FC = () => {
         >
           {/* Header */}
           <div className="space-y-1.5 pointer-events-none">
-            <div className="w-12 h-12 rounded-2xl bg-gradient-to-b from-[#0071e3]/15 to-[#0071e3]/5 text-[#0071e3] dark:text-[#2997ff] flex items-center justify-center border border-[#0071e3]/20 shadow-xs mx-auto mb-2">
+            <div className="w-12 h-12 rounded-2xl bg-[#0071e3]/12 dark:bg-[#0a84ff]/18 text-[#0071e3] dark:text-[#2997ff] flex items-center justify-center mx-auto mb-2">
               <SFLock size={22} />
             </div>
             <h3 className="font-semibold text-[16px] text-[#1d1d1f] dark:text-white leading-tight">
@@ -8095,7 +8095,7 @@ export const QuickNoteWindow: React.FC = () => {
         >
           {/* Header Icon */}
           <div className="space-y-1.5 pointer-events-none">
-            <div className="w-12 h-12 rounded-2xl bg-gradient-to-b from-rose-500/15 to-rose-500/5 text-rose-600 dark:text-rose-400 flex items-center justify-center border border-rose-500/20 shadow-xs mx-auto mb-2">
+            <div className="w-12 h-12 rounded-2xl bg-rose-500/12 dark:bg-rose-500/18 text-rose-600 dark:text-rose-400 flex items-center justify-center mx-auto mb-2">
               <SFLockOpen size={22} />
             </div>
             <h3 className="font-semibold text-[16px] text-[#1d1d1f] dark:text-white leading-tight">
@@ -8346,14 +8346,14 @@ export const QuickNoteWindow: React.FC = () => {
                     disabled={liveTextScanning || (!liveTextHasText && !liveTextError)}
                     aria-expanded={showOcrPanel}
                     className={cn(
-                      "h-8 px-3 rounded-full flex items-center gap-1.5 border transition-[transform,background-color,border-color,color,opacity] duration-180 ease-spring active:scale-95 touch-manipulation cursor-pointer shrink-0 text-[12px] font-semibold tracking-[-0.01em] disabled:opacity-45 disabled:cursor-not-allowed",
+                      "h-8 px-3 rounded-full flex items-center gap-1.5 transition-[transform,background-color,color,opacity] duration-180 ease-spring active:scale-95 touch-manipulation cursor-pointer shrink-0 text-[12px] font-semibold tracking-[-0.01em] disabled:opacity-45 disabled:cursor-not-allowed",
                       liveTextError
-                        ? "bg-amber-500/24 hover:bg-amber-500/34 border-amber-400/25 text-amber-200"
+                        ? "bg-amber-500/24 hover:bg-amber-500/34 text-amber-200"
                         : showOcrPanel && liveTextHasText
-                        ? "bg-[#0A84FF] border-white/15 text-white shadow-[0_2px_10px_rgba(10,132,255,0.4)]"
+                        ? "bg-[#0A84FF] text-white"
                         : liveTextHasText
-                        ? "bg-white/[0.09] hover:bg-white/[0.16] border-white/12 text-white/90"
-                        : "bg-white/[0.06] border-transparent text-white/60"
+                        ? "bg-white/[0.10] hover:bg-white/[0.18] text-white/90"
+                        : "bg-white/[0.06] text-white/60"
                     )}
                     title={
                       liveTextScanning

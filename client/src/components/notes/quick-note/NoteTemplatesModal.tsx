@@ -89,7 +89,7 @@ export const NoteTemplatesModal: React.FC<NoteTemplatesModalProps> = React.memo(
       >
         <div className="px-5 py-4 border-b border-black/[0.06] dark:border-white/10 flex items-center justify-between gap-3 bg-black/[0.01] dark:bg-white/[0.02]">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-9 h-9 rounded-[12px] bg-[#0071e3]/12 text-[#0071e3] dark:text-[#2997ff] flex items-center justify-center border border-[#0071e3]/15 shrink-0">
+            <div className="w-9 h-9 rounded-[12px] bg-[#0071e3]/12 text-[#0071e3] dark:text-[#2997ff] flex items-center justify-center shrink-0">
               <SFListBulletClipboard size={16} />
             </div>
             <div className="min-w-0">

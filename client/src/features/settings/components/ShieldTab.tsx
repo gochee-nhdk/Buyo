@@ -244,7 +244,7 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
 
     return (
       <div className="space-y-6">
-        <div className="glass-material rounded-[22px] p-6 shadow-xs space-y-4 border border-emerald-500/20 bg-emerald-500/[0.02]">
+        <div className="glass-material rounded-[22px] p-6 shadow-xs space-y-4 bg-emerald-500/[0.03]">
           <div className="flex items-center justify-between pb-3 border-b border-[#e0e0e0] dark:border-white/10 flex-wrap gap-2">
             <div className="flex items-center gap-2">
               <SFDesktopcomputer size={18} className="text-emerald-600 dark:text-emerald-400" />
@@ -509,7 +509,7 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
           contentClassName="w-full max-w-lg p-6 rounded-[24px] bg-white dark:bg-[#1c1c1e] border border-black/10 dark:border-white/12 shadow-2xl space-y-4"
         >
           <div className="flex items-center gap-3 text-[#1d1d1f] dark:text-white">
-            <div className="w-11 h-11 rounded-2xl bg-[#0071e3]/10 dark:bg-[#2997ff]/15 text-[#0071e3] dark:text-[#2997ff] flex items-center justify-center border border-[#0071e3]/20">
+            <div className="w-11 h-11 rounded-2xl bg-[#0071e3]/10 dark:bg-[#2997ff]/15 text-[#0071e3] dark:text-[#2997ff] flex items-center justify-center">
               <SFBookmark size={20} />
             </div>
             <div>
@@ -577,7 +577,7 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
           {persistenceDiagnostic && (
             <div
               role="status"
-              className="px-3.5 py-2.5 rounded-xl bg-amber-500/10 dark:bg-amber-400/12 border border-amber-500/25 text-[12px] text-amber-800 dark:text-amber-300 leading-relaxed"
+              className="px-3.5 py-2.5 rounded-xl bg-amber-500/10 dark:bg-amber-400/12 text-[12px] text-amber-800 dark:text-amber-300 leading-relaxed"
             >
               {persistenceDiagnostic}
             </div>
@@ -641,7 +641,7 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
             className="space-y-4"
           >
             <div className="space-y-1.5 pointer-events-none">
-              <div className="w-12 h-12 rounded-[15px] bg-[#0071e3]/[0.12] dark:bg-[#0a84ff]/[0.18] text-[#0071e3] dark:text-[#409cff] flex items-center justify-center border border-[#0071e3]/15 dark:border-[#0a84ff]/25 mx-auto mb-2.5">
+              <div className="w-12 h-12 rounded-[15px] bg-[#0071e3]/[0.12] dark:bg-[#0a84ff]/[0.18] text-[#0071e3] dark:text-[#409cff] flex items-center justify-center mx-auto mb-2.5">
                 <SFKey size={22} />
               </div>
               <h3 className="font-semibold text-[17px] tracking-[-0.02em] text-[#1d1d1f] dark:text-[#f5f5f7] leading-tight">
@@ -908,7 +908,7 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
             className="space-y-4"
           >
             <div className="space-y-1.5 pointer-events-none">
-              <div className="w-12 h-12 rounded-[15px] bg-[#ff3b30]/[0.12] dark:bg-[#ff453a]/[0.18] text-[#ff3b30] dark:text-[#ff453a] flex items-center justify-center border border-[#ff3b30]/15 dark:border-[#ff453a]/25 mx-auto mb-2.5">
+              <div className="w-12 h-12 rounded-[15px] bg-[#ff3b30]/[0.12] dark:bg-[#ff453a]/[0.18] text-[#ff3b30] dark:text-[#ff453a] flex items-center justify-center mx-auto mb-2.5">
                 <SFLockOpen size={22} />
               </div>
               <h3 className="font-semibold text-[17px] tracking-[-0.02em] text-[#1d1d1f] dark:text-[#f5f5f7] leading-tight">
@@ -1094,7 +1094,7 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
             className="space-y-4"
           >
             <div className="space-y-1.5 pointer-events-none">
-              <div className="w-12 h-12 rounded-[15px] bg-[#0071e3]/[0.12] dark:bg-[#0a84ff]/[0.18] text-[#0071e3] dark:text-[#409cff] flex items-center justify-center border border-[#0071e3]/15 dark:border-[#0a84ff]/25 mx-auto mb-2.5">
+              <div className="w-12 h-12 rounded-[15px] bg-[#0071e3]/[0.12] dark:bg-[#0a84ff]/[0.18] text-[#0071e3] dark:text-[#409cff] flex items-center justify-center mx-auto mb-2.5">
                 <SFKey size={22} />
               </div>
               <h3 className="font-semibold text-[17px] tracking-[-0.02em] text-[#1d1d1f] dark:text-[#f5f5f7] leading-tight">
@@ -1294,7 +1294,7 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
           contentClassName="w-full max-w-[420px] p-6 rounded-[28px] bg-white dark:bg-[#1c1c1e] border border-black/[0.08] dark:border-white/[0.12] shadow-[0_24px_60px_rgba(0,0,0,0.18),0_2px_8px_rgba(0,0,0,0.06)] dark:shadow-[0_24px_60px_rgba(0,0,0,0.72),0_2px_8px_rgba(0,0,0,0.32)] space-y-5"
         >
           <div className="flex items-start gap-3.5">
-            <div className="w-11 h-11 rounded-[14px] bg-[#0071e3]/[0.12] dark:bg-[#0a84ff]/[0.18] text-[#0071e3] dark:text-[#409cff] flex items-center justify-center border border-[#0071e3]/15 dark:border-[#0a84ff]/25 shrink-0">
+            <div className="w-11 h-11 rounded-[14px] bg-[#0071e3]/[0.12] dark:bg-[#0a84ff]/[0.18] text-[#0071e3] dark:text-[#409cff] flex items-center justify-center shrink-0">
               <SFKey size={20} />
             </div>
             <div className="space-y-1 min-w-0">

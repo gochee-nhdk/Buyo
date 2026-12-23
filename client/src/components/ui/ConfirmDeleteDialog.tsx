@@ -76,7 +76,7 @@ export const ConfirmDeleteDialog: React.FC<ConfirmDeleteDialogProps> = ({
       />
 
       <div className="flex items-start gap-4">
-        <div className={`w-10 h-10 ${variant === 'warning' ? 'bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400 border border-amber-200/50 dark:border-amber-700/30' : 'bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border border-rose-200/50 dark:border-rose-700/30'} rounded-card flex items-center justify-center shrink-0 shadow-xs`}>
+        <div className={`w-10 h-10 ${variant === 'warning' ? 'bg-amber-500/12 dark:bg-amber-500/18 text-amber-600 dark:text-amber-400' : 'bg-rose-500/12 dark:bg-rose-500/18 text-rose-600 dark:text-rose-400'} rounded-card flex items-center justify-center shrink-0`}>
           <SFExclamationmarkTriangleFill size={20} />
         </div>
 
@@ -85,7 +85,7 @@ export const ConfirmDeleteDialog: React.FC<ConfirmDeleteDialogProps> = ({
             {title}
           </h3>
           {itemLabel && (
-            <p className="mt-1.5 text-[12.5px] font-medium text-fm-textPrimary truncate bg-black/[0.04] dark:bg-white/[0.08] px-3 py-1 rounded-pill border border-black/[0.06] dark:border-white/10">
+            <p className="mt-1.5 text-[12.5px] font-medium text-fm-textPrimary truncate bg-black/[0.04] dark:bg-white/[0.08] px-3 py-1 rounded-pill">
               {itemLabel}
             </p>
           )}

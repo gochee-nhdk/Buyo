@@ -594,7 +594,7 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose }) =
 
           {/* Reconciliation Alert */}
           {activePo.needsReview && (
-            <div className="p-3 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-start gap-2.5">
+            <div className="p-3 rounded-2xl bg-amber-500/10 flex items-start gap-2.5">
               <SFExclamationmarkTriangleFill size={15} className="text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
               <div className="text-[12.5px] text-[#1d1d1f] dark:text-[#f5f5f7] space-y-0.5">
                 <div className="font-semibold">Cần kiểm tra đối soát toán học</div>

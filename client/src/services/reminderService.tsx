@@ -777,7 +777,7 @@ class ReminderService {
     toast(
       (t) => (
         <div className="flex items-center gap-3 p-1">
-          <div className={`w-9 h-9 rounded-2xl ${isOverdue ? 'bg-rose-500/15 border-rose-500/25 text-rose-600' : 'bg-amber-500/15 border-amber-500/25 text-amber-600'} border flex items-center justify-center shrink-0 shadow-xs`}>
+          <div className={`w-9 h-9 rounded-2xl ${isOverdue ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400' : 'bg-amber-500/15 text-amber-600 dark:text-amber-400'} flex items-center justify-center shrink-0`}>
             {isOverdue ? '⚠️' : '⏰'}
           </div>
           <div className="flex-1 min-w-0">
@@ -864,7 +864,7 @@ class ReminderService {
     toast(
       (t) => (
         <div className="flex items-center gap-3 p-1">
-          <div className={`w-9 h-9 rounded-2xl ${isOverdue ? 'bg-rose-500/15 border-rose-500/25 text-rose-600' : 'bg-emerald-500/15 border-emerald-500/25 text-emerald-600'} border flex items-center justify-center shrink-0 shadow-xs`}>
+          <div className={`w-9 h-9 rounded-2xl ${isOverdue ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400' : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'} flex items-center justify-center shrink-0`}>
             {isOverdue ? '⚠️' : '☑️'}
           </div>
           <div className="flex-1 min-w-0">
@@ -1112,7 +1112,7 @@ class ReminderService {
     toast(
       (t) => (
         <div className="flex items-center gap-3 p-1">
-          <div className="w-9 h-9 rounded-2xl bg-rose-500/15 border border-rose-500/25 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0 shadow-xs">
+          <div className="w-9 h-9 rounded-2xl bg-rose-500/15 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
             <SFExclamationmarkTriangleFill size={16} />
           </div>
           <div className="flex-1 min-w-0">

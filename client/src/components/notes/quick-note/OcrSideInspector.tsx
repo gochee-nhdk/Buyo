@@ -106,10 +106,10 @@ export const OcrSideInspector: React.FC<OcrSideInspectorProps> = React.memo(
             </span>
             <span
               className={cn(
-                'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10.5px] font-semibold border shrink-0',
+                'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10.5px] font-semibold shrink-0',
                 liveTextStatus.engine === 'gemini'
-                  ? 'bg-[#0A84FF]/18 text-[#7CC4FF] border-[#0A84FF]/30'
-                  : 'bg-white/[0.08] text-white/75 border-white/10'
+                  ? 'bg-[#0A84FF]/20 text-[#7CC4FF]'
+                  : 'bg-white/[0.09] text-white/75'
               )}
             >
               <span
@@ -284,7 +284,7 @@ export const OcrSideInspector: React.FC<OcrSideInspectorProps> = React.memo(
                                     window.open(safeUrl, '_blank', 'noopener,noreferrer');
                                   }
                                 }}
-                                className="h-7 px-2.5 rounded-full bg-[#0A84FF]/20 hover:bg-[#0A84FF]/34 border border-[#0A84FF]/30 text-[#8AC4FF] text-[11px] font-semibold inline-flex items-center gap-1 active:scale-95 transition-[transform,opacity,background-color,border-color,color] duration-180 ease-spring cursor-pointer"
+                                className="h-7 px-2.5 rounded-full bg-[#0A84FF]/20 hover:bg-[#0A84FF]/34 text-[#8AC4FF] text-[11px] font-semibold inline-flex items-center gap-1 active:scale-95 transition-[transform,opacity,background-color,color] duration-180 ease-spring cursor-pointer"
                                 title={`Mở ${chip.value}`}
                               >
                                 <span>Mở</span>
@@ -441,7 +441,7 @@ export const OcrSideInspector: React.FC<OcrSideInspectorProps> = React.memo(
                                       );
                                     }
                                   }}
-                                  className="w-7 h-7 rounded-full bg-[#0068FF]/18 hover:bg-[#0068FF]/32 border border-[#0068FF]/35 inline-flex items-center justify-center active:scale-90 transition-[transform,opacity,background-color,border-color,color] duration-180 ease-spring cursor-pointer"
+                                  className="w-7 h-7 rounded-full bg-[#0068FF]/18 hover:bg-[#0068FF]/32 inline-flex items-center justify-center active:scale-90 transition-[transform,opacity,background-color,color] duration-180 ease-spring cursor-pointer"
                                   title={`Mở Zalo ${chip.label}`}
                                   aria-label={`Mở Zalo ${chip.label}`}
                                 >
@@ -627,10 +627,10 @@ export const OcrSideInspector: React.FC<OcrSideInspectorProps> = React.memo(
                   type="button"
                   onClick={onToggleTextViewMode}
                   className={cn(
-                    'h-8 px-3 rounded-full border text-[12px] font-semibold inline-flex items-center gap-1.5 shrink-0 active:scale-95 transition-[transform,background-color,border-color,color] duration-180 ease-spring cursor-pointer touch-manipulation',
+                    'h-8 px-3 rounded-full text-[12px] font-semibold inline-flex items-center gap-1.5 shrink-0 active:scale-95 transition-[transform,background-color,color] duration-180 ease-spring cursor-pointer touch-manipulation',
                     ocrTextViewMode === 'edit'
-                      ? 'bg-[#0A84FF]/20 border-[#0A84FF]/35 text-[#7CC4FF]'
-                      : 'bg-white/[0.08] hover:bg-white/15 border-white/10 text-white/85 hover:text-white'
+                      ? 'bg-[#0A84FF]/22 text-[#7CC4FF]'
+                      : 'bg-white/[0.08] hover:bg-white/15 text-white/85 hover:text-white'
                   )}
                   title={
                     ocrTextViewMode === 'lines'
@@ -668,10 +668,10 @@ export const OcrSideInspector: React.FC<OcrSideInspectorProps> = React.memo(
                           type="button"
                           onClick={() => void onCopySnippet(line, lineKey, 'Đã chép dòng chữ!')}
                           className={cn(
-                            'w-full flex items-center justify-between gap-2.5 px-3 py-2 rounded-[11px] text-left border active:scale-[0.985] transition-[transform,background-color,border-color,color] duration-160 ease-spring cursor-pointer group/ocrline',
+                            'w-full flex items-center justify-between gap-2.5 px-3 py-2 rounded-[11px] text-left active:scale-[0.985] transition-[transform,background-color,color] duration-160 ease-spring cursor-pointer group/ocrline',
                             isCopied
-                              ? 'bg-emerald-500/16 border-emerald-400/30'
-                              : 'bg-transparent border-transparent hover:bg-white/[0.08] hover:border-white/[0.10] active:bg-[#0A84FF]/18 active:border-[#0A84FF]/30'
+                              ? 'bg-emerald-500/18'
+                              : 'bg-transparent hover:bg-white/[0.08] active:bg-[#0A84FF]/18'
                           )}
                           title="Bấm để sao chép riêng dòng này"
                         >

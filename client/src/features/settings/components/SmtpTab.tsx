@@ -280,7 +280,7 @@ export const SmtpTab: React.FC = React.memo(() => {
                 size="sm"
                 onClick={() => setConfirmDisconnectSmtpOpen(true)}
                 disabled={isDisconnectingSmtp}
-                className="text-red-600 dark:text-red-400 hover:bg-red-500/10 border-red-500/20 text-xs font-medium"
+                className="text-red-600 dark:text-red-400 hover:bg-red-500/10 text-xs font-medium"
               >
                 {isDisconnectingSmtp ? 'Đang gỡ…' : 'Gỡ tài khoản'}
               </Button>

@@ -1663,6 +1663,16 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
                       {isDesktop ? (
                         <div className="overflow-x-auto scrollbar-thin border-t border-black/[0.05] dark:border-white/[0.07]">
                           <table className="w-full text-left border-collapse text-[13px] text-[#1d1d1f] dark:text-[#f5f5f7]">
+                            <colgroup>
+                              <col className="w-[44px]" />
+                              <col className="w-[118px]" />
+                              <col />
+                              <col className="w-[116px]" />
+                              <col />
+                              <col className="w-[132px]" />
+                              <col className="w-[156px]" />
+                              <col className="w-[168px]" />
+                            </colgroup>
                             <tbody className="divide-y divide-black/[0.045] dark:divide-white/[0.055]">
                               {group.rows.map((row) => (
                                 <PODesktopRow
@@ -1727,6 +1737,16 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
             {isDesktop ? (
               <div className="overflow-x-auto scrollbar-thin">
                 <table className="w-full text-left border-collapse text-[13px] text-[#1d1d1f] dark:text-[#f5f5f7]">
+                <colgroup>
+                  <col className="w-[44px]" />
+                  <col className="w-[118px]" />
+                  <col />
+                  <col className="w-[116px]" />
+                  <col />
+                  <col className="w-[132px]" />
+                  <col className="w-[156px]" />
+                  <col className="w-[168px]" />
+                </colgroup>
                 <thead className="bg-[#f8f8fa] dark:bg-[#19191f] border-b border-black/[0.06] dark:border-white/[0.08] text-[12px] font-bold tracking-[0.01em] text-[#1d1d1f] dark:text-[#f5f5f7] select-none">
                   <tr>
                     <th className="w-11 min-w-[44px] pl-4 pr-2 py-2.5 text-center">
@@ -1738,7 +1758,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
                         className="w-4 h-4 rounded text-[#0066cc] dark:text-[#2997ff] accent-[#0071e3] border-black/20 dark:border-white/20 focus:ring-0 focus:ring-offset-0 cursor-pointer active:scale-90 transition-transform duration-100 align-middle"
                       />
                     </th>
-                    <th className="py-2.5 px-2.5 whitespace-nowrap">
+                    <th className="w-[118px] max-w-[136px] py-2.5 px-2.5 whitespace-nowrap">
                       <button
                         type="button"
                         data-po-filter-trigger="true"
@@ -1768,7 +1788,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
                         )}
                       </button>
                     </th>
-                    <th className="py-2.5 px-2.5 whitespace-nowrap">
+                    <th className="min-w-[220px] py-2.5 px-2.5 whitespace-nowrap">
                       <button
                         type="button"
                         data-po-filter-trigger="true"
@@ -1798,7 +1818,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
                         )}
                       </button>
                     </th>
-                    <th className="py-2.5 px-2.5 whitespace-nowrap">
+                    <th className="w-[116px] py-2.5 px-2.5 whitespace-nowrap">
                       <button
                         type="button"
                         data-po-filter-trigger="true"
@@ -1828,8 +1848,8 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
                         )}
                       </button>
                     </th>
-                    <th className="py-2.5 px-2.5 whitespace-nowrap">Mặt Hàng & Mã Hàng</th>
-                    <th className="py-2.5 px-2.5 whitespace-nowrap text-right">
+                    <th className="min-w-[220px] py-2.5 px-2.5 whitespace-nowrap">Mặt Hàng & Mã Hàng</th>
+                    <th className="w-[132px] py-2.5 px-2.5 whitespace-nowrap text-right">
                       <button
                         type="button"
                         data-po-filter-trigger="true"
@@ -1859,7 +1879,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
                         )}
                       </button>
                     </th>
-                    <th className="py-2.5 px-2.5 whitespace-nowrap">
+                    <th className="w-[156px] py-2.5 px-2.5 whitespace-nowrap">
                       <button
                         type="button"
                         data-po-filter-trigger="true"

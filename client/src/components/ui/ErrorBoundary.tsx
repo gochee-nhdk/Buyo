@@ -102,7 +102,7 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
       return (
         <div
           role="alert"
-          className="fixed bottom-5 right-5 z-error-boundary max-w-sm p-4 rounded-card bg-white dark:bg-[#1c1c24] border border-rose-500/25 shadow-xl space-y-2.5"
+          className="fixed bottom-5 right-5 z-error-boundary max-w-sm p-4 rounded-card bg-white dark:bg-[#1c1c24] shadow-xl space-y-2.5"
         >
           <div className="flex items-center gap-2 text-rose-600 dark:text-rose-400 font-semibold text-[13px]">
             <SFExclamationmarkTriangleFill size={16} />
@@ -129,7 +129,7 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
         className="relative min-h-[100dvh] w-full flex items-center justify-center p-4 sm:p-8 bg-[#f5f5f7] dark:bg-[#121216] font-sans select-none overflow-hidden"
       >
         <div className="apple-modal-panel-enter relative w-full max-w-lg p-6 sm:p-8 rounded-[28px] bg-white dark:bg-[#1c1c1e] border border-black/[0.08] dark:border-white/15 shadow-[0_24px_64px_rgba(0,0,0,0.12)] dark:shadow-[0_28px_72px_rgba(0,0,0,0.75)] flex flex-col items-center text-center z-10">
-          <div aria-hidden="true" className="relative w-16 h-16 rounded-2xl bg-amber-500/12 dark:bg-amber-500/15 border border-amber-500/25 flex items-center justify-center text-amber-500 dark:text-amber-400 mb-4">
+          <div aria-hidden="true" className="relative w-16 h-16 rounded-2xl bg-amber-500/12 dark:bg-amber-500/18 flex items-center justify-center text-amber-500 dark:text-amber-400 mb-4">
             <SFExclamationmarkTriangleFill size={30} />
           </div>
 

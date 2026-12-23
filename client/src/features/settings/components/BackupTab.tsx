@@ -506,10 +506,10 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
               const healthLevel = storageStatus?.healthLevel ?? 'ok';
               const cardTone =
                 healthLevel === 'critical'
-                  ? 'bg-rose-500/10 dark:bg-rose-500/15 border-rose-500/30'
+                  ? 'bg-rose-500/10 dark:bg-rose-500/15'
                   : healthLevel === 'warning'
-                  ? 'bg-amber-500/10 dark:bg-amber-500/15 border-amber-500/30'
-                  : 'bg-[#f5f5f7]/75 dark:bg-white/[0.045] border-black/[0.06] dark:border-white/[0.08]';
+                  ? 'bg-amber-500/10 dark:bg-amber-500/15'
+                  : 'bg-[#f5f5f7]/75 dark:bg-white/[0.045]';
               const valueTone =
                 healthLevel === 'critical'
                   ? 'text-rose-600 dark:text-rose-400'
@@ -519,7 +519,7 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
               return (
                 <div
                   title={quotaTitle}
-                  className={`min-h-[84px] px-3 py-3.5 rounded-[16px] border flex flex-col items-center justify-center ${cardTone}`}
+                  className={`min-h-[84px] px-3 py-3.5 rounded-[16px] flex flex-col items-center justify-center ${cardTone}`}
                 >
                   <div className={`text-[22px] leading-[28px] font-semibold tracking-tight tabular-nums whitespace-nowrap ${valueTone}`}>
                     {sizeNumber}
@@ -537,10 +537,10 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
 
           {storageStatus?.usagePercent !== undefined && storageStatus.usagePercent >= STORAGE_WARNING_THRESHOLD && (
             <div
-              className={`p-3 rounded-xl border text-[12.5px] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 ${
+              className={`p-3 rounded-xl text-[12.5px] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 ${
                 storageStatus.healthLevel === 'critical'
-                  ? 'bg-rose-500/10 border-rose-500/30 text-rose-700 dark:text-rose-300'
-                  : 'bg-amber-500/10 border-amber-500/25 text-amber-700 dark:text-amber-300'
+                  ? 'bg-rose-500/10 text-rose-700 dark:text-rose-300'
+                  : 'bg-amber-500/10 text-amber-700 dark:text-amber-300'
               }`}
             >
               <span>
@@ -909,7 +909,7 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
           </div>
 
           {isImportingBackup && importProgress && (
-            <div className="flex items-center gap-2 px-4 py-3 rounded-[14px] bg-[#0071e3]/8 dark:bg-[#2997ff]/10 border border-[#0071e3]/20">
+            <div className="flex items-center gap-2 px-4 py-3 rounded-[14px] bg-[#0071e3]/8 dark:bg-[#2997ff]/10">
               <SFArrowClockwise size={14} className="animate-spin text-[#0071e3] dark:text-[#2997ff] shrink-0" />
               <p className="text-[13px] text-[#0071e3] dark:text-[#2997ff] font-medium">{importProgress}</p>
             </div>
@@ -918,10 +918,10 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
           {importResult && !isImportingBackup && (
             <div
               className={[
-                'rounded-[16px] p-4 space-y-2 border',
+                'rounded-[16px] p-4 space-y-2',
                 importResult.success
-                  ? 'bg-emerald-500/8 border-emerald-500/25'
-                  : 'bg-red-500/8 border-red-500/25',
+                  ? 'bg-emerald-500/10'
+                  : 'bg-red-500/10',
               ].join(' ')}
             >
               <p
@@ -1204,7 +1204,7 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
           />
 
           <div className="flex items-center gap-3 pr-8">
-            <div className="w-10 h-10 rounded-2xl bg-[#0071e3]/12 dark:bg-[#0A84FF]/18 text-[#0071e3] dark:text-[#2997ff] flex items-center justify-center border border-[#0071e3]/20 dark:border-[#0A84FF]/25 shrink-0 shadow-xs">
+            <div className="w-10 h-10 rounded-2xl bg-[#0071e3]/12 dark:bg-[#0A84FF]/18 text-[#0071e3] dark:text-[#2997ff] flex items-center justify-center shrink-0">
               <SFLock size={18} />
             </div>
             <div className="min-w-0">

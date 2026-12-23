@@ -438,7 +438,7 @@ export const TodayFocusStrip: React.FC = React.memo(
             <button
               type="button"
               onClick={handleOpenTodos}
-              className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11.5px] font-medium bg-[#0071e3]/10 dark:bg-[#0A84FF]/22 border border-transparent dark:border-[#64D2FF]/25 text-[#0066cc] dark:text-[#70D7FF] hover:bg-[#0071e3]/18 dark:hover:bg-[#0A84FF]/30 active:scale-95 transition-[transform,background-color] duration-150 ease-spring cursor-pointer"
+              className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11.5px] font-medium bg-[#0071e3]/10 dark:bg-[#0A84FF]/22 text-[#0066cc] dark:text-[#70D7FF] hover:bg-[#0071e3]/18 dark:hover:bg-[#0A84FF]/30 active:scale-95 transition-[transform,background-color] duration-150 ease-spring cursor-pointer"
               title="Mở danh sách To-do trong Ghi chú nhanh"
             >
               <SFChecklist size={11.5} />
