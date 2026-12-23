@@ -40,12 +40,12 @@ const TemplateTypeSwitcher: React.FC<{
       ref={trackRef}
       role="tablist"
       aria-label="Chọn loại mẫu"
-      className="relative grid grid-cols-2 p-1 rounded-full bg-black/[0.055] dark:bg-white/[0.08] border border-black/[0.05] dark:border-white/10 select-none"
+      className="relative grid grid-cols-2 p-1 rounded-full bg-black/[0.055] dark:bg-[#161618] border border-black/[0.05] dark:border-white/10 dark:shadow-[inset_0_1px_2px_rgba(0,0,0,0.55)] select-none"
     >
       <span
         ref={pillRef}
         aria-hidden="true"
-        className="pointer-events-none absolute top-1 bottom-1 left-0 rounded-full z-0 bg-white dark:bg-[#2c2c34] shadow-[0_1px_4px_rgba(0,0,0,0.12),0_0.5px_1px_rgba(0,0,0,0.06)] opacity-0 transition-opacity duration-150"
+        className="pointer-events-none absolute top-1 bottom-1 left-0 rounded-full z-0 bg-white dark:bg-[#48484c] border border-transparent dark:border-white/[0.22] shadow-[0_1px_4px_rgba(0,0,0,0.12),0_0.5px_1px_rgba(0,0,0,0.06)] dark:shadow-[0_2px_6px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.18)] opacity-0 transition-opacity duration-150"
       />
       {(['note', 'checklist'] as const).map((typeOpt) => {
         const active = value === typeOpt;

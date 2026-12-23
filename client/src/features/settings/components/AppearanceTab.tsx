@@ -22,13 +22,13 @@ export const ThemeSegmentedControl: React.FC = React.memo(() => {
       ref={themeTrackRef}
       role="tablist"
       aria-label="Tùy chọn giao diện hệ thống"
-      className="relative p-1 sm:p-1.5 rounded-[16px] sm:rounded-[18px] bg-black/[0.04] dark:bg-white/[0.06] border border-black/[0.06] dark:border-white/10 shadow-[inset_0_1px_3px_rgba(0,0,0,0.06)] grid grid-cols-4 gap-1 select-none"
+      className="relative p-1 sm:p-1.5 rounded-[16px] sm:rounded-[18px] bg-black/[0.04] dark:bg-[#161618] border border-black/[0.06] dark:border-white/10 shadow-[inset_0_1px_3px_rgba(0,0,0,0.06)] dark:shadow-[inset_0_1px_2px_rgba(0,0,0,0.55)] grid grid-cols-4 gap-1 select-none"
     >
       <div
         ref={themePillRef}
         data-layout-id="theme-active-pill"
         aria-hidden="true"
-        className="absolute inset-y-1 sm:inset-y-1.5 left-0 rounded-xl pointer-events-none z-0 bg-white dark:bg-[#2c2c2e] shadow-fm-xs dark:shadow-fm-sm border border-black/[0.06] dark:border-white/10 origin-center opacity-0 transition-opacity duration-150"
+        className="absolute inset-y-1 sm:inset-y-1.5 left-0 rounded-xl pointer-events-none z-0 bg-white dark:bg-[#48484c] shadow-fm-xs dark:shadow-[0_2px_6px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.18)] border border-black/[0.06] dark:border-white/[0.22] origin-center opacity-0 transition-opacity duration-150"
       />
 
       <button

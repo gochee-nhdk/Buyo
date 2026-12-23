@@ -380,13 +380,13 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
                 ref={duplicateTrackRef}
                 role="tablist"
                 aria-label="Xử lý khi phát hiện bản ghi trùng lặp"
-                className="relative p-1 rounded-[12px] bg-black/[0.05] dark:bg-white/[0.08] border border-black/[0.05] dark:border-white/[0.08] grid grid-cols-3 gap-1 select-none"
+                className="relative p-1 rounded-[12px] bg-black/[0.05] dark:bg-[#161618] border border-black/[0.05] dark:border-white/[0.1] dark:shadow-[inset_0_1px_2px_rgba(0,0,0,0.55)] grid grid-cols-3 gap-1 select-none"
               >
                 <div
                   ref={duplicatePillRef}
                   data-layout-id="excel-duplicate-strategy-pill"
                   aria-hidden="true"
-                  className="absolute inset-y-1 left-0 rounded-[9px] pointer-events-none z-0 bg-white dark:bg-[#3a3a3c] shadow-[0_1px_4px_rgba(0,0,0,0.12),0_0.5px_1px_rgba(0,0,0,0.06)] dark:shadow-[0_2px_6px_rgba(0,0,0,0.4),inset_0_0.5px_0_rgba(255,255,255,0.14)] border border-black/[0.04] dark:border-white/[0.08] origin-center transform-gpu opacity-0 transition-opacity duration-150"
+                  className="absolute inset-y-1 left-0 rounded-[9px] pointer-events-none z-0 bg-white dark:bg-[#48484c] shadow-[0_1px_4px_rgba(0,0,0,0.12),0_0.5px_1px_rgba(0,0,0,0.06)] dark:shadow-[0_2px_6px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.18)] border border-black/[0.04] dark:border-white/[0.22] origin-center transform-gpu opacity-0 transition-opacity duration-150"
                 />
                 {(
                   [
