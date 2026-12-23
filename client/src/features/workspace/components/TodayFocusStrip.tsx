@@ -1,4 +1,4 @@
-import React, { useMemo, useState, useCallback } from 'react';
+import React, { useMemo, useState, useCallback, useEffect, useRef } from 'react';
 import {
   SFChecklist,
   SFBell,
@@ -9,12 +9,17 @@ import {
   SFArrowRight,
 } from 'sf-symbols-lib';
 import { useNoteStore } from '@/stores/note-store';
+import { useUiStore } from '@/stores/ui-store';
 import { noteService } from '@/services/noteService';
+import { playPopSound } from '@/components/notes/quick-note/noteHelpers';
 import toast from 'react-hot-toast';
 
 const COLLAPSE_STORAGE_KEY = 'fm_today_strip_collapsed';
 const PENDING_TODO_LINE_REGEX = /^(?:[-*•]\s*)?\[\s*\][ \t]*(.+)$/;
+const EMPTY_CHECKBOX_LINE_REGEX = /^(?:[-*•]\s*)?\[\s*\][ \t]*$/;
 const COMPLETED_TODO_LINE_REGEX = /^(?:[-*•]\s*)?\[x\]/i;
+
+type CompletingPhase = 'checking' | 'exiting';
 
 export interface PendingTodoItem {
   noteId: string;
@@ -23,6 +28,7 @@ export interface PendingTodoItem {
 }
 
 interface TaskReminderLike {
+  id?: string;
   lineIndex?: number;
   taskText?: string;
   reminderAt?: string;
@@ -41,6 +47,58 @@ export function getNormalizedChecklistLines(note: Pick<ChecklistLikeNote, 'check
       ? note.checklistContent
       : (note.content || '').replace(/<[^>]+>/g, '\n');
   return rawSource.split(/\r?\n/);
+}
+
+/**
+ * Pure helper that prepends a new pending checklist item safely without leaking HTML
+ * fallback tags and keeps existing taskReminders line indices synchronized.
+ */
+export function prependChecklistTodoToNote<TReminder extends TaskReminderLike = TaskReminderLike>(
+  note: ChecklistLikeNote<TReminder>,
+  rawText: string
+): { checklistContent: string; taskReminders?: TReminder[] } | null {
+  const text = rawText.trim();
+  if (!text) return null;
+
+  const existingLines = getNormalizedChecklistLines(note);
+  const hasRealContent = existingLines.some((line) => {
+    const trimmed = line.trim();
+    return trimmed.length > 0 && !EMPTY_CHECKBOX_LINE_REGEX.test(trimmed);
+  });
+
+  if (!hasRealContent) {
+    return {
+      checklistContent: `- [ ] ${text}`,
+      ...(Array.isArray(note.taskReminders) ? { taskReminders: note.taskReminders } : {}),
+    };
+  }
+
+  const shiftedReminders = Array.isArray(note.taskReminders)
+    ? note.taskReminders.map((tr) => {
+        if (typeof tr.lineIndex === 'number') {
+          const nextLineIndex = tr.lineIndex + 1;
+          const nextId = tr.id === `task-${tr.lineIndex}` ? `task-${nextLineIndex}` : tr.id;
+          return {
+            ...tr,
+            ...(nextId !== undefined ? { id: nextId } : {}),
+            lineIndex: nextLineIndex,
+          };
+        }
+        const idMatch = typeof tr.id === 'string' ? tr.id.match(/^task-(\d+)$/) : null;
+        if (idMatch) {
+          return {
+            ...tr,
+            id: `task-${Number(idMatch[1]) + 1}`,
+          };
+        }
+        return tr;
+      })
+    : note.taskReminders;
+
+  return {
+    checklistContent: [`- [ ] ${text}`, ...existingLines].join('\n'),
+    ...(shiftedReminders !== undefined ? { taskReminders: shiftedReminders } : {}),
+  };
 }
 
 /**
@@ -82,7 +140,9 @@ export function completeChecklistTodoInNote<TReminder extends TaskReminderLike =
 
   const updatedReminders = Array.isArray(note.taskReminders)
     ? note.taskReminders.map((tr) =>
-        tr.lineIndex === targetIdx || (tr.taskText && tr.taskText.trim() === normalizedTarget)
+        tr.lineIndex === targetIdx ||
+        tr.id === `task-${targetIdx}` ||
+        (tr.taskText && tr.taskText.trim() === normalizedTarget)
           ? { ...tr, reminderCompleted: true }
           : tr
       )
@@ -94,15 +154,24 @@ export function completeChecklistTodoInNote<TReminder extends TaskReminderLike =
   };
 }
 
+function getTodoItemKey(item: PendingTodoItem): string {
+  return `${item.noteId}::${item.lineIndex}::${item.text}`;
+}
+
 export const TodayFocusStrip: React.FC = React.memo(
   () => {
     const notes = useNoteStore((state) => state.notes);
+    const activeChecklistId = useNoteStore((state) => state.activeChecklistId);
     const openNote = useNoteStore((state) => state.openNote);
-    const toggleNote = useNoteStore((state) => state.toggleNote);
+    const selectNote = useNoteStore((state) => state.selectNote);
     const loadNotes = useNoteStore((state) => state.loadNotes);
     const updateNote = useNoteStore((state) => state.updateNote);
+    const lowPowerMode = useUiStore((state) => state.lowPowerMode);
 
     const [quickTaskText, setQuickTaskText] = useState('');
+    const [completingPhases, setCompletingPhases] = useState<Record<string, CompletingPhase>>({});
+    const timersRef = useRef<Map<string, number[]>>(new Map());
+
     const [collapsed, setCollapsed] = useState<boolean>(() => {
       try {
         return localStorage.getItem(COLLAPSE_STORAGE_KEY) === 'true';
@@ -110,6 +179,14 @@ export const TodayFocusStrip: React.FC = React.memo(
         return false;
       }
     });
+
+    useEffect(() => {
+      const timers = timersRef.current;
+      return () => {
+        timers.forEach((ids) => ids.forEach((id) => window.clearTimeout(id)));
+        timers.clear();
+      };
+    }, []);
 
     const handleToggleCollapse = useCallback(() => {
       setCollapsed((prev) => {
@@ -135,7 +212,15 @@ export const TodayFocusStrip: React.FC = React.memo(
       endOfToday.setHours(23, 59, 59, 999);
       const endOfTodayMs = endOfToday.getTime();
 
-      for (const note of notes) {
+      // Prioritize activeChecklistId first so TodayFocusStrip mirrors the user's active To-do list
+      const orderedNotes = activeChecklistId
+        ? [
+            ...notes.filter((n) => n.id === activeChecklistId),
+            ...notes.filter((n) => n.id !== activeChecklistId),
+          ]
+        : notes;
+
+      for (const note of orderedNotes) {
         if (note.noteType === 'checklist') {
           if (!firstTodoNoteId) firstTodoNoteId = note.id;
           const lines = getNormalizedChecklistLines(note);
@@ -180,7 +265,7 @@ export const TodayFocusStrip: React.FC = React.memo(
         firstReminderNoteId,
         topPending,
       };
-    }, [notes]);
+    }, [notes, activeChecklistId]);
 
     const handleQuickAddTodo = useCallback(
       async (e: React.FormEvent) => {
@@ -189,13 +274,21 @@ export const TodayFocusStrip: React.FC = React.memo(
         if (!text) return;
 
         try {
-          const checklistNote = notes.find((n) => n.noteType === 'checklist');
+          const latestState = useNoteStore.getState();
+          const checklistNote =
+            (latestState.activeChecklistId
+              ? latestState.notes.find(
+                  (n) => n.id === latestState.activeChecklistId && n.noteType === 'checklist'
+                )
+              : undefined) || latestState.notes.find((n) => n.noteType === 'checklist');
+
           if (checklistNote) {
-            const existing = (checklistNote.checklistContent || checklistNote.content || '').trim();
-            const nextChecklist = existing ? `- [ ] ${text}\n${existing}` : `- [ ] ${text}`;
-            await updateNote(checklistNote.id, { checklistContent: nextChecklist });
+            const nextUpdate = prependChecklistTodoToNote(checklistNote, text);
+            if (nextUpdate) {
+              await updateNote(checklistNote.id, nextUpdate);
+            }
           } else {
-            await noteService.saveNote({
+            const saved = await noteService.saveNote({
               title: 'Việc hôm nay',
               content: '<p><br></p>',
               checklistContent: `- [ ] ${text}`,
@@ -205,63 +298,115 @@ export const TodayFocusStrip: React.FC = React.memo(
               images: [],
             });
             await loadNotes();
+            selectNote(saved.id);
           }
+
+          try {
+            playPopSound();
+          } catch {
+            // Ignore audio playback errors
+          }
+
           setQuickTaskText('');
-          if (collapsed) setCollapsed(false);
+          if (collapsed) {
+            setCollapsed(false);
+            try {
+              localStorage.setItem(COLLAPSE_STORAGE_KEY, 'false');
+            } catch {
+              // Ignore storage errors
+            }
+          }
         } catch {
           toast.error('Không thể thêm việc lúc này.');
         }
       },
-      [quickTaskText, notes, updateNote, loadNotes, collapsed]
+      [quickTaskText, updateNote, loadNotes, selectNote, collapsed]
     );
 
-    const [completingKeys, setCompletingKeys] = useState<Record<string, boolean>>({});
+    const clearCompletingKey = useCallback((key: string) => {
+      const existingTimers = timersRef.current.get(key);
+      if (existingTimers) {
+        existingTimers.forEach((id) => window.clearTimeout(id));
+        timersRef.current.delete(key);
+      }
+      setCompletingPhases((prev) => {
+        if (!prev[key]) return prev;
+        const copy = { ...prev };
+        delete copy[key];
+        return copy;
+      });
+    }, []);
 
-    const handleCompleteInlineTodo = useCallback(
-      async (item: PendingTodoItem) => {
-        const key = `${item.noteId}-${item.lineIndex}`;
-        if (completingKeys[key]) return;
-        const target = notes.find((n) => n.id === item.noteId);
-        if (!target) return;
-
-        const nextUpdate = completeChecklistTodoInNote(target, item);
-        if (!nextUpdate) {
-          toast.error('Không tìm thấy dòng công việc để cập nhật.');
-          return;
-        }
-
-        setCompletingKeys((prev) => ({ ...prev, [key]: true }));
+    const commitTodoCompletion = useCallback(
+      async (item: PendingTodoItem, key: string) => {
         try {
-          await updateNote(target.id, nextUpdate);
+          // Always read latest store snapshot so rapid multi-ticks never overwrite each other
+          const latestTarget = useNoteStore.getState().notes.find((n) => n.id === item.noteId);
+          if (!latestTarget) return;
+
+          const nextUpdate = completeChecklistTodoInNote(latestTarget, item);
+          if (!nextUpdate) return;
+
+          await updateNote(latestTarget.id, nextUpdate);
         } catch {
           toast.error('Không thể đánh dấu hoàn thành lúc này.');
         } finally {
-          setCompletingKeys((prev) => {
-            if (!prev[key]) return prev;
-            const copy = { ...prev };
-            delete copy[key];
-            return copy;
-          });
+          clearCompletingKey(key);
         }
       },
-      [completingKeys, notes, updateNote]
+      [updateNote, clearCompletingKey]
+    );
+
+    const handleCompleteInlineTodo = useCallback(
+      (item: PendingTodoItem) => {
+        const key = getTodoItemKey(item);
+        if (completingPhases[key]) return;
+
+        try {
+          playPopSound();
+        } catch {
+          // Ignore audio playback errors
+        }
+
+        if (lowPowerMode) {
+          setCompletingPhases((prev) => ({ ...prev, [key]: 'checking' }));
+          void commitTodoCompletion(item, key);
+          return;
+        }
+
+        setCompletingPhases((prev) => ({ ...prev, [key]: 'checking' }));
+
+        const exitTimer = window.setTimeout(() => {
+          setCompletingPhases((prev) => (prev[key] ? { ...prev, [key]: 'exiting' } : prev));
+        }, 190);
+
+        const commitTimer = window.setTimeout(() => {
+          void commitTodoCompletion(item, key);
+        }, 360);
+
+        timersRef.current.set(key, [exitTimer, commitTimer]);
+      },
+      [completingPhases, lowPowerMode, commitTodoCompletion]
     );
 
     const handleOpenTodos = useCallback(() => {
-      if (summary.firstTodoNoteId) {
-        openNote(summary.firstTodoNoteId);
-      } else {
-        toggleNote();
-      }
-    }, [summary.firstTodoNoteId, openNote, toggleNote]);
+      openNote(summary.firstTodoNoteId ?? undefined, 'checklist');
+    }, [summary.firstTodoNoteId, openNote]);
 
     const handleOpenReminders = useCallback(() => {
       if (summary.firstReminderNoteId) {
         openNote(summary.firstReminderNoteId);
       } else {
-        toggleNote();
+        openNote(undefined, 'checklist');
       }
-    }, [summary.firstReminderNoteId, openNote, toggleNote]);
+    }, [summary.firstReminderNoteId, openNote]);
+
+    const activeCompletingCount = useMemo(
+      () => summary.topPending.filter((item) => Boolean(completingPhases[getTodoItemKey(item)])).length,
+      [summary.topPending, completingPhases]
+    );
+    const displayedPendingTasks = Math.max(0, summary.pendingTasks - activeCompletingCount);
+    const remainingHiddenCount = Math.max(0, summary.pendingTasks - summary.topPending.length);
 
     const todayLabel = useMemo(() => {
       return new Date().toLocaleDateString('vi-VN', {
@@ -297,7 +442,7 @@ export const TodayFocusStrip: React.FC = React.memo(
               title="Mở danh sách To-do trong Ghi chú nhanh"
             >
               <SFChecklist size={11.5} />
-              <span className="tabular-nums font-semibold">{summary.pendingTasks}</span>
+              <span className="tabular-nums font-semibold">{displayedPendingTasks}</span>
               <span>việc</span>
             </button>
 
@@ -367,27 +512,60 @@ export const TodayFocusStrip: React.FC = React.memo(
           >
             <div className="overflow-hidden">
               <div className="pt-2.5 border-t border-black/[0.05] dark:border-white/[0.07] flex items-center gap-2 flex-wrap">
-                {summary.topPending.map((task) => (
-                  <button
-                    key={`${task.noteId}-${task.lineIndex}`}
-                    type="button"
-                    onClick={() => handleCompleteInlineTodo(task)}
-                    className="group/task inline-flex items-center gap-2 h-8 max-w-full pl-2 pr-3.5 rounded-full text-[12.5px] font-medium leading-none bg-black/[0.045] dark:bg-white/[0.08] hover:bg-emerald-500/12 dark:hover:bg-emerald-500/18 text-[#1d1d1f] dark:text-[#f5f5f7] active:scale-95 transition-[transform,background-color,color] duration-150 ease-spring cursor-pointer touch-manipulation"
-                    title="Bấm để đánh dấu hoàn thành ngay"
-                  >
-                    <span className="w-[18px] h-[18px] rounded-full border-[1.5px] border-black/22 dark:border-white/28 group-hover/task:border-emerald-500 group-hover/task:bg-emerald-500 text-transparent group-hover/task:text-white flex items-center justify-center transition-colors duration-150 shrink-0">
-                      <SFCheckmark size={10} />
-                    </span>
-                    <span className="truncate max-w-[220px] sm:max-w-[260px]">{task.text}</span>
-                  </button>
-                ))}
-                {summary.pendingTasks > summary.topPending.length && (
+                {summary.topPending.map((task) => {
+                  const key = getTodoItemKey(task);
+                  const phase = completingPhases[key];
+                  const isCompleting = Boolean(phase);
+                  const isExiting = phase === 'exiting';
+
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      disabled={isCompleting}
+                      aria-busy={isCompleting}
+                      onClick={() => handleCompleteInlineTodo(task)}
+                      className={`group/task inline-flex items-center gap-2 h-8 max-w-full pl-2 pr-3.5 rounded-full text-[12.5px] font-medium leading-none transition-[transform,background-color,color,opacity] duration-180 ease-spring touch-manipulation ${
+                        isCompleting
+                          ? 'bg-emerald-500/14 dark:bg-emerald-500/22 text-emerald-700 dark:text-emerald-300 cursor-default'
+                          : 'bg-black/[0.045] dark:bg-white/[0.08] hover:bg-emerald-500/12 dark:hover:bg-emerald-500/18 text-[#1d1d1f] dark:text-[#f5f5f7] active:scale-95 cursor-pointer'
+                      } ${isExiting ? 'todo-pill-complete-exit pointer-events-none' : ''}`}
+                      title="Bấm để đánh dấu hoàn thành ngay"
+                    >
+                      <span className="relative w-[18px] h-[18px] flex items-center justify-center shrink-0">
+                        {isCompleting && (
+                          <span
+                            aria-hidden="true"
+                            className="todo-check-ring absolute inset-0 rounded-full border-2 border-emerald-500/80 pointer-events-none"
+                          />
+                        )}
+                        <span
+                          className={`w-[18px] h-[18px] rounded-full border-[1.5px] flex items-center justify-center transition-colors duration-150 ${
+                            isCompleting
+                              ? 'border-emerald-500 bg-emerald-500 text-white todo-check-pop'
+                              : 'border-black/22 dark:border-white/28 group-hover/task:border-emerald-500 group-hover/task:bg-emerald-500 text-transparent group-hover/task:text-white'
+                          }`}
+                        >
+                          <SFCheckmark size={10} />
+                        </span>
+                      </span>
+                      <span
+                        className={`truncate max-w-[220px] sm:max-w-[260px] transition-opacity duration-150 ${
+                          isCompleting ? 'line-through opacity-75' : ''
+                        }`}
+                      >
+                        {task.text}
+                      </span>
+                    </button>
+                  );
+                })}
+                {remainingHiddenCount > 0 && (
                   <button
                     type="button"
                     onClick={handleOpenTodos}
                     className="inline-flex items-center gap-1 h-8 px-3 rounded-full text-[12px] font-semibold leading-none text-[#0066cc] dark:text-[#2997ff] bg-[#0071e3]/10 dark:bg-[#2997ff]/14 hover:bg-[#0071e3]/16 dark:hover:bg-[#2997ff]/22 active:scale-95 transition-[transform,background-color] duration-150 ease-spring cursor-pointer"
                   >
-                    <span>+{summary.pendingTasks - summary.topPending.length} việc khác</span>
+                    <span>+{remainingHiddenCount} việc khác</span>
                     <SFArrowRight size={10.5} />
                   </button>
                 )}

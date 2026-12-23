@@ -2,6 +2,7 @@ import assert from 'node:assert';
 import {
   completeChecklistTodoInNote,
   getNormalizedChecklistLines,
+  prependChecklistTodoToNote,
 } from './TodayFocusStrip';
 
 // 1. Standard pending checklistContent line -> [x]
@@ -57,4 +58,56 @@ import {
   assert.strictEqual(update?.taskReminders?.[0].reminderCompleted, true);
 }
 
-console.log('✓ TodayFocusStrip completeChecklistTodoInNote tests passed!');
+// 4. Prepend todo to fresh checklist note without leaking <p><br></p> HTML or empty placeholder line
+{
+  const emptyChecklistNote = {
+    checklistContent: '',
+    content: '<p><br></p>',
+    taskReminders: [],
+  };
+  const added = prependChecklistTodoToNote(emptyChecklistNote, '  Gọi NCC xác nhận đơn  ');
+  assert.deepStrictEqual(added, {
+    checklistContent: '- [ ] Gọi NCC xác nhận đơn',
+    taskReminders: [],
+  });
+
+  const placeholderNote = {
+    checklistContent: '- [ ] ',
+    content: '<p><br></p>',
+  };
+  const addedPlaceholder = prependChecklistTodoToNote(placeholderNote, 'Kiểm tra tồn kho');
+  assert.deepStrictEqual(addedPlaceholder, {
+    checklistContent: '- [ ] Kiểm tra tồn kho',
+  });
+}
+
+// 5. Prepend todo shifts existing taskReminders lineIndex & task-<idx> IDs cleanly
+{
+  const note = {
+    checklistContent: '- [ ] Việc cũ 1\n- [ ] Việc cũ 2',
+    content: '<p><br></p>',
+    taskReminders: [
+      { id: 'task-0', lineIndex: 0, taskText: 'Việc cũ 1', reminderAt: '2026-12-23T09:00:00Z', reminderCompleted: false },
+      { id: 'custom-rem-2', lineIndex: 1, taskText: 'Việc cũ 2', reminderAt: '2026-12-23T11:00:00Z', reminderCompleted: false },
+    ],
+  };
+  const added = prependChecklistTodoToNote(note, 'Việc mới khẩn');
+  assert.strictEqual(
+    added?.checklistContent,
+    '- [ ] Việc mới khẩn\n- [ ] Việc cũ 1\n- [ ] Việc cũ 2'
+  );
+  assert.strictEqual(added?.taskReminders?.[0].lineIndex, 1);
+  assert.strictEqual(added?.taskReminders?.[0].id, 'task-1');
+  assert.strictEqual(added?.taskReminders?.[1].lineIndex, 2);
+  assert.strictEqual(added?.taskReminders?.[1].id, 'custom-rem-2');
+
+  // Completing a shifted item still marks its shifted reminder completed
+  const afterComplete = completeChecklistTodoInNote(
+    { ...note, ...added },
+    { lineIndex: 1, text: 'Việc cũ 1' }
+  );
+  assert.strictEqual(afterComplete?.taskReminders?.[0].reminderCompleted, true);
+  assert.strictEqual(afterComplete?.taskReminders?.[1].reminderCompleted, false);
+}
+
+console.log('✓ TodayFocusStrip checklist sync & completion tests passed!');

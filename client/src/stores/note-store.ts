@@ -10,13 +10,15 @@ interface NoteStoreState {
   activeNoteId: string | null;
   activeTextNoteId: string | null;
   activeChecklistId: string | null;
+  requestedMode: 'text' | 'checklist' | null;
   notes: QuickNoteItem[];
   loading: boolean;
   searchQuery: string;
 
   // Actions
   loadNotes: () => Promise<void>;
-  openNote: (id?: string) => void;
+  openNote: (id?: string, mode?: 'text' | 'checklist') => void;
+  clearRequestedMode: () => void;
   closeNote: () => void;
   toggleNote: () => void;
   togglePinned: () => void;
@@ -44,6 +46,7 @@ export const useNoteStore = create<NoteStoreState>((set, get) => ({
   activeNoteId: null,
   activeTextNoteId: null,
   activeChecklistId: null,
+  requestedMode: null,
   notes: [],
   loading: false,
   searchQuery: '',
@@ -216,17 +219,37 @@ export const useNoteStore = create<NoteStoreState>((set, get) => ({
     return loadNotesPromise;
   },
 
-  openNote: (id?: string) => {
+  openNote: (id?: string, mode?: 'text' | 'checklist') => {
     const { notes, activeTextNoteId, activeChecklistId, activeNoteId } = get();
     if (id) {
       const target = notes.find((n) => n.id === id);
-      const isChecklist = target?.noteType === 'checklist';
+      const isChecklist = mode ? mode === 'checklist' : target?.noteType === 'checklist';
       set({
         isOpen: true,
         activeNoteId: id,
         activeTextNoteId: isChecklist ? activeTextNoteId : id,
         activeChecklistId: isChecklist ? id : activeChecklistId,
+        requestedMode: isChecklist ? 'checklist' : 'text',
       });
+    } else if (mode === 'checklist') {
+      const checklistNotes = notes.filter((n) => n.noteType === 'checklist');
+      const validChecklistId =
+        activeChecklistId && checklistNotes.some((n) => n.id === activeChecklistId)
+          ? activeChecklistId
+          : checklistNotes[0]?.id || null;
+      if (validChecklistId) {
+        set({
+          isOpen: true,
+          activeChecklistId: validChecklistId,
+          activeNoteId: validChecklistId,
+          requestedMode: 'checklist',
+        });
+      } else {
+        void get().createNote('checklist').catch((err) => {
+          console.warn('Auto-create checklist failed:', err);
+        });
+        set({ isOpen: true, requestedMode: 'checklist' });
+      }
     } else if (notes.length > 0) {
       const textNotes = notes.filter((n) => n.noteType !== 'checklist');
       const checklistNotes = notes.filter((n) => n.noteType === 'checklist');
@@ -237,14 +260,19 @@ export const useNoteStore = create<NoteStoreState>((set, get) => ({
         activeTextNoteId: validTextId,
         activeChecklistId: validChecklistId,
         activeNoteId: activeNoteId || validTextId || validChecklistId,
+        ...(mode ? { requestedMode: mode } : {}),
       });
     } else {
       // If no notes exist, auto-create one
-      void get().createNote().catch((err) => {
+      void get().createNote('note').catch((err) => {
         console.warn('Auto-create note failed:', err);
       });
-      set({ isOpen: true });
+      set({ isOpen: true, ...(mode ? { requestedMode: mode } : {}) });
     }
+  },
+
+  clearRequestedMode: () => {
+    set({ requestedMode: null });
   },
 
   closeNote: () => {

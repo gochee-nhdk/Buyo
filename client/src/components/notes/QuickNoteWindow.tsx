@@ -248,6 +248,8 @@ export const QuickNoteWindow: React.FC = () => {
   const activeNoteId = useNoteStore((s) => s.activeNoteId);
   const activeTextNoteId = useNoteStore((s) => s.activeTextNoteId);
   const activeChecklistId = useNoteStore((s) => s.activeChecklistId);
+  const requestedMode = useNoteStore((s) => s.requestedMode);
+  const clearRequestedMode = useNoteStore((s) => s.clearRequestedMode);
   const notes = useNoteStore((s) => s.notes);
   const loadNotes = useNoteStore((s) => s.loadNotes);
   const closeNote = useNoteStore((s) => s.closeNote);
@@ -971,6 +973,14 @@ export const QuickNoteWindow: React.FC = () => {
       });
     }
   }, [notes, updateNote]);
+
+  // Sync editorMode & sidebar typeFilter whenever openNote(id, mode) opens QuickNoteWindow from outside (e.g. TodayFocusStrip or reminders)
+  useEffect(() => {
+    if (!isOpen || !requestedMode) return;
+    setEditorMode(requestedMode);
+    setTypeFilter(requestedMode === 'checklist' ? 'checklist' : 'note');
+    clearRequestedMode();
+  }, [isOpen, requestedMode, activeNoteId, clearRequestedMode]);
 
   const activeNote = useMemo(() => {
     if (editorMode === 'checklist') {
@@ -4052,14 +4062,27 @@ export const QuickNoteWindow: React.FC = () => {
     const match = targetLine.match(/^(?:-\s*)?\[([ xX])\][ \t]?(.*)$/);
     if (match && match[2].trim()) {
       const isCurrentlyChecked = match[1].toLowerCase() === 'x';
-      const newCheck = isCurrentlyChecked ? ' ' : 'x';
+      const nextChecked = !isCurrentlyChecked;
+      const newCheck = nextChecked ? 'x' : ' ';
+      const taskTrimmed = match[2].trim();
       lines[lineIndex] = `- [${newCheck}] ${match[2]}`;
       const newContent = lines.join('\n');
       setLocalChecklist(newContent);
       localChecklistRef.current = newContent;
       const targetNoteId = activeNote?.id || activeNoteIdRef.current;
       if (targetNoteId) {
-        void updateNote(targetNoteId, { checklistContent: newContent } as any);
+        const existingReminders = activeNote?.taskReminders;
+        const syncedReminders = Array.isArray(existingReminders)
+          ? existingReminders.map((tr) =>
+              tr.id === `task-${lineIndex}` || tr.taskText.trim() === taskTrimmed
+                ? { ...tr, reminderCompleted: nextChecked }
+                : tr
+            )
+          : existingReminders;
+        void updateNote(targetNoteId, {
+          checklistContent: newContent,
+          ...(syncedReminders !== undefined ? { taskReminders: syncedReminders } : {}),
+        } as any);
       }
     }
   };
