@@ -1,7 +1,16 @@
-import { STORES, idbGetAll, idbGetById, idbPut, idbDelete, getActiveDbName } from './storage/indexedDb';
+import {
+  STORES,
+  idbGetAll,
+  idbGetById,
+  idbPut,
+  idbDelete,
+  getActiveDbName,
+  notifyCrossTabStorageChange,
+} from './storage/indexedDb';
 import { QuickNoteItem, QuickNoteColor } from '@/types/workspace';
 import { autoBackupManager } from './autoBackupManager';
-import { sanitizeNoteHTML } from './backupService';
+import { sanitizeNoteHTML } from '@/lib/sanitizeHtml';
+import { sanitizeChecklistContent } from '@/lib/htmlText';
 import { attachmentService } from './attachmentService';
 import {
   sealSecret,
@@ -400,7 +409,11 @@ export const noteService = {
 
     const cached = getLocalStorageNotes();
     const existingFromCache = cached.find((n) => n.id === id);
-    const existing = isNew ? null : ((await this.getNoteById(id)) || existingFromCache);
+    // Read raw record from IDB first so sealed password ciphertext is NEVER lost on transient unseal failure (DATA-02)
+    const rawIdbExisting = isNew ? null : await idbGetById<QuickNoteItem>(STORES.NOTES, id).catch(() => null);
+    const existing = rawIdbExisting
+      ? await unsealNotePassword(rawIdbExisting)
+      : (isNew ? null : existingFromCache || null);
 
     // Preserve existing content on partial updates (when data.content is undefined),
     // while allowing explicit empty clears ('' or '<p><br></p>') to save cleanly.
@@ -415,9 +428,7 @@ export const noteService = {
       contentToSave = '<p><br></p>';
       // Lọc sạch mọi dòng văn bản không phải checkbox trong checklistContent của to-do
       if (rawChecklist && rawChecklist.trim()) {
-        const lines = rawChecklist.replace(/<[^>]+>/g, '\n').replace(/&nbsp;/g, ' ').split('\n').map((l: string) => l.trim()).filter(Boolean);
-        const validTodo = lines.filter((l: string) => /^(?:-\s*)?\[([ xX])\]/.test(l));
-        rawChecklist = validTodo.length > 0 ? validTodo.join('\n') : '- [ ] ';
+        rawChecklist = sanitizeChecklistContent(rawChecklist);
       }
     } else {
       rawChecklist = '';
@@ -429,9 +440,13 @@ export const noteService = {
     const sanitizedContent = sanitizeNoteHTML(contentToSave);
 
     const prevAttachmentIds = existing ? extractAttachmentIdsFromNote(existing) : [];
-    const plainPassword =
-      data.password !== undefined ? data.password : (existing?.password ?? '');
-    const sealedPassword = plainPassword ? await sealSecret(plainPassword) : '';
+    const passwordProvided = data.password !== undefined;
+    const plainPassword = passwordProvided
+      ? (data.password ?? '')
+      : (existing?.password ?? '');
+    const sealedPassword = passwordProvided
+      ? (data.password ? await sealSecret(data.password) : '')
+      : (rawIdbExisting?.password ?? (plainPassword ? await sealSecret(plainPassword) : ''));
 
     const noteToSave: QuickNoteItem = {
       id,
@@ -483,8 +498,9 @@ export const noteService = {
       saveLocalStorageNotes(updatedCache);
     });
 
-    // 4. Schedule background auto-snapshot
+    // 4. Schedule background auto-snapshot and notify sibling tabs
     autoBackupManager.scheduleSync();
+    notifyCrossTabStorageChange(['notes']);
 
     return { ...noteToSave, password: plainPassword };
     });
@@ -518,6 +534,7 @@ export const noteService = {
       }
 
       autoBackupManager.scheduleSync();
+      notifyCrossTabStorageChange(['notes']);
       return true;
     });
   },

@@ -10,6 +10,7 @@ import {
 import { CloseButton } from '@/components/ui/close-button';
 import { useAnchoredPopover } from '@/hooks/useAnchoredPopover';
 import { useAnimatedPresence } from '@/hooks/useAnimatedPresence';
+import { useDialogA11y } from '@/hooks/useDialogA11y';
 import { zIndexTokens } from '@/lib/designTokens';
 import { motionTokens, useAppleTabSpring } from '@/lib/motion';
 import { cn } from '@/lib/utils';
@@ -169,7 +170,7 @@ const PopoverSortSegmented: React.FC<PopoverSortSegmentedProps> = ({
       <div
         ref={pillRef}
         aria-hidden="true"
-        className="absolute inset-y-1 left-0 rounded-pill pointer-events-none z-0 liquid-lens-pill-active origin-center transform-gpu opacity-0 transition-opacity duration-micro ease-spring before:content-[''] before:absolute before:inset-x-2.5 before:top-0 before:h-px before:bg-gradient-to-r before:from-transparent before:via-white/85 before:to-transparent before:opacity-80 dark:before:via-white/35"
+        className="absolute inset-y-1 left-0 rounded-pill pointer-events-none z-0 liquid-lens-pill-active origin-center transform-gpu opacity-0 transition-opacity duration-micro ease-spring"
       />
       {(
         [
@@ -258,6 +259,7 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
   const [monthSlideDir, setMonthSlideDir] = useState<'next' | 'prev' | null>(null);
 
   useEffect(() => {
+    let rafId: number | null = null;
     if (openPopover) {
       setRenderedKey(openPopover);
       if (openPopover === 'deliveryDate') {
@@ -271,14 +273,31 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
         }
       }
       if (openPopover === 'vendor') {
-        requestAnimationFrame(() => {
+        rafId = requestAnimationFrame(() => {
           vendorSearchInputRef.current?.focus({ preventScroll: true });
         });
       }
     }
+    return () => {
+      if (rafId !== null) {
+        cancelAnimationFrame(rafId);
+      }
+    };
   }, [openPopover, datePreset, dateFrom, dateTo, todayISO]);
 
   const activeKey = openPopover ?? renderedKey;
+
+  useDialogA11y({
+    active: Boolean(shouldRender && activeKey),
+    isExiting,
+    containerRef: popoverRef,
+    onEscape: onClose,
+    closeOnEsc: true,
+    lockScroll: false,
+    trapFocus: false,
+    initialFocus: false,
+    restoreFocus: false,
+  });
   const popoverWidth = activeKey === 'deliveryDate' ? 296 : activeKey === 'vendor' ? 292 : 264;
   const preferredHeight =
     activeKey === 'deliveryDate'
@@ -453,7 +472,7 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
         transformOrigin: `${coords.originX} ${coords.originY}`,
       }}
       className={cn(
-        'overflow-y-auto scrollbar-thin rounded-[18px] bg-white dark:bg-[#1c1c1e] border border-black/[0.09] dark:border-white/[0.14] shadow-[0_20px_52px_rgba(0,0,0,0.16),0_2px_8px_rgba(0,0,0,0.06)] dark:shadow-[0_20px_52px_rgba(0,0,0,0.62)] p-2.5 select-none',
+        'overflow-y-auto scrollbar-thin rounded-[18px] bg-white dark:bg-[#1c1c1e] border border-black/[0.09] dark:border-white/[0.14] shadow-fm-popover dark:shadow-fm-popover-dark p-2.5 select-none',
         isExiting ? 'apple-popover-exit pointer-events-none' : 'apple-popover-enter pointer-events-auto'
       )}
     >
@@ -531,7 +550,7 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
               value={vendorSearch}
               onChange={(e) => setVendorSearch(e.target.value)}
               placeholder="Tìm nhanh NCC (không cần dấu)..."
-              className="glass-input w-full rounded-full pl-8 pr-8 py-1.5 text-[12.5px] placeholder:text-[#86868b]"
+              className="glass-input w-full rounded-full pl-8 pr-8 py-1.5 text-[16px] sm:text-[12.5px] placeholder:text-[#6e6e73] dark:placeholder:text-[#98989f]"
             />
             {vendorSearch && (
               <CloseButton
@@ -583,7 +602,7 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
 
       {activeKey === 'deliveryDate' && (
         showCustomCalendar ? (
-          <div className="space-y-2 animate-fade-in-up">
+          <div className="space-y-2 page-glide-enter">
             {/* Compact Drill-In Back Bar + 1-Click Presets */}
             <div className="flex items-center justify-between gap-1.5">
               <button
@@ -670,7 +689,7 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
                   type="button"
                   onClick={goPrevMonth}
                   aria-label="Tháng trước"
-                  className="w-6.5 h-6.5 rounded-full flex items-center justify-center bg-[#f5f5f7] dark:bg-[#2c2c2e] text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.08] dark:hover:bg-white/[0.14] transition-[background-color,transform] duration-micro ease-spring active:scale-90 cursor-pointer"
+                  className="w-6.5 h-6.5 [@media(pointer:coarse)]:w-9 [@media(pointer:coarse)]:h-9 rounded-full flex items-center justify-center bg-[#f5f5f7] dark:bg-[#2c2c2e] text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.08] dark:hover:bg-white/[0.14] transition-[background-color,transform] duration-micro ease-spring active:scale-90 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa]"
                 >
                   <SFChevronLeft size={10} />
                 </button>
@@ -678,7 +697,7 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
                   type="button"
                   onClick={goNextMonth}
                   aria-label="Tháng sau"
-                  className="w-6.5 h-6.5 rounded-full flex items-center justify-center bg-[#f5f5f7] dark:bg-[#2c2c2e] text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.08] dark:hover:bg-white/[0.14] transition-[background-color,transform] duration-micro ease-spring active:scale-90 cursor-pointer"
+                  className="w-6.5 h-6.5 [@media(pointer:coarse)]:w-9 [@media(pointer:coarse)]:h-9 rounded-full flex items-center justify-center bg-[#f5f5f7] dark:bg-[#2c2c2e] text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.08] dark:hover:bg-white/[0.14] transition-[background-color,transform] duration-micro ease-spring active:scale-90 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa]"
                 >
                   <SFChevronRight size={10} />
                 </button>
@@ -825,7 +844,7 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
                       setDatePreset('all');
                       setPickingEnd('from');
                     }}
-                    className="px-2 py-1 rounded-full text-[11px] font-semibold text-[#ff3b30] dark:text-[#ff453a] hover:bg-rose-500/10 transition-colors duration-micro cursor-pointer"
+                    className="px-2 py-1 rounded-full text-[11px] font-semibold text-[#d70015] dark:text-[#ff6961] hover:bg-rose-500/10 transition-colors duration-micro cursor-pointer"
                   >
                     Xoá
                   </button>
@@ -979,7 +998,7 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
           <button
             type="button"
             onClick={handleResetCurrentColumn}
-            className="w-full py-1.5 rounded-[9px] text-[12px] font-semibold text-[#ff3b30] dark:text-[#ff453a] hover:bg-rose-500/10 transition-[background-color,transform] duration-micro ease-spring active:scale-[0.98] cursor-pointer"
+            className="w-full py-1.5 rounded-[9px] text-[12px] font-semibold text-[#d70015] dark:text-[#ff6961] hover:bg-rose-500/10 transition-[background-color,transform] duration-micro ease-spring active:scale-[0.98] cursor-pointer"
           >
             Đặt lại bộ lọc cột này
           </button>

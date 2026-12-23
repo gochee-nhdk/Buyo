@@ -1,4 +1,4 @@
-import React, { useMemo, useState, useCallback, useEffect, useRef } from 'react';
+import React, { useMemo, useState, useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import {
   SFChecklist,
   SFBell,
@@ -8,151 +8,32 @@ import {
   SFCheckmark,
   SFArrowRight,
 } from 'sf-symbols-lib';
+import { useShallow } from 'zustand/react/shallow';
 import { useNoteStore } from '@/stores/note-store';
 import { useUiStore } from '@/stores/ui-store';
 import { noteService } from '@/services/noteService';
-import { playPopSound } from '@/components/notes/quick-note/noteHelpers';
 import toast from 'react-hot-toast';
+import {
+  COMPLETED_TODO_LINE_REGEX,
+  PENDING_TODO_LINE_REGEX,
+  completeChecklistTodoInNote,
+  computeVisibleTodoCount,
+  getNormalizedChecklistLines,
+  prependChecklistTodoToNote,
+  type PendingTodoItem,
+} from './todayFocusHelpers';
+
+export {
+  completeChecklistTodoInNote,
+  getNormalizedChecklistLines,
+  prependChecklistTodoToNote,
+  type PendingTodoItem,
+};
 
 const COLLAPSE_STORAGE_KEY = 'fm_today_strip_collapsed';
-const PENDING_TODO_LINE_REGEX = /^(?:[-*•]\s*)?\[\s*\][ \t]*(.+)$/;
-const EMPTY_CHECKBOX_LINE_REGEX = /^(?:[-*•]\s*)?\[\s*\][ \t]*$/;
-const COMPLETED_TODO_LINE_REGEX = /^(?:[-*•]\s*)?\[x\]/i;
+const MAX_INLINE_TODO_CANDIDATES = 24;
 
 type CompletingPhase = 'checking' | 'exiting';
-
-export interface PendingTodoItem {
-  noteId: string;
-  lineIndex: number;
-  text: string;
-}
-
-interface TaskReminderLike {
-  id?: string;
-  lineIndex?: number;
-  taskText?: string;
-  reminderAt?: string;
-  reminderCompleted?: boolean;
-}
-
-interface ChecklistLikeNote<TReminder extends TaskReminderLike = TaskReminderLike> {
-  checklistContent?: string;
-  content?: string;
-  taskReminders?: TReminder[];
-}
-
-export function getNormalizedChecklistLines(note: Pick<ChecklistLikeNote, 'checklistContent' | 'content'>): string[] {
-  const rawSource =
-    note.checklistContent && note.checklistContent.trim().length > 0
-      ? note.checklistContent
-      : (note.content || '').replace(/<[^>]+>/g, '\n');
-  return rawSource.split(/\r?\n/);
-}
-
-/**
- * Pure helper that prepends a new pending checklist item safely without leaking HTML
- * fallback tags and keeps existing taskReminders line indices synchronized.
- */
-export function prependChecklistTodoToNote<TReminder extends TaskReminderLike = TaskReminderLike>(
-  note: ChecklistLikeNote<TReminder>,
-  rawText: string
-): { checklistContent: string; taskReminders?: TReminder[] } | null {
-  const text = rawText.trim();
-  if (!text) return null;
-
-  const existingLines = getNormalizedChecklistLines(note);
-  const hasRealContent = existingLines.some((line) => {
-    const trimmed = line.trim();
-    return trimmed.length > 0 && !EMPTY_CHECKBOX_LINE_REGEX.test(trimmed);
-  });
-
-  if (!hasRealContent) {
-    return {
-      checklistContent: `- [ ] ${text}`,
-      ...(Array.isArray(note.taskReminders) ? { taskReminders: note.taskReminders } : {}),
-    };
-  }
-
-  const shiftedReminders = Array.isArray(note.taskReminders)
-    ? note.taskReminders.map((tr) => {
-        if (typeof tr.lineIndex === 'number') {
-          const nextLineIndex = tr.lineIndex + 1;
-          const nextId = tr.id === `task-${tr.lineIndex}` ? `task-${nextLineIndex}` : tr.id;
-          return {
-            ...tr,
-            ...(nextId !== undefined ? { id: nextId } : {}),
-            lineIndex: nextLineIndex,
-          };
-        }
-        const idMatch = typeof tr.id === 'string' ? tr.id.match(/^task-(\d+)$/) : null;
-        if (idMatch) {
-          return {
-            ...tr,
-            id: `task-${Number(idMatch[1]) + 1}`,
-          };
-        }
-        return tr;
-      })
-    : note.taskReminders;
-
-  return {
-    checklistContent: [`- [ ] ${text}`, ...existingLines].join('\n'),
-    ...(shiftedReminders !== undefined ? { taskReminders: shiftedReminders } : {}),
-  };
-}
-
-/**
- * Pure helper that toggles a pending checklist item to completed `[x]` reliably,
- * handling HTML-fallback notes, CRLF line endings, shifted indices, and taskReminders sync.
- */
-export function completeChecklistTodoInNote<TReminder extends TaskReminderLike = TaskReminderLike>(
-  note: ChecklistLikeNote<TReminder>,
-  item: Pick<PendingTodoItem, 'lineIndex' | 'text'>
-): { checklistContent: string; taskReminders?: TReminder[] } | null {
-  const lines = getNormalizedChecklistLines(note);
-  const normalizedTarget = item.text.trim();
-
-  let targetIdx = -1;
-  const directLine = lines[item.lineIndex];
-  if (directLine !== undefined) {
-    const directMatch = directLine.trim().match(PENDING_TODO_LINE_REGEX);
-    if (directMatch && directMatch[1].trim() === normalizedTarget) {
-      targetIdx = item.lineIndex;
-    }
-  }
-
-  // Fallback: locate the first matching pending line by exact text if indices shifted
-  if (targetIdx === -1) {
-    targetIdx = lines.findIndex((line) => {
-      const m = line.trim().match(PENDING_TODO_LINE_REGEX);
-      return Boolean(m && m[1].trim() === normalizedTarget);
-    });
-  }
-
-  // Secondary fallback: if directLine is still any unchecked checkbox line, complete it
-  if (targetIdx === -1 && directLine !== undefined && PENDING_TODO_LINE_REGEX.test(directLine.trim())) {
-    targetIdx = item.lineIndex;
-  }
-
-  if (targetIdx === -1) return null;
-
-  lines[targetIdx] = lines[targetIdx].replace(/\[\s*\]/, '[x]');
-
-  const updatedReminders = Array.isArray(note.taskReminders)
-    ? note.taskReminders.map((tr) =>
-        tr.lineIndex === targetIdx ||
-        tr.id === `task-${targetIdx}` ||
-        (tr.taskText && tr.taskText.trim() === normalizedTarget)
-          ? { ...tr, reminderCompleted: true }
-          : tr
-      )
-    : note.taskReminders;
-
-  return {
-    checklistContent: lines.join('\n'),
-    ...(updatedReminders !== undefined ? { taskReminders: updatedReminders } : {}),
-  };
-}
 
 function getTodoItemKey(item: PendingTodoItem): string {
   return `${item.noteId}::${item.lineIndex}::${item.text}`;
@@ -160,7 +41,14 @@ function getTodoItemKey(item: PendingTodoItem): string {
 
 export const TodayFocusStrip: React.FC = React.memo(
   () => {
-    const notes = useNoteStore((state) => state.notes);
+    // Subscribe only to checklist notes & notes with active reminders (skips re-renders on text-note typing)
+    const notes = useNoteStore(
+      useShallow((state) =>
+        state.notes.filter(
+          (n) => n.noteType === 'checklist' || (Boolean(n.reminderAt) && !n.reminderCompleted)
+        )
+      )
+    );
     const activeChecklistId = useNoteStore((state) => state.activeChecklistId);
     const openNote = useNoteStore((state) => state.openNote);
     const selectNote = useNoteStore((state) => state.selectNote);
@@ -171,6 +59,9 @@ export const TodayFocusStrip: React.FC = React.memo(
     const [quickTaskText, setQuickTaskText] = useState('');
     const [completingPhases, setCompletingPhases] = useState<Record<string, CompletingPhase>>({});
     const timersRef = useRef<Map<string, number[]>>(new Map());
+    const todoListContainerRef = useRef<HTMLDivElement | null>(null);
+    const todoMeasureRef = useRef<HTMLDivElement | null>(null);
+    const [visibleTodoCount, setVisibleTodoCount] = useState<number>(MAX_INLINE_TODO_CANDIDATES);
 
     const [collapsed, setCollapsed] = useState<boolean>(() => {
       try {
@@ -206,7 +97,7 @@ export const TodayFocusStrip: React.FC = React.memo(
       let dueReminders = 0;
       let firstTodoNoteId: string | null = null;
       let firstReminderNoteId: string | null = null;
-      const topPending: PendingTodoItem[] = [];
+      const candidatePending: PendingTodoItem[] = [];
 
       const endOfToday = new Date();
       endOfToday.setHours(23, 59, 59, 999);
@@ -229,8 +120,8 @@ export const TodayFocusStrip: React.FC = React.memo(
             const pendingMatch = trimmed.match(PENDING_TODO_LINE_REGEX);
             if (pendingMatch) {
               pendingTasks += 1;
-              if (topPending.length < 3) {
-                topPending.push({
+              if (candidatePending.length < MAX_INLINE_TODO_CANDIDATES) {
+                candidatePending.push({
                   noteId: note.id,
                   lineIndex,
                   text: pendingMatch[1].trim(),
@@ -263,7 +154,7 @@ export const TodayFocusStrip: React.FC = React.memo(
         dueReminders,
         firstTodoNoteId,
         firstReminderNoteId,
-        topPending,
+        candidatePending,
       };
     }, [notes, activeChecklistId]);
 
@@ -299,12 +190,6 @@ export const TodayFocusStrip: React.FC = React.memo(
             });
             await loadNotes();
             selectNote(saved.id);
-          }
-
-          try {
-            playPopSound();
-          } catch {
-            // Ignore audio playback errors
           }
 
           setQuickTaskText('');
@@ -362,12 +247,6 @@ export const TodayFocusStrip: React.FC = React.memo(
         const key = getTodoItemKey(item);
         if (completingPhases[key]) return;
 
-        try {
-          playPopSound();
-        } catch {
-          // Ignore audio playback errors
-        }
-
         if (lowPowerMode) {
           setCompletingPhases((prev) => ({ ...prev, [key]: 'checking' }));
           void commitTodoCompletion(item, key);
@@ -401,12 +280,49 @@ export const TodayFocusStrip: React.FC = React.memo(
       }
     }, [summary.firstReminderNoteId, openNote]);
 
+    // Dynamically measure how many todo pills fit inside the real strip width (up to 2 neat rows)
+    const recomputeVisibleTodos = useCallback(() => {
+      const container = todoListContainerRef.current;
+      const measureEl = todoMeasureRef.current;
+      if (!container || !measureEl || summary.candidatePending.length === 0) return;
+
+      const containerWidth = container.clientWidth;
+      if (containerWidth <= 0) return;
+
+      const itemNodes = measureEl.querySelectorAll<HTMLElement>('[data-measure-todo]');
+      const itemWidths = Array.from(itemNodes, (el) => Math.ceil(el.getBoundingClientRect().width));
+      const overflowNode = measureEl.querySelector<HTMLElement>('[data-measure-overflow]');
+      const overflowPillWidth = overflowNode ? Math.ceil(overflowNode.getBoundingClientRect().width) : 124;
+
+      const nextCount = computeVisibleTodoCount(itemWidths, summary.pendingTasks, containerWidth, {
+        gap: 8,
+        overflowPillWidth,
+        maxRows: 2,
+      });
+      setVisibleTodoCount((prev) => (prev === nextCount ? prev : nextCount));
+    }, [summary.candidatePending, summary.pendingTasks]);
+
+    useLayoutEffect(() => {
+      if (collapsed || summary.candidatePending.length === 0) return;
+      recomputeVisibleTodos();
+      const container = todoListContainerRef.current;
+      if (!container || typeof ResizeObserver === 'undefined') return;
+      const observer = new ResizeObserver(() => recomputeVisibleTodos());
+      observer.observe(container);
+      return () => observer.disconnect();
+    }, [collapsed, summary.candidatePending, recomputeVisibleTodos]);
+
+    const visiblePending = useMemo(
+      () => summary.candidatePending.slice(0, visibleTodoCount),
+      [summary.candidatePending, visibleTodoCount]
+    );
+
     const activeCompletingCount = useMemo(
-      () => summary.topPending.filter((item) => Boolean(completingPhases[getTodoItemKey(item)])).length,
-      [summary.topPending, completingPhases]
+      () => visiblePending.filter((item) => Boolean(completingPhases[getTodoItemKey(item)])).length,
+      [visiblePending, completingPhases]
     );
     const displayedPendingTasks = Math.max(0, summary.pendingTasks - activeCompletingCount);
-    const remainingHiddenCount = Math.max(0, summary.pendingTasks - summary.topPending.length);
+    const remainingHiddenCount = Math.max(0, summary.pendingTasks - visiblePending.length);
 
     const todayLabel = useMemo(() => {
       return new Date().toLocaleDateString('vi-VN', {
@@ -485,7 +401,7 @@ export const TodayFocusStrip: React.FC = React.memo(
               </button>
             </form>
 
-            {summary.topPending.length > 0 && (
+            {summary.candidatePending.length > 0 && (
               <button
                 type="button"
                 onClick={handleToggleCollapse}
@@ -504,15 +420,42 @@ export const TodayFocusStrip: React.FC = React.memo(
         </div>
 
         {/* Smooth Expandable Live Pending Tasks (only rendered when tasks exist) */}
-        {summary.topPending.length > 0 && (
+        {summary.candidatePending.length > 0 && (
           <div
             className={`grid transition-[grid-template-rows,opacity,margin] duration-modal ease-spring ${
               collapsed ? 'grid-rows-[0fr] opacity-0 mt-0' : 'grid-rows-[1fr] opacity-100 mt-2.5'
             }`}
           >
-            <div className="overflow-hidden">
-              <div className="pt-2.5 border-t border-black/[0.05] dark:border-white/[0.07] flex items-center gap-2 flex-wrap">
-                {summary.topPending.map((task) => {
+            <div className="overflow-hidden relative">
+              {/* Hidden single-pass width probe so pills fill available width without wrapping flicker */}
+              <div
+                ref={todoMeasureRef}
+                aria-hidden="true"
+                className="pointer-events-none invisible absolute left-0 top-0 flex items-center gap-2 whitespace-nowrap"
+              >
+                {summary.candidatePending.map((task) => (
+                  <span
+                    key={`measure-${getTodoItemKey(task)}`}
+                    data-measure-todo="true"
+                    className="inline-flex items-center gap-2 h-8 max-w-full pl-2 pr-3.5 rounded-full text-[12.5px] font-medium leading-none"
+                  >
+                    <span className="w-[18px] h-[18px] shrink-0" />
+                    <span className="truncate max-w-[220px] sm:max-w-[260px]">{task.text}</span>
+                  </span>
+                ))}
+                <span
+                  data-measure-overflow="true"
+                  className="inline-flex items-center gap-1 h-8 px-3 rounded-full text-[12px] font-semibold leading-none"
+                >
+                  <span>+{summary.pendingTasks} việc khác</span>
+                  <SFArrowRight size={10.5} />
+                </span>
+              </div>
+              <div
+                ref={todoListContainerRef}
+                className="pt-2.5 border-t border-black/[0.05] dark:border-white/[0.07] flex items-center gap-2 flex-wrap"
+              >
+                {visiblePending.map((task) => {
                   const key = getTodoItemKey(task);
                   const phase = completingPhases[key];
                   const isCompleting = Boolean(phase);

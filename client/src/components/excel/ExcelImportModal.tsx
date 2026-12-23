@@ -185,7 +185,7 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
       zIndex={10010}
       title="Import Dữ Liệu Excel"
       overlayClassName="p-3 sm:p-5"
-      contentClassName="relative bg-[#f5f5f7] dark:bg-[#1c1c1e] rounded-[24px] max-w-[680px] w-full shadow-[0_28px_80px_rgba(0,0,0,0.28),0_2px_10px_rgba(0,0,0,0.08)] dark:shadow-[0_32px_88px_rgba(0,0,0,0.68),inset_0_0.5px_0_rgba(255,255,255,0.14)] border border-black/[0.08] dark:border-white/[0.12] flex flex-col max-h-[90vh] overflow-hidden"
+      contentClassName="relative bg-[#f5f5f7] dark:bg-[#1c1c1e] rounded-[24px] max-w-[680px] w-full shadow-fm-modal border border-black/[0.08] dark:border-white/[0.12] flex flex-col max-h-[90dvh] overflow-hidden"
     >
       {/* Header */}
       <div className="flex items-center justify-between px-5 sm:px-6 pt-5 pb-4 bg-white dark:bg-[#1c1c1e] border-b border-black/[0.06] dark:border-white/[0.08] shrink-0">
@@ -194,9 +194,9 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
             <SFTablecells size={19} />
           </div>
           <div className="min-w-0">
-            <h3 className="text-[17px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] tracking-[-0.02em] leading-snug">
+            <h2 className="text-[17px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] tracking-[-0.02em] leading-snug">
               Import Dữ Liệu Excel
-            </h3>
+            </h2>
             <p className="text-[12.5px] text-[#6e6e73] dark:text-[#98989f] truncate">
               Tự động nhận diện các sheet LINK, ACCOUNT, DS CH, Ghi chú và Việc cần làm
             </p>
@@ -209,8 +209,18 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
       <div className="px-5 sm:px-6 py-5 overflow-y-auto flex-1 space-y-5 bg-[#f5f5f7] dark:bg-[#161618]">
         {step === 'upload' && (
           <div
+            role="button"
+            tabIndex={0}
+            aria-label="Kéo thả hoặc nhấn để chọn tệp Excel"
             onClick={() => fileInputRef.current?.click()}
-            className={`apple-draft-card-enter cursor-pointer rounded-[18px] px-6 py-10 text-center border border-dashed transition-[transform,border-color,background-color] duration-200 ease-spring ${
+            onKeyDown={(e) => {
+              if (e.target !== e.currentTarget) return;
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                fileInputRef.current?.click();
+              }
+            }}
+            className={`apple-draft-card-enter cursor-pointer rounded-[18px] px-6 py-10 text-center border border-dashed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa] transition-[transform,border-color,background-color] duration-200 ease-spring ${
               dragActive
                 ? 'border-[#0071e3] dark:border-[#0a84ff] bg-[#0071e3]/[0.07] dark:bg-[#0a84ff]/[0.1] scale-[0.99]'
                 : 'border-black/[0.15] dark:border-white/[0.16] bg-white dark:bg-[#1f1f22] hover:border-[#0071e3]/60 dark:hover:border-[#0a84ff]/60'

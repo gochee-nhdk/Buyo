@@ -4,15 +4,15 @@ import {
   getGeminiKeysPool,
   updateGeminiKey,
   detectProvider,
-  isStableFlashGeminiModel,
-  sortGeminiModelsNewestFirst,
   API_KEY_HEALTH_EVENT,
   type GeminiKeyItem,
   type GeminiKeyStatus,
   type AIProvider,
-} from './writingToolsService';
+} from './geminiKeyPool';
 import {
   FALLBACK_STABLE_FLASH_MODELS as FALLBACK_FLASH_MODELS,
+  isStableFlashGeminiModel,
+  sortGeminiModelsNewestFirst,
   buildGeminiGenerationConfig,
   isVertexExpressKey,
   getGeminiGenerateContentEndpoints,
@@ -44,6 +44,17 @@ const QUOTA_COOLDOWN_MS = 2 * 60 * 1000; // 2 min cooldown before auto-reprobing
 const inFlightProbes = new Map<string, Promise<KeyProbeResult>>();
 const workingModelByKey = new Map<string, string>();
 
+interface ApiKeyHealthTestOptions {
+  skipBackendRetries?: boolean;
+  retryAfterCapMs?: number;
+}
+let testOptions: ApiKeyHealthTestOptions | null = null;
+
+/** Internal test hook to avoid real multi-second backoff sleeps in unit tests without altering production defaults. */
+export function __setApiKeyHealthTestOptionsForTests(options: ApiKeyHealthTestOptions | null): void {
+  testOptions = options;
+}
+
 function fetchWithTimeout(url: string, init: RequestInit = {}, timeoutMs = PROBE_TIMEOUT_MS): Promise<Response> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -55,13 +66,15 @@ function sleep(ms: number): Promise<void> {
 }
 
 function parseRetryAfterMs(res: Response): number {
+  const cap = testOptions?.retryAfterCapMs;
   const raw = res.headers?.get?.('retry-after');
-  if (!raw) return QUOTA_RETRY_DELAY_MS;
+  if (!raw) return cap !== undefined ? Math.min(cap, QUOTA_RETRY_DELAY_MS) : QUOTA_RETRY_DELAY_MS;
   const secs = Number(raw);
   if (Number.isFinite(secs) && secs > 0) {
-    return Math.min(1500, Math.max(350, Math.round(secs * 1000)));
+    const computed = Math.min(1500, Math.max(350, Math.round(secs * 1000)));
+    return cap !== undefined ? Math.min(cap, computed) : computed;
   }
-  return QUOTA_RETRY_DELAY_MS;
+  return cap !== undefined ? Math.min(cap, QUOTA_RETRY_DELAY_MS) : QUOTA_RETRY_DELAY_MS;
 }
 
 function prioritizeModels(models: string[], preferredModel?: string): string[] {
@@ -289,7 +302,11 @@ async function probeViaBackend(cleanKey: string, provider: AIProvider, preferred
         provider,
         ...(preferredModel && isStableFlashGeminiModel(preferredModel) ? { model: preferredModel } : {}),
       },
-      { suppressErrorToast: true, timeout: PROBE_TIMEOUT_MS + 5000 }
+      {
+        suppressErrorToast: true,
+        timeout: PROBE_TIMEOUT_MS + 5000,
+        ...(testOptions?.skipBackendRetries ? { _retryCount: 99 } : {}),
+      }
     );
     const latencyMs = res.data?.latencyMs ?? Date.now() - startedAt;
     if (res.data?.success) {

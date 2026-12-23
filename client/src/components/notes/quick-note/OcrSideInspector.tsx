@@ -20,7 +20,7 @@ import {
   SFTextAlignleft,
 } from 'sf-symbols-lib';
 import type { LiveTextStatus } from '@/components/notes/LiveTextOverlay';
-import { extractSmartChipsFromText } from '@/services/liveTextService';
+import { extractSmartChipsFromText } from '@/services/smartChips';
 
 interface OcrSideInspectorProps {
   isExiting: boolean;

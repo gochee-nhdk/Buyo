@@ -3296,9 +3296,25 @@ export const QuickNoteWindow: React.FC = () => {
         }
         setReminderDesktop(activeNote.reminderNotifyDesktop ?? true);
       } else if (activeNote.noteType === 'checklist' && editorMode === 'checklist') {
-        // Sync external updates (e.g. completing a task from TodayFocusStrip) immediately into QuickNoteWindow
+        // Never overwrite unsaved in-flight typing while a debounce save is pending.
+        if (debounceTimerRef.current !== null) return;
+        // Sync external updates (e.g. completing a task from TodayFocusStrip) immediately into QuickNoteWindow,
+        // while never stripping trailing spaces on an actively focused checklist input.
         const externalChecklist = cleanChecklistText((activeNote as any).checklistContent || '');
-        if (externalChecklist !== localChecklistRef.current) {
+        const currentChecklist = localChecklistRef.current;
+        if (externalChecklist !== currentChecklist) {
+          const isEditingChecklistInput =
+            typeof document !== 'undefined' &&
+            document.activeElement instanceof HTMLElement &&
+            document.activeElement.classList.contains('checklist-item-input');
+          const stripTrailingPerLine = (val: string) =>
+            val
+              .split('\n')
+              .map((line) => line.replace(/[ \t]+$/, ''))
+              .join('\n');
+          if (isEditingChecklistInput && stripTrailingPerLine(externalChecklist) === stripTrailingPerLine(currentChecklist)) {
+            return;
+          }
           setLocalChecklist(externalChecklist);
           localChecklistRef.current = externalChecklist;
         }
@@ -4089,7 +4105,7 @@ export const QuickNoteWindow: React.FC = () => {
 
   // Update text of single checklist row with synchronized reminder tracking & Math Notes
   const handleUpdateChecklistRowText = (lineIndex: number, newText: string) => {
-    const lines = localChecklist.split('\n');
+    const lines = localChecklistRef.current.split('\n');
     const targetLine = lines[lineIndex];
     if (!targetLine) return;
 

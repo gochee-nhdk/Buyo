@@ -169,6 +169,7 @@ export const SettingsPage: React.FC<{ isActive?: boolean; routeSearch?: string }
       </div>
 
       <div className="max-w-4xl mx-auto mt-6">
+        <h2 className="sr-only">Cài đặt hệ thống</h2>
         <div className="relative">
           {visitedTabs.has('backup') && (
             <div className={activeTab === 'backup' ? `${animationClass} block` : 'hidden'}>

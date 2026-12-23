@@ -122,20 +122,25 @@ export const compressImageFile = async (
       const canvas = document.createElement('canvas');
       canvas.width = width;
       canvas.height = height;
-      const ctx = canvas.getContext('2d');
-      if (ctx) {
-        ctx.imageSmoothingEnabled = true;
-        ctx.imageSmoothingQuality = 'high';
-        ctx.drawImage(bitmap, 0, 0, width, height);
-        bitmap.close(); // Immediate memory release
+      try {
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = 'high';
+          ctx.drawImage(bitmap, 0, 0, width, height);
+          bitmap.close(); // Immediate memory release
 
-        const { dataUrl } = encodeCanvasHD(canvas, quality);
-        return {
-          dataUrl,
-          size: estimateDataUrlBytes(dataUrl, file.size),
-        };
+          const { dataUrl } = encodeCanvasHD(canvas, quality);
+          return {
+            dataUrl,
+            size: estimateDataUrlBytes(dataUrl, file.size),
+          };
+        }
+        bitmap.close();
+      } finally {
+        canvas.width = 0;
+        canvas.height = 0;
       }
-      bitmap.close();
     } catch (err) {
       console.warn('createImageBitmap failed, falling back to FileReader / Canvas:', err);
     }
@@ -178,25 +183,30 @@ export const compressImageFile = async (
       const canvas = document.createElement('canvas');
       canvas.width = width;
       canvas.height = height;
-      const ctx = canvas.getContext('2d');
-      if (!ctx) {
-        if (base64Fallback) {
-          resolve({ dataUrl: base64Fallback, size: file.size });
-        } else {
-          fileToDataUrl(file).then((dUrl) => resolve({ dataUrl: dUrl, size: file.size })).catch(reject);
+      try {
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          if (base64Fallback) {
+            resolve({ dataUrl: base64Fallback, size: file.size });
+          } else {
+            fileToDataUrl(file).then((dUrl) => resolve({ dataUrl: dUrl, size: file.size })).catch(reject);
+          }
+          return;
         }
-        return;
+
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(img, 0, 0, width, height);
+
+        const { dataUrl } = encodeCanvasHD(canvas, quality);
+        resolve({
+          dataUrl,
+          size: estimateDataUrlBytes(dataUrl, file.size),
+        });
+      } finally {
+        canvas.width = 0;
+        canvas.height = 0;
       }
-
-      ctx.imageSmoothingEnabled = true;
-      ctx.imageSmoothingQuality = 'high';
-      ctx.drawImage(img, 0, 0, width, height);
-
-      const { dataUrl } = encodeCanvasHD(canvas, quality);
-      resolve({
-        dataUrl,
-        size: estimateDataUrlBytes(dataUrl, file.size),
-      });
     };
     img.onerror = () => {
       URL.revokeObjectURL(objectUrl);
@@ -278,9 +288,20 @@ async function requestDisplayStreamKeepingFocus(): Promise<MediaStream> {
 async function waitForVideoFrameReady(video: HTMLVideoElement): Promise<void> {
   if (video.readyState < 2) {
     await new Promise<void>((resolve) => {
-      const done = () => resolve();
+      let settled = false;
+      let fallbackTimer: ReturnType<typeof setTimeout> | null = null;
+      const done = () => {
+        if (settled) return;
+        settled = true;
+        if (fallbackTimer !== null) {
+          clearTimeout(fallbackTimer);
+          fallbackTimer = null;
+        }
+        video.removeEventListener('loadeddata', done);
+        resolve();
+      };
       video.addEventListener('loadeddata', done, { once: true });
-      setTimeout(done, 250);
+      fallbackTimer = setTimeout(done, 250);
     });
   }
   await new Promise<void>((resolve) => requestAnimationFrame(() => setTimeout(resolve, 160)));
@@ -315,26 +336,35 @@ export const captureScreenViaMedia = async (): Promise<ProcessedImage | null> =>
     const canvas = document.createElement('canvas');
     canvas.width = width;
     canvas.height = height;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) {
-      throw new Error('Không thể khởi tạo canvas đồ họa');
-    }
-
-    ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(video, 0, 0, width, height);
-
-    track.stop();
-    stream.getTracks().forEach((t) => t.stop());
-    video.srcObject = null;
-    stream = null;
+    let dataUrl = '';
+    let ext: 'webp' | 'jpg' = 'jpg';
     try {
-      window.focus();
-    } catch {
-      // Ignore focus restriction
-    }
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        throw new Error('Không thể khởi tạo canvas đồ họa');
+      }
 
-    const { dataUrl, ext } = encodeCanvasHD(canvas, 0.95);
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(video, 0, 0, width, height);
+
+      track.stop();
+      stream.getTracks().forEach((t) => t.stop());
+      video.srcObject = null;
+      stream = null;
+      try {
+        window.focus();
+      } catch {
+        // Ignore focus restriction
+      }
+
+      const encoded = encodeCanvasHD(canvas, 0.95);
+      dataUrl = encoded.dataUrl;
+      ext = encoded.ext;
+    } finally {
+      canvas.width = 0;
+      canvas.height = 0;
+    }
     const estimatedSize = estimateDataUrlBytes(dataUrl, width * height);
 
     const now = new Date();
@@ -387,24 +417,29 @@ export const captureScreenSnapshot = async (): Promise<string | null> => {
     const canvas = document.createElement('canvas');
     canvas.width = width;
     canvas.height = height;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) throw new Error('Không thể khởi tạo canvas đồ họa');
-
-    ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(video, 0, 0, width, height);
-
-    track.stop();
-    stream.getTracks().forEach((t) => t.stop());
-    video.srcObject = null;
-    stream = null;
     try {
-      window.focus();
-    } catch {
-      // Ignore focus restriction
-    }
+      const ctx = canvas.getContext('2d');
+      if (!ctx) throw new Error('Không thể khởi tạo canvas đồ họa');
 
-    return encodeCanvasHD(canvas, 0.95).dataUrl;
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(video, 0, 0, width, height);
+
+      track.stop();
+      stream.getTracks().forEach((t) => t.stop());
+      video.srcObject = null;
+      stream = null;
+      try {
+        window.focus();
+      } catch {
+        // Ignore focus restriction
+      }
+
+      return encodeCanvasHD(canvas, 0.95).dataUrl;
+    } finally {
+      canvas.width = 0;
+      canvas.height = 0;
+    }
   } catch (err: any) {
     if (stream) stream.getTracks().forEach((t) => t.stop());
     if (err.name === 'NotAllowedError' || err.message?.includes('Permission denied')) {
@@ -442,9 +477,18 @@ export const copyImageToClipboard = async (dataUrl: string): Promise<boolean> =>
           canvas.width = img.width;
           canvas.height = img.height;
           const ctx = canvas.getContext('2d');
-          if (!ctx) return reject();
+          if (!ctx) {
+            canvas.width = 0;
+            canvas.height = 0;
+            return reject();
+          }
           ctx.drawImage(img, 0, 0);
-          canvas.toBlob((b) => (b ? resolve(b) : reject()), 'image/png');
+          canvas.toBlob((b) => {
+            canvas.width = 0;
+            canvas.height = 0;
+            if (b) resolve(b);
+            else reject();
+          }, 'image/png');
         };
         img.onerror = reject;
         img.src = dataUrl;

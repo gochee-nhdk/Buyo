@@ -11,13 +11,21 @@ import {
   ImportPreviewResult,
   CompanyProfile,
 } from '@/types/workspace';
-import { idbGetAll, idbBulkPut, idbPut, STORES } from './storage/indexedDb';
+import {
+  idbGetAll,
+  idbBulkPut,
+  idbPut,
+  idbReplaceAllStoresAtomic,
+  idbSnapshotAllStores,
+  notifyCrossTabStorageChange,
+  STORES,
+} from './storage/indexedDb';
 import { sealSecret } from './localSecretVault';
 import { dataService } from './dataService';
 import { noteService } from './noteService';
 import { useNoteStore } from '@/stores/note-store';
 import { htmlToPlainText } from '@/lib/htmlText';
-import { sanitizeUrl } from '@/lib/utils';
+import { sanitizeUrl } from '@/lib/sanitizeHtml';
 import {
   AppleSheetEnhancementOptions,
   enhanceXlsxWithAppleOoxml,
@@ -32,7 +40,12 @@ import {
 } from './companyProfileService';
 
 const MAX_EXCEL_FILE_BYTES = 25 * 1024 * 1024; // 25 MB safety ceiling
+const MAX_EXCEL_SHEETS = 25;
+const MAX_EXCEL_ROWS_PER_SHEET = 50_000;
+const MAX_EXCEL_COLS = 100;
+const DANGEROUS_PROTO_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 export const DEFAULT_MASK_PASSWORDS = true;
+export const LOCKED_NOTE_MASK_PLACEHOLDER = '[Ghi chú đã khóa bằng mã PIN]';
 export const ATTACHMENT_ONLY_NOTE_PLACEHOLDER =
   '[Ghi chú chứa ảnh/tệp đính kèm - dùng tệp .buyobackup để sao lưu đầy đủ]';
 const VALID_NOTE_COLORS = new Set<QuickNoteColor>(['amber', 'blue', 'emerald', 'purple', 'rose']);
@@ -45,7 +58,12 @@ const escapeHtmlText = (raw: string): string =>
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
 
-export const formatNotePlainContentForExcel = (note: Pick<QuickNoteItem, 'content' | 'images'>): string => {
+export const formatNotePlainContentForExcel = (
+  note: Pick<QuickNoteItem, 'content' | 'images' | 'isLocked'>
+): string => {
+  if (note.isLocked) {
+    return LOCKED_NOTE_MASK_PLACEHOLDER;
+  }
   const rawHtml = note.content || '';
   const stripped = htmlToPlainText(rawHtml, { blockSeparator: '\n' })
     .replace(/\n{3,}/g, '\n\n')
@@ -81,10 +99,10 @@ export const sanitizeCellInput = (val: any, maxLength = 1000): string => {
   return str;
 };
 
-// Shield strings against spreadsheet formula injection (=, +, -, @)
+// Shield strings against spreadsheet formula injection (including leading whitespace + =, +, -, @, tab, CR)
 export const shieldFormula = (val: string): string => {
   if (!val) return '';
-  if (/^[=+\-@\t\r]/.test(val)) {
+  if (/^[\s\t\r\n]*[=+\-@]/.test(val) || /^[\t\r]/.test(val)) {
     return `'${val}`;
   }
   return val;
@@ -204,22 +222,27 @@ export const extractStructuredRows = (worksheet: XLSX.WorkSheet): ExtractedSheet
     }
   }
 
-  const rawHeaders = grid[bestRowIdx] || [];
+  const rawHeaders = (grid[bestRowIdx] || []).slice(0, MAX_EXCEL_COLS);
   const headers: string[] = rawHeaders.map((h, i) => {
     const trimmed = String(h || '').trim();
-    return trimmed || `Col_${i + 1}`;
+    if (!trimmed || DANGEROUS_PROTO_KEYS.has(trimmed)) {
+      return `Col_${i + 1}`;
+    }
+    return trimmed;
   });
 
   const rows: Record<string, any>[] = [];
-  for (let r = bestRowIdx + 1; r < grid.length; r++) {
+  const rowLimit = Math.min(grid.length, bestRowIdx + 1 + MAX_EXCEL_ROWS_PER_SHEET);
+  for (let r = bestRowIdx + 1; r < rowLimit; r++) {
     const rowArr = grid[r];
     if (!Array.isArray(rowArr)) continue;
     // Check if entire row is empty
     const hasData = rowArr.some(cell => cell !== undefined && cell !== null && String(cell).trim() !== '');
     if (!hasData) continue;
 
-    const rowObj: Record<string, any> = {};
+    const rowObj: Record<string, any> = Object.create(null);
     headers.forEach((header, colIdx) => {
+      if (DANGEROUS_PROTO_KEYS.has(header)) return;
       rowObj[header] = rowArr[colIdx] !== undefined ? rowArr[colIdx] : '';
     });
     rows.push(rowObj);
@@ -473,7 +496,7 @@ export const buildAppleWorksheet = (config: AppleSheetBuildConfig): XLSX.WorkShe
   if (isCustomCompany) {
     // Zone 1: Pure Company Identity & Logo Block (NO report title, NO badge, NO timestamp)
     const companyNameRow = createEmptyRow();
-    companyNameRow[titleStartCol] = effectiveAppName;
+    companyNameRow[titleStartCol] = shieldFormula(effectiveAppName);
     fullAoA.push(companyNameRow);
     if (lastColIdx > titleStartCol) {
       merges.push({ s: { r: 0, c: titleStartCol }, e: { r: 0, c: lastColIdx } });
@@ -481,7 +504,7 @@ export const buildAppleWorksheet = (config: AppleSheetBuildConfig): XLSX.WorkShe
 
     for (let i = 0; i < detailLines.length; i++) {
       const r = createEmptyRow();
-      r[titleStartCol] = detailLines[i];
+      r[titleStartCol] = shieldFormula(detailLines[i]);
       fullAoA.push(r);
       if (lastColIdx > titleStartCol) {
         merges.push({ s: { r: i + 1, c: titleStartCol }, e: { r: i + 1, c: lastColIdx } });
@@ -512,7 +535,7 @@ export const buildAppleWorksheet = (config: AppleSheetBuildConfig): XLSX.WorkShe
   } else {
     // Default Buyo 2-row banner
     const bannerRow1 = createEmptyRow();
-    bannerRow1[titleStartCol] = effectiveAppName;
+    bannerRow1[titleStartCol] = shieldFormula(effectiveAppName);
     if (hasRightMeta && badgeText) {
       bannerRow1[rightStartCol] = badgeText;
     }
@@ -883,13 +906,25 @@ export const buildAppleWorkbookBytes = async (
 };
 
 class ExcelService {
-  // Read and parse uploaded file into SheetJS workbook
+  // Read and parse uploaded file into SheetJS workbook with size/sheet/row/prototype safety guards (SEC-09)
   async readWorkbook(file: File): Promise<XLSX.WorkBook> {
     if (file.size > MAX_EXCEL_FILE_BYTES) {
       throw new Error(`File Excel quá lớn (${(file.size / (1024 * 1024)).toFixed(1)} MB). Giới hạn tối đa là 25 MB.`);
     }
     const arrayBuffer = await file.arrayBuffer();
-    return XLSX.read(arrayBuffer, { type: 'array' });
+    const wb = XLSX.read(arrayBuffer, {
+      type: 'array',
+      sheetRows: MAX_EXCEL_ROWS_PER_SHEET + 12,
+      cellFormula: false,
+      cellHTML: false,
+    });
+    if (!wb || !Array.isArray(wb.SheetNames) || wb.SheetNames.length === 0) {
+      throw new Error('File Excel không chứa trang tính hợp lệ.');
+    }
+    if (wb.SheetNames.length > MAX_EXCEL_SHEETS) {
+      wb.SheetNames = wb.SheetNames.slice(0, MAX_EXCEL_SHEETS);
+    }
+    return wb;
   }
 
   // Helper to sniff any URL in a row if link column was missing or empty
@@ -911,7 +946,7 @@ class ExcelService {
     const existingLinks = await idbGetAll<LinkItem>(STORES.LINKS);
     const existingAccounts = await idbGetAll<AccountItem>(STORES.ACCOUNTS);
     const existingStores = await idbGetAll<StoreItem>(STORES.STORES);
-    const existingNotes = await noteService.getAllNotes().catch(() => []);
+    const existingNotes = await idbGetAll<QuickNoteItem>(STORES.NOTES).catch(() => [] as QuickNoteItem[]);
 
     const sheets: SheetPreview[] = [];
 
@@ -956,7 +991,7 @@ class ExcelService {
     const existingLinks = await idbGetAll<LinkItem>(STORES.LINKS);
     const existingAccounts = await idbGetAll<AccountItem>(STORES.ACCOUNTS);
     const existingStores = await idbGetAll<StoreItem>(STORES.STORES);
-    const existingNotes = await noteService.getAllNotes().catch(() => []);
+    const existingNotes = await idbGetAll<QuickNoteItem>(STORES.NOTES).catch(() => [] as QuickNoteItem[]);
     const worksheet = workbook.Sheets[sheetName];
     const extracted = extractStructuredRows(worksheet);
 
@@ -1277,10 +1312,24 @@ class ExcelService {
     importedNotes: number;
     importedTodos: number;
   }> {
-    const existingLinks = await idbGetAll<LinkItem>(STORES.LINKS);
-    const existingAccounts = await idbGetAll<AccountItem>(STORES.ACCOUNTS);
-    const existingStores = await idbGetAll<StoreItem>(STORES.STORES);
-    const existingNotes = await noteService.getAllNotes().catch(() => []);
+    // Capture atomic pre-import baseline (raw sealed records - NEVER unseal note/account passwords here! DATA-01)
+    const preSnapshot = await idbSnapshotAllStores([
+      STORES.LINKS,
+      STORES.ACCOUNTS,
+      STORES.STORES,
+      STORES.NOTES,
+    ]);
+    const existingLinks = (preSnapshot[STORES.LINKS] as LinkItem[]).map((x) => ({ ...x }));
+    const existingAccounts = (preSnapshot[STORES.ACCOUNTS] as AccountItem[]).map((x) => ({ ...x }));
+    const existingStores = (preSnapshot[STORES.STORES] as StoreItem[]).map((x) => ({ ...x }));
+    const existingNotes = (preSnapshot[STORES.NOTES] as QuickNoteItem[]).map((x) => ({ ...x }));
+
+    const rollbackBaseline = {
+      [STORES.LINKS]: (preSnapshot[STORES.LINKS] as LinkItem[]).map((x) => ({ ...x })),
+      [STORES.ACCOUNTS]: (preSnapshot[STORES.ACCOUNTS] as AccountItem[]).map((x) => ({ ...x })),
+      [STORES.STORES]: (preSnapshot[STORES.STORES] as StoreItem[]).map((x) => ({ ...x })),
+      [STORES.NOTES]: (preSnapshot[STORES.NOTES] as QuickNoteItem[]).map((x) => ({ ...x })),
+    };
 
     let importedLinks = 0;
     let importedAccounts = 0;
@@ -1290,194 +1339,209 @@ class ExcelService {
 
     const now = new Date().toISOString();
 
-    for (const sheet of sheets) {
-      if (sheet.targetDataset === 'IGNORE' || !sheet.rows || sheet.rows.length === 0) {
-        continue;
-      }
-
-      if (sheet.targetDataset === 'LINK') {
-        const linksToSave: LinkItem[] = [];
-
-        for (const row of sheet.rows) {
-          const existing = existingLinks.find(
-            (l) => norm(l.hangMuc) === norm(row.hangMuc) || (row.link && norm(l.link) === norm(row.link))
-          );
-
-          if (existing) {
-            if (strategy === 'skip') {
-              continue;
-            } else if (strategy === 'update') {
-              existing.hangMuc = row.hangMuc;
-              existing.link = row.link;
-              existing.note = row.note || existing.note;
-              existing.category = row.category || existing.category;
-              existing.updatedAt = now;
-              await idbPut(STORES.LINKS, existing);
-              importedLinks++;
-              continue;
-            }
-          }
-
-          // Strategy is 'duplicate' or new record
-          linksToSave.push({
-            id: typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`,
-            stt: row.stt,
-            hangMuc: row.hangMuc,
-            link: row.link,
-            note: row.note,
-            category: row.category,
-            favorite: false,
-            createdAt: now,
-            updatedAt: now,
-          });
-          importedLinks++;
+    try {
+      for (const sheet of sheets) {
+        if (sheet.targetDataset === 'IGNORE' || !sheet.rows || sheet.rows.length === 0) {
+          continue;
         }
 
-        if (linksToSave.length > 0) {
-          await idbBulkPut(STORES.LINKS, linksToSave);
-        }
-      } else if (sheet.targetDataset === 'ACCOUNT') {
-        const accsToSave: AccountItem[] = [];
+        if (sheet.targetDataset === 'LINK') {
+          const linksToSave: LinkItem[] = [];
 
-        for (const row of sheet.rows) {
-          const existing = existingAccounts.find(
-            (a) => norm(a.software) === norm(row.software) && norm(a.username) === norm(row.username)
-          );
+          for (const row of sheet.rows) {
+            const existing = existingLinks.find(
+              (l) => norm(l.hangMuc) === norm(row.hangMuc) || (row.link && norm(l.link) === norm(row.link))
+            );
 
-          const sealedPassword = row.password ? await sealSecret(row.password) : '';
-
-          if (existing) {
-            if (strategy === 'skip') {
-              continue;
-            } else if (strategy === 'update') {
-              existing.software = row.software;
-              existing.username = row.username;
-              if (sealedPassword) existing.password = sealedPassword;
-              if (row.link) existing.link = row.link;
-              if (row.note) existing.note = row.note;
-              existing.updatedAt = now;
-              await idbPut(STORES.ACCOUNTS, existing);
-              importedAccounts++;
-              continue;
-            }
-          }
-
-          accsToSave.push({
-            id: typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`,
-            stt: row.stt,
-            software: row.software,
-            username: row.username,
-            password: sealedPassword,
-            link: row.link,
-            note: row.note,
-            createdAt: now,
-            updatedAt: now,
-          });
-          importedAccounts++;
-        }
-
-        if (accsToSave.length > 0) {
-          await idbBulkPut(STORES.ACCOUNTS, accsToSave);
-        }
-      } else if (sheet.targetDataset === 'STORE') {
-        const storesToSave: StoreItem[] = [];
-
-        for (const row of sheet.rows) {
-          const existing = existingStores.find(
-            (s) => norm(s.storeCode) === norm(row.storeCode)
-          );
-
-          if (existing) {
-            if (strategy === 'skip') {
-              continue;
-            } else if (strategy === 'update') {
-              existing.address = row.address;
-              if (row.googleMaps) existing.googleMaps = row.googleMaps;
-              if (row.type) existing.type = row.type;
-              existing.updatedAt = now;
-              await idbPut(STORES.STORES, existing);
-              importedStores++;
-              continue;
-            }
-          }
-
-          storesToSave.push({
-            id: typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`,
-            storeCode: row.storeCode,
-            address: row.address,
-            googleMaps: row.googleMaps,
-            type: row.type,
-            createdAt: now,
-            updatedAt: now,
-          });
-          importedStores++;
-        }
-
-        if (storesToSave.length > 0) {
-          await idbBulkPut(STORES.STORES, storesToSave);
-        }
-      } else if (sheet.targetDataset === 'NOTE' || sheet.targetDataset === 'TODO') {
-        const isTodo = sheet.targetDataset === 'TODO';
-        const notesToSave: QuickNoteItem[] = [];
-
-        for (const row of sheet.rows) {
-          const existing = existingNotes.find(
-            (n) => (n.noteType === 'checklist') === isTodo && norm(n.title) === norm(row.title)
-          );
-
-          const htmlContent = isTodo
-            ? '<p><br></p>'
-            : row.content
-            ? row.content
-                .split(/\r?\n/)
-                .map((line: string) => `<p>${escapeHtmlText(line) || '<br>'}</p>`)
-                .join('')
-            : '<p><br></p>';
-
-          if (existing) {
-            if (strategy === 'skip') {
-              continue;
-            } else if (strategy === 'update') {
-              existing.title = row.title;
-              if (isTodo) {
-                existing.checklistContent = row.checklistContent || existing.checklistContent;
-              } else {
-                existing.content = htmlContent;
-                if (Array.isArray(row.tags) && row.tags.length > 0) existing.tags = row.tags;
+            if (existing) {
+              if (strategy === 'skip') {
+                continue;
+              } else if (strategy === 'update') {
+                existing.hangMuc = row.hangMuc;
+                existing.link = row.link;
+                existing.note = row.note || existing.note;
+                existing.category = row.category || existing.category;
+                existing.updatedAt = now;
+                await idbPut(STORES.LINKS, existing);
+                importedLinks++;
+                continue;
               }
-              existing.color = row.color || existing.color;
-              existing.pinned = Boolean(row.pinned);
-              existing.updatedAt = now;
-              await idbPut(STORES.NOTES, existing);
-              if (isTodo) importedTodos++;
-              else importedNotes++;
-              continue;
             }
+
+            // Strategy is 'duplicate' or new record
+            linksToSave.push({
+              id: typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`,
+              stt: row.stt,
+              hangMuc: row.hangMuc,
+              link: row.link,
+              note: row.note,
+              category: row.category,
+              favorite: false,
+              createdAt: now,
+              updatedAt: now,
+            });
+            importedLinks++;
           }
 
-          notesToSave.push({
-            id:
-              typeof crypto !== 'undefined' && crypto.randomUUID
-                ? crypto.randomUUID()
-                : `${isTodo ? 'todo' : 'note'}-${Date.now()}-${Math.random()}`,
-            title: row.title,
-            content: htmlContent,
-            checklistContent: isTodo ? row.checklistContent || '' : '',
-            noteType: isTodo ? 'checklist' : 'note',
-            tags: isTodo ? [] : row.tags || [],
-            color: row.color || (isTodo ? 'blue' : 'amber'),
-            pinned: Boolean(row.pinned),
-            createdAt: now,
-            updatedAt: now,
-          });
-          if (isTodo) importedTodos++;
-          else importedNotes++;
-        }
+          if (linksToSave.length > 0) {
+            await idbBulkPut(STORES.LINKS, linksToSave);
+          }
+        } else if (sheet.targetDataset === 'ACCOUNT') {
+          const accsToSave: AccountItem[] = [];
 
-        if (notesToSave.length > 0) {
-          await idbBulkPut(STORES.NOTES, notesToSave);
+          for (const row of sheet.rows) {
+            const existing = existingAccounts.find(
+              (a) => norm(a.software) === norm(row.software) && norm(a.username) === norm(row.username)
+            );
+
+            const sealedPassword = row.password ? await sealSecret(row.password) : '';
+
+            if (existing) {
+              if (strategy === 'skip') {
+                continue;
+              } else if (strategy === 'update') {
+                existing.software = row.software;
+                existing.username = row.username;
+                if (sealedPassword) existing.password = sealedPassword;
+                if (row.link) existing.link = row.link;
+                if (row.note) existing.note = row.note;
+                existing.updatedAt = now;
+                await idbPut(STORES.ACCOUNTS, existing);
+                importedAccounts++;
+                continue;
+              }
+            }
+
+            accsToSave.push({
+              id: typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`,
+              stt: row.stt,
+              software: row.software,
+              username: row.username,
+              password: sealedPassword,
+              link: row.link,
+              note: row.note,
+              createdAt: now,
+              updatedAt: now,
+            });
+            importedAccounts++;
+          }
+
+          if (accsToSave.length > 0) {
+            await idbBulkPut(STORES.ACCOUNTS, accsToSave);
+          }
+        } else if (sheet.targetDataset === 'STORE') {
+          const storesToSave: StoreItem[] = [];
+
+          for (const row of sheet.rows) {
+            const existing = existingStores.find(
+              (s) => norm(s.storeCode) === norm(row.storeCode)
+            );
+
+            if (existing) {
+              if (strategy === 'skip') {
+                continue;
+              } else if (strategy === 'update') {
+                existing.address = row.address;
+                if (row.googleMaps) existing.googleMaps = row.googleMaps;
+                if (row.type) existing.type = row.type;
+                existing.updatedAt = now;
+                await idbPut(STORES.STORES, existing);
+                importedStores++;
+                continue;
+              }
+            }
+
+            storesToSave.push({
+              id: typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`,
+              storeCode: row.storeCode,
+              address: row.address,
+              googleMaps: row.googleMaps,
+              type: row.type,
+              createdAt: now,
+              updatedAt: now,
+            });
+            importedStores++;
+          }
+
+          if (storesToSave.length > 0) {
+            await idbBulkPut(STORES.STORES, storesToSave);
+          }
+        } else if (sheet.targetDataset === 'NOTE' || sheet.targetDataset === 'TODO') {
+          const isTodo = sheet.targetDataset === 'TODO';
+          const notesToSave: QuickNoteItem[] = [];
+
+          for (const row of sheet.rows) {
+            const existing = existingNotes.find(
+              (n) => (n.noteType === 'checklist') === isTodo && norm(n.title) === norm(row.title)
+            );
+
+            const htmlContent = isTodo
+              ? '<p><br></p>'
+              : row.content
+              ? row.content
+                  .split(/\r?\n/)
+                  .map((line: string) => `<p>${escapeHtmlText(line) || '<br>'}</p>`)
+                  .join('')
+              : '<p><br></p>';
+
+            if (existing) {
+              if (strategy === 'skip') {
+                continue;
+              } else if (strategy === 'update') {
+                // Never overwrite locked note content with masked placeholder and preserve existing sealed password ciphertext
+                const isPlaceholderBody =
+                  row.content === LOCKED_NOTE_MASK_PLACEHOLDER ||
+                  row.checklistContent === LOCKED_NOTE_MASK_PLACEHOLDER;
+                existing.title = row.title;
+                if (!isPlaceholderBody) {
+                  if (isTodo) {
+                    existing.checklistContent = row.checklistContent || existing.checklistContent;
+                  } else {
+                    existing.content = htmlContent;
+                    if (Array.isArray(row.tags) && row.tags.length > 0) existing.tags = row.tags;
+                  }
+                }
+                existing.color = row.color || existing.color;
+                existing.pinned = Boolean(row.pinned);
+                existing.updatedAt = now;
+                await idbPut(STORES.NOTES, existing);
+                if (isTodo) importedTodos++;
+                else importedNotes++;
+                continue;
+              }
+            }
+
+            notesToSave.push({
+              id:
+                typeof crypto !== 'undefined' && crypto.randomUUID
+                  ? crypto.randomUUID()
+                  : `${isTodo ? 'todo' : 'note'}-${Date.now()}-${Math.random()}`,
+              title: row.title,
+              content: htmlContent,
+              checklistContent: isTodo ? row.checklistContent || '' : '',
+              noteType: isTodo ? 'checklist' : 'note',
+              tags: isTodo ? [] : row.tags || [],
+              color: row.color || (isTodo ? 'blue' : 'amber'),
+              pinned: Boolean(row.pinned),
+              createdAt: now,
+              updatedAt: now,
+            });
+            if (isTodo) importedTodos++;
+            else importedNotes++;
+          }
+
+          if (notesToSave.length > 0) {
+            await idbBulkPut(STORES.NOTES, notesToSave);
+          }
         }
       }
+    } catch (importErr) {
+      try {
+        await idbReplaceAllStoresAtomic(rollbackBaseline);
+      } catch (rbErr) {
+        console.error('[ExcelService] Rollback after import error failed:', rbErr);
+      }
+      throw importErr;
     }
 
     if (importedNotes > 0 || importedTodos > 0) {
@@ -1487,6 +1551,8 @@ class ExcelService {
         await useNoteStore.getState().loadNotes();
       } catch {}
     }
+
+    notifyCrossTabStorageChange(['links', 'accounts', 'stores', 'notes']);
 
     await dataService.logActivity(
       'import',
@@ -1974,7 +2040,9 @@ class ExcelService {
     const todoRows = todoNotes.map((item, idx) => ({
       STT: idx + 1,
       'Tiêu đề': shieldFormula(item.title || 'Danh sách việc'),
-      'Danh sách việc (Checklist)': shieldFormula(item.checklistContent || ''),
+      'Danh sách việc (Checklist)': shieldFormula(
+        item.isLocked ? LOCKED_NOTE_MASK_PLACEHOLDER : (item.checklistContent || '')
+      ),
       'Nhắc nhở': shieldFormula(item.reminderAt ? new Date(item.reminderAt).toLocaleString('vi-VN') : ''),
       'Màu sắc': shieldFormula(item.color || 'blue'),
       'Đã ghim': item.pinned ? 'Có' : 'Không',

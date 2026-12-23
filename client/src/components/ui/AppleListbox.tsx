@@ -1,9 +1,10 @@
-import React, { useState, useRef, useEffect, useCallback, useLayoutEffect, useId } from 'react';
+import React, { useState, useRef, useEffect, useCallback, useLayoutEffect, useId, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { cn } from '@/lib/utils';
 import { SFChevronDown, SFCheckmark, SFPlus } from 'sf-symbols-lib';
 import { useAnchoredPopover } from '@/hooks/useAnchoredPopover';
 import { useAnimatedPresence } from '@/hooks/useAnimatedPresence';
+import { useDialogA11y } from '@/hooks/useDialogA11y';
 import { motionTokens } from '@/lib/motion';
 import { zIndexTokens } from '@/lib/designTokens';
 
@@ -55,7 +56,10 @@ export const AppleListbox: React.FC<AppleListboxProps> = ({
   infiniteLoop = false,
 }) => {
   const triggerId = useId();
+  const listboxId = useId();
+  const errorId = useId();
   const [isOpen, setIsOpen] = useState(false);
+  const [highlightedIndex, setHighlightedIndex] = useState<number>(-1);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -63,9 +67,15 @@ export const AppleListbox: React.FC<AppleListboxProps> = ({
   const { shouldRender, isExiting } = useAnimatedPresence(isOpen, motionTokens.duration.exit);
 
   // Normalize options into AppleListboxOption[]
-  const normalizedOptions: AppleListboxOption[] = options.map((opt) =>
-    typeof opt === 'string' ? { value: opt, label: opt } : opt
+  const normalizedOptions = useMemo<AppleListboxOption[]>(
+    () =>
+      options.map((opt) =>
+        typeof opt === 'string' ? { value: opt, label: opt } : opt
+      ),
+    [options]
   );
+
+  const totalOptionCount = normalizedOptions.length + (customOptionLabel ? 1 : 0);
 
   // Floating coordinates for portaled popover (layout-shift & scroll safe)
   const coords = useAnchoredPopover({
@@ -93,31 +103,48 @@ export const AppleListbox: React.FC<AppleListboxProps> = ({
   }, [infiniteLoop]);
 
   useLayoutEffect(() => {
-    if (isOpen) {
-      requestAnimationFrame(() => {
-        const listEl = listRef.current;
-        if (!listEl) return;
-        if (infiniteLoop) {
-          const copy0 = listEl.querySelector<HTMLElement>('[data-loop-start="0"]');
-          const copy1 = listEl.querySelector<HTMLElement>('[data-loop-start="1"]');
-          if (copy0 && copy1) {
-            loopCycleHeightRef.current = copy1.offsetTop - copy0.offsetTop;
-          }
-          const target =
-            listEl.querySelector<HTMLElement>('[data-loop-middle="true"][aria-selected="true"]') ||
-            copy1;
-          if (target) {
-            listEl.scrollTop = Math.max(0, target.offsetTop - (listEl.clientHeight - target.offsetHeight) / 2);
-          }
-          return;
+    if (!isOpen) return;
+    const selectedIdx = isCustomSelected && customOptionLabel
+      ? normalizedOptions.length
+      : normalizedOptions.findIndex((opt) => opt.value === value);
+    setHighlightedIndex(selectedIdx >= 0 ? selectedIdx : (totalOptionCount > 0 ? 0 : -1));
+
+    const rafId = requestAnimationFrame(() => {
+      const listEl = listRef.current;
+      if (!listEl) return;
+      if (infiniteLoop) {
+        const copy0 = listEl.querySelector<HTMLElement>('[data-loop-start="0"]');
+        const copy1 = listEl.querySelector<HTMLElement>('[data-loop-start="1"]');
+        if (copy0 && copy1) {
+          loopCycleHeightRef.current = copy1.offsetTop - copy0.offsetTop;
         }
-        const selected = listEl.querySelector<HTMLElement>('[aria-selected="true"]');
-        if (selected) {
-          listEl.scrollTop = Math.max(0, selected.offsetTop - (listEl.clientHeight - selected.offsetHeight) / 2);
+        const target =
+          listEl.querySelector<HTMLElement>('[data-loop-middle="true"][aria-selected="true"]') ||
+          copy1;
+        if (target) {
+          listEl.scrollTop = Math.max(0, target.offsetTop - (listEl.clientHeight - target.offsetHeight) / 2);
         }
-      });
-    }
-  }, [isOpen, infiniteLoop]);
+        return;
+      }
+      const selected = listEl.querySelector<HTMLElement>('[aria-selected="true"]');
+      if (selected) {
+        listEl.scrollTop = Math.max(0, selected.offsetTop - (listEl.clientHeight - selected.offsetHeight) / 2);
+      }
+    });
+    return () => cancelAnimationFrame(rafId);
+  }, [isOpen, infiniteLoop, isCustomSelected, customOptionLabel, normalizedOptions, value, totalOptionCount]);
+
+  // Keep keyboard-highlighted option scrolled into view
+  useEffect(() => {
+    if (!isOpen || highlightedIndex < 0) return;
+    const container = popoverRef.current;
+    if (!container) return;
+    const selector = infiniteLoop
+      ? `[data-loop-middle="true"][data-option-index="${highlightedIndex}"], [data-custom-option-index="${highlightedIndex}"]`
+      : `[data-option-index="${highlightedIndex}"], [data-custom-option-index="${highlightedIndex}"]`;
+    const activeEl = container.querySelector<HTMLElement>(selector);
+    activeEl?.scrollIntoView({ block: 'nearest' });
+  }, [isOpen, highlightedIndex, infiniteLoop]);
 
   // Close on click outside
   useEffect(() => {
@@ -137,44 +164,90 @@ export const AppleListbox: React.FC<AppleListboxProps> = ({
     };
   }, [isOpen]);
 
-  // Close on Escape key
-  useEffect(() => {
-    if (!isOpen) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        e.stopPropagation();
-        e.stopImmediatePropagation();
-        setIsOpen(false);
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown, true);
-    return () => {
-      window.removeEventListener('keydown', handleKeyDown, true);
-    };
-  }, [isOpen]);
+  // Participate in modal Escape stack so closing listbox never closes parent drawer/dialog
+  useDialogA11y({
+    active: isOpen,
+    isExiting,
+    containerRef: popoverRef,
+    onEscape: () => {
+      setIsOpen(false);
+      triggerRef.current?.focus({ preventScroll: true });
+    },
+    closeOnEsc: true,
+    lockScroll: false,
+    trapFocus: false,
+    initialFocus: false,
+    restoreFocus: false,
+  });
 
   const selectedOption = normalizedOptions.find((opt) => opt.value === value);
   const displayLabel = isCustomSelected
     ? (customOptionLabel || '+ Nhập nhóm mới...')
     : (selectedOption ? selectedOption.label : value || placeholder);
 
-  const handleSelectOption = (optValue: string) => {
+  const handleSelectOption = useCallback((optValue: string) => {
     onChange(optValue);
     setIsOpen(false);
-  };
+    triggerRef.current?.focus({ preventScroll: true });
+  }, [onChange]);
 
-  const handleSelectCustom = () => {
+  const handleSelectCustom = useCallback(() => {
     if (onSelectCustom) {
       onSelectCustom();
     }
     setIsOpen(false);
+    triggerRef.current?.focus({ preventScroll: true });
+  }, [onSelectCustom]);
+
+  const handleTriggerKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
+    if (disabled) return;
+    if (!isOpen) {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        setIsOpen(true);
+      }
+      return;
+    }
+
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      if (totalOptionCount > 0) {
+        setHighlightedIndex((prev) => (prev < 0 ? 0 : (prev + 1) % totalOptionCount));
+      }
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (totalOptionCount > 0) {
+        setHighlightedIndex((prev) => (prev <= 0 ? totalOptionCount - 1 : prev - 1));
+      }
+    } else if (e.key === 'Home') {
+      e.preventDefault();
+      if (totalOptionCount > 0) setHighlightedIndex(0);
+    } else if (e.key === 'End') {
+      e.preventDefault();
+      if (totalOptionCount > 0) setHighlightedIndex(totalOptionCount - 1);
+    } else if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      if (highlightedIndex >= 0 && highlightedIndex < normalizedOptions.length) {
+        handleSelectOption(normalizedOptions[highlightedIndex].value);
+      } else if (customOptionLabel && highlightedIndex === normalizedOptions.length) {
+        handleSelectCustom();
+      } else {
+        setIsOpen(false);
+      }
+    } else if (e.key === 'Tab') {
+      setIsOpen(false);
+    }
   };
+
+  const activeDescendantId =
+    isOpen && highlightedIndex >= 0 ? `${listboxId}-opt-${highlightedIndex}` : undefined;
 
   const popoverContent = shouldRender ? (
     <div
+      id={listboxId}
       ref={popoverRef}
       role="listbox"
+      aria-label={label || placeholder}
       style={
         usePortal && coords
           ? {
@@ -191,7 +264,7 @@ export const AppleListbox: React.FC<AppleListboxProps> = ({
       }
       className={cn(
         !usePortal && 'absolute left-0 right-0 top-full mt-1.5 z-50',
-        'rounded-[18px] bg-white dark:bg-[#1c1c1e] border border-black/[0.08] dark:border-white/[0.14] p-1.5 shadow-[0_18px_44px_-8px_rgba(0,0,0,0.18),0_4px_14px_rgba(0,0,0,0.06),inset_0_1px_0.5px_rgba(255,255,255,0.9)] dark:shadow-[0_22px_54px_-8px_rgba(0,0,0,0.68),0_6px_18px_rgba(0,0,0,0.35),inset_0_1px_0.5px_rgba(255,255,255,0.12)] select-none text-left',
+        'rounded-[18px] bg-white dark:bg-[#1c1c1e] border border-black/[0.08] dark:border-white/[0.14] p-1.5 shadow-fm-popover dark:shadow-fm-popover-dark select-none text-left',
         isExiting
           ? coords?.placement === 'top'
             ? 'apple-picker-close-up pointer-events-none'
@@ -211,28 +284,36 @@ export const AppleListbox: React.FC<AppleListboxProps> = ({
           normalizedOptions.map((opt, optIdx) => {
             const isSelected = !isCustomSelected && opt.value === value;
             const isMiddleCopy = copyIdx === 1;
+            const isHighlighted = isMiddleCopy && highlightedIndex === optIdx;
             return (
               <button
                 key={infiniteLoop ? `${copyIdx}:${opt.value}` : opt.value}
+                id={isMiddleCopy ? `${listboxId}-opt-${optIdx}` : undefined}
                 type="button"
                 role="option"
                 aria-selected={isSelected}
                 aria-hidden={infiniteLoop && !isMiddleCopy ? true : undefined}
-                tabIndex={infiniteLoop && !isMiddleCopy ? -1 : undefined}
+                tabIndex={-1}
+                data-option-index={isMiddleCopy ? optIdx : undefined}
                 data-loop-start={infiniteLoop && optIdx === 0 ? String(copyIdx) : undefined}
                 data-loop-middle={infiniteLoop && isMiddleCopy ? 'true' : undefined}
+                onMouseEnter={() => {
+                  if (isMiddleCopy) setHighlightedIndex(optIdx);
+                }}
                 onClick={() => handleSelectOption(opt.value)}
                 className={cn(
                   'w-full shrink-0 flex items-center justify-between gap-2 px-2.5 py-2 rounded-[11px] text-[13px] tracking-[-0.01em] active:scale-[0.98] transition-[transform,background-color,color] duration-140 ease-spring cursor-pointer text-left',
                   isSelected
-                    ? 'bg-[#0071e3]/[0.1] dark:bg-[#2997ff]/[0.18] text-[#0071e3] dark:text-[#2997ff] font-semibold'
+                    ? 'bg-[#0071e3]/[0.1] dark:bg-[#2997ff]/[0.18] text-[#0066cc] dark:text-[#4da6ff] font-semibold'
+                    : isHighlighted
+                    ? 'bg-black/[0.06] dark:bg-white/[0.11] text-[#1d1d1f] dark:text-[#f5f5f7] font-medium'
                     : 'text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.045] dark:hover:bg-white/[0.08] font-normal'
                 )}
               >
                 <span className="flex items-center gap-2 min-w-0">
                   <span className="w-4 flex items-center justify-center shrink-0">
                     {isSelected && (
-                      <SFCheckmark size={11.5} className="text-[#0071e3] dark:text-[#2997ff]" />
+                      <SFCheckmark size={11.5} className="text-[#0066cc] dark:text-[#4da6ff]" />
                     )}
                   </span>
                   <span className="truncate">{opt.label}</span>
@@ -243,8 +324,8 @@ export const AppleListbox: React.FC<AppleListboxProps> = ({
                     className={cn(
                       'text-[11.5px] tabular-nums min-w-[20px] text-right shrink-0',
                       isSelected
-                        ? 'text-[#0071e3]/85 dark:text-[#2997ff]/90 font-semibold'
-                        : 'text-[#86868b] dark:text-[#98989f] font-medium'
+                        ? 'text-[#0066cc] dark:text-[#4da6ff] font-semibold'
+                        : 'text-[#6e6e73] dark:text-[#98989f] font-medium'
                     )}
                   >
                     {opt.count}
@@ -260,13 +341,21 @@ export const AppleListbox: React.FC<AppleListboxProps> = ({
       {customOptionLabel && (
         <div className="border-t border-black/[0.06] dark:border-white/[0.08] pt-1 mt-1">
           <button
+            id={`${listboxId}-opt-${normalizedOptions.length}`}
             type="button"
+            role="option"
+            aria-selected={isCustomSelected}
+            tabIndex={-1}
+            data-custom-option-index={normalizedOptions.length}
+            onMouseEnter={() => setHighlightedIndex(normalizedOptions.length)}
             onClick={handleSelectCustom}
             className={cn(
               'w-full flex items-center gap-2 px-2.5 py-2 rounded-[11px] text-[13px] tracking-[-0.01em] active:scale-[0.98] transition-[transform,background-color,color] duration-140 ease-spring cursor-pointer text-left',
               isCustomSelected
-                ? 'bg-[#0071e3]/[0.1] dark:bg-[#2997ff]/[0.18] text-[#0071e3] dark:text-[#2997ff] font-semibold'
-                : 'text-[#0071e3] dark:text-[#2997ff] hover:bg-[#0071e3]/[0.08] dark:hover:bg-[#2997ff]/[0.14] font-medium'
+                ? 'bg-[#0071e3]/[0.1] dark:bg-[#2997ff]/[0.18] text-[#0066cc] dark:text-[#4da6ff] font-semibold'
+                : highlightedIndex === normalizedOptions.length
+                ? 'bg-[#0071e3]/[0.1] dark:bg-[#2997ff]/[0.16] text-[#0066cc] dark:text-[#4da6ff] font-medium'
+                : 'text-[#0066cc] dark:text-[#4da6ff] hover:bg-[#0071e3]/[0.08] dark:hover:bg-[#2997ff]/[0.14] font-medium'
             )}
           >
             <span className="w-4 flex items-center justify-center shrink-0">
@@ -297,27 +386,31 @@ export const AppleListbox: React.FC<AppleListboxProps> = ({
           if (disabled) return;
           setIsOpen((prev) => !prev);
         }}
+        onKeyDown={handleTriggerKeyDown}
         aria-haspopup="listbox"
         aria-expanded={isOpen}
+        aria-controls={isOpen ? listboxId : undefined}
+        aria-activedescendant={activeDescendantId}
         aria-invalid={error ? 'true' : undefined}
+        aria-describedby={error ? errorId : undefined}
         className={cn(
-          'w-full min-h-[44px] sm:min-h-0 flex items-center justify-between text-sm font-medium active:scale-[0.98] transition-[transform,background-color,border-color] duration-hover ease-spring text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-macos-blue/50',
+          'w-full min-h-[44px] sm:min-h-0 flex items-center justify-between text-[16px] sm:text-sm font-medium active:scale-[0.98] transition-[transform,background-color,border-color] duration-hover ease-spring text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa]',
           compact ? 'px-3 py-1.5 rounded-control text-[12.5px]' : 'px-3.5 py-2.5 rounded-control',
           disabled
-            ? 'opacity-40 cursor-not-allowed bg-fm-parchment dark:bg-white/5 border-black/10 dark:border-white/10 text-fm-textTertiary'
+            ? 'opacity-40 cursor-not-allowed bg-fm-parchment dark:bg-white/5 border-black/10 dark:border-white/10 text-[#6e6e73] dark:text-[#8e8e93]'
             : 'cursor-pointer border bg-white dark:bg-[#1c1c1e] text-fm-textPrimary shadow-2xs',
           !disabled && isOpen
             ? 'border-[#0071e3] dark:border-[#2997ff] ring-2 ring-[#0071e3]/20 dark:ring-[#2997ff]/25'
             : !disabled && 'border-black/10 dark:border-white/12 hover:border-black/20 dark:hover:border-white/25',
-          error ? 'border-macos-red focus-visible:ring-macos-red/30 focus-visible:shadow-[0_0_12px_rgba(255,56,60,0.25)]' : '',
+          error ? 'border-[#d70015] dark:border-[#ff6961] focus-visible:ring-[#d70015]/40' : '',
           triggerClassName
         )}
       >
-        <span className={cn('truncate', !value && !isCustomSelected && 'text-fm-textTertiary')}>
+        <span className={cn('truncate', !value && !isCustomSelected && 'text-[#6e6e73] dark:text-[#98989f]')}>
           {displayLabel}
         </span>
 
-        <div className="flex items-center gap-1.5 ml-2 text-fm-textTertiary shrink-0">
+        <div className="flex items-center gap-1.5 ml-2 text-[#6e6e73] dark:text-[#98989f] shrink-0">
           <SFChevronDown
             size={compact ? 11.5 : 13}
             className={cn(
@@ -334,7 +427,7 @@ export const AppleListbox: React.FC<AppleListboxProps> = ({
         : popoverContent}
 
       {error && (
-        <p className="text-[11px] text-[#FF383C] dark:text-[#FF4245] font-medium mt-1">
+        <p id={errorId} role="alert" className="text-[11.5px] text-[#d70015] dark:text-[#ff6961] font-medium mt-1">
           {error}
         </p>
       )}

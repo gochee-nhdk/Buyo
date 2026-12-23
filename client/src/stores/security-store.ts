@@ -12,8 +12,9 @@ import {
   wipeVaultKeys,
 } from '../services/localSecretVault';
 import { VAULT_KEY_DB_NAME, type LockCredentialMode } from '../services/storage/vaultKeyStore';
-import { closeDatabaseConnection } from '../services/storage/indexedDb';
+import { closeDatabaseConnection, getActiveDbName } from '../services/storage/indexedDb';
 import { attachmentService } from '../services/attachmentService';
+import { clearSensitiveClipboardNow } from '../lib/clipboardSecurity';
 
 export type { LockCredentialMode };
 
@@ -195,8 +196,10 @@ async function deleteAllIndexedDBDatabases(): Promise<void> {
   if (typeof indexedDB === 'undefined') return;
   const dbNames = new Set<string>([
     'FM_WORKSPACE_DB',
+    getActiveDbName(),
     'fm_live_text_cache',
     'FM_AUTO_SNAPSHOTS_DB',
+    'FM_LOCAL_BACKUP_HANDLE_DB',
     VAULT_KEY_DB_NAME,
   ]);
 
@@ -301,6 +304,7 @@ export const useSecurityStore = create<SecurityState>()(
       lockNow: () => {
         if (get().isLockEnabled) {
           lockVault();
+          void clearSensitiveClipboardNow();
           set({ isLocked: true });
         }
       },
@@ -417,8 +421,9 @@ export const useSecurityStore = create<SecurityState>()(
         closeDatabaseConnection();
         const { closeLiveTextCacheDb } = await import('../services/liveTextService');
         await closeLiveTextCacheDb();
-        // 2. Revoke all cached in-memory blob object URLs
+        // 2. Revoke all cached in-memory blob object URLs & wipe sensitive clipboard
         attachmentService.revokeAllObjectUrls();
+        await clearSensitiveClipboardNow();
         // 3. Destroy vault keys & delete all IndexedDB databases
         await wipeVaultKeys();
         await deleteAllIndexedDBDatabases();
@@ -479,6 +484,7 @@ export const useSecurityStore = create<SecurityState>()(
         const elapsedMinutes = (Date.now() - state.lastActiveTimestamp) / (1000 * 60);
         if (elapsedMinutes >= state.autoLockMinutes) {
           lockVault();
+          void clearSensitiveClipboardNow();
           set({ isLocked: true });
         }
       },

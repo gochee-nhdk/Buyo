@@ -61,8 +61,8 @@ async function handleApiRequest(req, res, forcedPath) {
     return sendError(res, 403, 'Forbidden', 'Origin không nằm trong danh sách cho phép');
   }
 
-  // In hosted production, every POST request must present a valid allowlisted Origin
-  // (prevents open AI/SMTP relay abuse from headless scripts/curl while keeping GET /health open)
+  // In hosted production, every POST request must present an allowlisted browser Origin
+  // (blocks cross-origin browser abuse while keeping GET /health open for platform probes)
   if (method === 'POST' && !requireAllowedOriginInHosted(req, res)) {
     return;
   }
@@ -99,6 +99,10 @@ async function handleApiRequest(req, res, forcedPath) {
     }
   } else if (req.body && typeof req.body === 'object') {
     try {
+      const approxBytes = Buffer.byteLength(JSON.stringify(req.body), 'utf8');
+      if (approxBytes > maxBodyBytes) {
+        return sendError(res, 413, 'PayloadTooLarge', 'Dung lượng yêu cầu vượt quá giới hạn cho phép');
+      }
       req.body = sanitizeObject(req.body);
     } catch (err) {
       if (err && (err.code === 'PAYLOAD_TOO_DEEP' || err.code === 'PAYLOAD_TOO_COMPLEX')) {

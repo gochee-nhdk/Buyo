@@ -40,6 +40,7 @@ const MANAGED_LOCALSTORAGE_SECRET_KEYS = [
   'gemini_api_key',
   'fm_local_smtp_config_v1',
   'fm_user_smtp_vault',
+  'fm_user_preferred_reminder_email',
   'fm_quick_notes_cache',
 ];
 
@@ -259,7 +260,18 @@ async function unwrapMasterKeyWithSecret(
 
 async function toNonExtractableKey(extractableKey: CryptoKey): Promise<CryptoKey> {
   const raw = await getSubtle().exportKey('raw', extractableKey);
-  return getSubtle().importKey('raw', raw, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+  const rawBytes = new Uint8Array(raw);
+  try {
+    return await getSubtle().importKey(
+      'raw',
+      rawBytes,
+      { name: 'AES-GCM', length: 256 },
+      false,
+      ['encrypt', 'decrypt']
+    );
+  } finally {
+    rawBytes.fill(0);
+  }
 }
 
 function dispatchVaultEvent(name: string): void {
@@ -463,6 +475,15 @@ export function lockVault(): void {
   vaultLockedByPolicy = true;
   unlockedSecretCache.clear();
   dispatchVaultEvent(VAULT_LOCKED_EVENT);
+}
+
+/**
+ * Re-hydrate the synchronous unlocked secret RAM cache directly from localStorage ciphertexts.
+ * Used after rollback/restore so raw `fmv2:` strings are cleanly decrypted into RAM instead of poisoned.
+ */
+export async function rehydrateUnlockedCache(): Promise<void> {
+  await flushPendingVaultWrites();
+  await hydrateUnlockedCache();
 }
 
 export async function flushPendingVaultWrites(): Promise<void> {
@@ -680,7 +701,16 @@ async function reencryptAutoSnapshots(oldKey: CryptoKey | null, newKey: CryptoKe
         req.result.createObjectStore('snapshots', { keyPath: 'id' });
       }
     };
-    req.onsuccess = () => resolve(req.result);
+    req.onsuccess = () => {
+      const opened = req.result;
+      opened.onversionchange = () => {
+        try {
+          opened.close();
+        } catch {}
+      };
+      resolve(opened);
+    };
+    req.onblocked = () => reject(new Error('Auto-snapshot database blocked by another tab'));
     req.onerror = () => reject(req.error);
   });
 

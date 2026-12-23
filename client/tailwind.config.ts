@@ -3,6 +3,8 @@ export default {
   content: [
     "./index.html",
     "./src/**/*.{js,ts,jsx,tsx}",
+    "!./src/**/*.test.{js,ts,jsx,tsx}",
+    "!./src/**/*.spec.{js,ts,jsx,tsx}",
   ],
   darkMode: 'class',
   theme: {
@@ -174,6 +176,12 @@ export default {
       boxShadow: {
         '2xs': '0 1px 2px rgba(0, 0, 0, 0.04)',
         'xs': '0 1px 3px rgba(0, 0, 0, 0.06), 0 1px 2px rgba(0, 0, 0, 0.04)',
+        'fm-xs': 'var(--fm-shadow-xs)',
+        'fm-sm': 'var(--fm-shadow-sm)',
+        'fm-md': 'var(--fm-shadow-md)',
+        'fm-modal': 'var(--fm-shadow-modal)',
+        'fm-popover': '0 18px 44px -8px rgba(0, 0, 0, 0.16), 0 4px 14px rgba(0, 0, 0, 0.06)',
+        'fm-popover-dark': '0 22px 54px -8px rgba(0, 0, 0, 0.65), 0 6px 18px rgba(0, 0, 0, 0.35)',
         'fm-card': '0 8px 24px rgba(0, 0, 0, 0.08)',
         'glass': '0 4px 20px rgba(0, 0, 0, 0.04)',
         'glass-hover': '0 12px 28px -6px rgba(0, 0, 0, 0.08)',
@@ -222,21 +230,6 @@ export default {
         'ios-bounce': 'var(--motion-ease-bounce)',
         'ios-smooth': 'var(--motion-ease-smooth)',
       },
-      animation: {
-        'shimmer': 'shimmer 2.5s cubic-bezier(0.4, 0, 0.6, 1) infinite',
-        'ios-enter': 'iosEnter 0.35s cubic-bezier(0.16, 1, 0.3, 1) both',
-      },
-      keyframes: {
-        shimmer: {
-          '0%': { opacity: '0.4' },
-          '50%': { opacity: '0.8' },
-          '100%': { opacity: '0.4' },
-        },
-        iosEnter: {
-          '0%': { opacity: '0', transform: 'translateY(8px) scale(0.99)' },
-          '100%': { opacity: '1', transform: 'translateY(0) scale(1)' },
-        },
-      }
     },
   },
   plugins: [

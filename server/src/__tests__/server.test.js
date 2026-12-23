@@ -1,9 +1,12 @@
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
+const { pathToFileURL } = require('url');
 const { createServer, resolveListenConfig } = require('../index');
+const { handleApiRequest } = require('../app');
 const {
   getClientIp,
+  checkRateLimit,
   sanitizeObject,
   safeJsonParse,
   sanitizeHeaderValue,
@@ -15,6 +18,7 @@ const {
   isPrivateOrReservedIp,
   isAlternativeIpNotation,
   assertSafeSmtpHost,
+  buildTransporter,
   buildReminderEmailHtml,
 } = require('../routes/notifications');
 const {
@@ -181,6 +185,31 @@ async function runTests() {
     assert.strictEqual(bigRes.status, 413, 'Payload > 1MB on /ai/verify-key must return 413');
     assert.strictEqual(bigRes.headers.get('x-content-type-options'), 'nosniff', '413 must include security headers');
 
+    // 6b. Pre-parsed object req.body > maxBodyBytes rejected with 413 in handleApiRequest (SEC-06)
+    const mockPreParsedHeaders = {};
+    let mockPreParsedStatus = 200;
+    let mockPreParsedJson = null;
+    const mockPreParsedRes = {
+      statusCode: 200,
+      setHeader(k, v) { mockPreParsedHeaders[k.toLowerCase()] = v; },
+      getHeader(k) { return mockPreParsedHeaders[k.toLowerCase()]; },
+      status(code) { mockPreParsedStatus = code; this.statusCode = code; return this; },
+      json(body) { mockPreParsedJson = body; return this; },
+      end() { return this; },
+    };
+    await handleApiRequest(
+      {
+        method: 'POST',
+        url: '/api/ai/verify-key',
+        headers: { 'content-type': 'application/json' },
+        body: { apiKey: 'a'.repeat(1_200_000) },
+        socket: { remoteAddress: '127.0.0.1' },
+      },
+      mockPreParsedRes
+    );
+    assert.strictEqual(mockPreParsedStatus, 413, 'Pre-parsed object body > 1MB must return 413');
+    assert.strictEqual(mockPreParsedJson?.error, 'PayloadTooLarge');
+
     // 7. Deeply nested JSON DoS guard (depth > 12 rejected with 400, no prototype pollution bypass)
     let deepObj = { __proto__: { pollutedDeep: true } };
     for (let i = 0; i < 15; i++) deepObj = { nested: deepObj };
@@ -205,29 +234,121 @@ async function runTests() {
     assert.strictEqual(protoQueryRes.status, 200);
     assert.strictEqual(({}).polluted, undefined, 'Query string must not pollute Object.prototype');
 
-    // 9. Proxy IP resolution: prefer x-vercel-forwarded-for > x-real-ip > rightmost X-Forwarded-For hop
-    const ip = getClientIp({
-      headers: { 'x-forwarded-for': '1.2.3.4, 203.0.113.99' },
-      socket: { remoteAddress: '10.0.0.1' },
-    });
-    assert.strictEqual(ip, '203.0.113.99', 'getClientIp must use the rightmost X-Forwarded-For hop');
-    const vercelIp = getClientIp({
-      headers: {
-        'x-vercel-forwarded-for': '198.51.100.77',
-        'x-real-ip': '203.0.113.10',
-        'x-forwarded-for': '1.2.3.4, 203.0.113.99',
-      },
-      socket: { remoteAddress: '10.0.0.1' },
-    });
-    assert.strictEqual(vercelIp, '198.51.100.77', 'getClientIp must prefer x-vercel-forwarded-for on Vercel');
-    const realIp = getClientIp({
-      headers: {
-        'x-real-ip': '203.0.113.10',
-        'x-forwarded-for': '1.2.3.4, 203.0.113.99',
-      },
-      socket: { remoteAddress: '10.0.0.1' },
-    });
-    assert.strictEqual(realIp, '203.0.113.10', 'getClientIp must prefer x-real-ip over x-forwarded-for');
+    // 9. Runtime-scoped Proxy IP resolution (SEC-01: prevent forged x-vercel-forwarded-for / x-real-ip bypass on Render)
+    const savedIpEnv = {
+      VERCEL: process.env.VERCEL,
+      VERCEL_ENV: process.env.VERCEL_ENV,
+      RENDER: process.env.RENDER,
+      RENDER_SERVICE_ID: process.env.RENDER_SERVICE_ID,
+      TRUST_PROXY_REAL_IP: process.env.TRUST_PROXY_REAL_IP,
+    };
+    try {
+      delete process.env.VERCEL;
+      delete process.env.VERCEL_ENV;
+      delete process.env.RENDER;
+      delete process.env.RENDER_SERVICE_ID;
+      delete process.env.TRUST_PROXY_REAL_IP;
+
+      // Default Node runtime: ignores forged x-vercel-forwarded-for & x-real-ip, uses rightmost X-Forwarded-For hop
+      const defaultIp = getClientIp({
+        headers: {
+          'x-vercel-forwarded-for': '198.51.100.77',
+          'x-real-ip': '203.0.113.10',
+          'x-forwarded-for': '1.2.3.4, 203.0.113.99',
+        },
+        socket: { remoteAddress: '10.0.0.1' },
+      });
+      assert.strictEqual(defaultIp, '203.0.113.99', 'Default runtime must ignore forged Vercel/x-real-ip headers and use rightmost X-Forwarded-For hop');
+
+      // Explicit TRUST_PROXY_REAL_IP=true enables x-real-ip locally
+      process.env.TRUST_PROXY_REAL_IP = 'true';
+      const trustedRealIp = getClientIp({
+        headers: {
+          'x-real-ip': '203.0.113.10',
+          'x-forwarded-for': '1.2.3.4, 203.0.113.99',
+        },
+        socket: { remoteAddress: '10.0.0.1' },
+      });
+      assert.strictEqual(trustedRealIp, '203.0.113.10', 'TRUST_PROXY_REAL_IP=true should trust x-real-ip');
+      delete process.env.TRUST_PROXY_REAL_IP;
+
+      // Vercel runtime: prefers x-vercel-forwarded-for > x-real-ip
+      process.env.VERCEL = '1';
+      const vercelIp = getClientIp({
+        headers: {
+          'x-vercel-forwarded-for': '198.51.100.77',
+          'x-real-ip': '203.0.113.10',
+          'x-forwarded-for': '1.2.3.4, 203.0.113.99',
+        },
+        socket: { remoteAddress: '10.0.0.1' },
+      });
+      assert.strictEqual(vercelIp, '198.51.100.77', 'Vercel runtime must prefer x-vercel-forwarded-for');
+      delete process.env.VERCEL;
+
+      // Render runtime: MUST reject forged x-vercel-forwarded-for & x-real-ip, preferring cf-connecting-ip / true-client-ip
+      process.env.RENDER = 'true';
+      const renderCfIp = getClientIp({
+        headers: {
+          'x-vercel-forwarded-for': '198.51.100.77',
+          'x-real-ip': '203.0.113.10',
+          'cf-connecting-ip': '198.51.100.42',
+          'x-forwarded-for': '1.2.3.4, 203.0.113.99',
+        },
+        socket: { remoteAddress: '10.0.0.1' },
+      });
+      assert.strictEqual(renderCfIp, '198.51.100.42', 'Render runtime must reject forged Vercel/real-ip headers and trust cf-connecting-ip');
+
+      // 9b. Rate-limit enforcement + spoof-header resistance on Render
+      const mkMockRes = () => {
+        const hdrs = {};
+        return {
+          statusCode: 200,
+          headers: hdrs,
+          setHeader(k, v) { hdrs[k.toLowerCase()] = v; },
+          status(code) { this.statusCode = code; return this; },
+          json(body) { this.body = body; return this; },
+        };
+      };
+      const rlBucket = `test_render_rl_${Date.now()}`;
+      const r1 = mkMockRes();
+      const r2 = mkMockRes();
+      const r3 = mkMockRes();
+      assert.strictEqual(
+        checkRateLimit(
+          { headers: { 'x-vercel-forwarded-for': '198.51.100.1', 'cf-connecting-ip': '203.0.113.55' }, socket: {} },
+          r1,
+          rlBucket,
+          { max: 2, windowMs: 60_000 }
+        ),
+        true
+      );
+      assert.strictEqual(
+        checkRateLimit(
+          { headers: { 'x-vercel-forwarded-for': '198.51.100.2', 'cf-connecting-ip': '203.0.113.55' }, socket: {} },
+          r2,
+          rlBucket,
+          { max: 2, windowMs: 60_000 }
+        ),
+        true
+      );
+      assert.strictEqual(
+        checkRateLimit(
+          { headers: { 'x-vercel-forwarded-for': '198.51.100.3', 'cf-connecting-ip': '203.0.113.55' }, socket: {} },
+          r3,
+          rlBucket,
+          { max: 2, windowMs: 60_000 }
+        ),
+        false,
+        'Forged x-vercel-forwarded-for rotation must NOT bypass rate limit on Render'
+      );
+      assert.strictEqual(r3.statusCode, 429, 'Rate-limited request must return 429');
+      assert.ok(Number(r3.headers['retry-after']) >= 1, '429 response must include Retry-After header');
+    } finally {
+      for (const [k, v] of Object.entries(savedIpEnv)) {
+        if (v === undefined) delete process.env[k];
+        else process.env[k] = v;
+      }
+    }
 
     // 10. Comprehensive SSRF Protection (IPv4, IPv6, IPv4-mapped IPv6, NAT64, 6to4, decimal/octal/hex, internal hostnames)
     const blockedIps = [
@@ -258,6 +379,13 @@ async function runTests() {
       'ff02::1',
       '2001:db8::1',
       '100::1',
+      '::ffff:0:127.0.0.1',
+      '0:0:0:0:ffff:0:7f00:1',
+      '2001:0000::1',
+      '2001:0002::1',
+      '2001:10::1',
+      '2001:20::1',
+      '3fff::1',
     ];
     for (const badIp of blockedIps) {
       assert.strictEqual(isPrivateOrReservedIp(badIp), true, `SSRF must block private/reserved IP: ${badIp}`);
@@ -303,6 +431,24 @@ async function runTests() {
       body: JSON.stringify({ user: 'test@gmail.com', pass: 'abcd1234', host: 'smtp.gmail.com', port: 22 }),
     });
     assert.strictEqual(badPortRes.status, 400, 'Disallowed SMTP port 22 must be rejected with 400');
+
+    const port25Res = await fetch(`${baseUrl}/api/notifications/verify-smtp`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ user: 'test@gmail.com', pass: 'abcd1234', host: 'smtp.gmail.com', port: 25 }),
+    });
+    assert.strictEqual(port25Res.status, 400, 'Cleartext SMTP port 25 must be rejected with 400 (SEC-03)');
+
+    // 10b. Verify buildTransporter enforces requireTLS unconditionally for non-465 ports (including 2525) & TLS >= 1.2
+    const t2525 = buildTransporter('smtp.example.com', 2525, false, 'user@example.com', 'secretpass', 5000, '93.184.216.34');
+    try {
+      assert.strictEqual(t2525.options.requireTLS, true, 'Port 2525 must enforce requireTLS: true (SEC-03)');
+      assert.strictEqual(t2525.options.tls?.minVersion, 'TLSv1.2', 'SMTP transporter must enforce TLSv1.2 minimum');
+      assert.strictEqual(t2525.options.tls?.rejectUnauthorized, true, 'SMTP transporter must enforce certificate verification');
+      assert.strictEqual(t2525.options.tls?.servername, 'smtp.example.com', 'SMTP transporter must pin TLS SNI servername');
+    } finally {
+      t2525.close();
+    }
 
     // 11. SMTP Header CRLF & Control-Char Injection Rejection
     assert.strictEqual(containsHeaderInjection('Hello\r\nBcc: evil@attacker.com'), true);
@@ -407,11 +553,17 @@ async function runTests() {
     });
     assert.strictEqual(svgOcrRes.status, 400, 'SVG data URL on /ai/extract-image-text must be rejected with 400');
 
-    // 13b. Chat conversation cache isolation by API key hash & 4MB OCR payload cap
+    // 13b. Chat conversation cache isolation by HMAC-SHA256 (SEC-02: non-blocking & zero plaintext key retention)
+    const tStart = Date.now();
     const cacheKeyA = getConversationCacheKey('AIzaSyUserAKey1234567890', 'conv_shared');
     const cacheKeyB = getConversationCacheKey('AIzaSyUserBKey0987654321', 'conv_shared');
+    for (let i = 0; i < 200; i++) {
+      getConversationCacheKey(`AIzaSyBenchKey_${i}_1234567890`, 'conv_bench');
+    }
+    const elapsedMs = Date.now() - tStart;
     assert.notStrictEqual(cacheKeyA, cacheKeyB, 'Chat conversation cache keys must be isolated per API key');
     assert.strictEqual(cacheKeyA.includes('AIzaSy'), false, 'Chat cache key must hash API key, never embed plaintext');
+    assert.ok(elapsedMs < 500, `HMAC-SHA256 cache key derivation must not block event loop (200 keys took ${elapsedMs}ms)`);
 
     const bigOcrPayload = JSON.stringify({
       imageDataUrl: `data:image/png;base64,${'A'.repeat(4_300_000)}`,
@@ -535,9 +687,13 @@ async function runTests() {
     }
     const serverAiSrc = fs.readFileSync(path.join(repoRoot, 'server', 'src', 'routes', 'ai.js'), 'utf8');
     const vercelAiSrc = fs.readFileSync(path.join(repoRoot, 'client', 'api', 'ai', '[action].js'), 'utf8');
-    for (const guard of ['isSafeApiKey', 'redactSecrets', 'parseSafeImageDataUrl']) {
+    for (const guard of ['isSafeApiKey', 'redactSecrets', 'parseSafeImageDataUrl', 'deriveCacheKey']) {
       assert.ok(serverAiSrc.includes(guard), `server ai.js missing guard: ${guard}`);
       assert.ok(vercelAiSrc.includes(guard), `client/api ai/[action].js missing guard: ${guard}`);
+    }
+    for (const removedPattern of ['scryptSync', 'TOKEN_HASH_CACHE']) {
+      assert.strictEqual(serverAiSrc.includes(removedPattern), false, `server ai.js must not retain ${removedPattern} (SEC-02)`);
+      assert.strictEqual(vercelAiSrc.includes(removedPattern), false, `client/api ai/[action].js must not retain ${removedPattern} (SEC-02)`);
     }
 
     // 16. OWASP A09 Structured Redacted Security Audit Logging
@@ -550,6 +706,144 @@ async function runTests() {
     assert.strictEqual(parsedAudit.type, 'security_audit');
     assert.strictEqual(parsedAudit.event, 'test.audit');
     assert.strictEqual(parsedAudit.detail.includes('AIzaSy'), false, 'logSecurityEvent must redact secrets');
+
+    // 17. Runtime ESM verification of Vercel serverless handlers (client/api/_lib/http.js, notifications/[action].js, ai/[action].js)
+    const vercelHttp = await import(pathToFileURL(path.join(repoRoot, 'client', 'api', '_lib', 'http.js')).href);
+    const { default: vercelNotifHandler } = await import(
+      pathToFileURL(path.join(repoRoot, 'client', 'api', 'notifications', '[action].js')).href
+    );
+    const { default: vercelAiHandler } = await import(
+      pathToFileURL(path.join(repoRoot, 'client', 'api', 'ai', '[action].js')).href
+    );
+
+    const makeMockVercelRes = () => {
+      const hdrs = {};
+      return {
+        statusCode: 200,
+        headers: hdrs,
+        body: null,
+        setHeader(k, v) { hdrs[k.toLowerCase()] = v; },
+        getHeader(k) { return hdrs[k.toLowerCase()]; },
+        status(code) { this.statusCode = code; return this; },
+        json(payload) { this.body = payload; return this; },
+        end() { return this; },
+      };
+    };
+
+    const prevVercelFlag = process.env.VERCEL;
+    const prevRenderFlag = process.env.RENDER;
+    const prevLocalDevFlag = process.env.LOCAL_DEV;
+    try {
+      delete process.env.LOCAL_DEV;
+      delete process.env.RENDER;
+      process.env.VERCEL = '1';
+
+      // Vercel runtime trusts x-vercel-forwarded-for
+      assert.strictEqual(
+        vercelHttp.getClientIp({
+          headers: { 'x-vercel-forwarded-for': '198.51.100.88', 'x-forwarded-for': '1.2.3.4, 203.0.113.9' },
+          socket: { remoteAddress: '10.0.0.1' },
+        }),
+        '198.51.100.88',
+        'Vercel http.js must trust x-vercel-forwarded-for when VERCEL=1'
+      );
+
+      // Untrusted Origin blocked with 403 on Vercel notifications handler
+      const vNotifBadOriginRes = makeMockVercelRes();
+      await vercelNotifHandler(
+        {
+          method: 'POST',
+          url: '/api/notifications/verify-smtp',
+          query: { action: 'verify-smtp' },
+          headers: { origin: 'https://evil.example.com', 'content-type': 'application/json' },
+          body: {},
+          socket: { remoteAddress: '10.0.0.1' },
+        },
+        vNotifBadOriginRes
+      );
+      assert.strictEqual(vNotifBadOriginRes.statusCode, 403, 'Vercel notifications handler must block untrusted Origin with 403');
+
+      // Missing Origin in hosted Vercel prod blocked with 403 on notifications & AI POST
+      const vNotifNoOriginRes = makeMockVercelRes();
+      await vercelNotifHandler(
+        {
+          method: 'POST',
+          url: '/api/notifications/verify-smtp',
+          query: { action: 'verify-smtp' },
+          headers: { 'content-type': 'application/json' },
+          body: {},
+          socket: { remoteAddress: '10.0.0.1' },
+        },
+        vNotifNoOriginRes
+      );
+      assert.strictEqual(vNotifNoOriginRes.statusCode, 403, 'Vercel notifications POST without Origin must return 403 when VERCEL=1');
+
+      const vAiNoOriginRes = makeMockVercelRes();
+      await vercelAiHandler(
+        {
+          method: 'POST',
+          url: '/api/ai/verify-key',
+          query: { action: 'verify-key' },
+          headers: { 'content-type': 'application/json' },
+          body: {},
+          socket: { remoteAddress: '10.0.0.1' },
+        },
+        vAiNoOriginRes
+      );
+      assert.strictEqual(vAiNoOriginRes.statusCode, 403, 'Vercel AI POST without Origin must return 403 when VERCEL=1');
+
+      // Port 25 rejected with 400 on Vercel notifications handler
+      const vPort25Res = makeMockVercelRes();
+      await vercelNotifHandler(
+        {
+          method: 'POST',
+          url: '/api/notifications/verify-smtp',
+          query: { action: 'verify-smtp' },
+          headers: { origin: 'https://buyo-studio.vercel.app', 'content-type': 'application/json' },
+          body: { user: 'test@gmail.com', pass: 'abcd1234', host: 'smtp.gmail.com', port: 25 },
+          socket: { remoteAddress: '10.0.0.1' },
+        },
+        vPort25Res
+      );
+      assert.strictEqual(vPort25Res.statusCode, 400, 'Vercel notifications handler must reject cleartext SMTP port 25 with 400');
+
+      // IPv6 Teredo SSRF rejected with 400 on Vercel notifications handler
+      const vSsrfRes = makeMockVercelRes();
+      await vercelNotifHandler(
+        {
+          method: 'POST',
+          url: '/api/notifications/verify-smtp',
+          query: { action: 'verify-smtp' },
+          headers: { origin: 'https://buyo-studio.vercel.app', 'content-type': 'application/json' },
+          body: { user: 'test@gmail.com', pass: 'abcd1234', host: '2001:0000::1', port: 587 },
+          socket: { remoteAddress: '10.0.0.1' },
+        },
+        vSsrfRes
+      );
+      assert.strictEqual(vSsrfRes.statusCode, 400, 'Vercel notifications handler must reject Teredo IPv6 SSRF with 400');
+
+      // Oversized pre-parsed object body rejected with 413 on Vercel AI handler
+      const vAiBigRes = makeMockVercelRes();
+      await vercelAiHandler(
+        {
+          method: 'POST',
+          url: '/api/ai/verify-key',
+          query: { action: 'verify-key' },
+          headers: { origin: 'https://buyo-studio.vercel.app', 'content-type': 'application/json' },
+          body: { apiKey: 'x'.repeat(1_200_000) },
+          socket: { remoteAddress: '10.0.0.1' },
+        },
+        vAiBigRes
+      );
+      assert.strictEqual(vAiBigRes.statusCode, 413, 'Vercel AI handler must reject pre-parsed body > 1MB with 413');
+    } finally {
+      if (prevVercelFlag === undefined) delete process.env.VERCEL;
+      else process.env.VERCEL = prevVercelFlag;
+      if (prevRenderFlag === undefined) delete process.env.RENDER;
+      else process.env.RENDER = prevRenderFlag;
+      if (prevLocalDevFlag === undefined) delete process.env.LOCAL_DEV;
+      else process.env.LOCAL_DEV = prevLocalDevFlag;
+    }
 
     console.log('✅ All stateless backend server & adversarial security tests passed.');
   } finally {

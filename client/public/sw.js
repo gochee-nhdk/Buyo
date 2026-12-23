@@ -110,7 +110,7 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       (async () => {
         try {
-          const preloaded = await event.preloadResponse;
+          const preloaded = await Promise.resolve(event.preloadResponse).catch(() => undefined);
           const res = preloaded || (await fetch(req, { cache: 'no-cache' }));
           if (res && res.ok) {
             const copy = res.clone();
@@ -135,16 +135,18 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       caches.match(req).then((cached) => {
         if (cached) return cached;
-        return fetch(req).then((res) => {
-          if (res && res.ok) {
-            const copy = res.clone();
-            caches
-              .open(CACHE_NAME)
-              .then((cache) => cache.put(req, copy).then(() => trimCache(CACHE_NAME, MAX_CACHE_ENTRIES)))
-              .catch(() => {});
-          }
-          return res;
-        });
+        return fetch(req)
+          .then((res) => {
+            if (res && res.ok) {
+              const copy = res.clone();
+              caches
+                .open(CACHE_NAME)
+                .then((cache) => cache.put(req, copy).then(() => trimCache(CACHE_NAME, MAX_CACHE_ENTRIES)))
+                .catch(() => {});
+            }
+            return res;
+          })
+          .catch(() => Response.error());
       })
     );
     return;
@@ -167,7 +169,7 @@ self.addEventListener('fetch', (event) => {
           }
           return res;
         })
-        .catch(() => caches.match(req))
+        .catch(() => caches.match(req).then((cached) => cached || Response.error()))
     );
     return;
   }
@@ -185,7 +187,7 @@ self.addEventListener('fetch', (event) => {
           }
           return res;
         })
-        .catch(() => cached);
+        .catch(() => cached || Response.error());
       return cached || fetchPromise;
     })
   );

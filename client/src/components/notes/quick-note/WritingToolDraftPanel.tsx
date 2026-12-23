@@ -43,7 +43,9 @@ export const WritingToolDraftPanel: React.FC<WritingToolDraftPanelProps> = React
 
     return (
       <div
-        className="absolute z-50 px-4 py-3.5 rounded-[22px] bg-white/88 dark:bg-[#1c1c24]/88 border border-black/[0.08] dark:border-white/[0.12] shadow-[0_24px_60px_rgba(0,0,0,0.18),0_4px_20px_rgba(168,85,247,0.12),inset_0_1px_0_rgba(255,255,255,0.85)] dark:shadow-[0_28px_72px_rgba(0,0,0,0.78),0_4px_24px_rgba(168,85,247,0.16),inset_0_1px_0_rgba(255,255,255,0.12)] select-none flex flex-col gap-3 transition-[transform,opacity] duration-280 ease-spring apple-draft-card-enter"
+        role="region"
+        aria-label="Bản nháp Writing Tools"
+        className="absolute z-50 px-4 py-3.5 rounded-[22px] bg-white dark:bg-[#1c1c1e] border border-black/[0.08] dark:border-white/[0.12] shadow-fm-modal select-none flex flex-col gap-3 transition-[transform,opacity] duration-280 ease-spring apple-draft-card-enter"
         style={
           isDraftExpanded && aiDraft
             ? {
@@ -69,8 +71,8 @@ export const WritingToolDraftPanel: React.FC<WritingToolDraftPanelProps> = React
         {/* Header */}
         <div className="flex items-center justify-between gap-2 pb-2 border-b border-black/[0.06] dark:border-white/[0.08] shrink-0">
           <div className="flex items-center gap-2 min-w-0">
-            <div className="w-5 h-5 rounded-lg bg-gradient-to-tr from-[#6366f1] via-[#a855f7] to-[#ec4899] text-white flex items-center justify-center shadow-xs shrink-0">
-              <SFWandAndSparkles size={11} className="text-white" />
+            <div className="w-5 h-5 rounded-lg bg-[#0071e3] dark:bg-[#0a84ff] text-white flex items-center justify-center shrink-0">
+              <SFWandAndSparkles size={11} aria-hidden="true" className="text-white" />
             </div>
             <span className="text-[13px] font-semibold tracking-tight text-[#1d1d1f] dark:text-white truncate">
               {aiDraft ? aiDraft.title || 'Bản nháp Writing Tools' : 'Writing Tools đang soạn thảo...'}

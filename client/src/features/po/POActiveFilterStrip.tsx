@@ -129,7 +129,7 @@ export const POActiveFilterStrip: React.FC<POActiveFilterStripProps> = ({
       : DATE_PRESET_LABELS[datePreset];
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-[16px] bg-white dark:bg-[#141418] border border-black/[0.06] dark:border-white/[0.09] shadow-[0_2px_10px_rgba(0,0,0,0.025)] animate-fade-in-up">
+    <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-[16px] bg-white dark:bg-[#141418] border border-black/[0.06] dark:border-white/[0.09] shadow-[0_2px_10px_rgba(0,0,0,0.025)] page-glide-enter">
       <div className="flex flex-wrap items-center gap-1.5">
         <span className="text-[12px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] mr-1 tabular-nums">
           Đang lọc ({filteredCount}/{totalCount}):

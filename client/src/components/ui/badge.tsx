@@ -16,12 +16,12 @@ export const Badge: React.FC<BadgeProps> = ({
   ...props
 }) => {
   const variants = {
-    default: 'bg-black/[0.055] text-fm-textSecondary dark:bg-white/[0.1]',
-    success: 'bg-[#34C759]/14 text-[#1a8238] dark:bg-[#30D158]/20 dark:text-[#30D158]',
-    warning: 'bg-[#FF8D28]/14 text-[#b45309] dark:bg-[#FF9230]/20 dark:text-[#FF9230]',
-    danger: 'bg-[#FF383C]/14 text-[#c1272c] dark:bg-[#FF4245]/20 dark:text-[#FF4245]',
-    info: 'bg-[#0088FF]/12 text-fm-accent dark:bg-[#0091FF]/20',
-    purple: 'bg-[#CB30E0]/12 text-[#9c1fb0] dark:bg-[#DB34F2]/20 dark:text-[#e56ef7]'
+    default: 'bg-black/[0.055] text-[#555558] dark:bg-white/[0.1] dark:text-[#c7c7cc]',
+    success: 'bg-[#34C759]/14 text-[#116b2d] dark:bg-[#30D158]/20 dark:text-[#4ade80]',
+    warning: 'bg-[#FF8D28]/14 text-[#9a4405] dark:bg-[#FF9230]/20 dark:text-[#fbbf24]',
+    danger: 'bg-[#FF383C]/14 text-[#b91c1c] dark:bg-[#FF4245]/20 dark:text-[#ff7875]',
+    info: 'bg-[#0071e3]/12 text-[#005bb5] dark:bg-[#0091FF]/20 dark:text-[#64d2ff]',
+    purple: 'bg-[#CB30E0]/12 text-[#86198f] dark:bg-[#DB34F2]/20 dark:text-[#f0abfc]'
   };
 
   const dotColors = {

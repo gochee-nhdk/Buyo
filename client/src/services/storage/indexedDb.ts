@@ -1,7 +1,164 @@
-// Native IndexedDB Engine with high-performance persistent storage
+// Native IndexedDB Engine with high-performance persistent storage & atomic multi-store transactions
 const DB_NAME = 'FM_WORKSPACE_DB';
 const DB_VERSION = 7;
 const LEGACY_FAKE_TOKEN = 'cloud-web-session';
+const OPEN_BLOCKED_TIMEOUT_MS = 8000;
+const STORAGE_SYNC_CHANNEL_NAME = 'buyo_storage_sync';
+export const STORAGE_SYNC_EVENT = 'buyo:storage-sync';
+
+export class StorageQuotaError extends Error {
+  readonly isQuotaExceeded = true;
+  readonly cause?: unknown;
+
+  constructor(message = 'Bộ nhớ trình duyệt đã đầy (QuotaExceededError).', cause?: unknown) {
+    super(message);
+    this.name = 'QuotaExceededError';
+    this.cause = cause;
+  }
+}
+
+export function isQuotaExceededError(err: unknown): boolean {
+  if (!err) return false;
+  if (err instanceof StorageQuotaError) return true;
+  const obj = err as { name?: string; code?: number; message?: string };
+  if (obj.name === 'QuotaExceededError' || obj.name === 'NS_ERROR_DOM_QUOTA_REACHED' || obj.code === 22 || obj.code === 1014) {
+    return true;
+  }
+  const msg = String(obj.message || '').toLowerCase();
+  return msg.includes('quota') || msg.includes('disk space') || msg.includes('storage full');
+}
+
+function normalizeIdbError(err: unknown, fallbackMessage: string): Error {
+  if (isQuotaExceededError(err)) {
+    return err instanceof StorageQuotaError ? err : new StorageQuotaError(undefined, err);
+  }
+  if (err instanceof Error) return err;
+  return new Error(fallbackMessage);
+}
+
+function getIndexedDbFactory(): IDBFactory | null {
+  if (typeof window !== 'undefined' && window.indexedDB) {
+    return window.indexedDB;
+  }
+  if (typeof indexedDB !== 'undefined' && indexedDB) {
+    return indexedDB;
+  }
+  return null;
+}
+
+const TAB_ID = (() => {
+  try {
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+      return crypto.randomUUID();
+    }
+  } catch {}
+  return `tab_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+})();
+
+interface StorageSyncMessage {
+  type: 'CLOSE_DB' | 'WORKSPACE_MUTATED';
+  sourceTabId: string;
+  dbName?: string;
+  domains?: string[];
+  timestamp: number;
+}
+
+let storageSyncChannel: BroadcastChannel | null = null;
+const inProcessLocks = new Map<string, Promise<unknown>>();
+
+function ensureStorageSyncChannel(): BroadcastChannel | null {
+  if (storageSyncChannel) return storageSyncChannel;
+  if (typeof BroadcastChannel === 'undefined') return null;
+  try {
+    const ch = new BroadcastChannel(STORAGE_SYNC_CHANNEL_NAME);
+    (ch as unknown as { unref?: () => void }).unref?.();
+    ch.onmessage = (event: MessageEvent<StorageSyncMessage>) => {
+      const msg = event?.data;
+      if (!msg || msg.sourceTabId === TAB_ID) return;
+      if (msg.type === 'CLOSE_DB') {
+        if (!msg.dbName || msg.dbName === getActiveDbName()) {
+          closeDatabaseConnection();
+        }
+        return;
+      }
+      if (msg.type === 'WORKSPACE_MUTATED' && typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+        window.dispatchEvent(new CustomEvent('fm:workspace-refresh', { detail: { domains: msg.domains, crossTab: true } }));
+        window.dispatchEvent(new CustomEvent(STORAGE_SYNC_EVENT, { detail: { domains: msg.domains, crossTab: true } }));
+      }
+    };
+    storageSyncChannel = ch;
+    return ch;
+  } catch {
+    return null;
+  }
+}
+
+export function closeStorageSyncChannel(): void {
+  if (!storageSyncChannel) return;
+  try {
+    storageSyncChannel.close();
+  } catch {}
+  storageSyncChannel = null;
+}
+
+export function broadcastCloseDatabase(dbName?: string): void {
+  try {
+    ensureStorageSyncChannel()?.postMessage({
+      type: 'CLOSE_DB',
+      sourceTabId: TAB_ID,
+      dbName: dbName || getActiveDbName(),
+      timestamp: Date.now(),
+    } satisfies StorageSyncMessage);
+  } catch {}
+}
+
+export function notifyCrossTabStorageChange(domains: string[] = ['all']): void {
+  try {
+    ensureStorageSyncChannel()?.postMessage({
+      type: 'WORKSPACE_MUTATED',
+      sourceTabId: TAB_ID,
+      dbName: getActiveDbName(),
+      domains,
+      timestamp: Date.now(),
+    } satisfies StorageSyncMessage);
+  } catch {}
+}
+
+/**
+ * Serializes critical storage operations (backup, restore, wipe) across tabs via Web Locks API
+ * with an in-process async mutex fallback for environments without `navigator.locks`.
+ */
+export async function withExclusiveStorageLock<T>(lockName: string, task: () => Promise<T>): Promise<T> {
+  const runInProcess = async (): Promise<T> => {
+    const prev = inProcessLocks.get(lockName) || Promise.resolve();
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const tail = prev.catch(() => undefined).then(() => gate);
+    inProcessLocks.set(lockName, tail);
+    await prev.catch(() => undefined);
+    try {
+      return await task();
+    } finally {
+      release();
+      if (inProcessLocks.get(lockName) === tail) {
+        inProcessLocks.delete(lockName);
+      }
+    }
+  };
+
+  if (
+    typeof navigator !== 'undefined' &&
+    'locks' in navigator &&
+    navigator.locks &&
+    typeof navigator.locks.request === 'function'
+  ) {
+    return navigator.locks.request(lockName, { mode: 'exclusive' }, () => runInProcess());
+  }
+
+  return runInProcess();
+}
 
 const readPersistedUserId = (): string | null => {
   try {
@@ -54,7 +211,7 @@ export const switchDatabaseUser = async (newUserId?: string | null): Promise<boo
   }
   dbInstance = null;
   dbOpenPromise = null;
-  if (typeof window !== 'undefined' && window.indexedDB) {
+  if (getIndexedDbFactory()) {
     try {
       await getDB();
     } catch (err) {
@@ -76,6 +233,7 @@ export const STORES = {
 } as const;
 
 export type StoreName = (typeof STORES)[keyof typeof STORES];
+export const ALL_STORE_NAMES: readonly StoreName[] = Object.values(STORES);
 
 let dbInstance: IDBDatabase | null = null;
 let dbOpenPromise: Promise<IDBDatabase> | null = null;
@@ -89,16 +247,28 @@ export const getDB = (): Promise<IDBDatabase> => {
     return dbOpenPromise;
   }
 
-  if (typeof window === 'undefined' || !window.indexedDB) {
+  const idb = getIndexedDbFactory();
+  if (!idb) {
     return Promise.reject(new Error('IndexedDB is not supported in this environment'));
   }
+
+  ensureStorageSyncChannel();
 
   const openGeneration = dbGeneration;
   const openUserId = activeUserId;
 
   const openPromise = new Promise<IDBDatabase>((resolve, reject) => {
     const dbName = getActiveDbName();
-    const request = indexedDB.open(dbName, DB_VERSION);
+    let settled = false;
+    let blockedTimer: ReturnType<typeof setTimeout> | null = null;
+    const clearBlockedTimer = () => {
+      if (blockedTimer !== null) {
+        clearTimeout(blockedTimer);
+        blockedTimer = null;
+      }
+    };
+
+    const request = idb.open(dbName, DB_VERSION);
 
     request.onupgradeneeded = (event) => {
       const db = (event.target as IDBOpenDBRequest).result;
@@ -171,7 +341,14 @@ export const getDB = (): Promise<IDBDatabase> => {
     };
 
     request.onsuccess = (event) => {
+      clearBlockedTimer();
       const db = (event.target as IDBOpenDBRequest).result;
+      if (settled) {
+        try {
+          db.close();
+        } catch {}
+        return;
+      }
 
       // Guard against stale open resolving after switchDatabaseUser() changed activeUserId
       if (openGeneration !== dbGeneration || openUserId !== activeUserId) {
@@ -181,6 +358,7 @@ export const getDB = (): Promise<IDBDatabase> => {
         if (dbOpenPromise === openPromise) {
           dbOpenPromise = null;
         }
+        settled = true;
         getDB().then(resolve, reject);
         return;
       }
@@ -217,27 +395,45 @@ export const getDB = (): Promise<IDBDatabase> => {
         console.warn('IndexedDB database error:', (errEvent.target as IDBRequest | null)?.error);
       };
 
+      settled = true;
       resolve(db);
     };
 
     request.onblocked = () => {
-      console.warn('IndexedDB open blocked by another tab - waiting for connection release.');
+      console.warn('IndexedDB open blocked by another tab - requesting connection release.');
+      broadcastCloseDatabase(dbName);
+      if (blockedTimer === null && !settled) {
+        blockedTimer = setTimeout(() => {
+          blockedTimer = null;
+          if (settled) return;
+          settled = true;
+          if (dbOpenPromise === openPromise) {
+            dbOpenPromise = null;
+          }
+          reject(
+            new Error(
+              'Cơ sở dữ liệu cục bộ đang bị tab Buyo khác giữ kết nối. Vui lòng đóng bớt tab khác hoặc tải lại trang.'
+            )
+          );
+        }, OPEN_BLOCKED_TIMEOUT_MS);
+      }
     };
 
     request.onerror = (event) => {
+      clearBlockedTimer();
+      if (settled) return;
+      settled = true;
       if (dbOpenPromise === openPromise) {
         dbOpenPromise = null;
       }
       console.error('IndexedDB open error:', (event.target as IDBOpenDBRequest).error);
-      reject((event.target as IDBOpenDBRequest).error);
+      reject(normalizeIdbError((event.target as IDBOpenDBRequest).error, 'IndexedDB open failed'));
     };
   });
 
   dbOpenPromise = openPromise;
   return openPromise;
 };
-
-
 
 /**
  * Transparently recover from stale/closing IndexedDB connections (e.g. after OS sleep/wake
@@ -258,106 +454,248 @@ const withDbRetry = async <T>(op: (db: IDBDatabase) => Promise<T>): Promise<T> =
   }
 };
 
-export const idbGetAll = async <T>(storeName: StoreName): Promise<T[]> =>
-  withDbRetry((db) => new Promise((resolve, reject) => {
-    const tx = db.transaction(storeName, 'readonly');
-    const store = tx.objectStore(storeName);
-    const request = store.getAll();
+export const idbCount = async (storeName: StoreName): Promise<number> =>
+  withDbRetry(
+    (db) =>
+      new Promise((resolve, reject) => {
+        const tx = db.transaction(storeName, 'readonly');
+        const store = tx.objectStore(storeName);
+        const request = store.count();
 
-    request.onsuccess = () => resolve((request.result as T[]) || []);
-    request.onerror = () => reject(request.error);
-    tx.onabort = () => reject(tx.error || new Error('IndexedDB transaction aborted'));
-  }));
+        request.onsuccess = () => resolve(Number(request.result || 0));
+        request.onerror = () => reject(normalizeIdbError(request.error, 'IndexedDB count failed'));
+        tx.onabort = () => reject(normalizeIdbError(tx.error, 'IndexedDB transaction aborted'));
+      })
+  );
+
+export const idbGetAll = async <T>(storeName: StoreName): Promise<T[]> =>
+  withDbRetry(
+    (db) =>
+      new Promise((resolve, reject) => {
+        const tx = db.transaction(storeName, 'readonly');
+        const store = tx.objectStore(storeName);
+        const request = store.getAll();
+
+        request.onsuccess = () => resolve((request.result as T[]) || []);
+        request.onerror = () => reject(normalizeIdbError(request.error, 'IndexedDB getAll failed'));
+        tx.onabort = () => reject(normalizeIdbError(tx.error, 'IndexedDB transaction aborted'));
+      })
+  );
 
 export const idbGetById = async <T>(storeName: StoreName, id: string): Promise<T | null> =>
-  withDbRetry((db) => new Promise((resolve, reject) => {
-    const tx = db.transaction(storeName, 'readonly');
-    const store = tx.objectStore(storeName);
-    const request = store.get(id);
+  withDbRetry(
+    (db) =>
+      new Promise((resolve, reject) => {
+        const tx = db.transaction(storeName, 'readonly');
+        const store = tx.objectStore(storeName);
+        const request = store.get(id);
 
-    request.onsuccess = () => resolve((request.result as T) || null);
-    request.onerror = () => reject(request.error);
-    tx.onabort = () => reject(tx.error || new Error('IndexedDB transaction aborted'));
-  }));
+        request.onsuccess = () => resolve((request.result as T) || null);
+        request.onerror = () => reject(normalizeIdbError(request.error, 'IndexedDB get failed'));
+        tx.onabort = () => reject(normalizeIdbError(tx.error, 'IndexedDB transaction aborted'));
+      })
+  );
 
 export const idbGetByIndex = async <T>(
   storeName: StoreName,
   indexName: string,
   key: IDBValidKey
 ): Promise<T | null> =>
-  withDbRetry((db) => new Promise((resolve, reject) => {
-    const tx = db.transaction(storeName, 'readonly');
-    const store = tx.objectStore(storeName);
-    if (!store.indexNames.contains(indexName)) {
-      resolve(null);
-      return;
-    }
-    const request = store.index(indexName).get(key);
+  withDbRetry(
+    (db) =>
+      new Promise((resolve, reject) => {
+        const tx = db.transaction(storeName, 'readonly');
+        const store = tx.objectStore(storeName);
+        if (!store.indexNames.contains(indexName)) {
+          resolve(null);
+          return;
+        }
+        const request = store.index(indexName).get(key);
 
-    request.onsuccess = () => resolve((request.result as T) || null);
-    request.onerror = () => reject(request.error);
-    tx.onabort = () => reject(tx.error || new Error('IndexedDB transaction aborted'));
-  }));
+        request.onsuccess = () => resolve((request.result as T) || null);
+        request.onerror = () => reject(normalizeIdbError(request.error, 'IndexedDB index get failed'));
+        tx.onabort = () => reject(normalizeIdbError(tx.error, 'IndexedDB transaction aborted'));
+      })
+  );
 
 export const idbPut = async <T>(storeName: StoreName, item: T): Promise<T> =>
-  withDbRetry((db) => new Promise((resolve, reject) => {
-    const tx = db.transaction(storeName, 'readwrite');
-    const store = tx.objectStore(storeName);
-    const request = store.put(item);
+  withDbRetry(
+    (db) =>
+      new Promise((resolve, reject) => {
+        const tx = db.transaction(storeName, 'readwrite');
+        const store = tx.objectStore(storeName);
+        const request = store.put(item);
 
-    request.onerror = () => reject(request.error || new Error('IndexedDB put failed'));
-    tx.oncomplete = () => resolve(item);
-    tx.onerror = () => reject(tx.error || request.error || new Error('IndexedDB transaction failed'));
-    tx.onabort = () => reject(tx.error || new Error('IndexedDB transaction aborted'));
-  }));
+        request.onerror = () => reject(normalizeIdbError(request.error, 'IndexedDB put failed'));
+        tx.oncomplete = () => resolve(item);
+        tx.onerror = () => reject(normalizeIdbError(tx.error || request.error, 'IndexedDB transaction failed'));
+        tx.onabort = () => reject(normalizeIdbError(tx.error, 'IndexedDB transaction aborted'));
+      })
+  );
 
 export const idbBulkPut = async <T>(storeName: StoreName, items: T[]): Promise<void> =>
-  withDbRetry((db) => new Promise((resolve, reject) => {
-    const tx = db.transaction(storeName, 'readwrite');
-    const store = tx.objectStore(storeName);
+  withDbRetry(
+    (db) =>
+      new Promise((resolve, reject) => {
+        const tx = db.transaction(storeName, 'readwrite');
+        const store = tx.objectStore(storeName);
 
-    items.forEach((item) => {
-      store.put(item);
-    });
+        items.forEach((item) => {
+          store.put(item);
+        });
 
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error || new Error('IndexedDB bulk put failed'));
-    tx.onabort = () => reject(tx.error || new Error('IndexedDB transaction aborted'));
-  }));
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(normalizeIdbError(tx.error, 'IndexedDB bulk put failed'));
+        tx.onabort = () => reject(normalizeIdbError(tx.error, 'IndexedDB transaction aborted'));
+      })
+  );
 
 export const idbDelete = async (storeName: StoreName, id: string): Promise<void> =>
-  withDbRetry((db) => new Promise((resolve, reject) => {
-    const tx = db.transaction(storeName, 'readwrite');
-    const store = tx.objectStore(storeName);
-    const request = store.delete(id);
+  withDbRetry(
+    (db) =>
+      new Promise((resolve, reject) => {
+        const tx = db.transaction(storeName, 'readwrite');
+        const store = tx.objectStore(storeName);
+        const request = store.delete(id);
 
-    request.onerror = () => reject(request.error || new Error('IndexedDB delete failed'));
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error || request.error || new Error('IndexedDB transaction failed'));
-    tx.onabort = () => reject(tx.error || new Error('IndexedDB transaction aborted'));
-  }));
+        request.onerror = () => reject(normalizeIdbError(request.error, 'IndexedDB delete failed'));
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(normalizeIdbError(tx.error || request.error, 'IndexedDB transaction failed'));
+        tx.onabort = () => reject(normalizeIdbError(tx.error, 'IndexedDB transaction aborted'));
+      })
+  );
 
 export const idbClear = async (storeName: StoreName): Promise<void> =>
-  withDbRetry((db) => new Promise((resolve, reject) => {
-    const tx = db.transaction(storeName, 'readwrite');
-    const store = tx.objectStore(storeName);
-    const request = store.clear();
+  withDbRetry(
+    (db) =>
+      new Promise((resolve, reject) => {
+        const tx = db.transaction(storeName, 'readwrite');
+        const store = tx.objectStore(storeName);
+        const request = store.clear();
 
-    request.onerror = () => reject(request.error || new Error('IndexedDB clear failed'));
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error || request.error || new Error('IndexedDB transaction failed'));
-    tx.onabort = () => reject(tx.error || new Error('IndexedDB transaction aborted'));
-  }));
+        request.onerror = () => reject(normalizeIdbError(request.error, 'IndexedDB clear failed'));
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(normalizeIdbError(tx.error || request.error, 'IndexedDB transaction failed'));
+        tx.onabort = () => reject(normalizeIdbError(tx.error, 'IndexedDB transaction aborted'));
+      })
+  );
 
-export const idbClearAll = async (): Promise<void> => {
-  await Promise.all([
-    idbClear(STORES.LINKS),
-    idbClear(STORES.ACCOUNTS),
-    idbClear(STORES.STORES),
-    idbClear(STORES.ACTIVITIES),
-    idbClear(STORES.NOTES),
-    idbClear(STORES.ATTACHMENTS),
-    idbClear(STORES.PURCHASE_ORDERS),
-    idbClear(STORES.PO_FILES),
-  ]);
-};
+/**
+ * Atomic point-in-time snapshot across all requested object stores in a SINGLE readonly transaction.
+ * Prevents torn cross-store references (e.g. notes/attachments or POs/po_files) during concurrent edits.
+ */
+export const idbSnapshotAllStores = async (
+  storeNames: readonly StoreName[] = ALL_STORE_NAMES
+): Promise<Record<StoreName, unknown[]>> =>
+  withDbRetry(
+    (db) =>
+      new Promise((resolve, reject) => {
+        const available = storeNames.filter((name) => db.objectStoreNames.contains(name));
+        const snapshot = {} as Record<StoreName, unknown[]>;
+        for (const name of ALL_STORE_NAMES) {
+          snapshot[name] = [];
+        }
+        if (available.length === 0) {
+          resolve(snapshot);
+          return;
+        }
+        const tx = db.transaction(available, 'readonly');
+        for (const name of available) {
+          const req = tx.objectStore(name).getAll();
+          req.onsuccess = () => {
+            snapshot[name] = (req.result as unknown[]) || [];
+          };
+          req.onerror = () => {
+            reject(normalizeIdbError(req.error, `IndexedDB snapshot read failed (${name})`));
+          };
+        }
+        tx.oncomplete = () => resolve(snapshot);
+        tx.onerror = () => reject(normalizeIdbError(tx.error, 'IndexedDB snapshot transaction failed'));
+        tx.onabort = () => reject(normalizeIdbError(tx.error, 'IndexedDB snapshot transaction aborted'));
+      })
+  );
+
+/**
+ * Atomically replaces the contents of multiple object stores in a SINGLE readwrite transaction.
+ * If any put/clear fails (including QuotaExceededError), IndexedDB aborts and rolls back ALL stores.
+ */
+export const idbReplaceAllStoresAtomic = async (
+  storeData: Partial<Record<StoreName, unknown[]>>
+): Promise<void> =>
+  withDbRetry(
+    (db) =>
+      new Promise((resolve, reject) => {
+        const targetStores = (Object.keys(storeData) as StoreName[]).filter((name) =>
+          db.objectStoreNames.contains(name)
+        );
+        if (targetStores.length === 0) {
+          resolve();
+          return;
+        }
+
+        let tx: IDBTransaction;
+        try {
+          tx = (db.transaction as unknown as (
+            names: StoreName[],
+            mode: IDBTransactionMode,
+            options?: { durability?: 'default' | 'strict' | 'relaxed' }
+          ) => IDBTransaction)(targetStores, 'readwrite', { durability: 'strict' });
+        } catch {
+          tx = db.transaction(targetStores, 'readwrite');
+        }
+
+        let failed = false;
+        const fail = (err: unknown, fallback: string) => {
+          if (failed) return;
+          failed = true;
+          try {
+            tx.abort();
+          } catch {}
+          reject(normalizeIdbError(err, fallback));
+        };
+
+        tx.oncomplete = () => {
+          if (!failed) resolve();
+        };
+        tx.onerror = () => fail(tx.error, 'IndexedDB atomic restore transaction failed');
+        tx.onabort = () => fail(tx.error, 'IndexedDB atomic restore transaction aborted');
+
+        try {
+          for (const storeName of targetStores) {
+            const store = tx.objectStore(storeName);
+            const clearReq = store.clear();
+            clearReq.onerror = () => fail(clearReq.error, `IndexedDB clear failed (${storeName})`);
+            const items = storeData[storeName] || [];
+            for (const item of items) {
+              const putReq = store.put(item);
+              putReq.onerror = () => fail(putReq.error, `IndexedDB put failed (${storeName})`);
+            }
+          }
+        } catch (syncErr) {
+          fail(syncErr, 'IndexedDB atomic restore failed');
+        }
+      })
+  );
+
+/**
+ * Atomically clears all workspace object stores in a single readwrite transaction.
+ */
+export const idbClearAll = async (): Promise<void> =>
+  withDbRetry(
+    (db) =>
+      new Promise((resolve, reject) => {
+        const available = ALL_STORE_NAMES.filter((name) => db.objectStoreNames.contains(name));
+        if (available.length === 0) {
+          resolve();
+          return;
+        }
+        const tx = db.transaction(available, 'readwrite');
+        for (const name of available) {
+          const req = tx.objectStore(name).clear();
+          req.onerror = () => reject(normalizeIdbError(req.error, `IndexedDB clear failed (${name})`));
+        }
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(normalizeIdbError(tx.error, 'IndexedDB clearAll transaction failed'));
+        tx.onabort = () => reject(normalizeIdbError(tx.error, 'IndexedDB clearAll transaction aborted'));
+      })
+  );

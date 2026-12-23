@@ -10,7 +10,7 @@ import {
   savePOReminderSettings,
   sortPurchaseOrders,
 } from '@/services/poService';
-import { computePOStatus, getVietnamTodayISO } from '@/services/poParser';
+import { computePOStatus, getVietnamTodayISO } from '@/services/poDateUtils';
 
 interface POStoreState {
   orders: PurchaseOrderRecord[];

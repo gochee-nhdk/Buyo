@@ -29,6 +29,7 @@ import { Button } from '@/components/ui/button';
 import { ConfirmDeleteDialog } from '@/components/ui/ConfirmDeleteDialog';
 import { AppleSwitch } from '@/components/ui/AppleCheckbox';
 import { cn } from '@/lib/utils';
+import { copySensitiveToClipboard } from '@/lib/clipboardSecurity';
 import { triggerLiquidSpringClick } from '@/services/motionGuardian';
 import toast from 'react-hot-toast';
 
@@ -62,6 +63,7 @@ function formatRelativeAge(iso?: string, nowMs = Date.now()): string {
 export const AiKeysTab: React.FC = React.memo(() => {
   const [geminiKeys, setGeminiKeys] = useState<GeminiKeyItem[]>(() => getGeminiKeysPool());
   const [newKeyInput, setNewKeyInput] = useState('');
+  const [newKeyError, setNewKeyError] = useState<string | null>(null);
   const [isTestingAllKeys, setIsTestingAllKeys] = useState(false);
   const [testingKeyId, setTestingKeyId] = useState<string | null>(null);
   const [isAddingKey, setIsAddingKey] = useState(false);
@@ -112,18 +114,25 @@ export const AiKeysTab: React.FC = React.memo(() => {
   const handleAddGeminiKey = async () => {
     const key = newKeyInput.trim();
     if (!key) {
-      toast.error('Vui lòng nhập Google Gemini API Key.');
+      const msg = 'Vui lòng nhập Google Gemini API Key.';
+      setNewKeyError(msg);
+      toast.error(msg);
       return;
     }
     if (key.startsWith('sk-')) {
-      toast.error('Buyo chỉ hỗ trợ khóa Google Gemini API (bắt đầu bằng AIza... hoặc AQ...).');
+      const msg = 'Buyo chỉ hỗ trợ khóa Google Gemini API (bắt đầu bằng AIza... hoặc AQ...).';
+      setNewKeyError(msg);
+      toast.error(msg);
       return;
     }
     if (geminiKeys.some((k) => k.key === key)) {
-      toast.error('Khóa API này đã tồn tại trong danh sách.');
+      const msg = 'Khóa API này đã tồn tại trong danh sách.';
+      setNewKeyError(msg);
+      toast.error(msg);
       return;
     }
 
+    setNewKeyError(null);
     setIsAddingKey(true);
     try {
       const newItem = addGeminiKey(key);
@@ -460,13 +469,16 @@ export const AiKeysTab: React.FC = React.memo(() => {
                           <button
                             type="button"
                             onClick={() => {
-                              navigator.clipboard
-                                .writeText(item.key)
-                                .then(() => toast.success('Đã sao chép khóa API!'))
-                                .catch(() => toast.error('Không thể sao chép khóa API'));
+                              void copySensitiveToClipboard(item.key).then((copied) => {
+                                if (copied) {
+                                  toast.success('Đã sao chép khóa API! Bộ nhớ tạm sẽ tự xóa sau 45 giây.');
+                                } else {
+                                  toast.error('Không thể sao chép khóa API');
+                                }
+                              });
                             }}
                             className="touch-manipulation text-[#86868b] hover:text-[#0071e3] dark:hover:text-[#2997ff] p-0.5 rounded hover:bg-black/5 dark:hover:bg-white/10 transition-colors cursor-pointer shrink-0"
-                            title="Sao chép khóa API"
+                            title="Sao chép khóa API (tự xóa sau 45s)"
                             aria-label="Sao chép khóa API"
                           >
                             <SFSquareOnSquare size={12.5} />
@@ -571,36 +583,58 @@ export const AiKeysTab: React.FC = React.memo(() => {
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            <div className="relative flex-1">
-              <div className="absolute left-3.5 top-1/2 -translate-y-1/2 flex items-center gap-1.5 pointer-events-none">
-                <GeminiLogo className="w-4 h-4" />
+          <div className="space-y-1.5">
+            <div className="flex items-center gap-2">
+              <div className="relative flex-1">
+                <div className="absolute left-3.5 top-1/2 -translate-y-1/2 flex items-center gap-1.5 pointer-events-none">
+                  <GeminiLogo className="w-4 h-4" />
+                </div>
+                <input
+                  type="password"
+                  value={newKeyInput}
+                  aria-label="Google Gemini API Key"
+                  aria-invalid={Boolean(newKeyError)}
+                  aria-describedby={newKeyError ? 'ai-key-input-error' : undefined}
+                  onChange={(e) => {
+                    setNewKeyInput(e.target.value);
+                    if (newKeyError) setNewKeyError(null);
+                  }}
+                  placeholder="Dán mã Google Gemini API Key (AIzaSy... hoặc AQ.Ab...)"
+                  className={cn(
+                    'w-full pl-9 pr-3.5 py-2 text-[13px] font-mono rounded-xl bg-white dark:bg-white/10 border outline-none text-[#1d1d1f] dark:text-white placeholder-[#86868b] focus-visible:ring-2 transition-colors',
+                    newKeyError
+                      ? 'border-[#ff3b30] dark:border-[#ff453a] focus:border-[#ff3b30] dark:focus:border-[#ff453a] focus-visible:ring-[#ff3b30]/25'
+                      : 'border-black/15 dark:border-white/15 focus:border-[#0071e3] dark:focus:border-[#2997ff] focus-visible:ring-[#0071e3]/25'
+                  )}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      handleAddGeminiKey();
+                    }
+                  }}
+                />
               </div>
-              <input
-                type="password"
-                value={newKeyInput}
-                onChange={(e) => setNewKeyInput(e.target.value)}
-                placeholder="Dán mã Google Gemini API Key (AIzaSy... hoặc AQ.Ab...)"
-                className="w-full pl-9 pr-3.5 py-2 text-[13px] font-mono rounded-xl bg-white dark:bg-white/10 border border-black/15 dark:border-white/15 outline-none text-[#1d1d1f] dark:text-white placeholder-[#86868b] focus:border-[#0071e3] dark:focus:border-[#2997ff] focus-visible:ring-2 focus-visible:ring-[#0071e3]/25 transition-colors"
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault();
-                    handleAddGeminiKey();
-                  }
-                }}
-              />
+              <Button
+                variant="glassProminent"
+                size="sm"
+                onClick={handleAddGeminiKey}
+                disabled={isAddingKey || !newKeyInput.trim()}
+                icon={<SFPlus size={13} />}
+                title="Thêm khóa Google Gemini API"
+                className="rounded-full px-4 h-[38px] whitespace-nowrap"
+              >
+                {isAddingKey ? 'Đang thêm…' : 'Thêm'}
+              </Button>
             </div>
-            <Button
-              variant="glassProminent"
-              size="sm"
-              onClick={handleAddGeminiKey}
-              disabled={isAddingKey || !newKeyInput.trim()}
-              icon={<SFPlus size={13} />}
-              title="Thêm khóa Google Gemini API"
-              className="rounded-full px-4 h-[38px] whitespace-nowrap"
-            >
-              {isAddingKey ? 'Đang thêm…' : 'Thêm'}
-            </Button>
+            {newKeyError && (
+              <p
+                id="ai-key-input-error"
+                role="alert"
+                className="text-[11.5px] font-medium text-[#d70015] dark:text-[#ff453a] pl-1"
+              >
+                {newKeyError}
+              </p>
+            )}
           </div>
         </div>
       </div>

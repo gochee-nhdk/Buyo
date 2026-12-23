@@ -67,7 +67,7 @@ export const ConfirmDeleteDialog: React.FC<ConfirmDeleteDialogProps> = ({
       zIndex={zIndexTokens.dialog}
       title={title}
       overlayClassName="p-3 sm:p-4"
-      contentClassName="relative bg-white dark:bg-[#1c1c1e] rounded-modal max-w-md w-full p-5 sm:p-6 shadow-[0_24px_80px_rgba(0,0,0,0.25),inset_0_1.5px_1px_rgba(255,255,255,0.95)] dark:shadow-[0_28px_84px_rgba(0,0,0,0.6),inset_0_1.5px_1px_rgba(255,255,255,0.12)] border border-black/10 dark:border-white/15"
+      contentClassName="relative bg-white dark:bg-[#1c1c1e] rounded-modal max-w-md w-full p-5 sm:p-6 shadow-fm-modal border border-black/10 dark:border-white/15"
     >
       <CloseButton
         onClick={handleClose}
@@ -76,14 +76,17 @@ export const ConfirmDeleteDialog: React.FC<ConfirmDeleteDialogProps> = ({
       />
 
       <div className="flex items-start gap-4">
-        <div className={`w-10 h-10 ${variant === 'warning' ? 'bg-amber-500/12 dark:bg-amber-500/18 text-amber-600 dark:text-amber-400' : 'bg-rose-500/12 dark:bg-rose-500/18 text-rose-600 dark:text-rose-400'} rounded-card flex items-center justify-center shrink-0`}>
+        <div
+          aria-hidden="true"
+          className={`w-10 h-10 ${variant === 'warning' ? 'bg-amber-500/12 dark:bg-amber-500/18 text-amber-700 dark:text-amber-400' : 'bg-rose-500/12 dark:bg-rose-500/18 text-rose-700 dark:text-rose-400'} rounded-card flex items-center justify-center shrink-0`}
+        >
           <SFExclamationmarkTriangleFill size={20} />
         </div>
 
         <div className="flex-1 min-w-0 pr-6">
-          <h3 className="text-[17px] font-bold text-fm-textPrimary tracking-tight">
+          <h2 className="text-[17px] font-bold text-fm-textPrimary tracking-tight">
             {title}
-          </h3>
+          </h2>
           {itemLabel && (
             <p className="mt-1.5 text-[12.5px] font-medium text-fm-textPrimary truncate bg-black/[0.04] dark:bg-white/[0.08] px-3 py-1 rounded-pill">
               {itemLabel}

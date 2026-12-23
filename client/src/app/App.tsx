@@ -8,9 +8,10 @@ import RoutesConfig from './routes';
 import { useUiStore, resolveTheme } from '@/stores/ui-store';
 import { useNoteStore } from '@/stores/note-store';
 import { usePOStore } from '@/stores/po-store';
+import { useSecurityStore } from '@/stores/security-store';
 import { reminderService } from '@/services/reminderService';
+import { autoBackupManager } from '@/services/autoBackupManager';
 import { warmupBackend } from '@/lib/api';
-import { startApiKeyHealthMonitor } from '@/services/apiKeyHealth';
 import { zIndexTokens } from '@/lib/designTokens';
 import {
   SW_UPDATE_BROADCAST_CHANNEL,
@@ -36,6 +37,7 @@ function ThemeSync() {
   const hasMountedRef = useRef(false);
 
   useEffect(() => {
+    let transitionTimer: number | null = null;
     const applyTheme = () => {
       const resolved = resolveTheme(theme);
       const root = document.documentElement;
@@ -72,9 +74,11 @@ function ThemeSync() {
 
       // Passive theme switch (e.g. system preference or auto-time change)
       if (isCurrentlyDark !== willBeDark) {
-        if (!root.dataset.themeTransition) {
+        if (!root.dataset.themeTransition && !useUiStore.getState().lowPowerMode) {
           root.classList.add('theme-transition');
-          window.setTimeout(() => {
+          if (transitionTimer !== null) window.clearTimeout(transitionTimer);
+          transitionTimer = window.setTimeout(() => {
+            transitionTimer = null;
             root.classList.remove('theme-transition');
           }, 240);
         }
@@ -89,6 +93,14 @@ function ThemeSync() {
 
     applyTheme();
 
+    const clearTransitionTimer = () => {
+      if (transitionTimer !== null) {
+        window.clearTimeout(transitionTimer);
+        transitionTimer = null;
+      }
+      document.documentElement.classList.remove('theme-transition');
+    };
+
     if (theme === 'auto_time') {
       const handleVisibility = () => {
         if (document.visibilityState === 'visible') applyTheme();
@@ -100,14 +112,20 @@ function ThemeSync() {
       return () => {
         clearInterval(interval);
         document.removeEventListener('visibilitychange', handleVisibility);
+        clearTransitionTimer();
       };
     }
 
     if (theme === 'system' && window.matchMedia) {
       const mq = window.matchMedia('(prefers-color-scheme: dark)');
       mq.addEventListener('change', applyTheme);
-      return () => mq.removeEventListener('change', applyTheme);
+      return () => {
+        mq.removeEventListener('change', applyTheme);
+        clearTransitionTimer();
+      };
     }
+
+    return clearTransitionTimer;
   }, [theme]);
 
   return null;
@@ -116,23 +134,47 @@ function ThemeSync() {
 function WorkspaceDataBootstrap() {
   const loadNotes = useNoteStore((s) => s.loadNotes);
   const loadOrders = usePOStore((s) => s.loadOrders);
+  const isLocked = useSecurityStore((s) => s.isLocked);
 
   useEffect(() => {
-    // Load local IndexedDB notes & purchase orders immediately
+    if (isLocked) {
+      return;
+    }
+
+    let cancelled = false;
+    let stopKeyMonitor: (() => void) | null = null;
+
+    // Ensure auto-backup manager initializes cleanly after unlock
+    autoBackupManager.init().catch(() => {});
+
+    // Load local IndexedDB notes & purchase orders immediately when unlocked
     loadNotes().catch(() => {});
     loadOrders({ silent: true }).catch(() => {});
 
     // Wake up Render stateless proxy early (fire-and-forget)
     warmupBackend();
 
-    // Start background reminder watcher & real-time API key health monitor
+    // Start background reminder watcher
     const stopWatcher = reminderService.startMonitoring();
-    const stopKeyMonitor = startApiKeyHealthMonitor();
+
+    // Defer loading apiKeyHealth chunk past initial startup paint (monitor waits 3s before probing anyway)
+    const keyMonitorBootTimer = window.setTimeout(() => {
+      if (cancelled) return;
+      void import('@/services/apiKeyHealth')
+        .then(({ startApiKeyHealthMonitor }) => {
+          if (cancelled) return;
+          stopKeyMonitor = startApiKeyHealthMonitor();
+        })
+        .catch(() => {});
+    }, 2500);
+
     return () => {
+      cancelled = true;
+      window.clearTimeout(keyMonitorBootTimer);
       stopWatcher();
-      stopKeyMonitor();
+      stopKeyMonitor?.();
     };
-  }, [loadNotes, loadOrders]);
+  }, [isLocked, loadNotes, loadOrders]);
 
   return null;
 }
@@ -151,9 +193,11 @@ function LowPowerSync() {
 function UpdateAvailableToast({
   toastId,
   onReload,
+  onDismiss,
 }: {
   toastId: string;
   onReload: () => void;
+  onDismiss: () => void;
 }) {
   const [isUpdating, setIsUpdating] = useState(false);
 
@@ -210,7 +254,10 @@ function UpdateAvailableToast({
             type="button"
             disabled={isUpdating}
             tabIndex={isUpdating ? -1 : 0}
-            onClick={() => toast.dismiss(toastId)}
+            onClick={() => {
+              onDismiss();
+              toast.dismiss(toastId);
+            }}
             aria-label="Để sau"
             title="Để sau"
             className="w-7 h-7 rounded-full inline-flex items-center justify-center text-[#86868b] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/[0.06] dark:hover:bg-white/10 active:scale-90 transition-[color,background-color,transform] duration-micro ease-spring cursor-pointer"
@@ -231,9 +278,12 @@ function ServiceWorkerUpdater() {
     const hasServiceWorker = 'serviceWorker' in navigator;
 
     const appBuildId = readAppBuildId();
+    const SW_REG_UPDATE_INTERVAL_MS = 5 * 60_000;
     let isDisposed = false;
     let refreshing = false;
     let userConfirmedReload = false;
+    let dismissedBuildId: string | null = null;
+    let lastSwRegUpdateAt = 0;
     let reloadFallbackTimer: number | null = null;
     let pollTimer: number | null = null;
     let activeReg: ServiceWorkerRegistration | null = null;
@@ -249,9 +299,7 @@ function ServiceWorkerUpdater() {
         window.clearTimeout(reloadFallbackTimer);
         reloadFallbackTimer = null;
       }
-      requestAnimationFrame(() => {
-        window.location.reload();
-      });
+      window.location.reload();
     };
 
     const applyCleanUpdate = async (waitingWorker?: ServiceWorker | null) => {
@@ -307,18 +355,28 @@ function ServiceWorkerUpdater() {
       finishReload();
     };
 
-    const showUpdateToast = (onReload: () => void) => {
+    const showUpdateToast = (onReload: () => void, targetBuildId: string | null = null) => {
       if (isDisposed || userConfirmedReload) return;
+      const dismissKey = targetBuildId || '__unknown_build__';
+      if (dismissedBuildId && dismissedBuildId === dismissKey) return;
       toast(
-        (t) => <UpdateAvailableToast toastId={t.id} onReload={onReload} />,
+        (t) => (
+          <UpdateAvailableToast
+            toastId={t.id}
+            onReload={onReload}
+            onDismiss={() => {
+              dismissedBuildId = dismissKey;
+            }}
+          />
+        ),
         { id: 'sw-update-available', duration: Infinity }
       );
     };
 
-    const promptUpdate = (waitingWorker: ServiceWorker) => {
+    const promptUpdate = (waitingWorker: ServiceWorker, swBuildId: string | null = null) => {
       showUpdateToast(() => {
         void applyCleanUpdate(waitingWorker);
-      });
+      }, swBuildId);
     };
 
     const handleWaitingWorker = async (waitingWorker: ServiceWorker) => {
@@ -332,7 +390,7 @@ function ServiceWorkerUpdater() {
         waitingWorker.postMessage({ type: 'SKIP_WAITING' });
         return;
       }
-      promptUpdate(waitingWorker);
+      promptUpdate(waitingWorker, swBuildId);
     };
 
     const handleControllerChange = async () => {
@@ -349,7 +407,7 @@ function ServiceWorkerUpdater() {
       } else if (action === 'prompt-reload') {
         showUpdateToast(() => {
           void applyCleanUpdate(null);
-        });
+        }, activeSwBuildId);
       }
     };
     if (hasServiceWorker) {
@@ -388,22 +446,32 @@ function ServiceWorkerUpdater() {
     const checkForUpdates = createThrottledUpdateChecker(async () => {
       if (isDisposed) return;
       if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
-      const [remoteBuildId] = await Promise.all([
-        fetchLatestBuildId(),
-        activeReg ? activeReg.update().catch(() => undefined) : Promise.resolve(undefined),
-      ]);
+      const remoteBuildId = await fetchLatestBuildId();
       if (isDisposed) return;
+
+      const hasNewerRemote = isNewerBuildAvailable(appBuildId, remoteBuildId);
+      const now = Date.now();
+      const shouldPollSwReg =
+        Boolean(activeReg) &&
+        (hasNewerRemote || now - lastSwRegUpdateAt >= SW_REG_UPDATE_INTERVAL_MS);
+
+      if (shouldPollSwReg && activeReg) {
+        lastSwRegUpdateAt = now;
+        await activeReg.update().catch(() => undefined);
+        if (isDisposed) return;
+      }
+
       if (hasServiceWorker && activeReg?.waiting && navigator.serviceWorker.controller) {
         void handleWaitingWorker(activeReg.waiting);
         return;
       }
-      if (isNewerBuildAvailable(appBuildId, remoteBuildId)) {
+      if (hasNewerRemote) {
         try {
           updateChannel?.postMessage({ type: 'UPDATE_AVAILABLE', buildId: remoteBuildId });
         } catch {}
         showUpdateToast(() => {
           void applyCleanUpdate(activeReg?.waiting ?? null);
-        });
+        }, remoteBuildId);
       }
     });
 
@@ -510,11 +578,20 @@ const MAX_VISIBLE_TOASTS = 2;
 function WorkspaceToaster() {
   const [bounds, setBounds] = useState<{ left: number; right: number }>({ left: 16, right: 16 });
   const { toasts } = useToasterStore();
+  const isLocked = useSecurityStore((s) => s.isLocked);
 
-  // Prevent toast flooding: keep at most MAX_VISIBLE_TOASTS visible at once
+  // Security: clear non-system toasts immediately whenever screen lock activates
+  useEffect(() => {
+    if (!isLocked) return;
+    toasts
+      .filter((t) => t.visible && t.id !== 'sw-update-available')
+      .forEach((t) => toast.dismiss(t.id));
+  }, [isLocked, toasts]);
+
+  // Prevent toast flooding: keep at most MAX_VISIBLE_TOASTS normal toasts visible (never evict update toast)
   useEffect(() => {
     toasts
-      .filter((t) => t.visible)
+      .filter((t) => t.visible && t.id !== 'sw-update-available')
       .filter((_, idx) => idx >= MAX_VISIBLE_TOASTS)
       .forEach((t) => toast.dismiss(t.id));
   }, [toasts]);

@@ -1,9 +1,9 @@
-import React, { useEffect, useRef, useCallback } from 'react';
+import React, { useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { cn } from '@/lib/utils';
 import { motionTokens } from '@/lib/motion';
 import { useAnimatedPresence } from '@/hooks/useAnimatedPresence';
-import { acquireBodyScrollLock } from '@/lib/scrollLock';
+import { useDialogA11y } from '@/hooks/useDialogA11y';
 import { zIndexTokens } from '@/lib/designTokens';
 
 export interface AppleLiquidDialogProps {
@@ -17,15 +17,16 @@ export interface AppleLiquidDialogProps {
   children: React.ReactNode | ((props: { handleClose: () => void; isClosing: boolean }) => React.ReactNode);
   title?: string;
   ariaLabel?: string;
+  ariaLabelledBy?: string;
+  ariaDescribedBy?: string;
   closeOnEsc?: boolean;
   closeOnBackdropClick?: boolean;
 }
 
 /**
- * AppleLiquidDialog - macOS 27 Apple Liquid Glass Modal Container
- * Driven by `useAnimatedPresence` with physical spring entrance/exit animations
- * (apple-modal-enter / apple-modal-exit) and liquid glass backdrop transitions
- * (liquid-backdrop-enter / liquid-backdrop-exit).
+ * AppleLiquidDialog - Solid-Surface Apple HIG Modal Container
+ * Driven by `useAnimatedPresence` and `useDialogA11y` (stack-aware Escape,
+ * focus trap, focus restore, and reference-counted scroll lock).
  */
 export const AppleLiquidDialog: React.FC<AppleLiquidDialogProps> = ({
   isOpen,
@@ -38,13 +39,14 @@ export const AppleLiquidDialog: React.FC<AppleLiquidDialogProps> = ({
   children,
   title,
   ariaLabel,
+  ariaLabelledBy,
+  ariaDescribedBy,
   closeOnEsc = true,
   closeOnBackdropClick = true,
 }) => {
   const { shouldRender, isExiting } = useAnimatedPresence(isOpen, motionTokens.duration.exit + 10);
   const lastChildrenRef = useRef<React.ReactNode | null>(null);
   const dialogPanelRef = useRef<HTMLDivElement | null>(null);
-  const previousFocusRef = useRef<HTMLElement | null>(null);
 
   const handleClose = useCallback(() => {
     if (isExiting) return;
@@ -56,64 +58,18 @@ export const AppleLiquidDialog: React.FC<AppleLiquidDialogProps> = ({
     lastChildrenRef.current = typeof children === 'function' ? children({ handleClose, isClosing: false }) : children;
   }
 
-  // Save/restore focus and lock body scroll while dialog is rendered
-  useEffect(() => {
-    if (!shouldRender) return;
-    previousFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const releaseScrollLock = acquireBodyScrollLock();
-
-    // Move focus inside dialog if nothing inside already has focus
-    const panel = dialogPanelRef.current;
-    if (panel && !panel.contains(document.activeElement)) {
-      panel.focus({ preventScroll: true });
-    }
-
-    return () => {
-      releaseScrollLock();
-      const prevEl = previousFocusRef.current;
-      if (prevEl && prevEl.isConnected) {
-        prevEl.focus({ preventScroll: true });
-      }
-      previousFocusRef.current = null;
-    };
-  }, [shouldRender]);
-
-  // Escape key handler + Tab focus trap
-  useEffect(() => {
-    if (!shouldRender || isExiting) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && closeOnEsc) {
-        e.preventDefault();
-        e.stopPropagation();
-        handleClose();
-        return;
-      }
-      if (e.key === 'Tab' && dialogPanelRef.current) {
-        const focusable = Array.from(
-          dialogPanelRef.current.querySelectorAll<HTMLElement>(
-            'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
-          )
-        ).filter((el) => el.offsetParent !== null);
-        if (focusable.length === 0) {
-          e.preventDefault();
-          return;
-        }
-        const first = focusable[0];
-        const last = focusable[focusable.length - 1];
-        if (e.shiftKey && (document.activeElement === first || document.activeElement === dialogPanelRef.current)) {
-          e.preventDefault();
-          last.focus();
-        } else if (!e.shiftKey && document.activeElement === last) {
-          e.preventDefault();
-          first.focus();
-        }
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown, true);
-    return () => {
-      window.removeEventListener('keydown', handleKeyDown, true);
-    };
-  }, [shouldRender, isExiting, handleClose, closeOnEsc]);
+  useDialogA11y({
+    active: shouldRender,
+    isExiting,
+    containerRef: dialogPanelRef,
+    onEscape: handleClose,
+    closeOnEsc,
+    lockScroll: true,
+    trapFocus: true,
+    initialFocus: true,
+    restoreFocus: true,
+    ignoreEscWhenListboxOpen: true,
+  });
 
   if (!shouldRender) return null;
 
@@ -121,11 +77,13 @@ export const AppleLiquidDialog: React.FC<AppleLiquidDialogProps> = ({
     <div
       role="dialog"
       aria-modal="true"
-      aria-label={ariaLabel || title || 'Cửa sổ'}
+      aria-label={ariaLabelledBy ? undefined : (ariaLabel || title || 'Cửa sổ')}
+      aria-labelledby={ariaLabelledBy}
+      aria-describedby={ariaDescribedBy}
       onClick={closeOnBackdropClick && !isExiting ? handleClose : undefined}
       style={{ zIndex }}
       className={cn(
-        'fixed inset-0 flex items-center justify-center pt-[max(0.75rem,env(safe-area-inset-top,0px))] pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] pl-[max(0.75rem,env(safe-area-inset-left,0px))] pr-[max(0.75rem,env(safe-area-inset-right,0px))] sm:p-4 bg-black/40 dark:bg-black/60 select-none',
+        'fixed inset-0 flex items-center justify-center pt-[max(0.75rem,env(safe-area-inset-top,0px))] pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] pl-[max(0.75rem,env(safe-area-inset-left,0px))] pr-[max(0.75rem,env(safe-area-inset-right,0px))] sm:p-4 bg-black/40 dark:bg-black/60',
         isExiting ? 'liquid-backdrop-exit pointer-events-none' : 'liquid-backdrop-enter pointer-events-auto',
         backdropClassName,
         overlayClassName

@@ -7,9 +7,9 @@ export interface CloseButtonProps extends React.ButtonHTMLAttributes<HTMLButtonE
 }
 
 /**
- * Pixel-perfect Apple macOS/iOS standard circular close button.
- * Uses a mathematically balanced, centered Xmark with rounded line caps
- * and liquid glass hover/active micro-interactions.
+ * Apple HIG circular close button.
+ * Visual geometry stays compact on desktop while expanding its hit target to
+ * 44x44px via a transparent pseudo-element on coarse touch pointers.
  */
 export const CloseButton = React.forwardRef<HTMLButtonElement, CloseButtonProps>(
   (
@@ -62,15 +62,17 @@ export const CloseButton = React.forwardRef<HTMLButtonElement, CloseButtonProps>
           'group relative inline-flex items-center justify-center rounded-pill shrink-0 select-none cursor-pointer',
           'bg-black/5 dark:bg-white/10 hover:bg-black/10 dark:hover:bg-white/20 active:bg-black/15 dark:active:bg-white/25',
           'text-fm-textSecondary hover:text-fm-textPrimary',
-          'focus:outline-none focus-visible:ring-2 focus-visible:ring-macos-blue/50',
+          'focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa]',
           'disabled:opacity-40 disabled:cursor-not-allowed',
           'transition-[transform,background-color,color] duration-micro ease-spring active:scale-95 touch-manipulation',
+          "[@media(pointer:coarse)]:after:content-[''] [@media(pointer:coarse)]:after:absolute [@media(pointer:coarse)]:after:left-1/2 [@media(pointer:coarse)]:after:top-1/2 [@media(pointer:coarse)]:after:-translate-x-1/2 [@media(pointer:coarse)]:after:-translate-y-1/2 [@media(pointer:coarse)]:after:w-11 [@media(pointer:coarse)]:after:h-11 [@media(pointer:coarse)]:after:rounded-full",
           sizeConfig.btn,
           className
         )}
         {...props}
       >
         <svg
+          aria-hidden="true"
           viewBox="0 0 16 16"
           fill="none"
           stroke="currentColor"

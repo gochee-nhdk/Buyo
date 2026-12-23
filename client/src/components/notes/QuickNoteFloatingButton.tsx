@@ -24,7 +24,7 @@ export const QuickNoteFloatingButton: React.FC = () => {
   return (
     <div
       className={`hidden sm:block fixed bottom-[calc(env(safe-area-inset-bottom,0px)+1rem)] right-[calc(env(safe-area-inset-right,0px)+1rem)] z-40 print:hidden ${
-        isExiting ? 'apple-modal-panel-exit pointer-events-none' : 'apple-modal-panel-enter'
+        isExiting ? 'apple-modal-exit pointer-events-none' : 'apple-modal-enter'
       }`}
     >
       <button

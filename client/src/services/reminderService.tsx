@@ -4,6 +4,7 @@ import { noteService } from './noteService';
 import { QuickNoteItem, TaskReminder, EmailProviderType } from '@/types/workspace';
 import { useNoteStore } from '@/stores/note-store';
 import { usePOStore } from '@/stores/po-store';
+import { useSecurityStore } from '@/stores/security-store';
 import { getPOReminderSettings, poService } from './poService';
 import {
   addDaysToISO,
@@ -12,7 +13,7 @@ import {
   getVietnamCurrentMinuteOfDay,
   getVietnamTodayISO,
   stripPOPrefix,
-} from './poParser';
+} from './poDateUtils';
 import type { POReminderSettings, PurchaseOrderRecord } from '@/types/po';
 import {
   SFClockFill,
@@ -654,6 +655,8 @@ class ReminderService {
 
   async checkDueReminders(): Promise<void> {
     if (this.isChecking) return;
+    // Security (SEC-05): never reveal note/PO reminders while the local screen shield is locked
+    if (useSecurityStore.getState().isLocked) return;
 
     // Zero-IO fast path: skip opening IndexedDB every 20s when neither notes nor POs have active reminders
     const noteStoreState = useNoteStore.getState();
@@ -740,6 +743,7 @@ class ReminderService {
    * Fire note-level reminder
    */
   async fireNoteReminder(note: QuickNoteItem, isOverdue = false): Promise<void> {
+    if (useSecurityStore.getState().isLocked) return;
     const dedupeKey = `note:${note.id}:${note.reminderAt || ''}`;
     if (this.hasRecentlyFired(dedupeKey)) {
       return;
@@ -755,11 +759,16 @@ class ReminderService {
     playAppleChime();
 
     const titlePrefix = isOverdue ? '⚠️ Nhắc nhở quá hạn: ' : '⏰ Nhắc nhở: ';
-    const plainContent = stripHtmlToText(note.content);
+    const LOCKED_NOTE_MASK = '[Ghi chú đã khóa bằng mã PIN]';
+    const plainContent = note.isLocked ? LOCKED_NOTE_MASK : stripHtmlToText(note.content);
 
     // 1. Desktop Notification
     const noteNotifTitle = `${titlePrefix}${note.title || 'Ghi chú công việc'}`;
-    const noteNotifBody = plainContent ? plainContent.slice(0, 140) : (isOverdue ? 'Công việc này đã quá hạn bạn đặt.' : 'Đã đến thời gian nhắc nhở công việc bạn đã đặt.');
+    const noteNotifBody = note.isLocked
+      ? LOCKED_NOTE_MASK
+      : plainContent
+      ? plainContent.slice(0, 140)
+      : (isOverdue ? 'Công việc này đã quá hạn bạn đặt.' : 'Đã đến thời gian nhắc nhở công việc bạn đã đặt.');
     if (note.reminderNotifyDesktop !== false && 'Notification' in window && Notification.permission === 'granted') {
       try {
         const notif = new Notification(noteNotifTitle, {
@@ -834,6 +843,7 @@ class ReminderService {
    * Fire task-level reminder for a specific checklist item
    */
   async fireTaskReminder(note: QuickNoteItem, task: TaskReminder, isOverdue = false): Promise<void> {
+    if (useSecurityStore.getState().isLocked) return;
     const dedupeKey = `task:${note.id}:${task.id}:${task.reminderAt || ''}`;
     if (this.hasRecentlyFired(dedupeKey)) {
       return;
@@ -843,10 +853,13 @@ class ReminderService {
     playAppleChime();
 
     const titlePrefix = isOverdue ? '⚠️ Nhắc việc quá hạn: ' : '⏰ Nhắc việc: ';
+    const safeTaskText = note.isLocked ? '[Ghi chú đã khóa bằng mã PIN]' : task.taskText;
 
     // 1. Desktop Notification
-    const taskNotifTitle = `${titlePrefix}${task.taskText}`;
-    const taskNotifBody = `Ghi chú: "${note.title || 'Ghi chú mới'}" • ${isOverdue ? 'Đầu việc này đã quá hạn!' : 'Đã đến giờ thực hiện.'}`;
+    const taskNotifTitle = `${titlePrefix}${safeTaskText}`;
+    const taskNotifBody = note.isLocked
+      ? '[Ghi chú đã khóa bằng mã PIN]'
+      : `Ghi chú: "${note.title || 'Ghi chú mới'}" • ${isOverdue ? 'Đầu việc này đã quá hạn!' : 'Đã đến giờ thực hiện.'}`;
     if (note.reminderNotifyDesktop !== false && 'Notification' in window && Notification.permission === 'granted') {
       try {
         const notif = new Notification(taskNotifTitle, {
@@ -872,7 +885,7 @@ class ReminderService {
               {isOverdue ? 'Việc đã quá hạn' : 'Việc cần làm'}
             </span>
             <p className="font-bold text-[13px] text-[#1d1d1f] dark:text-[#f5f5f7] truncate">
-              {task.taskText}
+              {safeTaskText}
             </p>
             <p className="text-[11px] text-[#86868b] dark:text-[#a1a1a6] truncate">
               Trong: {note.title || 'Ghi chú mới'}
@@ -902,10 +915,12 @@ class ReminderService {
     if (note.reminderNotifyEmail && targetEmail) {
       this.sendAutomatedEmail({
         to: targetEmail,
-        subject: `${titlePrefix}${task.taskText}`,
-        content: `Mục việc: "${task.taskText}" trong ghi chú "${note.title || 'Ghi chú công việc'}" đã đến hạn hoàn thành.`,
+        subject: `${titlePrefix}${safeTaskText}`,
+        content: note.isLocked
+          ? '[Ghi chú đã khóa bằng mã PIN] - Vui lòng mở Buyo và nhập mã PIN để xem chi tiết đầu việc.'
+          : `Mục việc: "${task.taskText}" trong ghi chú "${note.title || 'Ghi chú công việc'}" đã đến hạn hoàn thành.`,
         noteTitle: note.title || 'Ghi chú công việc',
-        taskText: task.taskText,
+        taskText: safeTaskText,
         dueAt: task.reminderAt || undefined,
       }).then((res) => {
         if (res.success) {
@@ -988,6 +1003,7 @@ class ReminderService {
     settings: POReminderSettings,
     nowISO: string
   ): Promise<void> {
+    if (useSecurityStore.getState().isLocked) return;
     const dedupeKey = `po:${po.id}:${kind}:${po.deliveryDate}`;
     if (this.hasRecentlyFired(dedupeKey)) return;
     this.markReminderFired(dedupeKey, po.id);
@@ -1074,6 +1090,7 @@ class ReminderService {
     todayISO: string,
     settings: POReminderSettings
   ): Promise<void> {
+    if (useSecurityStore.getState().isLocked) return;
     const dedupeKey = `po:overdue_digest:${todayISO}`;
     if (this.hasRecentlyFired(dedupeKey)) return;
     this.markReminderFired(dedupeKey, overdueList[0].id);

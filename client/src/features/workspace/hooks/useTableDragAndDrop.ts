@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef, useEffect, useLayoutEffect } from 'react';
+import { useState, useCallback, useRef, useLayoutEffect } from 'react';
 import type { WorkspaceTabType } from './useWorkspaceData';
 
 export function useTableDragAndDrop(
@@ -22,6 +22,8 @@ export function useTableDragAndDrop(
   const dropPositionRef = useRef<'top' | 'bottom' | null>(null);
   const dragGhostRef = useRef<HTMLDivElement>(null);
   const pointerPosRef = useRef<{ x: number; y: number } | null>(null);
+  const pendingPointRef = useRef<{ x: number; y: number } | null>(null);
+  const moveRafRef = useRef<number | null>(null);
 
   const positionGhost = useCallback((clientX: number, clientY: number) => {
     pointerPosRef.current = { x: clientX, y: clientY };
@@ -35,6 +37,11 @@ export function useTableDragAndDrop(
   }, []);
 
   const resetDragState = useCallback(() => {
+    if (moveRafRef.current !== null) {
+      cancelAnimationFrame(moveRafRef.current);
+      moveRafRef.current = null;
+    }
+    pendingPointRef.current = null;
     pointerActiveRef.current = false;
     pointerIdRef.current = null;
     draggedIdRef.current = null;
@@ -99,6 +106,15 @@ export function useTableDragAndDrop(
   }, []);
 
   const commitPointerDrop = useCallback(() => {
+    if (moveRafRef.current !== null) {
+      cancelAnimationFrame(moveRafRef.current);
+      moveRafRef.current = null;
+    }
+    if (pendingPointRef.current) {
+      const { x, y } = pendingPointRef.current;
+      pendingPointRef.current = null;
+      updateDropTargetFromPoint(x, y);
+    }
     const sourceId = draggedIdRef.current;
     const targetId = dragOverIdRef.current;
     const pos = dropPositionRef.current;
@@ -106,16 +122,36 @@ export function useTableDragAndDrop(
       onReorder(activeTab, sourceId, targetId, pos);
     }
     resetDragState();
-  }, [activeTab, onReorder, resetDragState]);
+  }, [activeTab, onReorder, resetDragState, updateDropTargetFromPoint]);
 
-  // Pointer & touch global listeners while touch/pen drag is active
-  useEffect(() => {
+  // Attach global drag listeners ONLY while a drag session is active (zero idle non-passive listeners)
+  // and coalesce move events into a single rAF performing DOM reads BEFORE DOM transform writes.
+  useLayoutEffect(() => {
+    if (!draggedId) return;
+
+    const flushPointerMove = () => {
+      moveRafRef.current = null;
+      if (!pointerActiveRef.current || !pendingPointRef.current) return;
+      const { x, y } = pendingPointRef.current;
+      pendingPointRef.current = null;
+      // Phase 1: DOM reads (elementFromPoint + getBoundingClientRect) BEFORE any style mutation
+      updateDropTargetFromPoint(x, y);
+      // Phase 2: GPU compositor transform write
+      positionGhost(x, y);
+    };
+
+    const schedulePointerMove = (clientX: number, clientY: number) => {
+      pendingPointRef.current = { x: clientX, y: clientY };
+      if (moveRafRef.current === null) {
+        moveRafRef.current = requestAnimationFrame(flushPointerMove);
+      }
+    };
+
     const onWindowPointerMove = (e: PointerEvent) => {
       if (!pointerActiveRef.current) return;
       if (pointerIdRef.current !== null && e.pointerId !== pointerIdRef.current) return;
       if (e.cancelable) e.preventDefault();
-      positionGhost(e.clientX, e.clientY);
-      updateDropTargetFromPoint(e.clientX, e.clientY);
+      schedulePointerMove(e.clientX, e.clientY);
     };
 
     const onWindowPointerUp = (e: PointerEvent) => {
@@ -134,8 +170,7 @@ export function useTableDragAndDrop(
       const touch = e.touches[0];
       if (!touch) return;
       if (e.cancelable) e.preventDefault();
-      positionGhost(touch.clientX, touch.clientY);
-      updateDropTargetFromPoint(touch.clientX, touch.clientY);
+      schedulePointerMove(touch.clientX, touch.clientY);
     };
 
     const onWindowTouchEnd = () => {
@@ -151,19 +186,26 @@ export function useTableDragAndDrop(
     window.addEventListener('pointermove', onWindowPointerMove, { passive: false });
     window.addEventListener('pointerup', onWindowPointerUp);
     window.addEventListener('pointercancel', onWindowPointerCancel);
+    window.addEventListener('blur', onWindowPointerCancel);
     window.addEventListener('touchmove', onWindowTouchMove, { passive: false });
     window.addEventListener('touchend', onWindowTouchEnd);
     window.addEventListener('touchcancel', onWindowTouchCancel);
 
     return () => {
+      if (moveRafRef.current !== null) {
+        cancelAnimationFrame(moveRafRef.current);
+        moveRafRef.current = null;
+      }
+      pendingPointRef.current = null;
       window.removeEventListener('pointermove', onWindowPointerMove);
       window.removeEventListener('pointerup', onWindowPointerUp);
       window.removeEventListener('pointercancel', onWindowPointerCancel);
+      window.removeEventListener('blur', onWindowPointerCancel);
       window.removeEventListener('touchmove', onWindowTouchMove);
       window.removeEventListener('touchend', onWindowTouchEnd);
       window.removeEventListener('touchcancel', onWindowTouchCancel);
     };
-  }, [commitPointerDrop, positionGhost, resetDragState, updateDropTargetFromPoint]);
+  }, [draggedId, commitPointerDrop, positionGhost, resetDragState, updateDropTargetFromPoint]);
 
   const handleDragStart = useCallback((id: string, e: React.DragEvent) => {
     e.dataTransfer.setData('text/plain', id);

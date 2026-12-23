@@ -31,18 +31,18 @@ import {
 import toast from 'react-hot-toast';
 import { formatStoreSummary } from '@/features/workspace/utils/storeFormat';
 import { dataService } from '@/services/dataService';
-import { noteService } from '@/services/noteService';
 import { probeAllKeysRealtime } from '@/services/apiKeyHealth';
 import {
   LinkItem,
   AccountItem,
   StoreItem,
-  QuickNoteItem,
 } from '@/types/workspace';
 import { useUiStore, resolveTheme } from '@/stores/ui-store';
 import { useNoteStore } from '@/stores/note-store';
 import { useSecurityStore } from '@/stores/security-store';
 import { cn, sanitizeUrl } from '@/lib/utils';
+import { copySensitiveToClipboard } from '@/lib/clipboardSecurity';
+import { acquireBodyScrollLock } from '@/lib/scrollLock';
 import { CloseButton } from '@/components/ui/close-button';
 import { toggleThemeWithIris } from '@/lib/themeTransition';
 import { useAnimatedPresence } from '@/hooks/useAnimatedPresence';
@@ -179,7 +179,10 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   const [links, setLinks] = useState<LinkItem[]>([]);
   const [accounts, setAccounts] = useState<AccountItem[]>([]);
   const [stores, setStores] = useState<StoreItem[]>([]);
-  const [notes, setNotes] = useState<QuickNoteItem[]>([]);
+  const notes = useNoteStore((s) => s.notes);
+  const isLocked = useSecurityStore((s) => s.isLocked);
+  const dataDirtyRef = useRef(true);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
   const [selectedIndex, setSelectedIndex] = useState<number>(-1);
   const [recentSearches, setRecentSearches] = useState<string[]>([]);
   const [copiedItemId, setCopiedItemId] = useState<string | null>(null);
@@ -191,15 +194,69 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     };
   }, []);
 
+  // Invalidate cached workspace datasets whenever data mutates elsewhere in the app
+  useEffect(() => {
+    const markDirty = () => {
+      dataDirtyRef.current = true;
+    };
+    window.addEventListener('fm:workspace-refresh', markDirty);
+    return () => window.removeEventListener('fm:workspace-refresh', markDirty);
+  }, []);
+
+  // Drop cached decrypted accounts immediately when local screen shield locks
+  useEffect(() => {
+    if (isLocked) {
+      setLinks([]);
+      setAccounts([]);
+      setStores([]);
+      dataDirtyRef.current = true;
+    }
+  }, [isLocked]);
+
+  // Body scroll lock & focus restoration while Spotlight dialog is mounted
+  useEffect(() => {
+    if (!isMounted) return;
+    previousFocusRef.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const releaseScrollLock = acquireBodyScrollLock();
+    return () => {
+      releaseScrollLock();
+      const prev = previousFocusRef.current;
+      previousFocusRef.current = null;
+      if (prev && prev.isConnected) {
+        try {
+          prev.focus({ preventScroll: true });
+        } catch {
+          prev.focus();
+        }
+      }
+    };
+  }, [isMounted]);
+
   const handleQuickCopy = useCallback(async (e: React.MouseEvent, item: PaletteItem) => {
     e.stopPropagation();
     e.preventDefault();
     if (!item.copyText) return;
     try {
-      await navigator.clipboard.writeText(item.copyText);
+      const isSensitive = item.type === 'account' || item.copyLabel === 'mật khẩu';
+      const ok = isSensitive
+        ? await copySensitiveToClipboard(item.copyText)
+        : await navigator.clipboard.writeText(item.copyText).then(
+            () => true,
+            () => false
+          );
+      if (!ok) {
+        toast.error('Trình duyệt từ chối quyền sao chép');
+        return;
+      }
       const key = `${item.type}-${item.id}`;
       setCopiedItemId(key);
-      toast.success(`Đã sao chép ${item.copyLabel || 'nội dung'}!`, { id: `cp-copy-${key}` });
+      toast.success(
+        isSensitive
+          ? `Đã sao chép ${item.copyLabel || 'nội dung'} (tự xóa sau 45s)!`
+          : `Đã sao chép ${item.copyLabel || 'nội dung'}!`,
+        { id: `cp-copy-${key}` }
+      );
       if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
       copyTimerRef.current = setTimeout(() => {
         copyTimerRef.current = null;
@@ -220,16 +277,29 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     setSelectedIndex(idx);
   };
 
-  // Load all workspace data (Links, Accounts, Stores, Notes & To-do) on open
+  // Load workspace data (Links, Accounts, Stores) with cancellation guard & cache invalidation; Notes come directly from useNoteStore
   useEffect(() => {
     if (!isOpen) return;
+    let cancelled = false;
     setQuery('');
     setActiveCategory('all');
     setSelectedIndex(-1);
-    dataService.getLinks().then(setLinks).catch(() => {});
-    dataService.getAccounts().then(setAccounts).catch(() => {});
-    dataService.getStores().then(setStores).catch(() => {});
-    noteService.getAllNotes().then(setNotes).catch(() => {});
+
+    if (dataDirtyRef.current) {
+      Promise.all([
+        dataService.getLinks().catch(() => null),
+        dataService.getAccounts().catch(() => null),
+        dataService.getStores().catch(() => null),
+      ]).then(([nextLinks, nextAccounts, nextStores]) => {
+        if (cancelled) return;
+        if (nextLinks) setLinks(nextLinks);
+        if (nextAccounts) setAccounts(nextAccounts);
+        if (nextStores) setStores(nextStores);
+        if (nextLinks && nextAccounts && nextStores) {
+          dataDirtyRef.current = false;
+        }
+      });
+    }
 
     try {
       const saved = JSON.parse(localStorage.getItem('fm_spotlight_recent') || '[]');
@@ -241,11 +311,15 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     }
 
     const focusTimer = setTimeout(() => {
+      if (cancelled) return;
       inputRef.current?.focus();
       listRef.current?.scrollTo({ top: 0 });
     }, 50);
 
-    return () => clearTimeout(focusTimer);
+    return () => {
+      cancelled = true;
+      clearTimeout(focusTimer);
+    };
   }, [isOpen]);
 
   const handleClose = useCallback(() => {

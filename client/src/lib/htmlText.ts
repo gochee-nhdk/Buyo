@@ -182,6 +182,26 @@ export function htmlToPlainText(
   });
 }
 
+/**
+ * Sanitizes checklist markdown/HTML lines while preserving trailing spaces on each line
+ * so in-progress typing (e.g. "Đem HĐ ") is never stripped during autosave or sync.
+ */
+export function sanitizeChecklistContent(raw?: string | null): string {
+  if (!raw || !raw.trim()) return '- [ ] ';
+  const plain = htmlToPlainText(raw, {
+    blockSeparator: '\n',
+    stripAttachments: true,
+  }).replace(/\r\n/g, '\n');
+
+  const lines = plain
+    .split('\n')
+    .map((line) => line.replace(/^\s+/, ''))
+    .filter((line) => Boolean(line && line.trim()));
+
+  const validLines = lines.filter((line) => /^(?:-\s*)?\[([ xX])\]/.test(line));
+  return validLines.length > 0 ? validLines.join('\n') : '- [ ] ';
+}
+
 const SAFE_RASTER_DATA_URL_RE = /^data:image\/(?:png|jpeg|jpg|gif|webp|bmp|avif);base64,[A-Za-z0-9+/=\s]+$/i;
 const SAFE_PDF_DATA_URL_RE = /^data:application\/pdf;base64,[A-Za-z0-9+/=\s]+$/i;
 const SAFE_GENERIC_DOWNLOAD_DATA_URL_RE =

@@ -14,6 +14,13 @@
  * - Safe from backspace loops: only triggers on explicit user '=' entry
  */
 
+const MAX_EXPR_LENGTH = 2000;
+const MAX_EXPANDED_LENGTH = 4000;
+const MAX_AST_DEPTH = 64;
+const MAX_TOKENS = 512;
+const MAX_VARIABLES = 64;
+const DANGEROUS_VAR_NAMES = new Set(['__proto__', 'constructor', 'prototype']);
+
 // Format numbers with commas (1,234,567.89)
 export const formatMathNumber = (val: number): string => {
   if (isNaN(val) || !isFinite(val)) return '';
@@ -30,18 +37,29 @@ export const formatMathNumber = (val: number): string => {
  * Extracts defined variables from text (e.g. "gia = 50k", "soluong = 3")
  */
 export const extractVariablesFromText = (fullText: string): Record<string, string> => {
-  const vars: Record<string, string> = {};
+  const vars: Record<string, string> = Object.create(null);
   if (!fullText) return vars;
 
   const lines = fullText.split(/[\r\n]+/);
+  let count = 0;
   for (const line of lines) {
+    if (count >= MAX_VARIABLES) break;
     const trimmed = line.trim();
     // Match: varName = expression (single = not ending in another =)
     const match = trimmed.match(/^([a-zA-Z\u00C0-\u1EF9_][a-zA-Z0-9\u00C0-\u1EF9_]*)\s*=\s*([^=]+)$/);
     if (match) {
       const varName = match[1].trim();
       const expr = match[2].trim();
+      if (
+        DANGEROUS_VAR_NAMES.has(varName) ||
+        expr.length > MAX_EXPR_LENGTH
+      ) {
+        continue;
+      }
       if (expr && !/^[a-zA-Z\u00C0-\u1EF9]+$/.test(expr)) {
+        if (!Object.prototype.hasOwnProperty.call(vars, varName)) {
+          count += 1;
+        }
         vars[varName] = expr;
       }
     }
@@ -56,17 +74,37 @@ export const preprocessMathExpression = (
   expr: string,
   variables: Record<string, string> = {}
 ): string => {
+  if (!expr || expr.length > MAX_EXPR_LENGTH) return '';
   let s = expr.trim();
 
   // 1. Strip prefix like "Tổng tiền: " or "Tiền hàng: " or bullets "- [ ] "
   s = s.replace(/^[a-zA-Z\u00C0-\u1EF9\s]+:\s*/i, '');
   s = s.replace(/^[-*•]\s*(?:\[[ xX]\]\s*)?/, '');
 
-  // 2. Replace variables if present (longer names first to avoid partial collision)
-  const varNames = Object.keys(variables).sort((a, b) => b.length - a.length);
+  // 2. Replace variables safely (bounded length & callback replacer to prevent $&/exponential expansion DoS)
+  const varNames = Object.keys(variables)
+    .filter((name) => !DANGEROUS_VAR_NAMES.has(name))
+    .sort((a, b) => b.length - a.length)
+    .slice(0, MAX_VARIABLES);
   for (const v of varNames) {
-    const regex = new RegExp(`\\b${v}\\b`, 'gi');
-    s = s.replace(regex, `(${variables[v]})`);
+    const val = variables[v];
+    if (typeof val !== 'string' || val.length > MAX_EXPR_LENGTH) return '';
+    const escapedVar = v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const regex = new RegExp(`\\b${escapedVar}\\b`, 'gi');
+    const replacement = `(${val})`;
+    let projectedLen = s.length;
+    let overflowed = false;
+    s = s.replace(regex, (match) => {
+      projectedLen += replacement.length - match.length;
+      if (projectedLen > MAX_EXPANDED_LENGTH) {
+        overflowed = true;
+        return match;
+      }
+      return replacement;
+    });
+    if (overflowed || s.length > MAX_EXPANDED_LENGTH) {
+      return '';
+    }
   }
 
   // 3. Suffixes: k / K = 1,000
@@ -144,8 +182,10 @@ function tokenizeMathExpression(input: string): MathToken[] | null {
   const tokens: MathToken[] = [];
   let i = 0;
   const s = input.trim();
+  if (s.length > MAX_EXPANDED_LENGTH) return null;
 
   while (i < s.length) {
+    if (tokens.length >= MAX_TOKENS) return null;
     const ch = s[i];
 
     if (/\s/.test(ch)) {
@@ -214,9 +254,22 @@ function tokenizeMathExpression(input: string): MathToken[] | null {
 class SafeMathAstParser {
   private tokens: MathToken[];
   private pos = 0;
+  private depth = 0;
 
   constructor(tokens: MathToken[]) {
     this.tokens = tokens;
+  }
+
+  private withDepth<T>(fn: () => T): T {
+    this.depth += 1;
+    if (this.depth > MAX_AST_DEPTH) {
+      throw new Error('Expression nesting depth exceeded');
+    }
+    try {
+      return fn();
+    } finally {
+      this.depth -= 1;
+    }
   }
 
   private peek(): MathToken | undefined {
@@ -236,14 +289,16 @@ class SafeMathAstParser {
   }
 
   private parseExpression(): number {
-    let left = this.parseTerm();
-    while (this.peek() && this.peek()!.type === 'OP' && (this.peek()!.value === '+' || this.peek()!.value === '-')) {
-      const op = this.consume().value;
-      const right = this.parseTerm();
-      if (op === '+') left = left + right;
-      else left = left - right;
-    }
-    return left;
+    return this.withDepth(() => {
+      let left = this.parseTerm();
+      while (this.peek() && this.peek()!.type === 'OP' && (this.peek()!.value === '+' || this.peek()!.value === '-')) {
+        const op = this.consume().value;
+        const right = this.parseTerm();
+        if (op === '+') left = left + right;
+        else left = left - right;
+      }
+      return left;
+    });
   }
 
   private parseTerm(): number {
@@ -267,20 +322,24 @@ class SafeMathAstParser {
   }
 
   private parseExponent(): number {
-    let left = this.parseUnary();
-    if (this.peek() && this.peek()!.type === 'OP' && this.peek()!.value === '**') {
-      this.consume();
-      const right = this.parseExponent();
-      return Math.pow(left, right);
-    }
-    return left;
+    return this.withDepth(() => {
+      const left = this.parseUnary();
+      if (this.peek() && this.peek()!.type === 'OP' && this.peek()!.value === '**') {
+        this.consume();
+        const right = this.parseExponent();
+        return Math.pow(left, right);
+      }
+      return left;
+    });
   }
 
   private parseUnary(): number {
     if (this.peek() && this.peek()!.type === 'OP' && (this.peek()!.value === '+' || this.peek()!.value === '-')) {
-      const op = this.consume().value;
-      const factor = this.parseUnary();
-      return op === '-' ? -factor : factor;
+      return this.withDepth(() => {
+        const op = this.consume().value;
+        const factor = this.parseUnary();
+        return op === '-' ? -factor : factor;
+      });
     }
     return this.parsePrimary();
   }
@@ -359,7 +418,9 @@ export const safeEvaluateMath = (
   variables: Record<string, string> = {}
 ): number | null => {
   try {
+    if (!expression || expression.length > MAX_EXPR_LENGTH) return null;
     const sanitized = preprocessMathExpression(expression, variables);
+    if (!sanitized || sanitized.length > MAX_EXPANDED_LENGTH) return null;
 
     // Whitelist check: only allowed mathematical symbols and letters
     if (!/^[0-9+\-*/%().,\s*a-zA-Z_]+$/.test(sanitized)) {

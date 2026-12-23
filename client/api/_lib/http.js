@@ -202,25 +202,53 @@ function escapeHtml(str) {
     .replace(/`/g, '&#96;');
 }
 
-/**
- * Resolve real client IP behind reverse proxies (Vercel / Render / Cloudflare).
- * Prefers platform-verified headers (`x-vercel-forwarded-for`, `x-real-ip`),
- * falling back to the LAST hop appended by the trusted proxy in `x-forwarded-for`
- * so clients cannot spoof the leftmost IP to bypass rate limits.
- */
-function getClientIp(req) {
-  const vercelFwd = req.headers['x-vercel-forwarded-for'];
-  if (typeof vercelFwd === 'string' && vercelFwd.trim().length > 0) {
-    const first = vercelFwd
+function isVercelRuntime() {
+  return process.env.VERCEL === '1' || Boolean(process.env.VERCEL_ENV);
+}
+
+function isRenderRuntime() {
+  return Boolean(
+    process.env.RENDER ||
+    process.env.RENDER_SERVICE_ID ||
+    process.env.RENDER_INSTANCE_ID
+  );
+}
+
+function extractFirstForwardedIp(headerValue) {
+  if (typeof headerValue !== 'string' || headerValue.trim().length === 0) return '';
+  return (
+    headerValue
       .split(',')
       .map((s) => s.trim())
-      .filter(Boolean)[0];
-    if (first) return first;
+      .filter(Boolean)[0] || ''
+  );
+}
+
+/**
+ * Resolve real client IP behind reverse proxies (Vercel / Render / Cloudflare).
+ * Strictly scopes platform-specific headers to their actual runtime so clients
+ * cannot spoof foreign platform headers to bypass rate limits.
+ */
+function getClientIp(req) {
+  if (isVercelRuntime()) {
+    const vercelIp = extractFirstForwardedIp(req.headers['x-vercel-forwarded-for']);
+    if (vercelIp) return vercelIp;
+    const realIp = req.headers['x-real-ip'];
+    if (typeof realIp === 'string' && realIp.trim().length > 0) {
+      return realIp.trim();
+    }
+  } else if (isRenderRuntime()) {
+    const trueClientIp = extractFirstForwardedIp(req.headers['true-client-ip']);
+    if (trueClientIp) return trueClientIp;
+    const cfConnectingIp = extractFirstForwardedIp(req.headers['cf-connecting-ip']);
+    if (cfConnectingIp) return cfConnectingIp;
+  } else if (process.env.TRUST_PROXY_REAL_IP === 'true') {
+    const realIp = req.headers['x-real-ip'];
+    if (typeof realIp === 'string' && realIp.trim().length > 0) {
+      return realIp.trim();
+    }
   }
-  const realIp = req.headers['x-real-ip'];
-  if (typeof realIp === 'string' && realIp.trim().length > 0) {
-    return realIp.trim();
-  }
+
   const fwd = req.headers['x-forwarded-for'];
   if (typeof fwd === 'string' && fwd.length > 0) {
     const hops = fwd
@@ -239,20 +267,38 @@ function checkRateLimit(req, res, bucket, { max = 30, windowMs = 5 * 60 * 1000, 
   const key = `${bucket}:${ip}${keySuffix ? `:${keySuffix}` : ''}`;
   const now = Date.now();
 
-  if (RATE_LIMIT_BUCKETS.size >= MAX_RATE_LIMIT_KEYS) {
+  let entry = RATE_LIMIT_BUCKETS.get(key);
+  if (entry && entry.resetAt <= now) {
+    RATE_LIMIT_BUCKETS.delete(key);
+    entry = undefined;
+  }
+
+  if (!entry && RATE_LIMIT_BUCKETS.size >= MAX_RATE_LIMIT_KEYS) {
     for (const [k, v] of RATE_LIMIT_BUCKETS.entries()) {
       if (v.resetAt <= now) RATE_LIMIT_BUCKETS.delete(k);
     }
-    // Enforce strict memory cap even under high-cardinality IP flood
-    while (RATE_LIMIT_BUCKETS.size >= MAX_RATE_LIMIT_KEYS) {
-      const oldestKey = RATE_LIMIT_BUCKETS.keys().next().value;
-      if (!oldestKey) break;
-      RATE_LIMIT_BUCKETS.delete(oldestKey);
+    if (RATE_LIMIT_BUCKETS.size >= MAX_RATE_LIMIT_KEYS) {
+      for (const [k, v] of RATE_LIMIT_BUCKETS.entries()) {
+        if (v.count <= 1) {
+          RATE_LIMIT_BUCKETS.delete(k);
+          if (RATE_LIMIT_BUCKETS.size < MAX_RATE_LIMIT_KEYS) break;
+        }
+      }
+    }
+    if (RATE_LIMIT_BUCKETS.size >= MAX_RATE_LIMIT_KEYS) {
+      res.setHeader('Retry-After', '60');
+      logSecurityEvent('ratelimit.table_saturated', { bucket, ip });
+      sendError(
+        res,
+        429,
+        'TooManyRequests',
+        'Hệ thống đang bận do lưu lượng truy cập cao. Vui lòng thử lại sau ít phút.'
+      );
+      return false;
     }
   }
 
-  let entry = RATE_LIMIT_BUCKETS.get(key);
-  if (!entry || entry.resetAt <= now) {
+  if (!entry) {
     entry = { count: 0, resetAt: now + windowMs };
     RATE_LIMIT_BUCKETS.set(key, entry);
   }
@@ -359,6 +405,7 @@ export function prepareVercelRequest(req, res, maxBodyBytes = DEFAULT_MAX_BODY_B
 
   if (method === 'OPTIONS') {
     if (!isAllowedOrigin && req.headers?.origin) {
+      logSecurityEvent('auth.origin_denied', { method, ip: getClientIp(req), reason: 'preflight_untrusted_origin' });
       sendError(res, 403, 'Forbidden', 'Origin không nằm trong danh sách cho phép');
       return { handled: true };
     }
@@ -367,6 +414,7 @@ export function prepareVercelRequest(req, res, maxBodyBytes = DEFAULT_MAX_BODY_B
   }
 
   if (req.headers?.origin && !isAllowedOrigin) {
+    logSecurityEvent('auth.origin_denied', { method, ip: getClientIp(req), reason: 'untrusted_origin' });
     sendError(res, 403, 'Forbidden', 'Origin không nằm trong danh sách cho phép');
     return { handled: true };
   }

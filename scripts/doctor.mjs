@@ -144,17 +144,24 @@ const checkStaticRegressionGuards = () => {
   }
 
   // 3. Guard 2026 Security Baseline: HSTS preload + CSP in vercel.json & TLS >= 1.2 in SMTP routes
-  const vercelPath = path.join(ROOT, 'vercel.json');
-  if (fs.existsSync(vercelPath)) {
-    const vercelCfg = JSON.parse(fs.readFileSync(vercelPath, 'utf8'));
-    const rootHeaders = vercelCfg?.headers?.[0]?.headers || [];
-    const hsts = rootHeaders.find((h) => h.key === 'Strict-Transport-Security')?.value || '';
-    const csp = rootHeaders.find((h) => h.key === 'Content-Security-Policy')?.value || '';
-    if (!hsts.includes('preload') || !hsts.includes('includeSubDomains')) {
-      violations.push('vercel.json Strict-Transport-Security must include includeSubDomains and preload');
-    }
-    if (!csp.includes("default-src 'self'") || !csp.includes("frame-ancestors 'none'")) {
-      violations.push("vercel.json Content-Security-Policy must enforce default-src 'self' and frame-ancestors 'none'");
+  for (const relVercel of ['vercel.json', 'client/vercel.json']) {
+    const vercelPath = path.join(ROOT, relVercel);
+    if (fs.existsSync(vercelPath)) {
+      const vercelCfg = JSON.parse(fs.readFileSync(vercelPath, 'utf8'));
+      const rootHeaders = vercelCfg?.headers?.[0]?.headers || [];
+      const hsts = rootHeaders.find((h) => h.key === 'Strict-Transport-Security')?.value || '';
+      const csp = rootHeaders.find((h) => h.key === 'Content-Security-Policy')?.value || '';
+      if (!hsts.includes('preload') || !hsts.includes('includeSubDomains')) {
+        violations.push(`${relVercel} Strict-Transport-Security must include includeSubDomains and preload`);
+      }
+      if (!csp.includes("default-src 'self'") || !csp.includes("frame-ancestors 'none'")) {
+        violations.push(`${relVercel} Content-Security-Policy must enforce default-src 'self' and frame-ancestors 'none'`);
+      }
+      const apiHeaderRule = (vercelCfg?.headers || []).find((rule) => rule.source === '/api/(.*)');
+      const apiCache = apiHeaderRule?.headers?.find((h) => h.key === 'Cache-Control')?.value || '';
+      if (!apiCache.includes('no-store')) {
+        violations.push(`${relVercel} must set Cache-Control: no-store on /api/(.*)`);
+      }
     }
   }
 
@@ -164,6 +171,12 @@ const checkStaticRegressionGuards = () => {
       const smtpSrc = fs.readFileSync(smtpFile, 'utf8');
       if (!smtpSrc.includes("minVersion: 'TLSv1.2'") || !smtpSrc.includes('rejectUnauthorized: true')) {
         violations.push(`${relSmtp} must enforce TLS minVersion TLSv1.2 and rejectUnauthorized: true`);
+      }
+      if (!smtpSrc.includes('requireTLS: !secure') || smtpSrc.includes('requireTLS: !secure && port === 587')) {
+        violations.push(`${relSmtp} must enforce requireTLS: !secure unconditionally for all non-465 SMTP ports`);
+      }
+      if (/ALLOWED_SMTP_PORTS\s*=\s*new Set\(\[[^\]]*\b25\b/.test(smtpSrc)) {
+        violations.push(`${relSmtp} must NOT allow cleartext SMTP port 25 in ALLOWED_SMTP_PORTS`);
       }
     }
   }

@@ -1,9 +1,10 @@
 import assert from 'node:assert';
 import {
   completeChecklistTodoInNote,
+  computeVisibleTodoCount,
   getNormalizedChecklistLines,
   prependChecklistTodoToNote,
-} from './TodayFocusStrip';
+} from './todayFocusHelpers';
 
 // 1. Standard pending checklistContent line -> [x]
 {
@@ -110,4 +111,25 @@ import {
   assert.strictEqual(afterComplete?.taskReminders?.[1].reminderCompleted, false);
 }
 
-console.log('✓ TodayFocusStrip checklist sync & completion tests passed!');
+// 6. Responsive width-aware visible todo pill calculation
+{
+  // Wide desktop strip (1300px) with 5 typical Vietnamese tasks (~210px each): shows ALL 5, no "+2 việc khác"
+  assert.strictEqual(
+    computeVisibleTodoCount([240, 205, 195, 220, 190], 5, 1300, { gap: 8, overflowPillWidth: 120, maxRows: 2 }),
+    5
+  );
+
+  // Narrow container (450px, maxRows=2) with 6 pills (~200px each): fits 3 items + overflow pill cleanly across 2 rows
+  assert.strictEqual(
+    computeVisibleTodoCount([200, 200, 200, 200, 200, 200], 6, 450, { gap: 8, overflowPillWidth: 120, maxRows: 2 }),
+    3
+  );
+
+  // Overflow pill always reserves room when totalPendingCount exceeds measured candidates
+  assert.strictEqual(
+    computeVisibleTodoCount([200, 200, 200], 10, 1300, { gap: 8, overflowPillWidth: 120, maxRows: 2 }),
+    3
+  );
+}
+
+console.log('✓ TodayFocusStrip checklist sync, width-fit & completion tests passed!');

@@ -1211,7 +1211,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
 
       {/* Live Streaming Upload Progress Strip (visible only while uploading or reviewing recent batch) */}
       {uploadQueue.length > 0 && (
-        <div className="px-4 py-3 rounded-[18px] bg-white dark:bg-[#141418] border border-black/[0.06] dark:border-white/[0.09] shadow-[0_2px_10px_rgba(0,0,0,0.03)] space-y-2 animate-fade-in-up">
+        <div className="px-4 py-3 rounded-[18px] bg-white dark:bg-[#141418] border border-black/[0.06] dark:border-white/[0.09] shadow-[0_2px_10px_rgba(0,0,0,0.03)] space-y-2 page-glide-enter">
           <div className="flex items-center justify-between text-[12px]">
             <div className="inline-flex items-center gap-2">
               {isUploading && <SFArrowClockwise size={13} className="animate-spin text-[#0071e3]" />}
@@ -1239,13 +1239,13 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
           <div className="h-1.5 w-full rounded-full bg-black/[0.06] dark:bg-white/[0.09] overflow-hidden">
             <div
               className={cn(
-                'h-full rounded-full transition-[width,background-color] duration-300 ease-smooth',
+                'h-full w-full rounded-full origin-left transition-[transform,background-color] duration-300 ease-smooth',
                 !isUploading && uploadDoneCount === uploadQueue.length
                   ? 'bg-[#34c759] dark:bg-[#30d158]'
                   : 'bg-[#0071e3] dark:bg-[#0a84ff]'
               )}
               style={{
-                width: `${uploadQueue.length > 0 ? Math.round((uploadDoneCount / uploadQueue.length) * 100) : 0}%`,
+                transform: `scaleX(${uploadQueue.length > 0 ? uploadDoneCount / uploadQueue.length : 0})`,
               }}
             />
           </div>
@@ -1289,7 +1289,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
             <div
               ref={tabPillRef}
               aria-hidden="true"
-              className="absolute inset-y-1 left-0 rounded-pill pointer-events-none z-0 liquid-lens-pill-active origin-center transform-gpu opacity-0 transition-opacity duration-micro ease-spring before:content-[''] before:absolute before:inset-x-2.5 before:top-0 before:h-px before:bg-gradient-to-r before:from-transparent before:via-white/85 before:to-transparent before:opacity-80 dark:before:via-white/35"
+              className="absolute inset-y-1 left-0 rounded-pill pointer-events-none z-0 liquid-lens-pill-active origin-center transform-gpu opacity-0 transition-opacity duration-micro ease-spring"
             />
             {FILTER_TABS.map((tab) => {
               const count =
@@ -1424,7 +1424,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
                 }
               }}
               placeholder="Tìm số PO, NCC, mã hàng, barcode..."
-              className="glass-input w-full text-[16px] sm:text-[13px] rounded-full pl-9 pr-9 py-2 placeholder:text-[#86868b]"
+              className="glass-input w-full text-[16px] sm:text-[13px] rounded-full pl-9 pr-9 py-2 placeholder:text-[#6e6e73] dark:placeholder:text-[#98989f]"
             />
             {searchQuery ? (
               <CloseButton
@@ -1508,7 +1508,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
             <div
               ref={viewPillRef}
               aria-hidden="true"
-              className="absolute inset-y-1 left-0 rounded-pill pointer-events-none z-0 liquid-lens-pill-active origin-center transform-gpu opacity-0 transition-opacity duration-micro ease-spring before:content-[''] before:absolute before:inset-x-2.5 before:top-0 before:h-px before:bg-gradient-to-r before:from-transparent before:via-white/85 before:to-transparent before:opacity-80 dark:before:via-white/35"
+              className="absolute inset-y-1 left-0 rounded-pill pointer-events-none z-0 liquid-lens-pill-active origin-center transform-gpu opacity-0 transition-opacity duration-micro ease-spring"
             />
             <button
               type="button"

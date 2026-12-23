@@ -139,17 +139,44 @@ export const ACCEPTED_BACKUP_APP_NAMES = new Set<string>([
   BUYO_BACKUP_APP_NAME,
   FM_BACKUP_APP_NAME,
 ]);
-export const FM_BACKUP_VERSION = '1.2' as const;
+export const FM_BACKUP_VERSION = '1.3' as const;
 
-/** Serialized representation of a binary attachment (Blob → base64) */
+/** Serialized representation of a binary attachment (Blob -> base64) */
 export interface SerializedAttachment {
   id: string;
   name: string;
   type: string;
   size: number;
   dataBase64: string; // Blob converted to base64
-  hash?: string;      // SHA-256 content checksum for deduplication (BUG-012)
+  hash?: string;      // SHA-256 checksum of raw binary bytes (dedup + integrity)
   createdAt: string;
+}
+
+/** Serialized representation of an original Purchase Order PDF/image file (Blob -> base64) */
+export interface SerializedPOFile {
+  id: string;
+  poId: string;
+  name: string;
+  mimeType: string;
+  size: number;
+  dataBase64: string;
+  hash: string;       // SHA-256 checksum of raw binary bytes
+  createdAt: string;
+}
+
+/** Portable custom note/checklist template persisted in localStorage */
+export interface SerializedCustomNoteTemplate {
+  id: string;
+  name: string;
+  subtitle: string;
+  icon: string;
+  color: QuickNoteColor;
+  noteType: 'note' | 'checklist';
+  isChecklist?: boolean;
+  isCustom?: boolean;
+  title: string;
+  contentHtml: string;
+  checklistContent?: string;
 }
 
 /** Granular, human-auditable summary of every backed-up domain */
@@ -157,6 +184,7 @@ export interface FMBackupManifest {
   schemaVersion: string;
   generatedAt: string;
   noteFormattingPreserved: true;
+  binaryHashMode?: 'raw-bytes';
   links: { total: number; favorites: number; categories: string[] };
   accounts: { total: number; favorites: number; withPasswords: number };
   stores: { total: number; favorites: number };
@@ -177,6 +205,8 @@ export interface FMBackupManifest {
   };
   attachments: { total: number; totalBytes: number };
   poOrders?: { total: number; received: number; active: number };
+  poFiles?: { total: number; totalBytes: number };
+  customTemplates?: { total: number };
   hasCompanyProfile?: boolean;
   activities: { total: number };
   settingsKeys: string[];
@@ -191,8 +221,10 @@ export interface FMBackupPayload {
   attachments: SerializedAttachment[];
   activities: ActivityLogItem[];
   poOrders?: unknown[];     // Purchase Orders (structured Buyo PO records)
+  poFiles?: SerializedPOFile[]; // Original PO PDF/image binaries from STORES.PO_FILES
   poReminderSettings?: Record<string, unknown>; // PO delivery reminder schedule & preferences
   companyProfile?: CompanyProfile | null;       // Optional Enterprise Profile (incl. logo PNG)
+  customNoteTemplates?: SerializedCustomNoteTemplate[]; // User-created Quick Note & To-do templates
   poFolders?: unknown[];   // legacy v1.1 backward compatibility
   suppliers?: unknown[];   // legacy backward compatibility (removed)
   issues?: unknown[];      // legacy backward compatibility (removed)
@@ -200,7 +232,9 @@ export interface FMBackupPayload {
     theme: string;
     lowPowerMode?: boolean;
     lowPowerModeUserSet?: boolean;
+    exportExcelIncludePasswords?: boolean;
     sidebarCollapsed?: boolean;
+    todayStripCollapsed?: boolean;
     preferredEmail?: string;
     preferredEmailProvider?: EmailProviderType;
     preferredAiModel?: string;
@@ -217,15 +251,17 @@ export interface FMBackupSecrets {
   geminiApiKeysPool?: string;
   geminiApiKey?: string;
   smtpConfig?: string;
+  preferredReminderEmail?: string;
 }
 
 /** Top-level .buyobackup (and legacy .fmbackup) file structure */
 export interface FMBackupFile {
   header: {
-    version: typeof FM_BACKUP_VERSION | '1.1' | '1.0';
+    version: typeof FM_BACKUP_VERSION | '1.2' | '1.1' | '1.0';
     appName: typeof BUYO_BACKUP_APP_NAME | typeof FM_BACKUP_APP_NAME;
     exportedAt: string; // ISO timestamp
     checksum: string;   // SHA-256 hex of serialized payload string
+    headerChecksum?: string; // v1.3: SHA-256 hex authenticating header fields + payload checksum
     encrypted: boolean;
     totalItems: {
       links: number;
@@ -235,6 +271,8 @@ export interface FMBackupFile {
       todos?: number;
       attachments: number;
       poOrders?: number;
+      poFiles?: number;
+      customTemplates?: number;
       poFolders?: number;
     };
   };
@@ -246,12 +284,14 @@ export interface BackupExportOptions {
   includeActivities?: boolean;       // default: true
   includeAccountPasswords?: boolean; // default: true (requires passphrase when true)
   includeSecrets?: boolean;          // default: false (API Key & SMTP; requires passphrase when true)
+  includeAttachments?: boolean;      // default: true
+  includePOFiles?: boolean;          // default: true
   passphrase?: string;               // Required when includeAccountPasswords or includeSecrets is true
 }
 
 /** Options for import */
 export interface BackupImportOptions {
-  conflictStrategy: 'skip' | 'overwrite' | 'merge';
+  conflictStrategy: 'skip' | 'overwrite' | 'merge' | 'replace';
   restoreSettings?: boolean;   // default: false (safer)
   restoreSecrets?: boolean;    // default: true when encrypted backup contains secrets
   passphrase?: string;         // Required if backup was encrypted
@@ -267,9 +307,14 @@ export interface BackupImportResult {
   todos: number;
   attachments: number;
   poOrders?: number;
+  poFiles?: number;
+  customTemplates?: number;
   poFolders?: number;
   companyProfileRestored?: boolean;
   secretsRestored?: boolean;
+  verified?: boolean;
+  preRestoreSnapshotId?: string;
+  warnings?: string[];
   skipped: number;
   errors: string[];
 }

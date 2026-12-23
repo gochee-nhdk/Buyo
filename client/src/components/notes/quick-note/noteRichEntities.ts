@@ -1,5 +1,5 @@
 import { sanitizeUrl } from '@/lib/utils';
-import { extractSmartChipsFromText, type SmartOcrChip } from '@/services/liveTextService';
+import { extractSmartChipsFromText, type SmartOcrChip } from '@/services/smartChips';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 1. ADAPTIVE APPLE NOTE TEXT COLOR PALETTE (Light & Dark Mode WCAG AA)

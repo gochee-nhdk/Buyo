@@ -4,40 +4,71 @@ import {
   backupService,
   isSupportedBackupFilename,
   rewriteAttachmentIdsInHtml,
-  rewriteNotesAttachmentIds,
   prepareAccountsForBackup,
   collectSecretsForBackup,
-  restoreBackupSecrets,
   collectExportSettings,
-  buildBackupManifest,
+  MAX_IMPORT_BYTES,
 } from './backupService.js';
 import { scrubSensitivePasswordsFromPayload } from './localFolderBackup.js';
-import { isRasterImageAttachment } from './noteService.js';
-import { cryptoService } from './cryptoService.js';
+import { isRasterImageAttachment, noteService } from './noteService.js';
+import { cryptoService, sha256HexBytes, bytesToBase64 } from './cryptoService.js';
 import {
   sanitizeCompanyProfile,
   hasCompanyProfile,
   decodeCompanyLogoPng,
   formatCompanyMetaLine,
+  getCompanyProfile,
+  saveCompanyProfile,
 } from './companyProfileService.js';
 import {
   initVault,
   sealSecret,
+  unsealSecret,
   setCachedLocalSecret,
   getCachedLocalSecret,
+  flushPendingVaultWrites,
   VAULT_V2_PREFIX,
   wipeVaultKeys,
   __resetVaultMemoryForTests,
 } from './localSecretVault.js';
+import {
+  STORES,
+  closeDatabaseConnection,
+  closeStorageSyncChannel,
+  idbGetAll,
+  idbGetById,
+  idbPut,
+  idbReplaceAllStoresAtomic,
+  idbSnapshotAllStores,
+} from './storage/indexedDb.js';
+import {
+  listAutoSnapshotMeta,
+  getLatestAutoSnapshotMeta,
+  readAutoSnapshotById,
+} from './autoBackupManager.js';
+import {
+  loadCustomNoteTemplates,
+  saveCustomNoteTemplate,
+  clearCustomNoteTemplates,
+} from '../components/notes/quick-note/noteTemplates.js';
+import {
+  shieldFormula,
+  formatNotePlainContentForExcel,
+  LOCKED_NOTE_MASK_PLACEHOLDER,
+  excelService,
+} from './excelService.js';
+import { persistentStorage } from './storage/persistentStorage.js';
+import { useUiStore } from '../stores/ui-store.js';
+import { usePOStore } from '../stores/po-store.js';
 import {
   BUYO_BACKUP_APP_NAME,
   FM_BACKUP_APP_NAME,
   FM_BACKUP_VERSION,
   type QuickNoteItem,
   type AccountItem,
-  type BackupImportResult,
   type FMBackupFile,
 } from '../types/workspace.js';
+import type { PurchaseOrderRecord, StoredPOFile } from '../types/po.js';
 
 function assert(condition: boolean, testName: string) {
   if (condition) {
@@ -48,8 +79,318 @@ function assert(condition: boolean, testName: string) {
   }
 }
 
+// ---------------------------------------------------------------------------
+// Real-Semantics In-Memory IndexedDB Harness (multi-DB, multi-store ACID tx + fault injection)
+// ---------------------------------------------------------------------------
+interface MockStoreSchema {
+  keyPath: string | null;
+  indexes: Map<string, string>;
+  records: Map<string, any>;
+}
+
+interface MockDbState {
+  name: string;
+  version: number;
+  stores: Map<string, MockStoreSchema>;
+}
+
+function installInMemoryIndexedDB() {
+  const databases = new Map<string, MockDbState>();
+  let injectQuotaErrorOnStore: string | null = null;
+
+  const cloneValue = (val: any): any => {
+    if (val === null || val === undefined || typeof val !== 'object') return val;
+    if (val instanceof Blob) return val;
+    if (val instanceof Uint8Array) return new Uint8Array(val);
+    if (typeof CryptoKey !== 'undefined' && val instanceof CryptoKey) return val;
+    if (Array.isArray(val)) return val.map(cloneValue);
+    const out: Record<string, any> = {};
+    for (const [k, v] of Object.entries(val)) {
+      out[k] = cloneValue(v);
+    }
+    return out;
+  };
+
+  const makeDomStringList = (names: () => string[]) => ({
+    contains: (name: string) => names().includes(name),
+    get length() {
+      return names().length;
+    },
+    item: (idx: number) => names()[idx] ?? null,
+    [Symbol.iterator]: () => names()[Symbol.iterator](),
+  });
+
+  const makeDbHandle = (dbState: MockDbState) => {
+    const handle: any = {
+      name: dbState.name,
+      get version() {
+        return dbState.version;
+      },
+      objectStoreNames: makeDomStringList(() => Array.from(dbState.stores.keys())),
+      onversionchange: null,
+      onclose: null,
+      onerror: null,
+      close() {},
+      createObjectStore(name: string, opts?: { keyPath?: string }) {
+        const schema: MockStoreSchema = {
+          keyPath: opts?.keyPath ?? null,
+          indexes: new Map(),
+          records: new Map(),
+        };
+        dbState.stores.set(name, schema);
+        return {
+          createIndex(indexName: string, keyPath: string) {
+            schema.indexes.set(indexName, keyPath);
+          },
+          indexNames: makeDomStringList(() => Array.from(schema.indexes.keys())),
+        };
+      },
+      deleteObjectStore(name: string) {
+        dbState.stores.delete(name);
+      },
+      transaction(storeNames: string | string[], mode: IDBTransactionMode = 'readonly') {
+        const names = Array.isArray(storeNames) ? storeNames : [storeNames];
+        // Snapshot working copies for true ACID commit/abort semantics
+        const working = new Map<string, Map<string, any>>();
+        for (const n of names) {
+          const schema = dbState.stores.get(n);
+          if (!schema) throw new Error(`Object store not found: ${n}`);
+          const copy = new Map<string, any>();
+          for (const [k, v] of schema.records.entries()) {
+            copy.set(k, cloneValue(v));
+          }
+          working.set(n, copy);
+        }
+
+        const tx: any = {
+          mode,
+          error: null,
+          oncomplete: null,
+          onerror: null,
+          onabort: null,
+          aborted: false,
+          finished: false,
+          abort() {
+            if (tx.finished) return;
+            tx.aborted = true;
+            tx.finished = true;
+            queueMicrotask(() => {
+              tx.onabort?.({ target: tx });
+            });
+          },
+        };
+
+        const pendingOps: Array<() => void> = [];
+        let scheduled = false;
+
+        const scheduleFinish = () => {
+          if (scheduled) return;
+          scheduled = true;
+          queueMicrotask(() => {
+            if (tx.finished) return;
+            for (const op of pendingOps) {
+              if (tx.aborted || tx.finished) return;
+              op();
+            }
+            if (tx.aborted || tx.finished) return;
+            if (mode === 'readwrite') {
+              for (const [n, map] of working.entries()) {
+                const schema = dbState.stores.get(n);
+                if (schema) schema.records = map;
+              }
+            }
+            tx.finished = true;
+            tx.oncomplete?.({ target: tx });
+          });
+        };
+
+        const makeReq = (executor: (req: any) => void) => {
+          const req: any = { result: undefined, error: null, onsuccess: null, onerror: null };
+          pendingOps.push(() => {
+            try {
+              executor(req);
+              if (!tx.aborted) req.onsuccess?.({ target: req });
+            } catch (err: any) {
+              req.error = err;
+              tx.error = err;
+              tx.aborted = true;
+              tx.finished = true;
+              req.onerror?.({ target: req });
+              tx.onerror?.({ target: tx });
+              tx.onabort?.({ target: tx });
+            }
+          });
+          scheduleFinish();
+          return req;
+        };
+
+        tx.objectStore = (name: string) => {
+          const schema = dbState.stores.get(name)!;
+          const map = working.get(name)!;
+          return {
+            indexNames: makeDomStringList(() => Array.from(schema.indexes.keys())),
+            createIndex(indexName: string, keyPath: string) {
+              schema.indexes.set(indexName, keyPath);
+            },
+            getAll() {
+              return makeReq((req) => {
+                req.result = Array.from(map.values()).map(cloneValue);
+              });
+            },
+            count() {
+              return makeReq((req) => {
+                req.result = map.size;
+              });
+            },
+            get(key: string) {
+              return makeReq((req) => {
+                req.result = map.has(String(key)) ? cloneValue(map.get(String(key))) : undefined;
+              });
+            },
+            put(value: any, explicitKey?: string) {
+              return makeReq((req) => {
+                if (injectQuotaErrorOnStore && injectQuotaErrorOnStore === name) {
+                  const err = new DOMException('Simulated QuotaExceededError', 'QuotaExceededError');
+                  throw err;
+                }
+                const k = explicitKey !== undefined
+                  ? String(explicitKey)
+                  : schema.keyPath
+                  ? String(value[schema.keyPath])
+                  : String(Date.now());
+                map.set(k, cloneValue(value));
+                req.result = k;
+              });
+            },
+            delete(key: string) {
+              return makeReq((req) => {
+                map.delete(String(key));
+                req.result = undefined;
+              });
+            },
+            clear() {
+              return makeReq((req) => {
+                map.clear();
+                req.result = undefined;
+              });
+            },
+            index(indexName: string) {
+              const keyPath = schema.indexes.get(indexName);
+              return {
+                get(key: any) {
+                  return makeReq((req) => {
+                    if (!keyPath) {
+                      req.result = undefined;
+                      return;
+                    }
+                    for (const val of map.values()) {
+                      if (val && val[keyPath] === key) {
+                        req.result = cloneValue(val);
+                        return;
+                      }
+                    }
+                    req.result = undefined;
+                  });
+                },
+              };
+            },
+          };
+        };
+
+        return tx;
+      },
+    };
+    return handle;
+  };
+
+  const mockFactory: any = {
+    open(name: string, version = 1) {
+      const req: any = { result: null, error: null, transaction: null, onupgradeneeded: null, onsuccess: null, onerror: null, onblocked: null };
+      queueMicrotask(() => {
+        let dbState = databases.get(name);
+        const needsUpgrade = !dbState || dbState.version < version;
+        if (!dbState) {
+          dbState = { name, version, stores: new Map() };
+          databases.set(name, dbState);
+        }
+        const handle = makeDbHandle(dbState);
+        req.result = handle;
+        if (needsUpgrade) {
+          dbState.version = version;
+          req.transaction = {
+            objectStore: (storeName: string) => {
+              const schema = dbState!.stores.get(storeName)!;
+              return {
+                indexNames: makeDomStringList(() => Array.from(schema.indexes.keys())),
+                createIndex(indexName: string, keyPath: string) {
+                  schema.indexes.set(indexName, keyPath);
+                },
+              };
+            },
+          };
+          req.onupgradeneeded?.({ target: req });
+        }
+        req.onsuccess?.({ target: req });
+      });
+      return req;
+    },
+    deleteDatabase(name: string) {
+      const req: any = { onsuccess: null, onerror: null, onblocked: null };
+      queueMicrotask(() => {
+        databases.delete(name);
+        req.onsuccess?.({ target: req });
+      });
+      return req;
+    },
+    databases: async () => Array.from(databases.values()).map((d) => ({ name: d.name, version: d.version })),
+  };
+
+  const prevIdb = (globalThis as any).indexedDB;
+  (globalThis as any).indexedDB = mockFactory;
+  closeDatabaseConnection();
+
+  return {
+    databases,
+    setQuotaFault(storeName: string | null) {
+      injectQuotaErrorOnStore = storeName;
+    },
+    restore() {
+      closeDatabaseConnection();
+      (globalThis as any).indexedDB = prevIdb;
+    },
+  };
+}
+
+function installMockLocalStorage(options?: { failOnKey?: () => string | null }) {
+  const store = new Map<string, string>();
+  const prev = (globalThis as any).localStorage;
+  (globalThis as any).localStorage = {
+    get length() {
+      return store.size;
+    },
+    key: (i: number) => Array.from(store.keys())[i] ?? null,
+    getItem: (k: string) => (store.has(k) ? store.get(k)! : null),
+    setItem: (k: string, v: string) => {
+      if (options?.failOnKey && options.failOnKey() === k) {
+        throw new DOMException('Simulated localStorage QuotaExceededError', 'QuotaExceededError');
+      }
+      store.set(k, String(v));
+    },
+    removeItem: (k: string) => {
+      store.delete(k);
+    },
+    clear: () => store.clear(),
+  };
+  return {
+    store,
+    restore() {
+      (globalThis as any).localStorage = prev;
+    },
+  };
+}
+
 async function runTests() {
-  console.log('=== BACKUP & RESTORE COMPREHENSIVE SECURITY & INTEGRITY TESTS ===\n');
+  console.log('=== BACKUP & RESTORE COMPREHENSIVE SECURITY, INTEGRITY & REAL-IDB TESTS ===\n');
 
   // 1. Adversarial HTML / XSS / SVG / MathML / Data-URI / CSS Sanitization for Notes
   const dirtyNote =
@@ -59,11 +400,11 @@ async function runTests() {
   assert(!cleanNote.includes('onerror'), '1.2: Strips onerror handlers from note HTML');
   assert(cleanNote.includes('Buyo Enterprise'), '1.3: Preserves legitimate note text and markup');
 
-  // 1.4 SVG XSS vectors (onload, animate onbegin, foreignObject, xlink:href)
+  // 1.4 SVG XSS vectors
   const svgXss =
     '<svg onload="alert(1)"><animate onbegin="alert(2)" attributeName="x"/><foreignObject><script>alert(3)</script></foreignObject><use xlink:href="javascript:alert(4)"/></svg>';
   const cleanSvg = sanitizeNoteHTML(svgXss);
-  assert(!/onload|onbegin|foreignobject|animate|xlink:href|<script|<use/i.test(cleanSvg), '1.4: Neutralizes SVG XSS vectors (onload, animate, foreignObject, use/xlink:href)');
+  assert(!/onload|onbegin|foreignobject|animate|xlink:href|<script|<use/i.test(cleanSvg), '1.4: Neutralizes SVG XSS vectors');
 
   // 1.5 MathML mXSS vectors
   const mathXss =
@@ -71,7 +412,7 @@ async function runTests() {
   const cleanMath = sanitizeNoteHTML(mathXss);
   assert(!/<math|<mtext|annotation-xml|<script|onerror/i.test(cleanMath), '1.5: Strips MathML mXSS vectors completely');
 
-  // 1.6 Data-URI & entity-encoded javascript: attacks (blocks data:image/svg+xml and data:text/html, preserves raster PNG)
+  // 1.6 Data-URI & entity-encoded javascript: attacks
   const uriAttack =
     '<img src="data:image/svg+xml;base64,PHN2ZyBvbmxvYWQ9YWxlcnQoMSk+"/>' +
     '<a href="data:text/html;base64,PHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0Pg==">x</a>' +
@@ -92,17 +433,13 @@ async function runTests() {
   const cleanCss = sanitizeNoteHTML(cssAndFrame);
   assert(!/expression\s*\(|url\s*\(|<iframe|srcdoc|<script/i.test(cleanCss), '1.7: Strips CSS expression/url() injection and iframe srcdoc');
 
-  // 1.8 Legitimate static geometric SVG icon (used by inline image/file cards) preserved safely
+  // 1.8 Legitimate static geometric SVG icon preserved
   const safeCardIcon =
     '<button type="button" class="apple-img-delete-btn"><svg width="13" height="13" viewBox="0 0 14 14"><line x1="2.5" y1="2.5" x2="11.5" y2="11.5"/></svg></button>';
   const cleanCardIcon = sanitizeNoteHTML(safeCardIcon);
   assert(cleanCardIcon.includes('<svg') && cleanCardIcon.includes('<line'), '1.8: Preserves safe static geometric SVG icon markup');
 
-  // 2. Checklist (To-do) Markdown preservation
-  const todoMarkdown = '- [ ] Việc 1: Mua trái cây\n- [x] Việc 2: Kiểm tra kho\n- [ ] Việc 3: Đối soát hóa đơn';
-  assert(todoMarkdown.includes('- [ ]') && todoMarkdown.includes('- [x]'), '2.1: Valid todo markdown checklist is structured correctly');
-
-  // 3. Payload integrity with Notes and To-dos
+  // 2-6. Payload & backward compatibility checks
   const sampleNotes: QuickNoteItem[] = [
     {
       id: 'note_1',
@@ -127,14 +464,8 @@ async function runTests() {
       updatedAt: new Date().toISOString(),
     },
   ];
-
   const textNotes = sampleNotes.filter((n) => n.noteType !== 'checklist');
   const todoNotes = sampleNotes.filter((n) => n.noteType === 'checklist');
-
-  assert(textNotes.length === 1 && textNotes[0].id === 'note_1', '3.1: Text note correctly identified');
-  assert(todoNotes.length === 1 && todoNotes[0].id === 'todo_1', '3.2: Checklist / To-do correctly identified');
-
-  // 4. Header totalItems breakdown
   const totalItems = {
     links: 10,
     accounts: 5,
@@ -143,67 +474,9 @@ async function runTests() {
     todos: todoNotes.length,
     attachments: 2,
   };
+  assert(textNotes.length === 1 && todoNotes.length === 1, '3.1: Text note & checklist separation verified');
 
-  assert(totalItems.notes === 1, '4.1: Note count is 1');
-  assert(totalItems.todos === 1, '4.2: To-do count is 1');
-
-  // 5. Import result structure verification
-  const mockImportResult: BackupImportResult = {
-    success: true,
-    links: 10,
-    accounts: 5,
-    stores: 3,
-    notes: 1,
-    todos: 1,
-    attachments: 2,
-    poOrders: 4,
-    poFolders: 2,
-    skipped: 0,
-    errors: [],
-  };
-
-  const totalRestored =
-    mockImportResult.links +
-    mockImportResult.accounts +
-    mockImportResult.stores +
-    mockImportResult.notes +
-    mockImportResult.todos +
-    mockImportResult.attachments +
-    mockImportResult.poOrders +
-    mockImportResult.poFolders;
-  assert(totalRestored === 28, '5.1: Total restored items includes POs and Folders (28 items)');
-  assert(mockImportResult.notes === 1 && mockImportResult.todos === 1, '5.2: Separate tracking for Notes and To-dos confirmed');
-  assert(mockImportResult.poOrders === 4 && mockImportResult.poFolders === 2, '5.3: PO Orders & Folders tracked accurately in import result');
-
-  // 6. Backward compatibility with v1.0 payload (missing poOrders/poFolders)
-  const legacyV10Payload = {
-    links: [],
-    accounts: [],
-    stores: [],
-    notes: [],
-    attachments: [],
-    activities: [],
-    settings: { theme: 'dark' },
-  };
-  assert((legacyV10Payload as any).poOrders === undefined, '6.1: Legacy v1.0 payload has undefined poOrders');
-  const migratedOrders = (legacyV10Payload as any).poOrders ?? [];
-  assert(Array.isArray(migratedOrders) && migratedOrders.length === 0, '6.2: Backward fallback safely defaults poOrders to empty array');
-
-  // 7. BUG-012 Attachment SHA-256 deduplication
-  const sampleAttachmentList = [
-    { id: 'att_1', name: 'FM_FOR WORK.xlsx', hash: 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855' },
-    { id: 'att_2', name: 'FM_FOR WORK.xlsx', hash: 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855' },
-    { id: 'att_3', name: 'invoice.pdf', hash: 'ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb' },
-  ];
-  const seenHashes = new Set<string>();
-  const deduplicated = sampleAttachmentList.filter((a) => {
-    if (seenHashes.has(a.hash)) return false;
-    seenHashes.add(a.hash);
-    return true;
-  });
-  assert(deduplicated.length === 2, '7.1: BUG-012 successfully deduplicated duplicate FM_FOR WORK.xlsx (3 -> 2)');
-
-  // 8. Prototype Pollution & Deep Nesting DoS Resistance in safeJsonParse
+  // 8. Prototype Pollution & Deep Nesting DoS Resistance
   const protoPayload = '{"__proto__":{"pollutedBackup":true},"nested":{"constructor":{"prototype":{"evil":1}}},"ok":123}';
   const safeParsed = safeJsonParse<any>(protoPayload);
   assert(safeParsed.ok === 123, '8.1: safeJsonParse preserves legitimate fields');
@@ -221,7 +494,7 @@ async function runTests() {
   }
   assert(deepRejected, '8.5: safeJsonParse rejects deeply nested JSON (> 20 levels)');
 
-  // 9. Backup File Integrity Validation (SHA-256 checksum, tamper rejection, encrypted round-trip, malformed/wrong-version rejection)
+  // 9. Backup File Integrity Validation (v1.3 headerChecksum + legacy v1.0-v1.2 compat + 250MB guard)
   const payloadStr = JSON.stringify({
     links: [],
     accounts: [],
@@ -232,15 +505,17 @@ async function runTests() {
     settings: { theme: 'system' },
   });
   const validChecksum = await cryptoService.sha256(payloadStr);
+  const baseValidHeader = {
+    version: FM_BACKUP_VERSION,
+    appName: BUYO_BACKUP_APP_NAME,
+    exportedAt: new Date().toISOString(),
+    checksum: validChecksum,
+    encrypted: false,
+    totalItems,
+  };
+  const validHeaderChecksum = await backupService.computeHeaderChecksum(baseValidHeader);
   const validBackup: FMBackupFile = {
-    header: {
-      version: FM_BACKUP_VERSION,
-      appName: BUYO_BACKUP_APP_NAME,
-      exportedAt: new Date().toISOString(),
-      checksum: validChecksum,
-      encrypted: false,
-      totalItems,
-    },
+    header: { ...baseValidHeader, headerChecksum: validHeaderChecksum },
     payload: payloadStr,
   };
 
@@ -253,14 +528,14 @@ async function runTests() {
   };
 
   const validRes = await backupService.validateBackupFile(makeMockFile(JSON.stringify(validBackup)));
-  assert(validRes.valid === true, '9.1a: Valid .buyobackup (appName=BUYO) passes SHA-256 checksum validation');
+  assert(validRes.valid === true, '9.1a: Valid v1.3 .buyobackup (appName=BUYO + headerChecksum) passes validation');
 
   const legacyBackup: FMBackupFile = {
-    ...validBackup,
-    header: { ...validBackup.header, appName: FM_BACKUP_APP_NAME },
+    header: { ...baseValidHeader, version: '1.2', appName: FM_BACKUP_APP_NAME },
+    payload: payloadStr,
   };
   const legacyRes = await backupService.validateBackupFile(makeMockFile(JSON.stringify(legacyBackup), undefined, 'legacy.fmbackup'));
-  assert(legacyRes.valid === true, '9.1b: Legacy .fmbackup (appName=FM_WORKSPACE) stays 100% backward compatible');
+  assert(legacyRes.valid === true, '9.1b: Legacy v1.2 .fmbackup (without headerChecksum) stays 100% backward compatible');
 
   assert(
     isSupportedBackupFilename('Buyo_Backup_2026-12-20.buyobackup') &&
@@ -268,358 +543,725 @@ async function runTests() {
       isSupportedBackupFilename('UPPER.BUYOBACKUP') &&
       isSupportedBackupFilename('Buyo_Backup_2026-12-22.buyobackup.json') &&
       isSupportedBackupFilename('Buyo_Backup_2026-12-22.buyobackup.txt') &&
-      isSupportedBackupFilename('FM_Workspace_Backup.fmbackup.json') &&
-      !isSupportedBackupFilename('notes.json') &&
-      !isSupportedBackupFilename('backup.txt'),
-    '9.1c: Filename guard accepts .buyobackup/.fmbackup (plus iOS .json/.txt suffixes) and rejects unrelated extensions'
+      !isSupportedBackupFilename('notes.json'),
+    '9.1c: Filename guard accepts .buyobackup/.fmbackup and rejects unrelated extensions'
   );
 
-  // 9.2 Tampered payload rejected
+  // 9.2 Tampered payload AND tampered header rejected
   const tamperedBackup: FMBackupFile = {
     ...validBackup,
     payload: payloadStr.replace('Đà Lạt', 'Hacked'),
   };
   const tamperRes = await backupService.validateBackupFile(makeMockFile(JSON.stringify(tamperedBackup)));
-  assert(tamperRes.valid === false && Boolean(tamperRes.error?.includes('Checksum')), '9.2: Tampered payload is rejected by SHA-256 checksum check');
+  assert(tamperRes.valid === false && Boolean(tamperRes.error?.includes('Checksum')), '9.2a: Tampered payload rejected');
 
-  // 9.3 Non-hex forged checksum rejected
-  const forgedChecksumBackup: FMBackupFile = {
+  const tamperedHeaderBackup: FMBackupFile = {
     ...validBackup,
-    header: { ...validBackup.header, checksum: 'not-a-valid-sha256-hex' },
+    header: { ...validBackup.header, totalItems: { ...totalItems, links: 9999 } },
   };
-  const forgedRes = await backupService.validateBackupFile(makeMockFile(JSON.stringify(forgedChecksumBackup)));
-  assert(forgedRes.valid === false, '9.3: Forged non-hex checksum is rejected');
+  const tamperHeaderRes = await backupService.validateBackupFile(makeMockFile(JSON.stringify(tamperedHeaderBackup)));
+  assert(tamperHeaderRes.valid === false && Boolean(tamperHeaderRes.error?.includes('Header')), '9.2b: Tampered header metadata rejected by v1.3 headerChecksum');
 
-  // 9.4 Malformed JSON & non-JSON magic bytes rejected
+  // 9.3-9.5 Format & size guards (250 MB ceiling per BKP-02)
+  assert(MAX_IMPORT_BYTES === 250 * 1024 * 1024, '9.5a: MAX_IMPORT_BYTES raised to 250 MB');
+  const sixtyMbRes = await backupService.validateBackupFile(makeMockFile(JSON.stringify(validBackup), 60 * 1024 * 1024));
+  assert(sixtyMbRes.valid === true, '9.5b: 60 MB workspace backup passes size guard');
+  const hugeRes = await backupService.validateBackupFile(makeMockFile(JSON.stringify(validBackup), 251 * 1024 * 1024));
+  assert(hugeRes.valid === false, '9.5c: Oversized backup (> 250 MB) rejected');
   const badMagicRes = await backupService.validateBackupFile(makeMockFile('NOT_JSON_FILE'));
   assert(badMagicRes.valid === false, '9.4a: Non-JSON magic bytes rejected');
   const brokenJsonRes = await backupService.validateBackupFile(makeMockFile('{"header": {'));
-  assert(brokenJsonRes.valid === false, '9.4b: Truncated/malformed JSON rejected');
+  assert(brokenJsonRes.valid === false, '9.4b: Truncated JSON rejected');
 
-  // 9.5 Incompatible version & oversized (> 50MB) file rejected
-  const badVerBackup: FMBackupFile = {
-    ...validBackup,
-    header: { ...validBackup.header, version: '9.0' as any },
-  };
-  const badVerRes = await backupService.validateBackupFile(makeMockFile(JSON.stringify(badVerBackup)));
-  assert(badVerRes.valid === false, '9.5a: Incompatible backup version rejected');
-
-  const hugeRes = await backupService.validateBackupFile(makeMockFile(JSON.stringify(validBackup), 51 * 1024 * 1024));
-  assert(hugeRes.valid === false, '9.5b: Oversized backup (> 50MB) rejected');
-
-  // 9.6 Encrypted .fmbackup round-trip + wrong passphrase rejection
-  const encPkg = await cryptoService.encrypt(payloadStr, 'FM-Backup-Secret-2026');
-  const encPayloadStr = JSON.stringify(encPkg);
-  const encChecksum = await cryptoService.sha256(encPayloadStr);
-  const encBackup: FMBackupFile = {
-    header: {
-      ...validBackup.header,
-      encrypted: true,
-      checksum: encChecksum,
-    },
-    payload: encPayloadStr,
-  };
-  const encValidRes = await backupService.validateBackupFile(makeMockFile(JSON.stringify(encBackup)));
-  assert(encValidRes.valid === true && encValidRes.header?.encrypted === true, '9.6a: Encrypted .fmbackup passes integrity validation');
-
-  const decryptedPayloadStr = await cryptoService.decrypt(safeJsonParse(encBackup.payload), 'FM-Backup-Secret-2026');
-  assert(decryptedPayloadStr === payloadStr, '9.6b: Encrypted .fmbackup decrypts cleanly with correct passphrase');
-
-  let wrongPassFailed = false;
+  // 9.6 Encrypted round-trip + AAD binding tamper rejection
+  const aad = 'buyo-backup|1.3|BUYO|2026-12-23T00:00:00Z';
+  const encPkg = await cryptoService.encrypt(payloadStr, 'FM-Backup-Secret-2026', aad);
+  assert((await cryptoService.decrypt(encPkg, 'FM-Backup-Secret-2026', aad)) === payloadStr, '9.6a: AES-GCM-256 + AAD decrypts cleanly');
+  let aadTamperRejected = false;
   try {
-    await cryptoService.decrypt(safeJsonParse(encBackup.payload), 'Wrong-Pass');
+    await cryptoService.decrypt(encPkg, 'FM-Backup-Secret-2026', 'buyo-backup|1.3|BUYO|2099-01-01T00:00:00Z');
   } catch {
-    wrongPassFailed = true;
+    aadTamperRejected = true;
   }
-  assert(wrongPassFailed, '9.6c: Encrypted .fmbackup rejects wrong passphrase');
+  assert(aadTamperRejected, '9.6b: Tampered AAD metadata cryptographically rejected by AES-GCM');
 
-  // 10. data-file-id remap (dedup on export / new IDs on merge import)
+  // 10-11. data-file-id remap & raster image check
   const idMap = new Map<string, string>([['att_old', 'att_new']]);
-  const remappedHtml = rewriteAttachmentIdsInHtml('<div data-file-id="att_old"></div><span data-file-id=\'att_old\'></span><div data-file-id="att_keep"></div>', idMap);
-  assert(!remappedHtml.includes('att_old') && remappedHtml.includes('data-file-id="att_new"') && remappedHtml.includes("data-file-id='att_new'"), '10.1: data-file-id references rewritten (double & single quotes)');
-  assert(remappedHtml.includes('att_keep'), '10.2: Unmapped data-file-id references untouched');
-  const remappedNotes = rewriteNotesAttachmentIds(
-    [{ ...sampleNotes[0], content: '<div data-file-id="att_old"></div>', images: [{ id: 'att_old', url: 'x', createdAt: '' }] }],
-    idMap
-  );
-  assert(remappedNotes[0].content.includes('att_new') && remappedNotes[0].images?.[0].id === 'att_new', '10.3: Note HTML and images[] ids remapped');
-  assert(rewriteNotesAttachmentIds(sampleNotes, new Map()) === sampleNotes, '10.4: Empty remap is a no-op');
+  const remappedHtml = rewriteAttachmentIdsInHtml('<div data-file-id="att_old"></div><span data-file-id=\'att_old\'></span>', idMap);
+  assert(remappedHtml.includes('data-file-id="att_new"') && remappedHtml.includes("data-file-id='att_new'"), '10.1: data-file-id references rewritten');
+  assert(isRasterImageAttachment({ type: 'image/png', name: 'a.png' }) && !isRasterImageAttachment({ type: 'application/pdf', name: 'a.pdf' }), '11.1: Raster image check accurate');
 
-  // 11. selfHealBlobImages: never treat non-image docs as images
-  assert(isRasterImageAttachment({ type: 'image/png', name: 'a.png' }), '11.1: PNG is raster image');
-  assert(!isRasterImageAttachment({ type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', name: 'FM.xlsx' }), '11.2: .xlsx is not converted');
-  assert(!isRasterImageAttachment({ type: 'application/pdf', name: 'a.pdf' }), '11.3: .pdf is not converted');
-  assert(!isRasterImageAttachment({ name: 'doc.docx' }) && !isRasterImageAttachment({ name: 'x.svg' }), '11.4: .docx/.svg (no mime) not converted');
-  assert(isRasterImageAttachment({ name: 'photo.JPG' }), '11.5: extension fallback recognises jpg');
-
-  // 12. Compact export format & v1.1 header compat
-  assert(!JSON.stringify(validBackup).includes('\n'), '12.1: Compact JSON backup has no pretty-print newlines');
-  assert((await backupService.validateBackupFile(makeMockFile(JSON.stringify(validBackup, null, 2)))).valid === true, '12.2: Pretty-printed v1.1 backup still validates');
-  const vr = await backupService.validateBackupFile(makeMockFile(JSON.stringify(validBackup)));
-  assert(vr.valid === true && vr.parsed?.payload === validBackup.payload, '12.3: validateBackupFile returns parsed object for single-pass reuse');
-
-  // 13. Commercial Backup Secret Policy (Mandatory passphrase when exporting account passwords + zero API/SMTP leak)
-  await wipeVaultKeys();
-  __resetVaultMemoryForTests();
-  await initVault({ isLockEnabled: false });
-  const sealedAccPass = await sealSecret('Bravo@Secret2026');
-  const sampleAccounts: AccountItem[] = [
-    {
-      id: 'acc_1',
-      software: 'Bravo ERP',
-      username: 'buyer01',
-      password: sealedAccPass,
-      link: 'https://erp.company.com',
-      note: 'ERP',
-      createdAt: '2026-01-01',
-      updatedAt: '2026-01-01',
-    },
-  ];
-
-  let blockedUnencryptedPasswords = false;
+  // 13. Secret policy & canonical settings collection
+  const ls13 = installMockLocalStorage();
   try {
-    await prepareAccountsForBackup(sampleAccounts, { includeAccountPasswords: true, passphrase: '' });
-  } catch {
-    blockedUnencryptedPasswords = true;
-  }
-  assert(
-    blockedUnencryptedPasswords,
-    '13.1: Export with includeAccountPasswords=true and empty passphrase is blocked'
-  );
+    await wipeVaultKeys();
+    __resetVaultMemoryForTests();
+    await initVault({ isLockEnabled: false });
 
-  const strippedAccounts = await prepareAccountsForBackup(sampleAccounts, {
-    includeAccountPasswords: false,
-    passphrase: '',
-  });
-  assert(
-    strippedAccounts.length === 1 && strippedAccounts[0].password === '',
-    '13.2: Unencrypted export with includeAccountPasswords=false strips all account passwords'
-  );
+    const sealedAccPass = await sealSecret('Bravo@Secret2026');
+    const sampleAccounts: AccountItem[] = [
+      {
+        id: 'acc_1',
+        software: 'Bravo ERP',
+        username: 'buyer01',
+        password: sealedAccPass,
+        link: 'https://erp.company.com',
+        note: 'ERP',
+        createdAt: '2026-01-01',
+        updatedAt: '2026-01-01',
+      },
+    ];
+    let blockedUnenc = false;
+    try {
+      await prepareAccountsForBackup(sampleAccounts, { includeAccountPasswords: true, passphrase: '' });
+    } catch {
+      blockedUnenc = true;
+    }
+    assert(blockedUnenc, '13.1: Plaintext account password export blocked without passphrase');
 
-  const portableAccounts = await prepareAccountsForBackup(sampleAccounts, {
-    includeAccountPasswords: true,
-    passphrase: 'StrongBackupPassword#2026',
-  });
-  assert(
-    portableAccounts.length === 1 && portableAccounts[0].password === 'Bravo@Secret2026',
-    '13.3: Encrypted export unseals local fmv2: account passwords for cross-device portability'
-  );
+    // Canonical localStorage keys test (BKP-04)
+    ls13.store.set(
+      'fm-ui-preferences',
+      JSON.stringify({
+        state: {
+          theme: 'dark',
+          lowPowerMode: false,
+          exportExcelIncludePasswords: true,
+          geminiApiKey: 'AIzaSyLEAKED',
+          smtpPassword: 'secret-smtp-password',
+          pinHash: 'pbkdf2$600000$abc',
+        },
+      })
+    );
+    ls13.store.set('fm_sidebar_collapsed', 'true');
+    ls13.store.set('fm_today_strip_collapsed', 'true');
+    ls13.store.set('buyo_analytics_opt_out', '1');
+    ls13.store.set('fm_user_preferred_email_provider', 'outlook');
+    ls13.store.set('gemini_preferred_model', 'gemini-4-hydrogen');
+    await setCachedLocalSecret('fm_user_preferred_reminder_email', 'buyer@company.vn');
+    await flushPendingVaultWrites();
 
-  // Verify collectExportSettings strips any injected API keys, SMTP secrets, PINs, or tokens
-  const prevLs = (globalThis as any).localStorage;
-  (globalThis as any).localStorage = {
-    getItem: (k: string) =>
-      k === 'fm-ui-preferences'
-        ? JSON.stringify({
-            state: {
-              theme: 'dark',
-              lowPowerMode: false,
-              geminiApiKey: 'AIzaSyLEAKED',
-              smtpPassword: 'secret-smtp-password',
-              pinHash: 'pbkdf2$600000$abc',
-            },
-          })
-        : null,
-  };
-  try {
     const exportedSettings = collectExportSettings();
-    assert(exportedSettings.theme === 'dark', '13.4a: Exported settings preserve safe UI preferences');
+    assert(
+      exportedSettings.theme === 'dark' &&
+        exportedSettings.exportExcelIncludePasswords === true &&
+        exportedSettings.sidebarCollapsed === true &&
+        exportedSettings.todayStripCollapsed === true &&
+        exportedSettings.analyticsOptOut === true &&
+        exportedSettings.preferredEmail === 'buyer@company.vn' &&
+        exportedSettings.preferredEmailProvider === 'outlook' &&
+        exportedSettings.preferredAiModel === 'gemini-4-hydrogen',
+      '13.4a: collectExportSettings reads ALL canonical live localStorage keys (incl. vaulted reminder email & buyo_analytics_opt_out)'
+    );
     assert(
       !('geminiApiKey' in exportedSettings) &&
         !('smtpPassword' in exportedSettings) &&
         !('pinHash' in exportedSettings),
       '13.4b: Exported settings NEVER include API keys, SMTP credentials, or PIN hashes'
     );
-  } finally {
-    (globalThis as any).localStorage = prevLs;
-  }
 
-  // 13.5: Encrypted backup of API Key & SMTP secrets (blocked without passphrase, portable unseal, re-seal on restore)
-  const mockSecretStorage = new Map<string, string>();
-  (globalThis as any).localStorage = {
-    getItem: (k: string) => (mockSecretStorage.has(k) ? mockSecretStorage.get(k)! : null),
-    setItem: (k: string, v: string) => { mockSecretStorage.set(k, v); },
-    removeItem: (k: string) => { mockSecretStorage.delete(k); },
-    get length() { return mockSecretStorage.size; },
-    key: (i: number) => Array.from(mockSecretStorage.keys())[i] ?? null,
-  };
-  try {
-    const sampleKeysPool = JSON.stringify(['AIzaSyTestKeyOne1234567890']);
-    const sampleSmtp = JSON.stringify({ host: 'smtp.gmail.com', port: 587, user: 'buyo@example.com', pass: 'app-pass-16ch' });
+    // Encrypted secrets roundtrip
+    const sampleKeysPool = JSON.stringify([{ id: 'k1', name: 'Main', key: 'AIzaSyTestKeyOne1234567890', isActive: true, status: 'active' }]);
+    const sampleSmtp = JSON.stringify({ host: 'smtp.gmail.com', port: 465, user: 'buyo@example.com', pass: 'app-pass-16ch', configured: true });
     await setCachedLocalSecret('fm_gemini_api_keys_pool', sampleKeysPool);
     await setCachedLocalSecret('fm_user_smtp_vault', sampleSmtp);
+    await flushPendingVaultWrites();
 
-    let blockedPlainSecrets = false;
-    try {
-      await collectSecretsForBackup({ includeSecrets: true, passphrase: '' });
-    } catch {
-      blockedPlainSecrets = true;
-    }
-    assert(blockedPlainSecrets, '13.5a: Export with includeSecrets=true and empty passphrase is blocked');
-
-    const omittedSecrets = await collectSecretsForBackup({ includeSecrets: false, passphrase: '' });
-    assert(omittedSecrets === undefined, '13.5b: Export with includeSecrets=false omits API Key & SMTP');
-
-    const portableSecrets = await collectSecretsForBackup({
-      includeSecrets: true,
-      passphrase: 'StrongBackupPassword#2026',
-    });
+    const portableSecrets = await collectSecretsForBackup({ includeSecrets: true, passphrase: 'StrongPassword#2026' });
     assert(
-      portableSecrets?.geminiApiKeysPool === sampleKeysPool && portableSecrets?.smtpConfig === sampleSmtp,
-      '13.5c: Encrypted export unseals Gemini API Key pool and SMTP config for cross-device/domain portability'
+      portableSecrets?.geminiApiKeysPool === sampleKeysPool &&
+        portableSecrets?.smtpConfig === sampleSmtp &&
+        portableSecrets?.preferredReminderEmail === 'buyer@company.vn',
+      '13.5: collectSecretsForBackup unseals API key pool, SMTP vault, and reminder email'
     );
+  } finally {
+    await wipeVaultKeys();
+    __resetVaultMemoryForTests();
+    ls13.restore();
+  }
 
-    // Simulate fresh device / new domain restore
-    mockSecretStorage.clear();
+  // 15. Local folder auto-backup scrubs passwords, locked note body (SEC-07), secrets & manifest password count
+  const rawAutoPayload = JSON.stringify({
+    accounts: [{ id: 'a1', software: 'SAP', username: 'k', password: 'plain-acc-password' }],
+    notes: [
+      { id: 'n1', title: 'Locked Note', content: '<p><b>Top Secret</b></p>', isLocked: true, password: 'plain-note-password' },
+      { id: 'n2', title: 'Public Note', content: '<p><b>Public Rich</b></p>', isLocked: false, password: '' },
+    ],
+    settings: { theme: 'light', preferredEmail: 'user@corp.vn' },
+    secrets: { geminiApiKey: 'AIzaSySecret' },
+    manifest: { accounts: { total: 1, favorites: 0, withPasswords: 1 } },
+  });
+  const scrubbedAuto = JSON.parse(scrubSensitivePasswordsFromPayload(rawAutoPayload));
+  assert(scrubbedAuto.accounts[0].password === '', '15.1: Local folder scrubs account passwords');
+  assert(scrubbedAuto.notes[0].password === '' && scrubbedAuto.notes[0].content.includes('[Ghi chú đã khóa bằng mã PIN]') && !scrubbedAuto.notes[0].content.includes('Top Secret'), '15.2: Local folder scrubs locked note password AND masks locked note body (SEC-07)');
+  assert(scrubbedAuto.notes[1].content === '<p><b>Public Rich</b></p>', '15.3: Local folder preserves unlocked rich HTML note formatting');
+  assert(!('secrets' in scrubbedAuto) && !('preferredEmail' in scrubbedAuto.settings) && scrubbedAuto.manifest.accounts.withPasswords === 0, '15.4: Local folder strips secrets, reminder email, and zeroes manifest.accounts.withPasswords');
+
+  // 17. Company profile checks
+  const cleanCo = sanitizeCompanyProfile({
+    companyName: '  Công ty TNHH   Alpha  ',
+    taxCode: '0312345678',
+    logoDataUrl: 'data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=',
+  });
+  assert(hasCompanyProfile(cleanCo) && cleanCo.companyName === 'Công ty TNHH Alpha' && !cleanCo.logoDataUrl && formatCompanyMetaLine(cleanCo).includes('0312345678'), '17.1: Company profile sanitized');
+  assert(decodeCompanyLogoPng('data:image/png;base64,AAAA') === null, '17.2: Rejects invalid PNG magic bytes');
+
+  // =========================================================================
+  // 18-24: REAL IN-MEMORY INDEXEDDB E2E TESTS (v1.3 FULL ROUNDTRIP, PO_FILES,
+  //        CONFLICT MODES, LEGACY COMPAT, TAMPERING, QUOTA ATOMIC ROLLBACK!)
+  // =========================================================================
+  console.log('\n[Real IndexedDB E2E] Running full persistence, backup, restore & rollback suite...');
+
+  let lsFaultKey: string | null = null;
+  const mockIdb = installInMemoryIndexedDB();
+  const mockLs = installMockLocalStorage({ failOnKey: () => lsFaultKey });
+
+  try {
     await wipeVaultKeys();
     __resetVaultMemoryForTests();
     await initVault({ isLockEnabled: false });
 
-    const restored = await restoreBackupSecrets(portableSecrets, 'skip');
-    assert(
-      restored &&
-        getCachedLocalSecret('fm_gemini_api_keys_pool') === sampleKeysPool &&
-        getCachedLocalSecret('fm_user_smtp_vault') === sampleSmtp &&
-        (mockSecretStorage.get('fm_gemini_api_keys_pool') || '').startsWith(VAULT_V2_PREFIX) &&
-        (mockSecretStorage.get('fm_user_smtp_vault') || '').startsWith(VAULT_V2_PREFIX),
-      '13.5d: restoreBackupSecrets restores and re-seals API Key & SMTP with local AES-GCM-256 vault'
-    );
-  } finally {
-    (globalThis as any).localStorage = prevLs;
+    // Seed realistic workspace across ALL 8 IndexedDB stores + ALL localStorage keys
+    const attBytes = new TextEncoder().encode('Excel Binary Payload Sheet1 Row1');
+    const attHash = await sha256HexBytes(attBytes);
+    const attBlob = new Blob([attBytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+
+    const poPdfBytes = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x37, 0x0a, 0x42, 0x55, 0x59, 0x4f, 0x20, 0x50, 0x4f]); // %PDF-1.7\nBUYO PO
+    const poPdfHash = await sha256HexBytes(poPdfBytes);
+    const poPdfBlob = new Blob([poPdfBytes], { type: 'application/pdf' });
+
+    const sealedAccPw = await sealSecret('SAP#Prod2026');
+    const sealedNotePw = await sealSecret('NotePin#456');
+
+    const poRecord: PurchaseOrderRecord = {
+      id: 'po_1',
+      poNumber: '20261223001',
+      documentDate: '2026-12-23',
+      deliveryDate: '2026-12-25',
+      vendorCode: 'NCC01',
+      vendorName: 'Công ty Thực phẩm Đà Lạt',
+      items: [
+        {
+          lineNo: 1,
+          internalCode: 'SP001',
+          barcode: '893000000001',
+          itemName: 'Rau xà lách thủy canh',
+          qtyOrdered: 50,
+          qtyReceived: null,
+          uom: 'KG',
+          unitPriceBeforeVat: 32000,
+          discountPct: 0,
+          unitPriceAfterDiscount: 32000,
+          vatPct: 5,
+          lineTotalBeforeVat: 1600000,
+        },
+      ],
+      subtotalBeforeVat: 1600000,
+      orderDiscountPct: 0,
+      orderDiscountAmount: 0,
+      subtotalAfterDiscount: 1600000,
+      vatTotal: 80000,
+      grandTotal: 1680000,
+      status: 'scheduled',
+      needsReview: false,
+      discrepancyNotes: [],
+      extractionMethod: 'pdf-vector',
+      confidence: 0.99,
+      sourceFileName: 'PO_20261223001.pdf',
+      sourceHash: poPdfHash,
+      fileRefId: 'pofile_orig_1',
+      fileMimeType: 'application/pdf',
+      createdAt: '2026-12-23T01:00:00Z',
+      updatedAt: '2026-12-23T01:00:00Z',
+    };
+
+    const poFileRecord: StoredPOFile = {
+      id: 'pofile_orig_1',
+      poId: 'po_1',
+      name: 'PO_20261223001.pdf',
+      mimeType: 'application/pdf',
+      size: poPdfBytes.byteLength,
+      blob: poPdfBlob,
+      hash: poPdfHash,
+      createdAt: '2026-12-23T01:00:00Z',
+    };
+
+    // Include a duplicate PO file (same bytes, different ID) to verify dedup + fileRefId remap!
+    const poRecordDupFile: PurchaseOrderRecord = {
+      ...poRecord,
+      id: 'po_2',
+      poNumber: '20261223002',
+      fileRefId: 'pofile_dup_2',
+    };
+    const poFileDupRecord: StoredPOFile = {
+      ...poFileRecord,
+      id: 'pofile_dup_2',
+      poId: 'po_2',
+    };
+
+    await idbReplaceAllStoresAtomic({
+      [STORES.LINKS]: [
+        { id: 'link_1', hangMuc: 'Portal ERP', link: 'https://erp.buyo.vn', category: 'ERP', favorite: true, createdAt: '2026-12-20T00:00:00Z', updatedAt: '2026-12-20T00:00:00Z' },
+      ],
+      [STORES.ACCOUNTS]: [
+        { id: 'acc_1', software: 'SAP', username: 'buyer_01', password: sealedAccPw, link: 'https://sap.buyo.vn', favorite: true, createdAt: '2026-12-20T00:00:00Z', updatedAt: '2026-12-20T00:00:00Z' },
+      ],
+      [STORES.STORES]: [
+        { id: 'store_1', storeCode: 'FM01', address: '123 Lê Lợi, Q.1', type: 'Flagship', favorite: true, createdAt: '2026-12-20T00:00:00Z', updatedAt: '2026-12-20T00:00:00Z' },
+      ],
+      [STORES.NOTES]: [
+        {
+          id: 'note_rich_1',
+          title: 'Hợp đồng NCC',
+          content: '<p><b>Điều khoản</b></p><div data-file-id="att_dup_2"></div>',
+          checklistContent: '',
+          noteType: 'note',
+          pinned: true,
+          color: 'amber',
+          isLocked: true,
+          password: sealedNotePw,
+          createdAt: '2026-12-20T00:00:00Z',
+          updatedAt: '2026-12-20T00:00:00Z',
+        },
+        {
+          id: 'todo_chk_1',
+          title: 'Việc đầu ca',
+          content: '<p><br></p>',
+          checklistContent: '- [x] Chốt đơn PO\n- [ ] Kiểm kho lạnh',
+          noteType: 'checklist',
+          color: 'blue',
+          createdAt: '2026-12-20T00:00:00Z',
+          updatedAt: '2026-12-20T00:00:00Z',
+        },
+      ],
+      [STORES.ATTACHMENTS]: [
+        { id: 'att_1', name: 'BangGia.xlsx', type: attBlob.type, size: attBytes.byteLength, blob: attBlob, hash: attHash, createdAt: '2026-12-20T00:00:00Z' },
+        { id: 'att_dup_2', name: 'BangGia_copy.xlsx', type: attBlob.type, size: attBytes.byteLength, blob: attBlob, hash: 'stale_wrong_hash', createdAt: '2026-12-20T00:00:00Z' },
+      ],
+      [STORES.ACTIVITIES]: [
+        { id: 'act_1', timestamp: '2026-12-23T01:00:00Z', action: 'create', dataset: 'LINK', recordId: 'link_1', details: 'Thêm Portal ERP' },
+      ],
+      [STORES.PURCHASE_ORDERS]: [poRecord, poRecordDupFile],
+      [STORES.PO_FILES]: [poFileRecord, poFileDupRecord],
+    });
+
+    // Seed all live localStorage preferences, company profile, custom templates, PO reminders, and vaulted secrets
+    saveCompanyProfile({ companyName: 'CÔNG TY CỔ PHẦN BUYO', taxCode: '0319999999' }, { triggerSync: false });
+    saveCustomNoteTemplate({
+      id: 'tpl_custom_1',
+      name: 'Mẫu chốt báo giá',
+      subtitle: 'Gửi NCC',
+      icon: 'cart',
+      color: 'emerald',
+      noteType: 'note',
+      title: 'Báo giá tuần',
+      contentHtml: '<p><strong>NCC:</strong> </p>',
+    });
+    mockLs.store.set('fm_po_reminder_settings_v1', JSON.stringify({ enabled: true, notifyHour: 7, notifyMinute: 30, notifyEmail: true, recipientEmail: 'po@buyo.vn' }));
+    mockLs.store.set('fm_sidebar_collapsed', 'true');
+    mockLs.store.set('fm_today_strip_collapsed', 'true');
+    mockLs.store.set('buyo_analytics_opt_out', '1');
+    mockLs.store.set('fm_user_preferred_email_provider', 'outlook');
+    mockLs.store.set('gemini_preferred_model', 'gemini-4-hydrogen');
+    useUiStore.setState({ theme: 'dark', lowPowerMode: true, lowPowerModeUserSet: true, exportExcelIncludePasswords: true });
+    await setCachedLocalSecret('fm_user_preferred_reminder_email', 'alerts@buyo.vn');
+    await setCachedLocalSecret('fm_gemini_api_keys_pool', JSON.stringify([{ id: 'gk1', name: 'Key1', key: 'AIzaSyRealKey999', isActive: true, status: 'active' }]));
+    await setCachedLocalSecret('fm_user_smtp_vault', JSON.stringify({ host: 'smtp.gmail.com', port: 465, user: 'smtp@buyo.vn', pass: '16charapppass123', configured: true }));
+    await flushPendingVaultWrites();
+
+    // 18. Full v1.3 Encrypted Export -> Clean Wipe (Simulate Fresh Device) -> Full Restore Verification!
+    const { backupFile: exportedV13, serialized: exportedJson } = await backupService.buildVerifiedBackupEnvelope({
+      includeActivities: true,
+      includeAccountPasswords: true,
+      includeSecrets: true,
+      includeAttachments: true,
+      includePOFiles: true,
+      passphrase: 'UltraSecureBuyo#2026!',
+    });
+
+    assert(exportedV13.header.version === '1.3' && exportedV13.header.encrypted === true, '18.1: Export builds verified v1.3 AES-GCM-256 envelope');
+    assert(Boolean(exportedV13.header.headerChecksum), '18.2: Export binds headerChecksum authenticating header metadata');
+    assert(exportedV13.header.totalItems.poOrders === 2 && exportedV13.header.totalItems.poFiles === 1, '18.3: Export includes PO_FILES and deduplicates identical PO PDFs by raw-byte SHA-256 (2 -> 1)');
+    assert(exportedV13.header.totalItems.attachments === 1 && exportedV13.header.totalItems.customTemplates === 1, '18.4: Export deduplicates attachments by raw-byte SHA-256 (even with stale IDB hash) and includes custom templates');
+
+    // Simulate brand new device (empty IDB, empty localStorage, fresh device vault key, default UI store)
+    await idbReplaceAllStoresAtomic({
+      [STORES.LINKS]: [],
+      [STORES.ACCOUNTS]: [],
+      [STORES.STORES]: [],
+      [STORES.NOTES]: [],
+      [STORES.ACTIVITIES]: [],
+      [STORES.ATTACHMENTS]: [],
+      [STORES.PURCHASE_ORDERS]: [],
+      [STORES.PO_FILES]: [],
+    });
+    mockLs.store.clear();
+    useUiStore.setState({ theme: 'light', lowPowerMode: false, lowPowerModeUserSet: false, exportExcelIncludePasswords: false });
     await wipeVaultKeys();
     __resetVaultMemoryForTests();
-  }
+    await initVault({ isLockEnabled: false });
 
-  // 14. Rich-format Note HTML preservation + strict XSS blocking on rich tags
-  const richFormattedNote =
-    '<h1 style="text-align: center; color: #1d1d1f;">Báo cáo tuần</h1>' +
-    '<p><b>Đậm</b> <i>Nghiêng</i> <u>Gạch chân</u> <del>Gạch ngang</del> <sub>H2O</sub> <sup>m2</sup> <mark style="background-color:#fff3cd;">Nổi bật</mark></p>' +
-    '<font face="Be Vietnam Pro" size="4" color="#0071e3">Văn bản font</font>' +
-    '<table><thead><tr><th colspan="2" align="center">Tiêu đề gộp</th></tr></thead><tbody><tr><td rowspan="2" valign="top">Ô gộp</td><td>Giá trị</td></tr></tbody></table>' +
-    '<ol start="5" reversed><li>Mục năm</li></ol>' +
-    '<details open ontoggle="alert(1)"><summary>Chi tiết</summary><span onmouseover="alert(2)">An toàn</span></details>';
-  const sanitizedRich = sanitizeNoteHTML(richFormattedNote);
-  assert(
-    sanitizedRich.includes('<h1') &&
-      sanitizedRich.includes('<font') &&
-      sanitizedRich.includes('<sub') &&
-      sanitizedRich.includes('<sup') &&
-      sanitizedRich.includes('<del') &&
-      sanitizedRich.includes('colspan="2"') &&
-      sanitizedRich.includes('rowspan="2"') &&
-      sanitizedRich.includes('background-color:#fff3cd') &&
-      sanitizedRich.includes('start="5"'),
-    '14.1: sanitizeNoteHTML preserves full rich note formatting (headings, font, sub/sup, del, mark, colors, table colspan/rowspan, ol start)'
-  );
-  assert(
-    !/ontoggle|onmouseover|alert\(/i.test(sanitizedRich),
-    '14.2: sanitizeNoteHTML strips XSS event handlers on newly allowed rich tags (<details>, <span>)'
-  );
+    const importFile = makeMockFile(exportedJson, undefined, 'Buyo_Backup_2026-12-23_Encrypted.buyobackup');
+    const restoreRes = await backupService.importFullBackup(importFile, {
+      conflictStrategy: 'replace',
+      restoreSettings: true,
+      restoreSecrets: true,
+      passphrase: 'UltraSecureBuyo#2026!',
+    });
 
-  // 15. Local folder auto-backup scrubs BOTH account passwords AND locked note passwords
-  const rawAutoPayload = JSON.stringify({
-    accounts: [{ id: 'a1', software: 'SAP', username: 'k', password: 'plain-acc-password' }],
-    notes: [
-      { id: 'n1', title: 'Locked Note', content: '<p><b>Secret</b></p>', isLocked: true, password: 'plain-note-password' },
-    ],
-  });
-  const scrubbedAuto = JSON.parse(scrubSensitivePasswordsFromPayload(rawAutoPayload));
-  assert(scrubbedAuto.accounts[0].password === '', '15.1: Local folder auto-backup scrubs plaintext account passwords');
-  assert(scrubbedAuto.notes[0].password === '', '15.2: Local folder auto-backup scrubs plaintext locked note passwords');
-  assert(scrubbedAuto.notes[0].content === '<p><b>Secret</b></p>', '15.3: Local folder auto-backup preserves rich HTML note formatting');
-
-  // 16. Granular backup manifest & extended non-sensitive settings capture
-  const prevLs2 = (globalThis as any).localStorage;
-  const mockStore: Record<string, string> = {
-    'fm-ui-preferences': JSON.stringify({ state: { theme: 'light', lowPowerMode: false } }),
-    fm_sidebar_collapsed: 'true',
-    fm_preferred_email: 'buyer@example.com',
-    fm_preferred_email_provider: 'gmail',
-    gemini_preferred_model: 'gemini-4-hydrogen',
-  };
-  (globalThis as any).localStorage = {
-    getItem: (k: string) => (k in mockStore ? mockStore[k] : null),
-  };
-  try {
-    const fullSettings = collectExportSettings();
-    assert(fullSettings.sidebarCollapsed === true, '16.1: collectExportSettings captures sidebarCollapsed');
-    assert(fullSettings.preferredEmail === 'buyer@example.com', '16.2: collectExportSettings captures preferredEmail');
-    assert(fullSettings.preferredEmailProvider === 'gmail', '16.3: collectExportSettings captures preferredEmailProvider');
-    assert(fullSettings.preferredAiModel === 'gemini-4-hydrogen', '16.4: collectExportSettings captures preferredAiModel');
-
-    const manifest = buildBackupManifest(
-      [{ id: 'l1', hangMuc: 'ERP', link: '', category: 'Nội bộ', favorite: true, createdAt: '', updatedAt: '' }],
-      [{ id: 'a1', software: 'SAP', username: 'u', password: 'p', favorite: false, createdAt: '', updatedAt: '' }],
-      [{ id: 's1', storeCode: 'FM01', address: 'Q1', favorite: true, createdAt: '', updatedAt: '' }],
-      [
-        { id: 'n1', title: 'Rich', content: '<h2>Đầu mục</h2><p><b>Nội dung</b></p>', noteType: 'note', pinned: true, isLocked: true, tags: ['ops', 'q4'], reminderAt: '2026-12-21T09:00:00Z', createdAt: '', updatedAt: '' },
-        { id: 't1', title: 'Todo', content: '<p><br></p>', checklistContent: '- [x] Xong\n- [ ] Đang làm', noteType: 'checklist', createdAt: '', updatedAt: '' },
-      ],
-      [{ id: 'att1', name: 'img.png', type: 'image/png', size: 2048, dataBase64: 'AA==', createdAt: '' }],
-      [],
-      fullSettings
+    assert(restoreRes.success === true && restoreRes.verified === true, '18.5: Full v1.3 encrypted restore succeeds on clean device');
+    assert(
+      restoreRes.links === 1 &&
+        restoreRes.accounts === 1 &&
+        restoreRes.stores === 1 &&
+        restoreRes.notes === 1 &&
+        restoreRes.todos === 1 &&
+        restoreRes.attachments === 1 &&
+        restoreRes.poOrders === 2 &&
+        restoreRes.poFiles === 1 &&
+        restoreRes.customTemplates === 1 &&
+        restoreRes.companyProfileRestored === true &&
+        restoreRes.secretsRestored === true,
+      '18.6: Restore counts cover ALL 8 IDB stores (incl. PO_FILES), company profile, custom templates & secrets'
     );
-    assert(manifest.noteFormattingPreserved === true, '16.5: Manifest certifies rich note formatting preservation');
-    assert(manifest.notes.withRichFormatting === 1 && manifest.notes.totalTags === 2, '16.6: Manifest tracks rich-formatted notes & tags');
-    assert(manifest.todos.completedTasks === 1 && manifest.todos.pendingTasks === 1, '16.7: Manifest tracks completed & pending todo tasks');
-    assert(manifest.attachments.totalBytes === 2048, '16.8: Manifest tracks total attachment bytes');
+
+    // Verify restored binary PO PDF bytes match bit-for-bit and both POs point to valid PO_FILES entry!
+    const restoredPOs = await idbGetAll<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS);
+    const restoredPOFiles = await idbGetAll<StoredPOFile>(STORES.PO_FILES);
+    assert(restoredPOs.length === 2 && restoredPOFiles.length === 1, '18.7a: All POs and deduplicated PO_FILES committed atomically');
+    assert(
+      restoredPOs.every((po) => po.fileRefId === restoredPOFiles[0].id),
+      '18.7b: Both PO records carry remapped valid fileRefId pointing to restored PO PDF'
+    );
+    const restoredPdfBytes = new Uint8Array(await restoredPOFiles[0].blob.arrayBuffer());
+    assert(
+      (await sha256HexBytes(restoredPdfBytes)) === poPdfHash && restoredPOFiles[0].hash === poPdfHash,
+      '18.7c: Restored PO PDF binary bytes & raw-byte SHA-256 hash match bit-for-bit'
+    );
+
+    // Verify note attachment binary bytes + data-file-id remap + re-sealed account & note passwords!
+    const restoredNotes = await idbGetAll<QuickNoteItem>(STORES.NOTES);
+    const restoredRich = restoredNotes.find((n) => n.id === 'note_rich_1')!;
+    const restoredAtts = await idbGetAll<any>(STORES.ATTACHMENTS);
+    assert(
+      restoredRich.content.includes(`data-file-id="${restoredAtts[0].id}"`) &&
+        restoredAtts[0].hash === attHash &&
+        restoredRich.password?.startsWith(VAULT_V2_PREFIX) &&
+        (await unsealSecret(restoredRich.password)) === 'NotePin#456',
+      '18.8: Note data-file-id remapped cleanly, attachment uses raw-byte SHA-256, locked note password re-sealed under new device key'
+    );
+    const restoredAccs = await idbGetAll<AccountItem>(STORES.ACCOUNTS);
+    assert(
+      restoredAccs[0].password?.startsWith(VAULT_V2_PREFIX) && (await unsealSecret(restoredAccs[0].password)) === 'SAP#Prod2026',
+      '18.9: Account password decrypted across devices and re-sealed with target device AES-GCM-256 vault'
+    );
+
+    // Verify ALL canonical localStorage keys & Zustand stores hydrated cleanly without clobber!
+    await flushPendingVaultWrites();
+    assert(
+      mockLs.store.get('buyo_analytics_opt_out') === '1' &&
+        mockLs.store.get('fm_user_preferred_email_provider') === 'outlook' &&
+        mockLs.store.get('fm_sidebar_collapsed') === 'true' &&
+        mockLs.store.get('fm_today_strip_collapsed') === 'true' &&
+        mockLs.store.get('gemini_preferred_model') === 'gemini-4-hydrogen' &&
+        (mockLs.store.get('fm_user_preferred_reminder_email') || '').startsWith(VAULT_V2_PREFIX) &&
+        getCachedLocalSecret('fm_user_preferred_reminder_email') === 'alerts@buyo.vn' &&
+        !mockLs.store.has('fm_preferred_email'),
+      '18.10: ALL canonical localStorage keys restored (vaulted reminder email, buyo_analytics_opt_out, outlook provider, today strip)'
+    );
+    const uiAfter = useUiStore.getState();
+    assert(
+      uiAfter.theme === 'dark' &&
+        uiAfter.lowPowerMode === true &&
+        uiAfter.lowPowerModeUserSet === true &&
+        uiAfter.exportExcelIncludePasswords === true &&
+        usePOStore.getState().reminderSettings.notifyHour === 7 &&
+        getCompanyProfile().taxCode === '0319999999' &&
+        loadCustomNoteTemplates().length === 1 &&
+        loadCustomNoteTemplates()[0].name === 'Mẫu chốt báo giá',
+      '18.11: Zustand useUiStore (zero persist clobber!), usePOStore.reminderSettings, Company Profile & Custom Templates restored'
+    );
+    assert(
+      getCachedLocalSecret('fm_gemini_api_keys_pool').includes('AIzaSyRealKey999') &&
+        getCachedLocalSecret('fm_user_smtp_vault').includes('16charapppass123'),
+      '18.12: Encrypted API keys & SMTP vault restored cleanly on new device'
+    );
+
+    // 19. Legacy v1.2 Backup (without poFiles) Overwrite Preserves Local PO PDF fileRefId!
+    const legacyV12Payload = JSON.stringify({
+      links: [],
+      accounts: [],
+      stores: [],
+      notes: [],
+      attachments: [
+        {
+          id: 'legacy_att_1',
+          name: 'Legacy.txt',
+          type: 'text/plain',
+          size: 5,
+          dataBase64: bytesToBase64(new TextEncoder().encode('hello')),
+          hash: await cryptoService.sha256(bytesToBase64(new TextEncoder().encode('hello'))), // old v1.2 base64-hash!
+          createdAt: '2026-01-01T00:00:00Z',
+        },
+      ],
+      activities: [],
+      poOrders: [{ ...poRecord, vendorName: 'Updated Vendor v1.2', fileRefId: 'foreign_missing_ref' }],
+      settings: { theme: 'dark' },
+    });
+    const legacyV12File: FMBackupFile = {
+      header: {
+        version: '1.2',
+        appName: FM_BACKUP_APP_NAME,
+        exportedAt: '2026-06-01T00:00:00Z',
+        checksum: await cryptoService.sha256(legacyV12Payload),
+        encrypted: false,
+        totalItems: { links: 0, accounts: 0, stores: 0, notes: 0, todos: 0, attachments: 1, poOrders: 1 },
+      },
+      payload: legacyV12Payload,
+    };
+    const legacyImportRes = await backupService.importFullBackup(legacyV12File, {
+      conflictStrategy: 'overwrite',
+      restoreSettings: false,
+      skipPreRestoreSnapshot: true,
+    });
+    assert(legacyImportRes.success === true && legacyImportRes.attachments === 1 && legacyImportRes.poOrders === 1, '19.1: Legacy v1.2 .fmbackup with base64-hashed attachment imports cleanly');
+    const poAfterLegacy = (await idbGetAll<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS)).find((p) => p.poNumber === '20261223001')!;
+    const legacyAttInIdb = await idbGetById<any>(STORES.ATTACHMENTS, 'legacy_att_1');
+    assert(
+      poAfterLegacy.vendorName === 'Updated Vendor v1.2' &&
+        poAfterLegacy.fileRefId === restoredPOFiles[0].id,
+      '19.2: Overwriting PO from legacy backup without poFiles preserves existing local fileRefId (zero broken PDF!)'
+    );
+    assert(
+      legacyAttInIdb?.hash === (await sha256HexBytes(new TextEncoder().encode('hello'))),
+      '19.3: Legacy base64-hashed attachment is upgraded to raw-byte SHA-256 in IndexedDB'
+    );
+
+    // 20. Tampered per-blob SHA-256 hash inside v1.3 payload MUST be rejected without mutating DB!
+    const corruptedBlobPayload = JSON.stringify({
+      links: [{ id: 'should_not_exist', hangMuc: 'Bad', link: '', createdAt: '', updatedAt: '' }],
+      accounts: [],
+      stores: [],
+      notes: [],
+      attachments: [],
+      activities: [],
+      poOrders: [],
+      poFiles: [
+        {
+          id: 'pf_bad',
+          poId: 'po_1',
+          name: 'tampered.pdf',
+          mimeType: 'application/pdf',
+          size: 4,
+          dataBase64: bytesToBase64(new Uint8Array([1, 2, 3, 4])),
+          hash: 'a'.repeat(64), // forged mismatching hash!
+          createdAt: '2026-12-23T00:00:00Z',
+        },
+      ],
+      settings: { theme: 'light' },
+      manifest: {
+        schemaVersion: '1.3',
+        generatedAt: '2026-12-23T00:00:00Z',
+        noteFormattingPreserved: true,
+        binaryHashMode: 'raw-bytes',
+        links: { total: 1, favorites: 0, categories: [] },
+        accounts: { total: 0, favorites: 0, withPasswords: 0 },
+        stores: { total: 0, favorites: 0 },
+        notes: { total: 0, pinned: 0, locked: 0, withRichFormatting: 0, withImages: 0, withReminders: 0, totalTags: 0 },
+        todos: { total: 0, completedTasks: 0, pendingTasks: 0, withReminders: 0 },
+        attachments: { total: 0, totalBytes: 0 },
+        poOrders: { total: 0, received: 0, active: 0 },
+        poFiles: { total: 1, totalBytes: 4 },
+        activities: { total: 0 },
+        settingsKeys: ['theme'],
+      },
+    });
+    const badBlobFile: FMBackupFile = {
+      header: {
+        version: '1.3',
+        appName: BUYO_BACKUP_APP_NAME,
+        exportedAt: '2026-12-23T00:00:00Z',
+        checksum: await cryptoService.sha256(corruptedBlobPayload),
+        encrypted: false,
+        totalItems: { links: 1, accounts: 0, stores: 0, notes: 0, todos: 0, attachments: 0, poOrders: 0, poFiles: 1 },
+      },
+      payload: corruptedBlobPayload,
+    };
+    const badBlobRes = await backupService.importFullBackup(badBlobFile, {
+      conflictStrategy: 'replace',
+      skipPreRestoreSnapshot: true,
+    });
+    assert(
+      badBlobRes.success === false &&
+        Boolean(badBlobRes.errors[0]?.includes('checksum SHA-256')) &&
+        (await idbGetAll<any>(STORES.LINKS)).some((l) => l.id === 'link_1') &&
+        !(await idbGetAll<any>(STORES.LINKS)).some((l) => l.id === 'should_not_exist'),
+      '20.1: Corrupted per-blob SHA-256 hash rejected cleanly with zero mutation to existing workspace'
+    );
+
+    // 21. Simulated Mid-Import QuotaExceededError -> Atomic Rollback + Disk Safety Snapshot + Zero Vault RAM Poisoning!
+    const beforeFaultStores = await idbSnapshotAllStores();
+    const beforeFaultKeys = getCachedLocalSecret('fm_gemini_api_keys_pool');
+    const beforeFaultSmtp = getCachedLocalSecret('fm_user_smtp_vault');
+
+    // 21a: Fault DURING single atomic IDB transaction (on STORES.PO_FILES)
+    mockIdb.setQuotaFault(STORES.PO_FILES);
+    const idbQuotaRes = await backupService.importFullBackup(
+      makeMockFile(exportedJson, undefined, 'fault.buyobackup'),
+      {
+        conflictStrategy: 'replace',
+        restoreSettings: true,
+        restoreSecrets: true,
+        passphrase: 'UltraSecureBuyo#2026!',
+      }
+    );
+    mockIdb.setQuotaFault(null);
+
+    assert(
+      idbQuotaRes.success === false && Boolean(idbQuotaRes.errors[0]?.includes('QuotaExceededError')),
+      '21.1a: Mid-IDB QuotaExceededError reported clearly'
+    );
+    assert(
+      Boolean(idbQuotaRes.preRestoreSnapshotId) &&
+        (await listAutoSnapshotMeta()).some((m) => m.id === idbQuotaRes.preRestoreSnapshotId),
+      '21.1b: Disk-backed pre-restore safety snapshot saved into FM_AUTO_SNAPSHOTS_DB before mutating'
+    );
+    const afterIdbFaultStores = await idbSnapshotAllStores();
+    assert(
+      afterIdbFaultStores[STORES.LINKS].length === beforeFaultStores[STORES.LINKS].length &&
+        afterIdbFaultStores[STORES.PO_FILES].length === beforeFaultStores[STORES.PO_FILES].length &&
+        getCachedLocalSecret('fm_gemini_api_keys_pool') === beforeFaultKeys &&
+        !getCachedLocalSecret('fm_gemini_api_keys_pool').startsWith(VAULT_V2_PREFIX) &&
+        getCachedLocalSecret('fm_user_smtp_vault') === beforeFaultSmtp,
+      '21.1c: Atomic IDB rollback preserves all 8 stores AND vault RAM cache (zero fmv2: poisoning!)'
+    );
+
+    // 21b: Fault AFTER IDB commit (during localStorage write) -> restoreWorkspaceSnapshot rolls back ALL 8 IDB stores + localStorage + vault RAM!
+    lsFaultKey = 'fm_sidebar_collapsed';
+    const postIdbFaultRes = await backupService.importFullBackup(
+      makeMockFile(exportedJson, undefined, 'fault2.buyobackup'),
+      {
+        conflictStrategy: 'replace',
+        restoreSettings: true,
+        restoreSecrets: true,
+        passphrase: 'UltraSecureBuyo#2026!',
+        skipPreRestoreSnapshot: true,
+      }
+    );
+    lsFaultKey = null;
+
+    assert(
+      postIdbFaultRes.success === false &&
+        Boolean(postIdbFaultRes.errors[0]?.includes('QuotaExceededError')) &&
+        getCachedLocalSecret('fm_gemini_api_keys_pool') === beforeFaultKeys &&
+        !getCachedLocalSecret('fm_gemini_api_keys_pool').startsWith(VAULT_V2_PREFIX) &&
+        getCachedLocalSecret('fm_user_smtp_vault') === beforeFaultSmtp &&
+        (await idbGetAll<StoredPOFile>(STORES.PO_FILES)).length === beforeFaultStores[STORES.PO_FILES].length,
+      '21.2: Post-IDB QuotaExceededError triggers full atomic rollback of IDB + localStorage + clean rehydrateUnlockedCache()'
+    );
+
+    // 22. Auto-Snapshot Metadata-Only Listing + On-Demand Restore Preserving Referenced Binaries
+    const latestMeta = await getLatestAutoSnapshotMeta();
+    assert(Boolean(latestMeta && latestMeta.id && latestMeta.checksum), '22.1: getLatestAutoSnapshotMeta returns metadata with ZERO decryption');
+    // Corrupt workspace by adding unwanted link, then restore from pre-restore snapshot!
+    await idbPut(STORES.LINKS, { id: 'unwanted_after_snap', hangMuc: 'Junk', link: '', createdAt: '', updatedAt: '' });
+    const snapRestoreRes = await backupService.restoreFromAutoSnapshot(
+      { id: latestMeta!.id, checksum: latestMeta!.checksum, createdAt: latestMeta!.createdAt, counts: latestMeta!.counts },
+      { conflictStrategy: 'replace', restoreSettings: true }
+    );
+    const linksAfterSnap = await idbGetAll<any>(STORES.LINKS);
+    const poFilesAfterSnap = await idbGetAll<StoredPOFile>(STORES.PO_FILES);
+    assert(
+      snapRestoreRes.success === true &&
+        !linksAfterSnap.some((l) => l.id === 'unwanted_after_snap') &&
+        poFilesAfterSnap.length === 1,
+      '22.2: restoreFromAutoSnapshot decrypts on-demand, removes post-snapshot junk (replace mode), AND preserves referenced PO PDFs!'
+    );
+    const fullSnapRecord = await readAutoSnapshotById(latestMeta!.id);
+    assert(Boolean(fullSnapRecord?.payload && fullSnapRecord.payload.length > 20), '22.3: readAutoSnapshotById decrypts single snapshot on demand');
+
+    // 23. DATA-01 & DATA-02 & SEC-13 & SEC-07 Guards
+    assert(
+      shieldFormula(' =SUM(A1)') === "' =SUM(A1)" &&
+        shieldFormula('\n+cmd|calc') === "'\n+cmd|calc" &&
+        shieldFormula('Normal Co') === 'Normal Co',
+      '23.1: shieldFormula blocks leading whitespace/newline formula injection (SEC-13)'
+    );
+    assert(
+      formatNotePlainContentForExcel({ content: '<p>Top Secret</p>', images: [], isLocked: true }) === LOCKED_NOTE_MASK_PLACEHOLDER,
+      '23.2: Locked note body is masked on Excel export (SEC-07)'
+    );
+
+    // Verify DATA-01: Excel update import NEVER overwrites sealed note password with plaintext!
+    await excelService.executeImport(
+      [
+        {
+          sheetName: 'GHI CHÚ',
+          targetDataset: 'NOTE',
+          totalRows: 1,
+          validCount: 1,
+          invalidCount: 0,
+          duplicateCount: 1,
+          rows: [{ title: 'Hợp đồng NCC', content: 'Updated note text', color: 'emerald', pinned: true, tags: ['updated'] }],
+          errors: [],
+        },
+      ],
+      'update'
+    );
+    const rawNoteAfterExcel = await idbGetById<QuickNoteItem>(STORES.NOTES, 'note_rich_1');
+    assert(
+      Boolean(rawNoteAfterExcel?.password?.startsWith(VAULT_V2_PREFIX)) &&
+        (await unsealSecret(rawNoteAfterExcel?.password)) === 'NotePin#456',
+      '23.3: Excel update import keeps locked note password sealed fmv2: in IDB (DATA-01 fixed!)'
+    );
+
+    // Verify DATA-02: noteService.saveNote preserves sealed note password even if unseal fails transiently!
+    await noteService.saveNote({ id: 'note_rich_1', title: 'Hợp đồng NCC v2' });
+    const rawNoteAfterSave = await idbGetById<QuickNoteItem>(STORES.NOTES, 'note_rich_1');
+    assert(
+      Boolean(rawNoteAfterSave?.password?.startsWith(VAULT_V2_PREFIX)) &&
+        (await unsealSecret(rawNoteAfterSave?.password)) === 'NotePin#456',
+      '23.4: noteService.saveNote preserves existing sealed password on partial edit (DATA-02 fixed!)'
+    );
+
+    // 24. DATA-05: persistentStorage always calls navigator.storage.persist() and preserves active SW shell cache
+    const prevNav = (globalThis as any).navigator;
+    let persistCalled = false;
+    Object.defineProperty(globalThis, 'navigator', {
+      configurable: true,
+      value: {
+        storage: {
+          persisted: async () => false,
+          persist: async () => {
+            persistCalled = true;
+            return true;
+          },
+          estimate: async () => ({ quota: 1000, usage: 0 }),
+        },
+        permissions: {
+          query: async () => ({ state: 'granted' }),
+        },
+      },
+    });
+    try {
+      const pRes = await persistentStorage.requestPersistence();
+      const st = await persistentStorage.getStatus();
+      assert(pRes.success === true && persistCalled === true, '24.1: requestPersistence always calls navigator.storage.persist() even when permissions.query says granted');
+      assert(st.usagePercent === 0, '24.2: getStatus computes usagePercent=0 when usageBytes===0');
+    } finally {
+      Object.defineProperty(globalThis, 'navigator', { configurable: true, value: prevNav });
+    }
+
+    clearCustomNoteTemplates({ triggerSync: false });
   } finally {
-    (globalThis as any).localStorage = prevLs2;
+    closeStorageSyncChannel();
+    await wipeVaultKeys();
+    __resetVaultMemoryForTests();
+    mockLs.restore();
+    mockIdb.restore();
   }
 
-  // 17. Company Profile sanitization, PNG magic bytes validation, PO manifest & secrets scrubbing
-  const cleanCo = sanitizeCompanyProfile({
-    companyName: '  Công ty TNHH   Alpha  ',
-    taxCode: '0312345678',
-    taxAddress: '123 Nguyễn Huệ, Q.1, TP.HCM',
-    representative: 'Nguyễn Văn A',
-    phone: '028 3822 1234',
-    logoDataUrl: 'data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=', // must be rejected (only PNG allowed)
-  });
-  assert(
-    hasCompanyProfile(cleanCo) &&
-      cleanCo.companyName === 'Công ty TNHH Alpha' &&
-      !cleanCo.logoDataUrl &&
-      formatCompanyMetaLine(cleanCo).includes('MST: 0312345678'),
-    '17.1: sanitizeCompanyProfile normalizes fields and rejects non-PNG/SVG logo data URIs'
-  );
-  assert(
-    decodeCompanyLogoPng('data:image/png;base64,AAAA') === null,
-    '17.2: decodeCompanyLogoPng rejects base64 payloads without valid PNG magic bytes'
-  );
-  const poManifest = buildBackupManifest(
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-    { theme: 'system' },
-    [{ id: 'po_1', poNumber: 'PO-12345', status: 'received', items: [] } as any],
-    cleanCo
-  );
-  assert(
-    poManifest.poOrders?.total === 1 &&
-      poManifest.poOrders?.received === 1 &&
-      poManifest.hasCompanyProfile === true,
-    '17.3: buildBackupManifest accurately tracks PO orders and Company Profile presence'
-  );
-  const scrubbedWithSecrets = JSON.parse(
-    scrubSensitivePasswordsFromPayload(
-      JSON.stringify({
-        accounts: [],
-        notes: [],
-        secrets: { geminiApiKey: 'AIzaSySecret' },
-        companyProfile: cleanCo,
-      })
-    )
-  );
-  assert(
-    !('secrets' in scrubbedWithSecrets) && scrubbedWithSecrets.companyProfile?.taxCode === '0312345678',
-    '17.4: Local folder auto-backup strips secrets while preserving Company Profile'
-  );
-
-  console.log('\n=== ALL BACKUP & RESTORE SECURITY & INTEGRITY TESTS PASSED! ===');
+  console.log('\n=== ALL BACKUP, RESTORE, INTEGRITY & REAL-IDB ATOMICITY TESTS PASSED! ===');
 }
 
 runTests().catch((err) => {

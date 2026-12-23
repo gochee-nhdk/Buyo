@@ -14,43 +14,70 @@ export interface EncryptedPackage {
   salt: string; // Base64
   iv: string;   // Base64
   ciphertext: string; // Base64
+  aadBound?: boolean; // Optional v1.3 AAD authentication marker
 }
 
 const KDF_ITERATIONS = 600000;
 const MIN_KDF_ITERATIONS = 10000;
 const MAX_KDF_ITERATIONS = 1000000;
+const B64_CHUNK_SIZE = 0x8000;
 
-function bufferToBase64(buffer: ArrayBuffer | Uint8Array): string {
+export function bytesToBase64(buffer: ArrayBuffer | Uint8Array): string {
   const bytes = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
-  let binary = '';
-  const chunkSize = 0x8000;
-  for (let i = 0; i < bytes.byteLength; i += chunkSize) {
-    binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+  if (bytes.byteLength === 0) return '';
+  if (typeof btoa === 'function') {
+    const chunks: string[] = [];
+    for (let i = 0; i < bytes.byteLength; i += B64_CHUNK_SIZE) {
+      chunks.push(String.fromCharCode(...bytes.subarray(i, Math.min(i + B64_CHUNK_SIZE, bytes.byteLength))));
+    }
+    return btoa(chunks.join(''));
   }
-  return btoa(binary);
+  if (typeof Buffer !== 'undefined') {
+    return Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString('base64');
+  }
+  throw new Error('Base64 encoder unavailable in this environment.');
 }
 
-function base64ToBuffer(base64: string): Uint8Array {
-  let binary: string;
-  try {
-    binary = atob(base64);
-  } catch {
-    throw new Error('Gói dữ liệu mã hóa bị hỏng hoặc không đúng định dạng Base64.');
+export function base64ToBytes(base64: string): Uint8Array {
+  if (!base64) return new Uint8Array(0);
+  if (typeof atob === 'function') {
+    let binary: string;
+    try {
+      binary = atob(base64);
+    } catch {
+      throw new Error('Gói dữ liệu mã hóa bị hỏng hoặc không đúng định dạng Base64.');
+    }
+    const len = binary.length;
+    const bytes = new Uint8Array(len);
+    for (let i = 0; i < len; i++) {
+      bytes[i] = binary.charCodeAt(i);
+    }
+    return bytes;
   }
-  const buffer = new ArrayBuffer(binary.length);
-  const bytes = new Uint8Array(buffer);
-  for (let i = 0; i < binary.length; i++) {
-    bytes[i] = binary.charCodeAt(i);
+  if (typeof Buffer !== 'undefined') {
+    const buf = Buffer.from(base64, 'base64');
+    return new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength);
   }
-  return bytes;
+  throw new Error('Base64 decoder unavailable in this environment.');
+}
+
+export async function sha256HexBytes(buffer: ArrayBuffer | Uint8Array): Promise<string> {
+  const bytes = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
+  const hashBuffer = await crypto.subtle.digest('SHA-256', bytes as BufferSource);
+  const hashArray = new Uint8Array(hashBuffer);
+  const hexParts: string[] = Array.from({ length: hashArray.length });
+  for (let i = 0; i < hashArray.length; i++) {
+    hexParts[i] = hashArray[i].toString(16).padStart(2, '0');
+  }
+  return hexParts.join('');
 }
 
 export const cryptoService = {
   /**
-   * Encrypt a plaintext string using a user password.
+   * Encrypt a plaintext string using a user password (optional AAD binds header metadata).
    * Returns a structured EncryptedPackage with Salt and IV.
    */
-  async encrypt(plaintext: string, passphrase: string): Promise<EncryptedPackage> {
+  async encrypt(plaintext: string, passphrase: string, aad?: string): Promise<EncryptedPackage> {
     if (typeof plaintext !== 'string') {
       throw new Error('Dữ liệu đầu vào để mã hóa không hợp lệ.');
     }
@@ -90,31 +117,28 @@ export const cryptoService = {
     // 4. Generate 12 bytes random IV for AES-GCM
     const iv = crypto.getRandomValues(new Uint8Array(12));
 
-    // 5. Encrypt data
-    const encrypted = await crypto.subtle.encrypt(
-      {
-        name: 'AES-GCM',
-        iv,
-      },
-      aesKey,
-      data
-    );
+    // 5. Encrypt data (bind optional AAD when provided)
+    const algorithm: AesGcmParams = aad
+      ? { name: 'AES-GCM', iv, additionalData: enc.encode(aad) }
+      : { name: 'AES-GCM', iv };
+    const encrypted = await crypto.subtle.encrypt(algorithm, aesKey, data);
 
     return {
       algorithm: 'AES-GCM-256',
       kdf: 'PBKDF2',
       iterations: KDF_ITERATIONS,
-      salt: bufferToBase64(salt),
-      iv: bufferToBase64(iv),
-      ciphertext: bufferToBase64(encrypted),
+      salt: bytesToBase64(salt),
+      iv: bytesToBase64(iv),
+      ciphertext: bytesToBase64(encrypted),
+      ...(aad ? { aadBound: true } : {}),
     };
   },
 
   /**
-   * Decrypt an EncryptedPackage using the passphrase.
-   * Throws an error if the passphrase is incorrect or ciphertext has been altered.
+   * Decrypt an EncryptedPackage using the passphrase (and optional AAD when `pkg.aadBound` is true).
+   * Throws an error if the passphrase is incorrect or ciphertext/AAD has been altered.
    */
-  async decrypt(pkg: EncryptedPackage, passphrase: string): Promise<string> {
+  async decrypt(pkg: EncryptedPackage, passphrase: string, aad?: string): Promise<string> {
     if (typeof passphrase !== 'string' || passphrase.length < 1) {
       throw new Error('Vui lòng nhập mật khẩu giải mã.');
     }
@@ -135,9 +159,9 @@ export const cryptoService = {
     }
 
     const enc = new TextEncoder();
-    const salt = base64ToBuffer(pkg.salt);
-    const iv = base64ToBuffer(pkg.iv);
-    const ciphertext = base64ToBuffer(pkg.ciphertext);
+    const salt = base64ToBytes(pkg.salt);
+    const iv = base64ToBytes(pkg.iv);
+    const ciphertext = base64ToBytes(pkg.ciphertext);
 
     if (salt.byteLength < 16 || salt.byteLength > 64) {
       throw new Error('Tham số Salt của gói mã hóa không hợp lệ.');
@@ -172,13 +196,14 @@ export const cryptoService = {
       ['decrypt']
     );
 
-    // 3. Decrypt data (will reject if wrong password or tampered data)
+    // 3. Decrypt data (will reject if wrong password or tampered data/AAD)
     try {
+      const algorithm: AesGcmParams =
+        pkg.aadBound && aad
+          ? { name: 'AES-GCM', iv: iv as BufferSource, additionalData: enc.encode(aad) }
+          : { name: 'AES-GCM', iv: iv as BufferSource };
       const decrypted = await crypto.subtle.decrypt(
-        {
-          name: 'AES-GCM',
-          iv: iv as BufferSource,
-        },
+        algorithm,
         aesKey,
         ciphertext as BufferSource
       );
@@ -191,13 +216,17 @@ export const cryptoService = {
   },
 
   /**
-   * Deterministic SHA-256 Hex Digest
+   * Deterministic SHA-256 Hex Digest (UTF-8 string)
    */
   async sha256(text: string): Promise<string> {
     const encoder = new TextEncoder();
-    const data = encoder.encode(text);
-    const hashBuffer = await crypto.subtle.digest('SHA-256', data);
-    const hashArray = Array.from(new Uint8Array(hashBuffer));
-    return hashArray.map((b) => b.toString(16).padStart(2, '0')).join('');
+    return sha256HexBytes(encoder.encode(text));
+  },
+
+  /**
+   * Deterministic SHA-256 Hex Digest (raw bytes)
+   */
+  async sha256Bytes(buffer: ArrayBuffer | Uint8Array): Promise<string> {
+    return sha256HexBytes(buffer);
   },
 };

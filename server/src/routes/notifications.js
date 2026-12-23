@@ -14,7 +14,7 @@ const {
   logSecurityEvent,
 } = require('../lib/http');
 
-const ALLOWED_SMTP_PORTS = new Set([25, 465, 587, 2525]);
+const ALLOWED_SMTP_PORTS = new Set([465, 587, 2525]);
 
 const noHeaderInjectionString = (maxLen, label) =>
   z
@@ -28,7 +28,7 @@ const noHeaderInjectionString = (maxLen, label) =>
 const smtpPortSchema = z.coerce
   .number()
   .int()
-  .refine((p) => ALLOWED_SMTP_PORTS.has(p), 'Cổng SMTP không được hỗ trợ (chỉ chấp nhận 25, 465, 587, 2525)');
+  .refine((p) => ALLOWED_SMTP_PORTS.has(p), 'Cổng SMTP không được hỗ trợ (chỉ chấp nhận 465, 587, 2525)');
 
 const smtpHostSchema = z
   .string()
@@ -201,8 +201,17 @@ function isPrivateOrReservedIp(ip) {
     if ((g[0] & 0xff00) === 0xff00) return true;
     // Discard-Only 100::/64
     if (g[0] === 0x0100 && g[1] === 0 && g[2] === 0 && g[3] === 0) return true;
-    // Documentation 2001:db8::/32
+    // IPv4-translated SIIT ::ffff:0:0:0/96 (RFC 2765)
+    if (g[0] === 0 && g[1] === 0 && g[2] === 0 && g[3] === 0 && g[4] === 0xffff && g[5] === 0) return true;
+    // Teredo 2001:0000::/32
+    if (g[0] === 0x2001 && g[1] === 0x0000) return true;
+    // Benchmarking 2001:0002::/48
+    if (g[0] === 0x2001 && g[1] === 0x0002 && g[2] === 0) return true;
+    // ORCHID / ORCHIDv2 2001:10::/28 & 2001:20::/28
+    if (g[0] === 0x2001 && ((g[1] & 0xfff0) === 0x0010 || (g[1] & 0xfff0) === 0x0020)) return true;
+    // Documentation 2001:db8::/32 & RFC 9637 3fff::/20
     if (g[0] === 0x2001 && g[1] === 0x0db8) return true;
+    if (g[0] === 0x3fff && (g[1] & 0xf000) === 0x0000) return true;
     return false;
   }
 
@@ -258,7 +267,7 @@ function buildTransporter(host, port, secure, user, pass, timeoutMs = 10000, res
     host: resolvedAddress || host,
     port,
     secure,
-    requireTLS: !secure && port === 587,
+    requireTLS: !secure,
     auth: { user, pass },
     tls: { servername: host, rejectUnauthorized: true, minVersion: 'TLSv1.2' },
     connectionTimeout: timeoutMs,
@@ -282,8 +291,6 @@ function isSmtpAuthError(err) {
 function getSmtpPortCandidates(primaryPort) {
   if (primaryPort === 465) return [465, 587];
   if (primaryPort === 587) return [587, 465];
-  // Render Free blocks outbound port 25; cap to 2 ports so retries stay under 30s server.requestTimeout
-  if (primaryPort === 25) return [465, 587];
   return [primaryPort, 465];
 }
 
@@ -747,15 +754,16 @@ async function handleNotificationsRoute(req, res, pathname) {
       return sendError(res, 400, 'ValidationError', hostCheck.reason);
     }
 
-    const isGmail = smtpHost.includes('gmail') || cleanUser.includes('@gmail.com');
+    const canonicalHost = hostCheck.host || smtpHost;
+    const isGmail = canonicalHost.includes('gmail') || cleanUser.includes('@gmail.com');
     const primaryPort = parsed.data.port || (isGmail ? 465 : 587);
 
-    const check = await verifySmtpConnection(smtpHost, primaryPort, cleanUser, cleanPass, hostCheck.resolvedAddress);
+    const check = await verifySmtpConnection(canonicalHost, primaryPort, cleanUser, cleanPass, hostCheck.resolvedAddress);
     if (check.ok) {
       return res.status(200).json({
         success: true,
         configured: true,
-        smtpHost,
+        smtpHost: canonicalHost,
         smtpPort: check.port,
         smtpUser: cleanUser,
         senderName: sanitizeHeaderValue(parsed.data.senderName || 'Buyo • Trợ lý Thu mua'),
@@ -815,7 +823,8 @@ async function handleNotificationsRoute(req, res, pathname) {
       return sendError(res, 400, 'ValidationError', hostCheck.reason);
     }
 
-    const isGmail = smtpHost.includes('gmail') || cleanUser.includes('@gmail.com');
+    const canonicalHost = hostCheck.host || smtpHost;
+    const isGmail = canonicalHost.includes('gmail') || cleanUser.includes('@gmail.com');
     const primaryPort = Number(activeConfig.port) || (isGmail ? 465 : 587);
     if (!ALLOWED_SMTP_PORTS.has(primaryPort)) {
       return sendError(res, 400, 'ValidationError', 'Cổng SMTP không được hỗ trợ.');
@@ -832,7 +841,7 @@ async function handleNotificationsRoute(req, res, pathname) {
       noteTitle,
       subject: mailSubject,
       to: cleanTo,
-      smtpHost,
+      smtpHost: canonicalHost,
       smtpPort: primaryPort,
       dueAt,
     });
@@ -843,7 +852,7 @@ async function handleNotificationsRoute(req, res, pathname) {
       const p = ports[i];
       const timeoutMs = i === 0 ? 15000 : 10000;
       const transporter = buildTransporter(
-        smtpHost,
+        canonicalHost,
         p,
         p === 465,
         cleanUser,
@@ -890,5 +899,6 @@ module.exports = {
   isPrivateOrReservedIp,
   isAlternativeIpNotation,
   assertSafeSmtpHost,
+  buildTransporter,
   buildReminderEmailHtml,
 };

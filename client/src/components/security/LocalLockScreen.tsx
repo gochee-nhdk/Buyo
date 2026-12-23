@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useSecurityStore } from '@/stores/security-store';
+import { useDialogA11y } from '@/hooks/useDialogA11y';
 import { SFShieldFill, SFLock, SFDeleteLeft, SFEye, SFEyeSlash } from 'sf-symbols-lib';
 import toast from 'react-hot-toast';
 
@@ -37,7 +38,18 @@ export const LocalLockScreen: React.FC = () => {
   const [wipeConfirmText, setWipeConfirmText] = useState('');
   const [isWiping, setIsWiping] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const lockCardRef = useRef<HTMLDivElement>(null);
   const resetErrorTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useDialogA11y({
+    active: isLocked,
+    containerRef: lockCardRef,
+    closeOnEsc: false,
+    lockScroll: true,
+    trapFocus: true,
+    initialFocus: false,
+    restoreFocus: false,
+  });
 
   const isLockedOut = lockoutRemainingSec > 0;
 
@@ -215,14 +227,16 @@ export const LocalLockScreen: React.FC = () => {
     >
       {/* Apple Solid-Surface Dialog Card */}
       <div
+        ref={lockCardRef}
+        tabIndex={-1}
         onClick={(e) => {
           e.stopPropagation();
           if (recoveryMode === 'none' && !isLockedOut) {
             inputRef.current?.focus();
           }
         }}
-        className={`apple-modal-panel-enter w-full max-w-[356px] bg-white dark:bg-[#1c1c1e] rounded-[26px] border border-white/60 dark:border-white/12 shadow-[0_24px_60px_rgba(0,0,0,0.16),0_2px_8px_rgba(0,0,0,0.06),inset_0_1px_0_rgba(255,255,255,0.8)] dark:shadow-[0_24px_60px_rgba(0,0,0,0.7),0_2px_8px_rgba(0,0,0,0.3),inset_0_1px_0_rgba(255,255,255,0.1)] p-6 text-center space-y-4 relative cursor-default transition-colors duration-200 ${
-          isShaking ? 'apple-shake border-rose-500/50 shadow-[0_24px_60px_rgba(244,63,94,0.25)] ring-2 ring-rose-500/30' : ''
+        className={`apple-modal-enter w-full max-w-[356px] bg-white dark:bg-[#1c1c1e] rounded-[26px] border border-black/[0.08] dark:border-white/12 shadow-fm-modal p-6 text-center space-y-4 relative cursor-default outline-none transition-colors duration-200 ${
+          isShaking ? 'apple-shake border-[#d70015]/60 ring-2 ring-[#d70015]/30' : ''
         }`}
       >
         {/* Header Icon */}
@@ -230,24 +244,29 @@ export const LocalLockScreen: React.FC = () => {
           <div className="w-12 h-12 rounded-2xl bg-[#0071e3]/10 dark:bg-[#2997ff]/15 text-[#0071e3] dark:text-[#2997ff] flex items-center justify-center mx-auto mb-2">
             <SFLock size={22} />
           </div>
-          <h3 className="font-semibold text-[16px] text-[#1d1d1f] dark:text-white leading-tight">
+          <h2 className="font-semibold text-[16px] text-[#1d1d1f] dark:text-white leading-tight">
             Buyo Đã Khóa
-          </h3>
-          <p className="text-[12px] min-h-[18px] transition-colors duration-150">
+          </h2>
+          <p
+            id="local-lock-screen-status"
+            role={isError || isLockedOut ? 'alert' : 'status'}
+            aria-live={isError || isLockedOut ? 'assertive' : 'polite'}
+            className="text-[12px] min-h-[18px] transition-colors duration-150"
+          >
             {isLockedOut ? (
-              <span className="text-rose-500 font-medium">
+              <span className="text-[#d70015] dark:text-[#ff6961] font-medium">
                 Tạm khóa do nhập sai {failedAttempts} lần. Thử lại sau {formatLockoutCountdown(lockoutRemainingSec)}
               </span>
             ) : isError ? (
-              <span className="text-rose-500 font-medium">
+              <span className="text-[#d70015] dark:text-[#ff6961] font-medium">
                 {failedAttempts > 0 && failedAttempts < 3
                   ? `${isPassphraseMode ? 'Mật khẩu' : 'Mã PIN'} không chính xác! Còn ${3 - failedAttempts} lần thử trước khi tạm khóa`
                   : `${isPassphraseMode ? 'Mật khẩu' : 'Mã PIN'} không chính xác! Vui lòng thử lại`}
               </span>
             ) : isVerifying ? (
-              <span className="text-[#0071e3] dark:text-[#2997ff] font-medium">Đang giải mã khóa kho dữ liệu...</span>
+              <span className="text-[#0066cc] dark:text-[#4da6ff] font-medium">Đang giải mã khóa kho dữ liệu...</span>
             ) : (
-              <span className="text-[#86868b] dark:text-[#a1a1a6]">
+              <span className="text-[#6e6e73] dark:text-[#a1a1a6]">
                 {isPassphraseMode ? 'Nhập Passphrase để giải mã và mở khóa' : 'Nhập mã PIN 6 số để giải mã và mở khóa'}
               </span>
             )}
@@ -278,8 +297,10 @@ export const LocalLockScreen: React.FC = () => {
                   setIsError(false);
                 }}
                 placeholder="Nhập mật khẩu bảo vệ..."
-                className="w-full pl-3.5 pr-10 py-2.5 rounded-[14px] text-[16px] sm:text-[14px] bg-[#f5f5f7] dark:bg-white/[0.08] border border-black/[0.1] dark:border-white/[0.14] text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#86868b] dark:placeholder:text-[#98989f] outline-none focus:outline-none focus:border-[#0071e3] dark:focus:border-[#2997ff] focus:ring-3 focus:ring-[#0071e3]/20 disabled:opacity-45 transition-colors duration-150"
+                className="w-full pl-3.5 pr-10 py-2.5 rounded-[14px] text-[16px] sm:text-[14px] bg-[#f5f5f7] dark:bg-white/[0.08] border border-black/[0.1] dark:border-white/[0.14] text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#6e6e73] dark:placeholder:text-[#98989f] outline-none focus:outline-none focus:border-[#0071e3] dark:focus:border-[#2997ff] focus:ring-3 focus:ring-[#0071e3]/20 disabled:opacity-45 transition-colors duration-150"
                 aria-label="Nhập mật khẩu mở khóa"
+                aria-invalid={isError ? 'true' : undefined}
+                aria-describedby="local-lock-screen-status"
               />
               <button
                 type="button"
@@ -364,6 +385,8 @@ export const LocalLockScreen: React.FC = () => {
               }}
               className="absolute inset-0 opacity-0 cursor-pointer w-full h-full disabled:cursor-not-allowed"
               aria-label="Nhập mã PIN 6 số"
+              aria-invalid={isError ? 'true' : undefined}
+              aria-describedby="local-lock-screen-status"
             />
           </div>
         )}
@@ -412,10 +435,13 @@ export const LocalLockScreen: React.FC = () => {
                     if (recoveryKeyError) setRecoveryKeyError('');
                   }}
                   placeholder="BUYO-XXXX-XXXX-XXXX-XXXX"
+                  aria-label="Nhập mã khôi phục"
+                  aria-invalid={recoveryKeyError ? 'true' : undefined}
+                  aria-describedby={recoveryKeyError ? 'local-lock-recovery-error' : undefined}
                   className="w-full px-3 py-2 sm:py-1.5 rounded-[12px] text-[16px] sm:text-[12.5px] font-mono bg-white dark:bg-black/40 border border-black/10 dark:border-white/15 text-[#1d1d1f] dark:text-[#f5f5f7] outline-none focus:outline-none focus:border-[#0071e3] focus:ring-3 focus:ring-[#0071e3]/20"
                 />
                 {recoveryKeyError && (
-                  <p className="text-[11.5px] text-[#ff3b30] dark:text-[#ff453a] font-medium">{recoveryKeyError}</p>
+                  <p id="local-lock-recovery-error" role="alert" className="text-[11.5px] text-[#d70015] dark:text-[#ff6961] font-medium">{recoveryKeyError}</p>
                 )}
                 <button
                   type="submit"
@@ -474,7 +500,8 @@ export const LocalLockScreen: React.FC = () => {
               value={wipeConfirmText}
               onChange={(e) => setWipeConfirmText(e.target.value)}
               placeholder="Nhập XOA để xác nhận"
-              className="w-full px-3 py-1.5 rounded-xl text-[12px] font-mono bg-white dark:bg-black/40 border border-rose-500/30 text-[#1d1d1f] dark:text-white focus:outline-none focus:ring-2 focus:ring-rose-500/40"
+              aria-label="Nhập XOA để xác nhận xóa dữ liệu cục bộ"
+              className="w-full px-3 py-1.5 rounded-xl text-[16px] sm:text-[12px] font-mono bg-white dark:bg-black/40 border border-rose-500/30 text-[#1d1d1f] dark:text-white focus:outline-none focus:ring-2 focus:ring-rose-500/40"
             />
             <div className="flex items-center justify-end gap-2 pt-1">
               <button

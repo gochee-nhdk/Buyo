@@ -8,14 +8,15 @@ import {
   sanitizeHeaderValue,
   checkRateLimit,
   prepareVercelRequest,
+  requireAllowedOriginInHosted,
   sendError,
   parseZodError,
   getClientIp,
+  redactLogSecrets,
   logSecurityEvent,
 } from '../_lib/http.js';
 
-const ALLOWED_SMTP_PORTS = new Set([25, 465, 587, 2525]);
-const MAX_SMTP_BUDGET_MS = 24000;
+const ALLOWED_SMTP_PORTS = new Set([465, 587, 2525]);
 
 const noHeaderInjectionString = (maxLen, label) =>
   z
@@ -31,7 +32,7 @@ const smtpPortSchema = z.coerce
   .int()
   .refine(
     (p) => ALLOWED_SMTP_PORTS.has(p),
-    'Cổng SMTP không được hỗ trợ (chỉ chấp nhận 25, 465, 587, 2525)'
+    'Cổng SMTP không được hỗ trợ (chỉ chấp nhận 465, 587, 2525)'
   );
 
 const smtpHostSchema = z
@@ -149,8 +150,16 @@ function expandIPv6(ip) {
   return nums;
 }
 
+function stripTrailingDots(value) {
+  let s = String(value || '').trim().toLowerCase();
+  while (s.endsWith('.')) {
+    s = s.slice(0, -1);
+  }
+  return s;
+}
+
 function isAlternativeIpNotation(host) {
-  const clean = String(host || '').trim().toLowerCase().replace(/\.+$/, '');
+  const clean = stripTrailingDots(host);
   if (!clean) return false;
   if (/^(0x[0-9a-f]+|\d+)$/.test(clean)) return true;
   const parts = clean.split('.');
@@ -197,17 +206,19 @@ function isPrivateOrReservedIp(ip) {
     if ((g[0] & 0xffc0) === 0xfe80 || (g[0] & 0xffc0) === 0xfec0) return true;
     if ((g[0] & 0xff00) === 0xff00) return true;
     if (g[0] === 0x0100 && g[1] === 0 && g[2] === 0 && g[3] === 0) return true;
+    if (g[0] === 0 && g[1] === 0 && g[2] === 0 && g[3] === 0 && g[4] === 0xffff && g[5] === 0) return true;
+    if (g[0] === 0x2001 && g[1] === 0x0000) return true;
+    if (g[0] === 0x2001 && g[1] === 0x0002 && g[2] === 0) return true;
+    if (g[0] === 0x2001 && ((g[1] & 0xfff0) === 0x0010 || (g[1] & 0xfff0) === 0x0020)) return true;
     if (g[0] === 0x2001 && g[1] === 0x0db8) return true;
+    if (g[0] === 0x3fff && (g[1] & 0xf000) === 0x0000) return true;
     return false;
   }
   return true;
 }
 
 async function assertSafeSmtpHost(host) {
-  const normalized = String(host || '')
-    .trim()
-    .toLowerCase()
-    .replace(/\.+$/, '');
+  const normalized = stripTrailingDots(host);
   if (
     !normalized ||
     normalized === 'localhost' ||
@@ -251,7 +262,7 @@ function buildTransporter(host, port, secure, user, pass, timeoutMs, resolvedAdd
     host: resolvedAddress || host,
     port,
     secure,
-    requireTLS: !secure && port === 587,
+    requireTLS: !secure,
     auth: { user, pass },
     tls: { servername: host, rejectUnauthorized: true, minVersion: 'TLSv1.2' },
     connectionTimeout: timeoutMs,
@@ -668,7 +679,6 @@ function buildReminderEmailHtml({
 function getPortCandidates(primaryPort) {
   if (primaryPort === 465) return [465, 587];
   if (primaryPort === 587) return [587, 465];
-  if (primaryPort === 25) return [465, 587];
   return [primaryPort, 465];
 }
 
@@ -676,7 +686,11 @@ export default async function handler(req, res) {
   try {
     return await handleRequest(req, res);
   } catch (err) {
-    console.error('[api/notifications] Unhandled error:', err?.message || err);
+    logSecurityEvent('server.unhandled_error', {
+      path: '/notifications',
+      errorName: err?.name || 'Error',
+      message: redactLogSecrets(err?.message || err),
+    }, 'error');
     return res.status(500).json({
       success: false,
       message: 'Lỗi xử lý yêu cầu gửi thư phía máy chủ. Vui lòng thử lại sau vài giây.',
@@ -701,6 +715,7 @@ async function handleRequest(req, res) {
   }
 
   if (action === 'verify-smtp' && method === 'POST') {
+    if (!requireAllowedOriginInHosted(req, res)) return;
     if (!checkRateLimit(req, res, 'smtp:verify', { max: 15, windowMs: 10 * 60 * 1000 })) return;
     const parsed = verifySmtpSchema.safeParse(body);
     if (!parsed.success) {
@@ -723,14 +738,16 @@ async function handleRequest(req, res) {
       return res.status(400).json({ success: false, message: hostCheck.reason });
     }
 
-    const primaryPort = parsed.data.port || 465;
+    const canonicalHost = hostCheck.host || smtpHost;
+    const isGmail = canonicalHost.includes('gmail') || cleanUser.includes('@gmail.com');
+    const primaryPort = parsed.data.port || (isGmail ? 465 : 587);
     const ports = getPortCandidates(primaryPort);
     let lastErr = null;
 
     for (let i = 0; i < ports.length; i += 1) {
       const p = ports[i];
       const transporter = buildTransporter(
-        smtpHost,
+        canonicalHost,
         p,
         p === 465,
         cleanUser,
@@ -743,7 +760,7 @@ async function handleRequest(req, res) {
         return res.status(200).json({
           success: true,
           configured: true,
-          smtpHost,
+          smtpHost: canonicalHost,
           smtpPort: p,
           smtpUser: cleanUser,
           senderName: sanitizeHeaderValue(parsed.data.senderName || 'Buyo • Trợ lý Thu mua'),
@@ -768,6 +785,7 @@ async function handleRequest(req, res) {
   }
 
   if ((action === 'send-reminder-email' || action === 'test-email') && method === 'POST') {
+    if (!requireAllowedOriginInHosted(req, res)) return;
     if (!checkRateLimit(req, res, 'smtp:send', { max: 20, windowMs: 10 * 60 * 1000 })) return;
     const parsed = sendEmailSchema.safeParse(body);
     if (!parsed.success) {
@@ -800,7 +818,9 @@ async function handleRequest(req, res) {
       return res.status(400).json({ success: false, message: hostCheck.reason });
     }
 
-    const primaryPort = Number(smtpConfig.port) || 465;
+    const canonicalHost = hostCheck.host || smtpHost;
+    const isGmail = canonicalHost.includes('gmail') || cleanUser.includes('@gmail.com');
+    const primaryPort = Number(smtpConfig.port) || (isGmail ? 465 : 587);
     const senderName = sanitizeHeaderValue(smtpConfig.senderName || 'Buyo • Trợ lý Thu mua');
     const mailSubject = sanitizeHeaderValue(
       subject || `[Buyo] Nhắc việc: ${taskText || noteTitle || 'Thông báo từ hệ thống'}`
@@ -811,7 +831,7 @@ async function handleRequest(req, res) {
       noteTitle,
       subject: mailSubject,
       to: cleanTo,
-      smtpHost,
+      smtpHost: canonicalHost,
       smtpPort: primaryPort,
       dueAt,
     });
@@ -821,7 +841,7 @@ async function handleRequest(req, res) {
     for (let i = 0; i < ports.length; i += 1) {
       const p = ports[i];
       const transporter = buildTransporter(
-        smtpHost,
+        canonicalHost,
         p,
         p === 465,
         cleanUser,

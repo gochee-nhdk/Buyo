@@ -4,15 +4,14 @@ import toast from 'react-hot-toast';
 import { SFSquareOnSquare } from '@/components/ui/AppleIcon';
 import { useAnimatedPresence } from '@/hooks/useAnimatedPresence';
 import { motionTokens } from '@/lib/motion';
+import { extractSmartChipsFromText, type SmartOcrChip } from '@/services/smartChips';
 import {
-  extractSmartChipsFromText,
   extractTabularTextFromLines,
   getCachedLiveTextSync,
   isAbortError,
   recognizeImageLiveText,
   type LiveTextEngine,
   type LiveTextResult,
-  type SmartOcrChip,
 } from '@/services/liveTextService';
 
 export interface LiveTextStatus {
@@ -598,9 +597,14 @@ export const LiveTextOverlay: React.FC<LiveTextOverlayProps> = ({
       return;
     }
 
+    let selectionRafId: number | null = null;
     const handlePointerUp = () => {
-      // Wait a microtask so browser finalizes selection range on mouseup/touchend
-      window.requestAnimationFrame(updateSelectionPill);
+      // Wait a frame so browser finalizes selection range on mouseup/touchend
+      if (selectionRafId !== null) window.cancelAnimationFrame(selectionRafId);
+      selectionRafId = window.requestAnimationFrame(() => {
+        selectionRafId = null;
+        updateSelectionPill();
+      });
     };
 
     const handleSelectionChange = () => {
@@ -623,6 +627,7 @@ export const LiveTextOverlay: React.FC<LiveTextOverlayProps> = ({
     window.addEventListener('resize', handleViewportShift);
 
     return () => {
+      if (selectionRafId !== null) window.cancelAnimationFrame(selectionRafId);
       document.removeEventListener('mouseup', handlePointerUp);
       document.removeEventListener('touchend', handlePointerUp);
       document.removeEventListener('selectionchange', handleSelectionChange);
@@ -732,10 +737,9 @@ export const LiveTextOverlay: React.FC<LiveTextOverlayProps> = ({
             height={imageRect.height}
             viewBox={`0 0 ${imageRect.width} ${imageRect.height}`}
             preserveAspectRatio="none"
-            className={`absolute inset-0 w-full h-full pointer-events-none select-none transition-opacity duration-200 ease-spring will-change-[opacity] ${
+            className={`absolute inset-0 w-full h-full pointer-events-none select-none transition-opacity duration-200 ease-spring ${
               highlightAll ? 'opacity-100' : 'opacity-0'
             }`}
-            style={{ transform: 'translateZ(0)' }}
           >
             <defs>
               <mask id={spotlightMaskId}>

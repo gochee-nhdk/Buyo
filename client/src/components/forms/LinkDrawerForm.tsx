@@ -1,7 +1,9 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Drawer } from '@/components/ui/drawer';
+import { ConfirmDeleteDialog } from '@/components/ui/ConfirmDeleteDialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { sanitizeUrl } from '@/lib/utils';
 import { LinkItem } from '@/types/workspace';
 import { SFLink, SFExclamationmarkCircle } from 'sf-symbols-lib';
 import { AppleListbox } from '@/components/ui/AppleListbox';
@@ -40,6 +42,7 @@ export const LinkDrawerForm: React.FC<LinkDrawerFormProps> = ({
   const [favorite, setFavorite] = useState(false);
   const [stt, setStt] = useState<number | ''>('');
   const [saving, setSaving] = useState(false);
+  const [discardConfirmOpen, setDiscardConfirmOpen] = useState(false);
   const [errors, setErrors] = useState<{ hangMuc?: string; link?: string }>({});
 
   const availableCategories = useMemo(() => {
@@ -72,16 +75,9 @@ export const LinkDrawerForm: React.FC<LinkDrawerFormProps> = ({
       setFavorite(false);
       setStt('');
     }
+    setDiscardConfirmOpen(false);
     setErrors({});
   }, [initialData, isOpen]);
-
-  const formatUrl = (raw: string): string => {
-    const trimmed = raw.trim();
-    if (!trimmed) return '';
-    if (/^(javascript|data|vbscript):/i.test(trimmed)) return '';
-    if (/^https?:\/\//i.test(trimmed)) return trimmed;
-    return `https://${trimmed}`;
-  };
 
   const isDirty = useMemo(() => {
     const initHangMuc = initialData?.hangMuc || '';
@@ -102,7 +98,8 @@ export const LinkDrawerForm: React.FC<LinkDrawerFormProps> = ({
 
   const handleClose = () => {
     if (saving) return;
-    if (isDirty && !window.confirm('Bạn có thay đổi chưa lưu. Bạn có chắc muốn đóng mà không lưu?')) {
+    if (isDirty) {
+      setDiscardConfirmOpen(true);
       return;
     }
     onClose();
@@ -113,7 +110,7 @@ export const LinkDrawerForm: React.FC<LinkDrawerFormProps> = ({
     if (!hangMuc.trim()) {
       errs.hangMuc = 'Vui lòng nhập tên hạng mục / hệ thống';
     }
-    const formattedUrl = formatUrl(link);
+    const formattedUrl = sanitizeUrl(link);
     if (formattedUrl) {
       try {
         const parsed = new URL(formattedUrl);
@@ -135,7 +132,7 @@ export const LinkDrawerForm: React.FC<LinkDrawerFormProps> = ({
 
     try {
       setSaving(true);
-      const formattedLink = formatUrl(link);
+      const formattedLink = sanitizeUrl(link);
       await onSave({
         hangMuc: hangMuc.trim(),
         link: formattedLink,
@@ -153,6 +150,7 @@ export const LinkDrawerForm: React.FC<LinkDrawerFormProps> = ({
   };
 
   return (
+    <>
     <Drawer
       isOpen={isOpen}
       onClose={handleClose}
@@ -163,7 +161,7 @@ export const LinkDrawerForm: React.FC<LinkDrawerFormProps> = ({
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
           <label htmlFor="link-name" className="block text-[12px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] tracking-tight mb-1.5">
-            Tên hạng mục / Công cụ <span className="text-[#FF383C] font-bold ml-0.5">*</span>
+            Tên hạng mục / Công cụ <span className="text-[#d70015] dark:text-[#ff6961] font-bold ml-0.5">*</span>
           </label>
           <Input
             id="link-name"
@@ -193,7 +191,7 @@ export const LinkDrawerForm: React.FC<LinkDrawerFormProps> = ({
               }}
               onBlur={() => {
                 if (link.trim()) {
-                  setLink(formatUrl(link));
+                  setLink(sanitizeUrl(link));
                 }
               }}
               error={errors.link}
@@ -201,7 +199,7 @@ export const LinkDrawerForm: React.FC<LinkDrawerFormProps> = ({
             />
           </div>
           {!link.trim() && (
-            <p className="mt-1 text-[11px] text-[#FF8D28] dark:text-[#FF9230] flex items-center gap-1 font-medium">
+            <p className="mt-1 text-[11.5px] text-[#b45309] dark:text-[#fbbf24] flex items-center gap-1 font-medium">
               <SFExclamationmarkCircle size={14} className="inline shrink-0" /> Để trống sẽ hiển thị trạng thái "Chưa có URL"
             </p>
           )}
@@ -236,7 +234,7 @@ export const LinkDrawerForm: React.FC<LinkDrawerFormProps> = ({
                   type="text"
                   autoFocus
                   placeholder="Nhập tên phân nhóm mới..."
-                  className="w-full text-[13px] rounded-xl border border-[#0088FF] dark:border-[#0091FF] bg-white/85 dark:bg-[#1c1c22]/85 px-3.5 py-2 text-[#1d1d1f] dark:text-white placeholder:text-[#86868b] dark:placeholder:text-[#a1a1a6] focus:outline-none focus:ring-2 focus:ring-[#0088FF]/35 dark:focus:ring-[#0091FF]/45 focus:shadow-[0_0_12px_rgba(0,136,255,0.25)] transition-colors duration-200 ease-spring font-medium shadow-2xs"
+                  className="w-full min-h-[44px] sm:min-h-0 text-[16px] sm:text-[13px] rounded-xl border border-[#0071e3] dark:border-[#4da6ff] bg-white dark:bg-[#1c1c1e] px-3.5 py-2 text-[#1d1d1f] dark:text-white placeholder:text-[#6e6e73] dark:placeholder:text-[#98989f] focus:outline-none focus:ring-2 focus:ring-[#0071e3]/35 dark:focus:ring-[#5ac8fa]/40 transition-colors duration-200 ease-spring font-medium shadow-2xs"
                   value={customCategory}
                   onChange={(e) => {
                     setCustomCategory(e.target.value);
@@ -268,7 +266,7 @@ export const LinkDrawerForm: React.FC<LinkDrawerFormProps> = ({
           <textarea
             id="link-note"
             rows={3}
-            className="w-full text-[13px] rounded-xl border border-black/10 dark:border-white/12 bg-white/85 dark:bg-[#1c1c22]/85 p-3 text-[#1d1d1f] dark:text-white hover:border-black/20 dark:hover:border-white/25 focus:outline-none focus:ring-2 focus:ring-[#0088FF]/35 dark:focus:ring-[#0091FF]/45 focus:border-[#0088FF] dark:focus:border-[#0091FF] focus:shadow-[0_0_14px_rgba(0,136,255,0.25)] dark:focus:shadow-[0_0_18px_rgba(0,145,255,0.32)] resize-none transition-colors duration-200 ease-spring placeholder:text-[#86868b] dark:placeholder:text-[#a1a1a6] shadow-2xs"
+            className="w-full text-[16px] sm:text-[13px] rounded-xl border border-black/10 dark:border-white/12 bg-white dark:bg-[#1c1c1e] p-3 text-[#1d1d1f] dark:text-white hover:border-black/20 dark:hover:border-white/25 focus:outline-none focus:ring-2 focus:ring-[#0071e3]/35 dark:focus:ring-[#5ac8fa]/40 focus:border-[#0071e3] dark:focus:border-[#5ac8fa] resize-none transition-colors duration-200 ease-spring placeholder:text-[#6e6e73] dark:placeholder:text-[#98989f] shadow-2xs"
             placeholder="Ghi chú về cách dùng, chu kỳ báo cáo, hoặc người phụ trách..."
             value={note}
             onChange={(e) => setNote(e.target.value)}
@@ -276,7 +274,7 @@ export const LinkDrawerForm: React.FC<LinkDrawerFormProps> = ({
         </div>
 
         <div className="pt-2">
-          <div className="p-3.5 rounded-2xl border border-black/10 dark:border-white/12 bg-white/60 dark:bg-white/[0.04] hover:bg-white dark:hover:bg-white/[0.08] transition-colors duration-180 ease-spring shadow-2xs">
+          <div className="p-3.5 rounded-2xl border border-black/10 dark:border-white/12 bg-[#f5f5f7] dark:bg-white/[0.04] hover:bg-[#efeff2] dark:hover:bg-white/[0.08] transition-colors duration-180 ease-spring">
             <AppleCheckbox
               checked={favorite}
               onChange={setFavorite}
@@ -291,14 +289,29 @@ export const LinkDrawerForm: React.FC<LinkDrawerFormProps> = ({
         </div>
 
         <div className="pt-4 border-t border-black/[0.06] dark:border-white/10 flex items-center justify-end gap-2.5">
-          <Button type="button" variant="glass" size="sm" onClick={handleClose} disabled={saving}>
+          <Button type="button" variant="secondary" size="sm" onClick={handleClose} disabled={saving}>
             Hủy
           </Button>
-          <Button type="submit" variant="glassProminent" size="sm" loading={saving}>
+          <Button type="submit" variant="primary" size="sm" loading={saving}>
             {initialData ? 'Lưu thay đổi' : 'Thêm liên kết'}
           </Button>
         </div>
       </form>
     </Drawer>
+
+    <ConfirmDeleteDialog
+      isOpen={discardConfirmOpen}
+      onClose={() => setDiscardConfirmOpen(false)}
+      onConfirm={() => {
+        setDiscardConfirmOpen(false);
+        onClose();
+      }}
+      variant="warning"
+      title="Hủy thay đổi chưa lưu?"
+      description="Các thông tin liên kết bạn vừa nhập sẽ không được lưu nếu đóng biểu mẫu này."
+      confirmText="Đóng không lưu"
+      cancelText="Tiếp tục sửa"
+    />
+    </>
   );
 };

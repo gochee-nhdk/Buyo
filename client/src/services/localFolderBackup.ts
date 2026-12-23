@@ -3,24 +3,31 @@
  * Mirrors workspace backups to a user-selected local folder (or Google Drive / OneDrive Desktop folder)
  * so clearing browser site data never causes total data loss.
  *
- * Security rule: Auto-mirrored files ALWAYS strip plaintext account passwords.
+ * Security rule: Auto-mirrored files ALWAYS strip plaintext account passwords, locked note passwords,
+ * locked note bodies, and API/SMTP secrets before writing unencrypted JSON to disk.
  */
+
+import { BUYO_BACKUP_APP_NAME, FM_BACKUP_VERSION } from '@/types/workspace';
 
 const HANDLE_DB_NAME = 'FM_LOCAL_BACKUP_HANDLE_DB';
 const HANDLE_STORE = 'handles';
 const HANDLE_KEY = 'primary';
 const LATEST_BACKUP_FILENAME = 'Buyo_AutoBackup_Latest.buyobackup';
 const META_STORAGE_KEY = 'fm_local_folder_backup_meta';
+const LOCKED_NOTE_PLACEHOLDER = '[Ghi chú đã khóa bằng mã PIN]';
+
+interface FileSystemWritableLike {
+  write: (data: string) => Promise<void>;
+  close: () => Promise<void>;
+  abort?: () => Promise<void>;
+}
 
 interface DirectoryHandleLike {
   name: string;
   queryPermission?: (opts: { mode: 'read' | 'readwrite' }) => Promise<'granted' | 'denied' | 'prompt'>;
   requestPermission?: (opts: { mode: 'read' | 'readwrite' }) => Promise<'granted' | 'denied' | 'prompt'>;
   getFileHandle: (name: string, options?: { create?: boolean }) => Promise<{
-    createWritable: () => Promise<{
-      write: (data: string) => Promise<void>;
-      close: () => Promise<void>;
-    }>;
+    createWritable: () => Promise<FileSystemWritableLike>;
   }>;
 }
 
@@ -43,6 +50,14 @@ function openHandleDb(): Promise<IDBDatabase> {
       reject(new Error('IndexedDB unavailable'));
       return;
     }
+    let settled = false;
+    let blockedTimer: ReturnType<typeof setTimeout> | null = null;
+    const clearBlockedTimer = () => {
+      if (blockedTimer !== null) {
+        clearTimeout(blockedTimer);
+        blockedTimer = null;
+      }
+    };
     const req = indexedDB.open(HANDLE_DB_NAME, 1);
     req.onupgradeneeded = () => {
       const db = req.result;
@@ -50,8 +65,40 @@ function openHandleDb(): Promise<IDBDatabase> {
         db.createObjectStore(HANDLE_STORE);
       }
     };
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
+    req.onsuccess = () => {
+      clearBlockedTimer();
+      const db = req.result;
+      if (settled) {
+        try {
+          db.close();
+        } catch {}
+        return;
+      }
+      db.onversionchange = () => {
+        try {
+          db.close();
+        } catch {}
+      };
+      settled = true;
+      resolve(db);
+    };
+    req.onblocked = () => {
+      console.warn('[LocalFolderBackup] Handle DB open blocked by another tab.');
+      if (blockedTimer === null && !settled) {
+        blockedTimer = setTimeout(() => {
+          blockedTimer = null;
+          if (settled) return;
+          settled = true;
+          reject(new Error('Handle database blocked by another tab'));
+        }, 5000);
+      }
+    };
+    req.onerror = () => {
+      clearBlockedTimer();
+      if (settled) return;
+      settled = true;
+      reject(req.error);
+    };
   });
 }
 
@@ -105,8 +152,9 @@ function writeMeta(meta: { lastSyncedAt: string | null; lastError: string | null
 }
 
 /**
- * Scrubs ALL plaintext secrets (both account passwords AND locked note passwords)
- * before writing any unencrypted automated backup to disk.
+ * Scrubs ALL plaintext secrets (account passwords, locked note passwords, locked note bodies,
+ * API/SMTP secrets, and reminder email) and updates manifest password counts before writing
+ * any unencrypted automated backup to disk (SEC-07 / BKP-08).
  */
 export function scrubSensitivePasswordsFromPayload(payloadStr: string): string {
   const parsed = JSON.parse(payloadStr);
@@ -117,13 +165,32 @@ export function scrubSensitivePasswordsFromPayload(payloadStr: string): string {
     }));
   }
   if (Array.isArray(parsed?.notes)) {
-    parsed.notes = parsed.notes.map((note: Record<string, unknown>) => ({
-      ...note,
-      password: '',
-    }));
+    parsed.notes = parsed.notes.map((note: Record<string, unknown>) => {
+      const isLocked = Boolean(note?.isLocked);
+      if (!isLocked) {
+        return { ...note, password: '' };
+      }
+      return {
+        ...note,
+        password: '',
+        content: `<p>${LOCKED_NOTE_PLACEHOLDER}</p>`,
+        checklistContent: note.noteType === 'checklist' ? '' : note.checklistContent,
+        images: [],
+      };
+    });
   }
-  if (parsed && typeof parsed === 'object' && 'secrets' in parsed) {
-    delete parsed.secrets;
+  if (parsed && typeof parsed === 'object') {
+    if ('secrets' in parsed) {
+      delete parsed.secrets;
+    }
+    if (parsed.settings && typeof parsed.settings === 'object' && 'preferredEmail' in parsed.settings) {
+      delete parsed.settings.preferredEmail;
+    }
+    if (parsed.manifest && typeof parsed.manifest === 'object') {
+      if (parsed.manifest.accounts && typeof parsed.manifest.accounts === 'object') {
+        parsed.manifest.accounts.withPasswords = 0;
+      }
+    }
   }
   return JSON.stringify(parsed);
 }
@@ -211,7 +278,7 @@ export async function disconnectLocalBackupFolder(): Promise<void> {
 }
 
 /**
- * Mirror a scrubbed `.fmbackup` file to the connected local folder.
+ * Mirror a scrubbed `.buyobackup` file to the connected local folder.
  * When `requestPermissionIfNeeded` is true (user-initiated click), prompts for permission if expired.
  */
 export async function syncPayloadToLocalFolder(
@@ -224,6 +291,7 @@ export async function syncPayloadToLocalFolder(
   const handle = await getStoredHandle();
   if (!handle) return false;
 
+  let writable: FileSystemWritableLike | null = null;
   try {
     let perm: 'granted' | 'denied' | 'prompt' = 'granted';
     if (handle.queryPermission) {
@@ -242,34 +310,56 @@ export async function syncPayloadToLocalFolder(
     const checksum = await sha256Hex(scrubbedPayload);
     const nowIso = new Date().toISOString();
 
+    const totalItems = {
+      links: Number(itemCounts.links ?? 0),
+      accounts: Number(itemCounts.accounts ?? 0),
+      stores: Number(itemCounts.stores ?? 0),
+      notes: Number(itemCounts.notes ?? 0),
+      todos: Number(itemCounts.todos ?? 0),
+      attachments: Number(itemCounts.attachments ?? 0),
+      poOrders: Number(itemCounts.poOrders ?? 0),
+      poFiles: Number(itemCounts.poFiles ?? 0),
+      customTemplates: Number(itemCounts.customTemplates ?? 0),
+    };
+
+    const headerChecksum = await sha256Hex(
+      JSON.stringify({
+        appName: BUYO_BACKUP_APP_NAME,
+        version: FM_BACKUP_VERSION,
+        exportedAt: nowIso,
+        encrypted: false,
+        checksum,
+        totalItems,
+      })
+    );
+
     const backupFile = {
       header: {
-        appName: 'BUYO',
-        version: '1.2',
+        appName: BUYO_BACKUP_APP_NAME,
+        version: FM_BACKUP_VERSION,
         exportedAt: nowIso,
         checksum,
+        headerChecksum,
         encrypted: false,
-        totalItems: {
-          links: Number(itemCounts.links ?? 0),
-          accounts: Number(itemCounts.accounts ?? 0),
-          stores: Number(itemCounts.stores ?? 0),
-          notes: Number(itemCounts.notes ?? 0),
-          todos: Number(itemCounts.todos ?? 0),
-          attachments: Number(itemCounts.attachments ?? 0),
-          poOrders: Number(itemCounts.poOrders ?? 0),
-        },
+        totalItems,
       },
       payload: scrubbedPayload,
     };
 
     const fileHandle = await handle.getFileHandle(LATEST_BACKUP_FILENAME, { create: true });
-    const writable = await fileHandle.createWritable();
+    writable = await fileHandle.createWritable();
     await writable.write(JSON.stringify(backupFile));
     await writable.close();
+    writable = null;
 
     writeMeta({ lastSyncedAt: nowIso, lastError: null });
     return true;
   } catch (err: any) {
+    if (writable?.abort) {
+      try {
+        await writable.abort();
+      } catch {}
+    }
     writeMeta({
       lastSyncedAt: readMeta().lastSyncedAt,
       lastError: err?.message || 'Không thể ghi file sao lưu vào thư mục cục bộ.',

@@ -137,9 +137,17 @@ export const dataUrlToBlob = async (url: string): Promise<Blob> => {
   return new Blob([bytes], { type: mime });
 };
 
+const MAX_ZIP_ENTRIES = 512;
+const MAX_SINGLE_ENTRY_BYTES = 15 * 1024 * 1024;
+const MAX_TOTAL_INFLATED_BYTES = 30 * 1024 * 1024;
+const MAX_EXCEL_PREVIEW_BYTES = 25 * 1024 * 1024;
+const MAX_EXCEL_SHEETS = 20;
+const DANGEROUS_PROP_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
 /**
  * Reliable ZIP entry reader using Central Directory (handles data descriptors
  * with compSize=0 in local headers produced by Microsoft Word / PowerPoint).
+ * Enforces entry count and streaming inflated byte caps to prevent ZIP bomb OOM.
  */
 async function unzipEntries(
   buf: Uint8Array,
@@ -148,16 +156,55 @@ async function unzipEntries(
   const result = new Map<string, Uint8Array>();
   const view = new DataView(buf.buffer as ArrayBuffer, buf.byteOffset, buf.byteLength);
   const decoder = new TextDecoder('utf-8');
+  let totalInflatedBytes = 0;
 
-  const inflateEntry = async (compMethod: number, compData: Uint8Array): Promise<Uint8Array | null> => {
-    if (compMethod === 0) return compData;
+  const inflateEntry = async (
+    compMethod: number,
+    compData: Uint8Array,
+    remainingBudget: number
+  ): Promise<Uint8Array | null> => {
+    const maxAllowed = Math.min(MAX_SINGLE_ENTRY_BYTES, remainingBudget);
+    if (maxAllowed <= 0) return null;
+
+    if (compMethod === 0) {
+      return compData.byteLength <= maxAllowed ? compData : null;
+    }
     if (compMethod === 8) {
       const ds = new DecompressionStream('deflate-raw');
       const writer = ds.writable.getWriter();
-      writer.write(compData as any);
-      writer.close();
-      const res = new Response(ds.readable);
-      return new Uint8Array(await res.arrayBuffer());
+      const writePromise = writer
+        .write(compData as any)
+        .then(() => writer.close())
+        .catch(() => {});
+
+      const reader = ds.readable.getReader();
+      const chunks: Uint8Array[] = [];
+      let total = 0;
+      try {
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          if (!value || value.byteLength === 0) continue;
+          total += value.byteLength;
+          if (total > maxAllowed) {
+            await reader.cancel().catch(() => {});
+            await writer.abort().catch(() => {});
+            return null;
+          }
+          chunks.push(value);
+        }
+      } finally {
+        reader.releaseLock();
+        await writePromise;
+      }
+
+      const merged = new Uint8Array(total);
+      let chunkOffset = 0;
+      for (const chunk of chunks) {
+        merged.set(chunk, chunkOffset);
+        chunkOffset += chunk.byteLength;
+      }
+      return merged;
     }
     return null;
   };
@@ -173,27 +220,38 @@ async function unzipEntries(
   }
 
   if (eocdOffset >= 0) {
-    const cdCount = view.getUint16(eocdOffset + 10, true);
+    const cdCount = Math.min(view.getUint16(eocdOffset + 10, true), MAX_ZIP_ENTRIES);
     let cdOffset = view.getUint32(eocdOffset + 16, true);
 
     for (let i = 0; i < cdCount && cdOffset + 46 <= buf.byteLength; i++) {
+      if (totalInflatedBytes >= MAX_TOTAL_INFLATED_BYTES) break;
       if (view.getUint32(cdOffset, true) !== 0x02014b50) break;
       const compMethod = view.getUint16(cdOffset + 10, true);
       const compSize = view.getUint32(cdOffset + 20, true);
+      const uncompSize = view.getUint32(cdOffset + 24, true);
       const nameLen = view.getUint16(cdOffset + 28, true);
       const extraLen = view.getUint16(cdOffset + 30, true);
       const commentLen = view.getUint16(cdOffset + 32, true);
       const localHeaderOffset = view.getUint32(cdOffset + 42, true);
       const name = decoder.decode(buf.subarray(cdOffset + 46, cdOffset + 46 + nameLen));
 
-      if (predicate(name) && localHeaderOffset + 30 <= buf.byteLength) {
+      const remaining = MAX_TOTAL_INFLATED_BYTES - totalInflatedBytes;
+      if (
+        predicate(name) &&
+        uncompSize <= MAX_SINGLE_ENTRY_BYTES &&
+        uncompSize <= remaining &&
+        localHeaderOffset + 30 <= buf.byteLength
+      ) {
         const lhNameLen = view.getUint16(localHeaderOffset + 26, true);
         const lhExtraLen = view.getUint16(localHeaderOffset + 28, true);
         const dataStart = localHeaderOffset + 30 + lhNameLen + lhExtraLen;
         if (dataStart + compSize <= buf.byteLength) {
           const compData = buf.subarray(dataStart, dataStart + compSize);
-          const inflated = await inflateEntry(compMethod, compData);
-          if (inflated) result.set(name, inflated);
+          const inflated = await inflateEntry(compMethod, compData, remaining);
+          if (inflated) {
+            totalInflatedBytes += inflated.byteLength;
+            result.set(name, inflated);
+          }
         }
       }
 
@@ -204,18 +262,27 @@ async function unzipEntries(
 
   // Fallback linear scan of local file headers
   let offset = 0;
-  while (offset + 30 < buf.byteLength) {
+  let scannedEntries = 0;
+  while (offset + 30 < buf.byteLength && scannedEntries < MAX_ZIP_ENTRIES) {
+    if (totalInflatedBytes >= MAX_TOTAL_INFLATED_BYTES) break;
     if (view.getUint32(offset, true) !== 0x04034b50) break;
+    scannedEntries += 1;
     const compMethod = view.getUint16(offset + 8, true);
     const compSize = view.getUint32(offset + 18, true);
+    const uncompSize = view.getUint32(offset + 22, true);
     const nameLen = view.getUint16(offset + 26, true);
     const extraLen = view.getUint16(offset + 28, true);
     const name = decoder.decode(buf.subarray(offset + 30, offset + 30 + nameLen));
     const dataStart = offset + 30 + nameLen + extraLen;
+    if (dataStart + compSize > buf.byteLength) break;
     const compData = buf.subarray(dataStart, dataStart + compSize);
-    if (predicate(name) && compSize > 0) {
-      const inflated = await inflateEntry(compMethod, compData);
-      if (inflated) result.set(name, inflated);
+    const remaining = MAX_TOTAL_INFLATED_BYTES - totalInflatedBytes;
+    if (predicate(name) && compSize > 0 && uncompSize <= MAX_SINGLE_ENTRY_BYTES) {
+      const inflated = await inflateEntry(compMethod, compData, remaining);
+      if (inflated) {
+        totalInflatedBytes += inflated.byteLength;
+        result.set(name, inflated);
+      }
     }
     offset = dataStart + compSize;
   }
@@ -255,6 +322,9 @@ export const parseExcelFromDataUrl = async (
 ): Promise<{ sheets: ExcelSheetPreview[]; activeSheetIndex: number } | null> => {
   try {
     const bytes = await getBytesFromUrl(dataUrl);
+    if (bytes.byteLength > MAX_EXCEL_PREVIEW_BYTES) {
+      return null;
+    }
     const XLSX = await import('xlsx-js-style');
     const workbook = XLSX.read(bytes, {
       type: 'array',
@@ -267,7 +337,16 @@ export const parseExcelFromDataUrl = async (
     const MAX_ROWS = 300;
     const MAX_COLS = 60;
 
-    const sheets: ExcelSheetPreview[] = workbook.SheetNames.map((name) => {
+    const safeSheetNames = (workbook.SheetNames || [])
+      .filter(
+        (name) =>
+          typeof name === 'string' &&
+          !DANGEROUS_PROP_KEYS.has(name) &&
+          Object.prototype.hasOwnProperty.call(workbook.Sheets || {}, name)
+      )
+      .slice(0, MAX_EXCEL_SHEETS);
+
+    const sheets: ExcelSheetPreview[] = safeSheetNames.map((name) => {
       const sheet = workbook.Sheets[name];
       const ref = sheet['!ref'];
       const range = ref ? XLSX.utils.decode_range(ref) : { s: { r: 0, c: 0 }, e: { r: 0, c: 0 } };
@@ -324,7 +403,10 @@ export const parseExcelFromDataUrl = async (
         for (let c = 0; c < colLimit; c++) {
           const key = `${r}:${c}`;
           const addr = XLSX.utils.encode_cell({ r: range.s.r + r, c: range.s.c + c });
-          const cellObj: any = sheet[addr];
+          const cellObj: any =
+            !DANGEROUS_PROP_KEYS.has(addr) && Object.prototype.hasOwnProperty.call(sheet, addr)
+              ? sheet[addr]
+              : undefined;
           const formatted =
             cellObj?.w != null
               ? String(cellObj.w)
@@ -419,12 +501,14 @@ const bytesToDataUrl = (bytes: Uint8Array, mime: string): string => {
   return `data:${mime};base64,${btoa(binary)}`;
 };
 
-const getImageMime = (path: string): string => {
+const getImageMime = (path: string): string | null => {
   const lower = path.toLowerCase();
+  // Exclude SVG to prevent active script payloads in embedded document media
+  if (lower.endsWith('.svg') || lower.endsWith('.svgz')) return null;
   if (lower.endsWith('.png')) return 'image/png';
   if (lower.endsWith('.gif')) return 'image/gif';
   if (lower.endsWith('.webp')) return 'image/webp';
-  if (lower.endsWith('.svg')) return 'image/svg+xml';
+  if (lower.endsWith('.bmp')) return 'image/bmp';
   return 'image/jpeg';
 };
 
@@ -874,8 +958,9 @@ export const parseDocxFromDataUrl = async (dataUrl: string): Promise<DocxBlock[]
         if (!id || !target) continue;
         const zipKey = target.startsWith('word/') ? target : `word/${target}`;
         const mediaBytes = entries.get(zipKey);
-        if (mediaBytes && mediaBytes.length > 0) {
-          relImageMap.set(id, bytesToDataUrl(mediaBytes, getImageMime(zipKey)));
+        const mime = getImageMime(zipKey);
+        if (mediaBytes && mediaBytes.length > 0 && mime) {
+          relImageMap.set(id, bytesToDataUrl(mediaBytes, mime));
         }
       }
     }

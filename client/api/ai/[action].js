@@ -8,20 +8,11 @@ import {
   buildOcrRefinePrompt,
 } from '../_lib/writingPrompts.js';
 
-const TOKEN_HASH_CACHE = new Map();
-const MAX_TOKEN_HASH_CACHE = 128;
+const EPHEMERAL_CACHE_HMAC_KEY = crypto.randomBytes(32);
 
-function hashToken(value) {
+function deriveCacheKey(value) {
   const normalized = String(value || '').trim();
-  const cached = TOKEN_HASH_CACHE.get(normalized);
-  if (cached) return cached;
-  const derived = crypto.scryptSync(normalized, 'buyo-conv-cache-v1', 32).toString('hex');
-  if (TOKEN_HASH_CACHE.size >= MAX_TOKEN_HASH_CACHE) {
-    const oldest = TOKEN_HASH_CACHE.keys().next().value;
-    if (oldest !== undefined) TOKEN_HASH_CACHE.delete(oldest);
-  }
-  TOKEN_HASH_CACHE.set(normalized, derived);
-  return derived;
+  return crypto.createHmac('sha256', EPHEMERAL_CACHE_HMAC_KEY).update(normalized).digest('hex');
 }
 
 function isSafeApiKey(value) {
@@ -157,7 +148,7 @@ function setBoundedCache(map, key, value) {
 }
 
 function getCachedWorkingModel(apiKey) {
-  const cacheKey = hashToken(apiKey.trim());
+  const cacheKey = deriveCacheKey(apiKey.trim());
   const entry = workingModelCache.get(cacheKey);
   if (entry && Date.now() - entry.timestamp < MODEL_CACHE_TTL_MS && isStableFlashGeminiModel(entry.model)) {
     return entry.model;
@@ -167,7 +158,7 @@ function getCachedWorkingModel(apiKey) {
 
 function setCachedWorkingModel(apiKey, model) {
   if (!apiKey || !isStableFlashGeminiModel(model)) return;
-  const cacheKey = hashToken(apiKey.trim());
+  const cacheKey = deriveCacheKey(apiKey.trim());
   setBoundedCache(workingModelCache, cacheKey, { model, timestamp: Date.now() });
 }
 
@@ -306,7 +297,7 @@ async function discoverBestGeminiModels(apiKey) {
       ? [workingModel, ...fallback.filter((m) => m !== workingModel)]
       : fallback;
   }
-  const cacheKey = hashToken(cleanKey);
+  const cacheKey = deriveCacheKey(cleanKey);
 
   const cached = serverModelCache.get(cacheKey);
   if (cached && Date.now() - cached.timestamp < MODEL_CACHE_TTL_MS && cached.models.length > 0) {
@@ -961,7 +952,7 @@ async function handleAiRoute(req, res, pathname) {
 
     for (let kIdx = 0; kIdx < geminiKeys.length && attempts < MAX_AI_ATTEMPTS; kIdx++) {
       const validKey = geminiKeys[kIdx];
-      const convCacheKey = `${hashToken(validKey)}:${convId}`;
+      const convCacheKey = `${deriveCacheKey(validKey)}:${convId}`;
       const cachedConv = conversationInteractionsCache.get(convCacheKey);
       const activePrevInteractionId =
         previousInteractionId ||
@@ -1112,7 +1103,7 @@ async function handleAiRoute(req, res, pathname) {
 }
 
 function getConversationCacheKey(apiKey, conversationId) {
-  return `${hashToken(apiKey)}:${String(conversationId || '')}`;
+  return `${deriveCacheKey(apiKey)}:${String(conversationId || '')}`;
 }
 
 export default async function handler(req, res) {

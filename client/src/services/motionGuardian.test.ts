@@ -313,9 +313,21 @@ assert.ok(
   'index.css must include touch hover-safety (@media (hover: none)) and coarse-pointer ergonomics (@media (pointer: coarse))'
 );
 const indexHtml = fs.readFileSync(path.resolve(__dirname, '../../index.html'), 'utf8');
+const themeInitJs = fs.readFileSync(path.resolve(__dirname, '../../public/theme-init.js'), 'utf8');
+const indexHtmlWithoutNoscript = indexHtml.replace(/<noscript>[\s\S]*?<\/noscript>/gi, '');
 assert.ok(
-  /media="print"\s+onload="this\.media='all'"/.test(indexHtml),
-  'index.html must load optional Google Fonts asynchronously so initial render is never blocked'
+  !/\bonload\s*=/i.test(indexHtml),
+  'index.html must contain ZERO inline onload= handlers (CSP-safe async font loading)'
+);
+assert.ok(
+  !/<link\b[^>]*rel=["']stylesheet["'][^>]*fonts\.googleapis\.com/i.test(indexHtmlWithoutNoscript) &&
+    !/<link\b[^>]*fonts\.googleapis\.com[^>]*rel=["']stylesheet["']/i.test(indexHtmlWithoutNoscript),
+  'index.html must not render-block on external Google Fonts stylesheet outside <noscript>'
+);
+assert.ok(
+  /<script\s+src="\/theme-init\.js"\s*><\/script>/i.test(indexHtml) &&
+    /(?:fonts\.googleapis\.com|createElement\s*\(\s*['"]link['"]\s*\)|media\s*=\s*['"]all['"])/i.test(themeInitJs),
+  'index.html must delegate CSP-safe async font activation to /theme-init.js'
 );
 Object.defineProperty(globalThis, 'navigator', {
   value: { hardwareConcurrency: 8, deviceMemory: 2 },
@@ -473,5 +485,72 @@ assert.ok(
   'PurchaseOrdersPage.tsx PO KPI cards must remain strictly borderless (border-0 tonal elevation)'
 );
 console.log('[PASS] 15. Master Audit Pass 2 Zero Box-Shadow Transitions, Focus Rings & Borderless KPI Guards passed');
+
+// 16. Wave 1 Motion & Interaction Engine Guards (Zero Idle rAF Loops, Zero 9999px Scrims, Zero Dead Animation Classes)
+const anchoredPopoverTs = fs.readFileSync(
+  path.join(srcDir, 'hooks', 'useAnchoredPopover.ts'),
+  'utf8'
+);
+assert.ok(
+  !/requestAnimationFrame\s*\(\s*tick\s*\)/.test(anchoredPopoverTs) &&
+    /ResizeObserver/.test(anchoredPopoverTs) &&
+    /cancelAnimationFrame/.test(anchoredPopoverTs),
+  'useAnchoredPopover.ts must use event-driven ResizeObserver + single rAF coalescing with ZERO unconditional idle rAF tick loops'
+);
+
+const tableDndTs = fs.readFileSync(
+  path.join(srcDir, 'features', 'workspace', 'hooks', 'useTableDragAndDrop.ts'),
+  'utf8'
+);
+assert.ok(
+  /if\s*\(\s*!draggedId\s*\)\s*return;[\s\S]*?window\.addEventListener\(\s*'pointermove'/.test(tableDndTs) &&
+    /requestAnimationFrame\s*\(\s*flushPointerMove\s*\)/.test(tableDndTs),
+  'useTableDragAndDrop.ts must gate global pointermove listeners on active drag and coalesce moves via requestAnimationFrame'
+);
+
+const snippingTsx = fs.readFileSync(
+  path.join(srcDir, 'components', 'notes', 'SnippingToolOverlay.tsx'),
+  'utf8'
+);
+const cropOverlayTsx = fs.readFileSync(
+  path.join(srcDir, 'components', 'notes', 'image-editor', 'CropOverlay.tsx'),
+  'utf8'
+);
+assert.ok(
+  !/0\s+0\s+0\s+9999px/.test(snippingTsx) && !/0\s+0\s+0\s+9999px/.test(cropOverlayTsx),
+  'SnippingToolOverlay.tsx and CropOverlay.tsx must use 4-rect scrims instead of 0 0 0 9999px box-shadow repaint storms'
+);
+assert.ok(
+  /shouldReduceMotion\s*\(\s*\)/.test(snippingTsx) && /requestAnimationFrame/.test(snippingTsx),
+  'SnippingToolOverlay.tsx must honor shouldReduceMotion() on close and throttle drag updates via requestAnimationFrame'
+);
+
+const deadAnimClassPattern = new RegExp(
+  '\\b(?:apple-modal-panel-(?:enter|exit)|animate-fade-' + 'in-up)\\b'
+);
+const wave1CheckedAnimFiles = [
+  path.join(srcDir, 'components', 'notes', 'QuickNoteFloatingButton.tsx'),
+  path.join(srcDir, 'features', 'po', 'POActiveFilterStrip.tsx'),
+  path.join(srcDir, 'features', 'po', 'POColumnFilterPopover.tsx'),
+  path.join(srcDir, 'features', 'po', 'PurchaseOrdersPage.tsx'),
+];
+const deadAnimClassFiles = wave1CheckedAnimFiles.filter((f) =>
+  deadAnimClassPattern.test(fs.readFileSync(f, 'utf8'))
+);
+assert.strictEqual(
+  deadAnimClassFiles.length,
+  0,
+  `Undefined animation class found in TSX: ${deadAnimClassFiles.join(', ')}`
+);
+
+const loadingTsx = fs.readFileSync(
+  path.join(srcDir, 'components', 'ui', 'loading.tsx'),
+  'utf8'
+);
+assert.ok(
+  !/transition-\[width\]/.test(loadingTsx) && /scaleX\(/.test(loadingTsx),
+  'loading.tsx ContextualLoading progress bar must animate GPU transform scaleX() instead of layout width'
+);
+console.log('[PASS] 16. Wave 1 Zero Idle rAF Loops, Zero 9999px Scrims & Zero Dead Animation Class Guards passed');
 
 console.log('=== ALL WCAG REDUCED-MOTION, LOW-POWER & ANTI-LAG PERFORMANCE TESTS PASSED ===');

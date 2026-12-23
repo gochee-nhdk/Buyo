@@ -7,6 +7,8 @@ import {
   SFCrop,
 } from 'sf-symbols-lib';
 import { cn } from '../../lib/utils';
+import { motionTokens } from '../../lib/motion';
+import { shouldReduceMotion } from '../../services/motionGuardian';
 
 interface SnippingToolOverlayProps {
   snapshotDataUrl: string;
@@ -50,12 +52,70 @@ interface DragSession {
   startX: number;
   startY: number;
   originRect: Rect;
+  bounds: ImageBounds;
+  latestClientX: number;
+  latestClientY: number;
 }
 
 const MIN_SELECTION_PX = 12;
+const SCRIM_BG = 'rgba(0, 0, 0, 0.56)';
 
 const clamp = (val: number, min: number, max: number) =>
   Math.min(max, Math.max(min, val));
+
+function computeDragRect(
+  session: DragSession,
+  clientX: number,
+  clientY: number
+): Rect {
+  const activeBounds = session.bounds;
+  const cx = clamp(clientX, activeBounds.left, activeBounds.right);
+  const cy = clamp(clientY, activeBounds.top, activeBounds.bottom);
+  const dx = cx - session.startX;
+  const dy = cy - session.startY;
+  const orig = session.originRect;
+
+  if (session.mode === 'draw') {
+    return {
+      x: Math.min(session.startX, cx),
+      y: Math.min(session.startY, cy),
+      w: Math.abs(cx - session.startX),
+      h: Math.abs(cy - session.startY),
+    };
+  }
+
+  if (session.mode === 'move') {
+    const nextX = clamp(orig.x + dx, activeBounds.left, activeBounds.right - orig.w);
+    const nextY = clamp(orig.y + dy, activeBounds.top, activeBounds.bottom - orig.h);
+    return { x: nextX, y: nextY, w: orig.w, h: orig.h };
+  }
+
+  // 8-direction resize strictly clamped within imageBounds
+  let left = orig.x;
+  let top = orig.y;
+  let right = orig.x + orig.w;
+  let bottom = orig.y + orig.h;
+
+  if (session.mode.includes('w')) {
+    left = clamp(orig.x + dx, activeBounds.left, right - MIN_SELECTION_PX);
+  }
+  if (session.mode.includes('e')) {
+    right = clamp(orig.x + orig.w + dx, left + MIN_SELECTION_PX, activeBounds.right);
+  }
+  if (session.mode.includes('n')) {
+    top = clamp(orig.y + dy, activeBounds.top, bottom - MIN_SELECTION_PX);
+  }
+  if (session.mode.includes('s')) {
+    bottom = clamp(orig.y + orig.h + dy, top + MIN_SELECTION_PX, activeBounds.bottom);
+  }
+
+  return {
+    x: left,
+    y: top,
+    w: Math.max(MIN_SELECTION_PX, right - left),
+    h: Math.max(MIN_SELECTION_PX, bottom - top),
+  };
+}
 
 export const SnippingToolOverlay: React.FC<SnippingToolOverlayProps> = ({
   snapshotDataUrl,
@@ -66,11 +126,84 @@ export const SnippingToolOverlay: React.FC<SnippingToolOverlayProps> = ({
   const imgRef = useRef<HTMLImageElement>(null);
   const dragSessionRef = useRef<DragSession | null>(null);
 
+  // Direct DOM refs for 60-120fps zero-re-render drag updates & GPU-light 4-rect scrim
+  const scrimTopRef = useRef<HTMLDivElement | null>(null);
+  const scrimBottomRef = useRef<HTMLDivElement | null>(null);
+  const scrimLeftRef = useRef<HTMLDivElement | null>(null);
+  const scrimRightRef = useRef<HTMLDivElement | null>(null);
+  const frameRef = useRef<HTMLDivElement | null>(null);
+  const badgeRef = useRef<HTMLDivElement | null>(null);
+  const badgeTextRef = useRef<HTMLSpanElement | null>(null);
+
+  const rafIdRef = useRef<number | null>(null);
+  const closeTimerRef = useRef<number | null>(null);
+  const liveSelectionRef = useRef<Rect | null>(null);
+
   const [bounds, setBounds] = useState<ImageBounds | null>(null);
+  const boundsRef = useRef<ImageBounds | null>(null);
   const [selection, setSelection] = useState<Rect | null>(null);
   const [isInteracting, setIsInteracting] = useState(false);
   const [isClosing, setIsClosing] = useState(false);
   const [isCapturing, setIsCapturing] = useState(false);
+
+  // Cancel any pending rAF or close timer on unmount
+  useEffect(() => {
+    return () => {
+      if (rafIdRef.current !== null) {
+        cancelAnimationFrame(rafIdRef.current);
+        rafIdRef.current = null;
+      }
+      if (closeTimerRef.current !== null) {
+        window.clearTimeout(closeTimerRef.current);
+        closeTimerRef.current = null;
+      }
+    };
+  }, []);
+
+  const applySelectionToDom = useCallback(
+    (rect: Rect, activeBounds: ImageBounds | null) => {
+      if (frameRef.current) {
+        frameRef.current.style.transform = `translate3d(${rect.x}px, ${rect.y}px, 0)`;
+        frameRef.current.style.width = `${rect.w}px`;
+        frameRef.current.style.height = `${rect.h}px`;
+      }
+      if (scrimTopRef.current) {
+        scrimTopRef.current.style.height = `${rect.y}px`;
+      }
+      if (scrimBottomRef.current) {
+        scrimBottomRef.current.style.top = `${rect.y + rect.h}px`;
+      }
+      if (scrimLeftRef.current) {
+        scrimLeftRef.current.style.top = `${rect.y}px`;
+        scrimLeftRef.current.style.height = `${rect.h}px`;
+        scrimLeftRef.current.style.width = `${rect.x}px`;
+      }
+      if (scrimRightRef.current) {
+        scrimRightRef.current.style.top = `${rect.y}px`;
+        scrimRightRef.current.style.height = `${rect.h}px`;
+        scrimRightRef.current.style.left = `${rect.x + rect.w}px`;
+      }
+      const isValid = rect.w >= MIN_SELECTION_PX && rect.h >= MIN_SELECTION_PX;
+      if (badgeRef.current) {
+        badgeRef.current.style.opacity = isValid ? '1' : '0';
+        badgeRef.current.style.transform = `translate3d(0, ${rect.y < 52 ? 12 : -32}px, 0)`;
+      }
+      if (badgeTextRef.current && activeBounds && isValid) {
+        const natW = Math.max(1, Math.round((rect.w / Math.max(1, activeBounds.width)) * activeBounds.naturalWidth));
+        const natH = Math.max(1, Math.round((rect.h / Math.max(1, activeBounds.height)) * activeBounds.naturalHeight));
+        badgeTextRef.current.textContent = `${natW} × ${natH} px`;
+      }
+    },
+    []
+  );
+
+  // Sync refs & DOM styles whenever React selection state commits (e.g. resize or draw start/end)
+  useEffect(() => {
+    liveSelectionRef.current = selection;
+    if (selection) {
+      applySelectionToDom(selection, boundsRef.current);
+    }
+  }, [selection, bounds, applySelectionToDom]);
 
   const measureImageBounds = useCallback((): ImageBounds | null => {
     const img = imgRef.current;
@@ -87,6 +220,7 @@ export const SnippingToolOverlay: React.FC<SnippingToolOverlayProps> = ({
       naturalWidth: img.naturalWidth || Math.round(rect.width),
       naturalHeight: img.naturalHeight || Math.round(rect.height),
     };
+    boundsRef.current = next;
     setBounds(next);
     return next;
   }, []);
@@ -94,7 +228,7 @@ export const SnippingToolOverlay: React.FC<SnippingToolOverlayProps> = ({
   useEffect(() => {
     const img = imgRef.current;
     const onResize = () => {
-      const prevBounds = bounds;
+      const prevBounds = boundsRef.current;
       const nextBounds = measureImageBounds();
       if (!prevBounds || !nextBounds) return;
       // Preserve relative selection position cleanly across window resize
@@ -123,16 +257,27 @@ export const SnippingToolOverlay: React.FC<SnippingToolOverlayProps> = ({
       window.removeEventListener('resize', onResize);
       observer?.disconnect();
     };
-  }, [bounds, measureImageBounds]);
+  }, [measureImageBounds]);
 
   const handleCloseAnimated = useCallback(
     (afterClose?: () => void) => {
       if (isClosing) return;
       setIsClosing(true);
-      window.setTimeout(() => {
+      const delayMs = shouldReduceMotion() ? 0 : motionTokens.duration.exit;
+      if (closeTimerRef.current !== null) {
+        window.clearTimeout(closeTimerRef.current);
+        closeTimerRef.current = null;
+      }
+      if (delayMs === 0) {
         if (afterClose) afterClose();
         else onCancel();
-      }, 160);
+        return;
+      }
+      closeTimerRef.current = window.setTimeout(() => {
+        closeTimerRef.current = null;
+        if (afterClose) afterClose();
+        else onCancel();
+      }, delayMs);
     },
     [isClosing, onCancel]
   );
@@ -141,8 +286,8 @@ export const SnippingToolOverlay: React.FC<SnippingToolOverlayProps> = ({
     (overrideRect?: Rect) => {
       if (isCapturing) return;
       const img = imgRef.current;
-      const activeBounds = measureImageBounds() || bounds;
-      const targetRect = overrideRect || selection;
+      const activeBounds = measureImageBounds() || boundsRef.current;
+      const targetRect = overrideRect || liveSelectionRef.current || selection;
       if (!img || !activeBounds || !targetRect) return;
       if (targetRect.w < MIN_SELECTION_PX || targetRect.h < MIN_SELECTION_PX) return;
 
@@ -188,11 +333,11 @@ export const SnippingToolOverlay: React.FC<SnippingToolOverlayProps> = ({
         setIsCapturing(false);
       }
     },
-    [bounds, handleCloseAnimated, isCapturing, measureImageBounds, onCropComplete, selection]
+    [handleCloseAnimated, isCapturing, measureImageBounds, onCropComplete, selection]
   );
 
   const handleCaptureFullScreen = useCallback(() => {
-    const activeBounds = measureImageBounds() || bounds;
+    const activeBounds = measureImageBounds() || boundsRef.current;
     if (!activeBounds) return;
     const fullRect: Rect = {
       x: activeBounds.left,
@@ -200,9 +345,10 @@ export const SnippingToolOverlay: React.FC<SnippingToolOverlayProps> = ({
       w: activeBounds.width,
       h: activeBounds.height,
     };
+    liveSelectionRef.current = fullRect;
     setSelection(fullRect);
     confirmCrop(fullRect);
-  }, [bounds, confirmCrop, measureImageBounds]);
+  }, [confirmCrop, measureImageBounds]);
 
   // Keyboard shortcuts: Escape to cancel, Enter to confirm, Backspace/Delete to redraw
   useEffect(() => {
@@ -215,6 +361,7 @@ export const SnippingToolOverlay: React.FC<SnippingToolOverlayProps> = ({
         confirmCrop();
       } else if ((e.key === 'Backspace' || e.key === 'Delete') && selection && !isInteracting) {
         e.preventDefault();
+        liveSelectionRef.current = null;
         setSelection(null);
       }
     };
@@ -222,13 +369,22 @@ export const SnippingToolOverlay: React.FC<SnippingToolOverlayProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [confirmCrop, handleCloseAnimated, isInteracting, selection]);
 
+  const flushDragFrame = useCallback(() => {
+    rafIdRef.current = null;
+    const session = dragSessionRef.current;
+    if (!session) return;
+    const nextRect = computeDragRect(session, session.latestClientX, session.latestClientY);
+    liveSelectionRef.current = nextRect;
+    applySelectionToDom(nextRect, session.bounds);
+  }, [applySelectionToDom]);
+
   const startDragSession = (
     e: React.PointerEvent,
     mode: DragMode,
     originRect: Rect
   ) => {
     if (e.button !== 0 && e.pointerType === 'mouse') return;
-    const activeBounds = measureImageBounds() || bounds;
+    const activeBounds = measureImageBounds() || boundsRef.current;
     if (!activeBounds) return;
 
     e.preventDefault();
@@ -243,7 +399,11 @@ export const SnippingToolOverlay: React.FC<SnippingToolOverlayProps> = ({
       startX,
       startY,
       originRect,
+      bounds: activeBounds,
+      latestClientX: e.clientX,
+      latestClientY: e.clientY,
     };
+    liveSelectionRef.current = originRect;
     setIsInteracting(true);
 
     try {
@@ -255,12 +415,13 @@ export const SnippingToolOverlay: React.FC<SnippingToolOverlayProps> = ({
 
   const handleBackdropPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0 && e.pointerType === 'mouse') return;
-    const activeBounds = measureImageBounds() || bounds;
+    const activeBounds = measureImageBounds() || boundsRef.current;
     if (!activeBounds) return;
 
     const cx = clamp(e.clientX, activeBounds.left, activeBounds.right);
     const cy = clamp(e.clientY, activeBounds.top, activeBounds.bottom);
     const initialRect: Rect = { x: cx, y: cy, w: 0, h: 0 };
+    liveSelectionRef.current = initialRect;
     setSelection(initialRect);
     startDragSession(e, 'draw', initialRect);
   };
@@ -268,62 +429,24 @@ export const SnippingToolOverlay: React.FC<SnippingToolOverlayProps> = ({
   const handleContainerPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     const session = dragSessionRef.current;
     if (!session || session.pointerId !== e.pointerId) return;
-    const activeBounds = bounds || measureImageBounds();
-    if (!activeBounds) return;
 
-    const cx = clamp(e.clientX, activeBounds.left, activeBounds.right);
-    const cy = clamp(e.clientY, activeBounds.top, activeBounds.bottom);
-    const dx = cx - session.startX;
-    const dy = cy - session.startY;
-    const orig = session.originRect;
-
-    if (session.mode === 'draw') {
-      const x = Math.min(session.startX, cx);
-      const y = Math.min(session.startY, cy);
-      const w = Math.abs(cx - session.startX);
-      const h = Math.abs(cy - session.startY);
-      setSelection({ x, y, w, h });
-      return;
+    session.latestClientX = e.clientX;
+    session.latestClientY = e.clientY;
+    if (rafIdRef.current === null) {
+      rafIdRef.current = requestAnimationFrame(flushDragFrame);
     }
-
-    if (session.mode === 'move') {
-      const nextX = clamp(orig.x + dx, activeBounds.left, activeBounds.right - orig.w);
-      const nextY = clamp(orig.y + dy, activeBounds.top, activeBounds.bottom - orig.h);
-      setSelection({ x: nextX, y: nextY, w: orig.w, h: orig.h });
-      return;
-    }
-
-    // 8-direction resize strictly clamped within imageBounds
-    let left = orig.x;
-    let top = orig.y;
-    let right = orig.x + orig.w;
-    let bottom = orig.y + orig.h;
-
-    if (session.mode.includes('w')) {
-      left = clamp(orig.x + dx, activeBounds.left, right - MIN_SELECTION_PX);
-    }
-    if (session.mode.includes('e')) {
-      right = clamp(orig.x + orig.w + dx, left + MIN_SELECTION_PX, activeBounds.right);
-    }
-    if (session.mode.includes('n')) {
-      top = clamp(orig.y + dy, activeBounds.top, bottom - MIN_SELECTION_PX);
-    }
-    if (session.mode.includes('s')) {
-      bottom = clamp(orig.y + orig.h + dy, top + MIN_SELECTION_PX, activeBounds.bottom);
-    }
-
-    setSelection({
-      x: left,
-      y: top,
-      w: Math.max(MIN_SELECTION_PX, right - left),
-      h: Math.max(MIN_SELECTION_PX, bottom - top),
-    });
   };
 
   const finishDragSession = (e: React.PointerEvent<HTMLDivElement>) => {
     const session = dragSessionRef.current;
     if (!session || session.pointerId !== e.pointerId) return;
 
+    if (rafIdRef.current !== null) {
+      cancelAnimationFrame(rafIdRef.current);
+      rafIdRef.current = null;
+    }
+
+    const finalRect = computeDragRect(session, e.clientX, e.clientY);
     dragSessionRef.current = null;
     setIsInteracting(false);
 
@@ -335,12 +458,15 @@ export const SnippingToolOverlay: React.FC<SnippingToolOverlayProps> = ({
       // Ignore
     }
 
-    setSelection((prev) => {
-      if (!prev || prev.w < MIN_SELECTION_PX || prev.h < MIN_SELECTION_PX) {
-        return null;
-      }
-      return prev;
-    });
+    if (finalRect.w < MIN_SELECTION_PX || finalRect.h < MIN_SELECTION_PX) {
+      liveSelectionRef.current = null;
+      setSelection(null);
+      return;
+    }
+
+    liveSelectionRef.current = finalRect;
+    applySelectionToDom(finalRect, session.bounds);
+    setSelection(finalRect);
   };
 
   const hasValidSelection = Boolean(
@@ -369,7 +495,10 @@ export const SnippingToolOverlay: React.FC<SnippingToolOverlayProps> = ({
     <div
       key={mode}
       role="presentation"
-      onPointerDown={(e) => selection && startDragSession(e, mode, selection)}
+      onPointerDown={(e) => {
+        const current = liveSelectionRef.current || selection;
+        if (current) startDragSession(e, mode, current);
+      }}
       className={cn(
         'absolute w-6 h-6 flex items-center justify-center z-30 touch-none group/handle',
         posClass,
@@ -389,7 +518,10 @@ export const SnippingToolOverlay: React.FC<SnippingToolOverlayProps> = ({
     <div
       key={mode}
       role="presentation"
-      onPointerDown={(e) => selection && startDragSession(e, mode, selection)}
+      onPointerDown={(e) => {
+        const current = liveSelectionRef.current || selection;
+        if (current) startDragSession(e, mode, current);
+      }}
       className={cn(
         'absolute flex items-center justify-center z-20 touch-none group/edge',
         posClass,
@@ -438,20 +570,77 @@ export const SnippingToolOverlay: React.FC<SnippingToolOverlayProps> = ({
         <div className="absolute inset-0 bg-black/48 pointer-events-none transition-opacity duration-200 ease-spring" />
       )}
 
+      {/* GPU-light 4-rect dark scrim around selection (zero huge box-shadow repaint storms) */}
+      {selection && (
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 overflow-hidden pointer-events-none select-none z-10"
+        >
+          <div
+            ref={scrimTopRef}
+            style={{
+              backgroundColor: SCRIM_BG,
+              top: 0,
+              left: 0,
+              right: 0,
+              height: `${selection.y}px`,
+            }}
+            className="absolute"
+          />
+          <div
+            ref={scrimBottomRef}
+            style={{
+              backgroundColor: SCRIM_BG,
+              top: `${selection.y + selection.h}px`,
+              left: 0,
+              right: 0,
+              bottom: 0,
+            }}
+            className="absolute"
+          />
+          <div
+            ref={scrimLeftRef}
+            style={{
+              backgroundColor: SCRIM_BG,
+              top: `${selection.y}px`,
+              height: `${selection.h}px`,
+              left: 0,
+              width: `${selection.x}px`,
+            }}
+            className="absolute"
+          />
+          <div
+            ref={scrimRightRef}
+            style={{
+              backgroundColor: SCRIM_BG,
+              top: `${selection.y}px`,
+              height: `${selection.h}px`,
+              left: `${selection.x + selection.w}px`,
+              right: 0,
+            }}
+            className="absolute"
+          />
+        </div>
+      )}
+
       {/* Selection Spotlight Frame + 8 Interactive Resize Handles */}
       {selection && (
         <div
-          onPointerDown={(e) => startDragSession(e, 'move', selection)}
+          ref={frameRef}
+          onPointerDown={(e) => {
+            const current = liveSelectionRef.current || selection;
+            if (current) startDragSession(e, 'move', current);
+          }}
           onDoubleClick={(e) => {
             e.stopPropagation();
             if (hasValidSelection) confirmCrop();
           }}
           style={{
-            left: selection.x,
-            top: selection.y,
-            width: selection.w,
-            height: selection.h,
-            boxShadow: '0 0 0 9999px rgba(0, 0, 0, 0.56)',
+            left: 0,
+            top: 0,
+            transform: `translate3d(${selection.x}px, ${selection.y}px, 0)`,
+            width: `${selection.w}px`,
+            height: `${selection.h}px`,
           }}
           className="absolute z-20 cursor-move touch-none"
         >
@@ -471,18 +660,20 @@ export const SnippingToolOverlay: React.FC<SnippingToolOverlayProps> = ({
             <div className="absolute inset-x-0 top-2/3 h-px bg-white/35" />
           </div>
 
-          {/* True Natural Pixel Dimension Pill (clear of NW handle) */}
-          {naturalDims && (
-            <div
-              onPointerDown={stopControlPointerDown}
-              className={cn(
-                'absolute px-2.5 py-0.5 rounded-full bg-[#1c1c1e]/94 border border-white/14 text-white text-[11px] font-medium tabular-nums tracking-[-0.01em] whitespace-nowrap pointer-events-none shadow-[0_6px_18px_rgba(0,0,0,0.45),inset_0_0.5px_0_rgba(255,255,255,0.14)] transition-[top,opacity,transform] duration-150 ease-spring',
-                badgeInsideTop ? 'top-3 left-3' : '-top-8 left-3'
-              )}
-            >
-              {naturalDims.w} × {naturalDims.h} px
-            </div>
-          )}
+          {/* True Natural Pixel Dimension Pill (GPU-only translate3d + opacity, clear of NW handle) */}
+          <div
+            ref={badgeRef}
+            onPointerDown={stopControlPointerDown}
+            style={{
+              opacity: hasValidSelection ? 1 : 0,
+              transform: `translate3d(0, ${badgeInsideTop ? 12 : -32}px, 0)`,
+            }}
+            className="absolute top-0 left-3 px-2.5 py-0.5 rounded-full bg-[#1c1c1e]/94 border border-white/14 text-white text-[11px] font-medium tabular-nums tracking-[-0.01em] whitespace-nowrap pointer-events-none shadow-[0_6px_18px_rgba(0,0,0,0.45),inset_0_0.5px_0_rgba(255,255,255,0.14)] transition-[transform,opacity] duration-micro ease-spring"
+          >
+            <span ref={badgeTextRef}>
+              {naturalDims ? `${naturalDims.w} × ${naturalDims.h} px` : ''}
+            </span>
+          </div>
 
           {/* 4 Interactive Corner Resize Handles */}
           {hasValidSelection && (

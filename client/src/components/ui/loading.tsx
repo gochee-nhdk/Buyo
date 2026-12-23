@@ -92,8 +92,8 @@ export const ContextualLoading: React.FC<ContextualLoadingProps> = ({
       {progress !== undefined && (
         <div className="w-full max-w-xs mx-auto bg-fm-hairline dark:bg-white/15 h-1.5 rounded-pill overflow-hidden">
           <div
-            className="bg-fm-blue dark:bg-fm-sky h-full transition-[width] duration-modal ease-fluid rounded-pill"
-            style={{ width: `${Math.min(100, Math.max(0, progress))}%` }}
+            className="bg-fm-blue dark:bg-fm-sky w-full h-full origin-left transition-transform duration-modal ease-fluid rounded-pill"
+            style={{ transform: `scaleX(${Math.min(100, Math.max(0, progress)) / 100})` }}
           />
         </div>
       )}

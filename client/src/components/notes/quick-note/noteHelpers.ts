@@ -1,6 +1,6 @@
 import { QuickNoteColor, NoteImageAttachment } from '@/types/workspace';
-import { htmlToPlainText } from '@/lib/htmlText';
-import { sanitizeNoteHTML } from '@/services/backupService';
+import { htmlToPlainText, sanitizeChecklistContent } from '@/lib/htmlText';
+import { sanitizeNoteHTML } from '@/lib/sanitizeHtml';
 import { attachmentService } from '@/services/attachmentService';
 import { linkifyContainerDom, linkifyNoteHtml } from './noteRichEntities';
 
@@ -117,22 +117,7 @@ export const playPopSound = () => {
   // Silent no-op: sound effects disabled across app
 };
 
-export const cleanChecklistText = (raw?: string | null): string => {
-  if (!raw || !raw.trim()) return '- [ ] ';
-  const text = htmlToPlainText(raw, {
-    blockSeparator: '\n',
-    stripAttachments: true,
-  }).replace(/\r\n/g, '\n');
-
-  const lines = text
-    .split('\n')
-    .map((l) => l.replace(/^\s+/, ''))
-    .filter((l) => Boolean(l && l.trim()));
-
-  const validLines = lines.filter((l) => /^(?:-\s*)?\[([ xX])\]/.test(l));
-  if (validLines.length > 0) return validLines.join('\n');
-  return '- [ ] ';
-};
+export const cleanChecklistText = (raw?: string | null): string => sanitizeChecklistContent(raw);
 
 export const normalizeChecklistDraft = (raw?: string | null): string => {
   if (!raw || !raw.trim()) return '- [ ] ';
@@ -493,10 +478,22 @@ const escapeHtmlAttr = (value: string): string =>
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;');
 
-const sanitizeMediaUrl = (url: string): string => {
+const BLOCKED_MEDIA_DATA_MIME_RE =
+  /^data:(?:text\/html|image\/svg\+xml|application\/xhtml\+xml|text\/javascript|application\/(?:x-)?javascript|text\/xml|application\/xml)\b/i;
+
+const SAFE_MEDIA_DATA_RE =
+  /^data:(?:image\/(?:png|jpeg|jpg|gif|webp|bmp|avif)|application\/pdf|audio\/[a-z0-9.+-]+|video\/[a-z0-9.+-]+|text\/(?:plain|csv|markdown)|application\/(?:json|zip|x-zip-compressed|octet-stream|msword|vnd\.[a-z0-9.+-]+))(?:;[a-z0-9=._+-]+)*;base64,/i;
+
+export const sanitizeMediaUrl = (url: string): string => {
   const trimmed = (url || '').trim();
   if (!trimmed || trimmed === '#') return '#';
-  if (/^(https?:|blob:|data:image\/|data:application\/pdf|data:audio\/|data:video\/|data:text\/)/i.test(trimmed)) {
+  if (/^(?:https?:|blob:)/i.test(trimmed)) {
+    return trimmed;
+  }
+  if (BLOCKED_MEDIA_DATA_MIME_RE.test(trimmed)) {
+    return '#';
+  }
+  if (SAFE_MEDIA_DATA_RE.test(trimmed)) {
     return trimmed;
   }
   return '#';
@@ -757,22 +754,38 @@ export const ensureHtml = (content: string, noteImages?: NoteImageAttachment[]):
 export const extractPlainText = (html: string): string => {
   if (!html) return '';
   if (!/<[a-z][\s\S]*>/i.test(html)) return html;
-  let cleaned = html.includes('data:') ? html.replace(/data:[^"'\s)]+/g, '') : html;
-  cleaned = cleaned.replace(
-    /<span\b[^>]*class=["'][^"']*apple-file-attachment[^"']*["'][^>]*data-file-name=["']([^"']+)["'][^>]*>[\s\S]*?<\/span>/gi,
-    ' 📎 $1 '
-  );
-  cleaned = cleaned.replace(/<svg\b[^>]*>[\s\S]*?<\/svg>/gi, '');
-  const formatted = cleaned
-    .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/<\/p>/gi, '\n')
-    .replace(/<\/div>/gi, '\n')
-    .replace(/<\/li>/gi, '\n')
-    .replace(/<\/h[1-6]>/gi, '\n\n');
-  const tmp = document.createElement('div');
-  tmp.innerHTML = formatted;
-  const raw = tmp.innerText || tmp.textContent || '';
-  return raw.replace(/\r\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+
+  // Use inert DOMParser document (scripts, images, and inline event handlers never execute)
+  if (typeof DOMParser !== 'undefined') {
+    try {
+      const parser = new DOMParser();
+      const doc = parser.parseFromString(html, 'text/html');
+      doc.querySelectorAll('svg, script, style').forEach((el) => el.remove());
+      doc.querySelectorAll('.apple-file-attachment').forEach((card) => {
+        const name =
+          card.getAttribute('data-file-name') ||
+          card.querySelector('.apple-file-attachment-title')?.textContent?.trim() ||
+          'Tệp đính kèm';
+        card.replaceWith(doc.createTextNode(` 📎 ${name} `));
+      });
+      doc.querySelectorAll('br').forEach((br) => {
+        br.replaceWith(doc.createTextNode('\n'));
+      });
+      doc.querySelectorAll('p, div, li, h1, h2, h3, h4, h5, h6').forEach((block) => {
+        const sep = /^H[1-6]$/.test(block.tagName) ? '\n\n' : '\n';
+        block.appendChild(doc.createTextNode(sep));
+      });
+      const raw = doc.body.textContent || '';
+      return raw.replace(/\r\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+    } catch {
+      // Fall through to pure text parser below
+    }
+  }
+
+  return htmlToPlainText(html, { blockSeparator: '\n' })
+    .replace(/\r\n/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
 };
 
 export const formatNotePreview = (content: string): string => {

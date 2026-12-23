@@ -9,7 +9,13 @@ const store = new Map<string, string>();
   clear: () => store.clear(),
 };
 
-const { probeKeyRealtime, getFeatureCapabilities } = await import('./apiKeyHealth');
+const {
+  probeKeyRealtime,
+  getFeatureCapabilities,
+  __setApiKeyHealthTestOptionsForTests,
+} = await import('./apiKeyHealth');
+
+__setApiKeyHealthTestOptionsForTests({ skipBackendRetries: true, retryAfterCapMs: 10 });
 
 console.log('=== API KEY REAL-TIME HEALTH PROBE TESTS ===');
 
@@ -184,5 +190,6 @@ try {
 
   console.log('=== ALL API KEY HEALTH TESTS PASSED ===');
 } finally {
+  __setApiKeyHealthTestOptionsForTests(null);
   globalThis.fetch = originalFetch;
 }

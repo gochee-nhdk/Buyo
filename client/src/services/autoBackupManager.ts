@@ -1,34 +1,41 @@
 /**
  * Auto Backup Manager
  * Enterprise-grade multi-layer automated backup engine.
- * Automatically and reactively triggers dual-sync to server and local emergency storage
- * whenever workspace data, notes, attachments, or links are modified.
+ * Automatically and reactively triggers local encrypted snapshots & optional local-folder mirrors
+ * whenever workspace data, notes, POs, templates, attachments, or links are modified.
  * Guards against sudden crashes, power outages, and browser tab teardowns.
  */
 
 import { persistentStorage } from './storage/persistentStorage';
+import { withExclusiveStorageLock } from './storage/indexedDb';
 import { sealSecret, unsealSecret, isVaultUnlocked } from './localSecretVault';
 import { syncPayloadToLocalFolder } from './localFolderBackup';
 
-// ──────────────────────────────────────────────
 // Dedicated IndexedDB for real workspace snapshots (capped to last N)
 // Kept in its own database so the main workspace DB schema/version is untouched.
-// ──────────────────────────────────────────────
 const SNAPSHOT_DB_NAME = 'FM_AUTO_SNAPSHOTS_DB';
 const SNAPSHOT_STORE = 'snapshots';
 export const MAX_AUTO_SNAPSHOTS = 5;
+const MAX_PRE_RESTORE_SNAPSHOTS = 2;
 const MIN_SNAPSHOT_INTERVAL_MS = 5 * 60 * 1000;
 
-export interface AutoSnapshotRecord {
+export type AutoSnapshotReason = 'auto' | 'manual' | 'pre-restore';
+
+export interface AutoSnapshotMeta {
   id: string;
   createdAt: string;
   checksum: string;
   counts: Record<string, number>;
-  payload: string; // JSON string of FMBackupPayload (same format as .fmbackup payload)
+  reason?: AutoSnapshotReason;
+}
+
+export interface AutoSnapshotRecord extends AutoSnapshotMeta {
+  payload: string; // JSON string of FMBackupPayload (empty string when listed metadata-only)
 }
 
 type SnapshotPayloadProvider = (options?: {
   includeAttachments?: boolean;
+  includePOFiles?: boolean;
 }) => Promise<{ payloadStr: string; checksum: string; itemCounts: Record<string, number> }>;
 
 type WorkspaceSummaryProvider = () => Promise<{
@@ -37,15 +44,15 @@ type WorkspaceSummaryProvider = () => Promise<{
   totalStores: number;
   totalNotes?: number;
   totalTodos?: number;
+  totalPOs?: number;
 }>;
 
 let snapshotPayloadProvider: SnapshotPayloadProvider | null = null;
 let workspaceSummaryProvider: WorkspaceSummaryProvider | null = null;
 
 /**
- * Dependency injection hook registered by `backupService.ts` at startup.
- * Breaks the circular dependency (`backupService -> noteService -> autoBackupManager`)
- * without triggering Vite's mixed dynamic/static chunk warning.
+ * Dependency injection hook registered by `backupService.ts` when loaded.
+ * Breaks circular imports without triggering Vite's mixed dynamic/static chunk warning.
  */
 export function registerSnapshotPayloadProvider(provider: SnapshotPayloadProvider): void {
   snapshotPayloadProvider = provider;
@@ -53,10 +60,22 @@ export function registerSnapshotPayloadProvider(provider: SnapshotPayloadProvide
 
 /**
  * Dependency injection hook registered by `dataService.ts` at startup.
- * Breaks the 4 circular import chains passing through `autoBackupManager -> dataService`.
+ * Breaks circular import chains passing through `autoBackupManager -> dataService`.
  */
 export function registerWorkspaceSummaryProvider(provider: WorkspaceSummaryProvider): void {
   workspaceSummaryProvider = provider;
+}
+
+async function resolveSnapshotPayloadProvider(): Promise<SnapshotPayloadProvider | null> {
+  if (snapshotPayloadProvider) return snapshotPayloadProvider;
+  try {
+    const mod = await import('./backupService');
+    if (mod?.backupService?.generateBackupPayload) {
+      snapshotPayloadProvider = mod.backupService.generateBackupPayload;
+      return snapshotPayloadProvider;
+    }
+  } catch {}
+  return snapshotPayloadProvider;
 }
 
 function openSnapshotDb(): Promise<IDBDatabase> {
@@ -65,6 +84,14 @@ function openSnapshotDb(): Promise<IDBDatabase> {
       reject(new Error('IndexedDB unavailable'));
       return;
     }
+    let settled = false;
+    let blockedTimer: ReturnType<typeof setTimeout> | null = null;
+    const clearBlockedTimer = () => {
+      if (blockedTimer !== null) {
+        clearTimeout(blockedTimer);
+        blockedTimer = null;
+      }
+    };
     const req = indexedDB.open(SNAPSHOT_DB_NAME, 1);
     req.onupgradeneeded = () => {
       const db = req.result;
@@ -72,8 +99,40 @@ function openSnapshotDb(): Promise<IDBDatabase> {
         db.createObjectStore(SNAPSHOT_STORE, { keyPath: 'id' });
       }
     };
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
+    req.onsuccess = () => {
+      clearBlockedTimer();
+      const db = req.result;
+      if (settled) {
+        try {
+          db.close();
+        } catch {}
+        return;
+      }
+      db.onversionchange = () => {
+        try {
+          db.close();
+        } catch {}
+      };
+      settled = true;
+      resolve(db);
+    };
+    req.onblocked = () => {
+      console.warn('[AutoBackup] Snapshot DB open blocked by another tab.');
+      if (blockedTimer === null && !settled) {
+        blockedTimer = setTimeout(() => {
+          blockedTimer = null;
+          if (settled) return;
+          settled = true;
+          reject(new Error('Snapshot DB open blocked by another tab'));
+        }, 5000);
+      }
+    };
+    req.onerror = () => {
+      clearBlockedTimer();
+      if (settled) return;
+      settled = true;
+      reject(req.error);
+    };
   });
 }
 
@@ -95,21 +154,65 @@ async function snapshotTx<T>(
   }
 }
 
-export async function listAutoSnapshots(): Promise<AutoSnapshotRecord[]> {
+function toSnapshotMeta(rec: AutoSnapshotRecord): AutoSnapshotMeta {
+  return {
+    id: rec.id,
+    createdAt: rec.createdAt,
+    checksum: rec.checksum,
+    counts: rec.counts || {},
+    ...(rec.reason ? { reason: rec.reason } : {}),
+  };
+}
+
+/**
+ * Lists snapshot metadata ONLY (newest-first) with ZERO AES decryption! (PERF-05 / BKP-08)
+ */
+export async function listAutoSnapshotMeta(): Promise<AutoSnapshotMeta[]> {
   try {
     const all = await snapshotTx<AutoSnapshotRecord[]>('readonly', (s) => s.getAll());
-    const unsealed = await Promise.all(
-      (all || []).map(async (rec) => ({
-        ...rec,
-        payload: rec.payload ? await unsealSecret(rec.payload).catch(() => '') : '',
-      }))
-    );
-    return unsealed
-      .filter((rec) => Boolean(rec.payload))
+    return (all || [])
+      .filter((rec) => Boolean(rec && rec.id && rec.payload))
+      .map(toSnapshotMeta)
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   } catch {
     return [];
   }
+}
+
+/**
+ * Returns metadata of the newest snapshot with ZERO AES decryption (for checksum dedup).
+ */
+export async function getLatestAutoSnapshotMeta(): Promise<AutoSnapshotMeta | null> {
+  const metas = await listAutoSnapshotMeta();
+  return metas[0] || null;
+}
+
+/**
+ * Decrypts a single snapshot on demand (only called when the user explicitly restores it).
+ */
+export async function readAutoSnapshotById(id: string): Promise<AutoSnapshotRecord | null> {
+  if (!id) return null;
+  try {
+    const rec = await snapshotTx<AutoSnapshotRecord | undefined>('readonly', (s) => s.get(id));
+    if (!rec || !rec.payload) return null;
+    const plainPayload = await unsealSecret(rec.payload).catch(() => '');
+    if (!plainPayload) return null;
+    return {
+      ...toSnapshotMeta(rec),
+      payload: plainPayload,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Metadata-first list of snapshots for UI rendering (ZERO AES decryption).
+ * `payload` is intentionally left empty and loaded on-demand by `restoreFromAutoSnapshot()` via `readAutoSnapshotById()`.
+ */
+export async function listAutoSnapshots(): Promise<AutoSnapshotRecord[]> {
+  const metas = await listAutoSnapshotMeta();
+  return metas.map((meta) => ({ ...meta, payload: '' }));
 }
 
 export async function deleteAutoSnapshot(id: string): Promise<boolean> {
@@ -128,33 +231,105 @@ export async function deleteAutoSnapshot(id: string): Promise<boolean> {
  */
 export async function trimAutoSnapshots(keepCount = 1): Promise<number> {
   const safeKeep = Math.max(1, keepCount);
+  const db = await openSnapshotDb().catch(() => null);
+  if (!db) return 0;
   try {
-    const all = await snapshotTx<AutoSnapshotRecord[]>('readonly', (s) => s.getAll());
-    if (!all || all.length <= safeKeep) return 0;
-    const sorted = [...all].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-    const toDelete = sorted.slice(safeKeep);
-    for (const stale of toDelete) {
-      await snapshotTx('readwrite', (s) => s.delete(stale.id));
-    }
-    return toDelete.length;
+    return await new Promise<number>((resolve, reject) => {
+      const tx = db.transaction(SNAPSHOT_STORE, 'readwrite');
+      const store = tx.objectStore(SNAPSHOT_STORE);
+      const getAllReq = store.getAll();
+      let deletedCount = 0;
+
+      getAllReq.onsuccess = () => {
+        const all = (getAllReq.result as AutoSnapshotRecord[]) || [];
+        if (all.length <= safeKeep) return;
+        const sorted = [...all].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+        const toDelete = sorted.slice(safeKeep);
+        for (const stale of toDelete) {
+          store.delete(stale.id);
+          deletedCount += 1;
+        }
+      };
+
+      tx.oncomplete = () => resolve(deletedCount);
+      tx.onerror = () => reject(tx.error || getAllReq.error);
+      tx.onabort = () => reject(tx.error || new Error('Trim snapshots transaction aborted'));
+    });
   } catch {
     return 0;
+  } finally {
+    db.close();
   }
 }
 
-async function saveAutoSnapshot(record: AutoSnapshotRecord): Promise<void> {
+async function saveSnapshotAtomic(record: AutoSnapshotRecord): Promise<boolean> {
   // Never attempt to seal/write snapshots while vault is locked
-  if (!isVaultUnlocked()) return;
+  if (!isVaultUnlocked()) return false;
   const sealedRecord: AutoSnapshotRecord = {
     ...record,
     payload: await sealSecret(record.payload),
   };
-  await snapshotTx('readwrite', (s) => s.put(sealedRecord));
-  // Enforce cap: keep only the newest MAX_AUTO_SNAPSHOTS
-  const all = await snapshotTx<AutoSnapshotRecord[]>('readonly', (s) => s.getAll());
-  const sorted = (all || []).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  for (const stale of sorted.slice(MAX_AUTO_SNAPSHOTS)) {
-    await snapshotTx('readwrite', (s) => s.delete(stale.id));
+
+  const db = await openSnapshotDb();
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(SNAPSHOT_STORE, 'readwrite');
+      const store = tx.objectStore(SNAPSHOT_STORE);
+      store.put(sealedRecord);
+
+      const getAllReq = store.getAll();
+      getAllReq.onsuccess = () => {
+        const all = (getAllReq.result as AutoSnapshotRecord[]) || [];
+        const preRestore = all
+          .filter((r) => r.reason === 'pre-restore')
+          .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+        const regular = all
+          .filter((r) => r.reason !== 'pre-restore')
+          .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+
+        for (const stale of preRestore.slice(MAX_PRE_RESTORE_SNAPSHOTS)) {
+          store.delete(stale.id);
+        }
+        for (const stale of regular.slice(MAX_AUTO_SNAPSHOTS)) {
+          store.delete(stale.id);
+        }
+      };
+
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error || getAllReq.error);
+      tx.onabort = () => reject(tx.error || new Error('Save snapshot transaction aborted'));
+    });
+    return true;
+  } finally {
+    db.close();
+  }
+}
+
+/**
+ * Persists a disk-backed pre-restore safety snapshot inside `FM_AUTO_SNAPSHOTS_DB`
+ * before `importFullBackup` mutates IndexedDB/localStorage (BKP-03).
+ */
+export async function savePreRestoreSafetySnapshot(params: {
+  payloadStr: string;
+  checksum: string;
+  counts: Record<string, number>;
+}): Promise<string | null> {
+  if (!isVaultUnlocked()) return null;
+  const now = new Date();
+  const id = `pre_restore_${now.getTime().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+  try {
+    const saved = await saveSnapshotAtomic({
+      id,
+      createdAt: now.toISOString(),
+      checksum: params.checksum,
+      counts: params.counts,
+      reason: 'pre-restore',
+      payload: params.payloadStr,
+    });
+    return saved ? id : null;
+  } catch (err) {
+    console.warn('[AutoBackup] Could not persist pre-restore safety snapshot:', err);
+    return null;
   }
 }
 
@@ -233,7 +408,9 @@ class AutoBackupManager {
             clearTimeout(this.syncTimer);
             this.syncTimer = null;
           }
-          this.triggerSync('auto').catch(() => {});
+          if (this.isDirty) {
+            this.triggerSync('auto').catch(() => {});
+          }
         }
       };
       document.addEventListener('visibilitychange', this.handleVisibilityChange);
@@ -244,7 +421,9 @@ class AutoBackupManager {
           clearTimeout(this.syncTimer);
           this.syncTimer = null;
         }
-        this.triggerSync('auto').catch(() => {});
+        if (this.isDirty) {
+          this.triggerSync('auto').catch(() => {});
+        }
       };
       window.addEventListener('pagehide', this.handlePageHide);
 
@@ -253,11 +432,25 @@ class AutoBackupManager {
         if (this.syncTimer) {
           clearTimeout(this.syncTimer);
           this.syncTimer = null;
-          this.triggerSync('auto').catch(() => {});
+          if (this.isDirty) {
+            this.triggerSync('auto').catch(() => {});
+          }
         }
       };
       window.addEventListener('beforeunload', this.handleBeforeUnload);
     }
+  }
+
+  /**
+   * Cancel pending debounced sync (used before Wipe / Reset so empty workspace isn't immediately snapshotted)
+   */
+  cancelPendingSync(): void {
+    if (this.syncTimer) {
+      clearTimeout(this.syncTimer);
+      this.syncTimer = null;
+    }
+    this.pendingResync = false;
+    this.isDirty = false;
   }
 
   /**
@@ -299,8 +492,7 @@ class AutoBackupManager {
   }
 
   /**
-   * Schedule debounced auto-sync (called after note save, link edit, excel import, attachment upload)
-   * Lowered to 2,000ms for rapid persistence while avoiding request flood.
+   * Schedule debounced auto-sync (called after note save, link edit, PO edit, template edit, attachment upload)
    */
   scheduleSync(delayMs = 2000): void {
     this.isDirty = true;
@@ -319,10 +511,14 @@ class AutoBackupManager {
   }
 
   /**
-   * Execute local-first emergency snapshot metadata persistence (no server account required)
+   * Execute local-first encrypted snapshot persistence + optional local-folder mirror
    */
   async triggerSync(type: 'auto' | 'manual' | 'snapshot' = 'auto'): Promise<boolean> {
     if (type === 'snapshot' && !this.isDirty) {
+      return false;
+    }
+    // Never clear dirty flag or claim backup succeeded while vault is locked (BKP-08)
+    if (!isVaultUnlocked()) {
       return false;
     }
     if (this.isSyncing) {
@@ -334,58 +530,77 @@ class AutoBackupManager {
     this.pendingResync = false;
     this.notify();
 
+    let snapshotOk = true;
     try {
-      const summary = workspaceSummaryProvider ? await workspaceSummaryProvider() : null;
-      const now = new Date();
-      const counts = {
-        links: summary?.totalLinks ?? 0,
-        accounts: summary?.totalAccounts ?? 0,
-        stores: summary?.totalStores ?? 0,
-        notes: summary?.totalNotes ?? 0,
-        todos: summary?.totalTodos ?? 0,
-      };
+      return await withExclusiveStorageLock('buyo_autobackup_sync', async () => {
+        const summary = workspaceSummaryProvider ? await workspaceSummaryProvider() : null;
+        const now = new Date();
+        const counts = {
+          links: summary?.totalLinks ?? 0,
+          accounts: summary?.totalAccounts ?? 0,
+          stores: summary?.totalStores ?? 0,
+          notes: summary?.totalNotes ?? 0,
+          todos: summary?.totalTodos ?? 0,
+          poOrders: summary?.totalPOs ?? 0,
+        };
 
-      // Real snapshot (throttled; manual/snapshot triggers always attempt, auto only if stale)
-      const stale = !this.lastSnapshotAt || now.getTime() - this.lastSnapshotAt >= MIN_SNAPSHOT_INTERVAL_MS;
-      if ((type !== 'auto' || stale) && snapshotPayloadProvider) {
-        try {
-          // Exclude binary attachments so auto-snapshots stay lightweight (few hundred KB) and never duplicate heavy blobs 3x
-          const { payloadStr, checksum, itemCounts } = await snapshotPayloadProvider({
-            includeAttachments: false,
-          });
-          const latest = (await listAutoSnapshots())[0];
-          if (!latest || latest.checksum !== checksum) {
-            await saveAutoSnapshot({
-              id: `snap_${now.getTime().toString(36)}`,
-              createdAt: now.toISOString(),
-              checksum,
-              counts: itemCounts,
-              payload: payloadStr,
-            });
-            // Best-effort mirror to user-selected local folder (scrubbed, zero plaintext passwords)
-            await syncPayloadToLocalFolder(payloadStr, itemCounts).catch(() => {});
-          } else if (type === 'manual') {
-            await syncPayloadToLocalFolder(payloadStr, itemCounts, { requestPermissionIfNeeded: true }).catch(() => {});
+        // Real snapshot (throttled; manual/snapshot triggers always attempt, auto only if stale)
+        const stale = !this.lastSnapshotAt || now.getTime() - this.lastSnapshotAt >= MIN_SNAPSHOT_INTERVAL_MS;
+        if (type !== 'auto' || stale) {
+          const provider = await resolveSnapshotPayloadProvider();
+          if (provider) {
+            try {
+              // Exclude heavy binary attachments/PO PDFs from rolling in-browser snapshots so they stay fast & lean
+              const { payloadStr, checksum, itemCounts } = await provider({
+                includeAttachments: false,
+                includePOFiles: false,
+              });
+              const latest = await getLatestAutoSnapshotMeta();
+              if (!latest || latest.checksum !== checksum) {
+                const saved = await saveSnapshotAtomic({
+                  id: `snap_${now.getTime().toString(36)}`,
+                  createdAt: now.toISOString(),
+                  checksum,
+                  counts: itemCounts,
+                  reason: type === 'manual' ? 'manual' : 'auto',
+                  payload: payloadStr,
+                });
+                if (!saved) {
+                  snapshotOk = false;
+                } else {
+                  await syncPayloadToLocalFolder(payloadStr, itemCounts).catch(() => {});
+                }
+              } else if (type === 'manual') {
+                await syncPayloadToLocalFolder(payloadStr, itemCounts, { requestPermissionIfNeeded: true }).catch(() => {});
+              }
+              if (snapshotOk) {
+                this.lastSnapshotAt = now.getTime();
+              }
+            } catch (snapErr) {
+              snapshotOk = false;
+              console.warn('[AutoBackup] Real snapshot failed (quota/lock?):', snapErr);
+            }
           }
-          this.lastSnapshotAt = now.getTime();
-        } catch (snapErr) {
-          console.warn('[AutoBackup] Real snapshot failed (quota?):', snapErr);
         }
-      }
 
-      try {
-        const totalItems = Object.values(counts).reduce(
-          (sum, n) => sum + (Number.isFinite(n) ? n : 0),
-          0
-        );
-        localStorage.setItem(
-          'fm_local_auto_snapshot_meta',
-          JSON.stringify({ updatedAt: now.toISOString(), totalItems })
-        );
-      } catch {}
-      this.lastBackupTime = now;
-      this.isDirty = false;
-      return true;
+        if (!snapshotOk) {
+          return false;
+        }
+
+        try {
+          const totalItems = Object.values(counts).reduce(
+            (sum, n) => sum + (Number.isFinite(n) ? n : 0),
+            0
+          );
+          localStorage.setItem(
+            'fm_local_auto_snapshot_meta',
+            JSON.stringify({ updatedAt: now.toISOString(), totalItems })
+          );
+        } catch {}
+        this.lastBackupTime = now;
+        this.isDirty = false;
+        return true;
+      });
     } catch (err) {
       console.warn('[AutoBackup] Local snapshot check failed:', err);
       return false;
@@ -403,9 +618,14 @@ class AutoBackupManager {
     return this.lastBackupTime;
   }
 
-  /** Newest-first list of real encrypted workspace snapshots (max 5). */
+  /** Newest-first metadata list of encrypted workspace snapshots (ZERO decryption). */
   listSnapshots(): Promise<AutoSnapshotRecord[]> {
     return listAutoSnapshots();
+  }
+
+  /** Decrypt a single snapshot by ID on demand. */
+  readSnapshot(id: string): Promise<AutoSnapshotRecord | null> {
+    return readAutoSnapshotById(id);
   }
 
   /** Delete a single auto-snapshot by ID. */

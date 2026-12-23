@@ -1,5 +1,6 @@
 import { sealSecret, unsealSecret } from './localSecretVault';
 import {
+  idbCount,
   idbGetAll,
   idbGetById,
   idbPut,
@@ -7,6 +8,8 @@ import {
   idbDelete,
   idbClearAll,
   getActiveUserId,
+  notifyCrossTabStorageChange,
+  withExclusiveStorageLock,
   STORES,
 } from './storage/indexedDb';
 import {
@@ -14,12 +17,17 @@ import {
   AccountItem,
   StoreItem,
   ActivityLogItem,
+  QuickNoteItem,
   WorkspaceSummary,
 } from '@/types/workspace';
 import { initialLinks, initialAccounts, initialStores } from '@/data/seedData';
 import { autoBackupManager, registerWorkspaceSummaryProvider } from './autoBackupManager';
 import { noteService } from './noteService';
+import { attachmentService } from './attachmentService';
+import { clearCompanyProfile } from './companyProfileService';
+import { clearCustomNoteTemplates } from '@/components/notes/quick-note/noteTemplates';
 import { useNoteStore } from '@/stores/note-store';
+import { usePOStore } from '@/stores/po-store';
 
 const generateId = (): string => {
   if (typeof crypto !== 'undefined' && crypto.randomUUID) {
@@ -381,25 +389,65 @@ class DataService {
   }
 
   // ==================== WORKSPACE SUMMARY ====================
+  /**
+   * Fast count-only summary using `idbCount` (ZERO AES password decryption!).
+   * Used by `autoBackupManager` so background snapshot checks never touch the secret vault.
+   */
+  async getWorkspaceCountsFast(): Promise<{
+    totalLinks: number;
+    totalAccounts: number;
+    totalStores: number;
+    totalNotes: number;
+    totalTodos: number;
+    totalPOs: number;
+  }> {
+    await this.ensureInitialized();
+    const [totalLinks, totalAccounts, totalStores, totalPOs, rawNotes] = await Promise.all([
+      idbCount(STORES.LINKS).catch(() => 0),
+      idbCount(STORES.ACCOUNTS).catch(() => 0),
+      idbCount(STORES.STORES).catch(() => 0),
+      idbCount(STORES.PURCHASE_ORDERS).catch(() => 0),
+      idbGetAll<QuickNoteItem>(STORES.NOTES).catch(() => [] as QuickNoteItem[]),
+    ]);
+    let totalNotes = 0;
+    let totalTodos = 0;
+    for (const n of rawNotes) {
+      if (n.noteType === 'checklist') totalTodos += 1;
+      else totalNotes += 1;
+    }
+    return {
+      totalLinks,
+      totalAccounts,
+      totalStores,
+      totalNotes,
+      totalTodos,
+      totalPOs,
+    };
+  }
+
   async getWorkspaceSummary(): Promise<WorkspaceSummary> {
     await this.ensureInitialized();
-    const [links, accounts, stores, activities, allNotes] = await Promise.all([
+    const [links, totalAccounts, stores, activities, rawNotes] = await Promise.all([
       this.getLinks(),
-      this.getAccounts(),
+      idbCount(STORES.ACCOUNTS).catch(() => 0),
       this.getStores(),
       this.getActivities(10),
-      noteService.getAllNotes().catch(() => []),
+      idbGetAll<QuickNoteItem>(STORES.NOTES).catch(() => [] as QuickNoteItem[]),
     ]);
 
-    const textNotes = allNotes.filter((n) => n.noteType !== 'checklist');
-    const todoNotes = allNotes.filter((n) => n.noteType === 'checklist');
+    let totalNotes = 0;
+    let totalTodos = 0;
+    for (const n of rawNotes) {
+      if (n.noteType === 'checklist') totalTodos += 1;
+      else totalNotes += 1;
+    }
 
     return {
       totalLinks: links.length,
-      totalAccounts: accounts.length,
+      totalAccounts,
       totalStores: stores.length,
-      totalNotes: textNotes.length,
-      totalTodos: todoNotes.length,
+      totalNotes,
+      totalTodos,
       favoriteLinks: links.filter((l) => l.favorite),
       recentStores: stores.slice(0, 5),
       recentActivities: activities,
@@ -408,55 +456,97 @@ class DataService {
 
   // ==================== SYSTEM ACTIONS ====================
   async clearAllData(): Promise<void> {
-    // IMPORTANT: Log BEFORE clearing - after clear, the activity store is also wiped!
-    void this.logActivity('delete', 'ALL', 'all', 'Đã xóa toàn bộ dữ liệu workspace');
-    await idbClearAll();
-    // Law 91/2025/QH15 Right to Erasure: also purge secondary IndexedDB stores (OCR text cache & auto-snapshots)
-    if (typeof indexedDB !== 'undefined') {
-      const purgeSecondaryDb = (name: string) =>
-        new Promise<void>((resolve) => {
-          try {
-            const req = indexedDB.deleteDatabase(name);
-            req.onsuccess = () => resolve();
-            req.onerror = () => resolve();
-            req.onblocked = () => resolve();
-          } catch {
-            resolve();
-          }
-        });
-      await Promise.all([
-        purgeSecondaryDb('fm_live_text_cache'),
-        purgeSecondaryDb('FM_AUTO_SNAPSHOTS_DB'),
-        purgeSecondaryDb('FM_LOCAL_BACKUP_HANDLE_DB'),
-      ]);
-    }
-    // Clear note cache as well to prevent resurrection
-    noteService.clearCache();
-    // Mark as seeded so returning to workspace remains 100% clean (does NOT re-seed sample data)
-    if (typeof localStorage !== 'undefined') {
-      localStorage.setItem(getSeededKey(), 'true');
-    }
-    this.initialized = true;
-    try {
-      await useNoteStore.getState().loadNotes();
-    } catch {}
+    await withExclusiveStorageLock('buyo_workspace_mutation', async () => {
+      // Cancel any pending debounced auto-backup so clearing never writes an empty snapshot right after wipe
+      autoBackupManager.cancelPendingSync();
+
+      // Close secondary liveTextService DB handle BEFORE deleteDatabase so deletion is never blocked (`onblocked`)
+      try {
+        const { closeLiveTextCacheDb } = await import('./liveTextService');
+        await closeLiveTextCacheDb();
+      } catch {}
+
+      // Revoke cached attachment blob URLs before clearing IDB stores
+      try {
+        attachmentService.revokeAllObjectUrls();
+      } catch {}
+
+      // Atomically wipe all 8 primary workspace stores in a single transaction
+      await idbClearAll();
+
+      // Law 91/2025/QH15 Right to Erasure: purge secondary IndexedDB stores (OCR cache, auto-snapshots, folder handle)
+      if (typeof indexedDB !== 'undefined') {
+        const purgeSecondaryDb = (name: string) =>
+          new Promise<void>((resolve) => {
+            try {
+              const req = indexedDB.deleteDatabase(name);
+              req.onsuccess = () => resolve();
+              req.onerror = () => resolve();
+              req.onblocked = () => resolve();
+            } catch {
+              resolve();
+            }
+          });
+        await Promise.all([
+          purgeSecondaryDb('fm_live_text_cache'),
+          purgeSecondaryDb('FM_AUTO_SNAPSHOTS_DB'),
+          purgeSecondaryDb('FM_LOCAL_BACKUP_HANDLE_DB'),
+        ]);
+      }
+
+      // Clear local caches, company profile & custom templates without scheduling an empty auto-sync
+      noteService.clearCache();
+      clearCompanyProfile({ triggerSync: false });
+      clearCustomNoteTemplates({ triggerSync: false });
+
+      // Mark as seeded so returning to workspace remains 100% clean (does NOT re-seed sample data)
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem(getSeededKey(), 'true');
+      }
+      this.initialized = true;
+
+      try {
+        await Promise.all([
+          useNoteStore.getState().loadNotes(),
+          usePOStore.getState().loadOrders({ silent: true }),
+        ]);
+      } catch {}
+
+      if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+        window.dispatchEvent(new CustomEvent('fm:workspace-refresh'));
+      }
+      notifyCrossTabStorageChange(['all']);
+    });
   }
 
   /** Explicitly restores default sample data (Factory Reset) */
   async restoreSeedData(): Promise<void> {
-    await idbClearAll();
-    noteService.clearCache();
-    if (initialLinks.length > 0) await idbBulkPut(STORES.LINKS, initialLinks);
-    if (initialAccounts.length > 0) await idbBulkPut(STORES.ACCOUNTS, initialAccounts);
-    if (initialStores.length > 0) await idbBulkPut(STORES.STORES, initialStores);
-    if (typeof localStorage !== 'undefined') {
-      localStorage.setItem(getSeededKey(), 'true');
-    }
-    this.initialized = true;
-    try {
-      await useNoteStore.getState().loadNotes();
-    } catch {}
-    void this.logActivity('create', 'ALL', 'seed-restore', 'Đã khôi phục dữ liệu mẫu ban đầu');
+    await withExclusiveStorageLock('buyo_workspace_mutation', async () => {
+      autoBackupManager.cancelPendingSync();
+      try {
+        attachmentService.revokeAllObjectUrls();
+      } catch {}
+      await idbClearAll();
+      noteService.clearCache();
+      if (initialLinks.length > 0) await idbBulkPut(STORES.LINKS, initialLinks);
+      if (initialAccounts.length > 0) await idbBulkPut(STORES.ACCOUNTS, initialAccounts);
+      if (initialStores.length > 0) await idbBulkPut(STORES.STORES, initialStores);
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem(getSeededKey(), 'true');
+      }
+      this.initialized = true;
+      try {
+        await Promise.all([
+          useNoteStore.getState().loadNotes(),
+          usePOStore.getState().loadOrders({ silent: true }),
+        ]);
+      } catch {}
+      if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+        window.dispatchEvent(new CustomEvent('fm:workspace-refresh'));
+      }
+      notifyCrossTabStorageChange(['all']);
+      void this.logActivity('create', 'ALL', 'seed-restore', 'Đã khôi phục dữ liệu mẫu ban đầu');
+    });
   }
 
   /** Synchronously invalidate initialized state without triggering seeding yet */
@@ -475,4 +565,4 @@ class DataService {
 
 export const dataService = new DataService();
 
-registerWorkspaceSummaryProvider(() => dataService.getWorkspaceSummary());
+registerWorkspaceSummaryProvider(() => dataService.getWorkspaceCountsFast());

@@ -11,12 +11,66 @@ import {
   extractGeminiInteractionsText,
 } from './geminiModelRegistry';
 import {
-  getCachedLocalSecret,
-  setCachedLocalSecret,
-  removeCachedLocalSecret,
-  hasSealedLocalSecret,
-  isVaultUnlocked,
-} from './localSecretVault';
+  API_KEY_HEALTH_EVENT,
+  detectProvider,
+  getStoredGeminiKey,
+  setStoredGeminiKey,
+  getGeminiKeysPool,
+  saveGeminiKeysPool,
+  getActiveGeminiKeys,
+  addGeminiKey,
+  updateGeminiKey,
+  deleteGeminiKey,
+  setPrimaryKey,
+  type GeminiKeyStatus,
+  type AIProvider,
+  type GeminiKeyItem,
+} from './geminiKeyPool';
+
+export {
+  API_KEY_HEALTH_EVENT,
+  detectProvider,
+  getStoredGeminiKey,
+  setStoredGeminiKey,
+  getGeminiKeysPool,
+  saveGeminiKeysPool,
+  getActiveGeminiKeys,
+  addGeminiKey,
+  updateGeminiKey,
+  deleteGeminiKey,
+  setPrimaryKey,
+  type GeminiKeyStatus,
+  type AIProvider,
+  type GeminiKeyItem,
+};
+
+async function fetchWithTimeout(
+  url: string,
+  init: RequestInit = {},
+  timeoutMs = 25_000,
+  externalSignal?: AbortSignal
+): Promise<Response> {
+  if (externalSignal?.aborted) {
+    throw new DOMException('Aborted', 'AbortError');
+  }
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const onExternalAbort = () => controller?.abort();
+  if (externalSignal && controller) {
+    externalSignal.addEventListener('abort', onExternalAbort, { once: true });
+  }
+  const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+  try {
+    return await fetch(url, {
+      ...init,
+      signal: controller ? controller.signal : externalSignal,
+    });
+  } finally {
+    if (timer !== null) clearTimeout(timer);
+    if (externalSignal && controller) {
+      externalSignal.removeEventListener('abort', onExternalAbort);
+    }
+  }
+}
 
 export type WritingToolAction =
   | 'summarize'
@@ -28,33 +82,6 @@ export type WritingToolAction =
   | 'action_items'
   | 'translate_en'
   | 'translate_vi';
-
-export type GeminiKeyStatus =
-  | 'active'
-  | 'quota_exceeded'
-  | 'invalid'
-  | 'network_error'
-  | 'checking'
-  | 'unchecked';
-export type AIProvider = 'gemini';
-
-export const API_KEY_HEALTH_EVENT = 'fm:api-key-health';
-
-export interface GeminiKeyItem {
-  id: string;
-  name: string;
-  key: string;
-  provider?: AIProvider;
-  isActive: boolean;
-  status: GeminiKeyStatus;
-  statusMessage?: string;
-  lastCheckedAt?: string;
-  model?: string;
-  latencyMs?: number;
-}
-
-const GEMINI_KEY_STORAGE = 'fm_gemini_api_key';
-const GEMINI_KEYS_POOL_STORAGE = 'fm_gemini_api_keys_pool';
 
 /**
  * Sanitizer for AI Writing Tool outputs:
@@ -193,172 +220,6 @@ export const sanitizeAiWritingOutput = (rawText: string): string => {
     .trim();
 
   return text;
-};
-
-export const detectProvider = (_key: string): AIProvider => 'gemini';
-
-export const getStoredGeminiKey = (): string => {
-  const pool = getGeminiKeysPool();
-  const activePrimary = pool.find((k) => k.isActive && k.key.trim().length > 0 && !k.key.includes('••••'));
-  if (activePrimary) return activePrimary.key.trim();
-  const rawSingle =
-    getCachedLocalSecret(GEMINI_KEY_STORAGE) ||
-    getCachedLocalSecret('gemini_api_key') ||
-    '';
-  if (rawSingle && !rawSingle.includes('••••')) return rawSingle.trim();
-  return '';
-};
-
-export const setStoredGeminiKey = (key: string): void => {
-  const trimmed = key.trim();
-  if (!trimmed) return;
-  void setCachedLocalSecret(GEMINI_KEY_STORAGE, trimmed);
-  const pool = getGeminiKeysPool();
-  if (pool.length === 0) {
-    addGeminiKey(trimmed, 'Khóa chính (Mặc định)');
-    return;
-  }
-  const existing = pool.find((k) => k.key === trimmed);
-  if (existing) {
-    saveGeminiKeysPool(pool);
-    return;
-  }
-  addGeminiKey(trimmed);
-};
-
-/**
- * Lấy toàn bộ danh sách Khóa API Gemini trong hệ thống (gồm cả khóa chính & các khóa dự phòng)
- */
-export const getGeminiKeysPool = (): GeminiKeyItem[] => {
-  try {
-    const raw = getCachedLocalSecret(GEMINI_KEYS_POOL_STORAGE);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed)) {
-        // Self-heal any legacy pool items where sk-* keys were misclassified as 'gemini'
-        return parsed.map((item: GeminiKeyItem) => {
-          const clean = (item?.key || '').trim();
-          const detected = detectProvider(clean);
-          if (clean.startsWith('sk-') && item.provider === 'gemini' && detected !== 'gemini') {
-            return { ...item, provider: detected };
-          }
-          return item;
-        });
-      }
-    }
-  } catch {}
-
-  // Never overwrite an already-sealed fmv2: pool while vault is still initializing or locked
-  if (hasSealedLocalSecret(GEMINI_KEYS_POOL_STORAGE)) {
-    return [];
-  }
-
-  const legacyKey = getCachedLocalSecret(GEMINI_KEY_STORAGE);
-  if (legacyKey && legacyKey.trim()) {
-    const initialPool: GeminiKeyItem[] = [
-      {
-        id: 'key_primary',
-        name: 'Khóa chính (Mặc định)',
-        key: legacyKey.trim(),
-        provider: detectProvider(legacyKey.trim()),
-        isActive: true,
-        status: 'unchecked',
-      },
-    ];
-    if (isVaultUnlocked()) {
-      saveGeminiKeysPool(initialPool);
-    }
-    return initialPool;
-  }
-
-  return [];
-};
-
-/**
- * Lưu danh sách Khóa API Gemini vào bộ nhớ an toàn của client
- */
-export const saveGeminiKeysPool = (pool: GeminiKeyItem[]): void => {
-  try {
-    if (pool.length === 0) {
-      void setCachedLocalSecret(GEMINI_KEYS_POOL_STORAGE, '[]');
-      removeCachedLocalSecret(GEMINI_KEY_STORAGE);
-      removeCachedLocalSecret('gemini_api_key');
-    } else {
-      void setCachedLocalSecret(GEMINI_KEYS_POOL_STORAGE, JSON.stringify(pool));
-      const activePrimary = pool.find((k) => k.isActive && k.key.trim().length > 0 && !k.key.includes('••••'));
-      if (activePrimary) {
-        void setCachedLocalSecret(GEMINI_KEY_STORAGE, activePrimary.key.trim());
-      } else if (pool[0].key.trim() && !pool[0].key.includes('••••')) {
-        void setCachedLocalSecret(GEMINI_KEY_STORAGE, pool[0].key.trim());
-      } else {
-        removeCachedLocalSecret(GEMINI_KEY_STORAGE);
-      }
-    }
-  } catch {}
-  if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
-    window.dispatchEvent(new CustomEvent(API_KEY_HEALTH_EVENT, { detail: { pool } }));
-  }
-};
-
-/**
- * Lấy các khóa đang kích hoạt sẵn sàng sử dụng
- */
-export const getActiveGeminiKeys = (): GeminiKeyItem[] => {
-  return getGeminiKeysPool().filter((k) => k.isActive && k.key.trim().length > 0 && !k.key.includes('••••'));
-};
-
-/**
- * Thêm một khóa mới vào pool (không giới hạn số lượng khóa dự phòng)
- */
-export const addGeminiKey = (key: string, name?: string): GeminiKeyItem => {
-  const cleanKey = key.trim();
-  const pool = getGeminiKeysPool();
-  const id = 'key_' + Date.now().toString(36) + '_' + Math.random().toString(36).substring(2, 6);
-  const count = pool.length;
-  const defaultName = count === 0 ? 'Khóa chính' : `Khóa dự phòng #${count}`;
-  const newItem: GeminiKeyItem = {
-    id,
-    name: name?.trim() || defaultName,
-    key: cleanKey,
-    provider: detectProvider(cleanKey),
-    isActive: true,
-    status: 'unchecked',
-  };
-  const updated = [...pool, newItem];
-  saveGeminiKeysPool(updated);
-  return newItem;
-};
-
-/**
- * Cập nhật thông tin hoặc trạng thái một khóa
- */
-export const updateGeminiKey = (id: string, updates: Partial<GeminiKeyItem>): void => {
-  const pool = getGeminiKeysPool();
-  const updated = pool.map((item) => (item.id === id ? { ...item, ...updates } : item));
-  saveGeminiKeysPool(updated);
-};
-
-/**
- * Xóa một khóa khỏi danh sách
- */
-export const deleteGeminiKey = (id: string): void => {
-  const pool = getGeminiKeysPool();
-  const updated = pool.filter((item) => item.id !== id);
-  saveGeminiKeysPool(updated);
-};
-
-/**
- * Đặt khóa được chọn lên làm khóa chính ưu tiên số 1
- */
-export const setPrimaryKey = (id: string): void => {
-  const pool = getGeminiKeysPool();
-  const index = pool.findIndex((item) => item.id === id);
-  if (index > 0) {
-    const item = pool[index];
-    const rest = pool.filter((_, i) => i !== index);
-    const updated = [item, ...rest];
-    saveGeminiKeysPool(updated);
-  }
 };
 
 /**
@@ -752,28 +613,32 @@ const callGeminiApi = async (
       }
       try {
         const url = buildUrl(model);
-        const response = await fetch(url, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'x-goog-api-key': cleanKey,
-          },
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: prompt }] }],
-            ...(systemInstruction
-              ? {
-                  systemInstruction: {
-                    parts: [{ text: systemInstruction }],
-                  },
-                }
-              : {}),
-            generationConfig: buildGeminiGenerationConfig(model, {
-              temperature: 0.2,
-              maxOutputTokens: 2048,
+        const response = await fetchWithTimeout(
+          url,
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'x-goog-api-key': cleanKey,
+            },
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: prompt }] }],
+              ...(systemInstruction
+                ? {
+                    systemInstruction: {
+                      parts: [{ text: systemInstruction }],
+                    },
+                  }
+                : {}),
+              generationConfig: buildGeminiGenerationConfig(model, {
+                temperature: 0.2,
+                maxOutputTokens: 2048,
+              }),
             }),
-          }),
-          signal,
-        });
+          },
+          30_000,
+          signal
+        );
 
         if (!response.ok) {
           const errorData = await response.json().catch(() => ({}));
@@ -826,22 +691,26 @@ export const callGeminiInteractionsApi = async (options: {
       if (!/^gemini-(?:4|3\.5|2\.5)/i.test(model)) continue;
       if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
       try {
-        const res = await fetch('https://generativelanguage.googleapis.com/v1beta/interactions', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'x-goog-api-key': cleanKey,
+        const res = await fetchWithTimeout(
+          'https://generativelanguage.googleapis.com/v1beta/interactions',
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'x-goog-api-key': cleanKey,
+            },
+            body: JSON.stringify(
+              buildGeminiInteractionsPayload({
+                model,
+                input,
+                systemInstruction,
+                previousInteractionId,
+              })
+            ),
           },
-          body: JSON.stringify(
-            buildGeminiInteractionsPayload({
-              model,
-              input,
-              systemInstruction,
-              previousInteractionId,
-            })
-          ),
-          signal,
-        });
+          30_000,
+          signal
+        );
         if (res.ok) {
           const data = await res.json();
           const text = extractGeminiInteractionsText(data);
@@ -877,9 +746,13 @@ export const testGeminiApiKey = async (
 
   // 1. Kiểm tra xác thực tức thì qua endpoint ListModels của Google (Zero RPM quota consumed)
   try {
-    const listRes = await fetch('https://generativelanguage.googleapis.com/v1beta/models', {
-      headers: { 'x-goog-api-key': cleanKey },
-    });
+    const listRes = await fetchWithTimeout(
+      'https://generativelanguage.googleapis.com/v1beta/models',
+      {
+        headers: { 'x-goog-api-key': cleanKey },
+      },
+      10_000
+    );
     if (listRes.ok) {
       const data = await listRes.json();
       const models: any[] = data.models || [];
@@ -930,17 +803,21 @@ export const testGeminiApiKey = async (
   try {
     const fallbackPingModel = FALLBACK_STABLE_FLASH_MODELS[0] || 'gemini-helium';
     const pingUrl = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(fallbackPingModel)}:generateContent`;
-    const res = await fetch(pingUrl, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-goog-api-key': cleanKey,
+    const res = await fetchWithTimeout(
+      pingUrl,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': cleanKey,
+        },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: 'OK' }] }],
+          generationConfig: buildGeminiGenerationConfig(fallbackPingModel, { maxOutputTokens: 5 }),
+        }),
       },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: 'OK' }] }],
-        generationConfig: buildGeminiGenerationConfig(fallbackPingModel, { maxOutputTokens: 5 }),
-      }),
-    });
+      12_000
+    );
 
     if (res.ok) {
       return {
@@ -1661,34 +1538,38 @@ export const extractTextFromImageDirect = async (
     for (const model of models) {
       try {
         const url = buildUrl(model);
-        const res = await fetch(url, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'x-goog-api-key': cleanKey,
-          },
-          body: JSON.stringify({
-            contents: [
-              {
-                parts: [
-                  { text: ocrPrompt },
-                  {
-                    inlineData: {
-                      mimeType,
-                      data: base64Data,
+        const res = await fetchWithTimeout(
+          url,
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'x-goog-api-key': cleanKey,
+            },
+            body: JSON.stringify({
+              contents: [
+                {
+                  parts: [
+                    { text: ocrPrompt },
+                    {
+                      inlineData: {
+                        mimeType,
+                        data: base64Data,
+                      },
                     },
-                  },
-                ],
-              },
-            ],
-            generationConfig: buildGeminiGenerationConfig(model, {
-              temperature: 0.0,
-              maxOutputTokens: 4096,
-              thinkingLevel: 'minimal',
+                  ],
+                },
+              ],
+              generationConfig: buildGeminiGenerationConfig(model, {
+                temperature: 0.0,
+                maxOutputTokens: 4096,
+                thinkingLevel: 'minimal',
+              }),
             }),
-          }),
-          signal,
-        });
+          },
+          30_000,
+          signal
+        );
 
         if (!res.ok) {
           const err = await res.json().catch(() => ({}));
@@ -1887,24 +1768,28 @@ export const refineOcrLinesWithAi = async (
             if (signal?.aborted) return null;
             try {
               const url = buildUrl(model);
-              const res = await fetch(url, {
-                method: 'POST',
-                headers: {
-                  'Content-Type': 'application/json',
-                  'x-goog-api-key': apiKey,
-                },
-                body: JSON.stringify({
-                  systemInstruction: { parts: [{ text: systemInstruction }] },
-                  contents: [{ parts: [{ text: prompt }] }],
-                  generationConfig: buildGeminiGenerationConfig(model, {
-                    temperature: 0.0,
-                    maxOutputTokens: 4096,
-                    responseMimeType: 'application/json',
-                    thinkingLevel: 'minimal',
+              const res = await fetchWithTimeout(
+                url,
+                {
+                  method: 'POST',
+                  headers: {
+                    'Content-Type': 'application/json',
+                    'x-goog-api-key': apiKey,
+                  },
+                  body: JSON.stringify({
+                    systemInstruction: { parts: [{ text: systemInstruction }] },
+                    contents: [{ parts: [{ text: prompt }] }],
+                    generationConfig: buildGeminiGenerationConfig(model, {
+                      temperature: 0.0,
+                      maxOutputTokens: 4096,
+                      responseMimeType: 'application/json',
+                      thinkingLevel: 'minimal',
+                    }),
                   }),
-                }),
-                signal,
-              });
+                },
+                20_000,
+                signal
+              );
               if (!res.ok) continue;
               const data = await res.json();
               const rawText = extractGeminiCandidateText(data);

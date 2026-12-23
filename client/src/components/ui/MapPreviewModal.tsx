@@ -9,6 +9,7 @@ import {
 } from 'sf-symbols-lib';
 import { CloseButton } from '@/components/ui/close-button';
 import { AppleLiquidDialog } from '@/components/ui/AppleLiquidDialog';
+import { sanitizeUrl } from '@/lib/sanitizeHtml';
 import { StoreItem } from '@/types/workspace';
 import toast from 'react-hot-toast';
 
@@ -182,7 +183,8 @@ export function getMapEmbedUrl(
  */
 export function getExternalMapUrl(address: string, googleMaps?: string, storeCode?: string): string {
   if (googleMaps && /^https?:\/\//i.test(googleMaps.trim())) {
-    return googleMaps.trim();
+    const safeUrl = sanitizeUrl(googleMaps.trim());
+    if (safeUrl) return safeUrl;
   }
   const query = address ? cleanAddressForMap(address) : storeCode || '';
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
@@ -376,7 +378,8 @@ export const MapPreviewModal: React.FC<MapPreviewModalProps> = ({
                   style={{ border: 0 }}
                   allowFullScreen
                   loading="lazy"
-                  referrerPolicy="no-referrer-when-downgrade"
+                  sandbox="allow-scripts allow-same-origin allow-popups"
+                  referrerPolicy="no-referrer"
                   onLoad={() => setIframeLoading(false)}
                   className="w-full h-full"
                 />

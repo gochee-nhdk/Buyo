@@ -71,20 +71,9 @@ export const persistentStorage = {
         }
       }
 
-      // Check via Permissions API if available
-      if (typeof navigator.permissions !== 'undefined' && navigator.permissions.query) {
-        try {
-          const status = await navigator.permissions.query({ name: 'persistent-storage' as any });
-          if (status && status.state === 'granted') {
-            return {
-              success: true,
-              message: '🛡️ Trình duyệt đã cấp quyền: Bộ nhớ được bảo vệ vĩnh viễn, không bao giờ bị xóa tự động!',
-            };
-          }
-        } catch {}
-      }
-
-      // Execute navigator.storage.persist()
+      // Always invoke navigator.storage.persist() when persisted() is false.
+      // Never short-circuit on permissions.query('persistent-storage') because Chromium can
+      // report 'granted' eligibility before the origin is actually marked persisted.
       let isPersisted = await navigator.storage.persist();
 
       // Only request Notification permission when explicitly triggered by user action (never on app startup)
@@ -157,7 +146,7 @@ export const persistentStorage = {
         const estimate = await navigator.storage.estimate();
         quotaBytes = estimate.quota;
         usageBytes = estimate.usage;
-        if (quotaBytes && usageBytes) {
+        if (typeof quotaBytes === 'number' && quotaBytes > 0 && typeof usageBytes === 'number' && usageBytes >= 0) {
           usagePercent = Math.min(100, Math.round((usageBytes / quotaBytes) * 1000) / 10);
         }
       }
@@ -199,7 +188,11 @@ export const persistentStorage = {
     try {
       if (typeof window !== 'undefined' && 'caches' in window) {
         const keys = await window.caches.keys();
+        // Preserve the newest active PWA App Shell cache (`buyo-shell-*`) so offline launch stays intact
+        const shellKeys = keys.filter((k) => k.startsWith('buyo-shell-')).sort();
+        const activeShellKey = shellKeys.length > 0 ? shellKeys[shellKeys.length - 1] : null;
         for (const key of keys) {
+          if (activeShellKey && key === activeShellKey) continue;
           if (await window.caches.delete(key)) {
             deletedCaches += 1;
           }

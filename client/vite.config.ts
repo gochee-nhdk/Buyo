@@ -75,9 +75,6 @@ export default defineConfig({
           if (normalized.includes('/node_modules/xlsx-js-style/')) {
             return 'vendor-excel-style';
           }
-          if (normalized.includes('/node_modules/sf-symbols-lib/')) {
-            return 'vendor-icons';
-          }
           if (
             normalized.includes('/node_modules/clsx/') ||
             normalized.includes('/node_modules/tailwind-merge/') ||

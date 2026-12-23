@@ -1,5 +1,5 @@
 export const BUILD_ID_PLACEHOLDER = '__BUILD_ID__';
-export const SW_UPDATE_POLL_INTERVAL_MS = 8_000;
+export const SW_UPDATE_POLL_INTERVAL_MS = 60_000;
 export const SW_UPDATE_MIN_THROTTLE_MS = 2_500;
 export const SW_UPDATE_BROADCAST_CHANNEL = 'buyo-sw-update';
 

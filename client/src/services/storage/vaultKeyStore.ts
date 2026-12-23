@@ -42,6 +42,14 @@ function openVaultKeyDb(): Promise<IDBDatabase> {
       reject(new Error('IndexedDB unavailable'));
       return;
     }
+    let settled = false;
+    let blockedTimer: ReturnType<typeof setTimeout> | null = null;
+    const clearBlockedTimer = () => {
+      if (blockedTimer !== null) {
+        clearTimeout(blockedTimer);
+        blockedTimer = null;
+      }
+    };
     const req = indexedDB.open(VAULT_KEY_DB_NAME, 1);
     req.onupgradeneeded = () => {
       const db = req.result;
@@ -49,8 +57,40 @@ function openVaultKeyDb(): Promise<IDBDatabase> {
         db.createObjectStore(VAULT_KEY_STORE_NAME);
       }
     };
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error || new Error('Failed to open vault key database'));
+    req.onsuccess = () => {
+      clearBlockedTimer();
+      const db = req.result;
+      if (settled) {
+        try {
+          db.close();
+        } catch {}
+        return;
+      }
+      db.onversionchange = () => {
+        try {
+          db.close();
+        } catch {}
+      };
+      settled = true;
+      resolve(db);
+    };
+    req.onblocked = () => {
+      console.warn('Vault key database open blocked by another tab.');
+      if (blockedTimer === null && !settled) {
+        blockedTimer = setTimeout(() => {
+          blockedTimer = null;
+          if (settled) return;
+          settled = true;
+          reject(new Error('Vault key database open blocked by another tab'));
+        }, 5000);
+      }
+    };
+    req.onerror = () => {
+      clearBlockedTimer();
+      if (settled) return;
+      settled = true;
+      reject(req.error || new Error('Failed to open vault key database'));
+    };
   });
 }
 

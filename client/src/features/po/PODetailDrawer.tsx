@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import toast from 'react-hot-toast';
 import {
@@ -19,7 +19,7 @@ import {
 import { AppleDatePicker } from '@/components/ui/AppleDatePicker';
 import { CloseButton } from '@/components/ui/close-button';
 import { useAnimatedPresence } from '@/hooks/useAnimatedPresence';
-import { acquireBodyScrollLock } from '@/lib/scrollLock';
+import { useDialogA11y } from '@/hooks/useDialogA11y';
 import { motionTokens } from '@/lib/motion';
 import { openOrDownloadBlobFile } from '@/lib/platform';
 import { cn } from '@/lib/utils';
@@ -125,6 +125,9 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose }) =
   const isOpen = Boolean(po);
   const { shouldRender, isExiting } = useAnimatedPresence(isOpen, motionTokens.duration.exit);
   const [cachedPo, setCachedPo] = useState<PurchaseOrderRecord | null>(po);
+  const drawerPanelRef = useRef<HTMLDivElement | null>(null);
+  const titleId = useId();
+  const trackingNoteId = useId();
 
   const markReceived = usePOStore((s) => s.markReceived);
   const toggleUnreceivedChecked = usePOStore((s) => s.toggleUnreceivedChecked);
@@ -158,18 +161,18 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose }) =
     }
   }, [po]);
 
-  useEffect(() => {
-    if (!shouldRender) return;
-    const release = acquireBodyScrollLock();
-    const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', handleKey);
-    return () => {
-      release();
-      window.removeEventListener('keydown', handleKey);
-    };
-  }, [shouldRender, onClose]);
+  useDialogA11y({
+    active: shouldRender,
+    isExiting,
+    containerRef: drawerPanelRef,
+    onEscape: onClose,
+    closeOnEsc: true,
+    lockScroll: true,
+    trapFocus: true,
+    initialFocus: true,
+    restoreFocus: true,
+    ignoreEscWhenListboxOpen: true,
+  });
 
   const activePo = po ?? cachedPo;
   const computedStatus = useMemo<POComputedStatus>(
@@ -365,7 +368,7 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose }) =
     <div
       role="dialog"
       aria-modal="true"
-      aria-label={`Chi tiết đơn mua hàng ${displayPoNumber}`}
+      aria-labelledby={titleId}
       className="fixed inset-0 z-drawer flex justify-end"
     >
       {/* Solid dark scrim (zero backdrop-filter per Apple HIG solid-surface standard) */}
@@ -379,8 +382,10 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose }) =
 
       {/* Slide-over Panel (Right-docked Apple HIG Sheet) */}
       <div
+        ref={drawerPanelRef}
+        tabIndex={-1}
         className={cn(
-          'relative z-10 w-full max-w-[760px] h-full sm:rounded-l-[24px] overflow-hidden bg-white dark:bg-[#1c1c1e] border-l border-black/[0.08] dark:border-white/10 shadow-[0_20px_64px_rgba(0,0,0,0.22)] dark:shadow-[0_20px_64px_rgba(0,0,0,0.65)] flex flex-col will-change-[transform] [transform:translateZ(0)]',
+          'relative z-10 w-full max-w-[760px] h-full sm:rounded-l-[24px] overflow-hidden bg-white dark:bg-[#1c1c1e] border-l border-black/[0.08] dark:border-white/10 shadow-fm-modal outline-none overscroll-contain flex flex-col will-change-[transform] [transform:translateZ(0)]',
           isExiting
             ? 'apple-right-drawer-exit pointer-events-none'
             : 'apple-right-drawer-enter pointer-events-auto'
@@ -391,9 +396,9 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose }) =
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-1.5">
               <div className="w-7.5 h-7.5 rounded-xl bg-[#0071e3]/12 dark:bg-[#0a84ff]/20 text-[#0071e3] dark:text-[#4da6ff] flex items-center justify-center shrink-0">
-                <SFShippingboxFill size={15} />
+                <SFShippingboxFill size={15} aria-hidden="true" />
               </div>
-              <h2 className="sr-only">{displayPoNumber}</h2>
+              <h2 id={titleId} className="sr-only">Chi tiết đơn mua hàng {displayPoNumber}</h2>
               <QuickCopyChip
                 value={displayPoNumber}
                 copyValue={displayPoNumber}
@@ -906,16 +911,20 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose }) =
 
           {/* Tracking Note */}
           <div>
-            <label className="block text-[12.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] mb-1.5">
+            <label
+              htmlFor={trackingNoteId}
+              className="block text-[12.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] mb-1.5"
+            >
               Ghi chú theo dõi giao nhận
             </label>
             <div className="flex gap-2">
               <input
+                id={trackingNoteId}
                 type="text"
                 value={trackingNote}
                 onChange={(e) => setTrackingNote(e.target.value)}
                 placeholder="VD: Tài xế báo giao lúc 14h, thiếu 2 thùng..."
-                className="flex-1 h-9 px-3 rounded-xl bg-[#f8f9fc] dark:bg-[#252528] border border-black/10 dark:border-white/12 text-[16px] sm:text-[13px] text-[#1d1d1f] dark:text-[#f5f5f7] outline-none focus:border-[#0071e3] focus-visible:ring-2 focus-visible:ring-[#0071e3]/25"
+                className="flex-1 h-9 px-3 rounded-xl bg-[#f8f9fc] dark:bg-[#252528] border border-black/10 dark:border-white/12 text-[16px] sm:text-[13px] text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#6e6e73] dark:placeholder:text-[#98989f] outline-none focus:border-[#0071e3] focus-visible:ring-2 focus-visible:ring-[#0071e3]/25"
               />
               <button
                 type="button"
@@ -930,7 +939,7 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose }) =
         </div>
 
         {/* Footer */}
-        <div className="px-5 py-3 border-t border-black/[0.06] dark:border-white/10 bg-[#f8f9fc] dark:bg-[#161618] flex items-center justify-between gap-3 shrink-0">
+        <div className="px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] border-t border-black/[0.06] dark:border-white/10 bg-[#f8f9fc] dark:bg-[#161618] flex items-center justify-between gap-3 shrink-0">
           <div className="text-[11.5px] text-[#6e6e73] dark:text-[#a1a1a6] truncate">
             Tệp nguồn: <span className="font-medium text-[#1d1d1f] dark:text-[#f5f5f7]">{activePo.sourceFileName}</span>
           </div>

@@ -63,7 +63,7 @@ export const StoreTableRow = React.memo<StoreTableRowProps>(({
         dragHandlePressedRef.current = false;
         onDragEnd();
       }}
-      className={`transition-[background-color,opacity] duration-180 ease-smooth group relative ${
+      className={`transition-[background-color,opacity] duration-180 ease-smooth group relative focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa] ${
         isDragged
           ? 'bg-[#0071e3]/[0.06] dark:bg-[#2997ff]/[0.1] shadow-[inset_3px_0_0_#0071e3] dark:shadow-[inset_3px_0_0_#2997ff]'
           : isSelected
@@ -77,8 +77,9 @@ export const StoreTableRow = React.memo<StoreTableRowProps>(({
           <input
             type="checkbox"
             checked={!!isSelected}
+            aria-label={`Chọn cửa hàng ${item.storeCode}`}
             onChange={(e) => onToggleSelect(item.id, e as unknown as React.MouseEvent)}
-            className="w-4 h-4 rounded-[5px] text-[#0071e3] dark:text-[#2997ff] border-black/20 dark:border-white/20 focus:ring-0 focus:ring-offset-0 cursor-pointer active:scale-90 transition-transform duration-150 ease-spring touch-manipulation align-middle"
+            className="w-4 h-4 rounded-[5px] text-[#0071e3] dark:text-[#2997ff] border-black/20 dark:border-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa] focus-visible:ring-offset-1 cursor-pointer active:scale-90 transition-transform duration-150 ease-spring touch-manipulation align-middle"
             title="Chọn để thao tác hàng loạt (Xóa hoặc quản lý)"
           />
         )}
@@ -109,10 +110,10 @@ export const StoreTableRow = React.memo<StoreTableRowProps>(({
               aria-label={item.favorite ? 'Bỏ ghim cửa hàng' : 'Ghim cửa hàng lên đầu'}
               aria-pressed={!!item.favorite}
               title={item.favorite ? 'Đã ghim lên đầu • Bấm để bỏ ghim' : 'Ghim lên đầu danh sách'}
-              className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 transition-[transform,opacity,background-color,color] duration-180 ease-spring active:scale-85 cursor-pointer touch-manipulation ${
+              className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 transition-[transform,opacity,background-color,color] duration-180 ease-spring active:scale-85 cursor-pointer touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa] ${
                 item.favorite
                   ? 'opacity-100 bg-[#FF9F0A]/[0.14] hover:bg-[#FF9F0A]/[0.24] text-[#D97706] dark:text-[#FFB340]'
-                  : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100 scale-90 group-hover:scale-100 text-[#8e8e93] hover:text-[#D97706] dark:hover:text-[#FFB340] hover:bg-[#FF9F0A]/[0.12]'
+                  : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 [@media(hover:none)]:scale-100 scale-90 group-hover:scale-100 text-[#8e8e93] hover:text-[#D97706] dark:hover:text-[#FFB340] hover:bg-[#FF9F0A]/[0.12]'
               }`}
             >
               {item.favorite ? (
@@ -191,7 +192,8 @@ export const StoreTableRow = React.memo<StoreTableRowProps>(({
                 href={sanitizeUrl(item.googleMaps)}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="w-6 h-6 rounded-full flex items-center justify-center text-[#76767b] hover:text-[#0071e3] dark:hover:text-[#2997ff] hover:bg-black/5 dark:hover:bg-white/10 active:scale-90 active:bg-black/10 dark:active:bg-white/20 transition-[transform,opacity,background-color,border-color,color] duration-150 shrink-0 touch-manipulation"
+                aria-label={`Mở Google Maps của ${item.storeCode} trong tab mới`}
+                className="w-6 h-6 rounded-full flex items-center justify-center text-[#76767b] hover:text-[#0071e3] dark:hover:text-[#2997ff] hover:bg-black/5 dark:hover:bg-white/10 active:scale-90 active:bg-black/10 dark:active:bg-white/20 transition-[transform,opacity,background-color,border-color,color] duration-150 shrink-0 touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa]"
                 title="Mở trang Google Maps ngoài tab mới"
               >
                 <SFArrowUpRightSquare size={12} className="opacity-70 hover:opacity-100" />

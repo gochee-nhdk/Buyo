@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useEffect, useRef, useCallback } from 'react';
 import { useUiStore } from '../stores/ui-store';
 
 /**
@@ -86,83 +86,6 @@ export const motionTokens = {
  */
 export function useReducedMotion(): boolean {
   return useUiStore((s) => s.lowPowerMode);
-}
-
-/**
- * Persistent Active Tab Indicator Hook
- * Calculates pixel-perfect position (left, top, width, height) of the active tab element
- * relative to the track container.
- * - Morphing & spatial continuity: Single persistent indicator moves between tabs.
- * - Uses ResizeObserver & requestAnimationFrame to prevent layout shifts.
- */
-export interface TabIndicatorRect {
-  left: number;
-  top: number;
-  width: number;
-  height: number;
-  ready: boolean;
-}
-
-export function useTabIndicator(
-  containerRef: React.RefObject<HTMLElement | null>,
-  activeTabId: string,
-  dependencies: any[] = []
-): TabIndicatorRect {
-  const [indicator, setIndicator] = useState<TabIndicatorRect>({
-    left: 0,
-    top: 0,
-    width: 0,
-    height: 0,
-    ready: false,
-  });
-
-  const rafIdRef = useRef<number | null>(null);
-
-  const update = useCallback(() => {
-    const container = containerRef.current;
-    if (!container) return;
-    const activeEl = container.querySelector<HTMLElement>(`[data-tab-id="${activeTabId}"]`);
-    if (!activeEl) return;
-
-    if (rafIdRef.current !== null) {
-      cancelAnimationFrame(rafIdRef.current);
-    }
-    rafIdRef.current = requestAnimationFrame(() => {
-      rafIdRef.current = null;
-      setIndicator({
-        left: activeEl.offsetLeft,
-        top: activeEl.offsetTop,
-        width: activeEl.offsetWidth,
-        height: activeEl.offsetHeight,
-        ready: true,
-      });
-    });
-  }, [containerRef, activeTabId]);
-
-  useEffect(() => {
-    update();
-    const container = containerRef.current;
-    if (!container || typeof ResizeObserver === 'undefined') {
-      return () => {
-        if (rafIdRef.current !== null) {
-          cancelAnimationFrame(rafIdRef.current);
-          rafIdRef.current = null;
-        }
-      };
-    }
-
-    const observer = new ResizeObserver(() => { update(); });
-    observer.observe(container);
-    return () => {
-      observer.disconnect();
-      if (rafIdRef.current !== null) {
-        cancelAnimationFrame(rafIdRef.current);
-        rafIdRef.current = null;
-      }
-    };
-  }, [update, ...dependencies]);
-
-  return indicator;
 }
 
 /**

@@ -35,12 +35,15 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
         className
       )}
     >
-      <div className="w-12 h-12 rounded-pill bg-fm-blue/10 text-fm-blue dark:bg-fm-sky/15 dark:text-fm-sky flex items-center justify-center mb-3.5 shadow-2xs transition-transform duration-hover ease-spring hover:scale-105">
+      <div
+        aria-hidden="true"
+        className="w-12 h-12 rounded-pill bg-fm-blue/10 text-fm-blue dark:bg-fm-sky/15 dark:text-fm-sky flex items-center justify-center mb-3.5 shadow-2xs transition-transform duration-hover ease-spring hover:scale-105"
+      >
         {icon || <SFTray size={20} />}
       </div>
-      <h4 className="text-[16px] font-semibold text-fm-textPrimary tracking-tight mb-1">
+      <h3 className="text-[16px] font-semibold text-fm-textPrimary tracking-tight mb-1">
         {title}
-      </h4>
+      </h3>
       <p className="text-[13px] text-fm-textSecondary max-w-sm mb-5 leading-normal">
         {description}
       </p>

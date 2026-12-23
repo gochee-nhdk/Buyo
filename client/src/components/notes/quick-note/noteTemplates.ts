@@ -1,4 +1,5 @@
 import { htmlToPlainText } from '@/lib/htmlText';
+import { autoBackupManager } from '@/services/autoBackupManager';
 
 export type QuickNoteTemplateIcon =
   | 'calendar'
@@ -36,7 +37,29 @@ export interface ZaloTaskReminderMeta {
 
 export type ZaloMessageStyle = 'work' | 'compact';
 
-const CUSTOM_TEMPLATES_STORAGE_KEY = 'fm_custom_note_templates_v1';
+export const CUSTOM_TEMPLATES_STORAGE_KEY = 'fm_custom_note_templates_v1';
+export const CUSTOM_TEMPLATES_UPDATED_EVENT = 'buyo:custom-templates-updated';
+
+const VALID_TEMPLATE_COLORS = new Set<QuickNoteTemplate['color']>([
+  'amber',
+  'blue',
+  'emerald',
+  'purple',
+  'rose',
+]);
+const VALID_TEMPLATE_ICONS = new Set<QuickNoteTemplateIcon>([
+  'calendar',
+  'transfer',
+  'cart',
+  'tag',
+  'sparkles',
+  'meeting',
+  'sunrise',
+  'checklist',
+  'flag',
+  'custom',
+]);
+const MAX_CUSTOM_TEMPLATES = 100;
 
 export const BUILTIN_NOTE_TEMPLATES: QuickNoteTemplate[] = [
   // ─── Nhóm Ghi chú (6 mẫu công việc) ───
@@ -189,35 +212,105 @@ export const BUILTIN_NOTE_TEMPLATES: QuickNoteTemplate[] = [
 /** Backward-compatible export */
 export const QUICK_NOTE_TEMPLATES = BUILTIN_NOTE_TEMPLATES;
 
+export function sanitizeCustomNoteTemplates(raw: unknown): QuickNoteTemplate[] {
+  if (!Array.isArray(raw)) return [];
+  const seenIds = new Set<string>();
+  const clean: QuickNoteTemplate[] = [];
+  for (const item of raw) {
+    if (clean.length >= MAX_CUSTOM_TEMPLATES) break;
+    if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
+    const src = item as Record<string, unknown>;
+    const id = typeof src.id === 'string' ? src.id.trim().slice(0, 120) : '';
+    const name = typeof src.name === 'string' ? src.name.trim().slice(0, 160) : '';
+    if (!id || !name || seenIds.has(id)) continue;
+    seenIds.add(id);
+
+    const isChecklist = src.noteType === 'checklist' || Boolean(src.isChecklist);
+    const noteType: 'note' | 'checklist' = isChecklist ? 'checklist' : 'note';
+    const rawIcon = typeof src.icon === 'string' ? src.icon : 'custom';
+    const icon: QuickNoteTemplateIcon = VALID_TEMPLATE_ICONS.has(rawIcon as QuickNoteTemplateIcon)
+      ? (rawIcon as QuickNoteTemplateIcon)
+      : 'custom';
+    const rawColor = typeof src.color === 'string' ? src.color : '';
+    const color: QuickNoteTemplate['color'] = VALID_TEMPLATE_COLORS.has(rawColor as QuickNoteTemplate['color'])
+      ? (rawColor as QuickNoteTemplate['color'])
+      : isChecklist
+      ? 'emerald'
+      : 'blue';
+
+    clean.push({
+      id,
+      name,
+      subtitle: typeof src.subtitle === 'string' ? src.subtitle.trim().slice(0, 240) : '',
+      icon,
+      color,
+      noteType,
+      isChecklist,
+      isCustom: true,
+      title: typeof src.title === 'string' ? src.title.trim().slice(0, 200) : name,
+      contentHtml: typeof src.contentHtml === 'string' ? src.contentHtml.slice(0, 50_000) : '',
+      ...(typeof src.checklistContent === 'string'
+        ? { checklistContent: src.checklistContent.slice(0, 20_000) }
+        : {}),
+    });
+  }
+  return clean;
+}
+
 export function loadCustomNoteTemplates(): QuickNoteTemplate[] {
-  if (typeof window === 'undefined') return [];
+  if (typeof localStorage === 'undefined') return [];
   try {
-    const raw = window.localStorage.getItem(CUSTOM_TEMPLATES_STORAGE_KEY);
+    const raw = localStorage.getItem(CUSTOM_TEMPLATES_STORAGE_KEY);
     if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    return parsed
-      .filter((item) => item && typeof item.id === 'string' && typeof item.name === 'string')
-      .map((item) => ({
-        ...item,
-        noteType: item.noteType === 'checklist' || item.isChecklist ? 'checklist' : 'note',
-        isChecklist: item.noteType === 'checklist' || Boolean(item.isChecklist),
-        isCustom: true,
-        icon: item.icon || 'custom',
-        color: item.color || (item.noteType === 'checklist' ? 'emerald' : 'blue'),
-      }));
+    return sanitizeCustomNoteTemplates(JSON.parse(raw));
   } catch {
     return [];
   }
 }
 
-function persistCustomNoteTemplates(list: QuickNoteTemplate[]): void {
-  if (typeof window === 'undefined') return;
+function notifyCustomTemplatesChanged(list: QuickNoteTemplate[]): void {
   try {
-    window.localStorage.setItem(CUSTOM_TEMPLATES_STORAGE_KEY, JSON.stringify(list));
+    if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+      window.dispatchEvent(new CustomEvent(CUSTOM_TEMPLATES_UPDATED_EVENT, { detail: list }));
+    }
+  } catch {}
+}
+
+function persistCustomNoteTemplates(
+  list: QuickNoteTemplate[],
+  options: { triggerSync?: boolean } = { triggerSync: true }
+): void {
+  if (typeof localStorage === 'undefined') return;
+  try {
+    if (list.length > 0) {
+      localStorage.setItem(CUSTOM_TEMPLATES_STORAGE_KEY, JSON.stringify(list));
+    } else {
+      localStorage.removeItem(CUSTOM_TEMPLATES_STORAGE_KEY);
+    }
   } catch {
     // Ignore storage quota errors
   }
+  notifyCustomTemplatesChanged(list);
+  if (options.triggerSync !== false) {
+    try {
+      autoBackupManager.scheduleSync();
+    } catch {}
+  }
+}
+
+export function replaceCustomNoteTemplates(
+  rawList: unknown,
+  options: { triggerSync?: boolean } = { triggerSync: true }
+): QuickNoteTemplate[] {
+  const sanitized = sanitizeCustomNoteTemplates(rawList);
+  persistCustomNoteTemplates(sanitized, options);
+  return sanitized;
+}
+
+export function clearCustomNoteTemplates(
+  options: { triggerSync?: boolean } = { triggerSync: true }
+): void {
+  persistCustomNoteTemplates([], options);
 }
 
 export function saveCustomNoteTemplate(
@@ -233,14 +326,14 @@ export function saveCustomNoteTemplate(
   };
   const idx = existing.findIndex((t) => t.id === entry.id);
   const next = idx >= 0 ? existing.map((t, i) => (i === idx ? entry : t)) : [entry, ...existing];
-  persistCustomNoteTemplates(next);
+  persistCustomNoteTemplates(next, { triggerSync: true });
   return next;
 }
 
 export function deleteCustomNoteTemplate(id: string): QuickNoteTemplate[] {
   const existing = loadCustomNoteTemplates();
   const next = existing.filter((t) => t.id !== id);
-  persistCustomNoteTemplates(next);
+  persistCustomNoteTemplates(next, { triggerSync: true });
   return next;
 }
 

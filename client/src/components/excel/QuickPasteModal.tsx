@@ -350,7 +350,7 @@ export const QuickPasteModal: React.FC<QuickPasteModalProps> = ({
       closeOnEsc={!submitting}
       closeOnBackdropClick={!submitting}
       containerClassName="w-full max-w-2xl"
-      contentClassName="w-full max-h-[90dvh] flex flex-col bg-white dark:bg-[#1c1c1e] rounded-[24px] border border-white/60 dark:border-white/12 shadow-[0_28px_80px_rgba(0,0,0,0.28)] overflow-hidden"
+      contentClassName="w-full max-h-[90dvh] flex flex-col bg-white dark:bg-[#1c1c1e] rounded-[24px] border border-black/[0.08] dark:border-white/12 shadow-fm-modal overflow-hidden"
     >
       {/* Header */}
       <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-black/[0.06] dark:border-white/10">
@@ -359,9 +359,9 @@ export const QuickPasteModal: React.FC<QuickPasteModalProps> = ({
             <SFDocumentOnClipboard size={17} />
           </div>
           <div className="min-w-0">
-            <h3 className="text-[15px] font-semibold text-[#1d1d1f] dark:text-white truncate">
+            <h2 className="text-[15px] font-semibold text-[#1d1d1f] dark:text-white truncate">
               {meta.title}
-            </h3>
+            </h2>
             <p className="text-[12px] text-[#6e6e73] dark:text-[#a1a1a6] truncate">
               Dán nhiều dòng từ Excel/Zalo hoặc dán ảnh chụp (Ctrl+V) để quét tự động
             </p>
@@ -454,7 +454,7 @@ export const QuickPasteModal: React.FC<QuickPasteModalProps> = ({
           rows={5}
           placeholder={meta.placeholder}
           aria-label="Nội dung dán nhanh nhiều dòng"
-          className="w-full rounded-2xl p-3.5 text-[12.5px] font-mono bg-black/[0.03] dark:bg-white/[0.05] border border-black/10 dark:border-white/12 text-[#1d1d1f] dark:text-white placeholder:text-[#86868b] focus:outline-none focus:ring-2 focus:ring-[#0071e3]/35 resize-y"
+          className="w-full rounded-2xl p-3.5 text-[16px] sm:text-[12.5px] font-mono bg-black/[0.03] dark:bg-white/[0.05] border border-black/10 dark:border-white/12 text-[#1d1d1f] dark:text-white placeholder:text-[#6e6e73] dark:placeholder:text-[#98989f] focus:outline-none focus:ring-2 focus:ring-[#0071e3]/35 resize-y"
         />
 
         {/* Live Preview */}

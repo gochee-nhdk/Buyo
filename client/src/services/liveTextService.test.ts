@@ -12,7 +12,6 @@ const {
   buildLiveTextCacheKey,
   computeSpatialTiles,
   extractTabularTextFromLines,
-  extractSmartChipsFromText,
   getCachedLiveTextSync,
   isLikelyNonTextIconBlock,
   mergeTiledGeminiBlocks,
@@ -20,6 +19,7 @@ const {
   splitWordsIntoLineSegments,
   snapLineAndWordsToPixels,
 } = await import('./liveTextService');
+const { extractSmartChipsFromText } = await import('./smartChips');
 
 // Minimal browser shims for testing runtime behavior in Node/tsx
 let idleCallbacksScheduled = 0;

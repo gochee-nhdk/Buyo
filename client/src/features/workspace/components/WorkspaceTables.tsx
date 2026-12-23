@@ -19,6 +19,7 @@ import {
 } from 'sf-symbols-lib';
 import { EmptyState } from '@/components/ui/empty-state';
 import { TableSkeleton } from '@/components/ui/loading';
+import { useUiStore } from '@/stores/ui-store';
 import { LinkItem, AccountItem, StoreItem } from '@/types/workspace';
 import { sanitizeUrl } from '@/lib/utils';
 import { formatStoreSummary } from '../utils/storeFormat';
@@ -127,6 +128,7 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
       search.trim() || selectedStoreType !== 'ALL'
     );
 
+    const lowPowerMode = useUiStore((s) => s.lowPowerMode);
     const tableStageRef = useRef<HTMLDivElement>(null);
     const linksBodyRef = useRef<HTMLTableSectionElement>(null);
     const accountsBodyRef = useRef<HTMLTableSectionElement>(null);
@@ -216,7 +218,9 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
       });
 
       const timers: number[] = [];
+      const cleanups: Array<() => void> = [];
       const shouldAnimate =
+        !lowPowerMode &&
         prevFlipContextRef.current === contextKey &&
         !draggedId &&
         prevRowTopsRef.current.size > 0;
@@ -242,7 +246,10 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
           movedRows.forEach((tr) => {
             tr.style.transition = 'transform 320ms var(--motion-ease-spring)';
             tr.style.transform = 'translate3d(0, 0, 0)';
+            let cleaned = false;
             const cleanup = () => {
+              if (cleaned) return;
+              cleaned = true;
               tr.style.transition = '';
               tr.style.transform = '';
               tr.removeEventListener('transitionend', onEnd);
@@ -253,6 +260,7 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
               }
             };
             tr.addEventListener('transitionend', onEnd);
+            cleanups.push(cleanup);
             timers.push(window.setTimeout(cleanup, 360));
           });
         }
@@ -263,8 +271,9 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
 
       return () => {
         timers.forEach((id) => window.clearTimeout(id));
+        cleanups.forEach((fn) => fn());
       };
-    }, [activeTab, loading, search, selectedCategory, selectedStoreType, draggedId, filteredLinks, filteredAccounts, filteredStores]);
+    }, [activeTab, loading, lowPowerMode, search, selectedCategory, selectedStoreType, draggedId, filteredLinks, filteredAccounts, filteredStores]);
 
     // Sync ARIA row attributes (data-row-id, aria-selected, roving tabIndex) onto rendered <tr> elements
     useEffect(() => {
@@ -436,7 +445,7 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
                   {loading ? (
                     <div className="p-4 space-y-3">
                       {[1, 2, 3].map((k) => (
-                        <div key={k} className="h-24 rounded-2xl bg-black/[0.04] dark:bg-white/[0.05] animate-pulse" />
+                        <div key={k} className="h-24 rounded-2xl bg-black/[0.04] dark:bg-white/[0.05]" />
                       ))}
                     </div>
                   ) : (
@@ -645,7 +654,7 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
                   {loading ? (
                     <div className="p-4 space-y-3">
                       {[1, 2, 3].map((k) => (
-                        <div key={k} className="h-28 rounded-2xl bg-black/[0.04] dark:bg-white/[0.05] animate-pulse" />
+                        <div key={k} className="h-28 rounded-2xl bg-black/[0.04] dark:bg-white/[0.05]" />
                       ))}
                     </div>
                   ) : (
@@ -879,7 +888,7 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
                   {loading ? (
                     <div className="p-4 space-y-3">
                       {[1, 2, 3].map((k) => (
-                        <div key={k} className="h-24 rounded-2xl bg-black/[0.04] dark:bg-white/[0.05] animate-pulse" />
+                        <div key={k} className="h-24 rounded-2xl bg-black/[0.04] dark:bg-white/[0.05]" />
                       ))}
                     </div>
                   ) : (

@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Drawer } from '@/components/ui/drawer';
+import { ConfirmDeleteDialog } from '@/components/ui/ConfirmDeleteDialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { cn } from '@/lib/utils';
+import { cn, sanitizeUrl } from '@/lib/utils';
 import { StoreItem } from '@/types/workspace';
 import { SFMappinAndEllipse, SFLocationFill } from 'sf-symbols-lib';
 import { AppleListbox } from '@/components/ui/AppleListbox';
@@ -36,6 +37,7 @@ export const StoreDrawerForm: React.FC<StoreDrawerFormProps> = ({
   const [type, setType] = useState('Standard');
   const [showMapPreview, setShowMapPreview] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [discardConfirmOpen, setDiscardConfirmOpen] = useState(false);
   const [errors, setErrors] = useState<{ storeCode?: string; address?: string }>({});
 
   useEffect(() => {
@@ -51,16 +53,9 @@ export const StoreDrawerForm: React.FC<StoreDrawerFormProps> = ({
       setType('Standard');
     }
     setShowMapPreview(false);
+    setDiscardConfirmOpen(false);
     setErrors({});
   }, [initialData, isOpen]);
-
-  const formatUrl = (raw: string): string => {
-    const trimmed = raw.trim();
-    if (!trimmed) return '';
-    if (/^(javascript|data|vbscript):/i.test(trimmed)) return '';
-    if (/^https?:\/\//i.test(trimmed)) return trimmed;
-    return `https://${trimmed}`;
-  };
 
   const isDirty = useMemo(() => {
     const initStoreCode = initialData?.storeCode || '';
@@ -77,7 +72,8 @@ export const StoreDrawerForm: React.FC<StoreDrawerFormProps> = ({
 
   const handleClose = () => {
     if (saving) return;
-    if (isDirty && !window.confirm('Bạn có thay đổi chưa lưu. Bạn có chắc muốn đóng mà không lưu?')) {
+    if (isDirty) {
+      setDiscardConfirmOpen(true);
       return;
     }
     onClose();
@@ -123,7 +119,7 @@ export const StoreDrawerForm: React.FC<StoreDrawerFormProps> = ({
       await onSave({
         storeCode: targetCode,
         address: address.trim(),
-        googleMaps: formatUrl(googleMaps),
+        googleMaps: sanitizeUrl(googleMaps),
         type: type.trim() || 'Standard',
       });
       onClose();
@@ -135,6 +131,7 @@ export const StoreDrawerForm: React.FC<StoreDrawerFormProps> = ({
   };
 
   return (
+    <>
     <Drawer
       isOpen={isOpen}
       onClose={handleClose}
@@ -145,7 +142,7 @@ export const StoreDrawerForm: React.FC<StoreDrawerFormProps> = ({
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
           <label htmlFor="store-code" className="block text-[12px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] tracking-tight mb-1.5">
-            Mã cửa hàng <span className="text-[#FF383C] font-bold ml-0.5">*</span>
+            Mã cửa hàng <span className="text-[#d70015] dark:text-[#ff6961] font-bold ml-0.5">*</span>
           </label>
           <Input
             id="store-code"
@@ -163,14 +160,16 @@ export const StoreDrawerForm: React.FC<StoreDrawerFormProps> = ({
 
         <div>
           <label htmlFor="store-address" className="block text-[12px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] tracking-tight mb-1.5">
-            Địa chỉ chi tiết <span className="text-[#FF383C] font-bold ml-0.5">*</span>
+            Địa chỉ chi tiết <span className="text-[#d70015] dark:text-[#ff6961] font-bold ml-0.5">*</span>
           </label>
           <textarea
             id="store-address"
             rows={3}
+            aria-invalid={errors.address ? 'true' : undefined}
+            aria-describedby={errors.address ? 'store-address-error' : undefined}
             className={cn(
-              'w-full text-[13px] rounded-xl border border-black/10 dark:border-white/12 bg-white/85 dark:bg-[#1c1c22]/85 p-3 text-[#1d1d1f] dark:text-white hover:border-black/20 dark:hover:border-white/25 focus:outline-none focus:ring-2 focus:ring-[#0088FF]/35 dark:focus:ring-[#0091FF]/45 focus:border-[#0088FF] dark:focus:border-[#0091FF] focus:shadow-[0_0_14px_rgba(0,136,255,0.25)] dark:focus:shadow-[0_0_18px_rgba(0,145,255,0.32)] resize-none transition-colors duration-200 ease-spring placeholder:text-[#86868b] dark:placeholder:text-[#a1a1a6] shadow-2xs',
-              errors.address ? 'border-[#FF383C] dark:border-[#FF4245] focus:ring-[#FF383C]/35 focus:border-[#FF383C] focus:shadow-[0_0_14px_rgba(255,56,60,0.25)]' : ''
+              'w-full text-[16px] sm:text-[13px] rounded-xl border border-black/10 dark:border-white/12 bg-white dark:bg-[#1c1c1e] p-3 text-[#1d1d1f] dark:text-white hover:border-black/20 dark:hover:border-white/25 focus:outline-none focus:ring-2 focus:ring-[#0071e3]/35 dark:focus:ring-[#5ac8fa]/40 focus:border-[#0071e3] dark:focus:border-[#5ac8fa] resize-none transition-colors duration-200 ease-spring placeholder:text-[#6e6e73] dark:placeholder:text-[#98989f] shadow-2xs',
+              errors.address ? 'border-[#d70015] dark:border-[#ff6961] focus:ring-[#d70015]/30 focus:border-[#d70015] dark:focus:border-[#ff6961]' : ''
             )}
             placeholder="Số nhà, tên đường, phường/xã, quận/huyện, tỉnh/thành..."
             value={address}
@@ -179,7 +178,11 @@ export const StoreDrawerForm: React.FC<StoreDrawerFormProps> = ({
               if (errors.address) setErrors((prev) => ({ ...prev, address: undefined }));
             }}
           />
-          {errors.address && <p className="mt-1 text-[11px] text-[#FF383C] dark:text-[#FF4245] font-medium">{errors.address}</p>}
+          {errors.address && (
+            <p id="store-address-error" role="alert" className="mt-1 text-[11.5px] text-[#d70015] dark:text-[#ff6961] font-medium">
+              {errors.address}
+            </p>
+          )}
         </div>
 
         <div>
@@ -192,7 +195,7 @@ export const StoreDrawerForm: React.FC<StoreDrawerFormProps> = ({
             value={googleMaps}
             onChange={(e) => setGoogleMaps(e.target.value)}
             onBlur={() => {
-              if (googleMaps.trim()) setGoogleMaps(formatUrl(googleMaps));
+              if (googleMaps.trim()) setGoogleMaps(sanitizeUrl(googleMaps));
             }}
             leftIcon={<SFLocationFill size={16} />}
           />
@@ -206,11 +209,11 @@ export const StoreDrawerForm: React.FC<StoreDrawerFormProps> = ({
                 className={cn(
                   "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium transition-[transform,opacity,background-color,color] duration-180 ease-spring cursor-pointer active:scale-95",
                   showMapPreview
-                    ? "bg-[#0088FF]/12 text-[#0088FF] dark:text-[#0091FF]"
+                    ? "bg-[#0071e3]/12 text-[#0066cc] dark:text-[#4da6ff]"
                     : "bg-black/[0.04] dark:bg-white/[0.06] text-[#555558] dark:text-[#a1a1a6] hover:bg-black/[0.07] dark:hover:bg-white/10 hover:text-[#1d1d1f] dark:hover:text-white"
                 )}
               >
-                <SFMappinAndEllipse size={13} className={showMapPreview ? "text-[#0088FF] dark:text-[#0091FF]" : ""} />
+                <SFMappinAndEllipse size={13} className={showMapPreview ? "text-[#0066cc] dark:text-[#4da6ff]" : ""} />
                 <span>{showMapPreview ? 'Ẩn bản đồ xem trước' : 'Xem trước vị trí trên Google Maps'}</span>
               </button>
 
@@ -222,6 +225,8 @@ export const StoreDrawerForm: React.FC<StoreDrawerFormProps> = ({
                     width="100%"
                     height="100%"
                     style={{ border: 0 }}
+                    sandbox="allow-scripts allow-same-origin allow-popups"
+                    referrerPolicy="no-referrer"
                     allowFullScreen
                     loading="lazy"
                     className="w-full h-full"
@@ -241,14 +246,29 @@ export const StoreDrawerForm: React.FC<StoreDrawerFormProps> = ({
         />
 
         <div className="pt-4 border-t border-black/[0.06] dark:border-white/10 flex items-center justify-end gap-2.5">
-          <Button type="button" variant="glass" size="sm" onClick={handleClose} disabled={saving}>
+          <Button type="button" variant="secondary" size="sm" onClick={handleClose} disabled={saving}>
             Hủy
           </Button>
-          <Button type="submit" variant="glassProminent" size="sm" loading={saving}>
+          <Button type="submit" variant="primary" size="sm" loading={saving}>
             {initialData ? 'Lưu thay đổi' : 'Thêm cửa hàng'}
           </Button>
         </div>
       </form>
     </Drawer>
+
+    <ConfirmDeleteDialog
+      isOpen={discardConfirmOpen}
+      onClose={() => setDiscardConfirmOpen(false)}
+      onConfirm={() => {
+        setDiscardConfirmOpen(false);
+        onClose();
+      }}
+      variant="warning"
+      title="Hủy thay đổi chưa lưu?"
+      description="Các thông tin cửa hàng bạn vừa nhập sẽ không được lưu nếu đóng biểu mẫu này."
+      confirmText="Đóng không lưu"
+      cancelText="Tiếp tục sửa"
+    />
+    </>
   );
 };

@@ -10,6 +10,8 @@ import {
 } from '@/components/ui/AppleIcon';
 import { useAnchoredPopover } from '@/hooks/useAnchoredPopover';
 import { useAnimatedPresence } from '@/hooks/useAnimatedPresence';
+import { useDialogA11y } from '@/hooks/useDialogA11y';
+import { motionTokens } from '@/lib/motion';
 
 export interface AppleDateTimePickerProps {
   value?: string; // Format: YYYY-MM-DDTHH:mm
@@ -86,7 +88,10 @@ export const AppleDateTimePicker: React.FC<AppleDateTimePickerProps> = ({
   defaultOpen = false,
 }) => {
   const [isOpen, setIsOpen] = useState(embedded || defaultOpen);
-  const { shouldRender: shouldRenderDropdown, isExiting: isDropdownExiting } = useAnimatedPresence(isOpen, 220);
+  const { shouldRender: shouldRenderDropdown, isExiting: isDropdownExiting } = useAnimatedPresence(
+    isOpen,
+    motionTokens.duration.exit
+  );
 
   // Layer 3 sub-picker state: 'month' | 'year' | null
   const [activeSubPicker, setActiveSubPicker] = useState<'month' | 'year' | null>(null);
@@ -97,33 +102,12 @@ export const AppleDateTimePicker: React.FC<AppleDateTimePickerProps> = ({
   const renderedSubPicker = activeSubPicker ?? lastSubPickerRef.current;
   const { shouldRender: shouldRenderSubPicker, isExiting: isSubPickerExiting } = useAnimatedPresence(
     activeSubPicker !== null,
-    180
+    motionTokens.duration.exit
   );
-
-  // Close sub-picker or popover on Escape
-  useEffect(() => {
-    if (!isOpen && !activeSubPicker) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        if (activeSubPicker) {
-          e.preventDefault();
-          e.stopPropagation();
-          e.stopImmediatePropagation();
-          setActiveSubPicker(null);
-        } else if (!embedded) {
-          e.preventDefault();
-          e.stopPropagation();
-          e.stopImmediatePropagation();
-          setIsOpen(false);
-        }
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown, true);
-    return () => window.removeEventListener('keydown', handleKeyDown, true);
-  }, [isOpen, activeSubPicker, embedded]);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const dialogPanelRef = useRef<HTMLDivElement>(null);
   const currentDate = useMemo(() => parseDatetimeLocal(value), [value]);
 
   // Floating Popover positioning (layout-shift & scroll safe)
@@ -138,6 +122,39 @@ export const AppleDateTimePicker: React.FC<AppleDateTimePickerProps> = ({
     disableWhen: (w, h) => w < 480 || h < 560,
     onAnchorHidden: isOpen ? () => setIsOpen(false) : undefined,
   });
+
+  // Stack-aware Escape, focus trap, focus restore & scroll lock for modal picker
+  useDialogA11y({
+    active: Boolean(!embedded && shouldRenderDropdown),
+    isExiting: isDropdownExiting,
+    containerRef: dialogPanelRef,
+    onEscape: () => {
+      if (activeSubPicker) {
+        setActiveSubPicker(null);
+      } else {
+        setIsOpen(false);
+      }
+    },
+    closeOnEsc: true,
+    lockScroll: !popoverCoords,
+    trapFocus: true,
+    initialFocus: true,
+    restoreFocus: true,
+  });
+
+  // Embedded mode still closes sub-picker on Escape
+  useEffect(() => {
+    if (!embedded || !activeSubPicker) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        setActiveSubPicker(null);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => window.removeEventListener('keydown', handleKeyDown, true);
+  }, [embedded, activeSubPicker]);
 
   // Calendar navigation state (month & year)
   const [navYear, setNavYear] = useState(currentDate.getFullYear());
@@ -353,8 +370,8 @@ export const AppleDateTimePicker: React.FC<AppleDateTimePickerProps> = ({
 
   // Render the petite, ultra-compact square Apple picker panel
   const renderPickerBody = () => (
-    <div className="relative w-[288px] mx-auto p-3.5 rounded-2xl bg-white dark:bg-[#1c1c22] border border-black/10 dark:border-white/15 shadow-[0_24px_70px_rgba(0,0,0,0.35)] space-y-2.5 select-none font-sans text-left overflow-hidden">
-      {/* ─────────────────── LAYER 2: Main Calendar & Time Controls ─────────────────── */}
+    <div className="relative w-[288px] mx-auto p-3.5 rounded-2xl bg-white dark:bg-[#1c1c22] border border-black/10 dark:border-white/15 shadow-fm-modal space-y-2.5 select-none font-sans text-left overflow-hidden">
+      {/* LAYER 2: Main Calendar & Time Controls */}
       {/* 1. Month & Year Navigation Header: Clean Apple Pills (Wheel Scrollable) */}
       <div className="flex items-center justify-between gap-2 px-0.5">
         {/* Month Selector Pill */}
@@ -369,13 +386,13 @@ export const AppleDateTimePicker: React.FC<AppleDateTimePickerProps> = ({
           )}
           title="Cuộn chuột để đổi tháng, hoặc nhấp để mở bảng chọn tháng"
         >
-          <span className="text-[13px] font-semibold text-[#0071e3] dark:text-[#2997ff]">
+          <span className="text-[13px] font-semibold text-[#0066cc] dark:text-[#4da6ff]">
             {MONTH_NAMES[navMonth]}
           </span>
           <SFChevronDown
             size={11}
             className={cn(
-              'text-[#0071e3]/70 group-hover:text-[#0071e3] transition-transform duration-200',
+              'text-[#0066cc]/75 dark:text-[#4da6ff]/80 group-hover:text-[#0066cc] dark:group-hover:text-[#4da6ff] transition-transform duration-200',
               activeSubPicker === 'month' && 'rotate-180'
             )}
           />
@@ -393,13 +410,13 @@ export const AppleDateTimePicker: React.FC<AppleDateTimePickerProps> = ({
           )}
           title="Cuộn chuột để đổi năm, hoặc nhấp để mở bảng chọn năm"
         >
-          <span className="text-[13px] font-semibold text-[#0071e3] dark:text-[#2997ff] tabular-nums">
+          <span className="text-[13px] font-semibold text-[#0066cc] dark:text-[#4da6ff] tabular-nums">
             {navYear}
           </span>
           <SFChevronDown
             size={11}
             className={cn(
-              'text-[#0071e3]/70 group-hover:text-[#0071e3] transition-transform duration-200',
+              'text-[#0066cc]/75 dark:text-[#4da6ff]/80 group-hover:text-[#0066cc] dark:group-hover:text-[#4da6ff] transition-transform duration-200',
               activeSubPicker === 'year' && 'rotate-180'
             )}
           />
@@ -482,11 +499,12 @@ export const AppleDateTimePicker: React.FC<AppleDateTimePickerProps> = ({
                 handleApplyPresetTime((hours + 23) % 24, minutes);
               }
             }}
-            className="w-6 text-center font-semibold text-[13px] tabular-nums bg-transparent text-[#1d1d1f] dark:text-white border-0 p-0 focus:ring-0 focus:outline-none"
+            className="w-6 text-center font-semibold text-[16px] sm:text-[13px] tabular-nums bg-transparent text-[#1d1d1f] dark:text-white border-0 p-0 focus:ring-0 focus:outline-none"
+            aria-label="Giờ"
             title="Giờ (Gõ số hoặc phím Mũi tên Lên/Xuống)"
           />
 
-          <span className="font-bold text-[#86868b] dark:text-[#a1a1a6] text-[13px] px-0.5">:</span>
+          <span className="font-bold text-[#6e6e73] dark:text-[#a1a1a6] text-[13px] px-0.5">:</span>
 
           <input
             type="text"
@@ -511,7 +529,8 @@ export const AppleDateTimePicker: React.FC<AppleDateTimePickerProps> = ({
                 handleStepMinute(-5);
               }
             }}
-            className="w-6 text-center font-semibold text-[13px] tabular-nums bg-transparent text-[#1d1d1f] dark:text-white border-0 p-0 focus:ring-0 focus:outline-none"
+            className="w-6 text-center font-semibold text-[16px] sm:text-[13px] tabular-nums bg-transparent text-[#1d1d1f] dark:text-white border-0 p-0 focus:ring-0 focus:outline-none"
+            aria-label="Phút"
             title="Phút (Gõ số hoặc phím Mũi tên Lên/Xuống)"
           />
 
@@ -520,7 +539,8 @@ export const AppleDateTimePicker: React.FC<AppleDateTimePickerProps> = ({
             <button
               type="button"
               onClick={() => handleStepMinute(5)}
-              className="w-3.5 h-2.5 flex items-center justify-center text-[#86868b] hover:text-[#0071e3] transition-colors cursor-pointer"
+              className="w-4 h-3.5 [@media(pointer:coarse)]:w-7 [@media(pointer:coarse)]:h-5 flex items-center justify-center text-[#6e6e73] dark:text-[#a1a1a6] hover:text-[#0066cc] dark:hover:text-[#4da6ff] transition-colors cursor-pointer"
+              aria-label="Tăng 5 phút"
               title="Tăng 5 phút"
             >
               <SFChevronUp size={10} />
@@ -528,7 +548,8 @@ export const AppleDateTimePicker: React.FC<AppleDateTimePickerProps> = ({
             <button
               type="button"
               onClick={() => handleStepMinute(-5)}
-              className="w-3.5 h-2.5 flex items-center justify-center text-[#86868b] hover:text-[#0071e3] transition-colors cursor-pointer"
+              className="w-4 h-3.5 [@media(pointer:coarse)]:w-7 [@media(pointer:coarse)]:h-5 flex items-center justify-center text-[#6e6e73] dark:text-[#a1a1a6] hover:text-[#0066cc] dark:hover:text-[#4da6ff] transition-colors cursor-pointer"
+              aria-label="Giảm 5 phút"
               title="Giảm 5 phút"
             >
               <SFChevronDown size={10} />
@@ -541,14 +562,14 @@ export const AppleDateTimePicker: React.FC<AppleDateTimePickerProps> = ({
           <button
             type="button"
             onClick={() => setIsOpen(false)}
-            className="px-4 py-1.5 rounded-xl text-[12px] font-semibold bg-[#0088FF] text-white hover:bg-[#0077ed] transition-[transform,opacity,background-color,border-color,color] duration-180 ease-spring cursor-pointer shadow-[0_2px_8px_rgba(0,136,255,0.35)] active:scale-95 shrink-0"
+            className="px-4 py-1.5 rounded-xl text-[12px] font-semibold bg-[#0071e3] text-white hover:bg-[#0077ed] transition-[transform,opacity,background-color,border-color,color] duration-180 ease-spring cursor-pointer shadow-xs active:scale-95 shrink-0"
           >
             Xong
           </button>
         )}
       </div>
 
-      {/* ─────────────────── In-Place Apple Calendar Month / Year View Switch ─────────────────── */}
+      {/* In-Place Apple Calendar Month / Year View Switch */}
       {shouldRenderSubPicker && (
         <div
           className={cn(
@@ -641,26 +662,28 @@ export const AppleDateTimePicker: React.FC<AppleDateTimePickerProps> = ({
 
   return (
     <div ref={containerRef} className={cn('relative w-full select-none font-sans', className)}>
-      {/* ─────────────────── Apple Liquid Glass Trigger Capsule ─────────────────── */}
+      {/* Solid-Surface Apple HIG Trigger Capsule */}
       <button
         ref={triggerRef}
         type="button"
+        aria-haspopup="dialog"
+        aria-expanded={isOpen}
         onClick={() => setIsOpen((prev) => !prev)}
         className={cn(
-          'w-full flex items-center justify-between px-3.5 py-2.5 rounded-2xl text-[12.5px] font-medium active:scale-95 transition-[transform,background-color,border-color] duration-hover ease-spring cursor-pointer shadow-2xs focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0088FF]/50 dark:focus-visible:ring-[#0091FF]/60',
+          'w-full min-h-[44px] sm:min-h-0 flex items-center justify-between px-3.5 py-2.5 rounded-2xl text-[12.5px] font-medium active:scale-95 transition-[transform,background-color,border-color] duration-hover ease-spring cursor-pointer shadow-2xs focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa]',
           'bg-white dark:bg-[#1c1c1e] border border-black/10 dark:border-white/12',
           'text-[#1d1d1f] dark:text-[#f5f5f7] hover:border-black/20 dark:hover:border-white/25',
-          isOpen && 'border-[#0088FF] ring-2 ring-[#0088FF]/30 dark:border-[#0091FF] dark:ring-[#0091FF]/30 shadow-[0_0_14px_rgba(0,136,255,0.25)]'
+          isOpen && 'border-[#0071e3] ring-2 ring-[#0071e3]/25 dark:border-[#4da6ff] dark:ring-[#4da6ff]/30'
         )}
       >
         <span className="flex items-center gap-2 truncate">
-          <SFCalendar size={14} className="text-[#0088FF] dark:text-[#0091FF] shrink-0" />
+          <SFCalendar size={14} className="text-[#0066cc] dark:text-[#4da6ff] shrink-0" />
           <span className="truncate font-semibold">
             {formatVietnameseDateDisplay(currentDate)}
           </span>
-          <span className="text-[#86868b] dark:text-[#a1a1a6]">•</span>
-          <SFClock size={13} className="text-[#0088FF] dark:text-[#0091FF] shrink-0" />
-          <span className="font-semibold text-[#0088FF] dark:text-[#0091FF] tabular-nums">
+          <span className="text-[#6e6e73] dark:text-[#a1a1a6]">·</span>
+          <SFClock size={13} className="text-[#0066cc] dark:text-[#4da6ff] shrink-0" />
+          <span className="font-semibold text-[#0066cc] dark:text-[#4da6ff] tabular-nums">
             {pad(hours)}:{pad(minutes)}
           </span>
         </span>
@@ -668,13 +691,13 @@ export const AppleDateTimePicker: React.FC<AppleDateTimePickerProps> = ({
         <SFChevronDown
           size={14}
           className={cn(
-            'text-[#86868b] dark:text-[#a1a1a6] transition-transform duration-260 ease-spring shrink-0 ml-2',
-            isOpen && 'rotate-180 text-[#0088FF] dark:text-[#0091FF]'
+            'text-[#6e6e73] dark:text-[#a1a1a6] transition-transform duration-260 ease-spring shrink-0 ml-2',
+            isOpen && 'rotate-180 text-[#0066cc] dark:text-[#4da6ff]'
           )}
         />
       </button>
 
-      {/* ─────────────────── Floating Apple Spring Popover (Portal-based) ─────────────────── */}
+      {/* Floating Apple Spring Popover (Portal-based) */}
       {shouldRenderDropdown &&
         createPortal(
           <div
@@ -698,6 +721,8 @@ export const AppleDateTimePicker: React.FC<AppleDateTimePickerProps> = ({
             )}
 
             <div
+              ref={dialogPanelRef}
+              tabIndex={-1}
               style={
                 popoverCoords
                   ? {
@@ -711,7 +736,7 @@ export const AppleDateTimePicker: React.FC<AppleDateTimePickerProps> = ({
                   : undefined
               }
               className={cn(
-                'relative z-10',
+                'relative z-10 outline-none',
                 isDropdownExiting
                   ? popoverCoords?.placement === 'top'
                     ? 'apple-picker-close-up pointer-events-none'

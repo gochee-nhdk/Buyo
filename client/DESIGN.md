@@ -420,29 +420,32 @@ Apple's whitespace is the product's pedestal. Every tile begins with at least 64
 
 ---
 
-## Buyo Design Surface System (macOS / iOS)
+## Buyo Design Surface System (Solid-Surface Apple HIG)
 
-> **Canonical Implementation:** `client/tailwind.config.ts`, `client/src/index.css`, and `client/src/components/ui/`.
+> **Canonical Implementation:** `client/tailwind.config.ts`, `client/src/lib/designTokens.ts`, `client/src/index.css`, and `client/src/components/ui/`.
+> **Policy:** Zero Liquid Glass, zero `backdrop-filter` / `backdrop-blur`, zero decorative gradients, zero continuous decorative animations. All surfaces use crisp opaque solid fills with tonal elevation and restrained hairlines.
 
-### Glass Surface Tiers
-| Tier | Class / Token | Use |
-|---|---|---|
-| Regular Glass | `.glass-regular` / `--lg-regular-*` | Windows, sidebars, primary structural chrome (`blur(44px)` light / `48px` dark) |
-| Clear Glass | `.glass-clear` / `--lg-clear-*` | Floating controls, pills, menus, modals (`blur(36px)` light / `38px` dark) |
-| Panel Glass | `.liquid-glass` / `.ios-glass-panel` | Content cards & elevated panels (`rounded-surface` / `20px`) |
-| Control Glass | `.apple-liquid-glass-control` | Floating toolbars, segmented tracks, capsule buttons (`rounded-pill`) |
-| Sticky Header | `.sticky-liquid-header` | High-opacity (`96%`) frosted page headers (`blur(52px)`) |
+### Solid Surface Elevation Tiers
+| Tier | Token / Utility | Light Surface | Dark Surface | Use |
+|---|---|---|---|---|
+| App Canvas | `--background` | `#f5f5f7` / `#f8f9fc` | `#0f0f13` / `#121216` | Page background canvas |
+| Card / Panel | `--fm-surface-card` (`bg-white dark:bg-[#1c1c1e]`) | `#ffffff` | `#1c1c1e` | Primary cards, tables, panels (`rounded-surface` / `20px`) |
+| Elevated / KPI | Tonal solid surface (`border-0` on PO KPI cards) | `#ffffff` + tonal active tint | `#1c1c20` + tonal active tint | Borderless KPI stat cards with subtle shadow depth |
+| Control / Pill | `.fm-primary-pill-surface` / `.fm-tinted-pill-surface` | `#0071e3` / tinted blue | `#0071e3` / tinted blue | Primary CTAs, segmented controls, toolbar pills |
+| Modal / Sheet | `--fm-surface-modal` + `shadow-fm-modal` | `#ffffff` | `#1c1c1e` | Dialogs, bottom sheets, right-docked drawers, popovers |
+| Sticky Header | `.sticky-liquid-header` (opaque solid surface) | `rgba(248, 249, 252, 0.985)` | `rgba(18, 18, 22, 0.985)` | Sticky route headers (`z-40`, zero blur) |
 
-### Concentric Radii & Hairlines
-- **Radii:** `window` (`28px`) · `surface` (`20px`) · `card` (`16px`) · `control` (`12px`) · `pill` (`9999px`)
-- **Dialogs & Drawers:** `rounded-[24px]` desktop (`rounded-t-[28px]` mobile bottom sheet), `border-black/[0.08] dark:border-white/[0.12]`
-- **Inputs & Selects:** `rounded-xl` (`12px`), `border-black/10 dark:border-white/12`
-- **Focus Rings:** `focus-visible:ring-2 focus-visible:ring-[#0088FF]/50 dark:focus-visible:ring-[#0091FF]/60`
+### Concentric Radii, Contrast & Ergonomics
+- **Radii:** `window` (`28px`) · `modal` (`24px`) · `surface` (`20px`) · `card` (`16px`) · `control` (`12px`) · `pill` (`9999px`)
+- **Dialogs & Drawers:** `rounded-modal` (`24px`) desktop (`rounded-t-window` / `28px` mobile bottom sheet), `border-black/[0.08] dark:border-white/[0.12]`, `shadow-fm-modal`, stack-aware focus trap via `useDialogA11y`
+- **Inputs & Selects:** `rounded-control` (`12px`), `text-[16px] sm:text-[13px]` (prevents iOS Safari focus auto-zoom), `border-black/10 dark:border-white/12`
+- **Touch Targets:** Minimum `44x44px` hit area on coarse pointers (`@media (pointer: coarse)`), never hide essential actions behind hover-only opacity
+- **WCAG 2.2 AA Contrast:** Normal text `>= 4.5:1` in both Light & Dark themes; high-contrast `:focus-visible` rings (`#0071e3` Light / `#5AC8FA` Dark)
 
 ### Unified UI Primitives (`client/src/components/ui/`)
-- **Dialogs / Sheets:** `AppleLiquidDialog`, `Modal`, `Drawer`, `ConfirmDeleteDialog`
-- **Selection & Navigation:** `AppleListbox`, `Select`, `SegmentedNavigation`, `Tabs`, `AppleCheckbox`
-- **Actions & Feedback:** `Button`, `CloseButton`, `Badge`, `Alert`, `Input`, `Card`
+- **Dialogs / Sheets:** `AppleLiquidDialog`, `Drawer`, `ConfirmDeleteDialog` (all wired to `useDialogA11y`)
+- **Selection & Navigation:** `AppleListbox` (full keyboard navigation), `AppleDatePicker`, `AppleDateTimePicker`, `SegmentedNavigation`, `AppleCheckbox`, `AppleSwitch`
+- **Actions & Feedback:** `Button`, `CloseButton` (44px coarse-pointer hit area), `Badge`, `Input`, `EmptyState`
 - **Icons:** `AppleIcon` / `sf-symbols-lib` (SF Symbols)
 
 ### Photography Geometry

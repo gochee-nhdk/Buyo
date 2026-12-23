@@ -18,6 +18,7 @@ import { persistentStorage, StorageStatus } from '@/services/storage/persistentS
 import { AppleLiquidDialog } from '@/components/ui/AppleLiquidDialog';
 import { AppleListbox } from '@/components/ui/AppleListbox';
 import { useSecurityStore } from '@/stores/security-store';
+import { copySensitiveToClipboard } from '@/lib/clipboardSecurity';
 import { motionTokens, useAppleTabSpring } from '@/lib/motion';
 import toast from 'react-hot-toast';
 
@@ -647,7 +648,14 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
               <h3 className="font-semibold text-[17px] tracking-[-0.02em] text-[#1d1d1f] dark:text-[#f5f5f7] leading-tight">
                 {isLockEnabled ? 'Đổi khóa bảo vệ' : 'Cài khóa bảo vệ kho dữ liệu'}
               </h3>
-              <p className="text-[12.5px] text-[#6e6e73] dark:text-[#a1a1a6] leading-snug min-h-[18px]">
+              <p
+                id="shield-pin-setup-status"
+                role={pinMismatch ? 'alert' : undefined}
+                aria-live="polite"
+                className={`text-[12.5px] leading-snug min-h-[18px] ${
+                  pinMismatch ? 'text-[#d70015] dark:text-[#ff453a] font-medium' : 'text-[#6e6e73] dark:text-[#a1a1a6]'
+                }`}
+              >
                 {setupMode === 'passphrase'
                   ? pinMismatch
                     ? 'Mật khẩu xác nhận không khớp!'
@@ -713,6 +721,9 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
                     type={showNewPassphrase ? 'text' : 'password'}
                     autoFocus
                     autoComplete="new-password"
+                    aria-label="Passphrase mới"
+                    aria-invalid={pinMismatch}
+                    aria-describedby="shield-pin-setup-status"
                     value={pinInput}
                     onChange={(e) => {
                       setPinInput(e.target.value);
@@ -735,6 +746,9 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
                   <input
                     type={showConfirmPassphrase ? 'text' : 'password'}
                     autoComplete="new-password"
+                    aria-label="Xác nhận Passphrase mới"
+                    aria-invalid={pinMismatch}
+                    aria-describedby="shield-pin-setup-status"
                     value={pinConfirmInput}
                     onChange={(e) => {
                       setPinConfirmInput(e.target.value);
@@ -790,6 +804,9 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
                     maxLength={6}
                     autoFocus
                     disabled={isBusyLockOp}
+                    aria-label={pinInput.length < 6 ? 'Nhập mã PIN 6 số mới' : 'Xác nhận lại mã PIN 6 số'}
+                    aria-invalid={pinMismatch}
+                    aria-describedby="shield-pin-setup-status"
                     value={pinInput.length < 6 ? pinInput : pinConfirmInput}
                     onKeyDown={(e) => {
                       if (e.key === 'Escape') {
@@ -914,7 +931,14 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
               <h3 className="font-semibold text-[17px] tracking-[-0.02em] text-[#1d1d1f] dark:text-[#f5f5f7] leading-tight">
                 {isPassphraseLock ? 'Xác nhận gỡ Passphrase' : 'Xác nhận gỡ mã PIN'}
               </h3>
-              <p className="text-[12.5px] text-[#6e6e73] dark:text-[#a1a1a6] leading-snug min-h-[18px]">
+              <p
+                id="shield-pin-remove-status"
+                role={pinRemoveMismatch ? 'alert' : undefined}
+                aria-live="polite"
+                className={`text-[12.5px] leading-snug min-h-[18px] ${
+                  pinRemoveMismatch ? 'text-[#d70015] dark:text-[#ff453a] font-medium' : 'text-[#6e6e73] dark:text-[#a1a1a6]'
+                }`}
+              >
                 {pinRemoveMismatch
                   ? `${isPassphraseLock ? 'Passphrase' : 'Mã PIN'} không đúng! Vui lòng thử lại`
                   : isPassphraseLock
@@ -954,6 +978,9 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
                     type={showRemovePassphrase ? 'text' : 'password'}
                     autoFocus
                     autoComplete="current-password"
+                    aria-label="Passphrase hiện tại để gỡ khóa"
+                    aria-invalid={pinRemoveMismatch}
+                    aria-describedby="shield-pin-remove-status"
                     value={pinRemoveInput}
                     onChange={(e) => {
                       setPinRemoveInput(e.target.value);
@@ -1006,6 +1033,9 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
                   maxLength={6}
                   autoFocus
                   disabled={isBusyLockOp}
+                  aria-label="Nhập mã PIN 6 số hiện tại để gỡ khóa"
+                  aria-invalid={pinRemoveMismatch}
+                  aria-describedby="shield-pin-remove-status"
                   value={pinRemoveInput}
                   onKeyDown={(e) => {
                     if (e.key === 'Escape') {
@@ -1100,7 +1130,14 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
               <h3 className="font-semibold text-[17px] tracking-[-0.02em] text-[#1d1d1f] dark:text-[#f5f5f7] leading-tight">
                 {isPassphraseLock ? 'Xác thực Passphrase hiện tại' : 'Xác thực mã PIN hiện tại'}
               </h3>
-              <p className="text-[12.5px] text-[#6e6e73] dark:text-[#a1a1a6] leading-snug min-h-[18px]">
+              <p
+                id="shield-pin-verify-old-status"
+                role={oldPinMismatch ? 'alert' : undefined}
+                aria-live="polite"
+                className={`text-[12.5px] leading-snug min-h-[18px] ${
+                  oldPinMismatch ? 'text-[#d70015] dark:text-[#ff453a] font-medium' : 'text-[#6e6e73] dark:text-[#a1a1a6]'
+                }`}
+              >
                 {oldPinMismatch
                   ? `${isPassphraseLock ? 'Passphrase' : 'Mã PIN'} hiện tại không đúng! Vui lòng thử lại`
                   : verifyOldPinIntent === 'generate-recovery'
@@ -1157,6 +1194,9 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
                     type={showVerifyOldPassphrase ? 'text' : 'password'}
                     autoFocus
                     autoComplete="current-password"
+                    aria-label="Passphrase hiện tại"
+                    aria-invalid={oldPinMismatch}
+                    aria-describedby="shield-pin-verify-old-status"
                     value={oldPinInput}
                     onChange={(e) => {
                       setOldPinInput(e.target.value);
@@ -1209,6 +1249,9 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
                   maxLength={6}
                   autoFocus
                   disabled={isBusyLockOp}
+                  aria-label="Nhập mã PIN 6 số hiện tại"
+                  aria-invalid={oldPinMismatch}
+                  aria-describedby="shield-pin-verify-old-status"
                   value={oldPinInput}
                   onKeyDown={(e) => {
                     if (e.key === 'Escape') {
@@ -1318,10 +1361,10 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
               type="button"
               onClick={async () => {
                 if (!generatedRecoveryKey) return;
-                try {
-                  await navigator.clipboard.writeText(generatedRecoveryKey);
-                  toast.success('Đã sao chép mã khôi phục vào clipboard!');
-                } catch {
+                const copied = await copySensitiveToClipboard(generatedRecoveryKey);
+                if (copied) {
+                  toast.success('Đã sao chép mã khôi phục vào clipboard! Bộ nhớ tạm sẽ tự xóa sau 45 giây.');
+                } else {
                   toast.error('Không thể tự động sao chép. Vui lòng bôi đen và copy thủ công.');
                 }
               }}

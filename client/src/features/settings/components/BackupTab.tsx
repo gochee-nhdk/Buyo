@@ -27,7 +27,7 @@ import {
 import { ConfirmDeleteDialog } from '@/components/ui/ConfirmDeleteDialog';
 import { AppleLiquidDialog } from '@/components/ui/AppleLiquidDialog';
 import { CloseButton } from '@/components/ui/close-button';
-import { AppleCheckbox } from '@/components/ui/AppleCheckbox';
+import { AppleCheckbox, AppleSwitch } from '@/components/ui/AppleCheckbox';
 import { useNoteStore } from '@/stores/note-store';
 import { useUiStore } from '@/stores/ui-store';
 import { formatBytes } from '@/lib/utils';
@@ -61,6 +61,13 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
     const maskPasswordInExport = !exportExcelIncludePasswords;
 
     const [isExportingBackup, setIsExportingBackup] = useState(false);
+    const [lastExportSummary, setLastExportSummary] = useState<{
+      filename: string;
+      bytes: number;
+      encrypted: boolean;
+      poFiles: number;
+      attachments: number;
+    } | null>(null);
     const [isImportingBackup, setIsImportingBackup] = useState(false);
     const [importProgress, setImportProgress] = useState('');
     const [importResult, setImportResult] = useState<BackupImportResult | null>(null);
@@ -131,13 +138,21 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
       setIsRestoringSnapshot(true);
       try {
         const res = await backupService.restoreFromAutoSnapshot(target, {
-          conflictStrategy: 'overwrite',
+          conflictStrategy: 'replace',
           restoreSettings: true,
         });
         if (res.success) {
-          const total = res.links + res.accounts + res.stores + res.notes + (res.todos || 0) + res.attachments + (res.poOrders || 0);
+          const total =
+            res.links +
+            res.accounts +
+            res.stores +
+            res.notes +
+            (res.todos || 0) +
+            res.attachments +
+            (res.poOrders || 0) +
+            (res.customTemplates || 0);
           toast.success(
-            `✅ Đã khôi phục ${total} mục từ bản chụp tự động (gồm PO, hồ sơ doanh nghiệp & định dạng ghi chú)!`,
+            `✅ Đã khôi phục ${total} mục về đúng mốc bản chụp (tự động giữ các tệp PDF/đính kèm còn liên kết)!`,
             { duration: 6000 }
           );
           await onRefreshStats();
@@ -190,7 +205,10 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
       try {
         const status = await pickLocalBackupFolder();
         setLocalFolderStatus(status);
-        const { payloadStr, itemCounts } = await backupService.generateBackupPayload({ includeAttachments: false });
+        const { payloadStr, itemCounts } = await backupService.generateBackupPayload({
+          includeAttachments: false,
+          includePOFiles: false,
+        });
         const synced = await syncPayloadToLocalFolder(payloadStr, itemCounts, { requestPermissionIfNeeded: true });
         await refreshStorageAndFolder();
         if (synced) {
@@ -210,7 +228,10 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
     const handleManualFolderSync = async () => {
       setIsSyncingFolder(true);
       try {
-        const { payloadStr, itemCounts } = await backupService.generateBackupPayload({ includeAttachments: false });
+        const { payloadStr, itemCounts } = await backupService.generateBackupPayload({
+          includeAttachments: false,
+          includePOFiles: false,
+        });
         const ok = await syncPayloadToLocalFolder(payloadStr, itemCounts, { requestPermissionIfNeeded: true });
         await refreshStorageAndFolder();
         if (ok) {
@@ -293,22 +314,35 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
 
       setIsExportingBackup(true);
       try {
-        await backupService.exportFullBackup({
+        const summary = await backupService.exportFullBackup({
           includeActivities: true,
           includeAccountPasswords,
           includeSecrets: includeSecretsInBackup,
+          includeAttachments: true,
+          includePOFiles: true,
           passphrase: trimmedPass || undefined,
         });
+        setLastExportSummary({
+          filename: summary.filename,
+          bytes: summary.bytes,
+          encrypted: summary.encrypted,
+          poFiles: summary.totalItems.poFiles ?? 0,
+          attachments: summary.totalItems.attachments ?? 0,
+        });
+        const binaryNote =
+          (summary.totalItems.poFiles ?? 0) > 0
+            ? ` (gồm ${summary.totalItems.poFiles} tệp PO gốc & đã tự kiểm tra SHA-256)`
+            : ' (đã tự kiểm tra toàn vẹn SHA-256)';
         if (trimmedPass) {
           toast.success(
             includeSecretsInBackup
-              ? '🔒 Đã xuất file .buyobackup MÃ HOÁ (AES-GCM-256) kèm API Key & SMTP thành công!'
-              : '🔒 Đã xuất file .buyobackup MÃ HOÁ (AES-GCM-256) thành công! Hãy nhớ mật khẩu để giải mã.',
+              ? `🔒 Đã xuất file .buyobackup v1.3 MÃ HOÁ (AES-GCM-256) kèm API Key & SMTP${binaryNote}!`
+              : `🔒 Đã xuất file .buyobackup v1.3 MÃ HOÁ (AES-GCM-256)${binaryNote}! Hãy nhớ mật khẩu để giải mã.`,
             { duration: 6000 }
           );
         } else {
           toast.success(
-            '✅ Đã xuất file .buyobackup không mã hoá (đã loại bỏ mật khẩu tài khoản, API Key & SMTP).',
+            `✅ Đã xuất file .buyobackup v1.3 không mã hoá${binaryNote} (đã loại mật khẩu, API Key & SMTP).`,
             { duration: 5500 }
           );
         }
@@ -348,9 +382,13 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
               result.notes +
               (result.todos || 0) +
               result.attachments +
-              (result.poOrders || 0);
+              (result.poOrders || 0) +
+              (result.poFiles || 0) +
+              (result.customTemplates || 0);
             const extraParts: string[] = [];
             if (result.poOrders) extraParts.push(`${result.poOrders} PO`);
+            if (result.poFiles) extraParts.push(`${result.poFiles} Tệp PO gốc`);
+            if (result.customTemplates) extraParts.push(`${result.customTemplates} Mẫu ghi chú`);
             if (result.companyProfileRestored) extraParts.push('Hồ sơ DN');
             if (result.secretsRestored) extraParts.push('API Key & SMTP');
             const extraSuffix = extraParts.length > 0 ? `, ${extraParts.join(', ')}` : '';
@@ -619,11 +657,15 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
                       <span className="text-[13px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] tabular-nums">
                         {new Date(snap.createdAt).toLocaleString('vi-VN')}
                       </span>
-                      {idx === 0 && (
+                      {snap.reason === 'pre-restore' ? (
+                        <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300">
+                          An toàn trước khi nhập
+                        </span>
+                      ) : idx === 0 ? (
                         <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[#0071e3]/12 dark:bg-[#2997ff]/18 text-[#0071e3] dark:text-[#64d2ff]">
                           Mới nhất
                         </span>
-                      )}
+                      ) : null}
                     </div>
                     <p className="text-[11.5px] text-[#6e6e73] dark:text-[#a1a1a6] tabular-nums">
                       {snap.counts?.links ?? 0} Links • {snap.counts?.accounts ?? 0} TK • {snap.counts?.stores ?? 0} CH • {snap.counts?.poOrders ?? 0} PO • {snap.counts?.notes ?? 0} Ghi chú • {snap.counts?.todos ?? 0} Việc cần làm
@@ -670,7 +712,7 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
           </div>
 
           <p className="text-[13px] text-[#86868b] dark:text-[#a1a1a6] leading-relaxed">
-            Tự động ghi bản sao <code className="text-[12px] px-1.5 py-0.5 rounded-md bg-black/[0.06] dark:bg-white/10 font-mono">Buyo_AutoBackup_Latest.buyobackup</code> mỗi khi dữ liệu thay đổi. Chọn thư mục <strong>Google Drive</strong> hoặc <strong>OneDrive</strong> trên máy để có sao lưu 3-2-1 miễn phí - an toàn tuyệt đối kể cả khi xóa trắng trình duyệt. <em>(Vì bảo mật, bản tự động không ghi mật khẩu tài khoản thô ra đĩa.)</em>
+            Tự động ghi bản sao nhẹ <code className="text-[12px] px-1.5 py-0.5 rounded-md bg-black/[0.06] dark:bg-white/10 font-mono">Buyo_AutoBackup_Latest.buyobackup</code> (gồm Links, Tài khoản đã ẩn mật khẩu, Cửa hàng, Đơn PO, Ghi chú, To-do, Mẫu ghi chú &amp; Hồ sơ DN) vào thư mục <strong>Google Drive</strong> hoặc <strong>OneDrive</strong> trên máy. <em>(Bản tự động không bao gồm mật khẩu thô, nội dung ghi chú đã khóa, tệp đính kèm lớn và PDF PO gốc - hãy xuất .buyobackup thủ công để lưu trọn bộ tệp đính kèm &amp; PDF gốc.)</em>
           </p>
 
           {localFolderStatus?.lastSyncedAt && (
@@ -740,10 +782,10 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
           </div>
 
           <p className="text-[13px] text-[#86868b] dark:text-[#a1a1a6] leading-relaxed">
-            Xuất <strong className="text-[#1d1d1f] dark:text-[#f5f5f7] font-semibold">toàn bộ dữ liệu chi tiết (v1.2)</strong> ra file{' '}
+            Xuất <strong className="text-[#1d1d1f] dark:text-[#f5f5f7] font-semibold">toàn bộ dữ liệu chi tiết (v1.3)</strong> ra file{' '}
             <code className="text-[12px] px-1.5 py-0.5 rounded-md bg-black/[0.06] dark:bg-white/10 font-mono">.buyobackup</code>{' '}
-            (tương thích ngược hoàn toàn với file <code className="text-[12px] px-1 py-0.5 rounded-md bg-black/[0.05] dark:bg-white/10 font-mono">.fmbackup</code> cũ) - bao gồm Links, Tài khoản, Cửa hàng, <strong>Đơn mua hàng (PO) &amp; lịch nhắc giao hàng</strong>, <strong>Thông tin doanh nghiệp (Logo, Tên công ty, MST, Địa chỉ thuế, Người đại diện, SĐT)</strong>, <em>toàn bộ Ghi chú &amp; định dạng đầy đủ</em> (HTML, tiêu đề H1-H3, in đậm/nghiêng/gạch chân, màu chữ, bảng biểu, danh sách, checklist To-do, nhắc hẹn, ảnh &amp; tệp đính kèm), Lịch sử hoạt động và toàn bộ Cài đặt hệ thống.
-            Hỗ trợ mã hóa AES-GCM-256 bằng mật khẩu cá nhân để bảo vệ 100% dữ liệu.
+            (tương thích ngược hoàn toàn với v1.0-v1.2 và <code className="text-[12px] px-1 py-0.5 rounded-md bg-black/[0.05] dark:bg-white/10 font-mono">.fmbackup</code> cũ) - bao gồm Links, Tài khoản, Cửa hàng, <strong>Đơn mua hàng (PO), tệp PDF/ảnh PO gốc &amp; lịch nhắc giao hàng</strong>, <strong>Thông tin doanh nghiệp (Logo, MST, đại diện)</strong>, <strong>Mẫu ghi chú tùy chỉnh</strong>, <em>toàn bộ Ghi chú &amp; định dạng đầy đủ</em> (HTML, bảng biểu, checklist To-do, nhắc hẹn, ảnh &amp; tệp đính kèm), Lịch sử hoạt động và toàn bộ Cài đặt hệ thống.
+            Mọi bản xuất được tự động xác thực SHA-256 trước khi lưu và hỗ trợ mã hóa AES-GCM-256.
           </p>
 
           <div className="p-3.5 rounded-xl bg-black/[0.03] dark:bg-white/[0.04] border border-black/5 dark:border-white/5 space-y-2.5">
@@ -864,6 +906,24 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
             />
           </div>
 
+          {lastExportSummary && !isExportingBackup && (
+            <div className="flex items-center justify-between gap-2 flex-wrap px-3.5 py-2.5 rounded-[14px] bg-emerald-500/10 text-[12px] text-emerald-700 dark:text-emerald-300">
+              <div className="flex items-center gap-2 min-w-0">
+                <SFCheckmarkCircleFill size={14} className="shrink-0" />
+                <span className="truncate">
+                  Đã kiểm chứng SHA-256: <strong className="font-mono">{lastExportSummary.filename}</strong> ({formatBytes(lastExportSummary.bytes)} · {lastExportSummary.attachments} tệp ghi chú · {lastExportSummary.poFiles} tệp PO gốc)
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setLastExportSummary(null)}
+                className="text-[11px] opacity-75 hover:opacity-100 cursor-pointer shrink-0"
+              >
+                Ẩn
+              </button>
+            </div>
+          )}
+
           <div className="pt-1 space-y-2.5">
             <p className="text-[12px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">Tùy chọn khi nhập:</p>
             <div className="flex flex-wrap gap-2">
@@ -872,6 +932,7 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
                   { value: 'skip', label: 'Bỏ qua trùng', desc: 'Dữ liệu đã tồn tại sẽ không bị thay đổi' },
                   { value: 'overwrite', label: 'Ghi đè trùng', desc: 'Dữ liệu trùng sẽ được cập nhật từ backup' },
                   { value: 'merge', label: 'Gộp tất cả', desc: 'Thêm tất cả kể cả trùng (tạo bản mới)' },
+                  { value: 'replace', label: 'Khôi phục sạch', desc: 'Thay thế toàn bộ dữ liệu hiện tại bằng đúng trạng thái file backup (có bản chụp an toàn trước khi ghi)' },
                 ] as { value: BackupImportOptions['conflictStrategy']; label: string; desc: string }[]
               ).map(({ value, label, desc }) => (
                 <button
@@ -932,14 +993,16 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
               >
                 {importResult.success ? '✅ Nhập dữ liệu thành công' : '⚠️ Nhập có lỗi'}
               </p>
-              <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 text-center">
+              <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2 text-center">
                 {[
                   { label: 'Links', count: importResult.links },
                   { label: 'Tài khoản', count: importResult.accounts },
                   { label: 'Cửa hàng', count: importResult.stores },
                   { label: 'Ghi chú', count: importResult.notes },
                   { label: 'Việc cần làm', count: importResult.todos || 0 },
-                  { label: 'Tệp đính kèm', count: importResult.attachments },
+                  { label: 'Tệp ghi chú', count: importResult.attachments },
+                  { label: 'Đơn PO', count: importResult.poOrders || 0 },
+                  { label: 'Tệp PO gốc', count: importResult.poFiles || 0 },
                 ].map(({ label, count }) => (
                   <div key={label} className="p-2 rounded-[10px] bg-white/50 dark:bg-white/5">
                     <div className="text-[18px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] tabular-nums">{count}</div>
@@ -947,6 +1010,14 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
                   </div>
                 ))}
               </div>
+              {importResult.success && (
+                <div className="flex flex-wrap items-center gap-2 text-[11.5px] text-emerald-700 dark:text-emerald-300">
+                  {importResult.verified && <span>• Đã xác thực toàn vẹn SHA-256</span>}
+                  {Boolean(importResult.customTemplates) && <span>• {importResult.customTemplates} mẫu ghi chú tùy chỉnh</span>}
+                  {importResult.companyProfileRestored && <span>• Đã khôi phục hồ sơ doanh nghiệp</span>}
+                  {importResult.secretsRestored && <span>• Đã khôi phục API Key &amp; SMTP</span>}
+                </div>
+              )}
               {importResult.skipped > 0 && (
                 <p className="text-[12px] text-[#86868b] dark:text-[#a1a1a6]">
                   {importResult.skipped} mục bị bỏ qua do trùng lặp (theo chiến lược "{importConflictStrategy}")
@@ -1030,52 +1101,37 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
             </Button>
           </div>
 
-          <div
-            onClick={() => setExportExcelIncludePasswords(!exportExcelIncludePasswords)}
-            className="rounded-[16px] px-4 py-3.5 bg-black/[0.025] dark:bg-white/[0.04] hover:bg-black/[0.04] dark:hover:bg-white/[0.06] border border-black/[0.06] dark:border-white/[0.08] transition-colors duration-180 cursor-pointer flex items-center justify-between gap-4 select-none"
-          >
-            <div className="flex items-center gap-3 min-w-0">
-              <span
-                className={`w-8 h-8 rounded-[9px] flex items-center justify-center shrink-0 transition-colors duration-200 ${
-                  exportExcelIncludePasswords
-                    ? 'bg-[#0071e3]/12 dark:bg-[#2997ff]/18 text-[#0071e3] dark:text-[#2997ff]'
-                    : 'bg-black/[0.05] dark:bg-white/[0.08] text-[#6e6e73] dark:text-[#a1a1a6]'
-                }`}
-              >
-                {exportExcelIncludePasswords ? <SFEye size={15} /> : <SFEyeSlash size={15} />}
-              </span>
-              <div className="min-w-0">
-                <div className="text-[13.5px] font-medium text-[#1d1d1f] dark:text-white tracking-[-0.01em] leading-snug">
-                  Xuất file Excel kèm mật khẩu gốc
+          <div className="rounded-[16px] px-4 py-3.5 bg-black/[0.025] dark:bg-white/[0.04] hover:bg-black/[0.04] dark:hover:bg-white/[0.06] border border-black/[0.06] dark:border-white/[0.08] transition-colors duration-180 select-none">
+            <AppleSwitch
+              checked={exportExcelIncludePasswords}
+              onChange={setExportExcelIncludePasswords}
+              title="Xuất file Excel kèm mật khẩu gốc"
+              activeColor="green"
+              className="w-full"
+              label={
+                <div className="flex items-center gap-3 min-w-0">
+                  <span
+                    className={`w-8 h-8 rounded-[9px] flex items-center justify-center shrink-0 transition-colors duration-200 ${
+                      exportExcelIncludePasswords
+                        ? 'bg-[#0071e3]/12 dark:bg-[#2997ff]/18 text-[#0071e3] dark:text-[#2997ff]'
+                        : 'bg-black/[0.05] dark:bg-white/[0.08] text-[#6e6e73] dark:text-[#a1a1a6]'
+                    }`}
+                  >
+                    {exportExcelIncludePasswords ? <SFEye size={15} /> : <SFEyeSlash size={15} />}
+                  </span>
+                  <div className="min-w-0">
+                    <div className="text-[13.5px] font-medium text-[#1d1d1f] dark:text-white tracking-[-0.01em] leading-snug">
+                      Xuất file Excel kèm mật khẩu gốc
+                    </div>
+                    <p className="text-[12px] text-[#86868b] dark:text-[#a1a1a6] mt-0.5 leading-snug font-normal">
+                      {exportExcelIncludePasswords
+                        ? 'Sheet ACCOUNT sẽ hiển thị mật khẩu gốc khi xuất - hãy cẩn trọng khi chia sẻ tệp.'
+                        : 'Mật khẩu trong sheet ACCOUNT được ẩn dạng •••••••• để an toàn khi chia sẻ.'}
+                    </p>
+                  </div>
                 </div>
-                <p className="text-[12px] text-[#86868b] dark:text-[#a1a1a6] mt-0.5 leading-snug">
-                  {exportExcelIncludePasswords
-                    ? 'Sheet ACCOUNT sẽ hiển thị mật khẩu gốc khi xuất - hãy cẩn trọng khi chia sẻ tệp.'
-                    : 'Mật khẩu trong sheet ACCOUNT được ẩn dạng •••••••• để an toàn khi chia sẻ.'}
-                </p>
-              </div>
-            </div>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={exportExcelIncludePasswords}
-              aria-label="Xuất file Excel kèm mật khẩu gốc"
-              onClick={(e) => {
-                e.stopPropagation();
-                setExportExcelIncludePasswords(!exportExcelIncludePasswords);
-              }}
-              className={`relative inline-flex h-[24px] w-[42px] shrink-0 items-center rounded-full transition-colors duration-200 ease-spring cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/40 ${
-                exportExcelIncludePasswords
-                  ? 'bg-[#34c759] dark:bg-[#30d158]'
-                  : 'bg-black/[0.16] dark:bg-white/[0.22]'
-              }`}
-            >
-              <span
-                className={`inline-block h-[20px] w-[20px] rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,0.22),0_0.5px_1px_rgba(0,0,0,0.1)] transition-transform duration-200 ease-spring ${
-                  exportExcelIncludePasswords ? 'translate-x-[20px]' : 'translate-x-[2px]'
-                }`}
-              />
-            </button>
+              }
+            />
           </div>
 
           <div className="pt-3 border-t border-black/5 dark:border-white/10 flex items-center gap-2 flex-wrap text-xs text-[#76767b]">

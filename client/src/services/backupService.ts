@@ -1,44 +1,79 @@
 import { recordBackupTimestamp } from './backupHealth';
 import { saveOrDownloadFile } from '../lib/platform';
 /**
- * Buyo - Full Backup & Restore Service
- * Format: .buyobackup (and backward-compatible legacy .fmbackup; JSON with SHA-256 checksum)
+ * Buyo - Full Backup & Restore Service (v1.3)
+ * Format: .buyobackup (100% backward-compatible with v1.0-v1.2 .buyobackup & legacy .fmbackup)
  *
- * Covers ALL data: Links, Accounts, Stores, Notes (images + HTML),
- * Attachments (Blob → base64), Activities, System Settings.
+ * Covers ALL user data:
+ * - IndexedDB (all 8 stores atomically): Links, Accounts, Stores, Notes (rich HTML + inline images + To-dos),
+ *   Attachments (Blob -> base64), Activities, Purchase Orders, AND original PO PDF/image files (STORES.PO_FILES)
+ * - localStorage: Company Profile (+ PNG logo), Custom Note/To-do Templates, PO Reminder Settings,
+ *   UI Preferences (theme, lowPowerMode, sidebarCollapsed, todayStripCollapsed, exportExcelIncludePasswords),
+ *   Reminder Email (vault-sealed) & Provider, Preferred AI Model, Privacy Analytics Opt-Out
+ * - Opt-in Encrypted Secrets (AES-GCM-256 mandatory passphrase): Account Passwords, Locked Note Passwords,
+ *   Gemini API Key Pool, SMTP Vault, Preferred Reminder Email
  *
- * Security:
- * - SHA-256 checksum prevents tampered/corrupted imports
- * - HTML sanitizer strips <script>, on*, javascript:, data: URIs from Notes
- * - Max 50MB file size guard
- * - Magic byte verification (must start with valid JSON)
- * - No passwords are ever logged to console or activity records
+ * Integrity & Atomicity:
+ * - Single multi-store readonly IDB snapshot on export (zero torn cross-store references)
+ * - Raw-byte SHA-256 deduplication & per-blob integrity verification on attachments and PO files
+ * - Header + payload SHA-256 binding (`headerChecksum`) + AES-GCM-256 AAD binding on v1.3 encrypted backups
+ * - Post-export envelope self-verification before saving to disk
+ * - Pre-restore disk-backed safety snapshot (`FM_AUTO_SNAPSHOTS_DB`) + single atomic multi-store IDB commit/rollback
+ * - Cross-tab Web Locks barrier + full Zustand/DOM hydration on restore & rollback
  */
 
-import { STORES, idbGetAll, idbPut, idbBulkPut, idbClear } from './storage/indexedDb';
+import {
+  ALL_STORE_NAMES,
+  STORES,
+  idbGetAll,
+  idbReplaceAllStoresAtomic,
+  idbSnapshotAllStores,
+  isQuotaExceededError,
+  notifyCrossTabStorageChange,
+  withExclusiveStorageLock,
+} from './storage/indexedDb';
 import { noteService } from './noteService';
-import { registerSnapshotPayloadProvider } from './autoBackupManager';
-import { cryptoService } from './cryptoService';
+import {
+  readAutoSnapshotById,
+  registerSnapshotPayloadProvider,
+  savePreRestoreSafetySnapshot,
+} from './autoBackupManager';
+import {
+  base64ToBytes,
+  bytesToBase64,
+  cryptoService,
+  sha256HexBytes,
+} from './cryptoService';
 import {
   sealSecret,
   unsealSecret,
   getCachedLocalSecret,
   setCachedLocalSecret,
-  removeCachedLocalSecret,
+  rehydrateUnlockedCache,
+  VAULT_V2_PREFIX,
 } from './localSecretVault';
-import { sanitizeUrl } from '@/lib/utils';
+import { sanitizeNoteHTML, sanitizeUrl } from '@/lib/sanitizeHtml';
 import { useNoteStore } from '@/stores/note-store';
 import { usePOStore } from '@/stores/po-store';
 import { useUiStore, type Theme } from '@/stores/ui-store';
-import type { PurchaseOrderRecord } from '@/types/po';
-import DOMPurify from 'dompurify';
+import { getPOReminderSettings } from './poService';
+import type { PurchaseOrderRecord, StoredPOFile } from '@/types/po';
 import {
   COMPANY_PROFILE_STORAGE_KEY,
+  COMPANY_PROFILE_UPDATED_EVENT,
   getCompanyProfile,
   hasCompanyProfile,
   sanitizeCompanyProfile,
   saveCompanyProfile,
 } from './companyProfileService';
+import {
+  CUSTOM_TEMPLATES_STORAGE_KEY,
+  CUSTOM_TEMPLATES_UPDATED_EVENT,
+  loadCustomNoteTemplates,
+  replaceCustomNoteTemplates,
+  sanitizeCustomNoteTemplates,
+  type QuickNoteTemplate,
+} from '@/components/notes/quick-note/noteTemplates';
 import {
   LinkItem,
   AccountItem,
@@ -47,6 +82,8 @@ import {
   QuickNoteItem,
   CompanyProfile,
   SerializedAttachment,
+  SerializedPOFile,
+  SerializedCustomNoteTemplate,
   EmailProviderType,
   FMBackupFile,
   FMBackupManifest,
@@ -61,14 +98,34 @@ import {
 } from '@/types/workspace';
 import type { StoredAttachment } from './attachmentService';
 
-// ──────────────────────────────────────────────
-// CONSTANTS
-// ──────────────────────────────────────────────
-const MAX_IMPORT_BYTES = 50 * 1024 * 1024; // 50 MB
+// Re-export sanitizers for backward compatibility (canonical leaf module is @/lib/sanitizeHtml)
+export { sanitizeNoteHTML, sanitizeUrl };
+
+// ---------------------------------------------------------------------------
+// CONSTANTS & LIVE STORAGE KEYS
+// ---------------------------------------------------------------------------
+export const MAX_IMPORT_BYTES = 250 * 1024 * 1024; // 250 MB ceiling (supports full workspaces with PO PDFs & attachments)
 const MAX_JSON_DEPTH = 20;
 export const BACKUP_FILE_EXT = '.buyobackup';
 export const LEGACY_BACKUP_FILE_EXT = '.fmbackup';
 const BACKUP_MIME = 'application/json';
+export const SETTINGS_RESTORED_EVENT = 'buyo:settings-restored';
+
+const LIVE_KEYS = {
+  UI_PREFS: 'fm-ui-preferences',
+  SIDEBAR_COLLAPSED: 'fm_sidebar_collapsed',
+  TODAY_STRIP_COLLAPSED: 'fm_today_strip_collapsed',
+  PREFERRED_EMAIL: 'fm_user_preferred_reminder_email',
+  LEGACY_PREFERRED_EMAIL: 'fm_preferred_email',
+  PREFERRED_EMAIL_PROVIDER: 'fm_user_preferred_email_provider',
+  LEGACY_PREFERRED_EMAIL_PROVIDER: 'fm_preferred_email_provider',
+  PREFERRED_AI_MODEL: 'gemini_preferred_model',
+  ANALYTICS_OPT_OUT: 'buyo_analytics_opt_out',
+  LEGACY_ANALYTICS_OPT_OUT: 'fm_analytics_opt_out',
+  PO_REMINDER_SETTINGS: 'fm_po_reminder_settings_v1',
+  COMPANY_PROFILE: COMPANY_PROFILE_STORAGE_KEY,
+  CUSTOM_TEMPLATES: CUSTOM_TEMPLATES_STORAGE_KEY,
+} as const;
 
 /**
  * Accepts .buyobackup and legacy .fmbackup files (case-insensitive), including
@@ -79,15 +136,19 @@ export function isSupportedBackupFilename(filename: string): boolean {
   const base = lower.replace(/\.(?:json|txt)$/i, '');
   return base.endsWith(BACKUP_FILE_EXT) || base.endsWith(LEGACY_BACKUP_FILE_EXT);
 }
+
 const DANGEROUS_PROTO_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 const ALLOWED_THEMES = new Set<Theme>(['light', 'dark', 'auto_time', 'system']);
 const ALLOWED_EMAIL_PROVIDERS = new Set<EmailProviderType>(['gmail', 'outlook', 'mailto']);
-const RICH_NOTE_FORMAT_RE = /<(?:h[1-6]|b|strong|i|em|u|s|strike|del|ins|sub|sup|mark|font|ul|ol|li|blockquote|table|code|pre|hr|img|a|details)\b|\bstyle\s*=/i;
+const RICH_NOTE_FORMAT_RE =
+  /<(?:h[1-6]|b|strong|i|em|u|s|strike|del|ins|sub|sup|mark|font|ul|ol|li|blockquote|table|code|pre|hr|img|a|details)\b|\bstyle\s*=/i;
+const SENSITIVE_SETTINGS_KEY_RE = /api.?key|secret|password|smtp|token|pin|recovery|vault/i;
+const SAFE_BOOLEAN_UI_PREF_KEYS = new Set(['exportExcelIncludePasswords', 'lowPowerMode', 'lowPowerModeUserSet']);
+const SHA256_HEX_RE = /^[a-f0-9]{64}$/i;
 
-/**
- * Rewrite all `data-file-id="..."` (and single-quoted) references inside note HTML
- * according to an `oldId -> newId` remap table so attachments never break after dedup or merge.
- */
+// ---------------------------------------------------------------------------
+// ATTACHMENT / NOTE REFERENCE REMAP HELPERS
+// ---------------------------------------------------------------------------
 export function rewriteAttachmentIdsInHtml(html: string, idMap: Map<string, string>): string {
   if (!html || typeof html !== 'string' || idMap.size === 0) return html;
   return html.replace(/\bdata-file-id=(["'])([^"']+)\1/gi, (match, quote: string, oldId: string) => {
@@ -96,9 +157,6 @@ export function rewriteAttachmentIdsInHtml(html: string, idMap: Map<string, stri
   });
 }
 
-/**
- * Rewrite `data-file-id` references in note HTML and matching image IDs across a list of notes.
- */
 export function rewriteNotesAttachmentIds(notes: QuickNoteItem[], idMap: Map<string, string>): QuickNoteItem[] {
   if (idMap.size === 0) return notes;
   return notes.map((note) => {
@@ -124,29 +182,58 @@ export function rewriteNotesAttachmentIds(notes: QuickNoteItem[], idMap: Map<str
   });
 }
 
-const SENSITIVE_SETTINGS_KEY_RE = /api.?key|secret|password|smtp|token|pin|recovery|vault/i;
+// ---------------------------------------------------------------------------
+// SETTINGS & PREFERENCES COLLECTION (BKP-04 / SEC-10)
+// ---------------------------------------------------------------------------
+function readPreferredReminderEmailUnsealedSync(): string {
+  const cached = getCachedLocalSecret(LIVE_KEYS.PREFERRED_EMAIL);
+  if (cached && cached.trim()) return cached.trim();
+  if (typeof localStorage === 'undefined') return '';
+  const liveRaw = localStorage.getItem(LIVE_KEYS.PREFERRED_EMAIL)?.trim();
+  if (liveRaw && !liveRaw.startsWith(VAULT_V2_PREFIX) && !liveRaw.startsWith('fmv1:')) {
+    return liveRaw;
+  }
+  const legacyRaw = localStorage.getItem(LIVE_KEYS.LEGACY_PREFERRED_EMAIL)?.trim();
+  if (legacyRaw && !legacyRaw.startsWith(VAULT_V2_PREFIX) && !legacyRaw.startsWith('fmv1:')) {
+    return legacyRaw;
+  }
+  return '';
+}
 
 export function collectExportSettings(): FMBackupPayload['settings'] {
   let theme: string = 'system';
   const extraSettings: Record<string, unknown> = {};
 
   try {
-    const liveTheme = useUiStore.getState()?.theme;
-    if (typeof liveTheme === 'string' && ALLOWED_THEMES.has(liveTheme as Theme)) {
-      theme = liveTheme;
+    const liveUi = useUiStore.getState?.();
+    if (liveUi) {
+      if (typeof liveUi.theme === 'string' && ALLOWED_THEMES.has(liveUi.theme as Theme)) {
+        theme = liveUi.theme;
+      }
+      if (typeof liveUi.lowPowerMode === 'boolean') extraSettings.lowPowerMode = liveUi.lowPowerMode;
+      if (typeof liveUi.lowPowerModeUserSet === 'boolean') {
+        extraSettings.lowPowerModeUserSet = liveUi.lowPowerModeUserSet;
+      }
+      if (typeof liveUi.exportExcelIncludePasswords === 'boolean') {
+        extraSettings.exportExcelIncludePasswords = liveUi.exportExcelIncludePasswords;
+      }
     }
   } catch {}
 
   try {
     if (typeof localStorage !== 'undefined') {
-      const uiPref = localStorage.getItem('fm-ui-preferences');
+      const uiPref = localStorage.getItem(LIVE_KEYS.UI_PREFS);
       if (uiPref) {
         const parsed = safeJsonParse<any>(uiPref);
         if (parsed?.state && typeof parsed.state === 'object' && !Array.isArray(parsed.state)) {
           for (const [k, v] of Object.entries(parsed.state)) {
-            if (!DANGEROUS_PROTO_KEYS.has(k) && !SENSITIVE_SETTINGS_KEY_RE.test(k) && v !== undefined) {
+            if (DANGEROUS_PROTO_KEYS.has(k) || v === undefined) continue;
+            if (SAFE_BOOLEAN_UI_PREF_KEYS.has(k) && typeof v === 'boolean') {
               extraSettings[k] = v;
+              continue;
             }
+            if (SENSITIVE_SETTINGS_KEY_RE.test(k)) continue;
+            extraSettings[k] = v;
           }
           if (typeof parsed.state.theme === 'string' && ALLOWED_THEMES.has(parsed.state.theme as Theme)) {
             theme = parsed.state.theme;
@@ -154,29 +241,41 @@ export function collectExportSettings(): FMBackupPayload['settings'] {
         }
       }
 
-      const sidebarCollapsed = localStorage.getItem('fm_sidebar_collapsed');
+      const sidebarCollapsed = localStorage.getItem(LIVE_KEYS.SIDEBAR_COLLAPSED);
       if (sidebarCollapsed === 'true' || sidebarCollapsed === 'false') {
         extraSettings.sidebarCollapsed = sidebarCollapsed === 'true';
       }
 
-      const preferredEmail = localStorage.getItem('fm_preferred_email')?.trim();
+      const todayStripCollapsed = localStorage.getItem(LIVE_KEYS.TODAY_STRIP_COLLAPSED);
+      if (todayStripCollapsed === 'true' || todayStripCollapsed === 'false') {
+        extraSettings.todayStripCollapsed = todayStripCollapsed === 'true';
+      }
+
+      const preferredEmail = readPreferredReminderEmailUnsealedSync();
       if (preferredEmail && preferredEmail.length <= 254) {
         extraSettings.preferredEmail = preferredEmail;
       }
 
-      const preferredProvider = localStorage.getItem('fm_preferred_email_provider')?.trim();
+      const preferredProvider = (
+        localStorage.getItem(LIVE_KEYS.PREFERRED_EMAIL_PROVIDER) ||
+        localStorage.getItem(LIVE_KEYS.LEGACY_PREFERRED_EMAIL_PROVIDER)
+      )?.trim();
       if (preferredProvider && ALLOWED_EMAIL_PROVIDERS.has(preferredProvider as EmailProviderType)) {
         extraSettings.preferredEmailProvider = preferredProvider as EmailProviderType;
       }
 
-      const preferredAiModel = localStorage.getItem('gemini_preferred_model')?.trim();
+      const preferredAiModel = localStorage.getItem(LIVE_KEYS.PREFERRED_AI_MODEL)?.trim();
       if (preferredAiModel && /^[a-z0-9._-]{2,80}$/i.test(preferredAiModel)) {
         extraSettings.preferredAiModel = preferredAiModel;
       }
 
-      const analyticsOptOut = localStorage.getItem('fm_analytics_opt_out');
+      const analyticsOptOut =
+        localStorage.getItem(LIVE_KEYS.ANALYTICS_OPT_OUT) ??
+        localStorage.getItem(LIVE_KEYS.LEGACY_ANALYTICS_OPT_OUT);
       if (analyticsOptOut === '1' || analyticsOptOut === 'true') {
         extraSettings.analyticsOptOut = true;
+      } else if (analyticsOptOut === '0' || analyticsOptOut === 'false') {
+        extraSettings.analyticsOptOut = false;
       }
     }
   } catch {}
@@ -184,12 +283,10 @@ export function collectExportSettings(): FMBackupPayload['settings'] {
   return { ...extraSettings, theme };
 }
 
-const PO_REMINDER_SETTINGS_STORAGE_KEY = 'fm_po_reminder_settings_v1';
-
 function collectPOReminderSettingsForBackup(): Record<string, unknown> | undefined {
   try {
     if (typeof localStorage === 'undefined') return undefined;
-    const raw = localStorage.getItem(PO_REMINDER_SETTINGS_STORAGE_KEY);
+    const raw = localStorage.getItem(LIVE_KEYS.PO_REMINDER_SETTINGS);
     if (!raw) return undefined;
     const parsed = safeJsonParse<Record<string, unknown>>(raw);
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return undefined;
@@ -230,7 +327,9 @@ export function buildBackupManifest(
   activities: ActivityLogItem[],
   settings: FMBackupPayload['settings'],
   purchaseOrders: PurchaseOrderRecord[] = [],
-  companyProfile?: CompanyProfile | null
+  companyProfile?: CompanyProfile | null,
+  poFiles: SerializedPOFile[] = [],
+  customNoteTemplates: SerializedCustomNoteTemplate[] = []
 ): FMBackupManifest {
   const textNotes = allNotes.filter((n) => n.noteType !== 'checklist');
   const todoNotes = allNotes.filter((n) => n.noteType === 'checklist');
@@ -254,6 +353,7 @@ export function buildBackupManifest(
     schemaVersion: FM_BACKUP_VERSION,
     generatedAt: new Date().toISOString(),
     noteFormattingPreserved: true,
+    binaryHashMode: 'raw-bytes',
     links: {
       total: links.length,
       favorites: links.filter((l) => Boolean(l.favorite)).length,
@@ -292,20 +392,22 @@ export function buildBackupManifest(
       received: purchaseOrders.filter((po) => po.status === 'received').length,
       active: purchaseOrders.filter((po) => po.status !== 'received' && po.status !== 'cancelled').length,
     },
+    poFiles: {
+      total: poFiles.length,
+      totalBytes: poFiles.reduce((sum, f) => sum + (Number(f.size) || 0), 0),
+    },
+    customTemplates: {
+      total: customNoteTemplates.length,
+    },
     hasCompanyProfile: hasCompanyProfile(companyProfile),
     activities: { total: activities.length },
     settingsKeys: Object.keys(settings).sort(),
   };
 }
 
-/**
- * Enforce commercial backup security policy for Account passwords:
- * - When `includeAccountPasswords` is true (default), a non-empty passphrase is REQUIRED
- *   so plaintext passwords are NEVER written to an unencrypted .fmbackup file.
- * - When encrypted, passwords are unsealed from the local device vault so the AES-GCM-256
- *   encrypted backup remains portable across devices.
- * - When `includeAccountPasswords` is false, all account password fields are stripped.
- */
+// ---------------------------------------------------------------------------
+// SECRET PREPARATION & RESTORATION
+// ---------------------------------------------------------------------------
 export async function prepareAccountsForBackup(
   rawAccounts: AccountItem[],
   options: Pick<BackupExportOptions, 'includeAccountPasswords' | 'passphrase'> = {}
@@ -342,6 +444,7 @@ const SECRET_BACKUP_KEYS = {
   geminiApiKeysPool: ['fm_gemini_api_keys_pool', 'fm_gemini_keys_pool'] as const,
   geminiApiKey: ['fm_gemini_api_key', 'gemini_api_key'] as const,
   smtpConfig: ['fm_user_smtp_vault', 'fm_local_smtp_config_v1'] as const,
+  preferredReminderEmail: [LIVE_KEYS.PREFERRED_EMAIL, LIVE_KEYS.LEGACY_PREFERRED_EMAIL] as const,
 };
 
 async function readUnsealedLocalSecret(keys: readonly string[]): Promise<string> {
@@ -363,10 +466,6 @@ async function readUnsealedLocalSecret(keys: readonly string[]): Promise<string>
   return '';
 }
 
-/**
- * Collect portable unsealed API Keys & SMTP configuration for encrypted .buyobackup exports.
- * Strictly requires a non-empty AES-GCM-256 passphrase so secrets are NEVER written in plaintext.
- */
 export async function collectSecretsForBackup(
   options: Pick<BackupExportOptions, 'includeSecrets' | 'passphrase'> = {}
 ): Promise<FMBackupSecrets | undefined> {
@@ -378,24 +477,22 @@ export async function collectSecretsForBackup(
     );
   }
 
-  const [geminiApiKeysPool, geminiApiKey, smtpConfig] = await Promise.all([
+  const [geminiApiKeysPool, geminiApiKey, smtpConfig, preferredReminderEmail] = await Promise.all([
     readUnsealedLocalSecret(SECRET_BACKUP_KEYS.geminiApiKeysPool),
     readUnsealedLocalSecret(SECRET_BACKUP_KEYS.geminiApiKey),
     readUnsealedLocalSecret(SECRET_BACKUP_KEYS.smtpConfig),
+    readUnsealedLocalSecret(SECRET_BACKUP_KEYS.preferredReminderEmail),
   ]);
 
   const secrets: FMBackupSecrets = {};
   if (geminiApiKeysPool) secrets.geminiApiKeysPool = geminiApiKeysPool;
   if (geminiApiKey) secrets.geminiApiKey = geminiApiKey;
   if (smtpConfig) secrets.smtpConfig = smtpConfig;
+  if (preferredReminderEmail) secrets.preferredReminderEmail = preferredReminderEmail;
 
   return Object.keys(secrets).length > 0 ? secrets : undefined;
 }
 
-/**
- * Restore portable API Keys & SMTP configuration from a decrypted backup payload,
- * re-sealing each secret with the local device AES-GCM-256 vault.
- */
 export async function restoreBackupSecrets(
   secrets: FMBackupSecrets | undefined,
   conflictStrategy: BackupImportOptions['conflictStrategy'] = 'skip'
@@ -416,10 +513,18 @@ export async function restoreBackupSecrets(
   await applySecret('fm_gemini_api_keys_pool', SECRET_BACKUP_KEYS.geminiApiKeysPool, secrets.geminiApiKeysPool);
   await applySecret('fm_gemini_api_key', SECRET_BACKUP_KEYS.geminiApiKey, secrets.geminiApiKey);
   await applySecret('fm_user_smtp_vault', SECRET_BACKUP_KEYS.smtpConfig, secrets.smtpConfig);
+  await applySecret(
+    LIVE_KEYS.PREFERRED_EMAIL,
+    SECRET_BACKUP_KEYS.preferredReminderEmail,
+    secrets.preferredReminderEmail
+  );
 
   return restoredAny;
 }
 
+// ---------------------------------------------------------------------------
+// JSON & CHECKSUM HELPERS
+// ---------------------------------------------------------------------------
 function assertSafeJsonDepth(value: unknown, depth = 0): void {
   if (depth > MAX_JSON_DEPTH) {
     throw new Error('Cấu trúc dữ liệu JSON quá sâu hoặc không hợp lệ.');
@@ -456,398 +561,236 @@ function constantTimeEqual(a: string, b: string): boolean {
   return diff === 0;
 }
 
-// ──────────────────────────────────────────────
-// SHA-256 CHECKSUM (Web Crypto API - built-in)
-// ──────────────────────────────────────────────
 async function sha256Hex(text: string): Promise<string> {
-  const encoder = new TextEncoder();
-  const data = encoder.encode(text);
-  const hashBuffer = await crypto.subtle.digest('SHA-256', data);
-  const hashArray = Array.from(new Uint8Array(hashBuffer));
-  return hashArray.map((b) => b.toString(16).padStart(2, '0')).join('');
+  return cryptoService.sha256(text);
 }
 
-function decodeHtmlEntitiesForSchemeCheck(raw: string): string {
-  return raw
-    .replace(/&#x([0-9a-f]+);?/gi, (_, hex) => {
-      const code = parseInt(hex, 16);
-      return Number.isFinite(code) && code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : '';
-    })
-    .replace(/&#(\d+);?/g, (_, dec) => {
-      const code = parseInt(dec, 10);
-      return Number.isFinite(code) && code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : '';
-    })
-    // oxlint-disable-next-line no-control-regex -- security sanitizer stripping control chars before URI scheme check
-    .replace(/[\u0000-\u0020\u007F-\u009F\u200B-\u200D\uFEFF]+/g, '')
-    .toLowerCase();
+/**
+ * Deterministic header checksum authenticating envelope metadata + payload checksum (v1.3, BKP-06).
+ */
+export async function computeHeaderChecksum(header: Omit<FMBackupFile['header'], 'headerChecksum'>): Promise<string> {
+  const canonical = JSON.stringify({
+    appName: header.appName,
+    version: header.version,
+    exportedAt: header.exportedAt,
+    encrypted: Boolean(header.encrypted),
+    checksum: header.checksum,
+    totalItems: header.totalItems,
+  });
+  return sha256Hex(canonical);
 }
 
-function isDangerousUriValue(rawVal: string): boolean {
-  const normalized = decodeHtmlEntitiesForSchemeCheck(rawVal);
-  if (!normalized) return false;
-  if (
-    normalized.startsWith('javascript:') ||
-    normalized.startsWith('vbscript:') ||
-    normalized.startsWith('file:') ||
-    normalized.startsWith('blob:')
-  ) {
-    return true;
+function buildEncryptionAad(appName: string, version: string, exportedAt: string): string {
+  return `buyo-backup|${version}|${appName}|${exportedAt}`;
+}
+
+// ---------------------------------------------------------------------------
+// MEMORY-SAFE BLOB <-> BYTES / BASE64 HELPERS (BKP-02 / BKP-05)
+// ---------------------------------------------------------------------------
+async function blobToBytes(blob: Blob): Promise<Uint8Array> {
+  if (typeof blob.arrayBuffer === 'function') {
+    const buf = await blob.arrayBuffer();
+    return new Uint8Array(buf);
   }
-  if (normalized.startsWith('data:')) {
-    // Only allow safe raster image data URIs (explicitly disallow data:image/svg+xml and data:text/html)
-    return !/^data:image\/(?:png|jpeg|jpg|gif|webp);base64,/i.test(normalized);
-  }
-  return false;
-}
-
-// ──────────────────────────────────────────────
-// HTML SANITIZER (DOMPurify + Fallback for Headless/Node environments)
-// Strips malicious content from imported and edited Note HTML
-// ──────────────────────────────────────────────
-export function sanitizeNoteHTML(dirty: string): string {
-  if (!dirty || typeof dirty !== 'string') return '';
-
-  let clean = dirty;
-
-  // 1. First pass through DOMPurify if in DOM environment (Browser / jsdom)
-  if (typeof window !== 'undefined') {
-    try {
-      const purifier = typeof (DOMPurify as any)?.sanitize === 'function'
-        ? DOMPurify
-        : typeof (DOMPurify as any) === 'function'
-        ? (DOMPurify as any)(window)
-        : null;
-
-      if (purifier && typeof purifier.sanitize === 'function') {
-        clean = purifier.sanitize(clean, {
-          ALLOWED_TAGS: [
-            'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'b', 'strong', 'i', 'em', 'u', 's', 'strike', 'del', 'ins',
-            'sub', 'sup', 'small', 'font', 'mark', 'code', 'pre', 'kbd',
-            'ul', 'ol', 'li', 'dl', 'dt', 'dd', 'blockquote', 'details', 'summary', 'figure', 'figcaption',
-            'span', 'div', 'br', 'hr', 'a', 'img',
-            'table', 'caption', 'tr', 'td', 'th', 'tbody', 'thead', 'tfoot', 'colgroup', 'col',
-            'svg', 'line', 'path', 'circle', 'rect', 'polyline', 'polygon', 'button'
-          ],
-          ALLOWED_ATTR: [
-            'href', 'target', 'rel', 'src', 'alt', 'title', 'class', 'style', 'width', 'height',
-            'color', 'face', 'size', 'colspan', 'rowspan', 'align', 'valign', 'start', 'reversed', 'dir', 'open',
-            'role', 'aria-label', 'aria-checked',
-            'contenteditable', 'data-media-type', 'data-checked', 'data-id', 'data-url', 'data-name', 'data-size',
-            'data-file-id', 'data-file-url', 'data-file-name', 'data-file-ext', 'data-file-size', 'data-note-format', 'download',
-            'stroke', 'stroke-width', 'stroke-linecap', 'stroke-linejoin', 'fill', 'viewBox', 'type',
-            'x1', 'y1', 'x2', 'y2', 'd', 'cx', 'cy', 'r', 'x', 'y', 'rx', 'ry', 'points'
-          ],
-          ALLOW_DATA_ATTR: true,
-          FORBID_TAGS: [
-            'script', 'style', 'iframe', 'object', 'embed', 'form', 'input', 'select', 'textarea',
-            'base', 'meta', 'link', 'frame', 'frameset', 'applet', 'template', 'noscript', 'marquee',
-            'math', 'mtext', 'mglyph', 'malignmark', 'annotation-xml',
-            'foreignobject', 'animate', 'animatetransform', 'animatemotion', 'set', 'use', 'handler', 'discard', 'feimage'
-          ],
-          FORBID_ATTR: [
-            'onerror', 'onload', 'onclick', 'onmouseover', 'onfocus', 'onblur', 'onbegin', 'onend',
-            'onanimationstart', 'ontoggle', 'formaction', 'srcdoc', 'xlink:href', 'dynsrc', 'lowsrc'
-          ],
-        });
-      }
-    } catch {}
-  }
-
-  // 2. Headless/Defense-in-depth linear-time HTML tokenizer (zero regex tag/attribute filters)
-  return sanitizeHtmlLinear(clean);
-}
-
-const FORBIDDEN_BLOCK_TAGS = new Set([
-  'script', 'style', 'math', 'foreignobject', 'noscript', 'template', 'iframe', 'object', 'applet',
-]);
-
-const FORBIDDEN_HTML_TAGS = new Set([
-  'script', 'style', 'iframe', 'object', 'embed', 'form', 'input', 'select', 'textarea',
-  'base', 'meta', 'link', 'frame', 'frameset', 'applet', 'template', 'noscript', 'marquee',
-  'math', 'mtext', 'mglyph', 'malignmark', 'annotation-xml',
-  'foreignobject', 'animate', 'animatetransform', 'animatemotion', 'set', 'use', 'handler', 'discard', 'feimage',
-]);
-
-const FORBIDDEN_HTML_ATTRS = new Set([
-  'srcdoc', 'xlink:href', 'formaction', 'dynsrc', 'lowsrc',
-]);
-
-function isDangerousCssValue(styleVal: string): boolean {
-  const lower = styleVal.toLowerCase();
-  return (
-    lower.includes('expression(') ||
-    lower.includes('url(') ||
-    lower.includes('-moz-binding') ||
-    lower.includes('behavior:') ||
-    lower.includes('@import') ||
-    lower.includes('javascript:') ||
-    /(?:expression\s*\(|url\s*\(|behavior\s*:|javascript\s*:)/i.test(styleVal)
-  );
-}
-
-function sanitizeTagAttributes(rawAttrs: string): string {
-  const out: string[] = [];
-  const len = rawAttrs.length;
-  let i = 0;
-
-  while (i < len) {
-    while (i < len && /\s/.test(rawAttrs[i])) i += 1;
-    if (i >= len || rawAttrs[i] === '/') break;
-
-    const nameStart = i;
-    while (i < len && !/[\s=/>]/.test(rawAttrs[i])) i += 1;
-    const attrName = rawAttrs.slice(nameStart, i);
-    if (!attrName) {
-      i += 1;
-      continue;
-    }
-
-    while (i < len && /\s/.test(rawAttrs[i])) i += 1;
-    let hasValue = false;
-    let quoteChar = '';
-    let attrVal = '';
-
-    if (i < len && rawAttrs[i] === '=') {
-      hasValue = true;
-      i += 1;
-      while (i < len && /\s/.test(rawAttrs[i])) i += 1;
-      if (i < len && (rawAttrs[i] === '"' || rawAttrs[i] === "'")) {
-        quoteChar = rawAttrs[i];
-        i += 1;
-        const valStart = i;
-        while (i < len && rawAttrs[i] !== quoteChar) i += 1;
-        attrVal = rawAttrs.slice(valStart, i);
-        if (i < len && rawAttrs[i] === quoteChar) i += 1;
-      } else {
-        const valStart = i;
-        while (i < len && !/[\s>]/.test(rawAttrs[i])) i += 1;
-        attrVal = rawAttrs.slice(valStart, i);
-      }
-    }
-
-    const lowerName = attrName.toLowerCase();
-    if (lowerName.startsWith('on') || FORBIDDEN_HTML_ATTRS.has(lowerName)) {
-      continue;
-    }
-
-    if (hasValue && (lowerName === 'href' || lowerName === 'src' || lowerName === 'action')) {
-      if (isDangerousUriValue(attrVal)) {
-        out.push(`${attrName}=""`);
-        continue;
-      }
-    }
-
-    if (hasValue && lowerName === 'style') {
-      if (isDangerousCssValue(attrVal)) {
-        out.push('style=""');
-        continue;
-      }
-    }
-
-    if (hasValue) {
-      const q = quoteChar || '"';
-      out.push(`${attrName}=${q}${attrVal}${q}`);
-    } else {
-      out.push(attrName);
-    }
-  }
-
-  return out.length > 0 ? ` ${out.join(' ')}` : '';
-}
-
-function sanitizeHtmlLinear(input: string): string {
-  const out: string[] = [];
-  const len = input.length;
-  let i = 0;
-  let skipBlockTag: string | null = null;
-
-  while (i < len) {
-    if (input[i] === '<') {
-      let quote: string | null = null;
-      let closeIdx = -1;
-      for (let j = i + 1; j < len; j += 1) {
-        const c = input[j];
-        if (quote) {
-          if (c === quote) quote = null;
-        } else if (c === '"' || c === "'") {
-          quote = c;
-        } else if (c === '>') {
-          closeIdx = j;
-          break;
-        }
-      }
-      if (closeIdx === -1) {
-        break;
-      }
-
-      const inner = input.slice(i + 1, closeIdx).trim();
-      if (!inner || inner.startsWith('!--')) {
-        i = closeIdx + 1;
-        continue;
-      }
-
-      const isClosing = inner.startsWith('/');
-      const isSelfClosing = !isClosing && inner.endsWith('/');
-      const body = (isClosing ? inner.slice(1) : isSelfClosing ? inner.slice(0, -1) : inner).trim();
-      let nameEnd = 0;
-      while (nameEnd < body.length && !/[\s/]/.test(body[nameEnd])) nameEnd += 1;
-      const tagName = body.slice(0, nameEnd);
-      const lowerTag = tagName.toLowerCase();
-
-      if (skipBlockTag) {
-        if (isClosing && lowerTag === skipBlockTag) {
-          skipBlockTag = null;
-        }
-        i = closeIdx + 1;
-        continue;
-      }
-
-      if (!tagName || FORBIDDEN_HTML_TAGS.has(lowerTag)) {
-        if (!isClosing && !isSelfClosing && FORBIDDEN_BLOCK_TAGS.has(lowerTag)) {
-          skipBlockTag = lowerTag;
-        }
-        i = closeIdx + 1;
-        continue;
-      }
-
-      if (isClosing) {
-        out.push(`</${tagName}>`);
-      } else {
-        const rest = body.slice(nameEnd);
-        const cleanAttrs = sanitizeTagAttributes(rest);
-        out.push(`<${tagName}${cleanAttrs}${isSelfClosing ? ' /' : ''}>`);
-      }
-
-      i = closeIdx + 1;
-      continue;
-    }
-
-    if (!skipBlockTag) {
-      out.push(input[i]);
-    }
-    i += 1;
-  }
-
-  return out.join('');
-}
-
-// ──────────────────────────────────────────────
-// BLOB ↔ BASE64 HELPERS
-// ──────────────────────────────────────────────
-async function blobToBase64(blob: Blob): Promise<string> {
   if (typeof FileReader !== 'undefined') {
-    return new Promise((resolve, reject) => {
+    return new Promise<Uint8Array>((resolve, reject) => {
       const reader = new FileReader();
-      reader.onload = () => resolve((reader.result as string).split(',')[1] ?? '');
-      reader.onerror = () => reject(reader.error);
-      reader.readAsDataURL(blob);
+      reader.onload = () => {
+        if (reader.result instanceof ArrayBuffer) {
+          resolve(new Uint8Array(reader.result));
+        } else {
+          reject(new Error('Không thể đọc dữ liệu nhị phân từ Blob.'));
+        }
+      };
+      reader.onerror = () => reject(reader.error || new Error('Lỗi FileReader khi đọc tệp đính kèm.'));
+      reader.readAsArrayBuffer(blob);
     });
   }
-  const buffer = await blob.arrayBuffer();
-  const bytes = new Uint8Array(buffer);
-  let binary = '';
-  for (let i = 0; i < bytes.length; i++) {
-    binary += String.fromCharCode(bytes[i]);
-  }
-  return btoa(binary);
+  throw new Error('Môi trường không hỗ trợ đọc dữ liệu nhị phân Blob.');
 }
 
-function base64ToBlob(base64: string, mimeType: string): Blob {
-  const bstr = atob(base64);
-  const u8arr = new Uint8Array(bstr.length);
-  for (let i = 0; i < bstr.length; i++) u8arr[i] = bstr.charCodeAt(i);
-  return new Blob([u8arr], { type: mimeType });
+function dataUrlToBytes(dataUrl: string): Uint8Array {
+  const commaIdx = dataUrl.indexOf(',');
+  const b64 = commaIdx >= 0 ? dataUrl.slice(commaIdx + 1) : dataUrl;
+  return base64ToBytes(b64);
 }
 
-// ──────────────────────────────────────────────
-// EXPORT
-// ──────────────────────────────────────────────
-async function exportFullBackup(options: BackupExportOptions = {}): Promise<void> {
-  const { includeActivities = true, includeAccountPasswords = true, includeSecrets = false } = options;
-  const trimmedPassphrase = options.passphrase?.trim() || '';
+function bytesToBlob(bytes: Uint8Array, mimeType: string): Blob {
+  const copy = new Uint8Array(bytes.byteLength);
+  copy.set(bytes);
+  return new Blob([copy.buffer], { type: mimeType || 'application/octet-stream' });
+}
 
-  if ((includeAccountPasswords || includeSecrets) && !trimmedPassphrase) {
-    throw new Error(
-      'Bắt buộc nhập mật khẩu mã hoá (Passphrase) khi sao lưu kèm mật khẩu tài khoản hoặc API Key / SMTP. Hãy nhập mật khẩu bảo vệ hoặc bỏ chọn các mục nhạy cảm.'
-    );
-  }
+// ---------------------------------------------------------------------------
+// INTERNAL PAYLOAD BUILDER (ATOMIC MULTI-STORE SNAPSHOT)
+// ---------------------------------------------------------------------------
+async function buildBackupPayloadInternal(options: {
+  includeActivities: boolean;
+  includeAccountPasswords: boolean;
+  includeSecrets: boolean;
+  includeAttachments: boolean;
+  includePOFiles: boolean;
+  passphrase?: string;
+  allowUnencryptedSecrets?: boolean; // true ONLY for internal encrypted FM_AUTO_SNAPSHOTS_DB payloads
+}): Promise<{
+  payload: FMBackupPayload;
+  payloadStr: string;
+  itemCounts: FMBackupFile['header']['totalItems'];
+}> {
+  // Single atomic readonly IDB transaction across ALL 8 stores (zero torn references - BKP-06)
+  const snapshot = await idbSnapshotAllStores(ALL_STORE_NAMES);
+  const links = (snapshot[STORES.LINKS] as LinkItem[]) || [];
+  const rawAccounts = (snapshot[STORES.ACCOUNTS] as AccountItem[]) || [];
+  const stores = (snapshot[STORES.STORES] as StoreItem[]) || [];
+  const rawNotes = (snapshot[STORES.NOTES] as QuickNoteItem[]) || [];
+  const rawActivities = options.includeActivities
+    ? ((snapshot[STORES.ACTIVITIES] as ActivityLogItem[]) || [])
+    : [];
+  const rawAttachments = options.includeAttachments
+    ? ((snapshot[STORES.ATTACHMENTS] as StoredAttachment[]) || [])
+    : [];
+  const rawPurchaseOrders = (snapshot[STORES.PURCHASE_ORDERS] as PurchaseOrderRecord[]) || [];
+  const rawPOFiles = options.includePOFiles
+    ? ((snapshot[STORES.PO_FILES] as StoredPOFile[]) || [])
+    : [];
 
-  // 1. Collect all data from IndexedDB & noteService in parallel (guarantees both IDB + localStorage cache)
-  const [links, rawAccounts, stores, allNotes, rawActivities, rawAttachments, purchaseOrders] = await Promise.all([
-    idbGetAll<LinkItem>(STORES.LINKS),
-    idbGetAll<AccountItem>(STORES.ACCOUNTS),
-    idbGetAll<StoreItem>(STORES.STORES),
-    noteService.getAllNotes(),
-    includeActivities ? idbGetAll<ActivityLogItem>(STORES.ACTIVITIES) : Promise.resolve([]),
-    idbGetAll<StoredAttachment>(STORES.ATTACHMENTS),
-    idbGetAll<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS).catch(() => [] as PurchaseOrderRecord[]),
-  ]);
-
-  const [accounts, secrets] = await Promise.all([
-    prepareAccountsForBackup(rawAccounts, {
-      includeAccountPasswords,
-      passphrase: trimmedPassphrase,
-    }),
-    collectSecretsForBackup({
-      includeSecrets,
-      passphrase: trimmedPassphrase,
-    }),
-  ]);
-
-  const textNotes = allNotes.filter((n) => n.noteType !== 'checklist');
-  const todoNotes = allNotes.filter((n) => n.noteType === 'checklist');
-
-  // 2. Serialize attachments: Blob → base64 with BUG-012 SHA-256 deduplication + oldId -> newId remap
-  const attachments: SerializedAttachment[] = [];
-  const seenAttachmentHashes = new Map<string, string>(); // hash -> canonical attachment id
-  const exportAttachmentIdRemap = new Map<string, string>(); // dropped dup id -> canonical id
-  for (const att of rawAttachments) {
-    try {
-      if (!att.blob && !att.dataUrl) continue;
-      let dataBase64 = '';
-      if (att.blob) {
-        dataBase64 = await blobToBase64(att.blob);
-      } else if (att.dataUrl) {
-        // Already a data URL - strip prefix
-        const parts = att.dataUrl.split(',');
-        dataBase64 = parts[1] ?? '';
+  // Unseal note passwords for portable backup when encrypted (or internal vault-sealed snapshot)
+  const shouldKeepNotePasswords = options.includeAccountPasswords || Boolean(options.allowUnencryptedSecrets);
+  const allNotes: QuickNoteItem[] = await Promise.all(
+    rawNotes.map(async (note) => {
+      if (!shouldKeepNotePasswords) {
+        return { ...note, password: '' };
       }
-      if (!dataBase64) continue;
-
-      const hash = att.hash || (await sha256Hex(dataBase64));
-      const existingCanonicalId = seenAttachmentHashes.get(hash);
-      if (existingCanonicalId) {
-        if (att.id && att.id !== existingCanonicalId) {
-          exportAttachmentIdRemap.set(att.id, existingCanonicalId);
-        }
-        continue; // BUG-012: Avoid duplicate attachment storage
+      if (!note.password) return note;
+      try {
+        const plain = await unsealSecret(note.password);
+        return { ...note, password: plain };
+      } catch {
+        return { ...note, password: '' };
       }
-      seenAttachmentHashes.set(hash, att.id);
-
-      attachments.push({
-        id: att.id,
-        name: att.name,
-        type: att.type,
-        size: att.size,
-        dataBase64,
-        hash,
-        createdAt: att.createdAt,
-      });
-    } catch {
-      // Skip unreadable attachments - don't fail the whole export
-    }
-  }
-
-  // Rewrite any note HTML data-file-id references that pointed to deduplicated attachment IDs
-  // Strip note passwords when exporting unencrypted (includeAccountPasswords === false)
-  const remappedNotes = rewriteNotesAttachmentIds(allNotes, exportAttachmentIdRemap).map((n) =>
-    includeAccountPasswords ? n : { ...n, password: '' }
+    })
   );
 
-  // 3. Collect full settings, Company Profile, PO reminder settings & granular manifest
+  let accounts: AccountItem[];
+  let secrets: FMBackupSecrets | undefined;
+  if (options.allowUnencryptedSecrets) {
+    accounts = await Promise.all(
+      rawAccounts.map(async (acc) => ({
+        ...acc,
+        password: acc.password ? await unsealSecret(acc.password) : acc.password,
+      }))
+    );
+    secrets = undefined;
+  } else {
+    [accounts, secrets] = await Promise.all([
+      prepareAccountsForBackup(rawAccounts, {
+        includeAccountPasswords: options.includeAccountPasswords,
+        passphrase: options.passphrase,
+      }),
+      collectSecretsForBackup({
+        includeSecrets: options.includeSecrets,
+        passphrase: options.passphrase,
+      }),
+    ]);
+  }
+
+  // Serialize Note Attachments with raw-byte SHA-256 deduplication + oldId -> newId remap (BKP-05)
+  const attachments: SerializedAttachment[] = [];
+  const seenAttachmentHashes = new Map<string, string>();
+  const exportAttachmentIdRemap = new Map<string, string>();
+  for (const att of rawAttachments) {
+    if (!att.blob && !att.dataUrl) {
+      throw new Error(`Tệp đính kèm "${att.name || att.id}" bị thiếu dữ liệu nhị phân - xuất sao lưu bị hủy để tránh bản sao thiếu tệp.`);
+    }
+    let rawBytes: Uint8Array;
+    if (att.blob) {
+      rawBytes = await blobToBytes(att.blob);
+    } else {
+      rawBytes = dataUrlToBytes(att.dataUrl!);
+    }
+    if (rawBytes.byteLength === 0 && (att.size ?? 0) > 0) {
+      throw new Error(`Không thể đọc nội dung tệp đính kèm "${att.name || att.id}".`);
+    }
+
+    const rawHash = await sha256HexBytes(rawBytes);
+    const existingCanonicalId = seenAttachmentHashes.get(rawHash);
+    if (existingCanonicalId) {
+      if (att.id && att.id !== existingCanonicalId) {
+        exportAttachmentIdRemap.set(att.id, existingCanonicalId);
+      }
+      continue;
+    }
+    seenAttachmentHashes.set(rawHash, att.id);
+
+    attachments.push({
+      id: att.id,
+      name: att.name,
+      type: att.type || att.blob?.type || 'application/octet-stream',
+      size: rawBytes.byteLength,
+      dataBase64: bytesToBase64(rawBytes),
+      hash: rawHash,
+      createdAt: att.createdAt,
+    });
+  }
+
+  // Serialize Original PO PDF/Image Files (STORES.PO_FILES) with raw-byte SHA-256 dedup & fileRefId remap (BKP-01)
+  const poFiles: SerializedPOFile[] = [];
+  const seenPoFileHashes = new Map<string, string>();
+  const exportPoFileIdRemap = new Map<string, string>();
+  for (const pf of rawPOFiles) {
+    if (!pf?.blob) {
+      throw new Error(`Tệp gốc đơn PO "${pf?.name || pf?.id || 'unknown'}" bị thiếu dữ liệu nhị phân.`);
+    }
+    const rawBytes = await blobToBytes(pf.blob);
+    if (rawBytes.byteLength === 0 && (pf.size ?? 0) > 0) {
+      throw new Error(`Không thể đọc tệp gốc đơn PO "${pf.name || pf.id}".`);
+    }
+    const rawHash = await sha256HexBytes(rawBytes);
+    const existingCanonicalId = seenPoFileHashes.get(rawHash);
+    if (existingCanonicalId) {
+      if (pf.id && pf.id !== existingCanonicalId) {
+        exportPoFileIdRemap.set(pf.id, existingCanonicalId);
+      }
+      continue;
+    }
+    seenPoFileHashes.set(rawHash, pf.id);
+
+    poFiles.push({
+      id: pf.id,
+      poId: pf.poId,
+      name: pf.name,
+      mimeType: pf.mimeType || pf.blob.type || 'application/pdf',
+      size: rawBytes.byteLength,
+      dataBase64: bytesToBase64(rawBytes),
+      hash: rawHash,
+      createdAt: pf.createdAt,
+    });
+  }
+
+  const purchaseOrders: PurchaseOrderRecord[] =
+    exportPoFileIdRemap.size > 0
+      ? rawPurchaseOrders.map((po) => {
+          if (po.fileRefId && exportPoFileIdRemap.has(po.fileRefId)) {
+            return { ...po, fileRefId: exportPoFileIdRemap.get(po.fileRefId) };
+          }
+          return po;
+        })
+      : rawPurchaseOrders;
+
+  const remappedNotes = rewriteNotesAttachmentIds(allNotes, exportAttachmentIdRemap);
+  const textNotes = remappedNotes.filter((n) => n.noteType !== 'checklist');
+  const todoNotes = remappedNotes.filter((n) => n.noteType === 'checklist');
+
   const settings = collectExportSettings();
+  // When exporting unencrypted file, never write reminder email into plaintext settings
+  if (!options.allowUnencryptedSecrets && !options.passphrase?.trim() && 'preferredEmail' in settings) {
+    delete settings.preferredEmail;
+  }
+
   const companyProfile = getCompanyProfile();
   const poReminderSettings = collectPOReminderSettingsForBackup();
+  const customNoteTemplates: SerializedCustomNoteTemplate[] = loadCustomNoteTemplates();
+
   const manifest = buildBackupManifest(
     links,
     accounts,
@@ -857,10 +800,11 @@ async function exportFullBackup(options: BackupExportOptions = {}): Promise<void
     rawActivities,
     settings,
     purchaseOrders,
-    companyProfile
+    companyProfile,
+    poFiles,
+    customNoteTemplates
   );
 
-  // 4. Build payload (preserves 100% rich note formatting, checklists, reminders, attachments, POs, company profile, activities, settings & encrypted secrets)
   const payload: FMBackupPayload = {
     links,
     accounts,
@@ -869,62 +813,135 @@ async function exportFullBackup(options: BackupExportOptions = {}): Promise<void
     attachments,
     activities: rawActivities,
     poOrders: purchaseOrders,
+    ...(options.includePOFiles ? { poFiles } : {}),
     ...(poReminderSettings ? { poReminderSettings } : {}),
     ...(hasCompanyProfile(companyProfile) ? { companyProfile } : {}),
+    ...(customNoteTemplates.length > 0 ? { customNoteTemplates } : {}),
     settings,
     ...(secrets ? { secrets } : {}),
     manifest,
   };
 
   const payloadStr = JSON.stringify(payload);
+  const itemCounts: FMBackupFile['header']['totalItems'] = {
+    links: links.length,
+    accounts: accounts.length,
+    stores: stores.length,
+    notes: textNotes.length,
+    todos: todoNotes.length,
+    attachments: attachments.length,
+    poOrders: purchaseOrders.length,
+    poFiles: poFiles.length,
+    customTemplates: customNoteTemplates.length,
+  };
+
+  return { payload, payloadStr, itemCounts };
+}
+
+// ---------------------------------------------------------------------------
+// EXPORT (WITH POST-EXPORT SELF-VERIFICATION)
+// ---------------------------------------------------------------------------
+export interface BackupExportSummary {
+  filename: string;
+  bytes: number;
+  encrypted: boolean;
+  verified: boolean;
+  totalItems: FMBackupFile['header']['totalItems'];
+}
+
+async function buildVerifiedBackupEnvelope(
+  options: BackupExportOptions = {}
+): Promise<{ backupFile: FMBackupFile; serialized: string }> {
+  const {
+    includeActivities = true,
+    includeAccountPasswords = true,
+    includeSecrets = false,
+    includeAttachments = true,
+    includePOFiles = true,
+  } = options;
+  const trimmedPassphrase = options.passphrase?.trim() || '';
+
+  if ((includeAccountPasswords || includeSecrets) && !trimmedPassphrase) {
+    throw new Error(
+      'Bắt buộc nhập mật khẩu mã hoá (Passphrase) khi sao lưu kèm mật khẩu tài khoản hoặc API Key / SMTP. Hãy nhập mật khẩu bảo vệ hoặc bỏ chọn các mục nhạy cảm.'
+    );
+  }
+
+  const { payloadStr, itemCounts } = await buildBackupPayloadInternal({
+    includeActivities,
+    includeAccountPasswords,
+    includeSecrets,
+    includeAttachments,
+    includePOFiles,
+    passphrase: trimmedPassphrase || undefined,
+    allowUnencryptedSecrets: false,
+  });
+
+  const exportedAt = new Date().toISOString();
   let finalPayloadStr = payloadStr;
   let isEncrypted = false;
 
-  // If user provided passphrase, encrypt using military-grade AES-GCM-256
-  if (options.passphrase && options.passphrase.trim().length > 0) {
-    const encPackage = await cryptoService.encrypt(payloadStr, options.passphrase.trim());
+  if (trimmedPassphrase.length > 0) {
+    const aad = buildEncryptionAad(BUYO_BACKUP_APP_NAME, FM_BACKUP_VERSION, exportedAt);
+    const encPackage = await cryptoService.encrypt(payloadStr, trimmedPassphrase, aad);
     finalPayloadStr = JSON.stringify(encPackage);
     isEncrypted = true;
   }
 
-  // 5. Compute checksum over the actual payload being saved (ciphertext if encrypted, plaintext if not)
   const checksum = await sha256Hex(finalPayloadStr);
+  const baseHeader: Omit<FMBackupFile['header'], 'headerChecksum'> = {
+    version: FM_BACKUP_VERSION,
+    appName: BUYO_BACKUP_APP_NAME,
+    exportedAt,
+    checksum,
+    encrypted: isEncrypted,
+    totalItems: itemCounts,
+  };
+  const headerChecksum = await computeHeaderChecksum(baseHeader);
 
-  // 6. Build backup file envelope
   const backupFile: FMBackupFile = {
     header: {
-      version: FM_BACKUP_VERSION,
-      appName: BUYO_BACKUP_APP_NAME,
-      exportedAt: new Date().toISOString(),
-      checksum,
-      encrypted: isEncrypted,
-      totalItems: {
-        links: links.length,
-        accounts: accounts.length,
-        stores: stores.length,
-        notes: textNotes.length,
-        todos: todoNotes.length,
-        attachments: attachments.length,
-        poOrders: purchaseOrders.length,
-      },
+      ...baseHeader,
+      headerChecksum,
     },
     payload: finalPayloadStr,
   };
 
-  // 7. Trigger download (compact JSON reduces .buyobackup size significantly)
-  const blob = new Blob([JSON.stringify(backupFile)], { type: BACKUP_MIME });
-  const dateStr = new Date().toISOString().slice(0, 10);
-  const encSuffix = isEncrypted ? '_Encrypted' : '';
-  const filename = `Buyo_Backup_${dateStr}${encSuffix}${BACKUP_FILE_EXT}`;
-  const result = await saveOrDownloadFile({ blob, filename, mimeType: BACKUP_MIME });
-  if (result.saved) {
-    recordBackupTimestamp();
+  const serialized = JSON.stringify(backupFile);
+
+  // Post-export self-verification (BKP-06): re-verify serialized envelope & checksums before saving
+  const selfCheck = await validateParsedBackupEnvelope(safeJsonParse<FMBackupFile>(serialized));
+  if (!selfCheck.valid) {
+    throw new Error(`Tự kiểm tra bản sao lưu thất bại: ${selfCheck.error || 'checksum không hợp lệ'}`);
   }
+
+  return { backupFile, serialized };
 }
 
-// ──────────────────────────────────────────────
-// VALIDATE (before import)
-// ──────────────────────────────────────────────
+async function exportFullBackup(options: BackupExportOptions = {}): Promise<BackupExportSummary> {
+  return withExclusiveStorageLock('buyo_backup_restore_lock', async () => {
+    const { backupFile, serialized } = await buildVerifiedBackupEnvelope(options);
+    const blob = new Blob([serialized], { type: BACKUP_MIME });
+    const dateStr = backupFile.header.exportedAt.slice(0, 10);
+    const encSuffix = backupFile.header.encrypted ? '_Encrypted' : '';
+    const filename = `Buyo_Backup_${dateStr}${encSuffix}${BACKUP_FILE_EXT}`;
+    const result = await saveOrDownloadFile({ blob, filename, mimeType: BACKUP_MIME });
+    if (result.saved) {
+      recordBackupTimestamp();
+    }
+    return {
+      filename,
+      bytes: blob.size,
+      encrypted: backupFile.header.encrypted,
+      verified: true,
+      totalItems: backupFile.header.totalItems,
+    };
+  });
+}
+
+// ---------------------------------------------------------------------------
+// VALIDATE (BEFORE IMPORT)
+// ---------------------------------------------------------------------------
 export interface BackupValidationResult {
   valid: boolean;
   header?: FMBackupFile['header'];
@@ -932,13 +949,71 @@ export interface BackupValidationResult {
   error?: string;
 }
 
-async function validateBackupFile(file: File): Promise<BackupValidationResult> {
-  // Guard 1: file size
-  if (file.size > MAX_IMPORT_BYTES) {
-    return { valid: false, error: `File quá lớn (${(file.size / 1024 / 1024).toFixed(1)} MB). Tối đa 50 MB.` };
+async function validateParsedBackupEnvelope(parsed: FMBackupFile): Promise<BackupValidationResult> {
+  const h = parsed?.header;
+  if (
+    !h ||
+    typeof h !== 'object' ||
+    !ACCEPTED_BACKUP_APP_NAMES.has(h.appName) ||
+    !h.version ||
+    typeof h.checksum !== 'string' ||
+    !SHA256_HEX_RE.test(h.checksum) ||
+    !h.exportedAt
+  ) {
+    return { valid: false, error: 'File không phải backup hợp lệ của Buyo.' };
   }
 
-  // Guard 2: read and parse JSON
+  // Version compatibility: 100% backward compatible with v1.0, v1.1, v1.2 and v1.3
+  const supportedVersions = ['1.0', '1.1', '1.2', '1.3'];
+  if (!supportedVersions.includes(h.version as string) && !String(h.version).startsWith('1.')) {
+    return {
+      valid: false,
+      error: `Phiên bản backup (${h.version}) không tương thích với phiên bản hiện tại (${FM_BACKUP_VERSION}).`,
+    };
+  }
+
+  if (!parsed.payload || typeof parsed.payload !== 'string') {
+    return { valid: false, error: 'File backup không có dữ liệu payload.' };
+  }
+
+  // Constant-time SHA-256 verification over payload
+  const computedChecksum = await sha256Hex(parsed.payload);
+  if (!constantTimeEqual(computedChecksum.toLowerCase(), h.checksum.toLowerCase())) {
+    return {
+      valid: false,
+      error: 'Checksum không khớp - file có thể đã bị chỉnh sửa hoặc hỏng. Import bị từ chối để bảo vệ dữ liệu.',
+    };
+  }
+
+  // v1.3 header authentication binding (verifies version, appName, exportedAt, encrypted, totalItems, checksum)
+  if (h.headerChecksum !== undefined) {
+    if (typeof h.headerChecksum !== 'string' || !SHA256_HEX_RE.test(h.headerChecksum)) {
+      return {
+        valid: false,
+        error: 'Chữ ký kiểm tra Header không hợp lệ - file có thể đã bị chỉnh sửa.',
+      };
+    }
+    const { headerChecksum: _ignored, ...baseHeader } = h;
+    const expectedHeaderChecksum = await computeHeaderChecksum(baseHeader);
+    if (!constantTimeEqual(expectedHeaderChecksum.toLowerCase(), h.headerChecksum.toLowerCase())) {
+      return {
+        valid: false,
+        error: 'Checksum Header không khớp - thông tin đầu tệp sao lưu đã bị chỉnh sửa. Import bị từ chối.',
+      };
+    }
+  }
+
+  return { valid: true, header: h, parsed };
+}
+
+async function validateBackupFile(file: File): Promise<BackupValidationResult> {
+  if (file.size > MAX_IMPORT_BYTES) {
+    return {
+      valid: false,
+      error: `File quá lớn (${(file.size / 1024 / 1024).toFixed(1)} MB). Tối đa ${Math.round(MAX_IMPORT_BYTES / (1024 * 1024))} MB.`,
+    };
+  }
+
   let raw: string;
   try {
     raw = await file.text();
@@ -946,7 +1021,6 @@ async function validateBackupFile(file: File): Promise<BackupValidationResult> {
     return { valid: false, error: 'Không thể đọc file. File có thể bị hỏng.' };
   }
 
-  // Guard 3: starts with valid JSON object
   const trimmed = raw.trimStart();
   if (!trimmed.startsWith('{')) {
     return { valid: false, error: 'Định dạng file không hợp lệ (không phải .buyobackup hoặc .fmbackup).' };
@@ -959,66 +1033,41 @@ async function validateBackupFile(file: File): Promise<BackupValidationResult> {
     return { valid: false, error: 'File JSON bị lỗi hoặc không hoàn chỉnh.' };
   }
 
-  // Guard 4: check required header fields (accepts both BUYO and legacy FM_WORKSPACE)
-  const h = parsed?.header;
-  if (
-    !h ||
-    typeof h !== 'object' ||
-    !ACCEPTED_BACKUP_APP_NAMES.has(h.appName) ||
-    !h.version ||
-    typeof h.checksum !== 'string' ||
-    !/^[a-f0-9]{64}$/i.test(h.checksum) ||
-    !h.exportedAt
-  ) {
-    return { valid: false, error: 'File không phải backup hợp lệ của Buyo.' };
-  }
-
-  // Guard 5: version compatibility (100% backward compatible with v1.0, v1.1 and v1.2)
-  const supportedVersions = ['1.0', '1.1', '1.2'];
-  if (!supportedVersions.includes(h.version as any) && !String(h.version).startsWith('1.')) {
-    return {
-      valid: false,
-      error: `Phiên bản backup (${h.version}) không tương thích với phiên bản hiện tại (${FM_BACKUP_VERSION}).`,
-    };
-  }
-
-  // Guard 6: checksum integrity (constant-time SHA-256 comparison)
-  if (!parsed.payload || typeof parsed.payload !== 'string') {
-    return { valid: false, error: 'File backup không có dữ liệu payload.' };
-  }
-
-  const computedChecksum = await sha256Hex(parsed.payload);
-  if (!constantTimeEqual(computedChecksum.toLowerCase(), h.checksum.toLowerCase())) {
-    return {
-      valid: false,
-      error: 'Checksum không khớp - file có thể đã bị chỉnh sửa hoặc hỏng. Import bị từ chối để bảo vệ dữ liệu.',
-    };
-  }
-
-  return { valid: true, header: h, parsed };
+  return validateParsedBackupEnvelope(parsed);
 }
 
+// ---------------------------------------------------------------------------
+// WORKSPACE SNAPSHOT & CLEAN ATOMIC ROLLBACK (BKP-03)
+// ---------------------------------------------------------------------------
 interface WorkspaceRollbackSnapshot {
-  links: LinkItem[];
-  accounts: AccountItem[];
-  stores: StoreItem[];
-  notes: QuickNoteItem[];
-  activities: ActivityLogItem[];
-  attachments: StoredAttachment[];
-  purchaseOrders: PurchaseOrderRecord[];
-  uiPreferencesRaw: string | null;
-  sidebarCollapsedRaw: string | null;
-  preferredEmailRaw: string | null;
-  preferredEmailProviderRaw: string | null;
-  preferredAiModelRaw: string | null;
-  analyticsOptOutRaw: string | null;
-  companyProfileRaw: string | null;
-  poReminderSettingsRaw: string | null;
-  geminiApiKeysPoolRaw: string | null;
-  geminiApiKeyRaw: string | null;
-  smtpVaultRaw: string | null;
-  theme: Theme;
+  stores: Record<(typeof ALL_STORE_NAMES)[number], unknown[]>;
+  rawLocalStorage: Record<string, string | null>;
+  uiState: {
+    theme: Theme;
+    lowPowerMode: boolean;
+    lowPowerModeUserSet: boolean;
+    exportExcelIncludePasswords: boolean;
+  };
 }
+
+const ROLLBACK_LOCALSTORAGE_KEYS: readonly string[] = [
+  LIVE_KEYS.UI_PREFS,
+  LIVE_KEYS.SIDEBAR_COLLAPSED,
+  LIVE_KEYS.TODAY_STRIP_COLLAPSED,
+  LIVE_KEYS.PREFERRED_EMAIL,
+  LIVE_KEYS.LEGACY_PREFERRED_EMAIL,
+  LIVE_KEYS.PREFERRED_EMAIL_PROVIDER,
+  LIVE_KEYS.LEGACY_PREFERRED_EMAIL_PROVIDER,
+  LIVE_KEYS.PREFERRED_AI_MODEL,
+  LIVE_KEYS.ANALYTICS_OPT_OUT,
+  LIVE_KEYS.LEGACY_ANALYTICS_OPT_OUT,
+  LIVE_KEYS.COMPANY_PROFILE,
+  LIVE_KEYS.PO_REMINDER_SETTINGS,
+  LIVE_KEYS.CUSTOM_TEMPLATES,
+  'fm_gemini_api_keys_pool',
+  'fm_gemini_api_key',
+  'fm_user_smtp_vault',
+];
 
 function restoreOptionalStorageKey(key: string, value: string | null): void {
   if (typeof localStorage === 'undefined') return;
@@ -1026,748 +1075,1043 @@ function restoreOptionalStorageKey(key: string, value: string | null): void {
   else localStorage.removeItem(key);
 }
 
-async function restoreWorkspaceSnapshot(snapshot: WorkspaceRollbackSnapshot): Promise<void> {
-  const restoreStore = async <T>(storeName: (typeof STORES)[keyof typeof STORES], items: T[]) => {
-    await idbClear(storeName);
-    if (items.length > 0) {
-      await idbBulkPut<T>(storeName, items);
+function dispatchPostHydrationEvents(detail?: {
+  sidebarCollapsed?: boolean;
+  todayStripCollapsed?: boolean;
+  secretsRestored?: boolean;
+}): void {
+  if (typeof window === 'undefined' || typeof window.dispatchEvent !== 'function') return;
+  try {
+    window.dispatchEvent(new CustomEvent('fm:workspace-refresh'));
+    window.dispatchEvent(new CustomEvent(COMPANY_PROFILE_UPDATED_EVENT, { detail: getCompanyProfile() }));
+    window.dispatchEvent(new CustomEvent(CUSTOM_TEMPLATES_UPDATED_EVENT, { detail: loadCustomNoteTemplates() }));
+    window.dispatchEvent(new Event('buyo:analytics-pref-changed'));
+    window.dispatchEvent(new CustomEvent(SETTINGS_RESTORED_EVENT, { detail: detail || {} }));
+    if (detail?.secretsRestored) {
+      window.dispatchEvent(new CustomEvent('fm:api-key-health'));
     }
-  };
-
-  await restoreStore(STORES.LINKS, snapshot.links);
-  await restoreStore(STORES.ACCOUNTS, snapshot.accounts);
-  await restoreStore(STORES.STORES, snapshot.stores);
-  await restoreStore(STORES.NOTES, snapshot.notes);
-  await restoreStore(STORES.ACTIVITIES, snapshot.activities);
-  await restoreStore(STORES.ATTACHMENTS, snapshot.attachments);
-  await restoreStore(STORES.PURCHASE_ORDERS, snapshot.purchaseOrders);
-
-  try {
-    restoreOptionalStorageKey('fm-ui-preferences', snapshot.uiPreferencesRaw);
-    restoreOptionalStorageKey('fm_sidebar_collapsed', snapshot.sidebarCollapsedRaw);
-    restoreOptionalStorageKey('fm_preferred_email_provider', snapshot.preferredEmailProviderRaw);
-    restoreOptionalStorageKey('gemini_preferred_model', snapshot.preferredAiModelRaw);
-    restoreOptionalStorageKey('fm_analytics_opt_out', snapshot.analyticsOptOutRaw);
-    restoreOptionalStorageKey(COMPANY_PROFILE_STORAGE_KEY, snapshot.companyProfileRaw);
-    restoreOptionalStorageKey(PO_REMINDER_SETTINGS_STORAGE_KEY, snapshot.poReminderSettingsRaw);
-    if (snapshot.preferredEmailRaw === null) removeCachedLocalSecret('fm_preferred_email');
-    else await setCachedLocalSecret('fm_preferred_email', snapshot.preferredEmailRaw);
-    if (snapshot.geminiApiKeysPoolRaw === null) removeCachedLocalSecret('fm_gemini_api_keys_pool');
-    else await setCachedLocalSecret('fm_gemini_api_keys_pool', snapshot.geminiApiKeysPoolRaw);
-    if (snapshot.geminiApiKeyRaw === null) removeCachedLocalSecret('fm_gemini_api_key');
-    else await setCachedLocalSecret('fm_gemini_api_key', snapshot.geminiApiKeyRaw);
-    if (snapshot.smtpVaultRaw === null) removeCachedLocalSecret('fm_user_smtp_vault');
-    else await setCachedLocalSecret('fm_user_smtp_vault', snapshot.smtpVaultRaw);
-  } catch {}
-
-  try {
-    useUiStore.getState().setTheme(snapshot.theme);
-  } catch {}
-
-  try {
-    noteService.saveLocalStorageNotesDirect(snapshot.notes);
   } catch {}
 }
 
-// ──────────────────────────────────────────────
-// IMPORT
-// ──────────────────────────────────────────────
+async function restoreWorkspaceSnapshot(snapshot: WorkspaceRollbackSnapshot): Promise<void> {
+  // 1. Restore ALL 8 IndexedDB stores in a SINGLE atomic transaction
+  await idbReplaceAllStoresAtomic(snapshot.stores);
+
+  // 2. Restore exact raw localStorage entries (INCLUDING raw fmv2: ciphertexts without double-sealing or poisoning RAM!)
+  try {
+    for (const [key, value] of Object.entries(snapshot.rawLocalStorage)) {
+      restoreOptionalStorageKey(key, value);
+    }
+    // Cleanly decrypt restored fmv2: entries into unlockedSecretCache RAM
+    await rehydrateUnlockedCache();
+  } catch {}
+
+  // 3. Restore in-memory Zustand stores atomically (zero stale overwrite)
+  try {
+    useUiStore.setState({
+      theme: snapshot.uiState.theme,
+      lowPowerMode: snapshot.uiState.lowPowerMode,
+      lowPowerModeUserSet: snapshot.uiState.lowPowerModeUserSet,
+      exportExcelIncludePasswords: snapshot.uiState.exportExcelIncludePasswords,
+    });
+  } catch {}
+
+  try {
+    usePOStore.setState({ reminderSettings: getPOReminderSettings() });
+  } catch {}
+
+  try {
+    noteService.saveLocalStorageNotesDirect((snapshot.stores[STORES.NOTES] as QuickNoteItem[]) || []);
+    await Promise.all([
+      useNoteStore.getState().loadNotes(),
+      usePOStore.getState().loadOrders({ silent: true }),
+    ]);
+  } catch {}
+
+  dispatchPostHydrationEvents({ secretsRestored: true });
+}
+
+// ---------------------------------------------------------------------------
+// MANIFEST VERIFICATION (BKP-06)
+// ---------------------------------------------------------------------------
+function verifyPayloadAgainstManifest(payload: FMBackupPayload): string | null {
+  const manifest = payload.manifest;
+  if (!manifest || typeof manifest !== 'object') return null;
+
+  const linksCount = Array.isArray(payload.links) ? payload.links.length : 0;
+  const accountsCount = Array.isArray(payload.accounts) ? payload.accounts.length : 0;
+  const storesCount = Array.isArray(payload.stores) ? payload.stores.length : 0;
+  const notesArr = Array.isArray(payload.notes) ? payload.notes : [];
+  const textNotesCount = notesArr.filter((n) => n?.noteType !== 'checklist').length;
+  const todosCount = notesArr.filter((n) => n?.noteType === 'checklist').length;
+  const attachmentsCount = Array.isArray(payload.attachments) ? payload.attachments.length : 0;
+  const poOrdersCount = Array.isArray(payload.poOrders) ? payload.poOrders.length : 0;
+  const poFilesCount = Array.isArray(payload.poFiles) ? payload.poFiles.length : 0;
+
+  if (manifest.links && manifest.links.total !== linksCount) {
+    return `Manifest không khớp số lượng Links (manifest=${manifest.links.total}, thực tế=${linksCount}).`;
+  }
+  if (manifest.accounts && manifest.accounts.total !== accountsCount) {
+    return `Manifest không khớp số lượng Tài khoản (manifest=${manifest.accounts.total}, thực tế=${accountsCount}).`;
+  }
+  if (manifest.stores && manifest.stores.total !== storesCount) {
+    return `Manifest không khớp số lượng Cửa hàng (manifest=${manifest.stores.total}, thực tế=${storesCount}).`;
+  }
+  if (manifest.notes && manifest.notes.total !== textNotesCount) {
+    return `Manifest không khớp số lượng Ghi chú (manifest=${manifest.notes.total}, thực tế=${textNotesCount}).`;
+  }
+  if (manifest.todos && manifest.todos.total !== todosCount) {
+    return `Manifest không khớp số lượng Việc cần làm (manifest=${manifest.todos.total}, thực tế=${todosCount}).`;
+  }
+  if (manifest.attachments && manifest.attachments.total !== attachmentsCount) {
+    return `Manifest không khớp số lượng Tệp đính kèm (manifest=${manifest.attachments.total}, thực tế=${attachmentsCount}).`;
+  }
+  if (manifest.poOrders && manifest.poOrders.total !== poOrdersCount) {
+    return `Manifest không khớp số lượng Đơn PO (manifest=${manifest.poOrders.total}, thực tế=${poOrdersCount}).`;
+  }
+  if (manifest.poFiles && manifest.poFiles.total !== poFilesCount) {
+    return `Manifest không khớp số lượng Tệp PO gốc (manifest=${manifest.poFiles.total}, thực tế=${poFilesCount}).`;
+  }
+  return null;
+}
+
+// ---------------------------------------------------------------------------
+// IMPORT (STAGED + ATOMIC MULTI-STORE COMMIT + DISK PRE-RESTORE SNAPSHOT)
+// ---------------------------------------------------------------------------
+interface InternalImportOptions extends BackupImportOptions {
+  /** When restoring a lightweight auto-snapshot (without binaries), keep existing IDB attachments/PO files still referenced. */
+  preserveReferencedBinariesOnReplace?: boolean;
+  /** Skip creating a nested pre-restore snapshot (e.g. during tests if disabled). */
+  skipPreRestoreSnapshot?: boolean;
+}
+
 async function importFullBackup(
   fileOrParsed: File | FMBackupFile,
-  options: BackupImportOptions,
+  options: InternalImportOptions,
   onProgress?: (msg: string) => void
 ): Promise<BackupImportResult> {
-  const progress = (msg: string) => onProgress?.(msg);
+  return withExclusiveStorageLock('buyo_backup_restore_lock', async () => {
+    const progress = (msg: string) => onProgress?.(msg);
 
-  const result: BackupImportResult = {
-    success: false,
-    links: 0,
-    accounts: 0,
-    stores: 0,
-    notes: 0,
-    todos: 0,
-    attachments: 0,
-    poOrders: 0,
-    poFolders: 0,
-    skipped: 0,
-    errors: [],
-  };
+    const result: BackupImportResult = {
+      success: false,
+      links: 0,
+      accounts: 0,
+      stores: 0,
+      notes: 0,
+      todos: 0,
+      attachments: 0,
+      poOrders: 0,
+      poFiles: 0,
+      customTemplates: 0,
+      poFolders: 0,
+      verified: false,
+      warnings: [],
+      skipped: 0,
+      errors: [],
+    };
 
-  // ── Step 1: Validate (single-pass: reuse already-validated FMBackupFile when provided)
-  let backupFile: FMBackupFile;
-  const isFileInput =
-    typeof fileOrParsed === 'object' &&
-    fileOrParsed !== null &&
-    typeof (fileOrParsed as File).text === 'function';
+    // Step 1: ALWAYS verify envelope & checksums (even when passed a pre-parsed FMBackupFile - BKP-06)
+    let backupFile: FMBackupFile;
+    const isFileInput =
+      typeof fileOrParsed === 'object' &&
+      fileOrParsed !== null &&
+      typeof (fileOrParsed as File).text === 'function';
 
-  if (isFileInput) {
-    progress('Đang xác thực file backup...');
-    const validation = await validateBackupFile(fileOrParsed as File);
+    progress('Đang xác thực toàn vẹn tệp sao lưu...');
+    const validation = isFileInput
+      ? await validateBackupFile(fileOrParsed as File)
+      : await validateParsedBackupEnvelope(fileOrParsed as FMBackupFile);
+
     if (!validation.valid || !validation.parsed) {
       result.errors.push(validation.error ?? 'Lỗi xác thực không xác định');
       return result;
     }
     backupFile = validation.parsed;
-  } else {
-    const candidate = fileOrParsed as FMBackupFile;
-    if (!candidate?.header || typeof candidate.payload !== 'string') {
-      result.errors.push('Dữ liệu backup đã phân tích không hợp lệ.');
+
+    // Step 2: Decrypt (with v1.3 AAD check when bound) & parse payload BEFORE any writes
+    let payload: FMBackupPayload;
+    try {
+      if (backupFile.header.encrypted) {
+        if (!options.passphrase || options.passphrase.trim().length === 0) {
+          result.errors.push('File sao lưu này đã được mã hóa bảo vệ. Vui lòng nhập mật khẩu để giải mã.');
+          return result;
+        }
+        try {
+          const encPackage = safeJsonParse<any>(backupFile.payload);
+          const aad = buildEncryptionAad(
+            backupFile.header.appName,
+            backupFile.header.version,
+            backupFile.header.exportedAt
+          );
+          const decryptedStr = await cryptoService.decrypt(encPackage, options.passphrase.trim(), aad);
+          payload = safeJsonParse<FMBackupPayload>(decryptedStr);
+        } catch (decErr: any) {
+          result.errors.push(decErr?.message || 'Mật khẩu giải mã không chính xác.');
+          return result;
+        }
+      } else {
+        payload = safeJsonParse<FMBackupPayload>(backupFile.payload);
+      }
+      if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+        throw new Error('Invalid backup payload structure');
+      }
+    } catch {
+      result.errors.push('Không thể giải mã payload từ file backup.');
       return result;
     }
-    backupFile = candidate;
-  }
 
-  // ── Step 2: Decrypt & parse payload (prototype-pollution & depth protected) BEFORE any writes
-  let payload: FMBackupPayload;
-  try {
-    if (backupFile.header.encrypted) {
-      if (!options.passphrase || options.passphrase.trim().length === 0) {
-        result.errors.push('File sao lưu này đã được mã hóa bảo vệ. Vui lòng nhập mật khẩu để giải mã.');
-        return result;
+    // Verify payload counts against manifest (BKP-06)
+    const manifestMismatch = verifyPayloadAgainstManifest(payload);
+    if (manifestMismatch) {
+      result.errors.push(`Dữ liệu sao lưu không toàn vẹn: ${manifestMismatch}`);
+      return result;
+    }
+
+    const {
+      conflictStrategy,
+      restoreSettings = false,
+      restoreSecrets = true,
+      preserveReferencedBinariesOnReplace = false,
+      skipPreRestoreSnapshot = false,
+    } = options;
+    const isReplaceMode = conflictStrategy === 'replace';
+    const isRawByteHashMode = payload.manifest?.binaryHashMode === 'raw-bytes';
+    const now = new Date().toISOString();
+
+    // Step 3: Capture full atomic pre-import snapshot across ALL 8 stores (NEVER swallow errors - BKP-03)
+    progress('Đang tạo bản chụp an toàn trước khi khôi phục...');
+    const preStores = await idbSnapshotAllStores(ALL_STORE_NAMES);
+    const existingLinks = ((preStores[STORES.LINKS] as LinkItem[]) || []).map((x) => ({ ...x }));
+    const existingAccounts = ((preStores[STORES.ACCOUNTS] as AccountItem[]) || []).map((x) => ({ ...x }));
+    const existingStores = ((preStores[STORES.STORES] as StoreItem[]) || []).map((x) => ({ ...x }));
+    const existingNotes = ((preStores[STORES.NOTES] as QuickNoteItem[]) || []).map((x) => ({ ...x }));
+    const existingActivities = ((preStores[STORES.ACTIVITIES] as ActivityLogItem[]) || []).map((x) => ({ ...x }));
+    const existingAttachments = ((preStores[STORES.ATTACHMENTS] as StoredAttachment[]) || []).map((x) => ({ ...x }));
+    const existingPOs = ((preStores[STORES.PURCHASE_ORDERS] as PurchaseOrderRecord[]) || []).map((x) => ({ ...x }));
+    const existingPOFiles = ((preStores[STORES.PO_FILES] as StoredPOFile[]) || []).map((x) => ({ ...x }));
+
+    const rawLocalStorage: Record<string, string | null> = {};
+    try {
+      if (typeof localStorage !== 'undefined') {
+        for (const key of ROLLBACK_LOCALSTORAGE_KEYS) {
+          rawLocalStorage[key] = localStorage.getItem(key);
+        }
       }
+    } catch {}
+
+    const prevUi = useUiStore.getState();
+    const rollbackSnapshot: WorkspaceRollbackSnapshot = {
+      stores: {
+        [STORES.LINKS]: existingLinks.map((x) => ({ ...x })),
+        [STORES.ACCOUNTS]: existingAccounts.map((x) => ({ ...x })),
+        [STORES.STORES]: existingStores.map((x) => ({ ...x })),
+        [STORES.NOTES]: existingNotes.map((x) => ({ ...x })),
+        [STORES.ACTIVITIES]: existingActivities.map((x) => ({ ...x })),
+        [STORES.ATTACHMENTS]: existingAttachments.map((x) => ({ ...x })),
+        [STORES.PURCHASE_ORDERS]: existingPOs.map((x) => ({ ...x })),
+        [STORES.PO_FILES]: existingPOFiles.map((x) => ({ ...x })),
+      },
+      rawLocalStorage,
+      uiState: {
+        theme: prevUi.theme,
+        lowPowerMode: prevUi.lowPowerMode,
+        lowPowerModeUserSet: prevUi.lowPowerModeUserSet,
+        exportExcelIncludePasswords: prevUi.exportExcelIncludePasswords,
+      },
+    };
+
+    // Persist a disk-backed pre-restore safety checkpoint in FM_AUTO_SNAPSHOTS_DB if workspace has existing data
+    const hasExistingData =
+      existingLinks.length +
+        existingAccounts.length +
+        existingStores.length +
+        existingNotes.length +
+        existingPOs.length >
+      0;
+    if (hasExistingData && !skipPreRestoreSnapshot) {
       try {
-        const encPackage = safeJsonParse<any>(backupFile.payload);
-        const decryptedStr = await cryptoService.decrypt(encPackage, options.passphrase.trim());
-        payload = safeJsonParse<FMBackupPayload>(decryptedStr);
-      } catch (decErr: any) {
-        result.errors.push(decErr.message || 'Mật khẩu giải mã không chính xác.');
-        return result;
-      }
-    } else {
-      payload = safeJsonParse<FMBackupPayload>(backupFile.payload);
-    }
-    if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
-      throw new Error('Invalid backup payload structure');
-    }
-  } catch {
-    result.errors.push('Không thể giải mã payload từ file backup.');
-    return result;
-  }
-
-  const { conflictStrategy, restoreSettings = false, restoreSecrets = true } = options;
-  const now = new Date().toISOString();
-
-  // ── Step 3: Capture full pre-import rollback snapshot & conflict baseline
-  progress('Đang tạo bản chụp an toàn trước khi nhập...');
-  const [
-    existingLinks,
-    existingAccounts,
-    existingStores,
-    existingNotes,
-    existingActivities,
-    existingAttachments,
-    existingPOs,
-  ] = await Promise.all([
-    idbGetAll<LinkItem>(STORES.LINKS),
-    idbGetAll<AccountItem>(STORES.ACCOUNTS),
-    idbGetAll<StoreItem>(STORES.STORES),
-    idbGetAll<QuickNoteItem>(STORES.NOTES),
-    idbGetAll<ActivityLogItem>(STORES.ACTIVITIES),
-    idbGetAll<StoredAttachment>(STORES.ATTACHMENTS),
-    idbGetAll<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS).catch(() => [] as PurchaseOrderRecord[]),
-  ]);
-
-  let uiPreferencesRaw: string | null = null;
-  let sidebarCollapsedRaw: string | null = null;
-  let preferredEmailRaw: string | null = null;
-  let preferredEmailProviderRaw: string | null = null;
-  let preferredAiModelRaw: string | null = null;
-  let analyticsOptOutRaw: string | null = null;
-  let companyProfileRaw: string | null = null;
-  let poReminderSettingsRaw: string | null = null;
-  let geminiApiKeysPoolRaw: string | null = null;
-  let geminiApiKeyRaw: string | null = null;
-  let smtpVaultRaw: string | null = null;
-  try {
-    if (typeof localStorage !== 'undefined') {
-      uiPreferencesRaw = localStorage.getItem('fm-ui-preferences');
-      sidebarCollapsedRaw = localStorage.getItem('fm_sidebar_collapsed');
-      preferredEmailRaw = localStorage.getItem('fm_preferred_email');
-      preferredEmailProviderRaw = localStorage.getItem('fm_preferred_email_provider');
-      preferredAiModelRaw = localStorage.getItem('gemini_preferred_model');
-      analyticsOptOutRaw = localStorage.getItem('fm_analytics_opt_out');
-      companyProfileRaw = localStorage.getItem(COMPANY_PROFILE_STORAGE_KEY);
-      poReminderSettingsRaw = localStorage.getItem(PO_REMINDER_SETTINGS_STORAGE_KEY);
-      geminiApiKeysPoolRaw = localStorage.getItem('fm_gemini_api_keys_pool');
-      geminiApiKeyRaw = localStorage.getItem('fm_gemini_api_key');
-      smtpVaultRaw = localStorage.getItem('fm_user_smtp_vault');
-    }
-  } catch {}
-
-  let previousTheme: Theme = 'system';
-  try {
-    previousTheme = useUiStore.getState().theme;
-  } catch {}
-
-  const rollbackSnapshot: WorkspaceRollbackSnapshot = {
-    links: existingLinks.map((x) => ({ ...x })),
-    accounts: existingAccounts.map((x) => ({ ...x })),
-    stores: existingStores.map((x) => ({ ...x })),
-    notes: existingNotes.map((x) => ({ ...x })),
-    activities: existingActivities.map((x) => ({ ...x })),
-    attachments: existingAttachments.map((x) => ({ ...x })),
-    purchaseOrders: existingPOs.map((x) => ({ ...x })),
-    uiPreferencesRaw,
-    sidebarCollapsedRaw,
-    preferredEmailRaw,
-    preferredEmailProviderRaw,
-    preferredAiModelRaw,
-    analyticsOptOutRaw,
-    companyProfileRaw,
-    poReminderSettingsRaw,
-    geminiApiKeysPoolRaw,
-    geminiApiKeyRaw,
-    smtpVaultRaw,
-    theme: previousTheme,
-  };
-
-  const norm = (s: string) => (s || '').trim().toLowerCase();
-  const mintId = (prefix?: string) => {
-    const raw =
-      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-        ? crypto.randomUUID()
-        : `${Date.now().toString(36)}_${Math.random().toString(36).substring(2, 9)}`;
-    return prefix ? `${prefix}_${raw}` : raw;
-  };
-
-  const existingLinkIds = new Set(existingLinks.map((e) => e.id));
-  const existingAccountIds = new Set(existingAccounts.map((e) => e.id));
-  const existingStoreIds = new Set(existingStores.map((e) => e.id));
-  const existingActivityIds = new Set(existingActivities.map((e) => e.id));
-
-  try {
-    // ── Step 4: Import Links
-    progress('Đang nhập Links...');
-    for (const link of Array.isArray(payload.links) ? payload.links : []) {
-      if (!link || typeof link !== 'object') continue;
-      const safeLinkUrl = link.link ? sanitizeUrl(link.link) : '';
-      const cleanLink: LinkItem = { ...link, link: safeLinkUrl };
-      const dup = existingLinks.find(
-        (e) => norm(e.hangMuc) === norm(cleanLink.hangMuc) || (cleanLink.link && norm(e.link) === norm(cleanLink.link))
-      );
-      if (dup) {
-        if (conflictStrategy === 'skip') { result.skipped++; continue; }
-        if (conflictStrategy === 'overwrite') {
-          await idbPut<LinkItem>(STORES.LINKS, { ...cleanLink, id: dup.id, updatedAt: now });
-          result.links++;
-          continue;
+        const preSnap = await generateBackupPayload({ includeAttachments: false, includePOFiles: false });
+        const preSnapId = await savePreRestoreSafetySnapshot({
+          payloadStr: preSnap.payloadStr,
+          checksum: preSnap.checksum,
+          counts: preSnap.itemCounts,
+        });
+        if (preSnapId) {
+          result.preRestoreSnapshotId = preSnapId;
         }
+      } catch {
+        // Non-fatal: in-memory atomic rollback snapshot still protects this transaction
       }
-      const nextLinkId = !cleanLink.id || existingLinkIds.has(cleanLink.id) ? mintId() : cleanLink.id;
-      existingLinkIds.add(nextLinkId);
-      await idbPut<LinkItem>(STORES.LINKS, { ...cleanLink, id: nextLinkId, updatedAt: now });
-      result.links++;
     }
 
-    // ── Step 5: Import Accounts (always seal passwords with local device AES-GCM-256 vault)
-    progress('Đang nhập Tài khoản...');
-    for (const acc of Array.isArray(payload.accounts) ? payload.accounts : []) {
-      if (!acc || typeof acc !== 'object') continue;
-      const safeAccLink = acc.link ? sanitizeUrl(acc.link) : '';
-      const rawIncomingPassword = typeof acc.password === 'string' ? acc.password : '';
-      const sealedIncomingPassword = rawIncomingPassword
-        ? await sealSecret(rawIncomingPassword)
-        : '';
-      const cleanAcc: AccountItem = { ...acc, link: safeAccLink, password: sealedIncomingPassword };
-      const dup = existingAccounts.find(
-        (e) => norm(e.software) === norm(cleanAcc.software) && norm(e.username) === norm(cleanAcc.username)
-      );
-      if (dup) {
-        if (conflictStrategy === 'skip') { result.skipped++; continue; }
-        if (conflictStrategy === 'overwrite') {
-          // If incoming backup stripped passwords (unencrypted export), preserve existing local sealed password!
-          const restoredPassword = sealedIncomingPassword ? sealedIncomingPassword : dup.password;
-          await idbPut<AccountItem>(STORES.ACCOUNTS, { ...cleanAcc, password: restoredPassword, id: dup.id, updatedAt: now });
-          result.accounts++;
-          continue;
-        }
-      }
-      const nextAccId = !cleanAcc.id || existingAccountIds.has(cleanAcc.id) ? mintId() : cleanAcc.id;
-      existingAccountIds.add(nextAccId);
-      await idbPut<AccountItem>(STORES.ACCOUNTS, { ...cleanAcc, id: nextAccId, updatedAt: now });
-      result.accounts++;
-    }
+    const norm = (s: string) => (s || '').trim().toLowerCase();
+    const mintId = (prefix?: string) => {
+      const raw =
+        typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+          ? crypto.randomUUID()
+          : `${Date.now().toString(36)}_${Math.random().toString(36).substring(2, 9)}`;
+      return prefix ? `${prefix}_${raw}` : raw;
+    };
 
-    // ── Step 6: Import Stores
-    progress('Đang nhập Cửa hàng...');
-    for (const store of Array.isArray(payload.stores) ? payload.stores : []) {
-      if (!store || typeof store !== 'object') continue;
-      const safeMapsUrl = store.googleMaps ? sanitizeUrl(store.googleMaps) : '';
-      const cleanStore: StoreItem = { ...store, googleMaps: safeMapsUrl };
-      const dup = existingStores.find((e) => norm(e.storeCode) === norm(cleanStore.storeCode));
-      if (dup) {
-        if (conflictStrategy === 'skip') { result.skipped++; continue; }
-        if (conflictStrategy === 'overwrite') {
-          await idbPut<StoreItem>(STORES.STORES, { ...cleanStore, id: dup.id, updatedAt: now });
-          result.stores++;
-          continue;
-        }
-      }
-      const nextStoreId = !cleanStore.id || existingStoreIds.has(cleanStore.id) ? mintId() : cleanStore.id;
-      existingStoreIds.add(nextStoreId);
-      await idbPut<StoreItem>(STORES.STORES, { ...cleanStore, id: nextStoreId, updatedAt: now });
-      result.stores++;
-    }
+    // Step 4: Stage complete target state for ALL 8 stores in memory BEFORE mutating IndexedDB!
+    const stagedLinks = new Map<string, LinkItem>(
+      isReplaceMode ? [] : existingLinks.map((x) => [x.id, { ...x }])
+    );
+    const stagedAccounts = new Map<string, AccountItem>(
+      isReplaceMode ? [] : existingAccounts.map((x) => [x.id, { ...x }])
+    );
+    const stagedStores = new Map<string, StoreItem>(
+      isReplaceMode ? [] : existingStores.map((x) => [x.id, { ...x }])
+    );
+    const stagedAttachments = new Map<string, StoredAttachment>(
+      isReplaceMode && !preserveReferencedBinariesOnReplace
+        ? []
+        : existingAttachments.map((x) => [x.id, { ...x }])
+    );
+    const stagedNotes = new Map<string, QuickNoteItem>(
+      isReplaceMode ? [] : existingNotes.map((x) => [x.id, { ...x }])
+    );
+    const stagedActivities = new Map<string, ActivityLogItem>(
+      isReplaceMode ? [] : existingActivities.map((x) => [x.id, { ...x }])
+    );
+    const stagedPOs = new Map<string, PurchaseOrderRecord>(
+      isReplaceMode ? [] : existingPOs.map((x) => [x.id, { ...x }])
+    );
+    const stagedPOFiles = new Map<string, StoredPOFile>(
+      isReplaceMode && !preserveReferencedBinariesOnReplace
+        ? []
+        : existingPOFiles.map((x) => [x.id, { ...x }])
+    );
 
-    // ── Step 7: Import Attachments BEFORE Notes so we can build oldId -> newId remap for data-file-id
-    progress('Đang nhập Tệp đính kèm...');
-    const importedAttachmentHashes = new Map<string, string>(); // hash -> canonical targetAttachmentId
-    const importAttachmentIdRemap = new Map<string, string>(); // old att.id -> new targetAttachmentId
-    for (const att of Array.isArray(payload.attachments) ? payload.attachments : []) {
-      if (!att || typeof att !== 'object' || typeof att.dataBase64 !== 'string' || !att.dataBase64) continue;
-      // Always recompute SHA-256 from actual dataBase64 instead of trusting a potentially forged hash
-      const hash = await sha256Hex(att.dataBase64);
-      const batchCanonicalId = importedAttachmentHashes.get(hash);
-      if (batchCanonicalId) {
-        if (att.id && att.id !== batchCanonicalId) {
-          importAttachmentIdRemap.set(att.id, batchCanonicalId);
-        }
-        result.skipped++;
-        continue;
-      }
+    const existingLinksList = isReplaceMode ? [] : existingLinks;
+    const existingAccountsList = isReplaceMode ? [] : existingAccounts;
+    const existingStoresList = isReplaceMode ? [] : existingStores;
+    const existingAttachmentsList = isReplaceMode ? [] : existingAttachments;
+    const existingNotesList = isReplaceMode ? [] : existingNotes;
+    const existingActivitiesList = isReplaceMode ? [] : existingActivities;
+    const existingPOsList = isReplaceMode ? [] : existingPOs;
+    const existingPOFilesList = isReplaceMode ? [] : existingPOFiles;
 
-      const dup = existingAttachments.find((e) => e.id === att.id || (e.hash && e.hash === hash));
-      let targetAttachmentId = att.id || mintId('att');
-      if (dup) {
-        if (conflictStrategy === 'skip') {
-          if (dup.hash && dup.hash === hash && att.id && att.id !== dup.id) {
-            importAttachmentIdRemap.set(att.id, dup.id);
+    try {
+      // 4a. Links
+      progress('Đang chuẩn bị Links...');
+      for (const link of Array.isArray(payload.links) ? payload.links : []) {
+        if (!link || typeof link !== 'object') continue;
+        const safeLinkUrl = link.link ? sanitizeUrl(link.link) : '';
+        const cleanLink: LinkItem = { ...link, link: safeLinkUrl };
+        if (!isReplaceMode) {
+          const dup = existingLinksList.find(
+            (e) => norm(e.hangMuc) === norm(cleanLink.hangMuc) || (cleanLink.link && norm(e.link) === norm(cleanLink.link))
+          );
+          if (dup) {
+            if (conflictStrategy === 'skip') {
+              result.skipped++;
+              continue;
+            }
+            if (conflictStrategy === 'overwrite') {
+              stagedLinks.set(dup.id, { ...cleanLink, id: dup.id, updatedAt: now });
+              result.links++;
+              continue;
+            }
           }
-          importedAttachmentHashes.set(hash, dup.id);
+        }
+        const nextLinkId = !cleanLink.id || stagedLinks.has(cleanLink.id) ? mintId() : cleanLink.id;
+        stagedLinks.set(nextLinkId, { ...cleanLink, id: nextLinkId, updatedAt: isReplaceMode ? (cleanLink.updatedAt || now) : now });
+        result.links++;
+      }
+
+      // 4b. Accounts (always seal passwords with local device AES-GCM-256 vault)
+      progress('Đang chuẩn bị Tài khoản...');
+      for (const acc of Array.isArray(payload.accounts) ? payload.accounts : []) {
+        if (!acc || typeof acc !== 'object') continue;
+        const safeAccLink = acc.link ? sanitizeUrl(acc.link) : '';
+        const rawIncomingPassword = typeof acc.password === 'string' ? acc.password : '';
+        const sealedIncomingPassword = rawIncomingPassword ? await sealSecret(rawIncomingPassword) : '';
+        const cleanAcc: AccountItem = { ...acc, link: safeAccLink, password: sealedIncomingPassword };
+
+        if (!isReplaceMode) {
+          const dup = existingAccountsList.find(
+            (e) => norm(e.software) === norm(cleanAcc.software) && norm(e.username) === norm(cleanAcc.username)
+          );
+          if (dup) {
+            if (conflictStrategy === 'skip') {
+              result.skipped++;
+              continue;
+            }
+            if (conflictStrategy === 'overwrite') {
+              const restoredPassword = sealedIncomingPassword ? sealedIncomingPassword : dup.password;
+              stagedAccounts.set(dup.id, { ...cleanAcc, password: restoredPassword, id: dup.id, updatedAt: now });
+              result.accounts++;
+              continue;
+            }
+          }
+        }
+        const nextAccId = !cleanAcc.id || stagedAccounts.has(cleanAcc.id) ? mintId() : cleanAcc.id;
+        stagedAccounts.set(nextAccId, { ...cleanAcc, id: nextAccId, updatedAt: isReplaceMode ? (cleanAcc.updatedAt || now) : now });
+        result.accounts++;
+      }
+
+      // 4c. Stores
+      progress('Đang chuẩn bị Cửa hàng...');
+      for (const store of Array.isArray(payload.stores) ? payload.stores : []) {
+        if (!store || typeof store !== 'object') continue;
+        const safeMapsUrl = store.googleMaps ? sanitizeUrl(store.googleMaps) : '';
+        const cleanStore: StoreItem = { ...store, googleMaps: safeMapsUrl };
+
+        if (!isReplaceMode) {
+          const dup = existingStoresList.find((e) => norm(e.storeCode) === norm(cleanStore.storeCode));
+          if (dup) {
+            if (conflictStrategy === 'skip') {
+              result.skipped++;
+              continue;
+            }
+            if (conflictStrategy === 'overwrite') {
+              stagedStores.set(dup.id, { ...cleanStore, id: dup.id, updatedAt: now });
+              result.stores++;
+              continue;
+            }
+          }
+        }
+        const nextStoreId = !cleanStore.id || stagedStores.has(cleanStore.id) ? mintId() : cleanStore.id;
+        stagedStores.set(nextStoreId, { ...cleanStore, id: nextStoreId, updatedAt: isReplaceMode ? (cleanStore.updatedAt || now) : now });
+        result.stores++;
+      }
+
+      // 4d. Attachments BEFORE Notes (raw-byte SHA-256 verification + dedup + remap - BKP-05)
+      progress('Đang xác thực & chuẩn bị Tệp đính kèm...');
+      const importedAttachmentHashes = new Map<string, string>();
+      const importAttachmentIdRemap = new Map<string, string>();
+      for (const att of Array.isArray(payload.attachments) ? payload.attachments : []) {
+        if (!att || typeof att !== 'object' || typeof att.dataBase64 !== 'string' || !att.dataBase64) continue;
+        const rawBytes = base64ToBytes(att.dataBase64);
+        const rawHash = await sha256HexBytes(rawBytes);
+
+        // Verify per-blob hash when supplied in backup (strict raw-bytes on v1.3; accept legacy b64-hash on v1.0-v1.2)
+        if (typeof att.hash === 'string' && SHA256_HEX_RE.test(att.hash)) {
+          const declared = att.hash.toLowerCase();
+          const matchesRaw = constantTimeEqual(rawHash.toLowerCase(), declared);
+          if (!matchesRaw) {
+            let matchesLegacyB64 = false;
+            if (!isRawByteHashMode) {
+              const legacyB64Hash = await sha256Hex(att.dataBase64);
+              matchesLegacyB64 = constantTimeEqual(legacyB64Hash.toLowerCase(), declared);
+            }
+            if (!matchesLegacyB64) {
+              throw new Error(`Tệp đính kèm "${att.name || att.id}" bị hỏng hoặc sai checksum SHA-256.`);
+            }
+          }
+        }
+
+        const batchCanonicalId = importedAttachmentHashes.get(rawHash);
+        if (batchCanonicalId) {
+          if (att.id && att.id !== batchCanonicalId) {
+            importAttachmentIdRemap.set(att.id, batchCanonicalId);
+          }
           result.skipped++;
           continue;
         }
-        if (conflictStrategy === 'overwrite' || (dup.hash && dup.hash === hash)) {
-          // Overwrite existing record (including hash-matched duplicates) instead of creating duplicate IDs
-          targetAttachmentId = dup.id;
-        } else {
-          // Merge mode with same ID but different content: mint a fresh ID
+
+        let targetAttachmentId = att.id || mintId('att');
+        if (!isReplaceMode) {
+          const dup = existingAttachmentsList.find((e) => e.id === att.id || (e.hash && e.hash === rawHash));
+          if (dup) {
+            if (conflictStrategy === 'skip') {
+              if (dup.hash && dup.hash === rawHash && att.id && att.id !== dup.id) {
+                importAttachmentIdRemap.set(att.id, dup.id);
+              }
+              importedAttachmentHashes.set(rawHash, dup.id);
+              result.skipped++;
+              continue;
+            }
+            if (conflictStrategy === 'overwrite' || (dup.hash && dup.hash === rawHash)) {
+              targetAttachmentId = dup.id;
+            } else {
+              targetAttachmentId = mintId('att');
+            }
+          }
+        } else if (stagedAttachments.has(targetAttachmentId)) {
           targetAttachmentId = mintId('att');
         }
-      }
 
-      if (att.id && att.id !== targetAttachmentId) {
-        importAttachmentIdRemap.set(att.id, targetAttachmentId);
-      }
-      importedAttachmentHashes.set(hash, targetAttachmentId);
-
-      const blob = base64ToBlob(att.dataBase64, att.type);
-      const record: StoredAttachment = {
-        id: targetAttachmentId,
-        name: att.name,
-        type: att.type,
-        size: att.size,
-        blob,
-        hash,
-        createdAt: att.createdAt,
-      };
-      await idbPut<StoredAttachment>(STORES.ATTACHMENTS, record);
-      result.attachments++;
-    }
-
-    // ── Step 8: Import Notes & To-dos (Checklists) with remapped data-file-id references
-    progress('Đang nhập Ghi chú & Danh sách việc cần làm (To-do)...');
-    for (const note of Array.isArray(payload.notes) ? payload.notes : []) {
-      if (!note || typeof note !== 'object') continue;
-      const isChecklist = note.noteType === 'checklist';
-      // Always sanitize note HTML regardless of noteType to prevent checklist-mode XSS bypass
-      const sanitizedHtml = sanitizeNoteHTML(note.content || (isChecklist ? '<p><br></p>' : '')) || (isChecklist ? '<p><br></p>' : '');
-      const cleanContent = rewriteAttachmentIdsInHtml(sanitizedHtml, importAttachmentIdRemap);
-      const cleanChecklist = typeof note.checklistContent === 'string' ? note.checklistContent : '';
-      const remappedImages = Array.isArray(note.images)
-        ? note.images.map((img) => {
-            const nextImgId = img?.id ? importAttachmentIdRemap.get(img.id) : undefined;
-            return nextImgId ? { ...img, id: nextImgId } : img;
-          })
-        : note.images;
-
-      const dup = existingNotes.find((e) => e.id === note.id);
-      if (dup) {
-        if (conflictStrategy === 'skip') {
-          result.skipped++;
-          continue;
+        if (att.id && att.id !== targetAttachmentId) {
+          importAttachmentIdRemap.set(att.id, targetAttachmentId);
         }
+        importedAttachmentHashes.set(rawHash, targetAttachmentId);
+
+        stagedAttachments.set(targetAttachmentId, {
+          id: targetAttachmentId,
+          name: att.name,
+          type: att.type || 'application/octet-stream',
+          size: rawBytes.byteLength,
+          blob: bytesToBlob(rawBytes, att.type || 'application/octet-stream'),
+          hash: rawHash,
+          createdAt: att.createdAt || now,
+        });
+        result.attachments++;
+      }
+
+      // 4e. Notes & To-dos (sanitized HTML + remapped data-file-id references)
+      progress('Đang chuẩn bị Ghi chú & Danh sách việc cần làm...');
+      for (const note of Array.isArray(payload.notes) ? payload.notes : []) {
+        if (!note || typeof note !== 'object') continue;
+        const isChecklist = note.noteType === 'checklist';
+        const sanitizedHtml =
+          sanitizeNoteHTML(note.content || (isChecklist ? '<p><br></p>' : '')) ||
+          (isChecklist ? '<p><br></p>' : '');
+        const cleanContent = rewriteAttachmentIdsInHtml(sanitizedHtml, importAttachmentIdRemap);
+        const cleanChecklist = typeof note.checklistContent === 'string' ? note.checklistContent : '';
+        const remappedImages = Array.isArray(note.images)
+          ? note.images.map((img) => {
+              const nextImgId = img?.id ? importAttachmentIdRemap.get(img.id) : undefined;
+              return nextImgId ? { ...img, id: nextImgId } : img;
+            })
+          : note.images;
+
         const sealedNotePassword = note.password ? await sealSecret(note.password) : '';
-        if (conflictStrategy === 'overwrite') {
-          // Preserve existing local sealed note password when importing an unencrypted/scrubbed backup
-          const restoredNotePassword = sealedNotePassword ? sealedNotePassword : (dup.password || '');
-          const sanitized: QuickNoteItem = {
-            ...note,
-            password: restoredNotePassword,
-            content: cleanContent,
-            checklistContent: cleanChecklist,
-            images: remappedImages,
-            noteType: note.noteType || (cleanChecklist ? 'checklist' : 'note'),
-            updatedAt: now,
-          };
-          await idbPut<QuickNoteItem>(STORES.NOTES, sanitized);
-          if (isChecklist) result.todos++; else result.notes++;
-          continue;
+
+        if (!isReplaceMode) {
+          const dup = existingNotesList.find((e) => e.id === note.id);
+          if (dup) {
+            if (conflictStrategy === 'skip') {
+              result.skipped++;
+              continue;
+            }
+            if (conflictStrategy === 'overwrite') {
+              const restoredNotePassword = sealedNotePassword ? sealedNotePassword : (dup.password || '');
+              stagedNotes.set(dup.id, {
+                ...note,
+                id: dup.id,
+                password: restoredNotePassword,
+                content: cleanContent,
+                checklistContent: cleanChecklist,
+                images: remappedImages,
+                noteType: note.noteType || (cleanChecklist ? 'checklist' : 'note'),
+                updatedAt: now,
+              });
+              if (isChecklist) result.todos++;
+              else result.notes++;
+              continue;
+            }
+            const nextNoteId = 'note_' + Date.now().toString(36) + '_' + Math.random().toString(36).substring(2, 7);
+            stagedNotes.set(nextNoteId, {
+              ...note,
+              id: nextNoteId,
+              password: sealedNotePassword,
+              content: cleanContent,
+              checklistContent: cleanChecklist,
+              images: remappedImages,
+              noteType: note.noteType || (cleanChecklist ? 'checklist' : 'note'),
+              updatedAt: now,
+            });
+            if (isChecklist) result.todos++;
+            else result.notes++;
+            continue;
+          }
         }
-        // merge: add with new id to avoid collision
-        const sanitized: QuickNoteItem = {
+
+        const nextNoteId = !note.id || stagedNotes.has(note.id) ? mintId('note') : note.id;
+        stagedNotes.set(nextNoteId, {
           ...note,
-          id: 'note_' + Date.now().toString(36) + '_' + Math.random().toString(36).substring(2, 7),
+          id: nextNoteId,
           password: sealedNotePassword,
           content: cleanContent,
           checklistContent: cleanChecklist,
           images: remappedImages,
           noteType: note.noteType || (cleanChecklist ? 'checklist' : 'note'),
-          updatedAt: now,
-        };
-        await idbPut<QuickNoteItem>(STORES.NOTES, sanitized);
-        if (isChecklist) result.todos++; else result.notes++;
-        continue;
+        });
+        if (isChecklist) result.todos++;
+        else result.notes++;
       }
-      // No conflict
-      const sealedNotePassword = note.password ? await sealSecret(note.password) : note.password;
-      const sanitized: QuickNoteItem = {
-        ...note,
-        password: sealedNotePassword,
-        content: cleanContent,
-        checklistContent: cleanChecklist,
-        images: remappedImages,
-        noteType: note.noteType || (cleanChecklist ? 'checklist' : 'note'),
-      };
-      await idbPut<QuickNoteItem>(STORES.NOTES, sanitized);
-      if (isChecklist) result.todos++; else result.notes++;
-    }
 
-    // ── Step 9: Restore full activities array
-    progress('Đang nhập Lịch sử hoạt động...');
-    for (const act of Array.isArray(payload.activities) ? payload.activities : []) {
-      if (!act || typeof act !== 'object') continue;
-      const dup = existingActivities.find((e) => e.id === act.id);
-      if (dup) {
-        if (conflictStrategy === 'skip') {
-          result.skipped++;
-          continue;
+      // 4f. Activities
+      progress('Đang chuẩn bị Lịch sử hoạt động...');
+      for (const act of Array.isArray(payload.activities) ? payload.activities : []) {
+        if (!act || typeof act !== 'object') continue;
+        if (!isReplaceMode) {
+          const dup = existingActivitiesList.find((e) => e.id === act.id);
+          if (dup) {
+            if (conflictStrategy === 'skip') {
+              result.skipped++;
+              continue;
+            }
+            if (conflictStrategy === 'overwrite') {
+              stagedActivities.set(dup.id, { ...act, id: dup.id });
+              continue;
+            }
+            const nextActId = mintId('act');
+            stagedActivities.set(nextActId, { ...act, id: nextActId });
+            continue;
+          }
         }
-        if (conflictStrategy === 'overwrite') {
-          await idbPut<ActivityLogItem>(STORES.ACTIVITIES, { ...act, id: dup.id });
-          continue;
-        }
-        const nextActId = mintId('act');
-        existingActivityIds.add(nextActId);
-        await idbPut<ActivityLogItem>(STORES.ACTIVITIES, { ...act, id: nextActId });
-        continue;
+        const nextActId = !act.id || stagedActivities.has(act.id) ? mintId('act') : act.id;
+        stagedActivities.set(nextActId, { ...act, id: nextActId });
       }
-      const nextActId = !act.id || existingActivityIds.has(act.id) ? mintId('act') : act.id;
-      existingActivityIds.add(nextActId);
-      await idbPut<ActivityLogItem>(STORES.ACTIVITIES, { ...act, id: nextActId });
-    }
 
-    // ── Step 9b: Import Purchase Orders (only structured Buyo PO records with poNumber & items)
-    if (Array.isArray(payload.poOrders) && payload.poOrders.length > 0) {
-      progress('Đang nhập Đơn mua hàng (PO)...');
-      const normalizePoNum = (val?: string) =>
-        (val || '').trim().replace(/^#?\s*PO\s*[-_.:/\s]+/i, '').replace(/^#?\s*PO(?=[0-9]{3,})/i, '').trim();
-      const existingPOIds = new Set(existingPOs.map((e) => e.id));
-      for (const rawPo of payload.poOrders) {
-        if (!rawPo || typeof rawPo !== 'object') continue;
-        const po = rawPo as Partial<PurchaseOrderRecord>;
-        if (!po.poNumber || !Array.isArray(po.items)) continue;
-        const cleanPoNumber = normalizePoNum(po.poNumber);
-        const dup = existingPOs.find(
-          (e) => e.id === po.id || (cleanPoNumber && norm(normalizePoNum(e.poNumber)) === norm(cleanPoNumber))
-        );
-        if (dup) {
-          if (conflictStrategy === 'skip') {
+      // 4g. Original PO PDF/Image Files (STORES.PO_FILES) BEFORE Purchase Orders (BKP-01 / BKP-05)
+      const incomingPOFiles = Array.isArray(payload.poFiles) ? payload.poFiles : [];
+      const backupHasPOFiles = incomingPOFiles.length > 0;
+      const importedPoFileHashes = new Map<string, string>();
+      const importPoFileIdRemap = new Map<string, string>();
+
+      if (backupHasPOFiles) {
+        progress('Đang xác thực & chuẩn bị Tệp gốc PO (PDF/Ảnh)...');
+        for (const pf of incomingPOFiles) {
+          if (!pf || typeof pf !== 'object' || typeof pf.dataBase64 !== 'string' || !pf.dataBase64) continue;
+          const rawBytes = base64ToBytes(pf.dataBase64);
+          const rawHash = await sha256HexBytes(rawBytes);
+
+          if (typeof pf.hash === 'string' && SHA256_HEX_RE.test(pf.hash)) {
+            if (!constantTimeEqual(rawHash.toLowerCase(), pf.hash.toLowerCase())) {
+              throw new Error(`Tệp gốc đơn PO "${pf.name || pf.id}" bị hỏng hoặc sai checksum SHA-256.`);
+            }
+          }
+
+          const batchCanonicalId = importedPoFileHashes.get(rawHash);
+          if (batchCanonicalId) {
+            if (pf.id && pf.id !== batchCanonicalId) {
+              importPoFileIdRemap.set(pf.id, batchCanonicalId);
+            }
             result.skipped++;
             continue;
           }
-          if (conflictStrategy === 'overwrite') {
-            await idbPut<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS, {
-              ...(po as PurchaseOrderRecord),
-              poNumber: cleanPoNumber,
-              id: dup.id,
-              updatedAt: now,
-            });
-            result.poOrders = (result.poOrders || 0) + 1;
-            continue;
+
+          let targetPoFileId = pf.id || mintId('pofile');
+          if (!isReplaceMode) {
+            const dup = existingPOFilesList.find((e) => e.id === pf.id || (e.hash && e.hash === rawHash));
+            if (dup) {
+              if (conflictStrategy === 'skip') {
+                if (dup.hash && dup.hash === rawHash && pf.id && pf.id !== dup.id) {
+                  importPoFileIdRemap.set(pf.id, dup.id);
+                }
+                importedPoFileHashes.set(rawHash, dup.id);
+                result.skipped++;
+                continue;
+              }
+              if (conflictStrategy === 'overwrite' || (dup.hash && dup.hash === rawHash)) {
+                targetPoFileId = dup.id;
+              } else {
+                targetPoFileId = mintId('pofile');
+              }
+            }
+          } else if (stagedPOFiles.has(targetPoFileId)) {
+            targetPoFileId = mintId('pofile');
+          }
+
+          if (pf.id && pf.id !== targetPoFileId) {
+            importPoFileIdRemap.set(pf.id, targetPoFileId);
+          }
+          importedPoFileHashes.set(rawHash, targetPoFileId);
+
+          stagedPOFiles.set(targetPoFileId, {
+            id: targetPoFileId,
+            poId: pf.poId || '',
+            name: pf.name || 'po-document.pdf',
+            mimeType: pf.mimeType || 'application/pdf',
+            size: rawBytes.byteLength,
+            blob: bytesToBlob(rawBytes, pf.mimeType || 'application/pdf'),
+            hash: rawHash,
+            createdAt: pf.createdAt || now,
+          });
+          result.poFiles = (result.poFiles || 0) + 1;
+        }
+      }
+
+      // 4h. Purchase Orders (remapping fileRefId & preserving local fileRefId for legacy backups without poFiles)
+      if (Array.isArray(payload.poOrders) && payload.poOrders.length > 0) {
+        progress('Đang chuẩn bị Đơn mua hàng (PO)...');
+        const normalizePoNum = (val?: string) =>
+          (val || '')
+            .trim()
+            .replace(/^#?\s*PO\s*[-_.:/\s]+/i, '')
+            .replace(/^#?\s*PO(?=[0-9]{3,})/i, '')
+            .trim();
+
+        const resolvePoFileRef = (incomingRef?: string, existingLocalRef?: string): string | undefined => {
+          if (incomingRef) {
+            const remapped = importPoFileIdRemap.get(incomingRef) || incomingRef;
+            if (stagedPOFiles.has(remapped)) {
+              return remapped;
+            }
+          }
+          // Legacy v1.0-v1.2 backup without poFiles: preserve existing local fileRefId when valid!
+          if (!backupHasPOFiles && existingLocalRef && stagedPOFiles.has(existingLocalRef)) {
+            return existingLocalRef;
+          }
+          return undefined;
+        };
+
+        for (const rawPo of payload.poOrders) {
+          if (!rawPo || typeof rawPo !== 'object') continue;
+          const po = rawPo as Partial<PurchaseOrderRecord>;
+          if (!po.poNumber || !Array.isArray(po.items)) continue;
+          const cleanPoNumber = normalizePoNum(po.poNumber);
+
+          if (!isReplaceMode) {
+            const dup = existingPOsList.find(
+              (e) => e.id === po.id || (cleanPoNumber && norm(normalizePoNum(e.poNumber)) === norm(cleanPoNumber))
+            );
+            if (dup) {
+              if (conflictStrategy === 'skip') {
+                result.skipped++;
+                continue;
+              }
+              if (conflictStrategy === 'overwrite') {
+                const resolvedFileRef = resolvePoFileRef(po.fileRefId, dup.fileRefId);
+                stagedPOs.set(dup.id, {
+                  ...(po as PurchaseOrderRecord),
+                  poNumber: cleanPoNumber,
+                  id: dup.id,
+                  fileRefId: resolvedFileRef,
+                  updatedAt: now,
+                });
+                if (resolvedFileRef) {
+                  const pfRec = stagedPOFiles.get(resolvedFileRef);
+                  if (pfRec) stagedPOFiles.set(resolvedFileRef, { ...pfRec, poId: dup.id });
+                }
+                result.poOrders = (result.poOrders || 0) + 1;
+                continue;
+              }
+            }
+          }
+
+          const nextPoId = !po.id || stagedPOs.has(po.id) ? mintId('po') : po.id;
+          const existingLocalForReplace =
+            isReplaceMode && preserveReferencedBinariesOnReplace
+              ? existingPOs.find((e) => e.id === nextPoId)?.fileRefId
+              : undefined;
+          const resolvedFileRef = resolvePoFileRef(po.fileRefId, existingLocalForReplace);
+          stagedPOs.set(nextPoId, {
+            ...(po as PurchaseOrderRecord),
+            poNumber: cleanPoNumber,
+            id: nextPoId,
+            fileRefId: resolvedFileRef,
+            updatedAt: isReplaceMode ? (po.updatedAt || now) : now,
+          });
+          if (resolvedFileRef) {
+            const pfRec = stagedPOFiles.get(resolvedFileRef);
+            if (pfRec) stagedPOFiles.set(resolvedFileRef, { ...pfRec, poId: nextPoId });
+          }
+          result.poOrders = (result.poOrders || 0) + 1;
+        }
+      }
+
+      // If restoring a lightweight auto-snapshot in replace mode, prune unreferenced binaries safely
+      if (isReplaceMode && preserveReferencedBinariesOnReplace) {
+        const referencedAttIds = new Set<string>();
+        for (const n of stagedNotes.values()) {
+          if (Array.isArray(n.images)) {
+            for (const img of n.images) {
+              if (img?.id) referencedAttIds.add(img.id);
+            }
+          }
+          if (typeof n.content === 'string') {
+            for (const m of n.content.matchAll(/\bdata-file-id=(["'])([^"']+)\1/gi)) {
+              if (m[2]) referencedAttIds.add(m[2]);
+            }
           }
         }
-        const nextPoId = !po.id || existingPOIds.has(po.id) ? mintId('po') : po.id;
-        existingPOIds.add(nextPoId);
-        await idbPut<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS, {
-          ...(po as PurchaseOrderRecord),
-          poNumber: cleanPoNumber,
-          id: nextPoId,
-          updatedAt: now,
-        });
-        result.poOrders = (result.poOrders || 0) + 1;
-      }
-    }
-
-    // ── Step 9c: Restore optional Company Profile (logo PNG + enterprise details)
-    if (payload.companyProfile && typeof payload.companyProfile === 'object') {
-      const incomingCompany = sanitizeCompanyProfile(payload.companyProfile);
-      if (hasCompanyProfile(incomingCompany)) {
-        const existingCompany = getCompanyProfile();
-        if (conflictStrategy === 'overwrite' || !hasCompanyProfile(existingCompany)) {
-          progress('Đang khôi phục thông tin doanh nghiệp...');
-          saveCompanyProfile(incomingCompany, { triggerSync: false });
-          result.companyProfileRestored = true;
-        }
-      }
-    }
-
-    // ── Step 9d: Restore PO Reminder Settings
-    if ((restoreSettings || conflictStrategy === 'overwrite') && payload.poReminderSettings) {
-      const cleanPoSettings = sanitizePOReminderSettings(payload.poReminderSettings);
-      if (cleanPoSettings && typeof localStorage !== 'undefined') {
-        try {
-          const existingRaw = localStorage.getItem(PO_REMINDER_SETTINGS_STORAGE_KEY);
-          const existingObj = existingRaw ? safeJsonParse<Record<string, unknown>>(existingRaw) : {};
-          localStorage.setItem(
-            PO_REMINDER_SETTINGS_STORAGE_KEY,
-            JSON.stringify({ ...(existingObj && typeof existingObj === 'object' ? existingObj : {}), ...cleanPoSettings })
-          );
-        } catch {}
-      }
-    }
-
-    // ── Step 10: Restore full settings (opt-in only, allowlisted theme + non-sensitive app preferences)
-    if (restoreSettings && payload.settings && typeof payload.settings === 'object' && !Array.isArray(payload.settings)) {
-      const uiStoreSettings: Record<string, unknown> = {};
-      const rawSettings = payload.settings as Record<string, unknown>;
-      for (const [k, v] of Object.entries(rawSettings)) {
-        if (DANGEROUS_PROTO_KEYS.has(k) || SENSITIVE_SETTINGS_KEY_RE.test(k) || v === undefined) continue;
-        if (k === 'theme') {
-          if (typeof v === 'string' && ALLOWED_THEMES.has(v as Theme)) {
-            uiStoreSettings.theme = v;
+        for (const attId of Array.from(stagedAttachments.keys())) {
+          if (!referencedAttIds.has(attId)) {
+            stagedAttachments.delete(attId);
           }
-          continue;
         }
-        if (
-          k === 'sidebarCollapsed' ||
-          k === 'preferredEmail' ||
-          k === 'preferredEmailProvider' ||
-          k === 'preferredAiModel' ||
-          k === 'analyticsOptOut'
-        ) {
-          continue;
-        }
-        uiStoreSettings[k] = v;
-      }
 
-      if (typeof localStorage !== 'undefined') {
-        if (Object.keys(uiStoreSettings).length > 0) {
-          const uiPref = localStorage.getItem('fm-ui-preferences');
-          const current = uiPref ? safeJsonParse<any>(uiPref) : { state: {}, version: 0 };
-          current.state = { ...current.state, ...uiStoreSettings };
-          localStorage.setItem('fm-ui-preferences', JSON.stringify(current));
+        const referencedPoFileIds = new Set<string>();
+        for (const po of stagedPOs.values()) {
+          if (po.fileRefId) referencedPoFileIds.add(po.fileRefId);
         }
-        if (typeof rawSettings.sidebarCollapsed === 'boolean') {
-          localStorage.setItem('fm_sidebar_collapsed', String(rawSettings.sidebarCollapsed));
-        }
-        if (typeof rawSettings.preferredEmail === 'string' && rawSettings.preferredEmail.trim().length <= 254) {
-          localStorage.setItem('fm_preferred_email', rawSettings.preferredEmail.trim());
-        }
-        if (typeof rawSettings.preferredEmailProvider === 'string' && ALLOWED_EMAIL_PROVIDERS.has(rawSettings.preferredEmailProvider as EmailProviderType)) {
-          localStorage.setItem('fm_preferred_email_provider', rawSettings.preferredEmailProvider);
-        }
-        if (typeof rawSettings.preferredAiModel === 'string' && /^[a-z0-9._-]{2,80}$/i.test(rawSettings.preferredAiModel.trim())) {
-          localStorage.setItem('gemini_preferred_model', rawSettings.preferredAiModel.trim());
-        }
-        if (typeof rawSettings.analyticsOptOut === 'boolean') {
-          if (rawSettings.analyticsOptOut) localStorage.setItem('fm_analytics_opt_out', '1');
-          else localStorage.removeItem('fm_analytics_opt_out');
+        for (const pfId of Array.from(stagedPOFiles.keys())) {
+          if (!referencedPoFileIds.has(pfId)) {
+            stagedPOFiles.delete(pfId);
+          }
         }
       }
 
-      if (typeof uiStoreSettings.theme === 'string' && ALLOWED_THEMES.has(uiStoreSettings.theme as Theme)) {
-        useUiStore.getState().setTheme(uiStoreSettings.theme as Theme);
+      // Step 5: SINGLE ATOMIC MULTI-STORE INDEXEDDB COMMIT (all 8 stores in 1 transaction!)
+      progress('Đang ghi nguyên tử toàn bộ cơ sở dữ liệu...');
+      await idbReplaceAllStoresAtomic({
+        [STORES.LINKS]: Array.from(stagedLinks.values()),
+        [STORES.ACCOUNTS]: Array.from(stagedAccounts.values()),
+        [STORES.STORES]: Array.from(stagedStores.values()),
+        [STORES.NOTES]: Array.from(stagedNotes.values()),
+        [STORES.ACTIVITIES]: Array.from(stagedActivities.values()),
+        [STORES.ATTACHMENTS]: Array.from(stagedAttachments.values()),
+        [STORES.PURCHASE_ORDERS]: Array.from(stagedPOs.values()),
+        [STORES.PO_FILES]: Array.from(stagedPOFiles.values()),
+      });
+
+      // Step 6: Restore Company Profile (logo PNG + enterprise details)
+      if (payload.companyProfile && typeof payload.companyProfile === 'object') {
+        const incomingCompany = sanitizeCompanyProfile(payload.companyProfile);
+        if (hasCompanyProfile(incomingCompany)) {
+          const existingCompany = getCompanyProfile();
+          if (conflictStrategy === 'overwrite' || isReplaceMode || !hasCompanyProfile(existingCompany)) {
+            progress('Đang khôi phục thông tin doanh nghiệp...');
+            saveCompanyProfile(incomingCompany, { triggerSync: false });
+            result.companyProfileRestored = true;
+          }
+        }
       }
-      if (typeof uiStoreSettings.lowPowerMode === 'boolean') {
-        useUiStore.getState().setLowPowerMode(uiStoreSettings.lowPowerMode);
+
+      // Step 7: Restore Custom Note & To-do Templates (BKP-04)
+      if (Array.isArray(payload.customNoteTemplates) && payload.customNoteTemplates.length > 0) {
+        const sanitizedIncoming: QuickNoteTemplate[] = sanitizeCustomNoteTemplates(
+          payload.customNoteTemplates
+        ).map((tpl) => ({
+          ...tpl,
+          contentHtml: tpl.noteType === 'checklist' ? '' : sanitizeNoteHTML(tpl.contentHtml || ''),
+        }));
+        if (sanitizedIncoming.length > 0) {
+          const existingTpls = isReplaceMode ? [] : loadCustomNoteTemplates();
+          const byId = new Map(existingTpls.map((t) => [t.id, t]));
+          let restoredTemplatesCount = 0;
+
+          for (const tpl of sanitizedIncoming) {
+            if (byId.has(tpl.id)) {
+              if (conflictStrategy === 'skip') {
+                result.skipped++;
+                continue;
+              }
+              if (conflictStrategy === 'overwrite' || isReplaceMode) {
+                byId.set(tpl.id, tpl);
+                restoredTemplatesCount++;
+                continue;
+              }
+              const freshId = `custom-tpl-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+              byId.set(freshId, { ...tpl, id: freshId });
+              restoredTemplatesCount++;
+            } else {
+              byId.set(tpl.id, tpl);
+              restoredTemplatesCount++;
+            }
+          }
+
+          replaceCustomNoteTemplates(Array.from(byId.values()), { triggerSync: false });
+          result.customTemplates = restoredTemplatesCount;
+        }
+      } else if (isReplaceMode && Array.isArray(payload.customNoteTemplates)) {
+        replaceCustomNoteTemplates([], { triggerSync: false });
       }
-    }
 
-    // ── Step 10b: Restore encrypted API Keys & SMTP vault (re-sealed with local AES-GCM-256 vault)
-    if (restoreSecrets && payload.secrets) {
-      progress('Đang khôi phục API Key & cấu hình SMTP...');
-      result.secretsRestored = await restoreBackupSecrets(payload.secrets, conflictStrategy);
-    }
-  } catch (writeErr: any) {
-    // Automatic rollback on write error or QuotaExceededError so existing workspace data remains intact
-    progress('Phát hiện lỗi ghi dữ liệu - đang hoàn tác về trạng thái trước khi nhập...');
-    try {
-      await restoreWorkspaceSnapshot(rollbackSnapshot);
-    } catch (rollbackErr: any) {
-      console.error('Rollback failed after import error:', rollbackErr);
-      result.errors.push(`Lỗi hoàn tác dữ liệu: ${rollbackErr?.message || String(rollbackErr)}`);
-    }
+      // Step 8: Restore PO Reminder Settings & refresh usePOStore in-memory state (BKP-07)
+      if ((restoreSettings || conflictStrategy === 'overwrite' || isReplaceMode) && payload.poReminderSettings) {
+        const cleanPoSettings = sanitizePOReminderSettings(payload.poReminderSettings);
+        if (cleanPoSettings && typeof localStorage !== 'undefined') {
+          try {
+            const existingRaw = isReplaceMode ? null : localStorage.getItem(LIVE_KEYS.PO_REMINDER_SETTINGS);
+            const existingObj = existingRaw ? safeJsonParse<Record<string, unknown>>(existingRaw) : {};
+            localStorage.setItem(
+              LIVE_KEYS.PO_REMINDER_SETTINGS,
+              JSON.stringify({
+                ...(existingObj && typeof existingObj === 'object' ? existingObj : {}),
+                ...cleanPoSettings,
+              })
+            );
+          } catch {}
+        }
+      }
 
-    result.links = 0;
-    result.accounts = 0;
-    result.stores = 0;
-    result.notes = 0;
-    result.todos = 0;
-    result.attachments = 0;
-    result.poOrders = 0;
-    result.skipped = 0;
-    result.success = false;
+      // Step 9: Restore UI Settings & Preferences (exact canonical keys + atomic Zustand hydration - BKP-04 / BKP-07)
+      let restoredSidebarCollapsed: boolean | undefined;
+      let restoredTodayStripCollapsed: boolean | undefined;
+      if (restoreSettings && payload.settings && typeof payload.settings === 'object' && !Array.isArray(payload.settings)) {
+        const rawSettings = payload.settings as Record<string, unknown>;
+        const uiPatch: Partial<{
+          theme: Theme;
+          lowPowerMode: boolean;
+          lowPowerModeUserSet: boolean;
+          exportExcelIncludePasswords: boolean;
+        }> = {};
 
-    const isQuota =
-      writeErr?.name === 'QuotaExceededError' ||
-      String(writeErr?.message || '').toLowerCase().includes('quota');
-    result.errors.unshift(
-      isQuota
-        ? 'Bộ nhớ trình duyệt đã đầy (QuotaExceededError). Đã tự động hoàn tác giữ nguyên dữ liệu cũ.'
-        : `Lỗi ghi dữ liệu trong quá trình nhập (${writeErr?.message || 'không xác định'}). Đã tự động hoàn tác giữ nguyên dữ liệu cũ.`
-    );
-    return result;
-  }
+        if (typeof rawSettings.theme === 'string' && ALLOWED_THEMES.has(rawSettings.theme as Theme)) {
+          uiPatch.theme = rawSettings.theme as Theme;
+        }
+        if (typeof rawSettings.lowPowerMode === 'boolean') {
+          uiPatch.lowPowerMode = rawSettings.lowPowerMode;
+        }
+        if (typeof rawSettings.lowPowerModeUserSet === 'boolean') {
+          uiPatch.lowPowerModeUserSet = rawSettings.lowPowerModeUserSet;
+        }
+        if (typeof rawSettings.exportExcelIncludePasswords === 'boolean') {
+          uiPatch.exportExcelIncludePasswords = rawSettings.exportExcelIncludePasswords;
+        }
 
-  // ── Step 11: Sync notes cache to localStorage and refresh active UI stores
-  try {
-    const allNotesFromIdb = await idbGetAll<QuickNoteItem>(STORES.NOTES);
-    noteService.saveLocalStorageNotesDirect(allNotesFromIdb);
-    await useNoteStore.getState().loadNotes();
-    await usePOStore.getState().loadOrders({ silent: true });
-  } catch (err) {
-    console.warn('Store reload error after backup import:', err);
-  }
+        if (typeof localStorage !== 'undefined') {
+          if (typeof rawSettings.sidebarCollapsed === 'boolean') {
+            restoredSidebarCollapsed = rawSettings.sidebarCollapsed;
+            localStorage.setItem(LIVE_KEYS.SIDEBAR_COLLAPSED, String(rawSettings.sidebarCollapsed));
+          }
+          if (typeof rawSettings.todayStripCollapsed === 'boolean') {
+            restoredTodayStripCollapsed = rawSettings.todayStripCollapsed;
+            localStorage.setItem(LIVE_KEYS.TODAY_STRIP_COLLAPSED, String(rawSettings.todayStripCollapsed));
+          }
+          if (typeof rawSettings.preferredEmail === 'string' && rawSettings.preferredEmail.trim().length <= 254) {
+            const cleanEmail = rawSettings.preferredEmail.trim();
+            if (cleanEmail) {
+              // Seal reminder email into the canonical vault-managed key (never plaintext!)
+              await setCachedLocalSecret(LIVE_KEYS.PREFERRED_EMAIL, cleanEmail);
+            }
+          }
+          if (
+            typeof rawSettings.preferredEmailProvider === 'string' &&
+            ALLOWED_EMAIL_PROVIDERS.has(rawSettings.preferredEmailProvider as EmailProviderType)
+          ) {
+            localStorage.setItem(LIVE_KEYS.PREFERRED_EMAIL_PROVIDER, rawSettings.preferredEmailProvider);
+          }
+          if (
+            typeof rawSettings.preferredAiModel === 'string' &&
+            /^[a-z0-9._-]{2,80}$/i.test(rawSettings.preferredAiModel.trim())
+          ) {
+            localStorage.setItem(LIVE_KEYS.PREFERRED_AI_MODEL, rawSettings.preferredAiModel.trim());
+          }
+          if (typeof rawSettings.analyticsOptOut === 'boolean') {
+            if (rawSettings.analyticsOptOut) localStorage.setItem(LIVE_KEYS.ANALYTICS_OPT_OUT, '1');
+            else localStorage.removeItem(LIVE_KEYS.ANALYTICS_OPT_OUT);
+          }
+        }
 
-  result.success = result.errors.length === 0 || (
-    result.links + result.accounts + result.stores + result.notes + result.todos + result.attachments + (result.poOrders || 0) > 0 ||
-    Boolean(result.companyProfileRestored)
-  );
+        // Hydrate Zustand useUiStore directly via setState() so persist middleware writes ONE consistent state
+        if (Object.keys(uiPatch).length > 0) {
+          useUiStore.setState(uiPatch);
+        }
+      }
 
-  return result;
-}
+      // Step 10: Restore encrypted API Keys, SMTP & reminder email (re-sealed with local device AES-GCM-256 vault)
+      if (restoreSecrets && payload.secrets) {
+        progress('Đang khôi phục API Key & cấu hình SMTP...');
+        result.secretsRestored = await restoreBackupSecrets(payload.secrets, conflictStrategy);
+      }
 
-/**
- * Generate backup payload object without triggering a file download.
- * Set `includeAttachments: false` for lightweight automated snapshots in `FM_AUTO_SNAPSHOTS_DB`
- * so heavy binary attachments remain solely in `STORES.ATTACHMENTS` and are never duplicated 3x.
- */
-async function generateBackupPayload(
-  options: { includeAttachments?: boolean } = {}
-): Promise<{ payloadStr: string; checksum: string; itemCounts: any }> {
-  const includeAttachments = options.includeAttachments !== false;
-
-  const [links, rawAccounts, stores, allNotes, rawActivities, rawAttachments, purchaseOrders] = await Promise.all([
-    idbGetAll<LinkItem>(STORES.LINKS),
-    idbGetAll<AccountItem>(STORES.ACCOUNTS),
-    idbGetAll<StoreItem>(STORES.STORES),
-    noteService.getAllNotes(),
-    idbGetAll<ActivityLogItem>(STORES.ACTIVITIES),
-    includeAttachments ? idbGetAll<StoredAttachment>(STORES.ATTACHMENTS) : Promise.resolve([] as StoredAttachment[]),
-    idbGetAll<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS).catch(() => [] as PurchaseOrderRecord[]),
-  ]);
-
-  const accounts: AccountItem[] = await Promise.all(
-    rawAccounts.map(async (acc) => ({
-      ...acc,
-      password: acc.password ? await unsealSecret(acc.password) : acc.password,
-    }))
-  );
-
-  const textNotes = allNotes.filter((n) => n.noteType !== 'checklist');
-  const todoNotes = allNotes.filter((n) => n.noteType === 'checklist');
-
-  const attachments: SerializedAttachment[] = [];
-  const seenAttachmentHashes = new Map<string, string>();
-  const exportAttachmentIdRemap = new Map<string, string>();
-  if (includeAttachments) {
-    for (const att of rawAttachments) {
+      // Step 11: Sync notes encrypted cache, hydrate Zustand stores & broadcast cross-tab refresh (BKP-07)
       try {
-        if (!att.blob && !att.dataUrl) continue;
-        let dataBase64 = '';
-        if (att.blob) {
-          dataBase64 = await blobToBase64(att.blob);
-        } else if (att.dataUrl) {
-          const parts = att.dataUrl.split(',');
-          dataBase64 = parts[1] ?? '';
-        }
-        if (!dataBase64) continue;
-        const hash = att.hash || (await sha256Hex(dataBase64));
-        const existingCanonicalId = seenAttachmentHashes.get(hash);
-        if (existingCanonicalId) {
-          if (att.id && att.id !== existingCanonicalId) {
-            exportAttachmentIdRemap.set(att.id, existingCanonicalId);
-          }
-          continue;
-        }
-        seenAttachmentHashes.set(hash, att.id);
-        attachments.push({
-          id: att.id,
-          name: att.name,
-          type: att.type,
-          size: att.size,
-          dataBase64,
-          hash,
-          createdAt: att.createdAt,
-        });
-      } catch {}
+        const allNotesFromIdb = await idbGetAll<QuickNoteItem>(STORES.NOTES);
+        noteService.saveLocalStorageNotesDirect(allNotesFromIdb);
+        usePOStore.setState({ reminderSettings: getPOReminderSettings() });
+        await Promise.all([
+          useNoteStore.getState().loadNotes(),
+          usePOStore.getState().loadOrders({ silent: true }),
+        ]);
+      } catch (err) {
+        console.warn('Store reload error after backup import:', err);
+      }
+
+      dispatchPostHydrationEvents({
+        sidebarCollapsed: restoredSidebarCollapsed,
+        todayStripCollapsed: restoredTodayStripCollapsed,
+        secretsRestored: result.secretsRestored,
+      });
+      notifyCrossTabStorageChange(['all']);
+
+      result.verified = true;
+      result.success =
+        result.errors.length === 0 ||
+        result.links +
+          result.accounts +
+          result.stores +
+          result.notes +
+          result.todos +
+          result.attachments +
+          (result.poOrders || 0) +
+          (result.poFiles || 0) +
+          (result.customTemplates || 0) >
+          0 ||
+        Boolean(result.companyProfileRestored);
+
+      return result;
+    } catch (writeErr: any) {
+      // Automatic atomic rollback on any failure (including QuotaExceededError or tampered blob)
+      progress('Phát hiện lỗi ghi dữ liệu - đang hoàn tác nguyên tử về trạng thái trước khi nhập...');
+      try {
+        await restoreWorkspaceSnapshot(rollbackSnapshot);
+      } catch (rollbackErr: any) {
+        console.error('Rollback failed after import error:', rollbackErr);
+        result.errors.push(`Lỗi hoàn tác dữ liệu: ${rollbackErr?.message || String(rollbackErr)}`);
+      }
+
+      result.links = 0;
+      result.accounts = 0;
+      result.stores = 0;
+      result.notes = 0;
+      result.todos = 0;
+      result.attachments = 0;
+      result.poOrders = 0;
+      result.poFiles = 0;
+      result.customTemplates = 0;
+      result.companyProfileRestored = false;
+      result.secretsRestored = false;
+      result.skipped = 0;
+      result.verified = false;
+      result.success = false;
+
+      const isQuota = isQuotaExceededError(writeErr);
+      result.errors.unshift(
+        isQuota
+          ? 'Bộ nhớ trình duyệt đã đầy (QuotaExceededError). Đã tự động hoàn tác giữ nguyên dữ liệu cũ.'
+          : `Lỗi ghi dữ liệu trong quá trình nhập (${writeErr?.message || 'không xác định'}). Đã tự động hoàn tác giữ nguyên dữ liệu cũ.`
+      );
+      return result;
     }
-  }
+  });
+}
 
-  const remappedNotes = includeAttachments
-    ? rewriteNotesAttachmentIds(allNotes, exportAttachmentIdRemap)
-    : allNotes;
-  const settings = collectExportSettings();
-  const companyProfile = getCompanyProfile();
-  const poReminderSettings = collectPOReminderSettingsForBackup();
-  const manifest = buildBackupManifest(
-    links,
-    accounts,
-    stores,
-    remappedNotes,
-    attachments,
-    rawActivities,
-    settings,
-    purchaseOrders,
-    companyProfile
-  );
+// ---------------------------------------------------------------------------
+// AUTO-SNAPSHOT PAYLOAD GENERATION & RESTORE
+// ---------------------------------------------------------------------------
+async function generateBackupPayload(
+  options: { includeAttachments?: boolean; includePOFiles?: boolean } = {}
+): Promise<{ payloadStr: string; checksum: string; itemCounts: FMBackupFile['header']['totalItems'] }> {
+  const includeAttachments = options.includeAttachments !== false;
+  const includePOFiles = options.includePOFiles !== false;
 
-  const payload: FMBackupPayload = {
-    links,
-    accounts,
-    stores,
-    notes: remappedNotes,
-    attachments,
-    activities: rawActivities,
-    poOrders: purchaseOrders,
-    ...(poReminderSettings ? { poReminderSettings } : {}),
-    ...(hasCompanyProfile(companyProfile) ? { companyProfile } : {}),
-    settings,
-    manifest,
-  };
+  const { payloadStr, itemCounts } = await buildBackupPayloadInternal({
+    includeActivities: true,
+    includeAccountPasswords: true,
+    includeSecrets: false,
+    includeAttachments,
+    includePOFiles,
+    allowUnencryptedSecrets: true,
+  });
 
-  const payloadStr = JSON.stringify(payload);
   const checksum = await sha256Hex(payloadStr);
-
-  return {
-    payloadStr,
-    checksum,
-    itemCounts: {
-      links: links.length,
-      accounts: accounts.length,
-      stores: stores.length,
-      notes: textNotes.length,
-      todos: todoNotes.length,
-      attachments: attachments.length,
-      poOrders: purchaseOrders.length,
-    },
-  };
+  return { payloadStr, checksum, itemCounts };
 }
 
 /**
- * Restore an encrypted in-browser auto-snapshot through the same verified, sanitized,
- * rollback-protected import pipeline used for .fmbackup files.
+ * Restore an encrypted in-browser auto-snapshot through the verified, sanitized,
+ * atomic rollback-protected import pipeline.
+ * Supports on-demand decryption via `snapshot.id` when listed metadata-only (PERF-05).
  */
 async function restoreFromAutoSnapshot(
-  snapshot: { payload: string; checksum: string; createdAt: string; counts?: Record<string, number> },
+  snapshot: { id?: string; payload?: string; checksum: string; createdAt: string; counts?: Record<string, number> },
   options: Pick<BackupImportOptions, 'conflictStrategy' | 'restoreSettings'> = {
-    conflictStrategy: 'overwrite',
+    conflictStrategy: 'replace',
     restoreSettings: true,
   },
   onProgress?: (msg: string) => void
 ): Promise<BackupImportResult> {
-  const computedChecksum = await sha256Hex(snapshot.payload);
+  let effectivePayload = snapshot.payload || '';
+  if (!effectivePayload && snapshot.id) {
+    const loaded = await readAutoSnapshotById(snapshot.id);
+    if (!loaded || !loaded.payload) {
+      return {
+        success: false,
+        links: 0,
+        accounts: 0,
+        stores: 0,
+        notes: 0,
+        todos: 0,
+        attachments: 0,
+        poOrders: 0,
+        poFiles: 0,
+        skipped: 0,
+        errors: ['Không thể giải mã bản chụp tự động (kho bảo mật đang khóa hoặc bản chụp không tồn tại).'],
+      };
+    }
+    effectivePayload = loaded.payload;
+  }
+
+  const computedChecksum = await sha256Hex(effectivePayload);
   if (!constantTimeEqual(computedChecksum.toLowerCase(), String(snapshot.checksum || '').toLowerCase())) {
     return {
       success: false,
@@ -1777,45 +2121,67 @@ async function restoreFromAutoSnapshot(
       notes: 0,
       todos: 0,
       attachments: 0,
+      poOrders: 0,
+      poFiles: 0,
       skipped: 0,
       errors: ['Checksum của bản chụp tự động không khớp - khôi phục bị hủy để bảo vệ dữ liệu.'],
     };
   }
 
-  const syntheticFile: FMBackupFile = {
-    header: {
-      version: FM_BACKUP_VERSION,
-      appName: BUYO_BACKUP_APP_NAME,
-      exportedAt: snapshot.createdAt || new Date().toISOString(),
-      checksum: snapshot.checksum,
-      encrypted: false,
-      totalItems: {
-        links: Number(snapshot.counts?.links ?? 0),
-        accounts: Number(snapshot.counts?.accounts ?? 0),
-        stores: Number(snapshot.counts?.stores ?? 0),
-        notes: Number(snapshot.counts?.notes ?? 0),
-        todos: Number(snapshot.counts?.todos ?? 0),
-        attachments: Number(snapshot.counts?.attachments ?? 0),
-        poOrders: Number(snapshot.counts?.poOrders ?? 0),
-      },
-    },
-    payload: snapshot.payload,
+  const totalItems: FMBackupFile['header']['totalItems'] = {
+    links: Number(snapshot.counts?.links ?? 0),
+    accounts: Number(snapshot.counts?.accounts ?? 0),
+    stores: Number(snapshot.counts?.stores ?? 0),
+    notes: Number(snapshot.counts?.notes ?? 0),
+    todos: Number(snapshot.counts?.todos ?? 0),
+    attachments: Number(snapshot.counts?.attachments ?? 0),
+    poOrders: Number(snapshot.counts?.poOrders ?? 0),
+    poFiles: Number(snapshot.counts?.poFiles ?? 0),
+    customTemplates: Number(snapshot.counts?.customTemplates ?? 0),
   };
 
-  return importFullBackup(syntheticFile, options, onProgress);
+  const exportedAt = snapshot.createdAt || new Date().toISOString();
+  const baseHeader: Omit<FMBackupFile['header'], 'headerChecksum'> = {
+    version: FM_BACKUP_VERSION,
+    appName: BUYO_BACKUP_APP_NAME,
+    exportedAt,
+    checksum: snapshot.checksum,
+    encrypted: false,
+    totalItems,
+  };
+  const headerChecksum = await computeHeaderChecksum(baseHeader);
+
+  const syntheticFile: FMBackupFile = {
+    header: {
+      ...baseHeader,
+      headerChecksum,
+    },
+    payload: effectivePayload,
+  };
+
+  return importFullBackup(
+    syntheticFile,
+    {
+      ...options,
+      preserveReferencedBinariesOnReplace: true,
+    },
+    onProgress
+  );
 }
 
-// ──────────────────────────────────────────────
+// ---------------------------------------------------------------------------
 // PUBLIC API (100% Local-First Export/Import)
-// ──────────────────────────────────────────────
+// ---------------------------------------------------------------------------
 export const backupService = {
   exportFullBackup,
+  buildVerifiedBackupEnvelope,
   importFullBackup,
   validateBackupFile,
   sanitizeNoteHTML,
   generateBackupPayload,
   restoreFromAutoSnapshot,
   buildBackupManifest,
+  computeHeaderChecksum,
 };
 
 // Register payload provider for AutoBackupManager (eliminates circular dynamic import warning)

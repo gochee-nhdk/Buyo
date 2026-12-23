@@ -39,33 +39,31 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     ref
   ) => {
     const baseStyles =
-      'group touch-manipulation transform-gpu inline-flex items-center justify-center font-medium transition-[transform,background-color,border-color,color,opacity] duration-micro ease-spring active:duration-press focus:outline-none focus-visible:ring-2 focus-visible:ring-macos-blue/50 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#1c1c21] disabled:opacity-40 disabled:cursor-not-allowed select-none hover:scale-[1.01] active:scale-[0.98] disabled:hover:scale-100 disabled:active:scale-100 tracking-tight relative overflow-hidden shrink-0 font-sans cursor-pointer';
+      'group touch-manipulation transform-gpu inline-flex items-center justify-center font-medium transition-[transform,background-color,border-color,color,opacity] duration-micro ease-spring active:duration-press focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa] focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#1c1c21] disabled:opacity-40 disabled:cursor-not-allowed select-none hover:scale-[1.01] active:scale-[0.98] disabled:hover:scale-100 disabled:active:scale-100 tracking-tight relative overflow-hidden shrink-0 font-sans cursor-pointer';
+
+    const primarySurface = 'fm-primary-pill-surface text-white rounded-pill font-semibold';
+    const secondarySurface = 'liquid-lens-pill text-fm-textPrimary rounded-pill';
+    const tintedSurface = 'fm-tinted-pill-surface rounded-pill font-medium';
+    const dangerSurface = 'fm-danger-pill-surface text-white rounded-pill font-semibold';
+    const successSurface = 'fm-success-pill-surface text-white rounded-pill font-semibold';
 
     const variants = {
-      primary:
-        'fm-primary-pill-surface text-white rounded-pill font-semibold',
-      secondary:
-        'liquid-lens-pill text-fm-textPrimary rounded-pill',
-      outline:
-        'fm-tinted-pill-surface rounded-pill font-medium',
+      primary: primarySurface,
+      secondary: secondarySurface,
+      outline: tintedSurface,
       ghost:
         'bg-transparent text-fm-textPrimary hover:bg-black/[0.06] dark:hover:bg-white/[0.1] active:bg-black/[0.09] dark:active:bg-white/[0.14] rounded-pill',
-      danger:
-        'fm-danger-pill-surface text-white rounded-pill font-semibold',
-      success:
-        'fm-success-pill-surface text-white rounded-pill font-semibold',
-      glass:
-        'liquid-lens-pill text-fm-textPrimary rounded-pill',
-      glassProminent:
-        'fm-primary-pill-surface text-white rounded-pill font-semibold',
-      liquiGlass:
-        'liquid-lens-pill text-fm-textPrimary rounded-pill',
-      // macOS 27 Official Layer Styles (Unified on Apple Liquid Lens 3D Pill)
-      macosProminent: 'fm-primary-pill-surface macos-btn-prominent text-white rounded-pill font-semibold',
-      macosBordered: 'liquid-lens-pill macos-btn-bordered text-fm-textPrimary rounded-pill',
-      macosBorderedTinted: 'fm-tinted-pill-surface macos-btn-bordered-tinted rounded-pill font-medium',
+      danger: dangerSurface,
+      success: successSurface,
+      // Backward-compatible aliases unified onto canonical solid-surface tokens
+      glass: secondarySurface,
+      glassProminent: primarySurface,
+      liquiGlass: secondarySurface,
+      macosProminent: `${primarySurface} macos-btn-prominent`,
+      macosBordered: `${secondarySurface} macos-btn-bordered`,
+      macosBorderedTinted: `${tintedSurface} macos-btn-bordered-tinted`,
       macosBorderedDestructive: 'fm-danger-glass-pill macos-btn-bordered-destructive rounded-pill font-medium',
-      macosProminentDestructive: 'fm-danger-pill-surface macos-btn-prominent-destructive text-white rounded-pill font-semibold',
+      macosProminentDestructive: `${dangerSurface} macos-btn-prominent-destructive`,
     };
 
     const sizes = {

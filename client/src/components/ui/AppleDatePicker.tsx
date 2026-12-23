@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { SFCalendar, SFChevronLeft, SFChevronRight } from 'sf-symbols-lib';
 import { useAnchoredPopover } from '@/hooks/useAnchoredPopover';
 import { useAnimatedPresence } from '@/hooks/useAnimatedPresence';
+import { useDialogA11y } from '@/hooks/useDialogA11y';
 import { motionTokens } from '@/lib/motion';
 import { zIndexTokens } from '@/lib/designTokens';
 import { cn } from '@/lib/utils';
@@ -75,6 +76,18 @@ export const AppleDatePicker: React.FC<AppleDatePickerProps> = ({
 
 
 
+  useDialogA11y({
+    active: shouldRender,
+    isExiting,
+    containerRef: popoverRef,
+    onEscape: () => setIsOpen(false),
+    closeOnEsc: true,
+    lockScroll: false,
+    trapFocus: true,
+    initialFocus: true,
+    restoreFocus: true,
+  });
+
   useEffect(() => {
     if (!isOpen) return;
     const handleOutside = (e: MouseEvent) => {
@@ -88,17 +101,9 @@ export const AppleDatePicker: React.FC<AppleDatePickerProps> = ({
         setIsOpen(false);
       }
     };
-    const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.stopPropagation();
-        setIsOpen(false);
-      }
-    };
     document.addEventListener('mousedown', handleOutside);
-    window.addEventListener('keydown', handleKey, true);
     return () => {
       document.removeEventListener('mousedown', handleOutside);
-      window.removeEventListener('keydown', handleKey, true);
     };
   }, [isOpen]);
 
@@ -178,7 +183,7 @@ export const AppleDatePicker: React.FC<AppleDatePickerProps> = ({
             : 'border-black/12 dark:border-white/15 hover:border-black/25 dark:hover:border-white/25'
         )}
       >
-        <span className={value ? 'text-[#1d1d1f] dark:text-[#f5f5f7]' : 'text-[#86868b] font-normal'}>
+        <span className={value ? 'text-[#1d1d1f] dark:text-[#f5f5f7]' : 'text-[#6e6e73] dark:text-[#98989f] font-normal'}>
           {value ? formatISODateVi(value) : placeholder}
         </span>
         <SFCalendar size={14} className="text-[#0071e3] dark:text-[#4da6ff] shrink-0" />
@@ -189,6 +194,7 @@ export const AppleDatePicker: React.FC<AppleDatePickerProps> = ({
         createPortal(
           <div
             ref={popoverRef}
+            tabIndex={-1}
             role="dialog"
             aria-label="Lịch chọn ngày"
             style={{
@@ -202,7 +208,7 @@ export const AppleDatePicker: React.FC<AppleDatePickerProps> = ({
               transformOrigin: `${popoverCoords.originX} ${popoverCoords.originY}`,
             }}
             className={cn(
-              'overflow-y-auto scrollbar-thin rounded-[22px] bg-white dark:bg-[#1c1c1e] border border-black/[0.08] dark:border-white/12 shadow-[0_18px_48px_rgba(0,0,0,0.16)] dark:shadow-[0_18px_48px_rgba(0,0,0,0.6)] p-3.5 select-none will-change-[transform,opacity] [transform:translateZ(0)]',
+              'overflow-y-auto scrollbar-thin rounded-[22px] bg-white dark:bg-[#1c1c1e] border border-black/[0.08] dark:border-white/12 shadow-fm-popover dark:shadow-fm-popover-dark p-3.5 select-none outline-none will-change-[transform,opacity] [transform:translateZ(0)]',
               isExiting ? 'apple-popover-exit pointer-events-none' : 'apple-popover-enter pointer-events-auto'
             )}
           >
@@ -216,7 +222,7 @@ export const AppleDatePicker: React.FC<AppleDatePickerProps> = ({
                   type="button"
                   onClick={goPrevMonth}
                   aria-label="Tháng trước"
-                  className="w-7 h-7 rounded-full flex items-center justify-center text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.06] dark:hover:bg-white/10 transition-[background-color,transform] duration-micro ease-spring active:scale-90 cursor-pointer"
+                  className="w-7 h-7 [@media(pointer:coarse)]:w-10 [@media(pointer:coarse)]:h-10 rounded-full flex items-center justify-center text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.06] dark:hover:bg-white/10 transition-[background-color,transform] duration-micro ease-spring active:scale-90 cursor-pointer"
                 >
                   <SFChevronLeft size={12} />
                 </button>
@@ -224,7 +230,7 @@ export const AppleDatePicker: React.FC<AppleDatePickerProps> = ({
                   type="button"
                   onClick={goNextMonth}
                   aria-label="Tháng sau"
-                  className="w-7 h-7 rounded-full flex items-center justify-center text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.06] dark:hover:bg-white/10 transition-[background-color,transform] duration-micro ease-spring active:scale-90 cursor-pointer"
+                  className="w-7 h-7 [@media(pointer:coarse)]:w-10 [@media(pointer:coarse)]:h-10 rounded-full flex items-center justify-center text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.06] dark:hover:bg-white/10 transition-[background-color,transform] duration-micro ease-spring active:scale-90 cursor-pointer"
                 >
                   <SFChevronRight size={12} />
                 </button>

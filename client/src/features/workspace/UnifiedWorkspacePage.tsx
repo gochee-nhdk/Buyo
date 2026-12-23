@@ -9,17 +9,15 @@ import {
   SFDocumentOnClipboard,
 } from 'sf-symbols-lib';
 import { Button } from '@/components/ui/button';
+import { ErrorBoundary } from '@/components/ui/ErrorBoundary';
 import { useUiStore } from '@/stores/ui-store';
 import { dataService } from '@/services/dataService';
 import { LinkItem, AccountItem, StoreItem } from '@/types/workspace';
-import { LinkDrawerForm } from '@/components/forms/LinkDrawerForm';
-import { AccountDrawerForm } from '@/components/forms/AccountDrawerForm';
-import { StoreDrawerForm } from '@/components/forms/StoreDrawerForm';
 import { ConfirmDeleteDialog } from '@/components/ui/ConfirmDeleteDialog';
-import { MapPreviewModal } from '@/components/ui/MapPreviewModal';
 import { SegmentedNavigation } from '@/components/ui/SegmentedNavigation';
 import { useDirectionalTab } from '@/lib/motion';
 import { sanitizeUrl } from '@/lib/utils';
+import { copySensitiveToClipboard } from '@/lib/clipboardSecurity';
 import toast from 'react-hot-toast';
 import { useWorkspaceData, type WorkspaceTabType, type DeleteTarget } from './hooks/useWorkspaceData';
 import { useTableDragAndDrop } from './hooks/useTableDragAndDrop';
@@ -32,7 +30,26 @@ import { formatStoreSummary } from './utils/storeFormat';
 
 const loadQuickPasteModal = () =>
   import('@/components/excel/QuickPasteModal').then((m) => ({ default: m.QuickPasteModal }));
+const loadLinkDrawerForm = () =>
+  import('@/components/forms/LinkDrawerForm').then((m) => ({ default: m.LinkDrawerForm }));
+const loadAccountDrawerForm = () =>
+  import('@/components/forms/AccountDrawerForm').then((m) => ({ default: m.AccountDrawerForm }));
+const loadStoreDrawerForm = () =>
+  import('@/components/forms/StoreDrawerForm').then((m) => ({ default: m.StoreDrawerForm }));
+const loadMapPreviewModal = () =>
+  import('@/components/ui/MapPreviewModal').then((m) => ({ default: m.MapPreviewModal }));
+
 const QuickPasteModal = React.lazy(loadQuickPasteModal);
+const LinkDrawerForm = React.lazy(loadLinkDrawerForm);
+const AccountDrawerForm = React.lazy(loadAccountDrawerForm);
+const StoreDrawerForm = React.lazy(loadStoreDrawerForm);
+const MapPreviewModal = React.lazy(loadMapPreviewModal);
+
+const EMPTY_LINKS: LinkItem[] = [];
+const EMPTY_ACCOUNTS: AccountItem[] = [];
+const EMPTY_STORES: StoreItem[] = [];
+const EMPTY_STRINGS: string[] = [];
+const EMPTY_STORE_TYPE_COUNTS: Record<string, number> = {};
 
 const TAB_ORDER = ['accounts', 'links', 'stores'] as const;
 
@@ -119,16 +136,36 @@ export const UnifiedWorkspacePage: React.FC<{ isActive?: boolean; routeSearch?: 
   const [showPasswordMap, setShowPasswordMap] = useState<Record<string, boolean>>({});
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
-  // Drawers & Modals
+  // Drawers & Modals (lazy-mounted on first open so initial startup stays lean)
   const [linkDrawerOpen, setLinkDrawerOpen] = useState(false);
+  const [hasOpenedLinkDrawer, setHasOpenedLinkDrawer] = useState(false);
   const [editingLink, setEditingLink] = useState<LinkItem | null>(null);
 
   const [accountDrawerOpen, setAccountDrawerOpen] = useState(false);
+  const [hasOpenedAccountDrawer, setHasOpenedAccountDrawer] = useState(false);
   const [editingAccount, setEditingAccount] = useState<AccountItem | null>(null);
 
   const [storeDrawerOpen, setStoreDrawerOpen] = useState(false);
+  const [hasOpenedStoreDrawer, setHasOpenedStoreDrawer] = useState(false);
   const [editingStore, setEditingStore] = useState<StoreItem | null>(null);
   const [previewMapStore, setPreviewMapStore] = useState<StoreItem | null>(null);
+  const [hasOpenedMapPreview, setHasOpenedMapPreview] = useState(false);
+
+  useEffect(() => {
+    if (linkDrawerOpen && !hasOpenedLinkDrawer) setHasOpenedLinkDrawer(true);
+  }, [linkDrawerOpen, hasOpenedLinkDrawer]);
+
+  useEffect(() => {
+    if (accountDrawerOpen && !hasOpenedAccountDrawer) setHasOpenedAccountDrawer(true);
+  }, [accountDrawerOpen, hasOpenedAccountDrawer]);
+
+  useEffect(() => {
+    if (storeDrawerOpen && !hasOpenedStoreDrawer) setHasOpenedStoreDrawer(true);
+  }, [storeDrawerOpen, hasOpenedStoreDrawer]);
+
+  useEffect(() => {
+    if (previewMapStore && !hasOpenedMapPreview) setHasOpenedMapPreview(true);
+  }, [previewMapStore, hasOpenedMapPreview]);
 
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
@@ -239,11 +276,32 @@ export const UnifiedWorkspacePage: React.FC<{ isActive?: boolean; routeSearch?: 
       toast.error('Không có nội dung để sao chép');
       return;
     }
-    navigator.clipboard
-      .writeText(text)
-      .then(() => {
+    const lowerLabel = label.toLowerCase();
+    const isSensitive =
+      key.startsWith('pass-') ||
+      key.startsWith('combo-') ||
+      lowerLabel.includes('mật khẩu') ||
+      lowerLabel.includes('tk & mk') ||
+      lowerLabel.includes('tk&mk');
+
+    const copyPromise = isSensitive
+      ? copySensitiveToClipboard(text)
+      : navigator.clipboard.writeText(text).then(
+          () => true,
+          () => false
+        );
+
+    copyPromise
+      .then((ok) => {
+        if (!ok) {
+          toast.error('Trình duyệt từ chối quyền sao chép');
+          return;
+        }
         setCopiedKey(key);
-        toast.success(`Đã sao chép ${label}`, { id: 'clipboard-copy', duration: 1500 });
+        toast.success(
+          isSensitive ? `Đã sao chép ${label} (tự xóa sau 45s)` : `Đã sao chép ${label}`,
+          { id: 'clipboard-copy', duration: 1500 }
+        );
         if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
         copyTimerRef.current = setTimeout(() => {
           copyTimerRef.current = null;
@@ -297,14 +355,16 @@ export const UnifiedWorkspacePage: React.FC<{ isActive?: boolean; routeSearch?: 
   }, [deleteTarget, deleteSingleItem]);
 
   const categories = useMemo(() => {
+    if (activeTab !== 'links') return EMPTY_STRINGS;
     const set = new Set<string>();
     links.forEach((l) => {
       if (l.category?.trim()) set.add(l.category.trim());
     });
     return Array.from(set).sort();
-  }, [links]);
+  }, [activeTab, links]);
 
   const filteredLinks = useMemo(() => {
+    if (activeTab !== 'links') return EMPTY_LINKS;
     let result = links;
     if (selectedCategory !== 'ALL') result = result.filter((l) => l.category === selectedCategory);
     if (debouncedSearch.trim()) {
@@ -318,9 +378,15 @@ export const UnifiedWorkspacePage: React.FC<{ isActive?: boolean; routeSearch?: 
       );
     }
     return sortLinksWithFavorites(result);
-  }, [links, debouncedSearch, selectedCategory]);
+  }, [activeTab, links, debouncedSearch, selectedCategory]);
 
   const { storeTypes, storeTypeCounts } = useMemo(() => {
+    if (activeTab !== 'stores') {
+      return {
+        storeTypes: EMPTY_STRINGS,
+        storeTypeCounts: EMPTY_STORE_TYPE_COUNTS,
+      };
+    }
     const counts: Record<string, number> = {};
     stores.forEach((s) => {
       const t = s.type?.trim();
@@ -332,9 +398,10 @@ export const UnifiedWorkspacePage: React.FC<{ isActive?: boolean; routeSearch?: 
       storeTypes: Object.keys(counts).sort(),
       storeTypeCounts: counts,
     };
-  }, [stores]);
+  }, [activeTab, stores]);
 
   const filteredAccounts = useMemo(() => {
+    if (activeTab !== 'accounts') return EMPTY_ACCOUNTS;
     let result = accounts;
     if (debouncedSearch.trim()) {
       const q = debouncedSearch.trim().toLowerCase();
@@ -347,9 +414,10 @@ export const UnifiedWorkspacePage: React.FC<{ isActive?: boolean; routeSearch?: 
       );
     }
     return [...result].sort((a, b) => Number(Boolean(b.favorite)) - Number(Boolean(a.favorite)));
-  }, [accounts, debouncedSearch]);
+  }, [activeTab, accounts, debouncedSearch]);
 
   const filteredStores = useMemo(() => {
+    if (activeTab !== 'stores') return EMPTY_STORES;
     let result = stores;
     if (selectedStoreType !== 'ALL') {
       result = result.filter((s) => s.type?.trim() === selectedStoreType);
@@ -364,7 +432,7 @@ export const UnifiedWorkspacePage: React.FC<{ isActive?: boolean; routeSearch?: 
       );
     }
     return [...result].sort((a, b) => Number(Boolean(b.favorite)) - Number(Boolean(a.favorite)));
-  }, [stores, debouncedSearch, selectedStoreType]);
+  }, [activeTab, stores, debouncedSearch, selectedStoreType]);
 
   // Prune selectedIds whenever visible list changes so hidden rows are never targeted
   useEffect(() => {
@@ -652,56 +720,74 @@ export const UnifiedWorkspacePage: React.FC<{ isActive?: boolean; routeSearch?: 
               onToggleFavoriteStore={handleToggleFavoriteStore}
         />
 
-        <LinkDrawerForm
-          isOpen={linkDrawerOpen}
-          onClose={() => setLinkDrawerOpen(false)}
-          onSave={async (data) => {
-            if (editingLink) {
-              const saved = await dataService.updateLink(editingLink.id, data);
-              upsertLink(saved);
-              toast.success('Đã cập nhật link', { id: 'save-drawer-status' });
-            } else {
-              const saved = await dataService.createLink(data);
-              upsertLink(saved);
-              toast.success('Đã tạo link mới', { id: 'save-drawer-status' });
-            }
-          }}
-          initialData={editingLink}
-        />
+        {(linkDrawerOpen || hasOpenedLinkDrawer) && (
+          <ErrorBoundary compact fallbackTitle="Biểu mẫu liên kết gặp sự cố">
+            <React.Suspense fallback={null}>
+              <LinkDrawerForm
+                isOpen={linkDrawerOpen}
+                onClose={() => setLinkDrawerOpen(false)}
+                onSave={async (data) => {
+                  if (editingLink) {
+                    const saved = await dataService.updateLink(editingLink.id, data);
+                    upsertLink(saved);
+                    toast.success('Đã cập nhật link', { id: 'save-drawer-status' });
+                  } else {
+                    const saved = await dataService.createLink(data);
+                    upsertLink(saved);
+                    toast.success('Đã tạo link mới', { id: 'save-drawer-status' });
+                  }
+                }}
+                initialData={editingLink}
+              />
+            </React.Suspense>
+          </ErrorBoundary>
+        )}
 
-        <AccountDrawerForm
-          isOpen={accountDrawerOpen}
-          onClose={() => setAccountDrawerOpen(false)}
-          onSave={async (data) => {
-            if (editingAccount) {
-              const saved = await dataService.updateAccount(editingAccount.id, data);
-              upsertAccount(saved);
-              toast.success('Đã cập nhật tài khoản', { id: 'save-drawer-status' });
-            } else {
-              const saved = await dataService.createAccount(data);
-              upsertAccount(saved);
-              toast.success('Đã tạo tài khoản mới', { id: 'save-drawer-status' });
-            }
-          }}
-          initialData={editingAccount}
-        />
+        {(accountDrawerOpen || hasOpenedAccountDrawer) && (
+          <ErrorBoundary compact fallbackTitle="Biểu mẫu tài khoản gặp sự cố">
+            <React.Suspense fallback={null}>
+              <AccountDrawerForm
+                isOpen={accountDrawerOpen}
+                onClose={() => setAccountDrawerOpen(false)}
+                onSave={async (data) => {
+                  if (editingAccount) {
+                    const saved = await dataService.updateAccount(editingAccount.id, data);
+                    upsertAccount(saved);
+                    toast.success('Đã cập nhật tài khoản', { id: 'save-drawer-status' });
+                  } else {
+                    const saved = await dataService.createAccount(data);
+                    upsertAccount(saved);
+                    toast.success('Đã tạo tài khoản mới', { id: 'save-drawer-status' });
+                  }
+                }}
+                initialData={editingAccount}
+              />
+            </React.Suspense>
+          </ErrorBoundary>
+        )}
 
-        <StoreDrawerForm
-          isOpen={storeDrawerOpen}
-          onClose={() => setStoreDrawerOpen(false)}
-          onSave={async (data) => {
-            if (editingStore) {
-              const saved = await dataService.updateStore(editingStore.id, data);
-              upsertStore(saved);
-              toast.success('Đã cập nhật cửa hàng', { id: 'save-drawer-status' });
-            } else {
-              const saved = await dataService.createStore(data);
-              upsertStore(saved);
-              toast.success('Đã thêm cửa hàng mới', { id: 'save-drawer-status' });
-            }
-          }}
-          initialData={editingStore}
-        />
+        {(storeDrawerOpen || hasOpenedStoreDrawer) && (
+          <ErrorBoundary compact fallbackTitle="Biểu mẫu cửa hàng gặp sự cố">
+            <React.Suspense fallback={null}>
+              <StoreDrawerForm
+                isOpen={storeDrawerOpen}
+                onClose={() => setStoreDrawerOpen(false)}
+                onSave={async (data) => {
+                  if (editingStore) {
+                    const saved = await dataService.updateStore(editingStore.id, data);
+                    upsertStore(saved);
+                    toast.success('Đã cập nhật cửa hàng', { id: 'save-drawer-status' });
+                  } else {
+                    const saved = await dataService.createStore(data);
+                    upsertStore(saved);
+                    toast.success('Đã thêm cửa hàng mới', { id: 'save-drawer-status' });
+                  }
+                }}
+                initialData={editingStore}
+              />
+            </React.Suspense>
+          </ErrorBoundary>
+        )}
 
         <ConfirmDeleteDialog
           isOpen={!!deleteTarget}
@@ -725,24 +811,32 @@ export const UnifiedWorkspacePage: React.FC<{ isActive?: boolean; routeSearch?: 
           onClearSelection={() => setSelectedIds(new Set())}
         />
 
-        <MapPreviewModal
-          isOpen={!!previewMapStore}
-          onClose={() => setPreviewMapStore(null)}
-          store={previewMapStore}
-        />
+        {(!!previewMapStore || hasOpenedMapPreview) && (
+          <ErrorBoundary compact fallbackTitle="Bản đồ xem nhanh gặp sự cố">
+            <React.Suspense fallback={null}>
+              <MapPreviewModal
+                isOpen={!!previewMapStore}
+                onClose={() => setPreviewMapStore(null)}
+                store={previewMapStore}
+              />
+            </React.Suspense>
+          </ErrorBoundary>
+        )}
 
         {(quickPasteOpen || hasOpenedQuickPaste) && (
-          <React.Suspense fallback={null}>
-            <QuickPasteModal
-              isOpen={quickPasteOpen}
-              activeTab={activeTab}
-              onClose={() => setQuickPasteOpen(false)}
-              onImported={async () => {
-                await loadData({ silent: true });
-                window.dispatchEvent(new CustomEvent('fm:workspace-refresh'));
-              }}
-            />
-          </React.Suspense>
+          <ErrorBoundary compact fallbackTitle="Cửa sổ Dán nhanh gặp sự cố">
+            <React.Suspense fallback={null}>
+              <QuickPasteModal
+                isOpen={quickPasteOpen}
+                activeTab={activeTab}
+                onClose={() => setQuickPasteOpen(false)}
+                onImported={async () => {
+                  await loadData({ silent: true });
+                  window.dispatchEvent(new CustomEvent('fm:workspace-refresh'));
+                }}
+              />
+            </React.Suspense>
+          </ErrorBoundary>
         )}
 
         <ConfirmDeleteDialog

@@ -1,6 +1,16 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { safeEvaluateMath } from './mathNotesService.js';
-import { sanitizeUrl } from '../lib/utils.js';
+import { sanitizeUrl as sanitizeUrlFromUtils } from '../lib/utils.js';
+import { sanitizeUrl, sanitizeNoteHTML, sanitizeInlineStyle } from '../lib/sanitizeHtml.js';
+import { copySensitiveToClipboard, clearSensitiveClipboardNow } from '../lib/clipboardSecurity.js';
+import { sanitizeMediaUrl, extractPlainText } from '../components/notes/quick-note/noteHelpers.js';
 import { cryptoService } from './cryptoService.js';
+import { useSecurityStore } from '../stores/security-store.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 
 function assert(condition: boolean, message: string): void {
   if (!condition) {
@@ -33,7 +43,51 @@ async function runSecurityVerification() {
   assert(sanitizeUrl('https://company.com') === 'https://company.com', 'Failed safe https');
   assert(sanitizeUrl('company.com') === 'https://company.com', 'Failed domain prefix');
   assert(sanitizeUrl('//company.com/po') === 'https://company.com/po', 'Failed protocol-relative https');
-  console.log('[PASS] sanitizeUrl: 12/12 test vectors blocked/sanitized correctly');
+  assert(sanitizeUrlFromUtils('javascript:alert(1)') === '', 'utils.ts sanitizeUrl parity failed');
+  console.log('[PASS] sanitizeUrl: 13/13 test vectors blocked/sanitized correctly');
+
+  console.log('=== VERIFYING SANITIZE NOTE HTML & CSS ALLOWLIST (SEC-04 / SEC-12) ===');
+  const cssEscapeStyle = sanitizeInlineStyle('background: \\75 rl(https://evil.example/x); color: #1d1d1f');
+  assert(!cssEscapeStyle.toLowerCase().includes('url('), 'CSS hex escape \\75 rl( must be stripped');
+  assert(cssEscapeStyle.includes('color: #1d1d1f'), 'Safe CSS property sibling must be preserved');
+
+  const overlayStyle = sanitizeInlineStyle('position: fixed; inset: 0; z-index: 99999; background-color: #fff');
+  assert(!overlayStyle.includes('fixed'), 'position: fixed must be stripped (UI redressing defense)');
+  assert(!overlayStyle.includes('z-index'), 'z-index must be stripped');
+  assert(!overlayStyle.includes('inset'), 'inset must be stripped');
+  assert(overlayStyle.includes('background-color: #fff'), 'Safe background-color must remain');
+
+  const relativeStyle = sanitizeInlineStyle('position: relative; display: inline-flex; max-width: 100%');
+  assert(relativeStyle.includes('position: relative'), 'Legitimate position: relative must be preserved for .apple-img-wrapper');
+
+  const dirtyHtml =
+    '<div style="position: fixed; z-index: 99999; background: \\75 rl(https://evil.test/track)"><img src="x" onerror="alert(1)"><span class="apple-file-attachment" data-file-url="data:text/html;base64,PHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0Pg==" data-file-name="evil.html">x</span><span class="apple-file-attachment" data-file-url="data:image/svg+xml;base64,PHN2Zz4=">y</span><span class="apple-file-attachment" data-file-url="javascript:alert(1)">z</span><span class="apple-file-attachment" data-file-url="data:application/pdf;base64,JVBERi0=">ok</span></div>';
+  const cleanHtml = sanitizeNoteHTML(dirtyHtml);
+  assert(!cleanHtml.includes('onerror'), 'Event handler onerror must be stripped');
+  assert(!cleanHtml.includes('position: fixed'), 'position: fixed must be stripped from HTML style');
+  assert(!cleanHtml.includes('z-index'), 'z-index must be stripped from HTML style');
+  assert(!cleanHtml.toLowerCase().includes('url('), 'CSS escape url() must be stripped from HTML style');
+  assert(!cleanHtml.includes('data:text/html'), 'data:text/html in data-file-url must be stripped');
+  assert(!cleanHtml.includes('data:image/svg+xml'), 'data:image/svg+xml in data-file-url must be stripped');
+  assert(!cleanHtml.includes('javascript:'), 'javascript: in data-file-url must be stripped');
+  assert(cleanHtml.includes('data:application/pdf;base64,JVBERi0='), 'Safe PDF data-file-url must be preserved');
+
+  // SEC-04: sanitizeMediaUrl & inert extractPlainText
+  assert(sanitizeMediaUrl('data:text/html;base64,PHNjcmlwdD4=') === '#', 'sanitizeMediaUrl must block data:text/html');
+  assert(sanitizeMediaUrl('data:image/svg+xml;base64,PHN2Zz4=') === '#', 'sanitizeMediaUrl must block data:image/svg+xml');
+  assert(sanitizeMediaUrl('javascript:alert(1)') === '#', 'sanitizeMediaUrl must block javascript:');
+  assert(
+    sanitizeMediaUrl('data:image/png;base64,iVBORw0KGgo=') === 'data:image/png;base64,iVBORw0KGgo=',
+    'sanitizeMediaUrl must allow safe PNG data URLs'
+  );
+  const extractedText = extractPlainText('<p>Hello <b>Buyo</b></p><img src=x onerror=alert(1)><p>Line 2</p>');
+  assert(extractedText.includes('Hello Buyo') && extractedText.includes('Line 2'), 'extractPlainText must preserve plain text safely');
+  const noteHelpersSrc = fs.readFileSync(
+    path.resolve(__dirname, '../components/notes/quick-note/noteHelpers.ts'),
+    'utf8'
+  );
+  assert(!noteHelpersSrc.includes('tmp.innerHTML'), 'noteHelpers.ts must never assign untrusted HTML to live tmp.innerHTML (SEC-04)');
+  console.log('[PASS] sanitizeNoteHTML / sanitizeInlineStyle / noteHelpers: all XSS & CSS redressing vectors blocked');
 
   console.log('=== VERIFYING SAFE MATH AST EVALUATOR (ZERO NEW FUNCTION / EVAL) ===');
   assert(safeEvaluateMath('10 + 20') === 30, '10 + 20 failed');
@@ -49,7 +103,22 @@ async function runSecurityVerification() {
   assert(safeEvaluateMath('window.location') === null, 'window access was not blocked');
   assert(safeEvaluateMath('constructor.constructor("return 1")()') === null, 'constructor escape was not blocked');
   assert(safeEvaluateMath('__proto__') === null, '__proto__ access was not blocked');
-  console.log('[PASS] safeEvaluateMath: 13/13 mathematical and security vectors passed');
+  // SEC-14: Math evaluator DoS guards (exponential variable chain, $& replacer injection, deep nesting, overlong expr)
+  const expVars: Record<string, string> = {};
+  for (let i = 0; i < 20; i++) {
+    expVars[`v${i}`] = i === 19 ? '1 + 1' : `v${i + 1} + v${i + 1} + v${i + 1}`;
+  }
+  const mathStart = Date.now();
+  assert(safeEvaluateMath('v0', expVars) === null, 'Exponential variable chain must abort cleanly');
+  assert(Date.now() - mathStart < 200, 'Exponential variable chain must abort fast without CPU stall');
+  assert(safeEvaluateMath('x + 1', { x: '$&$&$&$&' }) === null, 'Special replacement token $& must not expand');
+  assert(
+    safeEvaluateMath('('.repeat(100) + '1 + 1' + ')'.repeat(100)) === null,
+    'Deeply nested parentheses (> 64) must abort without stack overflow'
+  );
+  assert(safeEvaluateMath('-'.repeat(100) + '1') === null, 'Deeply nested unary operators must abort');
+  assert(safeEvaluateMath('1 + '.repeat(800) + '1') === null, 'Overlong math expression must be rejected');
+  console.log('[PASS] safeEvaluateMath: 18/18 mathematical, injection, and DoS vectors passed');
 
   console.log('=== VERIFYING AES-GCM-256 + PBKDF2 CRYPTO SERVICE ===');
   const secretPlaintext = JSON.stringify({
@@ -140,6 +209,117 @@ async function runSecurityVerification() {
   const hashB = await cryptoService.sha256('buyo-integrity');
   assert(hashA === hashB && /^[a-f0-9]{64}$/.test(hashA), 'SHA-256 must be deterministic 64-char hex');
   console.log('[PASS] cryptoService: 11/11 AES-GCM-256 / PBKDF2 / tamper / DoS vectors passed');
+
+  console.log('=== VERIFYING SENSITIVE CLIPBOARD AUTO-CLEAR (SEC-08) ===');
+  let mockClipboardValue = '';
+  const origNavigatorDesc = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  const mockClipboard = {
+    async writeText(val: string) {
+      mockClipboardValue = val;
+    },
+    async readText() {
+      return mockClipboardValue;
+    },
+  };
+  Object.defineProperty(globalThis, 'navigator', {
+    value: { ...globalThis.navigator, clipboard: mockClipboard },
+    configurable: true,
+    writable: true,
+  });
+  try {
+    const copied1 = await copySensitiveToClipboard('AIzaSySensitiveTestKey1234', 35);
+    assert(copied1 === true && mockClipboardValue === 'AIzaSySensitiveTestKey1234', 'copySensitiveToClipboard must write secret');
+    await new Promise((r) => setTimeout(r, 70));
+    assert(mockClipboardValue === '', 'Sensitive clipboard content must auto-clear after TTL');
+
+    const copied2 = await copySensitiveToClipboard('BUYO-AAAA-BBBB-CCCC-DDDD', 35);
+    assert(copied2 === true, 'Second sensitive copy must succeed');
+    mockClipboardValue = 'user-copied-normal-text';
+    await new Promise((r) => setTimeout(r, 70));
+    assert(
+      mockClipboardValue === 'user-copied-normal-text',
+      'Auto-clear must NOT overwrite newer unrelated user clipboard content'
+    );
+
+    const copied3 = await copySensitiveToClipboard('SecretPassword!99', 60_000);
+    assert(copied3 === true && mockClipboardValue === 'SecretPassword!99', 'Third copy must populate clipboard');
+    await clearSensitiveClipboardNow();
+    assert(mockClipboardValue === '', 'clearSensitiveClipboardNow must immediately wipe clipboard and cancel timer');
+    console.log('[PASS] clipboardSecurity: 3/3 auto-clear, non-clobber, and immediate-wipe checks passed');
+
+    console.log('=== VERIFYING SECURITY STORE (PIN, LOCKOUT BACKOFF, RECOVERY, CLIPBOARD WIPE) ===');
+    const storageMap = new Map<string, string>();
+    const origLocalStorageDesc = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+    Object.defineProperty(globalThis, 'localStorage', {
+      value: {
+        getItem: (k: string) => (storageMap.has(k) ? storageMap.get(k)! : null),
+        setItem: (k: string, v: string) => { storageMap.set(k, String(v)); },
+        removeItem: (k: string) => { storageMap.delete(k); },
+        clear: () => { storageMap.clear(); },
+      },
+      configurable: true,
+      writable: true,
+    });
+    try {
+      await useSecurityStore.getState().setPin('123456', 'pin');
+      assert(useSecurityStore.getState().isLockEnabled === true, 'setPin must enable lock');
+      assert(await useSecurityStore.getState().verifyPin('123456') === true, 'verifyPin must accept valid PIN');
+      assert(await useSecurityStore.getState().verifyPin('000000') === false, 'verifyPin must reject wrong PIN');
+
+      // Generate recovery key before locking
+      const recoveryKey = await useSecurityStore.getState().generateRecoveryKey('123456');
+      assert(/^BUYO-[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}$/.test(recoveryKey), 'Recovery key format must match BUYO-XXXX-XXXX-XXXX-XXXX');
+
+      // Copying a secret then calling lockNow() must wipe the clipboard immediately
+      await copySensitiveToClipboard('secret-before-lock', 60_000);
+      assert(mockClipboardValue === 'secret-before-lock', 'Clipboard must hold secret before lockNow');
+      useSecurityStore.getState().lockNow();
+      await new Promise((r) => setTimeout(r, 15));
+      assert(useSecurityStore.getState().isLocked === true, 'lockNow must lock state');
+      assert(mockClipboardValue === '', 'lockNow must wipe sensitive clipboard immediately (SEC-08)');
+
+      // 3 failed unlock attempts trigger exponential lockout backoff (15s)
+      assert(await useSecurityStore.getState().unlock('111111') === false, 'Failed attempt 1');
+      assert(await useSecurityStore.getState().unlock('222222') === false, 'Failed attempt 2');
+      assert(await useSecurityStore.getState().unlock('333333') === false, 'Failed attempt 3');
+      assert(useSecurityStore.getState().failedAttempts === 3, 'failedAttempts must increment to 3');
+      assert(useSecurityStore.getState().lockoutUntil > Date.now(), '3rd failed attempt must engage lockout timer');
+      assert(
+        await useSecurityStore.getState().unlock('123456') === false,
+        'Correct PIN must still be blocked while lockoutUntil is active'
+      );
+
+      // Clear lockout for recovery-key unlock test
+      useSecurityStore.setState({ lockoutUntil: 0, failedAttempts: 0 });
+      assert(
+        await useSecurityStore.getState().unlockWithRecoveryKey('BUYO-0000-0000-0000-0000') === false,
+        'Invalid recovery key must be rejected'
+      );
+      assert(
+        await useSecurityStore.getState().unlockWithRecoveryKey(recoveryKey) === true,
+        'Valid recovery key must unlock and disable PIN'
+      );
+      assert(useSecurityStore.getState().isLocked === false && useSecurityStore.getState().isLockEnabled === false, 'Recovery unlock must clear lock');
+
+      // Wipe clears state and localStorage cleanly
+      await useSecurityStore.getState().wipeAndResetAllLocalData();
+      assert(storageMap.size === 0, 'wipeAndResetAllLocalData must clear localStorage');
+      console.log('[PASS] security-store: PIN, recovery key, lockout backoff, clipboard wipe, and data wipe verified');
+    } finally {
+      if (origLocalStorageDesc) {
+        Object.defineProperty(globalThis, 'localStorage', origLocalStorageDesc);
+      } else {
+        delete (globalThis as any).localStorage;
+      }
+    }
+  } finally {
+    await clearSensitiveClipboardNow();
+    if (origNavigatorDesc) {
+      Object.defineProperty(globalThis, 'navigator', origNavigatorDesc);
+    } else {
+      delete (globalThis as any).navigator;
+    }
+  }
 
   console.log('=== ALL HARDENING CHECKS VERIFIED SUCCESSFULLY ===');
 }

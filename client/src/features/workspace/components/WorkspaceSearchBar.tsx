@@ -109,6 +109,13 @@ export const WorkspaceSearchBar: React.FC<WorkspaceSearchBarProps> = React.memo(
             <input
               ref={searchInputRef}
               type="text"
+              aria-label={
+                activeTab === 'links'
+                  ? 'Tìm nhanh liên kết'
+                  : activeTab === 'accounts'
+                  ? 'Tìm nhanh tài khoản'
+                  : 'Tìm nhanh cửa hàng'
+              }
               placeholder={
                 activeTab === 'links'
                   ? 'Tìm nhanh link, hạng mục, ghi chú...'
@@ -116,7 +123,7 @@ export const WorkspaceSearchBar: React.FC<WorkspaceSearchBarProps> = React.memo(
                   ? 'Tìm theo phần mềm, tên đăng nhập, link...'
                   : 'Tìm theo mã CH (FM01), địa chỉ, khu vực...'
               }
-              className="glass-input w-full text-[13px] rounded-full pl-9 pr-9 py-2 placeholder:text-[#86868b]"
+              className="glass-input w-full text-[16px] sm:text-[13px] rounded-full pl-9 pr-9 py-2 placeholder:text-[#6e6e73] dark:placeholder:text-[#98989f]"
               value={search}
               onChange={(e) => onSearchChange(e.target.value)}
               onKeyDown={(e) => {
@@ -160,7 +167,7 @@ export const WorkspaceSearchBar: React.FC<WorkspaceSearchBarProps> = React.memo(
                   aria-expanded={categoryDropdownOpen}
                   aria-haspopup="listbox"
                   onClick={() => setCategoryDropdownOpen((prev) => !prev)}
-                  className={`h-9 flex items-center gap-2 px-3.5 rounded-full text-[12.5px] font-medium transform-gpu transition-[transform,opacity,background-color,border-color,color] duration-140 ease-spring active:duration-75 hover:scale-[1.015] active:scale-[0.96] cursor-pointer select-none touch-manipulation ${
+                  className={`h-9 flex items-center gap-2 px-3.5 rounded-full text-[12.5px] font-medium transform-gpu transition-[transform,opacity,background-color,border-color,color] duration-140 ease-spring active:duration-75 hover:scale-[1.015] active:scale-[0.96] cursor-pointer select-none touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa] ${
                     selectedCategory !== 'ALL'
                       ? 'fm-tinted-pill-surface font-semibold'
                       : 'liquid-lens-pill text-[#1d1d1f] dark:text-[#f5f5f7]'
@@ -191,7 +198,7 @@ export const WorkspaceSearchBar: React.FC<WorkspaceSearchBarProps> = React.memo(
                   <div
                     role="listbox"
                     aria-label="Lọc theo nhóm liên kết"
-                    className={`absolute left-0 top-full mt-2 w-60 max-w-[calc(100vw-2rem)] rounded-[18px] bg-white dark:bg-[#1c1c1e] border border-black/[0.08] dark:border-white/[0.14] p-1.5 shadow-[0_18px_44px_-8px_rgba(0,0,0,0.18),0_4px_14px_rgba(0,0,0,0.06),inset_0_1px_0.5px_rgba(255,255,255,0.9)] dark:shadow-[0_22px_54px_-8px_rgba(0,0,0,0.68),0_6px_18px_rgba(0,0,0,0.35),inset_0_1px_0.5px_rgba(255,255,255,0.12)] z-dropdown isolate select-none ${categoryPresence.isExiting ? 'apple-popover-close-tl pointer-events-none' : 'apple-popover-tl'}`}
+                    className={`absolute left-0 top-full mt-2 w-60 max-w-[calc(100vw-2rem)] rounded-[18px] bg-white dark:bg-[#1c1c1e] border border-black/[0.08] dark:border-white/[0.14] p-1.5 shadow-fm-popover dark:shadow-fm-popover-dark z-dropdown isolate select-none ${categoryPresence.isExiting ? 'apple-popover-close-tl pointer-events-none' : 'apple-popover-tl'}`}
                   >
                     <div className="max-h-60 overflow-y-auto space-y-0.5 scrollbar-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                       <button
@@ -281,7 +288,7 @@ export const WorkspaceSearchBar: React.FC<WorkspaceSearchBarProps> = React.memo(
                 aria-expanded={storeTypeDropdownOpen}
                 aria-haspopup="listbox"
                 onClick={() => setStoreTypeDropdownOpen((prev) => !prev)}
-                className={`h-9 flex items-center gap-2 px-3.5 rounded-full text-[12.5px] font-medium transform-gpu transition-[transform,opacity,background-color,border-color,color] duration-140 ease-spring active:duration-75 hover:scale-[1.015] active:scale-[0.96] cursor-pointer select-none touch-manipulation ${
+                className={`h-9 flex items-center gap-2 px-3.5 rounded-full text-[12.5px] font-medium transform-gpu transition-[transform,opacity,background-color,border-color,color] duration-140 ease-spring active:duration-75 hover:scale-[1.015] active:scale-[0.96] cursor-pointer select-none touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa] ${
                   selectedStoreType !== 'ALL'
                     ? 'fm-tinted-pill-surface font-semibold'
                     : 'liquid-lens-pill text-[#1d1d1f] dark:text-[#f5f5f7]'
@@ -312,7 +319,7 @@ export const WorkspaceSearchBar: React.FC<WorkspaceSearchBarProps> = React.memo(
                 <div
                   role="listbox"
                   aria-label="Lọc theo loại cửa hàng"
-                  className={`absolute left-0 top-full mt-2 w-60 max-w-[calc(100vw-2rem)] rounded-[18px] bg-white dark:bg-[#1c1c1e] border border-black/[0.08] dark:border-white/[0.14] p-1.5 shadow-[0_18px_44px_-8px_rgba(0,0,0,0.18),0_4px_14px_rgba(0,0,0,0.06),inset_0_1px_0.5px_rgba(255,255,255,0.9)] dark:shadow-[0_22px_54px_-8px_rgba(0,0,0,0.68),0_6px_18px_rgba(0,0,0,0.35),inset_0_1px_0.5px_rgba(255,255,255,0.12)] z-dropdown isolate select-none ${storeTypePresence.isExiting ? 'apple-popover-close-tl pointer-events-none' : 'apple-popover-tl'}`}
+                  className={`absolute left-0 top-full mt-2 w-60 max-w-[calc(100vw-2rem)] rounded-[18px] bg-white dark:bg-[#1c1c1e] border border-black/[0.08] dark:border-white/[0.14] p-1.5 shadow-fm-popover dark:shadow-fm-popover-dark z-dropdown isolate select-none ${storeTypePresence.isExiting ? 'apple-popover-close-tl pointer-events-none' : 'apple-popover-tl'}`}
                 >
                   <div className="max-h-60 overflow-y-auto space-y-0.5 scrollbar-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                     <button

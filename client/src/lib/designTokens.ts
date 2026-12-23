@@ -37,6 +37,27 @@ export const colorTokens = {
     info: 'var(--fm-info)',
     focusRing: 'var(--fm-focus-ring)',
   },
+  /** WCAG 2.2 AA verified ink hex constants (>= 4.5:1 on solid light/dark card surfaces) */
+  accessibleInk: {
+    light: {
+      primary: '#1d1d1f',
+      secondary: '#555558',
+      muted: '#6e6e73',
+      accent: '#0066cc',
+      danger: '#d70015',
+      warning: '#b45309',
+      success: '#047857',
+    },
+    dark: {
+      primary: '#f5f5f7',
+      secondary: '#c7c7cc',
+      muted: '#a1a1a6',
+      accent: '#4da6ff',
+      danger: '#ff6961',
+      warning: '#fbbf24',
+      success: '#34d399',
+    },
+  },
 } as const;
 
 /** Solid-surface Apple elevation tiers (Zero Liquid Glass, Zero blur, static lightweight shadows) */
@@ -51,6 +72,8 @@ export const elevationTokens = {
     sm: 'var(--fm-shadow-sm)',
     md: 'var(--fm-shadow-md)',
     modal: 'var(--fm-shadow-modal)',
+    popoverLight: '0 18px 44px -8px rgba(0, 0, 0, 0.16), 0 4px 14px rgba(0, 0, 0, 0.06)',
+    popoverDark: '0 22px 54px -8px rgba(0, 0, 0, 0.65), 0 6px 18px rgba(0, 0, 0, 0.35)',
   },
 } as const;
 

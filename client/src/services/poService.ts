@@ -17,12 +17,11 @@ import {
   computePOStatus,
   formatISODateVi,
   getVietnamTodayISO,
-  parsePOFile,
   reconcilePurchaseOrder,
   sha256HexFromBytes,
   stripPOPrefix,
-} from './poParser';
-import { triggerXlsxDownload } from './xlsxAppleEnhancer';
+} from './poDateUtils';
+import { autoBackupManager } from './autoBackupManager';
 
 const PO_REMINDER_SETTINGS_KEY = 'fm_po_reminder_settings_v1';
 const MAX_STORED_FILE_BYTES = 12 * 1024 * 1024; // 12 MB per original PDF/image
@@ -73,6 +72,7 @@ export function savePOReminderSettings(next: Partial<POReminderSettings>): PORem
   } catch {
     // Ignore storage write errors in private browsing mode
   }
+  autoBackupManager.scheduleSync();
   return merged;
 }
 
@@ -167,6 +167,7 @@ class POService {
       updatedAt: new Date().toISOString(),
     };
     await idbPut<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS, updated);
+    autoBackupManager.scheduleSync();
     return updated;
   }
 
@@ -202,6 +203,7 @@ class POService {
     merged.confidence = Math.max(merged.confidence, recon.confidence);
 
     await idbPut<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS, merged);
+    autoBackupManager.scheduleSync();
     return merged;
   }
 
@@ -224,6 +226,7 @@ class POService {
       updatedAt: new Date().toISOString(),
     };
     await idbPut<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS, updated);
+    autoBackupManager.scheduleSync();
     return updated;
   }
 
@@ -257,6 +260,7 @@ class POService {
       updatedAt: new Date().toISOString(),
     };
     await idbPut<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS, updated);
+    autoBackupManager.scheduleSync();
     return updated;
   }
 
@@ -269,6 +273,7 @@ class POService {
       updatedAt: new Date().toISOString(),
     };
     await idbPut<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS, updated);
+    autoBackupManager.scheduleSync();
     return updated;
   }
 
@@ -297,6 +302,7 @@ class POService {
       updatedAt: new Date().toISOString(),
     };
     await idbPut<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS, updated);
+    autoBackupManager.scheduleSync();
     return updated;
   }
 
@@ -306,6 +312,7 @@ class POService {
     if (existing?.fileRefId) {
       await idbDelete(STORES.PO_FILES, existing.fileRefId).catch(() => {});
     }
+    autoBackupManager.scheduleSync();
   }
 
   async deleteBatchPOs(ids: string[]): Promise<void> {
@@ -423,6 +430,7 @@ class POService {
             continue;
           }
 
+          const { parsePOFile } = await import('./poParser');
           const parsed = await parsePOFile(
             file,
             (stage) => {
@@ -455,8 +463,9 @@ class POService {
 
             if (samePo) {
               // Re-uploaded revised PO with same PO number -> preserve tracking status if already received
-              const fileRefId =
-                (await this.saveOriginalFile(samePo.id, file, hash)) ?? samePo.fileRefId;
+              const previousFileRefId = samePo.fileRefId;
+              const newFileRefId = await this.saveOriginalFile(samePo.id, file, hash);
+              const fileRefId = newFileRefId ?? previousFileRefId;
               const nextRecord: PurchaseOrderRecord = {
                 ...samePo,
                 ...parsed.record,
@@ -473,6 +482,10 @@ class POService {
                 updatedAt: now,
               };
               await idbPut<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS, nextRecord);
+              // Clean up replaced original PO file blob after the new record is durably persisted
+              if (newFileRefId && previousFileRefId && previousFileRefId !== newFileRefId) {
+                await idbDelete(STORES.PO_FILES, previousFileRefId).catch(() => {});
+              }
               byHash.set(hash, nextRecord);
               byPoNumber.set(poKey, nextRecord);
               updated++;
@@ -517,6 +530,10 @@ class POService {
 
     const workers = Array.from({ length: Math.min(CONCURRENCY, queue.length) }, () => worker());
     await Promise.all(workers);
+
+    if (created > 0 || updated > 0) {
+      autoBackupManager.scheduleSync();
+    }
 
     return { created, updated, duplicates, errors };
   }
@@ -719,7 +736,10 @@ class POService {
   }
 
   async exportPOsToExcel(orders: PurchaseOrderRecord[]): Promise<void> {
-    const bytes = await this.buildPOExportWorkbookBytes(orders);
+    const [bytes, { triggerXlsxDownload }] = await Promise.all([
+      this.buildPOExportWorkbookBytes(orders),
+      import('./xlsxAppleEnhancer'),
+    ]);
     const dateStamp = getVietnamTodayISO();
     await triggerXlsxDownload(bytes, `Buyo_QuanLy_PO_${dateStamp}.xlsx`);
   }

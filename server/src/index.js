@@ -6,6 +6,44 @@ const { handleApiRequest, getMaxBodyBytesForPath } = require('./app');
 const { DANGEROUS_PROTO_KEYS, applyCorsAndSecurityHeaders, redactLogSecrets } = require('./lib/http');
 
 const MAX_QUERY_PARAMS = 100;
+const MAX_LINGER_DRAIN_BYTES = 8 * 1024 * 1024;
+const LINGER_CLOSE_TIMEOUT_MS = 1500;
+
+/**
+ * Bounded HTTP/1.1 lingering close (similar to nginx lingering_close):
+ * Discards in-flight request bytes (0 RAM buffered) up to a strict byte/time cap
+ * so normal clients receive the 413 response cleanly without TCP RST, while
+ * infinite/abusive upload streams are forcefully destroyed.
+ */
+function lingerAndDestroyRequest(req) {
+  let drained = 0;
+  const destroyNow = () => {
+    clearTimeout(timer);
+    req.removeListener('data', onDrainChunk);
+    try {
+      if (!req.destroyed) req.destroy();
+      if (req.socket && !req.socket.destroyed) req.socket.destroy();
+    } catch (_) {}
+  };
+  const onDrainChunk = (chunk) => {
+    drained += chunk.length;
+    if (drained > MAX_LINGER_DRAIN_BYTES) {
+      destroyNow();
+    }
+  };
+  const timer = setTimeout(destroyNow, LINGER_CLOSE_TIMEOUT_MS);
+  timer.unref();
+  req.on('data', onDrainChunk);
+  req.once('end', () => {
+    clearTimeout(timer);
+    req.removeListener('data', onDrainChunk);
+  });
+  req.once('close', () => {
+    clearTimeout(timer);
+    req.removeListener('data', onDrainChunk);
+  });
+  req.resume();
+}
 
 function enhanceResponse(res) {
   res.status = function status(code) {
@@ -66,7 +104,7 @@ function readRawBody(req, maxBytes) {
     if (Number.isFinite(contentLength) && contentLength > maxBytes) {
       const err = new Error('Payload too large');
       err.code = 'PAYLOAD_TOO_LARGE';
-      req.resume();
+      req.pause();
       return reject(err);
     }
 
@@ -79,10 +117,11 @@ function readRawBody(req, maxBytes) {
       totalBytes += chunk.length;
       if (totalBytes > maxBytes) {
         aborted = true;
+        chunks.length = 0;
         const err = new Error('Payload too large');
         err.code = 'PAYLOAD_TOO_LARGE';
+        req.pause();
         reject(err);
-        req.resume();
         return;
       }
       chunks.push(chunk);
@@ -130,14 +169,27 @@ function createServer() {
     }
 
     req.query = parseQuery(req.url);
+    const maxBytes = getMaxBodyBytesForPath(req.url || '/');
 
     try {
-      const maxBytes = getMaxBodyBytesForPath(req.url || '/');
       const rawBody = await readRawBody(req, maxBytes);
       req.body = rawBody || undefined;
     } catch (err) {
       applyCorsAndSecurityHeaders(req, res);
       if (err && err.code === 'PAYLOAD_TOO_LARGE') {
+        const declaredLength = Number(req.headers['content-length']);
+        const isExtremeUpload =
+          Number.isFinite(declaredLength) && declaredLength > maxBytes + MAX_LINGER_DRAIN_BYTES;
+        if (isExtremeUpload) {
+          res.setHeader('Connection', 'close');
+          res.once('finish', () => {
+            try {
+              if (!req.destroyed) req.destroy();
+            } catch (_) {}
+          });
+        } else {
+          lingerAndDestroyRequest(req);
+        }
         res.status(413).json({
           success: false,
           error: 'PayloadTooLarge',

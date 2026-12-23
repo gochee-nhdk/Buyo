@@ -115,6 +115,84 @@ export interface UseAnchoredPopoverOptions {
   onAnchorHidden?: () => void;
 }
 
+export interface AnchoredPopoverTrackerOptions {
+  anchorEl: HTMLElement;
+  onMeasure: () => void;
+  win?: Pick<Window, 'addEventListener' | 'removeEventListener' | 'requestAnimationFrame' | 'cancelAnimationFrame' | 'visualViewport'>;
+  doc?: Pick<Document, 'documentElement'>;
+  ResizeObserverCtor?: typeof ResizeObserver;
+}
+
+/**
+ * Event-driven anchor position tracker:
+ * - Measures synchronously on start (frame 0) and once on next animation frame for initial layout settlement.
+ * - Reacts only to ResizeObserver (anchor, parent container, documentElement), window resize/scroll, and visualViewport.
+ * - Coalesces bursts into a single requestAnimationFrame with ZERO idle polling loop.
+ * - Cancels any pending rAF and disconnects all observers/listeners cleanly on dispose.
+ */
+export function attachAnchoredPopoverObservers({
+  anchorEl,
+  onMeasure,
+  win = typeof window !== 'undefined' ? window : undefined,
+  doc = typeof document !== 'undefined' ? document : undefined,
+  ResizeObserverCtor = typeof ResizeObserver !== 'undefined' ? ResizeObserver : undefined,
+}: AnchoredPopoverTrackerOptions): () => void {
+  let disposed = false;
+  let pendingRaf: number | null = null;
+
+  const runMeasure = () => {
+    if (disposed) return;
+    onMeasure();
+  };
+
+  const scheduleMeasure = () => {
+    if (disposed || pendingRaf !== null) return;
+    if (!win || typeof win.requestAnimationFrame !== 'function') {
+      runMeasure();
+      return;
+    }
+    pendingRaf = win.requestAnimationFrame(() => {
+      pendingRaf = null;
+      runMeasure();
+    });
+  };
+
+  // Frame-0 synchronous measure + one-shot next-frame settle (zero recursive polling)
+  runMeasure();
+  scheduleMeasure();
+
+  let ro: ResizeObserver | null = null;
+  if (ResizeObserverCtor) {
+    ro = new ResizeObserverCtor(scheduleMeasure);
+    ro.observe(anchorEl);
+    if (anchorEl.parentElement && anchorEl.parentElement !== doc?.documentElement) {
+      ro.observe(anchorEl.parentElement);
+    }
+    if (doc?.documentElement && doc.documentElement !== anchorEl) {
+      ro.observe(doc.documentElement);
+    }
+  }
+
+  win?.addEventListener('resize', scheduleMeasure, { passive: true });
+  win?.addEventListener('scroll', scheduleMeasure, { capture: true, passive: true });
+  const vv = win?.visualViewport;
+  vv?.addEventListener('resize', scheduleMeasure, { passive: true });
+  vv?.addEventListener('scroll', scheduleMeasure, { passive: true });
+
+  return () => {
+    disposed = true;
+    if (pendingRaf !== null && win && typeof win.cancelAnimationFrame === 'function') {
+      win.cancelAnimationFrame(pendingRaf);
+      pendingRaf = null;
+    }
+    ro?.disconnect();
+    win?.removeEventListener('resize', scheduleMeasure);
+    win?.removeEventListener('scroll', scheduleMeasure, true);
+    vv?.removeEventListener('resize', scheduleMeasure);
+    vv?.removeEventListener('scroll', scheduleMeasure);
+  };
+}
+
 export function useAnchoredPopover({
   active,
   anchorEl,
@@ -145,7 +223,6 @@ export function useAnchoredPopover({
     const el = anchorEl ?? lastAnchorRef.current;
     if (!el) return;
 
-    let rafId = 0;
     let lastSig = '';
     let hiddenNotified = false;
 
@@ -202,21 +279,10 @@ export function useAnchoredPopover({
       setCoords(next);
     };
 
-    const tick = () => {
-      measure();
-      rafId = requestAnimationFrame(tick);
-    };
-
-    measure();
-    rafId = requestAnimationFrame(tick);
-    window.addEventListener('resize', measure, { passive: true });
-    window.addEventListener('scroll', measure, { capture: true, passive: true });
-
-    return () => {
-      cancelAnimationFrame(rafId);
-      window.removeEventListener('resize', measure);
-      window.removeEventListener('scroll', measure, true);
-    };
+    return attachAnchoredPopoverObservers({
+      anchorEl: el,
+      onMeasure: measure,
+    });
   }, [active, anchorEl, preferredHeight, align, gap, margin]);
 
   return coords;
