@@ -390,6 +390,7 @@ export const QuickNoteWindow: React.FC = () => {
   const [isMobileScreen, setIsMobileScreen] = useState<boolean>(() =>
     typeof window !== 'undefined' ? window.innerWidth < 768 : false
   );
+  const [mobileViewport, setMobileViewport] = useState<{ top: number; height: number } | null>(null);
 
   useEffect(() => {
     const handleResize = () => {
@@ -398,6 +399,28 @@ export const QuickNoteWindow: React.FC = () => {
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
   }, []);
+
+  // Track iOS/Android VisualViewport when soft keyboard opens so formatting toolbar never collides with iOS status bar
+  useEffect(() => {
+    if (!isMobileScreen || !isOpen || typeof window === 'undefined' || !window.visualViewport) {
+      setMobileViewport(null);
+      return;
+    }
+    const vv = window.visualViewport;
+    const syncViewport = () => {
+      setMobileViewport({
+        top: Math.max(0, Math.round(vv.offsetTop)),
+        height: Math.max(240, Math.round(vv.height)),
+      });
+    };
+    syncViewport();
+    vv.addEventListener('resize', syncViewport);
+    vv.addEventListener('scroll', syncViewport);
+    return () => {
+      vv.removeEventListener('resize', syncViewport);
+      vv.removeEventListener('scroll', syncViewport);
+    };
+  }, [isMobileScreen, isOpen]);
 
   // Auto-close Writing Tools menu when clicking outside
   useEffect(() => {
@@ -2151,6 +2174,7 @@ export const QuickNoteWindow: React.FC = () => {
     localContentRef.current = updatedHtml;
     if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
     debounceTimerRef.current = setTimeout(() => {
+      debounceTimerRef.current = null;
       updateActiveNote({ content: updatedHtml });
     }, 300);
     playPopSound();
@@ -2171,6 +2195,7 @@ export const QuickNoteWindow: React.FC = () => {
     localContentRef.current = updatedHtml;
     if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
     debounceTimerRef.current = setTimeout(() => {
+      debounceTimerRef.current = null;
       updateActiveNote({ content: updatedHtml });
     }, 300);
     playPopSound();
@@ -3009,10 +3034,14 @@ export const QuickNoteWindow: React.FC = () => {
   const savePendingDraft = useCallback(
     (targetId?: string | null) => {
       const noteId = targetId || activeNoteIdRef.current;
+      const hadPendingDebounce = Boolean(debounceTimerRef.current);
       if (debounceTimerRef.current) {
         clearTimeout(debounceTimerRef.current);
         debounceTimerRef.current = null;
       }
+      // Only flush when an actual unsaved debounced edit exists.
+      // Prevents stale localChecklistRef/localContentRef from overwriting external updates (e.g. TodayFocusStrip task completion) before reload.
+      if (!hadPendingDebounce) return;
       if (noteId) {
         const current = notes.find((n) => n.id === noteId);
         if (!current) return;
@@ -3030,7 +3059,7 @@ export const QuickNoteWindow: React.FC = () => {
           }
         } else {
           const newContent = localContentRef.current;
-          
+
           // Safety guard: Don't overwrite an existing note with empty content if editor was not even rendered or typed in
           if (
             current.content &&
@@ -3054,6 +3083,8 @@ export const QuickNoteWindow: React.FC = () => {
     },
     [notes, updateNote]
   );
+  const savePendingDraftRef = useRef(savePendingDraft);
+  savePendingDraftRef.current = savePendingDraft;
 
   const handleCreateNewNote = async (type: 'note' | 'checklist' = 'note') => {
     savePendingDraft(activeNoteIdRef.current);
@@ -3328,12 +3359,17 @@ export const QuickNoteWindow: React.FC = () => {
     return () => editor.removeEventListener('error', handleImgError, true);
   }, [activeNote, updateNote]);
 
-  // Clean up and flush draft on unmount
+  // Clean up and flush ONLY genuine pending drafts on true unmount or pagehide (never on every notes store update)
   useEffect(() => {
-    return () => {
-      savePendingDraft(activeNoteIdRef.current);
+    const handlePageHide = () => {
+      savePendingDraftRef.current(activeNoteIdRef.current);
     };
-  }, [savePendingDraft]);
+    window.addEventListener('pagehide', handlePageHide);
+    return () => {
+      window.removeEventListener('pagehide', handlePageHide);
+      savePendingDraftRef.current(activeNoteIdRef.current);
+    };
+  }, []);
 
   // Filter notes by search, type filter & smart tags, with pinned notes always prioritized on top
   const filteredNotes = useMemo(() => {
@@ -3371,6 +3407,7 @@ export const QuickNoteWindow: React.FC = () => {
 
     if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
     debounceTimerRef.current = setTimeout(() => {
+      debounceTimerRef.current = null;
       if (activeNoteIdRef.current) {
         updateNote(activeNoteIdRef.current, { title: val });
       }
@@ -3398,6 +3435,7 @@ export const QuickNoteWindow: React.FC = () => {
 
     if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
     debounceTimerRef.current = setTimeout(() => {
+      debounceTimerRef.current = null;
       setLocalContent(html);
       if (activeNoteIdRef.current) {
         updateNote(activeNoteIdRef.current, { content: html });
@@ -4000,10 +4038,14 @@ export const QuickNoteWindow: React.FC = () => {
   const checklistCompleted = checklistTasks.filter((row) => row.completed).length;
   const checklistPercent = checklistTotal > 0 ? Math.round((checklistCompleted / checklistTotal) * 100) : 0;
 
-  // Toggle single checklist row directly in note
+  // Toggle single checklist row directly in note (cancels any pending text debounce so stale [ ] never overwrites [x])
   const handleToggleChecklistRow = (lineIndex: number) => {
     playPopSound();
-    const lines = localChecklist.split('\n');
+    if (debounceTimerRef.current) {
+      clearTimeout(debounceTimerRef.current);
+      debounceTimerRef.current = null;
+    }
+    const lines = localChecklistRef.current.split('\n');
     const targetLine = lines[lineIndex];
     if (!targetLine) return;
 
@@ -4015,8 +4057,9 @@ export const QuickNoteWindow: React.FC = () => {
       const newContent = lines.join('\n');
       setLocalChecklist(newContent);
       localChecklistRef.current = newContent;
-      if (activeNoteIdRef.current) {
-        updateNote(activeNoteIdRef.current, { checklistContent: newContent } as any);
+      const targetNoteId = activeNote?.id || activeNoteIdRef.current;
+      if (targetNoteId) {
+        void updateNote(targetNoteId, { checklistContent: newContent } as any);
       }
     }
   };
@@ -4062,8 +4105,10 @@ export const QuickNoteWindow: React.FC = () => {
 
       if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
       debounceTimerRef.current = setTimeout(() => {
-        if (activeNoteIdRef.current) {
-          updateNote(activeNoteIdRef.current, { checklistContent: newContent, taskReminders: updatedReminders } as any);
+        debounceTimerRef.current = null;
+        const targetNoteId = activeNote?.id || activeNoteIdRef.current;
+        if (targetNoteId) {
+          void updateNote(targetNoteId, { checklistContent: newContent, taskReminders: updatedReminders } as any);
         }
       }, 300);
     }
@@ -4071,7 +4116,11 @@ export const QuickNoteWindow: React.FC = () => {
 
   // Delete single checklist row & cleanly purge only its associated reminder
   const handleDeleteChecklistRow = (lineIndex: number) => {
-    const lines = localChecklist.split('\n');
+    if (debounceTimerRef.current) {
+      clearTimeout(debounceTimerRef.current);
+      debounceTimerRef.current = null;
+    }
+    const lines = localChecklistRef.current.split('\n');
     const targetLine = lines[lineIndex];
     let deletedText = '';
     if (targetLine) {
@@ -4089,8 +4138,9 @@ export const QuickNoteWindow: React.FC = () => {
       ? currentReminders.filter((tr) => tr.taskText.trim() !== deletedText)
       : currentReminders;
 
-    if (activeNoteIdRef.current) {
-      updateNote(activeNoteIdRef.current, { checklistContent: newContent, taskReminders: filteredReminders } as any);
+    const targetNoteId = activeNote?.id || activeNoteIdRef.current;
+    if (targetNoteId) {
+      void updateNote(targetNoteId, { checklistContent: newContent, taskReminders: filteredReminders } as any);
     }
   };
 
@@ -4754,9 +4804,11 @@ export const QuickNoteWindow: React.FC = () => {
         style={
           isMobileScreen
             ? {
-                inset: 0,
+                top: mobileViewport ? `${mobileViewport.top}px` : 0,
+                left: 0,
+                right: 0,
                 width: '100vw',
-                height: '100dvh',
+                height: mobileViewport ? `${mobileViewport.height}px` : '100dvh',
                 transformOrigin: 'bottom center',
               }
             : {
@@ -5999,7 +6051,7 @@ export const QuickNoteWindow: React.FC = () => {
                                 }
                               }}
                               placeholder="Nhập việc cần làm..."
-                              className={`checklist-item-input flex-1 min-w-0 bg-transparent !border-0 !border-none !outline-none !shadow-none !ring-0 text-[14px] tracking-[-0.01em] leading-snug py-1 transition-colors duration-200 ease-spring placeholder:text-[#8e8e93] dark:placeholder:text-[#636366] ${
+                              className={`checklist-item-input flex-1 min-w-0 bg-transparent !border-0 !border-none !outline-none !shadow-none !ring-0 text-[16px] sm:text-[14px] tracking-[-0.01em] leading-snug py-1 transition-colors duration-200 ease-spring placeholder:text-[#8e8e93] dark:placeholder:text-[#636366] ${
                                 row.completed
                                   ? 'line-through text-[#8e8e93] dark:text-[#636366]'
                                   : 'no-underline text-[#1d1d1f] dark:text-[#f5f5f7]'

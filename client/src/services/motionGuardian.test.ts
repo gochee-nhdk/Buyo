@@ -349,4 +349,48 @@ assert.ok(
 );
 console.log('[PASS] 12. WCAG 2.2 AA Focus, Forced Colors, 320px Reflow & Container Query Guards passed');
 
+// 13. Sticky Header, iOS Mobile Viewport & Checklist Persistence Regression Guards
+const srcDir = path.resolve(__dirname, '..');
+const workspacePageTsx = fs.readFileSync(
+  path.join(srcDir, 'features', 'workspace', 'UnifiedWorkspacePage.tsx'),
+  'utf8'
+);
+const settingsPageTsx = fs.readFileSync(
+  path.join(srcDir, 'features', 'settings', 'SettingsPage.tsx'),
+  'utf8'
+);
+const poPageTsx = fs.readFileSync(
+  path.join(srcDir, 'features', 'po', 'PurchaseOrdersPage.tsx'),
+  'utf8'
+);
+const poDrawerTsx = fs.readFileSync(
+  path.join(srcDir, 'features', 'po', 'PODetailDrawer.tsx'),
+  'utf8'
+);
+const quickNoteTsx = fs.readFileSync(
+  path.join(srcDir, 'components', 'notes', 'QuickNoteWindow.tsx'),
+  'utf8'
+);
+
+assert.ok(
+  !/sticky-liquid-header[^"\n]*-mt-/.test(workspacePageTsx) &&
+    !/sticky-liquid-header[^"\n]*-mt-/.test(settingsPageTsx),
+  'sticky-liquid-header must not use negative -mt-* margins inside contain:layout keep-alive panes'
+);
+assert.ok(
+  /text-\[16px\]\s+sm:text-\[13px\]/.test(poPageTsx),
+  'PO search input must use >=16px on mobile to prevent iOS Safari focus auto-zoom'
+);
+assert.ok(
+  /sm:hidden space-y-2/.test(poDrawerTsx) && /hidden sm:block/.test(poDrawerTsx),
+  'PODetailDrawer must render responsive mobile item cards alongside the desktop table'
+);
+assert.ok(
+  /window\.visualViewport/.test(quickNoteTsx) &&
+    /hadPendingDebounce/.test(quickNoteTsx) &&
+    /savePendingDraftRef\.current/.test(quickNoteTsx),
+  'QuickNoteWindow must track visualViewport on mobile and guard savePendingDraft against stale overwrites'
+);
+console.log('[PASS] 13. Sticky Header, iOS Mobile Viewport & Checklist Persistence Regression Guards passed');
+
 console.log('=== ALL WCAG REDUCED-MOTION, LOW-POWER & ANTI-LAG PERFORMANCE TESTS PASSED ===');

@@ -710,7 +710,85 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose }) =
               )}
             </div>
 
-            <div className="rounded-[16px] border border-black/[0.07] dark:border-white/10 overflow-x-auto bg-white dark:bg-[#141418]/95 shadow-[0_4px_16px_rgba(0,0,0,0.03)] dark:shadow-none">
+            {/* Mobile Item Cards (< sm) - zero horizontal clipping */}
+            <div className="sm:hidden space-y-2">
+              {activePo.items.map((item) => {
+                const receivedQty = item.qtyReceived ?? 0;
+                const receivedClass =
+                  receivedQty >= item.qtyOrdered
+                    ? 'text-emerald-600 dark:text-emerald-400'
+                    : receivedQty > 0
+                    ? 'text-[#0071e3] dark:text-[#4da6ff]'
+                    : 'text-[#6e6e73] dark:text-[#a1a1a6]';
+                return (
+                  <div
+                    key={item.lineNo}
+                    className="rounded-[14px] border border-black/[0.07] dark:border-white/10 bg-white dark:bg-[#19191f] p-3 space-y-2"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0 flex-1">
+                        <div className="text-[13px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] leading-snug">
+                          {item.itemName}
+                        </div>
+                        <div className="text-[11px] text-[#6e6e73] dark:text-[#a1a1a6] mt-0.5 tabular-nums">
+                          Đơn giá: {formatVND(item.unitPriceAfterDiscount || item.unitPriceBeforeVat)} · VAT {item.vatPct}%
+                        </div>
+                      </div>
+                      <span className="text-[13px] font-bold tabular-nums whitespace-nowrap text-[#1d1d1f] dark:text-[#f5f5f7] shrink-0">
+                        {formatVND(item.lineTotalBeforeVat)}
+                      </span>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <QuickCopyChip
+                        value={item.internalCode}
+                        label="mã hàng"
+                        size="sm"
+                        className="text-[11.5px]"
+                      />
+                      {item.barcode ? (
+                        <QuickCopyChip
+                          value={item.barcode}
+                          label="barcode"
+                          size="xs"
+                          className="bg-black/[0.035] dark:bg-white/[0.06] text-[#6e6e73] dark:text-[#a1a1a6] font-normal"
+                        />
+                      ) : null}
+                    </div>
+
+                    <div className="pt-2 border-t border-black/[0.05] dark:border-white/[0.07] flex items-center justify-between gap-2 text-[12px]">
+                      <div className="flex items-center gap-3 tabular-nums">
+                        <span className="text-[#6e6e73] dark:text-[#a1a1a6]">
+                          SL đặt: <strong className="text-[#1d1d1f] dark:text-[#f5f5f7]">{item.qtyOrdered.toLocaleString('vi-VN')}</strong> {item.uom || ''}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-1.5 tabular-nums">
+                        <span className="text-[#6e6e73] dark:text-[#a1a1a6]">Thực nhận:</span>
+                        {isPartialMode ? (
+                          <input
+                            type="number"
+                            min={0}
+                            step="any"
+                            value={receivedDraft[item.lineNo] ?? '0'}
+                            onChange={(e) =>
+                              setReceivedDraft((prev) => ({ ...prev, [item.lineNo]: e.target.value }))
+                            }
+                            className="w-18 h-7.5 px-2 text-right rounded-lg bg-[#f8f9fc] dark:bg-[#2c2c2e] border border-[#0071e3]/45 text-[16px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] outline-none focus:border-[#0071e3] focus:ring-2 focus:ring-[#0071e3]/20 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                          />
+                        ) : (
+                          <span className={cn('font-semibold', receivedClass)}>
+                            {receivedQty.toLocaleString('vi-VN')}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Desktop Item Table (>= sm) */}
+            <div className="hidden sm:block rounded-[16px] border border-black/[0.07] dark:border-white/10 overflow-x-auto bg-white dark:bg-[#141418]/95 shadow-[0_4px_16px_rgba(0,0,0,0.03)] dark:shadow-none">
               <table className="w-full text-left border-collapse text-[12.5px]">
                 <thead className="bg-[#f8f8fa] dark:bg-[#19191f] border-b border-black/[0.06] dark:border-white/[0.08] text-[11.5px] font-bold tracking-[0.01em] text-[#1d1d1f] dark:text-[#f5f5f7] select-none">
                   <tr>

@@ -791,7 +791,7 @@ export const AppShell: React.FC = () => {
         </header>
 
         {/* Page Content Viewport - Keep-Alive primary routes for 0ms lag-free switching */}
-        <main id="main-content" tabIndex={-1} ref={mainRef} className="adaptive-workspace-main flex-1 p-4 sm:p-5 lg:p-6 pl-[max(1rem,env(safe-area-inset-left,0px))] pr-[max(1rem,env(safe-area-inset-right,0px))] pb-[calc(6rem+env(safe-area-inset-bottom,0px))] overflow-y-auto overflow-x-hidden fm-scroll-stable overscroll-y-contain [-webkit-overflow-scrolling:touch] focus:outline-none">
+        <main id="main-content" tabIndex={-1} ref={mainRef} className="adaptive-workspace-main flex-1 pt-0 px-4 sm:px-5 lg:px-6 pl-[max(1rem,env(safe-area-inset-left,0px))] pr-[max(1rem,env(safe-area-inset-right,0px))] pb-[calc(6rem+env(safe-area-inset-bottom,0px))] overflow-y-auto overflow-x-hidden fm-scroll-stable overscroll-y-contain [-webkit-overflow-scrolling:touch] focus:outline-none">
           <div className="adaptive-workspace-inner relative max-w-[1680px] mx-auto w-full">
           {hasVisitedWorkspace ? (
             <div
@@ -810,7 +810,7 @@ export const AppShell: React.FC = () => {
             <div
               aria-hidden={!isPOVisible}
               style={isPOVisible ? { contentVisibility: 'visible', contain: 'layout style' } : { contentVisibility: 'hidden', contain: 'strict' }}
-              className={isPOVisible ? 'relative opacity-100 transition-opacity duration-150 ease-out' : 'absolute inset-x-0 top-0 h-0 overflow-hidden opacity-0 pointer-events-none select-none'}
+              className={isPOVisible ? 'relative pt-4 sm:pt-5 lg:pt-6 opacity-100 transition-opacity duration-150 ease-out' : 'absolute inset-x-0 top-0 h-0 overflow-hidden opacity-0 pointer-events-none select-none'}
             >
               <ErrorBoundary compact fallbackTitle="Quản lý PO gặp sự cố hiển thị">
                 <React.Suspense fallback={<RouteMountSkeleton />}>
@@ -837,7 +837,7 @@ export const AppShell: React.FC = () => {
             <RouteMountSkeleton />
           ) : null}
           {!isPrimaryKeepAliveRoute && (
-            <div key={location.pathname} className="page-glide-enter">
+            <div key={location.pathname} className="page-glide-enter pt-4 sm:pt-5 lg:pt-6">
               <ErrorBoundary key={location.pathname} compact fallbackTitle="Trang này gặp sự cố hiển thị">
                 <Outlet />
               </ErrorBoundary>

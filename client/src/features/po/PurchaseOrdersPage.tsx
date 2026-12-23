@@ -989,27 +989,27 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
         </div>
       )}
 
-      {/* Compact Clickable Apple HIG Metric Bento Cards (4 separated solid-surface cards for instant scannability) */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+      {/* Compact Clickable Apple HIG Metric Bento Cards (2-row stack on mobile, 1-row on desktop) */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-2.5">
         <button
           type="button"
           onClick={() => setActiveTab((prev) => (prev === 'due_today' ? 'all' : 'due_today'))}
           className={cn(
-            'flex items-center justify-between gap-3 px-4 py-2.5 rounded-[16px] border text-left shadow-2xs transition-[background-color,border-color,transform] duration-micro ease-spring active:scale-[0.98] cursor-pointer',
+            'flex flex-col items-start gap-1.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3 px-3 py-2.5 sm:px-4 rounded-[16px] border text-left shadow-2xs transition-[background-color,border-color,transform] duration-micro ease-spring active:scale-[0.98] cursor-pointer min-w-0',
             activeTab === 'due_today'
               ? 'bg-amber-500/[0.11] dark:bg-amber-500/[0.18] border-amber-500/35 dark:border-amber-400/40'
               : 'bg-white dark:bg-[#1c1c20] border-black/[0.08] dark:border-white/[0.10] hover:bg-[#f5f7fa] dark:hover:bg-[#262630] hover:border-black/[0.13] dark:hover:border-white/[0.18]'
           )}
         >
-          <div className="flex items-center gap-2.5 min-w-0">
-            <span className="w-7.5 h-7.5 rounded-[10px] bg-amber-500/14 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
-              <SFClockFill size={13.5} />
+          <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 w-full sm:w-auto">
+            <span className="w-6.5 h-6.5 sm:w-7.5 sm:h-7.5 rounded-[9px] sm:rounded-[10px] bg-amber-500/14 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+              <SFClockFill size={13} />
             </span>
-            <span className="text-[12.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] truncate">
+            <span className="text-[12px] sm:text-[12.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] truncate">
               Giao hôm nay
             </span>
           </div>
-          <span className="text-[20px] font-bold tracking-tight tabular-nums text-amber-600 dark:text-amber-400 shrink-0">
+          <span className="text-[20px] font-bold tracking-tight tabular-nums text-amber-600 dark:text-amber-400 leading-none shrink-0 pl-0.5 sm:pl-0">
             {metrics.dueToday}
           </span>
         </button>
@@ -1018,21 +1018,21 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
           type="button"
           onClick={() => setActiveTab((prev) => (prev === 'overdue' ? 'all' : 'overdue'))}
           className={cn(
-            'flex items-center justify-between gap-3 px-4 py-2.5 rounded-[16px] border text-left shadow-2xs transition-[background-color,border-color,transform] duration-micro ease-spring active:scale-[0.98] cursor-pointer',
+            'flex flex-col items-start gap-1.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3 px-3 py-2.5 sm:px-4 rounded-[16px] border text-left shadow-2xs transition-[background-color,border-color,transform] duration-micro ease-spring active:scale-[0.98] cursor-pointer min-w-0',
             activeTab === 'overdue'
               ? 'bg-rose-500/[0.11] dark:bg-rose-500/[0.18] border-rose-500/35 dark:border-rose-400/40'
               : 'bg-white dark:bg-[#1c1c20] border-black/[0.08] dark:border-white/[0.10] hover:bg-[#f5f7fa] dark:hover:bg-[#262630] hover:border-black/[0.13] dark:hover:border-white/[0.18]'
           )}
         >
-          <div className="flex items-center gap-2.5 min-w-0">
-            <span className="w-7.5 h-7.5 rounded-[10px] bg-rose-500/14 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
-              <SFExclamationmarkTriangleFill size={13.5} />
+          <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 w-full sm:w-auto">
+            <span className="w-6.5 h-6.5 sm:w-7.5 sm:h-7.5 rounded-[9px] sm:rounded-[10px] bg-rose-500/14 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
+              <SFExclamationmarkTriangleFill size={13} />
             </span>
-            <span className="text-[12.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] truncate">
+            <span className="text-[12px] sm:text-[12.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] truncate">
               Quá hạn chưa về
             </span>
           </div>
-          <span className="text-[20px] font-bold tracking-tight tabular-nums text-rose-600 dark:text-rose-400 shrink-0">
+          <span className="text-[20px] font-bold tracking-tight tabular-nums text-rose-600 dark:text-rose-400 leading-none shrink-0 pl-0.5 sm:pl-0">
             {metrics.overdue}
           </span>
         </button>
@@ -1041,21 +1041,21 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
           type="button"
           onClick={() => setActiveTab((prev) => (prev === 'upcoming' ? 'all' : 'upcoming'))}
           className={cn(
-            'flex items-center justify-between gap-3 px-4 py-2.5 rounded-[16px] border text-left shadow-2xs transition-[background-color,border-color,transform] duration-micro ease-spring active:scale-[0.98] cursor-pointer',
+            'flex flex-col items-start gap-1.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3 px-3 py-2.5 sm:px-4 rounded-[16px] border text-left shadow-2xs transition-[background-color,border-color,transform] duration-micro ease-spring active:scale-[0.98] cursor-pointer min-w-0',
             activeTab === 'upcoming'
               ? 'bg-[#0071e3]/[0.10] dark:bg-[#0a84ff]/[0.18] border-[#0071e3]/35 dark:border-[#0a84ff]/45'
               : 'bg-white dark:bg-[#1c1c20] border-black/[0.08] dark:border-white/[0.10] hover:bg-[#f5f7fa] dark:hover:bg-[#262630] hover:border-black/[0.13] dark:hover:border-white/[0.18]'
           )}
         >
-          <div className="flex items-center gap-2.5 min-w-0">
-            <span className="w-7.5 h-7.5 rounded-[10px] bg-[#0071e3]/12 text-[#0071e3] dark:text-[#4da6ff] flex items-center justify-center shrink-0">
-              <SFShippingboxFill size={13.5} />
+          <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 w-full sm:w-auto">
+            <span className="w-6.5 h-6.5 sm:w-7.5 sm:h-7.5 rounded-[9px] sm:rounded-[10px] bg-[#0071e3]/12 text-[#0071e3] dark:text-[#4da6ff] flex items-center justify-center shrink-0">
+              <SFShippingboxFill size={13} />
             </span>
-            <span className="text-[12.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] truncate">
+            <span className="text-[12px] sm:text-[12.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] truncate">
               Chờ giao hàng
             </span>
           </div>
-          <span className="text-[20px] font-bold tracking-tight tabular-nums text-[#0071e3] dark:text-[#4da6ff] shrink-0">
+          <span className="text-[20px] font-bold tracking-tight tabular-nums text-[#0071e3] dark:text-[#4da6ff] leading-none shrink-0 pl-0.5 sm:pl-0">
             {metrics.upcoming}
           </span>
         </button>
@@ -1065,21 +1065,21 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
           onClick={() => setActiveTab((prev) => (prev === 'action_needed' ? 'all' : 'action_needed'))}
           title="Nhấn để lọc tất cả đơn đang chờ xử lý"
           className={cn(
-            'flex items-center justify-between gap-3 px-4 py-2.5 rounded-[16px] border text-left shadow-2xs transition-[background-color,border-color,transform] duration-micro ease-spring active:scale-[0.98] cursor-pointer',
+            'flex flex-col items-start gap-1.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3 px-3 py-2.5 sm:px-4 rounded-[16px] border text-left shadow-2xs transition-[background-color,border-color,transform] duration-micro ease-spring active:scale-[0.98] cursor-pointer min-w-0',
             activeTab === 'action_needed'
               ? 'bg-emerald-500/[0.11] dark:bg-emerald-500/[0.18] border-emerald-500/35 dark:border-emerald-400/40'
               : 'bg-white dark:bg-[#1c1c20] border-black/[0.08] dark:border-white/[0.10] hover:bg-[#f5f7fa] dark:hover:bg-[#262630] hover:border-black/[0.13] dark:hover:border-white/[0.18]'
           )}
         >
-          <div className="flex items-center gap-2.5 min-w-0">
-            <span className="w-7.5 h-7.5 rounded-[10px] bg-emerald-500/14 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
-              <SFCheckmarkCircleFill size={13.5} />
+          <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 w-full sm:w-auto">
+            <span className="w-6.5 h-6.5 sm:w-7.5 sm:h-7.5 rounded-[9px] sm:rounded-[10px] bg-emerald-500/14 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+              <SFCheckmarkCircleFill size={13} />
             </span>
-            <span className="text-[12.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] truncate">
+            <span className="text-[12px] sm:text-[12.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] truncate">
               Giá trị chờ giao
             </span>
           </div>
-          <span className="text-[15.5px] xl:text-[16.5px] font-bold tracking-tight tabular-nums text-[#1d1d1f] dark:text-[#f5f5f7] whitespace-nowrap shrink-0">
+          <span className="text-[14.5px] sm:text-[15.5px] xl:text-[16.5px] font-bold tracking-tight tabular-nums text-[#1d1d1f] dark:text-[#f5f5f7] leading-none whitespace-nowrap max-w-full truncate pl-0.5 sm:pl-0">
             {formatVND(metrics.openValue)}
           </span>
         </button>
@@ -1366,7 +1366,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
                 }
               }}
               placeholder="Tìm số PO, NCC, mã hàng, barcode..."
-              className="glass-input w-full text-[13px] rounded-full pl-9 pr-9 py-2 placeholder:text-[#86868b]"
+              className="glass-input w-full text-[16px] sm:text-[13px] rounded-full pl-9 pr-9 py-2 placeholder:text-[#86868b]"
             />
             {searchQuery ? (
               <CloseButton
@@ -1575,14 +1575,14 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
                   key={group.key}
                   className="bg-white dark:bg-[#141418] [content-visibility:auto] [contain-intrinsic-size:auto_56px]"
                 >
-                  <div className="px-3.5 py-2.5 bg-[#f8f8fa] dark:bg-[#19191f] hover:bg-[#f2f2f7] dark:hover:bg-[#262630] flex flex-wrap items-center justify-between gap-2.5 transition-colors duration-micro select-none">
-                    <div className="flex items-center gap-2 min-w-0 flex-1">
+                  <div className="px-3 sm:px-3.5 py-2.5 bg-[#f8f8fa] dark:bg-[#19191f] hover:bg-[#f2f2f7] dark:hover:bg-[#262630] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-2.5 transition-colors duration-micro select-none">
+                    <div className="flex items-start sm:items-center gap-2 min-w-0 sm:flex-1">
                       <button
                         type="button"
                         aria-expanded={isExpanded}
                         aria-label={isExpanded ? `Thu gọn ${group.vendorName}` : `Mở rộng ${group.vendorName}`}
                         onClick={() => handleToggleVendorGroup(group.key, isExpanded)}
-                        className="w-7 h-7 rounded-full flex items-center justify-center text-[#6e6e73] dark:text-[#a1a1a6] hover:bg-black/[0.06] dark:hover:bg-white/[0.1] hover:text-[#1d1d1f] dark:hover:text-white transition-[background-color,color,transform] duration-micro ease-spring active:scale-90 shrink-0 cursor-pointer"
+                        className="w-7 h-7 rounded-full flex items-center justify-center text-[#6e6e73] dark:text-[#a1a1a6] hover:bg-black/[0.06] dark:hover:bg-white/[0.1] hover:text-[#1d1d1f] dark:hover:text-white transition-[background-color,color,transform] duration-micro ease-spring active:scale-90 shrink-0 cursor-pointer mt-0.5 sm:mt-0"
                       >
                         <SFChevronDown
                           size={11}
@@ -1592,42 +1592,48 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
                           )}
                         />
                       </button>
-                      {group.vendorCode && (
-                        <QuickCopyChip
-                          value={group.vendorCode}
-                          label="mã NCC"
-                          size="sm"
-                          alwaysShowIcon
-                          className="!ml-0 px-2 py-0.5 rounded-[7px] bg-black/[0.05] dark:bg-white/[0.09] text-[12px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] shrink-0"
-                        />
-                      )}
-                      <button
-                        type="button"
-                        data-no-motion
-                        aria-expanded={isExpanded}
-                        onClick={() => handleToggleVendorGroup(group.key, isExpanded)}
-                        className="flex items-center gap-2.5 min-w-0 flex-1 py-1 text-left bg-transparent border-0 outline-none focus:outline-none cursor-pointer"
-                      >
-                        <span className="text-[13.5px] font-bold text-[#1d1d1f] dark:text-[#f5f5f7] truncate">
-                          {group.vendorName}
-                        </span>
-                        <span className="px-2 py-0.5 rounded-full bg-black/[0.05] dark:bg-white/[0.09] text-[11px] font-semibold text-[#555558] dark:text-[#d1d1d6] tabular-nums shrink-0">
-                          {group.rows.length} đơn
-                        </span>
-                        {group.overdueCount > 0 && (
-                          <span className="px-2 py-0.5 rounded-full bg-rose-500/14 text-rose-600 dark:text-rose-400 text-[11px] font-semibold tabular-nums shrink-0">
-                            {group.overdueCount} quá hạn
+                      <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-2 min-w-0 flex-1">
+                        <div className="flex items-center gap-2 min-w-0 flex-1">
+                          {group.vendorCode && (
+                            <QuickCopyChip
+                              value={group.vendorCode}
+                              label="mã NCC"
+                              size="sm"
+                              alwaysShowIcon
+                              className="!ml-0 px-2 py-0.5 rounded-[7px] bg-black/[0.05] dark:bg-white/[0.09] text-[12px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] shrink-0"
+                            />
+                          )}
+                          <button
+                            type="button"
+                            data-no-motion
+                            aria-expanded={isExpanded}
+                            onClick={() => handleToggleVendorGroup(group.key, isExpanded)}
+                            className="min-w-0 flex-1 py-0.5 text-left bg-transparent border-0 outline-none focus:outline-none cursor-pointer"
+                          >
+                            <span className="block text-[13.5px] font-bold text-[#1d1d1f] dark:text-[#f5f5f7] line-clamp-2 sm:truncate">
+                              {group.vendorName}
+                            </span>
+                          </button>
+                        </div>
+                        <div className="flex items-center flex-wrap gap-1.5 shrink-0">
+                          <span className="px-2 py-0.5 rounded-full bg-black/[0.05] dark:bg-white/[0.09] text-[11px] font-semibold text-[#555558] dark:text-[#d1d1d6] tabular-nums shrink-0">
+                            {group.rows.length} đơn
                           </span>
-                        )}
-                        {group.uncheckedCount > 0 && (
-                          <span className="px-2 py-0.5 rounded-full bg-amber-500/14 text-amber-700 dark:text-amber-300 text-[11px] font-semibold tabular-nums shrink-0">
-                            {group.uncheckedCount} chưa check
-                          </span>
-                        )}
-                      </button>
+                          {group.overdueCount > 0 && (
+                            <span className="px-2 py-0.5 rounded-full bg-rose-500/14 text-rose-600 dark:text-rose-400 text-[11px] font-semibold tabular-nums shrink-0">
+                              {group.overdueCount} quá hạn
+                            </span>
+                          )}
+                          {group.uncheckedCount > 0 && (
+                            <span className="px-2 py-0.5 rounded-full bg-amber-500/14 text-amber-700 dark:text-amber-300 text-[11px] font-semibold tabular-nums shrink-0">
+                              {group.uncheckedCount} chưa check
+                            </span>
+                          )}
+                        </div>
+                      </div>
                     </div>
 
-                    <div className="flex items-center gap-2.5 shrink-0">
+                    <div className="flex items-center justify-between sm:justify-end gap-2.5 shrink-0 pl-9 sm:pl-0">
                       <span className="text-[13px] font-bold tabular-nums text-[#1d1d1f] dark:text-[#f5f5f7] whitespace-nowrap">
                         {formatVND(group.totalValue)}
                       </span>
