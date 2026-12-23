@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import React from 'react';
 import {
   SFLine3Horizontal,
   SFCheckmark,
@@ -53,19 +53,14 @@ export const AccountTableRow = React.memo<AccountTableRowProps>(({
   onEdit,
   onDelete,
 }) => {
-  const dragHandlePressedRef = useRef(false);
-
   return (
     <tr
       draggable={false}
       onDragOver={(e) => onDragOver(item.id, e)}
       onDragLeave={(e) => onDragLeave(item.id, e)}
       onDrop={(e) => onDrop(item.id, e)}
-      onDragEnd={() => {
-        dragHandlePressedRef.current = false;
-        onDragEnd();
-      }}
-      className={`transition-[background-color,opacity] duration-180 ease-smooth group relative focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa] ${
+      onDragEnd={onDragEnd}
+      className={`[contain:style] transition-[background-color,opacity] duration-180 ease-smooth group relative focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa] ${
         isDragged
           ? 'bg-[#0071e3]/[0.06] dark:bg-[#2997ff]/[0.1] shadow-[inset_3px_0_0_#0071e3] dark:shadow-[inset_3px_0_0_#2997ff]'
           : isSelected
@@ -92,10 +87,6 @@ export const AccountTableRow = React.memo<AccountTableRowProps>(({
         <div className="flex items-center gap-1.5 min-w-0">
           <span
             data-drag-handle="true"
-            onMouseDown={() => { dragHandlePressedRef.current = true; }}
-            onMouseUp={() => { dragHandlePressedRef.current = false; }}
-            onPointerDown={() => { dragHandlePressedRef.current = true; }}
-            onPointerUp={() => { dragHandlePressedRef.current = false; }}
             className={`w-6 h-6 flex items-center justify-center rounded-md cursor-grab active:cursor-grabbing transition-[transform,opacity,color,background-color] duration-150 ease-spring touch-none select-none shrink-0 ${
               isDragged
                 ? 'opacity-100 text-[#0071e3] dark:text-[#2997ff] bg-[#0071e3]/12 dark:bg-[#2997ff]/20'
@@ -159,8 +150,8 @@ export const AccountTableRow = React.memo<AccountTableRowProps>(({
 
       {/* Password (Apple 1-Click Copy Chip - tight pill hugging content + aligned eye column) */}
       <td className="px-3.5 py-3 min-w-[170px] max-w-[220px]">
-        <div className="flex items-center justify-between gap-2 w-full max-w-[204px]">
-          <div className="min-w-0 flex-1 flex items-center">
+        <div className="inline-flex items-center gap-1.5 max-w-[204px]">
+          <div className="min-w-0 flex items-center">
             <button
               type="button"
               onClick={() => onCopy(item.password || '', 'mật khẩu', `pass-${item.id}`)}
@@ -209,12 +200,13 @@ export const AccountTableRow = React.memo<AccountTableRowProps>(({
               href={sanitizeUrl(item.link)}
               target="_blank"
               rel="noopener noreferrer"
+              draggable={false}
               onClick={() => {
                 if (item.username) {
                   onCopy(item.username, 'tên đăng nhập (sẵn sàng Ctrl+V)', `login-user-${item.id}`);
                 }
               }}
-              className="group/acc inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[12px] font-semibold bg-[#0071e3]/12 dark:bg-[#0a84ff]/20 text-[#0066cc] dark:text-[#64d2ff] hover:bg-[#0071e3] dark:hover:bg-[#0a84ff] hover:text-white active:scale-[0.96] transition-[background-color,color,transform] duration-200 ease-spring cursor-pointer touch-manipulation"
+              className="group/acc inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[12px] font-semibold bg-[#0071e3]/12 dark:bg-[#0a84ff]/20 text-[#0066cc] dark:text-[#64d2ff] hover:bg-[#0071e3] dark:hover:bg-[#0a84ff] hover:text-white active:scale-[0.96] transition-[background-color,color,transform] duration-200 ease-spring cursor-pointer touch-manipulation [-webkit-user-drag:none]"
               title="Mở trang đăng nhập & tự sao chép Tên đăng nhập"
             >
               <span>Đăng nhập</span>
@@ -229,7 +221,7 @@ export const AccountTableRow = React.memo<AccountTableRowProps>(({
                   `acc-cred-${item.id}`
                 )
               }
-              className="w-6 h-6 rounded-full flex items-center justify-center text-[#76767b] hover:text-[#0071e3] dark:hover:text-[#2997ff] hover:bg-black/5 dark:hover:bg-white/10 active:bg-black/10 dark:active:bg-white/20 transition-[transform,opacity,background-color,border-color,color] duration-150 active:scale-85 cursor-pointer shrink-0 touch-manipulation"
+              className="w-6.5 h-6.5 rounded-full flex items-center justify-center text-[#76767b] hover:text-[#0071e3] dark:hover:text-[#2997ff] hover:bg-black/5 dark:hover:bg-white/10 active:bg-black/10 dark:active:bg-white/20 transition-[transform,opacity,background-color,border-color,color] duration-150 active:scale-85 cursor-pointer shrink-0 touch-manipulation"
               title="Sao chép nhanh cả Tài khoản & Mật khẩu"
               aria-label="Sao chép cả tài khoản và mật khẩu"
             >
@@ -246,7 +238,7 @@ export const AccountTableRow = React.memo<AccountTableRowProps>(({
       </td>
 
       {/* Note */}
-      <td className="px-3.5 py-3 text-slate-500 dark:text-slate-400 min-w-[120px] max-w-[240px] select-text">
+      <td className="px-3.5 py-3 text-[#6e6e73] dark:text-[#98989d] min-w-[120px] max-w-[240px] select-text">
         <span className="truncate block select-text" title={item.note || ''}>
           {item.note || <span className="opacity-40 text-xs select-none">-</span>}
         </span>

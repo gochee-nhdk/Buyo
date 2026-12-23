@@ -35,7 +35,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
             aria-invalid={error ? 'true' : undefined}
             aria-describedby={describedBy}
             className={cn(
-              'block w-full min-h-[44px] sm:min-h-0 text-[16px] sm:text-[13px] rounded-control border border-black/10 dark:border-white/12 bg-white dark:bg-[#1c1c1e] text-fm-textPrimary placeholder:text-[#6e6e73] dark:placeholder:text-[#98989f] hover:border-black/20 dark:hover:border-white/25 focus:outline-none focus:ring-2 focus:ring-[#0071e3]/35 focus:border-[#0071e3] dark:focus:ring-[#5ac8fa]/40 dark:focus:border-[#5ac8fa] transition-[background-color,border-color] duration-hover ease-spring py-2.5 px-3.5 disabled:opacity-40 disabled:cursor-not-allowed disabled:bg-fm-parchment dark:disabled:bg-white/5',
+              'block w-full min-h-[44px] sm:min-h-0 text-[16px] sm:text-[13px] rounded-control border border-black/10 dark:border-white/12 bg-white dark:bg-[#1c1c1e] text-fm-textPrimary placeholder:text-[#6e6e73] dark:placeholder:text-[#98989f] hover:border-black/20 dark:hover:border-white/25 focus:outline-none focus:ring-2 focus:ring-[#0071e3]/35 focus:border-[#0071e3] dark:focus:ring-[#2997ff]/35 dark:focus:border-[#2997ff] transition-[background-color,border-color] duration-hover ease-spring py-2.5 px-3.5 disabled:opacity-40 disabled:cursor-not-allowed disabled:bg-fm-parchment dark:disabled:bg-white/5',
               leftIcon ? 'pl-10' : '',
               rightIcon ? 'pr-10' : '',
               error ? 'border-[#d70015] dark:border-[#ff6961] focus:ring-[#d70015]/30 focus:border-[#d70015] dark:focus:border-[#ff6961]' : '',

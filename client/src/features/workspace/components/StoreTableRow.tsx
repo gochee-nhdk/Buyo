@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import React from 'react';
 import {
   SFLine3Horizontal,
   SFCheckmark,
@@ -51,19 +51,14 @@ export const StoreTableRow = React.memo<StoreTableRowProps>(({
   onEdit,
   onDelete,
 }) => {
-  const dragHandlePressedRef = useRef(false);
-
   return (
     <tr
       draggable={false}
       onDragOver={(e) => onDragOver(item.id, e)}
       onDragLeave={(e) => onDragLeave(item.id, e)}
       onDrop={(e) => onDrop(item.id, e)}
-      onDragEnd={() => {
-        dragHandlePressedRef.current = false;
-        onDragEnd();
-      }}
-      className={`transition-[background-color,opacity] duration-180 ease-smooth group relative focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa] ${
+      onDragEnd={onDragEnd}
+      className={`[contain:style] transition-[background-color,opacity] duration-180 ease-smooth group relative focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa] ${
         isDragged
           ? 'bg-[#0071e3]/[0.06] dark:bg-[#2997ff]/[0.1] shadow-[inset_3px_0_0_#0071e3] dark:shadow-[inset_3px_0_0_#2997ff]'
           : isSelected
@@ -90,10 +85,6 @@ export const StoreTableRow = React.memo<StoreTableRowProps>(({
         <div className="flex items-center gap-1.5 min-w-0">
           <span
             data-drag-handle="true"
-            onMouseDown={() => { dragHandlePressedRef.current = true; }}
-            onMouseUp={() => { dragHandlePressedRef.current = false; }}
-            onPointerDown={() => { dragHandlePressedRef.current = true; }}
-            onPointerUp={() => { dragHandlePressedRef.current = false; }}
             className={`w-6 h-6 flex items-center justify-center rounded-md cursor-grab active:cursor-grabbing transition-[transform,opacity,color,background-color] duration-150 ease-spring touch-none select-none shrink-0 ${
               isDragged
                 ? 'opacity-100 text-[#0071e3] dark:text-[#2997ff] bg-[#0071e3]/12 dark:bg-[#2997ff]/20'
@@ -166,7 +157,7 @@ export const StoreTableRow = React.memo<StoreTableRowProps>(({
       {/* Type */}
       <td className="px-3.5 py-3 min-w-[110px]">
         {item.type ? (
-          <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-black/[0.055] dark:bg-white/[0.1] text-[#76767b] dark:text-[#a1a1a6] font-medium">
+          <span className="text-[11.5px] px-2.5 py-[3px] rounded-full bg-black/[0.055] dark:bg-white/[0.1] text-[#515154] dark:text-[#b0b0b5] font-medium">
             {item.type}
           </span>
         ) : (
@@ -192,8 +183,9 @@ export const StoreTableRow = React.memo<StoreTableRowProps>(({
                 href={sanitizeUrl(item.googleMaps)}
                 target="_blank"
                 rel="noopener noreferrer"
+                draggable={false}
                 aria-label={`Mở Google Maps của ${item.storeCode} trong tab mới`}
-                className="w-6 h-6 rounded-full flex items-center justify-center text-[#76767b] hover:text-[#0071e3] dark:hover:text-[#2997ff] hover:bg-black/5 dark:hover:bg-white/10 active:scale-90 active:bg-black/10 dark:active:bg-white/20 transition-[transform,opacity,background-color,border-color,color] duration-150 shrink-0 touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa]"
+                className="w-6.5 h-6.5 rounded-full flex items-center justify-center text-[#76767b] hover:text-[#0071e3] dark:hover:text-[#2997ff] hover:bg-black/5 dark:hover:bg-white/10 active:scale-90 active:bg-black/10 dark:active:bg-white/20 transition-[transform,opacity,background-color,border-color,color] duration-150 shrink-0 touch-manipulation [-webkit-user-drag:none] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa]"
                 title="Mở trang Google Maps ngoài tab mới"
               >
                 <SFArrowUpRightSquare size={12} className="opacity-70 hover:opacity-100" />

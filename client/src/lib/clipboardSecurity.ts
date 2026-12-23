@@ -125,3 +125,9 @@ export async function copySensitiveToClipboard(
 
   return true;
 }
+
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+  window.addEventListener('fm:vault-locked', () => {
+    void clearSensitiveClipboardNow();
+  });
+}

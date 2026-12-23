@@ -380,7 +380,7 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
 
     if (loadError && !loading) {
       return (
-        <div className="relative rounded-[22px] border border-white/70 dark:border-white/10 bg-white dark:bg-[#141418]/95 overflow-hidden shadow-[0_8px_28px_rgba(0,0,0,0.04)] dark:shadow-[0_8px_28px_rgba(0,0,0,0.4)] p-8">
+        <div className="relative rounded-[22px] border border-black/[0.06] dark:border-white/[0.06] bg-white dark:bg-[#141418]/95 overflow-hidden shadow-[0_8px_28px_rgba(0,0,0,0.04)] dark:shadow-[0_8px_28px_rgba(0,0,0,0.4)] p-8">
           <EmptyState
             icon={<SFShieldFill size={22} />}
             title="Không thể tải dữ liệu"
@@ -393,7 +393,7 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
     }
 
     return (
-      <div className="relative z-0 isolate rounded-[22px] border border-white/70 dark:border-white/10 bg-white dark:bg-[#141418]/95 overflow-hidden shadow-[0_8px_28px_rgba(0,0,0,0.04)] dark:shadow-[0_8px_28px_rgba(0,0,0,0.4)]">
+      <div className="relative z-0 isolate rounded-[22px] border border-black/[0.06] dark:border-white/[0.06] bg-white dark:bg-[#141418]/95 overflow-hidden shadow-[0_8px_28px_rgba(0,0,0,0.04)] dark:shadow-[0_8px_28px_rgba(0,0,0,0.4)]">
 
         <div ref={tableStageRef} className="relative">
           {/* Full-Width 120fps Apple Insertion Rail (renders cleanly above sticky Actions column) */}
@@ -523,7 +523,8 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
                                   href={safeHref}
                                   target="_blank"
                                   rel="noopener noreferrer"
-                                  className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 py-1.5 rounded-full text-[12.5px] font-semibold bg-[#0071e3] text-white active:scale-95 touch-manipulation"
+                                  draggable={false}
+                                  className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 py-1.5 rounded-full text-[12.5px] font-semibold bg-[#0071e3] text-white active:scale-95 touch-manipulation [-webkit-user-drag:none]"
                                 >
                                   <span>Mở link</span>
                                   <SFArrowUpRightSquare size={12} />
@@ -770,7 +771,8 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
                               href={safeHref}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 py-1.5 rounded-full text-[12.5px] font-semibold bg-[#0071e3] text-white active:scale-95 touch-manipulation"
+                              draggable={false}
+                              className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 py-1.5 rounded-full text-[12.5px] font-semibold bg-[#0071e3] text-white active:scale-95 touch-manipulation [-webkit-user-drag:none]"
                             >
                               <span>Trang đăng nhập</span>
                               <SFArrowUpRightSquare size={12} />
@@ -984,7 +986,8 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
                                 href={safeMaps}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 rounded-full text-[12.5px] font-medium bg-black/[0.05] dark:bg-white/10 text-[#1d1d1f] dark:text-white active:scale-95 touch-manipulation"
+                                draggable={false}
+                                className="inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 rounded-full text-[12.5px] font-medium bg-black/[0.05] dark:bg-white/10 text-[#1d1d1f] dark:text-white active:scale-95 touch-manipulation [-webkit-user-drag:none]"
                               >
                                 <span>Google Maps</span>
                                 <SFArrowUpRightSquare size={12} />

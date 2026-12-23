@@ -12,6 +12,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { useNoteStore } from '@/stores/note-store';
 import { useUiStore } from '@/stores/ui-store';
 import { noteService } from '@/services/noteService';
+import { SETTINGS_RESTORED_EVENT } from '@/services/backupService';
 import toast from 'react-hot-toast';
 import {
   COMPLETED_TODO_LINE_REGEX,
@@ -73,7 +74,16 @@ export const TodayFocusStrip: React.FC = React.memo(
 
     useEffect(() => {
       const timers = timersRef.current;
+      const handleSettingsRestored = () => {
+        try {
+          setCollapsed(localStorage.getItem(COLLAPSE_STORAGE_KEY) === 'true');
+        } catch {
+          // Ignore storage errors
+        }
+      };
+      window.addEventListener(SETTINGS_RESTORED_EVENT, handleSettingsRestored);
       return () => {
+        window.removeEventListener(SETTINGS_RESTORED_EVENT, handleSettingsRestored);
         timers.forEach((ids) => ids.forEach((id) => window.clearTimeout(id)));
         timers.clear();
       };
@@ -103,13 +113,14 @@ export const TodayFocusStrip: React.FC = React.memo(
       endOfToday.setHours(23, 59, 59, 999);
       const endOfTodayMs = endOfToday.getTime();
 
-      // Prioritize activeChecklistId first so TodayFocusStrip mirrors the user's active To-do list
-      const orderedNotes = activeChecklistId
-        ? [
-            ...notes.filter((n) => n.id === activeChecklistId),
-            ...notes.filter((n) => n.id !== activeChecklistId),
-          ]
-        : notes;
+      // Prioritize activeChecklistId first in a single pass without intermediate array allocations
+      let orderedNotes = notes;
+      if (activeChecklistId) {
+        const activeIndex = notes.findIndex((n) => n.id === activeChecklistId);
+        if (activeIndex > 0) {
+          orderedNotes = [notes[activeIndex], ...notes.slice(0, activeIndex), ...notes.slice(activeIndex + 1)];
+        }
+      }
 
       for (const note of orderedNotes) {
         if (note.noteType === 'checklist') {
@@ -307,9 +318,19 @@ export const TodayFocusStrip: React.FC = React.memo(
       recomputeVisibleTodos();
       const container = todoListContainerRef.current;
       if (!container || typeof ResizeObserver === 'undefined') return;
-      const observer = new ResizeObserver(() => recomputeVisibleTodos());
+      let rafId: number | null = null;
+      const observer = new ResizeObserver(() => {
+        if (rafId !== null) return;
+        rafId = window.requestAnimationFrame(() => {
+          rafId = null;
+          recomputeVisibleTodos();
+        });
+      });
       observer.observe(container);
-      return () => observer.disconnect();
+      return () => {
+        if (rafId !== null) window.cancelAnimationFrame(rafId);
+        observer.disconnect();
+      };
     }, [collapsed, summary.candidatePending, recomputeVisibleTodos]);
 
     const visiblePending = useMemo(

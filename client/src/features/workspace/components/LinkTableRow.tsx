@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import React from 'react';
 import {
   SFLine3Horizontal,
   SFArrowUpRightSquare,
@@ -46,19 +46,14 @@ export const LinkTableRow = React.memo<LinkTableRowProps>(({
   onEdit,
   onDelete,
 }) => {
-  const dragHandlePressedRef = useRef(false);
-
   return (
     <tr
       draggable={false}
       onDragOver={(e) => onDragOver(item.id, e)}
       onDragLeave={(e) => onDragLeave(item.id, e)}
       onDrop={(e) => onDrop(item.id, e)}
-      onDragEnd={() => {
-        dragHandlePressedRef.current = false;
-        onDragEnd();
-      }}
-      className={`transition-[background-color,opacity] duration-180 ease-smooth group relative focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa] ${
+      onDragEnd={onDragEnd}
+      className={`[contain:style] transition-[background-color,opacity] duration-180 ease-smooth group relative focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa] ${
         isDragged
           ? 'bg-[#0071e3]/[0.06] dark:bg-[#2997ff]/[0.1] shadow-[inset_3px_0_0_#0071e3] dark:shadow-[inset_3px_0_0_#2997ff]'
           : isSelected
@@ -85,10 +80,6 @@ export const LinkTableRow = React.memo<LinkTableRowProps>(({
         <div className="flex items-center gap-1.5 min-w-0">
           <span
             data-drag-handle="true"
-            onMouseDown={() => { dragHandlePressedRef.current = true; }}
-            onMouseUp={() => { dragHandlePressedRef.current = false; }}
-            onPointerDown={() => { dragHandlePressedRef.current = true; }}
-            onPointerUp={() => { dragHandlePressedRef.current = false; }}
             className={`w-6 h-6 flex items-center justify-center rounded-md cursor-grab active:cursor-grabbing transition-[transform,opacity,color,background-color] duration-150 ease-spring touch-none select-none shrink-0 ${
               isDragged
                 ? 'opacity-100 text-[#0071e3] dark:text-[#2997ff] bg-[#0071e3]/12 dark:bg-[#2997ff]/20'
@@ -143,7 +134,8 @@ export const LinkTableRow = React.memo<LinkTableRowProps>(({
               href={sanitizeUrl(item.link)}
               target="_blank"
               rel="noopener noreferrer"
-              className="group/link inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[12px] font-semibold bg-[#0071e3]/12 dark:bg-[#0a84ff]/20 text-[#0066cc] dark:text-[#64d2ff] hover:bg-[#0071e3] dark:hover:bg-[#0a84ff] hover:text-white active:scale-[0.96] transition-[background-color,color,transform] duration-200 ease-spring cursor-pointer touch-manipulation"
+              draggable={false}
+              className="group/link inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[12px] font-semibold bg-[#0071e3]/12 dark:bg-[#0a84ff]/20 text-[#0066cc] dark:text-[#64d2ff] hover:bg-[#0071e3] dark:hover:bg-[#0a84ff] hover:text-white active:scale-[0.96] transition-[background-color,color,transform] duration-200 ease-spring cursor-pointer touch-manipulation [-webkit-user-drag:none]"
               title="Mở liên kết trong tab mới"
             >
               <span>Mở link</span>

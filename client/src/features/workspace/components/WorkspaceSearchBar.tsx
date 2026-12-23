@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import {
   SFMagnifyingglass,
   SFLine3HorizontalDecreaseCircle,
@@ -51,7 +51,18 @@ export const WorkspaceSearchBar: React.FC<WorkspaceSearchBarProps> = React.memo(
     const storeTypeDropdownRef = useRef<HTMLDivElement>(null);
     const searchInputRef = useRef<HTMLInputElement>(null);
 
+    const categoryCountMap = useMemo(() => {
+      const counts = new Map<string, number>();
+      for (const link of links) {
+        if (link.category) {
+          counts.set(link.category, (counts.get(link.category) || 0) + 1);
+        }
+      }
+      return counts;
+    }, [links]);
+
     useEffect(() => {
+      if (!categoryDropdownOpen && !storeTypeDropdownOpen) return;
       const handleClickOutside = (event: MouseEvent) => {
         if (
           categoryDropdownRef.current &&
@@ -66,6 +77,13 @@ export const WorkspaceSearchBar: React.FC<WorkspaceSearchBarProps> = React.memo(
           setStoreTypeDropdownOpen(false);
         }
       };
+      document.addEventListener('mousedown', handleClickOutside);
+      return () => {
+        document.removeEventListener('mousedown', handleClickOutside);
+      };
+    }, [categoryDropdownOpen, storeTypeDropdownOpen]);
+
+    useEffect(() => {
       const handleKeyDown = (event: KeyboardEvent) => {
         if (event.key === 'Escape') {
           setCategoryDropdownOpen(false);
@@ -89,10 +107,8 @@ export const WorkspaceSearchBar: React.FC<WorkspaceSearchBarProps> = React.memo(
           }
         }
       };
-      document.addEventListener('mousedown', handleClickOutside);
       window.addEventListener('keydown', handleKeyDown);
       return () => {
-        document.removeEventListener('mousedown', handleClickOutside);
         window.removeEventListener('keydown', handleKeyDown);
       };
     }, []);
@@ -184,7 +200,7 @@ export const WorkspaceSearchBar: React.FC<WorkspaceSearchBarProps> = React.memo(
                   <span className="max-w-[160px] truncate tabular-nums">
                     {selectedCategory === 'ALL'
                       ? `Tất cả nhóm (${links.length})`
-                      : `${selectedCategory} (${links.filter((l) => l.category === selectedCategory).length})`}
+                      : `${selectedCategory} (${categoryCountMap.get(selectedCategory) || 0})`}
                   </span>
                   <SFChevronDown
                     size={12.5}
@@ -235,7 +251,7 @@ export const WorkspaceSearchBar: React.FC<WorkspaceSearchBarProps> = React.memo(
                       </button>
 
                       {categories.map((c) => {
-                        const count = links.filter((l) => l.category === c).length;
+                        const count = categoryCountMap.get(c) || 0;
                         const isSelected = selectedCategory === c;
                         return (
                           <button

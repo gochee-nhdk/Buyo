@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/input';
 import { sanitizeUrl } from '@/lib/utils';
 import { AccountItem } from '@/types/workspace';
 import { SFEye, SFEyeSlash, SFLockFill, SFGlobe } from 'sf-symbols-lib';
+import { AppleCheckbox } from '@/components/ui/AppleCheckbox';
 import toast from 'react-hot-toast';
 
 interface AccountDrawerFormProps {
@@ -28,6 +29,7 @@ export const AccountDrawerForm: React.FC<AccountDrawerFormProps> = ({
   const [link, setLink] = useState('');
   const [note, setNote] = useState('');
   const [stt, setStt] = useState<number | ''>('');
+  const [favorite, setFavorite] = useState(false);
   const [saving, setSaving] = useState(false);
   const [discardConfirmOpen, setDiscardConfirmOpen] = useState(false);
   const [errors, setErrors] = useState<{ software?: string; username?: string }>({});
@@ -40,6 +42,7 @@ export const AccountDrawerForm: React.FC<AccountDrawerFormProps> = ({
       setLink(initialData.link || '');
       setNote(initialData.note || '');
       setStt(initialData.stt ?? '');
+      setFavorite(Boolean(initialData.favorite));
     } else {
       setSoftware('');
       setUsername('');
@@ -47,6 +50,7 @@ export const AccountDrawerForm: React.FC<AccountDrawerFormProps> = ({
       setLink('');
       setNote('');
       setStt('');
+      setFavorite(false);
     }
     setShowPassword(false);
     setDiscardConfirmOpen(false);
@@ -72,15 +76,17 @@ export const AccountDrawerForm: React.FC<AccountDrawerFormProps> = ({
     const initLink = initialData?.link || '';
     const initNote = initialData?.note || '';
     const initStt = initialData?.stt ?? '';
+    const initFavorite = Boolean(initialData?.favorite);
     return (
       software !== initSoftware ||
       username !== initUsername ||
       password !== initPassword ||
       link !== initLink ||
       note !== initNote ||
-      stt !== initStt
+      stt !== initStt ||
+      favorite !== initFavorite
     );
-  }, [initialData, software, username, password, link, note, stt]);
+  }, [initialData, software, username, password, link, note, stt, favorite]);
 
   const handleClose = () => {
     if (saving) return;
@@ -105,6 +111,7 @@ export const AccountDrawerForm: React.FC<AccountDrawerFormProps> = ({
         link: sanitizeUrl(link),
         note: note.trim(),
         stt: stt !== '' ? Number(stt) : null,
+        favorite,
       });
       onClose();
     } catch (err: any) {
@@ -166,11 +173,11 @@ export const AccountDrawerForm: React.FC<AccountDrawerFormProps> = ({
               id="account-password"
               type={showPassword ? 'text' : 'password'}
               placeholder="Nhập mật khẩu..."
-              className="w-full min-h-[44px] sm:min-h-0 text-[16px] sm:text-[13px] rounded-xl border border-black/10 dark:border-white/12 bg-white dark:bg-[#1c1c1e] pl-9 pr-10 py-2.5 text-[#1d1d1f] dark:text-white placeholder:text-[#6e6e73] dark:placeholder:text-[#98989f] hover:border-black/20 dark:hover:border-white/25 focus:outline-none focus:ring-2 focus:ring-[#0071e3]/35 dark:focus:ring-[#5ac8fa]/40 focus:border-[#0071e3] dark:focus:border-[#5ac8fa] tabular-nums transition-colors duration-200 ease-spring"
+              className="w-full min-h-[44px] sm:min-h-0 text-[16px] sm:text-[13px] rounded-xl border border-black/10 dark:border-white/12 bg-white dark:bg-[#1c1c1e] pl-10 pr-10 py-2.5 text-[#1d1d1f] dark:text-white placeholder:text-[#6e6e73] dark:placeholder:text-[#98989f] hover:border-black/20 dark:hover:border-white/25 focus:outline-none focus:ring-2 focus:ring-[#0071e3]/35 dark:focus:ring-[#2997ff]/35 focus:border-[#0071e3] dark:focus:border-[#2997ff] tabular-nums transition-colors duration-200 ease-spring"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
             />
-            <SFLockFill size={16} className="text-[#6e6e73] dark:text-[#a1a1a6] group-focus-within:text-[#0071e3] dark:group-focus-within:text-[#5ac8fa] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none transition-colors duration-200" />
+            <SFLockFill size={16} className="text-[#6e6e73] dark:text-[#a1a1a6] group-focus-within:text-[#0071e3] dark:group-focus-within:text-[#2997ff] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none transition-colors duration-200" />
             <button
               type="button"
               onClick={() => setShowPassword(!showPassword)}
@@ -219,11 +226,26 @@ export const AccountDrawerForm: React.FC<AccountDrawerFormProps> = ({
           <textarea
             id="account-note"
             rows={2}
-            className="w-full text-[16px] sm:text-[13px] rounded-xl border border-black/10 dark:border-white/12 bg-white dark:bg-[#1c1c1e] p-3 text-[#1d1d1f] dark:text-white hover:border-black/20 dark:hover:border-white/25 focus:outline-none focus:ring-2 focus:ring-[#0071e3]/35 dark:focus:ring-[#5ac8fa]/40 focus:border-[#0071e3] dark:focus:border-[#5ac8fa] resize-none transition-colors duration-200 ease-spring placeholder:text-[#6e6e73] dark:placeholder:text-[#98989f] shadow-2xs"
+            className="w-full text-[16px] sm:text-[13px] rounded-xl border border-black/10 dark:border-white/12 bg-white dark:bg-[#1c1c1e] p-3 text-[#1d1d1f] dark:text-white hover:border-black/20 dark:hover:border-white/25 focus:outline-none focus:ring-2 focus:ring-[#0071e3]/35 dark:focus:ring-[#2997ff]/35 focus:border-[#0071e3] dark:focus:border-[#2997ff] resize-none transition-colors duration-200 ease-spring placeholder:text-[#6e6e73] dark:placeholder:text-[#98989f] shadow-2xs"
             placeholder="Ghi chú phân quyền, tài khoản chung hay cá nhân..."
             value={note}
             onChange={(e) => setNote(e.target.value)}
           />
+        </div>
+
+        <div className="pt-2">
+          <div className="p-3.5 rounded-2xl border border-black/10 dark:border-white/12 bg-[#f5f5f7] dark:bg-white/[0.04] hover:bg-[#efeff2] dark:hover:bg-white/[0.08] transition-colors duration-180 ease-spring">
+            <AppleCheckbox
+              checked={favorite}
+              onChange={setFavorite}
+              label={
+                <span className="text-[12.5px] font-medium text-[#1d1d1f] dark:text-white">
+                  Đánh dấu tài khoản yêu thích (Ghim lên đầu danh sách)
+                </span>
+              }
+              title="Ghim tài khoản này lên đầu danh sách"
+            />
+          </div>
         </div>
 
         <div className="pt-4 border-t border-black/[0.06] dark:border-white/10 flex items-center justify-end gap-2.5">
