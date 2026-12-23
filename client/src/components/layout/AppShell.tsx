@@ -701,6 +701,8 @@ export const AppShell: React.FC = () => {
                 to={item.to}
                 end={item.to === '/'}
                 data-tab-id={item.to}
+                draggable={false}
+                onDragStart={(e) => e.preventDefault()}
                 onPointerEnter={
                   item.to === '/settings'
                     ? () => void prefetchSettingsPage().catch(() => {})
@@ -708,11 +710,12 @@ export const AppShell: React.FC = () => {
                     ? () => void prefetchPurchaseOrdersPage().catch(() => {})
                     : undefined
                 }
+                aria-label={isSidebarCollapsed ? item.label : undefined}
                 title={isSidebarCollapsed ? item.label : undefined}
                 className={({ isActive }) =>
                   `relative z-10 flex items-center ${
                     isSidebarCollapsed ? 'justify-center w-10 h-10 aspect-square shrink-0 mx-auto px-0' : 'gap-3 px-3.5 h-10'
-                  } rounded-full text-[13px] transition-colors duration-micro active:scale-[0.98] select-none outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/50 dark:focus-visible:ring-[#2997ff]/60 ${
+                  } rounded-full text-[13px] transition-colors duration-micro active:scale-[0.98] select-none [-webkit-user-drag:none] outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/50 dark:focus-visible:ring-[#2997ff]/60 ${
                     isActive
                       ? 'text-white font-semibold'
                       : 'text-[#555558] dark:text-[#a1a1a6] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/[0.04] dark:hover:bg-white/[0.06] font-medium'
@@ -1032,9 +1035,11 @@ export const AppShell: React.FC = () => {
                       to={item.to}
                       end={item.to === '/'}
                       data-tab-id={item.to}
+                      draggable={false}
+                      onDragStart={(e) => e.preventDefault()}
                       onClick={handleCloseMobileMenu}
                       className={({ isActive }) =>
-                        `relative flex items-center gap-3 px-3.5 h-11 rounded-full text-[13.5px] transition-[transform,opacity,background-color,border-color,color] duration-150 active:scale-[0.98] select-none ${
+                        `relative flex items-center gap-3 px-3.5 h-11 rounded-full text-[13.5px] transition-[transform,opacity,background-color,border-color,color] duration-150 active:scale-[0.98] select-none [-webkit-user-drag:none] ${
                           isActive
                             ? 'fm-primary-pill-surface text-white font-semibold shadow-[0_4px_16px_rgba(0,136,255,0.35)]'
                             : 'text-[#555558] dark:text-[#a1a1a6] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/[0.04] dark:hover:bg-white/[0.06] font-medium'
