@@ -15,7 +15,9 @@
   "dependencies": {
     "@vercel/analytics": "^2.0.1",
     "clsx": "^2.1.0",
+    "docx-preview": "^0.4.1",
     "dompurify": "^3.4.17",
+    "jszip": "^3.10.2",
     "nodemailer": "^10.2.1",
     "pdfjs-dist": "^6.5.438",
     "react": "^19.3.1",

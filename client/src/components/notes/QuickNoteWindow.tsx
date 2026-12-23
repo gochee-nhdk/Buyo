@@ -150,14 +150,13 @@ import {
   isZaloEligiblePhone,
   normalizePhoneKey,
 } from './quick-note/noteRichEntities';
+import { dataUrlToBlob } from './quick-note/documentParsers';
 import {
-  type ExcelSheetPreview,
-  type DocxBlock,
-  type PptxSlide,
-  dataUrlToBlob,
-  parseDocxFromDataUrl,
-  parsePptxFromDataUrl,
-} from './quick-note/documentParsers';
+  isOfficePreviewableExtension,
+  loadExcelSheetOnDemand,
+  loadOfficePreviewFromBuffer,
+} from '@/services/officePreview/officePreviewEngine';
+import type { OfficePreviewResult } from '@/services/officePreview/types';
 
 const QuickNoteModeSwitcher: React.FC<{
   editorMode: 'text' | 'checklist';
@@ -808,9 +807,8 @@ export const QuickNoteWindow: React.FC = () => {
   const currentFilePreview = filePreviewModal || lastFilePreviewModalRef.current;
   const [isPreviewFullscreen, setIsPreviewFullscreen] = useState(false);
   const [previewTextContent, setPreviewTextContent] = useState<string | null>(null);
-  const [excelPreview, setExcelPreview] = useState<{ sheets: ExcelSheetPreview[]; activeSheetIndex: number } | null>(null);
-  const [docxPreview, setDocxPreview] = useState<DocxBlock[] | null>(null);
-  const [pptxPreview, setPptxPreview] = useState<PptxSlide[] | null>(null);
+  const [officePreview, setOfficePreview] = useState<OfficePreviewResult | null>(null);
+  const [isSwitchingExcelSheet, setIsSwitchingExcelSheet] = useState(false);
   const [isPreviewLoading, setIsPreviewLoading] = useState(false);
   const [previewBlobUrl, setPreviewBlobUrl] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -2735,9 +2733,8 @@ export const QuickNoteWindow: React.FC = () => {
   useEffect(() => {
     if (!filePreviewModal) {
       setPreviewTextContent(null);
-      setExcelPreview(null);
-      setDocxPreview(null);
-      setPptxPreview(null);
+      setOfficePreview(null);
+      setIsSwitchingExcelSheet(false);
       setIsPreviewLoading(false);
       if (previewBlobUrl) {
         URL.revokeObjectURL(previewBlobUrl);
@@ -2748,7 +2745,10 @@ export const QuickNoteWindow: React.FC = () => {
 
     const ext = filePreviewModal.ext.toLowerCase();
     setIsPreviewLoading(true);
+    setOfficePreview(null);
+    setPreviewTextContent(null);
 
+    const abortController = new AbortController();
     let isCancelled = false;
     let localBlobUrl: string | null = null;
 
@@ -2764,7 +2764,7 @@ export const QuickNoteWindow: React.FC = () => {
           if (filePreviewModal.url.startsWith('data:') || filePreviewModal.url.startsWith('blob:')) {
             blob = await dataUrlToBlob(filePreviewModal.url);
           } else if (filePreviewModal.url.startsWith('http')) {
-            const res = await fetch(filePreviewModal.url);
+            const res = await fetch(filePreviewModal.url, { signal: abortController.signal });
             blob = await res.blob();
           }
         }
@@ -2778,44 +2778,22 @@ export const QuickNoteWindow: React.FC = () => {
         localBlobUrl = URL.createObjectURL(blob);
         setPreviewBlobUrl(localBlobUrl);
 
-        if (['txt', 'md', 'json', 'csv', 'js', 'ts', 'jsx', 'tsx', 'html', 'css', 'py', 'log', 'xml', 'yaml', 'yml'].includes(ext)) {
+        if (isOfficePreviewableExtension(ext)) {
+          const buf = await blob.arrayBuffer();
+          if (isCancelled) return;
+          const result = await loadOfficePreviewFromBuffer(
+            buf,
+            { filename: filePreviewModal.name, ext },
+            { signal: abortController.signal }
+          );
+          if (!isCancelled) {
+            setOfficePreview(result);
+            setIsPreviewLoading(false);
+          }
+        } else if (['txt', 'md', 'json', 'js', 'ts', 'jsx', 'tsx', 'html', 'css', 'py', 'log', 'xml', 'yaml', 'yml'].includes(ext)) {
           const text = await blob.text();
           if (!isCancelled) {
             setPreviewTextContent(text);
-            setIsPreviewLoading(false);
-          }
-        } else if (['xlsx', 'xls'].includes(ext)) {
-          const buf = await blob.arrayBuffer();
-          const XLSX = await import('xlsx-js-style');
-          const workbook = XLSX.read(new Uint8Array(buf), { type: 'array' });
-          const sheets: ExcelSheetPreview[] = workbook.SheetNames.map((name) => {
-            const sheet = workbook.Sheets[name];
-            const rawData = XLSX.utils.sheet_to_json<any[]>(sheet, { header: 1, defval: '' });
-            let maxCols = 0;
-            rawData.forEach((row) => {
-              if (Array.isArray(row) && row.length > maxCols) maxCols = row.length;
-            });
-            return {
-              name,
-              rows: rawData.slice(0, 300),
-              totalRows: rawData.length,
-              totalCols: maxCols,
-            };
-          });
-          if (!isCancelled) {
-            setExcelPreview({ sheets, activeSheetIndex: 0 });
-            setIsPreviewLoading(false);
-          }
-        } else if (['docx'].includes(ext)) {
-          const res = await parseDocxFromDataUrl(localBlobUrl);
-          if (!isCancelled) {
-            setDocxPreview(res);
-            setIsPreviewLoading(false);
-          }
-        } else if (['pptx'].includes(ext)) {
-          const res = await parsePptxFromDataUrl(localBlobUrl);
-          if (!isCancelled) {
-            setPptxPreview(res);
             setIsPreviewLoading(false);
           }
         } else {
@@ -2827,7 +2805,7 @@ export const QuickNoteWindow: React.FC = () => {
       }
     };
 
-    loadPreview();
+    void loadPreview();
 
     const handleEsc = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -2839,6 +2817,7 @@ export const QuickNoteWindow: React.FC = () => {
     window.addEventListener('keydown', handleEsc);
     return () => {
       isCancelled = true;
+      abortController.abort();
       window.removeEventListener('keydown', handleEsc);
       if (localBlobUrl) {
         URL.revokeObjectURL(localBlobUrl);
@@ -8943,19 +8922,34 @@ export const QuickNoteWindow: React.FC = () => {
         currentFilePreview={currentFilePreview}
         isPreviewFullscreen={isPreviewFullscreen}
         isPreviewLoading={isPreviewLoading}
+        isSwitchingExcelSheet={isSwitchingExcelSheet}
         previewBlobUrl={previewBlobUrl}
         previewTextContent={previewTextContent}
-        excelPreview={excelPreview}
-        docxPreview={docxPreview}
-        pptxPreview={pptxPreview}
+        officePreview={officePreview}
         onClose={() => {
           setFilePreviewModal(null);
           setIsPreviewFullscreen(false);
         }}
         onToggleFullscreen={() => setIsPreviewFullscreen((prev) => !prev)}
-        onSelectExcelSheet={(idx) =>
-          setExcelPreview((prev) => (prev ? { ...prev, activeSheetIndex: idx } : prev))
-        }
+        onSelectExcelSheet={(idx) => {
+          if (!officePreview || officePreview.kind !== 'excel') return;
+          if (officePreview.loadedSheets[idx]) {
+            setOfficePreview({ ...officePreview, activeSheetIndex: idx });
+            return;
+          }
+          setIsSwitchingExcelSheet(true);
+          void loadExcelSheetOnDemand(
+            officePreview,
+            idx,
+            currentFilePreview?.name || 'workbook.xlsx'
+          )
+            .then((updated) => {
+              setOfficePreview(updated);
+            })
+            .finally(() => {
+              setIsSwitchingExcelSheet(false);
+            });
+        }}
         onEditImage={(image) => {
           setLightboxImage(image);
           setIsEditingImage(true);

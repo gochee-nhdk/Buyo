@@ -76,6 +76,12 @@ export default defineConfig({
             return 'vendor-excel-style';
           }
           if (
+            normalized.includes('/node_modules/docx-preview/') ||
+            normalized.includes('/node_modules/jszip/')
+          ) {
+            return 'vendor-office-preview';
+          }
+          if (
             normalized.includes('/node_modules/clsx/') ||
             normalized.includes('/node_modules/tailwind-merge/') ||
             normalized.includes('/node_modules/zustand/') ||

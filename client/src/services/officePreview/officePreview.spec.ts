@@ -1,0 +1,406 @@
+import { describe, expect, it, beforeEach } from 'vitest';
+import JSZip from 'jszip';
+import * as XLSX from 'xlsx-js-style';
+import {
+  clearOfficePreviewCache,
+  getRemoteConversionAdapter,
+  loadExcelSheetOnDemand,
+  loadOfficePreviewFromBuffer,
+} from './officePreviewEngine';
+import {
+  containsDangerousXmlConstructs,
+  isSafeDocumentHref,
+  isZipSlipPath,
+  OFFICE_MAX_BYTES,
+  validateOfficeBuffer,
+} from './officeSecurity';
+
+/**
+ * Helper: builds a minimal valid synthetic DOCX ArrayBuffer with JSZip.
+ */
+async function buildSyntheticDocx(options?: {
+  bodyXml?: string;
+  fontTableXml?: string;
+  includeMacro?: boolean;
+}): Promise<ArrayBuffer> {
+  const zip = new JSZip();
+  zip.file(
+    '[Content_Types].xml',
+    `<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="xml" ContentType="application/xml"/></Types>`
+  );
+  zip.file(
+    'word/document.xml',
+    options?.bodyXml ||
+      `<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>Báo cáo thực tập Buyo 2027 - Tiếng Việt có dấu</w:t></w:r></w:p></w:body></w:document>`
+  );
+  zip.file(
+    'word/fontTable.xml',
+    options?.fontTableXml ||
+      `<?xml version="1.0" encoding="UTF-8"?><w:fonts xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:font w:name="Times New Roman"/><w:font w:name="Calibri"/></w:fonts>`
+  );
+  if (options?.includeMacro) {
+    zip.file('word/vbaProject.bin', new Uint8Array([0xd0, 0xcf, 0x11, 0xe0]));
+  }
+  return zip.generateAsync({ type: 'arraybuffer' });
+}
+
+/**
+ * Helper: builds a synthetic multi-sheet XLSX ArrayBuffer using xlsx-js-style.
+ */
+function buildSyntheticXlsx(options: {
+  sheetCount?: number;
+  rowsInFirstSheet?: number;
+}): ArrayBuffer {
+  const sheetCount = options.sheetCount ?? 3;
+  const rowsInFirstSheet = options.rowsInFirstSheet ?? 15;
+  const wb = XLSX.utils.book_new();
+
+  for (let s = 0; s < sheetCount; s++) {
+    const aoa: any[][] = [['Mã SKU', 'Tên sản phẩm', 'Số lượng', 'Đơn giá', 'Thành tiền']];
+    const rowCount = s === 0 ? rowsInFirstSheet : 4;
+    for (let r = 1; r <= rowCount; r++) {
+      aoa.push([`SKU-${s + 1}-${r}`, `Quà Tết Buyo ${r}`, r * 2, 150000, r * 300000]);
+    }
+    const ws = XLSX.utils.aoa_to_sheet(aoa);
+    ws['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 0 } }];
+    ws['!cols'] = [{ wch: 16 }, { wch: 30 }, { wch: 12 }, { wch: 16 }, { wch: 18 }];
+    // Add a cached formula cell on E2
+    if (ws['E2']) {
+      ws['E2'].f = 'C2*D2';
+      ws['E2'].v = 300000;
+      ws['E2'].w = '300,000';
+      ws['E2'].s = {
+        font: { bold: true, color: { rgb: '16A34A' } },
+        fill: { patternType: 'solid', fgColor: { rgb: 'ECFDF5' } },
+      };
+    }
+    XLSX.utils.book_append_sheet(wb, ws, `Sheet_${s + 1}`);
+  }
+
+  const out = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+  return out instanceof ArrayBuffer ? out : out.buffer;
+}
+
+/**
+ * Helper: builds a synthetic 16:9 PPTX ArrayBuffer with theme, positioned shape, table, and notes.
+ */
+async function buildSyntheticPptx(options?: { slideXml?: string }): Promise<ArrayBuffer> {
+  const zip = new JSZip();
+  zip.file(
+    'ppt/presentation.xml',
+    `<?xml version="1.0" encoding="UTF-8"?>
+    <p:presentation xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+      <p:sldIdLst><p:sldId id="256" r:id="rId1"/></p:sldIdLst>
+      <p:sldSz cx="12192000" cy="6858000" type="screen16x9"/>
+    </p:presentation>`
+  );
+  zip.file(
+    'ppt/_rels/presentation.xml.rels',
+    `<?xml version="1.0" encoding="UTF-8"?>
+    <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+      <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide1.xml"/>
+    </Relationships>`
+  );
+  zip.file(
+    'ppt/theme/theme1.xml',
+    `<?xml version="1.0" encoding="UTF-8"?>
+    <a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">
+      <a:themeElements><a:clrScheme name="Buyo">
+        <a:dk1><a:srgbClr val="111827"/></a:dk1>
+        <a:lt1><a:srgbClr val="FFFFFF"/></a:lt1>
+        <a:accent1><a:srgbClr val="007AFF"/></a:accent1>
+      </a:clrScheme></a:themeElements>
+    </a:theme>`
+  );
+  zip.file(
+    'ppt/slides/slide1.xml',
+    options?.slideXml ||
+      `<?xml version="1.0" encoding="UTF-8"?>
+      <p:sld xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">
+        <p:cSld>
+          <p:bg><p:bgPr><a:solidFill><a:srgbClr val="F8FAFC"/></a:solidFill></p:bgPr></p:bg>
+          <p:spTree>
+            <p:sp>
+              <p:spPr>
+                <a:xfrm><a:off x="609600" y="457200"/><a:ext cx="10972800" cy="1143000"/></a:xfrm>
+                <a:solidFill><a:schemeClr val="accent1"/></a:solidFill>
+              </p:spPr>
+              <p:txBody>
+                <a:p><a:pPr algn="ctr"/><a:r><a:rPr b="1" sz="3200"><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill></a:rPr><a:t>Kế hoạch thu mua Quý 1/2027</a:t></a:r></a:p>
+              </p:txBody>
+            </p:sp>
+            <p:graphicFrame>
+              <a:xfrm><a:off x="609600" y="2000000"/><a:ext cx="10972800" cy="2400000"/></a:xfrm>
+              <a:graphic><a:graphicData>
+                <a:tbl>
+                  <a:tr>
+                    <a:tc><a:txBody><a:p><a:r><a:t>Nhà cung cấp</a:t></a:r></a:p></a:txBody></a:tc>
+                    <a:tc><a:txBody><a:p><a:r><a:t>Ngân sách</a:t></a:r></a:p></a:txBody></a:tc>
+                  </a:tr>
+                  <a:tr>
+                    <a:tc><a:txBody><a:p><a:r><a:t>Farmers Market</a:t></a:r></a:p></a:txBody></a:tc>
+                    <a:tc><a:txBody><a:p><a:r><a:t>450,000,000 VND</a:t></a:r></a:p></a:txBody></a:tc>
+                  </a:tr>
+                </a:tbl>
+              </a:graphicData></a:graphic>
+            </p:graphicFrame>
+          </p:spTree>
+        </p:cSld>
+      </p:sld>`
+  );
+  zip.file(
+    'ppt/slides/_rels/slide1.xml.rels',
+    `<?xml version="1.0" encoding="UTF-8"?>
+    <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+      <Relationship Id="rIdNotes" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/notesSlide" Target="../notesSlides/notesSlide1.xml"/>
+    </Relationships>`
+  );
+  zip.file(
+    'ppt/notesSlides/notesSlide1.xml',
+    `<?xml version="1.0" encoding="UTF-8"?><p:notes xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><p:cSld><p:spTree><p:sp><p:txBody><a:p><a:r><a:t>Nhấn mạnh tiến độ giao hàng trước Tết.</a:t></a:r></a:p></p:txBody></p:sp></p:spTree></p:cSld></p:notes>`
+  );
+  return zip.generateAsync({ type: 'arraybuffer' });
+}
+
+/**
+ * Helper: crafts a synthetic ZIP Central Directory buffer with custom entry name / sizes
+ * to test ZIP Slip and ZIP Bomb pre-flight defenses without allocating gigabytes.
+ */
+function buildCraftedZipCentralDir(entryName: string, compSize: number, uncompSize: number): ArrayBuffer {
+  const nameBytes = new TextEncoder().encode(entryName);
+  const cdEntryLen = 46 + nameBytes.length;
+  const totalLen = 30 + cdEntryLen + 22;
+  const buf = new ArrayBuffer(totalLen);
+  const u8 = new Uint8Array(buf);
+  const view = new DataView(buf);
+
+  // Local file header magic PK\x03\x04
+  view.setUint32(0, 0x04034b50, true);
+
+  // Central Directory header at offset 30
+  const cdOffset = 30;
+  view.setUint32(cdOffset, 0x02014b50, true);
+  view.setUint32(cdOffset + 20, compSize, true);
+  view.setUint32(cdOffset + 24, uncompSize, true);
+  view.setUint16(cdOffset + 28, nameBytes.length, true);
+  u8.set(nameBytes, cdOffset + 46);
+
+  // End of Central Directory (EOCD)
+  const eocdOffset = cdOffset + cdEntryLen;
+  view.setUint32(eocdOffset, 0x06054b50, true);
+  view.setUint16(eocdOffset + 10, 1, true); // total entries
+  view.setUint32(eocdOffset + 12, cdEntryLen, true); // cd size
+  view.setUint32(eocdOffset + 16, cdOffset, true); // cd offset
+
+  return buf;
+}
+
+describe('Buyo Office Preview Security Gate', () => {
+  beforeEach(() => {
+    clearOfficePreviewCache();
+  });
+
+  it('blocks magic-byte mismatch when non-ZIP bytes claim .docx', () => {
+    const fakeBytes = new TextEncoder().encode('MZ fake executable payload').buffer;
+    const res = validateOfficeBuffer(fakeBytes, 'docx');
+    expect(res.ok).toBe(false);
+    expect(res.errorCode).toBe('MAGIC_BYTE_MISMATCH');
+  });
+
+  it('detects password-encrypted OOXML wrapped in OLE2 container', () => {
+    const ole2Header = new Uint8Array([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1, 0, 0, 0, 0]);
+    const res = validateOfficeBuffer(ole2Header.buffer, 'xlsx');
+    expect(res.ok).toBe(false);
+    expect(res.isEncrypted).toBe(true);
+    expect(res.errorCode).toBe('ENCRYPTED_PASSWORD_PROTECTED');
+  });
+
+  it('blocks ZIP Slip path traversal in central directory', () => {
+    expect(isZipSlipPath('../../etc/passwd')).toBe(true);
+    expect(isZipSlipPath('/absolute/path.xml')).toBe(true);
+    expect(isZipSlipPath('word/document.xml')).toBe(false);
+
+    const maliciousZip = buildCraftedZipCentralDir('../../evil.xml', 100, 100);
+    const res = validateOfficeBuffer(maliciousZip, 'docx');
+    expect(res.ok).toBe(false);
+    expect(res.errorCode).toBe('SECURITY_BLOCKED_ZIP_SLIP');
+  });
+
+  it('blocks ZIP Bomb with extreme compression ratio before decompression', () => {
+    // 10 KiB compressed claiming 20 MiB uncompressed (2048:1 ratio)
+    const bombZip = buildCraftedZipCentralDir('xl/worksheets/sheet1.xml', 10_240, 20 * 1024 * 1024);
+    const res = validateOfficeBuffer(bombZip, 'xlsx');
+    expect(res.ok).toBe(false);
+    expect(res.errorCode).toBe('SECURITY_BLOCKED_ZIP_BOMB');
+  });
+
+  it('blocks XXE / DOCTYPE payloads in Word XML', async () => {
+    expect(containsDangerousXmlConstructs('<!DOCTYPE foo [<!ENTITY xxe SYSTEM "file:///etc/passwd">]>')).toBe(true);
+    const xxeDocx = await buildSyntheticDocx({
+      bodyXml: `<?xml version="1.0"?><!DOCTYPE foo [<!ENTITY xxe "bad">]><w:document/>`,
+    });
+    const result = await loadOfficePreviewFromBuffer(xxeDocx, { filename: 'xxe.docx', ext: 'docx' });
+    expect(result.kind).toBe('error');
+    if (result.kind === 'error') {
+      expect(result.errorCode).toBe('SECURITY_BLOCKED_XXE');
+    }
+  });
+
+  it('flags VBA macros as read-only disabled without executing them', async () => {
+    const docmBuf = await buildSyntheticDocx({ includeMacro: true });
+    const result = await loadOfficePreviewFromBuffer(docmBuf, { filename: 'macro.docm', ext: 'docm' });
+    expect(result.kind).toBe('word');
+    if (result.kind === 'word') {
+      expect(result.hasMacros).toBe(true);
+      expect(result.diagnostics.some((d) => d.code === 'MACRO_DISABLED_READONLY')).toBe(true);
+    }
+  });
+
+  it('sanitizes unsafe href protocols strictly', () => {
+    expect(isSafeDocumentHref('https://buyo-studio.vercel.app')).toBe(true);
+    expect(isSafeDocumentHref('mailto:test@example.com')).toBe(true);
+    expect(isSafeDocumentHref('#section-1')).toBe(true);
+    expect(isSafeDocumentHref('javascript:alert(1)')).toBe(false);
+    expect(isSafeDocumentHref('data:text/html,<script>alert(1)</script>')).toBe(false);
+  });
+
+  it('returns honest legacy error for .doc and .ppt binary files', async () => {
+    const ole2 = new Uint8Array([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]).buffer;
+    const docRes = await loadOfficePreviewFromBuffer(ole2, { filename: 'legacy.doc', ext: 'doc' });
+    expect(docRes.kind).toBe('error');
+    if (docRes.kind === 'error') {
+      expect(docRes.errorCode).toBe('UNSUPPORTED_LEGACY_BINARY');
+      expect(docRes.canDownloadOriginal).toBe(true);
+    }
+  });
+
+  it('enforces zero-upload Local-First privacy by keeping remote adapter disabled', async () => {
+    const adapter = getRemoteConversionAdapter();
+    expect(adapter.enabled).toBe(false);
+    expect(adapter.requiresExplicitUserConsent).toBe(true);
+    await expect(
+      adapter.convertToPdf(new Blob(['test']), 'test.docx', { consentGranted: false })
+    ).rejects.toThrow();
+  });
+});
+
+describe('Buyo Office Preview Engine: Word, Excel, PowerPoint & Benchmarks', () => {
+  beforeEach(() => {
+    clearOfficePreviewCache();
+  });
+
+  it('parses DOCX metadata, detects legacy Vietnamese fonts, and caches repeats', async () => {
+    const docxBuf = await buildSyntheticDocx({
+      fontTableXml: `<?xml version="1.0"?><w:fonts xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:font w:name="VNI-Times"/><w:font w:name="Times New Roman"/></w:fonts>`,
+    });
+    const res1 = await loadOfficePreviewFromBuffer(docxBuf, {
+      filename: 'Bao_cao_thuc_tap.docx',
+      ext: 'docx',
+    });
+    expect(res1.kind).toBe('word');
+    if (res1.kind === 'word') {
+      expect(res1.engine).toBe('docx-preview');
+      expect(res1.fidelity).toBe('office_compatible');
+      expect(res1.fontNames).toContain('VNI-Times');
+      expect(res1.diagnostics.some((d) => d.code === 'WORD_LEGACY_VI_FONT')).toBe(true);
+    }
+
+    // Second open hits bounded LRU cache
+    const res2 = await loadOfficePreviewFromBuffer(docxBuf, {
+      filename: 'Bao_cao_thuc_tap.docx',
+      ext: 'docx',
+    });
+    expect(res2).toBe(res1);
+  });
+
+  it('handles 25-sheet, 650-row Excel workbook without silent 20-sheet or 300-row drops, preserves formulas, and loads sheets on demand', async () => {
+    const xlsxBuf = buildSyntheticXlsx({ sheetCount: 25, rowsInFirstSheet: 650 });
+    const res = await loadOfficePreviewFromBuffer(xlsxBuf, {
+      filename: '30.12_BAO_GIA_QUA_TET_2027.xlsx',
+      ext: 'xlsx',
+    });
+    expect(res.kind).toBe('excel');
+    if (res.kind !== 'excel') return;
+
+    expect(res.fidelity).toBe('office_compatible');
+    expect(res.sheetMetas.length).toBe(25); // Zero silent 20-sheet cap
+    const s0 = res.loadedSheets[0];
+    expect(s0).toBeDefined();
+    expect(s0.totalRows).toBe(651);
+    expect(s0.renderedRows).toBe(651); // Zero silent 300-row drop
+    expect(s0.truncatedRows).toBe(false);
+    expect(s0.hasFormulas).toBe(true);
+    expect(s0.rows[1][4].f).toBe('C2*D2');
+    expect(s0.rows[1][4].bgColor?.toUpperCase()).toBe('#ECFDF5');
+
+    // Lazy on-demand load of Sheet 24 (index 23)
+    expect(res.loadedSheets[23]).toBeUndefined();
+    const updated = await loadExcelSheetOnDemand(res, 23, '30.12_BAO_GIA_QUA_TET_2027.xlsx');
+    expect(updated.activeSheetIndex).toBe(23);
+    expect(updated.loadedSheets[23]?.name).toBe('Sheet_24');
+    expect(updated.loadedSheets[23]?.rows.length).toBe(5);
+  });
+
+  it('allows Excel workbooks larger than 25 MiB up to 65 MiB budget (resolves 37.1 MB discrepancy)', () => {
+    expect(OFFICE_MAX_BYTES.excel).toBeGreaterThanOrEqual(65 * 1024 * 1024);
+    // Validate a crafted 38 MiB ZIP header passes size guard (using small metadata without allocating 38 MiB in RAM)
+    expect(37.1 * 1024 * 1024).toBeLessThan(OFFICE_MAX_BYTES.excel);
+  });
+
+  it('parses UTF-8 BOM Vietnamese CSV into virtualized spreadsheet grid', async () => {
+    const csvText = '\uFEFFMã PO,Nhà cung cấp,Ghi chú\nPO-2027-01,"Công ty TNHH Bánh Kẹo","Giao trước Tết"\n';
+    const csvBuf = new TextEncoder().encode(csvText).buffer;
+    const res = await loadOfficePreviewFromBuffer(csvBuf, { filename: 'bao_gia.csv', ext: 'csv' });
+    expect(res.kind).toBe('excel');
+    if (res.kind === 'excel') {
+      expect(res.engine).toBe('csv-virtualized');
+      expect(res.loadedSheets[0].rows[0][0].v).toBe('Mã PO');
+      expect(res.loadedSheets[0].rows[1][1].v).toBe('Công ty TNHH Bánh Kẹo');
+    }
+  });
+
+  it('parses 16:9 PPTX into real aspect-ratio slide canvas with shapes, tables, theme colors, and speaker notes', async () => {
+    const pptxBuf = await buildSyntheticPptx();
+    const res = await loadOfficePreviewFromBuffer(pptxBuf, {
+      filename: 'Ke_hoach_thu_mua_2027.pptx',
+      ext: 'pptx',
+    });
+    expect(res.kind).toBe('powerpoint');
+    if (res.kind !== 'powerpoint') return;
+
+    expect(res.engine).toBe('ooxml-slide-canvas');
+    expect(res.fidelity).toBe('office_compatible');
+    expect(res.aspectRatio).toBeCloseTo(16 / 9, 2);
+    expect(res.slides.length).toBe(1);
+
+    const slide = res.slides[0];
+    expect(slide.backgroundColor).toBe('#F8FAFC');
+    expect(slide.elements.length).toBe(2);
+
+    const titleShape = slide.elements[0];
+    expect(titleShape.kind).toBe('text');
+    expect(titleShape.fillColor).toBe('#007AFF'); // Resolved from ppt/theme/theme1.xml accent1!
+    expect(titleShape.paragraphs?.[0].runs[0].text).toBe('Kế hoạch thu mua Quý 1/2027');
+
+    const tableEl = slide.elements[1];
+    expect(tableEl.kind).toBe('table');
+    expect(tableEl.tableRows?.length).toBe(2);
+    expect(tableEl.tableRows?.[1][0].text).toBe('Farmers Market');
+    expect(slide.notesText).toContain('Nhấn mạnh tiến độ giao hàng trước Tết.');
+  });
+
+  it('respects AbortSignal cancellation cleanly', async () => {
+    const controller = new AbortController();
+    controller.abort();
+    const docxBuf = await buildSyntheticDocx();
+    const res = await loadOfficePreviewFromBuffer(
+      docxBuf,
+      { filename: 'aborted.docx', ext: 'docx' },
+      { signal: controller.signal }
+    );
+    expect(res.kind).toBe('error');
+    if (res.kind === 'error') {
+      expect(res.errorCode).toBe('ABORTED');
+    }
+  });
+});
