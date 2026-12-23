@@ -28,24 +28,24 @@ export const QuickNoteFloatingButton: React.FC = () => {
       }`}
     >
       <button
+        type="button"
         onClick={toggleNote}
         title="Ghi chú nhanh (Alt + N hoặc Ctrl + J)"
         aria-label="Mở ghi chú nhanh"
         className={`group relative flex items-center justify-center w-11 h-11 rounded-full bg-white dark:bg-[#1c1c1e]
           border border-black/[0.08] dark:border-white/20
-          shadow-[0_10px_24px_-6px_rgba(0,0,0,0.16),inset_0_1px_0_rgba(255,255,255,0.9)]
-          hover:shadow-[0_14px_30px_-6px_rgba(245,158,11,0.32)]
-          hover:scale-[1.06] active:scale-[0.92]
-          transition-[transform,opacity,background-color,border-color,box-shadow] duration-200 ease-spring cursor-pointer
+          shadow-[0_8px_20px_-4px_rgba(0,0,0,0.14)]
+          hover:scale-[1.05] active:scale-[0.94]
+          transition-[transform,opacity,background-color,border-color] duration-micro ease-spring cursor-pointer
           overflow-visible
         `}
       >
-        <div className="relative flex items-center justify-center w-8 h-8 rounded-full bg-gradient-to-tr from-amber-500 to-amber-400 text-white shadow-sm shadow-amber-500/35 group-hover:rotate-[-8deg] group-hover:scale-105 active:scale-90 transition-transform duration-200 ease-spring">
-          <SFSquareAndPencil size={16} />
+        <div className="relative flex items-center justify-center w-8 h-8 rounded-full bg-[#ff9500] text-white group-hover:scale-105 active:scale-95 transition-transform duration-micro ease-spring">
+          <SFSquareAndPencil size={16} aria-hidden="true" />
         </div>
 
         {noteCount > 0 && (
-          <span className="absolute -top-1 -right-1 flex items-center justify-center min-w-[19px] h-[19px] px-1 text-[10px] font-bold text-amber-950 dark:text-amber-100 bg-amber-300 dark:bg-amber-500 rounded-full border-2 border-white dark:border-[#1c1c24] shadow-xs group-hover:scale-110 transition-transform duration-200 ease-spring">
+          <span className="absolute -top-1 -right-1 flex items-center justify-center min-w-[19px] h-[19px] px-1 text-[10px] font-bold text-amber-950 dark:text-amber-100 bg-amber-300 dark:bg-amber-500 rounded-full border-2 border-white dark:border-[#1c1c24] shadow-xs group-hover:scale-110 transition-transform duration-micro ease-spring">
             {noteCount}
           </span>
         )}

@@ -1080,7 +1080,7 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
           <div
             ref={dragGhostRef}
             aria-hidden="true"
-            className="fixed top-0 left-0 z-[9999] pointer-events-none will-change-transform"
+            className="fixed top-0 left-0 z-spotlight pointer-events-none will-change-transform"
           >
             <div className="apple-drag-lift-in flex items-center gap-2 max-w-[300px] px-3.5 py-2 rounded-[14px] bg-white dark:bg-[#24242a] border border-[#0071e3]/35 dark:border-[#2997ff]/45 shadow-[0_14px_34px_rgba(0,0,0,0.16),0_2px_8px_rgba(0,113,227,0.16)]">
               <span className="w-5 h-5 rounded-md bg-[#0071e3]/12 dark:bg-[#2997ff]/20 text-[#0071e3] dark:text-[#2997ff] flex items-center justify-center shrink-0">

@@ -10,8 +10,11 @@ export interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> 
 }
 
 export const Input = React.forwardRef<HTMLInputElement, InputProps>(
-  ({ className, label, error, helperText, leftIcon, rightIcon, id, ...props }, ref) => {
-    const inputId = id || (label ? label.toLowerCase().replace(/\s+/g, '-') : undefined);
+  ({ className, label, error, helperText, leftIcon, rightIcon, id, 'aria-describedby': ariaDescribedBy, ...props }, ref) => {
+    const generatedId = React.useId();
+    const inputId = id || (label ? generatedId : undefined);
+    const feedbackId = (error || helperText) ? `${inputId || generatedId}-feedback` : undefined;
+    const describedBy = [ariaDescribedBy, feedbackId].filter(Boolean).join(' ') || undefined;
 
     return (
       <div className="w-full space-y-1.5 font-sans">
@@ -30,11 +33,12 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
             id={inputId}
             ref={ref}
             aria-invalid={error ? 'true' : undefined}
+            aria-describedby={describedBy}
             className={cn(
-              'block w-full min-h-[44px] sm:min-h-0 text-[16px] sm:text-[13px] rounded-control border border-black/10 dark:border-white/12 bg-white dark:bg-[#1c1c1e] text-fm-textPrimary placeholder:text-fm-textTertiary hover:border-black/20 dark:hover:border-white/25 focus:outline-none focus:ring-2 focus:ring-macos-blue/35 focus:border-macos-blue focus:shadow-[0_0_14px_rgba(0,136,255,0.22)] dark:focus:shadow-[0_0_16px_rgba(0,145,255,0.28)] transition-[background-color,border-color] duration-hover ease-spring py-2.5 px-3.5 disabled:opacity-40 disabled:cursor-not-allowed disabled:bg-fm-parchment dark:disabled:bg-white/5',
+              'block w-full min-h-[44px] sm:min-h-0 text-[16px] sm:text-[13px] rounded-control border border-black/10 dark:border-white/12 bg-white dark:bg-[#1c1c1e] text-fm-textPrimary placeholder:text-fm-textTertiary hover:border-black/20 dark:hover:border-white/25 focus:outline-none focus:ring-2 focus:ring-macos-blue/35 focus:border-macos-blue transition-[background-color,border-color] duration-hover ease-spring py-2.5 px-3.5 disabled:opacity-40 disabled:cursor-not-allowed disabled:bg-fm-parchment dark:disabled:bg-white/5',
               leftIcon ? 'pl-10' : '',
               rightIcon ? 'pr-10' : '',
-              error ? 'border-macos-red focus:ring-macos-red/35 focus:border-macos-red focus:shadow-[0_0_14px_rgba(255,56,60,0.25)]' : '',
+              error ? 'border-macos-red focus:ring-macos-red/35 focus:border-macos-red' : '',
               className
             )}
             {...props}
@@ -46,9 +50,9 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
           )}
         </div>
         {error ? (
-          <p role="alert" className="text-[11px] text-macos-red font-medium">{error}</p>
+          <p id={feedbackId} role="alert" className="text-[11px] text-macos-red font-medium">{error}</p>
         ) : helperText ? (
-          <p className="text-[11px] text-fm-textTertiary">{helperText}</p>
+          <p id={feedbackId} className="text-[11px] text-fm-textTertiary">{helperText}</p>
         ) : null}
       </div>
     );

@@ -497,7 +497,7 @@ export const AppShell: React.FC = () => {
     <div className="h-screen h-[100dvh] w-full bg-[#f8f9fc] dark:bg-[#070709] flex flex-col md:flex-row text-[#1d1d1f] dark:text-[#f5f5f7] font-sans antialiased relative overflow-hidden select-none">
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-[calc(env(safe-area-inset-top,0px)+0.75rem)] focus:left-[calc(env(safe-area-inset-left,0px)+0.75rem)] focus:z-[10000] focus:px-4 focus:py-2 focus:rounded-full focus:bg-[#0071e3] focus:text-white focus:text-[13px] focus:font-semibold focus:shadow-lg focus:outline-none focus:ring-2 focus:ring-white/80"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-[calc(env(safe-area-inset-top,0px)+0.75rem)] focus:left-[calc(env(safe-area-inset-left,0px)+0.75rem)] focus:z-spotlight focus:px-4 focus:py-2 focus:rounded-full focus:bg-[#0071e3] focus:text-white focus:text-[13px] focus:font-semibold focus:shadow-lg focus:outline-none focus:ring-2 focus:ring-white/80"
       >
         Chuyển đến nội dung chính
       </a>
@@ -523,7 +523,7 @@ export const AppShell: React.FC = () => {
             onClick={handleLogoClick}
             className={`flex items-center ${
               isSidebarCollapsed ? 'justify-center' : 'gap-2.5 text-left min-w-0 flex-1'
-            } group cursor-pointer outline-none focus:outline-none focus-visible:outline-none ring-0 focus:ring-0 border-none select-none [-webkit-tap-highlight-color:transparent]`}
+            } group cursor-pointer rounded-[14px] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5AC8FA] focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#1c1c1e] border-none select-none [-webkit-tap-highlight-color:transparent]`}
             title="Làm mới ứng dụng & dọn bộ nhớ tạm"
             aria-label="Làm mới ứng dụng và dọn bộ nhớ tạm"
           >

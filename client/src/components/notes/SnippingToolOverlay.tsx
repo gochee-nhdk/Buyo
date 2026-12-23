@@ -419,7 +419,7 @@ export const SnippingToolOverlay: React.FC<SnippingToolOverlayProps> = ({
       onPointerUp={finishDragSession}
       onPointerCancel={finishDragSession}
       className={cn(
-        'fixed inset-0 z-[99999] bg-[#0a0a0c] select-none overflow-hidden flex items-center justify-center touch-none cursor-crosshair',
+        'fixed inset-0 z-snipping bg-[#0a0a0c] select-none overflow-hidden flex items-center justify-center touch-none cursor-crosshair',
         isClosing ? 'liquid-backdrop-exit' : 'liquid-backdrop-enter'
       )}
     >
@@ -507,7 +507,7 @@ export const SnippingToolOverlay: React.FC<SnippingToolOverlayProps> = ({
       )}
 
       {/* Apple macOS-Style Floating Bottom Control HUD (Dedicated centering wrapper so spring transform never shifts horizontal alignment) */}
-      <div className="fixed bottom-[calc(env(safe-area-inset-bottom,0px)+1.5rem)] inset-x-0 z-[100001] flex justify-center pl-[max(1rem,env(safe-area-inset-left,0px))] pr-[max(1rem,env(safe-area-inset-right,0px))] pointer-events-none">
+      <div className="fixed bottom-[calc(env(safe-area-inset-bottom,0px)+1.5rem)] inset-x-0 z-30 flex justify-center pl-[max(1rem,env(safe-area-inset-left,0px))] pr-[max(1rem,env(safe-area-inset-right,0px))] pointer-events-none">
         <div
           onPointerDown={stopControlPointerDown}
           onClick={(e) => e.stopPropagation()}

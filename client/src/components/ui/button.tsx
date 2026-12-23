@@ -93,7 +93,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       >
         <span className={cn('relative z-10 inline-flex items-center justify-center', contentGaps[size])}>
           {loading ? (
-            <SFArrowClockwise size={15} className="animate-spin text-current shrink-0" />
+            <SFArrowClockwise size={15} aria-hidden="true" className="animate-spin text-current shrink-0" />
           ) : icon ? (
             <span className="shrink-0 transition-transform duration-hover ease-spring group-active:scale-95">{icon}</span>
           ) : null}

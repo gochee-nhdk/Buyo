@@ -619,6 +619,8 @@ function WorkspaceToaster() {
 
         return (
           <div
+            role={isError ? 'alert' : 'status'}
+            aria-live={isError ? 'assertive' : 'polite'}
             onClick={() => {
               if (!isUpdateToast) toast.dismiss(t.id);
             }}
@@ -628,24 +630,20 @@ function WorkspaceToaster() {
               t.visible ? 'apple-toast-enter' : 'apple-toast-exit pointer-events-none'
             }`}
           >
-            {/* Refractive dynamic shimmer sweep across glass surface */}
-            <div className="apple-toast-shimmer" />
-
             {isCustomReactNode ? (
               // Custom Rich Notification (e.g. reminder alerts with actions)
               <div className="z-10 w-full min-w-0">{resolvedMsg}</div>
             ) : (
-              // Standard Apple HUD Toast with Refractive Lens Glyph
+              // Standard Apple HIG Solid-Surface HUD Toast
               <>
                 <div
-                  className={`shrink-0 flex items-center justify-center w-6 h-6 rounded-full border transition-transform duration-200 group-hover:scale-110 ${
+                  aria-hidden="true"
+                  className={`shrink-0 flex items-center justify-center w-6 h-6 rounded-full text-white transition-transform duration-200 group-hover:scale-105 ${
                     isSuccess
-                      ? 'bg-gradient-to-b from-[#34c759] to-[#248a3d] text-white border-white/60 shadow-[0_2px_8px_rgba(52,199,89,0.45)]'
+                      ? 'bg-[#34c759]'
                       : isError
-                      ? 'bg-gradient-to-b from-[#ff3b30] to-[#c71e14] text-white border-white/60 shadow-[0_2px_8px_rgba(255,59,48,0.45)]'
-                      : isLoading
-                      ? 'bg-gradient-to-b from-[#007aff] to-[#005bb5] text-white border-white/60 shadow-[0_2px_8px_rgba(0,122,255,0.45)]'
-                      : 'bg-gradient-to-b from-[#0071e3] to-[#005bb5] text-white border-white/60 shadow-[0_2px_8px_rgba(0,113,227,0.45)]'
+                      ? 'bg-[#ff3b30]'
+                      : 'bg-[#0071e3]'
                   }`}
                 >
                   {isSuccess && <SFCheckmarkCircleFill size={15} />}

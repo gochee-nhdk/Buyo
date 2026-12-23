@@ -5150,8 +5150,18 @@ export const QuickNoteWindow: React.FC = () => {
                   return (
                     <div
                       key={note.id}
+                      role="button"
+                      tabIndex={0}
+                      aria-current={isSelected ? 'true' : undefined}
                       onClick={() => handleSelectNote(note.id)}
-                      className={`list-row-perf group relative px-3 py-2.5 rounded-[10px] cursor-pointer transition-[background-color] duration-150 ${
+                      onKeyDown={(e) => {
+                        if (e.target !== e.currentTarget) return;
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          handleSelectNote(note.id);
+                        }
+                      }}
+                      className={`list-row-perf group relative px-3 py-2.5 rounded-[10px] cursor-pointer transition-[background-color] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5AC8FA] ${
                         isSelected
                           ? 'bg-[#0071e3]/[0.11] dark:bg-[#0A84FF]/[0.20]'
                           : 'hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'
@@ -6283,21 +6293,19 @@ export const QuickNoteWindow: React.FC = () => {
 
                     return (
                       <div
-                        className="absolute z-50 flex items-center gap-2 px-3 py-1.5 rounded-full bg-white dark:bg-[#1c1c1e] border border-purple-500/40 dark:border-purple-400/50 shadow-[0_10px_30px_rgba(0,0,0,0.18),0_2px_12px_rgba(168,85,247,0.25)] select-none animate-in fade-in zoom-in-95 duration-150 pointer-events-auto"
+                        role="status"
+                        aria-live="polite"
+                        className="absolute z-50 flex items-center gap-2 px-3 py-1.5 rounded-full bg-white dark:bg-[#1c1c1e] border border-[#0071e3]/30 dark:border-[#2997ff]/40 shadow-[0_8px_24px_rgba(0,0,0,0.14)] select-none animate-in fade-in zoom-in-95 duration-150 pointer-events-auto"
                         style={{
                           top: `${pillTop}px`,
                           left: `${pillLeft}px`,
                         }}
                       >
-                        {/* Animated Apple Intelligence Glowing Orb with Sparkle */}
-                        <div className="relative w-4 h-4 flex items-center justify-center shrink-0">
-                          <div className="absolute inset-0 rounded-full bg-gradient-to-tr from-[#6366f1] via-[#a855f7] to-[#ec4899] animate-spin opacity-85" />
-                          <div className="relative w-3.5 h-3.5 rounded-full bg-white dark:bg-[#181820] flex items-center justify-center shadow-xs">
-                            <SFSparkles size={10} className="text-[#a855f7] dark:text-[#c084fc] animate-pulse shrink-0" />
-                          </div>
+                        <div className="w-4 h-4 rounded-full bg-[#0071e3]/12 dark:bg-[#0a84ff]/20 text-[#0071e3] dark:text-[#4da6ff] flex items-center justify-center shrink-0">
+                          <SFArrowClockwise size={11} aria-hidden="true" className="apple-continuous-spin" />
                         </div>
 
-                        <span className="text-[12px] font-semibold bg-gradient-to-r from-[#6366f1] via-[#a855f7] to-[#ec4899] bg-clip-text text-transparent select-none whitespace-nowrap">
+                        <span className="text-[12px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] select-none whitespace-nowrap">
                           {statusLabel}
                         </span>
 

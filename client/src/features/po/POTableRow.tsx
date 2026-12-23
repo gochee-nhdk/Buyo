@@ -91,9 +91,17 @@ export const PODesktopRow: React.FC<PORowProps> = React.memo(
 
     return (
       <tr
+        tabIndex={0}
         onClick={() => onSelect(po.id)}
+        onKeyDown={(e) => {
+          if (e.target !== e.currentTarget) return;
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            onSelect(po.id);
+          }
+        }}
         className={cn(
-          'group transition-colors duration-micro cursor-pointer',
+          'group transition-colors duration-micro cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5AC8FA]',
           checked
             ? 'bg-[#ebf3fc] dark:bg-[#172536] hover:bg-[#e1eefc] dark:hover:bg-[#1e324a]'
             : 'bg-white dark:bg-[#141418] hover:bg-[#f2f5fa] dark:hover:bg-[#262630]'
@@ -269,8 +277,17 @@ export const POMobileCard: React.FC<PORowProps> = React.memo(
 
     return (
       <div
+        role="button"
+        tabIndex={0}
         onClick={() => onSelect(po.id)}
-        className="po-row-perf p-4 space-y-2 hover:bg-[#f5f7fa] dark:hover:bg-[#22222b] active:bg-black/[0.03] dark:active:bg-white/[0.05] transition-colors duration-micro cursor-pointer"
+        onKeyDown={(e) => {
+          if (e.target !== e.currentTarget) return;
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            onSelect(po.id);
+          }
+        }}
+        className="po-row-perf p-4 space-y-2 hover:bg-[#f5f7fa] dark:hover:bg-[#22222b] active:bg-black/[0.03] dark:active:bg-white/[0.05] transition-colors duration-micro cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5AC8FA]"
       >
         <div className="flex items-center justify-between gap-2">
           <QuickCopyChip

@@ -393,4 +393,35 @@ assert.ok(
 );
 console.log('[PASS] 13. Sticky Header, iOS Mobile Viewport & Checklist Persistence Regression Guards passed');
 
+// 14. Master Audit Anti-Regression Guards (Keyboard Accessibility, Toast Live Region, Zero Dead Infinite Animations)
+const tailwindConfigTs = fs.readFileSync(path.resolve(__dirname, '../../tailwind.config.ts'), 'utf8');
+assert.ok(
+  !/liquid-float|ios-caustic/.test(tailwindConfigTs),
+  'tailwind.config.ts must not keep unused decorative infinite animations (liquid-float / ios-caustic)'
+);
+const appTsx = fs.readFileSync(path.join(srcDir, 'app', 'App.tsx'), 'utf8');
+assert.ok(
+  !/apple-toast-shimmer/.test(appTsx) &&
+    /role=\{isError \? 'alert' : 'status'\}/.test(appTsx),
+  'App.tsx WorkspaceToaster must use accessible live-region roles without decorative apple-toast-shimmer'
+);
+const poTableRowTsx = fs.readFileSync(
+  path.join(srcDir, 'features', 'po', 'POTableRow.tsx'),
+  'utf8'
+);
+assert.ok(
+  /tabIndex=\{0\}/.test(poTableRowTsx) && /onKeyDown=/.test(poTableRowTsx),
+  'POTableRow.tsx must keep keyboard Enter/Space activation on PO rows and mobile cards'
+);
+const inputTsx = fs.readFileSync(path.join(srcDir, 'components', 'ui', 'input.tsx'), 'utf8');
+assert.ok(
+  /React\.useId\(\)/.test(inputTsx) && /aria-describedby=\{describedBy\}/.test(inputTsx),
+  'Input.tsx must use React.useId() and bind error/helper feedback via aria-describedby'
+);
+assert.ok(
+  !/focus-visible:outline-none ring-0 focus:ring-0/.test(appShellTsx),
+  'AppShell.tsx logo button must preserve visible keyboard focus ring (WCAG 2.2 SC 2.4.7)'
+);
+console.log('[PASS] 14. Master Audit Accessibility, Solid-Surface Toast & Zero Dead Animation Guards passed');
+
 console.log('=== ALL WCAG REDUCED-MOTION, LOW-POWER & ANTI-LAG PERFORMANCE TESTS PASSED ===');

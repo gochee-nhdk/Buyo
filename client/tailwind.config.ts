@@ -223,16 +223,10 @@ export default {
         'ios-smooth': 'var(--motion-ease-smooth)',
       },
       animation: {
-        'liquid-float': 'liquidFloat 10s ease-in-out infinite',
         'shimmer': 'shimmer 2.5s cubic-bezier(0.4, 0, 0.6, 1) infinite',
         'ios-enter': 'iosEnter 0.35s cubic-bezier(0.16, 1, 0.3, 1) both',
-        'ios-caustic': 'iosCaustic 3s cubic-bezier(0.16, 1, 0.3, 1) infinite',
       },
       keyframes: {
-        liquidFloat: {
-          '0%, 100%': { transform: 'translateY(0px)' },
-          '50%': { transform: 'translateY(-4px)' },
-        },
         shimmer: {
           '0%': { opacity: '0.4' },
           '50%': { opacity: '0.8' },
@@ -241,10 +235,6 @@ export default {
         iosEnter: {
           '0%': { opacity: '0', transform: 'translateY(8px) scale(0.99)' },
           '100%': { opacity: '1', transform: 'translateY(0) scale(1)' },
-        },
-        iosCaustic: {
-          '0%': { transform: 'translateX(-160%) skewX(-22deg)' },
-          '100%': { transform: 'translateX(260%) skewX(-22deg)' },
         },
       }
     },
