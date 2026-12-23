@@ -47,7 +47,7 @@ export const fetchAppLogoPng = async (): Promise<Uint8Array | null> => {
   }
   if (!cachedLogoPngPromise) {
     cachedLogoPngPromise = (async () => {
-      for (const path of ['/logo.png?v=4', '/icon-512.png?v=4', '/apple-touch-icon.png?v=4']) {
+      for (const path of ['/logo.png?v=5', '/icon-512.png?v=5', '/apple-touch-icon.png?v=5']) {
         try {
           const res = await fetch(path, { cache: 'force-cache' });
           if (!res.ok) continue;

@@ -473,6 +473,14 @@ async function runTests(): Promise<void> {
 
       const statusAfter = await getLegacyFmStorageStatus();
       assert(statusAfter.canSafelyCleanup === false && statusAfter.legacyDbNames.length === 0, '5.8 Cleanup UI hides once legacy DBs are cleared');
+
+      // Regression guard: reading a missing vault key slot after F5 must NEVER resurrect FM_VAULT_KEYS
+      const { getVaultKeyRecord, VAULT_KEY_SLOTS } = await import('./vaultKeyStore');
+      const missingRecovery = await getVaultKeyRecord(VAULT_KEY_SLOTS.RECOVERY_WRAPPED_MASTER_KEY);
+      assert(missingRecovery === null, '5.9 Missing recovery_wrapped_master_key returns null cleanly');
+      assert(!fakeIdb.databases.has(LEGACY_FM_DB_NAMES.VAULT_KEYS), '5.10 Reading missing vault key never resurrects FM_VAULT_KEYS');
+      const statusAfterVaultRead = await getLegacyFmStorageStatus();
+      assert(statusAfterVaultRead.legacyDbNames.length === 0, '5.11 Legacy FM_* count stays 0 after simulated reload');
     } finally {
       restore();
     }

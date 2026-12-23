@@ -392,7 +392,7 @@ function buildReminderEmailHtml({
   const safePort = escapeHtml(String(smtpPort || 465));
 
   const workspaceUrl = 'https://buyo-studio.vercel.app';
-  const logoUrl = `${workspaceUrl}/logo-circle.png?v=4`;
+  const logoUrl = `${workspaceUrl}/logo-circle.png?v=5`;
 
   const isTestEmail =
     !taskText &&

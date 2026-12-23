@@ -3471,67 +3471,205 @@ summary:focus-visible,
   line-height: 1.28;
 }
 
-/* Crisp macOS/iOS document squircle icon (immune to DOMPurify SVG stripping & ID collisions) */
+/* Apple 2027 folded-sheet document icon (layered paper, dog-ear fold, crisp vector glyph, glossy extension ribbon) */
 .apple-file-icon {
+  --file-accent: #526071;
+  --file-accent-end: #334155;
+  --file-tint: #f4f6f9;
+  --file-fold: #dce3ec;
+  --file-ring: rgba(82, 96, 113, 0.2);
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  width: 38px;
+  height: 44px;
+  padding-top: 6px;
+  border-radius: 9px 11px 9px 9px;
+  flex-shrink: 0;
+  user-select: none;
+  background: linear-gradient(168deg, #ffffff 0%, var(--file-tint) 100%);
+  border: 1px solid var(--file-ring);
+  box-shadow:
+    0 2px 6px rgba(15, 23, 42, 0.08),
+    0 1px 2px rgba(15, 23, 42, 0.05),
+    inset 0 1px 0 rgba(255, 255, 255, 0.92);
+  overflow: visible;
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 180ms ease;
+}
+
+.apple-file-attachment:hover .apple-file-icon {
+  transform: translateY(-1px) scale(1.03);
+  box-shadow:
+    0 5px 12px rgba(15, 23, 42, 0.12),
+    0 1px 3px rgba(15, 23, 42, 0.06),
+    inset 0 1px 0 rgba(255, 255, 255, 0.96);
+}
+
+/* Folded top-right dog-ear corner */
+.apple-file-icon-fold {
+  position: absolute;
+  top: -1px;
+  right: -1px;
+  width: 11px;
+  height: 11px;
+  border-bottom-left-radius: 4px;
+  border-top-right-radius: 9px;
+  background: linear-gradient(225deg, rgba(255, 255, 255, 0.96) 46%, var(--file-fold) 50%, var(--file-fold) 100%);
+  box-shadow: -1px 1px 2px rgba(15, 23, 42, 0.09);
+  pointer-events: none;
+}
+
+/* Vector micro-glyph centered in upper paper zone */
+.apple-file-icon-glyph {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
-  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  color: var(--file-accent);
+  opacity: 0.95;
+  pointer-events: none;
+}
+
+/* Glossy color-coded bottom extension ribbon */
+.apple-file-icon-ribbon {
+  position: absolute;
+  left: -3px;
+  right: -3px;
+  bottom: 3px;
+  height: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 5px;
+  background: linear-gradient(155deg, var(--file-accent) 0%, var(--file-accent-end) 100%);
   color: #ffffff;
   font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', system-ui, sans-serif;
-  font-size: 9.5px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
+  font-size: 8.5px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
   line-height: 1;
-  user-select: none;
-  background: linear-gradient(155deg, #6e7b8b 0%, #4f5a67 100%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), inset 0 0 0 0.5px rgba(255, 255, 255, 0.16), 0 1px 2px rgba(0, 0, 0, 0.1);
+  text-shadow: 0 0.5px 1px rgba(0, 0, 0, 0.22);
+  box-shadow:
+    0 2px 5px rgba(15, 23, 42, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  pointer-events: none;
 }
 
-.apple-file-icon.is-single {
-  font-size: 16px;
-  letter-spacing: -0.03em;
-}
-
-.apple-file-icon.is-compact {
-  font-size: 7.5px;
-  letter-spacing: -0.01em;
+.apple-file-icon.is-compact .apple-file-icon-ribbon {
+  font-size: 7.4px;
+  letter-spacing: 0.015em;
 }
 
 .apple-file-icon-pdf {
-  background: linear-gradient(155deg, #ff5a5f 0%, #d93025 100%);
+  --file-accent: #ef4444;
+  --file-accent-end: #b91c1c;
+  --file-tint: #fff5f5;
+  --file-fold: #fecaca;
+  --file-ring: rgba(239, 68, 68, 0.26);
 }
 
 .apple-file-icon-word {
-  background: linear-gradient(155deg, #3b82f6 0%, #1d4ed8 100%);
+  --file-accent: #2563eb;
+  --file-accent-end: #1d4ed8;
+  --file-tint: #eff6ff;
+  --file-fold: #bfdbfe;
+  --file-ring: rgba(37, 99, 235, 0.26);
 }
 
 .apple-file-icon-excel {
-  background: linear-gradient(155deg, #2fb36d 0%, #1a7f47 100%);
+  --file-accent: #16a34a;
+  --file-accent-end: #15803d;
+  --file-tint: #f0fdf4;
+  --file-fold: #bbf7d0;
+  --file-ring: rgba(22, 163, 74, 0.26);
 }
 
 .apple-file-icon-ppt {
-  background: linear-gradient(155deg, #f97316 0%, #c2410c 100%);
+  --file-accent: #f97316;
+  --file-accent-end: #c2410c;
+  --file-tint: #fff7ed;
+  --file-fold: #fed7aa;
+  --file-ring: rgba(249, 115, 22, 0.28);
+}
+
+.apple-file-icon-exec {
+  --file-accent: #475569;
+  --file-accent-end: #1e293b;
+  --file-tint: #f1f5f9;
+  --file-fold: #cbd5e1;
+  --file-ring: rgba(71, 85, 105, 0.28);
 }
 
 .apple-file-icon-archive {
-  background: linear-gradient(155deg, #a855f7 0%, #6d28d9 100%);
+  --file-accent: #d97706;
+  --file-accent-end: #92400e;
+  --file-tint: #fffbeb;
+  --file-fold: #fde68a;
+  --file-ring: rgba(217, 119, 6, 0.28);
 }
 
 .apple-file-icon-backup {
-  background: linear-gradient(155deg, #6366f1 0%, #3730a3 100%);
+  --file-accent: #6366f1;
+  --file-accent-end: #4338ca;
+  --file-tint: #eef2ff;
+  --file-fold: #c7d2fe;
+  --file-ring: rgba(99, 102, 241, 0.28);
 }
 
 .apple-file-icon-image {
-  background: linear-gradient(155deg, #0ea5e9 0%, #0369a1 100%);
+  --file-accent: #9333ea;
+  --file-accent-end: #6b21a8;
+  --file-tint: #faf5ff;
+  --file-fold: #e9d5ff;
+  --file-ring: rgba(147, 51, 234, 0.26);
+}
+
+.apple-file-icon-video {
+  --file-accent: #db2777;
+  --file-accent-end: #9d174d;
+  --file-tint: #fdf2f8;
+  --file-fold: #fbcfe8;
+  --file-ring: rgba(219, 39, 119, 0.26);
+}
+
+.apple-file-icon-audio {
+  --file-accent: #0891b2;
+  --file-accent-end: #155e75;
+  --file-tint: #ecfeff;
+  --file-fold: #a5f3fc;
+  --file-ring: rgba(8, 145, 178, 0.26);
+}
+
+.apple-file-icon-code {
+  --file-accent: #0d9488;
+  --file-accent-end: #115e59;
+  --file-tint: #f0fdfa;
+  --file-fold: #99f6e4;
+  --file-ring: rgba(13, 148, 136, 0.26);
 }
 
 .apple-file-icon-text,
 .apple-file-icon-default {
-  background: linear-gradient(155deg, #6e7b8b 0%, #4f5a67 100%);
+  --file-accent: #64748b;
+  --file-accent-end: #475569;
+  --file-tint: #f8fafc;
+  --file-fold: #e2e8f0;
+  --file-ring: rgba(100, 116, 139, 0.24);
+}
+
+.dark .apple-file-icon {
+  background: linear-gradient(168deg, #2c2c31 0%, #212126 100%);
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow:
+    0 3px 8px rgba(0, 0, 0, 0.36),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+.dark .apple-file-icon-fold {
+  background: linear-gradient(225deg, #242428 46%, rgba(255, 255, 255, 0.18) 50%, rgba(255, 255, 255, 0.14) 100%);
 }
 
 .apple-file-attachment-actions {

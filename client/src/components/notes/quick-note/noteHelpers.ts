@@ -499,6 +499,35 @@ export const sanitizeMediaUrl = (url: string): string => {
   return '#';
 };
 
+const FILE_GLYPH_SVG: Record<string, string> = {
+  // Spreadsheet grid with header bar & cells
+  excel: '<svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="3" width="15" height="14" rx="2.4"/><line x1="2.5" y1="7.5" x2="17.5" y2="7.5"/><line x1="8" y1="7.5" x2="8" y2="17"/><line x1="2.5" y1="12.25" x2="17.5" y2="12.25"/></svg>',
+  // Document ribbon loop + lines
+  pdf: '<svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3.2c-1.4 0-2 1.3-1.4 2.7.7 1.7 2.5 4.2 4.3 5.5 1.3.9 2.6.8 2.9-.1.3-.9-.6-1.8-2.3-1.7-2.2.1-5.2 1.2-7.3 2.5-1.5.9-2.2 2-1.7 2.7.5.8 1.9.4 3.2-1.3 1.5-2 2.9-5.5 3.3-8.1.2-1.3-.3-2.2-1-2.2z"/></svg>',
+  // Editorial word-processing lines with bold heading bar
+  word: '<svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3.5" width="6" height="4.5" rx="1"/><line x1="11.5" y1="4.7" x2="17" y2="4.7"/><line x1="11.5" y1="7.7" x2="17" y2="7.7"/><line x1="3" y1="11.2" x2="17" y2="11.2"/><line x1="3" y1="14.5" x2="13.5" y2="14.5"/></svg>',
+  // Presentation slide chart
+  ppt: '<svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="3.2" width="15" height="10.8" rx="2"/><path d="M10 8.6V5.5a3.1 3.1 0 1 1-3.1 3.1H10z"/><line x1="10" y1="14" x2="10" y2="17.2"/><line x1="6.8" y1="17.2" x2="13.2" y2="17.2"/></svg>',
+  // Executable / App microchip + terminal core
+  exec: '<svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><rect x="5.2" y="5.2" width="9.6" height="9.6" rx="2.2"/><polyline points="7.8 8.3 9.7 10 7.8 11.7"/><line x1="10.8" y1="11.7" x2="12.5" y2="11.7"/><line x1="8" y1="2.6" x2="8" y2="5.2"/><line x1="12" y1="2.6" x2="12" y2="5.2"/><line x1="8" y1="14.8" x2="8" y2="17.4"/><line x1="12" y1="14.8" x2="12" y2="17.4"/><line x1="2.6" y1="8" x2="5.2" y2="8"/><line x1="2.6" y1="12" x2="5.2" y2="12"/><line x1="14.8" y1="8" x2="17.4" y2="8"/><line x1="14.8" y1="12" x2="17.4" y2="12"/></svg>',
+  // Archive zipper track & puller
+  archive: '<svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="7.5" y="10.2" width="5" height="6.2" rx="1.5"/><circle cx="10" cy="13.7" r="0.9"/><line x1="8.5" y1="3.2" x2="10.2" y2="3.2"/><line x1="9.8" y1="5.6" x2="11.5" y2="5.6"/><line x1="8.5" y1="8" x2="10.2" y2="8"/></svg>',
+  // Encrypted Buyo backup vault shield
+  backup: '<svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2.6l6 2.3v4.5c0 3.7-2.5 6.8-6 8-3.5-1.2-6-4.3-6-8V4.9l6-2.3z"/><polyline points="7.5 10 9.3 11.8 12.8 8.3"/></svg>',
+  // Image landscape frame
+  image: '<svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><rect x="2.6" y="3.6" width="14.8" height="12.8" rx="2.4"/><circle cx="7.2" cy="7.8" r="1.3"/><path d="M3.2 14.4l4.1-4.1 2.9 2.8 2.4-2.2 4.2 3.5"/></svg>',
+  // Video film frame + play triangle
+  video: '<svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4" width="15" height="12" rx="2.4"/><path d="M8.5 7.4l4.4 2.6-4.4 2.6V7.4z"/></svg>',
+  // Audio waveform bars
+  audio: '<svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><line x1="4" y1="8.5" x2="4" y2="11.5"/><line x1="7" y1="6" x2="7" y2="14"/><line x1="10" y1="3.8" x2="10" y2="16.2"/><line x1="13" y1="6.5" x2="13" y2="13.5"/><line x1="16" y1="8.5" x2="16" y2="11.5"/></svg>',
+  // Source code brackets
+  code: '<svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><polyline points="6.6 6.5 3 10 6.6 13.5"/><polyline points="13.4 6.5 17 10 13.4 13.5"/><line x1="11.3" y1="4.8" x2="8.7" y2="15.2"/></svg>',
+  // Ruled text document
+  text: '<svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><line x1="3.5" y1="5.2" x2="13" y2="5.2"/><line x1="3.5" y1="8.6" x2="16.5" y2="8.6"/><line x1="3.5" y1="12" x2="16.5" y2="12"/><line x1="3.5" y1="15.4" x2="11" y2="15.4"/></svg>',
+  // Generic file
+  default: '<svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5.2 3.2h6.3l3.3 3.3v10.3H5.2V3.2z"/><polyline points="11.2 3.2 11.2 6.8 14.8 6.8"/></svg>',
+};
+
 export const getAppleDocSvg = (ext: string): string => {
   const e = (ext || '').toLowerCase().trim();
   let variant = 'default';
@@ -507,32 +536,45 @@ export const getAppleDocSvg = (ext: string): string => {
   if (e === 'pdf') {
     variant = 'pdf';
     badge = 'PDF';
-  } else if (['doc', 'docx'].includes(e)) {
+  } else if (['doc', 'docx', 'rtf', 'odt'].includes(e)) {
     variant = 'word';
-    badge = 'W';
-  } else if (['xls', 'xlsx', 'csv'].includes(e)) {
+    badge = e === 'doc' ? 'DOC' : 'DOCX';
+  } else if (['xls', 'xlsx', 'xlsm', 'csv', 'ods'].includes(e)) {
     variant = 'excel';
-    badge = 'X';
-  } else if (['ppt', 'pptx'].includes(e)) {
+    badge = e === 'csv' ? 'CSV' : e === 'xls' ? 'XLS' : 'XLSX';
+  } else if (['ppt', 'pptx', 'key'].includes(e)) {
     variant = 'ppt';
-    badge = 'P';
-  } else if (['zip', 'rar', '7z', 'tar', 'gz'].includes(e)) {
+    badge = e === 'ppt' ? 'PPT' : 'PPTX';
+  } else if (['exe', 'msi', 'dmg', 'pkg', 'app', 'apk', 'bat', 'cmd', 'sh'].includes(e)) {
+    variant = 'exec';
+    badge = e.toUpperCase().slice(0, 4);
+  } else if (['zip', 'rar', '7z', 'tar', 'gz', 'bz2'].includes(e)) {
     variant = 'archive';
-    badge = 'ZIP';
-  } else if (['buyobackup', 'backup'].includes(e)) {
+    badge = e.toUpperCase().slice(0, 3);
+  } else if (['buyobackup', 'backup', 'bak'].includes(e)) {
     variant = 'backup';
-    badge = 'BK';
-  } else if (['png', 'jpg', 'jpeg', 'webp', 'gif', 'heic', 'svg'].includes(e)) {
+    badge = 'BUYO';
+  } else if (['png', 'jpg', 'jpeg', 'webp', 'gif', 'heic', 'svg', 'bmp', 'avif'].includes(e)) {
     variant = 'image';
-    badge = 'IMG';
-  } else if (['txt', 'md', 'json', 'log'].includes(e)) {
+    badge = e === 'jpeg' ? 'JPG' : e.toUpperCase().slice(0, 4);
+  } else if (['mp4', 'mov', 'mkv', 'webm', 'avi'].includes(e)) {
+    variant = 'video';
+    badge = e.toUpperCase().slice(0, 4);
+  } else if (['mp3', 'wav', 'm4a', 'flac', 'ogg', 'aac'].includes(e)) {
+    variant = 'audio';
+    badge = e.toUpperCase().slice(0, 4);
+  } else if (['json', 'xml', 'js', 'ts', 'tsx', 'jsx', 'html', 'css', 'sql', 'py', 'yml', 'yaml'].includes(e)) {
+    variant = 'code';
+    badge = e.toUpperCase().slice(0, 4);
+  } else if (['txt', 'md', 'log', 'ini', 'env'].includes(e)) {
     variant = 'text';
-    badge = e.toUpperCase().slice(0, 3) || 'TXT';
+    badge = e.toUpperCase().slice(0, 4) || 'TXT';
   }
 
-  const sizeClass = badge.length === 1 ? ' is-single' : badge.length >= 4 ? ' is-compact' : '';
-  // Use HTML/CSS squircle instead of inline SVG <defs>/<text> so DOMPurify never strips gradients or labels.
-  return `<span class="apple-file-icon apple-file-icon-${variant}${sizeClass}" aria-hidden="true">${badge}</span>`;
+  const glyph = FILE_GLYPH_SVG[variant] || FILE_GLYPH_SVG.default;
+  const compactClass = badge.length >= 4 ? ' is-compact' : '';
+  // Layered Apple folded-sheet icon + DOMPurify-safe inline SVG glyph (no <defs>/<text>)
+  return `<span class="apple-file-icon apple-file-icon-${variant}${compactClass}" data-icon-v="2" aria-hidden="true"><span class="apple-file-icon-fold"></span><span class="apple-file-icon-glyph">${glyph}</span><span class="apple-file-icon-ribbon">${badge}</span></span>`;
 };
 
 export const generateInlineImageHtml = (dataUrl: string, name: string): string => {
@@ -691,7 +733,7 @@ export const ensureHtml = (content: string, noteImages?: NoteImageAttachment[]):
 
         const fileCards = doc.querySelectorAll('.apple-file-attachment');
         fileCards.forEach((card) => {
-          const hasIcon = !!card.querySelector('.apple-file-icon');
+          const hasIcon = !!card.querySelector('.apple-file-icon[data-icon-v="2"]');
           const hasActions = !!card.querySelector('.apple-file-preview-btn, .apple-file-download-btn, .apple-file-delete-btn');
           const hasLegacyCard =
             !hasIcon ||

@@ -222,12 +222,12 @@ export async function openOrDownloadBlobFile(
   if ((isPdf && !isMobileBrowser) || isImage) {
     const safeTitle = escapeViewerHtml(tabTitle);
     const safeFileUrl = escapeViewerHtml(fileUrl);
-    const faviconHref =
+    const origin =
       typeof window.location?.origin === 'string' && window.location.origin.startsWith('http')
-        ? `${window.location.origin}/logo.png?v=4`
+        ? window.location.origin
         : '';
-    const faviconTag = faviconHref
-      ? `<link rel="icon" type="image/png" href="${escapeViewerHtml(faviconHref)}" />`
+    const faviconTag = origin
+      ? `<link rel="icon" href="${escapeViewerHtml(`${origin}/favicon.ico?v=5`)}" sizes="any" /><link rel="icon" type="image/svg+xml" href="${escapeViewerHtml(`${origin}/favicon.svg?v=5`)}" /><link rel="icon" type="image/png" sizes="32x32" href="${escapeViewerHtml(`${origin}/favicon-32x32.png?v=5`)}" />`
       : '';
     const bodyMarkup = isPdf
       ? `<iframe src="${safeFileUrl}" title="${safeTitle}" style="position:fixed;inset:0;width:100%;height:100%;border:0;background:#1c1c1e;"></iframe>`

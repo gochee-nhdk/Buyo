@@ -318,17 +318,71 @@ function openTargetDb(idb: IDBFactory, spec: DbMigrationPairSpec): Promise<IDBDa
   });
 }
 
-function deleteDbQuietly(idb: IDBFactory, dbName: string): Promise<void> {
-  return new Promise<void>((resolve) => {
+const LEGACY_CLEANED_FLAG_KEY = 'buyo_legacy_fm_cleaned_v1';
+
+/**
+ * Checks whether an IndexedDB database currently exists WITHOUT creating it.
+ * Used by legacy fallback readers (e.g. vaultKeyStore) so they never accidentally
+ * resurrect a deleted FM_* database via indexedDB.open() on subsequent page reloads.
+ */
+export async function hasExistingIndexedDb(dbName: string): Promise<boolean> {
+  const idb = getIdbFactory();
+  if (!idb) return false;
+  const known = await listExistingDatabaseNames(idb);
+  if (known !== null) {
+    return known.has(dbName);
+  }
+  // Fallback when indexedDB.databases() is unsupported: once legacy cleanup succeeded, never re-open FM_*
+  const ls = getLocalStorageSafe();
+  if (ls?.getItem(LEGACY_CLEANED_FLAG_KEY) === 'done') {
+    return false;
+  }
+  return false;
+}
+
+function deleteDbOnce(
+  idb: IDBFactory,
+  dbName: string
+): Promise<{ deleted: boolean; blocked: boolean }> {
+  return new Promise((resolve) => {
+    let settled = false;
+    let blockedTimer: ReturnType<typeof setTimeout> | null = null;
+    const finish = (res: { deleted: boolean; blocked: boolean }) => {
+      if (settled) return;
+      settled = true;
+      if (blockedTimer !== null) {
+        clearTimeout(blockedTimer);
+        blockedTimer = null;
+      }
+      resolve(res);
+    };
     try {
       const req = idb.deleteDatabase(dbName);
-      req.onsuccess = () => resolve();
-      req.onerror = () => resolve();
-      req.onblocked = () => resolve();
+      req.onsuccess = () => finish({ deleted: true, blocked: false });
+      req.onerror = () => finish({ deleted: false, blocked: false });
+      req.onblocked = () => {
+        // Give other connections a brief window to close via onversionchange before giving up
+        if (blockedTimer === null) {
+          blockedTimer = setTimeout(() => {
+            finish({ deleted: false, blocked: true });
+          }, 1500);
+        }
+      };
     } catch {
-      resolve();
+      finish({ deleted: false, blocked: false });
     }
   });
+}
+
+async function deleteDbQuietly(
+  idb: IDBFactory,
+  dbName: string
+): Promise<{ deleted: boolean; blocked: boolean }> {
+  const first = await deleteDbOnce(idb, dbName);
+  if (first.deleted || !first.blocked) return first;
+  // One retry after a short pause if another connection just finished closing
+  await new Promise((r) => setTimeout(r, 150));
+  return deleteDbOnce(idb, dbName);
 }
 
 interface StoreEntries {
@@ -826,12 +880,37 @@ export async function cleanupLegacyFmStorage(userId?: string | null): Promise<{
     }
 
     const deletedDbs: string[] = [];
+    const blockedDbs: string[] = [];
     for (const spec of specs) {
       if (known === null || known.has(spec.legacyName)) {
-        await deleteDbQuietly(idb, spec.legacyName);
-        deletedDbs.push(spec.legacyName);
+        const res = await deleteDbQuietly(idb, spec.legacyName);
+        if (res.deleted) {
+          deletedDbs.push(spec.legacyName);
+        } else if (res.blocked) {
+          blockedDbs.push(spec.legacyName);
+        }
       }
     }
+
+    // Verify post-deletion state via indexedDB.databases() so UI never reports false success
+    const remainingAfter = await listExistingDatabaseNames(idb);
+    const stillPresent =
+      remainingAfter !== null
+        ? specs.filter((spec) => remainingAfter.has(spec.legacyName)).map((spec) => spec.legacyName)
+        : blockedDbs;
+
+    if (stillPresent.length > 0) {
+      return {
+        cleaned: false,
+        deletedDbs,
+        deletedLocalStorageKeys: 0,
+        reason: `Không thể xóa hoàn toàn ${stillPresent.join(', ')} vì đang mở ở tab khác. Hãy đóng các tab Buyo khác rồi thử lại.`,
+      };
+    }
+
+    try {
+      ls?.setItem(LEGACY_CLEANED_FLAG_KEY, 'done');
+    } catch {}
 
     // Preserve fm_* / fm-* localStorage keys because live UI stores and vault caches still read them directly
     // (and localStorage overhead is negligible compared to IndexedDB). Zero risk of losing preferences or secrets.

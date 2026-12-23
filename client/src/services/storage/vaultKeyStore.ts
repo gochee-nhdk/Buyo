@@ -9,6 +9,7 @@ import {
   BUYO_DB_NAMES,
   LEGACY_FM_DB_NAMES,
   ensureBuyoStorageMigrated,
+  hasExistingIndexedDb,
   resolveVaultKeyDbName,
 } from './dbMigration';
 
@@ -153,8 +154,12 @@ export async function getVaultKeyRecord<T = unknown>(slot: VaultKeySlot): Promis
       return val;
     }
     // Belt-and-suspenders fallback: if a browser restricted copying a non-extractable CryptoKey
-    // across IndexedDB instances, read safely from the legacy FM_VAULT_KEYS DB without deleting it.
-    if (resolveVaultKeyDbName() !== LEGACY_FM_DB_NAMES.VAULT_KEYS) {
+    // across IndexedDB instances, read safely from the legacy FM_VAULT_KEYS DB ONLY if it still
+    // exists (never call indexedDB.open('FM_VAULT_KEYS') when absent, or it resurrects an empty DB).
+    if (
+      resolveVaultKeyDbName() !== LEGACY_FM_DB_NAMES.VAULT_KEYS &&
+      (await hasExistingIndexedDb(LEGACY_FM_DB_NAMES.VAULT_KEYS))
+    ) {
       const legacyVal = await runKeyStoreTxOnDb<T | undefined>(
         LEGACY_FM_DB_NAMES.VAULT_KEYS,
         'readonly',
