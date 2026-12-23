@@ -198,19 +198,28 @@ export async function openOrDownloadBlobFile(
   mimeType?: string,
   options?: { title?: string }
 ): Promise<SaveFileResult> {
-  const effectiveMime = (mimeType || blob.type || '').toLowerCase();
-  const safeName = ensureFilenameExtension(filename, effectiveMime);
+  const rawMime = (mimeType || blob.type || '').toLowerCase();
+  const safeName = ensureFilenameExtension(filename, rawMime);
+  const isPdf = rawMime === 'application/pdf' || safeName.toLowerCase().endsWith('.pdf');
+  const isImage = rawMime.startsWith('image/');
+  const effectiveMime = rawMime || (isPdf ? 'application/pdf' : '');
   const tabTitle = (options?.title || safeName.replace(/\.[^.]+$/, '') || 'Buyo Document').trim();
 
   if (typeof window === 'undefined') {
     return { saved: false, cancelled: false };
   }
 
-  const fileUrl = URL.createObjectURL(blob);
-  const isPdf = effectiveMime === 'application/pdf' || safeName.toLowerCase().endsWith('.pdf');
-  const isImage = effectiveMime.startsWith('image/');
+  // Ensure the Blob always carries an explicit MIME type so browsers render PDFs inline
+  // instead of treating untyped Blobs as octet-stream downloads.
+  const typedBlob =
+    effectiveMime && blob.type !== effectiveMime
+      ? new Blob([blob], { type: effectiveMime })
+      : blob;
+  const fileUrl = URL.createObjectURL(typedBlob);
+  const isMobileBrowser =
+    typeof navigator !== 'undefined' && /iPhone|iPad|iPod|Android/i.test(navigator.userAgent || '');
 
-  if (isPdf || isImage) {
+  if ((isPdf && !isMobileBrowser) || isImage) {
     const safeTitle = escapeViewerHtml(tabTitle);
     const safeFileUrl = escapeViewerHtml(fileUrl);
     const faviconHref =
@@ -246,6 +255,6 @@ export async function openOrDownloadBlobFile(
     try {
       URL.revokeObjectURL(fileUrl);
     } catch {}
-  }, 60_000);
+  }, 120_000);
   return { saved: true, cancelled: false };
 }
