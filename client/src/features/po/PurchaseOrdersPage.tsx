@@ -86,7 +86,6 @@ const STATUS_SORT_ORDER: Record<POComputedStatus, number> = {
 const PO_PAGE_SIZE = 25;
 const SUPPLIER_GROUP_PAGE_SIZE = 10;
 const SUPPLIER_INITIAL_EXPANDED_COUNT = 2;
-const SUPPLIER_GROUP_ROW_LIMIT = 6;
 
 const formatVND = (amount: number): string =>
   `${Math.round(amount || 0).toLocaleString('vi-VN')} ₫`;
@@ -184,7 +183,6 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
   const [activeTab, setActiveTab] = useState<POFilterTab>('all');
   const [viewMode, setViewMode] = useState<POViewMode>('list');
   const [vendorExpandOverride, setVendorExpandOverride] = useState<Record<string, boolean>>({});
-  const [expandedVendorAllRows, setExpandedVendorAllRows] = useState<Set<string>>(new Set());
   const [visibleGroupCount, setVisibleGroupCount] = useState<number>(SUPPLIER_GROUP_PAGE_SIZE);
   const [searchQuery, setSearchQuery] = useState('');
   const [isDragOver, setIsDragOver] = useState(false);
@@ -897,14 +895,6 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
     }));
   }, []);
 
-  const handleToggleVendorAllRows = useCallback((key: string) => {
-    setExpandedVendorAllRows((prev) => {
-      const next = new Set(prev);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      return next;
-    });
-  }, []);
 
   const handleCollapseAllVendors = useCallback(() => {
     const next: Record<string, boolean> = {};
@@ -1589,11 +1579,6 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
           <div className="divide-y divide-black/[0.06] dark:divide-white/[0.08]">
             {visibleSupplierGroups.map((group, groupIdx) => {
               const isExpanded = isVendorGroupExpanded(group.key, groupIdx);
-              const showAllVendorRows = expandedVendorAllRows.has(group.key);
-              const displayedGroupRows = showAllVendorRows
-                ? group.rows
-                : group.rows.slice(0, SUPPLIER_GROUP_ROW_LIMIT);
-              const hiddenVendorRowCount = group.rows.length - displayedGroupRows.length;
               return (
                 <div
                   key={group.key}
@@ -1679,7 +1664,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
                         <div className="overflow-x-auto scrollbar-thin border-t border-black/[0.05] dark:border-white/[0.07]">
                           <table className="w-full text-left border-collapse text-[13px] text-[#1d1d1f] dark:text-[#f5f5f7]">
                             <tbody className="divide-y divide-black/[0.045] dark:divide-white/[0.055]">
-                              {displayedGroupRows.map((row) => (
+                              {group.rows.map((row) => (
                                 <PODesktopRow
                                   key={row.po.id}
                                   row={row}
@@ -1696,7 +1681,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
                         </div>
                       ) : (
                         <div className="divide-y divide-black/[0.06] dark:divide-white/[0.08] border-t border-black/[0.05] dark:border-white/[0.07]">
-                          {displayedGroupRows.map((row) => (
+                          {group.rows.map((row) => (
                             <POMobileCard
                               key={row.po.id}
                               row={row}
@@ -1708,19 +1693,6 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
                               onToggleUnreceivedChecked={handleToggleUnreceivedChecked}
                             />
                           ))}
-                        </div>
-                      )}
-                      {(hiddenVendorRowCount > 0 || (showAllVendorRows && group.rows.length > SUPPLIER_GROUP_ROW_LIMIT)) && (
-                        <div className="px-4 py-2 border-t border-black/[0.04] dark:border-white/[0.06] bg-[#fafafc] dark:bg-[#16161b] flex items-center justify-center">
-                          <button
-                            type="button"
-                            onClick={() => handleToggleVendorAllRows(group.key)}
-                            className="inline-flex items-center gap-1.5 h-7 px-3 rounded-full bg-black/[0.05] dark:bg-white/[0.08] hover:bg-black/[0.09] dark:hover:bg-white/[0.14] text-[12px] font-semibold text-[#0071e3] dark:text-[#64b5ff] transition-[background-color,transform] duration-micro ease-spring active:scale-[0.96] cursor-pointer"
-                          >
-                            {hiddenVendorRowCount > 0
-                              ? `Xem thêm ${hiddenVendorRowCount} đơn của NCC này`
-                              : 'Thu gọn bớt đơn'}
-                          </button>
                         </div>
                       )}
                     </div>
