@@ -207,7 +207,7 @@ export const SettingsPage: React.FC<{ isActive?: boolean; routeSearch?: string }
 
           {visitedTabs.has('ai') && (
             <div className={activeTab === 'ai' ? `${animationClass} block` : 'hidden'}>
-              <AiKeysTab />
+              <AiKeysTab isActive={isActive && activeTab === 'ai'} />
             </div>
           )}
 

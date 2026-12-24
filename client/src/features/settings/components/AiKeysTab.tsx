@@ -62,7 +62,7 @@ function formatRelativeAge(iso?: string, nowMs = Date.now()): string {
   return `${diffHr} giờ trước`;
 }
 
-export const AiKeysTab: React.FC = React.memo(() => {
+export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActive = true }) => {
   const [geminiKeys, setGeminiKeys] = useState<GeminiKeyItem[]>(() => getGeminiKeysPool());
   const [newKeyInput, setNewKeyInput] = useState('');
   const [newKeyError, setNewKeyError] = useState<string | null>(null);
@@ -86,19 +86,25 @@ export const AiKeysTab: React.FC = React.memo(() => {
     // Sync immediately on mount in case initVault() resolved between initial render and effect commit
     syncFromStorage();
 
-    // Tick relative timestamps every 15s only while tab is visible (no active API probing!)
-    const clockTimer = window.setInterval(() => {
-      if (document.visibilityState === 'visible') setNowTick(Date.now());
-    }, 15_000);
-
     return () => {
       window.removeEventListener(API_KEY_HEALTH_EVENT, syncFromStorage);
       window.removeEventListener(VAULT_UNLOCKED_EVENT, syncFromStorage);
       window.removeEventListener(VAULT_LOCKED_EVENT, syncFromStorage);
       window.removeEventListener('storage', syncFromStorage);
-      window.clearInterval(clockTimer);
     };
   }, []);
+
+  // Tick relative timestamps every 15s ONLY while Settings > API Key tab is actively visible
+  useEffect(() => {
+    if (!isActive) return;
+    setNowTick(Date.now());
+    const clockTimer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') setNowTick(Date.now());
+    }, 15_000);
+    return () => {
+      window.clearInterval(clockTimer);
+    };
+  }, [isActive]);
 
   const handleAddGeminiKey = async () => {
     const key = newKeyInput.trim();

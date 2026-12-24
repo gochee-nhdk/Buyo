@@ -88,6 +88,12 @@ export function useWorkspaceData() {
     loadData({ silent: cachedWorkspaceSnapshot !== null });
   }, [loadData]);
 
+  useEffect(() => {
+    if (!loading) {
+      cachedWorkspaceSnapshot = { links, accounts, stores };
+    }
+  }, [loading, links, accounts, stores]);
+
   const upsertLink = useCallback((saved: LinkItem) => {
     setLinks((prev) => {
       const exists = prev.some((item) => item.id === saved.id);

@@ -157,8 +157,8 @@ export const WordDocumentViewer: React.FC<WordDocumentViewerProps> = React.memo(
             font-family: 'Times New Roman', 'Noto Serif', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
             overflow-wrap: break-word;
             contain: layout paint;
-            transform: translateZ(0);
-            backface-visibility: hidden;
+            content-visibility: auto;
+            contain-intrinsic-size: auto 1050px;
           }
           .buyo-docx-wrapper img {
             max-width: 100%;
