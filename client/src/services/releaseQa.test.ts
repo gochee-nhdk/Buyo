@@ -529,8 +529,8 @@ async function runTests() {
   const classNameIdx = quickCopySource.lastIndexOf('className,');
   const copiedClassesIdx = quickCopySource.indexOf('bg-[#34c759]/14');
   assert(
-    classNameIdx > 0 && copiedClassesIdx > classNameIdx,
-    '11.5b: QuickCopyChip applies emerald copied state classes AFTER external className so copied feedback can never be overridden'
+    classNameIdx > 0 && copiedClassesIdx > classNameIdx && quickCopySource.includes('[@media(hover:none)]'),
+    '11.5b: QuickCopyChip applies emerald copied state classes AFTER external className and supports touch-device affordance via @media(hover:none)'
   );
   const storeRowSource = fs.readFileSync(
     path.join(srcRoot, 'features', 'workspace', 'components', 'StoreTableRow.tsx'),
@@ -540,12 +540,17 @@ async function runTests() {
     path.join(srcRoot, 'features', 'workspace', 'components', 'AccountTableRow.tsx'),
     'utf8'
   );
+  const linkRowSource = fs.readFileSync(
+    path.join(srcRoot, 'features', 'workspace', 'components', 'LinkTableRow.tsx'),
+    'utf8'
+  );
   const poRowSource = fs.readFileSync(path.join(srcRoot, 'features', 'po', 'POTableRow.tsx'), 'utf8');
   assert(
     storeRowSource.includes('QuickCopyChip') &&
       accountRowSource.includes('QuickCopyChip') &&
-      poRowSource.includes('QuickCopyChip'),
-    '11.5c: StoreTableRow, AccountTableRow, and POTableRow all use the unified QuickCopyChip component'
+      poRowSource.includes('QuickCopyChip') &&
+      linkRowSource.includes('bg-[#34c759]/14'),
+    '11.5c: StoreTableRow, AccountTableRow, POTableRow, and LinkTableRow all use the unified emerald Click-to-Copy pattern'
   );
 
   console.log('\n=== ALL COMMERCIAL RELEASE QA UNIT TESTS PASSED! ===');

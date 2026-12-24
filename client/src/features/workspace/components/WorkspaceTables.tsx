@@ -456,7 +456,7 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
                           key={item.id}
                           className={`list-row-perf p-3.5 space-y-2.5 transition-colors duration-200 ease-spring ${
                             selectedIds.has(item.id)
-                              ? 'bg-[#0066cc]/[0.07] dark:bg-[#2997ff]/[0.1]'
+                              ? 'bg-[var(--fm-surface-row-selected)]'
                               : 'bg-transparent'
                           }`}
                         >
@@ -532,10 +532,14 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
                                 <button
                                   type="button"
                                   onClick={() => onCopy(item.link, 'đường dẫn', `link-${item.id}`)}
-                                  className="inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 rounded-full text-[12.5px] font-medium bg-black/[0.05] dark:bg-white/10 text-[#1d1d1f] dark:text-white active:scale-95 touch-manipulation cursor-pointer"
+                                  className={`inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 rounded-full text-[12.5px] transition-[background-color,color,transform] duration-micro ease-spring active:scale-95 touch-manipulation cursor-pointer ${
+                                    copiedKey === `link-${item.id}`
+                                      ? 'bg-[#34c759]/14 dark:bg-[#30d158]/20 text-[#0f7a3a] dark:text-[#5de47a] font-semibold'
+                                      : 'font-medium bg-black/[0.05] dark:bg-white/10 text-[#1d1d1f] dark:text-white'
+                                  }`}
                                 >
                                   {copiedKey === `link-${item.id}` ? (
-                                    <SFCheckmark size={13} className="text-[#34c759]" />
+                                    <SFCheckmark size={13} className="text-[#34c759] dark:text-[#5de47a]" />
                                   ) : (
                                     <SFSquareOnSquare size={13} />
                                   )}
@@ -667,7 +671,7 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
                           key={item.id}
                           className={`list-row-perf p-3.5 space-y-2.5 transition-colors duration-200 ease-spring ${
                             selectedIds.has(item.id)
-                              ? 'bg-[#0066cc]/[0.07] dark:bg-[#2997ff]/[0.1]'
+                              ? 'bg-[var(--fm-surface-row-selected)]'
                               : 'bg-transparent'
                           }`}
                         >
@@ -718,16 +722,20 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
                             <button
                               type="button"
                               onClick={() => onCopy(item.username, 'tài khoản', `user-${item.id}`)}
-                              className="w-full min-h-[40px] flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-black/[0.035] dark:bg-white/[0.06] text-left active:scale-[0.98] touch-manipulation cursor-pointer"
+                              className={`w-full min-h-[40px] flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl text-left transition-[background-color,color,transform] duration-micro ease-spring active:scale-[0.98] touch-manipulation cursor-pointer ${
+                                copiedKey === `user-${item.id}`
+                                  ? 'bg-[#34c759]/14 dark:bg-[#30d158]/20 text-[#0f7a3a] dark:text-[#5de47a]'
+                                  : 'bg-[var(--fm-surface-input)] text-[#1d1d1f] dark:text-white'
+                              }`}
                             >
                               <div className="min-w-0">
-                                <span className="block text-[10.5px] text-[#86868b] font-medium">Tài khoản</span>
-                                <span className="block tabular-nums text-[13px] text-[#1d1d1f] dark:text-white truncate">
+                                <span className={`block text-[10.5px] font-medium ${copiedKey === `user-${item.id}` ? 'text-[#0f7a3a]/80 dark:text-[#5de47a]/85' : 'text-[#86868b]'}`}>Tài khoản</span>
+                                <span className={`block tabular-nums text-[13px] truncate ${copiedKey === `user-${item.id}` ? 'font-semibold text-[#0f7a3a] dark:text-[#5de47a]' : 'text-[#1d1d1f] dark:text-white'}`}>
                                   {item.username}
                                 </span>
                               </div>
                               {copiedKey === `user-${item.id}` ? (
-                                <SFCheckmark size={14} className="text-[#34c759] shrink-0" />
+                                <SFCheckmark size={14} className="text-[#34c759] dark:text-[#5de47a] shrink-0" />
                               ) : (
                                 <SFSquareOnSquare size={14} className="text-[#86868b] shrink-0" />
                               )}
@@ -737,16 +745,20 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
                               <button
                                 type="button"
                                 onClick={() => onCopy(item.password || '', 'mật khẩu', `pass-${item.id}`)}
-                                className="flex-1 min-w-0 min-h-[40px] flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-black/[0.035] dark:bg-white/[0.06] text-left active:scale-[0.98] touch-manipulation cursor-pointer"
+                                className={`flex-1 min-w-0 min-h-[40px] flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl text-left transition-[background-color,color,transform] duration-micro ease-spring active:scale-[0.98] touch-manipulation cursor-pointer ${
+                                  copiedKey === `pass-${item.id}`
+                                    ? 'bg-[#34c759]/14 dark:bg-[#30d158]/20 text-[#0f7a3a] dark:text-[#5de47a]'
+                                    : 'bg-[var(--fm-surface-input)] text-[#1d1d1f] dark:text-white'
+                                }`}
                               >
                                 <div className="min-w-0">
-                                  <span className="block text-[10.5px] text-[#86868b] font-medium">Mật khẩu</span>
-                                  <span className={`block tabular-nums text-[13px] text-[#1d1d1f] dark:text-white ${isShown ? 'break-all' : 'whitespace-nowrap tracking-[0.14em] text-[12px]'}`}>
+                                  <span className={`block text-[10.5px] font-medium ${copiedKey === `pass-${item.id}` ? 'text-[#0f7a3a]/80 dark:text-[#5de47a]/85' : 'text-[#86868b]'}`}>Mật khẩu</span>
+                                  <span className={`block tabular-nums text-[13px] ${copiedKey === `pass-${item.id}` ? 'font-semibold text-[#0f7a3a] dark:text-[#5de47a]' : 'text-[#1d1d1f] dark:text-white'} ${isShown ? 'break-all' : 'whitespace-nowrap tracking-[0.14em] text-[12px]'}`}>
                                     {isShown ? item.password : '••••••••'}
                                   </span>
                                 </div>
                                 {copiedKey === `pass-${item.id}` ? (
-                                  <SFCheckmark size={14} className="text-[#34c759] shrink-0" />
+                                  <SFCheckmark size={14} className="text-[#34c759] dark:text-[#5de47a] shrink-0" />
                                 ) : (
                                   <SFSquareOnSquare size={14} className="text-[#86868b] shrink-0" />
                                 )}
@@ -901,7 +913,7 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
                           key={item.id}
                           className={`list-row-perf p-3.5 space-y-2.5 transition-colors duration-200 ease-spring ${
                             selectedIds.has(item.id)
-                              ? 'bg-[#0066cc]/[0.07] dark:bg-[#2997ff]/[0.1]'
+                              ? 'bg-[var(--fm-surface-row-selected)]'
                               : 'bg-transparent'
                           }`}
                         >
@@ -910,13 +922,17 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
                               <button
                                 type="button"
                                 onClick={() => onCopy(item.storeCode || '', 'mã cửa hàng', `store-code-${item.id}`)}
-                                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-500/12 text-amber-700 dark:text-amber-300 font-bold text-[13px] active:scale-95 touch-manipulation cursor-pointer"
+                                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full font-bold text-[13px] transition-[background-color,color,transform] duration-micro ease-spring active:scale-95 touch-manipulation cursor-pointer ${
+                                  copiedKey === `store-code-${item.id}`
+                                    ? 'bg-[#34c759]/14 dark:bg-[#30d158]/20 text-[#0f7a3a] dark:text-[#5de47a]'
+                                    : 'bg-[var(--fm-surface-input)] text-[#1d1d1f] dark:text-[#f5f5f7]'
+                                }`}
                               >
                                 <span>{item.storeCode}</span>
                                 {copiedKey === `store-code-${item.id}` ? (
-                                  <SFCheckmark size={12} className="text-[#34c759]" />
+                                  <SFCheckmark size={12} className="text-[#34c759] dark:text-[#5de47a]" />
                                 ) : (
-                                  <SFSquareOnSquare size={11} />
+                                  <SFSquareOnSquare size={11} className="opacity-60" />
                                 )}
                               </button>
                               {item.type && (
@@ -965,9 +981,18 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
                           <button
                             type="button"
                             onClick={() => onCopy(item.address || '', 'địa chỉ', `store-${item.id}`)}
-                            className="w-full text-left text-[13.5px] leading-relaxed text-[#1d1d1f] dark:text-[#f5f5f7] active:opacity-75 touch-manipulation cursor-pointer"
+                            className={`w-full flex items-start justify-between gap-2 text-left text-[13.5px] leading-relaxed rounded-xl px-2.5 py-1.5 -mx-2.5 transition-[background-color,color,transform] duration-micro ease-spring active:scale-[0.99] touch-manipulation cursor-pointer ${
+                              copiedKey === `store-${item.id}`
+                                ? 'bg-[#34c759]/14 dark:bg-[#30d158]/20 text-[#0f7a3a] dark:text-[#5de47a] font-semibold'
+                                : 'text-[#1d1d1f] dark:text-[#f5f5f7]'
+                            }`}
                           >
-                            {item.address}
+                            <span className="min-w-0 flex-1">{item.address}</span>
+                            {copiedKey === `store-${item.id}` ? (
+                              <SFCheckmark size={14} className="text-[#34c759] dark:text-[#5de47a] shrink-0 mt-1" />
+                            ) : (
+                              <SFSquareOnSquare size={13} className="text-[#86868b] opacity-55 shrink-0 mt-1" />
+                            )}
                           </button>
 
                           <div className="flex items-center gap-2 flex-wrap pt-0.5">

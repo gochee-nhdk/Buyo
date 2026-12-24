@@ -141,7 +141,7 @@ export const QuickCopyChip: React.FC<QuickCopyChipProps> = React.memo(({
             'shrink-0 text-current transition-opacity duration-micro',
             alwaysShowIcon
               ? 'opacity-45 group-hover/copy:opacity-100'
-              : 'opacity-0 group-hover/copy:opacity-100'
+              : 'opacity-0 group-hover/copy:opacity-100 [@media(hover:none)]:opacity-55'
           )}
         />
       )}
