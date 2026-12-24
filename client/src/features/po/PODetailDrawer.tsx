@@ -649,7 +649,7 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose, onE
 
           {/* Unified Compact Apple 2027 Grouped Metadata Summary Card (Borderless solid-surface) */}
           <div className="rounded-[16px] bg-[#f5f5f7] dark:bg-[#242428] divide-y divide-black/[0.05] dark:divide-white/[0.07] overflow-hidden">
-            <div className="grid grid-cols-3 divide-x divide-black/[0.05] dark:divide-white/[0.07]">
+            <div className="grid grid-cols-2 divide-x divide-black/[0.05] dark:divide-white/[0.07]">
               <div className="px-3.5 py-2.5">
                 <div className="text-[11px] font-semibold text-[#6e6e73] dark:text-[#a1a1a6]">
                   Ngày giao hàng
@@ -672,14 +672,6 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose, onE
                 </div>
                 <div className="mt-0.5 text-[13.5px] font-semibold tabular-nums text-[#1d1d1f] dark:text-[#f5f5f7]">
                   {formatISODateVi(activePo.documentDate)}
-                </div>
-              </div>
-              <div className="px-3.5 py-2.5">
-                <div className="text-[11px] font-semibold text-[#6e6e73] dark:text-[#a1a1a6]">
-                  Tổng tiền hàng
-                </div>
-                <div className="mt-0.5 text-[13.5px] font-bold tabular-nums text-[#1d1d1f] dark:text-[#f5f5f7] whitespace-nowrap">
-                  {formatVND(activePo.grandTotal)}
                 </div>
               </div>
             </div>

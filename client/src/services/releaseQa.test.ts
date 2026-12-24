@@ -969,6 +969,7 @@ async function runTests() {
 
   const swPublicSrc = fs.readFileSync(path.join(srcRoot, '..', 'public', 'sw.js'), 'utf8');
   const poManualFormSrc = fs.readFileSync(path.join(srcRoot, 'features', 'po', 'POManualFormModal.tsx'), 'utf8');
+  const poDetailDrawerSrc = fs.readFileSync(path.join(srcRoot, 'features', 'po', 'PODetailDrawer.tsx'), 'utf8');
   assert(
     excelImportSrc.includes('<SegmentedNavigation') &&
       !excelImportSrc.includes('active:scale-[0.99]') &&
@@ -976,8 +977,9 @@ async function runTests() {
       swPublicSrc.includes('purgePoisonedAssetEntries') &&
       swPublicSrc.includes("includes('text/html')") &&
       poManualFormSrc.includes('<AppleDatePicker') &&
-      !poManualFormSrc.includes('type="date"'),
-    '17.7 (Export Card Press Isolation + SW Asset MIME Guard + PO Manual AppleDatePicker): Export cards stay static, SegmentedNavigation animates tabs, SW blocks HTML cache poisoning, and PO Manual form uses AppleDatePicker (never native date input)'
+      !poManualFormSrc.includes('type="date"') &&
+      (poDetailDrawerSrc.match(/Tổng tiền hàng/g) || []).length === 1,
+    '17.7 (Export Card Press Isolation + SW Asset MIME Guard + PO Manual AppleDatePicker + PO Detail Single Grand Total): Export cards stay static, SegmentedNavigation animates tabs, SW blocks HTML cache poisoning, PO Manual form uses AppleDatePicker, and PO Detail displays Tổng tiền hàng strictly once'
   );
 
   console.log('\n=== ALL COMMERCIAL RELEASE QA UNIT TESTS PASSED! ===');
