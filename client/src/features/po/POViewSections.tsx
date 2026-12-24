@@ -100,11 +100,11 @@ export const POListSection: React.FC<POListSectionProps> = React.memo(
               <colgroup>
                 <col className="w-[40px]" />
                 <col className="w-[100px]" />
-                <col className="w-[22%]" />
+                <col className="w-[21%]" />
                 <col className="w-[102px]" />
-                <col className="w-[24%]" />
-                <col className="w-[122px]" />
-                <col className="w-[136px]" />
+                <col className="w-[27%]" />
+                <col className="w-[118px]" />
+                <col className="w-[114px]" />
                 <col className="w-[168px]" />
               </colgroup>
               <thead className="bg-[#f8f8fa] dark:bg-[#19191f] border-b border-black/[0.06] dark:border-white/[0.08] text-[12px] font-bold tracking-[0.01em] text-[#1d1d1f] dark:text-[#f5f5f7] select-none">
@@ -373,8 +373,42 @@ export const POSupplierSection: React.FC<POSupplierSectionProps> = React.memo(
       }));
     }, []);
 
+    const supplierColGroup = (
+      <colgroup>
+        <col className="w-[40px]" />
+        <col className="w-[104px]" />
+        <col className="w-[15%]" />
+        <col className="w-[104px]" />
+        <col className="w-[34%]" />
+        <col className="w-[116px]" />
+        <col className="w-[112px]" />
+        <col className="w-[168px]" />
+      </colgroup>
+    );
+
     return (
-      <div className="divide-y divide-black/[0.06] dark:divide-white/[0.08] [contain:layout_style]">
+      <div className="bg-[#f3f4f8] dark:bg-[#0e0e12] p-2 sm:p-2.5 space-y-2.5 [contain:layout_style]">
+        {/* Shared Column Header aligned 1:1 with every supplier group sub-table */}
+        {isDesktop && visibleSupplierGroups.length > 0 && (
+          <div className="rounded-[14px] bg-white dark:bg-[#17171c] overflow-x-auto scrollbar-none shadow-[0_1px_3px_rgba(0,0,0,0.03)] dark:shadow-none">
+            <table className="w-full min-w-[960px] table-fixed text-left border-collapse text-[12px] select-none">
+              {supplierColGroup}
+              <thead className="text-[#1d1d1f] dark:text-[#f5f5f7] font-bold tracking-[0.01em]">
+                <tr>
+                  <th className="pl-3 pr-1.5 py-2 text-center" aria-label="Chọn" />
+                  <th className="py-2 px-2 whitespace-nowrap">Số PO</th>
+                  <th className="py-2 px-2 whitespace-nowrap">Chi Nhánh / Ghi Chú</th>
+                  <th className="py-2 px-2 whitespace-nowrap">Ngày Giao</th>
+                  <th className="py-2 px-2 whitespace-nowrap">Mặt Hàng &amp; Mã Hàng</th>
+                  <th className="py-2 px-2 whitespace-nowrap text-right">Tổng Tiền Hàng</th>
+                  <th className="py-2 px-2 whitespace-nowrap">Trạng Thái</th>
+                  <th className="py-2 pl-2 pr-3 whitespace-nowrap text-right">Thao Tác</th>
+                </tr>
+              </thead>
+            </table>
+          </div>
+        )}
+
         {visibleSupplierGroups.map((group, groupIdx) => {
           const isExpanded = isVendorGroupExpanded(group.key, groupIdx);
           const rowLimit = groupRowLimits[group.key] ?? SUPPLIER_GROUP_INITIAL_ROWS;
@@ -385,11 +419,11 @@ export const POSupplierSection: React.FC<POSupplierSectionProps> = React.memo(
             <div
               key={group.key}
               className={cn(
-                'bg-white dark:bg-[#141418]',
+                'rounded-[16px] bg-white dark:bg-[#141418] overflow-hidden shadow-[0_2px_8px_-2px_rgba(0,0,0,0.045)] dark:shadow-none',
                 !isExpanded && '[content-visibility:auto] [contain-intrinsic-size:auto_56px]'
               )}
             >
-              <div className="px-3 sm:px-3.5 py-2.5 bg-[#f8f8fa] dark:bg-[#19191f] hover:bg-[#f2f2f7] dark:hover:bg-[#262630] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-2.5 transition-colors duration-micro select-none">
+              <div className="px-3 sm:px-3.5 py-2.5 bg-[#f8f8fa] dark:bg-[#1b1b22] hover:bg-[#f2f2f7] dark:hover:bg-[#24242e] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-2.5 transition-colors duration-micro select-none">
                 <div className="flex items-start sm:items-center gap-2 min-w-0 sm:flex-1">
                   <button
                     type="button"
@@ -468,16 +502,7 @@ export const POSupplierSection: React.FC<POSupplierSectionProps> = React.memo(
                   {isDesktop ? (
                     <div className="overflow-x-auto scrollbar-thin border-t border-black/[0.05] dark:border-white/[0.07]">
                       <table className="w-full min-w-[960px] table-fixed text-left border-collapse text-[13px] text-[#1d1d1f] dark:text-[#f5f5f7]">
-                        <colgroup>
-                          <col className="w-[40px]" />
-                          <col className="w-[100px]" />
-                          <col className="w-[22%]" />
-                          <col className="w-[102px]" />
-                          <col className="w-[24%]" />
-                          <col className="w-[122px]" />
-                          <col className="w-[136px]" />
-                          <col className="w-[168px]" />
-                        </colgroup>
+                        {supplierColGroup}
                         <tbody className="divide-y divide-black/[0.045] dark:divide-white/[0.055]">
                           {visibleGroupRows.map((row) => (
                             <PODesktopRow
@@ -485,6 +510,7 @@ export const POSupplierSection: React.FC<POSupplierSectionProps> = React.memo(
                               row={row}
                               checked={checkedIds.has(row.po.id)}
                               isBusy={quickBusyId === row.po.id}
+                              hideVendorColumn
                               onSelect={onSelectPo}
                               onToggleCheck={onToggleCheck}
                               onQuickMarkReceived={onQuickMarkReceived}
@@ -529,7 +555,7 @@ export const POSupplierSection: React.FC<POSupplierSectionProps> = React.memo(
         {hasMoreGroups && (
           <div
             ref={loadMoreGroupsRef}
-            className="px-4 py-3.5 flex items-center justify-center gap-3 bg-[#f8f8fa] dark:bg-[#19191f]"
+            className="px-4 py-3 rounded-[16px] flex items-center justify-center gap-3 bg-white dark:bg-[#141418]"
           >
             <span className="text-[12px] font-medium text-[#6e6e73] dark:text-[#a1a1a6] tabular-nums">
               Đang hiển thị {visibleSupplierGroups.length}/{totalSupplierCount} nhà cung cấp

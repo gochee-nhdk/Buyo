@@ -54,6 +54,7 @@ interface PORowProps {
   row: PreparedPORow;
   checked: boolean;
   isBusy: boolean;
+  hideVendorColumn?: boolean;
   onSelect: (id: string) => void;
   onToggleCheck: (e: React.MouseEvent, id: string) => void;
   onQuickMarkReceived: (e: React.MouseEvent, po: PurchaseOrderRecord) => void;
@@ -61,7 +62,7 @@ interface PORowProps {
 }
 
 export const PODesktopRow: React.FC<PORowProps> = React.memo(
-  ({ row, checked, isBusy, onSelect, onToggleCheck, onQuickMarkReceived, onToggleUnreceivedChecked }) => {
+  ({ row, checked, isBusy, hideVendorColumn = false, onSelect, onToggleCheck, onQuickMarkReceived, onToggleUnreceivedChecked }) => {
     const {
       po,
       status,
@@ -75,6 +76,7 @@ export const PODesktopRow: React.FC<PORowProps> = React.memo(
       checkedTimeLabel,
       isPending,
       overdueDays,
+      branchLabel,
     } = row;
     const badge = PO_STATUS_BADGE[status];
     const isUnreceivedChecked = Boolean(isPending && po.unreceivedCheckedAt);
@@ -121,33 +123,52 @@ export const PODesktopRow: React.FC<PORowProps> = React.memo(
               </span>
             )}
           </div>
-          {po.note && (
+          {!hideVendorColumn && po.note && (
             <div className="mt-0.5 text-[11px] text-[#6e6e73] dark:text-[#a1a1a6] truncate">
               {po.note}
             </div>
           )}
         </td>
-        <td className="py-2.5 px-2 align-middle overflow-hidden">
-          <div className="flex items-center gap-1 min-w-0">
-            {po.vendorCode ? (
-              <QuickCopyChip
-                value={po.vendorCode}
-                label="mã NCC"
-                size="sm"
-                stopPropagation
-                className="text-[12.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]"
-              />
-            ) : (
-              <span className="text-[12.5px] font-medium text-[#6e6e73] dark:text-[#a1a1a6]">-</span>
+        {hideVendorColumn ? (
+          <td className="py-2.5 px-2 align-middle overflow-hidden">
+            <div
+              title={po.note || branchLabel || '-'}
+              className="text-[12.5px] font-medium text-[#1d1d1f] dark:text-[#f5f5f7] truncate"
+            >
+              {po.note || branchLabel || '-'}
+            </div>
+            {po.note && branchLabel && branchLabel !== po.note && (
+              <div
+                title={branchLabel}
+                className="mt-0.5 text-[11px] text-[#6e6e73] dark:text-[#a1a1a6] truncate"
+              >
+                {branchLabel}
+              </div>
             )}
-          </div>
-          <div
-            title={po.vendorName || 'Chưa rõ NCC'}
-            className="mt-0.5 text-[12px] font-medium text-[#515154] dark:text-[#c7c7cc] truncate"
-          >
-            {po.vendorName || 'Chưa rõ NCC'}
-          </div>
-        </td>
+          </td>
+        ) : (
+          <td className="py-2.5 px-2 align-middle overflow-hidden">
+            <div className="flex items-center gap-1 min-w-0">
+              {po.vendorCode ? (
+                <QuickCopyChip
+                  value={po.vendorCode}
+                  label="mã NCC"
+                  size="sm"
+                  stopPropagation
+                  className="text-[12.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]"
+                />
+              ) : (
+                <span className="text-[12.5px] font-medium text-[#6e6e73] dark:text-[#a1a1a6]">-</span>
+              )}
+            </div>
+            <div
+              title={po.vendorName || 'Chưa rõ NCC'}
+              className="mt-0.5 text-[12px] font-medium text-[#515154] dark:text-[#c7c7cc] truncate"
+            >
+              {po.vendorName || 'Chưa rõ NCC'}
+            </div>
+          </td>
+        )}
         <td className="py-2.5 px-2 align-middle whitespace-nowrap">
           <div
             className={cn(
@@ -195,21 +216,10 @@ export const PODesktopRow: React.FC<PORowProps> = React.memo(
         <td className="py-2.5 px-2 align-middle text-right font-semibold tabular-nums text-[12.5px] text-[#1d1d1f] dark:text-[#f5f5f7] whitespace-nowrap">
           {grandTotalLabel}
         </td>
-        <td className="py-2.5 px-2 align-middle">
-          <div className="flex flex-wrap items-center gap-1">
-            <span className={cn('px-2 py-0.5 rounded-full text-[11px] font-semibold whitespace-nowrap', badge.className)}>
-              {badge.label}
-            </span>
-            {isUnreceivedChecked && (
-              <span
-                title={checkedTimeLabel ? `Đã kiểm tra xác nhận chưa giao lúc ${checkedTimeLabel}` : 'Đã kiểm tra xác nhận chưa giao'}
-                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-semibold whitespace-nowrap bg-amber-500/12 text-amber-700 dark:text-amber-300"
-              >
-                <SFClockFill size={9} />
-                Đã check
-              </span>
-            )}
-          </div>
+        <td className="py-2.5 px-2 align-middle whitespace-nowrap">
+          <span className={cn('inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold whitespace-nowrap', badge.className)}>
+            {badge.label}
+          </span>
         </td>
         <td className="py-2.5 pl-2 pr-3 align-middle text-right whitespace-nowrap">
           {isPending ? (
@@ -219,7 +229,7 @@ export const PODesktopRow: React.FC<PORowProps> = React.memo(
                 disabled={isBusy}
                 title="Đánh dấu đơn đã nhận đủ hàng"
                 onClick={(e) => onQuickMarkReceived(e, po)}
-                className="group/btn inline-flex items-center justify-center gap-1 h-7 px-2.5 rounded-full text-[11px] font-semibold bg-emerald-500/14 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-600 dark:hover:bg-emerald-600 hover:text-white active:scale-[0.96] transition-[background-color,color,transform] duration-micro ease-spring disabled:opacity-60 cursor-pointer"
+                className="group/btn inline-flex items-center justify-center gap-1 h-7 px-2.5 rounded-full text-[11px] font-semibold bg-emerald-500/12 dark:bg-emerald-500/18 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-600 dark:hover:bg-emerald-600 hover:text-white active:scale-[0.96] transition-[background-color,color,transform] duration-micro ease-spring disabled:opacity-60 cursor-pointer"
               >
                 <SFCheckmark size={10} className="shrink-0" />
                 <span>Đã nhận</span>
@@ -228,25 +238,31 @@ export const PODesktopRow: React.FC<PORowProps> = React.memo(
                 type="button"
                 disabled={isBusy}
                 aria-pressed={isUnreceivedChecked}
-                title={isUnreceivedChecked ? 'Đã check xác nhận chưa giao (nhấn để bỏ đánh dấu)' : 'Đánh dấu đã kiểm tra và xác nhận chưa giao'}
+                title={
+                  isUnreceivedChecked
+                    ? checkedTimeLabel
+                      ? `Đã check lúc ${checkedTimeLabel} (nhấn để bỏ đánh dấu)`
+                      : 'Đã check xác nhận chưa giao (nhấn để bỏ đánh dấu)'
+                    : 'Đánh dấu đã kiểm tra và xác nhận chưa giao'
+                }
                 onClick={(e) => onToggleUnreceivedChecked(e, po)}
                 className={cn(
-                  'group/btn inline-flex items-center justify-center gap-1 h-7 px-2.5 rounded-full text-[11px] font-semibold hover:bg-amber-600 dark:hover:bg-amber-600 hover:text-white active:scale-[0.96] transition-[background-color,color,transform] duration-micro ease-spring disabled:opacity-60 cursor-pointer',
+                  'group/btn inline-flex items-center justify-center gap-1 h-7 px-2.5 rounded-full text-[11px] font-semibold active:scale-[0.96] transition-[background-color,color,transform] duration-micro ease-spring disabled:opacity-60 cursor-pointer',
                   isUnreceivedChecked
-                    ? 'bg-amber-500/16 dark:bg-amber-500/24 text-amber-700 dark:text-amber-300'
-                    : 'bg-black/[0.05] dark:bg-white/[0.09] text-[#3a3a3c] dark:text-[#e5e5ea]'
+                    ? 'bg-black/[0.05] dark:bg-white/[0.09] text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-amber-600 dark:hover:bg-amber-600 hover:text-white'
+                    : 'bg-black/[0.03] dark:bg-white/[0.05] text-[#6e6e73] dark:text-[#a1a1a6] hover:bg-amber-500/14 dark:hover:bg-amber-500/22 hover:text-amber-700 dark:hover:text-amber-300'
                 )}
               >
                 {isUnreceivedChecked ? (
-                  <SFCheckmark size={9.5} className="shrink-0" />
+                  <SFCheckmark size={9.5} className="shrink-0 text-amber-600 dark:text-amber-400 group-hover/btn:text-white" />
                 ) : (
                   <SFClockFill size={9.5} className="shrink-0" />
                 )}
-                <span>{isUnreceivedChecked ? 'Đã check' : 'Chưa giao'}</span>
+                <span>{isUnreceivedChecked ? 'Đã check' : 'Chưa check'}</span>
               </button>
             </div>
           ) : (
-            <span className="inline-flex items-center justify-center h-7 px-3 rounded-full text-[11px] font-semibold bg-[#0071e3]/10 dark:bg-[#0a84ff]/18 text-[#0071e3] dark:text-[#64b5ff]">
+            <span className="inline-flex items-center justify-center h-7 px-3 rounded-full text-[11px] font-semibold bg-black/[0.045] dark:bg-white/[0.08] text-[#1d1d1f] dark:text-[#f5f5f7] group-hover:bg-[#0071e3]/12 group-hover:text-[#0066cc] dark:group-hover:bg-[#0a84ff]/20 dark:group-hover:text-[#64d2ff] transition-colors duration-micro">
               Chi tiết
             </span>
           )}
@@ -286,17 +302,9 @@ export const POMobileCard: React.FC<PORowProps> = React.memo(
             size="sm"
             stopPropagation
           />
-          <div className="flex items-center gap-1.5 flex-wrap justify-end">
-            {isUnreceivedChecked && (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-semibold bg-amber-500/12 text-amber-700 dark:text-amber-300">
-                <SFClockFill size={9.5} />
-                Đã check
-              </span>
-            )}
-            <span className={cn('px-2.5 py-0.5 rounded-full text-[11px] font-semibold', badge.className)}>
-              {badge.label}
-            </span>
-          </div>
+          <span className={cn('px-2.5 py-0.5 rounded-full text-[11px] font-semibold whitespace-nowrap', badge.className)}>
+            {badge.label}
+          </span>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
           {po.vendorCode && (
@@ -355,18 +363,18 @@ export const POMobileCard: React.FC<PORowProps> = React.memo(
               aria-pressed={isUnreceivedChecked}
               onClick={(e) => onToggleUnreceivedChecked(e, po)}
               className={cn(
-                'group/btn inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full text-[12px] font-semibold hover:bg-amber-600 dark:hover:bg-amber-600 hover:text-white active:scale-[0.96] transition-[background-color,color,transform] duration-200 ease-spring disabled:opacity-60 cursor-pointer',
+                'group/btn inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full text-[12px] font-semibold active:scale-[0.96] transition-[background-color,color,transform] duration-200 ease-spring disabled:opacity-60 cursor-pointer',
                 isUnreceivedChecked
-                  ? 'bg-amber-500/16 dark:bg-amber-500/24 text-amber-700 dark:text-amber-300'
-                  : 'bg-black/[0.05] dark:bg-white/[0.09] text-[#3a3a3c] dark:text-[#e5e5ea]'
+                  ? 'bg-black/[0.05] dark:bg-white/[0.09] text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-amber-600 dark:hover:bg-amber-600 hover:text-white'
+                  : 'bg-black/[0.03] dark:bg-white/[0.05] text-[#6e6e73] dark:text-[#a1a1a6] hover:bg-amber-500/14 dark:hover:bg-amber-500/22 hover:text-amber-700 dark:hover:text-amber-300'
               )}
             >
               {isUnreceivedChecked ? (
-                <SFCheckmark size={11} className="transition-transform duration-200 ease-spring group-hover/btn:scale-110" />
+                <SFCheckmark size={11} className="text-amber-600 dark:text-amber-400 group-hover/btn:text-white transition-transform duration-200 ease-spring group-hover/btn:scale-110" />
               ) : (
                 <SFClockFill size={11} className="transition-transform duration-200 ease-spring group-hover/btn:scale-110 group-hover/btn:-rotate-12" />
               )}
-              <span>{isUnreceivedChecked ? 'Đã check' : 'Chưa giao'}</span>
+              <span>{isUnreceivedChecked ? 'Đã check' : 'Chưa check'}</span>
             </button>
           </div>
         )}

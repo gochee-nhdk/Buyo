@@ -16,6 +16,7 @@ export interface AppleDatePickerProps {
   className?: string;
   disabled?: boolean;
   ariaLabel?: string;
+  hideFooterPresets?: boolean;
 }
 
 const WEEKDAYS_VI = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
@@ -41,6 +42,7 @@ export const AppleDatePicker: React.FC<AppleDatePickerProps> = ({
   className,
   disabled = false,
   ariaLabel = 'Chọn ngày',
+  hideFooterPresets = false,
 }) => {
   const todayISO = getVietnamTodayISO();
   const initialParsed = parseISO(value) ?? parseISO(todayISO) ?? { year: 2026, month: 11, day: 21 };
@@ -277,22 +279,24 @@ export const AppleDatePicker: React.FC<AppleDatePickerProps> = ({
             </div>
 
             {/* Quick Footer Pills */}
-            <div className="mt-3 pt-2.5 border-t border-black/[0.06] dark:border-white/10 flex items-center justify-between gap-2">
-              <button
-                type="button"
-                onClick={() => handleSelect(todayISO)}
-                className="flex-1 h-8 rounded-full bg-black/[0.045] dark:bg-white/[0.08] hover:bg-[#0071e3]/12 hover:text-[#0071e3] dark:hover:text-[#4da6ff] text-[12px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] transition-[background-color,color,transform] duration-micro ease-spring active:scale-[0.97] cursor-pointer"
-              >
-                Hôm nay
-              </button>
-              <button
-                type="button"
-                onClick={() => handleSelect(tomorrowISO)}
-                className="flex-1 h-8 rounded-full bg-black/[0.045] dark:bg-white/[0.08] hover:bg-[#0071e3]/12 hover:text-[#0071e3] dark:hover:text-[#4da6ff] text-[12px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] transition-[background-color,color,transform] duration-micro ease-spring active:scale-[0.97] cursor-pointer"
-              >
-                Ngày mai
-              </button>
-            </div>
+            {!hideFooterPresets && (
+              <div className="mt-3 pt-2.5 border-t border-black/[0.06] dark:border-white/10 flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleSelect(todayISO)}
+                  className="flex-1 h-8 rounded-full bg-black/[0.045] dark:bg-white/[0.08] hover:bg-[#0071e3]/12 hover:text-[#0071e3] dark:hover:text-[#4da6ff] text-[12px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] transition-[background-color,color,transform] duration-micro ease-spring active:scale-[0.97] cursor-pointer"
+                >
+                  Hôm nay
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSelect(tomorrowISO)}
+                  className="flex-1 h-8 rounded-full bg-black/[0.045] dark:bg-white/[0.08] hover:bg-[#0071e3]/12 hover:text-[#0071e3] dark:hover:text-[#4da6ff] text-[12px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] transition-[background-color,color,transform] duration-micro ease-spring active:scale-[0.97] cursor-pointer"
+                >
+                  Ngày mai
+                </button>
+              </div>
+            )}
           </div>,
           document.body
         )}

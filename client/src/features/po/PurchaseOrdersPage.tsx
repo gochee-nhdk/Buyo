@@ -990,7 +990,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
 
   return (
     <div
-      className="relative max-w-[1440px] mx-auto space-y-3"
+      className="relative max-w-[1440px] mx-auto space-y-2.5"
       onDragOver={(e) => {
         e.preventDefault();
         if (!isDragOver) setIsDragOver(true);
@@ -1038,8 +1038,8 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
         </div>
       )}
 
-      {/* Borderless Apple HIG Solid-Surface KPI Cards (Zero borders, tonal depth, 2-row hierarchy) */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
+      {/* Compact Apple 2027 Solid-Surface Metric Strip (1-click filter sync, zero decorative borders) */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-2.5">
         {(
           [
             {
@@ -1048,12 +1048,12 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
               value: String(metrics.dueToday),
               unit: 'đơn',
               Icon: SFClock,
-              activeCard: 'bg-[#fff6e8] dark:bg-[#2a2013] shadow-[0_4px_14px_-4px_rgba(0,0,0,0.07)] dark:shadow-[0_8px_22px_-6px_rgba(0,0,0,0.60)]',
+              activeCard: 'bg-[#fff6e8] dark:bg-[#2a2013] shadow-[0_4px_12px_-4px_rgba(0,0,0,0.07)] dark:shadow-[0_6px_18px_-6px_rgba(0,0,0,0.55)]',
               iconIdle: 'bg-[#f59e0b]/14 text-[#b45309] dark:text-[#fbbf24]',
               iconActive: 'bg-[#f59e0b] text-white',
               valueColor: 'text-[#b45309] dark:text-[#fbbf24]',
               isCurrency: false,
-              title: undefined,
+              title: 'Nhấn để lọc các đơn giao hôm nay',
             },
             {
               tab: 'overdue' as const,
@@ -1061,12 +1061,12 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
               value: String(metrics.overdue),
               unit: 'đơn',
               Icon: SFExclamationmarkTriangle,
-              activeCard: 'bg-[#fff0f0] dark:bg-[#2c1619] shadow-[0_4px_14px_-4px_rgba(0,0,0,0.07)] dark:shadow-[0_8px_22px_-6px_rgba(0,0,0,0.60)]',
+              activeCard: 'bg-[#fff0f0] dark:bg-[#2c1619] shadow-[0_4px_12px_-4px_rgba(0,0,0,0.07)] dark:shadow-[0_6px_18px_-6px_rgba(0,0,0,0.55)]',
               iconIdle: 'bg-[#ff3b30]/14 text-[#d70015] dark:text-[#ff6961]',
               iconActive: 'bg-[#ff3b30] text-white',
               valueColor: 'text-[#d70015] dark:text-[#ff6961]',
               isCurrency: false,
-              title: undefined,
+              title: 'Nhấn để lọc các đơn quá hạn chưa về',
             },
             {
               tab: 'upcoming' as const,
@@ -1074,12 +1074,12 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
               value: String(metrics.upcoming),
               unit: 'đơn',
               Icon: SFShippingbox,
-              activeCard: 'bg-[#edf5ff] dark:bg-[#132336] shadow-[0_4px_14px_-4px_rgba(0,0,0,0.07)] dark:shadow-[0_8px_22px_-6px_rgba(0,0,0,0.60)]',
+              activeCard: 'bg-[#edf5ff] dark:bg-[#132336] shadow-[0_4px_12px_-4px_rgba(0,0,0,0.07)] dark:shadow-[0_6px_18px_-6px_rgba(0,0,0,0.55)]',
               iconIdle: 'bg-[#0071e3]/13 text-[#0071e3] dark:text-[#5ac8fa]',
               iconActive: 'bg-[#0071e3] dark:bg-[#0a84ff] text-white',
               valueColor: 'text-[#0071e3] dark:text-[#5ac8fa]',
               isCurrency: false,
-              title: undefined,
+              title: 'Nhấn để lọc các đơn chờ giao hàng',
             },
             {
               tab: 'action_needed' as const,
@@ -1087,7 +1087,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
               value: formatVND(metrics.openValue),
               unit: '',
               Icon: SFBanknote,
-              activeCard: 'bg-[#ecfaf2] dark:bg-[#12291f] shadow-[0_4px_14px_-4px_rgba(0,0,0,0.07)] dark:shadow-[0_8px_22px_-6px_rgba(0,0,0,0.60)]',
+              activeCard: 'bg-[#ecfaf2] dark:bg-[#12291f] shadow-[0_4px_12px_-4px_rgba(0,0,0,0.07)] dark:shadow-[0_6px_18px_-6px_rgba(0,0,0,0.55)]',
               iconIdle: 'bg-[#10b981]/14 text-[#047857] dark:text-[#34d399]',
               iconActive: 'bg-[#10b981] text-white',
               valueColor: 'text-[#047857] dark:text-[#34d399]',
@@ -1113,50 +1113,50 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
                 });
               }}
               className={cn(
-                'group relative flex flex-col justify-between gap-2 px-3.5 py-2.5 sm:px-4 sm:py-3 rounded-[18px] border-0 text-left select-none touch-manipulation cursor-pointer min-w-0 transition-[transform,background-color] duration-micro ease-spring active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa] focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#070709]',
+                'group relative flex items-center gap-2.5 sm:gap-3 px-3 py-2 sm:px-3.5 sm:py-2.5 rounded-[18px] border-0 text-left select-none touch-manipulation cursor-pointer min-w-0 transition-[transform,background-color] duration-micro ease-spring active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa] focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#070709]',
                 isActive
                   ? activeCard
-                  : 'bg-white dark:bg-[#1c1c20] shadow-[0_2px_10px_-2px_rgba(0,0,0,0.05),0_1px_2px_rgba(0,0,0,0.02)] dark:shadow-[0_6px_18px_-4px_rgba(0,0,0,0.48)] hover:bg-[#f7f8fa] dark:hover:bg-[#232329]'
+                  : 'bg-white dark:bg-[#1c1c20] shadow-[0_2px_8px_-2px_rgba(0,0,0,0.045),0_1px_2px_rgba(0,0,0,0.02)] dark:shadow-[0_4px_14px_-4px_rgba(0,0,0,0.45)] hover:bg-[#f7f8fa] dark:hover:bg-[#232329]'
               )}
             >
-              <div className="flex items-center gap-2 min-w-0 w-full">
-                <span
-                  aria-hidden="true"
+              <span
+                aria-hidden="true"
+                className={cn(
+                  'w-8 h-8 rounded-[10px] flex items-center justify-center shrink-0 transition-[background-color,color] duration-micro',
+                  isActive ? iconActive : iconIdle
+                )}
+              >
+                <Icon size={15} />
+              </span>
+              <div className="min-w-0 flex-1">
+                <div
                   className={cn(
-                    'w-7 h-7 rounded-[9px] flex items-center justify-center shrink-0 transition-[background-color,color] duration-micro',
-                    isActive ? iconActive : iconIdle
-                  )}
-                >
-                  <Icon size={14} />
-                </span>
-                <span
-                  className={cn(
-                    'text-[12.5px] sm:text-[13px] tracking-[-0.01em] truncate',
+                    'text-[11.5px] tracking-[-0.01em] truncate leading-tight',
                     isActive
                       ? 'font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]'
                       : 'font-medium text-[#6e6e73] dark:text-[#a1a1a6] group-hover:text-[#1d1d1f] dark:group-hover:text-[#f5f5f7]'
                   )}
                 >
                   {label}
-                </span>
-              </div>
-              <div className="flex items-baseline gap-1.5 min-w-0 w-full">
-                <span
-                  className={cn(
-                    'font-bold tracking-[-0.02em] tabular-nums leading-none truncate',
-                    isCurrency
-                      ? 'text-[18px] sm:text-[19.5px] xl:text-[21px]'
-                      : 'text-[22px] sm:text-[24px]',
-                    valueColor
-                  )}
-                >
-                  {value}
-                </span>
-                {unit && (
-                  <span className="text-[12px] font-medium text-[#86868b] dark:text-[#8e8e93] leading-none shrink-0">
-                    {unit}
+                </div>
+                <div className="mt-0.5 flex items-baseline gap-1 min-w-0">
+                  <span
+                    className={cn(
+                      'font-bold tracking-[-0.02em] tabular-nums leading-tight truncate',
+                      isCurrency
+                        ? 'text-[15.5px] sm:text-[17px] xl:text-[18.5px]'
+                        : 'text-[19px] sm:text-[21px]',
+                      valueColor
+                    )}
+                  >
+                    {value}
                   </span>
-                )}
+                  {unit && (
+                    <span className="text-[11.5px] font-medium text-[#86868b] dark:text-[#8e8e93] leading-none shrink-0">
+                      {unit}
+                    </span>
+                  )}
+                </div>
               </div>
             </button>
           );
@@ -1413,7 +1413,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
       </div>
 
       {/* Tier 2 Productivity Bar - 1:1 synced with WorkspaceSearchBar (glass-material + glass-input + '/' shortcut + liquid-lens-pill) */}
-      <div className="relative z-sticky glass-material rounded-[20px] p-3 sm:p-3.5 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 sm:gap-3 shadow-xs">
+      <div className="relative z-sticky glass-material rounded-[18px] p-2.5 sm:px-3 sm:py-2.5 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 sm:gap-2.5 shadow-xs">
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-1 min-w-0">
           <div className="relative w-full sm:w-80 md:w-96 shrink-0 group">
             <SFMagnifyingglass

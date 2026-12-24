@@ -414,15 +414,9 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose }) =
                 size="md"
                 alwaysShowIcon
               />
-              <span className={cn('px-2.5 py-0.5 rounded-full text-[11.5px] font-semibold', statusMeta.badgeClass)}>
+              <span className={cn('px-2.5 py-0.5 rounded-full text-[11.5px] font-semibold whitespace-nowrap', statusMeta.badgeClass)}>
                 {overdueDays > 0 ? `Trễ ${overdueDays} ngày` : statusMeta.label}
               </span>
-              {isUnreceivedChecked && (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/14 dark:bg-amber-500/20 text-amber-700 dark:text-amber-300">
-                  <SFClock size={10} />
-                  Đã check
-                </span>
-              )}
               {activePo.extractionMethod === 'gemini-vision' && (
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-violet-500/12 text-violet-700 dark:text-violet-300">
                   <SFSparkles size={10} />
@@ -490,10 +484,10 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose }) =
                   aria-pressed={isUnreceivedChecked}
                   onClick={handleToggleUnreceivedChecked}
                   className={cn(
-                    'group/btn inline-flex items-center gap-1.5 h-8.5 px-3.5 rounded-full text-[12.5px] font-semibold hover:bg-amber-600 dark:hover:bg-amber-600 hover:text-white active:scale-[0.96] transition-[background-color,color,transform] duration-200 ease-spring disabled:opacity-60 cursor-pointer',
+                    'group/btn inline-flex items-center gap-1.5 h-8.5 px-3.5 rounded-full text-[12.5px] font-semibold active:scale-[0.96] transition-[background-color,color,transform] duration-200 ease-spring disabled:opacity-60 cursor-pointer',
                     isUnreceivedChecked
-                      ? 'bg-amber-500/16 dark:bg-amber-500/24 text-amber-700 dark:text-amber-300'
-                      : 'bg-black/[0.05] dark:bg-white/[0.09] text-[#3a3a3c] dark:text-[#e5e5ea]'
+                      ? 'bg-amber-500/14 dark:bg-amber-500/22 text-amber-700 dark:text-amber-300 hover:bg-amber-600 dark:hover:bg-amber-600 hover:text-white'
+                      : 'bg-black/[0.045] dark:bg-white/[0.08] text-[#3a3a3c] dark:text-[#e5e5ea] hover:bg-amber-500/14 dark:hover:bg-amber-500/22 hover:text-amber-700 dark:hover:text-amber-300'
                   )}
                 >
                   {isUnreceivedChecked ? (
@@ -501,11 +495,12 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose }) =
                   ) : (
                     <SFClock size={12.5} className="transition-transform duration-200 ease-spring group-hover/btn:scale-110 group-hover/btn:-rotate-12" />
                   )}
-                  <span>{isUnreceivedChecked ? 'Đã check' : 'Chưa giao'}</span>
+                  <span>{isUnreceivedChecked ? 'Đã check' : 'Chưa check'}</span>
                 </button>
                 <button
                   type="button"
                   disabled={isBusy}
+                  aria-pressed={isPartialMode}
                   onClick={() => {
                     setIsPartialMode((v) => !v);
                     setIsRescheduleOpen(false);
@@ -513,8 +508,8 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose }) =
                   className={cn(
                     'group/btn inline-flex items-center gap-1.5 h-8.5 px-3.5 rounded-full text-[12.5px] font-semibold hover:bg-[#0071e3] dark:hover:bg-[#0a84ff] hover:text-white active:scale-[0.96] transition-[background-color,color,transform] duration-200 ease-spring cursor-pointer',
                     isPartialMode
-                      ? 'bg-[#0071e3] text-white'
-                      : 'bg-black/[0.05] dark:bg-white/[0.09] text-[#1d1d1f] dark:text-[#f5f5f7]'
+                      ? 'bg-[#0071e3] dark:bg-[#0a84ff] text-white'
+                      : 'bg-black/[0.045] dark:bg-white/[0.08] text-[#1d1d1f] dark:text-[#f5f5f7]'
                   )}
                 >
                   <SFPencil size={12.5} className="transition-transform duration-200 ease-spring group-hover/btn:scale-110" />
@@ -523,15 +518,22 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose }) =
                 <button
                   type="button"
                   disabled={isBusy}
+                  aria-pressed={isRescheduleOpen}
                   onClick={() => {
-                    setIsRescheduleOpen((v) => !v);
+                    setIsRescheduleOpen((v) => {
+                      const next = !v;
+                      if (next && (!activePo.deliveryDate || activePo.deliveryDate < todayISO)) {
+                        setNewDeliveryDate(addDaysToISO(todayISO, 1));
+                      }
+                      return next;
+                    });
                     setIsPartialMode(false);
                   }}
                   className={cn(
                     'group/btn inline-flex items-center gap-1.5 h-8.5 px-3.5 rounded-full text-[12.5px] font-semibold hover:bg-[#0071e3] dark:hover:bg-[#0a84ff] hover:text-white active:scale-[0.96] transition-[background-color,color,transform] duration-200 ease-spring cursor-pointer',
                     isRescheduleOpen
-                      ? 'bg-[#0071e3] text-white'
-                      : 'bg-black/[0.05] dark:bg-white/[0.09] text-[#1d1d1f] dark:text-[#f5f5f7]'
+                      ? 'bg-[#0071e3] dark:bg-[#0a84ff] text-white'
+                      : 'bg-black/[0.045] dark:bg-white/[0.08] text-[#1d1d1f] dark:text-[#f5f5f7]'
                   )}
                 >
                   <SFCalendar size={12.5} className="transition-transform duration-200 ease-spring group-hover/btn:scale-110" />
@@ -541,7 +543,7 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose }) =
                   type="button"
                   disabled={isBusy}
                   onClick={handleCancelOrder}
-                  className="ml-auto group/btn inline-flex items-center gap-1.5 h-8.5 px-3 rounded-full text-[12.5px] font-semibold bg-rose-500/12 dark:bg-rose-500/20 text-rose-600 dark:text-rose-400 hover:bg-rose-600 dark:hover:bg-rose-600 hover:text-white active:scale-[0.96] transition-[background-color,color,transform] duration-200 ease-spring cursor-pointer"
+                  className="ml-auto group/btn fm-danger-glass-pill inline-flex items-center gap-1.5 h-8.5 px-3 text-[12.5px] font-semibold active:scale-[0.96] transition-[background-color,color,transform] duration-200 ease-spring cursor-pointer"
                 >
                   <SFXmark size={11.5} className="transition-transform duration-200 ease-spring group-hover/btn:scale-110" />
                   <span>Huỷ đơn</span>
@@ -560,13 +562,18 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose }) =
             )}
           </div>
 
-          {/* Inline Reschedule Panel (Apple HIG Date Picker + 1-click quick presets) */}
+          {/* Inline Reschedule Panel (Borderless Apple 2027 layered solid surface) */}
           {isRescheduleOpen && (
-            <div className="p-3.5 rounded-[18px] bg-[#f8f8fa] dark:bg-[#252528] border border-black/[0.09] dark:border-white/12 shadow-[0_10px_28px_rgba(0,0,0,0.08)] dark:shadow-[0_12px_32px_rgba(0,0,0,0.45)] space-y-2.5 apple-popover-enter">
+            <div className="p-3.5 rounded-[16px] bg-[#f5f5f7] dark:bg-[#242428] space-y-2.5 apple-popover-enter">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-[12px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
-                  Chọn nhanh ngày giao mới
-                </span>
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                  <span className="text-[12.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
+                    Chọn ngày giao mới
+                  </span>
+                  <span className="text-[11.5px] text-[#6e6e73] dark:text-[#a1a1a6] tabular-nums">
+                    Hôm nay: {formatISODateVi(todayISO)}
+                  </span>
+                </div>
                 <div className="flex flex-wrap items-center gap-1.5">
                   {reschedulePresets.map((preset) => (
                     <button
@@ -576,8 +583,8 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose }) =
                       className={cn(
                         'h-7 px-2.5 rounded-full text-[11.5px] font-semibold transition-[background-color,color,transform] duration-micro ease-spring active:scale-[0.96] cursor-pointer',
                         newDeliveryDate === preset.iso
-                          ? 'bg-[#0071e3] text-white'
-                          : 'bg-black/[0.05] dark:bg-white/[0.09] text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.1] dark:hover:bg-white/[0.15]'
+                          ? 'bg-[#0071e3] dark:bg-[#0a84ff] text-white'
+                          : 'bg-white dark:bg-[#1c1c20] text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.07] dark:hover:bg-white/[0.12]'
                       )}
                     >
                       {preset.label}
@@ -585,19 +592,27 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose }) =
                   ))}
                 </div>
               </div>
-              <div className="flex flex-wrap items-center gap-2.5">
-                <div className="flex-1 min-w-[190px]">
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="flex-1 min-w-[180px]">
                   <AppleDatePicker
                     value={newDeliveryDate}
                     onChange={setNewDeliveryDate}
                     ariaLabel="Ngày giao hàng mới"
+                    hideFooterPresets
                   />
                 </div>
                 <button
                   type="button"
+                  onClick={() => setIsRescheduleOpen(false)}
+                  className="h-9 px-3 rounded-full bg-black/[0.05] dark:bg-white/[0.09] hover:bg-black/[0.09] dark:hover:bg-white/[0.14] text-[#1d1d1f] dark:text-[#f5f5f7] text-[12.5px] font-semibold transition-[background-color,transform] duration-micro ease-spring active:scale-[0.97] cursor-pointer shrink-0"
+                >
+                  Huỷ
+                </button>
+                <button
+                  type="button"
                   disabled={isBusy}
                   onClick={handleSaveReschedule}
-                  className="h-9 px-4 rounded-full bg-[#0071e3] hover:bg-[#0077ed] text-white text-[12.5px] font-semibold transition-[background-color,transform] duration-micro ease-spring active:scale-[0.97] shadow-xs cursor-pointer shrink-0"
+                  className="h-9 px-4 rounded-full bg-[#0071e3] hover:bg-[#0077ed] dark:bg-[#0a84ff] dark:hover:bg-[#1f8eff] text-white text-[12.5px] font-semibold transition-[background-color,transform] duration-micro ease-spring active:scale-[0.97] cursor-pointer shrink-0"
                 >
                   Lưu lịch giao mới
                 </button>
@@ -620,9 +635,9 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose }) =
             </div>
           )}
 
-          {/* Unified Compact Apple Grouped Metadata Summary Card */}
-          <div className="rounded-[16px] bg-[#f8f9fc] dark:bg-[#242428] border border-black/[0.06] dark:border-white/[0.08] divide-y divide-black/[0.06] dark:divide-white/[0.08] overflow-hidden">
-            <div className="grid grid-cols-3 divide-x divide-black/[0.06] dark:divide-white/[0.08]">
+          {/* Unified Compact Apple 2027 Grouped Metadata Summary Card (Borderless solid-surface) */}
+          <div className="rounded-[16px] bg-[#f5f5f7] dark:bg-[#242428] divide-y divide-black/[0.05] dark:divide-white/[0.07] overflow-hidden">
+            <div className="grid grid-cols-3 divide-x divide-black/[0.05] dark:divide-white/[0.07]">
               <div className="px-3.5 py-2.5">
                 <div className="text-[11px] font-semibold text-[#6e6e73] dark:text-[#a1a1a6]">
                   Ngày giao hàng
@@ -701,7 +716,7 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose }) =
 
           {/* Line Items Table */}
           <div>
-            <div className="flex items-center justify-between mb-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
               <div className="flex items-center gap-2">
                 <h3 className="text-[13.5px] font-bold text-[#1d1d1f] dark:text-[#f5f5f7]">
                   Danh sách mặt hàng
@@ -711,24 +726,44 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose }) =
                 </span>
               </div>
               {isPartialMode && (() => {
-                const hasPartialChanges =
-                  trackingNote.trim().length > 0 ||
-                  activePo.items.some((item) => {
-                    const parsed = parseFloat(receivedDraft[item.lineNo] ?? '0');
-                    const nextQty = Number.isFinite(parsed) && parsed >= 0 ? parsed : 0;
-                    return nextQty !== (item.qtyReceived ?? 0);
-                  });
+                const hasQtyChanges = activePo.items.some((item) => {
+                  const parsed = parseFloat(receivedDraft[item.lineNo] ?? '0');
+                  const nextQty = Number.isFinite(parsed) && parsed >= 0 ? parsed : 0;
+                  const baseline = activePo.status === 'partially_received' ? (item.qtyReceived ?? 0) : item.qtyOrdered;
+                  return nextQty !== baseline;
+                });
+                const canSavePartial = activePo.status !== 'partially_received' || hasQtyChanges || trackingNote.trim() !== (activePo.trackingNote || '').trim();
                 return (
-                  <button
-                    type="button"
-                    disabled={isBusy || !hasPartialChanges}
-                    onClick={handleSavePartial}
-                    title={hasPartialChanges ? 'Lưu thay đổi số lượng thực nhận' : 'Chưa có thay đổi số lượng thực nhận'}
-                    className="inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full bg-[#0071e3] hover:bg-[#0077ed] text-white text-[12px] font-semibold transition-[background-color,transform,opacity] duration-micro ease-spring active:scale-[0.97] cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed disabled:active:scale-100"
-                  >
-                    <SFCheckmark size={11.5} />
-                    Lưu số lượng thực nhận
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <span className="hidden sm:inline text-[11.5px] font-medium text-[#6e6e73] dark:text-[#a1a1a6]">
+                      {hasQtyChanges ? 'Đã chỉnh số lượng' : 'Nhập số lượng thực nhận'}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => {
+                        const resetDraft: Record<number, string> = {};
+                        for (const it of activePo.items) {
+                          resetDraft[it.lineNo] = String(it.qtyReceived ?? it.qtyOrdered);
+                        }
+                        setReceivedDraft(resetDraft);
+                        setIsPartialMode(false);
+                      }}
+                      className="h-8 px-3 rounded-full bg-black/[0.05] dark:bg-white/[0.09] hover:bg-black/[0.09] dark:hover:bg-white/[0.14] text-[#1d1d1f] dark:text-[#f5f5f7] text-[12px] font-semibold transition-[background-color,transform] duration-micro ease-spring active:scale-[0.97] cursor-pointer"
+                    >
+                      Huỷ
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isBusy || !canSavePartial}
+                      onClick={handleSavePartial}
+                      title={canSavePartial ? 'Lưu thay đổi số lượng thực nhận' : 'Chưa có thay đổi số lượng thực nhận'}
+                      className="inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full bg-[#0071e3] hover:bg-[#0077ed] dark:bg-[#0a84ff] dark:hover:bg-[#1f8eff] text-white text-[12px] font-semibold transition-[background-color,transform,opacity] duration-micro ease-spring active:scale-[0.97] cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed disabled:active:scale-100"
+                    >
+                      <SFCheckmark size={11.5} />
+                      Lưu số lượng thực nhận
+                    </button>
+                  </div>
                 );
               })()}
             </div>
@@ -736,13 +771,15 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose }) =
             {/* Mobile Item Cards (< sm) - zero horizontal clipping */}
             <div className="sm:hidden space-y-2">
               {activePo.items.map((item) => {
-                const receivedQty = item.qtyReceived ?? 0;
-                const receivedClass =
-                  receivedQty >= item.qtyOrdered
-                    ? 'text-emerald-600 dark:text-emerald-400'
-                    : receivedQty > 0
-                    ? 'text-[#0071e3] dark:text-[#4da6ff]'
-                    : 'text-[#6e6e73] dark:text-[#a1a1a6]';
+                const isReceivedOrPartial = activePo.status === 'received' || activePo.status === 'partially_received';
+                const receivedQty = isReceivedOrPartial ? (item.qtyReceived ?? (activePo.status === 'received' ? item.qtyOrdered : 0)) : 0;
+                const receivedClass = !isReceivedOrPartial
+                  ? 'text-[#86868b] dark:text-[#8e8e93]'
+                  : receivedQty >= item.qtyOrdered
+                  ? 'text-emerald-600 dark:text-emerald-400'
+                  : receivedQty > 0
+                  ? 'text-[#0071e3] dark:text-[#4da6ff]'
+                  : 'text-[#6e6e73] dark:text-[#a1a1a6]';
                 return (
                   <div
                     key={item.lineNo}
@@ -832,11 +869,11 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose }) =
             </div>
 
             {/* Desktop Item Table (>= sm) */}
-            <div className="hidden sm:block rounded-[16px] border border-black/[0.07] dark:border-white/10 overflow-x-auto bg-white dark:bg-[#141418]/95 shadow-[0_4px_16px_rgba(0,0,0,0.03)] dark:shadow-none">
+            <div className="hidden sm:block rounded-[16px] border border-black/[0.06] dark:border-white/[0.08] overflow-x-auto bg-white dark:bg-[#141418]/95">
               <table className="w-full text-left border-collapse text-[12.5px]">
-                <thead className="bg-[#f8f8fa] dark:bg-[#19191f] border-b border-black/[0.06] dark:border-white/[0.08] text-[11.5px] font-bold tracking-[0.01em] text-[#1d1d1f] dark:text-[#f5f5f7] select-none">
+                <thead className="bg-[#f5f5f7] dark:bg-[#1b1b22] border-b border-black/[0.06] dark:border-white/[0.08] text-[11.5px] font-bold tracking-[0.01em] text-[#1d1d1f] dark:text-[#f5f5f7] select-none">
                   <tr>
-                    <th className="py-2 px-3 whitespace-nowrap">Mã Hàng / Barcode</th>
+                    <th className="py-2 px-3 whitespace-nowrap min-w-[152px]">Mã Hàng / Barcode</th>
                     <th className="py-2 px-3 whitespace-nowrap">Tên Mặt Hàng</th>
                     <th className="py-2 px-2.5 whitespace-nowrap text-right">SL Đặt</th>
                     <th className="py-2 px-2.5 whitespace-nowrap text-right">Thực Nhận</th>
@@ -847,7 +884,7 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose }) =
                 <tbody className="divide-y divide-black/[0.045] dark:divide-white/[0.055]">
                   {activePo.items.map((item) => (
                     <tr key={item.lineNo} className="hover:bg-[#f2f5fa] dark:hover:bg-[#262630] transition-colors duration-micro">
-                      <td className="py-2.5 px-3 align-top whitespace-nowrap">
+                      <td className="py-2.5 px-3 align-top whitespace-nowrap min-w-[152px]">
                         <div className="flex flex-col items-start gap-0.5">
                           <QuickCopyChip
                             value={item.internalCode}
@@ -860,7 +897,7 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose }) =
                               value={item.barcode}
                               label="barcode"
                               size="xs"
-                              className="bg-transparent dark:bg-transparent text-[#6e6e73] dark:text-[#a1a1a6] font-normal"
+                              className="bg-transparent dark:bg-transparent text-[#6e6e73] dark:text-[#a1a1a6] font-normal max-w-none"
                             />
                           ) : (
                             <span className="px-1.5 text-[11px] text-[#86868b]">-</span>
@@ -898,7 +935,7 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose }) =
                                   setReceivedDraft((prev) => ({ ...prev, [item.lineNo]: e.target.value }))
                                 }
                                 className={cn(
-                                  'w-18 h-7.5 px-2 text-right rounded-lg bg-[#f8f9fc] dark:bg-[#2c2c2e] border text-[16px] sm:text-[12.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] outline-none focus:ring-2 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none',
+                                  'w-20 h-7.5 px-2 text-right rounded-lg bg-[#f8f9fc] dark:bg-[#2c2c2e] border text-[16px] sm:text-[12.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] outline-none focus:ring-2 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none',
                                   isOverOrdered
                                     ? 'border-amber-500 focus:border-amber-500 focus:ring-amber-500/20'
                                     : 'border-[#0071e3]/45 focus:border-[#0071e3] focus:ring-[#0071e3]/20'
@@ -911,20 +948,28 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose }) =
                               )}
                             </div>
                           );
-                        })() : (
-                          <span
-                            className={cn(
-                              'font-semibold',
-                              (item.qtyReceived ?? 0) >= item.qtyOrdered
-                                ? 'text-emerald-600 dark:text-emerald-400'
-                                : (item.qtyReceived ?? 0) > 0
-                                ? 'text-[#0071e3] dark:text-[#4da6ff]'
-                                : 'text-[#6e6e73] dark:text-[#a1a1a6]'
-                            )}
-                          >
-                            {(item.qtyReceived ?? 0).toLocaleString('vi-VN')}
-                          </span>
-                        )}
+                        })() : (() => {
+                          const isReceivedOrPartial = activePo.status === 'received' || activePo.status === 'partially_received';
+                          const displayReceived = isReceivedOrPartial
+                            ? (item.qtyReceived ?? (activePo.status === 'received' ? item.qtyOrdered : 0))
+                            : 0;
+                          return (
+                            <span
+                              className={cn(
+                                'font-semibold',
+                                !isReceivedOrPartial
+                                  ? 'text-[#86868b] dark:text-[#8e8e93]'
+                                  : displayReceived >= item.qtyOrdered
+                                  ? 'text-emerald-600 dark:text-emerald-400'
+                                  : displayReceived > 0
+                                  ? 'text-[#0071e3] dark:text-[#4da6ff]'
+                                  : 'text-[#6e6e73] dark:text-[#a1a1a6]'
+                              )}
+                            >
+                              {activePo.status === 'cancelled' ? '-' : displayReceived.toLocaleString('vi-VN')}
+                            </span>
+                          );
+                        })()}
                       </td>
                       <td className="py-2.5 px-2.5 align-top whitespace-nowrap text-[#3a3a3c] dark:text-[#d1d1d6]">
                         {item.uom || '-'}
@@ -938,8 +983,8 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose }) =
               </table>
             </div>
 
-            {/* Financial Totals */}
-            <div className="mt-2.5 px-4 py-3 rounded-[16px] bg-[#f8f9fc] dark:bg-[#252528] border border-black/[0.06] dark:border-white/[0.08] space-y-1 text-[12.5px]">
+            {/* Financial Totals (Borderless Apple 2027 solid-surface) */}
+            <div className="mt-2.5 px-4 py-3 rounded-[16px] bg-[#f5f5f7] dark:bg-[#242428] space-y-1 text-[12.5px]">
               <div className="flex justify-between">
                 <span className="text-[#555558] dark:text-[#a1a1a6]">Tổng cộng trước thuế VAT</span>
                 <span className="font-medium tabular-nums whitespace-nowrap text-[#1d1d1f] dark:text-[#f5f5f7]">
@@ -999,24 +1044,34 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose }) =
             >
               Ghi chú theo dõi giao nhận
             </label>
-            <div className="flex gap-2">
-              <input
-                id={trackingNoteId}
-                type="text"
-                value={trackingNote}
-                onChange={(e) => setTrackingNote(e.target.value)}
-                placeholder="VD: Tài xế báo giao lúc 14h, thiếu 2 thùng..."
-                className="flex-1 h-9 px-3 rounded-xl bg-[#f8f9fc] dark:bg-[#252528] border border-black/10 dark:border-white/12 text-[16px] sm:text-[13px] text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#6e6e73] dark:placeholder:text-[#98989f] outline-none focus:border-[#0071e3] focus-visible:ring-2 focus-visible:ring-[#0071e3]/25"
-              />
-              <button
-                type="button"
-                disabled={isBusy}
-                onClick={handleSaveNote}
-                className="h-9 px-4 rounded-xl bg-[#f2f2f7] dark:bg-[#2c2c2e] hover:bg-black/10 dark:hover:bg-white/15 text-[12.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] transition-colors cursor-pointer"
-              >
-                Lưu
-              </button>
-            </div>
+            {(() => {
+              const isNoteDirty = trackingNote.trim() !== (activePo.trackingNote || '').trim();
+              return (
+                <div className="flex gap-2">
+                  <input
+                    id={trackingNoteId}
+                    type="text"
+                    value={trackingNote}
+                    onChange={(e) => setTrackingNote(e.target.value)}
+                    placeholder="VD: Tài xế báo giao lúc 14h, thiếu 2 thùng..."
+                    className="flex-1 h-9 px-3 rounded-xl bg-[#f8f9fc] dark:bg-[#252528] border border-black/10 dark:border-white/12 text-[16px] sm:text-[13px] text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#6e6e73] dark:placeholder:text-[#98989f] outline-none focus:border-[#0071e3] focus-visible:ring-2 focus-visible:ring-[#0071e3]/25"
+                  />
+                  <button
+                    type="button"
+                    disabled={isBusy || !isNoteDirty}
+                    onClick={handleSaveNote}
+                    className={cn(
+                      'h-9 px-4 rounded-xl text-[12.5px] font-semibold transition-[background-color,color,transform,opacity] duration-micro ease-spring active:scale-[0.97]',
+                      isNoteDirty
+                        ? 'bg-[#0071e3] hover:bg-[#0077ed] dark:bg-[#0a84ff] dark:hover:bg-[#1f8eff] text-white cursor-pointer'
+                        : 'bg-[#f2f2f7] dark:bg-[#2c2c2e] text-[#86868b] dark:text-[#8e8e93] opacity-70 cursor-default active:scale-100'
+                    )}
+                  >
+                    Lưu
+                  </button>
+                </div>
+              );
+            })()}
           </div>
         </div>
 
