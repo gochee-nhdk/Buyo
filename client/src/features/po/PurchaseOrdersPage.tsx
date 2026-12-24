@@ -1348,7 +1348,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
             ref={tabTrackRef}
             role="tablist"
             aria-label="Lọc trạng thái đơn mua hàng"
-            className="liquid-glass-segmented-track touch-manipulation p-[3px] inline-flex items-center self-start shrink-0 relative select-none"
+            className="liquid-glass-segmented-track touch-manipulation p-[3px] inline-flex w-fit max-w-full items-center self-start shrink-0 relative select-none"
           >
             <div
               ref={tabPillRef}
@@ -1567,7 +1567,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
             ref={viewTrackRef}
             role="tablist"
             aria-label="Chế độ hiển thị danh sách PO"
-            className="liquid-glass-segmented-track touch-manipulation p-[3px] inline-flex items-center shrink-0 relative select-none"
+            className="liquid-glass-segmented-track touch-manipulation p-[3px] inline-flex w-fit max-w-full items-center self-start shrink-0 relative select-none"
           >
             <div
               ref={viewPillRef}

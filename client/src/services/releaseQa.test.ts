@@ -887,6 +887,20 @@ async function runTests() {
     '16.5: Global thin scrollbars hide Windows arrows, Dark mode placeholder contrast is raised, Ctrl+K uses capture phase, and ExcelImportModal avoids orphan words'
   );
 
+  assert(
+    segNavSource.includes("fullWidth") &&
+      segNavSource.includes("'inline-flex w-fit max-w-full self-start shrink-0'") &&
+      segNavSource.includes("'flex w-full'") &&
+      segNavSource.includes("'flex-1 justify-center'") &&
+      appearanceTabSrc.includes('sm:inline-flex sm:w-fit max-w-full self-start') &&
+      appearanceTabSrc.includes('flex-1 sm:flex-initial') &&
+      !appearanceTabSrc.includes('backdrop-filter') &&
+      !appearanceTabSrc.includes('backdrop-blur') &&
+      !appearanceTabSrc.includes('ease-[') &&
+      !appearanceTabSrc.includes('transition-all'),
+    '16.6: SegmentedNavigation & Settings ThemeSegmentedControl enforce w-fit/self-start compact layout and fullWidth flex-1 equal distribution with zero empty trailing track'
+  );
+
   console.log('\n=== ALL COMMERCIAL RELEASE QA UNIT TESTS PASSED! ===');
 }
 

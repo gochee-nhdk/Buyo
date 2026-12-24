@@ -12,7 +12,8 @@ interface SegmentedNavigationProps {
   items: readonly SegmentedNavigationItem[];
   activeId: string;
   label: string;
-  onChange: (id: string) => void;
+  onChange: (id: string, event?: React.MouseEvent<HTMLButtonElement>) => void;
+  fullWidth?: boolean;
   className?: string;
 }
 
@@ -22,6 +23,7 @@ export const SegmentedNavigation: React.FC<SegmentedNavigationProps> = ({
   activeId,
   label,
   onChange,
+  fullWidth = false,
   className,
 }) => {
   const trackRef = useRef<HTMLDivElement>(null);
@@ -65,7 +67,10 @@ export const SegmentedNavigation: React.FC<SegmentedNavigationProps> = ({
       aria-label={label}
       onKeyDown={handleKeyDown}
       className={cn(
-        'liquid-glass-segmented-track touch-manipulation p-[3px] inline-flex items-center self-start shrink-0 relative select-none',
+        'liquid-glass-segmented-track touch-manipulation p-[3px] items-center relative select-none',
+        fullWidth
+          ? 'flex w-full'
+          : 'inline-flex w-fit max-w-full self-start shrink-0',
         className
       )}
     >
@@ -84,9 +89,10 @@ export const SegmentedNavigation: React.FC<SegmentedNavigationProps> = ({
             aria-selected={isActive}
             tabIndex={isActive ? 0 : -1}
             data-tab-id={item.id}
-            onClick={() => onChange(item.id)}
+            onClick={(event) => onChange(item.id, event)}
             className={cn(
-              'group touch-manipulation transform-gpu relative z-10 inline-flex h-[30px] min-w-0 sm:min-w-[100px] items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap rounded-pill px-2.5 sm:px-3.5 text-[12px] sm:text-[13px] leading-none select-none cursor-pointer active:scale-[0.98] active:duration-press focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa] transition-[color,background-color,transform] duration-hover ease-spring',
+              'group touch-manipulation transform-gpu relative z-10 inline-flex h-[30px] min-w-0 items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap rounded-pill px-2.5 sm:px-3.5 text-[12px] sm:text-[13px] leading-none select-none cursor-pointer active:scale-[0.98] active:duration-press focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa] transition-[color,background-color,transform] duration-hover ease-spring',
+              fullWidth ? 'flex-1 justify-center' : 'sm:min-w-[100px]',
               isActive
                 ? 'font-semibold text-[#0066cc] dark:text-white'
                 : 'font-medium text-[#48484d] dark:text-[#c4c4ce] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'

@@ -33,7 +33,7 @@ export const ThemeSegmentedControl: React.FC = React.memo(() => {
       ref={themeTrackRef}
       role="tablist"
       aria-label="Tùy chọn giao diện hệ thống"
-      className="liquid-glass-segmented-track touch-manipulation p-[3px] grid grid-cols-4 items-center relative w-full !h-[40px] select-none"
+      className="liquid-glass-segmented-track touch-manipulation p-[3px] flex w-full sm:inline-flex sm:w-fit max-w-full self-start items-center relative select-none"
     >
       <div
         ref={themePillRef}
@@ -52,7 +52,7 @@ export const ThemeSegmentedControl: React.FC = React.memo(() => {
             aria-selected={isActive}
             data-tab-id={opt.id}
             onClick={(e) => toggleThemeWithIris(opt.id, e)}
-            className={`group relative z-10 h-full px-1.5 sm:px-3 rounded-full transition-[color,background-color,transform] duration-hover ease-spring cursor-pointer flex items-center justify-center gap-1 sm:gap-2 active:scale-[0.98] select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa] ${
+            className={`group relative z-10 flex-1 sm:flex-initial min-w-0 sm:min-w-[100px] h-full px-2 sm:px-3.5 rounded-full transition-[color,background-color,transform] duration-hover ease-spring cursor-pointer flex items-center justify-center gap-1 sm:gap-2 active:scale-[0.98] select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa] ${
               isActive
                 ? 'font-semibold text-[#0066cc] dark:text-white'
                 : 'font-medium text-[#48484d] dark:text-[#c4c4ce] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'
