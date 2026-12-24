@@ -93,10 +93,10 @@ export const POReminderSettingsModal: React.FC<POReminderSettingsModalProps> = (
       isOpen={open}
       onClose={onClose}
       ariaLabelledBy={titleId}
-      backdropClassName="bg-black/45 dark:bg-black/60"
-      containerClassName="w-full max-w-[480px] rounded-[24px] bg-[#f2f2f7] dark:bg-[#141416] shadow-fm-modal overflow-hidden"
+      backdropClassName="bg-[var(--fm-scrim)]"
+      containerClassName="w-full max-w-[480px] rounded-[24px] bg-[var(--fm-canvas)] shadow-fm-modal overflow-hidden"
     >
-      <div className="px-5 py-4 border-b border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between gap-3 bg-white dark:bg-[#1c1c1e]">
+      <div className="px-5 py-4 border-b border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between gap-3 bg-[var(--fm-surface-modal)]">
         <div className="flex items-center gap-2.5">
           <div className="w-8 h-8 rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center">
             <SFBellBadgeFill size={16} aria-hidden="true" />
@@ -114,7 +114,7 @@ export const POReminderSettingsModal: React.FC<POReminderSettingsModalProps> = (
           <div className="px-1.5 text-[11px] font-semibold uppercase tracking-[0.04em] text-[#6e6e73] dark:text-[#98989f]">
             Lịch nhắc giao hàng
           </div>
-          <div className="rounded-[16px] bg-white dark:bg-[#1c1c1e] px-4 divide-y divide-black/[0.055] dark:divide-white/[0.07] shadow-[0_1px_2px_rgba(0,0,0,0.03)] dark:shadow-none">
+          <div className="rounded-[16px] bg-[var(--fm-surface-card)] px-4 divide-y divide-black/[0.055] dark:divide-white/[0.07] shadow-[0_1px_2px_rgba(0,0,0,0.03)] dark:shadow-none">
             <ToggleRow
               label="Bật tự động nhắc giao hàng"
               description="Quét định kỳ lịch giao hàng PO theo múi giờ Việt Nam"
@@ -165,7 +165,7 @@ export const POReminderSettingsModal: React.FC<POReminderSettingsModalProps> = (
                 }}
                 options={NOTIFY_TIME_OPTIONS}
                 className="w-[100px] shrink-0"
-                triggerClassName="h-9 rounded-xl bg-[#f2f2f7] dark:bg-[#2c2c2e] border-0 shadow-none font-semibold tabular-nums text-[13.5px]"
+                triggerClassName="h-9 rounded-xl bg-[var(--fm-surface-input)] border-0 shadow-none font-semibold tabular-nums text-[13.5px]"
               />
             </div>
           </div>
@@ -176,7 +176,7 @@ export const POReminderSettingsModal: React.FC<POReminderSettingsModalProps> = (
           <div className="px-1.5 text-[11px] font-semibold uppercase tracking-[0.04em] text-[#6e6e73] dark:text-[#98989f]">
             Kênh thông báo
           </div>
-          <div className="rounded-[16px] bg-white dark:bg-[#1c1c1e] px-4 divide-y divide-black/[0.055] dark:divide-white/[0.07] shadow-[0_1px_2px_rgba(0,0,0,0.03)] dark:shadow-none">
+          <div className="rounded-[16px] bg-[var(--fm-surface-card)] px-4 divide-y divide-black/[0.055] dark:divide-white/[0.07] shadow-[0_1px_2px_rgba(0,0,0,0.03)] dark:shadow-none">
             <div className="flex items-center justify-between gap-3 py-3">
               <div className="min-w-0">
                 <div className="text-[13.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
@@ -237,7 +237,7 @@ export const POReminderSettingsModal: React.FC<POReminderSettingsModalProps> = (
                     value={emailInput}
                     onChange={(e) => setEmailInput(e.target.value)}
                     placeholder="buyer@company.vn"
-                    className="w-full h-9 px-3 rounded-xl bg-[#f2f2f7] dark:bg-[#2c2c2e] text-[16px] sm:text-[13.5px] text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#6e6e73] dark:placeholder:text-[#98989f] outline-none focus:ring-2 focus:ring-[#0071e3]/30 dark:focus:ring-[#2997ff]/35 transition-shadow duration-micro"
+                    className="w-full h-9 px-3 rounded-xl bg-[var(--fm-surface-input)] focus:bg-[var(--fm-surface-input-focus)] text-[16px] sm:text-[13.5px] text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#6e6e73] dark:placeholder:text-[#98989f] outline-none focus:ring-2 focus:ring-[#0071e3]/30 dark:focus:ring-[#2997ff]/35 transition-colors duration-micro"
                   />
                 </div>
               )}
@@ -246,7 +246,7 @@ export const POReminderSettingsModal: React.FC<POReminderSettingsModalProps> = (
         </div>
       </div>
 
-      <div className="px-5 py-3.5 border-t border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#1c1c1e] flex justify-end gap-2">
+      <div className="px-5 py-3.5 border-t border-black/[0.06] dark:border-white/[0.08] bg-[var(--fm-surface-modal)] flex justify-end gap-2">
         <button
           type="button"
           onClick={onClose}

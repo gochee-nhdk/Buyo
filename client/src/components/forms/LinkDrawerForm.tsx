@@ -235,7 +235,7 @@ export const LinkDrawerForm: React.FC<LinkDrawerFormProps> = ({
                   type="text"
                   autoFocus
                   placeholder="Nhập tên phân nhóm mới..."
-                  className="w-full min-h-[44px] sm:min-h-0 text-[16px] sm:text-[13px] rounded-xl border border-[#0071e3] dark:border-[#2997ff] bg-white dark:bg-[#1c1c1e] px-3.5 py-2 text-[#1d1d1f] dark:text-white placeholder:text-[#6e6e73] dark:placeholder:text-[#98989f] focus:outline-none focus:ring-2 focus:ring-[#0071e3]/35 dark:focus:ring-[#2997ff]/35 transition-colors duration-200 ease-spring font-medium shadow-2xs"
+                  className="w-full min-h-[44px] sm:min-h-0 text-[16px] sm:text-[13px] rounded-xl border border-[#0071e3] dark:border-[#2997ff] bg-[var(--fm-surface-input)] focus:bg-[var(--fm-surface-input-focus)] px-3.5 py-2 text-[#1d1d1f] dark:text-white placeholder:text-[#6e6e73] dark:placeholder:text-[#98989f] focus:outline-none focus:ring-2 focus:ring-[#0071e3]/35 dark:focus:ring-[#2997ff]/35 transition-colors duration-200 ease-spring font-medium shadow-2xs"
                   value={customCategory}
                   onChange={(e) => {
                     setCustomCategory(e.target.value);

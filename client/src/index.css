@@ -891,24 +891,19 @@
   transition-duration: var(--motion-duration-press);
 }
 
-/* 3. visionOS Frosted Floating Sidebar Panel (Low-GPU optimized translucency) */
+/* 3. App Chrome Sidebar Panel (Layer 1 Solid-Surface) */
 .vision-glass-sidebar {
-  background: #ffffff;
-  border-right: 1px solid rgba(0, 0, 0, 0.08);
-  box-shadow: 
-    inset -1px 0 1px 0 rgba(255, 255, 255, 0.75),
-    inset 1px 0 1px 0 rgba(255, 255, 255, 0.5),
-    4px 0 24px -4px rgba(0, 0, 0, 0.03);
+  background: var(--fm-surface-chrome);
+  border-right: 1px solid rgba(15, 23, 42, 0.08);
+  box-shadow: 4px 0 24px -4px rgba(15, 23, 42, 0.03);
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
 }
 
 .dark .vision-glass-sidebar {
-  background: #161618;
-  border-right: 1px solid rgba(255, 255, 255, 0.10);
-  box-shadow: 
-    inset -1px 0 1px 0 rgba(255, 255, 255, 0.15),
-    6px 0 36px -4px rgba(0, 0, 0, 0.65);
+  background: var(--fm-surface-chrome);
+  border-right: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 6px 0 36px -4px rgba(0, 0, 0, 0.55);
 }
 
 /* 4. Solid-Surface Apple HIG Material & Panels (Zero Glass, Zero Blur) */

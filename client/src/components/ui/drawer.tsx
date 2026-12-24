@@ -75,7 +75,7 @@ export const Drawer: React.FC<DrawerProps> = ({
       {/* Solid scrim backdrop (zero blur) */}
       <div
         className={cn(
-          'fixed inset-0 bg-black/40 dark:bg-black/60',
+          'fixed inset-0 bg-[var(--fm-scrim)]',
           isExiting ? 'liquid-backdrop-exit pointer-events-none' : 'liquid-backdrop-enter pointer-events-auto'
         )}
         onClick={handleClose}
@@ -86,14 +86,14 @@ export const Drawer: React.FC<DrawerProps> = ({
         tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
         className={cn(
-          'relative w-full bg-white dark:bg-[#1c1c1e] shadow-fm-modal border-t sm:border border-black/[0.08] dark:border-white/[0.12] rounded-t-window sm:rounded-modal rounded-b-none sm:rounded-b-modal flex flex-col max-h-[calc(100dvh-env(safe-area-inset-top,0px)-0.75rem)] sm:max-h-[90dvh] overflow-hidden z-10 pb-[env(safe-area-inset-bottom,0px)] outline-none',
+          'relative w-full bg-[var(--fm-surface-modal)] shadow-fm-modal border-t sm:border border-black/[0.08] dark:border-white/[0.12] rounded-t-window sm:rounded-modal rounded-b-none sm:rounded-b-modal flex flex-col max-h-[calc(100dvh-env(safe-area-inset-top,0px)-0.75rem)] sm:max-h-[90dvh] overflow-hidden z-10 pb-[env(safe-area-inset-bottom,0px)] outline-none',
           widths[width],
           isExiting ? 'apple-drawer-surface-exit pointer-events-none' : 'apple-drawer-surface-enter pointer-events-auto'
         )}
       >
         {/* Mobile Sheet Drag Indicator Handle */}
         <div aria-hidden="true" className="sm:hidden w-10 h-1.5 rounded-pill bg-black/20 dark:bg-white/20 mx-auto mt-2.5 -mb-1 shrink-0 select-none" />
-        <div className="px-4 sm:px-6 py-3.5 sm:py-5 border-b border-black/[0.06] dark:border-white/10 flex items-center justify-between gap-3 shrink-0 bg-[#fbfbfd] dark:bg-[#222226]">
+        <div className="px-4 sm:px-6 py-3.5 sm:py-5 border-b border-black/[0.06] dark:border-white/10 flex items-center justify-between gap-3 shrink-0 bg-[var(--fm-surface-chrome)]">
           <div className="min-w-0 flex-1">
             {title && (
               <h2 id={titleId} className="text-[17px] sm:text-[19px] font-bold text-fm-textPrimary tracking-tight truncate">

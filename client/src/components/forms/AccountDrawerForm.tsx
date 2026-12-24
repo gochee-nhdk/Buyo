@@ -245,7 +245,7 @@ export const AccountDrawerForm: React.FC<AccountDrawerFormProps> = ({
           <textarea
             id="account-note"
             rows={2}
-            className="w-full text-[16px] sm:text-[13px] rounded-xl border border-black/10 dark:border-white/12 bg-white dark:bg-[#1c1c1e] p-3 text-[#1d1d1f] dark:text-white hover:border-black/20 dark:hover:border-white/25 focus:outline-none focus:ring-2 focus:ring-[#0071e3]/35 dark:focus:ring-[#2997ff]/35 focus:border-[#0071e3] dark:focus:border-[#2997ff] resize-none transition-colors duration-200 ease-spring placeholder:text-[#6e6e73] dark:placeholder:text-[#98989f] shadow-2xs"
+            className="w-full text-[16px] sm:text-[13px] rounded-xl border border-[rgba(15,23,42,0.10)] dark:border-white/12 bg-[var(--fm-surface-input)] focus:bg-[var(--fm-surface-input-focus)] p-3 text-[#1d1d1f] dark:text-white hover:border-black/20 dark:hover:border-white/25 focus:outline-none focus:ring-2 focus:ring-[#0071e3]/35 dark:focus:ring-[#2997ff]/35 focus:border-[#0071e3] dark:focus:border-[#2997ff] resize-none transition-colors duration-200 ease-spring placeholder:text-[#6e6e73] dark:placeholder:text-[#98989f] shadow-2xs"
             placeholder="Ghi chú phân quyền, tài khoản chung hay cá nhân..."
             value={note}
             onChange={(e) => setNote(e.target.value)}

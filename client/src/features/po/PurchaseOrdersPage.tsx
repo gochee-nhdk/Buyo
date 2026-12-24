@@ -1158,7 +1158,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
                 'group relative flex items-center gap-2.5 sm:gap-3 px-3 py-2 sm:px-3.5 sm:py-2.5 rounded-[18px] border-0 text-left select-none touch-manipulation cursor-pointer min-w-0 transition-[transform,background-color] duration-micro ease-spring active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa] focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#070709]',
                 isActive
                   ? activeCard
-                  : 'bg-white dark:bg-[#1c1c1e] shadow-[0_2px_8px_-2px_rgba(0,0,0,0.045),0_1px_2px_rgba(0,0,0,0.02)] dark:shadow-[0_4px_14px_-4px_rgba(0,0,0,0.45)] hover:bg-[#f7f8fa] dark:hover:bg-[#26262e]'
+                  : 'bg-[var(--fm-surface-card)] shadow-[var(--fm-shadow-sm),0_0_0_1px_rgba(15,23,42,0.06)] dark:shadow-[var(--fm-shadow-sm),0_0_0_1px_rgba(255,255,255,0.08)] hover:bg-[var(--fm-surface-row-hover)]'
               )}
             >
               <span
@@ -1212,7 +1212,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
             'relative overflow-hidden rounded-[20px] border border-dashed px-5 py-4 transition-[border-color,background-color] duration-micro ease-smooth',
             isDragOver
               ? 'border-[#0071e3] bg-[#0071e3]/[0.055] dark:bg-[#0a84ff]/[0.14] ring-[3px] ring-[#0071e3]/18 shadow-[0_14px_36px_rgba(0,113,227,0.16)]'
-              : 'border-black/[0.12] dark:border-white/[0.14] bg-white dark:bg-[#1c1c1e] shadow-[0_4px_20px_rgba(0,0,0,0.03)] dark:shadow-[0_6px_24px_rgba(0,0,0,0.36)] hover:border-[#0071e3]/40 dark:hover:border-[#0a84ff]/40'
+              : 'border-black/[0.12] dark:border-white/[0.14] bg-[var(--fm-surface-card)] shadow-[var(--fm-shadow-sm),0_0_0_1px_rgba(15,23,42,0.06)] dark:shadow-[var(--fm-shadow-sm),0_0_0_1px_rgba(255,255,255,0.08)] hover:border-[#0071e3]/40 dark:hover:border-[#0a84ff]/40'
           )}
         >
           <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
@@ -1266,7 +1266,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
 
       {/* Live Streaming Upload Progress Strip (visible only while uploading or reviewing recent batch) */}
       {uploadQueue.length > 0 && (
-        <div className="px-4 py-3 rounded-[18px] bg-white dark:bg-[#1c1c1e] shadow-[0_4px_16px_rgba(0,0,0,0.04)] dark:shadow-[0_4px_16px_rgba(0,0,0,0.32)] space-y-2 page-glide-enter">
+        <div className="px-4 py-3 rounded-[18px] bg-[var(--fm-surface-card)] shadow-[var(--fm-shadow-sm),0_0_0_1px_rgba(15,23,42,0.06)] dark:shadow-[var(--fm-shadow-sm),0_0_0_1px_rgba(255,255,255,0.08)] space-y-2 page-glide-enter">
           <div className="flex items-center justify-between text-[12px]">
             <div className="inline-flex items-center gap-2">
               {isUploading && <SFArrowClockwise size={13} className="animate-spin text-[#0071e3]" />}

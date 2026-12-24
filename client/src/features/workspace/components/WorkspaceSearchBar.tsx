@@ -214,7 +214,7 @@ export const WorkspaceSearchBar: React.FC<WorkspaceSearchBarProps> = React.memo(
                   <div
                     role="listbox"
                     aria-label="Lọc theo nhóm liên kết"
-                    className={`absolute left-0 top-full mt-2 w-60 max-w-[calc(100vw-2rem)] rounded-[18px] bg-white dark:bg-[#1c1c1e] border border-black/[0.08] dark:border-white/[0.14] p-1.5 shadow-fm-popover dark:shadow-fm-popover-dark z-dropdown isolate select-none ${categoryPresence.isExiting ? 'apple-popover-close-tl pointer-events-none' : 'apple-popover-tl'}`}
+                    className={`absolute left-0 top-full mt-2 w-60 max-w-[calc(100vw-2rem)] rounded-[18px] bg-white dark:bg-[#272733] border border-black/[0.08] dark:border-white/[0.14] p-1.5 shadow-fm-popover dark:shadow-fm-popover-dark z-dropdown isolate select-none ${categoryPresence.isExiting ? 'apple-popover-close-tl pointer-events-none' : 'apple-popover-tl'}`}
                   >
                     <div className="max-h-60 overflow-y-auto space-y-0.5 scrollbar-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                       <button
@@ -335,7 +335,7 @@ export const WorkspaceSearchBar: React.FC<WorkspaceSearchBarProps> = React.memo(
                 <div
                   role="listbox"
                   aria-label="Lọc theo loại cửa hàng"
-                  className={`absolute left-0 top-full mt-2 w-60 max-w-[calc(100vw-2rem)] rounded-[18px] bg-white dark:bg-[#1c1c1e] border border-black/[0.08] dark:border-white/[0.14] p-1.5 shadow-fm-popover dark:shadow-fm-popover-dark z-dropdown isolate select-none ${storeTypePresence.isExiting ? 'apple-popover-close-tl pointer-events-none' : 'apple-popover-tl'}`}
+                  className={`absolute left-0 top-full mt-2 w-60 max-w-[calc(100vw-2rem)] rounded-[18px] bg-white dark:bg-[#272733] border border-black/[0.08] dark:border-white/[0.14] p-1.5 shadow-fm-popover dark:shadow-fm-popover-dark z-dropdown isolate select-none ${storeTypePresence.isExiting ? 'apple-popover-close-tl pointer-events-none' : 'apple-popover-tl'}`}
                 >
                   <div className="max-h-60 overflow-y-auto space-y-0.5 scrollbar-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                     <button
