@@ -638,6 +638,31 @@ async function runTests() {
     '11.8c: QuickNoteWindow and OcrSideInspector render native target=_blank anchors with rel="noopener noreferrer"'
   );
 
+  // 11.9: Hardware Resource, Image Editor RAM & Backup Integrity Guards
+  const imageEditorSource = fs.readFileSync(
+    path.join(srcRoot, 'components', 'notes', 'ImageEditorModal.tsx'),
+    'utf8'
+  );
+  const lockScreenSource = fs.readFileSync(
+    path.join(srcRoot, 'components', 'security', 'LocalLockScreen.tsx'),
+    'utf8'
+  );
+  const backupSource = fs.readFileSync(path.join(srcRoot, 'services', 'backupService.ts'), 'utf8');
+  assert(
+    imageEditorSource.includes('MAX_UNDO_HISTORY') &&
+      imageEditorSource.includes('dragBackdropCanvasRef.current.width = 0') &&
+      imageEditorSource.includes('imageCacheRef.current.clear()'),
+    '11.9a: ImageEditorModal caps undo stack and releases canvas/cache buffers on close and unmount'
+  );
+  assert(
+    lockScreenSource.includes('visibilityState') && lockScreenSource.includes('visibilitychange'),
+    '11.9b: LocalLockScreen gates its lockout countdown interval on document.visibilityState'
+  );
+  assert(
+    backupSource.includes("HIDDEN_ZALO_PHONES: 'buyo_hidden_zalo_phones_v1'"),
+    '11.9c: backupService covers buyo_hidden_zalo_phones_v1 in full backup & restore'
+  );
+
   console.log('\n=== ALL COMMERCIAL RELEASE QA UNIT TESTS PASSED! ===');
 }
 

@@ -73,14 +73,26 @@ export const LocalLockScreen: React.FC = () => {
     const initial = updateRemaining();
     if (initial <= 0) return;
 
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible' && updateRemaining() <= 0) {
+        clearInterval(interval);
+        inputRef.current?.focus();
+      }
+    };
+
     const interval = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
       if (updateRemaining() <= 0) {
         clearInterval(interval);
         inputRef.current?.focus();
       }
     }, 500);
 
-    return () => clearInterval(interval);
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
   }, [lockoutUntil]);
 
   // Focus hidden input on lock and handle auto-refocus

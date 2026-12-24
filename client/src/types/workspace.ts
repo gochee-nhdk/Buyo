@@ -239,6 +239,7 @@ export interface FMBackupPayload {
     preferredEmailProvider?: EmailProviderType;
     preferredAiModel?: string;
     analyticsOptOut?: boolean;
+    hiddenZaloPhones?: string[];
     [key: string]: unknown;
   };
   /** Portable unsealed API Key & SMTP vault snapshot - ONLY written inside AES-GCM-256 encrypted backups */

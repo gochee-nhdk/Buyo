@@ -196,7 +196,8 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
 
   const [rotation, setRotation] = useState<number>(0); // 0, 90, 180, 270
 
-  // Annotation & Undo/Redo Snapshot states (preserves history across crops)
+  // Annotation & Undo/Redo Snapshot states (preserves history across crops, bounded for RAM safety)
+  const MAX_UNDO_HISTORY = 50;
   const [annotations, setAnnotations] = useState<Annotation[]>([]);
   const [history, setHistory] = useState<EditorSnapshot[]>([]);
   const [historyIndex, setHistoryIndex] = useState<number>(0);
@@ -360,6 +361,36 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
       window.removeEventListener('resize', scheduleMeasure);
     };
   }, [shouldRender]);
+
+  // Release GPU/RAM canvas buffers and cached crop images whenever modal closes or unmounts
+  useEffect(() => {
+    if (shouldRender) return;
+    if (canvasRef.current) {
+      canvasRef.current.width = 0;
+      canvasRef.current.height = 0;
+    }
+    if (dragBackdropCanvasRef.current) {
+      dragBackdropCanvasRef.current.width = 0;
+      dragBackdropCanvasRef.current.height = 0;
+      dragBackdropCanvasRef.current = null;
+    }
+    imageCacheRef.current.clear();
+  }, [shouldRender]);
+
+  useEffect(() => {
+    return () => {
+      if (canvasRef.current) {
+        canvasRef.current.width = 0;
+        canvasRef.current.height = 0;
+      }
+      if (dragBackdropCanvasRef.current) {
+        dragBackdropCanvasRef.current.width = 0;
+        dragBackdropCanvasRef.current.height = 0;
+        dragBackdropCanvasRef.current = null;
+      }
+      imageCacheRef.current.clear();
+    };
+  }, []);
 
   const handleRequestClose = useCallback(() => {
     const liveInlineText =
@@ -792,14 +823,29 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
     syncInlineBoxDimensions,
   ]);
 
-  // Handle undo/redo state management (full snapshot history including crops)
+  // Handle undo/redo state management (full snapshot history including crops, capped at MAX_UNDO_HISTORY)
   const pushSnapshot = useCallback(
     (snapshot: EditorSnapshot) => {
+      let nextIndex = historyIndex + 1;
       setHistory((prev) => {
         const trimmed = prev.slice(0, historyIndex + 1);
-        return [...trimmed, snapshot];
+        const combined = [...trimmed, snapshot];
+        const bounded =
+          combined.length > MAX_UNDO_HISTORY
+            ? combined.slice(combined.length - MAX_UNDO_HISTORY)
+            : combined;
+        nextIndex = bounded.length - 1;
+        if (combined.length > MAX_UNDO_HISTORY) {
+          const retainedUrls = new Set<string>(
+            [originalImageUrlRef.current, ...bounded.map((s) => s.imageUrl)].filter(Boolean)
+          );
+          for (const key of imageCacheRef.current.keys()) {
+            if (!retainedUrls.has(key)) imageCacheRef.current.delete(key);
+          }
+        }
+        return bounded;
       });
-      setHistoryIndex((prev) => prev + 1);
+      setHistoryIndex(Math.min(nextIndex, MAX_UNDO_HISTORY - 1));
       setAnnotations(snapshot.annotations);
     },
     [historyIndex]

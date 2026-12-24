@@ -124,6 +124,7 @@ const LIVE_KEYS = {
   LEGACY_ANALYTICS_OPT_OUT: 'fm_analytics_opt_out',
   PO_REMINDER_SETTINGS: 'fm_po_reminder_settings_v1',
   SPOTLIGHT_RECENT: 'fm_spotlight_recent',
+  HIDDEN_ZALO_PHONES: 'buyo_hidden_zalo_phones_v1',
   COMPANY_PROFILE: COMPANY_PROFILE_STORAGE_KEY,
   CUSTOM_TEMPLATES: CUSTOM_TEMPLATES_STORAGE_KEY,
 } as const;
@@ -289,6 +290,23 @@ export function collectExportSettings(): FMBackupPayload['settings'] {
             .slice(0, 20);
           if (cleanRecent.length > 0) {
             extraSettings.spotlightRecent = cleanRecent;
+          }
+        }
+      }
+
+      const hiddenZaloRaw = localStorage.getItem(LIVE_KEYS.HIDDEN_ZALO_PHONES);
+      if (hiddenZaloRaw) {
+        const parsedHidden = safeJsonParse<unknown>(hiddenZaloRaw);
+        if (Array.isArray(parsedHidden)) {
+          const cleanHidden = Array.from(
+            new Set(
+              parsedHidden
+                .filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+                .map((item) => item.trim().slice(0, 32))
+            )
+          ).slice(0, 200);
+          if (cleanHidden.length > 0) {
+            extraSettings.hiddenZaloPhones = cleanHidden;
           }
         }
       }
@@ -1991,6 +2009,25 @@ async function importFullBackup(
               .slice(0, 20);
             if (cleanRecent.length > 0) {
               localStorage.setItem(LIVE_KEYS.SPOTLIGHT_RECENT, JSON.stringify(cleanRecent));
+            }
+          }
+          if (Array.isArray(rawSettings.hiddenZaloPhones)) {
+            const incomingHidden = rawSettings.hiddenZaloPhones
+              .filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+              .map((item) => item.trim().slice(0, 32));
+            const existingHidden: string[] = (() => {
+              if (isReplaceMode) return [];
+              const rawExisting = localStorage.getItem(LIVE_KEYS.HIDDEN_ZALO_PHONES);
+              const parsedExisting = rawExisting ? safeJsonParse<unknown>(rawExisting) : null;
+              return Array.isArray(parsedExisting)
+                ? parsedExisting.filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+                : [];
+            })();
+            const mergedHidden = Array.from(new Set([...existingHidden, ...incomingHidden])).slice(0, 200);
+            if (mergedHidden.length > 0) {
+              localStorage.setItem(LIVE_KEYS.HIDDEN_ZALO_PHONES, JSON.stringify(mergedHidden));
+            } else if (isReplaceMode) {
+              localStorage.removeItem(LIVE_KEYS.HIDDEN_ZALO_PHONES);
             }
           }
         }

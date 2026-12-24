@@ -863,6 +863,7 @@ async function runTests() {
     mockLs.store.set('buyo_analytics_opt_out', '1');
     mockLs.store.set('fm_user_preferred_email_provider', 'outlook');
     mockLs.store.set('gemini_preferred_model', 'gemini-4-hydrogen');
+    mockLs.store.set('buyo_hidden_zalo_phones_v1', JSON.stringify(['0941160660', '0918696538']));
     useUiStore.setState({ theme: 'dark', lowPowerMode: true, lowPowerModeUserSet: true, exportExcelIncludePasswords: true });
     await setCachedLocalSecret('fm_user_preferred_reminder_email', 'alerts@buyo.vn');
     await setCachedLocalSecret('fm_gemini_api_keys_pool', JSON.stringify([{ id: 'gk1', name: 'Key1', key: 'AIzaSyRealKey999', isActive: true, status: 'active' }]));
@@ -964,10 +965,11 @@ async function runTests() {
         mockLs.store.get('fm_sidebar_collapsed') === 'true' &&
         mockLs.store.get('fm_today_strip_collapsed') === 'true' &&
         mockLs.store.get('gemini_preferred_model') === 'gemini-4-hydrogen' &&
+        mockLs.store.get('buyo_hidden_zalo_phones_v1') === JSON.stringify(['0941160660', '0918696538']) &&
         (mockLs.store.get('fm_user_preferred_reminder_email') || '').startsWith(VAULT_V2_PREFIX) &&
         getCachedLocalSecret('fm_user_preferred_reminder_email') === 'alerts@buyo.vn' &&
         !mockLs.store.has('fm_preferred_email'),
-      '18.10: ALL canonical localStorage keys restored (vaulted reminder email, buyo_analytics_opt_out, outlook provider, today strip)'
+      '18.10: ALL canonical localStorage keys restored (vaulted reminder email, buyo_analytics_opt_out, outlook provider, today strip, hiddenZaloPhones)'
     );
     const uiAfter = useUiStore.getState();
     assert(
