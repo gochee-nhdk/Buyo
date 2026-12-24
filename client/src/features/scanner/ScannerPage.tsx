@@ -8,10 +8,12 @@ import {
   SFPhotoOnRectangle,
   SFPlus,
   SFSquareAndArrowUp,
-  SFSquareGrid2x2,
+  SFSquareGrid2x2Fill,
   SFTrash,
 } from 'sf-symbols-lib';
 import { SFDocumentViewfinderFill } from 'sf-symbols-lib/monochrome';
+import { Button } from '@/components/ui/button';
+import { CloseButton } from '@/components/ui/close-button';
 import { SegmentedNavigation } from '@/components/ui/SegmentedNavigation';
 import { ConfirmDeleteDialog } from '@/components/ui/ConfirmDeleteDialog';
 import { cn } from '@/lib/utils';
@@ -487,146 +489,163 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({ isActive = true, route
           onOpenShare={() => setShareDocId(activeDoc.id)}
         />
       ) : (
-        <div className="w-full space-y-5 pb-24 page-glide-enter">
-          {/* Header Row */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <h1 className="text-[24px] sm:text-[28px] font-bold tracking-[-0.03em] text-[#1d1d1f] dark:text-[#f5f5f7]">
-                Scanner
-              </h1>
-              <p className="text-[13.5px] text-[#6e6e73] dark:text-[#98989f] mt-0.5">
-                Quét hợp đồng nhiều trang chống mờ, xuất PDF không đóng dấu mờ, lưu cục bộ 100%
-              </p>
-            </div>
-
-            <div className="flex items-center gap-2 shrink-0">
-              <button
-                type="button"
-                disabled={importing}
-                onClick={() => importInputRef.current?.click()}
-                className="h-10 px-4 rounded-full bg-white dark:bg-[#1c1c1e] border border-black/[0.08] dark:border-white/[0.12] hover:bg-[#e8e8ed] dark:hover:bg-[#2c2c2e] active:scale-[0.98] text-[13.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] flex items-center gap-2 transition-[background-color,transform] duration-hover ease-spring cursor-pointer"
-              >
-                <SFPhotoOnRectangle size={15} className="text-[#0071e3] dark:text-[#2997ff]" />
-                <span>Nhập ảnh / PDF</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setCameraTargetDocId(null);
-                  setCameraOpen(true);
-                }}
-                className="h-10 px-4 rounded-full bg-[#0071e3] hover:bg-[#0077ed] active:scale-[0.98] text-white text-[13.5px] font-semibold flex items-center gap-2 transition-[transform,background-color] duration-hover ease-spring cursor-pointer"
-              >
-                <SFPlus size={15} />
-                <span>Quét mới</span>
-              </button>
-            </div>
-          </div>
-
-          {/* Search & View Switcher */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="relative flex-1 max-w-md">
-              <SFMagnifyingglass
-                size={15}
-                className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#6e6e73] dark:text-[#a1a1a6] pointer-events-none"
-              />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Tìm tên tài liệu, thẻ, nội dung OCR..."
-                className="w-full h-10 pl-10 pr-9 rounded-full bg-white dark:bg-[#1c1c1e] border border-black/[0.08] dark:border-white/[0.12] text-[13.5px] text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#6e6e73] dark:placeholder:text-[#8e8e93] outline-none focus:ring-2 focus:ring-[#0071e3]/35 focus:border-[#0071e3] transition-colors duration-hover"
-              />
-              {searchQuery && (
-                <button
-                  type="button"
-                  onClick={() => setSearchQuery('')}
-                  aria-label="Xóa từ khóa tìm kiếm"
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-black/[0.08] dark:bg-white/[0.14] hover:bg-black/[0.14] dark:hover:bg-white/[0.22] text-[#1d1d1f] dark:text-white text-[11px] font-bold flex items-center justify-center transition-colors duration-micro cursor-pointer"
-                >
-                  ×
-                </button>
-              )}
-            </div>
-
-            <SegmentedNavigation
-              label="Chế độ hiển thị thư viện"
-              activeId={viewMode}
-              onChange={(id) => setViewMode(id as 'grid' | 'list')}
-              items={[
-                { id: 'list', label: 'Danh sách', icon: <SFListBullet size={14} /> },
-                { id: 'grid', label: 'Lưới', icon: <SFSquareGrid2x2 size={14} /> },
-              ]}
-            />
-          </div>
-
-          {/* Empty State or Library Content */}
-          {loading && documents.length === 0 ? (
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
-              {Array.from({ length: 5 }).map((_, i) => (
-                <div
-                  key={i}
-                  className="rounded-[20px] bg-white dark:bg-[#1c1c1e] border border-black/[0.06] dark:border-white/10 p-3 space-y-3"
-                >
-                  <div className="aspect-[3/4] rounded-[14px] bg-black/[0.05] dark:bg-white/[0.06]" />
-                  <div className="h-3.5 w-3/4 rounded-full bg-black/[0.06] dark:bg-white/[0.08]" />
-                  <div className="h-3 w-1/2 rounded-full bg-black/[0.04] dark:bg-white/[0.05]" />
-                </div>
-              ))}
-            </div>
-          ) : filteredDocs.length === 0 ? (
-            <div className="rounded-[24px] bg-white dark:bg-[#1c1c1e] border border-black/[0.06] dark:border-white/10 px-6 py-16 text-center max-w-2xl mx-auto">
-              <div className="w-14 h-14 mx-auto rounded-2xl bg-[#0071e3]/10 dark:bg-[#0a84ff]/16 text-[#0071e3] dark:text-[#2997ff] flex items-center justify-center mb-4">
-                <SFDocumentViewfinderFill size={28} />
+        <div className="w-full pb-[calc(env(safe-area-inset-bottom,0px)+5.5rem)]">
+          {/* Unified Buyo Sticky Sub-Header (1:1 parity with Workspace & Settings) */}
+          <div className="sticky-liquid-header -mx-4 sm:-mx-5 lg:-mx-6 px-4 sm:px-5 lg:px-6 py-3">
+            <div className="max-w-7xl mx-auto flex flex-col lg:flex-row lg:items-center justify-between gap-3 lg:gap-4">
+              <div className="max-w-full overflow-x-auto scrollbar-none flex-shrink-0">
+                <SegmentedNavigation
+                  label="Chế độ hiển thị thư viện"
+                  activeId={viewMode}
+                  onChange={(id) => setViewMode(id as 'grid' | 'list')}
+                  items={[
+                    { id: 'grid', label: 'Lưới', icon: <SFSquareGrid2x2Fill size={15} /> },
+                    { id: 'list', label: 'Danh sách', icon: <SFListBullet size={15} /> },
+                  ]}
+                />
               </div>
-              <h2 className="text-[18px] font-bold text-[#1d1d1f] dark:text-[#f5f5f7]">
-                {documents.length === 0
-                  ? 'Chưa có tài liệu quét nào'
-                  : 'Không tìm thấy tài liệu phù hợp'}
-              </h2>
-              <p className="text-[13.5px] text-[#6e6e73] dark:text-[#98989f] mt-1.5 max-w-md mx-auto">
-                {documents.length === 0
-                  ? 'Nhấn Quét mới để chụp trực tiếp bằng camera, kéo thả ảnh hoặc PDF vào trang này, hoặc nhấn Ctrl+V để dán ảnh.'
-                  : 'Thử đổi từ khóa tìm kiếm.'}
-              </p>
-              {documents.length === 0 && (
-                <div className="flex items-center justify-center gap-2.5 mt-5">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setCameraTargetDocId(null);
-                      setCameraOpen(true);
-                    }}
-                    className="h-10 px-5 rounded-full bg-[#0071e3] hover:bg-[#0077ed] text-white text-[13.5px] font-semibold flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <SFPlus size={14} />
-                    <span>Quét mới</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => importInputRef.current?.click()}
-                    className="h-10 px-4 rounded-full bg-[#f5f5f7] dark:bg-[#2c2c2e] text-[13.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] cursor-pointer"
-                  >
-                    Nhập ảnh / PDF
-                  </button>
-                </div>
-              )}
+
+              <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap shrink-0">
+                <Button
+                  variant="liquiGlass"
+                  size="sm"
+                  disabled={importing}
+                  className="h-[38px] px-3.5 sm:px-4 rounded-full text-[13px] leading-none font-medium whitespace-nowrap shrink-0"
+                  onClick={() => importInputRef.current?.click()}
+                  icon={<SFPhotoOnRectangle size={14} className="text-[#0066cc] dark:text-[#2997ff]" />}
+                >
+                  Nhập ảnh / PDF
+                </Button>
+
+                <Button
+                  variant="primary"
+                  className="h-[38px] px-4 rounded-full text-[13px] leading-none font-semibold shadow-sm flex-1 basis-full sm:basis-auto sm:flex-initial justify-center whitespace-nowrap shrink-0"
+                  onClick={() => {
+                    setCameraTargetDocId(null);
+                    setCameraOpen(true);
+                  }}
+                  icon={<SFPlus size={15} />}
+                >
+                  Quét mới
+                </Button>
+              </div>
             </div>
-          ) : viewMode === 'grid' ? (
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
-              {filteredDocs.map((doc) => {
-                const selected = selectedDocIds.includes(doc.id);
-                return (
-                  <div
-                    key={doc.id}
-                    className={cn(
-                      'group relative rounded-[20px] bg-white dark:bg-[#1c1c1e] border overflow-hidden transform-gpu hover:-translate-y-0.5 transition-[transform,border-color,box-shadow] duration-hover ease-spring',
-                      selected
-                        ? 'border-[#0071e3] dark:border-[#0a84ff] ring-2 ring-[#0071e3]/25 shadow-md'
-                        : 'border-black/[0.07] dark:border-white/10 hover:border-black/15 dark:hover:border-white/20 hover:shadow-md'
-                    )}
+          </div>
+
+          {/* Centered max-w-7xl Content Column */}
+          <div className="max-w-7xl mx-auto space-y-4 mt-4 page-glide-enter">
+            {/* Unified Search Bar Card (1:1 parity with WorkspaceSearchBar) */}
+            <div className="glass-material rounded-[20px] p-3 sm:p-3.5 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 sm:gap-3 shadow-xs">
+              <div className="relative w-full sm:w-80 md:w-96 shrink-0 group">
+                <SFMagnifyingglass
+                  size={16}
+                  className="text-[#76767b] dark:text-[#a1a1a6] group-focus-within:text-[#0071e3] dark:group-focus-within:text-[#2997ff] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none transition-colors"
+                />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  aria-label="Tìm tài liệu quét"
+                  placeholder="Tìm tên tài liệu, thẻ, nội dung OCR..."
+                  className="glass-input w-full text-[16px] sm:text-[13px] rounded-full pl-9 pr-9 py-2 placeholder:text-[#6e6e73] dark:placeholder:text-[#98989f]"
+                />
+                {searchQuery ? (
+                  <CloseButton
+                    onClick={() => setSearchQuery('')}
+                    size="xs"
+                    className="absolute right-2.5 inset-y-0 my-auto"
+                    label="Xóa từ khóa tìm kiếm"
+                    title="Xóa"
+                  />
+                ) : (
+                  <kbd
+                    aria-hidden="true"
+                    className="hidden md:inline-flex items-center justify-center px-1.5 py-0.5 text-[10px] font-mono rounded-md bg-black/[0.04] dark:bg-white/[0.08] border border-black/[0.08] dark:border-white/[0.1] text-[#86868b] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"
                   >
+                    Ctrl+V
+                  </kbd>
+                )}
+              </div>
+
+              <div className="flex items-center justify-between sm:justify-end gap-3 text-[12.5px] text-[#6e6e73] dark:text-[#98989f] px-1">
+                <span className="tabular-nums">
+                  Hiển thị:{' '}
+                  <strong className="font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
+                    {filteredDocs.length}
+                  </strong>{' '}
+                  tài liệu
+                </span>
+              </div>
+            </div>
+
+            {/* Empty State or Library Content */}
+            {loading && documents.length === 0 ? (
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+                {Array.from({ length: 5 }).map((_, i) => (
+                  <div
+                    key={i}
+                    className="glass-material rounded-[20px] p-3 space-y-3 shadow-xs"
+                  >
+                    <div className="aspect-[3/4] rounded-[14px] bg-black/[0.05] dark:bg-white/[0.06]" />
+                    <div className="h-3.5 w-3/4 rounded-full bg-black/[0.06] dark:bg-white/[0.08]" />
+                    <div className="h-3 w-1/2 rounded-full bg-black/[0.04] dark:bg-white/[0.05]" />
+                  </div>
+                ))}
+              </div>
+            ) : filteredDocs.length === 0 ? (
+              <div className="glass-material rounded-[20px] px-6 py-16 text-center shadow-xs">
+                <div className="w-14 h-14 mx-auto rounded-2xl bg-[#0071e3]/10 dark:bg-[#0a84ff]/16 text-[#0071e3] dark:text-[#2997ff] flex items-center justify-center mb-4">
+                  <SFDocumentViewfinderFill size={28} />
+                </div>
+                <h2 className="text-[17px] font-bold tracking-[-0.015em] text-[#1d1d1f] dark:text-[#f5f5f7]">
+                  {documents.length === 0
+                    ? 'Chưa có tài liệu quét nào'
+                    : 'Không tìm thấy tài liệu phù hợp'}
+                </h2>
+                <p className="text-[13.5px] text-[#6e6e73] dark:text-[#98989f] mt-1.5 max-w-md mx-auto leading-relaxed">
+                  {documents.length === 0
+                    ? 'Nhấn Quét mới để chụp trực tiếp bằng camera, kéo thả ảnh hoặc PDF vào trang này, hoặc nhấn Ctrl+V để dán ảnh.'
+                    : 'Thử đổi từ khóa tìm kiếm.'}
+                </p>
+                {documents.length === 0 && (
+                  <div className="flex items-center justify-center gap-2.5 mt-5">
+                    <Button
+                      variant="primary"
+                      className="h-[38px] px-5 rounded-full text-[13px] leading-none font-semibold shadow-sm"
+                      onClick={() => {
+                        setCameraTargetDocId(null);
+                        setCameraOpen(true);
+                      }}
+                      icon={<SFPlus size={14} />}
+                    >
+                      Quét mới
+                    </Button>
+                    <Button
+                      variant="liquiGlass"
+                      size="sm"
+                      className="h-[38px] px-4 rounded-full text-[13px] leading-none font-medium"
+                      onClick={() => importInputRef.current?.click()}
+                      icon={<SFPhotoOnRectangle size={14} className="text-[#0066cc] dark:text-[#2997ff]" />}
+                    >
+                      Nhập ảnh / PDF
+                    </Button>
+                  </div>
+                )}
+              </div>
+            ) : viewMode === 'grid' ? (
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+                {filteredDocs.map((doc) => {
+                  const selected = selectedDocIds.includes(doc.id);
+                  return (
+                    <div
+                      key={doc.id}
+                      className={cn(
+                        'group relative glass-material rounded-[20px] overflow-hidden transform-gpu hover:-translate-y-0.5 transition-[transform,border-color,box-shadow] duration-hover ease-spring shadow-xs',
+                        selected
+                          ? 'ring-2 ring-[#0071e3]/35 border-[#0071e3] dark:border-[#0a84ff] shadow-md'
+                          : 'hover:shadow-md'
+                      )}
+                    >
                     {/* Selection Checkbox */}
                     <button
                       type="button"
@@ -700,7 +719,7 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({ isActive = true, route
               })}
             </div>
           ) : (
-            <div className="rounded-[20px] bg-white dark:bg-[#1c1c1e] border border-black/[0.07] dark:border-white/10 overflow-hidden divide-y divide-black/[0.06] dark:divide-white/10">
+            <div className="glass-material rounded-[20px] overflow-hidden divide-y divide-black/[0.06] dark:divide-white/10 shadow-xs">
               {filteredDocs.map((doc) => {
                 const selected = selectedDocIds.includes(doc.id);
                 return (
@@ -766,6 +785,7 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({ isActive = true, route
               })}
             </div>
           )}
+          </div>
 
           {/* Multi-select Floating Bottom Bar */}
           {selectedDocIds.length > 0 && (

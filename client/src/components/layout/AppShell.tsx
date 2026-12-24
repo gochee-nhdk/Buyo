@@ -89,29 +89,34 @@ const RouteMountSkeleton: React.FC<{ variant?: RouteSkeletonVariant }> = ({ vari
         role="status"
         aria-busy="true"
         aria-label="Đang tải Scanner"
-        className="w-full pt-4 sm:pt-5 lg:pt-6 space-y-5 page-glide-enter"
+        className="w-full page-glide-enter"
       >
-        <div className="flex items-center justify-between gap-4">
-          <div className="space-y-2">
-            <div className="h-7 w-44 rounded-full bg-black/[0.06] dark:bg-white/[0.08]" />
-            <div className="h-3.5 w-72 max-w-[75vw] rounded-full bg-black/[0.04] dark:bg-white/[0.05]" />
-          </div>
-          <div className="flex items-center gap-2">
-            <div className="h-10 w-32 rounded-full bg-black/[0.05] dark:bg-white/[0.06]" />
-            <div className="h-10 w-36 rounded-full bg-black/[0.07] dark:bg-white/[0.09]" />
+        <div className="sticky-liquid-header -mx-4 sm:-mx-5 lg:-mx-6 px-4 sm:px-5 lg:px-6 py-3">
+          <div className="max-w-7xl mx-auto flex items-center justify-between gap-4">
+            <div className="h-[38px] w-44 rounded-full bg-black/[0.06] dark:bg-white/[0.08]" />
+            <div className="flex items-center gap-2">
+              <div className="h-[38px] w-32 rounded-full bg-black/[0.05] dark:bg-white/[0.06]" />
+              <div className="h-[38px] w-28 rounded-full bg-black/[0.07] dark:bg-white/[0.09]" />
+            </div>
           </div>
         </div>
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
-          {Array.from({ length: 5 }).map((_, idx) => (
-            <div
-              key={idx}
-              className="rounded-[20px] bg-white dark:bg-[#1c1c1e] border border-black/[0.05] dark:border-white/[0.06] p-3 space-y-3"
-            >
-              <div className="aspect-[3/4] rounded-[14px] bg-black/[0.05] dark:bg-white/[0.06]" />
-              <div className="h-3.5 w-3/4 rounded-full bg-black/[0.06] dark:bg-white/[0.08]" />
-              <div className="h-3 w-1/2 rounded-full bg-black/[0.04] dark:bg-white/[0.05]" />
-            </div>
-          ))}
+        <div className="max-w-7xl mx-auto space-y-4 mt-4">
+          <div className="glass-material rounded-[20px] p-3.5 flex items-center justify-between">
+            <div className="h-9 w-80 rounded-full bg-black/[0.05] dark:bg-white/[0.06]" />
+            <div className="h-4 w-28 rounded-full bg-black/[0.05] dark:bg-white/[0.06]" />
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+            {Array.from({ length: 5 }).map((_, idx) => (
+              <div
+                key={idx}
+                className="glass-material rounded-[20px] p-3 space-y-3"
+              >
+                <div className="aspect-[3/4] rounded-[14px] bg-black/[0.05] dark:bg-white/[0.06]" />
+                <div className="h-3.5 w-3/4 rounded-full bg-black/[0.06] dark:bg-white/[0.08]" />
+                <div className="h-3 w-1/2 rounded-full bg-black/[0.04] dark:bg-white/[0.05]" />
+              </div>
+            ))}
+          </div>
         </div>
       </div>
     );
