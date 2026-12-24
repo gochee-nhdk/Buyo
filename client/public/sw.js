@@ -82,10 +82,31 @@ self.addEventListener('message', (event) => {
   }
 });
 
+async function purgePoisonedAssetEntries(cacheName) {
+  try {
+    const cache = await caches.open(cacheName);
+    const keys = await cache.keys();
+    await Promise.all(
+      keys.map(async (req) => {
+        try {
+          const u = new URL(req.url);
+          if (!u.pathname.startsWith('/assets/')) return;
+          const res = await cache.match(req);
+          const ct = (res && res.headers.get('content-type') || '').toLowerCase();
+          if (ct.includes('text/html')) {
+            await cache.delete(req);
+          }
+        } catch (_) {}
+      })
+    );
+  } catch (_) {}
+}
+
 self.addEventListener('activate', (event) => {
   const cleanOldCaches = caches
     .keys()
     .then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))
+    .then(() => purgePoisonedAssetEntries(CACHE_NAME))
     .catch(() => {});
 
   const enableNavPreload = self.registration.navigationPreload
@@ -130,20 +151,27 @@ self.addEventListener('fetch', (event) => {
 
   if (!isCacheableStaticPath(url.pathname)) return;
 
-  // Versioned hashed assets (/assets/*): cache-first; shell files: stale-while-revalidate
+  // Versioned hashed assets (/assets/*): cache-first with strict MIME check to prevent SPA HTML cache poisoning
   if (url.pathname.startsWith('/assets/')) {
     event.respondWith(
       caches.match(req).then((cached) => {
-        if (cached) return cached;
+        if (cached) {
+          const cachedType = (cached.headers.get('content-type') || '').toLowerCase();
+          if (!cachedType.includes('text/html')) return cached;
+          caches.open(CACHE_NAME).then((cache) => cache.delete(req)).catch(() => {});
+        }
         return fetch(req)
           .then((res) => {
-            if (res && res.ok) {
-              const copy = res.clone();
-              caches
-                .open(CACHE_NAME)
-                .then((cache) => cache.put(req, copy).then(() => trimCache(CACHE_NAME, MAX_CACHE_ENTRIES)))
-                .catch(() => {});
+            if (!res || !res.ok) return res || Response.error();
+            const contentType = (res.headers.get('content-type') || '').toLowerCase();
+            if (contentType.includes('text/html')) {
+              return Response.error();
             }
+            const copy = res.clone();
+            caches
+              .open(CACHE_NAME)
+              .then((cache) => cache.put(req, copy).then(() => trimCache(CACHE_NAME, MAX_CACHE_ENTRIES)))
+              .catch(() => {});
             return res;
           })
           .catch(() => Response.error());

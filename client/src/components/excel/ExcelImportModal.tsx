@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button';
 import { CloseButton } from '@/components/ui/close-button';
 import { AppleLiquidDialog } from '@/components/ui/AppleLiquidDialog';
 import { AppleListbox } from '@/components/ui/AppleListbox';
+import { SegmentedNavigation } from '@/components/ui/SegmentedNavigation';
 import { useAppleTabSpring, motionTokens } from '@/lib/motion';
 import { ImportPreviewResult, DuplicateStrategy, ExcelTargetDataset } from '@/types/workspace';
 import { useUiStore } from '@/stores/ui-store';
@@ -250,42 +251,18 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
         <CloseButton onClick={handleClose} size="md" />
       </div>
 
-      {/* Mode Switcher */}
+      {/* Mode Switcher (shared Apple spring sliding pill) */}
       <div className="px-5 sm:px-6 pt-3.5 pb-1 bg-[#f5f5f7] dark:bg-[#161618] shrink-0">
-        <div
-          role="tablist"
-          aria-label="Chế độ nhập hoặc xuất Excel"
-          className="grid grid-cols-2 gap-1 p-1 rounded-[12px] bg-black/[0.05] dark:bg-[#242426]"
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mode === 'import'}
-            onClick={() => setMode('import')}
-            className={`px-3 py-1.5 rounded-[9px] text-[13px] font-semibold transition-[background-color,color] duration-150 cursor-pointer flex items-center justify-center gap-1.5 ${
-              mode === 'import'
-                ? 'bg-white dark:bg-[#3a3a3c] text-[#1d1d1f] dark:text-[#f5f5f7] shadow-[0_1px_3px_rgba(0,0,0,0.1)]'
-                : 'text-[#6e6e73] dark:text-[#aeaeb2] hover:text-[#1d1d1f] dark:hover:text-[#f5f5f7]'
-            }`}
-          >
-            <SFArrowUpDocument size={14} />
-            <span>Nhập dữ liệu</span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mode === 'export'}
-            onClick={() => setMode('export')}
-            className={`px-3 py-1.5 rounded-[9px] text-[13px] font-semibold transition-[background-color,color] duration-150 cursor-pointer flex items-center justify-center gap-1.5 ${
-              mode === 'export'
-                ? 'bg-white dark:bg-[#3a3a3c] text-[#1d1d1f] dark:text-[#f5f5f7] shadow-[0_1px_3px_rgba(0,0,0,0.1)]'
-                : 'text-[#6e6e73] dark:text-[#aeaeb2] hover:text-[#1d1d1f] dark:hover:text-[#f5f5f7]'
-            }`}
-          >
-            <SFArrowDownDocument size={14} />
-            <span>Xuất dữ liệu</span>
-          </button>
-        </div>
+        <SegmentedNavigation
+          fullWidth
+          label="Chế độ nhập hoặc xuất Excel"
+          activeId={mode}
+          onChange={(id) => setMode(id as 'import' | 'export')}
+          items={[
+            { id: 'import', label: 'Nhập dữ liệu', icon: <SFArrowUpDocument size={14} /> },
+            { id: 'export', label: 'Xuất dữ liệu', icon: <SFArrowDownDocument size={14} /> },
+          ]}
+        />
       </div>
 
       {/* Content Body */}
