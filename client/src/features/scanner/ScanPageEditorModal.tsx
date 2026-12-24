@@ -25,7 +25,11 @@ import {
   type ScanRotation,
   type ScannedPage,
 } from '@/types/scanner';
-import { processScanPage, rotateImageBlobClockwise } from '@/services/scanner/imageProcessor';
+import {
+  generateFilterThumbnails,
+  processScanPage,
+  rotateImageBlobClockwise,
+} from '@/services/scanner/imageProcessor';
 import { WebGLScanRenderer } from '@/services/scanner/webglPipeline';
 import { useBlobUrl } from './useBlobUrl';
 
@@ -74,6 +78,7 @@ export const ScanPageEditorModal: React.FC<ScanPageEditorModalProps> = ({
   const [rendering, setRendering] = useState(false);
   const [saving, setSaving] = useState(false);
   const [gpuReady, setGpuReady] = useState(false);
+  const [gpuDims, setGpuDims] = useState<{ w: number; h: number }>({ w: 3, h: 4 });
 
   // Corner drag & 2.5x Magnifier Loupe state
   const [activeCorner, setActiveCorner] = useState<number | null>(null);
@@ -97,14 +102,15 @@ export const ScanPageEditorModal: React.FC<ScanPageEditorModalProps> = ({
     setAdjustments(page.adjustments ? { ...page.adjustments } : { ...DEFAULT_SCAN_ADJUSTMENTS });
     previewBlobRef.current = page.processedBlob;
     setPreviewBlob(page.processedBlob);
+    setGpuDims({ w: Math.max(1, page.width || 3), h: Math.max(1, page.height || 4) });
     setApplyToAllPages(false);
     setMode('filter');
     setActiveCorner(null);
   }, [isOpen, page]);
 
-  // Initialize WebGL2 GPU renderer and upload original image texture once per opened page
+  // Initialize WebGL2 GPU renderer ONCE per opened page (never torn down on mode switches)
   useEffect(() => {
-    if (!isOpen || !page || mode === 'crop') {
+    if (!isOpen || !page) {
       setGpuReady(false);
       return;
     }
@@ -168,11 +174,11 @@ export const ScanPageEditorModal: React.FC<ScanPageEditorModalProps> = ({
       }
       setGpuReady(false);
     };
-  }, [isOpen, page, mode]);
+  }, [isOpen, page]);
 
   // Synchronous <12ms GPU preview draw whenever rotation, filter, quad, or adjustments change
   useEffect(() => {
-    if (!gpuReady || mode === 'crop') return;
+    if (!gpuReady) return;
     const renderer = gpuRendererRef.current;
     if (!renderer || !renderer.isReady) {
       setGpuReady(false);
@@ -181,16 +187,20 @@ export const ScanPageEditorModal: React.FC<ScanPageEditorModalProps> = ({
     const res = renderer.render({ quad, filter, rotation, adjustments, maxEdge: 1280 });
     if (!res.ok) {
       setGpuReady(false);
+    } else if (res.width > 0 && res.height > 0) {
+      setGpuDims((prev) =>
+        prev.w === res.width && prev.h === res.height ? prev : { w: res.width, h: res.height }
+      );
     }
-  }, [gpuReady, mode, quad, filter, rotation, adjustments]);
+  }, [gpuReady, quad, filter, rotation, adjustments]);
 
-  // Instant 0ms 90-degree visual rotation (GPU uniform update when active, fast canvas fallback otherwise)
+  // Instant 0ms 90-degree visual rotation across ALL 3 modes (crop, filter, adjust)
   const handleRotate90 = useCallback(() => {
-    setRotation((prev) => {
-      const next = (((prev + 90) % 360) as ScanRotation);
-      rotationRef.current = next;
-      return next;
-    });
+    const next = (((rotationRef.current + 90) % 360) as ScanRotation);
+    rotationRef.current = next;
+    setRotation(next);
+    setMode((prevMode) => (prevMode === 'crop' ? 'filter' : prevMode));
+
     if (gpuRendererRef.current?.isReady) {
       return;
     }
@@ -230,33 +240,34 @@ export const ScanPageEditorModal: React.FC<ScanPageEditorModalProps> = ({
     };
   }, [shouldRender, saving, onClose, handleRotate90]);
 
-  // Generate compact filter strip thumbnails once per opened page
+  // Generate all 6 filter strip thumbnails from ONE single downsampled decode (<25ms total)
   useEffect(() => {
     if (!isOpen || !page) return;
     let cancelled = false;
     const createdUrls: string[] = [];
 
     const buildThumbs = async () => {
-      const next: Partial<Record<ScanFilterId, string>> = {};
-      for (const f of SCAN_FILTERS) {
-        if (cancelled) break;
-        try {
-          const res = await processScanPage(page.originalBlob, {
-            quad: page.quad || DEFAULT_FALLBACK_QUAD,
-            filter: f.id,
-            rotation: page.rotation || 0,
-            adjustments: DEFAULT_SCAN_ADJUSTMENTS,
-            maxEdgeOverride: 180,
-            jpegQuality: 0.7,
-          });
-          if (cancelled) break;
-          const u = URL.createObjectURL(res.thumbBlob);
-          createdUrls.push(u);
-          next[f.id] = u;
-          setFilterThumbs({ ...next });
-        } catch {
-          // Ignore individual thumb failure
+      try {
+        const blobs = await generateFilterThumbnails(page.originalBlob, {
+          quad: page.quad || DEFAULT_FALLBACK_QUAD,
+          rotation: page.rotation || 0,
+          filters: SCAN_FILTERS.map((f) => f.id),
+          maxEdge: 180,
+          jpegQuality: 0.7,
+        });
+        if (cancelled) return;
+        const next: Partial<Record<ScanFilterId, string>> = {};
+        for (const f of SCAN_FILTERS) {
+          const b = blobs[f.id];
+          if (b) {
+            const u = URL.createObjectURL(b);
+            createdUrls.push(u);
+            next[f.id] = u;
+          }
         }
+        setFilterThumbs(next);
+      } catch {
+        // Ignore thumbnail generation error cleanly
       }
     };
 
@@ -557,91 +568,102 @@ export const ScanPageEditorModal: React.FC<ScanPageEditorModalProps> = ({
         ref={stageRef}
         className="relative flex-1 min-h-0 flex items-center justify-center p-4 sm:p-6 overflow-hidden"
       >
-        {mode === 'crop' ? (
-          <div className="relative inline-flex items-center justify-center max-w-full max-h-full">
-            {originalUrl && (
-              <img
-                ref={imgRef}
-                src={originalUrl}
-                alt="Ảnh gốc để cắt góc"
-                draggable={false}
-                className="max-w-full max-h-[calc(100vh-270px)] object-contain rounded-[10px] block"
-              />
-            )}
-
-            {/* SVG Quad Overlay */}
-            <svg
-              viewBox="0 0 100 100"
-              preserveAspectRatio="none"
-              className="absolute inset-0 w-full h-full pointer-events-none"
-            >
-              <polygon
-                points={quad.map((p) => `${p.x * 100},${p.y * 100}`).join(' ')}
-                fill="rgba(10, 132, 255, 0.14)"
-                stroke="#0a84ff"
-                strokeWidth="0.65"
-                vectorEffect="non-scaling-stroke"
-              />
-            </svg>
-
-            {/* 4 Corner Drag Handles (44x44px touch hit target) */}
-            {quad.map((pt, idx) => (
-              <button
-                key={idx}
-                type="button"
-                aria-label={HANDLE_LABELS[idx]}
-                onPointerDown={(e) => {
-                  e.preventDefault();
-                  setActiveCorner(idx);
-                  updateCornerFromPointer(e.clientX, e.clientY, idx);
-                }}
-                style={{
-                  left: `${pt.x * 100}%`,
-                  top: `${pt.y * 100}%`,
-                }}
-                className="absolute -translate-x-1/2 -translate-y-1/2 w-[44px] h-[44px] flex items-center justify-center touch-none cursor-grab active:cursor-grabbing"
-              >
-                <span
-                  className={cn(
-                    'w-6 h-6 rounded-full border-[3px] border-white bg-[#0a84ff] shadow-lg transition-transform duration-150',
-                    activeCorner === idx && 'scale-125'
-                  )}
-                />
-              </button>
-            ))}
-
-            {/* Floating 2.5x Magnifier Loupe */}
-            {activeCorner !== null && (
-              <div
-                className={cn(
-                  'absolute top-3 z-20 w-[124px] h-[124px] rounded-full overflow-hidden border-[3px] border-white shadow-2xl pointer-events-none bg-black',
-                  quad[activeCorner].x < 0.5 ? 'right-3' : 'left-3'
-                )}
-              >
-                <canvas ref={loupeCanvasRef} width={124} height={124} className="w-full h-full block" />
-              </div>
-            )}
-          </div>
-        ) : (
-          <div className="relative flex items-center justify-center max-w-full max-h-full">
-            <canvas
-              ref={gpuCanvasRef}
-              aria-label="Xem trước trang sau xử lý GPU"
-              className={cn(
-                'max-w-full max-h-[calc(100vh-270px)] w-auto h-auto object-contain rounded-[10px] shadow-2xl bg-white dark:bg-white',
-                !gpuReady && 'hidden'
-              )}
+        {/* Crop Stage (toggled via CSS so WebGL2 canvas stays alive across mode switches) */}
+        <div
+          className={cn(
+            'relative inline-flex items-center justify-center max-w-full max-h-full',
+            mode !== 'crop' && 'hidden'
+          )}
+        >
+          {originalUrl && (
+            <img
+              ref={imgRef}
+              src={originalUrl}
+              alt="Ảnh gốc để cắt góc"
+              draggable={false}
+              className="max-w-full max-h-[calc(100vh-270px)] object-contain rounded-[10px] block"
             />
-            {!gpuReady && previewUrl && (
-              <img
-                src={previewUrl}
-                alt="Xem trước trang sau xử lý"
-                draggable={false}
-                className="max-w-full max-h-[calc(100vh-270px)] object-contain rounded-[10px] shadow-2xl bg-white dark:bg-white"
+          )}
+
+          {/* SVG Quad Overlay */}
+          <svg
+            viewBox="0 0 100 100"
+            preserveAspectRatio="none"
+            className="absolute inset-0 w-full h-full pointer-events-none"
+          >
+            <polygon
+              points={quad.map((p) => `${p.x * 100},${p.y * 100}`).join(' ')}
+              fill="rgba(10, 132, 255, 0.14)"
+              stroke="#0a84ff"
+              strokeWidth="0.65"
+              vectorEffect="non-scaling-stroke"
+            />
+          </svg>
+
+          {/* 4 Corner Drag Handles (44x44px touch hit target) */}
+          {quad.map((pt, idx) => (
+            <button
+              key={idx}
+              type="button"
+              aria-label={HANDLE_LABELS[idx]}
+              onPointerDown={(e) => {
+                e.preventDefault();
+                setActiveCorner(idx);
+                updateCornerFromPointer(e.clientX, e.clientY, idx);
+              }}
+              style={{
+                left: `${pt.x * 100}%`,
+                top: `${pt.y * 100}%`,
+              }}
+              className="absolute -translate-x-1/2 -translate-y-1/2 w-[44px] h-[44px] flex items-center justify-center touch-none cursor-grab active:cursor-grabbing"
+            >
+              <span
+                className={cn(
+                  'w-6 h-6 rounded-full border-[3px] border-white bg-[#0a84ff] shadow-lg transition-transform duration-150',
+                  activeCorner === idx && 'scale-125'
+                )}
               />
+            </button>
+          ))}
+
+          {/* Floating 2.5x Magnifier Loupe */}
+          {activeCorner !== null && (
+            <div
+              className={cn(
+                'absolute top-3 z-20 w-[124px] h-[124px] rounded-full overflow-hidden border-[3px] border-white shadow-2xl pointer-events-none bg-black',
+                quad[activeCorner].x < 0.5 ? 'right-3' : 'left-3'
+              )}
+            >
+              <canvas ref={loupeCanvasRef} width={124} height={124} className="w-full h-full block" />
+            </div>
+          )}
+        </div>
+
+        {/* Persistent WebGL2 GPU Preview Stage (never unmounts on mode switches) */}
+        <div
+          className={cn(
+            'relative flex items-center justify-center max-w-full max-h-full',
+            mode === 'crop' && 'hidden'
+          )}
+        >
+          <canvas
+            ref={gpuCanvasRef}
+            aria-label="Xem trước trang sau xử lý GPU"
+            style={{ aspectRatio: `${gpuDims.w} / ${gpuDims.h}` }}
+            className={cn(
+              'max-w-full max-h-[calc(100vh-270px)] w-auto h-auto object-contain rounded-[10px] shadow-2xl bg-white dark:bg-white',
+              !gpuReady && 'hidden'
             )}
-          </div>
-        )}
+          />
+          {!gpuReady && previewUrl && (
+            <img
+              src={previewUrl}
+              alt="Xem trước trang sau xử lý"
+              draggable={false}
+              className="max-w-full max-h-[calc(100vh-270px)] object-contain rounded-[10px] shadow-2xl bg-white dark:bg-white"
+            />
+          )}
+        </div>
       </div>
 
       {/* Bottom Control Panel */}

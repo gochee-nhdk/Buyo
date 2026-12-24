@@ -34,7 +34,14 @@ import {
   computeSharpnessScore,
   extractCompactGrayscale,
 } from '@/services/scanner/sharpnessEngine';
-import { detectDocumentQuad, detectQuadFromBlob } from '@/services/scanner/edgeDetector';
+import {
+  computeVideoCoverMetrics,
+  detectDocumentQuad,
+  detectQuadFromBlob,
+  mapOverlayToVideoNormalized,
+  mapVideoNormalizedToOverlay,
+} from '@/services/scanner/edgeDetector';
+import type { DetectWorkerResponse } from '@/services/scanner/scannerDetect.worker';
 import { processScanPage } from '@/services/scanner/imageProcessor';
 import type { NewScannedPageInput } from '@/services/scannerStorageService';
 import { BlobImage } from './useBlobUrl';
@@ -73,7 +80,13 @@ export const ScannerCameraModal: React.FC<ScannerCameraModalProps> = ({
   );
   const detectedQuadRef = useRef<Quad>(DEFAULT_FALLBACK_QUAD);
   const hasDetectedQuadRef = useRef(false);
+  const lastDetectedAtRef = useRef(0);
+  const detectWorkerRef = useRef<Worker | null>(null);
+  const workerBusyRef = useRef(false);
+  const workerFailedRef = useRef(false);
+  const detectJobIdRef = useRef(0);
   const isCapturingRef = useRef(false);
+  const autoCaptureRef = useRef(false);
 
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [cameraReady, setCameraReady] = useState(false);
@@ -103,6 +116,12 @@ export const ScannerCameraModal: React.FC<ScannerCameraModalProps> = ({
   const [capturedPages, setCapturedPages] = useState<NewScannedPageInput[]>([]);
   const [processingCount, setProcessingCount] = useState(0);
   const [finishing, setFinishing] = useState(false);
+  const [batchReviewOpen, setBatchReviewOpen] = useState(false);
+  const [reviewIdx, setReviewIdx] = useState(0);
+
+  useEffect(() => {
+    autoCaptureRef.current = autoCapture;
+  }, [autoCapture]);
 
   const stopCameraTracks = useCallback(() => {
     const stream = streamRef.current;
@@ -216,6 +235,10 @@ export const ScannerCameraModal: React.FC<ScannerCameraModalProps> = ({
     setFinishing(false);
     setCapturing(false);
     setActivePopover(null);
+    setBatchReviewOpen(false);
+    setReviewIdx(0);
+    hasDetectedQuadRef.current = false;
+    lastDetectedAtRef.current = 0;
     stabilityRef.current.reset();
     void startCamera();
 
@@ -229,6 +252,13 @@ export const ScannerCameraModal: React.FC<ScannerCameraModalProps> = ({
     return () => {
       document.removeEventListener('visibilitychange', onVisibilityChange);
       stopCameraTracks();
+      if (detectWorkerRef.current) {
+        try {
+          detectWorkerRef.current.terminate();
+        } catch {}
+        detectWorkerRef.current = null;
+      }
+      workerBusyRef.current = false;
       if (detectCanvasRef.current) {
         detectCanvasRef.current.width = 0;
         detectCanvasRef.current.height = 0;
@@ -331,18 +361,34 @@ export const ScannerCameraModal: React.FC<ScannerCameraModalProps> = ({
 
     try {
       const track = streamRef.current?.getVideoTracks()[0] || null;
-      const quadSnapshot =
-        autoCrop && hasDetectedQuadRef.current ? detectedQuadRef.current : FULL_FRAME_QUAD;
+      const videoAspect =
+        video.videoWidth > 0 && video.videoHeight > 0 ? video.videoWidth / video.videoHeight : 0;
+      const liveQuadValid =
+        autoCrop &&
+        hasDetectedQuadRef.current &&
+        performance.now() - lastDetectedAtRef.current <= 320;
+      const liveQuadSnapshot = liveQuadValid ? detectedQuadRef.current : undefined;
 
       const shot = await captureSharpestFrame(video, track, {
         burstCount: 3,
         burstIntervalMs: 70,
       });
 
+      const photoAspect = shot.width > 0 && shot.height > 0 ? shot.width / shot.height : 0;
+      const aspectMismatch =
+        videoAspect > 0 && photoAspect > 0 && Math.abs(photoAspect - videoAspect) > 0.08;
+
+      // Never short-circuit autoCrop with FULL_FRAME_QUAD when live detection missed or aspect ratio changed
+      const quadForEnqueue: Quad | undefined = !autoCrop
+        ? FULL_FRAME_QUAD
+        : aspectMismatch
+          ? undefined
+          : liveQuadSnapshot;
+
       stabilityRef.current.reset();
       setStabilityProgress(0);
       setStabilityText(null);
-      void enqueueCapturedBlob(shot.blob, quadSnapshot);
+      void enqueueCapturedBlob(shot.blob, quadForEnqueue);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Không thể chụp khung hình');
     } finally {
@@ -357,23 +403,107 @@ export const ScannerCameraModal: React.FC<ScannerCameraModalProps> = ({
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
+        if (batchReviewOpen) {
+          setBatchReviewOpen(false);
+          return;
+        }
         stopCameraTracks();
         onClose();
-      } else if (e.code === 'Space' && cameraReady) {
+      } else if (e.code === 'Space' && cameraReady && !batchReviewOpen) {
         e.preventDefault();
         void handleShutter();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isOpen, cameraReady, handleShutter, onClose, stopCameraTracks]);
+  }, [isOpen, cameraReady, batchReviewOpen, handleShutter, onClose, stopCameraTracks]);
 
-  // Real-time ~12fps edge detection + live canvas overlay loop
+  // Off-main-thread live edge detection (~12.5fps with strict single-in-flight backpressure)
+  // + 60fps object-cover projected canvas overlay with 320ms temporal persistence grace window
   useEffect(() => {
     if (!isOpen || !cameraReady) return;
     let rafId = 0;
     let lastDetectTime = 0;
-    const DETECT_INTERVAL_MS = 80; // ~12.5fps
+    let active = true;
+    const DETECT_INTERVAL_MS = 80;
+    const GRACE_WINDOW_MS = 320;
+
+    // Initialize dedicated live detection Web Worker with graceful main-thread fallback
+    let worker: Worker | null = null;
+    if (!workerFailedRef.current && typeof Worker !== 'undefined') {
+      try {
+        worker = new Worker(
+          new URL('../../services/scanner/scannerDetect.worker.ts', import.meta.url),
+          { type: 'module' }
+        );
+        detectWorkerRef.current = worker;
+      } catch {
+        workerFailedRef.current = true;
+        worker = null;
+      }
+    }
+
+    const applyDetectionOutcome = (
+      detected: boolean,
+      quad: Quad | null,
+      nowMs: number,
+      gray?: Uint8Array,
+      sharpness?: number
+    ) => {
+      if (!active) return;
+      if (detected && quad) {
+        detectedQuadRef.current = quad;
+        hasDetectedQuadRef.current = true;
+        lastDetectedAtRef.current = nowMs;
+      } else if (nowMs - lastDetectedAtRef.current > GRACE_WINDOW_MS) {
+        hasDetectedQuadRef.current = false;
+      }
+
+      if (autoCaptureRef.current && !isCapturingRef.current && gray) {
+        const stability = stabilityRef.current.update({
+          gray,
+          quad,
+          detected,
+          sharpness: sharpness ?? 0,
+          nowMs,
+        });
+        setStabilityProgress(stability.progress);
+        setStabilityText(stability.statusText);
+        if (stability.readyToCapture) {
+          void handleShutter();
+        }
+      } else if (!autoCaptureRef.current) {
+        setStabilityProgress(0);
+        setStabilityText(null);
+      }
+    };
+
+    if (worker) {
+      worker.onmessage = (ev: MessageEvent<DetectWorkerResponse>) => {
+        workerBusyRef.current = false;
+        const payload = ev.data;
+        if (!payload || payload.jobId !== detectJobIdRef.current) return;
+        const gray = payload.grayBuffer ? new Uint8Array(payload.grayBuffer) : undefined;
+        applyDetectionOutcome(
+          Boolean(payload.result?.detected),
+          payload.result?.quad ?? null,
+          performance.now(),
+          gray,
+          payload.sharpness
+        );
+      };
+      worker.onerror = () => {
+        workerBusyRef.current = false;
+        workerFailedRef.current = true;
+        try {
+          worker?.terminate();
+        } catch {}
+        if (detectWorkerRef.current === worker) {
+          detectWorkerRef.current = null;
+        }
+        worker = null;
+      };
+    }
 
     const loop = (now: number) => {
       rafId = requestAnimationFrame(loop);
@@ -394,7 +524,7 @@ export const ScannerCameraModal: React.FC<ScannerCameraModalProps> = ({
         }
       }
 
-      if (now - lastDetectTime >= DETECT_INTERVAL_MS) {
+      if (now - lastDetectTime >= DETECT_INTERVAL_MS && !workerBusyRef.current) {
         lastDetectTime = now;
         if (!detectCanvasRef.current) {
           detectCanvasRef.current = document.createElement('canvas');
@@ -411,45 +541,38 @@ export const ScannerCameraModal: React.FC<ScannerCameraModalProps> = ({
           try {
             dctx.drawImage(video, 0, 0, dw, dh);
             const frame = dctx.getImageData(0, 0, dw, dh);
-            const result = detectDocumentQuad(
-              frame.data,
-              dw,
-              dh,
-              hasDetectedQuadRef.current ? detectedQuadRef.current : null
-            );
-            if (result.detected && result.quad) {
-              detectedQuadRef.current = result.quad;
-              hasDetectedQuadRef.current = true;
-            } else {
-              hasDetectedQuadRef.current = false;
-            }
+            const prevQuad = hasDetectedQuadRef.current ? detectedQuadRef.current : null;
+            const needStability = autoCaptureRef.current && !isCapturingRef.current;
 
-            if (autoCapture && !isCapturingRef.current) {
-              const gray = extractCompactGrayscale(frame.data, dw, dh, 96);
-              const sharpness = computeSharpnessScore(frame.data, dw, dh);
-              const stability = stabilityRef.current.update({
-                gray,
-                quad: result.quad,
-                detected: result.detected,
-                sharpness,
-                nowMs: now,
-              });
-              setStabilityProgress(stability.progress);
-              setStabilityText(stability.statusText);
-              if (stability.readyToCapture) {
-                void handleShutter();
-              }
+            if (worker) {
+              workerBusyRef.current = true;
+              const jobId = ++detectJobIdRef.current;
+              const transferBuf = frame.data.buffer;
+              worker.postMessage(
+                {
+                  jobId,
+                  buffer: transferBuf,
+                  width: dw,
+                  height: dh,
+                  prevQuad,
+                  computeStabilityInputs: needStability,
+                },
+                [transferBuf]
+              );
             } else {
-              setStabilityProgress(0);
-              setStabilityText(null);
+              // Synchronous fallback when Web Workers are unavailable (e.g. test environments)
+              const result = detectDocumentQuad(frame.data, dw, dh, prevQuad);
+              const gray = needStability ? extractCompactGrayscale(frame.data, dw, dh, 96) : undefined;
+              const sharpness = needStability ? computeSharpnessScore(frame.data, dw, dh) : undefined;
+              applyDetectionOutcome(result.detected, result.quad, now, gray, sharpness);
             }
           } catch {
-            hasDetectedQuadRef.current = false;
+            workerBusyRef.current = false;
           }
         }
       }
 
-      // Draw overlay (3x3 grid + cyan-blue quad)
+      // Draw overlay (3x3 grid + object-cover projected cyan-blue quad with 320ms persistence fade)
       const ctx = overlay.getContext('2d');
       if (!ctx) return;
       const w = overlay.width;
@@ -471,13 +594,21 @@ export const ScannerCameraModal: React.FC<ScannerCameraModalProps> = ({
         ctx.stroke();
       }
 
-      if (autoCrop && hasDetectedQuadRef.current) {
-        const q = detectedQuadRef.current;
+      const ageMs = now - lastDetectedAtRef.current;
+      if (autoCrop && hasDetectedQuadRef.current && ageMs <= GRACE_WINDOW_MS) {
+        const fade = ageMs > 180 ? Math.max(0, 1 - (ageMs - 180) / (GRACE_WINDOW_MS - 180)) : 1;
+        const metrics = computeVideoCoverMetrics(video.videoWidth, video.videoHeight, w, h);
+        const projected = detectedQuadRef.current.map((pt) =>
+          mapVideoNormalizedToOverlay(pt, metrics)
+        );
+
+        ctx.save();
+        ctx.globalAlpha = fade;
         ctx.beginPath();
-        ctx.moveTo(q[0].x * w, q[0].y * h);
-        ctx.lineTo(q[1].x * w, q[1].y * h);
-        ctx.lineTo(q[2].x * w, q[2].y * h);
-        ctx.lineTo(q[3].x * w, q[3].y * h);
+        ctx.moveTo(projected[0].x, projected[0].y);
+        ctx.lineTo(projected[1].x, projected[1].y);
+        ctx.lineTo(projected[2].x, projected[2].y);
+        ctx.lineTo(projected[3].x, projected[3].y);
         ctx.closePath();
         ctx.fillStyle = 'rgba(10, 132, 255, 0.16)';
         ctx.fill();
@@ -485,19 +616,31 @@ export const ScannerCameraModal: React.FC<ScannerCameraModalProps> = ({
         ctx.lineWidth = Math.max(2.5, w / 220);
         ctx.stroke();
 
-        // Corner dots
         ctx.fillStyle = '#38bdf8';
-        for (const pt of q) {
+        for (const pt of projected) {
           ctx.beginPath();
-          ctx.arc(pt.x * w, pt.y * h, Math.max(5, w / 110), 0, Math.PI * 2);
+          ctx.arc(pt.x, pt.y, Math.max(5, w / 110), 0, Math.PI * 2);
           ctx.fill();
         }
+        ctx.restore();
       }
     };
 
     rafId = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(rafId);
-  }, [isOpen, cameraReady, showGrid, autoCrop, autoCapture, handleShutter]);
+    return () => {
+      active = false;
+      cancelAnimationFrame(rafId);
+      workerBusyRef.current = false;
+      if (worker) {
+        try {
+          worker.terminate();
+        } catch {}
+        if (detectWorkerRef.current === worker) {
+          detectWorkerRef.current = null;
+        }
+      }
+    };
+  }, [isOpen, cameraReady, showGrid, autoCrop, handleShutter]);
 
   const handleSwitchCamera = () => {
     if (videoDevices.length < 2) return;
@@ -512,6 +655,29 @@ export const ScannerCameraModal: React.FC<ScannerCameraModalProps> = ({
     const y = e.clientY - rect.top;
     setFocusReticle({ x, y });
     setTimeout(() => setFocusReticle(null), 700);
+
+    const video = videoRef.current;
+    const track = streamRef.current?.getVideoTracks()[0];
+    if (
+      video &&
+      video.videoWidth > 0 &&
+      video.videoHeight > 0 &&
+      track &&
+      typeof track.applyConstraints === 'function'
+    ) {
+      const metrics = computeVideoCoverMetrics(
+        video.videoWidth,
+        video.videoHeight,
+        rect.width,
+        rect.height
+      );
+      const videoPt = mapOverlayToVideoNormalized(x, y, metrics);
+      track
+        .applyConstraints({
+          advanced: [{ pointsOfInterest: [{ x: videoPt.x, y: videoPt.y }] } as MediaTrackConstraintSet],
+        })
+        .catch(() => undefined);
+    }
   };
 
   const handleFileImport = async (files: FileList | null) => {
@@ -956,13 +1122,16 @@ export const ScannerCameraModal: React.FC<ScannerCameraModalProps> = ({
               <>
                 <button
                   type="button"
-                  disabled={finishing || processingCount > 0}
-                  onClick={() => void handleFinish(true)}
+                  disabled={finishing}
+                  onClick={() => {
+                    setReviewIdx(Math.max(0, capturedPages.length - 1));
+                    setBatchReviewOpen(true);
+                  }}
                   className={cn(
-                    'relative w-11 h-14 rounded-[10px] overflow-hidden border-2 border-white/80 bg-[#2c2c2e] transition-transform duration-200 cursor-pointer',
+                    'relative w-11 h-14 rounded-[10px] overflow-hidden border-2 border-white/80 bg-[#2c2c2e] transition-transform duration-200 ease-spring cursor-pointer',
                     flyAnimActive && 'scale-110'
                   )}
-                  title="Sửa"
+                  title="Xem nhanh và sửa trang vừa chụp"
                   aria-label="Sửa"
                 >
                   {lastCaptured && (
@@ -995,6 +1164,110 @@ export const ScannerCameraModal: React.FC<ScannerCameraModalProps> = ({
           </div>
         </div>
       </div>
+
+      {/* CamScanner-style In-Session Batch Quick Review Overlay */}
+      {batchReviewOpen && capturedPages.length > 0 && (() => {
+        const safeIdx = Math.min(reviewIdx, capturedPages.length - 1);
+        const activePage = capturedPages[safeIdx];
+        return (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Xem nhanh các trang đã chụp"
+            className="absolute inset-0 z-30 flex flex-col bg-[#111113] text-white apple-modal-enter"
+          >
+            <div className="h-[60px] px-4 sm:px-6 flex items-center justify-between border-b border-white/[0.08] bg-[#1c1c1e] shrink-0">
+              <div className="flex items-center gap-3">
+                <CloseButton
+                  forceDark
+                  onClick={() => setBatchReviewOpen(false)}
+                  size="md"
+                  label="Quay lại camera"
+                />
+                <span className="text-[15px] font-bold text-white tabular-nums">
+                  Trang {safeIdx + 1} / {capturedPages.length}
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCapturedPages((prev) => {
+                      const next = prev.filter((_, i) => i !== safeIdx);
+                      if (next.length === 0) {
+                        setBatchReviewOpen(false);
+                      } else {
+                        setReviewIdx(Math.min(safeIdx, next.length - 1));
+                      }
+                      return next;
+                    });
+                  }}
+                  className="h-9 px-3.5 rounded-full bg-[#2c2c2e] hover:bg-red-500/85 active:scale-95 text-white text-[13px] font-semibold flex items-center gap-1.5 transition-[background-color,transform] duration-hover ease-spring cursor-pointer"
+                >
+                  <SFTrash size={13} />
+                  <span>Xóa trang</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={finishing || processingCount > 0}
+                  onClick={() => {
+                    setBatchReviewOpen(false);
+                    void handleFinish(true);
+                  }}
+                  className="h-9 px-4 rounded-full bg-[#0a84ff] hover:bg-[#0071e3] active:scale-95 disabled:opacity-50 text-white text-[13px] font-semibold flex items-center gap-1.5 transition-[background-color,transform] duration-hover ease-spring cursor-pointer"
+                >
+                  <SFCheckmark size={13} />
+                  <span>Chỉnh sửa & Lưu</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="flex-1 min-h-0 flex items-center justify-center p-4 sm:p-6 overflow-hidden">
+              {activePage && (
+                <BlobImage
+                  blob={activePage.processedBlob}
+                  alt={`Xem trước trang ${safeIdx + 1}`}
+                  className="max-w-full max-h-full object-contain rounded-[12px] shadow-2xl bg-white"
+                />
+              )}
+            </div>
+
+            <div className="bg-[#1c1c1e] border-t border-white/[0.08] px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] shrink-0 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2 overflow-x-auto scrollbar-none py-0.5">
+                {capturedPages.map((p, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => setReviewIdx(idx)}
+                    className={cn(
+                      'relative shrink-0 w-12 h-16 rounded-[8px] overflow-hidden border-2 transition-[border-color,transform] duration-hover ease-spring cursor-pointer',
+                      idx === safeIdx
+                        ? 'border-[#0a84ff] scale-105'
+                        : 'border-white/15 opacity-70 hover:opacity-100'
+                    )}
+                  >
+                    <BlobImage
+                      blob={p.thumbBlob}
+                      alt={`Trang ${idx + 1}`}
+                      className="w-full h-full object-cover"
+                    />
+                    <span className="absolute bottom-0 inset-x-0 bg-black/75 text-[10px] font-bold text-white text-center tabular-nums">
+                      {idx + 1}
+                    </span>
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                onClick={() => setBatchReviewOpen(false)}
+                className="shrink-0 h-9 px-4 rounded-full bg-[#2c2c2e] hover:bg-[#3a3a3c] active:scale-95 text-white text-[13px] font-semibold transition-[background-color,transform] duration-hover ease-spring cursor-pointer"
+              >
+                Chụp tiếp
+              </button>
+            </div>
+          </div>
+        );
+      })()}
     </div>,
     document.body
   );

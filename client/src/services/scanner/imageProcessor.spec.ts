@@ -196,4 +196,45 @@ describe('imageProcessor', () => {
     const inkIdx = (52 * w + 50) * 4;
     expect(bw[inkIdx]).toBeLessThan(80);
   });
+
+  it('CIE Lab magic_color whitens shadowed paper (L > 235), keeps black ink dark (L < 55), and preserves red stamp (R - G >= 45)', () => {
+    const w = 48;
+    const h = 48;
+    const rgba = new Uint8ClampedArray(w * h * 4);
+
+    // Shadowed warm-gray paper (L ~ 142)
+    for (let i = 0; i < w * h; i += 1) {
+      rgba[i * 4] = 146;
+      rgba[i * 4 + 1] = 142;
+      rgba[i * 4 + 2] = 136;
+      rgba[i * 4 + 3] = 255;
+    }
+
+    // Black Vietnamese printed ink pixel
+    const inkIdx = (24 * w + 12) * 4;
+    rgba[inkIdx] = 24;
+    rgba[inkIdx + 1] = 24;
+    rgba[inkIdx + 2] = 24;
+
+    // Red company stamp (dấu mộc đỏ)
+    const stampIdx = (24 * w + 34) * 4;
+    rgba[stampIdx] = 178;
+    rgba[stampIdx + 1] = 42;
+    rgba[stampIdx + 2] = 44;
+
+    const out = applyScanFilterRgba(rgba, w, h, 'magic_color', {
+      ...DEFAULT_SCAN_ADJUSTMENTS,
+      sharpness: 0,
+    });
+
+    const paperIdx = (6 * w + 6) * 4;
+    const paperL = 0.299 * out[paperIdx] + 0.587 * out[paperIdx + 1] + 0.114 * out[paperIdx + 2];
+    expect(paperL).toBeGreaterThan(235);
+
+    const inkL = 0.299 * out[inkIdx] + 0.587 * out[inkIdx + 1] + 0.114 * out[inkIdx + 2];
+    expect(inkL).toBeLessThan(55);
+
+    expect(out[stampIdx] - out[stampIdx + 1]).toBeGreaterThanOrEqual(45);
+    expect(out[stampIdx]).toBeLessThanOrEqual(250);
+  });
 });

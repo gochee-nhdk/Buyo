@@ -158,13 +158,21 @@ vec3 applyDocFilter(vec3 rgb, float bgSample) {
   }
 
   if (uFilter == 5) {
-    // Grayscale
+    // Grayscale with soft-knee highlight roll-off matching CPU pipeline
     float luma = dot(rgb, vec3(0.299, 0.587, 0.114));
-    float v = clamp((luma - 0.5) * 1.08 + 0.52, 0.0, 1.0);
-    return vec3(v);
+    float boosted = (luma - 0.5) * 1.08 + 0.5176;
+    float knee = 222.0 / 255.0;
+    float v = boosted <= knee
+      ? max(0.0, boosted)
+      : knee + (1.0 - knee) * (1.0 - exp(-(boosted - knee) / (1.0 - knee)));
+    return vec3(clamp(v, 0.0, 1.0));
   }
 
   return rgb;
+}
+
+vec3 applyToneAdjust(vec3 c) {
+  return clamp((c - 0.5) * uContrast + 0.5 + uBrightness, 0.0, 1.0);
 }
 
 void main() {
@@ -173,20 +181,18 @@ void main() {
 
   vec3 centerRgb = texture(uSrcTex, srcUv).rgb;
   float bgSample = texture(uBgTex, srcUv).r;
-  vec3 color = applyDocFilter(centerRgb, bgSample);
+  vec3 color = applyToneAdjust(applyDocFilter(centerRgb, bgSample));
 
   if (uSharpness > 0.04) {
     float amount = uSharpness * 0.85;
-    vec3 up = applyDocFilter(texture(uSrcTex, clamp(srcUv + vec2(0.0, -uTexelSize.y), 0.0, 1.0)).rgb, bgSample);
-    vec3 down = applyDocFilter(texture(uSrcTex, clamp(srcUv + vec2(0.0, uTexelSize.y), 0.0, 1.0)).rgb, bgSample);
-    vec3 left = applyDocFilter(texture(uSrcTex, clamp(srcUv + vec2(-uTexelSize.x, 0.0), 0.0, 1.0)).rgb, bgSample);
-    vec3 right = applyDocFilter(texture(uSrcTex, clamp(srcUv + vec2(uTexelSize.x, 0.0), 0.0, 1.0)).rgb, bgSample);
+    vec3 up = applyToneAdjust(applyDocFilter(texture(uSrcTex, clamp(srcUv + vec2(0.0, -uTexelSize.y), 0.0, 1.0)).rgb, bgSample));
+    vec3 down = applyToneAdjust(applyDocFilter(texture(uSrcTex, clamp(srcUv + vec2(0.0, uTexelSize.y), 0.0, 1.0)).rgb, bgSample));
+    vec3 left = applyToneAdjust(applyDocFilter(texture(uSrcTex, clamp(srcUv + vec2(-uTexelSize.x, 0.0), 0.0, 1.0)).rgb, bgSample));
+    vec3 right = applyToneAdjust(applyDocFilter(texture(uSrcTex, clamp(srcUv + vec2(uTexelSize.x, 0.0), 0.0, 1.0)).rgb, bgSample));
     vec3 blur = (color * 4.0 + up + down + left + right) * 0.125;
     color = clamp(color + (color - blur) * amount, 0.0, 1.0);
   }
 
-  // Fine Brightness & Contrast
-  color = clamp((color - 0.5) * uContrast + 0.5 + uBrightness, 0.0, 1.0);
   outColor = vec4(color, 1.0);
 }
 `;
