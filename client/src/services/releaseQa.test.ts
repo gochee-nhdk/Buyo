@@ -559,7 +559,9 @@ async function runTests() {
   const darkSegTrackBlock = indexCssText.match(/\.dark\s+\.liquid-glass-segmented-track\s*\{([\s\S]*?)\}/)?.[1] ?? '';
   const darkSegPillBlock = indexCssText.match(/\.dark\s+\.liquid-lens-pill-active\s*\{([\s\S]*?)\}/)?.[1] ?? '';
   assert(
-    /background:\s*rgba\(118,\s*118,\s*128,\s*0\.13\)\s*;/.test(lightSegTrackBlock) &&
+    /background:\s*rgba\(15,\s*23,\s*42,\s*0\.11\)\s*;/.test(lightSegTrackBlock) &&
+      !lightSegTrackBlock.includes('rgba(118, 118, 128, 0.13)') &&
+      !lightSegTrackBlock.includes('rgba(0, 0, 0, 0.06)') &&
       /border:\s*none\s*;/.test(lightSegTrackBlock) &&
       /background:\s*#ffffff\s*;/.test(lightSegPillBlock) &&
       /border:\s*none\s*;/.test(lightSegPillBlock) &&
@@ -572,7 +574,7 @@ async function runTests() {
       !darkSegPillBlock.includes('rgba(10, 132, 255') &&
       !indexCssText.includes('.segmented-track-recessed') &&
       !indexCssText.includes('.segmented-track-elevated'),
-    '11.6a: Segmented controls use unified borderless Apple HIG tertiarySystemFill tracks and neutral elevated pills with zero blue rings'
+    '11.6a: Segmented controls use high-contrast borderless Light track rgba(15,23,42,0.11), Dark track rgba(255,255,255,0.09), and neutral elevated pills with zero blue rings'
   );
   const segNavSource = fs.readFileSync(
     path.join(srcRoot, 'components', 'ui', 'SegmentedNavigation.tsx'),
