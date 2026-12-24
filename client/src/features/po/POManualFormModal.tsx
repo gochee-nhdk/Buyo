@@ -46,7 +46,9 @@ const createEmptyRow = (): DraftItemRow => ({
 });
 
 const SKU_INPUT_CLASS =
-  'w-full h-9 px-2.5 rounded-[10px] bg-[#f5f5f7] dark:bg-[#2c2c2e] border border-transparent hover:border-black/[0.12] dark:hover:border-white/[0.14] focus:bg-white dark:focus:bg-[#1c1c1e] focus:border-[#0071e3] dark:focus:border-[#2997ff] focus:ring-2 focus:ring-[#0071e3]/25 dark:focus:ring-[#2997ff]/25 focus:outline-none text-[13px] text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#86868b] dark:placeholder:text-[#8e8e93] transition-[background-color,border-color] duration-150';
+  'w-full h-9 px-2.5 rounded-[10px] border border-[rgba(15,23,42,0.10)] dark:border-white/12 bg-[var(--fm-surface-input)] hover:border-[rgba(15,23,42,0.20)] dark:hover:border-white/25 focus:bg-[var(--fm-surface-input-focus)] focus:border-[#0071e3] dark:focus:border-[#2997ff] focus:ring-2 focus:ring-[#0071e3]/35 dark:focus:ring-[#2997ff]/35 focus:outline-none text-[16px] sm:text-[13px] text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#6e6e73] dark:placeholder:text-[#98989f] transition-[background-color,border-color] duration-hover ease-spring';
+
+const SKU_NUMBER_INPUT_CLASS = `${SKU_INPUT_CLASS} tabular-nums text-right [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none`;
 
 export const POManualFormModal: React.FC<POManualFormModalProps> = ({
   isOpen,
@@ -343,81 +345,140 @@ export const POManualFormModal: React.FC<POManualFormModalProps> = ({
             </div>
 
             <div className="rounded-[18px] bg-white dark:bg-[#242426] border border-black/[0.06] dark:border-white/[0.08] overflow-hidden">
-              {/* Desktop Column Headers */}
-              <div className="hidden sm:grid sm:grid-cols-[112px_minmax(0,1fr)_72px_68px_104px_32px] gap-2 px-3 py-2 bg-[#f5f5f7]/80 dark:bg-white/[0.04] border-b border-black/[0.06] dark:border-white/[0.08] text-[11px] font-semibold text-[#555558] dark:text-[#a1a1a6] tracking-tight">
-                <span>Mã SKU</span>
-                <span>Tên mặt hàng</span>
-                <span>ĐVT</span>
-                <span className="text-right">SL</span>
-                <span className="text-right">Đơn giá (đ)</span>
-                <span className="sr-only">Xóa</span>
-              </div>
-
-              <div className="divide-y divide-black/[0.06] dark:divide-white/[0.08]">
-                {rows.map((row, idx) => (
-                  <div
-                    key={row.id}
-                    className="grid grid-cols-2 sm:grid-cols-[112px_minmax(0,1fr)_72px_68px_104px_32px] gap-2 p-3 items-center"
-                  >
-                    <input
-                      type="text"
-                      value={row.internalCode}
-                      onChange={(e) => handleRowChange(row.id, 'internalCode', e.target.value)}
-                      placeholder={`Mã #${idx + 1}`}
-                      aria-label={`Mã SKU dòng ${idx + 1}`}
-                      className={`${SKU_INPUT_CLASS} font-mono text-[12.5px]`}
-                    />
-                    <input
-                      type="text"
-                      value={row.itemName}
-                      onChange={(e) => handleRowChange(row.id, 'itemName', e.target.value)}
-                      placeholder="Tên mặt hàng"
-                      aria-label={`Tên mặt hàng dòng ${idx + 1}`}
-                      className={`${SKU_INPUT_CLASS} col-span-2 sm:col-span-1`}
-                    />
-                    <input
-                      type="text"
-                      value={row.uom}
-                      onChange={(e) => handleRowChange(row.id, 'uom', e.target.value)}
-                      placeholder="ĐVT"
-                      aria-label={`Đơn vị tính dòng ${idx + 1}`}
-                      className={SKU_INPUT_CLASS}
-                    />
-                    <input
-                      type="number"
-                      min="0"
-                      step="any"
-                      value={row.qtyOrdered}
-                      onChange={(e) => handleRowChange(row.id, 'qtyOrdered', e.target.value)}
-                      placeholder="SL"
-                      aria-label={`Số lượng dòng ${idx + 1}`}
-                      className={`${SKU_INPUT_CLASS} tabular-nums text-right`}
-                    />
-                    <input
-                      type="number"
-                      min="0"
-                      step="1"
-                      value={row.unitPriceBeforeVat}
-                      onChange={(e) => handleRowChange(row.id, 'unitPriceBeforeVat', e.target.value)}
-                      placeholder="Đơn giá"
-                      aria-label={`Đơn giá dòng ${idx + 1}`}
-                      className={`${SKU_INPUT_CLASS} tabular-nums text-right`}
-                    />
-                    <div className="flex justify-end">
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveRow(row.id)}
-                        disabled={rows.length <= 1}
-                        aria-label={`Xóa dòng ${idx + 1}`}
-                        title={rows.length <= 1 ? 'Cần giữ ít nhất 1 dòng SKU' : 'Xóa dòng SKU này'}
-                        className="w-8 h-8 rounded-full flex items-center justify-center text-[#6e6e73] dark:text-[#98989f] hover:text-[#d70015] dark:hover:text-[#ff6961] hover:bg-rose-500/10 active:scale-90 transition-[background-color,color,transform] duration-150 ease-spring disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
-                      >
-                        <SFTrash size={13} />
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
+              <table className="w-full border-collapse block sm:table">
+                <thead className="hidden sm:table-header-group">
+                  <tr className="bg-[var(--fm-surface-table-head)] border-b border-[var(--fm-border-table-head)]">
+                    <th className="w-[124px] py-2.5 pl-3.5 pr-2 text-left text-[12px] font-bold tracking-[0.01em] text-[#1d1d1f] dark:text-[#f5f5f7] whitespace-nowrap">
+                      Mã SKU
+                    </th>
+                    <th className="py-2.5 px-2 text-left text-[12px] font-bold tracking-[0.01em] text-[#1d1d1f] dark:text-[#f5f5f7]">
+                      Tên mặt hàng
+                    </th>
+                    <th className="w-[84px] py-2.5 px-2 text-left text-[12px] font-bold tracking-[0.01em] text-[#1d1d1f] dark:text-[#f5f5f7] whitespace-nowrap">
+                      ĐVT
+                    </th>
+                    <th className="w-[76px] py-2.5 px-2 text-right text-[12px] font-bold tracking-[0.01em] text-[#1d1d1f] dark:text-[#f5f5f7] whitespace-nowrap">
+                      SL
+                    </th>
+                    <th className="w-[116px] py-2.5 px-2 text-right text-[12px] font-bold tracking-[0.01em] text-[#1d1d1f] dark:text-[#f5f5f7] whitespace-nowrap">
+                      Đơn giá (đ)
+                    </th>
+                    <th className="w-[46px] py-2.5 pl-1 pr-3 text-center text-[12px] font-bold tracking-[0.01em] text-[#1d1d1f] dark:text-[#f5f5f7]">
+                      <span className="sr-only">Xóa</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="block sm:table-row-group divide-y divide-black/[0.06] dark:divide-white/[0.08]">
+                  {rows.map((row, idx) => (
+                    <tr
+                      key={row.id}
+                      className="grid grid-cols-2 sm:table-row gap-2.5 p-3 sm:p-0 transition-colors duration-hover ease-spring hover:bg-black/[0.015] dark:hover:bg-white/[0.025]"
+                    >
+                      <td className="block sm:table-cell sm:py-2.5 sm:pl-3.5 sm:pr-2 align-middle">
+                        <label
+                          htmlFor={`po-sku-code-${row.id}`}
+                          className="block sm:hidden text-[11px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] mb-1"
+                        >
+                          Mã SKU
+                        </label>
+                        <input
+                          id={`po-sku-code-${row.id}`}
+                          type="text"
+                          value={row.internalCode}
+                          onChange={(e) => handleRowChange(row.id, 'internalCode', e.target.value)}
+                          placeholder={`Mã #${idx + 1}`}
+                          aria-label={`Mã SKU dòng ${idx + 1}`}
+                          className={`${SKU_INPUT_CLASS} tabular-nums`}
+                        />
+                      </td>
+                      <td className="col-span-2 sm:col-span-1 block sm:table-cell sm:py-2.5 sm:px-2 align-middle">
+                        <label
+                          htmlFor={`po-sku-name-${row.id}`}
+                          className="block sm:hidden text-[11px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] mb-1"
+                        >
+                          Tên mặt hàng
+                        </label>
+                        <input
+                          id={`po-sku-name-${row.id}`}
+                          type="text"
+                          value={row.itemName}
+                          onChange={(e) => handleRowChange(row.id, 'itemName', e.target.value)}
+                          placeholder="Tên mặt hàng"
+                          aria-label={`Tên mặt hàng dòng ${idx + 1}`}
+                          className={SKU_INPUT_CLASS}
+                        />
+                      </td>
+                      <td className="block sm:table-cell sm:py-2.5 sm:px-2 align-middle">
+                        <label
+                          htmlFor={`po-sku-uom-${row.id}`}
+                          className="block sm:hidden text-[11px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] mb-1"
+                        >
+                          ĐVT
+                        </label>
+                        <input
+                          id={`po-sku-uom-${row.id}`}
+                          type="text"
+                          value={row.uom}
+                          onChange={(e) => handleRowChange(row.id, 'uom', e.target.value)}
+                          placeholder="ĐVT"
+                          aria-label={`Đơn vị tính dòng ${idx + 1}`}
+                          className={SKU_INPUT_CLASS}
+                        />
+                      </td>
+                      <td className="block sm:table-cell sm:py-2.5 sm:px-2 align-middle">
+                        <label
+                          htmlFor={`po-sku-qty-${row.id}`}
+                          className="block sm:hidden text-[11px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] mb-1"
+                        >
+                          SL
+                        </label>
+                        <input
+                          id={`po-sku-qty-${row.id}`}
+                          type="number"
+                          min="0"
+                          step="any"
+                          value={row.qtyOrdered}
+                          onChange={(e) => handleRowChange(row.id, 'qtyOrdered', e.target.value)}
+                          placeholder="0"
+                          aria-label={`Số lượng dòng ${idx + 1}`}
+                          className={SKU_NUMBER_INPUT_CLASS}
+                        />
+                      </td>
+                      <td className="block sm:table-cell sm:py-2.5 sm:px-2 align-middle">
+                        <label
+                          htmlFor={`po-sku-price-${row.id}`}
+                          className="block sm:hidden text-[11px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] mb-1"
+                        >
+                          Đơn giá (đ)
+                        </label>
+                        <input
+                          id={`po-sku-price-${row.id}`}
+                          type="number"
+                          min="0"
+                          step="1"
+                          value={row.unitPriceBeforeVat}
+                          onChange={(e) => handleRowChange(row.id, 'unitPriceBeforeVat', e.target.value)}
+                          placeholder="0"
+                          aria-label={`Đơn giá dòng ${idx + 1}`}
+                          className={SKU_NUMBER_INPUT_CLASS}
+                        />
+                      </td>
+                      <td className="flex sm:table-cell items-end justify-end sm:py-2.5 sm:pl-1 sm:pr-3 align-middle">
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveRow(row.id)}
+                          disabled={rows.length <= 1}
+                          aria-label={`Xóa dòng ${idx + 1}`}
+                          title={rows.length <= 1 ? 'Cần giữ ít nhất 1 dòng SKU' : 'Xóa dòng SKU này'}
+                          className="w-8 h-8 sm:mx-auto rounded-full flex items-center justify-center text-[#6e6e73] dark:text-[#98989f] hover:text-[#d70015] dark:hover:text-[#ff6961] hover:bg-rose-500/10 active:scale-90 transition-[background-color,color,transform] duration-hover ease-spring disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+                        >
+                          <SFTrash size={13} />
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           </section>
 
