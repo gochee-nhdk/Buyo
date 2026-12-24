@@ -36,6 +36,32 @@ interface WorkspaceDataSnapshot {
 }
 
 let cachedWorkspaceSnapshot: WorkspaceDataSnapshot | null = null;
+let inflightWorkspacePrefetch: Promise<WorkspaceDataSnapshot> | null = null;
+
+/**
+ * Pre-warms Workspace IndexedDB data into module memory on app boot so navigating
+ * to "Bàn làm việc" renders synchronously on frame 1 without skeleton or "0 kết quả" flash.
+ */
+export function prefetchWorkspaceData(): Promise<WorkspaceDataSnapshot> {
+  if (cachedWorkspaceSnapshot !== null) {
+    return Promise.resolve(cachedWorkspaceSnapshot);
+  }
+  if (!inflightWorkspacePrefetch) {
+    inflightWorkspacePrefetch = Promise.all([
+      dataService.getLinks(),
+      dataService.getAccounts(),
+      dataService.getStores(),
+    ])
+      .then(([links, accounts, stores]) => {
+        cachedWorkspaceSnapshot = { links, accounts, stores };
+        return cachedWorkspaceSnapshot;
+      })
+      .finally(() => {
+        inflightWorkspacePrefetch = null;
+      });
+  }
+  return inflightWorkspacePrefetch;
+}
 
 export function useWorkspaceData() {
   const [links, setLinks] = useState<LinkItem[]>(() => cachedWorkspaceSnapshot?.links ?? []);

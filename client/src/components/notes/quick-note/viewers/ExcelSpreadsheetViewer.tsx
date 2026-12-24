@@ -98,10 +98,24 @@ export const ExcelSpreadsheetViewer: React.FC<ExcelSpreadsheetViewerProps> = Rea
       [activeSheet?.hiddenCols]
     );
 
+    // Restrict grid & search strictly to usedRange (last row containing actual data/formula)
     const visibleRowIndices = useMemo(() => {
       if (!activeSheet) return [];
+      let lastUsedRow = -1;
+      for (let r = activeSheet.rows.length - 1; r >= 0; r--) {
+        const row = activeSheet.rows[r];
+        if (!row) continue;
+        const hasData = row.some(
+          (cell) => cell && !cell.hidden && Boolean((cell.v && cell.v.trim()) || cell.f)
+        );
+        if (hasData) {
+          lastUsedRow = r;
+          break;
+        }
+      }
+      const limitRow = lastUsedRow >= 0 ? lastUsedRow : Math.min(activeSheet.rows.length - 1, 0);
       const out: number[] = [];
-      for (let r = 0; r < activeSheet.rows.length; r++) {
+      for (let r = 0; r <= limitRow; r++) {
         if (!hiddenRowSet.has(r)) out.push(r);
       }
       return out;
@@ -211,8 +225,13 @@ export const ExcelSpreadsheetViewer: React.FC<ExcelSpreadsheetViewerProps> = Rea
                 type="text"
                 value={searchQuery}
                 onChange={(e) => {
-                  setSearchQuery(e.target.value);
+                  const nextVal = e.target.value;
+                  setSearchQuery(nextVal);
                   setMatchIndex(0);
+                  if (!nextVal.trim() && scrollRef.current) {
+                    scrollRef.current.scrollTop = 0;
+                    setScrollTop(0);
+                  }
                 }}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') {
@@ -254,6 +273,10 @@ export const ExcelSpreadsheetViewer: React.FC<ExcelSpreadsheetViewerProps> = Rea
                     onClick={() => {
                       setSearchQuery('');
                       setMatchIndex(0);
+                      if (scrollRef.current) {
+                        scrollRef.current.scrollTop = 0;
+                        setScrollTop(0);
+                      }
                     }}
                     className="p-0.5 text-[#6B7280] hover:text-[#111827] dark:hover:text-white cursor-pointer"
                     title="Xóa tìm kiếm"

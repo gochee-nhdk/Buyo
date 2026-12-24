@@ -15,6 +15,7 @@ import {
   excelService,
 } from './excelService.js';
 import { sortLinksWithFavorites } from '../features/workspace/utils/linkSort.js';
+import { clampInlineTextBoxX } from '../components/notes/image-editor/canvasHelpers.js';
 import {
   getStorageHealthLevel,
   STORAGE_WARNING_THRESHOLD,
@@ -665,6 +666,54 @@ async function runTests() {
   assert(
     backupSource.includes("HIDDEN_ZALO_PHONES: 'buyo_hidden_zalo_phones_v1'"),
     '11.9c: backupService covers buyo_hidden_zalo_phones_v1 in full backup & restore'
+  );
+
+  // 12. QA Video Regression Guards (Image Editor, Workspace Rail, Toaster, QuickPaste, Excel Preview)
+  const clamped400 = clampInlineTextBoxX(380, 400);
+  assert(
+    400 - clamped400 - 12 >= 240 && clamped400 >= 12,
+    `12.1a: clampInlineTextBoxX guarantees >= 240px horizontal room on 400px canvas (got canvasX=${clamped400})`
+  );
+  const clamped1000 = clampInlineTextBoxX(940, 1000);
+  assert(
+    1000 - clamped1000 - 12 >= 350 && clampInlineTextBoxX(120, 1000) === 120,
+    `12.1b: clampInlineTextBoxX shifts right-edge clicks left on 1000px canvas (got ${clamped1000}) while preserving left clicks`
+  );
+  assert(
+    imageEditorSource.includes("wordBreak: 'normal'") &&
+      imageEditorSource.includes('setIsColorPickerOpen(false)'),
+    '12.1c: ImageEditorModal uses wordBreak: normal and auto-closes color picker on swatch click'
+  );
+  const workspaceTablesSrc = fs.readFileSync(
+    path.join(srcRoot, 'features', 'workspace', 'components', 'WorkspaceTables.tsx'),
+    'utf8'
+  );
+  assert(
+    workspaceTablesSrc.includes('const minRailY = 12') &&
+      workspaceTablesSrc.includes('const maxRailY = Math.max(minRailY, Math.round(stageRect.height) - 12)') &&
+      workspaceTablesSrc.includes('absolute right-4 -top-[10px]'),
+    '12.2: WorkspaceTables clamps insertionRailY safely inside table stage and positions badge away from checkbox column'
+  );
+  const appSrc = fs.readFileSync(path.join(srcRoot, 'app', 'App.tsx'), 'utf8');
+  assert(
+    appSrc.includes('position="top-center"') && !appSrc.includes("'bottom-center'"),
+    '12.3: WorkspaceToaster always anchors at top-center so it never overlaps modal footer action buttons'
+  );
+  const quickPasteSrc = fs.readFileSync(
+    path.join(srcRoot, 'components', 'excel', 'QuickPasteModal.tsx'),
+    'utf8'
+  );
+  assert(
+    quickPasteSrc.includes('min-h-[46px]'),
+    '12.4: QuickPasteModal locks column-chip container height to prevent modal jump across tabs'
+  );
+  const excelViewerSrc = fs.readFileSync(
+    path.join(srcRoot, 'components', 'notes', 'quick-note', 'viewers', 'ExcelSpreadsheetViewer.tsx'),
+    'utf8'
+  );
+  assert(
+    excelViewerSrc.includes('lastUsedRow') && excelViewerSrc.includes('scrollRef.current.scrollTop = 0'),
+    '12.5: ExcelSpreadsheetViewer restricts search/scroll to usedRange and resets scrollTop on clear'
   );
 
   console.log('\n=== ALL COMMERCIAL RELEASE QA UNIT TESTS PASSED! ===');

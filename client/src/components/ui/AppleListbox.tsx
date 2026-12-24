@@ -68,7 +68,7 @@ export const AppleListbox: React.FC<AppleListboxProps> = ({
   const popoverRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const loopCycleHeightRef = useRef<number>(0);
-  const { shouldRender, isExiting } = useAnimatedPresence(isOpen, motionTokens.duration.exit);
+  const { shouldRender, isExiting } = useAnimatedPresence(isOpen, 110);
 
   // Normalize options into AppleListboxOption[]
   const normalizedOptions = useMemo<AppleListboxOption[]>(

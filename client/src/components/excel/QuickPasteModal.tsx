@@ -471,9 +471,9 @@ export const QuickPasteModal: React.FC<QuickPasteModalProps> = ({
           </div>
         </div>
 
-        {/* Column Order Chips */}
-        <div className="flex items-center gap-1.5 flex-wrap text-[11.5px]">
-          <span className="text-[#6e6e73] dark:text-[#a1a1a6] font-medium">Thứ tự cột:</span>
+        {/* Column Order Chips - fixed minimum height prevents modal jump across tabs */}
+        <div className="flex items-start content-start gap-1.5 flex-wrap text-[11.5px] min-h-[46px]">
+          <span className="text-[#6e6e73] dark:text-[#a1a1a6] font-medium leading-[22px]">Thứ tự cột:</span>
           {meta.columns.map((col, idx) => (
             <span
               key={col}

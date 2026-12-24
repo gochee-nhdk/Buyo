@@ -64,6 +64,7 @@ import {
 } from './image-editor/richTextHelpers';
 import {
   MIN_TEXT_BOX_WIDTH,
+  clampInlineTextBoxX,
   getCanvasLogicalSize,
   measureTextBox,
   measureInlineTextAutoWidth,
@@ -713,13 +714,23 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
         const { w: logicalW } = getCanvasLogicalSize(canvasRef.current);
         const scale = displayScaleRef.current;
         if (logicalW > 0 && scale > 0) {
-          const maxAvailW = Math.max(MIN_TEXT_BOX_WIDTH, logicalW - inline.canvasX - 12);
-          const autoCanvasW = measureInlineTextAutoWidth(
+          const maxFullW = Math.max(MIN_TEXT_BOX_WIDTH, logicalW - 24);
+          const desiredCanvasW = measureInlineTextAutoWidth(
             canvasRef.current,
             val,
             textStyleRef.current,
-            maxAvailW
+            maxFullW
           );
+          // Shift box left smoothly before forcing tight right-edge line wraps
+          if (inline.canvasX + desiredCanvasW + 12 > logicalW && inline.canvasX > 12) {
+            const shiftedX = Math.max(12, logicalW - desiredCanvasW - 12);
+            inline.canvasX = shiftedX;
+            if (inlineBoxContainerRef.current) {
+              inlineBoxContainerRef.current.style.left = `${shiftedX * scale - 11.5}px`;
+            }
+          }
+          const maxAvailW = Math.max(MIN_TEXT_BOX_WIDTH, logicalW - inline.canvasX - 12);
+          const autoCanvasW = Math.min(desiredCanvasW, maxAvailW);
           const frameOuterW =
             Math.round((Math.max(MIN_TEXT_BOX_WIDTH * scale, autoCanvasW * scale) + 23) * 10) / 10;
           if (lastInlineFrameWidthRef.current !== frameOuterW) {
@@ -1929,12 +1940,14 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
         return;
       }
 
-      // Otherwise create a new direct inline text box at clicked point (auto-fit width)
+      // Otherwise create a new direct inline text box at clicked point with comfortable right-edge margin
+      const { w: logicalW } = canvasRef.current ? getCanvasLogicalSize(canvasRef.current) : { w: 0 };
+      const safeCanvasX = clampInlineTextBoxX(pt.x, logicalW);
       setIsInlineColorOpen(false);
       inlineTextValueRef.current = '';
       setActiveInlineText({
         type: 'text',
-        canvasX: pt.x,
+        canvasX: safeCanvasX,
         canvasY: pt.y,
         width: undefined,
         isFixedWidth: false,
@@ -2922,7 +2935,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                       lineHeight: 1.25,
                       whiteSpace: 'pre-wrap',
                       overflowWrap: 'break-word',
-                      wordBreak: 'break-word',
+                      wordBreak: 'normal',
                       minHeight: `${Math.round(computedFontSizePx * 1.25)}px`,
                       textShadow: shadowStyle,
                       WebkitTextStroke:
@@ -3462,7 +3475,10 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                               key={col.hex}
                               type="button"
                               onMouseDown={(e) => e.preventDefault()}
-                              onClick={() => handleColorChange(col.hex)}
+                              onClick={() => {
+                                handleColorChange(col.hex);
+                                setIsColorPickerOpen(false);
+                              }}
                               aria-label={`Chọn màu ${col.name}`}
                               aria-pressed={isSelected}
                               className={cn(

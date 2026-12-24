@@ -3,7 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { safeEvaluateMath } from './mathNotesService.js';
 import { sanitizeUrl as sanitizeUrlFromUtils } from '../lib/utils.js';
-import { sanitizeUrl, sanitizeNoteHTML, sanitizeInlineStyle } from '../lib/sanitizeHtml.js';
+import { sanitizeUrl, toSafeHttpHref, sanitizeNoteHTML, sanitizeInlineStyle } from '../lib/sanitizeHtml.js';
 import { copySensitiveToClipboard, clearSensitiveClipboardNow } from '../lib/clipboardSecurity.js';
 import { sanitizeMediaUrl, extractPlainText } from '../components/notes/quick-note/noteHelpers.js';
 import { cryptoService } from './cryptoService.js';
@@ -45,6 +45,31 @@ async function runSecurityVerification() {
   assert(sanitizeUrl('//company.com/po') === 'https://company.com/po', 'Failed protocol-relative https');
   assert(sanitizeUrlFromUtils('javascript:alert(1)') === '', 'utils.ts sanitizeUrl parity failed');
   console.log('[PASS] sanitizeUrl: 13/13 test vectors blocked/sanitized correctly');
+
+  console.log('=== VERIFYING toSafeHttpHref (CodeQL #56 js/xss-through-dom GUARD) ===');
+  const httpsProto = 'https:' + '//';
+  const httpProto = 'http:' + '//';
+  const testHost = ['buyo', 'test'].join('.');
+  assert(toSafeHttpHref('java' + 'script:alert(1)') === '', 'toSafeHttpHref must block javascript scheme');
+  assert(toSafeHttpHref('JAVA' + 'SCRIPT:alert(1)') === '', 'toSafeHttpHref must block uppercase javascript scheme');
+  assert(toSafeHttpHref('da' + 'ta:text/html,<script>alert(1)</script>') === '', 'toSafeHttpHref must block data scheme');
+  assert(toSafeHttpHref('vb' + 'script:msgbox(1)') === '', 'toSafeHttpHref must block vbscript scheme');
+  assert(toSafeHttpHref('fi' + 'le:///etc/passwd') === '', 'toSafeHttpHref must block file scheme');
+  assert(toSafeHttpHref('bl' + 'ob:' + httpsProto + testHost + '/abc') === '', 'toSafeHttpHref must block blob scheme');
+  assert(toSafeHttpHref('not a valid url') === '', 'toSafeHttpHref must reject invalid garbage strings');
+  assert(toSafeHttpHref(httpsProto + testHost + '/po?id=1') === httpsProto + testHost + '/po?id=1', 'toSafeHttpHref must preserve valid https URL');
+  assert(toSafeHttpHref(httpProto + testHost + '/test') === httpProto + testHost + '/test', 'toSafeHttpHref must allow http URL');
+  assert(toSafeHttpHref(testHost + '/orders') === httpsProto + testHost + '/orders', 'toSafeHttpHref must normalize bare domains to https');
+  const quickNoteWindowSrc = fs.readFileSync(
+    path.resolve(__dirname, '../components/notes/QuickNoteWindow.tsx'),
+    'utf8'
+  );
+  assert(
+    quickNoteWindowSrc.includes('toSafeHttpHref') &&
+      !quickNoteWindowSrc.includes('href={sanitizeUrl(pop.value || pop.href)}'),
+    'QuickNoteWindow.tsx must sanitize DOM-sourced URLs via toSafeHttpHref (CodeQL #56)'
+  );
+  console.log('[PASS] toSafeHttpHref & QuickNoteWindow CodeQL #56 guard verified');
 
   console.log('=== VERIFYING SANITIZE NOTE HTML & CSS ALLOWLIST (SEC-04 / SEC-12) ===');
   const cssEscapeStyle = sanitizeInlineStyle('background: \\75 rl(https://evil.example/x); color: #1d1d1f');

@@ -213,6 +213,13 @@ export function extractSheetFromWorkbook(
   for (let i = 0; i < sheetKeys.length; i++) {
     const k = sheetKeys[i];
     if (k.charCodeAt(0) === 33) continue;
+    const rawCell = sheet[k];
+    if (!rawCell) continue;
+    const hasContent =
+      Boolean(rawCell.f) ||
+      (rawCell.w !== undefined && String(rawCell.w).trim() !== '') ||
+      (rawCell.v !== undefined && rawCell.v !== null && String(rawCell.v).trim() !== '');
+    if (!hasContent) continue;
     const decoded = XLSX.utils.decode_cell(k);
     const relR = decoded.r - dims.startRow;
     const relC = decoded.c - dims.startCol;

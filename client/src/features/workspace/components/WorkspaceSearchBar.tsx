@@ -25,6 +25,7 @@ interface WorkspaceSearchBarProps {
   storeTypeCounts?: Record<string, number>;
   totalStoresCount?: number;
   resultCount: number;
+  loading?: boolean;
 }
 
 export const WorkspaceSearchBar: React.FC<WorkspaceSearchBarProps> = React.memo(
@@ -42,6 +43,7 @@ export const WorkspaceSearchBar: React.FC<WorkspaceSearchBarProps> = React.memo(
     storeTypeCounts = {},
     totalStoresCount = 0,
     resultCount,
+    loading = false,
   }) => {
     const [categoryDropdownOpen, setCategoryDropdownOpen] = useState(false);
     const [storeTypeDropdownOpen, setStoreTypeDropdownOpen] = useState(false);
@@ -419,9 +421,15 @@ export const WorkspaceSearchBar: React.FC<WorkspaceSearchBarProps> = React.memo(
         </div>
 
         <div className="hidden sm:flex items-center gap-1.5 text-xs text-[#76767b] dark:text-[#a1a1a6] shrink-0">
-          <span>Hiển thị:</span>
-          <span className="font-semibold tabular-nums text-[#1d1d1f] dark:text-white">{resultCount}</span>
-          <span>kết quả</span>
+          {loading && resultCount === 0 ? (
+            <span className="inline-block h-3.5 w-24 rounded-full bg-black/[0.06] dark:bg-white/[0.08]" aria-hidden="true" />
+          ) : (
+            <>
+              <span>Hiển thị:</span>
+              <span className="font-semibold tabular-nums text-[#1d1d1f] dark:text-white">{resultCount}</span>
+              <span>kết quả</span>
+            </>
+          )}
         </div>
       </div>
     );

@@ -175,8 +175,10 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
       }
       const stageRect = stage.getBoundingClientRect();
       const rowRect = targetRow.getBoundingClientRect();
-      const y = dropPosition === 'top' ? rowRect.top - stageRect.top : rowRect.bottom - stageRect.top;
-      setInsertionRailY(Math.round(y));
+      const rawY = dropPosition === 'top' ? rowRect.top - stageRect.top : rowRect.bottom - stageRect.top;
+      const minRailY = 12;
+      const maxRailY = Math.max(minRailY, Math.round(stageRect.height) - 12);
+      setInsertionRailY(Math.min(maxRailY, Math.max(minRailY, Math.round(rawY))));
     }, [activeTab, draggedId, dragOverId, dropPosition]);
 
     // 120fps FLIP row-glide animation when pinning/unpinning or reordering rows
@@ -408,7 +410,7 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
             >
               <div className="relative h-[2.5px] w-full rounded-full bg-[#0071e3] dark:bg-[#0A84FF] shadow-[0_0_10px_rgba(0,113,227,0.45)]">
                 <span className="absolute -left-1 -top-[3.75px] w-[10px] h-[10px] rounded-full bg-white dark:bg-[#1c1c1e] border-[2.5px] border-[#0071e3] dark:border-[#0A84FF] shadow-[0_1px_4px_rgba(0,113,227,0.4)]" />
-                <span className="absolute left-5 -top-[10px] px-2.5 py-[1.5px] rounded-full bg-[#0071e3] dark:bg-[#0A84FF] text-white text-[10px] font-semibold tracking-[0.01em] shadow-[0_2px_8px_rgba(0,113,227,0.38)]">
+                <span className="absolute right-4 -top-[10px] px-2.5 py-[1.5px] rounded-full bg-[#0071e3] dark:bg-[#0A84FF] text-white text-[10px] font-semibold tracking-[0.01em] shadow-[0_2px_8px_rgba(0,113,227,0.38)]">
                   Chèn tại đây
                 </span>
               </div>

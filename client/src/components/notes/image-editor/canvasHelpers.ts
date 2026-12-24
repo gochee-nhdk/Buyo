@@ -10,6 +10,18 @@ import type {
 } from './types';
 import { applyTextCase } from './richTextHelpers';
 
+/**
+ * Ensures a newly created inline text box near the right edge of the canvas
+ * has comfortable horizontal typing width (>= 240px on >= 400px canvases, or 35% of width)
+ * without forcing 1-character vertical column wrapping.
+ */
+export function clampInlineTextBoxX(clickX: number, logicalW: number): number {
+  if (!Number.isFinite(logicalW) || logicalW <= 0) return Math.max(12, clickX);
+  const minComfortableW = Math.min(Math.max(120, logicalW - 24), Math.max(240, logicalW * 0.35));
+  const maxStartX = Math.max(12, logicalW - minComfortableW - 12);
+  return Math.max(12, Math.min(clickX, maxStartX));
+}
+
 export function hexToRgba(hex: string, alpha: number): string {
   const cleanHex = hex.replace('#', '');
   let r = 0;

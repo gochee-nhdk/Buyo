@@ -673,6 +673,7 @@ export const UnifiedWorkspacePage: React.FC<{ isActive?: boolean; routeSearch?: 
           storeTypeCounts={storeTypeCounts}
           totalStoresCount={stores.length}
           resultCount={resultCount}
+          loading={loading}
         />
 
         <WorkspaceTables

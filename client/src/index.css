@@ -1274,26 +1274,26 @@
   }
 }
 
-/* Directional tab content glide - Apple ProMotion 120fps Instant Glide */
+/* Directional tab content glide - Apple ProMotion 120fps Instant Glide (no dark-mode opacity flash) */
 @keyframes liquidTabContentGlide {
   0% {
-    opacity: 0;
-    transform: translate3d(18px, 0, 0) scale(0.996);
+    opacity: 0.78;
+    transform: translate3d(10px, 0, 0);
   }
   100% {
     opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
+    transform: translate3d(0, 0, 0);
   }
 }
 
 @keyframes liquidTabContentGlideRev {
   0% {
-    opacity: 0;
-    transform: translate3d(-18px, 0, 0) scale(0.996);
+    opacity: 0.78;
+    transform: translate3d(-10px, 0, 0);
   }
   100% {
     opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
+    transform: translate3d(0, 0, 0);
   }
 }
 
@@ -1617,7 +1617,7 @@
 
 .apple-picker-close {
   transform-origin: top center;
-  animation: applePickerExit var(--motion-duration-exit) var(--motion-ease-exit) both;
+  animation: applePickerExit 110ms var(--motion-ease-exit) both;
   pointer-events: none;
 }
 
@@ -1650,7 +1650,7 @@
 
 .apple-picker-close-up {
   transform-origin: bottom center;
-  animation: applePickerExitUp var(--motion-duration-exit) var(--motion-ease-exit) both;
+  animation: applePickerExitUp 110ms var(--motion-ease-exit) both;
   pointer-events: none;
 }
 
@@ -3239,13 +3239,15 @@ summary:focus-visible,
 .apple-entity-popover-exit-up {
   transform-origin: center bottom;
   will-change: transform, opacity;
-  animation: appleEntityPopoverExitUp 160ms cubic-bezier(0.32, 0, 0.67, 0) both;
+  animation: appleEntityPopoverExitUp 110ms cubic-bezier(0.32, 0, 0.67, 0) both;
+  pointer-events: none;
 }
 
 .apple-entity-popover-exit-down {
   transform-origin: center top;
   will-change: transform, opacity;
-  animation: appleEntityPopoverExitDown 160ms cubic-bezier(0.32, 0, 0.67, 0) both;
+  animation: appleEntityPopoverExitDown 110ms cubic-bezier(0.32, 0, 0.67, 0) both;
+  pointer-events: none;
 }
 
 /* ==========================================================================

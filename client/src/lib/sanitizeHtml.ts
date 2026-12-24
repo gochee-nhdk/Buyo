@@ -60,6 +60,50 @@ export function sanitizeUrl(url: string | null | undefined): string {
   return `https://${clean}`;
 }
 
+/**
+ * Strictly validates and normalizes an HTTP/HTTPS URL using the browser URL parser.
+ * Breaks DOM-to-DOM XSS taint chains (CodeQL js/xss-through-dom) by returning only
+ * a freshly serialized `parsed.href` with an explicit `http:` or `https:` protocol,
+ * or an empty string for any dangerous/invalid scheme.
+ */
+export function toSafeHttpHref(raw: string | null | undefined): string {
+  if (!raw || typeof raw !== 'string') return '';
+  const cleaned = raw
+    // oxlint-disable-next-line no-control-regex -- security sanitizer stripping control chars before URL parsing
+    .replace(/[\u0000-\u001F\u007F-\u009F\u200B-\u200D\uFEFF]/g, '')
+    .trim();
+  if (!cleaned) return '';
+
+  // Reject any explicit non-http(s) scheme (e.g. javascript:, data:, vbscript:, file:, blob:)
+  const schemeMatch = cleaned.match(/^([a-zA-Z][a-zA-Z0-9+.-]*):/);
+  if (schemeMatch) {
+    const scheme = schemeMatch[1].toLowerCase();
+    if (scheme !== 'http' && scheme !== 'https') {
+      return '';
+    }
+  }
+
+  const candidate = /^https?:\/\//i.test(cleaned)
+    ? cleaned
+    : cleaned.startsWith('//')
+      ? `https:${cleaned}`
+      : `https://${cleaned}`;
+
+  try {
+    const parsed = new URL(candidate);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+      return '';
+    }
+    // Require a valid hostname with at least one dot or localhost
+    if (!parsed.hostname || (!parsed.hostname.includes('.') && parsed.hostname !== 'localhost')) {
+      return '';
+    }
+    return parsed.href;
+  } catch {
+    return '';
+  }
+}
+
 function decodeHtmlEntitiesForSchemeCheck(raw: string): string {
   return raw
     .replace(/&#x([0-9a-f]+);?/gi, (_, hex) => {

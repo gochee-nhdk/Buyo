@@ -9,6 +9,7 @@ import { useUiStore, resolveTheme } from '@/stores/ui-store';
 import { useNoteStore } from '@/stores/note-store';
 import { usePOStore } from '@/stores/po-store';
 import { useSecurityStore } from '@/stores/security-store';
+import { prefetchWorkspaceData } from '@/features/workspace/hooks/useWorkspaceData';
 import { reminderService } from '@/services/reminderService';
 import { autoBackupManager } from '@/services/autoBackupManager';
 import { warmupBackend } from '@/lib/api';
@@ -147,9 +148,10 @@ function WorkspaceDataBootstrap() {
     // Ensure auto-backup manager initializes cleanly after unlock
     autoBackupManager.init().catch(() => {});
 
-    // Load local IndexedDB notes & purchase orders immediately when unlocked
+    // Load local IndexedDB notes, purchase orders & workspace tables immediately when unlocked
     loadNotes().catch(() => {});
     loadOrders({ silent: true }).catch(() => {});
+    prefetchWorkspaceData().catch(() => {});
 
     // Wake up Render stateless proxy early (fire-and-forget)
     warmupBackend();
@@ -596,21 +598,7 @@ function WorkspaceToaster() {
       .forEach((t) => toast.dismiss(t.id));
   }, [toasts]);
 
-  const [hasOpenModalDialog, setHasOpenModalDialog] = useState(false);
-
-  // Shift toasts to bottom-center whenever a modal/drawer is open so they never cover drawer headers
-  useEffect(() => {
-    if (typeof document === 'undefined') return;
-    const checkOpenDialog = () => {
-      const open = Boolean(document.body.querySelector(':scope > [role="dialog"][aria-modal="true"]'));
-      setHasOpenModalDialog((prev) => (prev === open ? prev : open));
-    };
-    checkOpenDialog();
-    if (typeof MutationObserver === 'undefined') return;
-    const dialogObserver = new MutationObserver(checkOpenDialog);
-    dialogObserver.observe(document.body, { childList: true });
-    return () => dialogObserver.disconnect();
-  }, []);
+  // Always keep HUD toasts anchored at top-center so they never overlap modal footer action buttons (Hủy / Lưu thay đổi).
 
   useEffect(() => {
     if (typeof window === 'undefined' || typeof document === 'undefined') return;
@@ -687,13 +675,11 @@ function WorkspaceToaster() {
 
   return (
     <Toaster
-      position={hasOpenModalDialog ? 'bottom-center' : 'top-center'}
+      position="top-center"
       gutter={8}
       containerClassName="apple-toaster-container"
       containerStyle={{
-        ...(hasOpenModalDialog
-          ? { bottom: 'calc(env(safe-area-inset-bottom, 0px) + 18px)' }
-          : { top: 'calc(env(safe-area-inset-top, 0px) + 14px)' }),
+        top: 'calc(env(safe-area-inset-top, 0px) + 14px)',
         left: `${bounds.left}px`,
         right: `${bounds.right}px`,
         zIndex: zIndexTokens.toast,

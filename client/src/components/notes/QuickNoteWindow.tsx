@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback, startTransition, useDeferredValue } from 'react';
 import { createPortal } from 'react-dom';
 import { toSafeMediaUrl } from '@/lib/htmlText';
-import { buildSafeZaloUrl, cn, sanitizeUrl } from '@/lib/utils';
+import { buildSafeZaloUrl, cn } from '@/lib/utils';
+import { toSafeHttpHref } from '@/lib/sanitizeHtml';
 import { motionTokens, useAppleTabSpring } from '@/lib/motion';
 import {
   SFDocument,
@@ -2059,10 +2060,17 @@ export const QuickNoteWindow: React.FC = () => {
   }, [isOpen, editorMode, handleEditorSelect]);
 
   const handleApplyFormat = (
-    format: 'bold' | 'italic' | 'underline' | 'strike' | 'bullet' | 'number' | 'h1' | 'h2' | 'h3'
+    format: 'bold' | 'italic' | 'underline' | 'strike' | 'bullet' | 'number' | 'h1' | 'h2' | 'h3',
+    source: 'toolbar' | 'floating' = 'floating'
   ) => {
     const targetEl = editorRef.current;
     if (!targetEl) return;
+    if (source === 'toolbar') {
+      setSelectionState(null);
+      setToolbarCoords(null);
+      setShowFloatingColorMenu(false);
+      setShowFloatingAiMenu(false);
+    }
     targetEl.focus();
 
     switch (format) {
@@ -2138,10 +2146,12 @@ export const QuickNoteWindow: React.FC = () => {
     const updatedHtml = targetEl.innerHTML;
     setLocalContent(updatedHtml);
     localContentRef.current = updatedHtml;
-    // Re-anchor floating selection toolbar after block/heading reflow so it never overlaps enlarged H1-H3 lines
-    requestAnimationFrame(() => {
-      handleEditorSelect();
-    });
+    if (source !== 'toolbar') {
+      // Re-anchor floating selection toolbar after block/heading reflow so it never overlaps enlarged H1-H3 lines
+      requestAnimationFrame(() => {
+        handleEditorSelect();
+      });
+    }
     if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
     debounceTimerRef.current = setTimeout(() => {
       debounceTimerRef.current = null;
@@ -3400,16 +3410,32 @@ export const QuickNoteWindow: React.FC = () => {
       }
     }
 
+    // When editor is completely cleared, strip residual empty heading/list/color wrappers & reset activeFormats
+    let nextHtml = html;
+    const plainText = (target.innerText || '').replace(/[\u200B\u00A0]/g, '').trim();
+    const hasMedia = Boolean(target.querySelector('.apple-file-attachment, .apple-img-wrapper, img'));
+    if (!plainText && !hasMedia) {
+      if (target.innerHTML !== '') {
+        target.innerHTML = '';
+      }
+      nextHtml = '';
+      setActiveFormats((prev) =>
+        areEditorFormatsEqual(prev, DEFAULT_EDITOR_ACTIVE_FORMATS)
+          ? prev
+          : DEFAULT_EDITOR_ACTIVE_FORMATS
+      );
+    }
+
     // Keep typing 100% zero-re-render: update ref & placeholder DOM immediately, defer React state & IndexedDB save
-    localContentRef.current = html;
-    syncPlaceholderVisibility(html);
+    localContentRef.current = nextHtml;
+    syncPlaceholderVisibility(nextHtml);
 
     if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
     debounceTimerRef.current = setTimeout(() => {
       debounceTimerRef.current = null;
-      setLocalContent(html);
+      setLocalContent(nextHtml);
       if (activeNoteIdRef.current) {
-        updateNote(activeNoteIdRef.current, { content: html });
+        updateNote(activeNoteIdRef.current, { content: nextHtml });
       }
     }, 300);
 
@@ -3550,6 +3576,23 @@ export const QuickNoteWindow: React.FC = () => {
     const text = e.clipboardData.getData('text/plain');
     if (text && !e.clipboardData.types.includes('Files')) {
       e.preventDefault();
+      const targetEl = editorRef.current;
+      if (targetEl) {
+        const sel = window.getSelection();
+        const anchorEl = sel?.anchorNode
+          ? (sel.anchorNode.nodeType === Node.ELEMENT_NODE
+              ? (sel.anchorNode as HTMLElement)
+              : sel.anchorNode.parentElement)
+          : null;
+        const currentBlock = anchorEl?.closest('p, div, li, h1, h2, h3');
+        const blockText = (currentBlock?.textContent || '').replace(/[\u200B\u00A0]/g, '').trim();
+        const editorPlain = (targetEl.innerText || '').replace(/[\u200B\u00A0]/g, '').trim();
+        // Reset stale inline color when pasting into an empty note or blank line
+        if (!editorPlain || !blockText) {
+          document.execCommand('removeFormat', false);
+          setActiveFormats((prev) => (prev.textColor === 'default' ? prev : { ...prev, textColor: 'default' }));
+        }
+      }
       document.execCommand('insertText', false, text);
       if (/@|\.|:\/\/|\d{4,}/.test(text)) {
         window.setTimeout(() => syncSmartEntitiesInEditor(), 0);
@@ -3915,17 +3958,25 @@ export const QuickNoteWindow: React.FC = () => {
     if (entityEl && editorRef.current?.contains(entityEl)) {
       e.preventDefault();
       const entityType = (entityEl.getAttribute('data-smart-entity') || 'url') as NoteSmartEntityType;
-      const entityValue = entityEl.getAttribute('data-entity-value') || entityEl.getAttribute('href') || '';
+      const rawEntityValue = entityEl.getAttribute('data-entity-value') || entityEl.getAttribute('href') || '';
+      const rawEntityHref = entityEl.getAttribute('href') || '';
+      const safeHttpHref = entityType === 'url' ? toSafeHttpHref(rawEntityValue || rawEntityHref) : '';
+      const entityValue = entityType === 'url' ? safeHttpHref : rawEntityValue;
+      const entityHref = entityType === 'url' ? safeHttpHref : rawEntityHref;
       const entityLabel = entityEl.getAttribute('data-entity-label') || entityEl.textContent?.trim() || entityValue;
-      const entityHref = entityEl.getAttribute('href') || '';
 
       // Ctrl+Click / Cmd+Click: mở trực tiếp hành động chính
       if (e.ctrlKey || e.metaKey) {
         if (entityType === 'url') {
-          const safeUrl = sanitizeUrl(entityValue || entityHref);
-          if (safeUrl) window.open(safeUrl, '_blank', 'noopener,noreferrer');
-        } else if (entityHref) {
-          window.location.href = entityHref;
+          if (safeHttpHref) {
+            window.open(safeHttpHref, '_blank', 'noopener,noreferrer');
+            toast.success('Đang mở liên kết...', { duration: 1400 });
+          }
+        } else if (entityType === 'email' && entityValue.trim()) {
+          window.location.href = `mailto:${encodeURIComponent(entityValue.trim())}`;
+        } else if (entityType === 'phone' && entityValue.trim()) {
+          const dial = entityValue.replace(/[^\d+*#]/g, '');
+          if (dial) window.location.href = `tel:${dial}`;
         }
         setActiveEntityPopover(null);
         return;
@@ -5580,7 +5631,7 @@ export const QuickNoteWindow: React.FC = () => {
                   <button
                     type="button"
                     onMouseDown={(e) => e.preventDefault()}
-                    onClick={() => handleApplyFormat('bold')}
+                    onClick={() => handleApplyFormat('bold', 'toolbar')}
                     className={`w-7 h-7 rounded-full hover:scale-105 active:scale-90 flex items-center justify-center transition-[transform,opacity,background-color,border-color,color] duration-150 ease-spring touch-manipulation cursor-pointer ${
                       activeFormats.bold
                         ? 'bg-[#0071e3] text-white shadow-xs'
@@ -5594,7 +5645,7 @@ export const QuickNoteWindow: React.FC = () => {
                   <button
                     type="button"
                     onMouseDown={(e) => e.preventDefault()}
-                    onClick={() => handleApplyFormat('italic')}
+                    onClick={() => handleApplyFormat('italic', 'toolbar')}
                     className={`w-7 h-7 rounded-full hover:scale-105 active:scale-90 flex items-center justify-center transition-[transform,opacity,background-color,border-color,color] duration-150 ease-spring touch-manipulation cursor-pointer ${
                       activeFormats.italic
                         ? 'bg-[#0071e3] text-white shadow-xs'
@@ -5608,7 +5659,7 @@ export const QuickNoteWindow: React.FC = () => {
                   <button
                     type="button"
                     onMouseDown={(e) => e.preventDefault()}
-                    onClick={() => handleApplyFormat('underline')}
+                    onClick={() => handleApplyFormat('underline', 'toolbar')}
                     className={`w-7 h-7 rounded-full hover:scale-105 active:scale-90 flex items-center justify-center transition-[transform,opacity,background-color,border-color,color] duration-150 ease-spring touch-manipulation cursor-pointer ${
                       activeFormats.underline
                         ? 'bg-[#0071e3] text-white shadow-xs'
@@ -5622,7 +5673,7 @@ export const QuickNoteWindow: React.FC = () => {
                   <button
                     type="button"
                     onMouseDown={(e) => e.preventDefault()}
-                    onClick={() => handleApplyFormat('strike')}
+                    onClick={() => handleApplyFormat('strike', 'toolbar')}
                     className={`w-7 h-7 rounded-full hover:scale-105 active:scale-90 flex items-center justify-center transition-[transform,opacity,background-color,border-color,color] duration-150 ease-spring touch-manipulation cursor-pointer ${
                       activeFormats.strike
                         ? 'bg-[#0071e3] text-white shadow-xs'
@@ -5664,7 +5715,7 @@ export const QuickNoteWindow: React.FC = () => {
                   <button
                     type="button"
                     onMouseDown={(e) => e.preventDefault()}
-                    onClick={() => handleApplyFormat('h1')}
+                    onClick={() => handleApplyFormat('h1', 'toolbar')}
                     className={`w-7 h-7 rounded-full hover:scale-105 active:scale-90 flex items-center justify-center transition-[transform,opacity,background-color,border-color,color] duration-150 ease-spring touch-manipulation cursor-pointer ${
                       activeFormats.headingLevel === 1
                         ? 'bg-[#0071e3] text-white shadow-xs'
@@ -5677,7 +5728,7 @@ export const QuickNoteWindow: React.FC = () => {
                   <button
                     type="button"
                     onMouseDown={(e) => e.preventDefault()}
-                    onClick={() => handleApplyFormat('h2')}
+                    onClick={() => handleApplyFormat('h2', 'toolbar')}
                     className={`w-7 h-7 rounded-full hover:scale-105 active:scale-90 flex items-center justify-center transition-[transform,opacity,background-color,border-color,color] duration-150 ease-spring touch-manipulation cursor-pointer ${
                       activeFormats.headingLevel === 2
                         ? 'bg-[#0071e3] text-white shadow-xs'
@@ -5690,7 +5741,7 @@ export const QuickNoteWindow: React.FC = () => {
                   <button
                     type="button"
                     onMouseDown={(e) => e.preventDefault()}
-                    onClick={() => handleApplyFormat('h3')}
+                    onClick={() => handleApplyFormat('h3', 'toolbar')}
                     className={`w-7 h-7 rounded-full hover:scale-105 active:scale-90 flex items-center justify-center transition-[transform,opacity,background-color,border-color,color] duration-150 ease-spring touch-manipulation cursor-pointer ${
                       activeFormats.headingLevel === 3
                         ? 'bg-[#0071e3] text-white shadow-xs'
@@ -5706,7 +5757,7 @@ export const QuickNoteWindow: React.FC = () => {
                   <button
                     type="button"
                     onMouseDown={(e) => e.preventDefault()}
-                    onClick={() => handleApplyFormat('bullet')}
+                    onClick={() => handleApplyFormat('bullet', 'toolbar')}
                     className={`w-7 h-7 rounded-full hover:scale-105 active:scale-90 flex items-center justify-center transition-[transform,opacity,background-color,border-color,color] duration-150 ease-spring touch-manipulation cursor-pointer ${
                       activeFormats.bullet
                         ? 'bg-[#0071e3] text-white shadow-xs'
@@ -5719,7 +5770,7 @@ export const QuickNoteWindow: React.FC = () => {
                   <button
                     type="button"
                     onMouseDown={(e) => e.preventDefault()}
-                    onClick={() => handleApplyFormat('number')}
+                    onClick={() => handleApplyFormat('number', 'toolbar')}
                     className={`w-7 h-7 rounded-full hover:scale-105 active:scale-90 flex items-center justify-center transition-[transform,opacity,background-color,border-color,color] duration-150 ease-spring touch-manipulation cursor-pointer ${
                       activeFormats.number
                         ? 'bg-[#0071e3] text-white shadow-xs'
@@ -6734,23 +6785,33 @@ export const QuickNoteWindow: React.FC = () => {
                           motionClass
                         )}
                       >
-                        {pop.type === 'url' && sanitizeUrl(pop.value || pop.href) && (
-                          <a
-                            href={sanitizeUrl(pop.value || pop.href)}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            onClick={() => setActiveEntityPopover(null)}
-                            className="w-7 h-7 rounded-full inline-flex items-center justify-center text-[#0071e3] dark:text-[#4da6ff] hover:bg-[#0071e3]/12 active:scale-90 transition-[transform,background-color] duration-micro ease-spring"
-                            title={`Mở ${pop.value}`}
-                            aria-label={`Mở liên kết ${pop.value}`}
-                          >
-                            <SFArrowUpRight size={13} />
-                          </a>
-                        )}
+                        {(() => {
+                          if (pop.type !== 'url') return null;
+                          const safeHref = toSafeHttpHref(pop.href || pop.value);
+                          if (!safeHref) return null;
+                          return (
+                            <a
+                              href={safeHref}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              onClick={() => {
+                                toast.success('Đang mở liên kết...', { duration: 1400 });
+                                window.setTimeout(() => setActiveEntityPopover(null), 80);
+                              }}
+                              className="w-7 h-7 rounded-full inline-flex items-center justify-center text-[#0071e3] dark:text-[#4da6ff] hover:bg-[#0071e3]/12 active:scale-90 transition-[transform,background-color] duration-micro ease-spring"
+                              title={`Mở ${safeHref}`}
+                              aria-label={`Mở liên kết ${safeHref}`}
+                            >
+                              <SFArrowUpRight size={13} />
+                            </a>
+                          );
+                        })()}
                         {pop.type === 'email' && (
                           <a
                             href={`mailto:${encodeURIComponent(pop.value.trim())}`}
-                            onClick={() => setActiveEntityPopover(null)}
+                            onClick={() => {
+                              window.setTimeout(() => setActiveEntityPopover(null), 80);
+                            }}
                             className="w-7 h-7 rounded-full inline-flex items-center justify-center text-[#5856d6] dark:text-[#7d7aff] hover:bg-[#5856d6]/12 active:scale-90 transition-[transform,background-color] duration-micro ease-spring"
                             title={`Gửi email tới ${pop.value}`}
                             aria-label={`Gửi email tới ${pop.value}`}
@@ -6762,7 +6823,9 @@ export const QuickNoteWindow: React.FC = () => {
                           <>
                             <a
                               href={`tel:${pop.value.replace(/[^\d+*#]/g, '')}`}
-                              onClick={() => setActiveEntityPopover(null)}
+                              onClick={() => {
+                                window.setTimeout(() => setActiveEntityPopover(null), 80);
+                              }}
                               className="w-7 h-7 rounded-full inline-flex items-center justify-center text-[#248a3d] dark:text-[#30d158] hover:bg-[#34c759]/14 active:scale-90 transition-[transform,background-color] duration-micro ease-spring"
                               title={`Gọi ${pop.label}`}
                               aria-label={`Gọi ${pop.label}`}
@@ -6774,7 +6837,10 @@ export const QuickNoteWindow: React.FC = () => {
                                 href={buildSafeZaloUrl(pop.value)}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                onClick={() => setActiveEntityPopover(null)}
+                                onClick={() => {
+                                  toast.success('Đang mở Zalo...', { duration: 1400 });
+                                  window.setTimeout(() => setActiveEntityPopover(null), 80);
+                                }}
                                 className="w-7 h-7 rounded-full inline-flex items-center justify-center hover:bg-[#0068FF]/12 active:scale-90 transition-[transform,background-color] duration-micro ease-spring"
                                 title={`Mở Zalo ${pop.label}`}
                                 aria-label={`Mở Zalo ${pop.label}`}
@@ -6900,7 +6966,7 @@ export const QuickNoteWindow: React.FC = () => {
                         </div>
                       );
                     }
-                    const safeChipUrl = sanitizeUrl(chip.value);
+                    const safeChipUrl = toSafeHttpHref(chip.value);
                     if (!safeChipUrl) return null;
                     return (
                       <div
@@ -8602,7 +8668,7 @@ export const QuickNoteWindow: React.FC = () => {
                           const copyKey = `inline-${chip.type}-${chip.value}`;
                           const isCopied = copiedOcrKey === copyKey;
                           if (chip.type === 'url') {
-                            const safeUrl = sanitizeUrl(chip.value);
+                            const safeUrl = toSafeHttpHref(chip.value);
                             if (!safeUrl) return null;
                             return (
                               <div
