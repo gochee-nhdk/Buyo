@@ -355,10 +355,10 @@ export const MapPreviewModal: React.FC<MapPreviewModalProps> = ({
             </div>
           ) : (
             <>
-              {/* Apple Loading Skeleton with Smooth Cross-Fade */}
+              {/* Apple Loading Skeleton with Smooth Cross-Fade (Solid Dark Surface prevents white iframe flash) */}
               <div
                 aria-hidden={!iframeLoading}
-                className={`absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-white dark:bg-[#121216]/80 transition-opacity duration-300 ${
+                className={`absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-[#f2f2f7] dark:bg-[#121216] transition-opacity duration-200 ${
                   iframeLoading ? 'opacity-100' : 'opacity-0 pointer-events-none'
                 }`}
               >
@@ -381,7 +381,9 @@ export const MapPreviewModal: React.FC<MapPreviewModalProps> = ({
                   sandbox="allow-scripts allow-same-origin allow-popups"
                   referrerPolicy="no-referrer"
                   onLoad={() => setIframeLoading(false)}
-                  className="w-full h-full"
+                  className={`w-full h-full transition-opacity duration-200 ease-out ${
+                    iframeLoading ? 'opacity-0' : 'opacity-100'
+                  }`}
                 />
               )}
             </>

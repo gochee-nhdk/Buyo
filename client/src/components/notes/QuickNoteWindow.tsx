@@ -2205,6 +2205,10 @@ export const QuickNoteWindow: React.FC = () => {
     const updatedHtml = targetEl.innerHTML;
     setLocalContent(updatedHtml);
     localContentRef.current = updatedHtml;
+    // Re-anchor floating selection toolbar after block/heading reflow so it never overlaps enlarged H1-H3 lines
+    requestAnimationFrame(() => {
+      handleEditorSelect();
+    });
     if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
     debounceTimerRef.current = setTimeout(() => {
       debounceTimerRef.current = null;

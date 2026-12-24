@@ -39,7 +39,9 @@ const MONTH_NAMES = [
 ];
 
 const CURRENT_YEAR = new Date().getFullYear();
-const DEFAULT_YEAR_LIST = Array.from({ length: 18 }, (_, i) => CURRENT_YEAR - 2 + i);
+const MIN_PICKER_YEAR = CURRENT_YEAR - 2;
+const MAX_PICKER_YEAR = CURRENT_YEAR + 15;
+const DEFAULT_YEAR_LIST = Array.from({ length: MAX_PICKER_YEAR - MIN_PICKER_YEAR + 1 }, (_, i) => MIN_PICKER_YEAR + i);
 
 const pad = (n: number) => n.toString().padStart(2, '0');
 
@@ -319,11 +321,11 @@ export const AppleDateTimePicker: React.FC<AppleDateTimePickerProps> = ({
   };
 
   const prevYear = () => {
-    setNavYear((y) => Math.max(0, y - 1));
+    setNavYear((y) => Math.max(MIN_PICKER_YEAR, y - 1));
   };
 
   const nextYear = () => {
-    setNavYear((y) => Math.min(9999, y + 1));
+    setNavYear((y) => Math.min(MAX_PICKER_YEAR, y + 1));
   };
 
   const lastMonthWheelTimeRef = useRef<number>(0);
