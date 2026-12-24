@@ -198,13 +198,77 @@ class POService {
     };
 
     const recon = reconcilePurchaseOrder(merged);
-    merged.needsReview = recon.needsReview;
-    merged.discrepancyNotes = recon.discrepancyNotes;
+    const preservedOcrNotes = (existing.discrepancyNotes || []).filter((note) =>
+      /(?:scan|ocr|gemini|không có lớp text|api key)/i.test(note)
+    );
+    const mergedDiscrepancyNotes = Array.from(
+      new Set([...preservedOcrNotes, ...recon.discrepancyNotes])
+    );
+    merged.needsReview = recon.needsReview || preservedOcrNotes.length > 0;
+    merged.discrepancyNotes = mergedDiscrepancyNotes;
     merged.confidence = Math.max(merged.confidence, recon.confidence);
 
     await idbPut<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS, merged);
     autoBackupManager.scheduleSync();
     return merged;
+  }
+
+  async createManualPO(input: {
+    poNumber: string;
+    vendorName: string;
+    vendorCode?: string;
+    branchCode?: string;
+    branchAddress?: string;
+    documentDate?: string;
+    deliveryDate: string;
+    grandTotal: number;
+    items: PurchaseOrderItem[];
+    trackingNote?: string;
+  }): Promise<PurchaseOrderRecord> {
+    const nowIso = new Date().toISOString();
+    const cleanedItems = input.items.map((it, idx) => ({
+      ...it,
+      lineNo: idx + 1,
+      qtyReceived: it.qtyReceived ?? null,
+    }));
+    const computedSubtotal = cleanedItems.reduce((sum, it) => sum + (it.lineTotalBeforeVat || 0), 0);
+    const grandTotal = input.grandTotal > 0 ? input.grandTotal : computedSubtotal;
+    const record: PurchaseOrderRecord = {
+      id: typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID()
+        : `po-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      poNumber: stripPOPrefix(input.poNumber),
+      vendorCode: (input.vendorCode || '').trim(),
+      vendorName: input.vendorName.trim(),
+      branchCode: (input.branchCode || '').trim() || undefined,
+      branchAddress: (input.branchAddress || '').trim() || undefined,
+      documentDate: input.documentDate || nowIso.slice(0, 10),
+      deliveryDate: input.deliveryDate,
+      status: 'scheduled',
+      items: cleanedItems,
+      subtotalBeforeVat: computedSubtotal || grandTotal,
+      orderDiscountPct: 0,
+      orderDiscountAmount: 0,
+      subtotalAfterDiscount: computedSubtotal || grandTotal,
+      vatTotal: Math.max(0, grandTotal - (computedSubtotal || grandTotal)),
+      grandTotal,
+      buyerName: '',
+      trackingNote: (input.trackingNote || '').trim(),
+      sourceFileName: 'Tạo thủ công',
+      sourceHash: `manual-${Date.now()}`,
+      extractionMethod: 'manual',
+      confidence: 1,
+      needsReview: false,
+      discrepancyNotes: [],
+      remindedAt: {},
+      receivedAt: null,
+      unreceivedCheckedAt: null,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    };
+    await idbPut<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS, record);
+    autoBackupManager.scheduleSync();
+    return record;
   }
 
   async markReceived(id: string, trackingNote?: string): Promise<PurchaseOrderRecord> {

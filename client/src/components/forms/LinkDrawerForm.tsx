@@ -15,6 +15,7 @@ interface LinkDrawerFormProps {
   onClose: () => void;
   onSave: (data: Omit<LinkItem, 'id' | 'createdAt' | 'updatedAt'>) => Promise<void>;
   initialData?: LinkItem | null;
+  existingCategories?: string[];
 }
 
 const DEFAULT_CATEGORIES = [
@@ -32,6 +33,7 @@ export const LinkDrawerForm: React.FC<LinkDrawerFormProps> = ({
   onClose,
   onSave,
   initialData,
+  existingCategories = [],
 }) => {
   const [hangMuc, setHangMuc] = useState('');
   const [link, setLink] = useState('');
@@ -47,11 +49,15 @@ export const LinkDrawerForm: React.FC<LinkDrawerFormProps> = ({
 
   const availableCategories = useMemo(() => {
     const list = [...DEFAULT_CATEGORIES];
-    if (initialData?.category && !list.includes(initialData.category)) {
-      list.splice(list.length - 1, 0, initialData.category);
+    const extras = [...existingCategories, ...(initialData?.category ? [initialData.category] : [])];
+    for (const raw of extras) {
+      const trimmed = (raw || '').trim();
+      if (trimmed && !list.includes(trimmed)) {
+        list.splice(list.length - 1, 0, trimmed);
+      }
     }
     return list;
-  }, [initialData]);
+  }, [initialData, existingCategories]);
 
   useEffect(() => {
     if (initialData) {

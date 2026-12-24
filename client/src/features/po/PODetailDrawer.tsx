@@ -38,6 +38,7 @@ import { QuickCopyChip } from './QuickCopyChip';
 interface PODetailDrawerProps {
   po: PurchaseOrderRecord | null;
   onClose: () => void;
+  onEditManual?: (po: PurchaseOrderRecord) => void;
 }
 
 function calcOverdueDays(deliveryISO: string, todayISO: string): number {
@@ -115,13 +116,13 @@ const STATUS_META: Record<
       'bg-emerald-500/14 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300',
   },
   cancelled: {
-    label: 'Đã huỷ',
+    label: 'Đã hủy',
     badgeClass:
       'bg-black/[0.06] dark:bg-white/[0.1] text-[#6e6e73] dark:text-[#a1a1a6]',
   },
 };
 
-export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose }) => {
+export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose, onEditManual }) => {
   const isOpen = Boolean(po);
   const { shouldRender, isExiting } = useAnimatedPresence(isOpen, motionTokens.duration.exit);
   const [cachedPo, setCachedPo] = useState<PurchaseOrderRecord | null>(po);
@@ -441,6 +442,17 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose }) =
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
+            {onEditManual && (
+              <button
+                type="button"
+                onClick={() => onEditManual(activePo)}
+                title="Chỉnh sửa thông tin đơn PO"
+                className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-full text-[12px] font-semibold bg-black/[0.05] dark:bg-white/[0.09] text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.1] dark:hover:bg-white/[0.15] transition-[background-color,transform] duration-micro ease-spring active:scale-[0.96] cursor-pointer"
+              >
+                <SFPencil size={13} />
+                <span className="hidden sm:inline">Chỉnh sửa</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={handleCopyZaloReminder}
@@ -457,7 +469,7 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose }) =
               className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-full text-[12px] font-semibold bg-black/[0.05] dark:bg-white/[0.09] text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.1] dark:hover:bg-white/[0.15] transition-[background-color,transform] duration-micro ease-spring active:scale-[0.96] cursor-pointer"
             >
               <SFEye size={13.5} />
-              <span className="hidden sm:inline">File gốc</span>
+              <span className="hidden sm:inline">Tệp gốc</span>
             </button>
             <CloseButton onClick={onClose} size="md" label="Đóng chi tiết PO" title="Đóng (Esc)" />
           </div>

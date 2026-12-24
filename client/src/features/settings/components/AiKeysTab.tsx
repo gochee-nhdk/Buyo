@@ -115,7 +115,7 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
       return;
     }
     if (key.startsWith('sk-')) {
-      const msg = 'Buyo chỉ hỗ trợ khóa Google Gemini API (bắt đầu bằng AIza... hoặc AQ...).';
+      const msg = 'Buyo chỉ hỗ trợ khóa Google Gemini API (bắt đầu bằng AIzaSy... hoặc AQ.Ab...).';
       setNewKeyError(msg);
       toast.error(msg);
       return;
@@ -380,7 +380,7 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
         )}
 
         <p className="text-[12px] text-[#6e6e73] dark:text-[#a1a1a6] leading-relaxed">
-          Khóa API lưu cục bộ trên trình duyệt (tùy chọn mã hoá kèm file{' '}
+          Khóa API lưu cục bộ trên trình duyệt (tùy chọn mã hóa kèm tệp{' '}
           <code className="font-mono text-[11px] px-1 py-0.5 rounded bg-black/[0.045] dark:bg-white/[0.08] text-[#1d1d1f] dark:text-[#f5f5f7]">.buyobackup</code>
           ) và gửi qua header <code className="font-mono text-[11px] px-1 py-0.5 rounded bg-black/[0.045] dark:bg-white/[0.08] text-[#1d1d1f] dark:text-[#f5f5f7]">x-goog-api-key</code>. Trạng thái được cập nhật thụ động qua các lần dùng thật để tránh tốn quota; bấm Quét tất cả khi cần kiểm tra chủ động.
         </p>
@@ -651,7 +651,7 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
                 title="Thêm khóa Google Gemini API"
                 className="rounded-full px-4 h-[38px] whitespace-nowrap"
               >
-                {isAddingKey ? 'Đang thêm…' : 'Thêm'}
+                {isAddingKey ? 'Đang thêm…' : 'Thêm khóa'}
               </Button>
             </div>
             {newKeyError && (

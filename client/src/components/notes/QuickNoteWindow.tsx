@@ -754,6 +754,8 @@ export const QuickNoteWindow: React.FC = () => {
   const activeNoteIdRef = useRef<string | null>(null);
   const lastEditorRangeRef = useRef<Range | null>(null);
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const titleDebounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const charCountSpanRef = useRef<HTMLSpanElement | null>(null);
   const [hiddenZaloPhones] = useState<Set<string>>(() => {
     try {
       const raw = localStorage.getItem('buyo_hidden_zalo_phones_v1');
@@ -3027,6 +3029,7 @@ export const QuickNoteWindow: React.FC = () => {
         handleResetLightboxZoom();
       } else if (e.key.toLowerCase() === 'e' && !e.ctrlKey && !e.metaKey && !e.altKey) {
         e.preventDefault();
+        setShowOcrPanel(false);
         setIsEditingImage(true);
       }
     };
@@ -3447,9 +3450,9 @@ export const QuickNoteWindow: React.FC = () => {
     setLocalTitle(val);
     localTitleRef.current = val;
 
-    if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
-    debounceTimerRef.current = setTimeout(() => {
-      debounceTimerRef.current = null;
+    if (titleDebounceTimerRef.current) clearTimeout(titleDebounceTimerRef.current);
+    titleDebounceTimerRef.current = setTimeout(() => {
+      titleDebounceTimerRef.current = null;
       if (activeNoteIdRef.current) {
         updateNote(activeNoteIdRef.current, { title: val });
       }
@@ -3487,8 +3490,11 @@ export const QuickNoteWindow: React.FC = () => {
       );
     }
 
-    // Keep typing 100% zero-re-render: update ref & placeholder DOM immediately, defer React state & IndexedDB save
+    // Keep typing 100% zero-re-render: update ref, live char counter, & placeholder DOM immediately
     localContentRef.current = nextHtml;
+    if (charCountSpanRef.current) {
+      charCountSpanRef.current.textContent = String(plainText.length);
+    }
     syncPlaceholderVisibility(nextHtml);
 
     if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
@@ -5183,7 +5189,7 @@ export const QuickNoteWindow: React.FC = () => {
             <div
               aria-hidden={sidebarPresence.isExiting}
               className={cn(
-                "absolute top-0 left-0 bottom-0 w-full max-w-[288px] z-30 flex flex-col bg-[#fbfbfd] dark:bg-[#1c1c1e] shrink-0 border-r border-black/[0.08] dark:border-white/[0.10] shadow-[8px_0_28px_rgba(0,0,0,0.08)] dark:shadow-[10px_0_32px_rgba(0,0,0,0.45)] will-change-[transform] [transform:translateZ(0)]",
+                "absolute top-0 left-0 bottom-0 w-full max-w-[288px] z-30 flex flex-col overflow-hidden bg-[#fbfbfd] dark:bg-[#1c1c1e] shrink-0 border-r border-black/[0.08] dark:border-white/[0.10] shadow-[8px_0_28px_rgba(0,0,0,0.08)] dark:shadow-[10px_0_32px_rgba(0,0,0,0.45)] will-change-[transform] [transform:translateZ(0)]",
                 sidebarPresence.isExiting
                   ? "apple-drawer-exit pointer-events-none"
                   : "apple-drawer-enter pointer-events-auto"
@@ -5642,7 +5648,8 @@ export const QuickNoteWindow: React.FC = () => {
               </div>
             ) : (
             <div className={cn(
-              "flex-1 flex flex-col min-h-0 overflow-hidden apple-note-canvas font-sans bg-transparent dark:bg-[#16161e]",
+              "flex-1 flex flex-col min-h-0 overflow-hidden apple-note-canvas font-sans transition-colors duration-200",
+              COLOR_MAP[activeNote.color || 'amber']?.canvasBg || 'bg-white dark:bg-[#16161e]',
               isCompactWindow ? "pt-3.5 pb-2.5 px-4" : "p-5 sm:p-6"
             )}>
               {/* Title input - Apple macOS 27 Title 1 Typography */}
@@ -5673,7 +5680,7 @@ export const QuickNoteWindow: React.FC = () => {
                         hour: '2-digit',
                         minute: '2-digit',
                       })}{' '}
-                      • {localCharCount} ký tự
+                      • <span ref={charCountSpanRef}>{localCharCount}</span> ký tự
                     </span>
                   )}
                   <span className="text-[#34c759] inline-flex items-center gap-1 font-medium shrink-0">
@@ -5713,16 +5720,18 @@ export const QuickNoteWindow: React.FC = () => {
                   )}
 
                   {/* Quick Note Color Tag Selector */}
-                  <div className="flex items-center gap-1.5 p-1 rounded-full bg-black/[0.03] dark:bg-white/[0.05] border border-black/[0.03] dark:border-white/0.05] shrink-0">
+                  <div className="flex items-center gap-1.5 p-1 rounded-full bg-black/[0.03] dark:bg-white/[0.05] border border-black/[0.03] dark:border-white/[0.05] shrink-0">
                     {(['amber', 'blue', 'emerald', 'purple', 'rose'] as QuickNoteColor[]).map((c) => (
                       <button
                         key={c}
                         type="button"
+                        aria-label={`Chọn màu ${COLOR_MAP[c].label}`}
+                        aria-pressed={activeNote.color === c}
                         onClick={() => changeColorNote(activeNote.id, c)}
-                        className={`w-3.5 h-3.5 rounded-full ${COLOR_MAP[c].dot} transition-transform ${
-                          activeNote.color === c ? 'scale-110 ring-2 ring-black/20 dark:ring-white/40 shadow-xs' : 'opacity-60 hover:opacity-100 hover:scale-105'
+                        className={`w-3.5 h-3.5 rounded-full ${COLOR_MAP[c].dot} transition-transform cursor-pointer ${
+                          activeNote.color === c ? 'scale-110 ring-2 ring-black/25 dark:ring-white/45 shadow-xs' : 'opacity-60 hover:opacity-100 hover:scale-105'
                         }`}
-                        title={`Màu ${c}`}
+                        title={`Màu ${COLOR_MAP[c].label}`}
                       />
                     ))}
                   </div>
@@ -5799,6 +5808,8 @@ export const QuickNoteWindow: React.FC = () => {
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={() => {
                       setShowCompactAiMenu(false);
+                      setShowTemplatesMenu(false);
+                      setShowZaloMenu(false);
                       setShowToolbarColorMenu((prev) => !prev);
                     }}
                     className={`w-7 h-7 rounded-full hover:scale-105 active:scale-90 flex flex-col items-center justify-center transition-[transform,opacity,background-color,border-color,color] duration-150 ease-spring touch-manipulation cursor-pointer ${
@@ -7239,6 +7250,8 @@ export const QuickNoteWindow: React.FC = () => {
                     type="button"
                     onClick={() => {
                       setShowZaloMenu(false);
+                      setShowToolbarColorMenu(false);
+                      setShowCompactAiMenu(false);
                       setShowTemplatesMenu((prev) => !prev);
                     }}
                     className={`h-8 px-2.5 rounded-full inline-flex items-center gap-1.5 text-[11.5px] font-semibold transition-[transform,opacity,background-color,color] duration-150 ease-spring touch-manipulation cursor-pointer active:scale-95 ${
@@ -7348,6 +7361,8 @@ export const QuickNoteWindow: React.FC = () => {
                     type="button"
                     onClick={() => {
                       setShowTemplatesMenu(false);
+                      setShowToolbarColorMenu(false);
+                      setShowCompactAiMenu(false);
                       setShowZaloMenu((prev) => !prev);
                     }}
                     className={`w-8 h-8 rounded-full flex items-center justify-center transition-[transform,opacity,background-color,color] duration-150 ease-spring touch-manipulation cursor-pointer hover:scale-105 active:scale-90 ${
@@ -8464,9 +8479,12 @@ export const QuickNoteWindow: React.FC = () => {
                     type="button"
                     onPointerEnter={() => { void preloadImageEditorModal(); }}
                     onFocus={() => { void preloadImageEditorModal(); }}
-                    onClick={() => setIsEditingImage(true)}
+                    onClick={() => {
+                      setShowOcrPanel(false);
+                      setIsEditingImage(true);
+                    }}
                     className="w-10 h-10 sm:w-8 sm:h-8 rounded-full flex items-center justify-center text-white/80 hover:text-white hover:bg-white/12 active:scale-90 transition-[transform,background-color,color] duration-180 ease-spring hover:scale-105 touch-manipulation cursor-pointer shrink-0"
-                    title="Chỉnh sửa ảnh (Bút vẽ, Dạ quang, Text, Cắt ảnh) - Phím E"
+                    title="Chỉnh sửa ảnh (Bút vẽ, Dạ quang, Chữ, Cắt ảnh) - Phím E"
                   >
                     <SFPencil size={14} />
                   </button>
@@ -8511,6 +8529,7 @@ export const QuickNoteWindow: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => {
+                      if (isEditingImage) setIsEditingImage(false);
                       if (liveTextError) {
                         setLiveTextRetryToken((t) => t + 1);
                         return;
@@ -8519,7 +8538,7 @@ export const QuickNoteWindow: React.FC = () => {
                         setShowOcrPanel((prev) => !prev);
                       }
                     }}
-                    disabled={liveTextScanning || (!liveTextHasText && !liveTextError)}
+                    disabled={isEditingImage || liveTextScanning || (!liveTextHasText && !liveTextError)}
                     aria-expanded={showOcrPanel}
                     className={cn(
                       "h-8 px-3 rounded-full flex items-center gap-1.5 transition-[transform,background-color,color,opacity] duration-180 ease-spring active:scale-95 touch-manipulation cursor-pointer shrink-0 text-[12px] font-semibold tracking-[-0.01em] disabled:opacity-45 disabled:cursor-not-allowed",
@@ -8751,7 +8770,7 @@ export const QuickNoteWindow: React.FC = () => {
               </main>
 
               {/* Apple macOS Preview / Photos Side Inspector for Live Text & Smart Entities */}
-              {ocrPanelPresence.shouldRender && liveTextHasText && (
+              {!isEditingImage && ocrPanelPresence.shouldRender && liveTextHasText && (
                 <OcrSideInspector
                   isExiting={ocrPanelPresence.isExiting}
                   liveTextStatus={liveTextStatus}
@@ -9178,8 +9197,7 @@ export const QuickNoteWindow: React.FC = () => {
         cancelText="Hủy"
         onConfirm={() => {
           if (noteToDelete) {
-            deleteNote(noteToDelete.id);
-            toast.success(`Đã xóa "${noteToDelete.title}"`);
+            void deleteNote(noteToDelete.id);
             setNoteToDelete(null);
           }
         }}

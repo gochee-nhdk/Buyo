@@ -3108,15 +3108,11 @@ summary:focus-visible,
    Apple Dynamic Island Toast Spring Keyframes - 120fps Liquid Physics
    ========================================================================== */
 
-/* Entry: Apple 2027 Dynamic Banner spring glide (100% GPU compositor-only) */
+/* Entry: Apple 2027 Dynamic Banner crisp glide (100% GPU compositor-only, zero scale overshoot) */
 @keyframes appleToastSpringEnter {
   0% {
     opacity: 0;
-    transform: translate3d(0, -20px, 0) scale3d(0.95, 0.95, 1);
-  }
-  62% {
-    opacity: 1;
-    transform: translate3d(0, 2.5px, 0) scale3d(1.008, 1.008, 1);
+    transform: translate3d(0, -12px, 0) scale3d(0.98, 0.98, 1);
   }
   100% {
     opacity: 1;
@@ -3132,16 +3128,16 @@ summary:focus-visible,
   }
   100% {
     opacity: 0;
-    transform: translate3d(0, -14px, 0) scale3d(0.96, 0.96, 1);
+    transform: translate3d(0, -10px, 0) scale3d(0.98, 0.98, 1);
   }
 }
 
 .apple-toast-enter {
-  animation: appleToastSpringEnter 420ms cubic-bezier(0.22, 1, 0.36, 1) both !important;
+  animation: appleToastSpringEnter 260ms cubic-bezier(0.22, 1, 0.36, 1) both !important;
 }
 
 .apple-toast-exit {
-  animation: appleToastSpringExit 220ms cubic-bezier(0.4, 0, 1, 1) forwards !important;
+  animation: appleToastSpringExit 180ms cubic-bezier(0.4, 0, 1, 1) forwards !important;
 }
 
 /* Continuous 360-degree spinner that runs smoothly on the GPU until unmounted */

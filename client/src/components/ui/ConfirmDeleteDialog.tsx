@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { SFExclamationmarkTriangleFill, SFTrash } from 'sf-symbols-lib';
+import { SFArrowClockwise, SFExclamationmarkTriangleFill, SFInfoCircleFill, SFTrash } from 'sf-symbols-lib';
 import { Button } from './button';
 import { CloseButton } from '@/components/ui/close-button';
 import { AppleLiquidDialog } from '@/components/ui/AppleLiquidDialog';
@@ -16,7 +16,7 @@ interface ConfirmDeleteDialogProps {
   itemLabel?: string;
   confirmText?: string;
   cancelText?: string;
-  variant?: 'danger' | 'warning';
+  variant?: 'danger' | 'warning' | 'restore' | 'primary';
   isLoading?: boolean;
 }
 
@@ -29,7 +29,7 @@ export const ConfirmDeleteDialog: React.FC<ConfirmDeleteDialogProps> = ({
   description,
   message,
   itemLabel,
-  confirmText = 'Xác nhận xóa',
+  confirmText,
   cancelText = 'Hủy bỏ',
   variant = 'danger',
   isLoading = false,
@@ -57,6 +57,43 @@ export const ConfirmDeleteDialog: React.FC<ConfirmDeleteDialogProps> = ({
   };
 
   const resolvedDesc = message || description || 'Hành động này không thể hoàn tác. Dữ liệu sẽ bị xóa khỏi bộ nhớ workspace.';
+  const resolvedConfirmText =
+    confirmText ??
+    (variant === 'restore'
+      ? 'Xác nhận khôi phục'
+      : variant === 'primary'
+        ? 'Xác nhận'
+        : 'Xác nhận xóa');
+
+  const iconToneClass =
+    variant === 'restore' || variant === 'primary'
+      ? 'bg-[#0071e3]/12 dark:bg-[#0a84ff]/18 text-[#0071e3] dark:text-[#409cff]'
+      : variant === 'warning'
+        ? 'bg-amber-500/12 dark:bg-amber-500/18 text-amber-700 dark:text-amber-400'
+        : 'bg-rose-500/12 dark:bg-rose-500/18 text-rose-700 dark:text-rose-400';
+
+  const headerIcon =
+    variant === 'restore' ? (
+      <SFArrowClockwise size={20} />
+    ) : variant === 'primary' ? (
+      <SFInfoCircleFill size={20} />
+    ) : (
+      <SFExclamationmarkTriangleFill size={20} />
+    );
+
+  const confirmButtonVariant =
+    variant === 'restore' || variant === 'primary'
+      ? 'primary'
+      : variant === 'warning'
+        ? 'glassProminent'
+        : 'danger';
+
+  const confirmButtonIcon =
+    variant === 'restore' ? (
+      <SFArrowClockwise size={14} />
+    ) : variant === 'danger' ? (
+      <SFTrash size={14} />
+    ) : undefined;
 
   return (
     <AppleLiquidDialog
@@ -78,9 +115,9 @@ export const ConfirmDeleteDialog: React.FC<ConfirmDeleteDialogProps> = ({
       <div className="flex items-start gap-4">
         <div
           aria-hidden="true"
-          className={`w-10 h-10 ${variant === 'warning' ? 'bg-amber-500/12 dark:bg-amber-500/18 text-amber-700 dark:text-amber-400' : 'bg-rose-500/12 dark:bg-rose-500/18 text-rose-700 dark:text-rose-400'} rounded-card flex items-center justify-center shrink-0`}
+          className={`w-10 h-10 ${iconToneClass} rounded-card flex items-center justify-center shrink-0`}
         >
-          <SFExclamationmarkTriangleFill size={20} />
+          {headerIcon}
         </div>
 
         <div className="flex-1 min-w-0 pr-6">
@@ -110,13 +147,13 @@ export const ConfirmDeleteDialog: React.FC<ConfirmDeleteDialogProps> = ({
         </Button>
         <Button
           type="button"
-          variant={variant === 'warning' ? 'glassProminent' : 'danger'}
+          variant={confirmButtonVariant}
           size="sm"
           onClick={handleConfirm}
           loading={loading}
-          icon={variant === 'warning' ? undefined : <SFTrash size={14} />}
+          icon={confirmButtonIcon}
         >
-          {confirmText}
+          {resolvedConfirmText}
         </Button>
       </div>
     </AppleLiquidDialog>

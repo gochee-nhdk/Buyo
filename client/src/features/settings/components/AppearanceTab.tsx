@@ -79,6 +79,8 @@ export const AppearanceTab: React.FC = React.memo(() => {
   const theme = useUiStore((s) => s.theme);
   const lowPowerMode = useUiStore((s) => s.lowPowerMode);
   const setLowPowerMode = useUiStore((s) => s.setLowPowerMode);
+  const respectSystemReducedMotion = useUiStore((s) => s.respectSystemReducedMotion);
+  const setRespectSystemReducedMotion = useUiStore((s) => s.setRespectSystemReducedMotion);
 
   return (
     <div className="space-y-6">
@@ -135,11 +137,26 @@ export const AppearanceTab: React.FC = React.memo(() => {
         <p className="text-[13px] text-[#6e6e73] dark:text-[#a1a1a6] leading-relaxed">
           Khi bật: tắt toàn bộ hiệu ứng chuyển động (animation/motion) và bóng đổ nổi để máy yếu chạy nhanh và mượt nhất. Khi tắt: bật đầy đủ 100% hiệu ứng chuyển động mượt mà chuẩn Apple.
         </p>
-        <p className="text-[12px] text-[#6e6e73] dark:text-[#a1a1a6]">
-          {lowPowerMode
-            ? 'Đang bật Chế độ máy yếu - ưu tiên hiệu năng & tiết kiệm pin.'
-            : 'Tự động kích hoạt khi máy có <= 4 nhân CPU (hiệu ứng luôn chạy đầy đủ bất kể cài đặt Reduce Motion của hệ điều hành).'}
-        </p>
+        <div className="pt-3 border-t border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between gap-4">
+          <div className="min-w-0">
+            <div className="text-[13.5px] font-semibold text-[#1d1d1f] dark:text-white">
+              Tôn trọng chế độ Giảm chuyển động của hệ thống
+            </div>
+            <p className="text-[12px] text-[#6e6e73] dark:text-[#a1a1a6] mt-0.5">
+              {respectSystemReducedMotion
+                ? 'Đang tự động giảm chuyển động nếu hệ điều hành bật Reduce Motion.'
+                : 'Mặc định tắt để giữ nguyên toàn bộ hiệu ứng chuyển động mượt mà của Buyo.'}
+            </p>
+          </div>
+          <AppleSwitch
+            checked={respectSystemReducedMotion}
+            onChange={setRespectSystemReducedMotion}
+            activeColor="blue"
+            label={<span className="sr-only">Tôn trọng chế độ Giảm chuyển động của hệ thống</span>}
+            className="gap-0 shrink-0"
+            title="Tôn trọng chế độ Giảm chuyển động của hệ thống"
+          />
+        </div>
       </div>
     </div>
   );

@@ -132,12 +132,8 @@ export const SettingsPage: React.FC<{ isActive?: boolean; routeSearch?: string }
 
   useEffect(() => {
     if (!isActive) return;
-    // Defer IndexedDB & storage estimate queries past the 220ms sidebar spring glide
-    const timerId = window.setTimeout(() => {
-      void loadStats();
-      void loadStorageAndSyncStatus();
-    }, 220);
-    return () => window.clearTimeout(timerId);
+    void loadStats();
+    void loadStorageAndSyncStatus();
   }, [isActive, loadStats, loadStorageAndSyncStatus]);
 
   useEffect(() => {
@@ -184,7 +180,7 @@ export const SettingsPage: React.FC<{ isActive?: boolean; routeSearch?: string }
 
           {visitedTabs.has('company') && (
             <div className={activeTab === 'company' ? `${animationClass} block` : 'hidden'}>
-              <CompanyProfileTab />
+              <CompanyProfileTab totalRecords={counts.links + counts.accounts + counts.stores + (counts.poOrders ?? 0)} />
             </div>
           )}
 

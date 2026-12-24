@@ -13,6 +13,8 @@ interface UiState {
   setLowPowerMode: (enabled: boolean) => void;
   toggleLowPowerMode: () => void;
   syncAutoLowPowerMode: () => void;
+  respectSystemReducedMotion: boolean;
+  setRespectSystemReducedMotion: (enabled: boolean) => void;
   exportExcelIncludePasswords: boolean;
   setExportExcelIncludePasswords: (include: boolean) => void;
   toggleExportExcelIncludePasswords: () => void;
@@ -102,6 +104,9 @@ export const useUiStore = create<UiState>()(
         }
       },
 
+      respectSystemReducedMotion: false,
+      setRespectSystemReducedMotion: (enabled) => set({ respectSystemReducedMotion: enabled }),
+
       exportExcelIncludePasswords: false,
       setExportExcelIncludePasswords: (include) => set({ exportExcelIncludePasswords: include }),
       toggleExportExcelIncludePasswords: () =>
@@ -113,6 +118,7 @@ export const useUiStore = create<UiState>()(
         theme: state.theme,
         lowPowerMode: state.lowPowerMode,
         lowPowerModeUserSet: state.lowPowerModeUserSet,
+        respectSystemReducedMotion: state.respectSystemReducedMotion,
         exportExcelIncludePasswords: state.exportExcelIncludePasswords,
       }),
       onRehydrateStorage: () => (state) => {

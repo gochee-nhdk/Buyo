@@ -30,6 +30,7 @@ export const SmtpTab: React.FC = React.memo(() => {
   const [showSmtpPassword, setShowSmtpPassword] = useState(false);
   const [isDisconnectingSmtp, setIsDisconnectingSmtp] = useState(false);
   const [confirmDisconnectSmtpOpen, setConfirmDisconnectSmtpOpen] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<{ email?: string; password?: string; testRecipient?: string }>({});
 
   const loadSmtp = useCallback(async () => {
     try {
@@ -53,10 +54,23 @@ export const SmtpTab: React.FC = React.memo(() => {
       Boolean(smtpStatus.fullUser) &&
       smtpStatus.fullUser!.trim().toLowerCase() === cleanEmail.toLowerCase();
 
-    if (!cleanEmail || (!smtpPassword.trim() && !isSameConfiguredAccount)) {
-      toast.error('Vui lòng nhập Email Gmail và Mật khẩu ứng dụng (App Password 16 ký tự)');
+    const nextErrors: { email?: string; password?: string } = {};
+    if (!cleanEmail) {
+      nextErrors.email = 'Vui lòng nhập địa chỉ Gmail gửi thư.';
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      nextErrors.email = 'Địa chỉ email không đúng định dạng (vd: tenban@gmail.com).';
+    }
+    const rawPass = smtpPassword.trim();
+    if (!rawPass && !isSameConfiguredAccount) {
+      nextErrors.password = 'Vui lòng nhập Mật khẩu ứng dụng Google (16 ký tự).';
+    } else if (rawPass && rawPass.replace(/\s+/g, '').length < 8) {
+      nextErrors.password = 'Mật khẩu ứng dụng quá ngắn (cần đủ 16 ký tự từ Google App Passwords).';
+    }
+    if (nextErrors.email || nextErrors.password) {
+      setFieldErrors((prev) => ({ ...prev, email: nextErrors.email, password: nextErrors.password }));
       return;
     }
+    setFieldErrors((prev) => ({ ...prev, email: undefined, password: undefined }));
     setIsSavingSmtp(true);
     try {
       const res = await reminderService.configureSmtp({
@@ -111,9 +125,14 @@ export const SmtpTab: React.FC = React.memo(() => {
   const handleTestSendFromSettings = async () => {
     const recipient = testRecipient.trim();
     if (!recipient) {
-      toast.error('Vui lòng nhập email người nhận thử nghiệm');
+      setFieldErrors((prev) => ({ ...prev, testRecipient: 'Vui lòng nhập email người nhận thử nghiệm.' }));
       return;
     }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient)) {
+      setFieldErrors((prev) => ({ ...prev, testRecipient: 'Email người nhận không đúng định dạng.' }));
+      return;
+    }
+    setFieldErrors((prev) => ({ ...prev, testRecipient: undefined }));
     reminderService.setPreferredEmail(recipient);
     setIsSendingTest(true);
     try {
@@ -177,21 +196,35 @@ export const SmtpTab: React.FC = React.memo(() => {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label className="text-[12px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] block mb-1">
+            <label htmlFor="smtp-email-input" className="text-[12px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] block mb-1">
               Tài khoản Gmail gửi thư:
             </label>
             <input
+              id="smtp-email-input"
               type="email"
-              placeholder="vd: thumua@doanhnghiep.vn"
+              aria-invalid={Boolean(fieldErrors.email)}
+              placeholder="vd: tenban@gmail.com"
               value={smtpEmail}
-              onChange={(e) => setSmtpEmail(e.target.value)}
-              className="w-full px-3.5 py-2 rounded-xl text-[13px] bg-white dark:bg-white/10 border border-black/12 dark:border-white/15 outline-none focus:border-[#0088FF] dark:focus:border-[#0091FF] focus:ring-2 focus:ring-[#0088FF]/25 text-[#1d1d1f] dark:text-white transition-[border-color] duration-180 ease-spring"
+              onChange={(e) => {
+                setSmtpEmail(e.target.value);
+                if (fieldErrors.email) setFieldErrors((prev) => ({ ...prev, email: undefined }));
+              }}
+              className={`w-full px-3.5 py-2 rounded-xl text-[13px] bg-white dark:bg-white/10 border outline-none focus:ring-2 text-[#1d1d1f] dark:text-white transition-[border-color] duration-180 ease-spring ${
+                fieldErrors.email
+                  ? 'border-[#ff3b30] dark:border-[#ff453a] focus:border-[#ff3b30] focus:ring-[#ff3b30]/25'
+                  : 'border-black/12 dark:border-white/15 focus:border-[#0088FF] dark:focus:border-[#0091FF] focus:ring-[#0088FF]/25'
+              }`}
             />
+            {fieldErrors.email && (
+              <p role="alert" className="mt-1 text-[11.5px] font-medium text-[#d70015] dark:text-[#ff453a]">
+                {fieldErrors.email}
+              </p>
+            )}
           </div>
 
           <div>
             <div className="flex items-center justify-between mb-1">
-              <label className="text-[12px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
+              <label htmlFor="smtp-password-input" className="text-[12px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
                 Mật khẩu ứng dụng (Google App Password):
               </label>
               <a
@@ -205,15 +238,24 @@ export const SmtpTab: React.FC = React.memo(() => {
             </div>
             <div className="relative flex items-center">
               <input
+                id="smtp-password-input"
                 type={showSmtpPassword ? 'text' : 'password'}
+                aria-invalid={Boolean(fieldErrors.password)}
                 placeholder={
                   smtpStatus.configured
                     ? 'Đã lưu (để trống để giữ nguyên)'
                     : '16 ký tự (vd: abcd efgh ijkl mnop)'
                 }
                 value={smtpPassword}
-                onChange={(e) => setSmtpPassword(e.target.value)}
-                className="w-full px-3.5 py-2 pr-10 rounded-xl text-[13px] bg-white dark:bg-white/10 border border-black/12 dark:border-white/15 outline-none focus:border-[#0088FF] dark:focus:border-[#0091FF] focus:ring-2 focus:ring-[#0088FF]/25 text-[#1d1d1f] dark:text-white font-mono tracking-wider transition-[border-color] duration-180 ease-spring"
+                onChange={(e) => {
+                  setSmtpPassword(e.target.value);
+                  if (fieldErrors.password) setFieldErrors((prev) => ({ ...prev, password: undefined }));
+                }}
+                className={`w-full px-3.5 py-2 pr-10 rounded-xl text-[13px] bg-white dark:bg-white/10 border outline-none focus:ring-2 text-[#1d1d1f] dark:text-white font-mono tracking-wider transition-[border-color] duration-180 ease-spring ${
+                  fieldErrors.password
+                    ? 'border-[#ff3b30] dark:border-[#ff453a] focus:border-[#ff3b30] focus:ring-[#ff3b30]/25'
+                    : 'border-black/12 dark:border-white/15 focus:border-[#0088FF] dark:focus:border-[#0091FF] focus:ring-[#0088FF]/25'
+                }`}
               />
               <button
                 type="button"
@@ -225,6 +267,11 @@ export const SmtpTab: React.FC = React.memo(() => {
                 {showSmtpPassword ? <SFEyeSlash size={15} /> : <SFEye size={15} />}
               </button>
             </div>
+            {fieldErrors.password && (
+              <p role="alert" className="mt-1 text-[11.5px] font-medium text-[#d70015] dark:text-[#ff453a]">
+                {fieldErrors.password}
+              </p>
+            )}
           </div>
 
           <div>
@@ -251,25 +298,41 @@ export const SmtpTab: React.FC = React.memo(() => {
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-          <div className="flex items-center gap-2 flex-1 min-w-[260px] max-w-md">
-            <input
-              type="email"
-              placeholder="Nhập email nhận thử (vd: nguoinhan@example.com)"
-              value={testRecipient}
-              onChange={(e) => setTestRecipient(e.target.value)}
-              className="flex-1 px-3 py-1.5 rounded-xl text-[12px] bg-white dark:bg-white/10 border border-black/12 dark:border-white/15 outline-none focus:border-[#0088FF] dark:focus:border-[#0091FF] focus:ring-2 focus:ring-[#0088FF]/25 text-[#1d1d1f] dark:text-white transition-[border-color] duration-180 ease-spring"
-            />
-            <Button
-              type="button"
-              variant="glass"
-              size="sm"
-              onClick={handleTestSendFromSettings}
-              disabled={isSendingTest || !smtpStatus.configured}
-              icon={<SFPaperplaneFill size={14} />}
-              className="shrink-0 text-xs"
-            >
-              {isSendingTest ? 'Đang gửi…' : 'Gửi thử'}
-            </Button>
+          <div className="flex-1 min-w-[260px] max-w-md space-y-1">
+            <div className="flex items-center gap-2">
+              <input
+                type="email"
+                aria-label="Email người nhận thử nghiệm"
+                aria-invalid={Boolean(fieldErrors.testRecipient)}
+                placeholder="Nhập email nhận thử (vd: nguoinhan@gmail.com)"
+                value={testRecipient}
+                onChange={(e) => {
+                  setTestRecipient(e.target.value);
+                  if (fieldErrors.testRecipient) setFieldErrors((prev) => ({ ...prev, testRecipient: undefined }));
+                }}
+                className={`flex-1 px-3 py-1.5 rounded-xl text-[12px] bg-white dark:bg-white/10 border outline-none focus:ring-2 text-[#1d1d1f] dark:text-white transition-[border-color] duration-180 ease-spring ${
+                  fieldErrors.testRecipient
+                    ? 'border-[#ff3b30] dark:border-[#ff453a] focus:border-[#ff3b30] focus:ring-[#ff3b30]/25'
+                    : 'border-black/12 dark:border-white/15 focus:border-[#0088FF] dark:focus:border-[#0091FF] focus:ring-[#0088FF]/25'
+                }`}
+              />
+              <Button
+                type="button"
+                variant="glass"
+                size="sm"
+                onClick={handleTestSendFromSettings}
+                disabled={isSendingTest || !smtpStatus.configured}
+                icon={<SFPaperplaneFill size={14} />}
+                className="shrink-0 text-xs"
+              >
+                {isSendingTest ? 'Đang gửi…' : 'Gửi thử'}
+              </Button>
+            </div>
+            {fieldErrors.testRecipient && (
+              <p role="alert" className="text-[11.5px] font-medium text-[#d70015] dark:text-[#ff453a]">
+                {fieldErrors.testRecipient}
+              </p>
+            )}
           </div>
 
           <div className="flex items-center gap-2">

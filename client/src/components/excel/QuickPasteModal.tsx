@@ -67,7 +67,7 @@ const TAB_META: Record<
     shortLabel: 'Cửa hàng',
     title: 'Dán nhanh Cửa hàng',
     columns: ['Mã CH', 'Địa chỉ', 'Link Maps', 'Loại'],
-    placeholder: 'FM01\t496 Nguyễn Thị Minh Khai, Q.3, TP.HCM\thttps://maps.google.com/...\tStandard',
+    placeholder: 'CH01\t496 Nguyễn Thị Minh Khai, Q.3, TP.HCM\thttps://maps.google.com/...\tStandard',
     minCols: 2,
     headerKeywords: ['mã ch', 'mã cửa hàng', 'store', 'địa chỉ', 'address', 'khu vực'],
   },
@@ -169,8 +169,7 @@ export const QuickPasteModal: React.FC<QuickPasteModalProps> = ({
         } else if (targetTab === 'links') {
           const items = await dataService.getLinks();
           items.forEach((l) => {
-            if (l.link?.trim()) keys.add(l.link.trim().toLowerCase());
-            keys.add(l.hangMuc.trim().toLowerCase());
+            keys.add(`${l.hangMuc.trim().toLowerCase()}::${(l.link || '').trim().toLowerCase()}`);
           });
         } else {
           const items = await dataService.getStores();
@@ -311,10 +310,7 @@ export const QuickPasteModal: React.FC<QuickPasteModalProps> = ({
         if (targetTab === 'accounts') {
           key = `${cols[0].trim().toLowerCase()}::${cols[1].trim().toLowerCase()}`;
         } else if (targetTab === 'links') {
-          const urlKey = cols[1].trim().toLowerCase();
-          const nameKey = cols[0].trim().toLowerCase();
-          isDuplicate = existingKeys.has(urlKey) || existingKeys.has(nameKey) || seenInBatch.has(urlKey);
-          seenInBatch.add(urlKey);
+          key = `${cols[0].trim().toLowerCase()}::${(cols[1] || '').trim().toLowerCase()}`;
         } else {
           key = cols[0].trim().toUpperCase();
         }
@@ -534,7 +530,7 @@ export const QuickPasteModal: React.FC<QuickPasteModalProps> = ({
               <table className="w-full text-left text-[12px] border-collapse">
                 <thead className="bg-[var(--fm-surface-table-head)] border-b border-[var(--fm-border-table-head)] text-[#1d1d1f] dark:text-[#ffffff]">
                   <tr>
-                    {meta.columns.slice(0, 4).map((col) => (
+                    {meta.columns.map((col) => (
                       <th key={col} className="px-3 py-2 font-bold text-[#1d1d1f] dark:text-[#f5f5f7] whitespace-nowrap">
                         {col}
                       </th>
@@ -553,10 +549,10 @@ export const QuickPasteModal: React.FC<QuickPasteModalProps> = ({
                           : ''
                       }
                     >
-                      {meta.columns.slice(0, 4).map((_, cIdx) => (
+                      {meta.columns.map((_, cIdx) => (
                         <td
                           key={cIdx}
-                          className="px-3 py-1.5 max-w-[180px] truncate text-[#1d1d1f] dark:text-[#f5f5f7]"
+                          className="px-3 py-1.5 max-w-[160px] truncate text-[#1d1d1f] dark:text-[#f5f5f7]"
                         >
                           {row.cols[cIdx] || '-'}
                         </td>

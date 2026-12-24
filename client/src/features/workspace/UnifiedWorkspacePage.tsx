@@ -735,10 +735,11 @@ export const UnifiedWorkspacePage: React.FC<{ isActive?: boolean; routeSearch?: 
                   } else {
                     const saved = await dataService.createLink(data);
                     upsertLink(saved);
-                    toast.success('Đã tạo link mới', { id: 'save-drawer-status' });
+                    toast.success('Đã tạo liên kết mới', { id: 'save-drawer-status' });
                   }
                 }}
                 initialData={editingLink}
+                existingCategories={categories}
               />
             </React.Suspense>
           </ErrorBoundary>
@@ -796,10 +797,10 @@ export const UnifiedWorkspacePage: React.FC<{ isActive?: boolean; routeSearch?: 
           onConfirm={handleConfirmDelete}
           title={`Xóa ${
             deleteTarget?.type === 'links'
-              ? 'Liên kết'
+              ? 'liên kết'
               : deleteTarget?.type === 'accounts'
-              ? 'Tài khoản'
-              : 'Cửa hàng'
+              ? 'tài khoản'
+              : 'cửa hàng'
           }?`}
           description={`Bạn có chắc chắn muốn xóa "${deleteTarget?.label}"? Thao tác này không thể hoàn tác.`}
         />

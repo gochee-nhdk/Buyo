@@ -1,6 +1,7 @@
 import React, { useState, useRef } from 'react';
 import {
   SFArrowUpDocument,
+  SFArrowDownDocument,
   SFTablecells,
   SFCheckmarkCircleFill,
   SFSquareStack3dUp,
@@ -13,25 +14,32 @@ import { AppleLiquidDialog } from '@/components/ui/AppleLiquidDialog';
 import { AppleListbox } from '@/components/ui/AppleListbox';
 import { useAppleTabSpring, motionTokens } from '@/lib/motion';
 import { ImportPreviewResult, DuplicateStrategy, ExcelTargetDataset } from '@/types/workspace';
+import { useUiStore } from '@/stores/ui-store';
+import { usePOStore } from '@/stores/po-store';
 import toast from 'react-hot-toast';
 
 interface ExcelImportModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSuccess: () => void;
+  initialMode?: 'import' | 'export';
 }
 
 export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
   isOpen,
   onClose,
   onSuccess,
+  initialMode = 'import',
 }) => {
+  const [mode, setMode] = useState<'import' | 'export'>(initialMode);
   const [step, setStep] = useState<'upload' | 'preview' | 'importing'>('upload');
   const [previewData, setPreviewData] = useState<ImportPreviewResult | null>(null);
   const [duplicateStrategy, setDuplicateStrategy] = useState<DuplicateStrategy>('update');
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [loading, setLoading] = useState(false);
+  const [exportingKey, setExportingKey] = useState<string | null>(null);
   const [dragActive, setDragActive] = useState(false);
+  const exportExcelIncludePasswords = useUiStore((s) => s.exportExcelIncludePasswords);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const duplicateTrackRef = useRef<HTMLDivElement>(null);
   const duplicatePillRef = useRef<HTMLDivElement>(null);
@@ -39,13 +47,48 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
   useAppleTabSpring(
     duplicateTrackRef,
     duplicatePillRef,
-    step === 'preview' ? duplicateStrategy : '',
+    mode === 'import' && step === 'preview' ? duplicateStrategy : '',
     {
       ...motionTokens.spring,
       allowDeformation: true,
       orientation: 'horizontal',
     }
   );
+
+  const handleExport = async (target: 'ALL' | 'ACCOUNT' | 'LINK' | 'STORE' | 'PO') => {
+    if (exportingKey) return;
+    setExportingKey(target);
+    try {
+      const maskPasswords = !exportExcelIncludePasswords;
+      if (target === 'PO') {
+        const poState = usePOStore.getState();
+        if (!poState.initialized) {
+          await poState.loadOrders();
+        }
+        const orders = usePOStore.getState().orders;
+        if (orders.length === 0) {
+          toast.error('Chưa có đơn PO nào để xuất');
+          return;
+        }
+        const { poService } = await import('@/services/poService');
+        await poService.exportPOsToExcel(orders);
+        toast.success(`Đã xuất ${orders.length} đơn PO ra tệp Excel`);
+      } else if (target === 'ALL') {
+        const { excelService } = await import('@/services/excelService');
+        await excelService.exportFullWorkspace({ maskPasswords });
+        toast.success('Đã xuất toàn bộ dữ liệu Bàn làm việc ra tệp Excel');
+      } else {
+        const { excelService } = await import('@/services/excelService');
+        await excelService.exportDataset(target, { maskPasswords });
+        const label = target === 'ACCOUNT' ? 'Tài khoản' : target === 'LINK' ? 'Đường dẫn' : 'Danh sách cửa hàng';
+        toast.success(`Đã xuất ${label} ra tệp Excel`);
+      }
+    } catch (err: any) {
+      toast.error(err?.message || 'Không thể xuất tệp Excel');
+    } finally {
+      setExportingKey(null);
+    }
+  };
 
   const handleReset = () => {
     setStep('upload');
@@ -180,10 +223,10 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
     <AppleLiquidDialog
       isOpen={isOpen}
       onClose={handleClose}
-      closeOnEsc={!loading}
-      closeOnBackdropClick={!loading}
+      closeOnEsc={!loading && !exportingKey}
+      closeOnBackdropClick={!loading && !exportingKey}
       zIndex={10010}
-      title="Import Dữ Liệu Excel"
+      title="Nhập / Xuất dữ liệu Excel"
       overlayClassName="p-3 sm:p-5"
       contentClassName="relative bg-[#f5f5f7] dark:bg-[#1c1c1e] rounded-[24px] max-w-[680px] w-full shadow-fm-modal border border-black/[0.08] dark:border-white/[0.12] flex flex-col max-h-[90dvh] overflow-hidden"
     >
@@ -194,20 +237,124 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
             <SFTablecells size={19} />
           </div>
           <div className="min-w-0">
-            <h2 className="text-[17px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] tracking-[-0.02em] leading-snug">
-              Import Dữ Liệu Excel
+            <h2 className="text-[17px] font-bold text-[#1d1d1f] dark:text-[#f5f5f7] tracking-[-0.02em] leading-snug">
+              Nhập / Xuất dữ liệu Excel
             </h2>
             <p className="text-[12.5px] text-[#6e6e73] dark:text-[#98989f] truncate">
-              Tự động nhận diện các sheet LINK, ACCOUNT, DS CH, Ghi chú và Việc cần làm
+              {mode === 'import'
+                ? 'Tự động nhận diện các sheet LINK, ACCOUNT, DS CH, Ghi chú và Việc cần làm'
+                : 'Xuất dữ liệu chuẩn Excel cho Tài khoản, Đường dẫn, Cửa hàng và Đơn hàng PO'}
             </p>
           </div>
         </div>
         <CloseButton onClick={handleClose} size="md" />
       </div>
 
+      {/* Mode Switcher */}
+      <div className="px-5 sm:px-6 pt-3.5 pb-1 bg-[#f5f5f7] dark:bg-[#161618] shrink-0">
+        <div
+          role="tablist"
+          aria-label="Chế độ nhập hoặc xuất Excel"
+          className="grid grid-cols-2 gap-1 p-1 rounded-[12px] bg-black/[0.05] dark:bg-[#242426]"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === 'import'}
+            onClick={() => setMode('import')}
+            className={`px-3 py-1.5 rounded-[9px] text-[13px] font-semibold transition-[background-color,color] duration-150 cursor-pointer flex items-center justify-center gap-1.5 ${
+              mode === 'import'
+                ? 'bg-white dark:bg-[#3a3a3c] text-[#1d1d1f] dark:text-[#f5f5f7] shadow-[0_1px_3px_rgba(0,0,0,0.1)]'
+                : 'text-[#6e6e73] dark:text-[#aeaeb2] hover:text-[#1d1d1f] dark:hover:text-[#f5f5f7]'
+            }`}
+          >
+            <SFArrowUpDocument size={14} />
+            <span>Nhập dữ liệu</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === 'export'}
+            onClick={() => setMode('export')}
+            className={`px-3 py-1.5 rounded-[9px] text-[13px] font-semibold transition-[background-color,color] duration-150 cursor-pointer flex items-center justify-center gap-1.5 ${
+              mode === 'export'
+                ? 'bg-white dark:bg-[#3a3a3c] text-[#1d1d1f] dark:text-[#f5f5f7] shadow-[0_1px_3px_rgba(0,0,0,0.1)]'
+                : 'text-[#6e6e73] dark:text-[#aeaeb2] hover:text-[#1d1d1f] dark:hover:text-[#f5f5f7]'
+            }`}
+          >
+            <SFArrowDownDocument size={14} />
+            <span>Xuất dữ liệu</span>
+          </button>
+        </div>
+      </div>
+
       {/* Content Body */}
-      <div className="px-5 sm:px-6 py-5 overflow-y-auto flex-1 space-y-5 bg-[#f5f5f7] dark:bg-[#161618]">
-        {step === 'upload' && (
+      <div className="px-5 sm:px-6 py-4 overflow-y-auto flex-1 space-y-5 bg-[#f5f5f7] dark:bg-[#161618]">
+        {mode === 'export' && (
+          <div className="space-y-3 apple-draft-card-enter">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {([
+                {
+                  key: 'ALL' as const,
+                  title: 'Toàn bộ Bàn làm việc',
+                  desc: 'Gộp tất cả sheet Đường dẫn, Tài khoản, Cửa hàng, Ghi chú và Việc cần làm',
+                  featured: true,
+                },
+                {
+                  key: 'ACCOUNT' as const,
+                  title: 'Tài khoản',
+                  desc: exportExcelIncludePasswords
+                    ? 'Xuất danh sách tài khoản kèm mật khẩu dạng rõ'
+                    : 'Xuất danh sách tài khoản (mật khẩu đã được che an toàn)',
+                },
+                {
+                  key: 'LINK' as const,
+                  title: 'Đường dẫn',
+                  desc: 'Xuất toàn bộ liên kết công việc và phân loại',
+                },
+                {
+                  key: 'STORE' as const,
+                  title: 'Danh sách cửa hàng',
+                  desc: 'Xuất mã cửa hàng, địa chỉ và liên kết Google Maps',
+                },
+                {
+                  key: 'PO' as const,
+                  title: 'Đơn đặt hàng PO',
+                  desc: 'Xuất toàn bộ danh sách đơn PO và tổng hợp thanh toán',
+                },
+              ]).map((item) => (
+                <button
+                  key={item.key}
+                  type="button"
+                  disabled={Boolean(exportingKey)}
+                  onClick={() => void handleExport(item.key)}
+                  className={`${
+                    item.featured ? 'sm:col-span-2 bg-[#0071e3]/[0.07] dark:bg-[#0a84ff]/[0.14] hover:bg-[#0071e3]/[0.12] dark:hover:bg-[#0a84ff]/[0.2]' : 'bg-white dark:bg-[#1f1f22] hover:bg-black/[0.02] dark:hover:bg-white/[0.05]'
+                  } text-left p-3.5 rounded-[16px] border border-black/[0.07] dark:border-white/[0.1] transition-[background-color,transform] duration-150 active:scale-[0.99] cursor-pointer disabled:opacity-60 flex items-center justify-between gap-3`}
+                >
+                  <div className="min-w-0">
+                    <div className="text-[13.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
+                      {item.title}
+                    </div>
+                    <p className="text-[12px] text-[#6e6e73] dark:text-[#a1a1a6] mt-0.5 leading-snug">
+                      {item.desc}
+                    </p>
+                  </div>
+                  <span className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[12px] font-semibold bg-[#0071e3] dark:bg-[#0a84ff] text-white whitespace-nowrap">
+                    {exportingKey === item.key ? (
+                      <SFArrowClockwise size={13} className="animate-spin" />
+                    ) : (
+                      <SFArrowDownDocument size={13} />
+                    )}
+                    <span>Xuất .xlsx</span>
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {mode === 'import' && step === 'upload' && (
           <div
             role="button"
             tabIndex={0}
@@ -260,11 +407,11 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
                 onClick={() => fileInputRef.current?.click()}
                 loading={loading}
               >
-                Chọn file từ thiết bị
+                Chọn tệp từ thiết bị
               </Button>
             </div>
 
-            <div className="mt-7 pt-4 border-t border-black/[0.06] dark:border-white/[0.08] flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-[12px] text-[#86868b] dark:text-[#8e8e93]">
+            <div className="mt-7 pt-4 border-t border-black/[0.06] dark:border-white/[0.08] flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-[12px] text-[#6e6e73] dark:text-[#98989f]">
               <span>Kiểm tra trùng lặp</span>
               <span className="text-black/15 dark:text-white/20" aria-hidden="true">•</span>
               <span>Xem trước trước khi lưu</span>
@@ -274,7 +421,7 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
           </div>
         )}
 
-        {step === 'preview' && previewData && (
+        {mode === 'import' && step === 'preview' && previewData && (
           <div className="space-y-4 apple-draft-card-enter">
             {/* File Info Bar */}
             <div className="px-3.5 py-2.5 rounded-[14px] bg-white dark:bg-[#1f1f22] border border-black/[0.06] dark:border-white/[0.09] flex items-center justify-between gap-3">
@@ -424,7 +571,7 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
           </div>
         )}
 
-        {step === 'importing' && (
+        {mode === 'import' && step === 'importing' && (
           <div className="py-12 text-center space-y-3 apple-draft-card-enter">
             <SFArrowClockwise size={30} className="text-[#0071e3] dark:text-[#409cff] animate-spin mx-auto" />
             <h4 className="text-[15px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
@@ -439,7 +586,7 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
 
       {/* Footer Actions */}
       <div className="px-5 sm:px-6 py-3.5 bg-white dark:bg-[#1c1c1e] border-t border-black/[0.06] dark:border-white/[0.08] flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-2.5 shrink-0">
-        {step === 'preview' ? (
+        {mode === 'import' && step === 'preview' ? (
           <Button
             type="button"
             variant="glass"
@@ -448,11 +595,13 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
             disabled={loading}
             className="w-full sm:w-auto"
           >
-            Chọn file khác
+            Chọn tệp khác
           </Button>
         ) : (
-          <span className="text-[12px] text-[#86868b] dark:text-[#8e8e93]">
-            Hoặc thêm thủ công trực tiếp trên từng trang.
+          <span className="text-[12px] text-[#6e6e73] dark:text-[#98989f]">
+            {mode === 'import'
+              ? 'Hoặc thêm thủ công trực tiếp trên từng trang.'
+              : 'Tệp Excel được định dạng chuẩn và lưu trực tiếp về thiết bị.'}
           </span>
         )}
 
@@ -462,13 +611,13 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
             variant="glass"
             size="sm"
             onClick={handleClose}
-            disabled={loading}
+            disabled={loading || Boolean(exportingKey)}
             className="flex-1 sm:flex-initial"
           >
-            Hủy
+            {mode === 'export' ? 'Đóng' : 'Hủy'}
           </Button>
 
-          {step === 'preview' && (
+          {mode === 'import' && step === 'preview' && (
             <Button
               type="button"
               variant="glassProminent"
@@ -479,7 +628,7 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
               icon={<SFCheckmarkCircleFill size={15} />}
               className="flex-1 sm:flex-initial"
             >
-              Import dữ liệu
+              Nhập dữ liệu
             </Button>
           )}
         </div>

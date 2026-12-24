@@ -7,7 +7,9 @@ import { linkifyContainerDom, linkifyNoteHtml } from './noteRichEntities';
 export const COLOR_MAP: Record<
   QuickNoteColor,
   {
+    label: string;
     bg: string;
+    canvasBg: string;
     dot: string;
     border: string;
     glow: string;
@@ -20,7 +22,9 @@ export const COLOR_MAP: Record<
   }
 > = {
   amber: {
+    label: 'vàng hổ phách',
     bg: 'bg-amber-500/10 dark:bg-amber-400/15',
+    canvasBg: 'bg-[#fffdf7] dark:bg-[#1a1814]',
     dot: 'bg-amber-500',
     border: 'border-amber-500/30',
     glow: 'rgba(245,158,11,0.25)',
@@ -32,7 +36,9 @@ export const COLOR_MAP: Record<
     iconColor: 'text-amber-500',
   },
   blue: {
+    label: 'xanh dương',
     bg: 'bg-[#0071e3]/10 dark:bg-[#2997ff]/15',
+    canvasBg: 'bg-[#f7fbff] dark:bg-[#141820]',
     dot: 'bg-[#0071e3]',
     border: 'border-[#0071e3]/30',
     glow: 'rgba(0,113,227,0.25)',
@@ -44,7 +50,9 @@ export const COLOR_MAP: Record<
     iconColor: 'text-[#0071e3] dark:text-[#2997ff]',
   },
   emerald: {
+    label: 'xanh ngọc',
     bg: 'bg-emerald-500/10 dark:bg-emerald-400/15',
+    canvasBg: 'bg-[#f6fdf9] dark:bg-[#131c18]',
     dot: 'bg-emerald-500',
     border: 'border-emerald-500/30',
     glow: 'rgba(16,185,129,0.25)',
@@ -56,7 +64,9 @@ export const COLOR_MAP: Record<
     iconColor: 'text-emerald-500 dark:text-emerald-400',
   },
   purple: {
+    label: 'tím',
     bg: 'bg-purple-500/10 dark:bg-purple-400/15',
+    canvasBg: 'bg-[#faf8ff] dark:bg-[#191622]',
     dot: 'bg-purple-500',
     border: 'border-purple-500/30',
     glow: 'rgba(139,92,246,0.25)',
@@ -68,7 +78,9 @@ export const COLOR_MAP: Record<
     iconColor: 'text-purple-500 dark:text-purple-400',
   },
   rose: {
+    label: 'hồng san hô',
     bg: 'bg-rose-500/10 dark:bg-rose-400/15',
+    canvasBg: 'bg-[#fff8f9] dark:bg-[#201518]',
     dot: 'bg-rose-500',
     border: 'border-rose-500/30',
     glow: 'rgba(244,63,94,0.25)',

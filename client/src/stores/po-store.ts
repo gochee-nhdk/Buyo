@@ -29,6 +29,7 @@ interface POStoreState {
     errors: number;
   }>;
   clearUploadQueue: () => void;
+  createManualPO: (input: Parameters<typeof poService.createManualPO>[0]) => Promise<PurchaseOrderRecord>;
   markReceived: (id: string, trackingNote?: string) => Promise<PurchaseOrderRecord>;
   toggleUnreceivedChecked: (id: string, checked?: boolean) => Promise<PurchaseOrderRecord>;
   markPartialReceived: (
@@ -92,7 +93,7 @@ export const usePOStore = create<POStoreState>((set, get) => ({
     if (!files.length) {
       return { created: 0, updated: 0, duplicates: 0, errors: 0 };
     }
-    set({ isUploading: true, uploadQueue: [] });
+    set({ isUploading: true });
     try {
       const summary = await poService.importPOFiles(files, {
         onItemUpdate: (item) => {
@@ -136,6 +137,15 @@ export const usePOStore = create<POStoreState>((set, get) => ({
   },
 
   clearUploadQueue: () => set({ uploadQueue: [] }),
+
+  createManualPO: async (input) => {
+    const created = await poService.createManualPO(input);
+    set((state) => {
+      const sorted = sortPurchaseOrders([created, ...state.orders]);
+      return { orders: sorted, urgentCount: countUrgent(sorted), initialized: true };
+    });
+    return created;
+  },
 
   markReceived: async (id, trackingNote) => {
     const prevOrders = get().orders;

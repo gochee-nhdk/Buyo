@@ -21,7 +21,7 @@ import {
 } from '@/services/companyProfileService';
 import toast from 'react-hot-toast';
 
-export const CompanyProfileTab: React.FC = React.memo(() => {
+export const CompanyProfileTab: React.FC<{ totalRecords?: number }> = React.memo(({ totalRecords }) => {
   const [logoDataUrl, setLogoDataUrl] = useState('');
   const [companyName, setCompanyName] = useState('');
   const [taxCode, setTaxCode] = useState('');
@@ -108,7 +108,7 @@ export const CompanyProfileTab: React.FC = React.memo(() => {
   const handleResetDefault = () => {
     clearCompanyProfile();
     hydrateFromStorage();
-    toast.success('Đã xoá hồ sơ doanh nghiệp - file Excel sẽ dùng logo & thông tin mặc định của Buyo.');
+    toast.success('Đã xóa hồ sơ doanh nghiệp, tệp Excel sẽ dùng logo và thông tin mặc định của Buyo.');
   };
 
   const previewDetailLines = isDraftConfigured ? getCompanyDetailLines(draftProfile) : [];
@@ -200,7 +200,7 @@ export const CompanyProfileTab: React.FC = React.memo(() => {
                   onClick={() => setLogoDataUrl('')}
                   icon={<SFTrash size={13} />}
                 >
-                  Xoá logo
+                  Xóa logo
                 </Button>
               )}
             </div>
@@ -383,8 +383,8 @@ export const CompanyProfileTab: React.FC = React.memo(() => {
                 <div className="text-[13px] font-bold text-[#1d1d1f] dark:text-[#f5f5f7] truncate">
                   {previewSubtitle}
                 </div>
-                <div className="hidden sm:block text-[10.5px] text-[#86868b] dark:text-[#98989d] shrink-0">
-                  12 bản ghi • Xuất lúc {new Date().toLocaleDateString('vi-VN')}
+                <div className="hidden sm:block text-[10.5px] text-[#86868b] dark:text-[#98989d] shrink-0 tabular-nums">
+                  {typeof totalRecords === 'number' ? totalRecords : 0} bản ghi • Xuất lúc {new Date().toLocaleDateString('vi-VN')}
                 </div>
               </div>
             </>
@@ -406,7 +406,7 @@ export const CompanyProfileTab: React.FC = React.memo(() => {
                   </div>
                 </div>
                 <div className="hidden sm:block text-right shrink-0">
-                  <div className="text-[11px] font-semibold text-[#0066cc] dark:text-[#2997ff]">12 bản ghi</div>
+                  <div className="text-[11px] font-semibold text-[#0066cc] dark:text-[#2997ff] tabular-nums">{typeof totalRecords === 'number' ? totalRecords : 0} bản ghi</div>
                   <div className="text-[10.5px] text-[#86868b] dark:text-[#98989d]">Xuất lúc {new Date().toLocaleDateString('vi-VN')}</div>
                 </div>
               </div>

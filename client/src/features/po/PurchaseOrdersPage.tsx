@@ -1,5 +1,6 @@
 import React, { startTransition, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import {
   SFArrowClockwise,
@@ -10,7 +11,9 @@ import {
   SFClock,
   SFClockFill,
   SFExclamationmarkTriangle,
+  SFKey,
   SFMagnifyingglass,
+  SFPlus,
   SFShippingbox,
   SFShippingboxFill,
   SFTablecells,
@@ -34,6 +37,7 @@ import { poService } from '@/services/poService';
 import { usePOStore } from '@/stores/po-store';
 import { ConfirmDeleteDialog } from '@/components/ui/ConfirmDeleteDialog';
 import { PODetailDrawer } from './PODetailDrawer';
+import { POManualFormModal } from './POManualFormModal';
 import { POReminderSettingsModal } from './POReminderSettingsModal';
 import type { PreparedPORow } from './POTableRow';
 import { POListSection, POSupplierSection, type SupplierPOGroup } from './POViewSections';
@@ -208,10 +212,13 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
   const loadOrders = usePOStore((s) => s.loadOrders);
   const uploadFiles = usePOStore((s) => s.uploadFiles);
   const clearUploadQueue = usePOStore((s) => s.clearUploadQueue);
+  const createManualPO = usePOStore((s) => s.createManualPO);
+  const updateOrder = usePOStore((s) => s.updateOrder);
   const markReceived = usePOStore((s) => s.markReceived);
   const toggleUnreceivedChecked = usePOStore((s) => s.toggleUnreceivedChecked);
   const deleteBatchOrders = usePOStore((s) => s.deleteBatchOrders);
 
+  const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState<POFilterTab>('all');
   const [viewMode, setViewMode] = useState<POViewMode>('list');
   const [hasMountedSupplier, setHasMountedSupplier] = useState<boolean>(false);
@@ -224,6 +231,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
   const [isBatchDeleting, setIsBatchDeleting] = useState(false);
   const [confirmBatchDeleteOpen, setConfirmBatchDeleteOpen] = useState(false);
   const [reminderModalOpen, setReminderModalOpen] = useState(false);
+  const [manualFormState, setManualFormState] = useState<{ open: boolean; editingPo: PurchaseOrderRecord | null }>({ open: false, editingPo: null });
   const [quickBusyId, setQuickBusyId] = useState<string | null>(null);
 
   // Column Sorting & Filtering State (Apple HIG Table Header Filters)
@@ -486,7 +494,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
 
       const isReview = row.po.needsReview || row.po.confidence < 0.85;
       if (isReview) needsReview++;
-      if (row.isPending || isReview) actionNeeded++;
+      if (st !== 'received' && (row.isPending || isReview)) actionNeeded++;
       if (row.isPending) {
         openValue += row.po.grandTotal || 0;
       }
@@ -605,6 +613,8 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
   }, [branchFilter, vendorFilter, datePreset, dateFrom, dateTo, amountTier, statusFilters, checkFilter, onlyNeedsReview]);
 
   const resetColumnFilters = useCallback(() => {
+    setActiveTab('all');
+    setSearchQuery('');
     setBranchFilter('all');
     setVendorFilter('all');
     setVendorSearch('');
@@ -652,7 +662,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
 
     const matched = preparedRows.filter((row) => {
       const { po, status: st } = row;
-      if (deferredActiveTab === 'action_needed' && !row.isPending && !po.needsReview && po.confidence >= 0.85) return false;
+      if (deferredActiveTab === 'action_needed' && (st === 'received' || (!row.isPending && !po.needsReview && po.confidence >= 0.85))) return false;
       if (deferredActiveTab === 'due_today' && st !== 'due_today') return false;
       if (deferredActiveTab === 'overdue' && st !== 'overdue') return false;
       if (deferredActiveTab === 'upcoming' && st !== 'scheduled' && st !== 'partially_received') return false;
@@ -994,6 +1004,19 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
   const uploadDoneCount = uploadQueue.filter(
     (u) => u.status === 'done' || u.status === 'duplicate' || u.status === 'error'
   ).length;
+  const uploadSuccessCount = uploadQueue.filter((u) => u.status === 'done').length;
+  const uploadDuplicateCount = uploadQueue.filter((u) => u.status === 'duplicate').length;
+  const uploadErrorItems = uploadQueue.filter((u) => u.status === 'error');
+  const uploadErrorCount = uploadErrorItems.length;
+  const uploadBatchOutcome: 'success' | 'partial' | 'failed' =
+    uploadErrorCount === 0
+      ? 'success'
+      : uploadSuccessCount > 0 || uploadDuplicateCount > 0
+      ? 'partial'
+      : 'failed';
+  const hasMissingApiKeyError = uploadErrorItems.some((u) =>
+    /api key|cài đặt/i.test(u.error || '')
+  );
 
   // Reset drag overlay safely if drag ends outside viewport or window loses focus
   useEffect(() => {
@@ -1258,14 +1281,24 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
               </div>
             </div>
 
-            <Button
-              variant="primary"
-              className="h-[38px] px-4 rounded-full text-[13px] leading-none font-semibold shadow-sm whitespace-nowrap shrink-0"
-              onClick={() => fileInputRef.current?.click()}
-              icon={<SFArrowUpDocument size={14} />}
-            >
-              Chọn tệp PO
-            </Button>
+            <div className="flex items-center gap-2 shrink-0">
+              <Button
+                variant="liquiGlass"
+                className="h-[38px] px-4 rounded-full text-[13px] leading-none font-medium whitespace-nowrap shrink-0"
+                onClick={() => setManualFormState({ open: true, editingPo: null })}
+                icon={<SFPlus size={13.5} />}
+              >
+                Tạo PO thủ công
+              </Button>
+              <Button
+                variant="primary"
+                className="h-[38px] px-4 rounded-full text-[13px] leading-none font-semibold shadow-sm whitespace-nowrap shrink-0"
+                onClick={() => fileInputRef.current?.click()}
+                icon={<SFArrowUpDocument size={14} />}
+              >
+                Chọn tệp PO
+              </Button>
+            </div>
           </div>
         </div>
       )}
@@ -1273,8 +1306,8 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
       {/* Live Streaming Upload Progress Strip (visible only while uploading or reviewing recent batch) */}
       {uploadQueue.length > 0 && (
         <div className="px-4 py-3 rounded-[18px] bg-[var(--fm-surface-card)] shadow-[var(--fm-shadow-sm),0_0_0_1px_rgba(15,23,42,0.06)] dark:shadow-[var(--fm-shadow-sm),0_0_0_1px_rgba(255,255,255,0.08)] space-y-2 page-glide-enter">
-          <div className="flex items-center justify-between text-[12px]">
-            <div className="inline-flex items-center gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[12px]">
+            <div className="inline-flex flex-wrap items-center gap-2">
               {isUploading && <SFArrowClockwise size={13} className="animate-spin text-[#0071e3]" />}
               <span className="font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
                 Tiến trình nhập
@@ -1283,29 +1316,62 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
                 {uploadDoneCount}/{uploadQueue.length}
               </span>
               {!isUploading && uploadDoneCount === uploadQueue.length && (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 text-[11px] font-semibold">
-                  <SFCheckmark size={9} />
-                  Hoàn tất
+                <span
+                  className={cn(
+                    'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold',
+                    uploadBatchOutcome === 'success'
+                      ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
+                      : uploadBatchOutcome === 'partial'
+                      ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                      : 'bg-rose-500/14 text-rose-700 dark:text-rose-300'
+                  )}
+                >
+                  {uploadBatchOutcome === 'success' ? (
+                    <SFCheckmark size={9} />
+                  ) : (
+                    <SFExclamationmarkTriangle size={10} />
+                  )}
+                  {uploadBatchOutcome === 'success'
+                    ? 'Thành công'
+                    : uploadBatchOutcome === 'partial'
+                    ? 'Một phần'
+                    : 'Thất bại'}
                 </span>
               )}
             </div>
-            {!isUploading && (
-              <button
-                type="button"
-                onClick={clearUploadQueue}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11.5px] text-[#6e6e73] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/[0.05] dark:hover:bg-white/[0.08] font-medium transition-[color,background-color,transform] duration-micro ease-spring active:scale-[0.96] cursor-pointer"
-              >
-                <SFXmark size={10} />
-                Ẩn danh sách
-              </button>
-            )}
+            <div className="flex items-center gap-1.5">
+              {!isUploading && hasMissingApiKeyError && (
+                <button
+                  type="button"
+                  onClick={() => navigate('/settings?tab=ai')}
+                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11.5px] font-semibold bg-[#0071e3] hover:bg-[#0077ed] dark:bg-[#0a84ff] dark:hover:bg-[#1f8eff] text-white transition-colors duration-micro cursor-pointer"
+                >
+                  <SFKey size={11} />
+                  Mở Cài đặt API Key
+                </button>
+              )}
+              {!isUploading && (
+                <button
+                  type="button"
+                  onClick={clearUploadQueue}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11.5px] text-[#6e6e73] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/[0.05] dark:hover:bg-white/[0.08] font-medium transition-[color,background-color,transform] duration-micro ease-spring active:scale-[0.96] cursor-pointer"
+                >
+                  <SFXmark size={10} />
+                  Ẩn danh sách
+                </button>
+              )}
+            </div>
           </div>
           <div className="h-1.5 w-full rounded-full bg-black/[0.06] dark:bg-white/[0.09] overflow-hidden">
             <div
               className={cn(
                 'h-full w-full rounded-full origin-left transition-[transform,background-color] duration-300 ease-smooth',
                 !isUploading && uploadDoneCount === uploadQueue.length
-                  ? 'bg-[#34c759] dark:bg-[#30d158]'
+                  ? uploadBatchOutcome === 'success'
+                    ? 'bg-[#34c759] dark:bg-[#30d158]'
+                    : uploadBatchOutcome === 'partial'
+                    ? 'bg-[#f59e0b] dark:bg-[#fbbf24]'
+                    : 'bg-[#ff3b30] dark:bg-[#ff453a]'
                   : 'bg-[#0071e3] dark:bg-[#0a84ff]'
               )}
               style={{
@@ -1337,6 +1403,24 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
               </span>
             ))}
           </div>
+          {!isUploading && uploadErrorItems.length > 0 && (
+            <div className="pt-1 space-y-1 border-t border-black/[0.06] dark:border-white/[0.08]">
+              {uploadErrorItems.slice(0, 4).map((errItem) => (
+                <div
+                  key={`${errItem.id}-err`}
+                  className="text-[11.5px] text-rose-700 dark:text-rose-300 leading-snug"
+                >
+                  <span className="font-semibold">{errItem.fileName}:</span>{' '}
+                  <span>{errItem.error || 'Không thể trích xuất dữ liệu PO'}</span>
+                </div>
+              ))}
+              {uploadErrorItems.length > 4 && (
+                <div className="text-[11px] text-[#6e6e73] dark:text-[#a1a1a6]">
+                  ... và {uploadErrorItems.length - 4} tệp lỗi khác (di chuột vào từng tệp để xem chi tiết).
+                </div>
+              )}
+            </div>
+          )}
         </div>
       )}
 
@@ -1423,7 +1507,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
               className="h-[38px] px-3.5 rounded-full text-[13px] leading-none font-semibold whitespace-nowrap shrink-0"
               icon={<SFTrash size={13.5} />}
             >
-              Xoá ({visibleCheckedIds.length})
+              Xóa ({visibleCheckedIds.length})
             </Button>
           )}
 
@@ -1446,6 +1530,18 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
           >
             Xuất Excel
           </Button>
+
+          {orders.length > 0 && (
+            <Button
+              variant="liquiGlass"
+              size="sm"
+              onClick={() => setManualFormState({ open: true, editingPo: null })}
+              className="h-[38px] px-3.5 sm:px-4 rounded-full text-[13px] leading-none font-medium whitespace-nowrap shrink-0"
+              icon={<SFPlus size={13.5} />}
+            >
+              Tạo PO thủ công
+            </Button>
+          )}
 
           {orders.length > 0 && (
             <Button
@@ -1495,8 +1591,8 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
                 onClick={() => setSearchQuery('')}
                 size="xs"
                 className="absolute right-2.5 inset-y-0 my-auto"
-                label="Xoá từ khoá tìm kiếm"
-                title="Xoá"
+                label="Xóa từ khóa tìm kiếm"
+                title="Xóa"
               />
             ) : (
               <kbd
@@ -1794,7 +1890,40 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
       />
 
       {/* Slide-Over Detail Drawer */}
-      <PODetailDrawer po={selectedPo} onClose={() => setSelectedPoId(null)} />
+      <PODetailDrawer
+        po={selectedPo}
+        onClose={() => setSelectedPoId(null)}
+        onEditManual={(poToEdit) => setManualFormState({ open: true, editingPo: poToEdit })}
+      />
+
+      {/* Manual Create / Edit PO Modal */}
+      <POManualFormModal
+        isOpen={manualFormState.open}
+        editingOrder={manualFormState.editingPo}
+        onClose={() => setManualFormState({ open: false, editingPo: null })}
+        onSubmit={async (payload) => {
+          if (manualFormState.editingPo) {
+            const updated = await updateOrder(manualFormState.editingPo.id, {
+              poNumber: payload.poNumber,
+              vendorName: payload.vendorName,
+              vendorCode: payload.vendorCode ?? manualFormState.editingPo.vendorCode,
+              branchCode: payload.branchCode,
+              branchAddress: payload.branchAddress ?? manualFormState.editingPo.branchAddress,
+              documentDate: payload.documentDate || manualFormState.editingPo.documentDate,
+              deliveryDate: payload.deliveryDate,
+              grandTotal: payload.grandTotal,
+              items: payload.items,
+              trackingNote: payload.trackingNote,
+            });
+            toast.success(`Đã cập nhật PO ${updated.poNumber}`);
+            setSelectedPoId(updated.id);
+          } else {
+            const created = await createManualPO(payload);
+            toast.success(`Đã tạo PO ${created.poNumber}`);
+            setSelectedPoId(created.id);
+          }
+        }}
+      />
 
       {/* Reminder Settings Modal */}
       <POReminderSettingsModal
@@ -1810,17 +1939,17 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
         isLoading={isBatchDeleting}
         title={
           visibleCheckedIds.length === 1
-            ? 'Xoá đơn PO đã chọn?'
-            : `Xoá ${visibleCheckedIds.length} đơn PO đã chọn?`
+            ? 'Xóa đơn PO đã chọn?'
+            : `Xóa ${visibleCheckedIds.length} đơn PO đã chọn?`
         }
         itemLabel={batchDeleteItemLabel}
-        description="Hành động này không thể hoàn tác. Các đơn mua hàng, danh sách mặt hàng và tệp PO gốc lưu cục bộ sẽ bị xoá vĩnh viễn."
+        description="Hành động này không thể hoàn tác. Các đơn mua hàng, danh sách mặt hàng và tệp PO gốc lưu cục bộ sẽ bị xóa vĩnh viễn."
         confirmText={
           visibleCheckedIds.length === 1
-            ? 'Xác nhận xoá'
-            : `Xoá ${visibleCheckedIds.length} đơn PO`
+            ? 'Xác nhận xóa'
+            : `Xóa ${visibleCheckedIds.length} đơn PO`
         }
-        cancelText="Huỷ bỏ"
+        cancelText="Hủy bỏ"
       />
     </div>
   );

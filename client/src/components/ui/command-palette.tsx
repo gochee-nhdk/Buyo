@@ -161,7 +161,7 @@ const HighlightedText: React.FC<{ text: string; query: string; className?: strin
   return (
     <span className={className}>
       {text.slice(0, matchStart)}
-      <mark className="bg-[#0071e3]/15 dark:bg-[#2997ff]/25 text-[#0066cc] dark:text-[#4da6ff] font-semibold px-0.5 rounded">
+      <mark className="bg-[#0071e3]/15 dark:bg-[#2997ff]/25 text-[#0066cc] dark:text-[#4da6ff] font-semibold rounded-[3px]">
         {text.slice(matchStart, matchStart + matchLen)}
       </mark>
       {text.slice(matchStart + matchLen)}
@@ -1177,7 +1177,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         <div
           role="tablist"
           aria-label="Lọc danh mục tìm kiếm"
-          className="flex items-center gap-1.5 px-4 py-2 border-b border-black/[0.05] dark:border-white/[0.07] bg-[#f9f9fb] dark:bg-white/[0.02] overflow-x-auto scrollbar-none touch-pan-x"
+          className="flex items-center sm:flex-wrap gap-1.5 px-4 py-2 border-b border-black/[0.05] dark:border-white/[0.07] bg-[#f9f9fb] dark:bg-white/[0.02] overflow-x-auto sm:overflow-visible scrollbar-none touch-pan-x"
         >
           {filterTabs.map((cat, catIdx, arr) => (
             <button

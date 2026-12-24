@@ -117,7 +117,7 @@ export const WorkspaceSearchBar: React.FC<WorkspaceSearchBarProps> = React.memo(
 
 
     return (
-      <div className="relative z-sticky glass-material rounded-[20px] p-3 sm:p-3.5 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 sm:gap-3 shadow-xs">
+      <div className={`relative ${categoryDropdownOpen || storeTypeDropdownOpen ? 'z-dropdown' : 'z-sticky'} glass-material rounded-[20px] p-3 sm:p-3.5 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 sm:gap-3 shadow-xs`}>
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-1 min-w-0">
           <div className="relative w-full sm:w-80 md:w-96 shrink-0 group">
             <SFMagnifyingglass
@@ -139,7 +139,7 @@ export const WorkspaceSearchBar: React.FC<WorkspaceSearchBarProps> = React.memo(
                   ? 'Tìm nhanh link, hạng mục, ghi chú...'
                   : activeTab === 'accounts'
                   ? 'Tìm theo phần mềm, tên đăng nhập, link...'
-                  : 'Tìm theo mã CH (FM01), địa chỉ, khu vực...'
+                  : 'Tìm theo mã CH (CH01), địa chỉ, khu vực...'
               }
               className="glass-input w-full text-[16px] sm:text-[13px] rounded-full pl-9 pr-9 py-2 placeholder:text-[#6e6e73] dark:placeholder:text-[#98989f]"
               value={search}

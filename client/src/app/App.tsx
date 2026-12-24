@@ -183,11 +183,26 @@ function WorkspaceDataBootstrap() {
 
 function LowPowerSync() {
   const lowPowerMode = useUiStore((state) => state.lowPowerMode);
+  const respectSystemReducedMotion = useUiStore((state) => state.respectSystemReducedMotion);
 
   useEffect(() => {
     const root = document.documentElement;
-    root.setAttribute('data-low-power', lowPowerMode ? 'true' : 'false');
-  }, [lowPowerMode]);
+    const mq =
+      typeof window !== 'undefined' && window.matchMedia
+        ? window.matchMedia('(prefers-reduced-motion: reduce)')
+        : null;
+    const apply = () => {
+      const effectiveLowPower =
+        lowPowerMode || (respectSystemReducedMotion && Boolean(mq?.matches));
+      root.setAttribute('data-low-power', effectiveLowPower ? 'true' : 'false');
+    };
+    apply();
+    if (!mq || !respectSystemReducedMotion) return;
+    mq.addEventListener?.('change', apply);
+    return () => {
+      mq.removeEventListener?.('change', apply);
+    };
+  }, [lowPowerMode, respectSystemReducedMotion]);
 
   return null;
 }
@@ -675,14 +690,15 @@ function WorkspaceToaster() {
 
   return (
     <Toaster
-      position="top-center"
+      position="top-right"
       gutter={8}
-      containerClassName="apple-toaster-container"
+      containerClassName="apple-toaster-container pointer-events-none"
       containerStyle={{
-        top: 'calc(env(safe-area-inset-top, 0px) + 14px)',
+        top: 'calc(env(safe-area-inset-top, 0px) + 72px)',
         left: `${bounds.left}px`,
-        right: `${bounds.right}px`,
+        right: `${Math.max(bounds.right, 16)}px`,
         zIndex: zIndexTokens.toast,
+        pointerEvents: 'none',
       }}
       toastOptions={{
         duration: 2200,
@@ -708,7 +724,7 @@ function WorkspaceToaster() {
             className={`liquid-glass-macos27-toast ${isUpdateToast ? 'toast-update' : isCustomReactNode ? 'toast-rich' : ''} group ${
               isUpdateToast ? 'cursor-default' : 'cursor-pointer'
             } select-none ${
-              t.visible ? 'apple-toast-enter' : 'apple-toast-exit pointer-events-none'
+              t.visible ? 'apple-toast-enter pointer-events-auto' : 'apple-toast-exit pointer-events-none'
             }`}
           >
             {isCustomReactNode ? (

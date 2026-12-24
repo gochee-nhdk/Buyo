@@ -244,17 +244,23 @@ export const AppShell: React.FC = () => {
   const isNoteOpen = useNoteStore((state) => state.isOpen);
   const [hasOpenedQuickNote, setHasOpenedQuickNote] = useState(false);
 
-  useEffect(() => {
-    if (commandPaletteOpen && !hasOpenedCommandPalette) {
-      setHasOpenedCommandPalette(true);
-    }
-  }, [commandPaletteOpen, hasOpenedCommandPalette]);
+  const openCommandPalette = useCallback(() => {
+    void loadCommandPalette().catch(() => {});
+    setHasOpenedCommandPalette(true);
+    setCommandPaletteOpen(true);
+  }, []);
 
-  useEffect(() => {
-    if (importModalOpen && !hasOpenedImportModal) {
-      setHasOpenedImportModal(true);
-    }
-  }, [importModalOpen, hasOpenedImportModal]);
+  const toggleCommandPalette = useCallback(() => {
+    void loadCommandPalette().catch(() => {});
+    setHasOpenedCommandPalette(true);
+    setCommandPaletteOpen((open) => !open);
+  }, []);
+
+  const openImportModal = useCallback(() => {
+    void loadExcelImportModal().catch(() => {});
+    setHasOpenedImportModal(true);
+    setImportModalOpen(true);
+  }, []);
 
   useEffect(() => {
     if (isNoteOpen && !hasOpenedQuickNote) {
@@ -262,8 +268,8 @@ export const AppShell: React.FC = () => {
     }
   }, [isNoteOpen, hasOpenedQuickNote]);
 
-  // Warm primary route chunks + CommandPalette/QuickNoteWindow JS modules during browser idle right after F5
-  // (module cache only, DOM stays unmounted until visited so RAM stays low while first sidebar click has 0ms network/parse stall).
+  // Warm primary route chunks + CommandPalette/ExcelModal/QuickNoteWindow JS modules during browser idle right after F5
+  // (module cache only, DOM stays unmounted until visited so RAM stays low while first click has 0ms network/parse stall).
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const conn = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
@@ -273,6 +279,7 @@ export const AppShell: React.FC = () => {
       void prefetchPurchaseOrdersPage().catch(() => {});
       void prefetchSettingsPage().catch(() => {});
       void loadCommandPalette().catch(() => {});
+      void loadExcelImportModal().catch(() => {});
       void loadQuickNoteWindow().catch(() => {});
     };
 
@@ -556,7 +563,7 @@ export const AppShell: React.FC = () => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === 'k' || e.code === 'KeyK')) {
         e.preventDefault();
-        setCommandPaletteOpen((open) => !open);
+        toggleCommandPalette();
       }
       if ((e.ctrlKey || e.metaKey) && e.key === '\\') {
         e.preventDefault();
@@ -573,11 +580,11 @@ export const AppShell: React.FC = () => {
     };
     window.addEventListener('keydown', handleKeyDown, true);
     return () => window.removeEventListener('keydown', handleKeyDown, true);
-  }, [toggleNote, toggleSidebar, mobileMenuOpen, handleCloseMobileMenu]);
+  }, [toggleNote, toggleSidebar, toggleCommandPalette, mobileMenuOpen, handleCloseMobileMenu]);
 
   // ✅ Listen for fm:open-import event dispatched from any child page
   useEffect(() => {
-    const handleOpenImport = () => setImportModalOpen(true);
+    const handleOpenImport = () => openImportModal();
     window.addEventListener('fm:open-import', handleOpenImport);
     return () => window.removeEventListener('fm:open-import', handleOpenImport);
   }, []);
@@ -776,14 +783,17 @@ export const AppShell: React.FC = () => {
         <div className="p-3 border-t border-black/[0.06] dark:border-white/10 shrink-0 bg-white/45 dark:bg-[#1E1E1E]/45">
           <button
             type="button"
-            onClick={() => setImportModalOpen(true)}
-            title={isSidebarCollapsed ? 'Import / Export Excel' : undefined}
+            onClick={openImportModal}
+            onPointerEnter={() => void loadExcelImportModal().catch(() => {})}
+            onFocus={() => void loadExcelImportModal().catch(() => {})}
+            aria-label="Nhập / Xuất dữ liệu Excel"
+            title="Nhập / Xuất dữ liệu Excel"
             className={`flex items-center ${
               isSidebarCollapsed ? 'justify-center w-11 h-11 aspect-square shrink-0 mx-auto px-0' : 'w-full justify-center gap-2 px-3 py-2.5'
             } rounded-full text-[13px] font-medium text-[#0088FF] dark:text-[#0091FF] liquid-lens-pill hover:!bg-white dark:hover:!bg-white/[0.14] transition-[transform,opacity,background-color,border-color,color] duration-180 ease-spring active:scale-[0.97] touch-manipulation cursor-pointer`}
           >
             <SFTablecells size={16} className="shrink-0 text-[#0088FF] dark:text-[#0091FF]" />
-            {!isSidebarCollapsed && <span className="whitespace-nowrap">Import / Export Excel</span>}
+            {!isSidebarCollapsed && <span className="whitespace-nowrap">Nhập / Xuất Excel</span>}
           </button>
         </div>
       </aside>
@@ -832,10 +842,11 @@ export const AppShell: React.FC = () => {
           <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
             {/* Global Search Capsule (Spotlight pill - Icon on mobile, capsule on desktop) */}
             <button
-              onClick={() => setCommandPaletteOpen(true)}
+              type="button"
+              onClick={openCommandPalette}
               onPointerEnter={() => void loadCommandPalette().catch(() => {})}
               onFocus={() => void loadCommandPalette().catch(() => {})}
-              className="liquid-lens-pill group relative flex items-center justify-center sm:justify-start gap-2.5 w-10 h-10 sm:w-44 md:w-52 lg:w-64 sm:h-9 sm:pl-3 sm:pr-2.5 text-[#76767b] hover:text-[#1d1d1f] dark:hover:text-white text-[13px] transform-gpu transition-[transform,background-color,color] duration-140 ease-spring active:duration-75 hover:scale-[1.015] active:scale-[0.96] cursor-pointer"
+              className="liquid-lens-pill group relative flex items-center justify-center sm:justify-start gap-2.5 w-10 h-10 sm:w-44 md:w-52 lg:w-64 sm:h-9 sm:pl-3 sm:pr-2.5 text-[#5c5c61] dark:text-[#a1a1a6] hover:text-[#1d1d1f] dark:hover:text-white text-[13px] transform-gpu transition-[transform,background-color,color] duration-140 ease-spring active:duration-75 hover:scale-[1.015] active:scale-[0.96] cursor-pointer"
               aria-label={isMac ? 'Tìm kiếm nhanh (⌘K)' : 'Tìm kiếm nhanh (Ctrl+K)'}
               title={isMac ? 'Tìm kiếm nhanh (⌘K)' : 'Tìm kiếm nhanh (Ctrl+K)'}
             >
@@ -845,23 +856,24 @@ export const AppShell: React.FC = () => {
               <span className="hidden sm:inline-block flex-1 text-left truncate font-normal text-[12.5px] opacity-90 group-hover:opacity-100">
                 Tìm kiếm nhanh
               </span>
-              <kbd className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-mono rounded-md bg-white dark:bg-white/10 border border-black/10 dark:border-white/10 text-[#76767b] dark:text-[#a1a1a6] shadow-2xs group-hover:border-[#0088FF]/30 transition-colors">
+              <kbd className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-mono rounded-md bg-white dark:bg-white/10 border border-black/10 dark:border-white/10 text-[#5c5c61] dark:text-[#b4b4bb] shadow-2xs group-hover:border-[#0088FF]/30 transition-colors">
                 {isMac ? '⌘ K' : 'Ctrl + K'}
               </kbd>
             </button>
 
-            {/* Quick Import Button */}
+            {/* Quick Import / Export Button */}
             {location.pathname !== '/' && (
               <Button
                 variant="liquiGlass"
                 size="sm"
-                onClick={() => setImportModalOpen(true)}
+                onClick={openImportModal}
                 onPointerEnter={() => void loadExcelImportModal().catch(() => {})}
                 className="hidden sm:inline-flex"
                 icon={<SFArrowDownDocument size={14} className="text-emerald-600 dark:text-emerald-400" />}
-                title="Nhập file Excel vào hệ thống"
+                aria-label="Nhập / Xuất dữ liệu Excel"
+                title="Nhập / Xuất dữ liệu Excel"
               >
-                Nhập
+                Nhập / Xuất
               </Button>
             )}
 
@@ -1091,12 +1103,14 @@ export const AppShell: React.FC = () => {
                   type="button"
                   onClick={() => {
                     handleCloseMobileMenu();
-                    setImportModalOpen(true);
+                    openImportModal();
                   }}
+                  aria-label="Nhập / Xuất dữ liệu Excel"
+                  title="Nhập / Xuất dữ liệu Excel"
                   className="w-full flex items-center gap-3 px-4 py-2.5 rounded-full text-[13px] font-medium text-[#0088FF] dark:text-[#0091FF] liquid-lens-pill hover:!bg-white dark:hover:!bg-white/[0.14] transition-[transform,opacity,background-color,border-color,color] duration-180 ease-spring active:scale-[0.97] touch-manipulation cursor-pointer"
                 >
                   <SFTablecells size={16} className="shrink-0 text-[#0088FF] dark:text-[#0091FF]" />
-                  <span>Import / Export Excel</span>
+                  <span>Nhập / Xuất Excel</span>
                 </button>
               </div>
             </div>
@@ -1110,7 +1124,7 @@ export const AppShell: React.FC = () => {
           <CommandPalette
             isOpen={commandPaletteOpen}
             onClose={() => setCommandPaletteOpen(false)}
-            onOpenImportModal={() => setImportModalOpen(true)}
+            onOpenImportModal={openImportModal}
           />
         </React.Suspense>
       )}

@@ -698,8 +698,10 @@ async function runTests() {
   );
   const appSrc = fs.readFileSync(path.join(srcRoot, 'app', 'App.tsx'), 'utf8');
   assert(
-    appSrc.includes('position="top-center"') && !appSrc.includes("'bottom-center'"),
-    '12.3: WorkspaceToaster always anchors at top-center so it never overlaps modal footer action buttons'
+    appSrc.includes('position="top-right"') &&
+      appSrc.includes("pointerEvents: 'none'") &&
+      !appSrc.includes("'bottom-center'"),
+    '12.3: WorkspaceToaster anchors at top-right below header with pointer-events-none wrapper so it never blocks header buttons or modal footers'
   );
   const quickPasteSrc = fs.readFileSync(
     path.join(srcRoot, 'components', 'excel', 'QuickPasteModal.tsx'),
@@ -899,6 +901,69 @@ async function runTests() {
       !appearanceTabSrc.includes('ease-[') &&
       !appearanceTabSrc.includes('transition-all'),
     '16.6: SegmentedNavigation & Settings ThemeSegmentedControl enforce w-fit/self-start compact layout and fullWidth flex-1 equal distribution with zero empty trailing track'
+  );
+
+  // 17. Permanent Regression Locks for 48-Bug QA Remediation (P0, P1, Motion, P2)
+  const confirmDialogSrc = fs.readFileSync(path.join(srcRoot, 'components', 'ui', 'ConfirmDeleteDialog.tsx'), 'utf8');
+  assert(
+    confirmDialogSrc.includes("'restore'") &&
+      confirmDialogSrc.includes('Xác nhận khôi phục') &&
+      backupTabSrc.includes('variant="restore"'),
+    '17.1 (P0-01): Restore snapshot dialogs use dedicated restore variant with Xác nhận khôi phục (never destructive delete button)'
+  );
+
+  assert(
+    appShellSrc.includes('aria-label="Nhập / Xuất dữ liệu Excel"') &&
+      appShellSrc.includes('openCommandPalette') &&
+      excelImportSrc.includes('Nhập / Xuất dữ liệu Excel') &&
+      excelImportSrc.includes('Xuất dữ liệu'),
+    '17.2 (P0-02/P0-03): Spotlight click handler unified and Sidebar Excel button opens unified Import/Export modal with collapsed aria-label'
+  );
+
+  const storeRowSrc = fs.readFileSync(path.join(srcRoot, 'features', 'workspace', 'components', 'StoreTableRow.tsx'), 'utf8');
+  assert(
+    workspaceTablesSrc.includes('lg:table-fixed') &&
+      storeRowSrc.includes('whitespace-nowrap shrink-0') &&
+      storeRowSrc.includes('maps/search/?api=1&query='),
+    '17.3 (P0-04/P1-06): Stores table uses deterministic fixed layout with single-line Xem bản đồ and fallback Maps link'
+  );
+
+  const poParserSrc = fs.readFileSync(path.join(srcRoot, 'services', 'poParser.ts'), 'utf8');
+  const poPageSrc = fs.readFileSync(path.join(srcRoot, 'features', 'po', 'PurchaseOrdersPage.tsx'), 'utf8');
+  const poServiceSrc = fs.readFileSync(path.join(srcRoot, 'services', 'poService.ts'), 'utf8');
+  assert(
+    poParserSrc.includes("cMapUrl: '/pdfjs/cmaps/'") &&
+      poParserSrc.includes('cMapPacked: true') &&
+      poParserSrc.includes("normalize('NFC')") &&
+      poPageSrc.includes('uploadBatchOutcome') &&
+      poPageSrc.includes('/settings?tab=ai') &&
+      poPageSrc.includes('Tạo PO thủ công') &&
+      poPageSrc.includes("st !== 'received'") &&
+      poServiceSrc.includes('createManualPO'),
+    '17.4 (P0-05/P1-14/P1-16): PO PDF CMap/Unicode extraction, truthful batch status, API Key link, Manual PO CRUD, and received exclusion locked'
+  );
+
+  const ocrInspectorSrc = fs.readFileSync(path.join(srcRoot, 'components', 'notes', 'quick-note', 'OcrSideInspector.tsx'), 'utf8');
+  assert(
+    quickNoteSrc.includes('setShowOcrPanel(false)') &&
+      quickNoteSrc.includes('!isEditingImage') &&
+      ocrInspectorSrc.includes('lg:relative') &&
+      quickNoteSrc.includes('titleDebounceTimerRef') &&
+      quickNoteSrc.includes('charCountSpanRef'),
+    '17.5 (P0-06/P1-08/P1-09/P1-11/P1-12): Lightbox OCR/Editor mutual exclusion, docked OCR inspector, live char counter, and separate title debounce locked'
+  );
+
+  const cmdPaletteSrc = fs.readFileSync(path.join(srcRoot, 'components', 'ui', 'command-palette.tsx'), 'utf8');
+  const smtpTabSrc = fs.readFileSync(path.join(srcRoot, 'features', 'settings', 'components', 'SmtpTab.tsx'), 'utf8');
+  const aiKeysTabSrc = fs.readFileSync(path.join(srcRoot, 'features', 'settings', 'components', 'AiKeysTab.tsx'), 'utf8');
+  assert(
+    !quickPasteSrc.includes('meta.columns.slice(0, 4)') &&
+      !cmdPaletteSrc.includes('font-semibold px-0.5 rounded') &&
+      cmdPaletteSrc.includes('sm:flex-wrap') &&
+      smtpTabSrc.includes('fieldErrors') &&
+      aiKeysTabSrc.includes("'Thêm khóa'") &&
+      appearanceTabSrc.includes('Tôn trọng chế độ Giảm chuyển động của hệ thống'),
+    '17.6 (P1-02/P1-19/P1-21/P2-06/P2-14): 5-column QuickPaste preview, Spotlight mark & chip wrap, SMTP inline validation, AI Key button match, and Reduced Motion opt-in locked'
   );
 
   console.log('\n=== ALL COMMERCIAL RELEASE QA UNIT TESTS PASSED! ===');

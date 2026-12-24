@@ -37,6 +37,46 @@ const stampServiceWorkerBuildId = {
   },
 };
 
+const copyPdfjsAssets = {
+  name: 'copy-pdfjs-assets',
+  configureServer(server: any) {
+    const candidates = [
+      path.resolve(import.meta.dirname, 'node_modules/pdfjs-dist'),
+      path.resolve(import.meta.dirname, '../node_modules/pdfjs-dist'),
+    ];
+    const pdfjsRoot = candidates.find((p) => fs.existsSync(p));
+    if (!pdfjsRoot) return;
+    server.middlewares.use('/pdfjs', (req: any, res: any, next: any) => {
+      const cleanPath = (req.url || '').split('?')[0].replace(/^\/+/, '');
+      if (!cleanPath || cleanPath.includes('..')) return next();
+      const target = path.resolve(pdfjsRoot, cleanPath);
+      if (!target.startsWith(pdfjsRoot) || !fs.existsSync(target) || fs.statSync(target).isDirectory()) {
+        return next();
+      }
+      if (target.endsWith('.bcmap')) res.setHeader('Content-Type', 'application/octet-stream');
+      else if (target.endsWith('.pfb') || target.endsWith('.ttf')) res.setHeader('Content-Type', 'font/ttf');
+      fs.createReadStream(target).pipe(res);
+    });
+  },
+  closeBundle() {
+    const candidates = [
+      path.resolve(import.meta.dirname, 'node_modules/pdfjs-dist'),
+      path.resolve(import.meta.dirname, '../node_modules/pdfjs-dist'),
+    ];
+    const pdfjsRoot = candidates.find((p) => fs.existsSync(p));
+    if (!pdfjsRoot) return;
+    const distPdfjs = path.resolve(import.meta.dirname, 'dist/pdfjs');
+    for (const sub of ['cmaps', 'standard_fonts']) {
+      const src = path.join(pdfjsRoot, sub);
+      const dest = path.join(distPdfjs, sub);
+      if (fs.existsSync(src)) {
+        fs.mkdirSync(dest, { recursive: true });
+        fs.cpSync(src, dest, { recursive: true });
+      }
+    }
+  },
+};
+
 export default defineConfig({
   plugins: [
     tailwindcss(),
@@ -45,6 +85,7 @@ export default defineConfig({
         plugins: [['babel-plugin-react-compiler', { target: '19' }]],
       },
     }),
+    copyPdfjsAssets,
     stampServiceWorkerBuildId,
   ],
   resolve: {

@@ -106,7 +106,7 @@ export const AccountTableRow = React.memo<AccountTableRowProps>(({
               className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 transition-[transform,opacity,background-color,color] duration-180 ease-spring active:scale-85 cursor-pointer touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa] ${
                 item.favorite
                   ? 'opacity-100 bg-[#FF9F0A]/[0.14] hover:bg-[#FF9F0A]/[0.24] text-[#D97706] dark:text-[#FFB340]'
-                  : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 [@media(hover:none)]:scale-100 scale-90 group-hover:scale-100 text-[#8e8e93] hover:text-[#D97706] dark:hover:text-[#FFB340] hover:bg-[#FF9F0A]/[0.12]'
+                  : 'opacity-45 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 text-[#6e6e73] dark:text-[#a1a1a6] hover:text-[#D97706] dark:hover:text-[#FFB340] hover:bg-[#FF9F0A]/[0.12]'
               }`}
             >
               {item.favorite ? (
@@ -126,21 +126,21 @@ export const AccountTableRow = React.memo<AccountTableRowProps>(({
       </td>
 
       {/* Username (Unified QuickCopyChip) */}
-      <td className="px-3.5 py-3 min-w-[130px] max-w-[210px]">
+      <td className="px-3.5 py-3 w-[180px]">
         <QuickCopyChip
           value={item.username}
           label="tài khoản"
           size="sm"
-          className="font-[450]"
-          textClassName="max-w-[150px] leading-snug"
-          title={`Nhấn để sao chép Tên Đăng Nhập: ${item.username}`}
+          className="font-[450] max-w-full"
+          textClassName="truncate max-w-full leading-snug"
+          title={`Nhấn để sao chép tên đăng nhập: ${item.username}`}
           copied={copiedKey === `user-${item.id}`}
           onCopy={() => onCopy(item.username, 'tài khoản', `user-${item.id}`)}
         />
       </td>
 
       {/* Password (Unified QuickCopyChip - renders '-' directly when password is empty instead of fake dots) */}
-      <td className="px-3.5 py-3 min-w-[190px]">
+      <td className="px-3.5 py-3 w-[160px]">
         {item.password && item.password.trim() ? (
           <div className="flex items-center justify-between gap-2 w-full">
             <QuickCopyChip
@@ -175,9 +175,9 @@ export const AccountTableRow = React.memo<AccountTableRowProps>(({
       </td>
 
       {/* Link */}
-      <td className="px-3.5 py-3 min-w-[130px]">
+      <td className="px-3.5 py-3 w-[152px] whitespace-nowrap">
         {sanitizeUrl(item.link) ? (
-          <div className="flex items-center gap-1.5">
+          <div className="inline-flex items-center gap-1.5 flex-nowrap">
             <a
               href={sanitizeUrl(item.link)}
               target="_blank"
@@ -188,10 +188,10 @@ export const AccountTableRow = React.memo<AccountTableRowProps>(({
                   onCopy(item.username, 'tên đăng nhập (sẵn sàng Ctrl+V)', `login-user-${item.id}`);
                 }
               }}
-              className="group/acc inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[12px] font-semibold bg-[#0071e3]/12 dark:bg-[#0a84ff]/20 text-[#0066cc] dark:text-[#64d2ff] hover:bg-[#0071e3] dark:hover:bg-[#0a84ff] hover:text-white active:scale-[0.96] transition-[background-color,color,transform] duration-200 ease-spring cursor-pointer touch-manipulation [-webkit-user-drag:none]"
-              title="Mở trang đăng nhập & tự sao chép Tên đăng nhập"
+              className="group/acc inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[12px] font-semibold whitespace-nowrap shrink-0 bg-[#0071e3]/12 dark:bg-[#0a84ff]/20 text-[#0066cc] dark:text-[#64d2ff] hover:bg-[#0071e3] dark:hover:bg-[#0a84ff] hover:text-white active:scale-[0.96] transition-[background-color,color,transform] duration-200 ease-spring cursor-pointer touch-manipulation [-webkit-user-drag:none]"
+              title="Mở trang đăng nhập và tự sao chép tên đăng nhập"
             >
-              <span>Đăng nhập</span>
+              <span className="whitespace-nowrap">Đăng nhập</span>
               <SFArrowUpRightSquare size={10.5} className="transition-transform duration-200 ease-spring group-hover/acc:scale-110 shrink-0" />
             </a>
             <button
@@ -224,15 +224,15 @@ export const AccountTableRow = React.memo<AccountTableRowProps>(({
       </td>
 
       {/* Note */}
-      <td className="px-3.5 py-3 text-[#6e6e73] dark:text-[#98989d] min-w-[120px] max-w-[240px] select-text">
+      <td className="px-3.5 py-3 text-[#5c5c61] dark:text-[#a1a1a6] min-w-0 select-text">
         <span className="truncate block select-text" title={item.note || ''}>
-          {item.note || <span className="opacity-40 text-xs select-none">-</span>}
+          {item.note || <span className="opacity-55 text-xs select-none">-</span>}
         </span>
       </td>
 
       {/* Actions */}
       <td
-        className={`sticky right-0 z-10 px-3 sm:px-4 py-2.5 text-right whitespace-nowrap w-[96px] min-w-[96px] border-l border-black/[0.05] dark:border-white/[0.07] transition-colors duration-180 ease-smooth ${
+        className={`sticky right-0 z-10 px-3 sm:px-4 py-2.5 text-right whitespace-nowrap w-[96px] border-l border-black/[0.05] dark:border-white/[0.07] transition-colors duration-180 ease-smooth ${
           isDragged
             ? 'bg-[#f0f6fd] dark:bg-[#17202c] opacity-55'
             : isSelected

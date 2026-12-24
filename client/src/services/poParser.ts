@@ -154,28 +154,60 @@ function parseItemRowText(rowText: string): PurchaseOrderItem | null {
   }
 
   const mc = ITEM_LINE_COMPACT_RE.exec(clean);
-  if (!mc) return null;
+  if (mc) {
+    const lineNo = Number(mc[1]);
+    const internalCode = (mc[2] || '').trim();
+    const barcode = (mc[3] || '').trim();
+    const itemName = (mc[4] || '').trim();
+    const qtyOrdered = parseMoneyNumber(mc[5]);
+    const uom = (mc[6] || '').trim();
+    const unitPriceBeforeVat = parseMoneyNumber(mc[7]);
+    const vatPct = mc[8] ? parseMoneyNumber(mc[8]) : 0;
+    let lineTotalBeforeVat = parseMoneyNumber(mc[9]);
+    if (lineTotalBeforeVat === 0 && qtyOrdered > 0 && unitPriceBeforeVat > 0) {
+      lineTotalBeforeVat = Math.round(qtyOrdered * unitPriceBeforeVat);
+    }
+    const expiryDate = mc[10] ? normalizeVietnameseDate(mc[10]) || mc[10] : undefined;
 
-  const lineNo = Number(mc[1]);
-  const internalCode = (mc[2] || '').trim();
-  const barcode = (mc[3] || '').trim();
-  const itemName = (mc[4] || '').trim();
-  const qtyOrdered = parseMoneyNumber(mc[5]);
-  const uom = (mc[6] || '').trim();
-  const unitPriceBeforeVat = parseMoneyNumber(mc[7]);
-  const vatPct = mc[8] ? parseMoneyNumber(mc[8]) : 0;
-  let lineTotalBeforeVat = parseMoneyNumber(mc[9]);
+    if (internalCode && itemName && qtyOrdered > 0) {
+      return {
+        lineNo,
+        internalCode,
+        barcode,
+        itemName,
+        qtyOrdered,
+        qtyReceived: null,
+        uom,
+        unitPriceBeforeVat,
+        discountPct: 0,
+        unitPriceAfterDiscount: unitPriceBeforeVat,
+        vatPct,
+        lineTotalBeforeVat,
+        ...(expiryDate ? { expiryDate } : {}),
+      };
+    }
+  }
+
+  // General fallback for standard/Helvetica PDFs (STT, optional SKU, Name, optional UOM, Qty, UnitPrice, LineTotal)
+  const simpleRe = /^(?:(\d{1,3})\s+)?(?:([A-Z]{1,6}[-_.]?\d{2,10}|\d{5,14})\s+)?([^\d][^\n]{1,120}?)\s+(?:([A-Za-zÀ-ỹ]{1,12})\s+)?(\d+(?:[.,]\d+)?)\s+(\d[\d.,]*)\s+(\d[\d.,]*)(?:\s*(?:VND|VNĐ|₫|đ))?$/i;
+  const ms = simpleRe.exec(clean);
+  if (!ms) return null;
+  const lineNo = ms[1] ? Number(ms[1]) : 0;
+  const internalCode = (ms[2] || '').trim();
+  const itemName = (ms[3] || '').trim();
+  const uom = (ms[4] || 'Cái').trim();
+  const qtyOrdered = parseMoneyNumber(ms[5]);
+  const unitPriceBeforeVat = parseMoneyNumber(ms[6]);
+  let lineTotalBeforeVat = parseMoneyNumber(ms[7]);
   if (lineTotalBeforeVat === 0 && qtyOrdered > 0 && unitPriceBeforeVat > 0) {
     lineTotalBeforeVat = Math.round(qtyOrdered * unitPriceBeforeVat);
   }
-  const expiryDate = mc[10] ? normalizeVietnameseDate(mc[10]) || mc[10] : undefined;
-
-  if (!internalCode || !itemName || qtyOrdered <= 0) return null;
+  if (!itemName || qtyOrdered <= 0 || (unitPriceBeforeVat <= 0 && lineTotalBeforeVat <= 0)) return null;
 
   return {
     lineNo,
     internalCode,
-    barcode,
+    barcode: '',
     itemName,
     qtyOrdered,
     qtyReceived: null,
@@ -183,9 +215,8 @@ function parseItemRowText(rowText: string): PurchaseOrderItem | null {
     unitPriceBeforeVat,
     discountPct: 0,
     unitPriceAfterDiscount: unitPriceBeforeVat,
-    vatPct,
+    vatPct: 0,
     lineTotalBeforeVat,
-    ...(expiryDate ? { expiryDate } : {}),
   };
 }
 
@@ -294,8 +325,8 @@ export function parsePOTextItems(
       }
     }
 
-    // Detect table header start
-    if (/(?:Internal\s*Code|Barcode\/PLU|Mặt\s*hàng)/i.test(line)) {
+    // Detect table header start (supports SAP Crystal, Vietnamese ERP, and simple Helvetica PO tables)
+    if (/(?:Internal\s*Code|Barcode\/PLU|Mặt\s*hàng|Mã\s*hàng|Tên\s*hàng|Tên\s*sản\s*phẩm|Đơn\s*giá.*Thành\s*tiền|SKU.*Qty|Item.*Total)/i.test(line)) {
       inItemsSection = true;
       continue;
     }
@@ -341,7 +372,7 @@ export function parsePOTextItems(
       if (val !== null) vatTotal = val;
       continue;
     }
-    if (/TỔNG\s*TIỀN\s*HÀNG/i.test(line)) {
+    if (/(?:TỔNG\s*TIỀN\s*HÀNG|TỔNG\s*THANH\s*TOÁN|TỔNG\s*CỘNG(?:\s*THANH\s*TOÁN)?|GRAND\s*TOTAL|TOTAL\s*AMOUNT)/i.test(line)) {
       inItemsSection = false;
       const val = readTotalAmount(i);
       if (val !== null) grandTotal = val;
@@ -498,6 +529,9 @@ export async function extractPdfCoordinateTokens(
 
   const loadingTask = pdfjs.getDocument({
     data: copy,
+    cMapUrl: '/pdfjs/cmaps/',
+    cMapPacked: true,
+    standardFontDataUrl: '/pdfjs/standard_fonts/',
     useSystemFonts: true,
     ...(sharedPdfWorker ? { worker: sharedPdfWorker } : {}),
   });
@@ -515,7 +549,7 @@ export async function extractPdfCoordinateTokens(
             if (!('str' in rawItem) || !rawItem.str || !rawItem.str.trim()) continue;
             const tx = rawItem.transform;
             pageTokens.push({
-              text: rawItem.str,
+              text: rawItem.str.normalize('NFC'),
               x: Number(tx[4]) || 0,
               y: Number(tx[5]) || 0,
               page: pageNum,
@@ -674,7 +708,7 @@ export async function extractPOWithGemini(
   const pool = getGeminiKeysPool().filter((k) => k.isActive && k.key && k.key.trim());
   if (pool.length === 0) {
     throw new Error(
-      'File ảnh/PDF scan cần Google Gemini API Key để quét. Hãy thêm key tại Cài đặt -> Trí tuệ nhân tạo.'
+      'Tệp ảnh hoặc PDF scan cần Google Gemini API Key để trích xuất. Hãy thêm khóa tại Cài đặt > API Key.'
     );
   }
 
@@ -876,7 +910,7 @@ export async function parsePOFile(
       !vectorResult.record.deliveryDate;
 
     // If PDF has real text and extracted complete core PO data, return immediately without touching AI
-    if (vectorResult.rawTextLength >= 60 && vectorResult.record.poNumber && !hasCriticalGap) {
+    if (vectorResult.rawTextLength >= 20 && vectorResult.record.poNumber && !hasCriticalGap) {
       return vectorResult;
     }
 
@@ -889,24 +923,24 @@ export async function parsePOFile(
         if (
           aiResult.record.grandTotal > vectorResult.record.grandTotal ||
           aiResult.record.items.length > vectorResult.record.items.length ||
-          vectorResult.rawTextLength < 60
+          vectorResult.rawTextLength < 20
         ) {
           return aiResult;
         }
       } catch {
         // Keep Tier-1 vector result if Gemini Vision is unavailable
-        if (vectorResult.rawTextLength >= 60) return vectorResult;
+        if (vectorResult.rawTextLength >= 20) return vectorResult;
       }
     }
 
-    if (vectorResult.rawTextLength >= 60 && (vectorResult.record.poNumber || vectorResult.record.items.length > 0)) {
+    if (vectorResult.rawTextLength >= 20 && (vectorResult.record.poNumber || vectorResult.record.items.length > 0)) {
       return vectorResult;
     }
 
     vectorResult.record.needsReview = true;
     vectorResult.record.discrepancyNotes = [
       ...vectorResult.record.discrepancyNotes,
-      'PDF dạng ảnh scan không có lớp text. Hãy thêm Google Gemini API Key trong Cài đặt để quét tự động.',
+      'PDF dạng ảnh scan không có lớp text. Hãy thêm Google Gemini API Key tại Cài đặt > API Key để quét tự động.',
     ];
     return vectorResult;
   }

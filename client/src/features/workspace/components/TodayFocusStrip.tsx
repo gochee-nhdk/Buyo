@@ -36,8 +36,8 @@ const MAX_INLINE_TODO_CANDIDATES = 24;
 
 type CompletingPhase = 'checking' | 'exiting';
 
-function getTodoItemKey(item: PendingTodoItem): string {
-  return `${item.noteId}::${item.lineIndex}::${item.text}`;
+function getTodoItemKey(item: PendingTodoItem, occurrenceIndex = 0): string {
+  return `${item.noteId}::${item.text}::${occurrenceIndex}`;
 }
 
 export const TodayFocusStrip: React.FC = React.memo(
@@ -254,8 +254,8 @@ export const TodayFocusStrip: React.FC = React.memo(
     );
 
     const handleCompleteInlineTodo = useCallback(
-      (item: PendingTodoItem) => {
-        const key = getTodoItemKey(item);
+      (item: PendingTodoItem, stableKey?: string) => {
+        const key = stableKey || getTodoItemKey(item);
         if (completingPhases[key]) return;
 
         if (lowPowerMode) {
@@ -333,17 +333,23 @@ export const TodayFocusStrip: React.FC = React.memo(
       };
     }, [collapsed, summary.candidatePending, recomputeVisibleTodos]);
 
-    const visiblePending = useMemo(
-      () => summary.candidatePending.slice(0, visibleTodoCount),
-      [summary.candidatePending, visibleTodoCount]
-    );
+    const visiblePendingWithKeys = useMemo(() => {
+      const sliced = summary.candidatePending.slice(0, visibleTodoCount);
+      const seenCounts = new Map<string, number>();
+      return sliced.map((item) => {
+        const base = `${item.noteId}::${item.text}`;
+        const occ = seenCounts.get(base) || 0;
+        seenCounts.set(base, occ + 1);
+        return { item, stableKey: getTodoItemKey(item, occ) };
+      });
+    }, [summary.candidatePending, visibleTodoCount]);
 
     const activeCompletingCount = useMemo(
-      () => visiblePending.filter((item) => Boolean(completingPhases[getTodoItemKey(item)])).length,
-      [visiblePending, completingPhases]
+      () => visiblePendingWithKeys.filter(({ stableKey }) => Boolean(completingPhases[stableKey])).length,
+      [visiblePendingWithKeys, completingPhases]
     );
     const displayedPendingTasks = Math.max(0, summary.pendingTasks - activeCompletingCount);
-    const remainingHiddenCount = Math.max(0, summary.pendingTasks - visiblePending.length);
+    const remainingHiddenCount = Math.max(0, summary.pendingTasks - visiblePendingWithKeys.length);
 
     const todayLabel = useMemo(() => {
       return new Date().toLocaleDateString('vi-VN', {
@@ -443,8 +449,9 @@ export const TodayFocusStrip: React.FC = React.memo(
         {/* Smooth Expandable Live Pending Tasks (only rendered when tasks exist) */}
         {summary.candidatePending.length > 0 && (
           <div
+            aria-hidden={collapsed}
             className={`grid transition-[grid-template-rows,opacity,margin] duration-modal ease-spring ${
-              collapsed ? 'grid-rows-[0fr] opacity-0 mt-0' : 'grid-rows-[1fr] opacity-100 mt-2.5'
+              collapsed ? 'grid-rows-[0fr] opacity-0 mt-0 pointer-events-none' : 'grid-rows-[1fr] opacity-100 mt-2.5'
             }`}
           >
             <div className="overflow-hidden relative">
@@ -476,8 +483,7 @@ export const TodayFocusStrip: React.FC = React.memo(
                 ref={todoListContainerRef}
                 className="pt-2.5 border-t border-black/[0.05] dark:border-white/[0.07] flex items-center gap-2 flex-wrap"
               >
-                {visiblePending.map((task) => {
-                  const key = getTodoItemKey(task);
+                {visiblePendingWithKeys.map(({ item: task, stableKey: key }) => {
                   const phase = completingPhases[key];
                   const isCompleting = Boolean(phase);
                   const isExiting = phase === 'exiting';
@@ -486,9 +492,10 @@ export const TodayFocusStrip: React.FC = React.memo(
                     <button
                       key={key}
                       type="button"
+                      tabIndex={collapsed ? -1 : 0}
                       disabled={isCompleting}
                       aria-busy={isCompleting}
-                      onClick={() => handleCompleteInlineTodo(task)}
+                      onClick={() => handleCompleteInlineTodo(task, key)}
                       className={`group/task inline-flex items-center gap-2 h-8 max-w-full pl-2 pr-3.5 rounded-full text-[12.5px] font-medium leading-none transition-[transform,background-color,color,opacity] duration-180 ease-spring touch-manipulation ${
                         isCompleting
                           ? 'bg-emerald-500/14 dark:bg-emerald-500/22 text-emerald-700 dark:text-emerald-300 cursor-default'

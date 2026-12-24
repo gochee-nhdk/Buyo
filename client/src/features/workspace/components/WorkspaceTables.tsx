@@ -225,7 +225,8 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
         !lowPowerMode &&
         prevFlipContextRef.current === contextKey &&
         !draggedId &&
-        prevRowTopsRef.current.size > 0;
+        prevRowTopsRef.current.size > 0 &&
+        prevRowTopsRef.current.size === nextTops.size;
 
       if (shouldAnimate) {
         const movedRows: HTMLTableRowElement[] = [];
@@ -562,14 +563,14 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
                 <div className="hidden lg:block overflow-x-auto scrollbar-thin overscroll-y-auto">
                   <table
                     role="grid"
-                    aria-label="Bảng Quick Links"
+                    aria-label="Bảng liên kết nhanh"
                   aria-rowcount={filteredLinks.length + 1}
                   aria-multiselectable="true"
-                  className="w-full text-left text-[13px] text-[#1d1d1f] dark:text-[#f5f5f7]"
+                  className="w-full lg:table-fixed text-left text-[13px] text-[#1d1d1f] dark:text-[#f5f5f7]"
                 >
                   <thead className="bg-[var(--fm-surface-table-head)] border-b border-[var(--fm-border-table-head)] text-[12px] font-bold tracking-[0.01em] text-[#1d1d1f] dark:text-[#ffffff] select-none sticky top-0 z-20">
                     <tr>
-                      <th className="w-11 min-w-[44px] pl-4 pr-2 py-3 text-center">
+                      <th className="w-[44px] pl-4 pr-2 py-3 text-center">
                         <input
                           type="checkbox"
                           checked={filteredLinks.length > 0 && selectedIds.size === filteredLinks.length}
@@ -579,11 +580,11 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
                           aria-label="Chọn tất cả liên kết"
                         />
                       </th>
-                      <th className="px-4 py-3 whitespace-nowrap min-w-[140px] max-w-[220px]">Tên Hạng Mục</th>
-                      <th className="px-3.5 py-3 whitespace-nowrap min-w-[130px]">Đường Dẫn</th>
-                      <th className="px-3.5 py-3 whitespace-nowrap min-w-[110px]">Danh Mục</th>
-                      <th className="px-3.5 py-3 whitespace-nowrap min-w-[130px] max-w-[240px]">Ghi Chú</th>
-                      <th className="sticky right-0 z-20 px-4 py-3 text-right whitespace-nowrap w-[96px] min-w-[96px] bg-[var(--fm-surface-table-head)]">Thao Tác</th>
+                      <th className="px-4 py-3 whitespace-nowrap w-[260px]">Tên hạng mục</th>
+                      <th className="px-3.5 py-3 whitespace-nowrap w-[144px]">Đường dẫn</th>
+                      <th className="px-3.5 py-3 whitespace-nowrap w-[152px]">Danh mục</th>
+                      <th className="px-3.5 py-3 whitespace-nowrap">Ghi chú</th>
+                      <th className="sticky right-0 z-20 px-4 py-3 text-right whitespace-nowrap w-[96px] bg-[var(--fm-surface-table-head)]">Thao tác</th>
                     </tr>
                   </thead>
                   <tbody
@@ -814,11 +815,11 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
                     aria-label="Bảng Tài khoản & Phần mềm"
                   aria-rowcount={filteredAccounts.length + 1}
                   aria-multiselectable="true"
-                  className="w-full text-left text-[13px] text-[#1d1d1f] dark:text-white"
+                  className="w-full lg:table-fixed text-left text-[13px] text-[#1d1d1f] dark:text-white"
                 >
                   <thead className="bg-[var(--fm-surface-table-head)] border-b border-[var(--fm-border-table-head)] text-[12px] font-bold tracking-[0.01em] text-[#1d1d1f] dark:text-[#ffffff] select-none sticky top-0 z-20">
                     <tr>
-                      <th className="w-11 min-w-[44px] pl-4 pr-2 py-3 text-center">
+                      <th className="w-[44px] pl-4 pr-2 py-3 text-center">
                         <input
                           type="checkbox"
                           checked={filteredAccounts.length > 0 && selectedIds.size === filteredAccounts.length}
@@ -828,12 +829,12 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
                           aria-label="Chọn tất cả tài khoản"
                         />
                       </th>
-                      <th className="px-4 py-3 whitespace-nowrap min-w-[120px] max-w-[160px]">Phần Mềm</th>
-                      <th className="px-3.5 py-3 whitespace-nowrap min-w-[130px] max-w-[210px]">Tên Đăng Nhập</th>
-                      <th className="px-3.5 py-3 whitespace-nowrap min-w-[190px]">Mật Khẩu</th>
-                      <th className="px-3.5 py-3 whitespace-nowrap min-w-[130px]">Trang Đăng Nhập</th>
-                      <th className="px-3.5 py-3 whitespace-nowrap min-w-[120px] max-w-[240px]">Ghi Chú</th>
-                      <th className="sticky right-0 z-20 px-4 py-3 text-right whitespace-nowrap w-[96px] min-w-[96px] bg-[var(--fm-surface-table-head)]">Thao Tác</th>
+                      <th className="px-4 py-3 whitespace-nowrap w-[168px]">Phần mềm</th>
+                      <th className="px-3.5 py-3 whitespace-nowrap w-[180px]">Tên đăng nhập</th>
+                      <th className="px-3.5 py-3 whitespace-nowrap w-[160px]">Mật khẩu</th>
+                      <th className="px-3.5 py-3 whitespace-nowrap w-[152px]">Trang đăng nhập</th>
+                      <th className="px-3.5 py-3 whitespace-nowrap">Ghi chú</th>
+                      <th className="sticky right-0 z-20 px-4 py-3 text-right whitespace-nowrap w-[96px] bg-[var(--fm-surface-table-head)]">Thao tác</th>
                     </tr>
                   </thead>
                   <tbody
@@ -1052,14 +1053,14 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
                 <div className="hidden lg:block overflow-x-auto scrollbar-thin overscroll-y-auto">
                   <table
                     role="grid"
-                    aria-label="Bảng Danh mục Cửa hàng"
+                    aria-label="Bảng danh sách cửa hàng"
                   aria-rowcount={filteredStores.length + 1}
                   aria-multiselectable="true"
-                  className="w-full text-left text-[13px] text-[#1d1d1f] dark:text-white"
+                  className="w-full lg:table-fixed text-left text-[13px] text-[#1d1d1f] dark:text-white"
                 >
                   <thead className="bg-[var(--fm-surface-table-head)] border-b border-[var(--fm-border-table-head)] text-[12px] font-bold tracking-[0.01em] text-[#1d1d1f] dark:text-[#ffffff] select-none sticky top-0 z-20">
                     <tr>
-                      <th className="w-11 min-w-[44px] pl-4 pr-2 py-3 text-center">
+                      <th className="w-[44px] pl-4 pr-2 py-3 text-center">
                         <input
                           type="checkbox"
                           checked={filteredStores.length > 0 && selectedIds.size === filteredStores.length}
@@ -1069,11 +1070,11 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
                           aria-label="Chọn tất cả cửa hàng"
                         />
                       </th>
-                      <th className="px-4 py-3 whitespace-nowrap min-w-[100px]">Mã Cửa Hàng</th>
-                      <th className="px-3.5 py-3 whitespace-nowrap min-w-[240px] max-w-[550px]">Địa Chỉ Cửa Hàng</th>
-                      <th className="px-3.5 py-3 whitespace-nowrap min-w-[110px]">Khu Vực / Loại</th>
-                      <th className="px-3.5 py-3 whitespace-nowrap min-w-[130px]">Google Maps</th>
-                      <th className="sticky right-0 z-20 px-4 py-3 text-right whitespace-nowrap w-[128px] min-w-[128px] bg-[var(--fm-surface-table-head)]">Thao Tác</th>
+                      <th className="px-4 py-3 whitespace-nowrap w-[136px]">Mã cửa hàng</th>
+                      <th className="px-3.5 py-3 whitespace-nowrap">Địa chỉ cửa hàng</th>
+                      <th className="px-3.5 py-3 whitespace-nowrap w-[120px]">Khu vực / Loại</th>
+                      <th className="px-3.5 py-3 whitespace-nowrap w-[164px]">Google Maps</th>
+                      <th className="sticky right-0 z-20 px-4 py-3 text-right whitespace-nowrap w-[120px] bg-[var(--fm-surface-table-head)]">Thao tác</th>
                     </tr>
                   </thead>
                   <tbody

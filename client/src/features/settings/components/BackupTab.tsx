@@ -338,7 +338,7 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
       const trimmedPass = exportPassword.trim();
       if (requiresBackupPassphrase && !trimmedPass) {
         toast.error(
-          'Bắt buộc nhập mật khẩu mã hoá (Passphrase) khi xuất kèm mật khẩu tài khoản hoặc API Key / SMTP.',
+          'Bắt buộc nhập mật khẩu mã hóa (Passphrase) khi xuất kèm mật khẩu tài khoản hoặc API Key / SMTP.',
           { duration: 6000 }
         );
         return;
@@ -368,13 +368,13 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
         if (trimmedPass) {
           toast.success(
             includeSecretsInBackup
-              ? `🔒 Đã xuất file .buyobackup v1.3 MÃ HOÁ (AES-GCM-256) kèm API Key & SMTP${binaryNote}!`
-              : `🔒 Đã xuất file .buyobackup v1.3 MÃ HOÁ (AES-GCM-256)${binaryNote}! Hãy nhớ mật khẩu để giải mã.`,
+              ? `🔒 Đã xuất file .buyobackup v1.3 MÃ HÓA (AES-GCM-256) kèm API Key & SMTP${binaryNote}!`
+              : `🔒 Đã xuất file .buyobackup v1.3 MÃ HÓA (AES-GCM-256)${binaryNote}! Hãy nhớ mật khẩu để giải mã.`,
             { duration: 6000 }
           );
         } else {
           toast.success(
-            `✅ Đã xuất file .buyobackup v1.3 không mã hoá${binaryNote} (đã loại mật khẩu, API Key & SMTP).`,
+            `✅ Đã xuất file .buyobackup v1.3 không mã hóa${binaryNote} (đã loại mật khẩu, API Key & SMTP).`,
             { duration: 5500 }
           );
         }
@@ -850,15 +850,15 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
               </label>
               {exportPassword.trim() ? (
                 <span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium">
-                  🔒 Đã bật mã hoá AES-GCM-256
+                  🔒 Đã bật mã hóa AES-GCM-256
                 </span>
               ) : requiresBackupPassphrase ? (
                 <span className="text-[11px] text-rose-600 dark:text-rose-400 font-medium">
-                  ⚠️ Bắt buộc nhập mật khẩu mã hoá
+                  ⚠️ Bắt buộc nhập mật khẩu mã hóa
                 </span>
               ) : (
                 <span className="text-[11px] text-[#86868b] dark:text-[#a1a1a6] font-medium">
-                  Xuất không mã hoá (đã loại mật khẩu, API Key &amp; SMTP)
+                  Xuất không mã hóa (đã loại mật khẩu, API Key &amp; SMTP)
                 </span>
               )}
             </div>
@@ -869,8 +869,8 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
                 type={showExportPassword ? 'text' : 'password'}
                 placeholder={
                   requiresBackupPassphrase
-                    ? 'Nhập mật khẩu mã hoá AES-GCM-256 để bảo vệ mật khẩu, API Key & SMTP...'
-                    : 'Nhập mật khẩu nếu muốn mã hoá toàn bộ file (có thể để trống)...'
+                    ? 'Nhập mật khẩu mã hóa AES-GCM-256 để bảo vệ mật khẩu, API Key & SMTP...'
+                    : 'Nhập mật khẩu nếu muốn mã hóa toàn bộ file (có thể để trống)...'
                 }
                 value={exportPassword}
                 onChange={(e) => setExportPassword(e.target.value)}
@@ -890,12 +890,12 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
               <AppleCheckbox
                 checked={includeAccountPasswords}
                 onChange={setIncludeAccountPasswords}
-                label="Kèm mật khẩu tài khoản trong file sao lưu (bắt buộc mã hoá AES-GCM-256)"
+                label="Kèm mật khẩu tài khoản trong file sao lưu (bắt buộc mã hóa AES-GCM-256)"
               />
               <AppleCheckbox
                 checked={includeSecretsInBackup}
                 onChange={setIncludeSecretsInBackup}
-                label="Kèm API Key Gemini & cấu hình SMTP (bắt buộc mã hoá AES-GCM-256 - chuyển máy/đổi tên miền không cần cài lại)"
+                label="Kèm API Key Gemini & cấu hình SMTP (bắt buộc mã hóa AES-GCM-256 - chuyển máy/đổi tên miền không cần cài lại)"
               />
             </div>
             {!exportPassword.trim() && requiresBackupPassphrase && (
@@ -908,12 +908,12 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
                 </div>
                 <div className="min-w-0 space-y-0.5">
                   <p className="text-[12.5px] font-semibold tracking-[-0.01em] text-[#1d1d1f] dark:text-[#f5f5f7]">
-                    Cần đặt mật khẩu mã hoá AES-GCM-256
+                    Cần đặt mật khẩu mã hóa AES-GCM-256
                   </p>
                   <p className="text-[11.5px] text-[#6e6e73] dark:text-[#a1a1a6] leading-relaxed">
                     Mật khẩu tài khoản, API Key và SMTP chỉ được đóng gói vào file{' '}
                     <code className="font-mono text-[11px] px-1 py-0.5 rounded bg-black/[0.05] dark:bg-white/[0.08] text-[#1d1d1f] dark:text-[#f5f5f7]">.buyobackup</code>{' '}
-                    khi đã mã hoá. Bỏ chọn các mục nhạy cảm nếu muốn xuất không mật khẩu.
+                    khi đã mã hóa. Bỏ chọn các mục nhạy cảm nếu muốn xuất không mật khẩu.
                   </p>
                 </div>
               </div>
@@ -928,7 +928,7 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
                 if (requiresBackupPassphrase && !exportPassword.trim()) {
                   exportPasswordInputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
                   exportPasswordInputRef.current?.focus({ preventScroll: true });
-                  toast('Nhập mật khẩu mã hoá AES-GCM-256 ở ô phía trên để xuất file sao lưu.', {
+                  toast('Nhập mật khẩu mã hóa AES-GCM-256 ở ô phía trên để xuất file sao lưu.', {
                     id: 'backup-need-password',
                   });
                   return;
@@ -939,7 +939,7 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
               icon={isExportingBackup ? <SFArrowClockwise size={15} className="animate-spin" /> : <SFArrowUpDocument size={15} />}
               title={
                 requiresBackupPassphrase && !exportPassword.trim()
-                  ? 'Nhấp để chuyển tới ô nhập mật khẩu mã hoá AES-GCM-256'
+                  ? 'Nhấp để chuyển tới ô nhập mật khẩu mã hóa AES-GCM-256'
                   : 'Xuất toàn bộ dữ liệu ra file .buyobackup'
               }
             >
@@ -1018,7 +1018,7 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
                 checked={restoreSecretsOnImport}
                 onChange={setRestoreSecretsOnImport}
                 size="sm"
-                label="Khôi phục API Key Gemini & cấu hình SMTP (nếu có trong file mã hoá)"
+                label="Khôi phục API Key Gemini & cấu hình SMTP (nếu có trong file mã hóa)"
                 title="Tự động giải mã và lưu lại API Key & cấu hình SMTP vào kho bảo mật thiết bị"
               />
               <AppleCheckbox
@@ -1193,7 +1193,7 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
           <div className="pt-2 border-t border-black/5 dark:border-white/8 flex items-start gap-2 text-[12px] text-[#76767b] dark:text-[#6e6e73]">
             <SFShieldFill size={12} className="text-[#34c759] shrink-0 mt-0.5" />
             <span>
-              File .buyobackup (và .fmbackup cũ) được xác thực bằng SHA-256 checksum và mã hoá AES-GCM-256 chuẩn quân đội. Mọi nội dung Ghi chú được lọc bảo mật (HTML sanitization) trước khi nhập để ngăn chặn mã độc.
+              File .buyobackup (và .fmbackup cũ) được xác thực bằng SHA-256 checksum và mã hóa AES-GCM-256 chuẩn quân đội. Mọi nội dung Ghi chú được lọc bảo mật (HTML sanitization) trước khi nhập để ngăn chặn mã độc.
             </span>
           </div>
         </div>
@@ -1366,6 +1366,8 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
           isOpen={confirmSeedRestoreOpen}
           onClose={() => setConfirmSeedRestoreOpen(false)}
           onConfirm={handleRestoreSeedData}
+          variant="restore"
+          confirmText="Xác nhận khôi phục"
           title="Khôi phục dữ liệu mẫu ban đầu?"
           description="Hành động này sẽ ghi đè và nạp lại toàn bộ danh mục liên kết, tài khoản và địa điểm mẫu mặc định."
         />
@@ -1374,6 +1376,8 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
           isOpen={Boolean(pendingRestoreSnapshot)}
           onClose={() => setPendingRestoreSnapshot(null)}
           onConfirm={handleConfirmRestoreSnapshot}
+          variant="restore"
+          confirmText="Xác nhận khôi phục"
           title="Khôi phục từ bản chụp tự động?"
           description={
             pendingRestoreSnapshot

@@ -100,7 +100,7 @@ export const LinkTableRow = React.memo<LinkTableRowProps>(({
               className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 transition-[transform,opacity,background-color,color] duration-180 ease-spring active:scale-85 cursor-pointer touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa] ${
                 item.favorite
                   ? 'opacity-100 bg-[#FF9F0A]/[0.14] hover:bg-[#FF9F0A]/[0.24] text-[#D97706] dark:text-[#FFB340]'
-                  : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 [@media(hover:none)]:scale-100 scale-90 group-hover:scale-100 text-[#8e8e93] hover:text-[#D97706] dark:hover:text-[#FFB340] hover:bg-[#FF9F0A]/[0.12]'
+                  : 'opacity-45 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 text-[#6e6e73] dark:text-[#a1a1a6] hover:text-[#D97706] dark:hover:text-[#FFB340] hover:bg-[#FF9F0A]/[0.12]'
               }`}
             >
               {item.favorite ? (
@@ -127,18 +127,18 @@ export const LinkTableRow = React.memo<LinkTableRowProps>(({
       </td>
 
       {/* Link 1-Click Action */}
-      <td className="px-3.5 py-3 min-w-[130px]">
+      <td className="px-3.5 py-3 w-[144px] whitespace-nowrap">
         {sanitizeUrl(item.link) ? (
-          <div className="flex items-center gap-1.5">
+          <div className="inline-flex items-center gap-1.5 flex-nowrap">
             <a
               href={sanitizeUrl(item.link)}
               target="_blank"
               rel="noopener noreferrer"
               draggable={false}
-              className="group/link inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[12px] font-semibold bg-[#0071e3]/12 dark:bg-[#0a84ff]/20 text-[#0066cc] dark:text-[#64d2ff] hover:bg-[#0071e3] dark:hover:bg-[#0a84ff] hover:text-white active:scale-[0.96] transition-[background-color,color,transform] duration-200 ease-spring cursor-pointer touch-manipulation [-webkit-user-drag:none]"
+              className="group/link inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[12px] font-semibold whitespace-nowrap shrink-0 bg-[#0071e3]/12 dark:bg-[#0a84ff]/20 text-[#0066cc] dark:text-[#64d2ff] hover:bg-[#0071e3] dark:hover:bg-[#0a84ff] hover:text-white active:scale-[0.96] transition-[background-color,color,transform] duration-200 ease-spring cursor-pointer touch-manipulation [-webkit-user-drag:none]"
               title="Mở liên kết trong tab mới"
             >
-              <span>Mở link</span>
+              <span className="whitespace-nowrap">Mở liên kết</span>
               <SFArrowUpRightSquare size={10.5} className="transition-transform duration-200 ease-spring group-hover/link:scale-110 shrink-0" />
             </a>
             <button
@@ -167,23 +167,23 @@ export const LinkTableRow = React.memo<LinkTableRowProps>(({
       </td>
 
       {/* Category */}
-      <td className="px-3.5 py-3 min-w-[110px]">
+      <td className="px-3.5 py-3 w-[152px]">
         {item.category ? (
           <span
-            className="text-[11.5px] px-2.5 py-[3px] rounded-full bg-black/[0.055] dark:bg-white/[0.1] text-[#515154] dark:text-[#b0b0b5] font-medium truncate inline-block max-w-[140px]"
+            className="text-[11.5px] px-2.5 py-[3px] rounded-full bg-black/[0.055] dark:bg-white/[0.1] text-[#424245] dark:text-[#d1d1d6] font-medium truncate inline-block max-w-[132px]"
             title={item.category}
           >
             {item.category}
           </span>
         ) : (
-          <span className="text-xs text-[#a1a1a6] opacity-50">-</span>
+          <span className="text-xs text-[#6e6e73] dark:text-[#98989f]">-</span>
         )}
       </td>
 
       {/* Note */}
-      <td className="px-3.5 py-3 text-[#6e6e73] dark:text-[#98989d] min-w-[130px] max-w-[260px] select-text">
+      <td className="px-3.5 py-3 text-[#5c5c61] dark:text-[#a1a1a6] min-w-0 select-text">
         <span className="truncate block select-text" title={item.note || ''}>
-          {item.note || <span className="opacity-40 text-xs select-none">-</span>}
+          {item.note || <span className="opacity-55 text-xs select-none">-</span>}
         </span>
       </td>
 

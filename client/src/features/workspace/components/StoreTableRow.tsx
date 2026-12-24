@@ -132,66 +132,75 @@ export const StoreTableRow = React.memo<StoreTableRowProps>(({
       </td>
 
       {/* Address (Unified QuickCopyChip) */}
-      <td className="px-3.5 py-3 min-w-[260px] max-w-[550px]">
+      <td className="px-3.5 py-3 min-w-0">
         <QuickCopyChip
           value={item.address || ''}
           label="địa chỉ"
           size="sm"
           mono={false}
-          className="font-[450] text-left"
-          textClassName="max-w-[480px]"
-          title={`Nhấn để sao chép Địa chỉ: ${item.address}`}
+          className="font-[450] text-left max-w-full"
+          textClassName="truncate max-w-full"
+          title={`Nhấn để sao chép địa chỉ: ${item.address}`}
           copied={copiedKey === `store-${item.id}`}
           onCopy={() => onCopy(item.address || '', 'địa chỉ', `store-${item.id}`)}
         />
       </td>
 
       {/* Type */}
-      <td className="px-3.5 py-3 min-w-[110px]">
+      <td className="px-3.5 py-3 w-[120px] whitespace-nowrap">
         {item.type ? (
-          <span className="text-[11.5px] px-2.5 py-[3px] rounded-full bg-black/[0.055] dark:bg-white/[0.1] text-[#515154] dark:text-[#b0b0b5] font-medium">
+          <span className="text-[11.5px] px-2.5 py-[3px] rounded-full bg-black/[0.055] dark:bg-white/[0.1] text-[#424245] dark:text-[#d1d1d6] font-medium inline-block truncate max-w-[100px]" title={item.type}>
             {item.type}
           </span>
         ) : (
-          <span className="text-xs text-[#a1a1a6] opacity-50">-</span>
+          <span className="text-xs text-[#6e6e73] dark:text-[#98989f]">-</span>
         )}
       </td>
 
       {/* Google Maps Link / In-app Preview */}
-      <td className="px-3.5 py-3 min-w-[130px]">
+      <td className="px-3.5 py-3 w-[164px] whitespace-nowrap">
         {item.googleMaps || item.address ? (
-          <div className="inline-flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => onPreviewMap(item)}
-              className="group/map inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[12px] font-semibold bg-[#0071e3]/12 dark:bg-[#0a84ff]/20 text-[#0066cc] dark:text-[#64d2ff] hover:bg-[#0071e3] dark:hover:bg-[#0a84ff] hover:text-white active:scale-[0.96] transition-[background-color,color,transform] duration-200 ease-spring cursor-pointer touch-manipulation"
-              title="Xem trước bản đồ Google Maps trong web app"
-            >
-              <SFMappinAndEllipse size={11} className="transition-transform duration-200 ease-spring group-hover/map:scale-110 shrink-0" />
-              <span>Xem bản đồ</span>
-            </button>
-            {sanitizeUrl(item.googleMaps) && (
-              <a
-                href={sanitizeUrl(item.googleMaps)}
-                target="_blank"
-                rel="noopener noreferrer"
-                draggable={false}
-                aria-label={`Mở Google Maps của ${item.storeCode} trong tab mới`}
-                className="w-6.5 h-6.5 rounded-full flex items-center justify-center text-[#76767b] hover:text-[#0071e3] dark:hover:text-[#2997ff] hover:bg-black/5 dark:hover:bg-white/10 active:scale-90 active:bg-black/10 dark:active:bg-white/20 transition-[transform,opacity,background-color,border-color,color] duration-150 shrink-0 touch-manipulation [-webkit-user-drag:none] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa]"
-                title="Mở trang Google Maps ngoài tab mới"
-              >
-                <SFArrowUpRightSquare size={12} className="opacity-70 hover:opacity-100" />
-              </a>
-            )}
-          </div>
+          (() => {
+            const externalMapsUrl =
+              sanitizeUrl(item.googleMaps) ||
+              (item.address
+                ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(item.address)}`
+                : '');
+            return (
+              <div className="inline-flex items-center gap-1.5 flex-nowrap">
+                <button
+                  type="button"
+                  onClick={() => onPreviewMap(item)}
+                  className="group/map inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[12px] font-semibold whitespace-nowrap shrink-0 bg-[#0071e3]/12 dark:bg-[#0a84ff]/20 text-[#0066cc] dark:text-[#64d2ff] hover:bg-[#0071e3] dark:hover:bg-[#0a84ff] hover:text-white active:scale-[0.96] transition-[background-color,color,transform] duration-200 ease-spring cursor-pointer touch-manipulation"
+                  title="Xem trước bản đồ Google Maps trong ứng dụng"
+                >
+                  <SFMappinAndEllipse size={11} className="transition-transform duration-200 ease-spring group-hover/map:scale-110 shrink-0" />
+                  <span className="whitespace-nowrap">Xem bản đồ</span>
+                </button>
+                {externalMapsUrl && (
+                  <a
+                    href={externalMapsUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    draggable={false}
+                    aria-label={`Mở Google Maps của ${item.storeCode} trong tab mới`}
+                    className="w-6.5 h-6.5 rounded-full flex items-center justify-center text-[#5c5c61] dark:text-[#a1a1a6] hover:text-[#0071e3] dark:hover:text-[#2997ff] hover:bg-black/5 dark:hover:bg-white/10 active:scale-90 active:bg-black/10 dark:active:bg-white/20 transition-[transform,opacity,background-color,border-color,color] duration-150 shrink-0 touch-manipulation [-webkit-user-drag:none] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa]"
+                    title="Mở trang Google Maps ngoài tab mới"
+                  >
+                    <SFArrowUpRightSquare size={12} className="opacity-85 hover:opacity-100" />
+                  </a>
+                )}
+              </div>
+            );
+          })()
         ) : (
-          <span className="text-xs text-[#a1a1a6] opacity-50">Chưa có vị trí</span>
+          <span className="text-xs text-[#6e6e73] dark:text-[#98989f]">Chưa có vị trí</span>
         )}
       </td>
 
       {/* Actions */}
       <td
-        className={`sticky right-0 z-10 px-3 sm:px-4 py-2.5 text-right whitespace-nowrap w-[128px] min-w-[128px] border-l border-black/[0.05] dark:border-white/[0.07] transition-colors duration-180 ease-smooth ${
+        className={`sticky right-0 z-10 px-3 sm:px-4 py-2.5 text-right whitespace-nowrap w-[120px] border-l border-black/[0.05] dark:border-white/[0.07] transition-colors duration-180 ease-smooth ${
           isDragged
             ? 'bg-[#f0f6fd] dark:bg-[#17202c] opacity-55'
             : isSelected
@@ -199,14 +208,14 @@ export const StoreTableRow = React.memo<StoreTableRowProps>(({
             : 'bg-[var(--fm-surface-card)] group-hover:bg-[var(--fm-surface-row-hover)]'
         }`}
       >
-        <div className="inline-flex items-center justify-end gap-1 opacity-90 group-hover:opacity-100 transition-opacity duration-150">
+        <div className="inline-flex items-center justify-end gap-1 opacity-95 group-hover:opacity-100 transition-opacity duration-150">
           <button
             type="button"
             onClick={() => onCopy(formatStoreSummary(item), 'thông tin cửa hàng', `store-summary-${item.id}`)}
             className={`w-8 h-8 rounded-full flex items-center justify-center transition-[transform,background-color,color] duration-micro ease-spring active:scale-90 touch-manipulation cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/40 ${
               copiedKey === `store-summary-${item.id}`
                 ? 'bg-[#34c759]/14 dark:bg-[#30d158]/20 text-[#0f7a3a] dark:text-[#5de47a]'
-                : 'text-[#76767b] hover:bg-[#0071e3]/[0.08] dark:hover:bg-[#2997ff]/[0.15] hover:text-[#0066cc] dark:hover:text-[#5ac8fa]'
+                : 'text-[#5c5c61] dark:text-[#a1a1a6] hover:bg-[#0071e3]/[0.08] dark:hover:bg-[#2997ff]/[0.15] hover:text-[#0066cc] dark:hover:text-[#5ac8fa]'
             }`}
             title="Sao chép chuẩn Zalo/Email ([Mã CH] - Địa chỉ - Link Maps)"
             aria-label="Sao chép thông tin chuẩn cửa hàng"
