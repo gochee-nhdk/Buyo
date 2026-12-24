@@ -183,7 +183,7 @@ export const WorkspaceSearchBar: React.FC<WorkspaceSearchBarProps> = React.memo(
                   aria-expanded={categoryDropdownOpen}
                   aria-haspopup="listbox"
                   onClick={() => setCategoryDropdownOpen((prev) => !prev)}
-                  className={`h-9 flex items-center gap-2 px-3.5 rounded-full text-[12.5px] font-medium transform-gpu transition-[transform,opacity,background-color,border-color,color] duration-140 ease-spring active:duration-75 hover:scale-[1.015] active:scale-[0.96] cursor-pointer select-none touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa] ${
+                  className={`group h-9 flex items-center gap-2 px-3.5 rounded-full text-[12.5px] font-medium transform-gpu transition-[transform,opacity,background-color,border-color,color] duration-140 ease-spring active:duration-75 hover:scale-[1.015] active:scale-[0.96] cursor-pointer select-none touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa] ${
                     selectedCategory !== 'ALL'
                       ? 'fm-tinted-pill-surface font-semibold'
                       : 'liquid-lens-pill text-[#1d1d1f] dark:text-[#f5f5f7]'
@@ -191,11 +191,7 @@ export const WorkspaceSearchBar: React.FC<WorkspaceSearchBarProps> = React.memo(
                 >
                   <SFLine3HorizontalDecreaseCircle
                     size={14}
-                    className={
-                      selectedCategory !== 'ALL'
-                        ? 'text-[#0071e3] dark:text-[#2997ff]'
-                        : 'text-[#8e8e93]'
-                    }
+                    className={selectedCategory !== 'ALL' ? 'text-current' : 'text-[#8e8e93]'}
                   />
                   <span className="max-w-[160px] truncate tabular-nums">
                     {selectedCategory === 'ALL'
@@ -204,8 +200,12 @@ export const WorkspaceSearchBar: React.FC<WorkspaceSearchBarProps> = React.memo(
                   </span>
                   <SFChevronDown
                     size={12.5}
-                    className={`text-[#8e8e93] transition-transform duration-200 ease-spring shrink-0 ${
-                      categoryDropdownOpen ? 'rotate-180 text-[#0071e3] dark:text-[#2997ff]' : ''
+                    className={`transition-[transform,color,opacity] duration-200 ease-spring shrink-0 ${
+                      selectedCategory !== 'ALL'
+                        ? `text-current ${categoryDropdownOpen ? 'rotate-180 opacity-100' : 'opacity-80 group-hover:opacity-100'}`
+                        : categoryDropdownOpen
+                          ? 'rotate-180 text-[#0071e3] dark:text-[#2997ff]'
+                          : 'text-[#8e8e93]'
                     }`}
                   />
                 </button>
@@ -304,7 +304,7 @@ export const WorkspaceSearchBar: React.FC<WorkspaceSearchBarProps> = React.memo(
                 aria-expanded={storeTypeDropdownOpen}
                 aria-haspopup="listbox"
                 onClick={() => setStoreTypeDropdownOpen((prev) => !prev)}
-                className={`h-9 flex items-center gap-2 px-3.5 rounded-full text-[12.5px] font-medium transform-gpu transition-[transform,opacity,background-color,border-color,color] duration-140 ease-spring active:duration-75 hover:scale-[1.015] active:scale-[0.96] cursor-pointer select-none touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa] ${
+                className={`group h-9 flex items-center gap-2 px-3.5 rounded-full text-[12.5px] font-medium transform-gpu transition-[transform,opacity,background-color,border-color,color] duration-140 ease-spring active:duration-75 hover:scale-[1.015] active:scale-[0.96] cursor-pointer select-none touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa] ${
                   selectedStoreType !== 'ALL'
                     ? 'fm-tinted-pill-surface font-semibold'
                     : 'liquid-lens-pill text-[#1d1d1f] dark:text-[#f5f5f7]'
@@ -312,11 +312,7 @@ export const WorkspaceSearchBar: React.FC<WorkspaceSearchBarProps> = React.memo(
               >
                 <SFLine3HorizontalDecreaseCircle
                   size={14}
-                  className={
-                    selectedStoreType !== 'ALL'
-                      ? 'text-[#0071e3] dark:text-[#2997ff]'
-                      : 'text-[#8e8e93]'
-                  }
+                  className={selectedStoreType !== 'ALL' ? 'text-current' : 'text-[#8e8e93]'}
                 />
                 <span className="max-w-[160px] truncate tabular-nums">
                   {selectedStoreType === 'ALL'
@@ -325,8 +321,12 @@ export const WorkspaceSearchBar: React.FC<WorkspaceSearchBarProps> = React.memo(
                 </span>
                 <SFChevronDown
                   size={12.5}
-                  className={`text-[#8e8e93] transition-transform duration-200 ease-spring shrink-0 ${
-                    storeTypeDropdownOpen ? 'rotate-180 text-[#0071e3] dark:text-[#2997ff]' : ''
+                  className={`transition-[transform,color,opacity] duration-200 ease-spring shrink-0 ${
+                    selectedStoreType !== 'ALL'
+                      ? `text-current ${storeTypeDropdownOpen ? 'rotate-180 opacity-100' : 'opacity-80 group-hover:opacity-100'}`
+                      : storeTypeDropdownOpen
+                        ? 'rotate-180 text-[#0071e3] dark:text-[#2997ff]'
+                        : 'text-[#8e8e93]'
                   }`}
                 />
               </button>

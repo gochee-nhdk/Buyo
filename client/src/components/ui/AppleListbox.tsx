@@ -180,9 +180,24 @@ export const AppleListbox: React.FC<AppleListboxProps> = ({
     restoreFocus: false,
   });
 
+  // Strip leading '+' and whitespace in O(n) so callers passing '+ ...' never render '+ + ...' next to <SFPlus />.
+  const normalizedCustomLabel = (() => {
+    if (!customOptionLabel) return '';
+    let start = 0;
+    while (start < customOptionLabel.length) {
+      const ch = customOptionLabel.charCodeAt(start);
+      if (ch === 43 || ch === 32 || ch === 9 || ch === 10 || ch === 13 || ch === 160) {
+        start += 1;
+      } else {
+        break;
+      }
+    }
+    return customOptionLabel.slice(start);
+  })();
+
   const selectedOption = normalizedOptions.find((opt) => opt.value === value);
   const displayLabel = isCustomSelected
-    ? (customOptionLabel || '+ Nhập nhóm mới...')
+    ? (normalizedCustomLabel || 'Nhập nhóm mới...')
     : (selectedOption ? selectedOption.label : value || placeholder);
 
   const handleSelectOption = useCallback((optValue: string) => {
@@ -337,7 +352,7 @@ export const AppleListbox: React.FC<AppleListboxProps> = ({
         )}
       </div>
 
-      {/* Custom Option: "+ Nhập nhóm mới..." */}
+      {/* Custom Option: "Nhập nhóm mới..." */}
       {customOptionLabel && (
         <div className="border-t border-black/[0.06] dark:border-white/[0.08] pt-1 mt-1">
           <button
@@ -361,7 +376,7 @@ export const AppleListbox: React.FC<AppleListboxProps> = ({
             <span className="w-4 flex items-center justify-center shrink-0">
               <SFPlus size={12} />
             </span>
-            <span className="truncate">{customOptionLabel}</span>
+            <span className="truncate">{normalizedCustomLabel || customOptionLabel}</span>
           </button>
         </div>
       )}
@@ -394,7 +409,7 @@ export const AppleListbox: React.FC<AppleListboxProps> = ({
         aria-invalid={error ? 'true' : undefined}
         aria-describedby={error ? errorId : undefined}
         className={cn(
-          'w-full min-h-[44px] sm:min-h-0 flex items-center justify-between text-[16px] sm:text-sm font-medium active:scale-[0.98] transition-[transform,background-color,border-color] duration-hover ease-spring text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa]',
+          'group w-full min-h-[44px] sm:min-h-0 flex items-center justify-between text-[16px] sm:text-sm font-medium active:scale-[0.98] transition-[transform,background-color,border-color,color] duration-hover ease-spring text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa]',
           compact ? 'px-3 py-1.5 rounded-control text-[12.5px]' : 'px-3.5 py-2.5 rounded-control',
           disabled
             ? 'opacity-40 cursor-not-allowed bg-fm-parchment dark:bg-white/5 border-black/10 dark:border-white/10 text-[#6e6e73] dark:text-[#8e8e93]'
@@ -410,11 +425,16 @@ export const AppleListbox: React.FC<AppleListboxProps> = ({
           {displayLabel}
         </span>
 
-        <div className="flex items-center gap-1.5 ml-2 text-[#6e6e73] dark:text-[#98989f] shrink-0">
+        <div
+          className={cn(
+            'flex items-center gap-1.5 ml-2 shrink-0 text-current transition-opacity duration-hover ease-spring',
+            isOpen ? 'opacity-100' : 'opacity-65 group-hover:opacity-100'
+          )}
+        >
           <SFChevronDown
             size={compact ? 11.5 : 13}
             className={cn(
-              'transition-transform duration-modal ease-spring',
+              'transition-[transform,color] duration-modal ease-spring',
               isOpen && 'rotate-180 text-[#0071e3] dark:text-[#2997ff]'
             )}
           />

@@ -213,7 +213,7 @@ export const LinkDrawerForm: React.FC<LinkDrawerFormProps> = ({
               headerTitle="Phân loại danh mục"
               value={category}
               options={availableCategories}
-              customOptionLabel="+ Nhập nhóm mới..."
+              customOptionLabel="Nhập nhóm mới..."
               isCustomSelected={isCustomCategory}
               onSelectCustom={() => {
                 setIsCustomCategory(true);

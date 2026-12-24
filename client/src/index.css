@@ -1050,6 +1050,17 @@
   box-shadow: none;
 }
 
+.fm-tinted-pill-surface:hover:not(:disabled) svg,
+.dark .fm-tinted-pill-surface:hover:not(:disabled) svg {
+  color: inherit;
+}
+
+.fm-tinted-pill-surface:hover:not(:disabled) .fm-tinted-pill-badge,
+.dark .fm-tinted-pill-surface:hover:not(:disabled) .fm-tinted-pill-badge {
+  background: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+}
+
 .dark .fm-tinted-pill-surface {
   background: rgba(10, 132, 255, 0.18);
   border: none;
@@ -4127,8 +4138,16 @@ button:not(:disabled):not([data-no-motion]):active,
     background: rgba(0, 113, 227, 0.11);
     color: #0066cc;
   }
+  .fm-tinted-pill-surface:hover:not(:disabled) .fm-tinted-pill-badge {
+    background: rgba(0, 113, 227, 0.15);
+    color: #0066cc;
+  }
   .dark .fm-tinted-pill-surface:hover:not(:disabled) {
     background: rgba(10, 132, 255, 0.18);
+    color: #64d2ff;
+  }
+  .dark .fm-tinted-pill-surface:hover:not(:disabled) .fm-tinted-pill-badge {
+    background: rgba(41, 151, 255, 0.2);
     color: #64d2ff;
   }
   .fm-danger-glass-pill:hover:not(:disabled) {

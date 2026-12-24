@@ -1468,7 +1468,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
               }
               title="Lọc nhanh các đơn chờ giao chưa được check xác nhận"
               className={cn(
-                'h-9 inline-flex items-center gap-2 px-3.5 rounded-full text-[12.5px] font-medium whitespace-nowrap transform-gpu transition-[transform,opacity,background-color,border-color,color] duration-140 ease-spring active:duration-75 hover:scale-[1.015] active:scale-[0.96] cursor-pointer select-none touch-manipulation',
+                'group h-9 inline-flex items-center gap-2 px-3.5 rounded-full text-[12.5px] font-medium whitespace-nowrap transform-gpu transition-[transform,opacity,background-color,border-color,color] duration-140 ease-spring active:duration-75 hover:scale-[1.015] active:scale-[0.96] cursor-pointer select-none touch-manipulation',
                 checkFilter === 'unchecked'
                   ? 'fm-tinted-pill-surface font-semibold'
                   : 'liquid-lens-pill text-[#1d1d1f] dark:text-[#f5f5f7]'
@@ -1476,15 +1476,15 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
             >
               <SFClockFill
                 size={13}
-                className={checkFilter === 'unchecked' ? 'text-[#0071e3] dark:text-[#2997ff]' : 'text-[#8e8e93]'}
+                className={checkFilter === 'unchecked' ? 'text-current' : 'text-[#8e8e93]'}
               />
               <span>Chưa check</span>
               {filterCounts.uncheckedPending > 0 && (
                 <span
                   className={cn(
-                    'min-w-[18px] h-[18px] px-1.5 inline-flex items-center justify-center rounded-full text-[11px] font-semibold tabular-nums',
+                    'min-w-[18px] h-[18px] px-1.5 inline-flex items-center justify-center rounded-full text-[11px] font-semibold tabular-nums transition-[background-color,color] duration-140 ease-spring',
                     checkFilter === 'unchecked'
-                      ? 'bg-[#0071e3]/15 dark:bg-[#2997ff]/20 text-[#0071e3] dark:text-[#64b5ff]'
+                      ? 'fm-tinted-pill-badge bg-[#0071e3]/15 dark:bg-[#2997ff]/20 text-[#0066cc] dark:text-[#64d2ff] group-hover:bg-white/20 group-hover:text-white'
                       : 'bg-black/[0.06] dark:bg-white/[0.11] text-[#555558] dark:text-[#d1d1d6]'
                   )}
                 >
