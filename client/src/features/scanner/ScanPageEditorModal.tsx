@@ -1,0 +1,589 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import toast from 'react-hot-toast';
+import {
+  SFCheckmark,
+  SFCrop,
+  SFRotateRight,
+  SFSliderHorizontal3,
+} from 'sf-symbols-lib';
+import { CloseButton } from '@/components/ui/close-button';
+import { useAnimatedPresence } from '@/hooks/useAnimatedPresence';
+import { motionTokens } from '@/lib/motion';
+import { acquireBodyScrollLock } from '@/lib/scrollLock';
+import { cn } from '@/lib/utils';
+import {
+  DEFAULT_FALLBACK_QUAD,
+  DEFAULT_SCAN_ADJUSTMENTS,
+  FULL_FRAME_QUAD,
+  SCAN_FILTERS,
+  type Quad,
+  type ScanAdjustments,
+  type ScanFilterId,
+  type ScanRotation,
+  type ScannedPage,
+} from '@/types/scanner';
+import { processScanPage } from '@/services/scanner/imageProcessor';
+import { useBlobUrl } from './useBlobUrl';
+
+export interface ScanPageEditorSavePayload {
+  quad: Quad;
+  filter: ScanFilterId;
+  rotation: ScanRotation;
+  adjustments: ScanAdjustments;
+  processedBlob: Blob;
+  thumbBlob: Blob;
+  width: number;
+  height: number;
+  applyToAllPages: boolean;
+}
+
+export interface ScanPageEditorModalProps {
+  isOpen: boolean;
+  page: ScannedPage | null;
+  pageCount: number;
+  onClose: () => void;
+  onSave: (payload: ScanPageEditorSavePayload) => Promise<void>;
+}
+
+const HANDLE_LABELS = ['Góc trên trái', 'Góc trên phải', 'Góc dưới phải', 'Góc dưới trái'];
+
+export const ScanPageEditorModal: React.FC<ScanPageEditorModalProps> = ({
+  isOpen,
+  page,
+  pageCount,
+  onClose,
+  onSave,
+}) => {
+  const { shouldRender, isExiting } = useAnimatedPresence(isOpen, motionTokens.duration.exit);
+  const [mode, setMode] = useState<'crop' | 'filter' | 'adjust'>('filter');
+  const [quad, setQuad] = useState<Quad>(DEFAULT_FALLBACK_QUAD);
+  const [filter, setFilter] = useState<ScanFilterId>('magic_color');
+  const [rotation, setRotation] = useState<ScanRotation>(0);
+  const [adjustments, setAdjustments] = useState<ScanAdjustments>(DEFAULT_SCAN_ADJUSTMENTS);
+  const [applyToAllPages, setApplyToAllPages] = useState(false);
+
+  const [previewBlob, setPreviewBlob] = useState<Blob | null>(null);
+  const [filterThumbs, setFilterThumbs] = useState<Partial<Record<ScanFilterId, string>>>({});
+  const [rendering, setRendering] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  // Corner drag & 2.5x Magnifier Loupe state
+  const [activeCorner, setActiveCorner] = useState<number | null>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const imgRef = useRef<HTMLImageElement>(null);
+  const loupeCanvasRef = useRef<HTMLCanvasElement>(null);
+
+  const originalUrl = useBlobUrl(page?.originalBlob);
+  const previewUrl = useBlobUrl(previewBlob || page?.processedBlob);
+
+  // Sync initial page state
+  useEffect(() => {
+    if (!isOpen || !page) return;
+    setQuad(page.quad || DEFAULT_FALLBACK_QUAD);
+    setFilter(page.filter || 'magic_color');
+    setRotation(page.rotation || 0);
+    setAdjustments(page.adjustments ? { ...page.adjustments } : { ...DEFAULT_SCAN_ADJUSTMENTS });
+    setPreviewBlob(page.processedBlob);
+    setApplyToAllPages(false);
+    setMode('filter');
+    setActiveCorner(null);
+  }, [isOpen, page]);
+
+  // Body scroll lock + keyboard shortcuts (Esc, R to rotate)
+  useEffect(() => {
+    if (!shouldRender) return;
+    const release = acquireBodyScrollLock();
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !saving) {
+        e.preventDefault();
+        onClose();
+      } else if (
+        (e.key === 'r' || e.key === 'R') &&
+        !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)
+      ) {
+        e.preventDefault();
+        setRotation((prev) => (((prev + 90) % 360) as ScanRotation));
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      release();
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [shouldRender, saving, onClose]);
+
+  // Generate compact filter strip thumbnails once per opened page
+  useEffect(() => {
+    if (!isOpen || !page) return;
+    let cancelled = false;
+    const createdUrls: string[] = [];
+
+    const buildThumbs = async () => {
+      const next: Partial<Record<ScanFilterId, string>> = {};
+      for (const f of SCAN_FILTERS) {
+        if (cancelled) break;
+        try {
+          const res = await processScanPage(page.originalBlob, {
+            quad: page.quad || DEFAULT_FALLBACK_QUAD,
+            filter: f.id,
+            rotation: page.rotation || 0,
+            adjustments: DEFAULT_SCAN_ADJUSTMENTS,
+            maxEdgeOverride: 180,
+            jpegQuality: 0.7,
+          });
+          if (cancelled) break;
+          const u = URL.createObjectURL(res.thumbBlob);
+          createdUrls.push(u);
+          next[f.id] = u;
+          setFilterThumbs({ ...next });
+        } catch {
+          // Ignore individual thumb failure
+        }
+      }
+    };
+
+    void buildThumbs();
+
+    return () => {
+      cancelled = true;
+      for (const u of createdUrls) {
+        URL.revokeObjectURL(u);
+      }
+      setFilterThumbs({});
+    };
+  }, [isOpen, page]);
+
+  // Live preview render when filter/rotation/adjustments change (debounced)
+  useEffect(() => {
+    if (!isOpen || !page || mode === 'crop') return;
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      setRendering(true);
+      try {
+        const res = await processScanPage(page.originalBlob, {
+          quad,
+          filter,
+          rotation,
+          adjustments,
+          maxEdgeOverride: 960,
+          jpegQuality: 0.82,
+        });
+        if (!cancelled) {
+          setPreviewBlob(res.processedBlob);
+        }
+      } catch {
+        // Keep previous preview
+      } finally {
+        if (!cancelled) setRendering(false);
+      }
+    }, 120);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [isOpen, page, mode, quad, filter, rotation, adjustments]);
+
+  // Draw 2.5x Magnifier Loupe when dragging a corner
+  const drawLoupe = useCallback(
+    (cornerIdx: number, nextQuad: Quad) => {
+      const canvas = loupeCanvasRef.current;
+      const img = imgRef.current;
+      if (!canvas || !img || !img.naturalWidth || !img.naturalHeight) return;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+
+      const size = canvas.width;
+      const zoom = 2.5;
+      const pt = nextQuad[cornerIdx];
+      const srcCenterX = pt.x * img.naturalWidth;
+      const srcCenterY = pt.y * img.naturalHeight;
+      const srcSpan = (size / zoom) * (img.naturalWidth / Math.max(1, img.clientWidth));
+
+      ctx.clearRect(0, 0, size, size);
+      ctx.fillStyle = '#000000';
+      ctx.fillRect(0, 0, size, size);
+      ctx.drawImage(
+        img,
+        srcCenterX - srcSpan / 2,
+        srcCenterY - srcSpan / 2,
+        srcSpan,
+        srcSpan,
+        0,
+        0,
+        size,
+        size
+      );
+
+      // Precision crosshair
+      const mid = size / 2;
+      ctx.strokeStyle = '#0a84ff';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(mid - 14, mid);
+      ctx.lineTo(mid + 14, mid);
+      ctx.moveTo(mid, mid - 14);
+      ctx.lineTo(mid, mid + 14);
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(mid, mid, 5, 0, Math.PI * 2);
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    },
+    []
+  );
+
+  const updateCornerFromPointer = useCallback(
+    (clientX: number, clientY: number, cornerIdx: number) => {
+      const img = imgRef.current;
+      if (!img) return;
+      const rect = img.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+
+      const nx = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+      const ny = Math.max(0, Math.min(1, (clientY - rect.top) / rect.height));
+
+      setQuad((prev) => {
+        const next = prev.map((p, idx) => (idx === cornerIdx ? { x: nx, y: ny } : p)) as Quad;
+        requestAnimationFrame(() => drawLoupe(cornerIdx, next));
+        return next;
+      });
+    },
+    [drawLoupe]
+  );
+
+  useEffect(() => {
+    if (activeCorner === null) return;
+    const handlePointerMove = (e: PointerEvent) => {
+      e.preventDefault();
+      updateCornerFromPointer(e.clientX, e.clientY, activeCorner);
+    };
+    const handlePointerUp = () => {
+      setActiveCorner(null);
+    };
+    window.addEventListener('pointermove', handlePointerMove, { passive: false });
+    window.addEventListener('pointerup', handlePointerUp);
+    window.addEventListener('pointercancel', handlePointerUp);
+    return () => {
+      window.removeEventListener('pointermove', handlePointerMove);
+      window.removeEventListener('pointerup', handlePointerUp);
+      window.removeEventListener('pointercancel', handlePointerUp);
+    };
+  }, [activeCorner, updateCornerFromPointer]);
+
+  const handleSave = async () => {
+    if (!page || saving) return;
+    setSaving(true);
+    try {
+      const fullRes = await processScanPage(page.originalBlob, {
+        quad,
+        filter,
+        rotation,
+        adjustments,
+        resolution: 'large',
+        jpegQuality: 0.9,
+      });
+      await onSave({
+        quad,
+        filter,
+        rotation,
+        adjustments,
+        processedBlob: fullRes.processedBlob,
+        thumbBlob: fullRes.thumbBlob,
+        width: fullRes.width,
+        height: fullRes.height,
+        applyToAllPages,
+      });
+      onClose();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Không thể lưu chỉnh sửa trang');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (!shouldRender || !page) return null;
+
+  return createPortal(
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Chỉnh sửa trang quét"
+      className="fixed inset-0 z-modal flex flex-col bg-[#111113] text-[#f5f5f7] select-none"
+    >
+      {/* Top Bar */}
+      <div className="h-[60px] px-4 sm:px-6 flex items-center justify-between border-b border-white/10 bg-[#1c1c1e] shrink-0">
+        <div className="flex items-center gap-3">
+          <CloseButton onClick={() => !saving && onClose()} size="md" label="Đóng trình sửa" />
+          <h2 className="text-[16px] font-bold tracking-[-0.02em] text-white">
+            Chỉnh sửa trang
+          </h2>
+          {rendering && (
+            <span className="text-[12px] text-[#98989f] font-medium">Đang xử lý...</span>
+          )}
+        </div>
+
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setRotation((prev) => (((prev + 90) % 360) as ScanRotation))}
+            className="h-9 px-3 rounded-full bg-[#2c2c2e] hover:bg-[#3a3a3c] text-white text-[13px] font-semibold flex items-center gap-1.5 transition-colors duration-150 cursor-pointer"
+            title="Xoay 90° (Phím R)"
+          >
+            <SFRotateRight size={15} />
+            <span className="hidden sm:inline">Xoay 90°</span>
+          </button>
+
+          {mode === 'crop' && (
+            <button
+              type="button"
+              onClick={() => setQuad(FULL_FRAME_QUAD)}
+              className="h-9 px-3 rounded-full bg-[#2c2c2e] hover:bg-[#3a3a3c] text-white text-[13px] font-semibold transition-colors duration-150 cursor-pointer"
+            >
+              Đặt lại góc
+            </button>
+          )}
+
+          <button
+            type="button"
+            disabled={saving}
+            onClick={handleSave}
+            className="h-9 px-4 rounded-full bg-[#0a84ff] hover:bg-[#0071e3] disabled:opacity-50 text-white text-[13.5px] font-semibold flex items-center gap-1.5 transition-colors duration-150 cursor-pointer"
+          >
+            <SFCheckmark size={14} />
+            <span>{saving ? 'Đang lưu...' : 'Lưu'}</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Main Viewport Stage */}
+      <div
+        ref={stageRef}
+        className={cn(
+          'relative flex-1 min-h-0 flex items-center justify-center p-4 sm:p-6 overflow-hidden',
+          isExiting ? 'opacity-0 transition-opacity duration-140' : 'opacity-100 transition-opacity duration-150'
+        )}
+      >
+        {mode === 'crop' ? (
+          <div className="relative inline-flex items-center justify-center max-w-full max-h-full">
+            {originalUrl && (
+              <img
+                ref={imgRef}
+                src={originalUrl}
+                alt="Ảnh gốc để cắt góc"
+                draggable={false}
+                className="max-w-full max-h-[calc(100vh-270px)] object-contain rounded-[10px] block"
+              />
+            )}
+
+            {/* SVG Quad Overlay */}
+            <svg
+              viewBox="0 0 100 100"
+              preserveAspectRatio="none"
+              className="absolute inset-0 w-full h-full pointer-events-none"
+            >
+              <polygon
+                points={quad.map((p) => `${p.x * 100},${p.y * 100}`).join(' ')}
+                fill="rgba(10, 132, 255, 0.14)"
+                stroke="#0a84ff"
+                strokeWidth="0.65"
+                vectorEffect="non-scaling-stroke"
+              />
+            </svg>
+
+            {/* 4 Corner Drag Handles (44x44px touch hit target) */}
+            {quad.map((pt, idx) => (
+              <button
+                key={idx}
+                type="button"
+                aria-label={HANDLE_LABELS[idx]}
+                onPointerDown={(e) => {
+                  e.preventDefault();
+                  setActiveCorner(idx);
+                  updateCornerFromPointer(e.clientX, e.clientY, idx);
+                }}
+                style={{
+                  left: `${pt.x * 100}%`,
+                  top: `${pt.y * 100}%`,
+                }}
+                className="absolute -translate-x-1/2 -translate-y-1/2 w-[44px] h-[44px] flex items-center justify-center touch-none cursor-grab active:cursor-grabbing"
+              >
+                <span
+                  className={cn(
+                    'w-6 h-6 rounded-full border-[3px] border-white bg-[#0a84ff] shadow-lg transition-transform duration-150',
+                    activeCorner === idx && 'scale-125'
+                  )}
+                />
+              </button>
+            ))}
+
+            {/* Floating 2.5x Magnifier Loupe */}
+            {activeCorner !== null && (
+              <div
+                className={cn(
+                  'absolute top-3 z-20 w-[124px] h-[124px] rounded-full overflow-hidden border-[3px] border-white shadow-2xl pointer-events-none bg-black',
+                  quad[activeCorner].x < 0.5 ? 'right-3' : 'left-3'
+                )}
+              >
+                <canvas ref={loupeCanvasRef} width={124} height={124} className="w-full h-full block" />
+              </div>
+            )}
+          </div>
+        ) : (
+          previewUrl && (
+            <img
+              src={previewUrl}
+              alt="Xem trước trang sau xử lý"
+              draggable={false}
+              className="max-w-full max-h-[calc(100vh-270px)] object-contain rounded-[10px] shadow-2xl bg-white"
+            />
+          )
+        )}
+      </div>
+
+      {/* Bottom Control Panel */}
+      <div className="bg-[#1c1c1e] border-t border-white/10 px-4 sm:px-6 pt-3 pb-[max(1rem,env(safe-area-inset-bottom,0px))] shrink-0 space-y-3">
+        {/* Mode Switch Tabs + Apply To All */}
+        <div className="flex flex-wrap items-center justify-between gap-2 max-w-3xl mx-auto">
+          <div className="inline-flex items-center gap-1 p-1 rounded-full bg-[#2c2c2e]">
+            {[
+              { id: 'crop' as const, label: 'Cắt góc', icon: <SFCrop size={14} /> },
+              { id: 'filter' as const, label: 'Bộ lọc', icon: null },
+              { id: 'adjust' as const, label: 'Tinh chỉnh', icon: <SFSliderHorizontal3 size={14} /> },
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setMode(tab.id)}
+                className={cn(
+                  'h-8 px-3.5 rounded-full text-[13px] font-semibold flex items-center gap-1.5 transition-colors duration-150 cursor-pointer',
+                  mode === tab.id
+                    ? 'bg-[#0a84ff] text-white'
+                    : 'text-[#d1d1d6] hover:text-white'
+                )}
+              >
+                {tab.icon}
+                <span>{tab.label}</span>
+              </button>
+            ))}
+          </div>
+
+          {pageCount > 1 && (
+            <label className="flex items-center gap-2 text-[13px] font-medium text-[#e5e5ea] cursor-pointer">
+              <input
+                type="checkbox"
+                checked={applyToAllPages}
+                onChange={(e) => setApplyToAllPages(e.target.checked)}
+                className="w-4 h-4 rounded accent-[#0a84ff] cursor-pointer"
+              />
+              <span>Áp dụng cho tất cả trang ({pageCount})</span>
+            </label>
+          )}
+        </div>
+
+        {/* Mode Content */}
+        {mode === 'filter' && (
+          <div className="flex items-center justify-start sm:justify-center gap-2.5 overflow-x-auto pb-1 scrollbar-none max-w-3xl mx-auto">
+            {SCAN_FILTERS.map((f) => {
+              const active = filter === f.id;
+              const thumbUrl = filterThumbs[f.id];
+              return (
+                <button
+                  key={f.id}
+                  type="button"
+                  onClick={() => setFilter(f.id)}
+                  className={cn(
+                    'shrink-0 w-[84px] rounded-[12px] p-1.5 border transition-colors duration-150 cursor-pointer text-center',
+                    active
+                      ? 'border-[#0a84ff] bg-[#0a84ff]/15'
+                      : 'border-white/10 bg-[#2c2c2e] hover:border-white/25'
+                  )}
+                >
+                  <div className="aspect-[3/4] w-full rounded-[8px] overflow-hidden bg-[#111113] mb-1.5">
+                    {thumbUrl ? (
+                      <img src={thumbUrl} alt={f.label} className="w-full h-full object-cover" />
+                    ) : (
+                      <div className="w-full h-full bg-[#3a3a3c]" />
+                    )}
+                  </div>
+                  <span className="block text-[11px] font-semibold text-white truncate">
+                    {f.label}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {mode === 'adjust' && (
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 max-w-3xl mx-auto py-1">
+            <div>
+              <div className="flex justify-between text-[12px] font-semibold mb-1.5">
+                <span className="text-[#d1d1d6]">Độ sáng</span>
+                <span className="tabular-nums text-[#0a84ff]">
+                  {adjustments.brightness > 0 ? `+${adjustments.brightness}` : adjustments.brightness}
+                </span>
+              </div>
+              <input
+                type="range"
+                min={-30}
+                max={30}
+                value={adjustments.brightness}
+                onChange={(e) =>
+                  setAdjustments((prev) => ({ ...prev, brightness: Number(e.target.value) }))
+                }
+                className="w-full accent-[#0a84ff] cursor-pointer"
+              />
+            </div>
+
+            <div>
+              <div className="flex justify-between text-[12px] font-semibold mb-1.5">
+                <span className="text-[#d1d1d6]">Độ tương phản</span>
+                <span className="tabular-nums text-[#0a84ff]">
+                  {adjustments.contrast > 0 ? `+${adjustments.contrast}` : adjustments.contrast}
+                </span>
+              </div>
+              <input
+                type="range"
+                min={-30}
+                max={30}
+                value={adjustments.contrast}
+                onChange={(e) =>
+                  setAdjustments((prev) => ({ ...prev, contrast: Number(e.target.value) }))
+                }
+                className="w-full accent-[#0a84ff] cursor-pointer"
+              />
+            </div>
+
+            <div>
+              <div className="flex justify-between text-[12px] font-semibold mb-1.5">
+                <span className="text-[#d1d1d6]">Độ sắc nét</span>
+                <span className="tabular-nums text-[#0a84ff]">{adjustments.sharpness}%</span>
+              </div>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                value={adjustments.sharpness}
+                onChange={(e) =>
+                  setAdjustments((prev) => ({ ...prev, sharpness: Number(e.target.value) }))
+                }
+                className="w-full accent-[#0a84ff] cursor-pointer"
+              />
+            </div>
+          </div>
+        )}
+
+        {mode === 'crop' && (
+          <p className="text-center text-[12.5px] text-[#98989f] max-w-2xl mx-auto py-1">
+            Kéo 4 chấm tròn xanh về đúng 4 góc trang giấy. Kính lúp 2.5x sẽ tự động hiện khi bạn kéo để căn chính xác từng milimét.
+          </p>
+        )}
+      </div>
+    </div>,
+    document.body
+  );
+};

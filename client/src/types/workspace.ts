@@ -206,6 +206,7 @@ export interface FMBackupManifest {
   attachments: { total: number; totalBytes: number };
   poOrders?: { total: number; received: number; active: number };
   poFiles?: { total: number; totalBytes: number };
+  scannedDocs?: { total: number; totalPages: number; totalBytes: number };
   customTemplates?: { total: number };
   hasCompanyProfile?: boolean;
   activities: { total: number };
@@ -222,6 +223,8 @@ export interface FMBackupPayload {
   activities: ActivityLogItem[];
   poOrders?: unknown[];     // Purchase Orders (structured Buyo PO records)
   poFiles?: SerializedPOFile[]; // Original PO PDF/image binaries from STORES.PO_FILES
+  scannedDocs?: import('./scanner').SerializedScannedDocument[]; // Document Scanner metadata + cover thumbs
+  scannedPages?: import('./scanner').SerializedScannedPage[]; // Document Scanner high-res pages
   poReminderSettings?: Record<string, unknown>; // PO delivery reminder schedule & preferences
   companyProfile?: CompanyProfile | null;       // Optional Enterprise Profile (incl. logo PNG)
   customNoteTemplates?: SerializedCustomNoteTemplate[]; // User-created Quick Note & To-do templates
@@ -273,6 +276,8 @@ export interface FMBackupFile {
       attachments: number;
       poOrders?: number;
       poFiles?: number;
+      scannedDocs?: number;
+      scannedPages?: number;
       customTemplates?: number;
       poFolders?: number;
     };

@@ -9,6 +9,7 @@ export default function RoutesConfig() {
         {/* Main Workspace, Purchase Orders & Settings are rendered via Keep-Alive inside AppShell for zero-lag switching */}
         <Route index element={null} />
         <Route path="purchase-orders" element={null} />
+        <Route path="scanner" element={null} />
         <Route path="settings" element={null} />
 
         {/* Backward-compatible redirects */}

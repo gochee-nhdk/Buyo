@@ -1,0 +1,687 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import toast from 'react-hot-toast';
+import {
+  SFCheckmark,
+  SFChevronLeft,
+  SFCrop,
+  SFPencil,
+  SFPlus,
+  SFRotateRight,
+  SFSquareAndArrowUp,
+  SFSquareAndPencil,
+  SFSquareOnSquare,
+  SFTextViewfinder,
+  SFTrash,
+} from 'sf-symbols-lib';
+import { CloseButton } from '@/components/ui/close-button';
+import { cn } from '@/lib/utils';
+import {
+  SMART_RENAME_CHIPS,
+  formatBytesCompact,
+  type ScanRotation,
+  type ScannedDocument,
+  type ScannedPage,
+} from '@/types/scanner';
+import {
+  hasDuplicateScanTitle,
+  suggestUniqueScanTitle,
+} from '@/services/scannerStorageService';
+import { processScanPage } from '@/services/scanner/imageProcessor';
+import { recognizeImageLiveText } from '@/services/liveTextService';
+import { useNoteStore } from '@/stores/note-store';
+import { BlobImage } from './useBlobUrl';
+
+export interface ScanDocumentDetailViewProps {
+  doc: ScannedDocument;
+  allDocs: ScannedDocument[];
+  pages: ScannedPage[];
+  loadingPages: boolean;
+  onBack: () => void;
+  onAddPages: () => void;
+  onEditPage: (page: ScannedPage) => void;
+  onQuickRotatePage: (page: ScannedPage) => Promise<void>;
+  onDeletePage: (pageId: string) => Promise<void>;
+  onReorderPages: (orderedPageIds: string[]) => Promise<void>;
+  onRenameDocument: (nextTitle: string) => Promise<void>;
+  onUpdateOcr: (pageOcrMap: Record<string, string>) => Promise<void>;
+  onOpenShare: () => void;
+}
+
+export const ScanDocumentDetailView: React.FC<ScanDocumentDetailViewProps> = ({
+  doc,
+  allDocs,
+  pages,
+  loadingPages,
+  onBack,
+  onAddPages,
+  onEditPage,
+  onQuickRotatePage,
+  onDeletePage,
+  onReorderPages,
+  onRenameDocument,
+  onUpdateOcr,
+  onOpenShare,
+}) => {
+  const [zoomPct, setZoomPct] = useState(100);
+  const [currentPageIndex, setCurrentPageIndex] = useState(1);
+  const [draggedPageId, setDraggedPageId] = useState<string | null>(null);
+  const [rotatingPageId, setRotatingPageId] = useState<string | null>(null);
+
+  // Smart Rename Modal state
+  const [renameOpen, setRenameOpen] = useState(false);
+  const [renameValue, setRenameValue] = useState(doc.title);
+  const renameInputRef = useRef<HTMLInputElement>(null);
+
+  // OCR Modal state
+  const [ocrOpen, setOcrOpen] = useState(false);
+  const [ocrRunning, setOcrRunning] = useState(false);
+  const [ocrText, setOcrText] = useState('');
+  const [ocrProgress, setOcrProgress] = useState('');
+
+  const pageRefs = useRef<Record<string, HTMLDivElement | null>>({});
+
+  // Track visible page index on scroll for floating "1/6" indicator
+  useEffect(() => {
+    if (!pages.length || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        let bestIdx = -1;
+        let bestRatio = 0;
+        for (const entry of entries) {
+          if (entry.isIntersecting && entry.intersectionRatio > bestRatio) {
+            const idx = Number((entry.target as HTMLElement).dataset.pageNumber || 1);
+            bestRatio = entry.intersectionRatio;
+            bestIdx = idx;
+          }
+        }
+        if (bestIdx > 0) setCurrentPageIndex(bestIdx);
+      },
+      { threshold: [0.25, 0.5, 0.75] }
+    );
+
+    for (const p of pages) {
+      const el = pageRefs.current[p.id];
+      if (el) observer.observe(el);
+    }
+    return () => observer.disconnect();
+  }, [pages]);
+
+  // Smart Rename auto-focus + select-all
+  useEffect(() => {
+    if (!renameOpen) return;
+    setRenameValue(doc.title);
+    const t = setTimeout(() => {
+      renameInputRef.current?.focus();
+      renameInputRef.current?.select();
+    }, 30);
+    return () => clearTimeout(t);
+  }, [renameOpen, doc.title]);
+
+  const isDuplicateName = useMemo(
+    () => hasDuplicateScanTitle(renameValue, allDocs, doc.id),
+    [renameValue, allDocs, doc.id]
+  );
+
+  const suggestedName = useMemo(
+    () =>
+      suggestUniqueScanTitle(
+        renameValue,
+        allDocs.map((d) => d.title),
+        doc.title
+      ),
+    [renameValue, allDocs, doc.title]
+  );
+
+  const applyRenameChip = (chip: string) => {
+    const trimmed = renameValue.trim();
+    if (!trimmed) {
+      setRenameValue(`${chip} `);
+    } else if (trimmed.toUpperCase().startsWith(chip.toUpperCase())) {
+      setRenameValue(trimmed);
+    } else {
+      setRenameValue(`${chip} ${trimmed}`);
+    }
+    renameInputRef.current?.focus();
+  };
+
+  const handleSaveRename = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleaned = renameValue.trim();
+    if (!cleaned) {
+      toast.error('Tên tài liệu không được để trống');
+      return;
+    }
+    try {
+      await onRenameDocument(cleaned);
+      toast.success('Đã đổi tên tài liệu');
+      setRenameOpen(false);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Không thể đổi tên');
+    }
+  };
+
+  const handleDropReorder = async (targetPageId: string) => {
+    if (!draggedPageId || draggedPageId === targetPageId) {
+      setDraggedPageId(null);
+      return;
+    }
+    const ids = pages.map((p) => p.id);
+    const fromIdx = ids.indexOf(draggedPageId);
+    const toIdx = ids.indexOf(targetPageId);
+    if (fromIdx === -1 || toIdx === -1) {
+      setDraggedPageId(null);
+      return;
+    }
+    const next = ids.slice();
+    const [moved] = next.splice(fromIdx, 1);
+    next.splice(toIdx, 0, moved);
+    setDraggedPageId(null);
+    await onReorderPages(next);
+    toast.success('Đã cập nhật thứ tự trang');
+  };
+
+  const handleMovePage = async (pageIndex: number, delta: -1 | 1) => {
+    const targetIdx = pageIndex + delta;
+    if (targetIdx < 0 || targetIdx >= pages.length) return;
+    const ids = pages.map((p) => p.id);
+    const [moved] = ids.splice(pageIndex, 1);
+    ids.splice(targetIdx, 0, moved);
+    await onReorderPages(ids);
+  };
+
+  const handleRunOcr = useCallback(async () => {
+    if (!pages.length) return;
+    setOcrOpen(true);
+    setOcrRunning(true);
+    setOcrText('');
+
+    const pageOcrMap: Record<string, string> = {};
+    const blocks: string[] = [];
+
+    try {
+      for (let i = 0; i < pages.length; i += 1) {
+        const p = pages[i];
+        setOcrProgress(`Đang nhận diện trang ${i + 1}/${pages.length}...`);
+        if (p.ocrText && p.ocrText.trim()) {
+          pageOcrMap[p.id] = p.ocrText.trim();
+          blocks.push(`--- Trang ${i + 1} ---\n${p.ocrText.trim()}`);
+          continue;
+        }
+        const url = URL.createObjectURL(p.processedBlob);
+        try {
+          const res = await recognizeImageLiveText(p.id, url);
+          const text = (res?.fullText || '').trim();
+          pageOcrMap[p.id] = text;
+          if (text) {
+            blocks.push(`--- Trang ${i + 1} ---\n${text}`);
+          }
+        } finally {
+          URL.revokeObjectURL(url);
+        }
+      }
+
+      const combined = blocks.join('\n\n');
+      setOcrText(combined);
+      await onUpdateOcr(pageOcrMap);
+      if (!combined) {
+        toast('Không phát hiện văn bản rõ ràng trong tài liệu');
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Không thể trích xuất chữ');
+    } finally {
+      setOcrRunning(false);
+      setOcrProgress('');
+    }
+  }, [pages, onUpdateOcr]);
+
+  const handleCopyOcr = async () => {
+    if (!ocrText.trim()) return;
+    try {
+      await navigator.clipboard.writeText(ocrText);
+      toast.success('Đã sao chép văn bản');
+    } catch {
+      toast.error('Trình duyệt từ chối quyền sao chép');
+    }
+  };
+
+  const handleCreateNoteFromOcr = async () => {
+    if (!ocrText.trim()) return;
+    try {
+      const escaped = ocrText
+        .replace(/[&<>"']/g, (ch) =>
+          ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch] || ch
+        )
+        .replace(/\n/g, '<br/>');
+      const noteStore = useNoteStore.getState();
+      const created = await noteStore.createNote('note', `<p>${escaped}</p>`);
+      await noteStore.updateNote(created.id, { title: `OCR: ${doc.title}` });
+      toast.success('Đã tạo ghi chú từ văn bản trích xuất');
+      setOcrOpen(false);
+    } catch {
+      toast.error('Không thể tạo ghi chú');
+    }
+  };
+
+  const handleRotateQuick = async (page: ScannedPage) => {
+    if (rotatingPageId) return;
+    setRotatingPageId(page.id);
+    try {
+      await onQuickRotatePage(page);
+    } finally {
+      setRotatingPageId(null);
+    }
+  };
+
+  const activePage = pages[Math.max(0, Math.min(pages.length - 1, currentPageIndex - 1))] || pages[0];
+
+  return (
+    <div className="w-full pb-28">
+      {/* Sticky Top Header */}
+      <div className="sticky top-0 z-20 -mx-4 sm:-mx-5 lg:-mx-6 px-4 sm:px-5 lg:px-6 py-3 bg-[#f5f5f7] dark:bg-[#000000] border-b border-black/[0.06] dark:border-white/10">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <button
+              type="button"
+              onClick={onBack}
+              className="h-9 px-3 rounded-full bg-white dark:bg-[#1c1c1e] border border-black/[0.08] dark:border-white/10 text-[13.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] flex items-center gap-1 hover:bg-[#e8e8ed] dark:hover:bg-[#2c2c2e] transition-colors duration-150 cursor-pointer shrink-0"
+            >
+              <SFChevronLeft size={14} />
+              <span>Thư viện</span>
+            </button>
+
+            <div className="min-w-0">
+              <button
+                type="button"
+                onClick={() => setRenameOpen(true)}
+                className="text-left group flex items-center gap-1.5 max-w-full cursor-pointer"
+                title="Nhấp để đổi tên"
+              >
+                <h1 className="text-[17px] sm:text-[19px] font-bold tracking-[-0.02em] text-[#1d1d1f] dark:text-[#f5f5f7] truncate group-hover:text-[#0071e3] dark:group-hover:text-[#2997ff] transition-colors duration-150">
+                  {doc.title}
+                </h1>
+                <SFPencil size={13} className="text-[#86868b] shrink-0" />
+              </button>
+              <div className="text-[12px] text-[#6e6e73] dark:text-[#98989f] tabular-nums">
+                {pages.length} trang · {formatBytesCompact(doc.totalSizeBytes)}
+              </div>
+            </div>
+          </div>
+
+          {/* Zoom Controls + Add Page */}
+          <div className="flex items-center gap-2 shrink-0">
+            <div className="hidden sm:inline-flex items-center rounded-full bg-white dark:bg-[#1c1c1e] border border-black/[0.08] dark:border-white/10 p-0.5">
+              <button
+                type="button"
+                onClick={() => setZoomPct((z) => Math.max(50, z - 25))}
+                className="w-8 h-8 rounded-full text-[15px] font-bold text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
+                aria-label="Thu nhỏ"
+              >
+                −
+              </button>
+              <button
+                type="button"
+                onClick={() => setZoomPct(100)}
+                className="px-2 h-8 text-[12px] font-semibold tabular-nums text-[#1d1d1f] dark:text-[#f5f5f7] cursor-pointer"
+                title="Đặt lại 100%"
+              >
+                {zoomPct}%
+              </button>
+              <button
+                type="button"
+                onClick={() => setZoomPct((z) => Math.min(300, z + 25))}
+                className="w-8 h-8 rounded-full text-[15px] font-bold text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
+                aria-label="Phóng to"
+              >
+                +
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={onAddPages}
+              className="h-9 px-3.5 rounded-full bg-[#0071e3] hover:bg-[#0077ed] text-white text-[13px] font-semibold flex items-center gap-1.5 transition-colors duration-150 cursor-pointer"
+            >
+              <SFPlus size={14} />
+              <span>Thêm trang</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Floating Page Indicator */}
+      {pages.length > 0 && (
+        <div className="fixed top-[84px] right-6 z-20 px-3 py-1 rounded-full bg-[#1d1d1f] dark:bg-[#2c2c2e] text-white text-[12px] font-bold tabular-nums shadow-lg pointer-events-none">
+          {currentPageIndex}/{pages.length}
+        </div>
+      )}
+
+      {/* Continuous Vertical Document Viewer */}
+      <div className="max-w-4xl mx-auto mt-6 space-y-5">
+        {loadingPages && pages.length === 0 ? (
+          <div className="py-16 text-center text-[14px] text-[#6e6e73] dark:text-[#98989f]">
+            Đang tải các trang tài liệu...
+          </div>
+        ) : (
+          pages.map((page, idx) => (
+            <div
+              key={page.id}
+              ref={(el) => {
+                pageRefs.current[page.id] = el;
+              }}
+              data-page-number={idx + 1}
+              draggable
+              onDragStart={() => setDraggedPageId(page.id)}
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={() => void handleDropReorder(page.id)}
+              className={cn(
+                'rounded-[20px] bg-white dark:bg-[#1c1c1e] border border-black/[0.07] dark:border-white/10 overflow-hidden shadow-sm transition-opacity duration-150',
+                draggedPageId === page.id && 'opacity-50'
+              )}
+            >
+              {/* Per-page Header Controls */}
+              <div className="flex items-center justify-between gap-2 px-4 py-2.5 border-b border-black/[0.05] dark:border-white/10 bg-[#fafafa] dark:bg-[#242426]">
+                <div className="flex items-center gap-2">
+                  <span className="inline-flex items-center justify-center min-w-[26px] h-6 px-2 rounded-full bg-[#0071e3]/12 dark:bg-[#0a84ff]/20 text-[#0071e3] dark:text-[#2997ff] text-[12px] font-bold tabular-nums">
+                    Trang {idx + 1}
+                  </span>
+                  <span className="text-[11.5px] text-[#86868b] tabular-nums hidden sm:inline">
+                    {page.width} × {page.height}px
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-1">
+                  {pages.length > 1 && (
+                    <>
+                      <button
+                        type="button"
+                        disabled={idx === 0}
+                        onClick={() => void handleMovePage(idx, -1)}
+                        className="h-7 px-2 rounded-lg text-[12px] font-semibold text-[#6e6e73] dark:text-[#98989f] hover:bg-black/5 dark:hover:bg-white/10 disabled:opacity-30 cursor-pointer"
+                        title="Di chuyển lên"
+                      >
+                        ↑
+                      </button>
+                      <button
+                        type="button"
+                        disabled={idx === pages.length - 1}
+                        onClick={() => void handleMovePage(idx, 1)}
+                        className="h-7 px-2 rounded-lg text-[12px] font-semibold text-[#6e6e73] dark:text-[#98989f] hover:bg-black/5 dark:hover:bg-white/10 disabled:opacity-30 cursor-pointer"
+                        title="Di chuyển xuống"
+                      >
+                        ↓
+                      </button>
+                    </>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => onEditPage(page)}
+                    className="h-7 px-2.5 rounded-lg text-[12px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/5 dark:hover:bg-white/10 flex items-center gap-1 cursor-pointer"
+                  >
+                    <SFCrop size={12} />
+                    <span>Sửa</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={rotatingPageId === page.id}
+                    onClick={() => void handleRotateQuick(page)}
+                    className="h-7 px-2.5 rounded-lg text-[12px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/5 dark:hover:bg-white/10 flex items-center gap-1 disabled:opacity-40 cursor-pointer"
+                    title="Xoay 90°"
+                  >
+                    <SFRotateRight size={12} />
+                    <span className="hidden sm:inline">Xoay</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void onDeletePage(page.id)}
+                    className="h-7 px-2 rounded-lg text-[12px] font-semibold text-red-600 dark:text-red-400 hover:bg-red-500/10 flex items-center cursor-pointer"
+                    title="Xóa trang"
+                  >
+                    <SFTrash size={12} />
+                  </button>
+                </div>
+              </div>
+
+              {/* Page Image Surface */}
+              <div className="p-3 sm:p-5 bg-[#ececef] dark:bg-[#111113] overflow-x-auto flex justify-center">
+                <div
+                  style={{ width: `${zoomPct}%`, maxWidth: zoomPct <= 100 ? '100%' : 'none' }}
+                  className="transition-[width] duration-150"
+                >
+                  <BlobImage
+                    blob={page.processedBlob}
+                    alt={`${doc.title} trang ${idx + 1}`}
+                    className="w-full h-auto rounded-[8px] shadow-md bg-white block mx-auto"
+                  />
+                </div>
+              </div>
+            </div>
+          ))
+        )}
+      </div>
+
+      {/* Sticky Bottom Action Bar */}
+      <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-30 max-w-[95vw]">
+        <div className="flex items-center gap-1 sm:gap-1.5 px-2.5 py-2 rounded-full bg-white dark:bg-[#1c1c1e] border border-black/[0.1] dark:border-white/15 shadow-2xl">
+          <button
+            type="button"
+            onClick={onAddPages}
+            className="h-9 px-3 rounded-full hover:bg-black/5 dark:hover:bg-white/10 text-[12.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] flex items-center gap-1.5 transition-colors duration-150 cursor-pointer whitespace-nowrap"
+          >
+            <SFPlus size={14} className="text-[#0071e3] dark:text-[#2997ff]" />
+            <span>Thêm trang</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={!activePage}
+            onClick={() => activePage && onEditPage(activePage)}
+            className="h-9 px-3 rounded-full hover:bg-black/5 dark:hover:bg-white/10 text-[12.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] flex items-center gap-1.5 disabled:opacity-40 transition-colors duration-150 cursor-pointer whitespace-nowrap"
+          >
+            <SFCrop size={14} />
+            <span>Chỉnh sửa</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onOpenShare}
+            className="h-9 px-3.5 rounded-full bg-[#0071e3] hover:bg-[#0077ed] text-white text-[12.5px] font-semibold flex items-center gap-1.5 transition-colors duration-150 cursor-pointer whitespace-nowrap"
+          >
+            <SFSquareAndArrowUp size={14} />
+            <span>Chia sẻ</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => void handleRunOcr()}
+            className="h-9 px-3 rounded-full hover:bg-black/5 dark:hover:bg-white/10 text-[12.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] flex items-center gap-1.5 transition-colors duration-150 cursor-pointer whitespace-nowrap"
+          >
+            <SFTextViewfinder size={14} className="text-emerald-600 dark:text-emerald-400" />
+            <span>Trích xuất chữ</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setRenameOpen(true)}
+            className="h-9 px-3 rounded-full hover:bg-black/5 dark:hover:bg-white/10 text-[12.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] flex items-center gap-1.5 transition-colors duration-150 cursor-pointer whitespace-nowrap"
+          >
+            <SFPencil size={13} />
+            <span>Đổi tên</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Smart Rename Modal */}
+      {renameOpen &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Đổi tên tài liệu"
+            className="fixed inset-0 z-modal flex items-center justify-center p-4"
+          >
+            <div
+              onClick={() => setRenameOpen(false)}
+              className="fixed inset-0 bg-black/50 liquid-backdrop-enter"
+            />
+            <form
+              onSubmit={handleSaveRename}
+              className="relative z-10 w-full max-w-[460px] rounded-[22px] bg-white dark:bg-[#1c1c1e] border border-black/[0.08] dark:border-white/10 shadow-2xl p-6 space-y-4 apple-modal-enter"
+            >
+              <div className="flex items-center justify-between">
+                <h2 className="text-[17px] font-bold text-[#1d1d1f] dark:text-[#f5f5f7]">
+                  Đổi tên tài liệu
+                </h2>
+                <CloseButton onClick={() => setRenameOpen(false)} size="sm" label="Đóng" />
+              </div>
+
+              <div className="space-y-2.5">
+                <input
+                  ref={renameInputRef}
+                  type="text"
+                  value={renameValue}
+                  onChange={(e) => setRenameValue(e.target.value)}
+                  placeholder="Nhập tên tài liệu..."
+                  className="w-full h-11 px-3.5 rounded-[12px] bg-[#f5f5f7] dark:bg-[#2c2c2e] border border-black/[0.08] dark:border-white/10 text-[14px] font-medium text-[#1d1d1f] dark:text-[#f5f5f7] outline-none focus:ring-2 focus:ring-[#0071e3]/40 focus:border-[#0071e3]"
+                />
+
+                {/* 1-tap Smart Chips */}
+                <div className="flex flex-wrap gap-1.5">
+                  {SMART_RENAME_CHIPS.map((chip) => (
+                    <button
+                      key={chip}
+                      type="button"
+                      onClick={() => applyRenameChip(chip)}
+                      className="h-7 px-3 rounded-full bg-[#0071e3]/10 dark:bg-[#0a84ff]/18 text-[#0071e3] dark:text-[#2997ff] text-[12px] font-semibold hover:bg-[#0071e3]/18 transition-colors duration-150 cursor-pointer"
+                    >
+                      + {chip}
+                    </button>
+                  ))}
+                </div>
+
+                {/* Real-time Duplicate Detection */}
+                {isDuplicateName && (
+                  <div className="p-3 rounded-[12px] bg-amber-500/12 border border-amber-500/25 text-[12.5px] text-amber-800 dark:text-amber-300 flex items-center justify-between gap-2">
+                    <span>Tên này đã tồn tại trong thư viện.</span>
+                    <button
+                      type="button"
+                      onClick={() => setRenameValue(suggestedName)}
+                      className="shrink-0 font-bold text-[#0071e3] dark:text-[#2997ff] hover:underline cursor-pointer"
+                    >
+                      Dùng tên &quot;{suggestedName}&quot;
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              <div className="flex justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setRenameOpen(false)}
+                  className="h-9 px-4 rounded-full bg-[#f5f5f7] dark:bg-[#2c2c2e] text-[13.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] cursor-pointer"
+                >
+                  Hủy
+                </button>
+                <button
+                  type="submit"
+                  className="h-9 px-4 rounded-full bg-[#0071e3] hover:bg-[#0077ed] text-white text-[13.5px] font-semibold flex items-center gap-1.5 cursor-pointer"
+                >
+                  <SFCheckmark size={13} />
+                  <span>Lưu tên</span>
+                </button>
+              </div>
+            </form>
+          </div>,
+          document.body
+        )}
+
+      {/* OCR Extraction Modal */}
+      {ocrOpen &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Trích xuất chữ OCR"
+            className="fixed inset-0 z-modal flex items-center justify-center p-4"
+          >
+            <div
+              onClick={() => !ocrRunning && setOcrOpen(false)}
+              className="fixed inset-0 bg-black/50 liquid-backdrop-enter"
+            />
+            <div className="relative z-10 w-full max-w-[600px] max-h-[85vh] flex flex-col rounded-[22px] bg-white dark:bg-[#1c1c1e] border border-black/[0.08] dark:border-white/10 shadow-2xl overflow-hidden apple-modal-enter">
+              <div className="flex items-center justify-between px-6 py-4 border-b border-black/[0.06] dark:border-white/10">
+                <div>
+                  <h2 className="text-[17px] font-bold text-[#1d1d1f] dark:text-[#f5f5f7]">
+                    Trích xuất chữ
+                  </h2>
+                  {ocrProgress && (
+                    <p className="text-[12px] text-[#0071e3] dark:text-[#2997ff] mt-0.5">
+                      {ocrProgress}
+                    </p>
+                  )}
+                </div>
+                <CloseButton onClick={() => !ocrRunning && setOcrOpen(false)} size="sm" label="Đóng" />
+              </div>
+
+              <div className="flex-1 overflow-y-auto p-6">
+                {ocrRunning ? (
+                  <div className="py-12 text-center text-[14px] text-[#6e6e73] dark:text-[#98989f]">
+                    {ocrProgress || 'Đang nhận diện văn bản...'}
+                  </div>
+                ) : (
+                  <textarea
+                    value={ocrText}
+                    onChange={(e) => setOcrText(e.target.value)}
+                    rows={12}
+                    placeholder="Chưa có văn bản được nhận diện..."
+                    className="w-full p-3.5 rounded-[14px] bg-[#f5f5f7] dark:bg-[#2c2c2e] border border-black/[0.08] dark:border-white/10 text-[13.5px] leading-relaxed text-[#1d1d1f] dark:text-[#f5f5f7] outline-none focus:ring-2 focus:ring-[#0071e3]/40 resize-none"
+                  />
+                )}
+              </div>
+
+              <div className="flex items-center justify-end gap-2 px-6 py-4 border-t border-black/[0.06] dark:border-white/10">
+                <button
+                  type="button"
+                  disabled={!ocrText.trim() || ocrRunning}
+                  onClick={() => void handleCopyOcr()}
+                  className="h-9 px-4 rounded-full bg-[#f5f5f7] dark:bg-[#2c2c2e] hover:bg-[#e8e8ed] dark:hover:bg-[#3a3a3c] disabled:opacity-40 text-[13px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] flex items-center gap-1.5 cursor-pointer"
+                >
+                  <SFSquareOnSquare size={14} />
+                  <span>Sao chép</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={!ocrText.trim() || ocrRunning}
+                  onClick={() => void handleCreateNoteFromOcr()}
+                  className="h-9 px-4 rounded-full bg-[#0071e3] hover:bg-[#0077ed] disabled:opacity-40 text-white text-[13px] font-semibold flex items-center gap-1.5 cursor-pointer"
+                >
+                  <SFSquareAndPencil size={14} />
+                  <span>Tạo ghi chú</span>
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
+    </div>
+  );
+};
+
+export async function rotateScannedPageClockwise(page: ScannedPage) {
+  const nextRotation = (((page.rotation || 0) + 90) % 360) as ScanRotation;
+  const processed = await processScanPage(page.originalBlob, {
+    quad: page.quad,
+    filter: page.filter,
+    rotation: nextRotation,
+    adjustments: page.adjustments,
+    resolution: 'large',
+    jpegQuality: 0.9,
+  });
+  return {
+    rotation: nextRotation,
+    processedBlob: processed.processedBlob,
+    thumbBlob: processed.thumbBlob,
+    width: processed.width,
+    height: processed.height,
+  };
+}

@@ -5,7 +5,7 @@ import {
   resolveWorkspaceDbBaseName,
 } from './dbMigration';
 
-const DB_VERSION = 7;
+const DB_VERSION = 8;
 const LEGACY_FAKE_TOKEN = 'cloud-web-session';
 const OPEN_BLOCKED_TIMEOUT_MS = 8000;
 const STORAGE_SYNC_CHANNEL_NAME = 'buyo_storage_sync';
@@ -237,6 +237,8 @@ export const STORES = {
   ATTACHMENTS: 'attachments',
   PURCHASE_ORDERS: 'purchase_orders',
   PO_FILES: 'po_files',
+  SCANNED_DOCS: 'scanned_docs',
+  SCANNED_PAGES: 'scanned_pages',
 } as const;
 
 export type StoreName = (typeof STORES)[keyof typeof STORES];
@@ -468,6 +470,28 @@ export const idbGetByIndex = async <T>(
 
         request.onsuccess = () => resolve((request.result as T) || null);
         request.onerror = () => reject(normalizeIdbError(request.error, 'IndexedDB index get failed'));
+        tx.onabort = () => reject(normalizeIdbError(tx.error, 'IndexedDB transaction aborted'));
+      })
+  );
+
+export const idbGetAllByIndex = async <T>(
+  storeName: StoreName,
+  indexName: string,
+  key: IDBValidKey
+): Promise<T[]> =>
+  withDbRetry(
+    (db) =>
+      new Promise((resolve, reject) => {
+        const tx = db.transaction(storeName, 'readonly');
+        const store = tx.objectStore(storeName);
+        if (!store.indexNames.contains(indexName)) {
+          resolve([]);
+          return;
+        }
+        const request = store.index(indexName).getAll(key);
+
+        request.onsuccess = () => resolve((request.result as T[]) || []);
+        request.onerror = () => reject(normalizeIdbError(request.error, 'IndexedDB index getAll failed'));
         tx.onabort = () => reject(normalizeIdbError(tx.error, 'IndexedDB transaction aborted'));
       })
   );
