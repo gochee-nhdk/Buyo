@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import {
-  SFSquareGrid2x2,
+  SFSquareGrid2x2Fill,
   SFShippingboxFill,
   SFGearshapeFill,
   SFMagnifyingglass,
@@ -60,7 +60,7 @@ import { persistentStorage, type StorageHealthLevel } from '@/services/storage/p
 import { autoBackupManager, trimAutoSnapshots } from '@/services/autoBackupManager';
 
 const navItems = [
-  { to: '/', label: 'Bàn làm việc', icon: <SFSquareGrid2x2 size={16} /> },
+  { to: '/', label: 'Bàn làm việc', icon: <SFSquareGrid2x2Fill size={16} /> },
   { to: '/purchase-orders', label: 'Quản lý PO', icon: <SFShippingboxFill size={16} /> },
   { to: '/scanner', label: 'Scanner', icon: <SFDocumentViewfinderFill size={17} /> },
   { to: '/settings', label: 'Cài đặt', icon: <SFGearshapeFill size={16} /> },
