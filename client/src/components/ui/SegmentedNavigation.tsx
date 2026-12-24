@@ -13,6 +13,7 @@ interface SegmentedNavigationProps {
   activeId: string;
   label: string;
   onChange: (id: string) => void;
+  surface?: 'canvas' | 'card';
   className?: string;
 }
 
@@ -22,6 +23,7 @@ export const SegmentedNavigation: React.FC<SegmentedNavigationProps> = ({
   activeId,
   label,
   onChange,
+  surface = 'canvas',
   className,
 }) => {
   const trackRef = useRef<HTMLDivElement>(null);
@@ -66,6 +68,7 @@ export const SegmentedNavigation: React.FC<SegmentedNavigationProps> = ({
       onKeyDown={handleKeyDown}
       className={cn(
         'liquid-glass-segmented-track touch-manipulation p-[3px] inline-flex items-center self-start shrink-0 relative select-none',
+        surface === 'card' && 'segmented-track-recessed',
         className
       )}
     >
@@ -89,7 +92,10 @@ export const SegmentedNavigation: React.FC<SegmentedNavigationProps> = ({
               'group touch-manipulation transform-gpu relative z-10 inline-flex h-[30px] min-w-0 sm:min-w-[100px] items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap rounded-pill px-2.5 sm:px-3.5 text-[12px] sm:text-[13px] leading-none select-none cursor-pointer active:scale-[0.98] active:duration-press focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa] transition-[color,background-color,transform] duration-hover ease-spring',
               isActive
                 ? 'font-semibold text-[#0066cc] dark:text-white'
-                : 'font-medium text-[#3a3a3f] dark:text-[#c8c8d4] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/[0.05] dark:hover:bg-white/[0.08]'
+                : cn(
+                    'font-medium text-[#3a3a3f] dark:text-[#c8c8d4] hover:text-[#1d1d1f] dark:hover:text-white dark:hover:bg-white/[0.06]',
+                    surface === 'card' ? 'hover:bg-black/[0.04]' : 'hover:bg-[#f2f4f8]'
+                  )
             )}
           >
             <span

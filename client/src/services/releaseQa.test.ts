@@ -558,19 +558,34 @@ async function runTests() {
   const lightSegPillBlock = indexCssText.match(/\.liquid-lens-pill-active\s*\{([\s\S]*?)\}/)?.[1] ?? '';
   const darkSegTrackBlock = indexCssText.match(/\.dark\s+\.liquid-glass-segmented-track\s*\{([\s\S]*?)\}/)?.[1] ?? '';
   const darkSegPillBlock = indexCssText.match(/\.dark\s+\.liquid-lens-pill-active\s*\{([\s\S]*?)\}/)?.[1] ?? '';
+  const lightRecessedTrackBlock =
+    indexCssText.match(/\.liquid-glass-segmented-track\.segmented-track-recessed\s*\{([\s\S]*?)\}/)?.[1] ?? '';
+  const darkRecessedTrackBlock =
+    indexCssText.match(/\.dark\s+\.liquid-glass-segmented-track\.segmented-track-recessed\s*\{([\s\S]*?)\}/)?.[1] ?? '';
+  const lightRecessedPillBlock =
+    indexCssText.match(/(?<!\.dark\s)\.segmented-track-recessed\s+\.liquid-lens-pill-active\s*\{([\s\S]*?)\}/)?.[1] ?? '';
+  const darkRecessedPillBlock =
+    indexCssText.match(/\.dark\s+\.segmented-track-recessed\s+\.liquid-lens-pill-active\s*\{([\s\S]*?)\}/)?.[1] ?? '';
   assert(
-    /background:\s*#[0-9a-fA-F]{6}\s*;/.test(lightSegTrackBlock) &&
-      !lightSegTrackBlock.includes('background: rgba(0, 0, 0, 0.06)') &&
-      !lightSegTrackBlock.includes('rgba(15, 23, 42, 0.09)') &&
-      /border:\s*none\s*;/.test(lightSegTrackBlock) &&
+    /background:\s*#ffffff\s*;/.test(lightSegTrackBlock) &&
+      !lightSegTrackBlock.includes('#e5e7ed') &&
+      !lightSegTrackBlock.includes('#dde1eb') &&
+      !lightSegTrackBlock.includes('rgba(0, 0, 0, 0.06)') &&
+      /background:\s*#eaf3ff\s*;/.test(lightSegPillBlock) &&
       /border:\s*none\s*;/.test(lightSegPillBlock) &&
-      !lightSegPillBlock.includes('rgba(15, 23, 42, 0.07)') &&
-      /background:\s*#[0-9a-fA-F]{6}\s*;/.test(darkSegTrackBlock) &&
-      !darkSegTrackBlock.includes('#141419') &&
+      /background:\s*#1a1a22\s*;/.test(darkSegTrackBlock) &&
       /border:\s*1px solid/.test(darkSegTrackBlock) &&
-      /background:\s*#[0-9a-fA-F]{6}\s*;/.test(darkSegPillBlock) &&
-      /border:\s*none\s*;/.test(darkSegPillBlock),
-    '11.6a: Segmented controls use sleek Apple 2027 HIG borderless Light track/pill and subtle-recessed Dark track with borderless pill'
+      /background:\s*rgba\(10,\s*132,\s*255,\s*0\.22\)\s*;/.test(darkSegPillBlock) &&
+      /border:\s*none\s*;/.test(darkSegPillBlock) &&
+      /background:\s*#eef0f5\s*;/.test(lightRecessedTrackBlock) &&
+      /border:\s*none\s*;/.test(lightRecessedTrackBlock) &&
+      /background:\s*#ffffff\s*;/.test(lightRecessedPillBlock) &&
+      /border:\s*none\s*;/.test(lightRecessedPillBlock) &&
+      /background:\s*#111117\s*;/.test(darkRecessedTrackBlock) &&
+      /border:\s*1px solid/.test(darkRecessedTrackBlock) &&
+      /background:\s*#2f2f3d\s*;/.test(darkRecessedPillBlock) &&
+      /border:\s*none\s*;/.test(darkRecessedPillBlock),
+    '11.6a: Segmented controls implement Apple 2027 HIG Contextual Surface Polarity (Elevated Capsule on canvas & Recessed Well inside cards/popovers)'
   );
   const segNavSource = fs.readFileSync(
     path.join(srcRoot, 'components', 'ui', 'SegmentedNavigation.tsx'),

@@ -431,6 +431,7 @@ export const QuickPasteModal: React.FC<QuickPasteModalProps> = ({
             items={tabOptions}
             activeId={targetTab}
             label="Chọn loại dữ liệu dán nhanh"
+            surface="card"
             onChange={(id) => setTargetTab(id as WorkspaceTabType)}
           />
 
