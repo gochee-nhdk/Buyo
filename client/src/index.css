@@ -305,15 +305,15 @@
     --fm-canvas: #e9ecf2;
     --fm-surface-chrome: #f7f8fb;
     --fm-surface-card: #ffffff;
-    --fm-surface-table-head: #dfe4ee;
-    --fm-surface-table-group: #eef1f7;
-    --fm-surface-table-group-hover: #e4e9f2;
+    --fm-surface-table-head: #ffffff;
+    --fm-surface-table-group: #f5f7fb;
+    --fm-surface-table-group-hover: #ebf0f8;
     --fm-surface-row-hover: #f1f5fc;
     --fm-surface-row-selected: #e4effd;
     --fm-surface-modal: #ffffff;
     --fm-surface-input: #f1f3f8;
     --fm-surface-input-focus: #ffffff;
-    --fm-border-table-head: rgba(15, 23, 42, 0.11);
+    --fm-border-table-head: rgba(15, 23, 42, 0.08);
 
     /* Semantic Apple HIG Surface, Text & Status Tokens (Light) */
     --fm-text-primary: #1d1d1f;
@@ -427,15 +427,15 @@
     --fm-canvas: #09090d;
     --fm-surface-chrome: #111116;
     --fm-surface-card: #1a1a21;
-    --fm-surface-table-head: #292935;
-    --fm-surface-table-group: #22222c;
-    --fm-surface-table-group-hover: #2b2b38;
+    --fm-surface-table-head: #1a1a21;
+    --fm-surface-table-group: #21212a;
+    --fm-surface-table-group-hover: #292935;
     --fm-surface-row-hover: #242430;
     --fm-surface-row-selected: #182940;
     --fm-surface-modal: #1c1c24;
     --fm-surface-input: #272733;
     --fm-surface-input-focus: #2e2e3c;
-    --fm-border-table-head: rgba(255, 255, 255, 0.13);
+    --fm-border-table-head: rgba(255, 255, 255, 0.10);
 
     /* Semantic Apple HIG Surface, Text & Status Tokens (Dark) */
     --fm-text-primary: #f5f5f7;
@@ -1117,11 +1117,9 @@
 }
 
 .liquid-glass-segmented-track {
-  background: rgba(0, 0, 0, 0.035);
-  border: 0.5px solid rgba(255, 255, 255, 0.6);
-  box-shadow: 
-    inset 0 1px 1.5px 0 rgba(0, 0, 0, 0.02),
-    0 1px 2px 0 rgba(0, 0, 0, 0.015);
+  background: rgba(0, 0, 0, 0.06);
+  border: none;
+  box-shadow: inset 0 1px 1.5px rgba(15, 23, 42, 0.04);
   border-radius: 9999px;
   padding: 4px;
   height: 38px;
@@ -1130,7 +1128,7 @@
   align-items: center;
   gap: 2px;
   position: relative;
-  transition: border-color 0.18s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: background-color 0.18s cubic-bezier(0.16, 1, 0.3, 1);
   scrollbar-width: none;
   -ms-overflow-style: none;
 }
@@ -1142,27 +1140,25 @@
 }
 
 .dark .liquid-glass-segmented-track {
-  background: #161618;
-  border: 1px solid rgba(255, 255, 255, 0.07);
-  box-shadow:
-    inset 0 1px 2px 0 rgba(0, 0, 0, 0.55),
-    0 1px 2px 0 rgba(0, 0, 0, 0.25);
+  background: #141419;
+  border: none;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.45);
 }
 
 /* Clean Solid-Surface Apple HIG Active Pill (Zero Glass Gradient, Minimal Shadow) */
 .liquid-lens-pill-active {
   background: #ffffff;
   border-radius: 9999px;
-  border: 1px solid rgba(0, 0, 0, 0.06);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+  border: none;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.10), 0 0.5px 1px rgba(15, 23, 42, 0.06);
 }
 
 .dark .liquid-lens-pill-active {
-  background: #3a3a42;
+  background: #2e2e38;
   border-radius: 9999px;
   border: none;
   box-shadow:
-    0 2px 6px rgba(0, 0, 0, 0.42),
+    0 2px 6px rgba(0, 0, 0, 0.45),
     0 1px 2px rgba(0, 0, 0, 0.28);
 }
 

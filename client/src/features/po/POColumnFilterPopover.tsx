@@ -189,10 +189,10 @@ const PopoverSortSegmented: React.FC<PopoverSortSegmentedProps> = ({
             data-tab-id={seg.id}
             onClick={() => onChange(seg.id)}
             className={cn(
-              'group touch-manipulation transform-gpu relative z-10 inline-flex h-[28px] items-center justify-center rounded-pill text-[11.5px] leading-none select-none cursor-pointer px-1.5 active:scale-[0.98] active:duration-press focus:outline-none focus-visible:ring-2 focus-visible:ring-macos-blue/50 transition-[color,background-color,transform] duration-hover ease-spring',
+              'group touch-manipulation transform-gpu relative z-10 inline-flex h-[30px] items-center justify-center rounded-pill text-[12px] leading-none select-none cursor-pointer px-2 active:scale-[0.98] active:duration-press focus:outline-none focus-visible:ring-2 focus-visible:ring-macos-blue/50 transition-[color,background-color,transform] duration-hover ease-spring',
               active
-                ? 'font-semibold text-fm-accent dark:text-white'
-                : 'font-medium text-fm-textSecondary hover:text-fm-textPrimary hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'
+                ? 'font-semibold text-[#0071e3] dark:text-white'
+                : 'font-medium text-fm-textSecondary hover:text-fm-textPrimary hover:bg-black/[0.045] dark:hover:bg-white/[0.07]'
             )}
           >
             <span className="inline-grid max-w-full">

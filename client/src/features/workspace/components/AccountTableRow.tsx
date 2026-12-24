@@ -2,7 +2,6 @@ import React from 'react';
 import {
   SFLine3Horizontal,
   SFCheckmark,
-  SFSquareOnSquare,
   SFEye,
   SFEyeSlash,
   SFArrowUpRightSquare,
@@ -12,6 +11,7 @@ import {
   SFPencil,
   SFTrash,
 } from 'sf-symbols-lib';
+import { QuickCopyChip } from '@/components/ui/QuickCopyChip';
 import { AccountItem } from '@/types/workspace';
 import { sanitizeUrl } from '@/lib/utils';
 
@@ -125,55 +125,35 @@ export const AccountTableRow = React.memo<AccountTableRowProps>(({
         </div>
       </td>
 
-      {/* Username (Apple 1-Click Copy Chip) */}
+      {/* Username (Unified QuickCopyChip) */}
       <td className="px-3.5 py-3 min-w-[130px] max-w-[210px]">
-        <button
-          type="button"
-          onClick={() => onCopy(item.username, 'tài khoản', `user-${item.id}`)}
-          className={`inline-flex items-center gap-1.5 px-2.5 py-1 -ml-2.5 rounded-[9px] tabular-nums text-[13px] font-[450] transition-[transform,background-color,color] duration-150 ease-spring active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/45 cursor-pointer group/user max-w-full touch-manipulation ${
-            copiedKey === `user-${item.id}`
-              ? 'bg-[#34c759]/12 dark:bg-[#30d158]/18 text-[#1d8348] dark:text-[#5de47a]'
-              : 'bg-transparent hover:bg-[#0071e3]/[0.08] dark:hover:bg-[#0A84FF]/[0.18] text-[#1d1d1f] dark:text-[#f5f5f7] hover:text-[#0066cc] dark:hover:text-[#70D7FF] active:bg-[#0071e3]/[0.14] dark:active:bg-[#0A84FF]/28'
-          }`}
-          title={`Bấm để sao chép Tên Đăng Nhập: ${item.username}`}
-        >
-          <span className="truncate max-w-[150px] leading-snug">
-            {item.username}
-          </span>
-          {copiedKey === `user-${item.id}` ? (
-            <SFCheckmark size={12.5} className="text-[#34c759] dark:text-[#5DE47A] shrink-0" />
-          ) : (
-            <SFSquareOnSquare size={12.5} className="text-[#86868b] opacity-0 group-hover/user:opacity-100 group-hover/user:text-[#0066cc] dark:group-hover/user:text-[#70D7FF] transition-opacity duration-150 shrink-0" />
-          )}
-        </button>
+        <QuickCopyChip
+          value={item.username}
+          label="tài khoản"
+          size="sm"
+          className="font-[450]"
+          textClassName="max-w-[150px] leading-snug"
+          title={`Nhấn để sao chép Tên Đăng Nhập: ${item.username}`}
+          copied={copiedKey === `user-${item.id}`}
+          onCopy={() => onCopy(item.username, 'tài khoản', `user-${item.id}`)}
+        />
       </td>
 
-      {/* Password (Apple 1-Click Copy Chip - full readable password + vertically aligned eye column) */}
+      {/* Password (Unified QuickCopyChip - full readable password + vertically aligned eye column) */}
       <td className="px-3.5 py-3 min-w-[190px]">
         <div className="flex items-center justify-between gap-2 w-full">
-          <button
-            type="button"
-            onClick={() => onCopy(item.password || '', 'mật khẩu', `pass-${item.id}`)}
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1 -ml-2.5 rounded-[9px] tabular-nums text-[13px] font-[450] transition-[transform,background-color,color] duration-150 ease-spring active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/45 cursor-pointer group/pass select-none touch-manipulation ${
-              copiedKey === `pass-${item.id}`
-                ? 'bg-[#34c759]/12 dark:bg-[#30d158]/18 text-[#1d8348] dark:text-[#5de47a]'
-                : 'bg-transparent hover:bg-[#0071e3]/[0.08] dark:hover:bg-[#0A84FF]/[0.18] text-[#1d1d1f] dark:text-[#f5f5f7] hover:text-[#0066cc] dark:hover:text-[#70D7FF] active:bg-[#0071e3]/[0.14] dark:active:bg-[#0A84FF]/28'
-            }`}
-            title="Bấm để sao chép Mật Khẩu"
-          >
-            <span
-              className={`whitespace-nowrap leading-snug ${
-                showPassword ? 'tracking-normal' : 'tracking-[0.14em] text-[12px]'
-              }`}
-            >
-              {showPassword ? item.password : '••••••••'}
-            </span>
-            {copiedKey === `pass-${item.id}` ? (
-              <SFCheckmark size={12.5} className="text-[#34c759] dark:text-[#5DE47A] shrink-0" />
-            ) : (
-              <SFSquareOnSquare size={12.5} className="text-[#86868b] opacity-0 group-hover/pass:opacity-100 group-hover/pass:text-[#0066cc] dark:group-hover/pass:text-[#70D7FF] transition-opacity duration-150 shrink-0" />
-            )}
-          </button>
+          <QuickCopyChip
+            value={showPassword ? (item.password || '') : '••••••••'}
+            copyValue={item.password || ''}
+            label="mật khẩu"
+            size="sm"
+            noTruncate
+            className="font-[450]"
+            textClassName={showPassword ? 'leading-snug tracking-normal' : 'leading-snug tracking-[0.14em] text-[12px]'}
+            title="Nhấn để sao chép Mật Khẩu"
+            copied={copiedKey === `pass-${item.id}`}
+            onCopy={() => onCopy(item.password || '', 'mật khẩu', `pass-${item.id}`)}
+          />
           <button
             type="button"
             onClick={() => onTogglePassword(item.id)}
@@ -219,14 +199,18 @@ export const AccountTableRow = React.memo<AccountTableRowProps>(({
                   `acc-cred-${item.id}`
                 )
               }
-              className="w-6.5 h-6.5 rounded-full flex items-center justify-center text-[#76767b] hover:text-[#0071e3] dark:hover:text-[#2997ff] hover:bg-black/5 dark:hover:bg-white/10 active:bg-black/10 dark:active:bg-white/20 transition-[transform,opacity,background-color,border-color,color] duration-150 active:scale-85 cursor-pointer shrink-0 touch-manipulation"
+              className={`w-6.5 h-6.5 rounded-full flex items-center justify-center transition-[transform,background-color,color] duration-micro ease-spring active:scale-[0.92] cursor-pointer shrink-0 touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/40 ${
+                copiedKey === `acc-cred-${item.id}`
+                  ? 'bg-[#34c759]/14 dark:bg-[#30d158]/20 text-[#0f7a3a] dark:text-[#5de47a]'
+                  : 'text-[#76767b] hover:bg-[#0071e3]/[0.08] dark:hover:bg-[#2997ff]/[0.15] hover:text-[#0066cc] dark:hover:text-[#5ac8fa]'
+              }`}
               title="Sao chép nhanh cả Tài khoản & Mật khẩu"
               aria-label="Sao chép cả tài khoản và mật khẩu"
             >
               {copiedKey === `acc-cred-${item.id}` ? (
-                <SFCheckmark size={13.5} className="text-[#34c759]" />
+                <SFCheckmark size={13} className="text-[#34c759] dark:text-[#5de47a] transition-transform duration-micro ease-spring scale-105" />
               ) : (
-                <SFKey size={12.5} className="opacity-70 hover:opacity-100 transition-opacity duration-150" />
+                <SFKey size={12.5} className="opacity-70 hover:opacity-100 transition-opacity duration-micro" />
               )}
             </button>
           </div>

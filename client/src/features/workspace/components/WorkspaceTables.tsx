@@ -577,7 +577,7 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
                       <th className="px-3.5 py-3 whitespace-nowrap min-w-[130px]">Đường Dẫn</th>
                       <th className="px-3.5 py-3 whitespace-nowrap min-w-[110px]">Danh Mục</th>
                       <th className="px-3.5 py-3 whitespace-nowrap min-w-[130px] max-w-[240px]">Ghi Chú</th>
-                      <th className="sticky right-0 z-20 px-4 py-3 text-right whitespace-nowrap w-[96px] min-w-[96px] bg-[var(--fm-surface-table-head)] border-l border-[rgba(15,23,42,0.08)] dark:border-white/[0.09]">Thao Tác</th>
+                      <th className="sticky right-0 z-20 px-4 py-3 text-right whitespace-nowrap w-[96px] min-w-[96px] bg-[var(--fm-surface-table-head)]">Thao Tác</th>
                     </tr>
                   </thead>
                   <tbody
@@ -810,7 +810,7 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
                       <th className="px-3.5 py-3 whitespace-nowrap min-w-[190px]">Mật Khẩu</th>
                       <th className="px-3.5 py-3 whitespace-nowrap min-w-[130px]">Trang Đăng Nhập</th>
                       <th className="px-3.5 py-3 whitespace-nowrap min-w-[120px] max-w-[240px]">Ghi Chú</th>
-                      <th className="sticky right-0 z-20 px-4 py-3 text-right whitespace-nowrap w-[96px] min-w-[96px] bg-[var(--fm-surface-table-head)] border-l border-[rgba(15,23,42,0.08)] dark:border-white/[0.09]">Thao Tác</th>
+                      <th className="sticky right-0 z-20 px-4 py-3 text-right whitespace-nowrap w-[96px] min-w-[96px] bg-[var(--fm-surface-table-head)]">Thao Tác</th>
                     </tr>
                   </thead>
                   <tbody
@@ -1037,7 +1037,7 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
                       <th className="px-3.5 py-3 whitespace-nowrap min-w-[240px] max-w-[550px]">Địa Chỉ Cửa Hàng</th>
                       <th className="px-3.5 py-3 whitespace-nowrap min-w-[110px]">Khu Vực / Loại</th>
                       <th className="px-3.5 py-3 whitespace-nowrap min-w-[130px]">Google Maps</th>
-                      <th className="sticky right-0 z-20 px-4 py-3 text-right whitespace-nowrap w-[128px] min-w-[128px] bg-[var(--fm-surface-table-head)] border-l border-[rgba(15,23,42,0.08)] dark:border-white/[0.09]">Thao Tác</th>
+                      <th className="sticky right-0 z-20 px-4 py-3 text-right whitespace-nowrap w-[128px] min-w-[128px] bg-[var(--fm-surface-table-head)]">Thao Tác</th>
                     </tr>
                   </thead>
                   <tbody

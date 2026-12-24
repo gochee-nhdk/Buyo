@@ -485,16 +485,16 @@ async function runTests() {
     `11.3a: 6-tier surface tokens exist in :root (missing: ${missingLightTokens.join(', ')}) and .dark (missing: ${missingDarkTokens.join(', ')})`
   );
   assert(
-    avgRgbDelta(lightTokens['--fm-canvas'], lightTokens['--fm-surface-card']) >= 16 &&
-      avgRgbDelta(lightTokens['--fm-surface-card'], lightTokens['--fm-surface-table-head']) >= 20 &&
+    lightTokens['--fm-surface-table-head'] === lightTokens['--fm-surface-card'] &&
+      avgRgbDelta(lightTokens['--fm-canvas'], lightTokens['--fm-surface-card']) >= 16 &&
       avgRgbDelta(lightTokens['--fm-surface-modal'], lightTokens['--fm-surface-input']) >= 10,
-    '11.3b: Light mode achieves clear RGB separation across canvas/card, card/table-head, and modal/input'
+    '11.3b: Light mode unifies table-head with card surface while keeping crisp separation across canvas/card and modal/input'
   );
   assert(
-    avgRgbDelta(darkTokens['--fm-canvas'], darkTokens['--fm-surface-card']) >= 16 &&
-      avgRgbDelta(darkTokens['--fm-surface-card'], darkTokens['--fm-surface-table-head']) >= 14 &&
+    darkTokens['--fm-surface-table-head'] === darkTokens['--fm-surface-card'] &&
+      avgRgbDelta(darkTokens['--fm-canvas'], darkTokens['--fm-surface-card']) >= 16 &&
       avgRgbDelta(darkTokens['--fm-surface-modal'], darkTokens['--fm-surface-input']) >= 10,
-    '11.3c: Dark mode achieves clear RGB separation across canvas/card, card/table-head, and modal/input'
+    '11.3c: Dark mode unifies table-head with card surface while keeping crisp separation across canvas/card and modal/input'
   );
 
   // 11.4: Ensure no app <thead> (excluding isolated spreadsheet paper viewer) reverts to washed-out legacy colors
@@ -520,6 +520,32 @@ async function runTests() {
   assert(
     theadViolations.length === 0,
     `11.4: Zero washed-out legacy <thead> classes across client/src (found: ${theadViolations.join('; ')})`
+  );
+
+  // 11.5: Unified QuickCopyChip invariant across PO, Store, and Account tables
+  const quickCopyPath = path.join(srcRoot, 'components', 'ui', 'QuickCopyChip.tsx');
+  assert(fs.existsSync(quickCopyPath), '11.5a: Shared QuickCopyChip exists at components/ui/QuickCopyChip.tsx');
+  const quickCopySource = fs.readFileSync(quickCopyPath, 'utf8');
+  const classNameIdx = quickCopySource.lastIndexOf('className,');
+  const copiedClassesIdx = quickCopySource.indexOf('bg-[#34c759]/14');
+  assert(
+    classNameIdx > 0 && copiedClassesIdx > classNameIdx,
+    '11.5b: QuickCopyChip applies emerald copied state classes AFTER external className so copied feedback can never be overridden'
+  );
+  const storeRowSource = fs.readFileSync(
+    path.join(srcRoot, 'features', 'workspace', 'components', 'StoreTableRow.tsx'),
+    'utf8'
+  );
+  const accountRowSource = fs.readFileSync(
+    path.join(srcRoot, 'features', 'workspace', 'components', 'AccountTableRow.tsx'),
+    'utf8'
+  );
+  const poRowSource = fs.readFileSync(path.join(srcRoot, 'features', 'po', 'POTableRow.tsx'), 'utf8');
+  assert(
+    storeRowSource.includes('QuickCopyChip') &&
+      accountRowSource.includes('QuickCopyChip') &&
+      poRowSource.includes('QuickCopyChip'),
+    '11.5c: StoreTableRow, AccountTableRow, and POTableRow all use the unified QuickCopyChip component'
   );
 
   console.log('\n=== ALL COMMERCIAL RELEASE QA UNIT TESTS PASSED! ===');

@@ -144,14 +144,18 @@ export const LinkTableRow = React.memo<LinkTableRowProps>(({
             <button
               type="button"
               onClick={() => onCopy(item.link, 'đường dẫn', `link-${item.id}`)}
-              className="w-6.5 h-6.5 rounded-full flex items-center justify-center text-[#86868b] hover:text-[#0071e3] dark:hover:text-[#2997ff] hover:bg-black/[0.05] dark:hover:bg-white/10 active:bg-black/10 dark:active:bg-white/20 transition-[transform,background-color,color] duration-150 ease-spring active:scale-85 cursor-pointer shrink-0 touch-manipulation"
+              className={`w-6.5 h-6.5 rounded-full flex items-center justify-center transition-[transform,background-color,color] duration-micro ease-spring active:scale-[0.92] cursor-pointer shrink-0 touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/40 ${
+                copiedKey === `link-${item.id}`
+                  ? 'bg-[#34c759]/14 dark:bg-[#30d158]/20 text-[#0f7a3a] dark:text-[#5de47a]'
+                  : 'text-[#86868b] hover:bg-[#0071e3]/[0.08] dark:hover:bg-[#2997ff]/[0.15] hover:text-[#0066cc] dark:hover:text-[#5ac8fa]'
+              }`}
               title="Sao chép link"
               aria-label="Sao chép link"
             >
               {copiedKey === `link-${item.id}` ? (
-                <SFCheckmark size={13.5} className="text-[#34c759]" />
+                <SFCheckmark size={13} className="text-[#34c759] dark:text-[#5de47a] transition-transform duration-micro ease-spring scale-105" />
               ) : (
-                <SFSquareOnSquare size={12.5} className="opacity-75 hover:opacity-100 transition-opacity duration-150" />
+                <SFSquareOnSquare size={12.5} className="opacity-75 hover:opacity-100 transition-opacity duration-micro" />
               )}
             </button>
           </div>

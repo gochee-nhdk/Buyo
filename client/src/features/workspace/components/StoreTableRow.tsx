@@ -2,7 +2,6 @@ import React from 'react';
 import {
   SFLine3Horizontal,
   SFCheckmark,
-  SFSquareOnSquare,
   SFMappinAndEllipse,
   SFArrowUpRightSquare,
   SFDocumentOnClipboard,
@@ -11,6 +10,7 @@ import {
   SFPencil,
   SFTrash,
 } from 'sf-symbols-lib';
+import { QuickCopyChip } from '@/components/ui/QuickCopyChip';
 import { StoreItem } from '@/types/workspace';
 import { sanitizeUrl } from '@/lib/utils';
 import { formatStoreSummary } from '../utils/storeFormat';
@@ -114,19 +114,15 @@ export const StoreTableRow = React.memo<StoreTableRowProps>(({
               )}
             </button>
           )}
-          <button
-            type="button"
-            onClick={() => onCopy(item.storeCode || '', 'mã cửa hàng', `store-code-${item.id}`)}
-            className={`inline-flex items-center gap-1.5 px-2 py-1 -ml-2 rounded-lg bg-transparent hover:bg-[#0066cc]/[0.08] dark:hover:bg-[#2997ff]/15 font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] hover:text-[#0066cc] dark:hover:text-[#2997ff] transition-[transform,opacity,background-color,border-color,color] duration-150 active:scale-[0.97] active:bg-[#0066cc]/[0.15] dark:active:bg-[#2997ff]/25 cursor-pointer group/code max-w-full touch-manipulation ${isDragged ? 'opacity-45' : ''}`}
-            title={`Bấm để sao chép Mã cửa hàng: ${item.storeCode}`}
-          >
-            <span className="truncate">{item.storeCode}</span>
-            {copiedKey === `store-code-${item.id}` ? (
-              <SFCheckmark size={13} className="text-[#34c759] shrink-0" />
-            ) : (
-              <SFSquareOnSquare size={12} className="text-[#86868b] opacity-0 group-hover/code:opacity-100 group-hover/code:text-[#0066cc] dark:group-hover/code:text-[#2997ff] transition-opacity duration-150 shrink-0" />
-            )}
-          </button>
+          <QuickCopyChip
+            value={item.storeCode || ''}
+            label="mã cửa hàng"
+            size="sm"
+            className={isDragged ? 'opacity-45' : undefined}
+            title={`Nhấn để sao chép Mã cửa hàng: ${item.storeCode}`}
+            copied={copiedKey === `store-code-${item.id}`}
+            onCopy={() => onCopy(item.storeCode || '', 'mã cửa hàng', `store-code-${item.id}`)}
+          />
           {isDragged && (
             <span className="shrink-0 text-[10.5px] font-semibold px-2 py-0.5 rounded-full bg-[#0071e3]/12 dark:bg-[#2997ff]/20 text-[#0071e3] dark:text-[#2997ff] whitespace-nowrap">
               Đang di chuyển
@@ -135,23 +131,19 @@ export const StoreTableRow = React.memo<StoreTableRowProps>(({
         </div>
       </td>
 
-      {/* Address (Neutral normal text by default, highlights with Apple blue on hover) */}
+      {/* Address (Unified QuickCopyChip) */}
       <td className="px-3.5 py-3 min-w-[260px] max-w-[550px]">
-        <button
-          type="button"
-          onClick={() => onCopy(item.address || '', 'địa chỉ', `store-${item.id}`)}
-          className="inline-flex items-center gap-1.5 px-2 py-1 -ml-2 rounded-lg bg-transparent hover:bg-[#0066cc]/[0.08] dark:hover:bg-[#2997ff]/15 text-[#1d1d1f] dark:text-[#f5f5f7] hover:text-[#0066cc] dark:hover:text-[#2997ff] text-[13px] font-[450] transition-[transform,opacity,background-color,border-color,color] duration-150 active:scale-[0.97] active:bg-[#0066cc]/[0.15] dark:active:bg-[#2997ff]/25 text-left cursor-pointer group/store max-w-full touch-manipulation"
-          title={`Bấm để sao chép Địa chỉ: ${item.address}`}
-        >
-          <span className="truncate max-w-[480px]">
-            {item.address}
-          </span>
-          {copiedKey === `store-${item.id}` ? (
-            <SFCheckmark size={14} className="text-[#34c759] shrink-0" />
-          ) : (
-            <SFSquareOnSquare size={13} className="text-[#86868b] opacity-0 group-hover/store:opacity-100 group-hover/store:text-[#0066cc] dark:group-hover/store:text-[#2997ff] transition-opacity duration-150 shrink-0" />
-          )}
-        </button>
+        <QuickCopyChip
+          value={item.address || ''}
+          label="địa chỉ"
+          size="sm"
+          mono={false}
+          className="font-[450] text-left"
+          textClassName="max-w-[480px]"
+          title={`Nhấn để sao chép Địa chỉ: ${item.address}`}
+          copied={copiedKey === `store-${item.id}`}
+          onCopy={() => onCopy(item.address || '', 'địa chỉ', `store-${item.id}`)}
+        />
       </td>
 
       {/* Type */}
@@ -211,12 +203,16 @@ export const StoreTableRow = React.memo<StoreTableRowProps>(({
           <button
             type="button"
             onClick={() => onCopy(formatStoreSummary(item), 'thông tin cửa hàng', `store-summary-${item.id}`)}
-            className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-[#0066cc]/10 dark:hover:bg-[#2997ff]/15 active:bg-[#0066cc]/20 text-[#76767b] hover:text-[#0066cc] dark:hover:text-[#2997ff] transition-[transform,opacity,background-color,border-color,color] duration-150 ease-spring active:scale-90 touch-manipulation cursor-pointer"
+            className={`w-8 h-8 rounded-full flex items-center justify-center transition-[transform,background-color,color] duration-micro ease-spring active:scale-90 touch-manipulation cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/40 ${
+              copiedKey === `store-summary-${item.id}`
+                ? 'bg-[#34c759]/14 dark:bg-[#30d158]/20 text-[#0f7a3a] dark:text-[#5de47a]'
+                : 'text-[#76767b] hover:bg-[#0071e3]/[0.08] dark:hover:bg-[#2997ff]/[0.15] hover:text-[#0066cc] dark:hover:text-[#5ac8fa]'
+            }`}
             title="Sao chép chuẩn Zalo/Email ([Mã CH] - Địa chỉ - Link Maps)"
             aria-label="Sao chép thông tin chuẩn cửa hàng"
           >
             {copiedKey === `store-summary-${item.id}` ? (
-              <SFCheckmark size={14} className="text-[#34c759]" />
+              <SFCheckmark size={14} className="text-[#34c759] dark:text-[#5de47a] transition-transform duration-micro ease-spring scale-105" />
             ) : (
               <SFDocumentOnClipboard size={14.5} />
             )}
