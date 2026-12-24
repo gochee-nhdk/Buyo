@@ -151,7 +151,7 @@ export const AppearanceTab: React.FC = React.memo(() => {
           <AppleSwitch
             checked={respectSystemReducedMotion}
             onChange={setRespectSystemReducedMotion}
-            activeColor="blue"
+            activeColor="green"
             label={<span className="sr-only">Tôn trọng chế độ Giảm chuyển động của hệ thống</span>}
             className="gap-0 shrink-0"
             title="Tôn trọng chế độ Giảm chuyển động của hệ thống"
