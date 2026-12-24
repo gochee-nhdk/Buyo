@@ -106,4 +106,55 @@ describe('imageProcessor', () => {
     const warpedFull = warpPerspectiveRgba(rgba, w, h, FULL_FRAME_QUAD, 100);
     expect(warpedFull.width).toBeGreaterThanOrEqual(4);
   });
+
+  it('magic_color and no_shadow preserve colorful midtones without blowing out highlights to 255', () => {
+    const w = 48;
+    const h = 48;
+    const rgba = new Uint8ClampedArray(w * h * 4);
+    for (let i = 0; i < w * h; i += 1) {
+      rgba[i * 4] = 175;
+      rgba[i * 4 + 1] = 174;
+      rgba[i * 4 + 2] = 170;
+      rgba[i * 4 + 3] = 255;
+    }
+
+    // Warm skin-tone / wooden midtone patch (non-neutral)
+    const skinIdx = (24 * w + 24) * 4;
+    rgba[skinIdx] = 192;
+    rgba[skinIdx + 1] = 138;
+    rgba[skinIdx + 2] = 104;
+
+    // Bright green foliage patch
+    const greenIdx = (12 * w + 36) * 4;
+    rgba[greenIdx] = 74;
+    rgba[greenIdx + 1] = 152;
+    rgba[greenIdx + 2] = 88;
+
+    const magic = applyScanFilterRgba(rgba, w, h, 'magic_color', {
+      ...DEFAULT_SCAN_ADJUSTMENTS,
+      sharpness: 0,
+    });
+    const noShadow = applyScanFilterRgba(rgba, w, h, 'no_shadow', {
+      ...DEFAULT_SCAN_ADJUSTMENTS,
+      sharpness: 0,
+    });
+
+    // Neither filter should clip midtone skin/wood or green foliage to blown-out white
+    expect(magic[skinIdx]).toBeLessThan(252);
+    expect(magic[skinIdx] - magic[skinIdx + 2]).toBeGreaterThan(35);
+    expect(magic[greenIdx + 1]).toBeGreaterThan(magic[greenIdx] + 35);
+    expect(magic[greenIdx + 1]).toBeLessThan(245);
+
+    expect(noShadow[skinIdx]).toBeLessThan(250);
+    expect(noShadow[greenIdx + 1]).toBeGreaterThan(noShadow[greenIdx] + 30);
+
+    // Original filter with neutral adjustments is 100% faithful
+    const orig = applyScanFilterRgba(rgba, w, h, 'original', {
+      ...DEFAULT_SCAN_ADJUSTMENTS,
+      sharpness: 0,
+    });
+    expect(orig[skinIdx]).toBe(192);
+    expect(orig[skinIdx + 1]).toBe(138);
+    expect(orig[skinIdx + 2]).toBe(104);
+  });
 });

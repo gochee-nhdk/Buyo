@@ -63,6 +63,11 @@ describe('scannerStorageService & Apple 2027 HIG / Security Guards', () => {
         /dangerouslySetInnerHTML/
       );
 
+      expect(src, `${path.basename(file)} must not use raw checkbox inputs`).not.toMatch(
+        /type\s*=\s*["']checkbox["']/
+      );
+      expect(src, `${path.basename(file)} must not use em or en dashes`).not.toMatch(/[\u2013\u2014]/);
+
       if (src.includes('URL.createObjectURL(')) {
         expect(src, `${path.basename(file)} must pair createObjectURL with revokeObjectURL`).toContain(
           'URL.revokeObjectURL('
@@ -71,7 +76,7 @@ describe('scannerStorageService & Apple 2027 HIG / Security Guards', () => {
     }
   });
 
-  it('verifies Sidebar ordering (Quét tài liệu below Quản lý PO) and Spotlight integration', () => {
+  it('verifies Sidebar ordering (Scanner below Quản lý PO), Spotlight, Quick Note card, and Zoom/Badge guards', () => {
     const clientSrc = path.resolve(import.meta.dirname, '..', '..');
     const appShell = fs.readFileSync(path.join(clientSrc, 'components', 'layout', 'AppShell.tsx'), 'utf8');
     const poIdx = appShell.indexOf("to: '/purchase-orders'");
@@ -81,13 +86,28 @@ describe('scannerStorageService & Apple 2027 HIG / Security Guards', () => {
     expect(poIdx).toBeGreaterThan(-1);
     expect(scannerIdx).toBeGreaterThan(poIdx);
     expect(settingsIdx).toBeGreaterThan(scannerIdx);
-    expect(appShell).toContain("label: 'Quét tài liệu'");
+    expect(appShell).toContain("label: 'Scanner'");
+    expect(appShell).not.toContain('Quét tài liệu');
 
     const palette = fs.readFileSync(
       path.join(clientSrc, 'components', 'ui', 'command-palette.tsx'),
       'utf8'
     );
-    expect(palette).toContain("label: 'Tài liệu scan'");
+    expect(palette).toContain("label: 'Scanner'");
     expect(palette).toContain('useScannerStore');
+
+    const shareModal = fs.readFileSync(
+      path.join(clientSrc, 'features', 'scanner', 'ScanShareModal.tsx'),
+      'utf8'
+    );
+    expect(shareModal).toContain('generateFileCardHtml');
+
+    const detailView = fs.readFileSync(
+      path.join(clientSrc, 'features', 'scanner', 'ScanDocumentDetailView.tsx'),
+      'utf8'
+    );
+    expect(detailView).not.toContain('fixed top-[84px]');
+    expect(detailView).toContain('rotateImageBlobClockwise');
+    expect(detailView).toContain('ocrCancelledRef');
   });
 });

@@ -501,7 +501,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       {
         type: 'nav',
         id: 'nav-scanner',
-        label: 'Quét tài liệu',
+        label: 'Scanner',
         sub: 'Quét hợp đồng nhiều trang chống mờ, xuất PDF không đóng dấu mờ',
         tag: 'Trang',
         searchText: 'quet tai lieu scanner camscanner pdf hop dong hdmb dntt',

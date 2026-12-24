@@ -1949,7 +1949,7 @@ async function importFullBackup(
       const incomingScannedDocs = Array.isArray(payload.scannedDocs) ? payload.scannedDocs : [];
       const incomingScannedPages = Array.isArray(payload.scannedPages) ? payload.scannedPages : [];
       if (incomingScannedDocs.length > 0 || incomingScannedPages.length > 0) {
-        progress('Đang khôi phục tài liệu Quét tài liệu...');
+        progress('Đang khôi phục tài liệu Scanner...');
         if (isReplaceMode) {
           stagedScannedDocs.clear();
           stagedScannedPages.clear();

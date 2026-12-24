@@ -22,7 +22,7 @@ import {
 } from '@/types/scanner';
 
 export const SCANNER_QUOTA_ERROR_MESSAGE =
-  'Bộ nhớ trình duyệt đã đầy nên không thể lưu thêm trang quét. Hãy xuất PDF hoặc xóa bớt tài liệu cũ trong Quét tài liệu rồi thử lại.';
+  'Bộ nhớ trình duyệt đã đầy nên không thể lưu thêm trang quét. Hãy xuất PDF hoặc xóa bớt tài liệu cũ trong Scanner rồi thử lại.';
 
 function mintScannerId(prefix: 'sdoc' | 'spage'): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {

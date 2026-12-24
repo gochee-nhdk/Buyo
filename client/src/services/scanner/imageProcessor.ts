@@ -229,6 +229,55 @@ function clampByte(v: number): number {
   return v < 0 ? 0 : v > 255 ? 255 : v;
 }
 
+/** C1-continuous soft-knee highlight roll-off to prevent blowing out midtones/highlights to 255 */
+function softKnee(v: number, knee = 222): number {
+  if (v <= knee) return v < 0 ? 0 : v;
+  const span = 255 - knee;
+  const excess = (v - knee) / span;
+  return knee + span * (1 - Math.exp(-excess));
+}
+
+function smoothstep(edge0: number, edge1: number, x: number): number {
+  const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
+  return t * t * (3 - 2 * t);
+}
+
+/** Separable 1D local-maximum morphological dilation so dark text/photos never drag down paper luma */
+function dilateMaxChannel(src: Float32Array, width: number, height: number, radius: number): Float32Array {
+  const r = Math.max(1, Math.min(radius, Math.floor(Math.min(width, height) / 3)));
+  const temp = new Float32Array(width * height);
+  const dst = new Float32Array(width * height);
+
+  for (let y = 0; y < height; y += 1) {
+    const row = y * width;
+    for (let x = 0; x < width; x += 1) {
+      let m = 0;
+      const x0 = Math.max(0, x - r);
+      const x1 = Math.min(width - 1, x + r);
+      for (let k = x0; k <= x1; k += 1) {
+        const v = src[row + k];
+        if (v > m) m = v;
+      }
+      temp[row + x] = m;
+    }
+  }
+
+  for (let x = 0; x < width; x += 1) {
+    for (let y = 0; y < height; y += 1) {
+      let m = 0;
+      const y0 = Math.max(0, y - r);
+      const y1 = Math.min(height - 1, y + r);
+      for (let k = y0; k <= y1; k += 1) {
+        const v = temp[k * width + x];
+        if (v > m) m = v;
+      }
+      dst[y * width + x] = m;
+    }
+  }
+
+  return dst;
+}
+
 /**
  * Fast separable box blur on a single-channel Float32Array (O(N) regardless of radius).
  * Used for shadow removal and local background illumination estimation.
@@ -297,8 +346,10 @@ function computeLocalBackgroundLuma(
     }
   }
 
-  const radius = Math.max(6, Math.round(Math.min(sw, sh) * 0.08));
-  const blurredSmall = boxBlurChannel(smallLuma, sw, sh, radius);
+  const dilateRadius = Math.max(2, Math.round(Math.min(sw, sh) * 0.035));
+  const dilatedSmall = dilateMaxChannel(smallLuma, sw, sh, dilateRadius);
+  const blurRadius = Math.max(8, Math.round(Math.min(sw, sh) * 0.14));
+  const blurredSmall = boxBlurChannel(dilatedSmall, sw, sh, blurRadius);
 
   // Bilinear upsample back to full resolution
   const bg = new Float32Array(width * height);
@@ -352,41 +403,41 @@ export function applyScanFilterRgba(
         const r = out[idx];
         const g = out[idx + 1];
         const b = out[idx + 2];
-        const localBg = Math.max(70, bg[i]);
-        const gain = Math.min(2.6, 250 / localBg);
+        const localBg = Math.max(115, bg[i]);
+        const gain = Math.max(0.96, Math.min(1.55, 236 / localBg));
 
-        let nr = r * gain;
-        let ng = g * gain;
-        let nb = b * gain;
-
-        // Detect red company stamp or blue ballpoint signature by chroma dominance
+        const luma = 0.299 * r + 0.587 * g + 0.114 * b;
+        const ratio = luma / localBg;
         const maxC = Math.max(r, g, b);
         const minC = Math.min(r, g, b);
         const chroma = maxC - minC;
-        const isRedStamp = r - g > 24 && r - b > 24;
-        const isBlueInk = b - r > 22 && b - g > 10;
 
-        if (isRedStamp || isBlueInk) {
-          // Preserve & gently deepen stamp/signature ink saturation
+        let nr = softKnee(r * gain);
+        let ng = softKnee(g * gain);
+        let nb = softKnee(b * gain);
+
+        const isRedStamp = r - g > 24 && r - b > 24;
+        const isBlueInk = b - r > 20 && b - g > 8;
+
+        if (chroma < 26 && ratio > 0.84) {
+          // Smoothly lift only neutral paper background toward clean white
+          const paperWeight = smoothstep(0.84, 0.96, ratio) * smoothstep(26, 10, chroma);
+          nr += (254 - nr) * paperWeight;
+          ng += (254 - ng) * paperWeight;
+          nb += (254 - nb) * paperWeight;
+        } else if (isRedStamp || isBlueInk) {
+          // Keep red company stamps & blue signatures vivid without neon clipping
           const avg = (nr + ng + nb) / 3;
-          const satBoost = 1.24;
-          nr = avg + (nr - avg) * satBoost;
-          ng = avg + (ng - avg) * satBoost;
-          nb = avg + (nb - avg) * satBoost;
-        } else {
-          // Push near-white paper pixels cleanly to white while keeping dark text crisp
-          const luma = 0.299 * nr + 0.587 * ng + 0.114 * nb;
-          if (luma > 218 && chroma < 24) {
-            nr = 255;
-            ng = 255;
-            nb = 255;
-          } else {
-            // S-curve contrast boost for black printed text
-            const contrast = 1.18;
-            nr = (nr - 128) * contrast + 132;
-            ng = (ng - 128) * contrast + 132;
-            nb = (nb - 128) * contrast + 132;
-          }
+          const satBoost = 1.08;
+          nr = softKnee(avg + (nr - avg) * satBoost);
+          ng = softKnee(avg + (ng - avg) * satBoost);
+          nb = softKnee(avg + (nb - avg) * satBoost);
+        } else if (chroma < 26) {
+          // Crisp dark printed text without harsh highlight blowout
+          const contrast = 1.08;
+          nr = softKnee((nr - 132) * contrast + 132);
+          ng = softKnee((ng - 132) * contrast + 132);
+          nb = softKnee((nb - 132) * contrast + 132);
         }
 
         out[idx] = clampByte(nr);
@@ -396,23 +447,21 @@ export function applyScanFilterRgba(
     } else if (filter === 'no_shadow') {
       for (let i = 0; i < pixelCount; i += 1) {
         const idx = i * 4;
-        const localBg = Math.max(60, bg[i]);
-        const gain = Math.min(2.4, 244 / localBg);
-        out[idx] = clampByte(out[idx] * gain);
-        out[idx + 1] = clampByte(out[idx + 1] * gain);
-        out[idx + 2] = clampByte(out[idx + 2] * gain);
+        const localBg = Math.max(115, bg[i]);
+        const gain = Math.max(0.95, Math.min(1.5, 232 / localBg));
+        out[idx] = clampByte(softKnee(out[idx] * gain));
+        out[idx + 1] = clampByte(softKnee(out[idx + 1] * gain));
+        out[idx + 2] = clampByte(softKnee(out[idx + 2] * gain));
       }
     } else if (filter === 'bw') {
       for (let i = 0; i < pixelCount; i += 1) {
         const idx = i * 4;
         const luma = 0.299 * out[idx] + 0.587 * out[idx + 1] + 0.114 * out[idx + 2];
-        const localBg = Math.max(60, bg[i]);
+        const localBg = Math.max(105, bg[i]);
         const ratio = luma / localBg;
-        // Soft-transition adaptive threshold avoids jagged aliasing on Vietnamese diacritics
-        let val: number;
-        if (ratio >= 0.86) val = 255;
-        else if (ratio <= 0.62) val = 18;
-        else val = Math.round(((ratio - 0.62) / 0.24) * 237 + 18);
+        // Anti-aliased adaptive threshold keeps Vietnamese diacritics crisp without speckles
+        const t = smoothstep(0.66, 0.86, ratio);
+        const val = Math.round(16 + t * 239);
         out[idx] = val;
         out[idx + 1] = val;
         out[idx + 2] = val;
@@ -421,15 +470,18 @@ export function applyScanFilterRgba(
   } else if (filter === 'lighten') {
     for (let i = 0; i < pixelCount; i += 1) {
       const idx = i * 4;
-      out[idx] = clampByte(Math.pow(out[idx] / 255, 0.82) * 255 * 1.04 + 6);
-      out[idx + 1] = clampByte(Math.pow(out[idx + 1] / 255, 0.82) * 255 * 1.04 + 6);
-      out[idx + 2] = clampByte(Math.pow(out[idx + 2] / 255, 0.82) * 255 * 1.04 + 6);
+      const r = Math.pow(out[idx] / 255, 0.84) * 255;
+      const g = Math.pow(out[idx + 1] / 255, 0.84) * 255;
+      const b = Math.pow(out[idx + 2] / 255, 0.84) * 255;
+      out[idx] = clampByte((r - 128) * 1.05 + 128);
+      out[idx + 1] = clampByte((g - 128) * 1.05 + 128);
+      out[idx + 2] = clampByte((b - 128) * 1.05 + 128);
     }
   } else if (filter === 'grayscale') {
     for (let i = 0; i < pixelCount; i += 1) {
       const idx = i * 4;
       const luma = 0.299 * out[idx] + 0.587 * out[idx + 1] + 0.114 * out[idx + 2];
-      const boosted = clampByte((luma - 128) * 1.12 + 134);
+      const boosted = clampByte(softKnee((luma - 128) * 1.08 + 132));
       out[idx] = boosted;
       out[idx + 1] = boosted;
       out[idx + 2] = boosted;
@@ -797,4 +849,76 @@ export async function processScanPage(
     width: processed.width,
     height: processed.height,
   };
+}
+
+/**
+ * Instant (<15ms) 90/180/270-degree canvas rotation directly on an existing image Blob
+ * without re-running perspective warp or color filter passes. Always releases canvas & handles.
+ */
+export async function rotateImageBlobClockwise(
+  blob: Blob,
+  degrees: ScanRotation = 90,
+  jpegQuality = 0.9
+): Promise<{ blob: Blob; width: number; height: number }> {
+  const canvas = document.createElement('canvas');
+  let bmp: ImageBitmap | null = null;
+  let objUrl: string | null = null;
+
+  try {
+    let srcW = 1;
+    let srcH = 1;
+    let imgEl: HTMLImageElement | null = null;
+
+    if (typeof createImageBitmap === 'function') {
+      bmp = await createImageBitmap(blob);
+      srcW = bmp.width;
+      srcH = bmp.height;
+    } else {
+      objUrl = URL.createObjectURL(blob);
+      imgEl = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = () => reject(new Error('Không thể xoay ảnh'));
+        img.src = objUrl!;
+      });
+      srcW = imgEl.naturalWidth;
+      srcH = imgEl.naturalHeight;
+    }
+
+    if (degrees === 0) {
+      return { blob, width: srcW, height: srcH };
+    }
+
+    const swap = degrees === 90 || degrees === 270;
+    const outW = swap ? srcH : srcW;
+    const outH = swap ? srcW : srcH;
+    canvas.width = outW;
+    canvas.height = outH;
+
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('Trình duyệt không hỗ trợ xoay ảnh 2D');
+
+    ctx.translate(outW / 2, outH / 2);
+    ctx.rotate((degrees * Math.PI) / 180);
+    if (bmp) {
+      ctx.drawImage(bmp, -srcW / 2, -srcH / 2, srcW, srcH);
+    } else if (imgEl) {
+      ctx.drawImage(imgEl, -srcW / 2, -srcH / 2, srcW, srcH);
+    }
+
+    const rotatedBlob = await new Promise<Blob>((resolve, reject) => {
+      canvas.toBlob(
+        (b) => (b ? resolve(b) : reject(new Error('Không thể xuất ảnh sau khi xoay'))),
+        'image/jpeg',
+        jpegQuality
+      );
+    });
+
+    return { blob: rotatedBlob, width: outW, height: outH };
+  } finally {
+    if (bmp) bmp.close();
+    if (objUrl) URL.revokeObjectURL(objUrl);
+    canvas.width = 0;
+    canvas.height = 0;
+  }
 }

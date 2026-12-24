@@ -30,10 +30,46 @@ import {
   hasDuplicateScanTitle,
   suggestUniqueScanTitle,
 } from '@/services/scannerStorageService';
-import { processScanPage } from '@/services/scanner/imageProcessor';
+import { rotateImageBlobClockwise } from '@/services/scanner/imageProcessor';
 import { recognizeImageLiveText } from '@/services/liveTextService';
 import { useNoteStore } from '@/stores/note-store';
 import { BlobImage } from './useBlobUrl';
+
+/** Detects which known smart-rename chip prefix is currently active at the start of a title. */
+export function getActiveSmartRenameChip(
+  currentTitle: string,
+  chips: readonly string[] = SMART_RENAME_CHIPS
+): string | null {
+  const trimmed = currentTitle.trim();
+  if (!trimmed) return null;
+  const sorted = [...chips].sort((a, b) => b.length - a.length);
+  const upper = trimmed.toUpperCase();
+  for (const chip of sorted) {
+    const chipUpper = chip.toUpperCase();
+    if (upper === chipUpper || upper.startsWith(`${chipUpper} `)) {
+      return chip;
+    }
+  }
+  return null;
+}
+
+/** Single-prefix smart rename chip toggle/swapper: never stacks duplicate prefixes. */
+export function applySmartRenameChip(
+  currentTitle: string,
+  chip: string,
+  chips: readonly string[] = SMART_RENAME_CHIPS
+): string {
+  const trimmed = currentTitle.trim();
+  const activeChip = getActiveSmartRenameChip(trimmed, chips);
+  let rest = trimmed;
+  if (activeChip) {
+    rest = trimmed.slice(activeChip.length).trim();
+  }
+  if (activeChip && activeChip.toUpperCase() === chip.toUpperCase()) {
+    return rest;
+  }
+  return rest ? `${chip} ${rest}` : `${chip} `;
+}
 
 export interface ScanDocumentDetailViewProps {
   doc: ScannedDocument;
@@ -93,6 +129,7 @@ export const ScanDocumentDetailView: React.FC<ScanDocumentDetailViewProps> = ({
   const [ocrRunning, setOcrRunning] = useState(false);
   const [ocrText, setOcrText] = useState('');
   const [ocrStep, setOcrStep] = useState<{ current: number; total: number }>({ current: 0, total: 0 });
+  const ocrCancelledRef = useRef(false);
 
   const pageRefs = useRef<Record<string, HTMLDivElement | null>>({});
 
@@ -148,15 +185,13 @@ export const ScanDocumentDetailView: React.FC<ScanDocumentDetailViewProps> = ({
     [renameValue, allDocs, doc.title]
   );
 
+  const activeRenameChip = useMemo(
+    () => getActiveSmartRenameChip(renameValue),
+    [renameValue]
+  );
+
   const applyRenameChip = (chip: string) => {
-    const trimmed = renameValue.trim();
-    if (!trimmed) {
-      setRenameValue(`${chip} `);
-    } else if (trimmed.toUpperCase().startsWith(chip.toUpperCase())) {
-      setRenameValue(trimmed);
-    } else {
-      setRenameValue(`${chip} ${trimmed}`);
-    }
+    setRenameValue((prev) => applySmartRenameChip(prev, chip));
     renameInputRef.current?.focus();
   };
 
@@ -205,8 +240,35 @@ export const ScanDocumentDetailView: React.FC<ScanDocumentDetailViewProps> = ({
     await onReorderPages(ids);
   };
 
+  const handleCloseOcr = useCallback(() => {
+    const wasRunning = ocrRunning;
+    ocrCancelledRef.current = true;
+    setOcrRunning(false);
+    setOcrOpen(false);
+    if (wasRunning) {
+      toast('Đã hủy trích xuất chữ');
+    }
+  }, [ocrRunning]);
+
+  // Escape key closes Rename or OCR modal cleanly (even while OCR is running)
+  useEffect(() => {
+    if (!renameOpen && !ocrOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      if (ocrOpen) {
+        handleCloseOcr();
+      } else if (renameOpen) {
+        setRenameOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [renameOpen, ocrOpen, handleCloseOcr]);
+
   const handleRunOcr = useCallback(async () => {
     if (!pages.length) return;
+    ocrCancelledRef.current = false;
     setOcrOpen(true);
     setOcrRunning(true);
     setOcrText('');
@@ -217,6 +279,7 @@ export const ScanDocumentDetailView: React.FC<ScanDocumentDetailViewProps> = ({
 
     try {
       for (let i = 0; i < pages.length; i += 1) {
+        if (ocrCancelledRef.current) return;
         const p = pages[i];
         setOcrStep({ current: i + 1, total: pages.length });
         if (p.ocrText && p.ocrText.trim()) {
@@ -227,6 +290,7 @@ export const ScanDocumentDetailView: React.FC<ScanDocumentDetailViewProps> = ({
         const url = URL.createObjectURL(p.processedBlob);
         try {
           const res = await recognizeImageLiveText(p.id, url);
+          if (ocrCancelledRef.current) return;
           const text = (res?.fullText || '').trim();
           pageOcrMap[p.id] = text;
           if (text) {
@@ -237,16 +301,21 @@ export const ScanDocumentDetailView: React.FC<ScanDocumentDetailViewProps> = ({
         }
       }
 
+      if (ocrCancelledRef.current) return;
       const combined = blocks.join('\n\n');
       setOcrText(combined);
       await onUpdateOcr(pageOcrMap);
-      if (!combined) {
+      if (!combined && !ocrCancelledRef.current) {
         toast('Không phát hiện văn bản rõ ràng trong tài liệu');
       }
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Không thể trích xuất chữ');
+      if (!ocrCancelledRef.current) {
+        toast.error(err instanceof Error ? err.message : 'Không thể trích xuất chữ');
+      }
     } finally {
-      setOcrRunning(false);
+      if (!ocrCancelledRef.current) {
+        setOcrRunning(false);
+      }
     }
   }, [pages, onUpdateOcr]);
 
@@ -269,8 +338,10 @@ export const ScanDocumentDetailView: React.FC<ScanDocumentDetailViewProps> = ({
         )
         .replace(/\n/g, '<br/>');
       const noteStore = useNoteStore.getState();
-      const created = await noteStore.createNote('note', `<p>${escaped}</p>`);
-      await noteStore.updateNote(created.id, { title: `OCR: ${doc.title}` });
+      const ocrTitle = `OCR: ${doc.title}`;
+      const created = await noteStore.createNote('note', `<p>${escaped}</p>`, ocrTitle);
+      await noteStore.updateNote(created.id, { title: ocrTitle });
+      noteStore.openNote(created.id, 'text');
       toast.success('Đã tạo ghi chú từ văn bản trích xuất');
       setOcrOpen(false);
     } catch {
@@ -317,8 +388,15 @@ export const ScanDocumentDetailView: React.FC<ScanDocumentDetailViewProps> = ({
                 </h1>
                 <SFPencil size={13} className="text-[#86868b] shrink-0" />
               </button>
-              <div className="text-[12px] text-[#6e6e73] dark:text-[#98989f] tabular-nums">
-                {pages.length} trang · {formatBytesCompact(doc.totalSizeBytes)}
+              <div className="flex items-center gap-2 text-[12px] text-[#6e6e73] dark:text-[#98989f] tabular-nums">
+                <span>
+                  {pages.length} trang · {formatBytesCompact(doc.totalSizeBytes)}
+                </span>
+                {pages.length > 0 && (
+                  <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-[#1d1d1f] dark:bg-[#2c2c2e] text-white text-[11px] font-bold tabular-nums">
+                    Trang {currentPageIndex}/{pages.length}
+                  </span>
+                )}
               </div>
             </div>
           </div>
@@ -332,7 +410,7 @@ export const ScanDocumentDetailView: React.FC<ScanDocumentDetailViewProps> = ({
                 className="w-8 h-8 rounded-full text-[15px] font-bold text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
                 aria-label="Thu nhỏ"
               >
-                −
+                -
               </button>
               <button
                 type="button"
@@ -344,7 +422,7 @@ export const ScanDocumentDetailView: React.FC<ScanDocumentDetailViewProps> = ({
               </button>
               <button
                 type="button"
-                onClick={() => setZoomPct((z) => Math.min(300, z + 25))}
+                onClick={() => setZoomPct((z) => Math.min(200, z + 25))}
                 className="w-8 h-8 rounded-full text-[15px] font-bold text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
                 aria-label="Phóng to"
               >
@@ -363,13 +441,6 @@ export const ScanDocumentDetailView: React.FC<ScanDocumentDetailViewProps> = ({
           </div>
         </div>
       </div>
-
-      {/* Floating Page Indicator */}
-      {pages.length > 0 && (
-        <div className="fixed top-[84px] right-6 z-20 px-3 py-1 rounded-full bg-[#1d1d1f] dark:bg-[#2c2c2e] text-white text-[12px] font-bold tabular-nums shadow-lg pointer-events-none">
-          {currentPageIndex}/{pages.length}
-        </div>
-      )}
 
       {/* Continuous Vertical Document Viewer */}
       <div className="max-w-4xl mx-auto mt-6 space-y-5">
@@ -459,10 +530,10 @@ export const ScanDocumentDetailView: React.FC<ScanDocumentDetailViewProps> = ({
               </div>
 
               {/* Page Image Surface */}
-              <div className="p-3 sm:p-5 bg-[#ececef] dark:bg-[#111113] overflow-x-auto flex justify-center">
+              <div className="p-3 sm:p-5 bg-[#ececef] dark:bg-[#111113] overflow-x-auto">
                 <div
-                  style={{ width: `${zoomPct}%`, maxWidth: zoomPct <= 100 ? '100%' : 'none' }}
-                  className="transition-[width] duration-150"
+                  style={{ width: `${zoomPct}%`, minWidth: zoomPct > 100 ? `${zoomPct}%` : undefined }}
+                  className="mx-auto transition-[width] duration-150"
                 >
                   <BlobImage
                     blob={page.processedBlob}
@@ -567,18 +638,28 @@ export const ScanDocumentDetailView: React.FC<ScanDocumentDetailViewProps> = ({
                   className="w-full h-11 px-3.5 rounded-[12px] bg-[#f5f5f7] dark:bg-[#2c2c2e] border border-black/[0.08] dark:border-white/10 text-[14px] font-medium text-[#1d1d1f] dark:text-[#f5f5f7] outline-none focus:ring-2 focus:ring-[#0071e3]/40 focus:border-[#0071e3]"
                 />
 
-                {/* 1-tap Smart Chips */}
+                {/* 1-tap Smart Chips (single-prefix toggle/swapper) */}
                 <div className="flex flex-wrap gap-1.5">
-                  {SMART_RENAME_CHIPS.map((chip) => (
-                    <button
-                      key={chip}
-                      type="button"
-                      onClick={() => applyRenameChip(chip)}
-                      className="h-7 px-3 rounded-full bg-[#0071e3]/10 dark:bg-[#0a84ff]/18 text-[#0071e3] dark:text-[#2997ff] text-[12px] font-semibold hover:bg-[#0071e3]/18 transition-colors duration-150 cursor-pointer"
-                    >
-                      + {chip}
-                    </button>
-                  ))}
+                  {SMART_RENAME_CHIPS.map((chip) => {
+                    const isActive = activeRenameChip === chip;
+                    return (
+                      <button
+                        key={chip}
+                        type="button"
+                        aria-pressed={isActive}
+                        onClick={() => applyRenameChip(chip)}
+                        className={cn(
+                          'h-7 px-3 rounded-full text-[12px] font-semibold transition-colors duration-150 cursor-pointer flex items-center gap-1',
+                          isActive
+                            ? 'bg-[#0071e3] dark:bg-[#0a84ff] text-white'
+                            : 'bg-[#0071e3]/10 dark:bg-[#0a84ff]/18 text-[#0071e3] dark:text-[#2997ff] hover:bg-[#0071e3]/18'
+                        )}
+                      >
+                        {isActive ? <SFCheckmark size={10} /> : <span>+</span>}
+                        <span>{chip}</span>
+                      </button>
+                    );
+                  })}
                 </div>
 
                 {/* Real-time Duplicate Detection */}
@@ -627,7 +708,7 @@ export const ScanDocumentDetailView: React.FC<ScanDocumentDetailViewProps> = ({
             className="fixed inset-0 z-modal flex items-center justify-center p-4"
           >
             <div
-              onClick={() => !ocrRunning && setOcrOpen(false)}
+              onClick={handleCloseOcr}
               className={cn(
                 'fixed inset-0 bg-black/50 will-change-[opacity]',
                 isOcrExiting ? 'liquid-backdrop-exit pointer-events-none' : 'liquid-backdrop-enter'
@@ -643,7 +724,7 @@ export const ScanDocumentDetailView: React.FC<ScanDocumentDetailViewProps> = ({
                 <h2 className="text-[17px] font-bold text-[#1d1d1f] dark:text-[#f5f5f7]">
                   Trích xuất chữ
                 </h2>
-                <CloseButton onClick={() => !ocrRunning && setOcrOpen(false)} size="sm" label="Đóng" />
+                <CloseButton onClick={handleCloseOcr} size="sm" label="Đóng" />
               </div>
 
               <div className="flex-1 overflow-y-auto p-6">
@@ -681,24 +762,36 @@ export const ScanDocumentDetailView: React.FC<ScanDocumentDetailViewProps> = ({
               </div>
 
               <div className="flex items-center justify-end gap-2 px-6 py-4 border-t border-black/[0.06] dark:border-white/10">
-                <button
-                  type="button"
-                  disabled={!ocrText.trim() || ocrRunning}
-                  onClick={() => void handleCopyOcr()}
-                  className="h-9 px-4 rounded-full bg-[#f5f5f7] dark:bg-[#2c2c2e] hover:bg-[#e8e8ed] dark:hover:bg-[#3a3a3c] active:scale-95 disabled:opacity-45 text-[13px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] flex items-center gap-1.5 transition-[background-color,transform,opacity] duration-hover ease-spring cursor-pointer"
-                >
-                  <SFSquareOnSquare size={14} />
-                  <span>Sao chép</span>
-                </button>
-                <button
-                  type="button"
-                  disabled={!ocrText.trim() || ocrRunning}
-                  onClick={() => void handleCreateNoteFromOcr()}
-                  className="h-9 px-4 rounded-full bg-[#0071e3] hover:bg-[#0077ed] active:scale-95 disabled:opacity-45 text-white text-[13px] font-semibold flex items-center gap-1.5 transition-[background-color,transform,opacity] duration-hover ease-spring cursor-pointer"
-                >
-                  <SFSquareAndPencil size={14} />
-                  <span>Tạo ghi chú</span>
-                </button>
+                {ocrRunning ? (
+                  <button
+                    type="button"
+                    onClick={handleCloseOcr}
+                    className="h-9 px-4 rounded-full bg-[#f5f5f7] dark:bg-[#2c2c2e] hover:bg-[#e8e8ed] dark:hover:bg-[#3a3a3c] active:scale-95 text-[13px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] transition-[background-color,transform] duration-hover ease-spring cursor-pointer"
+                  >
+                    Hủy
+                  </button>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      disabled={!ocrText.trim()}
+                      onClick={() => void handleCopyOcr()}
+                      className="h-9 px-4 rounded-full bg-[#f5f5f7] dark:bg-[#2c2c2e] hover:bg-[#e8e8ed] dark:hover:bg-[#3a3a3c] active:scale-95 disabled:opacity-45 text-[13px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] flex items-center gap-1.5 transition-[background-color,transform,opacity] duration-hover ease-spring cursor-pointer"
+                    >
+                      <SFSquareOnSquare size={14} />
+                      <span>Sao chép</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={!ocrText.trim()}
+                      onClick={() => void handleCreateNoteFromOcr()}
+                      className="h-9 px-4 rounded-full bg-[#0071e3] hover:bg-[#0077ed] active:scale-95 disabled:opacity-45 text-white text-[13px] font-semibold flex items-center gap-1.5 transition-[background-color,transform,opacity] duration-hover ease-spring cursor-pointer"
+                    >
+                      <SFSquareAndPencil size={14} />
+                      <span>Tạo ghi chú</span>
+                    </button>
+                  </>
+                )}
               </div>
             </div>
           </div>,
@@ -729,19 +822,15 @@ export const ScanDocumentDetailView: React.FC<ScanDocumentDetailViewProps> = ({
 
 export async function rotateScannedPageClockwise(page: ScannedPage) {
   const nextRotation = (((page.rotation || 0) + 90) % 360) as ScanRotation;
-  const processed = await processScanPage(page.originalBlob, {
-    quad: page.quad,
-    filter: page.filter,
-    rotation: nextRotation,
-    adjustments: page.adjustments,
-    resolution: 'large',
-    jpegQuality: 0.9,
-  });
+  const [rotatedFull, rotatedThumb] = await Promise.all([
+    rotateImageBlobClockwise(page.processedBlob, 90, 0.9),
+    rotateImageBlobClockwise(page.thumbBlob, 90, 0.75),
+  ]);
   return {
     rotation: nextRotation,
-    processedBlob: processed.processedBlob,
-    thumbBlob: processed.thumbBlob,
-    width: processed.width,
-    height: processed.height,
+    processedBlob: rotatedFull.blob,
+    thumbBlob: rotatedThumb.blob,
+    width: rotatedFull.width,
+    height: rotatedFull.height,
   };
 }

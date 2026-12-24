@@ -22,7 +22,7 @@ interface NoteStoreState {
   closeNote: () => void;
   toggleNote: () => void;
   togglePinned: () => void;
-  createNote: (type?: 'note' | 'checklist', initialContent?: string) => Promise<QuickNoteItem>;
+  createNote: (type?: 'note' | 'checklist', initialContent?: string, initialTitle?: string) => Promise<QuickNoteItem>;
   selectNote: (id: string) => void;
   updateNote: (id: string, fields: Partial<QuickNoteItem>) => Promise<void>;
   updateActiveNote: (fields: Partial<QuickNoteItem>) => Promise<void>;
@@ -292,11 +292,12 @@ export const useNoteStore = create<NoteStoreState>((set, get) => ({
     set({ isPinned: next });
   },
 
-  createNote: async (type: 'note' | 'checklist' = 'note', initialContent?: string) => {
+  createNote: async (type: 'note' | 'checklist' = 'note', initialContent?: string, initialTitle?: string) => {
     const isChecklist = type === 'checklist';
     const defaultChecklist = isChecklist ? (initialContent ?? '') : '';
     const defaultContent = isChecklist ? '<p><br></p>' : (initialContent ?? '');
-    const defaultTitle = isChecklist ? 'Danh sách việc mới' : 'Ghi chú mới';
+    const trimmedTitle = initialTitle?.trim();
+    const defaultTitle = trimmedTitle || (isChecklist ? 'Danh sách việc mới' : 'Ghi chú mới');
 
     const newNote = await noteService.saveNote({
       title: defaultTitle,

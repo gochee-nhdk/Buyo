@@ -162,7 +162,7 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({ isActive = true, route
     async (files: File[], targetDocId: string | null = null) => {
       if (!files.length || importing) return;
       setImporting(true);
-      const toastId = toast.loading('Đang xử lý tệp nhập vào Quét tài liệu...');
+      const toastId = toast.loading('Đang xử lý tệp nhập vào Scanner...');
       try {
         const inputs: NewScannedPageInput[] = [];
         let firstBaseTitle = '';
@@ -492,7 +492,7 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({ isActive = true, route
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h1 className="text-[24px] sm:text-[28px] font-bold tracking-[-0.03em] text-[#1d1d1f] dark:text-[#f5f5f7]">
-                Quét tài liệu
+                Scanner
               </h1>
               <p className="text-[13.5px] text-[#6e6e73] dark:text-[#98989f] mt-0.5">
                 Quét hợp đồng nhiều trang chống mờ, xuất PDF không đóng dấu mờ, lưu cục bộ 100%
@@ -519,7 +519,7 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({ isActive = true, route
                 className="h-10 px-4 rounded-full bg-[#0071e3] hover:bg-[#0077ed] active:scale-[0.98] text-white text-[13.5px] font-semibold flex items-center gap-2 transition-[transform,background-color] duration-hover ease-spring cursor-pointer"
               >
                 <SFPlus size={15} />
-                <span>Quét tài liệu</span>
+                <span>Quét mới</span>
               </button>
             </div>
           </div>
@@ -587,8 +587,8 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({ isActive = true, route
               </h2>
               <p className="text-[13.5px] text-[#6e6e73] dark:text-[#98989f] mt-1.5 max-w-md mx-auto">
                 {documents.length === 0
-                  ? 'Nhấn Quét tài liệu để chụp trực tiếp bằng camera, kéo thả ảnh hoặc PDF vào trang này, hoặc nhấn Ctrl+V để dán ảnh.'
-                  : 'Thử đổi từ khóa tìm kiếm hoặc chọn thẻ Tất cả.'}
+                  ? 'Nhấn Quét mới để chụp trực tiếp bằng camera, kéo thả ảnh hoặc PDF vào trang này, hoặc nhấn Ctrl+V để dán ảnh.'
+                  : 'Thử đổi từ khóa tìm kiếm.'}
               </p>
               {documents.length === 0 && (
                 <div className="flex items-center justify-center gap-2.5 mt-5">
@@ -601,7 +601,7 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({ isActive = true, route
                     className="h-10 px-5 rounded-full bg-[#0071e3] hover:bg-[#0077ed] text-white text-[13.5px] font-semibold flex items-center gap-1.5 cursor-pointer"
                   >
                     <SFPlus size={14} />
-                    <span>Quét tài liệu</span>
+                    <span>Quét mới</span>
                   </button>
                   <button
                     type="button"
@@ -771,7 +771,7 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({ isActive = true, route
           {selectedDocIds.length > 0 && (
             <div className="fixed bottom-5 left-1/2 md:left-[calc(50%+var(--sidebar-width,228px)/2)] -translate-x-1/2 z-30 max-w-[95vw]">
               <div className="flex items-center gap-1.5 px-3 py-2 rounded-full bg-[#1d1d1f] dark:bg-[#2c2c2e] text-white shadow-2xl border border-white/15 apple-modal-enter">
-                <span className="px-2 text-[12.5px] font-bold tabular-nums text-[#38bdf8]">
+                <span className="px-2 text-[12.5px] font-bold tabular-nums text-[#38bdf8] whitespace-nowrap shrink-0">
                   Đã chọn {selectedDocIds.length}
                 </span>
 

@@ -29,6 +29,7 @@ import {
   triggerBlobDownload,
 } from '@/services/scanner/pdfExporter';
 import { attachmentService } from '@/services/attachmentService';
+import { generateFileCardHtml } from '@/components/notes/quick-note/noteHelpers';
 import { useNoteStore } from '@/stores/note-store';
 import { BlobImage } from './useBlobUrl';
 
@@ -178,18 +179,21 @@ export const ScanShareModal: React.FC<ScanShareModalProps> = ({
       const pdfName = sanitizeScanFilename(finalTitle, '.pdf');
       const pdfFile = new File([pdfBlob], pdfName, { type: 'application/pdf' });
       const savedAttachment = await attachmentService.saveAttachment(pdfFile, pdfName);
-
-      const escapedName = pdfName.replace(/[&<>"']/g, (ch) =>
-        ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch] || ch
+      const fileCardHtml = generateFileCardHtml(
+        savedAttachment.id,
+        pdfName,
+        'pdf',
+        formatBytesCompact(pdfBlob.size)
       );
-      const contentHtml = `<p>Tài liệu quét từ Buyo (${selectedPages.length} trang, ${formatBytesCompact(
+      const contentHtml = `<p>Tài liệu quét từ Buyo Scanner (${selectedPages.length} trang, ${formatBytesCompact(
         pdfBlob.size
-      )}).</p><p><a data-file-id="${savedAttachment.id}" href="#attachment-${savedAttachment.id}">${escapedName}</a></p>`;
+      )}).</p>${fileCardHtml}`;
 
       const noteStore = useNoteStore.getState();
-      const created = await noteStore.createNote('note', contentHtml);
+      const created = await noteStore.createNote('note', contentHtml, finalTitle);
       await noteStore.updateNote(created.id, {
         title: finalTitle,
+        content: contentHtml,
         images: [
           {
             id: savedAttachment.id,
@@ -200,6 +204,7 @@ export const ScanShareModal: React.FC<ScanShareModalProps> = ({
           },
         ],
       });
+      noteStore.openNote(created.id, 'text');
       toast.success('Đã gửi tài liệu sang Ghi chú');
       onClose();
     } catch (err) {

@@ -61,14 +61,14 @@ import { autoBackupManager, trimAutoSnapshots } from '@/services/autoBackupManag
 const navItems = [
   { to: '/', label: 'Bàn làm việc', icon: <SFSquareGrid2x2 size={16} /> },
   { to: '/purchase-orders', label: 'Quản lý PO', icon: <SFShippingboxFill size={16} /> },
-  { to: '/scanner', label: 'Quét tài liệu', icon: <SFDocumentViewfinder size={16} /> },
+  { to: '/scanner', label: 'Scanner', icon: <SFDocumentViewfinder size={16} /> },
   { to: '/settings', label: 'Cài đặt', icon: <SFGearshapeFill size={16} /> },
 ];
 
 const PAGE_TITLES: Record<string, string> = {
   '/': 'Bàn làm việc',
   '/purchase-orders': 'Quản lý PO',
-  '/scanner': 'Quét tài liệu',
+  '/scanner': 'Scanner',
   '/settings': 'Cài đặt',
 };
 
@@ -87,7 +87,7 @@ const RouteMountSkeleton: React.FC<{ variant?: RouteSkeletonVariant }> = ({ vari
       <div
         role="status"
         aria-busy="true"
-        aria-label="Đang tải Quét tài liệu"
+        aria-label="Đang tải Scanner"
         className="w-full pt-4 sm:pt-5 lg:pt-6 space-y-5 page-glide-enter"
       >
         <div className="flex items-center justify-between gap-4">
@@ -1029,7 +1029,7 @@ export const AppShell: React.FC = () => {
               style={isScannerVisible ? { contentVisibility: 'visible', contain: 'layout style' } : { contentVisibility: 'hidden', contain: 'strict' }}
               className={isScannerVisible ? 'relative pt-4 sm:pt-5 lg:pt-6 opacity-100 transition-opacity duration-150 ease-out' : 'absolute inset-x-0 top-0 h-0 overflow-hidden opacity-0 pointer-events-none select-none'}
             >
-              <ErrorBoundary compact fallbackTitle="Quét tài liệu gặp sự cố hiển thị">
+              <ErrorBoundary compact fallbackTitle="Scanner gặp sự cố hiển thị">
                 <React.Suspense fallback={<RouteMountSkeleton variant="scanner" />}>
                   <ScannerPage isActive={isScannerVisible} routeSearch={scannerSearchRef.current} />
                 </React.Suspense>

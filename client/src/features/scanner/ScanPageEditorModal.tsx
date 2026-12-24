@@ -25,7 +25,7 @@ import {
   type ScanRotation,
   type ScannedPage,
 } from '@/types/scanner';
-import { processScanPage } from '@/services/scanner/imageProcessor';
+import { processScanPage, rotateImageBlobClockwise } from '@/services/scanner/imageProcessor';
 import { useBlobUrl } from './useBlobUrl';
 
 export interface ScanPageEditorSavePayload {
@@ -66,6 +66,9 @@ export const ScanPageEditorModal: React.FC<ScanPageEditorModalProps> = ({
   const [applyToAllPages, setApplyToAllPages] = useState(false);
 
   const [previewBlob, setPreviewBlob] = useState<Blob | null>(null);
+  const previewBlobRef = useRef<Blob | null>(null);
+  const rotationRef = useRef<ScanRotation>(0);
+  const rotateChainRef = useRef<Promise<void>>(Promise.resolve());
   const [filterThumbs, setFilterThumbs] = useState<Partial<Record<ScanFilterId, string>>>({});
   const [rendering, setRendering] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -82,15 +85,38 @@ export const ScanPageEditorModal: React.FC<ScanPageEditorModalProps> = ({
   // Sync initial page state
   useEffect(() => {
     if (!isOpen || !page) return;
+    const initRot = page.rotation || 0;
     setQuad(page.quad || DEFAULT_FALLBACK_QUAD);
     setFilter(page.filter || 'magic_color');
-    setRotation(page.rotation || 0);
+    setRotation(initRot);
+    rotationRef.current = initRot;
     setAdjustments(page.adjustments ? { ...page.adjustments } : { ...DEFAULT_SCAN_ADJUSTMENTS });
+    previewBlobRef.current = page.processedBlob;
     setPreviewBlob(page.processedBlob);
     setApplyToAllPages(false);
     setMode('filter');
     setActiveCorner(null);
   }, [isOpen, page]);
+
+  // Instant (<5ms) 90-degree visual rotation decoupled from heavy re-filtering
+  const handleRotate90 = useCallback(() => {
+    setRotation((prev) => {
+      const next = (((prev + 90) % 360) as ScanRotation);
+      rotationRef.current = next;
+      return next;
+    });
+    rotateChainRef.current = rotateChainRef.current.then(async () => {
+      const current = previewBlobRef.current || page?.processedBlob;
+      if (!current) return;
+      try {
+        const rotated = await rotateImageBlobClockwise(current, 90, 0.85);
+        previewBlobRef.current = rotated.blob;
+        setPreviewBlob(rotated.blob);
+      } catch {
+        // Keep previous preview on unexpected canvas failure
+      }
+    });
+  }, [page]);
 
   // Body scroll lock + keyboard shortcuts (Esc, R to rotate)
   useEffect(() => {
@@ -105,7 +131,7 @@ export const ScanPageEditorModal: React.FC<ScanPageEditorModalProps> = ({
         !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)
       ) {
         e.preventDefault();
-        setRotation((prev) => (((prev + 90) % 360) as ScanRotation));
+        handleRotate90();
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -113,7 +139,7 @@ export const ScanPageEditorModal: React.FC<ScanPageEditorModalProps> = ({
       release();
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, [shouldRender, saving, onClose]);
+  }, [shouldRender, saving, onClose, handleRotate90]);
 
   // Generate compact filter strip thumbnails once per opened page
   useEffect(() => {
@@ -156,9 +182,20 @@ export const ScanPageEditorModal: React.FC<ScanPageEditorModalProps> = ({
     };
   }, [isOpen, page]);
 
-  // Live preview render when filter/rotation/adjustments change (debounced)
+  // Live preview render ONLY when quad/filter/adjustments change (rotation is decoupled and instant)
   useEffect(() => {
     if (!isOpen || !page || mode === 'crop') return;
+    const sameFilter = filter === (page.filter || 'magic_color');
+    const sameAdj =
+      adjustments.brightness === (page.adjustments?.brightness ?? DEFAULT_SCAN_ADJUSTMENTS.brightness) &&
+      adjustments.contrast === (page.adjustments?.contrast ?? DEFAULT_SCAN_ADJUSTMENTS.contrast) &&
+      adjustments.sharpness === (page.adjustments?.sharpness ?? DEFAULT_SCAN_ADJUSTMENTS.sharpness);
+    const origQuad = page.quad || DEFAULT_FALLBACK_QUAD;
+    const sameQuad = quad.every(
+      (pt, i) => Math.abs(pt.x - origQuad[i].x) < 1e-4 && Math.abs(pt.y - origQuad[i].y) < 1e-4
+    );
+    if (sameFilter && sameAdj && sameQuad && previewBlobRef.current) return;
+
     let cancelled = false;
     const timer = setTimeout(async () => {
       setRendering(true);
@@ -166,12 +203,13 @@ export const ScanPageEditorModal: React.FC<ScanPageEditorModalProps> = ({
         const res = await processScanPage(page.originalBlob, {
           quad,
           filter,
-          rotation,
+          rotation: rotationRef.current,
           adjustments,
           maxEdgeOverride: 960,
           jpegQuality: 0.82,
         });
         if (!cancelled) {
+          previewBlobRef.current = res.processedBlob;
           setPreviewBlob(res.processedBlob);
         }
       } catch {
@@ -185,7 +223,7 @@ export const ScanPageEditorModal: React.FC<ScanPageEditorModalProps> = ({
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [isOpen, page, mode, quad, filter, rotation, adjustments]);
+  }, [isOpen, page, mode, quad, filter, adjustments]);
 
   // Draw 2.5x Magnifier Loupe when dragging a corner
   const drawLoupe = useCallback(
@@ -280,6 +318,44 @@ export const ScanPageEditorModal: React.FC<ScanPageEditorModalProps> = ({
     if (!page || saving) return;
     setSaving(true);
     try {
+      const sameQuad =
+        quad.length === page.quad.length &&
+        quad.every(
+          (pt, idx) =>
+            Math.abs(pt.x - page.quad[idx].x) < 1e-4 &&
+            Math.abs(pt.y - page.quad[idx].y) < 1e-4
+        );
+      const sameFilter = filter === page.filter;
+      const sameAdjustments =
+        adjustments.brightness === page.adjustments.brightness &&
+        adjustments.contrast === page.adjustments.contrast &&
+        adjustments.sharpness === page.adjustments.sharpness;
+
+      if (sameQuad && sameFilter && sameAdjustments && !applyToAllPages) {
+        const delta = (((rotation - (page.rotation || 0)) % 360) + 360) % 360 as ScanRotation;
+        if (delta === 0) {
+          onClose();
+          return;
+        }
+        const [rotatedFull, rotatedThumb] = await Promise.all([
+          rotateImageBlobClockwise(page.processedBlob, delta, 0.9),
+          rotateImageBlobClockwise(page.thumbBlob, delta, 0.75),
+        ]);
+        await onSave({
+          quad,
+          filter,
+          rotation,
+          adjustments,
+          processedBlob: rotatedFull.blob,
+          thumbBlob: rotatedThumb.blob,
+          width: rotatedFull.width,
+          height: rotatedFull.height,
+          applyToAllPages: false,
+        });
+        onClose();
+        return;
+      }
+
       const fullRes = await processScanPage(page.originalBlob, {
         quad,
         filter,
@@ -342,7 +418,7 @@ export const ScanPageEditorModal: React.FC<ScanPageEditorModalProps> = ({
         <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={() => setRotation((prev) => (((prev + 90) % 360) as ScanRotation))}
+            onClick={handleRotate90}
             className="h-9 px-3.5 rounded-full bg-[#2c2c2e] hover:bg-[#3a3a3c] active:scale-95 text-white text-[13px] font-semibold flex items-center gap-1.5 transition-[background-color,transform] duration-hover ease-spring cursor-pointer"
             title="Xoay 90° (Phím R)"
           >
