@@ -30,7 +30,7 @@ const STATUS_LABELS: Record<POComputedStatus, string> = {
   overdue: 'Quá hạn',
   due_today: 'Giao hôm nay',
   scheduled: 'Chờ giao',
-  partially_received: 'Nhận một phần',
+  partially_received: 'Về một phần',
   received: 'Đã nhận đủ',
   cancelled: 'Đã huỷ',
 };
@@ -73,14 +73,14 @@ const Chip: React.FC<{ label: string; value: string; onRemove: () => void }> = (
   value,
   onRemove,
 }) => (
-  <span className="inline-flex items-center gap-1.5 h-7 pl-2.5 pr-1.5 rounded-full bg-[#0071e3]/10 dark:bg-[#0a84ff]/18 text-[12px] text-[#0066cc] dark:text-[#64b5ff] font-medium transition-[background-color,transform] duration-micro ease-spring">
-    <span className="text-[#6e6e73] dark:text-[#a1a1a6] font-normal">{label}:</span>
+  <span className="inline-flex items-center gap-1.5 h-7 pl-2.5 pr-1.5 rounded-full bg-[#0071e3]/10 dark:bg-[#0a84ff]/20 text-[12px] font-medium transition-[background-color,transform] duration-micro ease-spring">
+    <span className="text-[#555558] dark:text-[#c7c7cc] font-medium">{label}:</span>
     <span className="font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] max-w-[160px] truncate">{value}</span>
     <button
       type="button"
       onClick={onRemove}
       aria-label={`Bỏ lọc ${label}`}
-      className="w-4 h-4 rounded-full flex items-center justify-center hover:bg-black/10 dark:hover:bg-white/15 text-[#6e6e73] dark:text-[#a1a1a6] hover:text-[#1d1d1f] dark:hover:text-white transition-colors duration-micro cursor-pointer"
+      className="w-4 h-4 rounded-full flex items-center justify-center hover:bg-black/10 dark:hover:bg-white/18 text-[#555558] dark:text-[#c7c7cc] hover:text-[#1d1d1f] dark:hover:text-white transition-colors duration-micro cursor-pointer"
     >
       <SFXmark size={9} />
     </button>
@@ -129,10 +129,13 @@ export const POActiveFilterStrip: React.FC<POActiveFilterStripProps> = ({
       : DATE_PRESET_LABELS[datePreset];
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-[16px] bg-white dark:bg-[#141418] border border-black/[0.06] dark:border-white/[0.09] shadow-[0_2px_10px_rgba(0,0,0,0.025)] page-glide-enter">
+    <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 rounded-[16px] bg-white dark:bg-[#141418] shadow-[0_2px_10px_rgba(0,0,0,0.03)] dark:shadow-[0_4px_14px_rgba(0,0,0,0.4)] page-glide-enter">
       <div className="flex flex-wrap items-center gap-1.5">
-        <span className="text-[12px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] mr-1 tabular-nums">
-          Đang lọc ({filteredCount}/{totalCount}):
+        <span className="inline-flex items-center gap-1.5 mr-1">
+          <span className="text-[12px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">Đang lọc</span>
+          <span className="px-1.5 py-0.5 rounded-full bg-black/[0.05] dark:bg-white/[0.1] text-[11px] font-semibold text-[#555558] dark:text-[#d1d1d6] tabular-nums">
+            {filteredCount}/{totalCount}
+          </span>
         </span>
         {branchFilter !== 'all' && (
           <Chip label="Kho" value={branchFilter} onRemove={onClearBranch} />

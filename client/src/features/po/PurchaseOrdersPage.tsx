@@ -1266,12 +1266,15 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
 
       {/* Live Streaming Upload Progress Strip (visible only while uploading or reviewing recent batch) */}
       {uploadQueue.length > 0 && (
-        <div className="px-4 py-3 rounded-[18px] bg-white dark:bg-[#141418] border border-black/[0.06] dark:border-white/[0.09] shadow-[0_2px_10px_rgba(0,0,0,0.03)] space-y-2 page-glide-enter">
+        <div className="px-4 py-3 rounded-[18px] bg-white dark:bg-[#141418] shadow-[0_4px_16px_rgba(0,0,0,0.04)] dark:shadow-[0_4px_16px_rgba(0,0,0,0.32)] space-y-2 page-glide-enter">
           <div className="flex items-center justify-between text-[12px]">
             <div className="inline-flex items-center gap-2">
               {isUploading && <SFArrowClockwise size={13} className="animate-spin text-[#0071e3]" />}
-              <span className="font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] tabular-nums">
-                Tiến trình nhập ({uploadDoneCount}/{uploadQueue.length})
+              <span className="font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
+                Tiến trình nhập
+              </span>
+              <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-black/[0.05] dark:bg-white/[0.09] text-[11px] font-semibold text-[#555558] dark:text-[#d1d1d6] tabular-nums">
+                {uploadDoneCount}/{uploadQueue.length}
               </span>
               {!isUploading && uploadDoneCount === uploadQueue.length && (
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 text-[11px] font-semibold">
@@ -1719,8 +1722,22 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
                   loadMoreGroupsRef={loadMoreGroupsRef}
                   checkedIds={checkedIds}
                   quickBusyId={quickBusyId}
+                  allVisibleChecked={allVisibleChecked}
+                  openPopover={openPopover}
+                  sortKey={sortKey}
+                  sortDir={sortDir}
+                  branchFilter={branchFilter}
+                  datePreset={datePreset}
+                  dateFrom={dateFrom}
+                  dateTo={dateTo}
+                  amountTier={amountTier}
+                  statusFilters={statusFilters}
+                  checkFilter={checkFilter}
+                  onlyNeedsReview={onlyNeedsReview}
                   formatVND={formatVND}
                   isVendorGroupExpanded={isVendorGroupExpanded}
+                  onToggleCheckAll={handleToggleCheckAll}
+                  onOpenColumnPopover={handleOpenColumnPopover}
                   onToggleVendorGroup={handleToggleVendorGroup}
                   onCopySupplierZalo={handleCopySupplierZalo}
                   onSelectPo={handleSelectPo}

@@ -98,7 +98,7 @@ const STATUS_OPTIONS: Array<{ id: POComputedStatus; label: string; dot: string }
   { id: 'overdue', label: 'Quá hạn', dot: 'bg-rose-500' },
   { id: 'due_today', label: 'Giao hôm nay', dot: 'bg-amber-500' },
   { id: 'scheduled', label: 'Chờ giao', dot: 'bg-[#0071e3]' },
-  { id: 'partially_received', label: 'Nhận một phần', dot: 'bg-indigo-500' },
+  { id: 'partially_received', label: 'Về một phần', dot: 'bg-indigo-500' },
   { id: 'received', label: 'Đã nhận đủ', dot: 'bg-emerald-500' },
   { id: 'cancelled', label: 'Đã huỷ', dot: 'bg-slate-400' },
 ];
@@ -478,6 +478,9 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
     >
       {/* Compact Apple HIG Segmented Sort Control with 120fps Physics Spring Pill */}
       <div className="mb-2 pb-2 border-b border-black/[0.06] dark:border-white/[0.08]">
+        <div className="px-1 pb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.04em] text-[#6e6e73] dark:text-[#98989f]">
+          Sắp xếp
+        </div>
         <PopoverSortSegmented
           ariaLabel={`Sắp xếp ${ARIA_LABELS[activeKey]}`}
           currentSortMode={currentSortMode}
@@ -496,6 +499,9 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
       {/* Column-Specific Smart Faceted Filter Body */}
       {activeKey === 'branch' && (
         <div className="space-y-0.5 max-h-60 overflow-y-auto overscroll-contain scrollbar-thin">
+          <div className="px-2 pt-0.5 pb-1 text-[10.5px] font-semibold uppercase tracking-[0.04em] text-[#6e6e73] dark:text-[#98989f]">
+            Kho nhận
+          </div>
           <button
             type="button"
             onClick={() => { setBranchFilter('all'); onClose(); }}
@@ -521,7 +527,10 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
               </span>
             </button>
           ))}
-          <div className="pt-1.5 mt-1 border-t border-black/[0.06] dark:border-white/[0.08]">
+          <div className="pt-2 mt-1.5 border-t border-black/[0.06] dark:border-white/[0.08]">
+            <div className="px-2 pb-1 text-[10.5px] font-semibold uppercase tracking-[0.04em] text-[#6e6e73] dark:text-[#98989f]">
+              Cần kiểm tra
+            </div>
             <button
               type="button"
               onClick={() => setOnlyNeedsReview(!onlyNeedsReview)}
@@ -938,6 +947,9 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
 
       {activeKey === 'status' && (
         <div className="space-y-0.5">
+          <div className="px-2 pt-0.5 pb-1 text-[10.5px] font-semibold uppercase tracking-[0.04em] text-[#6e6e73] dark:text-[#98989f]">
+            Trạng thái giao hàng
+          </div>
           {STATUS_OPTIONS.map((opt) => {
             const checked = statusFilters.includes(opt.id);
             const c = counts.status[opt.id] ?? 0;
@@ -959,7 +971,10 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
               </button>
             );
           })}
-          <div className="pt-1.5 mt-1 border-t border-black/[0.06] dark:border-white/[0.08] space-y-0.5">
+          <div className="pt-2 mt-1.5 border-t border-black/[0.06] dark:border-white/[0.08] space-y-0.5">
+            <div className="px-2 pb-1 text-[10.5px] font-semibold uppercase tracking-[0.04em] text-[#6e6e73] dark:text-[#98989f]">
+              Kiểm tra giao hàng
+            </div>
             <button
               type="button"
               onClick={() => setCheckFilter(checkFilter === 'unchecked' ? 'all' : 'unchecked')}

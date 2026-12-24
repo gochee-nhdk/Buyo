@@ -109,7 +109,15 @@ export const PODesktopRow: React.FC<PORowProps> = React.memo(
           />
         </td>
         <td className="py-2.5 px-2 align-middle overflow-hidden">
-          <div className="flex items-center gap-1 min-w-0">
+          <div className="inline-flex items-center gap-1.5 max-w-full">
+            {po.needsReview && (
+              <span
+                title="Cần kiểm tra đối soát toán học"
+                className="inline-flex items-center shrink-0"
+              >
+                <SFExclamationmarkTriangleFill size={12.5} className="text-amber-500" />
+              </span>
+            )}
             <QuickCopyChip
               value={cleanPoNumber}
               copyValue={cleanPoNumber}
@@ -117,11 +125,6 @@ export const PODesktopRow: React.FC<PORowProps> = React.memo(
               size="sm"
               stopPropagation
             />
-            {po.needsReview && (
-              <span title="Cần kiểm tra đối soát toán học">
-                <SFExclamationmarkTriangleFill size={12.5} className="text-amber-500 shrink-0" />
-              </span>
-            )}
           </div>
           {!hideVendorColumn && po.note && (
             <div className="mt-0.5 text-[11px] text-[#6e6e73] dark:text-[#a1a1a6] truncate">
@@ -213,10 +216,10 @@ export const PODesktopRow: React.FC<PORowProps> = React.memo(
             </span>
           </div>
         </td>
-        <td className="py-2.5 px-2 align-middle text-right font-semibold tabular-nums text-[12.5px] text-[#1d1d1f] dark:text-[#f5f5f7] whitespace-nowrap">
+        <td className="py-2.5 pl-2 pr-4 align-middle text-right font-semibold tabular-nums text-[12.5px] text-[#1d1d1f] dark:text-[#f5f5f7] whitespace-nowrap">
           {grandTotalLabel}
         </td>
-        <td className="py-2.5 px-2 align-middle whitespace-nowrap">
+        <td className="py-2.5 pl-3 pr-2 align-middle whitespace-nowrap">
           <span className={cn('inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold whitespace-nowrap', badge.className)}>
             {badge.label}
           </span>
@@ -249,12 +252,12 @@ export const PODesktopRow: React.FC<PORowProps> = React.memo(
                 className={cn(
                   'group/btn inline-flex items-center justify-center gap-1 h-7 px-2.5 rounded-full text-[11px] font-semibold active:scale-[0.96] transition-[background-color,color,transform] duration-micro ease-spring disabled:opacity-60 cursor-pointer',
                   isUnreceivedChecked
-                    ? 'bg-black/[0.05] dark:bg-white/[0.09] text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-amber-600 dark:hover:bg-amber-600 hover:text-white'
-                    : 'bg-black/[0.03] dark:bg-white/[0.05] text-[#6e6e73] dark:text-[#a1a1a6] hover:bg-amber-500/14 dark:hover:bg-amber-500/22 hover:text-amber-700 dark:hover:text-amber-300'
+                    ? 'bg-amber-500/12 dark:bg-amber-500/18 text-amber-700 dark:text-amber-300 hover:bg-amber-600 dark:hover:bg-amber-500 hover:text-white'
+                    : 'bg-black/[0.045] dark:bg-white/[0.07] text-[#6e6e73] dark:text-[#a1a1a6] hover:bg-amber-500/14 dark:hover:bg-amber-500/22 hover:text-amber-700 dark:hover:text-amber-300'
                 )}
               >
                 {isUnreceivedChecked ? (
-                  <SFCheckmark size={9.5} className="shrink-0 text-amber-600 dark:text-amber-400 group-hover/btn:text-white" />
+                  <SFCheckmark size={9.5} className="shrink-0" />
                 ) : (
                   <SFClockFill size={9.5} className="shrink-0" />
                 )}
@@ -295,13 +298,20 @@ export const POMobileCard: React.FC<PORowProps> = React.memo(
         className="po-row-perf p-4 space-y-2 hover:bg-[#f5f7fa] dark:hover:bg-[#22222b] active:bg-black/[0.03] dark:active:bg-white/[0.05] transition-colors duration-micro cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5AC8FA]"
       >
         <div className="flex items-center justify-between gap-2">
-          <QuickCopyChip
-            value={cleanPoNumber}
-            copyValue={cleanPoNumber}
-            label="số PO"
-            size="sm"
-            stopPropagation
-          />
+          <div className="inline-flex items-center gap-1.5 min-w-0">
+            {po.needsReview && (
+              <span title="Cần kiểm tra đối soát toán học" className="inline-flex items-center shrink-0">
+                <SFExclamationmarkTriangleFill size={12.5} className="text-amber-500" />
+              </span>
+            )}
+            <QuickCopyChip
+              value={cleanPoNumber}
+              copyValue={cleanPoNumber}
+              label="số PO"
+              size="sm"
+              stopPropagation
+            />
+          </div>
           <span className={cn('px-2.5 py-0.5 rounded-full text-[11px] font-semibold whitespace-nowrap', badge.className)}>
             {badge.label}
           </span>
@@ -365,12 +375,12 @@ export const POMobileCard: React.FC<PORowProps> = React.memo(
               className={cn(
                 'group/btn inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full text-[12px] font-semibold active:scale-[0.96] transition-[background-color,color,transform] duration-200 ease-spring disabled:opacity-60 cursor-pointer',
                 isUnreceivedChecked
-                  ? 'bg-black/[0.05] dark:bg-white/[0.09] text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-amber-600 dark:hover:bg-amber-600 hover:text-white'
-                  : 'bg-black/[0.03] dark:bg-white/[0.05] text-[#6e6e73] dark:text-[#a1a1a6] hover:bg-amber-500/14 dark:hover:bg-amber-500/22 hover:text-amber-700 dark:hover:text-amber-300'
+                  ? 'bg-amber-500/12 dark:bg-amber-500/18 text-amber-700 dark:text-amber-300 hover:bg-amber-600 dark:hover:bg-amber-500 hover:text-white'
+                  : 'bg-black/[0.045] dark:bg-white/[0.07] text-[#6e6e73] dark:text-[#a1a1a6] hover:bg-amber-500/14 dark:hover:bg-amber-500/22 hover:text-amber-700 dark:hover:text-amber-300'
               )}
             >
               {isUnreceivedChecked ? (
-                <SFCheckmark size={11} className="text-amber-600 dark:text-amber-400 group-hover/btn:text-white transition-transform duration-200 ease-spring group-hover/btn:scale-110" />
+                <SFCheckmark size={11} className="transition-transform duration-200 ease-spring group-hover/btn:scale-110" />
               ) : (
                 <SFClockFill size={11} className="transition-transform duration-200 ease-spring group-hover/btn:scale-110 group-hover/btn:-rotate-12" />
               )}

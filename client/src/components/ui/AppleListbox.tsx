@@ -34,6 +34,8 @@ export interface AppleListboxProps {
   error?: string;
   usePortal?: boolean;
   infiniteLoop?: boolean;
+  align?: 'start' | 'end' | 'center';
+  popoverWidth?: number;
 }
 
 export const AppleListbox: React.FC<AppleListboxProps> = ({
@@ -54,6 +56,8 @@ export const AppleListbox: React.FC<AppleListboxProps> = ({
   error,
   usePortal = true,
   infiniteLoop = false,
+  align = 'start',
+  popoverWidth,
 }) => {
   const triggerId = useId();
   const listboxId = useId();
@@ -81,9 +85,10 @@ export const AppleListbox: React.FC<AppleListboxProps> = ({
   const coords = useAnchoredPopover({
     active: Boolean(usePortal && shouldRender),
     anchorEl: triggerRef.current,
-    popoverWidth: (anchorW) => Math.max(compact ? 180 : 0, anchorW),
-    preferredHeight: 240,
-    align: 'start',
+    popoverWidth: (anchorW) =>
+      typeof popoverWidth === 'number' ? popoverWidth : Math.max(compact ? 180 : 0, anchorW),
+    preferredHeight: 232,
+    align,
     gap: 6,
     margin: 8,
     onAnchorHidden: isOpen ? () => setIsOpen(false) : undefined,
@@ -257,7 +262,7 @@ export const AppleListbox: React.FC<AppleListboxProps> = ({
   const activeDescendantId =
     isOpen && highlightedIndex >= 0 ? `${listboxId}-opt-${highlightedIndex}` : undefined;
 
-  const popoverContent = shouldRender ? (
+  const popoverContent = shouldRender && (!usePortal || Boolean(coords)) ? (
     <div
       id={listboxId}
       ref={popoverRef}
@@ -272,14 +277,14 @@ export const AppleListbox: React.FC<AppleListboxProps> = ({
               left: `${coords.left}px`,
               width: `${coords.width}px`,
               maxHeight: `${coords.maxHeight}px`,
-              zIndex: zIndexTokens.dialog,
+              zIndex: zIndexTokens.picker,
               transformOrigin: `${coords.originX} ${coords.originY}`,
             }
           : undefined
       }
       className={cn(
         !usePortal && 'absolute left-0 right-0 top-full mt-1.5 z-50',
-        'rounded-[18px] bg-white dark:bg-[#1c1c1e] border border-black/[0.08] dark:border-white/[0.14] p-1.5 shadow-fm-popover dark:shadow-fm-popover-dark select-none text-left',
+        'flex flex-col overflow-hidden rounded-[18px] bg-white dark:bg-[#1c1c1e] border border-black/[0.08] dark:border-white/[0.14] p-1.5 shadow-fm-popover dark:shadow-fm-popover-dark select-none text-left',
         isExiting
           ? coords?.placement === 'top'
             ? 'apple-picker-close-up pointer-events-none'
@@ -293,7 +298,7 @@ export const AppleListbox: React.FC<AppleListboxProps> = ({
       <div
         ref={listRef}
         onScroll={infiniteLoop ? handleLoopScroll : undefined}
-        className="relative max-h-56 overflow-y-auto overscroll-contain flex flex-col gap-0.5 scrollbar-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="relative flex-1 min-h-0 max-h-[216px] overflow-y-auto overscroll-contain scroll-py-1 flex flex-col gap-0.5 scrollbar-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {(infiniteLoop && normalizedOptions.length > 0 ? [0, 1, 2] : [1]).map((copyIdx) =>
           normalizedOptions.map((opt, optIdx) => {
@@ -317,7 +322,7 @@ export const AppleListbox: React.FC<AppleListboxProps> = ({
                 }}
                 onClick={() => handleSelectOption(opt.value)}
                 className={cn(
-                  'w-full shrink-0 flex items-center justify-between gap-2 px-2.5 py-2 rounded-[11px] text-[13px] tracking-[-0.01em] active:scale-[0.98] transition-[transform,background-color,color] duration-140 ease-spring cursor-pointer text-left',
+                  'w-full shrink-0 flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-[11px] text-[13px] tracking-[-0.01em] active:scale-[0.98] transition-[transform,background-color,color] duration-140 ease-spring cursor-pointer text-left',
                   isSelected
                     ? 'bg-[#0071e3]/[0.1] dark:bg-[#2997ff]/[0.18] text-[#0066cc] dark:text-[#4da6ff] font-semibold'
                     : isHighlighted

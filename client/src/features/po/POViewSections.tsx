@@ -31,6 +31,61 @@ export interface SupplierPOGroup {
 export const SUPPLIER_GROUP_INITIAL_ROWS = 12;
 const SUPPLIER_GROUP_ROW_STEP = 20;
 
+interface POColumnHeaderButtonProps {
+  label: string;
+  popoverKey: POColumnPopoverKey;
+  openPopover: POColumnPopoverKey | null;
+  isFiltered: boolean;
+  isSorted: boolean;
+  sortDir: POSortDir;
+  align?: 'left' | 'right';
+  onOpen: (e: React.MouseEvent<HTMLButtonElement>, key: POColumnPopoverKey) => void;
+}
+
+const POColumnHeaderButton: React.FC<POColumnHeaderButtonProps> = ({
+  label,
+  popoverKey,
+  openPopover,
+  isFiltered,
+  isSorted,
+  sortDir,
+  align = 'left',
+  onOpen,
+}) => {
+  const isActive = openPopover === popoverKey || isFiltered || isSorted;
+  return (
+    <button
+      type="button"
+      data-po-filter-trigger="true"
+      onClick={(e) => onOpen(e, popoverKey)}
+      aria-expanded={openPopover === popoverKey}
+      className={cn(
+        'inline-flex items-center gap-1.5 py-1 px-2 rounded-[9px] font-bold transition-[background-color,color,transform] duration-micro ease-spring active:scale-[0.97] cursor-pointer',
+        align === 'right' ? 'justify-end -mr-2' : '-ml-2',
+        isActive
+          ? 'bg-[#0071e3]/12 dark:bg-[#0a84ff]/20 text-[#0071e3] dark:text-[#64b5ff]'
+          : 'text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.05] dark:hover:bg-white/[0.08]'
+      )}
+    >
+      <span>{label}</span>
+      {isFiltered && (
+        <span className="w-1.5 h-1.5 rounded-full bg-[#0071e3] dark:bg-[#64b5ff]" />
+      )}
+      {isSorted && sortDir === 'asc' ? (
+        <SFChevronUp size={9.5} />
+      ) : (
+        <SFChevronDown
+          size={9.5}
+          className={cn(
+            'transition-transform duration-micro ease-spring',
+            openPopover === popoverKey ? 'rotate-180' : isSorted ? '' : 'opacity-45'
+          )}
+        />
+      )}
+    </button>
+  );
+};
+
 interface POListSectionProps {
   isDesktop: boolean;
   visibleRows: PreparedPORow[];
@@ -99,13 +154,13 @@ export const POListSection: React.FC<POListSectionProps> = React.memo(
             <table className="w-full min-w-[960px] table-fixed text-left border-collapse text-[13px] text-[#1d1d1f] dark:text-[#f5f5f7]">
               <colgroup>
                 <col className="w-[40px]" />
-                <col className="w-[100px]" />
-                <col className="w-[21%]" />
-                <col className="w-[102px]" />
-                <col className="w-[27%]" />
+                <col className="w-[108px]" />
+                <col className="w-[20%]" />
+                <col className="w-[104px]" />
+                <col className="w-[26%]" />
+                <col className="w-[126px]" />
                 <col className="w-[118px]" />
-                <col className="w-[114px]" />
-                <col className="w-[168px]" />
+                <col className="w-[172px]" />
               </colgroup>
               <thead className="bg-[#f8f8fa] dark:bg-[#19191f] border-b border-black/[0.06] dark:border-white/[0.08] text-[12px] font-bold tracking-[0.01em] text-[#1d1d1f] dark:text-[#f5f5f7] select-none">
                 <tr>
@@ -119,155 +174,61 @@ export const POListSection: React.FC<POListSectionProps> = React.memo(
                     />
                   </th>
                   <th className="py-2.5 px-2 whitespace-nowrap">
-                    <button
-                      type="button"
-                      data-po-filter-trigger="true"
-                      onClick={(e) => onOpenColumnPopover(e, 'branch')}
-                      aria-expanded={openPopover === 'branch'}
-                      className={cn(
-                        'inline-flex items-center gap-1.5 py-1 px-2 -ml-2 rounded-[9px] font-bold transition-[background-color,color,transform] duration-micro ease-spring active:scale-[0.97] cursor-pointer',
-                        openPopover === 'branch' || branchFilter !== 'all' || onlyNeedsReview || sortKey === 'poNumber'
-                          ? 'bg-[#0071e3]/12 dark:bg-[#0a84ff]/20 text-[#0071e3] dark:text-[#64b5ff]'
-                          : 'text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.05] dark:hover:bg-white/[0.08]'
-                      )}
-                    >
-                      <span>Số PO</span>
-                      {(branchFilter !== 'all' || onlyNeedsReview) && (
-                        <span className="w-1.5 h-1.5 rounded-full bg-[#0071e3] dark:bg-[#64b5ff]" />
-                      )}
-                      {sortKey === 'poNumber' && sortDir === 'asc' ? (
-                        <SFChevronUp size={9.5} />
-                      ) : (
-                        <SFChevronDown
-                          size={9.5}
-                          className={cn(
-                            'transition-transform duration-micro ease-spring',
-                            openPopover === 'branch' ? 'rotate-180' : sortKey === 'poNumber' ? '' : 'opacity-45'
-                          )}
-                        />
-                      )}
-                    </button>
+                    <POColumnHeaderButton
+                      label="Số PO"
+                      popoverKey="branch"
+                      openPopover={openPopover}
+                      isFiltered={branchFilter !== 'all' || onlyNeedsReview}
+                      isSorted={sortKey === 'poNumber'}
+                      sortDir={sortDir}
+                      onOpen={onOpenColumnPopover}
+                    />
                   </th>
                   <th className="py-2.5 px-2 whitespace-nowrap">
-                    <button
-                      type="button"
-                      data-po-filter-trigger="true"
-                      onClick={(e) => onOpenColumnPopover(e, 'vendor')}
-                      aria-expanded={openPopover === 'vendor'}
-                      className={cn(
-                        'inline-flex items-center gap-1.5 py-1 px-2 -ml-2 rounded-[9px] font-bold transition-[background-color,color,transform] duration-micro ease-spring active:scale-[0.97] cursor-pointer',
-                        openPopover === 'vendor' || vendorFilter !== 'all' || sortKey === 'vendorName'
-                          ? 'bg-[#0071e3]/12 dark:bg-[#0a84ff]/20 text-[#0071e3] dark:text-[#64b5ff]'
-                          : 'text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.05] dark:hover:bg-white/[0.08]'
-                      )}
-                    >
-                      <span>Nhà Cung Cấp</span>
-                      {vendorFilter !== 'all' && (
-                        <span className="w-1.5 h-1.5 rounded-full bg-[#0071e3] dark:bg-[#64b5ff]" />
-                      )}
-                      {sortKey === 'vendorName' && sortDir === 'asc' ? (
-                        <SFChevronUp size={9.5} />
-                      ) : (
-                        <SFChevronDown
-                          size={9.5}
-                          className={cn(
-                            'transition-transform duration-micro ease-spring',
-                            openPopover === 'vendor' ? 'rotate-180' : sortKey === 'vendorName' ? '' : 'opacity-45'
-                          )}
-                        />
-                      )}
-                    </button>
+                    <POColumnHeaderButton
+                      label="Nhà Cung Cấp"
+                      popoverKey="vendor"
+                      openPopover={openPopover}
+                      isFiltered={vendorFilter !== 'all'}
+                      isSorted={sortKey === 'vendorName'}
+                      sortDir={sortDir}
+                      onOpen={onOpenColumnPopover}
+                    />
                   </th>
                   <th className="py-2.5 px-2 whitespace-nowrap">
-                    <button
-                      type="button"
-                      data-po-filter-trigger="true"
-                      onClick={(e) => onOpenColumnPopover(e, 'deliveryDate')}
-                      aria-expanded={openPopover === 'deliveryDate'}
-                      className={cn(
-                        'inline-flex items-center gap-1.5 py-1 px-2 -ml-2 rounded-[9px] font-bold transition-[background-color,color,transform] duration-micro ease-spring active:scale-[0.97] cursor-pointer',
-                        openPopover === 'deliveryDate' || datePreset !== 'all' || Boolean(dateFrom || dateTo) || sortKey === 'deliveryDate'
-                          ? 'bg-[#0071e3]/12 dark:bg-[#0a84ff]/20 text-[#0071e3] dark:text-[#64b5ff]'
-                          : 'text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.05] dark:hover:bg-white/[0.08]'
-                      )}
-                    >
-                      <span>Ngày Giao</span>
-                      {(datePreset !== 'all' || Boolean(dateFrom || dateTo)) && (
-                        <span className="w-1.5 h-1.5 rounded-full bg-[#0071e3] dark:bg-[#64b5ff]" />
-                      )}
-                      {sortKey === 'deliveryDate' && sortDir === 'asc' ? (
-                        <SFChevronUp size={9.5} />
-                      ) : (
-                        <SFChevronDown
-                          size={9.5}
-                          className={cn(
-                            'transition-transform duration-micro ease-spring',
-                            openPopover === 'deliveryDate' ? 'rotate-180' : sortKey === 'deliveryDate' ? '' : 'opacity-45'
-                          )}
-                        />
-                      )}
-                    </button>
+                    <POColumnHeaderButton
+                      label="Ngày Giao"
+                      popoverKey="deliveryDate"
+                      openPopover={openPopover}
+                      isFiltered={datePreset !== 'all' || Boolean(dateFrom || dateTo)}
+                      isSorted={sortKey === 'deliveryDate'}
+                      sortDir={sortDir}
+                      onOpen={onOpenColumnPopover}
+                    />
                   </th>
                   <th className="py-2.5 px-2 whitespace-nowrap">Mặt Hàng &amp; Mã Hàng</th>
-                  <th className="py-2.5 px-2 whitespace-nowrap text-right">
-                    <button
-                      type="button"
-                      data-po-filter-trigger="true"
-                      onClick={(e) => onOpenColumnPopover(e, 'grandTotal')}
-                      aria-expanded={openPopover === 'grandTotal'}
-                      className={cn(
-                        'inline-flex items-center justify-end gap-1.5 py-1 px-2 -mr-2 rounded-[9px] font-bold transition-[background-color,color,transform] duration-micro ease-spring active:scale-[0.97] cursor-pointer',
-                        openPopover === 'grandTotal' || amountTier !== 'all' || sortKey === 'grandTotal'
-                          ? 'bg-[#0071e3]/12 dark:bg-[#0a84ff]/20 text-[#0071e3] dark:text-[#64b5ff]'
-                          : 'text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.05] dark:hover:bg-white/[0.08]'
-                      )}
-                    >
-                      <span>Tổng Tiền Hàng</span>
-                      {amountTier !== 'all' && (
-                        <span className="w-1.5 h-1.5 rounded-full bg-[#0071e3] dark:bg-[#64b5ff]" />
-                      )}
-                      {sortKey === 'grandTotal' && sortDir === 'asc' ? (
-                        <SFChevronUp size={9.5} />
-                      ) : (
-                        <SFChevronDown
-                          size={9.5}
-                          className={cn(
-                            'transition-transform duration-micro ease-spring',
-                            openPopover === 'grandTotal' ? 'rotate-180' : sortKey === 'grandTotal' ? '' : 'opacity-45'
-                          )}
-                        />
-                      )}
-                    </button>
+                  <th className="py-2.5 pl-2 pr-4 whitespace-nowrap text-right">
+                    <POColumnHeaderButton
+                      label="Tổng Tiền Hàng"
+                      popoverKey="grandTotal"
+                      openPopover={openPopover}
+                      isFiltered={amountTier !== 'all'}
+                      isSorted={sortKey === 'grandTotal'}
+                      sortDir={sortDir}
+                      align="right"
+                      onOpen={onOpenColumnPopover}
+                    />
                   </th>
-                  <th className="py-2.5 px-2 whitespace-nowrap">
-                    <button
-                      type="button"
-                      data-po-filter-trigger="true"
-                      onClick={(e) => onOpenColumnPopover(e, 'status')}
-                      aria-expanded={openPopover === 'status'}
-                      className={cn(
-                        'inline-flex items-center gap-1.5 py-1 px-2 -ml-2 rounded-[9px] font-bold transition-[background-color,color,transform] duration-micro ease-spring active:scale-[0.97] cursor-pointer',
-                        openPopover === 'status' || statusFilters.length > 0 || checkFilter !== 'all' || sortKey === 'status'
-                          ? 'bg-[#0071e3]/12 dark:bg-[#0a84ff]/20 text-[#0071e3] dark:text-[#64b5ff]'
-                          : 'text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.05] dark:hover:bg-white/[0.08]'
-                      )}
-                    >
-                      <span>Trạng Thái</span>
-                      {(statusFilters.length > 0 || checkFilter !== 'all') && (
-                        <span className="w-1.5 h-1.5 rounded-full bg-[#0071e3] dark:bg-[#64b5ff]" />
-                      )}
-                      {sortKey === 'status' && sortDir === 'asc' ? (
-                        <SFChevronUp size={9.5} />
-                      ) : (
-                        <SFChevronDown
-                          size={9.5}
-                          className={cn(
-                            'transition-transform duration-micro ease-spring',
-                            openPopover === 'status' ? 'rotate-180' : sortKey === 'status' ? '' : 'opacity-45'
-                          )}
-                        />
-                      )}
-                    </button>
+                  <th className="py-2.5 pl-3 pr-2 whitespace-nowrap">
+                    <POColumnHeaderButton
+                      label="Trạng Thái"
+                      popoverKey="status"
+                      openPopover={openPopover}
+                      isFiltered={statusFilters.length > 0 || checkFilter !== 'all'}
+                      isSorted={sortKey === 'status'}
+                      sortDir={sortDir}
+                      onOpen={onOpenColumnPopover}
+                    />
                   </th>
                   <th className="py-2.5 pl-2 pr-3 whitespace-nowrap text-right">Thao Tác</th>
                 </tr>
@@ -333,8 +294,22 @@ interface POSupplierSectionProps {
   loadMoreGroupsRef: React.RefObject<HTMLDivElement | null>;
   checkedIds: Set<string>;
   quickBusyId: string | null;
+  allVisibleChecked: boolean;
+  openPopover: POColumnPopoverKey | null;
+  sortKey: POSortKey | null;
+  sortDir: POSortDir;
+  branchFilter: string;
+  datePreset: PODatePreset;
+  dateFrom: string;
+  dateTo: string;
+  amountTier: POAmountTier;
+  statusFilters: POComputedStatus[];
+  checkFilter: POUnreceivedCheckFilter;
+  onlyNeedsReview: boolean;
   formatVND: (amount: number) => string;
   isVendorGroupExpanded: (key: string, index: number) => boolean;
+  onToggleCheckAll: () => void;
+  onOpenColumnPopover: (e: React.MouseEvent<HTMLButtonElement>, key: POColumnPopoverKey) => void;
   onToggleVendorGroup: (key: string, currentExpanded: boolean) => void;
   onCopySupplierZalo: (e: React.MouseEvent, group: SupplierPOGroup) => void;
   onSelectPo: (id: string) => void;
@@ -354,8 +329,22 @@ export const POSupplierSection: React.FC<POSupplierSectionProps> = React.memo(
     loadMoreGroupsRef,
     checkedIds,
     quickBusyId,
+    allVisibleChecked,
+    openPopover,
+    sortKey,
+    sortDir,
+    branchFilter,
+    datePreset,
+    dateFrom,
+    dateTo,
+    amountTier,
+    statusFilters,
+    checkFilter,
+    onlyNeedsReview,
     formatVND,
     isVendorGroupExpanded,
+    onToggleCheckAll,
+    onOpenColumnPopover,
     onToggleVendorGroup,
     onCopySupplierZalo,
     onSelectPo,
@@ -376,32 +365,91 @@ export const POSupplierSection: React.FC<POSupplierSectionProps> = React.memo(
     const supplierColGroup = (
       <colgroup>
         <col className="w-[40px]" />
+        <col className="w-[108px]" />
+        <col className="w-[16%]" />
         <col className="w-[104px]" />
-        <col className="w-[15%]" />
-        <col className="w-[104px]" />
-        <col className="w-[34%]" />
-        <col className="w-[116px]" />
-        <col className="w-[112px]" />
-        <col className="w-[168px]" />
+        <col className="w-[30%]" />
+        <col className="w-[126px]" />
+        <col className="w-[118px]" />
+        <col className="w-[172px]" />
       </colgroup>
     );
 
     return (
       <div className="bg-[#f3f4f8] dark:bg-[#0e0e12] p-2 sm:p-2.5 space-y-2.5 [contain:layout_style]">
-        {/* Shared Column Header aligned 1:1 with every supplier group sub-table */}
+        {/* Shared Interactive Column Header aligned 1:1 with every supplier group sub-table */}
         {isDesktop && visibleSupplierGroups.length > 0 && (
           <div className="rounded-[14px] bg-white dark:bg-[#17171c] overflow-x-auto scrollbar-none shadow-[0_1px_3px_rgba(0,0,0,0.03)] dark:shadow-none">
             <table className="w-full min-w-[960px] table-fixed text-left border-collapse text-[12px] select-none">
               {supplierColGroup}
               <thead className="text-[#1d1d1f] dark:text-[#f5f5f7] font-bold tracking-[0.01em]">
                 <tr>
-                  <th className="pl-3 pr-1.5 py-2 text-center" aria-label="Chọn" />
-                  <th className="py-2 px-2 whitespace-nowrap">Số PO</th>
-                  <th className="py-2 px-2 whitespace-nowrap">Chi Nhánh / Ghi Chú</th>
-                  <th className="py-2 px-2 whitespace-nowrap">Ngày Giao</th>
+                  <th className="pl-3 pr-1.5 py-2 text-center">
+                    <input
+                      type="checkbox"
+                      checked={allVisibleChecked}
+                      onChange={onToggleCheckAll}
+                      aria-label="Chọn tất cả đơn PO"
+                      className="w-4 h-4 rounded text-[#0066cc] dark:text-[#2997ff] accent-[#0071e3] border-black/20 dark:border-white/20 focus:ring-0 focus:ring-offset-0 cursor-pointer active:scale-90 transition-transform duration-100 align-middle"
+                    />
+                  </th>
+                  <th className="py-2 px-2 whitespace-nowrap">
+                    <POColumnHeaderButton
+                      label="Số PO"
+                      popoverKey="branch"
+                      openPopover={openPopover}
+                      isFiltered={branchFilter !== 'all' || onlyNeedsReview}
+                      isSorted={sortKey === 'poNumber'}
+                      sortDir={sortDir}
+                      onOpen={onOpenColumnPopover}
+                    />
+                  </th>
+                  <th className="py-2 px-2 whitespace-nowrap">
+                    <POColumnHeaderButton
+                      label="Chi Nhánh / Ghi Chú"
+                      popoverKey="branch"
+                      openPopover={openPopover}
+                      isFiltered={branchFilter !== 'all'}
+                      isSorted={false}
+                      sortDir={sortDir}
+                      onOpen={onOpenColumnPopover}
+                    />
+                  </th>
+                  <th className="py-2 px-2 whitespace-nowrap">
+                    <POColumnHeaderButton
+                      label="Ngày Giao"
+                      popoverKey="deliveryDate"
+                      openPopover={openPopover}
+                      isFiltered={datePreset !== 'all' || Boolean(dateFrom || dateTo)}
+                      isSorted={sortKey === 'deliveryDate'}
+                      sortDir={sortDir}
+                      onOpen={onOpenColumnPopover}
+                    />
+                  </th>
                   <th className="py-2 px-2 whitespace-nowrap">Mặt Hàng &amp; Mã Hàng</th>
-                  <th className="py-2 px-2 whitespace-nowrap text-right">Tổng Tiền Hàng</th>
-                  <th className="py-2 px-2 whitespace-nowrap">Trạng Thái</th>
+                  <th className="py-2 pl-2 pr-4 whitespace-nowrap text-right">
+                    <POColumnHeaderButton
+                      label="Tổng Tiền Hàng"
+                      popoverKey="grandTotal"
+                      openPopover={openPopover}
+                      isFiltered={amountTier !== 'all'}
+                      isSorted={sortKey === 'grandTotal'}
+                      sortDir={sortDir}
+                      align="right"
+                      onOpen={onOpenColumnPopover}
+                    />
+                  </th>
+                  <th className="py-2 pl-3 pr-2 whitespace-nowrap">
+                    <POColumnHeaderButton
+                      label="Trạng Thái"
+                      popoverKey="status"
+                      openPopover={openPopover}
+                      isFiltered={statusFilters.length > 0 || checkFilter !== 'all'}
+                      isSorted={sortKey === 'status'}
+                      sortDir={sortDir}
+                      onOpen={onOpenColumnPopover}
+                    />
+                  </th>
                   <th className="py-2 pl-2 pr-3 whitespace-nowrap text-right">Thao Tác</th>
                 </tr>
               </thead>

@@ -94,9 +94,9 @@ export const POReminderSettingsModal: React.FC<POReminderSettingsModalProps> = (
       onClose={onClose}
       ariaLabelledBy={titleId}
       backdropClassName="bg-black/45 dark:bg-black/60"
-      containerClassName="w-full max-w-[480px] rounded-[24px] bg-white dark:bg-[#1c1c1e] border border-black/[0.08] dark:border-white/12 shadow-fm-modal overflow-hidden"
+      containerClassName="w-full max-w-[480px] rounded-[24px] bg-[#f2f2f7] dark:bg-[#141416] shadow-fm-modal overflow-hidden"
     >
-      <div className="px-5 py-4 border-b border-black/[0.06] dark:border-white/10 flex items-center justify-between gap-3 bg-[#f8f8fa] dark:bg-[#161618]">
+      <div className="px-5 py-4 border-b border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between gap-3 bg-white dark:bg-[#1c1c1e]">
         <div className="flex items-center gap-2.5">
           <div className="w-8 h-8 rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center">
             <SFBellBadgeFill size={16} aria-hidden="true" />
@@ -108,8 +108,13 @@ export const POReminderSettingsModal: React.FC<POReminderSettingsModalProps> = (
         <CloseButton onClick={onClose} size="sm" label="Đóng cài đặt nhắc" title="Đóng" />
       </div>
 
-      <div className="p-5 space-y-3.5 max-h-[75dvh] overflow-y-auto">
-          <div className="divide-y divide-black/[0.06] dark:divide-white/[0.08]">
+      <div className="p-4 sm:p-5 space-y-4 max-h-[75dvh] overflow-y-auto scrollbar-thin">
+        {/* Group 1: Delivery Reminder Schedule (Apple 2027 Inset Grouped Solid-Surface) */}
+        <div className="space-y-1.5">
+          <div className="px-1.5 text-[11px] font-semibold uppercase tracking-[0.04em] text-[#6e6e73] dark:text-[#98989f]">
+            Lịch nhắc giao hàng
+          </div>
+          <div className="rounded-[16px] bg-white dark:bg-[#1c1c1e] px-4 divide-y divide-black/[0.055] dark:divide-white/[0.07] shadow-[0_1px_2px_rgba(0,0,0,0.03)] dark:shadow-none">
             <ToggleRow
               label="Bật tự động nhắc giao hàng"
               description="Quét định kỳ lịch giao hàng PO theo múi giờ Việt Nam"
@@ -117,14 +122,14 @@ export const POReminderSettingsModal: React.FC<POReminderSettingsModalProps> = (
               onChange={(v) => updateReminderSettings({ enabled: v })}
             />
             <ToggleRow
-              label="Nhắc đúng ngày giao hàng (D-0)"
-              description="Thông báo kiểm tra hàng về đúng ngày giao trên PO"
+              label="Nhắc đúng ngày giao hàng"
+              description="Thông báo kiểm tra hàng về đúng ngày giao D-0 trên PO"
               checked={reminderSettings.notifyOnDeliveryDay}
               onChange={(v) => updateReminderSettings({ notifyOnDeliveryDay: v })}
             />
             <ToggleRow
-              label="Nhắc trước 1 ngày (D-1 lúc 16:00)"
-              description="Chuẩn bị lịch nhận hàng và đối chiếu với nhà cung cấp"
+              label="Nhắc trước 1 ngày"
+              description="Nhắc lúc 16:00 ngày D-1 để chuẩn bị lịch nhận và đối chiếu NCC"
               checked={reminderSettings.notifyDMinus1}
               onChange={(v) => updateReminderSettings({ notifyDMinus1: v })}
             />
@@ -134,107 +139,114 @@ export const POReminderSettingsModal: React.FC<POReminderSettingsModalProps> = (
               checked={reminderSettings.notifyOverdueDigest}
               onChange={(v) => updateReminderSettings({ notifyOverdueDigest: v })}
             />
-          </div>
-
-          {/* Notify Hour - Native AppleListbox (replaces raw browser <select>) */}
-          <div className="p-3.5 rounded-2xl bg-[#f8f8fa] dark:bg-[#252528] border border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between gap-3">
-            <div className="min-w-0">
-              <div className="text-[13px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
-                Giờ bắt đầu nhắc trong ngày
+            <div className="flex items-center justify-between gap-3 py-3">
+              <div className="min-w-0">
+                <div className="text-[13.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
+                  Giờ bắt đầu nhắc trong ngày
+                </div>
+                <div className="text-[12px] text-[#6e6e73] dark:text-[#a1a1a6] mt-0.5 leading-snug">
+                  Áp dụng cho nhắc D-0 và tổng hợp quá hạn
+                </div>
               </div>
-              <span className="text-[12px] text-[#6e6e73] dark:text-[#a1a1a6]">
-                Áp dụng cho nhắc D-0 và tổng hợp quá hạn
-              </span>
-            </div>
-            <AppleListbox
-              compact
-              usePortal
-              infiniteLoop
-              value={`${String(reminderSettings.notifyHour).padStart(2, '0')}:${String(Math.floor((reminderSettings.notifyMinute ?? 0) / 5) * 5).padStart(2, '0')}`}
-              onChange={(val) => {
-                const [hStr, mStr] = val.split(':');
-                const notifyHour = Number(hStr);
-                const notifyMinute = Number(mStr);
-                if (Number.isInteger(notifyHour) && Number.isInteger(notifyMinute)) {
-                  updateReminderSettings({ notifyHour, notifyMinute });
-                }
-              }}
-              options={NOTIFY_TIME_OPTIONS}
-              className="w-[104px] shrink-0"
-              triggerClassName="h-9 rounded-xl bg-white dark:bg-[#1c1c1e] border-black/12 dark:border-white/15 font-semibold tabular-nums text-[13.5px]"
-            />
-          </div>
-
-          {/* Desktop Notification Permission */}
-          <div className="p-3.5 rounded-2xl bg-[#f8f8fa] dark:bg-[#252528] border border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between gap-3">
-            <div className="min-w-0">
-              <div className="text-[13px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
-                Thông báo trình duyệt (Desktop)
-              </div>
-              <div className="text-[12px] text-[#6e6e73] dark:text-[#a1a1a6]">
-                {notifPerm === 'granted'
-                  ? 'Đã cấp quyền hiển thị thông báo ngoài màn hình'
-                  : notifPerm === 'denied'
-                  ? 'Trình duyệt đang chặn thông báo'
-                  : 'Cấp quyền để nhận nhắc ngay cả khi chuyển tab'}
-              </div>
-            </div>
-            {notifPerm === 'granted' ? (
-              <AppleSwitch
-                checked={reminderSettings.notifyDesktop}
-                onChange={(v) => updateReminderSettings({ notifyDesktop: v })}
-                label={<span className="sr-only">Thông báo trình duyệt Desktop</span>}
-                className="gap-0 shrink-0"
-              />
-            ) : (
-              <button
-                type="button"
-                onClick={handleRequestNotif}
-                className="h-8 px-3.5 rounded-full bg-[#0071e3] hover:bg-[#0077ed] text-white text-[12px] font-semibold shrink-0 transition-[background-color,transform] duration-micro ease-spring active:scale-[0.96] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa] focus-visible:ring-offset-1"
-              >
-                Cấp quyền
-              </button>
-            )}
-          </div>
-
-          {/* SMTP Email Toggle */}
-          <div className="p-3.5 rounded-2xl bg-[#f8f8fa] dark:bg-[#252528] border border-black/[0.06] dark:border-white/[0.08] space-y-2.5">
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2">
-                <SFEnvelope size={14} aria-hidden="true" className="text-[#0071e3] dark:text-[#4da6ff]" />
-                <span className="text-[13px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
-                  Gửi email nhắc qua SMTP
-                </span>
-              </div>
-              <AppleSwitch
-                checked={reminderSettings.notifyEmail}
-                onChange={(v) => updateReminderSettings({ notifyEmail: v })}
-                label={<span className="sr-only">Gửi email nhắc qua SMTP</span>}
-                className="gap-0 shrink-0"
+              <AppleListbox
+                compact
+                usePortal
+                infiniteLoop
+                align="end"
+                popoverWidth={128}
+                value={`${String(reminderSettings.notifyHour).padStart(2, '0')}:${String(Math.floor((reminderSettings.notifyMinute ?? 0) / 5) * 5).padStart(2, '0')}`}
+                onChange={(val) => {
+                  const [hStr, mStr] = val.split(':');
+                  const notifyHour = Number(hStr);
+                  const notifyMinute = Number(mStr);
+                  if (Number.isInteger(notifyHour) && Number.isInteger(notifyMinute)) {
+                    updateReminderSettings({ notifyHour, notifyMinute });
+                  }
+                }}
+                options={NOTIFY_TIME_OPTIONS}
+                className="w-[100px] shrink-0"
+                triggerClassName="h-9 rounded-xl bg-[#f2f2f7] dark:bg-[#2c2c2e] border-0 shadow-none font-semibold tabular-nums text-[13.5px]"
               />
             </div>
-            {reminderSettings.notifyEmail && (
-              <div>
-                <label
-                  htmlFor="po-reminder-email"
-                  className="block text-[12px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] mb-1"
-                >
-                  Email nhận thông báo
-                </label>
-                <input
-                  id="po-reminder-email"
-                  type="email"
-                  value={emailInput}
-                  onChange={(e) => setEmailInput(e.target.value)}
-                  placeholder="buyer@company.vn"
-                  className="w-full h-9 px-3 rounded-xl bg-white dark:bg-[#1c1c1e] border border-black/12 dark:border-white/15 text-[16px] sm:text-[13.5px] text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#6e6e73] dark:placeholder:text-[#98989f] outline-none focus:border-[#0071e3] focus:ring-2 focus:ring-[#0071e3]/20 transition-colors duration-micro"
-                />
-              </div>
-            )}
           </div>
         </div>
 
-      <div className="px-5 py-3.5 border-t border-black/[0.06] dark:border-white/10 bg-[#f8f8fa] dark:bg-[#161618] flex justify-end gap-2">
+        {/* Group 2: Notification Channels */}
+        <div className="space-y-1.5">
+          <div className="px-1.5 text-[11px] font-semibold uppercase tracking-[0.04em] text-[#6e6e73] dark:text-[#98989f]">
+            Kênh thông báo
+          </div>
+          <div className="rounded-[16px] bg-white dark:bg-[#1c1c1e] px-4 divide-y divide-black/[0.055] dark:divide-white/[0.07] shadow-[0_1px_2px_rgba(0,0,0,0.03)] dark:shadow-none">
+            <div className="flex items-center justify-between gap-3 py-3">
+              <div className="min-w-0">
+                <div className="text-[13.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
+                  Thông báo trình duyệt
+                </div>
+                <div className="text-[12px] text-[#6e6e73] dark:text-[#a1a1a6] mt-0.5 leading-snug">
+                  {notifPerm === 'granted'
+                    ? 'Đã cấp quyền hiển thị thông báo ngoài màn hình Desktop'
+                    : notifPerm === 'denied'
+                    ? 'Trình duyệt đang chặn thông báo Desktop'
+                    : 'Cấp quyền để nhận nhắc Desktop ngay cả khi chuyển tab'}
+                </div>
+              </div>
+              {notifPerm === 'granted' ? (
+                <AppleSwitch
+                  checked={reminderSettings.notifyDesktop}
+                  onChange={(v) => updateReminderSettings({ notifyDesktop: v })}
+                  label={<span className="sr-only">Thông báo trình duyệt</span>}
+                  className="gap-0 shrink-0"
+                />
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleRequestNotif}
+                  className="h-8 px-3.5 rounded-full bg-[#0071e3] hover:bg-[#0077ed] text-white text-[12px] font-semibold shrink-0 transition-[background-color,transform] duration-micro ease-spring active:scale-[0.96] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa] focus-visible:ring-offset-1"
+                >
+                  Cấp quyền
+                </button>
+              )}
+            </div>
+
+            <div className="py-3 space-y-2.5">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2 min-w-0">
+                  <SFEnvelope size={14} aria-hidden="true" className="text-[#0071e3] dark:text-[#4da6ff] shrink-0" />
+                  <span className="text-[13.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
+                    Gửi email nhắc qua SMTP
+                  </span>
+                </div>
+                <AppleSwitch
+                  checked={reminderSettings.notifyEmail}
+                  onChange={(v) => updateReminderSettings({ notifyEmail: v })}
+                  label={<span className="sr-only">Gửi email nhắc qua SMTP</span>}
+                  className="gap-0 shrink-0"
+                />
+              </div>
+              {reminderSettings.notifyEmail && (
+                <div>
+                  <label
+                    htmlFor="po-reminder-email"
+                    className="block text-[12px] font-semibold text-[#6e6e73] dark:text-[#a1a1a6] mb-1"
+                  >
+                    Email nhận thông báo
+                  </label>
+                  <input
+                    id="po-reminder-email"
+                    type="email"
+                    value={emailInput}
+                    onChange={(e) => setEmailInput(e.target.value)}
+                    placeholder="buyer@company.vn"
+                    className="w-full h-9 px-3 rounded-xl bg-[#f2f2f7] dark:bg-[#2c2c2e] text-[16px] sm:text-[13.5px] text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#6e6e73] dark:placeholder:text-[#98989f] outline-none focus:ring-2 focus:ring-[#0071e3]/30 dark:focus:ring-[#2997ff]/35 transition-shadow duration-micro"
+                  />
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="px-5 py-3.5 border-t border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#1c1c1e] flex justify-end gap-2">
         <button
           type="button"
           onClick={onClose}
