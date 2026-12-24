@@ -1116,16 +1116,14 @@
   box-shadow: none;
 }
 
-/* Apple 2027 HIG Contextual Surface Polarity: Variant A (Elevated Capsule on Page Canvas) */
+/* Apple HIG UISegmentedControl / macOS Sequoia: Borderless Adaptive tertiarySystemFill */
 .liquid-glass-segmented-track {
-  background: #ffffff;
-  border: 1px solid rgba(15, 23, 42, 0.05);
-  box-shadow:
-    0 1px 3px rgba(15, 23, 42, 0.06),
-    0 1px 2px rgba(15, 23, 42, 0.04);
+  background: rgba(118, 118, 128, 0.13);
+  border: none;
+  box-shadow: none;
   border-radius: 9999px;
   padding: 3px;
-  height: 38px;
+  height: 36px;
   box-sizing: border-box;
   display: inline-flex;
   align-items: center;
@@ -1143,55 +1141,28 @@
 }
 
 .dark .liquid-glass-segmented-track {
-  background: #1a1a22;
-  border: 1px solid rgba(255, 255, 255, 0.07);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.36);
+  background: rgba(255, 255, 255, 0.09);
+  border: none;
+  box-shadow: none;
 }
 
-/* Elevated Capsule Active Pill (Tinted Apple Blue Wash on Solid Surface) */
+/* Apple HIG Borderless Neutral Active Pill (Zero Blue Ring, Soft Elevation Shadow) */
 .liquid-lens-pill-active {
-  background: #eaf3ff;
-  border-radius: 9999px;
+  background: #ffffff;
   border: none;
-  box-shadow: inset 0 0 0 1px rgba(0, 113, 227, 0.14);
+  border-radius: 9999px;
+  box-shadow:
+    0 2px 6px rgba(0, 0, 0, 0.10),
+    0 1px 2px rgba(0, 0, 0, 0.05);
 }
 
 .dark .liquid-lens-pill-active {
-  background: rgba(10, 132, 255, 0.22);
+  background: #464652;
+  border: none;
   border-radius: 9999px;
-  border: none;
-  box-shadow: inset 0 0 0 1px rgba(100, 181, 255, 0.26);
-}
-
-/* Apple 2027 HIG Contextual Surface Polarity: Variant B (Recessed Well inside Card/Modal/Popover) */
-.liquid-glass-segmented-track.segmented-track-recessed {
-  background: #eef0f5;
-  border: none;
-  box-shadow: inset 0 0.5px 1.5px rgba(15, 23, 42, 0.06);
-  padding: 3px;
-  height: 36px;
-}
-
-.dark .liquid-glass-segmented-track.segmented-track-recessed {
-  background: #111117;
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  box-shadow: inset 0 1px 1.5px rgba(0, 0, 0, 0.38);
-}
-
-.segmented-track-recessed .liquid-lens-pill-active {
-  background: #ffffff;
-  border: none;
   box-shadow:
-    0 1px 3px rgba(15, 23, 42, 0.09),
-    0 0.5px 1px rgba(15, 23, 42, 0.05);
-}
-
-.dark .segmented-track-recessed .liquid-lens-pill-active {
-  background: #2f2f3d;
-  border: none;
-  box-shadow:
-    inset 0 0.5px 0 rgba(255, 255, 255, 0.14),
-    0 1.5px 4px rgba(0, 0, 0, 0.42);
+    0 2px 6px rgba(0, 0, 0, 0.36),
+    0 1px 2px rgba(0, 0, 0, 0.20);
 }
 
 /* ==========================================================================
@@ -2868,37 +2839,23 @@ summary:focus-visible,
 /* Accessibility: Honor Reduce Transparency */
 @media (prefers-reduced-transparency: reduce) {
   .liquid-glass-segmented-track {
-    background: #ffffff !important;
-    border: 1px solid rgba(15, 23, 42, 0.05) !important;
+    background: #e4e5ea !important;
+    border: none !important;
   }
   .liquid-lens-pill-active {
-    background: #eaf3ff !important;
+    background: #ffffff !important;
     border: none !important;
   }
   .dark .liquid-glass-segmented-track {
-    background: #1a1a22 !important;
-    border: 1px solid rgba(255, 255, 255, 0.07) !important;
+    background: #2c2c34 !important;
+    border: none !important;
   }
   .dark .liquid-lens-pill-active {
-    background: rgba(10, 132, 255, 0.22) !important;
+    background: #4a4a56 !important;
     border: none !important;
-  }
-  .liquid-glass-segmented-track.segmented-track-recessed {
-    background: #eef0f5 !important;
-    border: none !important;
-  }
-  .segmented-track-recessed .liquid-lens-pill-active {
-    background: #ffffff !important;
-    border: none !important;
-  }
-  .dark .liquid-glass-segmented-track.segmented-track-recessed {
-    background: #111117 !important;
-    border: 1px solid rgba(255, 255, 255, 0.06) !important;
-  }
-  .dark .segmented-track-recessed .liquid-lens-pill-active {
-    background: #2f2f3d !important;
-    border: none !important;
-    box-shadow: 0 1.5px 4px rgba(0, 0, 0, 0.45) !important;
+    box-shadow:
+      0 2px 6px rgba(0, 0, 0, 0.36),
+      0 1px 2px rgba(0, 0, 0, 0.20) !important;
   }
 
   [data-layout-id="active-navigation-pill"] {
@@ -4224,8 +4181,7 @@ button:not(:disabled):not([data-no-motion]):active,
 
 /* Apple HIG & WCAG 2.2 Comfortable Touch Target Ergonomics on Phones & Tablets */
 @media (pointer: coarse) {
-  .liquid-glass-segmented-track,
-  .liquid-glass-segmented-track.segmented-track-recessed {
+  .liquid-glass-segmented-track {
     height: 42px;
   }
 

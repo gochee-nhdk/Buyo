@@ -553,39 +553,26 @@ async function runTests() {
     '11.5c: StoreTableRow, AccountTableRow, POTableRow, and LinkTableRow all use the unified emerald Click-to-Copy pattern'
   );
 
-  // 11.6: Segmented Control Visibility Guard (Apple 2027 HIG borderless Light + subtle-recessed Dark)
+  // 11.6: Segmented Control Visibility Guard (Apple HIG Borderless Adaptive tertiarySystemFill)
   const lightSegTrackBlock = indexCssText.match(/\.liquid-glass-segmented-track\s*\{([\s\S]*?)\}/)?.[1] ?? '';
   const lightSegPillBlock = indexCssText.match(/\.liquid-lens-pill-active\s*\{([\s\S]*?)\}/)?.[1] ?? '';
   const darkSegTrackBlock = indexCssText.match(/\.dark\s+\.liquid-glass-segmented-track\s*\{([\s\S]*?)\}/)?.[1] ?? '';
   const darkSegPillBlock = indexCssText.match(/\.dark\s+\.liquid-lens-pill-active\s*\{([\s\S]*?)\}/)?.[1] ?? '';
-  const lightRecessedTrackBlock =
-    indexCssText.match(/\.liquid-glass-segmented-track\.segmented-track-recessed\s*\{([\s\S]*?)\}/)?.[1] ?? '';
-  const darkRecessedTrackBlock =
-    indexCssText.match(/\.dark\s+\.liquid-glass-segmented-track\.segmented-track-recessed\s*\{([\s\S]*?)\}/)?.[1] ?? '';
-  const lightRecessedPillBlock =
-    indexCssText.match(/(?<!\.dark\s)\.segmented-track-recessed\s+\.liquid-lens-pill-active\s*\{([\s\S]*?)\}/)?.[1] ?? '';
-  const darkRecessedPillBlock =
-    indexCssText.match(/\.dark\s+\.segmented-track-recessed\s+\.liquid-lens-pill-active\s*\{([\s\S]*?)\}/)?.[1] ?? '';
   assert(
-    /background:\s*#ffffff\s*;/.test(lightSegTrackBlock) &&
-      !lightSegTrackBlock.includes('#e5e7ed') &&
-      !lightSegTrackBlock.includes('#dde1eb') &&
-      !lightSegTrackBlock.includes('rgba(0, 0, 0, 0.06)') &&
-      /background:\s*#eaf3ff\s*;/.test(lightSegPillBlock) &&
+    /background:\s*rgba\(118,\s*118,\s*128,\s*0\.13\)\s*;/.test(lightSegTrackBlock) &&
+      /border:\s*none\s*;/.test(lightSegTrackBlock) &&
+      /background:\s*#ffffff\s*;/.test(lightSegPillBlock) &&
       /border:\s*none\s*;/.test(lightSegPillBlock) &&
-      /background:\s*#1a1a22\s*;/.test(darkSegTrackBlock) &&
-      /border:\s*1px solid/.test(darkSegTrackBlock) &&
-      /background:\s*rgba\(10,\s*132,\s*255,\s*0\.22\)\s*;/.test(darkSegPillBlock) &&
+      !lightSegPillBlock.includes('rgba(0, 113, 227') &&
+      /background:\s*rgba\(255,\s*255,\s*255,\s*0\.09\)\s*;/.test(darkSegTrackBlock) &&
+      /border:\s*none\s*;/.test(darkSegTrackBlock) &&
+      /background:\s*#464652\s*;/.test(darkSegPillBlock) &&
       /border:\s*none\s*;/.test(darkSegPillBlock) &&
-      /background:\s*#eef0f5\s*;/.test(lightRecessedTrackBlock) &&
-      /border:\s*none\s*;/.test(lightRecessedTrackBlock) &&
-      /background:\s*#ffffff\s*;/.test(lightRecessedPillBlock) &&
-      /border:\s*none\s*;/.test(lightRecessedPillBlock) &&
-      /background:\s*#111117\s*;/.test(darkRecessedTrackBlock) &&
-      /border:\s*1px solid/.test(darkRecessedTrackBlock) &&
-      /background:\s*#2f2f3d\s*;/.test(darkRecessedPillBlock) &&
-      /border:\s*none\s*;/.test(darkRecessedPillBlock),
-    '11.6a: Segmented controls implement Apple 2027 HIG Contextual Surface Polarity (Elevated Capsule on canvas & Recessed Well inside cards/popovers)'
+      !darkSegPillBlock.includes('rgba(100, 181, 255') &&
+      !darkSegPillBlock.includes('rgba(10, 132, 255') &&
+      !indexCssText.includes('.segmented-track-recessed') &&
+      !indexCssText.includes('.segmented-track-elevated'),
+    '11.6a: Segmented controls use unified borderless Apple HIG tertiarySystemFill tracks and neutral elevated pills with zero blue rings'
   );
   const segNavSource = fs.readFileSync(
     path.join(srcRoot, 'components', 'ui', 'SegmentedNavigation.tsx'),

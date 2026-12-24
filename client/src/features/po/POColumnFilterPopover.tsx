@@ -165,7 +165,7 @@ const PopoverSortSegmented: React.FC<PopoverSortSegmentedProps> = ({
       ref={trackRef}
       role="radiogroup"
       aria-label={ariaLabel}
-      className="liquid-glass-segmented-track segmented-track-recessed touch-manipulation p-[3px] !grid grid-cols-3 w-full relative select-none"
+      className="liquid-glass-segmented-track touch-manipulation p-[3px] !grid grid-cols-3 w-full relative select-none"
     >
       <div
         ref={pillRef}
@@ -192,7 +192,7 @@ const PopoverSortSegmented: React.FC<PopoverSortSegmentedProps> = ({
               'group touch-manipulation transform-gpu relative z-10 inline-flex h-[30px] items-center justify-center rounded-pill text-[12px] leading-none select-none cursor-pointer px-2 active:scale-[0.98] active:duration-press focus:outline-none focus-visible:ring-2 focus-visible:ring-macos-blue/50 transition-[color,background-color,transform] duration-hover ease-spring',
               active
                 ? 'font-semibold text-[#0066cc] dark:text-white'
-                : 'font-medium text-[#3a3a3f] dark:text-[#c8c8d4] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'
+                : 'font-medium text-[#48484d] dark:text-[#c4c4ce] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'
             )}
           >
             <span className="inline-grid max-w-full">
