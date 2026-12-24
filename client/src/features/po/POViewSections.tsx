@@ -170,7 +170,7 @@ export const POListSection: React.FC<POListSectionProps> = React.memo(
           <div className="overflow-x-auto scrollbar-thin">
             <table className="w-full min-w-[1060px] table-fixed text-left border-collapse text-[13px] text-[#1d1d1f] dark:text-[#f5f5f7]">
               {PO_TABLE_COLGROUP}
-              <thead className="bg-[#eef0f5] dark:bg-[#25252b] border-b border-black/[0.08] dark:border-white/[0.10] text-[12px] font-bold tracking-[0.01em] text-[#1d1d1f] dark:text-[#f5f5f7] select-none">
+              <thead className="bg-[var(--fm-surface-table-head)] border-b border-[var(--fm-border-table-head)] text-[12px] font-bold tracking-[0.01em] text-[#1d1d1f] dark:text-[#ffffff] select-none">
                 <tr>
                   <th className="pl-3 pr-1.5 py-2.5 text-center">
                     <input
@@ -375,10 +375,10 @@ export const POSupplierSection: React.FC<POSupplierSectionProps> = React.memo(
       <div className="[contain:layout_style]">
         {/* Shared Interactive Column Header - 1:1 identical surface, height, and column alignment with POListSection */}
         {isDesktop && visibleSupplierGroups.length > 0 && (
-          <div className="overflow-x-auto scrollbar-none bg-[#eef0f5] dark:bg-[#25252b] border-b border-black/[0.08] dark:border-white/[0.10]">
+          <div className="overflow-x-auto scrollbar-none bg-[var(--fm-surface-table-head)] border-b border-[var(--fm-border-table-head)]">
             <table className="w-full min-w-[1060px] table-fixed text-left border-collapse text-[12px] select-none">
               {PO_TABLE_COLGROUP}
-              <thead className="text-[#1d1d1f] dark:text-[#f5f5f7] font-bold tracking-[0.01em]">
+              <thead className="bg-[var(--fm-surface-table-head)] text-[#1d1d1f] dark:text-[#ffffff] font-bold tracking-[0.01em]">
                 <tr>
                   <th className="pl-3 pr-1.5 py-2.5 text-center">
                     <input
@@ -454,7 +454,7 @@ export const POSupplierSection: React.FC<POSupplierSectionProps> = React.memo(
           </div>
         )}
 
-        <div className="divide-y divide-black/[0.06] dark:divide-white/[0.08]">
+        <div className="divide-y divide-[rgba(15,23,42,0.08)] dark:divide-white/[0.09]">
           {visibleSupplierGroups.map((group, groupIdx) => {
             const isExpanded = isVendorGroupExpanded(group.key, groupIdx);
             const rowLimit = groupRowLimits[group.key] ?? SUPPLIER_GROUP_INITIAL_ROWS;
@@ -465,14 +465,16 @@ export const POSupplierSection: React.FC<POSupplierSectionProps> = React.memo(
               <div
                 key={group.key}
                 className={cn(
-                  'bg-white dark:bg-[#1c1c1e]',
+                  'bg-[var(--fm-surface-card)]',
                   !isExpanded && '[content-visibility:auto] [contain-intrinsic-size:auto_52px]'
                 )}
               >
                 <div
                   className={cn(
-                    'px-3 sm:px-3.5 py-2.5 bg-[#f5f6fa] dark:bg-[#23232a] hover:bg-[#ebedf4] dark:hover:bg-[#2c2c35] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-2.5 transition-colors duration-micro select-none',
-                    isExpanded && 'border-l-[3px] border-l-[#0071e3]/75 dark:border-l-[#0a84ff]/80'
+                    'px-3 sm:px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-2.5 transition-colors duration-micro select-none',
+                    isExpanded
+                      ? 'bg-[var(--fm-surface-table-group)] hover:bg-[var(--fm-surface-table-group-hover)] border-l-[3px] border-l-[#0071e3] dark:border-l-[#0a84ff]'
+                      : 'bg-[var(--fm-surface-card)] hover:bg-[var(--fm-surface-row-hover)]'
                   )}
                 >
                   <div className="flex items-start sm:items-center gap-2 min-w-0 sm:flex-1">

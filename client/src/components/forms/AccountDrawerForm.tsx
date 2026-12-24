@@ -259,7 +259,7 @@ export const AccountDrawerForm: React.FC<AccountDrawerFormProps> = ({
               onChange={setFavorite}
               label={
                 <span className="text-[12.5px] font-medium text-[#1d1d1f] dark:text-white">
-                  Đánh dấu tài khoản yêu thích (Ghim lên đầu danh sách)
+                  Đánh dấu yêu thích và ghim lên đầu danh sách
                 </span>
               }
               title="Ghim tài khoản này lên đầu danh sách"

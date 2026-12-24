@@ -1645,7 +1645,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
       />
 
       {/* Main PO Table / Empty State - aligned 1:1 with Buyo elevated Layer-2 Solid-Surface */}
-      <div className="rounded-[22px] bg-white dark:bg-[#1c1c1e] overflow-hidden shadow-[0_8px_28px_rgba(0,0,0,0.04)] dark:shadow-[0_8px_28px_rgba(0,0,0,0.42)]">
+      <div className="rounded-[22px] bg-[var(--fm-surface-card)] overflow-hidden shadow-[var(--fm-shadow-md),0_0_0_1px_rgba(15,23,42,0.06)] dark:shadow-[var(--fm-shadow-md),0_0_0_1px_rgba(255,255,255,0.08)]">
         {loading && !initialized ? (
           <div className="p-10 text-center text-[13.5px] text-[#6e6e73] dark:text-[#a1a1a6]">
             Đang tải danh sách đơn mua hàng...

@@ -630,7 +630,7 @@ export const AppShell: React.FC = () => {
   }
 
   return (
-    <div className="h-screen h-[100dvh] w-full bg-[#f8f9fc] dark:bg-[#070709] flex flex-col md:flex-row text-[#1d1d1f] dark:text-[#f5f5f7] font-sans antialiased relative overflow-hidden select-none">
+    <div className="h-screen h-[100dvh] w-full bg-[var(--fm-canvas)] flex flex-col md:flex-row text-[#1d1d1f] dark:text-[#f5f5f7] font-sans antialiased relative overflow-hidden select-none">
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-[calc(env(safe-area-inset-top,0px)+0.75rem)] focus:left-[calc(env(safe-area-inset-left,0px)+0.75rem)] focus:z-spotlight focus:px-4 focus:py-2 focus:rounded-full focus:bg-[#0071e3] focus:text-white focus:text-[13px] focus:font-semibold focus:shadow-lg focus:outline-none focus:ring-2 focus:ring-white/80"
@@ -789,14 +789,14 @@ export const AppShell: React.FC = () => {
       </aside>
 
       {/* ─────────────────── Main Content Canvas ─────────────────── */}
-      <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden relative z-10 bg-[#f8f9fc] dark:bg-[#121216]">
+      <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden relative z-10 bg-[var(--fm-canvas)]">
         {/* Topbar: Hardware-Accelerated Solid-Surface Bar */}
         <header
           className={cn(
             "min-h-[calc(3.75rem+env(safe-area-inset-top,0px))] pt-[env(safe-area-inset-top,0px)] pl-[max(0.75rem,env(safe-area-inset-left,0px))] pr-[max(0.75rem,env(safe-area-inset-right,0px))] sm:pl-[max(1.5rem,env(safe-area-inset-left,0px))] sm:pr-[max(1.5rem,env(safe-area-inset-right,0px))] shrink-0 border-b flex items-center justify-between z-20 transition-[background-color,border-color] duration-hover ease-out",
             isScrolled
-              ? "bg-white dark:bg-[#1c1c1e] border-black/[0.08] dark:border-white/10 shadow-[0_4px_16px_-2px_rgba(0,0,0,0.06),inset_0_-0.5px_0_rgba(255,255,255,0.1)] dark:shadow-[0_4px_16px_-2px_rgba(0,0,0,0.35),inset_0_-0.5px_0_rgba(255,255,255,0.05)]"
-              : "bg-white dark:bg-[#1c1c1e] border-black/[0.04] dark:border-white/[0.06]"
+              ? "bg-[var(--fm-surface-chrome)] border-[rgba(15,23,42,0.08)] dark:border-white/[0.08] shadow-[0_4px_16px_-2px_rgba(15,23,42,0.07)] dark:shadow-[0_4px_16px_-2px_rgba(0,0,0,0.42)]"
+              : "bg-[var(--fm-surface-chrome)] border-[rgba(15,23,42,0.08)] dark:border-white/[0.08]"
           )}
         >
           <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">

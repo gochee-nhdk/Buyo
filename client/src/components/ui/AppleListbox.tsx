@@ -284,7 +284,7 @@ export const AppleListbox: React.FC<AppleListboxProps> = ({
       }
       className={cn(
         !usePortal && 'absolute left-0 right-0 top-full mt-1.5 z-50',
-        'flex flex-col overflow-hidden rounded-[18px] bg-white dark:bg-[#1c1c1e] border border-black/[0.08] dark:border-white/[0.14] p-1.5 shadow-fm-popover dark:shadow-fm-popover-dark select-none text-left',
+        'flex flex-col overflow-hidden rounded-[18px] bg-white dark:bg-[#272733] border border-[rgba(15,23,42,0.10)] dark:border-white/[0.14] p-1.5 shadow-fm-popover dark:shadow-fm-popover-dark select-none text-left',
         isExiting
           ? coords?.placement === 'top'
             ? 'apple-picker-close-up pointer-events-none'
@@ -298,7 +298,7 @@ export const AppleListbox: React.FC<AppleListboxProps> = ({
       <div
         ref={listRef}
         onScroll={infiniteLoop ? handleLoopScroll : undefined}
-        className="relative flex-1 min-h-0 max-h-[216px] overflow-y-auto overscroll-contain scroll-py-1 flex flex-col gap-0.5 scrollbar-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="relative flex-1 min-h-0 max-h-[232px] pb-1.5 scroll-pb-2 overflow-y-auto overscroll-contain scroll-py-1 flex flex-col gap-0.5 scrollbar-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {(infiniteLoop && normalizedOptions.length > 0 ? [0, 1, 2] : [1]).map((copyIdx) =>
           normalizedOptions.map((opt, optIdx) => {
@@ -418,7 +418,7 @@ export const AppleListbox: React.FC<AppleListboxProps> = ({
           compact ? 'px-3 py-1.5 rounded-control text-[12.5px]' : 'px-3.5 py-2.5 rounded-control',
           disabled
             ? 'opacity-40 cursor-not-allowed bg-fm-parchment dark:bg-white/5 border-black/10 dark:border-white/10 text-[#6e6e73] dark:text-[#8e8e93]'
-            : 'cursor-pointer border bg-white dark:bg-[#1c1c1e] text-fm-textPrimary shadow-2xs',
+            : 'cursor-pointer border bg-[var(--fm-surface-input)] text-fm-textPrimary shadow-2xs',
           !disabled && isOpen
             ? 'border-[#0071e3] dark:border-[#2997ff] ring-2 ring-[#0071e3]/20 dark:ring-[#2997ff]/25'
             : !disabled && 'border-black/10 dark:border-white/12 hover:border-black/20 dark:hover:border-white/25',

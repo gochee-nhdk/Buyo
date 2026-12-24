@@ -438,9 +438,88 @@ async function runTests() {
   );
   assert(
     sunkenPoViolations.length === 0 &&
-      poViewSectionsSrc.includes('bg-[#eef0f5] dark:bg-[#25252b]') &&
-      poTableRowSrc.includes('bg-white dark:bg-[#1c1c1e]'),
-    `11.2: PO module has zero sunken dark:bg-[#141418] surfaces (found: ${sunkenPoViolations.join(', ')}) and separates thead (#eef0f5/#25252b) from tbody (#ffffff/#1c1c1e)`
+      poViewSectionsSrc.includes('bg-[var(--fm-surface-table-head)]') &&
+      poViewSectionsSrc.includes('bg-[var(--fm-surface-table-group)]') &&
+      poTableRowSrc.includes('bg-[var(--fm-surface-card)]'),
+    `11.2: PO module has zero sunken dark:bg-[#141418] surfaces (found: ${sunkenPoViolations.join(', ')}) and uses tokenized 6-tier surfaces`
+  );
+
+  // 11.3: 6-Tier Solid-Surface Layer System & RGB separation invariants (Light & Dark)
+  const parseHexRgb = (hex: string): [number, number, number] => {
+    const clean = hex.replace('#', '');
+    return [
+      parseInt(clean.slice(0, 2), 16),
+      parseInt(clean.slice(2, 4), 16),
+      parseInt(clean.slice(4, 6), 16),
+    ];
+  };
+  const avgRgbDelta = (a: string, b: string): number => {
+    const [ar, ag, ab] = parseHexRgb(a);
+    const [br, bg, bb] = parseHexRgb(b);
+    return (Math.abs(ar - br) + Math.abs(ag - bg) + Math.abs(ab - bb)) / 3;
+  };
+  const extractTokenMap = (block: string): Record<string, string> => {
+    const map: Record<string, string> = {};
+    for (const m of block.matchAll(/(--fm-[a-z0-9-]+):\s*(#[0-9a-fA-F]{6})\s*;/g)) {
+      map[m[1]] = m[2].toLowerCase();
+    }
+    return map;
+  };
+  const rootMatch = indexCssText.match(/:root\s*\{([\s\S]*?)\n  \}/);
+  const darkMatch = indexCssText.match(/\.dark\s*\{([\s\S]*?)\n  \}/);
+  const lightTokens = rootMatch ? extractTokenMap(rootMatch[1]) : {};
+  const darkTokens = darkMatch ? extractTokenMap(darkMatch[1]) : {};
+  const requiredTierTokens = [
+    '--fm-canvas',
+    '--fm-surface-chrome',
+    '--fm-surface-card',
+    '--fm-surface-table-head',
+    '--fm-surface-table-group',
+    '--fm-surface-modal',
+    '--fm-surface-input',
+  ];
+  const missingLightTokens = requiredTierTokens.filter((k) => !lightTokens[k]);
+  const missingDarkTokens = requiredTierTokens.filter((k) => !darkTokens[k]);
+  assert(
+    missingLightTokens.length === 0 && missingDarkTokens.length === 0,
+    `11.3a: 6-tier surface tokens exist in :root (missing: ${missingLightTokens.join(', ')}) and .dark (missing: ${missingDarkTokens.join(', ')})`
+  );
+  assert(
+    avgRgbDelta(lightTokens['--fm-canvas'], lightTokens['--fm-surface-card']) >= 16 &&
+      avgRgbDelta(lightTokens['--fm-surface-card'], lightTokens['--fm-surface-table-head']) >= 20 &&
+      avgRgbDelta(lightTokens['--fm-surface-modal'], lightTokens['--fm-surface-input']) >= 10,
+    '11.3b: Light mode achieves clear RGB separation across canvas/card, card/table-head, and modal/input'
+  );
+  assert(
+    avgRgbDelta(darkTokens['--fm-canvas'], darkTokens['--fm-surface-card']) >= 16 &&
+      avgRgbDelta(darkTokens['--fm-surface-card'], darkTokens['--fm-surface-table-head']) >= 14 &&
+      avgRgbDelta(darkTokens['--fm-surface-modal'], darkTokens['--fm-surface-input']) >= 10,
+    '11.3c: Dark mode achieves clear RGB separation across canvas/card, card/table-head, and modal/input'
+  );
+
+  // 11.4: Ensure no app <thead> (excluding isolated spreadsheet paper viewer) reverts to washed-out legacy colors
+  const theadViolations: string[] = [];
+  const legacyTheadRe = /bg-black\/\[0\.03\]|bg-\[#f8f8fa\]|dark:bg-\[#141418\]|dark:bg-\[#19191f\]/;
+  const scanTheads = (dir: string) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const fullPath = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        scanTheads(fullPath);
+      } else if (entry.name.endsWith('.tsx') && entry.name !== 'ExcelSpreadsheetViewer.tsx') {
+        const text = fs.readFileSync(fullPath, 'utf8');
+        const matches = text.match(/<thead\b[^>]*>/g) || [];
+        for (const tag of matches) {
+          if (legacyTheadRe.test(tag)) {
+            theadViolations.push(`${path.relative(srcRoot, fullPath)} -> ${tag}`);
+          }
+        }
+      }
+    }
+  };
+  scanTheads(srcRoot);
+  assert(
+    theadViolations.length === 0,
+    `11.4: Zero washed-out legacy <thead> classes across client/src (found: ${theadViolations.join('; ')})`
   );
 
   console.log('\n=== ALL COMMERCIAL RELEASE QA UNIT TESTS PASSED! ===');

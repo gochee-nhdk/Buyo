@@ -290,16 +290,30 @@
     --motion-ease-exit: cubic-bezier(0.32, 0, 0.67, 0);
     --motion-ease-bounce: cubic-bezier(0.34, 1.18, 0.64, 1);
     --motion-ease-iris: cubic-bezier(0.22, 1, 0.36, 1);
-    --background: #f5f5f7;
+    --background: #e9ecf2;
     --foreground: #1d1d1f;
     --surface: #ffffff;
-    --surface-elevated: #fafafc;
-    --muted: #f0f0f2;
+    --surface-elevated: #ffffff;
+    --muted: #dfe4ee;
     --muted-foreground: #76767b;
-    --border: #e0e0e0;
+    --border: rgba(15, 23, 42, 0.10);
     --primary: #0066cc;
     --primary-foreground: #ffffff;
     --sidebar-width: 228px;
+
+    /* 6-Tier Solid-Surface Layer System (Light - Single Source of Truth) */
+    --fm-canvas: #e9ecf2;
+    --fm-surface-chrome: #f7f8fb;
+    --fm-surface-card: #ffffff;
+    --fm-surface-table-head: #dfe4ee;
+    --fm-surface-table-group: #eef1f7;
+    --fm-surface-table-group-hover: #e4e9f2;
+    --fm-surface-row-hover: #f1f5fc;
+    --fm-surface-row-selected: #e4effd;
+    --fm-surface-modal: #ffffff;
+    --fm-surface-input: #f1f3f8;
+    --fm-surface-input-focus: #ffffff;
+    --fm-border-table-head: rgba(15, 23, 42, 0.11);
 
     /* Semantic Apple HIG Surface, Text & Status Tokens (Light) */
     --fm-text-primary: #1d1d1f;
@@ -312,15 +326,13 @@
     --fm-danger: #ff383c;
     --fm-info: #0088ff;
     --fm-focus-ring: rgba(0, 136, 255, 0.50);
-    --fm-surface-card: #ffffff;
-    --fm-surface-modal: #ffffff;
-    --fm-border-hairline: rgba(0, 0, 0, 0.08);
-    --fm-border-strong: rgba(0, 0, 0, 0.14);
-    --fm-scrim: rgba(0, 0, 0, 0.42);
-    --fm-shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.04);
-    --fm-shadow-sm: 0 2px 8px -2px rgba(0, 0, 0, 0.06), 0 1px 2px rgba(0, 0, 0, 0.04);
-    --fm-shadow-md: 0 8px 24px -6px rgba(0, 0, 0, 0.09), 0 2px 6px -1px rgba(0, 0, 0, 0.04);
-    --fm-shadow-modal: 0 20px 50px -12px rgba(0, 0, 0, 0.18), 0 4px 12px -2px rgba(0, 0, 0, 0.06);
+    --fm-border-hairline: rgba(15, 23, 42, 0.08);
+    --fm-border-strong: rgba(15, 23, 42, 0.14);
+    --fm-scrim: rgba(15, 23, 42, 0.45);
+    --fm-shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.05);
+    --fm-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05), 0 6px 18px -4px rgba(15, 23, 42, 0.07);
+    --fm-shadow-md: 0 1px 2px rgba(15, 23, 42, 0.05), 0 8px 24px -6px rgba(15, 23, 42, 0.08);
+    --fm-shadow-modal: 0 24px 56px -12px rgba(15, 23, 42, 0.22), 0 4px 14px -2px rgba(15, 23, 42, 0.08);
     
     /* Concentric Corner Radii Family (macOS 27: outerRadius = innerRadius + padding) */
     --window-radius: 28px;
@@ -401,15 +413,29 @@
     --macos-traffic-zoom: #27C93F;
   }
   .dark {
-    --background: #0f0f13;
+    --background: #09090d;
     --foreground: #ffffff;
-    --surface: #1c1c21;
-    --surface-elevated: #26262d;
-    --muted: #222228;
+    --surface: #1a1a21;
+    --surface-elevated: #292935;
+    --muted: #22222c;
     --muted-foreground: #a1a1aa;
     --border: rgba(255, 255, 255, 0.14);
     --primary: #2997ff;
     --primary-foreground: #ffffff;
+
+    /* 6-Tier Solid-Surface Layer System (Dark - Single Source of Truth) */
+    --fm-canvas: #09090d;
+    --fm-surface-chrome: #111116;
+    --fm-surface-card: #1a1a21;
+    --fm-surface-table-head: #292935;
+    --fm-surface-table-group: #22222c;
+    --fm-surface-table-group-hover: #2b2b38;
+    --fm-surface-row-hover: #242430;
+    --fm-surface-row-selected: #182940;
+    --fm-surface-modal: #1c1c24;
+    --fm-surface-input: #272733;
+    --fm-surface-input-focus: #2e2e3c;
+    --fm-border-table-head: rgba(255, 255, 255, 0.13);
 
     /* Semantic Apple HIG Surface, Text & Status Tokens (Dark) */
     --fm-text-primary: #f5f5f7;
@@ -422,15 +448,13 @@
     --fm-danger: #ff4245;
     --fm-info: #0091ff;
     --fm-focus-ring: rgba(0, 145, 255, 0.60);
-    --fm-surface-card: #1c1c1e;
-    --fm-surface-modal: #1c1c1e;
-    --fm-border-hairline: rgba(255, 255, 255, 0.11);
-    --fm-border-strong: rgba(255, 255, 255, 0.20);
-    --fm-scrim: rgba(0, 0, 0, 0.62);
-    --fm-shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.28);
-    --fm-shadow-sm: 0 2px 10px -2px rgba(0, 0, 0, 0.38), 0 1px 2px rgba(0, 0, 0, 0.24);
-    --fm-shadow-md: 0 10px 28px -6px rgba(0, 0, 0, 0.52), 0 2px 8px -2px rgba(0, 0, 0, 0.32);
-    --fm-shadow-modal: 0 24px 60px -12px rgba(0, 0, 0, 0.68), 0 4px 16px -2px rgba(0, 0, 0, 0.42);
+    --fm-border-hairline: rgba(255, 255, 255, 0.08);
+    --fm-border-strong: rgba(255, 255, 255, 0.18);
+    --fm-scrim: rgba(0, 0, 0, 0.65);
+    --fm-shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.34);
+    --fm-shadow-sm: 0 2px 10px -2px rgba(0, 0, 0, 0.44), 0 1px 2px rgba(0, 0, 0, 0.28);
+    --fm-shadow-md: 0 12px 30px -6px rgba(0, 0, 0, 0.60), 0 2px 8px -2px rgba(0, 0, 0, 0.36);
+    --fm-shadow-modal: 0 24px 60px -12px rgba(0, 0, 0, 0.72), 0 4px 16px -2px rgba(0, 0, 0, 0.46);
 
     /* Dark Solid-Surface Apple Elevation Tokens (Zero Liquid Glass, Zero Blur) */
     --glass-background: #1c1c1e;
@@ -890,55 +914,51 @@
 /* 4. Solid-Surface Apple HIG Material & Panels (Zero Glass, Zero Blur) */
 .liquid-glass,
 .glass-material {
-  background: #ffffff;
+  background: var(--fm-surface-card);
   border: none;
-  box-shadow: 
-    0 12px 30px -8px rgba(0, 0, 0, 0.06),
-    0 2px 8px -1px rgba(0, 0, 0, 0.02);
+  box-shadow: var(--fm-shadow-md), 0 0 0 1px rgba(15, 23, 42, 0.06);
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
 }
 
 .dark .liquid-glass,
 .dark .glass-material {
-  background: #1c1c1e;
+  background: var(--fm-surface-card);
   border: none;
-  box-shadow: 
-    0 18px 46px -8px rgba(0, 0, 0, 0.72),
-    0 4px 14px -2px rgba(0, 0, 0, 0.48);
+  box-shadow: var(--fm-shadow-md), 0 0 0 1px rgba(255, 255, 255, 0.08);
 }
 
 /* 6. Solid-Surface Apple HIG Input Field (Zero Glass, Zero Alpha Overdraw) */
 .glass-input {
-  background: #ffffff;
-  border: 1px solid rgba(0, 0, 0, 0.10);
-  box-shadow: inset 0 1px 2px 0 rgba(0, 0, 0, 0.04);
+  background: var(--fm-surface-input);
+  border: 1px solid rgba(15, 23, 42, 0.10);
+  box-shadow: inset 0 1px 2px 0 rgba(15, 23, 42, 0.04);
   color: #1d1d1f;
   transition: border-color 0.18s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.18s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .glass-input:focus {
-  background: #ffffff;
+  background: var(--fm-surface-input-focus);
   border-color: #0071e3;
-  box-shadow: 
+  box-shadow:
     0 0 0 3.5px rgba(0, 113, 227, 0.20),
-    inset 0 1px 2px 0 rgba(0, 0, 0, 0.03);
+    inset 0 1px 2px 0 rgba(15, 23, 42, 0.03);
   outline: none;
 }
 
 .dark .glass-input {
-  background: #27272a;
+  background: var(--fm-surface-input);
   border: 1px solid rgba(255, 255, 255, 0.12);
-  box-shadow: inset 0 1px 2px 0 rgba(0, 0, 0, 0.4);
+  box-shadow: inset 0 1px 2px 0 rgba(0, 0, 0, 0.36);
   color: #ffffff;
 }
 
 .dark .glass-input:focus {
-  background: #303034;
+  background: var(--fm-surface-input-focus);
   border-color: #2997ff;
-  box-shadow: 
+  box-shadow:
     0 0 0 3.5px rgba(41, 151, 255, 0.25),
-    inset 0 1px 2px 0 rgba(0, 0, 0, 0.3);
+    inset 0 1px 2px 0 rgba(0, 0, 0, 0.28);
   outline: none;
 }
 
@@ -2279,7 +2299,7 @@ tbody td {
 
 /* Dark mode: fallback only for legacy white surfaces without explicit dark:bg-* / dark:hover:bg-* */
 .dark .bg-white:not([class*="dark:bg-"]):not([class*="dark:hover:bg-"]):not([class*="dark:group-hover:bg-"]) {
-  background-color: #1c1c22;
+  background-color: var(--fm-surface-card);
 }
 .dark .bg-white\/50:not([class*="dark:bg-"]):not([class*="dark:hover:bg-"]):not([class*="dark:group-hover:bg-"]),
 .dark .bg-white\/60:not([class*="dark:bg-"]):not([class*="dark:hover:bg-"]):not([class*="dark:group-hover:bg-"]),

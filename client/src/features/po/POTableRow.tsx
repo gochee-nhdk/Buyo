@@ -95,8 +95,8 @@ export const PODesktopRow: React.FC<PORowProps> = React.memo(
         className={cn(
           'group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5AC8FA]',
           checked
-            ? 'bg-[#e8f2ff] dark:bg-[#17283d] hover:bg-[#dcebff] dark:hover:bg-[#1d334f]'
-            : 'bg-white dark:bg-[#1c1c1e] hover:bg-[#f2f6fc] dark:hover:bg-[#26262e]'
+            ? 'bg-[var(--fm-surface-row-selected)] hover:bg-[#dcebff] dark:hover:bg-[#1d334f]'
+            : 'bg-[var(--fm-surface-card)] hover:bg-[var(--fm-surface-row-hover)]'
         )}
       >
         <td className="pl-3 pr-1.5 py-2.5 text-center align-middle" onClick={(e) => onToggleCheck(e, po.id)}>

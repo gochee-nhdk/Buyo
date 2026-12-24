@@ -783,7 +783,7 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose }) =
                 return (
                   <div
                     key={item.lineNo}
-                    className="rounded-[14px] border border-black/[0.07] dark:border-white/10 bg-white dark:bg-[#19191f] p-3 space-y-2"
+                    className="rounded-[14px] border border-[rgba(15,23,42,0.08)] dark:border-white/10 bg-[var(--fm-surface-card)] p-3 space-y-2"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0 flex-1">
@@ -869,9 +869,9 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose }) =
             </div>
 
             {/* Desktop Item Table (>= sm) */}
-            <div className="hidden sm:block rounded-[16px] overflow-x-auto bg-white dark:bg-[#1c1c1e] shadow-[0_1px_4px_rgba(0,0,0,0.04)] dark:shadow-none">
+            <div className="hidden sm:block rounded-[16px] overflow-x-auto bg-[var(--fm-surface-card)] shadow-[var(--fm-shadow-sm),0_0_0_1px_rgba(15,23,42,0.06)] dark:shadow-[var(--fm-shadow-sm),0_0_0_1px_rgba(255,255,255,0.08)]">
               <table className="w-full text-left border-collapse text-[12.5px]">
-                <thead className="bg-[#eef0f5] dark:bg-[#25252b] border-b border-black/[0.08] dark:border-white/[0.10] text-[11.5px] font-bold tracking-[0.01em] text-[#1d1d1f] dark:text-[#f5f5f7] select-none">
+                <thead className="bg-[var(--fm-surface-table-head)] border-b border-[var(--fm-border-table-head)] text-[11.5px] font-bold tracking-[0.01em] text-[#1d1d1f] dark:text-[#ffffff] select-none">
                   <tr>
                     <th className="py-2 px-3 whitespace-nowrap min-w-[152px]">Mã Hàng / Barcode</th>
                     <th className="py-2 px-3 whitespace-nowrap">Tên Mặt Hàng</th>
@@ -881,9 +881,9 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose }) =
                     <th className="py-2 px-3 whitespace-nowrap text-right">Thành Tiền</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-black/[0.05] dark:divide-white/[0.06]">
+                <tbody className="divide-y divide-[rgba(15,23,42,0.07)] dark:divide-white/[0.08]">
                   {activePo.items.map((item) => (
-                    <tr key={item.lineNo} className="hover:bg-[#f2f6fc] dark:hover:bg-[#26262e] transition-colors duration-micro">
+                    <tr key={item.lineNo} className="hover:bg-[var(--fm-surface-row-hover)] transition-colors duration-micro">
                       <td className="py-2.5 px-3 align-top whitespace-nowrap min-w-[152px]">
                         <div className="flex flex-col items-start gap-0.5">
                           <QuickCopyChip

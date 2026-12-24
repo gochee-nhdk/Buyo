@@ -1079,7 +1079,7 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
               <div
                 role="status"
                 aria-live="polite"
-                className="page-glide-enter rounded-[18px] p-4 sm:p-5 bg-[#f8f8fa] dark:bg-[#222226] border border-black/[0.07] dark:border-white/[0.1] space-y-3.5"
+                className="page-glide-enter rounded-[18px] p-4 sm:p-5 bg-[var(--fm-surface-table-group)] border border-[rgba(15,23,42,0.08)] dark:border-white/[0.1] space-y-3.5"
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-start gap-3 min-w-0">
