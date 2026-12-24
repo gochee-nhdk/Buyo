@@ -745,7 +745,7 @@ export const ScannerCameraModal: React.FC<ScannerCameraModalProps> = ({
                     >
                       <span
                         className={cn(
-                          'block h-[20px] w-[20px] rounded-full bg-white shadow-sm transform-gpu transition-transform duration-200 ease-spring',
+                          'block h-[20px] w-[20px] rounded-full bg-white dark:bg-white shadow-sm transform-gpu transition-transform duration-200 ease-spring',
                           opt.checked ? 'translate-x-[18px]' : 'translate-x-0'
                         )}
                       />
@@ -885,19 +885,19 @@ export const ScannerCameraModal: React.FC<ScannerCameraModalProps> = ({
             )}
           </div>
 
-          {/* Center: Anti-Blur Shutter Button */}
+          {/* Center: Anti-Blur Shutter Button (Apple 2027 Camera HIG) */}
           <button
             type="button"
             disabled={!cameraReady || capturing}
             onClick={() => void handleShutter()}
             aria-label="Chụp tài liệu"
             title="Chụp tài liệu (Phím Space)"
-            className="relative w-[72px] h-[72px] rounded-full border-[4px] border-white p-[5px] flex items-center justify-center disabled:opacity-45 active:scale-90 transition-transform duration-hover ease-spring cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0a84ff]"
+            className="group relative w-[74px] h-[74px] rounded-full border-[3.5px] border-white dark:border-white p-[4px] flex items-center justify-center bg-transparent dark:bg-transparent shadow-[0_6px_24px_rgba(0,0,0,0.45)] disabled:opacity-45 active:scale-[0.94] transition-transform duration-hover ease-spring cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0a84ff] focus-visible:ring-offset-2 focus-visible:ring-offset-[#141416]"
           >
             <span
               className={cn(
-                'w-full h-full rounded-full bg-white block shadow-inner transition-transform duration-150 ease-spring',
-                capturing && 'scale-75 bg-[#e5e5ea]'
+                'w-full h-full rounded-full bg-white dark:bg-white block transition-[transform,background-color] duration-150 ease-spring group-hover:scale-[0.97] group-active:scale-[0.86] group-active:bg-[#e5e5ea] dark:group-active:bg-[#e5e5ea]',
+                capturing && 'scale-[0.82] bg-[#e5e5ea] dark:bg-[#e5e5ea]'
               )}
             />
           </button>

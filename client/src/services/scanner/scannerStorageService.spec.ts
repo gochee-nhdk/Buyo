@@ -109,5 +109,12 @@ describe('scannerStorageService & Apple 2027 HIG / Security Guards', () => {
     expect(detailView).not.toContain('fixed top-[84px]');
     expect(detailView).toContain('rotateImageBlobClockwise');
     expect(detailView).toContain('ocrCancelledRef');
+
+    const cameraModal = fs.readFileSync(
+      path.join(clientSrc, 'features', 'scanner', 'ScannerCameraModal.tsx'),
+      'utf8'
+    );
+    expect(cameraModal).toContain('bg-white dark:bg-white');
+    expect(cameraModal).toContain('forceDark');
   });
 });

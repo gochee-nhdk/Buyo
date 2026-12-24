@@ -538,7 +538,7 @@ export const ScanDocumentDetailView: React.FC<ScanDocumentDetailViewProps> = ({
                   <BlobImage
                     blob={page.processedBlob}
                     alt={`${doc.title} trang ${idx + 1}`}
-                    className="w-full h-auto rounded-[8px] shadow-md bg-white block mx-auto"
+                    className="w-full h-auto rounded-[8px] shadow-md bg-white dark:bg-white block mx-auto"
                   />
                 </div>
               </div>

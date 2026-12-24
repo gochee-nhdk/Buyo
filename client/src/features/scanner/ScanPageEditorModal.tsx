@@ -539,7 +539,7 @@ export const ScanPageEditorModal: React.FC<ScanPageEditorModalProps> = ({
               src={previewUrl}
               alt="Xem trước trang sau xử lý"
               draggable={false}
-              className="max-w-full max-h-[calc(100vh-270px)] object-contain rounded-[10px] shadow-2xl bg-white"
+              className="max-w-full max-h-[calc(100vh-270px)] object-contain rounded-[10px] shadow-2xl bg-white dark:bg-white"
             />
           )
         )}
@@ -577,7 +577,7 @@ export const ScanPageEditorModal: React.FC<ScanPageEditorModalProps> = ({
               >
                 <span
                   className={cn(
-                    'block h-[20px] w-[20px] rounded-full bg-white shadow-sm transform-gpu transition-transform duration-200 ease-spring',
+                    'block h-[20px] w-[20px] rounded-full bg-white dark:bg-white shadow-sm transform-gpu transition-transform duration-200 ease-spring',
                     applyToAllPages ? 'translate-x-[18px]' : 'translate-x-0'
                   )}
                 />
