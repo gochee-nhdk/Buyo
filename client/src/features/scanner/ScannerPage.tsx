@@ -18,7 +18,6 @@ import { cn } from '@/lib/utils';
 import {
   DEFAULT_SCAN_ADJUSTMENTS,
   FULL_FRAME_QUAD,
-  SCAN_LIBRARY_TAGS,
   formatBytesCompact,
   type ScannedDocument,
   type ScannedPage,
@@ -88,7 +87,6 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({ isActive = true, route
   const mergeDocuments = useScannerStore((s) => s.mergeDocuments);
 
   const [searchQuery, setSearchQuery] = useState('');
-  const [activeTag, setActiveTag] = useState<string>('Tất cả');
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [selectedDocIds, setSelectedDocIds] = useState<string[]>([]);
   const [isDraggingFile, setIsDraggingFile] = useState(false);
@@ -153,19 +151,11 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({ isActive = true, route
   const filteredDocs = useMemo(() => {
     const q = normalizeVi(searchQuery);
     return documents.filter((doc) => {
-      if (activeTag !== 'Tất cả') {
-        if (activeTag === 'Khác') {
-          const known = new Set(['HĐMB', 'ĐNTT', 'Báo giá', 'Hóa đơn']);
-          if (doc.tags.some((t) => known.has(t))) return false;
-        } else if (!doc.tags.includes(activeTag)) {
-          return false;
-        }
-      }
       if (!q) return true;
       const haystack = normalizeVi(`${doc.title} ${doc.tags.join(' ')} ${doc.ocrSummary || ''}`);
       return haystack.includes(q);
     });
-  }, [documents, activeTag, searchQuery]);
+  }, [documents, searchQuery]);
 
   // Convert imported images / PDF files into processed ScannedPages
   const handleImportFiles = useCallback(
@@ -534,8 +524,8 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({ isActive = true, route
             </div>
           </div>
 
-          {/* Search, Tag Filter Pills & View Switcher */}
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          {/* Search & View Switcher */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="relative flex-1 max-w-md">
               <SFMagnifyingglass
                 size={15}
@@ -560,38 +550,15 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({ isActive = true, route
               )}
             </div>
 
-            <div className="flex items-center justify-between gap-3 flex-wrap">
-              <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none">
-                {SCAN_LIBRARY_TAGS.map((tag) => {
-                  const active = activeTag === tag;
-                  return (
-                    <button
-                      key={tag}
-                      type="button"
-                      onClick={() => setActiveTag(tag)}
-                      className={cn(
-                        'h-8 px-3 rounded-full text-[12.5px] font-semibold transition-colors duration-150 cursor-pointer whitespace-nowrap',
-                        active
-                          ? 'bg-[#0071e3] dark:bg-[#0a84ff] text-white'
-                          : 'bg-white dark:bg-[#1c1c1e] border border-black/[0.07] dark:border-white/10 text-[#1d1d1f] dark:text-[#d1d1d6] hover:bg-[#e8e8ed] dark:hover:bg-[#2c2c2e]'
-                      )}
-                    >
-                      {tag}
-                    </button>
-                  );
-                })}
-              </div>
-
-              <SegmentedNavigation
-                label="Chế độ hiển thị thư viện"
-                activeId={viewMode}
-                onChange={(id) => setViewMode(id as 'grid' | 'list')}
-                items={[
-                  { id: 'list', label: 'Danh sách', icon: <SFListBullet size={14} /> },
-                  { id: 'grid', label: 'Lưới', icon: <SFSquareGrid2x2 size={14} /> },
-                ]}
-              />
-            </div>
+            <SegmentedNavigation
+              label="Chế độ hiển thị thư viện"
+              activeId={viewMode}
+              onChange={(id) => setViewMode(id as 'grid' | 'list')}
+              items={[
+                { id: 'list', label: 'Danh sách', icon: <SFListBullet size={14} /> },
+                { id: 'grid', label: 'Lưới', icon: <SFSquareGrid2x2 size={14} /> },
+              ]}
+            />
           </div>
 
           {/* Empty State or Library Content */}

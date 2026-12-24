@@ -1425,9 +1425,9 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
       )}
 
       {/* Tier 1 Toolbar: Smart Filter Tabs + Primary Actions */}
-      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
         {/* Segmented Filter Control - 1:1 synced with SegmentedNavigation (Settings & Workspace) */}
-        <div className="shrink-0 max-w-full overflow-x-auto scrollbar-none py-0.5">
+        <div className="min-w-0 max-w-full overflow-x-auto scrollbar-none py-0.5">
           <div
             ref={tabTrackRef}
             role="tablist"
@@ -1497,7 +1497,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
         </div>
 
         {/* Primary Right Action Buttons - 1:1 synced with UnifiedWorkspacePage Button design system */}
-        <div className="flex flex-wrap items-center gap-2 xl:shrink-0">
+        <div className="flex flex-wrap items-center gap-2 max-w-full">
           {visibleCheckedIds.length > 0 && (
             <Button
               variant="danger"
