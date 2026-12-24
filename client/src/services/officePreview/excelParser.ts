@@ -79,7 +79,8 @@ const EXCEL_INDEXED_COLORS: Record<number, string> = {
   51: '#FFCC00',
   52: '#FF9900',
   53: '#FF6600',
-  64: '#000000',
+  // Indexed 64 (System Foreground) & 65 (System Background) are omitted because OOXML
+  // uses them for automatic/transparent fill defaults, never solid black cell fills.
 };
 
 function applyTint(hex: string, tint: number): string {
@@ -203,10 +204,32 @@ export function extractSheetFromWorkbook(
   }
 
   const dims = extractSheetDimensions(XLSX, sheet);
-  const renderedRows = Math.min(dims.totalRows, EXCEL_SHEET_LIMITS.maxRows);
-  const renderedCols = Math.min(dims.totalCols, EXCEL_SHEET_LIMITS.maxCols);
-  const truncatedRows = dims.totalRows > renderedRows;
-  const truncatedCols = dims.totalCols > renderedCols;
+
+  // Scan actual populated cell keys once to avoid allocating hundreds of thousands of empty cells
+  // when a workbook has an inflated !ref (e.g. A1:CV5000 with mostly blank trailing rows/cols).
+  let maxPopulatedRelRow = -1;
+  let maxPopulatedRelCol = -1;
+  const sheetKeys = Object.keys(sheet);
+  for (let i = 0; i < sheetKeys.length; i++) {
+    const k = sheetKeys[i];
+    if (k.charCodeAt(0) === 33) continue;
+    const decoded = XLSX.utils.decode_cell(k);
+    const relR = decoded.r - dims.startRow;
+    const relC = decoded.c - dims.startCol;
+    if (relR >= 0 && relR < EXCEL_SHEET_LIMITS.maxRows && relR > maxPopulatedRelRow) {
+      maxPopulatedRelRow = relR;
+    }
+    if (relC >= 0 && relC < EXCEL_SHEET_LIMITS.maxCols && relC > maxPopulatedRelCol) {
+      maxPopulatedRelCol = relC;
+    }
+  }
+
+  const effectiveRows = maxPopulatedRelRow >= 0 ? Math.min(dims.totalRows, maxPopulatedRelRow + 1) : Math.min(dims.totalRows, 1);
+  const effectiveCols = maxPopulatedRelCol >= 0 ? Math.min(dims.totalCols, maxPopulatedRelCol + 1) : Math.min(dims.totalCols, 1);
+  const renderedRows = Math.min(effectiveRows, EXCEL_SHEET_LIMITS.maxRows);
+  const renderedCols = Math.min(effectiveCols, EXCEL_SHEET_LIMITS.maxCols);
+  const truncatedRows = dims.totalRows > EXCEL_SHEET_LIMITS.maxRows;
+  const truncatedCols = dims.totalCols > EXCEL_SHEET_LIMITS.maxCols;
 
   // Build merge lookup map
   const mergeSpanMap = new Map<string, { colSpan: number; rowSpan: number }>();
@@ -265,27 +288,35 @@ export function extractSheetFromWorkbook(
 
   const { frozenRows, frozenCols } = extractFreezePanes(sheet);
   let hasFormulas = false;
-  const rows: ExcelCellData[][] = Array.from({ length: renderedRows });
+  const rows: ExcelCellData[][] = new Array(renderedRows);
+
+  // Precompute column letters once instead of calling XLSX.utils.encode_cell in the O(R*C) hot loop
+  const colLabels: string[] = new Array(renderedCols);
+  for (let c = 0; c < renderedCols; c++) {
+    colLabels[c] = columnIndexToLabel(dims.startCol + c);
+  }
+  const hasMerges = mergeSpanMap.size > 0 || mergedHiddenSet.size > 0;
 
   for (let r = 0; r < renderedRows; r++) {
-    const rowArr: ExcelCellData[] = Array.from({ length: renderedCols });
-    const absRow = dims.startRow + r;
+    const rowArr: ExcelCellData[] = new Array(renderedCols);
+    const rowNumStr = String(dims.startRow + r + 1);
     for (let c = 0; c < renderedCols; c++) {
-      const key = `${r}:${c}`;
-      if (mergedHiddenSet.has(key)) {
-        rowArr[c] = { v: '', hidden: true };
-        continue;
+      if (hasMerges) {
+        const key = `${r}:${c}`;
+        if (mergedHiddenSet.has(key)) {
+          rowArr[c] = { v: '', hidden: true };
+          continue;
+        }
       }
 
-      const absCol = dims.startCol + c;
-      const addr = XLSX.utils.encode_cell({ r: absRow, c: absCol });
-      const cell = sheet[addr];
-      const mergeSpan = mergeSpanMap.get(key);
+      const cell = sheet[colLabels[c] + rowNumStr];
+      const mergeSpan = hasMerges ? mergeSpanMap.get(`${r}:${c}`) : undefined;
 
       if (!cell) {
-        rowArr[c] = mergeSpan
-          ? { v: '', colSpan: mergeSpan.colSpan, rowSpan: mergeSpan.rowSpan }
-          : { v: '' };
+        // Leave unmerged empty cells undefined to slash RAM & Worker postMessage clone latency
+        if (mergeSpan) {
+          rowArr[c] = { v: '', colSpan: mergeSpan.colSpan, rowSpan: mergeSpan.rowSpan };
+        }
         continue;
       }
 
@@ -330,9 +361,13 @@ export function extractSheetFromWorkbook(
           }
         }
         const fillObj = s.fill || (s.patternType || s.fgColor || s.bgColor ? s : null);
-        if (fillObj && fillObj.patternType !== 'none') {
+        const patternType = typeof fillObj?.patternType === 'string' ? fillObj.patternType.toLowerCase() : '';
+        if (fillObj && patternType && patternType !== 'none') {
+          // OOXML solid fills store the visible fill color in fgColor; bgColor is only for pattern fills.
           const bg =
-            resolveExcelColor(fillObj.fgColor) || resolveExcelColor(fillObj.bgColor);
+            patternType === 'solid'
+              ? resolveExcelColor(fillObj.fgColor)
+              : resolveExcelColor(fillObj.fgColor) || resolveExcelColor(fillObj.bgColor);
           if (bg && bg.toUpperCase() !== '#FFFFFF') {
             cellData.bgColor = bg;
           }

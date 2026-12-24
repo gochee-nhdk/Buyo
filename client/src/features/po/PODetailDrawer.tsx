@@ -787,18 +787,39 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose }) =
                       </div>
                       <div className="flex items-center gap-1.5 tabular-nums">
                         <span className="text-[#6e6e73] dark:text-[#a1a1a6]">Thực nhận:</span>
-                        {isPartialMode ? (
-                          <input
-                            type="number"
-                            min={0}
-                            step="any"
-                            value={receivedDraft[item.lineNo] ?? '0'}
-                            onChange={(e) =>
-                              setReceivedDraft((prev) => ({ ...prev, [item.lineNo]: e.target.value }))
-                            }
-                            className="w-18 h-7.5 px-2 text-right rounded-lg bg-[#f8f9fc] dark:bg-[#2c2c2e] border border-[#0071e3]/45 text-[16px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] outline-none focus:border-[#0071e3] focus:ring-2 focus:ring-[#0071e3]/20 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                          />
-                        ) : (
+                        {isPartialMode ? (() => {
+                          const draftNum = parseFloat(receivedDraft[item.lineNo] ?? '0');
+                          const isOverOrdered = Number.isFinite(draftNum) && draftNum > item.qtyOrdered;
+                          return (
+                            <div className="flex flex-col items-end gap-0.5">
+                              <input
+                                type="number"
+                                min={0}
+                                step="any"
+                                value={receivedDraft[item.lineNo] ?? '0'}
+                                onKeyDown={(e) => {
+                                  if (e.key === '-' || e.key === '+' || e.key === 'e' || e.key === 'E') {
+                                    e.preventDefault();
+                                  }
+                                }}
+                                onChange={(e) =>
+                                  setReceivedDraft((prev) => ({ ...prev, [item.lineNo]: e.target.value }))
+                                }
+                                className={cn(
+                                  'w-18 h-7.5 px-2 text-right rounded-lg bg-[#f8f9fc] dark:bg-[#2c2c2e] border text-[16px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] outline-none focus:ring-2 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none',
+                                  isOverOrdered
+                                    ? 'border-amber-500 focus:border-amber-500 focus:ring-amber-500/20'
+                                    : 'border-[#0071e3]/45 focus:border-[#0071e3] focus:ring-[#0071e3]/20'
+                                )}
+                              />
+                              {isOverOrdered && (
+                                <span className="text-[10px] font-semibold text-amber-600 dark:text-amber-400">
+                                  Vượt SL đặt
+                                </span>
+                              )}
+                            </div>
+                          );
+                        })() : (
                           <span className={cn('font-semibold', receivedClass)}>
                             {receivedQty.toLocaleString('vi-VN')}
                           </span>
@@ -858,18 +879,39 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose }) =
                         {item.qtyOrdered.toLocaleString('vi-VN')}
                       </td>
                       <td className="py-2.5 px-2.5 align-top text-right tabular-nums whitespace-nowrap">
-                        {isPartialMode ? (
-                          <input
-                            type="number"
-                            min={0}
-                            step="any"
-                            value={receivedDraft[item.lineNo] ?? '0'}
-                            onChange={(e) =>
-                              setReceivedDraft((prev) => ({ ...prev, [item.lineNo]: e.target.value }))
-                            }
-                            className="w-18 h-7.5 px-2 text-right rounded-lg bg-[#f8f9fc] dark:bg-[#2c2c2e] border border-[#0071e3]/45 text-[16px] sm:text-[12.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] outline-none focus:border-[#0071e3] focus:ring-2 focus:ring-[#0071e3]/20 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                          />
-                        ) : (
+                        {isPartialMode ? (() => {
+                          const draftNum = parseFloat(receivedDraft[item.lineNo] ?? '0');
+                          const isOverOrdered = Number.isFinite(draftNum) && draftNum > item.qtyOrdered;
+                          return (
+                            <div className="inline-flex flex-col items-end gap-0.5">
+                              <input
+                                type="number"
+                                min={0}
+                                step="any"
+                                value={receivedDraft[item.lineNo] ?? '0'}
+                                onKeyDown={(e) => {
+                                  if (e.key === '-' || e.key === '+' || e.key === 'e' || e.key === 'E') {
+                                    e.preventDefault();
+                                  }
+                                }}
+                                onChange={(e) =>
+                                  setReceivedDraft((prev) => ({ ...prev, [item.lineNo]: e.target.value }))
+                                }
+                                className={cn(
+                                  'w-18 h-7.5 px-2 text-right rounded-lg bg-[#f8f9fc] dark:bg-[#2c2c2e] border text-[16px] sm:text-[12.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] outline-none focus:ring-2 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none',
+                                  isOverOrdered
+                                    ? 'border-amber-500 focus:border-amber-500 focus:ring-amber-500/20'
+                                    : 'border-[#0071e3]/45 focus:border-[#0071e3] focus:ring-[#0071e3]/20'
+                                )}
+                              />
+                              {isOverOrdered && (
+                                <span className="text-[10px] font-semibold text-amber-600 dark:text-amber-400">
+                                  Vượt SL đặt
+                                </span>
+                              )}
+                            </div>
+                          );
+                        })() : (
                           <span
                             className={cn(
                               'font-semibold',
@@ -924,6 +966,28 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose }) =
                   {formatVND(activePo.grandTotal)}
                 </span>
               </div>
+              {(isPartialMode || activePo.status === 'partially_received') && (() => {
+                const estReceivedBeforeVat = activePo.items.reduce((sum, it) => {
+                  const qty = isPartialMode
+                    ? (() => {
+                        const n = parseFloat(receivedDraft[it.lineNo] ?? '0');
+                        return Number.isFinite(n) && n >= 0 ? n : 0;
+                      })()
+                    : (it.qtyReceived ?? 0);
+                  const unit = it.unitPriceAfterDiscount || it.unitPriceBeforeVat || 0;
+                  return sum + qty * unit;
+                }, 0);
+                return (
+                  <div className="pt-1.5 mt-1 border-t border-dashed border-black/[0.08] dark:border-white/10 flex justify-between items-center">
+                    <span className="font-semibold text-emerald-700 dark:text-emerald-400">
+                      Giá trị thực nhận trước VAT
+                    </span>
+                    <span className="text-[13.5px] font-bold tabular-nums whitespace-nowrap text-emerald-700 dark:text-emerald-400">
+                      {formatVND(Math.round(estReceivedBeforeVat))}
+                    </span>
+                  </div>
+                );
+              })()}
             </div>
           </div>
 

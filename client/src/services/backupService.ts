@@ -123,6 +123,7 @@ const LIVE_KEYS = {
   ANALYTICS_OPT_OUT: 'buyo_analytics_opt_out',
   LEGACY_ANALYTICS_OPT_OUT: 'fm_analytics_opt_out',
   PO_REMINDER_SETTINGS: 'fm_po_reminder_settings_v1',
+  SPOTLIGHT_RECENT: 'fm_spotlight_recent',
   COMPANY_PROFILE: COMPANY_PROFILE_STORAGE_KEY,
   CUSTOM_TEMPLATES: CUSTOM_TEMPLATES_STORAGE_KEY,
 } as const;
@@ -276,6 +277,20 @@ export function collectExportSettings(): FMBackupPayload['settings'] {
         extraSettings.analyticsOptOut = true;
       } else if (analyticsOptOut === '0' || analyticsOptOut === 'false') {
         extraSettings.analyticsOptOut = false;
+      }
+
+      const spotlightRaw = localStorage.getItem(LIVE_KEYS.SPOTLIGHT_RECENT);
+      if (spotlightRaw) {
+        const parsedRecent = safeJsonParse<unknown>(spotlightRaw);
+        if (Array.isArray(parsedRecent)) {
+          const cleanRecent = parsedRecent
+            .filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+            .map((item) => item.trim().slice(0, 120))
+            .slice(0, 20);
+          if (cleanRecent.length > 0) {
+            extraSettings.spotlightRecent = cleanRecent;
+          }
+        }
       }
     }
   } catch {}
@@ -1968,6 +1983,15 @@ async function importFullBackup(
           if (typeof rawSettings.analyticsOptOut === 'boolean') {
             if (rawSettings.analyticsOptOut) localStorage.setItem(LIVE_KEYS.ANALYTICS_OPT_OUT, '1');
             else localStorage.removeItem(LIVE_KEYS.ANALYTICS_OPT_OUT);
+          }
+          if (Array.isArray(rawSettings.spotlightRecent)) {
+            const cleanRecent = rawSettings.spotlightRecent
+              .filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+              .map((item) => item.trim().slice(0, 120))
+              .slice(0, 20);
+            if (cleanRecent.length > 0) {
+              localStorage.setItem(LIVE_KEYS.SPOTLIGHT_RECENT, JSON.stringify(cleanRecent));
+            }
           }
         }
 

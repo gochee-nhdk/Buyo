@@ -53,6 +53,30 @@ const ROW_HEIGHT_DEFAULT = 28;
 const OVERSCAN_ROWS = 14;
 const ZOOM_LEVELS = [0.75, 0.85, 1, 1.15, 1.3];
 
+/** Returns relative luminance (0..1) for a 6-digit hex color, or null if unparseable. */
+function getHexLuminance(hex: string | undefined): number | null {
+  if (!hex || typeof hex !== 'string') return null;
+  const clean = hex.startsWith('#') ? hex.slice(1) : hex;
+  if (clean.length !== 6) return null;
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  if (!Number.isFinite(r) || !Number.isFinite(g) || !Number.isFinite(b)) return null;
+  return (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+}
+
+/** Ensures cell text is always legible against explicit dark/light Excel cell fills. */
+function resolveReadableCellTextColor(bgColor: string | undefined, textColor: string | undefined): string {
+  const baseColor = textColor || '#111827';
+  const bgLum = getHexLuminance(bgColor);
+  if (bgLum === null) return baseColor;
+  const textLum = getHexLuminance(baseColor);
+  if (textLum === null) return baseColor;
+  if (bgLum < 0.28 && textLum < 0.45) return '#F8FAFC';
+  if (bgLum > 0.82 && textLum > 0.85) return '#111827';
+  return baseColor;
+}
+
 export const ExcelSpreadsheetViewer: React.FC<ExcelSpreadsheetViewerProps> = React.memo(
   ({ preview, isSwitchingSheet, onSelectSheet }) => {
     const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -384,7 +408,9 @@ export const ExcelSpreadsheetViewer: React.FC<ExcelSpreadsheetViewerProps> = Rea
                           ]
                             .filter(Boolean)
                             .join(' ') || undefined,
-                          color: cell?.color || '#111827',
+                          color: isMatch
+                            ? '#111827'
+                            : resolveReadableCellTextColor(cell?.bgColor, cell?.color),
                           backgroundColor: isMatch
                             ? '#FEF08A'
                             : cell?.bgColor || undefined,

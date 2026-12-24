@@ -553,11 +553,9 @@ export const discoverBestFlashModels = async (apiKey: string, preferredModel?: s
         if (supported.length > 0) {
           const sorted = sortGeminiModelsNewestFirst(supported);
           setBoundedDynamicModelCache(keyFp, sorted);
-          try {
-            if (sorted[0]) {
-              localStorage.setItem('gemini_preferred_model', sorted[0]);
-            }
-          } catch {}
+          if (sorted[0]) {
+            persistPreferredGeminiModel(sorted[0]);
+          }
           return sorted;
         }
       }
@@ -766,9 +764,7 @@ export const testGeminiApiKey = async (
         : [...FALLBACK_STABLE_FLASH_MODELS];
 
       const bestModel = sorted[0] || FALLBACK_STABLE_FLASH_MODELS[0];
-      try {
-        localStorage.setItem('gemini_preferred_model', bestModel);
-      } catch {}
+      persistPreferredGeminiModel(bestModel);
 
       return {
         success: true,

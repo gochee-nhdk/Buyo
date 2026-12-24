@@ -403,4 +403,38 @@ describe('Buyo Office Preview Engine: Word, Excel, PowerPoint & Benchmarks', () 
       expect(res.errorCode).toBe('ABORTED');
     }
   });
+
+  it('never paints indexed 64 system-auto bgColor as solid black and trims inflated !ref ranges', async () => {
+    const mod: any = await import('xlsx-js-style');
+    const XLSX = mod.default || mod;
+    const { extractSheetFromWorkbook } = await import('./excelParser');
+    const fakeWorkbook = {
+      SheetNames: ['BaoGia'],
+      Sheets: {
+        BaoGia: {
+          '!ref': 'A1:CV4000',
+          A1: {
+            t: 's',
+            v: 'Tên hàng',
+            s: {
+              fill: { patternType: 'solid', bgColor: { indexed: 64 } },
+            },
+          },
+          B2: {
+            t: 'n',
+            v: 150000,
+            s: {
+              fill: { fgColor: { rgb: 'E2EFDA' }, patternType: 'solid', bgColor: { indexed: 64 } },
+            },
+          },
+        },
+      },
+    };
+    const sheet = extractSheetFromWorkbook(XLSX, fakeWorkbook, 0);
+    expect(sheet.renderedRows).toBe(2);
+    expect(sheet.renderedCols).toBe(2);
+    expect(sheet.rows[0][0].bgColor).toBeUndefined();
+    expect(sheet.rows[1][1].bgColor).toBe('#E2EFDA');
+    expect(sheet.rows[0][1]).toBeUndefined();
+  });
 });

@@ -25,9 +25,12 @@ export interface MapPreviewModalProps {
  */
 export function cleanAddressForMap(rawAddress: string): string {
   if (!rawAddress) return '';
-  let str = rawAddress.trim()
-    .replace(/[.;,]+$/, '') // remove trailing punctuation like '.' in 'TP.HCM.'
-    .trim();
+  let str = rawAddress.trim();
+  // O(n) trailing punctuation trim (zero-ReDoS)
+  while (str.length > 0 && (str.endsWith('.') || str.endsWith(';') || str.endsWith(','))) {
+    str = str.slice(0, -1);
+  }
+  str = str.trim();
 
   // Normalize common Vietnamese abbreviations
   str = str

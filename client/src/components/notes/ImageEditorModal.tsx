@@ -1290,15 +1290,23 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
     const handledPartial = applyInlineRangeOrWholeStyle({ fontSize: clamped }, () => {
       setSelectedFontSize(clamped);
       if (selectedAnnotationId) {
-        const updated = annotations.map((a) =>
-          a.id === selectedAnnotationId && a.type === 'text'
-            ? {
-                ...a,
-                fontSize: clamped,
-                runs: a.runs ? a.runs.map((r) => (r.style ? { ...r, style: { ...r.style, fontSize: undefined } } : r)) : undefined,
-              }
-            : a
-        );
+        const logicalW = canvasRef.current ? getCanvasLogicalSize(canvasRef.current).w : 0;
+        const updated = annotations.map((a) => {
+          if (a.id !== selectedAnnotationId || a.type !== 'text') return a;
+          const prevSize = Math.max(6, a.fontSize || selectedFontSize || 24);
+          let nextWidth = a.width;
+          if (typeof a.width === 'number' && a.width > 0 && clamped > prevSize) {
+            const ratio = clamped / prevSize;
+            const maxAllowedW = logicalW > 0 ? Math.max(MIN_TEXT_BOX_WIDTH, logicalW - a.x - 12) : a.width * ratio;
+            nextWidth = Math.min(maxAllowedW, Math.round(a.width * ratio));
+          }
+          return {
+            ...a,
+            fontSize: clamped,
+            ...(nextWidth !== undefined ? { width: nextWidth } : {}),
+            runs: a.runs ? a.runs.map((r) => (r.style ? { ...r, style: { ...r.style, fontSize: undefined } } : r)) : undefined,
+          };
+        });
         pushState(updated);
       }
     });

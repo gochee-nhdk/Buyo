@@ -1103,7 +1103,15 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
               type="button"
               aria-pressed={isActive}
               title={title}
-              onClick={() => setActiveTab((prev) => (prev === tab ? 'all' : tab))}
+              onClick={() => {
+                setActiveTab((prev) => {
+                  const next = prev === tab ? 'all' : tab;
+                  if (next !== 'all' && searchQuery.trim()) {
+                    setSearchQuery('');
+                  }
+                  return next;
+                });
+              }}
               className={cn(
                 'group relative flex flex-col justify-between gap-2 px-3.5 py-2.5 sm:px-4 sm:py-3 rounded-[18px] border-0 text-left select-none touch-manipulation cursor-pointer min-w-0 transition-[transform,background-color] duration-micro ease-spring active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa] focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#070709]',
                 isActive

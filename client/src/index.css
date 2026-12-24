@@ -561,6 +561,10 @@
     }
   }
 
+  ::view-transition-group(root) {
+    animation-duration: 0s;
+  }
+
   ::view-transition-image-pair(root) {
     isolation: isolate;
   }

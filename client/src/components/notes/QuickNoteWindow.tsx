@@ -7663,7 +7663,7 @@ export const QuickNoteWindow: React.FC = () => {
         zIndex={10006}
         title="Hẹn giờ nhắc việc"
         overlayClassName="p-4"
-        contentClassName="w-full max-w-[408px] flex flex-col bg-white dark:bg-[#1c1c1e] rounded-[28px] border border-black/[0.08] dark:border-white/[0.12] shadow-[0_24px_60px_rgba(0,0,0,0.16),0_2px_8px_rgba(0,0,0,0.06),inset_0_1px_0_rgba(255,255,255,0.85)] dark:shadow-[0_24px_60px_rgba(0,0,0,0.72),0_2px_8px_rgba(0,0,0,0.32),inset_0_1px_0_rgba(255,255,255,0.09)] overflow-hidden text-left"
+        contentClassName="w-full max-w-[448px] max-h-[86dvh] flex flex-col bg-white dark:bg-[#1c1c1e] rounded-[28px] border border-black/[0.08] dark:border-white/[0.12] shadow-[0_24px_60px_rgba(0,0,0,0.16),0_2px_8px_rgba(0,0,0,0.06),inset_0_1px_0_rgba(255,255,255,0.85)] dark:shadow-[0_24px_60px_rgba(0,0,0,0.72),0_2px_8px_rgba(0,0,0,0.32),inset_0_1px_0_rgba(255,255,255,0.09)] overflow-hidden text-left"
       >
         {todoReminderTarget && (() => {
           const buildEvening = () => {
@@ -7754,8 +7754,8 @@ export const QuickNoteWindow: React.FC = () => {
                 />
               </div>
 
-              {/* Body */}
-              <div className="px-5 py-4 space-y-5">
+              {/* Scrollable Body */}
+              <div className="flex-1 overflow-y-auto px-5 py-4 space-y-5 [&::-webkit-scrollbar]:w-1 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-black/15 dark:[&::-webkit-scrollbar-thumb]:bg-white/20 [&::-webkit-scrollbar-thumb]:rounded-full">
                 {/* Quick Preset Tiles (Apple Reminders SF Symbols) */}
                 <div className="space-y-2">
                   <div className="text-[13px] font-semibold tracking-[-0.01em] text-[#1d1d1f] dark:text-[#f5f5f7] px-0.5">

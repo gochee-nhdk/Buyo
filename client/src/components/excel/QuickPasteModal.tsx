@@ -73,6 +73,20 @@ const TAB_META: Record<
   },
 };
 
+const KNOWN_STORE_TYPE_MAP: Record<string, string> = {
+  standard: 'Standard',
+  express: 'Express',
+  flagship: 'Flagship',
+  hub: 'Hub',
+  dc: 'Hub',
+  kho: 'Hub',
+};
+
+function matchKnownStoreType(token: string | undefined): string | null {
+  if (!token) return null;
+  return KNOWN_STORE_TYPE_MAP[token.trim().toLowerCase()] ?? null;
+}
+
 function splitLineColumns(line: string): string[] {
   if (line.includes('\t')) {
     return line.split('\t').map((c) => c.trim());
@@ -84,6 +98,33 @@ function splitLineColumns(line: string): string[] {
     return line.split(';').map((c) => c.trim());
   }
   return line.split(',').map((c) => c.trim());
+}
+
+function normalizeStoreColumns(rawCols: string[], rawLine: string): string[] {
+  let cols = [...rawCols];
+  // Handle whitespace-separated input like "FM01 Hub" when no delimiter was typed
+  if (cols.length === 1) {
+    const wsTokens = rawLine.trim().split(/\s+/);
+    if (wsTokens.length === 2 && matchKnownStoreType(wsTokens[1])) {
+      return [wsTokens[0], '', '', matchKnownStoreType(wsTokens[1])!];
+    }
+  }
+  // If column 2 is solely a store type keyword (e.g. "hfgvc\tHub" or "hfgvc, Hub"),
+  // map it into the Type column (index 3) instead of misclassifying it as the street address.
+  if (cols.length === 2) {
+    const detectedType = matchKnownStoreType(cols[1]);
+    if (detectedType) {
+      return [cols[0], '', '', detectedType];
+    }
+  }
+  // If column 3 is a store type keyword and column 4 is empty (e.g. "FM01\t123 Le Loi\tHub")
+  if (cols.length === 3 && !/^https?:\/\//i.test(cols[2])) {
+    const detectedType = matchKnownStoreType(cols[2]);
+    if (detectedType) {
+      return [cols[0], cols[1], '', detectedType];
+    }
+  }
+  return cols;
 }
 
 function looksLikeHeaderRow(cols: string[], keywords: string[]): boolean {
@@ -249,7 +290,8 @@ export const QuickPasteModal: React.FC<QuickPasteModalProps> = ({
     const seenInBatch = new Set<string>();
 
     return effective.map((line) => {
-      const cols = splitLineColumns(line);
+      const rawCols = splitLineColumns(line);
+      const cols = targetTab === 'stores' ? normalizeStoreColumns(rawCols, line) : rawCols;
       let valid = cols.length >= meta.minCols && Boolean(cols[0]) && Boolean(cols[1]);
       if (valid && targetTab === 'stores') {
         const codeCandidate = cols[0].trim();
