@@ -77,27 +77,27 @@ const PO_TAB_COLOR_THEME: Record<
   { badge: string; badgeActive?: string }
 > = {
   all: {
-    badge: 'bg-black/[0.06] dark:bg-white/10 text-[#555558] dark:text-[#d1d1d6]',
-    badgeActive: 'bg-[#0071e3]/12 dark:bg-white/16 text-[#0071e3] dark:text-white',
+    badge: 'bg-black/[0.08] dark:bg-white/[0.12] text-[#3a3a3f] dark:text-[#e5e5ea]',
+    badgeActive: 'bg-[#0066cc]/12 dark:bg-white/[0.18] text-[#0055b3] dark:text-white',
   },
   action_needed: {
-    badge: 'bg-[#10b981]/14 dark:bg-[#10b981]/22 text-[#047857] dark:text-[#34d399]',
+    badge: 'bg-[#10b981]/16 dark:bg-[#10b981]/24 text-[#065f46] dark:text-[#6ee7b7]',
   },
   due_today: {
-    badge: 'bg-[#f59e0b]/14 dark:bg-[#f59e0b]/22 text-[#b45309] dark:text-[#fbbf24]',
+    badge: 'bg-[#f59e0b]/18 dark:bg-[#f59e0b]/24 text-[#92400e] dark:text-[#fcd34d]',
   },
   overdue: {
-    badge: 'bg-[#ff3b30]/14 dark:bg-[#ff453a]/22 text-[#d70015] dark:text-[#ff6961]',
+    badge: 'bg-[#ff3b30]/15 dark:bg-[#ff453a]/24 text-[#c40014] dark:text-[#ff8a80]',
   },
   upcoming: {
-    badge: 'bg-[#0071e3]/13 dark:bg-[#0a84ff]/22 text-[#0071e3] dark:text-[#5ac8fa]',
+    badge: 'bg-[#0071e3]/15 dark:bg-[#0a84ff]/24 text-[#0055b3] dark:text-[#7dd3fc]',
   },
   needs_review: {
-    badge: 'bg-[#5856d6]/12 dark:bg-[#5e5ce6]/22 text-[#5856d6] dark:text-[#a29bfe]',
+    badge: 'bg-[#5856d6]/15 dark:bg-[#5e5ce6]/26 text-[#4338ca] dark:text-[#c4b5fd]',
   },
   received: {
-    badge: 'bg-black/[0.06] dark:bg-white/10 text-[#555558] dark:text-[#d1d1d6]',
-    badgeActive: 'bg-[#0071e3]/12 dark:bg-white/16 text-[#0071e3] dark:text-white',
+    badge: 'bg-black/[0.08] dark:bg-white/[0.12] text-[#3a3a3f] dark:text-[#e5e5ea]',
+    badgeActive: 'bg-[#0066cc]/12 dark:bg-white/[0.18] text-[#0055b3] dark:text-white',
   },
 };
 
@@ -1368,10 +1368,10 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
                   data-tab-id={tab.id}
                   onClick={() => setActiveTab(tab.id)}
                   className={cn(
-                    'group touch-manipulation transform-gpu relative z-10 inline-flex h-[30px] items-center justify-center gap-1.5 whitespace-nowrap rounded-pill px-3 text-[12.5px] sm:text-[13px] leading-none select-none cursor-pointer active:scale-[0.98] active:duration-press focus:outline-none focus-visible:ring-2 focus-visible:ring-macos-blue/50 transition-[color,background-color,transform] duration-hover ease-spring',
+                    'group touch-manipulation transform-gpu relative z-10 inline-flex h-full items-center justify-center gap-1.5 whitespace-nowrap rounded-pill px-3 text-[12.5px] sm:text-[13px] leading-none select-none cursor-pointer active:scale-[0.98] active:duration-press focus:outline-none focus-visible:ring-2 focus-visible:ring-macos-blue/50 transition-[color,background-color,transform] duration-hover ease-spring',
                     active
-                      ? 'font-semibold text-[#0071e3] dark:text-white'
-                      : 'font-medium text-fm-textSecondary hover:text-fm-textPrimary hover:bg-black/[0.045] dark:hover:bg-white/[0.07]'
+                      ? 'font-semibold text-[#0066cc] dark:text-white'
+                      : 'font-medium text-[#3a3a3f] dark:text-[#c8c8d4] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/[0.05] dark:hover:bg-white/[0.08]'
                   )}
                 >
                   <span className="inline-grid">
@@ -1568,10 +1568,10 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
               data-tab-id="list"
               onClick={() => handleSwitchViewMode('list')}
               className={cn(
-                'group touch-manipulation transform-gpu relative z-10 inline-flex h-[30px] items-center justify-center rounded-pill px-3 text-[12.5px] sm:text-[13px] leading-none select-none cursor-pointer whitespace-nowrap active:scale-[0.98] active:duration-press focus:outline-none focus-visible:ring-2 focus-visible:ring-macos-blue/50 transition-[color,background-color,transform] duration-hover ease-spring',
+                'group touch-manipulation transform-gpu relative z-10 inline-flex h-full items-center justify-center rounded-pill px-3 text-[12.5px] sm:text-[13px] leading-none select-none cursor-pointer whitespace-nowrap active:scale-[0.98] active:duration-press focus:outline-none focus-visible:ring-2 focus-visible:ring-macos-blue/50 transition-[color,background-color,transform] duration-hover ease-spring',
                 viewMode === 'list'
-                  ? 'font-semibold text-[#0071e3] dark:text-white'
-                  : 'font-medium text-fm-textSecondary hover:text-fm-textPrimary hover:bg-black/[0.045] dark:hover:bg-white/[0.07]'
+                  ? 'font-semibold text-[#0066cc] dark:text-white'
+                  : 'font-medium text-[#3a3a3f] dark:text-[#c8c8d4] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/[0.05] dark:hover:bg-white/[0.08]'
               )}
             >
               <span className="inline-grid">
@@ -1591,10 +1591,10 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
               data-tab-id="supplier"
               onClick={() => handleSwitchViewMode('supplier')}
               className={cn(
-                'group touch-manipulation transform-gpu relative z-10 inline-flex h-[30px] items-center justify-center rounded-pill px-3 text-[12.5px] sm:text-[13px] leading-none select-none cursor-pointer whitespace-nowrap active:scale-[0.98] active:duration-press focus:outline-none focus-visible:ring-2 focus-visible:ring-macos-blue/50 transition-[color,background-color,transform] duration-hover ease-spring',
+                'group touch-manipulation transform-gpu relative z-10 inline-flex h-full items-center justify-center rounded-pill px-3 text-[12.5px] sm:text-[13px] leading-none select-none cursor-pointer whitespace-nowrap active:scale-[0.98] active:duration-press focus:outline-none focus-visible:ring-2 focus-visible:ring-macos-blue/50 transition-[color,background-color,transform] duration-hover ease-spring',
                 viewMode === 'supplier'
-                  ? 'font-semibold text-[#0071e3] dark:text-white'
-                  : 'font-medium text-fm-textSecondary hover:text-fm-textPrimary hover:bg-black/[0.045] dark:hover:bg-white/[0.07]'
+                  ? 'font-semibold text-[#0066cc] dark:text-white'
+                  : 'font-medium text-[#3a3a3f] dark:text-[#c8c8d4] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/[0.05] dark:hover:bg-white/[0.08]'
               )}
             >
               <span className="inline-grid">

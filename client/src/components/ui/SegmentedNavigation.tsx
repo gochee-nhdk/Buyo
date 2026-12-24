@@ -86,10 +86,10 @@ export const SegmentedNavigation: React.FC<SegmentedNavigationProps> = ({
             data-tab-id={item.id}
             onClick={() => onChange(item.id)}
             className={cn(
-              'group touch-manipulation transform-gpu relative z-10 inline-flex h-[30px] min-w-0 sm:min-w-[100px] items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap rounded-pill px-2.5 sm:px-3.5 text-[12px] sm:text-[13px] leading-none select-none cursor-pointer active:scale-[0.98] active:duration-press focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa] transition-[color,background-color,transform] duration-hover ease-spring',
+              'group touch-manipulation transform-gpu relative z-10 inline-flex h-full min-w-0 sm:min-w-[100px] items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap rounded-pill px-2.5 sm:px-3.5 text-[12px] sm:text-[13px] leading-none select-none cursor-pointer active:scale-[0.98] active:duration-press focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa] transition-[color,background-color,transform] duration-hover ease-spring',
               isActive
-                ? 'font-semibold text-[#0071e3] dark:text-white'
-                : 'font-medium text-fm-textSecondary hover:text-fm-textPrimary hover:bg-black/[0.045] dark:hover:bg-white/[0.07]'
+                ? 'font-semibold text-[#0066cc] dark:text-white'
+                : 'font-medium text-[#3a3a3f] dark:text-[#c8c8d4] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/[0.05] dark:hover:bg-white/[0.08]'
             )}
           >
             <span
@@ -97,8 +97,8 @@ export const SegmentedNavigation: React.FC<SegmentedNavigationProps> = ({
               className={cn(
                 'shrink-0 transition-[color,transform] duration-hover ease-spring group-hover:scale-[1.06] group-active:scale-95',
                 isActive
-                  ? 'text-fm-accent dark:text-[#5AC8FA]'
-                  : 'text-fm-textTertiary group-hover:text-fm-textPrimary'
+                  ? 'text-[#0066cc] dark:text-[#64b5ff]'
+                  : 'text-[#52525b] dark:text-[#a1a1b0] group-hover:text-[#1d1d1f] dark:group-hover:text-white'
               )}
             >
               {item.icon}

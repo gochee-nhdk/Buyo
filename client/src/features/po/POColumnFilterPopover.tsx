@@ -189,10 +189,10 @@ const PopoverSortSegmented: React.FC<PopoverSortSegmentedProps> = ({
             data-tab-id={seg.id}
             onClick={() => onChange(seg.id)}
             className={cn(
-              'group touch-manipulation transform-gpu relative z-10 inline-flex h-[30px] items-center justify-center rounded-pill text-[12px] leading-none select-none cursor-pointer px-2 active:scale-[0.98] active:duration-press focus:outline-none focus-visible:ring-2 focus-visible:ring-macos-blue/50 transition-[color,background-color,transform] duration-hover ease-spring',
+              'group touch-manipulation transform-gpu relative z-10 inline-flex h-full items-center justify-center rounded-pill text-[12px] leading-none select-none cursor-pointer px-2 active:scale-[0.98] active:duration-press focus:outline-none focus-visible:ring-2 focus-visible:ring-macos-blue/50 transition-[color,background-color,transform] duration-hover ease-spring',
               active
-                ? 'font-semibold text-[#0071e3] dark:text-white'
-                : 'font-medium text-fm-textSecondary hover:text-fm-textPrimary hover:bg-black/[0.045] dark:hover:bg-white/[0.07]'
+                ? 'font-semibold text-[#0066cc] dark:text-white'
+                : 'font-medium text-[#3a3a3f] dark:text-[#c8c8d4] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/[0.05] dark:hover:bg-white/[0.08]'
             )}
           >
             <span className="inline-grid max-w-full">
@@ -477,10 +477,7 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
       )}
     >
       {/* Compact Apple HIG Segmented Sort Control with 120fps Physics Spring Pill */}
-      <div className="mb-2 pb-2 border-b border-black/[0.06] dark:border-white/[0.08]">
-        <div className="px-1 pb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.04em] text-[#6e6e73] dark:text-[#98989f]">
-          Sắp xếp
-        </div>
+      <div className="mb-1.5 pb-1.5 border-b border-black/[0.07] dark:border-white/[0.09]">
         <PopoverSortSegmented
           ariaLabel={`Sắp xếp ${ARIA_LABELS[activeKey]}`}
           currentSortMode={currentSortMode}
@@ -499,9 +496,6 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
       {/* Column-Specific Smart Faceted Filter Body */}
       {activeKey === 'branch' && (
         <div className="space-y-0.5 max-h-60 overflow-y-auto overscroll-contain scrollbar-thin">
-          <div className="px-2 pt-0.5 pb-1 text-[10.5px] font-semibold uppercase tracking-[0.04em] text-[#6e6e73] dark:text-[#98989f]">
-            Kho nhận
-          </div>
           <button
             type="button"
             onClick={() => { setBranchFilter('all'); onClose(); }}
@@ -527,10 +521,7 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
               </span>
             </button>
           ))}
-          <div className="pt-2 mt-1.5 border-t border-black/[0.06] dark:border-white/[0.08]">
-            <div className="px-2 pb-1 text-[10.5px] font-semibold uppercase tracking-[0.04em] text-[#6e6e73] dark:text-[#98989f]">
-              Cần kiểm tra
-            </div>
+          <div className="pt-1.5 mt-1.5 border-t border-black/[0.07] dark:border-white/[0.09]">
             <button
               type="button"
               onClick={() => setOnlyNeedsReview(!onlyNeedsReview)}
@@ -947,9 +938,6 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
 
       {activeKey === 'status' && (
         <div className="space-y-0.5">
-          <div className="px-2 pt-0.5 pb-1 text-[10.5px] font-semibold uppercase tracking-[0.04em] text-[#6e6e73] dark:text-[#98989f]">
-            Trạng thái giao hàng
-          </div>
           {STATUS_OPTIONS.map((opt) => {
             const checked = statusFilters.includes(opt.id);
             const c = counts.status[opt.id] ?? 0;
@@ -971,10 +959,7 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
               </button>
             );
           })}
-          <div className="pt-2 mt-1.5 border-t border-black/[0.06] dark:border-white/[0.08] space-y-0.5">
-            <div className="px-2 pb-1 text-[10.5px] font-semibold uppercase tracking-[0.04em] text-[#6e6e73] dark:text-[#98989f]">
-              Kiểm tra giao hàng
-            </div>
+          <div className="pt-1.5 mt-1.5 border-t border-black/[0.07] dark:border-white/[0.09] space-y-0.5">
             <button
               type="button"
               onClick={() => setCheckFilter(checkFilter === 'unchecked' ? 'all' : 'unchecked')}

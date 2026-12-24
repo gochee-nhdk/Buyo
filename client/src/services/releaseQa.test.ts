@@ -553,6 +553,58 @@ async function runTests() {
     '11.5c: StoreTableRow, AccountTableRow, POTableRow, and LinkTableRow all use the unified emerald Click-to-Copy pattern'
   );
 
+  // 11.6: Segmented Control Visibility Guard (Solid-surface track + crisp borders + accessible inactive contrast)
+  const lightSegTrackBlock = indexCssText.match(/\.liquid-glass-segmented-track\s*\{([\s\S]*?)\}/)?.[1] ?? '';
+  const darkSegTrackBlock = indexCssText.match(/\.dark\s+\.liquid-glass-segmented-track\s*\{([\s\S]*?)\}/)?.[1] ?? '';
+  const darkSegPillBlock = indexCssText.match(/\.dark\s+\.liquid-lens-pill-active\s*\{([\s\S]*?)\}/)?.[1] ?? '';
+  assert(
+    /background:\s*#[0-9a-fA-F]{6}\s*;/.test(lightSegTrackBlock) &&
+      !lightSegTrackBlock.includes('rgba(0, 0, 0, 0.06)') &&
+      /border:\s*1px solid/.test(lightSegTrackBlock) &&
+      /background:\s*#[0-9a-fA-F]{6}\s*;/.test(darkSegTrackBlock) &&
+      !darkSegTrackBlock.includes('#141419') &&
+      !/border:\s*none/.test(darkSegTrackBlock) &&
+      /border:\s*1px solid/.test(darkSegTrackBlock) &&
+      !/border:\s*none/.test(darkSegPillBlock) &&
+      /border:\s*1px solid/.test(darkSegPillBlock),
+    '11.6a: Segmented track and dark active pill use solid-surface backgrounds with explicit 1px borders in both Light and Dark modes'
+  );
+  const segNavSource = fs.readFileSync(
+    path.join(srcRoot, 'components', 'ui', 'SegmentedNavigation.tsx'),
+    'utf8'
+  );
+  const poPageSource = fs.readFileSync(
+    path.join(srcRoot, 'features', 'po', 'PurchaseOrdersPage.tsx'),
+    'utf8'
+  );
+  const poPopoverSource = fs.readFileSync(
+    path.join(srcRoot, 'features', 'po', 'POColumnFilterPopover.tsx'),
+    'utf8'
+  );
+  assert(
+    !segNavSource.includes('text-fm-textSecondary') &&
+      !poPageSource.includes('text-fm-textSecondary') &&
+      !poPopoverSource.includes('text-fm-textSecondary'),
+    '11.6b: SegmentedNavigation, PurchaseOrdersPage, and POColumnFilterPopover do not use low-contrast text-fm-textSecondary on inactive tabs'
+  );
+
+  // 11.7: Filter Popover Zero-Heading Guard
+  const forbiddenPopoverHeadings = [
+    'uppercase tracking-[0.04em]',
+    '>Sắp xếp<',
+    '>Kho nhận<',
+    '>Cần kiểm tra<',
+    '>Trạng thái giao hàng<',
+    '>Kiểm tra giao hàng<',
+  ];
+  const popoverHeadingViolations = forbiddenPopoverHeadings.filter((token) =>
+    poPopoverSource.includes(token)
+  );
+  assert(
+    popoverHeadingViolations.length === 0,
+    `11.7: POColumnFilterPopover contains zero secondary group headings (found: ${popoverHeadingViolations.join(', ')})`
+  );
+
   console.log('\n=== ALL COMMERCIAL RELEASE QA UNIT TESTS PASSED! ===');
 }
 
