@@ -17,83 +17,60 @@ export const ThemeSegmentedControl: React.FC = React.memo(() => {
     orientation: 'horizontal',
   });
 
+  const themeOptions: Array<{
+    id: 'light' | 'dark' | 'auto_time' | 'system';
+    label: string;
+    icon: React.ReactNode;
+  }> = [
+    { id: 'light', label: 'Sáng', icon: <SFSunMaxFill size={13} aria-hidden="true" /> },
+    { id: 'dark', label: 'Tối', icon: <SFMoonFill size={13} aria-hidden="true" /> },
+    { id: 'auto_time', label: 'Theo giờ', icon: <SFClock size={13} aria-hidden="true" /> },
+    { id: 'system', label: 'Hệ thống', icon: <SFDesktopcomputer size={13} aria-hidden="true" /> },
+  ];
+
   return (
     <div
       ref={themeTrackRef}
       role="tablist"
       aria-label="Tùy chọn giao diện hệ thống"
-      className="relative p-1 sm:p-1.5 rounded-[16px] sm:rounded-[18px] bg-black/[0.04] dark:bg-[#161618] border border-black/[0.06] dark:border-white/10 shadow-[inset_0_1px_3px_rgba(0,0,0,0.06)] dark:shadow-[inset_0_1px_2px_rgba(0,0,0,0.55)] grid grid-cols-4 gap-1 select-none"
+      className="liquid-glass-segmented-track touch-manipulation p-[3px] grid grid-cols-4 items-center relative w-full !h-[40px] select-none"
     >
       <div
         ref={themePillRef}
         data-layout-id="theme-active-pill"
         aria-hidden="true"
-        className="absolute inset-y-1 sm:inset-y-1.5 left-0 rounded-xl pointer-events-none z-0 bg-white dark:bg-[#48484c] shadow-fm-xs dark:shadow-[0_2px_6px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.18)] border border-black/[0.06] dark:border-white/[0.22] origin-center opacity-0 transition-opacity duration-150"
+        className="absolute inset-y-[3px] left-0 rounded-full pointer-events-none z-0 liquid-lens-pill-active origin-center transform-gpu opacity-0 transition-opacity duration-micro ease-spring"
       />
 
-      <button
-        type="button"
-        role="tab"
-        aria-selected={theme === 'light'}
-        data-tab-id="light"
-        onClick={(e) => toggleThemeWithIris('light', e)}
-        className={`relative z-10 py-2 sm:py-2.5 px-1 sm:px-3 rounded-xl transition-colors duration-160 cursor-pointer flex items-center justify-center gap-1 sm:gap-2 active:scale-[0.98] select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa] ${
-          theme === 'light'
-            ? 'text-amber-700 dark:text-amber-400 font-semibold'
-            : 'text-[#6e6e73] dark:text-[#a1a1a6] hover:text-[#1d1d1f] dark:hover:text-white font-medium hover:bg-black/[0.03] dark:hover:bg-white/[0.04]'
-        }`}
-      >
-        <SFSunMaxFill size={13} aria-hidden="true" className={`transition-colors duration-160 shrink-0 ${theme === 'light' ? 'text-amber-600 dark:text-amber-400' : ''}`} />
-        <span className="text-[11px] sm:text-[13px] whitespace-nowrap">Sáng</span>
-      </button>
-
-      <button
-        type="button"
-        role="tab"
-        aria-selected={theme === 'dark'}
-        data-tab-id="dark"
-        onClick={(e) => toggleThemeWithIris('dark', e)}
-        className={`relative z-10 py-2 sm:py-2.5 px-1 sm:px-3 rounded-xl transition-colors duration-160 cursor-pointer flex items-center justify-center gap-1 sm:gap-2 active:scale-[0.98] select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa] ${
-          theme === 'dark'
-            ? 'text-[#0071e3] dark:text-[#2997ff] font-semibold'
-            : 'text-[#6e6e73] dark:text-[#a1a1a6] hover:text-[#1d1d1f] dark:hover:text-white font-medium hover:bg-black/[0.03] dark:hover:bg-white/[0.04]'
-        }`}
-      >
-        <SFMoonFill size={13} aria-hidden="true" className={`transition-colors duration-160 shrink-0 ${theme === 'dark' ? 'text-[#0071e3] dark:text-[#2997ff]' : ''}`} />
-        <span className="text-[11px] sm:text-[13px] whitespace-nowrap">Tối</span>
-      </button>
-
-      <button
-        type="button"
-        role="tab"
-        aria-selected={theme === 'auto_time'}
-        data-tab-id="auto_time"
-        onClick={(e) => toggleThemeWithIris('auto_time', e)}
-        className={`relative z-10 py-2 sm:py-2.5 px-1 sm:px-3 rounded-xl transition-colors duration-160 cursor-pointer flex items-center justify-center gap-1 sm:gap-2 active:scale-[0.98] select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa] ${
-          theme === 'auto_time'
-            ? 'text-purple-700 dark:text-purple-400 font-semibold'
-            : 'text-[#6e6e73] dark:text-[#a1a1a6] hover:text-[#1d1d1f] dark:hover:text-white font-medium hover:bg-black/[0.03] dark:hover:bg-white/[0.04]'
-        }`}
-      >
-        <SFClock size={13} aria-hidden="true" className={`transition-colors duration-160 shrink-0 ${theme === 'auto_time' ? 'text-purple-700 dark:text-purple-400' : ''}`} />
-        <span className="text-[11px] sm:text-[13px] whitespace-nowrap">Theo giờ</span>
-      </button>
-
-      <button
-        type="button"
-        role="tab"
-        aria-selected={theme === 'system'}
-        data-tab-id="system"
-        onClick={(e) => toggleThemeWithIris('system', e)}
-        className={`relative z-10 py-2 sm:py-2.5 px-1 sm:px-3 rounded-xl transition-colors duration-160 cursor-pointer flex items-center justify-center gap-1 sm:gap-2 active:scale-[0.98] select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa] ${
-          theme === 'system'
-            ? 'text-emerald-700 dark:text-emerald-400 font-semibold'
-            : 'text-[#6e6e73] dark:text-[#a1a1a6] hover:text-[#1d1d1f] dark:hover:text-white font-medium hover:bg-black/[0.03] dark:hover:bg-white/[0.04]'
-        }`}
-      >
-        <SFDesktopcomputer size={13} aria-hidden="true" className={`transition-colors duration-160 shrink-0 ${theme === 'system' ? 'text-emerald-700 dark:text-emerald-400' : ''}`} />
-        <span className="text-[11px] sm:text-[13px] whitespace-nowrap">Hệ thống</span>
-      </button>
+      {themeOptions.map((opt) => {
+        const isActive = theme === opt.id;
+        return (
+          <button
+            key={opt.id}
+            type="button"
+            role="tab"
+            aria-selected={isActive}
+            data-tab-id={opt.id}
+            onClick={(e) => toggleThemeWithIris(opt.id, e)}
+            className={`group relative z-10 h-full px-1.5 sm:px-3 rounded-full transition-[color,background-color,transform] duration-hover ease-spring cursor-pointer flex items-center justify-center gap-1 sm:gap-2 active:scale-[0.98] select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa] ${
+              isActive
+                ? 'font-semibold text-[#0066cc] dark:text-white'
+                : 'font-medium text-[#48484d] dark:text-[#c4c4ce] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'
+            }`}
+          >
+            <span
+              className={`shrink-0 transition-[color,transform] duration-hover ease-spring group-hover:scale-[1.06] ${
+                isActive
+                  ? 'text-[#0071e3] dark:text-[#64b5ff]'
+                  : 'text-[#636366] dark:text-[#9898a6] group-hover:text-[#1d1d1f] dark:group-hover:text-white'
+              }`}
+            >
+              {opt.icon}
+            </span>
+            <span className="text-[11px] sm:text-[13px] whitespace-nowrap">{opt.label}</span>
+          </button>
+        );
+      })}
     </div>
   );
 });

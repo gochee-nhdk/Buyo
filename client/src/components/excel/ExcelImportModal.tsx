@@ -245,11 +245,11 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
             <h4 className="text-[15px] font-semibold tracking-[-0.015em] text-[#1d1d1f] dark:text-[#f5f5f7]">
               Kéo thả tệp Excel vào đây
             </h4>
-            <p className="text-[13px] text-[#6e6e73] dark:text-[#98989f] mt-1.5 max-w-xs mx-auto leading-relaxed">
+            <p className="text-[13px] text-[#6e6e73] dark:text-[#a1a1a6] mt-1.5 max-w-xs mx-auto leading-relaxed text-balance">
               Hoặc bấm để chọn tệp{' '}
               <span className="font-medium text-[#1d1d1f] dark:text-[#e5e5ea]">.xlsx</span>,{' '}
               <span className="font-medium text-[#1d1d1f] dark:text-[#e5e5ea]">.xls</span>,{' '}
-              <span className="font-medium text-[#1d1d1f] dark:text-[#e5e5ea]">.csv</span> từ thiết bị của bạn
+              <span className="font-medium text-[#1d1d1f] dark:text-[#e5e5ea]">.csv</span> từ thiết bị của{'\u00A0'}bạn
             </p>
 
             <div className="mt-5" onClick={(e) => e.stopPropagation()}>

@@ -743,37 +743,46 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
                               )}
                             </button>
 
-                            <div className="flex items-center gap-1.5">
-                              <button
-                                type="button"
-                                onClick={() => onCopy(item.password || '', 'mật khẩu', `pass-${item.id}`)}
-                                className={`flex-1 min-w-0 min-h-[40px] flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl text-left transition-[background-color,color,transform] duration-micro ease-spring active:scale-[0.98] touch-manipulation cursor-pointer ${
-                                  copiedKey === `pass-${item.id}`
-                                    ? 'bg-[#34c759]/14 dark:bg-[#30d158]/20 text-[#0f7a3a] dark:text-[#5de47a]'
-                                    : 'bg-[var(--fm-surface-input)] text-[#1d1d1f] dark:text-white'
-                                }`}
-                              >
-                                <div className="min-w-0">
-                                  <span className={`block text-[10.5px] font-medium ${copiedKey === `pass-${item.id}` ? 'text-[#0f7a3a]/80 dark:text-[#5de47a]/85' : 'text-[#86868b]'}`}>Mật khẩu</span>
-                                  <span className={`block tabular-nums text-[13px] ${copiedKey === `pass-${item.id}` ? 'font-semibold text-[#0f7a3a] dark:text-[#5de47a]' : 'text-[#1d1d1f] dark:text-white'} ${isShown ? 'break-all' : 'whitespace-nowrap tracking-[0.14em] text-[12px]'}`}>
-                                    {isShown ? item.password : '••••••••'}
-                                  </span>
+                            {item.password && item.password.trim() ? (
+                              <div className="flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => onCopy(item.password || '', 'mật khẩu', `pass-${item.id}`)}
+                                  className={`flex-1 min-w-0 min-h-[40px] flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl text-left transition-[background-color,color,transform] duration-micro ease-spring active:scale-[0.98] touch-manipulation cursor-pointer ${
+                                    copiedKey === `pass-${item.id}`
+                                      ? 'bg-[#34c759]/14 dark:bg-[#30d158]/20 text-[#0f7a3a] dark:text-[#5de47a]'
+                                      : 'bg-[var(--fm-surface-input)] text-[#1d1d1f] dark:text-white'
+                                  }`}
+                                >
+                                  <div className="min-w-0">
+                                    <span className={`block text-[10.5px] font-medium ${copiedKey === `pass-${item.id}` ? 'text-[#0f7a3a]/80 dark:text-[#5de47a]/85' : 'text-[#86868b]'}`}>Mật khẩu</span>
+                                    <span className={`block tabular-nums text-[13px] ${copiedKey === `pass-${item.id}` ? 'font-semibold text-[#0f7a3a] dark:text-[#5de47a]' : 'text-[#1d1d1f] dark:text-white'} ${isShown ? 'break-all' : 'whitespace-nowrap tracking-[0.14em] text-[12px]'}`}>
+                                      {isShown ? item.password : '••••••••'}
+                                    </span>
+                                  </div>
+                                  {copiedKey === `pass-${item.id}` ? (
+                                    <SFCheckmark size={14} className="text-[#34c759] dark:text-[#5de47a] shrink-0" />
+                                  ) : (
+                                    <SFSquareOnSquare size={14} className="text-[#86868b] shrink-0" />
+                                  )}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => onTogglePassword(item.id)}
+                                  className="w-10 h-10 rounded-xl bg-black/[0.04] dark:bg-white/[0.08] flex items-center justify-center text-[#555558] dark:text-[#d1d1d6] shrink-0 active:scale-90 touch-manipulation cursor-pointer"
+                                  aria-label={isShown ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                                >
+                                  {isShown ? <SFEyeSlash size={16} /> : <SFEye size={16} />}
+                                </button>
+                              </div>
+                            ) : (
+                              <div className="min-h-[40px] flex items-center justify-between px-3 py-1.5 rounded-xl bg-[var(--fm-surface-input)]">
+                                <div>
+                                  <span className="block text-[10.5px] font-medium text-[#86868b]">Mật khẩu</span>
+                                  <span className="block text-[13px] text-[#86868b] dark:text-[#98989f]">-</span>
                                 </div>
-                                {copiedKey === `pass-${item.id}` ? (
-                                  <SFCheckmark size={14} className="text-[#34c759] dark:text-[#5de47a] shrink-0" />
-                                ) : (
-                                  <SFSquareOnSquare size={14} className="text-[#86868b] shrink-0" />
-                                )}
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => onTogglePassword(item.id)}
-                                className="w-10 h-10 rounded-xl bg-black/[0.04] dark:bg-white/[0.08] flex items-center justify-center text-[#555558] dark:text-[#d1d1d6] shrink-0 active:scale-90 touch-manipulation cursor-pointer"
-                                aria-label={isShown ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-                              >
-                                {isShown ? <SFEyeSlash size={16} /> : <SFEye size={16} />}
-                              </button>
-                            </div>
+                              </div>
+                            )}
                           </div>
 
                           {item.note && (

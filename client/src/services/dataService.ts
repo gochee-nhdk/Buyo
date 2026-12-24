@@ -412,8 +412,22 @@ class DataService {
     let totalNotes = 0;
     let totalTodos = 0;
     for (const n of rawNotes) {
-      if (n.noteType === 'checklist') totalTodos += 1;
-      else totalNotes += 1;
+      const rawChecklist = n.checklistContent || (n.noteType === 'checklist' ? n.content : '') || '';
+      if (rawChecklist) {
+        for (const rawLine of rawChecklist.split('\n')) {
+          const t = rawLine.trim();
+          if (
+            (t.startsWith('- [ ]') || t.startsWith('- [x]') || t.startsWith('- [X]') ||
+             t.startsWith('* [ ]') || t.startsWith('* [x]') || t.startsWith('* [X]')) &&
+            t.slice(5).trim().length > 0
+          ) {
+            totalTodos += 1;
+          }
+        }
+      }
+      if (n.noteType !== 'checklist') {
+        totalNotes += 1;
+      }
     }
     return {
       totalLinks,
@@ -438,8 +452,22 @@ class DataService {
     let totalNotes = 0;
     let totalTodos = 0;
     for (const n of rawNotes) {
-      if (n.noteType === 'checklist') totalTodos += 1;
-      else totalNotes += 1;
+      const rawChecklist = n.checklistContent || (n.noteType === 'checklist' ? n.content : '') || '';
+      if (rawChecklist) {
+        for (const rawLine of rawChecklist.split('\n')) {
+          const t = rawLine.trim();
+          if (
+            (t.startsWith('- [ ]') || t.startsWith('- [x]') || t.startsWith('- [X]') ||
+             t.startsWith('* [ ]') || t.startsWith('* [x]') || t.startsWith('* [X]')) &&
+            t.slice(5).trim().length > 0
+          ) {
+            totalTodos += 1;
+          }
+        }
+      }
+      if (n.noteType !== 'checklist') {
+        totalNotes += 1;
+      }
     }
 
     return {

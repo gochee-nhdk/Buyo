@@ -139,35 +139,39 @@ export const AccountTableRow = React.memo<AccountTableRowProps>(({
         />
       </td>
 
-      {/* Password (Unified QuickCopyChip - full readable password + vertically aligned eye column) */}
+      {/* Password (Unified QuickCopyChip - renders '-' directly when password is empty instead of fake dots) */}
       <td className="px-3.5 py-3 min-w-[190px]">
-        <div className="flex items-center justify-between gap-2 w-full">
-          <QuickCopyChip
-            value={showPassword ? (item.password || '') : '••••••••'}
-            copyValue={item.password || ''}
-            label="mật khẩu"
-            size="sm"
-            noTruncate
-            className="font-[450]"
-            textClassName={showPassword ? 'leading-snug tracking-normal' : 'leading-snug tracking-[0.14em] text-[12px]'}
-            title="Nhấn để sao chép Mật Khẩu"
-            copied={copiedKey === `pass-${item.id}`}
-            onCopy={() => onCopy(item.password || '', 'mật khẩu', `pass-${item.id}`)}
-          />
-          <button
-            type="button"
-            onClick={() => onTogglePassword(item.id)}
-            className="w-7 h-7 rounded-full flex items-center justify-center text-[#76767b] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/[0.05] dark:hover:bg-white/[0.1] active:bg-black/[0.1] dark:active:bg-white/[0.18] transition-[transform,opacity,background-color,color] duration-150 ease-spring active:scale-90 cursor-pointer shrink-0 touch-manipulation"
-            title={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-            aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-          >
-            {showPassword ? (
-              <SFEyeSlash size={14} className="text-[#0071e3] dark:text-[#2997ff]" />
-            ) : (
-              <SFEye size={14} className="opacity-55 group-hover:opacity-90 hover:opacity-100 transition-opacity duration-150" />
-            )}
-          </button>
-        </div>
+        {item.password && item.password.trim() ? (
+          <div className="flex items-center justify-between gap-2 w-full">
+            <QuickCopyChip
+              value={showPassword ? item.password : '••••••••'}
+              copyValue={item.password}
+              label="mật khẩu"
+              size="sm"
+              noTruncate
+              className="font-[450]"
+              textClassName={showPassword ? 'leading-snug tracking-normal' : 'leading-snug tracking-[0.14em] text-[12px]'}
+              title="Nhấn để sao chép Mật Khẩu"
+              copied={copiedKey === `pass-${item.id}`}
+              onCopy={() => onCopy(item.password || '', 'mật khẩu', `pass-${item.id}`)}
+            />
+            <button
+              type="button"
+              onClick={() => onTogglePassword(item.id)}
+              className="w-7 h-7 rounded-full flex items-center justify-center text-[#636366] dark:text-[#b4b4be] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/[0.05] dark:hover:bg-white/[0.1] active:bg-black/[0.1] dark:active:bg-white/[0.18] transition-[transform,opacity,background-color,color] duration-150 ease-spring active:scale-90 cursor-pointer shrink-0 touch-manipulation"
+              title={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+              aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+            >
+              {showPassword ? (
+                <SFEyeSlash size={14} className="text-[#0071e3] dark:text-[#5ac8fa]" />
+              ) : (
+                <SFEye size={14} className="opacity-80 group-hover:opacity-100 transition-opacity duration-150" />
+              )}
+            </button>
+          </div>
+        ) : (
+          <span className="text-xs text-[#86868b] dark:text-[#98989f] select-none">-</span>
+        )}
       </td>
 
       {/* Link */}
@@ -202,7 +206,7 @@ export const AccountTableRow = React.memo<AccountTableRowProps>(({
               className={`w-6.5 h-6.5 rounded-full flex items-center justify-center transition-[transform,background-color,color] duration-micro ease-spring active:scale-[0.92] cursor-pointer shrink-0 touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/40 ${
                 copiedKey === `acc-cred-${item.id}`
                   ? 'bg-[#34c759]/14 dark:bg-[#30d158]/20 text-[#0f7a3a] dark:text-[#5de47a]'
-                  : 'text-[#76767b] hover:bg-[#0071e3]/[0.08] dark:hover:bg-[#2997ff]/[0.15] hover:text-[#0066cc] dark:hover:text-[#5ac8fa]'
+                  : 'text-[#636366] dark:text-[#b4b4be] hover:bg-[#0071e3]/[0.08] dark:hover:bg-[#2997ff]/[0.15] hover:text-[#0066cc] dark:hover:text-[#5ac8fa]'
               }`}
               title="Sao chép nhanh cả Tài khoản & Mật khẩu"
               aria-label="Sao chép cả tài khoản và mật khẩu"
@@ -210,7 +214,7 @@ export const AccountTableRow = React.memo<AccountTableRowProps>(({
               {copiedKey === `acc-cred-${item.id}` ? (
                 <SFCheckmark size={13} className="text-[#34c759] dark:text-[#5de47a] transition-transform duration-micro ease-spring scale-105" />
               ) : (
-                <SFKey size={12.5} className="opacity-70 hover:opacity-100 transition-opacity duration-micro" />
+                <SFKey size={12.5} className="opacity-85 hover:opacity-100 transition-opacity duration-micro" />
               )}
             </button>
           </div>

@@ -409,7 +409,7 @@ export const TodayFocusStrip: React.FC = React.memo(
                 onChange={(e) => setQuickTaskText(e.target.value)}
                 placeholder="Thêm nhanh việc cần làm... (Enter)"
                 aria-label="Thêm nhanh việc cần làm"
-                className="flex-1 min-w-0 bg-transparent border-0 !outline-none focus:!outline-none focus-visible:!outline-none focus:ring-0 p-0 text-[16px] sm:text-[12.5px] leading-none text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#86868b] dark:placeholder:text-[#98989f]"
+                className="flex-1 min-w-0 bg-transparent border-0 !outline-none focus:!outline-none focus-visible:!outline-none focus:ring-0 p-0 text-[16px] sm:text-[12.5px] leading-none text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#6e6e73] dark:placeholder:text-[#a1a1a6]"
               />
               <button
                 type="submit"

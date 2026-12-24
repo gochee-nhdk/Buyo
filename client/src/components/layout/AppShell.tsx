@@ -551,10 +551,10 @@ export const AppShell: React.FC = () => {
     return () => window.cancelAnimationFrame(rafId);
   }, [deferredPathname]);
 
-  // ✅ Global Ctrl+K / ⌘K, Ctrl+\, and Alt+N / Ctrl+J listeners
+  // ✅ Global Ctrl+K / ⌘K, Ctrl+\, and Alt+N / Ctrl+J listeners (capture phase for reliable IME/browser handling)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+      if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === 'k' || e.code === 'KeyK')) {
         e.preventDefault();
         setCommandPaletteOpen((open) => !open);
       }
@@ -571,8 +571,8 @@ export const AppShell: React.FC = () => {
         handleCloseMobileMenu();
       }
     };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => window.removeEventListener('keydown', handleKeyDown, true);
   }, [toggleNote, toggleSidebar, mobileMenuOpen, handleCloseMobileMenu]);
 
   // ✅ Listen for fm:open-import event dispatched from any child page
@@ -843,7 +843,7 @@ export const AppShell: React.FC = () => {
                 <SFMagnifyingglass size={13} />
               </div>
               <span className="hidden sm:inline-block flex-1 text-left truncate font-normal text-[12.5px] opacity-90 group-hover:opacity-100">
-                Tìm nhanh link, CH...
+                Tìm kiếm nhanh
               </span>
               <kbd className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-mono rounded-md bg-white dark:bg-white/10 border border-black/10 dark:border-white/10 text-[#76767b] dark:text-[#a1a1a6] shadow-2xs group-hover:border-[#0088FF]/30 transition-colors">
                 {isMac ? '⌘ K' : 'Ctrl + K'}

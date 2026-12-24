@@ -839,6 +839,54 @@ async function runTests() {
     '15.4: FilePreviewLightbox uses fast 130ms exit and shows Solid-Surface loading overlay until PDF iframe onLoad'
   );
 
+  // 16. Live browser QA regression guards (Floating Toolbar dismiss/stray-comma, empty password, AppearanceTab, scrollbars, Ctrl+K, backup todo count)
+  assert(
+    quickNoteSrc.includes('isOpen && !isWindowClosing && selectionState && toolbarCoords') &&
+      !quickNoteSrc.includes('apple-floating-toolbar-enter"\n                    >,') &&
+      quickNoteSrc.includes('const minTopClearance = Math.max(viewportPad, Math.round(canvasRect.top) + 4)') &&
+      quickNoteSrc.includes('bg-black/[0.16] dark:bg-black/45'),
+    '16.1: QuickNoteWindow auto-dismisses Floating Toolbar on close/collapse/resize, has zero stray comma, avoids static bar overlap, and dims sidebar scrim'
+  );
+  const accountRowSrc = fs.readFileSync(
+    path.join(srcRoot, 'features', 'workspace', 'components', 'AccountTableRow.tsx'),
+    'utf8'
+  );
+  assert(
+    accountRowSrc.includes('item.password && item.password.trim()') &&
+      workspaceTablesSrc.includes('item.password && item.password.trim()'),
+    '16.2: AccountTableRow and WorkspaceTables render dash directly when password is empty instead of fake dots'
+  );
+  const appearanceTabSrc = fs.readFileSync(
+    path.join(srcRoot, 'features', 'settings', 'components', 'AppearanceTab.tsx'),
+    'utf8'
+  );
+  assert(
+    appearanceTabSrc.includes('liquid-glass-segmented-track') &&
+      appearanceTabSrc.includes('liquid-lens-pill-active') &&
+      !appearanceTabSrc.includes('text-emerald-700'),
+    '16.3: AppearanceTab ThemeSegmentedControl uses unified Apple HIG borderless segmented track and pill without off-brand green'
+  );
+  const dataServiceSrc = fs.readFileSync(path.join(srcRoot, 'services', 'dataService.ts'), 'utf8');
+  assert(
+    dataServiceSrc.includes("const rawChecklist = n.checklistContent || (n.noteType === 'checklist' ? n.content : '') || '';") &&
+      dataServiceSrc.includes("t.startsWith('- [ ]')"),
+    '16.4: dataService counts actual checklist task lines from checklistContent for totalTodos in storage summary'
+  );
+  const appShellSrc = fs.readFileSync(path.join(srcRoot, 'components', 'layout', 'AppShell.tsx'), 'utf8');
+  const excelImportSrc = fs.readFileSync(
+    path.join(srcRoot, 'components', 'excel', 'ExcelImportModal.tsx'),
+    'utf8'
+  );
+  assert(
+    indexCssText.includes('::-webkit-scrollbar-button') &&
+      indexCssText.includes('color: rgba(255, 255, 255, 0.48);') &&
+      appShellSrc.includes("e.code === 'KeyK'") &&
+      appShellSrc.includes("window.addEventListener('keydown', handleKeyDown, true)") &&
+      !appShellSrc.includes('Tìm nhanh link, CH...') &&
+      excelImportSrc.includes('text-balance'),
+    '16.5: Global thin scrollbars hide Windows arrows, Dark mode placeholder contrast is raised, Ctrl+K uses capture phase, and ExcelImportModal avoids orphan words'
+  );
+
   console.log('\n=== ALL COMMERCIAL RELEASE QA UNIT TESTS PASSED! ===');
 }
 

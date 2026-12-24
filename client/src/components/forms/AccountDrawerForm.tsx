@@ -267,7 +267,7 @@ export const AccountDrawerForm: React.FC<AccountDrawerFormProps> = ({
           </div>
         </div>
 
-        <div className="pt-4 border-t border-black/[0.06] dark:border-white/10 flex items-center justify-end gap-2.5">
+        <div className="pt-4 pb-4 border-t border-black/[0.06] dark:border-white/10 flex items-center justify-end gap-2.5">
           <Button type="button" variant="secondary" size="sm" onClick={handleClose} disabled={saving}>
             Hủy
           </Button>

@@ -418,6 +418,25 @@ export const QuickNoteWindow: React.FC = () => {
     return () => mq.removeEventListener('change', onChange);
   }, []);
 
+  // Dismiss Floating Selection Toolbar immediately whenever Quick Note closes, switches compact/expanded, switches mode, or window resizes
+  useEffect(() => {
+    const clearFloatingSelection = () => {
+      setSelectionState(null);
+      setToolbarCoords(null);
+      setShowFloatingAiMenu(false);
+      setShowFloatingColorMenu(false);
+    };
+    if (!isOpen || isWindowClosing || editorMode !== 'text') {
+      clearFloatingSelection();
+      return;
+    }
+    clearFloatingSelection();
+    window.addEventListener('resize', clearFloatingSelection);
+    return () => {
+      window.removeEventListener('resize', clearFloatingSelection);
+    };
+  }, [isOpen, isWindowClosing, isCompactWindow, editorMode]);
+
   // Track iOS/Android VisualViewport when soft keyboard opens so formatting toolbar never collides with iOS status bar
   useEffect(() => {
     if (!isMobileScreen || !isOpen || typeof window === 'undefined' || !window.visualViewport) {
@@ -2030,7 +2049,9 @@ export const QuickNoteWindow: React.FC = () => {
         const selectionCenterX = (vpMinLeft + vpMaxRight) / 2;
         const aboveTop = vpMinTop - toolbarHeight - verticalGap;
         const belowTop = vpMaxBottom + verticalGap;
-        const hasRoomAbove = aboveTop >= viewportPad;
+        // Keep toolbar below static formatting bar when selecting the top line inside canvas
+        const minTopClearance = Math.max(viewportPad, Math.round(canvasRect.top) + 4);
+        const hasRoomAbove = aboveTop >= minTopClearance;
         const hasRoomBelow = belowTop + toolbarHeight <= viewportH - viewportPad;
 
         let top: number;
@@ -2046,12 +2067,16 @@ export const QuickNoteWindow: React.FC = () => {
           placedAbove = true;
         }
 
-        // Clamp horizontal position centered on the selection within viewport bounds
-        const clampedHalf = Math.min(toolbarHalfWidth, Math.max(80, viewportW / 2 - viewportPad));
-        const left = Math.max(
-          clampedHalf + viewportPad,
-          Math.min(viewportW - clampedHalf - viewportPad, selectionCenterX)
-        );
+        // Clamp horizontal position within Quick Note window (when wide enough) and viewport bounds
+        const winRect = windowRef.current?.getBoundingClientRect();
+        const effectiveHalf = Math.min(toolbarHalfWidth, Math.max(80, viewportW / 2 - viewportPad));
+        const minLeftBound = winRect && winRect.width >= effectiveHalf * 2 + 16
+          ? Math.max(viewportPad + effectiveHalf, winRect.left + effectiveHalf + 8)
+          : viewportPad + effectiveHalf;
+        const maxLeftBound = winRect && winRect.width >= effectiveHalf * 2 + 16
+          ? Math.min(viewportW - viewportPad - effectiveHalf, winRect.right - effectiveHalf - 8)
+          : viewportW - viewportPad - effectiveHalf;
+        const left = Math.max(minLeftBound, Math.min(maxLeftBound, selectionCenterX));
 
         const spaceAbove = top;
         const spaceBelow = viewportH - (top + toolbarHeight);
@@ -5147,12 +5172,12 @@ export const QuickNoteWindow: React.FC = () => {
         {/* ───────── Collapsible Notes List Sidebar (Absolute Overlay - không thu nhỏ editor) ───────── */}
         {!isCompactWindow && sidebarPresence.shouldRender && (
           <>
-            {/* Transparent Click-Outside Dismiss Layer - keeps Note editor 100% bright & clean (macOS Apple Notes HIG) */}
+            {/* Subtle Solid-Surface Scrim Dismiss Layer so open sidebar cleanly separates from editor content */}
             <div
               onClick={() => setShowSidebar(false)}
               className={cn(
-                "absolute inset-0 z-20 bg-transparent",
-                sidebarPresence.isExiting ? "pointer-events-none" : "pointer-events-auto"
+                "absolute inset-0 z-20 bg-black/[0.16] dark:bg-black/45 transition-opacity duration-200",
+                sidebarPresence.isExiting ? "opacity-0 pointer-events-none" : "opacity-100 pointer-events-auto"
               )}
             />
             <div
@@ -6460,7 +6485,7 @@ export const QuickNoteWindow: React.FC = () => {
                   )}
 
                   {/* ──────────────── Apple Liquid Glass Floating Selection Toolbar (Portal Viewport-Fixed Above Selection) ──────────────── */}
-                  {selectionState && toolbarCoords && !writingToolLoading && !aiDraft && typeof document !== 'undefined' && createPortal(
+                  {isOpen && !isWindowClosing && selectionState && toolbarCoords && !writingToolLoading && !aiDraft && typeof document !== 'undefined' && createPortal(
                     <div
                       onMouseDown={(e) => e.preventDefault()}
                       style={{
@@ -6468,8 +6493,8 @@ export const QuickNoteWindow: React.FC = () => {
                         left: `${toolbarCoords.left}px`,
                         transform: 'translateX(-50%)',
                       }}
-                      className="fixed z-picker flex items-center gap-1 p-1 rounded-full bg-white dark:bg-[#1c1c1e] border border-black/[0.09] dark:border-white/20 shadow-[0_20px_50px_rgba(0,0,0,0.22),inset_0_1px_1.5px_rgba(255,255,255,0.95)] select-none apple-floating-toolbar-enter"
-                    >,
+                      className="fixed z-picker flex items-center gap-1 p-1 rounded-full max-w-[calc(100vw-24px)] bg-white dark:bg-[#1c1c1e] border border-black/[0.09] dark:border-white/20 shadow-[0_20px_50px_rgba(0,0,0,0.22),inset_0_1px_1.5px_rgba(255,255,255,0.95)] select-none apple-floating-toolbar-enter"
+                    >
                       {/* Basic Typography Formatting Buttons */}
                       <div className="flex items-center gap-0.5 pr-1 border-r border-black/[0.08] dark:border-white/10">
                         <button
@@ -6626,7 +6651,7 @@ export const QuickNoteWindow: React.FC = () => {
                           title="Danh sách dấu đầu dòng"
                           aria-label="Danh sách gạch đầu dòng"
                         >
-                          <SFListBullet size={14} />
+                          <SFListBullet size={15} className="opacity-100" />
                         </button>
 
                         <button
@@ -6641,7 +6666,7 @@ export const QuickNoteWindow: React.FC = () => {
                           title="Danh sách đánh số"
                           aria-label="Danh sách số"
                         >
-                          <SFListNumber size={14} />
+                          <SFListNumber size={15} className="opacity-100" />
                         </button>
 
                         <button
