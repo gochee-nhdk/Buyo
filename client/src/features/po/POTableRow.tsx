@@ -108,8 +108,8 @@ export const PODesktopRow: React.FC<PORowProps> = React.memo(
             className="w-4 h-4 rounded text-[#0066cc] dark:text-[#2997ff] accent-[#0071e3] border-black/20 dark:border-white/20 focus:ring-0 focus:ring-offset-0 cursor-pointer active:scale-90 transition-transform duration-100 align-middle"
           />
         </td>
-        <td className="py-2.5 px-2 align-middle overflow-hidden">
-          <div className="inline-flex items-center gap-1.5 max-w-full">
+        <td className="py-2.5 px-2 align-middle">
+          <div className="inline-flex items-center gap-1.5 whitespace-nowrap">
             {po.needsReview && (
               <span
                 title="Cần kiểm tra đối soát toán học"
@@ -124,6 +124,7 @@ export const PODesktopRow: React.FC<PORowProps> = React.memo(
               label="số PO"
               size="sm"
               stopPropagation
+              noTruncate
             />
           </div>
           {!hideVendorColumn && po.note && (

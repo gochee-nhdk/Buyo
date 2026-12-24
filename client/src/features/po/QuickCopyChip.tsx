@@ -13,6 +13,7 @@ export interface QuickCopyChipProps {
   mono?: boolean;
   stopPropagation?: boolean;
   alwaysShowIcon?: boolean;
+  noTruncate?: boolean;
   className?: string;
 }
 
@@ -50,6 +51,7 @@ export const QuickCopyChip: React.FC<QuickCopyChipProps> = React.memo(({
   mono = true,
   stopPropagation = false,
   alwaysShowIcon = false,
+  noTruncate = false,
   className,
 }) => {
   const [copied, setCopied] = useState(false);
@@ -98,7 +100,8 @@ export const QuickCopyChip: React.FC<QuickCopyChipProps> = React.memo(({
       title={`Nhấn để sao chép ${label}: ${payload}`}
       aria-label={`Sao chép ${label} ${payload}`}
       className={cn(
-        'group/copy inline-flex items-center max-w-full cursor-pointer select-none border-0 transition-[background-color,color,transform] duration-micro ease-spring active:scale-[0.97] outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/40',
+        'group/copy inline-flex items-center cursor-pointer select-none border-0 transition-[background-color,color,transform] duration-micro ease-spring active:scale-[0.97] outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/40',
+        !noTruncate && 'max-w-full',
         mono && 'tabular-nums',
         sizeStyles,
         copied
@@ -107,7 +110,7 @@ export const QuickCopyChip: React.FC<QuickCopyChipProps> = React.memo(({
         className
       )}
     >
-      <span className="truncate">{displayText}</span>
+      <span className={noTruncate ? 'whitespace-nowrap' : 'truncate'}>{displayText}</span>
       {copied ? (
         <SFCheckmark
           size={iconSize}

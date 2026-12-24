@@ -154,10 +154,10 @@ export const POListSection: React.FC<POListSectionProps> = React.memo(
             <table className="w-full min-w-[960px] table-fixed text-left border-collapse text-[13px] text-[#1d1d1f] dark:text-[#f5f5f7]">
               <colgroup>
                 <col className="w-[40px]" />
-                <col className="w-[108px]" />
-                <col className="w-[20%]" />
+                <col className="w-[124px]" />
+                <col className="w-[19%]" />
                 <col className="w-[104px]" />
-                <col className="w-[26%]" />
+                <col />
                 <col className="w-[126px]" />
                 <col className="w-[118px]" />
                 <col className="w-[172px]" />
@@ -365,10 +365,10 @@ export const POSupplierSection: React.FC<POSupplierSectionProps> = React.memo(
     const supplierColGroup = (
       <colgroup>
         <col className="w-[40px]" />
-        <col className="w-[108px]" />
+        <col className="w-[124px]" />
         <col className="w-[16%]" />
         <col className="w-[104px]" />
-        <col className="w-[30%]" />
+        <col />
         <col className="w-[126px]" />
         <col className="w-[118px]" />
         <col className="w-[172px]" />
