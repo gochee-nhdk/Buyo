@@ -21,6 +21,7 @@ export interface AppleLiquidDialogProps {
   ariaDescribedBy?: string;
   closeOnEsc?: boolean;
   closeOnBackdropClick?: boolean;
+  exitDurationMs?: number;
 }
 
 /**
@@ -43,8 +44,10 @@ export const AppleLiquidDialog: React.FC<AppleLiquidDialogProps> = ({
   ariaDescribedBy,
   closeOnEsc = true,
   closeOnBackdropClick = true,
+  exitDurationMs,
 }) => {
-  const { shouldRender, isExiting } = useAnimatedPresence(isOpen, motionTokens.duration.exit + 10);
+  const resolvedExitMs = typeof exitDurationMs === 'number' ? exitDurationMs : motionTokens.duration.exit;
+  const { shouldRender, isExiting } = useAnimatedPresence(isOpen, resolvedExitMs + 10);
   const lastChildrenRef = useRef<React.ReactNode | null>(null);
   const dialogPanelRef = useRef<HTMLDivElement | null>(null);
 
@@ -81,7 +84,10 @@ export const AppleLiquidDialog: React.FC<AppleLiquidDialogProps> = ({
       aria-labelledby={ariaLabelledBy}
       aria-describedby={ariaDescribedBy}
       onClick={closeOnBackdropClick && !isExiting ? handleClose : undefined}
-      style={{ zIndex }}
+      style={{
+        zIndex,
+        ...(isExiting && exitDurationMs !== undefined ? { animationDuration: `${exitDurationMs}ms` } : {}),
+      }}
       className={cn(
         'fixed inset-0 flex items-center justify-center pt-[max(0.75rem,env(safe-area-inset-top,0px))] pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] pl-[max(0.75rem,env(safe-area-inset-left,0px))] pr-[max(0.75rem,env(safe-area-inset-right,0px))] sm:p-4 bg-[var(--fm-scrim)]',
         isExiting ? 'liquid-backdrop-exit pointer-events-none' : 'liquid-backdrop-enter pointer-events-auto',
@@ -93,6 +99,7 @@ export const AppleLiquidDialog: React.FC<AppleLiquidDialogProps> = ({
         ref={dialogPanelRef}
         tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
+        style={isExiting && exitDurationMs !== undefined ? { animationDuration: `${exitDurationMs}ms` } : undefined}
         className={cn(
           'outline-none overscroll-contain',
           isExiting ? 'apple-modal-exit pointer-events-none' : 'apple-modal-enter pointer-events-auto',

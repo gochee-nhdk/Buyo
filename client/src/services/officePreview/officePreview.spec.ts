@@ -437,4 +437,17 @@ describe('Buyo Office Preview Engine: Word, Excel, PowerPoint & Benchmarks', () 
     expect(sheet.rows[1][1].bgColor).toBe('#E2EFDA');
     expect(sheet.rows[0][1]).toBeUndefined();
   });
+
+  it('computes horizontal scrollLeft accurately across custom column widths, hidden columns, and zoom', async () => {
+    const { computeExcelScrollLeft } = await import('./excelParser');
+    const visibleCols = [0, 1, 3, 4, 5]; // col 2 is hidden
+    const colWidths = [80, 120, 300, 150, 200, 180];
+    // Column 0 clamps cleanly to 0
+    expect(computeExcelScrollLeft(visibleCols, colWidths, 0, 1, 600)).toBe(0);
+    // Column 5 offset = 46 (row header) + 80 + 120 + 150 + 200 = 596; viewport 400 -> leadPad = max(80, (400-180)/2) = 110 -> 486
+    expect(computeExcelScrollLeft(visibleCols, colWidths, 5, 1, 400)).toBe(486);
+    // Zoom 1.3 scales offsets proportionally
+    const zoomed = computeExcelScrollLeft(visibleCols, colWidths, 5, 1.3, 400);
+    expect(zoomed).toBeGreaterThan(computeExcelScrollLeft(visibleCols, colWidths, 5, 1, 400));
+  });
 });

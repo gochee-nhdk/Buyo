@@ -181,8 +181,8 @@ const QuickNoteModeSwitcher: React.FC<{
   return (
     <div
       className={cn(
-        'relative p-0.5 rounded-full bg-black/[0.05] dark:bg-white/[0.08] border border-black/[0.06] dark:border-white/12 shadow-2xs ml-1 shrink-0 select-none',
-        isCompactWindow ? 'w-[62px]' : 'w-[176px]'
+        'relative p-[3px] rounded-full border-0 bg-[rgba(15,23,42,0.08)] dark:bg-white/[0.09] shadow-[inset_0_1px_2px_rgba(15,23,42,0.06)] dark:shadow-none ml-1 shrink-0 select-none',
+        isCompactWindow ? 'w-[64px]' : 'w-[176px]'
       )}
     >
       {/* Inner 2-column grid for 100% symmetric tabs */}
@@ -190,13 +190,13 @@ const QuickNoteModeSwitcher: React.FC<{
         ref={trackRef}
         role="tablist"
         aria-label="Chế độ ghi chú"
-        className="relative grid grid-cols-2 w-full h-7 items-center rounded-full"
+        className="relative grid grid-cols-2 w-full h-[26px] items-center rounded-full"
       >
         {/* Fluid Sliding Pill Indicator driven by project-wide useAppleTabSpring */}
         <div
           ref={pillRef}
           aria-hidden="true"
-          className="absolute inset-y-0 left-0 rounded-full bg-[#0071e3] shadow-[0_2px_8px_rgba(0,113,227,0.35)] pointer-events-none z-0 opacity-0 transition-opacity duration-150"
+          className="absolute inset-y-0 left-0 rounded-full bg-[#0071e3] dark:bg-[#0a84ff] shadow-[0_1.5px_5px_rgba(0,113,227,0.28),0_0.5px_1.5px_rgba(0,113,227,0.16)] dark:shadow-[0_2px_6px_rgba(10,132,255,0.34)] pointer-events-none z-0 opacity-0 transition-opacity duration-150"
         />
 
         {/* Nút 1: Ghi chú */}
@@ -206,16 +206,22 @@ const QuickNoteModeSwitcher: React.FC<{
           aria-selected={!isChecklistActive}
           data-tab-id="note"
           onClick={() => onSwitchMode('note')}
-          className={`relative z-10 w-full h-full flex items-center justify-center gap-1.5 rounded-full text-[12px] font-semibold transition-[transform,opacity,background-color,border-color,color] duration-200 cursor-pointer active:scale-95 shrink-0 whitespace-nowrap px-1.5 ${
+          className={cn(
+            'group relative z-10 w-full h-full flex items-center justify-center gap-1.5 rounded-full text-[12px] transition-[transform,opacity,background-color,color] duration-200 cursor-pointer active:scale-95 shrink-0 whitespace-nowrap px-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa]',
             !isChecklistActive
               ? 'text-white font-bold'
-              : 'text-[#76767b] hover:text-[#1d1d1f] dark:hover:text-white'
-          }`}
+              : 'font-semibold text-[#5c5c63] dark:text-[#a1a1a6] hover:text-[#1d1d1f] dark:hover:text-white'
+          )}
           title="Chế độ Ghi chú văn bản"
         >
           <SFSquareAndPencil
             size={13}
-            className={`shrink-0 transition-transform duration-200 ${!isChecklistActive ? 'text-white scale-105' : 'text-[#76767b] dark:text-[#a1a1a6]'}`}
+            className={cn(
+              'shrink-0 transition-[color,transform] duration-200',
+              !isChecklistActive
+                ? 'text-white scale-105'
+                : 'text-[#5c5c63] dark:text-[#a1a1a6] group-hover:text-[#1d1d1f] dark:group-hover:text-white'
+            )}
           />
           {!isCompactWindow && <span className="leading-none text-center">Ghi chú</span>}
         </button>
@@ -227,16 +233,22 @@ const QuickNoteModeSwitcher: React.FC<{
           aria-selected={isChecklistActive}
           data-tab-id="checklist"
           onClick={() => onSwitchMode('checklist')}
-          className={`relative z-10 w-full h-full flex items-center justify-center gap-1.5 rounded-full text-[12px] font-semibold transition-[transform,opacity,background-color,border-color,color] duration-200 cursor-pointer active:scale-95 shrink-0 whitespace-nowrap px-1.5 ${
+          className={cn(
+            'group relative z-10 w-full h-full flex items-center justify-center gap-1.5 rounded-full text-[12px] transition-[transform,opacity,background-color,color] duration-200 cursor-pointer active:scale-95 shrink-0 whitespace-nowrap px-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa]',
             isChecklistActive
               ? 'text-white font-bold'
-              : 'text-[#76767b] hover:text-[#1d1d1f] dark:hover:text-white'
-          }`}
+              : 'font-semibold text-[#5c5c63] dark:text-[#a1a1a6] hover:text-[#1d1d1f] dark:hover:text-white'
+          )}
           title="Chế độ To-do việc cần làm"
         >
           <SFCheckmarkSquare
             size={13}
-            className={`shrink-0 transition-transform duration-200 ${isChecklistActive ? 'text-white scale-105' : 'text-[#76767b] dark:text-[#a1a1a6]'}`}
+            className={cn(
+              'shrink-0 transition-[color,transform] duration-200',
+              isChecklistActive
+                ? 'text-white scale-105'
+                : 'text-[#5c5c63] dark:text-[#a1a1a6] group-hover:text-[#1d1d1f] dark:group-hover:text-white'
+            )}
           />
           {!isCompactWindow && <span className="leading-none text-center">To-do</span>}
         </button>
@@ -5925,7 +5937,7 @@ export const QuickNoteWindow: React.FC = () => {
                   {compactAiPresence.shouldRender && (
                     <div
                       onClick={(e) => e.stopPropagation()}
-                      className={`absolute right-0 top-full mt-1.5 w-60 rounded-2xl bg-white dark:bg-[#1c1c1e] border border-black/10 dark:border-white/15 shadow-[0_24px_60px_-8px_rgba(0,0,0,0.22),0_4px_16px_rgba(0,0,0,0.06),inset_0_1px_1px_rgba(255,255,255,0.9)] dark:shadow-[0_24px_60px_rgba(0,0,0,0.7),inset_0_1px_1px_rgba(255,255,255,0.15)] p-1.5 z-50 space-y-0.5 text-left max-h-[min(295px,calc(100dvh-300px))] overflow-y-auto overscroll-y-contain touch-pan-y scrollbar-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden select-none ${
+                      className={`absolute right-0 top-full mt-1.5 w-60 rounded-2xl bg-white dark:bg-[#1c1c1e] border border-black/10 dark:border-white/15 shadow-[0_24px_60px_-8px_rgba(0,0,0,0.22),0_4px_16px_rgba(0,0,0,0.06),inset_0_1px_1px_rgba(255,255,255,0.9)] dark:shadow-[0_24px_60px_rgba(0,0,0,0.7),inset_0_1px_1px_rgba(255,255,255,0.15)] p-1.5 z-50 space-y-0.5 text-left max-h-[min(360px,calc(100dvh-160px))] overflow-y-auto overscroll-y-contain touch-pan-y scrollbar-thin [&::-webkit-scrollbar]:w-1 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-black/15 dark:[&::-webkit-scrollbar-thumb]:bg-white/20 [&::-webkit-scrollbar-thumb]:rounded-full select-none ${
                         compactAiPresence.isExiting
                           ? 'apple-popover-close-tr'
                           : 'apple-popover-tr'

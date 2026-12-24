@@ -23,7 +23,26 @@ export const EXCEL_SHEET_LIMITS = {
   minColWidthPx: 44,
   maxColWidthPx: 420,
   defaultRowHeightPx: 26,
+  rowHeaderWidthPx: 46,
 } as const;
+
+/** Computes horizontal scrollLeft to bring targetCol into view accounting for row header and zoom. */
+export function computeExcelScrollLeft(
+  visibleColIndices: number[],
+  colWidths: number[],
+  targetCol: number,
+  zoom: number,
+  viewportWidth = 0
+): number {
+  let offset = EXCEL_SHEET_LIMITS.rowHeaderWidthPx * zoom;
+  for (const col of visibleColIndices) {
+    if (col === targetCol) break;
+    offset += (colWidths[col] || EXCEL_SHEET_LIMITS.defaultColWidthPx) * zoom;
+  }
+  const targetWidth = (colWidths[targetCol] || EXCEL_SHEET_LIMITS.defaultColWidthPx) * zoom;
+  const leadPad = viewportWidth > 0 ? Math.max(80, (viewportWidth - targetWidth) / 2) : 120;
+  return Math.max(0, Math.round(offset - leadPad));
+}
 
 // Standard Office 2013+ theme color palette fallback
 const EXCEL_THEME_PALETTE: string[] = [

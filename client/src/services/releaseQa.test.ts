@@ -560,10 +560,12 @@ async function runTests() {
   const darkSegTrackBlock = indexCssText.match(/\.dark\s+\.liquid-glass-segmented-track\s*\{([\s\S]*?)\}/)?.[1] ?? '';
   const darkSegPillBlock = indexCssText.match(/\.dark\s+\.liquid-lens-pill-active\s*\{([\s\S]*?)\}/)?.[1] ?? '';
   assert(
-    /background:\s*rgba\(15,\s*23,\s*42,\s*0\.11\)\s*;/.test(lightSegTrackBlock) &&
+    /background:\s*rgba\(15,\s*23,\s*42,\s*0\.15\)\s*;/.test(lightSegTrackBlock) &&
       !lightSegTrackBlock.includes('rgba(118, 118, 128, 0.13)') &&
       !lightSegTrackBlock.includes('rgba(0, 0, 0, 0.06)') &&
       /border:\s*none\s*;/.test(lightSegTrackBlock) &&
+      indexCssText.includes('background: #cbd1db !important;') &&
+      !indexCssText.includes('background: #e4e5ea !important;') &&
       /background:\s*#ffffff\s*;/.test(lightSegPillBlock) &&
       /border:\s*none\s*;/.test(lightSegPillBlock) &&
       !lightSegPillBlock.includes('rgba(0, 113, 227') &&
@@ -575,7 +577,7 @@ async function runTests() {
       !darkSegPillBlock.includes('rgba(10, 132, 255') &&
       !indexCssText.includes('.segmented-track-recessed') &&
       !indexCssText.includes('.segmented-track-elevated'),
-    '11.6a: Segmented controls use high-contrast borderless Light track rgba(15,23,42,0.11), Dark track rgba(255,255,255,0.09), and neutral elevated pills with zero blue rings'
+    '11.6a: Segmented controls use high-contrast borderless Light track rgba(15,23,42,0.15) (#cbd1db reduced-transparency), Dark track rgba(255,255,255,0.09), and neutral elevated pills with zero blue rings'
   );
   const segNavSource = fs.readFileSync(
     path.join(srcRoot, 'components', 'ui', 'SegmentedNavigation.tsx'),
@@ -807,6 +809,34 @@ async function runTests() {
     !imageEditorSrc.includes('ring-1 ring-[#007AFF]/45') &&
       !imageEditorSrc.includes('border-[#0A84FF]/65'),
     '14.4: ImageEditorModal Text Effects button and Font Size pill stay borderless without blue ring borders'
+  );
+
+  // 15. Regression guards for Excel search scroll, QuickNoteModeSwitcher Apple HIG, Writing Tools height, PDF loading & fast lightbox exit
+  assert(
+    excelViewerSrc.includes('data-excel-cell={`${r}-${c}`}') &&
+      excelViewerSrc.includes('computeExcelScrollLeft') &&
+      excelViewerSrc.includes("scrollIntoView({ block: 'center', inline: 'center', behavior: 'auto' })") &&
+      excelViewerSrc.includes('prevSheetIndexRef.current === preview.activeSheetIndex'),
+    '15.1: ExcelSpreadsheetViewer renders data-excel-cell, computes horizontal scrollLeft, centers actual DOM cell via rAF, and resets selection/search on sheet switch'
+  );
+  const modeSwitcherStart = quickNoteSrc.indexOf('const QuickNoteModeSwitcher');
+  const modeSwitcherSlice = modeSwitcherStart >= 0 ? quickNoteSrc.slice(modeSwitcherStart, modeSwitcherStart + 3200) : '';
+  assert(
+    modeSwitcherSlice.includes('border-0 bg-[rgba(15,23,42,0.08)] dark:bg-white/[0.09]') &&
+      modeSwitcherSlice.includes('bg-[#0071e3] dark:bg-[#0a84ff]') &&
+      modeSwitcherSlice.includes('text-[#5c5c63] dark:text-[#a1a1a6]'),
+    '15.2: QuickNoteModeSwitcher keeps solid blue pill (#0071e3/#0a84ff) with borderless track (border-0) and crisp inactive contrast'
+  );
+  assert(
+    quickNoteSrc.includes('max-h-[min(360px,calc(100dvh-160px))]') &&
+      !quickNoteSrc.includes('max-h-[min(295px,calc(100dvh-300px))]'),
+    '15.3: Writing Tools dropdown expands max-height to fit all 8 commands cleanly with visible thin scrollbar'
+  );
+  assert(
+    filePreviewSrc.includes('exitDurationMs={130}') &&
+      filePreviewSrc.includes('Đang tải tài liệu PDF...') &&
+      filePreviewSrc.includes('onLoad={() => setIsPdfFrameLoading(false)}'),
+    '15.4: FilePreviewLightbox uses fast 130ms exit and shows Solid-Surface loading overlay until PDF iframe onLoad'
   );
 
   console.log('\n=== ALL COMMERCIAL RELEASE QA UNIT TESTS PASSED! ===');

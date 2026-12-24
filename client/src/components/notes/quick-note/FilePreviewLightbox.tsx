@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { cn } from '@/lib/utils';
 import {
   SFPencil,
@@ -94,12 +94,30 @@ export const FilePreviewLightbox: React.FC<FilePreviewLightboxProps> = React.mem
     };
 
     const extLower = currentFilePreview?.ext.toLowerCase() || '';
+    const pdfSrc =
+      extLower === 'pdf' && currentFilePreview
+        ? toSafeMediaUrl(previewBlobUrl || currentFilePreview.url, { allowPdf: true })
+        : '';
+    const [isPdfFrameLoading, setIsPdfFrameLoading] = useState(false);
+
+    useEffect(() => {
+      if (!isOpen || isPreviewLoading || extLower !== 'pdf' || !pdfSrc) {
+        setIsPdfFrameLoading(false);
+        return;
+      }
+      setIsPdfFrameLoading(true);
+      const fallbackTimer = window.setTimeout(() => {
+        setIsPdfFrameLoading(false);
+      }, 4500);
+      return () => window.clearTimeout(fallbackTimer);
+    }, [isOpen, isPreviewLoading, extLower, pdfSrc]);
 
     return (
       <AppleLiquidDialog
         isOpen={isOpen}
         onClose={onClose}
         zIndex={10010}
+        exitDurationMs={130}
         title={currentFilePreview ? `Xem trước tệp ${currentFilePreview.name}` : 'Xem trước tệp'}
         overlayClassName={cn(
           'transition-[padding] duration-[320ms] ease-spring',
@@ -228,12 +246,24 @@ export const FilePreviewLightbox: React.FC<FilePreviewLightboxProps> = React.mem
                   </span>
                 </div>
               ) : extLower === 'pdf' ? (
-                <iframe
-                  key={previewBlobUrl || currentFilePreview.url}
-                  src={toSafeMediaUrl(previewBlobUrl || currentFilePreview.url, { allowPdf: true })}
-                  className="w-full h-full border-0 bg-white"
-                  title={currentFilePreview.name}
-                />
+                <div className="relative w-full h-full flex-1 bg-[#eceef2] dark:bg-[#111114]">
+                  {isPdfFrameLoading && (
+                    <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-[#eceef2] dark:bg-[#111114] text-[#636366] dark:text-[#a1a1a6] pointer-events-none">
+                      <SFArrowClockwise className="w-7 h-7 animate-spin text-[#0071e3]" />
+                      <span className="text-[13px] font-medium">Đang tải tài liệu PDF...</span>
+                    </div>
+                  )}
+                  <iframe
+                    key={previewBlobUrl || currentFilePreview.url}
+                    src={pdfSrc}
+                    onLoad={() => setIsPdfFrameLoading(false)}
+                    className={cn(
+                      'w-full h-full border-0 bg-white transition-opacity duration-150',
+                      isPdfFrameLoading ? 'opacity-0' : 'opacity-100'
+                    )}
+                    title={currentFilePreview.name}
+                  />
+                </div>
               ) : officePreview?.kind === 'error' ? (
                 <OfficePreviewErrorView
                   error={officePreview}

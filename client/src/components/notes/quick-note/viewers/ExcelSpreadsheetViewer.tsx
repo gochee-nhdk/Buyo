@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { SFArrowClockwise } from '@/components/ui/AppleIcon';
 
 const Search = ({ className = 'w-3.5 h-3.5' }: { className?: string }) => (
@@ -36,7 +36,7 @@ const X = ({ className = 'w-3 h-3' }: { className?: string }) => (
     <path d="M18 6 6 18" /><path d="m6 6 12 12" />
   </svg>
 );
-import { columnIndexToLabel } from '../../../../services/officePreview/excelParser';
+import { columnIndexToLabel, computeExcelScrollLeft } from '../../../../services/officePreview/excelParser';
 import type {
   ExcelCellData,
   ExcelWorkbookPreview,
@@ -153,6 +153,8 @@ export const ExcelSpreadsheetViewer: React.FC<ExcelSpreadsheetViewerProps> = Rea
     }, [searchQuery, activeSheet, visibleRowIndices, visibleColIndices]);
 
     const activeMatch = searchMatches.length > 0 ? searchMatches[matchIndex % searchMatches.length] : null;
+    const jumpRafRef = useRef<number | null>(null);
+    const prevSheetIndexRef = useRef<number>(preview.activeSheetIndex);
 
     const jumpToMatch = useCallback(
       (nextIdx: number) => {
@@ -161,14 +163,81 @@ export const ExcelSpreadsheetViewer: React.FC<ExcelSpreadsheetViewerProps> = Rea
         setMatchIndex(wrapped);
         const target = searchMatches[wrapped];
         setSelectedCell({ r: target.r, c: target.c });
-        if (scrollRef.current) {
-          const targetTop = Math.max(0, target.visRowIdx * ROW_HEIGHT_DEFAULT * zoom - 120);
-          scrollRef.current.scrollTop = targetTop;
-          setScrollTop(targetTop);
+        const container = scrollRef.current;
+        if (!container) return;
+
+        const targetTop = Math.max(
+          0,
+          target.visRowIdx * ROW_HEIGHT_DEFAULT * zoom - Math.max(120, viewportHeight * 0.35)
+        );
+        const targetLeft = computeExcelScrollLeft(
+          visibleColIndices,
+          activeSheet?.colWidths || [],
+          target.c,
+          zoom,
+          container.clientWidth
+        );
+        container.scrollTop = targetTop;
+        container.scrollLeft = targetLeft;
+        setScrollTop(targetTop);
+
+        if (jumpRafRef.current !== null) {
+          cancelAnimationFrame(jumpRafRef.current);
         }
+        const selector = `[data-excel-cell="${target.r}-${target.c}"]`;
+        const centerActualCell = (remainingAttempts: number) => {
+          jumpRafRef.current = requestAnimationFrame(() => {
+            jumpRafRef.current = null;
+            const host = scrollRef.current;
+            if (!host) return;
+            const cellEl = host.querySelector<HTMLElement>(selector);
+            if (cellEl) {
+              cellEl.scrollIntoView({ block: 'center', inline: 'center', behavior: 'auto' });
+              setScrollTop(host.scrollTop);
+            } else if (remainingAttempts > 0) {
+              centerActualCell(remainingAttempts - 1);
+            }
+          });
+        };
+        centerActualCell(1);
       },
-      [searchMatches, zoom]
+      [searchMatches, zoom, viewportHeight, visibleColIndices, activeSheet?.colWidths]
     );
+
+    const jumpToMatchRef = useRef(jumpToMatch);
+    jumpToMatchRef.current = jumpToMatch;
+
+    // Auto-scroll and sync selectedCell to match #1 after a light debounce when typing
+    useEffect(() => {
+      if (!searchQuery.trim() || searchMatches.length === 0) return;
+      const timer = window.setTimeout(() => {
+        jumpToMatchRef.current(0);
+      }, 120);
+      return () => window.clearTimeout(timer);
+    }, [searchQuery, preview.activeSheetIndex, searchMatches.length]);
+
+    // Reset selection, search, and scroll origin when switching sheets
+    useEffect(() => {
+      if (prevSheetIndexRef.current === preview.activeSheetIndex) return;
+      prevSheetIndexRef.current = preview.activeSheetIndex;
+      setSelectedCell(null);
+      setSearchQuery('');
+      setMatchIndex(0);
+      if (scrollRef.current) {
+        scrollRef.current.scrollTop = 0;
+        scrollRef.current.scrollLeft = 0;
+      }
+      setScrollTop(0);
+    }, [preview.activeSheetIndex]);
+
+    // Cancel any pending rAF on unmount
+    useEffect(() => {
+      return () => {
+        if (jumpRafRef.current !== null) {
+          cancelAnimationFrame(jumpRafRef.current);
+        }
+      };
+    }, []);
 
     const handleScroll = useCallback((e: React.UIEvent<HTMLDivElement>) => {
       const el = e.currentTarget;
@@ -230,6 +299,7 @@ export const ExcelSpreadsheetViewer: React.FC<ExcelSpreadsheetViewerProps> = Rea
                   setMatchIndex(0);
                   if (!nextVal.trim() && scrollRef.current) {
                     scrollRef.current.scrollTop = 0;
+                    scrollRef.current.scrollLeft = 0;
                     setScrollTop(0);
                   }
                 }}
@@ -456,6 +526,7 @@ export const ExcelSpreadsheetViewer: React.FC<ExcelSpreadsheetViewerProps> = Rea
                         return (
                           <td
                             key={c}
+                            data-excel-cell={`${r}-${c}`}
                             colSpan={cell?.colSpan}
                             rowSpan={cell?.rowSpan}
                             style={style}
