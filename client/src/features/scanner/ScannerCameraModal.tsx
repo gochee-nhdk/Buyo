@@ -563,6 +563,7 @@ export const ScannerCameraModal: React.FC<ScannerCameraModalProps> = ({
         className="relative z-20 flex items-center justify-between gap-2 px-3 sm:px-5 pt-[max(0.75rem,env(safe-area-inset-top,0px))] pb-3 bg-[#141416] border-b border-white/[0.08] shrink-0"
       >
         <CloseButton
+          forceDark
           onClick={() => {
             stopCameraTracks();
             onClose();

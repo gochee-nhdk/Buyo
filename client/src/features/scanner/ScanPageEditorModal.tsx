@@ -403,7 +403,12 @@ export const ScanPageEditorModal: React.FC<ScanPageEditorModalProps> = ({
       {/* Top Bar */}
       <div className="h-[60px] px-4 sm:px-6 flex items-center justify-between border-b border-white/[0.08] bg-[#1c1c1e] shrink-0">
         <div className="flex items-center gap-3">
-          <CloseButton onClick={() => !saving && onClose()} size="md" label="Đóng trình sửa" />
+          <CloseButton
+            forceDark
+            onClick={() => !saving && onClose()}
+            size="md"
+            label="Đóng trình sửa"
+          />
           <h2 className="text-[16px] font-bold tracking-[-0.02em] text-white">
             Chỉnh sửa trang
           </h2>

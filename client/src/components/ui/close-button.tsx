@@ -4,6 +4,7 @@ import { cn } from '@/lib/utils';
 export interface CloseButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   size?: 'xs' | 'sm' | 'md' | 'lg';
   label?: string;
+  forceDark?: boolean;
 }
 
 /**
@@ -18,6 +19,7 @@ export const CloseButton = React.forwardRef<HTMLButtonElement, CloseButtonProps>
       className,
       label = 'Đóng',
       title = 'Đóng (Esc)',
+      forceDark = false,
       onClick,
       ...props
     },
@@ -60,9 +62,10 @@ export const CloseButton = React.forwardRef<HTMLButtonElement, CloseButtonProps>
         title={title}
         className={cn(
           'group relative inline-flex items-center justify-center rounded-pill shrink-0 select-none cursor-pointer',
-          'bg-black/5 dark:bg-white/10 hover:bg-black/10 dark:hover:bg-white/20 active:bg-black/15 dark:active:bg-white/25',
-          'text-fm-textSecondary hover:text-fm-textPrimary',
-          'focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa]',
+          forceDark
+            ? 'bg-white/14 hover:bg-white/22 active:bg-white/28 text-[#e5e5ea] hover:text-white focus-visible:ring-[#5ac8fa]'
+            : 'bg-black/5 dark:bg-white/10 hover:bg-black/10 dark:hover:bg-white/20 active:bg-black/15 dark:active:bg-white/25 text-fm-textSecondary hover:text-fm-textPrimary focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa]',
+          'focus:outline-none focus-visible:ring-2',
           'disabled:opacity-40 disabled:cursor-not-allowed',
           'transition-[transform,background-color,color] duration-micro ease-spring active:scale-95 touch-manipulation',
           "[@media(pointer:coarse)]:after:content-[''] [@media(pointer:coarse)]:after:absolute [@media(pointer:coarse)]:after:left-1/2 [@media(pointer:coarse)]:after:top-1/2 [@media(pointer:coarse)]:after:-translate-x-1/2 [@media(pointer:coarse)]:after:-translate-y-1/2 [@media(pointer:coarse)]:after:w-11 [@media(pointer:coarse)]:after:h-11 [@media(pointer:coarse)]:after:rounded-full",
