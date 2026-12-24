@@ -1335,12 +1335,12 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
             ref={tabTrackRef}
             role="tablist"
             aria-label="Lọc trạng thái đơn mua hàng"
-            className="liquid-glass-segmented-track touch-manipulation p-1 inline-flex items-center self-start shrink-0 relative select-none"
+            className="liquid-glass-segmented-track touch-manipulation p-[3px] inline-flex items-center self-start shrink-0 relative select-none"
           >
             <div
               ref={tabPillRef}
               aria-hidden="true"
-              className="absolute inset-y-1 left-0 rounded-pill pointer-events-none z-0 liquid-lens-pill-active origin-center transform-gpu opacity-0 transition-opacity duration-micro ease-spring"
+              className="absolute inset-y-[3px] left-0 rounded-pill pointer-events-none z-0 liquid-lens-pill-active origin-center transform-gpu opacity-0 transition-opacity duration-micro ease-spring"
             />
             {FILTER_TABS.map((tab) => {
               const count =
@@ -1368,7 +1368,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
                   data-tab-id={tab.id}
                   onClick={() => setActiveTab(tab.id)}
                   className={cn(
-                    'group touch-manipulation transform-gpu relative z-10 inline-flex h-full items-center justify-center gap-1.5 whitespace-nowrap rounded-pill px-3 text-[12.5px] sm:text-[13px] leading-none select-none cursor-pointer active:scale-[0.98] active:duration-press focus:outline-none focus-visible:ring-2 focus-visible:ring-macos-blue/50 transition-[color,background-color,transform] duration-hover ease-spring',
+                    'group touch-manipulation transform-gpu relative z-10 inline-flex h-[30px] items-center justify-center gap-1.5 whitespace-nowrap rounded-pill px-3 text-[12.5px] sm:text-[13px] leading-none select-none cursor-pointer active:scale-[0.98] active:duration-press focus:outline-none focus-visible:ring-2 focus-visible:ring-macos-blue/50 transition-[color,background-color,transform] duration-hover ease-spring',
                     active
                       ? 'font-semibold text-[#0066cc] dark:text-white'
                       : 'font-medium text-[#3a3a3f] dark:text-[#c8c8d4] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/[0.05] dark:hover:bg-white/[0.08]'
@@ -1554,12 +1554,12 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
             ref={viewTrackRef}
             role="tablist"
             aria-label="Chế độ hiển thị danh sách PO"
-            className="liquid-glass-segmented-track touch-manipulation p-1 inline-flex items-center shrink-0 relative select-none"
+            className="liquid-glass-segmented-track touch-manipulation p-[3px] inline-flex items-center shrink-0 relative select-none"
           >
             <div
               ref={viewPillRef}
               aria-hidden="true"
-              className="absolute inset-y-1 left-0 rounded-pill pointer-events-none z-0 liquid-lens-pill-active origin-center transform-gpu opacity-0 transition-opacity duration-micro ease-spring"
+              className="absolute inset-y-[3px] left-0 rounded-pill pointer-events-none z-0 liquid-lens-pill-active origin-center transform-gpu opacity-0 transition-opacity duration-micro ease-spring"
             />
             <button
               type="button"
@@ -1568,7 +1568,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
               data-tab-id="list"
               onClick={() => handleSwitchViewMode('list')}
               className={cn(
-                'group touch-manipulation transform-gpu relative z-10 inline-flex h-full items-center justify-center rounded-pill px-3 text-[12.5px] sm:text-[13px] leading-none select-none cursor-pointer whitespace-nowrap active:scale-[0.98] active:duration-press focus:outline-none focus-visible:ring-2 focus-visible:ring-macos-blue/50 transition-[color,background-color,transform] duration-hover ease-spring',
+                'group touch-manipulation transform-gpu relative z-10 inline-flex h-[30px] items-center justify-center rounded-pill px-3 text-[12.5px] sm:text-[13px] leading-none select-none cursor-pointer whitespace-nowrap active:scale-[0.98] active:duration-press focus:outline-none focus-visible:ring-2 focus-visible:ring-macos-blue/50 transition-[color,background-color,transform] duration-hover ease-spring',
                 viewMode === 'list'
                   ? 'font-semibold text-[#0066cc] dark:text-white'
                   : 'font-medium text-[#3a3a3f] dark:text-[#c8c8d4] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/[0.05] dark:hover:bg-white/[0.08]'
@@ -1591,7 +1591,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
               data-tab-id="supplier"
               onClick={() => handleSwitchViewMode('supplier')}
               className={cn(
-                'group touch-manipulation transform-gpu relative z-10 inline-flex h-full items-center justify-center rounded-pill px-3 text-[12.5px] sm:text-[13px] leading-none select-none cursor-pointer whitespace-nowrap active:scale-[0.98] active:duration-press focus:outline-none focus-visible:ring-2 focus-visible:ring-macos-blue/50 transition-[color,background-color,transform] duration-hover ease-spring',
+                'group touch-manipulation transform-gpu relative z-10 inline-flex h-[30px] items-center justify-center rounded-pill px-3 text-[12.5px] sm:text-[13px] leading-none select-none cursor-pointer whitespace-nowrap active:scale-[0.98] active:duration-press focus:outline-none focus-visible:ring-2 focus-visible:ring-macos-blue/50 transition-[color,background-color,transform] duration-hover ease-spring',
                 viewMode === 'supplier'
                   ? 'font-semibold text-[#0066cc] dark:text-white'
                   : 'font-medium text-[#3a3a3f] dark:text-[#c8c8d4] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/[0.05] dark:hover:bg-white/[0.08]'

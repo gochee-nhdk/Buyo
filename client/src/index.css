@@ -1117,12 +1117,12 @@
 }
 
 .liquid-glass-segmented-track {
-  background: #dde1eb;
-  border: 1px solid rgba(15, 23, 42, 0.09);
-  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.08);
+  background: #e5e7ed;
+  border: none;
+  box-shadow: inset 0 0.5px 1.5px rgba(0, 0, 0, 0.06);
   border-radius: 9999px;
-  padding: 4px;
-  height: 38px;
+  padding: 3px;
+  height: 36px;
   box-sizing: border-box;
   display: inline-flex;
   align-items: center;
@@ -1140,26 +1140,26 @@
 }
 
 .dark .liquid-glass-segmented-track {
-  background: #23232f;
-  border: 1px solid rgba(255, 255, 255, 0.11);
-  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.42);
+  background: #1f1f26;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  box-shadow: inset 0 1px 1.5px rgba(0, 0, 0, 0.35);
 }
 
 /* Clean Solid-Surface Apple HIG Active Pill (Zero Glass Gradient, Minimal Shadow) */
 .liquid-lens-pill-active {
   background: #ffffff;
   border-radius: 9999px;
-  border: 1px solid rgba(15, 23, 42, 0.07);
-  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.13), 0 1px 2px rgba(15, 23, 42, 0.06);
+  border: none;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.09), 0 0.5px 1px rgba(0, 0, 0, 0.05);
 }
 
 .dark .liquid-lens-pill-active {
-  background: #3d3d4e;
+  background: #383842;
   border-radius: 9999px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  border: none;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.14),
-    0 2px 8px rgba(0, 0, 0, 0.52);
+    inset 0 0.5px 0 rgba(255, 255, 255, 0.14),
+    0 1.5px 4px rgba(0, 0, 0, 0.42);
 }
 
 /* ==========================================================================
@@ -2836,21 +2836,21 @@ summary:focus-visible,
 /* Accessibility: Honor Reduce Transparency */
 @media (prefers-reduced-transparency: reduce) {
   .liquid-glass-segmented-track {
-    background: #dde1eb !important;
-    border: 1px solid #b8bfd0 !important;
+    background: #e5e7ed !important;
+    border: none !important;
   }
   .liquid-lens-pill-active {
     background: #ffffff !important;
-    border: 1px solid #c5cbd8 !important;
+    border: none !important;
   }
   .dark .liquid-glass-segmented-track {
-    background: #23232f !important;
-    border: 1px solid #3f3f52 !important;
+    background: #1f1f26 !important;
+    border: 1px solid rgba(255, 255, 255, 0.08) !important;
   }
   .dark .liquid-lens-pill-active {
-    background: #3d3d4e !important;
-    border: 1px solid #5c5c72 !important;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.52) !important;
+    background: #383842 !important;
+    border: none !important;
+    box-shadow: 0 1.5px 4px rgba(0, 0, 0, 0.45) !important;
   }
 
   [data-layout-id="active-navigation-pill"] {

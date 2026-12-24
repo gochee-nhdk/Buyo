@@ -1,5 +1,5 @@
 import React from 'react';
-import { cn, sanitizeUrl } from '@/lib/utils';
+import { buildSafeZaloUrl, cn, sanitizeUrl } from '@/lib/utils';
 import {
   SFArrowClockwise,
   SFCheckmark,
@@ -276,20 +276,18 @@ export const OcrSideInspector: React.FC<OcrSideInspectorProps> = React.memo(
                               </div>
                             </div>
                             <div className="flex items-center gap-1 shrink-0">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  const safeUrl = sanitizeUrl(chip.value);
-                                  if (safeUrl) {
-                                    window.open(safeUrl, '_blank', 'noopener,noreferrer');
-                                  }
-                                }}
-                                className="h-7 px-2.5 rounded-full bg-[#0A84FF]/20 hover:bg-[#0A84FF]/34 text-[#8AC4FF] text-[11px] font-semibold inline-flex items-center gap-1 active:scale-95 transition-[transform,opacity,background-color,color] duration-180 ease-spring cursor-pointer"
-                                title={`Mở ${chip.value}`}
-                              >
-                                <span>Mở</span>
-                                <SFArrowUpRight size={10} />
-                              </button>
+                              {sanitizeUrl(chip.value) && (
+                                <a
+                                  href={sanitizeUrl(chip.value)}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="h-7 px-2.5 rounded-full bg-[#0A84FF]/20 hover:bg-[#0A84FF]/34 text-[#8AC4FF] text-[11px] font-semibold inline-flex items-center gap-1 active:scale-95 transition-[transform,opacity,background-color,color] duration-180 ease-spring"
+                                  title={`Mở ${chip.value}`}
+                                >
+                                  <span>Mở</span>
+                                  <SFArrowUpRight size={10} />
+                                </a>
+                              )}
                               <button
                                 type="button"
                                 onClick={() =>
@@ -418,7 +416,9 @@ export const OcrSideInspector: React.FC<OcrSideInspectorProps> = React.memo(
                     <div className="rounded-[16px] bg-white/[0.06] border border-white/10 divide-y divide-white/[0.07] overflow-hidden">
                       {phoneChips.map((chip) => {
                         const copyKey = `phone-${chip.value}`;
-                        const isVnMobile = /^0(?:3|5|7|8|9)\d{8}$/.test(chip.value);
+                        const zaloUrl = buildSafeZaloUrl(chip.value);
+                        const normalizedDigits = zaloUrl.replace('https://zalo.me/', '');
+                        const isVnMobile = Boolean(zaloUrl) && /^0(?:3|5|7|8|9)\d{8}$/.test(normalizedDigits);
                         return (
                           <div key={copyKey} className="flex items-center gap-2.5 px-3 py-2.5">
                             <span className="w-7 h-7 rounded-[9px] bg-emerald-500/22 text-emerald-300 flex items-center justify-center shrink-0">
@@ -429,24 +429,16 @@ export const OcrSideInspector: React.FC<OcrSideInspectorProps> = React.memo(
                             </div>
                             <div className="flex items-center gap-1 shrink-0">
                               {isVnMobile && (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    const cleanPhone = chip.value.replace(/[^\d+]/g, '');
-                                    if (cleanPhone) {
-                                      window.open(
-                                        ['https:', '', 'zalo.me', encodeURIComponent(cleanPhone)].join('/'),
-                                        '_blank',
-                                        'noopener,noreferrer'
-                                      );
-                                    }
-                                  }}
-                                  className="w-7 h-7 rounded-full bg-[#0068FF]/18 hover:bg-[#0068FF]/32 inline-flex items-center justify-center active:scale-90 transition-[transform,opacity,background-color,color] duration-180 ease-spring cursor-pointer"
+                                <a
+                                  href={zaloUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="w-7 h-7 rounded-full bg-[#0068FF]/18 hover:bg-[#0068FF]/32 inline-flex items-center justify-center active:scale-90 transition-[transform,opacity,background-color,color] duration-180 ease-spring"
                                   title={`Mở Zalo ${chip.label}`}
                                   aria-label={`Mở Zalo ${chip.label}`}
                                 >
                                   <ZaloLogo size={16} className="rounded-[4px]" />
-                                </button>
+                                </a>
                               )}
                               <a
                                 href={`tel:${chip.value.replace(/[^\d+*#]/g, '')}`}

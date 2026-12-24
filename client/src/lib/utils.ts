@@ -19,56 +19,24 @@ export function formatBytes(bytes: number, decimals: number = 1): string {
   return `${value} ${sizes[i]}`;
 }
 
+export { sanitizeUrl } from './sanitizeHtml';
+
 /**
- * Sanitize external URLs to prevent javascript:, vbscript:, data:, file:, blob:, or malicious protocol execution.
- * Only allows http:, https:, mailto:, and tel: protocols.
- * Defends against whitespace evasion, control character insertion, HTML entity encoding, and malformed schemes.
+ * Normalize Vietnamese / international phone numbers and build a safe Zalo web URL (`https://zalo.me/<digits>`).
+ * Converts `+84...` or `84...` (11 digits) to domestic `0...` format and never emits `%2B`.
+ * Returns an empty string for invalid or non-phone inputs.
  */
-export function sanitizeUrl(url: string | null | undefined): string {
-  if (!url || typeof url !== 'string') return '';
-
-  // Strip invisible ASCII control characters, null bytes, backspaces, and zero-width spaces
-  const clean = url
-    // oxlint-disable-next-line no-control-regex -- security sanitizer stripping control chars before scheme check
-    .replace(/[\u0000-\u001F\u007F-\u009F\u200B-\u200D\uFEFF]/g, '')
-    .trim();
-
-  if (!clean) return '';
-
-  // Decode common HTML numeric entities in the scheme portion to prevent bypasses like &#x6a;avascript: or &#106;avascript:
-  const normalized = clean.replace(/&#([xX][0-9a-fA-F]+|[0-9]+);?/g, (_, hexOrDec: string) => {
-    try {
-      const code = hexOrDec.startsWith('x') || hexOrDec.startsWith('X')
-        ? parseInt(hexOrDec.slice(1), 16)
-        : parseInt(hexOrDec, 10);
-      return Number.isFinite(code) ? String.fromCharCode(code) : '';
-    } catch {
-      return '';
-    }
-  });
-
-  const lower = normalized.toLowerCase().replace(/\s+/g, '');
-
-  // Explicitly block dangerous schemes
-  if (
-    lower.startsWith('javascript:') ||
-    lower.startsWith('vbscript:') ||
-    lower.startsWith('data:') ||
-    lower.startsWith('blob:') ||
-    lower.startsWith('file:')
-  ) {
+export function buildSafeZaloUrl(rawPhone: string | null | undefined): string {
+  if (!rawPhone || typeof rawPhone !== 'string') return '';
+  let digits = rawPhone.replace(/\D/g, '');
+  if (!digits) return '';
+  if (digits.startsWith('0084') && digits.length === 13) {
+    digits = `0${digits.slice(4)}`;
+  } else if (digits.startsWith('84') && digits.length === 11) {
+    digits = `0${digits.slice(2)}`;
+  }
+  if (digits.length < 9 || digits.length > 15 || !/^\d+$/.test(digits)) {
     return '';
   }
-
-  // Safe explicitly allowed protocols
-  if (/^https?:\/\//i.test(clean) || /^mailto:/i.test(clean) || /^tel:/i.test(clean)) {
-    return clean;
-  }
-
-  // If protocol-relative url starts with //, ensure https:
-  if (clean.startsWith('//')) {
-    return `https:${clean}`;
-  }
-
-  return `https://${clean}`;
+  return `https://zalo.me/${digits}`;
 }

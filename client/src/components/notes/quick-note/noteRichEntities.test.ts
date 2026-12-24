@@ -4,7 +4,10 @@ import {
   resolveColorIdFromValue,
   findSmartEntitiesInText,
   extractNoteActionEntities,
+  syncActiveFormatsFromSelection,
+  DEFAULT_EDITOR_ACTIVE_FORMATS,
 } from './noteRichEntities';
+import { buildSafeZaloUrl } from '../../../lib/utils';
 import { sanitizeNoteHTML } from '../../../services/backupService';
 
 const MAPS_URL = ['https:', '', 'maps.app.goo.gl', 'KzLhSHEZSy9AKQmk8'].join('/');
@@ -102,5 +105,99 @@ assert.ok(sanitized.includes('href="tel:0941160660"'));
 assert.ok(sanitized.includes('href="mailto:test@example.com"'));
 assert.ok(!sanitized.includes('javascript:'));
 console.log('[PASS] 6. sanitizeNoteHTML preserves adaptive color & entity links while blocking XSS');
+
+// 7. buildSafeZaloUrl normalization & security
+const ZALO_BASE = ['https:', '', 'zalo.me'].join('/');
+assert.equal(buildSafeZaloUrl('0941 160 660'), `${ZALO_BASE}/0941160660`);
+assert.equal(buildSafeZaloUrl('+84 941 160 660'), `${ZALO_BASE}/0941160660`);
+assert.ok(!buildSafeZaloUrl('+84 941 160 660').includes('%2B'));
+assert.equal(buildSafeZaloUrl('84941160660'), `${ZALO_BASE}/0941160660`);
+assert.equal(buildSafeZaloUrl('0084941160660'), `${ZALO_BASE}/0941160660`);
+assert.equal(buildSafeZaloUrl('+1 415 555 2671'), `${ZALO_BASE}/14155552671`);
+assert.equal(buildSafeZaloUrl('javascript:alert(1)'), '');
+assert.equal(buildSafeZaloUrl('123'), '');
+assert.equal(buildSafeZaloUrl(''), '');
+console.log('[PASS] 7. buildSafeZaloUrl normalizes VN/international phones cleanly without %2B');
+
+// 8. syncActiveFormatsFromSelection DOM ancestor detection (collapsed caret)
+interface MockEl {
+  nodeType: number;
+  tagName: string;
+  parentElement: MockEl | null;
+  style: { fontWeight: string; fontStyle: string; textDecoration: string; color: string };
+  getAttribute: (name: string) => string | null;
+  contains: (node: unknown) => boolean;
+}
+
+const makeEl = (
+  tagName: string,
+  parent: MockEl | null = null,
+  attrs: Record<string, string> = {},
+  style: Partial<MockEl['style']> = {}
+): MockEl => {
+  const el: MockEl = {
+    nodeType: 1,
+    tagName: tagName.toUpperCase(),
+    parentElement: parent,
+    style: {
+      fontWeight: style.fontWeight ?? '',
+      fontStyle: style.fontStyle ?? '',
+      textDecoration: style.textDecoration ?? '',
+      color: style.color ?? '',
+    },
+    getAttribute: (name: string) => attrs[name] ?? null,
+    contains: (target: unknown): boolean => {
+      if (target === el) return true;
+      let cur = (target as { parentElement?: MockEl | null } | null)?.parentElement ?? null;
+      while (cur) {
+        if (cur === el) return true;
+        cur = cur.parentElement;
+      }
+      return false;
+    },
+  };
+  return el;
+};
+
+const makeText = (parent: MockEl) => ({ nodeType: 3, parentElement: parent });
+const makeSel = (anchorNode: unknown) =>
+  ({ rangeCount: 1, isCollapsed: true, anchorNode }) as unknown as Selection;
+
+const editorEl = makeEl('div') as unknown as HTMLElement;
+const editorMock = editorEl as unknown as MockEl;
+
+const bEl = makeEl('b', editorMock);
+const bRes = syncActiveFormatsFromSelection(makeSel(makeText(bEl)), editorEl);
+assert.equal(bRes.bold, true);
+assert.equal(bRes.headingLevel, 0);
+
+const h1El = makeEl('h1', editorMock);
+const h1Res = syncActiveFormatsFromSelection(makeSel(makeText(h1El)), editorEl);
+assert.equal(h1Res.headingLevel, 1);
+assert.equal(h1Res.bold, false);
+
+const h1BoldEl = makeEl('b', h1El);
+const h1BoldRes = syncActiveFormatsFromSelection(makeSel(makeText(h1BoldEl)), editorEl);
+assert.equal(h1BoldRes.headingLevel, 1);
+assert.equal(h1BoldRes.bold, true);
+
+const ulEl = makeEl('ul', editorMock);
+const liEl = makeEl('li', ulEl);
+const iEl = makeEl('i', liEl);
+const uEl = makeEl('u', iEl);
+const sEl = makeEl('s', uEl);
+const colorEl = makeEl('span', sEl, { 'data-note-color': 'red' });
+const richRes = syncActiveFormatsFromSelection(makeSel(makeText(colorEl)), editorEl);
+assert.equal(richRes.bullet, true);
+assert.equal(richRes.number, false);
+assert.equal(richRes.italic, true);
+assert.equal(richRes.underline, true);
+assert.equal(richRes.strike, true);
+assert.equal(richRes.textColor, 'red');
+
+const outsideEl = makeEl('b', null);
+const outsideRes = syncActiveFormatsFromSelection(makeSel(makeText(outsideEl)), editorEl);
+assert.deepEqual(outsideRes, DEFAULT_EDITOR_ACTIVE_FORMATS);
+console.log('[PASS] 8. syncActiveFormatsFromSelection detects collapsed caret formats accurately');
 
 console.log('ALL NOTE RICH ENTITIES TESTS PASSED!');

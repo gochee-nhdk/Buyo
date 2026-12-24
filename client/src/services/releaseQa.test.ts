@@ -553,21 +553,24 @@ async function runTests() {
     '11.5c: StoreTableRow, AccountTableRow, POTableRow, and LinkTableRow all use the unified emerald Click-to-Copy pattern'
   );
 
-  // 11.6: Segmented Control Visibility Guard (Solid-surface track + crisp borders + accessible inactive contrast)
+  // 11.6: Segmented Control Visibility Guard (Apple 2027 HIG borderless Light + subtle-recessed Dark)
   const lightSegTrackBlock = indexCssText.match(/\.liquid-glass-segmented-track\s*\{([\s\S]*?)\}/)?.[1] ?? '';
+  const lightSegPillBlock = indexCssText.match(/\.liquid-lens-pill-active\s*\{([\s\S]*?)\}/)?.[1] ?? '';
   const darkSegTrackBlock = indexCssText.match(/\.dark\s+\.liquid-glass-segmented-track\s*\{([\s\S]*?)\}/)?.[1] ?? '';
   const darkSegPillBlock = indexCssText.match(/\.dark\s+\.liquid-lens-pill-active\s*\{([\s\S]*?)\}/)?.[1] ?? '';
   assert(
     /background:\s*#[0-9a-fA-F]{6}\s*;/.test(lightSegTrackBlock) &&
-      !lightSegTrackBlock.includes('rgba(0, 0, 0, 0.06)') &&
-      /border:\s*1px solid/.test(lightSegTrackBlock) &&
+      !lightSegTrackBlock.includes('background: rgba(0, 0, 0, 0.06)') &&
+      !lightSegTrackBlock.includes('rgba(15, 23, 42, 0.09)') &&
+      /border:\s*none\s*;/.test(lightSegTrackBlock) &&
+      /border:\s*none\s*;/.test(lightSegPillBlock) &&
+      !lightSegPillBlock.includes('rgba(15, 23, 42, 0.07)') &&
       /background:\s*#[0-9a-fA-F]{6}\s*;/.test(darkSegTrackBlock) &&
       !darkSegTrackBlock.includes('#141419') &&
-      !/border:\s*none/.test(darkSegTrackBlock) &&
       /border:\s*1px solid/.test(darkSegTrackBlock) &&
-      !/border:\s*none/.test(darkSegPillBlock) &&
-      /border:\s*1px solid/.test(darkSegPillBlock),
-    '11.6a: Segmented track and dark active pill use solid-surface backgrounds with explicit 1px borders in both Light and Dark modes'
+      /background:\s*#[0-9a-fA-F]{6}\s*;/.test(darkSegPillBlock) &&
+      /border:\s*none\s*;/.test(darkSegPillBlock),
+    '11.6a: Segmented controls use sleek Apple 2027 HIG borderless Light track/pill and subtle-recessed Dark track with borderless pill'
   );
   const segNavSource = fs.readFileSync(
     path.join(srcRoot, 'components', 'ui', 'SegmentedNavigation.tsx'),
@@ -603,6 +606,36 @@ async function runTests() {
   assert(
     popoverHeadingViolations.length === 0,
     `11.7: POColumnFilterPopover contains zero secondary group headings (found: ${popoverHeadingViolations.join(', ')})`
+  );
+
+  // 11.8: Notes Toolbar Sync & Safe Native Link/Zalo Anchors Guard
+  const quickNoteSource = fs.readFileSync(
+    path.join(srcRoot, 'components', 'notes', 'QuickNoteWindow.tsx'),
+    'utf8'
+  );
+  const ocrInspectorSource = fs.readFileSync(
+    path.join(srcRoot, 'components', 'notes', 'quick-note', 'OcrSideInspector.tsx'),
+    'utf8'
+  );
+  const handleSelectIdx = quickNoteSource.indexOf('const handleEditorSelect = useCallback');
+  const handleSelectSlice = handleSelectIdx >= 0 ? quickNoteSource.slice(handleSelectIdx, handleSelectIdx + 1600) : '';
+  const syncFormatsIdx = handleSelectSlice.indexOf('syncActiveFormatsFromSelection');
+  const isCollapsedIdx = handleSelectSlice.indexOf('sel.isCollapsed');
+  assert(
+    syncFormatsIdx > 0 && isCollapsedIdx > syncFormatsIdx,
+    '11.8a: QuickNoteWindow.handleEditorSelect syncs activeFormats BEFORE sel.isCollapsed early return'
+  );
+  assert(
+    quickNoteSource.includes('buildSafeZaloUrl') &&
+      ocrInspectorSource.includes('buildSafeZaloUrl') &&
+      !quickNoteSource.includes("['https:', '', 'zalo.me'") &&
+      !ocrInspectorSource.includes("['https:', '', 'zalo.me'"),
+    '11.8b: QuickNoteWindow and OcrSideInspector build Zalo links exclusively via buildSafeZaloUrl'
+  );
+  assert(
+    quickNoteSource.includes('rel="noopener noreferrer"') &&
+      ocrInspectorSource.includes('rel="noopener noreferrer"'),
+    '11.8c: QuickNoteWindow and OcrSideInspector render native target=_blank anchors with rel="noopener noreferrer"'
   );
 
   console.log('\n=== ALL COMMERCIAL RELEASE QA UNIT TESTS PASSED! ===');

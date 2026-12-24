@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback, startTransition, useDeferredValue } from 'react';
 import { createPortal } from 'react-dom';
 import { toSafeMediaUrl } from '@/lib/htmlText';
-import { cn, sanitizeUrl } from '@/lib/utils';
+import { buildSafeZaloUrl, cn, sanitizeUrl } from '@/lib/utils';
 import { motionTokens, useAppleTabSpring } from '@/lib/motion';
 import {
   SFDocument,
@@ -143,7 +143,10 @@ import {
   NOTE_TEXT_COLOR_MAP,
   type NoteTextColorId,
   type NoteSmartEntityType,
-  detectActiveTextColorId,
+  type EditorActiveFormats,
+  DEFAULT_EDITOR_ACTIVE_FORMATS,
+  areEditorFormatsEqual,
+  syncActiveFormatsFromSelection,
   applyNoteTextColor,
   linkifyEditorDomPreservingSelection,
   extractNoteActionEntities,
@@ -935,28 +938,15 @@ export const QuickNoteWindow: React.FC = () => {
     setShowToolbarColorMenu(false);
     setShowFloatingColorMenu(false);
     setActiveEntityPopover(null);
-  }, [activeNoteId, editorMode]);
+    setActiveFormats((prev) =>
+      areEditorFormatsEqual(prev, DEFAULT_EDITOR_ACTIVE_FORMATS)
+        ? prev
+        : DEFAULT_EDITOR_ACTIVE_FORMATS
+    );
+  }, [activeNoteId, editorMode, isOpen]);
 
   // Active text formatting states for toolbar highlighting
-  const [activeFormats, setActiveFormats] = useState<{
-    bold: boolean;
-    italic: boolean;
-    underline: boolean;
-    strike: boolean;
-    headingLevel: 0 | 1 | 2 | 3; // 0 = normal text, 1 = h1, 2 = h2, 3 = h3
-    bullet: boolean;
-    number: boolean;
-    textColor: NoteTextColorId;
-  }>({
-    bold: false,
-    italic: false,
-    underline: false,
-    strike: false,
-    headingLevel: 0,
-    bullet: false,
-    number: false,
-    textColor: 'default',
-  });
+  const [activeFormats, setActiveFormats] = useState<EditorActiveFormats>(DEFAULT_EDITOR_ACTIVE_FORMATS);
 
   // Initial load only if store is not yet hydrated by App boot
   useEffect(() => {
@@ -1918,27 +1908,30 @@ export const QuickNoteWindow: React.FC = () => {
     toast.success('Đã cài mật khẩu 6 số bảo vệ ghi chú thành công!', { id: 'note-lock-set' });
   };
 
-  /** Returns heading level (1-3) for the node at the current cursor position, 0 if not a heading */
-  const detectHeadingLevel = (sel: Selection | null): 0 | 1 | 2 | 3 => {
-    if (!sel) return 0;
-    const anchor = sel.anchorNode;
-    const el = anchor instanceof Element ? anchor : (anchor as Text | null)?.parentElement;
-    if (el?.closest('h1')) return 1;
-    if (el?.closest('h2')) return 2;
-    if (el?.closest('h3')) return 3;
-    return 0;
-  };
 
   const handleEditorSelect = useCallback(() => {
     if (!editorRef.current || !canvasRef.current) return;
     const sel = window.getSelection();
-    if (sel && sel.rangeCount > 0 && editorRef.current.contains(sel.anchorNode)) {
+    const isInsideEditor = Boolean(
+      sel && sel.rangeCount > 0 && sel.anchorNode && editorRef.current.contains(sel.anchorNode)
+    );
+
+    if (isInsideEditor && sel) {
       try {
         lastEditorRangeRef.current = sel.getRangeAt(0).cloneRange();
       } catch {
         // ignore detached range errors
       }
+      const nextFormats = syncActiveFormatsFromSelection(sel, editorRef.current);
+      setActiveFormats((prev) => (areEditorFormatsEqual(prev, nextFormats) ? prev : nextFormats));
+    } else {
+      setActiveFormats((prev) =>
+        areEditorFormatsEqual(prev, DEFAULT_EDITOR_ACTIVE_FORMATS)
+          ? prev
+          : DEFAULT_EDITOR_ACTIVE_FORMATS
+      );
     }
+
     if (!sel || sel.rangeCount === 0 || sel.isCollapsed) {
       setSelectionState(null);
       setToolbarCoords(null);
@@ -2043,58 +2036,8 @@ export const QuickNoteWindow: React.FC = () => {
 
         setToolbarCoords({ top, left, openMenuUp, maxMenuHeight });
         setSelectionState({ text, start: 0, end: text.length });
-
-        // Query active formatting states on current selection (bail out when unchanged to avoid full-tree re-renders)
-        try {
-          const bold = document.queryCommandState('bold');
-          const italic = document.queryCommandState('italic');
-          const underline = document.queryCommandState('underline');
-          const strike = document.queryCommandState('strikeThrough');
-          const bullet = document.queryCommandState('insertUnorderedList');
-          const number = document.queryCommandState('insertOrderedList');
-          const headingLevel = detectHeadingLevel(sel);
-          const textColor = detectActiveTextColorId(sel, editorRef.current);
-          setActiveFormats((prev) =>
-            prev.bold === bold &&
-            prev.italic === italic &&
-            prev.underline === underline &&
-            prev.strike === strike &&
-            prev.headingLevel === headingLevel &&
-            prev.bullet === bullet &&
-            prev.number === number &&
-            prev.textColor === textColor
-              ? prev
-              : { bold, italic, underline, strike, headingLevel, bullet, number, textColor }
-          );
-        } catch {}
-
         return;
       }
-    } catch {}
-
-    // Check formatting even for collapsed caret (bail out when unchanged so typing triggers 0 redundant renders)
-    try {
-      const bold = document.queryCommandState('bold');
-      const italic = document.queryCommandState('italic');
-      const underline = document.queryCommandState('underline');
-      const strike = document.queryCommandState('strikeThrough');
-      const bullet = document.queryCommandState('insertUnorderedList');
-      const number = document.queryCommandState('insertOrderedList');
-      const sel = window.getSelection();
-      const headingLevel = detectHeadingLevel(sel);
-      const textColor = detectActiveTextColorId(sel, editorRef.current);
-      setActiveFormats((prev) =>
-        prev.bold === bold &&
-        prev.italic === italic &&
-        prev.underline === underline &&
-        prev.strike === strike &&
-        prev.headingLevel === headingLevel &&
-        prev.bullet === bullet &&
-        prev.number === number &&
-        prev.textColor === textColor
-          ? prev
-          : { bold, italic, underline, strike, headingLevel, bullet, number, textColor }
-      );
     } catch {}
 
     setSelectionState(null);
@@ -2189,18 +2132,8 @@ export const QuickNoteWindow: React.FC = () => {
     }
 
     // Refresh active formatting state immediately
-    try {
-      const bold = document.queryCommandState('bold');
-      const italic = document.queryCommandState('italic');
-      const underline = document.queryCommandState('underline');
-      const strike = document.queryCommandState('strikeThrough');
-      const bullet = document.queryCommandState('insertUnorderedList');
-      const number = document.queryCommandState('insertOrderedList');
-      const sel = window.getSelection();
-      const headingLevel = detectHeadingLevel(sel);
-      const textColor = detectActiveTextColorId(sel, targetEl);
-      setActiveFormats({ bold, italic, underline, strike, headingLevel, bullet, number, textColor });
-    } catch {}
+    const nextFormats = syncActiveFormatsFromSelection(window.getSelection(), targetEl);
+    setActiveFormats((prev) => (areEditorFormatsEqual(prev, nextFormats) ? prev : nextFormats));
 
     const updatedHtml = targetEl.innerHTML;
     setLocalContent(updatedHtml);
@@ -4031,6 +3964,7 @@ export const QuickNoteWindow: React.FC = () => {
     if (activeEntityPopover) {
       setActiveEntityPopover(null);
     }
+    handleEditorSelect();
   };
 
   // ──────── Detected Smart Entities (Phone / Email / Link) for Quick Action Strip ────────
@@ -6276,6 +6210,7 @@ export const QuickNoteWindow: React.FC = () => {
                     onCompositionStart={() => {
                       if (placeholderRef.current) placeholderRef.current.style.display = 'none';
                     }}
+                    onFocus={handleEditorSelect}
                     onSelect={handleEditorSelect}
                     onMouseDown={handleEditorMouseDown}
                     onMouseUp={handleEditorSelect}
@@ -6799,20 +6734,18 @@ export const QuickNoteWindow: React.FC = () => {
                           motionClass
                         )}
                       >
-                        {pop.type === 'url' && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const safeUrl = sanitizeUrl(pop.value || pop.href);
-                              if (safeUrl) window.open(safeUrl, '_blank', 'noopener,noreferrer');
-                              setActiveEntityPopover(null);
-                            }}
-                            className="w-7 h-7 rounded-full inline-flex items-center justify-center text-[#0071e3] dark:text-[#4da6ff] hover:bg-[#0071e3]/12 active:scale-90 transition-[transform,background-color] duration-micro ease-spring cursor-pointer"
+                        {pop.type === 'url' && sanitizeUrl(pop.value || pop.href) && (
+                          <a
+                            href={sanitizeUrl(pop.value || pop.href)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={() => setActiveEntityPopover(null)}
+                            className="w-7 h-7 rounded-full inline-flex items-center justify-center text-[#0071e3] dark:text-[#4da6ff] hover:bg-[#0071e3]/12 active:scale-90 transition-[transform,background-color] duration-micro ease-spring"
                             title={`Mở ${pop.value}`}
                             aria-label={`Mở liên kết ${pop.value}`}
                           >
                             <SFArrowUpRight size={13} />
-                          </button>
+                          </a>
                         )}
                         {pop.type === 'email' && (
                           <a
@@ -6836,26 +6769,18 @@ export const QuickNoteWindow: React.FC = () => {
                             >
                               <SFPhone size={13} />
                             </a>
-                            {isZaloEligible && (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  const cleanPhone = pop.value.replace(/[^\d+]/g, '');
-                                  if (cleanPhone) {
-                                    window.open(
-                                      ['https:', '', 'zalo.me', encodeURIComponent(cleanPhone)].join('/'),
-                                      '_blank',
-                                      'noopener,noreferrer'
-                                    );
-                                  }
-                                  setActiveEntityPopover(null);
-                                }}
-                                className="w-7 h-7 rounded-full inline-flex items-center justify-center hover:bg-[#0068FF]/12 active:scale-90 transition-[transform,background-color] duration-micro ease-spring cursor-pointer"
+                            {isZaloEligible && buildSafeZaloUrl(pop.value) && (
+                              <a
+                                href={buildSafeZaloUrl(pop.value)}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                onClick={() => setActiveEntityPopover(null)}
+                                className="w-7 h-7 rounded-full inline-flex items-center justify-center hover:bg-[#0068FF]/12 active:scale-90 transition-[transform,background-color] duration-micro ease-spring"
                                 title={`Mở Zalo ${pop.label}`}
                                 aria-label={`Mở Zalo ${pop.label}`}
                               >
                                 <ZaloLogo size={16} className="rounded-[4px]" />
-                              </button>
+                              </a>
                             )}
                           </>
                         )}
@@ -6890,6 +6815,7 @@ export const QuickNoteWindow: React.FC = () => {
               {/* Smart Entities Strip (Auto-detected Phone / Email / Link) */}
               {!isCompactWindow && detectedNoteEntities.length > 0 && (
                 <div
+                  onMouseDown={(e) => e.stopPropagation()}
                   className="pt-2 pb-1 pr-4 flex items-center gap-1.5 overflow-x-auto scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [mask-image:linear-gradient(to_right,black_calc(100%-18px),transparent)] shrink-0 select-none"
                   aria-label="Liên kết, email và số điện thoại được nhận diện"
                 >
@@ -6897,7 +6823,8 @@ export const QuickNoteWindow: React.FC = () => {
                     const copyKey = `note-chip-${chip.type}-${chip.value}`;
                     const isCopied = copiedNoteEntityKey === copyKey;
                     if (chip.type === 'phone') {
-                      const showZaloChip = isZaloEligiblePhone(chip.value) && !hiddenZaloPhones.has(normalizePhoneKey(chip.value));
+                      const zaloUrl = buildSafeZaloUrl(chip.value);
+                      const showZaloChip = Boolean(zaloUrl) && isZaloEligiblePhone(chip.value) && !hiddenZaloPhones.has(normalizePhoneKey(chip.value));
                       return (
                         <div
                           key={copyKey}
@@ -6913,24 +6840,16 @@ export const QuickNoteWindow: React.FC = () => {
                           </a>
                           <span aria-hidden="true" className="w-px h-3.5 bg-black/[0.1] dark:bg-white/[0.14] shrink-0" />
                           {showZaloChip && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                const cleanPhone = chip.value.replace(/[^\d+]/g, '');
-                                if (cleanPhone) {
-                                  window.open(
-                                    ['https:', '', 'zalo.me', encodeURIComponent(cleanPhone)].join('/'),
-                                    '_blank',
-                                    'noopener,noreferrer'
-                                  );
-                                }
-                              }}
-                              className="w-[26px] h-[26px] rounded-full inline-flex items-center justify-center hover:bg-white dark:hover:bg-white/[0.12] hover:shadow-[0_1px_3px_rgba(0,0,0,0.08)] active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0068FF]/40 transition-[transform,background-color] duration-150 cursor-pointer shrink-0"
+                            <a
+                              href={zaloUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="w-[26px] h-[26px] rounded-full inline-flex items-center justify-center hover:bg-white dark:hover:bg-white/[0.12] hover:shadow-[0_1px_3px_rgba(0,0,0,0.08)] active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0068FF]/40 transition-[transform,background-color] duration-150 shrink-0"
                               title={`Mở Zalo ${chip.label}`}
                               aria-label={`Mở Zalo ${chip.label}`}
                             >
                               <ZaloLogo size={15} className="rounded-[4px]" />
-                            </button>
+                            </a>
                           )}
                           <button
                             type="button"
@@ -6981,24 +6900,24 @@ export const QuickNoteWindow: React.FC = () => {
                         </div>
                       );
                     }
+                    const safeChipUrl = sanitizeUrl(chip.value);
+                    if (!safeChipUrl) return null;
                     return (
                       <div
                         key={copyKey}
                         className="inline-flex items-center h-8 p-[3px] gap-0.5 rounded-full bg-[#f5f5f7] dark:bg-white/[0.08] border border-black/[0.08] dark:border-white/[0.12] hover:border-black/[0.14] dark:hover:border-white/[0.2] shrink-0 shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-[border-color,background-color] duration-150"
                       >
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const safeUrl = sanitizeUrl(chip.value);
-                            if (safeUrl) window.open(safeUrl, '_blank', 'noopener,noreferrer');
-                          }}
-                          className="group/link h-full pl-2.5 pr-2.5 rounded-full inline-flex items-center gap-1.5 text-[12px] font-medium text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-white dark:hover:bg-white/[0.12] hover:shadow-[0_1px_3px_rgba(0,0,0,0.08)] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/40 transition-[transform,background-color] duration-150 cursor-pointer"
+                        <a
+                          href={safeChipUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="group/link h-full pl-2.5 pr-2.5 rounded-full inline-flex items-center gap-1.5 text-[12px] font-medium text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-white dark:hover:bg-white/[0.12] hover:shadow-[0_1px_3px_rgba(0,0,0,0.08)] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/40 transition-[transform,background-color] duration-150"
                           title={`Mở ${chip.value}`}
                         >
                           <SFLink size={11.5} className="text-[#0071e3] dark:text-[#4da6ff] shrink-0" />
                           <span className="max-w-[168px] truncate">{chip.label}</span>
                           <SFArrowUpRight size={10} className="text-[#86868b] dark:text-[#a1a1a6] group-hover/link:text-[#0071e3] dark:group-hover/link:text-[#4da6ff] group-hover/link:translate-x-[1px] group-hover/link:-translate-y-[1px] transition-[transform,color] duration-150 shrink-0" />
-                        </button>
+                        </a>
                         <span aria-hidden="true" className="w-px h-3.5 bg-black/[0.1] dark:bg-white/[0.14] shrink-0" />
                         <button
                           type="button"
@@ -8683,24 +8602,24 @@ export const QuickNoteWindow: React.FC = () => {
                           const copyKey = `inline-${chip.type}-${chip.value}`;
                           const isCopied = copiedOcrKey === copyKey;
                           if (chip.type === 'url') {
+                            const safeUrl = sanitizeUrl(chip.value);
+                            if (!safeUrl) return null;
                             return (
                               <div
                                 key={copyKey}
                                 className="inline-flex items-center h-8 p-[3px] gap-0.5 rounded-full bg-white/[0.09] border border-white/[0.12] hover:border-white/[0.2] shrink-0 transition-[border-color,background-color] duration-150"
                               >
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    const safeUrl = sanitizeUrl(chip.value);
-                                    if (safeUrl) window.open(safeUrl, '_blank', 'noopener,noreferrer');
-                                  }}
-                                  className="group/link h-full pl-2.5 pr-2.5 rounded-full inline-flex items-center gap-1.5 text-[12px] font-medium text-white/92 hover:bg-white/[0.14] active:scale-[0.98] transition-[transform,background-color] duration-150 ease-spring cursor-pointer"
+                                <a
+                                  href={safeUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="group/link h-full pl-2.5 pr-2.5 rounded-full inline-flex items-center gap-1.5 text-[12px] font-medium text-white/92 hover:bg-white/[0.14] active:scale-[0.98] transition-[transform,background-color] duration-150 ease-spring"
                                   title={`Mở ${chip.value}`}
                                 >
                                   <SFLink size={12} className="text-[#64D2FF] shrink-0" />
                                   <span className="max-w-[152px] truncate">{chip.label}</span>
                                   <SFArrowUpRight size={10} className="text-white/50 group-hover/link:text-[#64D2FF] group-hover/link:translate-x-[1px] group-hover/link:-translate-y-[1px] transition-[transform,color] duration-150 shrink-0" />
-                                </button>
+                                </a>
                                 <span aria-hidden="true" className="w-px h-3.5 bg-white/[0.14] shrink-0" />
                                 <button
                                   type="button"
@@ -8752,7 +8671,8 @@ export const QuickNoteWindow: React.FC = () => {
                             );
                           }
                           if (chip.type === 'phone') {
-                            const showZaloChip = isZaloEligiblePhone(chip.value) && !hiddenZaloPhones.has(normalizePhoneKey(chip.value));
+                            const zaloUrl = buildSafeZaloUrl(chip.value);
+                            const showZaloChip = Boolean(zaloUrl) && isZaloEligiblePhone(chip.value) && !hiddenZaloPhones.has(normalizePhoneKey(chip.value));
                             return (
                               <div
                                 key={copyKey}
@@ -8768,24 +8688,16 @@ export const QuickNoteWindow: React.FC = () => {
                                 </a>
                                 <span aria-hidden="true" className="w-px h-3.5 bg-white/[0.14] shrink-0" />
                                 {showZaloChip && (
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      const cleanPhone = chip.value.replace(/[^\d+]/g, '');
-                                      if (cleanPhone) {
-                                        window.open(
-                                          ['https:', '', 'zalo.me', encodeURIComponent(cleanPhone)].join('/'),
-                                          '_blank',
-                                          'noopener,noreferrer'
-                                        );
-                                      }
-                                    }}
-                                    className="w-[26px] h-[26px] rounded-full inline-flex items-center justify-center hover:bg-[#0068FF]/25 active:scale-90 transition-[transform,background-color] duration-150 ease-spring cursor-pointer shrink-0"
+                                  <a
+                                    href={zaloUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="w-[26px] h-[26px] rounded-full inline-flex items-center justify-center hover:bg-[#0068FF]/25 active:scale-90 transition-[transform,background-color] duration-150 ease-spring shrink-0"
                                     title={`Mở Zalo ${chip.label}`}
                                     aria-label={`Mở Zalo ${chip.label}`}
                                   >
                                     <ZaloLogo size={17} className="rounded-[4.5px] shadow-[0_1px_4px_rgba(0,104,255,0.45)]" />
-                                  </button>
+                                  </a>
                                 )}
                                 <button
                                   type="button"

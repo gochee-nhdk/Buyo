@@ -93,7 +93,7 @@ export function detectActiveTextColorId(
   if (!editorEl.contains(selection.anchorNode)) return 'default';
 
   let node: HTMLElement | null =
-    selection.anchorNode.nodeType === Node.ELEMENT_NODE
+    selection.anchorNode.nodeType === 1
       ? (selection.anchorNode as HTMLElement)
       : selection.anchorNode.parentElement;
 
@@ -110,6 +110,142 @@ export function detectActiveTextColorId(
     node = node.parentElement;
   }
   return 'default';
+}
+
+export interface EditorActiveFormats {
+  bold: boolean;
+  italic: boolean;
+  underline: boolean;
+  strike: boolean;
+  headingLevel: 0 | 1 | 2 | 3;
+  bullet: boolean;
+  number: boolean;
+  textColor: NoteTextColorId;
+}
+
+export const DEFAULT_EDITOR_ACTIVE_FORMATS: EditorActiveFormats = {
+  bold: false,
+  italic: false,
+  underline: false,
+  strike: false,
+  headingLevel: 0,
+  bullet: false,
+  number: false,
+  textColor: 'default',
+};
+
+export function areEditorFormatsEqual(
+  a: EditorActiveFormats,
+  b: EditorActiveFormats
+): boolean {
+  return (
+    a.bold === b.bold &&
+    a.italic === b.italic &&
+    a.underline === b.underline &&
+    a.strike === b.strike &&
+    a.headingLevel === b.headingLevel &&
+    a.bullet === b.bullet &&
+    a.number === b.number &&
+    a.textColor === b.textColor
+  );
+}
+
+function safeQueryCommandState(cmd: string): boolean {
+  try {
+    return typeof document !== 'undefined' && typeof document.queryCommandState === 'function'
+      ? Boolean(document.queryCommandState(cmd))
+      : false;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Pure detector for active formatting states at the current Selection inside editorEl.
+ * Combines DOM ancestor inspection with `document.queryCommandState` so collapsed carets
+ * sync reliably across Chrome, Edge, Safari, and Firefox without falsely flagging `bold`
+ * solely because an H1/H2/H3 heading applies CSS `font-weight: bold`.
+ */
+export function syncActiveFormatsFromSelection(
+  sel: Selection | null,
+  editorEl: HTMLElement | null
+): EditorActiveFormats {
+  if (!sel || !editorEl || sel.rangeCount === 0 || !sel.anchorNode) {
+    return DEFAULT_EDITOR_ACTIVE_FORMATS;
+  }
+  if (!editorEl.contains(sel.anchorNode)) {
+    return DEFAULT_EDITOR_ACTIVE_FORMATS;
+  }
+
+  const startEl: HTMLElement | null =
+    sel.anchorNode.nodeType === 1
+      ? (sel.anchorNode as HTMLElement)
+      : sel.anchorNode.parentElement;
+
+  let headingLevel: 0 | 1 | 2 | 3 = 0;
+  let hasBoldDom = false;
+  let hasItalicDom = false;
+  let hasUnderlineDom = false;
+  let hasStrikeDom = false;
+  let hasBulletDom = false;
+  let hasNumberDom = false;
+
+  let cur: HTMLElement | null = startEl;
+  while (cur && cur !== editorEl) {
+    const tag = cur.tagName.toLowerCase();
+    if (headingLevel === 0) {
+      if (tag === 'h1') headingLevel = 1;
+      else if (tag === 'h2') headingLevel = 2;
+      else if (tag === 'h3') headingLevel = 3;
+    }
+
+    if (tag === 'b' || tag === 'strong') {
+      hasBoldDom = true;
+    } else if (tag !== 'h1' && tag !== 'h2' && tag !== 'h3') {
+      const fw = cur.style?.fontWeight?.trim().toLowerCase();
+      if (fw === 'bold' || fw === 'bolder' || (fw && Number(fw) >= 600)) {
+        hasBoldDom = true;
+      }
+    }
+
+    if (tag === 'i' || tag === 'em' || cur.style?.fontStyle?.trim().toLowerCase() === 'italic') {
+      hasItalicDom = true;
+    }
+
+    const textDec = `${cur.style?.textDecoration || ''} ${cur.style?.textDecorationLine || ''}`.toLowerCase();
+    if (tag === 'u' || textDec.includes('underline')) {
+      hasUnderlineDom = true;
+    }
+    if (tag === 's' || tag === 'strike' || tag === 'del' || textDec.includes('line-through')) {
+      hasStrikeDom = true;
+    }
+
+    if (tag === 'ul') hasBulletDom = true;
+    if (tag === 'ol') hasNumberDom = true;
+
+    cur = cur.parentElement;
+  }
+
+  // Inside H1/H2/H3, browsers report queryCommandState('bold') === true due to heading CSS font-weight.
+  // Only highlight Bold when an explicit <b>/<strong> or inline bold span is present inside the heading.
+  const bold = headingLevel > 0 ? hasBoldDom : hasBoldDom || safeQueryCommandState('bold');
+  const italic = hasItalicDom || safeQueryCommandState('italic');
+  const underline = hasUnderlineDom || safeQueryCommandState('underline');
+  const strike = hasStrikeDom || safeQueryCommandState('strikeThrough');
+  const bullet = hasBulletDom || safeQueryCommandState('insertUnorderedList');
+  const number = hasNumberDom || safeQueryCommandState('insertOrderedList');
+  const textColor = detectActiveTextColorId(sel, editorEl);
+
+  return {
+    bold,
+    italic,
+    underline,
+    strike,
+    headingLevel,
+    bullet,
+    number,
+    textColor,
+  };
 }
 
 const unwrapIfEmptySpan = (el: HTMLElement) => {
