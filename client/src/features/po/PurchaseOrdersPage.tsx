@@ -1,4 +1,5 @@
 import React, { startTransition, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import toast from 'react-hot-toast';
 import {
   SFArrowClockwise,
@@ -988,22 +989,43 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
     (u) => u.status === 'done' || u.status === 'duplicate' || u.status === 'error'
   ).length;
 
+  // Reset drag overlay safely if drag ends outside viewport or window loses focus
+  useEffect(() => {
+    if (!isDragOver) return;
+    const resetDrag = () => setIsDragOver(false);
+    window.addEventListener('dragend', resetDrag);
+    window.addEventListener('drop', resetDrag);
+    window.addEventListener('blur', resetDrag);
+    return () => {
+      window.removeEventListener('dragend', resetDrag);
+      window.removeEventListener('drop', resetDrag);
+      window.removeEventListener('blur', resetDrag);
+    };
+  }, [isDragOver]);
+
   return (
     <div
       className="relative max-w-[1440px] mx-auto space-y-2.5"
       onDragOver={(e) => {
+        const hasFiles = Array.from(e.dataTransfer?.types ?? []).includes('Files');
+        if (!hasFiles) return;
         e.preventDefault();
         if (!isDragOver) setIsDragOver(true);
       }}
       onDragLeave={(e) => {
+        if (!isDragOver) return;
         e.preventDefault();
         if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
           setIsDragOver(false);
         }
       }}
       onDrop={(e) => {
-        e.preventDefault();
+        const hasFiles =
+          Array.from(e.dataTransfer?.types ?? []).includes('Files') ||
+          Boolean(e.dataTransfer?.files?.length);
         setIsDragOver(false);
+        if (!hasFiles) return;
+        e.preventDefault();
         if (e.dataTransfer?.files?.length) {
           void handleFilesSelected(e.dataTransfer.files);
         }
@@ -1023,20 +1045,40 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
         }}
       />
 
-      {/* Full-Page Solid-Surface Drag & Drop Overlay (only visible while dragging files) */}
-      {isDragOver && orders.length > 0 && (
-        <div className="fixed inset-4 z-50 rounded-[24px] border-2 border-dashed border-[#0071e3] bg-white/95 dark:bg-[#141418]/95 shadow-[0_24px_64px_rgba(0,113,227,0.22)] flex flex-col items-center justify-center gap-3 pointer-events-none apple-popover-enter">
-          <div className="w-14 h-14 rounded-2xl bg-[#0071e3] text-white flex items-center justify-center shadow-[0_10px_28px_rgba(0,113,227,0.35)]">
-            <SFTrayAndArrowUp size={26} />
-          </div>
-          <div className="text-[17px] font-bold text-[#1d1d1f] dark:text-[#f5f5f7]">
-            Thả tệp PO vào đây để quét ngay
-          </div>
-          <div className="text-[13px] text-[#6e6e73] dark:text-[#a1a1a6]">
-            Hỗ trợ hàng loạt tệp PDF và ảnh chụp (JPG, PNG, WEBP) · Tự động tách NCC, số PO, ngày giao & mặt hàng
-          </div>
-        </div>
-      )}
+      {/* Full-Viewport Apple 2027 Solid-Surface Drop Sheet (portaled to body to escape contain: layout style) */}
+      {isDragOver && orders.length > 0 && typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            role="presentation"
+            aria-hidden="true"
+            className="fixed inset-0 z-modal flex items-center justify-center p-4 sm:p-6 bg-black/35 dark:bg-black/55 pointer-events-none"
+          >
+            <div className="w-full max-w-[520px] rounded-[28px] bg-white dark:bg-[#1c1c1e] p-6 sm:p-8 shadow-fm-modal apple-popover-enter">
+              <div className="rounded-[20px] border-2 border-dashed border-[#0071e3]/60 dark:border-[#0a84ff]/70 bg-[#0071e3]/[0.04] dark:bg-[#0a84ff]/[0.08] px-6 py-8 flex flex-col items-center text-center gap-3">
+                <div className="w-14 h-14 rounded-[18px] bg-[#0071e3] dark:bg-[#0a84ff] text-white flex items-center justify-center shadow-[0_10px_24px_rgba(0,113,227,0.32)]">
+                  <SFTrayAndArrowUp size={26} />
+                </div>
+                <div className="text-[19px] font-bold tracking-[-0.02em] text-[#1d1d1f] dark:text-[#f5f5f7] leading-snug">
+                  Thả tệp PO vào đây để quét ngay
+                </div>
+                <div className="text-[13.5px] text-[#555558] dark:text-[#a1a1a6] leading-relaxed max-w-[360px]">
+                  Hỗ trợ hàng loạt tệp PDF và ảnh chụp JPG, PNG, WEBP. Tự động tách NCC, số PO, ngày giao và mặt hàng.
+                </div>
+                <div className="pt-1 flex flex-wrap items-center justify-center gap-1.5">
+                  {(['PDF', 'JPG', 'PNG', 'WEBP'] as const).map((fmt) => (
+                    <span
+                      key={fmt}
+                      className="inline-flex items-center px-2.5 py-1 rounded-full text-[11.5px] font-semibold tracking-[0.02em] bg-black/[0.05] dark:bg-white/[0.08] text-[#1d1d1f] dark:text-[#f5f5f7]"
+                    >
+                      {fmt}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
 
       {/* Compact Apple 2027 Solid-Surface Metric Strip (1-click filter sync, zero decorative borders) */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-2.5">
