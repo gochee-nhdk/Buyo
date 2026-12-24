@@ -221,24 +221,24 @@ function UpdateAvailableToast({
   return (
     <div
       onClick={(e) => e.stopPropagation()}
-      className={`flex items-center justify-center transition-[padding] duration-260 ease-spring ${
+      className={`flex items-center justify-center max-w-full min-w-0 transition-[padding] duration-260 ease-spring ${
         isUpdating ? 'px-2 py-0.5' : ''
       }`}
     >
-      <div className="flex items-center gap-3 min-w-0">
-        <div className="w-9 h-9 rounded-full bg-[#0071e3]/12 dark:bg-[#0a84ff]/20 text-[#0071e3] dark:text-[#4da6ff] flex items-center justify-center shrink-0">
+      <div className="flex items-center gap-2.5 min-w-0">
+        <div className="w-8 h-8 rounded-full bg-[#0071e3]/12 dark:bg-[#0a84ff]/20 text-[#0071e3] dark:text-[#4da6ff] flex items-center justify-center shrink-0">
           <span
             aria-hidden="true"
             className={isUpdating ? 'inline-flex items-center justify-center apple-continuous-spin' : 'inline-flex items-center justify-center'}
           >
-            <SFArrowClockwise size={16} />
+            <SFArrowClockwise size={15} />
           </span>
         </div>
         <div className="min-w-0 text-left">
-          <div className="text-[13.5px] font-semibold tracking-[-0.015em] text-[#1d1d1f] dark:text-[#f5f5f7] leading-snug whitespace-nowrap">
+          <div className="text-[13px] font-semibold leading-[1.2] tracking-[-0.015em] text-[#1d1d1f] dark:text-[#f5f5f7] truncate">
             {isUpdating ? 'Đang cập nhật Buyo...' : 'Bản cập nhật mới'}
           </div>
-          <div className="text-[12px] font-normal text-[#6e6e73] dark:text-[#a1a1a6] leading-snug mt-0.5 whitespace-nowrap">
+          <div className="text-[11.5px] font-normal text-[#6e6e73] dark:text-[#a1a1a6] leading-[1.25] mt-0.5 truncate">
             {isUpdating ? 'Đang tải phiên bản mới nhất' : 'Phiên bản mới nhất đã sẵn sàng'}
           </div>
         </div>
@@ -247,10 +247,10 @@ function UpdateAvailableToast({
       {/* Smooth horizontal grid-collapse so pill re-centers around the center axis on update */}
       <div
         aria-hidden={isUpdating}
-        className={`grid transition-[grid-template-columns,opacity,transform,margin] duration-260 ease-spring ${
+        className={`grid shrink-0 transition-[grid-template-columns,opacity,transform,margin] duration-260 ease-spring ${
           isUpdating
             ? 'grid-cols-[0fr] opacity-0 scale-90 ml-0 pointer-events-none'
-            : 'grid-cols-[1fr] opacity-100 scale-100 ml-3.5'
+            : 'grid-cols-[1fr] opacity-100 scale-100 ml-3'
         }`}
       >
         <div className="overflow-hidden flex items-center gap-1.5">
@@ -277,7 +277,7 @@ function UpdateAvailableToast({
             }}
             aria-label="Để sau"
             title="Để sau"
-            className="w-7 h-7 rounded-full inline-flex items-center justify-center text-[#86868b] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/[0.06] dark:hover:bg-white/10 active:scale-90 transition-[color,background-color,transform] duration-micro ease-spring cursor-pointer"
+            className="w-8 h-8 rounded-full inline-flex items-center justify-center text-[#86868b] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/[0.06] dark:hover:bg-white/10 active:scale-90 transition-[color,background-color,transform] duration-micro ease-spring cursor-pointer"
           >
             <SFXmark size={12} />
           </button>
@@ -642,9 +642,10 @@ function WorkspaceToaster() {
       }
       if (mainEl) {
         const rect = mainEl.getBoundingClientRect();
-        if (rect.width > 0 && rect.width < window.innerWidth) {
+        const visibleWidth = mainEl.clientWidth > 0 ? mainEl.clientWidth : rect.width;
+        if (visibleWidth > 0 && rect.width <= window.innerWidth) {
           const nextLeft = Math.max(16, Math.round(rect.left) + 16);
-          const nextRight = Math.max(16, Math.round(window.innerWidth - rect.right) + 16);
+          const nextRight = Math.max(16, Math.round(window.innerWidth - (rect.left + visibleWidth)) + 16);
           setBounds((prev) =>
             prev.left === nextLeft && prev.right === nextRight
               ? prev
@@ -690,11 +691,11 @@ function WorkspaceToaster() {
 
   return (
     <Toaster
-      position="top-right"
+      position="top-center"
       gutter={8}
       containerClassName="apple-toaster-container pointer-events-none"
       containerStyle={{
-        top: 'calc(env(safe-area-inset-top, 0px) + 72px)',
+        top: 'calc(env(safe-area-inset-top, 0px) + 10px)',
         left: `${bounds.left}px`,
         right: `${Math.max(bounds.right, 16)}px`,
         zIndex: zIndexTokens.toast,

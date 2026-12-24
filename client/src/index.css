@@ -2105,6 +2105,7 @@ tbody td {
 
 @media (max-width: 640px) {
   .apple-toaster-container {
+    top: calc(env(safe-area-inset-top, 0px) + 8px) !important;
     left: 12px !important;
     right: 12px !important;
     max-width: calc(100vw - 24px) !important;
@@ -2116,16 +2117,17 @@ tbody td {
   position: relative;
   pointer-events: auto;
   border-radius: 9999px;
-  padding: 9px 18px 9px 11px;
+  padding: 8px 14px 8px 10px;
   width: fit-content;
-  max-width: min(92vw, 460px);
+  max-width: min(calc(100vw - 24px), 460px);
   flex-shrink: 0;
   margin: 0 auto;
   background: #ffffff;
   border: none;
   box-shadow:
-    0 18px 44px -10px rgba(0, 0, 0, 0.14),
-    0 6px 18px -4px rgba(0, 0, 0, 0.06);
+    0 0 0 1px rgba(15, 23, 42, 0.06),
+    0 12px 32px -8px rgba(15, 23, 42, 0.14),
+    0 4px 12px -2px rgba(15, 23, 42, 0.06);
   color: #1d1d1f;
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", system-ui, sans-serif;
   font-size: 13.5px;
@@ -2155,7 +2157,9 @@ tbody td {
 
 .liquid-glass-macos27-toast.toast-update {
   border-radius: 9999px;
-  padding: 8px 12px 8px 10px;
+  padding: 6px 8px 6px 8px;
+  min-height: 44px;
+  gap: 10px;
   width: fit-content;
   min-width: 0;
   max-width: min(calc(100vw - 24px), 460px);
@@ -2169,8 +2173,9 @@ tbody td {
 .liquid-glass-macos27-toast:hover {
   transform: translate3d(0, -1px, 0) scale3d(1.006, 1.006, 1);
   box-shadow:
-    0 22px 52px -10px rgba(0, 0, 0, 0.16),
-    0 8px 20px -4px rgba(0, 0, 0, 0.08);
+    0 0 0 1px rgba(15, 23, 42, 0.08),
+    0 16px 40px -8px rgba(15, 23, 42, 0.16),
+    0 6px 16px -2px rgba(15, 23, 42, 0.08);
 }
 
 .liquid-glass-macos27-toast:active {
@@ -2181,9 +2186,15 @@ tbody td {
   background: #242426;
   border: none;
   box-shadow:
-    0 20px 48px -8px rgba(0, 0, 0, 0.6),
-    0 6px 18px -4px rgba(0, 0, 0, 0.35);
+    0 0 0 1px rgba(255, 255, 255, 0.09),
+    0 14px 36px -8px rgba(0, 0, 0, 0.58);
   color: #f5f5f7;
+}
+
+.dark .liquid-glass-macos27-toast:hover {
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.12),
+    0 18px 42px -8px rgba(0, 0, 0, 0.64);
 }
 
 /* Subtle Apple glass fluid specular gleam across the capsule (100% GPU compositor-only transform) */

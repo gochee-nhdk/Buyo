@@ -698,10 +698,11 @@ async function runTests() {
   );
   const appSrc = fs.readFileSync(path.join(srcRoot, 'app', 'App.tsx'), 'utf8');
   assert(
-    appSrc.includes('position="top-right"') &&
+    appSrc.includes('position="top-center"') &&
       appSrc.includes("pointerEvents: 'none'") &&
+      appSrc.includes("top: 'calc(env(safe-area-inset-top, 0px) + 10px)'") &&
       !appSrc.includes("'bottom-center'"),
-    '12.3: WorkspaceToaster anchors at top-right below header with pointer-events-none wrapper so it never blocks header buttons or modal footers'
+    '12.3: WorkspaceToaster anchors at top-center HUD (+10px) with pointer-events-none wrapper so it never blocks header buttons, Settings tabs, or modal footers'
   );
   const quickPasteSrc = fs.readFileSync(
     path.join(srcRoot, 'components', 'excel', 'QuickPasteModal.tsx'),
