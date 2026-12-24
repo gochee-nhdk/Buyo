@@ -300,14 +300,13 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
                   desc: 'Xuất toàn bộ danh sách đơn PO và tổng hợp thanh toán',
                 },
               ]).map((item) => (
-                <button
+                <div
                   key={item.key}
-                  type="button"
-                  disabled={Boolean(exportingKey)}
-                  onClick={() => void handleExport(item.key)}
                   className={`${
-                    item.featured ? 'sm:col-span-2 bg-[#0071e3]/[0.07] dark:bg-[#0a84ff]/[0.14] hover:bg-[#0071e3]/[0.12] dark:hover:bg-[#0a84ff]/[0.2]' : 'bg-white dark:bg-[#1f1f22] hover:bg-black/[0.02] dark:hover:bg-white/[0.05]'
-                  } text-left p-3.5 rounded-[16px] border border-black/[0.07] dark:border-white/[0.1] transition-[background-color,transform] duration-150 active:scale-[0.99] cursor-pointer disabled:opacity-60 flex items-center justify-between gap-3`}
+                    item.featured
+                      ? 'sm:col-span-2 bg-[#0071e3]/[0.07] dark:bg-[#0a84ff]/[0.14]'
+                      : 'bg-white dark:bg-[#1f1f22]'
+                  } text-left p-3.5 rounded-[16px] border border-black/[0.07] dark:border-white/[0.1] flex items-center justify-between gap-3`}
                 >
                   <div className="min-w-0">
                     <div className="text-[13.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
@@ -317,15 +316,21 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
                       {item.desc}
                     </p>
                   </div>
-                  <span className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[12px] font-semibold bg-[#0071e3] dark:bg-[#0a84ff] text-white whitespace-nowrap">
+                  <button
+                    type="button"
+                    disabled={Boolean(exportingKey)}
+                    onClick={() => void handleExport(item.key)}
+                    aria-label={`Xuất Excel ${item.title}`}
+                    className="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[12px] font-semibold bg-[#0071e3] hover:bg-[#0077ed] dark:bg-[#0a84ff] dark:hover:bg-[#2494ff] text-white whitespace-nowrap cursor-pointer touch-manipulation transform-gpu transition-[background-color,transform,opacity] duration-150 ease-spring active:scale-[0.95] disabled:opacity-60 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa] focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-[#1f1f22]"
+                  >
                     {exportingKey === item.key ? (
                       <SFArrowClockwise size={13} className="animate-spin" />
                     ) : (
                       <SFArrowDownDocument size={13} />
                     )}
                     <span>Xuất .xlsx</span>
-                  </span>
-                </button>
+                  </button>
+                </div>
               ))}
             </div>
           </div>

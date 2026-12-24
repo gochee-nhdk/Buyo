@@ -962,8 +962,19 @@ async function runTests() {
       cmdPaletteSrc.includes('sm:flex-wrap') &&
       smtpTabSrc.includes('fieldErrors') &&
       aiKeysTabSrc.includes("'Thêm khóa'") &&
-      appearanceTabSrc.includes('Tôn trọng chế độ Giảm chuyển động của hệ thống'),
-    '17.6 (P1-02/P1-19/P1-21/P2-06/P2-14): 5-column QuickPaste preview, Spotlight mark & chip wrap, SMTP inline validation, AI Key button match, and Reduced Motion opt-in locked'
+      appearanceTabSrc.includes('Tôn trọng chế độ Giảm chuyển động của hệ thống') &&
+      !appearanceTabSrc.includes('activeColor="blue"'),
+    '17.6 (P1-02/P1-19/P1-21/P2-06/P2-14): 5-column QuickPaste preview, Spotlight mark & chip wrap, SMTP inline validation, AI Key button match, Reduced Motion opt-in, and green AppleSwitch locked'
+  );
+
+  const swPublicSrc = fs.readFileSync(path.join(srcRoot, '..', 'public', 'sw.js'), 'utf8');
+  assert(
+    excelImportSrc.includes('<SegmentedNavigation') &&
+      !excelImportSrc.includes('active:scale-[0.99]') &&
+      excelImportSrc.includes('aria-label={`Xuất Excel ${item.title}`}') &&
+      swPublicSrc.includes('purgePoisonedAssetEntries') &&
+      swPublicSrc.includes("includes('text/html')"),
+    '17.7 (Export Card Press Isolation + SW Asset MIME Guard): Export cards stay static containers (only Xuất .xlsx button presses), SegmentedNavigation animates tabs, and SW blocks HTML cache poisoning on /assets/*'
   );
 
   console.log('\n=== ALL COMMERCIAL RELEASE QA UNIT TESTS PASSED! ===');
