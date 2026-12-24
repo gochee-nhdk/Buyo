@@ -15,7 +15,8 @@ import {
   SFSidebarLeft,
   SFSquareAndPencil,
 } from '@/components/ui/AppleIcon';
-import { SFDocumentViewfinder, SFLock } from 'sf-symbols-lib';
+import { SFLock } from 'sf-symbols-lib';
+import { SFDocumentViewfinderFill } from 'sf-symbols-lib/monochrome';
 
 const loadCommandPalette = () =>
   import('@/components/ui/command-palette').then((m) => ({ default: m.CommandPalette }));
@@ -61,7 +62,7 @@ import { autoBackupManager, trimAutoSnapshots } from '@/services/autoBackupManag
 const navItems = [
   { to: '/', label: 'Bàn làm việc', icon: <SFSquareGrid2x2 size={16} /> },
   { to: '/purchase-orders', label: 'Quản lý PO', icon: <SFShippingboxFill size={16} /> },
-  { to: '/scanner', label: 'Scanner', icon: <SFDocumentViewfinder size={16} /> },
+  { to: '/scanner', label: 'Scanner', icon: <SFDocumentViewfinderFill size={17} /> },
   { to: '/settings', label: 'Cài đặt', icon: <SFGearshapeFill size={16} /> },
 ];
 

@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import toast from 'react-hot-toast';
 import {
   SFCheckmark,
-  SFDocumentViewfinder,
   SFListBullet,
   SFMagnifyingglass,
   SFPencil,
@@ -12,6 +11,7 @@ import {
   SFSquareGrid2x2,
   SFTrash,
 } from 'sf-symbols-lib';
+import { SFDocumentViewfinderFill } from 'sf-symbols-lib/monochrome';
 import { SegmentedNavigation } from '@/components/ui/SegmentedNavigation';
 import { ConfirmDeleteDialog } from '@/components/ui/ConfirmDeleteDialog';
 import { cn } from '@/lib/utils';
@@ -443,7 +443,7 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({ isActive = true, route
       {isDraggingFile && (
         <div className="fixed inset-4 z-50 rounded-[28px] border-2 border-dashed border-[#0071e3] bg-white/95 dark:bg-[#1c1c1e]/95 flex flex-col items-center justify-center gap-3 pointer-events-none shadow-2xl">
           <div className="w-14 h-14 rounded-2xl bg-[#0071e3]/12 text-[#0071e3] flex items-center justify-center">
-            <SFDocumentViewfinder size={28} />
+            <SFDocumentViewfinderFill size={28} />
           </div>
           <p className="text-[18px] font-bold text-[#1d1d1f] dark:text-[#f5f5f7]">
             Thả ảnh hoặc PDF vào đây để quét ngay
@@ -578,7 +578,7 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({ isActive = true, route
           ) : filteredDocs.length === 0 ? (
             <div className="rounded-[24px] bg-white dark:bg-[#1c1c1e] border border-black/[0.06] dark:border-white/10 px-6 py-16 text-center max-w-2xl mx-auto">
               <div className="w-14 h-14 mx-auto rounded-2xl bg-[#0071e3]/10 dark:bg-[#0a84ff]/16 text-[#0071e3] dark:text-[#2997ff] flex items-center justify-center mb-4">
-                <SFDocumentViewfinder size={28} />
+                <SFDocumentViewfinderFill size={28} />
               </div>
               <h2 className="text-[18px] font-bold text-[#1d1d1f] dark:text-[#f5f5f7]">
                 {documents.length === 0

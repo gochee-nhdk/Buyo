@@ -28,8 +28,8 @@ import {
   SFBoltFill,
   SFSparkles,
   SFShippingboxFill,
-  SFDocumentViewfinder,
 } from 'sf-symbols-lib';
+import { SFDocumentViewfinderFill } from 'sf-symbols-lib/monochrome';
 import toast from 'react-hot-toast';
 import { formatStoreSummary } from '@/features/workspace/utils/storeFormat';
 import { dataService } from '@/services/dataService';
@@ -506,7 +506,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         tag: 'Trang',
         searchText: 'quet tai lieu scanner camscanner pdf hop dong hdmb dntt',
         path: '/scanner',
-        icon: <SFDocumentViewfinder size={16} />,
+        icon: <SFDocumentViewfinderFill size={16} />,
         iconBg: 'bg-sky-500/12 dark:bg-sky-500/20',
         iconColor: 'text-sky-600 dark:text-sky-400',
       },
@@ -878,7 +878,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       sub: `${doc.pageCount} trang${doc.tags.length ? ` · ${doc.tags.join(', ')}` : ''}${doc.ocrSummary ? ` · ${doc.ocrSummary.slice(0, 70)}` : ''}`,
       tag: doc.tags[0] || 'Tài liệu scan',
       searchText: `${doc.tags.join(' ')} ${doc.ocrSummary || ''} tai lieu scan quet pdf`,
-      icon: <SFDocumentViewfinder size={15} />,
+      icon: <SFDocumentViewfinderFill size={15} />,
       iconBg: 'bg-sky-500/12 dark:bg-sky-500/20',
       iconColor: 'text-sky-600 dark:text-sky-400',
     }));
