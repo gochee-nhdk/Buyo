@@ -13,6 +13,7 @@ import {
   SFTrash,
 } from 'sf-symbols-lib';
 import { SegmentedNavigation } from '@/components/ui/SegmentedNavigation';
+import { ConfirmDeleteDialog } from '@/components/ui/ConfirmDeleteDialog';
 import { cn } from '@/lib/utils';
 import {
   DEFAULT_SCAN_ADJUSTMENTS,
@@ -98,6 +99,8 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({ isActive = true, route
   const [cameraTargetDocId, setCameraTargetDocId] = useState<string | null>(null);
   const [editingPage, setEditingPage] = useState<ScannedPage | null>(null);
   const [shareDocId, setShareDocId] = useState<string | null>(null);
+  const [bulkDeleteConfirmOpen, setBulkDeleteConfirmOpen] = useState(false);
+  const [bulkDeleting, setBulkDeleting] = useState(false);
 
   const importInputRef = useRef<HTMLInputElement>(null);
 
@@ -384,10 +387,16 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({ isActive = true, route
   };
 
   const handleBulkDelete = async () => {
-    if (!selectedDocIds.length) return;
-    await deleteDocuments(selectedDocIds);
-    toast.success(`Đã xóa ${selectedDocIds.length} tài liệu`);
-    setSelectedDocIds([]);
+    if (!selectedDocIds.length || bulkDeleting) return;
+    setBulkDeleting(true);
+    try {
+      await deleteDocuments(selectedDocIds);
+      toast.success(`Đã xóa ${selectedDocIds.length} tài liệu`);
+      setSelectedDocIds([]);
+      setBulkDeleteConfirmOpen(false);
+    } finally {
+      setBulkDeleting(false);
+    }
   };
 
   const handleBulkRename = () => {
@@ -488,7 +497,7 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({ isActive = true, route
           onOpenShare={() => setShareDocId(activeDoc.id)}
         />
       ) : (
-        <div className="w-full space-y-5 pb-24">
+        <div className="w-full space-y-5 pb-24 page-glide-enter">
           {/* Header Row */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
@@ -505,7 +514,7 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({ isActive = true, route
                 type="button"
                 disabled={importing}
                 onClick={() => importInputRef.current?.click()}
-                className="h-10 px-4 rounded-full bg-white dark:bg-[#1c1c1e] border border-black/[0.08] dark:border-white/10 hover:bg-[#e8e8ed] dark:hover:bg-[#2c2c2e] text-[13.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] flex items-center gap-2 transition-colors duration-150 cursor-pointer"
+                className="h-10 px-4 rounded-full bg-white dark:bg-[#1c1c1e] border border-black/[0.08] dark:border-white/[0.12] hover:bg-[#e8e8ed] dark:hover:bg-[#2c2c2e] active:scale-[0.98] text-[13.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] flex items-center gap-2 transition-[background-color,transform] duration-hover ease-spring cursor-pointer"
               >
                 <SFPhotoOnRectangle size={15} className="text-[#0071e3] dark:text-[#2997ff]" />
                 <span>Nhập ảnh / PDF</span>
@@ -517,7 +526,7 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({ isActive = true, route
                   setCameraTargetDocId(null);
                   setCameraOpen(true);
                 }}
-                className="h-10 px-4 rounded-full bg-[#0071e3] hover:bg-[#0077ed] active:scale-[0.98] text-white text-[13.5px] font-semibold flex items-center gap-2 transition-[transform,background-color] duration-150 cursor-pointer"
+                className="h-10 px-4 rounded-full bg-[#0071e3] hover:bg-[#0077ed] active:scale-[0.98] text-white text-[13.5px] font-semibold flex items-center gap-2 transition-[transform,background-color] duration-hover ease-spring cursor-pointer"
               >
                 <SFPlus size={15} />
                 <span>Quét tài liệu</span>
@@ -530,15 +539,25 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({ isActive = true, route
             <div className="relative flex-1 max-w-md">
               <SFMagnifyingglass
                 size={15}
-                className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#86868b] pointer-events-none"
+                className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#6e6e73] dark:text-[#a1a1a6] pointer-events-none"
               />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Tìm tên tài liệu, thẻ, nội dung OCR..."
-                className="w-full h-10 pl-10 pr-4 rounded-full bg-white dark:bg-[#1c1c1e] border border-black/[0.08] dark:border-white/10 text-[13.5px] text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#86868b] outline-none focus:ring-2 focus:ring-[#0071e3]/35 focus:border-[#0071e3] transition-colors duration-150"
+                className="w-full h-10 pl-10 pr-9 rounded-full bg-white dark:bg-[#1c1c1e] border border-black/[0.08] dark:border-white/[0.12] text-[13.5px] text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#6e6e73] dark:placeholder:text-[#8e8e93] outline-none focus:ring-2 focus:ring-[#0071e3]/35 focus:border-[#0071e3] transition-colors duration-hover"
               />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  aria-label="Xóa từ khóa tìm kiếm"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-black/[0.08] dark:bg-white/[0.14] hover:bg-black/[0.14] dark:hover:bg-white/[0.22] text-[#1d1d1f] dark:text-white text-[11px] font-bold flex items-center justify-center transition-colors duration-micro cursor-pointer"
+                >
+                  ×
+                </button>
+              )}
             </div>
 
             <div className="flex items-center justify-between gap-3 flex-wrap">
@@ -635,10 +654,10 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({ isActive = true, route
                   <div
                     key={doc.id}
                     className={cn(
-                      'group relative rounded-[20px] bg-white dark:bg-[#1c1c1e] border overflow-hidden transition-colors duration-150',
+                      'group relative rounded-[20px] bg-white dark:bg-[#1c1c1e] border overflow-hidden transform-gpu hover:-translate-y-0.5 transition-[transform,border-color,box-shadow] duration-hover ease-spring',
                       selected
-                        ? 'border-[#0071e3] dark:border-[#0a84ff] ring-2 ring-[#0071e3]/25'
-                        : 'border-black/[0.07] dark:border-white/10 hover:border-black/15 dark:hover:border-white/20'
+                        ? 'border-[#0071e3] dark:border-[#0a84ff] ring-2 ring-[#0071e3]/25 shadow-md'
+                        : 'border-black/[0.07] dark:border-white/10 hover:border-black/15 dark:hover:border-white/20 hover:shadow-md'
                     )}
                   >
                     {/* Selection Checkbox */}
@@ -783,8 +802,8 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({ isActive = true, route
 
           {/* Multi-select Floating Bottom Bar */}
           {selectedDocIds.length > 0 && (
-            <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-30 max-w-[95vw]">
-              <div className="flex items-center gap-1.5 px-3 py-2 rounded-full bg-[#1d1d1f] dark:bg-[#2c2c2e] text-white shadow-2xl border border-white/15">
+            <div className="fixed bottom-5 left-1/2 md:left-[calc(50%+var(--sidebar-width,228px)/2)] -translate-x-1/2 z-30 max-w-[95vw]">
+              <div className="flex items-center gap-1.5 px-3 py-2 rounded-full bg-[#1d1d1f] dark:bg-[#2c2c2e] text-white shadow-2xl border border-white/15 apple-modal-enter">
                 <span className="px-2 text-[12.5px] font-bold tabular-nums text-[#38bdf8]">
                   Đã chọn {selectedDocIds.length}
                 </span>
@@ -794,7 +813,7 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({ isActive = true, route
                   onClick={() =>
                     setSelectedDocIds(isAllSelected ? [] : filteredDocs.map((d) => d.id))
                   }
-                  className="h-8 px-3 rounded-full hover:bg-white/10 text-[12.5px] font-semibold cursor-pointer whitespace-nowrap"
+                  className="h-8 px-3 rounded-full hover:bg-white/10 active:scale-95 text-[12.5px] font-semibold transition-[background-color,transform] duration-hover ease-spring cursor-pointer whitespace-nowrap"
                 >
                   {isAllSelected ? 'Bỏ chọn' : 'Chọn tất cả'}
                 </button>
@@ -803,7 +822,7 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({ isActive = true, route
                   type="button"
                   disabled={selectedDocIds.length < 2}
                   onClick={() => void handleBulkMerge()}
-                  className="h-8 px-3 rounded-full bg-[#0a84ff] hover:bg-[#0071e3] disabled:opacity-40 text-[12.5px] font-semibold cursor-pointer whitespace-nowrap"
+                  className="h-8 px-3 rounded-full bg-[#0a84ff] hover:bg-[#0071e3] active:scale-95 disabled:opacity-40 text-[12.5px] font-semibold transition-[background-color,transform] duration-hover ease-spring cursor-pointer whitespace-nowrap"
                 >
                   Gộp PDF
                 </button>
@@ -811,7 +830,7 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({ isActive = true, route
                 <button
                   type="button"
                   onClick={handleBulkShare}
-                  className="h-8 px-3 rounded-full hover:bg-white/10 text-[12.5px] font-semibold flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                  className="h-8 px-3 rounded-full hover:bg-white/10 active:scale-95 text-[12.5px] font-semibold flex items-center gap-1 transition-[background-color,transform] duration-hover ease-spring cursor-pointer whitespace-nowrap"
                 >
                   <SFSquareAndArrowUp size={13} />
                   <span>Chia sẻ</span>
@@ -821,7 +840,7 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({ isActive = true, route
                   <button
                     type="button"
                     onClick={handleBulkRename}
-                    className="h-8 px-3 rounded-full hover:bg-white/10 text-[12.5px] font-semibold flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                    className="h-8 px-3 rounded-full hover:bg-white/10 active:scale-95 text-[12.5px] font-semibold flex items-center gap-1 transition-[background-color,transform] duration-hover ease-spring cursor-pointer whitespace-nowrap"
                   >
                     <SFPencil size={12} />
                     <span>Đổi tên</span>
@@ -830,8 +849,8 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({ isActive = true, route
 
                 <button
                   type="button"
-                  onClick={() => void handleBulkDelete()}
-                  className="h-8 px-3 rounded-full bg-red-500/85 hover:bg-red-500 text-white text-[12.5px] font-semibold flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                  onClick={() => setBulkDeleteConfirmOpen(true)}
+                  className="h-8 px-3 rounded-full bg-red-500/85 hover:bg-red-500 active:scale-95 text-white text-[12.5px] font-semibold flex items-center gap-1 transition-[background-color,transform] duration-hover ease-spring cursor-pointer whitespace-nowrap"
                 >
                   <SFTrash size={12} />
                   <span>Xóa</span>
@@ -870,6 +889,16 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({ isActive = true, route
         onRenameTitle={async (nextTitle) => {
           if (shareDoc) await renameDocument(shareDoc.id, nextTitle);
         }}
+      />
+
+      {/* Bulk Delete Confirmation */}
+      <ConfirmDeleteDialog
+        isOpen={bulkDeleteConfirmOpen}
+        onClose={() => !bulkDeleting && setBulkDeleteConfirmOpen(false)}
+        onConfirm={handleBulkDelete}
+        title={`Xóa ${selectedDocIds.length} tài liệu đã chọn?`}
+        description="Các tài liệu quét đã chọn sẽ bị xóa khỏi thiết bị và không thể hoàn tác."
+        isLoading={bulkDeleting}
       />
     </div>
   );

@@ -15,6 +15,9 @@ import {
   SFTrash,
 } from 'sf-symbols-lib';
 import { CloseButton } from '@/components/ui/close-button';
+import { ConfirmDeleteDialog } from '@/components/ui/ConfirmDeleteDialog';
+import { useAnimatedPresence } from '@/hooks/useAnimatedPresence';
+import { motionTokens } from '@/lib/motion';
 import { cn } from '@/lib/utils';
 import {
   SMART_RENAME_CHIPS,
@@ -70,14 +73,26 @@ export const ScanDocumentDetailView: React.FC<ScanDocumentDetailViewProps> = ({
 
   // Smart Rename Modal state
   const [renameOpen, setRenameOpen] = useState(false);
+  const { shouldRender: shouldRenderRename, isExiting: isRenameExiting } = useAnimatedPresence(
+    renameOpen,
+    motionTokens.duration.exit
+  );
   const [renameValue, setRenameValue] = useState(doc.title);
   const renameInputRef = useRef<HTMLInputElement>(null);
 
+  // Delete page confirmation state
+  const [pendingDeletePageId, setPendingDeletePageId] = useState<string | null>(null);
+  const [deletingPage, setDeletingPage] = useState(false);
+
   // OCR Modal state
   const [ocrOpen, setOcrOpen] = useState(false);
+  const { shouldRender: shouldRenderOcr, isExiting: isOcrExiting } = useAnimatedPresence(
+    ocrOpen,
+    motionTokens.duration.exit
+  );
   const [ocrRunning, setOcrRunning] = useState(false);
   const [ocrText, setOcrText] = useState('');
-  const [ocrProgress, setOcrProgress] = useState('');
+  const [ocrStep, setOcrStep] = useState<{ current: number; total: number }>({ current: 0, total: 0 });
 
   const pageRefs = useRef<Record<string, HTMLDivElement | null>>({});
 
@@ -195,6 +210,7 @@ export const ScanDocumentDetailView: React.FC<ScanDocumentDetailViewProps> = ({
     setOcrOpen(true);
     setOcrRunning(true);
     setOcrText('');
+    setOcrStep({ current: 1, total: pages.length });
 
     const pageOcrMap: Record<string, string> = {};
     const blocks: string[] = [];
@@ -202,7 +218,7 @@ export const ScanDocumentDetailView: React.FC<ScanDocumentDetailViewProps> = ({
     try {
       for (let i = 0; i < pages.length; i += 1) {
         const p = pages[i];
-        setOcrProgress(`Đang nhận diện trang ${i + 1}/${pages.length}...`);
+        setOcrStep({ current: i + 1, total: pages.length });
         if (p.ocrText && p.ocrText.trim()) {
           pageOcrMap[p.id] = p.ocrText.trim();
           blocks.push(`--- Trang ${i + 1} ---\n${p.ocrText.trim()}`);
@@ -231,7 +247,6 @@ export const ScanDocumentDetailView: React.FC<ScanDocumentDetailViewProps> = ({
       toast.error(err instanceof Error ? err.message : 'Không thể trích xuất chữ');
     } finally {
       setOcrRunning(false);
-      setOcrProgress('');
     }
   }, [pages, onUpdateOcr]);
 
@@ -276,7 +291,7 @@ export const ScanDocumentDetailView: React.FC<ScanDocumentDetailViewProps> = ({
   const activePage = pages[Math.max(0, Math.min(pages.length - 1, currentPageIndex - 1))] || pages[0];
 
   return (
-    <div className="w-full pb-28">
+    <div className="w-full pb-28 page-glide-enter">
       {/* Sticky Top Header */}
       <div className="sticky top-0 z-20 -mx-4 sm:-mx-5 lg:-mx-6 px-4 sm:px-5 lg:px-6 py-3 bg-[#f5f5f7] dark:bg-[#000000] border-b border-black/[0.06] dark:border-white/10">
         <div className="flex items-center justify-between gap-3">
@@ -433,9 +448,10 @@ export const ScanDocumentDetailView: React.FC<ScanDocumentDetailViewProps> = ({
                   </button>
                   <button
                     type="button"
-                    onClick={() => void onDeletePage(page.id)}
-                    className="h-7 px-2 rounded-lg text-[12px] font-semibold text-red-600 dark:text-red-400 hover:bg-red-500/10 flex items-center cursor-pointer"
+                    onClick={() => setPendingDeletePageId(page.id)}
+                    className="h-7 px-2 rounded-lg text-[12px] font-semibold text-red-600 dark:text-red-400 hover:bg-red-500/10 active:scale-95 flex items-center transition-[background-color,transform] duration-hover ease-spring cursor-pointer"
                     title="Xóa trang"
+                    aria-label={`Xóa trang ${idx + 1}`}
                   >
                     <SFTrash size={12} />
                   </button>
@@ -460,9 +476,9 @@ export const ScanDocumentDetailView: React.FC<ScanDocumentDetailViewProps> = ({
         )}
       </div>
 
-      {/* Sticky Bottom Action Bar */}
-      <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-30 max-w-[95vw]">
-        <div className="flex items-center gap-1 sm:gap-1.5 px-2.5 py-2 rounded-full bg-white dark:bg-[#1c1c1e] border border-black/[0.1] dark:border-white/15 shadow-2xl">
+      {/* Sticky Bottom Action Bar (optically centered in main content pane) */}
+      <div className="fixed bottom-4 left-1/2 md:left-[calc(50%+var(--sidebar-width,228px)/2)] -translate-x-1/2 z-30 max-w-[95vw]">
+        <div className="flex items-center gap-1 sm:gap-1.5 px-2.5 py-2 rounded-full bg-white dark:bg-[#1c1c1e] border border-black/[0.08] dark:border-white/[0.12] shadow-2xl apple-modal-enter">
           <button
             type="button"
             onClick={onAddPages}
@@ -512,7 +528,7 @@ export const ScanDocumentDetailView: React.FC<ScanDocumentDetailViewProps> = ({
       </div>
 
       {/* Smart Rename Modal */}
-      {renameOpen &&
+      {shouldRenderRename &&
         createPortal(
           <div
             role="dialog"
@@ -522,11 +538,17 @@ export const ScanDocumentDetailView: React.FC<ScanDocumentDetailViewProps> = ({
           >
             <div
               onClick={() => setRenameOpen(false)}
-              className="fixed inset-0 bg-black/50 liquid-backdrop-enter"
+              className={cn(
+                'fixed inset-0 bg-black/50 will-change-[opacity]',
+                isRenameExiting ? 'liquid-backdrop-exit pointer-events-none' : 'liquid-backdrop-enter'
+              )}
             />
             <form
               onSubmit={handleSaveRename}
-              className="relative z-10 w-full max-w-[460px] rounded-[22px] bg-white dark:bg-[#1c1c1e] border border-black/[0.08] dark:border-white/10 shadow-2xl p-6 space-y-4 apple-modal-enter"
+              className={cn(
+                'relative z-10 w-full max-w-[460px] rounded-[22px] bg-white dark:bg-[#1c1c1e] border border-black/[0.08] dark:border-white/10 shadow-2xl p-6 space-y-4 will-change-[transform,opacity]',
+                isRenameExiting ? 'apple-modal-exit pointer-events-none' : 'apple-modal-enter'
+              )}
             >
               <div className="flex items-center justify-between">
                 <h2 className="text-[17px] font-bold text-[#1d1d1f] dark:text-[#f5f5f7]">
@@ -596,7 +618,7 @@ export const ScanDocumentDetailView: React.FC<ScanDocumentDetailViewProps> = ({
         )}
 
       {/* OCR Extraction Modal */}
-      {ocrOpen &&
+      {shouldRenderOcr &&
         createPortal(
           <div
             role="dialog"
@@ -606,27 +628,46 @@ export const ScanDocumentDetailView: React.FC<ScanDocumentDetailViewProps> = ({
           >
             <div
               onClick={() => !ocrRunning && setOcrOpen(false)}
-              className="fixed inset-0 bg-black/50 liquid-backdrop-enter"
+              className={cn(
+                'fixed inset-0 bg-black/50 will-change-[opacity]',
+                isOcrExiting ? 'liquid-backdrop-exit pointer-events-none' : 'liquid-backdrop-enter'
+              )}
             />
-            <div className="relative z-10 w-full max-w-[600px] max-h-[85vh] flex flex-col rounded-[22px] bg-white dark:bg-[#1c1c1e] border border-black/[0.08] dark:border-white/10 shadow-2xl overflow-hidden apple-modal-enter">
+            <div
+              className={cn(
+                'relative z-10 w-full max-w-[600px] max-h-[85vh] flex flex-col rounded-[22px] bg-white dark:bg-[#1c1c1e] border border-black/[0.08] dark:border-white/10 shadow-2xl overflow-hidden will-change-[transform,opacity]',
+                isOcrExiting ? 'apple-modal-exit pointer-events-none' : 'apple-modal-enter'
+              )}
+            >
               <div className="flex items-center justify-between px-6 py-4 border-b border-black/[0.06] dark:border-white/10">
-                <div>
-                  <h2 className="text-[17px] font-bold text-[#1d1d1f] dark:text-[#f5f5f7]">
-                    Trích xuất chữ
-                  </h2>
-                  {ocrProgress && (
-                    <p className="text-[12px] text-[#0071e3] dark:text-[#2997ff] mt-0.5">
-                      {ocrProgress}
-                    </p>
-                  )}
-                </div>
+                <h2 className="text-[17px] font-bold text-[#1d1d1f] dark:text-[#f5f5f7]">
+                  Trích xuất chữ
+                </h2>
                 <CloseButton onClick={() => !ocrRunning && setOcrOpen(false)} size="sm" label="Đóng" />
               </div>
 
               <div className="flex-1 overflow-y-auto p-6">
                 {ocrRunning ? (
-                  <div className="py-12 text-center text-[14px] text-[#6e6e73] dark:text-[#98989f]">
-                    {ocrProgress || 'Đang nhận diện văn bản...'}
+                  <div className="py-10 max-w-sm mx-auto flex flex-col items-center gap-4 text-center">
+                    <div className="w-12 h-12 rounded-2xl bg-[#0071e3]/10 dark:bg-[#0a84ff]/16 text-[#0071e3] dark:text-[#2997ff] flex items-center justify-center animate-pulse">
+                      <SFTextViewfinder size={24} />
+                    </div>
+                    <div className="space-y-1">
+                      <p className="text-[14.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] tabular-nums">
+                        Đang nhận diện trang {ocrStep.current}/{Math.max(1, ocrStep.total)}...
+                      </p>
+                      <p className="text-[12.5px] text-[#6e6e73] dark:text-[#98989f]">
+                        Xử lý OCR trực tiếp trên thiết bị
+                      </p>
+                    </div>
+                    <div className="w-full h-2 rounded-full bg-black/[0.07] dark:bg-white/[0.1] overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-[#0071e3] dark:bg-[#0a84ff] transition-[width] duration-300 ease-spring"
+                        style={{
+                          width: `${Math.min(100, Math.max(12, Math.round((ocrStep.current / Math.max(1, ocrStep.total)) * 100)))}%`,
+                        }}
+                      />
+                    </div>
                   </div>
                 ) : (
                   <textarea
@@ -644,7 +685,7 @@ export const ScanDocumentDetailView: React.FC<ScanDocumentDetailViewProps> = ({
                   type="button"
                   disabled={!ocrText.trim() || ocrRunning}
                   onClick={() => void handleCopyOcr()}
-                  className="h-9 px-4 rounded-full bg-[#f5f5f7] dark:bg-[#2c2c2e] hover:bg-[#e8e8ed] dark:hover:bg-[#3a3a3c] disabled:opacity-40 text-[13px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] flex items-center gap-1.5 cursor-pointer"
+                  className="h-9 px-4 rounded-full bg-[#f5f5f7] dark:bg-[#2c2c2e] hover:bg-[#e8e8ed] dark:hover:bg-[#3a3a3c] active:scale-95 disabled:opacity-45 text-[13px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] flex items-center gap-1.5 transition-[background-color,transform,opacity] duration-hover ease-spring cursor-pointer"
                 >
                   <SFSquareOnSquare size={14} />
                   <span>Sao chép</span>
@@ -653,7 +694,7 @@ export const ScanDocumentDetailView: React.FC<ScanDocumentDetailViewProps> = ({
                   type="button"
                   disabled={!ocrText.trim() || ocrRunning}
                   onClick={() => void handleCreateNoteFromOcr()}
-                  className="h-9 px-4 rounded-full bg-[#0071e3] hover:bg-[#0077ed] disabled:opacity-40 text-white text-[13px] font-semibold flex items-center gap-1.5 cursor-pointer"
+                  className="h-9 px-4 rounded-full bg-[#0071e3] hover:bg-[#0077ed] active:scale-95 disabled:opacity-45 text-white text-[13px] font-semibold flex items-center gap-1.5 transition-[background-color,transform,opacity] duration-hover ease-spring cursor-pointer"
                 >
                   <SFSquareAndPencil size={14} />
                   <span>Tạo ghi chú</span>
@@ -663,6 +704,25 @@ export const ScanDocumentDetailView: React.FC<ScanDocumentDetailViewProps> = ({
           </div>,
           document.body
         )}
+
+      {/* Delete Page Confirmation */}
+      <ConfirmDeleteDialog
+        isOpen={Boolean(pendingDeletePageId)}
+        onClose={() => !deletingPage && setPendingDeletePageId(null)}
+        onConfirm={async () => {
+          if (!pendingDeletePageId || deletingPage) return;
+          setDeletingPage(true);
+          try {
+            await onDeletePage(pendingDeletePageId);
+            setPendingDeletePageId(null);
+          } finally {
+            setDeletingPage(false);
+          }
+        }}
+        title="Xóa trang này?"
+        description="Trang đã quét sẽ bị xóa khỏi tài liệu hiện tại và không thể hoàn tác."
+        isLoading={deletingPage}
+      />
     </div>
   );
 };

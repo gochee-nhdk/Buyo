@@ -6,8 +6,10 @@ import {
   SFCrop,
   SFRotateRight,
   SFSliderHorizontal3,
+  SFSparkles,
 } from 'sf-symbols-lib';
 import { CloseButton } from '@/components/ui/close-button';
+import { SegmentedNavigation } from '@/components/ui/SegmentedNavigation';
 import { useAnimatedPresence } from '@/hooks/useAnimatedPresence';
 import { motionTokens } from '@/lib/motion';
 import { acquireBodyScrollLock } from '@/lib/scrollLock';
@@ -307,22 +309,33 @@ export const ScanPageEditorModal: React.FC<ScanPageEditorModalProps> = ({
 
   if (!shouldRender || !page) return null;
 
+  const hasCustomAdjustments =
+    adjustments.brightness !== DEFAULT_SCAN_ADJUSTMENTS.brightness ||
+    adjustments.contrast !== DEFAULT_SCAN_ADJUSTMENTS.contrast ||
+    adjustments.sharpness !== DEFAULT_SCAN_ADJUSTMENTS.sharpness;
+
   return createPortal(
     <div
       role="dialog"
       aria-modal="true"
       aria-label="Chỉnh sửa trang quét"
-      className="fixed inset-0 z-modal flex flex-col bg-[#111113] text-[#f5f5f7] select-none"
+      className={cn(
+        'fixed inset-0 z-modal flex flex-col bg-[#111113] text-[#f5f5f7] select-none will-change-[transform,opacity]',
+        isExiting ? 'apple-modal-exit pointer-events-none' : 'apple-modal-enter'
+      )}
     >
       {/* Top Bar */}
-      <div className="h-[60px] px-4 sm:px-6 flex items-center justify-between border-b border-white/10 bg-[#1c1c1e] shrink-0">
+      <div className="h-[60px] px-4 sm:px-6 flex items-center justify-between border-b border-white/[0.08] bg-[#1c1c1e] shrink-0">
         <div className="flex items-center gap-3">
           <CloseButton onClick={() => !saving && onClose()} size="md" label="Đóng trình sửa" />
           <h2 className="text-[16px] font-bold tracking-[-0.02em] text-white">
             Chỉnh sửa trang
           </h2>
           {rendering && (
-            <span className="text-[12px] text-[#98989f] font-medium">Đang xử lý...</span>
+            <span className="inline-flex items-center gap-1.5 text-[12px] text-[#a1a1a6] font-medium">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#0a84ff] animate-pulse" />
+              Đang xử lý...
+            </span>
           )}
         </div>
 
@@ -330,7 +343,7 @@ export const ScanPageEditorModal: React.FC<ScanPageEditorModalProps> = ({
           <button
             type="button"
             onClick={() => setRotation((prev) => (((prev + 90) % 360) as ScanRotation))}
-            className="h-9 px-3 rounded-full bg-[#2c2c2e] hover:bg-[#3a3a3c] text-white text-[13px] font-semibold flex items-center gap-1.5 transition-colors duration-150 cursor-pointer"
+            className="h-9 px-3.5 rounded-full bg-[#2c2c2e] hover:bg-[#3a3a3c] active:scale-95 text-white text-[13px] font-semibold flex items-center gap-1.5 transition-[background-color,transform] duration-hover ease-spring cursor-pointer"
             title="Xoay 90° (Phím R)"
           >
             <SFRotateRight size={15} />
@@ -341,9 +354,19 @@ export const ScanPageEditorModal: React.FC<ScanPageEditorModalProps> = ({
             <button
               type="button"
               onClick={() => setQuad(FULL_FRAME_QUAD)}
-              className="h-9 px-3 rounded-full bg-[#2c2c2e] hover:bg-[#3a3a3c] text-white text-[13px] font-semibold transition-colors duration-150 cursor-pointer"
+              className="h-9 px-3.5 rounded-full bg-[#2c2c2e] hover:bg-[#3a3a3c] active:scale-95 text-white text-[13px] font-semibold transition-[background-color,transform] duration-hover ease-spring cursor-pointer"
             >
               Đặt lại góc
+            </button>
+          )}
+
+          {mode === 'adjust' && hasCustomAdjustments && (
+            <button
+              type="button"
+              onClick={() => setAdjustments({ ...DEFAULT_SCAN_ADJUSTMENTS })}
+              className="h-9 px-3.5 rounded-full bg-[#2c2c2e] hover:bg-[#3a3a3c] active:scale-95 text-white text-[13px] font-semibold transition-[background-color,transform] duration-hover ease-spring cursor-pointer"
+            >
+              Đặt lại
             </button>
           )}
 
@@ -351,7 +374,7 @@ export const ScanPageEditorModal: React.FC<ScanPageEditorModalProps> = ({
             type="button"
             disabled={saving}
             onClick={handleSave}
-            className="h-9 px-4 rounded-full bg-[#0a84ff] hover:bg-[#0071e3] disabled:opacity-50 text-white text-[13.5px] font-semibold flex items-center gap-1.5 transition-colors duration-150 cursor-pointer"
+            className="h-9 px-4 rounded-full bg-[#0a84ff] hover:bg-[#0071e3] active:scale-95 disabled:opacity-50 text-white text-[13.5px] font-semibold flex items-center gap-1.5 transition-[background-color,transform,opacity] duration-hover ease-spring cursor-pointer"
           >
             <SFCheckmark size={14} />
             <span>{saving ? 'Đang lưu...' : 'Lưu'}</span>
@@ -362,10 +385,7 @@ export const ScanPageEditorModal: React.FC<ScanPageEditorModalProps> = ({
       {/* Main Viewport Stage */}
       <div
         ref={stageRef}
-        className={cn(
-          'relative flex-1 min-h-0 flex items-center justify-center p-4 sm:p-6 overflow-hidden',
-          isExiting ? 'opacity-0 transition-opacity duration-140' : 'opacity-100 transition-opacity duration-150'
-        )}
+        className="relative flex-1 min-h-0 flex items-center justify-center p-4 sm:p-6 overflow-hidden"
       >
         {mode === 'crop' ? (
           <div className="relative inline-flex items-center justify-center max-w-full max-h-full">
@@ -445,42 +465,43 @@ export const ScanPageEditorModal: React.FC<ScanPageEditorModalProps> = ({
       </div>
 
       {/* Bottom Control Panel */}
-      <div className="bg-[#1c1c1e] border-t border-white/10 px-4 sm:px-6 pt-3 pb-[max(1rem,env(safe-area-inset-bottom,0px))] shrink-0 space-y-3">
+      <div className="bg-[#1c1c1e] border-t border-white/[0.08] px-4 sm:px-6 pt-3.5 pb-[max(1rem,env(safe-area-inset-bottom,0px))] shrink-0 space-y-3.5">
         {/* Mode Switch Tabs + Apply To All */}
-        <div className="flex flex-wrap items-center justify-between gap-2 max-w-3xl mx-auto">
-          <div className="inline-flex items-center gap-1 p-1 rounded-full bg-[#2c2c2e]">
-            {[
-              { id: 'crop' as const, label: 'Cắt góc', icon: <SFCrop size={14} /> },
-              { id: 'filter' as const, label: 'Bộ lọc', icon: null },
-              { id: 'adjust' as const, label: 'Tinh chỉnh', icon: <SFSliderHorizontal3 size={14} /> },
-            ].map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setMode(tab.id)}
-                className={cn(
-                  'h-8 px-3.5 rounded-full text-[13px] font-semibold flex items-center gap-1.5 transition-colors duration-150 cursor-pointer',
-                  mode === tab.id
-                    ? 'bg-[#0a84ff] text-white'
-                    : 'text-[#d1d1d6] hover:text-white'
-                )}
-              >
-                {tab.icon}
-                <span>{tab.label}</span>
-              </button>
-            ))}
-          </div>
+        <div className="flex flex-wrap items-center justify-between gap-3 max-w-3xl mx-auto">
+          <SegmentedNavigation
+            label="Chế độ chỉnh sửa trang"
+            activeId={mode}
+            forceDark
+            onChange={(id) => setMode(id as 'crop' | 'filter' | 'adjust')}
+            items={[
+              { id: 'crop', label: 'Cắt góc', icon: <SFCrop size={14} /> },
+              { id: 'filter', label: 'Bộ lọc', icon: <SFSparkles size={14} /> },
+              { id: 'adjust', label: 'Tinh chỉnh', icon: <SFSliderHorizontal3 size={14} /> },
+            ]}
+          />
 
           {pageCount > 1 && (
-            <label className="flex items-center gap-2 text-[13px] font-medium text-[#e5e5ea] cursor-pointer">
-              <input
-                type="checkbox"
-                checked={applyToAllPages}
-                onChange={(e) => setApplyToAllPages(e.target.checked)}
-                className="w-4 h-4 rounded accent-[#0a84ff] cursor-pointer"
-              />
+            <div className="flex items-center gap-2.5 text-[13px] font-medium text-[#e5e5ea]">
               <span>Áp dụng cho tất cả trang ({pageCount})</span>
-            </label>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={applyToAllPages}
+                aria-label={`Áp dụng cho tất cả trang (${pageCount})`}
+                onClick={() => setApplyToAllPages((v) => !v)}
+                className={cn(
+                  'relative inline-flex h-[24px] w-[42px] shrink-0 items-center rounded-full p-[2px] transition-colors duration-200 ease-spring cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0a84ff]',
+                  applyToAllPages ? 'bg-[#34c759]' : 'bg-[#3a3a3c]'
+                )}
+              >
+                <span
+                  className={cn(
+                    'block h-[20px] w-[20px] rounded-full bg-white shadow-sm transform-gpu transition-transform duration-200 ease-spring',
+                    applyToAllPages ? 'translate-x-[18px]' : 'translate-x-0'
+                  )}
+                />
+              </button>
+            </div>
           )}
         </div>
 

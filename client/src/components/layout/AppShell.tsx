@@ -574,12 +574,11 @@ export const AppShell: React.FC = () => {
   }, [isWorkspaceRoute, isPORoute, isScannerRoute, isSettingsRoute, hasVisitedWorkspace, hasVisitedPO, hasVisitedScanner, hasVisitedSettings]);
 
   // Exact uniform sidebar item geometry (h-10 = 40px + gap-1.5 = 6px => 46px stride)
-  // Pure GPU compositor translate3d runs off main thread - physically immune to JS frame drops
-  const activeNavIndex = location.pathname.startsWith('/settings')
-    ? 2
-    : location.pathname.startsWith('/purchase-orders')
-    ? 1
-    : 0;
+  // Derive index directly from navItems so adding/reordering routes can never desync the sliding pill
+  const matchedNavIndex = navItems.findIndex((item) =>
+    item.to === '/' ? location.pathname === '/' : location.pathname.startsWith(item.to)
+  );
+  const activeNavIndex = matchedNavIndex >= 0 ? matchedNavIndex : 0;
 
   const handleCloseMobileMenu = useCallback(() => {
     setMobileMenuOpen(false);
@@ -775,6 +774,8 @@ export const AppShell: React.FC = () => {
                     ? () => void prefetchSettingsPage().catch(() => {})
                     : item.to === '/purchase-orders'
                     ? () => void prefetchPurchaseOrdersPage().catch(() => {})
+                    : item.to === '/scanner'
+                    ? () => void prefetchScannerPage().catch(() => {})
                     : undefined
                 }
                 aria-label={isSidebarCollapsed ? item.label : undefined}

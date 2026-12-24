@@ -14,16 +14,18 @@ interface SegmentedNavigationProps {
   label: string;
   onChange: (id: string, event?: React.MouseEvent<HTMLButtonElement>) => void;
   fullWidth?: boolean;
+  forceDark?: boolean;
   className?: string;
 }
 
-/** Shared segmented navigation used by workspace sheets and settings sections. */
+/** Shared segmented navigation used by workspace sheets, settings sections, and scanner studio. */
 export const SegmentedNavigation: React.FC<SegmentedNavigationProps> = ({
   items,
   activeId,
   label,
   onChange,
   fullWidth = false,
+  forceDark = false,
   className,
 }) => {
   const trackRef = useRef<HTMLDivElement>(null);
@@ -67,7 +69,10 @@ export const SegmentedNavigation: React.FC<SegmentedNavigationProps> = ({
       aria-label={label}
       onKeyDown={handleKeyDown}
       className={cn(
-        'liquid-glass-segmented-track touch-manipulation p-[3px] items-center relative select-none',
+        'touch-manipulation p-[3px] items-center relative select-none rounded-pill h-[36px] gap-[2px]',
+        forceDark
+          ? 'bg-[#2c2c2e] border border-white/[0.08]'
+          : 'liquid-glass-segmented-track',
         fullWidth
           ? 'flex w-full'
           : 'inline-flex w-fit max-w-full self-start shrink-0',
@@ -77,7 +82,12 @@ export const SegmentedNavigation: React.FC<SegmentedNavigationProps> = ({
       <div
         ref={indicatorRef}
         aria-hidden="true"
-        className="absolute inset-y-[3px] left-0 rounded-pill pointer-events-none z-0 liquid-lens-pill-active origin-center transform-gpu opacity-0 transition-opacity duration-micro ease-spring"
+        className={cn(
+          'absolute inset-y-[3px] left-0 rounded-pill pointer-events-none z-0 origin-center transform-gpu opacity-0 transition-opacity duration-micro ease-spring',
+          forceDark
+            ? 'bg-[#48484a] shadow-[0_2px_6px_rgba(0,0,0,0.42),0_1px_2px_rgba(0,0,0,0.24)]'
+            : 'liquid-lens-pill-active'
+        )}
       />
       {items.map((item) => {
         const isActive = item.id === activeId;
@@ -92,8 +102,12 @@ export const SegmentedNavigation: React.FC<SegmentedNavigationProps> = ({
             onClick={(event) => onChange(item.id, event)}
             className={cn(
               'group touch-manipulation transform-gpu relative z-10 inline-flex h-[30px] min-w-0 items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap rounded-pill px-2.5 sm:px-3.5 text-[12px] sm:text-[13px] leading-none select-none cursor-pointer active:scale-[0.98] active:duration-press focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa] transition-[color,background-color,transform] duration-hover ease-spring',
-              fullWidth ? 'flex-1 justify-center' : 'sm:min-w-[100px]',
-              isActive
+              fullWidth ? 'flex-1 justify-center' : 'sm:min-w-[96px]',
+              forceDark
+                ? isActive
+                  ? 'font-semibold text-white'
+                  : 'font-medium text-[#b5b5be] hover:text-white hover:bg-white/[0.06]'
+                : isActive
                 ? 'font-semibold text-[#0066cc] dark:text-white'
                 : 'font-medium text-[#48484d] dark:text-[#c4c4ce] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'
             )}
@@ -102,8 +116,12 @@ export const SegmentedNavigation: React.FC<SegmentedNavigationProps> = ({
               aria-hidden="true"
               className={cn(
                 'shrink-0 transition-[color,transform] duration-hover ease-spring group-hover:scale-[1.06] group-active:scale-95',
-                isActive
-                  ? 'text-[#0071e3] dark:text-[#64b5ff]'
+                forceDark
+                  ? isActive
+                    ? 'text-white'
+                    : 'text-[#9898a6] group-hover:text-white'
+                  : isActive
+                  ? 'text-[#0071e3] dark:text-white'
                   : 'text-[#636366] dark:text-[#9898a6] group-hover:text-[#1d1d1f] dark:group-hover:text-white'
               )}
             >

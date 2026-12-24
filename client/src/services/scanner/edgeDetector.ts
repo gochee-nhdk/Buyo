@@ -307,12 +307,68 @@ export function detectDocumentQuad(
   }
 
   const candidate = orderQuadClockwise([bestTL, bestTR, bestBR, bestBL]);
-  const confidence = scoreDocumentQuad(candidate);
+  const geomConfidence = scoreDocumentQuad(candidate);
 
-  if (confidence < 0.32) {
+  if (geomConfidence < 0.35) {
     return { quad: prevQuad || DEFAULT_FALLBACK_QUAD, detected: false, confidence: 0 };
   }
 
+  // Reject quads hugging the outer frame edge (classic false positive on cluttered rooms/webcams)
+  let borderHuggingCorners = 0;
+  for (const pt of candidate) {
+    if (pt.x < 0.04 || pt.x > 0.96 || pt.y < 0.04 || pt.y > 0.96) {
+      borderHuggingCorners += 1;
+    }
+  }
+  const area = computeQuadArea(candidate);
+  if (area > 0.9 || borderHuggingCorners >= 3) {
+    return { quad: prevQuad || DEFAULT_FALLBACK_QUAD, detected: false, confidence: 0 };
+  }
+
+  // Verify continuous Sobel edge support along all 4 sides of the candidate quad
+  const SAMPLES_PER_SIDE = 20;
+  const SEARCH_RADIUS = 3;
+  let totalSupported = 0;
+  let minSideRatio = 1;
+
+  for (let side = 0; side < 4; side += 1) {
+    const a = candidate[side];
+    const b = candidate[(side + 1) % 4];
+    let sideHits = 0;
+
+    for (let s = 1; s <= SAMPLES_PER_SIDE; s += 1) {
+      const t = s / (SAMPLES_PER_SIDE + 1);
+      const sx = Math.round((a.x + (b.x - a.x) * t) * (w - 1));
+      const sy = Math.round((a.y + (b.y - a.y) * t) * (h - 1));
+      let hit = false;
+
+      for (let dy = -SEARCH_RADIUS; dy <= SEARCH_RADIUS && !hit; dy += 1) {
+        const ny = sy + dy;
+        if (ny < 0 || ny >= h) continue;
+        const rowOffset = ny * w;
+        for (let dx = -SEARCH_RADIUS; dx <= SEARCH_RADIUS; dx += 1) {
+          const nx = sx + dx;
+          if (nx < 0 || nx >= w) continue;
+          if (dilated[rowOffset + nx]) {
+            hit = true;
+            break;
+          }
+        }
+      }
+      if (hit) sideHits += 1;
+    }
+
+    const sideRatio = sideHits / SAMPLES_PER_SIDE;
+    if (sideRatio < minSideRatio) minSideRatio = sideRatio;
+    totalSupported += sideHits;
+  }
+
+  const perimeterSupport = totalSupported / (4 * SAMPLES_PER_SIDE);
+  if (minSideRatio < 0.25 || perimeterSupport < 0.42) {
+    return { quad: prevQuad || DEFAULT_FALLBACK_QUAD, detected: false, confidence: 0 };
+  }
+
+  const confidence = Math.min(1, geomConfidence * 0.6 + perimeterSupport * 0.4);
   const smoothed = smoothQuadEma(prevQuad || null, candidate, 0.35);
   return {
     quad: smoothed,

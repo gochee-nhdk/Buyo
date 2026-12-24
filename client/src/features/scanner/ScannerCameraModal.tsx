@@ -86,16 +86,15 @@ export const ScannerCameraModal: React.FC<ScannerCameraModalProps> = ({
   const [autoCapture, setAutoCapture] = useState(false);
   const [showGrid, setShowGrid] = useState(true);
   const [autoCrop, setAutoCrop] = useState(true);
-  const [autoRotateText, setAutoRotateText] = useState(false);
 
-  const [showSettingsPopover, setShowSettingsPopover] = useState(false);
-  const [showFilterPicker, setShowFilterPicker] = useState(false);
-  const [showResPicker, setShowResPicker] = useState(false);
+  const [activePopover, setActivePopover] = useState<'res' | 'filter' | 'settings' | null>(null);
+  const toolbarRef = useRef<HTMLDivElement>(null);
 
   const [stabilityProgress, setStabilityProgress] = useState(0);
   const [stabilityText, setStabilityText] = useState<string | null>(null);
   const [focusReticle, setFocusReticle] = useState<{ x: number; y: number } | null>(null);
   const [shutterFlash, setShutterFlash] = useState(false);
+  const [capturing, setCapturing] = useState(false);
   const [flyAnimActive, setFlyAnimActive] = useState(false);
 
   const [capturedPages, setCapturedPages] = useState<NewScannedPageInput[]>([]);
@@ -190,9 +189,8 @@ export const ScannerCameraModal: React.FC<ScannerCameraModalProps> = ({
     setCapturedPages([]);
     setProcessingCount(0);
     setFinishing(false);
-    setShowSettingsPopover(false);
-    setShowFilterPicker(false);
-    setShowResPicker(false);
+    setCapturing(false);
+    setActivePopover(null);
     stabilityRef.current.reset();
     void startCamera();
 
@@ -284,13 +282,27 @@ export const ScannerCameraModal: React.FC<ScannerCameraModalProps> = ({
     [autoCrop, captureMode, filter, onClose, onComplete, resolution, stopCameraTracks]
   );
 
+  // Dismiss open camera popover when clicking outside toolbar
+  useEffect(() => {
+    if (!activePopover) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (toolbarRef.current && !toolbarRef.current.contains(e.target as Node)) {
+        setActivePopover(null);
+      }
+    };
+    window.addEventListener('pointerdown', onPointerDown);
+    return () => window.removeEventListener('pointerdown', onPointerDown);
+  }, [activePopover]);
+
   // Trigger anti-blur shutter capture
   const handleShutter = useCallback(async () => {
     const video = videoRef.current;
     if (!video || !cameraReady || isCapturingRef.current) return;
     isCapturingRef.current = true;
+    setCapturing(true);
+    setActivePopover(null);
     setShutterFlash(true);
-    setTimeout(() => setShutterFlash(false), 120);
+    setTimeout(() => setShutterFlash(false), 140);
 
     try {
       const track = streamRef.current?.getVideoTracks()[0] || null;
@@ -310,6 +322,7 @@ export const ScannerCameraModal: React.FC<ScannerCameraModalProps> = ({
       toast.error(err instanceof Error ? err.message : 'Không thể chụp khung hình');
     } finally {
       isCapturingRef.current = false;
+      setCapturing(false);
     }
   }, [autoCrop, cameraReady, enqueueCapturedBlob]);
 
@@ -528,8 +541,8 @@ export const ScannerCameraModal: React.FC<ScannerCameraModalProps> = ({
       aria-modal="true"
       aria-label="Máy ảnh quét tài liệu"
       className={cn(
-        'fixed inset-0 z-modal flex flex-col bg-black text-white select-none',
-        isExiting ? 'opacity-0 transition-opacity duration-140' : 'opacity-100 transition-opacity duration-150'
+        'fixed inset-0 z-modal flex flex-col bg-black text-white select-none will-change-[transform,opacity]',
+        isExiting ? 'apple-modal-exit pointer-events-none' : 'apple-modal-enter'
       )}
     >
       <input
@@ -545,7 +558,10 @@ export const ScannerCameraModal: React.FC<ScannerCameraModalProps> = ({
       />
 
       {/* Top Toolbar */}
-      <div className="relative z-20 flex items-center justify-between gap-2 px-3 sm:px-5 pt-[max(0.75rem,env(safe-area-inset-top,0px))] pb-3 bg-[#141416] border-b border-white/10 shrink-0">
+      <div
+        ref={toolbarRef}
+        className="relative z-20 flex items-center justify-between gap-2 px-3 sm:px-5 pt-[max(0.75rem,env(safe-area-inset-top,0px))] pb-3 bg-[#141416] border-b border-white/[0.08] shrink-0"
+      >
         <CloseButton
           onClick={() => {
             stopCameraTracks();
@@ -556,63 +572,77 @@ export const ScannerCameraModal: React.FC<ScannerCameraModalProps> = ({
         />
 
         <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap justify-end">
-          {/* Torch / Flash */}
-          <button
-            type="button"
-            onClick={() => {
-              const next = TORCH_CYCLE[(TORCH_CYCLE.indexOf(torchMode) + 1) % TORCH_CYCLE.length];
-              setTorchMode(next);
-            }}
-            className={cn(
-              'h-8 px-2.5 rounded-full text-[12px] font-semibold flex items-center gap-1 transition-colors duration-150 cursor-pointer',
-              torchMode === 'off'
-                ? 'bg-[#2c2c2e] text-[#d1d1d6] hover:bg-[#3a3a3c]'
-                : 'bg-amber-500 text-black'
-            )}
-            title="Đèn flash"
-          >
-            {torchMode === 'off' ? (
-              <SFBoltSlash size={13} />
-            ) : torchMode === 'auto' ? (
-              <SFBolt size={13} />
-            ) : (
-              <SFBoltFill size={13} />
-            )}
-            <span>{TORCH_LABELS[torchMode]}</span>
-          </button>
+          {/* Torch / Flash - only shown when camera hardware supports torch */}
+          {torchSupported && (
+            <button
+              type="button"
+              onClick={() => {
+                const next = TORCH_CYCLE[(TORCH_CYCLE.indexOf(torchMode) + 1) % TORCH_CYCLE.length];
+                setTorchMode(next);
+              }}
+              className={cn(
+                'h-8 px-3 rounded-full text-[12px] font-semibold flex items-center gap-1.5 active:scale-95 transition-[background-color,color,transform] duration-hover ease-spring cursor-pointer',
+                torchMode === 'off'
+                  ? 'bg-[#2c2c2e] text-[#e5e5ea] hover:bg-[#3a3a3c]'
+                  : 'bg-[#ff9f0a] text-black'
+              )}
+              title="Đèn flash"
+            >
+              {torchMode === 'off' ? (
+                <SFBoltSlash size={13} />
+              ) : torchMode === 'auto' ? (
+                <SFBolt size={13} />
+              ) : (
+                <SFBoltFill size={13} />
+              )}
+              <span>{TORCH_LABELS[torchMode]}</span>
+            </button>
+          )}
 
           {/* Resolution */}
           <div className="relative">
             <button
               type="button"
-              onClick={() => {
-                setShowResPicker((v) => !v);
-                setShowFilterPicker(false);
-                setShowSettingsPopover(false);
-              }}
-              className="h-8 px-2.5 rounded-full bg-[#2c2c2e] hover:bg-[#3a3a3c] text-[12px] font-semibold text-white transition-colors duration-150 cursor-pointer"
+              onClick={() => setActivePopover((prev) => (prev === 'res' ? null : 'res'))}
+              aria-expanded={activePopover === 'res'}
+              className={cn(
+                'h-8 px-3 rounded-full text-[12px] font-semibold active:scale-95 transition-[background-color,color,transform] duration-hover ease-spring cursor-pointer',
+                activePopover === 'res'
+                  ? 'bg-[#0a84ff] text-white'
+                  : 'bg-[#2c2c2e] hover:bg-[#3a3a3c] text-white'
+              )}
             >
               {currentResLabel}
             </button>
-            {showResPicker && (
-              <div className="absolute right-0 mt-2 w-36 rounded-[14px] bg-[#1c1c1e] border border-white/15 shadow-2xl p-1.5 z-30">
-                {SCAN_RESOLUTIONS.map((r) => (
-                  <button
-                    key={r.id}
-                    type="button"
-                    onClick={() => {
-                      setResolution(r.id);
-                      setShowResPicker(false);
-                    }}
-                    className={cn(
-                      'w-full text-left px-3 py-2 rounded-[10px] text-[12.5px] font-semibold flex items-center justify-between transition-colors duration-150 cursor-pointer',
-                      resolution === r.id ? 'bg-[#0a84ff] text-white' : 'text-[#e5e5ea] hover:bg-white/10'
-                    )}
-                  >
-                    <span>{r.label}</span>
-                    <span className="text-[11px] opacity-80">{r.maxEdge}px</span>
-                  </button>
-                ))}
+            {activePopover === 'res' && (
+              <div className="absolute right-0 mt-2 w-44 rounded-[16px] bg-[#1c1c1e] border border-white/[0.12] shadow-2xl p-1.5 space-y-0.5 z-30 apple-modal-enter">
+                {SCAN_RESOLUTIONS.map((r) => {
+                  const isSelected = resolution === r.id;
+                  return (
+                    <button
+                      key={r.id}
+                      type="button"
+                      onClick={() => {
+                        setResolution(r.id);
+                        setActivePopover(null);
+                      }}
+                      className={cn(
+                        'w-full text-left px-3 py-2 rounded-[11px] text-[13px] font-medium flex items-center justify-between gap-2 transition-colors duration-hover ease-spring cursor-pointer',
+                        isSelected
+                          ? 'bg-white/[0.12] text-white font-semibold'
+                          : 'text-[#d1d1d6] hover:bg-white/[0.07] hover:text-white'
+                      )}
+                    >
+                      <span className="flex items-center gap-2">
+                        <span className={cn('w-3.5 flex items-center justify-center', isSelected ? 'text-[#0a84ff]' : 'opacity-0')}>
+                          <SFCheckmark size={12} />
+                        </span>
+                        <span>{r.label}</span>
+                      </span>
+                      <span className="text-[11px] text-[#98989f] tabular-nums">{r.maxEdge}px</span>
+                    </button>
+                  );
+                })}
               </div>
             )}
           </div>
@@ -621,33 +651,43 @@ export const ScannerCameraModal: React.FC<ScannerCameraModalProps> = ({
           <div className="relative">
             <button
               type="button"
-              onClick={() => {
-                setShowFilterPicker((v) => !v);
-                setShowResPicker(false);
-                setShowSettingsPopover(false);
-              }}
-              className="h-8 px-2.5 rounded-full bg-[#2c2c2e] hover:bg-[#3a3a3c] text-[12px] font-semibold text-white transition-colors duration-150 cursor-pointer"
+              onClick={() => setActivePopover((prev) => (prev === 'filter' ? null : 'filter'))}
+              aria-expanded={activePopover === 'filter'}
+              className={cn(
+                'h-8 px-3 rounded-full text-[12px] font-semibold active:scale-95 transition-[background-color,color,transform] duration-hover ease-spring cursor-pointer',
+                activePopover === 'filter'
+                  ? 'bg-[#0a84ff] text-white'
+                  : 'bg-[#2c2c2e] hover:bg-[#3a3a3c] text-white'
+              )}
             >
               {currentFilterLabel}
             </button>
-            {showFilterPicker && (
-              <div className="absolute right-0 mt-2 w-48 rounded-[14px] bg-[#1c1c1e] border border-white/15 shadow-2xl p-1.5 z-30">
-                {SCAN_FILTERS.map((f) => (
-                  <button
-                    key={f.id}
-                    type="button"
-                    onClick={() => {
-                      setFilter(f.id);
-                      setShowFilterPicker(false);
-                    }}
-                    className={cn(
-                      'w-full text-left px-3 py-2 rounded-[10px] text-[12.5px] font-semibold transition-colors duration-150 cursor-pointer',
-                      filter === f.id ? 'bg-[#0a84ff] text-white' : 'text-[#e5e5ea] hover:bg-white/10'
-                    )}
-                  >
-                    {f.label}
-                  </button>
-                ))}
+            {activePopover === 'filter' && (
+              <div className="absolute right-0 mt-2 w-52 rounded-[16px] bg-[#1c1c1e] border border-white/[0.12] shadow-2xl p-1.5 space-y-0.5 z-30 apple-modal-enter">
+                {SCAN_FILTERS.map((f) => {
+                  const isSelected = filter === f.id;
+                  return (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => {
+                        setFilter(f.id);
+                        setActivePopover(null);
+                      }}
+                      className={cn(
+                        'w-full text-left px-3 py-2 rounded-[11px] text-[13px] font-medium flex items-center gap-2 transition-colors duration-hover ease-spring cursor-pointer',
+                        isSelected
+                          ? 'bg-white/[0.12] text-white font-semibold'
+                          : 'text-[#d1d1d6] hover:bg-white/[0.07] hover:text-white'
+                      )}
+                    >
+                      <span className={cn('w-3.5 flex items-center justify-center shrink-0', isSelected ? 'text-[#0a84ff]' : 'opacity-0')}>
+                        <SFCheckmark size={12} />
+                      </span>
+                      <span>{f.label}</span>
+                    </button>
+                  );
+                })}
               </div>
             )}
           </div>
@@ -657,7 +697,7 @@ export const ScannerCameraModal: React.FC<ScannerCameraModalProps> = ({
             <button
               type="button"
               onClick={handleSwitchCamera}
-              className="h-8 px-2.5 rounded-full bg-[#2c2c2e] hover:bg-[#3a3a3c] text-[12px] font-semibold text-white flex items-center gap-1 transition-colors duration-150 cursor-pointer"
+              className="h-8 px-3 rounded-full bg-[#2c2c2e] hover:bg-[#3a3a3c] active:scale-95 text-[12px] font-semibold text-white flex items-center gap-1.5 transition-[background-color,transform] duration-hover ease-spring cursor-pointer"
               title="Đổi camera"
             >
               <SFCamera size={13} />
@@ -665,43 +705,51 @@ export const ScannerCameraModal: React.FC<ScannerCameraModalProps> = ({
             </button>
           )}
 
-          {/* Settings Popover */}
+          {/* Settings Popover (Apple 2027 Toggle Switches) */}
           <div className="relative">
             <button
               type="button"
-              onClick={() => {
-                setShowSettingsPopover((v) => !v);
-                setShowFilterPicker(false);
-                setShowResPicker(false);
-              }}
+              onClick={() => setActivePopover((prev) => (prev === 'settings' ? null : 'settings'))}
+              aria-expanded={activePopover === 'settings'}
               className={cn(
-                'w-8 h-8 rounded-full flex items-center justify-center transition-colors duration-150 cursor-pointer',
-                showSettingsPopover ? 'bg-[#0a84ff] text-white' : 'bg-[#2c2c2e] text-white hover:bg-[#3a3a3c]'
+                'w-8 h-8 rounded-full flex items-center justify-center active:scale-95 transition-[background-color,color,transform] duration-hover ease-spring cursor-pointer',
+                activePopover === 'settings' ? 'bg-[#0a84ff] text-white' : 'bg-[#2c2c2e] text-white hover:bg-[#3a3a3c]'
               )}
               aria-label="Cài đặt máy quét"
             >
               <SFGearshapeFill size={14} />
             </button>
-            {showSettingsPopover && (
-              <div className="absolute right-0 mt-2 w-60 rounded-[16px] bg-[#1c1c1e] border border-white/15 shadow-2xl p-3 space-y-2.5 z-30">
+            {activePopover === 'settings' && (
+              <div className="absolute right-0 mt-2 w-64 rounded-[18px] bg-[#1c1c1e] border border-white/[0.12] shadow-2xl p-3.5 space-y-3 z-30 apple-modal-enter">
                 {[
                   { label: 'Tự động chụp', checked: autoCapture, set: setAutoCapture },
                   { label: 'Lưới căn 3×3', checked: showGrid, set: setShowGrid },
                   { label: 'Tự động cắt góc', checked: autoCrop, set: setAutoCrop },
-                  { label: 'Tự xoay theo chữ', checked: autoRotateText, set: setAutoRotateText },
                 ].map((opt) => (
-                  <label
+                  <div
                     key={opt.label}
-                    className="flex items-center justify-between gap-2 text-[13px] font-medium text-[#f5f5f7] cursor-pointer"
+                    className="flex items-center justify-between gap-3 text-[13px] font-medium text-[#f5f5f7]"
                   >
                     <span>{opt.label}</span>
-                    <input
-                      type="checkbox"
-                      checked={opt.checked}
-                      onChange={(e) => opt.set(e.target.checked)}
-                      className="w-4 h-4 accent-[#0a84ff] cursor-pointer"
-                    />
-                  </label>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={opt.checked}
+                      aria-label={opt.label}
+                      onClick={() => opt.set(!opt.checked)}
+                      className={cn(
+                        'relative inline-flex h-[24px] w-[42px] shrink-0 items-center rounded-full p-[2px] transition-colors duration-200 ease-spring cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0a84ff]',
+                        opt.checked ? 'bg-[#34c759]' : 'bg-[#3a3a3c]'
+                      )}
+                    >
+                      <span
+                        className={cn(
+                          'block h-[20px] w-[20px] rounded-full bg-white shadow-sm transform-gpu transition-transform duration-200 ease-spring',
+                          opt.checked ? 'translate-x-[18px]' : 'translate-x-0'
+                        )}
+                      />
+                    </button>
+                  </div>
                 ))}
               </div>
             )}
@@ -799,11 +847,12 @@ export const ScannerCameraModal: React.FC<ScannerCameraModalProps> = ({
       </div>
 
       {/* Bottom Dock */}
-      <div className="bg-[#141416] border-t border-white/10 px-4 sm:px-6 pt-3 pb-[max(1rem,env(safe-area-inset-bottom,0px))] shrink-0 space-y-3">
+      <div className="bg-[#141416] border-t border-white/[0.08] px-4 sm:px-6 pt-3 pb-[max(1rem,env(safe-area-inset-bottom,0px))] shrink-0 space-y-3">
         <div className="flex justify-center">
           <SegmentedNavigation
             label="Chế độ chụp"
             activeId={captureMode}
+            forceDark
             onChange={(id) => setCaptureMode(id as CaptureMode)}
             items={[
               { id: 'single', label: 'Đơn trang', icon: <SFCamera size={14} /> },
@@ -818,7 +867,7 @@ export const ScannerCameraModal: React.FC<ScannerCameraModalProps> = ({
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="w-11 h-11 rounded-2xl bg-[#2c2c2e] hover:bg-[#3a3a3c] flex items-center justify-center text-white transition-colors duration-150 cursor-pointer"
+              className="w-11 h-11 rounded-2xl bg-[#2c2c2e] hover:bg-[#3a3a3c] active:scale-95 flex items-center justify-center text-white transition-[background-color,transform] duration-hover ease-spring cursor-pointer"
               title="Chọn ảnh từ máy"
             >
               <SFPhotoOnRectangle size={18} />
@@ -827,7 +876,7 @@ export const ScannerCameraModal: React.FC<ScannerCameraModalProps> = ({
               <button
                 type="button"
                 onClick={() => setCapturedPages((prev) => prev.slice(0, -1))}
-                className="w-9 h-9 rounded-full bg-[#2c2c2e] hover:bg-red-500/80 flex items-center justify-center text-white transition-colors duration-150 cursor-pointer"
+                className="w-9 h-9 rounded-full bg-[#2c2c2e] hover:bg-red-500/85 active:scale-95 flex items-center justify-center text-white transition-[background-color,transform] duration-hover ease-spring cursor-pointer"
                 title="Xóa trang vừa chụp"
               >
                 <SFTrash size={14} />
@@ -838,13 +887,18 @@ export const ScannerCameraModal: React.FC<ScannerCameraModalProps> = ({
           {/* Center: Anti-Blur Shutter Button */}
           <button
             type="button"
-            disabled={!cameraReady}
+            disabled={!cameraReady || capturing}
             onClick={() => void handleShutter()}
             aria-label="Chụp tài liệu"
             title="Chụp tài liệu (Phím Space)"
-            className="relative w-[72px] h-[72px] rounded-full border-[4px] border-white p-1 flex items-center justify-center disabled:opacity-40 active:scale-95 transition-transform duration-150 cursor-pointer"
+            className="relative w-[72px] h-[72px] rounded-full border-[4px] border-white p-[5px] flex items-center justify-center disabled:opacity-45 active:scale-90 transition-transform duration-hover ease-spring cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0a84ff]"
           >
-            <span className="w-full h-full rounded-full bg-white block" />
+            <span
+              className={cn(
+                'w-full h-full rounded-full bg-white block shadow-inner transition-transform duration-150 ease-spring',
+                capturing && 'scale-75 bg-[#e5e5ea]'
+              )}
+            />
           </button>
 
           {/* Right: Live Stack Thumbnail + Edit + Done */}
