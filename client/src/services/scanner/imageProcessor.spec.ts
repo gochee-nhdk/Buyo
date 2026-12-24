@@ -157,4 +157,43 @@ describe('imageProcessor', () => {
     expect(orig[skinIdx + 1]).toBe(138);
     expect(orig[skinIdx + 2]).toBe(104);
   });
+
+  it('Sauvola adaptive bw preserves crisp dark ink in shadowed corners while whitening background', () => {
+    const w = 64;
+    const h = 64;
+    const rgba = new Uint8ClampedArray(w * h * 4);
+
+    // Illumination gradient: bright top-left (230) to shadowed bottom-right (105)
+    for (let y = 0; y < h; y += 1) {
+      for (let x = 0; x < w; x += 1) {
+        const idx = (y * w + x) * 4;
+        const bg = Math.round(230 - ((x + y) / (w + h)) * 125);
+        rgba[idx] = bg;
+        rgba[idx + 1] = bg;
+        rgba[idx + 2] = bg;
+        rgba[idx + 3] = 255;
+      }
+    }
+
+    // Thin dark ink stroke in the shadowed bottom-right quadrant
+    for (let x = 44; x <= 56; x += 1) {
+      const idx = (52 * w + x) * 4;
+      rgba[idx] = 28;
+      rgba[idx + 1] = 28;
+      rgba[idx + 2] = 28;
+    }
+
+    const bw = applyScanFilterRgba(rgba, w, h, 'bw', {
+      ...DEFAULT_SCAN_ADJUSTMENTS,
+      sharpness: 0,
+    });
+
+    // Background in shadowed quadrant (away from ink) should resolve to white (255)
+    const shadowedBgIdx = (46 * w + 46) * 4;
+    expect(bw[shadowedBgIdx]).toBe(255);
+
+    // Ink pixel in shadowed quadrant should remain crisp dark ink (< 80)
+    const inkIdx = (52 * w + 50) * 4;
+    expect(bw[inkIdx]).toBeLessThan(80);
+  });
 });

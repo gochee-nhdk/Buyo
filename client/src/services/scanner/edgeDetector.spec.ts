@@ -31,22 +31,25 @@ describe('edgeDetector & Smart Rename regression guards', () => {
 
     const result = detectDocumentQuad(rgba, w, h);
     expect(result.detected).toBe(true);
+    expect(result.quad).not.toBeNull();
     expect(result.confidence).toBeGreaterThan(0.35);
-    expect(result.quad[0].x).toBeGreaterThan(0.1);
-    expect(result.quad[0].x).toBeLessThan(0.28);
-    expect(result.quad[2].x).toBeGreaterThan(0.72);
-    expect(result.quad[2].x).toBeLessThan(0.9);
+    expect(result.quad![0].x).toBeGreaterThan(0.1);
+    expect(result.quad![0].x).toBeLessThan(0.28);
+    expect(result.quad![2].x).toBeGreaterThan(0.72);
+    expect(result.quad![2].x).toBeLessThan(0.9);
   });
 
-  it('rejects uniform flat scenes and border-hugging false positives', () => {
+  it('returns quad: null on uniform flat scenes, border-hugging frames, and noisy clutter', () => {
     const w = 160;
     const h = 200;
 
     // 1) Uniform flat grey frame
     const flat = new Uint8ClampedArray(w * h * 4).fill(128);
-    expect(detectDocumentQuad(flat, w, h).detected).toBe(false);
+    const flatRes = detectDocumentQuad(flat, w, h);
+    expect(flatRes.detected).toBe(false);
+    expect(flatRes.quad).toBeNull();
 
-    // 2) Border-hugging bright frame (3px border around entire viewport)
+    // 2) Border-hugging bright frame (5px border around entire viewport)
     const borderOnly = new Uint8ClampedArray(w * h * 4);
     for (let y = 0; y < h; y += 1) {
       for (let x = 0; x < w; x += 1) {
@@ -59,28 +62,46 @@ describe('edgeDetector & Smart Rename regression guards', () => {
         borderOnly[idx + 3] = 255;
       }
     }
-    expect(detectDocumentQuad(borderOnly, w, h).detected).toBe(false);
+    const borderRes = detectDocumentQuad(borderOnly, w, h);
+    expect(borderRes.detected).toBe(false);
+    expect(borderRes.quad).toBeNull();
+
+    // 3) High-frequency textured room/desk clutter with no paper contrast
+    const clutter = new Uint8ClampedArray(w * h * 4);
+    for (let y = 0; y < h; y += 1) {
+      for (let x = 0; x < w; x += 1) {
+        const idx = (y * w + x) * 4;
+        const v = ((x * 37 + y * 53) % 90) + 70;
+        clutter[idx] = v;
+        clutter[idx + 1] = v;
+        clutter[idx + 2] = v;
+        clutter[idx + 3] = 255;
+      }
+    }
+    const clutterRes = detectDocumentQuad(clutter, w, h);
+    expect(clutterRes.detected).toBe(false);
+    expect(clutterRes.quad).toBeNull();
   });
 
-  it('swaps and toggles Smart Rename chips without stacking duplicate prefixes', () => {
-    const base = 'Tài liệu 24-12-2026';
+  it('swaps and toggles Smart Rename chips as clean suffixes without stacking', () => {
+    const base = 'Vinamilk';
 
     const s1 = applySmartRenameChip(base, 'HĐMB');
-    expect(s1).toBe('HĐMB Tài liệu 24-12-2026');
+    expect(s1).toBe('Vinamilk - HĐMB');
     expect(getActiveSmartRenameChip(s1)).toBe('HĐMB');
 
-    // Swapping from HĐMB to ĐNTT replaces prefix cleanly
+    // Swapping from HĐMB to ĐNTT replaces suffix cleanly
     const s2 = applySmartRenameChip(s1, 'ĐNTT');
-    expect(s2).toBe('ĐNTT Tài liệu 24-12-2026');
+    expect(s2).toBe('Vinamilk - ĐNTT');
     expect(getActiveSmartRenameChip(s2)).toBe('ĐNTT');
 
-    // Swapping to compound prefix HĐMB+ĐNTT works cleanly
-    const s3 = applySmartRenameChip(s2, 'HĐMB+ĐNTT');
-    expect(s3).toBe('HĐMB+ĐNTT Tài liệu 24-12-2026');
-    expect(getActiveSmartRenameChip(s3)).toBe('HĐMB+ĐNTT');
+    // Swapping to Hóa đơn works cleanly
+    const s3 = applySmartRenameChip(s2, 'Hóa đơn');
+    expect(s3).toBe('Vinamilk - Hóa đơn');
+    expect(getActiveSmartRenameChip(s3)).toBe('Hóa đơn');
 
     // Clicking active chip again toggles it off
-    const s4 = applySmartRenameChip(s3, 'HĐMB+ĐNTT');
+    const s4 = applySmartRenameChip(s3, 'Hóa đơn');
     expect(s4).toBe(base);
     expect(getActiveSmartRenameChip(s4)).toBeNull();
   });

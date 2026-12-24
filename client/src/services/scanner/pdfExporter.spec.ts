@@ -49,4 +49,33 @@ describe('pdfExporter', () => {
     expect(sanitizeScanFilename('Bao-gia.pdf', '.pdf')).toBe('Bao-gia.pdf');
     expect(sanitizeScanFilename('   ', '.zip')).toBe('Tai-lieu-quet.zip');
   });
+
+  it('embeds invisible searchable text layer (3 Tr) when OCR text is provided', () => {
+    const fakeJpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0xff, 0xd9]);
+
+    const pdfBytes = buildZeroWatermarkPdf(
+      [
+        {
+          jpegBytes: fakeJpeg,
+          width: 1200,
+          height: 1700,
+          ocrText: 'HOP DONG MUA BAN VINAMILK 2026',
+          ocrLines: [
+            {
+              text: 'HOP DONG MUA BAN VINAMILK 2026',
+              bbox: { x0: 0.1, y0: 0.12, x1: 0.85, y1: 0.18 },
+            },
+          ],
+        },
+      ],
+      { includeSearchableText: true }
+    );
+
+    const text = new TextDecoder('latin1').decode(pdfBytes);
+    expect(text).toContain('/BaseFont /Helvetica');
+    expect(text).toContain('/Encoding /WinAnsiEncoding');
+    expect(text).toContain('3 Tr');
+    expect(text).toContain('HOP DONG MUA BAN VINAMILK 2026');
+    expect(text.toLowerCase()).not.toContain('watermark');
+  });
 });

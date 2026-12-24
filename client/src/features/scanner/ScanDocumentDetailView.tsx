@@ -8,6 +8,7 @@ import {
   SFPencil,
   SFPlus,
   SFRotateRight,
+  SFSparkles,
   SFSquareAndArrowUp,
   SFSquareAndPencil,
   SFSquareOnSquare,
@@ -16,6 +17,7 @@ import {
 } from 'sf-symbols-lib';
 import { CloseButton } from '@/components/ui/close-button';
 import { ConfirmDeleteDialog } from '@/components/ui/ConfirmDeleteDialog';
+import { SegmentedNavigation } from '@/components/ui/SegmentedNavigation';
 import { useAnimatedPresence } from '@/hooks/useAnimatedPresence';
 import { motionTokens } from '@/lib/motion';
 import { cn } from '@/lib/utils';
@@ -32,11 +34,22 @@ import {
   suggestUniqueScanTitle,
 } from '@/services/scannerStorageService';
 import { rotateImageBlobClockwise } from '@/services/scanner/imageProcessor';
-import { recognizeImageLiveText } from '@/services/liveTextService';
+import {
+  recognizeImageLiveText,
+  terminateLiveTextWorker,
+} from '@/services/liveTextService';
+import {
+  extractScannerPageWithGeminiVision,
+  hasScannerGeminiOcrKey,
+} from '@/services/scanner/geminiVisionOcr';
 import { useNoteStore } from '@/stores/note-store';
-import { BlobImage } from './useBlobUrl';
+import { usePOStore } from '@/stores/po-store';
+import { LazyBlobImage } from './useBlobUrl';
 
-/** Detects which known smart-rename chip prefix is currently active at the start of a title. */
+/**
+ * Detects which known procurement document type suffix is active at the end of a title
+ * following `<SUPPLIER> - <DOC_TYPE>` (or standalone `<DOC_TYPE>`).
+ */
 export function getActiveSmartRenameChip(
   currentTitle: string,
   chips: readonly string[] = SMART_RENAME_CHIPS
@@ -47,14 +60,17 @@ export function getActiveSmartRenameChip(
   const upper = trimmed.toUpperCase();
   for (const chip of sorted) {
     const chipUpper = chip.toUpperCase();
-    if (upper === chipUpper || upper.startsWith(`${chipUpper} `)) {
+    if (upper === chipUpper || upper.endsWith(` - ${chipUpper}`)) {
       return chip;
     }
   }
   return null;
 }
 
-/** Single-prefix smart rename chip toggle/swapper: never stacks duplicate prefixes. */
+/**
+ * Procurement-standard suffix chip toggle/swapper: `<TÊN NHÀ CUNG CẤP> - <LOẠI CHỨNG TỪ>`.
+ * Replaces any existing document-type suffix cleanly; never prepends or stacks duplicate suffixes.
+ */
 export function applySmartRenameChip(
   currentTitle: string,
   chip: string,
@@ -62,14 +78,18 @@ export function applySmartRenameChip(
 ): string {
   const trimmed = currentTitle.trim();
   const activeChip = getActiveSmartRenameChip(trimmed, chips);
-  let rest = trimmed;
+  let base = trimmed;
   if (activeChip) {
-    rest = trimmed.slice(activeChip.length).trim();
+    if (trimmed.toUpperCase() === activeChip.toUpperCase()) {
+      base = '';
+    } else {
+      base = trimmed.slice(0, trimmed.length - ` - ${activeChip}`.length).trim();
+    }
   }
   if (activeChip && activeChip.toUpperCase() === chip.toUpperCase()) {
-    return rest;
+    return base;
   }
-  return rest ? `${chip} ${rest}` : `${chip} `;
+  return base ? `${base} - ${chip}` : chip;
 }
 
 export interface ScanDocumentDetailViewProps {
@@ -124,16 +144,39 @@ export const ScanDocumentDetailView: React.FC<ScanDocumentDetailViewProps> = ({
   const [pendingDeletePageId, setPendingDeletePageId] = useState<string | null>(null);
   const [deletingPage, setDeletingPage] = useState(false);
 
+  // PO supplier suggestions for Smart Procurement Rename
+  const orders = usePOStore((s) => s.orders);
+  const supplierSuggestions = useMemo(() => {
+    const seen = new Set<string>();
+    const names: string[] = [];
+    for (const order of orders) {
+      const raw = (order.vendorName || '').trim();
+      if (!raw) continue;
+      const key = raw.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      names.push(raw);
+    }
+    const query = renameValue.split(' - ')[0].trim().toLowerCase();
+    const filtered = query
+      ? names.filter((n) => n.toLowerCase().includes(query) && n.toLowerCase() !== query)
+      : names;
+    return filtered.slice(0, 6);
+  }, [orders, renameValue]);
+
   // OCR Modal state
   const [ocrOpen, setOcrOpen] = useState(false);
   const { shouldRender: shouldRenderOcr, isExiting: isOcrExiting } = useAnimatedPresence(
     ocrOpen,
     motionTokens.duration.exit
   );
+  const [ocrMode, setOcrMode] = useState<'local' | 'ai'>('local');
   const [ocrRunning, setOcrRunning] = useState(false);
   const [ocrText, setOcrText] = useState('');
   const [ocrStep, setOcrStep] = useState<{ current: number; total: number }>({ current: 0, total: 0 });
   const ocrCancelledRef = useRef(false);
+  const ocrAbortRef = useRef<AbortController | null>(null);
+  const hasGeminiKey = useMemo(() => hasScannerGeminiOcrKey(), [ocrOpen, ocrMode]);
 
   const pageRefs = useRef<Record<string, HTMLDivElement | null>>({});
 
@@ -199,6 +242,14 @@ export const ScanDocumentDetailView: React.FC<ScanDocumentDetailViewProps> = ({
     renameInputRef.current?.focus();
   };
 
+  const applySupplierSuggestion = (supplier: string) => {
+    setRenameValue((prev) => {
+      const activeChip = getActiveSmartRenameChip(prev);
+      return activeChip ? `${supplier} - ${activeChip}` : supplier;
+    });
+    renameInputRef.current?.focus();
+  };
+
   const handleSaveRename = async (e: React.FormEvent) => {
     e.preventDefault();
     const cleaned = renameValue.trim();
@@ -247,6 +298,9 @@ export const ScanDocumentDetailView: React.FC<ScanDocumentDetailViewProps> = ({
   const handleCloseOcr = useCallback(() => {
     const wasRunning = ocrRunning;
     ocrCancelledRef.current = true;
+    ocrAbortRef.current?.abort();
+    ocrAbortRef.current = null;
+    void terminateLiveTextWorker();
     setOcrRunning(false);
     setOcrOpen(false);
     if (wasRunning) {
@@ -270,58 +324,107 @@ export const ScanDocumentDetailView: React.FC<ScanDocumentDetailViewProps> = ({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [renameOpen, ocrOpen, handleCloseOcr]);
 
-  const handleRunOcr = useCallback(async () => {
-    if (!pages.length) return;
-    ocrCancelledRef.current = false;
-    setOcrOpen(true);
-    setOcrRunning(true);
-    setOcrText('');
-    setOcrStep({ current: 1, total: pages.length });
+  const handleRunOcr = useCallback(
+    async (modeOverride?: 'local' | 'ai', forceFresh = false) => {
+      if (!pages.length) return;
+      const activeMode = modeOverride ?? ocrMode;
+      ocrAbortRef.current?.abort();
+      const controller = new AbortController();
+      ocrAbortRef.current = controller;
+      ocrCancelledRef.current = false;
+      setOcrOpen(true);
 
-    const pageOcrMap: Record<string, string> = {};
-    const blocks: string[] = [];
-
-    try {
-      for (let i = 0; i < pages.length; i += 1) {
-        if (ocrCancelledRef.current) return;
-        const p = pages[i];
-        setOcrStep({ current: i + 1, total: pages.length });
-        if (p.ocrText && p.ocrText.trim()) {
-          pageOcrMap[p.id] = p.ocrText.trim();
-          blocks.push(`--- Trang ${i + 1} ---\n${p.ocrText.trim()}`);
-          continue;
-        }
-        const url = URL.createObjectURL(p.processedBlob);
-        try {
-          const res = await recognizeImageLiveText(p.id, url);
-          if (ocrCancelledRef.current) return;
-          const text = (res?.fullText || '').trim();
-          pageOcrMap[p.id] = text;
-          if (text) {
-            blocks.push(`--- Trang ${i + 1} ---\n${text}`);
-          }
-        } finally {
-          URL.revokeObjectURL(url);
-        }
-      }
-
-      if (ocrCancelledRef.current) return;
-      const combined = blocks.join('\n\n');
-      setOcrText(combined);
-      await onUpdateOcr(pageOcrMap);
-      if (!combined && !ocrCancelledRef.current) {
-        toast('Không phát hiện văn bản rõ ràng trong tài liệu');
-      }
-    } catch (err) {
-      if (!ocrCancelledRef.current) {
-        toast.error(err instanceof Error ? err.message : 'Không thể trích xuất chữ');
-      }
-    } finally {
-      if (!ocrCancelledRef.current) {
+      if (activeMode === 'ai' && !hasScannerGeminiOcrKey()) {
         setOcrRunning(false);
+        setOcrText('');
+        return;
       }
-    }
-  }, [pages, onUpdateOcr]);
+
+      setOcrRunning(true);
+      setOcrText('');
+      setOcrStep({ current: 1, total: pages.length });
+
+      const pageOcrMap: Record<string, string> = {};
+      const pageOcrLinesMap: Record<string, ScanOcrLine[]> = {};
+      const blocks: string[] = [];
+
+      try {
+        for (let i = 0; i < pages.length; i += 1) {
+          if (ocrCancelledRef.current || controller.signal.aborted) return;
+          const p = pages[i];
+          setOcrStep({ current: i + 1, total: pages.length });
+
+          if (!forceFresh && activeMode === 'local' && p.ocrText && p.ocrText.trim()) {
+            pageOcrMap[p.id] = p.ocrText.trim();
+            if (p.ocrLines?.length) { pageOcrLinesMap[p.id] = p.ocrLines; }
+            blocks.push(`--- Trang ${i + 1} ---\n${p.ocrText.trim()}`);
+            continue;
+          }
+
+          if (activeMode === 'ai') {
+            const aiRes = await extractScannerPageWithGeminiVision(p.processedBlob, {
+              signal: controller.signal,
+            });
+            if (ocrCancelledRef.current || controller.signal.aborted) return;
+            const text = aiRes.text.trim();
+            pageOcrMap[p.id] = text;
+            if (text) {
+              blocks.push(`--- Trang ${i + 1} ---\n${text}`);
+            }
+          } else {
+            const url = URL.createObjectURL(p.processedBlob);
+            try {
+              const res = await recognizeImageLiveText(p.id, url);
+              if (ocrCancelledRef.current || controller.signal.aborted) return;
+              const text = (res?.fullText || '').trim();
+              pageOcrMap[p.id] = text;
+              if (res?.lines?.length) {
+                pageOcrLinesMap[p.id] = res.lines
+                  .filter((line) => line.text && line.text.trim().length > 0)
+                  .map((line) => ({
+                    text: line.text.trim(),
+                    bbox: {
+                      x0: Math.max(0, Math.min(1, line.bbox.x0)),
+                      y0: Math.max(0, Math.min(1, line.bbox.y0)),
+                      x1: Math.max(0, Math.min(1, line.bbox.x1)),
+                      y1: Math.max(0, Math.min(1, line.bbox.y1)),
+                    },
+                  }));
+              }
+              if (text) {
+                blocks.push(`--- Trang ${i + 1} ---\n${text}`);
+              }
+            } finally {
+              URL.revokeObjectURL(url);
+            }
+          }
+        }
+
+        if (ocrCancelledRef.current || controller.signal.aborted) return;
+        const combined = blocks.join('\n\n');
+        setOcrText(combined);
+        await onUpdateOcr(
+          pageOcrMap,
+          Object.keys(pageOcrLinesMap).length > 0 ? pageOcrLinesMap : undefined
+        );
+        if (!combined && !ocrCancelledRef.current) {
+          toast('Không phát hiện văn bản rõ ràng trong tài liệu');
+        }
+      } catch (err) {
+        if (!ocrCancelledRef.current && !controller.signal.aborted) {
+          toast.error(err instanceof Error ? err.message : 'Không thể trích xuất chữ');
+        }
+      } finally {
+        if (ocrAbortRef.current === controller) {
+          ocrAbortRef.current = null;
+        }
+        if (!ocrCancelledRef.current) {
+          setOcrRunning(false);
+        }
+      }
+    },
+    [ocrMode, pages, onUpdateOcr]
+  );
 
   const handleCopyOcr = async () => {
     if (!ocrText.trim()) return;
@@ -407,11 +510,12 @@ export const ScanDocumentDetailView: React.FC<ScanDocumentDetailViewProps> = ({
 
           {/* Zoom Controls + Add Page */}
           <div className="flex items-center gap-2 shrink-0">
-            <div className="hidden sm:inline-flex items-center rounded-full bg-white dark:bg-[#1c1c1e] border border-black/[0.08] dark:border-white/10 p-0.5">
+            <div className="inline-flex items-center rounded-full bg-white dark:bg-[#1c1c1e] border border-black/[0.08] dark:border-white/10 p-0.5">
               <button
                 type="button"
                 onClick={() => setZoomPct((z) => Math.max(50, z - 25))}
-                className="w-8 h-8 rounded-full text-[15px] font-bold text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
+                disabled={zoomPct <= 50}
+                className="w-8 h-8 rounded-full text-[15px] font-bold text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/5 dark:hover:bg-white/10 disabled:opacity-35 cursor-pointer"
                 aria-label="Thu nhỏ"
               >
                 -
@@ -419,15 +523,17 @@ export const ScanDocumentDetailView: React.FC<ScanDocumentDetailViewProps> = ({
               <button
                 type="button"
                 onClick={() => setZoomPct(100)}
-                className="px-2 h-8 text-[12px] font-semibold tabular-nums text-[#1d1d1f] dark:text-[#f5f5f7] cursor-pointer"
+                className="px-2 h-8 text-[12px] font-semibold tabular-nums text-[#1d1d1f] dark:text-[#f5f5f7] hover:text-[#0071e3] dark:hover:text-[#2997ff] cursor-pointer"
                 title="Đặt lại 100%"
+                aria-label="Đặt lại 100%"
               >
                 {zoomPct}%
               </button>
               <button
                 type="button"
-                onClick={() => setZoomPct((z) => Math.min(200, z + 25))}
-                className="w-8 h-8 rounded-full text-[15px] font-bold text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
+                onClick={() => setZoomPct((z) => Math.min(300, z + 25))}
+                disabled={zoomPct >= 300}
+                className="w-8 h-8 rounded-full text-[15px] font-bold text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/5 dark:hover:bg-white/10 disabled:opacity-35 cursor-pointer"
                 aria-label="Phóng to"
               >
                 +
@@ -440,14 +546,14 @@ export const ScanDocumentDetailView: React.FC<ScanDocumentDetailViewProps> = ({
               className="h-9 px-3.5 rounded-full bg-[#0071e3] hover:bg-[#0077ed] text-white text-[13px] font-semibold flex items-center gap-1.5 transition-colors duration-150 cursor-pointer"
             >
               <SFPlus size={14} />
-              <span>Thêm trang</span>
+              <span className="hidden sm:inline">Thêm trang</span>
             </button>
           </div>
         </div>
       </div>
 
       {/* Continuous Vertical Document Viewer */}
-      <div className="max-w-4xl mx-auto mt-6 space-y-5">
+      <div className={cn('mt-6 space-y-5', zoomPct > 100 ? 'w-full' : 'max-w-4xl mx-auto')}>
         {loadingPages && pages.length === 0 ? (
           <div className="py-16 text-center text-[14px] text-[#6e6e73] dark:text-[#98989f]">
             Đang tải các trang tài liệu...
@@ -534,12 +640,20 @@ export const ScanDocumentDetailView: React.FC<ScanDocumentDetailViewProps> = ({
               </div>
 
               {/* Page Image Surface */}
-              <div className="p-3 sm:p-5 bg-[#ececef] dark:bg-[#111113] overflow-x-auto">
+              <div
+                className={cn(
+                  'p-3 sm:p-5 bg-[#ececef] dark:bg-[#111113] overflow-auto',
+                  zoomPct > 100 && 'max-h-[82vh]'
+                )}
+              >
                 <div
-                  style={{ width: `${zoomPct}%`, minWidth: zoomPct > 100 ? `${zoomPct}%` : undefined }}
+                  style={{
+                    width: zoomPct > 100 ? `${Math.round((820 * zoomPct) / 100)}px` : `${zoomPct}%`,
+                    minWidth: zoomPct > 100 ? `${Math.round((820 * zoomPct) / 100)}px` : undefined,
+                  }}
                   className="mx-auto transition-[width] duration-150"
                 >
-                  <BlobImage
+                  <LazyBlobImage
                     blob={page.processedBlob}
                     alt={`${doc.title} trang ${idx + 1}`}
                     className="w-full h-auto rounded-[8px] shadow-md bg-white dark:bg-white block mx-auto"
@@ -638,11 +752,32 @@ export const ScanDocumentDetailView: React.FC<ScanDocumentDetailViewProps> = ({
                   type="text"
                   value={renameValue}
                   onChange={(e) => setRenameValue(e.target.value)}
-                  placeholder="Nhập tên tài liệu..."
+                  placeholder="Tên NCC - Loại chứng từ"
                   className="w-full h-11 px-3.5 rounded-[12px] bg-[#f5f5f7] dark:bg-[#2c2c2e] border border-black/[0.08] dark:border-white/10 text-[14px] font-medium text-[#1d1d1f] dark:text-[#f5f5f7] outline-none focus:ring-2 focus:ring-[#0071e3]/40 focus:border-[#0071e3]"
                 />
 
-                {/* 1-tap Smart Chips (single-prefix toggle/swapper) */}
+                {/* PO Supplier Quick-Pick Autocomplete */}
+                {supplierSuggestions.length > 0 && (
+                  <div className="space-y-1">
+                    <p className="text-[11px] font-semibold uppercase tracking-wide text-[#86868b]">
+                      Gợi ý nhà cung cấp từ PO
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {supplierSuggestions.map((supplier) => (
+                        <button
+                          key={supplier}
+                          type="button"
+                          onClick={() => applySupplierSuggestion(supplier)}
+                          className="h-7 px-2.5 rounded-full bg-[#f5f5f7] dark:bg-[#2c2c2e] hover:bg-[#e8e8ed] dark:hover:bg-[#3a3a3c] text-[12px] font-medium text-[#1d1d1f] dark:text-[#f5f5f7] transition-colors duration-150 cursor-pointer truncate max-w-[200px]"
+                        >
+                          {supplier}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* 1-tap Smart Chips (single-suffix toggle/swapper) */}
                 <div className="flex flex-wrap gap-1.5">
                   {SMART_RENAME_CHIPS.map((chip) => {
                     const isActive = activeRenameChip === chip;
@@ -724,15 +859,37 @@ export const ScanDocumentDetailView: React.FC<ScanDocumentDetailViewProps> = ({
                 isOcrExiting ? 'apple-modal-exit pointer-events-none' : 'apple-modal-enter'
               )}
             >
-              <div className="flex items-center justify-between px-6 py-4 border-b border-black/[0.06] dark:border-white/10">
-                <h2 className="text-[17px] font-bold text-[#1d1d1f] dark:text-[#f5f5f7]">
-                  Trích xuất chữ
-                </h2>
-                <CloseButton onClick={handleCloseOcr} size="sm" label="Đóng" />
+              <div className="px-6 py-4 border-b border-black/[0.06] dark:border-white/10 space-y-3">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-[17px] font-bold text-[#1d1d1f] dark:text-[#f5f5f7]">
+                    Trích xuất chữ
+                  </h2>
+                  <CloseButton onClick={handleCloseOcr} size="sm" label="Đóng" />
+                </div>
+                <SegmentedNavigation
+                  label="Chế độ trích xuất chữ"
+                  activeId={ocrMode}
+                  onChange={(nextMode) => {
+                    const typed = nextMode as 'local' | 'ai';
+                    setOcrMode(typed);
+                    void handleRunOcr(typed, typed === 'ai');
+                  }}
+                  items={[
+                    { id: 'local', label: 'OCR cục bộ', icon: <SFTextViewfinder size={14} /> },
+                    { id: 'ai', label: 'Trích xuất AI', icon: <SFSparkles size={14} /> },
+                  ]}
+                />
               </div>
 
-              <div className="flex-1 overflow-y-auto p-6">
-                {ocrRunning ? (
+              <div className="flex-1 overflow-y-auto p-6 space-y-3">
+                {ocrMode === 'ai' && !hasGeminiKey ? (
+                  <div className="p-4 rounded-[14px] bg-[#f5f5f7] dark:bg-[#2c2c2e] border border-black/[0.08] dark:border-white/10 text-[13px] text-[#1d1d1f] dark:text-[#f5f5f7] space-y-2">
+                    <p className="font-semibold">Chưa cấu hình Gemini API Key</p>
+                    <p className="text-[#6e6e73] dark:text-[#98989f] leading-relaxed">
+                      Thêm Gemini API Key trong Cài đặt để dùng trích xuất AI giữ cấu trúc bảng và chữ viết tay.
+                    </p>
+                  </div>
+                ) : ocrRunning ? (
                   <div className="py-10 max-w-sm mx-auto flex flex-col items-center gap-4 text-center">
                     <div className="w-12 h-12 rounded-2xl bg-[#0071e3]/10 dark:bg-[#0a84ff]/16 text-[#0071e3] dark:text-[#2997ff] flex items-center justify-center animate-pulse">
                       <SFTextViewfinder size={24} />
@@ -742,7 +899,9 @@ export const ScanDocumentDetailView: React.FC<ScanDocumentDetailViewProps> = ({
                         Đang nhận diện trang {ocrStep.current}/{Math.max(1, ocrStep.total)}...
                       </p>
                       <p className="text-[12.5px] text-[#6e6e73] dark:text-[#98989f]">
-                        Xử lý OCR trực tiếp trên thiết bị
+                        {ocrMode === 'ai'
+                          ? 'Đang trích xuất bằng Gemini Vision giữ cấu trúc bảng và chữ viết tay'
+                          : 'Xử lý OCR trực tiếp trên thiết bị'}
                       </p>
                     </div>
                     <div className="w-full h-2 rounded-full bg-black/[0.07] dark:bg-white/[0.1] overflow-hidden">

@@ -31,6 +31,7 @@ import {
 import {
   AutoCaptureStabilityTracker,
   captureSharpestFrame,
+  computeSharpnessScore,
   extractCompactGrayscale,
 } from '@/services/scanner/sharpnessEngine';
 import { detectDocumentQuad, detectQuadFromBlob } from '@/services/scanner/edgeDetector';
@@ -67,7 +68,9 @@ export const ScannerCameraModal: React.FC<ScannerCameraModalProps> = ({
   const detectCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const stabilityRef = useRef(new AutoCaptureStabilityTracker({ requiredMs: 750 }));
+  const stabilityRef = useRef(
+    new AutoCaptureStabilityTracker({ requiredMs: 600, minSharpness: 10 })
+  );
   const detectedQuadRef = useRef<Quad>(DEFAULT_FALLBACK_QUAD);
   const hasDetectedQuadRef = useRef(false);
   const isCapturingRef = useRef(false);
@@ -129,22 +132,30 @@ export const ScannerCameraModal: React.FC<ScannerCameraModalProps> = ({
       }
 
       try {
-        const videoConstraints: MediaTrackConstraints = deviceId
-          ? {
-              deviceId: { exact: deviceId },
-              width: { ideal: 1920 },
-              height: { ideal: 1080 },
-            }
-          : {
-              facingMode: { ideal: 'environment' },
-              width: { ideal: 1920 },
-              height: { ideal: 1080 },
-            };
+        const baseConstraint: MediaTrackConstraints = deviceId
+          ? { deviceId: { exact: deviceId } }
+          : { facingMode: { ideal: 'environment' } };
 
-        const stream = await navigator.mediaDevices.getUserMedia({
-          video: videoConstraints,
-          audio: false,
-        });
+        let stream: MediaStream;
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: {
+              ...baseConstraint,
+              width: { ideal: 3840 },
+              height: { ideal: 2160 },
+            },
+            audio: false,
+          });
+        } catch {
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: {
+              ...baseConstraint,
+              width: { ideal: 1920 },
+              height: { ideal: 1080 },
+            },
+            audio: false,
+          });
+        }
         streamRef.current = stream;
 
         const videoEl = videoRef.current;
@@ -155,8 +166,22 @@ export const ScannerCameraModal: React.FC<ScannerCameraModalProps> = ({
 
         const track = stream.getVideoTracks()[0];
         if (track && typeof track.getCapabilities === 'function') {
-          const caps = track.getCapabilities() as MediaTrackCapabilities & { torch?: boolean };
+          const caps = track.getCapabilities() as MediaTrackCapabilities & {
+            torch?: boolean;
+            focusMode?: string[];
+          };
           setTorchSupported(Boolean(caps?.torch));
+          if (
+            Array.isArray(caps?.focusMode) &&
+            caps.focusMode.includes('continuous') &&
+            typeof track.applyConstraints === 'function'
+          ) {
+            track
+              .applyConstraints({
+                advanced: [{ focusMode: 'continuous' } as MediaTrackConstraintSet],
+              })
+              .catch(() => undefined);
+          }
         }
 
         if (navigator.mediaDevices.enumerateDevices) {
@@ -401,10 +426,12 @@ export const ScannerCameraModal: React.FC<ScannerCameraModalProps> = ({
 
             if (autoCapture && !isCapturingRef.current) {
               const gray = extractCompactGrayscale(frame.data, dw, dh, 96);
+              const sharpness = computeSharpnessScore(frame.data, dw, dh);
               const stability = stabilityRef.current.update({
                 gray,
                 quad: result.quad,
                 detected: result.detected,
+                sharpness,
                 nowMs: now,
               });
               setStabilityProgress(stability.progress);
@@ -547,7 +574,7 @@ export const ScannerCameraModal: React.FC<ScannerCameraModalProps> = ({
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Máy ảnh quét tài liệu"
+      aria-label="Máy ảnh Scanner"
       className={cn(
         'fixed inset-0 z-modal flex flex-col bg-black text-white select-none will-change-[transform,opacity]',
         isExiting ? 'apple-modal-exit pointer-events-none' : 'apple-modal-enter'
@@ -581,8 +608,8 @@ export const ScannerCameraModal: React.FC<ScannerCameraModalProps> = ({
         />
 
         <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap justify-end">
-          {/* Torch / Flash - only shown when camera hardware supports torch */}
-          {torchSupported && (
+          {/* Torch / Flash - enabled only when camera hardware reports capabilities.torch */}
+          {torchSupported ? (
             <button
               type="button"
               onClick={() => {
@@ -605,6 +632,17 @@ export const ScannerCameraModal: React.FC<ScannerCameraModalProps> = ({
                 <SFBoltFill size={13} />
               )}
               <span>{TORCH_LABELS[torchMode]}</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              disabled
+              aria-label="Thiết bị không hỗ trợ đèn flash"
+              title="Thiết bị không hỗ trợ đèn flash"
+              className="h-8 px-3 rounded-full bg-[#1c1c1e] text-[#636366] text-[12px] font-semibold flex items-center gap-1.5 opacity-60 cursor-not-allowed"
+            >
+              <SFBoltSlash size={13} />
+              <span className="hidden sm:inline">Flash</span>
             </button>
           )}
 
@@ -864,15 +902,15 @@ export const ScannerCameraModal: React.FC<ScannerCameraModalProps> = ({
             forceDark
             onChange={(id) => setCaptureMode(id as CaptureMode)}
             items={[
-              { id: 'single', label: 'Đơn trang', icon: <SFCamera size={14} /> },
-              { id: 'multi', label: 'Nhiều trang', icon: <SFSquareOnSquare size={14} /> },
+              { id: 'single', label: 'Đơn', icon: <SFCamera size={14} /> },
+              { id: 'multi', label: 'Hàng loạt', icon: <SFSquareOnSquare size={14} /> },
             ]}
           />
         </div>
 
         <div className="max-w-lg mx-auto flex items-center justify-between gap-4">
           {/* Left: Import or Undo last */}
-          <div className="w-24 flex items-center gap-2">
+          <div className="w-28 flex items-center gap-2">
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
@@ -885,10 +923,12 @@ export const ScannerCameraModal: React.FC<ScannerCameraModalProps> = ({
               <button
                 type="button"
                 onClick={() => setCapturedPages((prev) => prev.slice(0, -1))}
-                className="w-9 h-9 rounded-full bg-[#2c2c2e] hover:bg-red-500/85 active:scale-95 flex items-center justify-center text-white transition-[background-color,transform] duration-hover ease-spring cursor-pointer"
-                title="Xóa trang vừa chụp"
+                className="h-9 px-2.5 rounded-full bg-[#2c2c2e] hover:bg-red-500/85 active:scale-95 flex items-center gap-1 text-[12px] font-semibold text-white transition-[background-color,transform] duration-hover ease-spring cursor-pointer"
+                title="Hoàn tác"
+                aria-label="Hoàn tác"
               >
-                <SFTrash size={14} />
+                <SFTrash size={13} />
+                <span className="hidden sm:inline">Hoàn tác</span>
               </button>
             )}
           </div>
@@ -910,8 +950,8 @@ export const ScannerCameraModal: React.FC<ScannerCameraModalProps> = ({
             />
           </button>
 
-          {/* Right: Live Stack Thumbnail + Edit + Done */}
-          <div className="min-w-[96px] flex items-center justify-end gap-2">
+          {/* Right: Live Stack Thumbnail + Modify + Done */}
+          <div className="min-w-[112px] flex items-center justify-end gap-2">
             {capturedPages.length > 0 ? (
               <>
                 <button
@@ -922,7 +962,8 @@ export const ScannerCameraModal: React.FC<ScannerCameraModalProps> = ({
                     'relative w-11 h-14 rounded-[10px] overflow-hidden border-2 border-white/80 bg-[#2c2c2e] transition-transform duration-200 cursor-pointer',
                     flyAnimActive && 'scale-110'
                   )}
-                  title="Chỉnh sửa"
+                  title="Sửa"
+                  aria-label="Sửa"
                 >
                   {lastCaptured && (
                     <BlobImage
@@ -934,6 +975,9 @@ export const ScannerCameraModal: React.FC<ScannerCameraModalProps> = ({
                   <span className="absolute -top-1 -right-1 min-w-[20px] h-5 px-1 rounded-full bg-red-500 text-white text-[11px] font-bold flex items-center justify-center tabular-nums">
                     {capturedPages.length}
                   </span>
+                  <span className="absolute inset-x-0 bottom-0 bg-black/75 text-[10px] font-bold text-white text-center leading-tight py-0.5">
+                    Sửa
+                  </span>
                 </button>
                 <button
                   type="button"
@@ -942,7 +986,7 @@ export const ScannerCameraModal: React.FC<ScannerCameraModalProps> = ({
                   className="h-10 px-3.5 rounded-full bg-[#0a84ff] hover:bg-[#0071e3] disabled:opacity-50 text-white text-[13px] font-semibold flex items-center gap-1 transition-colors duration-150 cursor-pointer"
                 >
                   <SFCheckmark size={13} />
-                  <span>Hoàn tất</span>
+                  <span>Xong</span>
                 </button>
               </>
             ) : (
