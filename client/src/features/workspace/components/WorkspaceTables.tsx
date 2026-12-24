@@ -380,7 +380,7 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
 
     if (loadError && !loading) {
       return (
-        <div className="relative rounded-[22px] border border-black/[0.06] dark:border-white/[0.06] bg-white dark:bg-[#141418]/95 overflow-hidden shadow-[0_8px_28px_rgba(0,0,0,0.04)] dark:shadow-[0_8px_28px_rgba(0,0,0,0.4)] p-8">
+        <div className="relative rounded-[22px] bg-white dark:bg-[#1c1c1e] overflow-hidden shadow-[0_8px_28px_rgba(0,0,0,0.04)] dark:shadow-[0_8px_28px_rgba(0,0,0,0.45)] p-8">
           <EmptyState
             icon={<SFShieldFill size={22} />}
             title="Không thể tải dữ liệu"
@@ -393,7 +393,7 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
     }
 
     return (
-      <div className="relative z-0 isolate rounded-[22px] border border-black/[0.06] dark:border-white/[0.06] bg-white dark:bg-[#141418]/95 overflow-hidden shadow-[0_8px_28px_rgba(0,0,0,0.04)] dark:shadow-[0_8px_28px_rgba(0,0,0,0.4)]">
+      <div className="relative z-0 isolate rounded-[22px] bg-white dark:bg-[#1c1c1e] overflow-hidden shadow-[0_8px_28px_rgba(0,0,0,0.04)] dark:shadow-[0_8px_28px_rgba(0,0,0,0.45)]">
 
         <div ref={tableStageRef} className="relative">
           {/* Full-Width 120fps Apple Insertion Rail (renders cleanly above sticky Actions column) */}
@@ -407,7 +407,7 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
               }}
             >
               <div className="relative h-[2.5px] w-full rounded-full bg-[#0071e3] dark:bg-[#0A84FF] shadow-[0_0_10px_rgba(0,113,227,0.45)]">
-                <span className="absolute -left-1 -top-[3.75px] w-[10px] h-[10px] rounded-full bg-white dark:bg-[#141418] border-[2.5px] border-[#0071e3] dark:border-[#0A84FF] shadow-[0_1px_4px_rgba(0,113,227,0.4)]" />
+                <span className="absolute -left-1 -top-[3.75px] w-[10px] h-[10px] rounded-full bg-white dark:bg-[#1c1c1e] border-[2.5px] border-[#0071e3] dark:border-[#0A84FF] shadow-[0_1px_4px_rgba(0,113,227,0.4)]" />
                 <span className="absolute left-5 -top-[10px] px-2.5 py-[1.5px] rounded-full bg-[#0071e3] dark:bg-[#0A84FF] text-white text-[10px] font-semibold tracking-[0.01em] shadow-[0_2px_8px_rgba(0,113,227,0.38)]">
                   Chèn tại đây
                 </span>
@@ -561,7 +561,7 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
                   aria-multiselectable="true"
                   className="w-full text-left text-[13px] text-[#1d1d1f] dark:text-[#f5f5f7]"
                 >
-                  <thead className="bg-[#f8f8fa] dark:bg-[#19191f] border-b border-black/[0.06] dark:border-white/[0.08] text-[12px] font-bold tracking-[0.01em] text-[#1d1d1f] dark:text-[#f5f5f7] select-none sticky top-0 z-20">
+                  <thead className="bg-[#eef0f5] dark:bg-[#25252b] border-b border-black/[0.08] dark:border-white/[0.10] text-[12px] font-bold tracking-[0.01em] text-[#1d1d1f] dark:text-[#f5f5f7] select-none sticky top-0 z-20">
                     <tr>
                       <th className="w-11 min-w-[44px] pl-4 pr-2 py-3 text-center">
                         <input
@@ -577,7 +577,7 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
                       <th className="px-3.5 py-3 whitespace-nowrap min-w-[130px]">Đường Dẫn</th>
                       <th className="px-3.5 py-3 whitespace-nowrap min-w-[110px]">Danh Mục</th>
                       <th className="px-3.5 py-3 whitespace-nowrap min-w-[130px] max-w-[240px]">Ghi Chú</th>
-                      <th className="sticky right-0 z-20 px-4 py-3 text-right whitespace-nowrap w-[96px] min-w-[96px] bg-[#f8f8fa] dark:bg-[#19191f] border-l border-black/[0.06] dark:border-white/[0.08]">Thao Tác</th>
+                      <th className="sticky right-0 z-20 px-4 py-3 text-right whitespace-nowrap w-[96px] min-w-[96px] bg-[#eef0f5] dark:bg-[#25252b] border-l border-black/[0.06] dark:border-white/[0.08]">Thao Tác</th>
                     </tr>
                   </thead>
                   <tbody
@@ -793,7 +793,7 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
                   aria-multiselectable="true"
                   className="w-full text-left text-[13px] text-[#1d1d1f] dark:text-white"
                 >
-                  <thead className="bg-[#f8f8fa] dark:bg-[#19191f] border-b border-black/[0.06] dark:border-white/[0.08] text-[12px] font-bold tracking-[0.01em] text-[#1d1d1f] dark:text-[#f5f5f7] select-none sticky top-0 z-20">
+                  <thead className="bg-[#eef0f5] dark:bg-[#25252b] border-b border-black/[0.08] dark:border-white/[0.10] text-[12px] font-bold tracking-[0.01em] text-[#1d1d1f] dark:text-[#f5f5f7] select-none sticky top-0 z-20">
                     <tr>
                       <th className="w-11 min-w-[44px] pl-4 pr-2 py-3 text-center">
                         <input
@@ -810,7 +810,7 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
                       <th className="px-3.5 py-3 whitespace-nowrap min-w-[190px]">Mật Khẩu</th>
                       <th className="px-3.5 py-3 whitespace-nowrap min-w-[130px]">Trang Đăng Nhập</th>
                       <th className="px-3.5 py-3 whitespace-nowrap min-w-[120px] max-w-[240px]">Ghi Chú</th>
-                      <th className="sticky right-0 z-20 px-4 py-3 text-right whitespace-nowrap w-[96px] min-w-[96px] bg-[#f8f8fa] dark:bg-[#19191f] border-l border-black/[0.06] dark:border-white/[0.08]">Thao Tác</th>
+                      <th className="sticky right-0 z-20 px-4 py-3 text-right whitespace-nowrap w-[96px] min-w-[96px] bg-[#eef0f5] dark:bg-[#25252b] border-l border-black/[0.06] dark:border-white/[0.08]">Thao Tác</th>
                     </tr>
                   </thead>
                   <tbody
@@ -1021,7 +1021,7 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
                   aria-multiselectable="true"
                   className="w-full text-left text-[13px] text-[#1d1d1f] dark:text-white"
                 >
-                  <thead className="bg-[#f8f8fa] dark:bg-[#19191f] border-b border-black/[0.06] dark:border-white/[0.08] text-[12px] font-bold tracking-[0.01em] text-[#1d1d1f] dark:text-[#f5f5f7] select-none sticky top-0 z-20">
+                  <thead className="bg-[#eef0f5] dark:bg-[#25252b] border-b border-black/[0.08] dark:border-white/[0.10] text-[12px] font-bold tracking-[0.01em] text-[#1d1d1f] dark:text-[#f5f5f7] select-none sticky top-0 z-20">
                     <tr>
                       <th className="w-11 min-w-[44px] pl-4 pr-2 py-3 text-center">
                         <input
@@ -1037,7 +1037,7 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
                       <th className="px-3.5 py-3 whitespace-nowrap min-w-[240px] max-w-[550px]">Địa Chỉ Cửa Hàng</th>
                       <th className="px-3.5 py-3 whitespace-nowrap min-w-[110px]">Khu Vực / Loại</th>
                       <th className="px-3.5 py-3 whitespace-nowrap min-w-[130px]">Google Maps</th>
-                      <th className="sticky right-0 z-20 px-4 py-3 text-right whitespace-nowrap w-[128px] min-w-[128px] bg-[#f8f8fa] dark:bg-[#19191f] border-l border-black/[0.06] dark:border-white/[0.08]">Thao Tác</th>
+                      <th className="sticky right-0 z-20 px-4 py-3 text-right whitespace-nowrap w-[128px] min-w-[128px] bg-[#eef0f5] dark:bg-[#25252b] border-l border-black/[0.06] dark:border-white/[0.08]">Thao Tác</th>
                     </tr>
                   </thead>
                   <tbody

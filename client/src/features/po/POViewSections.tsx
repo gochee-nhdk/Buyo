@@ -31,6 +31,19 @@ export interface SupplierPOGroup {
 export const SUPPLIER_GROUP_INITIAL_ROWS = 12;
 const SUPPLIER_GROUP_ROW_STEP = 20;
 
+const PO_TABLE_COLGROUP = (
+  <colgroup>
+    <col className="w-[40px]" />
+    <col className="w-[124px]" />
+    <col className="w-[18%]" />
+    <col className="w-[104px]" />
+    <col />
+    <col className="w-[132px]" />
+    <col className="w-[132px]" />
+    <col className="w-[214px]" />
+  </colgroup>
+);
+
 interface POColumnHeaderButtonProps {
   label: string;
   popoverKey: POColumnPopoverKey;
@@ -38,7 +51,7 @@ interface POColumnHeaderButtonProps {
   isFiltered: boolean;
   isSorted: boolean;
   sortDir: POSortDir;
-  align?: 'left' | 'right';
+  align?: 'left' | 'center' | 'right';
   onOpen: (e: React.MouseEvent<HTMLButtonElement>, key: POColumnPopoverKey) => void;
 }
 
@@ -61,7 +74,11 @@ const POColumnHeaderButton: React.FC<POColumnHeaderButtonProps> = ({
       aria-expanded={openPopover === popoverKey}
       className={cn(
         'inline-flex items-center gap-1.5 py-1 px-2 rounded-[9px] font-bold transition-[background-color,color,transform] duration-micro ease-spring active:scale-[0.97] cursor-pointer',
-        align === 'right' ? 'justify-end -mr-2' : '-ml-2',
+        align === 'right'
+          ? 'justify-end'
+          : align === 'center'
+            ? 'justify-center'
+            : '-ml-2',
         isActive
           ? 'bg-[#0071e3]/12 dark:bg-[#0a84ff]/20 text-[#0071e3] dark:text-[#64b5ff]'
           : 'text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.05] dark:hover:bg-white/[0.08]'
@@ -151,18 +168,9 @@ export const POListSection: React.FC<POListSectionProps> = React.memo(
       <div className="[contain:layout_style]">
         {isDesktop ? (
           <div className="overflow-x-auto scrollbar-thin">
-            <table className="w-full min-w-[960px] table-fixed text-left border-collapse text-[13px] text-[#1d1d1f] dark:text-[#f5f5f7]">
-              <colgroup>
-                <col className="w-[40px]" />
-                <col className="w-[124px]" />
-                <col className="w-[19%]" />
-                <col className="w-[104px]" />
-                <col />
-                <col className="w-[126px]" />
-                <col className="w-[118px]" />
-                <col className="w-[172px]" />
-              </colgroup>
-              <thead className="bg-[#f8f8fa] dark:bg-[#19191f] border-b border-black/[0.06] dark:border-white/[0.08] text-[12px] font-bold tracking-[0.01em] text-[#1d1d1f] dark:text-[#f5f5f7] select-none">
+            <table className="w-full min-w-[1060px] table-fixed text-left border-collapse text-[13px] text-[#1d1d1f] dark:text-[#f5f5f7]">
+              {PO_TABLE_COLGROUP}
+              <thead className="bg-[#eef0f5] dark:bg-[#25252b] border-b border-black/[0.08] dark:border-white/[0.10] text-[12px] font-bold tracking-[0.01em] text-[#1d1d1f] dark:text-[#f5f5f7] select-none">
                 <tr>
                   <th className="pl-3 pr-1.5 py-2.5 text-center">
                     <input
@@ -207,7 +215,7 @@ export const POListSection: React.FC<POListSectionProps> = React.memo(
                     />
                   </th>
                   <th className="py-2.5 px-2 whitespace-nowrap">Mặt Hàng &amp; Mã Hàng</th>
-                  <th className="py-2.5 pl-2 pr-4 whitespace-nowrap text-right">
+                  <th className="py-2.5 pl-2 pr-5 whitespace-nowrap text-right">
                     <POColumnHeaderButton
                       label="Tổng Tiền Hàng"
                       popoverKey="grandTotal"
@@ -219,7 +227,7 @@ export const POListSection: React.FC<POListSectionProps> = React.memo(
                       onOpen={onOpenColumnPopover}
                     />
                   </th>
-                  <th className="py-2.5 pl-3 pr-2 whitespace-nowrap">
+                  <th className="py-2.5 px-3 whitespace-nowrap text-center">
                     <POColumnHeaderButton
                       label="Trạng Thái"
                       popoverKey="status"
@@ -227,10 +235,11 @@ export const POListSection: React.FC<POListSectionProps> = React.memo(
                       isFiltered={statusFilters.length > 0 || checkFilter !== 'all'}
                       isSorted={sortKey === 'status'}
                       sortDir={sortDir}
+                      align="center"
                       onOpen={onOpenColumnPopover}
                     />
                   </th>
-                  <th className="py-2.5 pl-2 pr-3 whitespace-nowrap text-right">Thao Tác</th>
+                  <th className="py-2.5 pl-2 pr-4 whitespace-nowrap text-right">Thao Tác</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-black/[0.045] dark:divide-white/[0.055]">
@@ -268,7 +277,7 @@ export const POListSection: React.FC<POListSectionProps> = React.memo(
         {hasMoreRows && (
           <div
             ref={loadMoreRef}
-            className="py-3 px-4 border-t border-black/[0.05] dark:border-white/[0.07] flex items-center justify-center bg-[#fafafa] dark:bg-[#17171c]"
+            className="py-3 px-4 border-t border-black/[0.05] dark:border-white/[0.07] flex items-center justify-center bg-[#f5f6fa] dark:bg-[#222228]"
           >
             <button
               type="button"
@@ -362,26 +371,13 @@ export const POSupplierSection: React.FC<POSupplierSectionProps> = React.memo(
       }));
     }, []);
 
-    const supplierColGroup = (
-      <colgroup>
-        <col className="w-[40px]" />
-        <col className="w-[124px]" />
-        <col className="w-[19%]" />
-        <col className="w-[104px]" />
-        <col />
-        <col className="w-[126px]" />
-        <col className="w-[118px]" />
-        <col className="w-[172px]" />
-      </colgroup>
-    );
-
     return (
       <div className="[contain:layout_style]">
         {/* Shared Interactive Column Header - 1:1 identical surface, height, and column alignment with POListSection */}
         {isDesktop && visibleSupplierGroups.length > 0 && (
-          <div className="overflow-x-auto scrollbar-none bg-[#f8f8fa] dark:bg-[#19191f] border-b border-black/[0.06] dark:border-white/[0.08]">
-            <table className="w-full min-w-[960px] table-fixed text-left border-collapse text-[12px] select-none">
-              {supplierColGroup}
+          <div className="overflow-x-auto scrollbar-none bg-[#eef0f5] dark:bg-[#25252b] border-b border-black/[0.08] dark:border-white/[0.10]">
+            <table className="w-full min-w-[1060px] table-fixed text-left border-collapse text-[12px] select-none">
+              {PO_TABLE_COLGROUP}
               <thead className="text-[#1d1d1f] dark:text-[#f5f5f7] font-bold tracking-[0.01em]">
                 <tr>
                   <th className="pl-3 pr-1.5 py-2.5 text-center">
@@ -427,7 +423,7 @@ export const POSupplierSection: React.FC<POSupplierSectionProps> = React.memo(
                     />
                   </th>
                   <th className="py-2.5 px-2 whitespace-nowrap">Mặt Hàng &amp; Mã Hàng</th>
-                  <th className="py-2.5 pl-2 pr-4 whitespace-nowrap text-right">
+                  <th className="py-2.5 pl-2 pr-5 whitespace-nowrap text-right">
                     <POColumnHeaderButton
                       label="Tổng Tiền Hàng"
                       popoverKey="grandTotal"
@@ -439,7 +435,7 @@ export const POSupplierSection: React.FC<POSupplierSectionProps> = React.memo(
                       onOpen={onOpenColumnPopover}
                     />
                   </th>
-                  <th className="py-2.5 pl-3 pr-2 whitespace-nowrap">
+                  <th className="py-2.5 px-3 whitespace-nowrap text-center">
                     <POColumnHeaderButton
                       label="Trạng Thái"
                       popoverKey="status"
@@ -447,10 +443,11 @@ export const POSupplierSection: React.FC<POSupplierSectionProps> = React.memo(
                       isFiltered={statusFilters.length > 0 || checkFilter !== 'all'}
                       isSorted={sortKey === 'status'}
                       sortDir={sortDir}
+                      align="center"
                       onOpen={onOpenColumnPopover}
                     />
                   </th>
-                  <th className="py-2.5 pl-2 pr-3 whitespace-nowrap text-right">Thao Tác</th>
+                  <th className="py-2.5 pl-2 pr-4 whitespace-nowrap text-right">Thao Tác</th>
                 </tr>
               </thead>
             </table>
@@ -468,11 +465,16 @@ export const POSupplierSection: React.FC<POSupplierSectionProps> = React.memo(
               <div
                 key={group.key}
                 className={cn(
-                  'bg-white dark:bg-[#141418]',
+                  'bg-white dark:bg-[#1c1c1e]',
                   !isExpanded && '[content-visibility:auto] [contain-intrinsic-size:auto_52px]'
                 )}
               >
-                <div className="px-3 sm:px-3.5 py-2.5 bg-[#f5f6f8]/75 dark:bg-[#1a1a21] hover:bg-[#eef0f5] dark:hover:bg-[#22222c] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-2.5 transition-colors duration-micro select-none">
+                <div
+                  className={cn(
+                    'px-3 sm:px-3.5 py-2.5 bg-[#f5f6fa] dark:bg-[#23232a] hover:bg-[#ebedf4] dark:hover:bg-[#2c2c35] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-2.5 transition-colors duration-micro select-none',
+                    isExpanded && 'border-l-[3px] border-l-[#0071e3]/75 dark:border-l-[#0a84ff]/80'
+                  )}
+                >
                   <div className="flex items-start sm:items-center gap-2 min-w-0 sm:flex-1">
                     <button
                       type="button"
@@ -551,8 +553,8 @@ export const POSupplierSection: React.FC<POSupplierSectionProps> = React.memo(
                   <div>
                     {isDesktop ? (
                       <div className="overflow-x-auto scrollbar-thin border-t border-black/[0.045] dark:border-white/[0.06]">
-                        <table className="w-full min-w-[960px] table-fixed text-left border-collapse text-[13px] text-[#1d1d1f] dark:text-[#f5f5f7]">
-                          {supplierColGroup}
+                        <table className="w-full min-w-[1060px] table-fixed text-left border-collapse text-[13px] text-[#1d1d1f] dark:text-[#f5f5f7]">
+                          {PO_TABLE_COLGROUP}
                           <tbody className="divide-y divide-black/[0.045] dark:divide-white/[0.055]">
                             {visibleGroupRows.map((row) => (
                               <PODesktopRow
@@ -587,7 +589,7 @@ export const POSupplierSection: React.FC<POSupplierSectionProps> = React.memo(
                       </div>
                     )}
                     {remainingGroupRows > 0 && (
-                      <div className="py-2 px-4 border-t border-black/[0.04] dark:border-white/[0.06] flex items-center justify-center bg-[#fafafa] dark:bg-[#17171c]">
+                      <div className="py-2 px-4 border-t border-black/[0.04] dark:border-white/[0.06] flex items-center justify-center bg-[#f5f6fa] dark:bg-[#222228]">
                         <button
                           type="button"
                           onClick={() => handleShowMoreGroupRows(group.key, group.rows.length)}
@@ -607,7 +609,7 @@ export const POSupplierSection: React.FC<POSupplierSectionProps> = React.memo(
         {hasMoreGroups && (
           <div
             ref={loadMoreGroupsRef}
-            className="py-3 px-4 border-t border-black/[0.05] dark:border-white/[0.07] flex items-center justify-center gap-3 bg-[#fafafa] dark:bg-[#17171c]"
+            className="py-3 px-4 border-t border-black/[0.05] dark:border-white/[0.07] flex items-center justify-center gap-3 bg-[#f5f6fa] dark:bg-[#222228]"
           >
             <span className="text-[12px] font-medium text-[#6e6e73] dark:text-[#a1a1a6] tabular-nums">
               Đang hiển thị {visibleSupplierGroups.length}/{totalSupplierCount} nhà cung cấp

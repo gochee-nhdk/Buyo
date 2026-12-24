@@ -869,9 +869,9 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose }) =
             </div>
 
             {/* Desktop Item Table (>= sm) */}
-            <div className="hidden sm:block rounded-[16px] border border-black/[0.06] dark:border-white/[0.08] overflow-x-auto bg-white dark:bg-[#141418]/95">
+            <div className="hidden sm:block rounded-[16px] overflow-x-auto bg-white dark:bg-[#1c1c1e] shadow-[0_1px_4px_rgba(0,0,0,0.04)] dark:shadow-none">
               <table className="w-full text-left border-collapse text-[12.5px]">
-                <thead className="bg-[#f5f5f7] dark:bg-[#1b1b22] border-b border-black/[0.06] dark:border-white/[0.08] text-[11.5px] font-bold tracking-[0.01em] text-[#1d1d1f] dark:text-[#f5f5f7] select-none">
+                <thead className="bg-[#eef0f5] dark:bg-[#25252b] border-b border-black/[0.08] dark:border-white/[0.10] text-[11.5px] font-bold tracking-[0.01em] text-[#1d1d1f] dark:text-[#f5f5f7] select-none">
                   <tr>
                     <th className="py-2 px-3 whitespace-nowrap min-w-[152px]">Mã Hàng / Barcode</th>
                     <th className="py-2 px-3 whitespace-nowrap">Tên Mặt Hàng</th>
@@ -881,9 +881,9 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose }) =
                     <th className="py-2 px-3 whitespace-nowrap text-right">Thành Tiền</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-black/[0.045] dark:divide-white/[0.055]">
+                <tbody className="divide-y divide-black/[0.05] dark:divide-white/[0.06]">
                   {activePo.items.map((item) => (
-                    <tr key={item.lineNo} className="hover:bg-[#f2f5fa] dark:hover:bg-[#262630] transition-colors duration-micro">
+                    <tr key={item.lineNo} className="hover:bg-[#f2f6fc] dark:hover:bg-[#26262e] transition-colors duration-micro">
                       <td className="py-2.5 px-3 align-top whitespace-nowrap min-w-[152px]">
                         <div className="flex flex-col items-start gap-0.5">
                           <QuickCopyChip

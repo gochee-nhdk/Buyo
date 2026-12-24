@@ -7,19 +7,19 @@ import { QuickCopyChip } from './QuickCopyChip';
 export const PO_STATUS_BADGE: Record<POComputedStatus, { label: string; className: string }> = {
   due_today: {
     label: 'Giao hôm nay',
-    className: 'bg-[#f59e0b]/14 dark:bg-[#f59e0b]/22 text-[#b45309] dark:text-[#fbbf24]',
+    className: 'bg-[#f59e0b]/15 dark:bg-[#f59e0b]/22 text-[#b45309] dark:text-[#fcd34d]',
   },
   overdue: {
     label: 'Quá hạn',
-    className: 'bg-[#ff3b30]/14 dark:bg-[#ff453a]/22 text-[#d70015] dark:text-[#ff6961]',
+    className: 'bg-[#ff3b30]/14 dark:bg-[#ff453a]/24 text-[#c81e1e] dark:text-[#ff7b72]',
   },
   scheduled: {
     label: 'Chờ giao',
-    className: 'bg-[#0071e3]/13 dark:bg-[#0a84ff]/22 text-[#0071e3] dark:text-[#5ac8fa]',
+    className: 'bg-[#0071e3]/13 dark:bg-[#0a84ff]/24 text-[#0066cc] dark:text-[#64d2ff]',
   },
   partially_received: {
     label: 'Về một phần',
-    className: 'bg-[#5856d6]/12 dark:bg-[#5e5ce6]/22 text-[#5856d6] dark:text-[#a29bfe]',
+    className: 'bg-[#5856d6]/13 dark:bg-[#5e5ce6]/24 text-[#4c46c9] dark:text-[#b4b2ff]',
   },
   received: {
     label: 'Đã nhận đủ',
@@ -27,7 +27,7 @@ export const PO_STATUS_BADGE: Record<POComputedStatus, { label: string; classNam
   },
   cancelled: {
     label: 'Đã huỷ',
-    className: 'bg-black/[0.06] dark:bg-white/[0.1] text-[#6e6e73] dark:text-[#a1a1a6]',
+    className: 'bg-[#eceef2] dark:bg-[#2e2e36] text-[#555558] dark:text-[#c7c7cc]',
   },
 };
 
@@ -95,8 +95,8 @@ export const PODesktopRow: React.FC<PORowProps> = React.memo(
         className={cn(
           'group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5AC8FA]',
           checked
-            ? 'bg-[#ebf3fc] dark:bg-[#172536] hover:bg-[#e1eefc] dark:hover:bg-[#1e324a]'
-            : 'bg-white dark:bg-[#141418] hover:bg-[#f2f5fa] dark:hover:bg-[#22222b]'
+            ? 'bg-[#e8f2ff] dark:bg-[#17283d] hover:bg-[#dcebff] dark:hover:bg-[#1d334f]'
+            : 'bg-white dark:bg-[#1c1c1e] hover:bg-[#f2f6fc] dark:hover:bg-[#26262e]'
         )}
       >
         <td className="pl-3 pr-1.5 py-2.5 text-center align-middle" onClick={(e) => onToggleCheck(e, po.id)}>
@@ -217,15 +217,15 @@ export const PODesktopRow: React.FC<PORowProps> = React.memo(
             </span>
           </div>
         </td>
-        <td className="py-2.5 pl-2 pr-4 align-middle text-right font-semibold tabular-nums text-[12.5px] text-[#1d1d1f] dark:text-[#f5f5f7] whitespace-nowrap">
+        <td className="py-2.5 pl-2 pr-5 align-middle text-right font-semibold tabular-nums text-[12.5px] text-[#1d1d1f] dark:text-[#f5f5f7] whitespace-nowrap">
           {grandTotalLabel}
         </td>
-        <td className="py-2.5 pl-3 pr-2 align-middle whitespace-nowrap">
+        <td className="py-2.5 px-3 align-middle text-center whitespace-nowrap">
           <span className={cn('inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold whitespace-nowrap', badge.className)}>
             {badge.label}
           </span>
         </td>
-        <td className="py-2.5 pl-2 pr-3 align-middle text-right whitespace-nowrap">
+        <td className="py-2.5 pl-2 pr-4 align-middle text-right whitespace-nowrap">
           {isPending ? (
             <div className="inline-flex items-center justify-end gap-1.5">
               <button
@@ -233,7 +233,7 @@ export const PODesktopRow: React.FC<PORowProps> = React.memo(
                 disabled={isBusy}
                 title="Đánh dấu đơn đã nhận đủ hàng"
                 onClick={(e) => onQuickMarkReceived(e, po)}
-                className="group/btn inline-flex items-center justify-center gap-1 h-7 px-2.5 rounded-full text-[11px] font-semibold bg-emerald-500/12 dark:bg-emerald-500/18 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-600 dark:hover:bg-emerald-600 hover:text-white active:scale-[0.96] transition-[background-color,color,transform] duration-micro ease-spring disabled:opacity-60 cursor-pointer"
+                className="group/btn inline-flex items-center justify-center gap-1 h-7 px-2.5 rounded-full text-[11px] font-semibold bg-emerald-500/14 dark:bg-emerald-500/20 text-[#047857] dark:text-[#34d399] hover:bg-emerald-600 dark:hover:bg-emerald-500 hover:text-white active:scale-[0.96] transition-[background-color,color,transform] duration-micro ease-spring disabled:opacity-60 cursor-pointer"
               >
                 <SFCheckmark size={10} className="shrink-0" />
                 <span>Đã nhận</span>
@@ -253,8 +253,8 @@ export const PODesktopRow: React.FC<PORowProps> = React.memo(
                 className={cn(
                   'group/btn inline-flex items-center justify-center gap-1 h-7 px-2.5 rounded-full text-[11px] font-semibold active:scale-[0.96] transition-[background-color,color,transform] duration-micro ease-spring disabled:opacity-60 cursor-pointer',
                   isUnreceivedChecked
-                    ? 'bg-amber-500/12 dark:bg-amber-500/18 text-amber-700 dark:text-amber-300 hover:bg-amber-600 dark:hover:bg-amber-500 hover:text-white'
-                    : 'bg-black/[0.045] dark:bg-white/[0.07] text-[#6e6e73] dark:text-[#a1a1a6] hover:bg-amber-500/14 dark:hover:bg-amber-500/22 hover:text-amber-700 dark:hover:text-amber-300'
+                    ? 'bg-amber-500/14 dark:bg-amber-500/20 text-[#b45309] dark:text-[#fbbf24] hover:bg-amber-600 dark:hover:bg-amber-500 hover:text-white'
+                    : 'bg-[#eceef2] dark:bg-[#2e2e36] text-[#3a3a3c] dark:text-[#d1d1d6] hover:bg-amber-500/14 dark:hover:bg-amber-500/22 hover:text-[#b45309] dark:hover:text-[#fbbf24]'
                 )}
               >
                 {isUnreceivedChecked ? (
@@ -266,7 +266,7 @@ export const PODesktopRow: React.FC<PORowProps> = React.memo(
               </button>
             </div>
           ) : (
-            <span className="inline-flex items-center justify-center h-7 px-3 rounded-full text-[11px] font-semibold bg-black/[0.045] dark:bg-white/[0.08] text-[#1d1d1f] dark:text-[#f5f5f7] group-hover:bg-[#0071e3]/12 group-hover:text-[#0066cc] dark:group-hover:bg-[#0a84ff]/20 dark:group-hover:text-[#64d2ff] transition-colors duration-micro">
+            <span className="inline-flex items-center justify-center h-7 px-3 rounded-full text-[11px] font-semibold bg-[#eceef2] dark:bg-[#2e2e36] text-[#1d1d1f] dark:text-[#f5f5f7] group-hover:bg-[#0071e3]/14 group-hover:text-[#0066cc] dark:group-hover:bg-[#0a84ff]/22 dark:group-hover:text-[#64d2ff] transition-colors duration-micro">
               Chi tiết
             </span>
           )}
@@ -296,7 +296,7 @@ export const POMobileCard: React.FC<PORowProps> = React.memo(
             onSelect(po.id);
           }
         }}
-        className="po-row-perf p-4 space-y-2 hover:bg-[#f5f7fa] dark:hover:bg-[#22222b] active:bg-black/[0.03] dark:active:bg-white/[0.05] transition-colors duration-micro cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5AC8FA]"
+        className="po-row-perf p-4 space-y-2 bg-white dark:bg-[#1c1c1e] hover:bg-[#f2f6fc] dark:hover:bg-[#26262e] active:bg-black/[0.03] dark:active:bg-white/[0.05] transition-colors duration-micro cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5AC8FA]"
       >
         <div className="flex items-center justify-between gap-2">
           <div className="inline-flex items-center gap-1.5 min-w-0">
@@ -311,6 +311,7 @@ export const POMobileCard: React.FC<PORowProps> = React.memo(
               label="số PO"
               size="sm"
               stopPropagation
+              noTruncate
             />
           </div>
           <span className={cn('px-2.5 py-0.5 rounded-full text-[11px] font-semibold whitespace-nowrap', badge.className)}>
@@ -363,7 +364,7 @@ export const POMobileCard: React.FC<PORowProps> = React.memo(
               type="button"
               disabled={isBusy}
               onClick={(e) => onQuickMarkReceived(e, po)}
-              className="group/btn inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full text-[12px] font-semibold bg-emerald-500/14 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-600 dark:hover:bg-emerald-600 hover:text-white active:scale-[0.96] transition-[background-color,color,transform] duration-200 ease-spring disabled:opacity-60 cursor-pointer"
+              className="group/btn inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full text-[12px] font-semibold bg-emerald-500/14 dark:bg-emerald-500/20 text-[#047857] dark:text-[#34d399] hover:bg-emerald-600 dark:hover:bg-emerald-500 hover:text-white active:scale-[0.96] transition-[background-color,color,transform] duration-200 ease-spring disabled:opacity-60 cursor-pointer"
             >
               <SFCheckmark size={11} className="transition-transform duration-200 ease-spring group-hover/btn:scale-110" />
               <span>Đã nhận</span>
@@ -376,8 +377,8 @@ export const POMobileCard: React.FC<PORowProps> = React.memo(
               className={cn(
                 'group/btn inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full text-[12px] font-semibold active:scale-[0.96] transition-[background-color,color,transform] duration-200 ease-spring disabled:opacity-60 cursor-pointer',
                 isUnreceivedChecked
-                  ? 'bg-amber-500/12 dark:bg-amber-500/18 text-amber-700 dark:text-amber-300 hover:bg-amber-600 dark:hover:bg-amber-500 hover:text-white'
-                  : 'bg-black/[0.045] dark:bg-white/[0.07] text-[#6e6e73] dark:text-[#a1a1a6] hover:bg-amber-500/14 dark:hover:bg-amber-500/22 hover:text-amber-700 dark:hover:text-amber-300'
+                  ? 'bg-amber-500/14 dark:bg-amber-500/20 text-[#b45309] dark:text-[#fbbf24] hover:bg-amber-600 dark:hover:bg-amber-500 hover:text-white'
+                  : 'bg-[#eceef2] dark:bg-[#2e2e36] text-[#3a3a3c] dark:text-[#d1d1d6] hover:bg-amber-500/14 dark:hover:bg-amber-500/22 hover:text-[#b45309] dark:hover:text-[#fbbf24]'
               )}
             >
               {isUnreceivedChecked ? (

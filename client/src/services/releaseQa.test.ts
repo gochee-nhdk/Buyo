@@ -395,6 +395,54 @@ async function runTests() {
     '10.3: Backup file input must omit `accept` attribute so iOS/iPadOS Files picker never greys out .buyobackup/.fmbackup files'
   );
 
+  // 11. PO Table Geometry & 5-Layer Solid-Surface Anti-Regression Guards
+  const poViewSectionsSrc = fs.readFileSync(
+    path.join(srcRoot, 'features', 'po', 'POViewSections.tsx'),
+    'utf8'
+  );
+  const colgroupBlockMatch = poViewSectionsSrc.match(
+    /const\s+PO_TABLE_COLGROUP\s*=\s*\([\s\S]*?<\/colgroup>\s*\);/
+  );
+  const colgroupUsageCount = (poViewSectionsSrc.match(/\{PO_TABLE_COLGROUP\}/g) || []).length;
+  const colWidths = colgroupBlockMatch
+    ? Array.from(colgroupBlockMatch[0].matchAll(/w-\[(\d+)px\]/g)).map((m) => Number(m[1]))
+    : [];
+  const lastActionColWidth = colWidths.length > 0 ? colWidths[colWidths.length - 1] : 0;
+  const tableMinWidths = Array.from(poViewSectionsSrc.matchAll(/min-w-\[(\d+)px\]/g)).map((m) =>
+    Number(m[1])
+  );
+  assert(
+    Boolean(colgroupBlockMatch) &&
+      colgroupUsageCount >= 3 &&
+      lastActionColWidth >= 208 &&
+      tableMinWidths.length >= 3 &&
+      tableMinWidths.every((w) => w >= 1040),
+    `11.1: POViewSections shares PO_TABLE_COLGROUP across list & supplier views with Thao Tac >= 208px (got ${lastActionColWidth}px) and table min-w >= 1040px`
+  );
+
+  const poSurfaceFiles = [
+    'PurchaseOrdersPage.tsx',
+    'POTableRow.tsx',
+    'POViewSections.tsx',
+    'POActiveFilterStrip.tsx',
+    'PODetailDrawer.tsx',
+  ];
+  const sunkenPoViolations = poSurfaceFiles.filter((fileName) =>
+    fs
+      .readFileSync(path.join(srcRoot, 'features', 'po', fileName), 'utf8')
+      .includes('dark:bg-[#141418]')
+  );
+  const poTableRowSrc = fs.readFileSync(
+    path.join(srcRoot, 'features', 'po', 'POTableRow.tsx'),
+    'utf8'
+  );
+  assert(
+    sunkenPoViolations.length === 0 &&
+      poViewSectionsSrc.includes('bg-[#eef0f5] dark:bg-[#25252b]') &&
+      poTableRowSrc.includes('bg-white dark:bg-[#1c1c1e]'),
+    `11.2: PO module has zero sunken dark:bg-[#141418] surfaces (found: ${sunkenPoViolations.join(', ')}) and separates thead (#eef0f5/#25252b) from tbody (#ffffff/#1c1c1e)`
+  );
+
   console.log('\n=== ALL COMMERCIAL RELEASE QA UNIT TESTS PASSED! ===');
 }
 
