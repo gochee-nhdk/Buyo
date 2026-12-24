@@ -3888,7 +3888,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                         "w-8 h-8 rounded-full flex items-center justify-center",
                         SPRING_ICON_BTN,
                         isTextEffectsOpen || textEffects.shadowEnabled || textEffects.strokeEnabled || textEffects.blurEnabled
-                          ? "bg-[#007AFF]/25 text-[#60a5fa] ring-1 ring-[#007AFF]/45"
+                          ? "bg-[#007AFF]/25 text-[#60a5fa]"
                           : "bg-white/[0.08] text-white/80 hover:text-white hover:bg-white/[0.15]"
                       )}
                       title="Hiệu ứng chữ: Đổ bóng, Viền chữ, Làm mờ"
@@ -4103,10 +4103,10 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                                         aria-expanded={isStrokeColorOpen}
                                         aria-label="Chọn màu viền chữ"
                                         className={cn(
-                                          "h-7 pl-2 pr-2 rounded-full border flex items-center gap-2 transition-[background-color,border-color,transform] duration-180 ease-spring active:scale-[0.97] cursor-pointer",
+                                          "h-7 pl-2 pr-2 rounded-full flex items-center gap-2 transition-[background-color,transform] duration-180 ease-spring active:scale-[0.97] cursor-pointer",
                                           isStrokeColorOpen
-                                            ? "bg-white/[0.14] border-[#0A84FF]/65"
-                                            : "bg-white/[0.06] border-white/[0.10] hover:bg-white/[0.11]"
+                                            ? "bg-white/[0.16]"
+                                            : "bg-white/[0.08] hover:bg-white/[0.12]"
                                         )}
                                       >
                                         <span
@@ -4220,10 +4220,10 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                   <div className="relative" ref={fontSizePopoverRef}>
                     <div
                       className={cn(
-                        "h-8 px-1 rounded-full border flex items-center gap-0.5 transition-[background-color,border-color] duration-180 ease-spring",
+                        "h-8 px-1 rounded-full flex items-center gap-0.5 transition-[background-color] duration-180 ease-spring",
                         isFontSizeOpen
-                          ? "bg-white/[0.13] border-[#0A84FF]/65 shadow-[0_0_0_2px_rgba(10,132,255,0.18)]"
-                          : "bg-white/[0.08] border-white/[0.10] hover:bg-white/[0.11]"
+                          ? "bg-white/[0.14]"
+                          : "bg-white/[0.08] hover:bg-white/[0.11]"
                       )}
                     >
                       <button
@@ -4239,7 +4239,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                       </button>
 
                       <label
-                        className="h-6 px-2 rounded-full bg-white/[0.07] hover:bg-white/[0.11] focus-within:bg-white/[0.16] focus-within:ring-1 focus-within:ring-[#0A84FF]/75 flex items-center justify-center gap-0.5 cursor-text transition-colors duration-150 ease-spring"
+                        className="h-6 px-2 rounded-full bg-white/[0.07] hover:bg-white/[0.11] focus-within:bg-white/[0.16] flex items-center justify-center gap-0.5 cursor-text transition-colors duration-150 ease-spring"
                         title="Nhập bất kỳ cỡ chữ nào (không giới hạn) hoặc dùng phím ↑/↓"
                       >
                         <input

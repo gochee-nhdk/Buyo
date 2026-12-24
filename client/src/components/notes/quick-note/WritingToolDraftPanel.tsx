@@ -45,7 +45,7 @@ export const WritingToolDraftPanel: React.FC<WritingToolDraftPanelProps> = React
       <div
         role="region"
         aria-label="Bản nháp Writing Tools"
-        className="absolute z-50 px-4 py-3.5 rounded-[22px] bg-white dark:bg-[#1c1c1e] border border-black/[0.1] dark:border-white/[0.15] ring-1 ring-black/[0.04] dark:ring-white/[0.06] shadow-[0_22px_54px_-12px_rgba(0,0,0,0.28)] dark:shadow-[0_26px_64px_-12px_rgba(0,0,0,0.78)] select-none flex flex-col gap-3 transition-[transform,opacity] duration-280 ease-spring apple-draft-card-enter"
+        className="absolute z-50 px-4 py-3.5 rounded-[22px] bg-white dark:bg-[#1c1c1e] border border-black/[0.1] dark:border-white/[0.15] ring-1 ring-black/[0.04] dark:ring-white/[0.06] shadow-[0_22px_54px_-12px_rgba(0,0,0,0.28)] dark:shadow-[0_26px_64px_-12px_rgba(0,0,0,0.78)] select-none flex flex-col gap-3 transition-[transform,opacity,top,bottom,left,right,max-width,max-height] duration-[280ms] ease-spring apple-draft-card-enter"
         style={
           isDraftExpanded && aiDraft
             ? {

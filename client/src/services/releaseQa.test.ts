@@ -772,6 +772,43 @@ async function runTests() {
     '13.5: Spotlight Search (command-palette.tsx) indexes, counts, and navigates directly to Purchase Orders (Đơn PO)'
   );
 
+  // 14. Regression guard: fullscreen/expand toggles must declare explicit geometry transitions (no instant snap)
+  const filePreviewSrc = fs.readFileSync(
+    path.join(srcRoot, 'components', 'notes', 'quick-note', 'FilePreviewLightbox.tsx'),
+    'utf8'
+  );
+  assert(
+    filePreviewSrc.includes('transition-[padding]') &&
+      filePreviewSrc.includes('transition-[max-width,height,max-height,border-radius,padding]'),
+    '14.1: FilePreviewLightbox animates fullscreen expand/collapse smoothly across overlay and modal container'
+  );
+  const draftPanelSrc = fs.readFileSync(
+    path.join(srcRoot, 'components', 'notes', 'quick-note', 'WritingToolDraftPanel.tsx'),
+    'utf8'
+  );
+  assert(
+    draftPanelSrc.includes('transition-[transform,opacity,top,bottom,left,right,max-width,max-height]'),
+    '14.2: WritingToolDraftPanel animates expand/collapse geometry smoothly'
+  );
+  const canvasHelpersSrc = fs.readFileSync(
+    path.join(srcRoot, 'components', 'notes', 'image-editor', 'canvasHelpers.ts'),
+    'utf8'
+  );
+  assert(
+    canvasHelpersSrc.includes('const shaftRetract = Math.min(len, headLength * 0.72)') &&
+      canvasHelpersSrc.includes('ctx.lineTo(shaftEndX, shaftEndY)'),
+    '14.3: ImageEditor arrow retracts shaft inside arrowhead base so round lineCap never pokes past the sharp tip'
+  );
+  const imageEditorSrc = fs.readFileSync(
+    path.join(srcRoot, 'components', 'notes', 'ImageEditorModal.tsx'),
+    'utf8'
+  );
+  assert(
+    !imageEditorSrc.includes('ring-1 ring-[#007AFF]/45') &&
+      !imageEditorSrc.includes('border-[#0A84FF]/65'),
+    '14.4: ImageEditorModal Text Effects button and Font Size pill stay borderless without blue ring borders'
+  );
+
   console.log('\n=== ALL COMMERCIAL RELEASE QA UNIT TESTS PASSED! ===');
 }
 

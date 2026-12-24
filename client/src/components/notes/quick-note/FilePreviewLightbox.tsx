@@ -102,10 +102,11 @@ export const FilePreviewLightbox: React.FC<FilePreviewLightboxProps> = React.mem
         zIndex={10010}
         title={currentFilePreview ? `Xem trước tệp ${currentFilePreview.name}` : 'Xem trước tệp'}
         overlayClassName={cn(
+          'transition-[padding] duration-[320ms] ease-spring',
           isPreviewFullscreen ? 'p-0 sm:p-0' : 'p-3 sm:p-6'
         )}
         contentClassName={cn(
-          'relative bg-white dark:bg-[#1c1c20] flex flex-col overflow-hidden',
+          'relative bg-white dark:bg-[#1c1c20] flex flex-col overflow-hidden transition-[max-width,height,max-height,border-radius,padding] duration-[320ms] ease-spring will-change-[max-width,height,border-radius]',
           isPreviewFullscreen
             ? 'w-full max-w-[100vw] h-[100dvh] max-h-[100dvh] pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)] pl-[env(safe-area-inset-left,0px)] pr-[env(safe-area-inset-right,0px)] rounded-none shadow-none border-0'
             : 'w-full max-w-[1080px] h-[88dvh] max-h-[880px] rounded-[22px] shadow-[0_28px_72px_-12px_rgba(0,0,0,0.42),0_6px_20px_rgba(0,0,0,0.12)] border border-black/[0.08] dark:border-white/[0.12]'
@@ -257,8 +258,8 @@ export const FilePreviewLightbox: React.FC<FilePreviewLightboxProps> = React.mem
               ) : previewTextContent != null ? (
                 <pre
                   className={cn(
-                    'w-full h-full bg-white dark:bg-[#1a1a20] rounded-xl border border-black/[0.08] dark:border-white/10 p-4 text-[12.5px] font-mono text-[#1d1d1f] dark:text-[#f5f5f7] overflow-auto whitespace-pre-wrap select-text',
-                    isPreviewFullscreen ? 'max-w-none' : 'max-w-4xl'
+                    'w-full h-full bg-white dark:bg-[#1a1a20] rounded-xl border border-black/[0.08] dark:border-white/10 p-4 text-[12.5px] font-mono text-[#1d1d1f] dark:text-[#f5f5f7] overflow-auto whitespace-pre-wrap select-text transition-[max-width] duration-[320ms] ease-spring',
+                    isPreviewFullscreen ? 'max-w-[100vw]' : 'max-w-[896px]'
                   )}
                 >
                   {previewTextContent}

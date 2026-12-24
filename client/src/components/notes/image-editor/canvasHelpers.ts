@@ -39,6 +39,10 @@ export function hexToRgba(hex: string, alpha: number): string {
   return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
 
+export function getArrowheadLength(size: number): number {
+  return Math.max(14, size * 2.8);
+}
+
 export function drawArrowhead(
   ctx: CanvasRenderingContext2D,
   fromX: number,
@@ -48,7 +52,7 @@ export function drawArrowhead(
   size: number
 ): void {
   const angle = Math.atan2(toY - fromY, toX - fromX);
-  const headLength = Math.max(14, size * 2.8);
+  const headLength = getArrowheadLength(size);
 
   ctx.save();
   ctx.beginPath();
@@ -748,14 +752,25 @@ function drawAnnotationAndSelection(
     ctx.restore();
   } else if (item.type === 'arrow') {
     const shape = item as ShapeAnnotation;
+    const dx = shape.endX - shape.startX;
+    const dy = shape.endY - shape.startY;
+    const len = Math.hypot(dx, dy);
+    const angle = Math.atan2(dy, dx);
+    const headLength = getArrowheadLength(shape.strokeWidth);
+    // Retract shaft inside the arrowhead base so the rounded stroke cap never pokes past the sharp tip
+    const shaftRetract = Math.min(len, headLength * 0.72);
+    const shaftEndX = shape.endX - shaftRetract * Math.cos(angle);
+    const shaftEndY = shape.endY - shaftRetract * Math.sin(angle);
     ctx.save();
     ctx.strokeStyle = shape.color;
     ctx.lineWidth = shape.strokeWidth;
     ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(shape.startX, shape.startY);
-    ctx.lineTo(shape.endX, shape.endY);
-    ctx.stroke();
+    if (len > headLength * 0.55) {
+      ctx.beginPath();
+      ctx.moveTo(shape.startX, shape.startY);
+      ctx.lineTo(shaftEndX, shaftEndY);
+      ctx.stroke();
+    }
     drawArrowhead(ctx, shape.startX, shape.startY, shape.endX, shape.endY, shape.strokeWidth);
     ctx.restore();
   } else if (item.type === 'text') {
