@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { ScannedDocument, ScannedPage } from '@/types/scanner';
+import type { ScanOcrLine, ScannedDocument, ScannedPage } from '@/types/scanner';
 import {
   scannerStorageService,
   type NewScannedPageInput,
@@ -41,7 +41,11 @@ interface ScannerState {
   ) => Promise<{ doc: ScannedDocument; pages: ScannedPage[] }>;
   deletePage: (docId: string, pageId: string) => Promise<ScannedDocument | null>;
   renameDocument: (docId: string, title: string, tags?: string[]) => Promise<ScannedDocument>;
-  updateDocumentOcr: (docId: string, pageOcrMap: Record<string, string>) => Promise<void>;
+  updateDocumentOcr: (
+    docId: string,
+    pageOcrMap: Record<string, string>,
+    pageOcrLinesMap?: Record<string, ScanOcrLine[]>
+  ) => Promise<void>;
   deleteDocuments: (docIds: string[]) => Promise<void>;
   mergeDocuments: (
     docIds: string[],
@@ -179,8 +183,8 @@ export const useScannerStore = create<ScannerState>((set, get) => ({
     return doc;
   },
 
-  updateDocumentOcr: async (docId, pageOcrMap) => {
-    const doc = await scannerStorageService.updateDocumentOcr(docId, pageOcrMap);
+  updateDocumentOcr: async (docId, pageOcrMap, pageOcrLinesMap) => {
+    const doc = await scannerStorageService.updateDocumentOcr(docId, pageOcrMap, pageOcrLinesMap);
     if (!doc) return;
     const pages = await scannerStorageService.getPagesByDocId(docId);
     set((s) => ({

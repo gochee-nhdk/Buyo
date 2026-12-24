@@ -2,6 +2,7 @@ import type { Quad } from '@/types/scanner';
 
 export interface SharpnessMetrics {
   variance: number;
+  tenengrad: number;
   width: number;
   height: number;
 }
@@ -19,20 +20,15 @@ export interface StabilityState {
 
 const DEFAULT_PATCH_WIDTH = 256;
 
-/**
- * Computes fast Laplacian variance sharpness score on a grayscale center patch
- * (downsampled to <= 256px wide). Higher score = sharper focus.
- */
-export function computeLaplacianVariance(
+function extractCenterGrayPatch(
   rgba: Uint8ClampedArray,
   width: number,
   height: number
-): number {
+): { gray: Float32Array; patchW: number; patchH: number } | null {
   if (width < 3 || height < 3 || rgba.length < width * height * 4) {
-    return 0;
+    return null;
   }
 
-  // Extract center 70% region if large, or full image if small
   const cropW = width > DEFAULT_PATCH_WIDTH ? Math.floor(width * 0.7) : width;
   const cropH = height > DEFAULT_PATCH_WIDTH ? Math.floor(height * 0.7) : height;
   const startX = Math.floor((width - cropW) / 2);
@@ -52,6 +48,21 @@ export function computeLaplacianVariance(
       gray[dstRow + px] = 0.299 * rgba[idx] + 0.587 * rgba[idx + 1] + 0.114 * rgba[idx + 2];
     }
   }
+  return { gray, patchW, patchH };
+}
+
+/**
+ * Computes fast Laplacian variance sharpness score on a grayscale center patch
+ * (downsampled to <= 256px wide). Higher score = sharper focus.
+ */
+export function computeLaplacianVariance(
+  rgba: Uint8ClampedArray,
+  width: number,
+  height: number
+): number {
+  const patch = extractCenterGrayPatch(rgba, width, height);
+  if (!patch) return 0;
+  const { gray, patchW, patchH } = patch;
 
   // 4-neighbor discrete Laplacian kernel: [0, 1, 0; 1, -4, 1; 0, 1, 0]
   let sum = 0;
@@ -78,6 +89,60 @@ export function computeLaplacianVariance(
   const mean = sum / count;
   const variance = sumSq / count - mean * mean;
   return Number.isFinite(variance) && variance > 0 ? variance : 0;
+}
+
+/**
+ * Computes Tenengrad focus metric (mean squared Sobel gradient magnitude)
+ * on the center patch. Resilient against high-frequency sensor noise.
+ */
+export function computeTenengradVariance(
+  rgba: Uint8ClampedArray,
+  width: number,
+  height: number
+): number {
+  const patch = extractCenterGrayPatch(rgba, width, height);
+  if (!patch) return 0;
+  const { gray, patchW, patchH } = patch;
+
+  let energy = 0;
+  let count = 0;
+  for (let y = 1; y < patchH - 1; y += 1) {
+    const row = y * patchW;
+    for (let x = 1; x < patchW - 1; x += 1) {
+      const gx =
+        -gray[row - patchW + x - 1] +
+        gray[row - patchW + x + 1] -
+        2 * gray[row + x - 1] +
+        2 * gray[row + x + 1] -
+        gray[row + patchW + x - 1] +
+        gray[row + patchW + x + 1];
+      const gy =
+        -gray[row - patchW + x - 1] -
+        2 * gray[row - patchW + x] -
+        gray[row - patchW + x + 1] +
+        gray[row + patchW + x - 1] +
+        2 * gray[row + patchW + x] +
+        gray[row + patchW + x + 1];
+      energy += gx * gx + gy * gy;
+      count += 1;
+    }
+  }
+  if (count === 0) return 0;
+  const meanEnergy = energy / count;
+  return Number.isFinite(meanEnergy) && meanEnergy > 0 ? meanEnergy : 0;
+}
+
+/**
+ * Combined Laplacian + Tenengrad focus score for anti-shake best-frame ranking.
+ */
+export function computeSharpnessScore(
+  rgba: Uint8ClampedArray,
+  width: number,
+  height: number
+): number {
+  const lap = computeLaplacianVariance(rgba, width, height);
+  const ten = computeTenengradVariance(rgba, width, height);
+  return lap * 0.65 + ten * 0.08;
 }
 
 /**
@@ -142,15 +207,19 @@ export class AutoCaptureStabilityTracker {
   private readonly requiredMs: number;
   private readonly maxMotionDelta: number;
   private readonly maxQuadDrift: number;
+  private readonly minSharpness: number;
 
   constructor(options?: {
     requiredMs?: number;
     maxMotionDelta?: number;
     maxQuadDrift?: number;
+    minSharpness?: number;
   }) {
-    this.requiredMs = options?.requiredMs ?? 750;
+    this.requiredMs = options?.requiredMs ?? 600;
     this.maxMotionDelta = options?.maxMotionDelta ?? 5.2;
-    this.maxQuadDrift = options?.maxQuadDrift ?? 0.024;
+    // 6px at 320px detection width = 0.01875 normalized drift
+    this.maxQuadDrift = options?.maxQuadDrift ?? 6 / 320;
+    this.minSharpness = options?.minSharpness ?? 0;
   }
 
   reset(): void {
@@ -164,6 +233,7 @@ export class AutoCaptureStabilityTracker {
     quad: Quad | null;
     detected: boolean;
     nowMs: number;
+    sharpness?: number;
   }): StabilityState {
     const motionDelta = computeFrameMotionDelta(this.prevGray, params.gray);
     const quadDrift = params.detected ? computeQuadDrift(this.prevQuad, params.quad) : 1;
@@ -171,8 +241,14 @@ export class AutoCaptureStabilityTracker {
     this.prevGray = params.gray;
     this.prevQuad = params.detected && params.quad ? params.quad : null;
 
+    const sharpnessOk =
+      this.minSharpness <= 0 ||
+      params.sharpness === undefined ||
+      params.sharpness >= this.minSharpness;
+
     const isSteady =
       params.detected &&
+      sharpnessOk &&
       motionDelta <= this.maxMotionDelta &&
       quadDrift <= this.maxQuadDrift;
 
@@ -225,8 +301,42 @@ function releaseCanvas(canvas: HTMLCanvasElement | null): void {
   canvas.height = 0;
 }
 
-function waitMs(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
+function waitNextVideoFrame(video: HTMLVideoElement, fallbackMs: number): Promise<void> {
+  const rvfc = (
+    video as HTMLVideoElement & {
+      requestVideoFrameCallback?: (cb: () => void) => number;
+    }
+  ).requestVideoFrameCallback;
+
+  if (typeof rvfc === 'function') {
+    return new Promise<void>((resolve) => {
+      let settled = false;
+      const done = () => {
+        if (settled) return;
+        settled = true;
+        resolve();
+      };
+      const timer = setTimeout(done, Math.max(40, fallbackMs));
+      try {
+        rvfc.call(video, () => {
+          clearTimeout(timer);
+          done();
+        });
+      } catch {
+        // Fallback timer resolves cleanly
+      }
+    });
+  }
+
+  if (typeof requestAnimationFrame === 'function') {
+    return new Promise<void>((resolve) => {
+      setTimeout(() => {
+        requestAnimationFrame(() => resolve());
+      }, Math.max(16, fallbackMs));
+    });
+  }
+
+  return new Promise((resolve) => setTimeout(resolve, fallbackMs));
 }
 
 async function canvasToJpegBlob(canvas: HTMLCanvasElement, quality = 0.94): Promise<Blob> {
@@ -245,16 +355,16 @@ async function canvasToJpegBlob(canvas: HTMLCanvasElement, quality = 0.94): Prom
 /**
  * Captures the sharpest still frame from an active camera stream:
  * 1) Attempts native ImageCapture.takePhoto() first (hardware AF lock + full still sensor resolution).
- * 2) Falls back to an Anti-Blur 3-Frame Micro-Burst (~70ms spacing) scored by Laplacian Variance
- *    (critical for iOS Safari PWA and browsers without ImageCapture).
+ * 2) Falls back to an Anti-Shake 4-Frame Micro-Burst (~250ms total via requestVideoFrameCallback / rAF)
+ *    scored by combined Laplacian + Tenengrad focus metric.
  */
 export async function captureSharpestFrame(
   video: HTMLVideoElement,
   track: MediaStreamTrack | null,
   options?: { burstCount?: number; burstIntervalMs?: number; takePhotoTimeoutMs?: number }
 ): Promise<BurstCaptureResult> {
-  const burstCount = options?.burstCount ?? 3;
-  const burstIntervalMs = options?.burstIntervalMs ?? 70;
+  const burstCount = Math.max(3, Math.min(5, options?.burstCount ?? 4));
+  const burstIntervalMs = options?.burstIntervalMs ?? 60;
   const takePhotoTimeoutMs = options?.takePhotoTimeoutMs ?? 1800;
 
   // 1) Try hardware ImageCapture.takePhoto() when available
@@ -285,11 +395,11 @@ export async function captureSharpestFrame(
         };
       }
     } catch {
-      // Fall through cleanly to Anti-Blur 3-Frame Micro-Burst
+      // Fall through cleanly to Anti-Shake Micro-Burst
     }
   }
 
-  // 2) Anti-Blur 3-Frame Micro-Burst
+  // 2) Anti-Shake Micro-Burst (3-5 frames over ~250ms)
   const vw = video.videoWidth || 1280;
   const vh = video.videoHeight || 720;
   const scoreCanvas = document.createElement('canvas');
@@ -304,7 +414,7 @@ export async function captureSharpestFrame(
   try {
     for (let i = 0; i < burstCount; i += 1) {
       if (i > 0) {
-        await waitMs(burstIntervalMs);
+        await waitNextVideoFrame(video, burstIntervalMs);
       }
       const frameCanvas = document.createElement('canvas');
       frameCanvas.width = vw;
@@ -320,7 +430,7 @@ export async function captureSharpestFrame(
       if (scoreCtx) {
         scoreCtx.drawImage(frameCanvas, 0, 0, scoreW, scoreH);
         const imgData = scoreCtx.getImageData(0, 0, scoreW, scoreH);
-        score = computeLaplacianVariance(imgData.data, scoreW, scoreH);
+        score = computeSharpnessScore(imgData.data, scoreW, scoreH);
       }
       candidates.push({ canvas: frameCanvas, score });
     }

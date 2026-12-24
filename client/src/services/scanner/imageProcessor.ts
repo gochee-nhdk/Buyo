@@ -229,7 +229,65 @@ function clampByte(v: number): number {
   return v < 0 ? 0 : v > 255 ? 255 : v;
 }
 
-/** C1-continuous soft-knee highlight roll-off to prevent blowing out midtones/highlights to 255 */
+/**
+ * Converts sRGB [0..255] to CIE Lab (L* in [0..100], a* and b* around [-128..127]) using D65 illuminant.
+ */
+export function rgbToLab(r: number, g: number, b: number): [number, number, number] {
+  let sr = r / 255;
+  let sg = g / 255;
+  let sb = b / 255;
+
+  sr = sr > 0.04045 ? Math.pow((sr + 0.055) / 1.055, 2.4) : sr / 12.92;
+  sg = sg > 0.04045 ? Math.pow((sg + 0.055) / 1.055, 2.4) : sg / 12.92;
+  sb = sb > 0.04045 ? Math.pow((sb + 0.055) / 1.055, 2.4) : sb / 12.92;
+
+  const x = (sr * 0.4124564 + sg * 0.3575761 + sb * 0.1804375) / 0.95047;
+  const y = sr * 0.2126729 + sg * 0.7151522 + sb * 0.072175;
+  const z = (sr * 0.0193339 + sg * 0.119192 + sb * 0.9503041) / 1.08883;
+
+  const fx = x > 0.008856 ? Math.cbrt(x) : 7.787 * x + 16 / 116;
+  const fy = y > 0.008856 ? Math.cbrt(y) : 7.787 * y + 16 / 116;
+  const fz = z > 0.008856 ? Math.cbrt(z) : 7.787 * z + 16 / 116;
+
+  return [116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz)];
+}
+
+/**
+ * Converts CIE Lab (D65) back to clamped sRGB [0..255].
+ */
+export function labToRgb(L: number, a: number, b: number): [number, number, number] {
+  const fy = (L + 16) / 116;
+  const fx = a / 500 + fy;
+  const fz = fy - b / 200;
+
+  const fx3 = fx * fx * fx;
+  const fy3 = fy * fy * fy;
+  const fz3 = fz * fz * fz;
+
+  const x = (fx3 > 0.008856 ? fx3 : (fx - 16 / 116) / 7.787) * 0.95047;
+  const y = fy3 > 0.008856 ? fy3 : (fy - 16 / 116) / 7.787;
+  const z = (fz3 > 0.008856 ? fz3 : (fz - 16 / 116) / 7.787) * 1.08883;
+
+  let sr = x * 3.2404542 - y * 1.5371385 - z * 0.4985314;
+  let sg = -x * 0.969266 + y * 1.8760108 + z * 0.041556;
+  let sb = x * 0.0556434 - y * 0.2040259 + z * 1.0572252;
+
+  sr = sr > 0.0031308 ? 1.055 * Math.pow(sr, 1 / 2.4) - 0.055 : 12.92 * sr;
+  sg = sg > 0.0031308 ? 1.055 * Math.pow(sg, 1 / 2.4) - 0.055 : 12.92 * sg;
+  sb = sb > 0.0031308 ? 1.055 * Math.pow(sb, 1 / 2.4) - 0.055 : 12.92 * sb;
+
+  return [clampByte(sr * 255), clampByte(sg * 255), clampByte(sb * 255)];
+}
+
+/** C1-continuous soft-knee highlight roll-off in CIE L* [0..100] */
+function softKneeLabL(L: number, knee = 86, ceiling = 99.1): number {
+  if (L <= knee) return L < 0 ? 0 : L;
+  const span = ceiling - knee;
+  const excess = (L - knee) / Math.max(1, span);
+  return knee + span * (1 - Math.exp(-excess));
+}
+
+/** C1-continuous soft-knee highlight roll-off in 8-bit [0..255] */
 function softKnee(v: number, knee = 222): number {
   if (v <= knee) return v < 0 ? 0 : v;
   const span = 255 - knee;
@@ -242,7 +300,7 @@ function smoothstep(edge0: number, edge1: number, x: number): number {
   return t * t * (3 - 2 * t);
 }
 
-/** Separable 1D local-maximum morphological dilation so dark text/photos never drag down paper luma */
+/** Separable 1D local-maximum morphological dilation so dark text/tables never drag down paper luma */
 function dilateMaxChannel(src: Float32Array, width: number, height: number, radius: number): Float32Array {
   const r = Math.max(1, Math.min(radius, Math.floor(Math.min(width, height) / 3)));
   const temp = new Float32Array(width * height);
@@ -278,6 +336,42 @@ function dilateMaxChannel(src: Float32Array, width: number, height: number, radi
   return dst;
 }
 
+/** Separable 1D local-minimum morphological erosion to finish closing and suppress hot specular dots */
+function erodeMinChannel(src: Float32Array, width: number, height: number, radius: number): Float32Array {
+  const r = Math.max(1, Math.min(radius, Math.floor(Math.min(width, height) / 4)));
+  const temp = new Float32Array(width * height);
+  const dst = new Float32Array(width * height);
+
+  for (let y = 0; y < height; y += 1) {
+    const row = y * width;
+    for (let x = 0; x < width; x += 1) {
+      let m = 255;
+      const x0 = Math.max(0, x - r);
+      const x1 = Math.min(width - 1, x + r);
+      for (let k = x0; k <= x1; k += 1) {
+        const v = src[row + k];
+        if (v < m) m = v;
+      }
+      temp[row + x] = m;
+    }
+  }
+
+  for (let x = 0; x < width; x += 1) {
+    for (let y = 0; y < height; y += 1) {
+      let m = 255;
+      const y0 = Math.max(0, y - r);
+      const y1 = Math.min(height - 1, y + r);
+      for (let k = y0; k <= y1; k += 1) {
+        const v = temp[k * width + x];
+        if (v < m) m = v;
+      }
+      dst[y * width + x] = m;
+    }
+  }
+
+  return dst;
+}
+
 /**
  * Fast separable box blur on a single-channel Float32Array (O(N) regardless of radius).
  * Used for shadow removal and local background illumination estimation.
@@ -288,7 +382,6 @@ function boxBlurChannel(src: Float32Array, width: number, height: number, radius
   const dst = new Float32Array(width * height);
   const windowSize = 2 * r + 1;
 
-  // Horizontal pass
   for (let y = 0; y < height; y += 1) {
     const row = y * width;
     let sum = 0;
@@ -304,7 +397,6 @@ function boxBlurChannel(src: Float32Array, width: number, height: number, radius
     }
   }
 
-  // Vertical pass
   for (let x = 0; x < width; x += 1) {
     let sum = 0;
     for (let k = -r; k <= r; k += 1) {
@@ -322,45 +414,65 @@ function boxBlurChannel(src: Float32Array, width: number, height: number, radius
   return dst;
 }
 
-function computeLocalBackgroundLuma(
+export interface BackgroundIlluminationMap {
+  /** Compact 1/16-scale illumination map in [0..255] luma units */
+  data: Float32Array;
+  width: number;
+  height: number;
+}
+
+/**
+ * Estimates a smooth spatially varying background illumination map at 1/16 scale using
+ * wide morphological closing (dilation + gentle erosion) + separable box blur.
+ * Shared by both CPU CIE Lab pipeline and WebGL2 GPU texture upload.
+ */
+export function computeBackgroundIlluminationMap(
   rgba: Uint8ClampedArray,
   width: number,
   height: number
-): Float32Array {
-  // Estimate background on a 1/4-scale buffer for ultra-fast O(N) shadow removal
-  const scale = Math.max(1, Math.floor(Math.max(width, height) / 220));
-  const sw = Math.max(8, Math.floor(width / scale));
-  const sh = Math.max(8, Math.floor(height / scale));
+): BackgroundIlluminationMap {
+  const targetScale = Math.max(1, Math.min(16, Math.floor(Math.max(width, height) / 140) || 1));
+  const sw = Math.max(8, Math.round(width / targetScale));
+  const sh = Math.max(8, Math.round(height / targetScale));
   const smallLuma = new Float32Array(sw * sh);
 
   for (let y = 0; y < sh; y += 1) {
-    const sy = Math.min(height - 1, y * scale);
+    const sy = Math.min(height - 1, Math.round((y / Math.max(1, sh - 1)) * (height - 1)));
     for (let x = 0; x < sw; x += 1) {
-      const sx = Math.min(width - 1, x * scale);
+      const sx = Math.min(width - 1, Math.round((x / Math.max(1, sw - 1)) * (width - 1)));
       const idx = (sy * width + sx) * 4;
-      // Use max(R, G, B) slightly weighted toward luma to capture paper brightness
       const r = rgba[idx];
       const g = rgba[idx + 1];
       const b = rgba[idx + 2];
-      smallLuma[y * sw + x] = Math.max(0.299 * r + 0.587 * g + 0.114 * b, Math.max(r, g, b) * 0.92);
+      // Paper brightness estimate: blend perceptual luma with max channel to ignore colored ink
+      smallLuma[y * sw + x] = Math.max(0.299 * r + 0.587 * g + 0.114 * b, Math.max(r, g, b) * 0.94);
     }
   }
 
-  const dilateRadius = Math.max(2, Math.round(Math.min(sw, sh) * 0.035));
-  const dilatedSmall = dilateMaxChannel(smallLuma, sw, sh, dilateRadius);
-  const blurRadius = Math.max(8, Math.round(Math.min(sw, sh) * 0.14));
-  const blurredSmall = boxBlurChannel(dilatedSmall, sw, sh, blurRadius);
+  const dilateRadius = Math.max(2, Math.round(Math.min(sw, sh) * 0.055));
+  const dilated = dilateMaxChannel(smallLuma, sw, sh, dilateRadius);
+  const closed = erodeMinChannel(dilated, sw, sh, Math.max(1, Math.round(dilateRadius * 0.5)));
+  const blurRadius = Math.max(4, Math.round(Math.min(sw, sh) * 0.14));
+  const smooth = boxBlurChannel(closed, sw, sh, blurRadius);
 
-  // Bilinear upsample back to full resolution
+  return { data: smooth, width: sw, height: sh };
+}
+
+function upsampleIlluminationMap(
+  small: BackgroundIlluminationMap,
+  width: number,
+  height: number
+): Float32Array {
+  const { data: blurredSmall, width: sw, height: sh } = small;
   const bg = new Float32Array(width * height);
   for (let y = 0; y < height; y += 1) {
-    const fy = (y / height) * (sh - 1);
+    const fy = (y / Math.max(1, height - 1)) * (sh - 1);
     const y0 = Math.floor(fy);
     const y1 = Math.min(sh - 1, y0 + 1);
     const wy = fy - y0;
     const dstRow = y * width;
     for (let x = 0; x < width; x += 1) {
-      const fx = (x / width) * (sw - 1);
+      const fx = (x / Math.max(1, width - 1)) * (sw - 1);
       const x0 = Math.floor(fx);
       const x1 = Math.min(sw - 1, x0 + 1);
       const wx = fx - x0;
@@ -376,11 +488,82 @@ function computeLocalBackgroundLuma(
 }
 
 /**
- * Applies curated document scan filter + fine brightness/contrast/sharpness adjustments in-place.
- * - `magic_color`: Brightens paper background to crisp white while preserving red stamps & blue ink signatures.
- * - `no_shadow`: Divides out uneven desk/phone shadows while preserving document colors.
+ * Sauvola Adaptive Thresholding via O(1)-per-pixel Integral Image (Summed-Area Table for I and I^2).
+ * Keeps thin Vietnamese diacritics and table lines in shadowed corners razor-sharp without speckles.
+ */
+function applySauvolaThresholdRgba(
+  out: Uint8ClampedArray,
+  width: number,
+  height: number
+): void {
+  const stride = width + 1;
+  const intSum = new Float64Array(stride * (height + 1));
+  const intSqSum = new Float64Array(stride * (height + 1));
+  const gray = new Uint8Array(width * height);
+
+  for (let y = 0; y < height; y += 1) {
+    let rowSum = 0;
+    let rowSqSum = 0;
+    const prevRowOff = y * stride;
+    const currRowOff = (y + 1) * stride;
+    const pixRow = y * width;
+    for (let x = 0; x < width; x += 1) {
+      const idx = (pixRow + x) * 4;
+      const luma = 0.299 * out[idx] + 0.587 * out[idx + 1] + 0.114 * out[idx + 2];
+      gray[pixRow + x] = luma;
+      rowSum += luma;
+      rowSqSum += luma * luma;
+      intSum[currRowOff + x + 1] = intSum[prevRowOff + x + 1] + rowSum;
+      intSqSum[currRowOff + x + 1] = intSqSum[prevRowOff + x + 1] + rowSqSum;
+    }
+  }
+
+  const radius = Math.max(7, Math.min(24, Math.round(Math.min(width, height) * 0.025)));
+  const k = 0.22;
+  const R = 128;
+
+  for (let y = 0; y < height; y += 1) {
+    const y0 = Math.max(0, y - radius);
+    const y1 = Math.min(height - 1, y + radius);
+    const r0 = y0 * stride;
+    const r1 = (y1 + 1) * stride;
+    const pixRow = y * width;
+
+    for (let x = 0; x < width; x += 1) {
+      const x0 = Math.max(0, x - radius);
+      const x1 = Math.min(width - 1, x + radius);
+      const count = (x1 - x0 + 1) * (y1 - y0 + 1);
+
+      const sum = intSum[r1 + x1 + 1] - intSum[r0 + x1 + 1] - intSum[r1 + x0] + intSum[r0 + x0];
+      const sqSum = intSqSum[r1 + x1 + 1] - intSqSum[r0 + x1 + 1] - intSqSum[r1 + x0] + intSqSum[r0 + x0];
+
+      const mean = sum / count;
+      const variance = Math.max(0, sqSum / count - mean * mean);
+      const stdDev = Math.sqrt(variance);
+
+      // Classic Sauvola threshold T = m * (1 + k * (s / R - 1))
+      const threshold = mean * (1 + k * (stdDev / R - 1));
+      const g = gray[pixRow + x];
+
+      // Anti-aliased transition band around T keeps thin Vietnamese accents crisp
+      const band = Math.max(8, Math.min(20, stdDev * 0.45 + 8));
+      const t = smoothstep(threshold - band * 0.55, threshold + band * 0.45, g);
+      const val = Math.round(14 + t * 241);
+
+      const idx = (pixRow + x) * 4;
+      out[idx] = val;
+      out[idx + 1] = val;
+      out[idx + 2] = val;
+    }
+  }
+}
+
+/**
+ * Applies curated document scan filter + fine brightness/contrast/sharpness adjustments.
+ * - `magic_color`: CIE Lab luminance-only normalization with chroma-preserving red stamp & blue ink mask.
+ * - `no_shadow`: CIE Lab shadow removal dividing out uneven desk lighting while preserving natural color.
  * - `lighten`: Gentle exposure lift + clarity.
- * - `bw`: Adaptive local thresholding for crisp photocopier black-on-white.
+ * - `bw`: Sauvola Integral-Image adaptive thresholding for crisp Vietnamese diacritics & tables.
  * - `grayscale`: Smooth luminance with white-point normalization.
  * - `original`: Keeps original RGB before fine adjustments.
  */
@@ -394,8 +577,9 @@ export function applyScanFilterRgba(
   const out = new Uint8ClampedArray(rgba);
   const pixelCount = width * height;
 
-  if (filter === 'magic_color' || filter === 'no_shadow' || filter === 'bw') {
-    const bg = computeLocalBackgroundLuma(out, width, height);
+  if (filter === 'magic_color' || filter === 'no_shadow') {
+    const smallBg = computeBackgroundIlluminationMap(out, width, height);
+    const bg = upsampleIlluminationMap(smallBg, width, height);
 
     if (filter === 'magic_color') {
       for (let i = 0; i < pixelCount; i += 1) {
@@ -403,70 +587,71 @@ export function applyScanFilterRgba(
         const r = out[idx];
         const g = out[idx + 1];
         const b = out[idx + 2];
-        const localBg = Math.max(115, bg[i]);
-        const gain = Math.max(0.96, Math.min(1.55, 236 / localBg));
 
-        const luma = 0.299 * r + 0.587 * g + 0.114 * b;
-        const ratio = luma / localBg;
-        const maxC = Math.max(r, g, b);
-        const minC = Math.min(r, g, b);
-        const chroma = maxC - minC;
+        const [L, a, bCh] = rgbToLab(r, g, b);
+        const bgLuma = Math.max(95, bg[i]);
+        // Approximate CIE L* of local paper background
+        const bgL = Math.max(42, Math.min(99, (bgLuma / 255) * 100));
 
-        let nr = softKnee(r * gain);
-        let ng = softKnee(g * gain);
-        let nb = softKnee(b * gain);
+        // Chroma magnitude in CIE Lab
+        const chroma = Math.hypot(a, bCh);
+        const isRedStamp = a > 12 && bCh > -14 && chroma > 15;
+        const isBlueInk = bCh < -10 && chroma > 12;
+        const chromaProtection = smoothstep(10, 26, chroma);
 
-        const isRedStamp = r - g > 24 && r - b > 24;
-        const isBlueInk = b - r > 20 && b - g > 8;
+        // Normalize ONLY luminance relative to local background illumination
+        const targetPaperL = 98.2; // maps cleanly to ~248..253 white without clipping
+        const lGain = Math.max(0.95, Math.min(1.65, targetPaperL / bgL));
+        const ratio = L / bgL;
 
-        if (chroma < 26 && ratio > 0.84) {
-          // Smoothly lift only neutral paper background toward clean white
-          const paperWeight = smoothstep(0.84, 0.96, ratio) * smoothstep(26, 10, chroma);
-          nr += (254 - nr) * paperWeight;
-          ng += (254 - ng) * paperWeight;
-          nb += (254 - nb) * paperWeight;
-        } else if (isRedStamp || isBlueInk) {
-          // Keep red company stamps & blue signatures vivid without neon clipping
-          const avg = (nr + ng + nb) / 3;
-          const satBoost = 1.08;
-          nr = softKnee(avg + (nr - avg) * satBoost);
-          ng = softKnee(avg + (ng - avg) * satBoost);
-          nb = softKnee(avg + (nb - avg) * satBoost);
-        } else if (chroma < 26) {
-          // Crisp dark printed text without harsh highlight blowout
-          const contrast = 1.08;
-          nr = softKnee((nr - 132) * contrast + 132);
-          ng = softKnee((ng - 132) * contrast + 132);
-          nb = softKnee((nb - 132) * contrast + 132);
+        let newL = softKneeLabL(L * lGain, 84, 99.2);
+        let newA = a;
+        let newB = bCh;
+
+        if (chroma < 14 && ratio > 0.84) {
+          // Neutral paper background: smoothly whiten to clean neutral white (~249..253)
+          const paperWeight =
+            smoothstep(0.84, 0.96, ratio) * (1 - chromaProtection);
+          newL = newL + (98.8 - newL) * paperWeight;
+          newA = a * (1 - paperWeight * 0.88);
+          newB = bCh * (1 - paperWeight * 0.88);
+        } else if (isRedStamp || isBlueInk || chromaProtection > 0.35) {
+          // Attenuate background whitening on stamps, signatures, and logos to preserve natural hue/chroma
+          const dampGain = 1 + (lGain - 1) * (1 - chromaProtection * 0.55);
+          newL = softKneeLabL(L * dampGain, 86, 98.5);
+          const chromaScale = isRedStamp || isBlueInk ? 1.04 : 1.0;
+          newA = a * chromaScale;
+          newB = bCh * chromaScale;
+        } else {
+          // Crisp dark printed ink with subtle luminance contrast
+          newL = softKneeLabL((newL - 52) * 1.1 + 52, 85, 99.0);
         }
 
-        out[idx] = clampByte(nr);
-        out[idx + 1] = clampByte(ng);
-        out[idx + 2] = clampByte(nb);
+        const [nr, ng, nb] = labToRgb(newL, newA, newB);
+        out[idx] = nr;
+        out[idx + 1] = ng;
+        out[idx + 2] = nb;
       }
-    } else if (filter === 'no_shadow') {
+    } else {
+      // `no_shadow`: CIE Lab luminance-only shadow equalization preserving natural document color
       for (let i = 0; i < pixelCount; i += 1) {
         const idx = i * 4;
-        const localBg = Math.max(115, bg[i]);
-        const gain = Math.max(0.95, Math.min(1.5, 232 / localBg));
-        out[idx] = clampByte(softKnee(out[idx] * gain));
-        out[idx + 1] = clampByte(softKnee(out[idx + 1] * gain));
-        out[idx + 2] = clampByte(softKnee(out[idx + 2] * gain));
-      }
-    } else if (filter === 'bw') {
-      for (let i = 0; i < pixelCount; i += 1) {
-        const idx = i * 4;
-        const luma = 0.299 * out[idx] + 0.587 * out[idx + 1] + 0.114 * out[idx + 2];
-        const localBg = Math.max(105, bg[i]);
-        const ratio = luma / localBg;
-        // Anti-aliased adaptive threshold keeps Vietnamese diacritics crisp without speckles
-        const t = smoothstep(0.66, 0.86, ratio);
-        const val = Math.round(16 + t * 239);
-        out[idx] = val;
-        out[idx + 1] = val;
-        out[idx + 2] = val;
+        const [L, a, bCh] = rgbToLab(out[idx], out[idx + 1], out[idx + 2]);
+        const bgLuma = Math.max(95, bg[i]);
+        const bgL = Math.max(42, Math.min(99, (bgLuma / 255) * 100));
+        const chroma = Math.hypot(a, bCh);
+        const chromaProtection = smoothstep(12, 30, chroma);
+        const lGain = Math.max(0.95, Math.min(1.55, 96.5 / bgL));
+        const dampGain = 1 + (lGain - 1) * (1 - chromaProtection * 0.3);
+        const newL = softKneeLabL(L * dampGain, 86, 98.8);
+        const [nr, ng, nb] = labToRgb(newL, a, bCh);
+        out[idx] = nr;
+        out[idx + 1] = ng;
+        out[idx + 2] = nb;
       }
     }
+  } else if (filter === 'bw') {
+    applySauvolaThresholdRgba(out, width, height);
   } else if (filter === 'lighten') {
     for (let i = 0; i < pixelCount; i += 1) {
       const idx = i * 4;

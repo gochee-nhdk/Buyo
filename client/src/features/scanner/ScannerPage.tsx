@@ -197,7 +197,7 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({ isActive = true, route
             }
           } else if (file.type.startsWith('image/')) {
             const detected = await detectQuadFromBlob(file);
-            const quad = detected.detected ? detected.quad : FULL_FRAME_QUAD;
+            const quad = detected.detected && detected.quad ? detected.quad : FULL_FRAME_QUAD;
             const processed = await processScanPage(file, {
               quad,
               filter: 'magic_color',
@@ -481,8 +481,8 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({ isActive = true, route
           onRenameDocument={async (nextTitle) => {
             await renameDocument(activeDoc.id, nextTitle);
           }}
-          onUpdateOcr={async (ocrMap) => {
-            await updateDocumentOcr(activeDoc.id, ocrMap);
+          onUpdateOcr={async (ocrMap, ocrLinesMap) => {
+            await updateDocumentOcr(activeDoc.id, ocrMap, ocrLinesMap);
           }}
           onOpenShare={() => setShareDocId(activeDoc.id)}
         />

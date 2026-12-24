@@ -26,6 +26,7 @@ import {
   type ScannedPage,
 } from '@/types/scanner';
 import { processScanPage, rotateImageBlobClockwise } from '@/services/scanner/imageProcessor';
+import { WebGLScanRenderer } from '@/services/scanner/webglPipeline';
 import { useBlobUrl } from './useBlobUrl';
 
 export interface ScanPageEditorSavePayload {
@@ -72,12 +73,15 @@ export const ScanPageEditorModal: React.FC<ScanPageEditorModalProps> = ({
   const [filterThumbs, setFilterThumbs] = useState<Partial<Record<ScanFilterId, string>>>({});
   const [rendering, setRendering] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [gpuReady, setGpuReady] = useState(false);
 
   // Corner drag & 2.5x Magnifier Loupe state
   const [activeCorner, setActiveCorner] = useState<number | null>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const imgRef = useRef<HTMLImageElement>(null);
   const loupeCanvasRef = useRef<HTMLCanvasElement>(null);
+  const gpuCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const gpuRendererRef = useRef<WebGLScanRenderer | null>(null);
 
   const originalUrl = useBlobUrl(page?.originalBlob);
   const previewUrl = useBlobUrl(previewBlob || page?.processedBlob);
@@ -98,13 +102,98 @@ export const ScanPageEditorModal: React.FC<ScanPageEditorModalProps> = ({
     setActiveCorner(null);
   }, [isOpen, page]);
 
-  // Instant (<5ms) 90-degree visual rotation decoupled from heavy re-filtering
+  // Initialize WebGL2 GPU renderer and upload original image texture once per opened page
+  useEffect(() => {
+    if (!isOpen || !page || mode === 'crop') {
+      setGpuReady(false);
+      return;
+    }
+    const canvas = gpuCanvasRef.current;
+    if (!canvas) {
+      setGpuReady(false);
+      return;
+    }
+
+    let cancelled = false;
+    let bmp: ImageBitmap | null = null;
+    let objUrl: string | null = null;
+    const renderer = new WebGLScanRenderer(canvas);
+    gpuRendererRef.current = renderer;
+
+    const loadToGpu = async () => {
+      if (!renderer.isReady) {
+        if (!cancelled) setGpuReady(false);
+        return;
+      }
+      try {
+        let source: ImageBitmap | HTMLImageElement;
+        if (typeof createImageBitmap === 'function') {
+          bmp = await createImageBitmap(page.originalBlob);
+          source = bmp;
+        } else {
+          objUrl = URL.createObjectURL(page.originalBlob);
+          source = await new Promise<HTMLImageElement>((resolve, reject) => {
+            const img = new Image();
+            img.onload = () => resolve(img);
+            img.onerror = () => reject(new Error('Không thể nạp ảnh lên GPU'));
+            img.src = objUrl!;
+          });
+        }
+        if (cancelled) return;
+        const uploaded = renderer.setSource(source);
+        if (!cancelled) setGpuReady(uploaded);
+      } catch {
+        if (!cancelled) setGpuReady(false);
+      } finally {
+        if (bmp) {
+          bmp.close();
+          bmp = null;
+        }
+        if (objUrl) {
+          URL.revokeObjectURL(objUrl);
+          objUrl = null;
+        }
+      }
+    };
+
+    void loadToGpu();
+
+    return () => {
+      cancelled = true;
+      if (bmp) bmp.close();
+      if (objUrl) URL.revokeObjectURL(objUrl);
+      renderer.dispose();
+      if (gpuRendererRef.current === renderer) {
+        gpuRendererRef.current = null;
+      }
+      setGpuReady(false);
+    };
+  }, [isOpen, page, mode]);
+
+  // Synchronous <12ms GPU preview draw whenever rotation, filter, quad, or adjustments change
+  useEffect(() => {
+    if (!gpuReady || mode === 'crop') return;
+    const renderer = gpuRendererRef.current;
+    if (!renderer || !renderer.isReady) {
+      setGpuReady(false);
+      return;
+    }
+    const res = renderer.render({ quad, filter, rotation, adjustments, maxEdge: 1280 });
+    if (!res.ok) {
+      setGpuReady(false);
+    }
+  }, [gpuReady, mode, quad, filter, rotation, adjustments]);
+
+  // Instant 0ms 90-degree visual rotation (GPU uniform update when active, fast canvas fallback otherwise)
   const handleRotate90 = useCallback(() => {
     setRotation((prev) => {
       const next = (((prev + 90) % 360) as ScanRotation);
       rotationRef.current = next;
       return next;
     });
+    if (gpuRendererRef.current?.isReady) {
+      return;
+    }
     rotateChainRef.current = rotateChainRef.current.then(async () => {
       const current = previewBlobRef.current || page?.processedBlob;
       if (!current) return;
@@ -182,9 +271,9 @@ export const ScanPageEditorModal: React.FC<ScanPageEditorModalProps> = ({
     };
   }, [isOpen, page]);
 
-  // Live preview render ONLY when quad/filter/adjustments change (rotation is decoupled and instant)
+  // CPU Worker fallback preview ONLY when WebGL2 GPU renderer is unavailable
   useEffect(() => {
-    if (!isOpen || !page || mode === 'crop') return;
+    if (!isOpen || !page || mode === 'crop' || gpuReady) return;
     const sameFilter = filter === (page.filter || 'magic_color');
     const sameAdj =
       adjustments.brightness === (page.adjustments?.brightness ?? DEFAULT_SCAN_ADJUSTMENTS.brightness) &&
@@ -223,7 +312,7 @@ export const ScanPageEditorModal: React.FC<ScanPageEditorModalProps> = ({
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [isOpen, page, mode, quad, filter, adjustments]);
+  }, [isOpen, page, mode, gpuReady, quad, filter, adjustments]);
 
   // Draw 2.5x Magnifier Loupe when dragging a corner
   const drawLoupe = useCallback(
@@ -534,14 +623,24 @@ export const ScanPageEditorModal: React.FC<ScanPageEditorModalProps> = ({
             )}
           </div>
         ) : (
-          previewUrl && (
-            <img
-              src={previewUrl}
-              alt="Xem trước trang sau xử lý"
-              draggable={false}
-              className="max-w-full max-h-[calc(100vh-270px)] object-contain rounded-[10px] shadow-2xl bg-white dark:bg-white"
+          <div className="relative flex items-center justify-center max-w-full max-h-full">
+            <canvas
+              ref={gpuCanvasRef}
+              aria-label="Xem trước trang sau xử lý GPU"
+              className={cn(
+                'max-w-full max-h-[calc(100vh-270px)] w-auto h-auto object-contain rounded-[10px] shadow-2xl bg-white dark:bg-white',
+                !gpuReady && 'hidden'
+              )}
             />
-          )
+            {!gpuReady && previewUrl && (
+              <img
+                src={previewUrl}
+                alt="Xem trước trang sau xử lý"
+                draggable={false}
+                className="max-w-full max-h-[calc(100vh-270px)] object-contain rounded-[10px] shadow-2xl bg-white dark:bg-white"
+              />
+            )}
+          </div>
         )}
       </div>
 

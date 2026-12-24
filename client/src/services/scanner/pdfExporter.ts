@@ -2,6 +2,7 @@ import JSZip from 'jszip';
 import {
   getCompressionTierMeta,
   type PdfCompressionTier,
+  type ScanOcrLine,
   type ScannedPage,
 } from '@/types/scanner';
 
@@ -9,6 +10,13 @@ export interface PdfJpegPageInput {
   jpegBytes: Uint8Array;
   width: number;
   height: number;
+  ocrText?: string;
+  ocrLines?: ScanOcrLine[];
+}
+
+export interface PdfBuildOptions {
+  /** Embed an invisible PDF text layer (`3 Tr`) when OCR text is available */
+  includeSearchableText?: boolean;
 }
 
 const A4_WIDTH_PT = 595.28;
@@ -18,6 +26,72 @@ const encoder = new TextEncoder();
 
 function encodeAscii(str: string): Uint8Array {
   return encoder.encode(str);
+}
+
+/**
+ * Strips combining diacritics and escapes PDF literal string metacharacters so
+ * WinAnsi Type1 Helvetica renders an invisible searchable text layer cleanly in all PDF viewers.
+ */
+function toPdfSearchableAscii(raw: string): string {
+  const folded = raw
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^\x20-\x7e]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return folded
+    .replace(/\\/g, '\\\\')
+    .replace(/\(/g, '\\(')
+    .replace(/\)/g, '\\)');
+}
+
+function buildInvisibleTextStream(
+  page: PdfJpegPageInput,
+  drawX: number,
+  drawY: number,
+  drawW: number,
+  drawH: number
+): string {
+  const ops: string[] = [];
+
+  if (page.ocrLines && page.ocrLines.length > 0) {
+    for (const line of page.ocrLines) {
+      const txt = toPdfSearchableAscii(line.text);
+      if (!txt || !line.bbox) continue;
+      const rawH = Math.max(0, line.bbox.y1 - line.bbox.y0);
+      const isNormalized = line.bbox.x1 <= 1.5 && line.bbox.y1 <= 1.5;
+      const normX = isNormalized ? line.bbox.x0 : line.bbox.x0 / Math.max(1, page.width);
+      const normY = isNormalized ? line.bbox.y0 : line.bbox.y0 / Math.max(1, page.height);
+      const normH = isNormalized ? rawH : rawH / Math.max(1, page.height);
+      const boxH = Math.max(0.012, Math.min(0.12, normH || 0.025));
+      const fontSize = Math.max(6, Math.min(28, +(boxH * drawH * 0.85).toFixed(2)));
+      const tx = +(drawX + Math.max(0, Math.min(0.98, normX)) * drawW).toFixed(2);
+      // PDF y-axis originates at bottom-left
+      const ty = +(drawY + (1 - Math.max(0, Math.min(0.98, normY + boxH))) * drawH).toFixed(2);
+      ops.push(`BT /F1 ${fontSize} Tf 3 Tr 1 0 0 1 ${tx} ${ty} Tm (${txt}) Tj ET`);
+    }
+  } else if (page.ocrText && page.ocrText.trim().length > 0) {
+    const rawLines = page.ocrText
+      .split(/\r?\n/)
+      .map((l) => toPdfSearchableAscii(l))
+      .filter(Boolean)
+      .slice(0, 120);
+    if (rawLines.length > 0) {
+      const usableH = Math.max(60, drawH - 24);
+      const stepY = Math.max(8, Math.min(18, usableH / rawLines.length));
+      const fontSize = Math.max(7, Math.min(12, +(stepY * 0.78).toFixed(2)));
+      const startX = +(drawX + 12).toFixed(2);
+      for (let idx = 0; idx < rawLines.length; idx += 1) {
+        const ty = +(drawY + drawH - 16 - idx * stepY).toFixed(2);
+        if (ty < drawY + 4) break;
+        ops.push(`BT /F1 ${fontSize} Tf 3 Tr 1 0 0 1 ${startX} ${ty} Tm (${rawLines[idx]}) Tj ET`);
+      }
+    }
+  }
+
+  return ops.length > 0 ? `${ops.join('\n')}\n` : '';
 }
 
 function concatBytes(chunks: Uint8Array[]): Uint8Array {
@@ -34,13 +108,26 @@ function concatBytes(chunks: Uint8Array[]): Uint8Array {
 
 /**
  * Pure TypeScript, zero-watermark PDF 1.4 generator embedding raw JPEG (/DCTDecode) streams
- * directly into auto-oriented A4 pages (portrait 595.28x841.89pt or landscape 841.89x595.28pt).
+ * directly into auto-oriented A4 pages (portrait 595.28x841.89pt or landscape 841.89x595.28pt),
+ * with optional invisible searchable OCR text layer (`3 Tr`).
  * Fast (<50ms for 10 pages), zero external dependencies, 100% offline.
  */
-export function buildZeroWatermarkPdf(pages: readonly PdfJpegPageInput[]): Uint8Array {
+export function buildZeroWatermarkPdf(
+  pages: readonly PdfJpegPageInput[],
+  options: PdfBuildOptions = {}
+): Uint8Array {
   if (!pages.length) {
     throw new Error('Cần ít nhất 1 trang để tạo tệp PDF.');
   }
+
+  const includeText = Boolean(options.includeSearchableText);
+  const hasAnySearchableText =
+    includeText &&
+    pages.some(
+      (p) =>
+        (p.ocrLines && p.ocrLines.some((l) => l.text.trim().length > 0)) ||
+        (p.ocrText && p.ocrText.trim().length > 0)
+    );
 
   const chunks: Uint8Array[] = [];
   const offsets: number[] = [0]; // Object 0 is always free
@@ -59,13 +146,14 @@ export function buildZeroWatermarkPdf(pages: readonly PdfJpegPageInput[]): Uint8
   // Object layout:
   // 1: Catalog
   // 2: Pages
-  // For each page i (0..N-1):
-  //   pageObj = 3 + i * 3
-  //   imgObj  = 4 + i * 3
-  //   contentObj = 5 + i * 3
+  // If searchable text enabled: 3: Helvetica Font object; page objects start at 4
+  // Otherwise: page objects start at 3
+  const fontObjId = hasAnySearchableText ? 3 : null;
+  const firstPageObjId = hasAnySearchableText ? 4 : 3;
+
   const pageObjIds: number[] = [];
   for (let i = 0; i < pages.length; i += 1) {
-    pageObjIds.push(3 + i * 3);
+    pageObjIds.push(firstPageObjId + i * 3);
   }
 
   const beginObj = (objNum: number) => {
@@ -81,12 +169,18 @@ export function buildZeroWatermarkPdf(pages: readonly PdfJpegPageInput[]): Uint8
   beginObj(2);
   pushStr(`<< /Type /Pages /Kids [${pageObjIds.map((id) => `${id} 0 R`).join(' ')}] /Count ${pages.length} >>\nendobj\n`);
 
+  // Optional Obj 3: Standard Type1 Helvetica Font for invisible searchable text layer
+  if (fontObjId !== null) {
+    beginObj(fontObjId);
+    pushStr('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>\nendobj\n');
+  }
+
   // Page objects
   for (let i = 0; i < pages.length; i += 1) {
     const p = pages[i];
-    const pageObjId = 3 + i * 3;
-    const imgObjId = 4 + i * 3;
-    const contentObjId = 5 + i * 3;
+    const pageObjId = firstPageObjId + i * 3;
+    const imgObjId = pageObjId + 1;
+    const contentObjId = pageObjId + 2;
 
     const imgW = Math.max(1, Math.round(p.width));
     const imgH = Math.max(1, Math.round(p.height));
@@ -101,11 +195,16 @@ export function buildZeroWatermarkPdf(pages: readonly PdfJpegPageInput[]): Uint8
     const drawX = +((pageW - drawW) / 2).toFixed(2);
     const drawY = +((pageH - drawH) / 2).toFixed(2);
 
+    const textLayer = hasAnySearchableText
+      ? buildInvisibleTextStream(p, drawX, drawY, drawW, drawH)
+      : '';
+    const fontResource = fontObjId !== null && textLayer ? ` /Font << /F1 ${fontObjId} 0 R >>` : '';
+
     // Page dictionary
     beginObj(pageObjId);
     pushStr(
       `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pageW.toFixed(2)} ${pageH.toFixed(2)}] ` +
-        `/Resources << /XObject << /Im0 ${imgObjId} 0 R >> >> /Contents ${contentObjId} 0 R >>\nendobj\n`
+        `/Resources << /XObject << /Im0 ${imgObjId} 0 R >>${fontResource} >> /Contents ${contentObjId} 0 R >>\nendobj\n`
     );
 
     // Image XObject (/DCTDecode)
@@ -117,8 +216,8 @@ export function buildZeroWatermarkPdf(pages: readonly PdfJpegPageInput[]): Uint8
     pushBytes(p.jpegBytes);
     pushStr('\nendstream\nendobj\n');
 
-    // Content stream drawing the image
-    const contentStr = `q\n${drawW} 0 0 ${drawH} ${drawX} ${drawY} cm\n/Im0 Do\nQ\n`;
+    // Content stream drawing the image + optional invisible text layer (3 Tr)
+    const contentStr = `q\n${drawW} 0 0 ${drawH} ${drawX} ${drawY} cm\n/Im0 Do\nQ\n${textLayer}`;
     const contentBytes = encodeAscii(contentStr);
     beginObj(contentObjId);
     pushStr(`<< /Length ${contentBytes.byteLength} >>\nstream\n`);
@@ -128,7 +227,7 @@ export function buildZeroWatermarkPdf(pages: readonly PdfJpegPageInput[]): Uint8
 
   // Cross-reference table
   const xrefOffset = byteOffset;
-  const totalObjects = 2 + pages.length * 3 + 1;
+  const totalObjects = firstPageObjId + pages.length * 3;
   pushStr(`xref\n0 ${totalObjects}\n`);
   pushStr('0000000000 65535 f \n');
   for (let i = 1; i < totalObjects; i += 1) {
@@ -226,7 +325,8 @@ async function reencodePageForTier(
 export async function exportPagesToPdfBlob(
   pages: readonly ScannedPage[],
   tier: PdfCompressionTier = 'balanced',
-  onProgress?: (current: number, total: number) => void
+  onProgress?: (current: number, total: number) => void,
+  options?: PdfBuildOptions
 ): Promise<Blob> {
   if (!pages.length) {
     throw new Error('Không có trang nào để xuất PDF.');
@@ -235,9 +335,13 @@ export async function exportPagesToPdfBlob(
   for (let i = 0; i < pages.length; i += 1) {
     onProgress?.(i + 1, pages.length);
     const encoded = await reencodePageForTier(pages[i].processedBlob, tier);
-    encodedPages.push(encoded);
+    encodedPages.push({
+      ...encoded,
+      ocrText: pages[i].ocrText,
+      ocrLines: pages[i].ocrLines,
+    });
   }
-  const pdfBytes = buildZeroWatermarkPdf(encodedPages);
+  const pdfBytes = buildZeroWatermarkPdf(encodedPages, options);
   return new Blob([pdfBytes.buffer as ArrayBuffer], { type: 'application/pdf' });
 }
 

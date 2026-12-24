@@ -64,6 +64,16 @@ export interface ScannedDocument {
   updatedAt: number;
 }
 
+export interface ScanOcrLine {
+  text: string;
+  bbox: {
+    x0: number;
+    y0: number;
+    x1: number;
+    y1: number;
+  };
+}
+
 export interface ScannedPage {
   id: string;
   docId: string;
@@ -78,6 +88,7 @@ export interface ScannedPage {
   width: number;
   height: number;
   ocrText?: string;
+  ocrLines?: ScanOcrLine[];
   createdAt: number;
 }
 
@@ -112,6 +123,7 @@ export interface SerializedScannedPage {
   width: number;
   height: number;
   ocrText?: string;
+  ocrLines?: ScanOcrLine[];
   createdAt: number;
 }
 
@@ -213,6 +225,7 @@ export const SMART_RENAME_CHIPS = [
   'ĐNTT',
   'HĐMB+ĐNTT',
   'Báo giá',
+  'Hóa đơn',
 ] as const;
 
 export function getResolutionMaxEdge(id: ScanResolutionId): number {

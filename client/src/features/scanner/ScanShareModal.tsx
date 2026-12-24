@@ -52,6 +52,7 @@ export const ScanShareModal: React.FC<ScanShareModalProps> = ({
   const [title, setTitle] = useState(doc?.title || '');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [tier, setTier] = useState<PdfCompressionTier>('balanced');
+  const [includeSearchableText, setIncludeSearchableText] = useState(true);
   const [busyAction, setBusyAction] = useState<string | null>(null);
 
   useEffect(() => {
@@ -59,6 +60,7 @@ export const ScanShareModal: React.FC<ScanShareModalProps> = ({
     setTitle(doc.title);
     setSelectedIds(pages.map((p) => p.id));
     setTier('balanced');
+    setIncludeSearchableText(pages.some((p) => Boolean(p.ocrText && p.ocrText.trim())));
     setBusyAction(null);
   }, [isOpen, doc, pages]);
 
@@ -86,6 +88,11 @@ export const ScanShareModal: React.FC<ScanShareModalProps> = ({
   const estimatedBytes = useMemo(
     () => estimatePdfSizeBytes(selectedPages, tier),
     [selectedPages, tier]
+  );
+
+  const hasOcrInSelected = useMemo(
+    () => selectedPages.some((p) => Boolean(p.ocrText && p.ocrText.trim())),
+    [selectedPages]
   );
 
   const allSelected = pages.length > 0 && selectedIds.length === pages.length;
@@ -118,7 +125,9 @@ export const ScanShareModal: React.FC<ScanShareModalProps> = ({
     setBusyAction('share');
     try {
       const finalTitle = await commitTitleIfChanged();
-      const blob = await exportPagesToPdfBlob(selectedPages, tier);
+      const blob = await exportPagesToPdfBlob(selectedPages, tier, undefined, {
+        includeSearchableText: includeSearchableText && hasOcrInSelected,
+      });
       const outcome = await shareOrDownloadPdf(blob, finalTitle);
       if (outcome === 'shared') {
         toast.success('Đã mở bảng chia sẻ PDF');
@@ -139,7 +148,9 @@ export const ScanShareModal: React.FC<ScanShareModalProps> = ({
     setBusyAction('pdf');
     try {
       const finalTitle = await commitTitleIfChanged();
-      const blob = await exportPagesToPdfBlob(selectedPages, tier);
+      const blob = await exportPagesToPdfBlob(selectedPages, tier, undefined, {
+        includeSearchableText: includeSearchableText && hasOcrInSelected,
+      });
       const filename = sanitizeScanFilename(finalTitle, '.pdf');
       triggerBlobDownload(blob, filename);
       toast.success(`Đã tải xuống ${filename}`);
@@ -175,7 +186,9 @@ export const ScanShareModal: React.FC<ScanShareModalProps> = ({
     setBusyAction('note');
     try {
       const finalTitle = await commitTitleIfChanged();
-      const pdfBlob = await exportPagesToPdfBlob(selectedPages, tier);
+      const pdfBlob = await exportPagesToPdfBlob(selectedPages, tier, undefined, {
+        includeSearchableText: includeSearchableText && hasOcrInSelected,
+      });
       const pdfName = sanitizeScanFilename(finalTitle, '.pdf');
       const pdfFile = new File([pdfBlob], pdfName, { type: 'application/pdf' });
       const savedAttachment = await attachmentService.saveAttachment(pdfFile, pdfName);
@@ -369,6 +382,43 @@ export const ScanShareModal: React.FC<ScanShareModalProps> = ({
                 );
               })}
             </div>
+          </div>
+
+          {/* Searchable PDF Invisible Text Layer Toggle */}
+          <div className="flex items-center justify-between gap-3 px-4 py-3 rounded-[14px] bg-[#f5f5f7] dark:bg-[#2c2c2e] border border-black/[0.06] dark:border-white/[0.08]">
+            <div className="min-w-0">
+              <p className="text-[13px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
+                Nhúng lớp chữ tìm kiếm (Searchable PDF)
+              </p>
+              <p className="text-[11.5px] text-[#6e6e73] dark:text-[#98989f] mt-0.5">
+                {hasOcrInSelected
+                  ? 'Cho phép nhấn Ctrl+F tìm nội dung trực tiếp bên trong tệp PDF'
+                  : 'Hãy chạy Trích xuất chữ trước để tạo lớp văn bản tìm kiếm'}
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={includeSearchableText && hasOcrInSelected}
+              aria-label="Nhúng lớp chữ tìm kiếm Searchable PDF"
+              disabled={!hasOcrInSelected}
+              onClick={() => setIncludeSearchableText((v) => !v)}
+              className={cn(
+                'relative inline-flex h-[24px] w-[42px] shrink-0 items-center rounded-full p-[2px] transition-colors duration-200 ease-spring focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]',
+                !hasOcrInSelected
+                  ? 'bg-black/15 dark:bg-white/15 opacity-50 cursor-not-allowed'
+                  : includeSearchableText
+                    ? 'bg-[#34c759] cursor-pointer'
+                    : 'bg-black/20 dark:bg-[#48484a] cursor-pointer'
+              )}
+            >
+              <span
+                className={cn(
+                  'block h-[20px] w-[20px] rounded-full bg-white dark:bg-white shadow-sm transform-gpu transition-transform duration-200 ease-spring',
+                  includeSearchableText && hasOcrInSelected ? 'translate-x-[18px]' : 'translate-x-0'
+                )}
+              />
+            </button>
           </div>
 
           {/* Action rows */}

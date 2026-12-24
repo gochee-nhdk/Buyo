@@ -22,6 +22,7 @@ import { cn } from '@/lib/utils';
 import {
   SMART_RENAME_CHIPS,
   formatBytesCompact,
+  type ScanOcrLine,
   type ScanRotation,
   type ScannedDocument,
   type ScannedPage,
@@ -83,7 +84,10 @@ export interface ScanDocumentDetailViewProps {
   onDeletePage: (pageId: string) => Promise<void>;
   onReorderPages: (orderedPageIds: string[]) => Promise<void>;
   onRenameDocument: (nextTitle: string) => Promise<void>;
-  onUpdateOcr: (pageOcrMap: Record<string, string>) => Promise<void>;
+  onUpdateOcr: (
+    pageOcrMap: Record<string, string>,
+    ocrLinesMap?: Record<string, ScanOcrLine[]>
+  ) => Promise<void>;
   onOpenShare: () => void;
 }
 

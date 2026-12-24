@@ -16,6 +16,7 @@ import {
   type Quad,
   type ScanAdjustments,
   type ScanFilterId,
+  type ScanOcrLine,
   type ScanRotation,
   type ScannedDocument,
   type ScannedPage,
@@ -490,7 +491,11 @@ export const scannerStorageService = {
     });
   },
 
-  async updateDocumentOcr(docId: string, pageOcrMap: Record<string, string>): Promise<ScannedDocument | null> {
+  async updateDocumentOcr(
+    docId: string,
+    pageOcrMap: Record<string, string>,
+    pageOcrLinesMap?: Record<string, ScanOcrLine[]>
+  ): Promise<ScannedDocument | null> {
     return withExclusiveStorageLock('scanner', async () => {
       try {
         const existingDoc = await idbGetById<ScannedDocument>(STORES.SCANNED_DOCS, docId);
@@ -498,9 +503,16 @@ export const scannerStorageService = {
         const pages = (await idbGetAllByIndex<ScannedPage>(STORES.SCANNED_PAGES, 'docId', docId)).sort(
           (a, b) => a.order - b.order
         );
-        const updatedPages = pages.map((p) =>
-          pageOcrMap[p.id] !== undefined ? { ...p, ocrText: pageOcrMap[p.id] } : p
-        );
+        const updatedPages = pages.map((p) => {
+          const hasText = pageOcrMap[p.id] !== undefined;
+          const hasLines = pageOcrLinesMap && pageOcrLinesMap[p.id] !== undefined;
+          if (!hasText && !hasLines) return p;
+          return {
+            ...p,
+            ...(hasText ? { ocrText: pageOcrMap[p.id] } : {}),
+            ...(hasLines ? { ocrLines: pageOcrLinesMap![p.id] } : {}),
+          };
+        });
         await idbBulkPut(STORES.SCANNED_PAGES, updatedPages);
 
         const ocrSummary =

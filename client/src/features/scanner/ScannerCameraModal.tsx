@@ -237,7 +237,7 @@ export const ScannerCameraModal: React.FC<ScannerCameraModalProps> = ({
         if (!quadToUse) {
           if (autoCrop) {
             const detected = await detectQuadFromBlob(rawBlob);
-            quadToUse = detected.detected ? detected.quad : FULL_FRAME_QUAD;
+            quadToUse = detected.detected && detected.quad ? detected.quad : FULL_FRAME_QUAD;
           } else {
             quadToUse = FULL_FRAME_QUAD;
           }
@@ -383,33 +383,41 @@ export const ScannerCameraModal: React.FC<ScannerCameraModalProps> = ({
         }
         const dctx = dc.getContext('2d', { willReadFrequently: true });
         if (dctx) {
-          dctx.drawImage(video, 0, 0, dw, dh);
-          const frame = dctx.getImageData(0, 0, dw, dh);
-          const result = detectDocumentQuad(
-            frame.data,
-            dw,
-            dh,
-            hasDetectedQuadRef.current ? detectedQuadRef.current : null
-          );
-          detectedQuadRef.current = result.quad;
-          hasDetectedQuadRef.current = result.detected;
-
-          if (autoCapture && !isCapturingRef.current) {
-            const gray = extractCompactGrayscale(frame.data, dw, dh, 96);
-            const stability = stabilityRef.current.update({
-              gray,
-              quad: result.quad,
-              detected: result.detected,
-              nowMs: now,
-            });
-            setStabilityProgress(stability.progress);
-            setStabilityText(stability.statusText);
-            if (stability.readyToCapture) {
-              void handleShutter();
+          try {
+            dctx.drawImage(video, 0, 0, dw, dh);
+            const frame = dctx.getImageData(0, 0, dw, dh);
+            const result = detectDocumentQuad(
+              frame.data,
+              dw,
+              dh,
+              hasDetectedQuadRef.current ? detectedQuadRef.current : null
+            );
+            if (result.detected && result.quad) {
+              detectedQuadRef.current = result.quad;
+              hasDetectedQuadRef.current = true;
+            } else {
+              hasDetectedQuadRef.current = false;
             }
-          } else {
-            setStabilityProgress(0);
-            setStabilityText(null);
+
+            if (autoCapture && !isCapturingRef.current) {
+              const gray = extractCompactGrayscale(frame.data, dw, dh, 96);
+              const stability = stabilityRef.current.update({
+                gray,
+                quad: result.quad,
+                detected: result.detected,
+                nowMs: now,
+              });
+              setStabilityProgress(stability.progress);
+              setStabilityText(stability.statusText);
+              if (stability.readyToCapture) {
+                void handleShutter();
+              }
+            } else {
+              setStabilityProgress(0);
+              setStabilityText(null);
+            }
+          } catch {
+            hasDetectedQuadRef.current = false;
           }
         }
       }
