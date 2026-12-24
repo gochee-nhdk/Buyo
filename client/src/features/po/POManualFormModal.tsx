@@ -1,8 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { SFPlus, SFTrash, SFCheckmarkCircleFill } from 'sf-symbols-lib';
+import { SFPlus, SFTrash, SFCheckmarkCircleFill, SFShippingboxFill } from 'sf-symbols-lib';
 import { AppleLiquidDialog } from '@/components/ui/AppleLiquidDialog';
+import { AppleDatePicker } from '@/components/ui/AppleDatePicker';
 import { CloseButton } from '@/components/ui/close-button';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { zIndexTokens } from '@/lib/designTokens';
 import { PurchaseOrderItem, PurchaseOrderRecord } from '@/types/po';
 import toast from 'react-hot-toast';
 
@@ -41,6 +44,9 @@ const createEmptyRow = (): DraftItemRow => ({
   qtyOrdered: '1',
   unitPriceBeforeVat: '0',
 });
+
+const SKU_INPUT_CLASS =
+  'w-full h-9 px-2.5 rounded-[10px] bg-[#f5f5f7] dark:bg-[#2c2c2e] border border-transparent hover:border-black/[0.12] dark:hover:border-white/[0.14] focus:bg-white dark:focus:bg-[#1c1c1e] focus:border-[#0071e3] dark:focus:border-[#2997ff] focus:ring-2 focus:ring-[#0071e3]/25 dark:focus:ring-[#2997ff]/25 focus:outline-none text-[13px] text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#86868b] dark:placeholder:text-[#8e8e93] transition-[background-color,border-color] duration-150';
 
 export const POManualFormModal: React.FC<POManualFormModalProps> = ({
   isOpen,
@@ -99,6 +105,8 @@ export const POManualFormModal: React.FC<POManualFormModalProps> = ({
     return sum + Math.round(qty * price);
   }, 0);
 
+  const parsedManualTotal = Number(manualTotal.replace(/[^\d.-]/g, '')) || 0;
+
   const handleRowChange = (id: string, field: keyof DraftItemRow, value: string) => {
     setRows((prev) => prev.map((r) => (r.id === id ? { ...r, [field]: value } : r)));
   };
@@ -124,7 +132,7 @@ export const POManualFormModal: React.FC<POManualFormModalProps> = ({
       return;
     }
     if (!deliveryDate) {
-      toast.error('Vui lòng chọn ngày giao hàng');
+      toast.error('Vui lòng chọn ngày giao dự kiến');
       return;
     }
 
@@ -150,7 +158,6 @@ export const POManualFormModal: React.FC<POManualFormModalProps> = ({
         };
       });
 
-    const parsedManualTotal = Number(manualTotal.replace(/[^\d.-]/g, '')) || 0;
     const grandTotal = parsedManualTotal > 0 ? parsedManualTotal : computedItemsTotal;
 
     try {
@@ -181,199 +188,288 @@ export const POManualFormModal: React.FC<POManualFormModalProps> = ({
       }}
       closeOnEsc={!saving}
       closeOnBackdropClick={!saving}
-      zIndex={10025}
+      zIndex={zIndexTokens.modalNested}
       title={editingOrder ? `Chỉnh sửa PO ${editingOrder.poNumber}` : 'Tạo đơn PO thủ công'}
       overlayClassName="p-3 sm:p-5"
-      contentClassName="relative bg-[#f5f5f7] dark:bg-[#1c1c1e] rounded-[24px] max-w-[740px] w-full shadow-fm-modal border border-black/[0.08] dark:border-white/[0.12] flex flex-col max-h-[90dvh] overflow-hidden"
+      contentClassName="relative bg-[#f5f5f7] dark:bg-[#1c1c1e] rounded-[24px] max-w-[780px] w-full shadow-fm-modal border border-black/[0.08] dark:border-white/[0.12] flex flex-col max-h-[90dvh] overflow-hidden"
     >
+      {/* Unified Apple HIG Header with Icon Badge */}
       <div className="flex items-center justify-between px-5 sm:px-6 pt-5 pb-4 bg-white dark:bg-[#1c1c1e] border-b border-black/[0.06] dark:border-white/[0.08] shrink-0">
-        <div>
-          <h2 className="text-[17px] font-bold text-[#1d1d1f] dark:text-[#f5f5f7] tracking-tight">
-            {editingOrder ? 'Chỉnh sửa đơn đặt hàng PO' : 'Tạo đơn PO thủ công'}
-          </h2>
-          <p className="text-[12.5px] text-[#6e6e73] dark:text-[#98989f] mt-0.5">
-            Nhập trực tiếp thông tin đơn hàng và danh sách mặt hàng SKU
-          </p>
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-10 h-10 rounded-[13px] bg-[#0071e3]/12 dark:bg-[#0a84ff]/20 text-[#0071e3] dark:text-[#64d2ff] flex items-center justify-center shrink-0">
+            <SFShippingboxFill size={19} />
+          </div>
+          <div className="min-w-0">
+            <h2 className="text-[17px] font-bold text-[#1d1d1f] dark:text-[#f5f5f7] tracking-[-0.02em] leading-snug">
+              {editingOrder ? 'Chỉnh sửa đơn đặt hàng PO' : 'Tạo đơn PO thủ công'}
+            </h2>
+            <p className="text-[12.5px] text-[#6e6e73] dark:text-[#98989f] truncate">
+              Nhập trực tiếp thông tin đơn hàng và danh sách mặt hàng SKU
+            </p>
+          </div>
         </div>
         <CloseButton onClick={onClose} size="md" />
       </div>
 
       <form onSubmit={handleSave} className="flex flex-col flex-1 min-h-0">
-        <div className="px-5 sm:px-6 py-4 overflow-y-auto flex-1 space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="block text-[12px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] mb-1">
-                Số PO *
-              </label>
-              <input
-                type="text"
-                value={poNumber}
-                onChange={(e) => setPoNumber(e.target.value)}
-                placeholder="VD: 241201"
-                required
-                className="w-full h-9 px-3 rounded-[10px] bg-white dark:bg-[#2c2c2e] border border-black/12 dark:border-white/15 text-[13px] text-[#1d1d1f] dark:text-[#f5f5f7] focus:outline-none focus:ring-2 focus:ring-[#0071e3]"
-              />
-            </div>
-            <div>
-              <label className="block text-[12px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] mb-1">
-                Nhà cung cấp *
-              </label>
-              <input
-                type="text"
-                value={vendorName}
-                onChange={(e) => setVendorName(e.target.value)}
-                placeholder="VD: Công ty TNHH Thực phẩm ABC"
-                required
-                className="w-full h-9 px-3 rounded-[10px] bg-white dark:bg-[#2c2c2e] border border-black/12 dark:border-white/15 text-[13px] text-[#1d1d1f] dark:text-[#f5f5f7] focus:outline-none focus:ring-2 focus:ring-[#0071e3]"
-              />
-            </div>
-            <div>
-              <label className="block text-[12px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] mb-1">
-                Mã cửa hàng / Kho nhận
-              </label>
-              <input
-                type="text"
-                value={storeCode}
-                onChange={(e) => setStoreCode(e.target.value)}
-                placeholder="VD: CH01"
-                className="w-full h-9 px-3 rounded-[10px] bg-white dark:bg-[#2c2c2e] border border-black/12 dark:border-white/15 text-[13px] text-[#1d1d1f] dark:text-[#f5f5f7] focus:outline-none focus:ring-2 focus:ring-[#0071e3]"
-              />
-            </div>
-            <div>
-              <label className="block text-[12px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] mb-1">
-                Tổng giá trị đơn (VNĐ)
-              </label>
-              <input
-                type="number"
-                min="0"
-                step="1"
-                value={manualTotal}
-                onChange={(e) => setManualTotal(e.target.value)}
-                placeholder={computedItemsTotal > 0 ? String(computedItemsTotal) : 'Tự tính theo danh sách SKU'}
-                className="w-full h-9 px-3 rounded-[10px] bg-white dark:bg-[#2c2c2e] border border-black/12 dark:border-white/15 text-[13px] text-[#1d1d1f] dark:text-[#f5f5f7] tabular-nums focus:outline-none focus:ring-2 focus:ring-[#0071e3]"
-              />
-            </div>
-            <div>
-              <label className="block text-[12px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] mb-1">
-                Ngày đặt hàng
-              </label>
-              <input
-                type="date"
-                value={orderDate}
-                onChange={(e) => setOrderDate(e.target.value)}
-                className="w-full h-9 px-3 rounded-[10px] bg-white dark:bg-[#2c2c2e] border border-black/12 dark:border-white/15 text-[13px] text-[#1d1d1f] dark:text-[#f5f5f7] focus:outline-none focus:ring-2 focus:ring-[#0071e3]"
-              />
-            </div>
-            <div>
-              <label className="block text-[12px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] mb-1">
-                Ngày giao dự kiến *
-              </label>
-              <input
-                type="date"
-                value={deliveryDate}
-                onChange={(e) => setDeliveryDate(e.target.value)}
-                required
-                className="w-full h-9 px-3 rounded-[10px] bg-white dark:bg-[#2c2c2e] border border-black/12 dark:border-white/15 text-[13px] text-[#1d1d1f] dark:text-[#f5f5f7] focus:outline-none focus:ring-2 focus:ring-[#0071e3]"
-              />
-            </div>
-          </div>
+        <div className="px-5 sm:px-6 py-4 overflow-y-auto scrollbar-thin flex-1 space-y-4">
+          {/* Section 1: Grouped Inset Order Information */}
+          <section className="rounded-[18px] bg-white dark:bg-[#242426] border border-black/[0.06] dark:border-white/[0.08] p-4 space-y-3.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div>
+                <label
+                  htmlFor="po-manual-number"
+                  className="block text-[12px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] tracking-tight mb-1.5"
+                >
+                  Số PO <span className="text-[#d70015] dark:text-[#ff6961] font-bold">*</span>
+                </label>
+                <Input
+                  id="po-manual-number"
+                  type="text"
+                  value={poNumber}
+                  onChange={(e) => setPoNumber(e.target.value)}
+                  placeholder="VD: 241201"
+                  required
+                  className="py-2 px-3 h-9 font-medium tabular-nums"
+                />
+              </div>
 
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="text-[12.5px] font-bold text-[#1d1d1f] dark:text-[#f5f5f7]">
-                Danh sách mặt hàng ({rows.length})
-              </span>
+              <div>
+                <label
+                  htmlFor="po-manual-vendor"
+                  className="block text-[12px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] tracking-tight mb-1.5"
+                >
+                  Nhà cung cấp <span className="text-[#d70015] dark:text-[#ff6961] font-bold">*</span>
+                </label>
+                <Input
+                  id="po-manual-vendor"
+                  type="text"
+                  value={vendorName}
+                  onChange={(e) => setVendorName(e.target.value)}
+                  placeholder="VD: Công ty TNHH Thực phẩm ABC"
+                  required
+                  className="py-2 px-3 h-9"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="po-manual-store"
+                  className="block text-[12px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] tracking-tight mb-1.5"
+                >
+                  Mã cửa hàng / Kho nhận
+                </label>
+                <Input
+                  id="po-manual-store"
+                  type="text"
+                  value={storeCode}
+                  onChange={(e) => setStoreCode(e.target.value)}
+                  placeholder="VD: CH01"
+                  className="py-2 px-3 h-9"
+                />
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between gap-2 mb-1.5">
+                  <label
+                    htmlFor="po-manual-total"
+                    className="block text-[12px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] tracking-tight"
+                  >
+                    Tổng giá trị đơn (VNĐ)
+                  </label>
+                  {parsedManualTotal > 0 && (
+                    <span className="text-[11px] font-medium text-[#6e6e73] dark:text-[#98989f] tabular-nums">
+                      {parsedManualTotal.toLocaleString('vi-VN')} đ
+                    </span>
+                  )}
+                </div>
+                <Input
+                  id="po-manual-total"
+                  type="number"
+                  min="0"
+                  step="1"
+                  value={manualTotal}
+                  onChange={(e) => setManualTotal(e.target.value)}
+                  placeholder={computedItemsTotal > 0 ? String(computedItemsTotal) : 'Tự tính theo danh sách SKU'}
+                  className="py-2 px-3 h-9 tabular-nums"
+                />
+              </div>
+
+              <div>
+                <span className="block text-[12px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] tracking-tight mb-1.5">
+                  Ngày đặt hàng
+                </span>
+                <AppleDatePicker
+                  value={orderDate}
+                  onChange={setOrderDate}
+                  placeholder="Chọn ngày đặt hàng"
+                  ariaLabel="Chọn ngày đặt hàng"
+                />
+              </div>
+
+              <div>
+                <span className="block text-[12px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] tracking-tight mb-1.5">
+                  Ngày giao dự kiến <span className="text-[#d70015] dark:text-[#ff6961] font-bold">*</span>
+                </span>
+                <AppleDatePicker
+                  value={deliveryDate}
+                  onChange={setDeliveryDate}
+                  placeholder="Chọn ngày giao dự kiến"
+                  ariaLabel="Chọn ngày giao dự kiến"
+                />
+              </div>
+            </div>
+          </section>
+
+          {/* Section 2: Grouped Inset SKU Table */}
+          <section className="space-y-2">
+            <div className="flex items-center justify-between gap-2 px-0.5">
+              <div className="flex items-center gap-2">
+                <h3 className="text-[13px] font-bold text-[#1d1d1f] dark:text-[#f5f5f7] tracking-tight">
+                  Danh sách mặt hàng
+                </h3>
+                <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-black/[0.06] dark:bg-white/[0.1] text-[#1d1d1f] dark:text-[#f5f5f7] tabular-nums">
+                  {rows.length}
+                </span>
+              </div>
               <button
                 type="button"
                 onClick={handleAddRow}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[12px] font-semibold bg-[#0071e3]/12 dark:bg-[#0a84ff]/20 text-[#0071e3] dark:text-[#64d2ff] hover:bg-[#0071e3] hover:text-white transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[12px] font-semibold bg-[#0071e3]/12 dark:bg-[#0a84ff]/20 text-[#0066cc] dark:text-[#64d2ff] hover:bg-[#0071e3] dark:hover:bg-[#0a84ff] hover:text-white active:scale-[0.96] transition-[background-color,color,transform] duration-150 ease-spring cursor-pointer"
               >
                 <SFPlus size={11} />
-                Thêm dòng SKU
+                <span>Thêm dòng SKU</span>
               </button>
             </div>
 
-            <div className="space-y-2">
-              {rows.map((row, idx) => (
-                <div
-                  key={row.id}
-                  className="grid grid-cols-12 gap-2 p-2.5 rounded-[12px] bg-white dark:bg-[#242426] border border-black/[0.06] dark:border-white/[0.08] items-center"
-                >
-                  <input
-                    type="text"
-                    value={row.internalCode}
-                    onChange={(e) => handleRowChange(row.id, 'internalCode', e.target.value)}
-                    placeholder={`Mã #${idx + 1}`}
-                    aria-label={`Mã SKU dòng ${idx + 1}`}
-                    className="col-span-3 h-8 px-2.5 rounded-[8px] bg-[#f5f5f7] dark:bg-[#1c1c1e] text-[12px] text-[#1d1d1f] dark:text-[#f5f5f7] focus:outline-none focus:ring-1 focus:ring-[#0071e3]"
-                  />
-                  <input
-                    type="text"
-                    value={row.itemName}
-                    onChange={(e) => handleRowChange(row.id, 'itemName', e.target.value)}
-                    placeholder="Tên mặt hàng"
-                    aria-label={`Tên mặt hàng dòng ${idx + 1}`}
-                    className="col-span-4 h-8 px-2.5 rounded-[8px] bg-[#f5f5f7] dark:bg-[#1c1c1e] text-[12px] text-[#1d1d1f] dark:text-[#f5f5f7] focus:outline-none focus:ring-1 focus:ring-[#0071e3]"
-                  />
-                  <input
-                    type="number"
-                    min="0"
-                    step="any"
-                    value={row.qtyOrdered}
-                    onChange={(e) => handleRowChange(row.id, 'qtyOrdered', e.target.value)}
-                    placeholder="SL"
-                    aria-label={`Số lượng dòng ${idx + 1}`}
-                    className="col-span-2 h-8 px-2 rounded-[8px] bg-[#f5f5f7] dark:bg-[#1c1c1e] text-[12px] text-[#1d1d1f] dark:text-[#f5f5f7] tabular-nums focus:outline-none focus:ring-1 focus:ring-[#0071e3]"
-                  />
-                  <input
-                    type="number"
-                    min="0"
-                    step="1"
-                    value={row.unitPriceBeforeVat}
-                    onChange={(e) => handleRowChange(row.id, 'unitPriceBeforeVat', e.target.value)}
-                    placeholder="Đơn giá"
-                    aria-label={`Đơn giá dòng ${idx + 1}`}
-                    className="col-span-2 h-8 px-2 rounded-[8px] bg-[#f5f5f7] dark:bg-[#1c1c1e] text-[12px] text-[#1d1d1f] dark:text-[#f5f5f7] tabular-nums focus:outline-none focus:ring-1 focus:ring-[#0071e3]"
-                  />
-                  <div className="col-span-1 flex justify-end">
-                    <button
-                      type="button"
-                      onClick={() => handleRemoveRow(row.id)}
-                      disabled={rows.length <= 1}
-                      aria-label={`Xóa dòng ${idx + 1}`}
-                      className="w-7 h-7 rounded-full flex items-center justify-center text-[#6e6e73] hover:text-rose-600 hover:bg-rose-500/10 disabled:opacity-30 cursor-pointer"
-                    >
-                      <SFTrash size={12} />
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
+            <div className="rounded-[18px] bg-white dark:bg-[#242426] border border-black/[0.06] dark:border-white/[0.08] overflow-hidden">
+              {/* Desktop Column Headers */}
+              <div className="hidden sm:grid sm:grid-cols-[112px_minmax(0,1fr)_72px_68px_104px_32px] gap-2 px-3 py-2 bg-[#f5f5f7]/80 dark:bg-white/[0.04] border-b border-black/[0.06] dark:border-white/[0.08] text-[11px] font-semibold text-[#555558] dark:text-[#a1a1a6] tracking-tight">
+                <span>Mã SKU</span>
+                <span>Tên mặt hàng</span>
+                <span>ĐVT</span>
+                <span className="text-right">SL</span>
+                <span className="text-right">Đơn giá (đ)</span>
+                <span className="sr-only">Xóa</span>
+              </div>
 
-          <div>
-            <label className="block text-[12px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] mb-1">
+              <div className="divide-y divide-black/[0.06] dark:divide-white/[0.08]">
+                {rows.map((row, idx) => (
+                  <div
+                    key={row.id}
+                    className="grid grid-cols-2 sm:grid-cols-[112px_minmax(0,1fr)_72px_68px_104px_32px] gap-2 p-3 items-center"
+                  >
+                    <input
+                      type="text"
+                      value={row.internalCode}
+                      onChange={(e) => handleRowChange(row.id, 'internalCode', e.target.value)}
+                      placeholder={`Mã #${idx + 1}`}
+                      aria-label={`Mã SKU dòng ${idx + 1}`}
+                      className={`${SKU_INPUT_CLASS} font-mono text-[12.5px]`}
+                    />
+                    <input
+                      type="text"
+                      value={row.itemName}
+                      onChange={(e) => handleRowChange(row.id, 'itemName', e.target.value)}
+                      placeholder="Tên mặt hàng"
+                      aria-label={`Tên mặt hàng dòng ${idx + 1}`}
+                      className={`${SKU_INPUT_CLASS} col-span-2 sm:col-span-1`}
+                    />
+                    <input
+                      type="text"
+                      value={row.uom}
+                      onChange={(e) => handleRowChange(row.id, 'uom', e.target.value)}
+                      placeholder="ĐVT"
+                      aria-label={`Đơn vị tính dòng ${idx + 1}`}
+                      className={SKU_INPUT_CLASS}
+                    />
+                    <input
+                      type="number"
+                      min="0"
+                      step="any"
+                      value={row.qtyOrdered}
+                      onChange={(e) => handleRowChange(row.id, 'qtyOrdered', e.target.value)}
+                      placeholder="SL"
+                      aria-label={`Số lượng dòng ${idx + 1}`}
+                      className={`${SKU_INPUT_CLASS} tabular-nums text-right`}
+                    />
+                    <input
+                      type="number"
+                      min="0"
+                      step="1"
+                      value={row.unitPriceBeforeVat}
+                      onChange={(e) => handleRowChange(row.id, 'unitPriceBeforeVat', e.target.value)}
+                      placeholder="Đơn giá"
+                      aria-label={`Đơn giá dòng ${idx + 1}`}
+                      className={`${SKU_INPUT_CLASS} tabular-nums text-right`}
+                    />
+                    <div className="flex justify-end">
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveRow(row.id)}
+                        disabled={rows.length <= 1}
+                        aria-label={`Xóa dòng ${idx + 1}`}
+                        title={rows.length <= 1 ? 'Cần giữ ít nhất 1 dòng SKU' : 'Xóa dòng SKU này'}
+                        className="w-8 h-8 rounded-full flex items-center justify-center text-[#6e6e73] dark:text-[#98989f] hover:text-[#d70015] dark:hover:text-[#ff6961] hover:bg-rose-500/10 active:scale-90 transition-[background-color,color,transform] duration-150 ease-spring disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+                      >
+                        <SFTrash size={13} />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </section>
+
+          {/* Section 3: Delivery Tracking Notes */}
+          <section className="rounded-[18px] bg-white dark:bg-[#242426] border border-black/[0.06] dark:border-white/[0.08] p-4">
+            <label
+              htmlFor="po-manual-note"
+              className="block text-[12px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] tracking-tight mb-1.5"
+            >
               Ghi chú theo dõi giao hàng
             </label>
             <textarea
+              id="po-manual-note"
               rows={2}
               value={trackingNote}
               onChange={(e) => setTrackingNote(e.target.value)}
               placeholder="Ghi chú khung giờ giao, người liên hệ hoặc lưu ý đặc biệt..."
-              className="w-full p-2.5 rounded-[10px] bg-white dark:bg-[#2c2c2e] border border-black/12 dark:border-white/15 text-[13px] text-[#1d1d1f] dark:text-[#f5f5f7] focus:outline-none focus:ring-2 focus:ring-[#0071e3] resize-none"
+              className="w-full p-3 rounded-[12px] bg-[#f5f5f7] dark:bg-[#1c1c1e] border border-black/[0.08] dark:border-white/[0.1] hover:border-black/[0.18] dark:hover:border-white/[0.2] focus:bg-white dark:focus:bg-[#1c1c1e] focus:border-[#0071e3] dark:focus:border-[#2997ff] focus:ring-2 focus:ring-[#0071e3]/25 dark:focus:ring-[#2997ff]/25 focus:outline-none text-[13px] text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#6e6e73] dark:placeholder:text-[#98989f] transition-[background-color,border-color] duration-150 resize-none"
             />
-          </div>
+          </section>
         </div>
 
-        <div className="px-5 sm:px-6 py-3.5 bg-white dark:bg-[#1c1c1e] border-t border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between gap-3 shrink-0">
-          <span className="text-[12px] text-[#6e6e73] dark:text-[#98989f] tabular-nums">
-            Tạm tính SKU: <strong className="text-[#1d1d1f] dark:text-[#f5f5f7]">{computedItemsTotal.toLocaleString('vi-VN')} đ</strong>
-          </span>
+        {/* Unified Apple HIG Footer */}
+        <div className="px-5 sm:px-6 py-3.5 bg-white dark:bg-[#1c1c1e] border-t border-black/[0.06] dark:border-white/[0.08] flex flex-wrap items-center justify-between gap-3 shrink-0">
+          <div className="flex items-center gap-2.5 text-[12.5px] text-[#6e6e73] dark:text-[#98989f] tabular-nums">
+            <span>
+              Tạm tính SKU:{' '}
+              <strong className="text-[#1d1d1f] dark:text-[#f5f5f7] font-semibold">
+                {computedItemsTotal.toLocaleString('vi-VN')} đ
+              </strong>
+            </span>
+            {computedItemsTotal > 0 && parsedManualTotal > 0 && parsedManualTotal !== computedItemsTotal && (
+              <button
+                type="button"
+                onClick={() => setManualTotal(String(computedItemsTotal))}
+                className="text-[11.5px] font-semibold text-[#0066cc] dark:text-[#4da6ff] hover:underline cursor-pointer"
+              >
+                Dùng tạm tính
+              </button>
+            )}
+          </div>
           <div className="flex items-center gap-2">
             <Button type="button" variant="glass" size="sm" onClick={onClose} disabled={saving}>
               Hủy
             </Button>
-            <Button type="submit" variant="glassProminent" size="sm" loading={saving} icon={<SFCheckmarkCircleFill size={14} />}>
+            <Button
+              type="submit"
+              variant="glassProminent"
+              size="sm"
+              loading={saving}
+              icon={<SFCheckmarkCircleFill size={14} />}
+            >
               {editingOrder ? 'Lưu thay đổi' : 'Tạo đơn PO'}
             </Button>
           </div>

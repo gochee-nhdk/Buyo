@@ -968,13 +968,16 @@ async function runTests() {
   );
 
   const swPublicSrc = fs.readFileSync(path.join(srcRoot, '..', 'public', 'sw.js'), 'utf8');
+  const poManualFormSrc = fs.readFileSync(path.join(srcRoot, 'features', 'po', 'POManualFormModal.tsx'), 'utf8');
   assert(
     excelImportSrc.includes('<SegmentedNavigation') &&
       !excelImportSrc.includes('active:scale-[0.99]') &&
       excelImportSrc.includes('aria-label={`Xuất Excel ${item.title}`}') &&
       swPublicSrc.includes('purgePoisonedAssetEntries') &&
-      swPublicSrc.includes("includes('text/html')"),
-    '17.7 (Export Card Press Isolation + SW Asset MIME Guard): Export cards stay static containers (only Xuất .xlsx button presses), SegmentedNavigation animates tabs, and SW blocks HTML cache poisoning on /assets/*'
+      swPublicSrc.includes("includes('text/html')") &&
+      poManualFormSrc.includes('<AppleDatePicker') &&
+      !poManualFormSrc.includes('type="date"'),
+    '17.7 (Export Card Press Isolation + SW Asset MIME Guard + PO Manual AppleDatePicker): Export cards stay static, SegmentedNavigation animates tabs, SW blocks HTML cache poisoning, and PO Manual form uses AppleDatePicker (never native date input)'
   );
 
   console.log('\n=== ALL COMMERCIAL RELEASE QA UNIT TESTS PASSED! ===');
