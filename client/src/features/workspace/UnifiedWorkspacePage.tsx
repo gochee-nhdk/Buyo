@@ -209,7 +209,7 @@ export const UnifiedWorkspacePage: React.FC<{ isActive?: boolean; routeSearch?: 
   // Listen to global workspace refresh event (e.g. after Excel import)
   useEffect(() => {
     const handleWorkspaceRefresh = () => {
-      loadData();
+      void loadData({ silent: true });
     };
     window.addEventListener('fm:workspace-refresh', handleWorkspaceRefresh);
     return () => window.removeEventListener('fm:workspace-refresh', handleWorkspaceRefresh);

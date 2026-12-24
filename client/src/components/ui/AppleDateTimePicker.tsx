@@ -111,18 +111,30 @@ export const AppleDateTimePicker: React.FC<AppleDateTimePickerProps> = ({
   const containerRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const dialogPanelRef = useRef<HTMLDivElement>(null);
+  const [measuredPickerHeight, setMeasuredPickerHeight] = useState(356);
   const currentDate = useMemo(() => parseDatetimeLocal(value), [value]);
 
-  // Floating Popover positioning (layout-shift & scroll safe)
+  useEffect(() => {
+    if (!shouldRenderDropdown || embedded) return;
+    const panel = dialogPanelRef.current;
+    if (!panel) return;
+    const h = Math.ceil(panel.getBoundingClientRect().height);
+    if (h >= 240 && Math.abs(h - measuredPickerHeight) > 4) {
+      setMeasuredPickerHeight(h);
+    }
+  }, [shouldRenderDropdown, embedded, activeSubPicker, measuredPickerHeight]);
+
+  // Floating Popover positioning (layout-shift, scroll & short-screen safe)
   const popoverCoords = useAnchoredPopover({
     active: Boolean(shouldRenderDropdown && !embedded),
     anchorEl: triggerRef.current,
     popoverWidth: 288,
-    preferredHeight: 330,
+    preferredHeight: measuredPickerHeight,
     align: 'center',
-    gap: 6,
+    gap: 8,
     margin: 12,
-    disableWhen: (w, h) => w < 480 || h < 560,
+    centerWhenTight: true,
+    disableWhen: (w, h) => w < 480 || h < 520,
     onAnchorHidden: isOpen ? () => setIsOpen(false) : undefined,
   });
 
@@ -373,7 +385,7 @@ export const AppleDateTimePicker: React.FC<AppleDateTimePickerProps> = ({
 
   // Render the petite, ultra-compact square Apple picker panel
   const renderPickerBody = () => (
-    <div className="relative w-[288px] mx-auto p-3.5 rounded-2xl bg-white dark:bg-[#1c1c22] border border-black/10 dark:border-white/15 shadow-fm-modal space-y-2.5 select-none font-sans text-left overflow-hidden">
+    <div className="relative w-[288px] max-h-[calc(100dvh-24px)] overflow-y-auto overscroll-contain mx-auto p-3.5 rounded-2xl bg-white dark:bg-[#1c1c22] border border-black/10 dark:border-white/15 shadow-fm-modal space-y-2.5 select-none font-sans text-left">
       {/* LAYER 2: Main Calendar & Time Controls */}
       {/* 1. Month & Year Navigation Header: Clean Apple Pills (Wheel Scrollable) */}
       <div className="flex items-center justify-between gap-2 px-0.5">

@@ -1998,15 +1998,29 @@ export const QuickNoteWindow: React.FC = () => {
         const toolbarWidth = 366;
         const toolbarHalfWidth = toolbarWidth / 2;
         const verticalGap = 10;
+        const viewportPad = 12;
+        const viewportW = window.innerWidth;
+        const viewportH = window.innerHeight;
 
-        const selectionCenterX = (minLeft + maxRight) / 2;
-        const aboveTop = minTop - toolbarHeight - verticalGap;
-        const belowTop = maxBottom + verticalGap;
-        const hasRoomAbove = aboveTop >= 8;
-        const hasRoomBelow = belowTop + toolbarHeight <= canvasRect.height - 8;
+        // Compute viewport-fixed coordinates so line 1-2 selections always float ABOVE
+        // the selection and never flip down to cover the next lines of text.
+        const vpMinTop = canvasRect.top + minTop;
+        const vpMaxBottom = canvasRect.top + maxBottom;
+        const vpMinLeft = canvasRect.left + minLeft;
+        const vpMaxRight = canvasRect.left + maxRight;
 
-        // Apple HIG: Always float cleanly ABOVE the selection so it never covers selected or adjacent text.
-        // Flip BELOW only when selection is too close to the top edge of the canvas.
+        // If the selection scrolled completely out of the visible viewport, hide toolbar
+        if (vpMaxBottom < 0 || vpMinTop > viewportH) {
+          setToolbarCoords(null);
+          return;
+        }
+
+        const selectionCenterX = (vpMinLeft + vpMaxRight) / 2;
+        const aboveTop = vpMinTop - toolbarHeight - verticalGap;
+        const belowTop = vpMaxBottom + verticalGap;
+        const hasRoomAbove = aboveTop >= viewportPad;
+        const hasRoomBelow = belowTop + toolbarHeight <= viewportH - viewportPad;
+
         let top: number;
         let placedAbove = true;
         if (hasRoomAbove) {
@@ -2016,18 +2030,19 @@ export const QuickNoteWindow: React.FC = () => {
           top = belowTop;
           placedAbove = false;
         } else {
-          top = Math.max(6, Math.min(canvasRect.height - toolbarHeight - 6, aboveTop));
+          top = Math.max(viewportPad, Math.min(viewportH - toolbarHeight - viewportPad, aboveTop));
           placedAbove = true;
         }
 
-        // Clamp horizontal position centered on the selection so toolbar never overflows container
+        // Clamp horizontal position centered on the selection within viewport bounds
+        const clampedHalf = Math.min(toolbarHalfWidth, Math.max(80, viewportW / 2 - viewportPad));
         const left = Math.max(
-          toolbarHalfWidth + 12,
-          Math.min(canvasRect.width - toolbarHalfWidth - 12, selectionCenterX)
+          clampedHalf + viewportPad,
+          Math.min(viewportW - clampedHalf - viewportPad, selectionCenterX)
         );
 
         const spaceAbove = top;
-        const spaceBelow = canvasRect.height - (top + toolbarHeight);
+        const spaceBelow = viewportH - (top + toolbarHeight);
 
         // Open color/AI popovers AWAY from the selected text whenever space allows
         const openMenuUp = placedAbove ? spaceAbove >= 60 : spaceAbove > spaceBelow && spaceAbove >= 140;
@@ -2050,14 +2065,23 @@ export const QuickNoteWindow: React.FC = () => {
     }
   }, []);
 
-  // Listen to document selectionchange for real-time tracking
+  // Listen to document selectionchange + scroll/resize for real-time viewport tracking
   useEffect(() => {
     if (!isOpen || editorMode !== 'text') return;
+    const handleReposition = () => {
+      handleEditorSelect();
+    };
     document.addEventListener('selectionchange', handleEditorSelect);
+    window.addEventListener('scroll', handleReposition, { capture: true, passive: true });
+    window.addEventListener('resize', handleReposition, { passive: true });
     return () => {
       document.removeEventListener('selectionchange', handleEditorSelect);
+      window.removeEventListener('scroll', handleReposition, true);
+      window.removeEventListener('resize', handleReposition);
     };
   }, [isOpen, editorMode, handleEditorSelect]);
+
+
 
   const handleApplyFormat = (
     format: 'bold' | 'italic' | 'underline' | 'strike' | 'bullet' | 'number' | 'h1' | 'h2' | 'h3',
@@ -3975,8 +3999,14 @@ export const QuickNoteWindow: React.FC = () => {
         } else if (entityType === 'email' && entityValue.trim()) {
           window.location.href = `mailto:${encodeURIComponent(entityValue.trim())}`;
         } else if (entityType === 'phone' && entityValue.trim()) {
-          const dial = entityValue.replace(/[^\d+*#]/g, '');
-          if (dial) window.location.href = `tel:${dial}`;
+          const safeZaloHref = isZaloEligiblePhone(entityValue) ? buildSafeZaloUrl(entityValue) : '';
+          if (safeZaloHref) {
+            window.open(safeZaloHref, '_blank', 'noopener,noreferrer');
+            toast.success('Đang mở Zalo...', { duration: 1400 });
+          } else {
+            const dial = entityValue.replace(/[^\d+*#]/g, '');
+            if (dial) window.location.href = `tel:${dial}`;
+          }
         }
         setActiveEntityPopover(null);
         return;
@@ -3989,7 +4019,8 @@ export const QuickNoteWindow: React.FC = () => {
         const elRect = entityEl.getBoundingClientRect();
         if (canvasRect) {
           const rawLeft = elRect.left - canvasRect.left + elRect.width / 2;
-          const clampedLeft = Math.max(115, Math.min(canvasRect.width - 115, rawLeft));
+          const halfGuard = Math.min(155, Math.max(80, Math.floor(canvasRect.width / 2) - 8));
+          const clampedLeft = Math.max(halfGuard, Math.min(canvasRect.width - halfGuard, rawLeft));
           const spaceAbove = elRect.top - canvasRect.top;
           const spaceBelow = canvasRect.bottom - elRect.bottom;
           // Prefer opening cleanly below the entity so it never covers password/text lines or file cards above
@@ -4027,6 +4058,47 @@ export const QuickNoteWindow: React.FC = () => {
         : extractPlainText(deferredLocalContent || '');
     return extractNoteActionEntities(rawSource);
   }, [editorMode, localChecklist, deferredLocalContent]);
+
+  // Smart Entities Strip horizontal wheel scrolling & dynamic edge-fade / chevron overflow detection
+  const entitiesStripRef = useRef<HTMLDivElement>(null);
+  const [entitiesStripOverflow, setEntitiesStripOverflow] = useState<{ left: boolean; right: boolean }>({
+    left: false,
+    right: false,
+  });
+
+  const updateEntitiesStripOverflow = useCallback(() => {
+    const el = entitiesStripRef.current;
+    if (!el) {
+      setEntitiesStripOverflow((prev) => (prev.left || prev.right ? { left: false, right: false } : prev));
+      return;
+    }
+    const nextLeft = el.scrollLeft > 2;
+    const nextRight = el.scrollLeft + el.clientWidth < el.scrollWidth - 2;
+    setEntitiesStripOverflow((prev) =>
+      prev.left === nextLeft && prev.right === nextRight ? prev : { left: nextLeft, right: nextRight }
+    );
+  }, []);
+
+  useEffect(() => {
+    const el = entitiesStripRef.current;
+    if (!el) return;
+    updateEntitiesStripOverflow();
+    const handleStripWheel = (e: WheelEvent) => {
+      if (el.scrollWidth <= el.clientWidth) return;
+      if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+        e.preventDefault();
+        el.scrollLeft += e.deltaY;
+        updateEntitiesStripOverflow();
+      }
+    };
+    el.addEventListener('wheel', handleStripWheel, { passive: false });
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(updateEntitiesStripOverflow) : null;
+    ro?.observe(el);
+    return () => {
+      el.removeEventListener('wheel', handleStripWheel);
+      ro?.disconnect();
+    };
+  }, [detectedNoteEntities.length, isCompactWindow, updateEntitiesStripOverflow]);
 
   // ──────── Parse Checklist Rows & match taskReminders ────────
   const checklistRows: ChecklistRow[] = useMemo(() => {
@@ -6375,8 +6447,8 @@ export const QuickNoteWindow: React.FC = () => {
                     />
                   )}
 
-                  {/* ──────────────── Apple Liquid Glass Floating Selection Toolbar (Follows Highlighted Text) ──────────────── */}
-                  {selectionState && toolbarCoords && !writingToolLoading && !aiDraft && (
+                  {/* ──────────────── Apple Liquid Glass Floating Selection Toolbar (Portal Viewport-Fixed Above Selection) ──────────────── */}
+                  {selectionState && toolbarCoords && !writingToolLoading && !aiDraft && typeof document !== 'undefined' && createPortal(
                     <div
                       onMouseDown={(e) => e.preventDefault()}
                       style={{
@@ -6384,8 +6456,8 @@ export const QuickNoteWindow: React.FC = () => {
                         left: `${toolbarCoords.left}px`,
                         transform: 'translateX(-50%)',
                       }}
-                      className="absolute z-30 flex items-center gap-1 p-1 rounded-full bg-white dark:bg-[#1c1c1e] border border-white/80 dark:border-white/20 shadow-[0_20px_50px_rgba(0,0,0,0.22),inset_0_1px_1.5px_rgba(255,255,255,0.95)] select-none apple-floating-toolbar-enter"
-                    >
+                      className="fixed z-picker flex items-center gap-1 p-1 rounded-full bg-white dark:bg-[#1c1c1e] border border-black/[0.09] dark:border-white/20 shadow-[0_20px_50px_rgba(0,0,0,0.22),inset_0_1px_1.5px_rgba(255,255,255,0.95)] select-none apple-floating-toolbar-enter"
+                    >,
                       {/* Basic Typography Formatting Buttons */}
                       <div className="flex items-center gap-0.5 pr-1 border-r border-black/[0.08] dark:border-white/10">
                         <button
@@ -6758,7 +6830,8 @@ export const QuickNoteWindow: React.FC = () => {
                           </div>
                         )}
                       </div>
-                    </div>
+                    </div>,
+                    document.body
                   )}
 
                   {/* Inline Smart Entity Quick-Action Pill (Phone / Email / Link) - Icon-First Apple HIG */}
@@ -6781,7 +6854,7 @@ export const QuickNoteWindow: React.FC = () => {
                         onMouseDown={(e) => e.preventDefault()}
                         style={{ top: `${pop.top}px`, left: `${pop.left}px` }}
                         className={cn(
-                          'absolute z-40 inline-flex items-center gap-0.5 p-1 rounded-full bg-white dark:bg-[#1c1c1e] border border-black/[0.09] dark:border-white/[0.16] shadow-[0_14px_34px_-6px_rgba(0,0,0,0.22),inset_0_1px_1px_rgba(255,255,255,0.9)] dark:shadow-[0_16px_38px_rgba(0,0,0,0.72)] select-none',
+                          'absolute z-40 inline-flex items-center gap-0.5 p-1 rounded-full bg-white dark:bg-[#1c1c1e] border border-black/[0.09] dark:border-white/[0.16] shadow-[0_14px_34px_-6px_rgba(0,0,0,0.22),inset_0_1px_1px_rgba(255,255,255,0.9)] dark:shadow-[0_16px_38px_rgba(0,0,0,0.72)] select-none whitespace-nowrap',
                           motionClass
                         )}
                       >
@@ -6798,11 +6871,12 @@ export const QuickNoteWindow: React.FC = () => {
                                 toast.success('Đang mở liên kết...', { duration: 1400 });
                                 window.setTimeout(() => setActiveEntityPopover(null), 80);
                               }}
-                              className="w-7 h-7 rounded-full inline-flex items-center justify-center text-[#0071e3] dark:text-[#4da6ff] hover:bg-[#0071e3]/12 active:scale-90 transition-[transform,background-color] duration-micro ease-spring"
-                              title={`Mở ${safeHref}`}
+                              className="h-7 px-2.5 rounded-full inline-flex items-center justify-center gap-1 text-[11.5px] font-semibold text-[#0066cc] dark:text-[#4da6ff] hover:bg-[#0071e3]/12 active:scale-95 transition-[transform,background-color] duration-micro ease-spring"
+                              title={`Mở ${safeHref} (Ctrl/Cmd + Click)`}
                               aria-label={`Mở liên kết ${safeHref}`}
                             >
-                              <SFArrowUpRight size={13} />
+                              <SFArrowUpRight size={12} />
+                              <span>Mở</span>
                             </a>
                           );
                         })()}
@@ -6812,11 +6886,12 @@ export const QuickNoteWindow: React.FC = () => {
                             onClick={() => {
                               window.setTimeout(() => setActiveEntityPopover(null), 80);
                             }}
-                            className="w-7 h-7 rounded-full inline-flex items-center justify-center text-[#5856d6] dark:text-[#7d7aff] hover:bg-[#5856d6]/12 active:scale-90 transition-[transform,background-color] duration-micro ease-spring"
-                            title={`Gửi email tới ${pop.value}`}
+                            className="h-7 px-2.5 rounded-full inline-flex items-center justify-center gap-1 text-[11.5px] font-semibold text-[#5856d6] dark:text-[#8b89ff] hover:bg-[#5856d6]/12 active:scale-95 transition-[transform,background-color] duration-micro ease-spring"
+                            title={`Gửi email tới ${pop.value} (Ctrl/Cmd + Click)`}
                             aria-label={`Gửi email tới ${pop.value}`}
                           >
-                            <SFEnvelope size={13} />
+                            <SFEnvelope size={12} />
+                            <span>Gửi mail</span>
                           </a>
                         )}
                         {pop.type === 'phone' && (
@@ -6826,11 +6901,12 @@ export const QuickNoteWindow: React.FC = () => {
                               onClick={() => {
                                 window.setTimeout(() => setActiveEntityPopover(null), 80);
                               }}
-                              className="w-7 h-7 rounded-full inline-flex items-center justify-center text-[#248a3d] dark:text-[#30d158] hover:bg-[#34c759]/14 active:scale-90 transition-[transform,background-color] duration-micro ease-spring"
+                              className="h-7 px-2.5 rounded-full inline-flex items-center justify-center gap-1 text-[11.5px] font-semibold text-[#248a3d] dark:text-[#30d158] hover:bg-[#34c759]/14 active:scale-95 transition-[transform,background-color] duration-micro ease-spring"
                               title={`Gọi ${pop.label}`}
                               aria-label={`Gọi ${pop.label}`}
                             >
-                              <SFPhone size={13} />
+                              <SFPhone size={12} />
+                              <span>Gọi</span>
                             </a>
                             {isZaloEligible && buildSafeZaloUrl(pop.value) && (
                               <a
@@ -6841,11 +6917,12 @@ export const QuickNoteWindow: React.FC = () => {
                                   toast.success('Đang mở Zalo...', { duration: 1400 });
                                   window.setTimeout(() => setActiveEntityPopover(null), 80);
                                 }}
-                                className="w-7 h-7 rounded-full inline-flex items-center justify-center hover:bg-[#0068FF]/12 active:scale-90 transition-[transform,background-color] duration-micro ease-spring"
-                                title={`Mở Zalo ${pop.label}`}
+                                className="h-7 px-2.5 rounded-full inline-flex items-center justify-center gap-1 text-[11.5px] font-semibold text-[#0068FF] dark:text-[#4da6ff] hover:bg-[#0068FF]/12 active:scale-95 transition-[transform,background-color] duration-micro ease-spring"
+                                title={`Mở Zalo ${pop.label} (Ctrl/Cmd + Click)`}
                                 aria-label={`Mở Zalo ${pop.label}`}
                               >
-                                <ZaloLogo size={16} className="rounded-[4px]" />
+                                <ZaloLogo size={14} className="rounded-[3.5px]" />
+                                <span>Zalo</span>
                               </a>
                             )}
                           </>
@@ -6862,15 +6939,21 @@ export const QuickNoteWindow: React.FC = () => {
                                 : `Đã chép link ${pop.label}!`;
                             void handleCopyNoteEntity(pop.value, copyKey, msg);
                           }}
-                          className="w-7 h-7 rounded-full inline-flex items-center justify-center text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.06] dark:hover:bg-white/10 active:scale-90 transition-[transform,background-color] duration-micro ease-spring cursor-pointer"
+                          className={cn(
+                            'h-7 px-2.5 rounded-full inline-flex items-center justify-center gap-1 text-[11.5px] font-semibold active:scale-95 transition-[transform,background-color,color] duration-micro ease-spring cursor-pointer',
+                            isCopied
+                              ? 'text-[#248a3d] dark:text-[#30d158] bg-[#34c759]/12'
+                              : 'text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.06] dark:hover:bg-white/10'
+                          )}
                           title={isCopied ? 'Đã sao chép' : 'Sao chép'}
                           aria-label={isCopied ? 'Đã sao chép' : 'Sao chép'}
                         >
                           {isCopied ? (
-                            <SFCheckmark size={13} className="text-[#248a3d] dark:text-[#30d158]" />
+                            <SFCheckmark size={12} className="text-[#248a3d] dark:text-[#30d158]" />
                           ) : (
-                            <SFSquareOnSquare size={13} />
+                            <SFSquareOnSquare size={12} />
                           )}
+                          <span>{isCopied ? 'Đã chép' : 'Chép'}</span>
                         </button>
                       </div>
                     );
@@ -6882,9 +6965,36 @@ export const QuickNoteWindow: React.FC = () => {
               {!isCompactWindow && detectedNoteEntities.length > 0 && (
                 <div
                   onMouseDown={(e) => e.stopPropagation()}
-                  className="pt-2 pb-1 pr-4 flex items-center gap-1.5 overflow-x-auto scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [mask-image:linear-gradient(to_right,black_calc(100%-18px),transparent)] shrink-0 select-none"
-                  aria-label="Liên kết, email và số điện thoại được nhận diện"
+                  className="relative pt-2 pb-1 shrink-0 select-none flex items-center"
                 >
+                  {entitiesStripOverflow.left && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        entitiesStripRef.current?.scrollBy({ left: -180, behavior: 'smooth' });
+                      }}
+                      className="absolute left-0 z-10 w-6 h-6 rounded-full bg-white dark:bg-[#2c2c2e] border border-black/[0.09] dark:border-white/[0.15] shadow-sm inline-flex items-center justify-center text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-[#f5f5f7] dark:hover:bg-[#3a3a3c] active:scale-90 transition-[transform,background-color] duration-150 cursor-pointer"
+                      title="Cuộn sang trái"
+                      aria-label="Cuộn danh sách liên kết sang trái"
+                    >
+                      <SFChevronLeft size={11} />
+                    </button>
+                  )}
+                  <div
+                    ref={entitiesStripRef}
+                    onScroll={updateEntitiesStripOverflow}
+                    className={cn(
+                      'flex-1 flex items-center gap-1.5 overflow-x-auto scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
+                      entitiesStripOverflow.left && entitiesStripOverflow.right
+                        ? 'px-7 [mask-image:linear-gradient(to_right,transparent,black_22px,black_calc(100%-22px),transparent)]'
+                        : entitiesStripOverflow.right
+                        ? 'pr-7 [mask-image:linear-gradient(to_right,black_calc(100%-22px),transparent)]'
+                        : entitiesStripOverflow.left
+                        ? 'pl-7 [mask-image:linear-gradient(to_right,transparent,black_22px)]'
+                        : ''
+                    )}
+                    aria-label="Liên kết, email và số điện thoại được nhận diện"
+                  >
                   {detectedNoteEntities.map((chip) => {
                     const copyKey = `note-chip-${chip.type}-${chip.value}`;
                     const isCopied = copiedNoteEntityKey === copyKey;
@@ -7002,6 +7112,20 @@ export const QuickNoteWindow: React.FC = () => {
                       </div>
                     );
                   })}
+                  </div>
+                  {entitiesStripOverflow.right && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        entitiesStripRef.current?.scrollBy({ left: 180, behavior: 'smooth' });
+                      }}
+                      className="absolute right-0 z-10 w-6 h-6 rounded-full bg-white dark:bg-[#2c2c2e] border border-black/[0.09] dark:border-white/[0.15] shadow-sm inline-flex items-center justify-center text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-[#f5f5f7] dark:hover:bg-[#3a3a3c] active:scale-90 transition-[transform,background-color] duration-150 cursor-pointer"
+                      title="Cuộn sang phải"
+                      aria-label="Cuộn danh sách liên kết sang phải"
+                    >
+                      <SFChevronRight size={11} />
+                    </button>
+                  )}
                 </div>
               )}
 

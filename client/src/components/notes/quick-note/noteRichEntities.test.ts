@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import {
   NOTE_TEXT_COLORS,
   resolveColorIdFromValue,
+  resolveSelectionTargetElement,
+  detectActiveTextColorId,
   findSmartEntitiesInText,
   extractNoteActionEntities,
   syncActiveFormatsFromSelection,
@@ -120,10 +122,15 @@ assert.equal(buildSafeZaloUrl(''), '');
 console.log('[PASS] 7. buildSafeZaloUrl normalizes VN/international phones cleanly without %2B');
 
 // 8. syncActiveFormatsFromSelection DOM ancestor detection (collapsed caret)
-interface MockEl {
+interface MockNode {
   nodeType: number;
-  tagName: string;
   parentElement: MockEl | null;
+  textContent?: string;
+}
+
+interface MockEl extends MockNode {
+  tagName: string;
+  childNodes: MockNode[];
   style: { fontWeight: string; fontStyle: string; textDecoration: string; color: string };
   getAttribute: (name: string) => string | null;
   contains: (node: unknown) => boolean;
@@ -139,6 +146,7 @@ const makeEl = (
     nodeType: 1,
     tagName: tagName.toUpperCase(),
     parentElement: parent,
+    childNodes: [],
     style: {
       fontWeight: style.fontWeight ?? '',
       fontStyle: style.fontStyle ?? '',
@@ -156,12 +164,23 @@ const makeEl = (
       return false;
     },
   };
+  if (parent) parent.childNodes.push(el);
   return el;
 };
 
-const makeText = (parent: MockEl) => ({ nodeType: 3, parentElement: parent });
-const makeSel = (anchorNode: unknown) =>
-  ({ rangeCount: 1, isCollapsed: true, anchorNode }) as unknown as Selection;
+const makeText = (parent: MockEl, textContent = 'sample'): MockNode => {
+  const txt: MockNode = { nodeType: 3, parentElement: parent, textContent };
+  parent.childNodes.push(txt);
+  return txt;
+};
+const makeSel = (anchorNode: unknown, anchorOffset = 0, range?: unknown) =>
+  ({
+    rangeCount: 1,
+    isCollapsed: !range,
+    anchorNode,
+    anchorOffset,
+    getRangeAt: range ? () => range : undefined,
+  }) as unknown as Selection;
 
 const editorEl = makeEl('div') as unknown as HTMLElement;
 const editorMock = editorEl as unknown as MockEl;
@@ -199,5 +218,40 @@ const outsideEl = makeEl('b', null);
 const outsideRes = syncActiveFormatsFromSelection(makeSel(makeText(outsideEl)), editorEl);
 assert.deepEqual(outsideRes, DEFAULT_EDITOR_ACTIVE_FORMATS);
 console.log('[PASS] 8. syncActiveFormatsFromSelection detects collapsed caret formats accurately');
+
+// 9. Block-level anchorNode descending into child <span data-note-color> and <b> (full-line / triple-click selection)
+const blockDiv = makeEl('div', editorMock);
+const redSpanInDiv = makeEl('span', blockDiv, { 'data-note-color': 'red' });
+makeText(redSpanInDiv, 'Dòng chữ màu đỏ');
+const blockDivSel = makeSel(blockDiv, 0, {
+  collapsed: false,
+  startContainer: blockDiv,
+  startOffset: 0,
+  commonAncestorContainer: blockDiv,
+  intersectsNode: () => true,
+});
+assert.equal(resolveSelectionTargetElement(blockDivSel, editorEl), redSpanInDiv as unknown as HTMLElement);
+assert.equal(detectActiveTextColorId(blockDivSel, editorEl), 'red');
+const blockDivFmt = syncActiveFormatsFromSelection(blockDivSel, editorEl);
+assert.equal(blockDivFmt.textColor, 'red');
+assert.equal(blockDivFmt.bold, false);
+
+const blockH1 = makeEl('h1', editorMock);
+const boldInH1 = makeEl('b', blockH1);
+const blueSpanInH1 = makeEl('span', boldInH1, { 'data-note-color': 'blue' });
+makeText(blueSpanInH1, 'Tiêu đề xanh in đậm');
+const blockH1Sel = makeSel(blockH1, 0, {
+  collapsed: false,
+  startContainer: blockH1,
+  startOffset: 0,
+  commonAncestorContainer: blockH1,
+  intersectsNode: () => true,
+});
+assert.equal(detectActiveTextColorId(blockH1Sel, editorEl), 'blue');
+const blockH1Fmt = syncActiveFormatsFromSelection(blockH1Sel, editorEl);
+assert.equal(blockH1Fmt.headingLevel, 1);
+assert.equal(blockH1Fmt.bold, true);
+assert.equal(blockH1Fmt.textColor, 'blue');
+console.log('[PASS] 9. Block-level selection descends into child spans/inline tags for color & format sync');
 
 console.log('ALL NOTE RICH ENTITIES TESTS PASSED!');

@@ -27,6 +27,7 @@ import {
   SFCheckmark,
   SFBoltFill,
   SFSparkles,
+  SFShippingboxFill,
 } from 'sf-symbols-lib';
 import toast from 'react-hot-toast';
 import { formatStoreSummary } from '@/features/workspace/utils/storeFormat';
@@ -39,6 +40,7 @@ import {
 } from '@/types/workspace';
 import { useUiStore, resolveTheme } from '@/stores/ui-store';
 import { useNoteStore } from '@/stores/note-store';
+import { usePOStore } from '@/stores/po-store';
 import { useSecurityStore } from '@/stores/security-store';
 import { cn, sanitizeUrl } from '@/lib/utils';
 import { copySensitiveToClipboard } from '@/lib/clipboardSecurity';
@@ -54,10 +56,10 @@ export interface CommandPaletteProps {
   onOpenImportModal?: () => void;
 }
 
-type FilterCategory = 'all' | 'note' | 'link' | 'account' | 'store' | 'setting' | 'action';
+type FilterCategory = 'all' | 'po' | 'note' | 'link' | 'account' | 'store' | 'setting' | 'action';
 
 interface PaletteItem {
-  type: 'note' | 'link' | 'account' | 'store' | 'setting' | 'action' | 'nav';
+  type: 'po' | 'note' | 'link' | 'account' | 'store' | 'setting' | 'action' | 'nav';
   id: string;
   label: string;
   sub?: string;
@@ -67,6 +69,8 @@ interface PaletteItem {
   mapsUrl?: string;
   path?: string;
   noteId?: string;
+  poId?: string;
+  poNumber?: string;
   copyText?: string;
   copyLabel?: string;
   icon: React.ReactNode;
@@ -180,6 +184,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   const [accounts, setAccounts] = useState<AccountItem[]>([]);
   const [stores, setStores] = useState<StoreItem[]>([]);
   const notes = useNoteStore((s) => s.notes);
+  const orders = usePOStore((s) => s.orders);
   const isLocked = useSecurityStore((s) => s.isLocked);
   const dataDirtyRef = useRef(true);
   const previousFocusRef = useRef<HTMLElement | null>(null);
@@ -284,6 +289,12 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     setQuery('');
     setActiveCategory('all');
     setSelectedIndex(-1);
+
+    // Lazily warm PO store cache without delaying Spotlight open
+    const poState = usePOStore.getState();
+    if (!poState.initialized && !poState.loading) {
+      void poState.loadOrders().catch(() => {});
+    }
 
     if (dataDirtyRef.current) {
       Promise.all([
@@ -466,6 +477,18 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         icon: <SFStorefront size={16} />,
         iconBg: 'bg-amber-500/12 dark:bg-amber-500/20',
         iconColor: 'text-amber-600 dark:text-amber-400',
+      },
+      {
+        type: 'nav',
+        id: 'nav-po',
+        label: 'Quản lý Đơn PO',
+        sub: 'Theo dõi đơn đặt hàng, lịch giao, nhà cung cấp và kiểm hàng',
+        tag: 'Trang',
+        searchText: 'quan ly don po purchase order don dat hang nha cung cap lich giao',
+        path: '/purchase-orders',
+        icon: <SFShippingboxFill size={16} />,
+        iconBg: 'bg-orange-500/12 dark:bg-orange-500/20',
+        iconColor: 'text-orange-600 dark:text-orange-400',
       },
       {
         type: 'nav',
@@ -791,6 +814,33 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       iconColor: 'text-amber-600 dark:text-amber-400',
     }));
 
+    const allPOs: PaletteItem[] = orders.map((po) => {
+      const itemSearch = (po.items || [])
+        .map((it) => `${it.internalCode || ''} ${it.barcode || ''} ${it.itemName || ''}`)
+        .join(' ');
+      const subParts = [
+        po.vendorName || po.vendorCode,
+        po.branchCode,
+        po.deliveryDate ? `Giao ${po.deliveryDate}` : '',
+      ].filter(Boolean);
+      return {
+        type: 'po',
+        id: po.id,
+        poId: po.id,
+        poNumber: po.poNumber,
+        label: po.poNumber || 'Đơn PO',
+        sub: subParts.join(' • ') || po.sourceFileName || 'Đơn đặt hàng',
+        tag: 'Đơn PO',
+        searchText: `${po.poNumber || ''} ${po.vendorName || ''} ${po.vendorCode || ''} ${po.branchCode || ''} ${po.branchAddress || ''} ${po.note || ''} ${po.trackingNote || ''} ${itemSearch}`,
+        path: `/purchase-orders?po=${encodeURIComponent(po.id)}&q=${encodeURIComponent(po.poNumber || '')}`,
+        copyText: po.poNumber || undefined,
+        copyLabel: 'số PO',
+        icon: <SFShippingboxFill size={16} />,
+        iconBg: 'bg-orange-500/12 dark:bg-orange-500/20',
+        iconColor: 'text-orange-600 dark:text-orange-400',
+      };
+    });
+
     const filterAndSort = (items: PaletteItem[]) => {
       if (tokens.length === 0) return items;
       return items
@@ -800,6 +850,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         .map((entry) => entry.item);
     };
 
+    const matchedPOs = filterAndSort(allPOs);
     const matchedNotes = filterAndSort(allNotes);
     const matchedLinks = filterAndSort(allLinks);
     const matchedAccounts = filterAndSort(allAccounts);
@@ -809,12 +860,14 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
 
     const countsObj: Record<FilterCategory, number> = {
       all:
+        matchedPOs.length +
         matchedNotes.length +
         matchedLinks.length +
         matchedAccounts.length +
         matchedStores.length +
         matchedSettings.length +
         matchedActions.length,
+      po: matchedPOs.length,
       note: matchedNotes.length,
       link: matchedLinks.length,
       account: matchedAccounts.length,
@@ -828,6 +881,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       if (tokens.length > 0) {
         // Rank all matched items globally by score so the best match always floats to the top
         const combined = [
+          ...matchedPOs,
           ...matchedNotes,
           ...matchedLinks,
           ...matchedAccounts,
@@ -851,6 +905,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           settingItems[0], // Sao lưu & phục hồi
         ];
       }
+    } else if (activeCategory === 'po') {
+      list = matchedPOs;
     } else if (activeCategory === 'note') {
       list = matchedNotes;
     } else if (activeCategory === 'link') {
@@ -866,7 +922,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     }
 
     return { results: list, counts: countsObj };
-  }, [query, activeCategory, notes, links, accounts, stores, settingItems, systemActions, navItems]);
+  }, [query, activeCategory, orders, notes, links, accounts, stores, settingItems, systemActions, navItems]);
 
   // Reset highlight & scroll on query/category change: only auto-highlight when user actively typed a query
   useEffect(() => {
@@ -901,7 +957,12 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         return;
       }
 
-      if (item.type === 'link') {
+      if (item.type === 'po' && item.poId) {
+        navigate(
+          item.path ||
+            `/purchase-orders?po=${encodeURIComponent(item.poId)}&q=${encodeURIComponent(item.poNumber || '')}`
+        );
+      } else if (item.type === 'link') {
         const safeUrl = sanitizeUrl(item.url);
         if (safeUrl) {
           window.open(safeUrl, '_blank', 'noopener,noreferrer');
@@ -969,7 +1030,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         handleClose();
       } else if (e.key === 'Tab') {
         e.preventDefault();
-        const catKeys: FilterCategory[] = ['all', 'note', 'link', 'account', 'store', 'setting', 'action'];
+        const catKeys: FilterCategory[] = ['all', 'po', 'note', 'link', 'account', 'store', 'setting', 'action'];
         const currentIdx = catKeys.indexOf(activeCategory);
         const nextIdx = e.shiftKey
           ? (currentIdx - 1 + catKeys.length) % catKeys.length
@@ -1034,6 +1095,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
 
   const filterTabs: { id: FilterCategory; label: string; count: number }[] = [
     { id: 'all', label: 'Tất cả', count: counts.all },
+    { id: 'po', label: 'Đơn PO', count: counts.po },
     { id: 'note', label: 'Ghi chú', count: counts.note },
     { id: 'link', label: 'Links', count: counts.link },
     { id: 'account', label: 'Tài khoản', count: counts.account },

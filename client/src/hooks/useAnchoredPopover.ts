@@ -111,6 +111,8 @@ export interface UseAnchoredPopoverOptions {
   margin?: number;
   /** Return true to disable anchored positioning (e.g. centered mobile modal fallback). */
   disableWhen?: (viewportW: number, viewportH: number) => boolean;
+  /** When true, fall back to centered viewport mode (returns null) if neither below nor above fits preferredHeight. */
+  centerWhenTight?: boolean;
   /** Called if the anchor element disconnects or scrolls completely out of the viewport. */
   onAnchorHidden?: () => void;
 }
@@ -202,6 +204,7 @@ export function useAnchoredPopover({
   gap = 6,
   margin = 12,
   disableWhen,
+  centerWhenTight = false,
   onAnchorHidden,
 }: UseAnchoredPopoverOptions): AnchoredPopoverCoords | null {
   const [coords, setCoords] = useState<AnchoredPopoverCoords | null>(null);
@@ -252,7 +255,17 @@ export function useAnchoredPopover({
           ? popoverWidthRef.current(rect.width)
           : popoverWidthRef.current;
 
-      const sig = `${Math.round(rect.top)}:${Math.round(rect.bottom)}:${Math.round(rect.left)}:${Math.round(rect.right)}:${viewportW}:${viewportH}:${Math.round(widthVal)}:${preferredHeight}:${align}:${gap}:${margin}`;
+      const spaceBelow = viewportH - rect.bottom - gap - margin;
+      const spaceAbove = rect.top - gap - margin;
+      if (centerWhenTight && spaceBelow < preferredHeight && spaceAbove < preferredHeight) {
+        if (lastSig !== 'centered-tight') {
+          lastSig = 'centered-tight';
+          setCoords(null);
+        }
+        return;
+      }
+
+      const sig = `${Math.round(rect.top)}:${Math.round(rect.bottom)}:${Math.round(rect.left)}:${Math.round(rect.right)}:${viewportW}:${viewportH}:${Math.round(widthVal)}:${preferredHeight}:${align}:${gap}:${margin}:${centerWhenTight}`;
       if (sig === lastSig) return;
       lastSig = sig;
 
@@ -283,7 +296,7 @@ export function useAnchoredPopover({
       anchorEl: el,
       onMeasure: measure,
     });
-  }, [active, anchorEl, preferredHeight, align, gap, margin]);
+  }, [active, anchorEl, preferredHeight, align, gap, margin, centerWhenTight]);
 
   return coords;
 }

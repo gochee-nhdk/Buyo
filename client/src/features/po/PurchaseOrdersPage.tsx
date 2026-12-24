@@ -329,14 +329,27 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
     }
   }, [initialized, loadOrders]);
 
-  // Support deep link ?po=<id> without subscribing to React Router LocationContext (prevents hidden-route re-renders)
+  // Support deep link ?po=<id>&q=<search> without subscribing to React Router LocationContext (prevents hidden-route re-renders)
   useEffect(() => {
     if (!isActive || !routeSearch) return;
     const params = new URLSearchParams(routeSearch);
     const poParam = params.get('po');
+    const qParam = params.get('q');
+    let consumed = false;
+
+    if (qParam !== null) {
+      setSearchQuery(qParam);
+      params.delete('q');
+      consumed = true;
+    }
+
     if (poParam && orders.some((o) => o.id === poParam)) {
       setSelectedPoId(poParam);
       params.delete('po');
+      consumed = true;
+    }
+
+    if (consumed) {
       const nextSearch = params.toString();
       const nextUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ''}${window.location.hash}`;
       window.history.replaceState(window.history.state, '', nextUrl);

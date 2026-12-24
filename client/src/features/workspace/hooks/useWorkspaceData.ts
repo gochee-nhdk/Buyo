@@ -72,6 +72,7 @@ export function useWorkspaceData() {
 
   const requestIdRef = useRef(0);
   const isMountedRef = useRef(true);
+  const hasLoadedDataRef = useRef(cachedWorkspaceSnapshot !== null);
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -82,8 +83,10 @@ export function useWorkspaceData() {
 
   const loadData = useCallback(async (options?: { silent?: boolean }) => {
     const reqId = ++requestIdRef.current;
+    const hasStaleData = hasLoadedDataRef.current || cachedWorkspaceSnapshot !== null;
     try {
-      if (!options?.silent && cachedWorkspaceSnapshot === null) {
+      // Stale-While-Revalidate: never trigger loading/empty flash during background refresh
+      if (!options?.silent && !hasStaleData) {
         setLoading(true);
       }
       setLoadError(null);
@@ -94,6 +97,8 @@ export function useWorkspaceData() {
       ]);
       if (!isMountedRef.current || reqId !== requestIdRef.current) return;
       cachedWorkspaceSnapshot = { links: l, accounts: a, stores: s };
+      hasLoadedDataRef.current = true;
+      // Atomic swap only after fresh data resolves
       setLinks(l);
       setAccounts(a);
       setStores(s);
@@ -116,6 +121,7 @@ export function useWorkspaceData() {
 
   useEffect(() => {
     if (!loading) {
+      hasLoadedDataRef.current = true;
       cachedWorkspaceSnapshot = { links, accounts, stores };
     }
   }, [loading, links, accounts, stores]);

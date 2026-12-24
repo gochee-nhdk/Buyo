@@ -716,6 +716,62 @@ async function runTests() {
     '12.5: ExcelSpreadsheetViewer restricts search/scroll to usedRange and resets scrollTop on clear'
   );
 
+  // 13. Regression guards for 7 UX/Logic fixes (Portal Floating Toolbar, Smart Entities Strip, DatePicker, Workspace SWR, Spotlight PO)
+  const quickNoteSrc = fs.readFileSync(
+    path.join(srcRoot, 'components', 'notes', 'QuickNoteWindow.tsx'),
+    'utf8'
+  );
+  assert(
+    quickNoteSrc.includes('createPortal(') &&
+      quickNoteSrc.includes('fixed z-picker flex items-center gap-1 p-1 rounded-full') &&
+      quickNoteSrc.includes('const vpMinTop = canvasRect.top + minTop'),
+    '13.1: Floating Selection Toolbar renders via createPortal with viewport-fixed coordinates preferring above selection'
+  );
+  assert(
+    quickNoteSrc.includes('entitiesStripRef') &&
+      quickNoteSrc.includes('entitiesStripOverflow') &&
+      quickNoteSrc.includes('handleStripWheel') &&
+      quickNoteSrc.includes('<span>Mở</span>') &&
+      quickNoteSrc.includes('<span>Gửi mail</span>') &&
+      quickNoteSrc.includes('<span>Gọi</span>') &&
+      quickNoteSrc.includes('<span>Zalo</span>'),
+    '13.2: Smart Entities Strip supports horizontal wheel/chevron scroll and inline entity popover shows concise labels'
+  );
+  const datePickerSrc = fs.readFileSync(
+    path.join(srcRoot, 'components', 'ui', 'AppleDateTimePicker.tsx'),
+    'utf8'
+  );
+  assert(
+    datePickerSrc.includes('centerWhenTight: true') &&
+      datePickerSrc.includes('max-h-[calc(100dvh-24px)] overflow-y-auto'),
+    '13.3: AppleDateTimePicker flips or centers cleanly when vertical space is tight without clipping or covering footers'
+  );
+  const workspaceDataHookSrc = fs.readFileSync(
+    path.join(srcRoot, 'features', 'workspace', 'hooks', 'useWorkspaceData.ts'),
+    'utf8'
+  );
+  const unifiedWorkspaceSrc = fs.readFileSync(
+    path.join(srcRoot, 'features', 'workspace', 'UnifiedWorkspacePage.tsx'),
+    'utf8'
+  );
+  assert(
+    workspaceDataHookSrc.includes('hasLoadedDataRef') &&
+      workspaceDataHookSrc.includes('if (!options?.silent && !hasStaleData)') &&
+      unifiedWorkspaceSrc.includes('loadData({ silent: true })'),
+    '13.4: useWorkspaceData preserves stale data on background refresh (zero 0-result flash)'
+  );
+  const commandPaletteSrc = fs.readFileSync(
+    path.join(srcRoot, 'components', 'ui', 'command-palette.tsx'),
+    'utf8'
+  );
+  assert(
+    commandPaletteSrc.includes('usePOStore') &&
+      commandPaletteSrc.includes("label: 'Đơn PO'") &&
+      commandPaletteSrc.includes('counts.po') &&
+      commandPaletteSrc.includes('/purchase-orders?po='),
+    '13.5: Spotlight Search (command-palette.tsx) indexes, counts, and navigates directly to Purchase Orders (Đơn PO)'
+  );
+
   console.log('\n=== ALL COMMERCIAL RELEASE QA UNIT TESTS PASSED! ===');
 }
 

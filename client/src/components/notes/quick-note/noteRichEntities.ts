@@ -82,6 +82,147 @@ export function resolveColorIdFromValue(rawColor: string | null | undefined): No
   return 'default';
 }
 
+const INLINE_FORMAT_TAGS = new Set([
+  'span',
+  'font',
+  'b',
+  'strong',
+  'i',
+  'em',
+  'u',
+  's',
+  'strike',
+  'del',
+  'a',
+  'code',
+  'mark',
+]);
+
+function findFirstInlineOrTextElement(node: Node | null, editorEl: HTMLElement): HTMLElement | null {
+  if (!node) return null;
+  if (node.nodeType === 3) {
+    if ((node.textContent ?? '').length === 0) return null;
+    const parent = node.parentElement;
+    return parent && (parent === editorEl || editorEl.contains(parent)) ? parent : null;
+  }
+  if (node.nodeType !== 1) return null;
+  const el = node as HTMLElement;
+  if (el !== editorEl && !editorEl.contains(el)) return null;
+
+  const children = el.childNodes;
+  if (children && children.length > 0) {
+    for (let i = 0; i < children.length; i++) {
+      const found = findFirstInlineOrTextElement(children[i], editorEl);
+      if (found) return found;
+    }
+  }
+
+  const tag = el.tagName?.toLowerCase?.() || '';
+  if (el.getAttribute?.('data-note-color') || INLINE_FORMAT_TAGS.has(tag)) {
+    return el;
+  }
+  return null;
+}
+
+/**
+ * Resolves the deepest inline/text-bearing HTMLElement inside the current selection.
+ * Fixes browsers setting `selection.anchorNode` to a parent block element (`<div>`, `<h1>`)
+ * with `anchorOffset = 0` when selecting a whole line, triple-clicking, or dragging from block start,
+ * where `<span data-note-color="red">` or `<b>`/`<i>` is a child node rather than an ancestor.
+ */
+export function resolveSelectionTargetElement(
+  selection: Selection | null,
+  editorEl: HTMLElement | null
+): HTMLElement | null {
+  if (!selection || !editorEl) return null;
+
+  const isInsideEditor = (node: Node | null): boolean =>
+    Boolean(node && (node === editorEl || editorEl.contains(node)));
+
+  if (
+    typeof selection.rangeCount === 'number' &&
+    selection.rangeCount > 0 &&
+    typeof selection.getRangeAt === 'function'
+  ) {
+    try {
+      const range = selection.getRangeAt(0);
+      const startContainer = range.startContainer;
+      if (isInsideEditor(startContainer)) {
+        if (startContainer.nodeType === 3) {
+          const textLen = startContainer.textContent?.length ?? 0;
+          if (range.collapsed || range.startOffset < textLen) {
+            const parent = startContainer.parentElement;
+            if (parent && isInsideEditor(parent)) return parent;
+          }
+        } else if (startContainer.nodeType === 1) {
+          const startEl = startContainer as HTMLElement;
+          const childAtOffset =
+            startEl.childNodes?.[range.startOffset] ??
+            (range.collapsed && range.startOffset > 0 ? startEl.childNodes?.[range.startOffset - 1] : null) ??
+            null;
+          if (childAtOffset) {
+            const descended = findFirstInlineOrTextElement(childAtOffset, editorEl);
+            if (descended) return descended;
+            if (childAtOffset.nodeType === 1 && isInsideEditor(childAtOffset)) {
+              return childAtOffset as HTMLElement;
+            }
+          }
+        }
+
+        if (!range.collapsed) {
+          const root = range.commonAncestorContainer;
+          if (root && isInsideEditor(root)) {
+            if (typeof document !== 'undefined' && typeof document.createTreeWalker === 'function') {
+              const walker = document.createTreeWalker(root, 4); // NodeFilter.SHOW_TEXT = 4
+              let current: Node | null = walker.nextNode();
+              while (current) {
+                const hasText = (current.textContent ?? '').length > 0;
+                const intersects =
+                  typeof range.intersectsNode === 'function' ? range.intersectsNode(current) : true;
+                if (hasText && intersects) {
+                  const parent = current.parentElement;
+                  if (parent && isInsideEditor(parent)) return parent;
+                }
+                current = walker.nextNode();
+              }
+            }
+            const fallbackDescended = findFirstInlineOrTextElement(root, editorEl);
+            if (fallbackDescended) return fallbackDescended;
+          }
+        }
+      }
+    } catch {
+      // Fall through to anchorNode resolution
+    }
+  }
+
+  const anchor = selection.anchorNode;
+  if (!anchor || !isInsideEditor(anchor)) return null;
+
+  if (anchor.nodeType === 3) {
+    const parent = anchor.parentElement;
+    return parent && isInsideEditor(parent) ? parent : null;
+  }
+
+  if (anchor.nodeType === 1) {
+    const anchorEl = anchor as HTMLElement;
+    const offset = typeof selection.anchorOffset === 'number' ? selection.anchorOffset : 0;
+    const childAtOffset =
+      anchorEl.childNodes?.[offset] ??
+      (offset > 0 ? anchorEl.childNodes?.[offset - 1] : null) ??
+      null;
+    if (childAtOffset) {
+      const descended = findFirstInlineOrTextElement(childAtOffset, editorEl);
+      if (descended) return descended;
+    }
+    const firstInAnchor = findFirstInlineOrTextElement(anchorEl, editorEl);
+    if (firstInAnchor) return firstInAnchor;
+    return anchorEl;
+  }
+
+  return null;
+}
+
 /**
  * Detects the active NoteTextColorId at the current Selection inside editorEl.
  */
@@ -89,13 +230,10 @@ export function detectActiveTextColorId(
   selection: Selection | null,
   editorEl: HTMLElement | null
 ): NoteTextColorId {
-  if (!selection || !editorEl || !selection.anchorNode) return 'default';
-  if (!editorEl.contains(selection.anchorNode)) return 'default';
+  if (!selection || !editorEl) return 'default';
 
-  let node: HTMLElement | null =
-    selection.anchorNode.nodeType === 1
-      ? (selection.anchorNode as HTMLElement)
-      : selection.anchorNode.parentElement;
+  let node: HTMLElement | null = resolveSelectionTargetElement(selection, editorEl);
+  if (!node) return 'default';
 
   while (node && node !== editorEl) {
     const attrColor = node.getAttribute('data-note-color');
@@ -162,25 +300,23 @@ function safeQueryCommandState(cmd: string): boolean {
 
 /**
  * Pure detector for active formatting states at the current Selection inside editorEl.
- * Combines DOM ancestor inspection with `document.queryCommandState` so collapsed carets
- * sync reliably across Chrome, Edge, Safari, and Firefox without falsely flagging `bold`
- * solely because an H1/H2/H3 heading applies CSS `font-weight: bold`.
+ * Combines DOM ancestor inspection (descending from block-level anchors into child inline nodes)
+ * with `document.queryCommandState` so collapsed carets and full-line selections sync reliably
+ * across Chrome, Edge, Safari, and Firefox without falsely flagging `bold` solely because
+ * an H1/H2/H3 heading applies CSS `font-weight: bold`.
  */
 export function syncActiveFormatsFromSelection(
   sel: Selection | null,
   editorEl: HTMLElement | null
 ): EditorActiveFormats {
-  if (!sel || !editorEl || sel.rangeCount === 0 || !sel.anchorNode) {
-    return DEFAULT_EDITOR_ACTIVE_FORMATS;
-  }
-  if (!editorEl.contains(sel.anchorNode)) {
+  if (!sel || !editorEl || sel.rangeCount === 0) {
     return DEFAULT_EDITOR_ACTIVE_FORMATS;
   }
 
-  const startEl: HTMLElement | null =
-    sel.anchorNode.nodeType === 1
-      ? (sel.anchorNode as HTMLElement)
-      : sel.anchorNode.parentElement;
+  const startEl: HTMLElement | null = resolveSelectionTargetElement(sel, editorEl);
+  if (!startEl) {
+    return DEFAULT_EDITOR_ACTIVE_FORMATS;
+  }
 
   let headingLevel: 0 | 1 | 2 | 3 = 0;
   let hasBoldDom = false;
