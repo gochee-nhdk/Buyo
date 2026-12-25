@@ -1513,11 +1513,13 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
             <div className="flex items-center gap-2 shrink-0">
               <Button
                 variant="liquiGlass"
+                title="Tạo đơn PO thủ công"
+                aria-label="Tạo đơn PO thủ công"
                 className="h-[38px] px-4 rounded-full text-[13px] leading-none font-medium whitespace-nowrap shrink-0"
                 onClick={() => setManualFormState({ open: true, editingPo: null })}
                 icon={<SFPlus size={13.5} />}
               >
-                Tạo PO thủ công
+                Tạo PO
               </Button>
               <Button
                 variant="primary"
@@ -1779,11 +1781,13 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
               <Button
                 variant="liquiGlass"
                 size="sm"
+                title="Tạo đơn PO thủ công"
+                aria-label="Tạo đơn PO thủ công"
                 onClick={() => setManualFormState({ open: true, editingPo: null })}
                 className="w-full sm:w-auto justify-center h-[38px] px-3 sm:px-4 rounded-full text-[12.5px] sm:text-[13px] leading-none font-medium whitespace-nowrap shrink-0"
                 icon={<SFPlus size={13.5} />}
               >
-                Tạo PO thủ công
+                Tạo PO
               </Button>
             )}
 

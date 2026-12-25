@@ -948,7 +948,8 @@ async function runTests() {
       poParserSrc.includes("normalize('NFC')") &&
       poPageSrc.includes('uploadBatchOutcome') &&
       poPageSrc.includes('/settings?tab=ai') &&
-      poPageSrc.includes('Tạo PO thủ công') &&
+      poPageSrc.includes('Tạo PO') &&
+      !poPageSrc.includes('Tạo PO thủ công') &&
       poPageSrc.includes("st !== 'received'") &&
       poServiceSrc.includes('createManualPO'),
     '17.4 (P0-05/P1-14/P1-16): PO PDF CMap/Unicode extraction, truthful batch status, API Key link, Manual PO CRUD, and received exclusion locked'
@@ -1111,6 +1112,30 @@ async function runTests() {
       appleDatePickerSrc.includes('isMobileModal') &&
       appleDateTimePickerSrc.includes('w < 640 || h < 520'),
     '17.10 (iPhone 16 Pro / iOS PWA Fix Guard): SegmentedNavigation mobile scroll, QuickNoteWindow safe-areas/scroll-lock/toolbar/lightbox blur, ImageEditor 2-row header + visualViewport + inline box clamp, Drawer/Dialog keyboard-only visualViewport sync, mobile toast +64px, global 16px anti-zoom, instant mobile search dismiss, symmetric 2x2 PO KPI grid, and AppleDatePicker mobile modal locked'
+  );
+
+  const poFolderModalSrc = fs.readFileSync(
+    path.join(srcRoot, 'features', 'po', 'POFolderModal.tsx'),
+    'utf8'
+  );
+  const poFolderBarSrc = fs.readFileSync(
+    path.join(srcRoot, 'features', 'po', 'POFolderBar.tsx'),
+    'utf8'
+  );
+  const cameraModalSrc = fs.readFileSync(
+    path.join(srcRoot, 'components', 'notes', 'quick-note', 'QuickNoteCameraModal.tsx'),
+    'utf8'
+  );
+  assert(
+    poFolderModalSrc.includes('bg-[#34c759] dark:bg-[#30d158]') &&
+      !poFolderModalSrc.includes("pinned ? 'bg-[#0071e3]") &&
+      !poFolderBarSrc.includes('stat.urgent > 0') &&
+      poFolderBarSrc.includes('border-0 shadow-[0_1px_3px_rgba(15,23,42,0.06)]') &&
+      !poFolderBarSrc.includes('border-dashed') &&
+      quickNoteSrc.includes('(showCameraModal || hasOpenedCameraModal)') &&
+      cameraModalSrc.includes('closeCleanupTimerRef') &&
+      cameraModalSrc.includes('border-0 shadow-fm-modal'),
+    '17.11 (Buyo 5-Point UI/Motion Polish): Apple Green switch in POFolderModal, borderless POFolderBar pills without urgent red dot, shortened Tạo PO CTA, and 120fps QuickNoteCameraModal exit animation locked'
   );
 
   console.log('\n=== ALL COMMERCIAL RELEASE QA UNIT TESTS PASSED! ===');

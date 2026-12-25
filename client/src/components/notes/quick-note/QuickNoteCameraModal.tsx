@@ -21,11 +21,21 @@ export const QuickNoteCameraModal: React.FC<QuickNoteCameraModalProps> = ({
 }) => {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const closeCleanupTimerRef = useRef<number | null>(null);
+  const isOpenRef = useRef(isOpen);
+  isOpenRef.current = isOpen;
 
   const [facingMode, setFacingMode] = useState<'environment' | 'user'>('environment');
   const [capturedDataUrl, setCapturedDataUrl] = useState<string | null>(null);
   const [isStarting, setIsStarting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const clearCloseCleanupTimer = useCallback(() => {
+    if (closeCleanupTimerRef.current !== null) {
+      window.clearTimeout(closeCleanupTimerRef.current);
+      closeCleanupTimerRef.current = null;
+    }
+  }, []);
 
   const stopStream = useCallback(() => {
     const current = streamRef.current;
@@ -61,12 +71,23 @@ export const QuickNoteCameraModal: React.FC<QuickNoteCameraModalProps> = ({
           video: { facingMode: { ideal: mode }, width: { ideal: 1600 }, height: { ideal: 1200 } },
           audio: false,
         });
+        if (!isOpenRef.current) {
+          stream.getTracks().forEach((track) => {
+            try {
+              track.stop();
+            } catch {
+              // Ignore track stop errors
+            }
+          });
+          return;
+        }
         streamRef.current = stream;
         if (videoRef.current) {
           videoRef.current.srcObject = stream;
           await videoRef.current.play().catch(() => {});
         }
       } catch (err) {
+        if (!isOpenRef.current) return;
         const name = err instanceof Error ? err.name : '';
         if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
           setErrorMessage('Bạn chưa cấp quyền truy cập camera. Vui lòng bật quyền camera trong trình duyệt.');
@@ -76,26 +97,41 @@ export const QuickNoteCameraModal: React.FC<QuickNoteCameraModalProps> = ({
           setErrorMessage('Không thể khởi động camera. Vui lòng thử lại hoặc chọn ảnh từ thiết bị.');
         }
       } finally {
-        setIsStarting(false);
+        if (isOpenRef.current) {
+          setIsStarting(false);
+        }
       }
     },
     [stopStream]
   );
 
+  // Guaranteed deterministic cleanup on unmount
+  useEffect(() => {
+    return () => {
+      clearCloseCleanupTimer();
+      stopStream();
+    };
+  }, [clearCloseCleanupTimer, stopStream]);
+
   useEffect(() => {
     if (!isOpen) {
-      stopStream();
-      setCapturedDataUrl(null);
-      setErrorMessage(null);
+      // Delay stream teardown until after AppleLiquidDialog exit transition (~200ms)
+      // so the viewfinder fades and scales out smoothly instead of snapping black.
+      clearCloseCleanupTimer();
+      closeCleanupTimerRef.current = window.setTimeout(() => {
+        closeCleanupTimerRef.current = null;
+        stopStream();
+        setCapturedDataUrl(null);
+        setErrorMessage(null);
+        setIsStarting(false);
+      }, 210);
       return;
     }
+    clearCloseCleanupTimer();
     if (!capturedDataUrl) {
       void startCamera(facingMode);
     }
-    return () => {
-      stopStream();
-    };
-  }, [isOpen, facingMode, capturedDataUrl, startCamera, stopStream]);
+  }, [isOpen, facingMode, capturedDataUrl, startCamera, stopStream, clearCloseCleanupTimer]);
 
   const handleShutter = () => {
     const video = videoRef.current;
@@ -122,8 +158,6 @@ export const QuickNoteCameraModal: React.FC<QuickNoteCameraModalProps> = ({
       const blob = await res.blob();
       const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
       const file = new File([blob], `Anh_chup_${stamp}.jpg`, { type: 'image/jpeg' });
-      stopStream();
-      setCapturedDataUrl(null);
       onCapture(file);
       onClose();
     } catch {
@@ -137,8 +171,6 @@ export const QuickNoteCameraModal: React.FC<QuickNoteCameraModalProps> = ({
   };
 
   const handleClose = () => {
-    stopStream();
-    setCapturedDataUrl(null);
     onClose();
   };
 
@@ -148,7 +180,7 @@ export const QuickNoteCameraModal: React.FC<QuickNoteCameraModalProps> = ({
       onClose={handleClose}
       zIndex={10025}
       title="Chụp hình chèn vào ghi chú"
-      contentClassName="relative w-full max-w-[540px] bg-white dark:bg-[#1c1c1e] rounded-[24px] border border-black/[0.08] dark:border-white/[0.12] shadow-fm-modal overflow-hidden flex flex-col"
+      contentClassName="relative w-full max-w-[540px] bg-white dark:bg-[#1c1c1e] rounded-[24px] border-0 shadow-fm-modal overflow-hidden flex flex-col"
     >
       <div className="px-5 py-3.5 border-b border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between gap-3 bg-[#fbfbfd] dark:bg-[#222226]">
         <div className="flex items-center gap-2.5 min-w-0">
@@ -183,12 +215,6 @@ export const QuickNoteCameraModal: React.FC<QuickNoteCameraModalProps> = ({
             </div>
             <p className="text-[13px] font-medium text-white/90 leading-relaxed">{errorMessage}</p>
           </div>
-        ) : capturedDataUrl ? (
-          <img
-            src={capturedDataUrl}
-            alt="Ảnh vừa chụp"
-            className="w-full h-full object-contain bg-black"
-          />
         ) : (
           <>
             <video
@@ -196,10 +222,17 @@ export const QuickNoteCameraModal: React.FC<QuickNoteCameraModalProps> = ({
               autoPlay
               playsInline
               muted
-              className="w-full h-full object-cover"
+              className={`w-full h-full object-cover transition-[opacity,transform] duration-micro ease-smooth ${capturedDataUrl ? 'opacity-0 scale-[0.985] pointer-events-none' : 'opacity-100 scale-100'}`}
             />
-            {isStarting && (
-              <div className="absolute inset-0 bg-black/70 flex flex-col items-center justify-center gap-2 text-white/80">
+            {capturedDataUrl && (
+              <img
+                src={capturedDataUrl}
+                alt="Ảnh vừa chụp"
+                className="absolute inset-0 w-full h-full object-contain bg-black apple-lightbox-stage-enter"
+              />
+            )}
+            {isStarting && !capturedDataUrl && (
+              <div className="absolute inset-0 bg-black/70 flex flex-col items-center justify-center gap-2 text-white/80 transition-opacity duration-micro ease-smooth">
                 <SFArrowClockwise className="w-6 h-6 animate-spin text-[#409cff]" />
                 <span className="text-[12.5px] font-medium">Đang mở camera...</span>
               </div>

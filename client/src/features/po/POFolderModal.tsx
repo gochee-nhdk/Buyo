@@ -189,7 +189,7 @@ export const POFolderModal: React.FC<POFolderModalProps> = ({
               onClick={() => setPinned((prev) => !prev)}
               className={cn(
                 'relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors duration-micro ease-smooth cursor-pointer',
-                pinned ? 'bg-[#0071e3] dark:bg-[#0a84ff]' : 'bg-black/[0.14] dark:bg-white/[0.18]'
+                pinned ? 'bg-[#34c759] dark:bg-[#30d158]' : 'bg-black/[0.14] dark:bg-white/[0.18]'
               )}
             >
               <span

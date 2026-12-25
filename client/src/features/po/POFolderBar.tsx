@@ -158,13 +158,13 @@ function hasDraggedPO(dt: DataTransfer): boolean {
 }
 
 const RESTING_PILL_CLASS =
-  'bg-white dark:bg-[#242426] text-[#1d1d1f] dark:text-[#f5f5f7] font-medium border border-black/[0.08] dark:border-white/[0.1] shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:shadow-[0_1px_2px_rgba(0,0,0,0.28)] hover:bg-[#f5f5f7] dark:hover:bg-[#2c2c2e]';
+  'bg-white dark:bg-[#242426] text-[#1d1d1f] dark:text-[#f5f5f7] font-medium border-0 shadow-[0_1px_3px_rgba(15,23,42,0.06)] dark:shadow-none hover:bg-[#f5f5f7] dark:hover:bg-[#2c2c2e]';
 
 const ACTIVE_PILL_CLASS =
-  'bg-[#0071e3] dark:bg-[#0a84ff] text-white font-semibold border border-transparent shadow-[0_2px_8px_rgba(0,113,227,0.28)] dark:shadow-[0_2px_10px_rgba(10,132,255,0.34)]';
+  'bg-[#0071e3] dark:bg-[#0a84ff] text-white font-semibold border-0 shadow-[0_2px_8px_rgba(0,113,227,0.28)] dark:shadow-[0_2px_10px_rgba(10,132,255,0.34)]';
 
 const DRAG_TARGET_CLASS =
-  'ring-2 ring-[#0071e3] dark:ring-[#2997ff] bg-[#0071e3]/12 dark:bg-[#0a84ff]/20 text-[#0066cc] dark:text-[#64d2ff] font-semibold border border-[#0071e3]/35 scale-[1.03]';
+  'ring-2 ring-[#0071e3] dark:ring-[#2997ff] bg-[#0071e3]/12 dark:bg-[#0a84ff]/20 text-[#0066cc] dark:text-[#64d2ff] font-semibold border-0 scale-[1.03]';
 
 const RESTING_BADGE_CLASS =
   'bg-black/[0.06] dark:bg-white/[0.1] text-[#555558] dark:text-[#c7c7cc]';
@@ -353,7 +353,7 @@ export const POFolderBar: React.FC<POFolderBarProps> = React.memo(
                 onDragLeave={(e) => handleDragLeave(e, folder.id)}
                 onDrop={(e) => handleDrop(e, folder.id)}
                 className={cn(
-                  'group inline-flex items-center h-[40px] sm:h-[36px] rounded-full shrink-0 transition-[background-color,color,border-color,transform,box-shadow] duration-micro ease-spring',
+                  'group inline-flex items-center h-[40px] sm:h-[36px] rounded-full shrink-0 transition-[background-color,color,transform,box-shadow] duration-micro ease-spring',
                   isDragTarget
                     ? DRAG_TARGET_CLASS
                     : isActive
@@ -394,15 +394,6 @@ export const POFolderBar: React.FC<POFolderBarProps> = React.memo(
                   >
                     {stat.total}
                   </span>
-                  {stat.urgent > 0 && (
-                    <span
-                      title={`${stat.urgent} đơn cần xử lý gấp`}
-                      className={cn(
-                        'w-2 h-2 rounded-full shrink-0',
-                        isActive ? 'bg-[#ffd60a]' : 'bg-[#ff3b30] dark:bg-[#ff453a]'
-                      )}
-                    />
-                  )}
                 </button>
 
                 <button
@@ -433,7 +424,7 @@ export const POFolderBar: React.FC<POFolderBarProps> = React.memo(
           <button
             type="button"
             onClick={onCreateFolder}
-            className="inline-flex items-center gap-1.5 h-[40px] sm:h-[36px] px-3.5 rounded-full text-[12.5px] font-semibold text-[#0071e3] dark:text-[#2997ff] bg-white dark:bg-[#242426] border border-dashed border-[#0071e3]/35 dark:border-[#2997ff]/40 hover:border-[#0071e3]/60 dark:hover:border-[#2997ff]/70 hover:bg-[#0071e3]/[0.06] dark:hover:bg-[#0a84ff]/[0.12] whitespace-nowrap shrink-0 select-none touch-manipulation cursor-pointer transition-[background-color,border-color,color,transform] duration-micro ease-spring active:scale-[0.97]"
+            className="inline-flex items-center gap-1.5 h-[40px] sm:h-[36px] px-3.5 rounded-full text-[12.5px] font-semibold text-[#0071e3] dark:text-[#409cff] bg-[#0071e3]/10 dark:bg-[#0a84ff]/16 hover:bg-[#0071e3]/16 dark:hover:bg-[#0a84ff]/24 border-0 whitespace-nowrap shrink-0 select-none touch-manipulation cursor-pointer transition-[background-color,color,transform] duration-micro ease-spring active:scale-[0.97]"
           >
             <SFFolderBadgePlus size={13.5} />
             <span>Thư mục mới</span>

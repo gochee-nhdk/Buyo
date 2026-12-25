@@ -774,6 +774,7 @@ export const QuickNoteWindow: React.FC = () => {
   const [hasOpenedImageEditor, setHasOpenedImageEditor] = useState(false);
   const [hasOpenedFilePreview, setHasOpenedFilePreview] = useState(false);
   const [hasOpenedTemplateModal, setHasOpenedTemplateModal] = useState(false);
+  const [hasOpenedCameraModal, setHasOpenedCameraModal] = useState(false);
 
   useEffect(() => {
     if (isEditingImage && !hasOpenedImageEditor) {
@@ -786,6 +787,12 @@ export const QuickNoteWindow: React.FC = () => {
       setHasOpenedTemplateModal(true);
     }
   }, [showCustomTemplateModal, hasOpenedTemplateModal]);
+
+  useEffect(() => {
+    if (showCameraModal && !hasOpenedCameraModal) {
+      setHasOpenedCameraModal(true);
+    }
+  }, [showCameraModal, hasOpenedCameraModal]);
 
   // Preload ImageEditorModal chunk & pre-warm Offline OCR worker as soon as Lightbox opens
   useEffect(() => {
@@ -7471,9 +7478,9 @@ export const QuickNoteWindow: React.FC = () => {
       />
 
 
-      {/* ─────────────────── Desktop Camera Capture Modal ─────────────────── */}
-      {showCameraModal && (
-        <ErrorBoundary compact fallbackTitle="Cửa sổ chụp hình gặp sự cố">
+      {/* ─────────────────── Desktop Camera Capture Modal (Kept mounted after first open for 120fps exit animation) ─────────────────── */}
+      {(showCameraModal || hasOpenedCameraModal) && (
+        <ErrorBoundary compact resetKey={showCameraModal ? 1 : 0} fallbackTitle="Cửa sổ chụp hình gặp sự cố">
           <React.Suspense fallback={null}>
             <QuickNoteCameraModal
               isOpen={showCameraModal}
