@@ -48,6 +48,9 @@ export const AppleDatePicker: React.FC<AppleDatePickerProps> = ({
   const initialParsed = parseISO(value) ?? parseISO(todayISO) ?? { year: 2026, month: 11, day: 21 };
 
   const [isOpen, setIsOpen] = useState(false);
+  const [isMobileModal, setIsMobileModal] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth < 640 : false
+  );
   const [viewYear, setViewYear] = useState(initialParsed.year);
   const [viewMonth, setViewMonth] = useState(initialParsed.month);
 
@@ -55,14 +58,24 @@ export const AppleDatePicker: React.FC<AppleDatePickerProps> = ({
   const popoverRef = useRef<HTMLDivElement>(null);
   const { shouldRender, isExiting } = useAnimatedPresence(isOpen, motionTokens.duration.exit);
 
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(max-width: 639px)');
+    const onChange = (e: MediaQueryListEvent) => setIsMobileModal(e.matches);
+    setIsMobileModal(mq.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
   const popoverCoords = useAnchoredPopover({
-    active: shouldRender,
+    active: shouldRender && !isMobileModal,
     anchorEl: triggerRef.current,
     popoverWidth: 292,
     preferredHeight: 336,
     align: 'start',
     gap: 6,
     margin: 10,
+    disableWhen: (w) => w < 640,
     onAnchorHidden: isOpen ? () => setIsOpen(false) : undefined,
   });
 
@@ -76,15 +89,13 @@ export const AppleDatePicker: React.FC<AppleDatePickerProps> = ({
     }
   }, [isOpen, value, todayISO]);
 
-
-
   useDialogA11y({
     active: shouldRender,
     isExiting,
     containerRef: popoverRef,
     onEscape: () => setIsOpen(false),
     closeOnEsc: true,
-    lockScroll: false,
+    lockScroll: isMobileModal,
     trapFocus: true,
     initialFocus: true,
     restoreFocus: true,
@@ -92,7 +103,7 @@ export const AppleDatePicker: React.FC<AppleDatePickerProps> = ({
 
   useEffect(() => {
     if (!isOpen) return;
-    const handleOutside = (e: MouseEvent) => {
+    const handleOutside = (e: PointerEvent) => {
       const target = e.target as Node;
       if (
         triggerRef.current &&
@@ -103,9 +114,9 @@ export const AppleDatePicker: React.FC<AppleDatePickerProps> = ({
         setIsOpen(false);
       }
     };
-    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('pointerdown', handleOutside);
     return () => {
-      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('pointerdown', handleOutside);
     };
   }, [isOpen]);
 
@@ -192,28 +203,50 @@ export const AppleDatePicker: React.FC<AppleDatePickerProps> = ({
       </button>
 
       {shouldRender &&
-        popoverCoords &&
+        (isMobileModal || popoverCoords) &&
         createPortal(
           <div
-            ref={popoverRef}
-            tabIndex={-1}
-            role="dialog"
-            aria-label="Lịch chọn ngày"
-            style={{
-              position: 'fixed',
-              top: popoverCoords.placement === 'bottom' ? popoverCoords.top : undefined,
-              bottom: popoverCoords.placement === 'top' ? popoverCoords.bottom : undefined,
-              left: popoverCoords.left,
-              width: popoverCoords.width,
-              maxHeight: popoverCoords.maxHeight,
-              zIndex: zIndexTokens.dialog + 10,
-              transformOrigin: `${popoverCoords.originX} ${popoverCoords.originY}`,
-            }}
             className={cn(
-              'overflow-y-auto scrollbar-thin rounded-[22px] bg-white dark:bg-[#1c1c1e] border border-black/[0.08] dark:border-white/12 shadow-fm-popover dark:shadow-fm-popover-dark p-3.5 select-none outline-none will-change-[transform,opacity] [transform:translateZ(0)]',
-              isExiting ? 'apple-popover-exit pointer-events-none' : 'apple-popover-enter pointer-events-auto'
+              isMobileModal && 'fixed inset-0 flex items-end sm:items-center justify-center p-3 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] pt-[max(0.75rem,env(safe-area-inset-top,0px))]'
             )}
+            style={isMobileModal ? { zIndex: zIndexTokens.dialog + 10 } : undefined}
           >
+            {isMobileModal && (
+              <div
+                aria-hidden="true"
+                onClick={() => setIsOpen(false)}
+                className={cn(
+                  'fixed inset-0 bg-black/45 dark:bg-black/70',
+                  isExiting ? 'liquid-backdrop-exit pointer-events-none' : 'liquid-backdrop-enter pointer-events-auto'
+                )}
+              />
+            )}
+            <div
+              ref={popoverRef}
+              tabIndex={-1}
+              role="dialog"
+              aria-modal={isMobileModal || undefined}
+              aria-label="Lịch chọn ngày"
+              style={
+                isMobileModal
+                  ? { zIndex: zIndexTokens.dialog + 11 }
+                  : {
+                      position: 'fixed',
+                      top: popoverCoords!.placement === 'bottom' ? popoverCoords!.top : undefined,
+                      bottom: popoverCoords!.placement === 'top' ? popoverCoords!.bottom : undefined,
+                      left: popoverCoords!.left,
+                      width: popoverCoords!.width,
+                      maxHeight: popoverCoords!.maxHeight,
+                      zIndex: zIndexTokens.dialog + 10,
+                      transformOrigin: `${popoverCoords!.originX} ${popoverCoords!.originY}`,
+                    }
+              }
+              className={cn(
+                'overflow-y-auto scrollbar-thin rounded-[22px] bg-white dark:bg-[#1c1c1e] border border-black/[0.08] dark:border-white/12 shadow-fm-popover dark:shadow-fm-popover-dark p-3.5 select-none outline-none will-change-[transform,opacity] [transform:translateZ(0)]',
+                isMobileModal && 'relative z-10 w-full max-w-[340px] max-h-[85dvh] pb-[max(0.875rem,env(safe-area-inset-bottom,0px))]',
+                isExiting ? 'apple-popover-exit pointer-events-none' : 'apple-popover-enter pointer-events-auto'
+              )}
+            >
             {/* Month Header */}
             <div className="flex items-center justify-between mb-2.5 px-1">
               <div className="text-[14px] font-bold tracking-tight text-[#1d1d1f] dark:text-[#f5f5f7]">
@@ -262,7 +295,7 @@ export const AppleDatePicker: React.FC<AppleDatePickerProps> = ({
                     type="button"
                     onClick={() => handleSelect(cell.iso)}
                     className={cn(
-                      'w-9 h-9 mx-auto rounded-full text-[13px] tabular-nums flex items-center justify-center transition-[background-color,color,transform] duration-micro ease-spring active:scale-90 cursor-pointer',
+                      'w-10 h-10 min-h-[40px] sm:w-9 sm:h-9 sm:min-h-0 mx-auto rounded-full text-[13px] tabular-nums flex items-center justify-center transition-[background-color,color,transform] duration-micro ease-spring active:scale-90 cursor-pointer',
                       isSelected
                         ? 'bg-[#0071e3] text-white font-bold shadow-[0_2px_8px_rgba(0,113,227,0.35)]'
                         : isToday
@@ -297,6 +330,7 @@ export const AppleDatePicker: React.FC<AppleDatePickerProps> = ({
                 </button>
               </div>
             )}
+            </div>
           </div>,
           document.body
         )}

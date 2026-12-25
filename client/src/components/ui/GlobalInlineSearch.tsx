@@ -64,6 +64,7 @@ export const GlobalInlineSearch = forwardRef<GlobalInlineSearchHandle, GlobalInl
     const [isFocused, setIsFocused] = useState(false);
     const [desktopDropdownOpen, setDesktopDropdownOpen] = useState(false);
     const [mobileOverlayOpen, setMobileOverlayOpen] = useState(false);
+    const [instantDismissMobile, setInstantDismissMobile] = useState(false);
     const [selectedIndex, setSelectedIndex] = useState<number>(-1);
     const [mobileViewportMaxListHeight, setMobileViewportMaxListHeight] = useState<number | null>(null);
     const interactionModeRef = useRef<'pointer' | 'keyboard'>('pointer');
@@ -105,6 +106,9 @@ export const GlobalInlineSearch = forwardRef<GlobalInlineSearchHandle, GlobalInl
       activeCategory: 'all',
       maxAllResults: INLINE_MAX_RESULTS,
       onAfterExecute: () => {
+        if (mobileOverlayOpen) {
+          setInstantDismissMobile(true);
+        }
         closeAll();
         desktopInputRef.current?.blur();
         mobileInputRef.current?.blur();
@@ -128,6 +132,7 @@ export const GlobalInlineSearch = forwardRef<GlobalInlineSearchHandle, GlobalInl
           const isMobileViewport =
             typeof window !== 'undefined' && window.innerWidth < 640;
           if (isMobileViewport) {
+            setInstantDismissMobile(false);
             setMobileOverlayOpen(true);
             window.setTimeout(() => {
               mobileInputRef.current?.focus();
@@ -650,6 +655,7 @@ export const GlobalInlineSearch = forwardRef<GlobalInlineSearchHandle, GlobalInl
             type="button"
             onClick={() => {
               onPrefetchModal?.();
+              setInstantDismissMobile(false);
               setMobileOverlayOpen(true);
             }}
             className="liquid-lens-circle w-11 h-11 flex items-center justify-center cursor-pointer active:scale-95 transition-[transform,background-color,color] duration-150 ease-spring"
@@ -691,6 +697,7 @@ export const GlobalInlineSearch = forwardRef<GlobalInlineSearchHandle, GlobalInl
 
         {/* Mobile (< 640px) Inline Topbar Search Overlay */}
         {shouldRenderMobileOverlay &&
+          !instantDismissMobile &&
           createPortal(
             <div
               role="dialog"

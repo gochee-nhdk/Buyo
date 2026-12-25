@@ -4,6 +4,7 @@ import { toSafeMediaUrl } from '@/lib/htmlText';
 import { buildSafeZaloUrl, cn } from '@/lib/utils';
 import { toSafeHttpHref } from '@/lib/sanitizeHtml';
 import { motionTokens, useAppleTabSpring } from '@/lib/motion';
+import { acquireBodyScrollLock } from '@/lib/scrollLock';
 import {
   SFDocument,
   SFPlus,
@@ -407,7 +408,7 @@ export const QuickNoteWindow: React.FC = () => {
   const [isMobileScreen, setIsMobileScreen] = useState<boolean>(() =>
     typeof window !== 'undefined' ? window.innerWidth < 768 : false
   );
-  const [mobileViewport, setMobileViewport] = useState<{ top: number; height: number } | null>(null);
+  const [mobileViewport, setMobileViewport] = useState<{ top: number; height: number; isKeyboardOpen: boolean } | null>(null);
 
   useEffect(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
@@ -437,6 +438,13 @@ export const QuickNoteWindow: React.FC = () => {
     };
   }, [isOpen, isWindowClosing, isCompactWindow, editorMode]);
 
+  // Lock background page scroll on mobile while Quick Note sheet is open
+  useEffect(() => {
+    if (!isMobileScreen || !isOpen) return;
+    return acquireBodyScrollLock();
+  }, [isMobileScreen, isOpen]);
+
+
   // Track iOS/Android VisualViewport when soft keyboard opens so formatting toolbar never collides with iOS status bar
   useEffect(() => {
     if (!isMobileScreen || !isOpen || typeof window === 'undefined' || !window.visualViewport) {
@@ -451,8 +459,11 @@ export const QuickNoteWindow: React.FC = () => {
         rafId = null;
         const top = Math.max(0, Math.round(vv.offsetTop));
         const height = Math.max(240, Math.round(vv.height));
+        const isKeyboardOpen = window.innerHeight - vv.height > 120;
         setMobileViewport((prev) =>
-          prev && prev.top === top && prev.height === height ? prev : { top, height }
+          prev && prev.top === top && prev.height === height && prev.isKeyboardOpen === isKeyboardOpen
+            ? prev
+            : { top, height, isKeyboardOpen }
         );
       });
     };
@@ -781,6 +792,14 @@ export const QuickNoteWindow: React.FC = () => {
   const [lightboxPan, setLightboxPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const [isLightboxPanning, setIsLightboxPanning] = useState(false);
   const [isEditingImage, setIsEditingImage] = useState(false);
+
+  // Dismiss iOS/Android virtual keyboard whenever Image Lightbox or Image Editor opens
+  useEffect(() => {
+    if (!lightboxImage && !isEditingImage) return;
+    if (typeof document !== 'undefined' && document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
+  }, [lightboxImage, isEditingImage]);
   const [hasOpenedImageEditor, setHasOpenedImageEditor] = useState(false);
 
   useEffect(() => {
@@ -3944,6 +3963,9 @@ export const QuickNoteWindow: React.FC = () => {
       const src = imgEl?.getAttribute('src') || '';
       const alt = imgEl?.getAttribute('alt') || 'Ảnh chi tiết';
       if (src) {
+        if (document.activeElement instanceof HTMLElement) {
+          document.activeElement.blur();
+        }
         const matched = activeNote?.images?.find((img) => img.url === src);
         setLightboxImage({
           id: matched?.id || ('img_zoom_' + Date.now()),
@@ -4006,6 +4028,9 @@ export const QuickNoteWindow: React.FC = () => {
       const src = imgEl.getAttribute('src') || '';
       const alt = imgEl.getAttribute('alt') || 'Ảnh chi tiết';
       if (src) {
+        if (document.activeElement instanceof HTMLElement) {
+          document.activeElement.blur();
+        }
         const matched = activeNote?.images?.find((img) => img.url === src);
         setLightboxImage({
           id: matched?.id || ('img_zoom_' + Date.now()),
@@ -4975,7 +5000,10 @@ export const QuickNoteWindow: React.FC = () => {
         className={cn(
           "fixed z-quick-note bg-white dark:bg-[#1c1c1e] flex flex-col overflow-hidden font-sans select-none [transform:translateZ(0)] will-change-[transform,opacity]",
           isMobileScreen
-            ? "rounded-none border-0 max-w-none max-h-[100dvh] shadow-none pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)] pl-[env(safe-area-inset-left,0px)] pr-[env(safe-area-inset-right,0px)]"
+            ? cn(
+                "rounded-none border-0 max-w-none max-h-[100dvh] shadow-none pt-[env(safe-area-inset-top,0px)] pl-[env(safe-area-inset-left,0px)] pr-[env(safe-area-inset-right,0px)]",
+                mobileViewport?.isKeyboardOpen ? "pb-0" : "pb-[env(safe-area-inset-bottom,0px)]"
+              )
             : cn(
                 "max-w-[calc(100vw-32px)] max-h-[calc(100dvh-32px)]",
                 isCompactWindow
@@ -5190,6 +5218,7 @@ export const QuickNoteWindow: React.FC = () => {
               aria-hidden={sidebarPresence.isExiting}
               className={cn(
                 "absolute top-0 left-0 bottom-0 w-full max-w-[288px] z-30 flex flex-col overflow-hidden bg-[#fbfbfd] dark:bg-[#1c1c1e] shrink-0 border-r border-black/[0.08] dark:border-white/[0.10] shadow-[8px_0_28px_rgba(0,0,0,0.08)] dark:shadow-[10px_0_32px_rgba(0,0,0,0.45)] will-change-[transform] [transform:translateZ(0)]",
+                isMobileScreen && "pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)] pl-[env(safe-area-inset-left,0px)]",
                 sidebarPresence.isExiting
                   ? "apple-drawer-exit pointer-events-none"
                   : "apple-drawer-enter pointer-events-auto"
@@ -5211,7 +5240,7 @@ export const QuickNoteWindow: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => handleCreateNewNote(editorMode === 'checklist' ? 'checklist' : 'note')}
-                      className="w-7 h-7 rounded-lg flex items-center justify-center text-[#0071e3] dark:text-[#2997ff] hover:bg-[#0071e3]/10 dark:hover:bg-[#0A84FF]/15 transition-[transform,background-color] duration-150 ease-spring cursor-pointer active:scale-92"
+                      className="w-9 h-9 sm:w-7 sm:h-7 rounded-lg flex items-center justify-center text-[#0071e3] dark:text-[#2997ff] hover:bg-[#0071e3]/10 dark:hover:bg-[#0A84FF]/15 transition-[transform,background-color] duration-150 ease-spring cursor-pointer active:scale-92"
                       title={editorMode === 'checklist' ? 'Tạo danh sách việc mới' : 'Tạo ghi chú mới'}
                       aria-label={editorMode === 'checklist' ? 'Tạo danh sách việc mới' : 'Tạo ghi chú mới'}
                     >
@@ -5221,7 +5250,7 @@ export const QuickNoteWindow: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setShowSidebar(false)}
-                      className="w-7 h-7 rounded-lg flex items-center justify-center text-[#6e6e73] dark:text-[#98989f] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/[0.06] dark:hover:bg-white/10 active:scale-92 transition-[transform,background-color,color] duration-150 ease-spring touch-manipulation cursor-pointer"
+                      className="w-9 h-9 sm:w-7 sm:h-7 rounded-lg flex items-center justify-center text-[#6e6e73] dark:text-[#98989f] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/[0.06] dark:hover:bg-white/10 active:scale-92 transition-[transform,background-color,color] duration-150 ease-spring touch-manipulation cursor-pointer"
                       title="Đóng danh sách"
                       aria-label="Đóng danh sách"
                     >
@@ -5237,7 +5266,7 @@ export const QuickNoteWindow: React.FC = () => {
                     placeholder={editorMode === 'checklist' ? 'Tìm danh sách việc' : 'Tìm ghi chú'}
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
-                    className="w-full h-8 pl-8 pr-7 rounded-[9px] text-[12.5px] bg-black/[0.045] dark:bg-white/[0.08] border border-transparent focus:bg-white dark:focus:bg-[#26262c] focus:border-[#0071e3]/50 dark:focus:border-[#2997ff]/50 focus:ring-2 focus:ring-[#0071e3]/15 focus:outline-none text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#86868b] transition-[background-color,border-color] duration-150"
+                    className="w-full h-9 sm:h-8 pl-8 pr-7 rounded-[9px] text-[16px] sm:text-[12.5px] bg-black/[0.045] dark:bg-white/[0.08] border border-transparent focus:bg-white dark:focus:bg-[#26262c] focus:border-[#0071e3]/50 dark:focus:border-[#2997ff]/50 focus:ring-2 focus:ring-[#0071e3]/15 focus:outline-none text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#86868b] transition-[background-color,border-color] duration-150"
                   />
                   {searchTerm && (
                     <button
@@ -5744,7 +5773,7 @@ export const QuickNoteWindow: React.FC = () => {
               <div className="flex items-center justify-between gap-1.5 pb-2 mb-2 border-b border-black/[0.06] dark:border-white/10 shrink-0 select-none relative">
                 {/* Collapsible Rich-Text Formatting Controls with Liquid Spring Physics */}
                 <div
-                  className="flex items-center gap-0.5 shrink-0 overflow-x-auto scrollbar-none py-0.5 max-w-[400px] opacity-100 translate-x-0 transition-[transform,opacity] duration-300 ease-spring"
+                  className="flex items-center gap-0.5 min-w-0 flex-1 pr-2 overflow-x-auto scrollbar-none py-0.5 [&>button]:shrink-0 opacity-100 translate-x-0 transition-[transform,opacity] duration-300 ease-spring"
                 >
                   <button
                     type="button"
@@ -8440,17 +8469,17 @@ export const QuickNoteWindow: React.FC = () => {
               <header
                 onClick={(e) => e.stopPropagation()}
                 className={cn(
-                  "w-full max-w-2xl flex items-center justify-between gap-2 px-3 py-1.5 rounded-full bg-[#1c1c1e] border border-white/15 shadow-[0_18px_48px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.16)] text-white shrink-0 z-20 antialiased transition-[transform,opacity] duration-200 ease-spring",
+                  "w-full max-w-2xl flex items-center justify-between gap-1.5 sm:gap-2 px-2 sm:px-3 py-1.5 rounded-full bg-[#1c1c1e] border border-white/15 shadow-[0_18px_48px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.16)] text-white shrink-0 z-20 antialiased transition-[transform,opacity] duration-200 ease-spring",
                   lightboxPresence.isExiting
                     ? "-translate-y-4 opacity-0 scale-95 pointer-events-none"
                     : "translate-y-0 opacity-100 scale-100"
                 )}
               >
-                <div className="flex items-center gap-2 min-w-0 pl-0.5 pr-2">
+                <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 pl-0.5 pr-1 sm:pr-2">
                   <div className="w-7 h-7 rounded-full bg-white/[0.08] flex items-center justify-center text-white/80 shrink-0">
                     <SFPhoto size={13.5} />
                   </div>
-                  <span className="text-[13px] font-semibold tracking-[-0.015em] truncate max-w-[200px] sm:max-w-xs text-white/95">
+                  <span className="text-[13px] font-semibold tracking-[-0.015em] truncate max-w-[110px] sm:max-w-xs text-white/95">
                     {(() => {
                       const raw = activeImg.name?.trim();
                       if (!raw) return 'Ảnh ghi chú';
@@ -8467,14 +8496,14 @@ export const QuickNoteWindow: React.FC = () => {
                     })()}
                   </span>
                   {activeImg.size && (
-                    <span className="text-[11px] font-medium tabular-nums text-white/55 bg-white/[0.07] px-2 py-0.5 rounded-full shrink-0">
+                    <span className="hidden sm:inline-flex text-[11px] font-medium tabular-nums text-white/55 bg-white/[0.07] px-2 py-0.5 rounded-full shrink-0">
                       {formatFileSize(activeImg.size)}
                     </span>
                   )}
                 </div>
 
                 {/* Unified Borderless Ghost Controls - 100% consistent with ImageEditor Studio Dock */}
-                <div className="flex items-center gap-1 shrink-0">
+                <div className="flex items-center gap-0.5 sm:gap-1 shrink-0">
                   <button
                     type="button"
                     onPointerEnter={() => { void preloadImageEditorModal(); }}
@@ -8500,7 +8529,7 @@ export const QuickNoteWindow: React.FC = () => {
                     aria-pressed={liveTextHighlightAll}
                     aria-label={liveTextHighlightAll ? 'Tắt làm nổi bật chữ trong ảnh' : 'Làm nổi bật toàn bộ chữ trong ảnh'}
                     className={cn(
-                      "relative w-8 h-8 rounded-full flex items-center justify-center active:scale-90 transition-[transform,background-color,color,opacity] duration-180 ease-spring hover:scale-105 touch-manipulation cursor-pointer shrink-0 disabled:opacity-40 disabled:cursor-not-allowed",
+                      "relative w-10 h-10 sm:w-8 sm:h-8 rounded-full flex items-center justify-center active:scale-90 transition-[transform,background-color,color,opacity] duration-180 ease-spring hover:scale-105 touch-manipulation cursor-pointer shrink-0 disabled:opacity-40 disabled:cursor-not-allowed",
                       liveTextHighlightAll && liveTextHasText
                         ? "bg-[#0A84FF] text-white shadow-[0_0_14px_rgba(10,132,255,0.45)]"
                         : liveTextHasText
@@ -8541,7 +8570,7 @@ export const QuickNoteWindow: React.FC = () => {
                     disabled={isEditingImage || liveTextScanning || (!liveTextHasText && !liveTextError)}
                     aria-expanded={showOcrPanel}
                     className={cn(
-                      "h-8 px-3 rounded-full flex items-center gap-1.5 transition-[transform,background-color,color,opacity] duration-180 ease-spring active:scale-95 touch-manipulation cursor-pointer shrink-0 text-[12px] font-semibold tracking-[-0.01em] disabled:opacity-45 disabled:cursor-not-allowed",
+                      "h-10 sm:h-8 px-2.5 sm:px-3 rounded-full flex items-center gap-1.5 transition-[transform,background-color,color,opacity] duration-180 ease-spring active:scale-95 touch-manipulation cursor-pointer shrink-0 text-[12px] font-semibold tracking-[-0.01em] disabled:opacity-45 disabled:cursor-not-allowed",
                       liveTextError
                         ? "bg-amber-500/24 hover:bg-amber-500/34 text-amber-200"
                         : showOcrPanel && liveTextHasText
@@ -8578,12 +8607,12 @@ export const QuickNoteWindow: React.FC = () => {
                     </span>
                   </button>
 
-                  <span className="w-px h-4 bg-white/12 mx-0.5 shrink-0" />
+                  <span className="hidden sm:block w-px h-4 bg-white/12 mx-0.5 shrink-0" />
 
                   <button
                     type="button"
                     onClick={() => handleCopyImage(activeImg)}
-                    className="w-8 h-8 rounded-full flex items-center justify-center text-white/80 hover:text-white hover:bg-white/12 active:scale-90 transition-[transform,background-color,color] duration-180 ease-spring hover:scale-105 touch-manipulation cursor-pointer shrink-0"
+                    className="hidden sm:flex w-8 h-8 rounded-full items-center justify-center text-white/80 hover:text-white hover:bg-white/12 active:scale-90 transition-[transform,background-color,color] duration-180 ease-spring hover:scale-105 touch-manipulation cursor-pointer shrink-0"
                     title="Sao chép ảnh"
                   >
                     <SFSquareOnSquare size={14} />
@@ -8592,7 +8621,7 @@ export const QuickNoteWindow: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => downloadImage(activeImg.url, activeImg.name)}
-                    className="w-8 h-8 rounded-full flex items-center justify-center text-white/80 hover:text-white hover:bg-white/12 active:scale-90 transition-[transform,background-color,color] duration-180 ease-spring hover:scale-105 touch-manipulation cursor-pointer shrink-0"
+                    className="w-10 h-10 sm:w-8 sm:h-8 rounded-full flex items-center justify-center text-white/80 hover:text-white hover:bg-white/12 active:scale-90 transition-[transform,background-color,color] duration-180 ease-spring hover:scale-105 touch-manipulation cursor-pointer shrink-0"
                     title="Tải ảnh về máy"
                   >
                     <SFArrowDownToLine size={14} />
@@ -8605,13 +8634,13 @@ export const QuickNoteWindow: React.FC = () => {
                       setLightboxImage(null);
                       handleResetLightboxZoom();
                     }}
-                    className="w-8 h-8 rounded-full flex items-center justify-center text-white/75 hover:text-[#FF453A] hover:bg-[#FF453A]/15 active:scale-90 transition-[transform,background-color,color] duration-180 ease-spring hover:scale-105 touch-manipulation cursor-pointer shrink-0"
+                    className="w-10 h-10 sm:w-8 sm:h-8 rounded-full flex items-center justify-center text-white/75 hover:text-[#FF453A] hover:bg-[#FF453A]/15 active:scale-90 transition-[transform,background-color,color] duration-180 ease-spring hover:scale-105 touch-manipulation cursor-pointer shrink-0"
                     title="Xóa ảnh khỏi ghi chú"
                   >
                     <SFTrash size={14} />
                   </button>
 
-                  <span className="w-px h-4 bg-white/12 mx-0.5 shrink-0" />
+                  <span className="hidden sm:block w-px h-4 bg-white/12 mx-0.5 shrink-0" />
 
                   <button
                     type="button"
@@ -8621,7 +8650,7 @@ export const QuickNoteWindow: React.FC = () => {
                       handleResetLightboxZoom();
                     }}
                     aria-label="Đóng xem ảnh"
-                    className="w-8 h-8 rounded-full flex items-center justify-center bg-white/[0.08] hover:bg-white/[0.16] text-white/85 hover:text-white active:scale-90 transition-[transform,background-color,color] duration-180 ease-spring hover:scale-105 touch-manipulation cursor-pointer shrink-0"
+                    className="w-10 h-10 sm:w-8 sm:h-8 rounded-full flex items-center justify-center bg-white/[0.08] hover:bg-white/[0.16] text-white/85 hover:text-white active:scale-90 transition-[transform,background-color,color] duration-180 ease-spring hover:scale-105 touch-manipulation cursor-pointer shrink-0"
                     title="Đóng xem ảnh (Esc)"
                   >
                     <SFXmark size={13} />

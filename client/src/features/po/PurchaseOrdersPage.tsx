@@ -1185,6 +1185,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
               }}
               className={cn(
                 'group relative flex items-center gap-2.5 sm:gap-3 px-3 py-2 sm:px-3.5 sm:py-2.5 rounded-[18px] border-0 text-left select-none touch-manipulation cursor-pointer min-w-0 transition-[transform,background-color] duration-micro ease-spring active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa] focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#070709]',
+                isCurrency && 'col-span-2 sm:col-span-1',
                 isActive
                   ? activeCard
                   : 'bg-[var(--fm-surface-card)] shadow-[var(--fm-shadow-sm),0_0_0_1px_rgba(15,23,42,0.06)] dark:shadow-[var(--fm-shadow-sm),0_0_0_1px_rgba(255,255,255,0.08)] hover:bg-[var(--fm-surface-row-hover)]'
@@ -1213,10 +1214,10 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
                 <div className="mt-0.5 flex items-baseline gap-1 min-w-0">
                   <span
                     className={cn(
-                      'font-bold tracking-[-0.02em] tabular-nums leading-tight truncate',
+                      'font-bold tracking-[-0.02em] tabular-nums leading-tight',
                       isCurrency
-                        ? 'text-[15.5px] sm:text-[17px] xl:text-[18.5px]'
-                        : 'text-[19px] sm:text-[21px]',
+                        ? 'text-[17px] sm:text-[17px] xl:text-[18.5px] whitespace-nowrap sm:truncate'
+                        : 'text-[19px] sm:text-[21px] truncate',
                       valueColor
                     )}
                   >
@@ -1427,12 +1428,12 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
       {/* Tier 1 Toolbar: Smart Filter Tabs + Primary Actions */}
       <div className="flex flex-wrap items-center justify-between gap-2.5">
         {/* Segmented Filter Control - 1:1 synced with SegmentedNavigation (Settings & Workspace) */}
-        <div className="min-w-0 max-w-full overflow-x-auto scrollbar-none py-0.5">
+        <div className="min-w-0 max-w-full overflow-x-auto scrollbar-none py-0.5 pr-5 sm:pr-0">
           <div
             ref={tabTrackRef}
             role="tablist"
             aria-label="Lọc trạng thái đơn mua hàng"
-            className="liquid-glass-segmented-track touch-manipulation p-[3px] inline-flex w-fit max-w-full items-center self-start shrink-0 relative select-none"
+            className="liquid-glass-segmented-track touch-manipulation p-[3px] inline-flex w-max items-center self-start shrink-0 relative select-none"
           >
             <div
               ref={tabPillRef}

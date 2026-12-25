@@ -5,6 +5,7 @@ import { CloseButton } from '@/components/ui/close-button';
 import { motionTokens } from '@/lib/motion';
 import { useAnimatedPresence } from '@/hooks/useAnimatedPresence';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
+import { useMobileVisualViewport } from '@/hooks/useMobileVisualViewport';
 
 export interface DrawerProps {
   isOpen: boolean;
@@ -24,6 +25,7 @@ export const Drawer: React.FC<DrawerProps> = ({
   width = 'md'
 }) => {
   const { shouldRender, isExiting } = useAnimatedPresence(isOpen, motionTokens.duration.exit + 10);
+  const mobileViewport = useMobileVisualViewport(shouldRender);
   const lastChildrenRef = useRef<React.ReactNode | null>(null);
   const drawerPanelRef = useRef<HTMLDivElement | null>(null);
   const titleId = useId();
@@ -70,6 +72,11 @@ export const Drawer: React.FC<DrawerProps> = ({
       aria-labelledby={title ? titleId : undefined}
       aria-label={title ? undefined : 'Bảng chức năng'}
       aria-describedby={description ? descriptionId : undefined}
+      style={
+        mobileViewport
+          ? { top: `${mobileViewport.top}px`, height: `${mobileViewport.height}px`, bottom: 'auto' }
+          : undefined
+      }
       className="fixed inset-0 z-drawer overflow-hidden flex items-end sm:items-center justify-center pt-[env(safe-area-inset-top,0px)] pl-[env(safe-area-inset-left,0px)] pr-[env(safe-area-inset-right,0px)] pb-0 sm:p-6"
     >
       {/* Solid scrim backdrop (zero blur) */}
@@ -86,7 +93,8 @@ export const Drawer: React.FC<DrawerProps> = ({
         tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
         className={cn(
-          'relative w-full bg-[var(--fm-surface-modal)] shadow-fm-modal border-t sm:border border-black/[0.08] dark:border-white/[0.12] rounded-t-window sm:rounded-modal rounded-b-none sm:rounded-b-modal flex flex-col max-h-[calc(100dvh-env(safe-area-inset-top,0px)-0.75rem)] sm:max-h-[90dvh] overflow-hidden z-10 pb-[env(safe-area-inset-bottom,0px)] outline-none',
+          'relative w-full bg-[var(--fm-surface-modal)] shadow-fm-modal border-t sm:border border-black/[0.08] dark:border-white/[0.12] rounded-t-window sm:rounded-modal rounded-b-none sm:rounded-b-modal flex flex-col max-h-[calc(100%-env(safe-area-inset-top,0px)-12px)] sm:max-h-[90dvh] overflow-hidden z-10 outline-none',
+          mobileViewport?.isKeyboardOpen ? 'pb-0' : 'pb-[env(safe-area-inset-bottom,0px)]',
           widths[width],
           isExiting ? 'apple-drawer-surface-exit pointer-events-none' : 'apple-drawer-surface-enter pointer-events-auto'
         )}

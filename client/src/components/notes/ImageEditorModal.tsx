@@ -30,6 +30,7 @@ import { ConfirmDeleteDialog } from '@/components/ui/ConfirmDeleteDialog';
 import { AppleSwitch } from '@/components/ui/AppleCheckbox';
 import { motionTokens } from '@/lib/motion';
 import { useAnimatedPresence } from '@/hooks/useAnimatedPresence';
+import { useMobileVisualViewport } from '@/hooks/useMobileVisualViewport';
 import { acquireBodyScrollLock } from '@/lib/scrollLock';
 import toast from 'react-hot-toast';
 import {
@@ -2469,6 +2470,8 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
     }
   }, [activeTool]);
 
+  const mobileViewport = useMobileVisualViewport(shouldRender);
+
   if (!shouldRender) return null;
 
   // Compute exact 1:1 fitted canvas display dimensions inside the stage interior
@@ -2559,10 +2562,16 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
       aria-modal="true"
       aria-label="Chỉnh sửa hình ảnh Apple Markup"
       className={cn(
-        "fixed inset-0 h-[100dvh] max-h-[100dvh] pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)] pl-[env(safe-area-inset-left,0px)] pr-[env(safe-area-inset-right,0px)] z-image-editor flex flex-col bg-[#0a0a0e]/96 select-none overflow-hidden antialiased will-change-[opacity]",
+        "fixed inset-0 h-[100dvh] max-h-[100dvh] pt-[env(safe-area-inset-top,0px)] pl-[env(safe-area-inset-left,0px)] pr-[env(safe-area-inset-right,0px)] z-image-editor flex flex-col bg-[#0a0a0e]/96 select-none overflow-hidden antialiased will-change-[opacity]",
+        mobileViewport?.isKeyboardOpen ? "pb-0" : "pb-[env(safe-area-inset-bottom,0px)]",
         isExiting ? "liquid-backdrop-exit pointer-events-none" : "liquid-backdrop-enter pointer-events-auto"
       )}
-      style={{ fontFamily: '"SF Pro Text", "SF Pro", -apple-system, BlinkMacSystemFont, sans-serif' }}
+      style={{
+        fontFamily: '"SF Pro Text", "SF Pro", -apple-system, BlinkMacSystemFont, sans-serif',
+        ...(mobileViewport
+          ? { top: `${mobileViewport.top}px`, height: `${mobileViewport.height}px`, bottom: 'auto' }
+          : {}),
+      }}
     >
       <div
         className={cn(
@@ -2746,6 +2755,16 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
               MIN_TEXT_BOX_WIDTH * canvasScale,
               effectiveCanvasW * canvasScale
             );
+            const isMobileInline = typeof window !== 'undefined' && window.innerWidth < 640;
+            const maxInlineFrameW = Math.max(160, displaySize.w - 16);
+            const clampedFrameWidth = Math.min(
+              maxInlineFrameW,
+              Math.max(boxScreenWidth + 23, isMobileInline ? 190 : 120)
+            );
+            const clampedInlineLeft = Math.max(
+              4,
+              Math.min(inlineLeft, Math.max(4, displaySize.w - clampedFrameWidth - 4))
+            );
             const shadowStyle = textEffects.shadowEnabled
               ? (() => {
                   const rad = ((textEffects.shadowAngle || 45) * Math.PI) / 180;
@@ -2841,7 +2860,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                 ref={inlineBoxContainerRef}
                 className="absolute z-50 select-none will-change-transform"
                 style={{
-                  left: inlineLeft,
+                  left: clampedInlineLeft,
                   top: inlineTop,
                 }}
                 onMouseDown={(e) => e.stopPropagation()}
@@ -2852,7 +2871,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                 {/* 100% Pure Transparent Interior + Crisp Apple Freeform Blue Frame */}
                 <div
                   ref={inlineFrameRef}
-                  style={{ width: boxScreenWidth + 23 }}
+                  style={{ width: clampedFrameWidth }}
                   className="relative z-10 rounded-[10px] border-[1.5px] border-[#0A84FF] bg-transparent px-2.5 py-1.5 shadow-[0_0_0_1px_rgba(255,255,255,0.75),0_4px_16px_rgba(10,132,255,0.18)] apple-inline-text-enter"
                 >
                   {/* Generous Invisible Perimeter Edge Drag Strips - grab ANY border edge to move smoothly */}

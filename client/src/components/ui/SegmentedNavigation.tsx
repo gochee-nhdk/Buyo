@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import React, { useRef, useEffect } from 'react';
 import { cn } from '@/lib/utils';
 import { useAppleTabSpring, motionTokens } from '@/lib/motion';
 
@@ -62,6 +62,15 @@ export const SegmentedNavigation: React.FC<SegmentedNavigationProps> = ({
     onChange(nextItem.id);
   };
 
+  // Auto-center active tab inside horizontal scroll containers on mobile
+  useEffect(() => {
+    if (fullWidth) return;
+    const activeBtn = trackRef.current?.querySelector<HTMLButtonElement>(`[data-tab-id="${activeId}"]`);
+    if (activeBtn && typeof activeBtn.scrollIntoView === 'function') {
+      activeBtn.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
+    }
+  }, [activeId, fullWidth]);
+
   return (
     <div
       ref={trackRef}
@@ -74,8 +83,8 @@ export const SegmentedNavigation: React.FC<SegmentedNavigationProps> = ({
           ? 'bg-[#2c2c2e] border border-white/[0.08]'
           : 'liquid-glass-segmented-track',
         fullWidth
-          ? 'flex w-full'
-          : 'inline-flex w-fit max-w-full self-start shrink-0',
+          ? 'flex w-full max-w-full'
+          : 'inline-flex w-max shrink-0 self-start',
         className
       )}
     >
@@ -101,8 +110,8 @@ export const SegmentedNavigation: React.FC<SegmentedNavigationProps> = ({
             data-tab-id={item.id}
             onClick={(event) => onChange(item.id, event)}
             className={cn(
-              'group touch-manipulation transform-gpu relative z-10 inline-flex h-[30px] min-w-0 items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap rounded-pill px-2.5 sm:px-3.5 text-[12px] sm:text-[13px] leading-none select-none cursor-pointer active:scale-[0.98] active:duration-press focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa] transition-[color,background-color,transform] duration-hover ease-spring',
-              fullWidth ? 'flex-1 justify-center' : 'sm:min-w-[96px]',
+              'group touch-manipulation transform-gpu relative z-10 inline-flex h-[30px] items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap rounded-pill px-2.5 sm:px-3.5 text-[12px] sm:text-[13px] leading-none select-none cursor-pointer active:scale-[0.98] active:duration-press focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa] transition-[color,background-color,transform] duration-hover ease-spring',
+              fullWidth ? 'flex-1 min-w-0 justify-center' : 'shrink-0 sm:min-w-[96px]',
               forceDark
                 ? isActive
                   ? 'font-semibold text-white'

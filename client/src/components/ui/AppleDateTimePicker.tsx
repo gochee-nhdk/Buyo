@@ -134,7 +134,7 @@ export const AppleDateTimePicker: React.FC<AppleDateTimePickerProps> = ({
     gap: 8,
     margin: 12,
     centerWhenTight: true,
-    disableWhen: (w, h) => w < 480 || h < 520,
+    disableWhen: (w, h) => w < 640 || h < 520,
     onAnchorHidden: isOpen ? () => setIsOpen(false) : undefined,
   });
 

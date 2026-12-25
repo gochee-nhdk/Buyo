@@ -4,6 +4,7 @@ import { cn } from '@/lib/utils';
 import { motionTokens } from '@/lib/motion';
 import { useAnimatedPresence } from '@/hooks/useAnimatedPresence';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
+import { useMobileVisualViewport } from '@/hooks/useMobileVisualViewport';
 import { zIndexTokens } from '@/lib/designTokens';
 
 export interface AppleLiquidDialogProps {
@@ -51,6 +52,8 @@ export const AppleLiquidDialog: React.FC<AppleLiquidDialogProps> = ({
   const lastChildrenRef = useRef<React.ReactNode | null>(null);
   const dialogPanelRef = useRef<HTMLDivElement | null>(null);
 
+  const mobileViewport = useMobileVisualViewport(shouldRender);
+
   const handleClose = useCallback(() => {
     if (isExiting) return;
     onClose();
@@ -87,9 +90,13 @@ export const AppleLiquidDialog: React.FC<AppleLiquidDialogProps> = ({
       style={{
         zIndex,
         ...(isExiting && exitDurationMs !== undefined ? { animationDuration: `${exitDurationMs}ms` } : {}),
+        ...(mobileViewport
+          ? { top: `${mobileViewport.top}px`, height: `${mobileViewport.height}px`, bottom: 'auto' }
+          : {}),
       }}
       className={cn(
-        'fixed inset-0 flex items-center justify-center pt-[max(0.75rem,env(safe-area-inset-top,0px))] pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] pl-[max(0.75rem,env(safe-area-inset-left,0px))] pr-[max(0.75rem,env(safe-area-inset-right,0px))] sm:p-4 bg-[var(--fm-scrim)]',
+        'fixed inset-0 flex items-center justify-center pt-[max(0.75rem,env(safe-area-inset-top,0px))] pl-[max(0.75rem,env(safe-area-inset-left,0px))] pr-[max(0.75rem,env(safe-area-inset-right,0px))] sm:p-4 bg-[var(--fm-scrim)] overflow-hidden',
+        mobileViewport?.isKeyboardOpen ? 'pb-2' : 'pb-[max(0.75rem,env(safe-area-inset-bottom,0px))]',
         isExiting ? 'liquid-backdrop-exit pointer-events-none' : 'liquid-backdrop-enter pointer-events-auto',
         backdropClassName,
         overlayClassName
@@ -101,7 +108,7 @@ export const AppleLiquidDialog: React.FC<AppleLiquidDialogProps> = ({
         onClick={(e) => e.stopPropagation()}
         style={isExiting && exitDurationMs !== undefined ? { animationDuration: `${exitDurationMs}ms` } : undefined}
         className={cn(
-          'outline-none overscroll-contain',
+          'outline-none overscroll-contain max-h-[calc(100%-env(safe-area-inset-top,0px)-12px)] sm:max-h-[90dvh]',
           isExiting ? 'apple-modal-exit pointer-events-none' : 'apple-modal-enter pointer-events-auto',
           containerClassName,
           contentClassName

@@ -896,16 +896,16 @@ async function runTests() {
 
   assert(
     segNavSource.includes("fullWidth") &&
-      segNavSource.includes("'inline-flex w-fit max-w-full self-start shrink-0'") &&
-      segNavSource.includes("'flex w-full'") &&
-      segNavSource.includes("'flex-1 justify-center'") &&
+      segNavSource.includes("'inline-flex w-max shrink-0 self-start'") &&
+      segNavSource.includes("'flex w-full max-w-full'") &&
+      segNavSource.includes("'flex-1 min-w-0 justify-center'") &&
       appearanceTabSrc.includes('sm:inline-flex sm:w-fit max-w-full self-start') &&
       appearanceTabSrc.includes('flex-1 sm:flex-initial') &&
       !appearanceTabSrc.includes('backdrop-filter') &&
       !appearanceTabSrc.includes('backdrop-blur') &&
       !appearanceTabSrc.includes('ease-[') &&
       !appearanceTabSrc.includes('transition-all'),
-    '16.6: SegmentedNavigation & Settings ThemeSegmentedControl enforce w-fit/self-start compact layout and fullWidth flex-1 equal distribution with zero empty trailing track'
+    '16.6: SegmentedNavigation & Settings ThemeSegmentedControl enforce w-max/self-start mobile-scrollable compact layout and fullWidth flex-1 equal distribution with zero empty trailing track'
   );
 
   // 17. Permanent Regression Locks for 48-Bug QA Remediation (P0, P1, Motion, P2)
@@ -1046,6 +1046,60 @@ async function runTests() {
       !globalSearchEngineSrc.includes('backdrop-blur') &&
       !globalSearchEngineSrc.includes('transition-all'),
     '17.9 (Apple 2027 120fps Inline Search + Hover Modality + Cross-Device Polish): GlobalInlineSearch & CommandPalette clear stuck hover via interactionModeRef, use .apple-thin-scrollbar, 120fps anti-thrash popover anchoring, canonical zIndexTokens, 44px mobile touch targets, and zero Apple HIG violations'
+  );
+
+  const segNavSrc = fs.readFileSync(
+    path.join(srcRoot, 'components', 'ui', 'SegmentedNavigation.tsx'),
+    'utf8'
+  );
+  const drawerSrc = fs.readFileSync(
+    path.join(srcRoot, 'components', 'ui', 'drawer.tsx'),
+    'utf8'
+  );
+  const dialogSrc = fs.readFileSync(
+    path.join(srcRoot, 'components', 'ui', 'AppleLiquidDialog.tsx'),
+    'utf8'
+  );
+  const imgEditorHeaderSrc = fs.readFileSync(
+    path.join(srcRoot, 'components', 'notes', 'image-editor', 'ImageEditorHeader.tsx'),
+    'utf8'
+  );
+  const imgEditorModalSrc = fs.readFileSync(
+    path.join(srcRoot, 'components', 'notes', 'ImageEditorModal.tsx'),
+    'utf8'
+  );
+  const appleDatePickerSrc = fs.readFileSync(
+    path.join(srcRoot, 'components', 'ui', 'AppleDatePicker.tsx'),
+    'utf8'
+  );
+  const appleDateTimePickerSrc = fs.readFileSync(
+    path.join(srcRoot, 'components', 'ui', 'AppleDateTimePicker.tsx'),
+    'utf8'
+  );
+  assert(
+    segNavSrc.includes('inline-flex w-max shrink-0 self-start') &&
+      segNavSrc.includes('scrollIntoView') &&
+      quickNoteSrc.includes('acquireBodyScrollLock') &&
+      quickNoteSrc.includes('pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)] pl-[env(safe-area-inset-left,0px)]') &&
+      quickNoteSrc.includes('text-[16px] sm:text-[12.5px]') &&
+      quickNoteSrc.includes('min-w-0 flex-1 pr-2 overflow-x-auto') &&
+      quickNoteSrc.includes('document.activeElement.blur()') &&
+      imgEditorHeaderSrc.includes('flex flex-col gap-1.5 sm:grid sm:grid-cols-3') &&
+      imgEditorModalSrc.includes('useMobileVisualViewport') &&
+      imgEditorModalSrc.includes('isMobileInline ? 190 : 120') &&
+      drawerSrc.includes('useMobileVisualViewport') &&
+      dialogSrc.includes('useMobileVisualViewport') &&
+      indexCssSrc.includes('top: calc(env(safe-area-inset-top, 0px) + 64px) !important;') &&
+      indexCssSrc.includes('font-size: max(16px, 1em);') &&
+      inlineSearchSrc.includes('instantDismissMobile') &&
+      poPageSrc.includes("isCurrency && 'col-span-2 sm:col-span-1'") &&
+      poPageSrc.includes('pr-5 sm:pr-0') &&
+      poViewSectionsSrc.includes('flex-col items-start sm:flex-row sm:items-center gap-1 sm:gap-2') &&
+      poDetailDrawerSrc.includes('flex-1 min-h-0 overflow-y-auto') &&
+      appleDatePickerSrc.includes("document.addEventListener('pointerdown'") &&
+      appleDatePickerSrc.includes('isMobileModal') &&
+      appleDateTimePickerSrc.includes('w < 640 || h < 520'),
+    '17.10 (iPhone 16 Pro / iOS PWA 17-Bug Fix Guard): SegmentedNavigation mobile scroll, QuickNoteWindow safe-areas/scroll-lock/toolbar/lightbox blur, ImageEditor 2-row header + visualViewport + inline box clamp, Drawer/Dialog visualViewport sync, mobile toast +64px, global 16px anti-zoom, instant mobile search dismiss, PO KPI/vendor/drawer polish, and AppleDatePicker mobile modal locked'
   );
 
   console.log('\n=== ALL COMMERCIAL RELEASE QA UNIT TESTS PASSED! ===');

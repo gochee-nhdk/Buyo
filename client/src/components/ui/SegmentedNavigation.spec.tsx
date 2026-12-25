@@ -19,7 +19,7 @@ function extractTagClasses(html: string, pattern: RegExp): string[] {
 }
 
 describe('SegmentedNavigation width & empty-tail invariant', () => {
-  it('enforces inline-flex w-fit max-w-full self-start by default so flex-col/grid parents never stretch the track', () => {
+  it('enforces inline-flex w-max shrink-0 self-start by default so horizontal scroll parents never crush tabs', () => {
     const html = renderToStaticMarkup(
       <SegmentedNavigation
         items={SAMPLE_ITEMS}
@@ -37,9 +37,10 @@ describe('SegmentedNavigation width & empty-tail invariant', () => {
     const trackTokens = trackClasses.split(/\s+/);
     expect(trackTokens).toContain('liquid-glass-segmented-track');
     expect(trackTokens).toContain('inline-flex');
-    expect(trackTokens).toContain('w-fit');
-    expect(trackTokens).toContain('max-w-full');
+    expect(trackTokens).toContain('w-max');
+    expect(trackTokens).toContain('shrink-0');
     expect(trackTokens).toContain('self-start');
+    expect(trackTokens).not.toContain('max-w-full');
     expect(trackTokens).not.toContain('w-full');
 
     const tabClassLists = extractTagClasses(
@@ -49,6 +50,8 @@ describe('SegmentedNavigation width & empty-tail invariant', () => {
     expect(tabClassLists).toHaveLength(SAMPLE_ITEMS.length);
     for (const classes of tabClassLists) {
       const tokens = classes.split(/\s+/);
+      expect(tokens).toContain('shrink-0');
+      expect(tokens).not.toContain('min-w-0');
       expect(tokens).not.toContain('flex-1');
     }
   });

@@ -494,7 +494,7 @@ export const POSupplierSection: React.FC<POSupplierSectionProps> = React.memo(
                       />
                     </button>
                     <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-2 min-w-0 flex-1">
-                      <div className="flex items-center gap-2 min-w-0 flex-1">
+                      <div className="flex flex-col items-start sm:flex-row sm:items-center gap-1 sm:gap-2 min-w-0 flex-1">
                         {group.vendorCode && (
                           <QuickCopyChip
                             value={group.vendorCode}
