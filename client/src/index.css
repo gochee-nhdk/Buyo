@@ -4458,15 +4458,17 @@ button:not(:disabled):not([data-no-motion]):active,
   }
 }
 
-.scrollbar-thin,
-.apple-thin-scrollbar {
-  scrollbar-width: thin;
-  scrollbar-color: rgba(0, 0, 0, 0.18) transparent;
-}
+@supports not selector(::-webkit-scrollbar) {
+  .scrollbar-thin,
+  .apple-thin-scrollbar {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(0, 0, 0, 0.18) transparent;
+  }
 
-.dark .scrollbar-thin,
-.dark .apple-thin-scrollbar {
-  scrollbar-color: rgba(255, 255, 255, 0.22) transparent;
+  .dark .scrollbar-thin,
+  .dark .apple-thin-scrollbar {
+    scrollbar-color: rgba(255, 255, 255, 0.22) transparent;
+  }
 }
 
 .scrollbar-thin::-webkit-scrollbar {
@@ -4489,7 +4491,7 @@ button:not(:disabled):not([data-no-motion]):active,
 .scrollbar-thin::-webkit-scrollbar-track,
 .apple-thin-scrollbar::-webkit-scrollbar-track {
   background: transparent;
-  margin: 4px 0;
+  margin: 8px 0;
 }
 
 .scrollbar-thin::-webkit-scrollbar-thumb,

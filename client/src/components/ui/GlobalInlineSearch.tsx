@@ -225,8 +225,8 @@ export const GlobalInlineSearch = forwardRef<GlobalInlineSearchHandle, GlobalInl
     const popoverCoords = useAnchoredPopover({
       active: shouldRenderDesktopDropdown,
       anchorEl: capsuleRef.current,
-      popoverWidth: 420,
-      preferredHeight: 440,
+      popoverWidth: 360,
+      preferredHeight: 420,
       align: 'end',
       gap: 8,
       margin: 12,
@@ -304,17 +304,17 @@ export const GlobalInlineSearch = forwardRef<GlobalInlineSearchHandle, GlobalInl
                 : undefined
             }
             className={cn(
-              'overflow-y-auto overscroll-contain apple-thin-scrollbar px-2.5 py-2 space-y-1.5',
-              isMobile ? 'max-h-[58dvh]' : 'max-h-[340px]'
+              'overflow-y-auto overscroll-contain apple-thin-scrollbar px-2 pt-2.5 pb-2',
+              isMobile ? 'max-h-[58dvh]' : 'max-h-[346px]'
             )}
           >
             {/* Quick chips when empty */}
             {!trimmed && (
-              <div className="px-1.5 pb-1 space-y-2">
+              <div className="px-1.5 mb-1.5">
                 {recentSearches.length > 0 ? (
                   <div>
                     <div className="flex items-center justify-between mb-1.5">
-                      <span className="flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.02em] text-[#86868b] dark:text-[#98989f]">
+                      <span className="flex items-center gap-1.5 text-[11.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
                         <SFClock size={11.5} className="text-[#0071e3] dark:text-[#2997ff]" />
                         Tìm kiếm gần đây
                       </span>
@@ -334,7 +334,7 @@ export const GlobalInlineSearch = forwardRef<GlobalInlineSearchHandle, GlobalInl
                           type="button"
                           onMouseDown={(e) => e.preventDefault()}
                           onClick={() => onQueryChange(term)}
-                          className="px-2.5 py-1 text-[11.5px] rounded-full bg-black/[0.045] dark:bg-white/[0.08] hover:bg-[#0071e3]/12 dark:hover:bg-[#2997ff]/18 hover:text-[#0066cc] dark:hover:text-[#4da6ff] text-[#1d1d1f] dark:text-white active:scale-95 transition-[transform,background-color,color] duration-150 cursor-pointer font-medium"
+                          className="px-2.5 py-1 text-[11.5px] leading-none rounded-full bg-[#f5f5f7] dark:bg-[#2c2c2e] ring-1 ring-black/[0.05] dark:ring-white/[0.08] hover:bg-[#0071e3]/12 dark:hover:bg-[#2997ff]/18 hover:text-[#0066cc] dark:hover:text-[#4da6ff] text-[#1d1d1f] dark:text-white active:scale-95 transition-[transform,background-color,color] duration-150 ease-spring cursor-pointer font-medium"
                         >
                           {term}
                         </button>
@@ -343,7 +343,7 @@ export const GlobalInlineSearch = forwardRef<GlobalInlineSearchHandle, GlobalInl
                   </div>
                 ) : (
                   <div>
-                    <div className="text-[11px] font-semibold tracking-[0.02em] text-[#86868b] dark:text-[#98989f] mb-1.5">
+                    <div className="text-[11.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] mb-1.5">
                       Gợi ý nhanh
                     </div>
                     <div className="flex flex-wrap gap-1.5">
@@ -353,7 +353,7 @@ export const GlobalInlineSearch = forwardRef<GlobalInlineSearchHandle, GlobalInl
                           type="button"
                           onMouseDown={(e) => e.preventDefault()}
                           onClick={() => onQueryChange(tag)}
-                          className="px-2.5 py-1 text-[11.5px] rounded-full bg-black/[0.045] dark:bg-white/[0.08] hover:bg-[#0071e3]/12 dark:hover:bg-[#2997ff]/18 hover:text-[#0066cc] dark:hover:text-[#4da6ff] text-[#1d1d1f] dark:text-[#f5f5f7] active:scale-95 transition-[transform,background-color,color] duration-150 cursor-pointer font-medium"
+                          className="px-2.5 py-1 text-[11.5px] leading-none rounded-full bg-[#f5f5f7] dark:bg-[#2c2c2e] ring-1 ring-black/[0.05] dark:ring-white/[0.08] hover:bg-[#0071e3]/12 dark:hover:bg-[#2997ff]/18 hover:text-[#0066cc] dark:hover:text-[#4da6ff] text-[#1d1d1f] dark:text-[#f5f5f7] active:scale-95 transition-[transform,background-color,color] duration-150 ease-spring cursor-pointer font-medium"
                         >
                           {tag}
                         </button>
@@ -362,7 +362,7 @@ export const GlobalInlineSearch = forwardRef<GlobalInlineSearchHandle, GlobalInl
                   </div>
                 )}
 
-                <div className="border-t border-black/[0.06] dark:border-white/10 pt-2 text-[11px] font-semibold tracking-[0.02em] text-[#86868b] dark:text-[#98989f]">
+                <div className="mt-2.5 pt-2.5 border-t border-black/[0.06] dark:border-white/[0.08] text-[11.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
                   Đề xuất hàng đầu
                 </div>
               </div>
@@ -370,7 +370,7 @@ export const GlobalInlineSearch = forwardRef<GlobalInlineSearchHandle, GlobalInl
 
             {/* Header when typing */}
             {trimmed && (
-              <div className="px-2 pt-0.5 pb-0.5 text-[11px] font-semibold tracking-[0.02em] text-[#86868b] dark:text-[#98989f] flex items-center justify-between">
+              <div className="px-2 pt-0.5 pb-1.5 text-[11.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] flex items-center justify-between">
                 <span>
                   Kết quả cho &ldquo;{trimmed}&rdquo; ({totalMatches})
                 </span>
@@ -409,18 +409,18 @@ export const GlobalInlineSearch = forwardRef<GlobalInlineSearchHandle, GlobalInl
                         setSelectedIndex(idx);
                       }}
                       className={cn(
-                        'w-full flex items-center gap-2.5 px-2.5 py-2 rounded-[14px] text-left active:scale-[0.99] transition-[transform,background-color] duration-150 ease-spring group cursor-pointer',
+                        'w-full flex items-center gap-2.5 px-2 py-1.5 rounded-[12px] text-left active:scale-[0.99] transition-[transform,background-color] duration-150 ease-spring group cursor-pointer',
                         isSelected
                           ? 'bg-[#0071e3]/10 dark:bg-[#0A84FF]/24 dark:ring-1 dark:ring-[#64D2FF]/25'
-                          : 'hover:bg-black/[0.035] dark:hover:bg-white/[0.06]'
+                          : 'hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'
                       )}
                     >
                       <div
                         className={cn(
-                          'w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform duration-150',
+                          'w-8 h-8 rounded-[9px] flex items-center justify-center shrink-0 transition-transform duration-150 ease-spring',
                           item.iconBg,
                           item.iconColor,
-                          isSelected ? 'scale-105' : 'group-hover:scale-105'
+                          isSelected ? 'scale-[1.03]' : 'group-hover:scale-[1.03]'
                         )}
                       >
                         {item.icon}
@@ -432,7 +432,7 @@ export const GlobalInlineSearch = forwardRef<GlobalInlineSearchHandle, GlobalInl
                             text={item.label}
                             query={query}
                             className={cn(
-                              'truncate text-[13px]',
+                              'truncate text-[13px] leading-[1.25]',
                               isSelected
                                 ? 'text-[#0066cc] dark:text-white font-semibold'
                                 : 'text-[#1d1d1f] dark:text-white font-medium'
@@ -441,10 +441,10 @@ export const GlobalInlineSearch = forwardRef<GlobalInlineSearchHandle, GlobalInl
                           {item.tag && (
                             <span
                               className={cn(
-                                'text-[10px] font-medium px-1.5 py-0.5 rounded-md shrink-0',
+                                'text-[10px] leading-tight font-medium px-1.5 py-[1px] rounded-[5px] shrink-0',
                                 isSelected
-                                  ? 'bg-black/[0.06] dark:bg-white/15 text-[#555558] dark:text-white/90'
-                                  : 'bg-black/[0.045] dark:bg-white/[0.09] text-[#6e6e73] dark:text-[#c7c7cc]'
+                                  ? 'bg-[#0071e3]/12 dark:bg-white/15 text-[#0066cc] dark:text-white/90'
+                                  : 'bg-black/[0.05] dark:bg-white/[0.09] text-[#6e6e73] dark:text-[#c7c7cc]'
                               )}
                             >
                               {item.tag}
@@ -454,10 +454,10 @@ export const GlobalInlineSearch = forwardRef<GlobalInlineSearchHandle, GlobalInl
                         {item.sub && (
                           <div
                             className={cn(
-                              'text-[11.5px] truncate mt-0.5',
+                              'text-[11.5px] leading-[1.3] truncate mt-0.5',
                               isSelected
                                 ? 'text-[#555558] dark:text-[#e5e5ea]'
-                                : 'text-[#636366] dark:text-[#a1a1a6]'
+                                : 'text-[#6e6e73] dark:text-[#a1a1a6]'
                             )}
                           >
                             <HighlightedText text={item.sub} query={query} />
@@ -491,18 +491,18 @@ export const GlobalInlineSearch = forwardRef<GlobalInlineSearchHandle, GlobalInl
                       )}
 
                       {isSelected ? (
-                        <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-black/[0.06] dark:bg-white/16 text-[10.5px] font-semibold text-[#0066cc] dark:text-white shrink-0">
+                        <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-[6px] bg-white dark:bg-white/16 ring-1 ring-black/[0.07] dark:ring-white/15 text-[10.5px] font-semibold text-[#0066cc] dark:text-white shrink-0">
                           <SFReturn size={11} />
                         </span>
                       ) : item.url || item.mapsUrl ? (
                         <SFArrowUpRightSquare
-                          size={13}
-                          className="shrink-0 text-[#86868b] opacity-45 group-hover:opacity-85 transition-opacity"
+                          size={12.5}
+                          className="shrink-0 text-[#86868b] opacity-35 group-hover:opacity-80 transition-opacity"
                         />
                       ) : (
                         <SFArrowRight
-                          size={13}
-                          className="shrink-0 text-[#86868b] opacity-45 group-hover:opacity-85 transition-opacity"
+                          size={12.5}
+                          className="shrink-0 text-[#86868b] opacity-35 group-hover:opacity-80 transition-opacity"
                         />
                       )}
                     </div>
@@ -534,7 +534,7 @@ export const GlobalInlineSearch = forwardRef<GlobalInlineSearchHandle, GlobalInl
             type="button"
             onMouseDown={(e) => e.preventDefault()}
             onClick={handleExpand}
-            className="w-full flex items-center justify-between gap-2 px-3.5 py-2.5 border-t border-black/[0.06] dark:border-white/[0.08] bg-[#f5f5f7] dark:bg-[#242426] hover:bg-[#0071e3]/10 dark:hover:bg-[#0a84ff]/18 text-[#0066cc] dark:text-[#4da6ff] text-[12px] font-semibold transition-[background-color,color,transform] duration-150 ease-spring active:scale-[0.99] cursor-pointer"
+            className="w-full flex items-center justify-between gap-2 px-3.5 py-2.5 border-t border-black/[0.06] dark:border-white/[0.08] bg-[#f5f5f7] dark:bg-[#252528] hover:bg-[#0071e3]/10 dark:hover:bg-[#0a84ff]/18 text-[#0066cc] dark:text-[#4da6ff] text-[12px] font-semibold transition-[background-color,color,transform] duration-150 ease-spring active:scale-[0.99] cursor-pointer"
           >
             <span className="inline-flex items-center gap-1.5 truncate">
               <SFArrowUpLeftAndArrowDownRight size={12.5} className="shrink-0" />
@@ -544,7 +544,7 @@ export const GlobalInlineSearch = forwardRef<GlobalInlineSearchHandle, GlobalInl
                   : 'Mở rộng tìm kiếm nâng cao'}
               </span>
             </span>
-            <kbd className="apple-desktop-kbd hidden sm:inline-flex items-center px-1.5 py-0.5 text-[10px] font-mono rounded bg-black/[0.05] dark:bg-white/10 text-[#5c5c61] dark:text-[#c7c7cc] shrink-0">
+            <kbd className="apple-desktop-kbd hidden sm:inline-flex items-center px-1.5 py-0.5 text-[10px] font-medium rounded-[6px] bg-white dark:bg-[#3a3a3c] ring-1 ring-black/[0.08] dark:ring-white/[0.12] shadow-[0_1px_0_rgba(0,0,0,0.06)] text-[#5c5c61] dark:text-[#e5e5ea] shrink-0">
               {isMac ? '⌘ K' : 'Ctrl + K'}
             </kbd>
           </button>
@@ -680,11 +680,11 @@ export const GlobalInlineSearch = forwardRef<GlobalInlineSearchHandle, GlobalInl
                 bottom: popoverCoords.bottom,
                 left: popoverCoords.left,
                 width: popoverCoords.width,
-                maxHeight: Math.min(popoverCoords.maxHeight, 470),
+                maxHeight: Math.min(popoverCoords.maxHeight, 436),
                 transformOrigin: 'top right',
               }}
               className={cn(
-                'hidden sm:flex flex-col bg-white dark:bg-[#1c1c1e] rounded-[22px] ring-1 ring-black/[0.07] dark:ring-white/[0.1] shadow-[0_24px_64px_rgba(0,0,0,0.16),0_6px_20px_rgba(0,0,0,0.07)] dark:shadow-[0_28px_72px_rgba(0,0,0,0.72),0_8px_24px_rgba(0,0,0,0.45)] overflow-hidden overscroll-contain',
+                'hidden sm:flex flex-col bg-white dark:bg-[#1c1c1e] rounded-[18px] ring-1 ring-black/[0.08] dark:ring-white/[0.12] shadow-[0_20px_54px_rgba(0,0,0,0.14),0_4px_16px_rgba(0,0,0,0.06)] dark:shadow-[0_24px_64px_rgba(0,0,0,0.68),0_6px_20px_rgba(0,0,0,0.42)] overflow-hidden overscroll-contain',
                 isDesktopDropdownExiting
                   ? 'apple-popover-exit pointer-events-none'
                   : 'apple-popover-enter pointer-events-auto'

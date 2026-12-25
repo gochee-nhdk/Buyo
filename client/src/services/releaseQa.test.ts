@@ -1025,7 +1025,7 @@ async function runTests() {
       inlineSearchSrc.includes('interactionModeRef') &&
       inlineSearchSrc.includes('onMouseLeave={() => {') &&
       cmdPaletteSrc.includes('interactionModeRef') &&
-      inlineSearchSrc.includes('popoverWidth: 420') &&
+      inlineSearchSrc.includes('popoverWidth: 360') &&
       inlineSearchSrc.includes('apple-thin-scrollbar') &&
       cmdPaletteSrc.includes('apple-thin-scrollbar') &&
       !inlineSearchSrc.includes('z-popover') &&
@@ -1037,6 +1037,7 @@ async function runTests() {
       indexCssSrc.includes('.apple-inline-search-pill') &&
       indexCssSrc.includes('width 300ms var(--motion-ease-smooth)') &&
       indexCssSrc.includes('.apple-thin-scrollbar') &&
+      indexCssSrc.includes('@supports not selector(::-webkit-scrollbar)') &&
       indexCssSrc.includes('.apple-desktop-kbd') &&
       anchoredPopoverSrc.includes('Math.abs(lastCoords.left - next.left) <= 1') &&
       !inlineSearchSrc.includes('backdrop-blur') &&
