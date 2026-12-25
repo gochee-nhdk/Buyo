@@ -769,12 +769,16 @@ async function runTests() {
     path.join(srcRoot, 'components', 'ui', 'command-palette.tsx'),
     'utf8'
   );
+  const globalSearchEngineSrc = fs.readFileSync(
+    path.join(srcRoot, 'components', 'ui', 'globalSearchEngine.tsx'),
+    'utf8'
+  );
   assert(
-    commandPaletteSrc.includes('usePOStore') &&
+    globalSearchEngineSrc.includes('usePOStore') &&
       commandPaletteSrc.includes("label: 'Đơn PO'") &&
       commandPaletteSrc.includes('counts.po') &&
-      commandPaletteSrc.includes('/purchase-orders?po='),
-    '13.5: Spotlight Search (command-palette.tsx) indexes, counts, and navigates directly to Purchase Orders (Đơn PO)'
+      globalSearchEngineSrc.includes('/purchase-orders?po='),
+    '13.5: Spotlight Search (globalSearchEngine.tsx + command-palette.tsx) indexes, counts, and navigates directly to Purchase Orders (Đơn PO)'
   );
 
   // 14. Regression guard: fullscreen/expand toggles must declare explicit geometry transitions (no instant snap)
@@ -1001,6 +1005,25 @@ async function runTests() {
       indexedDbSrc.includes("db.deleteObjectStore('scanned_docs')") &&
       indexedDbSrc.includes("db.deleteObjectStore('scanned_pages')"),
     '17.8 (Clean Scanner Removal + DB v9 Migration + Zero Toast Emojis): All scanner files/routes/stores removed, DB v9 drops legacy scanner stores, and AppShell uses SF Symbols instead of OS emojis'
+  );
+
+  const inlineSearchSrc = fs.readFileSync(
+    path.join(srcRoot, 'components', 'ui', 'GlobalInlineSearch.tsx'),
+    'utf8'
+  );
+  assert(
+    appShellSrc.includes('<GlobalInlineSearch') &&
+      appShellSrc.includes('initialQuery={globalSearchQuery}') &&
+      appShellSrc.includes('onQuerySync={setGlobalSearchQuery}') &&
+      appShellSrc.includes('inlineSearchRef.current?.isFocused()') &&
+      inlineSearchSrc.includes('aria-label="Mở rộng hộp thoại tìm kiếm"') &&
+      !inlineSearchSrc.includes('backdrop-blur') &&
+      !inlineSearchSrc.includes('backdrop-filter') &&
+      !inlineSearchSrc.includes('transition-all') &&
+      !inlineSearchSrc.includes('ease-[') &&
+      !globalSearchEngineSrc.includes('backdrop-blur') &&
+      !globalSearchEngineSrc.includes('transition-all'),
+    '17.9 (Direct Inline Topbar Search + Expand-to-Modal Handoff): AppShell mounts GlobalInlineSearch with double Ctrl+K handoff, query sync to CommandPalette, and zero Apple HIG violations'
   );
 
   console.log('\n=== ALL COMMERCIAL RELEASE QA UNIT TESTS PASSED! ===');

@@ -6,7 +6,6 @@ import {
   SFSquareGrid2x2Fill,
   SFShippingboxFill,
   SFGearshapeFill,
-  SFMagnifyingglass,
   SFLine3Horizontal,
   SFTablecells,
   SFArrowDownDocument,
@@ -16,6 +15,10 @@ import {
   SFSquareAndPencil,
 } from '@/components/ui/AppleIcon';
 import { SFLock, SFExclamationmarkTriangleFill } from 'sf-symbols-lib';
+import {
+  GlobalInlineSearch,
+  type GlobalInlineSearchHandle,
+} from '@/components/ui/GlobalInlineSearch';
 
 const loadCommandPalette = () =>
   import('@/components/ui/command-palette').then((m) => ({ default: m.CommandPalette }));
@@ -239,22 +242,34 @@ export const AppShell: React.FC = () => {
   }, [shouldRenderMobileMenu]);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [hasOpenedCommandPalette, setHasOpenedCommandPalette] = useState(false);
+  const [globalSearchQuery, setGlobalSearchQuery] = useState('');
+  const inlineSearchRef = useRef<GlobalInlineSearchHandle>(null);
   const [importModalOpen, setImportModalOpen] = useState(false);
   const [hasOpenedImportModal, setHasOpenedImportModal] = useState(false);
   const isNoteOpen = useNoteStore((state) => state.isOpen);
   const [hasOpenedQuickNote, setHasOpenedQuickNote] = useState(false);
 
-  const openCommandPalette = useCallback(() => {
+  const openCommandPalette = useCallback((seedQuery?: string) => {
     void loadCommandPalette().catch(() => {});
+    if (typeof seedQuery === 'string') {
+      setGlobalSearchQuery(seedQuery);
+    }
+    inlineSearchRef.current?.closeDropdown();
     setHasOpenedCommandPalette(true);
     setCommandPaletteOpen(true);
   }, []);
 
-  const toggleCommandPalette = useCallback(() => {
-    void loadCommandPalette().catch(() => {});
-    setHasOpenedCommandPalette(true);
-    setCommandPaletteOpen((open) => !open);
-  }, []);
+  const handleGlobalSearchShortcut = useCallback(() => {
+    if (commandPaletteOpen) {
+      setCommandPaletteOpen(false);
+      return;
+    }
+    if (inlineSearchRef.current?.isFocused()) {
+      openCommandPalette(globalSearchQuery);
+      return;
+    }
+    inlineSearchRef.current?.focus();
+  }, [commandPaletteOpen, globalSearchQuery, openCommandPalette]);
 
   const openImportModal = useCallback(() => {
     void loadExcelImportModal().catch(() => {});
@@ -569,7 +584,7 @@ export const AppShell: React.FC = () => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === 'k' || e.code === 'KeyK')) {
         e.preventDefault();
-        toggleCommandPalette();
+        handleGlobalSearchShortcut();
       }
       if ((e.ctrlKey || e.metaKey) && e.key === '\\') {
         e.preventDefault();
@@ -586,7 +601,7 @@ export const AppShell: React.FC = () => {
     };
     window.addEventListener('keydown', handleKeyDown, true);
     return () => window.removeEventListener('keydown', handleKeyDown, true);
-  }, [toggleNote, toggleSidebar, toggleCommandPalette, mobileMenuOpen, handleCloseMobileMenu]);
+  }, [toggleNote, toggleSidebar, handleGlobalSearchShortcut, mobileMenuOpen, handleCloseMobileMenu]);
 
   // ✅ Listen for fm:open-import event dispatched from any child page
   useEffect(() => {
@@ -846,26 +861,17 @@ export const AppShell: React.FC = () => {
 
           {/* Right Floating Controls */}
           <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
-            {/* Global Search Capsule (Spotlight pill - Icon on mobile, capsule on desktop) */}
-            <button
-              type="button"
-              onClick={openCommandPalette}
-              onPointerEnter={() => void loadCommandPalette().catch(() => {})}
-              onFocus={() => void loadCommandPalette().catch(() => {})}
-              className="liquid-lens-pill group relative flex items-center justify-center sm:justify-start gap-2.5 w-10 h-10 sm:w-44 md:w-52 lg:w-64 sm:h-9 sm:pl-3 sm:pr-2.5 text-[#5c5c61] dark:text-[#a1a1a6] hover:text-[#1d1d1f] dark:hover:text-white text-[13px] transform-gpu transition-[transform,background-color,color] duration-140 ease-spring active:duration-75 hover:scale-[1.015] active:scale-[0.96] cursor-pointer"
-              aria-label={isMac ? 'Tìm kiếm nhanh (⌘K)' : 'Tìm kiếm nhanh (Ctrl+K)'}
-              title={isMac ? 'Tìm kiếm nhanh (⌘K)' : 'Tìm kiếm nhanh (Ctrl+K)'}
-            >
-              <div className="w-5 h-5 rounded-full bg-[#0088FF]/15 dark:bg-[#0091FF]/20 flex items-center justify-center text-[#0088FF] dark:text-[#0091FF] group-hover:scale-110 transition-transform shrink-0">
-                <SFMagnifyingglass size={13} />
-              </div>
-              <span className="hidden sm:inline-block flex-1 text-left truncate font-normal text-[12.5px] opacity-90 group-hover:opacity-100">
-                Tìm kiếm nhanh
-              </span>
-              <kbd className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-mono rounded-md bg-white dark:bg-white/10 border border-black/10 dark:border-white/10 text-[#5c5c61] dark:text-[#b4b4bb] shadow-2xs group-hover:border-[#0088FF]/30 transition-colors">
-                {isMac ? '⌘ K' : 'Ctrl + K'}
-              </kbd>
-            </button>
+            {/* Global Direct Inline Search Capsule with Expand-to-Modal Handoff */}
+            <GlobalInlineSearch
+              ref={inlineSearchRef}
+              isMac={isMac}
+              query={globalSearchQuery}
+              onQueryChange={setGlobalSearchQuery}
+              onExpandToModal={(q) => openCommandPalette(q)}
+              onOpenImportModal={openImportModal}
+              onPrefetchModal={() => void loadCommandPalette().catch(() => {})}
+              isModalOpen={commandPaletteOpen}
+            />
 
             {/* Quick Import / Export Button */}
             {location.pathname !== '/' && (
@@ -1131,6 +1137,8 @@ export const AppShell: React.FC = () => {
             isOpen={commandPaletteOpen}
             onClose={() => setCommandPaletteOpen(false)}
             onOpenImportModal={openImportModal}
+            initialQuery={globalSearchQuery}
+            onQuerySync={setGlobalSearchQuery}
           />
         </React.Suspense>
       )}

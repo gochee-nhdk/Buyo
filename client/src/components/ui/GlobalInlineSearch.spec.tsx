@@ -1,0 +1,100 @@
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { MemoryRouter } from 'react-router-dom';
+import { describe, expect, it } from 'vitest';
+import { GlobalInlineSearch } from './GlobalInlineSearch';
+import {
+  HighlightedText,
+  normalizeSearchText,
+  scoreMatch,
+  type PaletteItem,
+} from './globalSearchEngine';
+
+const makeItem = (overrides: Partial<PaletteItem>): PaletteItem => ({
+  type: 'setting',
+  id: 'test-1',
+  label: 'Sao lưu & phục hồi dữ liệu',
+  sub: 'Xuất nhập file .buyobackup mã hóa',
+  tag: 'Cài đặt',
+  searchText: 'backup buyobackup',
+  icon: <span>I</span>,
+  iconBg: 'bg-blue-500/12',
+  iconColor: 'text-blue-600',
+  ...overrides,
+});
+
+describe('globalSearchEngine Vietnamese diacritic-insensitive matching', () => {
+  it('normalizes Vietnamese diacritics and đ/Đ accurately', () => {
+    expect(normalizeSearchText('Đơn PO Giao Hàng')).toBe('don po giao hang');
+    expect(normalizeSearchText('  Sao   lưu & phục hồi  ')).toBe('sao luu & phuc hoi');
+  });
+
+  it('scores exact, prefix, substring, tag, and non-matching queries in priority order', () => {
+    const backupItem = makeItem({ label: 'Sao lưu dữ liệu', tag: 'Cài đặt' });
+    const exactScore = scoreMatch(backupItem, ['sao', 'luu', 'du', 'lieu']);
+    const prefixScore = scoreMatch(backupItem, ['sao', 'luu']);
+    const containsScore = scoreMatch(backupItem, ['du', 'lieu']);
+    const tagScore = scoreMatch(backupItem, ['cai', 'dat']);
+    const subScore = scoreMatch(backupItem, ['buyobackup']);
+    const missScore = scoreMatch(backupItem, ['khongtontai']);
+
+    expect(exactScore).toBe(100);
+    expect(prefixScore).toBe(85);
+    expect(containsScore).toBe(70);
+    expect(tagScore).toBe(50);
+    expect(subScore).toBe(30);
+    expect(missScore).toBe(0);
+  });
+
+  it('highlights diacritic-insensitive matches without altering original Vietnamese text', () => {
+    const html = renderToStaticMarkup(
+      <HighlightedText text="Quản lý Đơn PO" query="don po" />
+    );
+    expect(html).toContain('<mark');
+    expect(html).toContain('>Đơn PO</mark>');
+  });
+});
+
+describe('GlobalInlineSearch topbar capsule contract', () => {
+  it('renders a direct inline combobox input, Ctrl+K hint, expand button, and mobile trigger when query is empty', () => {
+    const html = renderToStaticMarkup(
+      <MemoryRouter>
+        <GlobalInlineSearch
+          isMac={false}
+          query=""
+          onQueryChange={() => {}}
+          onExpandToModal={() => {}}
+        />
+      </MemoryRouter>
+    );
+
+    expect(html).toContain('role="combobox"');
+    expect(html).toContain('placeholder="Tìm kiếm nhanh"');
+    expect(html).toContain('Ctrl + K');
+    expect(html).toContain('aria-label="Mở rộng hộp thoại tìm kiếm"');
+    expect(html).not.toContain('aria-label="Xóa từ khóa"');
+    // Zero prohibited Apple HIG styles
+    expect(html).not.toContain(['backdrop', 'blur'].join('-'));
+    expect(html).not.toContain(['backdrop', 'filter'].join('-'));
+    expect(html).not.toContain(['transition', 'all'].join('-'));
+    expect(html).not.toContain('ease-[');
+  });
+
+  it('renders Clear (X) button and preserves typed query while keeping Expand button visible', () => {
+    const html = renderToStaticMarkup(
+      <MemoryRouter>
+        <GlobalInlineSearch
+          isMac={true}
+          query="sao luu"
+          onQueryChange={() => {}}
+          onExpandToModal={() => {}}
+        />
+      </MemoryRouter>
+    );
+
+    expect(html).toContain('value="sao luu"');
+    expect(html).toContain('aria-label="Xóa từ khóa"');
+    expect(html).toContain('aria-label="Mở rộng hộp thoại tìm kiếm"');
+    expect(html).not.toContain('⌘ K</kbd>');
+  });
+});
