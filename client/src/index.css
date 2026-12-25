@@ -899,84 +899,69 @@
       radial-gradient(circle at 12% 14%, rgba(var(--note-accent-rgb), 0.14) 0%, transparent 48%);
   }
 
-  /* 7. Editorial Frame (inset magazine hairline + top-center rule + minimalist corner brackets) */
+  /* 7. Editorial Frame (clean outer-margin double hairline + full-width top accent rule, zero content collision) */
   .apple-note-bg-editorial::before {
     content: '';
     position: absolute;
-    inset: 12px 20px 14px 14px;
-    border-radius: 14px;
-    border: 1px solid rgba(var(--note-accent-rgb), 0.22);
+    inset: 6px;
+    border-radius: 16px;
+    border: 1px solid rgba(var(--note-accent-rgb), 0.24);
+    box-shadow: inset 0 0 0 3px rgba(var(--note-accent-rgb), 0.045);
     pointer-events: none;
     z-index: -1;
   }
   .apple-note-bg-editorial::after {
     content: '';
     position: absolute;
-    inset: 12px 20px 14px 14px;
-    border-radius: 14px;
+    top: 6px;
+    left: 20px;
+    right: 20px;
+    height: 2.5px;
+    border-radius: 9999px;
     pointer-events: none;
     z-index: -1;
-    background-image:
-      linear-gradient(to right, rgba(var(--note-accent-rgb), 0.42), rgba(var(--note-accent-rgb), 0.42)),
-      linear-gradient(to bottom, rgba(var(--note-accent-rgb), 0.42), rgba(var(--note-accent-rgb), 0.42)),
-      linear-gradient(to left, rgba(var(--note-accent-alt-rgb), 0.38), rgba(var(--note-accent-alt-rgb), 0.38)),
-      linear-gradient(to top, rgba(var(--note-accent-alt-rgb), 0.38), rgba(var(--note-accent-alt-rgb), 0.38)),
-      linear-gradient(to right, rgba(var(--note-accent-rgb), 0.34), rgba(var(--note-accent-rgb), 0.34));
-    background-repeat: no-repeat;
-    background-position:
-      10px 10px,
-      10px 10px,
-      calc(100% - 10px) calc(100% - 10px),
-      calc(100% - 10px) calc(100% - 10px),
-      50% 0;
-    background-size:
-      16px 1.5px,
-      1.5px 16px,
-      16px 1.5px,
-      1.5px 16px,
-      44px 2px;
+    background-image: linear-gradient(
+      90deg,
+      transparent 0%,
+      rgba(var(--note-accent-rgb), 0.42) 18%,
+      rgba(var(--note-accent-alt-rgb), 0.36) 82%,
+      transparent 100%
+    );
   }
   .dark .apple-note-bg-editorial::before {
-    border-color: rgba(var(--note-accent-rgb), 0.26);
+    border-color: rgba(var(--note-accent-rgb), 0.28);
+    box-shadow: inset 0 0 0 3px rgba(var(--note-accent-rgb), 0.06);
   }
   .dark .apple-note-bg-editorial::after {
-    background-image:
-      linear-gradient(to right, rgba(var(--note-accent-rgb), 0.48), rgba(var(--note-accent-rgb), 0.48)),
-      linear-gradient(to bottom, rgba(var(--note-accent-rgb), 0.48), rgba(var(--note-accent-rgb), 0.48)),
-      linear-gradient(to left, rgba(var(--note-accent-alt-rgb), 0.44), rgba(var(--note-accent-alt-rgb), 0.44)),
-      linear-gradient(to top, rgba(var(--note-accent-alt-rgb), 0.44), rgba(var(--note-accent-alt-rgb), 0.44)),
-      linear-gradient(to right, rgba(var(--note-accent-rgb), 0.42), rgba(var(--note-accent-rgb), 0.42));
+    background-image: linear-gradient(
+      90deg,
+      transparent 0%,
+      rgba(var(--note-accent-rgb), 0.5) 18%,
+      rgba(var(--note-accent-alt-rgb), 0.42) 82%,
+      transparent 100%
+    );
   }
   .apple-note-bg-preview.apple-note-bg-editorial::before {
-    inset: 4px;
+    inset: 3px;
     border-radius: 7px;
     border-color: rgba(var(--note-accent-rgb), 0.32);
+    box-shadow: inset 0 0 0 1.5px rgba(var(--note-accent-rgb), 0.08);
   }
   .apple-note-bg-preview.apple-note-bg-editorial::after {
-    inset: 4px;
-    border-radius: 7px;
-    background-position:
-      4px 4px,
-      4px 4px,
-      calc(100% - 4px) calc(100% - 4px),
-      calc(100% - 4px) calc(100% - 4px),
-      50% 0;
-    background-size:
-      8px 1.25px,
-      1.25px 8px,
-      8px 1.25px,
-      1.25px 8px,
-      14px 1.25px;
+    top: 3px;
+    left: 9px;
+    right: 9px;
+    height: 1.5px;
   }
 
-  /* 8. Silk Contour Waves (persisted key 'botanical': 5 parallel cubic-Bezier ribbons clear of scrollbar & dock) */
+  /* 8. Silk Contour Waves (persisted key 'botanical': 6 flush-anchored cubic-Bezier ribbons, zero hard cutoff) */
   .apple-note-bg-botanical::after {
     content: '';
     position: absolute;
-    right: 22px;
-    bottom: 68px;
-    width: 240px;
-    height: 180px;
+    right: 0;
+    bottom: 0;
+    width: min(320px, 68%);
+    height: 220px;
     pointer-events: none;
     z-index: -1;
     background-image: linear-gradient(
@@ -984,30 +969,32 @@
       rgb(var(--note-accent-rgb)) 0%,
       rgb(var(--note-accent-alt-rgb)) 100%
     );
-    opacity: 0.14;
-    -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 180' fill='none' stroke='black' stroke-linecap='round'%3E%3Cpath d='M16 184 C74 148 118 112 158 68 C190 34 214 14 244 6' stroke-width='2.1' opacity='0.95'/%3E%3Cpath d='M48 184 C100 152 140 118 176 78 C204 48 224 30 244 24' stroke-width='1.85' opacity='0.82'/%3E%3Cpath d='M82 184 C128 156 162 126 192 92 C216 66 230 50 244 46' stroke-width='1.6' opacity='0.7'/%3E%3Cpath d='M118 184 C156 162 184 138 208 110 C226 88 236 76 244 72' stroke-width='1.4' opacity='0.58'/%3E%3Cpath d='M156 184 C184 168 206 150 222 130 C234 116 240 106 244 102' stroke-width='1.2' opacity='0.46'/%3E%3C/svg%3E");
-    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 180' fill='none' stroke='black' stroke-linecap='round'%3E%3Cpath d='M16 184 C74 148 118 112 158 68 C190 34 214 14 244 6' stroke-width='2.1' opacity='0.95'/%3E%3Cpath d='M48 184 C100 152 140 118 176 78 C204 48 224 30 244 24' stroke-width='1.85' opacity='0.82'/%3E%3Cpath d='M82 184 C128 156 162 126 192 92 C216 66 230 50 244 46' stroke-width='1.6' opacity='0.7'/%3E%3Cpath d='M118 184 C156 162 184 138 208 110 C226 88 236 76 244 72' stroke-width='1.4' opacity='0.58'/%3E%3Cpath d='M156 184 C184 168 206 150 222 130 C234 116 240 106 244 102' stroke-width='1.2' opacity='0.46'/%3E%3C/svg%3E");
+    opacity: 0.13;
+    -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 220' fill='none' stroke='black' stroke-linecap='round'%3E%3Cpath d='M14 224 C92 184 156 138 214 82 C254 44 286 20 324 8' stroke-width='1.8' opacity='0.62'/%3E%3Cpath d='M54 224 C124 188 182 146 232 96 C268 60 294 38 324 28' stroke-width='2.1' opacity='0.92'/%3E%3Cpath d='M96 224 C158 192 208 156 250 112 C280 80 302 60 324 52' stroke-width='1.85' opacity='0.82'/%3E%3Cpath d='M140 224 C192 198 234 168 268 130 C292 104 308 86 324 78' stroke-width='1.6' opacity='0.7'/%3E%3Cpath d='M186 224 C226 204 258 180 284 150 C302 128 314 114 324 108' stroke-width='1.4' opacity='0.56'/%3E%3Cpath d='M234 224 C262 210 284 194 302 172 C312 158 318 148 324 142' stroke-width='1.2' opacity='0.44'/%3E%3C/svg%3E");
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 220' fill='none' stroke='black' stroke-linecap='round'%3E%3Cpath d='M14 224 C92 184 156 138 214 82 C254 44 286 20 324 8' stroke-width='1.8' opacity='0.62'/%3E%3Cpath d='M54 224 C124 188 182 146 232 96 C268 60 294 38 324 28' stroke-width='2.1' opacity='0.92'/%3E%3Cpath d='M96 224 C158 192 208 156 250 112 C280 80 302 60 324 52' stroke-width='1.85' opacity='0.82'/%3E%3Cpath d='M140 224 C192 198 234 168 268 130 C292 104 308 86 324 78' stroke-width='1.6' opacity='0.7'/%3E%3Cpath d='M186 224 C226 204 258 180 284 150 C302 128 314 114 324 108' stroke-width='1.4' opacity='0.56'/%3E%3Cpath d='M234 224 C262 210 284 194 302 172 C312 158 318 148 324 142' stroke-width='1.2' opacity='0.44'/%3E%3C/svg%3E");
     -webkit-mask-repeat: no-repeat;
     mask-repeat: no-repeat;
     -webkit-mask-size: contain;
     mask-size: contain;
+    -webkit-mask-position: right bottom;
+    mask-position: right bottom;
   }
   .dark .apple-note-bg-botanical::after {
     opacity: 0.17;
   }
   .apple-note-canvas-compact.apple-note-bg-botanical::after {
-    right: 10px;
-    bottom: 10px;
-    width: 130px;
-    height: 96px;
+    right: 0;
+    bottom: 0;
+    width: 150px;
+    height: 104px;
     opacity: 0.12;
   }
   .apple-note-bg-preview.apple-note-bg-botanical::after {
     right: 0;
     bottom: 0;
-    width: 52px;
-    height: 38px;
-    opacity: 0.42;
+    width: 56px;
+    height: 40px;
+    opacity: 0.4;
   }
 
   html {

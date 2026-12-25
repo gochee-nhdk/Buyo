@@ -117,8 +117,12 @@ assert.ok(
   'linen style must use organic SVG feTurbulence grain rather than plaid linear gradients'
 );
 assert.ok(
-  indexCss.includes("viewBox='0 0 240 180'"),
-  'botanical style must use the 240x180 silk contour waves SVG mask'
+  indexCss.includes("viewBox='0 0 320 220'"),
+  'botanical style must use the 320x220 flush-anchored silk contour waves SVG mask'
+);
+assert.ok(
+  indexCss.includes('mask-position: right bottom;'),
+  'botanical silk waves must anchor flush to right bottom corner with zero mid-air cutoff'
 );
 assert.equal(
   NOTE_BACKGROUND_STYLES.find((s) => s.id === 'botanical')?.label,
