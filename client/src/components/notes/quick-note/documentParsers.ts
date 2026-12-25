@@ -173,7 +173,7 @@ async function unzipEntries(
       const ds = new DecompressionStream('deflate-raw');
       const writer = ds.writable.getWriter();
       const writePromise = writer
-        .write(compData as any)
+        .write(compData as BufferSource)
         .then(() => writer.close())
         .catch(() => {});
 

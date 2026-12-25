@@ -39,8 +39,15 @@ export interface LocalFolderBackupStatus {
   lastError: string | null;
 }
 
+interface WindowWithDirectoryPicker extends Window {
+  showDirectoryPicker?: (options?: { id?: string; mode?: 'read' | 'readwrite' }) => Promise<DirectoryHandleLike>;
+}
+
 export function isLocalFolderBackupSupported(): boolean {
-  return typeof window !== 'undefined' && typeof (window as any).showDirectoryPicker === 'function';
+  return (
+    typeof window !== 'undefined' &&
+    typeof (window as WindowWithDirectoryPicker).showDirectoryPicker === 'function'
+  );
 }
 
 async function openHandleDb(): Promise<IDBDatabase> {
@@ -247,13 +254,14 @@ export async function getLocalFolderStatus(): Promise<LocalFolderBackupStatus> {
 }
 
 export async function pickLocalBackupFolder(): Promise<LocalFolderBackupStatus> {
-  if (!isLocalFolderBackupSupported()) {
+  const picker = typeof window !== 'undefined' ? (window as WindowWithDirectoryPicker).showDirectoryPicker : undefined;
+  if (typeof picker !== 'function') {
     throw new Error('Trình duyệt hiện tại chưa hỗ trợ File System Access API (hãy dùng Chrome hoặc Edge trên máy tính).');
   }
-  const handle = (await (window as any).showDirectoryPicker({
+  const handle = await picker({
     id: 'fm-workspace-backup',
     mode: 'readwrite',
-  })) as DirectoryHandleLike;
+  });
 
   if (handle.requestPermission) {
     const state = await handle.requestPermission({ mode: 'readwrite' });

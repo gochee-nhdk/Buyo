@@ -581,4 +581,70 @@ assert.ok(
 );
 console.log('[PASS] 17. PO Danh sách <-> Theo NCC Keep-Alive, Memoization & Anti-Lag Guards passed');
 
+// 18. Big Update V2 120fps Compositor-Only, GPU Memory & Type-Safety Guards
+const walkProductionTs = (dir: string): string[] => {
+  const out: string[] = [];
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) out.push(...walkProductionTs(full));
+    else if ((entry.name.endsWith('.ts') || entry.name.endsWith('.tsx')) && !/\.(?:test|spec)\.tsx?$/.test(entry.name)) {
+      out.push(full);
+    }
+  }
+  return out;
+};
+
+const allProdFiles = walkProductionTs(srcRoot);
+const transitionAllFiles = allProdFiles.filter((f) =>
+  /\btransition-all\b/.test(fs.readFileSync(f, 'utf8'))
+);
+assert.strictEqual(
+  transitionAllFiles.length,
+  0,
+  `Disallowed transition-all found in production files: ${transitionAllFiles.join(', ')}`
+);
+assert.ok(
+  !/transition\s*:\s*all\b/i.test(indexCss),
+  'index.css must contain ZERO transition: all declarations'
+);
+
+const kfRegex = /@keyframes\s+([a-zA-Z0-9_-]+)\s*\{([\s\S]*?\})\s*\}/g;
+const layoutKeyframes: string[] = [];
+let kfMatch: RegExpExecArray | null;
+while ((kfMatch = kfRegex.exec(indexCss)) !== null) {
+  if (/(?:^|[\s;{])(top|left|right|bottom|width|height|margin|padding|box-shadow)\s*:/m.test(kfMatch[2])) {
+    layoutKeyframes.push(kfMatch[1]);
+  }
+}
+assert.strictEqual(
+  layoutKeyframes.length,
+  0,
+  `index.css @keyframes must only animate compositor properties (found layout/box-shadow props in: ${layoutKeyframes.join(', ')})`
+);
+
+const willChangeMatches = indexCss.match(/will-change\s*:/g) || [];
+assert.ok(
+  willChangeMatches.length <= 4,
+  `index.css must keep will-change declarations minimal (<= 4 active layers, found ${willChangeMatches.length})`
+);
+
+const edgeScaleViolations = walkTsx(srcRoot).filter((f) => {
+  if (/\.(?:test|spec)\.tsx$/.test(f)) return false;
+  const content = fs.readFileSync(f, 'utf8');
+  return /(?:w-full[^"`\n]*\bborder-[tb](?![a-z])[^"`\n]*active:scale-|\bborder-[tb](?![a-z])[^"`\n]*w-full[^"`\n]*active:scale-)/.test(content);
+});
+assert.strictEqual(
+  edgeScaleViolations.length,
+  0,
+  `Full-bleed border-t/border-b outer button must not apply active:scale-* (found in: ${edgeScaleViolations.join(', ')})`
+);
+
+const prodAsAnyFiles = allProdFiles.filter((f) => /\bas any\b/.test(fs.readFileSync(f, 'utf8')));
+assert.strictEqual(
+  prodAsAnyFiles.length,
+  0,
+  `Production TypeScript files must contain ZERO 'as any' casts (found in: ${prodAsAnyFiles.join(', ')})`
+);
+console.log('[PASS] 18. Big Update V2 120fps Compositor-Only, GPU Layer Budget & Zero as-any Guards passed');
+
 console.log('=== ALL WCAG REDUCED-MOTION, LOW-POWER & ANTI-LAG PERFORMANCE TESTS PASSED ===');

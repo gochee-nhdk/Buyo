@@ -41,7 +41,7 @@ function getMaxBodyBytesForPath(rawUrl) {
 }
 
 async function handleApiRequest(req, res, forcedPath) {
-  const { isAllowedOrigin } = applyCorsAndSecurityHeaders(req, res);
+  const { isAllowedOrigin, requestId } = applyCorsAndSecurityHeaders(req, res);
 
   const method = String(req.method || 'GET').toUpperCase();
   if (!ALLOWED_HTTP_METHODS.has(method)) {
@@ -50,14 +50,14 @@ async function handleApiRequest(req, res, forcedPath) {
 
   if (method === 'OPTIONS') {
     if (!isAllowedOrigin && req.headers.origin) {
-      logSecurityEvent('auth.origin_denied', { method, ip: getClientIp(req), reason: 'preflight_untrusted_origin' });
+      logSecurityEvent('auth.origin_denied', { method, ip: getClientIp(req), requestId, reason: 'preflight_untrusted_origin' });
       return sendError(res, 403, 'Forbidden', 'Origin không nằm trong danh sách cho phép');
     }
     return res.status(200).end();
   }
 
   if (req.headers.origin && !isAllowedOrigin) {
-    logSecurityEvent('auth.origin_denied', { method, ip: getClientIp(req), reason: 'untrusted_origin' });
+    logSecurityEvent('auth.origin_denied', { method, ip: getClientIp(req), requestId, reason: 'untrusted_origin' });
     return sendError(res, 403, 'Forbidden', 'Origin không nằm trong danh sách cho phép');
   }
 
@@ -75,9 +75,11 @@ async function handleApiRequest(req, res, forcedPath) {
       return res.status(200).end();
     }
     return res.status(200).json({
+      success: true,
       status: 'ok',
       mode: 'local-first-stateless',
       service: 'Buyo Backend Proxy (Render)',
+      requestId,
       timestamp: new Date().toISOString(),
     });
   }

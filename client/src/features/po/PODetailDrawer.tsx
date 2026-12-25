@@ -1,4 +1,5 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { createPortal } from 'react-dom';
 import toast from 'react-hot-toast';
 import {
@@ -130,13 +131,25 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose, onE
   const titleId = useId();
   const trackingNoteId = useId();
 
-  const markReceived = usePOStore((s) => s.markReceived);
-  const toggleUnreceivedChecked = usePOStore((s) => s.toggleUnreceivedChecked);
-  const markPartialReceived = usePOStore((s) => s.markPartialReceived);
-  const rescheduleDelivery = usePOStore((s) => s.rescheduleDelivery);
-  const markCancelled = usePOStore((s) => s.markCancelled);
-  const updateOrder = usePOStore((s) => s.updateOrder);
-  const deleteOrder = usePOStore((s) => s.deleteOrder);
+  const {
+    markReceived,
+    toggleUnreceivedChecked,
+    markPartialReceived,
+    rescheduleDelivery,
+    markCancelled,
+    updateOrder,
+    deleteOrder,
+  } = usePOStore(
+    useShallow((s) => ({
+      markReceived: s.markReceived,
+      toggleUnreceivedChecked: s.toggleUnreceivedChecked,
+      markPartialReceived: s.markPartialReceived,
+      rescheduleDelivery: s.rescheduleDelivery,
+      markCancelled: s.markCancelled,
+      updateOrder: s.updateOrder,
+      deleteOrder: s.deleteOrder,
+    }))
+  );
 
   const [isPartialMode, setIsPartialMode] = useState(false);
   const [receivedDraft, setReceivedDraft] = useState<Record<number, string>>({});

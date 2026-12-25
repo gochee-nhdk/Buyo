@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect, useCallback, useDeferredValue } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { createPortal } from 'react-dom';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
@@ -359,12 +360,23 @@ export const AppShell: React.FC = () => {
   );
   const poUrgentCount = usePOStore((state) => state.urgentCount);
 
-  const isLockEnabled = useSecurityStore((state) => state.isLockEnabled);
-  const isLocked = useSecurityStore((state) => state.isLocked);
-  const autoLockMinutes = useSecurityStore((state) => state.autoLockMinutes);
-  const lockNow = useSecurityStore((state) => state.lockNow);
-  const recordActivity = useSecurityStore((state) => state.recordActivity);
-  const checkAutoLock = useSecurityStore((state) => state.checkAutoLock);
+  const {
+    isLockEnabled,
+    isLocked,
+    autoLockMinutes,
+    lockNow,
+    recordActivity,
+    checkAutoLock,
+  } = useSecurityStore(
+    useShallow((state) => ({
+      isLockEnabled: state.isLockEnabled,
+      isLocked: state.isLocked,
+      autoLockMinutes: state.autoLockMinutes,
+      lockNow: state.lockNow,
+      recordActivity: state.recordActivity,
+      checkAutoLock: state.checkAutoLock,
+    }))
+  );
 
   const location = useLocation();
   const navigate = useNavigate();

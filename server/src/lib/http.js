@@ -144,8 +144,33 @@ function requireAllowedOriginInHosted(req, res) {
   return true;
 }
 
+const crypto = require('crypto');
+const SAFE_REQUEST_ID_RE = /^[a-zA-Z0-9._-]{8,64}$/;
+
+function resolveRequestId(req) {
+  const incoming = req?.headers?.['x-request-id'];
+  if (typeof incoming === 'string') {
+    const trimmed = incoming.trim();
+    if (SAFE_REQUEST_ID_RE.test(trimmed)) {
+      return trimmed;
+    }
+  }
+  return typeof crypto.randomUUID === 'function'
+    ? crypto.randomUUID()
+    : `req_${Date.now().toString(36)}_${crypto.randomBytes(6).toString('hex')}`;
+}
+
 function applyCorsAndSecurityHeaders(req, res) {
   const { isAllowedOrigin, safeNormalizedOrigin, hasOrigin } = evaluateOrigin(req);
+  const requestId = resolveRequestId(req);
+  if (req && typeof req === 'object') {
+    req.requestId = requestId;
+  }
+  if (res && typeof res === 'object') {
+    res.locals = res.locals || {};
+    res.locals.requestId = requestId;
+    res.setHeader('X-Request-Id', requestId);
+  }
 
   if (isAllowedOrigin && safeNormalizedOrigin) {
     res.setHeader('Access-Control-Allow-Origin', safeNormalizedOrigin);
@@ -154,8 +179,9 @@ function applyCorsAndSecurityHeaders(req, res) {
   res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
   res.setHeader(
     'Access-Control-Allow-Headers',
-    'Content-Type, Accept, X-Requested-With, X-Suppress-Error-Toast, Authorization'
+    'Content-Type, Accept, X-Requested-With, X-Suppress-Error-Toast, X-Request-Id, Authorization'
   );
+  res.setHeader('Access-Control-Expose-Headers', 'X-Request-Id, Retry-After');
   res.setHeader('Access-Control-Max-Age', '86400');
 
   // Hardened Security Headers (OWASP A02:2025)
@@ -171,7 +197,7 @@ function applyCorsAndSecurityHeaders(req, res) {
   res.setHeader('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'");
   res.setHeader('Cache-Control', 'no-store');
 
-  return { isAllowedOrigin, hasOrigin };
+  return { isAllowedOrigin, hasOrigin, requestId };
 }
 
 function sendError(res, status, error, message, details) {
@@ -180,6 +206,9 @@ function sendError(res, status, error, message, details) {
     error,
     message,
   };
+  if (res?.locals?.requestId) {
+    payload.requestId = res.locals.requestId;
+  }
   if (details !== undefined) {
     payload.details = details;
   }
@@ -389,6 +418,7 @@ module.exports = {
   evaluateOrigin,
   requireAllowedOriginInHosted,
   applyCorsAndSecurityHeaders,
+  resolveRequestId,
   sendError,
   parseZodError,
   escapeHtml,

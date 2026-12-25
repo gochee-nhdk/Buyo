@@ -343,7 +343,10 @@ export const AppleColorSpectrum: React.FC<AppleColorSpectrumProps> = ({
               onMouseDown={(e) => e.preventDefault()}
               onClick={async () => {
                 try {
-                  const eyeDropper = new (window as any).EyeDropper();
+                  type EyeDropperCtor = new () => { open: () => Promise<{ sRGBHex?: string }> };
+                  const EyeDropperApi = (window as Window & { EyeDropper?: EyeDropperCtor }).EyeDropper;
+                  if (!EyeDropperApi) return;
+                  const eyeDropper = new EyeDropperApi();
                   const result = await eyeDropper.open();
                   if (result?.sRGBHex) {
                     onChange(result.sRGBHex.toUpperCase());

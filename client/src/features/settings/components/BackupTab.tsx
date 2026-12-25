@@ -1,4 +1,5 @@
 import React, { useState, useRef, useCallback, useEffect } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import {
   SFInternaldrive,
   SFTrash,
@@ -62,8 +63,12 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
     const [isRepairing, setIsRepairing] = useState(false);
     const [confirmResetOpen, setConfirmResetOpen] = useState(false);
     const [confirmSeedRestoreOpen, setConfirmSeedRestoreOpen] = useState(false);
-    const exportExcelIncludePasswords = useUiStore((s) => s.exportExcelIncludePasswords);
-    const setExportExcelIncludePasswords = useUiStore((s) => s.setExportExcelIncludePasswords);
+    const { exportExcelIncludePasswords, setExportExcelIncludePasswords } = useUiStore(
+      useShallow((s) => ({
+        exportExcelIncludePasswords: s.exportExcelIncludePasswords,
+        setExportExcelIncludePasswords: s.setExportExcelIncludePasswords,
+      }))
+    );
     const maskPasswordInExport = !exportExcelIncludePasswords;
 
     const [isExportingBackup, setIsExportingBackup] = useState(false);

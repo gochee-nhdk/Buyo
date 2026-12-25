@@ -10,6 +10,7 @@ export interface ApiRequestConfig {
   signal?: AbortSignal;
   suppressErrorToast?: boolean;
   showWakeupToast?: boolean;
+  requestId?: string;
   _retryCount?: number;
   _usedFallbackBaseUrl?: boolean;
 }
@@ -20,11 +21,13 @@ export interface ApiResponse<T = any> {
   statusText: string;
   headers: Headers;
   config: ApiRequestConfig;
+  requestId?: string;
 }
 
 export class HttpError<T = any> extends Error {
   code?: string;
   config?: ApiRequestConfig;
+  requestId?: string;
   response?: {
     status: number;
     statusText: string;
@@ -37,6 +40,7 @@ export class HttpError<T = any> extends Error {
     options: {
       code?: string;
       config?: ApiRequestConfig;
+      requestId?: string;
       response?: {
         status: number;
         statusText: string;
@@ -49,6 +53,7 @@ export class HttpError<T = any> extends Error {
     this.name = 'HttpError';
     this.code = options.code;
     this.config = options.config;
+    this.requestId = options.requestId;
     this.response = options.response;
   }
 }
@@ -155,6 +160,15 @@ export const sanitizeUserErrorMessage = (
   return trimmed;
 };
 
+const createRequestId = (): string => {
+  try {
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+      return `buyo-${crypto.randomUUID()}`;
+    }
+  } catch {}
+  return `buyo-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+};
+
 export const formatApiErrorMessage = (
   error: unknown,
   fallback = 'Không thể kết nối tới máy chủ. Vui lòng thử lại sau vài giây.'
@@ -174,8 +188,23 @@ export const formatApiErrorMessage = (
   const code = String(err?.code || '');
   const rawMessage = String(err?.message || '');
 
+  if (code === 'ERR_CANCELED') {
+    return 'Yêu cầu đã được hủy.';
+  }
   if (status !== undefined && RETRYABLE_STATUSES.has(status)) {
     return 'Máy chủ đang khởi động lại (Render Free), vui lòng chờ 10-20 giây rồi bấm thử lại.';
+  }
+  if (status === 400) {
+    return 'Dữ liệu gửi lên chưa hợp lệ. Vui lòng kiểm tra lại thông tin và thử lại.';
+  }
+  if (status === 401 || status === 403) {
+    return 'Yêu cầu không được cấp phép hoặc khóa truy cập không hợp lệ. Vui lòng kiểm tra lại cấu hình.';
+  }
+  if (status === 404) {
+    return 'Không tìm thấy dịch vụ máy chủ tương ứng. Vui lòng tải lại trang hoặc thử lại sau.';
+  }
+  if (status === 413) {
+    return 'Dung lượng dữ liệu gửi lên vượt quá giới hạn cho phép. Vui lòng rút gọn nội dung hoặc nén tệp.';
   }
   if (status === 429) {
     return 'Bạn đang gửi quá nhiều yêu cầu. Vui lòng đợi ít phút rồi thử lại.';
@@ -192,7 +221,7 @@ export const formatApiErrorMessage = (
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
       return 'Thiết bị đang mất kết nối Internet. Vui lòng kiểm tra lại mạng và thử lại.';
     }
-    return 'Không thể kết nối tới máy chủ gửi thư (máy chủ có thể đang khởi động trong 30-55 giây hoặc mạng bị gián đoạn). Vui lòng chờ vài giây rồi thử lại.';
+    return 'Không thể kết nối tới máy chủ (máy chủ có thể đang khởi động trong 30-55 giây hoặc mạng bị gián đoạn). Vui lòng chờ vài giây rồi thử lại.';
   }
 
   return sanitizeUserErrorMessage(rawMessage, fallback);
@@ -256,9 +285,16 @@ async function executeFetch<T = any>(config: ApiRequestConfig): Promise<ApiRespo
     }, timeoutMs);
   }
 
+  const requestId =
+    config.requestId ||
+    config.headers?.['X-Request-Id'] ||
+    config.headers?.['x-request-id'] ||
+    createRequestId();
+
   const headers: Record<string, string> = {
     ...api.defaults.headers,
     ...config.headers,
+    'X-Request-Id': requestId,
   };
 
   const init: RequestInit = {
@@ -278,11 +314,13 @@ async function executeFetch<T = any>(config: ApiRequestConfig): Promise<ApiRespo
   try {
     const res = await fetch(url, init);
     const data = await parseResponseBody(res);
+    const responseRequestId = res.headers?.get?.('x-request-id') || requestId;
 
     if (!res.ok) {
       throw new HttpError(`Request failed with status code ${res.status}`, {
         code: res.status >= 500 ? 'ERR_BAD_RESPONSE' : 'ERR_BAD_REQUEST',
         config,
+        requestId: responseRequestId,
         response: {
           status: res.status,
           statusText: res.statusText,
@@ -299,6 +337,7 @@ async function executeFetch<T = any>(config: ApiRequestConfig): Promise<ApiRespo
       statusText: res.statusText,
       headers: res.headers,
       config,
+      requestId: responseRequestId,
     };
   } catch (err: unknown) {
     if (err instanceof HttpError) {
@@ -308,17 +347,20 @@ async function executeFetch<T = any>(config: ApiRequestConfig): Promise<ApiRespo
       throw new HttpError(`timeout of ${timeoutMs}ms exceeded`, {
         code: 'ECONNABORTED',
         config,
+        requestId,
       });
     }
     if (config.signal?.aborted) {
       throw new HttpError('Request aborted', {
         code: 'ERR_CANCELED',
         config,
+        requestId,
       });
     }
     throw new HttpError((err as Error)?.message || 'Network Error', {
       code: 'ERR_NETWORK',
       config,
+      requestId,
     });
   } finally {
     if (timer !== undefined) clearTimeout(timer);
@@ -329,11 +371,14 @@ async function executeFetch<T = any>(config: ApiRequestConfig): Promise<ApiRespo
 }
 
 async function requestWithInterceptors<T = any>(rawConfig: ApiRequestConfig): Promise<ApiResponse<T>> {
-  const config: ApiRequestConfig = { ...rawConfig };
+  const config: ApiRequestConfig = {
+    ...rawConfig,
+    requestId: rawConfig.requestId || createRequestId(),
+  };
   try {
     return await executeFetch<T>(config);
   } catch (err: unknown) {
-    const error = err instanceof HttpError ? err : new HttpError(String(err), { config });
+    const error = err instanceof HttpError ? err : new HttpError(String(err), { config, requestId: config.requestId });
     const status = error.response?.status;
     const method = (config.method || 'get').toLowerCase();
     const isNetworkOrColdStart = !error.response || (status !== undefined && RETRYABLE_STATUSES.has(status));
@@ -344,18 +389,21 @@ async function requestWithInterceptors<T = any>(rawConfig: ApiRequestConfig): Pr
       config.headers?.['x-suppress-error-toast']
     );
 
-    // Same-origin '/api' fallback: if Vercel Serverless '/api' is absent (404) or unreachable and VITE_API_URL is set, fall back once
+    // Same-origin '/api' fallback: if Vercel Serverless '/api' is absent (404), unreachable, or returns 5xx and VITE_API_URL is set, fall back once for safe/idempotent requests
+    const isFallbackEligibleStatus = status === 404 || !error.response || (status !== undefined && status >= 500);
     if (
       !config._usedFallbackBaseUrl &&
       !config.signal?.aborted &&
       (config.baseURL === '/api' || (!config.baseURL && api.defaults.baseURL === '/api')) &&
-      (status === 404 || !error.response)
+      isFallbackEligibleStatus
     ) {
       const fallbackBase = getFallbackApiBaseUrl();
       if (fallbackBase) {
         const url = String(config.url || '');
         const isTimeout = error.code === 'ECONNABORTED' || /timeout/i.test(String(error.message || ''));
-        const isSafeFallback = status === 404 || isSafeRetryableRequest(method, url, Boolean(error.response), isTimeout);
+        const isSafeFallback =
+          status === 404 ||
+          isSafeRetryableRequest(method, url, Boolean(error.response), isTimeout);
         if (isSafeFallback) {
           config._usedFallbackBaseUrl = true;
           config.baseURL = fallbackBase;

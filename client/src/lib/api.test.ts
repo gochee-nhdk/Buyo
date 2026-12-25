@@ -192,6 +192,49 @@ assert(
     formatApiErrorMessage(nestedErr) === 'Lỗi định dạng từ Serverless',
     '27. formatApiErrorMessage normalizes both flat message and nested error.message envelopes'
   );
+
+  // 28. X-Request-Id header is attached and correlated on responses
+  let capturedReqId = '';
+  const origFetch2 = globalThis.fetch;
+  globalThis.fetch = (async (_url: unknown, init?: RequestInit) => {
+    const hdrs = (init?.headers || {}) as Record<string, string>;
+    capturedReqId = hdrs['X-Request-Id'] || hdrs['x-request-id'] || '';
+    return new Response(JSON.stringify({ ok: true }), {
+      status: 200,
+      headers: { 'content-type': 'application/json', 'x-request-id': capturedReqId },
+    });
+  }) as typeof fetch;
+  try {
+    const res = await api.get('/health', { baseURL: 'https://example.com/api', suppressErrorToast: true });
+    assert(
+      capturedReqId.startsWith('buyo-') && res.requestId === capturedReqId,
+      '28. api.get attaches and correlates X-Request-Id header on every request'
+    );
+  } finally {
+    globalThis.fetch = origFetch2;
+  }
+
+  // 29. Vietnamese error mapping for 401, 404, 413, ERR_CANCELED
+  assert(
+    formatApiErrorMessage(new HttpError('canceled', { code: 'ERR_CANCELED' })).includes('đã được hủy'),
+    '29a. ERR_CANCELED maps to clean Vietnamese message'
+  );
+  assert(
+    formatApiErrorMessage(
+      new HttpError('payload', {
+        response: { status: 413, statusText: 'Payload Too Large', data: {}, headers: new Headers() },
+      })
+    ).includes('vượt quá giới hạn'),
+    '29b. HTTP 413 maps to clean Vietnamese message'
+  );
+  assert(
+    formatApiErrorMessage(
+      new HttpError('forbidden', {
+        response: { status: 403, statusText: 'Forbidden', data: {}, headers: new Headers() },
+      })
+    ).includes('không được cấp phép'),
+    '29c. HTTP 403 maps to clean Vietnamese message'
+  );
 }
 
-console.log('\n=== ALL 27 API CLIENT TESTS PASSED! ===');
+console.log('\n=== ALL 29 API CLIENT TESTS PASSED! ===');

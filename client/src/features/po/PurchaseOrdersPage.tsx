@@ -1,4 +1,5 @@
 import React, { startTransition, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
@@ -36,6 +37,7 @@ import {
 import { poService } from '@/services/poService';
 import { usePOStore } from '@/stores/po-store';
 import { ConfirmDeleteDialog } from '@/components/ui/ConfirmDeleteDialog';
+import { ErrorBoundary } from '@/components/ui/ErrorBoundary';
 import { PODetailDrawer } from './PODetailDrawer';
 import { POManualFormModal } from './POManualFormModal';
 import { POReminderSettingsModal } from './POReminderSettingsModal';
@@ -204,19 +206,37 @@ export interface PurchaseOrdersPageProps {
 }
 
 export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(({ isActive = true, routeSearch = '' }) => {
-  const orders = usePOStore((s) => s.orders);
-  const loading = usePOStore((s) => s.loading);
-  const initialized = usePOStore((s) => s.initialized);
-  const isUploading = usePOStore((s) => s.isUploading);
-  const uploadQueue = usePOStore((s) => s.uploadQueue);
-  const loadOrders = usePOStore((s) => s.loadOrders);
-  const uploadFiles = usePOStore((s) => s.uploadFiles);
-  const clearUploadQueue = usePOStore((s) => s.clearUploadQueue);
-  const createManualPO = usePOStore((s) => s.createManualPO);
-  const updateOrder = usePOStore((s) => s.updateOrder);
-  const markReceived = usePOStore((s) => s.markReceived);
-  const toggleUnreceivedChecked = usePOStore((s) => s.toggleUnreceivedChecked);
-  const deleteBatchOrders = usePOStore((s) => s.deleteBatchOrders);
+  const {
+    orders,
+    loading,
+    initialized,
+    isUploading,
+    uploadQueue,
+    loadOrders,
+    uploadFiles,
+    clearUploadQueue,
+    createManualPO,
+    updateOrder,
+    markReceived,
+    toggleUnreceivedChecked,
+    deleteBatchOrders,
+  } = usePOStore(
+    useShallow((s) => ({
+      orders: s.orders,
+      loading: s.loading,
+      initialized: s.initialized,
+      isUploading: s.isUploading,
+      uploadQueue: s.uploadQueue,
+      loadOrders: s.loadOrders,
+      uploadFiles: s.uploadFiles,
+      clearUploadQueue: s.clearUploadQueue,
+      createManualPO: s.createManualPO,
+      updateOrder: s.updateOrder,
+      markReceived: s.markReceived,
+      toggleUnreceivedChecked: s.toggleUnreceivedChecked,
+      deleteBatchOrders: s.deleteBatchOrders,
+    }))
+  );
 
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState<POFilterTab>('all');
@@ -1891,11 +1911,13 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
       />
 
       {/* Slide-Over Detail Drawer */}
-      <PODetailDrawer
-        po={selectedPo}
-        onClose={() => setSelectedPoId(null)}
-        onEditManual={(poToEdit) => setManualFormState({ open: true, editingPo: poToEdit })}
-      />
+      <ErrorBoundary compact resetKey={selectedPo?.id ?? null} fallbackTitle="Chi tiết đơn PO gặp sự cố hiển thị">
+        <PODetailDrawer
+          po={selectedPo}
+          onClose={() => setSelectedPoId(null)}
+          onEditManual={(poToEdit) => setManualFormState({ open: true, editingPo: poToEdit })}
+        />
+      </ErrorBoundary>
 
       {/* Manual Create / Edit PO Modal */}
       <POManualFormModal

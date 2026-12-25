@@ -845,6 +845,24 @@ async function runTests() {
       else process.env.LOCAL_DEV = prevLocalDevFlag;
     }
 
+    // 18. Request correlation contract: X-Request-Id header echo & requestId in JSON envelopes
+    const corrId = 'buyo_test_corr_12345';
+    const healthCorrRes = await fetch(`${baseUrl}/health`, {
+      headers: { 'X-Request-Id': corrId },
+    });
+    assert.strictEqual(healthCorrRes.status, 200);
+    assert.strictEqual(healthCorrRes.headers.get('x-request-id'), corrId, '/health must echo X-Request-Id header');
+    const healthCorrJson = await healthCorrRes.json();
+    assert.strictEqual(healthCorrJson.requestId, corrId, '/health JSON must include correlated requestId');
+
+    const notFoundCorrRes = await fetch(`${baseUrl}/api/non-existent-endpoint`, {
+      headers: { 'X-Request-Id': corrId },
+    });
+    assert.strictEqual(notFoundCorrRes.status, 404);
+    assert.strictEqual(notFoundCorrRes.headers.get('x-request-id'), corrId, '404 error must echo X-Request-Id header');
+    const notFoundCorrJson = await notFoundCorrRes.json();
+    assert.strictEqual(notFoundCorrJson.requestId, corrId, 'Error JSON envelope must include correlated requestId');
+
     console.log('✅ All stateless backend server & adversarial security tests passed.');
   } finally {
     await new Promise((resolve) => server.close(resolve));

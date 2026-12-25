@@ -16,6 +16,8 @@ export interface ErrorBoundaryProps {
   fallback?: React.ReactNode;
   fallbackTitle?: string;
   compact?: boolean;
+  inline?: boolean;
+  resetKey?: string | number | null;
 }
 
 interface ErrorBoundaryState {
@@ -40,6 +42,12 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
       showDetails: false,
       copied: false,
     };
+  }
+
+  componentDidUpdate(prevProps: ErrorBoundaryProps): void {
+    if (this.state.hasError && prevProps.resetKey !== this.props.resetKey) {
+      this.setState({ hasError: false, error: undefined, showDetails: false, copied: false });
+    }
   }
 
   componentDidCatch(error: Error, info: React.ErrorInfo): void {
@@ -100,6 +108,33 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
       errMsg.includes('Loading chunk') ||
       errMsg.includes('dynamically imported') ||
       errMsg.includes('Importing a module script failed');
+
+    if (this.props.inline) {
+      return (
+        <div
+          role="alert"
+          className="w-full rounded-[20px] bg-white dark:bg-[#1c1c1e] p-5 shadow-[0_2px_12px_rgba(0,0,0,0.06)] dark:shadow-[0_4px_20px_rgba(0,0,0,0.35)] space-y-3"
+        >
+          <div className="flex items-center gap-2 text-rose-600 dark:text-rose-400 font-semibold text-[14px]">
+            <SFExclamationmarkTriangleFill size={17} />
+            <span>{this.props.fallbackTitle || 'Khu vực này gặp sự cố tạm thời'}</span>
+          </div>
+          <p className="text-[13px] text-[#6e6e73] dark:text-[#a1a1a6] leading-relaxed">
+            Dữ liệu cục bộ của bạn vẫn an toàn. Bạn có thể thử tải lại khu vực này mà không làm mất công việc ở các phần khác.
+          </p>
+          <div className="flex items-center gap-2 pt-0.5">
+            <button
+              type="button"
+              onClick={this.handleRecover}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-[12.5px] font-semibold bg-[#0071e3] text-white hover:bg-[#0066cc] active:scale-[0.98] transition-transform duration-micro ease-spring cursor-pointer"
+            >
+              <SFArrowClockwise size={13} />
+              <span>Thử lại</span>
+            </button>
+          </div>
+        </div>
+      );
+    }
 
     if (this.props.compact) {
       return (

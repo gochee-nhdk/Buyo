@@ -154,7 +154,7 @@ function createServer() {
     }
     if (!cleanPath) cleanPath = '/';
     if ((method === 'GET' || method === 'HEAD') && HEALTH_PATHS.has(cleanPath) && !req.headers.origin) {
-      applyCorsAndSecurityHeaders(req, res);
+      const { requestId } = applyCorsAndSecurityHeaders(req, res);
       if (!loggedFirstHealthProbe && process.env.RENDER) {
         loggedFirstHealthProbe = true;
         console.log(`[Buyo Backend] Health probe ${method} ${cleanPath} -> 200 OK`);
@@ -164,9 +164,11 @@ function createServer() {
         return;
       }
       res.status(200).json({
+        success: true,
         status: 'ok',
         mode: 'local-first-stateless',
         service: 'Buyo Backend Proxy (Render)',
+        requestId,
         timestamp: new Date().toISOString(),
       });
       return;

@@ -118,10 +118,8 @@ export const toggleThemeWithIris = (
       Math.max(y, window.innerHeight - y)
     ) + 36;
 
-  const doc = document as any;
-
-  if (typeof doc.startViewTransition === 'function') {
-    runViewTransition(doc, x, y, endRadius, isGoingDark, nextTarget);
+  if (typeof document.startViewTransition === 'function') {
+    runViewTransition(x, y, endRadius, isGoingDark, nextTarget);
   } else {
     runGpuOverlayFallback(x, y, endRadius, isGoingDark, nextTarget);
   }
@@ -131,7 +129,6 @@ export const toggleThemeWithIris = (
  * 120 FPS Native View Transitions implementation with guaranteed completion
  */
 function runViewTransition(
-  doc: any,
   x: number,
   y: number,
   endRadius: number,
@@ -187,7 +184,7 @@ function runViewTransition(
   safetyTimer = setTimeout(cleanup, durationMs + 600);
 
   try {
-    const transition = doc.startViewTransition(() => {
+    const transition = document.startViewTransition(() => {
       // Synchronous DOM flush: guarantees React finishes 100% of UI reconciliation
       // BEFORE the browser captures the new snapshot. CSS @keyframes iris-reveal / iris-conceal
       // then drives the GPU clip-path from Frame 0 with zero JS microtask race.

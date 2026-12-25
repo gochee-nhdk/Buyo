@@ -1647,28 +1647,24 @@
 .apple-popover-tr {
   transform-origin: top right;
   animation: applePopoverOpenTR var(--motion-duration-popover) var(--motion-ease-smooth) both;
-  will-change: transform, opacity;
   backface-visibility: hidden;
 }
 
 .apple-popover-tl {
   transform-origin: top left;
   animation: applePopoverOpenTL var(--motion-duration-popover) var(--motion-ease-smooth) both;
-  will-change: transform, opacity;
   backface-visibility: hidden;
 }
 
 .apple-popover-br {
   transform-origin: bottom right;
   animation: applePopoverOpenBR var(--motion-duration-popover) var(--motion-ease-smooth) both;
-  will-change: transform, opacity;
   backface-visibility: hidden;
 }
 
 .apple-popover-bl {
   transform-origin: bottom left;
   animation: applePopoverOpenBL var(--motion-duration-popover) var(--motion-ease-smooth) both;
-  will-change: transform, opacity;
   backface-visibility: hidden;
 }
 
@@ -1697,14 +1693,12 @@
 .apple-popover-tc {
   transform-origin: center top;
   animation: applePopoverOpenTC var(--motion-duration-popover) var(--motion-ease-spring) both;
-  will-change: transform, opacity;
   backface-visibility: hidden;
 }
 
 .apple-popover-bc {
   transform-origin: center bottom;
   animation: applePopoverOpenBC var(--motion-duration-popover) var(--motion-ease-spring) both;
-  will-change: transform, opacity;
   backface-visibility: hidden;
 }
 
@@ -1806,7 +1800,6 @@
 .apple-popover-close-tc {
   transform-origin: center top;
   animation: applePopoverCloseTC var(--motion-duration-exit) var(--motion-ease-exit) both;
-  will-change: transform, opacity;
   backface-visibility: hidden;
   pointer-events: none;
 }
@@ -1814,7 +1807,6 @@
 .apple-popover-close-bc {
   transform-origin: center bottom;
   animation: applePopoverCloseBC var(--motion-duration-exit) var(--motion-ease-exit) both;
-  will-change: transform, opacity;
   backface-visibility: hidden;
   pointer-events: none;
 }
@@ -1848,13 +1840,11 @@
 
 .apple-popover-enter {
   animation: applePopoverEnter var(--motion-duration-popover) var(--motion-ease-spring) both;
-  will-change: transform, opacity;
   backface-visibility: hidden;
 }
 
 .apple-popover-exit {
   animation: applePopoverExit var(--motion-duration-exit) var(--motion-ease-exit) both;
-  will-change: transform, opacity;
   backface-visibility: hidden;
   pointer-events: none;
 }
@@ -1960,18 +1950,14 @@
 .apple-modal-enter,
 .liquid-droplet-enter {
   animation: appleModalOpen var(--motion-duration-modal) var(--motion-ease-spring) forwards;
-  transform: translateZ(0);
   backface-visibility: hidden;
-  will-change: transform, opacity;
   contain: layout paint;
 }
 
 .apple-modal-exit,
 .liquid-droplet-exit {
   animation: appleModalClose var(--motion-duration-exit) var(--motion-ease-exit) forwards;
-  transform: translateZ(0);
   backface-visibility: hidden;
-  will-change: transform, opacity;
   contain: layout paint;
 }
 
@@ -2933,7 +2919,6 @@ summary:focus-visible,
 .apple-img-wrapper.apple-img-vanishing {
   pointer-events: none !important;
   transform-origin: center center;
-  will-change: transform, opacity;
   animation: appleImageVanish 260ms cubic-bezier(0.32, 0.72, 0, 1) forwards;
 }
 
@@ -2962,7 +2947,6 @@ summary:focus-visible,
 .apple-file-attachment.apple-file-vanishing {
   pointer-events: none !important;
   transform-origin: center center;
-  will-change: transform, opacity;
   animation: appleFileVanish 240ms cubic-bezier(0.32, 0.72, 0, 1) forwards;
 }
 
@@ -2986,7 +2970,6 @@ summary:focus-visible,
 
 .apple-attachment-entering {
   transform-origin: left center;
-  will-change: transform, opacity;
   animation: appleAttachmentEnter 320ms cubic-bezier(0.22, 1, 0.36, 1) var(--apple-enter-delay, 0ms) both;
 }
 
@@ -3072,22 +3055,18 @@ summary:focus-visible,
 
 
 .apple-dropzone-scrim-enter {
-  will-change: opacity;
   animation: appleDropScrimEnter 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .apple-dropzone-scrim-exit {
-  will-change: opacity;
   animation: appleDropScrimExit 170ms cubic-bezier(0.32, 0, 0.67, 0) both;
 }
 
 .apple-dropzone-card-enter {
-  will-change: transform, opacity;
   animation: appleDropCardEnter 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .apple-dropzone-card-exit {
-  will-change: transform, opacity;
   animation: appleDropCardExit 170ms cubic-bezier(0.32, 0, 0.67, 0) both;
 }
 
@@ -3519,26 +3498,22 @@ summary:focus-visible,
 
 .apple-entity-popover-enter-up {
   transform-origin: center bottom;
-  will-change: transform, opacity;
   animation: appleEntityPopoverEnterUp 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .apple-entity-popover-enter-down {
   transform-origin: center top;
-  will-change: transform, opacity;
   animation: appleEntityPopoverEnterDown 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .apple-entity-popover-exit-up {
   transform-origin: center bottom;
-  will-change: transform, opacity;
   animation: appleEntityPopoverExitUp 110ms cubic-bezier(0.32, 0, 0.67, 0) both;
   pointer-events: none;
 }
 
 .apple-entity-popover-exit-down {
   transform-origin: center top;
-  will-change: transform, opacity;
   animation: appleEntityPopoverExitDown 110ms cubic-bezier(0.32, 0, 0.67, 0) both;
   pointer-events: none;
 }

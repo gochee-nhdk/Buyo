@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import {
   SFCheckmarkCircleFill,
   SFArrowClockwise,
@@ -94,15 +95,29 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
     const [showPersistenceGuideModal, setShowPersistenceGuideModal] = useState(false);
     const [persistenceDiagnostic, setPersistenceDiagnostic] = useState<string | null>(null);
 
-    const isLockEnabled = useSecurityStore((s) => s.isLockEnabled);
-    const lockMode = useSecurityStore((s) => s.lockMode);
-    const setPin = useSecurityStore((s) => s.setPin);
-    const disableLock = useSecurityStore((s) => s.disableLock);
-    const verifyPin = useSecurityStore((s) => s.verifyPin);
-    const recoveryKeyHash = useSecurityStore((s) => s.recoveryKeyHash);
-    const generateRecoveryKey = useSecurityStore((s) => s.generateRecoveryKey);
-    const autoLockMinutes = useSecurityStore((s) => s.autoLockMinutes);
-    const setAutoLockMinutes = useSecurityStore((s) => s.setAutoLockMinutes);
+    const {
+      isLockEnabled,
+      lockMode,
+      setPin,
+      disableLock,
+      verifyPin,
+      recoveryKeyHash,
+      generateRecoveryKey,
+      autoLockMinutes,
+      setAutoLockMinutes,
+    } = useSecurityStore(
+      useShallow((s) => ({
+        isLockEnabled: s.isLockEnabled,
+        lockMode: s.lockMode,
+        setPin: s.setPin,
+        disableLock: s.disableLock,
+        verifyPin: s.verifyPin,
+        recoveryKeyHash: s.recoveryKeyHash,
+        generateRecoveryKey: s.generateRecoveryKey,
+        autoLockMinutes: s.autoLockMinutes,
+        setAutoLockMinutes: s.setAutoLockMinutes,
+      }))
+    );
     const isPassphraseLock = lockMode === 'passphrase';
     const [setupMode, setSetupMode] = useState<'pin' | 'passphrase'>('pin');
     const [verifiedOldSecret, setVerifiedOldSecret] = useState<string | null>(null);

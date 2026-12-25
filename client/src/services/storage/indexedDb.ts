@@ -33,9 +33,20 @@ export function isQuotaExceededError(err: unknown): boolean {
   return msg.includes('quota') || msg.includes('disk space') || msg.includes('storage full');
 }
 
+export function isAbortError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false;
+  const obj = err as { name?: string; message?: string };
+  return obj.name === 'AbortError' || String(obj.message || '').toLowerCase().includes('transaction aborted');
+}
+
 function normalizeIdbError(err: unknown, fallbackMessage: string): Error {
   if (isQuotaExceededError(err)) {
     return err instanceof StorageQuotaError ? err : new StorageQuotaError(undefined, err);
+  }
+  if (isAbortError(err)) {
+    const abortErr = new Error('Giao dịch lưu trữ cục bộ bị gián đoạn tạm thời. Vui lòng thử lại.');
+    abortErr.name = 'AbortError';
+    return abortErr;
   }
   if (err instanceof Error) return err;
   return new Error(fallbackMessage);
@@ -399,12 +410,15 @@ export const getDB = (): Promise<IDBDatabase> => {
  * Transparently recover from stale/closing IndexedDB connections (e.g. after OS sleep/wake
  * or cross-tab versionchange) by reopening once on InvalidStateError.
  */
+const RECOVERABLE_IDB_STATE_ERRORS = new Set(['InvalidStateError', 'TransactionInactiveError']);
+
 const withDbRetry = async <T>(op: (db: IDBDatabase) => Promise<T>): Promise<T> => {
   const db = await getDB();
   try {
     return await op(db);
-  } catch (err: any) {
-    if (err?.name === 'InvalidStateError') {
+  } catch (err: unknown) {
+    const errName = err && typeof err === 'object' ? (err as { name?: string }).name : undefined;
+    if (errName && RECOVERABLE_IDB_STATE_ERRORS.has(errName)) {
       if (dbInstance === db) dbInstance = null;
       dbOpenPromise = null;
       const freshDb = await getDB();
@@ -436,7 +450,12 @@ export const idbGetAll = async <T>(storeName: StoreName): Promise<T[]> =>
         const store = tx.objectStore(storeName);
         const request = store.getAll();
 
-        request.onsuccess = () => resolve((request.result as T[]) || []);
+        request.onsuccess = () => {
+          const raw = Array.isArray(request.result) ? request.result : [];
+          // Guard against corrupted null/undefined records stored by interrupted browser writes
+          const clean = raw.filter((item): item is T => item !== null && item !== undefined);
+          resolve(clean);
+        };
         request.onerror = () => reject(normalizeIdbError(request.error, 'IndexedDB getAll failed'));
         tx.onabort = () => reject(normalizeIdbError(tx.error, 'IndexedDB transaction aborted'));
       })

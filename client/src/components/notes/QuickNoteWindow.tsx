@@ -1,21 +1,20 @@
 import React, { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback, startTransition, useDeferredValue } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { createPortal } from 'react-dom';
 import { toSafeMediaUrl } from '@/lib/htmlText';
 import { buildSafeZaloUrl, cn } from '@/lib/utils';
 import { toSafeHttpHref } from '@/lib/sanitizeHtml';
-import { motionTokens, useAppleTabSpring } from '@/lib/motion';
+import { motionTokens } from '@/lib/motion';
 import { acquireBodyScrollLock } from '@/lib/scrollLock';
 import {
   SFDocument,
   SFPlus,
-  SFPin,
   SFMinus,
   SFXmark,
   SFTrash,
   SFSquareOnSquare,
   SFCheckmark,
   SFSidebarLeft,
-  SFMagnifyingglass,
   SFCheckmarkSquare,
   SFPencil,
   SFSquareAndPencil,
@@ -51,6 +50,7 @@ import {
   ZaloLogo,
   SFTextBelowPhoto,
 } from '@/components/ui/AppleIcon';
+import { ErrorBoundary } from '@/components/ui/ErrorBoundary';
 import { useNoteStore } from '@/stores/note-store';
 import { QuickNoteItem, NoteImageAttachment } from '@/types/workspace';
 import { reminderService, playAppleChime } from '@/services/reminderService';
@@ -102,6 +102,9 @@ const QuickNoteLockScreen = React.lazy(() =>
   import('./quick-note/QuickNoteLockScreen').then((m) => ({ default: m.QuickNoteLockScreen }))
 );
 import { NoteBackgroundPicker } from './quick-note/NoteBackgroundPicker';
+import { QuickNoteModeSwitcher } from './quick-note/QuickNoteModeSwitcher';
+import { QuickNotePinModals } from './quick-note/QuickNotePinModals';
+import { QuickNoteSidebar } from './quick-note/QuickNoteSidebar';
 import {
   formatNoteForZaloMessage,
   getTemplatesForMode,
@@ -167,7 +170,6 @@ import {
   generateFileCardHtml,
   ensureHtml,
   extractPlainText,
-  formatNotePreview,
   removeAttachmentFromHtml,
 } from './quick-note/noteHelpers';
 import {
@@ -202,121 +204,50 @@ const OFFICE_PREVIEWABLE_EXTENSIONS = new Set([
 const isOfficePreviewableExtension = (ext: string): boolean =>
   OFFICE_PREVIEWABLE_EXTENSIONS.has(ext.toLowerCase());
 
-const QuickNoteModeSwitcher: React.FC<{
-  editorMode: 'text' | 'checklist';
-  isCompactWindow: boolean;
-  onSwitchMode: (mode: 'note' | 'checklist') => void;
-}> = React.memo(({ editorMode, isCompactWindow, onSwitchMode }) => {
-  const isChecklistActive = editorMode === 'checklist';
-  const activeId = isChecklistActive ? 'checklist' : 'note';
-  const trackRef = useRef<HTMLDivElement>(null);
-  const pillRef = useRef<HTMLDivElement>(null);
-
-  useAppleTabSpring(trackRef, pillRef, activeId, {
-    ...motionTokens.spring,
-    allowDeformation: true,
-    orientation: 'horizontal',
-  });
-
-  return (
-    <div
-      className={cn(
-        'relative p-[3px] rounded-full border-0 bg-[rgba(15,23,42,0.08)] dark:bg-white/[0.09] shadow-[inset_0_1px_2px_rgba(15,23,42,0.06)] dark:shadow-none ml-1 shrink-0 select-none',
-        isCompactWindow ? 'w-[64px]' : 'w-[176px]'
-      )}
-    >
-      {/* Inner 2-column grid for 100% symmetric tabs */}
-      <div
-        ref={trackRef}
-        role="tablist"
-        aria-label="Chế độ ghi chú"
-        className="relative grid grid-cols-2 w-full h-[26px] items-center rounded-full"
-      >
-        {/* Fluid Sliding Pill Indicator driven by project-wide useAppleTabSpring */}
-        <div
-          ref={pillRef}
-          aria-hidden="true"
-          className="absolute inset-y-0 left-0 rounded-full bg-[#0071e3] dark:bg-[#0a84ff] shadow-[0_1.5px_5px_rgba(0,113,227,0.28),0_0.5px_1.5px_rgba(0,113,227,0.16)] dark:shadow-[0_2px_6px_rgba(10,132,255,0.34)] pointer-events-none z-0 opacity-0 transition-opacity duration-150"
-        />
-
-        {/* Nút 1: Ghi chú */}
-        <button
-          type="button"
-          role="tab"
-          aria-selected={!isChecklistActive}
-          data-tab-id="note"
-          onClick={() => onSwitchMode('note')}
-          className={cn(
-            'group relative z-10 w-full h-full flex items-center justify-center gap-1.5 rounded-full text-[12px] transition-[transform,opacity,background-color,color] duration-200 cursor-pointer active:scale-95 shrink-0 whitespace-nowrap px-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa]',
-            !isChecklistActive
-              ? 'text-white font-bold'
-              : 'font-semibold text-[#5c5c63] dark:text-[#a1a1a6] hover:text-[#1d1d1f] dark:hover:text-white'
-          )}
-          title="Chế độ Ghi chú văn bản"
-        >
-          <SFSquareAndPencil
-            size={13}
-            className={cn(
-              'shrink-0 transition-[color,transform] duration-200',
-              !isChecklistActive
-                ? 'text-white scale-105'
-                : 'text-[#5c5c63] dark:text-[#a1a1a6] group-hover:text-[#1d1d1f] dark:group-hover:text-white'
-            )}
-          />
-          {!isCompactWindow && <span className="leading-none text-center">Ghi chú</span>}
-        </button>
-
-        {/* Nút 2: To-do */}
-        <button
-          type="button"
-          role="tab"
-          aria-selected={isChecklistActive}
-          data-tab-id="checklist"
-          onClick={() => onSwitchMode('checklist')}
-          className={cn(
-            'group relative z-10 w-full h-full flex items-center justify-center gap-1.5 rounded-full text-[12px] transition-[transform,opacity,background-color,color] duration-200 cursor-pointer active:scale-95 shrink-0 whitespace-nowrap px-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa]',
-            isChecklistActive
-              ? 'text-white font-bold'
-              : 'font-semibold text-[#5c5c63] dark:text-[#a1a1a6] hover:text-[#1d1d1f] dark:hover:text-white'
-          )}
-          title="Chế độ To-do việc cần làm"
-        >
-          <SFCheckmarkSquare
-            size={13}
-            className={cn(
-              'shrink-0 transition-[color,transform] duration-200',
-              isChecklistActive
-                ? 'text-white scale-105'
-                : 'text-[#5c5c63] dark:text-[#a1a1a6] group-hover:text-[#1d1d1f] dark:group-hover:text-white'
-            )}
-          />
-          {!isCompactWindow && <span className="leading-none text-center">To-do</span>}
-        </button>
-      </div>
-    </div>
-  );
-});
 
 export const QuickNoteWindow: React.FC = () => {
-  const isOpen = useNoteStore((s) => s.isOpen);
+  const {
+    isOpen,
+    activeNoteId,
+    activeTextNoteId,
+    activeChecklistId,
+    requestedMode,
+    clearRequestedMode,
+    notes,
+    loadNotes,
+    closeNote,
+    createNote,
+    selectNote,
+    updateNote,
+    updateActiveNote,
+    deleteNote,
+    togglePinNote,
+    changeColorNote,
+    changeBackgroundStyleNote,
+    changeNoteAppearanceNote,
+  } = useNoteStore(
+    useShallow((s) => ({
+      isOpen: s.isOpen,
+      activeNoteId: s.activeNoteId,
+      activeTextNoteId: s.activeTextNoteId,
+      activeChecklistId: s.activeChecklistId,
+      requestedMode: s.requestedMode,
+      clearRequestedMode: s.clearRequestedMode,
+      notes: s.notes,
+      loadNotes: s.loadNotes,
+      closeNote: s.closeNote,
+      createNote: s.createNote,
+      selectNote: s.selectNote,
+      updateNote: s.updateNote,
+      updateActiveNote: s.updateActiveNote,
+      deleteNote: s.deleteNote,
+      togglePinNote: s.togglePinNote,
+      changeColorNote: s.changeColorNote,
+      changeBackgroundStyleNote: s.changeBackgroundStyleNote,
+      changeNoteAppearanceNote: s.changeNoteAppearanceNote,
+    }))
+  );
   const windowPresence = useAnimatedPresence(isOpen, 200);
-  const activeNoteId = useNoteStore((s) => s.activeNoteId);
-  const activeTextNoteId = useNoteStore((s) => s.activeTextNoteId);
-  const activeChecklistId = useNoteStore((s) => s.activeChecklistId);
-  const requestedMode = useNoteStore((s) => s.requestedMode);
-  const clearRequestedMode = useNoteStore((s) => s.clearRequestedMode);
-  const notes = useNoteStore((s) => s.notes);
-  const loadNotes = useNoteStore((s) => s.loadNotes);
-  const closeNote = useNoteStore((s) => s.closeNote);
-  const createNote = useNoteStore((s) => s.createNote);
-  const selectNote = useNoteStore((s) => s.selectNote);
-  const updateNote = useNoteStore((s) => s.updateNote);
-  const updateActiveNote = useNoteStore((s) => s.updateActiveNote);
-  const deleteNote = useNoteStore((s) => s.deleteNote);
-  const togglePinNote = useNoteStore((s) => s.togglePinNote);
-  const changeColorNote = useNoteStore((s) => s.changeColorNote);
-  const changeBackgroundStyleNote = useNoteStore((s) => s.changeBackgroundStyleNote);
-  const changeNoteAppearanceNote = useNoteStore((s) => s.changeNoteAppearanceNote);
 
   const [noteToDelete, setNoteToDelete] = useState<{ id: string; title: string } | null>(null);
 
@@ -401,16 +332,9 @@ export const QuickNoteWindow: React.FC = () => {
   const [unlockPasscode, setUnlockPasscode] = useState('');
   const [unlockShake, setUnlockShake] = useState(false);
   const [unlockError, setUnlockError] = useState('');
-  // 6-digit Passcode config modal state
+  // 6-digit Passcode config & removal modal visibility
   const [showLockConfigModal, setShowLockConfigModal] = useState(false);
-  const [lockCurrentPassword, setLockCurrentPassword] = useState('');
-  const [lockNewPassword, setLockNewPassword] = useState('');
-  const [lockConfirmPassword, setLockConfirmPassword] = useState('');
-
-  // 6-digit Passcode removal modal state (Strictly requires current PIN)
   const [showLockRemoveModal, setShowLockRemoveModal] = useState(false);
-  const [lockRemoveInput, setLockRemoveInput] = useState('');
-  const [lockRemoveMismatch, setLockRemoveMismatch] = useState(false);
 
   const editorRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLDivElement>(null);
@@ -936,7 +860,7 @@ export const QuickNoteWindow: React.FC = () => {
   const [previewBlobUrl, setPreviewBlobUrl] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const attachmentInputRef = useRef<HTMLInputElement>(null);
-  const [lockConfigMismatch, setLockConfigMismatch] = useState(false);
+
 
   // AI Writing Tools states (In-place draft directly in active note)
   const [showWritingToolsMenu, setShowWritingToolsMenu] = useState(false);
@@ -1977,47 +1901,32 @@ export const QuickNoteWindow: React.FC = () => {
   };
 
   const handleOpenLockConfig = () => {
-    setLockCurrentPassword('');
-    setLockNewPassword('');
-    setLockConfirmPassword('');
-    setLockConfigMismatch(false);
     setShowReminderModal(false);
     setShowFloatingAiMenu(false);
     setShowLockConfigModal(true);
   };
 
   // Save new 6-digit lock passcode
-  const handleSaveLockPassword = async (customPass?: string, customConfirm?: string) => {
+  const handleSaveLockPassword = async (customPass = '', customConfirm = '') => {
     if (!activeNote) return;
-    // Security check: cannot change password if note is currently locked without PIN
     if (activeNote.isLocked && !unlockedNoteIds.includes(activeNote.id)) {
       toast.error('Ghi chú đang bị khóa. Bạn phải mở khóa trước khi đổi mã PIN!');
       return;
     }
-    const cleanPass = (customPass !== undefined ? customPass : lockNewPassword).replace(/\D/g, '');
-    const cleanConfirm = (customConfirm !== undefined ? customConfirm : lockConfirmPassword).replace(/\D/g, '');
+    const cleanPass = customPass.replace(/\D/g, '');
+    const cleanConfirm = customConfirm.replace(/\D/g, '');
     if (cleanPass.length !== 6) {
       toast.error('Mã PIN phải gồm đúng 6 chữ số (0-9)', { id: 'note-lock-err' });
       return;
     }
     if (cleanPass !== cleanConfirm) {
-      setLockConfigMismatch(true);
       toast.error('Mã PIN xác nhận không khớp', { id: 'note-lock-err' });
-      setTimeout(() => {
-        setLockConfirmPassword('');
-        setLockConfigMismatch(false);
-        const input = document.getElementById('apple-pin-config-input') as HTMLInputElement | null;
-        input?.focus();
-      }, 500);
       return;
     }
     const hashedPassword = await hashNotePasswordV2(cleanPass);
     updateActiveNote({ isLocked: true, password: hashedPassword });
     setUnlockedNoteIds((prev) => [...prev, activeNote.id]);
     setShowLockConfigModal(false);
-    setLockNewPassword('');
-    setLockConfirmPassword('');
-    setLockConfigMismatch(false);
     playAppleChime();
     toast.success('Đã cài mật khẩu 6 số bảo vệ ghi chú thành công!', { id: 'note-lock-set' });
   };
@@ -3178,7 +3087,7 @@ export const QuickNoteWindow: React.FC = () => {
 
         if (current.noteType === 'checklist') {
           const newChecklist = localChecklistRef.current;
-          if (current.title !== newTitle || (current as any).checklistContent !== newChecklist) {
+          if (current.title !== newTitle || current.checklistContent !== newChecklist) {
             updateNote(noteId, {
               title: newTitle,
               checklistContent: newChecklist,
@@ -3368,7 +3277,7 @@ export const QuickNoteWindow: React.FC = () => {
           setEditorMode('checklist');
           // Ghi chú và To-do hoàn toàn tách biệt: checklist CHỈ lấy từ checklistContent
           // Tuyệt đối không nạp HTML/file attachments từ note content vào checklist
-          const rawChecklist = (activeNote as any).checklistContent || '';
+          const rawChecklist = activeNote.checklistContent || '';
           const checklistData = cleanChecklistText(rawChecklist);
           setLocalChecklist(checklistData);
           localChecklistRef.current = checklistData;
@@ -3419,7 +3328,7 @@ export const QuickNoteWindow: React.FC = () => {
         if (debounceTimerRef.current !== null) return;
         // Sync external updates (e.g. completing a task from TodayFocusStrip) immediately into QuickNoteWindow,
         // while never stripping trailing spaces on an actively focused checklist input.
-        const externalChecklist = cleanChecklistText((activeNote as any).checklistContent || '');
+        const externalChecklist = cleanChecklistText(activeNote.checklistContent || '');
         const currentChecklist = localChecklistRef.current;
         if (externalChecklist !== currentChecklist) {
           const isEditingChecklistInput =
@@ -3522,8 +3431,11 @@ export const QuickNoteWindow: React.FC = () => {
     };
   }, []);
 
+  const deferredSearchTerm = useDeferredValue(searchTerm);
+
   // Filter notes by search, type filter & smart tags, with pinned notes always prioritized on top
   const filteredNotes = useMemo(() => {
+    const q = deferredSearchTerm.trim().toLowerCase();
     return notes
       .filter((n) => {
         const isChecklist = n.noteType === 'checklist';
@@ -3535,8 +3447,7 @@ export const QuickNoteWindow: React.FC = () => {
         if (typeFilter === 'note' && isChecklist) return false;
         if (typeFilter === 'checklist' && !isChecklist) return false;
 
-        if (!searchTerm.trim()) return true;
-        const q = searchTerm.toLowerCase();
+        if (!q) return true;
         return (
           (n.title || '').toLowerCase().includes(q) ||
           (n.content || '').toLowerCase().includes(q)
@@ -3549,7 +3460,7 @@ export const QuickNoteWindow: React.FC = () => {
         if (!aPinned && bPinned) return 1;
         return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
       });
-  }, [notes, typeFilter, searchTerm]);
+  }, [notes, editorMode, typeFilter, deferredSearchTerm]);
 
   const handleTitleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const val = e.target.value;
@@ -3565,14 +3476,14 @@ export const QuickNoteWindow: React.FC = () => {
     }, 250);
   };
 
-  const handleEditorInput = (e: React.FormEvent<HTMLDivElement>) => {
+  const handleEditorInput = (e: { currentTarget: HTMLDivElement; nativeEvent: Event }) => {
     const target = e.currentTarget;
     const html = target.innerHTML;
 
     // Safety guard: If target.innerHTML is suddenly empty, but localContentRef had existing content (>20 chars),
     // and this is not an intentional user deletion, do NOT wipe!
     if ((!html || html === '<p><br></p>' || html === '<br>') && localContentRef.current && localContentRef.current.length > 20) {
-      const nativeEvent = e.nativeEvent as InputEvent;
+      const nativeEvent = e.nativeEvent as Partial<InputEvent>;
       const isDeleting = nativeEvent?.inputType?.startsWith('delete');
       if (!isDeleting) {
         target.innerHTML = localContentRef.current;
@@ -3900,7 +3811,7 @@ export const QuickNoteWindow: React.FC = () => {
       }
 
       if (editorRef.current) {
-        handleEditorInput({ currentTarget: editorRef.current, nativeEvent: e.nativeEvent } as any);
+        handleEditorInput({ currentTarget: editorRef.current, nativeEvent: e.nativeEvent });
       }
       return;
     }
@@ -3920,7 +3831,7 @@ export const QuickNoteWindow: React.FC = () => {
             e.preventDefault();
             document.execCommand('insertLineBreak', false);
             if (editorRef.current) {
-              handleEditorInput({ currentTarget: editorRef.current, nativeEvent: e.nativeEvent } as any);
+              handleEditorInput({ currentTarget: editorRef.current, nativeEvent: e.nativeEvent });
             }
             return;
           }
@@ -3932,7 +3843,7 @@ export const QuickNoteWindow: React.FC = () => {
             e.preventDefault();
             document.execCommand('outdent', false);
             if (editorRef.current) {
-              handleEditorInput({ currentTarget: editorRef.current, nativeEvent: e.nativeEvent } as any);
+              handleEditorInput({ currentTarget: editorRef.current, nativeEvent: e.nativeEvent });
             }
             return;
           }
@@ -3944,7 +3855,7 @@ export const QuickNoteWindow: React.FC = () => {
           // Sync after a microtask so the DOM is updated.
           requestAnimationFrame(() => {
             if (editorRef.current) {
-              handleEditorInput({ currentTarget: editorRef.current, nativeEvent: e.nativeEvent } as any);
+              handleEditorInput({ currentTarget: editorRef.current, nativeEvent: e.nativeEvent });
             }
           });
           return;
@@ -3969,7 +3880,7 @@ export const QuickNoteWindow: React.FC = () => {
             e.preventDefault();
             document.execCommand('outdent', false);
             if (editorRef.current) {
-              handleEditorInput({ currentTarget: editorRef.current, nativeEvent: e.nativeEvent } as any);
+              handleEditorInput({ currentTarget: editorRef.current, nativeEvent: e.nativeEvent });
             }
             return;
           }
@@ -3985,7 +3896,7 @@ export const QuickNoteWindow: React.FC = () => {
         e.preventDefault();
         document.execCommand('bold', false);
         if (editorRef.current) {
-          handleEditorInput({ currentTarget: editorRef.current, nativeEvent: e.nativeEvent } as any);
+          handleEditorInput({ currentTarget: editorRef.current, nativeEvent: e.nativeEvent });
         }
         return;
       }
@@ -3993,7 +3904,7 @@ export const QuickNoteWindow: React.FC = () => {
         e.preventDefault();
         document.execCommand('italic', false);
         if (editorRef.current) {
-          handleEditorInput({ currentTarget: editorRef.current, nativeEvent: e.nativeEvent } as any);
+          handleEditorInput({ currentTarget: editorRef.current, nativeEvent: e.nativeEvent });
         }
         return;
       }
@@ -4001,7 +3912,7 @@ export const QuickNoteWindow: React.FC = () => {
         e.preventDefault();
         document.execCommand('underline', false);
         if (editorRef.current) {
-          handleEditorInput({ currentTarget: editorRef.current, nativeEvent: e.nativeEvent } as any);
+          handleEditorInput({ currentTarget: editorRef.current, nativeEvent: e.nativeEvent });
         }
         return;
       }
@@ -4408,7 +4319,7 @@ export const QuickNoteWindow: React.FC = () => {
         void updateNote(targetNoteId, {
           checklistContent: newContent,
           ...(syncedReminders !== undefined ? { taskReminders: syncedReminders } : {}),
-        } as any);
+        });
       }
     }
   };
@@ -4457,7 +4368,7 @@ export const QuickNoteWindow: React.FC = () => {
         debounceTimerRef.current = null;
         const targetNoteId = activeNote?.id || activeNoteIdRef.current;
         if (targetNoteId) {
-          void updateNote(targetNoteId, { checklistContent: newContent, taskReminders: updatedReminders } as any);
+          void updateNote(targetNoteId, { checklistContent: newContent, taskReminders: updatedReminders });
         }
       }, 750);
     }
@@ -4489,7 +4400,7 @@ export const QuickNoteWindow: React.FC = () => {
 
     const targetNoteId = activeNote?.id || activeNoteIdRef.current;
     if (targetNoteId) {
-      void updateNote(targetNoteId, { checklistContent: newContent, taskReminders: filteredReminders } as any);
+      void updateNote(targetNoteId, { checklistContent: newContent, taskReminders: filteredReminders });
     }
   };
 
@@ -4539,7 +4450,7 @@ export const QuickNoteWindow: React.FC = () => {
       setLocalChecklist(newContent);
       localChecklistRef.current = newContent;
       if (activeNoteIdRef.current) {
-        updateNote(activeNoteIdRef.current, { checklistContent: newContent } as any);
+        updateNote(activeNoteIdRef.current, { checklistContent: newContent });
       }
     }
 
@@ -4568,7 +4479,7 @@ export const QuickNoteWindow: React.FC = () => {
     setLocalChecklist(newContent);
     localChecklistRef.current = newContent;
     if (activeNoteIdRef.current) {
-      updateNote(activeNoteIdRef.current, { checklistContent: newContent } as any);
+      updateNote(activeNoteIdRef.current, { checklistContent: newContent });
     }
   };
 
@@ -5376,275 +5287,32 @@ export const QuickNoteWindow: React.FC = () => {
 
         {/* ───────── Collapsible Notes List Sidebar (Absolute Overlay - không thu nhỏ editor) ───────── */}
         {!isCompactWindow && sidebarPresence.shouldRender && (
-          <>
-            {/* Subtle Solid-Surface Scrim Dismiss Layer so open sidebar cleanly separates from editor content */}
-            <div
-              onClick={() => setShowSidebar(false)}
-              className={cn(
-                "absolute inset-0 z-20 bg-black/[0.16] dark:bg-black/45 transition-opacity duration-200",
-                sidebarPresence.isExiting ? "opacity-0 pointer-events-none" : "opacity-100 pointer-events-auto"
-              )}
-            />
-            <div
-              aria-hidden={sidebarPresence.isExiting}
-              className={cn(
-                "absolute top-0 left-0 bottom-0 w-full max-w-[288px] z-30 flex flex-col overflow-hidden bg-[#fbfbfd] dark:bg-[#1c1c1e] shrink-0 border-r border-black/[0.08] dark:border-white/[0.10] shadow-[8px_0_28px_rgba(0,0,0,0.08)] dark:shadow-[10px_0_32px_rgba(0,0,0,0.45)] will-change-[transform] [transform:translateZ(0)]",
-                isMobileScreen && "pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)] pl-[env(safe-area-inset-left,0px)]",
-                sidebarPresence.isExiting
-                  ? "apple-drawer-exit pointer-events-none"
-                  : "apple-drawer-enter pointer-events-auto"
-              )}
-            >
-              {/* Sidebar Header: Authentic macOS Apple Notes translucent header */}
-              <div className="px-3.5 pt-3 pb-2.5 border-b border-black/[0.06] dark:border-white/[0.08] space-y-2.5">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5 min-w-0">
-                    <h4 className="text-[14.5px] font-semibold tracking-[-0.015em] text-[#1d1d1f] dark:text-white truncate">
-                      {editorMode === 'checklist' ? 'Việc cần làm' : 'Ghi chú'}
-                    </h4>
-                    <span className="px-1.5 py-0.5 rounded-md text-[11px] font-medium text-[#86868b] dark:text-[#98989f] tabular-nums shrink-0">
-                      {filteredNotes.length}
-                    </span>
-                  </div>
-
-                  <div className="flex items-center gap-1 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => handleCreateNewNote(editorMode === 'checklist' ? 'checklist' : 'note')}
-                      className="w-9 h-9 sm:w-7 sm:h-7 rounded-lg flex items-center justify-center text-[#0071e3] dark:text-[#2997ff] hover:bg-[#0071e3]/10 dark:hover:bg-[#0A84FF]/15 transition-[transform,background-color] duration-150 ease-spring cursor-pointer active:scale-92"
-                      title={editorMode === 'checklist' ? 'Tạo danh sách việc mới' : 'Tạo ghi chú mới'}
-                      aria-label={editorMode === 'checklist' ? 'Tạo danh sách việc mới' : 'Tạo ghi chú mới'}
-                    >
-                      <SFSquareAndPencil size={15} />
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setShowSidebar(false)}
-                      className="w-9 h-9 sm:w-7 sm:h-7 rounded-lg flex items-center justify-center text-[#6e6e73] dark:text-[#98989f] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/[0.06] dark:hover:bg-white/10 active:scale-92 transition-[transform,background-color,color] duration-150 ease-spring touch-manipulation cursor-pointer"
-                      title="Đóng danh sách"
-                      aria-label="Đóng danh sách"
-                    >
-                      <SFSidebarLeft size={15} />
-                    </button>
-                  </div>
-                </div>
-
-                <div className="relative">
-                  <SFMagnifyingglass size={13} className="text-[#86868b] dark:text-[#8e8e93] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  <input
-                    type="text"
-                    placeholder={editorMode === 'checklist' ? 'Tìm danh sách việc' : 'Tìm ghi chú'}
-                    value={searchTerm}
-                    onChange={(e) => setSearchTerm(e.target.value)}
-                    className="w-full h-9 sm:h-8 pl-8 pr-7 rounded-[9px] text-[16px] sm:text-[12.5px] bg-black/[0.045] dark:bg-white/[0.08] border border-transparent focus:bg-white dark:focus:bg-[#26262c] focus:border-[#0071e3]/50 dark:focus:border-[#2997ff]/50 focus:ring-2 focus:ring-[#0071e3]/15 focus:outline-none text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#86868b] transition-[background-color,border-color] duration-150"
-                  />
-                  {searchTerm && (
-                    <button
-                      type="button"
-                      onClick={() => setSearchTerm('')}
-                      aria-label="Xóa từ khóa tìm kiếm"
-                      className="w-4 h-4 rounded-full bg-black/[0.12] dark:bg-white/[0.16] hover:bg-black/[0.18] dark:hover:bg-white/[0.24] text-[#555558] dark:text-[#d1d1d6] flex items-center justify-center absolute right-2 inset-y-0 my-auto cursor-pointer active:scale-90 transition-[transform,background-color,color] duration-150 ease-spring"
-                    >
-                      <SFXmark size={9} />
-                    </button>
-                  )}
-                </div>
-              </div>
-
-            {/* Notes List - Authentic macOS Apple Notes borderless rows */}
-            <div className="flex-1 overflow-y-auto overscroll-y-contain touch-pan-y px-2 py-2 space-y-0.5 [scrollbar-width:thin] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-black/15 dark:[&::-webkit-scrollbar-thumb]:bg-white/20" style={{ contain: 'layout' }}>
-              {filteredNotes.length === 0 ? (
-                <div className="py-10 px-4 text-center">
-                  <p className="text-[13px] font-medium text-[#555558] dark:text-[#a1a1a6]">
-                    {searchTerm.trim()
-                      ? 'Không tìm thấy kết quả phù hợp'
-                      : editorMode === 'checklist'
-                      ? 'Chưa có danh sách việc nào'
-                      : 'Chưa có ghi chú nào'}
-                  </p>
-                  {searchTerm.trim() && (
-                    <button
-                      type="button"
-                      onClick={() => setSearchTerm('')}
-                      className="mt-2 px-3 py-1 rounded-full text-[12px] font-medium text-[#0071e3] dark:text-[#2997ff] bg-[#0071e3]/10 hover:bg-[#0071e3]/18 transition-colors cursor-pointer"
-                    >
-                      Xóa bộ lọc
-                    </button>
-                  )}
-                </div>
-              ) : filteredNotes.map((note) => {
-                const isSelected = note.id === activeNote?.id;
-                const isChecklistNote = note.noteType === 'checklist';
-                const isLockedAndHidden = note.isLocked && !unlockedNoteIds.includes(note.id);
-                const hasNoteReminder = Boolean(note.reminderAt && !note.reminderCompleted);
-                const hasTaskReminder = Boolean((note.taskReminders || []).some((tr) => !tr.reminderCompleted));
-
-                // Quick parse checklist stats for snippet & progress bar
-                let checklistSnippet = '';
-                let checklistTotalCount = 0;
-                let checklistDoneCount = 0;
-                let checklistPercentVal = 0;
-                if (isChecklistNote) {
-                  const plain = (note.checklistContent || note.content || '').replace(/<[^>]+>/g, '\n');
-                  const lines = plain.split('\n');
-                  const checklistTasks = lines
-                    .map((line) => line.match(/^(?:-\s*)?\[([ xX])\][ \t]?(.*)$/))
-                    .filter((match): match is RegExpMatchArray => Boolean(match && match[2].trim()));
-                  checklistTotalCount = checklistTasks.length;
-                  checklistDoneCount = checklistTasks.filter((match) => match[1].toLowerCase() === 'x').length;
-                  checklistPercentVal = checklistTotalCount > 0 ? Math.round((checklistDoneCount / checklistTotalCount) * 100) : 0;
-                  checklistSnippet = checklistTotalCount > 0
-                    ? `${checklistDoneCount}/${checklistTotalCount} việc hoàn thành`
-                    : '';
-                }
-
-                  return (
-                    <div
-                      key={note.id}
-                      role="button"
-                      tabIndex={0}
-                      aria-current={isSelected ? 'true' : undefined}
-                      onClick={() => handleSelectNote(note.id)}
-                      onKeyDown={(e) => {
-                        if (e.target !== e.currentTarget) return;
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.preventDefault();
-                          handleSelectNote(note.id);
-                        }
-                      }}
-                      className={`list-row-perf group relative px-3 py-2.5 rounded-[10px] cursor-pointer transition-[background-color] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5AC8FA] ${
-                        isSelected
-                          ? 'bg-[#0071e3]/[0.11] dark:bg-[#0A84FF]/[0.20]'
-                          : 'hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'
-                      }`}
-                    >
-                      {/* Content */}
-                      <div className="min-w-0">
-                        {/* Title row with inline Pin & Hover Actions - zero floating boxes */}
-                        <div className="flex items-center justify-between gap-2 mb-0.5 min-w-0">
-                          <div className="flex items-center gap-1.5 min-w-0 flex-1">
-                            {note.isLocked && (
-                              <span title={isLockedAndHidden ? 'Ghi chú đã khóa mật khẩu' : 'Ghi chú được bảo vệ'}>
-                                <SFLock size={11.5} className="text-[#0071e3] dark:text-[#2997ff] shrink-0" />
-                              </span>
-                            )}
-                            <h5 className={`text-[13px] font-semibold truncate leading-snug tracking-[-0.01em] ${
-                              isSelected ? 'text-[#0066cc] dark:text-[#4da6ff]' : 'text-[#1d1d1f] dark:text-white'
-                            }`}>
-                              {note?.title || (isChecklistNote ? 'Danh sách việc mới' : 'Ghi chú mới')}
-                            </h5>
-                          </div>
-
-                          {/* Inline right-aligned actions: Pin stays clean & inline, Trash reveals on hover */}
-                          <div className="flex items-center gap-0.5 shrink-0">
-                            {note.isLocked && (
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  if (unlockedNoteIds.includes(note.id)) {
-                                    setUnlockedNoteIds((prev) => prev.filter((id) => id !== note.id));
-                                  } else {
-                                    handleSelectNote(note.id);
-                                    setTimeout(() => {
-                                      const input = document.getElementById('note-unlock-pin-hidden') as HTMLInputElement | null;
-                                      input?.focus();
-                                    }, 50);
-                                  }
-                                }}
-                                className={`w-5 h-5 rounded-md flex items-center justify-center transition-[opacity,background-color,color] duration-150 cursor-pointer ${
-                                  unlockedNoteIds.includes(note.id)
-                                    ? 'text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/12'
-                                    : 'text-[#0071e3] dark:text-[#2997ff] hover:bg-[#0071e3]/12'
-                                }`}
-                                title={unlockedNoteIds.includes(note.id) ? 'Đang mở khóa - Nhấp để khóa lại' : 'Đang khóa - Nhấp để nhập mã PIN mở khóa'}
-                              >
-                                {unlockedNoteIds.includes(note.id) ? <SFLockOpen size={11.5} /> : <SFLock size={11.5} />}
-                              </button>
-                            )}
-
-                            <button
-                              type="button"
-                              onClick={(e) => { e.stopPropagation(); togglePinNote(note.id); }}
-                              aria-label={note.pinned ? 'Bỏ ghim ghi chú' : 'Ghim ghi chú lên đầu'}
-                              className={`w-5 h-5 rounded-md flex items-center justify-center transition-[opacity,background-color,color,transform] duration-150 cursor-pointer active:scale-90 ${
-                                note.pinned
-                                  ? 'text-amber-500 dark:text-amber-400 hover:bg-amber-500/12 opacity-100'
-                                  : 'text-[#86868b] hover:text-amber-500 hover:bg-black/[0.06] dark:hover:bg-white/10 opacity-0 group-hover:opacity-100'
-                              }`}
-                              title={note.pinned ? 'Bỏ ghim' : 'Ghim lên đầu'}
-                            >
-                              <SFPin size={11.5} className={note.pinned ? 'fill-amber-500' : ''} />
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setNoteToDelete({ id: note.id, title: note.title?.trim() || 'Ghi chú không tên' });
-                              }}
-                              aria-label="Xóa ghi chú"
-                              className="w-5 h-5 rounded-md flex items-center justify-center text-[#86868b] hover:text-rose-500 dark:hover:text-rose-400 hover:bg-rose-500/10 opacity-0 group-hover:opacity-100 transition-[opacity,background-color,color,transform] duration-150 cursor-pointer active:scale-90"
-                              title="Xóa ghi chú"
-                            >
-                              <SFTrash size={11.5} />
-                            </button>
-                          </div>
-                        </div>
-
-                        {/* Snippet / Progress */}
-                        {isLockedAndHidden ? (
-                          <p className="text-[12px] text-[#6e6e73] dark:text-[#8e8e93] italic flex items-center gap-1">
-                            <SFLock size={11} /> Nội dung đã được khóa
-                          </p>
-                        ) : isChecklistNote ? (
-                          <div className="space-y-1.5">
-                            <p className="text-[12px] text-[#555558] dark:text-[#a1a1a6] flex items-center justify-between">
-                              <span className="truncate">{checklistSnippet || 'Chưa có việc nào'}</span>
-                              {checklistTotalCount > 0 && (
-                                <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 ml-1.5 shrink-0 tabular-nums">{checklistPercentVal}%</span>
-                              )}
-                            </p>
-                            {checklistTotalCount > 0 && (
-                              <div className="w-full h-1.5 bg-black/[0.07] dark:bg-white/10 rounded-full overflow-hidden">
-                                <div className="h-full bg-gradient-to-r from-[#0088FF] to-emerald-500 rounded-full transition-[width] duration-220 ease-spring" style={{ width: `${checklistPercentVal}%` }} />
-                              </div>
-                            )}
-                          </div>
-                        ) : (
-                          <p className="text-[12px] text-[#555558] dark:text-[#a1a1a6] leading-relaxed line-clamp-2">
-                            {formatNotePreview(note.content)}
-                          </p>
-                        )}
-
-                        {/* Footer info: Date & Reminder Badges */}
-                        <div className="flex items-center justify-between mt-2">
-                          <div className="flex items-center gap-1.5 min-w-0">
-                            <span className="text-[11px] text-[#6e6e73] dark:text-[#8e8e93] font-medium tabular-nums shrink-0">
-                              {new Date(note.updatedAt).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' })}
-                            </span>
-                            {note.isLocked && (
-                              <span className="text-[10.5px] px-1.5 py-0.5 rounded-md font-medium bg-[#0071e3]/10 text-[#0071e3] dark:text-[#2997ff] shrink-0">
-                                {isLockedAndHidden ? 'Đã khóa' : 'Bảo vệ'}
-                              </span>
-                            )}
-                            {(hasNoteReminder || hasTaskReminder) && (
-                              <span className="inline-flex items-center gap-1 text-[10.5px] px-1.5 py-0.5 rounded-md bg-amber-500/12 dark:bg-amber-400/15 text-amber-700 dark:text-amber-300 font-medium shrink-0" title="Có cài lịch nhắc nhở">
-                                <SFClock size={10.5} className="shrink-0" />
-                                <span>Nhắc</span>
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  );
-              })}
-
-            </div>
-          </div>
-          </>
+          <QuickNoteSidebar
+            isExiting={sidebarPresence.isExiting}
+            isMobileScreen={isMobileScreen}
+            editorMode={editorMode}
+            filteredNotes={filteredNotes}
+            activeNoteId={activeNote?.id}
+            unlockedNoteIds={unlockedNoteIds}
+            searchTerm={searchTerm}
+            onSearchChange={setSearchTerm}
+            onClose={() => setShowSidebar(false)}
+            onCreateNewNote={handleCreateNewNote}
+            onSelectNote={handleSelectNote}
+            onToggleLockNote={(noteId, isCurrentlyUnlocked) => {
+              if (isCurrentlyUnlocked) {
+                setUnlockedNoteIds((prev) => prev.filter((id) => id !== noteId));
+              } else {
+                handleSelectNote(noteId);
+                setTimeout(() => {
+                  const input = document.getElementById('note-unlock-pin-hidden') as HTMLInputElement | null;
+                  input?.focus();
+                }, 50);
+              }
+            }}
+            onTogglePinNote={togglePinNote}
+            onRequestDeleteNote={setNoteToDelete}
+          />
         )}
 
         {/* ───────── Main Editor Column ───────── */}
@@ -6520,9 +6188,7 @@ export const QuickNoteWindow: React.FC = () => {
 
                   {/* Main ContentEditable Editor */}
                   <div
-                    ref={(el) => {
-                      (editorRef as any).current = el;
-                    }}
+                    ref={editorRef}
                     contentEditable
                     suppressContentEditableWarning
                     spellCheck={false}
@@ -8214,365 +7880,23 @@ export const QuickNoteWindow: React.FC = () => {
         </React.Suspense>
       )}
 
-      {/* ─────────────────── Apple PIN Lock Config Modal (Apple Liquid Glass Blur & Translucency) ─────────────────── */}
-      <AppleLiquidDialog
-        isOpen={Boolean(showLockConfigModal && activeNote && (!activeNote.isLocked || unlockedNoteIds.includes(activeNote.id)))}
-        onClose={() => {
-          setShowLockConfigModal(false);
-          setLockCurrentPassword('');
-          setLockNewPassword('');
-          setLockConfirmPassword('');
-          setLockConfigMismatch(false);
+      <QuickNotePinModals
+        activeNote={activeNote}
+        unlockedNoteIds={unlockedNoteIds}
+        showLockConfigModal={showLockConfigModal}
+        showLockRemoveModal={showLockRemoveModal}
+        onCloseLockConfig={() => setShowLockConfigModal(false)}
+        onOpenLockRemove={() => setShowLockRemoveModal(true)}
+        onCloseLockRemove={() => setShowLockRemoveModal(false)}
+        onVerifyPin={verifyNotePassword}
+        onHashPin={(pin) => hashNotePasswordV2(pin)}
+        onSaveLockPassword={handleSaveLockPassword}
+        onUpgradePasswordHash={(upgradedHash) => updateActiveNote({ password: upgradedHash })}
+        onRemoveLockSuccess={(noteId) => {
+          updateActiveNote({ isLocked: false, password: '' });
+          setUnlockedNoteIds((prev) => prev.filter((id) => id !== noteId));
         }}
-        zIndex={10015}
-        title="Cài đặt mã PIN"
-        overlayClassName="p-4"
-        contentClassName={cn(
-          "w-full max-w-[340px] bg-white dark:bg-[#1c1c1e] rounded-[26px] border border-white/60 dark:border-white/12 shadow-[0_24px_60px_rgba(0,0,0,0.16),0_2px_8px_rgba(0,0,0,0.06),inset_0_1px_0_rgba(255,255,255,0.8)] dark:shadow-[0_24px_60px_rgba(0,0,0,0.7),0_2px_8px_rgba(0,0,0,0.3),inset_0_1px_0_rgba(255,255,255,0.1)] p-6 text-center space-y-5 relative cursor-default",
-          lockConfigMismatch && "apple-shake"
-        )}
-      >
-        <div
-          onClick={(e) => {
-            e.stopPropagation();
-            const input = document.getElementById('apple-pin-config-input') as HTMLInputElement | null;
-            input?.focus();
-          }}
-          className="space-y-4"
-        >
-          {/* Header */}
-          <div className="space-y-1.5 pointer-events-none">
-            <div className="w-12 h-12 rounded-2xl bg-[#0071e3]/12 dark:bg-[#0a84ff]/18 text-[#0071e3] dark:text-[#2997ff] flex items-center justify-center mx-auto mb-2">
-              <SFLock size={22} />
-            </div>
-            <h3 className="font-semibold text-[16px] text-[#1d1d1f] dark:text-white leading-tight">
-              {activeNote?.isLocked ? 'Đổi mã PIN bảo vệ' : 'Cài mã PIN bảo vệ'}
-            </h3>
-            <p className="text-[12px] text-[#86868b] dark:text-[#a1a1a6] min-h-[18px]">
-              {activeNote?.isLocked && lockCurrentPassword.length < 6
-                ? lockConfigMismatch
-                  ? 'Mã PIN hiện tại không đúng! Vui lòng thử lại'
-                  : 'Nhập mã PIN 6 số hiện tại để xác thực'
-                : lockNewPassword.length < 6
-                ? 'Nhập mã PIN 6 số mới'
-                : lockConfigMismatch
-                ? 'Mã xác nhận không khớp! Vui lòng nhập lại'
-                : 'Nhập lại mã PIN mới để xác nhận'}
-            </p>
-          </div>
-
-          {/* 6 Visual PIN Dots */}
-          <div className="flex items-center justify-center gap-3.5 my-3 cursor-pointer relative py-2">
-            {Array.from({ length: 6 }).map((_, i) => {
-              const isVerifyingOld = Boolean(activeNote?.isLocked && lockCurrentPassword.length < 6);
-              const isConfirming = !isVerifyingOld && lockNewPassword.length === 6;
-              const currentPin = isVerifyingOld
-                ? lockCurrentPassword
-                : isConfirming
-                ? lockConfirmPassword
-                : lockNewPassword;
-              const isFilled = i < currentPin.length;
-              return (
-                <div
-                  key={i}
-                  className={cn(
-                    "w-4 h-4 rounded-full transition-[transform,opacity,background-color,border-color,color] duration-150",
-                    lockConfigMismatch
-                      ? "bg-rose-500 shadow-xs scale-110"
-                      : isFilled
-                      ? "bg-[#0071e3] dark:bg-[#2997ff] shadow-xs scale-110"
-                      : "border-2 border-black/20 dark:border-white/25 bg-transparent"
-                  )}
-                />
-              );
-            })}
-
-            {/* Hidden active input covering dots area with autoFocus & strictly digits only */}
-            <input
-              id="apple-pin-config-input"
-              type="password"
-              inputMode="numeric"
-              pattern="[0-9]*"
-              maxLength={6}
-              autoFocus
-              value={
-                activeNote?.isLocked && lockCurrentPassword.length < 6
-                  ? lockCurrentPassword
-                  : lockNewPassword.length < 6
-                  ? lockNewPassword
-                  : lockConfirmPassword
-              }
-              onKeyDown={(e) => {
-                if (e.key === 'Escape') {
-                  setShowLockConfigModal(false);
-                  setLockCurrentPassword('');
-                  setLockNewPassword('');
-                  setLockConfirmPassword('');
-                  setLockConfigMismatch(false);
-                  return;
-                }
-                if (e.key === 'Backspace') {
-                  // Allow backing out to previous PIN step when current step input is empty
-                  const isStep1 = Boolean(activeNote?.isLocked && lockCurrentPassword.length < 6);
-                  const isStep2 = !isStep1 && lockNewPassword.length < 6;
-                  if (!isStep1 && !isStep2 && lockConfirmPassword.length === 0 && lockNewPassword.length > 0) {
-                    e.preventDefault();
-                    setLockNewPassword((prev) => prev.slice(0, -1));
-                    setLockConfigMismatch(false);
-                  } else if (isStep2 && lockNewPassword.length === 0 && activeNote?.isLocked && lockCurrentPassword.length > 0) {
-                    e.preventDefault();
-                    setLockCurrentPassword((prev) => prev.slice(0, -1));
-                    setLockConfigMismatch(false);
-                  }
-                }
-              }}
-              onChange={async (e) => {
-                const digits = e.target.value.replace(/\D/g, '').slice(0, 6);
-                setLockConfigMismatch(false);
-
-                // Step 1: Verify Current PIN if note is currently locked
-                if (activeNote?.isLocked && lockCurrentPassword.length < 6) {
-                  setLockCurrentPassword(digits);
-                  if (digits.length === 6) {
-                    const { valid, needsUpgrade } = await verifyNotePassword(digits, activeNote.password);
-                    if (valid) {
-                      if (needsUpgrade) {
-                        const upgradedHash = await hashNotePasswordV2(digits);
-                        updateActiveNote({ password: upgradedHash });
-                      }
-                      playAppleChime();
-                      setLockConfigMismatch(false);
-                    } else {
-                      setLockConfigMismatch(true);
-                      toast.error('Mã PIN hiện tại không chính xác!', { id: 'note-old-pin-err' });
-                      setTimeout(() => {
-                        setLockCurrentPassword('');
-                        setLockConfigMismatch(false);
-                        const input = document.getElementById('apple-pin-config-input') as HTMLInputElement | null;
-                        input?.focus();
-                      }, 600);
-                    }
-                  }
-                  return;
-                }
-
-                // Step 2: Enter new PIN
-                if (lockNewPassword.length < 6) {
-                  setLockNewPassword(digits);
-                  return;
-                }
-
-                // Step 3: Confirm new PIN
-                setLockConfirmPassword(digits);
-                if (digits.length === 6) {
-                  if (digits === lockNewPassword) {
-                    handleSaveLockPassword(lockNewPassword, digits);
-                  } else {
-                    setLockConfigMismatch(true);
-                    toast.error('Mã xác nhận không khớp! Đang làm mới...', { id: 'note-lock-err' });
-                    setTimeout(() => {
-                      setLockConfirmPassword('');
-                      setLockConfigMismatch(false);
-                      const input = document.getElementById('apple-pin-config-input') as HTMLInputElement | null;
-                      input?.focus();
-                    }, 500);
-                  }
-                }
-              }}
-              className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
-            />
-          </div>
-
-          {/* Sub-step indicator pill */}
-          <div className="flex items-center justify-center">
-            <span className="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-black/[0.04] dark:bg-white/[0.06] text-[#86868b] dark:text-[#a1a1a6]">
-              {activeNote?.isLocked
-                ? lockCurrentPassword.length < 6
-                  ? 'Bước 1/3: Xác thực PIN cũ'
-                  : lockNewPassword.length < 6
-                  ? 'Bước 2/3: Đặt PIN mới'
-                  : 'Bước 3/3: Xác nhận lại PIN mới'
-                : lockNewPassword.length < 6
-                ? 'Bước 1/2: Đặt PIN mới'
-                : 'Bước 2/2: Xác nhận lại PIN'}
-            </span>
-          </div>
-
-          {/* Action buttons */}
-          <div className="flex items-center justify-between pt-2 border-t border-black/[0.06] dark:border-white/10">
-            {activeNote?.isLocked ? (
-              <button
-                type="button"
-                onClick={() => {
-                  setShowLockConfigModal(false);
-                  setLockCurrentPassword('');
-                  setLockNewPassword('');
-                  setLockConfirmPassword('');
-                  setLockConfigMismatch(false);
-                  setLockRemoveInput('');
-                  setLockRemoveMismatch(false);
-                  setShowLockRemoveModal(true);
-                }}
-                className="text-[12px] font-medium text-rose-600 dark:text-rose-400 hover:underline cursor-pointer"
-              >
-                Gỡ khóa bảo vệ
-              </button>
-            ) : (
-              <div />
-            )}
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setShowLockConfigModal(false);
-                  setLockCurrentPassword('');
-                  setLockNewPassword('');
-                  setLockConfirmPassword('');
-                  setLockConfigMismatch(false);
-                }}
-                className="px-3.5 py-1.5 rounded-full text-[12px] font-medium text-[#1d1d1f] dark:text-[#f5f5f7] bg-black/[0.04] dark:bg-white/[0.08] hover:bg-black/[0.08] dark:hover:bg-white/[0.14] border border-black/5 dark:border-white/10 transition-colors cursor-pointer active:scale-95"
-              >
-                Hủy
-              </button>
-            </div>
-          </div>
-        </div>
-      </AppleLiquidDialog>
-
-      {/* ─────────────────── Apple Liquid Glass Remove Note PIN Modal (Strictly Requires Current 6-digit PIN) ─────────────────── */}
-      <AppleLiquidDialog
-        isOpen={Boolean(showLockRemoveModal && activeNote && activeNote.isLocked)}
-        onClose={() => {
-          setShowLockRemoveModal(false);
-          setLockRemoveInput('');
-          setLockRemoveMismatch(false);
-        }}
-        zIndex={10025}
-        title="Gỡ bỏ mật khẩu ghi chú"
-        overlayClassName="p-4"
-        contentClassName={cn(
-          "w-full max-w-[340px] bg-white dark:bg-[#1c1c1e] rounded-[26px] border border-white/60 dark:border-white/12 shadow-[0_24px_60px_rgba(0,0,0,0.16),0_2px_8px_rgba(0,0,0,0.06),inset_0_1px_0_rgba(255,255,255,0.8)] dark:shadow-[0_24px_60px_rgba(0,0,0,0.7),0_2px_8px_rgba(0,0,0,0.3),inset_0_1px_0_rgba(255,255,255,0.1)] p-6 text-center space-y-4 relative cursor-default",
-          lockRemoveMismatch && "apple-shake"
-        )}
-      >
-        <div
-          onClick={(e) => {
-            e.stopPropagation();
-            const input = document.getElementById('apple-note-pin-remove-input') as HTMLInputElement | null;
-            input?.focus();
-          }}
-          className="space-y-4"
-        >
-          {/* Header Icon */}
-          <div className="space-y-1.5 pointer-events-none">
-            <div className="w-12 h-12 rounded-2xl bg-rose-500/12 dark:bg-rose-500/18 text-rose-600 dark:text-rose-400 flex items-center justify-center mx-auto mb-2">
-              <SFLockOpen size={22} />
-            </div>
-            <h3 className="font-semibold text-[16px] text-[#1d1d1f] dark:text-white leading-tight">
-              Xác nhận gỡ mã PIN
-            </h3>
-            <p className="text-[12px] text-[#86868b] dark:text-[#a1a1a6] min-h-[18px]">
-              {lockRemoveMismatch
-                ? 'Mã PIN hiện tại không đúng! Vui lòng thử lại'
-                : 'Nhập mã PIN 6 số hiện tại để gỡ bỏ bảo vệ'}
-            </p>
-          </div>
-
-          {/* 6 Visual Apple Passcode Dots */}
-          <div className="flex items-center justify-center gap-3.5 my-3 cursor-pointer relative py-2">
-            {Array.from({ length: 6 }).map((_, i) => {
-              const isFilled = i < lockRemoveInput.length;
-              return (
-                <div
-                  key={i}
-                  className={cn(
-                    "w-4 h-4 rounded-full transition-[transform,opacity,background-color,border-color,color] duration-150",
-                    lockRemoveMismatch
-                      ? "bg-rose-500 shadow-xs scale-110"
-                      : isFilled
-                      ? "bg-[#0071e3] dark:bg-[#2997ff] shadow-xs scale-110"
-                      : "border-2 border-black/20 dark:border-white/25 bg-transparent"
-                  )}
-                />
-              );
-            })}
-
-            {/* Hidden Active Input for True Numeric Keypad / Keyboard capture */}
-            <input
-              id="apple-note-pin-remove-input"
-              type="password"
-              inputMode="numeric"
-              pattern="[0-9]*"
-              maxLength={6}
-              autoFocus
-              value={lockRemoveInput}
-              onKeyDown={async (e) => {
-                if (['Backspace', 'Tab', 'Escape'].includes(e.key)) {
-                  if (e.key === 'Escape') {
-                    setShowLockRemoveModal(false);
-                    setLockRemoveInput('');
-                    setLockRemoveMismatch(false);
-                  }
-                  if (e.key === 'Backspace') {
-                    e.preventDefault();
-                    setLockRemoveInput((prev) => prev.slice(0, -1));
-                    setLockRemoveMismatch(false);
-                  }
-                  return;
-                }
-                if (!/^[0-9]$/.test(e.key)) {
-                  e.preventDefault();
-                  return;
-                }
-                e.preventDefault();
-                const digit = e.key;
-                if (lockRemoveInput.length < 6) {
-                  const nextVal = lockRemoveInput + digit;
-                  setLockRemoveInput(nextVal);
-                  if (nextVal.length === 6) {
-                    const { valid } = await verifyNotePassword(nextVal, activeNote?.password);
-                    if (valid && activeNote) {
-                      updateActiveNote({ isLocked: false, password: '' });
-                      setUnlockedNoteIds((prev) => prev.filter((id) => id !== activeNote.id));
-                      setShowLockRemoveModal(false);
-                      setLockRemoveInput('');
-                      setLockRemoveMismatch(false);
-                      playAppleChime();
-                      toast.success('🛡️ Đã gỡ bỏ mật khẩu ghi chú thành công!', { id: 'note-lock-removed' });
-                    } else {
-                      setLockRemoveMismatch(true);
-                      toast.error('Mã PIN không chính xác! Đang làm mới...', { id: 'note-pin-remove-err' });
-                      setTimeout(() => {
-                        setLockRemoveInput('');
-                        setLockRemoveMismatch(false);
-                        const input = document.getElementById('apple-note-pin-remove-input') as HTMLInputElement | null;
-                        input?.focus();
-                      }, 600);
-                    }
-                  }
-                }
-              }}
-              onChange={() => {}}
-              className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
-            />
-          </div>
-
-          {/* Action buttons */}
-          <div className="flex items-center justify-end pt-2 border-t border-black/[0.06] dark:border-white/10">
-            <button
-              type="button"
-              onClick={() => {
-                setShowLockRemoveModal(false);
-                setLockRemoveInput('');
-                setLockRemoveMismatch(false);
-              }}
-              className="px-3.5 py-1.5 rounded-full text-[12px] font-medium text-[#1d1d1f] dark:text-[#f5f5f7] bg-black/[0.04] dark:bg-white/[0.08] hover:bg-black/[0.08] dark:hover:bg-white/[0.14] border border-black/5 dark:border-white/10 transition-colors cursor-pointer active:scale-95"
-            >
-              Hủy
-            </button>
-          </div>
-        </div>
-      </AppleLiquidDialog>
+      />
 
 
       {/* ─────────────────── Snipping Tool Interactive Overlay ─────────────────── */}
@@ -9369,14 +8693,16 @@ export const QuickNoteWindow: React.FC = () => {
 
       {/* ────────────────── Apple Markup Image Editor Modal (Lazy-loaded, kept mounted for exit animation) ────────────────── */}
       {(lightboxImage || lastLightboxImageRef.current) && hasOpenedImageEditor && (
-        <React.Suspense fallback={null}>
-          <ImageEditorModal
-            isOpen={isEditingImage}
-            onClose={() => setIsEditingImage(false)}
-            image={(lightboxImage || lastLightboxImageRef.current)!}
-            onSave={handleSaveEditedImage}
-          />
-        </React.Suspense>
+        <ErrorBoundary compact resetKey={(lightboxImage || lastLightboxImageRef.current)?.id ?? null} fallbackTitle="Trình chỉnh sửa ảnh gặp sự cố hiển thị">
+          <React.Suspense fallback={null}>
+            <ImageEditorModal
+              isOpen={isEditingImage}
+              onClose={() => setIsEditingImage(false)}
+              image={(lightboxImage || lastLightboxImageRef.current)!}
+              onSave={handleSaveEditedImage}
+            />
+          </React.Suspense>
+        </ErrorBoundary>
       )}
 
       {/* Unified Apple Confirm Delete Dialog for Notes */}

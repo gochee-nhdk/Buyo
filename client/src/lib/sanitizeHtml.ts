@@ -508,13 +508,27 @@ export function sanitizeNoteHTML(dirty: string): string {
   // 1. First pass through DOMPurify if in DOM environment (Browser / jsdom)
   if (typeof window !== 'undefined') {
     try {
-      const purifier = typeof (DOMPurify as any)?.sanitize === 'function'
-        ? DOMPurify
-        : typeof (DOMPurify as any) === 'function'
-        ? (DOMPurify as any)(window)
-        : null;
+      interface DOMPurifyLike {
+        sanitize: (source: string, config?: Record<string, unknown>) => string;
+      }
+      const domPurifyCandidate: unknown = DOMPurify;
+      let purifier: DOMPurifyLike | null = null;
+      if (
+        domPurifyCandidate &&
+        typeof domPurifyCandidate === 'object' &&
+        'sanitize' in domPurifyCandidate &&
+        typeof (domPurifyCandidate as DOMPurifyLike).sanitize === 'function'
+      ) {
+        purifier = domPurifyCandidate as DOMPurifyLike;
+      } else if (typeof domPurifyCandidate === 'function') {
+        const factory = domPurifyCandidate as (win: Window) => DOMPurifyLike;
+        const created = factory(window);
+        if (created && typeof created.sanitize === 'function') {
+          purifier = created;
+        }
+      }
 
-      if (purifier && typeof purifier.sanitize === 'function') {
+      if (purifier) {
         clean = purifier.sanitize(clean, {
           ALLOWED_TAGS: [
             'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'b', 'strong', 'i', 'em', 'u', 's', 'strike', 'del', 'ins',

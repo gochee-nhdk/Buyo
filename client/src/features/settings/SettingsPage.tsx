@@ -13,6 +13,7 @@ import { persistentStorage, StorageStatus } from '@/services/storage/persistentS
 import { autoBackupManager } from '@/services/autoBackupManager';
 import { SegmentedNavigation } from '@/components/ui/SegmentedNavigation';
 import { useDirectionalTab } from '@/lib/motion';
+import { ErrorBoundary } from '@/components/ui/ErrorBoundary';
 import { BackupTab, type WorkspaceCounts } from './components/BackupTab';
 import { CompanyProfileTab } from './components/CompanyProfileTab';
 import { ShieldTab } from './components/ShieldTab';
@@ -169,47 +170,59 @@ export const SettingsPage: React.FC<{ isActive?: boolean; routeSearch?: string }
         <div className="relative">
           {visitedTabs.has('backup') && (
             <div className={activeTab === 'backup' ? `${animationClass} block` : 'hidden'}>
-              <BackupTab
-                counts={counts}
-                storageBytes={storageBytes}
-                onRefreshStats={loadStats}
-                onRefreshSyncStatus={loadStorageAndSyncStatus}
-              />
+              <ErrorBoundary inline resetKey={activeTab} fallbackTitle="Mục Sao lưu gặp sự cố hiển thị">
+                <BackupTab
+                  counts={counts}
+                  storageBytes={storageBytes}
+                  onRefreshStats={loadStats}
+                  onRefreshSyncStatus={loadStorageAndSyncStatus}
+                />
+              </ErrorBoundary>
             </div>
           )}
 
           {visitedTabs.has('company') && (
             <div className={activeTab === 'company' ? `${animationClass} block` : 'hidden'}>
-              <CompanyProfileTab totalRecords={counts.links + counts.accounts + counts.stores + (counts.poOrders ?? 0)} />
+              <ErrorBoundary inline resetKey={activeTab} fallbackTitle="Mục Doanh nghiệp gặp sự cố hiển thị">
+                <CompanyProfileTab totalRecords={counts.links + counts.accounts + counts.stores + (counts.poOrders ?? 0)} />
+              </ErrorBoundary>
             </div>
           )}
 
           {visitedTabs.has('shield') && (
             <div className={activeTab === 'shield' ? `${animationClass} block` : 'hidden'}>
-              <ShieldTab
-                storageStatus={storageStatus}
-                lastAutoBackupTime={lastAutoBackupTime}
-                isAutoSyncing={isAutoSyncing}
-                onRefreshSyncStatus={loadStorageAndSyncStatus}
-              />
+              <ErrorBoundary inline resetKey={activeTab} fallbackTitle="Mục Bảo mật gặp sự cố hiển thị">
+                <ShieldTab
+                  storageStatus={storageStatus}
+                  lastAutoBackupTime={lastAutoBackupTime}
+                  isAutoSyncing={isAutoSyncing}
+                  onRefreshSyncStatus={loadStorageAndSyncStatus}
+                />
+              </ErrorBoundary>
             </div>
           )}
 
           {visitedTabs.has('smtp') && (
             <div className={activeTab === 'smtp' ? `${animationClass} block` : 'hidden'}>
-              <SmtpTab />
+              <ErrorBoundary inline resetKey={activeTab} fallbackTitle="Mục Gửi mail gặp sự cố hiển thị">
+                <SmtpTab />
+              </ErrorBoundary>
             </div>
           )}
 
           {visitedTabs.has('ai') && (
             <div className={activeTab === 'ai' ? `${animationClass} block` : 'hidden'}>
-              <AiKeysTab isActive={isActive && activeTab === 'ai'} />
+              <ErrorBoundary inline resetKey={activeTab} fallbackTitle="Mục API Key gặp sự cố hiển thị">
+                <AiKeysTab isActive={isActive && activeTab === 'ai'} />
+              </ErrorBoundary>
             </div>
           )}
 
           {visitedTabs.has('appearance') && (
             <div className={activeTab === 'appearance' ? `${animationClass} block` : 'hidden'}>
-              <AppearanceTab />
+              <ErrorBoundary inline resetKey={activeTab} fallbackTitle="Mục Giao diện gặp sự cố hiển thị">
+                <AppearanceTab />
+              </ErrorBoundary>
             </div>
           )}
         </div>

@@ -4,7 +4,6 @@ import { cn } from '@/lib/utils';
 import {
   SFPencil,
   SFHighlighter,
-  SFSquare,
   SFArrowRight,
   SFTextformat,
   SFEraser,
@@ -16,8 +15,6 @@ import {
   SFItalic,
   SFUnderline,
   SFStrikethrough,
-  SFMinus,
-  SFPlus,
   SFChevronDown,
   SFEyedropper,
   SFTextAlignleft,
@@ -79,6 +76,8 @@ import {
   renderEditorCanvas,
 } from './image-editor/canvasHelpers';
 import { ImageEditorHeader } from './image-editor/ImageEditorHeader';
+import { ImageEditorShapeMenu } from './image-editor/ImageEditorShapeMenu';
+import { ImageEditorZoomCapsule } from './image-editor/ImageEditorZoomCapsule';
 import { CropOverlay } from './image-editor/CropOverlay';
 import {
   type CropRect,
@@ -3132,142 +3131,34 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
               <SFHighlighter size={15} />
             </button>
 
-            {/* Tool 4: Khung hình học đa dạng (Geometric Shapes Popover) */}
-            <div className="relative" ref={shapeMenuRef}>
-              <button
-                type="button"
-                onClick={() => {
-                  if (activeInlineText) commitActiveInlineText();
-                  setSelectedAnnotationId(null);
-                  setIsColorPickerOpen(false);
-                  setIsFontDropdownOpen(false);
-                  setIsTextEffectsOpen(false);
-                  setIsInlineColorOpen(false);
-                  if (activeTool === 'rect') {
-                    setIsShapeMenuOpen(!isShapeMenuOpen);
-                  } else {
-                    setActiveTool('rect');
-                    setIsShapeMenuOpen(true);
-                  }
-                }}
-                aria-label="Kẻ khung hình học"
-                aria-pressed={activeTool === 'rect'}
-                aria-expanded={isShapeMenuOpen}
-                className={cn(
-                  "w-8 h-8 rounded-full flex items-center justify-center relative",
-                  SPRING_ICON_BTN,
-                  activeTool === 'rect'
-                    ? "bg-[#007AFF] text-white shadow-[0_2px_10px_rgba(0,122,255,0.5),inset_0_1px_0.5px_rgba(255,255,255,0.35)]"
-                    : "text-white/75 hover:text-white hover:bg-white/12"
-                )}
-                title="Kẻ khung hình học (Phím U - Vuông, Bo góc, Tròn, Elip, Tam giác, Ngôi sao)"
-              >
-                {selectedShapeVariant === 'circle' || selectedShapeVariant === 'ellipse' ? (
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
-                    <circle cx="12" cy="12" r="9" />
-                  </svg>
-                ) : selectedShapeVariant === 'roundRect' ? (
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
-                    <rect x="3" y="3" width="18" height="18" rx="5" />
-                  </svg>
-                ) : selectedShapeVariant === 'triangle' ? (
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
-                    <polygon points="12 3 22 21 2 21" />
-                  </svg>
-                ) : selectedShapeVariant === 'star' ? (
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
-                    <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
-                  </svg>
-                ) : (
-                  <SFSquare size={15} />
-                )}
-              </button>
-
-              {/* Pop-up ô nhỏ ngay phía trên nút khung hình - Apple Dark Studio Glass */}
-              {shapeMenuPresence.shouldRender && (
-                <div className="absolute bottom-full mb-3 left-1/2 -translate-x-1/2 z-50">
-                  <div
-                    className={cn(
-                      "rounded-2xl bg-[#1c1c1e] border border-white/15 shadow-[0_24px_60px_rgba(0,0,0,0.7),inset_0_1px_0_rgba(255,255,255,0.16)] p-1.5 flex items-center gap-1 select-none text-white",
-                      shapeMenuPresence.isExiting ? "apple-picker-close-up" : "apple-picker-open-up"
-                    )}
-                  >
-                    {[
-                      {
-                        id: 'rect' as ShapeVariant,
-                        label: 'Chữ nhật',
-                        icon: (
-                          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                            <rect x="3" y="4" width="18" height="16" />
-                          </svg>
-                        ),
-                      },
-                      {
-                        id: 'roundRect' as ShapeVariant,
-                        label: 'Bo tròn góc',
-                        icon: (
-                          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                            <rect x="3" y="4" width="18" height="16" rx="5" />
-                          </svg>
-                        ),
-                      },
-                      {
-                        id: 'circle' as ShapeVariant,
-                        label: 'Hình tròn / Elip',
-                        icon: (
-                          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                            <circle cx="12" cy="12" r="9" />
-                          </svg>
-                        ),
-                      },
-                      {
-                        id: 'triangle' as ShapeVariant,
-                        label: 'Tam giác',
-                        icon: (
-                          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                            <polygon points="12 3 22 21 2 21" />
-                          </svg>
-                        ),
-                      },
-                      {
-                        id: 'star' as ShapeVariant,
-                        label: 'Ngôi sao',
-                        icon: (
-                          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                            <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
-                          </svg>
-                        ),
-                      },
-                    ].map((s) => {
-                      const isActive = selectedShapeVariant === s.id;
-                      return (
-                        <button
-                          key={s.id}
-                          type="button"
-                          onClick={() => {
-                            setSelectedShapeVariant(s.id);
-                            setActiveTool('rect');
-                            setIsShapeMenuOpen(false);
-                          }}
-                          aria-label={s.label}
-                          aria-pressed={isActive}
-                          className={cn(
-                            "w-8 h-8 rounded-full flex items-center justify-center",
-                            SPRING_ICON_BTN,
-                            isActive
-                              ? "bg-[#007AFF] text-white shadow-[0_2px_10px_rgba(0,122,255,0.45)]"
-                              : "text-white/75 hover:text-white hover:bg-white/12"
-                          )}
-                          title={s.label}
-                        >
-                          {s.icon}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-            </div>
+            <ImageEditorShapeMenu
+              menuRef={shapeMenuRef}
+              isActive={activeTool === 'rect'}
+              isOpen={isShapeMenuOpen}
+              shouldRender={shapeMenuPresence.shouldRender}
+              isExiting={shapeMenuPresence.isExiting}
+              selectedShapeVariant={selectedShapeVariant}
+              springIconBtnClass={SPRING_ICON_BTN}
+              onTriggerClick={() => {
+                if (activeInlineText) commitActiveInlineText();
+                setSelectedAnnotationId(null);
+                setIsColorPickerOpen(false);
+                setIsFontDropdownOpen(false);
+                setIsTextEffectsOpen(false);
+                setIsInlineColorOpen(false);
+                if (activeTool === 'rect') {
+                  setIsShapeMenuOpen(!isShapeMenuOpen);
+                } else {
+                  setActiveTool('rect');
+                  setIsShapeMenuOpen(true);
+                }
+              }}
+              onSelectShape={(variant) => {
+                setSelectedShapeVariant(variant);
+                setActiveTool('rect');
+                setIsShapeMenuOpen(false);
+              }}
+            />
 
             {/* Tool 5: Mũi tên (Arrow) */}
             <button
@@ -3578,7 +3469,10 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                             onMouseDown={(e) => e.preventDefault()}
                             onClick={async () => {
                               try {
-                                const eyeDropper = new (window as any).EyeDropper();
+                                type EyeDropperCtor = new () => { open: () => Promise<{ sRGBHex?: string }> };
+                                const EyeDropperApi = (window as Window & { EyeDropper?: EyeDropperCtor }).EyeDropper;
+                                if (!EyeDropperApi) return;
+                                const eyeDropper = new EyeDropperApi();
                                 const result = await eyeDropper.open();
                                 if (result?.sRGBHex) {
                                   handleColorChange(result.sRGBHex.toUpperCase());
@@ -4431,60 +4325,14 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
           ) : null}
         </div>
 
-        {/* Balanced Apple Liquid Glass Zoom Capsule - aligned with bottom markup dock */}
         {activeTool !== 'crop' && imgLoaded && (
-          <div
-            onMouseDown={(e) => e.stopPropagation()}
-            className="flex items-center gap-0.5 h-[44px] px-1.5 rounded-full bg-[#1c1c1e] dark:bg-white/[0.10] border border-white/15 shadow-[0_20px_60px_rgba(0,0,0,0.65),inset_0_1px_0.5px_rgba(255,255,255,0.28)] text-white font-sans select-none shrink-0"
-          >
-            <button
-              type="button"
-              onClick={() => adjustEditorZoom(-0.25)}
-              disabled={editorZoom <= 0.5}
-              aria-label="Thu nhỏ ảnh"
-              title="Thu nhỏ (Ctrl + cuộn xuống)"
-              className={cn(
-                'w-8 h-8 rounded-full flex items-center justify-center text-white/85 hover:text-white hover:bg-white/12 disabled:opacity-30 disabled:pointer-events-none',
-                SPRING_ICON_BTN
-              )}
-            >
-              <SFMinus size={11.5} />
-            </button>
-            <button
-              type="button"
-              onClick={resetEditorViewport}
-              title={editorZoom !== 1 || editorPan.x !== 0 || editorPan.y !== 0 ? 'Nhấp để đặt lại 100% vừa khung' : 'Mức thu phóng hiện tại'}
-              className={cn(
-                'min-w-[52px] h-8 px-2 rounded-full text-[12px] font-sans font-semibold tracking-[-0.01em] tabular-nums transition-colors cursor-pointer',
-                editorZoom !== 1 || editorPan.x !== 0 || editorPan.y !== 0
-                  ? 'text-[#5AC8FA] bg-[#0A84FF]/15 hover:bg-[#0A84FF]/25'
-                  : 'text-white/95 hover:bg-white/10'
-              )}
-            >
-              {Math.round(editorZoom * 100)}%
-            </button>
-            <button
-              type="button"
-              onClick={() => adjustEditorZoom(0.25)}
-              disabled={editorZoom >= 4}
-              aria-label="Phóng to ảnh"
-              title="Phóng to (Ctrl + cuộn lên)"
-              className={cn(
-                'w-8 h-8 rounded-full flex items-center justify-center text-white/85 hover:text-white hover:bg-white/12 disabled:opacity-30 disabled:pointer-events-none',
-                SPRING_ICON_BTN
-              )}
-            >
-              <SFPlus size={11.5} />
-            </button>
-            {editorZoom > 1 && (
-              <>
-                <span className="w-px h-4 bg-white/15 mx-1" />
-                <span className="hidden sm:inline text-[11.5px] font-sans font-medium text-white/75 pr-2">
-                  Giữ Space để kéo
-                </span>
-              </>
-            )}
-          </div>
+          <ImageEditorZoomCapsule
+            editorZoom={editorZoom}
+            editorPan={editorPan}
+            springIconBtnClass={SPRING_ICON_BTN}
+            onAdjustZoom={adjustEditorZoom}
+            onResetViewport={resetEditorViewport}
+          />
         )}
         </div>
       </footer>

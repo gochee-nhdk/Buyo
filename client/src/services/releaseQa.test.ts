@@ -826,12 +826,14 @@ async function runTests() {
       excelViewerSrc.includes('prevSheetIndexRef.current === preview.activeSheetIndex'),
     '15.1: ExcelSpreadsheetViewer renders data-excel-cell, computes horizontal scrollLeft, centers actual DOM cell via rAF, and resets selection/search on sheet switch'
   );
-  const modeSwitcherStart = quickNoteSrc.indexOf('const QuickNoteModeSwitcher');
-  const modeSwitcherSlice = modeSwitcherStart >= 0 ? quickNoteSrc.slice(modeSwitcherStart, modeSwitcherStart + 3200) : '';
+  const modeSwitcherSrc = fs.readFileSync(
+    path.join(srcRoot, 'components/notes/quick-note/QuickNoteModeSwitcher.tsx'),
+    'utf8'
+  );
   assert(
-    modeSwitcherSlice.includes('border-0 bg-[rgba(15,23,42,0.08)] dark:bg-white/[0.09]') &&
-      modeSwitcherSlice.includes('bg-[#0071e3] dark:bg-[#0a84ff]') &&
-      modeSwitcherSlice.includes('text-[#5c5c63] dark:text-[#a1a1a6]'),
+    modeSwitcherSrc.includes('border-0 bg-[rgba(15,23,42,0.08)] dark:bg-white/[0.09]') &&
+      modeSwitcherSrc.includes('bg-[#0071e3] dark:bg-[#0a84ff]') &&
+      modeSwitcherSrc.includes('text-[#5c5c63] dark:text-[#a1a1a6]'),
     '15.2: QuickNoteModeSwitcher keeps solid blue pill (#0071e3/#0a84ff) with borderless track (border-0) and crisp inactive contrast'
   );
   assert(
@@ -847,11 +849,15 @@ async function runTests() {
   );
 
   // 16. Live browser QA regression guards (Floating Toolbar dismiss/stray-comma, empty password, AppearanceTab, scrollbars, Ctrl+K, backup todo count)
+  const quickNoteSidebarSrc = fs.readFileSync(
+    path.join(srcRoot, 'components/notes/quick-note/QuickNoteSidebar.tsx'),
+    'utf8'
+  );
   assert(
     quickNoteSrc.includes('isOpen && !isWindowClosing && selectionState && toolbarCoords') &&
       !quickNoteSrc.includes('apple-floating-toolbar-enter"\n                    >,') &&
       quickNoteSrc.includes('const minTopClearance = Math.max(viewportPad, Math.round(canvasRect.top) + 4)') &&
-      quickNoteSrc.includes('bg-black/[0.16] dark:bg-black/45'),
+      quickNoteSidebarSrc.includes('bg-black/[0.16] dark:bg-black/45'),
     '16.1: QuickNoteWindow auto-dismisses Floating Toolbar on close/collapse/resize, has zero stray comma, avoids static bar overlap, and dims sidebar scrim'
   );
   const accountRowSrc = fs.readFileSync(
@@ -1081,8 +1087,8 @@ async function runTests() {
     segNavSrc.includes('inline-flex w-max shrink-0 self-start') &&
       segNavSrc.includes('scrollIntoView') &&
       quickNoteSrc.includes('acquireBodyScrollLock') &&
-      quickNoteSrc.includes('pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)] pl-[env(safe-area-inset-left,0px)]') &&
-      quickNoteSrc.includes('text-[16px] sm:text-[12.5px]') &&
+      quickNoteSidebarSrc.includes('pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)] pl-[env(safe-area-inset-left,0px)]') &&
+      quickNoteSidebarSrc.includes('text-[16px] sm:text-[12.5px]') &&
       quickNoteSrc.includes('min-w-0 flex-1 pr-2 overflow-x-auto') &&
       quickNoteSrc.includes('document.activeElement.blur()') &&
       imgEditorHeaderSrc.includes('flex flex-col gap-1.5 sm:grid sm:grid-cols-3') &&

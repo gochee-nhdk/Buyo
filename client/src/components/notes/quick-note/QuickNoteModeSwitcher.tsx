@@ -1,0 +1,99 @@
+import React, { useRef } from 'react';
+import { SFSquareAndPencil, SFCheckmarkSquare } from 'sf-symbols-lib';
+import { cn } from '../../../lib/utils';
+import { motionTokens, useAppleTabSpring } from '../../../lib/motion';
+
+export interface QuickNoteModeSwitcherProps {
+  editorMode: 'text' | 'checklist';
+  isCompactWindow: boolean;
+  onSwitchMode: (mode: 'note' | 'checklist') => void;
+}
+
+export const QuickNoteModeSwitcher: React.FC<QuickNoteModeSwitcherProps> = React.memo(
+  ({ editorMode, isCompactWindow, onSwitchMode }) => {
+    const isChecklistActive = editorMode === 'checklist';
+    const activeId = isChecklistActive ? 'checklist' : 'note';
+    const trackRef = useRef<HTMLDivElement>(null);
+    const pillRef = useRef<HTMLDivElement>(null);
+
+    useAppleTabSpring(trackRef, pillRef, activeId, {
+      ...motionTokens.spring,
+      allowDeformation: true,
+      orientation: 'horizontal',
+    });
+
+    return (
+      <div
+        className={cn(
+          'relative p-[3px] rounded-full border-0 bg-[rgba(15,23,42,0.08)] dark:bg-white/[0.09] shadow-[inset_0_1px_2px_rgba(15,23,42,0.06)] dark:shadow-none ml-1 shrink-0 select-none',
+          isCompactWindow ? 'w-[64px]' : 'w-[176px]'
+        )}
+      >
+        <div
+          ref={trackRef}
+          role="tablist"
+          aria-label="Chế độ ghi chú"
+          className="relative grid grid-cols-2 w-full h-[26px] items-center rounded-full"
+        >
+          <div
+            ref={pillRef}
+            aria-hidden="true"
+            className="absolute inset-y-0 left-0 rounded-full bg-[#0071e3] dark:bg-[#0a84ff] shadow-[0_1.5px_5px_rgba(0,113,227,0.28),0_0.5px_1.5px_rgba(0,113,227,0.16)] dark:shadow-[0_2px_6px_rgba(10,132,255,0.34)] pointer-events-none z-0 opacity-0 transition-opacity duration-150"
+          />
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={!isChecklistActive}
+            data-tab-id="note"
+            onClick={() => onSwitchMode('note')}
+            className={cn(
+              'group relative z-10 w-full h-full flex items-center justify-center gap-1.5 rounded-full text-[12px] transition-[transform,opacity,background-color,color] duration-200 cursor-pointer active:scale-95 shrink-0 whitespace-nowrap px-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa]',
+              !isChecklistActive
+                ? 'text-white font-bold'
+                : 'font-semibold text-[#5c5c63] dark:text-[#a1a1a6] hover:text-[#1d1d1f] dark:hover:text-white'
+            )}
+            title="Chế độ Ghi chú văn bản"
+          >
+            <SFSquareAndPencil
+              size={13}
+              className={cn(
+                'shrink-0 transition-[color,transform] duration-200',
+                !isChecklistActive
+                  ? 'text-white scale-105'
+                  : 'text-[#5c5c63] dark:text-[#a1a1a6] group-hover:text-[#1d1d1f] dark:group-hover:text-white'
+              )}
+            />
+            {!isCompactWindow && <span className="leading-none text-center">Ghi chú</span>}
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={isChecklistActive}
+            data-tab-id="checklist"
+            onClick={() => onSwitchMode('checklist')}
+            className={cn(
+              'group relative z-10 w-full h-full flex items-center justify-center gap-1.5 rounded-full text-[12px] transition-[transform,opacity,background-color,color] duration-200 cursor-pointer active:scale-95 shrink-0 whitespace-nowrap px-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa]',
+              isChecklistActive
+                ? 'text-white font-bold'
+                : 'font-semibold text-[#5c5c63] dark:text-[#a1a1a6] hover:text-[#1d1d1f] dark:hover:text-white'
+            )}
+            title="Chế độ To-do việc cần làm"
+          >
+            <SFCheckmarkSquare
+              size={13}
+              className={cn(
+                'shrink-0 transition-[color,transform] duration-200',
+                isChecklistActive
+                  ? 'text-white scale-105'
+                  : 'text-[#5c5c63] dark:text-[#a1a1a6] group-hover:text-[#1d1d1f] dark:group-hover:text-white'
+              )}
+            />
+            {!isCompactWindow && <span className="leading-none text-center">To-do</span>}
+          </button>
+        </div>
+      </div>
+    );
+  }
+);

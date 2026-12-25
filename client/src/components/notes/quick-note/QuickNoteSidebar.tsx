@@ -1,0 +1,337 @@
+import React from 'react';
+import {
+  SFSquareAndPencil,
+  SFSidebarLeft,
+  SFMagnifyingglass,
+  SFXmark,
+  SFLock,
+  SFLockOpen,
+  SFPin,
+  SFTrash,
+  SFClock,
+} from 'sf-symbols-lib';
+import { cn } from '@/lib/utils';
+import type { QuickNoteItem } from '@/types/workspace';
+import { formatNotePreview } from './noteHelpers';
+
+export interface QuickNoteSidebarProps {
+  isExiting: boolean;
+  isMobileScreen: boolean;
+  editorMode: 'text' | 'checklist';
+  filteredNotes: QuickNoteItem[];
+  activeNoteId: string | undefined;
+  unlockedNoteIds: string[];
+  searchTerm: string;
+  onSearchChange: (val: string) => void;
+  onClose: () => void;
+  onCreateNewNote: (mode: 'note' | 'checklist') => void;
+  onSelectNote: (noteId: string) => void;
+  onToggleLockNote: (noteId: string, isCurrentlyUnlocked: boolean) => void;
+  onTogglePinNote: (noteId: string) => void;
+  onRequestDeleteNote: (target: { id: string; title: string }) => void;
+}
+
+export const QuickNoteSidebar: React.FC<QuickNoteSidebarProps> = React.memo(
+  ({
+    isExiting,
+    isMobileScreen,
+    editorMode,
+    filteredNotes,
+    activeNoteId,
+    unlockedNoteIds,
+    searchTerm,
+    onSearchChange,
+    onClose,
+    onCreateNewNote,
+    onSelectNote,
+    onToggleLockNote,
+    onTogglePinNote,
+    onRequestDeleteNote,
+  }) => {
+    return (
+      <>
+        <div
+          aria-hidden="true"
+          onClick={onClose}
+          className={cn(
+            'absolute inset-0 z-20 bg-black/[0.16] dark:bg-black/45 transition-opacity duration-200',
+            isExiting ? 'opacity-0 pointer-events-none' : 'opacity-100 pointer-events-auto'
+          )}
+        />
+        <div
+          aria-hidden={isExiting}
+          className={cn(
+            'absolute top-0 left-0 bottom-0 w-full max-w-[288px] z-30 flex flex-col overflow-hidden bg-[#fbfbfd] dark:bg-[#1c1c1e] shrink-0 border-r border-black/[0.08] dark:border-white/[0.10] shadow-[8px_0_28px_rgba(0,0,0,0.08)] dark:shadow-[10px_0_32px_rgba(0,0,0,0.45)] will-change-[transform] [transform:translateZ(0)]',
+            isMobileScreen &&
+              'pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)] pl-[env(safe-area-inset-left,0px)]',
+            isExiting ? 'apple-drawer-exit pointer-events-none' : 'apple-drawer-enter pointer-events-auto'
+          )}
+        >
+          <div className="px-3.5 pt-3 pb-2.5 border-b border-black/[0.06] dark:border-white/[0.08] space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <h4 className="text-[14.5px] font-semibold tracking-[-0.015em] text-[#1d1d1f] dark:text-white truncate">
+                  {editorMode === 'checklist' ? 'Việc cần làm' : 'Ghi chú'}
+                </h4>
+                <span className="px-1.5 py-0.5 rounded-md text-[11px] font-medium text-[#86868b] dark:text-[#98989f] tabular-nums shrink-0">
+                  {filteredNotes.length}
+                </span>
+              </div>
+
+              <div className="flex items-center gap-1 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => onCreateNewNote(editorMode === 'checklist' ? 'checklist' : 'note')}
+                  className="w-9 h-9 sm:w-7 sm:h-7 rounded-lg flex items-center justify-center text-[#0071e3] dark:text-[#2997ff] hover:bg-[#0071e3]/10 dark:hover:bg-[#0A84FF]/15 transition-[transform,background-color] duration-150 ease-spring cursor-pointer active:scale-92"
+                  title={editorMode === 'checklist' ? 'Tạo danh sách việc mới' : 'Tạo ghi chú mới'}
+                  aria-label={editorMode === 'checklist' ? 'Tạo danh sách việc mới' : 'Tạo ghi chú mới'}
+                >
+                  <SFSquareAndPencil size={15} />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="w-9 h-9 sm:w-7 sm:h-7 rounded-lg flex items-center justify-center text-[#6e6e73] dark:text-[#98989f] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/[0.06] dark:hover:bg-white/10 active:scale-92 transition-[transform,background-color,color] duration-150 ease-spring touch-manipulation cursor-pointer"
+                  title="Đóng danh sách"
+                  aria-label="Đóng danh sách"
+                >
+                  <SFSidebarLeft size={15} />
+                </button>
+              </div>
+            </div>
+
+            <div className="relative">
+              <SFMagnifyingglass
+                size={13}
+                className="text-[#86868b] dark:text-[#8e8e93] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
+              />
+              <input
+                type="text"
+                placeholder={editorMode === 'checklist' ? 'Tìm danh sách việc' : 'Tìm ghi chú'}
+                value={searchTerm}
+                onChange={(e) => onSearchChange(e.target.value)}
+                className="w-full h-9 sm:h-8 pl-8 pr-7 rounded-[9px] text-[16px] sm:text-[12.5px] bg-black/[0.045] dark:bg-white/[0.08] border border-transparent focus:bg-white dark:focus:bg-[#26262c] focus:border-[#0071e3]/50 dark:focus:border-[#2997ff]/50 focus:ring-2 focus:ring-[#0071e3]/15 focus:outline-none text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#86868b] transition-[background-color,border-color] duration-150"
+              />
+              {searchTerm && (
+                <button
+                  type="button"
+                  onClick={() => onSearchChange('')}
+                  aria-label="Xóa từ khóa tìm kiếm"
+                  className="w-4 h-4 rounded-full bg-black/[0.12] dark:bg-white/[0.16] hover:bg-black/[0.18] dark:hover:bg-white/[0.24] text-[#555558] dark:text-[#d1d1d6] flex items-center justify-center absolute right-2 inset-y-0 my-auto cursor-pointer active:scale-90 transition-[transform,background-color,color] duration-150 ease-spring"
+                >
+                  <SFXmark size={9} />
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div
+            className="flex-1 overflow-y-auto overscroll-y-contain touch-pan-y px-2 py-2 space-y-0.5 [scrollbar-width:thin] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-black/15 dark:[&::-webkit-scrollbar-thumb]:bg-white/20"
+            style={{ contain: 'layout' }}
+          >
+            {filteredNotes.length === 0 ? (
+              <div className="py-10 px-4 text-center">
+                <p className="text-[13px] font-medium text-[#555558] dark:text-[#a1a1a6]">
+                  {searchTerm.trim()
+                    ? 'Không tìm thấy kết quả phù hợp'
+                    : editorMode === 'checklist'
+                      ? 'Chưa có danh sách việc nào'
+                      : 'Chưa có ghi chú nào'}
+                </p>
+                {searchTerm.trim() && (
+                  <button
+                    type="button"
+                    onClick={() => onSearchChange('')}
+                    className="mt-2 px-3 py-1 rounded-full text-[12px] font-medium text-[#0071e3] dark:text-[#2997ff] bg-[#0071e3]/10 hover:bg-[#0071e3]/18 transition-colors cursor-pointer"
+                  >
+                    Xóa bộ lọc
+                  </button>
+                )}
+              </div>
+            ) : (
+              filteredNotes.map((note) => {
+                const isSelected = note.id === activeNoteId;
+                const isChecklistNote = note.noteType === 'checklist';
+                const isUnlocked = unlockedNoteIds.includes(note.id);
+                const isLockedAndHidden = note.isLocked && !isUnlocked;
+                const hasNoteReminder = Boolean(note.reminderAt && !note.reminderCompleted);
+                const hasTaskReminder = Boolean((note.taskReminders || []).some((tr) => !tr.reminderCompleted));
+
+                let checklistSnippet = '';
+                let checklistTotalCount = 0;
+                let checklistDoneCount = 0;
+                let checklistPercentVal = 0;
+                if (isChecklistNote) {
+                  const plain = (note.checklistContent || note.content || '').replace(/<[^>]+>/g, '\n');
+                  const lines = plain.split('\n');
+                  const checklistTasks = lines
+                    .map((line) => line.match(/^(?:-\s*)?\[([ xX])\][ \t]?(.*)$/))
+                    .filter((match): match is RegExpMatchArray => Boolean(match && match[2].trim()));
+                  checklistTotalCount = checklistTasks.length;
+                  checklistDoneCount = checklistTasks.filter((match) => match[1].toLowerCase() === 'x').length;
+                  checklistPercentVal =
+                    checklistTotalCount > 0 ? Math.round((checklistDoneCount / checklistTotalCount) * 100) : 0;
+                  checklistSnippet =
+                    checklistTotalCount > 0 ? `${checklistDoneCount}/${checklistTotalCount} việc hoàn thành` : '';
+                }
+
+                return (
+                  <div
+                    key={note.id}
+                    role="button"
+                    tabIndex={0}
+                    aria-current={isSelected ? 'true' : undefined}
+                    onClick={() => onSelectNote(note.id)}
+                    onKeyDown={(e) => {
+                      if (e.target !== e.currentTarget) return;
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        onSelectNote(note.id);
+                      }
+                    }}
+                    className={`list-row-perf group relative px-3 py-2.5 rounded-[10px] cursor-pointer transition-[background-color] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5AC8FA] ${
+                      isSelected
+                        ? 'bg-[#0071e3]/[0.11] dark:bg-[#0A84FF]/[0.20]'
+                        : 'hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center justify-between gap-2 mb-0.5 min-w-0">
+                        <div className="flex items-center gap-1.5 min-w-0 flex-1">
+                          {note.isLocked && (
+                            <span title={isLockedAndHidden ? 'Ghi chú đã khóa mật khẩu' : 'Ghi chú được bảo vệ'}>
+                              <SFLock size={11.5} className="text-[#0071e3] dark:text-[#2997ff] shrink-0" />
+                            </span>
+                          )}
+                          <h5
+                            className={`text-[13px] font-semibold truncate leading-snug tracking-[-0.01em] ${
+                              isSelected ? 'text-[#0066cc] dark:text-[#4da6ff]' : 'text-[#1d1d1f] dark:text-white'
+                            }`}
+                          >
+                            {note?.title || (isChecklistNote ? 'Danh sách việc mới' : 'Ghi chú mới')}
+                          </h5>
+                        </div>
+
+                        <div className="flex items-center gap-0.5 shrink-0">
+                          {note.isLocked && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onToggleLockNote(note.id, isUnlocked);
+                              }}
+                              className={`w-5 h-5 rounded-md flex items-center justify-center transition-[opacity,background-color,color] duration-150 cursor-pointer ${
+                                isUnlocked
+                                  ? 'text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/12'
+                                  : 'text-[#0071e3] dark:text-[#2997ff] hover:bg-[#0071e3]/12'
+                              }`}
+                              title={
+                                isUnlocked
+                                  ? 'Đang mở khóa - Nhấp để khóa lại'
+                                  : 'Đang khóa - Nhấp để nhập mã PIN mở khóa'
+                              }
+                            >
+                              {isUnlocked ? <SFLockOpen size={11.5} /> : <SFLock size={11.5} />}
+                            </button>
+                          )}
+
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onTogglePinNote(note.id);
+                            }}
+                            aria-label={note.pinned ? 'Bỏ ghim ghi chú' : 'Ghim ghi chú lên đầu'}
+                            className={`w-5 h-5 rounded-md flex items-center justify-center transition-[opacity,background-color,color,transform] duration-150 cursor-pointer active:scale-90 ${
+                              note.pinned
+                                ? 'text-amber-500 dark:text-amber-400 hover:bg-amber-500/12 opacity-100'
+                                : 'text-[#86868b] hover:text-amber-500 hover:bg-black/[0.06] dark:hover:bg-white/10 opacity-0 group-hover:opacity-100'
+                            }`}
+                            title={note.pinned ? 'Bỏ ghim' : 'Ghim lên đầu'}
+                          >
+                            <SFPin size={11.5} className={note.pinned ? 'fill-amber-500' : ''} />
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onRequestDeleteNote({
+                                id: note.id,
+                                title: note.title?.trim() || 'Ghi chú không tên',
+                              });
+                            }}
+                            aria-label="Xóa ghi chú"
+                            className="w-5 h-5 rounded-md flex items-center justify-center text-[#86868b] hover:text-rose-500 dark:hover:text-rose-400 hover:bg-rose-500/10 opacity-0 group-hover:opacity-100 transition-[opacity,background-color,color,transform] duration-150 cursor-pointer active:scale-90"
+                            title="Xóa ghi chú"
+                          >
+                            <SFTrash size={11.5} />
+                          </button>
+                        </div>
+                      </div>
+
+                      {isLockedAndHidden ? (
+                        <p className="text-[12px] text-[#6e6e73] dark:text-[#8e8e93] italic flex items-center gap-1">
+                          <SFLock size={11} /> Nội dung đã được khóa
+                        </p>
+                      ) : isChecklistNote ? (
+                        <div className="space-y-1.5">
+                          <p className="text-[12px] text-[#555558] dark:text-[#a1a1a6] flex items-center justify-between">
+                            <span className="truncate">{checklistSnippet || 'Chưa có việc nào'}</span>
+                            {checklistTotalCount > 0 && (
+                              <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 ml-1.5 shrink-0 tabular-nums">
+                                {checklistPercentVal}%
+                              </span>
+                            )}
+                          </p>
+                          {checklistTotalCount > 0 && (
+                            <div className="w-full h-1.5 bg-black/[0.07] dark:bg-white/10 rounded-full overflow-hidden">
+                              <div
+                                className="h-full bg-gradient-to-r from-[#0088FF] to-emerald-500 rounded-full transition-[width] duration-220 ease-spring"
+                                style={{ width: `${checklistPercentVal}%` }}
+                              />
+                            </div>
+                          )}
+                        </div>
+                      ) : (
+                        <p className="text-[12px] text-[#555558] dark:text-[#a1a1a6] leading-relaxed line-clamp-2">
+                          {formatNotePreview(note.content)}
+                        </p>
+                      )}
+
+                      <div className="flex items-center justify-between mt-2">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <span className="text-[11px] text-[#6e6e73] dark:text-[#8e8e93] font-medium tabular-nums shrink-0">
+                            {new Date(note.updatedAt).toLocaleDateString('vi-VN', {
+                              day: '2-digit',
+                              month: '2-digit',
+                            })}
+                          </span>
+                          {note.isLocked && (
+                            <span className="text-[10.5px] px-1.5 py-0.5 rounded-md font-medium bg-[#0071e3]/10 text-[#0071e3] dark:text-[#2997ff] shrink-0">
+                              {isLockedAndHidden ? 'Đã khóa' : 'Bảo vệ'}
+                            </span>
+                          )}
+                          {(hasNoteReminder || hasTaskReminder) && (
+                            <span
+                              className="inline-flex items-center gap-1 text-[10.5px] px-1.5 py-0.5 rounded-md bg-amber-500/12 dark:bg-amber-400/15 text-amber-700 dark:text-amber-300 font-medium shrink-0"
+                              title="Có cài lịch nhắc nhở"
+                            >
+                              <SFClock size={10.5} className="shrink-0" />
+                              <span>Nhắc</span>
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </div>
+      </>
+    );
+  }
+);
