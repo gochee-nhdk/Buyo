@@ -52,6 +52,7 @@ import {
   SFTextBelowPhoto,
 } from '@/components/ui/AppleIcon';
 import { useNoteStore } from '@/stores/note-store';
+import { useDesktopPinnedNote, useDesktopPinnedNoteStore } from '@/hooks/useDesktopPinnedNote';
 import { QuickNoteItem, NoteImageAttachment } from '@/types/workspace';
 import { reminderService, playAppleChime } from '@/services/reminderService';
 import {
@@ -362,6 +363,12 @@ export const QuickNoteWindow: React.FC = () => {
 
   // Set of note IDs that have been unlocked in the current session
   const [unlockedNoteIds, setUnlockedNoteIds] = useState<string[]>([]);
+  const { pinnedNoteId: desktopPinnedNoteId, pinNoteToDesktop, unpinDesktopNote } = useDesktopPinnedNote();
+
+  // Mirror in-memory unlock state to the Desktop PiP host so locked notes stay shielded
+  useEffect(() => {
+    useDesktopPinnedNoteStore.getState().setUnlockedNoteIds(unlockedNoteIds);
+  }, [unlockedNoteIds]);
   // 6-digit Passcode unlock state
   const [unlockPasscode, setUnlockPasscode] = useState('');
   const [unlockShake, setUnlockShake] = useState(false);
@@ -5679,6 +5686,60 @@ export const QuickNoteWindow: React.FC = () => {
                     </button>
                   )}
                 </div>
+              )}
+
+              {/* 1.5. Pin Note to Desktop (Always-on-Top Document Picture-in-Picture, Desktop only) */}
+              {activeNote && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (desktopPinnedNoteId === activeNote.id) {
+                      unpinDesktopNote();
+                      return;
+                    }
+                    const wasAlreadyOpen = Boolean(desktopPinnedNoteId);
+                    void pinNoteToDesktop(activeNote.id).then((ok) => {
+                      if (ok && !wasAlreadyOpen) {
+                        toast.success('Đã ghim ghi chú nổi lên màn hình Desktop', {
+                          id: 'desktop-pip-pinned',
+                        });
+                      }
+                    });
+                  }}
+                  className={cn(
+                    'hidden sm:flex relative w-7 h-7 rounded-full items-center justify-center transition-[transform,opacity,background-color,border-color,color] duration-150 ease-spring cursor-pointer active:scale-90',
+                    desktopPinnedNoteId === activeNote.id
+                      ? 'bg-[#0071e3]/15 dark:bg-[#2997ff]/20 text-[#0071e3] dark:text-[#2997ff] hover:bg-[#0071e3]/22 dark:hover:bg-[#2997ff]/28'
+                      : 'text-[#76767b] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10'
+                  )}
+                  title={
+                    desktopPinnedNoteId === activeNote.id
+                      ? 'Đang ghim trên Desktop (Nhấn để thu về)'
+                      : 'Ghim ghi chú nổi lên màn hình Desktop'
+                  }
+                  aria-label="Ghim ghi chú ra màn hình Desktop"
+                >
+                  <svg
+                    width="14"
+                    height="14"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <rect x="2" y="4" width="20" height="16" rx="3" />
+                    <rect x="12" y="11" width="7" height="6" rx="1.5" fill="currentColor" fillOpacity="0.24" />
+                  </svg>
+                  {desktopPinnedNoteId === activeNote.id && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-[#0071e3] dark:bg-[#2997ff] ring-2 ring-white dark:ring-[#1c1c1e]"
+                    />
+                  )}
+                </button>
               )}
 
               {/* 2. Apple Window Mode Toggle: Đổi kích thước cửa sổ nằm kế bên nút đóng (Chỉ trên Desktop) */}

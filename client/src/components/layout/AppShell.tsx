@@ -26,6 +26,8 @@ const loadExcelImportModal = () =>
   import('@/components/excel/ExcelImportModal').then((m) => ({ default: m.ExcelImportModal }));
 const loadQuickNoteWindow = () =>
   import('@/components/notes/QuickNoteWindow').then((m) => ({ default: m.QuickNoteWindow }));
+const loadDesktopPinnedNoteHost = () =>
+  import('@/components/notes/quick-note/DesktopPinnedNoteHost').then((m) => ({ default: m.DesktopPinnedNoteHost }));
 const loadPurchaseOrdersPage = () =>
   import('@/features/po/PurchaseOrdersPage').then((m) => ({ default: m.PurchaseOrdersPage }));
 const prefetchPurchaseOrdersPage = loadPurchaseOrdersPage;
@@ -38,11 +40,13 @@ import { UnifiedWorkspacePage } from '@/features/workspace/UnifiedWorkspacePage'
 const CommandPalette = React.lazy(loadCommandPalette);
 const ExcelImportModal = React.lazy(loadExcelImportModal);
 const QuickNoteWindow = React.lazy(loadQuickNoteWindow);
+const DesktopPinnedNoteHost = React.lazy(loadDesktopPinnedNoteHost);
 const PurchaseOrdersPage = React.lazy(loadPurchaseOrdersPage);
 const SettingsPage = React.lazy(loadSettingsPage);
 import { useUiStore, resolveTheme } from '@/stores/ui-store';
 import { toggleThemeWithIris } from '@/lib/themeTransition';
 import { useNoteStore } from '@/stores/note-store';
+import { useDesktopPinnedNoteStore } from '@/hooks/useDesktopPinnedNote';
 import { usePOStore } from '@/stores/po-store';
 import { SETTINGS_RESTORED_EVENT } from '@/services/backupService';
 import { Button } from '@/components/ui/button';
@@ -247,6 +251,9 @@ export const AppShell: React.FC = () => {
   const [importModalOpen, setImportModalOpen] = useState(false);
   const [hasOpenedImportModal, setHasOpenedImportModal] = useState(false);
   const isNoteOpen = useNoteStore((state) => state.isOpen);
+  const hasDesktopPinnedNote = useDesktopPinnedNoteStore((state) =>
+    Boolean(state.pipWindow && state.pinnedNoteId)
+  );
   const [hasOpenedQuickNote, setHasOpenedQuickNote] = useState(false);
 
   const openCommandPalette = useCallback((seedQuery?: string) => {
@@ -1162,6 +1169,15 @@ export const AppShell: React.FC = () => {
         <ErrorBoundary compact fallbackTitle="Cửa sổ Ghi chú nhanh gặp sự cố">
           <React.Suspense fallback={null}>
             <QuickNoteWindow />
+          </React.Suspense>
+        </ErrorBoundary>
+      )}
+
+      {/* Persistent Always-on-Top Desktop Sticky Note Portal Host (survives QuickNoteWindow close) */}
+      {hasDesktopPinnedNote && (
+        <ErrorBoundary compact fallbackTitle="Ghi chú ghim trên Desktop gặp sự cố">
+          <React.Suspense fallback={null}>
+            <DesktopPinnedNoteHost />
           </React.Suspense>
         </ErrorBoundary>
       )}

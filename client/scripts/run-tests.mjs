@@ -27,6 +27,7 @@ const SUITES = [
   'src/components/notes/quick-note/noteBackgrounds.test.ts',
   'src/components/notes/quick-note/checklistSpacePreservation.test.ts',
   'src/hooks/useAnchoredPopover.test.ts',
+  'src/hooks/useDesktopPinnedNote.test.ts',
   'src/features/workspace/components/TodayFocusStrip.test.ts',
   'src/services/storage/dbMigration.test.ts',
 ];
