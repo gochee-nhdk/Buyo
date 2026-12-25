@@ -118,11 +118,14 @@ export const GlobalInlineSearch = forwardRef<GlobalInlineSearchHandle, GlobalInl
 
     const handleExpand = useCallback(() => {
       const currentQuery = query;
+      if (mobileOverlayOpen) {
+        setInstantDismissMobile(true);
+      }
       closeAll();
       desktopInputRef.current?.blur();
       mobileInputRef.current?.blur();
       onExpandToModal(currentQuery);
-    }, [query, closeAll, onExpandToModal]);
+    }, [query, mobileOverlayOpen, closeAll, onExpandToModal]);
 
     useImperativeHandle(
       ref,
@@ -534,19 +537,21 @@ export const GlobalInlineSearch = forwardRef<GlobalInlineSearchHandle, GlobalInl
             type="button"
             onMouseDown={(e) => e.preventDefault()}
             onClick={handleExpand}
-            className="w-full flex items-center justify-between gap-2 px-3.5 py-2.5 border-t border-black/[0.06] dark:border-white/[0.08] bg-[#f5f5f7] dark:bg-[#252528] hover:bg-[#0071e3]/10 dark:hover:bg-[#0a84ff]/18 text-[#0066cc] dark:text-[#4da6ff] text-[12px] font-semibold transition-[background-color,color,transform] duration-150 ease-spring active:scale-[0.99] cursor-pointer"
+            className="group w-full shrink-0 flex items-center px-3.5 py-2.5 border-t border-black/[0.06] dark:border-white/[0.08] bg-[#f5f5f7] dark:bg-[#252528] hover:bg-[#0071e3]/10 dark:hover:bg-[#0a84ff]/18 active:bg-[#0071e3]/16 dark:active:bg-[#0a84ff]/26 focus-visible:bg-[#0071e3]/12 dark:focus-visible:bg-[#0a84ff]/22 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#0071e3]/45 dark:focus-visible:ring-[#2997ff]/50 text-[#0066cc] dark:text-[#4da6ff] text-[12px] font-semibold transition-[background-color,color] duration-150 outline-none cursor-pointer"
           >
-            <span className="inline-flex items-center gap-1.5 truncate">
-              <SFArrowUpLeftAndArrowDownRight size={12.5} className="shrink-0" />
-              <span className="truncate">
-                {trimmed
-                  ? `Mở rộng tìm kiếm nâng cao (${totalMatches})`
-                  : 'Mở rộng tìm kiếm nâng cao'}
+            <span className="w-full flex items-center justify-between gap-2 group-active:scale-[0.985] transition-transform duration-150 ease-spring">
+              <span className="inline-flex items-center gap-1.5 truncate">
+                <SFArrowUpLeftAndArrowDownRight size={12.5} className="shrink-0" />
+                <span className="truncate">
+                  {trimmed
+                    ? `Mở rộng tìm kiếm nâng cao (${totalMatches})`
+                    : 'Mở rộng tìm kiếm nâng cao'}
+                </span>
               </span>
+              <kbd className="apple-desktop-kbd hidden sm:inline-flex items-center px-1.5 py-0.5 text-[10px] font-medium rounded-[6px] bg-white dark:bg-[#3a3a3c] ring-1 ring-black/[0.08] dark:ring-white/[0.12] shadow-[0_1px_0_rgba(0,0,0,0.06)] text-[#5c5c61] dark:text-[#e5e5ea] shrink-0">
+                {isMac ? '⌘ K' : 'Ctrl + K'}
+              </kbd>
             </span>
-            <kbd className="apple-desktop-kbd hidden sm:inline-flex items-center px-1.5 py-0.5 text-[10px] font-medium rounded-[6px] bg-white dark:bg-[#3a3a3c] ring-1 ring-black/[0.08] dark:ring-white/[0.12] shadow-[0_1px_0_rgba(0,0,0,0.06)] text-[#5c5c61] dark:text-[#e5e5ea] shrink-0">
-              {isMac ? '⌘ K' : 'Ctrl + K'}
-            </kbd>
           </button>
         </>
       );

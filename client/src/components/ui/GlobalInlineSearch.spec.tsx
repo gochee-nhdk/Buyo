@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
@@ -106,5 +108,35 @@ describe('GlobalInlineSearch topbar capsule contract', () => {
     expect(html).toContain('aria-label="Mở rộng hộp thoại tìm kiếm"');
     expect(html).toContain('sm:w-64 md:w-72 lg:w-[360px]');
     expect(html).not.toContain('⌘ K</kbd>');
+  });
+
+  it('keeps the full-bleed footer expand button flush on active press and dismisses mobile overlay instantly', () => {
+    const src = fs.readFileSync(
+      path.resolve(process.cwd(), 'src/components/ui/GlobalInlineSearch.tsx'),
+      'utf8'
+    );
+    const footerStart = src.indexOf('Streamlined Full-Bleed Footer Expand CTA');
+    expect(footerStart).toBeGreaterThan(-1);
+    const buttonOpenStart = src.indexOf('<button', footerStart);
+    const classStart = src.indexOf('className="', buttonOpenStart) + 'className="'.length;
+    const classEnd = src.indexOf('"', classStart);
+    const buttonClassName = src.slice(classStart, classEnd);
+    const innerMarkup = src.slice(classEnd, src.indexOf('</button>', classEnd));
+
+    expect(buttonClassName).toContain('group');
+    expect(buttonClassName).toContain('shrink-0');
+    expect(buttonClassName).toContain('outline-none');
+    expect(buttonClassName).toContain('active:bg-[#0071e3]/16');
+    expect(buttonClassName).toContain('focus-visible:ring-inset');
+    expect(buttonClassName).not.toContain('active:scale-');
+    expect(buttonClassName).not.toContain('transform');
+    expect(innerMarkup).toContain('group-active:scale-[0.985]');
+
+    const expandStart = src.indexOf('const handleExpand = useCallback(');
+    expect(expandStart).toBeGreaterThan(-1);
+    const expandSection = src.slice(expandStart, src.indexOf('useImperativeHandle', expandStart));
+    expect(expandSection).toContain('if (mobileOverlayOpen)');
+    expect(expandSection).toContain('setInstantDismissMobile(true)');
+    expect(expandSection).toContain('[query, mobileOverlayOpen, closeAll, onExpandToModal]');
   });
 });
