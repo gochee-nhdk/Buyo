@@ -65,8 +65,6 @@ const WORKSPACE_STORES = {
   ATTACHMENTS: 'attachments',
   PURCHASE_ORDERS: 'purchase_orders',
   PO_FILES: 'po_files',
-  SCANNED_DOCS: 'scanned_docs',
-  SCANNED_PAGES: 'scanned_pages',
 } as const;
 
 export function ensureWorkspaceSchema(db: IDBDatabase, upgradeTx: IDBTransaction | null): void {
@@ -120,14 +118,11 @@ export function ensureWorkspaceSchema(db: IDBDatabase, upgradeTx: IDBTransaction
     poFileStore.createIndex('poId', 'poId', { unique: false });
     poFileStore.createIndex('hash', 'hash', { unique: false });
   }
-  if (!db.objectStoreNames.contains(WORKSPACE_STORES.SCANNED_DOCS)) {
-    const scannedDocStore = db.createObjectStore(WORKSPACE_STORES.SCANNED_DOCS, { keyPath: 'id' });
-    scannedDocStore.createIndex('updatedAt', 'updatedAt', { unique: false });
-    scannedDocStore.createIndex('title', 'title', { unique: false });
+  if (db.objectStoreNames.contains('scanned_docs')) {
+    db.deleteObjectStore('scanned_docs');
   }
-  if (!db.objectStoreNames.contains(WORKSPACE_STORES.SCANNED_PAGES)) {
-    const scannedPageStore = db.createObjectStore(WORKSPACE_STORES.SCANNED_PAGES, { keyPath: 'id' });
-    scannedPageStore.createIndex('docId', 'docId', { unique: false });
+  if (db.objectStoreNames.contains('scanned_pages')) {
+    db.deleteObjectStore('scanned_pages');
   }
 }
 
@@ -145,7 +140,7 @@ export function buildMigrationSpecs(userId?: string | null): DbMigrationPairSpec
       id: 'workspace',
       legacyName: legacyWorkspace,
       targetName: targetWorkspace,
-      targetVersion: 8,
+      targetVersion: 9,
       ensureSchema: ensureWorkspaceSchema,
     },
     {

@@ -5,7 +5,7 @@ import {
   resolveWorkspaceDbBaseName,
 } from './dbMigration';
 
-const DB_VERSION = 8;
+const DB_VERSION = 9;
 const LEGACY_FAKE_TOKEN = 'cloud-web-session';
 const OPEN_BLOCKED_TIMEOUT_MS = 8000;
 const STORAGE_SYNC_CHANNEL_NAME = 'buyo_storage_sync';
@@ -237,8 +237,6 @@ export const STORES = {
   ATTACHMENTS: 'attachments',
   PURCHASE_ORDERS: 'purchase_orders',
   PO_FILES: 'po_files',
-  SCANNED_DOCS: 'scanned_docs',
-  SCANNED_PAGES: 'scanned_pages',
 } as const;
 
 export type StoreName = (typeof STORES)[keyof typeof STORES];
@@ -292,6 +290,12 @@ export const getDB = (): Promise<IDBDatabase> => {
             }
             if (db.objectStoreNames.contains('issues')) {
               db.deleteObjectStore('issues');
+            }
+            if (db.objectStoreNames.contains('scanned_docs')) {
+              db.deleteObjectStore('scanned_docs');
+            }
+            if (db.objectStoreNames.contains('scanned_pages')) {
+              db.deleteObjectStore('scanned_pages');
             }
           };
 

@@ -96,12 +96,6 @@ import {
   ACCEPTED_BACKUP_APP_NAMES,
   FM_BACKUP_VERSION,
 } from '@/types/workspace';
-import type {
-  ScannedDocument,
-  ScannedPage,
-  SerializedScannedDocument,
-  SerializedScannedPage,
-} from '@/types/scanner';
 import type { StoredAttachment } from './attachmentService';
 
 // Re-export sanitizers for backward compatibility (canonical leaf module is @/lib/sanitizeHtml)
@@ -692,8 +686,6 @@ async function buildBackupPayloadInternal(options: {
   const rawPOFiles = options.includePOFiles
     ? ((snapshot[STORES.PO_FILES] as StoredPOFile[]) || [])
     : [];
-  const rawScannedDocs = (snapshot[STORES.SCANNED_DOCS] as ScannedDocument[]) || [];
-  const rawScannedPages = (snapshot[STORES.SCANNED_PAGES] as ScannedPage[]) || [];
 
   // Unseal note passwords for portable backup when encrypted (or internal vault-sealed snapshot)
   const shouldKeepNotePasswords = options.includeAccountPasswords || Boolean(options.allowUnencryptedSecrets);
@@ -818,53 +810,6 @@ async function buildBackupPayloadInternal(options: {
         })
       : rawPurchaseOrders;
 
-  // Serialize Document Scanner stores (SCANNED_DOCS + SCANNED_PAGES)
-  const scannedDocs: SerializedScannedDocument[] = [];
-  for (const doc of rawScannedDocs) {
-    if (!doc?.id) continue;
-    const coverBytes = doc.coverThumbBlob instanceof Blob ? await blobToBytes(doc.coverThumbBlob) : new Uint8Array(0);
-    scannedDocs.push({
-      id: doc.id,
-      title: doc.title || 'Tài liệu quét',
-      tags: Array.isArray(doc.tags) ? doc.tags : [],
-      pageIds: Array.isArray(doc.pageIds) ? doc.pageIds : [],
-      pageCount: Number(doc.pageCount || 0),
-      coverThumbBase64: coverBytes.byteLength > 0 ? bytesToBase64(coverBytes) : '',
-      coverThumbMimeType: doc.coverThumbBlob?.type || 'image/jpeg',
-      totalSizeBytes: Number(doc.totalSizeBytes || 0),
-      ocrSummary: doc.ocrSummary,
-      createdAt: Number(doc.createdAt || Date.now()),
-      updatedAt: Number(doc.updatedAt || Date.now()),
-    });
-  }
-
-  const scannedPages: SerializedScannedPage[] = [];
-  for (const page of rawScannedPages) {
-    if (!page?.id || !page.docId) continue;
-    const origBytes = page.originalBlob instanceof Blob ? await blobToBytes(page.originalBlob) : new Uint8Array(0);
-    const procBytes = page.processedBlob instanceof Blob ? await blobToBytes(page.processedBlob) : new Uint8Array(0);
-    const thumbBytes = page.thumbBlob instanceof Blob ? await blobToBytes(page.thumbBlob) : new Uint8Array(0);
-    scannedPages.push({
-      id: page.id,
-      docId: page.docId,
-      order: Number(page.order || 0),
-      originalBase64: origBytes.byteLength > 0 ? bytesToBase64(origBytes) : '',
-      originalMimeType: page.originalBlob?.type || 'image/jpeg',
-      processedBase64: procBytes.byteLength > 0 ? bytesToBase64(procBytes) : '',
-      processedMimeType: page.processedBlob?.type || 'image/jpeg',
-      thumbBase64: thumbBytes.byteLength > 0 ? bytesToBase64(thumbBytes) : '',
-      thumbMimeType: page.thumbBlob?.type || 'image/jpeg',
-      quad: page.quad,
-      filter: page.filter,
-      rotation: page.rotation,
-      adjustments: page.adjustments,
-      width: Number(page.width || 1),
-      height: Number(page.height || 1),
-      ocrText: page.ocrText,
-      createdAt: Number(page.createdAt || Date.now()),
-    });
-  }
-
   const remappedNotes = rewriteNotesAttachmentIds(allNotes, exportAttachmentIdRemap);
   const textNotes = remappedNotes.filter((n) => n.noteType !== 'checklist');
   const todoNotes = remappedNotes.filter((n) => n.noteType === 'checklist');
@@ -902,25 +847,12 @@ async function buildBackupPayloadInternal(options: {
     activities: rawActivities,
     poOrders: purchaseOrders,
     ...(options.includePOFiles ? { poFiles } : {}),
-    ...(scannedDocs.length > 0 ? { scannedDocs } : {}),
-    ...(scannedPages.length > 0 ? { scannedPages } : {}),
     ...(poReminderSettings ? { poReminderSettings } : {}),
     ...(hasCompanyProfile(companyProfile) ? { companyProfile } : {}),
     ...(customNoteTemplates.length > 0 ? { customNoteTemplates } : {}),
     settings,
     ...(secrets ? { secrets } : {}),
-    manifest: {
-      ...manifest,
-      ...(scannedDocs.length > 0
-        ? {
-            scannedDocs: {
-              total: scannedDocs.length,
-              totalPages: scannedPages.length,
-              totalBytes: scannedDocs.reduce((sum, d) => sum + (d.totalSizeBytes || 0), 0),
-            },
-          }
-        : {}),
-    },
+    manifest,
   };
 
   const payloadStr = JSON.stringify(payload);
@@ -933,8 +865,6 @@ async function buildBackupPayloadInternal(options: {
     attachments: attachments.length,
     poOrders: purchaseOrders.length,
     poFiles: poFiles.length,
-    scannedDocs: scannedDocs.length,
-    scannedPages: scannedPages.length,
     customTemplates: customNoteTemplates.length,
   };
 
@@ -1393,8 +1323,6 @@ async function importFullBackup(
     const existingAttachments = ((preStores[STORES.ATTACHMENTS] as StoredAttachment[]) || []).map((x) => ({ ...x }));
     const existingPOs = ((preStores[STORES.PURCHASE_ORDERS] as PurchaseOrderRecord[]) || []).map((x) => ({ ...x }));
     const existingPOFiles = ((preStores[STORES.PO_FILES] as StoredPOFile[]) || []).map((x) => ({ ...x }));
-    const existingScannedDocs = ((preStores[STORES.SCANNED_DOCS] as ScannedDocument[]) || []).map((x) => ({ ...x }));
-    const existingScannedPages = ((preStores[STORES.SCANNED_PAGES] as ScannedPage[]) || []).map((x) => ({ ...x }));
 
     const rawLocalStorage: Record<string, string | null> = {};
     try {
@@ -1416,8 +1344,6 @@ async function importFullBackup(
         [STORES.ATTACHMENTS]: existingAttachments.map((x) => ({ ...x })),
         [STORES.PURCHASE_ORDERS]: existingPOs.map((x) => ({ ...x })),
         [STORES.PO_FILES]: existingPOFiles.map((x) => ({ ...x })),
-        [STORES.SCANNED_DOCS]: existingScannedDocs.map((x) => ({ ...x })),
-        [STORES.SCANNED_PAGES]: existingScannedPages.map((x) => ({ ...x })),
       },
       rawLocalStorage,
       uiState: {
@@ -1489,16 +1415,6 @@ async function importFullBackup(
       isReplaceMode && !preserveReferencedBinariesOnReplace
         ? []
         : existingPOFiles.map((x) => [x.id, { ...x }])
-    );
-    const stagedScannedDocs = new Map<string, ScannedDocument>(
-      isReplaceMode && !preserveReferencedBinariesOnReplace
-        ? []
-        : existingScannedDocs.map((x) => [x.id, { ...x }])
-    );
-    const stagedScannedPages = new Map<string, ScannedPage>(
-      isReplaceMode && !preserveReferencedBinariesOnReplace
-        ? []
-        : existingScannedPages.map((x) => [x.id, { ...x }])
     );
 
     const existingLinksList = isReplaceMode ? [] : existingLinks;
@@ -1945,63 +1861,9 @@ async function importFullBackup(
         }
       }
 
-      // 4i. Document Scanner stores (SCANNED_DOCS + SCANNED_PAGES)
-      const incomingScannedDocs = Array.isArray(payload.scannedDocs) ? payload.scannedDocs : [];
-      const incomingScannedPages = Array.isArray(payload.scannedPages) ? payload.scannedPages : [];
-      if (incomingScannedDocs.length > 0 || incomingScannedPages.length > 0) {
-        progress('Đang khôi phục tài liệu Scanner...');
-        if (isReplaceMode) {
-          stagedScannedDocs.clear();
-          stagedScannedPages.clear();
-        }
-        for (const sdoc of incomingScannedDocs) {
-          if (!sdoc || typeof sdoc !== 'object' || !sdoc.id) continue;
-          if (!isReplaceMode && stagedScannedDocs.has(sdoc.id) && conflictStrategy === 'skip') {
-            result.skipped++;
-            continue;
-          }
-          const coverBytes = sdoc.coverThumbBase64 ? base64ToBytes(sdoc.coverThumbBase64) : new Uint8Array(0);
-          stagedScannedDocs.set(sdoc.id, {
-            id: sdoc.id,
-            title: sdoc.title || 'Tài liệu quét',
-            tags: Array.isArray(sdoc.tags) ? sdoc.tags : [],
-            pageIds: Array.isArray(sdoc.pageIds) ? sdoc.pageIds : [],
-            pageCount: Number(sdoc.pageCount || 0),
-            coverThumbBlob: bytesToBlob(coverBytes, sdoc.coverThumbMimeType || 'image/jpeg'),
-            totalSizeBytes: Number(sdoc.totalSizeBytes || 0),
-            ocrSummary: sdoc.ocrSummary,
-            createdAt: Number(sdoc.createdAt || now),
-            updatedAt: Number(sdoc.updatedAt || now),
-          });
-        }
-        for (const spage of incomingScannedPages) {
-          if (!spage || typeof spage !== 'object' || !spage.id || !spage.docId) continue;
-          if (!isReplaceMode && stagedScannedPages.has(spage.id) && conflictStrategy === 'skip') {
-            continue;
-          }
-          const origBytes = spage.originalBase64 ? base64ToBytes(spage.originalBase64) : new Uint8Array(0);
-          const procBytes = spage.processedBase64 ? base64ToBytes(spage.processedBase64) : origBytes;
-          const thumbBytes = spage.thumbBase64 ? base64ToBytes(spage.thumbBase64) : procBytes;
-          stagedScannedPages.set(spage.id, {
-            id: spage.id,
-            docId: spage.docId,
-            order: Number(spage.order || 0),
-            originalBlob: bytesToBlob(origBytes, spage.originalMimeType || 'image/jpeg'),
-            processedBlob: bytesToBlob(procBytes, spage.processedMimeType || 'image/jpeg'),
-            thumbBlob: bytesToBlob(thumbBytes, spage.thumbMimeType || 'image/jpeg'),
-            quad: spage.quad,
-            filter: spage.filter || 'magic_color',
-            rotation: spage.rotation || 0,
-            adjustments: spage.adjustments || { brightness: 0, contrast: 0, sharpness: 25 },
-            width: Number(spage.width || 1),
-            height: Number(spage.height || 1),
-            ocrText: spage.ocrText,
-            createdAt: Number(spage.createdAt || now),
-          });
-        }
-      }
+      // Legacy backups containing `scannedDocs` / `scannedPages` are ignored safely (stores removed in DB v9).
 
-      // Step 5: SINGLE ATOMIC MULTI-STORE INDEXEDDB COMMIT (all 10 stores in 1 transaction!)
+      // Step 5: SINGLE ATOMIC MULTI-STORE INDEXEDDB COMMIT (all 8 stores in 1 transaction!)
       progress('Đang ghi nguyên tử toàn bộ cơ sở dữ liệu...');
       await idbReplaceAllStoresAtomic({
         [STORES.LINKS]: Array.from(stagedLinks.values()),
@@ -2012,8 +1874,6 @@ async function importFullBackup(
         [STORES.ATTACHMENTS]: Array.from(stagedAttachments.values()),
         [STORES.PURCHASE_ORDERS]: Array.from(stagedPOs.values()),
         [STORES.PO_FILES]: Array.from(stagedPOFiles.values()),
-        [STORES.SCANNED_DOCS]: Array.from(stagedScannedDocs.values()),
-        [STORES.SCANNED_PAGES]: Array.from(stagedScannedPages.values()),
       });
 
       // Step 6: Restore Company Profile (logo PNG + enterprise details)

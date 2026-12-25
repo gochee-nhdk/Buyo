@@ -28,6 +28,7 @@ import {
   getLegacyFmStorageStatus,
   cleanupLegacyFmStorage,
   resetMigrationRuntimeStateForTests,
+  ensureWorkspaceSchema,
 } from './dbMigration';
 
 function assert(condition: unknown, message: string): void {
@@ -542,7 +543,53 @@ async function runTests(): Promise<void> {
     }
   }
 
-  console.log('✅ All 6 Zero-Data-Loss DB migration & fault-injection scenarios passed!');
+  // Scenario 7: Workspace DB v8 -> v9 upgrade cleanly drops legacy scanned_docs & scanned_pages without touching any other store
+  {
+    resetMigrationRuntimeStateForTests();
+    const fakeIdb = createFakeIndexedDb();
+    const fakeLs = createFakeLocalStorage();
+    fakeLs.storage.setItem(DB_MIGRATION_FLAG_KEY, 'done');
+    fakeIdb.seedDb(BUYO_DB_NAMES.WORKSPACE, 8, {
+      links: { keyPath: 'id', items: [{ value: { id: 'l1', hangMuc: 'Portal', link: 'https://buyo.app' } }] },
+      accounts: { keyPath: 'id', items: [{ value: { id: 'a1', software: 'SAP', username: 'admin' } }] },
+      stores: { keyPath: 'id', items: [{ value: { id: 's1', storeCode: 'FM01', address: 'HCMC' } }] },
+      activities: { keyPath: 'id', items: [{ value: { id: 'act1', action: 'create' } }] },
+      notes: { keyPath: 'id', items: [{ value: { id: 'n1', title: 'Keep Me' } }] },
+      attachments: { keyPath: 'id', items: [{ value: { id: 'att1', name: 'doc.pdf' } }] },
+      purchase_orders: { keyPath: 'id', items: [{ value: { id: 'po1', poNumber: 'PO-124442' } }] },
+      po_files: { keyPath: 'id', items: [{ value: { id: 'pf1', poId: 'po1' } }] },
+      scanned_docs: { keyPath: 'id', items: [{ value: { id: 'sdoc1', title: 'Legacy Scan' } }] },
+      scanned_pages: { keyPath: 'id', items: [{ value: { id: 'spage1', docId: 'sdoc1' } }] },
+    });
+    const restore = installGlobals(fakeIdb.factory, fakeLs.storage);
+    try {
+      const upgradedDb = await new Promise<IDBDatabase>((resolve, reject) => {
+        const req = fakeIdb.factory.open(BUYO_DB_NAMES.WORKSPACE, 9);
+        req.onupgradeneeded = () => {
+          ensureWorkspaceSchema(req.result, req.transaction);
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+      try {
+        assert(upgradedDb.version === 9, `7.1 Expected DB version 9, got ${upgradedDb.version}`);
+        assert(!upgradedDb.objectStoreNames.contains('scanned_docs'), '7.2 Legacy scanned_docs store deleted on v8->v9 upgrade');
+        assert(!upgradedDb.objectStoreNames.contains('scanned_pages'), '7.3 Legacy scanned_pages store deleted on v8->v9 upgrade');
+        const preservedStores = ['links', 'accounts', 'stores', 'activities', 'notes', 'attachments', 'purchase_orders', 'po_files'];
+        const dbSnap = fakeIdb.databases.get(BUYO_DB_NAMES.WORKSPACE);
+        for (const storeName of preservedStores) {
+          assert(upgradedDb.objectStoreNames.contains(storeName), `7.4 Store ${storeName} preserved on v8->v9 upgrade`);
+          assert((dbSnap?.stores.get(storeName)?.records.size ?? 0) === 1, `7.5 Store ${storeName} record intact after v8->v9 upgrade`);
+        }
+      } finally {
+        upgradedDb.close();
+      }
+    } finally {
+      restore();
+    }
+  }
+
+  console.log('✅ All 7 Zero-Data-Loss DB migration & v8->v9 upgrade scenarios passed!');
 }
 
 runTests().catch((err) => {

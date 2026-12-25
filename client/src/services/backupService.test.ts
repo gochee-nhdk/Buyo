@@ -1254,6 +1254,42 @@ async function runTests() {
       Object.defineProperty(globalThis, 'navigator', { configurable: true, value: prevNav });
     }
 
+    // 25. Backward compatibility: legacy .buyobackup containing removed scannedDocs/scannedPages restores cleanly without error
+    const legacyScannerPayload = JSON.stringify({
+      links: [{ id: 'legacy_scan_link_1', hangMuc: 'Legacy Compatible Link', link: 'https://buyo.app', createdAt: '2026-12-24T00:00:00Z', updatedAt: '2026-12-24T00:00:00Z' }],
+      accounts: [],
+      stores: [],
+      notes: [],
+      attachments: [],
+      activities: [],
+      poOrders: [],
+      scannedDocs: [{ id: 'sdoc_legacy_1', title: 'Old Scan Doc', pageIds: ['spage_legacy_1'], pageCount: 1 }],
+      scannedPages: [{ id: 'spage_legacy_1', docId: 'sdoc_legacy_1', order: 0 }],
+      settings: { theme: 'light' },
+    });
+    const legacyScannerFile: FMBackupFile = {
+      header: {
+        version: '1.3',
+        appName: BUYO_BACKUP_APP_NAME,
+        exportedAt: '2026-12-24T00:00:00Z',
+        checksum: await cryptoService.sha256(legacyScannerPayload),
+        encrypted: false,
+        totalItems: { links: 1, accounts: 0, stores: 0, notes: 0, todos: 0, attachments: 0, poOrders: 0 },
+      },
+      payload: legacyScannerPayload,
+    };
+    const legacyScannerImportRes = await backupService.importFullBackup(legacyScannerFile, {
+      conflictStrategy: 'merge',
+      restoreSettings: false,
+      skipPreRestoreSnapshot: true,
+    });
+    assert(
+      legacyScannerImportRes.success === true &&
+        legacyScannerImportRes.errors.length === 0 &&
+        legacyScannerImportRes.links === 1,
+      '25.1: Legacy .buyobackup containing removed scannedDocs/scannedPages restores cleanly without errors'
+    );
+
     clearCustomNoteTemplates({ triggerSync: false });
   } finally {
     closeStorageSyncChannel();

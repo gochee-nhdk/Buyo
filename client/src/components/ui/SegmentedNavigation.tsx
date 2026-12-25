@@ -18,7 +18,7 @@ interface SegmentedNavigationProps {
   className?: string;
 }
 
-/** Shared segmented navigation used by workspace sheets, settings sections, and scanner studio. */
+/** Shared segmented navigation used by workspace sheets and settings sections. */
 export const SegmentedNavigation: React.FC<SegmentedNavigationProps> = ({
   items,
   activeId,

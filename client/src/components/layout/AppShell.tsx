@@ -15,8 +15,7 @@ import {
   SFSidebarLeft,
   SFSquareAndPencil,
 } from '@/components/ui/AppleIcon';
-import { SFLock } from 'sf-symbols-lib';
-import { SFDocumentViewfinderFill } from 'sf-symbols-lib/monochrome';
+import { SFLock, SFExclamationmarkTriangleFill } from 'sf-symbols-lib';
 
 const loadCommandPalette = () =>
   import('@/components/ui/command-palette').then((m) => ({ default: m.CommandPalette }));
@@ -27,9 +26,6 @@ const loadQuickNoteWindow = () =>
 const loadPurchaseOrdersPage = () =>
   import('@/features/po/PurchaseOrdersPage').then((m) => ({ default: m.PurchaseOrdersPage }));
 const prefetchPurchaseOrdersPage = loadPurchaseOrdersPage;
-const loadScannerPage = () =>
-  import('@/features/scanner/ScannerPage').then((m) => ({ default: m.ScannerPage }));
-const prefetchScannerPage = loadScannerPage;
 const loadSettingsPage = () =>
   import('@/features/settings/SettingsPage').then((m) => ({ default: m.SettingsPage }));
 const prefetchSettingsPage = loadSettingsPage;
@@ -40,7 +36,6 @@ const CommandPalette = React.lazy(loadCommandPalette);
 const ExcelImportModal = React.lazy(loadExcelImportModal);
 const QuickNoteWindow = React.lazy(loadQuickNoteWindow);
 const PurchaseOrdersPage = React.lazy(loadPurchaseOrdersPage);
-const ScannerPage = React.lazy(loadScannerPage);
 const SettingsPage = React.lazy(loadSettingsPage);
 import { useUiStore, resolveTheme } from '@/stores/ui-store';
 import { toggleThemeWithIris } from '@/lib/themeTransition';
@@ -62,14 +57,12 @@ import { autoBackupManager, trimAutoSnapshots } from '@/services/autoBackupManag
 const navItems = [
   { to: '/', label: 'Bàn làm việc', icon: <SFSquareGrid2x2Fill size={16} /> },
   { to: '/purchase-orders', label: 'Quản lý PO', icon: <SFShippingboxFill size={16} /> },
-  { to: '/scanner', label: 'Scanner', icon: <SFDocumentViewfinderFill size={17} /> },
   { to: '/settings', label: 'Cài đặt', icon: <SFGearshapeFill size={16} /> },
 ];
 
 const PAGE_TITLES: Record<string, string> = {
   '/': 'Bàn làm việc',
   '/purchase-orders': 'Quản lý PO',
-  '/scanner': 'Scanner',
   '/settings': 'Cài đặt',
 };
 
@@ -79,48 +72,10 @@ const isApplePlatform = (): boolean => {
   return /Mac|iPhone|iPad|iPod/i.test(platform);
 };
 
-type RouteSkeletonVariant = 'workspace' | 'po' | 'scanner' | 'settings';
+type RouteSkeletonVariant = 'workspace' | 'po' | 'settings';
 
 /** Borderless Apple 2027 grouped-inset skeleton matching SettingsPage geometry 1:1 */
 const RouteMountSkeleton: React.FC<{ variant?: RouteSkeletonVariant }> = ({ variant = 'workspace' }) => {
-  if (variant === 'scanner') {
-    return (
-      <div
-        role="status"
-        aria-busy="true"
-        aria-label="Đang tải Scanner"
-        className="w-full page-glide-enter"
-      >
-        <div className="sticky-liquid-header -mx-4 sm:-mx-5 lg:-mx-6 px-4 sm:px-5 lg:px-6 py-3">
-          <div className="max-w-7xl mx-auto flex items-center justify-between gap-4">
-            <div className="h-[38px] w-44 rounded-full bg-black/[0.06] dark:bg-white/[0.08]" />
-            <div className="flex items-center gap-2">
-              <div className="h-[38px] w-32 rounded-full bg-black/[0.05] dark:bg-white/[0.06]" />
-              <div className="h-[38px] w-28 rounded-full bg-black/[0.07] dark:bg-white/[0.09]" />
-            </div>
-          </div>
-        </div>
-        <div className="max-w-7xl mx-auto space-y-4 mt-4">
-          <div className="glass-material rounded-[20px] p-3.5 flex items-center justify-between">
-            <div className="h-9 w-80 rounded-full bg-black/[0.05] dark:bg-white/[0.06]" />
-            <div className="h-4 w-28 rounded-full bg-black/[0.05] dark:bg-white/[0.06]" />
-          </div>
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
-            {Array.from({ length: 5 }).map((_, idx) => (
-              <div
-                key={idx}
-                className="glass-material rounded-[20px] p-3 space-y-3"
-              >
-                <div className="aspect-[3/4] rounded-[14px] bg-black/[0.05] dark:bg-white/[0.06]" />
-                <div className="h-3.5 w-3/4 rounded-full bg-black/[0.06] dark:bg-white/[0.08]" />
-                <div className="h-3 w-1/2 rounded-full bg-black/[0.04] dark:bg-white/[0.05]" />
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-    );
-  }
   if (variant === 'settings') {
     const bar = 'bg-black/[0.055] dark:bg-white/[0.065]';
     const barSoft = 'bg-black/[0.04] dark:bg-white/[0.045]';
@@ -322,7 +277,6 @@ export const AppShell: React.FC = () => {
 
     const warmFrequentChunks = () => {
       void prefetchPurchaseOrdersPage().catch(() => {});
-      void prefetchScannerPage().catch(() => {});
       void prefetchSettingsPage().catch(() => {});
       void loadCommandPalette().catch(() => {});
       void loadExcelImportModal().catch(() => {});
@@ -432,7 +386,15 @@ export const AppShell: React.FC = () => {
 
         toast(
           (t) => (
-            <div className="flex items-center gap-3 text-[13px]">
+            <div className="flex items-center gap-2.5 text-[13px]">
+              <div
+                aria-hidden="true"
+                className={`shrink-0 flex items-center justify-center w-6 h-6 rounded-full text-white ${
+                  level === 'critical' ? 'bg-[#ff3b30]' : 'bg-[#ff9500]'
+                }`}
+              >
+                <SFExclamationmarkTriangleFill size={13} />
+              </div>
               <span className="leading-snug">
                 {level === 'critical'
                   ? `Bộ nhớ trình duyệt gần đầy (${pct}% · ${usedLabel}/${quotaLabel}). Đã tự dọn bản chụp cũ - hãy xuất .buyobackup ngay.`
@@ -453,7 +415,6 @@ export const AppShell: React.FC = () => {
           {
             id: 'buyo-storage-quota-warning',
             duration: level === 'critical' ? 14000 : 10000,
-            icon: level === 'critical' ? '🚨' : '⚠️',
           }
         );
       } catch {
@@ -533,31 +494,26 @@ export const AppShell: React.FC = () => {
   const deferredSearch = useDeferredValue(location.search);
   const isWorkspaceRoute = location.pathname === '/';
   const isPORoute = location.pathname === '/purchase-orders';
-  const isScannerRoute = location.pathname === '/scanner';
   const isSettingsRoute = location.pathname === '/settings';
   const isWorkspaceVisible = deferredPathname === '/';
   const isPOVisible = deferredPathname === '/purchase-orders';
-  const isScannerVisible = deferredPathname === '/scanner';
   const isSettingsVisible = deferredPathname === '/settings';
-  const isPrimaryKeepAliveRoute = isWorkspaceVisible || isPOVisible || isScannerVisible || isSettingsVisible;
+  const isPrimaryKeepAliveRoute = isWorkspaceVisible || isPOVisible || isSettingsVisible;
   const [hasVisitedWorkspace, setHasVisitedWorkspace] = useState(isWorkspaceRoute);
   const [hasVisitedPO, setHasVisitedPO] = useState(isPORoute);
-  const [hasVisitedScanner, setHasVisitedScanner] = useState(isScannerRoute);
   const [hasVisitedSettings, setHasVisitedSettings] = useState(isSettingsRoute);
   const scrollPositionsRef = useRef<Record<string, number>>({});
   const prevPathRef = useRef<string>(location.pathname);
   // Freeze each keep-alive route's search string while hidden so React.memo skips 100% of hidden-route renders
   const workspaceSearchRef = useRef<string>(isWorkspaceRoute ? location.search : '');
   const poSearchRef = useRef<string>(isPORoute ? location.search : '');
-  const scannerSearchRef = useRef<string>(isScannerRoute ? location.search : '');
   const settingsSearchRef = useRef<string>(isSettingsRoute ? location.search : '');
   if (isWorkspaceVisible) workspaceSearchRef.current = deferredSearch;
   if (isPOVisible) poSearchRef.current = deferredSearch;
-  if (isScannerVisible) scannerSearchRef.current = deferredSearch;
   if (isSettingsVisible) settingsSearchRef.current = deferredSearch;
 
   // Mount newly visited primary routes immediately inside startTransition (0ms artificial delay)
-  // so switching between Workspace, PO, Scanner, and Settings never flashes an unnecessary skeleton.
+  // so switching between Workspace, PO, and Settings never flashes an unnecessary skeleton.
   useEffect(() => {
     if (isWorkspaceRoute && !hasVisitedWorkspace) {
       React.startTransition(() => setHasVisitedWorkspace(true));
@@ -568,16 +524,11 @@ export const AppShell: React.FC = () => {
       React.startTransition(() => setHasVisitedPO(true));
       return;
     }
-    if (isScannerRoute && !hasVisitedScanner) {
-      void prefetchScannerPage().catch(() => {});
-      React.startTransition(() => setHasVisitedScanner(true));
-      return;
-    }
     if (isSettingsRoute && !hasVisitedSettings) {
       void prefetchSettingsPage().catch(() => {});
       React.startTransition(() => setHasVisitedSettings(true));
     }
-  }, [isWorkspaceRoute, isPORoute, isScannerRoute, isSettingsRoute, hasVisitedWorkspace, hasVisitedPO, hasVisitedScanner, hasVisitedSettings]);
+  }, [isWorkspaceRoute, isPORoute, isSettingsRoute, hasVisitedWorkspace, hasVisitedPO, hasVisitedSettings]);
 
   // Exact uniform sidebar item geometry (h-10 = 40px + gap-1.5 = 6px => 46px stride)
   // Derive index directly from navItems so adding/reordering routes can never desync the sliding pill
@@ -780,8 +731,6 @@ export const AppShell: React.FC = () => {
                     ? () => void prefetchSettingsPage().catch(() => {})
                     : item.to === '/purchase-orders'
                     ? () => void prefetchPurchaseOrdersPage().catch(() => {})
-                    : item.to === '/scanner'
-                    ? () => void prefetchScannerPage().catch(() => {})
                     : undefined
                 }
                 aria-label={isSidebarCollapsed ? item.label : undefined}
@@ -1028,21 +977,6 @@ export const AppShell: React.FC = () => {
             </div>
           ) : isPOVisible ? (
             <RouteMountSkeleton variant="po" />
-          ) : null}
-          {hasVisitedScanner ? (
-            <div
-              aria-hidden={!isScannerVisible}
-              style={isScannerVisible ? { contentVisibility: 'visible', contain: 'layout style' } : { contentVisibility: 'hidden', contain: 'strict' }}
-              className={isScannerVisible ? 'relative pt-4 sm:pt-5 lg:pt-6 opacity-100 transition-opacity duration-150 ease-out' : 'absolute inset-x-0 top-0 h-0 overflow-hidden opacity-0 pointer-events-none select-none'}
-            >
-              <ErrorBoundary compact fallbackTitle="Scanner gặp sự cố hiển thị">
-                <React.Suspense fallback={<RouteMountSkeleton variant="scanner" />}>
-                  <ScannerPage isActive={isScannerVisible} routeSearch={scannerSearchRef.current} />
-                </React.Suspense>
-              </ErrorBoundary>
-            </div>
-          ) : isScannerVisible ? (
-            <RouteMountSkeleton variant="scanner" />
           ) : null}
           {hasVisitedSettings ? (
             <div

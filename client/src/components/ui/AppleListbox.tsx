@@ -5,7 +5,6 @@ import { SFChevronDown, SFCheckmark, SFPlus } from 'sf-symbols-lib';
 import { useAnchoredPopover } from '@/hooks/useAnchoredPopover';
 import { useAnimatedPresence } from '@/hooks/useAnimatedPresence';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
-import { motionTokens } from '@/lib/motion';
 import { zIndexTokens } from '@/lib/designTokens';
 
 export interface AppleListboxOption {

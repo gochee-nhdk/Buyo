@@ -983,6 +983,26 @@ async function runTests() {
     '17.7 (Export Card Press Isolation + SW Asset MIME Guard + PO Manual AppleDatePicker + PO Detail Single Grand Total): Export cards stay static, SegmentedNavigation animates tabs, SW blocks HTML cache poisoning, PO Manual form uses AppleDatePicker, and PO Detail displays Tổng tiền hàng strictly once'
   );
 
+  const routesSrc = fs.readFileSync(path.join(srcRoot, 'app', 'routes.tsx'), 'utf8');
+  const indexedDbSrc = fs.readFileSync(path.join(srcRoot, 'services', 'storage', 'indexedDb.ts'), 'utf8');
+  assert(
+    !fs.existsSync(path.join(srcRoot, 'features', 'scanner')) &&
+      !fs.existsSync(path.join(srcRoot, 'services', 'scanner')) &&
+      !fs.existsSync(path.join(srcRoot, 'services', 'scannerStorageService.ts')) &&
+      !fs.existsSync(path.join(srcRoot, 'stores', 'scanner-store.ts')) &&
+      !fs.existsSync(path.join(srcRoot, 'types', 'scanner.ts')) &&
+      !routesSrc.includes('path="scanner"') &&
+      !appShellSrc.includes('ScannerPage') &&
+      !appShellSrc.includes("'/scanner'") &&
+      !appShellSrc.includes('🚨') &&
+      !appShellSrc.includes('⚠️') &&
+      !cmdPaletteSrc.includes('useScannerStore') &&
+      indexedDbSrc.includes('const DB_VERSION = 9;') &&
+      indexedDbSrc.includes("db.deleteObjectStore('scanned_docs')") &&
+      indexedDbSrc.includes("db.deleteObjectStore('scanned_pages')"),
+    '17.8 (Clean Scanner Removal + DB v9 Migration + Zero Toast Emojis): All scanner files/routes/stores removed, DB v9 drops legacy scanner stores, and AppShell uses SF Symbols instead of OS emojis'
+  );
+
   console.log('\n=== ALL COMMERCIAL RELEASE QA UNIT TESTS PASSED! ===');
 }
 

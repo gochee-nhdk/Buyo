@@ -29,7 +29,6 @@ import {
   SFSparkles,
   SFShippingboxFill,
 } from 'sf-symbols-lib';
-import { SFDocumentViewfinderFill } from 'sf-symbols-lib/monochrome';
 import toast from 'react-hot-toast';
 import { formatStoreSummary } from '@/features/workspace/utils/storeFormat';
 import { dataService } from '@/services/dataService';
@@ -42,7 +41,6 @@ import {
 import { useUiStore, resolveTheme } from '@/stores/ui-store';
 import { useNoteStore } from '@/stores/note-store';
 import { usePOStore } from '@/stores/po-store';
-import { useScannerStore } from '@/stores/scanner-store';
 import { useSecurityStore } from '@/stores/security-store';
 import { cn, sanitizeUrl } from '@/lib/utils';
 import { copySensitiveToClipboard } from '@/lib/clipboardSecurity';
@@ -58,10 +56,10 @@ export interface CommandPaletteProps {
   onOpenImportModal?: () => void;
 }
 
-type FilterCategory = 'all' | 'po' | 'scanner' | 'note' | 'link' | 'account' | 'store' | 'setting' | 'action';
+type FilterCategory = 'all' | 'po' | 'note' | 'link' | 'account' | 'store' | 'setting' | 'action';
 
 interface PaletteItem {
-  type: 'po' | 'scanner' | 'note' | 'link' | 'account' | 'store' | 'setting' | 'action' | 'nav';
+  type: 'po' | 'note' | 'link' | 'account' | 'store' | 'setting' | 'action' | 'nav';
   id: string;
   label: string;
   sub?: string;
@@ -73,7 +71,6 @@ interface PaletteItem {
   noteId?: string;
   poId?: string;
   poNumber?: string;
-  scanDocId?: string;
   copyText?: string;
   copyLabel?: string;
   icon: React.ReactNode;
@@ -188,7 +185,6 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   const [stores, setStores] = useState<StoreItem[]>([]);
   const notes = useNoteStore((s) => s.notes);
   const orders = usePOStore((s) => s.orders);
-  const scannedDocs = useScannerStore((s) => s.documents);
   const isLocked = useSecurityStore((s) => s.isLocked);
   const dataDirtyRef = useRef(true);
   const previousFocusRef = useRef<HTMLElement | null>(null);
@@ -294,14 +290,10 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     setActiveCategory('all');
     setSelectedIndex(-1);
 
-    // Lazily warm PO & Scanner store caches without delaying Spotlight open
+    // Lazily warm PO store cache without delaying Spotlight open
     const poState = usePOStore.getState();
     if (!poState.initialized && !poState.loading) {
       void poState.loadOrders().catch(() => {});
-    }
-    const scannerState = useScannerStore.getState();
-    if (!scannerState.initialized && !scannerState.loading) {
-      void scannerState.loadDocuments().catch(() => {});
     }
 
     if (dataDirtyRef.current) {
@@ -497,18 +489,6 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         icon: <SFShippingboxFill size={16} />,
         iconBg: 'bg-orange-500/12 dark:bg-orange-500/20',
         iconColor: 'text-orange-600 dark:text-orange-400',
-      },
-      {
-        type: 'nav',
-        id: 'nav-scanner',
-        label: 'Scanner',
-        sub: 'Quét hợp đồng nhiều trang chống mờ, xuất PDF không đóng dấu mờ',
-        tag: 'Trang',
-        searchText: 'quet tai lieu scanner camscanner pdf hop dong hdmb dntt',
-        path: '/scanner',
-        icon: <SFDocumentViewfinderFill size={16} />,
-        iconBg: 'bg-sky-500/12 dark:bg-sky-500/20',
-        iconColor: 'text-sky-600 dark:text-sky-400',
       },
       {
         type: 'nav',
@@ -870,21 +850,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         .map((entry) => entry.item);
     };
 
-    const allScannedDocs: PaletteItem[] = scannedDocs.map((doc) => ({
-      type: 'scanner',
-      id: doc.id,
-      scanDocId: doc.id,
-      label: doc.title,
-      sub: `${doc.pageCount} trang${doc.tags.length ? ` · ${doc.tags.join(', ')}` : ''}${doc.ocrSummary ? ` · ${doc.ocrSummary.slice(0, 70)}` : ''}`,
-      tag: doc.tags[0] || 'Tài liệu scan',
-      searchText: `${doc.tags.join(' ')} ${doc.ocrSummary || ''} tai lieu scan quet pdf`,
-      icon: <SFDocumentViewfinderFill size={15} />,
-      iconBg: 'bg-sky-500/12 dark:bg-sky-500/20',
-      iconColor: 'text-sky-600 dark:text-sky-400',
-    }));
-
     const matchedPOs = filterAndSort(allPOs);
-    const matchedScannedDocs = filterAndSort(allScannedDocs);
     const matchedNotes = filterAndSort(allNotes);
     const matchedLinks = filterAndSort(allLinks);
     const matchedAccounts = filterAndSort(allAccounts);
@@ -895,7 +861,6 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     const countsObj: Record<FilterCategory, number> = {
       all:
         matchedPOs.length +
-        matchedScannedDocs.length +
         matchedNotes.length +
         matchedLinks.length +
         matchedAccounts.length +
@@ -903,7 +868,6 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         matchedSettings.length +
         matchedActions.length,
       po: matchedPOs.length,
-      scanner: matchedScannedDocs.length,
       note: matchedNotes.length,
       link: matchedLinks.length,
       account: matchedAccounts.length,
@@ -918,7 +882,6 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         // Rank all matched items globally by score so the best match always floats to the top
         const combined = [
           ...matchedPOs,
-          ...matchedScannedDocs,
           ...matchedNotes,
           ...matchedLinks,
           ...matchedAccounts,
@@ -944,8 +907,6 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       }
     } else if (activeCategory === 'po') {
       list = matchedPOs;
-    } else if (activeCategory === 'scanner') {
-      list = matchedScannedDocs;
     } else if (activeCategory === 'note') {
       list = matchedNotes;
     } else if (activeCategory === 'link') {
@@ -961,7 +922,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     }
 
     return { results: list, counts: countsObj };
-  }, [query, activeCategory, orders, scannedDocs, notes, links, accounts, stores, settingItems, systemActions, navItems]);
+  }, [query, activeCategory, orders, notes, links, accounts, stores, settingItems, systemActions, navItems]);
 
   // Reset highlight & scroll on query/category change: only auto-highlight when user actively typed a query
   useEffect(() => {
@@ -993,13 +954,6 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
             useNoteStore.getState().openNote(targetNoteId);
           });
         }
-        return;
-      }
-
-      if (item.type === 'scanner' && item.scanDocId) {
-        const targetDocId = item.scanDocId;
-        handleClose();
-        navigate(`/scanner?doc=${encodeURIComponent(targetDocId)}`);
         return;
       }
 
@@ -1076,7 +1030,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         handleClose();
       } else if (e.key === 'Tab') {
         e.preventDefault();
-        const catKeys: FilterCategory[] = ['all', 'po', 'scanner', 'note', 'link', 'account', 'store', 'setting', 'action'];
+        const catKeys: FilterCategory[] = ['all', 'po', 'note', 'link', 'account', 'store', 'setting', 'action'];
         const currentIdx = catKeys.indexOf(activeCategory);
         const nextIdx = e.shiftKey
           ? (currentIdx - 1 + catKeys.length) % catKeys.length
@@ -1142,7 +1096,6 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   const filterTabs: { id: FilterCategory; label: string; count: number }[] = [
     { id: 'all', label: 'Tất cả', count: counts.all },
     { id: 'po', label: 'Đơn PO', count: counts.po },
-    { id: 'scanner', label: 'Tài liệu scan', count: counts.scanner },
     { id: 'note', label: 'Ghi chú', count: counts.note },
     { id: 'link', label: 'Links', count: counts.link },
     { id: 'account', label: 'Tài khoản', count: counts.account },

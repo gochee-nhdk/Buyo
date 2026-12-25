@@ -314,17 +314,17 @@ export function extractSheetFromWorkbook(
 
   const { frozenRows, frozenCols } = extractFreezePanes(sheet);
   let hasFormulas = false;
-  const rows: ExcelCellData[][] = new Array(renderedRows);
+  const rows: ExcelCellData[][] = Array.from({ length: renderedRows });
 
   // Precompute column letters once instead of calling XLSX.utils.encode_cell in the O(R*C) hot loop
-  const colLabels: string[] = new Array(renderedCols);
+  const colLabels: string[] = Array.from({ length: renderedCols });
   for (let c = 0; c < renderedCols; c++) {
     colLabels[c] = columnIndexToLabel(dims.startCol + c);
   }
   const hasMerges = mergeSpanMap.size > 0 || mergedHiddenSet.size > 0;
 
   for (let r = 0; r < renderedRows; r++) {
-    const rowArr: ExcelCellData[] = new Array(renderedCols);
+    const rowArr: ExcelCellData[] = Array.from({ length: renderedCols });
     const rowNumStr = String(dims.startRow + r + 1);
     for (let c = 0; c < renderedCols; c++) {
       if (hasMerges) {
