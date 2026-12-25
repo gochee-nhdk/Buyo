@@ -692,7 +692,7 @@ export const AppShell: React.FC = () => {
             aria-label="Làm mới ứng dụng và dọn bộ nhớ tạm"
           >
             <div className="w-[44px] h-[44px] flex items-center justify-center shrink-0 drop-shadow-[0_3px_10px_rgba(91,79,233,0.16)] group-hover:scale-[1.04] group-active:scale-95 transition-transform duration-200 ease-spring">
-              <img src="/apple-app-icon.svg?v=6" alt="Buyo" className="w-full h-full object-contain pointer-events-none" />
+              <img src="/apple-app-icon.svg?v=7" alt="Buyo" className="w-full h-full object-contain pointer-events-none" />
             </div>
             {!isSidebarCollapsed && (
               <div className="min-w-0 flex-1 flex flex-col justify-center select-none font-sans antialiased">
@@ -849,7 +849,7 @@ export const AppShell: React.FC = () => {
               title="Làm mới ứng dụng & dọn bộ nhớ tạm"
               aria-label="Làm mới ứng dụng và dọn bộ nhớ tạm"
             >
-              <img src="/apple-app-icon.svg?v=6" alt="Buyo" className="w-full h-full object-contain pointer-events-none" />
+              <img src="/apple-app-icon.svg?v=7" alt="Buyo" className="w-full h-full object-contain pointer-events-none" />
             </button>
 
             <div className="flex items-center gap-2 font-sans truncate min-w-0">
@@ -1040,7 +1040,7 @@ export const AppShell: React.FC = () => {
                   aria-label="Làm mới ứng dụng và dọn bộ nhớ tạm"
                 >
                   <div className="w-[44px] h-[44px] flex items-center justify-center shrink-0 drop-shadow-[0_3px_10px_rgba(91,79,233,0.16)] group-hover:scale-[1.04] active:scale-95 transition-transform duration-200 ease-spring">
-                    <img src="/apple-app-icon.svg?v=6" alt="Buyo" className="w-full h-full object-contain pointer-events-none" />
+                    <img src="/apple-app-icon.svg?v=7" alt="Buyo" className="w-full h-full object-contain pointer-events-none" />
                   </div>
                   <div className="min-w-0 flex-1 flex flex-col justify-center select-none font-sans antialiased">
                     <span className="font-semibold text-[16px] leading-[1.15] tracking-[-0.025em] text-[#1d1d1f] dark:text-[#f5f5f7] whitespace-nowrap group-hover:text-[#0066cc] dark:group-hover:text-[#2997ff] transition-colors duration-180">

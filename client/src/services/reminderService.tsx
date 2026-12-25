@@ -774,7 +774,7 @@ class ReminderService {
       try {
         const notif = new Notification(noteNotifTitle, {
           body: noteNotifBody,
-          icon: '/icon-192.png?v=5',
+          icon: '/icon-192.png?v=7',
         });
         notif.onclick = () => {
           window.focus();
@@ -878,7 +878,7 @@ class ReminderService {
       try {
         const notif = new Notification(taskNotifTitle, {
           body: taskNotifBody,
-          icon: '/icon-192.png?v=5',
+          icon: '/icon-192.png?v=7',
         });
         notif.onclick = () => {
           window.focus();
@@ -1056,7 +1056,7 @@ class ReminderService {
       try {
         const notif = new Notification(heading, {
           body: poBody,
-          icon: '/icon-192.png?v=5',
+          icon: '/icon-192.png?v=7',
         });
         notif.onclick = () => {
           window.focus();
@@ -1156,7 +1156,7 @@ class ReminderService {
       try {
         const notif = new Notification(heading, {
           body: overdueBody,
-          icon: '/icon-192.png?v=5',
+          icon: '/icon-192.png?v=7',
         });
         notif.onclick = () => {
           window.focus();
