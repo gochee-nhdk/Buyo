@@ -25,13 +25,31 @@ const KNOWN_SHORT_DOMAINS = new Set([
 const NON_PHONE_PREFIX_RE =
   /(?:^|[\s|;,([{-])(?:MST|Mã\s*số\s*thuế|Tax(?:\s*ID)?|STK|Số\s*TK|Tài\s*khoản|Account|CCCD|CMND|Passport|PO|SKU|Barcode|Mã\s*vạch|Mã\s*đơn|Order|Invoice|Số\s*HĐ|HĐ|VCB|Vietcombank|TCB|Techcombank|MB|MBBank|ACB|BIDV|VPBank|TPBank|VietinBank|Agribank|Sacombank|VIB|HDBank|OCB|MSB|SHB|Eximbank)\s*[:.#-]*\s*$/i;
 
+const URL_TRAILING_PUNCT = new Set(['.', ',', ';', ':', '!', '?', '…', '"', "'", ']', '}', '>']);
+
+function stripTrailingChars(input: string, chars: Set<string>): string {
+  let end = input.length;
+  while (end > 0 && chars.has(input[end - 1])) {
+    end -= 1;
+  }
+  return end === input.length ? input : input.slice(0, end);
+}
+
+function stripTrailingSlashes(input: string): string {
+  let end = input.length;
+  while (end > 0 && input.charCodeAt(end - 1) === 47) {
+    end -= 1;
+  }
+  return end === input.length ? input : input.slice(0, end);
+}
+
 function trimBalancedUrlEnd(raw: string): string {
-  let out = raw.replace(/[.,;:!?…"'\]}>]+$/, '');
+  let out = stripTrailingChars(raw, URL_TRAILING_PUNCT);
   while (out.endsWith(')')) {
     const opens = (out.match(/\(/g) || []).length;
     const closes = (out.match(/\)/g) || []).length;
     if (closes > opens) {
-      out = out.slice(0, -1).replace(/[.,;:!?…"'\]}>]+$/, '');
+      out = stripTrailingChars(out.slice(0, -1), URL_TRAILING_PUNCT);
     } else {
       break;
     }
@@ -62,7 +80,7 @@ export function extractSmartChipsFromText(fullText: string): SmartOcrChip[] {
   const pushUnique = (chip: SmartOcrChip) => {
     const normVal =
       chip.type === 'url'
-        ? chip.value.toLowerCase().replace(/\/+$/, '')
+        ? stripTrailingSlashes(chip.value.toLowerCase())
         : chip.value.toLowerCase();
     const key = `${chip.type}::${normVal}`;
     if (seen.has(key) || perTypeCount[chip.type] >= 12 || chips.length >= 36) return;

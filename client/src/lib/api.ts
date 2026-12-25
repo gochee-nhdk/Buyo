@@ -56,9 +56,17 @@ export class HttpError<T = any> extends Error {
 export const COLD_START_TIMEOUT_MS = 65000;
 export const RENDER_WAKEUP_TOAST_ID = 'render-wakeup-toast';
 
+const stripTrailingSlashes = (input: string): string => {
+  let end = input.length;
+  while (end > 0 && input.charCodeAt(end - 1) === 47 /* '/' */) {
+    end -= 1;
+  }
+  return end === input.length ? input : input.slice(0, end);
+};
+
 export const resolveApiBaseUrl = (rawUrl?: string): string => {
   if (!rawUrl || typeof rawUrl !== 'string') return '/api';
-  const trimmed = rawUrl.trim().replace(/\/+$/, '');
+  const trimmed = stripTrailingSlashes(rawUrl.trim());
   if (!trimmed) return '/api';
   return trimmed.endsWith('/api') ? trimmed : `${trimmed}/api`;
 };
@@ -96,6 +104,29 @@ const RETRYABLE_STATUSES = new Set([502, 503, 504]);
 const RETRY_DELAYS_MS = [2000, 4500];
 const RAW_HTTP_ERROR_RE = /^(network error|failed to fetch|load failed|request failed with status code \d+|timeout of \d+ms exceeded)$/i;
 
+const computeJitteredDelayMs = (baseMs: number): number => {
+  // +/-15% deterministic-range jitter to prevent synchronized thundering-herd retries
+  const spread = Math.round(baseMs * 0.15);
+  return baseMs - spread + Math.floor(Math.random() * (spread * 2 + 1));
+};
+
+const sleepWithAbort = (delayMs: number, signal?: AbortSignal): Promise<void> => {
+  if (signal?.aborted) {
+    return Promise.reject(new HttpError('Request aborted', { code: 'ERR_CANCELED' }));
+  }
+  return new Promise<void>((resolve, reject) => {
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(new HttpError('Request aborted', { code: 'ERR_CANCELED' }));
+    };
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort);
+      resolve();
+    }, delayMs);
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
+};
+
 const isIdempotentSmtpUrl = (url: string): boolean =>
   url.includes('/notifications/verify-smtp');
 
@@ -128,9 +159,14 @@ export const formatApiErrorMessage = (
   error: unknown,
   fallback = 'Không thể kết nối tới máy chủ. Vui lòng thử lại sau vài giây.'
 ): string => {
-  const err = error as HttpError<{ message?: string; error?: string }> | undefined;
-  const serverMessage = err?.response?.data?.message;
-  if (typeof serverMessage === 'string' && serverMessage.trim() && !RAW_HTTP_ERROR_RE.test(serverMessage.trim())) {
+  const err = error as HttpError<{ message?: string; error?: string | { message?: string } }> | undefined;
+  const data = err?.response?.data;
+  const serverMessage =
+    (typeof data?.message === 'string' ? data.message : '') ||
+    (typeof data?.error === 'object' && data.error && typeof data.error.message === 'string'
+      ? data.error.message
+      : '');
+  if (serverMessage.trim() && !RAW_HTTP_ERROR_RE.test(serverMessage.trim())) {
     return serverMessage.trim();
   }
 
@@ -164,7 +200,7 @@ export const formatApiErrorMessage = (
 
 function buildRequestUrl(baseURL: string, url: string): string {
   if (/^https?:\/\//i.test(url)) return url;
-  const cleanBase = baseURL.replace(/\/+$/, '');
+  const cleanBase = stripTrailingSlashes(baseURL);
   const cleanPath = url.startsWith('/') ? url : `/${url}`;
   return `${cleanBase}${cleanPath}`;
 }
@@ -192,6 +228,13 @@ async function executeFetch<T = any>(config: ApiRequestConfig): Promise<ApiRespo
   const baseURL = config.baseURL ?? api.defaults.baseURL;
   const url = buildRequestUrl(baseURL, config.url || '');
   const timeoutMs = config.timeout ?? api.defaults.timeout;
+
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    throw new HttpError('Network Error', {
+      code: 'ERR_NETWORK',
+      config,
+    });
+  }
 
   const controller = new AbortController();
   let timedOut = false;
@@ -321,8 +364,9 @@ async function requestWithInterceptors<T = any>(rawConfig: ApiRequestConfig): Pr
       }
     }
 
-    // Retry transient network / Render Free cold-start errors with backoff
-    if (isNetworkOrColdStart && !config.signal?.aborted) {
+    // Retry transient network / Render Free cold-start errors with jittered abort-aware backoff
+    const isOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
+    if (isNetworkOrColdStart && !isOffline && !config.signal?.aborted) {
       const url = String(config.url || '');
       const isIdempotentSmtp = isIdempotentSmtpUrl(url);
       const isTimeout = error.code === 'ECONNABORTED' || /timeout/i.test(String(error.message || ''));
@@ -343,7 +387,7 @@ async function requestWithInterceptors<T = any>(rawConfig: ApiRequestConfig): Pr
             }
           );
         }
-        await new Promise((resolve) => setTimeout(resolve, RETRY_DELAYS_MS[retryCount]));
+        await sleepWithAbort(computeJitteredDelayMs(RETRY_DELAYS_MS[retryCount]), config.signal);
         return requestWithInterceptors<T>(config);
       }
     }
@@ -361,6 +405,8 @@ async function requestWithInterceptors<T = any>(rawConfig: ApiRequestConfig): Pr
   }
 }
 
+const inFlightGetRequests = new Map<string, Promise<ApiResponse<any>>>();
+
 export const api = {
   defaults: {
     baseURL: getApiBaseUrl(),
@@ -373,6 +419,19 @@ export const api = {
     return requestWithInterceptors<T>(config);
   },
   get<T = any>(url: string, config: ApiRequestConfig = {}): Promise<ApiResponse<T>> {
+    if (!config.signal) {
+      const baseURL = config.baseURL ?? api.defaults.baseURL;
+      const dedupeKey = `${buildRequestUrl(baseURL, url)}|${JSON.stringify(config.headers || {})}`;
+      const existing = inFlightGetRequests.get(dedupeKey);
+      if (existing) return existing as Promise<ApiResponse<T>>;
+      const reqPromise = requestWithInterceptors<T>({ ...config, method: 'GET', url }).finally(() => {
+        if (inFlightGetRequests.get(dedupeKey) === reqPromise) {
+          inFlightGetRequests.delete(dedupeKey);
+        }
+      });
+      inFlightGetRequests.set(dedupeKey, reqPromise);
+      return reqPromise;
+    }
     return requestWithInterceptors<T>({ ...config, method: 'GET', url });
   },
   post<T = any>(url: string, data?: unknown, config: ApiRequestConfig = {}): Promise<ApiResponse<T>> {

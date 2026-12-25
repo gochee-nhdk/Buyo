@@ -518,15 +518,30 @@ const KNOWN_SHORT_DOMAINS = new Set(['youtu.be', 'zalo.me', 't.me', 'bit.ly', 'f
 const NON_PHONE_PREFIX_RE =
   /(?:STK|Tài\s*khoản|TK|MST|Mã\s*số\s*thuế|CCCD|CMND|Passport|Hộ\s*chiếu|PO|Đơn\s*hàng|HĐ|Hóa\s*đơn|Mã\s*đơn|Barcode|SKU|EAN|VNĐ|VND|₫)\s*[:.#-]?\s*$/i;
 
+const URL_END_PUNCT = new Set(['.', ',', ';', ':', '!', '?', "'", '"', '\u201C', '\u201D', '\u2018', '\u2019', '…']);
+const EMAIL_END_PUNCT = new Set(['.', ',', ';', ':', '!', '?', ')', '"', "'"]);
+
+const stripTrailingCharSet = (input: string, chars: Set<string>): string => {
+  let end = input.length;
+  while (end > 0 && chars.has(input[end - 1])) {
+    end -= 1;
+  }
+  return end === input.length ? input : input.slice(0, end);
+};
+
 const trimBalancedUrlEnd = (raw: string): string => {
-  let out = raw.replace(/[.,;:!?'"\u201C\u201D\u2018\u2019…]+$/g, '');
+  let out = stripTrailingCharSet(raw, URL_END_PUNCT);
   while (out.endsWith(')') || out.endsWith(']') || out.endsWith('}')) {
     const closeCh = out[out.length - 1];
     const openCh = closeCh === ')' ? '(' : closeCh === ']' ? '[' : '{';
-    const opens = (out.match(new RegExp(`\\${openCh}`, 'g')) ?? []).length;
-    const closes = (out.match(new RegExp(`\\${closeCh}`, 'g')) ?? []).length;
+    let opens = 0;
+    let closes = 0;
+    for (let i = 0; i < out.length; i += 1) {
+      if (out[i] === openCh) opens += 1;
+      else if (out[i] === closeCh) closes += 1;
+    }
     if (closes > opens) {
-      out = out.slice(0, -1).replace(/[.,;:!?'"\u201C\u201D\u2018\u2019…]+$/g, '');
+      out = stripTrailingCharSet(out.slice(0, -1), URL_END_PUNCT);
     } else {
       break;
     }
@@ -611,7 +626,7 @@ export function findSmartEntitiesInText(text: string): InlineSmartEntityMatch[] 
   while ((m = emailRe.exec(text)) !== null) {
     const raw = m[0];
     if (raw.includes('..')) continue;
-    const trimmed = raw.replace(/[.,;:!?)"']+$/g, '');
+    const trimmed = stripTrailingCharSet(raw, EMAIL_END_PUNCT);
     const cleaned = trimmed.toLowerCase();
     const parts = cleaned.split('@');
     const tld = parts[1]?.split('.').pop() ?? '';

@@ -154,4 +154,44 @@ assert(
   '25. ensureFilenameExtension infers missing extensions from MIME and preserves existing ones'
 );
 
-console.log('\n=== ALL 25 API CLIENT TESTS PASSED! ===');
+// 26. In-flight GET deduplication & normalized error envelopes
+{
+  const { api, formatApiErrorMessage, HttpError } = await import('./api.js');
+  let fetchCalls = 0;
+  const origFetch = globalThis.fetch;
+  (globalThis as any).fetch = async () => {
+    fetchCalls += 1;
+    await new Promise((r) => setTimeout(r, 15));
+    return new Response(JSON.stringify({ status: 'ok' }), {
+      status: 200,
+      headers: { 'content-type': 'application/json' },
+    });
+  };
+  try {
+    const [r1, r2] = await Promise.all([
+      api.get('/health', { baseURL: 'https://example.com/api', suppressErrorToast: true }),
+      api.get('/health', { baseURL: 'https://example.com/api', suppressErrorToast: true }),
+    ]);
+    assert(
+      fetchCalls === 1 && r1.data?.status === 'ok' && r2.data?.status === 'ok',
+      '26. Concurrent identical GET requests are deduplicated into a single fetch'
+    );
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+
+  const nestedErr = new HttpError('fail', {
+    response: {
+      status: 400,
+      statusText: 'Bad Request',
+      data: { error: { message: 'Lỗi định dạng từ Serverless' } },
+      headers: new Headers(),
+    },
+  });
+  assert(
+    formatApiErrorMessage(nestedErr) === 'Lỗi định dạng từ Serverless',
+    '27. formatApiErrorMessage normalizes both flat message and nested error.message envelopes'
+  );
+}
+
+console.log('\n=== ALL 27 API CLIENT TESTS PASSED! ===');

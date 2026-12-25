@@ -111,7 +111,8 @@ const MAX_JSON_DEPTH = 20;
 export const BACKUP_FILE_EXT = '.buyobackup';
 export const LEGACY_BACKUP_FILE_EXT = '.fmbackup';
 const BACKUP_MIME = 'application/json';
-export const SETTINGS_RESTORED_EVENT = 'buyo:settings-restored';
+import { SETTINGS_RESTORED_EVENT } from '@/lib/backupConstants';
+export { SETTINGS_RESTORED_EVENT };
 
 const LIVE_KEYS = {
   UI_PREFS: 'fm-ui-preferences',

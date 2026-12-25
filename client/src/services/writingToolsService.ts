@@ -1282,7 +1282,11 @@ export const localTransform = (text: string, action: WritingToolAction): string 
       const rawLines = cleanBase.split('\n').map((l) => l.trim()).filter(Boolean);
 
       const expandSingleSentence = (sentence: string): string => {
-        const clean = sentence.replace(/[.!?…]+$/, '').trim();
+        let end = sentence.length;
+        while (end > 0 && (sentence[end - 1] === '.' || sentence[end - 1] === '!' || sentence[end - 1] === '?' || sentence[end - 1] === '…')) {
+          end -= 1;
+        }
+        const clean = sentence.slice(0, end).trim();
         if (!clean) return '';
         const lower = clean.toLowerCase();
 

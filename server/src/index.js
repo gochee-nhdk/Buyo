@@ -148,7 +148,11 @@ function createServer() {
 
     // Zero-allocation synchronous fast-path for Render port-scan & health probes
     const method = (req.method || 'GET').toUpperCase();
-    const cleanPath = (req.url || '/').split('?')[0].replace(/\/+$/, '') || '/';
+    let cleanPath = (req.url || '/').split('?')[0];
+    while (cleanPath.length > 1 && cleanPath.endsWith('/')) {
+      cleanPath = cleanPath.slice(0, -1);
+    }
+    if (!cleanPath) cleanPath = '/';
     if ((method === 'GET' || method === 'HEAD') && HEALTH_PATHS.has(cleanPath) && !req.headers.origin) {
       applyCorsAndSecurityHeaders(req, res);
       if (!loggedFirstHealthProbe && process.env.RENDER) {

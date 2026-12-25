@@ -62,8 +62,13 @@ import {
   copyImageToClipboard,
   formatFileSize,
 } from '@/services/noteImageService';
-import { SnippingToolOverlay } from '@/components/notes/SnippingToolOverlay';
-import { LiveTextOverlay, type LiveTextStatus } from '@/components/notes/LiveTextOverlay';
+import type { LiveTextStatus } from '@/components/notes/LiveTextOverlay';
+const SnippingToolOverlay = React.lazy(() =>
+  import('@/components/notes/SnippingToolOverlay').then((m) => ({ default: m.SnippingToolOverlay }))
+);
+const LiveTextOverlay = React.lazy(() =>
+  import('@/components/notes/LiveTextOverlay').then((m) => ({ default: m.LiveTextOverlay }))
+);
 import {
   SFListBulletClipboard,
   SFMessage,
@@ -81,10 +86,22 @@ import {
   SFBuilding2,
   SFArrowUpRight,
 } from 'sf-symbols-lib';
-import { WritingToolDraftPanel } from './quick-note/WritingToolDraftPanel';
-import { FilePreviewLightbox } from './quick-note/FilePreviewLightbox';
-import { NoteTemplatesModal, type NoteTemplateDraft } from './quick-note/NoteTemplatesModal';
-import { OcrSideInspector } from './quick-note/OcrSideInspector';
+import type { NoteTemplateDraft } from './quick-note/NoteTemplatesModal';
+const WritingToolDraftPanel = React.lazy(() =>
+  import('./quick-note/WritingToolDraftPanel').then((m) => ({ default: m.WritingToolDraftPanel }))
+);
+const FilePreviewLightbox = React.lazy(() =>
+  import('./quick-note/FilePreviewLightbox').then((m) => ({ default: m.FilePreviewLightbox }))
+);
+const NoteTemplatesModal = React.lazy(() =>
+  import('./quick-note/NoteTemplatesModal').then((m) => ({ default: m.NoteTemplatesModal }))
+);
+const OcrSideInspector = React.lazy(() =>
+  import('./quick-note/OcrSideInspector').then((m) => ({ default: m.OcrSideInspector }))
+);
+const QuickNoteLockScreen = React.lazy(() =>
+  import('./quick-note/QuickNoteLockScreen').then((m) => ({ default: m.QuickNoteLockScreen }))
+);
 import { NoteBackgroundPicker } from './quick-note/NoteBackgroundPicker';
 import {
   formatNoteForZaloMessage,
@@ -101,18 +118,25 @@ const preloadImageEditorModal = () => import('@/components/notes/ImageEditorModa
 const ImageEditorModal = React.lazy(() =>
   preloadImageEditorModal().then((m) => ({ default: m.ImageEditorModal }))
 );
-import {
-  getCachedLiveTextSync,
-  hasActiveGeminiVisionKey,
-  hydrateLiveTextMemoryCache,
-  prefetchImagesLiveText,
-  warmupLiveTextWorker,
-} from '@/services/liveTextService';
 import { tryCalculateInlineMath } from '@/services/mathNotesService';
-import {
-  runWritingTool,
-  WritingToolAction,
-} from '@/services/writingToolsService';
+import type { WritingToolAction } from '@/services/writingToolsService';
+
+let liveTextServicePromise: Promise<typeof import('@/services/liveTextService')> | null = null;
+const loadLiveTextService = () => {
+  if (!liveTextServicePromise) {
+    liveTextServicePromise = import('@/services/liveTextService');
+  }
+  return liveTextServicePromise;
+};
+const triggerPrefetchImagesLiveText = (
+  images: Array<{ id: string; url: string }>,
+  options?: { immediate?: boolean }
+) => {
+  if (images.length === 0) return;
+  void loadLiveTextService()
+    .then((m) => m.prefetchImagesLiveText(images, options))
+    .catch(() => {});
+};
 import { attachmentService } from '@/services/attachmentService';
 import { CloseButton } from '@/components/ui/close-button';
 import { AppleLiquidDialog } from '@/components/ui/AppleLiquidDialog';
@@ -120,7 +144,7 @@ import { ConfirmDeleteDialog } from '@/components/ui/ConfirmDeleteDialog';
 import { AppleDateTimePicker } from '@/components/ui/AppleDateTimePicker';
 import { AppleSwitch } from '@/components/ui/AppleCheckbox';
 import { useAnimatedPresence } from '@/hooks/useAnimatedPresence';
-import { sanitizeNoteHTML } from '@/services/backupService';
+import { sanitizeNoteHTML } from '@/lib/sanitizeHtml';
 import toast from 'react-hot-toast';
 
 import {
@@ -164,12 +188,20 @@ import {
 } from './quick-note/noteRichEntities';
 import { detectMarkdown, convertMarkdownToNoteHtml } from './quick-note/noteMarkdown';
 import { dataUrlToBlob } from './quick-note/documentParsers';
-import {
-  isOfficePreviewableExtension,
-  loadExcelSheetOnDemand,
-  loadOfficePreviewFromBuffer,
-} from '@/services/officePreview/officePreviewEngine';
 import type { OfficePreviewResult } from '@/services/officePreview/types';
+
+const OFFICE_PREVIEWABLE_EXTENSIONS = new Set([
+  'xlsx',
+  'xls',
+  'csv',
+  'tsv',
+  'docx',
+  'pptx',
+  'odt',
+  'ods',
+]);
+const isOfficePreviewableExtension = (ext: string): boolean =>
+  OFFICE_PREVIEWABLE_EXTENSIONS.has(ext.toLowerCase());
 
 const QuickNoteModeSwitcher: React.FC<{
   editorMode: 'text' | 'checklist';
@@ -817,6 +849,8 @@ export const QuickNoteWindow: React.FC = () => {
     }
   }, [lightboxImage, isEditingImage]);
   const [hasOpenedImageEditor, setHasOpenedImageEditor] = useState(false);
+  const [hasOpenedFilePreview, setHasOpenedFilePreview] = useState(false);
+  const [hasOpenedTemplateModal, setHasOpenedTemplateModal] = useState(false);
 
   useEffect(() => {
     if (isEditingImage && !hasOpenedImageEditor) {
@@ -824,13 +858,23 @@ export const QuickNoteWindow: React.FC = () => {
     }
   }, [isEditingImage, hasOpenedImageEditor]);
 
+  useEffect(() => {
+    if (showCustomTemplateModal && !hasOpenedTemplateModal) {
+      setHasOpenedTemplateModal(true);
+    }
+  }, [showCustomTemplateModal, hasOpenedTemplateModal]);
+
   // Preload ImageEditorModal chunk & pre-warm Offline OCR worker as soon as Lightbox opens
   useEffect(() => {
     if (!lightboxImage) return;
     void preloadImageEditorModal();
-    if (!hasActiveGeminiVisionKey()) {
-      warmupLiveTextWorker();
-    }
+    void loadLiveTextService()
+      .then((m) => {
+        if (!m.hasActiveGeminiVisionKey()) {
+          m.warmupLiveTextWorker();
+        }
+      })
+      .catch(() => {});
   }, [lightboxImage]);
   // Live Text (auto on-image selectable OCR) state
   const [liveTextEnabled, setLiveTextEnabled] = useState(true);
@@ -885,6 +929,11 @@ export const QuickNoteWindow: React.FC = () => {
     lastFilePreviewModalRef.current = filePreviewModal;
   }
   const currentFilePreview = filePreviewModal || lastFilePreviewModalRef.current;
+  useEffect(() => {
+    if (filePreviewModal && !hasOpenedFilePreview) {
+      setHasOpenedFilePreview(true);
+    }
+  }, [filePreviewModal, hasOpenedFilePreview]);
   const [isPreviewFullscreen, setIsPreviewFullscreen] = useState(false);
   const [previewTextContent, setPreviewTextContent] = useState<string | null>(null);
   const [officePreview, setOfficePreview] = useState<OfficePreviewResult | null>(null);
@@ -1296,7 +1345,7 @@ export const QuickNoteWindow: React.FC = () => {
         });
 
         // Start zero-wait background OCR immediately on upload
-        prefetchImagesLiveText(
+        triggerPrefetchImagesLiveText(
           newAttachments.map((a) => ({ id: a.id, url: a.url })),
           { immediate: true }
         );
@@ -1357,7 +1406,7 @@ export const QuickNoteWindow: React.FC = () => {
         });
 
         if (newAttachments.length > 0) {
-          prefetchImagesLiveText(
+          triggerPrefetchImagesLiveText(
             newAttachments.map((a) => ({ id: a.id, url: a.url })),
             { immediate: true }
           );
@@ -1416,7 +1465,7 @@ export const QuickNoteWindow: React.FC = () => {
         images: nextImages,
       });
 
-      prefetchImagesLiveText(
+      triggerPrefetchImagesLiveText(
         [{ id: newAttachment.id, url: newAttachment.url }],
         { immediate: true }
       );
@@ -1542,6 +1591,7 @@ export const QuickNoteWindow: React.FC = () => {
     setCurrentWritingAction(action);
     toast.loading('AI Writing Tool đang tạo bản nháp...', { id: 'ai-writing' });
     try {
+      const { runWritingTool } = await import('@/services/writingToolsService');
       const result = await runWritingTool(targetText, action, controller.signal);
       toast.dismiss('ai-writing');
       playAppleChime();
@@ -2371,6 +2421,7 @@ export const QuickNoteWindow: React.FC = () => {
     setShowFloatingAiMenu(false);
     toast.loading('AI Writing Tool đang tạo bản nháp...', { id: 'ai-writing' });
     try {
+      const { runWritingTool } = await import('@/services/writingToolsService');
       const result = await runWritingTool(targetText, action, controller.signal);
       playAppleChime();
       const title =
@@ -2690,14 +2741,25 @@ export const QuickNoteWindow: React.FC = () => {
       setLiveTextStatus({ state: 'idle', fullText: '', lineCount: 0 });
       return;
     }
-    const cached = getCachedLiveTextSync(lightboxImage.id, lightboxImage.url);
-    if (cached) {
-      setLiveTextStatus(
-        cached.lines.length > 0
-          ? { state: 'ready', fullText: cached.fullText, lineCount: cached.lines.length }
-          : { state: 'empty', fullText: '', lineCount: 0 }
-      );
-    }
+    let cancelled = false;
+    const imgId = lightboxImage.id;
+    const imgUrl = lightboxImage.url;
+    void loadLiveTextService()
+      .then((m) => {
+        if (cancelled) return;
+        const cached = m.getCachedLiveTextSync(imgId, imgUrl);
+        if (cached) {
+          setLiveTextStatus(
+            cached.lines.length > 0
+              ? { state: 'ready', fullText: cached.fullText, lineCount: cached.lines.length }
+              : { state: 'empty', fullText: '', lineCount: 0 }
+          );
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
   }, [lightboxImage?.id, lightboxImage?.url, Boolean(lightboxImage)]);
 
   useEffect(() => {
@@ -2787,7 +2849,7 @@ export const QuickNoteWindow: React.FC = () => {
             content: updatedHtml,
             images: nextImages,
           });
-          prefetchImagesLiveText(
+          triggerPrefetchImagesLiveText(
             newAttachments.map((a) => ({ id: a.id, url: a.url })),
             { immediate: true }
           );
@@ -2854,7 +2916,10 @@ export const QuickNoteWindow: React.FC = () => {
         setPreviewBlobUrl(localBlobUrl);
 
         if (isOfficePreviewableExtension(ext)) {
-          const buf = await blob.arrayBuffer();
+          const [buf, { loadOfficePreviewFromBuffer }] = await Promise.all([
+            blob.arrayBuffer(),
+            import('@/services/officePreview/officePreviewEngine'),
+          ]);
           if (isCancelled) return;
           const result = await loadOfficePreviewFromBuffer(
             buf,
@@ -2942,12 +3007,16 @@ export const QuickNoteWindow: React.FC = () => {
     let cancelled = false;
     const imgList = noteImages.map((img) => ({ id: img.id, url: img.url }));
     let prefetchTimer: number | null = null;
-    void hydrateLiveTextMemoryCache(imgList).then(() => {
-      if (cancelled) return;
-      prefetchTimer = window.setTimeout(() => {
-        if (!cancelled) prefetchImagesLiveText(imgList);
-      }, 650);
-    });
+    void loadLiveTextService()
+      .then((m) =>
+        m.hydrateLiveTextMemoryCache(imgList).then(() => {
+          if (cancelled) return;
+          prefetchTimer = window.setTimeout(() => {
+            if (!cancelled) m.prefetchImagesLiveText(imgList);
+          }, 650);
+        })
+      )
+      .catch(() => {});
     return () => {
       cancelled = true;
       if (prefetchTimer !== null) window.clearTimeout(prefetchTimer);
@@ -3367,7 +3436,13 @@ export const QuickNoteWindow: React.FC = () => {
           const stripTrailingPerLine = (val: string) =>
             val
               .split('\n')
-              .map((line) => line.replace(/[ \t]+$/, ''))
+              .map((line) => {
+                let end = line.length;
+                while (end > 0 && (line[end - 1] === ' ' || line[end - 1] === '\t')) {
+                  end -= 1;
+                }
+                return end === line.length ? line : line.slice(0, end);
+              })
               .join('\n');
           if (isEditingChecklistInput && stripTrailingPerLine(externalChecklist) === stripTrailingPerLine(currentChecklist)) {
             return;
@@ -5070,7 +5145,7 @@ export const QuickNoteWindow: React.FC = () => {
       {isMobileScreen && (
         <div
           className={cn(
-            "fixed inset-0 bg-black/40 z-quick-note-backdrop will-change-[opacity] [transform:translateZ(0)]",
+            "fixed inset-0 bg-black/40 z-quick-note-backdrop",
             isExiting ? "liquid-backdrop-exit" : "liquid-backdrop-enter"
           )}
           onClick={handleCloseNote}
@@ -5101,7 +5176,7 @@ export const QuickNoteWindow: React.FC = () => {
               }
         }
         className={cn(
-          "fixed z-quick-note bg-white dark:bg-[#1c1c1e] flex flex-col overflow-hidden font-sans select-none [transform:translateZ(0)] will-change-[transform,opacity]",
+          "fixed z-quick-note bg-white dark:bg-[#1c1c1e] flex flex-col overflow-hidden font-sans select-none",
           isMobileScreen
             ? cn(
                 "rounded-none border-0 max-w-none max-h-[100dvh] shadow-none pt-[env(safe-area-inset-top,0px)] pl-[env(safe-area-inset-left,0px)] pr-[env(safe-area-inset-right,0px)]",
@@ -5183,7 +5258,7 @@ export const QuickNoteWindow: React.FC = () => {
                 images: nextImages,
               });
               if (newAttachments.length > 0) {
-                prefetchImagesLiveText(
+                triggerPrefetchImagesLiveText(
                   newAttachments.map((a) => ({ id: a.id, url: a.url })),
                   { immediate: true }
                 );
@@ -5771,67 +5846,14 @@ export const QuickNoteWindow: React.FC = () => {
           {/* Note Editor Area */}
           {activeNote ? (
             isNoteLocked ? (
-              <div
-                onClick={() => {
-                  const input = document.getElementById('note-unlock-pin-hidden') as HTMLInputElement | null;
-                  input?.focus();
-                }}
-                className="flex-1 flex flex-col items-center justify-center p-6 text-center font-sans bg-transparent select-none cursor-text liquid-backdrop-enter will-change-[opacity]"
-              >
-                <div className={cn(
-                  "w-full max-w-[340px] p-6 rounded-[26px] bg-white dark:bg-[#1c1c1e] border border-black/10 dark:border-white/12 shadow-[0_16px_40px_rgba(0,0,0,0.12)] flex flex-col items-center relative apple-modal-enter will-change-[transform,opacity]",
-                  unlockShake && "apple-shake"
-                )}>
-                  <div className="w-14 h-14 rounded-2xl bg-[#0071e3]/12 dark:bg-[#0a84ff]/18 flex items-center justify-center text-[#0071e3] dark:text-[#2997ff] mb-3">
-                    <SFLock size={26} />
-                  </div>
-                  <h3 className="text-[16px] font-bold text-[#1d1d1f] dark:text-white tracking-tight">
-                    Ghi chú đã được khóa
-                  </h3>
-                  <p className="text-[12px] text-[#86868b] dark:text-[#a1a1a6] mt-1 text-center">
-                    Nhập mã PIN 6 số để mở khóa ghi chú này
-                  </p>
-
-                  {/* 6 PIN Indicator Circles - Chuẩn Apple, tự nhận phím gõ */}
-                  <div className="flex items-center gap-3.5 my-6 relative cursor-pointer">
-                    {[0, 1, 2, 3, 4, 5].map((idx) => {
-                      const isFilled = idx < unlockPasscode.length;
-                      return (
-                        <div
-                          key={idx}
-                          className={cn(
-                            "w-4 h-4 rounded-full transition-[transform,opacity,background-color,border-color,color] duration-180",
-                            isFilled
-                              ? unlockError
-                                ? "bg-rose-500 shadow-xs scale-110"
-                                : "bg-[#0071e3] shadow-xs scale-110"
-                              : "border-2 border-black/25 dark:border-white/30 bg-transparent"
-                          )}
-                        />
-                      );
-                    })}
-
-                    {/* Hidden input overlays circles so clicks always focus & receive input */}
-                    <input
-                      id="note-unlock-pin-hidden"
-                      type="password"
-                      inputMode="numeric"
-                      pattern="[0-9]*"
-                      maxLength={6}
-                      autoFocus
-                      value={unlockPasscode}
-                      onChange={(e) => handleUnlockPasscodeChange(e.target.value)}
-                      className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
-                    />
-                  </div>
-
-                  {unlockError && (
-                    <p className="text-[12px] text-rose-500 font-medium animate-in fade-in duration-150">
-                      {unlockError}
-                    </p>
-                  )}
-                </div>
-              </div>
+              <React.Suspense fallback={null}>
+                <QuickNoteLockScreen
+                  unlockPasscode={unlockPasscode}
+                  unlockError={unlockError}
+                  unlockShake={unlockShake}
+                  onPasscodeChange={handleUnlockPasscodeChange}
+                />
+              </React.Suspense>
             ) : (
             <div
               style={getNoteAccentCssVars(activeNote.color) as React.CSSProperties}
@@ -6671,18 +6693,20 @@ export const QuickNoteWindow: React.FC = () => {
 
                   {/* Apple Liquid Glass Writing Tools Result & Loading Skeleton Card */}
                   {(aiDraft || (writingToolLoading && (!selectionBounds?.lineRects || selectionBounds.lineRects.length === 0))) && (
-                    <WritingToolDraftPanel
-                      aiDraft={aiDraft}
-                      writingToolLoading={writingToolLoading}
+                    <React.Suspense fallback={null}>
+                      <WritingToolDraftPanel
+                        aiDraft={aiDraft}
+                        writingToolLoading={writingToolLoading}
 
-                      isDraftExpanded={isDraftExpanded}
-                      aiDraftCopied={aiDraftCopied}
-                      onToggleExpand={() => setIsDraftExpanded((prev) => !prev)}
-                      onDiscard={handleDiscardAiDraft}
-                      onCancelLoading={handleCancelWritingTool}
-                      onCopy={handleCopyAiDraft}
-                      onApply={handleApplyAiDraft}
-                    />
+                        isDraftExpanded={isDraftExpanded}
+                        aiDraftCopied={aiDraftCopied}
+                        onToggleExpand={() => setIsDraftExpanded((prev) => !prev)}
+                        onDiscard={handleDiscardAiDraft}
+                        onCancelLoading={handleCancelWritingTool}
+                        onCopy={handleCopyAiDraft}
+                        onApply={handleApplyAiDraft}
+                      />
+                    </React.Suspense>
                   )}
 
                   {/* ──────────────── Apple Liquid Glass Floating Selection Toolbar (Portal Viewport-Fixed Above Selection) ──────────────── */}
@@ -8239,13 +8263,17 @@ export const QuickNoteWindow: React.FC = () => {
       </AppleLiquidDialog>
 
       {/* ─────────────────── Apple HIG Custom Template Editor Modal ─────────────────── */}
-      <NoteTemplatesModal
-        isOpen={showCustomTemplateModal}
-        onClose={() => setShowCustomTemplateModal(false)}
-        draft={templateDraft}
-        onChangeDraft={setTemplateDraft}
-        onSave={handleSaveTemplateDraft}
-      />
+      {(showCustomTemplateModal || hasOpenedTemplateModal) && (
+        <React.Suspense fallback={null}>
+          <NoteTemplatesModal
+            isOpen={showCustomTemplateModal}
+            onClose={() => setShowCustomTemplateModal(false)}
+            draft={templateDraft}
+            onChangeDraft={setTemplateDraft}
+            onSave={handleSaveTemplateDraft}
+          />
+        </React.Suspense>
+      )}
 
       {/* ─────────────────── Apple PIN Lock Config Modal (Apple Liquid Glass Blur & Translucency) ─────────────────── */}
       <AppleLiquidDialog
@@ -8610,11 +8638,13 @@ export const QuickNoteWindow: React.FC = () => {
 
       {/* ─────────────────── Snipping Tool Interactive Overlay ─────────────────── */}
       {snippingSnapshot && (
-        <SnippingToolOverlay
-          snapshotDataUrl={snippingSnapshot}
-          onCropComplete={handleSnippingCropComplete}
-          onCancel={() => setSnippingSnapshot(null)}
-        />
+        <React.Suspense fallback={null}>
+          <SnippingToolOverlay
+            snapshotDataUrl={snippingSnapshot}
+            onCropComplete={handleSnippingCropComplete}
+            onCancel={() => setSnippingSnapshot(null)}
+          />
+        </React.Suspense>
       )}
 
 
@@ -8950,15 +8980,17 @@ export const QuickNoteWindow: React.FC = () => {
                       }}
                       className="block w-auto h-auto max-h-[calc(100dvh-212px)] max-w-[90vw] object-contain select-none pointer-events-none"
                     />
-                    <LiveTextOverlay
-                      imageId={activeImg.id}
-                      imageUrl={activeImg.url}
-                      imageRef={lightboxImgRef}
-                      enabled={liveTextEnabled}
-                      highlightAll={liveTextHighlightAll}
-                      retryToken={liveTextRetryToken}
-                      onStatusChange={setLiveTextStatus}
-                    />
+                    <React.Suspense fallback={null}>
+                      <LiveTextOverlay
+                        imageId={activeImg.id}
+                        imageUrl={activeImg.url}
+                        imageRef={lightboxImgRef}
+                        enabled={liveTextEnabled}
+                        highlightAll={liveTextHighlightAll}
+                        retryToken={liveTextRetryToken}
+                        onStatusChange={setLiveTextStatus}
+                      />
+                    </React.Suspense>
                   </div>
                 </div>
 
@@ -8983,6 +9015,7 @@ export const QuickNoteWindow: React.FC = () => {
 
               {/* Apple macOS Preview / Photos Side Inspector for Live Text & Smart Entities */}
               {!isEditingImage && ocrPanelPresence.shouldRender && liveTextHasText && (
+                <React.Suspense fallback={null}>
                 <OcrSideInspector
                   isExiting={ocrPanelPresence.isExiting}
                   liveTextStatus={liveTextStatus}
@@ -9034,6 +9067,7 @@ export const QuickNoteWindow: React.FC = () => {
                   onRetryScan={() => setLiveTextRetryToken((t) => t + 1)}
                   onClose={() => setShowOcrPanel(false)}
                 />
+                </React.Suspense>
               )}
               </div>
 
@@ -9322,40 +9356,45 @@ export const QuickNoteWindow: React.FC = () => {
         })()}
 
       {/* ─────────────────── Apple QuickLook File Preview Modal ─────────────────── */}
-      <FilePreviewLightbox
-        isOpen={Boolean(filePreviewModal)}
-        currentFilePreview={currentFilePreview}
-        isPreviewFullscreen={isPreviewFullscreen}
-        isPreviewLoading={isPreviewLoading}
-        isSwitchingExcelSheet={isSwitchingExcelSheet}
-        previewBlobUrl={previewBlobUrl}
-        previewTextContent={previewTextContent}
-        officePreview={officePreview}
-        onClose={() => {
-          setFilePreviewModal(null);
-          setIsPreviewFullscreen(false);
-        }}
-        onToggleFullscreen={() => setIsPreviewFullscreen((prev) => !prev)}
-        onSelectExcelSheet={(idx) => {
-          if (!officePreview || officePreview.kind !== 'excel') return;
-          excelSheetAbortRef.current?.abort();
-          excelSheetAbortRef.current = null;
-          if (officePreview.loadedSheets[idx]) {
-            setIsSwitchingExcelSheet(false);
-            setOfficePreview((prev) =>
-              prev && prev.kind === 'excel' ? { ...prev, activeSheetIndex: idx } : prev
-            );
-            return;
-          }
-          const controller = new AbortController();
-          excelSheetAbortRef.current = controller;
-          setIsSwitchingExcelSheet(true);
-          void loadExcelSheetOnDemand(
-            officePreview,
-            idx,
-            currentFilePreview?.name || 'workbook.xlsx',
-            controller.signal
-          )
+      {(Boolean(filePreviewModal) || hasOpenedFilePreview) && (
+        <React.Suspense fallback={null}>
+          <FilePreviewLightbox
+            isOpen={Boolean(filePreviewModal)}
+            currentFilePreview={currentFilePreview}
+            isPreviewFullscreen={isPreviewFullscreen}
+            isPreviewLoading={isPreviewLoading}
+            isSwitchingExcelSheet={isSwitchingExcelSheet}
+            previewBlobUrl={previewBlobUrl}
+            previewTextContent={previewTextContent}
+            officePreview={officePreview}
+            onClose={() => {
+              setFilePreviewModal(null);
+              setIsPreviewFullscreen(false);
+            }}
+            onToggleFullscreen={() => setIsPreviewFullscreen((prev) => !prev)}
+            onSelectExcelSheet={(idx) => {
+              if (!officePreview || officePreview.kind !== 'excel') return;
+              excelSheetAbortRef.current?.abort();
+              excelSheetAbortRef.current = null;
+              if (officePreview.loadedSheets[idx]) {
+                setIsSwitchingExcelSheet(false);
+                setOfficePreview((prev) =>
+                  prev && prev.kind === 'excel' ? { ...prev, activeSheetIndex: idx } : prev
+                );
+                return;
+              }
+              const controller = new AbortController();
+              excelSheetAbortRef.current = controller;
+              setIsSwitchingExcelSheet(true);
+              void import('@/services/officePreview/officePreviewEngine')
+                .then(({ loadExcelSheetOnDemand }) =>
+                  loadExcelSheetOnDemand(
+                    officePreview,
+                    idx,
+                    currentFilePreview?.name || 'workbook.xlsx',
+                    controller.signal
+                  )
+                )
             .then((updated) => {
               if (controller.signal.aborted) return;
               setOfficePreview((prev) => {
@@ -9380,12 +9419,14 @@ export const QuickNoteWindow: React.FC = () => {
               }
             });
         }}
-        onEditImage={(image) => {
-          setLightboxImage(image);
-          setIsEditingImage(true);
-        }}
-        onDeleteFile={handleDeleteFileFromPreview}
-      />
+            onEditImage={(image) => {
+              setLightboxImage(image);
+              setIsEditingImage(true);
+            }}
+            onDeleteFile={handleDeleteFileFromPreview}
+          />
+        </React.Suspense>
+      )}
 
       {/* ────────────────── Apple Markup Image Editor Modal (Lazy-loaded, kept mounted for exit animation) ────────────────── */}
       {(lightboxImage || lastLightboxImageRef.current) && hasOpenedImageEditor && (

@@ -48,14 +48,16 @@ import { toggleThemeWithIris } from '@/lib/themeTransition';
 import { useNoteStore } from '@/stores/note-store';
 import { useDesktopPinnedNoteStore } from '@/hooks/useDesktopPinnedNote';
 import { usePOStore } from '@/stores/po-store';
-import { SETTINGS_RESTORED_EVENT } from '@/services/backupService';
+import { SETTINGS_RESTORED_EVENT } from '@/lib/backupConstants';
 import { Button } from '@/components/ui/button';
 import { CloseButton } from '@/components/ui/close-button';
 import { motionTokens } from '@/lib/motion';
 import { useAnimatedPresence } from '@/hooks/useAnimatedPresence';
 import { acquireBodyScrollLock } from '@/lib/scrollLock';
 import { useSecurityStore } from '@/stores/security-store';
-import { LocalLockScreen } from '@/components/security/LocalLockScreen';
+const LocalLockScreen = React.lazy(() =>
+  import('@/components/security/LocalLockScreen').then((m) => ({ default: m.LocalLockScreen }))
+);
 import { ErrorBoundary } from '@/components/ui/ErrorBoundary';
 import { cn } from '@/lib/utils';
 import { persistentStorage, type StorageHealthLevel } from '@/services/storage/persistentStorage';
@@ -659,7 +661,9 @@ export const AppShell: React.FC = () => {
   if (isLocked) {
     return (
       <div className="h-screen h-[100dvh] w-full bg-[#f8f9fc] dark:bg-[#070709] relative overflow-hidden select-none">
-        <LocalLockScreen />
+        <React.Suspense fallback={null}>
+          <LocalLockScreen />
+        </React.Suspense>
       </div>
     );
   }
@@ -1023,14 +1027,14 @@ export const AppShell: React.FC = () => {
           <div role="dialog" aria-modal="true" aria-label="Menu điều hướng" className="fixed inset-0 z-drawer md:hidden">
             <div
               className={cn(
-                "fixed inset-0 bg-black/50 will-change-[opacity] [transform:translateZ(0)]",
+                "fixed inset-0 bg-black/50",
                 isMobileMenuClosing ? "liquid-backdrop-exit pointer-events-none" : "liquid-backdrop-enter pointer-events-auto"
               )}
               onClick={handleCloseMobileMenu}
             />
             <div
               className={cn(
-                "fixed inset-y-0 left-0 w-[285px] max-w-[85vw] pt-[max(1rem,env(safe-area-inset-top,0px))] pb-[max(1rem,env(safe-area-inset-bottom,0px))] pl-[max(0.75rem,env(safe-area-inset-left,0px))] bg-white dark:bg-[#1c1c1e] shadow-2xl flex flex-col z-10 border-r border-black/[0.08] dark:border-white/10 select-none will-change-[transform] [transform:translateZ(0)]",
+                "fixed inset-y-0 left-0 w-[285px] max-w-[85vw] pt-[max(1rem,env(safe-area-inset-top,0px))] pb-[max(1rem,env(safe-area-inset-bottom,0px))] pl-[max(0.75rem,env(safe-area-inset-left,0px))] bg-white dark:bg-[#1c1c1e] shadow-2xl flex flex-col z-10 border-r border-black/[0.08] dark:border-white/10 select-none",
                 isMobileMenuClosing ? "apple-drawer-exit pointer-events-none" : "apple-drawer-enter pointer-events-auto"
               )}
             >
@@ -1182,8 +1186,7 @@ export const AppShell: React.FC = () => {
         </ErrorBoundary>
       )}
 
-      {/* Local Privacy Screen Shield */}
-      <LocalLockScreen />
+
     </div>
   );
 };

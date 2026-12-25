@@ -120,7 +120,7 @@ export const DesktopPinnedNoteView: React.FC<DesktopPinnedNoteViewProps> = ({
 
   const scheduleUpdate = useCallback(
     (fields: Partial<QuickNoteItem>) => {
-      pendingFieldsRef.current = { ...(pendingFieldsRef.current || {}), ...fields };
+      pendingFieldsRef.current = { ...pendingFieldsRef.current, ...fields };
       setSaveState('saving');
       if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
       debounceTimerRef.current = setTimeout(() => {

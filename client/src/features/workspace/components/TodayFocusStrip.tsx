@@ -12,7 +12,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { useNoteStore } from '@/stores/note-store';
 import { useUiStore } from '@/stores/ui-store';
 import { noteService } from '@/services/noteService';
-import { SETTINGS_RESTORED_EVENT } from '@/services/backupService';
+import { SETTINGS_RESTORED_EVENT } from '@/lib/backupConstants';
 import toast from 'react-hot-toast';
 import {
   COMPLETED_TODO_LINE_REGEX,

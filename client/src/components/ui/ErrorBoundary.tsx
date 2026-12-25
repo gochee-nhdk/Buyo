@@ -96,7 +96,10 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
     }
 
     const errMsg = this.state.error?.message || 'Đã xảy ra lỗi hiển thị không mong muốn.';
-    const isChunkLoad = errMsg.includes('Loading chunk') || errMsg.includes('dynamically imported');
+    const isChunkLoad =
+      errMsg.includes('Loading chunk') ||
+      errMsg.includes('dynamically imported') ||
+      errMsg.includes('Importing a module script failed');
 
     if (this.props.compact) {
       return (
@@ -147,7 +150,7 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
 
           <div className="w-full mb-5">
             <div className="px-3.5 py-2.5 rounded-xl bg-black/[0.03] dark:bg-white/[0.05] border border-black/[0.06] dark:border-white/[0.08] text-[12px] font-mono text-[#d70015] dark:text-[#ff6961] truncate flex items-center justify-center gap-1.5">
-              <span>⚠️</span>
+              <SFExclamationmarkTriangleFill size={13} className="shrink-0" aria-hidden="true" />
               <span className="truncate">{errMsg}</span>
             </div>
 

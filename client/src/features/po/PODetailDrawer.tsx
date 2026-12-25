@@ -384,7 +384,7 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose, onE
       <div
         onClick={onClose}
         className={cn(
-          'fixed inset-0 bg-black/45 will-change-[opacity] [transform:translateZ(0)]',
+          'fixed inset-0 bg-black/45',
           isExiting ? 'liquid-backdrop-exit pointer-events-none' : 'liquid-backdrop-enter pointer-events-auto'
         )}
       />
@@ -394,7 +394,7 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose, onE
         ref={drawerPanelRef}
         tabIndex={-1}
         className={cn(
-          'relative z-10 w-full max-w-[760px] h-full sm:rounded-l-[24px] overflow-hidden bg-white dark:bg-[#1c1c1e] border-l border-black/[0.08] dark:border-white/10 shadow-fm-modal outline-none overscroll-contain flex flex-col will-change-[transform] [transform:translateZ(0)]',
+          'relative z-10 w-full max-w-[760px] h-full sm:rounded-l-[24px] overflow-hidden bg-white dark:bg-[#1c1c1e] border-l border-black/[0.08] dark:border-white/10 shadow-fm-modal outline-none overscroll-contain flex flex-col',
           isExiting
             ? 'apple-right-drawer-exit pointer-events-none'
             : 'apple-right-drawer-enter pointer-events-auto'
