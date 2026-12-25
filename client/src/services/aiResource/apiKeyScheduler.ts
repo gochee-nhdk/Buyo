@@ -70,7 +70,7 @@ export function selectEligibleCredentials(
     });
   }
 
-  // Deterministic preference: primary first, then higher user priority, then active before unchecked/network_error
+  // Deterministic preference: primary first, then higher user priority, then active status, then lowest measured latency
   const statusRank: Record<string, number> = {
     active: 0,
     unchecked: 1,
@@ -80,12 +80,20 @@ export function selectEligibleCredentials(
     invalid: 5,
   };
 
+  const getLatencyRank = (latencyMs?: number): number =>
+    typeof latencyMs === 'number' && Number.isFinite(latencyMs) && latencyMs > 0
+      ? latencyMs
+      : Number.POSITIVE_INFINITY;
+
   return eligible.sort((a, b) => {
     if (a.isPrimary !== b.isPrimary) return a.isPrimary ? -1 : 1;
     const priDiff = (b.item.priority ?? 0) - (a.item.priority ?? 0);
     if (priDiff !== 0) return priDiff;
     const rankDiff = (statusRank[a.item.status] ?? 9) - (statusRank[b.item.status] ?? 9);
     if (rankDiff !== 0) return rankDiff;
+    const latA = getLatencyRank(a.item.latencyMs);
+    const latB = getLatencyRank(b.item.latencyMs);
+    if (latA !== latB) return latA - latB;
     return 0;
   });
 }

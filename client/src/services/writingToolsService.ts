@@ -9,6 +9,11 @@ import {
   getGeminiGenerateContentEndpoints,
   buildGeminiInteractionsPayload,
   extractGeminiInteractionsText,
+  getCachedDiscoveredModels,
+  setCachedDiscoveredModels,
+  getCachedWorkingModel,
+  setCachedWorkingModel,
+  removeModelFromKeyCache,
 } from './geminiModelRegistry';
 import {
   API_KEY_HEALTH_EVENT,
@@ -26,17 +31,8 @@ import {
   type AIProvider,
   type GeminiKeyItem,
 } from './geminiKeyPool';
-import {
-  checkWebGpuCapability,
-  generateLocalText,
-  getAiEngineMode,
-  getCachedLocalModels,
-  getCachedLocalModelsSnapshot,
-  isLocalModelLoaded,
-  resolveEffectiveAiEngine,
-  stripThinkBlocksLinear,
-  type LocalLlmLoadProgress,
-} from './localLlmService';
+import { selectEligibleCredentials } from './aiResource/apiKeyScheduler';
+import { recordQuotaFailure, recordQuotaSuccess } from './aiResource/quotaScopeManager';
 
 export {
   API_KEY_HEALTH_EVENT,
@@ -93,6 +89,30 @@ export type WritingToolAction =
   | 'action_items'
   | 'translate_en'
   | 'translate_vi';
+
+/** Linear O(n) stripper for <think>...</think> reasoning tags (zero ReDoS risk). */
+function stripThinkBlocksLinear(input: string): string {
+  if (!input) return '';
+  const lower = input.toLowerCase();
+  const openTag = '<think>';
+  const closeTag = '</think>';
+  let cursor = 0;
+  let out = '';
+  while (cursor < input.length) {
+    const start = lower.indexOf(openTag, cursor);
+    if (start === -1) {
+      out += input.slice(cursor);
+      break;
+    }
+    out += input.slice(cursor, start);
+    const end = lower.indexOf(closeTag, start + openTag.length);
+    if (end === -1) {
+      break;
+    }
+    cursor = end + closeTag.length;
+  }
+  return out.trim();
+}
 
 /**
  * Sanitizer for AI Writing Tool outputs:
@@ -508,14 +528,21 @@ function classifyRuntimeKeyError(errMsg: string): 'quota_exceeded' | 'network_er
   return null;
 }
 
-export const discoverBestFlashModels = async (apiKey: string, preferredModel?: string): Promise<string[]> => {
+export const discoverBestFlashModels = async (
+  apiKey: string,
+  preferredModel?: string,
+  keyId?: string
+): Promise<string[]> => {
   const cleanKey = apiKey.trim();
   if (!cleanKey || cleanKey.includes('••••')) {
     return [...FALLBACK_STABLE_FLASH_MODELS];
   }
 
   const keyFp = fingerprintKey(cleanKey);
-  const remembered = (preferredModel && isStableFlashGeminiModel(preferredModel) ? preferredModel : undefined) || workingModelByKeyFp.get(keyFp);
+  const remembered =
+    (preferredModel && isStableFlashGeminiModel(preferredModel) ? preferredModel : undefined) ||
+    (keyId ? getCachedWorkingModel(keyId) || undefined : undefined) ||
+    workingModelByKeyFp.get(keyFp);
 
   // Vertex AI Express keys (AQ.) do not use Google AI Studio ListModels endpoint
   if (cleanKey.startsWith('AQ.')) {
@@ -524,7 +551,14 @@ export const discoverBestFlashModels = async (apiKey: string, preferredModel?: s
       : [...FALLBACK_STABLE_FLASH_MODELS];
   }
 
-  // Tận dụng cache ngắn hạn (10 phút) keyed by non-reversible fingerprint
+  // Per-keyId 10-minute model discovery cache (falls back to non-reversible fingerprint when keyId omitted)
+  const keyIdCached = keyId ? getCachedDiscoveredModels(keyId) : null;
+  if (keyIdCached && keyIdCached.length > 0) {
+    return remembered
+      ? [remembered, ...keyIdCached.filter((m) => m !== remembered)]
+      : keyIdCached;
+  }
+
   const cached = dynamicModelCache.get(keyFp);
   if (cached && Date.now() - cached.timestamp < 10 * 60 * 1000) {
     return remembered
@@ -560,6 +594,9 @@ export const discoverBestFlashModels = async (apiKey: string, preferredModel?: s
 
         if (supported.length > 0) {
           const sorted = sortGeminiModelsNewestFirst(supported);
+          if (keyId) {
+            setCachedDiscoveredModels(keyId, sorted);
+          }
           setBoundedDynamicModelCache(keyFp, sorted);
           if (sorted[0]) {
             persistPreferredGeminiModel(sorted[0]);
@@ -575,9 +612,12 @@ export const discoverBestFlashModels = async (apiKey: string, preferredModel?: s
     return null;
   };
 
-  // Stale-while-revalidate: avoid blocking OCR on GET /models when a valid preferred model is already known
+  // Stale-while-revalidate: avoid blocking calls on GET /models when a valid preferred model is already known
   if (preferred) {
     const fastList = [preferred, ...FALLBACK_STABLE_FLASH_MODELS.filter((m) => m !== preferred)];
+    if (keyId) {
+      setCachedDiscoveredModels(keyId, fastList);
+    }
     setBoundedDynamicModelCache(keyFp, fastList);
     void fetchAndCacheModels();
     return fastList;
@@ -588,21 +628,22 @@ export const discoverBestFlashModels = async (apiKey: string, preferredModel?: s
 };
 
 /**
- * Direct Gemini API call from client with dynamic stable Flash model fallback
+ * Direct Gemini API call from client with dynamic stable Gen-4 Flash/Helium model fallback
  */
 const callGeminiApi = async (
   prompt: string,
   apiKey: string,
   systemInstruction?: string,
   signal?: AbortSignal,
-  preferredModel?: string
+  preferredModel?: string,
+  keyId?: string
 ): Promise<string> => {
   if (signal?.aborted) {
     throw new DOMException('Aborted', 'AbortError');
   }
   const cleanKey = apiKey.trim();
   const isVertexKey = isVertexExpressKey(cleanKey);
-  const discoveredModels = await discoverBestFlashModels(cleanKey, preferredModel);
+  const discoveredModels = await discoverBestFlashModels(cleanKey, preferredModel, keyId);
   const models = Array.from(new Set(discoveredModels))
     .filter((m): m is string => typeof m === 'string' && isStableFlashGeminiModel(m))
     .slice(0, 6);
@@ -639,6 +680,7 @@ const callGeminiApi = async (
               generationConfig: buildGeminiGenerationConfig(model, {
                 temperature: 0.2,
                 maxOutputTokens: 2048,
+                thinkingLevel: 'minimal',
               }),
             }),
           },
@@ -649,6 +691,19 @@ const callGeminiApi = async (
         if (!response.ok) {
           const errorData = await response.json().catch(() => ({}));
           const msg = errorData.error?.message || `Lỗi Gemini API (${model}): ${response.status}`;
+          if (response.status === 404) {
+            if (keyId) {
+              removeModelFromKeyCache(keyId, model);
+            }
+            const keyFp = fingerprintKey(cleanKey);
+            const cachedEntry = dynamicModelCache.get(keyFp);
+            if (cachedEntry) {
+              setBoundedDynamicModelCache(
+                keyFp,
+                cachedEntry.models.filter((m) => m !== model)
+              );
+            }
+          }
           if (epIdx === 0 && (response.status === 429 || response.status >= 500)) {
             primaryEndpointSawQuotaOrNetwork = true;
           }
@@ -662,6 +717,9 @@ const callGeminiApi = async (
         const data = await response.json();
         const text = extractGeminiCandidateText(data);
         if (!text) throw new Error('Không nhận được nội dung từ Gemini');
+        if (keyId) {
+          setCachedWorkingModel(keyId, model);
+        }
         rememberWorkingModelForKey(cleanKey, model);
         return sanitizeAiWritingOutput(text);
       } catch (err: any) {
@@ -1343,22 +1401,18 @@ function buildWritingToolPrompts(trimmed: string, action: WritingToolAction): { 
 
 /**
  * Execute Buyo Writing Tool
- * Privacy-first multi-tier pipeline supporting zero-API-key Local WebLLM (WebGPU) & Gemini Cloud:
- * 0. Local WebLLM (Qwen/Gemma in Web Worker) when engine mode routes to 'local'
- * 1. Direct Browser API for Google Gemini (API keys stay on user's device, never transit our server)
+ * Privacy-first multi-tier Google Gemini pipeline:
+ * 1. Direct Browser API for Google Gemini (API keys stay on user's device, latency-aware smart key rotation)
  * 2. Backend AI Proxy (/api/ai/writing-tool) ONLY as fallback on network/CORS failures
  * 3. Resilient local offline NLP / local dictionary fallback
  */
 export const runWritingTool = async (
   text: string,
   action: WritingToolAction,
-  signal?: AbortSignal,
-  onLocalProgress?: (progress: LocalLlmLoadProgress) => void
+  signal?: AbortSignal
 ): Promise<{
   result: string;
   usedGemini: boolean;
-  usedLocalAi?: boolean;
-  localModelName?: string;
   needsApiKey?: boolean;
   usedFallbackKey?: boolean;
   usedKeyName?: string;
@@ -1371,99 +1425,52 @@ export const runWritingTool = async (
     throw new Error('Nội dung ghi chú đang trống');
   }
 
-  const activeKeys = getActiveGeminiKeys();
+  const fullPool = getGeminiKeysPool();
+  const scheduled = selectEligibleCredentials(fullPool);
+  const activeKeys = scheduled.length > 0 ? scheduled.map((c) => c.item) : getActiveGeminiKeys();
   const rawKeyStrings = activeKeys.map((k) => k.key.trim()).filter(Boolean);
-  const engineMode = getAiEngineMode();
   const { systemInstruction, prompt } = buildWritingToolPrompts(trimmed, action);
-
-  // Tier 0: In-browser Local AI (WebLLM + WebGPU) - zero API key required
-  if (engineMode !== 'cloud') {
-    const webGpu = await checkWebGpuCapability();
-    let hasCachedOrLoaded = isLocalModelLoaded() || getCachedLocalModelsSnapshot().length > 0;
-    if (!hasCachedOrLoaded && webGpu.supported && engineMode === 'auto') {
-      const cached = await getCachedLocalModels();
-      hasCachedOrLoaded = cached.length > 0;
-    }
-    const effective = resolveEffectiveAiEngine({
-      mode: engineMode,
-      hasActiveGeminiKey: activeKeys.length > 0,
-      hasWebGpu: webGpu.supported,
-      hasCachedOrLoadedLocalModel: hasCachedOrLoaded,
-    });
-
-    if (effective === 'local') {
-      try {
-        const localRes = await generateLocalText({
-          systemPrompt: systemInstruction,
-          userPrompt: prompt,
-          temperature: 0.2,
-          maxTokens: 1024,
-          signal,
-          onProgress: onLocalProgress,
-        });
-        const cleanLocal = sanitizeAiWritingOutput(localRes.text);
-        if (cleanLocal) {
-          return {
-            result: cleanLocal,
-            usedGemini: false,
-            usedLocalAi: true,
-            localModelName: localRes.modelName,
-            needsApiKey: false,
-          };
-        }
-      } catch (localErr: any) {
-        if (signal?.aborted || localErr?.name === 'AbortError') throw localErr;
-        if (engineMode === 'local') {
-          throw new Error(
-            localErr?.message ||
-              'Không thể chạy AI cục bộ lúc này. Hãy kiểm tra mô hình tại Cài đặt > API Key.'
-          );
-        }
-        console.warn('Local WebLLM writing tool failed, falling back:', localErr?.message);
-      }
-    } else if (engineMode === 'local') {
-      throw new Error(
-        webGpu.reason ||
-          'Thiết bị này chưa hỗ trợ WebGPU cho AI cục bộ. Hãy chuyển sang chế độ Tự động hoặc Gemini API.'
-      );
-    }
-  }
-
-  // Respect explicit 'local' mode strictly (never leak requests to cloud)
-  if (engineMode === 'local') {
-    const fallbackText =
-      action === 'translate_en' || action === 'translate_vi'
-        ? offlineDictionaryTranslate(trimmed, action === 'translate_vi' ? 'vi' : 'en')
-        : localTransform(trimmed, action);
-    return { result: fallbackText, usedGemini: false, needsApiKey: false };
-  }
 
   // Tier 1: Direct browser API first (Google Gemini - keeps API keys off our backend)
   if (activeKeys.length > 0) {
     if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
 
-    // Helper function to call Google Gemini API directly
     const callProviderApi = async (keyItem: GeminiKeyItem, pr: string, sig?: AbortSignal): Promise<string> => {
       const cleanKey = keyItem.key.trim();
       if (cleanKey.startsWith('sk-')) {
         throw new Error('Buyo chỉ hỗ trợ khóa Google Gemini API (bắt đầu bằng AIza... hoặc AQ...).');
       }
-      return callGeminiApi(pr, cleanKey, systemInstruction, sig, keyItem.model);
+      return callGeminiApi(pr, cleanKey, systemInstruction, sig, keyItem.model, keyItem.id);
     };
 
-    // Try keys sequentially until one succeeds
+    // Try scheduled keys in latency-aware, project-group-aware order until one succeeds
     for (let i = 0; i < activeKeys.length; i++) {
       const keyObj = activeKeys[i];
+      const projectGroupId = scheduled[i]?.projectGroupId || keyObj.projectGroupId || `unassigned:${keyObj.id}`;
+      const callStartedAt = Date.now();
       try {
         const result = await callProviderApi(keyObj, prompt, signal);
+        const latencyMs = Math.max(1, Date.now() - callStartedAt);
+        const nowIso = new Date().toISOString();
         const cleanResult = sanitizeAiWritingOutput(result);
-        const resolvedModel = workingModelByKeyFp.get(fingerprintKey(keyObj.key.trim())) || keyObj.model;
-        // Mark key active
+        const resolvedModel =
+          getCachedWorkingModel(keyObj.id) ||
+          workingModelByKeyFp.get(fingerprintKey(keyObj.key.trim())) ||
+          keyObj.model;
+        recordQuotaSuccess({
+          provider: keyObj.provider || 'gemini',
+          projectGroupId,
+          model: resolvedModel,
+        });
         updateGeminiKey(keyObj.id, {
           status: 'active',
           model: resolvedModel,
-          statusMessage: 'Hoạt động tốt',
-          lastCheckedAt: new Date().toISOString(),
+          latencyMs,
+          statusMessage: resolvedModel ? `Hoạt động tốt (${resolvedModel} • ${latencyMs}ms)` : 'Hoạt động tốt',
+          lastCheckedAt: nowIso,
+          lastUsedAt: nowIso,
+          lastSuccessAt: nowIso,
+          cooldownUntil: undefined,
         });
         return {
           result: cleanResult,
@@ -1473,8 +1480,24 @@ export const runWritingTool = async (
         };
       } catch (err: any) {
         if (signal?.aborted) throw err;
+        const nowIso = new Date().toISOString();
         const classified = classifyRuntimeKeyError(err?.message || '');
         if (classified) {
+          const cooldownMs = classified === 'quota_exceeded' ? 2 * 60 * 1000 : classified === 'network_error' ? 30 * 1000 : 0;
+          const cooldownUntil = cooldownMs > 0 ? new Date(Date.now() + cooldownMs).toISOString() : undefined;
+          if (classified === 'quota_exceeded') {
+            recordQuotaFailure({
+              provider: keyObj.provider || 'gemini',
+              projectGroupId,
+              confidence: keyObj.projectGroupConfidence || 'unknown',
+              model: keyObj.model,
+              category: 'RATE_LIMITED_RPM',
+              scope: 'project',
+              cooldownMs,
+              resetAtIso: cooldownUntil,
+              resetConfidence: 'estimated',
+            });
+          }
           updateGeminiKey(keyObj.id, {
             status: classified,
             statusMessage:
@@ -1483,7 +1506,9 @@ export const runWritingTool = async (
                 : classified === 'network_error'
                 ? 'Lỗi kết nối mạng khi gọi AI (không phải do sai khóa)'
                 : err?.message || 'Khóa API không hợp lệ',
-            lastCheckedAt: new Date().toISOString(),
+            lastCheckedAt: nowIso,
+            lastUsedAt: nowIso,
+            ...(cooldownUntil ? { cooldownUntil } : {}),
           });
         }
         console.warn(`Key #${i + 1} (${keyObj.name}) failed, attempting next key in pool...`, err?.message);

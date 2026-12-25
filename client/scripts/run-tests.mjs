@@ -15,7 +15,6 @@ const SUITES = [
   'src/services/backupService.test.ts',
   'src/services/security-verification.test.ts',
   'src/services/writingToolsService.test.ts',
-  'src/services/localLlmService.test.ts',
   'src/services/liveTextService.test.ts',
   'src/services/ocrBenchmark.test.ts',
   'src/services/motionGuardian.test.ts',

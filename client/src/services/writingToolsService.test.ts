@@ -6,9 +6,19 @@ import {
   sanitizeAiWritingOutput,
   isStableFlashGeminiModel,
   sortGeminiModelsNewestFirst,
+  buildGeminiGenerationConfig,
   extractGeminiCandidateText,
 } from './writingToolsService.js';
-import { extractGeminiInteractionsText } from './geminiModelRegistry.js';
+import {
+  extractGeminiInteractionsText,
+  getCachedDiscoveredModels,
+  setCachedDiscoveredModels,
+  getCachedWorkingModel,
+  setCachedWorkingModel,
+  removeModelFromKeyCache,
+  invalidateKeyModelCache,
+} from './geminiModelRegistry.js';
+import { selectEligibleCredentials } from './aiResource/apiKeyScheduler.js';
 
 let passed = 0;
 let failed = 0;
@@ -267,14 +277,18 @@ Gửi báo cáo tồn kho cho nhà cung cấp.`;
     'gemini-3.1-flash-lite',
     'gemini-3.5-flash-lite',
     'gemini-3.5-flash',
+    'gemini-4-flash-lite',
     'gemini-4-hydrogen',
+    'gemini-4-helium',
     'gemini-4-neon',
     'gemini-4-carbon',
     'gemini-helium',
   ];
 
+  assert(isStableFlashGeminiModel('gemini-4-helium'), 'Accepts newest gemini-4-helium');
   assert(isStableFlashGeminiModel('gemini-helium'), 'Accepts newest token-efficient gemini-helium');
   assert(isStableFlashGeminiModel('gemini-4-hydrogen'), 'Accepts gemini-4-hydrogen');
+  assert(isStableFlashGeminiModel('gemini-4-flash-lite'), 'Accepts gemini-4-flash-lite');
   assert(isStableFlashGeminiModel('gemini-3.5-flash-lite'), 'Accepts gemini-3.5-flash-lite');
   assert(isStableFlashGeminiModel('gemini-3.1-flash-lite'), 'Accepts gemini-3.1-flash-lite');
   assert(isStableFlashGeminiModel('gemini-5-flash-lite'), 'Auto-accepts future gemini-5-flash-lite');
@@ -299,17 +313,57 @@ Gửi báo cáo tồn kho cho nhà cung cấp.`;
   assert(
     JSON.stringify(sortedStable) ===
       JSON.stringify([
+        'gemini-4-helium',
         'gemini-helium',
-        'gemini-3.5-flash-lite',
         'gemini-4-hydrogen',
+        'gemini-4-flash-lite',
+        'gemini-3.5-flash-lite',
         'gemini-3.1-flash-lite',
       ]),
-    `sortGeminiModelsNewestFirst filters & orders newest cost-efficient models correctly: ${JSON.stringify(sortedStable)}`
+    `sortGeminiModelsNewestFirst prioritizes Gen-4 Helium & Hydrogen ahead of 3.x: ${JSON.stringify(sortedStable)}`
   );
-  const futureSorted = sortGeminiModelsNewestFirst(['gemini-helium', 'gemini-3.5-flash-lite', 'gemini-5-flash-lite']);
+  const futureSorted = sortGeminiModelsNewestFirst(['gemini-4-helium', 'gemini-helium', 'gemini-3.5-flash-lite', 'gemini-5-flash-lite']);
   assert(
     futureSorted[0] === 'gemini-5-flash-lite',
     `Auto-upgrades to future 5.x flash-lite first: ${JSON.stringify(futureSorted)}`
+  );
+
+  // Gen-4 minimal thinking config check
+  for (const fastModel of ['gemini-4-helium', 'gemini-helium', 'gemini-4-hydrogen', 'gemini-4-flash-lite', 'gemini-3.5-flash-lite']) {
+    const cfg = buildGeminiGenerationConfig(fastModel, { thinkingLevel: 'minimal' }) as any;
+    assert(
+      cfg?.thinkingConfig?.thinkingLevel === 'minimal',
+      `buildGeminiGenerationConfig preserves minimal thinkingLevel for ${fastModel}`
+    );
+  }
+
+  // Per-keyId model cache + 404 eviction + full invalidation
+  invalidateKeyModelCache('key_cache_test');
+  setCachedDiscoveredModels('key_cache_test', ['gemini-3.5-flash-lite', 'gemini-4-helium', 'gemini-4-hydrogen']);
+  assert(
+    getCachedDiscoveredModels('key_cache_test')?.[0] === 'gemini-4-helium',
+    'Per-keyId model discovery cache stores sorted Gen-4 models'
+  );
+  setCachedWorkingModel('key_cache_test', 'gemini-4-helium');
+  assert(getCachedWorkingModel('key_cache_test') === 'gemini-4-helium', 'Per-keyId working model cache remembers fastest model');
+  removeModelFromKeyCache('key_cache_test', 'gemini-4-helium');
+  assert(
+    getCachedWorkingModel('key_cache_test') === null &&
+      getCachedDiscoveredModels('key_cache_test')?.[0] === 'gemini-4-hydrogen',
+    '404 model eviction removes stale model from keyId cache and promotes next fastest model'
+  );
+  invalidateKeyModelCache('key_cache_test');
+  assert(getCachedDiscoveredModels('key_cache_test') === null, 'invalidateKeyModelCache clears keyId entry immediately');
+
+  // Latency-aware credential scheduling (primary stays #1; backup keys order by lowest measured latencyMs)
+  const scheduled = selectEligibleCredentials([
+    { id: 'k1', name: 'Primary', key: 'AIzaSyPRIMARY_12345678901234567890', isActive: true, status: 'active', latencyMs: 420 },
+    { id: 'k2', name: 'Slow Backup', key: 'AIzaSySLOW_12345678901234567890123', isActive: true, status: 'active', latencyMs: 850 },
+    { id: 'k3', name: 'Fast Backup', key: 'AIzaSyFAST_12345678901234567890123', isActive: true, status: 'active', latencyMs: 145 },
+  ]);
+  assert(
+    scheduled.map((c) => c.item.id).join(',') === 'k1,k3,k2',
+    `selectEligibleCredentials orders primary first then fastest latencyMs backup: ${scheduled.map((c) => c.item.id).join(',')}`
   );
 
   // Test 9: Extracting non-thought parts from Gemini candidates

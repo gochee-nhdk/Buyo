@@ -12,7 +12,7 @@ export type POComputedStatus =
   | 'received'
   | 'cancelled';
 
-export type POExtractionMethod = 'pdf-vector' | 'gemini-vision' | 'local-llm' | 'manual';
+export type POExtractionMethod = 'pdf-vector' | 'gemini-vision' | 'manual';
 
 export interface PurchaseOrderItem {
   lineNo: number;

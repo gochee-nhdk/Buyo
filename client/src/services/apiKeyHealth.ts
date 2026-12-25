@@ -16,6 +16,11 @@ import {
   buildGeminiGenerationConfig,
   isVertexExpressKey,
   getGeminiGenerateContentEndpoints,
+  getCachedDiscoveredModels,
+  setCachedDiscoveredModels,
+  getCachedWorkingModel,
+  setCachedWorkingModel,
+  removeModelFromKeyCache,
 } from './geminiModelRegistry';
 import { VAULT_UNLOCKED_EVENT } from './localSecretVault';
 import { classifyGeminiError } from './aiResource/quotaClassifier';
@@ -26,15 +31,6 @@ import {
   getActiveCooldownForScope,
 } from './aiResource/quotaScopeManager';
 import { recordAiUsage } from './aiResource/aiUsageService';
-import {
-  findLocalModelSpec,
-  getAiEngineMode,
-  getCachedLocalModelsSnapshot,
-  getSelectedLocalModelId,
-  hasWebGpuNavigatorSync,
-  isLocalModelLoaded,
-  resolveEffectiveAiEngine,
-} from './localLlmService';
 
 export interface KeyProbeResult {
   success: boolean;
@@ -59,7 +55,19 @@ const AUTO_SCAN_STALE_MS = 10 * 60 * 1000; // 10 min stale window - avoids burni
 const QUOTA_COOLDOWN_MS = 2 * 60 * 1000; // 2 min cooldown before auto-reprobing a 429 key
 
 const inFlightProbes = new Map<string, Promise<KeyProbeResult>>();
-const workingModelByKey = new Map<string, string>();
+
+function hashProbeDedupKey(rawKey: string): string {
+  let h1 = 0x811c9dc5;
+  let h2 = 0x811c9dc5 ^ 0x5bd1e995;
+  for (let i = 0; i < rawKey.length; i++) {
+    const ch = rawKey.charCodeAt(i);
+    h1 ^= ch;
+    h1 = Math.imul(h1, 0x01000193);
+    h2 ^= ch ^ i;
+    h2 = Math.imul(h2, 0x01000193);
+  }
+  return `probe_${(h1 >>> 0).toString(16).padStart(8, '0')}${(h2 >>> 0).toString(16).padStart(8, '0')}`;
+}
 
 interface ApiKeyHealthTestOptions {
   skipBackendRetries?: boolean;
@@ -114,55 +122,64 @@ function isGeminiCapableKey(item: GeminiKeyItem): boolean {
   return item.provider === 'gemini';
 }
 
-async function probeGeminiDirect(cleanKey: string, preferredModel?: string): Promise<KeyProbeResult> {
+async function probeGeminiDirect(cleanKey: string, preferredModel?: string, keyId?: string): Promise<KeyProbeResult> {
   const startedAt = Date.now();
   const isVertexKey = isVertexExpressKey(cleanKey);
-  const rememberedModel = preferredModel || workingModelByKey.get(cleanKey);
+  const rememberedModel = preferredModel || (keyId ? getCachedWorkingModel(keyId) || undefined : undefined);
   let candidateModels = prioritizeModels([...FALLBACK_FLASH_MODELS], rememberedModel);
 
-  // Step 1: ListModels via x-goog-api-key header (never put key in URL query string)
+  // Step 1: ListModels via x-goog-api-key header (uses 10-min per-keyId cache when available)
   if (!isVertexKey) {
-    try {
-      const listRes = await fetchWithTimeout('https://generativelanguage.googleapis.com/v1beta/models', {
-        headers: { 'x-goog-api-key': cleanKey },
-      });
+    const cachedModels = keyId ? getCachedDiscoveredModels(keyId) : null;
+    if (cachedModels && cachedModels.length > 0) {
+      const validPreferred = rememberedModel && cachedModels.includes(rememberedModel) ? rememberedModel : undefined;
+      candidateModels = prioritizeModels(cachedModels, validPreferred).slice(0, 4);
+    } else {
+      try {
+        const listRes = await fetchWithTimeout('https://generativelanguage.googleapis.com/v1beta/models', {
+          headers: { 'x-goog-api-key': cleanKey },
+        });
 
-      if (listRes.ok) {
-        const data = await listRes.json().catch(() => ({}));
-        const supported = (data.models || [])
-          .filter((m: any) => m.supportedGenerationMethods?.includes('generateContent'))
-          .map((m: any) => String(m.name || '').replace(/^models\//, ''))
-          .filter((name: string) => isStableFlashGeminiModel(name));
+        if (listRes.ok) {
+          const data = await listRes.json().catch(() => ({}));
+          const supported = (data.models || [])
+            .filter((m: any) => m.supportedGenerationMethods?.includes('generateContent'))
+            .map((m: any) => String(m.name || '').replace(/^models\//, ''))
+            .filter((name: string) => isStableFlashGeminiModel(name));
 
-        if (supported.length > 0) {
-          const sorted = sortGeminiModelsNewestFirst(supported);
-          // Only prioritize rememberedModel if Google still lists it as supported
-          const validPreferred = rememberedModel && sorted.includes(rememberedModel) ? rememberedModel : undefined;
-          candidateModels = prioritizeModels(sorted, validPreferred).slice(0, 4);
-        }
-      } else if (listRes.status === 429) {
-        return {
-          success: false,
-          status: 'quota_exceeded',
-          provider: 'gemini',
-          latencyMs: Date.now() - startedAt,
-          message: 'Khóa đã chạm hạn mức tần suất (429 Too Many Requests).',
-        };
-      } else if (listRes.status === 400 || listRes.status === 401 || listRes.status === 403) {
-        const errData = await listRes.json().catch(() => ({}));
-        const errMsg = String(errData.error?.message || `HTTP ${listRes.status}`);
-        if (listRes.status === 401 || listRes.status === 403 || /API_KEY_INVALID|key not valid|PERMISSION_DENIED/i.test(errMsg)) {
+          if (supported.length > 0) {
+            const sorted = sortGeminiModelsNewestFirst(supported);
+            if (keyId) {
+              setCachedDiscoveredModels(keyId, sorted);
+            }
+            // Only prioritize rememberedModel if Google still lists it as supported
+            const validPreferred = rememberedModel && sorted.includes(rememberedModel) ? rememberedModel : undefined;
+            candidateModels = prioritizeModels(sorted, validPreferred).slice(0, 4);
+          }
+        } else if (listRes.status === 429) {
           return {
             success: false,
-            status: 'invalid',
+            status: 'quota_exceeded',
             provider: 'gemini',
             latencyMs: Date.now() - startedAt,
-            message: 'Khóa API không hợp lệ hoặc đã bị vô hiệu hóa trên Google AI Studio.',
+            message: 'Khóa đã chạm hạn mức tần suất (429 Too Many Requests).',
           };
+        } else if (listRes.status === 400 || listRes.status === 401 || listRes.status === 403) {
+          const errData = await listRes.json().catch(() => ({}));
+          const errMsg = String(errData.error?.message || `HTTP ${listRes.status}`);
+          if (listRes.status === 401 || listRes.status === 403 || /API_KEY_INVALID|key not valid|PERMISSION_DENIED/i.test(errMsg)) {
+            return {
+              success: false,
+              status: 'invalid',
+              provider: 'gemini',
+              latencyMs: Date.now() - startedAt,
+              message: 'Khóa API không hợp lệ hoặc đã bị vô hiệu hóa trên Google AI Studio.',
+            };
+          }
         }
+      } catch {
+        // Network/CORS failure on ListModels -> continue to inference probe / backend fallback
       }
-    } catch {
-      // Network/CORS failure on ListModels -> continue to inference probe / backend fallback
     }
   }
 
@@ -213,7 +230,9 @@ async function probeGeminiDirect(cleanKey: string, preferredModel?: string): Pro
 
         if (res.ok) {
           const latencyMs = Math.max(1, Date.now() - modelStartedAt);
-          workingModelByKey.set(cleanKey, model);
+          if (keyId) {
+            setCachedWorkingModel(keyId, model);
+          }
           persistPreferredGeminiModel(model);
           return {
             success: true,
@@ -266,8 +285,11 @@ async function probeGeminiDirect(cleanKey: string, preferredModel?: string): Pro
           break;
         }
 
-        // 404 NOT_FOUND means this specific model is unavailable on this endpoint - try next model, never mark key invalid
+        // 404 NOT_FOUND means this specific model is unavailable on this endpoint - evict from cache & try next model
         if (res.status === 404 || errStatus === 'NOT_FOUND') {
+          if (keyId) {
+            removeModelFromKeyCache(keyId, model);
+          }
           continue;
         }
       } catch (err: any) {
@@ -309,7 +331,7 @@ async function probeGeminiDirect(cleanKey: string, preferredModel?: string): Pro
   };
 }
 
-async function probeViaBackend(cleanKey: string, provider: AIProvider, preferredModel?: string): Promise<KeyProbeResult> {
+async function probeViaBackend(cleanKey: string, provider: AIProvider, preferredModel?: string, keyId?: string): Promise<KeyProbeResult> {
   const startedAt = Date.now();
   try {
     const res = await api.post(
@@ -327,8 +349,8 @@ async function probeViaBackend(cleanKey: string, provider: AIProvider, preferred
     );
     const latencyMs = res.data?.latencyMs ?? Date.now() - startedAt;
     if (res.data?.success) {
-      if (res.data?.model && isStableFlashGeminiModel(res.data.model)) {
-        workingModelByKey.set(cleanKey, res.data.model);
+      if (keyId && res.data?.model && isStableFlashGeminiModel(res.data.model)) {
+        setCachedWorkingModel(keyId, res.data.model);
       }
       return {
         success: true,
@@ -392,7 +414,7 @@ async function probeViaBackend(cleanKey: string, provider: AIProvider, preferred
  */
 export async function probeKeyRealtime(
   key: string,
-  options?: { preferredModel?: string }
+  options?: { preferredModel?: string; keyId?: string }
 ): Promise<KeyProbeResult> {
   const cleanKey = (key || '').trim();
   if (!cleanKey) {
@@ -424,7 +446,8 @@ export async function probeKeyRealtime(
     };
   }
 
-  const existing = inFlightProbes.get(cleanKey);
+  const dedupId = options?.keyId || hashProbeDedupKey(cleanKey);
+  const existing = inFlightProbes.get(dedupId);
   if (existing) return existing;
 
   if (cleanKey.startsWith('sk-')) {
@@ -438,20 +461,21 @@ export async function probeKeyRealtime(
   }
 
   const preferredModel = options?.preferredModel;
+  const keyId = options?.keyId;
   const promise = (async (): Promise<KeyProbeResult> => {
     // Gemini / Vertex Express (AQ.)
-    const direct = await probeGeminiDirect(cleanKey, preferredModel);
+    const direct = await probeGeminiDirect(cleanKey, preferredModel, keyId);
     // Only fall back to backend proxy on genuine network/CORS/5xx failures - never on 429 quota or authoritative invalid
     if (direct.status === 'network_error') {
-      const proxy = await probeViaBackend(cleanKey, 'gemini', preferredModel);
+      const proxy = await probeViaBackend(cleanKey, 'gemini', preferredModel, keyId);
       if (proxy.status !== 'network_error') return proxy;
     }
     return direct;
   })().finally(() => {
-    inFlightProbes.delete(cleanKey);
+    inFlightProbes.delete(dedupId);
   });
 
-  inFlightProbes.set(cleanKey, promise);
+  inFlightProbes.set(dedupId, promise);
   return promise;
 }
 
@@ -463,7 +487,7 @@ export async function probePoolItemRealtime(keyId: string): Promise<KeyProbeResu
   if (!item) return null;
 
   updateGeminiKey(keyId, { status: 'checking' });
-  const res = await probeKeyRealtime(item.key, { preferredModel: item.model });
+  const res = await probeKeyRealtime(item.key, { preferredModel: item.model, keyId });
   const { projectGroupId, confidence } = resolveEffectiveProjectGroup(item);
   const nowIso = new Date().toISOString();
 
@@ -589,29 +613,9 @@ export function getFeatureCapabilities(pool: GeminiKeyItem[]): FeatureCapability
   const quotaOnlyAny = enabledKeys.length > 0 && enabledKeys.every((k) => k.status === 'quota_exceeded');
   const quotaOnlyGemini = enabledKeys.filter(isGeminiCapableKey).length > 0 && readyGemini.length === 0;
 
-  const engineMode = getAiEngineMode();
-  const hasWebGpu = hasWebGpuNavigatorSync();
-  const cachedLocal = getCachedLocalModelsSnapshot();
-  const hasCachedOrLoadedLocal = isLocalModelLoaded() || cachedLocal.length > 0;
-  const effectiveEngine = resolveEffectiveAiEngine({
-    mode: engineMode,
-    hasActiveGeminiKey: readyAny.length > 0,
-    hasWebGpu,
-    hasCachedOrLoadedLocalModel: hasCachedOrLoadedLocal,
-  });
-  const selectedLocalName = findLocalModelSpec(getSelectedLocalModelId())?.name || 'Qwen cục bộ';
-
   return {
     writingTools:
-      effectiveEngine === 'local'
-        ? {
-            ready: true,
-            label: 'Sẵn sàng (AI Cục bộ)',
-            detail: hasCachedOrLoadedLocal
-              ? `${selectedLocalName} sẵn sàng chạy Offline trên WebGPU (không cần API Key)`
-              : `WebGPU sẵn sàng cho ${selectedLocalName} (miễn phí, tự tải khi dùng)`,
-          }
-        : effectiveEngine === 'cloud'
+      readyAny.length > 0
         ? {
             ready: true,
             label: 'Sẵn sàng (AI)',

@@ -211,17 +211,23 @@ async function runTests() {
     'H3.3: Vertex AQ. keys route to aiplatform.googleapis.com first with Gemini fallback'
   );
 
-  const gen4ProbeCfg = buildGeminiGenerationConfig('gemini-4-hydrogen', { maxOutputTokens: 1, thinkingLevel: 'minimal' });
+  const gen4HydrogenCfg = buildGeminiGenerationConfig('gemini-4-hydrogen', { maxOutputTokens: 1, thinkingLevel: 'minimal' });
   assert(
-    gen4ProbeCfg.maxOutputTokens === 1 &&
-      (gen4ProbeCfg as any).thinkingConfig?.thinkingLevel === 'low',
-    'H3.4: gemini-4-hydrogen safely coerces thinkingLevel="minimal" to "low"'
+    gen4HydrogenCfg.maxOutputTokens === 1 &&
+      (gen4HydrogenCfg as any).thinkingConfig?.thinkingLevel === 'minimal',
+    'H3.4: gemini-4-hydrogen preserves thinkingLevel="minimal" for lowest-latency fast tier'
   );
-  const heliumProbeCfg = buildGeminiGenerationConfig('gemini-helium', { maxOutputTokens: 1, thinkingLevel: 'minimal' });
+  const gen4FlashCfg = buildGeminiGenerationConfig('gemini-4-flash', { maxOutputTokens: 1, thinkingLevel: 'minimal' });
+  assert(
+    gen4FlashCfg.maxOutputTokens === 1 &&
+      (gen4FlashCfg as any).thinkingConfig?.thinkingLevel === 'low',
+    'H3.4a: non-lite gemini-4-flash safely coerces thinkingLevel="minimal" to "low"'
+  );
+  const heliumProbeCfg = buildGeminiGenerationConfig('gemini-4-helium', { maxOutputTokens: 1, thinkingLevel: 'minimal' });
   assert(
     heliumProbeCfg.maxOutputTokens === 1 &&
       (heliumProbeCfg as any).thinkingConfig?.thinkingLevel === 'minimal',
-    'H3.4b: gemini-helium preserves thinkingLevel="minimal" for lowest-cost probes'
+    'H3.4b: gemini-4-helium preserves thinkingLevel="minimal" for lowest-cost probes'
   );
 
   const interPayload = buildGeminiInteractionsPayload({

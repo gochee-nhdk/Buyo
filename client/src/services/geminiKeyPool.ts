@@ -5,6 +5,7 @@ import {
   hasSealedLocalSecret,
   isVaultUnlocked,
 } from './localSecretVault';
+import { invalidateKeyModelCache } from './geminiModelRegistry';
 
 export type GeminiKeyStatus =
   | 'active'
@@ -201,6 +202,7 @@ export const updateGeminiKey = (id: string, updates: Partial<GeminiKeyItem>): vo
  * Xóa một khóa khỏi danh sách
  */
 export const deleteGeminiKey = (id: string): void => {
+  invalidateKeyModelCache(id);
   const pool = getGeminiKeysPool();
   const updated = pool.filter((item) => item.id !== id);
   saveGeminiKeysPool(updated);
@@ -230,12 +232,16 @@ export const replaceGeminiKey = (
     return { ok: false, error: 'API Key mới đã tồn tại trong danh sách.' };
   }
 
+  invalidateKeyModelCache(id);
+
   const updatedItem: GeminiKeyItem = {
     ...target,
     key: cleanKey,
     provider: detectProvider(cleanKey),
     status: 'unchecked',
     statusMessage: undefined,
+    model: undefined,
+    latencyMs: undefined,
     lastErrorCategory: undefined,
     cooldownUntil: undefined,
     lastCheckedAt: undefined,
