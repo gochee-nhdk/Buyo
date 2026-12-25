@@ -1015,13 +1015,40 @@ export const testSingleGeminiKey = async (
     };
   }
 
-  if (cleanKey.startsWith('sk-')) {
-    return {
-      success: false,
-      status: 'invalid',
-      message: 'Buyo chỉ hỗ trợ khóa Google Gemini API (bắt đầu bằng AIza... hoặc AQ...).',
-      provider: 'gemini',
-    };
+  const detectedProvider = detectProvider(cleanKey);
+  if (detectedProvider !== 'gemini') {
+    try {
+      const res = await api.post(
+        '/ai/verify-key',
+        {
+          apiKey: cleanKey,
+          provider: detectedProvider,
+        },
+        { suppressErrorToast: true }
+      );
+      if (res.data?.success) {
+        return {
+          success: true,
+          status: 'active',
+          message: res.data.message || `Khóa ${detectedProvider} hoạt động chính xác!`,
+          model: res.data.model,
+          provider: res.data.provider || detectedProvider,
+        };
+      }
+      return {
+        success: false,
+        status: res.data?.status === 'quota_exceeded' ? 'quota_exceeded' : 'invalid',
+        message: res.data?.message || 'Khóa API không hợp lệ.',
+        provider: res.data?.provider || detectedProvider,
+      };
+    } catch (err: any) {
+      return {
+        success: false,
+        status: err?.response?.status === 400 ? 'invalid' : 'network_error',
+        message: err?.response?.data?.message || 'Không thể kết nối máy chủ kiểm tra API Key.',
+        provider: detectedProvider,
+      };
+    }
   }
 
   // 1. Thử xác thực trực tiếp từ trình duyệt trước (phản hồi thời gian thực, trực tiếp từ kết nối của người dùng tới Google)

@@ -126,6 +126,10 @@ const AI_PROVIDERS = {
     label: 'Alibaba Qwen',
     protocol: 'openai-compatible',
     baseUrl: 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1',
+    regionalBaseUrls: [
+      'https://dashscope-intl.aliyuncs.com/compatible-mode/v1',
+      'https://dashscope.aliyuncs.com/compatible-mode/v1',
+    ],
     defaultModel: 'qwen-plus',
     fallbackModels: ['qwen-plus', 'qwen-max', 'qwen-turbo', 'qwen-vl-max'],
     capabilities: { text: true, vision: true, audio: false },
@@ -136,8 +140,76 @@ const AI_PROVIDERS = {
     label: 'Moonshot Kimi',
     protocol: 'openai-compatible',
     baseUrl: 'https://api.moonshot.ai/v1',
+    regionalBaseUrls: [
+      'https://api.moonshot.ai/v1',
+      'https://api.moonshot.cn/v1',
+    ],
     defaultModel: 'moonshot-v1-8k',
     fallbackModels: ['moonshot-v1-8k', 'moonshot-v1-32k', 'kimi-latest'],
+    capabilities: { text: true, vision: true, audio: false },
+    supportsModelsEndpoint: true,
+  },
+  siliconflow: {
+    id: 'siliconflow',
+    label: 'SiliconFlow',
+    protocol: 'openai-compatible',
+    baseUrl: 'https://api.siliconflow.com/v1',
+    regionalBaseUrls: [
+      'https://api.siliconflow.com/v1',
+      'https://api.siliconflow.cn/v1',
+    ],
+    defaultModel: 'Qwen/Qwen2.5-72B-Instruct',
+    fallbackModels: ['Qwen/Qwen2.5-72B-Instruct', 'deepseek-ai/DeepSeek-V3', 'Qwen/Qwen2.5-VL-72B-Instruct'],
+    capabilities: { text: true, vision: true, audio: false },
+    supportsModelsEndpoint: true,
+  },
+  novita: {
+    id: 'novita',
+    label: 'Novita AI',
+    protocol: 'openai-compatible',
+    baseUrl: 'https://api.novita.ai/v3/openai',
+    defaultModel: 'meta-llama/llama-3.3-70b-instruct',
+    fallbackModels: ['meta-llama/llama-3.3-70b-instruct', 'deepseek/deepseek-v3-0324', 'qwen/qwen-2.5-72b-instruct'],
+    capabilities: { text: true, vision: false, audio: false },
+    supportsModelsEndpoint: true,
+  },
+  minimax: {
+    id: 'minimax',
+    label: 'MiniMax',
+    protocol: 'openai-compatible',
+    baseUrl: 'https://api.minimaxi.chat/v1',
+    defaultModel: 'MiniMax-Text-01',
+    fallbackModels: ['MiniMax-Text-01', 'abab6.5s-chat'],
+    capabilities: { text: true, vision: false, audio: false },
+    supportsModelsEndpoint: true,
+  },
+  deepinfra: {
+    id: 'deepinfra',
+    label: 'DeepInfra',
+    protocol: 'openai-compatible',
+    baseUrl: 'https://api.deepinfra.com/v1/openai',
+    defaultModel: 'meta-llama/Llama-3.3-70B-Instruct',
+    fallbackModels: ['meta-llama/Llama-3.3-70B-Instruct', 'Qwen/Qwen2.5-72B-Instruct', 'deepseek-ai/DeepSeek-V3'],
+    capabilities: { text: true, vision: true, audio: false },
+    supportsModelsEndpoint: true,
+  },
+  sambanova: {
+    id: 'sambanova',
+    label: 'SambaNova',
+    protocol: 'openai-compatible',
+    baseUrl: 'https://api.sambanova.ai/v1',
+    defaultModel: 'Meta-Llama-3.3-70B-Instruct',
+    fallbackModels: ['Meta-Llama-3.3-70B-Instruct', 'Llama-4-Maverick-17B-128E-Instruct', 'DeepSeek-V3-0324'],
+    capabilities: { text: true, vision: true, audio: false },
+    supportsModelsEndpoint: true,
+  },
+  github: {
+    id: 'github',
+    label: 'GitHub Models',
+    protocol: 'openai-compatible',
+    baseUrl: 'https://models.github.ai/inference',
+    defaultModel: 'openai/gpt-4o-mini',
+    fallbackModels: ['openai/gpt-4o-mini', 'openai/gpt-4o', 'meta/llama-3.3-70b-instruct'],
     capabilities: { text: true, vision: true, audio: false },
     supportsModelsEndpoint: true,
   },
@@ -195,6 +267,8 @@ const AI_PROVIDERS = {
 
 const BUILTIN_PROVIDER_IDS = new Set(Object.keys(AI_PROVIDERS).filter((k) => k !== 'custom'));
 
+const ZHIPU_DOT_KEY_RE = /^[a-f0-9]{32}\.[A-Za-z0-9]{10,}$/;
+
 function isValidProviderId(value) {
   return typeof value === 'string' && Object.prototype.hasOwnProperty.call(AI_PROVIDERS, value);
 }
@@ -206,64 +280,36 @@ function getProviderConfig(providerId) {
 
 function classifyKeyPrefix(rawKey) {
   const key = String(rawKey || '').trim();
-  if (!key) {
-    return { provider: null, confidence: 'unknown', candidates: [] };
-  }
-  if (key.startsWith('AIza') || key.startsWith('AQ.')) {
-    return { provider: 'gemini', confidence: 'exact', candidates: ['gemini'] };
-  }
-  if (key.startsWith('sk-ant-')) {
-    return { provider: 'anthropic', confidence: 'exact', candidates: ['anthropic'] };
-  }
-  if (key.startsWith('sk-or-v1-') || key.startsWith('sk-or-')) {
-    return { provider: 'openrouter', confidence: 'exact', candidates: ['openrouter'] };
-  }
-  if (key.startsWith('sk-proj-') || key.startsWith('sk-svcacct-')) {
+  if (!key) return { provider: null, confidence: 'unknown', candidates: [] };
+  if (key.startsWith('AIza') || key.startsWith('AQ.')) return { provider: 'gemini', confidence: 'exact', candidates: ['gemini'] };
+  if (key.startsWith('sk-ant-')) return { provider: 'anthropic', confidence: 'exact', candidates: ['anthropic'] };
+  if (key.startsWith('sk-or-v1-') || key.startsWith('sk-or-')) return { provider: 'openrouter', confidence: 'exact', candidates: ['openrouter'] };
+  if (key.startsWith('sk-proj-') || key.startsWith('sk-svcacct-') || key.startsWith('sk-admin-')) {
     return { provider: 'openai', confidence: 'exact', candidates: ['openai'] };
   }
-  if (key.startsWith('xai-')) {
-    return { provider: 'xai', confidence: 'exact', candidates: ['xai'] };
-  }
-  if (key.startsWith('gsk_')) {
-    return { provider: 'groq', confidence: 'exact', candidates: ['groq'] };
-  }
-  if (key.startsWith('pplx-')) {
-    return { provider: 'perplexity', confidence: 'exact', candidates: ['perplexity'] };
-  }
-  if (key.startsWith('fw_')) {
-    return { provider: 'fireworks', confidence: 'exact', candidates: ['fireworks'] };
-  }
-  if (key.startsWith('tgp_v1_')) {
-    return { provider: 'together', confidence: 'exact', candidates: ['together'] };
-  }
-  if (key.startsWith('csk-')) {
-    return { provider: 'cerebras', confidence: 'exact', candidates: ['cerebras'] };
-  }
-  if (key.startsWith('nvapi-')) {
-    return { provider: 'nvidia', confidence: 'exact', candidates: ['nvidia'] };
-  }
-  if (key.startsWith('hf_')) {
-    return { provider: 'huggingface', confidence: 'exact', candidates: ['huggingface'] };
-  }
+  if (key.startsWith('xai-')) return { provider: 'xai', confidence: 'exact', candidates: ['xai'] };
+  if (key.startsWith('gsk_')) return { provider: 'groq', confidence: 'exact', candidates: ['groq'] };
+  if (key.startsWith('pplx-')) return { provider: 'perplexity', confidence: 'exact', candidates: ['perplexity'] };
+  if (key.startsWith('fw_')) return { provider: 'fireworks', confidence: 'exact', candidates: ['fireworks'] };
+  if (key.startsWith('tgp_v1_')) return { provider: 'together', confidence: 'exact', candidates: ['together'] };
+  if (key.startsWith('csk-')) return { provider: 'cerebras', confidence: 'exact', candidates: ['cerebras'] };
+  if (key.startsWith('nvapi-')) return { provider: 'nvidia', confidence: 'exact', candidates: ['nvidia'] };
+  if (key.startsWith('hf_')) return { provider: 'huggingface', confidence: 'exact', candidates: ['huggingface'] };
+  if (key.startsWith('ghp_') || key.startsWith('github_pat_')) return { provider: 'github', confidence: 'exact', candidates: ['github'] };
+  if (ZHIPU_DOT_KEY_RE.test(key)) return { provider: 'zhipu', confidence: 'exact', candidates: ['zhipu'] };
   if (key.startsWith('sk-')) {
     return {
       provider: 'openai',
       confidence: 'ambiguous',
-      candidates: ['openai', 'deepseek', 'moonshot', 'qwen'],
+      candidates: ['openai', 'deepseek', 'qwen', 'moonshot', 'siliconflow', 'novita', 'minimax', 'openrouter', 'deepinfra'],
     };
   }
-  return {
-    provider: null,
-    confidence: 'unknown',
-    candidates: ['mistral', 'cohere', 'zhipu'],
-  };
+  return { provider: null, confidence: 'unknown', candidates: ['mistral', 'cohere', 'zhipu', 'sambanova', 'deepinfra'] };
 }
 
 function stripTrailingSlashes(value) {
   let out = String(value || '').trim();
-  while (out.endsWith('/')) {
-    out = out.slice(0, -1);
-  }
+  while (out.endsWith('/')) out = out.slice(0, -1);
   return out;
 }
 
@@ -285,8 +331,6 @@ function isPrivateOrReservedIpv4(hostname) {
 function isBlockedCustomHost(hostname) {
   const host = String(hostname || '').trim().toLowerCase();
   if (!host) return true;
-
-  // Unwrap IPv6 brackets
   const bare = host.startsWith('[') && host.endsWith(']') ? host.slice(1, -1) : host;
   if (
     bare === 'localhost' ||
@@ -300,7 +344,6 @@ function isBlockedCustomHost(hostname) {
   ) {
     return true;
   }
-
   if (
     bare.endsWith('.localhost') ||
     bare.endsWith('.local') ||
@@ -311,27 +354,12 @@ function isBlockedCustomHost(hostname) {
   ) {
     return true;
   }
-
-  // Block alternative integer / hex / octal IP notations (e.g. 2130706433, 0x7f000001, 0177.0.0.1)
-  if (/^\d+$/.test(bare) || /^0x[0-9a-f]+$/i.test(bare)) {
+  if (/^\d+$/.test(bare) || /^0x[0-9a-f]+$/i.test(bare) || /^0\d+\./.test(bare)) {
     return true;
   }
-  if (/^0\d+\./.test(bare)) {
-    return true;
-  }
-
-  if (isPrivateOrReservedIpv4(bare)) {
-    return true;
-  }
-
-  return false;
+  return isPrivateOrReservedIpv4(bare);
 }
 
-/**
- * CodeQL-safe custom endpoint validator.
- * Built-in providers NEVER use user-supplied URLs; custom endpoints on cloud proxy
- * MUST be strict HTTPS targeting a public non-reserved host.
- */
 function validateCustomBaseUrl(rawUrl) {
   const trimmed = stripTrailingSlashes(rawUrl);
   if (!trimmed || trimmed.length > 512) {
@@ -357,12 +385,36 @@ function validateCustomBaseUrl(rawUrl) {
 
 function resolveProviderBaseUrl(providerId, customBaseUrl) {
   if (BUILTIN_PROVIDER_IDS.has(providerId)) {
-    return { ok: true, url: AI_PROVIDERS[providerId].baseUrl };
+    const cfg = AI_PROVIDERS[providerId];
+    const requested = stripTrailingSlashes(customBaseUrl || '');
+    if (requested && Array.isArray(cfg.regionalBaseUrls) && cfg.regionalBaseUrls.includes(requested)) {
+      return { ok: true, url: requested };
+    }
+    return { ok: true, url: cfg.baseUrl };
   }
   if (providerId === 'custom') {
     return validateCustomBaseUrl(customBaseUrl);
   }
   return { ok: false, error: 'Nhà cung cấp AI không hợp lệ.' };
+}
+
+function getProviderProbeTargets(providerId, explicitBaseUrl) {
+  const cfg = getProviderConfig(providerId);
+  const requested = stripTrailingSlashes(explicitBaseUrl || '');
+  if (providerId === 'custom') {
+    return [{ provider: 'custom', baseUrl: requested, isRegionalVariant: false }];
+  }
+  if (requested && Array.isArray(cfg.regionalBaseUrls) && cfg.regionalBaseUrls.includes(requested)) {
+    return [{ provider: providerId, baseUrl: requested, isRegionalVariant: requested !== cfg.baseUrl }];
+  }
+  if (Array.isArray(cfg.regionalBaseUrls) && cfg.regionalBaseUrls.length > 0) {
+    return cfg.regionalBaseUrls.map((url) => ({
+      provider: providerId,
+      baseUrl: url,
+      isRegionalVariant: url !== cfg.baseUrl,
+    }));
+  }
+  return [{ provider: providerId, baseUrl: cfg.baseUrl, isRegionalVariant: false }];
 }
 
 const NON_CHAT_MODEL_TOKENS = [
@@ -447,7 +499,7 @@ function redactAllProviderSecrets(text) {
   return String(text || '')
     .replace(/AIza[0-9A-Za-z_-]{10,}/g, '[REDACTED_KEY]')
     .replace(/AQ\.[0-9A-Za-z._-]{10,}/g, '[REDACTED_KEY]')
-    .replace(/sk-(?:ant-|or-v1-|or-|proj-|svcacct-)?[0-9A-Za-z_-]{10,}/g, '[REDACTED_KEY]')
+    .replace(/sk-(?:ant-|or-v1-|or-|proj-|svcacct-|admin-)?[0-9A-Za-z_-]{10,}/g, '[REDACTED_KEY]')
     .replace(/xai-[0-9A-Za-z_-]{10,}/g, '[REDACTED_KEY]')
     .replace(/gsk_[0-9A-Za-z_-]{10,}/g, '[REDACTED_KEY]')
     .replace(/pplx-[0-9A-Za-z_-]{10,}/g, '[REDACTED_KEY]')
@@ -456,6 +508,8 @@ function redactAllProviderSecrets(text) {
     .replace(/csk-[0-9A-Za-z_-]{10,}/g, '[REDACTED_KEY]')
     .replace(/nvapi-[0-9A-Za-z_-]{10,}/g, '[REDACTED_KEY]')
     .replace(/hf_[0-9A-Za-z_-]{10,}/g, '[REDACTED_KEY]')
+    .replace(/(?:ghp_|github_pat_)[0-9A-Za-z_]{10,}/g, '[REDACTED_KEY]')
+    .replace(/\b[a-f0-9]{32}\.[A-Za-z0-9]{10,}\b/g, '[REDACTED_KEY]')
     .replace(/([?&]key=)[^&\s]+/gi, '$1[REDACTED_KEY]')
     .replace(/(Bearer\s+)[A-Za-z0-9._-]{8,}/gi, '$1[REDACTED_KEY]');
 }
@@ -470,6 +524,7 @@ module.exports = {
   isBlockedCustomHost,
   validateCustomBaseUrl,
   resolveProviderBaseUrl,
+  getProviderProbeTargets,
   isChatCapableModelId,
   rankDiscoveredModels,
   redactAllProviderSecrets,

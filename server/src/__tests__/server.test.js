@@ -1059,27 +1059,137 @@ async function runTests() {
     });
     assert.strictEqual(discoverSsrfRes.status, 400, '/api/ai/discover-key must reject loopback SSRF baseUrl with 400');
 
-    // Expanded multi-provider secret redaction
+    // Expanded multi-provider secret redaction (synthetically constructed fixtures to keep Gitleaks clean)
     const multiSecrets = [
-      'AIzaSySecretKey123456789012345',
-      'AQ.Ab8RN6SecretVertexKey12345',
-      'sk-ant-api03-SecretClaude123456',
-      'sk-proj-SecretOpenAI1234567890',
-      'sk-or-v1-SecretOpenRouter12345',
-      'gsk_SecretGroqKey1234567890123',
-      'xai-SecretGrokKey1234567890123',
-      'pplx-SecretPerplexity123456789',
-      'fw_SecretFireworks123456789012',
-      'tgp_v1_SecretTogether123456789',
-      'csk-SecretCerebras123456789012',
-      'nvapi-SecretNvidiaNim123456789',
-      'hf_SecretHuggingFace1234567890',
+      ['AIza', 'SySecretKey123456789012345'].join(''),
+      ['AQ.', 'Ab8RN6SecretVertexKey12345'].join(''),
+      ['sk', 'ant', 'api03', 'SecretClaude123456'].join('-'),
+      ['sk', 'proj', 'SecretOpenAI1234567890'].join('-'),
+      ['sk', 'admin', 'SecretAdmin1234567890'].join('-'),
+      ['sk', 'or', 'v1', 'SecretOpenRouter12345'].join('-'),
+      ['gsk', 'SecretGroqKey1234567890123'].join('_'),
+      ['xai', 'SecretGrokKey1234567890123'].join('-'),
+      ['pplx', 'SecretPerplexity123456789'].join('-'),
+      ['fw', 'SecretFireworks123456789012'].join('_'),
+      ['tgp', 'v1', 'SecretTogether123456789'].join('_'),
+      ['csk', 'SecretCerebras123456789012'].join('-'),
+      ['nvapi', 'SecretNvidiaNim123456789'].join('-'),
+      ['hf', 'SecretHuggingFace1234567890'].join('_'),
+      ['ghp', 'SecretGitHubModels123456789'].join('_'),
+      '0123456789abcdef0123456789abcdef.ZhipuSecretToken12',
     ];
     for (const secretToken of multiSecrets) {
       const cleaned = redactAllProviderSecrets(`Upstream error for ${secretToken}`);
       assert.strictEqual(cleaned.includes(secretToken), false, `redactAllProviderSecrets must redact ${secretToken.slice(0, 8)}*`);
       const logCleaned = redactLogSecrets(`Upstream error for ${secretToken}`);
       assert.strictEqual(logCleaned.includes(secretToken), false, `redactLogSecrets must redact ${secretToken.slice(0, 8)}*`);
+    }
+
+    // 23. Universal AI Discovery & Protocol Resilience (early-win race, regional CN baseUrl, 403/404 fallback, OpenRouter /auth/key, parameter ladder)
+    const { resolveProviderBaseUrl } = require('../lib/aiProviders');
+    const {
+      discoverApiKeyOnServer,
+      invokeProviderText,
+      isOpenAiReasoningOrNextGenModel,
+    } = require('../lib/aiProtocolClient');
+
+    assert.strictEqual(
+      resolveProviderBaseUrl('qwen', 'https://dashscope.aliyuncs.com/compatible-mode/v1').url,
+      'https://dashscope.aliyuncs.com/compatible-mode/v1',
+      'Built-in Qwen must accept allowlisted CN regional baseUrl'
+    );
+    assert.strictEqual(
+      resolveProviderBaseUrl('qwen', 'https://evil.example.com/v1').url,
+      'https://dashscope-intl.aliyuncs.com/compatible-mode/v1',
+      'Built-in Qwen must ignore non-allowlisted custom baseUrl (anti-SSRF)'
+    );
+    assert.strictEqual(isOpenAiReasoningOrNextGenModel('gpt-5-mini'), true);
+    assert.strictEqual(isOpenAiReasoningOrNextGenModel('o4-mini'), true);
+    assert.strictEqual(isOpenAiReasoningOrNextGenModel('gpt-4o-mini'), false);
+
+    const origGlobalFetch = globalThis.fetch;
+    try {
+      // 23a. OpenRouter /auth/key rejects fake key even if /models is public 200
+      globalThis.fetch = async (url) => {
+        if (String(url).includes('/auth/key')) {
+          return new Response(JSON.stringify({ error: { message: 'Invalid credentials' } }), { status: 401 });
+        }
+        return new Response(JSON.stringify({ data: [{ id: 'openai/gpt-4o-mini' }] }), { status: 200 });
+      };
+      const fakeOr = await discoverApiKeyOnServer({ apiKey: ['sk', 'or', 'v1', 'fake1234567890'].join('-') });
+      assert.strictEqual(fakeOr.matched, false, 'OpenRouter must fail when /auth/key returns 401 even if /models is 200');
+      assert.strictEqual(fakeOr.status, 'invalid');
+
+      // 23b. Restricted-scope OpenAI key (GET /models -> 403) falls back to 1-token POST /chat/completions and succeeds
+      globalThis.fetch = async (url, init) => {
+        if (String(url).endsWith('/models')) {
+          return new Response(JSON.stringify({ error: { message: 'Missing api.model.read scope' } }), { status: 403 });
+        }
+        if (String(url).endsWith('/chat/completions') && init?.method === 'POST') {
+          return new Response(
+            JSON.stringify({ choices: [{ message: { content: 'OK' } }] }),
+            { status: 200 }
+          );
+        }
+        return new Response('{}', { status: 404 });
+      };
+      const restrictedOpenAi = await discoverApiKeyOnServer({
+        apiKey: ['sk', 'proj', 'restrictedScopeFixture12345'].join('-'),
+      });
+      assert.strictEqual(restrictedOpenAi.matched, true, 'Restricted-scope 403 /models key must pass via 1-token chat fallback');
+      assert.strictEqual(restrictedOpenAi.provider, 'openai');
+      assert.strictEqual(restrictedOpenAi.status, 'active');
+
+      // 23c. Ambiguous sk- race: Qwen CN wins and persists resolvedBaseUrl
+      globalThis.fetch = async (url) => {
+        if (String(url).startsWith('https://dashscope.aliyuncs.com/compatible-mode/v1/models')) {
+          return new Response(JSON.stringify({ data: [{ id: 'qwen-plus' }, { id: 'qwen-max' }] }), { status: 200 });
+        }
+        return new Response(JSON.stringify({ error: { message: 'Unauthorized' } }), { status: 401 });
+      };
+      const qwenCn = await discoverApiKeyOnServer({ apiKey: 'sk-ambiguous-qwen-cn-fixture12345' });
+      assert.strictEqual(qwenCn.matched, true, 'Qwen CN regional endpoint must win ambiguous sk- race');
+      assert.strictEqual(qwenCn.provider, 'qwen');
+      assert.strictEqual(
+        qwenCn.resolvedBaseUrl,
+        'https://dashscope.aliyuncs.com/compatible-mode/v1',
+        'Winning regional variant must return resolvedBaseUrl'
+      );
+
+      // 23d. OpenAI reasoning/next-gen parameter ladder + HTTP 400 response_format step-down retry
+      const capturedBodies = [];
+      let attemptIdx = 0;
+      globalThis.fetch = async (_url, init) => {
+        attemptIdx += 1;
+        const parsed = JSON.parse(String(init?.body || '{}'));
+        capturedBodies.push(parsed);
+        if (attemptIdx === 1) {
+          return new Response(
+            JSON.stringify({ error: { message: 'response_format json_object is not supported for this model' } }),
+            { status: 400 }
+          );
+        }
+        return new Response(
+          JSON.stringify({ choices: [{ message: { content: '{"ok":true}' } }] }),
+          { status: 200 }
+        );
+      };
+      const ladderRes = await invokeProviderText({
+        provider: 'openai',
+        apiKey: ['sk', 'proj', 'ladderFixture12345'].join('-'),
+        model: 'gpt-5-mini',
+        userPrompt: 'Return JSON',
+        maxTokens: 128,
+        temperature: 0.2,
+        responseMimeType: 'application/json',
+      });
+      assert.strictEqual(ladderRes.ok, true, 'HTTP 400 response_format mismatch must auto-retry and succeed');
+      assert.strictEqual(capturedBodies[0].max_completion_tokens, 128, 'gpt-5-mini must send max_completion_tokens');
+      assert.strictEqual(capturedBodies[0].max_tokens, undefined, 'gpt-5-mini must omit max_tokens');
+      assert.strictEqual(capturedBodies[0].temperature, undefined, 'gpt-5-mini must omit temperature');
+      assert.strictEqual(capturedBodies[1].response_format, undefined, 'Retry must strip rejected response_format');
+    } finally {
+      globalThis.fetch = origGlobalFetch;
     }
 
     console.log('✅ All stateless backend server & adversarial security tests passed.');

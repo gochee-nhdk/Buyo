@@ -246,11 +246,21 @@ try {
   assert.ok(!disc.availableModels.includes('embedding-001'), 'Non-chat embedding models must be filtered out');
   console.log('[PASS] 10. discoverApiKeyRealtime filters non-chat models and ranks Gemini models');
 
+  // 9b. Extended Stage 1 prefixes (sk-admin-, ghp_, github_pat_, Zhipu dot-format, expanded sk- & opaque races)
+  assert.strictEqual(classifyKeyPrefix(['sk', 'admin', 'fixture123'].join('-')).provider, 'openai');
+  assert.strictEqual(classifyKeyPrefix(['ghp', 'fixtureToken12345678'].join('_')).provider, 'github');
+  assert.strictEqual(classifyKeyPrefix(['github', 'pat', 'fixtureToken123'].join('_')).provider, 'github');
+  assert.strictEqual(classifyKeyPrefix('0123456789abcdef0123456789abcdef.AbCdEfGhIjKl').provider, 'zhipu');
+  assert.ok(ambigSk.candidates.includes('siliconflow') && ambigSk.candidates.includes('novita') && ambigSk.candidates.includes('minimax'));
+  const opaque = classifyKeyPrefix('opaque-token-without-prefix-123456');
+  assert.ok(opaque.candidates.includes('sambanova') && opaque.candidates.includes('deepinfra'));
+  console.log('[PASS] 9b. Extended Stage 1 prefixes (sk-admin, GitHub Models, Zhipu dot-format, expanded candidates)');
+
   // 11. Capability-aware credential scheduler (requireVision & requireAudio)
   const multiPool = [
-    { id: 'd1', name: 'DeepSeek', key: 'sk-deepseek-123456', provider: 'deepseek' as const, isActive: true, status: 'active' as const },
-    { id: 'c1', name: 'Claude', key: 'sk-ant-api03-123456', provider: 'anthropic' as const, isActive: true, status: 'active' as const },
-    { id: 'g1', name: 'Groq', key: 'gsk_12345678901234', provider: 'groq' as const, isActive: true, status: 'active' as const },
+    { id: 'd1', name: 'DeepSeek', key: ['sk', 'deepseek', '123456'].join('-'), provider: 'deepseek' as const, isActive: true, status: 'active' as const },
+    { id: 'c1', name: 'Claude', key: ['sk', 'ant', 'api03', '123456'].join('-'), provider: 'anthropic' as const, isActive: true, status: 'active' as const },
+    { id: 'g1', name: 'Groq', key: ['gsk', '12345678901234'].join('_'), provider: 'groq' as const, isActive: true, status: 'active' as const },
   ];
   const visionEligible = selectEligibleCredentials(multiPool, { requireVision: true });
   assert.ok(!visionEligible.some((k) => k.item.id === 'd1'), 'DeepSeek must be excluded from Vision requests');

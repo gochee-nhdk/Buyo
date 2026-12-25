@@ -55,4 +55,4 @@ Buyo/
 - [ ] `SECURITY.md`: Cập nhật đường dẫn backend/serverless thực tế (`api/`, `server/src/`), danh sách IndexedDB stores, cơ chế bảo mật và công bố quyền Camera/Microphone/SMTP/AI.
 - [ ] `CONTRIBUTING.md`: Cập nhật cấu trúc thư mục, yêu cầu môi trường và lệnh kiểm định nếu thay đổi.
 - [ ] `client/src/features/settings/components/ShieldTab.tsx`: Cập nhật **Chính sách bảo mật** (Privacy Policy), **Điều khoản sử dụng** (Terms of Service) và ngày cập nhật lần cuối khớp với mọi thay đổi về dữ liệu, AI, SMTP hoặc quyền thiết bị.
-- [ ] Xác minh vượt qua toàn bộ cổng kiểm định tự động (`npm run lint`, `npm test` bao gồm `releaseQa.test.ts` & `docsAndLegalSync.spec.ts`, và `npm run build:all`) với 0 lỗi.
+- [ ] Xác minh vượt qua toàn bộ cổng kiểm định tự động (`npm run doctor:check`, `npm run lint`, `npm test` bao gồm `releaseQa.test.ts` & `docsAndLegalSync.spec.ts`, và `npm run build:all`) với 0 lỗi.

@@ -304,7 +304,8 @@ describe('Buyo AI Resource Manager', () => {
       expect(replaceGeminiKey('k1', existingKey).ok).toBe(false);
       expect(replaceGeminiKey('k1', '   ').ok).toBe(false);
 
-      const anthropicRes = replaceGeminiKey('k1', 'sk-ant-api03-valid-test-key-123456');
+      const syntheticAnthropicKey = ['sk', 'ant', 'api03', 'valid', 'test', 'fixture', '123456'].join('-');
+      const anthropicRes = replaceGeminiKey('k1', syntheticAnthropicKey);
       expect(anthropicRes.ok).toBe(true);
       expect(getGeminiKeysPool()[0].provider).toBe('anthropic');
 

@@ -6,11 +6,12 @@ const {
   getProviderConfig,
   classifyKeyPrefix,
   resolveProviderBaseUrl,
+  getProviderProbeTargets,
   rankDiscoveredModels,
   redactAllProviderSecrets,
 } = require('./aiProviders');
 
-const DISCOVER_TIMEOUT_MS = 3500;
+const DISCOVER_TIMEOUT_MS = 5500;
 const SAFE_MODEL_ID_RE = /^[a-zA-Z0-9._:/-]{1,160}$/;
 
 function sanitizeModelId(model) {
@@ -18,13 +19,47 @@ function sanitizeModelId(model) {
   return SAFE_MODEL_ID_RE.test(clean) ? clean : '';
 }
 
+function isOpenAiReasoningOrNextGenModel(model) {
+  const clean = String(model || '').trim().toLowerCase();
+  const bare = clean.includes('/') ? clean.slice(clean.lastIndexOf('/') + 1) : clean;
+  return /^(?:gpt-5|o1|o3|o4)(?:[-.]|$)/.test(bare);
+}
+
+function createTimeoutSignal(timeoutMs, externalSignal) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => {
+    const err = new Error('Request timed out');
+    err.name = 'TimeoutError';
+    controller.abort(err);
+  }, Math.max(100, Number(timeoutMs) || DISCOVER_TIMEOUT_MS));
+
+  const onExternalAbort = () => {
+    controller.abort(externalSignal?.reason);
+  };
+  if (externalSignal) {
+    if (externalSignal.aborted) {
+      clearTimeout(timer);
+      controller.abort(externalSignal.reason);
+    } else {
+      externalSignal.addEventListener('abort', onExternalAbort, { once: true });
+    }
+  }
+
+  return {
+    signal: controller.signal,
+    cleanup() {
+      clearTimeout(timer);
+      if (externalSignal) {
+        externalSignal.removeEventListener('abort', onExternalAbort);
+      }
+    },
+  };
+}
+
 function buildProviderHeaders(providerId, apiKey) {
   const cfg = getProviderConfig(providerId);
   if (cfg.protocol === 'gemini') {
-    return {
-      'Content-Type': 'application/json',
-      'x-goog-api-key': apiKey,
-    };
+    return { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey };
   }
   if (cfg.protocol === 'anthropic') {
     return {
@@ -66,20 +101,94 @@ function parseModelsResponse(providerId, data) {
   return rankDiscoveredModels(providerId, ids);
 }
 
-async function probeModelsEndpoint(providerId, apiKey, customBaseUrl, timeoutMs = DISCOVER_TIMEOUT_MS) {
+function buildOpenAiChatBody({ model, messages, maxTokens, temperature, responseMimeType, provider }) {
+  const safeMax = Math.max(1, Number(maxTokens) || 2048);
+  const reasoning = isOpenAiReasoningOrNextGenModel(model);
+  const body = { model, messages };
+  if (reasoning) {
+    body.max_completion_tokens = safeMax;
+  } else {
+    body.max_tokens = safeMax;
+    if (typeof temperature === 'number') {
+      body.temperature = temperature;
+    }
+  }
+  if (responseMimeType === 'application/json' && provider !== 'perplexity' && !String(model || '').toLowerCase().includes('reasoner')) {
+    body.response_format = { type: 'json_object' };
+  }
+  return body;
+}
+
+function buildCompatRetryBody(originalBody, errorMessage) {
+  const msg = String(errorMessage || '').toLowerCase();
+  const next = { ...originalBody };
+  let changed = false;
+
+  if (next.max_tokens !== undefined && (/max_completion_tokens/.test(msg) || /unsupported parameter.*max_tokens/.test(msg))) {
+    next.max_completion_tokens = next.max_tokens;
+    delete next.max_tokens;
+    changed = true;
+  } else if (next.max_completion_tokens !== undefined && /max_completion_tokens/.test(msg)) {
+    next.max_tokens = next.max_completion_tokens;
+    delete next.max_completion_tokens;
+    changed = true;
+  }
+
+  if (next.temperature !== undefined && /temperature/.test(msg)) {
+    delete next.temperature;
+    changed = true;
+  }
+
+  if (next.response_format !== undefined && (/response_format|json_object|json mode|structured/.test(msg) || !changed)) {
+    delete next.response_format;
+    changed = true;
+  }
+
+  return changed ? next : null;
+}
+
+async function probeModelsEndpoint(
+  providerId,
+  apiKey,
+  customBaseUrl,
+  timeoutMs = DISCOVER_TIMEOUT_MS,
+  externalSignal,
+) {
   const cfg = getProviderConfig(providerId);
   const resolved = resolveProviderBaseUrl(providerId, customBaseUrl);
   if (!resolved.ok) {
     return { ok: false, provider: providerId, status: 400, error: resolved.error, latencyMs: 0 };
   }
-
   const startedAt = Date.now();
-  const url = `${resolved.url}/models`;
+  const timeout = createTimeoutSignal(timeoutMs, externalSignal);
+
   try {
-    const res = await fetch(url, {
+    // OpenRouter /models is public (returns 200 even for fake keys): verify real auth via /auth/key first.
+    if (providerId === 'openrouter') {
+      const authRes = await fetch(`${resolved.url}/auth/key`, {
+        method: 'GET',
+        headers: buildProviderHeaders(providerId, apiKey),
+        signal: timeout.signal,
+      });
+      if (!authRes.ok) {
+        const latencyMs = Math.max(1, Date.now() - startedAt);
+        const errJson = await authRes.json().catch(() => ({}));
+        const errMsg = errJson?.error?.message || errJson?.message || `HTTP ${authRes.status}`;
+        return {
+          ok: false,
+          provider: providerId,
+          status: authRes.status,
+          error: redactAllProviderSecrets(errMsg),
+          latencyMs,
+          resolvedBaseUrl: resolved.url,
+        };
+      }
+    }
+
+    const res = await fetch(`${resolved.url}/models`, {
       method: 'GET',
       headers: buildProviderHeaders(providerId, apiKey),
-      signal: AbortSignal.timeout(timeoutMs),
+      signal: timeout.signal,
     });
     const latencyMs = Math.max(1, Date.now() - startedAt);
     if (res.ok) {
@@ -93,8 +202,58 @@ async function probeModelsEndpoint(providerId, apiKey, customBaseUrl, timeoutMs 
         availableModels,
         capabilities: cfg.capabilities,
         latencyMs,
+        resolvedBaseUrl: resolved.url,
       };
     }
+
+    // Restricted-scope key fallback (e.g. OpenAI sk-proj- without api.model.read returning 403, or gateways returning 404/400 on /models)
+    if (
+      (res.status === 403 || res.status === 404 || (res.status === 400 && !cfg.supportsModelsEndpoint)) &&
+      providerId !== 'gemini' &&
+      providerId !== 'openrouter' &&
+      !externalSignal?.aborted
+    ) {
+      const remaining = Math.max(1500, timeoutMs - (Date.now() - startedAt));
+      const fallbackProbe = await invokeProviderText({
+        provider: providerId,
+        apiKey,
+        model: cfg.defaultModel,
+        baseUrl: resolved.url,
+        userPrompt: 'OK',
+        maxTokens: 1,
+        temperature: 0,
+        timeoutMs: remaining,
+        externalSignal,
+      });
+      const totalLatency = Math.max(1, Date.now() - startedAt);
+      if (fallbackProbe.ok) {
+        return {
+          ok: true,
+          provider: providerId,
+          providerLabel: cfg.label,
+          model: cfg.defaultModel,
+          availableModels: [...cfg.fallbackModels],
+          capabilities: cfg.capabilities,
+          latencyMs: totalLatency,
+          resolvedBaseUrl: resolved.url,
+        };
+      }
+      if (fallbackProbe.status === 429) {
+        return {
+          ok: true,
+          quotaLimited: true,
+          status: 429,
+          provider: providerId,
+          providerLabel: cfg.label,
+          model: cfg.defaultModel,
+          availableModels: [...cfg.fallbackModels],
+          capabilities: cfg.capabilities,
+          latencyMs: totalLatency,
+          resolvedBaseUrl: resolved.url,
+        };
+      }
+    }
+
     const errJson = await res.json().catch(() => ({}));
     const errMsg = errJson?.error?.message || errJson?.message || `HTTP ${res.status}`;
     return {
@@ -103,6 +262,7 @@ async function probeModelsEndpoint(providerId, apiKey, customBaseUrl, timeoutMs 
       status: res.status,
       error: redactAllProviderSecrets(errMsg),
       latencyMs,
+      resolvedBaseUrl: resolved.url,
     };
   } catch (err) {
     return {
@@ -111,7 +271,10 @@ async function probeModelsEndpoint(providerId, apiKey, customBaseUrl, timeoutMs 
       status: 0,
       error: redactAllProviderSecrets(err?.message || 'Timeout kết nối'),
       latencyMs: Math.max(1, Date.now() - startedAt),
+      resolvedBaseUrl: resolved.url,
     };
+  } finally {
+    timeout.cleanup();
   }
 }
 
@@ -126,14 +289,14 @@ async function invokeProviderText({
   maxTokens = 2048,
   responseMimeType,
   timeoutMs = 12000,
+  externalSignal,
 }) {
   const cfg = getProviderConfig(provider);
   const resolved = resolveProviderBaseUrl(provider, baseUrl);
-  if (!resolved.ok) {
-    return { ok: false, status: 400, error: resolved.error };
-  }
+  if (!resolved.ok) return { ok: false, status: 400, error: resolved.error };
   const activeModel = sanitizeModelId(model) || cfg.defaultModel;
   const headers = buildProviderHeaders(provider, apiKey);
+  const timeout = createTimeoutSignal(timeoutMs, externalSignal);
 
   try {
     if (cfg.protocol === 'anthropic') {
@@ -147,19 +310,14 @@ async function invokeProviderText({
           ...(systemPrompt ? { system: systemPrompt } : {}),
           messages: [{ role: 'user', content: userPrompt }],
         }),
-        signal: AbortSignal.timeout(timeoutMs),
+        signal: timeout.signal,
       });
       if (!res.ok) {
         const errJson = await res.json().catch(() => ({}));
-        return {
-          ok: false,
-          status: res.status,
-          error: redactAllProviderSecrets(errJson?.error?.message || `HTTP ${res.status}`),
-        };
+        return { ok: false, status: res.status, error: redactAllProviderSecrets(errJson?.error?.message || `HTTP ${res.status}`) };
       }
       const data = await res.json();
-      const blocks = Array.isArray(data?.content) ? data.content : [];
-      const text = blocks
+      const text = (Array.isArray(data?.content) ? data.content : [])
         .filter((b) => b && b.type === 'text' && typeof b.text === 'string')
         .map((b) => b.text)
         .join('')
@@ -167,45 +325,52 @@ async function invokeProviderText({
       return { ok: true, text, model: activeModel, provider };
     }
 
-    // OpenAI-compatible protocol
     const messages = [];
     if (systemPrompt) messages.push({ role: 'system', content: systemPrompt });
     messages.push({ role: 'user', content: userPrompt });
-
-    const body = {
+    const body = buildOpenAiChatBody({
       model: activeModel,
       messages,
-      max_tokens: Math.max(1, maxTokens),
+      maxTokens,
       temperature,
-    };
-    if (responseMimeType === 'application/json' && provider !== 'perplexity') {
-      body.response_format = { type: 'json_object' };
-    }
+      responseMimeType,
+      provider,
+    });
 
-    const res = await fetch(`${resolved.url}/chat/completions`, {
+    let res = await fetch(`${resolved.url}/chat/completions`, {
       method: 'POST',
       headers,
       body: JSON.stringify(body),
-      signal: AbortSignal.timeout(timeoutMs),
+      signal: timeout.signal,
     });
+
+    if (res.status === 400) {
+      const firstErrJson = await res.json().catch(() => ({}));
+      const firstErrMsg = firstErrJson?.error?.message || firstErrJson?.message || 'HTTP 400';
+      const retryBody = buildCompatRetryBody(body, firstErrMsg);
+      if (retryBody) {
+        res = await fetch(`${resolved.url}/chat/completions`, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify(retryBody),
+          signal: timeout.signal,
+        });
+      } else {
+        return { ok: false, status: 400, error: redactAllProviderSecrets(firstErrMsg) };
+      }
+    }
+
     if (!res.ok) {
       const errJson = await res.json().catch(() => ({}));
-      return {
-        ok: false,
-        status: res.status,
-        error: redactAllProviderSecrets(errJson?.error?.message || errJson?.message || `HTTP ${res.status}`),
-      };
+      return { ok: false, status: res.status, error: redactAllProviderSecrets(errJson?.error?.message || errJson?.message || `HTTP ${res.status}`) };
     }
     const data = await res.json();
     const text = String(data?.choices?.[0]?.message?.content || '').trim();
     return { ok: true, text, model: activeModel, provider };
   } catch (err) {
-    return {
-      ok: false,
-      status: 0,
-      error: redactAllProviderSecrets(err?.message || 'Lỗi kết nối nhà cung cấp AI'),
-      err,
-    };
+    return { ok: false, status: 0, error: redactAllProviderSecrets(err?.message || 'Lỗi kết nối nhà cung cấp AI'), err };
+  } finally {
+    timeout.cleanup();
   }
 }
 
@@ -219,17 +384,17 @@ async function invokeProviderVision({
   base64Data,
   maxTokens = 4096,
   timeoutMs = 12000,
+  externalSignal,
 }) {
   const cfg = getProviderConfig(provider);
   if (!cfg.capabilities.vision) {
     return { ok: false, status: 400, error: `${cfg.label} không hỗ trợ nhận diện ảnh (Vision/OCR).` };
   }
   const resolved = resolveProviderBaseUrl(provider, baseUrl);
-  if (!resolved.ok) {
-    return { ok: false, status: 400, error: resolved.error };
-  }
+  if (!resolved.ok) return { ok: false, status: 400, error: resolved.error };
   const activeModel = sanitizeModelId(model) || cfg.defaultModel;
   const headers = buildProviderHeaders(provider, apiKey);
+  const timeout = createTimeoutSignal(timeoutMs, externalSignal);
 
   try {
     if (cfg.protocol === 'anthropic') {
@@ -244,28 +409,17 @@ async function invokeProviderVision({
             {
               role: 'user',
               content: [
-                {
-                  type: 'image',
-                  source: {
-                    type: 'base64',
-                    media_type: normalizedMime,
-                    data: base64Data,
-                  },
-                },
+                { type: 'image', source: { type: 'base64', media_type: normalizedMime, data: base64Data } },
                 { type: 'text', text: prompt },
               ],
             },
           ],
         }),
-        signal: AbortSignal.timeout(timeoutMs),
+        signal: timeout.signal,
       });
       if (!res.ok) {
         const errJson = await res.json().catch(() => ({}));
-        return {
-          ok: false,
-          status: res.status,
-          error: redactAllProviderSecrets(errJson?.error?.message || `HTTP ${res.status}`),
-        };
+        return { ok: false, status: res.status, error: redactAllProviderSecrets(errJson?.error?.message || `HTTP ${res.status}`) };
       }
       const data = await res.json();
       const text = (Array.isArray(data?.content) ? data.content : [])
@@ -276,46 +430,55 @@ async function invokeProviderVision({
       return { ok: true, text, model: activeModel, provider };
     }
 
-    const res = await fetch(`${resolved.url}/chat/completions`, {
+    const visionMessages = [
+      {
+        role: 'user',
+        content: [
+          { type: 'text', text: prompt },
+          { type: 'image_url', image_url: { url: `data:${mimeType};base64,${base64Data}` } },
+        ],
+      },
+    ];
+    const body = buildOpenAiChatBody({
+      model: activeModel,
+      messages: visionMessages,
+      maxTokens,
+      temperature: 0.1,
+      provider,
+    });
+
+    let res = await fetch(`${resolved.url}/chat/completions`, {
       method: 'POST',
       headers,
-      body: JSON.stringify({
-        model: activeModel,
-        max_tokens: maxTokens,
-        temperature: 0.1,
-        messages: [
-          {
-            role: 'user',
-            content: [
-              { type: 'text', text: prompt },
-              {
-                type: 'image_url',
-                image_url: { url: `data:${mimeType};base64,${base64Data}` },
-              },
-            ],
-          },
-        ],
-      }),
-      signal: AbortSignal.timeout(timeoutMs),
+      body: JSON.stringify(body),
+      signal: timeout.signal,
     });
+    if (res.status === 400) {
+      const firstErrJson = await res.json().catch(() => ({}));
+      const firstErrMsg = firstErrJson?.error?.message || firstErrJson?.message || 'HTTP 400';
+      const retryBody = buildCompatRetryBody(body, firstErrMsg);
+      if (retryBody) {
+        res = await fetch(`${resolved.url}/chat/completions`, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify(retryBody),
+          signal: timeout.signal,
+        });
+      } else {
+        return { ok: false, status: 400, error: redactAllProviderSecrets(firstErrMsg) };
+      }
+    }
     if (!res.ok) {
       const errJson = await res.json().catch(() => ({}));
-      return {
-        ok: false,
-        status: res.status,
-        error: redactAllProviderSecrets(errJson?.error?.message || errJson?.message || `HTTP ${res.status}`),
-      };
+      return { ok: false, status: res.status, error: redactAllProviderSecrets(errJson?.error?.message || errJson?.message || `HTTP ${res.status}`) };
     }
     const data = await res.json();
     const text = String(data?.choices?.[0]?.message?.content || '').trim();
     return { ok: true, text, model: activeModel, provider };
   } catch (err) {
-    return {
-      ok: false,
-      status: 0,
-      error: redactAllProviderSecrets(err?.message || 'Lỗi kết nối Vision AI'),
-      err,
-    };
+    return { ok: false, status: 0, error: redactAllProviderSecrets(err?.message || 'Lỗi kết nối Vision AI'), err };
+  } finally {
+    timeout.cleanup();
   }
 }
 
@@ -327,16 +490,14 @@ async function invokeProviderAudio({
   base64Data,
   language = 'vi-VN',
   timeoutMs = 15000,
+  externalSignal,
 }) {
   const cfg = getProviderConfig(provider);
   if (!cfg.capabilities.audio) {
     return { ok: false, status: 400, error: `${cfg.label} không hỗ trợ chuyển đổi giọng nói.` };
   }
   const resolved = resolveProviderBaseUrl(provider, baseUrl);
-  if (!resolved.ok) {
-    return { ok: false, status: 400, error: resolved.error };
-  }
-
+  if (!resolved.ok) return { ok: false, status: 400, error: resolved.error };
   const audioModel = provider === 'groq' ? 'whisper-large-v3-turbo' : 'whisper-1';
   const extMap = {
     'audio/webm': 'webm',
@@ -351,6 +512,7 @@ async function invokeProviderAudio({
     'audio/m4a': 'm4a',
   };
   const ext = extMap[mimeType] || 'webm';
+  const timeout = createTimeoutSignal(timeoutMs, externalSignal);
 
   try {
     const buffer = Buffer.from(base64Data, 'base64');
@@ -361,44 +523,75 @@ async function invokeProviderAudio({
     if (language && language !== 'auto') {
       formData.append('language', String(language).split('-')[0].toLowerCase());
     }
-
     const res = await fetch(`${resolved.url}/audio/transcriptions`, {
       method: 'POST',
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-      },
+      headers: { Authorization: `Bearer ${apiKey}` },
       body: formData,
-      signal: AbortSignal.timeout(timeoutMs),
+      signal: timeout.signal,
     });
     if (!res.ok) {
       const errJson = await res.json().catch(() => ({}));
-      return {
-        ok: false,
-        status: res.status,
-        error: redactAllProviderSecrets(errJson?.error?.message || errJson?.message || `HTTP ${res.status}`),
-      };
+      return { ok: false, status: res.status, error: redactAllProviderSecrets(errJson?.error?.message || errJson?.message || `HTTP ${res.status}`) };
     }
     const data = await res.json();
     const text = String(data?.text || '').trim();
     return { ok: true, text, model: audioModel, provider };
   } catch (err) {
-    return {
-      ok: false,
-      status: 0,
-      error: redactAllProviderSecrets(err?.message || 'Lỗi chuyển đổi giọng nói'),
-      err,
-    };
+    return { ok: false, status: 0, error: redactAllProviderSecrets(err?.message || 'Lỗi chuyển đổi giọng nói'), err };
+  } finally {
+    timeout.cleanup();
   }
+}
+
+async function raceCandidateTargets(targets, cleanKey, timeoutMs = DISCOVER_TIMEOUT_MS) {
+  const raceController = new AbortController();
+  const settledResults = [];
+
+  return new Promise((resolve) => {
+    let remaining = targets.length;
+    let resolvedEarly = false;
+
+    if (remaining === 0) {
+      resolve({ winner: null, results: [] });
+      return;
+    }
+
+    for (const target of targets) {
+      probeModelsEndpoint(target.provider, cleanKey, target.baseUrl, timeoutMs, raceController.signal)
+        .then((res) => {
+          const enriched = {
+            ...res,
+            isRegionalVariant: target.isRegionalVariant,
+            resolvedBaseUrl: res.resolvedBaseUrl || target.baseUrl,
+          };
+          settledResults.push(enriched);
+
+          if (!resolvedEarly && enriched.ok && !enriched.quotaLimited) {
+            resolvedEarly = true;
+            raceController.abort();
+            resolve({ winner: enriched, results: settledResults });
+            return;
+          }
+          remaining -= 1;
+          if (!resolvedEarly && remaining === 0) {
+            resolve({ winner: null, results: settledResults });
+          }
+        })
+        .catch(() => {
+          remaining -= 1;
+          if (!resolvedEarly && remaining === 0) {
+            resolve({ winner: null, results: settledResults });
+          }
+        });
+    }
+  });
 }
 
 async function discoverApiKeyOnServer({ apiKey, provider, baseUrl }) {
   const cleanKey = String(apiKey || '').trim();
   const startedAt = Date.now();
-
   let explicitProvider = isValidProviderId(provider) ? provider : null;
-  if (!explicitProvider && baseUrl && String(baseUrl).trim()) {
-    explicitProvider = 'custom';
-  }
+  if (!explicitProvider && baseUrl && String(baseUrl).trim()) explicitProvider = 'custom';
 
   if (explicitProvider === 'custom') {
     const check = resolveProviderBaseUrl('custom', baseUrl);
@@ -414,18 +607,21 @@ async function discoverApiKeyOnServer({ apiKey, provider, baseUrl }) {
         message: check.error,
       };
     }
-    const probe = await probeModelsEndpoint('custom', cleanKey, baseUrl);
+    const probe = await probeModelsEndpoint('custom', cleanKey, baseUrl, DISCOVER_TIMEOUT_MS);
     if (probe.ok) {
       return {
         matched: true,
-        status: 'active',
+        status: probe.quotaLimited ? 'quota_exceeded' : 'active',
         provider: 'custom',
         providerLabel: AI_PROVIDERS.custom.label,
         model: probe.model,
         availableModels: probe.availableModels,
         capabilities: AI_PROVIDERS.custom.capabilities,
         latencyMs: probe.latencyMs,
-        message: `Đã nhận diện: ${AI_PROVIDERS.custom.label} • ${probe.model} • ${probe.latencyMs}ms`,
+        resolvedBaseUrl: probe.resolvedBaseUrl || check.url,
+        message: probe.quotaLimited
+          ? `Đã nhận diện: ${AI_PROVIDERS.custom.label} (đang giới hạn hạn mức 429).`
+          : `Đã nhận diện: ${AI_PROVIDERS.custom.label} • ${probe.model} • ${probe.latencyMs}ms`,
       };
     }
     return {
@@ -442,7 +638,6 @@ async function discoverApiKeyOnServer({ apiKey, provider, baseUrl }) {
 
   const stage1 = classifyKeyPrefix(cleanKey);
   const candidates = explicitProvider ? [explicitProvider] : stage1.candidates;
-
   if (!candidates || candidates.length === 0) {
     return {
       matched: false,
@@ -456,24 +651,21 @@ async function discoverApiKeyOnServer({ apiKey, provider, baseUrl }) {
     };
   }
 
-  // Vertex Express AQ. or Perplexity (no standard GET /models): 1-token fallback probe
   if (candidates.length === 1) {
     const single = candidates[0];
     const cfg = getProviderConfig(single);
     if (single === 'gemini' && cleanKey.startsWith('AQ.')) {
       const probeStart = Date.now();
       for (const m of cfg.fallbackModels.slice(0, 3)) {
+        const timeout = createTimeoutSignal(DISCOVER_TIMEOUT_MS);
         try {
           const r = await fetch(
             `https://aiplatform.googleapis.com/v1/publishers/google/models/${encodeURIComponent(m)}:generateContent`,
             {
               method: 'POST',
               headers: { 'Content-Type': 'application/json', 'x-goog-api-key': cleanKey },
-              body: JSON.stringify({
-                contents: [{ parts: [{ text: 'OK' }] }],
-                generationConfig: { maxOutputTokens: 1 },
-              }),
-              signal: AbortSignal.timeout(DISCOVER_TIMEOUT_MS),
+              body: JSON.stringify({ contents: [{ parts: [{ text: 'OK' }] }], generationConfig: { maxOutputTokens: 1 } }),
+              signal: timeout.signal,
             },
           );
           if (r.ok) {
@@ -503,7 +695,11 @@ async function discoverApiKeyOnServer({ apiKey, provider, baseUrl }) {
               message: 'Đã nhận diện Google Gemini (Vertex Express) nhưng khóa đang hết hạn mức (429).',
             };
           }
-        } catch (_) {}
+        } catch (_) {
+          // Try next fallback model
+        } finally {
+          timeout.cleanup();
+        }
       }
       return {
         matched: false,
@@ -556,13 +752,14 @@ async function discoverApiKeyOnServer({ apiKey, provider, baseUrl }) {
     }
   }
 
-  // Parallel zero-token GET /models race across candidates (1 candidate or ambiguous group)
-  const results = await Promise.all(
-    candidates.map((cand) => probeModelsEndpoint(cand, cleanKey, baseUrl, DISCOVER_TIMEOUT_MS)),
-  );
+  // Expand all candidates (including regional endpoints such as Qwen CN, Moonshot CN, SiliconFlow CN)
+  const targets = candidates.flatMap((cand) => getProviderProbeTargets(cand, baseUrl));
+  const { winner, results } = await raceCandidateTargets(targets, cleanKey, DISCOVER_TIMEOUT_MS);
 
-  const winner = results.find((r) => r.ok);
   if (winner) {
+    const cfg = getProviderConfig(winner.provider);
+    const resolvedBaseUrl =
+      winner.resolvedBaseUrl && winner.resolvedBaseUrl !== cfg.baseUrl ? winner.resolvedBaseUrl : undefined;
     return {
       matched: true,
       status: 'active',
@@ -572,13 +769,16 @@ async function discoverApiKeyOnServer({ apiKey, provider, baseUrl }) {
       availableModels: winner.availableModels,
       capabilities: winner.capabilities,
       latencyMs: winner.latencyMs,
+      ...(resolvedBaseUrl ? { resolvedBaseUrl } : {}),
       message: `Đã nhận diện: ${winner.providerLabel} • ${winner.model} • ${winner.latencyMs}ms`,
     };
   }
 
-  const quotaHit = results.find((r) => r.status === 429);
+  const quotaHit = results.find((r) => r.quotaLimited || r.status === 429);
   if (quotaHit) {
     const cfg = getProviderConfig(quotaHit.provider);
+    const resolvedBaseUrl =
+      quotaHit.resolvedBaseUrl && quotaHit.resolvedBaseUrl !== cfg.baseUrl ? quotaHit.resolvedBaseUrl : undefined;
     return {
       matched: true,
       status: 'quota_exceeded',
@@ -588,6 +788,7 @@ async function discoverApiKeyOnServer({ apiKey, provider, baseUrl }) {
       availableModels: cfg.fallbackModels,
       capabilities: cfg.capabilities,
       latencyMs: quotaHit.latencyMs,
+      ...(resolvedBaseUrl ? { resolvedBaseUrl } : {}),
       message: `Đã nhận diện: ${cfg.label} (đang giới hạn hạn mức 429).`,
     };
   }
@@ -611,7 +812,6 @@ async function discoverApiKeyOnServer({ apiKey, provider, baseUrl }) {
           : `Khóa ${fallbackCfg.label} không hợp lệ hoặc đã bị thu hồi.`,
     };
   }
-
   return {
     matched: false,
     status: 'network_error',
@@ -628,13 +828,12 @@ async function discoverApiKeyOnServer({ apiKey, provider, baseUrl }) {
 async function verifyNonGeminiKey({ provider, apiKey, model, baseUrl }) {
   const cfg = getProviderConfig(provider);
   const startedAt = Date.now();
-
   let availableModels = [...cfg.fallbackModels];
   let chosenModel = sanitizeModelId(model) || cfg.defaultModel;
 
   if (cfg.supportsModelsEndpoint) {
-    const disc = await probeModelsEndpoint(provider, apiKey, baseUrl, 5000);
-    if (disc.ok) {
+    const disc = await probeModelsEndpoint(provider, apiKey, baseUrl, 5500);
+    if (disc.ok && !disc.quotaLimited) {
       availableModels = disc.availableModels;
       if (!sanitizeModelId(model) || !availableModels.includes(chosenModel)) {
         chosenModel = availableModels[0] || cfg.defaultModel;
@@ -650,11 +849,12 @@ async function verifyNonGeminiKey({ provider, apiKey, model, baseUrl }) {
           availableModels,
           capabilities: cfg.capabilities,
           latencyMs: disc.latencyMs,
+          ...(disc.resolvedBaseUrl && disc.resolvedBaseUrl !== cfg.baseUrl ? { resolvedBaseUrl: disc.resolvedBaseUrl } : {}),
           message: `Khóa hoạt động thực tế (${cfg.label} • ${chosenModel} • ${disc.latencyMs}ms)`,
         },
       };
     }
-    if (disc.status === 429) {
+    if (disc.quotaLimited || disc.status === 429) {
       return {
         httpStatus: 200,
         body: {
@@ -670,7 +870,7 @@ async function verifyNonGeminiKey({ provider, apiKey, model, baseUrl }) {
         },
       };
     }
-    if (disc.status === 401 || disc.status === 403) {
+    if (disc.status === 401 || disc.status === 403 || disc.status === 400) {
       return {
         httpStatus: 400,
         body: {
@@ -679,26 +879,12 @@ async function verifyNonGeminiKey({ provider, apiKey, model, baseUrl }) {
           provider,
           providerLabel: cfg.label,
           latencyMs: disc.latencyMs,
-          message: `Khóa ${cfg.label} không hợp lệ hoặc đã bị thu hồi.`,
-        },
-      };
-    }
-    if (disc.status === 400) {
-      return {
-        httpStatus: 400,
-        body: {
-          success: false,
-          status: 'invalid',
-          provider,
-          providerLabel: cfg.label,
-          latencyMs: disc.latencyMs,
-          message: disc.error || 'Cấu hình endpoint không hợp lệ.',
+          message: disc.status === 400 ? disc.error || 'Cấu hình endpoint không hợp lệ.' : `Khóa ${cfg.label} không hợp lệ hoặc đã bị thu hồi.`,
         },
       };
     }
   }
 
-  // Fallback lightweight 1-token inference probe (e.g. Perplexity or custom gateway without /models)
   const probe = await invokeProviderText({
     provider,
     apiKey,
@@ -767,10 +953,12 @@ async function verifyNonGeminiKey({ provider, apiKey, model, baseUrl }) {
 
 module.exports = {
   sanitizeModelId,
+  isOpenAiReasoningOrNextGenModel,
+  createTimeoutSignal,
   probeModelsEndpoint,
-  discoverApiKeyOnServer,
-  verifyNonGeminiKey,
   invokeProviderText,
   invokeProviderVision,
   invokeProviderAudio,
+  discoverApiKeyOnServer,
+  verifyNonGeminiKey,
 };

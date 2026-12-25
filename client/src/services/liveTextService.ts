@@ -4,7 +4,8 @@ import {
   extractTextFromImageWithFailover,
   refineOcrLinesWithAi,
 } from '@/services/writingToolsService';
-import { getActiveGeminiKeys } from '@/services/geminiKeyPool';
+import { detectProvider, getActiveGeminiKeys } from '@/services/geminiKeyPool';
+import { getProviderCapabilities } from '@/services/aiProviderRegistry';
 import { ensureBuyoStorageMigrated, resolveLiveTextCacheDbName } from './storage/dbMigration';
 import {
   isNeuralOcrSupported,
@@ -783,14 +784,10 @@ function applyRefinedLineText(line: LiveTextLine, refinedText: string): LiveText
 }
 
 export function hasActiveGeminiVisionKey(): boolean {
-  return getActiveGeminiKeys().some(
-    (k) =>
-      !k.provider ||
-      k.provider === 'gemini' ||
-      k.key.trim().startsWith('AIzaSy') ||
-      k.key.trim().startsWith('AQ.') ||
-      !k.key.trim().startsWith('sk-')
-  );
+  return getActiveGeminiKeys().some((k) => {
+    const provider = k.provider || detectProvider(k.key);
+    return getProviderCapabilities(provider, k.customModel || k.model).vision;
+  });
 }
 
 function hasActiveAiTextKey(): boolean {

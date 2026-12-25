@@ -712,11 +712,15 @@ export async function extractPOWithGemini(
   startedAt = Date.now()
 ): Promise<POParseResult> {
   const fullPool = getGeminiKeysPool();
-  const scheduled = selectEligibleCredentials(fullPool, { requireVision: true });
+  const scheduled = selectEligibleCredentials(fullPool, { requireVision: true }).filter(
+    (c) => !c.item.provider || c.item.provider === 'gemini'
+  );
   const pool =
     scheduled.length > 0
       ? scheduled.map((c) => c.item)
-      : fullPool.filter((k) => k.isActive && k.key && k.key.trim());
+      : fullPool.filter(
+          (k) => k.isActive && k.key && k.key.trim() && (!k.provider || k.provider === 'gemini')
+        );
   if (pool.length === 0) {
     throw new Error(
       'Chưa có Google Gemini API Key khả dụng. Vui lòng thêm khóa tại Cài đặt > API Key để quét ảnh hoặc PDF scan tự động.'

@@ -13,6 +13,12 @@ export type AIProvider =
   | 'cohere'
   | 'qwen'
   | 'moonshot'
+  | 'siliconflow'
+  | 'novita'
+  | 'minimax'
+  | 'deepinfra'
+  | 'sambanova'
+  | 'github'
   | 'zhipu'
   | 'cerebras'
   | 'nvidia'
@@ -78,7 +84,7 @@ export const AI_PROVIDER_LIST: AIProviderDefinition[] = [
     fallbackModels: ['gpt-4.1-mini', 'gpt-4o-mini', 'gpt-4o', 'gpt-4.1', 'o4-mini'],
     capabilities: { text: true, vision: true, audio: true },
     supportsModelsEndpoint: true,
-    keyPrefixes: ['sk-proj-', 'sk-svcacct-', 'sk-'],
+    keyPrefixes: ['sk-proj-', 'sk-svcacct-', 'sk-admin-', 'sk-'],
     accentColor: '#10A37F',
     badgeBgClass: 'bg-emerald-500/10',
     badgeTextClass: 'text-emerald-700 dark:text-emerald-300',
@@ -277,6 +283,102 @@ export const AI_PROVIDER_LIST: AIProviderDefinition[] = [
     docsUrl: 'https://platform.moonshot.ai/console/api-keys',
   },
   {
+    id: 'siliconflow',
+    label: 'SiliconFlow',
+    shortLabel: 'SiliconFlow',
+    protocol: 'openai-compatible',
+    baseUrl: 'https://api.siliconflow.com/v1',
+    defaultModel: 'Qwen/Qwen2.5-72B-Instruct',
+    fallbackModels: ['Qwen/Qwen2.5-72B-Instruct', 'deepseek-ai/DeepSeek-V3', 'Qwen/Qwen2.5-VL-72B-Instruct'],
+    capabilities: { text: true, vision: true, audio: false },
+    supportsModelsEndpoint: true,
+    keyPrefixes: ['sk-'],
+    accentColor: '#7C3AED',
+    badgeBgClass: 'bg-violet-500/10',
+    badgeTextClass: 'text-violet-700 dark:text-violet-300',
+    docsUrl: 'https://cloud.siliconflow.com/account/ak',
+  },
+  {
+    id: 'novita',
+    label: 'Novita AI',
+    shortLabel: 'Novita',
+    protocol: 'openai-compatible',
+    baseUrl: 'https://api.novita.ai/v3/openai',
+    defaultModel: 'meta-llama/llama-3.3-70b-instruct',
+    fallbackModels: ['meta-llama/llama-3.3-70b-instruct', 'deepseek/deepseek-v3-0324', 'qwen/qwen-2.5-72b-instruct'],
+    capabilities: { text: true, vision: false, audio: false },
+    supportsModelsEndpoint: true,
+    keyPrefixes: ['sk-'],
+    accentColor: '#4F46E5',
+    badgeBgClass: 'bg-indigo-500/10',
+    badgeTextClass: 'text-indigo-700 dark:text-indigo-300',
+    docsUrl: 'https://novita.ai/settings/key-management',
+  },
+  {
+    id: 'minimax',
+    label: 'MiniMax',
+    shortLabel: 'MiniMax',
+    protocol: 'openai-compatible',
+    baseUrl: 'https://api.minimaxi.chat/v1',
+    defaultModel: 'MiniMax-Text-01',
+    fallbackModels: ['MiniMax-Text-01', 'abab6.5s-chat'],
+    capabilities: { text: true, vision: false, audio: false },
+    supportsModelsEndpoint: true,
+    keyPrefixes: ['sk-'],
+    accentColor: '#E11D48',
+    badgeBgClass: 'bg-rose-500/10',
+    badgeTextClass: 'text-rose-700 dark:text-rose-300',
+    docsUrl: 'https://www.minimaxi.com/user-center/basic-information/interface-key',
+  },
+  {
+    id: 'deepinfra',
+    label: 'DeepInfra',
+    shortLabel: 'DeepInfra',
+    protocol: 'openai-compatible',
+    baseUrl: 'https://api.deepinfra.com/v1/openai',
+    defaultModel: 'meta-llama/Llama-3.3-70B-Instruct',
+    fallbackModels: ['meta-llama/Llama-3.3-70B-Instruct', 'Qwen/Qwen2.5-72B-Instruct', 'deepseek-ai/DeepSeek-V3'],
+    capabilities: { text: true, vision: true, audio: false },
+    supportsModelsEndpoint: true,
+    keyPrefixes: ['sk-'],
+    accentColor: '#0284C7',
+    badgeBgClass: 'bg-sky-500/10',
+    badgeTextClass: 'text-sky-700 dark:text-sky-300',
+    docsUrl: 'https://deepinfra.com/dash/api_keys',
+  },
+  {
+    id: 'sambanova',
+    label: 'SambaNova',
+    shortLabel: 'SambaNova',
+    protocol: 'openai-compatible',
+    baseUrl: 'https://api.sambanova.ai/v1',
+    defaultModel: 'Meta-Llama-3.3-70B-Instruct',
+    fallbackModels: ['Meta-Llama-3.3-70B-Instruct', 'Llama-4-Maverick-17B-128E-Instruct', 'DeepSeek-V3-0324'],
+    capabilities: { text: true, vision: true, audio: false },
+    supportsModelsEndpoint: true,
+    keyPrefixes: [],
+    accentColor: '#EA580C',
+    badgeBgClass: 'bg-orange-500/10',
+    badgeTextClass: 'text-orange-700 dark:text-orange-300',
+    docsUrl: 'https://cloud.sambanova.ai/apis',
+  },
+  {
+    id: 'github',
+    label: 'GitHub Models',
+    shortLabel: 'GitHub',
+    protocol: 'openai-compatible',
+    baseUrl: 'https://models.github.ai/inference',
+    defaultModel: 'openai/gpt-4o-mini',
+    fallbackModels: ['openai/gpt-4o-mini', 'openai/gpt-4o', 'meta/llama-3.3-70b-instruct'],
+    capabilities: { text: true, vision: true, audio: false },
+    supportsModelsEndpoint: true,
+    keyPrefixes: ['ghp_', 'github_pat_'],
+    accentColor: '#24292F',
+    badgeBgClass: 'bg-zinc-500/10',
+    badgeTextClass: 'text-zinc-700 dark:text-zinc-300',
+    docsUrl: 'https://github.com/settings/tokens',
+  },
+  {
     id: 'zhipu',
     label: 'Zhipu GLM',
     shortLabel: 'GLM',
@@ -447,12 +549,12 @@ export function classifyKeyPrefix(rawKey: string): KeyPrefixClassification {
       reason: 'Tiền tố OpenRouter',
     };
   }
-  if (key.startsWith('sk-proj-') || key.startsWith('sk-svcacct-')) {
+  if (key.startsWith('sk-proj-') || key.startsWith('sk-svcacct-') || key.startsWith('sk-admin-')) {
     return {
       provider: 'openai',
       confidence: 'exact',
       candidates: ['openai'],
-      reason: 'Tiền tố OpenAI Project / Service Account',
+      reason: 'Tiền tố OpenAI Project / Service Account / Admin',
     };
   }
   if (key.startsWith('xai-')) {
@@ -519,19 +621,35 @@ export function classifyKeyPrefix(rawKey: string): KeyPrefixClassification {
       reason: 'Tiền tố Hugging Face',
     };
   }
+  if (key.startsWith('ghp_') || key.startsWith('github_pat_')) {
+    return {
+      provider: 'github',
+      confidence: 'exact',
+      candidates: ['github'],
+      reason: 'Tiền tố GitHub Models PAT',
+    };
+  }
+  if (/^[a-f0-9]{32}\.[A-Za-z0-9]{10,}$/.test(key)) {
+    return {
+      provider: 'zhipu',
+      confidence: 'exact',
+      candidates: ['zhipu'],
+      reason: 'Định dạng khóa Zhipu GLM',
+    };
+  }
   if (key.startsWith('sk-')) {
     return {
       provider: 'openai',
       confidence: 'ambiguous',
-      candidates: ['openai', 'deepseek', 'moonshot', 'qwen'],
-      reason: 'Tiền tố sk- dùng chung giữa OpenAI, DeepSeek, Moonshot và Qwen',
+      candidates: ['openai', 'deepseek', 'qwen', 'moonshot', 'siliconflow', 'novita', 'minimax', 'openrouter', 'deepinfra'],
+      reason: 'Tiền tố sk- dùng chung giữa OpenAI, DeepSeek, Qwen, Moonshot, SiliconFlow, Novita, MiniMax, OpenRouter và DeepInfra',
     };
   }
 
   return {
     provider: null,
     confidence: 'unknown',
-    candidates: ['mistral', 'cohere', 'zhipu'],
+    candidates: ['mistral', 'cohere', 'zhipu', 'sambanova', 'deepinfra'],
     reason: 'Khóa không có tiền tố cố định, cần dò tự động qua API',
   };
 }

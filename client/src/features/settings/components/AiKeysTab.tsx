@@ -11,6 +11,9 @@ import {
   SFSquareOnSquare,
   SFChevronDown,
   SFGlobe,
+  SFEye,
+  SFEyeSlash,
+  SFXmark,
 } from '@/components/ui/AppleIcon';
 import {
   getGeminiKeysPool,
@@ -80,7 +83,7 @@ function getCapabilityPills(provider?: AIProvider, model?: string): Array<{ id: 
   const caps = getProviderCapabilities(provider || 'gemini', model);
   const pills: Array<{ id: string; label: string }> = [];
   if (caps.text) pills.push({ id: 'text', label: 'Văn bản' });
-  if (caps.vision) pills.push({ id: 'vision', label: 'OCR Ảnh' });
+  if (caps.vision) pills.push({ id: 'vision', label: 'OCR' });
   if (caps.audio) pills.push({ id: 'audio', label: 'Giọng nói' });
   return pills;
 }
@@ -96,6 +99,8 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
   const [nowTick, setNowTick] = useState(() => Date.now());
 
   // Instant paste-to-auto-detect & manual override state
+  const [showNewKey, setShowNewKey] = useState(false);
+  const [discoverRetryNonce, setDiscoverRetryNonce] = useState(0);
   const [isDiscovering, setIsDiscovering] = useState(false);
   const [discoveryResult, setDiscoveryResult] = useState<KeyDiscoveryResult | null>(null);
   const [discoveredForKey, setDiscoveredForKey] = useState<string>('');
@@ -146,7 +151,7 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
     return classifyKeyPrefix(trimmed);
   }, [newKeyInput]);
 
-  // Stage 2: Debounced (~350ms), abortable live provider & model discovery
+  // Stage 2: Debounced (180ms), abortable live provider & model discovery
   useEffect(() => {
     const cleanKey = newKeyInput.trim();
     const cleanBaseUrl = customBaseUrl.trim();
@@ -157,18 +162,18 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
       discoverAbortRef.current = null;
     }
 
+    // Clear stale discovery state immediately whenever input or endpoint changes
+    setDiscoveryResult(null);
+    setDiscoveredForKey('');
+    setSelectedModel('');
+
     if (cleanKey.length < 8) {
       setIsDiscovering(false);
-      setDiscoveryResult(null);
-      setDiscoveredForKey('');
-      setSelectedModel('');
       return;
     }
 
     if (effectiveProvider === 'custom' && !cleanBaseUrl) {
       setIsDiscovering(false);
-      setDiscoveryResult(null);
-      setDiscoveredForKey('');
       return;
     }
 
@@ -186,10 +191,12 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
         if (controller.signal.aborted) return;
         setDiscoveryResult(result);
         setDiscoveredForKey(cleanKey);
-        if (result.model) {
-          setSelectedModel(result.model);
-        } else if (result.availableModels.length > 0) {
-          setSelectedModel(result.availableModels[0]);
+        if (result.matched) {
+          if (result.model) {
+            setSelectedModel(result.model);
+          } else if (result.availableModels.length > 0) {
+            setSelectedModel(result.availableModels[0]);
+          }
         }
       } catch {
         if (!controller.signal.aborted) {
@@ -200,13 +207,13 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
           setIsDiscovering(false);
         }
       }
-    }, 350);
+    }, 180);
 
     return () => {
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [newKeyInput, manualProvider, customBaseUrl]);
+  }, [newKeyInput, manualProvider, customBaseUrl, discoverRetryNonce]);
 
   const effectiveResolvedProvider: AIProvider | null = useMemo(() => {
     if (manualProvider) return manualProvider;
@@ -304,7 +311,7 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
       const finalBaseUrl =
         finalProvider === 'custom' || cleanBaseUrl
           ? normalizeBaseUrl(cleanBaseUrl)
-          : undefined;
+          : resolvedDiscovery?.resolvedBaseUrl || undefined;
 
       const isAlreadyVerified = Boolean(resolvedDiscovery?.matched && resolvedDiscovery.status === 'active');
 
@@ -493,8 +500,19 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
     ];
   }, [capabilities]);
 
-  const detectedProviderDef = effectiveResolvedProvider
-    ? getProviderDefinition(effectiveResolvedProvider)
+  const confirmedProviderForLink: AIProvider | null = useMemo(() => {
+    if (manualProvider && manualProvider !== 'custom') return manualProvider;
+    if (discoveryResult?.matched && discoveryResult.provider && discoveryResult.provider !== 'custom') {
+      return discoveryResult.provider;
+    }
+    if (stage1Prefix?.confidence === 'exact' && stage1Prefix.provider) {
+      return stage1Prefix.provider;
+    }
+    return null;
+  }, [manualProvider, discoveryResult, stage1Prefix]);
+
+  const confirmedProviderDef = confirmedProviderForLink
+    ? getProviderDefinition(confirmedProviderForLink)
     : null;
 
   return (
@@ -614,7 +632,7 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
         )}
 
         <p className="text-[12px] text-[#6e6e73] dark:text-[#a1a1a6] leading-relaxed">
-          Hỗ trợ 18 nhà cung cấp AI phổ biến (Google Gemini, OpenAI, Anthropic Claude, OpenRouter, Groq, DeepSeek, xAI Grok, Mistral, Perplexity, Together, Fireworks, Cohere, Qwen, Moonshot, Zhipu, Cerebras, NVIDIA NIM, Hugging Face) cùng Endpoint tùy chỉnh chuẩn OpenAI. Khóa lưu 100% cục bộ trong kho bí mật trình duyệt (hỗ trợ mã hóa kèm tệp{' '}
+          Hỗ trợ 24 nhà cung cấp AI phổ biến (Google Gemini, OpenAI, Anthropic Claude, OpenRouter, Groq, DeepSeek, xAI Grok, Mistral, Perplexity, Together, Fireworks, Cohere, Qwen, Moonshot, SiliconFlow, Novita, MiniMax, DeepInfra, SambaNova, GitHub Models, Zhipu, Cerebras, NVIDIA NIM, Hugging Face) cùng Endpoint tùy chỉnh chuẩn OpenAI. Khóa lưu 100% cục bộ trong kho bí mật trình duyệt (hỗ trợ mã hóa kèm tệp{' '}
           <code className="font-mono text-[11px] px-1 py-0.5 rounded bg-black/[0.045] dark:bg-white/[0.08] text-[#1d1d1f] dark:text-[#f5f5f7]">.buyobackup</code>
           ) và tự động chuyển dự phòng khi chạm hạn mức.
         </p>
@@ -650,16 +668,16 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
                 ),
               );
 
-              const metaParts: string[] = [];
+              const secondaryNoteParts: string[] = [];
               if (item.baseUrl) {
-                metaParts.push(isLocalhostBaseUrl(item.baseUrl) ? `Local (${item.baseUrl})` : item.baseUrl);
+                secondaryNoteParts.push(isLocalhostBaseUrl(item.baseUrl) ? `Local (${item.baseUrl})` : item.baseUrl);
               }
               if (item.status !== 'active' && item.statusMessage) {
-                metaParts.push(item.statusMessage);
+                secondaryNoteParts.push(item.statusMessage);
               }
-              if (item.lastCheckedAt) {
-                metaParts.push(`Kiểm tra ${formatRelativeAge(item.lastCheckedAt, nowTick)}`);
-              }
+              const relativeAge = item.lastCheckedAt ? formatRelativeAge(item.lastCheckedAt, nowTick) : '';
+              const isSlowLatency = typeof item.latencyMs === 'number' && item.latencyMs > 2000;
+              const pg = providerId === 'gemini' ? resolveEffectiveProjectGroup(item) : null;
 
               return (
                 <div
@@ -670,9 +688,10 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
                     !item.isActive && 'opacity-55',
                   )}
                 >
-                  <div className="flex items-start justify-between gap-3 flex-wrap sm:flex-nowrap">
-                    <div className="min-w-0 flex-1 space-y-2">
-                      <div className="flex items-center gap-2 flex-wrap">
+                  <div className="space-y-2">
+                    {/* Row 1: Identity + Provider + Live Status + Uniform 30px Right Controls */}
+                    <div className="flex items-center justify-between gap-3 flex-wrap sm:flex-nowrap">
+                      <div className="flex items-center gap-2 flex-wrap min-w-0">
                         <span className="text-[13.5px] font-semibold tracking-[-0.01em] text-[#1d1d1f] dark:text-[#f5f5f7]">
                           {item.name}
                         </span>
@@ -696,17 +715,14 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
                           <span>{providerDef.label}</span>
                         </span>
 
-                        {providerId === 'gemini' && (() => {
-                          const pg = resolveEffectiveProjectGroup(item);
-                          return (
-                            <span
-                              title={pg.confidence === 'unknown' ? 'Chưa xác định Project Group (chia sẻ phạm vi thận trọng, không tự giả định thêm quota)' : `Project Group (${pg.confidence})`}
-                              className="text-[10.5px] font-medium px-2 py-0.5 rounded-full bg-black/[0.04] dark:bg-white/[0.07] text-[#6e6e73] dark:text-[#a1a1a6]"
-                            >
-                              {pg.confidence === 'unknown' ? 'Project chưa rõ' : pg.projectGroupId}
-                            </span>
-                          );
-                        })()}
+                        {pg && pg.confidence !== 'unknown' && (
+                          <span
+                            title={`Project Group (${pg.confidence})`}
+                            className="text-[10.5px] font-medium px-2 py-0.5 rounded-full bg-black/[0.04] dark:bg-white/[0.07] text-[#6e6e73] dark:text-[#a1a1a6]"
+                          >
+                            {pg.projectGroupId}
+                          </span>
+                        )}
 
                         {isTesting ? (
                           <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#0071e3] dark:text-[#2997ff]">
@@ -714,19 +730,32 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
                             <span>Đang kiểm tra…</span>
                           </span>
                         ) : item.status === 'active' ? (
-                          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-[#34c759]/12 dark:bg-[#30d158]/16 text-[11px] font-medium text-[#1d8348] dark:text-[#30d158] tabular-nums">
-                            <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-[#34c759] shrink-0" />
+                          <span
+                            className={cn(
+                              'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium tabular-nums',
+                              isSlowLatency
+                                ? 'bg-amber-500/12 dark:bg-amber-400/16 text-[#b25e00] dark:text-[#ffb340]'
+                                : 'bg-[#34c759]/12 dark:bg-[#30d158]/16 text-[#1d8348] dark:text-[#30d158]',
+                            )}
+                          >
+                            <span
+                              aria-hidden="true"
+                              className={cn(
+                                'w-1.5 h-1.5 rounded-full shrink-0',
+                                isSlowLatency ? 'bg-[#ff9500]' : 'bg-[#34c759]',
+                              )}
+                            />
                             <span>Hoạt động</span>
                             {typeof item.latencyMs === 'number' && item.latencyMs > 0 && (
                               <span className="text-[10.5px] opacity-85">
-                                • {item.latencyMs}ms
+                                · {item.latencyMs}ms
                               </span>
                             )}
                           </span>
                         ) : item.status === 'quota_exceeded' ? (
                           <span
                             title="Hết hạn mức (429) - Hệ thống tự chuyển sang khóa dự phòng"
-                            className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#c97200] dark:text-[#ffb340]"
+                            className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-amber-500/12 dark:bg-amber-400/16 text-[11px] font-medium text-[#c97200] dark:text-[#ffb340]"
                           >
                             <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-[#ff9500]" />
                             <span>Hết quota (429)</span>
@@ -734,127 +763,127 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
                         ) : item.status === 'network_error' ? (
                           <span
                             title="Lỗi kết nối mạng (không phải sai khóa)"
-                            className="inline-flex items-center gap-1.5 text-[11px] font-medium text-sky-600 dark:text-sky-400"
+                            className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-sky-500/12 dark:bg-sky-400/16 text-[11px] font-medium text-sky-600 dark:text-sky-400"
                           >
                             <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-sky-500" />
                             <span>Lỗi mạng</span>
                           </span>
                         ) : item.status === 'invalid' ? (
-                          <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#d70015] dark:text-[#ff453a]">
+                          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-rose-500/12 dark:bg-rose-400/16 text-[11px] font-medium text-[#d70015] dark:text-[#ff453a]">
                             <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-[#ff3b30]" />
                             <span>Không hợp lệ</span>
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#86868b]">
+                          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-black/[0.04] dark:bg-white/[0.07] text-[11px] font-medium text-[#86868b]">
                             <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-[#86868b]" />
                             <span>Chưa kiểm tra</span>
                           </span>
                         )}
                       </div>
 
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <div className="inline-flex items-center gap-1.5 font-mono text-[12px] text-[#1d1d1f] dark:text-[#f5f5f7] bg-white dark:bg-white/[0.07] border border-black/[0.08] dark:border-white/[0.1] px-2.5 py-1 rounded-lg max-w-full overflow-hidden">
-                          <span className="truncate">
-                            {item.key.length > 10
-                              ? `${item.key.substring(0, 6)}••••••••••••${item.key.slice(-4)}`
-                              : '••••••••••••••••'}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              void copySensitiveToClipboard(item.key).then((copied) => {
-                                if (copied) {
-                                  toast.success('Đã sao chép khóa API! Bộ nhớ tạm sẽ tự xóa sau 45 giây.');
-                                } else {
-                                  toast.error('Không thể sao chép khóa API');
-                                }
-                              });
-                            }}
-                            className="touch-manipulation text-[#86868b] hover:text-[#0071e3] dark:hover:text-[#2997ff] p-0.5 rounded hover:bg-black/5 dark:hover:bg-white/10 transition-colors cursor-pointer shrink-0"
-                            title="Sao chép khóa API (tự xóa sau 45s)"
-                            aria-label="Sao chép khóa API"
-                          >
-                            <SFSquareOnSquare size={12.5} />
-                          </button>
-                        </div>
-
-                        {modelOptions.length > 0 && (
-                          <div className="min-w-[160px] max-w-[240px]">
-                            <AppleListbox
-                              compact
-                              value={item.model || modelOptions[0]}
-                              onChange={(val) => handleChangeKeyModel(item, val)}
-                              options={modelOptions}
-                              placeholder="Chọn model..."
-                              triggerClassName="py-1 px-2.5 text-[11.5px] font-mono rounded-lg"
-                              popoverWidth={260}
-                            />
-                          </div>
-                        )}
-
-                        <div className="flex items-center gap-1 flex-wrap">
-                          {capPills.map((cap) => (
-                            <span
-                              key={cap.id}
-                              className="text-[10px] font-medium px-1.5 py-0.5 rounded-md bg-black/[0.045] dark:bg-white/[0.08] text-[#555558] dark:text-[#c7c7cc]"
-                            >
-                              {cap.label}
-                            </span>
-                          ))}
-                        </div>
-                      </div>
-
-                      {metaParts.length > 0 && (
-                        <p className="text-[11.5px] text-[#86868b] dark:text-[#98989f] tabular-nums truncate">
-                          {metaParts.join(' · ')}
-                        </p>
-                      )}
-                    </div>
-
-                    <div className="flex items-center gap-1.5 shrink-0 pt-0.5">
-                      <button
-                        type="button"
-                        onClick={() => handleTestSingleGeminiKey(item)}
-                        disabled={isTesting}
-                        className="touch-manipulation w-7.5 h-7.5 rounded-full flex items-center justify-center bg-black/[0.045] dark:bg-white/[0.08] hover:bg-black/[0.09] dark:hover:bg-white/[0.14] text-[#1d1d1f] dark:text-white transition-[transform,opacity,background-color] duration-150 ease-spring active:scale-95 cursor-pointer disabled:opacity-45"
-                        title="Kiểm tra khóa này ngay"
-                        aria-label="Kiểm tra khóa này ngay"
-                      >
-                        <SFArrowClockwise size={12.5} className={isTesting ? 'animate-spin' : ''} />
-                      </button>
-
-                      {!isPrimary && (
+                      <div className="flex items-center gap-1.5 shrink-0">
                         <button
                           type="button"
-                          onClick={(e) => {
-                            triggerLiquidSpringClick(e.currentTarget);
-                            handleSetPrimaryGeminiKey(item.id);
-                          }}
-                          className="touch-manipulation w-7.5 h-7.5 rounded-full flex items-center justify-center bg-[#0071e3]/10 hover:bg-[#0071e3]/18 text-[#0071e3] dark:text-[#2997ff] transition-[transform,background-color] duration-150 ease-spring active:scale-95 cursor-pointer"
-                          title="Đặt làm khóa mặc định"
-                          aria-label="Đặt làm khóa mặc định"
+                          onClick={() => handleTestSingleGeminiKey(item)}
+                          disabled={isTesting}
+                          className="touch-manipulation w-[30px] h-[30px] rounded-full flex items-center justify-center bg-black/[0.045] dark:bg-white/[0.08] hover:bg-black/[0.09] dark:hover:bg-white/[0.14] text-[#1d1d1f] dark:text-white transition-[transform,opacity,background-color] duration-150 ease-spring active:scale-95 cursor-pointer disabled:opacity-45"
+                          title="Kiểm tra khóa này ngay"
+                          aria-label="Kiểm tra khóa này ngay"
                         >
-                          <SFArrowUp size={12.5} />
+                          <SFArrowClockwise size={12.5} className={isTesting ? 'animate-spin' : ''} />
                         </button>
-                      )}
 
-                      <AppleSwitch
-                        checked={item.isActive}
-                        onChange={() => handleToggleActiveGeminiKey(item.id, item.isActive)}
-                        size="sm"
-                        title={item.isActive ? 'Khóa đang BẬT (nhấp để tạm dừng)' : 'Khóa đang TẮT (nhấp để kích hoạt)'}
-                      />
+                        {!isPrimary && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              triggerLiquidSpringClick(e.currentTarget);
+                              handleSetPrimaryGeminiKey(item.id);
+                            }}
+                            className="touch-manipulation w-[30px] h-[30px] rounded-full flex items-center justify-center bg-[#0071e3]/10 hover:bg-[#0071e3]/18 text-[#0071e3] dark:text-[#2997ff] transition-[transform,background-color] duration-150 ease-spring active:scale-95 cursor-pointer"
+                            title="Đặt làm khóa mặc định"
+                            aria-label="Đặt làm khóa mặc định"
+                          >
+                            <SFArrowUp size={12.5} />
+                          </button>
+                        )}
 
+                        <AppleSwitch
+                          checked={item.isActive}
+                          onChange={() => handleToggleActiveGeminiKey(item.id, item.isActive)}
+                          size="sm"
+                          title={item.isActive ? 'Khóa đang BẬT (nhấp để tạm dừng)' : 'Khóa đang TẮT (nhấp để kích hoạt)'}
+                        />
+
+                        <button
+                          type="button"
+                          onClick={() => setKeyToDelete({ id: item.id, name: item.name })}
+                          className="touch-manipulation w-[30px] h-[30px] rounded-full text-[#86868b] hover:text-[#ff383c] hover:bg-red-500/10 flex items-center justify-center transition-[transform,background-color,color] duration-150 ease-spring active:scale-95 cursor-pointer"
+                          title="Xóa khóa này"
+                          aria-label="Xóa khóa này"
+                        >
+                          <SFTrash size={12.5} />
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Row 2: Borderless 30px Masked Key Chip + Model Switcher + Dot-Separated Capabilities + Relative Age */}
+                    <div className="flex items-center gap-2 flex-wrap">
                       <button
                         type="button"
-                        onClick={() => setKeyToDelete({ id: item.id, name: item.name })}
-                        className="touch-manipulation w-7 h-7 rounded-full text-[#86868b] hover:text-[#ff383c] hover:bg-red-500/10 flex items-center justify-center transition-[transform,background-color,color] duration-150 ease-spring active:scale-95 cursor-pointer"
-                        title="Xóa khóa này"
-                        aria-label="Xóa khóa này"
+                        onClick={() => {
+                          void copySensitiveToClipboard(item.key).then((copied) => {
+                            if (copied) {
+                              toast.success('Đã sao chép khóa API! Bộ nhớ tạm sẽ tự xóa sau 45 giây.');
+                            } else {
+                              toast.error('Không thể sao chép khóa API');
+                            }
+                          });
+                        }}
+                        className="touch-manipulation inline-flex items-center gap-1.5 h-[30px] px-2.5 rounded-lg font-mono text-[11.5px] text-[#1d1d1f] dark:text-[#f5f5f7] bg-black/[0.045] dark:bg-white/[0.08] hover:bg-black/[0.08] dark:hover:bg-white/[0.13] transition-[background-color,transform] duration-150 ease-spring active:scale-[0.98] cursor-pointer max-w-full overflow-hidden"
+                        title="Nhấp để sao chép khóa API (tự xóa sau 45s)"
+                        aria-label="Sao chép khóa API"
                       >
-                        <SFTrash size={12.5} />
+                        <span className="truncate">
+                          {item.key.length > 10
+                            ? `${item.key.substring(0, 6)}••••••••••••${item.key.slice(-4)}`
+                            : '••••••••••••••••'}
+                        </span>
+                        <SFSquareOnSquare size={12} className="text-[#86868b] shrink-0" />
                       </button>
+
+                      {modelOptions.length > 0 && (
+                        <div className="min-w-[155px] max-w-[235px]">
+                          <AppleListbox
+                            compact
+                            value={item.model || modelOptions[0]}
+                            onChange={(val) => handleChangeKeyModel(item, val)}
+                            options={modelOptions}
+                            placeholder="Chọn model..."
+                            triggerClassName="h-[30px] py-0 px-2.5 text-[11.5px] font-mono rounded-lg border-0 bg-black/[0.045] dark:bg-white/[0.08] hover:bg-black/[0.08] dark:hover:bg-white/[0.13]"
+                            popoverWidth={260}
+                          />
+                        </div>
+                      )}
+
+                      {capPills.length > 0 && (
+                        <span className="text-[11.5px] font-medium text-[#6e6e73] dark:text-[#a1a1a6]">
+                          {capPills.map((c) => c.label).join(' · ')}
+                        </span>
+                      )}
+
+                      {relativeAge && (
+                        <span className="text-[11px] text-[#86868b] dark:text-[#98989f] tabular-nums ml-auto">
+                          {relativeAge}
+                        </span>
+                      )}
                     </div>
+
+                    {secondaryNoteParts.length > 0 && (
+                      <p className="text-[11px] text-[#86868b] dark:text-[#98989f] tabular-nums truncate">
+                        {secondaryNoteParts.join(' · ')}
+                      </p>
+                    )}
                   </div>
                 </div>
               );
@@ -871,14 +900,14 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
             </h4>
             <div className="flex items-center gap-2 flex-wrap">
               <a
-                href={detectedProviderDef?.docsUrl || 'https://aistudio.google.com/app/apikey'}
+                href={confirmedProviderDef?.docsUrl || 'https://aistudio.google.com/app/apikey'}
                 target="_blank"
                 rel="noopener noreferrer"
                 title="Mở trang quản lý khóa API của nhà cung cấp"
                 className="touch-manipulation inline-flex items-center gap-1.5 whitespace-nowrap text-[11.5px] font-medium px-2.5 py-1 rounded-full bg-[#0071e3]/[0.08] hover:bg-[#0071e3]/[0.14] text-[#0071e3] dark:text-[#2997ff] transition-[background-color,transform] duration-180 ease-spring active:scale-95"
               >
                 <SFKey size={11.5} />
-                <span>{detectedProviderDef ? `${detectedProviderDef.shortLabel} Console ↗` : 'Google AI Studio ↗'}</span>
+                <span>{confirmedProviderDef?.docsUrl ? `${confirmedProviderDef.shortLabel} Console ↗` : 'Lấy API Key ↗'}</span>
               </a>
             </div>
           </div>
@@ -894,7 +923,7 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
                   )}
                 </div>
                 <input
-                  type="password"
+                  type={showNewKey ? 'text' : 'password'}
                   value={newKeyInput}
                   aria-label="API Key đa nhà cung cấp"
                   aria-invalid={Boolean(newKeyError)}
@@ -905,7 +934,8 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
                   }}
                   placeholder="Dán API Key bất kỳ (Gemini, OpenAI, Claude, OpenRouter, Groq, DeepSeek, Grok...)"
                   className={cn(
-                    'w-full pl-9 pr-3.5 py-2 text-[16px] sm:text-[13px] font-mono rounded-xl bg-white dark:bg-white/10 border outline-none text-[#1d1d1f] dark:text-white placeholder-[#86868b] focus-visible:ring-2 transition-colors',
+                    'w-full pl-9 py-2 text-[16px] sm:text-[13px] font-mono rounded-xl bg-white dark:bg-white/10 border outline-none text-[#1d1d1f] dark:text-white placeholder-[#86868b] focus-visible:ring-2 transition-colors',
+                    newKeyInput.length > 0 ? 'pr-16' : 'pr-9',
                     newKeyError
                       ? 'border-[#ff3b30] dark:border-[#ff453a] focus:border-[#ff3b30] dark:focus:border-[#ff453a] focus-visible:ring-[#ff3b30]/25'
                       : 'border-black/15 dark:border-white/15 focus:border-[#0071e3] dark:focus:border-[#2997ff] focus-visible:ring-[#0071e3]/25',
@@ -917,6 +947,34 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
                     }
                   }}
                 />
+                <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
+                  {newKeyInput.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setNewKeyInput('');
+                        setNewKeyError(null);
+                        setDiscoveryResult(null);
+                        setDiscoveredForKey('');
+                        setSelectedModel('');
+                      }}
+                      className="touch-manipulation w-6 h-6 rounded-full flex items-center justify-center text-[#86868b] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/[0.06] dark:hover:bg-white/[0.1] transition-colors cursor-pointer"
+                      title="Xóa nhanh ô nhập"
+                      aria-label="Xóa nhanh ô nhập"
+                    >
+                      <SFXmark size={11} />
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setShowNewKey((prev) => !prev)}
+                    className="touch-manipulation w-6 h-6 rounded-full flex items-center justify-center text-[#86868b] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/[0.06] dark:hover:bg-white/[0.1] transition-colors cursor-pointer"
+                    title={showNewKey ? 'Ẩn khóa API' : 'Hiện khóa API'}
+                    aria-label={showNewKey ? 'Ẩn khóa API' : 'Hiện khóa API'}
+                  >
+                    {showNewKey ? <SFEyeSlash size={13} /> : <SFEye size={13} />}
+                  </button>
+                </div>
               </div>
               <Button
                 variant="glassProminent"
@@ -993,8 +1051,30 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
                   )}
                 </div>
 
-                {/* Inline Apple Model Selector populated from live discovery */}
-                {!isDiscovering && availableModelChoices.length > 0 && (
+                {/* Actionable borderless recovery pills when discovery fails (never show contradictory model count) */}
+                {!isDiscovering && discoveryResult && !discoveryResult.matched && (
+                  <div className="flex items-center gap-2 flex-wrap pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setDiscoverRetryNonce((n) => n + 1)}
+                      className="touch-manipulation inline-flex items-center gap-1.5 h-7 px-3 rounded-full bg-amber-600/12 dark:bg-amber-400/16 hover:bg-amber-600/20 dark:hover:bg-amber-400/24 text-[11.5px] font-semibold text-[#7d4900] dark:text-[#ffd479] transition-[background-color,transform] duration-150 ease-spring active:scale-95 cursor-pointer"
+                    >
+                      <SFArrowClockwise size={11.5} />
+                      <span>Thử dò lại</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowAdvancedPanel(true)}
+                      className="touch-manipulation inline-flex items-center gap-1.5 h-7 px-3 rounded-full bg-black/[0.06] dark:bg-white/[0.1] hover:bg-black/[0.1] dark:hover:bg-white/[0.16] text-[11.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] transition-[background-color,transform] duration-150 ease-spring active:scale-95 cursor-pointer"
+                    >
+                      <SFGlobe size={11.5} />
+                      <span>Chọn thủ công / Nhập URL</span>
+                    </button>
+                  </div>
+                )}
+
+                {/* Inline Apple Model Selector populated ONLY when matched or explicitly overridden */}
+                {!isDiscovering && (!discoveryResult || discoveryResult.matched) && availableModelChoices.length > 0 && (
                   <div className="flex items-center gap-2.5 flex-wrap pt-1 border-t border-black/[0.06] dark:border-white/[0.08]">
                     <span className="text-[11.5px] font-medium text-[#555558] dark:text-[#a1a1a6] shrink-0">
                       Model mặc định:

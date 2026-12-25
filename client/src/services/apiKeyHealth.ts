@@ -51,6 +51,7 @@ export interface KeyProbeResult {
   provider: AIProvider;
   providerLabel?: string;
   capabilities?: AIProviderCapabilities;
+  resolvedBaseUrl?: string;
   latencyMs: number;
 }
 
@@ -62,6 +63,7 @@ export interface KeyDiscoveryResult {
   model?: string;
   availableModels: string[];
   capabilities: AIProviderCapabilities;
+  resolvedBaseUrl?: string;
   latencyMs: number;
   message: string;
 }
@@ -445,10 +447,17 @@ export async function discoverApiKeyRealtime(
   const explicitProvider = options?.provider && isValidAIProvider(options.provider) ? options.provider : undefined;
 
   if ((!explicitProvider || explicitProvider === 'gemini') && !options?.baseUrl && cleanKey.startsWith('AIza')) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 5500);
+    const onAbort = () => controller.abort();
+    if (options?.signal) {
+      if (options.signal.aborted) controller.abort();
+      else options.signal.addEventListener('abort', onAbort, { once: true });
+    }
     try {
       const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models', {
         headers: { 'x-goog-api-key': cleanKey },
-        signal: options?.signal || AbortSignal.timeout(4000),
+        signal: controller.signal,
       });
       const latencyMs = Math.max(1, Date.now() - startedAt);
       const def = getProviderDefinition('gemini');
@@ -513,6 +522,9 @@ export async function discoverApiKeyRealtime(
           message: 'Đã hủy dò tìm.',
         };
       }
+    } finally {
+      clearTimeout(timer);
+      if (options?.signal) options.signal.removeEventListener('abort', onAbort);
     }
   }
 
@@ -542,6 +554,9 @@ export async function discoverApiKeyRealtime(
       model: data.model || def.defaultModel,
       availableModels: Array.isArray(data.availableModels) && data.availableModels.length > 0 ? data.availableModels : def.fallbackModels,
       capabilities: data.capabilities || def.capabilities,
+      ...(typeof data.resolvedBaseUrl === 'string' && data.resolvedBaseUrl.trim()
+        ? { resolvedBaseUrl: data.resolvedBaseUrl.trim() }
+        : {}),
       latencyMs: typeof data.latencyMs === 'number' ? data.latencyMs : Date.now() - startedAt,
       message: data.message || (data.matched ? `Đã nhận diện: ${def.label}` : 'Không thể xác thực khóa API.'),
     };
@@ -599,6 +614,9 @@ async function probeViaBackend(
         model: res.data?.model,
         availableModels: Array.isArray(res.data?.availableModels) ? res.data.availableModels : undefined,
         capabilities: res.data?.capabilities,
+        ...(typeof res.data?.resolvedBaseUrl === 'string' && res.data.resolvedBaseUrl.trim()
+          ? { resolvedBaseUrl: res.data.resolvedBaseUrl.trim() }
+          : {}),
         latencyMs,
         message: res.data?.message || `Hoạt động thực tế (${res.data?.model || provider})`,
       };
@@ -767,6 +785,7 @@ export async function probePoolItemRealtime(keyId: string): Promise<KeyProbeResu
       statusMessage: res.message,
       model: res.model || item.model,
       ...(res.availableModels && res.availableModels.length > 0 ? { availableModels: res.availableModels } : {}),
+      ...(res.resolvedBaseUrl ? { baseUrl: res.resolvedBaseUrl } : {}),
       provider: res.provider || item.provider || detectProvider(item.key),
       latencyMs: res.latencyMs,
       lastCheckedAt: nowIso,
