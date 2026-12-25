@@ -20,6 +20,15 @@ const {
   snapLineAndWordsToPixels,
 } = await import('./liveTextService');
 const { extractSmartChipsFromText } = await import('./smartChips');
+const {
+  DBNET_UNCLIP_RATIO,
+  REC_IMG_HEIGHT,
+  computeDetResizeDimensions,
+  decodeCtcGreedy,
+  extractDbNetBoxes,
+  mergeRefinedTextPreservingBoxes,
+  needsVietnameseDiacriticPolish,
+} = await import('./neuralOcrPostprocess');
 
 // Minimal browser shims for testing runtime behavior in Node/tsx
 let idleCallbacksScheduled = 0;
@@ -41,12 +50,12 @@ const fakeWindow: any = {
 (globalThis as any).document = fakeDocument;
 (globalThis as any).Worker = function FakeWorker() {};
 
-// 1. Verify CACHE_KEY_VERSION bumped to v14 and cache key is content-addressed (imageId-independent for 0ms hits)
+// 1. Verify CACHE_KEY_VERSION bumped to v15 and cache key is content-addressed (imageId-independent for 0ms hits)
 const key = buildLiveTextCacheKey('img-1', 'data:image/png;base64,abc123');
 const keySameContent = buildLiveTextCacheKey('img-other-id', 'data:image/png;base64,abc123');
-assert.ok(key.startsWith('v14::'), `Expected cache key to start with "v14::", got "${key}"`);
+assert.ok(key.startsWith('v15::'), `Expected cache key to start with "v15::", got "${key}"`);
 assert.strictEqual(key, keySameContent, 'Identical image URLs must share the same content-addressed cache key');
-console.log('[PASS] 1. buildLiveTextCacheKey uses content-addressed v14 key');
+console.log('[PASS] 1. buildLiveTextCacheKey uses content-addressed v15 key');
 
 // 2. Verify getCachedLiveTextSync returns null on miss and empty URL
 assert.strictEqual(getCachedLiveTextSync('img-1', 'data:image/png;base64,abc123'), null);
@@ -574,4 +583,103 @@ console.log('✓ v6 Smart Entity extraction (Money, Bank/MST, Date, Smart Link/E
   assert.ok(merged.some((b) => b.text === 'git -C D:\\Buyo push origin main'), 'Keeps complete unclipped line at seam');
   assert.ok(merged.some((b) => b.text === 'Gemini is AI and can make mistakes.' && b.box[0] >= 920), 'Remaps bottom band y coordinates accurately');
   console.log('✓ v11 adaptive parallel spatial tiling & seam deduplication passed!');
+}
+
+// v15 Local Neural OCR (DBNet + CTC + Frozen-BBox Vietnamese Polish + LiveTextOverlay UX) Tests
+{
+  assert.ok(DBNET_UNCLIP_RATIO >= 1.5 && DBNET_UNCLIP_RATIO <= 1.6, 'DBNET_UNCLIP_RATIO must be tuned to 1.5-1.6');
+  assert.strictEqual(REC_IMG_HEIGHT, 48, 'PP-OCRv5 recognition input height must be 48px');
+
+  // 1. DBNet resize dimension padding (multiple of 32, aspect ratio preserved)
+  const spec = computeDetResizeDimensions(1920, 1080, 1440);
+  assert.strictEqual(spec.resizedW, 1440);
+  assert.strictEqual(spec.resizedH, 810);
+  assert.strictEqual(spec.paddedW % 32, 0);
+  assert.strictEqual(spec.paddedH % 32, 0);
+  assert.ok(spec.paddedW >= spec.resizedW && spec.paddedH >= spec.resizedH);
+
+  // 2. DBNet connected-component extraction + unclipping + reading-order sorting
+  const mapW = 160;
+  const mapH = 96;
+  const prob = new Float32Array(mapW * mapH);
+  const fillRect = (x0: number, y0: number, x1: number, y1: number, val: number) => {
+    for (let y = y0; y <= y1; y++) {
+      for (let x = x0; x <= x1; x++) {
+        prob[y * mapW + x] = val;
+      }
+    }
+  };
+  // Two pills on top row (must stay cleanly separated) + one label on bottom row
+  fillRect(10, 12, 46, 22, 0.92); // top-left button
+  fillRect(70, 12, 118, 22, 0.90); // top-right button
+  fillRect(10, 52, 85, 64, 0.88); // bottom row text
+  // Low-confidence noise blob (must be rejected)
+  fillRect(135, 75, 142, 80, 0.35);
+
+  const boxes = extractDbNetBoxes(prob, mapW, mapH, 1600, 960, mapW, mapH);
+  assert.strictEqual(boxes.length, 3, `Expected 3 clean DBNet boxes, got ${boxes.length}`);
+  // Unclipping expands top/bottom around core stroke for Vietnamese diacritics without merging horizontal pills
+  assert.ok(boxes[0].pixelBox.y0 < 120 && boxes[0].pixelBox.y1 > 230, 'DBNet unclipping must protect Vietnamese ascenders/descenders');
+  assert.ok(boxes[0].pixelBox.x1 < boxes[1].pixelBox.x0, 'Adjacent pills/buttons must remain cleanly separated');
+  assert.ok(boxes[1].bbox.y0 < boxes[2].bbox.y0, 'Boxes must be sorted in natural reading order');
+
+  // 3. CTC greedy decoder collapses repeated indices, skips blank (0), decodes space (dict.length + 1)
+  const dict = ['B', 'u', 'y', 'o', 'V', 'N'];
+  const vocabSize = dict.length + 2; // 0=blank, 1..6=dict, 7=space
+  const seq = [1, 1, 0, 2, 3, 3, 4, 7, 5, 6]; // -> "Buyo VN"
+  const logits = new Float32Array(seq.length * vocabSize);
+  seq.forEach((tokenIdx, t) => {
+    logits[t * vocabSize + tokenIdx] = 0.96;
+  });
+  const decoded = decodeCtcGreedy(logits, seq.length, vocabSize, dict);
+  assert.strictEqual(decoded.text, 'Buyo VN');
+  assert.ok(decoded.confidence >= 90);
+
+  // 4. Vietnamese diacritic polish trigger skips pure numbers/URLs and runs on Latin words
+  assert.strictEqual(
+    needsVietnameseDiacriticPolish([
+      { text: '03:36', bbox: { x0: 0.8, y0: 0.9, x1: 0.9, y1: 0.95 }, words: [] },
+      { text: 'https://buyo.vn', bbox: { x0: 0.1, y0: 0.1, x1: 0.3, y1: 0.15 }, words: [] },
+    ]),
+    false
+  );
+  assert.strictEqual(
+    needsVietnameseDiacriticPolish([
+      { text: 'Them Tai khoan', bbox: { x0: 0.1, y0: 0.1, x1: 0.3, y1: 0.15 }, words: [] },
+    ]),
+    true
+  );
+
+  // 5. Frozen-bbox 1-to-1 text-only AI polish merge NEVER shifts DBNet coordinates
+  const frozenBox = { x0: 0.1234, y0: 0.2345, x1: 0.4567, y1: 0.2789 };
+  const rawNeuralResult = {
+    lines: [{ text: 'Them Tai khoan', bbox: { ...frozenBox }, words: [], confidence: 94 }],
+    fullText: 'Them Tai khoan',
+    refined: false,
+    hasAccurateBBoxes: true,
+    bboxCalibrated: true,
+    engine: 'neural' as const,
+    latencyMs: 240,
+    updatedAt: 1000,
+  };
+  const polished = mergeRefinedTextPreservingBoxes(rawNeuralResult, ['Thêm Tài khoản']);
+  assert.strictEqual(polished.refined, true);
+  assert.strictEqual(polished.engine, 'neural');
+  assert.strictEqual(polished.latencyMs, 240);
+  assert.strictEqual(polished.lines[0].text, 'Thêm Tài khoản');
+  assert.deepStrictEqual(polished.lines[0].bbox, frozenBox, 'DBNet bounding box MUST remain 100% frozen after text polish');
+  assert.strictEqual(polished.lines[0].words.length, 3);
+
+  // 6. Verify LiveTextOverlay.tsx & QuickNoteWindow.tsx Apple 2027 + Zalo Desktop UX invariants
+  const overlaySrc = fs.readFileSync(path.resolve(__dirname, '../components/notes/LiveTextOverlay.tsx'), 'utf8');
+  assert.ok(overlaySrc.includes('rgba(255, 255, 255, 0.28)'), 'Spotlight cutout border must use crisp rgba(255, 255, 255, 0.28)');
+  assert.ok(overlaySrc.includes('Chèn ghi chú'), 'Floating selection pill must support Chèn ghi chú action');
+  assert.ok(overlaySrc.includes('Mở liên kết') && overlaySrc.includes('Gọi số'), 'Floating selection pill must support contextual smart actions');
+  assert.ok(!overlaySrc.includes('backdrop-blur'), 'LiveTextOverlay must never use backdrop-blur');
+  assert.ok(!overlaySrc.includes('prefers-reduced-motion'), 'LiveTextOverlay must preserve motionGuardian invariant');
+
+  // 7. Verify main bundle keeps onnxruntime-web lazy inside Web Worker
+  assert.ok(!serviceSrc.includes("from 'onnxruntime-web'"), 'liveTextService.ts must not eagerly import onnxruntime-web');
+  assert.ok(serviceSrc.includes('recognizeWithNeuralOcr'), 'liveTextService.ts must wire Tier 1 Local Neural OCR');
+  console.log('✓ v15 Local Neural OCR (DBNet + CTC + Frozen-BBox Polish + Apple 2027 LiveTextOverlay) passed!');
 }

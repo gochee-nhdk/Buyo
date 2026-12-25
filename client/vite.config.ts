@@ -77,6 +77,53 @@ const copyPdfjsAssets = {
   },
 };
 
+const copyOrtAssets = {
+  name: 'copy-ort-assets',
+  configureServer(server: any) {
+    const candidates = [
+      path.resolve(import.meta.dirname, 'node_modules/onnxruntime-web/dist'),
+      path.resolve(import.meta.dirname, '../node_modules/onnxruntime-web/dist'),
+    ];
+    const ortRoot = candidates.find((p) => fs.existsSync(p));
+    if (!ortRoot) return;
+    server.middlewares.use('/ocr/ort', (req: any, res: any, next: any) => {
+      const cleanPath = (req.url || '').split('?')[0].replace(/^\/+/, '');
+      if (!cleanPath || cleanPath.includes('..') || cleanPath.includes('/')) return next();
+      const target = path.resolve(ortRoot, cleanPath);
+      if (!target.startsWith(ortRoot) || !fs.existsSync(target) || fs.statSync(target).isDirectory()) {
+        return next();
+      }
+      if (target.endsWith('.wasm')) res.setHeader('Content-Type', 'application/wasm');
+      else if (target.endsWith('.mjs') || target.endsWith('.js')) {
+        res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
+      }
+      fs.createReadStream(target).pipe(res);
+    });
+  },
+  closeBundle() {
+    const candidates = [
+      path.resolve(import.meta.dirname, 'node_modules/onnxruntime-web/dist'),
+      path.resolve(import.meta.dirname, '../node_modules/onnxruntime-web/dist'),
+    ];
+    const ortRoot = candidates.find((p) => fs.existsSync(p));
+    if (!ortRoot) return;
+    const distOrt = path.resolve(import.meta.dirname, 'dist/ocr/ort');
+    const files = [
+      'ort-wasm-simd-threaded.wasm',
+      'ort-wasm-simd-threaded.mjs',
+      'ort-wasm-simd-threaded.jsep.wasm',
+      'ort-wasm-simd-threaded.jsep.mjs',
+    ];
+    fs.mkdirSync(distOrt, { recursive: true });
+    for (const file of files) {
+      const src = path.join(ortRoot, file);
+      if (fs.existsSync(src)) {
+        fs.copyFileSync(src, path.join(distOrt, file));
+      }
+    }
+  },
+};
+
 export default defineConfig({
   plugins: [
     tailwindcss(),
@@ -86,8 +133,15 @@ export default defineConfig({
       },
     }),
     copyPdfjsAssets,
+    copyOrtAssets,
     stampServiceWorkerBuildId,
   ],
+  optimizeDeps: {
+    exclude: ['onnxruntime-web'],
+  },
+  worker: {
+    format: 'es',
+  },
   resolve: {
     alias: { '@': path.resolve(import.meta.dirname, './src') }
   },

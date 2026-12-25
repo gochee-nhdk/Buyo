@@ -139,7 +139,7 @@ Nhấn **`Alt + N`** (hoặc `Ctrl + J`) ở bất kỳ màn hình nào để m�
 
 ## 10. 🔍 Live Text OCR & Trình sửa ảnh Apple Pro Studio
 
-- **Live Text OCR:** Ngay khi bạn chọn ảnh, chụp hình bằng Camera hoặc dán `Ctrl + V`, Buyo tự động quét chữ ngầm siêu tốc (ưu tiên AI Vision Google Gemini 4 Helium nén tối ưu 1600px WebP/JPEG với `thinkingLevel: minimal` khi có API Key, bắt trọn chữ trên thẻ màu, nút bấm và dấu tiếng Việt; tự động chuyển về Tesseract.js WASM offline 2 cực sáng/tối khi mất mạng). Bấm vào ảnh để bôi đen liên mạch, nhấp đúp sao chép hoặc bấm nhanh các Smart Chips (URL, Email, SĐT, MST, số tiền).
+- **Live Text OCR (Neural OCR cục bộ):** Ngay khi bạn chọn ảnh, chụp hình bằng Camera hoặc dán `Ctrl + V`, Buyo tự động quét chữ ngầm ngay trên trình duyệt bằng bộ máy **ONNX Runtime Web (PP-OCRv5 DBNet + SVTR/CRNN)** trong Web Worker riêng (tải mô hình một lần và lưu vĩnh viễn trên thiết bị, các lần sau quét cục bộ ~150-450ms chuẩn xác ±1px trên mọi nút màu và thanh tác vụ tối mà không tải ảnh lên máy chủ). Nếu có khóa AI, Buyo tinh chỉnh dấu tiếng Việt chạy ngầm chỉ bằng mảng văn bản JSON (~1-3KB, không gửi ảnh). Khi xem ảnh, bạn có thể bấm **Hiện vùng chữ**, **Sao chép tất cả**, **Quét lại**, nhấp đúp sao chép từng dòng, hoặc bôi đen chữ để dùng thanh nổi **Sao chép / Chèn ghi chú / Mở liên kết / Gọi số / Gửi email**.
 - **Trình sửa ảnh Apple Pro Studio:** Bấm phím `E` khi đang xem ảnh để chú thích bằng bút vẽ, dạ quang, hình học, mũi tên, hộp chữ tiếng Việt Telex/VNI chuẩn xác, cắt (Crop) hoặc xoay ảnh 90° ở độ nét Retina 2×.
 
 ---

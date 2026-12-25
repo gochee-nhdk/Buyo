@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import toast from 'react-hot-toast';
-import { SFSquareOnSquare } from '@/components/ui/AppleIcon';
+import { SFArrowUpRight, SFDocumentOnDocument, SFSquareOnSquare } from '@/components/ui/AppleIcon';
 import { useAnimatedPresence } from '@/hooks/useAnimatedPresence';
 import { motionTokens } from '@/lib/motion';
 import { extractSmartChipsFromText, type SmartOcrChip } from '@/services/smartChips';
@@ -20,6 +20,7 @@ export interface LiveTextStatus {
   lineCount: number;
   tabularText?: string;
   engine?: LiveTextEngine;
+  latencyMs?: number;
   smartChips?: SmartOcrChip[];
   error?: string;
 }
@@ -32,6 +33,7 @@ export interface LiveTextOverlayProps {
   imageRef?: React.RefObject<HTMLImageElement | null>;
   retryToken?: number;
   onStatusChange?: (status: LiveTextStatus) => void;
+  onInsertText?: (text: string) => void;
 }
 
 interface RenderedImageRect {
@@ -172,6 +174,7 @@ function statusFromLiveTextResult(res: LiveTextResult): LiveTextStatus {
     lineCount: res.lines.length,
     tabularText: hasText ? extractTabularTextFromLines(res.lines) || res.fullText : '',
     engine: res.engine,
+    latencyMs: res.latencyMs,
     smartChips: hasText ? extractSmartChipsFromText(res.fullText) : [],
   };
 }
@@ -217,10 +220,10 @@ const LIVE_TEXT_SCOPED_STYLES = `
 }
 `;
 
-const SPOTLIGHT_MIN_PAD_X = 4;
-const SPOTLIGHT_MAX_PAD_X = 7;
-const SPOTLIGHT_MIN_PAD_Y = 2;
-const SPOTLIGHT_MAX_PAD_Y = 3.5;
+const SPOTLIGHT_MIN_PAD_X = 3;
+const SPOTLIGHT_MAX_PAD_X = 5;
+const SPOTLIGHT_MIN_PAD_Y = 1.5;
+const SPOTLIGHT_MAX_PAD_Y = 2.5;
 
 export const LiveTextOverlay: React.FC<LiveTextOverlayProps> = ({
   imageId,
@@ -230,6 +233,7 @@ export const LiveTextOverlay: React.FC<LiveTextOverlayProps> = ({
   imageRef,
   retryToken = 0,
   onStatusChange,
+  onInsertText,
 }) => {
   const rawMaskId = useId();
   const spotlightMaskId = useMemo(
@@ -464,7 +468,7 @@ export const LiveTextOverlay: React.FC<LiveTextOverlayProps> = ({
       const cutoutY = Math.max(0, lineTopPx - padY);
       const cutoutW = Math.min(widthPx - cutoutX, lineTargetPx + padX * 2);
       const cutoutH = Math.min(heightPx - cutoutY, lineHeightPx + padY * 2);
-      const cutoutRadius = Math.max(3.5, Math.min(6, cutoutH * 0.24));
+      const cutoutRadius = Math.max(4, Math.min(6, cutoutH * 0.24));
 
       return {
         key: `line-${lineIdx}`,
@@ -783,8 +787,8 @@ export const LiveTextOverlay: React.FC<LiveTextOverlayProps> = ({
                 rx={line.cutoutRadius}
                 ry={line.cutoutRadius}
                 fill="none"
-                stroke="rgba(255, 255, 255, 0.18)"
-                strokeWidth="0.75"
+                stroke="rgba(255, 255, 255, 0.28)"
+                strokeWidth="0.85"
               />
             ))}
           </svg>
@@ -832,7 +836,7 @@ export const LiveTextOverlay: React.FC<LiveTextOverlayProps> = ({
           ))}
       </div>
 
-      {/* Floating Apple Solid-Surface Copy Pill on text selection (Apple 2027 Spring Enter/Exit) */}
+      {/* Floating Apple 2027 Solid-Surface Selection Pill (Copy + Insert + Contextual Smart Action) */}
       {selectionPillPresence.shouldRender &&
         typeof document !== 'undefined' &&
         (() => {
@@ -845,10 +849,45 @@ export const LiveTextOverlay: React.FC<LiveTextOverlayProps> = ({
             : activePill.placement === 'above'
               ? 'apple-popover-bc'
               : 'apple-popover-tc';
+          const smartChip = extractSmartChipsFromText(activePill.text)[0] ?? null;
+          const poCodeMatch = !smartChip ? activePill.text.match(/\bPO[-_ ]?[A-Z0-9]{4,}\b/i) : null;
+          const smartLabel =
+            smartChip?.type === 'url'
+              ? 'Mở liên kết'
+              : smartChip?.type === 'email'
+                ? 'Gửi email'
+                : smartChip?.type === 'phone'
+                  ? 'Gọi số'
+                  : smartChip?.type === 'store'
+                    ? `Mã ${smartChip.value}`
+                    : poCodeMatch
+                      ? `Mã ${poCodeMatch[0].toUpperCase()}`
+                      : null;
+          const handleSmartAction = (e: React.MouseEvent<HTMLButtonElement>) => {
+            e.preventDefault();
+            e.stopPropagation();
+            if (smartChip?.type === 'url' && /^https?:\/\//i.test(smartChip.value)) {
+              window.open(smartChip.value, '_blank', 'noopener,noreferrer');
+            } else if (smartChip?.type === 'email') {
+              window.open(`mailto:${smartChip.value}`, '_self');
+            } else if (smartChip?.type === 'phone') {
+              const digits = smartChip.value.replace(/[^+\d]/g, '');
+              if (digits) window.open(`tel:${digits}`, '_self');
+            } else {
+              const codeVal = smartChip?.value || poCodeMatch?.[0]?.toUpperCase() || '';
+              if (codeVal) {
+                void copyTextToClipboard(codeVal).then((ok) => {
+                  if (ok) toast.success(`Đã sao chép: ${codeVal}`, { id: 'live-text-copy' });
+                });
+              }
+            }
+            window.getSelection()?.removeAllRanges();
+            setSelectionPill(null);
+          };
           return createPortal(
             <div
               role="toolbar"
-              aria-label="Sao chép văn bản đã chọn"
+              aria-label="Thao tác văn bản đã chọn"
               style={{
                 position: 'fixed',
                 left: `${activePill.left}px`,
@@ -859,28 +898,70 @@ export const LiveTextOverlay: React.FC<LiveTextOverlayProps> = ({
                     : 'translate(-50%, 0)',
               }}
               onMouseDown={(e) => {
-                // Preserve browser text selection while clicking the copy pill
+                // Preserve browser text selection while clicking the floating pill
                 e.preventDefault();
                 e.stopPropagation();
               }}
               onClick={(e) => e.stopPropagation()}
               className={`z-live-text select-none ${selectionPillPresence.isExiting ? 'pointer-events-none' : 'pointer-events-auto'}`}
             >
-              <button
-                type="button"
-                onMouseDown={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                }}
-                onClick={handleCopySelectionPill}
-                className={`${pillMotionClass} flex items-center gap-1.5 px-3 py-1.5 bg-[#1c1c1e] hover:bg-[#1f1f26] border border-white/15 rounded-full shadow-2xl text-white text-[12px] font-medium tracking-[-0.01em] active:scale-95 transition-[transform,background-color] duration-micro ease-spring cursor-pointer whitespace-nowrap`}
-              >
-                <SFSquareOnSquare size={12.5} className="text-[#60A5FA] shrink-0" />
-                <span>Sao chép</span>
-                <span className="text-[10.5px] font-mono tabular-nums text-white/55 pl-0.5">
-                  {activePill.text.length}
-                </span>
-              </button>
+              <div className={`${pillMotionClass} flex items-center p-0.5 bg-[#1c1c1e] border border-white/15 rounded-full shadow-2xl text-white text-[12px] font-medium tracking-[-0.01em] whitespace-nowrap`}>
+                <button
+                  type="button"
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                  }}
+                  onClick={handleCopySelectionPill}
+                  className="flex items-center gap-1.5 px-2.5 py-1 rounded-full hover:bg-white/12 active:scale-95 transition-[transform,background-color] duration-micro ease-spring cursor-pointer"
+                >
+                  <SFSquareOnSquare size={12.5} className="text-[#60A5FA] shrink-0" />
+                  <span>Sao chép</span>
+                  <span className="text-[10.5px] font-mono tabular-nums text-white/55">
+                    {activePill.text.length}
+                  </span>
+                </button>
+                {onInsertText && (
+                  <>
+                    <span className="w-px h-3.5 bg-white/14 mx-0.5 shrink-0" />
+                    <button
+                      type="button"
+                      onMouseDown={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                      }}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        onInsertText(activePill.text);
+                        window.getSelection()?.removeAllRanges();
+                        setSelectionPill(null);
+                      }}
+                      className="flex items-center gap-1.5 px-2.5 py-1 rounded-full hover:bg-white/12 active:scale-95 transition-[transform,background-color] duration-micro ease-spring cursor-pointer"
+                    >
+                      <SFDocumentOnDocument size={12} className="text-[#30D158] shrink-0" />
+                      <span>Chèn ghi chú</span>
+                    </button>
+                  </>
+                )}
+                {smartLabel && (
+                  <>
+                    <span className="w-px h-3.5 bg-white/14 mx-0.5 shrink-0" />
+                    <button
+                      type="button"
+                      onMouseDown={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                      }}
+                      onClick={handleSmartAction}
+                      className="flex items-center gap-1 px-2.5 py-1 rounded-full text-[#60A5FA] hover:bg-white/12 active:scale-95 transition-[transform,background-color] duration-micro ease-spring cursor-pointer"
+                    >
+                      <SFArrowUpRight size={11.5} className="shrink-0" />
+                      <span>{smartLabel}</span>
+                    </button>
+                  </>
+                )}
+              </div>
             </div>,
             document.body
           );

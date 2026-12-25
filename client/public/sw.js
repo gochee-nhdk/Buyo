@@ -105,7 +105,13 @@ async function purgePoisonedAssetEntries(cacheName) {
 self.addEventListener('activate', (event) => {
   const cleanOldCaches = caches
     .keys()
-    .then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))
+    .then((keys) =>
+      Promise.all(
+        keys
+          .filter((k) => k !== CACHE_NAME && !k.startsWith('buyo-neural-ocr-'))
+          .map((k) => caches.delete(k))
+      )
+    )
     .then(() => purgePoisonedAssetEntries(CACHE_NAME))
     .catch(() => {});
 

@@ -19,6 +19,7 @@
     "dompurify": "^3.4.17",
     "jszip": "^3.10.2",
     "nodemailer": "^10.2.1",
+    "onnxruntime-web": "^1.31.1",
     "pdfjs-dist": "^6.5.438",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

@@ -4786,10 +4786,10 @@ export const QuickNoteWindow: React.FC = () => {
     toast.success(`Đã xóa mẫu "${tpl.name}"`, { id: 'custom-template-deleted' });
   };
 
-  // Insert OCR extracted text into active Note or To-do
-  const handleInsertOcrIntoActiveNote = () => {
+  // Insert OCR extracted text (full or selected snippet) into active Note or To-do
+  const handleInsertOcrIntoActiveNote = (overrideText?: string | React.SyntheticEvent) => {
     if (!activeNote) return;
-    const textToInsert = (ocrDraftText || liveTextStatus.fullText || '').trim();
+    const textToInsert = (typeof overrideText === 'string' ? overrideText : (ocrDraftText || liveTextStatus.fullText || '')).trim();
     if (!textToInsert) {
       toast.error('Chưa có nội dung chữ để chèn.');
       return;
@@ -7557,6 +7557,26 @@ export const QuickNoteWindow: React.FC = () => {
                       {formatFileSize(activeImg.size)}
                     </span>
                   )}
+                  {/* Micro Live Text Status Pill */}
+                  {(liveTextScanning || liveTextHasText) && (
+                    <span className="hidden md:inline-flex items-center gap-1.5 text-[11px] font-medium tabular-nums text-white/75 bg-white/[0.07] border border-white/10 px-2.5 py-0.5 rounded-full shrink-0 whitespace-nowrap">
+                      <span
+                        className={cn(
+                          'w-1.5 h-1.5 rounded-full shrink-0',
+                          liveTextScanning || liveTextRefining
+                            ? 'bg-[#0A84FF] animate-pulse'
+                            : 'bg-[#30D158]'
+                        )}
+                      />
+                      {liveTextScanning
+                        ? 'Đang quét chữ...'
+                        : liveTextRefining
+                        ? `Đã nhận diện • ${liveTextStatus.lineCount} dòng • Đang tinh chỉnh dấu...`
+                        : typeof liveTextStatus.latencyMs === 'number' && liveTextStatus.latencyMs > 0
+                        ? `Đã nhận diện • ${liveTextStatus.lineCount} dòng • ${liveTextStatus.latencyMs}ms`
+                        : `Đã nhận diện • ${liveTextStatus.lineCount} dòng`}
+                    </span>
+                  )}
                 </div>
 
                 {/* Unified Borderless Ghost Controls - 100% consistent with ImageEditor Studio Dock */}
@@ -7575,7 +7595,7 @@ export const QuickNoteWindow: React.FC = () => {
                     <SFPencil size={14} />
                   </button>
 
-                  {/* Spotlight Toggle: Highlight ALL recognized text blocks in the image (Zalo-style) */}
+                  {/* Spotlight Toggle: Hiện vùng chữ (Zalo-style) */}
                   <button
                     type="button"
                     disabled={liveTextScanning || !liveTextHasText}
@@ -7584,9 +7604,9 @@ export const QuickNoteWindow: React.FC = () => {
                       setLiveTextHighlightAll((prev) => !prev);
                     }}
                     aria-pressed={liveTextHighlightAll}
-                    aria-label={liveTextHighlightAll ? 'Tắt làm nổi bật chữ trong ảnh' : 'Làm nổi bật toàn bộ chữ trong ảnh'}
+                    aria-label={liveTextHighlightAll ? 'Tắt hiện vùng chữ' : 'Hiện vùng chữ'}
                     className={cn(
-                      "relative w-10 h-10 sm:w-8 sm:h-8 rounded-full flex items-center justify-center active:scale-90 transition-[transform,background-color,color,opacity] duration-180 ease-spring hover:scale-105 touch-manipulation cursor-pointer shrink-0 disabled:opacity-40 disabled:cursor-not-allowed",
+                      "relative h-10 sm:h-8 px-2.5 rounded-full flex items-center gap-1.5 text-[12px] font-medium tracking-[-0.01em] active:scale-95 transition-[transform,background-color,color,opacity] duration-180 ease-spring touch-manipulation cursor-pointer shrink-0 disabled:opacity-40 disabled:cursor-not-allowed",
                       liveTextHighlightAll && liveTextHasText
                         ? "bg-[#0A84FF] text-white shadow-[0_0_14px_rgba(10,132,255,0.45)]"
                         : liveTextHasText
@@ -7595,21 +7615,50 @@ export const QuickNoteWindow: React.FC = () => {
                     )}
                     title={
                       liveTextScanning
-                        ? 'Đang nhận diện chữ trong ảnh...'
+                        ? 'Đang quét chữ...'
                         : !liveTextHasText
                         ? 'Chưa phát hiện chữ trong ảnh này'
                         : liveTextHighlightAll
-                        ? 'Đang làm nổi bật toàn bộ chữ - bấm để tắt'
-                        : liveTextRefining
-                        ? 'Làm nổi bật toàn bộ chữ trong ảnh (đang tinh chỉnh dấu...)'
-                        : 'Làm nổi bật toàn bộ chữ trong ảnh'
+                        ? 'Đang hiện vùng chữ - bấm để tắt'
+                        : 'Hiện vùng chữ'
                     }
                   >
-                    <SFTextBelowPhoto size={14} />
-                    {liveTextScanning && (
-                      <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-[#0A84FF] ring-2 ring-[#16161b] animate-pulse" />
-                    )}
+                    <SFTextBelowPhoto size={13.5} className="shrink-0" />
+                    <span className="hidden lg:inline whitespace-nowrap">Hiện vùng chữ</span>
                   </button>
+
+                  {/* 1-click Copy All Text */}
+                  {liveTextHasText && !liveTextScanning && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const textToCopy = (liveTextStatus.fullText || '').trim();
+                        if (!textToCopy) return;
+                        void navigator.clipboard.writeText(textToCopy).then(
+                          () => toast.success(`Đã sao chép tất cả (${liveTextStatus.lineCount} dòng)`, { id: 'live-text-copy-all' }),
+                          () => toast.error('Không thể sao chép văn bản.')
+                        );
+                      }}
+                      className="h-10 sm:h-8 px-2.5 rounded-full flex items-center gap-1.5 text-[12px] font-medium tracking-[-0.01em] bg-white/[0.08] hover:bg-white/16 text-white/90 active:scale-95 transition-[transform,background-color,color] duration-180 ease-spring touch-manipulation cursor-pointer shrink-0"
+                      title="Sao chép tất cả chữ nhận diện được"
+                    >
+                      <SFSquareOnSquare size={12.5} className="shrink-0" />
+                      <span className="hidden xl:inline whitespace-nowrap">Sao chép tất cả</span>
+                    </button>
+                  )}
+
+                  {/* Re-scan OCR button */}
+                  {!liveTextScanning && (
+                    <button
+                      type="button"
+                      onClick={() => setLiveTextRetryToken((t) => t + 1)}
+                      className="w-10 h-10 sm:w-8 sm:h-8 rounded-full flex items-center justify-center text-white/75 hover:text-white hover:bg-white/12 active:scale-90 transition-[transform,background-color,color] duration-180 ease-spring hover:scale-105 touch-manipulation cursor-pointer shrink-0"
+                      title="Quét lại chữ trên ảnh"
+                      aria-label="Quét lại"
+                    >
+                      <SFArrowClockwise size={13} />
+                    </button>
+                  )}
 
                   {/* Unified Apple Photos-style OCR Extractor Trigger */}
                   <button
@@ -7638,7 +7687,7 @@ export const QuickNoteWindow: React.FC = () => {
                     )}
                     title={
                       liveTextScanning
-                        ? 'Đang nhận diện chữ trong ảnh...'
+                        ? 'Đang quét chữ...'
                         : liveTextError
                         ? `${liveTextStatus.error || 'Lỗi nhận diện chữ'} - Bấm để quét lại`
                         : liveTextHasText
@@ -7655,7 +7704,7 @@ export const QuickNoteWindow: React.FC = () => {
                     )}
                     <span className="hidden sm:inline whitespace-nowrap">
                       {liveTextScanning
-                        ? 'Đang đọc...'
+                        ? 'Đang quét...'
                         : liveTextError
                         ? 'Quét lại'
                         : liveTextHasText && liveTextStatus.lineCount > 0
@@ -7833,6 +7882,7 @@ export const QuickNoteWindow: React.FC = () => {
                         highlightAll={liveTextHighlightAll}
                         retryToken={liveTextRetryToken}
                         onStatusChange={setLiveTextStatus}
+                        onInsertText={activeNote ? (txt) => handleInsertOcrIntoActiveNote(txt) : undefined}
                       />
                     </React.Suspense>
                   </div>
