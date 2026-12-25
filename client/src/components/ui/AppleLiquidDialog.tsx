@@ -23,6 +23,7 @@ export interface AppleLiquidDialogProps {
   closeOnEsc?: boolean;
   closeOnBackdropClick?: boolean;
   exitDurationMs?: number;
+  fullscreen?: boolean;
 }
 
 /**
@@ -46,6 +47,7 @@ export const AppleLiquidDialog: React.FC<AppleLiquidDialogProps> = ({
   closeOnEsc = true,
   closeOnBackdropClick = true,
   exitDurationMs,
+  fullscreen = false,
 }) => {
   const resolvedExitMs = typeof exitDurationMs === 'number' ? exitDurationMs : motionTokens.duration.exit;
   const { shouldRender, isExiting } = useAnimatedPresence(isOpen, resolvedExitMs + 10);
@@ -95,8 +97,12 @@ export const AppleLiquidDialog: React.FC<AppleLiquidDialogProps> = ({
           : {}),
       }}
       className={cn(
-        'fixed inset-0 flex items-center justify-center pt-[max(0.75rem,env(safe-area-inset-top,0px))] pl-[max(0.75rem,env(safe-area-inset-left,0px))] pr-[max(0.75rem,env(safe-area-inset-right,0px))] sm:p-4 bg-[var(--fm-scrim)] overflow-hidden',
-        mobileViewport?.isKeyboardOpen ? 'pb-2' : 'pb-[max(0.75rem,env(safe-area-inset-bottom,0px))]',
+        fullscreen
+          ? 'fixed inset-0 flex items-center justify-center p-0 bg-[var(--fm-scrim)] overflow-hidden'
+          : [
+              'fixed inset-0 flex items-center justify-center pt-[max(0.75rem,env(safe-area-inset-top,0px))] pl-[max(0.75rem,env(safe-area-inset-left,0px))] pr-[max(0.75rem,env(safe-area-inset-right,0px))] sm:p-4 bg-[var(--fm-scrim)] overflow-hidden',
+              mobileViewport?.isKeyboardOpen ? 'pb-2' : 'pb-[max(0.75rem,env(safe-area-inset-bottom,0px))]',
+            ],
         isExiting ? 'liquid-backdrop-exit pointer-events-none' : 'liquid-backdrop-enter pointer-events-auto',
         backdropClassName,
         overlayClassName
@@ -108,7 +114,9 @@ export const AppleLiquidDialog: React.FC<AppleLiquidDialogProps> = ({
         onClick={(e) => e.stopPropagation()}
         style={isExiting && exitDurationMs !== undefined ? { animationDuration: `${exitDurationMs}ms` } : undefined}
         className={cn(
-          'outline-none overscroll-contain max-h-[calc(100%-env(safe-area-inset-top,0px)-12px)] sm:max-h-[90dvh]',
+          fullscreen
+            ? 'outline-none overscroll-contain w-full h-full max-w-none max-h-none sm:max-h-none'
+            : 'outline-none overscroll-contain max-h-[calc(100%-env(safe-area-inset-top,0px)-12px)] sm:max-h-[90dvh]',
           isExiting ? 'apple-modal-exit pointer-events-none' : 'apple-modal-enter pointer-events-auto',
           containerClassName,
           contentClassName

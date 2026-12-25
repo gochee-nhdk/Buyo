@@ -118,6 +118,7 @@ export const FilePreviewLightbox: React.FC<FilePreviewLightboxProps> = React.mem
         onClose={onClose}
         zIndex={10010}
         exitDurationMs={130}
+        fullscreen={isPreviewFullscreen}
         title={currentFilePreview ? `Xem trước tệp ${currentFilePreview.name}` : 'Xem trước tệp'}
         overlayClassName={cn(
           'transition-[padding] duration-[320ms] ease-spring',
@@ -126,7 +127,7 @@ export const FilePreviewLightbox: React.FC<FilePreviewLightboxProps> = React.mem
         contentClassName={cn(
           'relative bg-white dark:bg-[#1c1c20] flex flex-col overflow-hidden transition-[max-width,height,max-height,border-radius,padding] duration-[320ms] ease-spring will-change-[max-width,height,border-radius]',
           isPreviewFullscreen
-            ? 'w-full max-w-[100vw] h-[100dvh] max-h-[100dvh] pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)] pl-[env(safe-area-inset-left,0px)] pr-[env(safe-area-inset-right,0px)] rounded-none shadow-none border-0'
+            ? 'h-full w-full max-w-none max-h-none sm:max-h-none pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)] pl-[env(safe-area-inset-left,0px)] pr-[env(safe-area-inset-right,0px)] rounded-none shadow-none border-0'
             : 'w-full max-w-[1080px] h-[88dvh] max-h-[880px] rounded-[22px] shadow-[0_28px_72px_-12px_rgba(0,0,0,0.42),0_6px_20px_rgba(0,0,0,0.12)] border border-black/[0.08] dark:border-white/[0.12]'
         )}
       >
