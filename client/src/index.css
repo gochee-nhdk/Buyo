@@ -830,14 +830,15 @@
     0 8px 18px -6px rgba(0, 0, 0, 0.42);
 }
 
-/* 1b. Inline Topbar Search Capsule Spring Slide-Out Width Modifier */
+/* 1b. Inline Topbar Search Capsule 120fps Spring Slide-Out Width Modifier */
 .apple-inline-search-pill {
+  contain: layout style;
   transition:
-    width 340ms var(--motion-ease-spring),
-    background-color 220ms var(--motion-ease-smooth),
-    border-color 220ms var(--motion-ease-smooth),
-    box-shadow 260ms var(--motion-ease-smooth),
-    transform 220ms var(--motion-ease-spring);
+    width 300ms var(--motion-ease-smooth),
+    background-color 200ms var(--motion-ease-smooth),
+    border-color 200ms var(--motion-ease-smooth),
+    box-shadow 220ms var(--motion-ease-smooth),
+    transform 200ms var(--motion-ease-spring);
   will-change: width;
 }
 
@@ -4147,12 +4148,14 @@ button:not(:disabled):not([data-no-motion]):active,
   }
 }
 
-.scrollbar-thin {
+.scrollbar-thin,
+.apple-thin-scrollbar {
   scrollbar-width: thin;
-  scrollbar-color: rgba(0, 0, 0, 0.20) transparent;
+  scrollbar-color: rgba(0, 0, 0, 0.18) transparent;
 }
 
-.dark .scrollbar-thin {
+.dark .scrollbar-thin,
+.dark .apple-thin-scrollbar {
   scrollbar-color: rgba(255, 255, 255, 0.22) transparent;
 }
 
@@ -4161,17 +4164,59 @@ button:not(:disabled):not([data-no-motion]):active,
   height: 6px;
 }
 
-.scrollbar-thin::-webkit-scrollbar-track {
-  background: transparent;
+.apple-thin-scrollbar::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
 }
 
-.scrollbar-thin::-webkit-scrollbar-thumb {
-  background-color: rgba(0, 0, 0, 0.18);
+.scrollbar-thin::-webkit-scrollbar-button,
+.apple-thin-scrollbar::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+.scrollbar-thin::-webkit-scrollbar-track,
+.apple-thin-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+  margin: 4px 0;
+}
+
+.scrollbar-thin::-webkit-scrollbar-thumb,
+.apple-thin-scrollbar::-webkit-scrollbar-thumb {
+  background-color: rgba(0, 0, 0, 0.16);
   border-radius: 9999px;
 }
 
-.dark .scrollbar-thin::-webkit-scrollbar-thumb {
-  background-color: rgba(255, 255, 255, 0.22);
+.scrollbar-thin::-webkit-scrollbar-thumb:hover,
+.apple-thin-scrollbar::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(0, 0, 0, 0.30);
+}
+
+.dark .scrollbar-thin::-webkit-scrollbar-thumb,
+.dark .apple-thin-scrollbar::-webkit-scrollbar-thumb {
+  background-color: rgba(255, 255, 255, 0.20);
+}
+
+.dark .scrollbar-thin::-webkit-scrollbar-thumb:hover,
+.dark .apple-thin-scrollbar::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(255, 255, 255, 0.34);
+}
+
+/* Touch ergonomics: eliminate 300ms tap delay & native grey tap flash across iOS/Android */
+button,
+a,
+[role="button"],
+[role="option"] {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+/* Hide desktop-only keyboard shortcut keycaps on coarse-pointer touch devices */
+@media (pointer: coarse) {
+  .apple-desktop-kbd {
+    display: none !important;
+  }
 }
 
 /* Prevent stuck hover states on touch screens (iPhone, iPad, Android) */

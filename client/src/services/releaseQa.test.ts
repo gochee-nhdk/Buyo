@@ -1012,12 +1012,22 @@ async function runTests() {
     'utf8'
   );
   const indexCssSrc = fs.readFileSync(path.join(srcRoot, 'index.css'), 'utf8');
+  const anchoredPopoverSrc = fs.readFileSync(
+    path.join(srcRoot, 'hooks', 'useAnchoredPopover.ts'),
+    'utf8'
+  );
   assert(
     appShellSrc.includes('<GlobalInlineSearch') &&
       appShellSrc.includes('initialQuery={globalSearchQuery}') &&
       appShellSrc.includes('onQuerySync={setGlobalSearchQuery}') &&
       appShellSrc.includes('inlineSearchRef.current?.isFocused()') &&
       inlineSearchSrc.includes('aria-label="Mở rộng hộp thoại tìm kiếm"') &&
+      inlineSearchSrc.includes('interactionModeRef') &&
+      inlineSearchSrc.includes('onMouseLeave={() => {') &&
+      cmdPaletteSrc.includes('interactionModeRef') &&
+      inlineSearchSrc.includes('popoverWidth: 420') &&
+      inlineSearchSrc.includes('apple-thin-scrollbar') &&
+      cmdPaletteSrc.includes('apple-thin-scrollbar') &&
       !inlineSearchSrc.includes('z-popover') &&
       inlineSearchSrc.includes('zIndex: zIndexTokens.dropdown') &&
       inlineSearchSrc.includes('zIndex: zIndexTokens.shellOverlay') &&
@@ -1025,14 +1035,17 @@ async function runTests() {
       !inlineSearchSrc.includes('sm:hidden liquid-lens-circle') &&
       inlineSearchSrc.includes('apple-inline-search-pill') &&
       indexCssSrc.includes('.apple-inline-search-pill') &&
-      indexCssSrc.includes('width 340ms var(--motion-ease-spring)') &&
+      indexCssSrc.includes('width 300ms var(--motion-ease-smooth)') &&
+      indexCssSrc.includes('.apple-thin-scrollbar') &&
+      indexCssSrc.includes('.apple-desktop-kbd') &&
+      anchoredPopoverSrc.includes('Math.abs(lastCoords.left - next.left) <= 1') &&
       !inlineSearchSrc.includes('backdrop-blur') &&
       !inlineSearchSrc.includes('backdrop-filter') &&
       !inlineSearchSrc.includes('transition-all') &&
       !inlineSearchSrc.includes('ease-[') &&
       !globalSearchEngineSrc.includes('backdrop-blur') &&
       !globalSearchEngineSrc.includes('transition-all'),
-    '17.9 (Direct Inline Topbar Search + Z-Index + Mobile Wrapper + Spring Slide-Out): AppShell mounts GlobalInlineSearch with canonical zIndexTokens portals, sm:hidden mobile trigger wrapper, 340ms spring width slide-out, and zero Apple HIG violations'
+    '17.9 (Apple 2027 120fps Inline Search + Hover Modality + Cross-Device Polish): GlobalInlineSearch & CommandPalette clear stuck hover via interactionModeRef, use .apple-thin-scrollbar, 120fps anti-thrash popover anchoring, canonical zIndexTokens, 44px mobile touch targets, and zero Apple HIG violations'
   );
 
   console.log('\n=== ALL COMMERCIAL RELEASE QA UNIT TESTS PASSED! ===');

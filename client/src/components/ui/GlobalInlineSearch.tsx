@@ -65,6 +65,8 @@ export const GlobalInlineSearch = forwardRef<GlobalInlineSearchHandle, GlobalInl
     const [desktopDropdownOpen, setDesktopDropdownOpen] = useState(false);
     const [mobileOverlayOpen, setMobileOverlayOpen] = useState(false);
     const [selectedIndex, setSelectedIndex] = useState<number>(-1);
+    const [mobileViewportMaxListHeight, setMobileViewportMaxListHeight] = useState<number | null>(null);
+    const interactionModeRef = useRef<'pointer' | 'keyboard'>('pointer');
 
     const capsuleRef = useRef<HTMLDivElement>(null);
     const desktopInputRef = useRef<HTMLInputElement>(null);
@@ -182,13 +184,31 @@ export const GlobalInlineSearch = forwardRef<GlobalInlineSearchHandle, GlobalInl
         document.removeEventListener('pointerdown', handleOutsidePointerDown, true);
     }, [desktopDropdownOpen]);
 
-    // Auto-focus mobile overlay input on open
+    // Auto-focus mobile overlay input on open & adapt scroll height to iOS/Android virtual keyboard
     useEffect(() => {
-      if (!mobileOverlayOpen) return;
+      if (!mobileOverlayOpen) {
+        setMobileViewportMaxListHeight(null);
+        return;
+      }
       const timer = window.setTimeout(() => {
         mobileInputRef.current?.focus();
       }, 30);
-      return () => window.clearTimeout(timer);
+
+      const vv = window.visualViewport;
+      const syncViewportHeight = () => {
+        const available = vv ? vv.height : window.innerHeight;
+        // Reserve ~132px for mobile header input + footer CTA so results stay scrollable above keyboard
+        setMobileViewportMaxListHeight(Math.max(160, Math.floor(available - 132)));
+      };
+      syncViewportHeight();
+      vv?.addEventListener('resize', syncViewportHeight, { passive: true });
+      window.addEventListener('resize', syncViewportHeight, { passive: true });
+
+      return () => {
+        window.clearTimeout(timer);
+        vv?.removeEventListener('resize', syncViewportHeight);
+        window.removeEventListener('resize', syncViewportHeight);
+      };
     }, [mobileOverlayOpen]);
 
     const { shouldRender: shouldRenderDesktopDropdown, isExiting: isDesktopDropdownExiting } =
@@ -200,7 +220,7 @@ export const GlobalInlineSearch = forwardRef<GlobalInlineSearchHandle, GlobalInl
     const popoverCoords = useAnchoredPopover({
       active: shouldRenderDesktopDropdown,
       anchorEl: capsuleRef.current,
-      popoverWidth: (anchorW) => Math.max(anchorW, 430),
+      popoverWidth: 420,
       preferredHeight: 440,
       align: 'end',
       gap: 8,
@@ -213,6 +233,7 @@ export const GlobalInlineSearch = forwardRef<GlobalInlineSearchHandle, GlobalInl
       (e: React.KeyboardEvent<HTMLInputElement>) => {
         if (e.key === 'ArrowDown') {
           e.preventDefault();
+          interactionModeRef.current = 'keyboard';
           if (!desktopDropdownOpen && !mobileOverlayOpen) {
             setDesktopDropdownOpen(true);
           }
@@ -223,6 +244,7 @@ export const GlobalInlineSearch = forwardRef<GlobalInlineSearchHandle, GlobalInl
           });
         } else if (e.key === 'ArrowUp') {
           e.preventDefault();
+          interactionModeRef.current = 'keyboard';
           setSelectedIndex((prev) => {
             if (results.length === 0) return -1;
             if (prev <= 0) return results.length - 1;
@@ -271,8 +293,13 @@ export const GlobalInlineSearch = forwardRef<GlobalInlineSearchHandle, GlobalInl
 
           <div
             ref={listRef}
+            style={
+              isMobile && mobileViewportMaxListHeight
+                ? { maxHeight: `${mobileViewportMaxListHeight}px` }
+                : undefined
+            }
             className={cn(
-              'overflow-y-auto overscroll-contain scrollbar-thin px-2.5 py-2 space-y-1.5',
+              'overflow-y-auto overscroll-contain apple-thin-scrollbar px-2.5 py-2 space-y-1.5',
               isMobile ? 'max-h-[58dvh]' : 'max-h-[340px]'
             )}
           >
@@ -282,8 +309,8 @@ export const GlobalInlineSearch = forwardRef<GlobalInlineSearchHandle, GlobalInl
                 {recentSearches.length > 0 ? (
                   <div>
                     <div className="flex items-center justify-between mb-1.5">
-                      <span className="flex items-center gap-1.5 text-[11.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
-                        <SFClock size={12} className="text-[#0071e3] dark:text-[#2997ff]" />
+                      <span className="flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.02em] text-[#86868b] dark:text-[#98989f]">
+                        <SFClock size={11.5} className="text-[#0071e3] dark:text-[#2997ff]" />
                         Tìm kiếm gần đây
                       </span>
                       <button
@@ -311,7 +338,7 @@ export const GlobalInlineSearch = forwardRef<GlobalInlineSearchHandle, GlobalInl
                   </div>
                 ) : (
                   <div>
-                    <div className="text-[11.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] mb-1.5">
+                    <div className="text-[11px] font-semibold tracking-[0.02em] text-[#86868b] dark:text-[#98989f] mb-1.5">
                       Gợi ý nhanh
                     </div>
                     <div className="flex flex-wrap gap-1.5">
@@ -330,7 +357,7 @@ export const GlobalInlineSearch = forwardRef<GlobalInlineSearchHandle, GlobalInl
                   </div>
                 )}
 
-                <div className="border-t border-black/[0.06] dark:border-white/10 pt-2 text-[11.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
+                <div className="border-t border-black/[0.06] dark:border-white/10 pt-2 text-[11px] font-semibold tracking-[0.02em] text-[#86868b] dark:text-[#98989f]">
                   Đề xuất hàng đầu
                 </div>
               </div>
@@ -338,7 +365,7 @@ export const GlobalInlineSearch = forwardRef<GlobalInlineSearchHandle, GlobalInl
 
             {/* Header when typing */}
             {trimmed && (
-              <div className="px-2 pt-0.5 pb-0.5 text-[11.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] flex items-center justify-between">
+              <div className="px-2 pt-0.5 pb-0.5 text-[11px] font-semibold tracking-[0.02em] text-[#86868b] dark:text-[#98989f] flex items-center justify-between">
                 <span>
                   Kết quả cho &ldquo;{trimmed}&rdquo; ({totalMatches})
                 </span>
@@ -352,6 +379,11 @@ export const GlobalInlineSearch = forwardRef<GlobalInlineSearchHandle, GlobalInl
                 role="listbox"
                 aria-label="Kết quả tìm kiếm nhanh"
                 className="space-y-0.5"
+                onMouseLeave={() => {
+                  if (interactionModeRef.current === 'pointer') {
+                    setSelectedIndex(-1);
+                  }
+                }}
               >
                 {results.map((item: PaletteItem, idx: number) => {
                   const isSelected = idx === selectedIndex;
@@ -367,9 +399,12 @@ export const GlobalInlineSearch = forwardRef<GlobalInlineSearchHandle, GlobalInl
                       data-inline-idx={idx}
                       onMouseDown={(e) => e.preventDefault()}
                       onClick={() => handleExecute(item)}
-                      onMouseEnter={() => setSelectedIndex(idx)}
+                      onMouseEnter={() => {
+                        interactionModeRef.current = 'pointer';
+                        setSelectedIndex(idx);
+                      }}
                       className={cn(
-                        'w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-left active:scale-[0.99] transition-[transform,background-color] duration-150 ease-spring group cursor-pointer',
+                        'w-full flex items-center gap-2.5 px-2.5 py-2 rounded-[14px] text-left active:scale-[0.99] transition-[transform,background-color] duration-150 ease-spring group cursor-pointer',
                         isSelected
                           ? 'bg-[#0071e3]/10 dark:bg-[#0A84FF]/24 dark:ring-1 dark:ring-[#64D2FF]/25'
                           : 'hover:bg-black/[0.035] dark:hover:bg-white/[0.06]'
@@ -489,27 +524,25 @@ export const GlobalInlineSearch = forwardRef<GlobalInlineSearchHandle, GlobalInl
             )}
           </div>
 
-          {/* Footer Expand Strip */}
-          <div className="px-2.5 py-2 border-t border-black/[0.06] dark:border-white/10 bg-[#f5f5f7] dark:bg-[#161618] flex items-center justify-between gap-2">
-            <button
-              type="button"
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={handleExpand}
-              className="flex-1 flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-white dark:bg-[#242426] hover:bg-[#0071e3]/10 dark:hover:bg-[#0a84ff]/20 text-[#0066cc] dark:text-[#4da6ff] text-[12px] font-semibold transition-[background-color,color,transform] duration-150 ease-spring active:scale-[0.99] cursor-pointer ring-1 ring-black/[0.06] dark:ring-white/[0.08]"
-            >
-              <span className="inline-flex items-center gap-1.5 truncate">
-                <SFArrowUpLeftAndArrowDownRight size={12.5} className="shrink-0" />
-                <span className="truncate">
-                  {trimmed
-                    ? `Mở rộng tìm kiếm nâng cao (${totalMatches})`
-                    : 'Mở rộng tìm kiếm nâng cao'}
-                </span>
+          {/* Streamlined Full-Bleed Footer Expand CTA */}
+          <button
+            type="button"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={handleExpand}
+            className="w-full flex items-center justify-between gap-2 px-3.5 py-2.5 border-t border-black/[0.06] dark:border-white/[0.08] bg-[#f5f5f7] dark:bg-[#242426] hover:bg-[#0071e3]/10 dark:hover:bg-[#0a84ff]/18 text-[#0066cc] dark:text-[#4da6ff] text-[12px] font-semibold transition-[background-color,color,transform] duration-150 ease-spring active:scale-[0.99] cursor-pointer"
+          >
+            <span className="inline-flex items-center gap-1.5 truncate">
+              <SFArrowUpLeftAndArrowDownRight size={12.5} className="shrink-0" />
+              <span className="truncate">
+                {trimmed
+                  ? `Mở rộng tìm kiếm nâng cao (${totalMatches})`
+                  : 'Mở rộng tìm kiếm nâng cao'}
               </span>
-              <kbd className="hidden sm:inline-flex items-center px-1.5 py-0.5 text-[10px] font-mono rounded bg-black/[0.05] dark:bg-white/10 text-[#5c5c61] dark:text-[#c7c7cc] shrink-0">
-                {isMac ? '⌘ K' : 'Ctrl + K'}
-              </kbd>
-            </button>
-          </div>
+            </span>
+            <kbd className="apple-desktop-kbd hidden sm:inline-flex items-center px-1.5 py-0.5 text-[10px] font-mono rounded bg-black/[0.05] dark:bg-white/10 text-[#5c5c61] dark:text-[#c7c7cc] shrink-0">
+              {isMac ? '⌘ K' : 'Ctrl + K'}
+            </kbd>
+          </button>
         </>
       );
     };
@@ -591,7 +624,7 @@ export const GlobalInlineSearch = forwardRef<GlobalInlineSearchHandle, GlobalInl
             ) : (
               !isFocused &&
               !desktopDropdownOpen && (
-                <kbd className="hidden md:inline-flex items-center px-1.5 py-0.5 text-[10px] font-mono rounded-md bg-white dark:bg-white/10 border border-black/10 dark:border-white/10 text-[#5c5c61] dark:text-[#b4b4bb] shadow-2xs pointer-events-none select-none">
+                <kbd className="apple-desktop-kbd hidden md:inline-flex items-center px-1.5 py-0.5 text-[10px] font-mono rounded-md bg-white dark:bg-white/10 border border-black/10 dark:border-white/10 text-[#5c5c61] dark:text-[#b4b4bb] shadow-2xs pointer-events-none select-none">
                   {isMac ? '⌘ K' : 'Ctrl + K'}
                 </kbd>
               )
@@ -611,7 +644,7 @@ export const GlobalInlineSearch = forwardRef<GlobalInlineSearchHandle, GlobalInl
           </div>
         </div>
 
-        {/* Mobile (< 640px) Compact Circular Search Trigger */}
+        {/* Mobile (< 640px) Compact Circular Search Trigger (44x44px Apple HIG touch target) */}
         <div className="sm:hidden shrink-0">
           <button
             type="button"
@@ -619,7 +652,7 @@ export const GlobalInlineSearch = forwardRef<GlobalInlineSearchHandle, GlobalInl
               onPrefetchModal?.();
               setMobileOverlayOpen(true);
             }}
-            className="liquid-lens-circle w-10 h-10 flex items-center justify-center cursor-pointer active:scale-95 transition-[transform,background-color,color] duration-150 ease-spring"
+            className="liquid-lens-circle w-11 h-11 flex items-center justify-center cursor-pointer active:scale-95 transition-[transform,background-color,color] duration-150 ease-spring"
             aria-label="Tìm kiếm nhanh"
             title="Tìm kiếm nhanh"
           >
@@ -642,10 +675,10 @@ export const GlobalInlineSearch = forwardRef<GlobalInlineSearchHandle, GlobalInl
                 left: popoverCoords.left,
                 width: popoverCoords.width,
                 maxHeight: Math.min(popoverCoords.maxHeight, 470),
-                transformOrigin: `${popoverCoords.originX} ${popoverCoords.originY}`,
+                transformOrigin: 'top right',
               }}
               className={cn(
-                'hidden sm:flex flex-col bg-white dark:bg-[#1c1c1e] rounded-[20px] ring-1 ring-black/[0.08] dark:ring-white/[0.12] shadow-[0_24px_64px_rgba(0,0,0,0.18),0_6px_20px_rgba(0,0,0,0.08)] dark:shadow-[0_28px_72px_rgba(0,0,0,0.72),0_8px_24px_rgba(0,0,0,0.45)] overflow-hidden overscroll-contain',
+                'hidden sm:flex flex-col bg-white dark:bg-[#1c1c1e] rounded-[22px] ring-1 ring-black/[0.07] dark:ring-white/[0.1] shadow-[0_24px_64px_rgba(0,0,0,0.16),0_6px_20px_rgba(0,0,0,0.07)] dark:shadow-[0_28px_72px_rgba(0,0,0,0.72),0_8px_24px_rgba(0,0,0,0.45)] overflow-hidden overscroll-contain',
                 isDesktopDropdownExiting
                   ? 'apple-popover-exit pointer-events-none'
                   : 'apple-popover-enter pointer-events-auto'
@@ -678,14 +711,14 @@ export const GlobalInlineSearch = forwardRef<GlobalInlineSearchHandle, GlobalInl
 
               <div
                 className={cn(
-                  'relative z-10 w-full bg-white dark:bg-[#1c1c1e] pt-[calc(env(safe-area-inset-top,0px)+0.5rem)] rounded-b-[22px] ring-1 ring-black/[0.08] dark:ring-white/[0.12] shadow-[0_20px_54px_rgba(0,0,0,0.28)] overflow-hidden flex flex-col',
+                  'relative z-10 w-full bg-white dark:bg-[#1c1c1e] pt-[calc(env(safe-area-inset-top,0px)+0.5rem)] pl-[env(safe-area-inset-left,0px)] pr-[env(safe-area-inset-right,0px)] pb-[env(safe-area-inset-bottom,0px)] rounded-b-[22px] ring-1 ring-black/[0.08] dark:ring-white/[0.12] shadow-[0_20px_54px_rgba(0,0,0,0.28)] overflow-hidden flex flex-col',
                   isMobileOverlayExiting
                     ? 'apple-popover-exit pointer-events-none'
                     : 'apple-popover-enter pointer-events-auto'
                 )}
               >
                 <div className="flex items-center gap-2 px-3 pb-2.5 border-b border-black/[0.06] dark:border-white/10">
-                  <div className="flex-1 flex items-center gap-2 h-10 px-3 rounded-full bg-[#f5f5f7] dark:bg-[#2c2c2e] ring-1 ring-black/[0.06] dark:ring-white/[0.08] focus-within:ring-2 focus-within:ring-[#0071e3]/45">
+                  <div className="flex-1 flex items-center gap-2 h-11 px-3 rounded-full bg-[#f5f5f7] dark:bg-[#2c2c2e] ring-1 ring-black/[0.06] dark:ring-white/[0.08] focus-within:ring-2 focus-within:ring-[#0071e3]/45">
                     <SFMagnifyingglass
                       size={14}
                       className="text-[#0088FF] dark:text-[#0091FF] shrink-0"
@@ -712,7 +745,7 @@ export const GlobalInlineSearch = forwardRef<GlobalInlineSearchHandle, GlobalInl
                       <button
                         type="button"
                         onClick={() => handleClearQuery(mobileInputRef)}
-                        className="w-6 h-6 rounded-full flex items-center justify-center bg-black/[0.06] dark:bg-white/12 text-[#5c5c61] dark:text-[#d1d1d6] shrink-0 cursor-pointer"
+                        className="w-7 h-7 rounded-full flex items-center justify-center bg-black/[0.06] dark:bg-white/12 text-[#5c5c61] dark:text-[#d1d1d6] shrink-0 cursor-pointer"
                         aria-label="Xóa từ khóa"
                         title="Xóa từ khóa"
                       >
@@ -724,16 +757,17 @@ export const GlobalInlineSearch = forwardRef<GlobalInlineSearchHandle, GlobalInl
                   <button
                     type="button"
                     onClick={handleExpand}
-                    className="w-9 h-9 rounded-full flex items-center justify-center bg-[#f5f5f7] dark:bg-[#2c2c2e] text-[#0071e3] dark:text-[#2997ff] active:scale-95 transition-transform duration-150 shrink-0 cursor-pointer"
+                    className="w-11 h-11 rounded-full flex items-center justify-center bg-[#f5f5f7] dark:bg-[#2c2c2e] text-[#0071e3] dark:text-[#2997ff] active:scale-95 transition-transform duration-150 shrink-0 cursor-pointer"
                     aria-label="Mở rộng hộp thoại tìm kiếm"
                     title="Mở rộng hộp thoại tìm kiếm"
                   >
-                    <SFArrowUpLeftAndArrowDownRight size={14} />
+                    <SFArrowUpLeftAndArrowDownRight size={15} />
                   </button>
 
                   <CloseButton
                     onClick={closeAll}
-                    size="sm"
+                    size="md"
+                    className="min-w-[44px] min-h-[44px]"
                     label="Đóng tìm kiếm"
                     title="Đóng tìm kiếm"
                   />

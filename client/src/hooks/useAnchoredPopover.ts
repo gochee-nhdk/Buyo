@@ -226,7 +226,8 @@ export function useAnchoredPopover({
     const el = anchorEl ?? lastAnchorRef.current;
     if (!el) return;
 
-    let lastSig = '';
+    let lastCoords: AnchoredPopoverCoords | null = null;
+    let lastStateTag: 'none' | 'disabled' | 'centered-tight' | 'anchored' = 'none';
     let hiddenNotified = false;
 
     const measure = () => {
@@ -242,8 +243,9 @@ export function useAnchoredPopover({
       const viewportH = window.innerHeight;
 
       if (disableWhenRef.current?.(viewportW, viewportH)) {
-        if (lastSig !== 'disabled') {
-          lastSig = 'disabled';
+        if (lastStateTag !== 'disabled') {
+          lastStateTag = 'disabled';
+          lastCoords = null;
           setCoords(null);
         }
         return;
@@ -258,16 +260,13 @@ export function useAnchoredPopover({
       const spaceBelow = viewportH - rect.bottom - gap - margin;
       const spaceAbove = rect.top - gap - margin;
       if (centerWhenTight && spaceBelow < preferredHeight && spaceAbove < preferredHeight) {
-        if (lastSig !== 'centered-tight') {
-          lastSig = 'centered-tight';
+        if (lastStateTag !== 'centered-tight') {
+          lastStateTag = 'centered-tight';
+          lastCoords = null;
           setCoords(null);
         }
         return;
       }
-
-      const sig = `${Math.round(rect.top)}:${Math.round(rect.bottom)}:${Math.round(rect.left)}:${Math.round(rect.right)}:${viewportW}:${viewportH}:${Math.round(widthVal)}:${preferredHeight}:${align}:${gap}:${margin}:${centerWhenTight}`;
-      if (sig === lastSig) return;
-      lastSig = sig;
 
       const next = computeAnchoredPopoverPosition({
         anchorRect: rect,
@@ -289,6 +288,23 @@ export function useAnchoredPopover({
       }
 
       hiddenNotified = false;
+
+      // 120fps anti-thrash guard: ignore sub-pixel / anchor-width-only shifts (e.g. leftward pill glide when align === 'end')
+      // so ResizeObserver never triggers redundant React re-renders mid-animation.
+      const unchanged =
+        lastStateTag === 'anchored' &&
+        lastCoords !== null &&
+        lastCoords.placement === next.placement &&
+        Math.abs((lastCoords.top ?? 0) - (next.top ?? 0)) <= 1 &&
+        Math.abs((lastCoords.bottom ?? 0) - (next.bottom ?? 0)) <= 1 &&
+        Math.abs(lastCoords.left - next.left) <= 1 &&
+        Math.abs(lastCoords.width - next.width) <= 1 &&
+        Math.abs(lastCoords.maxHeight - next.maxHeight) <= 1;
+
+      if (unchanged) return;
+
+      lastStateTag = 'anchored';
+      lastCoords = next;
       setCoords(next);
     };
 

@@ -43,6 +43,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   const [query, setQuery] = useState(initialQuery);
   const [activeCategory, setActiveCategory] = useState<FilterCategory>('all');
   const [selectedIndex, setSelectedIndex] = useState<number>(-1);
+  const interactionModeRef = useRef<'pointer' | 'keyboard'>('pointer');
   const previousFocusRef = useRef<HTMLElement | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -134,6 +135,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   }, [query, activeCategory, results.length]);
 
   const handleItemMouseEnter = (idx: number) => {
+    interactionModeRef.current = 'pointer';
     setSelectedIndex(idx);
   };
 
@@ -165,6 +167,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         setActiveCategory(SEARCH_FILTER_CATEGORIES[nextIdx]);
       } else if (e.key === 'ArrowDown') {
         e.preventDefault();
+        interactionModeRef.current = 'keyboard';
         setSelectedIndex((prev) => {
           if (results.length === 0) return -1;
           if (prev < 0) return 0;
@@ -172,6 +175,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         });
       } else if (e.key === 'ArrowUp') {
         e.preventDefault();
+        interactionModeRef.current = 'keyboard';
         setSelectedIndex((prev) => {
           if (results.length === 0) return -1;
           if (prev <= 0) return results.length - 1;
@@ -350,7 +354,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         {/* Content Body */}
         <div
           ref={listRef}
-          className="flex-1 min-h-0 max-h-[440px] sm:max-h-[470px] overflow-y-auto overscroll-contain scrollbar-thin px-3.5 py-3 space-y-2 scroll-smooth"
+          className="flex-1 min-h-0 max-h-[440px] sm:max-h-[470px] overflow-y-auto overscroll-contain apple-thin-scrollbar px-3.5 py-3 space-y-2 scroll-smooth"
         >
           {/* Single clean chip row when query is empty (Recent OR Quick Suggestions - never both stacked) */}
           {!query && (
@@ -426,7 +430,9 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
               aria-label="Kết quả tìm kiếm"
               className="space-y-1"
               onMouseLeave={() => {
-                if (!query.trim()) setSelectedIndex(-1);
+                if (interactionModeRef.current === 'pointer') {
+                  setSelectedIndex(-1);
+                }
               }}
             >
               {results.map((item, idx) => {
@@ -570,8 +576,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           )}
         </div>
 
-        {/* Footer Navigation Bar */}
-        <div className="hidden sm:flex px-5 py-2.5 border-t border-black/[0.06] dark:border-white/10 bg-[#f5f5f7]/90 dark:bg-[#18181c]/90 items-center justify-between text-[11.5px] text-[#636366] dark:text-[#98989f]">
+        {/* Footer Navigation Bar (auto-hidden on coarse-pointer touch tablets/phones) */}
+        <div className="apple-desktop-kbd hidden sm:flex px-5 py-2.5 border-t border-black/[0.06] dark:border-white/10 bg-[#f5f5f7]/90 dark:bg-[#18181c]/90 items-center justify-between text-[11.5px] text-[#636366] dark:text-[#98989f]">
           <div className="flex items-center gap-3 flex-wrap">
             <span className="inline-flex items-center gap-1">
               <kbd className="px-1.5 py-0.5 text-[10px] font-mono bg-white dark:bg-[#272729] rounded border border-black/[0.08] dark:border-white/10 shadow-2xs font-semibold text-[#1d1d1f] dark:text-white">

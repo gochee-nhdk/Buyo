@@ -71,13 +71,15 @@ describe('GlobalInlineSearch topbar capsule contract', () => {
     expect(html).toContain('role="combobox"');
     expect(html).toContain('placeholder="Tìm kiếm nhanh"');
     expect(html).toContain('Ctrl + K');
+    expect(html).toContain('apple-desktop-kbd');
     expect(html).toContain('aria-label="Mở rộng hộp thoại tìm kiếm"');
     expect(html).not.toContain('aria-label="Xóa từ khóa"');
     // Spring slide-out capsule class and resting width delta
     expect(html).toContain('apple-inline-search-pill');
     expect(html).toContain('sm:w-44 md:w-52 lg:w-60');
-    // Mobile circular search trigger wrapped in sm:hidden container (never sm:hidden on .liquid-lens-circle)
+    // Mobile circular search trigger wrapped in sm:hidden container with 44x44px touch target
     expect(html).toContain('<div class="sm:hidden shrink-0"><button');
+    expect(html).toContain('liquid-lens-circle w-11 h-11');
     expect(html).not.toContain('sm:hidden liquid-lens-circle');
     expect(html).not.toContain('z-popover');
     // Zero prohibited Apple HIG styles

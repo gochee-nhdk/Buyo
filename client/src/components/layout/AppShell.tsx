@@ -719,7 +719,7 @@ export const AppShell: React.FC = () => {
         </div>
 
         {/* Navigation Items - Native macOS Sidebar Styling with fluid sliding active indicator */}
-        <nav aria-label="Điều hướng chính" className="p-3 space-y-2 flex-1 overflow-y-auto select-none">
+        <nav aria-label="Điều hướng chính" className="p-3 space-y-2 flex-1 overflow-y-auto apple-thin-scrollbar select-none">
 
           {/* Dedicated Tab Track Container with 100% GPU Compositor Sliding Pill */}
           <div className="relative flex flex-col gap-1.5">
@@ -831,10 +831,10 @@ export const AppShell: React.FC = () => {
           )}
         >
           <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
-            {/* Mobile Menu Button */}
+            {/* Mobile Menu Button (Apple HIG 44x44px touch target) */}
             <button
               onClick={() => setMobileMenuOpen(true)}
-              className="md:hidden w-10 h-10 rounded-full flex items-center justify-center text-[#1d1d1f] dark:text-white hover:bg-black/5 dark:hover:bg-white/10 transition-colors duration-micro cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/50 dark:focus-visible:ring-[#2997ff]/60 shrink-0"
+              className="md:hidden w-11 h-11 rounded-full flex items-center justify-center text-[#1d1d1f] dark:text-white hover:bg-black/5 dark:hover:bg-white/10 active:scale-[0.96] transition-[transform,background-color] duration-micro cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/50 dark:focus-visible:ring-[#2997ff]/60 shrink-0"
               title="Mở menu"
               aria-label="Mở menu điều hướng"
             >
@@ -873,14 +873,14 @@ export const AppShell: React.FC = () => {
               isModalOpen={commandPaletteOpen}
             />
 
-            {/* Quick Import / Export Button */}
+            {/* Quick Import / Export Button (shown on lg+ to keep iPad 768px topbar spacious; sidebar holds it on md) */}
             {location.pathname !== '/' && (
               <Button
                 variant="liquiGlass"
                 size="sm"
                 onClick={openImportModal}
                 onPointerEnter={() => void loadExcelImportModal().catch(() => {})}
-                className="hidden sm:inline-flex"
+                className="hidden lg:inline-flex"
                 icon={<SFArrowDownDocument size={14} className="text-emerald-600 dark:text-emerald-400" />}
                 aria-label="Nhập / Xuất dữ liệu Excel"
                 title="Nhập / Xuất dữ liệu Excel"
@@ -893,7 +893,7 @@ export const AppShell: React.FC = () => {
             {isLockEnabled && (
               <button
                 onClick={() => lockNow()}
-                className="liquid-lens-circle w-10 h-10 group cursor-pointer"
+                className="liquid-lens-circle w-11 h-11 sm:w-10 sm:h-10 group cursor-pointer"
                 title="Khóa bảo vệ màn hình ngay"
                 aria-label="Khóa màn hình làm việc"
               >
@@ -901,7 +901,7 @@ export const AppShell: React.FC = () => {
               </button>
             )}
 
-            {/* Quick Note Button - Single unified trigger for Desktop and Mobile */}
+            {/* Quick Note Button - Single unified trigger for Desktop and Mobile (44x44px touch target on mobile) */}
             <button
               type="button"
               onClick={() => toggleNote()}
@@ -909,7 +909,7 @@ export const AppShell: React.FC = () => {
               onPointerDown={() => void loadQuickNoteWindow().catch(() => {})}
               onFocus={() => void loadQuickNoteWindow().catch(() => {})}
               className={cn(
-                'liquid-lens-circle w-10 h-10 group relative cursor-pointer active:scale-95 transition-[transform,background-color,color] duration-micro ease-spring',
+                'liquid-lens-circle w-11 h-11 sm:w-10 sm:h-10 group relative cursor-pointer active:scale-95 transition-[transform,background-color,color] duration-micro ease-spring',
                 isNoteOpen && '!bg-amber-500/18 dark:!bg-amber-400/22 !border-transparent'
               )}
               title={isMac ? 'Ghi chú (⌥N hoặc ⌘J)' : 'Ghi chú (Alt + N hoặc Ctrl + J)'}
@@ -935,7 +935,7 @@ export const AppShell: React.FC = () => {
             <button
               data-theme-toggle="true"
               onClick={(e) => toggleThemeWithIris(undefined, e)}
-              className="liquid-lens-circle w-10 h-10 group cursor-pointer"
+              className="liquid-lens-circle w-11 h-11 sm:w-10 sm:h-10 group cursor-pointer"
               title={
                 resolveTheme(theme) === 'dark'
                   ? 'Chế độ Tối - Nhấp để đổi sang Sáng'
