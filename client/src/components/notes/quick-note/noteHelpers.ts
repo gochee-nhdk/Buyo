@@ -2,7 +2,9 @@ import {
   QuickNoteColor,
   QuickNoteBackgroundStyle,
   NoteImageAttachment,
+  VALID_NOTE_COLORS,
   VALID_NOTE_BACKGROUND_STYLES,
+  resolveNoteColor,
   resolveNoteBackgroundStyle,
 } from '@/types/workspace';
 import { htmlToPlainText, sanitizeChecklistContent } from '@/lib/htmlText';
@@ -10,7 +12,21 @@ import { sanitizeNoteHTML } from '@/lib/sanitizeHtml';
 import { attachmentService } from '@/services/attachmentService';
 import { linkifyContainerDom, linkifyNoteHtml } from './noteRichEntities';
 
-export { VALID_NOTE_BACKGROUND_STYLES, resolveNoteBackgroundStyle };
+export {
+  VALID_NOTE_COLORS,
+  VALID_NOTE_BACKGROUND_STYLES,
+  resolveNoteColor,
+  resolveNoteBackgroundStyle,
+};
+
+export const NOTE_COLOR_ORDER: readonly QuickNoteColor[] = [
+  'none',
+  'amber',
+  'blue',
+  'emerald',
+  'purple',
+  'rose',
+] as const;
 
 export interface NoteBackgroundStyleMeta {
   id: QuickNoteBackgroundStyle;
@@ -22,50 +38,50 @@ export interface NoteBackgroundStyleMeta {
 export const NOTE_BACKGROUND_STYLES: readonly NoteBackgroundStyleMeta[] = [
   {
     id: 'plain',
-    label: 'Trơn mặc định',
-    description: 'Nền màu dịu tinh gọn, tập trung tối đa vào nội dung',
+    label: 'Không nền',
+    description: 'Bề mặt trơn thuần khiết, tập trung tối đa vào nội dung ghi chú',
     group: 'paper',
   },
   {
     id: 'dot-grid',
     label: 'Chấm bi',
-    description: 'Lưới chấm mảnh kiểu Bullet Journal và Apple Freeform',
+    description: 'Lưới chấm mảnh kiểu Bullet Journal, tự mở khoảng thoáng dưới tiêu đề',
     group: 'paper',
   },
   {
     id: 'ruled',
     label: 'Kẻ ngang',
-    description: 'Dòng kẻ giấy viết sổ thanh mảnh kèm lề nhấn tinh tế',
+    description: 'Dòng kẻ giấy sổ thanh mảnh khớp nhịp chữ, gọn thoáng phần đầu trang',
     group: 'paper',
   },
   {
     id: 'graph',
     label: 'Ô ly',
-    description: 'Lưới ô vuông kiến trúc siêu mảnh, cân đối rõ nét',
+    description: 'Lưới ô vuông kiến trúc tinh tế kèm đường chia cụm mờ nhẹ',
     group: 'paper',
   },
   {
     id: 'linen',
-    label: 'Giấy mỹ thuật',
-    description: 'Vân giấy cotton dịu mắt kèm viền đổ bóng nhẹ nhàng',
+    label: 'Giấy mịn',
+    description: 'Chất giấy cotton hữu cơ êm mắt cùng độ sâu viền nhẹ nhàng',
     group: 'paper',
   },
   {
     id: 'aurora',
-    label: 'Cực quang dịu',
-    description: 'Quầng sáng pastel nhẹ ở hai góc, giữ vùng đọc luôn sáng rõ',
+    label: 'Cực quang',
+    description: 'Ánh màu pastel 3 điểm nhẹ nhàng quanh viền, giữ vùng đọc luôn sắc nét',
     group: 'creative',
   },
   {
     id: 'editorial',
-    label: 'Khung biên tập',
-    description: 'Viền mảnh phong cách tạp chí kèm cung tròn góc tối giản',
+    label: 'Khung viền',
+    description: 'Khung mảnh phong cách biên tập kèm dấu góc tối giản cân đối',
     group: 'creative',
   },
   {
     id: 'botanical',
-    label: 'Nét vẽ góc',
-    description: 'Họa tiết nét mảnh siêu nhạt ở góc dưới phải, không che chữ',
+    label: 'Họa tiết',
+    description: 'Nét vẽ lá mảnh nghệ thuật đặt gọn góc dưới phải, không che chữ hay nút',
     group: 'creative',
   },
 ] as const;
@@ -93,6 +109,7 @@ export const COLOR_MAP: Record<
     bg: string;
     canvasBg: string;
     dot: string;
+    activeRing: string;
     border: string;
     glow: string;
     accentRgb: string;
@@ -105,11 +122,29 @@ export const COLOR_MAP: Record<
     iconColor: string;
   }
 > = {
+  none: {
+    label: 'không màu',
+    bg: 'bg-slate-500/8 dark:bg-slate-400/12',
+    canvasBg: 'bg-white dark:bg-[#1c1c1e]',
+    dot: 'bg-white dark:bg-[#2c2c2e]',
+    activeRing: 'ring-[#64748b] dark:ring-[#94a3b8]',
+    border: 'border-black/15 dark:border-white/20',
+    glow: 'rgba(100,116,139,0.2)',
+    accentRgb: '100, 116, 139',
+    accentAltRgb: '148, 163, 184',
+    selectedBorder: 'border-slate-500/45 dark:border-slate-400/50 shadow-[0_0_0_1px_rgba(100,116,139,0.28)]',
+    selectedBg: 'bg-slate-500/10 dark:bg-slate-400/15',
+    selectedTitle: 'text-[#1d1d1f] dark:text-[#f5f5f7]',
+    hoverBorder: 'hover:border-slate-500/35',
+    hoverBg: 'hover:bg-slate-500/6 dark:hover:bg-slate-400/10',
+    iconColor: 'text-[#6e6e73] dark:text-[#a1a1a6]',
+  },
   amber: {
     label: 'vàng hổ phách',
     bg: 'bg-amber-500/10 dark:bg-amber-400/15',
     canvasBg: 'bg-[#fffdf7] dark:bg-[#1a1814]',
     dot: 'bg-amber-500',
+    activeRing: 'ring-amber-500 dark:ring-amber-400',
     border: 'border-amber-500/30',
     glow: 'rgba(245,158,11,0.25)',
     accentRgb: '217, 119, 6',
@@ -126,6 +161,7 @@ export const COLOR_MAP: Record<
     bg: 'bg-[#0071e3]/10 dark:bg-[#2997ff]/15',
     canvasBg: 'bg-[#f7fbff] dark:bg-[#141820]',
     dot: 'bg-[#0071e3]',
+    activeRing: 'ring-[#0071e3] dark:ring-[#2997ff]',
     border: 'border-[#0071e3]/30',
     glow: 'rgba(0,113,227,0.25)',
     accentRgb: '0, 113, 227',
@@ -142,6 +178,7 @@ export const COLOR_MAP: Record<
     bg: 'bg-emerald-500/10 dark:bg-emerald-400/15',
     canvasBg: 'bg-[#f6fdf9] dark:bg-[#131c18]',
     dot: 'bg-emerald-500',
+    activeRing: 'ring-emerald-500 dark:ring-emerald-400',
     border: 'border-emerald-500/30',
     glow: 'rgba(16,185,129,0.25)',
     accentRgb: '16, 185, 129',
@@ -158,6 +195,7 @@ export const COLOR_MAP: Record<
     bg: 'bg-purple-500/10 dark:bg-purple-400/15',
     canvasBg: 'bg-[#faf8ff] dark:bg-[#191622]',
     dot: 'bg-purple-500',
+    activeRing: 'ring-purple-500 dark:ring-purple-400',
     border: 'border-purple-500/30',
     glow: 'rgba(139,92,246,0.25)',
     accentRgb: '139, 92, 246',
@@ -174,6 +212,7 @@ export const COLOR_MAP: Record<
     bg: 'bg-rose-500/10 dark:bg-rose-400/15',
     canvasBg: 'bg-[#fff8f9] dark:bg-[#201518]',
     dot: 'bg-rose-500',
+    activeRing: 'ring-rose-500 dark:ring-rose-400',
     border: 'border-rose-500/30',
     glow: 'rgba(244,63,94,0.25)',
     accentRgb: '244, 63, 94',
@@ -188,7 +227,8 @@ export const COLOR_MAP: Record<
 };
 
 export function getNoteAccentCssVars(color?: QuickNoteColor): Record<string, string> {
-  const palette = COLOR_MAP[color || 'amber'] || COLOR_MAP.amber;
+  const safeColor = resolveNoteColor(color, 'amber');
+  const palette = COLOR_MAP[safeColor];
   return {
     '--note-accent-rgb': palette.accentRgb,
     '--note-accent-alt-rgb': palette.accentAltRgb,

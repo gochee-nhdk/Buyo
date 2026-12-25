@@ -52,7 +52,7 @@ import {
   SFTextBelowPhoto,
 } from '@/components/ui/AppleIcon';
 import { useNoteStore } from '@/stores/note-store';
-import { QuickNoteColor, QuickNoteItem, NoteImageAttachment } from '@/types/workspace';
+import { QuickNoteItem, NoteImageAttachment } from '@/types/workspace';
 import { reminderService, playAppleChime } from '@/services/reminderService';
 import {
   compressImageFile,
@@ -281,6 +281,7 @@ export const QuickNoteWindow: React.FC = () => {
   const togglePinNote = useNoteStore((s) => s.togglePinNote);
   const changeColorNote = useNoteStore((s) => s.changeColorNote);
   const changeBackgroundStyleNote = useNoteStore((s) => s.changeBackgroundStyleNote);
+  const changeNoteAppearanceNote = useNoteStore((s) => s.changeNoteAppearanceNote);
 
   const [noteToDelete, setNoteToDelete] = useState<{ id: string; title: string } | null>(null);
 
@@ -5769,9 +5770,9 @@ export const QuickNoteWindow: React.FC = () => {
               style={getNoteAccentCssVars(activeNote.color) as React.CSSProperties}
               className={cn(
                 "flex-1 flex flex-col min-h-0 overflow-hidden apple-note-canvas font-sans transition-colors duration-200",
-                COLOR_MAP[activeNote.color || 'amber']?.canvasBg || 'bg-white dark:bg-[#16161e]',
+                COLOR_MAP[activeNote.color || 'amber']?.canvasBg || 'bg-white dark:bg-[#1c1c1e]',
                 getNoteBackgroundClassName(activeNote.backgroundStyle),
-                isCompactWindow ? "pt-3.5 pb-2.5 px-4" : "p-5 sm:p-6"
+                isCompactWindow ? "apple-note-canvas-compact pt-3.5 pb-2.5 px-4" : "p-5 sm:p-6"
               )}
             >
               {/* Title input - Apple macOS 27 Title 1 Typography */}
@@ -5841,28 +5842,13 @@ export const QuickNoteWindow: React.FC = () => {
                     </button>
                   )}
 
-                  {/* Quick Note Color Tag Selector */}
-                  <div className="flex items-center gap-1.5 p-1 rounded-full bg-black/[0.03] dark:bg-white/[0.05] border border-black/[0.03] dark:border-white/[0.05] shrink-0">
-                    {(['amber', 'blue', 'emerald', 'purple', 'rose'] as QuickNoteColor[]).map((c) => (
-                      <button
-                        key={c}
-                        type="button"
-                        aria-label={`Chọn màu ${COLOR_MAP[c].label}`}
-                        aria-pressed={activeNote.color === c}
-                        onClick={() => changeColorNote(activeNote.id, c)}
-                        className={`w-3.5 h-3.5 rounded-full ${COLOR_MAP[c].dot} transition-transform cursor-pointer ${
-                          activeNote.color === c ? 'scale-110 ring-2 ring-black/25 dark:ring-white/45 shadow-xs' : 'opacity-60 hover:opacity-100 hover:scale-105'
-                        }`}
-                        title={`Màu ${COLOR_MAP[c].label}`}
-                      />
-                    ))}
-                  </div>
-
-                  {/* Note Background Style Picker */} 
+                  {/* Unified Note Appearance Picker (Color + Background Style) */}
                   <NoteBackgroundPicker
                     activeStyle={activeNote.backgroundStyle}
                     activeColor={activeNote.color || 'amber'}
-                    onSelect={(style) => void changeBackgroundStyleNote(activeNote.id, style)}
+                    onSelectColor={(c) => void changeColorNote(activeNote.id, c)}
+                    onSelectStyle={(style) => void changeBackgroundStyleNote(activeNote.id, style)}
+                    onResetDefault={() => void changeNoteAppearanceNote(activeNote.id, 'none', 'plain')}
                   />
                 </div>
               </div>

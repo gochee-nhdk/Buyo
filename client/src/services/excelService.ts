@@ -48,7 +48,7 @@ export const DEFAULT_MASK_PASSWORDS = true;
 export const LOCKED_NOTE_MASK_PLACEHOLDER = '[Ghi chú đã khóa bằng mã PIN]';
 export const ATTACHMENT_ONLY_NOTE_PLACEHOLDER =
   '[Ghi chú chứa ảnh/tệp đính kèm - dùng tệp .buyobackup để sao lưu đầy đủ]';
-const VALID_NOTE_COLORS = new Set<QuickNoteColor>(['amber', 'blue', 'emerald', 'purple', 'rose']);
+const VALID_NOTE_COLORS = new Set<QuickNoteColor>(['none', 'amber', 'blue', 'emerald', 'purple', 'rose']);
 
 const escapeHtmlText = (raw: string): string =>
   raw

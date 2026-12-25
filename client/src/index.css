@@ -703,15 +703,15 @@
 
   /* ========================================================================
    * Buyo Note Background Styles (8 Curated Ultra-Readable Light & Dark Themes)
-   * Pure CSS gradients and masks via --note-accent-rgb / --note-accent-alt-rgb.
+   * Pure CSS gradients, masks, and inline SVG grain via --note-accent-rgb.
    * Zero external assets, zero heavy filter layers, 120fps scroll safe.
    * ======================================================================== */
   .apple-note-canvas,
   .apple-note-bg-preview {
     position: relative;
     isolation: isolate;
-    --note-accent-rgb: 217, 119, 6;
-    --note-accent-alt-rgb: 234, 88, 12;
+    --note-accent-rgb: 100, 116, 139;
+    --note-accent-alt-rgb: 148, 163, 184;
   }
 
   .apple-note-bg-plain::before,
@@ -719,7 +719,16 @@
     content: none;
   }
 
-  /* 2. Dot Grid (Bullet Journal / Apple Freeform micro-dots) */
+  /* Clean top-header breathing zone for stationery patterns on full canvas
+     so note title, metadata row, and formatting toolbar stay 100% uncluttered */
+  .apple-note-canvas:not(.apple-note-canvas-compact).apple-note-bg-dot-grid::before,
+  .apple-note-canvas:not(.apple-note-canvas-compact).apple-note-bg-ruled::before,
+  .apple-note-canvas:not(.apple-note-canvas-compact).apple-note-bg-graph::before {
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0px, transparent 84px, black 132px);
+    mask-image: linear-gradient(to bottom, transparent 0px, transparent 84px, black 132px);
+  }
+
+  /* 2. Dot Grid (Bullet Journal / Apple Freeform 22px crisp micro-dots) */
   .apple-note-bg-dot-grid::before {
     content: '';
     position: absolute;
@@ -728,16 +737,16 @@
     z-index: -1;
     background-image: radial-gradient(
       circle,
-      rgba(var(--note-accent-rgb), 0.16) 1px,
+      rgba(var(--note-accent-rgb), 0.13) 1px,
       transparent 1.15px
     );
-    background-size: 20px 20px;
-    background-position: 10px 10px;
+    background-size: 22px 22px;
+    background-position: 11px 11px;
   }
   .dark .apple-note-bg-dot-grid::before {
     background-image: radial-gradient(
       circle,
-      rgba(var(--note-accent-rgb), 0.21) 1px,
+      rgba(var(--note-accent-rgb), 0.17) 1px,
       transparent 1.15px
     );
   }
@@ -746,12 +755,12 @@
     background-position: 4px 4px;
     background-image: radial-gradient(
       circle,
-      rgba(var(--note-accent-rgb), 0.26) 0.9px,
+      rgba(var(--note-accent-rgb), 0.28) 0.9px,
       transparent 1px
     );
   }
 
-  /* 3. Ruled Stationery (26px horizontal rhythm + subtle left margin line on >= sm) */
+  /* 3. Ruled Stationery (28px horizontal rhythm, zero intrusive left margin bar) */
   .apple-note-bg-ruled::before {
     content: '';
     position: absolute;
@@ -761,60 +770,33 @@
     background-image: repeating-linear-gradient(
       to bottom,
       transparent 0,
-      transparent 25px,
-      rgba(var(--note-accent-rgb), 0.1) 25px,
-      rgba(var(--note-accent-rgb), 0.1) 26px
+      transparent 27px,
+      rgba(var(--note-accent-rgb), 0.08) 27px,
+      rgba(var(--note-accent-rgb), 0.08) 28px
     );
-    background-position: 0 10px;
+    background-position: 0 12px;
   }
   .dark .apple-note-bg-ruled::before {
     background-image: repeating-linear-gradient(
       to bottom,
       transparent 0,
-      transparent 25px,
-      rgba(var(--note-accent-rgb), 0.13) 25px,
-      rgba(var(--note-accent-rgb), 0.13) 26px
+      transparent 27px,
+      rgba(var(--note-accent-rgb), 0.11) 27px,
+      rgba(var(--note-accent-rgb), 0.11) 28px
     );
-  }
-  @media (min-width: 640px) {
-    .apple-note-bg-ruled::after {
-      content: '';
-      position: absolute;
-      top: 0;
-      bottom: 0;
-      left: 16px;
-      width: 1px;
-      pointer-events: none;
-      z-index: -1;
-      background-color: rgba(var(--note-accent-alt-rgb), 0.15);
-    }
-    .dark .apple-note-bg-ruled::after {
-      background-color: rgba(var(--note-accent-alt-rgb), 0.19);
-    }
   }
   .apple-note-bg-preview.apple-note-bg-ruled::before {
     background-image: repeating-linear-gradient(
       to bottom,
       transparent 0,
       transparent 8px,
-      rgba(var(--note-accent-rgb), 0.18) 8px,
-      rgba(var(--note-accent-rgb), 0.18) 9px
+      rgba(var(--note-accent-rgb), 0.2) 8px,
+      rgba(var(--note-accent-rgb), 0.2) 9px
     );
     background-position: 0 3px;
   }
-  .apple-note-bg-preview.apple-note-bg-ruled::after {
-    content: '';
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    left: 10px;
-    width: 1px;
-    pointer-events: none;
-    z-index: -1;
-    background-color: rgba(var(--note-accent-alt-rgb), 0.24);
-  }
 
-  /* 4. Architectural Graph Grid (22px x 22px ultra-soft hairlines) */
+  /* 4. Architectural Graph Grid (24px fine grid + 96px subtle major accent grid) */
   .apple-note-bg-graph::before {
     content: '';
     position: absolute;
@@ -822,44 +804,41 @@
     pointer-events: none;
     z-index: -1;
     background-image:
-      linear-gradient(to right, rgba(var(--note-accent-rgb), 0.075) 1px, transparent 1px),
-      linear-gradient(to bottom, rgba(var(--note-accent-rgb), 0.075) 1px, transparent 1px);
-    background-size: 22px 22px;
+      linear-gradient(to right, rgba(var(--note-accent-rgb), 0.1) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(var(--note-accent-rgb), 0.1) 1px, transparent 1px),
+      linear-gradient(to right, rgba(var(--note-accent-rgb), 0.06) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(var(--note-accent-rgb), 0.06) 1px, transparent 1px);
+    background-size:
+      96px 96px,
+      96px 96px,
+      24px 24px,
+      24px 24px;
   }
   .dark .apple-note-bg-graph::before {
     background-image:
-      linear-gradient(to right, rgba(var(--note-accent-rgb), 0.1) 1px, transparent 1px),
-      linear-gradient(to bottom, rgba(var(--note-accent-rgb), 0.1) 1px, transparent 1px);
+      linear-gradient(to right, rgba(var(--note-accent-rgb), 0.13) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(var(--note-accent-rgb), 0.13) 1px, transparent 1px),
+      linear-gradient(to right, rgba(var(--note-accent-rgb), 0.085) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(var(--note-accent-rgb), 0.085) 1px, transparent 1px);
   }
   .apple-note-bg-preview.apple-note-bg-graph::before {
     background-size: 9px 9px;
     background-image:
-      linear-gradient(to right, rgba(var(--note-accent-rgb), 0.16) 1px, transparent 1px),
-      linear-gradient(to bottom, rgba(var(--note-accent-rgb), 0.16) 1px, transparent 1px);
+      linear-gradient(to right, rgba(var(--note-accent-rgb), 0.17) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(var(--note-accent-rgb), 0.17) 1px, transparent 1px);
   }
 
-  /* 5. Fine Cotton Linen Paper (tactile crosshatch micro-grain + subtle edge vignette) */
+  /* 5. Fine Cotton Paper (organic inline SVG feTurbulence grain + gentle edge depth) */
   .apple-note-bg-linen::before {
     content: '';
     position: absolute;
     inset: 0;
     pointer-events: none;
     z-index: -1;
-    background-image:
-      repeating-linear-gradient(
-        0deg,
-        rgba(var(--note-accent-rgb), 0.03) 0,
-        rgba(var(--note-accent-rgb), 0.03) 1px,
-        transparent 1px,
-        transparent 4px
-      ),
-      repeating-linear-gradient(
-        90deg,
-        rgba(var(--note-accent-alt-rgb), 0.026) 0,
-        rgba(var(--note-accent-alt-rgb), 0.026) 1px,
-        transparent 1px,
-        transparent 6px
-      );
+    opacity: 0.032;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");
+    background-repeat: repeat;
+    background-size: 180px 180px;
   }
   .apple-note-bg-linen::after {
     content: '';
@@ -868,61 +847,34 @@
     pointer-events: none;
     z-index: -1;
     background-image: radial-gradient(
-      ellipse at 50% 46%,
-      transparent 54%,
-      rgba(var(--note-accent-rgb), 0.07) 100%
+      ellipse at 50% 42%,
+      transparent 48%,
+      rgba(var(--note-accent-rgb), 0.075) 100%
     );
   }
   .dark .apple-note-bg-linen::before {
-    background-image:
-      repeating-linear-gradient(
-        0deg,
-        rgba(255, 255, 255, 0.028) 0,
-        rgba(255, 255, 255, 0.028) 1px,
-        transparent 1px,
-        transparent 4px
-      ),
-      repeating-linear-gradient(
-        90deg,
-        rgba(var(--note-accent-rgb), 0.035) 0,
-        rgba(var(--note-accent-rgb), 0.035) 1px,
-        transparent 1px,
-        transparent 6px
-      );
+    opacity: 0.04;
   }
   .dark .apple-note-bg-linen::after {
     background-image: radial-gradient(
-      ellipse at 50% 46%,
-      transparent 52%,
-      rgba(var(--note-accent-rgb), 0.095) 100%
+      ellipse at 50% 42%,
+      transparent 46%,
+      rgba(var(--note-accent-rgb), 0.11) 100%
     );
   }
   .apple-note-bg-preview.apple-note-bg-linen::before {
-    background-image:
-      repeating-linear-gradient(
-        0deg,
-        rgba(var(--note-accent-rgb), 0.07) 0,
-        rgba(var(--note-accent-rgb), 0.07) 1px,
-        transparent 1px,
-        transparent 3px
-      ),
-      repeating-linear-gradient(
-        90deg,
-        rgba(var(--note-accent-alt-rgb), 0.055) 0,
-        rgba(var(--note-accent-alt-rgb), 0.055) 1px,
-        transparent 1px,
-        transparent 4px
-      );
+    opacity: 0.065;
+    background-size: 90px 90px;
   }
   .apple-note-bg-preview.apple-note-bg-linen::after {
     background-image: radial-gradient(
-      ellipse at 50% 50%,
-      transparent 40%,
-      rgba(var(--note-accent-rgb), 0.12) 100%
+      ellipse at 50% 45%,
+      transparent 28%,
+      rgba(var(--note-accent-rgb), 0.16) 100%
     );
   }
 
-  /* 6. Soft Aurora (dual-corner pastel radial glow, calm center reading zone) */
+  /* 6. Luminous 3-Point Aurora (Apple Intelligence pastel mesh, calm central reading zone) */
   .apple-note-bg-aurora::before {
     content: '';
     position: absolute;
@@ -930,120 +882,122 @@
     pointer-events: none;
     z-index: -1;
     background-image:
-      radial-gradient(circle at 92% 6%, rgba(var(--note-accent-rgb), 0.1) 0%, transparent 45%),
-      radial-gradient(circle at 8% 94%, rgba(var(--note-accent-alt-rgb), 0.085) 0%, transparent 46%);
+      radial-gradient(ellipse 62% 52% at 94% 6%, rgba(var(--note-accent-rgb), 0.19) 0%, transparent 66%),
+      radial-gradient(ellipse 58% 54% at 6% 94%, rgba(var(--note-accent-alt-rgb), 0.17) 0%, transparent 68%),
+      radial-gradient(ellipse 46% 38% at 10% 10%, rgba(var(--note-accent-rgb), 0.1) 0%, transparent 64%);
   }
   .dark .apple-note-bg-aurora::before {
     background-image:
-      radial-gradient(circle at 92% 6%, rgba(var(--note-accent-rgb), 0.13) 0%, transparent 46%),
-      radial-gradient(circle at 8% 94%, rgba(var(--note-accent-alt-rgb), 0.1) 0%, transparent 48%);
+      radial-gradient(ellipse 62% 52% at 94% 6%, rgba(var(--note-accent-rgb), 0.24) 0%, transparent 68%),
+      radial-gradient(ellipse 58% 54% at 6% 94%, rgba(var(--note-accent-alt-rgb), 0.21) 0%, transparent 70%),
+      radial-gradient(ellipse 46% 38% at 10% 10%, rgba(var(--note-accent-rgb), 0.13) 0%, transparent 64%);
   }
   .apple-note-bg-preview.apple-note-bg-aurora::before {
     background-image:
-      radial-gradient(circle at 90% 10%, rgba(var(--note-accent-rgb), 0.22) 0%, transparent 56%),
-      radial-gradient(circle at 10% 90%, rgba(var(--note-accent-alt-rgb), 0.18) 0%, transparent 56%);
+      radial-gradient(circle at 90% 10%, rgba(var(--note-accent-rgb), 0.34) 0%, transparent 62%),
+      radial-gradient(circle at 10% 90%, rgba(var(--note-accent-alt-rgb), 0.28) 0%, transparent 62%),
+      radial-gradient(circle at 12% 14%, rgba(var(--note-accent-rgb), 0.16) 0%, transparent 52%);
   }
 
-  /* 7. Editorial Frame (subtle inner hairline border + minimalist top-right geometric arc) */
+  /* 7. Editorial Frame (inset magazine hairline + minimalist top-left & bottom-right brackets) */
   .apple-note-bg-editorial::before {
     content: '';
     position: absolute;
-    inset: 10px;
-    border-radius: 14px;
-    border: 1px solid rgba(var(--note-accent-rgb), 0.13);
+    inset: 12px 16px 12px 12px;
+    border-radius: 16px;
+    border: 1px solid rgba(var(--note-accent-rgb), 0.14);
     pointer-events: none;
     z-index: -1;
   }
   .apple-note-bg-editorial::after {
     content: '';
     position: absolute;
-    top: 10px;
-    right: 10px;
-    width: 112px;
-    height: 112px;
-    border-top-right-radius: 14px;
+    inset: 12px 16px 12px 12px;
+    border-radius: 16px;
     pointer-events: none;
     z-index: -1;
-    background-image: radial-gradient(
-      circle at 100% 0%,
-      transparent 44px,
-      rgba(var(--note-accent-rgb), 0.14) 44.5px,
-      rgba(var(--note-accent-rgb), 0.14) 45.5px,
-      transparent 46px,
-      transparent 72px,
-      rgba(var(--note-accent-alt-rgb), 0.09) 72.5px,
-      rgba(var(--note-accent-alt-rgb), 0.09) 73.5px,
-      transparent 74px
-    );
+    background-image:
+      linear-gradient(to right, rgba(var(--note-accent-rgb), 0.36), rgba(var(--note-accent-rgb), 0.36)),
+      linear-gradient(to bottom, rgba(var(--note-accent-rgb), 0.36), rgba(var(--note-accent-rgb), 0.36)),
+      linear-gradient(to left, rgba(var(--note-accent-alt-rgb), 0.32), rgba(var(--note-accent-alt-rgb), 0.32)),
+      linear-gradient(to top, rgba(var(--note-accent-alt-rgb), 0.32), rgba(var(--note-accent-alt-rgb), 0.32));
+    background-repeat: no-repeat;
+    background-position:
+      10px 10px,
+      10px 10px,
+      calc(100% - 10px) calc(100% - 10px),
+      calc(100% - 10px) calc(100% - 10px);
+    background-size:
+      22px 1.5px,
+      1.5px 22px,
+      22px 1.5px,
+      1.5px 22px;
   }
   .dark .apple-note-bg-editorial::before {
-    border-color: rgba(var(--note-accent-rgb), 0.18);
+    border-color: rgba(var(--note-accent-rgb), 0.2);
   }
   .dark .apple-note-bg-editorial::after {
-    background-image: radial-gradient(
-      circle at 100% 0%,
-      transparent 44px,
-      rgba(var(--note-accent-rgb), 0.18) 44.5px,
-      rgba(var(--note-accent-rgb), 0.18) 45.5px,
-      transparent 46px,
-      transparent 72px,
-      rgba(var(--note-accent-alt-rgb), 0.12) 72.5px,
-      rgba(var(--note-accent-alt-rgb), 0.12) 73.5px,
-      transparent 74px
-    );
+    background-image:
+      linear-gradient(to right, rgba(var(--note-accent-rgb), 0.44), rgba(var(--note-accent-rgb), 0.44)),
+      linear-gradient(to bottom, rgba(var(--note-accent-rgb), 0.44), rgba(var(--note-accent-rgb), 0.44)),
+      linear-gradient(to left, rgba(var(--note-accent-alt-rgb), 0.38), rgba(var(--note-accent-alt-rgb), 0.38)),
+      linear-gradient(to top, rgba(var(--note-accent-alt-rgb), 0.38), rgba(var(--note-accent-alt-rgb), 0.38));
   }
   .apple-note-bg-preview.apple-note-bg-editorial::before {
     inset: 4px;
     border-radius: 6px;
-    border-color: rgba(var(--note-accent-rgb), 0.24);
+    border-color: rgba(var(--note-accent-rgb), 0.28);
   }
   .apple-note-bg-preview.apple-note-bg-editorial::after {
-    top: 4px;
-    right: 4px;
-    width: 28px;
-    height: 28px;
-    border-top-right-radius: 6px;
-    background-image: radial-gradient(
-      circle at 100% 0%,
-      transparent 11px,
-      rgba(var(--note-accent-rgb), 0.28) 11.5px,
-      rgba(var(--note-accent-rgb), 0.28) 12.5px,
-      transparent 13px,
-      transparent 18px,
-      rgba(var(--note-accent-alt-rgb), 0.18) 18.5px,
-      rgba(var(--note-accent-alt-rgb), 0.18) 19.5px,
-      transparent 20px
-    );
+    inset: 4px;
+    border-radius: 6px;
+    background-position:
+      4px 4px,
+      4px 4px,
+      calc(100% - 4px) calc(100% - 4px),
+      calc(100% - 4px) calc(100% - 4px);
+    background-size:
+      8px 1.25px,
+      1.25px 8px,
+      8px 1.25px,
+      1.25px 8px;
   }
 
-  /* 8. Botanical Corner Watermark (minimalist line-art anchored bottom-right, ultra-light) */
+  /* 8. Botanical Corner Art (graceful line-art watermark clear of scrollbar and bottom dock) */
   .apple-note-bg-botanical::after {
     content: '';
     position: absolute;
-    right: 12px;
-    bottom: 52px;
-    width: 148px;
-    height: 148px;
+    right: 28px;
+    bottom: 74px;
+    width: 190px;
+    height: 190px;
     pointer-events: none;
     z-index: -1;
     background-color: rgb(var(--note-accent-rgb));
-    opacity: 0.065;
-    -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 160' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M146 148 C132 104 102 68 48 38'/%3E%3Cpath d='M118 112 C94 114 78 102 74 84 C94 82 112 92 118 112 Z'/%3E%3Cpath d='M94 78 C72 72 60 56 62 36 C80 42 92 58 94 78 Z'/%3E%3Cpath d='M126 88 C136 68 148 56 154 44'/%3E%3Cpath d='M132 132 C110 138 92 142 74 148'/%3E%3Cpath d='M22 148 C58 138 108 132 152 102' opacity='0.55'/%3E%3C/svg%3E");
-    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 160' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M146 148 C132 104 102 68 48 38'/%3E%3Cpath d='M118 112 C94 114 78 102 74 84 C94 82 112 92 118 112 Z'/%3E%3Cpath d='M94 78 C72 72 60 56 62 36 C80 42 92 58 94 78 Z'/%3E%3Cpath d='M126 88 C136 68 148 56 154 44'/%3E%3Cpath d='M132 132 C110 138 92 142 74 148'/%3E%3Cpath d='M22 148 C58 138 108 132 152 102' opacity='0.55'/%3E%3C/svg%3E");
+    opacity: 0.11;
+    -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M184 188 C164 134 128 84 54 36'/%3E%3Cpath d='M148 140 C116 144 92 128 86 102 C114 98 138 112 148 140 Z'/%3E%3Cpath d='M118 96 C90 88 74 68 78 42 C102 50 116 70 118 96 Z'/%3E%3Cpath d='M142 110 C156 84 172 68 186 52'/%3E%3Cpath d='M162 82 C152 64 156 44 174 32 C180 52 176 70 162 82 Z'/%3E%3Cpath d='M166 164 C136 172 108 178 78 186'/%3E%3Cpath d='M118 176 C100 162 84 156 64 158 C78 174 98 182 118 176 Z'/%3E%3Cpath d='M24 188 C74 176 134 166 188 128' opacity='0.55'/%3E%3C/svg%3E");
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M184 188 C164 134 128 84 54 36'/%3E%3Cpath d='M148 140 C116 144 92 128 86 102 C114 98 138 112 148 140 Z'/%3E%3Cpath d='M118 96 C90 88 74 68 78 42 C102 50 116 70 118 96 Z'/%3E%3Cpath d='M142 110 C156 84 172 68 186 52'/%3E%3Cpath d='M162 82 C152 64 156 44 174 32 C180 52 176 70 162 82 Z'/%3E%3Cpath d='M166 164 C136 172 108 178 78 186'/%3E%3Cpath d='M118 176 C100 162 84 156 64 158 C78 174 98 182 118 176 Z'/%3E%3Cpath d='M24 188 C74 176 134 166 188 128' opacity='0.55'/%3E%3C/svg%3E");
     -webkit-mask-repeat: no-repeat;
     mask-repeat: no-repeat;
     -webkit-mask-size: contain;
     mask-size: contain;
   }
   .dark .apple-note-bg-botanical::after {
-    opacity: 0.075;
+    opacity: 0.13;
+  }
+  .apple-note-canvas-compact.apple-note-bg-botanical::after {
+    right: 12px;
+    bottom: 12px;
+    width: 120px;
+    height: 120px;
+    opacity: 0.09;
   }
   .apple-note-bg-preview.apple-note-bg-botanical::after {
     right: 2px;
     bottom: 2px;
-    width: 34px;
-    height: 34px;
-    opacity: 0.24;
+    width: 38px;
+    height: 38px;
+    opacity: 0.3;
   }
 
   html {

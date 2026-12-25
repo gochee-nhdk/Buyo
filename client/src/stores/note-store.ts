@@ -3,6 +3,7 @@ import {
   QuickNoteItem,
   QuickNoteColor,
   QuickNoteBackgroundStyle,
+  resolveNoteColor,
   resolveNoteBackgroundStyle,
 } from '@/types/workspace';
 import { noteService } from '@/services/noteService';
@@ -35,6 +36,11 @@ interface NoteStoreState {
   togglePinNote: (id: string) => Promise<void>;
   changeColorNote: (id: string, color: QuickNoteColor) => Promise<void>;
   changeBackgroundStyleNote: (id: string, backgroundStyle: QuickNoteBackgroundStyle) => Promise<void>;
+  changeNoteAppearanceNote: (
+    id: string,
+    color: QuickNoteColor,
+    backgroundStyle: QuickNoteBackgroundStyle
+  ) => Promise<void>;
   setSearchQuery: (query: string) => void;
 }
 
@@ -472,12 +478,27 @@ export const useNoteStore = create<NoteStoreState>((set, get) => ({
   },
 
   changeColorNote: async (id: string, color: QuickNoteColor) => {
-    const updated = await noteService.changeColor(id, color);
-    if (!updated) return;
+    const safeColor = resolveNoteColor(color, 'none');
+    const previous = get().notes.find((n) => n.id === id);
+    if (!previous) return;
 
     set((state) => ({
-      notes: state.notes.map((n) => (n.id === id ? updated : n)),
+      notes: state.notes.map((n) => (n.id === id ? { ...n, color: safeColor } : n)),
     }));
+
+    try {
+      const updated = await noteService.changeColor(id, safeColor);
+      if (!updated) return;
+      set((state) => ({
+        notes: state.notes.map((n) => (n.id === id ? updated : n)),
+      }));
+    } catch (err) {
+      set((state) => ({
+        notes: state.notes.map((n) => (n.id === id ? previous : n)),
+      }));
+      console.error('Failed to change note color:', err);
+      toast.error('Không thể lưu màu ghi chú.', { id: 'note-color-error' });
+    }
   },
 
   changeBackgroundStyleNote: async (id: string, backgroundStyle: QuickNoteBackgroundStyle) => {
@@ -501,6 +522,37 @@ export const useNoteStore = create<NoteStoreState>((set, get) => ({
       }));
       console.error('Failed to change note background style:', err);
       toast.error('Không thể lưu kiểu nền ghi chú.', { id: 'note-bg-error' });
+    }
+  },
+
+  changeNoteAppearanceNote: async (
+    id: string,
+    color: QuickNoteColor,
+    backgroundStyle: QuickNoteBackgroundStyle
+  ) => {
+    const safeColor = resolveNoteColor(color, 'none');
+    const safeStyle = resolveNoteBackgroundStyle(backgroundStyle);
+    const previous = get().notes.find((n) => n.id === id);
+    if (!previous) return;
+
+    set((state) => ({
+      notes: state.notes.map((n) =>
+        n.id === id ? { ...n, color: safeColor, backgroundStyle: safeStyle } : n
+      ),
+    }));
+
+    try {
+      const updated = await noteService.changeAppearance(id, safeColor, safeStyle);
+      if (!updated) return;
+      set((state) => ({
+        notes: state.notes.map((n) => (n.id === id ? updated : n)),
+      }));
+    } catch (err) {
+      set((state) => ({
+        notes: state.notes.map((n) => (n.id === id ? previous : n)),
+      }));
+      console.error('Failed to update note appearance:', err);
+      toast.error('Không thể cập nhật giao diện ghi chú.', { id: 'note-appearance-error' });
     }
   },
 

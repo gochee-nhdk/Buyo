@@ -77,7 +77,23 @@ export interface WorkspaceSummary {
   recentActivities: ActivityLogItem[];
 }
 
-export type QuickNoteColor = 'amber' | 'blue' | 'emerald' | 'purple' | 'rose';
+export type QuickNoteColor = 'none' | 'amber' | 'blue' | 'emerald' | 'purple' | 'rose';
+
+export const VALID_NOTE_COLORS: ReadonlySet<QuickNoteColor> = new Set<QuickNoteColor>([
+  'none',
+  'amber',
+  'blue',
+  'emerald',
+  'purple',
+  'rose',
+]);
+
+export function resolveNoteColor(value: unknown, fallback: QuickNoteColor = 'amber'): QuickNoteColor {
+  if (typeof value === 'string' && VALID_NOTE_COLORS.has(value as QuickNoteColor)) {
+    return value as QuickNoteColor;
+  }
+  return fallback;
+}
 
 export type QuickNoteBackgroundStyle =
   | 'plain'

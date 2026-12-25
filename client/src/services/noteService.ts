@@ -11,6 +11,7 @@ import {
   QuickNoteItem,
   QuickNoteColor,
   QuickNoteBackgroundStyle,
+  resolveNoteColor,
   resolveNoteBackgroundStyle,
 } from '@/types/workspace';
 import { autoBackupManager } from './autoBackupManager';
@@ -462,7 +463,7 @@ export const noteService = {
       content: sanitizedContent,
       checklistContent: rawChecklist,
       pinned: data.pinned !== undefined ? Boolean(data.pinned) : (existing?.pinned ?? false),
-      color: data.color ?? existing?.color ?? 'amber',
+      color: resolveNoteColor(data.color ?? existing?.color, 'amber'),
       backgroundStyle:
         data.backgroundStyle !== undefined
           ? resolveNoteBackgroundStyle(data.backgroundStyle)
@@ -566,7 +567,7 @@ export const noteService = {
   async changeColor(id: string, color: QuickNoteColor): Promise<QuickNoteItem | null> {
     const note = await this.getNoteById(id);
     if (!note) return null;
-    return this.saveNote({ ...note, color });
+    return this.saveNote({ ...note, color: resolveNoteColor(color, 'none') });
   },
 
   /**
@@ -579,5 +580,22 @@ export const noteService = {
     const note = await this.getNoteById(id);
     if (!note) return null;
     return this.saveNote({ ...note, backgroundStyle: resolveNoteBackgroundStyle(backgroundStyle) });
+  },
+
+  /**
+   * Atomically update both note color and background style
+   */
+  async changeAppearance(
+    id: string,
+    color: QuickNoteColor,
+    backgroundStyle: QuickNoteBackgroundStyle
+  ): Promise<QuickNoteItem | null> {
+    const note = await this.getNoteById(id);
+    if (!note) return null;
+    return this.saveNote({
+      ...note,
+      color: resolveNoteColor(color, 'none'),
+      backgroundStyle: resolveNoteBackgroundStyle(backgroundStyle),
+    });
   },
 };
