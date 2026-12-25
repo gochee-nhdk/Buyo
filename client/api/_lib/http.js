@@ -336,8 +336,16 @@ function sanitizeHeaderValue(value) {
 function redactLogSecrets(value) {
   return String(value || '')
     .replace(/AIza[0-9A-Za-z_-]{10,}/g, '[REDACTED_KEY]')
-    .replace(/sk-[a-zA-Z0-9_-]{10,}/g, '[REDACTED_KEY]')
-    .replace(/AQ\.[a-zA-Z0-9_-]{10,}/g, '[REDACTED_KEY]')
+    .replace(/AQ\.[0-9A-Za-z._-]{10,}/g, '[REDACTED_KEY]')
+    .replace(/sk-(?:ant-|or-v1-|or-|proj-|svcacct-)?[0-9A-Za-z_-]{10,}/g, '[REDACTED_KEY]')
+    .replace(/xai-[0-9A-Za-z_-]{10,}/g, '[REDACTED_KEY]')
+    .replace(/gsk_[0-9A-Za-z_-]{10,}/g, '[REDACTED_KEY]')
+    .replace(/pplx-[0-9A-Za-z_-]{10,}/g, '[REDACTED_KEY]')
+    .replace(/fw_[0-9A-Za-z_-]{10,}/g, '[REDACTED_KEY]')
+    .replace(/tgp_v1_[0-9A-Za-z_-]{10,}/g, '[REDACTED_KEY]')
+    .replace(/csk-[0-9A-Za-z_-]{10,}/g, '[REDACTED_KEY]')
+    .replace(/nvapi-[0-9A-Za-z_-]{10,}/g, '[REDACTED_KEY]')
+    .replace(/hf_[0-9A-Za-z_-]{10,}/g, '[REDACTED_KEY]')
     .replace(/Bearer\s+[A-Za-z0-9._~+/-]+=*/gi, 'Bearer [REDACTED]')
     .replace(/"(?:pass|password|apiKey|secret|token|authorization)"\s*:\s*"[^"]*"/gi, '"[REDACTED_FIELD]":"[REDACTED]"');
 }

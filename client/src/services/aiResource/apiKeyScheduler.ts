@@ -9,6 +9,7 @@
  */
 
 import type { GeminiKeyItem } from '../geminiKeyPool';
+import { getProviderCapabilities } from '../aiProviderRegistry';
 import {
   getActiveCooldownForScope,
   resolveEffectiveProjectGroup,
@@ -17,6 +18,7 @@ import {
 export interface SelectCredentialsOptions {
   requestedModel?: string;
   requireVision?: boolean;
+  requireAudio?: boolean;
   nowMs?: number;
 }
 
@@ -24,11 +26,6 @@ export interface ScheduledCandidate {
   item: GeminiKeyItem;
   projectGroupId: string;
   isPrimary: boolean;
-}
-
-function isGeminiVisionCapable(key: string): boolean {
-  const clean = key.trim();
-  return !clean.startsWith('sk-') && (clean.startsWith('AIza') || clean.startsWith('AQ.'));
 }
 
 export function selectEligibleCredentials(
@@ -45,7 +42,11 @@ export function selectEligibleCredentials(
     const cleanKey = (item.key || '').trim();
     if (!cleanKey || cleanKey.includes('••••')) continue;
     if (item.status === 'invalid') continue;
-    if (options.requireVision && !isGeminiVisionCapable(cleanKey)) continue;
+
+    const provider = item.provider || 'gemini';
+    const caps = getProviderCapabilities(provider, item.customModel || item.model);
+    if (options.requireVision && !caps.vision) continue;
+    if (options.requireAudio && !caps.audio) continue;
 
     // Respect credential-level cooldown deadline if recorded directly on the item
     if (item.cooldownUntil) {
@@ -56,7 +57,6 @@ export function selectEligibleCredentials(
     const { projectGroupId } = resolveEffectiveProjectGroup(item);
     if (seenExhaustedProjects.has(projectGroupId)) continue;
 
-    const provider = item.provider || 'gemini';
     const cooldown = getActiveCooldownForScope(provider, projectGroupId, options.requestedModel, nowMs);
     if (cooldown) {
       seenExhaustedProjects.add(projectGroupId);

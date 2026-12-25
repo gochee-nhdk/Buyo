@@ -31,6 +31,12 @@ import {
   type AIProvider,
   type GeminiKeyItem,
 } from './geminiKeyPool';
+import {
+  getProviderCapabilities,
+  getProviderDefinition,
+  isLocalhostBaseUrl,
+  normalizeBaseUrl,
+} from './aiProviderRegistry';
 import { selectEligibleCredentials } from './aiResource/apiKeyScheduler';
 import { recordQuotaFailure, recordQuotaSuccess } from './aiResource/quotaScopeManager';
 
@@ -416,16 +422,74 @@ const markBackendUnavailableIfAppropriate = (err: any): void => {
   }
 };
 
+interface ProxyCredentialPayload {
+  key: string;
+  provider: AIProvider;
+  model?: string;
+  baseUrl?: string;
+}
+
+const buildCredentialPayload = (items: GeminiKeyItem[]): ProxyCredentialPayload[] =>
+  items
+    .filter((k) => k.key.trim().length > 0 && !k.key.includes('••••'))
+    .map((k) => ({
+      key: k.key.trim(),
+      provider: k.provider || detectProvider(k.key),
+      ...(k.customModel || k.model ? { model: (k.customModel || k.model || '').trim() } : {}),
+      ...(k.baseUrl ? { baseUrl: normalizeBaseUrl(k.baseUrl) } : {}),
+    }));
+
+const callLocalhostChatApi = async (
+  keyItem: GeminiKeyItem,
+  systemPrompt: string,
+  userPrompt: string,
+  signal?: AbortSignal,
+): Promise<string> => {
+  const baseUrl = normalizeBaseUrl(keyItem.baseUrl);
+  if (!baseUrl) throw new Error('Thiếu Base URL cho endpoint cục bộ.');
+  const model = (keyItem.customModel || keyItem.model || getProviderDefinition('custom').defaultModel).trim();
+  const res = await fetchWithTimeout(
+    `${baseUrl}/chat/completions`,
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(keyItem.key.trim() ? { Authorization: `Bearer ${keyItem.key.trim()}` } : {}),
+      },
+      body: JSON.stringify({
+        model,
+        temperature: 0.2,
+        max_tokens: 2048,
+        messages: [
+          { role: 'system', content: systemPrompt },
+          { role: 'user', content: userPrompt },
+        ],
+      }),
+    },
+    20_000,
+    signal,
+  );
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err?.error?.message || `Endpoint cục bộ lỗi HTTP ${res.status}`);
+  }
+  const data = await res.json();
+  const text = String(data?.choices?.[0]?.message?.content || '').trim();
+  if (!text) throw new Error('Endpoint cục bộ không trả về nội dung.');
+  return text;
+};
+
 /**
  * Call backend AI proxy endpoint (/api/ai/writing-tool)
- * Benefit: Zero CORS issues, server-side failover, 20s timeout & 5m circuit breaker on 404/network error
+ * Benefit: Zero CORS issues, multi-provider adapters, server-side failover, 20s timeout & 5m circuit breaker
  */
 const callBackendWritingTool = async (
   text: string,
   action: WritingToolAction,
   apiKeys?: string[],
-  signal?: AbortSignal
-): Promise<{ result: string; usedKeyIndex?: number; fallbackKeyUsed?: boolean }> => {
+  signal?: AbortSignal,
+  credentials?: ProxyCredentialPayload[],
+): Promise<{ result: string; model?: string; provider?: AIProvider; usedKeyIndex?: number; fallbackKeyUsed?: boolean }> => {
   if (isBackendTemporarilyUnavailable()) {
     throw new Error('Backend AI temporarily unavailable');
   }
@@ -435,6 +499,7 @@ const callBackendWritingTool = async (
       {
         text,
         action,
+        ...(credentials && credentials.length > 0 ? { credentials } : {}),
         apiKeys: apiKeys && apiKeys.length > 0 ? apiKeys : undefined,
         apiKey: apiKeys?.[0] || undefined,
       },
@@ -444,6 +509,8 @@ const callBackendWritingTool = async (
       resetBackendCircuitBreaker();
       return {
         result: res.data.result.trim(),
+        model: res.data.model,
+        provider: res.data.provider,
         usedKeyIndex: res.data.usedKeyIndex,
         fallbackKeyUsed: res.data.fallbackKeyUsed,
       };
@@ -1433,18 +1500,25 @@ export const runWritingTool = async (
   const scheduled = selectEligibleCredentials(fullPool);
   const activeKeys = scheduled.length > 0 ? scheduled.map((c) => c.item) : getActiveGeminiKeys();
   const rawKeyStrings = activeKeys.map((k) => k.key.trim()).filter(Boolean);
+  const allCredentials = buildCredentialPayload(activeKeys);
   const { systemInstruction, prompt } = buildWritingToolPrompts(trimmed, action);
 
-  // Tier 1: Direct browser API first (Google Gemini - keeps API keys off our backend)
+  // Tier 1: Direct browser API for Gemini / localhost endpoints, stateless backend proxy for other providers
   if (activeKeys.length > 0) {
     if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
 
     const callProviderApi = async (keyItem: GeminiKeyItem, pr: string, sig?: AbortSignal): Promise<string> => {
       const cleanKey = keyItem.key.trim();
-      if (cleanKey.startsWith('sk-')) {
-        throw new Error('Buyo chỉ hỗ trợ khóa Google Gemini API (bắt đầu bằng AIza... hoặc AQ...).');
+      const provider = keyItem.provider || detectProvider(cleanKey);
+      if (keyItem.baseUrl && isLocalhostBaseUrl(keyItem.baseUrl)) {
+        return callLocalhostChatApi(keyItem, systemInstruction, pr, sig);
       }
-      return callGeminiApi(pr, cleanKey, systemInstruction, sig, keyItem.model, keyItem.id);
+      if (provider === 'gemini' && !keyItem.baseUrl) {
+        return callGeminiApi(pr, cleanKey, systemInstruction, sig, keyItem.customModel || keyItem.model, keyItem.id);
+      }
+      const singleCred = buildCredentialPayload([keyItem]);
+      const proxyRes = await callBackendWritingTool(trimmed, action, [cleanKey], sig, singleCred);
+      return proxyRes.result;
     };
 
     // Try scheduled keys in latency-aware, project-group-aware order until one succeeds
@@ -1523,9 +1597,10 @@ export const runWritingTool = async (
   if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
 
   // Tier 2: Backend AI proxy fallback (used on direct network or CORS errors)
-  if (rawKeyStrings.length > 0) {
+  const remoteCredentials = allCredentials.filter((c) => !c.baseUrl || !isLocalhostBaseUrl(c.baseUrl));
+  if (remoteCredentials.length > 0) {
     try {
-      const backendRes = await callBackendWritingTool(trimmed, action, rawKeyStrings, signal);
+      const backendRes = await callBackendWritingTool(trimmed, action, rawKeyStrings, signal, remoteCredentials);
       if (backendRes?.result) {
         const sanitized = sanitizeAiWritingOutput(backendRes.result);
         const usedIndex = backendRes.usedKeyIndex ?? 0;
@@ -1737,26 +1812,24 @@ export const extractTextFromImageWithFailover = async (
   signal?: AbortSignal
 ): Promise<{ success: boolean; text: string; model?: string; noText?: boolean; usedKeyName?: string; fallbackKeyUsed?: boolean }> => {
   const preparedImageDataUrl = await prepareOcrImageDataUrl(imageDataUrl);
+  const fullPool = getGeminiKeysPool();
+  const scheduledVision = selectEligibleCredentials(fullPool, { requireVision: true }).map((c) => c.item);
   const activeKeys = getActiveGeminiKeys();
-  const rawKeyStrings = activeKeys.map((k) => k.key.trim()).filter(Boolean);
-
-  // Lọc các khóa hỗ trợ Vision (chỉ Google Gemini: AIza*, AQ.* hoặc provider === 'gemini' và không bắt đầu bằng sk-)
-  const isGeminiVisionKey = (k: GeminiKeyItem): boolean => {
-    const trimmed = k.key.trim();
-    if (!trimmed || trimmed.startsWith('sk-')) return false;
-    return k.provider === 'gemini' || trimmed.startsWith('AIza') || trimmed.startsWith('AQ.');
-  };
-  const visionCandidates = activeKeys.filter(isGeminiVisionKey);
-  const candidateKeys = visionCandidates;
+  const visionCandidates = scheduledVision.length > 0
+    ? scheduledVision
+    : activeKeys.filter((k) => getProviderCapabilities(k.provider || detectProvider(k.key), k.customModel || k.model).vision);
+  const visionCredentials = buildCredentialPayload(visionCandidates);
+  const rawKeyStrings = visionCandidates.map((k) => k.key.trim()).filter(Boolean);
 
   let lastErr = '';
 
-  // Tier 1: Trực tiếp gọi Google Gemini Vision từ trình duyệt (hoạt động 100% không phụ thuộc máy chủ backend)
-  for (let i = 0; i < candidateKeys.length; i++) {
-    const keyObj = candidateKeys[i];
-    if (isGeminiVisionKey(keyObj)) {
+  // Tier 1: Direct browser call for Gemini Vision keys
+  for (let i = 0; i < visionCandidates.length; i++) {
+    const keyObj = visionCandidates[i];
+    const provider = keyObj.provider || detectProvider(keyObj.key);
+    if (provider === 'gemini' && !keyObj.baseUrl) {
       try {
-        const text = await extractTextFromImageDirect(preparedImageDataUrl, keyObj.key, signal, keyObj.model);
+        const text = await extractTextFromImageDirect(preparedImageDataUrl, keyObj.key, signal, keyObj.customModel || keyObj.model);
         const resolvedModel = workingModelByKeyFp.get(fingerprintKey(keyObj.key.trim())) || keyObj.model;
         updateGeminiKey(keyObj.id, {
           status: 'active',
@@ -1801,43 +1874,45 @@ export const extractTextFromImageWithFailover = async (
     }
   }
 
-  // Tier 2: Gọi thử qua endpoint backend proxy nếu có (đã thu nhỏ <= 3.5MB phù hợp Vercel 4.5MB)
-  try {
-    const res = await api.post(
-      '/ai/extract-image-text',
-      {
-        imageDataUrl: preparedImageDataUrl,
-        apiKeys: rawKeyStrings.length > 0 ? rawKeyStrings : undefined,
-        apiKey: rawKeyStrings[0] || undefined,
-      },
-      { signal, suppressErrorToast: true }
-    );
+  // Tier 2: Multi-provider backend proxy (/api/ai/extract-image-text) for OpenAI, Claude, OpenRouter, Groq, Grok, Mistral, Qwen, or Gemini fallback
+  const remoteVisionCreds = visionCredentials.filter((c) => !c.baseUrl || !isLocalhostBaseUrl(c.baseUrl));
+  if (remoteVisionCreds.length > 0) {
+    try {
+      const res = await api.post(
+        '/ai/extract-image-text',
+        {
+          imageDataUrl: preparedImageDataUrl,
+          credentials: remoteVisionCreds,
+          apiKeys: rawKeyStrings.length > 0 ? rawKeyStrings : undefined,
+          apiKey: rawKeyStrings[0] || undefined,
+        },
+        { signal, suppressErrorToast: true }
+      );
 
-    if (res.data?.success) {
-      const usedIndex = res.data.usedKeyIndex ?? 0;
-      const keyObj = activeKeys[usedIndex];
-      return {
-        success: true,
-        text: res.data.text || '',
-        model: res.data.model,
-        noText: res.data.noText,
-        usedKeyName: keyObj?.name,
-        fallbackKeyUsed: Boolean(res.data.fallbackKeyUsed),
-      };
+      if (res.data?.success) {
+        const usedIndex = res.data.usedKeyIndex ?? 0;
+        const keyObj = visionCandidates[usedIndex];
+        return {
+          success: true,
+          text: res.data.text || '',
+          model: res.data.model,
+          noText: res.data.noText,
+          usedKeyName: keyObj?.name,
+          fallbackKeyUsed: Boolean(res.data.fallbackKeyUsed),
+        };
+      }
+    } catch (backendErr: any) {
+      if (signal?.aborted) throw backendErr;
+      console.warn('Backend proxy OCR unavailable, falling back:', backendErr?.message);
     }
-  } catch (backendErr: any) {
-    if (signal?.aborted) throw backendErr;
-    console.warn('Backend proxy OCR unavailable, falling back:', backendErr?.message);
   }
 
   if (activeKeys.length === 0) {
     throw new Error('Chưa cấu hình API Key. Vui lòng cài đặt khóa API trong Cài đặt → API Key.');
   }
 
-  // Nếu tất cả các khóa đều không phải Google Gemini (VD: khóa sk-* cũ)
-  const allNonGemini = activeKeys.every((k) => k.key.trim().startsWith('sk-'));
-  if (allNonGemini) {
-    throw new Error('Tính năng quét chữ từ ảnh (OCR) yêu cầu khóa Google Gemini API (AIza... hoặc AQ...). Vui lòng thêm khóa Gemini trong Cài đặt → API Key.');
+  if (visionCandidates.length === 0) {
+    throw new Error('Các khóa API hiện tại chỉ hỗ trợ văn bản. Vui lòng thêm ít nhất 1 khóa hỗ trợ nhận diện ảnh (Gemini, OpenAI, Claude, OpenRouter, Groq...).');
   }
 
   throw new Error(lastErr || 'Không thể trích xuất văn bản từ ảnh qua các khóa API hiện có');
@@ -1874,15 +1949,12 @@ export const refineOcrLinesWithAi = async (
 
   const activeKeys = getActiveGeminiKeys();
   const geminiKeyItems = activeKeys.filter(
-    (k) =>
-      k.provider === 'gemini' ||
-      k.key.trim().startsWith('AIzaSy') ||
-      k.key.trim().startsWith('AQ.') ||
-      !k.key.trim().startsWith('sk-')
+    (k) => (k.provider || detectProvider(k.key)) === 'gemini' && !k.baseUrl,
   );
   const rawGeminiKeys = geminiKeyItems.map((k) => k.key.trim()).filter(Boolean);
+  const allCredentials = buildCredentialPayload(activeKeys).filter((c) => !c.baseUrl || !isLocalhostBaseUrl(c.baseUrl));
 
-  // Tier 1: Direct browser Gemini API first (keeps user's Gemini API key off our backend)
+  // Tier 1: Direct browser Gemini API first when Gemini keys are available
   if (rawGeminiKeys.length > 0) {
     const systemInstruction =
       'Bạn là chuyên gia hiệu đính OCR tiếng Việt. Nhận một mảng JSON gồm N dòng OCR và sửa lỗi dấu tiếng Việt, lỗi chính tả do OCR. ' +
@@ -1939,14 +2011,15 @@ export const refineOcrLinesWithAi = async (
     }
   }
 
-  // Tier 2: Backend proxy (/api/ai/refine-ocr-lines) fallback only if direct Gemini failed
-  if (rawGeminiKeys.length > 0 && !isBackendTemporarilyUnavailable()) {
+  // Tier 2: Multi-provider backend proxy (/api/ai/refine-ocr-lines)
+  if (allCredentials.length > 0 && !isBackendTemporarilyUnavailable()) {
     try {
       const res = await api.post(
         '/ai/refine-ocr-lines',
         {
           lines,
-          apiKeys: rawGeminiKeys,
+          credentials: allCredentials,
+          apiKeys: rawGeminiKeys.length > 0 ? rawGeminiKeys : undefined,
           apiKey: rawGeminiKeys[0] || undefined,
         },
         { signal, timeout: BACKEND_TIMEOUT_MS, suppressErrorToast: true }

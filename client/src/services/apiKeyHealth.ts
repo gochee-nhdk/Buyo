@@ -31,20 +31,46 @@ import {
   getActiveCooldownForScope,
 } from './aiResource/quotaScopeManager';
 import { recordAiUsage } from './aiResource/aiUsageService';
+import {
+  type AIProviderCapabilities,
+  classifyKeyPrefix,
+  getProviderCapabilities,
+  getProviderDefinition,
+  isLocalhostBaseUrl,
+  isValidAIProvider,
+  normalizeBaseUrl,
+  rankDiscoveredModels,
+} from './aiProviderRegistry';
 
 export interface KeyProbeResult {
   success: boolean;
   status: Exclude<GeminiKeyStatus, 'checking' | 'unchecked'>;
   message: string;
   model?: string;
+  availableModels?: string[];
   provider: AIProvider;
+  providerLabel?: string;
+  capabilities?: AIProviderCapabilities;
   latencyMs: number;
+}
+
+export interface KeyDiscoveryResult {
+  matched: boolean;
+  status: Exclude<GeminiKeyStatus, 'checking' | 'unchecked'>;
+  provider: AIProvider | null;
+  providerLabel: string;
+  model?: string;
+  availableModels: string[];
+  capabilities: AIProviderCapabilities;
+  latencyMs: number;
+  message: string;
 }
 
 export interface FeatureCapabilitySummary {
   writingTools: { ready: boolean; label: string; detail: string };
   imageOcr: { ready: boolean; label: string; detail: string };
   liveTextRefine: { ready: boolean; label: string; detail: string };
+  voiceDictation?: { ready: boolean; label: string; detail: string };
 }
 
 const PROBE_TIMEOUT_MS = 10_000;
@@ -113,13 +139,18 @@ function prioritizeModels(models: string[], preferredModel?: string): string[] {
   return ordered;
 }
 
-function isGeminiCapableKey(item: GeminiKeyItem): boolean {
+function isVisionCapableKey(item: GeminiKeyItem): boolean {
   const k = item.key.trim();
   if (!k || k.includes('••••')) return false;
-  // Never treat non-Gemini sk-* keys as Gemini Vision capable even if present in legacy storage
-  if (k.startsWith('sk-')) return false;
-  if (k.startsWith('AIza') || k.startsWith('AQ.')) return true;
-  return item.provider === 'gemini';
+  const caps = getProviderCapabilities(item.provider || detectProvider(k), item.customModel || item.model);
+  return caps.vision;
+}
+
+function isAudioCapableKey(item: GeminiKeyItem): boolean {
+  const k = item.key.trim();
+  if (!k || k.includes('••••')) return false;
+  const caps = getProviderCapabilities(item.provider || detectProvider(k), item.customModel || item.model);
+  return caps.audio;
 }
 
 async function probeGeminiDirect(cleanKey: string, preferredModel?: string, keyId?: string): Promise<KeyProbeResult> {
@@ -331,7 +362,214 @@ async function probeGeminiDirect(cleanKey: string, preferredModel?: string, keyI
   };
 }
 
-async function probeViaBackend(cleanKey: string, provider: AIProvider, preferredModel?: string, keyId?: string): Promise<KeyProbeResult> {
+async function probeLocalhostDirect(cleanKey: string, baseUrl: string, signal?: AbortSignal): Promise<KeyDiscoveryResult> {
+  const startedAt = Date.now();
+  const normalized = normalizeBaseUrl(baseUrl);
+  const def = getProviderDefinition('custom');
+  try {
+    const res = await fetch(`${normalized}/models`, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(cleanKey ? { Authorization: `Bearer ${cleanKey}` } : {}),
+      },
+      signal: signal || AbortSignal.timeout(3500),
+    });
+    const latencyMs = Math.max(1, Date.now() - startedAt);
+    if (res.ok) {
+      const data = await res.json().catch(() => ({}));
+      const rawList = Array.isArray(data?.data) ? data.data : Array.isArray(data?.models) ? data.models : [];
+      const ids = rawList.map((m: any) => (typeof m === 'string' ? m : m?.id || m?.name || '')).filter(Boolean);
+      const availableModels = rankDiscoveredModels('custom', ids);
+      const model = availableModels[0] || def.defaultModel;
+      return {
+        matched: true,
+        status: 'active',
+        provider: 'custom',
+        providerLabel: def.label,
+        model,
+        availableModels,
+        capabilities: def.capabilities,
+        latencyMs,
+        message: `Đã nhận diện: ${def.label} • ${model} • ${latencyMs}ms`,
+      };
+    }
+    return {
+      matched: false,
+      status: res.status === 401 || res.status === 403 ? 'invalid' : 'network_error',
+      provider: 'custom',
+      providerLabel: def.label,
+      availableModels: def.fallbackModels,
+      capabilities: def.capabilities,
+      latencyMs,
+      message: `Endpoint cục bộ trả về mã lỗi HTTP ${res.status}.`,
+    };
+  } catch (err: any) {
+    return {
+      matched: false,
+      status: 'network_error',
+      provider: 'custom',
+      providerLabel: def.label,
+      availableModels: def.fallbackModels,
+      capabilities: def.capabilities,
+      latencyMs: Math.max(1, Date.now() - startedAt),
+      message: err?.name === 'AbortError' ? 'Đã hủy kiểm tra.' : 'Không thể kết nối Endpoint cục bộ (hãy chắc chắn Ollama/LM Studio đang chạy và bật CORS).',
+    };
+  }
+}
+
+export async function discoverApiKeyRealtime(
+  rawKey: string,
+  options?: { provider?: AIProvider; baseUrl?: string; signal?: AbortSignal },
+): Promise<KeyDiscoveryResult> {
+  const cleanKey = (rawKey || '').trim();
+  const startedAt = Date.now();
+  if (!cleanKey) {
+    return {
+      matched: false,
+      status: 'invalid',
+      provider: null,
+      providerLabel: 'Không xác định',
+      availableModels: [],
+      capabilities: { text: false, vision: false, audio: false },
+      latencyMs: 0,
+      message: 'Vui lòng dán API Key để tự động nhận diện.',
+    };
+  }
+
+  if (options?.baseUrl && isLocalhostBaseUrl(options.baseUrl)) {
+    return probeLocalhostDirect(cleanKey, options.baseUrl, options.signal);
+  }
+
+  const stage1 = classifyKeyPrefix(cleanKey);
+  const explicitProvider = options?.provider && isValidAIProvider(options.provider) ? options.provider : undefined;
+
+  if ((!explicitProvider || explicitProvider === 'gemini') && !options?.baseUrl && cleanKey.startsWith('AIza')) {
+    try {
+      const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models', {
+        headers: { 'x-goog-api-key': cleanKey },
+        signal: options?.signal || AbortSignal.timeout(4000),
+      });
+      const latencyMs = Math.max(1, Date.now() - startedAt);
+      const def = getProviderDefinition('gemini');
+      if (res.ok) {
+        const data = await res.json().catch(() => ({}));
+        const supported = (data.models || [])
+          .filter((m: any) => !m.supportedGenerationMethods || m.supportedGenerationMethods.includes('generateContent'))
+          .map((m: any) => String(m.name || '').replace(/^models\//, ''));
+        const availableModels = rankDiscoveredModels('gemini', supported);
+        const model = availableModels[0] || def.defaultModel;
+        return {
+          matched: true,
+          status: 'active',
+          provider: 'gemini',
+          providerLabel: def.label,
+          model,
+          availableModels,
+          capabilities: def.capabilities,
+          latencyMs,
+          message: `Đã nhận diện: ${def.label} • ${model} • ${latencyMs}ms`,
+        };
+      }
+      if (res.status === 429) {
+        return {
+          matched: true,
+          status: 'quota_exceeded',
+          provider: 'gemini',
+          providerLabel: def.label,
+          model: def.defaultModel,
+          availableModels: def.fallbackModels,
+          capabilities: def.capabilities,
+          latencyMs,
+          message: 'Đã nhận diện: Google Gemini (đang giới hạn hạn mức 429).',
+        };
+      }
+      if (res.status === 400 || res.status === 401 || res.status === 403) {
+        const errData = await res.json().catch(() => ({}));
+        const errMsg = String(errData?.error?.message || '');
+        if (res.status === 401 || res.status === 403 || /API_KEY_INVALID|key not valid|PERMISSION_DENIED/i.test(errMsg)) {
+          return {
+            matched: false,
+            status: 'invalid',
+            provider: 'gemini',
+            providerLabel: def.label,
+            availableModels: def.fallbackModels,
+            capabilities: def.capabilities,
+            latencyMs,
+            message: 'Khóa Google Gemini không hợp lệ hoặc đã bị thu hồi.',
+          };
+        }
+      }
+    } catch (err: any) {
+      if (err?.name === 'AbortError') {
+        return {
+          matched: false,
+          status: 'network_error',
+          provider: 'gemini',
+          providerLabel: getProviderDefinition('gemini').label,
+          availableModels: [],
+          capabilities: getProviderDefinition('gemini').capabilities,
+          latencyMs: Date.now() - startedAt,
+          message: 'Đã hủy dò tìm.',
+        };
+      }
+    }
+  }
+
+  try {
+    const res = await api.post(
+      '/ai/discover-key',
+      {
+        apiKey: cleanKey,
+        ...(explicitProvider ? { provider: explicitProvider } : {}),
+        ...(options?.baseUrl?.trim() ? { baseUrl: normalizeBaseUrl(options.baseUrl) } : {}),
+      },
+      {
+        suppressErrorToast: true,
+        timeout: 9000,
+        signal: options?.signal,
+        ...(testOptions?.skipBackendRetries ? { _retryCount: 99 } : {}),
+      },
+    );
+    const data = res.data || {};
+    const prov: AIProvider | null = isValidAIProvider(data.provider) ? data.provider : explicitProvider || stage1.provider;
+    const def = getProviderDefinition(prov || 'gemini');
+    return {
+      matched: Boolean(data.matched),
+      status: data.status || (data.matched ? 'active' : 'invalid'),
+      provider: prov,
+      providerLabel: data.providerLabel || def.label,
+      model: data.model || def.defaultModel,
+      availableModels: Array.isArray(data.availableModels) && data.availableModels.length > 0 ? data.availableModels : def.fallbackModels,
+      capabilities: data.capabilities || def.capabilities,
+      latencyMs: typeof data.latencyMs === 'number' ? data.latencyMs : Date.now() - startedAt,
+      message: data.message || (data.matched ? `Đã nhận diện: ${def.label}` : 'Không thể xác thực khóa API.'),
+    };
+  } catch (err: any) {
+    const prov: AIProvider | null = explicitProvider || stage1.provider;
+    const def = getProviderDefinition(prov || 'gemini');
+    const serverMsg = err?.response?.data?.message;
+    return {
+      matched: false,
+      status: err?.response?.status === 400 ? 'invalid' : 'network_error',
+      provider: prov,
+      providerLabel: def.label,
+      model: def.defaultModel,
+      availableModels: def.fallbackModels,
+      capabilities: def.capabilities,
+      latencyMs: Date.now() - startedAt,
+      message: serverMsg || 'Không thể kết nối máy chủ dò tìm nhà cung cấp AI.',
+    };
+  }
+}
+
+async function probeViaBackend(
+  cleanKey: string,
+  provider: AIProvider,
+  preferredModel?: string,
+  keyId?: string,
+  baseUrl?: string,
+): Promise<KeyProbeResult> {
   const startedAt = Date.now();
   try {
     const res = await api.post(
@@ -339,7 +577,8 @@ async function probeViaBackend(cleanKey: string, provider: AIProvider, preferred
       {
         apiKey: cleanKey,
         provider,
-        ...(preferredModel && isStableFlashGeminiModel(preferredModel) ? { model: preferredModel } : {}),
+        ...(preferredModel ? { model: preferredModel } : {}),
+        ...(baseUrl ? { baseUrl: normalizeBaseUrl(baseUrl) } : {}),
       },
       {
         suppressErrorToast: true,
@@ -349,14 +588,17 @@ async function probeViaBackend(cleanKey: string, provider: AIProvider, preferred
     );
     const latencyMs = res.data?.latencyMs ?? Date.now() - startedAt;
     if (res.data?.success) {
-      if (keyId && res.data?.model && isStableFlashGeminiModel(res.data.model)) {
+      if (keyId && provider === 'gemini' && res.data?.model && isStableFlashGeminiModel(res.data.model)) {
         setCachedWorkingModel(keyId, res.data.model);
       }
       return {
         success: true,
         status: 'active',
         provider: res.data?.provider || provider,
+        providerLabel: res.data?.providerLabel,
         model: res.data?.model,
+        availableModels: Array.isArray(res.data?.availableModels) ? res.data.availableModels : undefined,
+        capabilities: res.data?.capabilities,
         latencyMs,
         message: res.data?.message || `Hoạt động thực tế (${res.data?.model || provider})`,
       };
@@ -371,7 +613,9 @@ async function probeViaBackend(cleanKey: string, provider: AIProvider, preferred
       success: false,
       status,
       provider: res.data?.provider || provider,
+      providerLabel: res.data?.providerLabel,
       model: res.data?.model,
+      availableModels: Array.isArray(res.data?.availableModels) ? res.data.availableModels : undefined,
       latencyMs,
       message: res.data?.message || 'Xác thực API Key thất bại.',
     };
@@ -409,19 +653,16 @@ async function probeViaBackend(cleanKey: string, provider: AIProvider, preferred
   }
 }
 
-/**
- * Probe a single API key with in-flight deduplication and real quota verification.
- */
 export async function probeKeyRealtime(
   key: string,
-  options?: { preferredModel?: string; keyId?: string }
+  options?: { preferredModel?: string; keyId?: string; provider?: AIProvider; baseUrl?: string }
 ): Promise<KeyProbeResult> {
   const cleanKey = (key || '').trim();
   if (!cleanKey) {
     return {
       success: false,
       status: 'invalid',
-      provider: 'gemini',
+      provider: options?.provider || 'gemini',
       latencyMs: 0,
       message: 'Khóa API đang để trống.',
     };
@@ -430,47 +671,60 @@ export async function probeKeyRealtime(
     return {
       success: false,
       status: 'invalid',
-      provider: 'gemini',
+      provider: options?.provider || 'gemini',
       latencyMs: 0,
       message: 'Khóa đang bị ẩn. Vui lòng nhập lại khóa đầy đủ.',
     };
   }
 
+  const resolvedProvider: AIProvider =
+    options?.provider && isValidAIProvider(options.provider)
+      ? options.provider
+      : options?.baseUrl?.trim()
+        ? 'custom'
+        : detectProvider(cleanKey);
+
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
     return {
       success: false,
       status: 'network_error',
-      provider: detectProvider(cleanKey),
+      provider: resolvedProvider,
       latencyMs: 0,
       message: 'Thiết bị đang ngoại tuyến (Offline). Sẽ tự kiểm tra lại khi có mạng.',
     };
   }
 
-  const dedupId = options?.keyId || hashProbeDedupKey(cleanKey);
+  const dedupId = options?.keyId || hashProbeDedupKey(`${resolvedProvider}:${cleanKey}`);
   const existing = inFlightProbes.get(dedupId);
   if (existing) return existing;
 
-  if (cleanKey.startsWith('sk-')) {
-    return {
-      success: false,
-      status: 'invalid',
-      provider: 'gemini',
-      latencyMs: 0,
-      message: 'Buyo chỉ hỗ trợ khóa Google Gemini API (AIza... hoặc AQ...).',
-    };
-  }
-
   const preferredModel = options?.preferredModel;
   const keyId = options?.keyId;
+  const baseUrl = options?.baseUrl;
   const promise = (async (): Promise<KeyProbeResult> => {
-    // Gemini / Vertex Express (AQ.)
-    const direct = await probeGeminiDirect(cleanKey, preferredModel, keyId);
-    // Only fall back to backend proxy on genuine network/CORS/5xx failures - never on 429 quota or authoritative invalid
-    if (direct.status === 'network_error') {
-      const proxy = await probeViaBackend(cleanKey, 'gemini', preferredModel, keyId);
-      if (proxy.status !== 'network_error') return proxy;
+    if (baseUrl && isLocalhostBaseUrl(baseUrl)) {
+      const local = await probeLocalhostDirect(cleanKey, baseUrl);
+      return {
+        success: local.matched,
+        status: local.status,
+        provider: 'custom',
+        providerLabel: local.providerLabel,
+        model: local.model,
+        availableModels: local.availableModels,
+        capabilities: local.capabilities,
+        latencyMs: local.latencyMs,
+        message: local.message,
+      };
     }
-    return direct;
+    if (resolvedProvider === 'gemini' && !baseUrl) {
+      const direct = await probeGeminiDirect(cleanKey, preferredModel, keyId);
+      if (direct.status === 'network_error') {
+        const proxy = await probeViaBackend(cleanKey, 'gemini', preferredModel, keyId);
+        if (proxy.status !== 'network_error') return proxy;
+      }
+      return direct;
+    }
+    return probeViaBackend(cleanKey, resolvedProvider, preferredModel, keyId, baseUrl);
   })().finally(() => {
     inFlightProbes.delete(dedupId);
   });
@@ -479,15 +733,17 @@ export async function probeKeyRealtime(
   return promise;
 }
 
-/**
- * Probe a specific key item in the pool and immediately persist live status + UI event.
- */
 export async function probePoolItemRealtime(keyId: string): Promise<KeyProbeResult | null> {
   const item = getGeminiKeysPool().find((k) => k.id === keyId);
   if (!item) return null;
 
   updateGeminiKey(keyId, { status: 'checking' });
-  const res = await probeKeyRealtime(item.key, { preferredModel: item.model, keyId });
+  const res = await probeKeyRealtime(item.key, {
+    preferredModel: item.customModel || item.model,
+    keyId,
+    provider: item.provider,
+    baseUrl: item.baseUrl,
+  });
   const { projectGroupId, confidence } = resolveEffectiveProjectGroup(item);
   const nowIso = new Date().toISOString();
 
@@ -510,6 +766,7 @@ export async function probePoolItemRealtime(keyId: string): Promise<KeyProbeResu
       status: 'active',
       statusMessage: res.message,
       model: res.model || item.model,
+      ...(res.availableModels && res.availableModels.length > 0 ? { availableModels: res.availableModels } : {}),
       provider: res.provider || item.provider || detectProvider(item.key),
       latencyMs: res.latencyMs,
       lastCheckedAt: nowIso,
@@ -609,17 +866,19 @@ export async function probeAllKeysRealtime(options?: { onlyActive?: boolean; onl
 export function getFeatureCapabilities(pool: GeminiKeyItem[]): FeatureCapabilitySummary {
   const enabledKeys = pool.filter((k) => k.isActive && k.key.trim().length > 0 && !k.key.includes('••••'));
   const readyAny = enabledKeys.filter((k) => k.status === 'active' || k.status === 'unchecked');
-  const readyGemini = readyAny.filter(isGeminiCapableKey);
+  const readyVision = readyAny.filter(isVisionCapableKey);
+  const readyAudio = readyAny.filter(isAudioCapableKey);
   const quotaOnlyAny = enabledKeys.length > 0 && enabledKeys.every((k) => k.status === 'quota_exceeded');
-  const quotaOnlyGemini = enabledKeys.filter(isGeminiCapableKey).length > 0 && readyGemini.length === 0;
+  const quotaOnlyVision = enabledKeys.filter(isVisionCapableKey).length > 0 && readyVision.length === 0;
+  const quotaOnlyAudio = enabledKeys.filter(isAudioCapableKey).length > 0 && readyAudio.length === 0;
 
   return {
     writingTools:
       readyAny.length > 0
         ? {
             ready: true,
-            label: 'Sẵn sàng (AI)',
-            detail: `${readyAny.length} khóa khả dụng cho 9 công cụ soạn thảo`,
+            label: 'Sẵn sàng (Đa nhà cung cấp)',
+            detail: `${readyAny.length} khóa khả dụng cho 9 công cụ soạn thảo & AI Copilot`,
           }
         : {
             ready: false,
@@ -628,27 +887,38 @@ export function getFeatureCapabilities(pool: GeminiKeyItem[]): FeatureCapability
               ? 'Tất cả khóa đã chạm 429 - tự động dùng xử lý nội bộ'
               : 'Chưa có khóa hoạt động - đang dùng bộ xử lý offline dự phòng',
           },
-    imageOcr: readyGemini.length > 0
+    imageOcr: readyVision.length > 0
       ? {
           ready: true,
-          label: 'Sẵn sàng (Gemini Vision)',
-          detail: `${readyGemini.length} khóa Gemini hỗ trợ quét ảnh tốc độ cao`,
+          label: 'Sẵn sàng (Vision AI)',
+          detail: `${readyVision.length} khóa hỗ trợ quét ảnh & OCR tốc độ cao`,
         }
       : {
           ready: false,
-          label: quotaOnlyGemini ? 'Hết quota Gemini' : 'Cần khóa Gemini',
-          detail: 'Quét ảnh chính xác cao yêu cầu ít nhất 1 khóa Google Gemini (AIzaSy... / AQ...)',
+          label: quotaOnlyVision ? 'Hết quota Vision' : 'Cần khóa hỗ trợ ảnh',
+          detail: 'Quét ảnh chính xác cao yêu cầu ít nhất 1 khóa hỗ trợ Vision (Gemini, OpenAI, Claude, OpenRouter, Groq...)',
         },
-    liveTextRefine: readyGemini.length > 0
+    liveTextRefine: readyAny.length > 0
       ? {
           ready: true,
           label: 'Tesseract + AI Refine',
-          detail: 'Tự động hiệu đính dấu tiếng Việt & mã PO bằng Gemini Flash',
+          detail: 'Tự động hiệu đính dấu tiếng Việt & mã PO bằng mô hình AI đang kích hoạt',
         }
       : {
           ready: false,
           label: 'Chỉ Tesseract Offline',
           detail: 'Vẫn quét chữ offline trên ảnh nhưng không tự hiệu đính chính tả bằng AI',
+        },
+    voiceDictation: readyAudio.length > 0
+      ? {
+          ready: true,
+          label: 'Sẵn sàng (Talk-to-Text AI)',
+          detail: `${readyAudio.length} khóa hỗ trợ chuyển giọng nói (Gemini, OpenAI, Groq)`,
+        }
+      : {
+          ready: false,
+          label: quotaOnlyAudio ? 'Hết quota Audio' : 'Web Speech cục bộ',
+          detail: 'Dùng nhận diện giọng nói trình duyệt; thêm khóa Gemini, OpenAI hoặc Groq để nâng cao độ chính xác',
         },
   };
 }

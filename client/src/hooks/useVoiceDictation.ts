@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '@/lib/api';
+import { getGeminiKeysPool, detectProvider } from '@/services/geminiKeyPool';
+import { selectEligibleCredentials } from '@/services/aiResource/apiKeyScheduler';
 
 export type VoiceDictationLang = 'vi-VN' | 'en-US' | 'zh-CN' | 'ja-JP' | 'ko-KR' | 'auto';
 export type VoiceDictationEngine = 'live' | 'ai';
@@ -628,6 +630,13 @@ export function useVoiceDictation({ onFinalTranscript, onError }: UseVoiceDictat
           try {
             const audioDataUrl = await blobToDataUrl(blob);
             const apiKeys = readStoredGeminiKeys();
+            const audioEligible = selectEligibleCredentials(getGeminiKeysPool(), { requireAudio: true });
+            const credentials = audioEligible.map((c) => ({
+              key: c.item.key.trim(),
+              provider: c.item.provider || detectProvider(c.item.key),
+              ...(c.item.customModel || c.item.model ? { model: c.item.customModel || c.item.model } : {}),
+              ...(c.item.baseUrl ? { baseUrl: c.item.baseUrl } : {}),
+            }));
             const { data } = await api.post<{
               success?: boolean;
               text?: string;
@@ -638,6 +647,7 @@ export function useVoiceDictation({ onFinalTranscript, onError }: UseVoiceDictat
               {
                 audioDataUrl,
                 language: activeLang,
+                ...(credentials.length > 0 ? { credentials } : {}),
                 ...(apiKeys.length > 0 ? { apiKeys } : {}),
               },
               { suppressErrorToast: true }

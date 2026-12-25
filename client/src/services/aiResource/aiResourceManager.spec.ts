@@ -302,13 +302,18 @@ describe('Buyo AI Resource Manager', () => {
 
       expect(hasDuplicateGeminiKey(existingKey, 'k1')).toBe(true);
       expect(replaceGeminiKey('k1', existingKey).ok).toBe(false);
-      expect(replaceGeminiKey('k1', 'sk-invalid-provider-key').ok).toBe(false);
+      expect(replaceGeminiKey('k1', '   ').ok).toBe(false);
+
+      const anthropicRes = replaceGeminiKey('k1', 'sk-ant-api03-valid-test-key-123456');
+      expect(anthropicRes.ok).toBe(true);
+      expect(getGeminiKeysPool()[0].provider).toBe('anthropic');
 
       const okRes = replaceGeminiKey('k1', newValidKey, {
         projectGroupId: 'team-prod',
       });
       expect(okRes.ok).toBe(true);
       expect(getGeminiKeysPool()[0].key).toBe(newValidKey);
+      expect(getGeminiKeysPool()[0].provider).toBe('gemini');
       expect(getGeminiKeysPool()[0].status).toBe('unchecked');
       expect(getGeminiKeysPool()[0].projectGroupId).toBe('team-prod');
     });

@@ -45,14 +45,16 @@ describe('Real-Time Documentation & Legal Synchronization Gate', () => {
     expect(readme).not.toMatch(/\bTypeScript 5\b/);
     expect(readme).not.toMatch(/\bVite 6\b/);
 
-    // Block removed features and non-Gemini AI vendors
+    // Block removed features
     expect(readme).not.toMatch(/Snipping Tool|chụp cắt vùng màn hình|Picture-in-Picture|Tauri/i);
-    expect(readme).not.toMatch(/\b(OpenAI|Anthropic|DeepSeek)\b/i);
 
-    // Require current core capabilities
+    // Require current core capabilities including Universal Multi-Provider AI
     expect(readme).toContain('Thư mục');
     expect(readme).toContain('Talk-to-Text');
     expect(readme).toContain('Gemini');
+    expect(readme).toContain('OpenAI');
+    expect(readme).toContain('Anthropic Claude');
+    expect(readme).toContain('/api/ai/discover-key');
     expect(readme).not.toMatch(/[\u2013\u2014]/);
   });
 
@@ -73,6 +75,8 @@ describe('Real-Time Documentation & Legal Synchronization Gate', () => {
     expect(securityMd).toContain('Camera');
     expect(securityMd).toContain('Microphone');
     expect(securityMd).toContain('/api/ai/transcribe-audio');
+    expect(securityMd).toContain('/api/ai/discover-key');
+    expect(securityMd).toContain('validateCustomBaseUrl');
     expect(securityMd).toContain('po_folders');
     expect(securityMd).not.toMatch(/[\u2013\u2014]/);
   });

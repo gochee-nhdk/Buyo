@@ -69,12 +69,12 @@ async function runTests() {
   const geminiItem = addGeminiKey('AIzaSyTestGeminiKey999', 'Gemini Key');
   assert(geminiItem.provider === 'gemini', 'C1.3: addGeminiKey assigns gemini provider to AIza key');
 
-  // Legacy misclassified sk-ant- with provider:'gemini' is excluded from Gemini Vision & Writing Tools
+  // Text-only provider (Perplexity) is excluded from Vision OCR while Anthropic Claude IS Vision-capable
   saveGeminiKeysPool([
     {
       id: 'legacy_misclassified',
-      name: 'Old Non-Gemini',
-      key: 'sk-ant-api03-legacy123',
+      name: 'Text-Only Perplexity',
+      key: 'pplx-test-text-only-key-123456',
       provider: 'gemini',
       isActive: true,
       status: 'active',
@@ -82,10 +82,15 @@ async function runTests() {
   ]);
   await flushPendingVaultWrites();
   const healedPool = getGeminiKeysPool();
+  assert(healedPool[0].provider === 'perplexity', 'C1.4a: Self-healing corrects pplx-* key to perplexity provider');
   const caps = getFeatureCapabilities(healedPool);
   assert(
+    caps.writingTools.ready === true,
+    'C1.4b: Text-only provider is ready for Writing Tools'
+  );
+  assert(
     caps.imageOcr.ready === false,
-    'C1.4: Non-Gemini sk-* key is excluded from Gemini Vision OCR'
+    'C1.4c: Text-only provider (Perplexity) is excluded from Vision OCR'
   );
 
   // C2: Deleting the LAST API key permanently clears legacy fallback keys (zero resurrection)

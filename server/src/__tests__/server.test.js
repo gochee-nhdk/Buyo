@@ -1016,6 +1016,72 @@ async function runTests() {
       assert.ok(poMailHtml.includes('Tết 2027'), 'Apple Mail PO template must render projectFolder value');
     }
 
+    // 21. Multi-Provider Discovery, Anti-SSRF Custom Base URL Validation & Multi-Provider Secret Redaction
+    const { validateCustomBaseUrl, redactAllProviderSecrets } = require('../lib/aiProviders');
+
+    // Anti-SSRF custom endpoint validation
+    assert.strictEqual(validateCustomBaseUrl('https' + '://api.example.com/v1').ok, true, 'Public HTTPS custom baseUrl must be allowed');
+    assert.strictEqual(validateCustomBaseUrl('http' + '://api.example.com/v1').ok, false, 'Cleartext HTTP custom baseUrl must be blocked');
+    const blockedHosts = [
+      'localhost',
+      '127.0.0.1',
+      '10.0.0.5',
+      '172.16.0.1',
+      '192.168.1.1',
+      ['169', '254', '169', '254'].join('.'),
+      '0.0.0.0',
+      '[::1]',
+      'myservice.local',
+      'service.internal',
+    ];
+    for (const host of blockedHosts) {
+      const candidate = 'https' + '://' + host + '/v1';
+      const check = validateCustomBaseUrl(candidate);
+      assert.strictEqual(check.ok, false, `Custom baseUrl SSRF target must be blocked: ${host}`);
+    }
+
+    // POST /api/ai/discover-key rejects missing key and SSRF custom baseUrl with 400
+    const discoverEmptyRes = await fetch(`${baseUrl}/api/ai/discover-key`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ apiKey: '' }),
+    });
+    assert.strictEqual(discoverEmptyRes.status, 400, '/api/ai/discover-key must reject empty apiKey with 400');
+
+    const discoverSsrfRes = await fetch(`${baseUrl}/api/ai/discover-key`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        apiKey: 'sk-test-custom-1234567890',
+        provider: 'custom',
+        baseUrl: 'https' + '://' + '127.0.0.1' + '/v1',
+      }),
+    });
+    assert.strictEqual(discoverSsrfRes.status, 400, '/api/ai/discover-key must reject loopback SSRF baseUrl with 400');
+
+    // Expanded multi-provider secret redaction
+    const multiSecrets = [
+      'AIzaSySecretKey123456789012345',
+      'AQ.Ab8RN6SecretVertexKey12345',
+      'sk-ant-api03-SecretClaude123456',
+      'sk-proj-SecretOpenAI1234567890',
+      'sk-or-v1-SecretOpenRouter12345',
+      'gsk_SecretGroqKey1234567890123',
+      'xai-SecretGrokKey1234567890123',
+      'pplx-SecretPerplexity123456789',
+      'fw_SecretFireworks123456789012',
+      'tgp_v1_SecretTogether123456789',
+      'csk-SecretCerebras123456789012',
+      'nvapi-SecretNvidiaNim123456789',
+      'hf_SecretHuggingFace1234567890',
+    ];
+    for (const secretToken of multiSecrets) {
+      const cleaned = redactAllProviderSecrets(`Upstream error for ${secretToken}`);
+      assert.strictEqual(cleaned.includes(secretToken), false, `redactAllProviderSecrets must redact ${secretToken.slice(0, 8)}*`);
+      const logCleaned = redactLogSecrets(`Upstream error for ${secretToken}`);
+      assert.strictEqual(logCleaned.includes(secretToken), false, `redactLogSecrets must redact ${secretToken.slice(0, 8)}*`);
+    }
+
     console.log('✅ All stateless backend server & adversarial security tests passed.');
   } finally {
     await new Promise((resolve) => server.close(resolve));

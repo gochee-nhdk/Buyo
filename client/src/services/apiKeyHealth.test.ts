@@ -11,9 +11,16 @@ const store = new Map<string, string>();
 
 const {
   probeKeyRealtime,
+  discoverApiKeyRealtime,
   getFeatureCapabilities,
   __setApiKeyHealthTestOptionsForTests,
 } = await import('./apiKeyHealth');
+const {
+  classifyKeyPrefix,
+} = await import('./aiProviderRegistry');
+const {
+  selectEligibleCredentials,
+} = await import('./aiResource/apiKeyScheduler');
 
 __setApiKeyHealthTestOptionsForTests({ skipBackendRetries: true, retryAfterCapMs: 10 });
 
@@ -121,19 +128,28 @@ try {
   );
   console.log('[PASS] 4c. Auto-selected gemini-helium with minimal thinkingLevel on realtime probe');
 
-  // 5. Feature capabilities mapping
+  // 5. Feature capabilities mapping across multi-provider keys
   const capGemini = getFeatureCapabilities([
     { id: '1', name: 'K1', key: 'AIzaSy123456789012345678901234567890', provider: 'gemini', isActive: true, status: 'active' },
   ]);
   assert.strictEqual(capGemini.writingTools.ready, true);
   assert.strictEqual(capGemini.imageOcr.ready, true);
   assert.strictEqual(capGemini.liveTextRefine.ready, true);
+  assert.strictEqual(capGemini.voiceDictation?.ready, true);
 
-  const capNonGemini = getFeatureCapabilities([
-    { id: '2', name: 'K2', key: 'sk-legacy-12345678901234567890', provider: 'gemini', isActive: true, status: 'active' },
+  const capTextOnly = getFeatureCapabilities([
+    { id: '2', name: 'K2', key: 'pplx-12345678901234567890123456', provider: 'perplexity', isActive: true, status: 'active' },
   ]);
-  assert.strictEqual(capNonGemini.imageOcr.ready, false, 'Non-Gemini key cannot do Gemini Vision OCR');
-  console.log('[PASS] 5. Feature capabilities accurately exclude non-Gemini keys from Vision OCR');
+  assert.strictEqual(capTextOnly.writingTools.ready, true, 'Text-only provider supports Writing Tools');
+  assert.strictEqual(capTextOnly.imageOcr.ready, false, 'Text-only provider excluded from Vision OCR');
+  assert.strictEqual(capTextOnly.voiceDictation?.ready, false, 'Text-only provider excluded from Audio AI');
+
+  const capClaude = getFeatureCapabilities([
+    { id: '3', name: 'K3', key: 'sk-ant-api03-12345678901234567890', provider: 'anthropic', isActive: true, status: 'active' },
+  ]);
+  assert.strictEqual(capClaude.imageOcr.ready, true, 'Anthropic Claude supports Vision OCR');
+  assert.strictEqual(capClaude.voiceDictation?.ready, false, 'Anthropic Claude does not support Audio transcription');
+  console.log('[PASS] 5. Feature capabilities accurately map text, Vision OCR, and Audio AI across providers');
 
   // 6. Vertex AI Express (AQ.) key: preferredModel probed FIRST in 1 request instead of 4
   const aqCalls: string[] = [];
@@ -187,6 +203,61 @@ try {
   assert.strictEqual(r8.status, 'active', 'Transient single burst 429 should recover cleanly on backoff retry');
   assert.strictEqual(burstAttempts, 2, 'Should perform exactly 1 backoff retry');
   console.log('[PASS] 8. Transient burst 429 recovers cleanly on polite backoff retry');
+
+  // 9. Stage 1 deterministic prefix classifier across all major provider formats
+  assert.strictEqual(classifyKeyPrefix('AIzaSy1234567890').provider, 'gemini');
+  assert.strictEqual(classifyKeyPrefix('AQ.Ab8RN6Vertex').provider, 'gemini');
+  assert.strictEqual(classifyKeyPrefix('sk-ant-api03-xyz').provider, 'anthropic');
+  assert.strictEqual(classifyKeyPrefix('sk-or-v1-abc123').provider, 'openrouter');
+  assert.strictEqual(classifyKeyPrefix('sk-proj-abc123').provider, 'openai');
+  assert.strictEqual(classifyKeyPrefix('gsk_abc123456').provider, 'groq');
+  assert.strictEqual(classifyKeyPrefix('xai-abc123456').provider, 'xai');
+  assert.strictEqual(classifyKeyPrefix('pplx-abc123456').provider, 'perplexity');
+  assert.strictEqual(classifyKeyPrefix('fw_abc123456').provider, 'fireworks');
+  assert.strictEqual(classifyKeyPrefix('tgp_v1_abc123').provider, 'together');
+  assert.strictEqual(classifyKeyPrefix('csk-abc123456').provider, 'cerebras');
+  assert.strictEqual(classifyKeyPrefix('nvapi-abc123456').provider, 'nvidia');
+  assert.strictEqual(classifyKeyPrefix('hf_abc123456').provider, 'huggingface');
+  const ambigSk = classifyKeyPrefix('sk-generic1234567890');
+  assert.strictEqual(ambigSk.confidence, 'ambiguous');
+  assert.ok(ambigSk.candidates.includes('openai') && ambigSk.candidates.includes('deepseek'));
+  console.log('[PASS] 9. Stage 1 prefix classifier handles all exact and ambiguous provider prefixes');
+
+  // 10. Stage 2 discoverApiKeyRealtime zero-token live model discovery for Gemini
+  globalThis.fetch = (async (url: any) => {
+    if (String(url).includes('/v1beta/models')) {
+      return new Response(
+        JSON.stringify({
+          models: [
+            { name: 'models/embedding-001', supportedGenerationMethods: ['embedContent'] },
+            { name: 'models/gemini-2.5-flash', supportedGenerationMethods: ['generateContent'] },
+            { name: 'models/gemini-2.5-pro', supportedGenerationMethods: ['generateContent'] },
+          ],
+        }),
+        { status: 200 },
+      );
+    }
+    return new Response('{}', { status: 404 });
+  }) as any;
+  const disc = await discoverApiKeyRealtime('AIzaSyDISCOVER_TEST_1234567890');
+  assert.strictEqual(disc.matched, true);
+  assert.strictEqual(disc.provider, 'gemini');
+  assert.ok(disc.availableModels.includes('gemini-2.5-flash'));
+  assert.ok(!disc.availableModels.includes('embedding-001'), 'Non-chat embedding models must be filtered out');
+  console.log('[PASS] 10. discoverApiKeyRealtime filters non-chat models and ranks Gemini models');
+
+  // 11. Capability-aware credential scheduler (requireVision & requireAudio)
+  const multiPool = [
+    { id: 'd1', name: 'DeepSeek', key: 'sk-deepseek-123456', provider: 'deepseek' as const, isActive: true, status: 'active' as const },
+    { id: 'c1', name: 'Claude', key: 'sk-ant-api03-123456', provider: 'anthropic' as const, isActive: true, status: 'active' as const },
+    { id: 'g1', name: 'Groq', key: 'gsk_12345678901234', provider: 'groq' as const, isActive: true, status: 'active' as const },
+  ];
+  const visionEligible = selectEligibleCredentials(multiPool, { requireVision: true });
+  assert.ok(!visionEligible.some((k) => k.item.id === 'd1'), 'DeepSeek must be excluded from Vision requests');
+  assert.ok(visionEligible.some((k) => k.item.id === 'c1'), 'Claude must be eligible for Vision requests');
+  const audioEligible = selectEligibleCredentials(multiPool, { requireAudio: true });
+  assert.deepStrictEqual(audioEligible.map((k) => k.item.id), ['g1'], 'Only Groq is audio-eligible in this pool');
+  console.log('[PASS] 11. Capability-aware scheduler accurately filters text, vision, and audio keys');
 
   console.log('=== ALL API KEY HEALTH TESTS PASSED ===');
 } finally {

@@ -7,11 +7,11 @@
 ### **Gọn việc trọn nhịp**
 
 **Không gian làm việc & Quản lý PO nội bộ doanh nghiệp 100% Local-First (Pure Webapp / PWA)**  
-*Tập trung toàn bộ Quản lý Đơn mua hàng (PO) & Thư mục Dự án PO, Tài khoản phần mềm, Liên kết, Danh bạ cửa hàng/chi nhánh, Ghi chú nhanh đa phương tiện + Talk-to-Text, Việc cần làm, Hồ sơ doanh nghiệp, AI Google Gemini 4 Helium & Live Text OCR ngay trên trình duyệt - phản hồi tức thì 120fps, bảo mật tuyệt đối, sẵn sàng cho mọi doanh nghiệp.*
+*Tập trung toàn bộ Quản lý Đơn mua hàng (PO) & Thư mục Dự án PO, Tài khoản phần mềm, Liên kết, Danh bạ cửa hàng/chi nhánh, Ghi chú nhanh đa phương tiện + Talk-to-Text, Việc cần làm, Hồ sơ doanh nghiệp, AI đa nhà cung cấp (Google Gemini 4 Helium, OpenAI, Anthropic Claude, OpenRouter, Groq, DeepSeek, Grok...) & Live Text OCR ngay trên trình duyệt - phản hồi tức thì 120fps, bảo mật tuyệt đối, sẵn sàng cho mọi doanh nghiệp.*
 
 **[Truy cập ứng dụng trực tuyến: https://buyo-studio.vercel.app/](https://buyo-studio.vercel.app/)**
 
-`React 19 + React Compiler` • `TypeScript 7` • `Vite 8` • `Tailwind CSS 4` • `Zustand 5` • `100% Local-First IndexedDB` • `AES-GCM-256` • `Google Gemini 4 Helium` • `Pure Webapp / PWA`
+`React 19 + React Compiler` • `TypeScript 7` • `Vite 8` • `Tailwind CSS 4` • `Zustand 5` • `100% Local-First IndexedDB` • `AES-GCM-256` • `Multi-Provider AI (Gemini 4 Helium + 18 Presets + Custom)` • `Pure Webapp / PWA`
 
 [Giới thiệu](#-giới-thiệu-dự-án) •
 [Tính năng](#-hệ-sinh-thái-tính-năng) •
@@ -36,7 +36,7 @@
 | **📝 Ghi chú nhanh đa phương tiện & Talk-to-Text** | Tách biệt rõ Đính kèm ảnh (Chọn ảnh từ thiết bị / Chụp hình trực tiếp bằng Camera) vs. Đính kèm tệp, chuyển giọng nói thành văn bản đa ngôn ngữ & tiếng Việt, cùng 8 kiểu nền ghi chú sáng tạo. |
 | **🎨 Thẩm mỹ Apple HIG & Hiệu năng 120fps** | Ngữ pháp chuyển động bề mặt đặc chuẩn Apple 2027, tối ưu Mobile zero-auto-zoom, trình xem PDF Canvas `pdfjs-dist` mượt mà trên iOS/Mobile. |
 | **🛡️ An toàn dữ liệu & Sao lưu 3-2-1** | Khóa màn hình PIN 6 số, tự xóa clipboard sau 45 giây, sao lưu toàn diện `.buyobackup` mã hóa **AES-GCM-256** (gồm cả thư mục PO) và đồng bộ thư mục cục bộ. |
-| **🤖 AI Google Gemini 4 Helium (BYOK)** | Hỗ trợ nhóm khóa ưu tiên (priority API key pool) cho bóc tách PO, 9 công cụ biên tập, **Live Text OCR** siêu tốc và nhận diện giọng nói **Talk-to-Text**. |
+| **🤖 AI đa nhà cung cấp & Tự nhận diện khóa (BYOK)** | Hỗ trợ 18 nhà cung cấp AI (Google Gemini 4 Helium, OpenAI, Anthropic Claude, OpenRouter, Groq, DeepSeek, xAI Grok, Mistral...) + Endpoint tùy chỉnh / Ollama cục bộ; dán khóa tự nhận diện nhà cung cấp & danh sách model qua `/api/ai/discover-key` (0 token) kèm failover đa khóa cho PO, 9 công cụ biên tập, **Live Text OCR** và **Talk-to-Text**. |
 
 ---
 
@@ -88,8 +88,8 @@
   - **Hiển thị lũy tiến & Chế độ Offline:** Tự kết hợp `TextDetector` gốc của trình duyệt khi có sẵn để bôi chọn sớm, và tự chuyển sang **Tesseract.js WASM nội bộ** phát kết quả lũy tiến 2 cực sáng/tối (Dual-Polarity) khi mất mạng.
 - **Smart Chips tự động:** Tự trích xuất và cho phép bấm mở/gọi/copy nhanh **URL, Email, Số điện thoại/Zalo, Mã cửa hàng, Số tiền, Ngày tháng, Số tài khoản / MST**.
 
-### 7. AI Google Gemini 4 Helium & 9 công cụ Writing Tools
-Sử dụng độc quyền **Google Gemini** với **nhóm khóa API ưu tiên (Gemini 4 Helium priority API key pool)**, tự động chuyển đổi dự phòng (failover) giữa nhiều API Key và giám sát trạng thái key theo thời gian thực cho bóc tách PO, Live Text OCR, Talk-to-Text và 9 công cụ biên tập:
+### 7. AI đa nhà cung cấp (18 Presets + Endpoint tùy chỉnh) & 9 công cụ Writing Tools
+Hỗ trợ toàn diện **18 nhà cung cấp AI tích hợp** (**Google Gemini 4 Helium**, **OpenAI**, **Anthropic Claude**, **OpenRouter**, **Groq**, **DeepSeek**, **xAI Grok**, **Mistral**, **Perplexity**, **Together AI**, **Fireworks AI**, **Cohere**, **Alibaba Qwen**, **Moonshot Kimi**, **Zhipu GLM**, **Cerebras**, **NVIDIA NIM**, **Hugging Face**) cùng **Endpoint tùy chỉnh chuẩn OpenAI** (Azure OpenAI, Ollama, LM Studio, vLLM...) thông qua 3 giao thức chuẩn (`gemini`, `anthropic`, `openai-compatible`). Chỉ cần **dán API Key bất kỳ**, hệ thống tự động nhận diện nhà cung cấp và truy vấn danh sách model khả dụng qua `POST /api/ai/discover-key` (0 token suy luận), tự động lọc theo năng lực (Văn bản, OCR Ảnh, Giọng nói) và failover xuyên suốt nhóm khóa ưu tiên cho bóc tách PO, Live Text OCR, Talk-to-Text và 9 công cụ biên tập:
 
 | Công cụ | Ứng dụng thực tế |
 |---|---|
@@ -135,7 +135,7 @@ flowchart TD
 
     subgraph Stateless ["☁️ Dịch vụ Ngoại vi Stateless (Không lưu dữ liệu)"]
         SPA -->|"HTTPS /api/notifications/*"| Relay["Vercel Serverless api/ + Render server/\nNodemailer Gmail SMTP TLS • 6 Smart Apple Mail Templates • SSRF Guard"]
-        SPA -->|"HTTPS /api/ai/* + x-goog-api-key (BYOK)"| Gemini["Google Gemini API (Gemini 4 Helium Pool)\nPO Parsing • Writing Tools • Live Text OCR • Talk-to-Text"]
+        SPA -->|"HTTPS /api/ai/* (discover-key, verify-key, chat, ocr, audio)"| Gemini["Multi-Provider AI Relay (Gemini 4 Helium + 18 Presets + HTTPS Custom)\nPO Parsing • Writing Tools • Live Text OCR • Talk-to-Text • Anti-SSRF"]
     end
 ```
 
@@ -145,7 +145,7 @@ flowchart TD
 | **Frontend Core** | **React 19** (`19.3.x`) + **React Compiler** (`babel-plugin-react-compiler`), **TypeScript 7**, **Vite 8**, **Tailwind CSS 4** (`@tailwindcss/vite`), **Zustand 5**, React Router 7 |
 | **UI, Mobile & Motion** | `sf-symbols-lib`, ngữ pháp chuyển động bề mặt đặc Apple 2027 120fps (`motion.ts`), Mobile zero-auto-zoom (`>= 16px`), `react-hot-toast` |
 | **PDF, OCR, Voice & Tài liệu** | `pdfjs-dist` (trình xem PDF Canvas gốc cho iOS/Mobile & bóc tách PO offline), `tesseract.js` (WASM offline OCR), Web Speech API + `/api/ai/transcribe-audio` (Talk-to-Text), `xlsx-js-style`, `docx-preview`, `jszip`, `dompurify` |
-| **AI Provider (Độc quyền)** | **Google Gemini** (`Gemini 4 Helium` priority API key pool) qua `/api/ai/*` stateless proxy |
+| **AI đa nhà cung cấp (BYOK)** | **18 nhà cung cấp tích hợp** (`Google Gemini 4 Helium`, `OpenAI`, `Anthropic Claude`, `OpenRouter`, `Groq`, `DeepSeek`, `xAI Grok`...) + **Endpoint tùy chỉnh** (HTTPS công khai chống SSRF; `localhost`/Ollama chạy trực tiếp từ trình duyệt) với dán khóa tự nhận diện `/api/ai/discover-key` |
 | **Backend Stateless Relay** | Vercel Serverless Functions (`api/ai/[action].js`, `api/notifications/[action].js`) & Render Node.js Server (`server/src/`), `nodemailer`, `zod` |
 | **Kiểm thử & Chất lượng (QA)** | `vitest`, `oxlint`, `tsx` (`scripts/run-tests.mjs`), bộ kiểm thử hồi quy `releaseQa.test.ts` & `docsAndLegalSync.spec.ts` |
 | **PWA & Đa nền tảng** | 100% Pure Webapp/PWA với Service Worker chuẩn Network-First, bộ icon Buyo v4 tối ưu Windows, macOS, iOS và Android |
@@ -182,8 +182,8 @@ Xem hướng dẫn chi tiết từng bước tại **[`HUONG_DAN_SU_DUNG.md`](./
 - **Quản lý PO:** Tải hàng loạt PDF/ảnh PO, tạo **Thư mục Dự án PO**, dùng **Chọn tất cả** và kéo-thả nhiều PO vào thư mục dự án, xem chứng từ PDF trực tiếp trên Mobile/Desktop.
 - **Ghi chú nhanh (`Alt + N`):** Dùng nút **Ảnh** (**Chọn ảnh từ thiết bị** / **Chụp hình**), nút **Đính kèm tệp**, biểu tượng **Micro (Talk-to-Text)** để đọc thành chữ và chọn **Nền ghi chú** (8 kiểu nền).
 
-### Bước 3: Bật nhóm khóa AI Google Gemini 4 Helium & Email SMTP thông minh
-1. Vào **Cài đặt → Khóa AI (Gemini)** và dán một hoặc nhiều khóa **Google Gemini API** (lấy tại Google AI Studio) để kích hoạt priority pool cho PO Parsing, Writing Tools, Live Text OCR và Talk-to-Text AI.
+### Bước 3: Bật nhóm khóa AI đa nhà cung cấp & Email SMTP thông minh
+1. Vào **Cài đặt → Khóa AI** và dán một hoặc nhiều API Key bất kỳ (Google Gemini, OpenAI, Anthropic Claude, OpenRouter, Groq, DeepSeek, xAI Grok hoặc Endpoint tùy chỉnh). Buyo tự động nhận diện nhà cung cấp, nạp danh sách model khả dụng và bật failover cho PO Parsing, Writing Tools, Live Text OCR và Talk-to-Text AI.
 2. Vào **Cài đặt → Email SMTP** để cấu hình Gmail SMTP và bật 6 mẫu thông báo chuẩn Apple Mail.
 
 ### Bước 4: Thiết lập sao lưu an toàn 3-2-1

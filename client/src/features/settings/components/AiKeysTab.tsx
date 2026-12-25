@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   SFKey,
   SFCheckmarkCircleFill,
@@ -9,6 +9,8 @@ import {
   SFPlus,
   SFSparkles,
   SFSquareOnSquare,
+  SFChevronDown,
+  SFGlobe,
 } from '@/components/ui/AppleIcon';
 import {
   getGeminiKeysPool,
@@ -17,19 +19,31 @@ import {
   deleteGeminiKey,
   setPrimaryKey,
   type GeminiKeyItem,
+  type AIProvider,
 } from '@/services/writingToolsService';
+import {
+  AI_PROVIDER_LIST,
+  classifyKeyPrefix,
+  getProviderCapabilities,
+  getProviderDefinition,
+  isLocalhostBaseUrl,
+  normalizeBaseUrl,
+} from '@/services/aiProviderRegistry';
 import { VAULT_UNLOCKED_EVENT, VAULT_LOCKED_EVENT, flushPendingVaultWrites } from '@/services/localSecretVault';
 import {
+  discoverApiKeyRealtime,
   probePoolItemRealtime,
   probeAllKeysRealtime,
   getFeatureCapabilities,
   API_KEY_HEALTH_EVENT,
+  type KeyDiscoveryResult,
 } from '@/services/apiKeyHealth';
 import { getAiUsageSummary } from '@/services/aiResource/aiUsageService';
 import { resolveEffectiveProjectGroup } from '@/services/aiResource/quotaScopeManager';
 import { Button } from '@/components/ui/button';
 import { ConfirmDeleteDialog } from '@/components/ui/ConfirmDeleteDialog';
 import { AppleSwitch } from '@/components/ui/AppleCheckbox';
+import { AppleListbox } from '@/components/ui/AppleListbox';
 import { cn } from '@/lib/utils';
 import { copySensitiveToClipboard } from '@/lib/clipboardSecurity';
 import { triggerLiquidSpringClick } from '@/services/motionGuardian';
@@ -62,6 +76,15 @@ function formatRelativeAge(iso?: string, nowMs = Date.now()): string {
   return `${diffHr} giờ trước`;
 }
 
+function getCapabilityPills(provider?: AIProvider, model?: string): Array<{ id: string; label: string }> {
+  const caps = getProviderCapabilities(provider || 'gemini', model);
+  const pills: Array<{ id: string; label: string }> = [];
+  if (caps.text) pills.push({ id: 'text', label: 'Văn bản' });
+  if (caps.vision) pills.push({ id: 'vision', label: 'OCR Ảnh' });
+  if (caps.audio) pills.push({ id: 'audio', label: 'Giọng nói' });
+  return pills;
+}
+
 export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActive = true }) => {
   const [geminiKeys, setGeminiKeys] = useState<GeminiKeyItem[]>(() => getGeminiKeysPool());
   const [newKeyInput, setNewKeyInput] = useState('');
@@ -71,6 +94,17 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
   const [isAddingKey, setIsAddingKey] = useState(false);
   const [keyToDelete, setKeyToDelete] = useState<{ id: string; name: string } | null>(null);
   const [nowTick, setNowTick] = useState(() => Date.now());
+
+  // Instant paste-to-auto-detect & manual override state
+  const [isDiscovering, setIsDiscovering] = useState(false);
+  const [discoveryResult, setDiscoveryResult] = useState<KeyDiscoveryResult | null>(null);
+  const [discoveredForKey, setDiscoveredForKey] = useState<string>('');
+  const [selectedModel, setSelectedModel] = useState<string>('');
+  const [showAdvancedPanel, setShowAdvancedPanel] = useState(false);
+  const [manualProvider, setManualProvider] = useState<'' | AIProvider>('');
+  const [customBaseUrl, setCustomBaseUrl] = useState('');
+  const [customModelInput, setCustomModelInput] = useState('');
+  const discoverAbortRef = useRef<AbortController | null>(null);
 
   // Subscribe to real-time health updates from background monitor and local secret vault
   useEffect(() => {
@@ -83,7 +117,6 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
     window.addEventListener(VAULT_LOCKED_EVENT, syncFromStorage);
     window.addEventListener('storage', syncFromStorage);
 
-    // Sync immediately on mount in case initVault() resolved between initial render and effect commit
     syncFromStorage();
 
     return () => {
@@ -106,16 +139,114 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
     };
   }, [isActive]);
 
+  // Stage 1: Instant 0ms prefix classification
+  const stage1Prefix = useMemo(() => {
+    const trimmed = newKeyInput.trim();
+    if (!trimmed) return null;
+    return classifyKeyPrefix(trimmed);
+  }, [newKeyInput]);
+
+  // Stage 2: Debounced (~350ms), abortable live provider & model discovery
+  useEffect(() => {
+    const cleanKey = newKeyInput.trim();
+    const cleanBaseUrl = customBaseUrl.trim();
+    const effectiveProvider = manualProvider || undefined;
+
+    if (discoverAbortRef.current) {
+      discoverAbortRef.current.abort();
+      discoverAbortRef.current = null;
+    }
+
+    if (cleanKey.length < 8) {
+      setIsDiscovering(false);
+      setDiscoveryResult(null);
+      setDiscoveredForKey('');
+      setSelectedModel('');
+      return;
+    }
+
+    if (effectiveProvider === 'custom' && !cleanBaseUrl) {
+      setIsDiscovering(false);
+      setDiscoveryResult(null);
+      setDiscoveredForKey('');
+      return;
+    }
+
+    const controller = new AbortController();
+    discoverAbortRef.current = controller;
+    setIsDiscovering(true);
+
+    const timer = window.setTimeout(async () => {
+      try {
+        const result = await discoverApiKeyRealtime(cleanKey, {
+          provider: effectiveProvider,
+          baseUrl: effectiveProvider === 'custom' || cleanBaseUrl ? cleanBaseUrl : undefined,
+          signal: controller.signal,
+        });
+        if (controller.signal.aborted) return;
+        setDiscoveryResult(result);
+        setDiscoveredForKey(cleanKey);
+        if (result.model) {
+          setSelectedModel(result.model);
+        } else if (result.availableModels.length > 0) {
+          setSelectedModel(result.availableModels[0]);
+        }
+      } catch {
+        if (!controller.signal.aborted) {
+          setDiscoveryResult(null);
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setIsDiscovering(false);
+        }
+      }
+    }, 350);
+
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [newKeyInput, manualProvider, customBaseUrl]);
+
+  const effectiveResolvedProvider: AIProvider | null = useMemo(() => {
+    if (manualProvider) return manualProvider;
+    if (customBaseUrl.trim()) return 'custom';
+    if (discoveryResult?.provider) return discoveryResult.provider;
+    if (stage1Prefix?.provider) return stage1Prefix.provider;
+    return null;
+  }, [manualProvider, customBaseUrl, discoveryResult, stage1Prefix]);
+
+  const availableModelChoices = useMemo(() => {
+    const models = new Set<string>();
+    if (discoveryResult?.availableModels?.length) {
+      for (const m of discoveryResult.availableModels) models.add(m);
+    }
+    if (effectiveResolvedProvider) {
+      const def = getProviderDefinition(effectiveResolvedProvider);
+      if (def.defaultModel) models.add(def.defaultModel);
+      for (const m of def.fallbackModels) models.add(m);
+    }
+    if (customModelInput.trim()) {
+      models.add(customModelInput.trim());
+    }
+    return Array.from(models);
+  }, [discoveryResult, effectiveResolvedProvider, customModelInput]);
+
+  const providerSelectOptions = useMemo(
+    () => [
+      { value: '', label: 'Tự động nhận diện (Khuyên dùng)' },
+      ...AI_PROVIDER_LIST.map((p) => ({
+        value: p.id,
+        label: p.label,
+      })),
+    ],
+    [],
+  );
+
   const handleAddGeminiKey = async () => {
     const key = newKeyInput.trim();
     if (!key) {
-      const msg = 'Vui lòng nhập Google Gemini API Key.';
-      setNewKeyError(msg);
-      toast.error(msg);
-      return;
-    }
-    if (key.startsWith('sk-')) {
-      const msg = 'Buyo chỉ hỗ trợ khóa Google Gemini API (bắt đầu bằng AIzaSy... hoặc AQ.Ab...).';
+      const msg = 'Vui lòng dán API Key từ nhà cung cấp AI bất kỳ.';
       setNewKeyError(msg);
       toast.error(msg);
       return;
@@ -127,26 +258,102 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
       return;
     }
 
+    const cleanBaseUrl = customBaseUrl.trim();
+    if (manualProvider === 'custom' && !cleanBaseUrl) {
+      const msg = 'Vui lòng nhập Base URL cho Endpoint tùy chỉnh (ví dụ: https://api.example.com/v1 hoặc http://localhost:11434/v1).';
+      setNewKeyError(msg);
+      setShowAdvancedPanel(true);
+      toast.error(msg);
+      return;
+    }
+
     setNewKeyError(null);
     setIsAddingKey(true);
     try {
-      const newItem = addGeminiKey(key);
+      let resolvedDiscovery = discoveredForKey === key ? discoveryResult : null;
+
+      // Trigger discovery on submit if not yet completed for this key
+      if (!resolvedDiscovery) {
+        resolvedDiscovery = await discoverApiKeyRealtime(key, {
+          provider: manualProvider || undefined,
+          baseUrl: manualProvider === 'custom' || cleanBaseUrl ? cleanBaseUrl : undefined,
+        });
+      }
+
+      const finalProvider: AIProvider =
+        manualProvider ||
+        (cleanBaseUrl ? 'custom' : resolvedDiscovery?.provider || stage1Prefix?.provider || 'gemini');
+
+      const def = getProviderDefinition(finalProvider);
+      const finalModel =
+        customModelInput.trim() ||
+        selectedModel.trim() ||
+        resolvedDiscovery?.model ||
+        def.defaultModel;
+
+      const finalModels = Array.from(
+        new Set(
+          [
+            finalModel,
+            ...(resolvedDiscovery?.availableModels || []),
+            ...def.fallbackModels,
+          ].filter(Boolean),
+        ),
+      );
+
+      const finalBaseUrl =
+        finalProvider === 'custom' || cleanBaseUrl
+          ? normalizeBaseUrl(cleanBaseUrl)
+          : undefined;
+
+      const isAlreadyVerified = Boolean(resolvedDiscovery?.matched && resolvedDiscovery.status === 'active');
+
+      const newItem = addGeminiKey(key, undefined, {
+        provider: finalProvider,
+        baseUrl: finalBaseUrl,
+        model: finalModel,
+        customModel: customModelInput.trim() || undefined,
+        availableModels: finalModels,
+        status: isAlreadyVerified ? 'active' : 'unchecked',
+        statusMessage: isAlreadyVerified ? resolvedDiscovery?.message : undefined,
+        latencyMs: isAlreadyVerified ? resolvedDiscovery?.latencyMs : undefined,
+        lastCheckedAt: isAlreadyVerified ? new Date().toISOString() : undefined,
+      });
+
       await flushPendingVaultWrites();
       setGeminiKeys(getGeminiKeysPool());
       setNewKeyInput('');
-      const addToastId = `add-key-${newItem.id}`;
-      toast.loading(`Đang kiểm tra ${newItem.name}...`, { id: addToastId });
+      setDiscoveryResult(null);
+      setDiscoveredForKey('');
+      setSelectedModel('');
+      setManualProvider('');
+      setCustomBaseUrl('');
+      setCustomModelInput('');
 
+      const addToastId = `add-key-${newItem.id}`;
+
+      if (isAlreadyVerified) {
+        toast.success(
+          `${newItem.name}: Sẵn sàng (${def.label} • ${finalModel}${resolvedDiscovery?.latencyMs ? ` • ${resolvedDiscovery.latencyMs}ms` : ''})`,
+          { id: addToastId },
+        );
+        return;
+      }
+
+      toast.loading(`Đang kiểm tra ${newItem.name} (${def.shortLabel})...`, { id: addToastId });
       setTestingKeyId(newItem.id);
       const res = await probePoolItemRealtime(newItem.id);
       await flushPendingVaultWrites();
       setGeminiKeys(getGeminiKeysPool());
       if (res?.status === 'active') {
-        toast.success(`${newItem.name}: Sẵn sàng (${res.model || 'Gemini Flash'} • ${res.latencyMs}ms)`, { id: addToastId });
+        toast.success(
+          `${newItem.name}: Sẵn sàng (${res.providerLabel || def.label} • ${res.model || finalModel} • ${res.latencyMs}ms)`,
+          { id: addToastId },
+        );
       } else if (res?.status === 'quota_exceeded') {
-        toast(`${newItem.name}: Đã chạm hạn mức 429 - Sẵn sàng chuyển dự phòng.`, { icon: '⚠️', id: addToastId });
+        toast(`${newItem.name}: Đã chạm hạn mức 429 - Sẵn sàng chuyển dự phòng.`, { id: addToastId });
       } else if (res?.status === 'network_error') {
-        toast(`${newItem.name}: Lỗi mạng khi kiểm tra, sẽ tự quét lại khi có mạng.`, { icon: '⚠️', id: addToastId });
+        toast(`${newItem.name}: Lỗi mạng khi kiểm tra, sẽ tự quét lại khi có mạng.`, { id: addToastId });
       } else if (res) {
         toast.error(`${newItem.name}: ${res.message}`, { id: addToastId });
       } else {
@@ -179,6 +386,13 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
     }
   };
 
+  const handleChangeKeyModel = (item: GeminiKeyItem, nextModel: string) => {
+    if (!nextModel || nextModel === item.model) return;
+    updateGeminiKey(item.id, { model: nextModel });
+    setGeminiKeys(getGeminiKeysPool());
+    toast.success(`${item.name}: Đã chuyển model sang ${nextModel}.`);
+  };
+
   const handleTestSingleGeminiKey = async (item: GeminiKeyItem) => {
     setTestingKeyId(item.id);
     try {
@@ -186,12 +400,13 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
       setGeminiKeys(getGeminiKeysPool());
       if (!res) return;
 
+      const def = getProviderDefinition(item.provider || 'gemini');
       if (res.status === 'active') {
-        toast.success(`${item.name}: Hoạt động tốt! (${res.model || 'Gemini Flash'} • ${res.latencyMs}ms)`);
+        toast.success(`${item.name}: Hoạt động tốt! (${res.providerLabel || def.shortLabel} • ${res.model || def.defaultModel} • ${res.latencyMs}ms)`);
       } else if (res.status === 'quota_exceeded') {
-        toast('Khóa đã hết hạn mức (429) - Hệ thống sẽ dùng khóa dự phòng!', { icon: '⚠️' });
+        toast('Khóa đã hết hạn mức (429) - Hệ thống sẽ dùng khóa dự phòng.');
       } else if (res.status === 'network_error') {
-        toast(`${item.name}: ${res.message}`, { icon: '⚠️' });
+        toast(`${item.name}: ${res.message}`);
       } else {
         toast.error(`${item.name}: ${res.message}`);
       }
@@ -202,11 +417,11 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
 
   const handleTestAllGeminiKeys = async () => {
     if (geminiKeys.length === 0) {
-      toast('Chưa có khóa API nào để kiểm tra.', { icon: 'ℹ️' });
+      toast('Chưa có khóa API nào để kiểm tra.');
       return;
     }
     setIsTestingAllKeys(true);
-    toast.loading('Đang quét trạng thái thực tế (real-time) toàn bộ khóa API...', { id: 'test-all-keys' });
+    toast.loading('Đang quét trạng thái thực tế toàn bộ khóa API...', { id: 'test-all-keys' });
     try {
       const tested = await probeAllKeysRealtime();
       setGeminiKeys(tested);
@@ -217,9 +432,9 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
       if (activeCount > 0) {
         toast.success(`Quét xong: ${activeCount} khóa sẵn sàng, ${quotaCount} hết quota${networkCount ? `, ${networkCount} lỗi mạng` : ''}.`);
       } else if (networkCount > 0) {
-        toast(`Không thể kết nối mạng để kiểm tra ${networkCount} khóa. Hãy thử lại khi mạng ổn định.`, { icon: '⚠️' });
+        toast(`Không thể kết nối mạng để kiểm tra ${networkCount} khóa. Hãy thử lại khi mạng ổn định.`);
       } else {
-        toast('Quét xong: Chưa có khóa nào còn hạn mức hoạt động.', { icon: '⚠️' });
+        toast('Quét xong: Chưa có khóa nào còn hạn mức hoạt động.');
       }
     } catch (err: any) {
       toast.dismiss('test-all-keys');
@@ -236,6 +451,52 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
   const capabilities = useMemo(() => getFeatureCapabilities(geminiKeys), [geminiKeys]);
   const usageSummary = useMemo(() => getAiUsageSummary(), [geminiKeys, nowTick]);
 
+  const featureMatrix = useMemo(() => {
+    const voiceCap = capabilities.voiceDictation || {
+      ready: false,
+      label: 'Web Speech',
+      detail: 'Thêm khóa Gemini, OpenAI hoặc Groq để bật nhận diện giọng nói AI.',
+    };
+    return [
+      {
+        id: 'writing',
+        title: 'AI Soạn thảo',
+        pill: capabilities.writingTools.ready
+          ? 'Sẵn sàng'
+          : capabilities.writingTools.label.toLowerCase().includes('quota')
+          ? 'Hết quota'
+          : 'Offline',
+        cap: capabilities.writingTools,
+      },
+      {
+        id: 'ocr',
+        title: 'Quét OCR ảnh',
+        pill: capabilities.imageOcr.ready
+          ? 'Vision'
+          : capabilities.imageOcr.label.toLowerCase().includes('quota')
+          ? 'Hết quota'
+          : 'Cần Vision',
+        cap: capabilities.imageOcr,
+      },
+      {
+        id: 'livetext',
+        title: 'Live Text AI',
+        pill: capabilities.liveTextRefine.ready ? 'AI + OCR' : 'Offline',
+        cap: capabilities.liveTextRefine,
+      },
+      {
+        id: 'voice',
+        title: 'Giọng nói AI',
+        pill: voiceCap.ready ? 'Audio AI' : 'Trình duyệt',
+        cap: voiceCap,
+      },
+    ];
+  }, [capabilities]);
+
+  const detectedProviderDef = effectiveResolvedProvider
+    ? getProviderDefinition(effectiveResolvedProvider)
+    : null;
+
   return (
     <div className="space-y-6">
       <div className="glass-material rounded-[22px] p-6 shadow-xs space-y-5">
@@ -243,7 +504,7 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
           <div className="flex items-center gap-2">
             <SFKey size={18} className="text-[#0071e3] dark:text-[#2997ff]" />
             <h3 className="text-[15px] font-semibold text-[#1d1d1f] dark:text-white">
-              Khóa API Gemini
+              Khóa API AI đa nhà cung cấp
             </h3>
           </div>
 
@@ -286,7 +547,7 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
               onClick={handleTestAllGeminiKeys}
               disabled={isTestingAllKeys || geminiKeys.length === 0}
               icon={<SFArrowClockwise size={13} className={isTestingAllKeys ? 'animate-spin' : ''} />}
-              title="Quét chủ động (tiêu thụ 1 token mỗi khóa) để xác thực hạn mức thực tế"
+              title="Quét chủ động để xác thực trạng thái và danh sách model thực tế của toàn bộ khóa"
             >
               {isTestingAllKeys ? 'Đang quét…' : 'Quét tất cả'}
             </Button>
@@ -294,35 +555,8 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
         </div>
 
         {/* Per-Feature AI Readiness Matrix - Apple System Settings HIG */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-stretch">
-          {[
-            {
-              id: 'writing',
-              title: 'AI Soạn thảo',
-              pill: capabilities.writingTools.ready
-                ? 'Sẵn sàng'
-                : capabilities.writingTools.label.toLowerCase().includes('quota')
-                ? 'Hết quota'
-                : 'Offline',
-              cap: capabilities.writingTools,
-            },
-            {
-              id: 'ocr',
-              title: 'Quét OCR ảnh',
-              pill: capabilities.imageOcr.ready
-                ? 'Vision'
-                : capabilities.imageOcr.label.toLowerCase().includes('quota')
-                ? 'Hết quota'
-                : 'Cần Gemini',
-              cap: capabilities.imageOcr,
-            },
-            {
-              id: 'livetext',
-              title: 'Live Text AI',
-              pill: capabilities.liveTextRefine.ready ? 'AI + OCR' : 'Offline',
-              cap: capabilities.liveTextRefine,
-            },
-          ].map(({ id, title, pill, cap }) => (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 items-stretch">
+          {featureMatrix.map(({ id, title, pill, cap }) => (
             <div
               key={id}
               title={cap.detail}
@@ -338,14 +572,14 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
                     'inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 text-[11px] font-medium leading-none',
                     cap.ready
                       ? 'text-[#1d8348] dark:text-[#30d158]'
-                      : 'text-[#c97200] dark:text-[#ffb340]'
+                      : 'text-[#c97200] dark:text-[#ffb340]',
                   )}
                 >
                   <span
                     aria-hidden="true"
                     className={cn(
                       'w-1.5 h-1.5 rounded-full shrink-0',
-                      cap.ready ? 'bg-[#34c759]' : 'bg-[#ff9500]'
+                      cap.ready ? 'bg-[#34c759]' : 'bg-[#ff9500]',
                     )}
                   />
                   <span>{pill}</span>
@@ -380,9 +614,9 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
         )}
 
         <p className="text-[12px] text-[#6e6e73] dark:text-[#a1a1a6] leading-relaxed">
-          Khóa API lưu cục bộ trên trình duyệt (tùy chọn mã hóa kèm tệp{' '}
+          Hỗ trợ 18 nhà cung cấp AI phổ biến (Google Gemini, OpenAI, Anthropic Claude, OpenRouter, Groq, DeepSeek, xAI Grok, Mistral, Perplexity, Together, Fireworks, Cohere, Qwen, Moonshot, Zhipu, Cerebras, NVIDIA NIM, Hugging Face) cùng Endpoint tùy chỉnh chuẩn OpenAI. Khóa lưu 100% cục bộ trong kho bí mật trình duyệt (hỗ trợ mã hóa kèm tệp{' '}
           <code className="font-mono text-[11px] px-1 py-0.5 rounded bg-black/[0.045] dark:bg-white/[0.08] text-[#1d1d1f] dark:text-[#f5f5f7]">.buyobackup</code>
-          ) và gửi qua header <code className="font-mono text-[11px] px-1 py-0.5 rounded bg-black/[0.045] dark:bg-white/[0.08] text-[#1d1d1f] dark:text-[#f5f5f7]">x-goog-api-key</code>. Trạng thái được cập nhật thụ động qua các lần dùng thật để tránh tốn quota; bấm Quét tất cả khi cần kiểm tra chủ động.
+          ) và tự động chuyển dự phòng khi chạm hạn mức.
         </p>
 
         {/* Grouped Inset Key List - Apple System Settings */}
@@ -392,8 +626,8 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
               <SFKey size={20} />
             </div>
             <p className="text-[14px] font-semibold text-[#1d1d1f] dark:text-white">Chưa có khóa API nào</p>
-            <p className="text-[12px] text-[#6e6e73] dark:text-[#a1a1a6] mt-1 max-w-sm mx-auto">
-              Thêm khóa Google Gemini API bên dưới để kích hoạt AI Soạn thảo, Quét OCR ảnh và Live Text AI.
+            <p className="text-[12px] text-[#6e6e73] dark:text-[#a1a1a6] mt-1 max-w-md mx-auto">
+              Dán API Key bất kỳ bên dưới - Buyo tự động nhận diện nhà cung cấp, danh sách model và kích hoạt AI Soạn thảo, OCR ảnh, Live Text AI cùng Giọng nói AI.
             </p>
           </div>
         ) : (
@@ -401,7 +635,25 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
             {geminiKeys.map((item, idx) => {
               const isPrimary = idx === 0;
               const isTesting = testingKeyId === item.id || item.status === 'checking';
+              const providerId: AIProvider = item.provider || 'gemini';
+              const providerDef = getProviderDefinition(providerId);
+              const capPills = getCapabilityPills(providerId, item.model);
+              const modelOptions = Array.from(
+                new Set(
+                  [
+                    item.model,
+                    item.customModel,
+                    ...(item.availableModels || []),
+                    providerDef.defaultModel,
+                    ...providerDef.fallbackModels,
+                  ].filter((m): m is string => Boolean(m && m.trim())),
+                ),
+              );
+
               const metaParts: string[] = [];
+              if (item.baseUrl) {
+                metaParts.push(isLocalhostBaseUrl(item.baseUrl) ? `Local (${item.baseUrl})` : item.baseUrl);
+              }
               if (item.status !== 'active' && item.statusMessage) {
                 metaParts.push(item.statusMessage);
               }
@@ -415,11 +667,11 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
                   className={cn(
                     'px-4 py-3.5 transition-colors duration-150',
                     isPrimary && 'bg-[#0071e3]/[0.025] dark:bg-[#0a84ff]/[0.05]',
-                    !item.isActive && 'opacity-55'
+                    !item.isActive && 'opacity-55',
                   )}
                 >
-                  <div className="flex items-center justify-between gap-3 flex-wrap sm:flex-nowrap">
-                    <div className="min-w-0 flex-1 space-y-1.5">
+                  <div className="flex items-start justify-between gap-3 flex-wrap sm:flex-nowrap">
+                    <div className="min-w-0 flex-1 space-y-2">
                       <div className="flex items-center gap-2 flex-wrap">
                         <span className="text-[13.5px] font-semibold tracking-[-0.01em] text-[#1d1d1f] dark:text-[#f5f5f7]">
                           {item.name}
@@ -429,11 +681,22 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
                             Mặc định
                           </span>
                         )}
-                        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#6e6e73] dark:text-[#a1a1a6]">
-                          <GeminiLogo className="w-3 h-3 shrink-0" />
-                          <span>{item.provider || 'Gemini'}</span>
+                        <span
+                          className={cn(
+                            'inline-flex items-center gap-1 text-[10.5px] font-semibold px-2 py-0.5 rounded-full',
+                            providerDef.badgeBgClass,
+                            providerDef.badgeTextClass,
+                          )}
+                        >
+                          {providerId === 'gemini' ? (
+                            <GeminiLogo className="w-3 h-3 shrink-0" />
+                          ) : (
+                            <SFSparkles size={10.5} className="shrink-0" />
+                          )}
+                          <span>{providerDef.label}</span>
                         </span>
-                        {(() => {
+
+                        {providerId === 'gemini' && (() => {
                           const pg = resolveEffectiveProjectGroup(item);
                           return (
                             <span
@@ -454,11 +717,6 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
                           <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-[#34c759]/12 dark:bg-[#30d158]/16 text-[11px] font-medium text-[#1d8348] dark:text-[#30d158] tabular-nums">
                             <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-[#34c759] shrink-0" />
                             <span>Hoạt động</span>
-                            {item.model && (
-                              <span className="font-mono text-[10.5px] text-[#146c37] dark:text-[#5de37d]">
-                                • {item.model}
-                              </span>
-                            )}
                             {typeof item.latencyMs === 'number' && item.latencyMs > 0 && (
                               <span className="text-[10.5px] opacity-85">
                                 • {item.latencyMs}ms
@@ -494,7 +752,7 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
                         )}
                       </div>
 
-                      <div className="flex items-center gap-2.5 flex-wrap">
+                      <div className="flex items-center gap-2 flex-wrap">
                         <div className="inline-flex items-center gap-1.5 font-mono text-[12px] text-[#1d1d1f] dark:text-[#f5f5f7] bg-white dark:bg-white/[0.07] border border-black/[0.08] dark:border-white/[0.1] px-2.5 py-1 rounded-lg max-w-full overflow-hidden">
                           <span className="truncate">
                             {item.key.length > 10
@@ -520,15 +778,40 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
                           </button>
                         </div>
 
-                        {metaParts.length > 0 && (
-                          <span className="text-[11.5px] text-[#86868b] dark:text-[#98989f] tabular-nums">
-                            {metaParts.join(' · ')}
-                          </span>
+                        {modelOptions.length > 0 && (
+                          <div className="min-w-[160px] max-w-[240px]">
+                            <AppleListbox
+                              compact
+                              value={item.model || modelOptions[0]}
+                              onChange={(val) => handleChangeKeyModel(item, val)}
+                              options={modelOptions}
+                              placeholder="Chọn model..."
+                              triggerClassName="py-1 px-2.5 text-[11.5px] font-mono rounded-lg"
+                              popoverWidth={260}
+                            />
+                          </div>
                         )}
+
+                        <div className="flex items-center gap-1 flex-wrap">
+                          {capPills.map((cap) => (
+                            <span
+                              key={cap.id}
+                              className="text-[10px] font-medium px-1.5 py-0.5 rounded-md bg-black/[0.045] dark:bg-white/[0.08] text-[#555558] dark:text-[#c7c7cc]"
+                            >
+                              {cap.label}
+                            </span>
+                          ))}
+                        </div>
                       </div>
+
+                      {metaParts.length > 0 && (
+                        <p className="text-[11.5px] text-[#86868b] dark:text-[#98989f] tabular-nums truncate">
+                          {metaParts.join(' · ')}
+                        </p>
+                      )}
                     </div>
 
-                    <div className="flex items-center gap-1.5 shrink-0">
+                    <div className="flex items-center gap-1.5 shrink-0 pt-0.5">
                       <button
                         type="button"
                         onClick={() => handleTestSingleGeminiKey(item)}
@@ -579,72 +862,58 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
           </div>
         )}
 
+        {/* Paste-and-Go Add API Key Section */}
         <div className="pt-4 border-t border-[#e0e0e0] dark:border-white/10 space-y-3.5">
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <h4 className="text-[13px] font-semibold text-[#1d1d1f] dark:text-white flex items-center gap-1.5">
               <SFPlus size={13} className="text-[#0071e3] dark:text-[#2997ff]" />
-              <span>Thêm khóa Gemini API</span>
+              <span>Thêm khóa API mới</span>
             </h4>
-            <a
-              href="https://aistudio.google.com/app/apikey"
-              target="_blank"
-              rel="noopener noreferrer"
-              title="Lấy khóa Google Gemini API miễn phí tại Google AI Studio"
-              className="touch-manipulation inline-flex items-center gap-1.5 whitespace-nowrap text-[11.5px] font-medium px-2.5 py-1 rounded-full bg-[#0071e3]/[0.08] hover:bg-[#0071e3]/[0.14] text-[#0071e3] dark:text-[#2997ff] transition-[background-color,transform] duration-180 ease-spring active:scale-95"
-            >
-              <SFKey size={11.5} />
-              <span>Google AI Studio ↗</span>
-            </a>
-          </div>
-
-          <div className="p-3.5 rounded-2xl bg-black/[0.02] dark:bg-white/[0.03] border border-black/5 dark:border-white/5 space-y-2">
-            <p className="text-[12px] font-semibold text-[#1d1d1f] dark:text-white flex items-center gap-1.5">
-              <SFSparkles size={13} className="text-[#0071e3] dark:text-[#2997ff]" />
-              <span>Cách lấy khóa Google Gemini API trong 3 bước:</span>
-            </p>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11.5px] text-[#555558] dark:text-[#a1a1a6]">
-              <div className="p-2.5 rounded-xl bg-white dark:bg-white/5 border border-black/5 dark:border-white/5 space-y-0.5">
-                <span className="font-semibold text-[#0071e3] dark:text-[#2997ff]">Bước 1:</span>
-                <p>Nhấp vào liên kết <strong>Google AI Studio</strong> ở góc trên và đăng nhập bằng tài khoản Google.</p>
-              </div>
-              <div className="p-2.5 rounded-xl bg-white dark:bg-white/5 border border-black/5 dark:border-white/5 space-y-0.5">
-                <span className="font-semibold text-[#0071e3] dark:text-[#2997ff]">Bước 2:</span>
-                <p>Bấm nút <strong>Create API key</strong> (Tạo khóa API) rồi chọn tạo khóa mới cho dự án.</p>
-              </div>
-              <div className="p-2.5 rounded-xl bg-white dark:bg-white/5 border border-black/5 dark:border-white/5 space-y-0.5">
-                <span className="font-semibold text-[#0071e3] dark:text-[#2997ff]">Bước 3:</span>
-                <p>Sao chép mã khóa từ Google AI Studio (bắt đầu bằng <strong>AIzaSy...</strong> hoặc <strong>AQ.Ab...</strong>), dán vào ô bên dưới và bấm <strong>Thêm khóa</strong>.</p>
-              </div>
+            <div className="flex items-center gap-2 flex-wrap">
+              <a
+                href={detectedProviderDef?.docsUrl || 'https://aistudio.google.com/app/apikey'}
+                target="_blank"
+                rel="noopener noreferrer"
+                title="Mở trang quản lý khóa API của nhà cung cấp"
+                className="touch-manipulation inline-flex items-center gap-1.5 whitespace-nowrap text-[11.5px] font-medium px-2.5 py-1 rounded-full bg-[#0071e3]/[0.08] hover:bg-[#0071e3]/[0.14] text-[#0071e3] dark:text-[#2997ff] transition-[background-color,transform] duration-180 ease-spring active:scale-95"
+              >
+                <SFKey size={11.5} />
+                <span>{detectedProviderDef ? `${detectedProviderDef.shortLabel} Console ↗` : 'Google AI Studio ↗'}</span>
+              </a>
             </div>
           </div>
 
-          <div className="space-y-1.5">
+          <div className="space-y-2.5">
             <div className="flex items-center gap-2">
               <div className="relative flex-1">
                 <div className="absolute left-3.5 top-1/2 -translate-y-1/2 flex items-center gap-1.5 pointer-events-none">
-                  <GeminiLogo className="w-4 h-4" />
+                  {effectiveResolvedProvider === 'gemini' ? (
+                    <GeminiLogo className="w-4 h-4" />
+                  ) : (
+                    <SFKey size={14} className="text-[#0071e3] dark:text-[#2997ff]" />
+                  )}
                 </div>
                 <input
                   type="password"
                   value={newKeyInput}
-                  aria-label="Google Gemini API Key"
+                  aria-label="API Key đa nhà cung cấp"
                   aria-invalid={Boolean(newKeyError)}
                   aria-describedby={newKeyError ? 'ai-key-input-error' : undefined}
                   onChange={(e) => {
                     setNewKeyInput(e.target.value);
                     if (newKeyError) setNewKeyError(null);
                   }}
-                  placeholder="Dán mã Google Gemini API Key (AIzaSy... hoặc AQ.Ab...)"
+                  placeholder="Dán API Key bất kỳ (Gemini, OpenAI, Claude, OpenRouter, Groq, DeepSeek, Grok...)"
                   className={cn(
-                    'w-full pl-9 pr-3.5 py-2 text-[13px] font-mono rounded-xl bg-white dark:bg-white/10 border outline-none text-[#1d1d1f] dark:text-white placeholder-[#86868b] focus-visible:ring-2 transition-colors',
+                    'w-full pl-9 pr-3.5 py-2 text-[16px] sm:text-[13px] font-mono rounded-xl bg-white dark:bg-white/10 border outline-none text-[#1d1d1f] dark:text-white placeholder-[#86868b] focus-visible:ring-2 transition-colors',
                     newKeyError
                       ? 'border-[#ff3b30] dark:border-[#ff453a] focus:border-[#ff3b30] dark:focus:border-[#ff453a] focus-visible:ring-[#ff3b30]/25'
-                      : 'border-black/15 dark:border-white/15 focus:border-[#0071e3] dark:focus:border-[#2997ff] focus-visible:ring-[#0071e3]/25'
+                      : 'border-black/15 dark:border-white/15 focus:border-[#0071e3] dark:focus:border-[#2997ff] focus-visible:ring-[#0071e3]/25',
                   )}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') {
                       e.preventDefault();
-                      handleAddGeminiKey();
+                      void handleAddGeminiKey();
                     }
                   }}
                 />
@@ -652,15 +921,105 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
               <Button
                 variant="glassProminent"
                 size="sm"
-                onClick={handleAddGeminiKey}
+                onClick={() => void handleAddGeminiKey()}
                 disabled={isAddingKey || !newKeyInput.trim()}
                 icon={<SFPlus size={13} />}
-                title="Thêm khóa Google Gemini API"
+                title="Thêm khóa API vào hệ thống"
                 className="rounded-full px-4 h-[38px] whitespace-nowrap"
               >
                 {isAddingKey ? 'Đang thêm…' : 'Thêm khóa'}
               </Button>
             </div>
+
+            {/* Live Paste-to-Auto-Detect Status Bar */}
+            {(isDiscovering || discoveryResult || (newKeyInput.trim().length >= 8 && stage1Prefix?.provider)) && (
+              <div
+                aria-live="polite"
+                className={cn(
+                  'rounded-2xl px-3.5 py-2.5 border text-[12px] space-y-2.5 transition-colors duration-180',
+                  isDiscovering
+                    ? 'bg-[#0071e3]/[0.05] dark:bg-[#0a84ff]/[0.08] border-[#0071e3]/20 dark:border-[#0a84ff]/25 text-[#1d1d1f] dark:text-[#f5f5f7]'
+                    : discoveryResult?.matched
+                    ? 'bg-[#34c759]/[0.07] dark:bg-[#30d158]/[0.1] border-[#34c759]/25 dark:border-[#30d158]/30 text-[#1d1d1f] dark:text-[#f5f5f7]'
+                    : discoveryResult && !discoveryResult.matched
+                    ? 'bg-amber-500/[0.08] dark:bg-amber-400/[0.1] border-amber-500/25 dark:border-amber-400/25 text-[#7d4900] dark:text-[#ffd479]'
+                    : 'bg-black/[0.025] dark:bg-white/[0.04] border-black/[0.07] dark:border-white/[0.08] text-[#555558] dark:text-[#c7c7cc]',
+                )}
+              >
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div className="flex items-center gap-2 min-w-0">
+                    {isDiscovering ? (
+                      <>
+                        <SFArrowClockwise size={13} className="shrink-0 animate-spin text-[#0071e3] dark:text-[#2997ff]" />
+                        <span className="font-medium">
+                          Đang tự động nhận diện nhà cung cấp và model...
+                        </span>
+                      </>
+                    ) : discoveryResult?.matched ? (
+                      <>
+                        <SFCheckmarkCircleFill size={14} className="shrink-0 text-[#1d8348] dark:text-[#30d158]" />
+                        <span className="font-semibold text-[#1d8348] dark:text-[#30d158] tabular-nums">
+                          Đã nhận diện: {discoveryResult.providerLabel}
+                          {selectedModel ? ` • ${selectedModel}` : ''}
+                          {discoveryResult.latencyMs > 0 ? ` • ${discoveryResult.latencyMs}ms` : ''}
+                        </span>
+                      </>
+                    ) : discoveryResult ? (
+                      <>
+                        <SFExclamationmarkTriangleFill size={14} className="shrink-0 text-amber-600 dark:text-amber-400" />
+                        <span className="font-medium">{discoveryResult.message}</span>
+                      </>
+                    ) : stage1Prefix?.provider ? (
+                      <>
+                        <SFSparkles size={13} className="shrink-0 text-[#0071e3] dark:text-[#2997ff]" />
+                        <span>
+                          Nhận diện nhanh tiền tố: <strong>{getProviderDefinition(stage1Prefix.provider).label}</strong>
+                        </span>
+                      </>
+                    ) : null}
+                  </div>
+
+                  {discoveryResult?.matched && discoveryResult.provider && (
+                    <div className="flex items-center gap-1 flex-wrap">
+                      {getCapabilityPills(discoveryResult.provider, selectedModel || discoveryResult.model).map((cap) => (
+                        <span
+                          key={cap.id}
+                          className="text-[10.5px] font-medium px-2 py-0.5 rounded-full bg-white/85 dark:bg-black/30 border border-black/[0.06] dark:border-white/[0.1] text-[#1d1d1f] dark:text-[#f5f5f7]"
+                        >
+                          {cap.label}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Inline Apple Model Selector populated from live discovery */}
+                {!isDiscovering && availableModelChoices.length > 0 && (
+                  <div className="flex items-center gap-2.5 flex-wrap pt-1 border-t border-black/[0.06] dark:border-white/[0.08]">
+                    <span className="text-[11.5px] font-medium text-[#555558] dark:text-[#a1a1a6] shrink-0">
+                      Model mặc định:
+                    </span>
+                    <div className="flex-1 min-w-[200px] max-w-[340px]">
+                      <AppleListbox
+                        compact
+                        value={selectedModel || availableModelChoices[0]}
+                        onChange={(val) => setSelectedModel(val)}
+                        options={availableModelChoices}
+                        placeholder="Chọn model AI..."
+                        triggerClassName="py-1.5 px-3 text-[12px] font-mono rounded-xl"
+                        popoverWidth={320}
+                      />
+                    </div>
+                    <span className="text-[11px] text-[#6e6e73] dark:text-[#98989f]">
+                      {discoveryResult?.availableModels?.length
+                        ? `${discoveryResult.availableModels.length} model khả dụng`
+                        : 'Danh sách model gợi ý'}
+                    </span>
+                  </div>
+                )}
+              </div>
+            )}
+
             {newKeyError && (
               <p
                 id="ai-key-input-error"
@@ -670,6 +1029,75 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
                 {newKeyError}
               </p>
             )}
+
+            {/* Collapsible Manual Provider / Custom Endpoint Panel */}
+            <div className="pt-1">
+              <button
+                type="button"
+                onClick={() => setShowAdvancedPanel((prev) => !prev)}
+                aria-expanded={showAdvancedPanel}
+                className="touch-manipulation inline-flex items-center gap-1.5 text-[12px] font-medium text-[#0071e3] dark:text-[#2997ff] hover:underline cursor-pointer"
+              >
+                <SFGlobe size={12.5} />
+                <span>Chọn nhà cung cấp / Endpoint tùy chỉnh</span>
+                <SFChevronDown
+                  size={11}
+                  className={cn('transition-transform duration-180', showAdvancedPanel && 'rotate-180')}
+                />
+              </button>
+
+              {showAdvancedPanel && (
+                <div className="mt-2.5 p-3.5 rounded-2xl bg-black/[0.025] dark:bg-white/[0.04] border border-black/[0.06] dark:border-white/[0.08] space-y-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="space-y-1">
+                      <label className="text-[11.5px] font-medium text-[#555558] dark:text-[#a1a1a6] block">
+                        Nhà cung cấp AI
+                      </label>
+                      <AppleListbox
+                        compact
+                        value={manualProvider}
+                        onChange={(val) => setManualProvider(val as '' | AIProvider)}
+                        options={providerSelectOptions}
+                        placeholder="Tự động nhận diện"
+                        triggerClassName="py-2 px-3 text-[12.5px] rounded-xl w-full"
+                        popoverWidth={280}
+                      />
+                    </div>
+
+                    <div className="space-y-1">
+                      <label className="text-[11.5px] font-medium text-[#555558] dark:text-[#a1a1a6] block">
+                        Model ID tùy chọn
+                      </label>
+                      <input
+                        type="text"
+                        value={customModelInput}
+                        onChange={(e) => setCustomModelInput(e.target.value)}
+                        placeholder="Để trống để tự chọn model tốt nhất"
+                        className="w-full px-3 py-2 text-[16px] sm:text-[12.5px] font-mono rounded-xl bg-white dark:bg-white/10 border border-black/15 dark:border-white/15 outline-none text-[#1d1d1f] dark:text-white placeholder-[#86868b] focus:border-[#0071e3] dark:focus:border-[#2997ff] transition-colors"
+                      />
+                    </div>
+                  </div>
+
+                  {(manualProvider === 'custom' || customBaseUrl.trim().length > 0) && (
+                    <div className="space-y-1">
+                      <label className="text-[11.5px] font-medium text-[#555558] dark:text-[#a1a1a6] block">
+                        Base URL chuẩn OpenAI-Compatible
+                      </label>
+                      <input
+                        type="url"
+                        value={customBaseUrl}
+                        onChange={(e) => setCustomBaseUrl(e.target.value)}
+                        placeholder="https://api.example.com/v1 hoặc http://localhost:11434/v1"
+                        className="w-full px-3 py-2 text-[16px] sm:text-[12.5px] font-mono rounded-xl bg-white dark:bg-white/10 border border-black/15 dark:border-white/15 outline-none text-[#1d1d1f] dark:text-white placeholder-[#86868b] focus:border-[#0071e3] dark:focus:border-[#2997ff] transition-colors"
+                      />
+                      <p className="text-[11px] text-[#6e6e73] dark:text-[#98989f] leading-relaxed">
+                        Endpoint đám mây bắt buộc dùng HTTPS công khai (chống SSRF). Endpoint cục bộ như Ollama hoặc LM Studio (<code>http://localhost</code>) được gọi trực tiếp từ trình duyệt của bạn, không đi qua máy chủ trung gian.
+                      </p>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
           </div>
         </div>
       </div>
@@ -677,7 +1105,7 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
       <ConfirmDeleteDialog
         isOpen={Boolean(keyToDelete)}
         title="Xóa khóa API?"
-        message="Hệ thống sẽ không thể sử dụng khóa API này để dự phòng khi gọi Google Gemini hoặc OCR nữa. Hành động này không thể hoàn tác."
+        message="Hệ thống sẽ không thể sử dụng khóa API này cho các tính năng AI hoặc dự phòng nữa. Hành động này không thể hoàn tác."
         itemLabel={keyToDelete?.name}
         confirmText="Xóa khóa"
         cancelText="Hủy"

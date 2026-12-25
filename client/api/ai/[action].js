@@ -7,6 +7,20 @@ import {
   OCR_REFINE_SYSTEM_INSTRUCTION,
   buildOcrRefinePrompt,
 } from '../_lib/writingPrompts.js';
+import {
+  isValidProviderId,
+  getProviderConfig,
+  classifyKeyPrefix,
+  validateCustomBaseUrl,
+  redactAllProviderSecrets,
+} from '../_lib/aiProviders.js';
+import {
+  discoverApiKeyOnServer,
+  verifyNonGeminiKey,
+  invokeProviderText,
+  invokeProviderVision,
+  invokeProviderAudio,
+} from '../_lib/aiProtocolClient.js';
 
 const EPHEMERAL_CACHE_SALT = crypto.randomBytes(32);
 const CACHE_KEY_INFO = Buffer.from('buyo-ai-cache-v1', 'utf8');
@@ -25,10 +39,7 @@ function isSafeApiKey(value) {
 }
 
 function redactSecrets(text) {
-  return String(text || '')
-    .replace(/AIza[0-9A-Za-z_-]{10,}/g, '[REDACTED_KEY]')
-    .replace(/sk-[a-zA-Z0-9_-]{10,}/g, '[REDACTED_KEY]')
-    .replace(/AQ\.[a-zA-Z0-9_-]{10,}/g, '[REDACTED_KEY]');
+  return redactAllProviderSecrets(text);
 }
 
 const ALLOWED_IMAGE_MIMES = new Set([
@@ -106,15 +117,30 @@ const EXCLUDED_GEMINI_MODEL_TOKENS = [
   'carbon',
 ];
 
+const credentialItemSchema = z.object({
+  key: z.string().trim().min(1).max(500),
+  provider: z.string().trim().max(50).optional(),
+  model: z.string().trim().max(160).optional(),
+  baseUrl: z.string().trim().max(512).optional(),
+});
+
+const discoverKeySchema = z.object({
+  apiKey: z.string().trim().min(1, 'Vui lòng cung cấp API Key').max(500),
+  provider: z.string().trim().max(50).optional(),
+  baseUrl: z.string().trim().max(512).optional(),
+});
+
 const verifyKeySchema = z.object({
   apiKey: z.string().trim().max(500).optional(),
   provider: z.string().trim().max(50).optional(),
-  model: z.string().trim().max(120).optional(),
+  model: z.string().trim().max(160).optional(),
+  baseUrl: z.string().trim().max(512).optional(),
 });
 
 const writingToolSchema = z.object({
   text: z.string().min(1, 'Nội dung văn bản không được để trống').max(100000),
   action: z.string().trim().max(80).optional(),
+  credentials: z.array(credentialItemSchema).max(20).optional(),
   apiKeys: z.array(z.string().max(500)).max(20).optional(),
   apiKey: z.string().max(500).optional(),
 });
@@ -124,12 +150,14 @@ const refineOcrLinesSchema = z.object({
     .array(z.string().max(2000))
     .min(1, 'Danh sách dòng OCR không được để trống')
     .max(200, 'Tối đa 200 dòng mỗi lần hiệu đính'),
+  credentials: z.array(credentialItemSchema).max(20).optional(),
   apiKeys: z.array(z.string().max(500)).max(20).optional(),
   apiKey: z.string().max(500).optional(),
 });
 
 const extractImageTextSchema = z.object({
   imageDataUrl: z.string().min(20, 'Dữ liệu ảnh không hợp lệ').max(4 * 1024 * 1024),
+  credentials: z.array(credentialItemSchema).max(20).optional(),
   apiKeys: z.array(z.string().max(500)).max(20).optional(),
   apiKey: z.string().max(500).optional(),
 });
@@ -138,6 +166,7 @@ const chatSchema = z.object({
   message: z.string().min(1, 'Tin nhắn không được để trống').max(50000),
   conversationId: z.string().max(120).optional(),
   previousInteractionId: z.string().max(200).optional(),
+  credentials: z.array(credentialItemSchema).max(20).optional(),
   apiKeys: z.array(z.string().max(500)).max(20).optional(),
   apiKey: z.string().max(500).optional(),
 });
@@ -356,23 +385,60 @@ function parseRefinedOcrJson(rawText, expectedLength) {
   }
 }
 
-async function resolveCandidateKeys(_req, { apiKeys, apiKey }) {
-  const raw = [
-    ...(Array.isArray(apiKeys) ? apiKeys : []),
-    apiKey,
-  ];
-  return Array.from(
-    new Set(
-      raw
-        .filter(isSafeApiKey)
-        .map((k) => k.trim())
-    )
-  );
+function resolveCandidateCredentials(_req, { credentials, apiKeys, apiKey }) {
+  const out = [];
+  const seen = new Set();
+  if (Array.isArray(credentials)) {
+    for (const item of credentials) {
+      if (!item || !isSafeApiKey(item.key)) continue;
+      const cleanKey = item.key.trim();
+      const explicitProvider = isValidProviderId(item.provider) ? item.provider : null;
+      const detected = explicitProvider || (item.baseUrl ? 'custom' : classifyKeyPrefix(cleanKey).provider || 'gemini');
+      const dedupeKey = `${detected}:${cleanKey}`;
+      if (seen.has(dedupeKey)) continue;
+      seen.add(dedupeKey);
+      out.push({
+        key: cleanKey,
+        provider: detected,
+        model: item.model ? String(item.model).trim() : undefined,
+        baseUrl: item.baseUrl ? String(item.baseUrl).trim() : undefined,
+      });
+    }
+  }
+  const raw = [...(Array.isArray(apiKeys) ? apiKeys : []), apiKey];
+  for (const k of raw) {
+    if (!isSafeApiKey(k)) continue;
+    const cleanKey = k.trim();
+    const detected = classifyKeyPrefix(cleanKey).provider || 'gemini';
+    const dedupeKey = `${detected}:${cleanKey}`;
+    if (seen.has(dedupeKey)) continue;
+    seen.add(dedupeKey);
+    out.push({ key: cleanKey, provider: detected });
+  }
+  return out;
 }
 
 async function handleAiRoute(req, res, pathname) {
   if (!checkRateLimit(req, res, 'ai:proxy', { max: 60, windowMs: 5 * 60 * 1000 })) {
     return;
+  }
+
+  // POST /ai/discover-key
+  if (pathname === '/ai/discover-key' && req.method === 'POST') {
+    const parsed = discoverKeySchema.safeParse(req.body || {});
+    if (!parsed.success) {
+      return sendError(res, 400, 'ValidationError', parseZodError(parsed.error));
+    }
+    const { apiKey, provider, baseUrl } = parsed.data;
+    if (!isSafeApiKey(apiKey)) {
+      return sendError(res, 400, 'ValidationError', 'API key không hợp lệ hoặc chứa ký tự không được phép');
+    }
+    if (provider === 'custom' || (baseUrl && !provider)) {
+      const check = validateCustomBaseUrl(baseUrl);
+      if (!check.ok) return sendError(res, 400, 'ValidationError', check.error);
+    }
+    const result = await discoverApiKeyOnServer({ apiKey, provider, baseUrl });
+    return res.status(200).json(result);
   }
 
   // POST /ai/verify-key
@@ -388,21 +454,28 @@ async function handleAiRoute(req, res, pathname) {
     }
 
     const cleanKey = key.trim();
-    const cleanProvider = (parsed.data.provider || '').toLowerCase().trim();
+    const rawProvider = (parsed.data.provider || '').toLowerCase().trim();
+    const baseUrl = parsed.data.baseUrl ? parsed.data.baseUrl.trim() : undefined;
+    const classified = classifyKeyPrefix(cleanKey);
+    const resolvedProvider = isValidProviderId(rawProvider)
+      ? rawProvider
+      : baseUrl
+        ? 'custom'
+        : classified.provider || 'gemini';
     const model =
       parsed.data.model && SAFE_MODEL_NAME_RE.test(parsed.data.model)
         ? parsed.data.model
         : undefined;
 
-    if (
-      (cleanProvider && cleanProvider !== 'gemini') ||
-      cleanKey.startsWith('sk-')
-    ) {
-      return res.status(400).json({
-        success: false,
-        provider: 'gemini',
-        message: 'Buyo chỉ hỗ trợ khóa Google Gemini API (bắt đầu bằng AIza... hoặc AQ...).',
-      });
+    if (resolvedProvider !== 'gemini') {
+      if (resolvedProvider === 'custom') {
+        const check = validateCustomBaseUrl(baseUrl);
+        if (!check.ok) {
+          return res.status(400).json({ success: false, status: 'invalid', provider: 'custom', message: check.error });
+        }
+      }
+      const verified = await verifyNonGeminiKey({ provider: resolvedProvider, apiKey: cleanKey, model: parsed.data.model, baseUrl });
+      return res.status(verified.httpStatus).json(verified.body);
     }
 
     // Google Gemini / Vertex AI Express (AQ.*) - ALWAYS verifies real quota with 1-token generateContent
@@ -621,14 +694,14 @@ async function handleAiRoute(req, res, pathname) {
       return sendError(res, 400, 'ValidationError', parseZodError(parsed.error));
     }
 
-    const { imageDataUrl, apiKeys, apiKey } = parsed.data;
-    const uniqueKeys = await resolveCandidateKeys(req, { apiKeys, apiKey });
-    const geminiKeys = uniqueKeys.filter((k) => !k.startsWith('sk-'));
-    if (geminiKeys.length === 0) {
+    const { imageDataUrl, credentials, apiKeys, apiKey } = parsed.data;
+    const allCreds = resolveCandidateCredentials(req, { credentials, apiKeys, apiKey });
+    const visionCreds = allCreds.filter((c) => getProviderConfig(c.provider).capabilities.vision);
+    if (visionCreds.length === 0) {
       return sendAiFailure(
         res,
         'NO_KEY',
-        'Chưa cấu hình Gemini API Key. Vui lòng cài đặt khóa API trong Cài đặt → API Key.'
+        'Chưa cấu hình API Key hỗ trợ nhận diện ảnh (Vision/OCR). Vui lòng thêm khóa trong Cài đặt → API Key.'
       );
     }
 
@@ -646,8 +719,29 @@ async function handleAiRoute(req, res, pathname) {
     let lastErr = null;
     let lastErrorCode = 'UPSTREAM_ERROR';
 
-    for (let kIdx = 0; kIdx < geminiKeys.length && attempts < MAX_AI_ATTEMPTS; kIdx++) {
-      const k = geminiKeys[kIdx];
+    for (let kIdx = 0; kIdx < visionCreds.length && attempts < MAX_AI_ATTEMPTS; kIdx++) {
+      const cred = visionCreds[kIdx];
+      const k = cred.key;
+      if (cred.provider !== 'gemini') {
+        const remaining = deadline - Date.now();
+        if (remaining <= 500) { lastErrorCode = 'TIMEOUT'; lastErr = 'Quá thời gian chờ xử lý OCR'; break; }
+        attempts++;
+        const result = await invokeProviderVision({
+          provider: cred.provider, apiKey: k, model: cred.model, baseUrl: cred.baseUrl,
+          prompt: ocrPrompt, mimeType, base64Data, maxTokens: 4096, timeoutMs: Math.min(PER_ATTEMPT_TIMEOUT_MS, remaining),
+        });
+        if (result.ok) {
+          const extracted = result.text || '';
+          return res.status(200).json({
+            success: true, text: extracted === '[KHÔNG CÓ VĂN BẢN]' ? '' : extracted,
+            noText: !extracted || extracted === '[KHÔNG CÓ VĂN BẢN]', model: result.model,
+            provider: cred.provider, usedKeyIndex: kIdx, fallbackKeyUsed: kIdx > 0,
+          });
+        }
+        lastErr = result.error;
+        lastErrorCode = classifyAiError(result.status, result.error, result.err);
+        continue;
+      }
       const models = await discoverBestGeminiModels(k);
       const endpointsToTry = getGeminiGenerateContentEndpoints(k);
       for (const buildUrl of endpointsToTry) {
@@ -726,15 +820,10 @@ async function handleAiRoute(req, res, pathname) {
       return sendError(res, 400, 'ValidationError', parseZodError(parsed.error));
     }
 
-    const { lines, apiKeys, apiKey } = parsed.data;
-    const uniqueKeys = await resolveCandidateKeys(req, { apiKeys, apiKey });
-    const geminiKeys = uniqueKeys.filter((k) => !k.startsWith('sk-'));
-    if (geminiKeys.length === 0) {
-      return sendAiFailure(
-        res,
-        'NO_KEY',
-        'Chưa cấu hình Gemini API Key để hiệu đính OCR.'
-      );
+    const { lines, credentials, apiKeys, apiKey } = parsed.data;
+    const candidateCreds = resolveCandidateCredentials(req, { credentials, apiKeys, apiKey });
+    if (candidateCreds.length === 0) {
+      return sendAiFailure(res, 'NO_KEY', 'Chưa cấu hình API Key để hiệu đính OCR.');
     }
 
     const prompt = buildOcrRefinePrompt(lines);
@@ -743,8 +832,31 @@ async function handleAiRoute(req, res, pathname) {
     let lastErr = null;
     let lastErrorCode = 'UPSTREAM_ERROR';
 
-    for (let kIdx = 0; kIdx < geminiKeys.length && attempts < MAX_AI_ATTEMPTS; kIdx++) {
-      const k = geminiKeys[kIdx];
+    for (let kIdx = 0; kIdx < candidateCreds.length && attempts < MAX_AI_ATTEMPTS; kIdx++) {
+      const cred = candidateCreds[kIdx];
+      const k = cred.key;
+      if (cred.provider !== 'gemini') {
+        const remaining = deadline - Date.now();
+        if (remaining <= 500) { lastErrorCode = 'TIMEOUT'; lastErr = 'Quá thời gian chờ hiệu đính OCR'; break; }
+        attempts++;
+        const result = await invokeProviderText({
+          provider: cred.provider, apiKey: k, model: cred.model, baseUrl: cred.baseUrl,
+          systemPrompt: OCR_REFINE_SYSTEM_INSTRUCTION, userPrompt: prompt, temperature: 0.1, maxTokens: 4096,
+          timeoutMs: Math.min(PER_ATTEMPT_TIMEOUT_MS, remaining),
+        });
+        if (result.ok) {
+          const refinedLines = parseRefinedOcrJson(result.text, lines.length);
+          if (refinedLines) {
+            return res.status(200).json({ success: true, lines: refinedLines, model: result.model, provider: cred.provider, usedKeyIndex: kIdx, fallbackKeyUsed: kIdx > 0 });
+          }
+          lastErr = 'Số lượng dòng OCR sau hiệu đính không khớp với đầu vào';
+          lastErrorCode = 'LENGTH_MISMATCH';
+          continue;
+        }
+        lastErr = result.error;
+        lastErrorCode = classifyAiError(result.status, result.error, result.err);
+        continue;
+      }
       const models = await discoverBestGeminiModels(k);
       const endpointsToTry = getGeminiGenerateContentEndpoints(k);
       for (const buildUrl of endpointsToTry) {
@@ -823,20 +935,16 @@ async function handleAiRoute(req, res, pathname) {
   }
 
   // POST /ai/writing-tool
-  if (pathname === '/ai/writing-tool' && req.method === 'POST') {
+  if ((pathname === '/ai/writing-tool' || pathname === '/ai/writing-tools') && req.method === 'POST') {
     const parsed = writingToolSchema.safeParse(req.body || {});
     if (!parsed.success) {
       return sendError(res, 400, 'ValidationError', parseZodError(parsed.error));
     }
 
-    const { text, action = 'proofread', apiKeys, apiKey } = parsed.data;
-    const uniqueKeys = await resolveCandidateKeys(req, { apiKeys, apiKey });
-    if (uniqueKeys.length === 0) {
-      return sendAiFailure(
-        res,
-        'NO_KEY',
-        'Chưa cấu hình API Key. Vui lòng cài đặt khóa API.'
-      );
+    const { text, action = 'proofread', credentials, apiKeys, apiKey } = parsed.data;
+    const candidateCreds = resolveCandidateCredentials(req, { credentials, apiKeys, apiKey });
+    if (candidateCreds.length === 0) {
+      return sendAiFailure(res, 'NO_KEY', 'Chưa cấu hình API Key. Vui lòng cài đặt khóa API.');
     }
 
     const prompt = buildWritingPrompt(action, text);
@@ -845,18 +953,24 @@ async function handleAiRoute(req, res, pathname) {
     let lastErr = null;
     let lastErrorCode = 'UPSTREAM_ERROR';
 
-    for (let kIdx = 0; kIdx < uniqueKeys.length && attempts < MAX_AI_ATTEMPTS; kIdx++) {
-      const k = uniqueKeys[kIdx];
+    for (let kIdx = 0; kIdx < candidateCreds.length && attempts < MAX_AI_ATTEMPTS; kIdx++) {
+      const cred = candidateCreds[kIdx];
+      const k = cred.key;
       const remaining = deadline - Date.now();
-      if (remaining <= 500) {
-        lastErrorCode = 'TIMEOUT';
-        lastErr = 'Quá thời gian chờ xử lý văn bản';
-        break;
-      }
+      if (remaining <= 500) { lastErrorCode = 'TIMEOUT'; lastErr = 'Quá thời gian chờ xử lý văn bản'; break; }
 
-      if (k.startsWith('sk-')) {
-        lastErr = 'Buyo chỉ hỗ trợ khóa Google Gemini API (AIza... hoặc AQ...).';
-        lastErrorCode = 'INVALID_KEY';
+      if (cred.provider !== 'gemini') {
+        attempts++;
+        const result = await invokeProviderText({
+          provider: cred.provider, apiKey: k, model: cred.model, baseUrl: cred.baseUrl,
+          systemPrompt: SYSTEM_INSTRUCTION, userPrompt: prompt, temperature: 0.2, maxTokens: 2048,
+          timeoutMs: Math.min(PER_ATTEMPT_TIMEOUT_MS, remaining),
+        });
+        if (result.ok && result.text) {
+          return res.status(200).json({ success: true, result: result.text, model: result.model, provider: cred.provider, usedKeyIndex: kIdx, fallbackKeyUsed: kIdx > 0 });
+        }
+        lastErr = result.error || 'Không nhận được nội dung từ nhà cung cấp AI';
+        lastErrorCode = classifyAiError(result.status, result.error, result.err);
         continue;
       }
 
@@ -933,28 +1047,44 @@ async function handleAiRoute(req, res, pathname) {
       return sendError(res, 400, 'ValidationError', parseZodError(parsed.error));
     }
 
-    const { message, conversationId, previousInteractionId, apiKeys, apiKey } = parsed.data;
+    const { message, conversationId, previousInteractionId, credentials, apiKeys, apiKey } = parsed.data;
     const convId = conversationId || `conv_${crypto.randomUUID()}`;
-    const uniqueKeys = await resolveCandidateKeys(req, { apiKeys, apiKey });
-    const geminiKeys = uniqueKeys.filter(
-      (k) => k.startsWith('AIzaSy') || k.startsWith('AQ.') || (!k.startsWith('sk-') && k.length >= 20)
-    );
+    const candidateCreds = resolveCandidateCredentials(req, { credentials, apiKeys, apiKey });
 
-    if (geminiKeys.length === 0) {
+    if (candidateCreds.length === 0) {
       return res.status(200).json({
         success: true,
         response:
-          '⚠️ **Chưa cấu hình Gemini API Key**\n\nĐể kích hoạt Trợ lý AI Copilot phân tích dữ liệu tự động, vui lòng vào mục **Cài đặt hệ thống** (/settings) và nhập Gemini API Key của bạn.',
+          'Chưa cấu hình API Key AI.\n\nĐể kích hoạt Trợ lý AI Copilot phân tích dữ liệu tự động, vui lòng vào mục **Cài đặt hệ thống** (/settings) và dán API Key bất kỳ của bạn.',
       });
     }
 
+    const chatSystemPrompt =
+      'Bạn là Buyo AI - Trợ lý AI Cấp cao chuyên trách Thu mua & Merchandising (Việt Nam). Hãy trả lời súc tích, chuyên nghiệp bằng tiếng Việt.';
     const deadline = Date.now() + OVERALL_TIME_BUDGET_MS;
     let attempts = 0;
     let lastErr = null;
     let lastErrorCode = 'UPSTREAM_ERROR';
 
-    for (let kIdx = 0; kIdx < geminiKeys.length && attempts < MAX_AI_ATTEMPTS; kIdx++) {
-      const validKey = geminiKeys[kIdx];
+    for (let kIdx = 0; kIdx < candidateCreds.length && attempts < MAX_AI_ATTEMPTS; kIdx++) {
+      const cred = candidateCreds[kIdx];
+      const validKey = cred.key;
+      if (cred.provider !== 'gemini') {
+        const remaining = deadline - Date.now();
+        if (remaining <= 500) { lastErrorCode = 'TIMEOUT'; lastErr = 'Quá thời gian chờ phản hồi từ AI Copilot'; break; }
+        attempts++;
+        const result = await invokeProviderText({
+          provider: cred.provider, apiKey: validKey, model: cred.model, baseUrl: cred.baseUrl,
+          systemPrompt: chatSystemPrompt, userPrompt: message, temperature: 0.3, maxTokens: 2048,
+          timeoutMs: Math.min(PER_ATTEMPT_TIMEOUT_MS, remaining),
+        });
+        if (result.ok && result.text) {
+          return res.status(200).json({ success: true, response: result.text, model: result.model, provider: cred.provider, conversationId: convId });
+        }
+        lastErr = result.error || 'Không nhận được phản hồi từ AI';
+        lastErrorCode = classifyAiError(result.status, result.error, result.err);
+        continue;
+      }
       const convCacheKey = `${deriveCacheKey(validKey)}:${convId}`;
       const cachedConv = conversationInteractionsCache.get(convCacheKey);
       const activePrevInteractionId =

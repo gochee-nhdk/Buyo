@@ -6,6 +6,14 @@ import {
   isVaultUnlocked,
 } from './localSecretVault';
 import { invalidateKeyModelCache } from './geminiModelRegistry';
+import {
+  type AIProvider,
+  classifyKeyPrefix,
+  isValidAIProvider,
+  normalizeBaseUrl,
+} from './aiProviderRegistry';
+
+export type { AIProvider };
 
 export type GeminiKeyStatus =
   | 'active'
@@ -15,8 +23,6 @@ export type GeminiKeyStatus =
   | 'checking'
   | 'unchecked';
 
-export type AIProvider = 'gemini';
-
 export const API_KEY_HEALTH_EVENT = 'fm:api-key-health';
 
 export interface GeminiKeyItem {
@@ -24,6 +30,9 @@ export interface GeminiKeyItem {
   name: string;
   key: string;
   provider?: AIProvider;
+  baseUrl?: string;
+  availableModels?: string[];
+  customModel?: string;
   isActive: boolean;
   status: GeminiKeyStatus;
   statusMessage?: string;
@@ -39,10 +48,26 @@ export interface GeminiKeyItem {
   cooldownUntil?: string;
 }
 
+export interface AddGeminiKeyOptions {
+  provider?: AIProvider;
+  baseUrl?: string;
+  model?: string;
+  availableModels?: string[];
+  customModel?: string;
+  status?: GeminiKeyStatus;
+  statusMessage?: string;
+  latencyMs?: number;
+  lastCheckedAt?: string;
+}
+
 const GEMINI_KEY_STORAGE = 'fm_gemini_api_key';
 const GEMINI_KEYS_POOL_STORAGE = 'fm_gemini_api_keys_pool';
 
-export const detectProvider = (_key: string): AIProvider => 'gemini';
+export const detectProvider = (key: string): AIProvider => {
+  const classified = classifyKeyPrefix(key);
+  if (classified.provider) return classified.provider;
+  return 'gemini';
+};
 
 export const maskApiKey = (key: string): string => {
   const clean = (key || '').trim();
@@ -87,7 +112,7 @@ export const setStoredGeminiKey = (key: string): void => {
 };
 
 /**
- * Lấy toàn bộ danh sách Khóa API Gemini trong hệ thống (gồm cả khóa chính & các khóa dự phòng)
+ * Lấy toàn bộ danh sách Khóa API AI trong hệ thống (gồm cả khóa chính & các khóa dự phòng)
  */
 export const getGeminiKeysPool = (): GeminiKeyItem[] => {
   try {
@@ -95,14 +120,23 @@ export const getGeminiKeysPool = (): GeminiKeyItem[] => {
     if (raw) {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed)) {
-        // Self-heal any legacy pool items where sk-* keys were misclassified as 'gemini'
         return parsed.map((item: GeminiKeyItem) => {
           const clean = (item?.key || '').trim();
-          const detected = detectProvider(clean);
-          if (clean.startsWith('sk-') && item.provider === 'gemini' && detected !== 'gemini') {
-            return { ...item, provider: detected };
+          const classified = classifyKeyPrefix(clean);
+          const storedProvider = isValidAIProvider(item?.provider) ? item.provider : undefined;
+          // Self-heal legacy pool items where non-Gemini keys were saved as 'gemini'
+          if (
+            (!storedProvider || storedProvider === 'gemini') &&
+            classified.provider &&
+            classified.provider !== 'gemini' &&
+            !item?.baseUrl
+          ) {
+            return { ...item, provider: classified.provider };
           }
-          return item;
+          return {
+            ...item,
+            provider: storedProvider || classified.provider || 'gemini',
+          };
         });
       }
     }
@@ -135,7 +169,7 @@ export const getGeminiKeysPool = (): GeminiKeyItem[] => {
 };
 
 /**
- * Lưu danh sách Khóa API Gemini vào bộ nhớ an toàn của client
+ * Lưu danh sách Khóa API AI vào bộ nhớ an toàn của client
  */
 export const saveGeminiKeysPool = (pool: GeminiKeyItem[]): void => {
   try {
@@ -168,21 +202,43 @@ export const getActiveGeminiKeys = (): GeminiKeyItem[] => {
 };
 
 /**
- * Thêm một khóa mới vào pool (không giới hạn số lượng khóa dự phòng)
+ * Thêm một khóa mới vào pool (hỗ trợ mọi nhà cung cấp AI và không giới hạn số lượng khóa dự phòng)
  */
-export const addGeminiKey = (key: string, name?: string): GeminiKeyItem => {
+export const addGeminiKey = (
+  key: string,
+  name?: string,
+  options?: AddGeminiKeyOptions,
+): GeminiKeyItem => {
   const cleanKey = key.trim();
   const pool = getGeminiKeysPool();
   const id = 'key_' + Date.now().toString(36) + '_' + Math.random().toString(36).substring(2, 6);
   const count = pool.length;
   const defaultName = count === 0 ? 'Khóa chính' : `Khóa dự phòng #${count}`;
+  const resolvedProvider: AIProvider =
+    options?.provider && isValidAIProvider(options.provider)
+      ? options.provider
+      : options?.baseUrl?.trim()
+        ? 'custom'
+        : detectProvider(cleanKey);
+
+  const normalizedBase = options?.baseUrl ? normalizeBaseUrl(options.baseUrl) : undefined;
   const newItem: GeminiKeyItem = {
     id,
     name: name?.trim() || defaultName,
     key: cleanKey,
-    provider: detectProvider(cleanKey),
+    provider: resolvedProvider,
+    baseUrl: normalizedBase || undefined,
+    model: options?.model?.trim() || undefined,
+    customModel: options?.customModel?.trim() || undefined,
+    availableModels:
+      Array.isArray(options?.availableModels) && options.availableModels.length > 0
+        ? Array.from(new Set(options.availableModels.map((m) => m.trim()).filter(Boolean)))
+        : undefined,
     isActive: true,
-    status: 'unchecked',
+    status: options?.status || 'unchecked',
+    statusMessage: options?.statusMessage,
+    latencyMs: options?.latencyMs,
+    lastCheckedAt: options?.lastCheckedAt,
   };
   const updated = [...pool, newItem];
   saveGeminiKeysPool(updated);
@@ -214,14 +270,19 @@ export const deleteGeminiKey = (id: string): void => {
 export const replaceGeminiKey = (
   id: string,
   newKey: string,
-  options?: { projectGroupId?: string; projectGroupConfidence?: 'provider_confirmed' | 'user_configured' | 'unknown' }
+  options?: {
+    provider?: AIProvider;
+    baseUrl?: string;
+    model?: string;
+    availableModels?: string[];
+    customModel?: string;
+    projectGroupId?: string;
+    projectGroupConfidence?: 'provider_confirmed' | 'user_configured' | 'unknown';
+  },
 ): { ok: boolean; error?: string; item?: GeminiKeyItem } => {
   const cleanKey = (newKey || '').trim();
   if (!cleanKey) {
     return { ok: false, error: 'Vui lòng nhập API Key thay thế.' };
-  }
-  if (cleanKey.startsWith('sk-')) {
-    return { ok: false, error: 'Buyo chỉ hỗ trợ khóa Google Gemini API (AIza... hoặc AQ...).' };
   }
   const pool = getGeminiKeysPool();
   const target = pool.find((k) => k.id === id);
@@ -234,13 +295,23 @@ export const replaceGeminiKey = (
 
   invalidateKeyModelCache(id);
 
+  const resolvedProvider: AIProvider =
+    options?.provider && isValidAIProvider(options.provider)
+      ? options.provider
+      : options?.baseUrl?.trim()
+        ? 'custom'
+        : detectProvider(cleanKey);
+
   const updatedItem: GeminiKeyItem = {
     ...target,
     key: cleanKey,
-    provider: detectProvider(cleanKey),
+    provider: resolvedProvider,
+    baseUrl: options?.baseUrl !== undefined ? (normalizeBaseUrl(options.baseUrl) || undefined) : target.baseUrl,
     status: 'unchecked',
     statusMessage: undefined,
-    model: undefined,
+    model: options?.model?.trim() || undefined,
+    customModel: options?.customModel?.trim() || undefined,
+    availableModels: options?.availableModels,
     latencyMs: undefined,
     lastErrorCategory: undefined,
     cooldownUntil: undefined,

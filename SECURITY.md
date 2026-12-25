@@ -17,6 +17,7 @@
 1. **A01:2025 - Broken Access Control & SSRF Protection**
    - Strict allowlisted `Origin` enforcement on all hosted `POST` endpoints (`server/src/lib/http.js`, invoked by Vercel serverless entrypoints `api/ai/[action].js` and `api/notifications/[action].js` as well as `server/src/index.js`), anchored to `https://buyo-studio.vercel.app`.
    - Full SSRF defense on SMTP relay (`assertSafeSmtpHost` in `server/src/routes/notifications.js`): blocks private/reserved IPv4 & IPv6, octal/hex/decimal/shorthand IP notations, NAT64/6to4/link-local/cloud metadata endpoints, DNS-rebinding via resolved IP pinning, and restricts ports to `{25, 465, 587, 2525}`.
+   - Strict anti-SSRF defense on multi-provider AI proxy (`validateCustomBaseUrl` in `server/src/lib/aiProviders.js`): all 18 built-in providers contact hardcoded canonical HTTPS base URLs only; `custom` OpenAI-compatible endpoints on the cloud proxy strictly require `https:` and reject loopback, private/reserved IPv4 & IPv6, link-local, cloud metadata (`169.254.169.254`), `.local`, `.internal`, and alternative IP notations. Local `http://localhost` / `http://127.0.0.1` endpoints (Ollama, LM Studio) execute directly from the user's browser and are never proxied by cloud servers.
 2. **A02:2025 - Security Misconfiguration**
    - Hardened HTTP headers on both Vercel (`vercel.json`) and API responses (`server/src/lib/http.js`): `Strict-Transport-Security: max-age=63072000; includeSubDomains; preload`, strict `Content-Security-Policy`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Resource-Policy: same-origin`, `X-Permitted-Cross-Domain-Policies: none`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy`, and `Cache-Control: no-store` on APIs.
    - Production stack traces and internal error details are suppressed (`isHostedEnvironment()`).
@@ -24,7 +25,7 @@
    - Locked dependencies (`package-lock.json`), CI secret scanning (`gitleaks`), SCA (`npm audit --audit-level=high`), SAST (`github/codeql-action@v3`), CycloneDX SBOM generation (`sbom-server.cdx.json`, `sbom-client.cdx.json`), and SHA-256 release checksums (`checksums.sha256`).
 4. **A04:2025 - Cryptographic Failures**
    - Outbound SMTP enforces `minVersion: 'TLSv1.2'` and `rejectUnauthorized: true`.
-   - Local secret vault (`localSecretVault.ts`), PIN/passphrase screen lock (`security-store.ts`), and encrypted `.buyobackup` exports (`cryptoService.ts`, including optional account passwords, Google Gemini API keys, and Gmail SMTP configuration) use **AES-GCM-256** + **PBKDF2-HMAC-SHA256 (600,000 iterations)** via Web Crypto API (`SubtleCrypto`).
+   - Local secret vault (`localSecretVault.ts`), PIN/passphrase screen lock (`security-store.ts`), and encrypted `.buyobackup` exports (`cryptoService.ts`, including optional account passwords, multi-provider AI API keys, and Gmail SMTP configuration) use **AES-GCM-256** + **PBKDF2-HMAC-SHA256 (600,000 iterations)** via Web Crypto API (`SubtleCrypto`).
    - Sensitive data (passwords, API keys, SMTP credentials) can **never** be exported unencrypted into `.buyobackup`; automatic folder snapshots always strip raw secrets.
    - Static gate (`scripts/doctor.mjs`) blocks `?key=` URL leaks and hardcoded API key patterns.
 5. **A05:2025 - Injection**
@@ -35,7 +36,7 @@
 7. **A08:2025 - Software & Data Integrity**
    - Deterministic SHA-256 checksums on `.buyobackup` archives and GitHub release artifacts, with backward-compatible verification for legacy `.fmbackup` files.
 8. **A09:2025 - Security Logging & Monitoring**
-   - Structured JSON security audit logs (`logSecurityEvent`) with automatic secret redaction (`redactLogSecrets`) for `auth.origin_denied`, `ratelimit.exceeded`, `ssrf.smtp_blocked`, and `server.unhandled_error`, without logging PII, passwords, audio payloads, email bodies, or API keys.
+   - Structured JSON security audit logs (`logSecurityEvent`) with automatic multi-provider secret redaction (`redactLogSecrets` & `redactSecrets`, redacting `AIza`, `AQ.`, `sk-`, `xai-`, `gsk_`, `pplx-`, `fw_`, `tgp_v1_`, `csk-`, `nvapi-`, `hf_` tokens) for `auth.origin_denied`, `ratelimit.exceeded`, `ssrf.smtp_blocked`, and `server.unhandled_error`, without logging PII, passwords, audio payloads, email bodies, or API keys.
 9. **A10:2025 - Mishandling of Exceptional Conditions**
    - Fail-closed origin, SSRF, MIME validation, and decryption checks with generic user-facing error messages in production.
 
@@ -44,13 +45,13 @@
 - **Camera (`getUserMedia` / native camera capture):** Photos captured via **"Chụp hình"** in Quick Note are processed and stored **100% locally in IndexedDB** (`attachments` store) on the user's device and are **never** uploaded to Buyo servers.
 - **Microphone (`Web Speech API` & `MediaRecorder`):**
   - **Live browser dictation mode** runs via the browser's built-in Web Speech API.
-  - **AI transcription mode (Talk-to-Text)** transmits recorded audio statelessly over HTTPS to `POST /api/ai/transcribe-audio` (`api/ai/[action].js` -> `server/src/routes/ai.js`) and forwards it directly to the **Google Gemini API** (Gemini 4 Helium priority key pool) with **zero server-side audio storage, caching, or logging**.
+  - **AI transcription mode (Talk-to-Text)** transmits recorded audio statelessly over HTTPS to `POST /api/ai/transcribe-audio` (`api/ai/[action].js` -> `server/src/routes/ai.js`) and forwards it directly to the user's active audio-capable AI provider (**Google Gemini**, **OpenAI Whisper**, or **Groq Whisper**) with **zero server-side audio storage, caching, or logging**.
 - Users can grant or revoke Camera and Microphone permissions at any time in browser site settings.
 
-## Stateless SMTP Dispatch & AI Proxy Scope
+## Stateless SMTP Dispatch & Multi-Provider AI Proxy Scope
 
 - **Smart Apple Mail SMTP Relay (`api/notifications/[action].js` -> `server/src/routes/notifications.js`):** Supports 6 structured notification templates (`smtp_test`, `overdue_urgent`, `due_soon_today`, `task_reminder`, `note_reminder`, `summary_digest`), optionally carrying the assigned PO project folder name. Dispatch is 100% stateless over TLS using the user's configured SMTP credentials with **zero persistent storage of SMTP credentials or email body content** on backend servers.
-- **Google Gemini AI Relay (`api/ai/[action].js` -> `server/src/routes/ai.js`):** Handles `/api/ai/verify-key`, `/api/ai/extract-image-text`, `/api/ai/refine-ocr-lines`, `/api/ai/writing-tool`, `/api/ai/transcribe-audio`, and `/api/ai/chat` exclusively via Google Gemini with zero server-side payload retention.
+- **Universal Multi-Provider AI Relay (`api/ai/[action].js` -> `server/src/routes/ai.js`):** Handles `/api/ai/discover-key` (zero-token read-only `GET /models` provider & model discovery), `/api/ai/verify-key`, `/api/ai/extract-image-text`, `/api/ai/refine-ocr-lines`, `/api/ai/writing-tool`, `/api/ai/transcribe-audio`, and `/api/ai/chat` across 18 canonical built-in providers (`gemini`, `anthropic`, and `openai-compatible` protocols) plus HTTPS-validated `custom` endpoints with zero server-side key, model-list, or payload retention.
 
 ## Data Privacy & Vietnam Compliance (Law 91/2025/QH15 & Law 60/2024/QH15)
 
