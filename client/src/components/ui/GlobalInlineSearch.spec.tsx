@@ -73,11 +73,18 @@ describe('GlobalInlineSearch topbar capsule contract', () => {
     expect(html).toContain('Ctrl + K');
     expect(html).toContain('aria-label="Mở rộng hộp thoại tìm kiếm"');
     expect(html).not.toContain('aria-label="Xóa từ khóa"');
+    // Spring slide-out capsule class and resting width delta
+    expect(html).toContain('apple-inline-search-pill');
+    expect(html).toContain('sm:w-44 md:w-52 lg:w-60');
+    // Mobile circular search trigger wrapped in sm:hidden container (never sm:hidden on .liquid-lens-circle)
+    expect(html).toContain('<div class="sm:hidden shrink-0"><button');
+    expect(html).not.toContain('sm:hidden liquid-lens-circle');
+    expect(html).not.toContain('z-popover');
     // Zero prohibited Apple HIG styles
     expect(html).not.toContain(['backdrop', 'blur'].join('-'));
     expect(html).not.toContain(['backdrop', 'filter'].join('-'));
     expect(html).not.toContain(['transition', 'all'].join('-'));
-    expect(html).not.toContain('ease-[');
+    expect(html).not.toContain(['ease', '['].join('-'));
   });
 
   it('renders Clear (X) button and preserves typed query while keeping Expand button visible', () => {
@@ -95,6 +102,7 @@ describe('GlobalInlineSearch topbar capsule contract', () => {
     expect(html).toContain('value="sao luu"');
     expect(html).toContain('aria-label="Xóa từ khóa"');
     expect(html).toContain('aria-label="Mở rộng hộp thoại tìm kiếm"');
+    expect(html).toContain('sm:w-64 md:w-72 lg:w-[360px]');
     expect(html).not.toContain('⌘ K</kbd>');
   });
 });

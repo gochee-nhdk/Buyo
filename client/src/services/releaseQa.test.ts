@@ -1011,19 +1011,28 @@ async function runTests() {
     path.join(srcRoot, 'components', 'ui', 'GlobalInlineSearch.tsx'),
     'utf8'
   );
+  const indexCssSrc = fs.readFileSync(path.join(srcRoot, 'index.css'), 'utf8');
   assert(
     appShellSrc.includes('<GlobalInlineSearch') &&
       appShellSrc.includes('initialQuery={globalSearchQuery}') &&
       appShellSrc.includes('onQuerySync={setGlobalSearchQuery}') &&
       appShellSrc.includes('inlineSearchRef.current?.isFocused()') &&
       inlineSearchSrc.includes('aria-label="Mở rộng hộp thoại tìm kiếm"') &&
+      !inlineSearchSrc.includes('z-popover') &&
+      inlineSearchSrc.includes('zIndex: zIndexTokens.dropdown') &&
+      inlineSearchSrc.includes('zIndex: zIndexTokens.shellOverlay') &&
+      inlineSearchSrc.includes('<div className="sm:hidden shrink-0">') &&
+      !inlineSearchSrc.includes('sm:hidden liquid-lens-circle') &&
+      inlineSearchSrc.includes('apple-inline-search-pill') &&
+      indexCssSrc.includes('.apple-inline-search-pill') &&
+      indexCssSrc.includes('width 340ms var(--motion-ease-spring)') &&
       !inlineSearchSrc.includes('backdrop-blur') &&
       !inlineSearchSrc.includes('backdrop-filter') &&
       !inlineSearchSrc.includes('transition-all') &&
       !inlineSearchSrc.includes('ease-[') &&
       !globalSearchEngineSrc.includes('backdrop-blur') &&
       !globalSearchEngineSrc.includes('transition-all'),
-    '17.9 (Direct Inline Topbar Search + Expand-to-Modal Handoff): AppShell mounts GlobalInlineSearch with double Ctrl+K handoff, query sync to CommandPalette, and zero Apple HIG violations'
+    '17.9 (Direct Inline Topbar Search + Z-Index + Mobile Wrapper + Spring Slide-Out): AppShell mounts GlobalInlineSearch with canonical zIndexTokens portals, sm:hidden mobile trigger wrapper, 340ms spring width slide-out, and zero Apple HIG violations'
   );
 
   console.log('\n=== ALL COMMERCIAL RELEASE QA UNIT TESTS PASSED! ===');

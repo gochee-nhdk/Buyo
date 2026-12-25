@@ -830,6 +830,17 @@
     0 8px 18px -6px rgba(0, 0, 0, 0.42);
 }
 
+/* 1b. Inline Topbar Search Capsule Spring Slide-Out Width Modifier */
+.apple-inline-search-pill {
+  transition:
+    width 340ms var(--motion-ease-spring),
+    background-color 220ms var(--motion-ease-smooth),
+    border-color 220ms var(--motion-ease-smooth),
+    box-shadow 260ms var(--motion-ease-smooth),
+    transform 220ms var(--motion-ease-spring);
+  will-change: width;
+}
+
 /* 2. Refined Apple Liquid Glass Circular Button (Floating & Header Action) */
 .liquid-lens-circle {
   background: #ffffff;

@@ -26,6 +26,7 @@ import {
 import { CloseButton } from '@/components/ui/close-button';
 import { useAnchoredPopover } from '@/hooks/useAnchoredPopover';
 import { useAnimatedPresence } from '@/hooks/useAnimatedPresence';
+import { zIndexTokens } from '@/lib/designTokens';
 import { motionTokens } from '@/lib/motion';
 import { cn } from '@/lib/utils';
 
@@ -522,10 +523,10 @@ export const GlobalInlineSearch = forwardRef<GlobalInlineSearchHandle, GlobalInl
           ref={capsuleRef}
           onPointerEnter={() => onPrefetchModal?.()}
           className={cn(
-            'liquid-lens-pill group relative hidden sm:flex items-center gap-2 h-9 pl-2.5 pr-1.5 rounded-full text-[13px] transition-[width,background-color,box-shadow] duration-200 ease-spring focus-within:ring-2 focus-within:ring-[#0071e3]/35 dark:focus-within:ring-[#2997ff]/40',
+            'liquid-lens-pill apple-inline-search-pill group relative hidden sm:flex items-center gap-2 h-9 pl-2.5 pr-1.5 rounded-full text-[13px] focus-within:ring-2 focus-within:ring-[#0071e3]/35 dark:focus-within:ring-[#2997ff]/40',
             isExpandedWidth
-              ? 'sm:w-64 md:w-72 lg:w-[340px]'
-              : 'sm:w-52 md:w-60 lg:w-72'
+              ? 'sm:w-64 md:w-72 lg:w-[360px]'
+              : 'sm:w-44 md:w-52 lg:w-60'
           )}
         >
           {/* Left Signature Blue Search Badge */}
@@ -611,18 +612,20 @@ export const GlobalInlineSearch = forwardRef<GlobalInlineSearchHandle, GlobalInl
         </div>
 
         {/* Mobile (< 640px) Compact Circular Search Trigger */}
-        <button
-          type="button"
-          onClick={() => {
-            onPrefetchModal?.();
-            setMobileOverlayOpen(true);
-          }}
-          className="sm:hidden liquid-lens-circle w-10 h-10 flex items-center justify-center cursor-pointer active:scale-95 transition-[transform,background-color,color] duration-150 ease-spring shrink-0"
-          aria-label="Tìm kiếm nhanh"
-          title="Tìm kiếm nhanh"
-        >
-          <SFMagnifyingglass size={15} className="text-[#0088FF] dark:text-[#0091FF]" />
-        </button>
+        <div className="sm:hidden shrink-0">
+          <button
+            type="button"
+            onClick={() => {
+              onPrefetchModal?.();
+              setMobileOverlayOpen(true);
+            }}
+            className="liquid-lens-circle w-10 h-10 flex items-center justify-center cursor-pointer active:scale-95 transition-[transform,background-color,color] duration-150 ease-spring"
+            aria-label="Tìm kiếm nhanh"
+            title="Tìm kiếm nhanh"
+          >
+            <SFMagnifyingglass size={15} className="text-[#0088FF] dark:text-[#0091FF]" />
+          </button>
+        </div>
 
         {/* Desktop Anchored Solid-Surface Results Dropdown */}
         {shouldRenderDesktopDropdown &&
@@ -633,6 +636,7 @@ export const GlobalInlineSearch = forwardRef<GlobalInlineSearchHandle, GlobalInl
               ref={dropdownRef}
               style={{
                 position: 'fixed',
+                zIndex: zIndexTokens.dropdown,
                 top: popoverCoords.top,
                 bottom: popoverCoords.bottom,
                 left: popoverCoords.left,
@@ -641,7 +645,7 @@ export const GlobalInlineSearch = forwardRef<GlobalInlineSearchHandle, GlobalInl
                 transformOrigin: `${popoverCoords.originX} ${popoverCoords.originY}`,
               }}
               className={cn(
-                'z-popover hidden sm:flex flex-col bg-white dark:bg-[#1c1c1e] rounded-[20px] ring-1 ring-black/[0.08] dark:ring-white/[0.12] shadow-[0_24px_64px_rgba(0,0,0,0.18),0_6px_20px_rgba(0,0,0,0.08)] dark:shadow-[0_28px_72px_rgba(0,0,0,0.72),0_8px_24px_rgba(0,0,0,0.45)] overflow-hidden overscroll-contain',
+                'hidden sm:flex flex-col bg-white dark:bg-[#1c1c1e] rounded-[20px] ring-1 ring-black/[0.08] dark:ring-white/[0.12] shadow-[0_24px_64px_rgba(0,0,0,0.18),0_6px_20px_rgba(0,0,0,0.08)] dark:shadow-[0_28px_72px_rgba(0,0,0,0.72),0_8px_24px_rgba(0,0,0,0.45)] overflow-hidden overscroll-contain',
                 isDesktopDropdownExiting
                   ? 'apple-popover-exit pointer-events-none'
                   : 'apple-popover-enter pointer-events-auto'
@@ -659,7 +663,8 @@ export const GlobalInlineSearch = forwardRef<GlobalInlineSearchHandle, GlobalInl
               role="dialog"
               aria-modal="true"
               aria-label="Tìm kiếm nhanh"
-              className="fixed inset-0 z-popover sm:hidden flex flex-col"
+              style={{ zIndex: zIndexTokens.shellOverlay }}
+              className="fixed inset-0 sm:hidden flex flex-col"
             >
               <div
                 className={cn(
