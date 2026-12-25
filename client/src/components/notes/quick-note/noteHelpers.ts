@@ -127,7 +127,7 @@ export const COLOR_MAP: Record<
     bg: 'bg-slate-500/8 dark:bg-slate-400/12',
     canvasBg: 'bg-white dark:bg-[#1c1c1e]',
     dot: 'bg-white dark:bg-[#2c2c2e]',
-    activeRing: 'ring-[#64748b] dark:ring-[#94a3b8]',
+    activeRing: 'ring-[#1d1d1f]/75 dark:ring-[#f5f5f7]/80',
     border: 'border-black/15 dark:border-white/20',
     glow: 'rgba(100,116,139,0.2)',
     accentRgb: '100, 116, 139',

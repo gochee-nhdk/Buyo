@@ -863,14 +863,14 @@
     );
   }
   .apple-note-bg-preview.apple-note-bg-linen::before {
-    opacity: 0.065;
-    background-size: 90px 90px;
+    opacity: 0.095;
+    background-size: 72px 72px;
   }
   .apple-note-bg-preview.apple-note-bg-linen::after {
     background-image: radial-gradient(
       ellipse at 50% 45%,
-      transparent 28%,
-      rgba(var(--note-accent-rgb), 0.16) 100%
+      transparent 48%,
+      rgba(var(--note-accent-rgb), 0.09) 100%
     );
   }
 
@@ -894,9 +894,9 @@
   }
   .apple-note-bg-preview.apple-note-bg-aurora::before {
     background-image:
-      radial-gradient(circle at 90% 10%, rgba(var(--note-accent-rgb), 0.34) 0%, transparent 62%),
-      radial-gradient(circle at 10% 90%, rgba(var(--note-accent-alt-rgb), 0.28) 0%, transparent 62%),
-      radial-gradient(circle at 12% 14%, rgba(var(--note-accent-rgb), 0.16) 0%, transparent 52%);
+      radial-gradient(circle at 92% 8%, rgba(var(--note-accent-rgb), 0.42) 0%, transparent 60%),
+      radial-gradient(circle at 8% 92%, rgba(var(--note-accent-alt-rgb), 0.34) 0%, transparent 60%),
+      radial-gradient(circle at 12% 14%, rgba(var(--note-accent-rgb), 0.14) 0%, transparent 48%);
   }
 
   /* 7. Editorial Frame (inset magazine hairline + minimalist top-left & bottom-right brackets) */
