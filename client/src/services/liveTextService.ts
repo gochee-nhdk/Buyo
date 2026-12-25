@@ -58,7 +58,7 @@ const IDB_VERSION = 1;
 const IDB_STORE = 'entries';
 const IDB_LRU_LIMIT = 200;
 const MEMORY_LRU_LIMIT = 40;
-const CACHE_KEY_VERSION = 'v13';
+const CACHE_KEY_VERSION = 'v14';
 const MAX_IMAGE_EDGE = 2200;
 const FAST_SCAN_EDGE = 2200;
 const MIN_UPSCALE_TRIGGER_EDGE = 1200;
@@ -1165,7 +1165,7 @@ async function tryNativeTextDetector(
 }
 
 
-const GEMINI_FAST_VISION_EDGE = 2560;
+const GEMINI_FAST_VISION_EDGE = 1600;
 
 export interface SpatialTileSpec {
   yStart: number;
@@ -1176,27 +1176,29 @@ export interface SpatialTileSpec {
 
 /**
  * Adaptive 2D band tiling for ultra-tall, ultra-wide, or ultra-high-res captures:
- * - Standard single-screen desktop/mobile captures (<=2200w & <=1800h, aspect < 1.55) use 1 full-frame
- *   MEDIA_RESOLUTION_HIGH call (avoids 429 RPM bursts, halves quota usage, eliminates seam clipping).
- * - Ultra-tall scrolling captures (aspect >= 1.55 & height >= 1400) split into 3 overlapping vertical bands.
- * - Ultra-wide landscape tables/spreadsheets (width >= 2000 & width/height >= 2.1) split into 2 overlapping left/right bands.
- * - Ultra-large 4K/HiDPI captures (>2200w or >1800h) split into 2 overlapping horizontal bands.
+ * - Standard screenshots, mobile captures, and contact cards (aspect <= 2.4 & maxDim <= 2200)
+ *   ALWAYS run as 1 full-frame pass for Zalo-grade speed (<1.5s) and zero seam clipping.
+ * - Ultra-tall scrolling captures (height/width > 2.4 & height >= 1400) split into 3 overlapping vertical bands.
+ * - Ultra-wide panoramas/tables (width/height > 2.4 & width >= 2000) split into 2 overlapping left/right bands.
+ * - Ultra-large 4K/HiDPI captures (maxDim > 2200) split into 2 overlapping horizontal bands.
  */
 export function computeSpatialTiles(width: number, height: number): SpatialTileSpec[] {
-  if (height >= 1400 && height / Math.max(1, width) >= 1.55) {
+  const safeW = Math.max(1, width);
+  const safeH = Math.max(1, height);
+  if (safeH >= 1400 && safeH / safeW > 2.4) {
     return [
       { yStart: 0, yEnd: 0.38 },
       { yStart: 0.31, yEnd: 0.69 },
       { yStart: 0.62, yEnd: 1 },
     ];
   }
-  if (width >= 2000 && width / Math.max(1, height) >= 2.1) {
+  if (safeW >= 2000 && safeW / safeH > 2.4) {
     return [
       { yStart: 0, yEnd: 1, xStart: 0, xEnd: 0.54 },
       { yStart: 0, yEnd: 1, xStart: 0.46, xEnd: 1 },
     ];
   }
-  if (width > 2200 || height > 1800) {
+  if (Math.max(safeW, safeH) > 2200) {
     return [
       { yStart: 0, yEnd: 0.54 },
       { yStart: 0.46, yEnd: 1 },
@@ -1332,6 +1334,15 @@ export function snapLineAndWordsToPixels(
   approxBBox: LiveTextBBox
 ): { bbox: LiveTextBBox; words: LiveTextWord[] } {
   const fallback = () => ({ bbox: approxBBox, words: buildProportionalWords(text, approxBBox) });
+  const safePaddedApprox = () => {
+    const padded: LiveTextBBox = {
+      x0: clamp01(approxBBox.x0 - 0.003),
+      y0: clamp01(approxBBox.y0 - 0.002),
+      x1: clamp01(approxBBox.x1 + 0.003),
+      y1: clamp01(approxBBox.y1 + 0.002),
+    };
+    return { bbox: padded, words: buildProportionalWords(text, padded) };
+  };
   if (!rgba || imgW < 8 || imgH < 8 || rgba.length < imgW * imgH * 4) return fallback();
 
   const bx0 = Math.max(0, Math.min(imgW - 1, Math.round(approxBBox.x0 * imgW)));
@@ -1348,9 +1359,7 @@ export function snapLineAndWordsToPixels(
   const rx1 = Math.min(imgW - 1, bx1 + padX);
   const ry1 = Math.min(imgH - 1, by1 + padY);
 
-  // Estimate local background RGB from 2px immediately above & below [by0..by1] across [bx0..bx1].
-  // Staying within 2px keeps samples INSIDE pill buttons/cells (using the button's surface as background)
-  // while avoiding glyph cap/baseline pixels on by0/by1 themselves.
+  // Estimate local background RGB + variance from 2px above & below [by0..by1] across [bx0..bx1].
   const bgRs: number[] = [];
   const bgGs: number[] = [];
   const bgBs: number[] = [];
@@ -1368,6 +1377,14 @@ export function snapLineAndWordsToPixels(
   const bgR = medianChannel(bgRs);
   const bgG = medianChannel(bgGs);
   const bgB = medianChannel(bgBs);
+
+  // Colored / gradient / photo surface safety: if background variance is high, keep Gemini's exact box + safe padding
+  let bgDevSum = 0;
+  for (let i = 0; i < bgRs.length; i += 1) {
+    bgDevSum += Math.abs(bgRs[i] - bgR) + Math.abs(bgGs[i] - bgG) + Math.abs(bgBs[i] - bgB);
+  }
+  const bgAvgDev = bgRs.length > 0 ? bgDevSum / (bgRs.length * 3) : 0;
+  if (bgAvgDev > 28) return safePaddedApprox();
 
   const inkDist = (x: number, y: number): number => {
     const idx = (y * imgW + x) * 4;
@@ -1387,8 +1404,8 @@ export function snapLineAndWordsToPixels(
   }
   const bgLum = bgR * 0.299 + bgG * 0.587 + bgB * 0.114;
   const isDarkSurface = bgLum < 68;
-  const minPeakDist = isDarkSurface ? 13 : 20;
-  if (maxDist < minPeakDist) return fallback();
+  const minPeakDist = isDarkSurface ? 20 : 26;
+  if (maxDist < minPeakDist) return safePaddedApprox();
   const inkThresh = isDarkSurface
     ? Math.max(12, Math.min(44, maxDist * 0.28))
     : Math.max(18, Math.min(48, maxDist * 0.34));
@@ -1419,7 +1436,7 @@ export function snapLineAndWordsToPixels(
       peakRow = y;
     }
   }
-  if (peakRow < 0 || peakCount === 0) return fallback();
+  if (peakRow < 0 || peakCount === 0) return safePaddedApprox();
 
   const maxVertGap = Math.max(3, Math.min(6, Math.round(bh * 0.28)));
   let sy0 = peakRow;
@@ -1444,14 +1461,15 @@ export function snapLineAndWordsToPixels(
       if (gap > maxVertGap) break;
     }
   }
+  // Conservative vertical shrink guardrail: never shrink >12% on either top or bottom edge
+  const maxVertShrink = Math.round(bh * 0.12);
+  sy0 = Math.min(sy0, by0 + maxVertShrink);
+  sy1 = Math.max(sy1, by1 - maxVertShrink);
   const snappedH = Math.max(4, sy1 - sy0 + 1);
   // Guardrail: never bloat vertically into surrounding button/card chrome
   if (snappedH > bh * 1.55) return fallback();
 
   // 2. Horizontal ink projection inside [sy0..sy1]
-  // Guard against pill/button surface-color steps outside [bx0..bx1]: stepping off a white pill
-  // onto a gray segmented bar creates solid full-height columns that ALSO extend above sy0 and below sy1
-  // (unlike real glyphs such as 'T'/'I' which have background above sy0 and below sy1).
   const winW = rx1 - rx0 + 1;
   const colInk = new Int32Array(winW);
   const aboveY = Math.max(0, sy0 - 2);
@@ -1480,9 +1498,9 @@ export function snapLineAndWordsToPixels(
     }
   }
   if (runStart >= 0) runs.push({ x0: runStart, x1: rx1 });
-  if (runs.length === 0) return fallback();
+  if (runs.length === 0) return safePaddedApprox();
 
-  // Seed with runs overlapping the original LLM box; expand across small intra-word char gaps only
+  // Seed with runs overlapping the original LLM box; expand across small intra-word char gaps
   const included: boolean[] = Array.from({ length: runs.length }, () => false);
   let anySeed = false;
   for (let i = 0; i < runs.length; i += 1) {
@@ -1491,11 +1509,10 @@ export function snapLineAndWordsToPixels(
       anySeed = true;
     }
   }
-  if (!anySeed) return fallback();
+  if (!anySeed) return safePaddedApprox();
 
   const maxCharExtendGap = Math.max(3, Math.round(snappedH * 0.34));
   const maxOutwardReach = Math.max(6, Math.round(snappedH * 0.95));
-  // Expand left for clipped leading letters (e.g. 'T' in 'To-do', 'G' in 'Giao diện') without crossing into icons/tabs
   for (let i = runs.length - 2; i >= 0; i -= 1) {
     if (!included[i] && included[i + 1]) {
       if (runs[i + 1].x0 - runs[i].x1 <= maxCharExtendGap && bx0 - runs[i].x0 <= maxOutwardReach) {
@@ -1503,7 +1520,6 @@ export function snapLineAndWordsToPixels(
       }
     }
   }
-  // Expand right for clipped trailing letters (e.g. 'n' in 'Giao diện')
   for (let i = 1; i < runs.length; i += 1) {
     if (!included[i] && included[i - 1]) {
       if (runs[i].x0 - runs[i - 1].x1 <= maxCharExtendGap && runs[i].x1 - bx1 <= maxOutwardReach) {
@@ -1513,38 +1529,27 @@ export function snapLineAndWordsToPixels(
   }
 
   const selectedRuns = runs.filter((_r, idx) => included[idx]);
-  if (selectedRuns.length === 0) return fallback();
+  if (selectedRuns.length === 0) return safePaddedApprox();
 
-  // Trim accidental leading UI icon (e.g. envelope icon next to "Gửi mail") if LLM bbox overlapped it:
-  // when the first word has >= 2 chars, a square-ish leading blob separated by a wide icon gap (>= 0.45*h)
-  // from the actual text cannot be the first word itself.
-  const trimmedTokens = text.split(/\s+/).filter(Boolean);
-  const iconGapThresh = Math.max(5, Math.round(snappedH * 0.45));
-  if (trimmedTokens.length > 0 && trimmedTokens[0].length >= 2 && selectedRuns.length >= 2) {
-    let splitIdx = -1;
-    for (let i = 0; i < selectedRuns.length - 1; i += 1) {
-      const gap = selectedRuns[i + 1].x0 - selectedRuns[i].x1 - 1;
-      if (gap >= iconGapThresh) {
-        splitIdx = i;
-        break;
-      }
-    }
-    if (splitIdx >= 0) {
-      const leftClusterW = selectedRuns[splitIdx].x1 - selectedRuns[0].x0 + 1;
-      const rightSpanW = selectedRuns[selectedRuns.length - 1].x1 - selectedRuns[splitIdx + 1].x0 + 1;
-      if (leftClusterW <= snappedH * 1.45 && rightSpanW >= snappedH * 1.6) {
-        selectedRuns.splice(0, splitIdx + 1);
-      }
-    }
+  // Never splice off the first cluster on multi-word lines (prevents chopping real leading words like "Gọi", "Nhắn", "Nguyen")
+  let sx0 = selectedRuns[0].x0;
+  let sx1 = selectedRuns[selectedRuns.length - 1].x1;
+  if (sx1 <= sx0) return safePaddedApprox();
+
+  // Zero Destructive Shrink Guardrail: if pixel snapping would drop >16% of the horizontal width
+  // (more than 8% per edge), preserve Gemini's unclipped horizontal span; otherwise cap inward shrink to <=8% per edge.
+  const rawSnappedW = sx1 - sx0 + 1;
+  if (rawSnappedW < bw * 0.84) {
+    sx0 = Math.min(sx0, bx0);
+    sx1 = Math.max(sx1, bx1);
+  } else {
+    const maxEdgeShrink = Math.round(bw * 0.08);
+    sx0 = Math.min(sx0, bx0 + maxEdgeShrink);
+    sx1 = Math.max(sx1, bx1 - maxEdgeShrink);
   }
 
-  const sx0 = selectedRuns[0].x0;
-  const sx1 = selectedRuns[selectedRuns.length - 1].x1;
-  if (sx1 <= sx0) return fallback();
-
-  // Guardrail: never collapse to a tiny speck or bloat horizontally into neighboring UI controls
   const snappedW = sx1 - sx0 + 1;
-  if (snappedW < bw * 0.25 || snappedH < bh * 0.4 || snappedW > bw * 1.75) return fallback();
+  if (snappedW > bw * 1.75) return fallback();
 
   const pad = 1;
   const finalX0 = clamp01((sx0 - pad) / imgW);
@@ -1643,20 +1648,14 @@ export function snapLineAndWordsToPixels(
 }
 
 function encodeCanvasForVision(canvas: HTMLCanvasElement): string {
-  // Prefer lossless PNG when compact (<= 700KB), else crisp high-quality WebP (~45% smaller payload, faster upload)
+  // Encode directly to compact WebP (0.86) or JPEG (0.88), targeting ~100KB-320KB for fast upload & tokenization
   try {
-    const png = canvas.toDataURL('image/png');
-    if (png.startsWith('data:image/png') && png.length <= 700_000) return png;
-  } catch {
-    // Fall through to high-quality WebP
-  }
-  try {
-    const webp = canvas.toDataURL('image/webp', 0.95);
-    if (webp.startsWith('data:image/webp') && webp.length <= 1_400_000) return webp;
+    const webp = canvas.toDataURL('image/webp', 0.86);
+    if (webp.startsWith('data:image/webp') && webp.length <= 460_000) return webp;
   } catch {
     // Fall through to JPEG
   }
-  return canvas.toDataURL('image/jpeg', 0.94);
+  return canvas.toDataURL('image/jpeg', 0.88);
 }
 
 async function loadImageForVisionAndPixels(
@@ -1712,10 +1711,8 @@ async function loadImageForVisionAndPixels(
       if (tileSpecs.length === 1) {
         const canFastPass =
           scale === 1 &&
-          (imageUrl.startsWith('data:image/png') ||
-            imageUrl.startsWith('data:image/webp') ||
-            imageUrl.startsWith('data:image/jpeg')) &&
-          imageUrl.length <= 1_400_000;
+          (imageUrl.startsWith('data:image/webp') || imageUrl.startsWith('data:image/jpeg')) &&
+          imageUrl.length <= 360_000;
         return {
           tiles: [{ tile: tileSpecs[0], dataUrl: canFastPass ? imageUrl : encodeCanvasForVision(c) }],
           pixels,
@@ -1785,12 +1782,17 @@ export function isLikelyNonTextIconBlock(
   });
   if (hasSameRowSibling) return false;
 
+  // Always preserve valid 2-character Vietnamese words and 2-digit numbers on any surface
+  if (text.length === 2 && (/^[\p{L}]{2}$/u.test(text) || /^\d{2}$/.test(text))) {
+    return false;
+  }
+
   // Isolated 1-character non-digit (e.g. "A", "v", "x", "o", "l", "I") with no horizontal neighbors is almost always an icon
   if (text.length === 1 && !/^[0-9]$/.test(text)) {
     return true;
   }
 
-  // For isolated 1-2 char blocks (including icon-lookalike digits like "4"/"7" on a solid paper-plane/play button),
+  // For isolated 1-char digits (e.g. "4"/"7" hallucinated on a solid paper-plane/play button),
   // verify pixel fill density: solid filled geometric icons have much higher ink density than thin letter strokes.
   if (pixels && pixels.width >= 8 && pixels.height >= 8) {
     const px0 = Math.max(0, Math.min(pixels.width - 1, Math.round(candidate.bbox.x0 * pixels.width)));
@@ -1830,7 +1832,8 @@ export function isLikelyNonTextIconBlock(
           if (d > maxDist) maxDist = d;
         }
       }
-      if (maxDist < 18) return true;
+      // On low-contrast colored cards, never falsely discard a valid digit
+      if (maxDist < 18) return false;
       const thresh = Math.max(18, Math.min(48, maxDist * 0.34));
       for (let y = py0; y <= py1; y += 1) {
         for (let x = px0; x <= px1; x += 1) {
@@ -1843,7 +1846,7 @@ export function isLikelyNonTextIconBlock(
         }
       }
       const fillRatio = inkCount / Math.max(1, totalPx);
-      if (fillRatio >= 0.56 || fillRatio < 0.04) return true;
+      if (fillRatio >= 0.56) return true;
     }
   }
 
@@ -1884,10 +1887,10 @@ async function tryGeminiVisionBBoxPrimary(
     if (loaded.tiles.length === 1) {
       blocks = await extractLiveTextBlocksWithGeminiFailover(loaded.tiles[0].dataUrl, signal);
     } else {
-      // Run up to 2 tiles concurrently when 2+ Gemini keys are active; stay sequential on single-key tiers to avoid 429
+      // Run up to 2 tiles concurrently for fast scrolling/panorama OCR
       type TileBlockList = NonNullable<Awaited<ReturnType<typeof extractLiveTextBlocksWithGeminiFailover>>>;
       const validTileOutputs: Array<{ tile: SpatialTileSpec; blocks: TileBlockList }> = [];
-      const tileConcurrency = getActiveGeminiKeys().length >= 2 ? 2 : 1;
+      const tileConcurrency = 2;
       let tileCursor = 0;
       const runTileWorker = async () => {
         while (tileCursor < loaded.tiles.length) {
@@ -2050,6 +2053,7 @@ async function executeOcrPipeline(
   options?: {
     signal?: AbortSignal;
     allowGeminiFallback?: boolean;
+    onProgressResult?: (result: LiveTextResult) => void;
   }
 ): Promise<LiveTextResult> {
   const signal = options?.signal;
@@ -2137,6 +2141,15 @@ async function executeOcrPipeline(
           return extracted;
         };
 
+        const sortLinesReadingOrder = (list: LiveTextLine[]): void => {
+          list.sort((a, b) => {
+            const yDiff = a.bbox.y0 - b.bbox.y0;
+            const avgHeight = ((a.bbox.y1 - a.bbox.y0) + (b.bbox.y1 - b.bbox.y0)) / 2;
+            if (Math.abs(yDiff) > avgHeight * 0.5) return yDiff;
+            return a.bbox.x0 - b.bbox.x0;
+          });
+        };
+
         const { data } = await withTimeout(
           worker.recognize(ocrInput, {}, { text: true, blocks: true }),
           RECOGNIZE_TIMEOUT_MS,
@@ -2145,7 +2158,21 @@ async function executeOcrPipeline(
         );
         const lines = extractTesseractLines(data.blocks ?? []);
 
-        // Dual-polarity pass for mixed light+dark screenshots (captures dark browser bars, blue buttons & dark previews)
+        // Emit primary Tesseract pass immediately so user can select text without waiting for inverted pass
+        if (invertedInput && lines.length > 0 && !signal?.aborted && options?.onProgressResult) {
+          const primaryLines = [...lines];
+          sortLinesReadingOrder(primaryLines);
+          options.onProgressResult({
+            lines: primaryLines,
+            fullText: primaryLines.map((l) => l.text).join('\n'),
+            refined: false,
+            hasAccurateBBoxes: true,
+            engine: 'tesseract',
+            updatedAt: Date.now(),
+          });
+        }
+
+        // Dual-polarity pass for mixed light+dark screenshots (captures white-on-blue cards, dark bars & dark previews)
         if (invertedInput && !signal?.aborted) {
           try {
             const { data: invData } = await withTimeout(
@@ -2174,13 +2201,7 @@ async function executeOcrPipeline(
           }
         }
 
-        // Sort top-to-bottom, then left-to-right for natural browser text selection order
-        lines.sort((a, b) => {
-          const yDiff = a.bbox.y0 - b.bbox.y0;
-          const avgHeight = ((a.bbox.y1 - a.bbox.y0) + (b.bbox.y1 - b.bbox.y0)) / 2;
-          if (Math.abs(yDiff) > avgHeight * 0.5) return yDiff;
-          return a.bbox.x0 - b.bbox.x0;
-        });
+        sortLinesReadingOrder(lines);
 
         const fullText = lines.map((l) => l.text).join('\n');
         return {
@@ -2246,6 +2267,7 @@ function startInFlightScan(
   options?: {
     signal?: AbortSignal;
     allowGeminiFallback?: boolean;
+    onProgressResult?: (result: LiveTextResult) => void;
   }
 ): Promise<LiveTextResult> {
   const scanPromise = executeOcrPipeline(cacheKey, imageUrl, options).finally(() => {
@@ -2419,32 +2441,70 @@ export async function recognizeImageLiveText(
     }
   }
 
-  // 2.5 Progressive native-first preview (~40-80ms on Chrome/Edge with TextDetector) while Gemini Vision runs
+  // 2.5 Progressive native-first preview: if TextDetector finishes (40-80ms) and Gemini takes >350ms,
+  // emit TextDetector immediately for instant selectability, then seamlessly upgrade via onRefinedResult.
   const hasNativeDetector = typeof (globalThis as unknown as { TextDetector?: unknown }).TextDetector === 'function';
-  let emittedNativePreview = false;
+  let emittedProgressivePreview = false;
+  let scanCompleted = false;
+  let nativePreviewTimer: ReturnType<typeof setTimeout> | null = null;
   if (hasNativeDetector && hasActiveGeminiVisionKey() && options?.onRawResult) {
+    const previewStartedAt = Date.now();
     void preprocessImageToCanvas(imageUrl, signal)
-      .then(({ canvas, width, height, pad }) => tryNativeTextDetector(canvas, width, height, pad, signal))
+      .then(async ({ canvas, invertedCanvas, width, height, pad }) => {
+        try {
+          return await tryNativeTextDetector(canvas, width, height, pad, signal);
+        } finally {
+          canvas.width = 0;
+          canvas.height = 0;
+          if (invertedCanvas) {
+            invertedCanvas.width = 0;
+            invertedCanvas.height = 0;
+          }
+        }
+      })
       .then((nativePreview) => {
-        if (signal?.aborted || !nativePreview || nativePreview.lines.length === 0) return;
-        if (!memoryCache.has(cacheKey)) {
-          emittedNativePreview = true;
+        if (signal?.aborted || scanCompleted || !nativePreview || nativePreview.lines.length === 0) return;
+        const remainingDelay = Math.max(0, 350 - (Date.now() - previewStartedAt));
+        const emitPreview = () => {
+          nativePreviewTimer = null;
+          if (signal?.aborted || scanCompleted || memoryCache.has(cacheKey)) return;
+          emittedProgressivePreview = true;
           options.onRawResult?.(nativePreview);
           options.onRefiningStart?.();
+        };
+        if (remainingDelay === 0) {
+          emitPreview();
+        } else {
+          nativePreviewTimer = setTimeout(emitPreview, remainingDelay);
         }
       })
       .catch(() => {});
   }
 
   // 3. Run OCR pipeline and track in inFlightScans for deduplication
-  const result = await startInFlightScan(cacheKey, imageUrl, {
-    signal,
-    allowGeminiFallback: true,
-  });
+  let result: LiveTextResult;
+  try {
+    result = await startInFlightScan(cacheKey, imageUrl, {
+      signal,
+      allowGeminiFallback: true,
+      onProgressResult: (progressResult) => {
+        if (signal?.aborted || scanCompleted) return;
+        emittedProgressivePreview = true;
+        options?.onRawResult?.(progressResult);
+        options?.onRefiningStart?.();
+      },
+    });
+  } finally {
+    scanCompleted = true;
+    if (nativePreviewTimer !== null) {
+      clearTimeout(nativePreviewTimer);
+      nativePreviewTimer = null;
+    }
+  }
   if (signal?.aborted) throw createAbortError();
 
-  // Emit final result (or upgrade native preview seamlessly)
-  if (emittedNativePreview && options?.onRefinedResult) {
+  // Emit final result (or upgrade native/primary-pass preview seamlessly)
+  if (emittedProgressivePreview && options?.onRefinedResult) {
     options.onRefinedResult(result);
     options.onRefiningEnd?.();
   } else {

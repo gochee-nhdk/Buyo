@@ -41,12 +41,12 @@ const fakeWindow: any = {
 (globalThis as any).document = fakeDocument;
 (globalThis as any).Worker = function FakeWorker() {};
 
-// 1. Verify CACHE_KEY_VERSION bumped to v13 and cache key is content-addressed (imageId-independent for 0ms hits)
+// 1. Verify CACHE_KEY_VERSION bumped to v14 and cache key is content-addressed (imageId-independent for 0ms hits)
 const key = buildLiveTextCacheKey('img-1', 'data:image/png;base64,abc123');
 const keySameContent = buildLiveTextCacheKey('img-other-id', 'data:image/png;base64,abc123');
-assert.ok(key.startsWith('v13::'), `Expected cache key to start with "v13::", got "${key}"`);
+assert.ok(key.startsWith('v14::'), `Expected cache key to start with "v14::", got "${key}"`);
 assert.strictEqual(key, keySameContent, 'Identical image URLs must share the same content-addressed cache key');
-console.log('[PASS] 1. buildLiveTextCacheKey uses content-addressed v13 key');
+console.log('[PASS] 1. buildLiveTextCacheKey uses content-addressed v14 key');
 
 // 2. Verify getCachedLiveTextSync returns null on miss and empty URL
 assert.strictEqual(getCachedLiveTextSync('img-1', 'data:image/png;base64,abc123'), null);
@@ -286,19 +286,20 @@ console.log('✓ v6 Smart Entity extraction (Money, Bank/MST, Date, Smart Link/E
   console.log('✓ v7 Smart Entity extraction (wrapped URL/email, balanced parens, code guard, OCR phone repair, E.164 & 4-digit landline) passed!');
 }
 
-// Speed & accuracy config guardrails (MEDIA_RESOLUTION_HIGH + 2560px FullHD+ + parallel tiling + low thinking + 16384 tokens)
+// Speed & accuracy config guardrails (v14 Zalo-grade fast scan: 1600px WebP/JPEG + minimal thinking + 10s timeout + tier cache)
 {
   const wtSrc = fs.readFileSync(path.resolve(__dirname, './writingToolsService.ts'), 'utf8');
   const liveTextFnIdx = wtSrc.indexOf('extractLiveTextBlocksWithGeminiFailover');
   const liveTextFnSrc = liveTextFnIdx >= 0 ? wtSrc.slice(liveTextFnIdx) : wtSrc;
-  assert.ok(/GEMINI_FAST_VISION_EDGE\s*=\s*2560/.test(serviceSrc), 'GEMINI_FAST_VISION_EDGE must be 2560');
-  assert.ok(/MEDIA_RESOLUTION_HIGH/.test(liveTextFnSrc), 'OCR Gemini BBox calls must request MEDIA_RESOLUTION_HIGH');
-  assert.ok(/thinkingLevel:\s*'low'/.test(liveTextFnSrc), 'OCR Gemini BBox calls must use thinkingLevel: low for complete multi-panel & colored-pill recall');
-  assert.ok(/maxOutputTokens:\s*16384/.test(liveTextFnSrc), 'OCR Gemini calls must allow 16384 output tokens for dense screenshots');
-  console.log('✓ v11 OCR accuracy & coverage guardrails (2560px + MEDIA_RESOLUTION_HIGH + low thinking + 16384 tokens) verified!');
+  assert.ok(/GEMINI_FAST_VISION_EDGE\s*=\s*1600/.test(serviceSrc), 'GEMINI_FAST_VISION_EDGE must be 1600');
+  assert.ok(/thinkingLevel:\s*'minimal'/.test(liveTextFnSrc), 'OCR Gemini BBox calls must use thinkingLevel: minimal for <1.5s latency');
+  assert.ok(/LIVE_TEXT_REQUEST_TIMEOUT_MS\s*=\s*10000/.test(wtSrc), 'OCR Gemini request timeout must be 10000ms');
+  assert.ok(/visionConfigTierCache/.test(wtSrc), 'OCR Gemini calls must cache compatible config tier per (key, endpoint, model)');
+  assert.ok(/maxOutputTokens:\s*8192/.test(liveTextFnSrc), 'OCR Gemini calls must use 8192 output tokens');
+  console.log('✓ v14 Zalo-grade speed & accuracy guardrails (1600px + minimal thinking + 10s timeout + tier cache) verified!');
 }
 
-// Pixel-accurate local ink-contrast snapping & per-word gap segmentation
+// Pixel-accurate local ink-contrast snapping & Zero Destructive Shrink Guardrail
 {
   const W = 200;
   const H = 60;
@@ -323,7 +324,7 @@ console.log('✓ v6 Smart Entity extraction (Money, Bank/MST, Date, Smart Link/E
     }
   };
 
-  // Case A: "To-do" shifted right with trailing overhang + adjacent checkbox icon on the left
+  // Case A: "To-do" clipped on left -> expands left to 'T' without crossing 14px gap into checkbox icon
   const todoBuf = makeDarkCanvas();
   paintRect(todoBuf, 12, 20, 24, 34); // checkbox icon separated by 14px gap
   paintRect(todoBuf, 38, 20, 44, 34); // 'T'
@@ -335,7 +336,7 @@ console.log('✓ v6 Smart Entity extraction (Money, Bank/MST, Date, Smart Link/E
   const snappedTodo = snapLineAndWordsToPixels(todoBuf, W, H, 'To-do', {
     x0: 46 / W,
     y0: 20 / H,
-    x1: 106 / W,
+    x1: 84 / W,
     y1: 34 / H,
   });
   assert.ok(snappedTodo.bbox.x0 * W >= 35 && snappedTodo.bbox.x0 * W <= 39, `Expected To-do x0 near 37, got ${snappedTodo.bbox.x0 * W}`);
@@ -424,64 +425,65 @@ console.log('✓ v6 Smart Entity extraction (Money, Bank/MST, Date, Smart Link/E
   console.log('✓ v9 Smart Chips rejects invalid leading-hyphen domains & deduplicates truncated subdomain suffixes!');
 }
 
-// v10 Regression Tests: (1) Active white pill on gray segmented bar must NOT bleed left across pill edge or envelope icon;
-// (2) Isolated paper-plane icon hallucinations are rejected while formatting toolbars (B I U S H1 H2 H3) are preserved.
+// v14 Regression Tests: Zalo Contact Card colored-surface & multi-word non-clipping guardrails
+// + icon hallucination guard preserving formatting toolbars (B I U S H1 H2 H3).
 {
   const W = 240;
   const H = 60;
-  const tabBuf = new Uint8ClampedArray(W * H * 4);
-  // Gray segmented bar background (218, 222, 228)
+  // (1) Muted light phone "0974416323" on blue Zalo contact card must NEVER shrink or clip
+  const blueCardBuf = new Uint8ClampedArray(W * H * 4);
   for (let i = 0; i < W * H; i += 1) {
-    tabBuf[i * 4] = 218;
-    tabBuf[i * 4 + 1] = 222;
-    tabBuf[i * 4 + 2] = 228;
-    tabBuf[i * 4 + 3] = 255;
+    blueCardBuf[i * 4] = 24;
+    blueCardBuf[i * 4 + 1] = 119;
+    blueCardBuf[i * 4 + 2] = 242;
+    blueCardBuf[i * 4 + 3] = 255;
   }
-  // White active pill from x=80..210, y=12..48
-  for (let y = 12; y <= 48; y += 1) {
-    for (let x = 80; x <= 210; x += 1) {
+  // Muted low-contrast digits inside x=40..150, y=22..36
+  for (let y = 24; y <= 34; y += 1) {
+    for (let x = 42; x <= 148; x += 4) {
       const idx = (y * W + x) * 4;
-      tabBuf[idx] = 255;
-      tabBuf[idx + 1] = 255;
-      tabBuf[idx + 2] = 255;
+      blueCardBuf[idx] = 44;
+      blueCardBuf[idx + 1] = 134;
+      blueCardBuf[idx + 2] = 248;
     }
   }
-  // Blue envelope icon inside pill at x=92..106, y=24..36 (15x13px), followed by 9px gap, then "Gửi mail" at x=116..196
-  const paintBlue = (x0: number, y0: number, x1: number, y1: number) => {
-    for (let y = y0; y <= y1; y += 1) {
-      for (let x = x0; x <= x1; x += 1) {
-        const idx = (y * W + x) * 4;
-        tabBuf[idx] = 0;
-        tabBuf[idx + 1] = 113;
-        tabBuf[idx + 2] = 227;
-      }
-    }
-  };
-  paintBlue(92, 24, 106, 36); // envelope icon
-  // "Gửi" (x=116..144) with 2px intra-word char gaps
-  paintBlue(116, 24, 124, 36);
-  paintBlue(127, 24, 134, 36);
-  paintBlue(137, 24, 144, 36);
-  // "mail" (x=154..196)
-  paintBlue(154, 24, 166, 36);
-  paintBlue(169, 24, 177, 36);
-  paintBlue(180, 24, 185, 36);
-  paintBlue(188, 24, 196, 36);
-
-  // LLM bbox slightly overlapped the envelope icon (x0=96) and left pill edge
-  const snappedTab = snapLineAndWordsToPixels(tabBuf, W, H, 'Gửi mail', {
-    x0: 96 / W,
-    y0: 23 / H,
-    x1: 198 / W,
-    y1: 37 / H,
+  const snappedPhone = snapLineAndWordsToPixels(blueCardBuf, W, H, '0974416323', {
+    x0: 40 / W,
+    y0: 22 / H,
+    x1: 150 / W,
+    y1: 36 / H,
   });
   assert.ok(
-    snappedTab.bbox.x0 * W >= 112,
-    `Expected "Gửi mail" x0 >= 112 (must NOT bleed into envelope icon or gray bar), got ${snappedTab.bbox.x0 * W}`
+    snappedPhone.bbox.x0 * W <= 40.5 && snappedPhone.bbox.x1 * W >= 149.5,
+    `Muted phone on blue card must stay unclipped, got [${snappedPhone.bbox.x0 * W}, ${snappedPhone.bbox.x1 * W}]`
   );
+
+  // (2) Multi-word action buttons "Gọi Điện" / "Nhắn Tin" must NEVER splice off leading word or clip trailing word
+  const btnBuf = new Uint8ClampedArray(W * H * 4);
+  for (let i = 0; i < W * H; i += 1) {
+    btnBuf[i * 4] = 235;
+    btnBuf[i * 4 + 1] = 238;
+    btnBuf[i * 4 + 2] = 242;
+    btnBuf[i * 4 + 3] = 255;
+  }
+  // Paint only "Nhắn" strongly at x=40..84 while "Tin" at x=96..126 is faint -> zero-shrink guardrail keeps full span
+  for (let y = 22; y <= 36; y += 1) {
+    for (let x = 40; x <= 84; x += 1) {
+      const idx = (y * W + x) * 4;
+      btnBuf[idx] = 28;
+      btnBuf[idx + 1] = 32;
+      btnBuf[idx + 2] = 38;
+    }
+  }
+  const snappedBtn = snapLineAndWordsToPixels(btnBuf, W, H, 'Nhắn Tin', {
+    x0: 40 / W,
+    y0: 22 / H,
+    x1: 130 / W,
+    y1: 36 / H,
+  });
   assert.ok(
-    snappedTab.bbox.x1 * W >= 195 && snappedTab.bbox.x1 * W <= 201,
-    `Expected "Gửi mail" x1 near 197, got ${snappedTab.bbox.x1 * W}`
+    snappedBtn.bbox.x0 * W <= 40.5 && snappedBtn.bbox.x1 * W >= 129.5,
+    `"Nhắn Tin" must preserve full Gemini horizontal span without clipping "Tin", got [${snappedBtn.bbox.x0 * W}, ${snappedBtn.bbox.x1 * W}]`
   );
 
   // Solid black paper-plane icon on white background (x=20..36, y=20..36 -> ~75% fill density)
@@ -531,20 +533,23 @@ console.log('✓ v6 Smart Entity extraction (Money, Bank/MST, Date, Smart Link/E
   console.log('✓ v10 pixel snapper (pill edge & leading icon trim) + icon hallucination guard passed!');
 }
 
-// v12 Adaptive Spatial Tiling & Seam Deduplication Tests
+// v14 Adaptive Spatial Tiling & Seam Deduplication Tests
 {
   const compactTiles = computeSpatialTiles(800, 600);
   assert.strictEqual(compactTiles.length, 1, 'Compact image must use 1 full-frame tile');
 
   const standardDesktopTiles = computeSpatialTiles(1920, 1080);
-  assert.strictEqual(standardDesktopTiles.length, 1, '1920x1080 single-screen capture uses 1 full-frame high-res call to avoid 429 bursts');
+  assert.strictEqual(standardDesktopTiles.length, 1, '1920x1080 single-screen capture uses 1 full-frame pass');
+
+  const zaloCardTiles = computeSpatialTiles(1080, 2100);
+  assert.strictEqual(zaloCardTiles.length, 1, 'Standard mobile/Zalo capture (aspect <= 2.4 & maxDim <= 2200) must use 1 full-frame pass');
 
   const ultraResTiles = computeSpatialTiles(2560, 1440);
   assert.strictEqual(ultraResTiles.length, 2, 'Ultra-large >2200w capture uses 2 overlapping horizontal bands');
   assert.ok(ultraResTiles[0].yEnd > ultraResTiles[1].yStart, '2-band tiles must overlap at seam');
 
-  const tallTiles = computeSpatialTiles(1080, 2400);
-  assert.strictEqual(tallTiles.length, 3, 'Ultra-tall scrolling screenshot must use 3 overlapping bands');
+  const tallTiles = computeSpatialTiles(1080, 2800);
+  assert.strictEqual(tallTiles.length, 3, 'Ultra-tall scrolling screenshot (aspect > 2.4) must use 3 overlapping bands');
   assert.ok(tallTiles[0].yEnd > tallTiles[1].yStart && tallTiles[1].yEnd > tallTiles[2].yStart, '3-band tiles must overlap at both seams');
 
   // Seam merge: top band clipped line near bottom edge (ty1=995) vs bottom band complete line (ty0=110) -> keep complete line!

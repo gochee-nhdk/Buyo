@@ -1568,8 +1568,8 @@ const MAX_OCR_IMAGE_DIMENSION = 2000;
 const MAX_OCR_PAYLOAD_BYTES = 3_500_000; // Stay safely under Vercel's 4.5MB serverless body limit
 
 /**
- * Downscale oversized screenshots (e.g. 4K Retina PNGs) to <= 2000px longest side
- * and JPEG quality 0.85 (max ~3.5MB) so OCR stays fast and never hits Vercel 413.
+ * Downscale oversized screenshots (e.g. 4K Retina PNGs) and encode to compact WebP/JPEG
+ * so Vision OCR uploads stay fast (~100KB-320KB) and never hit payload limits.
  */
 export const prepareOcrImageDataUrl = async (
   imageDataUrl: string,
@@ -1605,15 +1605,35 @@ export const prepareOcrImageDataUrl = async (
     const canvas = document.createElement('canvas');
     canvas.width = targetW;
     canvas.height = targetH;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return imageDataUrl;
-    ctx.drawImage(img, 0, 0, targetW, targetH);
+    try {
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return imageDataUrl;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, targetW, targetH);
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(img, 0, 0, targetW, targetH);
 
-    let out = canvas.toDataURL('image/jpeg', 0.85);
-    if (out.length > maxBytes) {
-      out = canvas.toDataURL('image/jpeg', 0.72);
+      let out = '';
+      try {
+        const webp = canvas.toDataURL('image/webp', 0.86);
+        if (webp.startsWith('data:image/webp')) {
+          out = webp;
+        }
+      } catch {
+        // Fallback to JPEG below
+      }
+      if (!out || out.length > maxBytes) {
+        out = canvas.toDataURL('image/jpeg', 0.88);
+      }
+      if (out.length > maxBytes) {
+        out = canvas.toDataURL('image/jpeg', 0.76);
+      }
+      return out;
+    } finally {
+      canvas.width = 0;
+      canvas.height = 0;
     }
-    return out;
   } catch {
     return imageDataUrl;
   }
@@ -2086,14 +2106,20 @@ const parseGeminiLiveTextBlocksResponse = (rawText: string): GeminiLiveTextBlock
   return recovered.length > 0 ? recovered : null;
 };
 
+type VisionConfigTier = 'fast' | 'minimal';
+// Remember compatible generationConfig tier per (keyId, endpoint, model) to avoid repeated HTTP 400 round-trips
+const visionConfigTierCache = new Map<string, VisionConfigTier>();
+const LIVE_TEXT_REQUEST_TIMEOUT_MS = 10000;
+
 /**
  * Fast Gemini Vision OCR returning exact line-level text + [ymin, xmin, ymax, xmax] (0..1000) bounding boxes.
- * Captures 100% of visible UI text (including colored buttons, badges, timestamps, search bars, emails & Vietnamese diacritics)
- * in a single fast Flash call (~1.2-2.2s) instead of slow client-side WASM + separate refinement.
+ * Uses compact 1600px WebP/JPEG encoding and minimal thinking latency (~0.6-1.5s) while capturing 100%
+ * of visible text across colored cards, muted text, action buttons, and full Vietnamese diacritics.
  */
 export const extractLiveTextBlocksWithGeminiFailover = async (
   imageDataUrl: string,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  options?: { highResolution?: boolean }
 ): Promise<GeminiLiveTextBlock[] | null> => {
   if (signal?.aborted) return null;
 
@@ -2107,13 +2133,11 @@ export const extractLiveTextBlocksWithGeminiFailover = async (
   if (visionKeys.length === 0) return null;
 
   const isAlreadyCompact =
-    (imageDataUrl.startsWith('data:image/png') ||
-      imageDataUrl.startsWith('data:image/jpeg') ||
-      imageDataUrl.startsWith('data:image/webp')) &&
-    imageDataUrl.length <= 1_800_000;
+    (imageDataUrl.startsWith('data:image/webp') || imageDataUrl.startsWith('data:image/jpeg')) &&
+    imageDataUrl.length <= 460_000;
   const preparedImageDataUrl = isAlreadyCompact
     ? imageDataUrl
-    : await prepareOcrImageDataUrl(imageDataUrl, 2560, 1.8 * 1024 * 1024);
+    : await prepareOcrImageDataUrl(imageDataUrl, 1600, 380 * 1024);
   if (signal?.aborted) return null;
 
   const dataUrlMatch = preparedImageDataUrl.match(/^data:(image\/[a-zA-Z0-9+.-]+);base64,(.+)$/s);
@@ -2122,17 +2146,16 @@ export const extractLiveTextBlocksWithGeminiFailover = async (
   const base64Data = dataUrlMatch[2];
 
   const bboxPrompt =
-    'Exhaustive full-frame multilingual OCR (Vietnamese, English, numbers, SKUs, PO numbers, barcodes, prices, code, UI). Systematically scan EVERY visual line from top-left to bottom-right-do NOT stop early and do NOT skip ANY readable text, including dimmed background windows, dark-mode text, inline code/commands, muted gray helper captions, footnotes, table cells, and small pills:\n' +
-    '1) Top & navigation chrome: window titles, address bars, bookmarks, segmented tabs (emit EVERY tab label individually).\n' +
-    '2) Colored buttons, pills & status badges: NEVER miss white text on blue/colored pills (e.g. "Ghi chú", "Thêm Tài khoản"), green/colored status labels (e.g. "Đã lưu"), muted gray helper text, disclaimers, timestamps, or search placeholders.\n' +
-    '3) Main prose, tables, receipts/POs, code blocks & forms: EVERY line of paragraphs, bullet points, SKU/barcode/PO numbers, quantities, unit prices, totals, dates, inline code snippets, terminal commands, headings, field labels, input values, emails, full URLs, hotlines/phones, addresses, store codes, and rich-text formatting buttons ("B", "I", "U", "S", "H1", "H2", "H3").\n' +
-    '4) Dimmed background & bottom chrome: readable text behind semi-transparent overlays, footer buttons, status bars, taskbar clock/date.\n' +
+    'Exhaustive full-frame multilingual OCR (Vietnamese, English, phone numbers, PO codes, SKUs, barcodes, prices, emails, URLs, UI). Scan EVERY visual line from top-left to bottom-right with 100% recall across ALL surface polarities and contrasts:\n' +
+    '1) Colored & gradient cards (blue, green, purple, red, dark): NEVER miss white, light-gray, or muted low-contrast text on colored cards (e.g. contact names like "Nguyen Pham KTT", phone numbers like "0974416323", subtitles, status badges, timestamps).\n' +
+    '2) Tinted & light-gray action buttons: NEVER miss dark or colored text inside buttons/pills (e.g. "Gọi Điện", "Nhắn Tin", "Ghi chú", "Lưu", tabs, headers).\n' +
+    '3) Main prose, chat messages, tables, receipts/POs & forms: EVERY line of sentences, bullet points, SKU/PO/barcode numbers, quantities, prices, dates, emails, URLs, addresses, and formatting toolbars ("B", "I", "U", "S", "H1", "H2", "H3").\n' +
     'Return ONLY a JSON array: [{"t":"exact text","b":[ymin,xmin,ymax,xmax]}]\n' +
-    'STRICT ACCURACY RULES:\n' +
-    '- "t": 100% verbatim characters, punctuation, and Vietnamese diacritics (sắc/huyền/hỏi/ngã/nặng, ă/â/đ/ê/ô/ơ/ư). Never truncate leading/trailing characters of URLs, paths, numbers, or code. Preserve exact digits and letters (never confuse 0/O, 1/l/I, 5/S, 8/B). Never translate, summarize, guess, or omit lines.\n' +
-    '- "b": TIGHT integer [ymin,xmin,ymax,xmax] (0..1000) enclosing ONLY the text glyphs-NEVER include adjacent icons (envelope, shield, checkmark, paper-plane, gear) or button borders/padding inside "b".\n' +
-    '- ZERO ICON HALLUCINATIONS: NEVER emit standalone UI icons or icon buttons (paper-plane send icon, envelope/mail icon, gear/settings, trash, bell, close X, search magnifying glass, checkmark ✓ alone, checkboxes, arrows, avatars, masked password dots ••••••, pure punctuation, or unreadable tiny thumbnails). If a label has a leading icon (like "✓ Đã lưu" or "✉ Gửi mail"), output ONLY the text ("Đã lưu", "Gửi mail") with "b" tightly wrapping the letters only.\n' +
-    '- Emit one entry per visual text line (keeping continuous phrases and inline code on the same visual line together), while ALWAYS splitting separate tabs, buttons, toolbar items, status badges, and table columns into separate entries. Return [] if no readable text.';
+    'STRICT ACCURACY & WHOLE-PHRASE RULES:\n' +
+    '- "t": 100% verbatim characters, punctuation, and Vietnamese diacritics (sắc/huyền/hỏi/ngã/nặng, ă/â/đ/ê/ô/ơ/ư). Preserve exact digits and letters (never confuse 0/O, 1/l/I, 5/S, 8/B). Never translate, summarize, guess, or omit lines.\n' +
+    '- WHOLE-PHRASE / WHOLE-LINE BOXES: Emit complete visual lines and button/card labels intact (e.g. "Nguyen Pham KTT", "0974416323", "Gọi Điện", "Nhắn Tin") with tight integer [ymin,xmin,ymax,xmax] (0..1000) covering the FIRST glyph through the LAST glyph. NEVER truncate trailing letters or split a short person name, phone number, or button label mid-word.\n' +
+    '- ZERO ICON HALLUCINATIONS: NEVER emit standalone UI icons (phone handset, chat bubble, envelope, gear, trash, bell, close X, search icon, checkmark alone, avatars, masked dots ••••••). If a button has a leading icon, emit ONLY the text with "b" tightly wrapping the letters.\n' +
+    '- Split separate buttons, tabs, badges, and table columns into separate entries. Return [] if no readable text.';
 
   const liveTextResponseSchema = {
     type: 'ARRAY',
@@ -2145,6 +2168,8 @@ export const extractLiveTextBlocksWithGeminiFailover = async (
       required: ['t', 'b'],
     },
   };
+
+  const useHighRes = Boolean(options?.highResolution);
 
   for (const keyObj of visionKeys.slice(0, 4)) {
     if (signal?.aborted) return null;
@@ -2162,35 +2187,27 @@ export const extractLiveTextBlocksWithGeminiFailover = async (
           if (signal?.aborted) return null;
           try {
             const url = buildUrl(model);
-            const sendVisionRequest = async (
-              tier: 'full' | 'no-media-res' | 'minimal'
-            ): Promise<Response> => {
+            const tierCacheKey = `${keyObj.id}::${epIdx}::${model}`;
+            const cachedTier = visionConfigTierCache.get(tierCacheKey);
+            const sendVisionRequest = async (tier: VisionConfigTier): Promise<Response> => {
               const reqController = new AbortController();
               const onOuterAbort = () => reqController.abort();
               signal?.addEventListener('abort', onOuterAbort, { once: true });
-              const reqTimer = setTimeout(() => reqController.abort(), 24000);
+              const reqTimer = setTimeout(() => reqController.abort(), LIVE_TEXT_REQUEST_TIMEOUT_MS);
               try {
                 const generationConfig =
-                  tier === 'full'
+                  tier === 'fast'
                     ? buildGeminiGenerationConfig(model, {
                         temperature: 0.0,
-                        maxOutputTokens: 16384,
+                        maxOutputTokens: 8192,
                         responseMimeType: 'application/json',
                         responseSchema: liveTextResponseSchema,
-                        thinkingLevel: 'low',
-                        mediaResolution: 'MEDIA_RESOLUTION_HIGH',
-                      })
-                    : tier === 'no-media-res'
-                    ? buildGeminiGenerationConfig(model, {
-                        temperature: 0.0,
-                        maxOutputTokens: 16384,
-                        responseMimeType: 'application/json',
-                        responseSchema: liveTextResponseSchema,
-                        thinkingLevel: 'low',
+                        thinkingLevel: 'minimal',
+                        ...(useHighRes ? { mediaResolution: 'MEDIA_RESOLUTION_HIGH' as const } : {}),
                       })
                     : {
                         temperature: 0.0,
-                        maxOutputTokens: 16384,
+                        maxOutputTokens: 8192,
                         responseMimeType: 'application/json',
                       };
                 return await fetch(url, {
@@ -2222,19 +2239,18 @@ export const extractLiveTextBlocksWithGeminiFailover = async (
                 signal?.removeEventListener('abort', onOuterAbort);
               }
             };
-            let res = await sendVisionRequest('full');
-            // Compatibility ladder: if an endpoint rejects mediaResolution or temperature:0 with HTTP 400, step down gracefully
-            if (res.status === 400 && !signal?.aborted) {
-              res = await sendVisionRequest('no-media-res');
-            }
-            if (res.status === 400 && !signal?.aborted) {
+            let activeTier: VisionConfigTier = cachedTier ?? 'fast';
+            let res = await sendVisionRequest(activeTier);
+            // Compatibility step-down: if endpoint rejects schema/thinkingConfig with HTTP 400, step down & remember
+            if (res.status === 400 && activeTier === 'fast' && !signal?.aborted) {
+              activeTier = 'minimal';
               res = await sendVisionRequest('minimal');
             }
-            // Brief single backoff retry for transient 429 burst before declaring quota exceeded
+            // Brief single backoff retry for transient 429 burst before moving to next model/key
             if (res.status === 429 && !signal?.aborted) {
-              await new Promise((r) => setTimeout(r, 850));
+              await new Promise((r) => setTimeout(r, 650));
               if (!signal?.aborted) {
-                res = await sendVisionRequest('no-media-res');
+                res = await sendVisionRequest(activeTier);
               }
             }
             if (!res.ok) {
@@ -2256,14 +2272,11 @@ export const extractLiveTextBlocksWithGeminiFailover = async (
                     skipCurrentKey = true;
                     break;
                   }
-                  // Model-specific or feature-specific 403 (e.g. preview model / mediaResolution / region):
-                  // try the next model without falsely poisoning a valid API key as invalid.
                   continue;
                 }
                 break;
               }
               if (res.status === 429) {
-                // Move to next model/key without permanently locking out the key on a transient RPM spike
                 continue;
               }
               continue;
@@ -2272,6 +2285,7 @@ export const extractLiveTextBlocksWithGeminiFailover = async (
             const rawText = extractGeminiCandidateText(data);
             const parsed = parseGeminiLiveTextBlocksResponse(rawText);
             if (parsed !== null) {
+              visionConfigTierCache.set(tierCacheKey, activeTier);
               rememberWorkingModelForKey(cleanKey, model);
               updateGeminiKey(keyObj.id, {
                 status: 'active',

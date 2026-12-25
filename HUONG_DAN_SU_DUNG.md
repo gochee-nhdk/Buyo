@@ -15,7 +15,7 @@
 7. [🏪 Danh bạ Cửa hàng & Bản đồ 1 chạm](#7-danh-ba-cua-hang--ban-do-1-cham)
 8. [📝 Ghi chú nhanh: Ảnh, Camera, Tệp đính kèm, Talk-to-Text & Nền ghi chú](#8-ghi-chu-nhanh-anh-camera-tep-dinh-kem-talk-to-text--nen-ghi-chu)
 9. [🧮 Tính toán tự động Math Notes & Smart Checklist](#9-tinh-toan-tu-dong-math-notes--smart-checklist)
-10. [🔍 Live Text OCR v8 & Trình sửa ảnh Apple Pro Studio](#10-live-text-ocr-v8--trinh-sua-anh-apple-pro-studio)
+10. [🔍 Live Text OCR & Trình sửa ảnh Apple Pro Studio](#10-live-text-ocr--trinh-sua-anh-apple-pro-studio)
 11. [🤖 Cấu hình AI Google Gemini 4 Helium & 9 công cụ Writing Tools](#11-cau-hinh-ai-google-gemini-4-helium--9-cong-cu-writing-tools)
 12. [📧 Thông báo Email SMTP chuẩn Apple Mail (6 loại thông báo)](#12-thong-bao-email-smtp-chuan-apple-mail-6-loai-thong-bao)
 13. [🔒 Khóa màn hình, Khóa ghi chú riêng tư & Quyền riêng tư](#13-khoa-man-hinh-khoa-ghi-chu-rieng-tu--quyen-rieng-tu)
@@ -137,9 +137,9 @@ Nhấn **`Alt + N`** (hoặc `Ctrl + J`) ở bất kỳ màn hình nào để m�
 
 ---
 
-## 10. 🔍 Live Text OCR v8 & Trình sửa ảnh Apple Pro Studio
+## 10. 🔍 Live Text OCR & Trình sửa ảnh Apple Pro Studio
 
-- **Live Text OCR v8:** Ngay khi bạn chọn ảnh, chụp hình bằng Camera hoặc dán `Ctrl + V`, Buyo tự động quét chữ ngầm (ưu tiên AI Vision Google Gemini 4 Helium 1920px khi có API Key, tự động chuyển về Tesseract.js WASM offline khi mất mạng). Bấm vào ảnh để bôi đen, nhấp đúp sao chép hoặc bấm nhanh các Smart Chips (URL, Email, SĐT, MST, số tiền).
+- **Live Text OCR:** Ngay khi bạn chọn ảnh, chụp hình bằng Camera hoặc dán `Ctrl + V`, Buyo tự động quét chữ ngầm siêu tốc (ưu tiên AI Vision Google Gemini 4 Helium nén tối ưu 1600px WebP/JPEG với `thinkingLevel: minimal` khi có API Key, bắt trọn chữ trên thẻ màu, nút bấm và dấu tiếng Việt; tự động chuyển về Tesseract.js WASM offline 2 cực sáng/tối khi mất mạng). Bấm vào ảnh để bôi đen liên mạch, nhấp đúp sao chép hoặc bấm nhanh các Smart Chips (URL, Email, SĐT, MST, số tiền).
 - **Trình sửa ảnh Apple Pro Studio:** Bấm phím `E` khi đang xem ảnh để chú thích bằng bút vẽ, dạ quang, hình học, mũi tên, hộp chữ tiếng Việt Telex/VNI chuẩn xác, cắt (Crop) hoặc xoay ảnh 90° ở độ nét Retina 2×.
 
 ---

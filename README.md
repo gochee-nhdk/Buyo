@@ -36,7 +36,7 @@
 | **📝 Ghi chú nhanh đa phương tiện & Talk-to-Text** | Tách biệt rõ Đính kèm ảnh (Chọn ảnh từ thiết bị / Chụp hình trực tiếp bằng Camera) vs. Đính kèm tệp, chuyển giọng nói thành văn bản đa ngôn ngữ & tiếng Việt, cùng 8 kiểu nền ghi chú sáng tạo. |
 | **🎨 Thẩm mỹ Apple HIG & Hiệu năng 120fps** | Ngữ pháp chuyển động bề mặt đặc chuẩn Apple 2027, tối ưu Mobile zero-auto-zoom, trình xem PDF Canvas `pdfjs-dist` mượt mà trên iOS/Mobile. |
 | **🛡️ An toàn dữ liệu & Sao lưu 3-2-1** | Khóa màn hình PIN 6 số, tự xóa clipboard sau 45 giây, sao lưu toàn diện `.buyobackup` mã hóa **AES-GCM-256** (gồm cả thư mục PO) và đồng bộ thư mục cục bộ. |
-| **🤖 AI Google Gemini 4 Helium (BYOK)** | Hỗ trợ nhóm khóa ưu tiên (priority API key pool) cho bóc tách PO, 9 công cụ biên tập, **Live Text OCR v8** và nhận diện giọng nói **Talk-to-Text**. |
+| **🤖 AI Google Gemini 4 Helium (BYOK)** | Hỗ trợ nhóm khóa ưu tiên (priority API key pool) cho bóc tách PO, 9 công cụ biên tập, **Live Text OCR** siêu tốc và nhận diện giọng nói **Talk-to-Text**. |
 
 ---
 
@@ -78,14 +78,14 @@
 - **8 kiểu nền ghi chú sáng tạo (`NoteBackgroundPicker`):** Tùy biến nhanh giao diện từng ghi chú theo ngữ cảnh công việc và mức độ ưu tiên.
 - **Soạn thảo Rich-Text, Math Notes & Khóa riêng tư:** Hỗ trợ định dạng `B / I / U / S / H1-H3`, checklist tương tác, tự tính toán khi gõ `=` (ví dụ: `150 * 32000 = 4,800,000`) và khóa mã PIN 6 số cho từng ghi chú nhạy cảm.
 
-### 6. Live Text OCR v8 - Nhận diện & sao chép chữ trên ảnh tức thì
+### 6. Live Text OCR - Nhận diện & sao chép chữ trên ảnh tức thì
 > [!TIP]
-> Vừa chọn ảnh từ thiết bị, chụp hình từ Camera, dán `Ctrl + V` hay kéo-thả ảnh xong là Buyo tự động quét chữ ngầm ngay lập tức. Khi bạn bấm mở ảnh, toàn bộ văn bản đã sẵn sàng để bôi đen hoặc nhấp đúp sao chép trong **0ms**.
+> Vừa chọn ảnh từ thiết bị, chụp hình từ Camera, dán `Ctrl + V` hay kéo-thả ảnh xong là Buyo tự động quét chữ ngầm ngay lập tức. Khi bạn bấm mở ảnh, toàn bộ văn bản đã sẵn sàng để bôi đen liên mạch hoặc nhấp đúp sao chép trong **0ms**.
 
-- **Quét nền tức thì & cache cục bộ:** Tự động nhận diện chữ trên ảnh ngay khi nạp vào ghi chú và lưu cache bền vững trên IndexedDB (`buyo_live_text_cache`).
-- **Đầy đủ & chính xác cao (FullHD 1920px):**
-  - **Chế độ AI Vision (khi có khóa Google Gemini API):** Quét toàn khung hình ở độ phân giải `1920px` với schema JSON nén gọn `{"t","b"}` và giới hạn `16.384` tokens - bắt trọn cả chữ nhỏ 10-12px trên bảng tính, chứng từ, nền tối và dấu tiếng Việt.
-  - **Chế độ Offline (không cần mạng / không cần Key):** Chạy **Tesseract.js WASM nội bộ** tích hợp **quét 2 cực sáng/tối (Dual-Polarity)** cho ảnh hỗn hợp.
+- **Quét siêu tốc & cache cục bộ (v14):** Tự động nhận diện chữ trên ảnh ngay khi nạp vào ghi chú và lưu cache bền vững trên IndexedDB (`buyo_live_text_cache`, mục tiêu `< 1.5s` chưa cache, `0ms` từ cache).
+- **Chính xác 1:1 trên mọi nền màu & nút bấm:**
+  - **Chế độ AI Vision (khi có khóa Google Gemini API):** Nén tối ưu `1600px` WebP/JPEG với `thinkingLevel: minimal` và schema JSON nén gọn `{"t","b"}` - quét 1 lượt toàn khung hình cho ảnh chuẩn, bắt trọn chữ trắng/xám mờ trên thẻ màu xanh, nút bấm, chứng từ và đầy đủ dấu tiếng Việt mà không cắt xén ký tự cuối.
+  - **Hiển thị lũy tiến & Chế độ Offline:** Tự kết hợp `TextDetector` gốc của trình duyệt khi có sẵn để bôi chọn sớm, và tự chuyển sang **Tesseract.js WASM nội bộ** phát kết quả lũy tiến 2 cực sáng/tối (Dual-Polarity) khi mất mạng.
 - **Smart Chips tự động:** Tự trích xuất và cho phép bấm mở/gọi/copy nhanh **URL, Email, Số điện thoại/Zalo, Mã cửa hàng, Số tiền, Ngày tháng, Số tài khoản / MST**.
 
 ### 7. AI Google Gemini 4 Helium & 9 công cụ Writing Tools
@@ -135,7 +135,7 @@ flowchart TD
 
     subgraph Stateless ["☁️ Dịch vụ Ngoại vi Stateless (Không lưu dữ liệu)"]
         SPA -->|"HTTPS /api/notifications/*"| Relay["Vercel Serverless api/ + Render server/\nNodemailer Gmail SMTP TLS • 6 Smart Apple Mail Templates • SSRF Guard"]
-        SPA -->|"HTTPS /api/ai/* + x-goog-api-key (BYOK)"| Gemini["Google Gemini API (Gemini 4 Helium Pool)\nPO Parsing • Writing Tools • Live Text OCR v8 • Talk-to-Text"]
+        SPA -->|"HTTPS /api/ai/* + x-goog-api-key (BYOK)"| Gemini["Google Gemini API (Gemini 4 Helium Pool)\nPO Parsing • Writing Tools • Live Text OCR • Talk-to-Text"]
     end
 ```
 
@@ -183,7 +183,7 @@ Xem hướng dẫn chi tiết từng bước tại **[`HUONG_DAN_SU_DUNG.md`](./
 - **Ghi chú nhanh (`Alt + N`):** Dùng nút **Ảnh** (**Chọn ảnh từ thiết bị** / **Chụp hình**), nút **Đính kèm tệp**, biểu tượng **Micro (Talk-to-Text)** để đọc thành chữ và chọn **Nền ghi chú** (8 kiểu nền).
 
 ### Bước 3: Bật nhóm khóa AI Google Gemini 4 Helium & Email SMTP thông minh
-1. Vào **Cài đặt → Khóa AI (Gemini)** và dán một hoặc nhiều khóa **Google Gemini API** (lấy tại Google AI Studio) để kích hoạt priority pool cho PO Parsing, Writing Tools, Live Text OCR v8 và Talk-to-Text AI.
+1. Vào **Cài đặt → Khóa AI (Gemini)** và dán một hoặc nhiều khóa **Google Gemini API** (lấy tại Google AI Studio) để kích hoạt priority pool cho PO Parsing, Writing Tools, Live Text OCR và Talk-to-Text AI.
 2. Vào **Cài đặt → Email SMTP** để cấu hình Gmail SMTP và bật 6 mẫu thông báo chuẩn Apple Mail.
 
 ### Bước 4: Thiết lập sao lưu an toàn 3-2-1

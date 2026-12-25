@@ -46,19 +46,39 @@ function computeRenderedImageRect(
   fallbackContainer: HTMLElement | null
 ): RenderedImageRect {
   if (img) {
-    const boxW = img.clientWidth;
-    const boxH = img.clientHeight;
+    const positionedParent =
+      (fallbackContainer?.offsetParent as HTMLElement | null) ||
+      fallbackContainer?.parentElement ||
+      img.offsetParent as HTMLElement | null ||
+      img.parentElement;
+
+    const imgBounds = img.getBoundingClientRect();
+    const parentBounds = positionedParent?.getBoundingClientRect();
+
+    // Compute effective ancestor CSS transform scale (e.g. lightbox zoom scale) so layout coords stay locked 1:1
+    const scaleX = img.offsetWidth > 0 && imgBounds.width > 0 ? imgBounds.width / img.offsetWidth : 1;
+    const scaleY = img.offsetHeight > 0 && imgBounds.height > 0 ? imgBounds.height / img.offsetHeight : 1;
+
+    const boxW = img.clientWidth > 0 ? img.clientWidth : imgBounds.width / Math.max(0.01, scaleX);
+    const boxH = img.clientHeight > 0 ? img.clientHeight : imgBounds.height / Math.max(0.01, scaleY);
+
     if (boxW > 0 && boxH > 0) {
       const natW = img.naturalWidth;
       const natH = img.naturalHeight;
-      const baseLeft = img.offsetLeft;
-      const baseTop = img.offsetTop;
+      const baseLeft =
+        parentBounds && Number.isFinite(imgBounds.left - parentBounds.left)
+          ? (imgBounds.left - parentBounds.left) / Math.max(0.01, scaleX)
+          : img.offsetLeft;
+      const baseTop =
+        parentBounds && Number.isFinite(imgBounds.top - parentBounds.top)
+          ? (imgBounds.top - parentBounds.top) / Math.max(0.01, scaleY)
+          : img.offsetTop;
 
       if (natW > 0 && natH > 0) {
-        // Compute exact painted bitmap rect inside <img> (eliminates any object-contain letterbox drift)
-        const scale = Math.min(boxW / natW, boxH / natH);
-        const renderedW = natW * scale;
-        const renderedH = natH * scale;
+        // Compute exact painted bitmap rect inside <img> (eliminates object-contain letterbox drift)
+        const fitScale = Math.min(boxW / natW, boxH / natH);
+        const renderedW = natW * fitScale;
+        const renderedH = natH * fitScale;
         const padX = (boxW - renderedW) / 2;
         const padY = (boxH - renderedH) / 2;
         return {
@@ -180,7 +200,7 @@ const LIVE_TEXT_SCOPED_STYLES = `
 }
 
 .fm-live-text-layer[data-interactive="true"] .fm-live-text-line:hover {
-  background-color: rgba(10, 132, 255, 0.13);
+  background-color: rgba(10, 132, 255, 0.14);
 }
 
 .fm-live-text-layer[data-interactive="true"] .fm-live-text-line[data-copied="true"] {
@@ -197,10 +217,10 @@ const LIVE_TEXT_SCOPED_STYLES = `
 }
 `;
 
-const SPOTLIGHT_MIN_PAD_X = 2.5;
-const SPOTLIGHT_MAX_PAD_X = 5.5;
-const SPOTLIGHT_MIN_PAD_Y = 1;
-const SPOTLIGHT_MAX_PAD_Y = 2.5;
+const SPOTLIGHT_MIN_PAD_X = 4;
+const SPOTLIGHT_MAX_PAD_X = 7;
+const SPOTLIGHT_MIN_PAD_Y = 2;
+const SPOTLIGHT_MAX_PAD_Y = 3.5;
 
 export const LiveTextOverlay: React.FC<LiveTextOverlayProps> = ({
   imageId,
@@ -427,53 +447,24 @@ export const LiveTextOverlay: React.FC<LiveTextOverlayProps> = ({
       const lineTopPx = line.bbox.y0 * heightPx;
       const lineTargetPx = lineWidthNorm * widthPx;
       const lineHeightPx = lineHeightNorm * heightPx;
+      const lineRightPx = lineLeftPx + lineTargetPx;
+      const lineBottomPx = lineTopPx + lineHeightPx;
 
-
-      const fontSizePx = Math.max(6, lineHeightNorm * heightPx * 0.9);
-
-      const words =
-        line.words.length > 0
-          ? line.words.map((word, wordIdx) => {
-              const isLast = wordIdx === line.words.length - 1;
-              const wordWidthNorm = Math.max(0.001, word.bbox.x1 - word.bbox.x0);
-              const wordHeightNorm = Math.max(0.001, word.bbox.y1 - word.bbox.y0);
-              const relLeftPct = ((word.bbox.x0 - line.bbox.x0) / lineWidthNorm) * 100;
-              const relTopPct = ((word.bbox.y0 - line.bbox.y0) / lineHeightNorm) * 100;
-              const relHeightPct = (wordHeightNorm / lineHeightNorm) * 100;
-              const wordFontSizePx = Math.max(6, wordHeightNorm * heightPx * 0.9);
-              const targetWordPx = wordWidthNorm * widthPx;
-              const measuredPx = measureTextWidth(word.text, wordFontSizePx);
-              const scaleX =
-                targetWordPx > 0 && measuredPx > 0
-                  ? clampScaleX(targetWordPx / measuredPx)
-                  : 1;
-
-              return {
-                key: `${lineIdx}-${wordIdx}`,
-                text: word.text,
-                trailingSpace: !isLast,
-                leftPct: Math.max(0, Math.min(100, relLeftPct)),
-                topPct: Math.max(0, Math.min(100, relTopPct)),
-                heightPct: Math.max(20, Math.min(100, relHeightPct)),
-                fontSizePx: wordFontSizePx,
-                scaleX,
-              };
-            })
-          : null;
-
-      const lineMeasuredPx = words ? 0 : measureTextWidth(line.text, fontSizePx);
+      // Continuous single-element line sizing for smooth, unbroken Zalo-grade drag selection
+      const fontSizePx = Math.max(6, lineHeightPx * 0.9);
+      const lineMeasuredPx = measureTextWidth(line.text, fontSizePx);
       const lineScaleX =
-        !words && lineTargetPx > 0 && lineMeasuredPx > 0
+        lineTargetPx > 0 && lineMeasuredPx > 0
           ? clampScaleX(lineTargetPx / lineMeasuredPx)
           : 1;
 
-      const padX = Math.max(SPOTLIGHT_MIN_PAD_X, Math.min(SPOTLIGHT_MAX_PAD_X, lineHeightPx * 0.22));
-      const padY = Math.max(SPOTLIGHT_MIN_PAD_Y, Math.min(SPOTLIGHT_MAX_PAD_Y, lineHeightPx * 0.12));
+      const padX = Math.max(SPOTLIGHT_MIN_PAD_X, Math.min(SPOTLIGHT_MAX_PAD_X, lineHeightPx * 0.28));
+      const padY = Math.max(SPOTLIGHT_MIN_PAD_Y, Math.min(SPOTLIGHT_MAX_PAD_Y, lineHeightPx * 0.16));
       const cutoutX = Math.max(0, lineLeftPx - padX);
       const cutoutY = Math.max(0, lineTopPx - padY);
       const cutoutW = Math.min(widthPx - cutoutX, lineTargetPx + padX * 2);
       const cutoutH = Math.min(heightPx - cutoutY, lineHeightPx + padY * 2);
-      const cutoutRadius = Math.max(3, Math.min(5.5, cutoutH * 0.24));
+      const cutoutRadius = Math.max(3.5, Math.min(6, cutoutH * 0.24));
 
       return {
         key: `line-${lineIdx}`,
@@ -482,6 +473,10 @@ export const LiveTextOverlay: React.FC<LiveTextOverlayProps> = ({
         topPct: lineTopPct,
         widthPct: lineWidthPct,
         heightPct: lineHeightPct,
+        rawLeftPx: lineLeftPx,
+        rawTopPx: lineTopPx,
+        rawRightPx: lineRightPx,
+        rawBottomPx: lineBottomPx,
         cutoutX,
         cutoutY,
         cutoutW,
@@ -489,14 +484,14 @@ export const LiveTextOverlay: React.FC<LiveTextOverlayProps> = ({
         cutoutRadius,
         fontSizePx,
         lineScaleX,
-        words,
       };
     });
 
-    // Resolve any 2D collisions between spotlight cutout pills so adjacent lines/columns NEVER overlap
+    // Resolve 2D collisions between spotlight cutout pills by trimming ONLY their outer padding,
+    // NEVER cutting into the underlying text bounding box itself.
     const resolved = items.map((it) => ({ ...it }));
     const V_GAP = 1.5;
-    const H_GAP = 2.5;
+    const H_GAP = 2;
     for (let i = 0; i < resolved.length; i++) {
       for (let j = i + 1; j < resolved.length; j++) {
         const a = resolved[i];
@@ -516,23 +511,25 @@ export const LiveTextOverlay: React.FC<LiveTextOverlayProps> = ({
         if (sameRow) {
           const left = a.cutoutX <= b.cutoutX ? a : b;
           const right = left === a ? b : a;
-          const midX = (left.cutoutX + left.cutoutW + right.cutoutX) / 2;
-          const newLeftW = Math.max(4, midX - H_GAP / 2 - left.cutoutX);
-          const newRightX = Math.min(right.cutoutX + right.cutoutW - 4, midX + H_GAP / 2);
-          const newRightW = Math.max(4, right.cutoutX + right.cutoutW - newRightX);
-          left.cutoutW = newLeftW;
-          right.cutoutX = newRightX;
-          right.cutoutW = newRightW;
+          const leftEnd = left.cutoutX + left.cutoutW;
+          const rightEnd = right.cutoutX + right.cutoutW;
+          const midX = (leftEnd + right.cutoutX) / 2;
+          const clampedLeftEnd = Math.max(left.rawRightPx, Math.min(leftEnd, midX - H_GAP / 2));
+          const clampedRightStart = Math.min(right.rawLeftPx, Math.max(right.cutoutX, midX + H_GAP / 2));
+          left.cutoutW = Math.max(left.rawRightPx - left.cutoutX, clampedLeftEnd - left.cutoutX);
+          right.cutoutX = clampedRightStart;
+          right.cutoutW = Math.max(right.rawRightPx - clampedRightStart, rightEnd - clampedRightStart);
         } else {
           const top = a.cutoutY <= b.cutoutY ? a : b;
           const bottom = top === a ? b : a;
-          const midY = (top.cutoutY + top.cutoutH + bottom.cutoutY) / 2;
-          const newTopH = Math.max(4, midY - V_GAP / 2 - top.cutoutY);
-          const newBottomY = Math.min(bottom.cutoutY + bottom.cutoutH - 4, midY + V_GAP / 2);
-          const newBottomH = Math.max(4, bottom.cutoutY + bottom.cutoutH - newBottomY);
-          top.cutoutH = newTopH;
-          bottom.cutoutY = newBottomY;
-          bottom.cutoutH = newBottomH;
+          const topEnd = top.cutoutY + top.cutoutH;
+          const bottomEnd = bottom.cutoutY + bottom.cutoutH;
+          const midY = (topEnd + bottom.cutoutY) / 2;
+          const clampedTopEnd = Math.max(top.rawBottomPx, Math.min(topEnd, midY - V_GAP / 2));
+          const clampedBottomStart = Math.min(bottom.rawTopPx, Math.max(bottom.cutoutY, midY + V_GAP / 2));
+          top.cutoutH = Math.max(top.rawBottomPx - top.cutoutY, clampedTopEnd - top.cutoutY);
+          bottom.cutoutY = clampedBottomStart;
+          bottom.cutoutH = Math.max(bottom.rawBottomPx - clampedBottomStart, bottomEnd - clampedBottomStart);
           top.cutoutRadius = Math.max(2.5, Math.min(top.cutoutRadius, top.cutoutH * 0.28));
           bottom.cutoutRadius = Math.max(2.5, Math.min(bottom.cutoutRadius, bottom.cutoutH * 0.28));
         }
@@ -815,61 +812,22 @@ export const LiveTextOverlay: React.FC<LiveTextOverlayProps> = ({
                 pointerEvents: isInteractive ? 'auto' : 'none',
               }}
             >
-              {line.words ? (
-                line.words.map((word) => (
-                  <React.Fragment key={word.key}>
-                    <span
-                      style={{
-                        position: 'absolute',
-                        left: `${word.leftPct}%`,
-                        top: `${word.topPct}%`,
-                        height: `${word.heightPct}%`,
-                        fontSize: `${word.fontSizePx}px`,
-                        display: 'inline-block',
-                        color: 'transparent',
-                        whiteSpace: 'pre',
-                        transformOrigin: 'left top',
-                        transform: `scaleX(${word.scaleX})`,
-                        lineHeight: 1,
-                      }}
-                    >
-                      {word.text}
-                    </span>
-                    {word.trailingSpace && (
-                      <span
-                        style={{
-                          position: 'absolute',
-                          left: `${Math.min(100, word.leftPct + 1)}%`,
-                          top: `${word.topPct}%`,
-                          fontSize: '1px',
-                          lineHeight: 1,
-                          color: 'transparent',
-                          pointerEvents: 'none',
-                        }}
-                      >
-                        {' '}
-                      </span>
-                    )}
-                  </React.Fragment>
-                ))
-              ) : (
-                <span
-                  style={{
-                    position: 'absolute',
-                    left: 0,
-                    top: 0,
-                    height: '100%',
-                    display: 'inline-block',
-                    color: 'transparent',
-                    whiteSpace: 'pre',
-                    transformOrigin: 'left top',
-                    transform: `scaleX(${line.lineScaleX})`,
-                    lineHeight: 1,
-                  }}
-                >
-                  {line.text}
-                </span>
-              )}
+              <span
+                style={{
+                  position: 'absolute',
+                  left: 0,
+                  top: 0,
+                  height: '100%',
+                  display: 'inline-block',
+                  color: 'transparent',
+                  whiteSpace: 'pre',
+                  transformOrigin: 'left top',
+                  transform: `scaleX(${line.lineScaleX})`,
+                  lineHeight: 1,
+                }}
+              >
+                {line.text}
+              </span>
             </div>
           ))}
       </div>
