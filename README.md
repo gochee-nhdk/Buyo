@@ -11,7 +11,7 @@
 
 **[Truy cập ứng dụng trực tuyến: https://buyo-studio.vercel.app/](https://buyo-studio.vercel.app/)**
 
-`React 19 + React Compiler` • `TypeScript 7` • `Vite 8` • `Tailwind CSS 4` • `Zustand 5` • `100% Local-First IndexedDB` • `AES-GCM-256` • `Multi-Provider AI (Gemini 4 Helium + 18 Presets + Custom)` • `Pure Webapp / PWA`
+`React 19 + React Compiler` • `TypeScript 7` • `Vite 8` • `Tailwind CSS 4` • `Zustand 5` • `100% Local-First IndexedDB` • `AES-GCM-256` • `Multi-Provider AI (27 Presets + Custom)` • `Self-Hosted ONNX Neural OCR` • `Pure Webapp / PWA`
 
 [Giới thiệu](#-giới-thiệu-dự-án) •
 [Tính năng](#-hệ-sinh-thái-tính-năng) •
@@ -36,7 +36,7 @@
 | **📝 Ghi chú nhanh đa phương tiện & Talk-to-Text** | Tách biệt rõ Đính kèm ảnh (Chọn ảnh từ thiết bị / Chụp hình trực tiếp bằng Camera) vs. Đính kèm tệp, chuyển giọng nói thành văn bản đa ngôn ngữ & tiếng Việt, cùng 8 kiểu nền ghi chú sáng tạo. |
 | **🎨 Thẩm mỹ Apple HIG & Hiệu năng 120fps** | Ngữ pháp chuyển động bề mặt đặc chuẩn Apple 2027, tối ưu Mobile zero-auto-zoom, trình xem PDF Canvas `pdfjs-dist` mượt mà trên iOS/Mobile. |
 | **🛡️ An toàn dữ liệu & Sao lưu 3-2-1** | Khóa màn hình PIN 6 số, tự xóa clipboard sau 45 giây, sao lưu toàn diện `.buyobackup` mã hóa **AES-GCM-256** (gồm cả thư mục PO) và đồng bộ thư mục cục bộ. |
-| **🤖 AI đa nhà cung cấp & Tự nhận diện khóa (BYOK)** | Hỗ trợ 24 nhà cung cấp AI (Google Gemini 4 Helium, OpenAI, Anthropic Claude, OpenRouter, Groq, DeepSeek, xAI Grok, Mistral, Qwen, Moonshot, SiliconFlow, GitHub Models...) + vùng Global/CN + Endpoint tùy chỉnh / Ollama cục bộ; dán khóa tự động dò song song (early-win), xác thực khóa giới hạn quyền qua `/api/ai/discover-key` kèm failover đa khóa cho PO, 9 công cụ biên tập, **Live Text OCR** và **Talk-to-Text**. |
+| **🤖 AI đa nhà cung cấp & Tự nhận diện khóa (BYOK)** | Hỗ trợ 27 nhà cung cấp AI (Google Gemini 4 Helium, OpenAI, Anthropic Claude, OpenRouter, Groq, DeepSeek, xAI Grok, Mistral, Qwen, Moonshot, SiliconFlow, GitHub Models, Replicate, Chutes, Voyage...) + vùng Global/CN + Endpoint tùy chỉnh / Ollama cục bộ; dán khóa tự động dò song song (early-win), nhận diện chuẩn HTTP 402/429 và xác thực khóa giới hạn quyền qua `/api/ai/discover-key` kèm failover đa khóa cho PO, 9 công cụ biên tập, **Live Text OCR** và **Talk-to-Text**. |
 
 ---
 
@@ -72,9 +72,9 @@
 - **Tách biệt rạch ròi Ảnh vs. Tệp đính kèm:**
   - Nút **Ảnh** riêng biệt với 2 tùy chọn: **Chọn ảnh từ thiết bị** và **Chụp hình** trực tiếp qua Camera (xử lý và lưu 100% cục bộ trong IndexedDB).
   - Nút **Đính kèm tệp** riêng biệt cho PDF, Word, Excel, PowerPoint, ZIP... cùng hỗ trợ dán ảnh `Ctrl + V` và kéo-thả trực tiếp.
-- **Chuyển giọng nói thành văn bản (Talk-to-Text):** Hỗ trợ đọc chính tả đa ngôn ngữ và tiếng Việt độ chính xác cao với **cơ chế 2 động cơ**:
-  - **Nhận diện trực tiếp (Web Speech API):** Hiển thị chữ theo thời gian thực ngay trên trình duyệt.
-  - **Nhận diện AI Google Gemini 4 Helium (`/api/ai/transcribe-audio`):** Gửi âm thanh phi trạng thái (stateless) qua HTTPS để chép lời chuẩn xác cao trong môi trường nhiều tạp âm hoặc khi trình duyệt không hỗ trợ Web Speech API.
+- **Chuyển giọng nói thành văn bản (Talk-to-Text):** Hỗ trợ đọc chính tả tiếng Việt độ chính xác cao (`maxAlternatives = 1`, chống lặp/lộn dấu theo chuẩn NFD) và đa ngôn ngữ với **cơ chế 2 động cơ**:
+  - **Nhận diện trực tiếp (Web Speech API):** Hiển thị chữ theo thời gian thực ngay trên trình duyệt, tự gợi ý chuyển sang chế độ AI nếu Web Speech gặp lỗi.
+  - **Nhận diện AI tốc độ cao (`/api/ai/transcribe-audio`, 64 kbps):** Đọc khóa từ kho mã hóa AES-256-GCM, lọc bỏ đoạn im lặng và gửi âm thanh phi trạng thái (stateless) qua HTTPS tới **Groq (`whisper-large-v3-turbo`)**, **OpenAI (`gpt-4o-mini-transcribe` / `whisper-1`)** hoặc **Google Gemini Flash** với gợi ý thuật ngữ nghiệp vụ tiếng Việt.
 - **8 kiểu nền ghi chú sáng tạo (`NoteBackgroundPicker`):** Tùy biến nhanh giao diện từng ghi chú theo ngữ cảnh công việc và mức độ ưu tiên.
 - **Soạn thảo Rich-Text, Math Notes & Khóa riêng tư:** Hỗ trợ định dạng `B / I / U / S / H1-H3`, checklist tương tác, tự tính toán khi gõ `=` (ví dụ: `150 * 32000 = 4,800,000`) và khóa mã PIN 6 số cho từng ghi chú nhạy cảm.
 
@@ -82,12 +82,12 @@
 > [!TIP]
 > Vừa chọn ảnh từ thiết bị, chụp hình từ Camera, dán `Ctrl + V` hay kéo-thả ảnh xong là Buyo tự động quét chữ ngầm ngay trên thiết bị bằng mô hình Neural OCR cục bộ. Khi bạn bấm mở ảnh, toàn bộ văn bản đã sẵn sàng để bôi đen liên mạch, nhấp đúp sao chép hoặc chèn trực tiếp vào ghi chú trong **0ms**.
 
-- **Bộ máy Neural OCR cục bộ siêu tốc & cache v15:** Sử dụng `onnxruntime-web` (tự động chọn WebGPU, WASM SIMD đa luồng hoặc WASM đơn luồng) cùng mô hình **PP-OCRv5 DBNet + SVTR/CRNN** chạy hoàn toàn trong Web Worker riêng. Bộ mô hình được tải một lần duy nhất và lưu vĩnh viễn tại `CacheStorage` (`buyo-neural-ocr-models-v1`, dự phòng IndexedDB), giúp các lần quét sau hoàn tất hoàn toàn cục bộ trong **~150ms-450ms** với độ chính xác khung tọa độ **±1px** trên mọi màu nền (nút xanh, thanh tác vụ tối, bảng dữ liệu sáng) mà không cần tải ảnh lên máy chủ.
+- **Bộ máy Neural OCR cục bộ siêu tốc (Self-Hosted ORT WASM) & cache v16:** Sử dụng `onnxruntime-web` tự lưu trữ tại `/ocr/ort/` (kiểm tra header nhị phân `\0asm`, tự động chọn WebGPU, WASM SIMD đa luồng hoặc WASM đơn luồng) cùng mô hình **PP-OCRv5 DBNet + SVTR/CRNN** chạy hoàn toàn trong Web Worker riêng. Bộ mô hình được tải dự phòng đa mirror và lưu vĩnh viễn tại `CacheStorage` (`buyo-neural-ocr-models-v2`, dự phòng IndexedDB), căn chỉnh khung từ chính xác theo **CTC timestep** giúp quét cục bộ trong **~150ms-400ms** và mở lại tức thì `<1ms` mà không cần tải ảnh lên máy chủ.
 - **Hiệu đính dấu tiếng Việt bất đồng bộ (0ms chờ thêm):** Ngay sau khi lớp chữ 1px khóa chặt trên ảnh, nếu bạn có cấu hình bất kỳ khóa AI nào, Buyo gửi **chỉ mảng văn bản JSON (~1-3KB, tuyệt đối không gửi ảnh)** tới `POST /api/ai/refine-ocr-lines` để tinh chỉnh dấu tiếng Việt 1-đối-1 mà vẫn giữ nguyên 100% khung tọa độ DBNet. Tự động dự phòng qua `TextDetector` gốc trình duyệt, AI Vision hoặc Tesseract.js WASM nếu thiết bị không hỗ trợ Web Worker/OffscreenCanvas.
 - **Trải nghiệm Apple 2027 + Zalo Desktop:** Nút **Hiện vùng chữ** (Spotlight cutout ôm sát từng dòng chữ), **Sao chép tất cả**, **Quét lại**, thanh trạng thái tốc độ quét (`Đã nhận diện • N dòng • Xms`), nhấp đúp sao chép nhanh và thanh nổi chọn chữ tích hợp **Sao chép**, **Chèn ghi chú** cùng thao tác thông minh cho **URL, Email, SĐT, Mã PO**.
 
-### 7. AI đa nhà cung cấp (24 Presets + Endpoint tùy chỉnh) & 9 công cụ Writing Tools
-Hỗ trợ toàn diện **24 nhà cung cấp AI tích hợp** (**Google Gemini 4 Helium**, **OpenAI**, **Anthropic Claude**, **OpenRouter**, **Groq**, **DeepSeek**, **xAI Grok**, **Mistral**, **Perplexity**, **Together AI**, **Fireworks AI**, **Cohere**, **Alibaba Qwen**, **Moonshot Kimi**, **SiliconFlow**, **Novita AI**, **MiniMax**, **DeepInfra**, **SambaNova**, **GitHub Models**, **Zhipu GLM**, **Cerebras**, **NVIDIA NIM**, **Hugging Face**) kèm tự dò vùng Global/CN (`Qwen`, `Moonshot`, `SiliconFlow`) và **Endpoint tùy chỉnh chuẩn OpenAI** (Azure OpenAI, Ollama, LM Studio, vLLM...) thông qua 3 giao thức chuẩn (`gemini`, `anthropic`, `openai-compatible`). Chỉ cần **dán API Key bất kỳ**, hệ thống tự động nhận diện nhà cung cấp qua `POST /api/ai/discover-key` (đua song song early-win, xác thực OpenRouter `/auth/key`, dự phòng 1-token cho khóa giới hạn quyền `403`/`404` và tự tương thích tham số `max_completion_tokens` / `response_format`), tự động lọc theo năng lực (Văn bản, OCR Ảnh, Giọng nói) và failover xuyên suốt nhóm khóa ưu tiên cho bóc tách PO, Live Text OCR, Talk-to-Text và 9 công cụ biên tập:
+### 7. AI đa nhà cung cấp (27 Presets + Endpoint tùy chỉnh) & 9 công cụ Writing Tools
+Hỗ trợ toàn diện **27 nhà cung cấp AI tích hợp** (**Google Gemini 4 Helium**, **OpenAI**, **Anthropic Claude**, **OpenRouter**, **Groq**, **DeepSeek**, **xAI Grok**, **Mistral**, **Perplexity**, **Together AI**, **Fireworks AI**, **Cohere**, **Alibaba Qwen**, **Moonshot Kimi**, **SiliconFlow**, **Novita AI**, **MiniMax**, **DeepInfra**, **SambaNova**, **GitHub Models**, **Zhipu GLM**, **Cerebras**, **NVIDIA NIM**, **Hugging Face**, **Replicate**, **Chutes**, **Voyage**) kèm tự dò vùng Global/CN (`Qwen`, `Moonshot`, `SiliconFlow`, `MiniMax`) và **Endpoint tùy chỉnh chuẩn OpenAI** (Azure OpenAI, Ollama, LM Studio, vLLM...) thông qua 3 giao thức chuẩn (`gemini`, `anthropic`, `openai-compatible`). Chỉ cần **dán API Key bất kỳ**, hệ thống tự động nhận diện nhà cung cấp qua `POST /api/ai/discover-key` (đua song song early-win, nhận diện chuẩn HTTP `402`/`429` hết số dư/hạn mức, xác thực OpenRouter `/auth/key`, dự phòng tới 2 model nhẹ cho khóa giới hạn quyền `403`/`404` và đồng bộ 100% giữa Vercel & Render), tự động lọc theo năng lực (Văn bản, OCR Ảnh, Giọng nói) và failover xuyên suốt nhóm khóa ưu tiên cho bóc tách PO, Live Text OCR, Talk-to-Text và 9 công cụ biên tập:
 
 | Công cụ | Ứng dụng thực tế |
 |---|---|
@@ -106,13 +106,14 @@ Hỗ trợ toàn diện **24 nhà cung cấp AI tích hợp** (**Google Gemini 4
 - Hộp văn bản **WYSIWYG chuẩn tiếng Việt Telex/VNI** không nhảy chữ, tự giãn chiều cao, kéo di chuyển mượt 120 FPS và hút màu (Eyedropper).
 
 ### 9. Thông báo Email chuẩn Apple Mail thông minh & Đồng bộ Excel
-- **6 mẫu thông báo Email chuẩn Apple Mail có cấu trúc:** Gửi qua SMTP do người dùng tự cấu hình (không lưu trên máy chủ), hỗ trợ đầy đủ 6 loại thông báo:
-  1. `smtp_test`: Kiểm tra kết nối SMTP.
-  2. `overdue_urgent`: Cảnh báo khẩn cấp PO quá hạn giao (kèm tên Thư mục Dự án PO nếu có).
-  3. `due_soon_today`: Nhắc lịch giao PO đến hạn hôm nay (kèm tên Thư mục Dự án PO nếu có).
-  4. `task_reminder`: Nhắc việc cần làm (To-do) đến hạn.
-  5. `note_reminder`: Nhắc lịch ghi chú quan trọng.
-  6. `summary_digest`: Bản tin tổng hợp công việc và tiến độ đơn PO.
+- **7 mẫu thông báo Email chuẩn Apple Mail thông minh (Dark Mode + Outlook/Gmail safe):** Gửi qua SMTP do người dùng tự cấu hình (không lưu trên máy chủ, đồng bộ 100% giữa Vercel & Render), hỗ trợ đầy đủ 7 loại thông báo:
+  1. `overdue`: Cảnh báo khẩn cấp PO quá hạn giao (kèm tên Thư mục Dự án PO nếu có).
+  2. `due_soon`: Nhắc lịch giao PO sắp đến hạn / đến hạn hôm nay.
+  3. `digest`: Bản tin tổng hợp công việc và tiến độ đơn PO.
+  4. `note`: Ghi chú / chia sẻ nội dung theo phong cách Apple Notes.
+  5. `po_alert`: Cảnh báo PO / Đơn hàng với bảng thông số thu mua chi tiết.
+  6. `security_backup`: Thông báo bảo mật & sao lưu kèm huy hiệu xác thực.
+  7. `test_smtp`: Xác nhận kiểm tra kết nối SMTP gọn nhẹ.
 - **Nhắc hẹn 3 kênh đồng thời:** Âm thanh Apple Chime, Thông báo hệ thống và Email SMTP tự động.
 - **Xuất / Nhập Excel chuẩn Apple HIG:** Xuất đơn lẻ từng phân hệ (`LINK`, `ACCOUNT`, `DS CH`, `QUẢN LÝ PO` kèm cột **Dự án / Thư mục**), mẫu nhập liệu chuẩn hoặc báo cáo tổng hợp 6 Sheet (`TỔNG QUAN`, `LINK`, `ACCOUNT`, `DS CH`, `GHI CHÚ`, `VIỆC CẦN LÀM`), tự động nhúng **logo & thông tin doanh nghiệp**, tùy chọn ẩn/hiện mật khẩu, AutoFilter và sẵn sàng in khổ ngang.
 
@@ -132,8 +133,8 @@ flowchart TD
     end
 
     subgraph Stateless ["☁️ Dịch vụ Ngoại vi Stateless (Không lưu dữ liệu)"]
-        SPA -->|"HTTPS /api/notifications/*"| Relay["Vercel Serverless api/ + Render server/\nNodemailer Gmail SMTP TLS • 6 Smart Apple Mail Templates • SSRF Guard"]
-        SPA -->|"HTTPS /api/ai/* (discover-key, verify-key, chat, ocr, audio)"| Gemini["Multi-Provider AI Relay (Gemini 4 Helium + 24 Presets + HTTPS Custom)\nPO Parsing • Writing Tools • Live Text OCR • Talk-to-Text • Anti-SSRF"]
+        SPA -->|"HTTPS /api/notifications/*"| Relay["Vercel Serverless api/ + Render server/\nNodemailer Gmail SMTP TLS • 7 Smart Apple Mail Templates • SSRF Guard"]
+        SPA -->|"HTTPS /api/ai/* (discover-key, verify-key, chat, ocr, audio)"| Gemini["Multi-Provider AI Relay (Gemini 4 Helium + 27 Presets + HTTPS Custom)\nPO Parsing • Writing Tools • Live Text OCR • Talk-to-Text • Anti-SSRF"]
     end
 ```
 
@@ -143,7 +144,7 @@ flowchart TD
 | **Frontend Core** | **React 19** (`19.3.x`) + **React Compiler** (`babel-plugin-react-compiler`), **TypeScript 7**, **Vite 8**, **Tailwind CSS 4** (`@tailwindcss/vite`), **Zustand 5**, React Router 7 |
 | **UI, Mobile & Motion** | `sf-symbols-lib`, ngữ pháp chuyển động bề mặt đặc Apple 2027 120fps (`motion.ts`), Mobile zero-auto-zoom (`>= 16px`), `react-hot-toast` |
 | **PDF, OCR, Voice & Tài liệu** | `pdfjs-dist` (trình xem PDF Canvas gốc cho iOS/Mobile & bóc tách PO offline), `tesseract.js` (WASM offline OCR), Web Speech API + `/api/ai/transcribe-audio` (Talk-to-Text), `xlsx-js-style`, `docx-preview`, `jszip`, `dompurify` |
-| **AI đa nhà cung cấp (BYOK)** | **24 nhà cung cấp tích hợp** (`Google Gemini 4 Helium`, `OpenAI`, `Anthropic Claude`, `OpenRouter`, `Groq`, `DeepSeek`, `xAI Grok`, `Qwen`, `Moonshot`, `SiliconFlow`, `GitHub Models`...) kèm tự dò vùng Global/CN + **Endpoint tùy chỉnh** (HTTPS công khai chống SSRF; `localhost`/Ollama chạy trực tiếp từ trình duyệt) với dán khóa tự nhận diện `/api/ai/discover-key` |
+| **AI đa nhà cung cấp (BYOK)** | **27 nhà cung cấp tích hợp** (`Google Gemini 4 Helium`, `OpenAI`, `Anthropic Claude`, `OpenRouter`, `Groq`, `DeepSeek`, `xAI Grok`, `Qwen`, `Moonshot`, `SiliconFlow`, `GitHub Models`, `Replicate`, `Chutes`, `Voyage`...) kèm tự dò vùng Global/CN + **Endpoint tùy chỉnh** (HTTPS công khai chống SSRF; `localhost`/Ollama chạy trực tiếp từ trình duyệt) với dán khóa tự nhận diện `/api/ai/discover-key` |
 | **Backend Stateless Relay** | Vercel Serverless Functions (`api/ai/[action].js`, `api/notifications/[action].js`) & Render Node.js Server (`server/src/`), `nodemailer`, `zod` |
 | **Kiểm thử & Chất lượng (QA)** | `vitest`, `oxlint`, `tsx` (`scripts/run-tests.mjs`), bộ kiểm thử hồi quy `releaseQa.test.ts` & `docsAndLegalSync.spec.ts` |
 | **PWA & Đa nền tảng** | 100% Pure Webapp/PWA với Service Worker chuẩn Network-First, bộ icon Buyo v4 tối ưu Windows, macOS, iOS và Android |

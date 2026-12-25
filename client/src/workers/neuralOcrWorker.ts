@@ -5,7 +5,8 @@
  * - Lazily imports `onnxruntime-web` inside the worker so main bundle stays 100% lean.
  * - Auto-selects execution provider: WebGPU -> WASM SIMD multi-thread -> WASM single-thread.
  * - Permanently caches PP-OCRv5 ONNX models (`det`, `rec`, `dict`) in CacheStorage
- *   (`buyo-neural-ocr-models-v1`) with IndexedDB fallback and strict size/header validation.
+ *   (`buyo-neural-ocr-models-v2`) with IndexedDB fallback, multi-mirror failover, and
+ *   strict binary/WASM magic-header validation.
  * - Runs Stage 1 DBNet detection + Stage 2 batched 48px SVTR/CRNN recognition locally in ~150-450ms.
  */
 import type { LiveTextLine } from '../services/liveTextService';
@@ -14,9 +15,13 @@ import {
   REC_BATCH_SIZE,
   REC_IMG_HEIGHT,
   REC_MAX_WIDTH,
+  buildCtcAlignedWords,
   computeDetResizeDimensions,
   decodeCtcGreedy,
   extractDbNetBoxes,
+  hasValidWasmMagicHeader,
+  shouldAcceptNeuralLine,
+  type CtcDecodeResult,
 } from '../services/neuralOcrPostprocess';
 
 type OrtModule = typeof import('onnxruntime-web');
@@ -24,33 +29,50 @@ type OrtSession = import('onnxruntime-web').InferenceSession;
 
 interface ModelAssetSpec {
   id: 'det' | 'rec' | 'dict';
-  url: string;
+  cacheKey: string;
+  urls: readonly string[];
   minBytes: number;
   maxBytes: number;
   isText?: boolean;
 }
 
-const MODEL_CACHE_BUCKET = 'buyo-neural-ocr-models-v1';
-const MODEL_IDB_NAME = 'buyo_neural_ocr_models_v1';
+const MODEL_CACHE_BUCKET = 'buyo-neural-ocr-models-v2';
+const MODEL_IDB_NAME = 'buyo_neural_ocr_models_v2';
 const MODEL_IDB_STORE = 'assets';
+const ORT_WASM_BASE_PATH = '/ocr/ort/';
+const ORT_WASM_PROBE_FILE = `${ORT_WASM_BASE_PATH}ort-wasm-simd-threaded.wasm`;
+const MIRROR_STAGGER_MS = 2_500;
+const MODEL_FETCH_TIMEOUT_MS = 25_000;
 
-// Apache-2.0 PP-OCRv5 ONNX models (monkt/paddleocr-onnx on Hugging Face CDN)
+// Apache-2.0 PP-OCRv5 ONNX models with multi-mirror failover (Hugging Face primary + HF Mirror)
 const MODEL_ASSETS: Record<ModelAssetSpec['id'], ModelAssetSpec> = {
   det: {
     id: 'det',
-    url: 'https://huggingface.co/monkt/paddleocr-onnx/resolve/main/detection/v5/det.onnx',
+    cacheKey: 'https://buyo.local/ocr-models/v2/det.onnx',
+    urls: [
+      'https://huggingface.co/monkt/paddleocr-onnx/resolve/main/detection/v5/det.onnx',
+      'https://hf-mirror.com/monkt/paddleocr-onnx/resolve/main/detection/v5/det.onnx',
+    ],
     minBytes: 1_000_000,
     maxBytes: 25_000_000,
   },
   rec: {
     id: 'rec',
-    url: 'https://huggingface.co/monkt/paddleocr-onnx/resolve/main/languages/latin/rec.onnx',
+    cacheKey: 'https://buyo.local/ocr-models/v2/rec.onnx',
+    urls: [
+      'https://huggingface.co/monkt/paddleocr-onnx/resolve/main/languages/latin/rec.onnx',
+      'https://hf-mirror.com/monkt/paddleocr-onnx/resolve/main/languages/latin/rec.onnx',
+    ],
     minBytes: 1_000_000,
     maxBytes: 25_000_000,
   },
   dict: {
     id: 'dict',
-    url: 'https://huggingface.co/monkt/paddleocr-onnx/resolve/main/languages/latin/dict.txt',
+    cacheKey: 'https://buyo.local/ocr-models/v2/dict.txt',
+    urls: [
+      'https://huggingface.co/monkt/paddleocr-onnx/resolve/main/languages/latin/dict.txt',
+      'https://hf-mirror.com/monkt/paddleocr-onnx/resolve/main/languages/latin/dict.txt',
+    ],
     minBytes: 400,
     maxBytes: 250_000,
     isText: true,
@@ -70,6 +92,7 @@ interface RuntimeState {
 
 let runtimeState: RuntimeState | null = null;
 let initPromise: Promise<RuntimeState> | null = null;
+let ortWasmVerified = false;
 
 function openModelIdb(): Promise<IDBDatabase | null> {
   if (typeof indexedDB === 'undefined') return Promise.resolve(null);
@@ -146,18 +169,115 @@ function validateAssetBytes(spec: ModelAssetSpec, bytes: Uint8Array): boolean {
   return true;
 }
 
+async function verifySelfHostedOrtWasm(): Promise<void> {
+  if (ortWasmVerified) return;
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 8_000);
+  try {
+    const res = await fetch(ORT_WASM_PROBE_FILE, {
+      credentials: 'omit',
+      cache: 'force-cache',
+      signal: controller.signal,
+    });
+    if (!res.ok) {
+      throw new Error(
+        `Self-hosted ONNX Runtime WASM unavailable at ${ORT_WASM_PROBE_FILE} (HTTP ${res.status}). Run "npm run sync:ort".`
+      );
+    }
+    const buf = await res.arrayBuffer();
+    const header = new Uint8Array(buf, 0, Math.min(4, buf.byteLength));
+    if (!hasValidWasmMagicHeader(header)) {
+      throw new Error(
+        `Invalid ONNX Runtime WASM binary at ${ORT_WASM_PROBE_FILE} (missing \\0asm magic header; received ${buf.byteLength} bytes).`
+      );
+    }
+    ortWasmVerified = true;
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
+
+async function fetchFromSingleMirror(
+  spec: ModelAssetSpec,
+  url: string,
+  signal: AbortSignal
+): Promise<ArrayBuffer> {
+  const res = await fetch(url, {
+    mode: 'cors',
+    credentials: 'omit',
+    cache: 'force-cache',
+    signal,
+  });
+  if (!res.ok) {
+    throw new Error(`Model download failed (${spec.id} from ${url}): HTTP ${res.status}`);
+  }
+  const buf = await res.arrayBuffer();
+  if (!validateAssetBytes(spec, new Uint8Array(buf))) {
+    throw new Error(`Model integrity check failed (${spec.id} from ${url}): ${buf.byteLength} bytes`);
+  }
+  return buf;
+}
+
+async function fetchWithMirrorFailover(spec: ModelAssetSpec): Promise<ArrayBuffer> {
+  const controllers = spec.urls.map(() => new AbortController());
+  const globalTimeout = setTimeout(() => {
+    for (const c of controllers) c.abort();
+  }, MODEL_FETCH_TIMEOUT_MS);
+
+  const timers: ReturnType<typeof setTimeout>[] = [];
+  try {
+    const attempts = spec.urls.map(
+      (url, idx) =>
+        new Promise<ArrayBuffer>((resolve, reject) => {
+          const start = () => {
+            if (controllers[idx].signal.aborted) {
+              reject(new Error(`Mirror aborted (${spec.id})`));
+              return;
+            }
+            fetchFromSingleMirror(spec, url, controllers[idx].signal).then(
+              (buf) => {
+                // Cancel remaining mirrors immediately once a valid payload arrives
+                for (let j = 0; j < controllers.length; j++) {
+                  if (j !== idx) controllers[j].abort();
+                }
+                resolve(buf);
+              },
+              reject
+            );
+          };
+
+          if (idx === 0) {
+            start();
+          } else {
+            // Stagger backup mirror slightly so primary avoids redundant bandwidth when healthy
+            const t = setTimeout(start, MIRROR_STAGGER_MS * idx);
+            timers.push(t);
+          }
+        })
+    );
+
+    return await Promise.any(attempts);
+  } catch (err) {
+    const detail = err instanceof AggregateError ? err.errors.map(String).join('; ') : String(err);
+    throw new Error(`All model mirrors failed (${spec.id}): ${detail}`);
+  } finally {
+    clearTimeout(globalTimeout);
+    for (const t of timers) clearTimeout(t);
+  }
+}
+
 async function fetchCachedModelAsset(spec: ModelAssetSpec): Promise<ArrayBuffer> {
-  // 1. Primary permanent cache: CacheStorage
+  // 1. Primary permanent cache: CacheStorage (`buyo-neural-ocr-models-v2`)
   if (typeof caches !== 'undefined') {
     try {
       const cache = await caches.open(MODEL_CACHE_BUCKET);
-      const cached = await cache.match(spec.url);
+      const cached = await cache.match(spec.cacheKey);
       if (cached && cached.ok) {
         const buf = await cached.arrayBuffer();
         if (validateAssetBytes(spec, new Uint8Array(buf))) {
           return buf;
         }
-        await cache.delete(spec.url);
+        await cache.delete(spec.cacheKey);
       }
     } catch {
       // Fall through to IDB / network
@@ -165,56 +285,38 @@ async function fetchCachedModelAsset(spec: ModelAssetSpec): Promise<ArrayBuffer>
   }
 
   // 2. Fallback permanent cache: IndexedDB
-  const idbHit = await readIdbAsset(spec.url);
+  const idbHit = await readIdbAsset(spec.cacheKey);
   if (idbHit && validateAssetBytes(spec, new Uint8Array(idbHit))) {
     return idbHit;
   }
 
-  // 3. One-time network fetch from verified Hugging Face CDN
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 25_000);
-  try {
-    const res = await fetch(spec.url, {
-      mode: 'cors',
-      credentials: 'omit',
-      cache: 'force-cache',
-      signal: controller.signal,
-    });
-    if (!res.ok) {
-      throw new Error(`Model download failed (${spec.id}): HTTP ${res.status}`);
-    }
-    const buf = await res.arrayBuffer();
-    if (!validateAssetBytes(spec, new Uint8Array(buf))) {
-      throw new Error(`Model integrity check failed (${spec.id}): ${buf.byteLength} bytes`);
-    }
+  // 3. One-time resilient network fetch with multi-mirror failover
+  const buf = await fetchWithMirrorFailover(spec);
 
-    // Persist permanently to CacheStorage (preferred) or IndexedDB
-    let savedToCacheStorage = false;
-    if (typeof caches !== 'undefined') {
-      try {
-        const cache = await caches.open(MODEL_CACHE_BUCKET);
-        await cache.put(
-          spec.url,
-          new Response(buf.slice(0), {
-            status: 200,
-            headers: {
-              'Content-Type': spec.isText ? 'text/plain; charset=utf-8' : 'application/octet-stream',
-            },
-          })
-        );
-        savedToCacheStorage = true;
-      } catch {
-        // Quota or private-mode fallback to IDB
-      }
+  // Persist permanently to CacheStorage (preferred) AND IndexedDB fallback
+  let savedToCacheStorage = false;
+  if (typeof caches !== 'undefined') {
+    try {
+      const cache = await caches.open(MODEL_CACHE_BUCKET);
+      await cache.put(
+        spec.cacheKey,
+        new Response(buf.slice(0), {
+          status: 200,
+          headers: {
+            'Content-Type': spec.isText ? 'text/plain; charset=utf-8' : 'application/octet-stream',
+          },
+        })
+      );
+      savedToCacheStorage = true;
+    } catch {
+      // Quota or private-mode fallback to IDB
     }
-    if (!savedToCacheStorage) {
-      await writeIdbAsset(spec.url, buf.slice(0));
-    }
-
-    return buf;
-  } finally {
-    clearTimeout(timeoutId);
   }
+  if (!savedToCacheStorage) {
+    await writeIdbAsset(spec.cacheKey, buf.slice(0));
+  }
+
+  return buf;
 }
 
 async function initNeuralRuntime(): Promise<RuntimeState> {
@@ -222,8 +324,11 @@ async function initNeuralRuntime(): Promise<RuntimeState> {
   if (initPromise) return initPromise;
 
   initPromise = (async () => {
+    // Fail fast with clear diagnostic if self-hosted WASM binaries are missing or HTML 404
+    await verifySelfHostedOrtWasm();
+
     const ort = await import('onnxruntime-web');
-    ort.env.wasm.wasmPaths = '/ocr/ort/';
+    ort.env.wasm.wasmPaths = ORT_WASM_BASE_PATH;
     ort.env.wasm.simd = true;
 
     const canMultiThread = Boolean(self.crossOriginIsolated && typeof SharedArrayBuffer !== 'undefined');
@@ -380,7 +485,7 @@ async function recognizeBitmap(bitmap: ImageBitmap): Promise<{
   });
 
   const sortedForBatch = [...cropItems].sort((a, b) => a.targetW - b.targetW);
-  const recognizedByIndex = new Map<number, { text: string; confidence: number }>();
+  const recognizedByIndex = new Map<number, { decoded: CtcDecodeResult; validWidthRatio: number }>();
 
   const cropCanvas = new OffscreenCanvas(REC_MAX_WIDTH, REC_IMG_HEIGHT);
   const cropCtx = cropCanvas.getContext('2d', { willReadFrequently: true });
@@ -433,43 +538,24 @@ async function recognizeBitmap(bitmap: ImageBitmap): Promise<{
     for (let b = 0; b < batchSize; b++) {
       const slice = allLogits.subarray(b * stride, (b + 1) * stride);
       const decoded = decodeCtcGreedy(slice, seqLen, vocabSize, dict);
-      recognizedByIndex.set(batch[b].originalIndex, decoded);
+      const validWidthRatio = maxBatchW > 0 ? batch[b].targetW / maxBatchW : 1;
+      recognizedByIndex.set(batch[b].originalIndex, { decoded, validWidthRatio });
     }
   }
 
-  // Reconstruct lines in exact DBNet reading order
+  // Reconstruct lines in exact DBNet reading order with CTC glyph-aligned word bounding boxes
   const lines: LiveTextLine[] = [];
   for (let i = 0; i < detectedBoxes.length; i++) {
     const rec = recognizedByIndex.get(i);
-    if (!rec || !rec.text || rec.confidence < 30) continue;
+    if (!rec || !shouldAcceptNeuralLine(rec.decoded.text, rec.decoded.confidence)) continue;
     const box = detectedBoxes[i];
-    const tokens = rec.text.split(' ').filter(Boolean);
-    const totalWeight = tokens.reduce((sum, t) => sum + Math.max(1, t.length), 0) + Math.max(0, tokens.length - 1) * 0.45;
-    const lineW = Math.max(0.001, box.bbox.x1 - box.bbox.x0);
-    let cursor = 0;
-    const words = tokens.map((token, idx) => {
-      const w = Math.max(1, token.length);
-      const s = cursor / Math.max(1, totalWeight);
-      cursor += w;
-      const e = cursor / Math.max(1, totalWeight);
-      if (idx < tokens.length - 1) cursor += 0.45;
-      return {
-        text: token,
-        bbox: {
-          x0: box.bbox.x0 + lineW * s,
-          y0: box.bbox.y0,
-          x1: box.bbox.x0 + lineW * e,
-          y1: box.bbox.y1,
-        },
-        confidence: rec.confidence,
-      };
-    });
+    const words = buildCtcAlignedWords(box.bbox, rec.decoded, rec.validWidthRatio);
 
     lines.push({
-      text: rec.text,
+      text: rec.decoded.text,
       bbox: box.bbox,
       words,
-      confidence: rec.confidence,
+      confidence: rec.decoded.confidence,
     });
   }
 

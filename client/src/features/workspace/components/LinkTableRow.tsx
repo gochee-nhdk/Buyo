@@ -9,6 +9,7 @@ import {
   SFPencil,
   SFTrash,
 } from 'sf-symbols-lib';
+import { AppleCheckbox } from '@/components/ui/AppleCheckbox';
 import { LinkItem } from '@/types/workspace';
 import { sanitizeUrl } from '@/lib/utils';
 
@@ -64,13 +65,13 @@ export const LinkTableRow = React.memo<LinkTableRowProps>(({
       {/* Selection Checkbox */}
       <td className="w-11 min-w-[44px] pl-4 pr-2 py-3 text-center">
         {onToggleSelect && (
-          <input
-            type="checkbox"
+          <AppleCheckbox
+            size="sm"
             checked={!!isSelected}
-            aria-label={`Chọn liên kết ${item.hangMuc}`}
-            onChange={(e) => onToggleSelect(item.id, e as unknown as React.MouseEvent)}
-            className="w-4 h-4 rounded-[5px] text-[#0071e3] dark:text-[#2997ff] border-black/20 dark:border-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa] focus-visible:ring-offset-1 cursor-pointer active:scale-90 transition-transform duration-150 ease-spring touch-manipulation align-middle"
+            ariaLabel={`Chọn liên kết ${item.hangMuc}`}
+            onChange={(_checked, e) => onToggleSelect(item.id, e as unknown as React.MouseEvent)}
             title="Chọn để thao tác hàng loạt (Xóa hoặc quản lý)"
+            className="align-middle"
           />
         )}
       </td>

@@ -7,7 +7,9 @@
   "scripts": {
     "dev": "vite",
     "test": "node scripts/run-tests.mjs && vitest run --passWithNoTests --reporter=default",
-    "postinstall": "node scripts/postinstall-sf-symbols.cjs",
+    "postinstall": "node scripts/postinstall-sf-symbols.cjs && node scripts/sync-ort-wasm.mjs",
+    "sync:ort": "node scripts/sync-ort-wasm.mjs",
+    "prebuild": "node scripts/sync-ort-wasm.mjs",
     "build": "node scripts/postinstall-sf-symbols.cjs && tsc && vite build",
     "lint": "node scripts/postinstall-sf-symbols.cjs && tsc --noEmit && oxlint src --quiet",
     "preview": "vite preview"

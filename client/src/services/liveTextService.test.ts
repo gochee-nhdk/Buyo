@@ -23,11 +23,14 @@ const { extractSmartChipsFromText } = await import('./smartChips');
 const {
   DBNET_UNCLIP_RATIO,
   REC_IMG_HEIGHT,
+  buildCtcAlignedWords,
   computeDetResizeDimensions,
   decodeCtcGreedy,
   extractDbNetBoxes,
+  hasValidWasmMagicHeader,
   mergeRefinedTextPreservingBoxes,
   needsVietnameseDiacriticPolish,
+  shouldAcceptNeuralLine,
 } = await import('./neuralOcrPostprocess');
 
 // Minimal browser shims for testing runtime behavior in Node/tsx
@@ -50,12 +53,12 @@ const fakeWindow: any = {
 (globalThis as any).document = fakeDocument;
 (globalThis as any).Worker = function FakeWorker() {};
 
-// 1. Verify CACHE_KEY_VERSION bumped to v15 and cache key is content-addressed (imageId-independent for 0ms hits)
+// 1. Verify CACHE_KEY_VERSION bumped to v16 and cache key is content-addressed (imageId-independent for 0ms hits)
 const key = buildLiveTextCacheKey('img-1', 'data:image/png;base64,abc123');
 const keySameContent = buildLiveTextCacheKey('img-other-id', 'data:image/png;base64,abc123');
-assert.ok(key.startsWith('v15::'), `Expected cache key to start with "v15::", got "${key}"`);
+assert.ok(key.startsWith('v16::'), `Expected cache key to start with "v16::", got "${key}"`);
 assert.strictEqual(key, keySameContent, 'Identical image URLs must share the same content-addressed cache key');
-console.log('[PASS] 1. buildLiveTextCacheKey uses content-addressed v15 key');
+console.log('[PASS] 1. buildLiveTextCacheKey uses content-addressed v16 key');
 
 // 2. Verify getCachedLiveTextSync returns null on miss and empty URL
 assert.strictEqual(getCachedLiveTextSync('img-1', 'data:image/png;base64,abc123'), null);
@@ -623,10 +626,12 @@ console.log('✓ v6 Smart Entity extraction (Money, Bank/MST, Date, Smart Link/E
   assert.ok(boxes[0].pixelBox.x1 < boxes[1].pixelBox.x0, 'Adjacent pills/buttons must remain cleanly separated');
   assert.ok(boxes[1].bbox.y0 < boxes[2].bbox.y0, 'Boxes must be sorted in natural reading order');
 
-  // 3. CTC greedy decoder collapses repeated indices, skips blank (0), decodes space (dict.length + 1)
-  const dict = ['B', 'u', 'y', 'o', 'V', 'N'];
-  const vocabSize = dict.length + 2; // 0=blank, 1..6=dict, 7=space
-  const seq = [1, 1, 0, 2, 3, 3, 4, 7, 5, 6]; // -> "Buyo VN"
+  // 3. CTC greedy decoder collapses repeated indices, skips blank (0), decodes space (dict.length + 1),
+  //    and emits exact per-token CTC timestep spans for zero-drift word bounding boxes
+  const dict = ['B', 'u', 'y', 'o', 'V', 'N', 'ệ', 'ấ', 'ộ', 'Đ'];
+  const vocabSize = dict.length + 2; // 0=blank, 1..dict.length=dict, dict.length+1=space
+  const spaceIdx = dict.length + 1;
+  const seq = [1, 1, 0, 2, 3, 3, 4, spaceIdx, 0, 0, 5, 6]; // "Buyo" [0..7), "VN" [10..12)
   const logits = new Float32Array(seq.length * vocabSize);
   seq.forEach((tokenIdx, t) => {
     logits[t * vocabSize + tokenIdx] = 0.96;
@@ -634,6 +639,37 @@ console.log('✓ v6 Smart Entity extraction (Money, Bank/MST, Date, Smart Link/E
   const decoded = decodeCtcGreedy(logits, seq.length, vocabSize, dict);
   assert.strictEqual(decoded.text, 'Buyo VN');
   assert.ok(decoded.confidence >= 90);
+  assert.strictEqual(decoded.tokens.length, 2, 'Expected 2 CTC token spans');
+  assert.strictEqual(decoded.tokens[0].text, 'Buyo');
+  assert.strictEqual(decoded.tokens[0].startStep, 0);
+  assert.strictEqual(decoded.tokens[0].endStep, 7);
+  assert.strictEqual(decoded.tokens[1].text, 'VN');
+  assert.strictEqual(decoded.tokens[1].startStep, 10);
+  assert.strictEqual(decoded.tokens[1].endStep, 12);
+
+  // CTC word-box alignment preserves actual blank-gap X-positions inside DBNet line box (no linear drift)
+  const lineBox = { x0: 0.1, y0: 0.2, x1: 0.7, y1: 0.26 }; // width = 0.6
+  const alignedWords = buildCtcAlignedWords(lineBox, decoded, 1);
+  assert.strictEqual(alignedWords.length, 2);
+  assert.ok(Math.abs(alignedWords[0].bbox.x0 - 0.1) < 1e-6, 'Word 0 starts at line x0');
+  assert.ok(Math.abs(alignedWords[0].bbox.x1 - (0.1 + 0.6 * (7 / 12))) < 1e-6, 'Word 0 ends at exact CTC step 7/12');
+  assert.ok(Math.abs(alignedWords[1].bbox.x0 - (0.1 + 0.6 * (10 / 12))) < 1e-6, 'Word 1 starts at exact CTC step 10/12');
+  assert.ok(Math.abs(alignedWords[1].bbox.x1 - 0.7) < 1e-6, 'Word 1 ends at line x1');
+
+  // Vietnamese stacked diacritics (ệ, ấ, ộ, Đ) decoded cleanly via CTC
+  const vnSeq = [10, 8, 7, 9]; // "Đấệộ"
+  const vnLogits = new Float32Array(vnSeq.length * vocabSize);
+  vnSeq.forEach((tokenIdx, t) => {
+    vnLogits[t * vocabSize + tokenIdx] = 0.94;
+  });
+  const vnDecoded = decodeCtcGreedy(vnLogits, vnSeq.length, vocabSize, dict);
+  assert.strictEqual(vnDecoded.text, 'Đấệộ', 'Stacked Vietnamese diacritics must decode verbatim');
+
+  // Adaptive confidence gate accepts short Vietnamese/numeric/UI tokens while rejecting low-conf symbol noise
+  assert.strictEqual(shouldAcceptNeuralLine('03:36 AM', 18), true, 'Clock time accepted at 18% conf');
+  assert.strictEqual(shouldAcceptNeuralLine('+ Thêm Tài khoản', 20), true, 'Short colored UI button accepted at 20% conf');
+  assert.strictEqual(shouldAcceptNeuralLine('PO-202612', 16), true, 'Short PO code accepted at 16% conf');
+  assert.strictEqual(shouldAcceptNeuralLine('---', 25), false, 'Low-confidence symbol noise must be rejected');
 
   // 4. Vietnamese diacritic polish trigger skips pure numbers/URLs and runs on Latin words
   assert.strictEqual(
@@ -650,10 +686,15 @@ console.log('✓ v6 Smart Entity extraction (Money, Bank/MST, Date, Smart Link/E
     true
   );
 
-  // 5. Frozen-bbox 1-to-1 text-only AI polish merge NEVER shifts DBNet coordinates
+  // 5. Frozen-bbox 1-to-1 text-only AI polish merge NEVER shifts DBNet line or CTC word coordinates
   const frozenBox = { x0: 0.1234, y0: 0.2345, x1: 0.4567, y1: 0.2789 };
+  const ctcWordBoxes = [
+    { text: 'Them', bbox: { x0: 0.1234, y0: 0.2345, x1: 0.21, y1: 0.2789 }, confidence: 92 },
+    { text: 'Tai', bbox: { x0: 0.23, y0: 0.2345, x1: 0.30, y1: 0.2789 }, confidence: 95 },
+    { text: 'khoan', bbox: { x0: 0.32, y0: 0.2345, x1: 0.4567, y1: 0.2789 }, confidence: 93 },
+  ];
   const rawNeuralResult = {
-    lines: [{ text: 'Them Tai khoan', bbox: { ...frozenBox }, words: [], confidence: 94 }],
+    lines: [{ text: 'Them Tai khoan', bbox: { ...frozenBox }, words: ctcWordBoxes, confidence: 94 }],
     fullText: 'Them Tai khoan',
     refined: false,
     hasAccurateBBoxes: true,
@@ -669,17 +710,50 @@ console.log('✓ v6 Smart Entity extraction (Money, Bank/MST, Date, Smart Link/E
   assert.strictEqual(polished.lines[0].text, 'Thêm Tài khoản');
   assert.deepStrictEqual(polished.lines[0].bbox, frozenBox, 'DBNet bounding box MUST remain 100% frozen after text polish');
   assert.strictEqual(polished.lines[0].words.length, 3);
+  assert.deepStrictEqual(polished.lines[0].words[1].bbox, ctcWordBoxes[1].bbox, 'CTC word bbox MUST remain 100% frozen on 1:1 polish');
 
-  // 6. Verify LiveTextOverlay.tsx & QuickNoteWindow.tsx Apple 2027 + Zalo Desktop UX invariants
+  // 6. Verify self-hosted ONNX Runtime WASM assets in client/public/ocr/ort/ & magic header validator
+  assert.strictEqual(hasValidWasmMagicHeader(new Uint8Array([0x00, 0x61, 0x73, 0x6d, 0x01])), true);
+  assert.strictEqual(hasValidWasmMagicHeader(new TextEncoder().encode('<!doctype html>')), false);
+  const ortPublicDir = path.resolve(__dirname, '../../public/ocr/ort');
+  assert.ok(fs.existsSync(ortPublicDir), 'client/public/ocr/ort/ must exist');
+  const ortFiles = fs.readdirSync(ortPublicDir);
+  const wasmFiles = ortFiles.filter((f) => f.endsWith('.wasm'));
+  const mjsFiles = ortFiles.filter((f) => f.endsWith('.mjs'));
+  assert.ok(wasmFiles.length >= 2, `Expected self-hosted ORT .wasm files in public/ocr/ort, found ${wasmFiles.length}`);
+  assert.ok(mjsFiles.length >= 2, `Expected self-hosted ORT .mjs files in public/ocr/ort, found ${mjsFiles.length}`);
+  for (const wf of wasmFiles) {
+    const fd = fs.openSync(path.join(ortPublicDir, wf), 'r');
+    const hdr = Buffer.alloc(4);
+    fs.readSync(fd, hdr, 0, 4, 0);
+    fs.closeSync(fd);
+    assert.strictEqual(
+      hasValidWasmMagicHeader(new Uint8Array(hdr)),
+      true,
+      `Self-hosted WASM asset ${wf} must have valid \\0asm magic header`
+    );
+  }
+
+  // 7. Verify LiveTextOverlay.tsx & OcrSideInspector.tsx Apple 2027 UX invariants
   const overlaySrc = fs.readFileSync(path.resolve(__dirname, '../components/notes/LiveTextOverlay.tsx'), 'utf8');
+  const inspectorSrc = fs.readFileSync(path.resolve(__dirname, '../components/notes/quick-note/OcrSideInspector.tsx'), 'utf8');
+  const workerSrc = fs.readFileSync(path.resolve(__dirname, '../workers/neuralOcrWorker.ts'), 'utf8');
   assert.ok(overlaySrc.includes('rgba(255, 255, 255, 0.28)'), 'Spotlight cutout border must use crisp rgba(255, 255, 255, 0.28)');
   assert.ok(overlaySrc.includes('Chèn ghi chú'), 'Floating selection pill must support Chèn ghi chú action');
   assert.ok(overlaySrc.includes('Mở liên kết') && overlaySrc.includes('Gọi số'), 'Floating selection pill must support contextual smart actions');
   assert.ok(!overlaySrc.includes('backdrop-blur'), 'LiveTextOverlay must never use backdrop-blur');
+  assert.ok(!overlaySrc.includes('transition-all'), 'LiveTextOverlay must never use transition-all');
+  assert.ok(!overlaySrc.includes('ease-['), 'LiveTextOverlay must never use arbitrary ease-[...]');
   assert.ok(!overlaySrc.includes('prefers-reduced-motion'), 'LiveTextOverlay must preserve motionGuardian invariant');
+  assert.ok(!inspectorSrc.includes('backdrop-blur'), 'OcrSideInspector must never use backdrop-blur');
+  assert.ok(!inspectorSrc.includes('transition-all'), 'OcrSideInspector must never use transition-all');
+  assert.ok(!inspectorSrc.includes('ease-['), 'OcrSideInspector must never use arbitrary ease-[...]');
+  assert.ok(inspectorSrc.includes('Neural OCR'), 'OcrSideInspector must display Neural OCR engine badge');
+  assert.ok(workerSrc.includes('buyo-neural-ocr-models-v2'), 'neuralOcrWorker must use v2 permanent model cache');
+  assert.ok(workerSrc.includes('hasValidWasmMagicHeader'), 'neuralOcrWorker must validate WASM magic header before session creation');
 
-  // 7. Verify main bundle keeps onnxruntime-web lazy inside Web Worker
+  // 8. Verify main bundle keeps onnxruntime-web lazy inside Web Worker
   assert.ok(!serviceSrc.includes("from 'onnxruntime-web'"), 'liveTextService.ts must not eagerly import onnxruntime-web');
   assert.ok(serviceSrc.includes('recognizeWithNeuralOcr'), 'liveTextService.ts must wire Tier 1 Local Neural OCR');
-  console.log('✓ v15 Local Neural OCR (DBNet + CTC + Frozen-BBox Polish + Apple 2027 LiveTextOverlay) passed!');
+  console.log('✓ v16 Local Neural OCR (Self-Hosted ORT WASM + CTC Word-Box + VN Diacritics + Apple 2027 UX) passed!');
 }

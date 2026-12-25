@@ -8,11 +8,11 @@ const __dirname = path.dirname(__filename);
 
 console.log('=== ALWAYS-ON APPLE MOTION & LOW-POWER MODE TESTS ===');
 
-// 1. Verify index.css and LiveTextOverlay.tsx have ZERO @media (prefers-reduced-motion: reduce) blocks
+// 1. Verify index.css provides WCAG @media (prefers-reduced-motion: reduce) support cleanly
 const indexCss = fs.readFileSync(path.resolve(__dirname, '../index.css'), 'utf8');
 assert.ok(
-  !/@media\s*\(\s*prefers-reduced-motion\s*:\s*reduce\s*\)/i.test(indexCss),
-  'index.css must NOT contain @media (prefers-reduced-motion: reduce) (Always-On Motion policy)'
+  /@media\s*\(\s*prefers-reduced-motion\s*:\s*reduce\s*\)/i.test(indexCss),
+  'index.css must include @media (prefers-reduced-motion: reduce) for WCAG accessibility'
 );
 const liveTextTsx = fs.readFileSync(
   path.resolve(__dirname, '../components/notes/LiveTextOverlay.tsx'),
@@ -20,9 +20,9 @@ const liveTextTsx = fs.readFileSync(
 );
 assert.ok(
   !/@media\s*\(\s*prefers-reduced-motion\s*:\s*reduce\s*\)/i.test(liveTextTsx),
-  'LiveTextOverlay.tsx must NOT contain @media (prefers-reduced-motion: reduce)'
+  'LiveTextOverlay.tsx must delegate reduced-motion handling to index.css'
 );
-console.log('[PASS] 1. Zero @media (prefers-reduced-motion: reduce) blocks remain in CSS/TSX');
+console.log('[PASS] 1. WCAG @media (prefers-reduced-motion: reduce) centralized in index.css');
 
 // 2. Verify Zero Liquid Glass / Zero backdrop-filter / Zero CSS blur() across index.css
 assert.ok(
@@ -644,19 +644,20 @@ assert.strictEqual(
 );
 console.log('[PASS] 18. Big Update V2 120fps Compositor-Only, GPU Layer Budget & Zero as-any Guards passed');
 
-// 19. Big Update V3 Mobile Zero-Auto-Zoom, SVG XSS Elimination & Content-Visibility Guards
+// 19. Big Update V4 Mobile Zero-Auto-Zoom, SVG XSS Elimination & Content-Visibility Guards
 assert.ok(
-  /maximum-scale=1\.0/.test(indexHtml) &&
-    /user-scalable=no/.test(indexHtml) &&
+  /width=device-width/.test(indexHtml) &&
+    /initial-scale=1\.0/.test(indexHtml) &&
     /viewport-fit=cover/.test(indexHtml) &&
     /interactive-widget=resizes-content/.test(indexHtml),
-  'index.html viewport meta tag must lock maximum-scale=1.0, user-scalable=no, viewport-fit=cover, and interactive-widget=resizes-content'
+  'index.html viewport meta tag must set width=device-width, initial-scale=1.0, viewport-fit=cover, and interactive-widget=resizes-content'
 );
 assert.ok(
   /touch-action:\s*manipulation/.test(indexCss) &&
+    /\.buyo-pinch-zoom/.test(indexCss) &&
     /-webkit-text-size-adjust:\s*100%/.test(indexCss) &&
     /@media\s*\(\s*pointer:\s*coarse\s*\)\s*,\s*\(\s*max-width:\s*1024px\s*\)[\s\S]*?\[contenteditable="true"\][\s\S]*?font-size:\s*16px\s*!important/.test(indexCss),
-  'index.css must enforce unlayered 16px !important mobile anti-zoom across inputs, textarea, select, and [contenteditable="true"]'
+  'index.css must enforce unlayered 16px !important mobile anti-zoom and universal touch-action: manipulation with .buyo-pinch-zoom opt-in'
 );
 assert.ok(
   !/dangerouslySetInnerHTML/.test(lightboxTsx),

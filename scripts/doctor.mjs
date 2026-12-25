@@ -203,6 +203,23 @@ const checkStaticRegressionGuards = () => {
     }
   }
 
+  // 5. Guard against regex HTML stripping in noteHelpers.ts and loose regex host checks in reminderService.tsx
+  const noteHelpersFile = path.join(ROOT, 'client', 'src', 'components', 'notes', 'quick-note', 'noteHelpers.ts');
+  if (fs.existsSync(noteHelpersFile)) {
+    const noteHelpersSrc = fs.readFileSync(noteHelpersFile, 'utf8');
+    if (noteHelpersSrc.includes('replace(/<[^>]+>/g')) {
+      violations.push('client/src/components/notes/quick-note/noteHelpers.ts must NOT strip HTML via regex (use htmlToPlainText)');
+    }
+  }
+
+  const reminderSvcFile = path.join(ROOT, 'client', 'src', 'services', 'reminderService.tsx');
+  if (fs.existsSync(reminderSvcFile)) {
+    const reminderSrc = fs.readFileSync(reminderSvcFile, 'utf8');
+    if (!reminderSrc.includes('new URL(candidate).hostname')) {
+      violations.push('client/src/services/reminderService.tsx must validate Render hostnames via new URL(...).hostname');
+    }
+  }
+
   if (violations.length > 0) {
     console.error('✗ Static anti-regression guard failed:');
     violations.forEach((v) => console.error(`  - ${v}`));

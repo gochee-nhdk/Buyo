@@ -1,3 +1,6 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, it, expect } from 'vitest';
 import {
   isImageFile,
@@ -7,6 +10,9 @@ import {
   DOCUMENT_FILE_ACCEPT,
 } from './quickNoteMediaValidation';
 import { applyVietnameseSpokenPunctuation } from '@/hooks/useVoiceDictation';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 
 describe('Quick Note strict image vs document separation', () => {
   it('identifies image files by MIME type or extension', () => {
@@ -64,5 +70,18 @@ describe('Vietnamese spoken punctuation normalization', () => {
     expect(applyVietnameseSpokenPunctuation('Check PO status today', 'en-US')).toBe(
       'Check PO status today'
     );
+  });
+});
+
+describe('QuickNoteVoiceBar Apple 2027 UI & GPU hygiene', () => {
+  it('uses GPU-composited scaleY waveform bars and avoids banned CSS/typography patterns', () => {
+    const voiceBarSource = fs.readFileSync(path.resolve(__dirname, './QuickNoteVoiceBar.tsx'), 'utf8');
+    expect(voiceBarSource).toContain('scaleY(');
+    expect(voiceBarSource).toContain('transform-gpu');
+    expect(voiceBarSource).not.toContain('backdrop-blur');
+    expect(voiceBarSource).not.toContain('transition-all');
+    expect(voiceBarSource).not.toContain('ease-[');
+    expect(voiceBarSource).not.toContain('\u2014');
+    expect(voiceBarSource).not.toContain('\u2013');
   });
 });

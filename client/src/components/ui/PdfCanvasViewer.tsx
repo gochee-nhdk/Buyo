@@ -346,7 +346,7 @@ export const PdfCanvasViewer: React.FC<PdfCanvasViewerProps> = ({
       <div
         ref={scrollContainerRef}
         onScroll={handleScroll}
-        className="flex-1 min-h-0 overflow-auto apple-thin-scrollbar p-3 sm:p-4"
+        className="buyo-pinch-zoom flex-1 min-h-0 overflow-auto apple-thin-scrollbar p-3 sm:p-4"
       >
         {isLoading ? (
           <div className="h-full min-h-[260px] flex flex-col items-center justify-center gap-3 text-[#636366] dark:text-[#a1a1a6]">

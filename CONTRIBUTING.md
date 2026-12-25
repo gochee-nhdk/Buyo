@@ -31,6 +31,7 @@ Buyo/
 3. Cài đặt môi trường và chạy đầy đủ bộ kiểm định tự động:
    ```bash
    npm run setup
+   npm run doctor:check
    npm run lint
    npm test
    npm run build:all
@@ -38,7 +39,7 @@ Buyo/
 4. Thực hiện thay đổi và tuân thủ các tiêu chuẩn bắt buộc của Buyo:
    - Giao diện tuân thủ chuẩn **Apple HIG** bề mặt đặc (font SF Pro, chuyển động 120fps, hỗ trợ Sáng/Tối, không dùng `backdrop-blur`, không dùng `transition-all`, không dùng OS emoji trong UI, không dùng dấu em-dash hoặc en-dash trong tiếng Việt, tiêu đề `h1`-`h4` không chứa ngoặc đơn `(...)`).
    - Giữ nguyên kiến trúc **100% Local-First** - không lưu dữ liệu cá nhân, tệp đính kèm, ảnh Camera hay bản ghi âm của người dùng lên máy chủ.
-   - Độc quyền sử dụng **Google Gemini** (`Gemini 4 Helium` priority API key pool) cho các tác vụ AI; không thêm mã nguồn hoặc tham chiếu tới nhà cung cấp AI khác.
+   - Giữ đồng bộ tuyệt đối (100% parity) giữa `client/api/` (Vercel Serverless) và `server/src/` (Render Node.js) cho toàn bộ 27 nhà cung cấp AI tích hợp, endpoint `/api/ai/transcribe-audio` và 7 mẫu thông báo Apple Mail.
    - Không commit thông tin nhạy cảm (API Keys, mật khẩu, email cá nhân).
 5. Tạo commit theo chuẩn Conventional Commits:
    ```bash

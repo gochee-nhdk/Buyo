@@ -23,6 +23,9 @@ export type AIProvider =
   | 'cerebras'
   | 'nvidia'
   | 'huggingface'
+  | 'replicate'
+  | 'chutes'
+  | 'voyage'
   | 'custom';
 
 export type AIWireProtocol = 'gemini' | 'anthropic' | 'openai-compatible';
@@ -443,6 +446,54 @@ export const AI_PROVIDER_LIST: AIProviderDefinition[] = [
     docsUrl: 'https://huggingface.co/settings/tokens',
   },
   {
+    id: 'replicate',
+    label: 'Replicate',
+    shortLabel: 'Replicate',
+    protocol: 'openai-compatible',
+    baseUrl: 'https://api.replicate.com/v1',
+    defaultModel: 'meta/meta-llama-3-70b-instruct',
+    fallbackModels: ['meta/meta-llama-3-70b-instruct', 'anthropic/claude-3.7-sonnet'],
+    capabilities: { text: true, vision: true, audio: false },
+    supportsModelsEndpoint: true,
+    keyPrefixes: ['r8_'],
+    accentColor: '#111827',
+    badgeBgClass: 'bg-zinc-500/10',
+    badgeTextClass: 'text-zinc-700 dark:text-zinc-300',
+    docsUrl: 'https://replicate.com/account/api-tokens',
+  },
+  {
+    id: 'chutes',
+    label: 'Chutes AI',
+    shortLabel: 'Chutes',
+    protocol: 'openai-compatible',
+    baseUrl: 'https://llm.chutes.ai/v1',
+    defaultModel: 'deepseek-ai/DeepSeek-V3-0324',
+    fallbackModels: ['deepseek-ai/DeepSeek-V3-0324', 'Qwen/Qwen3-235B-A22B'],
+    capabilities: { text: true, vision: true, audio: false },
+    supportsModelsEndpoint: true,
+    keyPrefixes: ['cpk_'],
+    accentColor: '#0EA5E9',
+    badgeBgClass: 'bg-sky-500/10',
+    badgeTextClass: 'text-sky-700 dark:text-sky-300',
+    docsUrl: 'https://chutes.ai/app',
+  },
+  {
+    id: 'voyage',
+    label: 'Voyage AI',
+    shortLabel: 'Voyage',
+    protocol: 'openai-compatible',
+    baseUrl: 'https://api.voyageai.com/v1',
+    defaultModel: 'voyage-3.5',
+    fallbackModels: ['voyage-3.5', 'voyage-3-lite'],
+    capabilities: { text: true, vision: false, audio: false },
+    supportsModelsEndpoint: true,
+    keyPrefixes: ['pa-'],
+    accentColor: '#0D9488',
+    badgeBgClass: 'bg-teal-500/10',
+    badgeTextClass: 'text-teal-700 dark:text-teal-300',
+    docsUrl: 'https://dash.voyageai.com/api-keys',
+  },
+  {
     id: 'custom',
     label: 'Endpoint tùy chỉnh',
     shortLabel: 'Tùy chỉnh',
@@ -589,12 +640,12 @@ export function classifyKeyPrefix(rawKey: string): KeyPrefixClassification {
       reason: 'Tiền tố Fireworks AI',
     };
   }
-  if (key.startsWith('tgp_v1_')) {
+  if (key.startsWith('tgp_v1_') || /^[a-f0-9]{64}$/i.test(key)) {
     return {
       provider: 'together',
       confidence: 'exact',
       candidates: ['together'],
-      reason: 'Tiền tố Together AI',
+      reason: 'Tiền tố hoặc định dạng khóa Together AI',
     };
   }
   if (key.startsWith('csk-')) {
@@ -629,12 +680,44 @@ export function classifyKeyPrefix(rawKey: string): KeyPrefixClassification {
       reason: 'Tiền tố GitHub Models PAT',
     };
   }
-  if (/^[a-f0-9]{32}\.[A-Za-z0-9]{10,}$/.test(key)) {
+  if (key.startsWith('r8_')) {
+    return {
+      provider: 'replicate',
+      confidence: 'exact',
+      candidates: ['replicate'],
+      reason: 'Tiền tố Replicate',
+    };
+  }
+  if (key.startsWith('cpk_')) {
+    return {
+      provider: 'chutes',
+      confidence: 'exact',
+      candidates: ['chutes'],
+      reason: 'Tiền tố Chutes AI',
+    };
+  }
+  if (key.startsWith('pa-')) {
+    return {
+      provider: 'voyage',
+      confidence: 'exact',
+      candidates: ['voyage'],
+      reason: 'Tiền tố Voyage AI',
+    };
+  }
+  if (/^[a-f0-9]{32}\.[A-Za-z0-9]{10,128}$/.test(key)) {
     return {
       provider: 'zhipu',
       confidence: 'exact',
       candidates: ['zhipu'],
       reason: 'Định dạng khóa Zhipu GLM',
+    };
+  }
+  if (/^eyJ[A-Za-z0-9_-]{8,512}\.[A-Za-z0-9_-]{8,1024}\.[A-Za-z0-9_-]{8,512}$/.test(key)) {
+    return {
+      provider: 'minimax',
+      confidence: 'exact',
+      candidates: ['minimax'],
+      reason: 'Định dạng khóa JWT MiniMax',
     };
   }
   if (key.startsWith('sk-')) {
@@ -649,7 +732,7 @@ export function classifyKeyPrefix(rawKey: string): KeyPrefixClassification {
   return {
     provider: null,
     confidence: 'unknown',
-    candidates: ['mistral', 'cohere', 'zhipu', 'sambanova', 'deepinfra'],
+    candidates: ['mistral', 'cohere', 'zhipu', 'sambanova', 'deepinfra', 'together'],
     reason: 'Khóa không có tiền tố cố định, cần dò tự động qua API',
   };
 }

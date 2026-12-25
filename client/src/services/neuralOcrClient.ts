@@ -108,23 +108,46 @@ export function terminateNeuralOcrWorker(): void {
   }
 }
 
+let warmupScheduled = false;
+
 export function warmupNeuralOcrWorker(): void {
-  if (!isNeuralOcrSupported()) return;
-  try {
-    const worker = getOrCreateWorker();
-    const id = nextRequestId++;
-    const timeoutId = setTimeout(() => {
-      pendingRequests.delete(id);
-      scheduleIdleTerminate();
-    }, 30_000);
-    pendingRequests.set(id, {
-      resolve: () => {},
-      reject: () => {},
-      timeoutId,
-    });
-    worker.postMessage({ id, type: 'warmup' });
-  } catch {
-    // Best-effort idle warmup
+  if (!isNeuralOcrSupported() || warmupScheduled) return;
+  if (typeof document !== 'undefined' && document.documentElement?.dataset?.lowPower === 'true') {
+    return;
+  }
+
+  warmupScheduled = true;
+  const runWarmup = () => {
+    warmupScheduled = false;
+    if (!isNeuralOcrSupported()) return;
+    if (typeof document !== 'undefined' && document.documentElement?.dataset?.lowPower === 'true') {
+      return;
+    }
+    try {
+      const worker = getOrCreateWorker();
+      const id = nextRequestId++;
+      const timeoutId = setTimeout(() => {
+        pendingRequests.delete(id);
+        scheduleIdleTerminate();
+      }, 30_000);
+      pendingRequests.set(id, {
+        resolve: () => {},
+        reject: () => {},
+        timeoutId,
+      });
+      worker.postMessage({ id, type: 'warmup' });
+    } catch {
+      // Best-effort idle warmup
+    }
+  };
+
+  if (typeof window !== 'undefined' && 'requestIdleCallback' in window) {
+    (window as Window & { requestIdleCallback: (cb: () => void, opts?: { timeout: number }) => number }).requestIdleCallback(
+      runWarmup,
+      { timeout: 3_000 }
+    );
+  } else {
+    setTimeout(runWarmup, 250);
   }
 }
 

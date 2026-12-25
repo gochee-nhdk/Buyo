@@ -199,15 +199,26 @@ const LIVE_TEXT_SCOPED_STYLES = `
 .fm-live-text-line {
   box-sizing: border-box;
   border-radius: 4px;
-  transition: background-color ${motionTokens.duration.micro}ms ${motionTokens.easing.smooth};
 }
 
-.fm-live-text-layer[data-interactive="true"] .fm-live-text-line:hover {
-  background-color: rgba(10, 132, 255, 0.14);
+.fm-live-text-line::before {
+  content: '';
+  position: absolute;
+  inset: -1px -2px;
+  border-radius: 4px;
+  background-color: rgba(10, 132, 255, 0.16);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity ${motionTokens.duration.micro}ms ${motionTokens.easing.smooth};
 }
 
-.fm-live-text-layer[data-interactive="true"] .fm-live-text-line[data-copied="true"] {
-  background-color: rgba(48, 209, 88, 0.24);
+.fm-live-text-layer[data-interactive="true"] .fm-live-text-line:hover::before {
+  opacity: 1;
+}
+
+.fm-live-text-layer[data-interactive="true"] .fm-live-text-line[data-copied="true"]::before {
+  background-color: rgba(48, 209, 88, 0.28);
+  opacity: 1;
 }
 
 @keyframes fmLiveTextScanSweep {
@@ -470,6 +481,31 @@ export const LiveTextOverlay: React.FC<LiveTextOverlayProps> = ({
       const cutoutH = Math.min(heightPx - cutoutY, lineHeightPx + padY * 2);
       const cutoutRadius = Math.max(4, Math.min(6, cutoutH * 0.24));
 
+      // Magnetic per-word CTC-aligned spans when multi-word CTC boxes are available
+      const alignedWords =
+        line.words && line.words.length > 1
+          ? line.words.map((word, wordIdx) => {
+              const wordLeftRel = Math.max(0, (word.bbox.x0 - line.bbox.x0) / lineWidthNorm);
+              const wordWidthNorm = Math.max(0.001, word.bbox.x1 - word.bbox.x0);
+              const wordWidthRel = Math.min(1 - wordLeftRel, wordWidthNorm / lineWidthNorm);
+              const wordTargetPx = wordWidthNorm * widthPx;
+              const isLastWord = wordIdx === line.words.length - 1;
+              const displayWord = isLastWord ? word.text : `${word.text} `;
+              const measuredWordPx = measureTextWidth(word.text, fontSizePx);
+              const wordScaleX =
+                wordTargetPx > 0 && measuredWordPx > 0
+                  ? clampScaleX(wordTargetPx / measuredWordPx)
+                  : lineScaleX;
+              return {
+                key: `w-${lineIdx}-${wordIdx}`,
+                text: displayWord,
+                leftPct: wordLeftRel * 100,
+                widthPct: wordWidthRel * 100,
+                scaleX: wordScaleX,
+              };
+            })
+          : null;
+
       return {
         key: `line-${lineIdx}`,
         text: line.text,
@@ -488,6 +524,7 @@ export const LiveTextOverlay: React.FC<LiveTextOverlayProps> = ({
         cutoutRadius,
         fontSizePx,
         lineScaleX,
+        alignedWords,
       };
     });
 
@@ -816,22 +853,44 @@ export const LiveTextOverlay: React.FC<LiveTextOverlayProps> = ({
                 pointerEvents: isInteractive ? 'auto' : 'none',
               }}
             >
-              <span
-                style={{
-                  position: 'absolute',
-                  left: 0,
-                  top: 0,
-                  height: '100%',
-                  display: 'inline-block',
-                  color: 'transparent',
-                  whiteSpace: 'pre',
-                  transformOrigin: 'left top',
-                  transform: `scaleX(${line.lineScaleX})`,
-                  lineHeight: 1,
-                }}
-              >
-                {line.text}
-              </span>
+              {line.alignedWords ? (
+                line.alignedWords.map((word) => (
+                  <span
+                    key={word.key}
+                    style={{
+                      position: 'absolute',
+                      left: `${word.leftPct}%`,
+                      top: 0,
+                      height: '100%',
+                      display: 'inline-block',
+                      color: 'transparent',
+                      whiteSpace: 'pre',
+                      transformOrigin: 'left top',
+                      transform: `scaleX(${word.scaleX})`,
+                      lineHeight: 1,
+                    }}
+                  >
+                    {word.text}
+                  </span>
+                ))
+              ) : (
+                <span
+                  style={{
+                    position: 'absolute',
+                    left: 0,
+                    top: 0,
+                    height: '100%',
+                    display: 'inline-block',
+                    color: 'transparent',
+                    whiteSpace: 'pre',
+                    transformOrigin: 'left top',
+                    transform: `scaleX(${line.lineScaleX})`,
+                    lineHeight: 1,
+                  }}
+                >
+                  {line.text}
+                </span>
+              )}
             </div>
           ))}
       </div>
@@ -850,7 +909,7 @@ export const LiveTextOverlay: React.FC<LiveTextOverlayProps> = ({
               ? 'apple-popover-bc'
               : 'apple-popover-tc';
           const smartChip = extractSmartChipsFromText(activePill.text)[0] ?? null;
-          const poCodeMatch = !smartChip ? activePill.text.match(/\bPO[-_ ]?[A-Z0-9]{4,}\b/i) : null;
+          const poSkuMatch = !smartChip ? activePill.text.match(/\b(?:PO|SKU)[-_ ]?[A-Z0-9]{3,}\b/i) : null;
           const smartLabel =
             smartChip?.type === 'url'
               ? 'Mở liên kết'
@@ -860,21 +919,28 @@ export const LiveTextOverlay: React.FC<LiveTextOverlayProps> = ({
                   ? 'Gọi số'
                   : smartChip?.type === 'store'
                     ? `Mã ${smartChip.value}`
-                    : poCodeMatch
-                      ? `Mã ${poCodeMatch[0].toUpperCase()}`
+                    : poSkuMatch
+                      ? `Mã ${poSkuMatch[0].toUpperCase()}`
                       : null;
           const handleSmartAction = (e: React.MouseEvent<HTMLButtonElement>) => {
             e.preventDefault();
             e.stopPropagation();
-            if (smartChip?.type === 'url' && /^https?:\/\//i.test(smartChip.value)) {
-              window.open(smartChip.value, '_blank', 'noopener,noreferrer');
+            if (smartChip?.type === 'url') {
+              try {
+                const parsed = new URL(smartChip.value);
+                if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+                  window.open(parsed.toString(), '_blank', 'noopener,noreferrer');
+                }
+              } catch {
+                // Ignore invalid URL
+              }
             } else if (smartChip?.type === 'email') {
-              window.open(`mailto:${smartChip.value}`, '_self');
+              window.open(`mailto:${encodeURIComponent(smartChip.value.trim())}`, '_self');
             } else if (smartChip?.type === 'phone') {
               const digits = smartChip.value.replace(/[^+\d]/g, '');
               if (digits) window.open(`tel:${digits}`, '_self');
             } else {
-              const codeVal = smartChip?.value || poCodeMatch?.[0]?.toUpperCase() || '';
+              const codeVal = smartChip?.value || poSkuMatch?.[0]?.toUpperCase() || '';
               if (codeVal) {
                 void copyTextToClipboard(codeVal).then((ok) => {
                   if (ok) toast.success(`Đã sao chép: ${codeVal}`, { id: 'live-text-copy' });
@@ -905,7 +971,7 @@ export const LiveTextOverlay: React.FC<LiveTextOverlayProps> = ({
               onClick={(e) => e.stopPropagation()}
               className={`z-live-text select-none ${selectionPillPresence.isExiting ? 'pointer-events-none' : 'pointer-events-auto'}`}
             >
-              <div className={`${pillMotionClass} flex items-center p-0.5 bg-[#1c1c1e] border border-white/15 rounded-full shadow-2xl text-white text-[12px] font-medium tracking-[-0.01em] whitespace-nowrap`}>
+              <div className={`${pillMotionClass} flex items-center p-0.5 bg-white text-[#1d1d1f] border border-black/[0.12] dark:bg-[#1c1c1e] dark:text-white dark:border-white/15 rounded-full shadow-2xl text-[12px] font-medium tracking-[-0.01em] whitespace-nowrap`}>
                 <button
                   type="button"
                   onMouseDown={(e) => {
@@ -913,17 +979,17 @@ export const LiveTextOverlay: React.FC<LiveTextOverlayProps> = ({
                     e.stopPropagation();
                   }}
                   onClick={handleCopySelectionPill}
-                  className="flex items-center gap-1.5 px-2.5 py-1 rounded-full hover:bg-white/12 active:scale-95 transition-[transform,background-color] duration-micro ease-spring cursor-pointer"
+                  className="flex items-center gap-1.5 px-2.5 py-1 rounded-full hover:bg-black/[0.06] dark:hover:bg-white/12 active:scale-95 transition-[transform,opacity] duration-micro ease-spring cursor-pointer"
                 >
-                  <SFSquareOnSquare size={12.5} className="text-[#60A5FA] shrink-0" />
+                  <SFSquareOnSquare size={12.5} className="text-[#007AFF] dark:text-[#60A5FA] shrink-0" />
                   <span>Sao chép</span>
-                  <span className="text-[10.5px] font-mono tabular-nums text-white/55">
+                  <span className="text-[10.5px] font-mono tabular-nums text-black/50 dark:text-white/55">
                     {activePill.text.length}
                   </span>
                 </button>
                 {onInsertText && (
                   <>
-                    <span className="w-px h-3.5 bg-white/14 mx-0.5 shrink-0" />
+                    <span className="w-px h-3.5 bg-black/12 dark:bg-white/14 mx-0.5 shrink-0" />
                     <button
                       type="button"
                       onMouseDown={(e) => {
@@ -937,16 +1003,16 @@ export const LiveTextOverlay: React.FC<LiveTextOverlayProps> = ({
                         window.getSelection()?.removeAllRanges();
                         setSelectionPill(null);
                       }}
-                      className="flex items-center gap-1.5 px-2.5 py-1 rounded-full hover:bg-white/12 active:scale-95 transition-[transform,background-color] duration-micro ease-spring cursor-pointer"
+                      className="flex items-center gap-1.5 px-2.5 py-1 rounded-full hover:bg-black/[0.06] dark:hover:bg-white/12 active:scale-95 transition-[transform,opacity] duration-micro ease-spring cursor-pointer"
                     >
-                      <SFDocumentOnDocument size={12} className="text-[#30D158] shrink-0" />
+                      <SFDocumentOnDocument size={12} className="text-[#248A3D] dark:text-[#30D158] shrink-0" />
                       <span>Chèn ghi chú</span>
                     </button>
                   </>
                 )}
                 {smartLabel && (
                   <>
-                    <span className="w-px h-3.5 bg-white/14 mx-0.5 shrink-0" />
+                    <span className="w-px h-3.5 bg-black/12 dark:bg-white/14 mx-0.5 shrink-0" />
                     <button
                       type="button"
                       onMouseDown={(e) => {
@@ -954,7 +1020,7 @@ export const LiveTextOverlay: React.FC<LiveTextOverlayProps> = ({
                         e.stopPropagation();
                       }}
                       onClick={handleSmartAction}
-                      className="flex items-center gap-1 px-2.5 py-1 rounded-full text-[#60A5FA] hover:bg-white/12 active:scale-95 transition-[transform,background-color] duration-micro ease-spring cursor-pointer"
+                      className="flex items-center gap-1 px-2.5 py-1 rounded-full text-[#007AFF] dark:text-[#60A5FA] hover:bg-black/[0.06] dark:hover:bg-white/12 active:scale-95 transition-[transform,opacity] duration-micro ease-spring cursor-pointer"
                     >
                       <SFArrowUpRight size={11.5} className="shrink-0" />
                       <span>{smartLabel}</span>

@@ -314,6 +314,7 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
           : resolvedDiscovery?.resolvedBaseUrl || undefined;
 
       const isAlreadyVerified = Boolean(resolvedDiscovery?.matched && resolvedDiscovery.status === 'active');
+      const isAlreadyQuotaLimited = Boolean(resolvedDiscovery?.matched && resolvedDiscovery.status === 'quota_exceeded');
 
       const newItem = addGeminiKey(key, undefined, {
         provider: finalProvider,
@@ -321,10 +322,10 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
         model: finalModel,
         customModel: customModelInput.trim() || undefined,
         availableModels: finalModels,
-        status: isAlreadyVerified ? 'active' : 'unchecked',
-        statusMessage: isAlreadyVerified ? resolvedDiscovery?.message : undefined,
-        latencyMs: isAlreadyVerified ? resolvedDiscovery?.latencyMs : undefined,
-        lastCheckedAt: isAlreadyVerified ? new Date().toISOString() : undefined,
+        status: isAlreadyVerified ? 'active' : isAlreadyQuotaLimited ? 'quota_exceeded' : 'unchecked',
+        statusMessage: isAlreadyVerified || isAlreadyQuotaLimited ? resolvedDiscovery?.message : undefined,
+        latencyMs: isAlreadyVerified || isAlreadyQuotaLimited ? resolvedDiscovery?.latencyMs : undefined,
+        lastCheckedAt: isAlreadyVerified || isAlreadyQuotaLimited ? new Date().toISOString() : undefined,
       });
 
       await flushPendingVaultWrites();
@@ -342,6 +343,14 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
       if (isAlreadyVerified) {
         toast.success(
           `${newItem.name}: Sẵn sàng (${def.label} • ${finalModel}${resolvedDiscovery?.latencyMs ? ` • ${resolvedDiscovery.latencyMs}ms` : ''})`,
+          { id: addToastId },
+        );
+        return;
+      }
+
+      if (isAlreadyQuotaLimited) {
+        toast(
+          `${newItem.name}: ${resolvedDiscovery?.message || 'Khóa hợp lệ nhưng tài khoản đang hết số dư hoặc chạm hạn mức'}`,
           { id: addToastId },
         );
         return;
@@ -632,7 +641,7 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
         )}
 
         <p className="text-[12px] text-[#6e6e73] dark:text-[#a1a1a6] leading-relaxed">
-          Hỗ trợ 24 nhà cung cấp AI phổ biến (Google Gemini, OpenAI, Anthropic Claude, OpenRouter, Groq, DeepSeek, xAI Grok, Mistral, Perplexity, Together, Fireworks, Cohere, Qwen, Moonshot, SiliconFlow, Novita, MiniMax, DeepInfra, SambaNova, GitHub Models, Zhipu, Cerebras, NVIDIA NIM, Hugging Face) cùng Endpoint tùy chỉnh chuẩn OpenAI. Khóa lưu 100% cục bộ trong kho bí mật trình duyệt (hỗ trợ mã hóa kèm tệp{' '}
+          Hỗ trợ 27 nhà cung cấp AI phổ biến (Google Gemini, OpenAI, Anthropic Claude, OpenRouter, Groq, DeepSeek, xAI Grok, Mistral, Perplexity, Together, Fireworks, Cohere, Qwen, Moonshot, SiliconFlow, Novita, MiniMax, DeepInfra, SambaNova, GitHub Models, Zhipu, Cerebras, NVIDIA NIM, Hugging Face, Replicate, Chutes AI, Voyage AI) cùng Endpoint tùy chỉnh chuẩn OpenAI. Khóa lưu 100% cục bộ trong kho bí mật trình duyệt (hỗ trợ mã hóa kèm tệp{' '}
           <code className="font-mono text-[11px] px-1 py-0.5 rounded bg-black/[0.045] dark:bg-white/[0.08] text-[#1d1d1f] dark:text-[#f5f5f7]">.buyobackup</code>
           ) và tự động chuyển dự phòng khi chạm hạn mức.
         </p>
@@ -997,6 +1006,8 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
                   'rounded-2xl px-3.5 py-2.5 border text-[12px] space-y-2.5 transition-colors duration-180',
                   isDiscovering
                     ? 'bg-[#0071e3]/[0.05] dark:bg-[#0a84ff]/[0.08] border-[#0071e3]/20 dark:border-[#0a84ff]/25 text-[#1d1d1f] dark:text-[#f5f5f7]'
+                    : discoveryResult?.matched && discoveryResult.status === 'quota_exceeded'
+                    ? 'bg-amber-500/[0.08] dark:bg-amber-400/[0.1] border-amber-500/25 dark:border-amber-400/25 text-[#7d4900] dark:text-[#ffd479]'
                     : discoveryResult?.matched
                     ? 'bg-[#34c759]/[0.07] dark:bg-[#30d158]/[0.1] border-[#34c759]/25 dark:border-[#30d158]/30 text-[#1d1d1f] dark:text-[#f5f5f7]'
                     : discoveryResult && !discoveryResult.matched
@@ -1011,6 +1022,13 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
                         <SFArrowClockwise size={13} className="shrink-0 animate-spin text-[#0071e3] dark:text-[#2997ff]" />
                         <span className="font-medium">
                           Đang tự động nhận diện nhà cung cấp và model...
+                        </span>
+                      </>
+                    ) : discoveryResult?.matched && discoveryResult.status === 'quota_exceeded' ? (
+                      <>
+                        <SFExclamationmarkTriangleFill size={14} className="shrink-0 text-amber-600 dark:text-amber-400" />
+                        <span className="font-semibold tabular-nums">
+                          Đã nhận diện: {discoveryResult.providerLabel} · {discoveryResult.message}
                         </span>
                       </>
                     ) : discoveryResult?.matched ? (

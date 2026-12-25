@@ -397,7 +397,7 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose, onE
       role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}
-      className="fixed inset-0 z-drawer flex justify-end"
+      className="fixed inset-0 z-drawer flex items-end md:items-stretch justify-center md:justify-end pt-[env(safe-area-inset-top,0px)] md:pt-0"
     >
       {/* Solid dark scrim (zero backdrop-filter per Apple HIG solid-surface standard) */}
       <div
@@ -408,19 +408,21 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose, onE
         )}
       />
 
-      {/* Slide-over Panel (Right-docked Apple HIG Sheet) */}
+      {/* Bottom Sheet on Mobile (<768px) / Right-docked Apple HIG Sheet on Desktop */}
       <div
         ref={drawerPanelRef}
         tabIndex={-1}
         className={cn(
-          'relative z-10 w-full max-w-[760px] h-full sm:rounded-l-[24px] overflow-hidden bg-white dark:bg-[#1c1c1e] border-l border-black/[0.08] dark:border-white/10 shadow-fm-modal outline-none overscroll-contain flex flex-col',
+          'relative z-10 w-full max-w-[760px] max-h-[calc(100dvh-env(safe-area-inset-top,0px)-12px)] md:max-h-none md:h-full rounded-t-[24px] md:rounded-t-none md:rounded-l-[24px] overflow-hidden bg-white dark:bg-[#1c1c1e] border-t md:border-t-0 md:border-l border-black/[0.08] dark:border-white/10 shadow-fm-modal outline-none overscroll-contain flex flex-col',
           isExiting
             ? 'apple-right-drawer-exit pointer-events-none'
             : 'apple-right-drawer-enter pointer-events-auto'
         )}
       >
+        {/* Mobile Sheet Drag Indicator Handle */}
+        <div aria-hidden="true" className="md:hidden w-10 h-1.5 rounded-full bg-black/20 dark:bg-white/20 mx-auto mt-2.5 mb-0.5 shrink-0 select-none" />
         {/* Header */}
-        <div className="px-5 pt-[max(1rem,env(safe-area-inset-top,0px))] pb-3.5 border-b border-black/[0.06] dark:border-white/10 flex items-start justify-between gap-3 shrink-0 bg-[#f8f8fa] dark:bg-[#161618]">
+        <div className="px-4 sm:px-5 pt-2.5 md:pt-[max(1rem,env(safe-area-inset-top,0px))] pb-3.5 border-b border-black/[0.06] dark:border-white/10 flex items-start justify-between gap-3 shrink-0 bg-[#f8f8fa] dark:bg-[#161618]">
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-1.5">
               <div className="w-7.5 h-7.5 rounded-xl bg-[#0071e3]/12 dark:bg-[#0a84ff]/20 text-[#0071e3] dark:text-[#4da6ff] flex items-center justify-center shrink-0">
@@ -466,7 +468,8 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose, onE
                 type="button"
                 onClick={() => onEditManual(activePo)}
                 title="Chỉnh sửa thông tin đơn PO"
-                className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-full text-[12px] font-semibold bg-black/[0.05] dark:bg-white/[0.09] text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.1] dark:hover:bg-white/[0.15] transition-[background-color,transform] duration-micro ease-spring active:scale-[0.96] cursor-pointer"
+                aria-label="Chỉnh sửa thông tin đơn PO"
+                className="inline-flex items-center justify-center gap-1.5 min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 sm:h-8 px-2.5 rounded-full text-[12px] font-semibold bg-black/[0.05] dark:bg-white/[0.09] text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.1] dark:hover:bg-white/[0.15] transition-[background-color,transform] duration-micro ease-spring active:scale-[0.96] cursor-pointer"
               >
                 <SFPencil size={13} />
                 <span className="hidden sm:inline">Chỉnh sửa</span>
@@ -476,7 +479,8 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose, onE
               type="button"
               onClick={handleCopyZaloReminder}
               title="Sao chép mẫu tin nhắn nhắc giao hàng qua Zalo"
-              className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-full text-[12px] font-semibold bg-[#0068ff]/10 dark:bg-[#0a84ff]/18 text-[#0068ff] dark:text-[#64b5ff] hover:bg-[#0068ff] hover:text-white transition-[background-color,color,transform] duration-micro ease-spring active:scale-[0.96] cursor-pointer"
+              aria-label="Sao chép mẫu tin nhắn nhắc giao hàng qua Zalo"
+              className="inline-flex items-center justify-center gap-1.5 min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 sm:h-8 px-2.5 rounded-full text-[12px] font-semibold bg-[#0068ff]/10 dark:bg-[#0a84ff]/18 text-[#0068ff] dark:text-[#64b5ff] hover:bg-[#0068ff] hover:text-white transition-[background-color,color,transform] duration-micro ease-spring active:scale-[0.96] cursor-pointer"
             >
               <ZaloLogo size={14} />
               <span className="hidden sm:inline">Nhắc Zalo</span>
@@ -485,7 +489,8 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose, onE
               type="button"
               onClick={handleOpenSourceFile}
               title="Mở tệp PO gốc"
-              className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-full text-[12px] font-semibold bg-black/[0.05] dark:bg-white/[0.09] text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.1] dark:hover:bg-white/[0.15] transition-[background-color,transform] duration-micro ease-spring active:scale-[0.96] cursor-pointer"
+              aria-label="Mở tệp PO gốc"
+              className="inline-flex items-center justify-center gap-1.5 min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 sm:h-8 px-2.5 rounded-full text-[12px] font-semibold bg-black/[0.05] dark:bg-white/[0.09] text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.1] dark:hover:bg-white/[0.15] transition-[background-color,transform] duration-micro ease-spring active:scale-[0.96] cursor-pointer"
             >
               <SFEye size={13.5} />
               <span className="hidden sm:inline">Tệp gốc</span>

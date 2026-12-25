@@ -29,7 +29,7 @@ export interface QuickNoteVoiceBarProps {
   onStop: () => void;
 }
 
-const WAVE_WEIGHTS = [0.62, 1.0, 0.84, 0.56] as const;
+const WAVE_WEIGHTS = [0.48, 0.82, 1.0, 0.78, 0.52] as const;
 
 export const QuickNoteVoiceBar: React.FC<QuickNoteVoiceBarProps> = ({
   isListening,
@@ -92,10 +92,10 @@ export const QuickNoteVoiceBar: React.FC<QuickNoteVoiceBarProps> = ({
         isExiting ? 'apple-popover-exit' : 'apple-popover-enter'
       )}
     >
-      {/* Single-Row Apple 2027 Voice HUD Capsule */}
-      <div className="px-3 py-2 flex items-center justify-between gap-2 flex-wrap sm:flex-nowrap">
-        {/* Left: Live 4-Bar Apple Blue Waveform / AI Spinner + Status + Elapsed Timer */}
-        <div className="flex items-center gap-2.5 min-w-0">
+      {/* Single-Row Apple 2027 Voice HUD Capsule (Zero Mobile Layout Shift) */}
+      <div className="min-h-[48px] px-3 py-1.5 flex items-center justify-between gap-2 flex-nowrap">
+        {/* Left: Live 5-Bar GPU-Composited Waveform / AI Spinner + Status + Elapsed Timer */}
+        <div className="flex items-center gap-2 min-w-0 flex-1">
           {isTranscribingAi ? (
             <span className="w-6 h-6 rounded-full bg-[#0071e3]/12 dark:bg-[#0a84ff]/20 flex items-center justify-center shrink-0">
               <SFArrowClockwise size={13} className="animate-spin text-[#0071e3] dark:text-[#2997ff]" />
@@ -103,14 +103,17 @@ export const QuickNoteVoiceBar: React.FC<QuickNoteVoiceBarProps> = ({
           ) : (
             <span
               aria-hidden="true"
-              className="h-5 px-1 flex items-center gap-[2.5px] shrink-0"
+              className="h-5 px-0.5 flex items-center gap-[2.5px] shrink-0"
             >
               {WAVE_WEIGHTS.map((weight, idx) => {
-                const scaleY = Math.min(1, Math.max(0.22, clampedLevel * weight + (idx % 2 === 0 ? 0.08 : 0.14)));
+                const scaleY = Math.min(
+                  1,
+                  Math.max(0.2, clampedLevel * weight + (idx % 2 === 0 ? 0.06 : 0.12))
+                );
                 return (
                   <span
-                    key={weight}
-                    className="w-[3px] h-4 rounded-full bg-[#0071e3] dark:bg-[#2997ff] origin-center transition-transform duration-100 ease-out transform-gpu"
+                    key={idx}
+                    className="w-[3px] h-4 rounded-full bg-[#0071e3] dark:bg-[#2997ff] origin-center transition-transform duration-75 ease-out transform-gpu will-change-transform"
                     style={{ transform: `scaleY(${scaleY.toFixed(2)})` }}
                   />
                 );
@@ -118,16 +121,16 @@ export const QuickNoteVoiceBar: React.FC<QuickNoteVoiceBarProps> = ({
             </span>
           )}
 
-          <div className="flex items-center gap-2 min-w-0">
+          <div className="flex items-center gap-1.5 min-w-0">
             <span className="text-[12.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] truncate">
               {isTranscribingAi
-                ? 'Đang chép bằng Gemini AI...'
+                ? 'Đang chép bằng AI...'
                 : engine === 'ai'
                 ? 'Đang ghi âm AI'
                 : 'Đang nghe'}
             </span>
             {!isTranscribingAi && (
-              <span className="text-[11.5px] font-semibold tabular-nums text-[#6e6e73] dark:text-[#a1a1a6] shrink-0">
+              <span className="min-w-[38px] text-[11.5px] font-semibold tabular-nums text-[#6e6e73] dark:text-[#a1a1a6] shrink-0">
                 {formatVoiceElapsed(elapsedSeconds)}
               </span>
             )}
@@ -135,7 +138,7 @@ export const QuickNoteVoiceBar: React.FC<QuickNoteVoiceBarProps> = ({
         </div>
 
         {/* Right: Language Pill Dropdown + Engine Toggle + Apple Red Stop Pill */}
-        <div className="flex items-center gap-1.5 shrink-0 ml-auto">
+        <div className="flex items-center gap-1.5 shrink-0">
           {/* Compact Language Dropdown Pill */}
           <div ref={langMenuRef} className="relative">
             <button
@@ -205,7 +208,7 @@ export const QuickNoteVoiceBar: React.FC<QuickNoteVoiceBarProps> = ({
                   ? 'bg-[#0071e3] dark:bg-[#0a84ff] text-white border-transparent'
                   : 'bg-[#f5f5f7] dark:bg-[#2c2c2e] text-[#1d1d1f] dark:text-[#f5f5f7] border-black/[0.06] dark:border-white/[0.1] hover:bg-[#eaeaee] dark:hover:bg-[#363639]'
               )}
-              title="Chuyển giữa nhận diện Tức thì và AI Chuẩn (Gemini 4 Helium)"
+              title="Chuyển giữa nhận diện Tức thì và AI Chuẩn (Groq / OpenAI / Gemini)"
             >
               <SFSparkles size={11} />
               <span>{engine === 'ai' ? 'AI Chuẩn' : 'Tức thì'}</span>
@@ -217,7 +220,7 @@ export const QuickNoteVoiceBar: React.FC<QuickNoteVoiceBarProps> = ({
             <button
               type="button"
               onClick={onStop}
-              className="h-10 sm:h-8 px-3.5 rounded-full bg-[#ff3b30] hover:bg-[#e5352b] dark:bg-[#ff453a] dark:hover:bg-[#ff5a52] text-white text-[12px] font-semibold inline-flex items-center gap-1.5 active:scale-95 transition-[transform,background-color] duration-micro ease-spring cursor-pointer touch-manipulation"
+              className="h-9 sm:h-8 px-3.5 rounded-full bg-[#ff3b30] hover:bg-[#e5352b] dark:bg-[#ff453a] dark:hover:bg-[#ff5a52] text-white text-[12px] font-semibold inline-flex items-center gap-1.5 active:scale-95 transition-[transform,background-color] duration-micro ease-spring cursor-pointer touch-manipulation"
               aria-label="Dừng nhập giọng nói"
             >
               <SFStopFill size={9.5} />

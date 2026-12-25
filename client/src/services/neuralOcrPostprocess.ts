@@ -16,6 +16,7 @@ export const DBNET_MAX_CANDIDATES = 600;
 export const REC_IMG_HEIGHT = 48;
 export const REC_MAX_WIDTH = 960;
 export const REC_BATCH_SIZE = 16;
+export const WASM_MAGIC_BYTES = [0x00, 0x61, 0x73, 0x6d] as const;
 
 export interface DetResizeSpec {
   resizedW: number;
@@ -32,14 +33,56 @@ export interface DetectedBox {
   pixelBox: { x0: number; y0: number; x1: number; y1: number };
 }
 
-export interface CtcDecodeResult {
+export interface CtcTokenSpan {
   text: string;
+  startStep: number;
+  endStep: number;
   confidence: number;
 }
 
+export interface CtcDecodeResult {
+  text: string;
+  confidence: number;
+  seqLen: number;
+  tokens: CtcTokenSpan[];
+}
+
 const LATIN_WORD_REGEX = /\p{L}{2,}/u;
+const ALNUM_CHAR_REGEX = /[\p{L}\p{N}]/u;
 const URL_ONLY_REGEX = /^https?:\/\/\S+$/i;
 const EMAIL_ONLY_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/**
+ * Validates that a binary payload begins with the WebAssembly magic header (`\0asm`).
+ * Prevents HTML 404/fallback responses from reaching ONNX Runtime session creation.
+ */
+export function hasValidWasmMagicHeader(bytes: Uint8Array): boolean {
+  if (!bytes || bytes.byteLength < 4) return false;
+  return (
+    bytes[0] === WASM_MAGIC_BYTES[0] &&
+    bytes[1] === WASM_MAGIC_BYTES[1] &&
+    bytes[2] === WASM_MAGIC_BYTES[2] &&
+    bytes[3] === WASM_MAGIC_BYTES[3]
+  );
+}
+
+/**
+ * Adaptive confidence gate for Neural OCR lines.
+ * Preserves short Vietnamese/numeric tokens (phone numbers, PO codes, clock times like
+ * `03:36 AM`, colored UI buttons like `+ Thêm Tài khoản`) while still rejecting noise.
+ */
+export function shouldAcceptNeuralLine(text: string, confidence: number): boolean {
+  const trimmed = (text || '').trim();
+  if (!trimmed) return false;
+  const conf = Number.isFinite(confidence) ? confidence : 0;
+  if (!ALNUM_CHAR_REGEX.test(trimmed)) {
+    return conf >= 55;
+  }
+  if (trimmed.length <= 16) {
+    return conf >= 14;
+  }
+  return conf >= 24;
+}
 
 function clamp01(value: number): number {
   if (!Number.isFinite(value)) return 0;
@@ -255,7 +298,7 @@ export function extractDbNetBoxes(
 }
 
 /**
- * Standard PaddleOCR CTC greedy decoder.
+ * Standard PaddleOCR CTC greedy decoder with exact per-token CTC timestep spans.
  * Index 0 = CTC blank token; 1..dict.length = dictionary characters; dict.length + 1 = space.
  */
 export function decodeCtcGreedy(
@@ -265,10 +308,36 @@ export function decodeCtcGreedy(
   dict: readonly string[]
 ): CtcDecodeResult {
   if (seqLen <= 0 || vocabSize <= 1 || logits.length < seqLen * vocabSize) {
-    return { text: '', confidence: 0 };
+    return { text: '', confidence: 0, seqLen: Math.max(0, seqLen), tokens: [] };
   }
 
   const chars: string[] = [];
+  const tokens: CtcTokenSpan[] = [];
+  let currentToken: {
+    chars: string[];
+    startStep: number;
+    endStep: number;
+    probSum: number;
+    probCount: number;
+  } | null = null;
+
+  const flushCurrentToken = () => {
+    if (!currentToken || currentToken.chars.length === 0) {
+      currentToken = null;
+      return;
+    }
+    tokens.push({
+      text: currentToken.chars.join(''),
+      startStep: currentToken.startStep,
+      endStep: currentToken.endStep,
+      confidence:
+        currentToken.probCount > 0
+          ? Math.round((currentToken.probSum / currentToken.probCount) * 100)
+          : 0,
+    });
+    currentToken = null;
+  };
+
   let prevIdx = 0;
   let scoreSum = 0;
   let scoreCount = 0;
@@ -285,23 +354,124 @@ export function decodeCtcGreedy(
       }
     }
 
-    if (bestIdx !== 0 && bestIdx !== prevIdx) {
-      if (bestIdx <= dict.length) {
-        chars.push(dict[bestIdx - 1]);
-      } else if (bestIdx === dict.length + 1) {
-        chars.push(' ');
+    if (bestIdx !== 0) {
+      if (bestIdx === prevIdx) {
+        // Extend active glyph timestep span across consecutive repeated emissions
+        if (currentToken) {
+          currentToken.endStep = t + 1;
+        }
+      } else {
+        // Handle both probability outputs (0..1) and raw logits cleanly
+        const prob = bestVal >= 0 && bestVal <= 1 ? bestVal : 1 / (1 + Math.exp(-bestVal));
+        if (bestIdx <= dict.length) {
+          const ch = dict[bestIdx - 1];
+          if (ch === ' ') {
+            flushCurrentToken();
+            chars.push(' ');
+          } else {
+            chars.push(ch);
+            if (!currentToken) {
+              currentToken = {
+                chars: [ch],
+                startStep: t,
+                endStep: t + 1,
+                probSum: prob,
+                probCount: 1,
+              };
+            } else {
+              currentToken.chars.push(ch);
+              currentToken.endStep = t + 1;
+              currentToken.probSum += prob;
+              currentToken.probCount += 1;
+            }
+          }
+        } else if (bestIdx === dict.length + 1) {
+          flushCurrentToken();
+          chars.push(' ');
+        }
+        scoreSum += prob;
+        scoreCount++;
       }
-      // Handle both probability outputs (0..1) and raw logits cleanly
-      const prob = bestVal >= 0 && bestVal <= 1 ? bestVal : 1 / (1 + Math.exp(-bestVal));
-      scoreSum += prob;
-      scoreCount++;
     }
     prevIdx = bestIdx;
   }
 
+  flushCurrentToken();
+
   const text = chars.join('').replace(/\s+/g, ' ').trim();
   const confidence = scoreCount > 0 ? Math.round((scoreSum / scoreCount) * 100) : 0;
-  return { text, confidence };
+  return { text, confidence, seqLen, tokens };
+}
+
+/**
+ * Maps CTC decoded token timestep spans directly onto exact glyph X-positions inside
+ * a DBNet line bounding box (eliminating linear character-ratio drift).
+ *
+ * `validWidthRatio` (`cropWidth / paddedBatchWidth`) compensates for right zero-padding
+ * in batched SVTR/CRNN recognition.
+ */
+export function buildCtcAlignedWords(
+  lineBBox: LiveTextBBox,
+  decoded: CtcDecodeResult,
+  validWidthRatio: number = 1
+): LiveTextWord[] {
+  const lineW = Math.max(0.001, lineBBox.x1 - lineBBox.x0);
+  const clampedRatio = Math.min(1, Math.max(0.05, Number.isFinite(validWidthRatio) ? validWidthRatio : 1));
+  const effectiveSeqLen = Math.max(1, decoded.seqLen * clampedRatio);
+
+  if (decoded.tokens.length > 0 && decoded.seqLen > 0) {
+    let prevX1 = lineBBox.x0;
+    return decoded.tokens.map((token, idx) => {
+      const rawStart = clamp01(token.startStep / effectiveSeqLen);
+      const rawEnd = clamp01(Math.max(token.endStep, token.startStep + 1) / effectiveSeqLen);
+      let x0 = clamp01(lineBBox.x0 + lineW * rawStart);
+      let x1 = clamp01(lineBBox.x0 + lineW * rawEnd);
+
+      if (idx > 0 && x0 < prevX1) {
+        x0 = Math.min(lineBBox.x1 - 0.001, prevX1);
+      }
+      if (x1 <= x0) {
+        x1 = Math.min(lineBBox.x1, x0 + Math.max(0.002, lineW / Math.max(1, decoded.tokens.length * 4)));
+      }
+      prevX1 = x1;
+
+      return {
+        text: token.text,
+        bbox: {
+          x0,
+          y0: lineBBox.y0,
+          x1,
+          y1: lineBBox.y1,
+        },
+        confidence: token.confidence || decoded.confidence,
+      };
+    });
+  }
+
+  // Fallback for synthetic or empty-span results
+  const fallbackTokens = decoded.text.split(' ').filter(Boolean);
+  if (fallbackTokens.length === 0) return [];
+  const totalWeight =
+    fallbackTokens.reduce((sum, t) => sum + Math.max(1, t.length), 0) +
+    Math.max(0, fallbackTokens.length - 1) * 0.45;
+  let cursor = 0;
+  return fallbackTokens.map((token, idx) => {
+    const w = Math.max(1, token.length);
+    const s = cursor / Math.max(1, totalWeight);
+    cursor += w;
+    const e = cursor / Math.max(1, totalWeight);
+    if (idx < fallbackTokens.length - 1) cursor += 0.45;
+    return {
+      text: token,
+      bbox: {
+        x0: clamp01(lineBBox.x0 + lineW * s),
+        y0: lineBBox.y0,
+        x1: clamp01(lineBBox.x0 + lineW * e),
+        y1: lineBBox.y1,
+      },
+      confidence: decoded.confidence,
+    };
+  });
 }
 
 /**
@@ -346,6 +516,21 @@ export function mergeRefinedTextPreservingBoxes(
     };
 
     const tokens = cleanText.split(' ').filter(Boolean);
+
+    // If token count matches 1:1, preserve exact CTC-aligned word bounding boxes without drift
+    if (line.words.length === tokens.length && line.words.length > 0) {
+      return {
+        ...line,
+        bbox: frozenBBox,
+        text: cleanText,
+        words: line.words.map((word, idx) => ({
+          ...word,
+          text: tokens[idx],
+          bbox: { ...word.bbox },
+        })),
+      };
+    }
+
     const totalWeight = tokens.reduce((sum, token) => sum + Math.max(1, token.length), 0) + Math.max(0, tokens.length - 1) * 0.45;
     const lineWidth = Math.max(0.001, frozenBBox.x1 - frozenBBox.x0);
 

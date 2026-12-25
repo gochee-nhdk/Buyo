@@ -81,7 +81,21 @@ export const OcrSideInspector: React.FC<OcrSideInspectorProps> = React.memo(
     const moneyChips = allChips.filter((c) => c.type === 'money');
     const bankChips = allChips.filter((c) => c.type === 'bank');
     const dateChips = allChips.filter((c) => c.type === 'date');
-    const totalEntities = allChips.length;
+    const poSkuChips = React.useMemo(() => {
+      const source = (ocrDraftText || liveTextStatus.fullText || '').slice(0, 12_000);
+      const matches = source.match(/\b(?:PO|SKU)[-_]?[A-Z0-9]{3,16}\b/gi) || [];
+      const seen = new Set<string>();
+      const items: Array<{ value: string; label: string }> = [];
+      for (const m of matches) {
+        const norm = m.toUpperCase();
+        if (seen.has(norm)) continue;
+        seen.add(norm);
+        items.push({ value: norm, label: norm });
+        if (items.length >= 12) break;
+      }
+      return items;
+    }, [ocrDraftText, liveTextStatus.fullText]);
+    const totalEntities = allChips.length + poSkuChips.length;
     const rawLines = (ocrDraftText || liveTextStatus.fullText || '')
       .split('\n')
       .map((l) => l.trim())
@@ -107,19 +121,31 @@ export const OcrSideInspector: React.FC<OcrSideInspectorProps> = React.memo(
             <span
               className={cn(
                 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10.5px] font-semibold shrink-0',
-                liveTextStatus.engine === 'gemini'
-                  ? 'bg-[#0A84FF]/20 text-[#7CC4FF]'
-                  : 'bg-white/[0.09] text-white/75'
+                liveTextStatus.engine === 'neural'
+                  ? 'bg-emerald-500/20 text-emerald-300'
+                  : liveTextStatus.engine === 'gemini'
+                    ? 'bg-[#0A84FF]/20 text-[#7CC4FF]'
+                    : 'bg-white/[0.09] text-white/75'
               )}
             >
               <span
                 aria-hidden="true"
                 className={cn(
                   'w-1.5 h-1.5 rounded-full shrink-0',
-                  liveTextStatus.engine === 'gemini' ? 'bg-[#64D2FF]' : 'bg-white/50'
+                  liveTextStatus.engine === 'neural'
+                    ? 'bg-[#30D158]'
+                    : liveTextStatus.engine === 'gemini'
+                      ? 'bg-[#64D2FF]'
+                      : 'bg-white/50'
                 )}
               />
-              {liveTextStatus.engine === 'gemini' ? 'AI Vision' : 'Offline OCR'}
+              {liveTextStatus.engine === 'neural'
+                ? liveTextStatus.latencyMs
+                  ? `Neural OCR ${liveTextStatus.latencyMs}ms`
+                  : 'Neural OCR'
+                : liveTextStatus.engine === 'gemini'
+                  ? 'AI Vision'
+                  : 'Offline OCR'}
             </span>
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
@@ -528,8 +554,9 @@ export const OcrSideInspector: React.FC<OcrSideInspectorProps> = React.memo(
                   </section>
                 )}
 
-                {/* Smart Pill Groups: Money, Bank/Tax, Date */}
+                {/* Smart Pill Groups: PO/SKU, Money, Bank/Tax, Date */}
                 {([
+                  { key: 'posku', title: 'Mã PO / SKU', chips: poSkuChips, accent: 'text-[#64D2FF]' },
                   { key: 'money', title: 'Số tiền', chips: moneyChips, accent: 'text-amber-300' },
                   { key: 'bank', title: 'Ngân hàng / MST', chips: bankChips, accent: 'text-emerald-300' },
                   { key: 'date', title: 'Ngày / Thời hạn', chips: dateChips, accent: 'text-sky-300' },

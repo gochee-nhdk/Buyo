@@ -53,6 +53,19 @@ const ALLOWED_IMAGE_MIMES = new Set([
   'image/heif',
 ]);
 
+const ALLOWED_AUDIO_MIMES = new Set([
+  'audio/webm',
+  'audio/mp4',
+  'audio/mpeg',
+  'audio/mp3',
+  'audio/wav',
+  'audio/ogg',
+  'audio/aac',
+  'audio/flac',
+  'audio/x-m4a',
+  'audio/m4a',
+]);
+
 function parseSafeImageDataUrl(dataUrl) {
   if (typeof dataUrl !== 'string' || !dataUrl.startsWith('data:')) return null;
   const marker = ';base64,';
@@ -60,6 +73,20 @@ function parseSafeImageDataUrl(dataUrl) {
   if (markerIdx === -1 || markerIdx > 64) return null;
   const mimeType = dataUrl.slice(5, markerIdx).toLowerCase().trim();
   if (!ALLOWED_IMAGE_MIMES.has(mimeType)) return null;
+  const base64Data = dataUrl.slice(markerIdx + marker.length).trim();
+  if (!base64Data || !/^[A-Za-z0-9+/=\s]+$/.test(base64Data.slice(0, 256))) return null;
+  return { mimeType, base64Data };
+}
+
+function parseSafeAudioDataUrl(dataUrl) {
+  if (typeof dataUrl !== 'string' || !dataUrl.startsWith('data:')) return null;
+  const marker = ';base64,';
+  const markerIdx = dataUrl.indexOf(marker);
+  if (markerIdx === -1 || markerIdx > 96) return null;
+  const rawMime = dataUrl.slice(5, markerIdx).toLowerCase().trim();
+  const semiIdx = rawMime.indexOf(';');
+  const mimeType = (semiIdx === -1 ? rawMime : rawMime.slice(0, semiIdx)).trim();
+  if (!ALLOWED_AUDIO_MIMES.has(mimeType)) return null;
   const base64Data = dataUrl.slice(markerIdx + marker.length).trim();
   if (!base64Data || !/^[A-Za-z0-9+/=\s]+$/.test(base64Data.slice(0, 256))) return null;
   return { mimeType, base64Data };
@@ -157,6 +184,14 @@ const refineOcrLinesSchema = z.object({
 
 const extractImageTextSchema = z.object({
   imageDataUrl: z.string().min(20, 'Dữ liệu ảnh không hợp lệ').max(4 * 1024 * 1024),
+  credentials: z.array(credentialItemSchema).max(20).optional(),
+  apiKeys: z.array(z.string().max(500)).max(20).optional(),
+  apiKey: z.string().max(500).optional(),
+});
+
+const transcribeAudioSchema = z.object({
+  audioDataUrl: z.string().min(24, 'Dữ liệu âm thanh không hợp lệ').max(8 * 1024 * 1024),
+  language: z.string().trim().max(20).optional(),
   credentials: z.array(credentialItemSchema).max(20).optional(),
   apiKeys: z.array(z.string().max(500)).max(20).optional(),
   apiKey: z.string().max(500).optional(),
@@ -416,6 +451,120 @@ function resolveCandidateCredentials(_req, { credentials, apiKeys, apiKey }) {
     out.push({ key: cleanKey, provider: detected });
   }
   return out;
+}
+
+const AUDIO_EXT_MAP = {
+  'audio/webm': 'webm',
+  'audio/mp4': 'mp4',
+  'audio/mpeg': 'mp3',
+  'audio/mp3': 'mp3',
+  'audio/wav': 'wav',
+  'audio/ogg': 'ogg',
+  'audio/aac': 'aac',
+  'audio/flac': 'flac',
+  'audio/x-m4a': 'm4a',
+  'audio/m4a': 'm4a',
+};
+
+const VIETNAMESE_AUDIO_DOMAIN_PROMPT =
+  'PO, SKU, DC01, FM01, VND, Excel, Zalo, dấu thanh chuẩn tiếng Việt.';
+
+function buildAudioTranscriptionInstruction(language = 'vi-VN') {
+  const langHint =
+    language === 'auto'
+      ? 'Tự động nhận diện chính xác ngôn ngữ người nói (hỗ trợ đa ngôn ngữ và nói xen kẽ Việt-Anh tự nhiên).'
+      : `Ngôn ngữ chính: ${language} (ưu tiên chuẩn dấu thanh tiếng Việt và nhận diện tự nhiên khi người nói xen kẽ thuật ngữ tiếng Anh).`;
+  return (
+    `Chuyển đổi đoạn âm thanh sau thành văn bản sạch, chuẩn chính tả, chuẩn dấu thanh tiếng Việt và dấu câu tự nhiên. ${langHint} ` +
+    'Giữ nguyên chuẩn xác các mã nghiệp vụ và số liệu nếu xuất hiện (PO, SKU, DC01, FM01, VND, Excel, Zalo, số điện thoại, ngày tháng). ' +
+    'Nếu đoạn âm thanh chỉ có tiếng ồn hoặc không có giọng nói, trả về chuỗi rỗng. Không bịa thêm nội dung, không giải thích, không bọc markdown, chỉ trả về duy nhất đoạn văn bản đã chuyển.'
+  );
+}
+
+async function transcribeWithAudioProvider({
+  provider,
+  apiKey,
+  mimeType,
+  base64Data,
+  language = 'vi-VN',
+  timeoutMs = 12000,
+}) {
+  const endpointMap = {
+    groq: 'https://api.groq.com/openai/v1/audio/transcriptions',
+    openai: 'https://api.openai.com/v1/audio/transcriptions',
+  };
+  const endpointUrl = endpointMap[provider];
+  if (!endpointUrl) {
+    return invokeProviderAudio({
+      provider,
+      apiKey,
+      mimeType,
+      base64Data,
+      language,
+      timeoutMs,
+    });
+  }
+
+  const candidateModels =
+    provider === 'groq'
+      ? ['whisper-large-v3-turbo']
+      : ['gpt-4o-mini-transcribe', 'whisper-1'];
+  const ext = AUDIO_EXT_MAP[mimeType] || 'webm';
+  const buffer = Buffer.from(base64Data, 'base64');
+  const includeViPrompt = !language || language === 'vi-VN' || language === 'auto';
+  const isoLang =
+    language && language !== 'auto'
+      ? String(language).split('-')[0].toLowerCase()
+      : null;
+
+  let lastStatus = 500;
+  let lastError = 'Không thể chuyển đổi giọng nói';
+
+  for (const audioModel of candidateModels) {
+    const blob = new Blob([buffer], { type: mimeType });
+    const formData = new FormData();
+    formData.append('file', blob, `audio.${ext}`);
+    formData.append('model', audioModel);
+    formData.append('temperature', '0');
+    formData.append('response_format', 'json');
+    if (isoLang) {
+      formData.append('language', isoLang);
+    }
+    if (includeViPrompt) {
+      formData.append('prompt', VIETNAMESE_AUDIO_DOMAIN_PROMPT);
+    }
+
+    try {
+      const fetchRes = await fetch(endpointUrl, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${apiKey}` },
+        body: formData,
+        signal: AbortSignal.timeout(Math.max(1000, timeoutMs)),
+      });
+      if (fetchRes.ok) {
+        const data = await fetchRes.json().catch(() => ({}));
+        const text = String(data?.text || '').trim();
+        return { ok: true, text, model: audioModel, provider };
+      }
+      const errJson = await fetchRes.json().catch(() => ({}));
+      const errMsg = errJson?.error?.message || errJson?.message || `HTTP ${fetchRes.status}`;
+      lastStatus = fetchRes.status;
+      lastError = redactSecrets(errMsg);
+      if (provider === 'openai' && audioModel === 'gpt-4o-mini-transcribe' && (fetchRes.status === 400 || fetchRes.status === 404)) {
+        continue;
+      }
+      return { ok: false, status: lastStatus, error: lastError };
+    } catch (err) {
+      return {
+        ok: false,
+        status: 0,
+        error: redactSecrets(err?.message || 'Lỗi chuyển đổi giọng nói'),
+        err,
+      };
+    }
+  }
+
+  return { ok: false, status: lastStatus, error: lastError };
 }
 
 async function handleAiRoute(req, res, pathname) {
@@ -1040,6 +1189,149 @@ async function handleAiRoute(req, res, pathname) {
     return sendAiFailure(res, lastErrorCode, lastErr || 'Lỗi xử lý văn bản');
   }
 
+  // POST /ai/transcribe-audio
+  if (pathname === '/ai/transcribe-audio' && req.method === 'POST') {
+    const parsed = transcribeAudioSchema.safeParse(req.body || {});
+    if (!parsed.success) {
+      return sendError(res, 400, 'ValidationError', parseZodError(parsed.error));
+    }
+
+    const { audioDataUrl, language = 'vi-VN', credentials, apiKeys, apiKey } = parsed.data;
+    const parsedAudio = parseSafeAudioDataUrl(audioDataUrl);
+    if (!parsedAudio) {
+      return sendError(
+        res,
+        400,
+        'ValidationError',
+        'Định dạng âm thanh không được hỗ trợ (chỉ chấp nhận webm, mp4, mp3, wav, ogg, aac, flac, m4a).'
+      );
+    }
+
+    const allCreds = resolveCandidateCredentials(req, { credentials, apiKeys, apiKey });
+    const audioCreds = allCreds.filter((c) => getProviderConfig(c.provider).capabilities.audio);
+    if (audioCreds.length === 0) {
+      return sendAiFailure(
+        res,
+        'NO_KEY',
+        'Chưa cấu hình khóa API hỗ trợ chuyển giọng nói (Groq, OpenAI hoặc Gemini). Vui lòng thêm khóa trong Cài đặt.'
+      );
+    }
+
+    const instruction = buildAudioTranscriptionInstruction(language);
+    const deadline = Date.now() + OVERALL_TIME_BUDGET_MS;
+    let attempts = 0;
+    let lastErr = null;
+    let lastErrorCode = 'UPSTREAM_ERROR';
+
+    for (let kIdx = 0; kIdx < audioCreds.length && attempts < MAX_AI_ATTEMPTS; kIdx++) {
+      const cred = audioCreds[kIdx];
+      const k = cred.key;
+      if (cred.provider !== 'gemini') {
+        const remaining = deadline - Date.now();
+        if (remaining <= 500) {
+          lastErrorCode = 'TIMEOUT';
+          lastErr = 'Quá thời gian chờ chuyển đổi giọng nói';
+          break;
+        }
+        attempts++;
+        const result = await transcribeWithAudioProvider({
+          provider: cred.provider,
+          apiKey: k,
+          mimeType: parsedAudio.mimeType,
+          base64Data: parsedAudio.base64Data,
+          language,
+          timeoutMs: Math.min(PER_ATTEMPT_TIMEOUT_MS, remaining),
+        });
+        if (result.ok) {
+          return res.status(200).json({
+            success: true,
+            text: (result.text || '').trim(),
+            model: result.model,
+            provider: cred.provider,
+            usedKeyIndex: kIdx,
+            fallbackKeyUsed: kIdx > 0,
+          });
+        }
+        lastErr = result.error || 'Không nhận được nội dung văn bản từ âm thanh';
+        lastErrorCode = classifyAiError(result.status, result.error, result.err);
+        continue;
+      }
+      const gModels = await discoverBestGeminiModels(k);
+      const endpointsToTry = getGeminiGenerateContentEndpoints(k);
+      for (const buildUrl of endpointsToTry) {
+        if (attempts >= MAX_AI_ATTEMPTS || Date.now() >= deadline) break;
+        for (const gm of gModels) {
+          if (attempts >= MAX_AI_ATTEMPTS) break;
+          const remaining = deadline - Date.now();
+          if (remaining <= 500) {
+            lastErrorCode = 'TIMEOUT';
+            lastErr = 'Quá thời gian chờ chuyển đổi giọng nói';
+            break;
+          }
+          attempts++;
+          try {
+            const gRes = await fetch(buildUrl(gm), {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'x-goog-api-key': k,
+              },
+              body: JSON.stringify({
+                contents: [
+                  {
+                    parts: [
+                      { text: instruction },
+                      {
+                        inlineData: {
+                          mimeType: parsedAudio.mimeType,
+                          data: parsedAudio.base64Data,
+                        },
+                      },
+                    ],
+                  },
+                ],
+                generationConfig: {
+                  ...buildGeminiGenerationConfig(gm, {
+                    temperature: 0,
+                    thinkingLevel: 'minimal',
+                    maxOutputTokens: 2048,
+                  }),
+                  temperature: 0,
+                },
+              }),
+              signal: AbortSignal.timeout(Math.min(PER_ATTEMPT_TIMEOUT_MS, remaining)),
+            });
+            if (gRes.ok) {
+              const data = await gRes.json();
+              const text = extractGeminiText(data);
+              setCachedWorkingModel(k, gm);
+              return res.status(200).json({
+                success: true,
+                text: (text || '').trim(),
+                model: gm,
+                provider: 'gemini',
+                usedKeyIndex: kIdx,
+                fallbackKeyUsed: kIdx > 0,
+              });
+            } else {
+              const errJson = await gRes.json().catch(() => ({}));
+              const msg = errJson.error?.message || `HTTP ${gRes.status}`;
+              lastErr = msg;
+              lastErrorCode = classifyAiError(gRes.status, msg);
+              if (lastErrorCode === 'INVALID_KEY') break;
+            }
+          } catch (err) {
+            lastErr = err.message;
+            lastErrorCode = classifyAiError(0, err.message, err);
+          }
+        }
+      }
+      if (Date.now() >= deadline) break;
+    }
+
+    return sendAiFailure(res, lastErrorCode, redactSecrets(lastErr || 'Không thể chuyển giọng nói thành văn bản'));
+  }
+
   // POST /ai/chat
   if (pathname === '/ai/chat' && req.method === 'POST') {
     const parsed = chatSchema.safeParse(req.body || {});
@@ -1244,7 +1536,10 @@ export default async function handler(req, res) {
     const rawAction = Array.isArray(req.query?.action) ? req.query.action[0] : req.query?.action;
     const action = String(rawAction || '').replace(/[^a-z0-9-]/gi, '').toLowerCase();
     const pathname = action ? `/ai/${action}` : '/ai';
-    const maxBytes = pathname === '/ai/extract-image-text' ? IMAGE_OCR_MAX_BODY_BYTES : DEFAULT_MAX_BODY_BYTES;
+    const maxBytes =
+      pathname === '/ai/extract-image-text' || pathname === '/ai/transcribe-audio'
+        ? IMAGE_OCR_MAX_BODY_BYTES
+        : DEFAULT_MAX_BODY_BYTES;
     const prep = prepareVercelRequest(req, res, maxBytes);
     if (prep.handled) return;
     return await handleAiRoute(req, res, pathname);

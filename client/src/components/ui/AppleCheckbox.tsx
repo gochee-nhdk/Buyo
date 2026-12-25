@@ -1,12 +1,15 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { cn } from '@/lib/utils';
 import { SFCheckmark } from 'sf-symbols-lib';
 
 export interface AppleCheckboxProps {
   checked: boolean;
-  onChange: (checked: boolean) => void;
+  indeterminate?: boolean;
+  onChange: (checked: boolean, event?: React.ChangeEvent<HTMLInputElement>) => void;
+  onClick?: React.MouseEventHandler<HTMLLabelElement>;
   label?: React.ReactNode;
   description?: React.ReactNode;
+  ariaLabel?: string;
   disabled?: boolean;
   size?: 'sm' | 'md';
   id?: string;
@@ -18,9 +21,12 @@ export interface AppleCheckboxProps {
 
 export const AppleCheckbox: React.FC<AppleCheckboxProps> = ({
   checked,
+  indeterminate = false,
   onChange,
+  onClick,
   label,
   description,
+  ariaLabel,
   disabled = false,
   size = 'md',
   id,
@@ -30,24 +36,38 @@ export const AppleCheckbox: React.FC<AppleCheckboxProps> = ({
   boxClassName,
 }) => {
   const isSm = size === 'sm';
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (inputRef.current) {
+      inputRef.current.indeterminate = indeterminate && !checked;
+    }
+  }, [indeterminate, checked]);
+
+  const isActive = checked || indeterminate;
+  const isStandalone = !label && !description;
 
   return (
     <label
       title={title}
+      onClick={onClick}
       className={cn(
-        'group inline-flex items-center gap-2.5 select-none transition-opacity duration-hover',
+        'group relative inline-flex items-center gap-2.5 select-none transition-opacity duration-hover',
+        isStandalone && 'justify-center [@media(pointer:coarse)]:min-w-[44px] [@media(pointer:coarse)]:min-h-[44px]',
         disabled ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer',
         description && 'items-start',
         className
       )}
     >
       <input
+        ref={inputRef}
         type="checkbox"
         id={id}
         name={name}
+        aria-label={ariaLabel}
         checked={checked}
         disabled={disabled}
-        onChange={(e) => onChange(e.target.checked)}
+        onChange={(e) => onChange(e.target.checked, e)}
         className="sr-only peer"
       />
 
@@ -57,19 +77,26 @@ export const AppleCheckbox: React.FC<AppleCheckboxProps> = ({
           'relative flex items-center justify-center shrink-0 transition-[transform,background-color,border-color] duration-micro ease-spring peer-focus-visible:ring-2 peer-focus-visible:ring-macos-blue/50 peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-white dark:peer-focus-visible:ring-offset-[#1c1c1e]',
           isSm ? 'w-4 h-4 rounded-[4.5px]' : 'w-[18px] h-[18px] rounded-[5.5px]',
           !disabled && 'active:scale-90 group-active:scale-90',
-          checked
+          isActive
             ? 'bg-macos-blue border-macos-blue text-white shadow-[0_1px_4px_rgba(0,136,255,0.35)]'
             : 'border-[1.5px] border-black/25 dark:border-white/30 bg-white/70 dark:bg-black/30 group-hover:border-macos-blue group-hover:bg-white dark:group-hover:bg-black/50',
           boxClassName
         )}
       >
-        <SFCheckmark
-          size={isSm ? 10 : 12}
-          className={cn(
-            'stroke-[3] text-white transition-[transform,opacity] duration-micro ease-spring drop-shadow-xs',
-            checked ? 'opacity-100 scale-100' : 'opacity-0 scale-50'
-          )}
-        />
+        {indeterminate && !checked ? (
+          <span
+            aria-hidden="true"
+            className="w-2.5 h-[2px] rounded-full bg-white transition-[transform,opacity] duration-micro ease-spring"
+          />
+        ) : (
+          <SFCheckmark
+            size={isSm ? 10 : 12}
+            className={cn(
+              'stroke-[3] text-white transition-[transform,opacity] duration-micro ease-spring drop-shadow-xs',
+              checked ? 'opacity-100 scale-100' : 'opacity-0 scale-50'
+            )}
+          />
+        )}
       </div>
 
       {(label || description) && (

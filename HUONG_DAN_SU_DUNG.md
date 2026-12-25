@@ -17,7 +17,7 @@
 9. [🧮 Tính toán tự động Math Notes & Smart Checklist](#9-tinh-toan-tu-dong-math-notes--smart-checklist)
 10. [🔍 Live Text OCR & Trình sửa ảnh Apple Pro Studio](#10-live-text-ocr--trinh-sua-anh-apple-pro-studio)
 11. [🤖 Cấu hình AI đa nhà cung cấp (Tự nhận diện khóa) & 9 công cụ Writing Tools](#11-cau-hinh-ai-da-nha-cung-cap-tu-nhan-dien-khoa--9-cong-cu-writing-tools)
-12. [📧 Thông báo Email SMTP chuẩn Apple Mail (6 loại thông báo)](#12-thong-bao-email-smtp-chuan-apple-mail-6-loai-thong-bao)
+12. [📧 Thông báo Email SMTP chuẩn Apple Mail (7 loại thông báo)](#12-thong-bao-email-smtp-chuan-apple-mail-7-loai-thong-bao)
 13. [🔒 Khóa màn hình, Khóa ghi chú riêng tư & Quyền riêng tư](#13-khoa-man-hinh-khoa-ghi-chu-rieng-tu--quyen-rieng-tu)
 14. [💾 Sao lưu & Phục hồi dữ liệu mã hóa (`.buyobackup`)](#14-sao-luu--phuc-hoi-du-lieu-ma-hoa-buyobackup)
 15. [📊 Nạp & Xuất bảng tính Excel (`.xlsx`) & Giao diện Sáng / Tối](#15-nap--xuat-bang-tinh-excel-xlsx--giao-dien-sang--toi)
@@ -139,7 +139,7 @@ Nhấn **`Alt + N`** (hoặc `Ctrl + J`) ở bất kỳ màn hình nào để m�
 
 ## 10. 🔍 Live Text OCR & Trình sửa ảnh Apple Pro Studio
 
-- **Live Text OCR (Neural OCR cục bộ):** Ngay khi bạn chọn ảnh, chụp hình bằng Camera hoặc dán `Ctrl + V`, Buyo tự động quét chữ ngầm ngay trên trình duyệt bằng bộ máy **ONNX Runtime Web (PP-OCRv5 DBNet + SVTR/CRNN)** trong Web Worker riêng (tải mô hình một lần và lưu vĩnh viễn trên thiết bị, các lần sau quét cục bộ ~150-450ms chuẩn xác ±1px trên mọi nút màu và thanh tác vụ tối mà không tải ảnh lên máy chủ). Nếu có khóa AI, Buyo tinh chỉnh dấu tiếng Việt chạy ngầm chỉ bằng mảng văn bản JSON (~1-3KB, không gửi ảnh). Khi xem ảnh, bạn có thể bấm **Hiện vùng chữ**, **Sao chép tất cả**, **Quét lại**, nhấp đúp sao chép từng dòng, hoặc bôi đen chữ để dùng thanh nổi **Sao chép / Chèn ghi chú / Mở liên kết / Gọi số / Gửi email**.
+- **Live Text OCR (Neural OCR cục bộ):** Ngay khi bạn chọn ảnh, chụp hình bằng Camera hoặc dán `Ctrl + V`, Buyo tự động quét chữ ngầm ngay trên trình duyệt bằng bộ máy **ONNX Runtime Web tự lưu trữ (`/ocr/ort/`, PP-OCRv5 DBNet + SVTR/CRNN)** trong Web Worker riêng (tải mô hình dự phòng đa mirror một lần và lưu vĩnh viễn tại `buyo-neural-ocr-models-v2`, căn chỉnh tọa độ từ chuẩn theo **CTC timestep**, quét cục bộ ~150-400ms và mở lại `<1ms` mà không tải ảnh lên máy chủ). Nếu có khóa AI, Buyo tinh chỉnh dấu tiếng Việt chạy ngầm chỉ bằng mảng văn bản JSON (~1-3KB, không gửi ảnh). Khi xem ảnh, bạn có thể bấm **Hiện vùng chữ**, **Sao chép tất cả**, **Quét lại**, nhấp đúp sao chép từng dòng, hoặc bôi đen chữ để dùng thanh nổi **Sao chép / Chèn ghi chú / Mở liên kết / Gọi số / Gửi email**.
 - **Trình sửa ảnh Apple Pro Studio:** Bấm phím `E` khi đang xem ảnh để chú thích bằng bút vẽ, dạ quang, hình học, mũi tên, hộp chữ tiếng Việt Telex/VNI chuẩn xác, cắt (Crop) hoặc xoay ảnh 90° ở độ nét Retina 2×.
 
 ---
@@ -147,7 +147,7 @@ Nhấn **`Alt + N`** (hoặc `Ctrl + J`) ở bất kỳ màn hình nào để m�
 ## 11. 🤖 Cấu hình AI đa nhà cung cấp (Tự nhận diện khóa) & 9 công cụ Writing Tools
 
 1. Vào **Cài đặt → Khóa AI**.
-2. **Dán API Key bất kỳ** từ 24 nhà cung cấp tích hợp (**Google Gemini 4 Helium**, **OpenAI**, **Anthropic Claude**, **OpenRouter**, **Groq**, **DeepSeek**, **xAI Grok**, **Mistral**, **Perplexity**, **Together AI**, **Fireworks AI**, **Cohere**, **Qwen**, **Moonshot Kimi**, **SiliconFlow**, **Novita AI**, **MiniMax**, **DeepInfra**, **SambaNova**, **GitHub Models**, **Zhipu GLM**, **Cerebras**, **NVIDIA NIM**, **Hugging Face**). Buyo tự động nhận diện nhà cung cấp (bao gồm tự chọn vùng Global/CN cho Qwen, Moonshot, SiliconFlow và hỗ trợ cả khóa giới hạn quyền `/models`), tải danh sách model thực tế qua `/api/ai/discover-key` và chọn sẵn model tối ưu để bạn bấm **Thêm khóa** trong 1 chạm hoặc đổi model ngay trong danh sách.
+2. **Dán API Key bất kỳ** từ 27 nhà cung cấp tích hợp (**Google Gemini 4 Helium**, **OpenAI**, **Anthropic Claude**, **OpenRouter**, **Groq**, **DeepSeek**, **xAI Grok**, **Mistral**, **Perplexity**, **Together AI**, **Fireworks AI**, **Cohere**, **Qwen**, **Moonshot Kimi**, **SiliconFlow**, **Novita AI**, **MiniMax**, **DeepInfra**, **SambaNova**, **GitHub Models**, **Zhipu GLM**, **Cerebras**, **NVIDIA NIM**, **Hugging Face**, **Replicate**, **Chutes**, **Voyage**). Buyo tự động nhận diện nhà cung cấp (bao gồm tự chọn vùng Global/CN cho Qwen, Moonshot, SiliconFlow, MiniMax, nhận diện chuẩn trạng thái hết số dư HTTP 402/429 và hỗ trợ cả khóa giới hạn quyền `/models`), tải danh sách model thực tế qua `/api/ai/discover-key` và chọn sẵn model tối ưu để bạn bấm **Thêm khóa** trong 1 chạm hoặc đổi model ngay trong danh sách.
 3. Nếu dùng máy chủ riêng (**Azure OpenAI**, **Ollama**, **LM Studio**, **vLLM**...), bấm **Chọn nhà cung cấp / Endpoint tùy chỉnh**, chọn **Endpoint tùy chỉnh** rồi nhập Base URL (Endpoint đám mây bắt buộc dùng HTTPS công khai chống SSRF; Endpoint cục bộ `http://localhost` chạy trực tiếp từ trình duyệt của bạn).
 4. Bạn có thể thêm nhiều khóa từ nhiều nhà cung cấp khác nhau để tạo **nhóm khóa ưu tiên** - Buyo tự động phân bổ đúng năng lực (Văn bản, OCR Ảnh, Giọng nói) và chuyển dự phòng (failover) khi một khóa chạm hạn mức.
 5. Trong Ghi chú nhanh, bấm nút **Writing Tools** để dùng 9 công cụ: **Tóm tắt nội dung**, **Rút ra ý chính**, **Viết chuyên nghiệp**, **Viết ngắn gọn**, **Sửa chính tả & câu từ**, **Mở rộng ý**, **Liệt kê việc cần làm**, **Dịch Anh ↔ Việt** và **Tạo bảng biểu**.
@@ -155,16 +155,17 @@ Nhấn **`Alt + N`** (hoặc `Ctrl + J`) ở bất kỳ màn hình nào để m�
 
 ---
 
-## 12. 📧 Thông báo Email SMTP chuẩn Apple Mail (6 loại thông báo)
+## 12. 📧 Thông báo Email SMTP chuẩn Apple Mail (7 loại thông báo)
 
 1. Vào **Cài đặt → Email SMTP**, nhập địa chỉ Gmail, Mật khẩu ứng dụng (App Password) và email nhận thông báo, rồi bấm **Kiểm tra kết nối**.
-2. Hệ thống hỗ trợ gửi tự động **6 mẫu thông báo chuẩn Apple Mail** (bao gồm tên **Thư mục Dự án PO** nếu đơn đã phân loại):
-   - **Kiểm tra SMTP (`smtp_test`):** Xác nhận kết nối gửi thư hoạt động ổn định.
-   - **PO quá hạn khẩn cấp (`overdue_urgent`):** Cảnh báo đơn hàng đã quá ngày giao.
-   - **PO đến hạn hôm nay (`due_soon_today`):** Nhắc theo dõi các đơn giao trong ngày.
-   - **Nhắc việc cần làm (`task_reminder`):** Báo khi checklist To-do đến giờ hẹn.
-   - **Nhắc lịch ghi chú (`note_reminder`):** Báo khi ghi chú có đặt lịch đến hạn.
-   - **Bản tin tổng hợp (`summary_digest`):** Tổng hợp tiến độ PO và đầu việc quan trọng.
+2. Hệ thống hỗ trợ gửi tự động **7 mẫu thông báo chuẩn Apple Mail** (hỗ trợ Dark Mode & Outlook/Gmail, bao gồm tên **Thư mục Dự án PO** nếu đơn đã phân loại):
+   - **Quá hạn khẩn (`overdue`):** Cảnh báo đơn hàng đã quá ngày giao với thẻ đỏ nổi bật.
+   - **Sắp đến hạn (`due_soon`):** Nhắc theo dõi các đơn giao trong ngày / sắp tới.
+   - **Tổng hợp công việc / PO (`digest`):** Bản tin tổng hợp tiến độ PO và đầu việc quan trọng.
+   - **Ghi chú / Chia sẻ (`note`):** Bố cục thẻ Apple Notes gọn gàng cho ghi chú và nhắc lịch.
+   - **Cảnh báo PO (`po_alert`):** Bảng thông số thu mua chi tiết (Mã PO, Nhà cung cấp, Cửa hàng/Kho, Trạng thái, Hạn xử lý).
+   - **Bảo mật & Sao lưu (`security_backup`):** Xác nhận trạng thái an toàn dữ liệu kèm dấu thời gian GMT+7.
+   - **Kiểm tra kết nối Email (`test_smtp`):** Xác nhận kết nối gửi thư hoạt động ổn định.
 3. Mọi thông báo được gửi trực tiếp phi trạng thái qua máy chủ SMTP của bạn, không lưu giữ mật khẩu SMTP hay nội dung email trên máy chủ Buyo.
 
 ---

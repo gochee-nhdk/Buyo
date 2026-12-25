@@ -17,6 +17,7 @@ import {
   SFPin,
   SFPinFill,
 } from 'sf-symbols-lib';
+import { AppleCheckbox } from '@/components/ui/AppleCheckbox';
 import { EmptyState } from '@/components/ui/empty-state';
 import { TableSkeleton } from '@/components/ui/loading';
 import { useUiStore } from '@/stores/ui-store';
@@ -571,13 +572,14 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
                   <thead className="bg-[var(--fm-surface-table-head)] border-b border-[var(--fm-border-table-head)] text-[12px] font-bold tracking-[0.01em] text-[#1d1d1f] dark:text-[#ffffff] select-none sticky top-0 z-20">
                     <tr>
                       <th className="w-[44px] pl-4 pr-2 py-3 text-center">
-                        <input
-                          type="checkbox"
+                        <AppleCheckbox
+                          size="sm"
                           checked={filteredLinks.length > 0 && selectedIds.size === filteredLinks.length}
-                          onChange={onSelectAll}
-                          className="w-4 h-4 rounded text-[#0066cc] dark:text-[#2997ff] border-black/20 dark:border-white/20 focus:ring-0 focus:ring-offset-0 cursor-pointer active:scale-90 transition-transform duration-100 touch-manipulation align-middle"
+                          indeterminate={selectedIds.size > 0 && selectedIds.size < filteredLinks.length}
+                          onChange={() => onSelectAll()}
                           title="Chọn tất cả mục để thao tác hàng loạt"
-                          aria-label="Chọn tất cả liên kết"
+                          ariaLabel="Chọn tất cả liên kết"
+                          className="align-middle"
                         />
                       </th>
                       <th className="px-4 py-3 whitespace-nowrap w-[260px]">Tên hạng mục</th>
@@ -820,13 +822,14 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
                   <thead className="bg-[var(--fm-surface-table-head)] border-b border-[var(--fm-border-table-head)] text-[12px] font-bold tracking-[0.01em] text-[#1d1d1f] dark:text-[#ffffff] select-none sticky top-0 z-20">
                     <tr>
                       <th className="w-[44px] pl-4 pr-2 py-3 text-center">
-                        <input
-                          type="checkbox"
+                        <AppleCheckbox
+                          size="sm"
                           checked={filteredAccounts.length > 0 && selectedIds.size === filteredAccounts.length}
-                          onChange={onSelectAll}
-                          className="w-4 h-4 rounded text-[#0066cc] dark:text-[#2997ff] border-black/20 dark:border-white/20 focus:ring-0 focus:ring-offset-0 cursor-pointer active:scale-90 transition-transform duration-100 touch-manipulation align-middle"
+                          indeterminate={selectedIds.size > 0 && selectedIds.size < filteredAccounts.length}
+                          onChange={() => onSelectAll()}
                           title="Chọn tất cả mục để thao tác hàng loạt"
-                          aria-label="Chọn tất cả tài khoản"
+                          ariaLabel="Chọn tất cả tài khoản"
+                          className="align-middle"
                         />
                       </th>
                       <th className="px-4 py-3 whitespace-nowrap w-[168px]">Phần mềm</th>
@@ -1061,13 +1064,14 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
                   <thead className="bg-[var(--fm-surface-table-head)] border-b border-[var(--fm-border-table-head)] text-[12px] font-bold tracking-[0.01em] text-[#1d1d1f] dark:text-[#ffffff] select-none sticky top-0 z-20">
                     <tr>
                       <th className="w-[44px] pl-4 pr-2 py-3 text-center">
-                        <input
-                          type="checkbox"
+                        <AppleCheckbox
+                          size="sm"
                           checked={filteredStores.length > 0 && selectedIds.size === filteredStores.length}
-                          onChange={onSelectAll}
-                          className="w-4 h-4 rounded text-[#0066cc] dark:text-[#2997ff] border-black/20 dark:border-white/20 focus:ring-0 focus:ring-offset-0 cursor-pointer active:scale-90 transition-transform duration-100 touch-manipulation align-middle"
+                          indeterminate={selectedIds.size > 0 && selectedIds.size < filteredStores.length}
+                          onChange={() => onSelectAll()}
                           title="Chọn tất cả mục để thao tác hàng loạt"
-                          aria-label="Chọn tất cả cửa hàng"
+                          ariaLabel="Chọn tất cả cửa hàng"
+                          className="align-middle"
                         />
                       </th>
                       <th className="px-4 py-3 whitespace-nowrap w-[136px]">Mã cửa hàng</th>

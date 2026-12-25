@@ -570,7 +570,7 @@ export const AppShell: React.FC = () => {
     setMobileMenuOpen(false);
   }, []);
 
-  // ✅ Synchronize CSS variable --sidebar-width for exact visual centering of toasts & modals
+  // Synchronize CSS variable --sidebar-width for exact visual centering of toasts & modals
   useEffect(() => {
     document.documentElement.style.setProperty(
       '--sidebar-width',
@@ -593,7 +593,7 @@ export const AppShell: React.FC = () => {
     return () => window.cancelAnimationFrame(rafId);
   }, [deferredPathname]);
 
-  // ✅ Global Ctrl+K / ⌘K, Ctrl+\, and Alt+N / Ctrl+J listeners (capture phase for reliable IME/browser handling)
+  // Global Ctrl+K / ⌘K, Ctrl+\, and Alt+N / Ctrl+J listeners (capture phase for reliable IME/browser handling)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === 'k' || e.code === 'KeyK')) {
@@ -617,7 +617,7 @@ export const AppShell: React.FC = () => {
     return () => window.removeEventListener('keydown', handleKeyDown, true);
   }, [toggleNote, toggleSidebar, handleGlobalSearchShortcut, mobileMenuOpen, handleCloseMobileMenu]);
 
-  // ✅ Listen for fm:open-import event dispatched from any child page
+  // Listen for fm:open-import event dispatched from any child page
   useEffect(() => {
     const handleOpenImport = () => openImportModal();
     window.addEventListener('fm:open-import', handleOpenImport);
@@ -665,7 +665,7 @@ export const AppShell: React.FC = () => {
   // Security: While locked, do NOT render workspace DOM, notes, or tables behind the lock screen
   if (isLocked) {
     return (
-      <div className="h-screen h-[100dvh] w-full bg-[#f8f9fc] dark:bg-[#070709] relative overflow-hidden select-none">
+      <div className="min-h-[100dvh] h-[100dvh] w-full bg-[#f8f9fc] dark:bg-[#070709] relative overflow-hidden select-none">
         <React.Suspense fallback={null}>
           <LocalLockScreen />
         </React.Suspense>
@@ -674,7 +674,7 @@ export const AppShell: React.FC = () => {
   }
 
   return (
-    <div className="h-screen h-[100dvh] w-full bg-[var(--fm-canvas)] flex flex-col md:flex-row text-[#1d1d1f] dark:text-[#f5f5f7] font-sans antialiased relative overflow-hidden select-none">
+    <div className="min-h-[100dvh] h-[100dvh] w-full bg-[var(--fm-canvas)] flex flex-col md:flex-row text-[#1d1d1f] dark:text-[#f5f5f7] font-sans antialiased relative overflow-hidden select-none">
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-[calc(env(safe-area-inset-top,0px)+0.75rem)] focus:left-[calc(env(safe-area-inset-left,0px)+0.75rem)] focus:z-spotlight focus:px-4 focus:py-2 focus:rounded-full focus:bg-[#0071e3] focus:text-white focus:text-[13px] focus:font-semibold focus:shadow-lg focus:outline-none focus:ring-2 focus:ring-white/80"
@@ -857,11 +857,11 @@ export const AppShell: React.FC = () => {
               <SFLine3Horizontal size={20} />
             </button>
 
-            {/* Mobile Brand Logo */}
+            {/* Mobile Brand Logo (44x44px touch target) */}
             <button
               type="button"
               onClick={handleLogoClick}
-              className="md:hidden w-10 h-10 flex items-center justify-center shrink-0 drop-shadow-[0_2px_8px_rgba(91,79,233,0.16)] active:scale-95 transition-transform duration-micro ease-spring cursor-pointer rounded-[10px] outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/50 dark:focus-visible:ring-[#2997ff]/60"
+              className="md:hidden w-11 h-11 p-0.5 flex items-center justify-center shrink-0 drop-shadow-[0_2px_8px_rgba(91,79,233,0.16)] active:scale-95 transition-transform duration-micro ease-spring cursor-pointer rounded-[10px] outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/50 dark:focus-visible:ring-[#2997ff]/60"
               title="Làm mới ứng dụng & dọn bộ nhớ tạm"
               aria-label="Làm mới ứng dụng và dọn bộ nhớ tạm"
             >
@@ -970,7 +970,7 @@ export const AppShell: React.FC = () => {
         </header>
 
         {/* Page Content Viewport - Keep-Alive primary routes for 0ms lag-free switching */}
-        <main id="main-content" tabIndex={-1} ref={mainRef} className="adaptive-workspace-main flex-1 pt-0 px-4 sm:px-5 lg:px-6 pl-[max(1rem,env(safe-area-inset-left,0px))] pr-[max(1rem,env(safe-area-inset-right,0px))] pb-[calc(6rem+env(safe-area-inset-bottom,0px))] overflow-y-auto overflow-x-hidden fm-scroll-stable overscroll-y-contain [-webkit-overflow-scrolling:touch] focus:outline-none">
+        <main id="main-content" tabIndex={-1} ref={mainRef} className="adaptive-workspace-main flex-1 pt-0 px-4 sm:px-5 lg:px-6 pl-[max(1rem,env(safe-area-inset-left,0px))] pr-[max(1rem,env(safe-area-inset-right,0px))] pb-[calc(6rem+env(safe-area-inset-bottom,0px))] overflow-y-auto overflow-x-clip fm-scroll-stable overscroll-y-contain [-webkit-overflow-scrolling:touch] focus:outline-none">
           <div className="adaptive-workspace-inner relative max-w-[1680px] mx-auto w-full">
           {hasVisitedWorkspace ? (
             <div

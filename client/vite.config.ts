@@ -170,6 +170,9 @@ export default defineConfig({
           if (normalized.includes('/node_modules/xlsx-js-style/')) {
             return 'vendor-excel-style';
           }
+          if (normalized.includes('/node_modules/pdfjs-dist/')) {
+            return 'vendor-pdfjs';
+          }
           if (
             normalized.includes('/node_modules/docx-preview/') ||
             normalized.includes('/node_modules/jszip/')

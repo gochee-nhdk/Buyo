@@ -189,7 +189,7 @@ const PopoverSortSegmented: React.FC<PopoverSortSegmentedProps> = ({
             data-tab-id={seg.id}
             onClick={() => onChange(seg.id)}
             className={cn(
-              'group touch-manipulation transform-gpu relative z-10 inline-flex h-[30px] items-center justify-center rounded-pill text-[12px] leading-none select-none cursor-pointer px-2 active:scale-[0.98] active:duration-press focus:outline-none focus-visible:ring-2 focus-visible:ring-macos-blue/50 transition-[color,background-color,transform] duration-hover ease-spring',
+              'group touch-manipulation transform-gpu relative z-10 inline-flex h-[30px] [@media(pointer:coarse)]:h-[36px] items-center justify-center rounded-pill text-[12px] leading-none select-none cursor-pointer px-2 active:scale-[0.98] active:duration-press focus:outline-none focus-visible:ring-2 focus-visible:ring-macos-blue/50 transition-[color,background-color,transform] duration-hover ease-spring',
               active
                 ? 'font-semibold text-[#0066cc] dark:text-white'
                 : 'font-medium text-[#48484d] dark:text-[#c4c4ce] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'
@@ -434,7 +434,7 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
 
   const optionBtn = (active: boolean, disabledLook = false) =>
     cn(
-      'w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-[10px] text-[12.5px] text-left transition-[background-color,color,transform] duration-micro ease-spring active:scale-[0.98] cursor-pointer',
+      'w-full flex items-center justify-between gap-2 px-2.5 py-1.5 [@media(pointer:coarse)]:min-h-[44px] [@media(pointer:coarse)]:py-2.5 rounded-[10px] text-[12.5px] text-left transition-[background-color,color,transform] duration-micro ease-spring active:scale-[0.98] cursor-pointer',
       active
         ? 'bg-[#0071e3]/12 dark:bg-[#0a84ff]/20 text-[#0066cc] dark:text-[#64b5ff] font-semibold'
         : disabledLook

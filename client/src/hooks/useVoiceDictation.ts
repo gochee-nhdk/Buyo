@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '@/lib/api';
-import { getGeminiKeysPool, detectProvider } from '@/services/geminiKeyPool';
+import {
+  getGeminiKeysPool,
+  detectProvider,
+  type AIProvider,
+  type GeminiKeyItem,
+} from '@/services/geminiKeyPool';
 import { selectEligibleCredentials } from '@/services/aiResource/apiKeyScheduler';
 
 export type VoiceDictationLang = 'vi-VN' | 'en-US' | 'zh-CN' | 'ja-JP' | 'ko-KR' | 'auto';
@@ -70,29 +75,40 @@ function getSpeechRecognitionCtor(): SpeechRecognitionCtor | null {
 }
 
 /**
- * Picks the highest-confidence non-empty alternative from a SpeechRecognitionResult.
+ * Always prefers result[0] (the highest beam-search hypothesis from the speech engine),
+ * falling back to subsequent alternatives only if result[0] is empty/whitespace.
  */
 export function pickBestAlternative(result: SpeechRecognitionResultLike | undefined): string {
   if (!result || !result.length) return '';
-  let bestText = '';
-  let bestConfidence = -1;
+  const primary = (result[0]?.transcript || '').trim();
+  if (primary) return primary;
   const count = Math.min(result.length, 5);
-  for (let i = 0; i < count; i += 1) {
-    const alt = result[i];
-    const text = (alt?.transcript || '').trim();
-    if (!text) continue;
-    const conf = typeof alt?.confidence === 'number' && alt.confidence > 0 ? alt.confidence : 0;
-    if (!bestText || conf > bestConfidence) {
-      bestText = text;
-      bestConfidence = conf;
-    }
+  for (let i = 1; i < count; i += 1) {
+    const text = (result[i]?.transcript || '').trim();
+    if (text) return text;
   }
-  return bestText;
+  return '';
 }
 
 /**
- * Removes duplicate or overlapping suffix-prefix repetitions emitted by mobile
- * browsers (iOS Safari / Android Chrome) across consecutive recognition chunks.
+ * Strips Vietnamese diacritics (NFD + đ/Đ -> d), punctuation, and normalizes whitespace
+ * for diacritic-insensitive overlap comparison between consecutive speech chunks.
+ */
+export function normalizeVietnameseForOverlap(text: string): string {
+  return String(text || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[đĐ]/g, 'd')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s]+/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
+ * Removes duplicate or overlapping suffix-prefix repetitions emitted by browsers
+ * across consecutive recognition chunks using diacritic-insensitive token matching,
+ * so revised Vietnamese words (e.g. "nước châm" -> "nước chấm") never duplicate or scramble.
  */
 export function deduplicateTranscriptChunk(prevCommitted: string, nextChunk: string): string {
   const next = String(nextChunk || '').trim();
@@ -100,32 +116,48 @@ export function deduplicateTranscriptChunk(prevCommitted: string, nextChunk: str
   const prev = String(prevCommitted || '').trim();
   if (!prev) return next;
 
-  const prevLower = prev.toLowerCase();
-  const nextLower = next.toLowerCase();
+  const prevTokens = prev
+    .split(/\s+/)
+    .map((word) => normalizeVietnameseForOverlap(word))
+    .filter((tok) => tok.length > 0);
 
-  // Exact repeat or already contained at tail of previous committed segment
-  if (prevLower === nextLower || prevLower.endsWith(nextLower)) {
-    return '';
+  const nextRawWords = next.split(/\s+/).filter(Boolean);
+  const nextTokenEntries = nextRawWords
+    .map((word, idx) => ({ word, norm: normalizeVietnameseForOverlap(word), idx }))
+    .filter((entry) => entry.norm.length > 0);
+
+  if (nextTokenEntries.length === 0) {
+    return prev.toLowerCase().endsWith(next.toLowerCase()) ? '' : next;
+  }
+  if (prevTokens.length === 0) return next;
+
+  // Exact repeat or already contained at the tail of previous committed segment (diacritic-insensitive)
+  if (prevTokens.length >= nextTokenEntries.length) {
+    let tailMatch = true;
+    const offset = prevTokens.length - nextTokenEntries.length;
+    for (let i = 0; i < nextTokenEntries.length; i += 1) {
+      if (prevTokens[offset + i] !== nextTokenEntries[i].norm) {
+        tailMatch = false;
+        break;
+      }
+    }
+    if (tailMatch) return '';
   }
 
-  // Word-level suffix-prefix overlap detection (capped to prevent O(n^2) on long strings)
-  const prevWords = prev.split(/\s+/);
-  const nextWords = next.split(/\s+/);
-  const maxOverlap = Math.min(prevWords.length, nextWords.length, 24);
-
+  // Token-level diacritic-insensitive suffix-prefix overlap detection (capped at 24 words)
+  const maxOverlap = Math.min(prevTokens.length, nextTokenEntries.length, 24);
   for (let overlap = maxOverlap; overlap >= 1; overlap -= 1) {
     let matched = true;
     for (let i = 0; i < overlap; i += 1) {
-      if (
-        prevWords[prevWords.length - overlap + i].toLowerCase() !==
-        nextWords[i].toLowerCase()
-      ) {
+      if (prevTokens[prevTokens.length - overlap + i] !== nextTokenEntries[i].norm) {
         matched = false;
         break;
       }
     }
     if (matched) {
-      return nextWords.slice(overlap).join(' ').trim();
+      if (overlap >= nextTokenEntries.length) return '';
+      const cutIdx = nextTokenEntries[overlap].idx;
+      return nextRawWords.slice(cutIdx).join(' ').trim();
     }
   }
 
@@ -200,7 +232,7 @@ export function formatVoiceElapsed(totalSeconds: number): string {
 
 /**
  * Pure flush-on-stop helper: deduplicates and formats any uncommitted interim
- * words so zero final words are lost when the user presses Stop or auto-end fires.
+ * words so zero final words are lost when the user presses Stop.
  */
 export function flushPendingTranscript(
   pendingInterim: string,
@@ -214,23 +246,45 @@ export function flushPendingTranscript(
   return applyVietnameseSpokenPunctuation(deduped, lang);
 }
 
-function readStoredGeminiKeys(): string[] {
-  try {
-    const rawPool = localStorage.getItem('fm_ai_keys');
-    if (rawPool) {
-      const parsed = JSON.parse(rawPool);
-      if (Array.isArray(parsed)) {
-        return parsed
-          .map((item) => (typeof item === 'string' ? item : item?.key || item?.apiKey || ''))
-          .filter((k): k is string => typeof k === 'string' && k.trim().length > 0);
-      }
-    }
-    const single = localStorage.getItem('fm_ai_key');
-    if (single && single.trim()) return [single.trim()];
-  } catch {
-    // Ignore storage read errors
-  }
-  return [];
+export interface AudioCredentialPayload {
+  key: string;
+  provider: AIProvider;
+  model?: string;
+  baseUrl?: string;
+}
+
+/**
+ * Reads active audio-capable credentials strictly from the encrypted key pool
+ * via getGeminiKeysPool() + selectEligibleCredentials(..., { requireAudio: true }).
+ */
+export function getEligibleAudioCredentials(
+  pool: GeminiKeyItem[] = getGeminiKeysPool(),
+  nowMs?: number
+): AudioCredentialPayload[] {
+  const audioEligible = selectEligibleCredentials(pool, { requireAudio: true, nowMs });
+  return audioEligible.map((c) => ({
+    key: c.item.key.trim(),
+    provider: c.item.provider || detectProvider(c.item.key),
+    ...(c.item.customModel || c.item.model ? { model: c.item.customModel || c.item.model } : {}),
+    ...(c.item.baseUrl ? { baseUrl: c.item.baseUrl } : {}),
+  }));
+}
+
+export function hasEligibleAudioCredential(
+  pool: GeminiKeyItem[] = getGeminiKeysPool(),
+  nowMs?: number
+): boolean {
+  return getEligibleAudioCredentials(pool, nowMs).length > 0;
+}
+
+const SILENCE_RMS_THRESHOLD = 0.012;
+const MIN_SPEECH_FRAMES = 2;
+
+/**
+ * Lightweight RMS-based silence detector to avoid uploading pure-silence clips to AI transcription.
+ */
+export function isAudioClipSilent(peakRms: number, speechFrames: number): boolean {
+  return peakRms < SILENCE_RMS_THRESHOLD && speechFrames < MIN_SPEECH_FRAMES;
 }
 
 function resolveAutoLiveLocale(): string {
@@ -264,6 +318,7 @@ export function useVoiceDictation({ onFinalTranscript, onError }: UseVoiceDictat
   const [audioLevel, setAudioLevel] = useState(0);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [aiFallbackSuggested, setAiFallbackSuggested] = useState(false);
 
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
@@ -275,10 +330,14 @@ export function useVoiceDictation({ onFinalTranscript, onError }: UseVoiceDictat
   const elapsedTimerRef = useRef<number | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
   const shouldKeepListeningRef = useRef(false);
+  const sessionEpochRef = useRef(0);
+  const committedResultsRef = useRef<Map<number, string>>(new Map());
   const latestInterimRef = useRef('');
   const lastCommittedSegmentRef = useRef('');
-  const processedResultIndexRef = useRef(0);
   const activeLangRef = useRef<VoiceDictationLang>('vi-VN');
+  const peakRmsRef = useRef(0);
+  const speechFramesRef = useRef(0);
+  const meterSampledFramesRef = useRef(0);
   const onFinalRef = useRef(onFinalTranscript);
   const onErrorRef = useRef(onError);
   onFinalRef.current = onFinalTranscript;
@@ -331,6 +390,10 @@ export function useVoiceDictation({ onFinalTranscript, onError }: UseVoiceDictat
   const startStreamAudioMeter = useCallback(
     (stream: MediaStream) => {
       stopAudioMeter();
+      peakRmsRef.current = 0;
+      speechFramesRef.current = 0;
+      meterSampledFramesRef.current = 0;
+
       if (typeof window === 'undefined') return;
       const AudioCtx =
         window.AudioContext ||
@@ -351,7 +414,7 @@ export function useVoiceDictation({ onFinalTranscript, onError }: UseVoiceDictat
 
         const tick = (now: number) => {
           if (!analyserRef.current) return;
-          if (now - lastFrameAt >= 48) {
+          if (now - lastFrameAt >= 40) {
             lastFrameAt = now;
             analyserRef.current.getByteTimeDomainData(buffer);
             let sumSq = 0;
@@ -360,7 +423,14 @@ export function useVoiceDictation({ onFinalTranscript, onError }: UseVoiceDictat
               sumSq += norm * norm;
             }
             const rms = Math.sqrt(sumSq / buffer.length);
-            const scaled = Math.min(1, Math.max(0.08, rms * 4.2));
+            meterSampledFramesRef.current += 1;
+            if (rms > peakRmsRef.current) {
+              peakRmsRef.current = rms;
+            }
+            if (rms >= SILENCE_RMS_THRESHOLD) {
+              speechFramesRef.current += 1;
+            }
+            const scaled = Math.min(1, Math.max(0.08, rms * 4.5));
             setAudioLevel(scaled);
           }
           rafIdRef.current = window.requestAnimationFrame(tick);
@@ -410,9 +480,10 @@ export function useVoiceDictation({ onFinalTranscript, onError }: UseVoiceDictat
 
   const stop = useCallback(() => {
     shouldKeepListeningRef.current = false;
+    sessionEpochRef.current += 1;
     clearTimers();
 
-    // Flush any uncommitted interim words so zero final words are lost on Stop
+    // Flush pending interim ONLY on explicit user stop()
     flushUncommittedInterim(activeLangRef.current);
 
     if (recognitionRef.current) {
@@ -454,19 +525,27 @@ export function useVoiceDictation({ onFinalTranscript, onError }: UseVoiceDictat
     (activeLang: VoiceDictationLang, preserveSession = false) => {
       const Ctor = getSpeechRecognitionCtor();
       if (!Ctor) {
-        reportError('Trình duyệt này chưa hỗ trợ nhận diện giọng nói tức thì. Hãy chuyển sang chế độ AI Chuẩn.');
+        const hasAudioKey = hasEligibleAudioCredential();
+        if (hasAudioKey) {
+          setAiFallbackSuggested(true);
+        }
+        reportError(
+          'Trình duyệt này chưa hỗ trợ nhận diện giọng nói tức thì. Hãy chuyển sang chế độ AI Chuẩn.'
+        );
         return;
       }
 
       if (!preserveSession) {
         setErrorMessage(null);
+        setAiFallbackSuggested(false);
         setInterimText('');
         latestInterimRef.current = '';
         lastCommittedSegmentRef.current = '';
         startElapsedTimer();
       }
 
-      processedResultIndexRef.current = 0;
+      const epoch = ++sessionEpochRef.current;
+      committedResultsRef.current = new Map();
       activeLangRef.current = activeLang;
       shouldKeepListeningRef.current = true;
 
@@ -474,25 +553,29 @@ export function useVoiceDictation({ onFinalTranscript, onError }: UseVoiceDictat
       recognition.lang = activeLang === 'auto' ? resolveAutoLiveLocale() : activeLang;
       recognition.continuous = true;
       recognition.interimResults = true;
-      recognition.maxAlternatives = 3;
+      recognition.maxAlternatives = 1;
 
       recognition.onstart = () => {
+        if (epoch !== sessionEpochRef.current) return;
         setIsListening(true);
         setAudioLevel(0.26);
       };
 
       recognition.onresult = (event) => {
+        if (epoch !== sessionEpochRef.current) return;
+
         let interim = '';
         let finalChunk = '';
-        const startIdx = Math.max(event.resultIndex || 0, processedResultIndexRef.current);
+        const startIdx = Math.max(0, event.resultIndex || 0);
 
         for (let i = startIdx; i < event.results.length; i += 1) {
           const result = event.results[i];
           const transcript = pickBestAlternative(result);
           if (!transcript) continue;
           if (result?.isFinal) {
+            if (committedResultsRef.current.has(i)) continue;
+            committedResultsRef.current.set(i, transcript);
             finalChunk = finalChunk ? `${finalChunk} ${transcript}` : transcript;
-            processedResultIndexRef.current = i + 1;
           } else {
             interim = interim ? `${interim} ${transcript}` : transcript;
           }
@@ -504,7 +587,7 @@ export function useVoiceDictation({ onFinalTranscript, onError }: UseVoiceDictat
 
         // Drive responsive waveform motion from live speech cadence without double-locking iOS mic
         const energy = cleanInterim
-          ? Math.min(0.96, 0.38 + ((cleanInterim.length % 11) / 18))
+          ? Math.min(0.96, 0.38 + (cleanInterim.length % 11) / 18)
           : finalChunk
           ? 0.72
           : 0.22;
@@ -516,37 +599,58 @@ export function useVoiceDictation({ onFinalTranscript, onError }: UseVoiceDictat
       };
 
       recognition.onerror = (event) => {
+        if (epoch !== sessionEpochRef.current) return;
         const code = event?.error || '';
+        if (code === 'no-speech' || code === 'aborted') {
+          return;
+        }
+        shouldKeepListeningRef.current = false;
+        const hasAudioKey = hasEligibleAudioCredential();
         if (code === 'not-allowed' || code === 'service-not-allowed') {
-          shouldKeepListeningRef.current = false;
           reportError('Bạn chưa cấp quyền micro. Vui lòng cho phép truy cập micro trong trình duyệt.');
         } else if (code === 'audio-capture') {
-          shouldKeepListeningRef.current = false;
           reportError('Không tìm thấy micro khả dụng trên thiết bị.');
         } else if (code === 'network') {
-          shouldKeepListeningRef.current = false;
-          reportError('Mất kết nối mạng khi nhận diện giọng nói.');
-        } else if (code && code !== 'no-speech' && code !== 'aborted') {
-          reportError(`Lỗi nhận diện giọng nói (${code}).`);
+          if (hasAudioKey) {
+            setAiFallbackSuggested(true);
+            reportError(
+              'Nhận diện tức thì gặp lỗi mạng. Bạn có thể chuyển sang chế độ AI Chuẩn để tiếp tục.'
+            );
+          } else {
+            reportError('Mất kết nối mạng khi nhận diện giọng nói.');
+          }
+        } else if (code) {
+          if (hasAudioKey) {
+            setAiFallbackSuggested(true);
+            reportError(
+              `Nhận diện tức thì gặp sự cố (${code}). Bạn có thể chuyển sang chế độ AI Chuẩn.`
+            );
+          } else {
+            reportError(`Lỗi nhận diện giọng nói (${code}).`);
+          }
         }
       };
 
       recognition.onend = () => {
-        // Flush any uncommitted interim speech before restarting or ending
-        flushUncommittedInterim(activeLang);
+        if (epoch !== sessionEpochRef.current) return;
 
+        // Auto-restart NEVER flushes unfinalized noisy interim hypotheses into the note
         if (shouldKeepListeningRef.current && recognitionRef.current === recognition) {
           recognitionRef.current = null;
+          latestInterimRef.current = '';
+          setInterimText('');
           restartTimerRef.current = window.setTimeout(() => {
             restartTimerRef.current = null;
-            if (shouldKeepListeningRef.current) {
+            if (shouldKeepListeningRef.current && epoch === sessionEpochRef.current) {
               startLiveSpeech(activeLang, true);
             }
-          }, 80);
+          }, 100);
           return;
         }
 
         recognitionRef.current = null;
+        latestInterimRef.current = '';
+        setInterimText('');
         clearTimers();
         setAudioLevel(0);
         setIsListening(false);
@@ -560,10 +664,15 @@ export function useVoiceDictation({ onFinalTranscript, onError }: UseVoiceDictat
         shouldKeepListeningRef.current = false;
         clearTimers();
         setAudioLevel(0);
-        reportError('Không thể khởi động nhận diện giọng nói.');
+        if (hasEligibleAudioCredential()) {
+          setAiFallbackSuggested(true);
+          reportError('Không thể khởi động nhận diện tức thì. Hãy chuyển sang chế độ AI Chuẩn.');
+        } else {
+          reportError('Không thể khởi động nhận diện giọng nói.');
+        }
       }
     },
-    [clearTimers, commitTranscript, flushUncommittedInterim, reportError, startElapsedTimer]
+    [clearTimers, commitTranscript, reportError, startElapsedTimer]
   );
 
   const startAiRecording = useCallback(
@@ -577,7 +686,16 @@ export function useVoiceDictation({ onFinalTranscript, onError }: UseVoiceDictat
         return;
       }
 
+      const preflightCredentials = getEligibleAudioCredentials();
+      if (preflightCredentials.length === 0) {
+        reportError(
+          'Chưa cấu hình khóa API hỗ trợ chuyển giọng nói AI (Groq, OpenAI hoặc Gemini). Vui lòng thêm khóa trong Cài đặt.'
+        );
+        return;
+      }
+
       setErrorMessage(null);
+      setAiFallbackSuggested(false);
       setInterimText('');
       latestInterimRef.current = '';
       audioChunksRef.current = [];
@@ -596,12 +714,12 @@ export function useVoiceDictation({ onFinalTranscript, onError }: UseVoiceDictat
         startStreamAudioMeter(stream);
         startElapsedTimer();
 
-        const preferredMime = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/webm', 'audio/ogg'].find((m) =>
+        const preferredMime = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/webm'].find((m) =>
           MediaRecorder.isTypeSupported(m)
         );
 
         const recorderOptions: MediaRecorderOptions = {
-          audioBitsPerSecond: 24000,
+          audioBitsPerSecond: 64000,
           ...(preferredMime ? { mimeType: preferredMime } : {}),
         };
 
@@ -615,6 +733,9 @@ export function useVoiceDictation({ onFinalTranscript, onError }: UseVoiceDictat
 
         recorder.onstop = async () => {
           mediaRecorderRef.current = null;
+          const sampledFrames = meterSampledFramesRef.current;
+          const clipPeakRms = peakRmsRef.current;
+          const clipSpeechFrames = speechFramesRef.current;
           clearTimers();
           stopMediaTracks();
           setIsListening(false);
@@ -626,17 +747,16 @@ export function useVoiceDictation({ onFinalTranscript, onError }: UseVoiceDictat
           const blob = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' });
           if (blob.size < 256) return;
 
+          // Skip uploading pure-silence clips when Web Audio RMS meter actively sampled frames
+          if (sampledFrames > 0 && isAudioClipSilent(clipPeakRms, clipSpeechFrames)) {
+            reportError('Không phát hiện giọng nói trong đoạn ghi âm. Vui lòng nói gần micro hơn.');
+            return;
+          }
+
           setIsTranscribingAi(true);
           try {
             const audioDataUrl = await blobToDataUrl(blob);
-            const apiKeys = readStoredGeminiKeys();
-            const audioEligible = selectEligibleCredentials(getGeminiKeysPool(), { requireAudio: true });
-            const credentials = audioEligible.map((c) => ({
-              key: c.item.key.trim(),
-              provider: c.item.provider || detectProvider(c.item.key),
-              ...(c.item.customModel || c.item.model ? { model: c.item.customModel || c.item.model } : {}),
-              ...(c.item.baseUrl ? { baseUrl: c.item.baseUrl } : {}),
-            }));
+            const credentials = getEligibleAudioCredentials();
             const { data } = await api.post<{
               success?: boolean;
               text?: string;
@@ -648,7 +768,6 @@ export function useVoiceDictation({ onFinalTranscript, onError }: UseVoiceDictat
                 audioDataUrl,
                 language: activeLang,
                 ...(credentials.length > 0 ? { credentials } : {}),
-                ...(apiKeys.length > 0 ? { apiKeys } : {}),
               },
               { suppressErrorToast: true }
             );
@@ -685,11 +804,11 @@ export function useVoiceDictation({ onFinalTranscript, onError }: UseVoiceDictat
 
   const start = useCallback(() => {
     if (isListening || isTranscribingAi) return;
-    const hasGeminiKey = readStoredGeminiKeys().length > 0;
+    const hasAudioKey = hasEligibleAudioCredential();
     const shouldUseAi =
-      engine === 'ai' || !isSpeechApiSupported || (lang === 'auto' && hasGeminiKey);
+      engine === 'ai' || !isSpeechApiSupported || (lang === 'auto' && hasAudioKey);
     if (shouldUseAi) {
-      if (lang === 'auto' && hasGeminiKey && engine !== 'ai') {
+      if (lang === 'auto' && hasAudioKey && engine !== 'ai') {
         setEngine('ai');
       }
       void startAiRecording(lang);
@@ -710,9 +829,9 @@ export function useVoiceDictation({ onFinalTranscript, onError }: UseVoiceDictat
     (nextLang: VoiceDictationLang) => {
       setLang(nextLang);
       if (!isListening) return;
-      const hasGeminiKey = readStoredGeminiKeys().length > 0;
+      const hasAudioKey = hasEligibleAudioCredential();
       if (engine === 'live') {
-        if (nextLang === 'auto' && hasGeminiKey) {
+        if (nextLang === 'auto' && hasAudioKey) {
           stop();
           setEngine('ai');
           window.setTimeout(() => {
@@ -732,6 +851,7 @@ export function useVoiceDictation({ onFinalTranscript, onError }: UseVoiceDictat
   const changeEngine = useCallback(
     (nextEngine: VoiceDictationEngine) => {
       setEngine(nextEngine);
+      setAiFallbackSuggested(false);
       if (!isListening) return;
       stop();
       window.setTimeout(() => {
@@ -745,10 +865,24 @@ export function useVoiceDictation({ onFinalTranscript, onError }: UseVoiceDictat
     [isListening, lang, startAiRecording, startLiveSpeech, stop]
   );
 
+  const switchToAiFallback = useCallback(() => {
+    setAiFallbackSuggested(false);
+    setEngine('ai');
+    if (isListening) {
+      stop();
+      window.setTimeout(() => {
+        void startAiRecording(lang);
+      }, 90);
+    } else {
+      void startAiRecording(lang);
+    }
+  }, [isListening, lang, startAiRecording, stop]);
+
   // Guaranteed deterministic mic + AudioContext + rAF cleanup on unmount
   useEffect(() => {
     return () => {
       shouldKeepListeningRef.current = false;
+      sessionEpochRef.current += 1;
       clearTimers();
       if (recognitionRef.current) {
         try {
@@ -781,9 +915,11 @@ export function useVoiceDictation({ onFinalTranscript, onError }: UseVoiceDictat
     audioLevel,
     elapsedSeconds,
     errorMessage,
+    aiFallbackSuggested,
     isSpeechApiSupported,
     start,
     stop,
     toggle,
+    switchToAiFallback,
   };
 }

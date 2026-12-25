@@ -1,4 +1,5 @@
 import React, { useCallback, useState } from 'react';
+import { AppleCheckbox } from '@/components/ui/AppleCheckbox';
 import {
   SFChevronDown,
   SFChevronUp,
@@ -179,15 +180,13 @@ export const POListSection: React.FC<POListSectionProps> = React.memo(
               <thead className="bg-[var(--fm-surface-table-head)] border-b border-[var(--fm-border-table-head)] text-[12px] font-bold tracking-[0.01em] text-[#1d1d1f] dark:text-[#ffffff] select-none">
                 <tr>
                   <th className="pl-3 pr-1.5 py-2.5 text-center">
-                    <input
-                      type="checkbox"
-                      ref={(el) => {
-                        if (el) el.indeterminate = someVisibleChecked;
-                      }}
+                    <AppleCheckbox
+                      size="sm"
                       checked={allVisibleChecked}
-                      onChange={onToggleCheckAll}
-                      aria-label={allVisibleChecked ? 'Bỏ chọn tất cả đơn PO' : 'Chọn tất cả đơn PO'}
-                      className="w-4 h-4 rounded text-[#0066cc] dark:text-[#2997ff] accent-[#0071e3] border-black/20 dark:border-white/20 focus:ring-0 focus:ring-offset-0 cursor-pointer active:scale-90 transition-transform duration-100 align-middle"
+                      indeterminate={someVisibleChecked}
+                      onChange={() => onToggleCheckAll()}
+                      ariaLabel={allVisibleChecked ? 'Bỏ chọn tất cả đơn PO' : 'Chọn tất cả đơn PO'}
+                      className="align-middle"
                     />
                   </th>
                   <th className="py-2.5 px-2 whitespace-nowrap">
@@ -455,15 +454,13 @@ export const POSupplierSection: React.FC<POSupplierSectionProps> = React.memo(
               <thead className="bg-[var(--fm-surface-table-head)] text-[#1d1d1f] dark:text-[#ffffff] font-bold tracking-[0.01em]">
                 <tr>
                   <th className="pl-3 pr-1.5 py-2.5 text-center">
-                    <input
-                      type="checkbox"
-                      ref={(el) => {
-                        if (el) el.indeterminate = someVisibleChecked;
-                      }}
+                    <AppleCheckbox
+                      size="sm"
                       checked={allVisibleChecked}
-                      onChange={onToggleCheckAll}
-                      aria-label={allVisibleChecked ? 'Bỏ chọn tất cả đơn PO' : 'Chọn tất cả đơn PO'}
-                      className="w-4 h-4 rounded text-[#0066cc] dark:text-[#2997ff] accent-[#0071e3] border-black/20 dark:border-white/20 focus:ring-0 focus:ring-offset-0 cursor-pointer active:scale-90 transition-transform duration-100 align-middle"
+                      indeterminate={someVisibleChecked}
+                      onChange={() => onToggleCheckAll()}
+                      ariaLabel={allVisibleChecked ? 'Bỏ chọn tất cả đơn PO' : 'Chọn tất cả đơn PO'}
+                      className="align-middle"
                     />
                   </th>
                   <th className="py-2.5 px-2 whitespace-nowrap">

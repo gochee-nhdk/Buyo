@@ -474,6 +474,121 @@ function resolveCandidateCredentials(_req, { credentials, apiKeys, apiKey }) {
   return out;
 }
 
+const AUDIO_EXT_MAP = {
+  'audio/webm': 'webm',
+  'audio/mp4': 'mp4',
+  'audio/mpeg': 'mp3',
+  'audio/mp3': 'mp3',
+  'audio/wav': 'wav',
+  'audio/ogg': 'ogg',
+  'audio/aac': 'aac',
+  'audio/flac': 'flac',
+  'audio/x-m4a': 'm4a',
+  'audio/m4a': 'm4a',
+};
+
+const VIETNAMESE_AUDIO_DOMAIN_PROMPT =
+  'PO, SKU, DC01, FM01, VND, Excel, Zalo, dấu thanh chuẩn tiếng Việt.';
+
+function buildAudioTranscriptionInstruction(language = 'vi-VN') {
+  const langHint =
+    language === 'auto'
+      ? 'Tự động nhận diện chính xác ngôn ngữ người nói (hỗ trợ đa ngôn ngữ và nói xen kẽ Việt-Anh tự nhiên).'
+      : `Ngôn ngữ chính: ${language} (ưu tiên chuẩn dấu thanh tiếng Việt và nhận diện tự nhiên khi người nói xen kẽ thuật ngữ tiếng Anh).`;
+  return (
+    `Chuyển đổi đoạn âm thanh sau thành văn bản sạch, chuẩn chính tả, chuẩn dấu thanh tiếng Việt và dấu câu tự nhiên. ${langHint} ` +
+    'Giữ nguyên chuẩn xác các mã nghiệp vụ và số liệu nếu xuất hiện (PO, SKU, DC01, FM01, VND, Excel, Zalo, số điện thoại, ngày tháng). ' +
+    'Nếu đoạn âm thanh chỉ có tiếng ồn hoặc không có giọng nói, trả về chuỗi rỗng. Không bịa thêm nội dung, không giải thích, không bọc markdown, chỉ trả về duy nhất đoạn văn bản đã chuyển.'
+  );
+}
+
+async function transcribeWithAudioProvider({
+  provider,
+  apiKey,
+  mimeType,
+  base64Data,
+  language = 'vi-VN',
+  timeoutMs = 12000,
+}) {
+  const endpointMap = {
+    groq: 'https://api.groq.com/openai/v1/audio/transcriptions',
+    openai: 'https://api.openai.com/v1/audio/transcriptions',
+  };
+  const endpointUrl = endpointMap[provider];
+  if (!endpointUrl) {
+    return invokeProviderAudio({
+      provider,
+      apiKey,
+      mimeType,
+      base64Data,
+      language,
+      timeoutMs,
+    });
+  }
+
+  const candidateModels =
+    provider === 'groq'
+      ? ['whisper-large-v3-turbo']
+      : ['gpt-4o-mini-transcribe', 'whisper-1'];
+  const ext = AUDIO_EXT_MAP[mimeType] || 'webm';
+  const buffer = Buffer.from(base64Data, 'base64');
+  const includeViPrompt = !language || language === 'vi-VN' || language === 'auto';
+  const isoLang =
+    language && language !== 'auto'
+      ? String(language).split('-')[0].toLowerCase()
+      : null;
+
+  let lastStatus = 500;
+  let lastError = 'Không thể chuyển đổi giọng nói';
+
+  for (const audioModel of candidateModels) {
+    const blob = new Blob([buffer], { type: mimeType });
+    const formData = new FormData();
+    formData.append('file', blob, `audio.${ext}`);
+    formData.append('model', audioModel);
+    formData.append('temperature', '0');
+    formData.append('response_format', 'json');
+    if (isoLang) {
+      formData.append('language', isoLang);
+    }
+    if (includeViPrompt) {
+      formData.append('prompt', VIETNAMESE_AUDIO_DOMAIN_PROMPT);
+    }
+
+    try {
+      const fetchRes = await fetch(endpointUrl, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${apiKey}` },
+        body: formData,
+        signal: AbortSignal.timeout(Math.max(1000, timeoutMs)),
+      });
+      if (fetchRes.ok) {
+        const data = await fetchRes.json().catch(() => ({}));
+        const text = String(data?.text || '').trim();
+        return { ok: true, text, model: audioModel, provider };
+      }
+      const errJson = await fetchRes.json().catch(() => ({}));
+      const errMsg = errJson?.error?.message || errJson?.message || `HTTP ${fetchRes.status}`;
+      lastStatus = fetchRes.status;
+      lastError = redactSecrets(errMsg);
+      // Fallback from gpt-4o-mini-transcribe to whisper-1 only on model unavailability / bad request
+      if (provider === 'openai' && audioModel === 'gpt-4o-mini-transcribe' && (fetchRes.status === 400 || fetchRes.status === 404)) {
+        continue;
+      }
+      return { ok: false, status: lastStatus, error: lastError };
+    } catch (err) {
+      return {
+        ok: false,
+        status: 0,
+        error: redactSecrets(err?.message || 'Lỗi chuyển đổi giọng nói'),
+        err,
+      };
+    }
+  }
+
+  return { ok: false, status: lastStatus, error: lastError };
+}
+
 async function handleAiRoute(req, res, pathname) {
   if (!checkRateLimit(req, res, 'ai:proxy', { max: 60, windowMs: 5 * 60 * 1000 })) {
     return;
@@ -1190,16 +1305,11 @@ async function handleAiRoute(req, res, pathname) {
       return sendAiFailure(
         res,
         'NO_KEY',
-        'Chưa cấu hình khóa API hỗ trợ chuyển giọng nói (Gemini, OpenAI hoặc Groq). Vui lòng thêm khóa trong Cài đặt.'
+        'Chưa cấu hình khóa API hỗ trợ chuyển giọng nói (Groq, OpenAI hoặc Gemini). Vui lòng thêm khóa trong Cài đặt.'
       );
     }
 
-    const langHint =
-      language === 'auto'
-        ? 'Tự động nhận diện chính xác ngôn ngữ người nói (hỗ trợ đa ngôn ngữ và nói xen kẽ Việt-Anh tự nhiên).'
-        : `Ngôn ngữ chính: ${language} (ưu tiên chuẩn dấu thanh tiếng Việt và nhận diện tự nhiên khi người nói xen kẽ thuật ngữ tiếng Anh).`;
-    const instruction =
-      `Chuyển đổi đoạn âm thanh sau thành văn bản sạch, chuẩn chính tả, chuẩn dấu thanh tiếng Việt và dấu câu tự nhiên. ${langHint} Giữ nguyên chuẩn xác các mã nghiệp vụ và số liệu nếu xuất hiện (ví dụ: PO, SKU, DC01, FM01, Excel, Zalo, số điện thoại, ngày tháng, số tiền VND). Không bịa thêm nội dung, không giải thích, không bọc markdown, chỉ trả về duy nhất đoạn văn bản đã chuyển.`;
+    const instruction = buildAudioTranscriptionInstruction(language);
 
     const deadline = Date.now() + OVERALL_TIME_BUDGET_MS;
     let attempts = 0;
@@ -1217,19 +1327,18 @@ async function handleAiRoute(req, res, pathname) {
           break;
         }
         attempts++;
-        const result = await invokeProviderAudio({
+        const result = await transcribeWithAudioProvider({
           provider: cred.provider,
           apiKey: k,
-          baseUrl: cred.baseUrl,
           mimeType: parsedAudio.mimeType,
           base64Data: parsedAudio.base64Data,
           language,
           timeoutMs: Math.min(PER_ATTEMPT_TIMEOUT_MS, remaining),
         });
-        if (result.ok && result.text) {
+        if (result.ok) {
           return res.status(200).json({
             success: true,
-            text: result.text.trim(),
+            text: (result.text || '').trim(),
             model: result.model,
             provider: cred.provider,
             usedKeyIndex: kIdx,
@@ -1274,29 +1383,29 @@ async function handleAiRoute(req, res, pathname) {
                     ],
                   },
                 ],
-                generationConfig: buildGeminiGenerationConfig(gm, {
+                generationConfig: {
+                  ...buildGeminiGenerationConfig(gm, {
+                    temperature: 0,
+                    thinkingLevel: 'minimal',
+                    maxOutputTokens: 2048,
+                  }),
                   temperature: 0,
-                  thinkingLevel: 'minimal',
-                  maxOutputTokens: 2048,
-                }),
+                },
               }),
               signal: AbortSignal.timeout(Math.min(PER_ATTEMPT_TIMEOUT_MS, remaining)),
             });
             if (gRes.ok) {
               const data = await gRes.json();
               const text = extractGeminiText(data);
-              if (text) {
-                setCachedWorkingModel(k, gm);
-                return res.status(200).json({
-                  success: true,
-                  text: text.trim(),
-                  model: gm,
-                  usedKeyIndex: kIdx,
-                  fallbackKeyUsed: kIdx > 0,
-                });
-              }
-              lastErr = 'Không nhận được nội dung văn bản từ âm thanh';
-              lastErrorCode = 'UPSTREAM_ERROR';
+              setCachedWorkingModel(k, gm);
+              return res.status(200).json({
+                success: true,
+                text: (text || '').trim(),
+                model: gm,
+                provider: 'gemini',
+                usedKeyIndex: kIdx,
+                fallbackKeyUsed: kIdx > 0,
+              });
             } else {
               const errJson = await gRes.json().catch(() => ({}));
               const msg = errJson.error?.message || `HTTP ${gRes.status}`;

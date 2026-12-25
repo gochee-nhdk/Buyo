@@ -1,4 +1,5 @@
 import React from 'react';
+import { AppleCheckbox } from '@/components/ui/AppleCheckbox';
 import { SFCheckmark, SFClockFill, SFExclamationmarkTriangleFill, SFFolderFill } from '@/components/ui/AppleIcon';
 import { cn } from '@/lib/utils';
 import type { POComputedStatus, PurchaseOrderRecord } from '@/types/po';
@@ -114,12 +115,13 @@ export const PODesktopRow: React.FC<PORowProps> = React.memo(
         )}
       >
         <td className="pl-3 pr-1.5 py-2.5 text-center align-middle" onClick={(e) => onToggleCheck(e, po.id)}>
-          <input
-            type="checkbox"
+          <AppleCheckbox
+            size="sm"
             checked={checked}
-            onChange={() => {}}
-            aria-label={`Chọn đơn ${cleanPoNumber}`}
-            className="w-4 h-4 rounded text-[#0066cc] dark:text-[#2997ff] accent-[#0071e3] border-black/20 dark:border-white/20 focus:ring-0 focus:ring-offset-0 cursor-pointer active:scale-90 transition-transform duration-100 align-middle"
+            onClick={(e) => e.stopPropagation()}
+            onChange={(_checked, e) => onToggleCheck(e as unknown as React.MouseEvent, po.id)}
+            ariaLabel={`Chọn đơn ${cleanPoNumber}`}
+            className="align-middle"
           />
         </td>
         <td className="py-2.5 px-2 align-middle">
@@ -334,15 +336,14 @@ export const POMobileCard: React.FC<PORowProps> = React.memo(
         <div className="flex items-center justify-between gap-2">
           <div className="inline-flex items-center gap-2 min-w-0">
             <span
-              onClick={(e) => onToggleCheck(e, po.id)}
-              className="inline-flex items-center justify-center w-6 h-6 -ml-1 rounded-full shrink-0"
+              onClick={(e) => e.stopPropagation()}
+              className="inline-flex items-center justify-center -ml-2 rounded-full shrink-0"
             >
-              <input
-                type="checkbox"
+              <AppleCheckbox
+                size="sm"
                 checked={checked}
-                onChange={() => {}}
-                aria-label={`Chọn đơn ${cleanPoNumber}`}
-                className="w-4 h-4 rounded text-[#0066cc] dark:text-[#2997ff] accent-[#0071e3] border-black/20 dark:border-white/20 focus:ring-0 focus:ring-offset-0 cursor-pointer active:scale-90 transition-transform duration-100"
+                onChange={(_checked, e) => onToggleCheck(e as unknown as React.MouseEvent, po.id)}
+                ariaLabel={`Chọn đơn ${cleanPoNumber}`}
               />
             </span>
             {po.needsReview && (

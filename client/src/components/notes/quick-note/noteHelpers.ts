@@ -886,35 +886,6 @@ export const ensureHtml = (content: string, noteImages?: NoteImageAttachment[]):
 
 export const extractPlainText = (html: string): string => {
   if (!html) return '';
-  if (!/<[a-z][\s\S]*>/i.test(html)) return html;
-
-  // Use inert DOMParser document (scripts, images, and inline event handlers never execute)
-  if (typeof DOMParser !== 'undefined') {
-    try {
-      const parser = new DOMParser();
-      const doc = parser.parseFromString(html, 'text/html');
-      doc.querySelectorAll('svg, script, style').forEach((el) => el.remove());
-      doc.querySelectorAll('.apple-file-attachment').forEach((card) => {
-        const name =
-          card.getAttribute('data-file-name') ||
-          card.querySelector('.apple-file-attachment-title')?.textContent?.trim() ||
-          'Tệp đính kèm';
-        card.replaceWith(doc.createTextNode(` 📎 ${name} `));
-      });
-      doc.querySelectorAll('br').forEach((br) => {
-        br.replaceWith(doc.createTextNode('\n'));
-      });
-      doc.querySelectorAll('p, div, li, h1, h2, h3, h4, h5, h6').forEach((block) => {
-        const sep = /^H[1-6]$/.test(block.tagName) ? '\n\n' : '\n';
-        block.appendChild(doc.createTextNode(sep));
-      });
-      const raw = doc.body.textContent || '';
-      return raw.replace(/\r\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
-    } catch {
-      // Fall through to pure text parser below
-    }
-  }
-
   return htmlToPlainText(html, { blockSeparator: '\n' })
     .replace(/\r\n/g, '\n')
     .replace(/\n{3,}/g, '\n\n')
@@ -923,34 +894,17 @@ export const extractPlainText = (html: string): string => {
 
 export const formatNotePreview = (content: string): string => {
   if (!content || !content.trim()) return 'Trống...';
-  try {
-    if (typeof document !== 'undefined') {
-      const parser = new DOMParser();
-      const doc = parser.parseFromString(content, 'text/html');
-      doc.querySelectorAll('svg, script, style').forEach((el) => el.remove());
-      doc.querySelectorAll('.apple-file-attachment').forEach((card) => {
-        const name = card.getAttribute('data-file-name') || card.querySelector('.apple-file-attachment-title')?.textContent?.trim() || 'Tệp đính kèm';
-        card.replaceWith(document.createTextNode(` 📎 ${name} `));
-      });
-      doc.querySelectorAll('.apple-img-wrapper').forEach((wrapper) => {
-        const alt = wrapper.querySelector('img')?.getAttribute('alt') || 'Hình ảnh';
-        wrapper.replaceWith(document.createTextNode(` 🖼️ ${alt} `));
-      });
-      const raw = (doc.body.textContent || '').replace(/\s+/g, ' ').trim();
-      if (!raw) return 'Trống...';
-      return raw.replace(/^(?:-\s*)?\[([ xX])\]\s*/, (_, check) =>
-        check.toLowerCase() === 'x' ? '☑ ' : '☐ '
-      );
-    }
-  } catch {}
-
-  let plain = content.replace(
-    /<span\b[^>]*class=["'][^"']*apple-file-attachment[^"']*["'][^>]*data-file-name=["']([^"']+)["'][^>]*>[\s\S]*?<\/span>/gi,
-    ' 📎 $1 '
+  const raw = htmlToPlainText(content, { blockSeparator: ' ', stripAttachments: true })
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!raw) {
+    if (content.includes('apple-file-attachment')) return '[Tệp đính kèm]';
+    if (content.includes('apple-img-wrapper') || content.includes('<img')) return '[Hình ảnh]';
+    return 'Trống...';
+  }
+  return raw.replace(/^(?:-\s*)?\[([ xX])\]\s*/, (_, check) =>
+    check.toLowerCase() === 'x' ? '[x] ' : '[ ] '
   );
-  plain = plain.replace(/<svg\b[^>]*>[\s\S]*?<\/svg>/gi, '');
-  plain = plain.replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
-  return plain || 'Trống...';
 };
 
 export const removeAttachmentFromHtml = (rawHtml: string, targetUrl: string, targetName?: string): string => {

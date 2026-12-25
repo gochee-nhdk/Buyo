@@ -2117,6 +2117,16 @@
   backface-visibility: hidden;
 }
 
+@media (max-width: 767px) {
+  .apple-right-drawer-enter {
+    animation: appleBottomSheetSlideIn var(--motion-duration-modal) var(--motion-ease-spring) forwards;
+  }
+
+  .apple-right-drawer-exit {
+    animation: appleBottomSheetSlideOut var(--motion-duration-exit) var(--motion-ease-exit) forwards;
+  }
+}
+
 /* Apple Quick Look / Photos Image Lightbox & Editor Spring Physics (120 FPS, GPU-accelerated) */
 @keyframes appleLightboxStageEnter {
   0% {
@@ -4531,10 +4541,28 @@ a,
 }
 
 /* ==========================================================================
-   Always-On Apple HIG Motion Policy (Override OS Reduced Motion)
-   All transitions & spring animations always execute at full fidelity even when
-   the OS or browser requests prefers-reduced-motion: reduce.
+   Accessibility: Respect OS prefers-reduced-motion: reduce
+   Collapses decorative/spring transitions & animations while preserving
+   essential indeterminate progress spinners.
    ========================================================================== */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .apple-continuous-spin,
+  .animate-spin {
+    animation-name: appleContinuousSpin !important;
+    animation-duration: 1.2s !important;
+    animation-timing-function: linear !important;
+    animation-iteration-count: infinite !important;
+  }
+}
 
 /* ==========================================================================
    Low-Power Mode ("Chế độ máy yếu") - Disable ALL animations/motion, backdrop-filter & ambient orbs for maximum speed
@@ -4671,9 +4699,19 @@ html.dark[data-low-power="true"] .sticky-liquid-header {
    Placed outside @layer base so Tailwind utilities (e.g. text-[13px], text-sm)
    NEVER override the 16px iOS Safari anti-zoom floor on touch/mobile devices.
    ========================================================================== */
+*,
+*::before,
+*::after {
+  touch-action: manipulation;
+}
+
+.buyo-pinch-zoom,
+.buyo-pinch-zoom * {
+  touch-action: pinch-zoom;
+}
+
 html,
 body {
-  touch-action: manipulation;
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
   overflow-x: clip;
@@ -4692,7 +4730,6 @@ textarea,
 [contenteditable="true"],
 summary,
 label {
-  touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -4700,7 +4737,9 @@ label {
   input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
   textarea,
   select,
-  [contenteditable="true"] {
+  [contenteditable="true"],
+  [contenteditable="true"] *:not(h1):not(h2):not(h3),
+  [role="textbox"] {
     font-size: 16px !important;
   }
 }

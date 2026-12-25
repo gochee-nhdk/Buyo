@@ -58,14 +58,34 @@ const verifySmtpSchema = z.object({
     .optional(),
 });
 
-const ALLOWED_MAIL_TYPES = [
-  'smtp_test',
-  'overdue_urgent',
-  'due_soon_today',
-  'task_reminder',
-  'note_reminder',
-  'summary_digest',
+const CANONICAL_MAIL_TYPES = [
+  'overdue',
+  'due_soon',
+  'digest',
+  'note',
+  'po_alert',
+  'security_backup',
+  'test_smtp',
 ];
+
+const MAIL_TYPE_ALIASES = {
+  overdue: 'overdue',
+  overdue_urgent: 'overdue',
+  due_soon: 'due_soon',
+  due_soon_today: 'due_soon',
+  task_reminder: 'due_soon',
+  digest: 'digest',
+  summary_digest: 'digest',
+  note: 'note',
+  note_reminder: 'note',
+  po_alert: 'po_alert',
+  'po-reminder': 'po_alert',
+  security_backup: 'security_backup',
+  test_smtp: 'test_smtp',
+  smtp_test: 'test_smtp',
+};
+
+const ALLOWED_MAIL_TYPES = Object.keys(MAIL_TYPE_ALIASES);
 
 const sendEmailSchema = z.object({
   to: noHeaderInjectionString(254, 'Email người nhận').pipe(
@@ -82,8 +102,20 @@ const sendEmailSchema = z.object({
   meta: z
     .object({
       category: z.string().max(120).optional(),
+      projectFolder: z.string().max(120).optional(),
       itemCount: z.coerce.number().int().min(0).max(9999).optional(),
+      completedCount: z.coerce.number().int().min(0).max(9999).optional(),
       priority: z.enum(['low', 'normal', 'high', 'urgent']).optional(),
+      poNumber: z.string().max(120).optional(),
+      vendorName: z.string().max(200).optional(),
+      storeName: z.string().max(200).optional(),
+      poStatus: z.string().max(120).optional(),
+      backupType: z.string().max(120).optional(),
+      backupFile: z.string().max(200).optional(),
+      encryption: z.string().max(120).optional(),
+      verificationStatus: z.string().max(120).optional(),
+      latencyMs: z.coerce.number().int().min(0).max(600000).optional(),
+      actionUrl: z.string().max(500).optional(),
     })
     .optional(),
   smtpConfig: z
@@ -466,46 +498,102 @@ function formatRelativeDueBadge(dueAt, nowMs = Date.now()) {
   return { state: 'upcoming', label: `Còn ${absDays} ngày` };
 }
 
-function resolveMailType({ mailType, content, noteTitle, taskText, dueAt, subject, nowMs = Date.now() }) {
-  if (mailType && ALLOWED_MAIL_TYPES.includes(mailType)) {
-    return mailType;
+const ALLOWED_ACTION_HOSTS = new Set(['buyo-studio.vercel.app', 'fm-workspace.vercel.app']);
+const DEFAULT_WORKSPACE_URL = 'https://buyo-studio.vercel.app';
+
+function escapeAttr(value) {
+  return escapeHtml(String(value ?? '').replace(/[\r\n\t\x00-\x1f\x7f]/g, ' ').trim());
+}
+
+function sanitizeActionUrl(rawUrl) {
+  if (!rawUrl || typeof rawUrl !== 'string') return DEFAULT_WORKSPACE_URL;
+  const trimmed = rawUrl.trim();
+  if (!trimmed || trimmed.length > 500) return DEFAULT_WORKSPACE_URL;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'https:' || !ALLOWED_ACTION_HOSTS.has(parsed.hostname.toLowerCase())) {
+      return DEFAULT_WORKSPACE_URL;
+    }
+    return parsed.toString();
+  } catch {
+    return DEFAULT_WORKSPACE_URL;
   }
-  const combined = `${subject || ''} ${noteTitle || ''} ${content || ''}`;
+}
+
+function extractPoNumber(text) {
+  const sample = String(text || '').slice(0, 500);
+  const match = sample.match(/\bPO[-_# ]?\d{2,12}(?:[-_]\d{1,6})?\b/i);
+  return match ? match[0].toUpperCase().replace(/\s+/g, '-') : '';
+}
+
+function resolveMailType({ mailType, content, noteTitle, taskText, dueAt, subject, meta, nowMs = Date.now() }) {
+  if (mailType && Object.prototype.hasOwnProperty.call(MAIL_TYPE_ALIASES, mailType)) {
+    const mapped = MAIL_TYPE_ALIASES[mailType];
+    if (mailType === 'task_reminder') {
+      const rel = formatRelativeDueBadge(dueAt, nowMs);
+      if (rel?.state === 'overdue') return 'overdue';
+    }
+    return mapped;
+  }
+
+  const heading = `${subject || ''} ${noteTitle || ''}`.slice(0, 600);
+  const combined = `${heading} ${String(content || '').slice(0, 1200)}`;
+  const hasTask = Boolean(taskText && String(taskText).trim());
+
   const isTestEmail =
-    !taskText &&
+    !hasTask &&
     /(?:kiểm tra\s*(?:kết nối|smtp|email|mail)|kết nối[^\n]{0,40}smtp|smtp[^\n]{0,40}sẵn sàng|gửi mail tự động đã sẵn sàng|\btest\s*(?:smtp|email|mail|kết nối)\b|\bsmtp\s*test\b)/i.test(
       combined
     );
-  if (isTestEmail) return 'smtp_test';
+  if (isTestEmail) return 'test_smtp';
+
+  const isSecurityBackup =
+    !hasTask &&
+    (Boolean(meta?.backupType || meta?.backupFile || meta?.encryption || meta?.verificationStatus) ||
+      /(?:sao lưu|khôi phục|bảo mật|mã hóa|aes-256|bản sao lưu|\bbackup\b|\brestore\b|\bsecurity\b|\bvault\b)/i.test(
+        heading
+      ));
+  if (isSecurityBackup) return 'security_backup';
+
+  const isDigestHeading = /(?:tổng hợp|báo cáo nhanh|danh sách|digest|summary)/i.test(heading);
+  const { items } = parseListItemsFromText(content);
+
+  const hasPoMeta = Boolean(meta?.poNumber || meta?.vendorName || meta?.storeName || meta?.poStatus);
+  const isPoHeading =
+    !isDigestHeading &&
+    (/\bPO[-_# ]?\d{2,12}\b/i.test(heading) ||
+      /(?:cảnh báo po|đơn hàng po|phiếu đặt hàng|đơn đặt hàng|nhà cung cấp)/i.test(heading));
+  if (hasPoMeta || isPoHeading) return 'po_alert';
 
   const rel = formatRelativeDueBadge(dueAt, nowMs);
-  if (rel?.state === 'overdue') return 'overdue_urgent';
-  if (rel?.state === 'due_soon') return 'due_soon_today';
+  if (rel?.state === 'overdue') return 'overdue';
+  if (rel?.state === 'due_soon') return 'due_soon';
 
-  if (!taskText) {
-    const { items } = parseListItemsFromText(content);
-    const isDigestHeading = /(?:tổng hợp|báo cáo nhanh|danh sách|đơn po|digest|summary)/i.test(
-      `${subject || ''} ${noteTitle || ''}`
-    );
-    if (items.length >= 2 || (isDigestHeading && items.length >= 1)) {
-      return 'summary_digest';
-    }
+  if (!hasTask && (items.length >= 2 || (isDigestHeading && items.length >= 1))) {
+    return 'digest';
   }
 
-  if (taskText && String(taskText).trim()) return 'task_reminder';
-  return 'note_reminder';
+  if (hasTask) return 'due_soon';
+  return 'note';
 }
 
-function buildScannableListPanel(items, fontText, accentHex) {
+function buildScannableListPanel(items, fontText, accentHex, accentClass = 'fm-accent-indigo') {
   if (!Array.isArray(items) || items.length === 0) return '';
-  const rows = items
-    .slice(0, 30)
+  const visibleItems = items.slice(0, 30);
+  const rows = visibleItems
     .map((item, idx) => {
-      const isLast = idx === Math.min(items.length, 30) - 1;
+      const isLast = idx === visibleItems.length - 1;
       const sepStyle = isLast ? '' : 'border-bottom:1px solid #E5E5EA;';
       const sepClass = isLast ? '' : 'fm-sep';
       const glyph = item.marker === 'checked' ? '&#10003;' : item.marker === 'unchecked' ? '&#9744;' : '&bull;';
       const glyphColor = item.marker === 'checked' ? '#1D8348' : accentHex;
+      const glyphCls = item.marker === 'checked' ? 'fm-accent-green' : accentClass;
+      const statusPill =
+        item.marker === 'checked'
+          ? `<span class="fm-pill-green fm-accent-green" style="display:inline-block;padding:2px 8px;border-radius:980px;background-color:#EBF8F0;font-family:${fontText};font-size:11px;font-weight:600;line-height:15px;color:#1D8348;white-space:nowrap;">Xong</span>`
+          : item.marker === 'unchecked'
+            ? `<span class="fm-pill-indigo fm-accent-indigo" style="display:inline-block;padding:2px 8px;border-radius:980px;background-color:#F2F1FE;font-family:${fontText};font-size:11px;font-weight:600;line-height:15px;color:#5856D6;white-space:nowrap;">Cần xử lý</span>`
+            : '';
       const textStyle = item.checked
         ? 'text-decoration:line-through;color:#86868B;'
         : 'color:#1D1D1F;';
@@ -515,12 +603,13 @@ function buildScannableListPanel(items, fontText, accentHex) {
                   <td class="${sepClass}" style="padding:11px 0;${sepStyle}">
                     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
                       <tr>
-                        <td valign="top" width="22" style="font-family:${fontText};font-size:14px;font-weight:600;line-height:22px;color:${glyphColor};padding-right:8px;">
+                        <td class="${glyphCls}" valign="top" width="22" style="font-family:${fontText};font-size:14px;font-weight:600;line-height:22px;color:${glyphColor};padding-right:8px;">
                           ${glyph}
                         </td>
                         <td class="${textClass}" valign="top" style="font-family:${fontText};font-size:14.5px;font-weight:400;line-height:22px;letter-spacing:-0.01em;${textStyle}word-break:break-word;">
                           ${escapeHtml(item.text)}
                         </td>
+                        ${statusPill ? `<td align="right" valign="top" style="padding-left:10px;white-space:nowrap;">${statusPill}</td>` : ''}
                       </tr>
                     </table>
                   </td>
@@ -567,31 +656,20 @@ function buildSpecRow({ label, valueHtml, isLast = false, fontText }) {
 }
 
 const MAIL_TYPE_THEMES = {
-  smtp_test: {
-    statusLabel: 'Đã kết nối',
-    accentLight: '#1D8348',
-    accentDark: '#30D158',
-    accentClass: 'fm-accent-green',
-    pillBgLight: '#EBF8F0',
-    pillBgDark: '#132B1D',
-    pillClass: 'fm-pill-green',
-    ctaBgLight: '#0071E3',
-    ctaBgDark: '#0A84FF',
-    ctaLabel: 'Mở Buyo',
-  },
-  overdue_urgent: {
-    statusLabel: 'Quá hạn',
+  overdue: {
+    statusLabel: 'Quá hạn khẩn',
     accentLight: '#D70015',
     accentDark: '#FF453A',
     accentClass: 'fm-accent-red',
     pillBgLight: '#FFF1F0',
     pillBgDark: '#351416',
     pillClass: 'fm-pill-red',
+    borderLight: '#D70015',
     ctaBgLight: '#D70015',
     ctaBgDark: '#FF453A',
     ctaLabel: 'Xử lý ngay trong Buyo',
   },
-  due_soon_today: {
+  due_soon: {
     statusLabel: 'Sắp đến hạn',
     accentLight: '#C93400',
     accentDark: '#FF9F0A',
@@ -599,35 +677,12 @@ const MAIL_TYPE_THEMES = {
     pillBgLight: '#FFF5EB',
     pillBgDark: '#332010',
     pillClass: 'fm-pill-amber',
+    borderLight: '#C93400',
     ctaBgLight: '#C93400',
     ctaBgDark: '#FF9F0A',
     ctaLabel: 'Xem trong Buyo',
   },
-  task_reminder: {
-    statusLabel: 'Nhắc việc',
-    accentLight: '#0071E3',
-    accentDark: '#2997FF',
-    accentClass: 'fm-accent-blue',
-    pillBgLight: '#EDF5FF',
-    pillBgDark: '#12263A',
-    pillClass: 'fm-pill-blue',
-    ctaBgLight: '#0071E3',
-    ctaBgDark: '#0A84FF',
-    ctaLabel: 'Mở đầu việc trong Buyo',
-  },
-  note_reminder: {
-    statusLabel: 'Ghi chú',
-    accentLight: '#0071E3',
-    accentDark: '#2997FF',
-    accentClass: 'fm-accent-blue',
-    pillBgLight: '#EDF5FF',
-    pillBgDark: '#12263A',
-    pillClass: 'fm-pill-blue',
-    ctaBgLight: '#0071E3',
-    ctaBgDark: '#0A84FF',
-    ctaLabel: 'Mở ghi chú trong Buyo',
-  },
-  summary_digest: {
+  digest: {
     statusLabel: 'Tổng hợp',
     accentLight: '#5856D6',
     accentDark: '#BF5AF2',
@@ -635,9 +690,62 @@ const MAIL_TYPE_THEMES = {
     pillBgLight: '#F2F1FE',
     pillBgDark: '#231F3D',
     pillClass: 'fm-pill-indigo',
+    borderLight: '#5856D6',
     ctaBgLight: '#0071E3',
     ctaBgDark: '#0A84FF',
     ctaLabel: 'Xem danh sách trong Buyo',
+  },
+  note: {
+    statusLabel: 'Ghi chú',
+    accentLight: '#0071E3',
+    accentDark: '#2997FF',
+    accentClass: 'fm-accent-blue',
+    pillBgLight: '#EDF5FF',
+    pillBgDark: '#12263A',
+    pillClass: 'fm-pill-blue',
+    borderLight: '#0071E3',
+    ctaBgLight: '#0071E3',
+    ctaBgDark: '#0A84FF',
+    ctaLabel: 'Mở ghi chú trong Buyo',
+  },
+  po_alert: {
+    statusLabel: 'Cảnh báo PO',
+    accentLight: '#0B6E99',
+    accentDark: '#40C8E0',
+    accentClass: 'fm-accent-teal',
+    pillBgLight: '#EAF6FB',
+    pillBgDark: '#102B36',
+    pillClass: 'fm-pill-teal',
+    borderLight: '#0B6E99',
+    ctaBgLight: '#0071E3',
+    ctaBgDark: '#0A84FF',
+    ctaLabel: 'Mở đơn PO trong Buyo',
+  },
+  security_backup: {
+    statusLabel: 'Bảo mật & Sao lưu',
+    accentLight: '#1D8348',
+    accentDark: '#30D158',
+    accentClass: 'fm-accent-green',
+    pillBgLight: '#EBF8F0',
+    pillBgDark: '#132B1D',
+    pillClass: 'fm-pill-green',
+    borderLight: '#1D8348',
+    ctaBgLight: '#0071E3',
+    ctaBgDark: '#0A84FF',
+    ctaLabel: 'Kiểm tra trong Buyo',
+  },
+  test_smtp: {
+    statusLabel: 'Đã kết nối',
+    accentLight: '#1D8348',
+    accentDark: '#30D158',
+    accentClass: 'fm-accent-green',
+    pillBgLight: '#EBF8F0',
+    pillBgDark: '#132B1D',
+    pillClass: 'fm-pill-green',
+    borderLight: '#1D8348',
+    ctaBgLight: '#0071E3',
+    ctaBgDark: '#0A84FF',
+    ctaLabel: 'Mở Buyo',
   },
 };
 
@@ -655,11 +763,16 @@ function buildReminderEmailHtml({
   nowMs,
 }) {
   const effectiveNow = typeof nowMs === 'number' && Number.isFinite(nowMs) ? nowMs : Date.now();
-  const resolvedType = resolveMailType({ mailType, content, noteTitle, taskText, dueAt, subject, nowMs: effectiveNow });
-  const theme = MAIL_TYPE_THEMES[resolvedType] || MAIL_TYPE_THEMES.note_reminder;
-  const isTestEmail = resolvedType === 'smtp_test';
-  const isOverdue = resolvedType === 'overdue_urgent';
-  const isDueSoon = resolvedType === 'due_soon_today';
+  const resolvedType = resolveMailType({ mailType, content, noteTitle, taskText, dueAt, subject, meta, nowMs: effectiveNow });
+  const theme = MAIL_TYPE_THEMES[resolvedType] || MAIL_TYPE_THEMES.note;
+
+  const isTestEmail = resolvedType === 'test_smtp';
+  const isOverdue = resolvedType === 'overdue';
+  const isDueSoon = resolvedType === 'due_soon';
+  const isDigest = resolvedType === 'digest';
+  const isNote = resolvedType === 'note';
+  const isPoAlert = resolvedType === 'po_alert';
+  const isSecurityBackup = resolvedType === 'security_backup';
 
   const safeNoteTitle = escapeHtml(noteTitle || '');
   const safeTaskText = escapeHtml(taskText || '');
@@ -668,8 +781,11 @@ function buildReminderEmailHtml({
   const safeTo = defangAutoLink(escapeHtml(to || ''));
   const safePort = escapeHtml(String(smtpPort || 465));
 
-  const workspaceUrl = 'https://buyo-studio.vercel.app';
-  const logoUrl = `${workspaceUrl}/logo-circle.png?v=5`;
+  const workspaceUrl = DEFAULT_WORKSPACE_URL;
+  const actionUrl = sanitizeActionUrl(meta?.actionUrl);
+  const safeActionUrl = escapeAttr(actionUrl);
+  const safeWorkspaceUrl = escapeAttr(workspaceUrl);
+  const safeLogoUrl = escapeAttr(`${workspaceUrl}/logo-circle.png?v=5`);
 
   const sentInfo = formatEditorialDate(new Date(effectiveNow));
   const dueInfo = dueAt ? formatEditorialDate(dueAt) : null;
@@ -680,68 +796,288 @@ function buildReminderEmailHtml({
   const FONT_DISPLAY =
     "-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Helvetica, Arial, sans-serif";
 
+  const resolvedPoNumber = meta?.poNumber || extractPoNumber(`${subject || ''} ${noteTitle || ''} ${taskText || ''}`);
+  const safePoNumber = escapeHtml(resolvedPoNumber || 'Đang cập nhật');
+  const safeVendorName = escapeHtml(meta?.vendorName || 'Đang cập nhật');
+  const safeStoreName = escapeHtml(meta?.storeName || meta?.projectFolder || 'Đang cập nhật');
+  const safePoStatus = escapeHtml(
+    meta?.poStatus || (relDue?.state === 'overdue' ? 'Quá hạn xử lý' : relDue?.state === 'due_soon' ? 'Sắp đến hạn' : 'Cần theo dõi')
+  );
+
   const headline = isTestEmail
     ? 'Kết nối Gmail SMTP đã sẵn sàng'
-    : safeTaskText
-      ? safeTaskText
-      : safeNoteTitle || safeSubject;
+    : isSecurityBackup
+      ? safeNoteTitle || safeSubject || 'Xác nhận bảo mật và sao lưu Buyo'
+      : isPoAlert
+        ? safeNoteTitle || safeTaskText || (resolvedPoNumber ? `Cảnh báo đơn hàng ${escapeHtml(resolvedPoNumber)}` : safeSubject)
+        : safeTaskText
+          ? safeTaskText
+          : safeNoteTitle || safeSubject;
 
   const parsedBody = parseListItemsFromText(content);
-  const useScannableList = !isTestEmail && parsedBody.items.length >= 2;
+  const useScannableList = !isTestEmail && !isSecurityBackup && parsedBody.items.length >= 2;
   const introHtml = useScannableList
     ? formatAppleBodyParagraphs(parsedBody.introLines.join('\n'), FONT_TEXT)
     : formatAppleBodyParagraphs(content, FONT_TEXT);
   const scannableListHtml = useScannableList
-    ? buildScannableListPanel(parsedBody.items, FONT_TEXT, theme.accentLight)
+    ? buildScannableListPanel(parsedBody.items, FONT_TEXT, theme.accentLight, theme.accentClass)
     : '';
 
-  const itemCount = meta?.itemCount ?? (useScannableList ? parsedBody.items.length : 0);
+  const itemCount = meta?.itemCount ?? (useScannableList ? parsedBody.items.length : parsedBody.items.length);
+  const completedCount =
+    meta?.completedCount ?? parsedBody.items.filter((item) => item.checked).length;
+  const progressPct =
+    itemCount > 0 ? Math.min(100, Math.max(0, Math.round((completedCount / itemCount) * 100))) : 0;
 
-  const preheaderText =
-    resolvedType === 'smtp_test'
-      ? `Kết nối Gmail SMTP (${smtpHost || 'smtp.gmail.com'}) đã xác thực thành công - Buyo.`
-      : resolvedType === 'overdue_urgent'
-        ? `${relDue?.label || 'Quá hạn'}: ${taskText || noteTitle || subject || 'Nhắc việc'} - cần xử lý ngay trên Buyo.`
-        : resolvedType === 'due_soon_today'
-          ? `${relDue?.label || 'Sắp đến hạn'}: ${taskText || noteTitle || subject || 'Nhắc việc'} - Buyo.`
-          : resolvedType === 'summary_digest'
-            ? `Tổng hợp ${itemCount || parsedBody.items.length} mục: ${noteTitle || subject || 'Buyo'}.`
-            : resolvedType === 'task_reminder'
-              ? `Nhắc việc: ${taskText}${dueInfo ? ` · Hạn: ${dueInfo.fullDate}` : ''}`
-              : `${noteTitle || subject || 'Ghi chú từ Buyo'}${dueInfo ? ` · Hạn: ${dueInfo.fullDate}` : ''}`;
+  const statusPillText =
+    isDigest && itemCount > 0 ? `${theme.statusLabel} &middot; ${escapeHtml(String(itemCount))} mục` : theme.statusLabel;
 
-  let calloutBannerHtml = '';
-  if ((isOverdue || isDueSoon) && relDue) {
-    const calloutTitle = isOverdue ? 'Cần xử lý ngay' : 'Sắp đến hạn';
-    const calloutSub = dueInfo ? `Thời hạn: ${escapeHtml(dueInfo.fullDate)} (GMT+7)` : '';
-    calloutBannerHtml = `
+  const preheaderText = isTestEmail
+    ? `Kết nối Gmail SMTP (${smtpHost || 'smtp.gmail.com'}) đã xác thực thành công - Buyo.`
+    : isOverdue
+      ? `${relDue?.label || 'Quá hạn khẩn'}: ${taskText || noteTitle || subject || 'Nhắc việc'} - cần xử lý ngay trên Buyo.`
+      : isDueSoon
+        ? `${relDue?.label || 'Sắp đến hạn'}: ${taskText || noteTitle || subject || 'Nhắc việc'} - Buyo.`
+        : isDigest
+          ? `Tổng hợp ${itemCount || parsedBody.items.length} mục: ${noteTitle || subject || 'Buyo'}.`
+          : isPoAlert
+            ? `Cảnh báo PO${resolvedPoNumber ? ` ${resolvedPoNumber}` : ''}: ${noteTitle || taskText || subject || 'Đơn hàng cần xử lý'} - Buyo.`
+            : isSecurityBackup
+              ? `Xác nhận bảo mật và sao lưu dữ liệu Buyo lúc ${sentInfo.fullDate} (GMT+7).`
+              : `Ghi chú: ${noteTitle || subject || 'Nội dung từ Buyo'}${dueInfo ? ` · Hạn: ${dueInfo.fullDate}` : ''}`;
+
+  // Type-specific hero/spotlight/callout blocks
+  let heroBlockHtml = '';
+
+  if (isOverdue) {
+    const overdueDuration = relDue?.label || 'Quá hạn xử lý';
+    const deadlineLine = dueInfo ? `Hạn chót: ${escapeHtml(dueInfo.fullDate)} (GMT+7)` : 'Vui lòng kiểm tra thời hạn trong Buyo';
+    heroBlockHtml = `
           <tr>
-            <td style="padding:0 0 20px 0;">
-              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="${theme.pillClass}" style="width:100%;background-color:${theme.pillBgLight};border-radius:12px;">
+            <td style="padding:0 0 18px 0;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="fm-pill-red" style="width:100%;background-color:#FFF1F0;border-radius:12px;border-left:4px solid #D70015;">
                 <tr>
                   <td style="padding:14px 18px;">
-                    <div class="${theme.accentClass}" style="font-family:${FONT_DISPLAY};font-size:15px;font-weight:600;line-height:21px;letter-spacing:-0.014em;color:${theme.accentLight};">
-                      ${escapeHtml(relDue.label)} &middot; ${calloutTitle}
+                    <div class="fm-accent-red" style="font-family:${FONT_DISPLAY};font-size:15px;font-weight:600;line-height:21px;letter-spacing:-0.014em;color:#D70015;">
+                      ${escapeHtml(overdueDuration)} &middot; Cần xử lý khẩn
                     </div>
-                    ${calloutSub ? `<div class="fm-muted" style="font-family:${FONT_TEXT};font-size:13px;font-weight:400;line-height:19px;color:#6E6E73;margin-top:3px;">${calloutSub}</div>` : ''}
+                    <div class="fm-muted" style="font-family:${FONT_TEXT};font-size:13px;font-weight:400;line-height:19px;color:#6E6E73;margin-top:3px;">
+                      ${deadlineLine}
+                    </div>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+          ${
+            safeTaskText
+              ? `<tr>
+            <td style="padding:0 0 20px 0;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="fm-card" style="width:100%;background-color:#FBFBFD;border:1px solid #E5E5EA;border-radius:12px;">
+                <tr>
+                  <td style="padding:16px 18px;">
+                    <div class="fm-muted" style="font-family:${FONT_TEXT};font-size:11.5px;font-weight:600;line-height:15px;letter-spacing:0.04em;text-transform:uppercase;color:#86868B;margin-bottom:6px;">
+                      Đầu việc ưu tiên
+                    </div>
+                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                      <tr>
+                        <td valign="top" width="22" class="fm-accent-red" style="font-family:${FONT_TEXT};font-size:16px;font-weight:600;line-height:22px;color:#D70015;padding-right:8px;">&#9744;</td>
+                        <td valign="top">
+                          <div class="fm-primary" style="font-family:${FONT_TEXT};font-size:15px;font-weight:600;line-height:22px;color:#1D1D1F;">${safeTaskText}</div>
+                          ${safeNoteTitle ? `<div class="fm-muted" style="font-family:${FONT_TEXT};font-size:12.5px;font-weight:400;line-height:18px;color:#6E6E73;margin-top:4px;">Thuộc ghi chú: ${safeNoteTitle}</div>` : ''}
+                        </td>
+                      </tr>
+                    </table>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>`
+              : ''
+          }`;
+  } else if (isDueSoon) {
+    const countdownLabel = relDue?.label || 'Đang theo dõi tiến độ';
+    const dueLine = dueInfo ? `Thời hạn: ${escapeHtml(dueInfo.fullDate)} (GMT+7)` : 'Sẵn sàng thực hiện trong Buyo';
+    heroBlockHtml = `
+          <tr>
+            <td style="padding:0 0 18px 0;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="fm-pill-amber" style="width:100%;background-color:#FFF5EB;border-radius:12px;border-left:4px solid #C93400;">
+                <tr>
+                  <td style="padding:14px 18px;">
+                    <div class="fm-accent-amber" style="font-family:${FONT_DISPLAY};font-size:15px;font-weight:600;line-height:21px;letter-spacing:-0.014em;color:#C93400;">
+                      ${escapeHtml(countdownLabel)} &middot; Nhắc việc sắp tới
+                    </div>
+                    <div class="fm-muted" style="font-family:${FONT_TEXT};font-size:13px;font-weight:400;line-height:19px;color:#6E6E73;margin-top:3px;">
+                      ${dueLine}
+                    </div>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+          ${
+            safeTaskText && safeNoteTitle
+              ? `<tr>
+            <td style="padding:0 0 20px 0;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="fm-card" style="width:100%;background-color:#FBFBFD;border:1px solid #E5E5EA;border-radius:12px;">
+                <tr>
+                  <td style="padding:14px 18px;">
+                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                      <tr>
+                        <td valign="top" width="22" class="fm-accent-amber" style="font-family:${FONT_TEXT};font-size:16px;font-weight:600;line-height:22px;color:#C93400;padding-right:8px;">&#9744;</td>
+                        <td valign="top">
+                          <div class="fm-primary" style="font-family:${FONT_TEXT};font-size:14.5px;font-weight:600;line-height:21px;color:#1D1D1F;">${safeTaskText}</div>
+                          <div class="fm-muted" style="font-family:${FONT_TEXT};font-size:12.5px;font-weight:400;line-height:18px;color:#6E6E73;margin-top:3px;">Thuộc ghi chú: ${safeNoteTitle}</div>
+                        </td>
+                      </tr>
+                    </table>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>`
+              : ''
+          }`;
+  } else if (isDigest) {
+    const remainingCount = Math.max(0, itemCount - completedCount);
+    const hasChecklistMetrics = itemCount > 0;
+    heroBlockHtml = hasChecklistMetrics
+      ? `
+          <tr>
+            <td style="padding:0 0 18px 0;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="fm-pill-indigo" style="width:100%;background-color:#F2F1FE;border-radius:12px;">
+                <tr>
+                  <td style="padding:14px 18px;">
+                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                      <tr>
+                        <td align="left" valign="middle">
+                          <div class="fm-accent-indigo" style="font-family:${FONT_DISPLAY};font-size:14.5px;font-weight:600;line-height:20px;color:#5856D6;">
+                            Tổng cộng ${escapeHtml(String(itemCount))} mục
+                          </div>
+                          <div class="fm-muted" style="font-family:${FONT_TEXT};font-size:12.5px;font-weight:400;line-height:18px;color:#6E6E73;margin-top:2px;">
+                            Đã xong: ${escapeHtml(String(completedCount))} &middot; Còn lại: ${escapeHtml(String(remainingCount))}
+                          </div>
+                        </td>
+                        <td align="right" valign="middle" style="white-space:nowrap;">
+                          <span class="fm-accent-indigo" style="font-family:${FONT_DISPLAY};font-size:18px;font-weight:600;line-height:22px;color:#5856D6;font-variant-numeric:tabular-nums;">
+                            ${escapeHtml(String(progressPct))}%
+                          </span>
+                        </td>
+                      </tr>
+                    </table>
+                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;margin-top:10px;">
+                      <tr>
+                        <td class="fm-progress-track" style="background-color:#E5E5EA;border-radius:980px;height:6px;line-height:6px;font-size:1px;">
+                          ${
+                            progressPct > 0
+                              ? `<table role="presentation" width="${progressPct}%" cellpadding="0" cellspacing="0" border="0" style="width:${progressPct}%;"><tr><td class="fm-progress-fill" style="background-color:#1D8348;border-radius:980px;height:6px;line-height:6px;font-size:1px;">&nbsp;</td></tr></table>`
+                              : '&nbsp;'
+                          }
+                        </td>
+                      </tr>
+                    </table>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>`
+      : '';
+  } else if (isPoAlert) {
+    const poUrgency =
+      relDue?.state === 'overdue'
+        ? `<span class="fm-accent-red" style="color:#D70015;font-weight:600;">${escapeHtml(relDue.label)}</span>`
+        : relDue?.state === 'due_soon'
+          ? `<span class="fm-accent-amber" style="color:#C93400;font-weight:600;">${escapeHtml(relDue.label)}</span>`
+          : `<span class="fm-accent-teal" style="color:#0B6E99;font-weight:600;">${safePoStatus}</span>`;
+    heroBlockHtml = `
+          <tr>
+            <td style="padding:0 0 20px 0;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="fm-pill-teal" style="width:100%;background-color:#EAF6FB;border-radius:12px;border-left:4px solid #0B6E99;">
+                <tr>
+                  <td style="padding:14px 18px;">
+                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                      <tr>
+                        <td align="left" valign="middle">
+                          <div class="fm-muted" style="font-family:${FONT_TEXT};font-size:11.5px;font-weight:600;line-height:15px;letter-spacing:0.04em;text-transform:uppercase;color:#6E6E73;">
+                            Đơn đặt hàng thu mua
+                          </div>
+                          <div class="fm-primary" style="font-family:${FONT_DISPLAY};font-size:16px;font-weight:600;line-height:22px;color:#1D1D1F;margin-top:2px;font-variant-numeric:tabular-nums;">
+                            ${safePoNumber}
+                          </div>
+                        </td>
+                        <td align="right" valign="middle" style="white-space:nowrap;font-family:${FONT_TEXT};font-size:13px;line-height:18px;">
+                          ${poUrgency}
+                        </td>
+                      </tr>
+                    </table>
                   </td>
                 </tr>
               </table>
             </td>
           </tr>`;
-  } else if (resolvedType === 'task_reminder' && safeTaskText) {
-    calloutBannerHtml = `
+  } else if (isSecurityBackup) {
+    const verifySummary = escapeHtml(meta?.verificationStatus || 'Dữ liệu đã được xác thực và bảo vệ an toàn');
+    heroBlockHtml = `
           <tr>
             <td style="padding:0 0 20px 0;">
-              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="fm-pill-blue" style="width:100%;background-color:#EDF5FF;border-radius:12px;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="fm-pill-green" style="width:100%;background-color:#EBF8F0;border-radius:14px;">
                 <tr>
-                  <td style="padding:14px 18px;">
+                  <td style="padding:16px 18px;">
                     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
                       <tr>
-                        <td valign="top" width="24" class="fm-accent-blue" style="font-family:${FONT_TEXT};font-size:16px;font-weight:600;line-height:22px;color:#0071E3;padding-right:8px;">&#9744;</td>
-                        <td valign="top">
-                          <div class="fm-primary" style="font-family:${FONT_TEXT};font-size:14.5px;font-weight:600;line-height:21px;color:#1D1D1F;">${safeTaskText}</div>
-                          ${safeNoteTitle ? `<div class="fm-muted" style="font-family:${FONT_TEXT};font-size:12.5px;font-weight:400;line-height:18px;color:#6E6E73;margin-top:3px;">Thuộc ghi chú: ${safeNoteTitle}</div>` : ''}
+                        <td valign="middle" width="40" style="padding-right:12px;">
+                          <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="36" height="36" style="width:36px;height:36px;border-radius:50%;background-color:#1D8348;">
+                            <tr>
+                              <td align="center" valign="middle" style="font-family:${FONT_TEXT};font-size:17px;font-weight:700;line-height:36px;color:#FFFFFF;">
+                                &#10003;
+                              </td>
+                            </tr>
+                          </table>
+                        </td>
+                        <td valign="middle">
+                          <div class="fm-accent-green" style="font-family:${FONT_DISPLAY};font-size:15px;font-weight:600;line-height:20px;color:#1D8348;">
+                            Xác thực bảo mật hoàn tất
+                          </div>
+                          <div class="fm-muted" style="font-family:${FONT_TEXT};font-size:13px;font-weight:400;line-height:19px;color:#6E6E73;margin-top:2px;">
+                            ${verifySummary}
+                          </div>
+                        </td>
+                      </tr>
+                    </table>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>`;
+  } else if (isTestEmail) {
+    const latencyLabel =
+      typeof meta?.latencyMs === 'number' && Number.isFinite(meta.latencyMs)
+        ? ` &middot; Phản hồi ${escapeHtml(String(meta.latencyMs))} ms`
+        : '';
+    heroBlockHtml = `
+          <tr>
+            <td style="padding:0 0 20px 0;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="fm-pill-green" style="width:100%;background-color:#EBF8F0;border-radius:14px;">
+                <tr>
+                  <td style="padding:15px 18px;">
+                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                      <tr>
+                        <td valign="middle" width="38" style="padding-right:12px;">
+                          <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="34" height="34" style="width:34px;height:34px;border-radius:50%;background-color:#1D8348;">
+                            <tr>
+                              <td align="center" valign="middle" style="font-family:${FONT_TEXT};font-size:16px;font-weight:700;line-height:34px;color:#FFFFFF;">
+                                &#10003;
+                              </td>
+                            </tr>
+                          </table>
+                        </td>
+                        <td valign="middle">
+                          <div class="fm-accent-green" style="font-family:${FONT_DISPLAY};font-size:15px;font-weight:600;line-height:20px;color:#1D8348;">
+                            Kết nối máy chủ gửi thư hoạt động ổn định
+                          </div>
+                          <div class="fm-muted" style="font-family:${FONT_TEXT};font-size:12.5px;font-weight:400;line-height:18px;color:#6E6E73;margin-top:2px;">
+                            Xác thực lúc ${escapeHtml(sentInfo.fullDate)} (GMT+7)${latencyLabel}
+                          </div>
                         </td>
                       </tr>
                     </table>
@@ -752,79 +1088,209 @@ function buildReminderEmailHtml({
           </tr>`;
   }
 
-  const specRowsData = isTestEmail
-    ? [
-        {
-          label: 'Trạng thái',
-          valueHtml: `<span class="fm-accent-green" style="color:#1D8348;font-weight:500;">Sẵn sàng &middot; TLS 1.2+</span>`,
-        },
-        {
-          label: 'Máy chủ',
-          valueHtml: `<span class="fm-primary" style="color:#1D1D1F;text-decoration:none;">${safeSmtpHost}</span>`,
-        },
-        {
-          label: 'Bảo mật',
-          valueHtml: `Cổng ${safePort} &middot; SSL/TLS`,
-        },
-        ...(safeTo
-          ? [
-              {
-                label: 'Hộp thư nhận',
-                valueHtml: `<span class="fm-primary" style="color:#1D1D1F;text-decoration:none;">${safeTo}</span>`,
-              },
-            ]
-          : []),
-        {
-          label: 'Thời gian',
-          valueHtml: `${escapeHtml(sentInfo.fullDate)} (GMT+7)`,
-        },
-      ]
-    : [
-        ...(safeNoteTitle
-          ? [
-              {
-                label: 'Ghi chú',
-                valueHtml: safeNoteTitle,
-              },
-            ]
-          : []),
-        ...(meta?.category
-          ? [
-              {
-                label: 'Danh mục',
-                valueHtml: escapeHtml(meta.category),
-              },
-            ]
-          : []),
-        ...(resolvedType === 'summary_digest' && itemCount > 0
-          ? [
-              {
-                label: 'Số lượng mục',
-                valueHtml: `<span class="fm-accent-indigo" style="color:#5856D6;font-weight:500;">${escapeHtml(String(itemCount))} mục</span>`,
-              },
-            ]
-          : []),
-        ...(dueInfo
-          ? [
-              {
-                label: 'Thời hạn',
-                valueHtml: `<span class="${isOverdue ? 'fm-accent-red' : isDueSoon ? 'fm-accent-amber' : 'fm-primary'}" style="color:${isOverdue ? '#D70015' : isDueSoon ? '#C93400' : '#1D1D1F'};font-weight:500;">${escapeHtml(dueInfo.fullDate)}${relDue ? ` &middot; ${escapeHtml(relDue.label)}` : ''}</span>`,
-              },
-            ]
-          : []),
-        ...(safeTo
-          ? [
-              {
-                label: 'Người nhận',
-                valueHtml: `<span class="fm-primary" style="color:#1D1D1F;text-decoration:none;">${safeTo}</span>`,
-              },
-            ]
-          : []),
-        {
-          label: 'Gửi lúc',
-          valueHtml: `${escapeHtml(sentInfo.fullDate)} (GMT+7)`,
-        },
-      ];
+  // Editorial Apple Notes Card for `note` type (preserves paragraphs & bullets/checklists)
+  let bodyContentHtml = '';
+  if (isNote) {
+    const noteInnerParts = [];
+    if (introHtml) {
+      noteInnerParts.push(`<div style="padding:0 0 ${scannableListHtml ? '14px' : '0'} 0;">${introHtml}</div>`);
+    }
+    if (scannableListHtml) {
+      noteInnerParts.push(scannableListHtml);
+    }
+    if (noteInnerParts.length > 0) {
+      bodyContentHtml = `
+          <tr>
+            <td style="padding:0 0 24px 0;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="fm-card" style="width:100%;background-color:#FBFBFD;border:1px solid #E5E5EA;border-radius:14px;">
+                <tr>
+                  <td style="padding:20px 22px;">
+                    ${noteInnerParts.join('\n')}
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>`;
+    }
+  } else {
+    bodyContentHtml = `
+          ${introHtml ? `<tr><td style="padding:0 0 ${scannableListHtml ? '16px' : '22px'} 0;">${introHtml}</td></tr>` : ''}
+          ${scannableListHtml ? `<tr><td style="padding:0 0 24px 0;">${scannableListHtml}</td></tr>` : ''}`;
+  }
+
+  // Structured spec rows tailored per mail type
+  let specRowsData = [];
+  if (isTestEmail) {
+    specRowsData = [
+      {
+        label: 'Trạng thái',
+        valueHtml: `<span class="fm-accent-green" style="color:#1D8348;font-weight:500;">Sẵn sàng &middot; TLS 1.2+</span>`,
+      },
+      {
+        label: 'Máy chủ',
+        valueHtml: `<span class="fm-primary" style="color:#1D1D1F;text-decoration:none;">${safeSmtpHost}</span>`,
+      },
+      {
+        label: 'Bảo mật',
+        valueHtml: `Cổng ${safePort} &middot; SSL/TLS`,
+      },
+      ...(typeof meta?.latencyMs === 'number' && Number.isFinite(meta.latencyMs)
+        ? [
+            {
+              label: 'Độ trễ',
+              valueHtml: `${escapeHtml(String(meta.latencyMs))} ms`,
+            },
+          ]
+        : []),
+      ...(safeTo
+        ? [
+            {
+              label: 'Hộp thư nhận',
+              valueHtml: `<span class="fm-primary" style="color:#1D1D1F;text-decoration:none;">${safeTo}</span>`,
+            },
+          ]
+        : []),
+      {
+        label: 'Thời gian',
+        valueHtml: `${escapeHtml(sentInfo.fullDate)} (GMT+7)`,
+      },
+    ];
+  } else if (isPoAlert) {
+    specRowsData = [
+      {
+        label: 'Mã PO',
+        valueHtml: `<span class="fm-accent-teal" style="color:#0B6E99;font-weight:600;">${safePoNumber}</span>`,
+      },
+      {
+        label: 'Nhà cung cấp',
+        valueHtml: safeVendorName,
+      },
+      {
+        label: 'Cửa hàng / Kho',
+        valueHtml: safeStoreName,
+      },
+      {
+        label: 'Trạng thái',
+        valueHtml: `<span class="${relDue?.state === 'overdue' ? 'fm-accent-red' : 'fm-primary'}" style="color:${relDue?.state === 'overdue' ? '#D70015' : '#1D1D1F'};font-weight:500;">${safePoStatus}</span>`,
+      },
+      {
+        label: 'Hạn xử lý',
+        valueHtml: dueInfo
+          ? `<span class="${relDue?.state === 'overdue' ? 'fm-accent-red' : relDue?.state === 'due_soon' ? 'fm-accent-amber' : 'fm-primary'}" style="color:${relDue?.state === 'overdue' ? '#D70015' : relDue?.state === 'due_soon' ? '#C93400' : '#1D1D1F'};font-weight:500;">${escapeHtml(dueInfo.fullDate)}${relDue ? ` &middot; ${escapeHtml(relDue.label)}` : ''}</span>`
+          : 'Theo dõi trong Buyo',
+      },
+      ...(meta?.projectFolder
+        ? [
+            {
+              label: 'Dự án',
+              valueHtml: escapeHtml(meta.projectFolder),
+            },
+          ]
+        : []),
+      ...(safeTo
+        ? [
+            {
+              label: 'Người nhận',
+              valueHtml: `<span class="fm-primary" style="color:#1D1D1F;text-decoration:none;">${safeTo}</span>`,
+            },
+          ]
+        : []),
+      {
+        label: 'Gửi lúc',
+        valueHtml: `${escapeHtml(sentInfo.fullDate)} (GMT+7)`,
+      },
+    ];
+  } else if (isSecurityBackup) {
+    specRowsData = [
+      {
+        label: 'Trạng thái',
+        valueHtml: `<span class="fm-accent-green" style="color:#1D8348;font-weight:500;">${escapeHtml(meta?.verificationStatus || 'Đã xác thực an toàn')}</span>`,
+      },
+      {
+        label: 'Phạm vi sao lưu',
+        valueHtml: escapeHtml(meta?.backupType || 'Sao lưu cục bộ (Local-First)'),
+      },
+      {
+        label: 'Chuẩn bảo mật',
+        valueHtml: escapeHtml(meta?.encryption || 'Mã hóa trình duyệt & TLS 1.2+'),
+      },
+      ...(meta?.backupFile
+        ? [
+            {
+              label: 'Tệp sao lưu',
+              valueHtml: escapeHtml(meta.backupFile),
+            },
+          ]
+        : []),
+      ...(safeTo
+        ? [
+            {
+              label: 'Hộp thư nhận',
+              valueHtml: `<span class="fm-primary" style="color:#1D1D1F;text-decoration:none;">${safeTo}</span>`,
+            },
+          ]
+        : []),
+      {
+        label: 'Thời gian',
+        valueHtml: `${escapeHtml(sentInfo.fullDate)} (GMT+7)`,
+      },
+    ];
+  } else {
+    specRowsData = [
+      ...(safeNoteTitle
+        ? [
+            {
+              label: 'Ghi chú',
+              valueHtml: safeNoteTitle,
+            },
+          ]
+        : []),
+      ...(meta?.category
+        ? [
+            {
+              label: 'Danh mục',
+              valueHtml: escapeHtml(meta.category),
+            },
+          ]
+        : []),
+      ...(meta?.projectFolder
+        ? [
+            {
+              label: 'Dự án',
+              valueHtml: escapeHtml(meta.projectFolder),
+            },
+          ]
+        : []),
+      ...(isDigest && itemCount > 0
+        ? [
+            {
+              label: 'Số lượng mục',
+              valueHtml: `<span class="fm-accent-indigo" style="color:#5856D6;font-weight:500;">${escapeHtml(String(itemCount))} mục</span>`,
+            },
+          ]
+        : []),
+      ...(dueInfo
+        ? [
+            {
+              label: 'Thời hạn',
+              valueHtml: `<span class="${isOverdue ? 'fm-accent-red' : isDueSoon ? 'fm-accent-amber' : 'fm-primary'}" style="color:${isOverdue ? '#D70015' : isDueSoon ? '#C93400' : '#1D1D1F'};font-weight:500;">${escapeHtml(dueInfo.fullDate)}${relDue ? ` &middot; ${escapeHtml(relDue.label)}` : ''}</span>`,
+            },
+          ]
+        : []),
+      ...(safeTo
+        ? [
+            {
+              label: 'Người nhận',
+              valueHtml: `<span class="fm-primary" style="color:#1D1D1F;text-decoration:none;">${safeTo}</span>`,
+            },
+          ]
+        : []),
+      {
+        label: 'Gửi lúc',
+        valueHtml: `${escapeHtml(sentInfo.fullDate)} (GMT+7)`,
+      },
+    ];
+  }
 
   const specRowsHtml = specRowsData
     .map((row, idx) =>
@@ -836,6 +1302,12 @@ function buildReminderEmailHtml({
       })
     )
     .join('');
+
+  const footerReassuranceHtml = isSecurityBackup
+    ? `<div class="fm-muted" style="font-family:${FONT_TEXT};font-size:12px;font-weight:400;line-height:18px;color:#86868B;margin-top:4px;">
+                Buyo vận hành theo kiến trúc Local-First: dữ liệu và mật khẩu ứng dụng luôn lưu trên thiết bị của bạn, không lưu trữ trên máy chủ trung gian.
+              </div>`
+    : '';
 
   return `<!DOCTYPE html>
 <html lang="vi">
@@ -864,6 +1336,7 @@ function buildReminderEmailHtml({
     @media (prefers-color-scheme: dark) {
       body, .fm-canvas { background-color: #1C1C1E !important; color: #F5F5F7 !important; }
       .fm-panel { background-color: #2C2C2E !important; }
+      .fm-card { background-color: #242426 !important; border-color: #3A3A3C !important; }
       .fm-sep { border-color: #3A3A3C !important; }
       .fm-primary { color: #F5F5F7 !important; }
       .fm-body-text { color: #E5E5EA !important; }
@@ -873,17 +1346,22 @@ function buildReminderEmailHtml({
       .fm-accent-red { color: #FF453A !important; }
       .fm-accent-amber { color: #FF9F0A !important; }
       .fm-accent-indigo { color: #BF5AF2 !important; }
+      .fm-accent-teal { color: #40C8E0 !important; }
       .fm-pill-green { background-color: #132B1D !important; }
       .fm-pill-blue { background-color: #12263A !important; }
       .fm-pill-red { background-color: #351416 !important; }
       .fm-pill-amber { background-color: #332010 !important; }
       .fm-pill-indigo { background-color: #231F3D !important; }
+      .fm-pill-teal { background-color: #102B36 !important; }
+      .fm-progress-track { background-color: #3A3A3C !important; }
+      .fm-progress-fill { background-color: #30D158 !important; }
       .fm-cta { background-color: ${theme.ctaBgDark} !important; color: #FFFFFF !important; }
       .fm-cta span { color: #FFFFFF !important; }
     }
 
     [data-ogsc] .fm-canvas { background-color: #1C1C1E !important; }
     [data-ogsc] .fm-panel { background-color: #2C2C2E !important; }
+    [data-ogsc] .fm-card { background-color: #242426 !important; border-color: #3A3A3C !important; }
     [data-ogsc] .fm-sep { border-color: #3A3A3C !important; }
     [data-ogsc] .fm-primary { color: #F5F5F7 !important; }
     [data-ogsc] .fm-body-text { color: #E5E5EA !important; }
@@ -893,15 +1371,19 @@ function buildReminderEmailHtml({
     [data-ogsc] .fm-accent-red { color: #FF453A !important; }
     [data-ogsc] .fm-accent-amber { color: #FF9F0A !important; }
     [data-ogsc] .fm-accent-indigo { color: #BF5AF2 !important; }
+    [data-ogsc] .fm-accent-teal { color: #40C8E0 !important; }
     [data-ogsc] .fm-pill-green { background-color: #132B1D !important; }
     [data-ogsc] .fm-pill-blue { background-color: #12263A !important; }
     [data-ogsc] .fm-pill-red { background-color: #351416 !important; }
     [data-ogsc] .fm-pill-amber { background-color: #332010 !important; }
     [data-ogsc] .fm-pill-indigo { background-color: #231F3D !important; }
+    [data-ogsc] .fm-pill-teal { background-color: #102B36 !important; }
+    [data-ogsc] .fm-progress-track { background-color: #3A3A3C !important; }
+    [data-ogsc] .fm-progress-fill { background-color: #30D158 !important; }
     [data-ogsc] .fm-cta span { color: #FFFFFF !important; }
 
     @media only screen and (max-width: 600px) {
-      .fm-outer { padding: 24px 18px 32px 18px !important; }
+      .fm-outer { padding: 24px 16px 32px 16px !important; }
       .fm-headline { font-size: 22px !important; line-height: 28px !important; }
       .fm-panel-pad { padding: 4px 16px !important; }
       .fm-row-l, .fm-row-v { display: block !important; width: 100% !important; text-align: left !important; padding-right: 0 !important; }
@@ -910,8 +1392,8 @@ function buildReminderEmailHtml({
     }
   </style>
 </head>
-<body id="body" class="fm-canvas" data-mail-type="${resolvedType}" style="margin:0;padding:0;background-color:#FFFFFF;font-family:${FONT_TEXT};color:#1D1D1F;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;">
-  <div style="display:none;max-height:0;overflow:hidden;opacity:0;font-size:1px;line-height:1px;color:transparent;">
+<body id="body" class="fm-canvas" data-mail-type="${escapeAttr(resolvedType)}" style="margin:0;padding:0;background-color:#FFFFFF;font-family:${FONT_TEXT};color:#1D1D1F;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;">
+  <div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;font-size:1px;line-height:1px;color:transparent;">
     ${escapeHtml(preheaderText)}&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;
   </div>
 
@@ -919,18 +1401,18 @@ function buildReminderEmailHtml({
     <tr>
       <td align="center" class="fm-outer" style="padding:36px 24px 40px 24px;">
 
-        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;width:100%;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:580px;width:100%;">
 
           <!-- Apple-style Minimal Brand Bar with Tinted Status Pill -->
           <tr>
-            <td style="padding:0 0 28px 0;">
+            <td style="padding:0 0 26px 0;">
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
                 <tr>
                   <td align="left" valign="middle">
                     <table role="presentation" cellpadding="0" cellspacing="0" border="0">
                       <tr>
                         <td valign="middle" style="padding-right:10px;">
-                          <img src="${logoUrl}" width="32" height="32" alt="Buyo" style="display:block;width:32px;height:32px;border-radius:50%;border:0;outline:none;text-decoration:none;" />
+                          <img src="${safeLogoUrl}" width="32" height="32" alt="B" style="display:block;width:32px;height:32px;border-radius:50%;background-color:#0071E3;color:#FFFFFF;font-family:${FONT_DISPLAY};font-size:15px;font-weight:700;line-height:32px;text-align:center;border:0;outline:none;text-decoration:none;" />
                         </td>
                         <td valign="middle">
                           <div class="fm-primary" style="font-family:${FONT_DISPLAY};font-size:15px;font-weight:600;line-height:19px;letter-spacing:-0.016em;color:#1D1D1F;">
@@ -945,7 +1427,7 @@ function buildReminderEmailHtml({
                   </td>
                   <td align="right" valign="middle" style="white-space:nowrap;">
                     <span class="${theme.pillClass} ${theme.accentClass}" style="display:inline-block;padding:4px 11px;border-radius:980px;background-color:${theme.pillBgLight};font-family:${FONT_TEXT};font-size:12px;font-weight:600;line-height:16px;letter-spacing:-0.008em;color:${theme.accentLight};">
-                      ${theme.statusLabel}
+                      ${statusPillText}
                     </span>
                   </td>
                 </tr>
@@ -962,14 +1444,11 @@ function buildReminderEmailHtml({
             </td>
           </tr>
 
-          <!-- Contextual Callout Banner (Overdue / Due Soon / Task Focus) -->
-          ${calloutBannerHtml}
+          <!-- Type-Specific Hero / Callout / Progress / Spotlight Block -->
+          ${heroBlockHtml}
 
-          <!-- Clean Editorial Body -->
-          ${introHtml ? `<tr><td style="padding:0 0 ${scannableListHtml ? '16px' : '24px'} 0;">${introHtml}</td></tr>` : ''}
-
-          <!-- Scannable Apple Checklist / Itemized Panel -->
-          ${scannableListHtml ? `<tr><td style="padding:0 0 24px 0;">${scannableListHtml}</td></tr>` : ''}
+          <!-- Editorial Body / Apple Notes Card / Scannable Checklist -->
+          ${bodyContentHtml}
 
           <!-- Apple-style Soft Neutral Summary Panel -->
           <tr>
@@ -988,11 +1467,11 @@ function buildReminderEmailHtml({
 
           <!-- Apple Pill CTA Button (explicit white span so Gmail never turns link black) -->
           <tr>
-            <td style="padding:0 0 36px 0;">
+            <td style="padding:0 0 34px 0;">
               <table role="presentation" cellpadding="0" cellspacing="0" border="0">
                 <tr>
                   <td align="left">
-                    <a href="${workspaceUrl}" target="_blank" rel="noopener noreferrer" class="fm-cta" style="display:inline-block;padding:11px 24px;background-color:${theme.ctaBgLight};color:#FFFFFF !important;font-family:${FONT_TEXT};font-size:14px;font-weight:500;line-height:20px;letter-spacing:-0.01em;text-decoration:none;border-radius:980px;">
+                    <a href="${safeActionUrl}" target="_blank" rel="noopener noreferrer" class="fm-cta" style="display:inline-block;padding:11px 24px;background-color:${theme.ctaBgLight};color:#FFFFFF !important;font-family:${FONT_TEXT};font-size:14px;font-weight:500;line-height:20px;letter-spacing:-0.01em;text-decoration:none;border-radius:980px;">
                       <span style="color:#FFFFFF;text-decoration:none;">${theme.ctaLabel}</span>
                     </a>
                   </td>
@@ -1009,8 +1488,9 @@ function buildReminderEmailHtml({
               </div>
               <div class="fm-muted" style="font-family:${FONT_TEXT};font-size:12px;font-weight:400;line-height:18px;color:#86868B;margin-top:2px;">
                 Email được gửi tự động từ cấu hình SMTP cá nhân trên
-                <a href="${workspaceUrl}" target="_blank" rel="noopener noreferrer" class="fm-accent-blue" style="color:#0071E3;text-decoration:none;"><span style="color:#0071E3;text-decoration:none;">buyo-studio.vercel.app</span></a>.
+                <a href="${safeWorkspaceUrl}" target="_blank" rel="noopener noreferrer" class="fm-accent-blue" style="color:#0071E3;text-decoration:none;"><span style="color:#0071E3;text-decoration:none;">buyo-studio.vercel.app</span></a>.
               </div>
+              ${footerReassuranceHtml}
             </td>
           </tr>
 
@@ -1022,6 +1502,16 @@ function buildReminderEmailHtml({
 </body>
 </html>`;
 }
+
+export {
+  buildReminderEmailHtml,
+  resolveMailType,
+  formatRelativeDueBadge,
+  parseListItemsFromText,
+  sanitizeActionUrl,
+  CANONICAL_MAIL_TYPES,
+  MAIL_TYPE_THEMES,
+};
 
 function getPortCandidates(primaryPort) {
   if (primaryPort === 465) return [465, 587];

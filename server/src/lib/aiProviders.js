@@ -178,6 +178,10 @@ const AI_PROVIDERS = {
     label: 'MiniMax',
     protocol: 'openai-compatible',
     baseUrl: 'https://api.minimaxi.chat/v1',
+    regionalBaseUrls: [
+      'https://api.minimaxi.chat/v1',
+      'https://api.minimax.io/v1',
+    ],
     defaultModel: 'MiniMax-Text-01',
     fallbackModels: ['MiniMax-Text-01', 'abab6.5s-chat'],
     capabilities: { text: true, vision: false, audio: false },
@@ -253,6 +257,36 @@ const AI_PROVIDERS = {
     capabilities: { text: true, vision: true, audio: false },
     supportsModelsEndpoint: true,
   },
+  replicate: {
+    id: 'replicate',
+    label: 'Replicate',
+    protocol: 'openai-compatible',
+    baseUrl: 'https://api.replicate.com/v1',
+    defaultModel: 'meta/meta-llama-3-70b-instruct',
+    fallbackModels: ['meta/meta-llama-3-70b-instruct', 'anthropic/claude-3.7-sonnet'],
+    capabilities: { text: true, vision: true, audio: false },
+    supportsModelsEndpoint: true,
+  },
+  chutes: {
+    id: 'chutes',
+    label: 'Chutes AI',
+    protocol: 'openai-compatible',
+    baseUrl: 'https://llm.chutes.ai/v1',
+    defaultModel: 'deepseek-ai/DeepSeek-V3-0324',
+    fallbackModels: ['deepseek-ai/DeepSeek-V3-0324', 'Qwen/Qwen3-235B-A22B'],
+    capabilities: { text: true, vision: true, audio: false },
+    supportsModelsEndpoint: true,
+  },
+  voyage: {
+    id: 'voyage',
+    label: 'Voyage AI',
+    protocol: 'openai-compatible',
+    baseUrl: 'https://api.voyageai.com/v1',
+    defaultModel: 'voyage-3.5',
+    fallbackModels: ['voyage-3.5', 'voyage-3-lite'],
+    capabilities: { text: true, vision: false, audio: false },
+    supportsModelsEndpoint: true,
+  },
   custom: {
     id: 'custom',
     label: 'Endpoint tùy chỉnh',
@@ -267,7 +301,9 @@ const AI_PROVIDERS = {
 
 const BUILTIN_PROVIDER_IDS = new Set(Object.keys(AI_PROVIDERS).filter((k) => k !== 'custom'));
 
-const ZHIPU_DOT_KEY_RE = /^[a-f0-9]{32}\.[A-Za-z0-9]{10,}$/;
+const ZHIPU_DOT_KEY_RE = /^[a-f0-9]{32}\.[A-Za-z0-9]{10,128}$/;
+const TOGETHER_HEX64_RE = /^[a-f0-9]{64}$/i;
+const MINIMAX_JWT_RE = /^eyJ[A-Za-z0-9_-]{8,512}\.[A-Za-z0-9_-]{8,1024}\.[A-Za-z0-9_-]{8,512}$/;
 
 function isValidProviderId(value) {
   return typeof value === 'string' && Object.prototype.hasOwnProperty.call(AI_PROVIDERS, value);
@@ -291,12 +327,16 @@ function classifyKeyPrefix(rawKey) {
   if (key.startsWith('gsk_')) return { provider: 'groq', confidence: 'exact', candidates: ['groq'] };
   if (key.startsWith('pplx-')) return { provider: 'perplexity', confidence: 'exact', candidates: ['perplexity'] };
   if (key.startsWith('fw_')) return { provider: 'fireworks', confidence: 'exact', candidates: ['fireworks'] };
-  if (key.startsWith('tgp_v1_')) return { provider: 'together', confidence: 'exact', candidates: ['together'] };
+  if (key.startsWith('tgp_v1_') || TOGETHER_HEX64_RE.test(key)) return { provider: 'together', confidence: 'exact', candidates: ['together'] };
   if (key.startsWith('csk-')) return { provider: 'cerebras', confidence: 'exact', candidates: ['cerebras'] };
   if (key.startsWith('nvapi-')) return { provider: 'nvidia', confidence: 'exact', candidates: ['nvidia'] };
   if (key.startsWith('hf_')) return { provider: 'huggingface', confidence: 'exact', candidates: ['huggingface'] };
   if (key.startsWith('ghp_') || key.startsWith('github_pat_')) return { provider: 'github', confidence: 'exact', candidates: ['github'] };
+  if (key.startsWith('r8_')) return { provider: 'replicate', confidence: 'exact', candidates: ['replicate'] };
+  if (key.startsWith('cpk_')) return { provider: 'chutes', confidence: 'exact', candidates: ['chutes'] };
+  if (key.startsWith('pa-')) return { provider: 'voyage', confidence: 'exact', candidates: ['voyage'] };
   if (ZHIPU_DOT_KEY_RE.test(key)) return { provider: 'zhipu', confidence: 'exact', candidates: ['zhipu'] };
+  if (MINIMAX_JWT_RE.test(key)) return { provider: 'minimax', confidence: 'exact', candidates: ['minimax'] };
   if (key.startsWith('sk-')) {
     return {
       provider: 'openai',
@@ -304,7 +344,7 @@ function classifyKeyPrefix(rawKey) {
       candidates: ['openai', 'deepseek', 'qwen', 'moonshot', 'siliconflow', 'novita', 'minimax', 'openrouter', 'deepinfra'],
     };
   }
-  return { provider: null, confidence: 'unknown', candidates: ['mistral', 'cohere', 'zhipu', 'sambanova', 'deepinfra'] };
+  return { provider: null, confidence: 'unknown', candidates: ['mistral', 'cohere', 'zhipu', 'sambanova', 'deepinfra', 'together'] };
 }
 
 function stripTrailingSlashes(value) {
@@ -509,6 +549,10 @@ function redactAllProviderSecrets(text) {
     .replace(/nvapi-[0-9A-Za-z_-]{10,}/g, '[REDACTED_KEY]')
     .replace(/hf_[0-9A-Za-z_-]{10,}/g, '[REDACTED_KEY]')
     .replace(/(?:ghp_|github_pat_)[0-9A-Za-z_]{10,}/g, '[REDACTED_KEY]')
+    .replace(/r8_[0-9A-Za-z_-]{10,}/g, '[REDACTED_KEY]')
+    .replace(/cpk_[0-9A-Za-z._-]{10,}/g, '[REDACTED_KEY]')
+    .replace(/pa-[0-9A-Za-z_-]{10,}/g, '[REDACTED_KEY]')
+    .replace(/eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g, '[REDACTED_KEY]')
     .replace(/\b[a-f0-9]{32}\.[A-Za-z0-9]{10,}\b/g, '[REDACTED_KEY]')
     .replace(/([?&]key=)[^&\s]+/gi, '$1[REDACTED_KEY]')
     .replace(/(Bearer\s+)[A-Za-z0-9._-]{8,}/gi, '$1[REDACTED_KEY]');

@@ -147,7 +147,13 @@ function isJsonApiPayload(data: unknown): data is Record<string, any> {
  * Automatically falls back to `VITE_API_URL` only when same-origin `/api` is unavailable.
  */
 function isRenderFreeHost(baseUrl: string): boolean {
-  return /(^https?:\/\/)?[^/]*\.onrender\.com(\/|$)/i.test(baseUrl);
+  try {
+    const candidate = /^https?:\/\//i.test(baseUrl) ? baseUrl : `https://${baseUrl}`;
+    const hostname = new URL(candidate).hostname.toLowerCase();
+    return hostname === 'onrender.com' || hostname.endsWith('.onrender.com');
+  } catch {
+    return false;
+  }
 }
 
 async function postSmtpEndpoint<T = Record<string, any>>(
@@ -766,7 +772,7 @@ class ReminderService {
 
     playAppleChime();
 
-    const titlePrefix = isOverdue ? '⚠️ Nhắc nhở quá hạn: ' : '⏰ Nhắc nhở: ';
+    const titlePrefix = isOverdue ? 'Nhắc nhở quá hạn: ' : 'Nhắc nhở: ';
     const LOCKED_NOTE_MASK = '[Ghi chú đã khóa bằng mã PIN]';
     const plainContent = note.isLocked ? LOCKED_NOTE_MASK : stripHtmlToText(note.content);
 
@@ -853,7 +859,7 @@ class ReminderService {
         meta: { category: 'Ghi chú nhanh', priority: isOverdue ? 'urgent' : 'normal' },
       }).then((res) => {
         if (res.success) {
-          toast.success(`📧 Đã gửi email nhắc việc tới ${targetEmail}`, { id: `email-sent-${note.id}` });
+          toast.success(`Đã gửi email nhắc việc tới ${targetEmail}`, { id: `email-sent-${note.id}` });
         }
       }).catch((err) => {
         console.warn('Auto send note reminder email failed:', err);
@@ -875,7 +881,7 @@ class ReminderService {
 
     playAppleChime();
 
-    const titlePrefix = isOverdue ? '⚠️ Nhắc việc quá hạn: ' : '⏰ Nhắc việc: ';
+    const titlePrefix = isOverdue ? 'Nhắc việc quá hạn: ' : 'Nhắc việc: ';
     const safeTaskText = note.isLocked ? '[Ghi chú đã khóa bằng mã PIN]' : task.taskText;
 
     // 1. Desktop Notification
@@ -962,7 +968,7 @@ class ReminderService {
         meta: { category: 'Đầu việc ghi chú', priority: isOverdue ? 'urgent' : 'high' },
       }).then((res) => {
         if (res.success) {
-          toast.success(`📧 Đã gửi email nhắc việc tới ${targetEmail}`, { id: `email-sent-task-${task.id}` });
+          toast.success(`Đã gửi email nhắc việc tới ${targetEmail}`, { id: `email-sent-task-${task.id}` });
         }
       }).catch((err) => {
         console.warn('Auto send task reminder email failed:', err);

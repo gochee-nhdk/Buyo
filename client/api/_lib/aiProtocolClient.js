@@ -9,8 +9,27 @@ import {
   redactAllProviderSecrets,
 } from './aiProviders.js';
 
-const DISCOVER_TIMEOUT_MS = 5500;
+const DISCOVER_TIMEOUT_MS = 6500;
+const QUOTA_OR_BALANCE_MESSAGE = 'Khóa hợp lệ nhưng tài khoản đang hết số dư hoặc chạm hạn mức';
 const SAFE_MODEL_ID_RE = /^[a-zA-Z0-9._:/-]{1,160}$/;
+
+function isAuthRejectionMessage(msg) {
+  return /api.?key|unauthoriz|unauthenticat|invalid.?token|invalid.?credential|permission.?denied|forbidden|auth/i.test(
+    String(msg || ''),
+  );
+}
+
+function isInvalidModelAuthProof(status, errorMessage) {
+  const msg = String(errorMessage || '').toLowerCase();
+  if (isAuthRejectionMessage(msg)) return false;
+  if (status === 404) {
+    return /model|not.?found|does not exist|no such|unknown/i.test(msg) || !msg || msg === 'http 404';
+  }
+  if (status === 400) {
+    return /model|unsupported|invalid_request_error|not.?found|does not exist|decommissioned|deprecated/i.test(msg);
+  }
+  return false;
+}
 
 export function sanitizeModelId(model) {
   const clean = String(model || '').trim();
@@ -170,6 +189,21 @@ export async function probeModelsEndpoint(
       });
       if (!authRes.ok) {
         const latencyMs = Math.max(1, Date.now() - startedAt);
+        if (authRes.status === 402 || authRes.status === 429) {
+          return {
+            ok: true,
+            quotaLimited: true,
+            status: authRes.status,
+            provider: providerId,
+            providerLabel: cfg.label,
+            model: cfg.defaultModel,
+            availableModels: [...cfg.fallbackModels],
+            capabilities: cfg.capabilities,
+            latencyMs,
+            resolvedBaseUrl: resolved.url,
+            error: QUOTA_OR_BALANCE_MESSAGE,
+          };
+        }
         const errJson = await authRes.json().catch(() => ({}));
         const errMsg = errJson?.error?.message || errJson?.message || `HTTP ${authRes.status}`;
         return {
@@ -204,6 +238,22 @@ export async function probeModelsEndpoint(
       };
     }
 
+    if (res.status === 402 || res.status === 429) {
+      return {
+        ok: true,
+        quotaLimited: true,
+        status: res.status,
+        provider: providerId,
+        providerLabel: cfg.label,
+        model: cfg.defaultModel,
+        availableModels: [...cfg.fallbackModels],
+        capabilities: cfg.capabilities,
+        latencyMs,
+        resolvedBaseUrl: resolved.url,
+        error: QUOTA_OR_BALANCE_MESSAGE,
+      };
+    }
+
     // Restricted-scope key fallback (e.g. OpenAI sk-proj- without api.model.read returning 403, or gateways returning 404/400 on /models)
     if (
       (res.status === 403 || res.status === 404 || (res.status === 400 && !cfg.supportsModelsEndpoint)) &&
@@ -211,42 +261,74 @@ export async function probeModelsEndpoint(
       providerId !== 'openrouter' &&
       !externalSignal?.aborted
     ) {
-      const remaining = Math.max(1500, timeoutMs - (Date.now() - startedAt));
-      const fallbackProbe = await invokeProviderText({
-        provider: providerId,
-        apiKey,
-        model: cfg.defaultModel,
-        baseUrl: resolved.url,
-        userPrompt: 'OK',
-        maxTokens: 1,
-        temperature: 0,
-        timeoutMs: remaining,
-        externalSignal,
-      });
-      const totalLatency = Math.max(1, Date.now() - startedAt);
-      if (fallbackProbe.ok) {
-        return {
-          ok: true,
+      const fallbackCandidates = Array.from(
+        new Set([cfg.defaultModel, ...(cfg.fallbackModels || [])]),
+      )
+        .filter(Boolean)
+        .slice(0, 2);
+      let authProvenByModelError = false;
+
+      for (const candidateModel of fallbackCandidates) {
+        if (externalSignal?.aborted) break;
+        const remaining = Math.max(1500, timeoutMs - (Date.now() - startedAt));
+        const fallbackProbe = await invokeProviderText({
           provider: providerId,
-          providerLabel: cfg.label,
-          model: cfg.defaultModel,
-          availableModels: [...cfg.fallbackModels],
-          capabilities: cfg.capabilities,
-          latencyMs: totalLatency,
-          resolvedBaseUrl: resolved.url,
-        };
+          apiKey,
+          model: candidateModel,
+          baseUrl: resolved.url,
+          userPrompt: 'OK',
+          maxTokens: 1,
+          temperature: 0,
+          timeoutMs: remaining,
+          externalSignal,
+        });
+        const totalLatency = Math.max(1, Date.now() - startedAt);
+        if (fallbackProbe.ok) {
+          return {
+            ok: true,
+            provider: providerId,
+            providerLabel: cfg.label,
+            model: candidateModel,
+            availableModels: [...cfg.fallbackModels],
+            capabilities: cfg.capabilities,
+            latencyMs: totalLatency,
+            resolvedBaseUrl: resolved.url,
+          };
+        }
+        if (fallbackProbe.status === 402 || fallbackProbe.status === 429) {
+          return {
+            ok: true,
+            quotaLimited: true,
+            status: fallbackProbe.status,
+            provider: providerId,
+            providerLabel: cfg.label,
+            model: candidateModel,
+            availableModels: [...cfg.fallbackModels],
+            capabilities: cfg.capabilities,
+            latencyMs: totalLatency,
+            resolvedBaseUrl: resolved.url,
+            error: QUOTA_OR_BALANCE_MESSAGE,
+          };
+        }
+        if (isInvalidModelAuthProof(fallbackProbe.status, fallbackProbe.error)) {
+          authProvenByModelError = true;
+          continue;
+        }
+        if (fallbackProbe.status === 401 || fallbackProbe.status === 403) {
+          break;
+        }
       }
-      if (fallbackProbe.status === 429) {
+
+      if (authProvenByModelError) {
         return {
           ok: true,
-          quotaLimited: true,
-          status: 429,
+          authProvenByFallback: true,
           provider: providerId,
           providerLabel: cfg.label,
           model: cfg.defaultModel,
           availableModels: [...cfg.fallbackModels],
           capabilities: cfg.capabilities,
-          latencyMs: totalLatency,
+          latencyMs: Math.max(1, Date.now() - startedAt),
           resolvedBaseUrl: resolved.url,
         };
       }
@@ -344,7 +426,7 @@ export async function invokeProviderText({
 
     if (res.status === 400) {
       const firstErrJson = await res.json().catch(() => ({}));
-      const firstErrMsg = firstErrJson?.error?.message || firstErrJson?.message || `HTTP 400`;
+      const firstErrMsg = firstErrJson?.error?.message || firstErrJson?.message || 'HTTP 400';
       const retryBody = buildCompatRetryBody(body, firstErrMsg);
       if (retryBody) {
         res = await fetch(`${resolved.url}/chat/completions`, {
@@ -544,9 +626,13 @@ export async function invokeProviderAudio({
 async function raceCandidateTargets(targets, cleanKey, timeoutMs = DISCOVER_TIMEOUT_MS) {
   const raceController = new AbortController();
   const settledResults = [];
+  const prioritizedTargets = [
+    ...targets.filter((t) => !t.isRegionalVariant),
+    ...targets.filter((t) => t.isRegionalVariant),
+  ];
 
   return new Promise((resolve) => {
-    let remaining = targets.length;
+    let remaining = prioritizedTargets.length;
     let resolvedEarly = false;
 
     if (remaining === 0) {
@@ -554,7 +640,7 @@ async function raceCandidateTargets(targets, cleanKey, timeoutMs = DISCOVER_TIME
       return;
     }
 
-    for (const target of targets) {
+    for (const target of prioritizedTargets) {
       probeModelsEndpoint(target.provider, cleanKey, target.baseUrl, timeoutMs, raceController.signal)
         .then((res) => {
           const enriched = {
@@ -618,16 +704,30 @@ export async function discoverApiKeyOnServer({ apiKey, provider, baseUrl }) {
         latencyMs: probe.latencyMs,
         resolvedBaseUrl: probe.resolvedBaseUrl || check.url,
         message: probe.quotaLimited
-          ? `Đã nhận diện: ${AI_PROVIDERS.custom.label} (đang giới hạn hạn mức 429).`
+          ? QUOTA_OR_BALANCE_MESSAGE
           : `Đã nhận diện: ${AI_PROVIDERS.custom.label} • ${probe.model} • ${probe.latencyMs}ms`,
+      };
+    }
+    if (probe.status === 402 || probe.status === 429) {
+      return {
+        matched: true,
+        status: 'quota_exceeded',
+        provider: 'custom',
+        providerLabel: AI_PROVIDERS.custom.label,
+        model: AI_PROVIDERS.custom.defaultModel,
+        availableModels: AI_PROVIDERS.custom.fallbackModels,
+        capabilities: AI_PROVIDERS.custom.capabilities,
+        latencyMs: probe.latencyMs,
+        resolvedBaseUrl: probe.resolvedBaseUrl || check.url,
+        message: QUOTA_OR_BALANCE_MESSAGE,
       };
     }
     return {
       matched: false,
-      status: probe.status === 429 ? 'quota_exceeded' : probe.status === 401 || probe.status === 403 ? 'invalid' : 'network_error',
+      status: probe.status === 401 || probe.status === 403 ? 'invalid' : 'network_error',
       provider: 'custom',
       providerLabel: AI_PROVIDERS.custom.label,
-      availableModels: AI_PROVIDERS.custom.fallbackModels,
+      availableModels: [],
       capabilities: AI_PROVIDERS.custom.capabilities,
       latencyMs: probe.latencyMs,
       message: probe.error || 'Không thể kết nối Endpoint tùy chỉnh.',
@@ -680,7 +780,7 @@ export async function discoverApiKeyOnServer({ apiKey, provider, baseUrl }) {
               message: `Đã nhận diện: ${cfg.label} • ${m} • ${latencyMs}ms`,
             };
           }
-          if (r.status === 429) {
+          if (r.status === 402 || r.status === 429) {
             return {
               matched: true,
               status: 'quota_exceeded',
@@ -690,7 +790,7 @@ export async function discoverApiKeyOnServer({ apiKey, provider, baseUrl }) {
               availableModels: cfg.fallbackModels,
               capabilities: cfg.capabilities,
               latencyMs: Math.max(1, Date.now() - probeStart),
-              message: 'Đã nhận diện Google Gemini (Vertex Express) nhưng khóa đang hết hạn mức (429).',
+              message: QUOTA_OR_BALANCE_MESSAGE,
             };
           }
         } catch (_) {
@@ -704,7 +804,7 @@ export async function discoverApiKeyOnServer({ apiKey, provider, baseUrl }) {
         status: 'invalid',
         provider: 'gemini',
         providerLabel: cfg.label,
-        availableModels: cfg.fallbackModels,
+        availableModels: [],
         capabilities: cfg.capabilities,
         latencyMs: Date.now() - startedAt,
         message: 'Khóa Vertex AI Express (AQ.) không hợp lệ hoặc không phản hồi.',
@@ -723,7 +823,7 @@ export async function discoverApiKeyOnServer({ apiKey, provider, baseUrl }) {
         timeoutMs: DISCOVER_TIMEOUT_MS,
       });
       const latencyMs = Math.max(1, Date.now() - probeStart);
-      if (textProbe.ok) {
+      if (textProbe.ok || isInvalidModelAuthProof(textProbe.status, textProbe.error)) {
         return {
           matched: true,
           status: 'active',
@@ -736,13 +836,25 @@ export async function discoverApiKeyOnServer({ apiKey, provider, baseUrl }) {
           message: `Đã nhận diện: ${cfg.label} • ${cfg.defaultModel} • ${latencyMs}ms`,
         };
       }
+      if (textProbe.status === 402 || textProbe.status === 429) {
+        return {
+          matched: true,
+          status: 'quota_exceeded',
+          provider: single,
+          providerLabel: cfg.label,
+          model: cfg.defaultModel,
+          availableModels: cfg.fallbackModels,
+          capabilities: cfg.capabilities,
+          latencyMs,
+          message: QUOTA_OR_BALANCE_MESSAGE,
+        };
+      }
       return {
-        matched: textProbe.status === 429,
-        status: textProbe.status === 429 ? 'quota_exceeded' : textProbe.status === 401 || textProbe.status === 403 ? 'invalid' : 'network_error',
+        matched: false,
+        status: textProbe.status === 401 || textProbe.status === 403 ? 'invalid' : 'network_error',
         provider: single,
         providerLabel: cfg.label,
-        model: cfg.defaultModel,
-        availableModels: cfg.fallbackModels,
+        availableModels: [],
         capabilities: cfg.capabilities,
         latencyMs,
         message: textProbe.error || `Không thể xác thực khóa ${cfg.label}.`,
@@ -772,7 +884,7 @@ export async function discoverApiKeyOnServer({ apiKey, provider, baseUrl }) {
     };
   }
 
-  const quotaHit = results.find((r) => r.quotaLimited || r.status === 429);
+  const quotaHit = results.find((r) => r.quotaLimited || r.status === 402 || r.status === 429);
   if (quotaHit) {
     const cfg = getProviderConfig(quotaHit.provider);
     const resolvedBaseUrl =
@@ -787,7 +899,7 @@ export async function discoverApiKeyOnServer({ apiKey, provider, baseUrl }) {
       capabilities: cfg.capabilities,
       latencyMs: quotaHit.latencyMs,
       ...(resolvedBaseUrl ? { resolvedBaseUrl } : {}),
-      message: `Đã nhận diện: ${cfg.label} (đang giới hạn hạn mức 429).`,
+      message: QUOTA_OR_BALANCE_MESSAGE,
     };
   }
 
@@ -800,8 +912,7 @@ export async function discoverApiKeyOnServer({ apiKey, provider, baseUrl }) {
       status: 'invalid',
       provider: fallbackProvider,
       providerLabel: fallbackCfg.label,
-      model: fallbackCfg.defaultModel,
-      availableModels: fallbackCfg.fallbackModels,
+      availableModels: [],
       capabilities: fallbackCfg.capabilities,
       latencyMs: Date.now() - startedAt,
       message:
@@ -815,8 +926,7 @@ export async function discoverApiKeyOnServer({ apiKey, provider, baseUrl }) {
     status: 'network_error',
     provider: fallbackProvider,
     providerLabel: fallbackCfg.label,
-    model: fallbackCfg.defaultModel,
-    availableModels: fallbackCfg.fallbackModels,
+    availableModels: [],
     capabilities: fallbackCfg.capabilities,
     latencyMs: Date.now() - startedAt,
     message: 'Không thể kết nối tới nhà cung cấp AI (lỗi mạng hoặc quá thời gian).',
@@ -830,7 +940,7 @@ export async function verifyNonGeminiKey({ provider, apiKey, model, baseUrl }) {
   let chosenModel = sanitizeModelId(model) || cfg.defaultModel;
 
   if (cfg.supportsModelsEndpoint) {
-    const disc = await probeModelsEndpoint(provider, apiKey, baseUrl, 5500);
+    const disc = await probeModelsEndpoint(provider, apiKey, baseUrl, DISCOVER_TIMEOUT_MS);
     if (disc.ok && !disc.quotaLimited) {
       availableModels = disc.availableModels;
       if (!sanitizeModelId(model) || !availableModels.includes(chosenModel)) {
@@ -852,7 +962,7 @@ export async function verifyNonGeminiKey({ provider, apiKey, model, baseUrl }) {
         },
       };
     }
-    if (disc.quotaLimited || disc.status === 429) {
+    if (disc.quotaLimited || disc.status === 402 || disc.status === 429) {
       return {
         httpStatus: 200,
         body: {
@@ -864,7 +974,7 @@ export async function verifyNonGeminiKey({ provider, apiKey, model, baseUrl }) {
           availableModels,
           capabilities: cfg.capabilities,
           latencyMs: disc.latencyMs,
-          message: 'Hết hạn mức yêu cầu (Quota 429) - Hệ thống sẽ tự động chuyển khóa dự phòng.',
+          message: QUOTA_OR_BALANCE_MESSAGE,
         },
       };
     }
@@ -894,7 +1004,7 @@ export async function verifyNonGeminiKey({ provider, apiKey, model, baseUrl }) {
     timeoutMs: 8000,
   });
   const latencyMs = Math.max(1, Date.now() - startedAt);
-  if (probe.ok) {
+  if (probe.ok || isInvalidModelAuthProof(probe.status, probe.error)) {
     return {
       httpStatus: 200,
       body: {
@@ -910,7 +1020,7 @@ export async function verifyNonGeminiKey({ provider, apiKey, model, baseUrl }) {
       },
     };
   }
-  if (probe.status === 429) {
+  if (probe.status === 402 || probe.status === 429) {
     return {
       httpStatus: 200,
       body: {
@@ -919,7 +1029,7 @@ export async function verifyNonGeminiKey({ provider, apiKey, model, baseUrl }) {
         provider,
         providerLabel: cfg.label,
         latencyMs,
-        message: 'Hết hạn mức yêu cầu (Quota 429) - Hệ thống sẽ tự động chuyển khóa dự phòng.',
+        message: QUOTA_OR_BALANCE_MESSAGE,
       },
     };
   }
