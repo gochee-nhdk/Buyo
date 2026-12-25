@@ -155,6 +155,7 @@ import {
   isZaloEligiblePhone,
   normalizePhoneKey,
 } from './quick-note/noteRichEntities';
+import { detectMarkdown, convertMarkdownToNoteHtml } from './quick-note/noteMarkdown';
 import { dataUrlToBlob } from './quick-note/documentParsers';
 import {
   isOfficePreviewableExtension,
@@ -3660,29 +3661,113 @@ export const QuickNoteWindow: React.FC = () => {
 
   const handleEditorPaste = (e: React.ClipboardEvent<HTMLDivElement>) => {
     const text = e.clipboardData.getData('text/plain');
-    if (text && !e.clipboardData.types.includes('Files')) {
-      e.preventDefault();
-      const targetEl = editorRef.current;
-      if (targetEl) {
-        const sel = window.getSelection();
-        const anchorEl = sel?.anchorNode
-          ? (sel.anchorNode.nodeType === Node.ELEMENT_NODE
-              ? (sel.anchorNode as HTMLElement)
-              : sel.anchorNode.parentElement)
-          : null;
-        const currentBlock = anchorEl?.closest('p, div, li, h1, h2, h3');
-        const blockText = (currentBlock?.textContent || '').replace(/[\u200B\u00A0]/g, '').trim();
-        const editorPlain = (targetEl.innerText || '').replace(/[\u200B\u00A0]/g, '').trim();
-        // Reset stale inline color when pasting into an empty note or blank line
-        if (!editorPlain || !blockText) {
-          document.execCommand('removeFormat', false);
-          setActiveFormats((prev) => (prev.textColor === 'default' ? prev : { ...prev, textColor: 'default' }));
+    if (!text || e.clipboardData.types.includes('Files')) return;
+
+    e.preventDefault();
+    const targetEl = editorRef.current;
+    let insideCodeBlock = false;
+    if (targetEl) {
+      const sel = window.getSelection();
+      const anchorEl = sel?.anchorNode
+        ? (sel.anchorNode.nodeType === Node.ELEMENT_NODE
+            ? (sel.anchorNode as HTMLElement)
+            : sel.anchorNode.parentElement)
+        : null;
+      insideCodeBlock = Boolean(anchorEl?.closest('pre, code'));
+      const currentBlock = anchorEl?.closest('p, div, li, h1, h2, h3');
+      const blockText = (currentBlock?.textContent || '').replace(/[\u200B\u00A0]/g, '').trim();
+      const editorPlain = (targetEl.innerText || '').replace(/[\u200B\u00A0]/g, '').trim();
+      // Reset stale inline color when pasting into an empty note or blank line
+      if (!editorPlain || !blockText) {
+        document.execCommand('removeFormat', false);
+        setActiveFormats((prev) => (prev.textColor === 'default' ? prev : { ...prev, textColor: 'default' }));
+      }
+    }
+
+    const shouldAutoFormatMarkdown = !insideCodeBlock && detectMarkdown(text).isMarkdown;
+    if (shouldAutoFormatMarkdown && targetEl) {
+      const prePasteHtml = targetEl.innerHTML;
+      const formattedHtml = convertMarkdownToNoteHtml(text, { forEditor: true });
+      if (formattedHtml) {
+        const inserted = document.execCommand('insertHTML', false, formattedHtml);
+        if (!inserted) {
+          const sel = window.getSelection();
+          if (sel && sel.rangeCount > 0) {
+            const range = sel.getRangeAt(0);
+            range.deleteContents();
+            const template = document.createElement('template');
+            template.innerHTML = formattedHtml;
+            const lastNode = template.content.lastChild;
+            range.insertNode(template.content);
+            if (lastNode) {
+              range.setStartAfter(lastNode);
+              range.collapse(true);
+              sel.removeAllRanges();
+              sel.addRange(range);
+            }
+          }
         }
+
+        const nextHtml = targetEl.innerHTML;
+        const plainText = (targetEl.innerText || '').replace(/[\u200B\u00A0]/g, '').trim();
+        localContentRef.current = nextHtml;
+        if (charCountSpanRef.current) {
+          charCountSpanRef.current.textContent = String(plainText.length);
+        }
+        syncPlaceholderVisibility(nextHtml);
+
+        if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
+        debounceTimerRef.current = setTimeout(() => {
+          debounceTimerRef.current = null;
+          setLocalContent(nextHtml);
+          if (activeNoteIdRef.current) {
+            updateNote(activeNoteIdRef.current, { content: nextHtml });
+          }
+        }, 300);
+
+        if (/@|\.|:\/\/|\d{4,}/.test(text)) {
+          window.setTimeout(() => syncSmartEntitiesInEditor(), 0);
+        }
+
+        toast(
+          (t) => (
+            <span className="flex items-center gap-2 text-[13px] font-medium">
+              <span>Đã tự động định dạng Markdown</span>
+              <button
+                type="button"
+                onClick={() => {
+                  if (editorRef.current) {
+                    editorRef.current.innerHTML = prePasteHtml;
+                    const restoredPlain = (editorRef.current.innerText || '').replace(/[\u200B\u00A0]/g, '').trim();
+                    localContentRef.current = prePasteHtml;
+                    if (charCountSpanRef.current) {
+                      charCountSpanRef.current.textContent = String(restoredPlain.length);
+                    }
+                    syncPlaceholderVisibility(prePasteHtml);
+                    if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
+                    setLocalContent(prePasteHtml);
+                    if (activeNoteIdRef.current) {
+                      updateNote(activeNoteIdRef.current, { content: prePasteHtml });
+                    }
+                    editorRef.current.focus();
+                  }
+                  toast.dismiss(t.id);
+                }}
+                className="px-2 py-0.5 rounded-md bg-black/8 dark:bg-white/15 hover:bg-black/14 dark:hover:bg-white/25 text-[#0071e3] dark:text-[#2997ff] font-semibold transition-colors cursor-pointer"
+              >
+                Hoàn tác
+              </button>
+            </span>
+          ),
+          { id: 'note-md-autoformat', duration: 5000 }
+        );
+        return;
       }
-      document.execCommand('insertText', false, text);
-      if (/@|\.|:\/\/|\d{4,}/.test(text)) {
-        window.setTimeout(() => syncSmartEntitiesInEditor(), 0);
-      }
+    }
+
+    document.execCommand('insertText', false, text);
+    if (/@|\.|:\/\/|\d{4,}/.test(text)) {
+      window.setTimeout(() => syncSmartEntitiesInEditor(), 0);
     }
   };
 
@@ -6422,7 +6507,7 @@ export const QuickNoteWindow: React.FC = () => {
                     onPaste={handleEditorPaste}
                     onBlur={syncSmartEntitiesInEditor}
                     onClick={handleEditorClick}
-                    className="flex-1 w-full bg-transparent border-0 outline-none shadow-none ring-0 focus:ring-0 focus:outline-none focus:border-none font-sans text-[14.5px] leading-relaxed text-[#1d1d1f] dark:text-[#f5f5f7] p-0 pr-1 selection:bg-purple-500/25 selection:text-[#1d1d1f] dark:selection:text-white overflow-y-auto overscroll-y-contain touch-pan-y min-h-0 [&_h1]:text-2xl [&_h1]:font-bold [&_h1_*]:font-bold [&_h1]:text-[#1d1d1f] dark:[&_h1]:text-white [&_h1]:mt-3 [&_h1]:mb-1.5 [&_h1]:leading-tight [&_h2]:text-xl [&_h2]:font-bold [&_h2_*]:font-bold [&_h2]:text-[#1d1d1f] dark:[&_h2]:text-white [&_h2]:mt-2 [&_h2]:mb-1 [&_h3]:text-[17px] [&_h3]:font-semibold [&_h3_*]:font-semibold [&_h3]:text-[#1d1d1f] dark:[&_h3]:text-white [&_h3]:mt-2 [&_h3]:mb-0.5 [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:my-1.5 [&_ol]:list-decimal [&_ol]:pl-5 [&_ol]:my-1.5 [&_li]:my-0.5 [&_b]:font-bold [&_strong]:font-bold [&_i]:italic [&_em]:italic [&_u]:underline [&_s]:line-through [&_img]:!max-w-[320px] [&_img]:!max-h-[220px] [&_img]:!w-auto [&_img]:!h-auto [&_img]:object-contain [&_img]:rounded-xl [&_img]:cursor-zoom-in [&_.apple-img-wrapper]:my-1.5 [&_.apple-img-wrapper_img]:!m-0 [&_.apple-img-wrapper_img]:!p-0 [&_.apple-img-wrapper_img]:!border-0 [&_.apple-img-wrapper_img]:!shadow-none [&_.apple-img-wrapper_img]:!block cursor-text scrollbar-thin [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-black/15 dark:[&::-webkit-scrollbar-thumb]:bg-white/20 [&::-webkit-scrollbar-thumb]:rounded-full hover:[&::-webkit-scrollbar-thumb]:bg-black/30"
+                    className="flex-1 w-full bg-transparent border-0 outline-none shadow-none ring-0 focus:ring-0 focus:outline-none focus:border-none font-sans text-[14.5px] leading-relaxed text-[#1d1d1f] dark:text-[#f5f5f7] p-0 pr-1 selection:bg-purple-500/25 selection:text-[#1d1d1f] dark:selection:text-white overflow-y-auto overscroll-y-contain touch-pan-y min-h-0 [&_h1]:text-[22px] sm:[&_h1]:text-[24px] [&_h1]:font-bold [&_h1_*]:font-bold [&_h1]:text-[#1d1d1f] dark:[&_h1]:text-white [&_h1]:mt-4 [&_h1]:mb-2 [&_h1]:leading-tight [&_h2]:text-[18px] sm:[&_h2]:text-[19px] [&_h2]:font-semibold [&_h2_*]:font-semibold [&_h2]:text-[#1d1d1f] dark:[&_h2]:text-white [&_h2]:mt-4 [&_h2]:mb-1.5 [&_h2]:leading-snug [&_h3]:text-[16px] [&_h3]:font-semibold [&_h3_*]:font-semibold [&_h3]:text-[#1d1d1f] dark:[&_h3]:text-white [&_h3]:mt-3 [&_h3]:mb-1 [&_h3]:leading-snug [&_p]:my-1.5 [&_p]:leading-relaxed [&_ul]:list-disc [&_ul]:list-outside [&_ul]:pl-6 [&_ul]:my-2 [&_ul]:space-y-1 [&_ol]:list-decimal [&_ol]:list-outside [&_ol]:pl-6 [&_ol]:my-2 [&_ol]:space-y-1 [&_li]:pl-0.5 [&_li]:leading-relaxed [&_blockquote]:border-l-[3px] [&_blockquote]:border-[#0071e3]/50 dark:[&_blockquote]:border-[#2997ff]/50 [&_blockquote]:pl-3.5 [&_blockquote]:py-1 [&_blockquote]:my-2.5 [&_blockquote]:text-[#515154] dark:[&_blockquote]:text-[#aeaeb2] [&_blockquote]:italic [&_blockquote]:bg-black/[0.02] dark:[&_blockquote]:bg-white/[0.03] [&_blockquote]:rounded-r-lg [&_code]:font-mono [&_code]:text-[13px] [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:rounded [&_code]:bg-black/[0.06] dark:[&_code]:bg-white/[0.1] [&_code]:text-[#1d1d1f] dark:[&_code]:text-[#f5f5f7] [&_pre]:my-2.5 [&_pre]:p-3 [&_pre]:rounded-xl [&_pre]:bg-[#f2f2f7] dark:[&_pre]:bg-[#1c1c1e] [&_pre]:border [&_pre]:border-black/[0.06] dark:[&_pre]:border-white/[0.08] [&_pre]:overflow-x-auto [&_pre_code]:bg-transparent dark:[&_pre_code]:bg-transparent [&_pre_code]:p-0 [&_pre_code]:text-[12.5px] [&_pre_code]:leading-relaxed [&_table]:block [&_table]:max-w-full [&_table]:overflow-x-auto [&_table]:border-collapse [&_table]:my-2.5 [&_table]:text-[13.5px] [&_th]:border [&_th]:border-black/10 dark:[&_th]:border-white/15 [&_th]:bg-black/[0.04] dark:[&_th]:bg-white/[0.06] [&_th]:px-3 [&_th]:py-1.5 [&_th]:font-semibold [&_th]:text-left [&_th]:whitespace-nowrap [&_td]:border [&_td]:border-black/10 dark:[&_td]:border-white/15 [&_td]:px-3 [&_td]:py-1.5 [&_td]:align-top [&_hr]:my-4 [&_hr]:border-0 [&_hr]:border-t [&_hr]:border-black/10 dark:[&_hr]:border-white/15 [&_a]:text-[#0071e3] dark:[&_a]:text-[#2997ff] [&_a]:underline [&_a]:underline-offset-2 hover:[&_a]:opacity-80 [&_b]:font-bold [&_strong]:font-bold [&_i]:italic [&_em]:italic [&_u]:underline [&_s]:line-through [&_del]:line-through [&_img]:!max-w-[320px] [&_img]:!max-h-[220px] [&_img]:!w-auto [&_img]:!h-auto [&_img]:object-contain [&_img]:rounded-xl [&_img]:cursor-zoom-in [&_.apple-img-wrapper]:my-1.5 [&_.apple-img-wrapper_img]:!m-0 [&_.apple-img-wrapper_img]:!p-0 [&_.apple-img-wrapper_img]:!border-0 [&_.apple-img-wrapper_img]:!shadow-none [&_.apple-img-wrapper_img]:!block cursor-text scrollbar-thin [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-black/15 dark:[&::-webkit-scrollbar-thumb]:bg-white/20 [&::-webkit-scrollbar-thumb]:rounded-full hover:[&::-webkit-scrollbar-thumb]:bg-black/30"
                     style={{
                       border: 'none',
                       outline: 'none',

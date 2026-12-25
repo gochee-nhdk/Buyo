@@ -155,117 +155,21 @@ export const normalizeChecklistDraft = (raw?: string | null): string => {
   return lines.length > 0 ? lines.join('\n') : '- [ ] ';
 };
 
-const escapeHtmlText = (value: string): string =>
-  value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-
-const formatInlineMarkdown = (escaped: string): string => {
-  return escaped
-    .replace(/`([^`\n]+)`/g, '<code>$1</code>')
-    .replace(/\*\*([^*\n]+?)\*\*/g, '<strong>$1</strong>')
-    .replace(/__([^_\n]+?)__/g, '<strong>$1</strong>')
-    .replace(/(^|[\s(])\*([^*\n]+?)\*(?=$|[\s).,;:!?])/g, '$1<em>$2</em>');
-};
+import { convertMarkdownToNoteHtml } from './noteMarkdown';
 
 /**
  * Safely converts AI Writing Tools markdown output into clean, semantic HTML.
- * All raw text is HTML-escaped BEFORE inline/block markdown parsing, and the
- * final output is sanitized through DOMPurify (`sanitizeNoteHTML`).
+ * Reuses the O(n) noteMarkdown parser with headingBase=2 to preserve AI Writing Tools styling.
  */
 export const formatWritingToolResultHtml = (
   markdown: string,
   options?: { forEditor?: boolean }
 ): string => {
   if (!markdown || !markdown.trim()) return '';
-  const forEditor = Boolean(options?.forEditor);
-  const lines = markdown.replace(/\r\n/g, '\n').split('\n');
-
-  const htmlParts: string[] = [];
-  let listType: 'none' | 'ul' | 'ol' | 'checklist' = 'none';
-
-  const closeList = () => {
-    if (listType === 'ul' || listType === 'checklist') {
-      htmlParts.push('</ul>');
-    } else if (listType === 'ol') {
-      htmlParts.push('</ol>');
-    }
-    listType = 'none';
-  };
-
-  for (const rawLine of lines) {
-    const trimmed = rawLine.trim();
-
-    if (!trimmed) {
-      closeList();
-      continue;
-    }
-
-    // Markdown headings (# / ## / ###)
-    const headingMatch = trimmed.match(/^(#{1,3})\s+(.+)$/);
-    if (headingMatch) {
-      closeList();
-      const level = headingMatch[1].length;
-      const tag = level === 1 ? 'h2' : 'h3';
-      htmlParts.push(`<${tag}>${formatInlineMarkdown(escapeHtmlText(headingMatch[2].trim()))}</${tag}>`);
-      continue;
-    }
-
-    // Checkbox items: - [ ] / - [x] / * [ ] / [ ]
-    const checkboxMatch = trimmed.match(/^(?:[-*•]\s*)?\[([ xX])\]\s*(.*)$/);
-    if (checkboxMatch) {
-      const checked = checkboxMatch[1].toLowerCase() === 'x';
-      const content = formatInlineMarkdown(escapeHtmlText(checkboxMatch[2].trim()));
-      if (forEditor) {
-        closeList();
-        htmlParts.push(`<p>${checked ? '☑' : '☐'} ${content}</p>`);
-      } else {
-        if (listType !== 'checklist') {
-          closeList();
-          htmlParts.push('<ul class="apple-wt-checklist">');
-          listType = 'checklist';
-        }
-        htmlParts.push(
-          `<li class="apple-wt-check-item" data-checked="${checked ? 'true' : 'false'}"><span class="apple-wt-check-box" aria-hidden="true">${checked ? '✓' : ''}</span><span class="apple-wt-check-text">${content}</span></li>`
-        );
-      }
-      continue;
-    }
-
-    // Unordered bullets: - / * / •
-    const bulletMatch = trimmed.match(/^[-*•]\s+(.+)$/);
-    if (bulletMatch) {
-      if (listType !== 'ul') {
-        closeList();
-        htmlParts.push('<ul>');
-        listType = 'ul';
-      }
-      htmlParts.push(`<li>${formatInlineMarkdown(escapeHtmlText(bulletMatch[1].trim()))}</li>`);
-      continue;
-    }
-
-    // Numbered list: 1. / 1)
-    const orderedMatch = trimmed.match(/^\d+[.)]\s+(.+)$/);
-    if (orderedMatch) {
-      if (listType !== 'ol') {
-        closeList();
-        htmlParts.push('<ol>');
-        listType = 'ol';
-      }
-      htmlParts.push(`<li>${formatInlineMarkdown(escapeHtmlText(orderedMatch[1].trim()))}</li>`);
-      continue;
-    }
-
-    // Regular paragraph
-    closeList();
-    htmlParts.push(`<p>${formatInlineMarkdown(escapeHtmlText(trimmed))}</p>`);
-  }
-
-  closeList();
-  return sanitizeNoteHTML(htmlParts.join(''));
+  return convertMarkdownToNoteHtml(markdown, {
+    forEditor: Boolean(options?.forEditor),
+    headingBase: 2,
+  });
 };
 
 export const formatWritingToolPlainText = (markdown: string): string => {
