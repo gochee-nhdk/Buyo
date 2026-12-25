@@ -22,11 +22,12 @@ import {
   SFTrayAndArrowUp,
   SFXmark,
 } from '@/components/ui/AppleIcon';
+import { AppleListbox } from '@/components/ui/AppleListbox';
 import { Button } from '@/components/ui/button';
 import { CloseButton } from '@/components/ui/close-button';
 import { useAppleTabSpring, motionTokens } from '@/lib/motion';
 import { cn } from '@/lib/utils';
-import type { POComputedStatus, PurchaseOrderRecord } from '@/types/po';
+import type { POComputedStatus, POProjectFolder, PurchaseOrderRecord } from '@/types/po';
 import {
   addDaysToISO,
   computePOStatus,
@@ -39,6 +40,8 @@ import { usePOStore } from '@/stores/po-store';
 import { ConfirmDeleteDialog } from '@/components/ui/ConfirmDeleteDialog';
 import { ErrorBoundary } from '@/components/ui/ErrorBoundary';
 import { PODetailDrawer } from './PODetailDrawer';
+import { POFolderBar, type POFolderStat } from './POFolderBar';
+import { POFolderModal } from './POFolderModal';
 import { POManualFormModal } from './POManualFormModal';
 import { POReminderSettingsModal } from './POReminderSettingsModal';
 import type { PreparedPORow } from './POTableRow';
@@ -208,6 +211,9 @@ export interface PurchaseOrdersPageProps {
 export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(({ isActive = true, routeSearch = '' }) => {
   const {
     orders,
+    folders,
+    activeFolderId,
+    setActiveFolderId,
     loading,
     initialized,
     isUploading,
@@ -220,9 +226,17 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
     markReceived,
     toggleUnreceivedChecked,
     deleteBatchOrders,
+    createFolder,
+    updateFolder,
+    deleteFolder,
+    assignPOToFolder,
+    batchAssignPOsToFolder,
   } = usePOStore(
     useShallow((s) => ({
       orders: s.orders,
+      folders: s.folders,
+      activeFolderId: s.activeFolderId,
+      setActiveFolderId: s.setActiveFolderId,
       loading: s.loading,
       initialized: s.initialized,
       isUploading: s.isUploading,
@@ -235,6 +249,11 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
       markReceived: s.markReceived,
       toggleUnreceivedChecked: s.toggleUnreceivedChecked,
       deleteBatchOrders: s.deleteBatchOrders,
+      createFolder: s.createFolder,
+      updateFolder: s.updateFolder,
+      deleteFolder: s.deleteFolder,
+      assignPOToFolder: s.assignPOToFolder,
+      batchAssignPOsToFolder: s.batchAssignPOsToFolder,
     }))
   );
 
@@ -252,6 +271,9 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
   const [confirmBatchDeleteOpen, setConfirmBatchDeleteOpen] = useState(false);
   const [reminderModalOpen, setReminderModalOpen] = useState(false);
   const [manualFormState, setManualFormState] = useState<{ open: boolean; editingPo: PurchaseOrderRecord | null }>({ open: false, editingPo: null });
+  const [folderModalState, setFolderModalState] = useState<{ open: boolean; editingFolder: POProjectFolder | null }>({ open: false, editingFolder: null });
+  const [deletingFolder, setDeletingFolder] = useState<POProjectFolder | null>(null);
+  const [isDeletingFolder, setIsDeletingFolder] = useState(false);
   const [quickBusyId, setQuickBusyId] = useState<string | null>(null);
 
   // Column Sorting & Filtering State (Apple HIG Table Header Filters)
@@ -357,18 +379,27 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
     }
   }, [initialized, loadOrders]);
 
-  // Support deep link ?po=<id>&q=<search> without subscribing to React Router LocationContext (prevents hidden-route re-renders)
+  // Support deep link ?po=<id>&q=<search>&folder=<folderId> without subscribing to React Router LocationContext
   useEffect(() => {
     if (!isActive || !routeSearch) return;
     const params = new URLSearchParams(routeSearch);
     const poParam = params.get('po');
     const qParam = params.get('q');
+    const folderParam = params.get('folder');
     let consumed = false;
 
     if (qParam !== null) {
       setSearchQuery(qParam);
       params.delete('q');
       consumed = true;
+    }
+
+    if (folderParam) {
+      if (folderParam === 'all' || folderParam === 'unassigned' || folders.some((f) => f.id === folderParam)) {
+        setActiveFolderId(folderParam);
+        params.delete('folder');
+        consumed = true;
+      }
     }
 
     if (poParam && orders.some((o) => o.id === poParam)) {
@@ -382,7 +413,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
       const nextUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ''}${window.location.hash}`;
       window.history.replaceState(window.history.state, '', nextUrl);
     }
-  }, [isActive, routeSearch, orders]);
+  }, [isActive, routeSearch, orders, folders, setActiveFolderId]);
 
   const handleFilesSelected = useCallback(
     async (rawFiles: FileList | File[]) => {
@@ -439,10 +470,22 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
 
   const todayISO = getVietnamTodayISO();
 
+  const folderById = useMemo(() => {
+    const map = new Map<string, POProjectFolder>();
+    for (const f of folders) map.set(f.id, f);
+    return map;
+  }, [folders]);
+
   const preparedRows = useMemo<PreparedPORow[]>(() => {
     return orders.map((po) => {
+      const folder = po.folderId ? folderById.get(po.folderId) : undefined;
       const cached = PREPARED_ROW_CACHE.get(po);
-      if (cached && cached.todayISO === todayISO) {
+      if (
+        cached &&
+        cached.todayISO === todayISO &&
+        cached.row.folderName === folder?.name &&
+        cached.row.folderColor === folder?.color
+      ) {
         return cached.row;
       }
       const status = computePOStatus(po, todayISO);
@@ -469,6 +512,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
           po.note || '',
           po.branchCode || '',
           po.branchAddress || '',
+          folder?.name || '',
           ...itemParts,
         ].join(' ')
       );
@@ -489,12 +533,40 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
         overdueDays: status === 'overdue' ? calcOverdueDays(po.deliveryDate, todayISO) : 0,
         branchLabel,
         vendorNameTrimmed,
+        folderName: folder?.name,
+        folderColor: folder?.color,
         searchBlob,
       };
       PREPARED_ROW_CACHE.set(po, { todayISO, row });
       return row;
     });
-  }, [orders, todayISO]);
+  }, [orders, todayISO, folderById]);
+
+  const { folderStats, unassignedCount } = useMemo(() => {
+    const stats: Record<string, POFolderStat> = {};
+    let unassigned = 0;
+    for (const row of preparedRows) {
+      const fid = row.po.folderId;
+      if (!fid || !folderById.has(fid)) {
+        unassigned++;
+        continue;
+      }
+      if (!stats[fid]) stats[fid] = { total: 0, urgent: 0 };
+      stats[fid].total++;
+      if (row.status === 'overdue' || row.status === 'due_today') {
+        stats[fid].urgent++;
+      }
+    }
+    return { folderStats: stats, unassignedCount: unassigned };
+  }, [preparedRows, folderById]);
+
+  const folderScopedRows = useMemo(() => {
+    if (activeFolderId === 'all') return preparedRows;
+    if (activeFolderId === 'unassigned') {
+      return preparedRows.filter((row) => !row.po.folderId || !folderById.has(row.po.folderId));
+    }
+    return preparedRows.filter((row) => row.po.folderId === activeFolderId);
+  }, [preparedRows, activeFolderId, folderById]);
 
   const metrics = useMemo(() => {
     let actionNeeded = 0;
@@ -505,7 +577,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
     let received = 0;
     let openValue = 0;
 
-    for (const row of preparedRows) {
+    for (const row of folderScopedRows) {
       const st = row.status;
       if (st === 'due_today') dueToday++;
       else if (st === 'overdue') overdue++;
@@ -521,7 +593,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
     }
 
     return { actionNeeded, dueToday, overdue, upcoming, needsReview, received, openValue };
-  }, [preparedRows]);
+  }, [folderScopedRows]);
 
   const uniqueBranches = useMemo(() => {
     const map = new Map<string, number>();
@@ -680,7 +752,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
     const next7ISO = addDaysToISO(todayISO, 7);
     const monthPrefix = todayISO.slice(0, 7);
 
-    const matched = preparedRows.filter((row) => {
+    const matched = folderScopedRows.filter((row) => {
       const { po, status: st } = row;
       if (deferredActiveTab === 'action_needed' && (st === 'received' || (!row.isPending && !po.needsReview && po.confidence >= 0.85))) return false;
       if (deferredActiveTab === 'due_today' && st !== 'due_today') return false;
@@ -739,7 +811,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
       return cmp * dir;
     });
   }, [
-    preparedRows,
+    folderScopedRows,
     deferredActiveTab,
     deferredSearchQuery,
     todayISO,
@@ -907,6 +979,54 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
       toast.success(`Đã xuất ${filteredOrders.length} đơn PO ra file Excel`);
     } catch {
       toast.error('Xuất file Excel thất bại');
+    }
+  };
+
+  const handleDropPOOnFolder = useCallback(
+    async (poId: string, targetFolderId: string | null) => {
+      try {
+        await assignPOToFolder(poId, targetFolderId);
+        const folderName = targetFolderId
+          ? folderById.get(targetFolderId)?.name || 'thư mục'
+          : 'Chưa phân loại';
+        toast.success(`Đã chuyển đơn PO vào ${folderName}`);
+      } catch {
+        toast.error('Không thể chuyển thư mục cho đơn PO');
+      }
+    },
+    [assignPOToFolder, folderById]
+  );
+
+  const handleBatchMoveToFolder = useCallback(
+    async (val: string) => {
+      if (visibleCheckedIds.length === 0 || !val) return;
+      const targetFolderId = val === '__none__' ? null : val;
+      try {
+        await batchAssignPOsToFolder(visibleCheckedIds, targetFolderId);
+        const folderName = targetFolderId
+          ? folderById.get(targetFolderId)?.name || 'thư mục'
+          : 'Chưa phân loại';
+        toast.success(`Đã chuyển ${visibleCheckedIds.length} đơn PO vào ${folderName}`);
+        setCheckedIds(new Set());
+      } catch {
+        toast.error('Không thể chuyển thư mục hàng loạt');
+      }
+    },
+    [visibleCheckedIds, batchAssignPOsToFolder, folderById]
+  );
+
+  const handleConfirmDeleteFolder = async () => {
+    if (!deletingFolder || isDeletingFolder) return;
+    setIsDeletingFolder(true);
+    try {
+      const name = deletingFolder.name;
+      await deleteFolder(deletingFolder.id);
+      setDeletingFolder(null);
+      toast.success(`Đã xoá thư mục ${name} và giữ nguyên toàn bộ đơn PO`);
+    } catch {
+      toast.error('Không thể xoá thư mục dự án');
+    } finally {
+      setIsDeletingFolder(false);
     }
   };
 
@@ -1129,7 +1249,24 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
           document.body
         )}
 
-      {/* Compact Apple 2027 Solid-Surface Metric Strip (1-click filter sync, zero decorative borders) */}
+      {/* Smart PO Project Folders Rail */}
+      <POFolderBar
+        folders={folders}
+        activeFolderId={activeFolderId}
+        totalOrdersCount={orders.length}
+        unassignedCount={unassignedCount}
+        folderStats={folderStats}
+        onSelectFolder={(fid) => {
+          setActiveFolderId(fid);
+          setCheckedIds(new Set());
+        }}
+        onCreateFolder={() => setFolderModalState({ open: true, editingFolder: null })}
+        onEditFolder={(folder) => setFolderModalState({ open: true, editingFolder: folder })}
+        onDeleteFolder={(folder) => setDeletingFolder(folder)}
+        onDropPOOnFolder={handleDropPOOnFolder}
+      />
+
+      {/* Compact Apple 2027 Solid-Surface Metric Strip (symmetric 2x2 on mobile, 4-col on desktop) */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-2.5">
         {(
           [
@@ -1204,8 +1341,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
                 });
               }}
               className={cn(
-                'group relative flex items-center gap-2.5 sm:gap-3 px-3 py-2 sm:px-3.5 sm:py-2.5 rounded-[18px] border-0 text-left select-none touch-manipulation cursor-pointer min-w-0 transition-[transform,background-color] duration-micro ease-spring active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa] focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#070709]',
-                isCurrency && 'col-span-2 sm:col-span-1',
+                'group relative flex items-center gap-2 sm:gap-3 px-2.5 py-2 sm:px-3.5 sm:py-2.5 rounded-[18px] border-0 text-left select-none touch-manipulation cursor-pointer min-w-0 transition-[transform,background-color] duration-micro ease-spring active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa] focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#070709]',
                 isActive
                   ? activeCard
                   : 'bg-[var(--fm-surface-card)] shadow-[var(--fm-shadow-sm),0_0_0_1px_rgba(15,23,42,0.06)] dark:shadow-[var(--fm-shadow-sm),0_0_0_1px_rgba(255,255,255,0.08)] hover:bg-[var(--fm-surface-row-hover)]'
@@ -1236,8 +1372,8 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
                     className={cn(
                       'font-bold tracking-[-0.02em] tabular-nums leading-tight',
                       isCurrency
-                        ? 'text-[17px] sm:text-[17px] xl:text-[18.5px] whitespace-nowrap sm:truncate'
-                        : 'text-[19px] sm:text-[21px] truncate',
+                        ? 'text-[14.5px] sm:text-[17px] xl:text-[18.5px] truncate'
+                        : 'text-[18px] sm:text-[21px] truncate',
                       valueColor
                     )}
                   >
@@ -1446,9 +1582,9 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
       )}
 
       {/* Tier 1 Toolbar: Smart Filter Tabs + Primary Actions */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5">
-        {/* Segmented Filter Control - 1:1 synced with SegmentedNavigation (Settings & Workspace) */}
-        <div className="min-w-0 max-w-full overflow-x-auto scrollbar-none py-0.5 pr-5 sm:pr-0">
+      <div className="flex flex-col lg:flex-row lg:flex-wrap lg:items-center lg:justify-between gap-2.5">
+        {/* Segmented Filter Control - edge-aware horizontal rail on mobile so first tab never clips */}
+        <div className="w-full lg:w-auto min-w-0 max-w-full overflow-x-auto scrollbar-none flex justify-start px-0.5 py-0.5">
           <div
             ref={tabTrackRef}
             role="tablist"
@@ -1463,7 +1599,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
             {FILTER_TABS.map((tab) => {
               const count =
                 tab.id === 'all'
-                  ? orders.length
+                  ? folderScopedRows.length
                   : tab.id === 'action_needed'
                   ? metrics.actionNeeded
                   : tab.id === 'due_today'
@@ -1517,66 +1653,82 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
           </div>
         </div>
 
-        {/* Primary Right Action Buttons - 1:1 synced with UnifiedWorkspacePage Button design system */}
-        <div className="flex flex-wrap items-center gap-2 max-w-full">
+        {/* Primary Right Action Buttons - symmetric 2x2 grid on mobile, inline cluster on desktop */}
+        <div className="w-full lg:w-auto flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 max-w-full">
           {visibleCheckedIds.length > 0 && (
-            <Button
-              variant="danger"
-              size="sm"
-              disabled={isBatchDeleting}
-              onClick={() => setConfirmBatchDeleteOpen(true)}
-              className="h-[38px] px-3.5 rounded-full text-[13px] leading-none font-semibold whitespace-nowrap shrink-0"
-              icon={<SFTrash size={13.5} />}
-            >
-              Xóa ({visibleCheckedIds.length})
-            </Button>
+            <div className="flex items-center gap-2 w-full sm:w-auto">
+              <div className="flex-1 sm:w-[190px]">
+                <AppleListbox
+                  compact
+                  value=""
+                  onChange={(val) => void handleBatchMoveToFolder(val)}
+                  options={[
+                    { value: '__none__', label: 'Bỏ khỏi thư mục' },
+                    ...folders.map((f) => ({ value: f.id, label: f.name })),
+                  ]}
+                  placeholder={`Chuyển ${visibleCheckedIds.length} PO...`}
+                />
+              </div>
+              <Button
+                variant="danger"
+                size="sm"
+                disabled={isBatchDeleting}
+                onClick={() => setConfirmBatchDeleteOpen(true)}
+                className="h-[38px] px-3.5 rounded-full text-[13px] leading-none font-semibold whitespace-nowrap shrink-0"
+                icon={<SFTrash size={13.5} />}
+              >
+                Xóa ({visibleCheckedIds.length})
+              </Button>
+            </div>
           )}
 
-          <Button
-            variant="liquiGlass"
-            size="sm"
-            onClick={() => setReminderModalOpen(true)}
-            className="h-[38px] px-3.5 sm:px-4 rounded-full text-[13px] leading-none font-medium whitespace-nowrap shrink-0"
-            icon={<SFBellBadgeFill size={14} className="text-amber-500" />}
-          >
-            Nhắc giao
-          </Button>
-
-          <Button
-            variant="liquiGlass"
-            size="sm"
-            onClick={handleExportExcel}
-            className="h-[38px] px-3.5 sm:px-4 rounded-full text-[13px] leading-none font-medium whitespace-nowrap shrink-0"
-            icon={<SFTablecells size={14} className="text-emerald-600 dark:text-emerald-400" />}
-          >
-            Xuất Excel
-          </Button>
-
-          {orders.length > 0 && (
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap sm:items-center gap-2 w-full sm:w-auto">
             <Button
               variant="liquiGlass"
               size="sm"
-              onClick={() => setManualFormState({ open: true, editingPo: null })}
-              className="h-[38px] px-3.5 sm:px-4 rounded-full text-[13px] leading-none font-medium whitespace-nowrap shrink-0"
-              icon={<SFPlus size={13.5} />}
+              onClick={() => setReminderModalOpen(true)}
+              className="w-full sm:w-auto justify-center h-[38px] px-3 sm:px-4 rounded-full text-[12.5px] sm:text-[13px] leading-none font-medium whitespace-nowrap shrink-0"
+              icon={<SFBellBadgeFill size={14} className="text-amber-500" />}
             >
-              Tạo PO thủ công
+              Nhắc giao
             </Button>
-          )}
 
-          {orders.length > 0 && (
             <Button
-              variant="primary"
-              disabled={isUploading}
-              loading={isUploading}
-              onClick={() => fileInputRef.current?.click()}
-              title="Chọn tệp PDF/ảnh PO, kéo thả vào màn hình hoặc nhấn Ctrl+V để dán ảnh nhanh"
-              className="h-[38px] px-4 rounded-full text-[13px] leading-none font-semibold shadow-sm whitespace-nowrap shrink-0"
-              icon={!isUploading ? <SFArrowUpDocument size={14} /> : undefined}
+              variant="liquiGlass"
+              size="sm"
+              onClick={handleExportExcel}
+              className="w-full sm:w-auto justify-center h-[38px] px-3 sm:px-4 rounded-full text-[12.5px] sm:text-[13px] leading-none font-medium whitespace-nowrap shrink-0"
+              icon={<SFTablecells size={14} className="text-emerald-600 dark:text-emerald-400" />}
             >
-              {isUploading ? `${uploadDoneCount}/${uploadQueue.length}` : 'Nhập PO'}
+              Xuất Excel
             </Button>
-          )}
+
+            {orders.length > 0 && (
+              <Button
+                variant="liquiGlass"
+                size="sm"
+                onClick={() => setManualFormState({ open: true, editingPo: null })}
+                className="w-full sm:w-auto justify-center h-[38px] px-3 sm:px-4 rounded-full text-[12.5px] sm:text-[13px] leading-none font-medium whitespace-nowrap shrink-0"
+                icon={<SFPlus size={13.5} />}
+              >
+                Tạo PO thủ công
+              </Button>
+            )}
+
+            {orders.length > 0 && (
+              <Button
+                variant="primary"
+                disabled={isUploading}
+                loading={isUploading}
+                onClick={() => fileInputRef.current?.click()}
+                title="Chọn tệp PDF/ảnh PO, kéo thả vào màn hình hoặc nhấn Ctrl+V để dán ảnh nhanh"
+                className="w-full sm:w-auto justify-center h-[38px] px-3.5 sm:px-4 rounded-full text-[12.5px] sm:text-[13px] leading-none font-semibold shadow-sm whitespace-nowrap shrink-0"
+                icon={!isUploading ? <SFArrowUpDocument size={14} /> : undefined}
+              >
+                {isUploading ? `${uploadDoneCount}/${uploadQueue.length}` : 'Nhập PO'}
+              </Button>
+            )}
+          </div>
         </div>
       </div>
 
@@ -1923,6 +2075,8 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
       <POManualFormModal
         isOpen={manualFormState.open}
         editingOrder={manualFormState.editingPo}
+        folders={folders}
+        defaultFolderId={activeFolderId !== 'all' && activeFolderId !== 'unassigned' ? activeFolderId : null}
         onClose={() => setManualFormState({ open: false, editingPo: null })}
         onSubmit={async (payload) => {
           if (manualFormState.editingPo) {
@@ -1937,6 +2091,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
               grandTotal: payload.grandTotal,
               items: payload.items,
               trackingNote: payload.trackingNote,
+              folderId: payload.folderId,
             });
             toast.success(`Đã cập nhật PO ${updated.poNumber}`);
             setSelectedPoId(updated.id);
@@ -1946,6 +2101,40 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
             setSelectedPoId(created.id);
           }
         }}
+      />
+
+      {/* Project Folder Create / Edit Modal */}
+      <ErrorBoundary compact resetKey={folderModalState.editingFolder?.id ?? (folderModalState.open ? 'new' : 'closed')} fallbackTitle="Không thể mở hộp thoại thư mục dự án">
+        <POFolderModal
+          isOpen={folderModalState.open}
+          editingFolder={folderModalState.editingFolder}
+          onClose={() => setFolderModalState({ open: false, editingFolder: null })}
+          onSubmit={async (payload) => {
+            if (folderModalState.editingFolder) {
+              const updated = await updateFolder(folderModalState.editingFolder.id, payload);
+              toast.success(`Đã cập nhật thư mục ${updated.name}`);
+            } else {
+              const created = await createFolder(payload);
+              setActiveFolderId(created.id);
+              toast.success(`Đã tạo thư mục ${created.name}`);
+            }
+          }}
+        />
+      </ErrorBoundary>
+
+      {/* Safe Delete Project Folder Dialog (never deletes POs) */}
+      <ConfirmDeleteDialog
+        isOpen={Boolean(deletingFolder)}
+        onClose={() => {
+          if (!isDeletingFolder) setDeletingFolder(null);
+        }}
+        onConfirm={handleConfirmDeleteFolder}
+        isLoading={isDeletingFolder}
+        title="Xóa thư mục dự án?"
+        itemLabel={deletingFolder?.name}
+        description="Toàn bộ đơn PO bên trong thư mục này sẽ được giữ nguyên an toàn và chuyển về mục Chưa phân loại."
+        confirmText="Xác nhận xóa thư mục"
+        cancelText="Hủy bỏ"
       />
 
       {/* Reminder Settings Modal */}

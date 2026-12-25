@@ -2,16 +2,19 @@ import React, { useEffect, useState } from 'react';
 import { SFPlus, SFTrash, SFCheckmarkCircleFill, SFShippingboxFill } from 'sf-symbols-lib';
 import { AppleLiquidDialog } from '@/components/ui/AppleLiquidDialog';
 import { AppleDatePicker } from '@/components/ui/AppleDatePicker';
+import { AppleListbox } from '@/components/ui/AppleListbox';
 import { CloseButton } from '@/components/ui/close-button';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { zIndexTokens } from '@/lib/designTokens';
-import { PurchaseOrderItem, PurchaseOrderRecord } from '@/types/po';
+import type { POProjectFolder, PurchaseOrderItem, PurchaseOrderRecord } from '@/types/po';
 import toast from 'react-hot-toast';
 
 interface POManualFormModalProps {
   isOpen: boolean;
   editingOrder?: PurchaseOrderRecord | null;
+  folders?: POProjectFolder[];
+  defaultFolderId?: string | null;
   onClose: () => void;
   onSubmit: (payload: {
     poNumber: string;
@@ -24,6 +27,7 @@ interface POManualFormModalProps {
     grandTotal: number;
     items: PurchaseOrderItem[];
     trackingNote?: string;
+    folderId?: string | null;
   }) => Promise<void>;
 }
 
@@ -53,6 +57,8 @@ const SKU_NUMBER_INPUT_CLASS = `${SKU_INPUT_CLASS} tabular-nums text-right [appe
 export const POManualFormModal: React.FC<POManualFormModalProps> = ({
   isOpen,
   editingOrder,
+  folders = [],
+  defaultFolderId = null,
   onClose,
   onSubmit,
 }) => {
@@ -63,6 +69,7 @@ export const POManualFormModal: React.FC<POManualFormModalProps> = ({
   const [deliveryDate, setDeliveryDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [manualTotal, setManualTotal] = useState('');
   const [trackingNote, setTrackingNote] = useState('');
+  const [folderId, setFolderId] = useState<string>('__none__');
   const [rows, setRows] = useState<DraftItemRow[]>([createEmptyRow()]);
   const [saving, setSaving] = useState(false);
 
@@ -76,6 +83,7 @@ export const POManualFormModal: React.FC<POManualFormModalProps> = ({
       setDeliveryDate(editingOrder.deliveryDate || new Date().toISOString().slice(0, 10));
       setManualTotal(editingOrder.grandTotal > 0 ? String(editingOrder.grandTotal) : '');
       setTrackingNote(editingOrder.trackingNote || '');
+      setFolderId(editingOrder.folderId || '__none__');
       setRows(
         editingOrder.items.length > 0
           ? editingOrder.items.map((it, idx) => ({
@@ -97,9 +105,10 @@ export const POManualFormModal: React.FC<POManualFormModalProps> = ({
       setDeliveryDate(today);
       setManualTotal('');
       setTrackingNote('');
+      setFolderId(defaultFolderId || '__none__');
       setRows([createEmptyRow()]);
     }
-  }, [isOpen, editingOrder]);
+  }, [isOpen, editingOrder, defaultFolderId]);
 
   const computedItemsTotal = rows.reduce((sum, row) => {
     const qty = Number(row.qtyOrdered) || 0;
@@ -173,6 +182,7 @@ export const POManualFormModal: React.FC<POManualFormModalProps> = ({
         grandTotal,
         items,
         trackingNote: trackingNote.trim(),
+        folderId: folderId === '__none__' ? null : folderId,
       });
       onClose();
     } catch (err: any) {
@@ -321,6 +331,23 @@ export const POManualFormModal: React.FC<POManualFormModalProps> = ({
                 />
               </div>
             </div>
+
+            {folders.length > 0 && (
+              <div>
+                <span className="block text-[12px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] tracking-tight mb-1.5">
+                  Thư mục dự án
+                </span>
+                <AppleListbox
+                  value={folderId}
+                  onChange={setFolderId}
+                  options={[
+                    { value: '__none__', label: 'Chưa phân loại' },
+                    ...folders.map((f) => ({ value: f.id, label: f.name })),
+                  ]}
+                  placeholder="Chưa phân loại"
+                />
+              </div>
+            )}
           </section>
 
           {/* Section 2: Grouped Inset SKU Table */}

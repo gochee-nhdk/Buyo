@@ -65,6 +65,7 @@ const WORKSPACE_STORES = {
   ATTACHMENTS: 'attachments',
   PURCHASE_ORDERS: 'purchase_orders',
   PO_FILES: 'po_files',
+  PO_FOLDERS: 'po_folders',
 } as const;
 
 export function ensureWorkspaceSchema(db: IDBDatabase, upgradeTx: IDBTransaction | null): void {
@@ -118,6 +119,12 @@ export function ensureWorkspaceSchema(db: IDBDatabase, upgradeTx: IDBTransaction
     poFileStore.createIndex('poId', 'poId', { unique: false });
     poFileStore.createIndex('hash', 'hash', { unique: false });
   }
+  if (!db.objectStoreNames.contains(WORKSPACE_STORES.PO_FOLDERS)) {
+    const poFolderStore = db.createObjectStore(WORKSPACE_STORES.PO_FOLDERS, { keyPath: 'id' });
+    poFolderStore.createIndex('sortOrder', 'sortOrder', { unique: false });
+    poFolderStore.createIndex('pinned', 'pinned', { unique: false });
+    poFolderStore.createIndex('updatedAt', 'updatedAt', { unique: false });
+  }
   if (db.objectStoreNames.contains('scanned_docs')) {
     db.deleteObjectStore('scanned_docs');
   }
@@ -140,7 +147,7 @@ export function buildMigrationSpecs(userId?: string | null): DbMigrationPairSpec
       id: 'workspace',
       legacyName: legacyWorkspace,
       targetName: targetWorkspace,
-      targetVersion: 9,
+      targetVersion: 10,
       ensureSchema: ensureWorkspaceSchema,
     },
     {

@@ -1,6 +1,8 @@
 import { create } from 'zustand';
 import type {
   POBatchUploadItem,
+  POFolderFilterId,
+  POProjectFolder,
   POReminderSettings,
   PurchaseOrderRecord,
 } from '@/types/po';
@@ -8,12 +10,15 @@ import {
   getPOReminderSettings,
   poService,
   savePOReminderSettings,
+  sortPOFolders,
   sortPurchaseOrders,
 } from '@/services/poService';
 import { computePOStatus, getVietnamTodayISO } from '@/services/poDateUtils';
 
 interface POStoreState {
   orders: PurchaseOrderRecord[];
+  folders: POProjectFolder[];
+  activeFolderId: POFolderFilterId;
   loading: boolean;
   initialized: boolean;
   isUploading: boolean;
@@ -22,7 +27,17 @@ interface POStoreState {
   urgentCount: number; // due_today + overdue count for sidebar badge
 
   loadOrders: (options?: { silent?: boolean }) => Promise<void>;
-  uploadFiles: (files: File[]) => Promise<{
+  loadFolders: () => Promise<void>;
+  setActiveFolderId: (folderId: POFolderFilterId) => void;
+  createFolder: (input: Parameters<typeof poService.createFolder>[0]) => Promise<POProjectFolder>;
+  updateFolder: (
+    id: string,
+    patch: Partial<Omit<POProjectFolder, 'id' | 'createdAt'>>
+  ) => Promise<POProjectFolder>;
+  deleteFolder: (id: string) => Promise<void>;
+  assignPOToFolder: (poId: string, folderId: string | null) => Promise<PurchaseOrderRecord>;
+  batchAssignPOsToFolder: (poIds: string[], folderId: string | null) => Promise<void>;
+  uploadFiles: (files: File[], targetFolderId?: string | null) => Promise<{
     created: number;
     updated: number;
     duplicates: number;
@@ -62,8 +77,17 @@ function countUrgent(orders: PurchaseOrderRecord[]): number {
   return count;
 }
 
+function resolveScopedFolderId(activeFolderId: POFolderFilterId): string | null {
+  if (!activeFolderId || activeFolderId === 'all' || activeFolderId === 'unassigned') {
+    return null;
+  }
+  return activeFolderId;
+}
+
 export const usePOStore = create<POStoreState>((set, get) => ({
   orders: [],
+  folders: [],
+  activeFolderId: 'all',
   loading: false,
   initialized: false,
   isUploading: false,
@@ -76,12 +100,23 @@ export const usePOStore = create<POStoreState>((set, get) => ({
       set({ loading: true });
     }
     try {
-      const orders = await poService.getAllPOs();
-      set({
-        orders,
-        loading: false,
-        initialized: true,
-        urgentCount: countUrgent(orders),
+      const [orders, folders] = await Promise.all([
+        poService.getAllPOs(),
+        poService.getAllFolders().catch(() => [] as POProjectFolder[]),
+      ]);
+      set((state) => {
+        const folderExists =
+          state.activeFolderId === 'all' ||
+          state.activeFolderId === 'unassigned' ||
+          folders.some((f) => f.id === state.activeFolderId);
+        return {
+          orders,
+          folders,
+          activeFolderId: folderExists ? state.activeFolderId : 'all',
+          loading: false,
+          initialized: true,
+          urgentCount: countUrgent(orders),
+        };
       });
     } catch (err) {
       console.warn('Failed to load purchase orders:', err);
@@ -89,13 +124,76 @@ export const usePOStore = create<POStoreState>((set, get) => ({
     }
   },
 
-  uploadFiles: async (files) => {
+  loadFolders: async () => {
+    try {
+      const folders = await poService.getAllFolders();
+      set((state) => {
+        const folderExists =
+          state.activeFolderId === 'all' ||
+          state.activeFolderId === 'unassigned' ||
+          folders.some((f) => f.id === state.activeFolderId);
+        return {
+          folders,
+          activeFolderId: folderExists ? state.activeFolderId : 'all',
+        };
+      });
+    } catch (err) {
+      console.warn('Failed to load PO folders:', err);
+    }
+  },
+
+  setActiveFolderId: (folderId) => set({ activeFolderId: folderId }),
+
+  createFolder: async (input) => {
+    const created = await poService.createFolder(input);
+    set((state) => ({ folders: sortPOFolders([...state.folders, created]) }));
+    return created;
+  },
+
+  updateFolder: async (id, patch) => {
+    const updated = await poService.updateFolder(id, patch);
+    set((state) => ({
+      folders: sortPOFolders(state.folders.map((f) => (f.id === id ? updated : f))),
+    }));
+    return updated;
+  },
+
+  deleteFolder: async (id) => {
+    await poService.deleteFolder(id);
+    set((state) => ({
+      folders: state.folders.filter((f) => f.id !== id),
+      activeFolderId: state.activeFolderId === id ? 'all' : state.activeFolderId,
+      orders: state.orders.map((po) => (po.folderId === id ? { ...po, folderId: null } : po)),
+    }));
+  },
+
+  assignPOToFolder: async (poId, folderId) => {
+    const updated = await poService.assignPOToFolder(poId, folderId);
+    set((state) => ({
+      orders: state.orders.map((po) => (po.id === poId ? updated : po)),
+    }));
+    return updated;
+  },
+
+  batchAssignPOsToFolder: async (poIds, folderId) => {
+    if (!poIds.length) return;
+    const updatedList = await poService.batchAssignPOsToFolder(poIds, folderId);
+    const byId = new Map(updatedList.map((po) => [po.id, po]));
+    set((state) => ({
+      orders: state.orders.map((po) => byId.get(po.id) ?? po),
+    }));
+  },
+
+  uploadFiles: async (files, targetFolderId) => {
     if (!files.length) {
       return { created: 0, updated: 0, duplicates: 0, errors: 0 };
     }
+    const resolvedFolderId =
+      targetFolderId !== undefined ? targetFolderId : resolveScopedFolderId(get().activeFolderId);
     set({ isUploading: true });
     try {
       const summary = await poService.importPOFiles(files, {
+        defaultFolderId: resolvedFolderId,
         onItemUpdate: (item) => {
           set((state) => {
             const idx = state.uploadQueue.findIndex((x) => x.id === item.id);
@@ -139,7 +237,12 @@ export const usePOStore = create<POStoreState>((set, get) => ({
   clearUploadQueue: () => set({ uploadQueue: [] }),
 
   createManualPO: async (input) => {
-    const created = await poService.createManualPO(input);
+    const effectiveFolderId =
+      input.folderId !== undefined ? input.folderId : resolveScopedFolderId(get().activeFolderId);
+    const created = await poService.createManualPO({
+      ...input,
+      folderId: effectiveFolderId,
+    });
     set((state) => {
       const sorted = sortPurchaseOrders([created, ...state.orders]);
       return { orders: sorted, urgentCount: countUrgent(sorted), initialized: true };

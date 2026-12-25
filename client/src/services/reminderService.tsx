@@ -557,6 +557,7 @@ class ReminderService {
     mailType?: 'smtp_test' | 'overdue_urgent' | 'due_soon_today' | 'task_reminder' | 'note_reminder' | 'summary_digest';
     meta?: {
       category?: string;
+      projectFolder?: string;
       itemCount?: number;
       priority?: 'low' | 'normal' | 'high' | 'urgent';
     };
@@ -1124,6 +1125,9 @@ class ReminderService {
 
     const targetEmail = (settings.recipientEmail && settings.recipientEmail.trim()) || this.getPreferredEmail();
     if (settings.notifyEmail && targetEmail) {
+      const folderName = po.folderId
+        ? usePOStore.getState().folders.find((f) => f.id === po.folderId)?.name
+        : undefined;
       void this.sendAutomatedEmail({
         to: targetEmail,
         subject: `[Buyo PO] ${heading}`,
@@ -1131,7 +1135,12 @@ class ReminderService {
         noteTitle: heading,
         dueAt: po.deliveryDate,
         mailType: 'due_soon_today',
-        meta: { category: 'Đơn mua hàng (PO)', itemCount: po.items.length, priority: 'high' },
+        meta: {
+          category: 'Đơn mua hàng (PO)',
+          ...(folderName ? { projectFolder: folderName } : {}),
+          itemCount: po.items.length,
+          priority: 'high',
+        },
       }).catch(() => {});
     }
   }

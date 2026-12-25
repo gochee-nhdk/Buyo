@@ -57,7 +57,7 @@ import { useNoteStore } from '@/stores/note-store';
 import { usePOStore } from '@/stores/po-store';
 import { useUiStore, type Theme } from '@/stores/ui-store';
 import { getPOReminderSettings } from './poService';
-import type { PurchaseOrderRecord, StoredPOFile } from '@/types/po';
+import type { POProjectFolder, PurchaseOrderRecord, StoredPOFile } from '@/types/po';
 import {
   COMPANY_PROFILE_STORAGE_KEY,
   COMPANY_PROFILE_UPDATED_EVENT,
@@ -686,6 +686,7 @@ async function buildBackupPayloadInternal(options: {
     ? ((snapshot[STORES.ATTACHMENTS] as StoredAttachment[]) || [])
     : [];
   const rawPurchaseOrders = (snapshot[STORES.PURCHASE_ORDERS] as PurchaseOrderRecord[]) || [];
+  const rawPOFolders = (snapshot[STORES.PO_FOLDERS] as POProjectFolder[]) || [];
   const rawPOFiles = options.includePOFiles
     ? ((snapshot[STORES.PO_FILES] as StoredPOFile[]) || [])
     : [];
@@ -849,6 +850,7 @@ async function buildBackupPayloadInternal(options: {
     attachments,
     activities: rawActivities,
     poOrders: purchaseOrders,
+    ...(rawPOFolders.length > 0 ? { poFolders: rawPOFolders } : {}),
     ...(options.includePOFiles ? { poFiles } : {}),
     ...(poReminderSettings ? { poReminderSettings } : {}),
     ...(hasCompanyProfile(companyProfile) ? { companyProfile } : {}),
@@ -868,6 +870,7 @@ async function buildBackupPayloadInternal(options: {
     attachments: attachments.length,
     poOrders: purchaseOrders.length,
     poFiles: poFiles.length,
+    poFolders: rawPOFolders.length,
     customTemplates: customNoteTemplates.length,
   };
 
@@ -1326,6 +1329,7 @@ async function importFullBackup(
     const existingAttachments = ((preStores[STORES.ATTACHMENTS] as StoredAttachment[]) || []).map((x) => ({ ...x }));
     const existingPOs = ((preStores[STORES.PURCHASE_ORDERS] as PurchaseOrderRecord[]) || []).map((x) => ({ ...x }));
     const existingPOFiles = ((preStores[STORES.PO_FILES] as StoredPOFile[]) || []).map((x) => ({ ...x }));
+    const existingPOFolders = ((preStores[STORES.PO_FOLDERS] as POProjectFolder[]) || []).map((x) => ({ ...x }));
 
     const rawLocalStorage: Record<string, string | null> = {};
     try {
@@ -1347,6 +1351,7 @@ async function importFullBackup(
         [STORES.ATTACHMENTS]: existingAttachments.map((x) => ({ ...x })),
         [STORES.PURCHASE_ORDERS]: existingPOs.map((x) => ({ ...x })),
         [STORES.PO_FILES]: existingPOFiles.map((x) => ({ ...x })),
+        [STORES.PO_FOLDERS]: existingPOFolders.map((x) => ({ ...x })),
       },
       rawLocalStorage,
       uiState: {
@@ -1419,6 +1424,9 @@ async function importFullBackup(
         ? []
         : existingPOFiles.map((x) => [x.id, { ...x }])
     );
+    const stagedPOFolders = new Map<string, POProjectFolder>(
+      isReplaceMode ? [] : existingPOFolders.map((x) => [x.id, { ...x }])
+    );
 
     const existingLinksList = isReplaceMode ? [] : existingLinks;
     const existingAccountsList = isReplaceMode ? [] : existingAccounts;
@@ -1428,6 +1436,7 @@ async function importFullBackup(
     const existingActivitiesList = isReplaceMode ? [] : existingActivities;
     const existingPOsList = isReplaceMode ? [] : existingPOs;
     const existingPOFilesList = isReplaceMode ? [] : existingPOFiles;
+    const existingPOFoldersList = isReplaceMode ? [] : existingPOFolders;
 
     try {
       // 4a. Links
@@ -1761,7 +1770,79 @@ async function importFullBackup(
         }
       }
 
-      // 4h. Purchase Orders (remapping fileRefId & preserving local fileRefId for legacy backups without poFiles)
+      // 4g-2. PO Project Folders (STORES.PO_FOLDERS) BEFORE Purchase Orders so folderId remaps cleanly
+      const importPoFolderIdRemap = new Map<string, string>();
+      if (Array.isArray(payload.poFolders) && payload.poFolders.length > 0) {
+        progress('Đang chuẩn bị Thư mục Dự án PO...');
+        for (const rawFolder of payload.poFolders) {
+          if (!rawFolder || typeof rawFolder !== 'object') continue;
+          const folder = rawFolder as Partial<POProjectFolder>;
+          const cleanName = typeof folder.name === 'string' ? folder.name.trim() : '';
+          if (!cleanName) continue;
+          const cleanColor = typeof folder.color === 'string' && folder.color.trim() ? folder.color.trim() : '#0071e3';
+          const sortOrder = typeof folder.sortOrder === 'number' && Number.isFinite(folder.sortOrder) ? folder.sortOrder : stagedPOFolders.size + 1;
+
+          if (!isReplaceMode) {
+            const dup = existingPOFoldersList.find(
+              (e) => e.id === folder.id || norm(e.name) === norm(cleanName)
+            );
+            if (dup) {
+              if (folder.id && folder.id !== dup.id) {
+                importPoFolderIdRemap.set(folder.id, dup.id);
+              }
+              if (conflictStrategy === 'skip') {
+                result.skipped++;
+                continue;
+              }
+              if (conflictStrategy === 'overwrite') {
+                stagedPOFolders.set(dup.id, {
+                  id: dup.id,
+                  name: cleanName,
+                  color: cleanColor,
+                  description: typeof folder.description === 'string' ? folder.description.trim() || undefined : dup.description,
+                  pinned: typeof folder.pinned === 'boolean' ? folder.pinned : dup.pinned,
+                  sortOrder,
+                  createdAt: dup.createdAt || folder.createdAt || now,
+                  updatedAt: now,
+                });
+                result.poFolders = (result.poFolders || 0) + 1;
+                continue;
+              }
+            }
+          }
+
+          const nextFolderId = !folder.id || stagedPOFolders.has(folder.id) ? mintId('pofolder') : folder.id;
+          if (folder.id && folder.id !== nextFolderId) {
+            importPoFolderIdRemap.set(folder.id, nextFolderId);
+          }
+          stagedPOFolders.set(nextFolderId, {
+            id: nextFolderId,
+            name: cleanName,
+            color: cleanColor,
+            description: typeof folder.description === 'string' ? folder.description.trim() || undefined : undefined,
+            pinned: Boolean(folder.pinned),
+            sortOrder,
+            createdAt: folder.createdAt || now,
+            updatedAt: isReplaceMode ? (folder.updatedAt || now) : now,
+          });
+          result.poFolders = (result.poFolders || 0) + 1;
+        }
+      }
+
+      const resolvePoFolderRef = (incomingFolderId?: string | null, existingLocalFolderId?: string | null): string | null => {
+        if (incomingFolderId) {
+          const remapped = importPoFolderIdRemap.get(incomingFolderId) || incomingFolderId;
+          if (stagedPOFolders.has(remapped)) {
+            return remapped;
+          }
+        }
+        if (existingLocalFolderId && stagedPOFolders.has(existingLocalFolderId)) {
+          return existingLocalFolderId;
+        }
+        return null;
+      };
+
+      // 4h. Purchase Orders (remapping fileRefId & folderId & preserving local fileRefId for legacy backups without poFiles)
       if (Array.isArray(payload.poOrders) && payload.poOrders.length > 0) {
         progress('Đang chuẩn bị Đơn mua hàng (PO)...');
         const normalizePoNum = (val?: string) =>
@@ -1802,10 +1883,12 @@ async function importFullBackup(
               }
               if (conflictStrategy === 'overwrite') {
                 const resolvedFileRef = resolvePoFileRef(po.fileRefId, dup.fileRefId);
+                const resolvedFolderRef = resolvePoFolderRef(po.folderId, dup.folderId);
                 stagedPOs.set(dup.id, {
                   ...(po as PurchaseOrderRecord),
                   poNumber: cleanPoNumber,
                   id: dup.id,
+                  folderId: resolvedFolderRef,
                   fileRefId: resolvedFileRef,
                   updatedAt: now,
                 });
@@ -1825,10 +1908,12 @@ async function importFullBackup(
               ? existingPOs.find((e) => e.id === nextPoId)?.fileRefId
               : undefined;
           const resolvedFileRef = resolvePoFileRef(po.fileRefId, existingLocalForReplace);
+          const resolvedFolderRef = resolvePoFolderRef(po.folderId, null);
           stagedPOs.set(nextPoId, {
             ...(po as PurchaseOrderRecord),
             poNumber: cleanPoNumber,
             id: nextPoId,
+            folderId: resolvedFolderRef,
             fileRefId: resolvedFileRef,
             updatedAt: isReplaceMode ? (po.updatedAt || now) : now,
           });
@@ -1874,7 +1959,7 @@ async function importFullBackup(
 
       // Legacy backups containing `scannedDocs` / `scannedPages` are ignored safely (stores removed in DB v9).
 
-      // Step 5: SINGLE ATOMIC MULTI-STORE INDEXEDDB COMMIT (all 8 stores in 1 transaction!)
+      // Step 5: SINGLE ATOMIC MULTI-STORE INDEXEDDB COMMIT (all 9 stores in 1 transaction!)
       progress('Đang ghi nguyên tử toàn bộ cơ sở dữ liệu...');
       await idbReplaceAllStoresAtomic({
         [STORES.LINKS]: Array.from(stagedLinks.values()),
@@ -1885,6 +1970,7 @@ async function importFullBackup(
         [STORES.ATTACHMENTS]: Array.from(stagedAttachments.values()),
         [STORES.PURCHASE_ORDERS]: Array.from(stagedPOs.values()),
         [STORES.PO_FILES]: Array.from(stagedPOFiles.values()),
+        [STORES.PO_FOLDERS]: Array.from(stagedPOFolders.values()),
       });
 
       // Step 6: Restore Company Profile (logo PNG + enterprise details)

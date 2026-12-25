@@ -10,6 +10,7 @@ import {
   SFClock,
   SFExclamationmarkTriangleFill,
   SFEye,
+  SFFolderFill,
   SFPencil,
   SFShippingboxFill,
   SFSparkles,
@@ -18,6 +19,7 @@ import {
   ZaloLogo,
 } from '@/components/ui/AppleIcon';
 import { AppleDatePicker } from '@/components/ui/AppleDatePicker';
+import { AppleListbox } from '@/components/ui/AppleListbox';
 import { CloseButton } from '@/components/ui/close-button';
 import { useAnimatedPresence } from '@/hooks/useAnimatedPresence';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
@@ -132,6 +134,7 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose, onE
   const trackingNoteId = useId();
 
   const {
+    folders,
     markReceived,
     toggleUnreceivedChecked,
     markPartialReceived,
@@ -139,8 +142,10 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose, onE
     markCancelled,
     updateOrder,
     deleteOrder,
+    assignPOToFolder,
   } = usePOStore(
     useShallow((s) => ({
+      folders: s.folders,
       markReceived: s.markReceived,
       toggleUnreceivedChecked: s.toggleUnreceivedChecked,
       markPartialReceived: s.markPartialReceived,
@@ -148,6 +153,7 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose, onE
       markCancelled: s.markCancelled,
       updateOrder: s.updateOrder,
       deleteOrder: s.deleteOrder,
+      assignPOToFolder: s.assignPOToFolder,
     }))
   );
 
@@ -729,6 +735,42 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose, onE
                 )}
               </div>
             )}
+
+            <div className="px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+              <div className="inline-flex items-center gap-1.5 text-[11.5px] font-semibold text-[#6e6e73] dark:text-[#a1a1a6]">
+                <SFFolderFill
+                  size={12}
+                  style={{
+                    color:
+                      folders.find((f) => f.id === activePo.folderId)?.color || '#86868b',
+                  }}
+                />
+                <span>Thư mục dự án</span>
+              </div>
+              <div className="w-full sm:w-[220px]">
+                <AppleListbox
+                  compact
+                  value={activePo.folderId || '__none__'}
+                  onChange={async (val) => {
+                    const nextFolderId = val === '__none__' ? null : val;
+                    try {
+                      await assignPOToFolder(activePo.id, nextFolderId);
+                      const targetName = nextFolderId
+                        ? folders.find((f) => f.id === nextFolderId)?.name || 'thư mục'
+                        : 'Chưa phân loại';
+                      toast.success(`Đã chuyển PO sang ${targetName}`);
+                    } catch {
+                      toast.error('Không thể cập nhật thư mục dự án');
+                    }
+                  }}
+                  options={[
+                    { value: '__none__', label: 'Chưa phân loại' },
+                    ...folders.map((f) => ({ value: f.id, label: f.name })),
+                  ]}
+                  placeholder="Chưa phân loại"
+                />
+              </div>
+            </div>
           </div>
 
           {/* Line Items Table */}

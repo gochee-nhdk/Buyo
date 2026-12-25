@@ -20,6 +20,7 @@ import {
   SFBoltFill,
   SFSparkles,
   SFShippingboxFill,
+  SFFolderFill,
 } from 'sf-symbols-lib';
 import toast from 'react-hot-toast';
 import { formatStoreSummary } from '@/features/workspace/utils/storeFormat';
@@ -29,6 +30,7 @@ import { useUiStore, resolveTheme } from '@/stores/ui-store';
 import { useNoteStore } from '@/stores/note-store';
 import { usePOStore } from '@/stores/po-store';
 import { useSecurityStore } from '@/stores/security-store';
+import { computePOStatus, getVietnamTodayISO } from '@/services/poDateUtils';
 import { sanitizeUrl } from '@/lib/utils';
 import { copySensitiveToClipboard } from '@/lib/clipboardSecurity';
 import { toggleThemeWithIris } from '@/lib/themeTransition';
@@ -67,6 +69,8 @@ export interface PaletteItem {
   noteId?: string;
   poId?: string;
   poNumber?: string;
+  poFolderId?: string;
+  exactCode?: string;
   copyText?: string;
   copyLabel?: string;
   icon: React.ReactNode;
@@ -90,79 +94,191 @@ export const stripHtmlToPlain = (html?: string): string => {
   return htmlToPlainText(html, { blockSeparator: ' ' }).replace(/\s+/g, ' ').trim();
 };
 
+/**
+ * O(n) 1-edit Damerau-Levenshtein check (insertion, deletion, substitution, or adjacent transposition).
+ * Restricted to normalized tokens of length >= 4 to prevent noisy false positives.
+ */
+export function isWithinOneEdit(a: string, b: string): boolean {
+  const lenA = a.length;
+  const lenB = b.length;
+  if (lenA < 4 || lenB < 4) return false;
+  if (Math.abs(lenA - lenB) > 1) return false;
+  if (a === b) return true;
+
+  let i = 0;
+  let j = 0;
+  let edits = 0;
+  while (i < lenA && j < lenB) {
+    if (a[i] === b[j]) {
+      i++;
+      j++;
+      continue;
+    }
+    edits++;
+    if (edits > 1) return false;
+    if (lenA === lenB) {
+      if (i + 1 < lenA && a[i] === b[j + 1] && a[i + 1] === b[j]) {
+        i += 2;
+        j += 2;
+      } else {
+        i++;
+        j++;
+      }
+    } else if (lenA > lenB) {
+      i++;
+    } else {
+      j++;
+    }
+  }
+  if (i < lenA || j < lenB) edits++;
+  return edits <= 1;
+}
+
+function splitSearchWords(normalizedText: string): string[] {
+  if (!normalizedText) return [];
+  const words: string[] = [];
+  let start = -1;
+  for (let i = 0; i <= normalizedText.length; i++) {
+    const code = i < normalizedText.length ? normalizedText.charCodeAt(i) : 32;
+    const isAlnum = (code >= 97 && code <= 122) || (code >= 48 && code <= 57);
+    if (isAlnum) {
+      if (start === -1) start = i;
+    } else if (start !== -1) {
+      words.push(normalizedText.slice(start, i));
+      start = -1;
+    }
+  }
+  return words;
+}
+
+function hasWordBoundaryMatch(words: string[], token: string): boolean {
+  for (let i = 0; i < words.length; i++) {
+    if (words[i] === token || words[i].startsWith(token)) return true;
+  }
+  return false;
+}
+
 export const scoreMatch = (item: PaletteItem, normalizedTokens: string[]): number => {
   if (normalizedTokens.length === 0) return 1;
   const labelNorm = normalizeSearchText(item.label);
   const subNorm = normalizeSearchText(item.sub || '');
   const tagNorm = normalizeSearchText(item.tag || '');
   const extraNorm = normalizeSearchText(item.searchText || '');
-  const haystack = `${labelNorm} ${tagNorm} ${subNorm} ${extraNorm}`;
+  const exactCodeNorm = normalizeSearchText(item.exactCode || item.poNumber || '');
+  const haystack = `${exactCodeNorm} ${labelNorm} ${tagNorm} ${subNorm} ${extraNorm}`;
+  const haystackWords = splitSearchWords(haystack);
 
+  let usedFuzzy = false;
   for (const token of normalizedTokens) {
-    if (!haystack.includes(token)) return 0;
+    if (haystack.includes(token)) continue;
+    if (token.length >= 4 && haystackWords.some((w) => isWithinOneEdit(token, w))) {
+      usedFuzzy = true;
+      continue;
+    }
+    return 0;
   }
 
   const fullQuery = normalizedTokens.join(' ');
-  if (labelNorm === fullQuery) return 100;
-  if (labelNorm.startsWith(fullQuery)) return 85;
-  if (labelNorm.includes(fullQuery)) return 70;
-  if (normalizedTokens.every((t) => labelNorm.includes(t))) return 60;
-  if (tagNorm.includes(fullQuery)) return 50;
-  return 30;
+  // Tier 1: Exact ID / PO number / Store code match
+  if (exactCodeNorm && exactCodeNorm === fullQuery) return usedFuzzy ? 95 : 115;
+  // Tier 2: Label exact / prefix / substring
+  if (labelNorm === fullQuery) return usedFuzzy ? 90 : 100;
+  if (labelNorm.startsWith(fullQuery)) return usedFuzzy ? 75 : 85;
+  if (labelNorm.includes(fullQuery)) return usedFuzzy ? 62 : 70;
+  if (normalizedTokens.every((t) => labelNorm.includes(t))) return usedFuzzy ? 54 : 60;
+  // Tier 3: Word-boundary match in label or tag
+  const labelWords = splitSearchWords(labelNorm);
+  if (normalizedTokens.every((t) => hasWordBoundaryMatch(labelWords, t))) return usedFuzzy ? 50 : 58;
+  if (tagNorm.includes(fullQuery)) return usedFuzzy ? 44 : 50;
+  // Tier 4: Word-boundary match in sub / body / items / folder
+  if (normalizedTokens.every((t) => hasWordBoundaryMatch(haystackWords, t))) return usedFuzzy ? 34 : 42;
+  return usedFuzzy ? 22 : 30;
 };
 
-/** Highlight matching text (supports exact & diacritic-insensitive Vietnamese match) */
+/** Highlight multiple matched tokens cleanly (diacritic-insensitive, O(n) ReDoS-safe) */
 export const HighlightedText: React.FC<{ text: string; query: string; className?: string }> = ({
   text,
   query,
   className = '',
 }) => {
-  const trimmed = query.trim();
-  if (!trimmed) {
+  const normQuery = normalizeSearchText(query);
+  if (!normQuery) {
     return <span className={className}>{text}</span>;
   }
 
-  let matchStart = text.toLowerCase().indexOf(trimmed.toLowerCase());
-  let matchLen = trimmed.length;
+  const tokens = Array.from(new Set(normQuery.split(' ').filter((t) => t.length > 0))).sort(
+    (a, b) => b.length - a.length
+  );
+  if (tokens.length === 0) {
+    return <span className={className}>{text}</span>;
+  }
 
-  if (matchStart === -1) {
-    const normQuery = normalizeSearchText(trimmed);
-    if (normQuery) {
-      let normText = '';
-      const indexMap: number[] = [];
-      for (let i = 0; i < text.length; i++) {
-        const ch = text[i]
-          .toLowerCase()
-          .replace(/đ/g, 'd')
-          .normalize('NFD')
-          .replace(/[\u0300-\u036f]/g, '');
-        for (let k = 0; k < ch.length; k++) {
-          normText += ch[k];
-          indexMap.push(i);
-        }
-      }
-      const normIdx = normText.indexOf(normQuery);
-      if (normIdx !== -1 && normIdx + normQuery.length - 1 < indexMap.length) {
-        matchStart = indexMap[normIdx];
-        const matchEnd = indexMap[normIdx + normQuery.length - 1] + 1;
-        matchLen = matchEnd - matchStart;
-      }
+  let normText = '';
+  const indexMap: number[] = [];
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i]
+      .toLowerCase()
+      .replace(/đ/g, 'd')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '');
+    for (let k = 0; k < ch.length; k++) {
+      normText += ch[k];
+      indexMap.push(i);
     }
   }
 
-  if (matchStart === -1) {
+  const ranges: Array<[number, number]> = [];
+  const searchTerms = tokens.length > 1 ? [normQuery, ...tokens] : tokens;
+  for (const term of searchTerms) {
+    let pos = 0;
+    while (pos < normText.length) {
+      const found = normText.indexOf(term, pos);
+      if (found === -1) break;
+      const endIdx = found + term.length - 1;
+      if (endIdx < indexMap.length) {
+        ranges.push([indexMap[found], indexMap[endIdx] + 1]);
+      }
+      pos = found + term.length;
+    }
+  }
+
+  if (ranges.length === 0) {
     return <span className={className}>{text}</span>;
   }
 
-  return (
-    <span className={className}>
-      {text.slice(0, matchStart)}
-      <mark className="bg-[#0071e3]/15 dark:bg-[#2997ff]/25 text-[#0066cc] dark:text-[#4da6ff] font-semibold rounded-[3px]">
-        {text.slice(matchStart, matchStart + matchLen)}
+  ranges.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const merged: Array<[number, number]> = [];
+  for (const [start, end] of ranges) {
+    const prev = merged[merged.length - 1];
+    if (prev && start <= prev[1]) {
+      prev[1] = Math.max(prev[1], end);
+    } else {
+      merged.push([start, end]);
+    }
+  }
+
+  const parts: React.ReactNode[] = [];
+  let cursor = 0;
+  for (let idx = 0; idx < merged.length; idx++) {
+    const [start, end] = merged[idx];
+    if (start > cursor) {
+      parts.push(text.slice(cursor, start));
+    }
+    parts.push(
+      <mark
+        key={`${start}-${end}`}
+        className="bg-[#0071e3]/15 dark:bg-[#2997ff]/25 text-[#0066cc] dark:text-[#4da6ff] font-semibold rounded-[3px]"
+      >
+        {text.slice(start, end)}
       </mark>
-      {text.slice(matchStart + matchLen)}
-    </span>
-  );
+    );
+    cursor = end;
+  }
+  if (cursor < text.length) {
+    parts.push(text.slice(cursor));
+  }
+
+  return <span className={className}>{parts}</span>;
 };
 
 export interface UseGlobalSearchOptions {
@@ -211,6 +327,7 @@ export function useGlobalSearch({
   const [stores, setStores] = useState<StoreItem[]>([]);
   const notes = useNoteStore((s) => s.notes);
   const orders = usePOStore((s) => s.orders);
+  const folders = usePOStore((s) => s.folders);
   const isLocked = useSecurityStore((s) => s.isLocked);
   const dataDirtyRef = useRef(true);
   const [recentSearches, setRecentSearches] = useState<string[]>([]);
@@ -697,20 +814,33 @@ export function useGlobalSearch({
     const normalizedQuery = normalizeSearchText(deferredQuery);
     const tokens = normalizedQuery ? normalizedQuery.split(' ').filter(Boolean) : [];
 
+    const folderNameById = new Map<string, string>(folders.map((f) => [f.id, f.name]));
+    const todayISO = getVietnamTodayISO();
+    const statusSearchKeywords: Record<string, string> = {
+      overdue: 'qua han tre han overdue',
+      due_today: 'giao hom nay den han hom nay due today',
+      scheduled: 'cho giao sap giao scheduled',
+      partially_received: 'nhan mot phan ve mot phan partial',
+      received: 'da nhan da nhan du hoan thanh received',
+      cancelled: 'da huy huy don cancelled',
+    };
+
     const allNotes: PaletteItem[] = notes.map((n) => {
       const isChecklist = n.noteType === 'checklist';
       const title = n.title?.trim() || (isChecklist ? 'Danh sách việc mới' : 'Ghi chú mới');
       const plainBody = n.isLocked
         ? ''
         : stripHtmlToPlain(isChecklist ? n.checklistContent || n.content : n.content);
+      const attachmentSearch = n.isLocked
+        ? ''
+        : (n.images || []).map((img) => img.name || '').join(' ');
+      const tagsSearch = (n.tags || []).join(' ');
 
       let sub = '';
       if (n.isLocked) {
         sub = 'Nội dung đã khóa bảo vệ bằng mã PIN';
       } else if (isChecklist) {
-        const lines = (n.checklistContent || n.content || '')
-          .replace(/<[^>]+>/g, '\n')
-          .split('\n');
+        const lines = htmlToPlainText(n.checklistContent || n.content || '', { blockSeparator: '\n' }).split('\n');
         const checklistTasks = lines
           .map((line) => line.match(/^(?:-\s*)?\[([ xX])\][ \t]?(.*)$/))
           .filter((match): match is RegExpMatchArray => Boolean(match && match[2].trim()));
@@ -735,7 +865,7 @@ export function useGlobalSearch({
         label: title,
         sub,
         tag: n.isLocked ? 'Đã khóa' : isChecklist ? 'Việc cần làm' : 'Ghi chú',
-        searchText: `${plainBody} ${isChecklist ? 'todo checklist viec can lam' : 'ghi chu note'}`,
+        searchText: `${plainBody} ${attachmentSearch} ${tagsSearch} ${isChecklist ? 'todo checklist viec can lam nhac viec' : 'ghi chu note'}`,
         icon: n.isLocked ? (
           <SFLock size={15} />
         ) : isChecklist ? (
@@ -760,7 +890,7 @@ export function useGlobalSearch({
         ? `${l.category}${l.note ? ` • ${l.note}` : ''}`
         : l.note || l.link || 'Liên kết làm việc',
       tag: l.category || 'Links',
-      searchText: `${l.link || ''} ${l.note || ''}`,
+      searchText: `${l.link || ''} ${l.note || ''} ${l.category || ''} link lien ket bookmark`,
       url: l.link,
       copyText: l.link || undefined,
       copyLabel: 'đường dẫn',
@@ -775,7 +905,7 @@ export function useGlobalSearch({
       label: a.software,
       sub: `${a.username}${a.note ? ` • ${a.note}` : ''}`,
       tag: 'Tài khoản',
-      searchText: `${a.username} ${a.link || ''} ${a.note || ''}`,
+      searchText: `${a.username} ${a.link || ''} ${a.note || ''} account tai khoan dang nhap mat khau login`,
       path: '/?tab=accounts',
       copyText: a.password || a.username || undefined,
       copyLabel: a.password ? 'mật khẩu' : 'tài khoản',
@@ -787,10 +917,11 @@ export function useGlobalSearch({
     const allStores: PaletteItem[] = stores.map((s) => ({
       type: 'store',
       id: s.id,
+      exactCode: s.storeCode,
       label: `${s.storeCode} - Chi nhánh / Địa điểm`,
       sub: s.address || 'Chưa cập nhật địa chỉ',
       tag: s.storeCode,
-      searchText: `${s.storeCode} ${s.address || ''} ${s.googleMaps || ''}`,
+      searchText: `${s.storeCode} ${s.address || ''} ${s.googleMaps || ''} cua hang chi nhanh kho store hub`,
       mapsUrl: s.googleMaps,
       path: '/?tab=stores',
       copyText: formatStoreSummary(s),
@@ -800,13 +931,36 @@ export function useGlobalSearch({
       iconColor: 'text-amber-600 dark:text-amber-400',
     }));
 
+    const allPOFolders: PaletteItem[] = folders.map((folder) => {
+      const folderOrderCount = orders.filter((o) => o.folderId === folder.id).length;
+      return {
+        type: 'po',
+        id: `pofolder-${folder.id}`,
+        poFolderId: folder.id,
+        label: folder.name,
+        sub: folder.description
+          ? `${folderOrderCount} đơn PO • ${folder.description}`
+          : `${folderOrderCount} đơn PO trong thư mục dự án`,
+        tag: 'Thư mục PO',
+        searchText: `${folder.name} ${folder.description || ''} folder thu muc du an po project`,
+        path: `/purchase-orders?folder=${encodeURIComponent(folder.id)}`,
+        icon: <SFFolderFill size={16} style={{ color: folder.color || '#0071e3' }} />,
+        iconBg: 'bg-blue-500/12 dark:bg-blue-500/20',
+        iconColor: 'text-blue-600 dark:text-blue-400',
+      };
+    });
+
     const allPOs: PaletteItem[] = orders.map((po) => {
       const itemSearch = (po.items || [])
         .map((it) => `${it.internalCode || ''} ${it.barcode || ''} ${it.itemName || ''}`)
         .join(' ');
+      const folderName = po.folderId ? folderNameById.get(po.folderId) || '' : '';
+      const computed = computePOStatus(po, todayISO);
+      const statusKw = statusSearchKeywords[computed] || '';
       const subParts = [
         po.vendorName || po.vendorCode,
         po.branchCode,
+        folderName,
         po.deliveryDate ? `Giao ${po.deliveryDate}` : '',
       ].filter(Boolean);
       return {
@@ -814,10 +968,11 @@ export function useGlobalSearch({
         id: po.id,
         poId: po.id,
         poNumber: po.poNumber,
+        exactCode: po.poNumber,
         label: po.poNumber || 'Đơn PO',
         sub: subParts.join(' • ') || po.sourceFileName || 'Đơn đặt hàng',
-        tag: 'Đơn PO',
-        searchText: `${po.poNumber || ''} ${po.vendorName || ''} ${po.vendorCode || ''} ${po.branchCode || ''} ${po.branchAddress || ''} ${po.note || ''} ${po.trackingNote || ''} ${itemSearch}`,
+        tag: folderName || 'Đơn PO',
+        searchText: `${po.poNumber || ''} ${po.vendorName || ''} ${po.vendorCode || ''} ${po.vendorPhone || ''} ${po.branchCode || ''} ${po.branchAddress || ''} ${po.buyerName || ''} ${po.note || ''} ${po.trackingNote || ''} ${po.sourceFileName || ''} ${folderName} ${statusKw} ${itemSearch}`,
         path: `/purchase-orders?po=${encodeURIComponent(po.id)}&q=${encodeURIComponent(po.poNumber || '')}`,
         copyText: po.poNumber || undefined,
         copyLabel: 'số PO',
@@ -836,7 +991,7 @@ export function useGlobalSearch({
         .map((entry) => entry.item);
     };
 
-    const matchedPOs = filterAndSort(allPOs);
+    const matchedPOs = filterAndSort([...allPOFolders, ...allPOs]);
     const matchedNotes = filterAndSort(allNotes);
     const matchedLinks = filterAndSort(allLinks);
     const matchedAccounts = filterAndSort(allAccounts);
@@ -906,7 +1061,7 @@ export function useGlobalSearch({
     }
 
     return { results: list, counts: countsObj };
-  }, [deferredQuery, activeCategory, maxAllResults, orders, notes, links, accounts, stores, settingItems, systemActions, navItems]);
+  }, [deferredQuery, activeCategory, maxAllResults, orders, folders, notes, links, accounts, stores, settingItems, systemActions, navItems]);
 
   const handleExecute = useCallback(
     (item: PaletteItem) => {
@@ -935,7 +1090,10 @@ export function useGlobalSearch({
         return;
       }
 
-      if (item.type === 'po' && item.poId) {
+      if (item.type === 'po' && item.poFolderId) {
+        usePOStore.getState().setActiveFolderId(item.poFolderId);
+        navigate(item.path || `/purchase-orders?folder=${encodeURIComponent(item.poFolderId)}`);
+      } else if (item.type === 'po' && item.poId) {
         navigate(
           item.path ||
             `/purchase-orders?po=${encodeURIComponent(item.poId)}&q=${encodeURIComponent(item.poNumber || '')}`

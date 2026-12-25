@@ -43,7 +43,9 @@ import {
   SFGearshape,
   SFArrowUpLeftAndArrowDownRight,
   SFArrowDownRightAndArrowUpLeft,
-  SFScissors,
+  SFMicrophone,
+  SFMicrophoneFill,
+  SFCameraFill,
   AppleNotesBadge,
   ZaloLogo,
   SFTextBelowPhoto,
@@ -54,14 +56,21 @@ import { QuickNoteItem, NoteImageAttachment } from '@/types/workspace';
 import { reminderService, playAppleChime } from '@/services/reminderService';
 import {
   compressImageFile,
-  captureScreenSnapshot,
   downloadImage,
   copyImageToClipboard,
   formatFileSize,
 } from '@/services/noteImageService';
+import {
+  IMAGE_FILE_ACCEPT,
+  DOCUMENT_FILE_ACCEPT,
+  partitionImageSelection,
+  partitionDocumentSelection,
+} from './quick-note/quickNoteMediaValidation';
+import { QuickNoteVoiceBar } from './quick-note/QuickNoteVoiceBar';
+import { useVoiceDictation } from '@/hooks/useVoiceDictation';
 import type { LiveTextStatus } from '@/components/notes/LiveTextOverlay';
-const SnippingToolOverlay = React.lazy(() =>
-  import('@/components/notes/SnippingToolOverlay').then((m) => ({ default: m.SnippingToolOverlay }))
+const QuickNoteCameraModal = React.lazy(() =>
+  import('./quick-note/QuickNoteCameraModal').then((m) => ({ default: m.QuickNoteCameraModal }))
 );
 const LiveTextOverlay = React.lazy(() =>
   import('@/components/notes/LiveTextOverlay').then((m) => ({ default: m.LiveTextOverlay }))
@@ -737,8 +746,11 @@ export const QuickNoteWindow: React.FC = () => {
     }
   });
 
-  // Image & Screenshot states
-  const [isCapturingScreen, setIsCapturingScreen] = useState(false);
+  // Image, Camera & Voice Dictation states
+  const [showImagePickerMenu, setShowImagePickerMenu] = useState(false);
+  const imagePickerPresence = useAnimatedPresence(showImagePickerMenu, motionTokens.duration.exit);
+  const imagePickerMenuRef = useRef<HTMLDivElement>(null);
+  const [showCameraModal, setShowCameraModal] = useState(false);
   const [isDraggingFile, setIsDraggingFile] = useState(false);
   const dropOverlayPresence = useAnimatedPresence(isDraggingFile, motionTokens.duration.exit);
   const [lightboxImage, setLightboxImage] = useState<NoteImageAttachment | null>(null);
@@ -827,7 +839,6 @@ export const QuickNoteWindow: React.FC = () => {
     }
   };
   const lightboxPanStartRef = useRef<{ startX: number; startY: number; originX: number; originY: number } | null>(null);
-  const [snippingSnapshot, setSnippingSnapshot] = useState<string | null>(null);
   const [filePreviewModal, setFilePreviewModal] = useState<{
     fileId?: string;
     url: string;
@@ -853,6 +864,7 @@ export const QuickNoteWindow: React.FC = () => {
   const [isPreviewLoading, setIsPreviewLoading] = useState(false);
   const [previewBlobUrl, setPreviewBlobUrl] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const cameraInputRef = useRef<HTMLInputElement>(null);
   const attachmentInputRef = useRef<HTMLInputElement>(null);
 
 
@@ -1216,113 +1228,114 @@ export const QuickNoteWindow: React.FC = () => {
     return updated;
   }, [updateNote]);
 
-  // ──────── Image & Screenshot & File Handlers ────────
-  const handlePickImages = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files;
-    if (!files || files.length === 0 || !activeNote) return;
-
-    if (editorMode === 'checklist') {
-      toast('Chế độ To-do chỉ quản lý việc cần làm, vui lòng chuyển sang Ghi chú để đính kèm hình ảnh.', { icon: 'ℹ️' });
-      return;
-    }
-
-    try {
-      const newAttachments: NoteImageAttachment[] = [];
-      let combinedHtml = '';
-
-      for (let i = 0; i < files.length; i++) {
-        const file = files[i];
-        if (!file.type.startsWith('image/')) continue;
-        const { dataUrl, size } = await compressImageFile(file);
-        const att: NoteImageAttachment = {
-          id: 'img_' + Date.now().toString(36) + '_' + Math.random().toString(36).substring(2, 7),
-          url: dataUrl,
-          name: file.name || `Anh_${(activeNote.images?.length || 0) + newAttachments.length + 1}.jpg`,
-          size,
-          createdAt: new Date().toISOString(),
-        };
-        newAttachments.push(att);
-        combinedHtml += generateInlineImageHtml(dataUrl, att.name || 'Hình ảnh');
+  // ──────── Image, Camera, File & Voice Dictation Handlers ────────
+  const handleInsertImageFiles = useCallback(
+    async (files: File[]) => {
+      if (!files.length || !activeNote) return;
+      if (editorMode === 'checklist') {
+        toast('Chế độ To-do chỉ quản lý việc cần làm, vui lòng chuyển sang Ghi chú để chèn hình ảnh.', { id: 'note-img-mode' });
+        return;
       }
 
-      if (newAttachments.length > 0) {
-        const updatedHtml = insertHtmlIntoEditor(combinedHtml, { skipSave: true });
-        const currentImages = activeNote.images || [];
-        const nextImages = [...currentImages, ...newAttachments];
-
-        await updateActiveNote({
-          content: updatedHtml,
-          images: nextImages,
-        });
-
-        // Start zero-wait background OCR immediately on upload
-        triggerPrefetchImagesLiveText(
-          newAttachments.map((a) => ({ id: a.id, url: a.url })),
-          { immediate: true }
-        );
-
-        playAppleChime();
+      const { validImages, rejectedNames } = partitionImageSelection(files);
+      if (rejectedNames.length > 0) {
+        toast.error('Nút Chèn ảnh chỉ nhận tệp hình ảnh (PNG, JPG, WebP, HEIC...).', { id: 'note-img-reject' });
       }
-    } catch (err: any) {
-      toast.error(err.message || 'Lỗi khi nạp ảnh', { id: 'note-img-process' });
-    } finally {
-      if (fileInputRef.current) fileInputRef.current.value = '';
-    }
-  };
+      if (validImages.length === 0) return;
 
-  // Đính kèm tệp tin đa dạng (PDF, Word, Excel, ZIP, Text, v.v.) và đẩy trực tiếp vào văn bản
-  const handlePickFiles = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files;
-    if (!files || files.length === 0 || !activeNote) return;
+      try {
+        const newAttachments: NoteImageAttachment[] = [];
+        let combinedHtml = '';
 
-    if (editorMode === 'checklist') {
-      toast('Chế độ To-do chỉ quản lý việc cần làm, vui lòng chuyển sang Ghi chú để đính kèm tệp tin.', { icon: 'ℹ️' });
-      return;
-    }
-
-    try {
-      const newAttachments: NoteImageAttachment[] = [];
-      let combinedHtml = '';
-
-      for (let i = 0; i < files.length; i++) {
-        const file = files[i];
-
-        if (file.type.startsWith('image/')) {
+        for (let i = 0; i < validImages.length; i += 1) {
+          const file = validImages[i];
           const { dataUrl, size } = await compressImageFile(file);
-          const newAttachment: NoteImageAttachment = {
+          const att: NoteImageAttachment = {
             id: 'img_' + Date.now().toString(36) + '_' + Math.random().toString(36).substring(2, 7),
             url: dataUrl,
-            name: file.name,
+            name: file.name || `Anh_${(activeNote.images?.length || 0) + newAttachments.length + 1}.jpg`,
             size,
             createdAt: new Date().toISOString(),
           };
-          newAttachments.push(newAttachment);
-          combinedHtml += generateInlineImageHtml(dataUrl, file.name);
-        } else {
-          // File tài liệu: lưu nhị phân trực tiếp vào IndexedDB (không nhúng base64 nặng vào HTML)
-          const { id, sizeStr } = await attachmentService.saveAttachment(file, file.name);
-          const ext = file.name.split('.').pop()?.toLowerCase() || '';
-          combinedHtml += generateFileCardHtml(id, file.name, ext, sizeStr);
+          newAttachments.push(att);
+          combinedHtml += generateInlineImageHtml(dataUrl, att.name || 'Hình ảnh');
         }
-      }
-
-      if (combinedHtml) {
-        const updatedHtml = insertHtmlIntoEditor(combinedHtml, { skipSave: true });
-        const currentImages = activeNote.images || [];
-        const nextImages = [...currentImages, ...newAttachments];
-
-        await updateActiveNote({
-          content: updatedHtml,
-          images: nextImages,
-        });
 
         if (newAttachments.length > 0) {
+          const updatedHtml = insertHtmlIntoEditor(combinedHtml, { skipSave: true });
+          const currentImages = activeNote.images || [];
+          const nextImages = [...currentImages, ...newAttachments];
+
+          await updateActiveNote({
+            content: updatedHtml,
+            images: nextImages,
+          });
+
           triggerPrefetchImagesLiveText(
             newAttachments.map((a) => ({ id: a.id, url: a.url })),
             { immediate: true }
           );
-        }
 
+          playAppleChime();
+        }
+      } catch (err: any) {
+        toast.error(err.message || 'Lỗi khi nạp ảnh', { id: 'note-img-process' });
+      }
+    },
+    [activeNote, editorMode, insertHtmlIntoEditor, updateActiveNote, triggerPrefetchImagesLiveText]
+  );
+
+  const handlePickImages = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files ? Array.from(e.target.files) : [];
+    try {
+      await handleInsertImageFiles(files);
+    } finally {
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      if (cameraInputRef.current) cameraInputRef.current.value = '';
+    }
+  };
+
+  const handleTriggerCamera = () => {
+    setShowImagePickerMenu(false);
+    const isCoarsePointer = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches;
+    if (isCoarsePointer) {
+      cameraInputRef.current?.click();
+    } else {
+      setShowCameraModal(true);
+    }
+  };
+
+  // Strictly non-image document attachments (PDF, Word, Excel, ZIP, Text, etc.)
+  const handlePickFiles = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files ? Array.from(e.target.files) : [];
+    if (files.length === 0 || !activeNote) return;
+
+    if (editorMode === 'checklist') {
+      toast('Chế độ To-do chỉ quản lý việc cần làm, vui lòng chuyển sang Ghi chú để đính kèm tệp tin.', { id: 'note-file-mode' });
+      return;
+    }
+
+    const { validDocuments, rejectedImages } = partitionDocumentSelection(files);
+    if (rejectedImages.length > 0) {
+      toast.error('Nút Đính kèm file chỉ nhận tài liệu (PDF, Word, Excel, ZIP...). Vui lòng dùng nút Chèn ảnh cho hình ảnh.', { id: 'note-file-reject-img' });
+    }
+    if (validDocuments.length === 0) {
+      if (attachmentInputRef.current) attachmentInputRef.current.value = '';
+      return;
+    }
+
+    try {
+      let combinedHtml = '';
+      for (let i = 0; i < validDocuments.length; i += 1) {
+        const file = validDocuments[i];
+        const { id, sizeStr } = await attachmentService.saveAttachment(file, file.name);
+        const ext = file.name.split('.').pop()?.toLowerCase() || '';
+        combinedHtml += generateFileCardHtml(id, file.name, ext, sizeStr);
+      }
+
+      if (combinedHtml) {
+        const updatedHtml = insertHtmlIntoEditor(combinedHtml, { skipSave: true });
+        await updateActiveNote({ content: updatedHtml });
         playAppleChime();
       }
     } catch (err: any) {
@@ -1332,60 +1345,58 @@ export const QuickNoteWindow: React.FC = () => {
     }
   };
 
-  // Launch Snipping Tool with interactive rectangle cropping
-  const handleStartSnipping = async () => {
-    if (!activeNote) return;
-    setIsCapturingScreen(true);
-    try {
-      const snapshot = await captureScreenSnapshot();
-      if (!snapshot) {
-        setIsCapturingScreen(false);
+  const handleVoiceTranscript = useCallback(
+    (transcript: string) => {
+      const clean = transcript.trim();
+      if (!clean || !activeNoteIdRef.current) return;
+      if (editorMode === 'checklist') {
+        const currentLines = (localChecklistRef.current || '')
+          .split('\n')
+          .filter((l) => l.trim().length > 0);
+        const appended = clean
+          .split('\n')
+          .map((s) => s.trim())
+          .filter(Boolean)
+          .map((s) => `- [ ] ${s}`);
+        const nextChecklist = [...currentLines, ...appended].join('\n');
+        setLocalChecklist(nextChecklist);
+        localChecklistRef.current = nextChecklist;
+        updateNote(activeNoteIdRef.current, { checklistContent: nextChecklist });
         return;
       }
-      setSnippingSnapshot(snapshot);
-    } catch (err: any) {
-      toast.error(err.message || 'Không thể mở công cụ chụp màn hình', { id: 'note-capture' });
-    } finally {
-      setIsCapturingScreen(false);
+      const escapedHtml = clean
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/\n/g, '<br />');
+      insertHtmlIntoEditor(`${escapedHtml} `);
+    },
+    [editorMode, insertHtmlIntoEditor, updateNote]
+  );
+
+  const voiceDictation = useVoiceDictation({
+    onFinalTranscript: handleVoiceTranscript,
+    onError: (msg) => toast.error(msg, { id: 'quick-note-voice-err' }),
+  });
+
+  // Stop voice dictation deterministically if Quick Note closes
+  useEffect(() => {
+    if (!isOpen && voiceDictation.isListening) {
+      voiceDictation.stop();
     }
-  };
+  }, [isOpen, voiceDictation]);
 
-  const handleSnippingCropComplete = async (croppedDataUrl: string, name?: string, size?: number) => {
-    setSnippingSnapshot(null);
-    if (!activeNote || !croppedDataUrl) return;
-
-    try {
-      const fileName = name || `Snip_${new Date().toLocaleTimeString('vi-VN').replace(/:/g, '-')}.jpg`;
-      const newAttachment: NoteImageAttachment = {
-        id: 'img_' + Date.now().toString(36) + '_' + Math.random().toString(36).substring(2, 7),
-        url: croppedDataUrl,
-        name: fileName,
-        size: size || Math.round((croppedDataUrl.length * 3) / 4),
-        createdAt: new Date().toISOString(),
-      };
-      const currentImages = activeNote.images || [];
-      const nextImages = [...currentImages, newAttachment];
-
-      // Đẩy ảnh chụp màn hình trực tiếp vào khung soạn thảo văn bản
-      const imgHtml = generateInlineImageHtml(croppedDataUrl, fileName);
-      const updatedHtml = insertHtmlIntoEditor(imgHtml, { skipSave: true });
-
-      // Note và To-do hoàn toàn tách biệt: không can thiệp checklistContent
-      await updateActiveNote({
-        content: updatedHtml,
-        images: nextImages,
-      });
-
-      triggerPrefetchImagesLiveText(
-        [{ id: newAttachment.id, url: newAttachment.url }],
-        { immediate: true }
-      );
-
-      playAppleChime();
-    } catch (err: any) {
-      toast.error(err.message || 'Lỗi khi lưu ảnh chụp', { id: 'note-crop-save' });
-    }
-  };
+  // Close image picker popover on outside click
+  useEffect(() => {
+    if (!showImagePickerMenu) return;
+    const handleOutside = (ev: MouseEvent) => {
+      if (imagePickerMenuRef.current && !imagePickerMenuRef.current.contains(ev.target as Node)) {
+        setShowImagePickerMenu(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, [showImagePickerMenu]);
 
   // ──────── Apple Intelligence Writing Tools (In-place Draft) ────────
   const handleCancelWritingTool = () => {
@@ -3198,14 +3209,15 @@ export const QuickNoteWindow: React.FC = () => {
     const handleWindowEscape = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
 
-      // If any modal/popover/preview/editor/snipping is currently open, let their own handlers dismiss them first
-      if (isEditingImage || snippingSnapshot) {
+      // If any modal/popover/preview/editor/camera is currently open, let their own handlers dismiss them first
+      if (isEditingImage || showCameraModal) {
         return;
       }
 
       if (
         lightboxImage ||
         filePreviewModal ||
+        showImagePickerMenu ||
         showReminderModal ||
         todoReminderTarget ||
         showLockConfigModal ||
@@ -3214,6 +3226,7 @@ export const QuickNoteWindow: React.FC = () => {
         showFloatingAiMenu ||
         showSmtpConfig
       ) {
+        if (showImagePickerMenu) setShowImagePickerMenu(false);
         if (showFloatingAiMenu) setShowFloatingAiMenu(false);
         if (showCompactAiMenu) setShowCompactAiMenu(false);
         if (showWritingToolsMenu) setShowWritingToolsMenu(false);
@@ -3234,7 +3247,8 @@ export const QuickNoteWindow: React.FC = () => {
     isOpen,
     isWindowClosing,
     isEditingImage,
-    snippingSnapshot,
+    showCameraModal,
+    showImagePickerMenu,
     lightboxImage,
     filePreviewModal,
     showReminderModal,
@@ -6999,14 +7013,47 @@ export const QuickNoteWindow: React.FC = () => {
                 </div>
               )}
 
+              {/* Live Voice Dictation Bar (Appears above bottom toolbar while recording or transcribing) */}
+              {!isCompactWindow && (voiceDictation.isListening || voiceDictation.isTranscribingAi) && (
+                <ErrorBoundary compact fallbackTitle="Thanh nhập giọng nói gặp sự cố">
+                  <QuickNoteVoiceBar
+                    isListening={voiceDictation.isListening}
+                    isTranscribingAi={voiceDictation.isTranscribingAi}
+                    interimText={voiceDictation.interimText}
+                    lang={voiceDictation.lang}
+                    engine={voiceDictation.engine}
+                    isSpeechApiSupported={voiceDictation.isSpeechApiSupported}
+                    onChangeLang={voiceDictation.setLang}
+                    onChangeEngine={voiceDictation.setEngine}
+                    onStop={voiceDictation.stop}
+                  />
+                </ErrorBoundary>
+              )}
+
               {/* Bottom Quick Tools Bar - Apple Liquid Glass Dock - ẨN trong compact mode */}
               {!isCompactWindow && (
               <div className="pt-3 border-t border-black/[0.07] dark:border-white/[0.09] flex items-center justify-between gap-2 shrink-0">
-                {/* Left: Content Insertion & Quick Tools (Tách biệt hoàn toàn: Chỉ hiển thị trong chế độ Ghi chú văn bản) */}
+                {/* Left: Content Insertion & Voice Dictation */}
                 {editorMode === 'checklist' ? (
                   <div className="flex items-center gap-2 text-[12px] text-[#636366] dark:text-[#a1a1a6] font-medium select-none pl-1">
+                    <button
+                      type="button"
+                      onClick={voiceDictation.toggle}
+                      disabled={voiceDictation.isTranscribingAi}
+                      className={cn(
+                        'w-8 h-8 rounded-full flex items-center justify-center transition-[transform,opacity,background-color,border-color,color] duration-150 ease-spring touch-manipulation cursor-pointer active:scale-90',
+                        voiceDictation.isListening
+                          ? 'bg-rose-500 text-white shadow-sm'
+                          : cn(NOTE_CANVAS_ELEVATED_SURFACE, 'hover:scale-105 text-[#0071e3] dark:text-[#2997ff]')
+                      )}
+                      title={voiceDictation.isListening ? 'Dừng nhập giọng nói' : 'Nhập việc cần làm bằng giọng nói (Tiếng Việt & đa ngôn ngữ)'}
+                      aria-label={voiceDictation.isListening ? 'Dừng nhập giọng nói' : 'Nhập giọng nói'}
+                      aria-pressed={voiceDictation.isListening}
+                    >
+                      {voiceDictation.isListening ? <SFMicrophoneFill size={15} /> : <SFMicrophone size={15} />}
+                    </button>
                     <SFCheckmarkSquare size={14} className="text-[#0071e3] dark:text-[#2997ff]" />
-                    <span>To-do • Danh sách việc cần làm</span>
+                    <span className="hidden sm:inline">To-do • Danh sách việc cần làm</span>
                   </div>
                 ) : (
                   <div className="flex items-center gap-1.5">
@@ -7014,50 +7061,92 @@ export const QuickNoteWindow: React.FC = () => {
                       type="file"
                       ref={fileInputRef}
                       onChange={handlePickImages}
-                      accept="image/*"
+                      accept={IMAGE_FILE_ACCEPT}
                       multiple
+                      className="hidden"
+                    />
+                    <input
+                      type="file"
+                      ref={cameraInputRef}
+                      onChange={handlePickImages}
+                      accept="image/*"
+                      capture="environment"
                       className="hidden"
                     />
                     <input
                       type="file"
                       ref={attachmentInputRef}
                       onChange={handlePickFiles}
+                      accept={DOCUMENT_FILE_ACCEPT}
                       multiple
                       className="hidden"
                     />
 
-                    {/* 1. Nút Thêm hình ảnh riêng biệt (Elevated Apple surface pill) */}
-                    <button
-                      type="button"
-                      onClick={() => fileInputRef.current?.click()}
-                      className={cn(
-                        'w-8 h-8 rounded-full flex items-center justify-center hover:scale-105 text-[#0071e3] dark:text-[#2997ff] transition-[transform,opacity,background-color,border-color,color] duration-150 ease-spring touch-manipulation cursor-pointer active:scale-90',
-                        NOTE_CANVAS_ELEVATED_SURFACE
-                      )}
-                      title="Chèn hình ảnh trực tiếp vào văn bản (Hỗ trợ kéo thả & dán)"
-                      aria-label="Thêm hình ảnh"
-                    >
-                      <SFPhotoBadgePlus size={18} />
-                    </button>
+                    {/* 1. Nút Chèn ảnh riêng biệt với Popover 2 lựa chọn: Thiết bị / Chụp hình */}
+                    <div className="relative" ref={imagePickerMenuRef}>
+                      <button
+                        type="button"
+                        onClick={() => setShowImagePickerMenu((prev) => !prev)}
+                        className={cn(
+                          'w-8 h-8 rounded-full flex items-center justify-center hover:scale-105 text-[#0071e3] dark:text-[#2997ff] transition-[transform,opacity,background-color,border-color,color] duration-150 ease-spring touch-manipulation cursor-pointer active:scale-90',
+                          showImagePickerMenu ? 'bg-[#0071e3]/15 dark:bg-[#2997ff]/20' : NOTE_CANVAS_ELEVATED_SURFACE
+                        )}
+                        title="Chèn ảnh (chọn từ thiết bị hoặc chụp hình)"
+                        aria-label="Chèn ảnh"
+                        aria-expanded={showImagePickerMenu}
+                      >
+                        <SFPhotoBadgePlus size={18} />
+                      </button>
 
-                    {/* 2. Nút Cắt màn hình Snipping Tool riêng biệt (Elevated Apple surface pill) */}
+                      {imagePickerPresence.shouldRender && (
+                        <div
+                          className={cn(
+                            'absolute left-0 bottom-full mb-2 w-[212px] rounded-[18px] bg-white dark:bg-[#1c1c1e] border border-black/[0.08] dark:border-white/14 p-1.5 shadow-[0_18px_44px_-10px_rgba(0,0,0,0.22),0_4px_14px_rgba(0,0,0,0.08)] dark:shadow-[0_20px_48px_-10px_rgba(0,0,0,0.65)] z-modal-nested',
+                            imagePickerPresence.isExiting ? 'apple-popover-close-bl pointer-events-none' : 'apple-popover-bl'
+                          )}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setShowImagePickerMenu(false);
+                              fileInputRef.current?.click();
+                            }}
+                            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-[12px] text-[12.5px] font-medium text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.05] dark:hover:bg-white/[0.08] transition-colors duration-150 cursor-pointer text-left"
+                          >
+                            <SFPhoto size={15} className="text-[#0071e3] dark:text-[#409cff] shrink-0" />
+                            <span>Chọn ảnh từ thiết bị</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={handleTriggerCamera}
+                            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-[12px] text-[12.5px] font-medium text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.05] dark:hover:bg-white/[0.08] transition-colors duration-150 cursor-pointer text-left"
+                          >
+                            <SFCameraFill size={15} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
+                            <span>Chụp hình</span>
+                          </button>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* 2. Nút Nhập giọng nói (Talk-to-Text tiếng Việt & đa ngôn ngữ) */}
                     <button
                       type="button"
-                      disabled={isCapturingScreen}
-                      onClick={handleStartSnipping}
+                      disabled={voiceDictation.isTranscribingAi}
+                      onClick={voiceDictation.toggle}
                       className={cn(
                         'w-8 h-8 rounded-full flex items-center justify-center transition-[transform,opacity,background-color,border-color,color] duration-150 ease-spring touch-manipulation cursor-pointer active:scale-90',
-                        isCapturingScreen
-                          ? 'bg-amber-500/25 border border-amber-500/35 text-amber-600 animate-pulse'
-                          : cn(NOTE_CANVAS_ELEVATED_SURFACE, 'hover:scale-105 text-amber-500 dark:text-amber-400')
+                        voiceDictation.isListening
+                          ? 'bg-rose-500 text-white shadow-sm'
+                          : cn(NOTE_CANVAS_ELEVATED_SURFACE, 'hover:scale-105 text-[#0071e3] dark:text-[#2997ff]')
                       )}
-                      title="Cắt màn hình nhanh và chèn thẳng vào văn bản (Snipping Tool)"
-                      aria-label="Cắt màn hình"
+                      title={voiceDictation.isListening ? 'Dừng nhập giọng nói' : 'Nhập giọng nói (Tiếng Việt & đa ngôn ngữ)'}
+                      aria-label={voiceDictation.isListening ? 'Dừng nhập giọng nói' : 'Nhập giọng nói'}
+                      aria-pressed={voiceDictation.isListening}
                     >
-                      <SFScissors size={15.5} />
+                      {voiceDictation.isListening ? <SFMicrophoneFill size={15.5} /> : <SFMicrophone size={15.5} />}
                     </button>
 
-                    {/* 3. Nút Đính kèm tệp tin đa dạng (Elevated Apple surface pill) */}
+                    {/* 3. Nút Đính kèm file tài liệu (chỉ nhận PDF, Word, Excel, ZIP, Text...) */}
                     <button
                       type="button"
                       onClick={() => attachmentInputRef.current?.click()}
@@ -7065,8 +7154,8 @@ export const QuickNoteWindow: React.FC = () => {
                         'w-8 h-8 rounded-full flex items-center justify-center hover:scale-105 text-emerald-600 dark:text-emerald-400 transition-[transform,opacity,background-color,border-color,color] duration-150 ease-spring touch-manipulation cursor-pointer active:scale-90',
                         NOTE_CANVAS_ELEVATED_SURFACE
                       )}
-                      title="Đính kèm tệp tin đa dạng (PDF, Word, Excel, ZIP, Text... vào văn bản)"
-                      aria-label="Đính kèm tệp tin"
+                      title="Đính kèm file tài liệu (PDF, Word, Excel, ZIP, Text...)"
+                      aria-label="Đính kèm file"
                     >
                       <SFPaperclip size={15.5} />
                     </button>
@@ -7380,15 +7469,17 @@ export const QuickNoteWindow: React.FC = () => {
       />
 
 
-      {/* ─────────────────── Snipping Tool Interactive Overlay ─────────────────── */}
-      {snippingSnapshot && (
-        <React.Suspense fallback={null}>
-          <SnippingToolOverlay
-            snapshotDataUrl={snippingSnapshot}
-            onCropComplete={handleSnippingCropComplete}
-            onCancel={() => setSnippingSnapshot(null)}
-          />
-        </React.Suspense>
+      {/* ─────────────────── Desktop Camera Capture Modal ─────────────────── */}
+      {showCameraModal && (
+        <ErrorBoundary compact fallbackTitle="Cửa sổ chụp hình gặp sự cố">
+          <React.Suspense fallback={null}>
+            <QuickNoteCameraModal
+              isOpen={showCameraModal}
+              onClose={() => setShowCameraModal(false)}
+              onCapture={(file) => void handleInsertImageFiles([file])}
+            />
+          </React.Suspense>
+        </ErrorBoundary>
       )}
 
 

@@ -67,6 +67,7 @@ const sendEmailSchema = z.object({
   meta: z
     .object({
       category: z.string().max(120).optional(),
+      projectFolder: z.string().max(120).optional(),
       itemCount: z.coerce.number().int().min(0).max(9999).optional(),
       priority: z.enum(['low', 'normal', 'high', 'urgent']).optional(),
     })
@@ -815,6 +816,14 @@ function buildReminderEmailHtml({
               {
                 label: 'Danh mục',
                 valueHtml: escapeHtml(meta.category),
+              },
+            ]
+          : []),
+        ...(meta?.projectFolder
+          ? [
+              {
+                label: 'Dự án',
+                valueHtml: escapeHtml(meta.projectFolder),
               },
             ]
           : []),

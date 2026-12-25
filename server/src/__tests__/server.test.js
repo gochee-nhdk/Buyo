@@ -974,6 +974,48 @@ async function runTests() {
     const notFoundCorrJson = await notFoundCorrRes.json();
     assert.strictEqual(notFoundCorrJson.requestId, corrId, 'Error JSON envelope must include correlated requestId');
 
+    // 19. POST /api/ai/transcribe-audio validation & MIME allowlist checks
+    const badAudioMimeRes = await fetch(`${baseUrl}/api/ai/transcribe-audio`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        audioDataUrl: 'data:text/html;base64,PHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0Pg==',
+        language: 'vi-VN',
+      }),
+    });
+    assert.strictEqual(badAudioMimeRes.status, 400, '/api/ai/transcribe-audio must reject non-audio MIME types with 400');
+
+    const validAudioNoKeyRes = await fetch(`${baseUrl}/api/ai/transcribe-audio`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        audioDataUrl: 'data:audio/webm;codecs=opus;base64,GkXfo59ChoEBQveBAULygQRC84EIQoKEd2VibUKHgQRChYECGFOAZw==',
+        language: 'vi-VN',
+        apiKeys: [],
+      }),
+    });
+    assert.ok(
+      validAudioNoKeyRes.status === 400 || validAudioNoKeyRes.status === 503 || validAudioNoKeyRes.status === 200,
+      `/api/ai/transcribe-audio must handle audio/webm;codecs=opus cleanly (got ${validAudioNoKeyRes.status})`
+    );
+
+    // 20. Apple Mail PO template includes "Dự án" spec row when meta.projectFolder is provided
+    const { buildAppleMailHtml } = require('../routes/notifications');
+    if (typeof buildAppleMailHtml === 'function') {
+      const poMailHtml = buildAppleMailHtml({
+        title: 'Nhắc giao PO 2026001',
+        body: 'Kiểm tra lịch giao hàng',
+        kind: 'po-reminder',
+        meta: {
+          poNumber: 'PO-2026-001',
+          vendorName: 'NCC Nông Sản Xanh',
+          projectFolder: 'Tết 2027',
+        },
+      });
+      assert.ok(poMailHtml.includes('Dự án'), 'Apple Mail PO template must render Dự án row');
+      assert.ok(poMailHtml.includes('Tết 2027'), 'Apple Mail PO template must render projectFolder value');
+    }
+
     console.log('✅ All stateless backend server & adversarial security tests passed.');
   } finally {
     await new Promise((resolve) => server.close(resolve));

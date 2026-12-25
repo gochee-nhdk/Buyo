@@ -1,4 +1,4 @@
-import React, { useId, useRef, useCallback } from 'react';
+import React, { useId, useRef, useCallback, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { cn } from '@/lib/utils';
 import { CloseButton } from '@/components/ui/close-button';
@@ -28,6 +28,7 @@ export const Drawer: React.FC<DrawerProps> = ({
   const mobileViewport = useMobileVisualViewport(shouldRender);
   const lastChildrenRef = useRef<React.ReactNode | null>(null);
   const drawerPanelRef = useRef<HTMLDivElement | null>(null);
+  const bodyScrollRef = useRef<HTMLDivElement | null>(null);
   const titleId = useId();
   const descriptionId = useId();
 
@@ -35,6 +36,17 @@ export const Drawer: React.FC<DrawerProps> = ({
   if (isOpen && children) {
     lastChildrenRef.current = children;
   }
+
+  // Ensure form scroll container starts cleanly at the top on open
+  useEffect(() => {
+    if (!isOpen) return;
+    const rafId = window.requestAnimationFrame(() => {
+      if (bodyScrollRef.current) {
+        bodyScrollRef.current.scrollTop = 0;
+      }
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, [isOpen]);
 
   const handleClose = useCallback(() => {
     if (isExiting) return;
@@ -73,7 +85,7 @@ export const Drawer: React.FC<DrawerProps> = ({
       aria-label={title ? undefined : 'Bảng chức năng'}
       aria-describedby={description ? descriptionId : undefined}
       style={
-        mobileViewport
+        mobileViewport?.isKeyboardOpen
           ? { top: `${mobileViewport.top}px`, height: `${mobileViewport.height}px`, bottom: 'auto' }
           : undefined
       }
@@ -87,13 +99,13 @@ export const Drawer: React.FC<DrawerProps> = ({
         )}
         onClick={handleClose}
       />
-      {/* Centered Solid-Surface Dialog on Desktop / Fluid Bottom Sheet on Mobile */}
+      {/* Centered Solid-Surface Dialog on Desktop / Flush Bottom Sheet on Mobile */}
       <div
         ref={drawerPanelRef}
         tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
         className={cn(
-          'relative w-full bg-[var(--fm-surface-modal)] shadow-fm-modal border-t sm:border border-black/[0.08] dark:border-white/[0.12] rounded-t-window sm:rounded-modal rounded-b-none sm:rounded-b-modal flex flex-col max-h-[calc(100%-env(safe-area-inset-top,0px)-12px)] sm:max-h-[90dvh] overflow-hidden z-10 outline-none',
+          'relative w-full bg-[var(--fm-surface-modal)] shadow-fm-modal border-t sm:border border-black/[0.08] dark:border-white/[0.12] rounded-t-[24px] sm:rounded-modal rounded-b-none sm:rounded-b-modal flex flex-col max-h-[calc(100dvh-env(safe-area-inset-top,0px)-12px)] sm:max-h-[90dvh] overflow-hidden z-10 outline-none',
           mobileViewport?.isKeyboardOpen ? 'pb-0' : 'pb-[env(safe-area-inset-bottom,0px)]',
           widths[width],
           isExiting ? 'apple-drawer-surface-exit pointer-events-none' : 'apple-drawer-surface-enter pointer-events-auto'
@@ -116,7 +128,7 @@ export const Drawer: React.FC<DrawerProps> = ({
           </div>
           <CloseButton onClick={handleClose} size="md" className="shrink-0" />
         </div>
-        <div className="p-4 sm:p-6 overflow-y-auto overscroll-contain flex-1 apple-thin-scrollbar">
+        <div ref={bodyScrollRef} className="p-4 sm:p-6 overflow-y-auto overscroll-contain flex-1 apple-thin-scrollbar">
           {isExiting && lastChildrenRef.current ? lastChildrenRef.current : children}
         </div>
       </div>

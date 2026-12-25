@@ -575,11 +575,12 @@ async function runTests(): Promise<void> {
         assert(upgradedDb.version === 9, `7.1 Expected DB version 9, got ${upgradedDb.version}`);
         assert(!upgradedDb.objectStoreNames.contains('scanned_docs'), '7.2 Legacy scanned_docs store deleted on v8->v9 upgrade');
         assert(!upgradedDb.objectStoreNames.contains('scanned_pages'), '7.3 Legacy scanned_pages store deleted on v8->v9 upgrade');
+        assert(upgradedDb.objectStoreNames.contains('po_folders'), '7.4 PO Project Folders store created on schema upgrade');
         const preservedStores = ['links', 'accounts', 'stores', 'activities', 'notes', 'attachments', 'purchase_orders', 'po_files'];
         const dbSnap = fakeIdb.databases.get(BUYO_DB_NAMES.WORKSPACE);
         for (const storeName of preservedStores) {
-          assert(upgradedDb.objectStoreNames.contains(storeName), `7.4 Store ${storeName} preserved on v8->v9 upgrade`);
-          assert((dbSnap?.stores.get(storeName)?.records.size ?? 0) === 1, `7.5 Store ${storeName} record intact after v8->v9 upgrade`);
+          assert(upgradedDb.objectStoreNames.contains(storeName), `7.5 Store ${storeName} preserved on upgrade`);
+          assert((dbSnap?.stores.get(storeName)?.records.size ?? 0) === 1, `7.6 Store ${storeName} record intact after upgrade`);
         }
       } finally {
         upgradedDb.close();
@@ -589,7 +590,7 @@ async function runTests(): Promise<void> {
     }
   }
 
-  console.log('✅ All 7 Zero-Data-Loss DB migration & v8->v9 upgrade scenarios passed!');
+  console.log('✅ All 7 Zero-Data-Loss DB migration & v10 po_folders upgrade scenarios passed!');
 }
 
 runTests().catch((err) => {

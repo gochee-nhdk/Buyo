@@ -42,6 +42,19 @@ const ALLOWED_IMAGE_MIMES = new Set([
   'image/heif',
 ]);
 
+const ALLOWED_AUDIO_MIMES = new Set([
+  'audio/webm',
+  'audio/mp4',
+  'audio/mpeg',
+  'audio/mp3',
+  'audio/wav',
+  'audio/ogg',
+  'audio/aac',
+  'audio/flac',
+  'audio/x-m4a',
+  'audio/m4a',
+]);
+
 function parseSafeImageDataUrl(dataUrl) {
   if (typeof dataUrl !== 'string' || !dataUrl.startsWith('data:')) return null;
   const marker = ';base64,';
@@ -49,6 +62,20 @@ function parseSafeImageDataUrl(dataUrl) {
   if (markerIdx === -1 || markerIdx > 64) return null;
   const mimeType = dataUrl.slice(5, markerIdx).toLowerCase().trim();
   if (!ALLOWED_IMAGE_MIMES.has(mimeType)) return null;
+  const base64Data = dataUrl.slice(markerIdx + marker.length).trim();
+  if (!base64Data || !/^[A-Za-z0-9+/=\s]+$/.test(base64Data.slice(0, 256))) return null;
+  return { mimeType, base64Data };
+}
+
+function parseSafeAudioDataUrl(dataUrl) {
+  if (typeof dataUrl !== 'string' || !dataUrl.startsWith('data:')) return null;
+  const marker = ';base64,';
+  const markerIdx = dataUrl.indexOf(marker);
+  if (markerIdx === -1 || markerIdx > 96) return null;
+  const rawMime = dataUrl.slice(5, markerIdx).toLowerCase().trim();
+  const semiIdx = rawMime.indexOf(';');
+  const mimeType = (semiIdx === -1 ? rawMime : rawMime.slice(0, semiIdx)).trim();
+  if (!ALLOWED_AUDIO_MIMES.has(mimeType)) return null;
   const base64Data = dataUrl.slice(markerIdx + marker.length).trim();
   if (!base64Data || !/^[A-Za-z0-9+/=\s]+$/.test(base64Data.slice(0, 256))) return null;
   return { mimeType, base64Data };
@@ -130,6 +157,13 @@ const refineOcrLinesSchema = z.object({
 
 const extractImageTextSchema = z.object({
   imageDataUrl: z.string().min(20, 'Dữ liệu ảnh không hợp lệ').max(4 * 1024 * 1024),
+  apiKeys: z.array(z.string().max(500)).max(20).optional(),
+  apiKey: z.string().max(500).optional(),
+});
+
+const transcribeAudioSchema = z.object({
+  audioDataUrl: z.string().min(24, 'Dữ liệu âm thanh không hợp lệ').max(8 * 1024 * 1024),
+  language: z.string().trim().max(20).optional(),
   apiKeys: z.array(z.string().max(500)).max(20).optional(),
   apiKey: z.string().max(500).optional(),
 });
@@ -945,6 +979,127 @@ async function handleAiRoute(req, res, pathname) {
     }
 
     return sendAiFailure(res, lastErrorCode, lastErr || 'Lỗi xử lý văn bản');
+  }
+
+  // POST /ai/transcribe-audio
+  if (pathname === '/ai/transcribe-audio' && req.method === 'POST') {
+    const parsed = transcribeAudioSchema.safeParse(req.body || {});
+    if (!parsed.success) {
+      return sendError(res, 400, 'ValidationError', parseZodError(parsed.error));
+    }
+
+    const { audioDataUrl, language = 'vi-VN', apiKeys, apiKey } = parsed.data;
+    const parsedAudio = parseSafeAudioDataUrl(audioDataUrl);
+    if (!parsedAudio) {
+      return sendError(
+        res,
+        400,
+        'ValidationError',
+        'Định dạng âm thanh không được hỗ trợ (chỉ chấp nhận webm, mp4, mp3, wav, ogg, aac, flac, m4a).'
+      );
+    }
+
+    const uniqueKeys = await resolveCandidateKeys(req, { apiKeys, apiKey });
+    if (uniqueKeys.length === 0) {
+      return sendAiFailure(
+        res,
+        'NO_KEY',
+        'Chưa cấu hình khóa Gemini API. Vui lòng thêm khóa trong Cài đặt.'
+      );
+    }
+
+    const langHint =
+      language === 'auto'
+        ? 'Tự động nhận diện ngôn ngữ (ưu tiên tiếng Việt, tiếng Anh hoặc ngôn ngữ người nói sử dụng).'
+        : `Ngôn ngữ chính: ${language} (ưu tiên độ chính xác dấu tiếng Việt và thuật ngữ công việc nếu có).`;
+    const instruction =
+      `Chuyển đổi đoạn âm thanh sau thành văn bản sạch, đúng chính tả và dấu câu tự nhiên. ${langHint} Chỉ trả về duy nhất nội dung văn bản đã chuyển, không thêm lời giải thích, không bọc markdown.`;
+
+    const deadline = Date.now() + OVERALL_TIME_BUDGET_MS;
+    let attempts = 0;
+    let lastErr = null;
+    let lastErrorCode = 'UPSTREAM_ERROR';
+
+    for (let kIdx = 0; kIdx < uniqueKeys.length && attempts < MAX_AI_ATTEMPTS; kIdx++) {
+      const k = uniqueKeys[kIdx];
+      if (k.startsWith('sk-')) {
+        lastErr = 'Buyo chỉ hỗ trợ khóa Google Gemini API (AIza... hoặc AQ...).';
+        lastErrorCode = 'INVALID_KEY';
+        continue;
+      }
+      const gModels = await discoverBestGeminiModels(k);
+      const endpointsToTry = getGeminiGenerateContentEndpoints(k);
+      for (const buildUrl of endpointsToTry) {
+        if (attempts >= MAX_AI_ATTEMPTS || Date.now() >= deadline) break;
+        for (const gm of gModels) {
+          if (attempts >= MAX_AI_ATTEMPTS) break;
+          const remaining = deadline - Date.now();
+          if (remaining <= 500) {
+            lastErrorCode = 'TIMEOUT';
+            lastErr = 'Quá thời gian chờ chuyển đổi giọng nói';
+            break;
+          }
+          attempts++;
+          try {
+            const gRes = await fetch(buildUrl(gm), {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'x-goog-api-key': k,
+              },
+              body: JSON.stringify({
+                contents: [
+                  {
+                    parts: [
+                      { text: instruction },
+                      {
+                        inlineData: {
+                          mimeType: parsedAudio.mimeType,
+                          data: parsedAudio.base64Data,
+                        },
+                      },
+                    ],
+                  },
+                ],
+                generationConfig: buildGeminiGenerationConfig(gm, {
+                  temperature: 0.1,
+                  maxOutputTokens: 2048,
+                }),
+              }),
+              signal: AbortSignal.timeout(Math.min(PER_ATTEMPT_TIMEOUT_MS, remaining)),
+            });
+            if (gRes.ok) {
+              const data = await gRes.json();
+              const text = extractGeminiText(data);
+              if (text) {
+                setCachedWorkingModel(k, gm);
+                return res.status(200).json({
+                  success: true,
+                  text: text.trim(),
+                  model: gm,
+                  usedKeyIndex: kIdx,
+                  fallbackKeyUsed: kIdx > 0,
+                });
+              }
+              lastErr = 'Không nhận được nội dung văn bản từ âm thanh';
+              lastErrorCode = 'UPSTREAM_ERROR';
+            } else {
+              const errJson = await gRes.json().catch(() => ({}));
+              const msg = errJson.error?.message || `HTTP ${gRes.status}`;
+              lastErr = msg;
+              lastErrorCode = classifyAiError(gRes.status, msg);
+              if (lastErrorCode === 'INVALID_KEY') break;
+            }
+          } catch (err) {
+            lastErr = err.message;
+            lastErrorCode = classifyAiError(0, err.message, err);
+          }
+        }
+      }
+      if (Date.now() >= deadline) break;
+    }
+
+    return sendAiFailure(res, lastErrorCode, redactSecrets(lastErr || 'Không thể chuyển giọng nói thành văn bản'));
   }
 
   // POST /ai/chat

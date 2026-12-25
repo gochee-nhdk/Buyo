@@ -1,7 +1,8 @@
 import React from 'react';
-import { SFCheckmark, SFClockFill, SFExclamationmarkTriangleFill } from '@/components/ui/AppleIcon';
+import { SFCheckmark, SFClockFill, SFExclamationmarkTriangleFill, SFFolderFill } from '@/components/ui/AppleIcon';
 import { cn } from '@/lib/utils';
 import type { POComputedStatus, PurchaseOrderRecord } from '@/types/po';
+import { PO_DRAG_MIME, PO_DRAG_TEXT_PREFIX } from './POFolderBar';
 import { QuickCopyChip } from './QuickCopyChip';
 
 export const PO_STATUS_BADGE: Record<POComputedStatus, { label: string; className: string }> = {
@@ -47,6 +48,8 @@ export interface PreparedPORow {
   overdueDays: number;
   branchLabel: string;
   vendorNameTrimmed: string;
+  folderName?: string;
+  folderColor?: string;
   searchBlob: string;
 }
 
@@ -77,6 +80,8 @@ export const PODesktopRow: React.FC<PORowProps> = React.memo(
       isPending,
       overdueDays,
       branchLabel,
+      folderName,
+      folderColor,
     } = row;
     const badge = PO_STATUS_BADGE[status];
     const isUnreceivedChecked = Boolean(isPending && po.unreceivedCheckedAt);
@@ -84,6 +89,12 @@ export const PODesktopRow: React.FC<PORowProps> = React.memo(
     return (
       <tr
         tabIndex={0}
+        draggable
+        onDragStart={(e) => {
+          e.dataTransfer.setData(PO_DRAG_MIME, po.id);
+          e.dataTransfer.setData('text/plain', `${PO_DRAG_TEXT_PREFIX}${po.id}`);
+          e.dataTransfer.effectAllowed = 'move';
+        }}
         onClick={() => onSelect(po.id)}
         onKeyDown={(e) => {
           if (e.target !== e.currentTarget) return;
@@ -127,6 +138,12 @@ export const PODesktopRow: React.FC<PORowProps> = React.memo(
               noTruncate
             />
           </div>
+          {folderName && (
+            <div className="mt-1 inline-flex items-center gap-1 max-w-full px-1.5 py-0.5 rounded-full bg-black/[0.045] dark:bg-white/[0.08] text-[10.5px] font-medium text-[#515154] dark:text-[#d1d1d6]">
+              <SFFolderFill size={9.5} style={{ color: folderColor || '#0071e3' }} className="shrink-0" />
+              <span className="truncate">{folderName}</span>
+            </div>
+          )}
           {!hideVendorColumn && po.note && (
             <div className="mt-0.5 text-[11px] text-[#6e6e73] dark:text-[#a1a1a6] truncate">
               {po.note}
@@ -280,7 +297,7 @@ PODesktopRow.displayName = 'PODesktopRow';
 
 export const POMobileCard: React.FC<PORowProps> = React.memo(
   ({ row, isBusy, onSelect, onQuickMarkReceived, onToggleUnreceivedChecked }) => {
-    const { po, status, cleanPoNumber, firstItemCode, firstItemName, deliveryDateLabel, grandTotalLabel, isPending, overdueDays } = row;
+    const { po, status, cleanPoNumber, firstItemCode, firstItemName, deliveryDateLabel, grandTotalLabel, isPending, overdueDays, folderName, folderColor } = row;
     const badge = PO_STATUS_BADGE[status];
     const isUnreceivedChecked = Boolean(isPending && po.unreceivedCheckedAt);
 
@@ -313,6 +330,12 @@ export const POMobileCard: React.FC<PORowProps> = React.memo(
               stopPropagation
               noTruncate
             />
+            {folderName && (
+              <span className="inline-flex items-center gap-1 max-w-[120px] px-1.5 py-0.5 rounded-full bg-black/[0.05] dark:bg-white/[0.08] text-[10.5px] font-medium text-[#515154] dark:text-[#d1d1d6]">
+                <SFFolderFill size={9.5} style={{ color: folderColor || '#0071e3' }} className="shrink-0" />
+                <span className="truncate">{folderName}</span>
+              </span>
+            )}
           </div>
           <span className={cn('px-2.5 py-0.5 rounded-full text-[11px] font-semibold whitespace-nowrap', badge.className)}>
             {badge.label}

@@ -307,7 +307,7 @@ export const GlobalInlineSearch = forwardRef<GlobalInlineSearchHandle, GlobalInl
                 : undefined
             }
             className={cn(
-              'overflow-y-auto overscroll-contain apple-thin-scrollbar px-2 pt-2.5 pb-2',
+              'overflow-y-auto overscroll-contain apple-thin-scrollbar px-2.5 pt-3 pb-2.5',
               isMobile ? 'max-h-[58dvh]' : 'max-h-[346px]'
             )}
           >
@@ -537,15 +537,16 @@ export const GlobalInlineSearch = forwardRef<GlobalInlineSearchHandle, GlobalInl
             type="button"
             onMouseDown={(e) => e.preventDefault()}
             onClick={handleExpand}
-            className="group w-full shrink-0 flex items-center px-3.5 py-2.5 border-t border-black/[0.06] dark:border-white/[0.08] bg-[#f5f5f7] dark:bg-[#252528] hover:bg-[#0071e3]/10 dark:hover:bg-[#0a84ff]/18 active:bg-[#0071e3]/16 dark:active:bg-[#0a84ff]/26 focus-visible:bg-[#0071e3]/12 dark:focus-visible:bg-[#0a84ff]/22 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#0071e3]/45 dark:focus-visible:ring-[#2997ff]/50 text-[#0066cc] dark:text-[#4da6ff] text-[12px] font-semibold transition-[background-color,color] duration-150 outline-none cursor-pointer"
+            className={cn(
+              'group w-full shrink-0 flex items-center px-3.5 pt-2.5 border-t border-black/[0.06] dark:border-white/[0.08] bg-[#f5f5f7] dark:bg-[#252528] hover:bg-[#0071e3]/10 dark:hover:bg-[#0a84ff]/18 active:bg-[#0071e3]/16 dark:active:bg-[#0a84ff]/26 focus-visible:bg-[#0071e3]/12 dark:focus-visible:bg-[#0a84ff]/22 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#0071e3]/45 dark:focus-visible:ring-[#2997ff]/50 text-[#0066cc] dark:text-[#4da6ff] text-[12px] font-semibold transition-[background-color,color] duration-150 outline-none cursor-pointer',
+              isMobile ? 'pb-[calc(env(safe-area-inset-bottom,0px)+0.625rem)]' : 'pb-2.5'
+            )}
           >
             <span className="w-full flex items-center justify-between gap-2 group-active:scale-[0.985] transition-transform duration-150 ease-spring">
               <span className="inline-flex items-center gap-1.5 truncate">
                 <SFArrowUpLeftAndArrowDownRight size={12.5} className="shrink-0" />
                 <span className="truncate">
-                  {trimmed
-                    ? `Mở rộng tìm kiếm nâng cao (${totalMatches})`
-                    : 'Mở rộng tìm kiếm nâng cao'}
+                  {trimmed ? `Mở rộng tìm kiếm (${totalMatches})` : 'Mở rộng tìm kiếm'}
                 </span>
               </span>
               <kbd className="apple-desktop-kbd hidden sm:inline-flex items-center px-1.5 py-0.5 text-[10px] font-medium rounded-[6px] bg-white dark:bg-[#3a3a3c] ring-1 ring-black/[0.08] dark:ring-white/[0.12] shadow-[0_1px_0_rgba(0,0,0,0.06)] text-[#5c5c61] dark:text-[#e5e5ea] shrink-0">
@@ -566,7 +567,7 @@ export const GlobalInlineSearch = forwardRef<GlobalInlineSearchHandle, GlobalInl
           ref={capsuleRef}
           onPointerEnter={() => onPrefetchModal?.()}
           className={cn(
-            'liquid-lens-pill apple-inline-search-pill group relative hidden sm:flex items-center gap-2 h-9 pl-2.5 pr-1.5 rounded-full text-[13px] focus-within:ring-2 focus-within:ring-[#0071e3]/35 dark:focus-within:ring-[#2997ff]/40',
+            'liquid-lens-pill apple-inline-search-pill group relative hidden sm:flex items-center gap-2 h-9 pl-2.5 pr-2 rounded-full text-[13px]',
             isExpandedWidth
               ? 'sm:w-64 md:w-72 lg:w-[360px]'
               : 'sm:w-44 md:w-52 lg:w-60'
@@ -639,18 +640,6 @@ export const GlobalInlineSearch = forwardRef<GlobalInlineSearchHandle, GlobalInl
                 </kbd>
               )
             )}
-
-            {/* Dedicated Expand-to-Pop-up Button */}
-            <button
-              type="button"
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={handleExpand}
-              className="w-7 h-7 rounded-full flex items-center justify-center text-[#5c5c61] dark:text-[#a1a1a6] hover:text-[#0071e3] dark:hover:text-[#2997ff] hover:bg-black/[0.06] dark:hover:bg-white/12 active:scale-95 transition-[transform,background-color,color] duration-150 ease-spring cursor-pointer shrink-0 outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/50"
-              aria-label="Mở rộng hộp thoại tìm kiếm"
-              title="Mở rộng hộp thoại tìm kiếm"
-            >
-              <SFArrowUpLeftAndArrowDownRight size={13} />
-            </button>
           </div>
         </div>
 
@@ -723,7 +712,7 @@ export const GlobalInlineSearch = forwardRef<GlobalInlineSearchHandle, GlobalInl
 
               <div
                 className={cn(
-                  'relative z-10 w-full bg-white dark:bg-[#1c1c1e] pt-[calc(env(safe-area-inset-top,0px)+0.5rem)] pl-[env(safe-area-inset-left,0px)] pr-[env(safe-area-inset-right,0px)] pb-[env(safe-area-inset-bottom,0px)] rounded-b-[22px] ring-1 ring-black/[0.08] dark:ring-white/[0.12] shadow-[0_20px_54px_rgba(0,0,0,0.28)] overflow-hidden flex flex-col',
+                  'relative z-10 w-full bg-white dark:bg-[#1c1c1e] pt-[calc(env(safe-area-inset-top,0px)+0.5rem)] pl-[env(safe-area-inset-left,0px)] pr-[env(safe-area-inset-right,0px)] rounded-b-[22px] ring-1 ring-black/[0.08] dark:ring-white/[0.12] shadow-[0_20px_54px_rgba(0,0,0,0.28)] overflow-hidden flex flex-col',
                   isMobileOverlayExiting
                     ? 'apple-popover-exit pointer-events-none'
                     : 'apple-popover-enter pointer-events-auto'
@@ -765,16 +754,6 @@ export const GlobalInlineSearch = forwardRef<GlobalInlineSearchHandle, GlobalInl
                       </button>
                     )}
                   </div>
-
-                  <button
-                    type="button"
-                    onClick={handleExpand}
-                    className="w-11 h-11 rounded-full flex items-center justify-center bg-[#f5f5f7] dark:bg-[#2c2c2e] text-[#0071e3] dark:text-[#2997ff] active:scale-95 transition-transform duration-150 shrink-0 cursor-pointer"
-                    aria-label="Mở rộng hộp thoại tìm kiếm"
-                    title="Mở rộng hộp thoại tìm kiếm"
-                  >
-                    <SFArrowUpLeftAndArrowDownRight size={15} />
-                  </button>
 
                   <CloseButton
                     onClick={closeAll}

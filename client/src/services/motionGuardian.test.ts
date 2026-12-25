@@ -508,21 +508,18 @@ assert.ok(
   'useTableDragAndDrop.ts must gate global pointermove listeners on active drag and coalesce moves via requestAnimationFrame'
 );
 
-const snippingTsx = fs.readFileSync(
-  path.join(srcDir, 'components', 'notes', 'SnippingToolOverlay.tsx'),
-  'utf8'
+assert.strictEqual(
+  fs.existsSync(path.join(srcDir, 'components', 'notes', 'SnippingToolOverlay.tsx')),
+  false,
+  'SnippingToolOverlay.tsx must remain removed from the codebase'
 );
 const cropOverlayTsx = fs.readFileSync(
   path.join(srcDir, 'components', 'notes', 'image-editor', 'CropOverlay.tsx'),
   'utf8'
 );
 assert.ok(
-  !/0\s+0\s+0\s+9999px/.test(snippingTsx) && !/0\s+0\s+0\s+9999px/.test(cropOverlayTsx),
-  'SnippingToolOverlay.tsx and CropOverlay.tsx must use 4-rect scrims instead of 0 0 0 9999px box-shadow repaint storms'
-);
-assert.ok(
-  /shouldReduceMotion\s*\(\s*\)/.test(snippingTsx) && /requestAnimationFrame/.test(snippingTsx),
-  'SnippingToolOverlay.tsx must honor shouldReduceMotion() on close and throttle drag updates via requestAnimationFrame'
+  !/0\s+0\s+0\s+9999px/.test(cropOverlayTsx),
+  'CropOverlay.tsx must use 4-rect scrims instead of 0 0 0 9999px box-shadow repaint storms'
 );
 
 const deadAnimClassPattern = new RegExp(

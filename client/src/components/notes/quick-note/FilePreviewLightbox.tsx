@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useRef } from 'react';
 import { cn } from '@/lib/utils';
 import {
   SFPencil,
@@ -10,6 +10,8 @@ import {
 } from '@/components/ui/AppleIcon';
 import { CloseButton } from '@/components/ui/close-button';
 import { AppleLiquidDialog } from '@/components/ui/AppleLiquidDialog';
+import { ErrorBoundary } from '@/components/ui/ErrorBoundary';
+import { PdfCanvasViewer } from '@/components/ui/PdfCanvasViewer';
 import { attachmentService } from '@/services/attachmentService';
 import { toSafeMediaUrl } from '@/lib/htmlText';
 import { saveOrDownloadFile } from '@/lib/platform';
@@ -96,26 +98,13 @@ export const FilePreviewLightbox: React.FC<FilePreviewLightboxProps> = React.mem
     const extLower = currentFilePreview?.ext.toLowerCase() || '';
     const pdfSrc =
       extLower === 'pdf' && currentFilePreview
-        ? toSafeMediaUrl(previewBlobUrl || currentFilePreview.url, { allowPdf: true })
+        ? toSafeMediaUrl(previewBlobUrl || currentFilePreview.url, { allowPdf: true }) || ''
         : '';
-    const [isPdfFrameLoading, setIsPdfFrameLoading] = useState(false);
     const lastFullscreenRef = useRef(isPreviewFullscreen);
     if (isOpen) {
       lastFullscreenRef.current = isPreviewFullscreen;
     }
     const effectiveFullscreen = isOpen ? isPreviewFullscreen : lastFullscreenRef.current;
-
-    useEffect(() => {
-      if (!isOpen || isPreviewLoading || extLower !== 'pdf' || !pdfSrc) {
-        setIsPdfFrameLoading(false);
-        return;
-      }
-      setIsPdfFrameLoading(true);
-      const fallbackTimer = window.setTimeout(() => {
-        setIsPdfFrameLoading(false);
-      }, 4500);
-      return () => window.clearTimeout(fallbackTimer);
-    }, [isOpen, isPreviewLoading, extLower, pdfSrc]);
 
     return (
       <AppleLiquidDialog
@@ -127,7 +116,9 @@ export const FilePreviewLightbox: React.FC<FilePreviewLightboxProps> = React.mem
         title={currentFilePreview ? `Xem trước tệp ${currentFilePreview.name}` : 'Xem trước tệp'}
         overlayClassName={cn(
           'transition-[padding] duration-[320ms] ease-fluid',
-          effectiveFullscreen ? 'p-0 sm:p-0' : 'p-3 sm:p-6'
+          effectiveFullscreen
+            ? 'p-0 sm:p-0'
+            : 'pt-[max(0.75rem,env(safe-area-inset-top,0px))] pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] pl-[max(0.75rem,env(safe-area-inset-left,0px))] pr-[max(0.75rem,env(safe-area-inset-right,0px))] sm:p-6'
         )}
         contentClassName={cn(
           'relative bg-white dark:bg-[#1c1c20] flex flex-col overflow-hidden transition-[max-width,height,max-height,border-radius,padding] duration-[320ms] ease-fluid',
@@ -251,24 +242,14 @@ export const FilePreviewLightbox: React.FC<FilePreviewLightboxProps> = React.mem
                   </span>
                 </div>
               ) : extLower === 'pdf' ? (
-                <div className="relative w-full h-full flex-1 bg-[#eceef2] dark:bg-[#111114]">
-                  {isPdfFrameLoading && (
-                    <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-[#eceef2] dark:bg-[#111114] text-[#636366] dark:text-[#a1a1a6] pointer-events-none">
-                      <SFArrowClockwise className="w-7 h-7 animate-spin text-[#0071e3]" />
-                      <span className="text-[13px] font-medium">Đang tải tài liệu PDF...</span>
-                    </div>
-                  )}
-                  <iframe
+                <ErrorBoundary compact fallbackTitle="Không thể hiển thị bản xem trước PDF">
+                  <PdfCanvasViewer
                     key={previewBlobUrl || currentFilePreview.url}
                     src={pdfSrc}
-                    onLoad={() => setIsPdfFrameLoading(false)}
-                    className={cn(
-                      'w-full h-full border-0 bg-white transition-opacity duration-150',
-                      isPdfFrameLoading ? 'opacity-0' : 'opacity-100'
-                    )}
-                    title={currentFilePreview.name}
+                    fileName={currentFilePreview.name}
+                    onDownload={() => triggerDownload(currentFilePreview)}
                   />
-                </div>
+                </ErrorBoundary>
               ) : officePreview?.kind === 'error' ? (
                 <OfficePreviewErrorView
                   error={officePreview}

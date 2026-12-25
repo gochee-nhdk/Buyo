@@ -251,89 +251,146 @@ export const MapPreviewModal: React.FC<MapPreviewModalProps> = ({
       onClose={onClose}
       zIndex={10010}
       title={currentStore ? `Bản đồ cửa hàng ${currentStore.storeCode}` : 'Bản đồ cửa hàng'}
-      overlayClassName="p-3 sm:p-5 md:p-6"
-      contentClassName="relative w-full max-w-4xl bg-white dark:bg-[#1c1c1e] rounded-[24px] border border-black/10 dark:border-white/15 shadow-[0_24px_80px_rgba(0,0,0,0.25),inset_0_1.5px_1px_rgba(255,255,255,0.95)] dark:shadow-[0_28px_84px_rgba(0,0,0,0.6),inset_0_1.5px_1px_rgba(255,255,255,0.12)] overflow-hidden flex flex-col z-10"
+      overlayClassName="pt-[max(0.75rem,env(safe-area-inset-top,0px))] pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] pl-[max(0.75rem,env(safe-area-inset-left,0px))] pr-[max(0.75rem,env(safe-area-inset-right,0px))] sm:p-5 md:p-6"
+      contentClassName="relative w-full max-w-4xl max-h-[calc(100dvh-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px)-24px)] sm:max-h-[90dvh] bg-white dark:bg-[#1c1c1e] rounded-[24px] border border-black/10 dark:border-white/15 shadow-[0_24px_80px_rgba(0,0,0,0.25),inset_0_1.5px_1px_rgba(255,255,255,0.95)] dark:shadow-[0_28px_84px_rgba(0,0,0,0.6),inset_0_1.5px_1px_rgba(255,255,255,0.12)] overflow-hidden flex flex-col z-10"
     >
       {currentStore && (
         <>
-          {/* Apple Window Header */}
-        <div className="px-5 sm:px-6 py-3.5 border-b border-black/[0.06] dark:border-white/10 flex items-center justify-between gap-4 bg-[#fbfbfd]/90 dark:bg-white/[0.03] shrink-0">
-          <div className="flex items-center gap-3.5 min-w-0">
-            {/* Apple Maps Solid Icon Badge */}
-            <div aria-hidden="true" className="w-10 h-10 rounded-2xl bg-[#0071e3] dark:bg-[#0a84ff] flex items-center justify-center text-white shrink-0">
-              <SFMappinAndEllipse size={20} />
-            </div>
-
-            <div className="min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
-                <h3 className="text-[17px] font-bold text-[#1d1d1f] dark:text-[#f5f5f7] tracking-tight">
+          {/* Apple Window Header: 2-row responsive layout on mobile (<sm), single-row on desktop (sm+) */}
+          <div className="px-4 sm:px-6 py-3 sm:py-3.5 border-b border-black/[0.06] dark:border-white/10 bg-[#fbfbfd]/90 dark:bg-white/[0.03] shrink-0">
+            {/* Mobile (<sm) Header */}
+            <div className="sm:hidden flex flex-col gap-2.5">
+              {/* Row 1: Pin + Store Code + Hub badge + Copy + Close */}
+              <div className="flex items-center gap-2 min-w-0">
+                <div aria-hidden="true" className="w-9 h-9 rounded-xl bg-[#0071e3] dark:bg-[#0a84ff] flex items-center justify-center text-white shrink-0">
+                  <SFMappinAndEllipse size={18} />
+                </div>
+                <h3 className="text-[16px] font-bold text-[#1d1d1f] dark:text-[#f5f5f7] tracking-tight truncate">
                   {currentStore.storeCode}
                 </h3>
                 {currentStore.type && (
-                  <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-black/[0.04] dark:bg-white/[0.08] text-[#555558] dark:text-[#a1a1a6] border border-black/[0.05] dark:border-white/10">
+                  <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-black/[0.04] dark:bg-white/[0.08] text-[#555558] dark:text-[#a1a1a6] border border-black/[0.05] dark:border-white/10 shrink-0">
                     {currentStore.type}
                   </span>
                 )}
-                <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-semibold bg-[#0071e3]/10 text-[#0066cc] dark:bg-[#2997ff]/15 dark:text-[#2997ff]">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#0071e3] dark:bg-[#2997ff]" />
-                  Bản đồ trực tiếp
-                </span>
+                {currentStore.address && (
+                  <button
+                    type="button"
+                    onClick={handleCopyAddress}
+                    aria-label="Sao chép địa chỉ cửa hàng"
+                    className="liquid-lens-pill h-8 px-2.5 flex items-center gap-1 text-[11.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] active:scale-95 transition-[transform,background-color,color] duration-micro ease-spring cursor-pointer shrink-0 outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/50"
+                    title="Sao chép địa chỉ cửa hàng"
+                  >
+                    {copied ? (
+                      <>
+                        <SFCheckmark size={13} className="text-emerald-600 dark:text-emerald-400 stroke-[2.5]" />
+                        <span className="text-emerald-600 dark:text-emerald-400">Đã chép</span>
+                      </>
+                    ) : (
+                      <SFSquareOnSquare size={13} className="text-[#76767b]" />
+                    )}
+                  </button>
+                )}
+                <CloseButton
+                  onClick={onClose}
+                  size="md"
+                  title="Đóng cửa sổ"
+                  className="ml-auto shrink-0"
+                />
               </div>
-              <p className="text-[12.5px] text-[#76767b] dark:text-[#a1a1a6] truncate max-w-sm sm:max-w-lg">
-                {currentStore.address || 'Chưa cập nhật địa chỉ chi tiết'}
-              </p>
+
+              {/* Row 2: Full readable address (max 2 lines) + Mở Google Maps pill CTA */}
+              <div className="flex items-start justify-between gap-2.5">
+                <p className="text-[12.5px] leading-snug text-[#555558] dark:text-[#a1a1a6] line-clamp-2 flex-1 min-w-0">
+                  {currentStore.address || 'Chưa cập nhật địa chỉ chi tiết'}
+                </p>
+                <a
+                  href={externalUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11.5px] font-semibold text-white bg-[#0071e3] hover:bg-[#0062cc] dark:bg-[#0a84ff] active:scale-95 transition-[transform,background-color] duration-150 ease-spring shrink-0"
+                  title="Mở trên ứng dụng Google Maps ngoài"
+                >
+                  <SFLocationFill size={12} />
+                  <span>Mở Google Maps</span>
+                </a>
+              </div>
+            </div>
+
+            {/* Desktop (sm+) Header */}
+            <div className="hidden sm:flex items-center justify-between gap-4">
+              <div className="flex items-center gap-3.5 min-w-0">
+                <div aria-hidden="true" className="w-10 h-10 rounded-2xl bg-[#0071e3] dark:bg-[#0a84ff] flex items-center justify-center text-white shrink-0">
+                  <SFMappinAndEllipse size={20} />
+                </div>
+
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h3 className="text-[17px] font-bold text-[#1d1d1f] dark:text-[#f5f5f7] tracking-tight">
+                      {currentStore.storeCode}
+                    </h3>
+                    {currentStore.type && (
+                      <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-black/[0.04] dark:bg-white/[0.08] text-[#555558] dark:text-[#a1a1a6] border border-black/[0.05] dark:border-white/10">
+                        {currentStore.type}
+                      </span>
+                    )}
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-semibold bg-[#0071e3]/10 text-[#0066cc] dark:bg-[#2997ff]/15 dark:text-[#2997ff]">
+                      <span className="w-1.5 h-1.5 rounded-full bg-[#0071e3] dark:bg-[#2997ff]" />
+                      Bản đồ trực tiếp
+                    </span>
+                  </div>
+                  <p className="text-[12.5px] text-[#76767b] dark:text-[#a1a1a6] truncate max-w-lg">
+                    {currentStore.address || 'Chưa cập nhật địa chỉ chi tiết'}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                {currentStore.address && (
+                  <button
+                    type="button"
+                    onClick={handleCopyAddress}
+                    aria-label="Sao chép địa chỉ cửa hàng"
+                    className="liquid-lens-pill px-3 py-1.5 flex items-center gap-1.5 text-[12px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] active:scale-95 transition-[transform,background-color,color] duration-micro ease-spring cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/50 dark:focus-visible:ring-[#2997ff]/60"
+                    title="Sao chép địa chỉ cửa hàng"
+                  >
+                    {copied ? (
+                      <>
+                        <SFCheckmark size={14} className="text-emerald-600 dark:text-emerald-400 stroke-[2.5]" />
+                        <span className="text-emerald-600 dark:text-emerald-400">Đã chép</span>
+                      </>
+                    ) : (
+                      <>
+                        <SFSquareOnSquare size={14} className="text-[#76767b]" />
+                        <span>Sao chép</span>
+                      </>
+                    )}
+                  </button>
+                )}
+
+                <a
+                  href={externalUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[12px] font-semibold text-white bg-[#0071e3] hover:bg-[#0062cc] dark:bg-[#0a84ff] dark:hover:bg-[#0071e3] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/50 focus-visible:ring-offset-2 transition-[transform,opacity,background-color,color] cursor-pointer"
+                  title="Mở trên ứng dụng Google Maps ngoài"
+                >
+                  <SFLocationFill size={14} />
+                  <span>Mở Google Maps</span>
+                  <SFArrowUpRightSquare size={12} className="opacity-80" />
+                </a>
+
+                <CloseButton
+                  onClick={onClose}
+                  size="md"
+                  title="Đóng cửa sổ"
+                />
+              </div>
             </div>
           </div>
 
-          {/* Action Segmented Controls */}
-          <div className="flex items-center gap-2 shrink-0">
-            {/* Copy Address Button */}
-            {currentStore.address && (
-              <button
-                type="button"
-                onClick={handleCopyAddress}
-                aria-label="Sao chép địa chỉ cửa hàng"
-                className="liquid-lens-pill px-3 py-1.5 flex items-center gap-1.5 text-[12px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] active:scale-95 transition-[transform,background-color,color] duration-micro ease-spring cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/50 dark:focus-visible:ring-[#2997ff]/60"
-                title="Sao chép địa chỉ cửa hàng"
-              >
-                {copied ? (
-                  <>
-                    <SFCheckmark size={14} className="text-emerald-600 dark:text-emerald-400 stroke-[2.5]" />
-                    <span className="text-emerald-600 dark:text-emerald-400">Đã chép</span>
-                  </>
-                ) : (
-                  <>
-                    <SFSquareOnSquare size={14} className="text-[#76767b]" />
-                    <span className="hidden sm:inline">Sao chép</span>
-                  </>
-                )}
-              </button>
-            )}
-
-            {/* Open Outside on Google Maps */}
-            <a
-              href={externalUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[12px] font-semibold text-white bg-[#0071e3] hover:bg-[#0062cc] dark:bg-[#0a84ff] dark:hover:bg-[#0071e3] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/50 focus-visible:ring-offset-2 transition-[transform,opacity,background-color,color] cursor-pointer"
-              title="Mở trên ứng dụng Google Maps ngoài"
-            >
-              <SFLocationFill size={14} />
-              <span>Mở Google Maps</span>
-              <SFArrowUpRightSquare size={12} className="opacity-80" />
-            </a>
-
-            {/* Apple Glass Close Button */}
-            <CloseButton
-              onClick={onClose}
-              size="md"
-              title="Đóng cửa sổ"
-            />
-          </div>
-        </div>
-
         {/* Map Viewport Area */}
-        <div className="relative w-full h-[440px] sm:h-[490px] md:h-[540px] bg-[#eef0f3] dark:bg-[#121216] overflow-hidden">
+        <div className="relative w-full h-[360px] sm:h-[490px] md:h-[540px] flex-1 min-h-[260px] bg-[#eef0f3] dark:bg-[#121216] overflow-hidden">
           {/* Missing Location Warning Banner */}
           {hasNoAddress ? (
             <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 p-6 text-center bg-white dark:bg-black/70">

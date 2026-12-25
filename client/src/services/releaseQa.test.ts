@@ -843,9 +843,9 @@ async function runTests() {
   );
   assert(
     filePreviewSrc.includes('exitDurationMs={130}') &&
-      filePreviewSrc.includes('Đang tải tài liệu PDF...') &&
-      filePreviewSrc.includes('onLoad={() => setIsPdfFrameLoading(false)}'),
-    '15.4: FilePreviewLightbox uses fast 130ms exit and shows Solid-Surface loading overlay until PDF iframe onLoad'
+      filePreviewSrc.includes('<PdfCanvasViewer') &&
+      !filePreviewSrc.includes('<iframe'),
+    '15.4: FilePreviewLightbox uses fast 130ms exit and renders PDFs via HiDPI PdfCanvasViewer instead of blank iOS iframe'
   );
 
   // 16. Live browser QA regression guards (Floating Toolbar dismiss/stray-comma, empty password, AppearanceTab, scrollbars, Ctrl+K, backup todo count)
@@ -1007,7 +1007,8 @@ async function runTests() {
       !appShellSrc.includes('🚨') &&
       !appShellSrc.includes('⚠️') &&
       !cmdPaletteSrc.includes('useScannerStore') &&
-      indexedDbSrc.includes('const DB_VERSION = 9;') &&
+      indexedDbSrc.includes('const DB_VERSION = 10;') &&
+      indexedDbSrc.includes("PO_FOLDERS: 'po_folders'") &&
       indexedDbSrc.includes("db.deleteObjectStore('scanned_docs')") &&
       indexedDbSrc.includes("db.deleteObjectStore('scanned_pages')"),
     '17.8 (Clean Scanner Removal + DB v9 Migration + Zero Toast Emojis): All scanner files/routes/stores removed, DB v9 drops legacy scanner stores, and AppShell uses SF Symbols instead of OS emojis'
@@ -1027,7 +1028,8 @@ async function runTests() {
       appShellSrc.includes('initialQuery={globalSearchQuery}') &&
       appShellSrc.includes('onQuerySync={setGlobalSearchQuery}') &&
       appShellSrc.includes('inlineSearchRef.current?.isFocused()') &&
-      inlineSearchSrc.includes('aria-label="Mở rộng hộp thoại tìm kiếm"') &&
+      !inlineSearchSrc.includes('aria-label="Mở rộng hộp thoại tìm kiếm"') &&
+      inlineSearchSrc.includes("'Mở rộng tìm kiếm'") &&
       inlineSearchSrc.includes('interactionModeRef') &&
       inlineSearchSrc.includes('onMouseLeave={() => {') &&
       cmdPaletteSrc.includes('interactionModeRef') &&
@@ -1099,14 +1101,16 @@ async function runTests() {
       indexCssSrc.includes('top: calc(env(safe-area-inset-top, 0px) + 64px) !important;') &&
       indexCssSrc.includes('font-size: max(16px, 1em);') &&
       inlineSearchSrc.includes('instantDismissMobile') &&
-      poPageSrc.includes("isCurrency && 'col-span-2 sm:col-span-1'") &&
-      poPageSrc.includes('pr-5 sm:pr-0') &&
+      !poPageSrc.includes("isCurrency && 'col-span-2 sm:col-span-1'") &&
+      drawerSrc.includes('mobileViewport?.isKeyboardOpen') &&
+      dialogSrc.includes('mobileViewport?.isKeyboardOpen') &&
+      poPageSrc.includes('grid-cols-2 lg:grid-cols-4') &&
       poViewSectionsSrc.includes('flex-col items-start sm:flex-row sm:items-center gap-1 sm:gap-2') &&
       poDetailDrawerSrc.includes('flex-1 min-h-0 overflow-y-auto') &&
       appleDatePickerSrc.includes("document.addEventListener('pointerdown'") &&
       appleDatePickerSrc.includes('isMobileModal') &&
       appleDateTimePickerSrc.includes('w < 640 || h < 520'),
-    '17.10 (iPhone 16 Pro / iOS PWA 17-Bug Fix Guard): SegmentedNavigation mobile scroll, QuickNoteWindow safe-areas/scroll-lock/toolbar/lightbox blur, ImageEditor 2-row header + visualViewport + inline box clamp, Drawer/Dialog visualViewport sync, mobile toast +64px, global 16px anti-zoom, instant mobile search dismiss, PO KPI/vendor/drawer polish, and AppleDatePicker mobile modal locked'
+    '17.10 (iPhone 16 Pro / iOS PWA Fix Guard): SegmentedNavigation mobile scroll, QuickNoteWindow safe-areas/scroll-lock/toolbar/lightbox blur, ImageEditor 2-row header + visualViewport + inline box clamp, Drawer/Dialog keyboard-only visualViewport sync, mobile toast +64px, global 16px anti-zoom, instant mobile search dismiss, symmetric 2x2 PO KPI grid, and AppleDatePicker mobile modal locked'
   );
 
   console.log('\n=== ALL COMMERCIAL RELEASE QA UNIT TESTS PASSED! ===');

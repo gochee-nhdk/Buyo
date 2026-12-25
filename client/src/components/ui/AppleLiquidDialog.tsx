@@ -99,7 +99,7 @@ export const AppleLiquidDialog: React.FC<AppleLiquidDialogProps> = ({
       style={{
         zIndex,
         ...(isExiting && exitDurationMs !== undefined ? { animationDuration: `${exitDurationMs}ms` } : {}),
-        ...(mobileViewport
+        ...(mobileViewport?.isKeyboardOpen
           ? { top: `${mobileViewport.top}px`, height: `${mobileViewport.height}px`, bottom: 'auto' }
           : {}),
       }}

@@ -36,9 +36,34 @@ export interface PORemindedMarkers {
   lastOverdueDate?: string; // YYYY-MM-DD of last overdue digest
 }
 
+export interface POProjectFolder {
+  id: string;
+  name: string;
+  color: string;
+  description?: string;
+  pinned?: boolean;
+  sortOrder: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type POFolderFilterId = 'all' | 'unassigned' | string;
+
+export const PO_FOLDER_COLORS = [
+  '#0071e3', // Apple Blue
+  '#5856d6', // Indigo
+  '#af52de', // Purple
+  '#ff2d55', // Pink
+  '#ff3b30', // Red
+  '#ff9500', // Orange
+  '#34c759', // Green
+  '#00c7be', // Teal
+] as const;
+
 export interface PurchaseOrderRecord {
   id: string;
   poNumber: string;
+  folderId?: string | null;  // Optional PO Project Folder ID (null/undefined = unassigned)
   documentDate: string;      // YYYY-MM-DD (local date, never UTC timestamp)
   deliveryDate: string;      // YYYY-MM-DD (local date, never UTC timestamp)
   vendorCode: string;

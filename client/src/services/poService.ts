@@ -7,11 +7,13 @@ import {
 } from './storage/indexedDb';
 import type {
   POBatchUploadItem,
+  POProjectFolder,
   POReminderSettings,
   PurchaseOrderItem,
   PurchaseOrderRecord,
   StoredPOFile,
 } from '@/types/po';
+import { PO_FOLDER_COLORS } from '@/types/po';
 import type { CompanyProfile } from '@/types/workspace';
 import {
   computePOStatus,
@@ -106,6 +108,16 @@ export function formatBranchDisplay(branchCode?: string, branchAddress?: string)
     return addr;
   }
   return `${code} · ${addr}`;
+}
+
+export function sortPOFolders(folders: POProjectFolder[]): POProjectFolder[] {
+  return [...folders].sort((a, b) => {
+    const pinA = a.pinned ? 0 : 1;
+    const pinB = b.pinned ? 0 : 1;
+    if (pinA !== pinB) return pinA - pinB;
+    if (a.sortOrder !== b.sortOrder) return a.sortOrder - b.sortOrder;
+    return a.name.localeCompare(b.name, 'vi');
+  });
 }
 
 export function sortPurchaseOrders(
@@ -215,6 +227,7 @@ class POService {
 
   async createManualPO(input: {
     poNumber: string;
+    folderId?: string | null;
     vendorName: string;
     vendorCode?: string;
     branchCode?: string;
@@ -238,6 +251,7 @@ class POService {
         ? crypto.randomUUID()
         : `po-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
       poNumber: stripPOPrefix(input.poNumber),
+      folderId: input.folderId ?? null,
       vendorCode: (input.vendorCode || '').trim(),
       vendorName: input.vendorName.trim(),
       branchCode: (input.branchCode || '').trim() || undefined,
@@ -269,6 +283,120 @@ class POService {
     await idbPut<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS, record);
     autoBackupManager.scheduleSync();
     return record;
+  }
+
+  // ---------------------------------------------------------------------------
+  // PO PROJECT FOLDERS CRUD (SAFE DELETE: NEVER DELETES PO RECORDS)
+  // ---------------------------------------------------------------------------
+  async getAllFolders(): Promise<POProjectFolder[]> {
+    const raw = await idbGetAll<POProjectFolder>(STORES.PO_FOLDERS);
+    return sortPOFolders(raw);
+  }
+
+  async createFolder(input: {
+    name: string;
+    color?: string;
+    description?: string;
+    pinned?: boolean;
+  }): Promise<POProjectFolder> {
+    const cleanName = input.name.trim();
+    if (!cleanName) throw new Error('Tên thư mục dự án không được để trống.');
+    const existing = await this.getAllFolders();
+    const maxSort = existing.reduce((max, f) => Math.max(max, f.sortOrder || 0), 0);
+    const nowIso = new Date().toISOString();
+    const folder: POProjectFolder = {
+      id: generatePOId('pofolder'),
+      name: cleanName,
+      color: input.color?.trim() || PO_FOLDER_COLORS[existing.length % PO_FOLDER_COLORS.length],
+      description: input.description?.trim() || undefined,
+      pinned: Boolean(input.pinned),
+      sortOrder: maxSort + 1,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    };
+    await idbPut<POProjectFolder>(STORES.PO_FOLDERS, folder);
+    autoBackupManager.scheduleSync();
+    return folder;
+  }
+
+  async updateFolder(
+    id: string,
+    patch: Partial<Omit<POProjectFolder, 'id' | 'createdAt'>>
+  ): Promise<POProjectFolder> {
+    const existing = await idbGetById<POProjectFolder>(STORES.PO_FOLDERS, id);
+    if (!existing) throw new Error('Thư mục dự án không tồn tại.');
+    const nextName = patch.name !== undefined ? patch.name.trim() : existing.name;
+    if (!nextName) throw new Error('Tên thư mục dự án không được để trống.');
+    const updated: POProjectFolder = {
+      ...existing,
+      ...patch,
+      id: existing.id,
+      name: nextName,
+      description:
+        patch.description !== undefined ? patch.description.trim() || undefined : existing.description,
+      createdAt: existing.createdAt,
+      updatedAt: new Date().toISOString(),
+    };
+    await idbPut<POProjectFolder>(STORES.PO_FOLDERS, updated);
+    autoBackupManager.scheduleSync();
+    return updated;
+  }
+
+  /** Safe delete: unassigns all POs in this folder (folderId = null) and never deletes POs. */
+  async deleteFolder(id: string): Promise<void> {
+    const allOrders = await idbGetAll<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS);
+    const affected = allOrders.filter((po) => po.folderId === id);
+    const nowIso = new Date().toISOString();
+    if (affected.length > 0) {
+      await Promise.all(
+        affected.map((po) =>
+          idbPut<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS, {
+            ...po,
+            folderId: null,
+            updatedAt: nowIso,
+          })
+        )
+      );
+    }
+    await idbDelete(STORES.PO_FOLDERS, id);
+    autoBackupManager.scheduleSync();
+  }
+
+  async assignPOToFolder(poId: string, folderId: string | null): Promise<PurchaseOrderRecord> {
+    const existing = await idbGetById<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS, poId);
+    if (!existing) throw new Error('Đơn PO không tồn tại.');
+    const updated: PurchaseOrderRecord = {
+      ...existing,
+      folderId: folderId || null,
+      updatedAt: new Date().toISOString(),
+    };
+    await idbPut<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS, updated);
+    autoBackupManager.scheduleSync();
+    return updated;
+  }
+
+  async batchAssignPOsToFolder(
+    poIds: string[],
+    folderId: string | null
+  ): Promise<PurchaseOrderRecord[]> {
+    if (!poIds.length) return [];
+    const nowIso = new Date().toISOString();
+    const updatedList: PurchaseOrderRecord[] = [];
+    for (const poId of poIds) {
+      const existing = await idbGetById<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS, poId);
+      if (!existing) continue;
+      const updated: PurchaseOrderRecord = {
+        ...existing,
+        folderId: folderId || null,
+        updatedAt: nowIso,
+      };
+      await idbPut<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS, updated);
+      updatedList.push(updated);
+    }
+    if (updatedList.length > 0) {
+      autoBackupManager.scheduleSync();
+    }
+    return updatedList;
   }
 
   async markReceived(id: string, trackingNote?: string): Promise<PurchaseOrderRecord> {
@@ -421,6 +549,7 @@ class POService {
     callbacks?: {
       onItemUpdate?: (item: POBatchUploadItem) => void;
       onPOReady?: (po: PurchaseOrderRecord, action: 'created' | 'updated') => void;
+      defaultFolderId?: string | null;
     }
   ): Promise<{
     created: number;
@@ -534,6 +663,7 @@ class POService {
                 ...samePo,
                 ...parsed.record,
                 id: samePo.id,
+                folderId: samePo.folderId ?? callbacks?.defaultFolderId ?? null,
                 status:
                   samePo.status === 'received' || samePo.status === 'cancelled'
                     ? samePo.status
@@ -566,6 +696,7 @@ class POService {
               const newRecord: PurchaseOrderRecord = {
                 ...parsed.record,
                 id: newId,
+                folderId: callbacks?.defaultFolderId ?? null,
                 fileRefId,
                 createdAt: now,
                 updatedAt: now,
@@ -604,7 +735,11 @@ class POService {
 
   async buildPOExportWorkbookBytes(
     orders: PurchaseOrderRecord[],
-    options: { logoPng?: Uint8Array | null; companyProfile?: CompanyProfile | null } = {}
+    options: {
+      logoPng?: Uint8Array | null;
+      companyProfile?: CompanyProfile | null;
+      folders?: POProjectFolder[];
+    } = {}
   ): Promise<Uint8Array> {
     const {
       APPLE_HEADER_ROW_INDEX,
@@ -612,6 +747,10 @@ class POService {
       buildAppleWorksheet,
       shieldFormula,
     } = await import('./excelService');
+    const folders = options.folders ?? (await this.getAllFolders().catch(() => []));
+    const folderNameById = new Map<string, string>(folders.map((f) => [f.id, f.name]));
+    const resolveFolderName = (po: PurchaseOrderRecord): string =>
+      po.folderId ? folderNameById.get(po.folderId) || '-' : '-';
     const todayISO = getVietnamTodayISO();
     const statusLabel = (po: PurchaseOrderRecord): string => {
       switch (computePOStatus(po, todayISO)) {
@@ -637,6 +776,7 @@ class POService {
     const summaryColumns = [
       'STT',
       'Số chứng từ (PO)',
+      'Dự án / Thư mục',
       'Mã NCC',
       'Tên NCC',
       'Ngày chứng từ',
@@ -651,6 +791,7 @@ class POService {
     const summaryRows = orders.map((po, idx) => ({
       STT: idx + 1,
       'Số chứng từ (PO)': shieldFormula(po.poNumber || '-'),
+      'Dự án / Thư mục': shieldFormula(resolveFolderName(po)),
       'Mã NCC': shieldFormula(po.vendorCode || '-'),
       'Tên NCC': shieldFormula(po.vendorName || '-'),
       'Ngày chứng từ': formatISODateVi(po.documentDate),
@@ -665,6 +806,7 @@ class POService {
     const detailColumns = [
       'STT',
       'Số PO',
+      'Dự án / Thư mục',
       'Mã NCC',
       'Tên NCC',
       'Ngày giao hàng',
@@ -682,10 +824,12 @@ class POService {
     const detailRows: Array<Record<string, any>> = [];
     let detailIdx = 1;
     for (const po of orders) {
+      const folderLabel = shieldFormula(resolveFolderName(po));
       if (po.items.length === 0) {
         detailRows.push({
           STT: detailIdx++,
           'Số PO': shieldFormula(po.poNumber || '-'),
+          'Dự án / Thư mục': folderLabel,
           'Mã NCC': shieldFormula(po.vendorCode || '-'),
           'Tên NCC': shieldFormula(po.vendorName || '-'),
           'Ngày giao hàng': formatISODateVi(po.deliveryDate),
@@ -704,6 +848,7 @@ class POService {
           detailRows.push({
             STT: detailIdx++,
             'Số PO': shieldFormula(po.poNumber || '-'),
+            'Dự án / Thư mục': folderLabel,
             'Mã NCC': shieldFormula(po.vendorCode || '-'),
             'Tên NCC': shieldFormula(po.vendorName || '-'),
             'Ngày giao hàng': formatISODateVi(po.deliveryDate),
@@ -733,6 +878,7 @@ class POService {
       colRules: {
         STT: { min: 12, max: 12 },
         'Số chứng từ (PO)': { min: 18, max: 22 },
+        'Dự án / Thư mục': { min: 18, max: 28 },
         'Mã NCC': { min: 13, max: 16 },
         'Tên NCC': { min: 32, max: 48 },
         'Ngày chứng từ': { min: 15, max: 18 },
@@ -755,6 +901,7 @@ class POService {
       colRules: {
         STT: { min: 12, max: 12 },
         'Số PO': { min: 16, max: 20 },
+        'Dự án / Thư mục': { min: 18, max: 28 },
         'Mã NCC': { min: 13, max: 16 },
         'Tên NCC': { min: 28, max: 44 },
         'Ngày giao hàng': { min: 15, max: 18 },
