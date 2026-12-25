@@ -95,6 +95,7 @@ import {
   BUYO_BACKUP_APP_NAME,
   ACCEPTED_BACKUP_APP_NAMES,
   FM_BACKUP_VERSION,
+  resolveNoteBackgroundStyle,
 } from '@/types/workspace';
 import type { StoredAttachment } from './attachmentService';
 
@@ -1602,6 +1603,7 @@ async function importFullBackup(
           : note.images;
 
         const sealedNotePassword = note.password ? await sealSecret(note.password) : '';
+        const safeBackgroundStyle = resolveNoteBackgroundStyle(note.backgroundStyle);
 
         if (!isReplaceMode) {
           const dup = existingNotesList.find((e) => e.id === note.id);
@@ -1619,6 +1621,7 @@ async function importFullBackup(
                 content: cleanContent,
                 checklistContent: cleanChecklist,
                 images: remappedImages,
+                backgroundStyle: safeBackgroundStyle,
                 noteType: note.noteType || (cleanChecklist ? 'checklist' : 'note'),
                 updatedAt: now,
               });
@@ -1634,6 +1637,7 @@ async function importFullBackup(
               content: cleanContent,
               checklistContent: cleanChecklist,
               images: remappedImages,
+              backgroundStyle: safeBackgroundStyle,
               noteType: note.noteType || (cleanChecklist ? 'checklist' : 'note'),
               updatedAt: now,
             });
@@ -1651,6 +1655,7 @@ async function importFullBackup(
           content: cleanContent,
           checklistContent: cleanChecklist,
           images: remappedImages,
+          backgroundStyle: safeBackgroundStyle,
           noteType: note.noteType || (cleanChecklist ? 'checklist' : 'note'),
         });
         if (isChecklist) result.todos++;

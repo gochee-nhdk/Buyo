@@ -84,6 +84,7 @@ import { WritingToolDraftPanel } from './quick-note/WritingToolDraftPanel';
 import { FilePreviewLightbox } from './quick-note/FilePreviewLightbox';
 import { NoteTemplatesModal, type NoteTemplateDraft } from './quick-note/NoteTemplatesModal';
 import { OcrSideInspector } from './quick-note/OcrSideInspector';
+import { NoteBackgroundPicker } from './quick-note/NoteBackgroundPicker';
 import {
   formatNoteForZaloMessage,
   getTemplatesForMode,
@@ -123,6 +124,8 @@ import toast from 'react-hot-toast';
 
 import {
   COLOR_MAP,
+  getNoteAccentCssVars,
+  getNoteBackgroundClassName,
   type ChecklistRow,
   toDatetimeLocal,
   formatReminderBadge,
@@ -277,6 +280,7 @@ export const QuickNoteWindow: React.FC = () => {
   const deleteNote = useNoteStore((s) => s.deleteNote);
   const togglePinNote = useNoteStore((s) => s.togglePinNote);
   const changeColorNote = useNoteStore((s) => s.changeColorNote);
+  const changeBackgroundStyleNote = useNoteStore((s) => s.changeBackgroundStyleNote);
 
   const [noteToDelete, setNoteToDelete] = useState<{ id: string; title: string } | null>(null);
 
@@ -5761,11 +5765,15 @@ export const QuickNoteWindow: React.FC = () => {
                 </div>
               </div>
             ) : (
-            <div className={cn(
-              "flex-1 flex flex-col min-h-0 overflow-hidden apple-note-canvas font-sans transition-colors duration-200",
-              COLOR_MAP[activeNote.color || 'amber']?.canvasBg || 'bg-white dark:bg-[#16161e]',
-              isCompactWindow ? "pt-3.5 pb-2.5 px-4" : "p-5 sm:p-6"
-            )}>
+            <div
+              style={getNoteAccentCssVars(activeNote.color) as React.CSSProperties}
+              className={cn(
+                "flex-1 flex flex-col min-h-0 overflow-hidden apple-note-canvas font-sans transition-colors duration-200",
+                COLOR_MAP[activeNote.color || 'amber']?.canvasBg || 'bg-white dark:bg-[#16161e]',
+                getNoteBackgroundClassName(activeNote.backgroundStyle),
+                isCompactWindow ? "pt-3.5 pb-2.5 px-4" : "p-5 sm:p-6"
+              )}
+            >
               {/* Title input - Apple macOS 27 Title 1 Typography */}
               <div className="mb-1 shrink-0">
                 <input
@@ -5849,6 +5857,13 @@ export const QuickNoteWindow: React.FC = () => {
                       />
                     ))}
                   </div>
+
+                  {/* Note Background Style Picker */} 
+                  <NoteBackgroundPicker
+                    activeStyle={activeNote.backgroundStyle}
+                    activeColor={activeNote.color || 'amber'}
+                    onSelect={(style) => void changeBackgroundStyleNote(activeNote.id, style)}
+                  />
                 </div>
               </div>
               )} {/* end !isCompactWindow metadata row */}

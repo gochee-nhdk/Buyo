@@ -79,6 +79,35 @@ export interface WorkspaceSummary {
 
 export type QuickNoteColor = 'amber' | 'blue' | 'emerald' | 'purple' | 'rose';
 
+export type QuickNoteBackgroundStyle =
+  | 'plain'
+  | 'dot-grid'
+  | 'ruled'
+  | 'graph'
+  | 'linen'
+  | 'aurora'
+  | 'editorial'
+  | 'botanical';
+
+export const VALID_NOTE_BACKGROUND_STYLES: ReadonlySet<QuickNoteBackgroundStyle> =
+  new Set<QuickNoteBackgroundStyle>([
+    'plain',
+    'dot-grid',
+    'ruled',
+    'graph',
+    'linen',
+    'aurora',
+    'editorial',
+    'botanical',
+  ]);
+
+export function resolveNoteBackgroundStyle(value: unknown): QuickNoteBackgroundStyle {
+  if (typeof value === 'string' && VALID_NOTE_BACKGROUND_STYLES.has(value as QuickNoteBackgroundStyle)) {
+    return value as QuickNoteBackgroundStyle;
+  }
+  return 'plain';
+}
+
 export interface TaskReminder {
   id: string; // unique task identifier (e.g. task-0, or hash)
   taskText: string;
@@ -104,6 +133,7 @@ export interface QuickNoteItem {
   noteType?: 'note' | 'checklist';
   pinned?: boolean;
   color?: QuickNoteColor;
+  backgroundStyle?: QuickNoteBackgroundStyle;
   tags?: string[];
   images?: NoteImageAttachment[];
   reminderAt?: string | null;

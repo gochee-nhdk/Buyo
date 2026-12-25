@@ -1,8 +1,90 @@
-import { QuickNoteColor, NoteImageAttachment } from '@/types/workspace';
+import {
+  QuickNoteColor,
+  QuickNoteBackgroundStyle,
+  NoteImageAttachment,
+  VALID_NOTE_BACKGROUND_STYLES,
+  resolveNoteBackgroundStyle,
+} from '@/types/workspace';
 import { htmlToPlainText, sanitizeChecklistContent } from '@/lib/htmlText';
 import { sanitizeNoteHTML } from '@/lib/sanitizeHtml';
 import { attachmentService } from '@/services/attachmentService';
 import { linkifyContainerDom, linkifyNoteHtml } from './noteRichEntities';
+
+export { VALID_NOTE_BACKGROUND_STYLES, resolveNoteBackgroundStyle };
+
+export interface NoteBackgroundStyleMeta {
+  id: QuickNoteBackgroundStyle;
+  label: string;
+  description: string;
+  group: 'paper' | 'creative';
+}
+
+export const NOTE_BACKGROUND_STYLES: readonly NoteBackgroundStyleMeta[] = [
+  {
+    id: 'plain',
+    label: 'Trơn mặc định',
+    description: 'Nền màu dịu tinh gọn, tập trung tối đa vào nội dung',
+    group: 'paper',
+  },
+  {
+    id: 'dot-grid',
+    label: 'Chấm bi',
+    description: 'Lưới chấm mảnh kiểu Bullet Journal và Apple Freeform',
+    group: 'paper',
+  },
+  {
+    id: 'ruled',
+    label: 'Kẻ ngang',
+    description: 'Dòng kẻ giấy viết sổ thanh mảnh kèm lề nhấn tinh tế',
+    group: 'paper',
+  },
+  {
+    id: 'graph',
+    label: 'Ô ly',
+    description: 'Lưới ô vuông kiến trúc siêu mảnh, cân đối rõ nét',
+    group: 'paper',
+  },
+  {
+    id: 'linen',
+    label: 'Giấy mỹ thuật',
+    description: 'Vân giấy cotton dịu mắt kèm viền đổ bóng nhẹ nhàng',
+    group: 'paper',
+  },
+  {
+    id: 'aurora',
+    label: 'Cực quang dịu',
+    description: 'Quầng sáng pastel nhẹ ở hai góc, giữ vùng đọc luôn sáng rõ',
+    group: 'creative',
+  },
+  {
+    id: 'editorial',
+    label: 'Khung biên tập',
+    description: 'Viền mảnh phong cách tạp chí kèm cung tròn góc tối giản',
+    group: 'creative',
+  },
+  {
+    id: 'botanical',
+    label: 'Nét vẽ góc',
+    description: 'Họa tiết nét mảnh siêu nhạt ở góc dưới phải, không che chữ',
+    group: 'creative',
+  },
+] as const;
+
+export const NOTE_BACKGROUND_CLASS_MAP: Record<QuickNoteBackgroundStyle, string> = {
+  plain: 'apple-note-bg-plain',
+  'dot-grid': 'apple-note-bg-dot-grid',
+  ruled: 'apple-note-bg-ruled',
+  graph: 'apple-note-bg-graph',
+  linen: 'apple-note-bg-linen',
+  aurora: 'apple-note-bg-aurora',
+  editorial: 'apple-note-bg-editorial',
+  botanical: 'apple-note-bg-botanical',
+};
+
+export function getNoteBackgroundClassName(style?: unknown): string {
+  const safeStyle = resolveNoteBackgroundStyle(style);
+  return NOTE_BACKGROUND_CLASS_MAP[safeStyle];
+}
 
 export const COLOR_MAP: Record<
   QuickNoteColor,
@@ -13,6 +95,8 @@ export const COLOR_MAP: Record<
     dot: string;
     border: string;
     glow: string;
+    accentRgb: string;
+    accentAltRgb: string;
     selectedBorder: string;
     selectedBg: string;
     selectedTitle: string;
@@ -28,6 +112,8 @@ export const COLOR_MAP: Record<
     dot: 'bg-amber-500',
     border: 'border-amber-500/30',
     glow: 'rgba(245,158,11,0.25)',
+    accentRgb: '217, 119, 6',
+    accentAltRgb: '234, 88, 12',
     selectedBorder: 'border-amber-500/50 dark:border-amber-400/55 shadow-[0_0_0_1px_rgba(245,158,11,0.35)]',
     selectedBg: 'bg-amber-500/12 dark:bg-amber-400/18',
     selectedTitle: 'text-amber-950 dark:text-amber-200',
@@ -42,6 +128,8 @@ export const COLOR_MAP: Record<
     dot: 'bg-[#0071e3]',
     border: 'border-[#0071e3]/30',
     glow: 'rgba(0,113,227,0.25)',
+    accentRgb: '0, 113, 227',
+    accentAltRgb: '56, 189, 248',
     selectedBorder: 'border-[#0071e3]/50 dark:border-[#2997ff]/55 shadow-[0_0_0_1px_rgba(0,113,227,0.35)]',
     selectedBg: 'bg-[#0071e3]/12 dark:bg-[#2997ff]/18',
     selectedTitle: 'text-[#004f9e] dark:text-[#70b5ff]',
@@ -56,6 +144,8 @@ export const COLOR_MAP: Record<
     dot: 'bg-emerald-500',
     border: 'border-emerald-500/30',
     glow: 'rgba(16,185,129,0.25)',
+    accentRgb: '16, 185, 129',
+    accentAltRgb: '20, 184, 166',
     selectedBorder: 'border-emerald-500/50 dark:border-emerald-400/55 shadow-[0_0_0_1px_rgba(16,185,129,0.35)]',
     selectedBg: 'bg-emerald-500/12 dark:bg-emerald-400/18',
     selectedTitle: 'text-emerald-950 dark:text-emerald-200',
@@ -70,6 +160,8 @@ export const COLOR_MAP: Record<
     dot: 'bg-purple-500',
     border: 'border-purple-500/30',
     glow: 'rgba(139,92,246,0.25)',
+    accentRgb: '139, 92, 246',
+    accentAltRgb: '192, 132, 252',
     selectedBorder: 'border-purple-500/50 dark:border-purple-400/55 shadow-[0_0_0_1px_rgba(168,85,247,0.35)]',
     selectedBg: 'bg-purple-500/12 dark:bg-purple-400/18',
     selectedTitle: 'text-purple-950 dark:text-purple-200',
@@ -84,6 +176,8 @@ export const COLOR_MAP: Record<
     dot: 'bg-rose-500',
     border: 'border-rose-500/30',
     glow: 'rgba(244,63,94,0.25)',
+    accentRgb: '244, 63, 94',
+    accentAltRgb: '251, 146, 60',
     selectedBorder: 'border-rose-500/50 dark:border-rose-400/55 shadow-[0_0_0_1px_rgba(244,63,94,0.35)]',
     selectedBg: 'bg-rose-500/12 dark:bg-rose-400/18',
     selectedTitle: 'text-rose-950 dark:text-rose-200',
@@ -92,6 +186,14 @@ export const COLOR_MAP: Record<
     iconColor: 'text-rose-500 dark:text-rose-400',
   },
 };
+
+export function getNoteAccentCssVars(color?: QuickNoteColor): Record<string, string> {
+  const palette = COLOR_MAP[color || 'amber'] || COLOR_MAP.amber;
+  return {
+    '--note-accent-rgb': palette.accentRgb,
+    '--note-accent-alt-rgb': palette.accentAltRgb,
+  };
+}
 
 export interface ChecklistRow {
   lineIndex: number;

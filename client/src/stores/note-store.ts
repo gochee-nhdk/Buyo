@@ -1,5 +1,10 @@
 import { create } from 'zustand';
-import { QuickNoteItem, QuickNoteColor } from '@/types/workspace';
+import {
+  QuickNoteItem,
+  QuickNoteColor,
+  QuickNoteBackgroundStyle,
+  resolveNoteBackgroundStyle,
+} from '@/types/workspace';
 import { noteService } from '@/services/noteService';
 import { getActiveUserId } from '@/services/storage/indexedDb';
 import toast from 'react-hot-toast';
@@ -29,6 +34,7 @@ interface NoteStoreState {
   deleteNote: (id: string) => Promise<void>;
   togglePinNote: (id: string) => Promise<void>;
   changeColorNote: (id: string, color: QuickNoteColor) => Promise<void>;
+  changeBackgroundStyleNote: (id: string, backgroundStyle: QuickNoteBackgroundStyle) => Promise<void>;
   setSearchQuery: (query: string) => void;
 }
 
@@ -472,6 +478,30 @@ export const useNoteStore = create<NoteStoreState>((set, get) => ({
     set((state) => ({
       notes: state.notes.map((n) => (n.id === id ? updated : n)),
     }));
+  },
+
+  changeBackgroundStyleNote: async (id: string, backgroundStyle: QuickNoteBackgroundStyle) => {
+    const safeStyle = resolveNoteBackgroundStyle(backgroundStyle);
+    const previous = get().notes.find((n) => n.id === id);
+    if (!previous) return;
+
+    set((state) => ({
+      notes: state.notes.map((n) => (n.id === id ? { ...n, backgroundStyle: safeStyle } : n)),
+    }));
+
+    try {
+      const updated = await noteService.changeBackgroundStyle(id, safeStyle);
+      if (!updated) return;
+      set((state) => ({
+        notes: state.notes.map((n) => (n.id === id ? updated : n)),
+      }));
+    } catch (err) {
+      set((state) => ({
+        notes: state.notes.map((n) => (n.id === id ? previous : n)),
+      }));
+      console.error('Failed to change note background style:', err);
+      toast.error('Không thể lưu kiểu nền ghi chú.', { id: 'note-bg-error' });
+    }
   },
 
   setSearchQuery: (searchQuery: string) => {

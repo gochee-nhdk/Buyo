@@ -7,7 +7,12 @@ import {
   getActiveDbName,
   notifyCrossTabStorageChange,
 } from './storage/indexedDb';
-import { QuickNoteItem, QuickNoteColor } from '@/types/workspace';
+import {
+  QuickNoteItem,
+  QuickNoteColor,
+  QuickNoteBackgroundStyle,
+  resolveNoteBackgroundStyle,
+} from '@/types/workspace';
 import { autoBackupManager } from './autoBackupManager';
 import { sanitizeNoteHTML } from '@/lib/sanitizeHtml';
 import { sanitizeChecklistContent } from '@/lib/htmlText';
@@ -133,6 +138,7 @@ const saveLocalStorageNotes = (notes: QuickNoteItem[]): void => {
         updatedAt: n.updatedAt,
         pinned: n.pinned,
         color: n.color,
+        backgroundStyle: resolveNoteBackgroundStyle(n.backgroundStyle),
         tags: n.tags,
         noteType: n.noteType,
         password: '',
@@ -457,6 +463,10 @@ export const noteService = {
       checklistContent: rawChecklist,
       pinned: data.pinned !== undefined ? Boolean(data.pinned) : (existing?.pinned ?? false),
       color: data.color ?? existing?.color ?? 'amber',
+      backgroundStyle:
+        data.backgroundStyle !== undefined
+          ? resolveNoteBackgroundStyle(data.backgroundStyle)
+          : resolveNoteBackgroundStyle(existing?.backgroundStyle),
       tags: data.tags ?? existing?.tags ?? [],
       images: incomingType === 'checklist' ? [] : (data.images !== undefined ? data.images : (existing?.images ?? [])),
       reminderAt: data.reminderAt !== undefined ? data.reminderAt : (existing?.reminderAt ?? null),
@@ -557,5 +567,17 @@ export const noteService = {
     const note = await this.getNoteById(id);
     if (!note) return null;
     return this.saveNote({ ...note, color });
+  },
+
+  /**
+   * Change note background style
+   */
+  async changeBackgroundStyle(
+    id: string,
+    backgroundStyle: QuickNoteBackgroundStyle
+  ): Promise<QuickNoteItem | null> {
+    const note = await this.getNoteById(id);
+    if (!note) return null;
+    return this.saveNote({ ...note, backgroundStyle: resolveNoteBackgroundStyle(backgroundStyle) });
   },
 };
