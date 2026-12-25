@@ -1,6 +1,6 @@
 # Security Policy - Buyo (2026 Standard)
 
-**Buyo** (*Gọn việc trọn nhịp*) operates on a **100% Local-First, Stateless Proxy** architecture: all user data stays in the browser (`IndexedDB` + Web Crypto API), while the Node.js backend (`client/api/` on Vercel, `server/` on Render) acts strictly as a stateless AI/SMTP proxy with zero server-side user database.
+**Buyo** (*Gọn việc trọn nhịp*) operates on a **100% Local-First, Stateless Proxy** architecture: all user data stays in the browser (`IndexedDB` + Web Crypto API), while the Node.js backend (`api/ai/[action].js` and `api/notifications/[action].js` on Vercel, backed by `server/src/app.js` and `server/src/` on Render) acts strictly as a stateless AI and SMTP relay with zero server-side user database.
 
 - **Production Web App:** [https://buyo-studio.vercel.app/](https://buyo-studio.vercel.app/)
 - **Repository:** `gochee-nhdk/Buyo`
@@ -15,36 +15,49 @@
 ## Security Controls Implemented (OWASP Top 10:2025 & ASVS 5.0.0)
 
 1. **A01:2025 - Broken Access Control & SSRF Protection**
-   - Strict allowlisted `Origin` enforcement on all hosted `POST` endpoints (`client/api/_lib/http.js`, `server/src/lib/http.js`), anchored to `https://buyo-studio.vercel.app`.
-   - Full SSRF defense on SMTP relay (`assertSafeSmtpHost`): blocks private/reserved IPv4 & IPv6, octal/hex/decimal/shorthand IP notations, NAT64/6to4/link-local/cloud metadata endpoints, DNS-rebinding via resolved IP pinning, and restricts ports to `{25, 465, 587, 2525}`.
+   - Strict allowlisted `Origin` enforcement on all hosted `POST` endpoints (`server/src/lib/http.js`, invoked by Vercel serverless entrypoints `api/ai/[action].js` and `api/notifications/[action].js` as well as `server/src/index.js`), anchored to `https://buyo-studio.vercel.app`.
+   - Full SSRF defense on SMTP relay (`assertSafeSmtpHost` in `server/src/routes/notifications.js`): blocks private/reserved IPv4 & IPv6, octal/hex/decimal/shorthand IP notations, NAT64/6to4/link-local/cloud metadata endpoints, DNS-rebinding via resolved IP pinning, and restricts ports to `{25, 465, 587, 2525}`.
 2. **A02:2025 - Security Misconfiguration**
-   - Hardened HTTP headers on both Vercel (`vercel.json`) and API responses: `Strict-Transport-Security: max-age=63072000; includeSubDomains; preload`, strict `Content-Security-Policy`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Resource-Policy: same-origin`, `X-Permitted-Cross-Domain-Policies: none`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy`, and `Cache-Control: no-store` on APIs.
+   - Hardened HTTP headers on both Vercel (`vercel.json`) and API responses (`server/src/lib/http.js`): `Strict-Transport-Security: max-age=63072000; includeSubDomains; preload`, strict `Content-Security-Policy`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Resource-Policy: same-origin`, `X-Permitted-Cross-Domain-Policies: none`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy`, and `Cache-Control: no-store` on APIs.
    - Production stack traces and internal error details are suppressed (`isHostedEnvironment()`).
 3. **A03:2025 - Software Supply Chain Failures**
    - Locked dependencies (`package-lock.json`), CI secret scanning (`gitleaks`), SCA (`npm audit --audit-level=high`), SAST (`github/codeql-action@v3`), CycloneDX SBOM generation (`sbom-server.cdx.json`, `sbom-client.cdx.json`), and SHA-256 release checksums (`checksums.sha256`).
 4. **A04:2025 - Cryptographic Failures**
    - Outbound SMTP enforces `minVersion: 'TLSv1.2'` and `rejectUnauthorized: true`.
-   - Local secret vault (`localSecretVault.ts`), PIN/passphrase screen lock (`security-store.ts`), and encrypted `.buyobackup` exports (`cryptoService.ts`, including optional account passwords, Gemini API keys, and Gmail SMTP configuration) use **AES-GCM-256** + **PBKDF2-HMAC-SHA256 (600,000 iterations)** via Web Crypto API (`SubtleCrypto`).
+   - Local secret vault (`localSecretVault.ts`), PIN/passphrase screen lock (`security-store.ts`), and encrypted `.buyobackup` exports (`cryptoService.ts`, including optional account passwords, Google Gemini API keys, and Gmail SMTP configuration) use **AES-GCM-256** + **PBKDF2-HMAC-SHA256 (600,000 iterations)** via Web Crypto API (`SubtleCrypto`).
    - Sensitive data (passwords, API keys, SMTP credentials) can **never** be exported unencrypted into `.buyobackup`; automatic folder snapshots always strip raw secrets.
    - Static gate (`scripts/doctor.mjs`) blocks `?key=` URL leaks and hardcoded API key patterns.
 5. **A05:2025 - Injection**
-   - DOMPurify HTML sanitization (`sanitizeNoteHTML`), strict URL protocol allowlist (`sanitizeUrl`), AST-based math evaluator (`safeEvaluateMath` - zero `eval()` / `new Function()`), prototype-pollution stripping (`__proto__`, `constructor`, `prototype`), JSON nesting/node caps (`MAX_JSON_DEPTH=12`, `MAX_JSON_NODES=10000`), Zod schema validation, and CRLF header-injection blocking.
+   - DOMPurify HTML sanitization (`sanitizeNoteHTML`), strict URL protocol allowlist (`sanitizeUrl`), AST-based math evaluator (`safeEvaluateMath` - zero `eval()` / `new Function()`), prototype-pollution stripping (`__proto__`, `constructor`, `prototype`), JSON nesting/node caps (`MAX_JSON_DEPTH=12`, `MAX_JSON_NODES=10000`), Zod schema validation, strict audio MIME allowlisting on `/api/ai/transcribe-audio`, and CRLF header-injection blocking.
 6. **A06:2025 & A07:2025 - Rate Limiting & Brute-Force Protection**
-   - Per-IP sliding rate limits on AI and SMTP endpoints with proxy-safe IP resolution (`getClientIp`).
-   - Local PIN lock enforces timing-safe comparison and exponential lockout (15s → 30s → 1m → 5m → 15m) with recovery key and full local wipe (`wipeAndResetAllLocalData`).
+   - Per-IP sliding rate limits on AI (`api/ai/[action].js` -> `server/src/routes/ai.js`) and SMTP (`api/notifications/[action].js` -> `server/src/routes/notifications.js`) endpoints with proxy-safe IP resolution (`getClientIp`).
+   - Local PIN lock enforces timing-safe comparison and exponential lockout (15s -> 30s -> 1m -> 5m -> 15m) with recovery key and full local wipe (`wipeAndResetAllLocalData`).
 7. **A08:2025 - Software & Data Integrity**
    - Deterministic SHA-256 checksums on `.buyobackup` archives and GitHub release artifacts, with backward-compatible verification for legacy `.fmbackup` files.
 8. **A09:2025 - Security Logging & Monitoring**
-   - Structured JSON security audit logs (`logSecurityEvent`) with automatic secret redaction (`redactLogSecrets`) for `auth.origin_denied`, `ratelimit.exceeded`, `ssrf.smtp_blocked`, and `server.unhandled_error`, without logging PII, passwords, or API keys.
+   - Structured JSON security audit logs (`logSecurityEvent`) with automatic secret redaction (`redactLogSecrets`) for `auth.origin_denied`, `ratelimit.exceeded`, `ssrf.smtp_blocked`, and `server.unhandled_error`, without logging PII, passwords, audio payloads, email bodies, or API keys.
 9. **A10:2025 - Mishandling of Exceptional Conditions**
-   - Fail-closed origin, SSRF, and decryption checks with generic user-facing error messages in production.
+   - Fail-closed origin, SSRF, MIME validation, and decryption checks with generic user-facing error messages in production.
+
+## Hardware Permissions & Media Privacy Disclosures
+
+- **Camera (`getUserMedia` / native camera capture):** Photos captured via **"Chụp hình"** in Quick Note are processed and stored **100% locally in IndexedDB** (`attachments` store) on the user's device and are **never** uploaded to Buyo servers.
+- **Microphone (`Web Speech API` & `MediaRecorder`):**
+  - **Live browser dictation mode** runs via the browser's built-in Web Speech API.
+  - **AI transcription mode (Talk-to-Text)** transmits recorded audio statelessly over HTTPS to `POST /api/ai/transcribe-audio` (`api/ai/[action].js` -> `server/src/routes/ai.js`) and forwards it directly to the **Google Gemini API** (Gemini 4 Helium priority key pool) with **zero server-side audio storage, caching, or logging**.
+- Users can grant or revoke Camera and Microphone permissions at any time in browser site settings.
+
+## Stateless SMTP Dispatch & AI Proxy Scope
+
+- **Smart Apple Mail SMTP Relay (`api/notifications/[action].js` -> `server/src/routes/notifications.js`):** Supports 6 structured notification templates (`smtp_test`, `overdue_urgent`, `due_soon_today`, `task_reminder`, `note_reminder`, `summary_digest`), optionally carrying the assigned PO project folder name. Dispatch is 100% stateless over TLS using the user's configured SMTP credentials with **zero persistent storage of SMTP credentials or email body content** on backend servers.
+- **Google Gemini AI Relay (`api/ai/[action].js` -> `server/src/routes/ai.js`):** Handles `/api/ai/verify-key`, `/api/ai/extract-image-text`, `/api/ai/refine-ocr-lines`, `/api/ai/writing-tool`, `/api/ai/transcribe-audio`, and `/api/ai/chat` exclusively via Google Gemini with zero server-side payload retention.
 
 ## Data Privacy & Vietnam Compliance (Law 91/2025/QH15 & Law 60/2024/QH15)
 
-- **Data Minimization & Local-First:** Zero user account database and zero server-side PII storage.
-- **Right to Erasure:** `dataService.clearAllData()` purges the main workspace IndexedDB (`FM_WORKSPACE_DB`), note cache, Live Text OCR cache (`fm_live_text_cache`), and automatic local snapshots (`FM_AUTO_SNAPSHOTS_DB`).
-- **3-2-1 Backup Guidance:** Users can export AES-256-GCM encrypted `.buyobackup` archives (including optional API Keys & SMTP settings for seamless device/domain migration) alongside automatic local folder mirroring and IndexedDB snapshots.
+- **Data Minimization & Local-First:** Zero user account database and zero server-side PII storage. Active workspace IndexedDB (`BUYO_WORKSPACE_DB`, schema v10, with backward-compatible migration from legacy `FM_WORKSPACE_DB`) stores all 9 active object stores locally: `links`, `accounts`, `stores`, `activities`, `notes`, `attachments`, `purchase_orders`, `po_files`, and `po_folders` (Thư mục Dự án PO).
+- **Right to Erasure:** `dataService.clearAllData()` purges the main workspace IndexedDB (including all 9 stores: `links`, `accounts`, `stores`, `activities`, `notes`, `attachments`, `purchase_orders`, `po_files`, and `po_folders`), note cache, Live Text OCR cache (`buyo_live_text_cache` / legacy `fm_live_text_cache`), and automatic local snapshots (`BUYO_AUTO_SNAPSHOTS_DB` / legacy `FM_AUTO_SNAPSHOTS_DB`).
+- **3-2-1 Backup Guidance:** Users can export AES-256-GCM encrypted `.buyobackup` archives covering all 9 stores including `po_folders` (plus optional API Keys & SMTP settings for seamless device/domain migration) alongside automatic local folder mirroring and IndexedDB snapshots.
 
 ## Reporting a Vulnerability
 
-Please do not open a public GitHub issue for security vulnerabilities. Report privately via the repository's **Security → Advisories** tab on GitHub or directly to the repository owner.
+Please do not open a public GitHub issue for security vulnerabilities. Report privately via the repository's **Security -> Advisories** tab on GitHub or directly to the repository owner.

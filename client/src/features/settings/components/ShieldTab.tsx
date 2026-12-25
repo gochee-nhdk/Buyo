@@ -1408,47 +1408,53 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
         >
           {legalModal === 'privacy' ? (
             <div className="space-y-3 text-[13px] text-[#555558] dark:text-[#a1a1a6] leading-relaxed">
-              <h3 className="font-semibold text-[16px] text-[#1d1d1f] dark:text-white">
-                Chính sách bảo mật - Buyo
+              <h3 className="font-semibold text-[16px] text-[#1d1d1f] dark:text-[#f5f5f7]">
+                Chính sách bảo mật Buyo
               </h3>
               <p className="text-[11.5px] text-[#86868b] dark:text-[#98989d]">
-                Cập nhật lần cuối: Tháng 12/2026 • Áp dụng cho toàn bộ người dùng và doanh nghiệp sử dụng Buyo
+                Cập nhật lần cuối: 26/12/2026 • Áp dụng cho toàn bộ người dùng và doanh nghiệp sử dụng Buyo
               </p>
               <p>
-                <strong className="text-[#1d1d1f] dark:text-white">1. Kiến trúc 100% Local-First:</strong> Toàn bộ dữ liệu tác nghiệp của doanh nghiệp - gồm Links, Tài khoản phần mềm, Danh bạ cửa hàng/chi nhánh, Đơn mua hàng (PO) &amp; tệp PDF/ảnh gốc, Ghi chú định dạng đầy đủ, Việc cần làm, Hồ sơ doanh nghiệp (Logo, Tên công ty, MST, Địa chỉ thuế, Người đại diện, SĐT) và khóa bí mật (API Key, SMTP) - được lưu trực tiếp trong IndexedDB / bộ nhớ cục bộ trên thiết bị của bạn và mã hóa AES-GCM-256 tại thiết bị.
+                <strong className="text-[#1d1d1f] dark:text-[#f5f5f7]">1. Kiến trúc 100% Local-First:</strong> Toàn bộ dữ liệu tác nghiệp của doanh nghiệp, gồm Links, Tài khoản phần mềm, Danh bạ cửa hàng/chi nhánh, Đơn mua hàng (PO) cùng tệp PDF/ảnh gốc, Thư mục Dự án PO (<code>po_folders</code>), Ghi chú định dạng đầy đủ, Việc cần làm, Hồ sơ doanh nghiệp (Logo, Tên công ty, MST, Địa chỉ thuế, Người đại diện, SĐT) và khóa bí mật (API Key, SMTP), được lưu trực tiếp trong IndexedDB / bộ nhớ cục bộ trên thiết bị của bạn và mã hóa AES-GCM-256 tại thiết bị.
               </p>
               <p>
-                <strong className="text-[#1d1d1f] dark:text-white">2. Xử lý AI, OCR &amp; Email (Stateless Relay):</strong> Các tệp PO PDF thuần văn bản được trích xuất 100% offline ngay trên trình duyệt. Khi bạn chủ động kích hoạt Trợ lý AI, Live Text OCR đám mây hoặc gửi email nhắc giao hàng qua SMTP, yêu cầu chỉ đi qua máy chủ chuyển tiếp phi trạng thái (không ghi log nội dung, không lưu tệp PO hay khóa API vào cơ sở dữ liệu) để kết nối trực tiếp tới Google Gemini API hoặc máy chủ SMTP do bạn tự cấu hình.
+                <strong className="text-[#1d1d1f] dark:text-[#f5f5f7]">2. Quyền Camera và Microphone:</strong> Tính năng Chụp hình trong Ghi chú nhanh chỉ xử lý và lưu ảnh 100% cục bộ trên thiết bị (IndexedDB), không tải lên máy chủ Buyo. Tính năng Chuyển giọng nói thành văn bản (Talk-to-Text) sử dụng Web Speech API cục bộ của trình duyệt hoặc gửi âm thanh không lưu trạng thái (stateless) qua <code>/api/ai/transcribe-audio</code> tới Google Gemini API để nhận diện, tuyệt đối không lưu trữ, tạo bộ nhớ đệm hay ghi nhật ký tệp ghi âm trên máy chủ.
               </p>
               <p>
-                <strong className="text-[#1d1d1f] dark:text-white">3. Quyền riêng tư &amp; Không theo dõi:</strong> Buyo không bán dữ liệu, không đặt cookie quảng cáo và luôn tôn trọng tín hiệu <code>Do Not Track</code> cũng như công tắc tắt đo lường hiệu năng ẩn danh tại mục Bảo mật.
+                <strong className="text-[#1d1d1f] dark:text-[#f5f5f7]">3. AI Google Gemini &amp; Khóa API (Stateless):</strong> Các tệp PO PDF thuần văn bản được trích xuất 100% offline ngay trên trình duyệt. Khi bạn chủ động kích hoạt Trợ lý AI, bóc tách PO từ ảnh, Live Text OCR đám mây hoặc Talk-to-Text AI, yêu cầu được xử lý phi trạng thái bằng Google Gemini (Gemini 4 Helium) qua máy chủ chuyển tiếp không lưu trữ nội dung, tệp chứng từ hay khóa API vào cơ sở dữ liệu.
               </p>
               <p>
-                <strong className="text-[#1d1d1f] dark:text-white">4. Toàn quyền sở hữu &amp; Sao lưu 3-2-1:</strong> Bạn và doanh nghiệp sở hữu toàn bộ dữ liệu của mình, có thể xuất file <code>.buyobackup</code> (mã hóa AES-GCM-256), đồng bộ tự động ra thư mục cục bộ/Cloud Drive, xuất Excel mang thương hiệu doanh nghiệp hoặc xóa trắng dữ liệu thiết bị bất kỳ lúc nào.
+                <strong className="text-[#1d1d1f] dark:text-[#f5f5f7]">4. Thông báo Email SMTP thông minh:</strong> Hệ thống hỗ trợ 6 loại thông báo chuẩn Apple Mail (kiểm tra SMTP, PO quá hạn khẩn cấp, PO đến hạn hôm nay, nhắc việc cần làm, nhắc lịch ghi chú và bản tin tổng hợp; có thể kèm tên Thư mục Dự án PO nếu đã phân loại). Email được gửi trực tiếp phi trạng thái qua máy chủ SMTP do bạn tự cấu hình mà không lưu lại thông tin đăng nhập SMTP hay nội dung thư trên máy chủ Buyo.
+              </p>
+              <p>
+                <strong className="text-[#1d1d1f] dark:text-[#f5f5f7]">5. Quyền riêng tư &amp; Toàn quyền sở hữu dữ liệu:</strong> Buyo không bán dữ liệu, không đặt cookie quảng cáo và luôn tôn trọng tín hiệu <code>Do Not Track</code> cũng như công tắc tắt đo lường ẩn danh tại mục Bảo mật. Bạn toàn quyền xuất file <code>.buyobackup</code> mã hóa AES-GCM-256 (bao gồm cả Thư mục Dự án PO <code>po_folders</code>), đồng bộ thư mục cục bộ hoặc xóa trắng toàn bộ dữ liệu trên thiết bị bất kỳ lúc nào.
               </p>
             </div>
           ) : (
             <div className="space-y-3 text-[13px] text-[#555558] dark:text-[#a1a1a6] leading-relaxed">
-              <h3 className="font-semibold text-[16px] text-[#1d1d1f] dark:text-white">
-                Điều khoản sử dụng - Buyo
+              <h3 className="font-semibold text-[16px] text-[#1d1d1f] dark:text-[#f5f5f7]">
+                Điều khoản sử dụng Buyo
               </h3>
               <p className="text-[11.5px] text-[#86868b] dark:text-[#98989d]">
-                Cập nhật lần cuối: Tháng 12/2026 • Áp dụng cho phiên bản thương mại &amp; triển khai nội bộ doanh nghiệp
+                Cập nhật lần cuối: 26/12/2026 • Áp dụng cho phiên bản thương mại &amp; triển khai nội bộ doanh nghiệp
               </p>
               <p>
-                <strong className="text-[#1d1d1f] dark:text-white">1. Phạm vi sử dụng &amp; Bản quyền:</strong> Buyo (&ldquo;Gọn việc trọn nhịp&rdquo;) là nền tảng không gian làm việc và theo dõi đơn mua hàng (PO) nội bộ dành cho cá nhân và mọi tổ chức, doanh nghiệp. Mã nguồn và nhận diện Buyo được bảo hộ bản quyền theo giấy phép phát hành công bố tại kho dự án chính thức.
+                <strong className="text-[#1d1d1f] dark:text-[#f5f5f7]">1. Phạm vi sử dụng &amp; Bản quyền:</strong> Buyo (&ldquo;Gọn việc trọn nhịp&rdquo;) là nền tảng không gian làm việc và theo dõi đơn mua hàng (PO) nội bộ dành cho cá nhân và mọi tổ chức, doanh nghiệp. Mã nguồn và nhận diện Buyo được bảo hộ bản quyền theo giấy phép phát hành công bố tại kho dự án chính thức.
               </p>
               <p>
-                <strong className="text-[#1d1d1f] dark:text-white">2. Dữ liệu doanh nghiệp &amp; Thương hiệu xuất báo cáo:</strong> Bạn chịu trách nhiệm về tính chính xác và quyền sử dụng đối với logo, mã số thuế, thông tin doanh nghiệp và chứng từ PO được nhập vào hệ thống hoặc xuất ra tệp Excel.
+                <strong className="text-[#1d1d1f] dark:text-[#f5f5f7]">2. Dữ liệu doanh nghiệp &amp; Thương hiệu xuất báo cáo:</strong> Bạn chịu trách nhiệm về tính chính xác và quyền sử dụng đối với logo, mã số thuế, thông tin doanh nghiệp, Thư mục Dự án PO và chứng từ PO được nhập vào hệ thống hoặc xuất ra tệp Excel.
               </p>
               <p>
-                <strong className="text-[#1d1d1f] dark:text-white">3. Trách nhiệm sao lưu &amp; Mã khôi phục:</strong> Vì Buyo vận hành Local-First và mã hóa đầu cuối khi bật PIN/Passphrase (zero-knowledge), bạn chịu trách nhiệm sao lưu định kỳ tệp <code>.buyobackup</code> (hoặc bật đồng bộ thư mục cục bộ) và lưu giữ an toàn Mã khôi phục (Recovery Key).
+                <strong className="text-[#1d1d1f] dark:text-[#f5f5f7]">3. Trách nhiệm kiểm chứng kết quả AI:</strong> Bạn có trách nhiệm rà soát và xác minh tính chính xác của toàn bộ nội dung do AI hỗ trợ tạo ra, bao gồm văn bản chuyển từ giọng nói (Talk-to-Text), văn bản trích xuất bằng OCR và các trường thông tin PO được phân tích tự động, trước khi sử dụng cho giao dịch mua hàng hoặc vận hành thực tế.
               </p>
               <p>
-                <strong className="text-[#1d1d1f] dark:text-white">4. Dịch vụ bên thứ ba (BYOK):</strong> Khi tự cung cấp khóa API Google Gemini hoặc tài khoản SMTP doanh nghiệp, bạn cam kết tuân thủ chính sách sử dụng, bảo mật nội bộ và hạn mức chi phí của nhà cung cấp dịch vụ tương ứng.
+                <strong className="text-[#1d1d1f] dark:text-[#f5f5f7]">4. Quyền truy cập thiết bị (Camera &amp; Microphone):</strong> Bạn giữ toàn quyền cấp hoặc thu hồi quyền truy cập Camera và Microphone trong phần cài đặt trình duyệt bất kỳ lúc nào, đồng thời tự chịu trách nhiệm pháp lý đối với hình ảnh chụp hoặc nội dung ghi âm đọc chính tả của mình.
               </p>
               <p>
-                <strong className="text-[#1d1d1f] dark:text-white">5. Giới hạn trách nhiệm:</strong> Phần mềm được cung cấp theo nguyên trạng (&ldquo;as is&rdquo;); nhà phát triển không chịu trách nhiệm đối với mất mát dữ liệu phát sinh do xóa dữ liệu trình duyệt, hỏng/mất thiết bị, quên mật khẩu sao lưu hoặc sai sót nhập liệu chứng từ.
+                <strong className="text-[#1d1d1f] dark:text-[#f5f5f7]">5. Trách nhiệm sao lưu, Mã khôi phục &amp; Dịch vụ BYOK:</strong> Vì Buyo vận hành Local-First và mã hóa đầu cuối khi bật PIN/Passphrase (zero-knowledge), bạn chịu trách nhiệm sao lưu định kỳ tệp <code>.buyobackup</code> và lưu giữ an toàn Mã khôi phục (Recovery Key). Khi tự cung cấp khóa API Google Gemini hoặc tài khoản SMTP doanh nghiệp, bạn cam kết tuân thủ chính sách sử dụng và hạn mức của nhà cung cấp tương ứng.
+              </p>
+              <p>
+                <strong className="text-[#1d1d1f] dark:text-[#f5f5f7]">6. Giới hạn trách nhiệm:</strong> Phần mềm được cung cấp theo nguyên trạng (&ldquo;as is&rdquo;); nhà phát triển không chịu trách nhiệm đối với mất mát dữ liệu phát sinh do xóa dữ liệu trình duyệt, hỏng/mất thiết bị, quên mật khẩu sao lưu hoặc sai sót nhập liệu chứng từ.
               </p>
             </div>
           )}

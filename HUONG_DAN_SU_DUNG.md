@@ -1,187 +1,195 @@
 # 📖 Cẩm Nang Sử Dụng Toàn Diện Buyo
-### Gọn việc trọn nhịp • Thiết Kế Chuẩn Apple HIG • Bảo Mật 100% Local-First
+### Gọn việc trọn nhịp • Thiết Kế Chuẩn Apple HIG • Bảo Mật 100% Local-First (Pure Webapp / PWA)
 
-> Chào mừng bạn đến với **Buyo** - Không gian làm việc cá nhân, trợ lý tác nghiệp và quản lý PO chuyên nghiệp được xây dựng theo chuẩn thiết kế **Apple HIG**.
+> Chào mừng bạn đến với **Buyo** - Không gian làm việc cá nhân, trợ lý tác nghiệp và quản lý Đơn mua hàng (PO) nội bộ 100% Local-First, vận hành mượt mà trên Desktop và Mobile (iOS / Android) với điều hướng tinh gọn 3 mục: **Bàn làm việc**, **Quản lý PO** và **Cài đặt**.
 
 ---
 
 ## 📑 Mục Lục
-1. [⌨️ Bảng Phím Tắt Toàn Năng (Shortcuts)](#1-bang-phim-tat-toan-nang-shortcuts)
-2. [🔍 Tìm Kiếm Nhanh Spotlight (`Ctrl + K` / `⌘ + K`)](#2-tim-kiem-nhanh-spotlight-ctrl--k--cmd--k)
-3. [🛡️ Két Quản Lý Mật Khẩu (Account Vault)](#3-ket-quan-ly-mat-khau-account-vault)
-4. [🔗 Danh Mục Liên Kết Nhanh (Quick Links)](#4-danh-muc-lien-ket-nhanh-quick-links)
-5. [🏪 Danh Bạ Cửa Hàng & Bản Đồ 1 Chạm (Store Directory)](#5-danh-ba-cua-hang--ban-do-1-cham-store-directory)
-6. [📝 Cửa Sổ Ghi Chú Nhanh Nổi (Quick Note Window)](#6-cua-so-ghi-chu-nhanh-noi-quick-note-window)
-7. [🧮 Tính Toán Tự Động Math Notes](#7-tinh-toan-tu-dong-math-notes)
-8. [✅ Danh Sách Công Việc Tương Tác (Smart Checklist)](#8-danh-sach-cong-viec-tuong-tac-smart-checklist)
-9. [📎 Đính Kèm Tệp Tin & Hình Ảnh](#9-dinh-kem-tep-tin--hinh-anh)
-10. [🤖 Trợ Lý Biên Tập AI (Writing Tools & Intelligence)](#10-tro-ly-bien-tap-ai-writing-tools--intelligence)
-11. [⏰ Hẹn Giờ & Nhắc Nhở Đa Kênh (Desktop & Email Alert)](#11-hen-gio--nhac-nho-da-kenh-desktop--email-alert)
-12. [🔒 Khóa Bảo Vệ Ghi Chú Riêng Tư Bằng Mã PIN 6 Số](#12-khoa-bao-ve-ghi-chu-rieng-tu-bang-ma-pin-6-so)
-13. [💾 Sao Lưu & Phục Hồi Dữ Liệu Toàn Diện (.buyobackup)](#13-sao-luu--phuc-hoi-du-lieu-toan-dien-buyobackup)
-14. [📊 Nạp & Xuất Bảng Tính Excel (.xlsx)](#14-nap--xuat-bang-tinh-excel-xlsx)
-15. [🌗 Tùy Chỉnh Giao Diện Sáng / Tối / Tự Động](#15-tuy-chinh-giao-dien-sang--toi--tu-dong)
+1. [🧭 Điều hướng 3 mục & Cài đặt ứng dụng PWA](#1-dieu-huong-3-muc--cai-dat-ung-dung-pwa)
+2. [⌨️ Bảng phím tắt toàn năng](#2-bang-phim-tat-toan-nang)
+3. [🔍 Tìm kiếm nhanh toàn cục (`Ctrl + K` / `⌘ + K`)](#3-tim-kiem-nhanh-toan-cuc-ctrl--k--cmd--k)
+4. [📦 Quản lý Đơn mua hàng (PO) & Thư mục Dự án PO](#4-quan-ly-don-mua-hang-po--thu-muc-du-an-po)
+5. [🛡️ Két quản lý Tài khoản (Account Vault)](#5-ket-quan-ly-tai-khoan-account-vault)
+6. [🔗 Danh mục Liên kết nhanh (Quick Links)](#6-danh-muc-lien-ket-nhanh-quick-links)
+7. [🏪 Danh bạ Cửa hàng & Bản đồ 1 chạm](#7-danh-ba-cua-hang--ban-do-1-cham)
+8. [📝 Ghi chú nhanh: Ảnh, Camera, Tệp đính kèm, Talk-to-Text & Nền ghi chú](#8-ghi-chu-nhanh-anh-camera-tep-dinh-kem-talk-to-text--nen-ghi-chu)
+9. [🧮 Tính toán tự động Math Notes & Smart Checklist](#9-tinh-toan-tu-dong-math-notes--smart-checklist)
+10. [🔍 Live Text OCR v8 & Trình sửa ảnh Apple Pro Studio](#10-live-text-ocr-v8--trinh-sua-anh-apple-pro-studio)
+11. [🤖 Cấu hình AI Google Gemini 4 Helium & 9 công cụ Writing Tools](#11-cau-hinh-ai-google-gemini-4-helium--9-cong-cu-writing-tools)
+12. [📧 Thông báo Email SMTP chuẩn Apple Mail (6 loại thông báo)](#12-thong-bao-email-smtp-chuan-apple-mail-6-loai-thong-bao)
+13. [🔒 Khóa màn hình, Khóa ghi chú riêng tư & Quyền riêng tư](#13-khoa-man-hinh-khoa-ghi-chu-rieng-tu--quyen-rieng-tu)
+14. [💾 Sao lưu & Phục hồi dữ liệu mã hóa (`.buyobackup`)](#14-sao-luu--phuc-hoi-du-lieu-ma-hoa-buyobackup)
+15. [📊 Nạp & Xuất bảng tính Excel (`.xlsx`) & Giao diện Sáng / Tối](#15-nap--xuat-bang-tinh-excel-xlsx--giao-dien-sang--toi)
 
 ---
 
-## 1. ⌨️ Bảng Phím Tắt Toàn Năng (Shortcuts)
+## 1. 🧭 Điều hướng 3 mục & Cài đặt ứng dụng PWA
 
-Buyo hỗ trợ đầy đủ các phím tắt tiêu chuẩn giúp bạn thao tác với tốc độ tức thì mà không cần dùng chuột:
+Buyo tối giản toàn bộ thao tác xoay quanh 3 khu vực chính trên thanh điều hướng:
+- **Bàn làm việc:** Tập trung Tài khoản phần mềm, Liên kết nhanh và Danh bạ cửa hàng/chi nhánh.
+- **Quản lý PO:** Tải lên, bóc tách, phân loại theo Thư mục Dự án PO, theo dõi lịch giao hàng và xuất báo cáo Excel PO.
+- **Cài đặt:** Quản lý Hồ sơ doanh nghiệp, Khóa AI (Google Gemini 4 Helium), Email SMTP, Sao lưu `.buyobackup`, Bảo vệ dữ liệu (Chính sách bảo mật & Điều khoản sử dụng) và Giao diện.
+
+**Cài đặt thành App (PWA):**
+- **Windows / macOS (Chrome, Edge):** Mở [https://buyo-studio.vercel.app/](https://buyo-studio.vercel.app/) rồi bấm biểu tượng **Install Buyo** trên thanh địa chỉ.
+- **iOS / Android (Safari, Chrome):** Chọn **Chia sẻ → Thêm vào màn hình chính (Add to Home Screen)**.
+
+---
+
+## 2. ⌨️ Bảng phím tắt toàn năng
 
 | Phím tắt (Windows) | Phím tắt (macOS) | Tác vụ |
 |---|---|---|
-| **`Ctrl + Alt + F`** | **`⌥ + ⌘ + F`** | Khởi động nhanh ứng dụng từ màn hình Desktop |
-| **`Ctrl + K`** | **`⌘ + K`** | Bật thanh tìm kiếm đa năng Spotlight |
-| **`Alt + N`** hoặc **`Ctrl + J`** | **`⌥ + N`** hoặc **`⌘ + J`** | Đóng / Mở cửa sổ Ghi chú nhanh (Quick Note) |
-| **`Ctrl + \`** | **`⌘ + \`** | Thu gọn / Mở rộng thanh bên (Sidebar) |
-| **`Esc`** | **`Esc`** | Đóng hộp thoại Spotlight, đóng cửa sổ ghi chú hoặc menu đang mở |
-| **`Tab`** | **`Tab`** | Chuyển đổi nhanh giữa các danh mục trong Spotlight |
-| Gõ phép tính và gõ **`=`** | Gõ phép tính và gõ **`=`** | Tự động tính nhẩm kết quả Math Notes ngay trong ghi chú |
+| **`Ctrl + K`** | **`⌘ + K`** | Tập trung thanh **Tìm kiếm nhanh** / mở rộng tìm kiếm toàn cục |
+| **`Alt + N`** hoặc **`Ctrl + J`** | **`⌥ + N`** hoặc **`⌘ + J`** | Đóng / Mở cửa sổ **Ghi chú nhanh (Quick Note)** |
+| **`Ctrl + \`** | **`⌘ + \`** | Thu gọn / Mở rộng thanh điều hướng (Sidebar) |
+| **`/`** | **`/`** | Đưa con trỏ vào ô lọc nhanh tại Bàn làm việc |
+| **`Alt + ↑` / `Alt + ↓`** | **`⌥ + ↑` / `⌥ + ↓`** | Di chuyển thứ tự dòng lên / xuống trong bảng |
+| **`Esc`** | **`Esc`** | Đóng kết quả tìm kiếm, hộp thoại hoặc cửa sổ đang mở |
+| **`Tab`** | **`Tab`** | Chuyển nhanh giữa các nhóm lọc trong kết quả tìm kiếm |
+| Gõ phép tính + **`=`** | Gõ phép tính + **`=`** | Tự động tính kết quả Math Notes ngay trong ghi chú |
 
 ---
 
-## 2. 🔍 Tìm Kiếm Nhanh Spotlight (`Ctrl + K` / `⌘ + K`)
+## 3. 🔍 Tìm kiếm nhanh toàn cục (`Ctrl + K` / `⌘ + K`)
 
-Thanh tìm kiếm Spotlight được thiết kế như viên nang kính lỏng nổi giữa màn hình:
+Thanh tìm kiếm trực tiếp (`GlobalInlineSearch`) luôn sẵn sàng ngay trên thanh tiêu đề:
 
-- **Tìm kiếm tức thì**: Gõ bất kỳ ký tự nào để tìm nhanh tên phần mềm, tài khoản, link làm việc, mã cửa hàng (ví dụ: `CH09`, `CH18`), đơn PO hoặc tác vụ hệ thống.
-- **Lọc theo tab bằng phím Tab**: Bấm phím **Tab** hoặc nhấp vào các viên thuốc (Tất cả, Liên kết, Tài khoản, Cửa hàng, Tác vụ) để lọc chính xác phạm vi tìm kiếm.
-- **Thực thi 1 chạm**: Dùng phím mũi tên `↑` `↓` để duyệt kết quả và bấm **Enter** để mở đường link, sao chép mật khẩu hoặc mở bản đồ cửa hàng ngay lập tức.
-
----
-
-## 3. 🛡️ Két Quản Lý Mật Khẩu (Account Vault)
-
-Nơi lưu trữ an toàn toàn bộ tài khoản tác nghiệp nội bộ (SAP, POS, Bravo, KiotViet, Portal nhà cung cấp, Tiki, Shopee, Lazada...):
-
-- **Tự động che giấu mật khẩu**: Mật khẩu luôn hiển thị dưới dạng dấu chấm tròn bảo mật `••••••••`.
-- **Sao chép 1 chạm (1-Click Copy)**: Bấm vào biểu tượng Copy bên cạnh tên đăng nhập hoặc mật khẩu để sao chép vào bộ nhớ đệm.
-- **Tự hủy Clipboard sau 45 giây**: Sau khi bạn bấm sao chép mật khẩu, hệ thống sẽ **tự động xóa sạch bộ nhớ tạm sau 45 giây**, ngăn chặn nguy cơ bị phần mềm độc hại đọc trộm.
-- **Kéo thả sắp xếp tự do (Drag & Drop)**: Nhấp giữ vào biểu tượng 3 thanh ngang ở đầu dòng để kéo thả đổi vị trí ưu tiên của từng tài khoản.
+- **Tìm kiếm mờ chống sai chính tả (Fuzzy Search):** Gõ số PO, tên nhà cung cấp, tên mặt hàng, mã vạch (barcode), tên **Thư mục Dự án PO**, tiêu đề ghi chú, tài khoản, liên kết hoặc mã cửa hàng để thấy kết quả ngay lập tức.
+- **Mở rộng tìm kiếm:** Bấm nút **Mở rộng tìm kiếm** ở cuối khung gợi ý (hoặc nhấn `Ctrl + K` khi thanh tìm kiếm đang được chọn) để mở hộp thoại duyệt kết quả đầy đủ theo từng nhóm lọc và chạy chuỗi tác vụ 1 chạm.
+- **Điều hướng 100% bàn phím:** Dùng phím mũi tên `↑` `↓` để chọn mục và bấm **Enter** để mở trực tiếp.
 
 ---
 
-## 4. 🔗 Danh Mục Liên Kết Nhanh (Quick Links)
+## 4. 📦 Quản lý Đơn mua hàng (PO) & Thư mục Dự án PO
 
-- **Phân loại theo nhóm danh mục**: Bán hàng, Kế toán, Thu mua, Nhân sự, Kho vận...
-- **Bộ lọc Yêu thích (Favorite)**: Nhấp vào biểu tượng ngôi sao để ghim các liên kết bạn hay sử dụng nhất lên đầu trang.
-- **Mở liên kết an toàn**: Tự động mở liên kết trong tab mới với cơ chế bảo vệ `rel="noopener noreferrer"`.
+### Tạo và quản lý Thư mục Dự án PO
+1. Vào mục **Quản lý PO**. Trên thanh thẻ dự án phía trên bảng PO, bấm nút **+ Thư mục mới**.
+2. Nhập tên dự án/chiến dịch, chọn màu nhận diện và bật **Ghim thư mục** (nếu muốn luôn ưu tiên hiển thị ở đầu thanh thư mục).
+3. Để **đổi tên**, **đổi màu**, **bỏ ghim** hoặc **xóa** thư mục: bấm biểu tượng tùy chọn trên thẻ thư mục đó. Khi xóa thư mục, các đơn PO bên trong không bị mất mà tự động chuyển về trạng thái chưa phân loại.
 
----
+### Chọn nhiều / Chọn tất cả PO và kéo-thả hàng loạt vào Thư mục
+1. Tích chọn từng đơn PO hoặc bấm ô **Chọn tất cả** trên tiêu đề bảng PO.
+2. Nhấn giữ và **kéo-thả** cụm PO đã chọn thả thẳng vào bất kỳ thẻ **Thư mục Dự án PO** nào trên thanh thư mục phía trên (hoặc dùng thanh thao tác nhanh để gán thư mục).
+3. Mọi thay đổi thư mục được lưu ngay vào IndexedDB (`po_folders`), đồng bộ tự động vào `.buyobackup` và xuất kèm cột **Dự án / Thư mục** khi xuất Excel PO.
 
-## 5. 🏪 Danh Bạ Cửa Hàng & Bản Đồ 1 Chạm (Store Directory)
-
-- **Tra cứu nhanh chuỗi cửa hàng**: Quản lý đầy đủ mã cửa hàng (Store Code), tên chi nhánh, địa chỉ cụ thể, số điện thoại hotline.
-- **Mở Google Maps chỉ đường 1 chạm**: Bấm vào biểu tượng bản đồ tại bất kỳ cửa hàng nào để mở ngay Google Maps với tọa độ chính xác của cửa hàng đó.
-- **Gọi điện nhanh**: Nhấp vào số điện thoại để thực hiện cuộc gọi trực tiếp từ máy tính hoặc điện thoại đồng bộ.
-
----
-
-## 6. 📝 Cửa Sổ Ghi Chú Nhanh Nổi (Quick Note Window)
-
-Cửa sổ ghi chú thông minh luôn sẵn sàng hỗ trợ bạn tác nghiệp:
-
-- **Phím tắt gọi nhanh**: Nhấn **`Alt + N`** (hoặc `Ctrl + J`) ở bất kỳ đâu trong app để bật ghi chú.
-- **Cửa sổ nổi tự do (Free Floating)**: Bấm vào biểu tượng thu nhỏ thành cửa sổ nổi ở góc trên, bạn có thể kéo di chuyển cửa sổ tới bất kỳ góc nào trên màn hình làm việc.
-- **Mở rộng 8 hướng mượt mà 120 FPS**: Đưa chuột vào 4 cạnh hoặc 4 góc của cửa sổ để kéo dãn kích thước tùy ý. Công nghệ Direct DOM Mutation đảm bảo quá trình kéo dãn đạt tốc độ 120 khung hình/giây không giật lag.
-- **Thu gọn thành viên thuốc (Minimize to Capsule)**: Bấm nút vàng (Minimize) để thu gọn ghi chú thành viên thuốc nổi nhỏ gọn ở góc dưới màn hình.
+### Nhập PO hàng loạt & Xem PDF trên Mobile/iOS
+- Kéo-thả hoặc chọn nhiều tệp PDF/ảnh PO cùng lúc: Buyo trích xuất offline 100% với PDF thuần văn bản và tự động dùng AI Vision Google Gemini 4 Helium cho ảnh chụp hoặc PDF scan.
+- Bấm vào từng đơn PO để mở chi tiết mặt hàng và xem bản gốc PDF qua trình xem Canvas `pdfjs-dist` sắc nét trên cả Desktop lẫn iPhone/iPad.
 
 ---
 
-## 7. 🧮 Tính Toán Tự Động Math Notes
+## 5. 🛡️ Két quản lý Tài khoản (Account Vault)
 
-Tính năng đỉnh cao giúp người làm thu mua, kế toán và kinh doanh tính toán siêu tốc ngay trong khi viết văn bản:
+Lưu trữ an toàn toàn bộ tài khoản tác nghiệp nội bộ (ERP, SAP, POS, Portal nhà cung cấp...):
 
-- **Cách sử dụng**: Bạn chỉ cần gõ bất kỳ phép tính nào và kết thúc bằng dấu **`=`**, hệ thống sẽ **tự động tính ra kết quả ngay lập tức**!
-- **Hỗ trợ từ viết tắt tiếng Việt thông dụng**:
-  - `k` hoặc `nghìn` $\rightarrow$ 1.000 (Ví dụ: `150k + 30k =` $\rightarrow$ ra kết quả `180,000`)
-  - `tr` hoặc `triệu` $\rightarrow$ 1.000.000 (Ví dụ: `2.5tr * 15% =` $\rightarrow$ ra kết quả `375,000`)
-  - Hỗ trợ phần trăm: `1,200,000 * 8% =` $\rightarrow$ ra kết quả `96,000`
-- **Hiệu ứng vật lý**: Kết quả hiển thị với hiệu ứng nảy sáng đàn hồi (Liquid Bounce & Flash) màu xanh Accent nổi bật, có thể sao chép hoặc xóa dễ dàng.
+- **Tự động che giấu mật khẩu:** Mật khẩu mặc định hiển thị dạng `••••••••`.
+- **Sao chép 1 chạm & Tự xóa Clipboard sau 45 giây:** Bấm nút sao chép mật khẩu để dùng nhanh; sau 45 giây Buyo tự động xóa bộ nhớ tạm để giảm rủi ro rò rỉ.
+- **Kéo-thả sắp xếp thứ tự:** Kéo biểu tượng tay cầm ở đầu dòng (hoặc dùng `Alt + ↑/↓`) để ưu tiên tài khoản hay dùng.
 
 ---
 
-## 8. ✅ Danh Sách Công Việc Tương Tác (Smart Checklist)
+## 6. 🔗 Danh mục Liên kết nhanh (Quick Links)
 
-- Chuyển đổi linh hoạt giữa chế độ **Văn bản giàu (Rich Text)** và chế độ **Danh sách công việc (Checklist)**.
-- Khi tích chọn hoàn thành một đầu việc:
-  - Tự động phát âm thanh tactile thanh thoát.
-  - Chữ tự động gạch ngang và mờ đi nhẹ nhàng.
-  - Thanh tiến độ ở đầu trang tự động cập nhật phần trăm hoàn thành công việc theo thời gian thực.
+- **Phân loại theo danh mục:** Tổ chức gọn theo phòng ban hoặc quy trình tác nghiệp.
+- **Ghim Yêu thích (`★`):** Đánh dấu sao để luôn đưa các liên kết quan trọng nhất lên đầu danh sách.
+- **Mở liên kết an toàn:** Mở tab mới với chính sách `rel="noopener noreferrer"` và lọc giao thức URL an toàn.
 
 ---
 
-## 9. 📎 Đính Kèm Tệp Tin & Hình Ảnh
+## 7. 🏪 Danh bạ Cửa hàng & Bản đồ 1 chạm
 
-- **Kéo thả trực tiếp**: Kéo ảnh (PNG, JPG, WebP) hoặc tệp tin (PDF, Word, Excel, PowerPoint, ZIP...) thả thẳng vào cửa sổ ghi chú.
-- **Xem trước ảnh sắc nét (Lightbox)**: Nhấp chuột vào ảnh để mở chế độ xem trước toàn màn hình với nền tối mờ kính lỏng.
-- **Xem trước tài liệu PowerPoint (.pptx)**: Tự động trích xuất nội dung slide để xem nhanh trực tiếp trong ghi chú mà không cần cài phần mềm Office.
-- **Tải về hoặc xóa**: Từng tệp đính kèm có nút Tải về (Download) và Xóa riêng biệt.
+- Lưu đầy đủ mã cửa hàng/kho, tên chi nhánh, khu vực, địa chỉ thực tế và số điện thoại liên hệ.
+- Bấm **Xem bản đồ** để mở trực tiếp tọa độ trên Google Maps hoặc chạm số điện thoại để gọi nhanh trên điện thoại.
 
 ---
 
-## 10. 🤖 Trợ Lý Biên Tập AI (Writing Tools & Intelligence)
+## 8. 📝 Ghi chú nhanh: Ảnh, Camera, Tệp đính kèm, Talk-to-Text & Nền ghi chú
 
-Tích hợp công nghệ trí tuệ nhân tạo (Google Gemini) để hỗ trợ công việc soạn thảo văn bản:
+Nhấn **`Alt + N`** (hoặc `Ctrl + J`) ở bất kỳ màn hình nào để mở **Ghi chú nhanh**:
 
-- Nhấp vào nút **Tools (Wand & Sparkles)** trên thanh công cụ ghi chú để sử dụng 9 tác vụ thông minh:
-  1. 📄 **Tóm tắt nội dung**: Thu gọn văn bản dài thành bản tóm tắt súc tích.
-  2. 📋 **Rút ra ý chính**: Tự động liệt kê các đầu việc hoặc gạch đầu dòng quan trọng.
-  3. 💼 **Viết chuyên nghiệp**: Nâng cấp giọng văn phù hợp gửi đối tác, cấp trên.
-  4. ✂️ **Viết ngắn gọn**: Loại bỏ từ thừa, diễn đạt trực diện, sắc bén.
-  5. ✍️ **Sửa lỗi chính tả & ngữ pháp**: Tự động quét và chuẩn hóa tiếng Việt/tiếng Anh.
-  6. 📊 **Tạo bảng biểu**: Chuyển nội dung liệt kê thành bảng dữ liệu ngăn nắp.
-  7. 🌐 **Dịch sang tiếng Anh**: Dịch chuẩn thuật ngữ thương mại và chuỗi cung ứng.
-- **Thiết lập API Key cá nhân**: Bấm vào biểu tượng bánh răng bên cạnh nút AI để nhập mã Google Gemini API Key hoàn toàn miễn phí của bạn. Mã khóa được lưu an toàn tại máy cá nhân, không bị chia sẻ.
+### Tách biệt Ảnh (Thiết bị / Camera) và Đính kèm tệp
+- **Nút Ảnh:** Cho phép chọn một trong hai thao tác:
+  - **Chọn ảnh từ thiết bị:** Tải ảnh PNG, JPG, WebP từ máy tính hoặc thư viện ảnh điện thoại.
+  - **Chụp hình:** Mở trực tiếp Camera thiết bị ngay trong cửa sổ ghi chú để chụp hóa đơn, bảng giá, chứng từ. Ảnh chụp được xử lý và lưu 100% cục bộ trong IndexedDB, không tải lên máy chủ Buyo.
+- **Nút Đính kèm tệp:** Dùng riêng để đính kèm tài liệu (PDF, Word, Excel, PowerPoint, ZIP...). Bạn vẫn có thể dán ảnh nhanh bằng `Ctrl + V` hoặc kéo-thả tệp trực tiếp vào vùng soạn thảo.
 
----
+### Chuyển giọng nói thành văn bản (Talk-to-Text)
+- Bấm biểu tượng **Micro** trên thanh công cụ ghi chú để bật chế độ đọc thành chữ (hỗ trợ **tiếng Việt độ chính xác cao** và đa ngôn ngữ).
+- **2 cơ chế linh hoạt:**
+  - **Nhận diện trực tiếp (Web Speech API):** Hiển thị chữ tức thì ngay khi bạn đang nói.
+  - **Nhận diện AI Google Gemini 4 Helium:** Khi cần độ chính xác cao hơn hoặc trên trình duyệt không hỗ trợ Web Speech API, âm thanh được ghi và gửi phi trạng thái qua `/api/ai/transcribe-audio` tới Google Gemini API để chuyển thành văn bản sạch dấu câu, sau đó chèn thẳng vào vị trí con trỏ.
+- Bạn luôn có thể cấp hoặc thu hồi quyền Camera/Microphone bất kỳ lúc nào trong phần cài đặt quyền của trình duyệt.
 
-## 11. ⏰ Hẹn Giờ & Nhắc Nhở Đa Kênh (Desktop & Email Alert)
-
-- **Đặt lịch nhắc nhở**: Bấm vào biểu tượng chiếc chuông (Reminder) trên ghi chú để hẹn ngày, giờ cần xử lý.
-- **Thông báo nổi trên màn hình**: Đến đúng thời điểm, ứng dụng sẽ phát thông báo nổi HUD kèm âm thanh nhắc việc.
-- **Gửi email cảnh báo (SMTP)**: Trong phần Cài đặt, bạn có thể cấu hình tài khoản Gmail của mình để hệ thống tự động gửi email nhắc việc vào hòm thư điện tử của bạn khi đến hạn.
+### Nền ghi chú (8 kiểu nền sáng tạo)
+- Bấm biểu tượng bảng màu (**Nền ghi chú**) trên thanh công cụ để chọn nhanh 1 trong **8 kiểu nền** trực quan, giúp phân loại ghi chú họp, báo giá, ý tưởng hay việc khẩn cấp chỉ trong nháy mắt.
 
 ---
 
-## 12. 🔒 Khóa Bảo Vệ Ghi Chú Riêng Tư Bằng Mã PIN 6 Số
+## 9. 🧮 Tính toán tự động Math Notes & Smart Checklist
 
-- Dành cho những ghi chú lưu trữ thông tin nội bộ bảo mật cao (hợp đồng giá, mật khẩu dự phòng, kế hoạch chiến lược).
-- Bấm vào biểu tượng **Khóa (Lock)** trên ghi chú để đặt mã PIN 6 số.
-- Sau khi khóa, toàn bộ nội dung và hình ảnh của ghi chú sẽ bị ẩn hoàn toàn. Chỉ khi nhập đúng mã PIN 6 số thì nội dung mới hiển thị trở lại.
-
----
-
-## 13. 💾 Sao Lưu & Phục Hồi Dữ Liệu Toàn Diện (.buyobackup)
-
-Định dạng sao lưu mã hóa AES-GCM-256 của Buyo (tương thích ngược khi phục hồi file `.fmbackup` cũ), giải quyết triệt để vấn đề chuyển dữ liệu sang máy tính mới:
-
-- **Bao gồm toàn bộ 100% dữ liệu**: Xuất tất cả Links, Tài khoản (kèm mật khẩu), Cửa hàng, Đơn PO, toàn bộ Ghi chú (kể cả ảnh đính kèm và tệp tin) cùng Cài đặt giao diện.
-- **Bảo vệ toàn vẹn bằng SHA-256**: Mỗi file sao lưu `.buyobackup` đều được ký mã băm cryptographic SHA-256. Hệ thống sẽ tự động phát hiện và ngăn chặn nếu file bị chỉnh sửa trái phép hoặc bị lỗi hỏng.
-- **Chống mã độc (HTML Sanitization)**: Khi nhập file, hệ thống sẽ lọc sạch mọi mã script nguy hiểm để bảo vệ an toàn cho máy tính của bạn.
-- **Lựa chọn xử lý trùng lặp**:
-  - *Bỏ qua trùng*: Dữ liệu đã có trên máy được giữ nguyên.
-  - *Ghi đè trùng*: Dữ liệu cũ được cập nhật thành bản mới từ file backup.
-  - *Gộp tất cả*: Thêm mới toàn bộ.
+- **Math Notes:** Gõ phép tính bất kỳ kết thúc bằng dấu **`=`** để Buyo tự tính kết quả ngay trong dòng văn bản. Hỗ trợ đơn vị viết tắt tiếng Việt:
+  - `k` / `nghìn` = 1.000 (ví dụ: `150k + 30k =` ra `180,000`).
+  - `tr` / `triệu` = 1.000.000 (ví dụ: `2.5tr * 15% =` ra `375,000`).
+  - Hỗ trợ phần trăm: `1,200,000 * 8% =` ra `96,000`.
+- **Smart Checklist:** Chuyển nhanh giữa văn bản giàu (Rich Text) và danh sách việc cần làm có thanh tiến độ hoàn thành theo thời gian thực.
 
 ---
 
-## 14. 📊 Nạp & Xuất Bảng Tính Excel (.xlsx)
+## 10. 🔍 Live Text OCR v8 & Trình sửa ảnh Apple Pro Studio
 
-- **Nạp file Excel vào app**: Bấm nút **"Nạp File Excel Vào App"** (hoặc phím tắt `Ctrl + K` ➔ gõ `Import`). Chọn file Excel bất kỳ chứa các sheet `LINK`, `ACCOUNT`, `DS CH`. Hệ thống sẽ tự động quét cột và nhập dữ liệu vào ứng dụng.
-- **Xuất file Excel dự phòng**: Bấm nút **"Xuất Toàn Bộ (.xlsx)"** để tải về file bảng tính Excel chứa đầy đủ các bảng dữ liệu của bạn, có tùy chọn ẩn mật khẩu thành `••••••••` để gửi báo cáo an toàn.
-
----
-
-## 15. 🌗 Tùy Chỉnh Giao Diện Sáng / Tối / Tự Động
-
-Vào mục **Cài đặt & Dữ liệu** ➔ **Giao diện**:
-
-- ☀️ **Chế độ Sáng (Light Mode)**: Nền trắng ngọc trai, độ tương phản cao, dịu mắt dưới ánh sáng ban ngày.
-- 🌙 **Chế độ Tối (Dark Mode)**: Kính lỏng tối màu sâu thẳm chuẩn OLED, chữ trắng sắc nét, không gây mỏi mắt khi làm việc ban đêm.
-- ⏰ **Tự động theo thời gian (Auto by Time)**: Ban ngày tự động chuyển nền Sáng, từ 18:00 tối tự động chuyển nền Tối.
-- 💻 **Đồng bộ hệ thống (System)**: Tự động chuyển đổi theo chế độ Dark/Light của Windows hoặc macOS.
+- **Live Text OCR v8:** Ngay khi bạn chọn ảnh, chụp hình bằng Camera hoặc dán `Ctrl + V`, Buyo tự động quét chữ ngầm (ưu tiên AI Vision Google Gemini 4 Helium 1920px khi có API Key, tự động chuyển về Tesseract.js WASM offline khi mất mạng). Bấm vào ảnh để bôi đen, nhấp đúp sao chép hoặc bấm nhanh các Smart Chips (URL, Email, SĐT, MST, số tiền).
+- **Trình sửa ảnh Apple Pro Studio:** Bấm phím `E` khi đang xem ảnh để chú thích bằng bút vẽ, dạ quang, hình học, mũi tên, hộp chữ tiếng Việt Telex/VNI chuẩn xác, cắt (Crop) hoặc xoay ảnh 90° ở độ nét Retina 2×.
 
 ---
 
-*Buyo - Gọn việc trọn nhịp, tốc độ vượt trội và bảo mật tối đa!*
+## 11. 🤖 Cấu hình AI Google Gemini 4 Helium & 9 công cụ Writing Tools
+
+1. Vào **Cài đặt → Khóa AI (Gemini)**.
+2. Dán khóa **Google Gemini API** (lấy tại Google AI Studio) và bấm **Thêm khóa**. Bạn có thể thêm nhiều khóa để tạo **nhóm khóa ưu tiên (Gemini 4 Helium priority API key pool)** - khi một khóa chạm hạn mức, hệ thống tự động chuyển sang khóa dự phòng.
+3. Trong Ghi chú nhanh, bấm nút **Writing Tools** để dùng 9 công cụ: **Tóm tắt nội dung**, **Rút ra ý chính**, **Viết chuyên nghiệp**, **Viết ngắn gọn**, **Sửa chính tả & câu từ**, **Mở rộng ý**, **Liệt kê việc cần làm**, **Dịch Anh ↔ Việt** và **Tạo bảng biểu**.
+4. Lưu ý: Hãy luôn rà soát và kiểm chứng nội dung do AI chép lời (Talk-to-Text), OCR hoặc bóc tách PO trước khi sử dụng cho giao dịch vận hành chính thức.
+
+---
+
+## 12. 📧 Thông báo Email SMTP chuẩn Apple Mail (6 loại thông báo)
+
+1. Vào **Cài đặt → Email SMTP**, nhập địa chỉ Gmail, Mật khẩu ứng dụng (App Password) và email nhận thông báo, rồi bấm **Kiểm tra kết nối**.
+2. Hệ thống hỗ trợ gửi tự động **6 mẫu thông báo chuẩn Apple Mail** (bao gồm tên **Thư mục Dự án PO** nếu đơn đã phân loại):
+   - **Kiểm tra SMTP (`smtp_test`):** Xác nhận kết nối gửi thư hoạt động ổn định.
+   - **PO quá hạn khẩn cấp (`overdue_urgent`):** Cảnh báo đơn hàng đã quá ngày giao.
+   - **PO đến hạn hôm nay (`due_soon_today`):** Nhắc theo dõi các đơn giao trong ngày.
+   - **Nhắc việc cần làm (`task_reminder`):** Báo khi checklist To-do đến giờ hẹn.
+   - **Nhắc lịch ghi chú (`note_reminder`):** Báo khi ghi chú có đặt lịch đến hạn.
+   - **Bản tin tổng hợp (`summary_digest`):** Tổng hợp tiến độ PO và đầu việc quan trọng.
+3. Mọi thông báo được gửi trực tiếp phi trạng thái qua máy chủ SMTP của bạn, không lưu giữ mật khẩu SMTP hay nội dung email trên máy chủ Buyo.
+
+---
+
+## 13. 🔒 Khóa màn hình, Khóa ghi chú riêng tư & Quyền riêng tư
+
+- **Khóa màn hình PIN 6 số:** Thiết lập tại **Cài đặt → Bảo vệ dữ liệu**, hỗ trợ khóa tự động khi rời máy và lưu **Mã khôi phục (`BUYO-...`)**.
+- **Khóa từng ghi chú riêng tư:** Bấm biểu tượng **Khóa** trên ghi chú nhạy cảm để ẩn toàn bộ nội dung và ảnh đính kèm sau mã PIN 6 số.
+- **Minh bạch pháp lý trong ứng dụng:** Bạn có thể xem toàn văn **Chính sách bảo mật** và **Điều khoản sử dụng** cập nhật mới nhất ngay tại **Cài đặt → Bảo vệ dữ liệu**.
+
+---
+
+## 14. 💾 Sao lưu & Phục hồi dữ liệu mã hóa (`.buyobackup`)
+
+Vào **Cài đặt → Sao lưu**:
+- **Phạm vi sao lưu 100%:** Bao gồm Links, Tài khoản, Cửa hàng, **Đơn PO & Thư mục Dự án PO (`po_folders`)**, Hồ sơ doanh nghiệp, toàn bộ Ghi chú (kèm ảnh chụp Camera, ảnh tải lên và tệp đính kèm) và Cài đặt hệ thống.
+- **Mã hóa AES-GCM-256 & toàn vẹn SHA-256:** Bật mật khẩu mã hóa khi cần sao lưu kèm mật khẩu tài khoản, khóa Gemini API hoặc cấu hình SMTP. Tương thích ngược khi khôi phục tệp `.fmbackup` cũ.
+- **Sao lưu 3-2-1 tự động:** Chọn **Thư mục sao lưu tự động** (nên chọn thư mục đồng bộ Google Drive / OneDrive trên máy tính) để Buyo tự động lưu `Buyo_AutoBackup_Latest.buyobackup` cùng 5 bản Auto-Snapshots cục bộ.
+- **Tùy chọn khi nhập dữ liệu:** *Bỏ qua trùng*, *Ghi đè trùng* hoặc *Gộp tất cả*.
+
+---
+
+## 15. 📊 Nạp & Xuất bảng tính Excel (`.xlsx`) & Giao diện Sáng / Tối
+
+- **Nhập / Xuất Excel:** Bấm nút **Nhập / Xuất dữ liệu Excel** ở thanh bên (hoặc trong **Quản lý PO**) để nhập dữ liệu từ Excel hoặc xuất báo cáo chuẩn Apple HIG (có tùy chọn ẩn mật khẩu thành `••••••••`, tự động gắn logo Hồ sơ doanh nghiệp và kèm cột **Dự án / Thư mục** cho bảng PO).
+- **Tùy chỉnh giao diện:** Vào **Cài đặt → Giao diện** để chuyển đổi giữa **Sáng**, **Tối**, **Tự động theo giờ** hoặc **Theo hệ thống**, cùng tùy chọn giảm chuyển động cho máy cấu hình thấp.
+
+---
+
+*Buyo - Gọn việc trọn nhịp, tốc độ vượt trội và bảo mật 100% Local-First!*
