@@ -80,8 +80,8 @@ export const NOTE_BACKGROUND_STYLES: readonly NoteBackgroundStyleMeta[] = [
   },
   {
     id: 'botanical',
-    label: 'Họa tiết',
-    description: 'Nét vẽ lá mảnh nghệ thuật đặt gọn góc dưới phải, không che chữ hay nút',
+    label: 'Sóng lụa',
+    description: 'Đường cong sóng lụa tối giản ở góc trang, tinh tế và dễ đọc',
     group: 'creative',
   },
 ] as const;

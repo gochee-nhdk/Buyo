@@ -116,6 +116,15 @@ assert.ok(
   indexCss.includes('feTurbulence'),
   'linen style must use organic SVG feTurbulence grain rather than plaid linear gradients'
 );
+assert.ok(
+  indexCss.includes("viewBox='0 0 240 180'"),
+  'botanical style must use the 240x180 silk contour waves SVG mask'
+);
+assert.equal(
+  NOTE_BACKGROUND_STYLES.find((s) => s.id === 'botanical')?.label,
+  'Sóng lụa',
+  'botanical persisted key must display as Sóng lụa'
+);
 assert.ok(!/backdrop-filter\s*:/i.test(indexCss), 'index.css must keep zero backdrop-filter');
 assert.ok(!/filter\s*:\s*[^;]*blur\(/i.test(indexCss), 'index.css must keep zero filter: blur()');
 console.log('[PASS] 4. All 8 redesigned CSS surfaces, header mask, and anti-lag guardrails verified');
