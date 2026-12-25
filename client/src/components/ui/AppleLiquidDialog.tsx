@@ -52,6 +52,7 @@ export const AppleLiquidDialog: React.FC<AppleLiquidDialogProps> = ({
   const resolvedExitMs = typeof exitDurationMs === 'number' ? exitDurationMs : motionTokens.duration.exit;
   const { shouldRender, isExiting } = useAnimatedPresence(isOpen, resolvedExitMs + 10);
   const lastChildrenRef = useRef<React.ReactNode | null>(null);
+  const lastFullscreenRef = useRef(fullscreen);
   const dialogPanelRef = useRef<HTMLDivElement | null>(null);
 
   const mobileViewport = useMobileVisualViewport(shouldRender);
@@ -61,10 +62,14 @@ export const AppleLiquidDialog: React.FC<AppleLiquidDialogProps> = ({
     onClose();
   }, [isExiting, onClose]);
 
-  // Keep last non-null children rendered during the exit animation
+  // Keep last non-null children and fullscreen layout frozen during the exit animation
   if (isOpen && children) {
     lastChildrenRef.current = typeof children === 'function' ? children({ handleClose, isClosing: false }) : children;
   }
+  if (isOpen) {
+    lastFullscreenRef.current = fullscreen;
+  }
+  const effectiveFullscreen = isExiting ? lastFullscreenRef.current : fullscreen;
 
   useDialogA11y({
     active: shouldRender,
@@ -80,6 +85,8 @@ export const AppleLiquidDialog: React.FC<AppleLiquidDialogProps> = ({
   });
 
   if (!shouldRender) return null;
+
+  const hasCustomMaxH = /(?:^|\s)(?:[a-z]+:)?max-h-/.test(`${containerClassName || ''} ${contentClassName || ''}`);
 
   return createPortal(
     <div
@@ -97,7 +104,7 @@ export const AppleLiquidDialog: React.FC<AppleLiquidDialogProps> = ({
           : {}),
       }}
       className={cn(
-        fullscreen
+        effectiveFullscreen
           ? 'fixed inset-0 flex items-center justify-center p-0 bg-[var(--fm-scrim)] overflow-hidden'
           : [
               'fixed inset-0 flex items-center justify-center pt-[max(0.75rem,env(safe-area-inset-top,0px))] pl-[max(0.75rem,env(safe-area-inset-left,0px))] pr-[max(0.75rem,env(safe-area-inset-right,0px))] sm:p-4 bg-[var(--fm-scrim)] overflow-hidden',
@@ -114,8 +121,11 @@ export const AppleLiquidDialog: React.FC<AppleLiquidDialogProps> = ({
         onClick={(e) => e.stopPropagation()}
         style={isExiting && exitDurationMs !== undefined ? { animationDuration: `${exitDurationMs}ms` } : undefined}
         className={cn(
-          fullscreen
-            ? 'outline-none overscroll-contain w-full h-full max-w-none max-h-none sm:max-h-none'
+          effectiveFullscreen
+            ? [
+                'outline-none overscroll-contain w-full h-full max-w-none',
+                !hasCustomMaxH && 'max-h-none sm:max-h-none',
+              ]
             : 'outline-none overscroll-contain max-h-[calc(100%-env(safe-area-inset-top,0px)-12px)] sm:max-h-[90dvh]',
           isExiting ? 'apple-modal-exit pointer-events-none' : 'apple-modal-enter pointer-events-auto',
           containerClassName,

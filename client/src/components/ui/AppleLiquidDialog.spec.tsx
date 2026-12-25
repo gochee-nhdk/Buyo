@@ -109,13 +109,18 @@ describe('AppleLiquidDialog fullscreen layout', () => {
     );
     const full = extractOverlayAndPanelClasses(fullscreenHtml);
     expect(full.overlayClass.split(/\s+/)).toContain('p-0');
+    expect(full.overlayClass.split(/\s+/)).toContain('ease-fluid');
     expect(full.overlayClass).not.toContain('sm:p-4');
     expect(full.overlayClass).not.toContain('pt-[max(');
-    expect(full.panelClass.split(/\s+/)).toContain('h-full');
     expect(full.panelClass.split(/\s+/)).toContain('w-full');
-    expect(full.panelClass.split(/\s+/)).toContain('max-h-none');
-    expect(full.panelClass.split(/\s+/)).toContain('sm:max-h-none');
+    expect(full.panelClass.split(/\s+/)).toContain('max-w-[100%]');
+    expect(full.panelClass.split(/\s+/)).toContain('h-[100dvh]');
+    expect(full.panelClass.split(/\s+/)).toContain('max-h-[100dvh]');
+    expect(full.panelClass.split(/\s+/)).toContain('sm:max-h-[100dvh]');
     expect(full.panelClass.split(/\s+/)).toContain('rounded-none');
+    expect(full.panelClass.split(/\s+/)).toContain('ease-fluid');
+    expect(full.panelClass.split(/\s+/)).not.toContain('max-w-none');
+    expect(full.panelClass.split(/\s+/)).not.toContain('max-h-none');
     expect(full.panelClass).not.toContain('sm:max-h-[90dvh]');
 
     const collapsedHtml = renderToStaticMarkup(
@@ -125,7 +130,8 @@ describe('AppleLiquidDialog fullscreen layout', () => {
     expect(collapsed.panelClass.split(/\s+/)).toContain('max-w-[1080px]');
     expect(collapsed.panelClass.split(/\s+/)).toContain('h-[88dvh]');
     expect(collapsed.panelClass.split(/\s+/)).toContain('max-h-[880px]');
+    expect(collapsed.panelClass.split(/\s+/)).toContain('sm:max-h-[880px]');
     expect(collapsed.panelClass.split(/\s+/)).toContain('rounded-[22px]');
-    expect(collapsed.panelClass.split(/\s+/)).toContain('sm:max-h-[90dvh]');
+    expect(collapsed.panelClass.split(/\s+/)).not.toContain('sm:max-h-[90dvh]');
   });
 });
