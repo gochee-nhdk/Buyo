@@ -554,6 +554,12 @@ class ReminderService {
     noteTitle?: string;
     taskText?: string;
     dueAt?: string | null;
+    mailType?: 'smtp_test' | 'overdue_urgent' | 'due_soon_today' | 'task_reminder' | 'note_reminder' | 'summary_digest';
+    meta?: {
+      category?: string;
+      itemCount?: number;
+      priority?: 'low' | 'normal' | 'high' | 'urgent';
+    };
   }): Promise<{ success: boolean; message?: string; configured?: boolean }> {
     const local = getLocalSmtp();
     if (!local || !local.user || !local.pass) {
@@ -842,6 +848,8 @@ class ReminderService {
         content: plainContent ? plainContent.slice(0, 500) : 'Đã đến thời gian nhắc nhở công việc bạn đã hẹn.',
         noteTitle: note.title || 'Ghi chú công việc',
         dueAt: note.reminderAt || undefined,
+        mailType: isOverdue ? 'overdue_urgent' : 'note_reminder',
+        meta: { category: 'Ghi chú nhanh', priority: isOverdue ? 'urgent' : 'normal' },
       }).then((res) => {
         if (res.success) {
           toast.success(`📧 Đã gửi email nhắc việc tới ${targetEmail}`, { id: `email-sent-${note.id}` });
@@ -949,6 +957,8 @@ class ReminderService {
         noteTitle: note.title || 'Ghi chú công việc',
         taskText: safeTaskText,
         dueAt: task.reminderAt || undefined,
+        mailType: isOverdue ? 'overdue_urgent' : 'task_reminder',
+        meta: { category: 'Đầu việc ghi chú', priority: isOverdue ? 'urgent' : 'high' },
       }).then((res) => {
         if (res.success) {
           toast.success(`📧 Đã gửi email nhắc việc tới ${targetEmail}`, { id: `email-sent-task-${task.id}` });
@@ -1120,6 +1130,8 @@ class ReminderService {
         content: `Đơn mua hàng ${cleanPoNumber} (${po.vendorName}) có lịch giao hàng ngày ${formatISODateVi(po.deliveryDate)}. Tổng ${po.items.length} mặt hàng, giá trị ${Math.round(po.grandTotal || 0).toLocaleString('vi-VN')} ₫. Vui lòng kiểm tra hàng thực tế đã về kho chưa và cập nhật trạng thái trên Buyo.`,
         noteTitle: heading,
         dueAt: po.deliveryDate,
+        mailType: 'due_soon_today',
+        meta: { category: 'Đơn mua hàng (PO)', itemCount: po.items.length, priority: 'high' },
       }).catch(() => {});
     }
   }
@@ -1215,6 +1227,8 @@ class ReminderService {
         content: `Danh sách ${count} đơn mua hàng đã quá ngày giao dự kiến nhưng chưa xác nhận nhận hàng:\n${lines}`,
         noteTitle: heading,
         dueAt: todayISO,
+        mailType: 'summary_digest',
+        meta: { category: 'Tổng hợp PO quá hạn', itemCount: count, priority: 'urgent' },
       }).catch(() => {});
     }
   }

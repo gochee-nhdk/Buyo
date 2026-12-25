@@ -647,4 +647,29 @@ assert.strictEqual(
 );
 console.log('[PASS] 18. Big Update V2 120fps Compositor-Only, GPU Layer Budget & Zero as-any Guards passed');
 
+// 19. Big Update V3 Mobile Zero-Auto-Zoom, SVG XSS Elimination & Content-Visibility Guards
+assert.ok(
+  /maximum-scale=1\.0/.test(indexHtml) &&
+    /user-scalable=no/.test(indexHtml) &&
+    /viewport-fit=cover/.test(indexHtml) &&
+    /interactive-widget=resizes-content/.test(indexHtml),
+  'index.html viewport meta tag must lock maximum-scale=1.0, user-scalable=no, viewport-fit=cover, and interactive-widget=resizes-content'
+);
+assert.ok(
+  /touch-action:\s*manipulation/.test(indexCss) &&
+    /-webkit-text-size-adjust:\s*100%/.test(indexCss) &&
+    /@media\s*\(\s*pointer:\s*coarse\s*\)\s*,\s*\(\s*max-width:\s*1024px\s*\)[\s\S]*?\[contenteditable="true"\][\s\S]*?font-size:\s*16px\s*!important/.test(indexCss),
+  'index.css must enforce unlayered 16px !important mobile anti-zoom across inputs, textarea, select, and [contenteditable="true"]'
+);
+assert.ok(
+  !/dangerouslySetInnerHTML/.test(lightboxTsx),
+  'FilePreviewLightbox.tsx must render Apple document icons via declarative JSX with ZERO dangerouslySetInnerHTML'
+);
+assert.ok(
+  /\.apple-cv-row\s*\{[\s\S]*?content-visibility:\s*auto/.test(indexCss) &&
+    /apple-cv-row/.test(poTableRowTsx),
+  'index.css and POTableRow.tsx must apply content-visibility: auto via .apple-cv-row'
+);
+console.log('[PASS] 19. Big Update V3 Mobile Zero-Auto-Zoom, Declarative SVG & Content-Visibility Guards passed');
+
 console.log('=== ALL WCAG REDUCED-MOTION, LOW-POWER & ANTI-LAG PERFORMANCE TESTS PASSED ===');

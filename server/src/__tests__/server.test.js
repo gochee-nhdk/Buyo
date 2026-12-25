@@ -20,6 +20,9 @@ const {
   assertSafeSmtpHost,
   buildTransporter,
   buildReminderEmailHtml,
+  resolveMailType,
+  formatRelativeDueBadge,
+  parseListItemsFromText,
 } = require('../routes/notifications');
 const {
   isSafeApiKey,
@@ -509,12 +512,120 @@ async function runTests() {
     assert.strictEqual(smtpTestEmailHtml.includes('smtp&#8203;.gmail&#8203;.com'), true, 'SMTP test email host must defang iOS/Gmail blue auto-links');
     assert.strictEqual(smtpTestEmailHtml.includes('buyer&#8203;@company&#8203;.com'), true, 'SMTP test email recipient must defang iOS/Gmail blue auto-links');
     assert.strictEqual(smtpTestEmailHtml.includes('<span style="color:#FFFFFF;text-decoration:none;">'), true, 'Email CTA must wrap label in explicit white span for Gmail');
+
+    // 12b. Smart 6-Type Apple Mail 2027 Design System (smtp_test, overdue_urgent, due_soon_today, task_reminder, note_reminder, summary_digest)
+    const fixedNow = Date.parse('2026-12-25T10:00:00+07:00');
+    assert.strictEqual(
+      resolveMailType({ subject: 'Kiểm tra kết nối SMTP', content: 'OK', nowMs: fixedNow }),
+      'smtp_test'
+    );
+    assert.strictEqual(
+      resolveMailType({ taskText: 'Duyệt đơn PO', dueAt: '2026-12-25T07:00:00+07:00', nowMs: fixedNow }),
+      'overdue_urgent'
+    );
+    assert.strictEqual(
+      resolveMailType({ taskText: 'Gửi báo giá', dueAt: '2026-12-25T14:30:00+07:00', nowMs: fixedNow }),
+      'due_soon_today'
+    );
+    assert.strictEqual(
+      resolveMailType({ taskText: 'Kiểm kho', dueAt: '2026-12-29T10:00:00+07:00', nowMs: fixedNow }),
+      'task_reminder'
+    );
+    assert.strictEqual(
+      resolveMailType({ noteTitle: 'Biên bản họp', content: 'Nội dung ghi chú đơn giản.', nowMs: fixedNow }),
+      'note_reminder'
+    );
+    assert.strictEqual(
+      resolveMailType({ noteTitle: 'Tổng hợp PO', content: '- PO-101\n- PO-102\n- PO-103', nowMs: fixedNow }),
+      'summary_digest'
+    );
+    assert.strictEqual(
+      resolveMailType({ mailType: 'summary_digest', noteTitle: 'Override', nowMs: fixedNow }),
+      'summary_digest'
+    );
+
+    // Relative time / overdue formatting in GMT+7
+    assert.deepStrictEqual(formatRelativeDueBadge('2026-12-25T07:00:00+07:00', fixedNow), {
+      state: 'overdue',
+      label: 'Quá hạn 3 giờ',
+    });
+    assert.deepStrictEqual(formatRelativeDueBadge('2026-12-23T10:00:00+07:00', fixedNow), {
+      state: 'overdue',
+      label: 'Quá hạn 2 ngày',
+    });
+    assert.deepStrictEqual(formatRelativeDueBadge('2026-12-25T10:35:00+07:00', fixedNow), {
+      state: 'due_soon',
+      label: 'Còn 35 phút',
+    });
+    assert.deepStrictEqual(formatRelativeDueBadge('2026-12-25T16:30:00+07:00', fixedNow), {
+      state: 'due_soon',
+      label: 'Hôm nay lúc 16:30',
+    });
+
+    // Bullet & checklist parser
+    const parsedDigest = parseListItemsFromText('Danh sách cần xử lý:\n☐ Kiểm tra PO-101\n☑ Đã duyệt PO-102\n- Gọi NCC rau củ');
+    assert.strictEqual(parsedDigest.introLines.length, 1);
+    assert.strictEqual(parsedDigest.items.length, 3);
+    assert.strictEqual(parsedDigest.items[0].marker, 'unchecked');
+    assert.strictEqual(parsedDigest.items[1].marker, 'checked');
+    assert.strictEqual(parsedDigest.items[1].checked, true);
+    assert.strictEqual(parsedDigest.items[2].marker, 'bullet');
+
+    // Verify rendered HTML for overdue_urgent, due_soon_today, task_reminder, note_reminder, summary_digest
+    const overdueHtml = buildReminderEmailHtml({
+      taskText: 'Chốt đơn hàng rau sạch',
+      noteTitle: 'Kế hoạch nhập hàng',
+      dueAt: '2026-12-25T06:00:00+07:00',
+      to: 'buyer@company.com',
+      nowMs: fixedNow,
+    });
+    assert.ok(overdueHtml.includes('data-mail-type="overdue_urgent"'), 'Overdue email must tag overdue_urgent');
+    assert.ok(overdueHtml.includes('Quá hạn 4 giờ'), 'Overdue email must render relative overdue badge');
+    assert.ok(overdueHtml.includes('#D70015') && overdueHtml.includes('#FF453A'), 'Overdue email must include light & dark red tokens');
+    assert.ok(overdueHtml.includes('prefers-color-scheme: dark') && overdueHtml.includes('[data-ogsc]'), 'Email must support dark mode and Outlook [data-ogsc]');
+
+    const dueSoonHtml = buildReminderEmailHtml({
+      taskText: 'Xác nhận giao hàng chiều',
+      dueAt: '2026-12-25T15:00:00+07:00',
+      nowMs: fixedNow,
+    });
+    assert.ok(dueSoonHtml.includes('data-mail-type="due_soon_today"'), 'Due-soon email must tag due_soon_today');
+    assert.ok(dueSoonHtml.includes('Hôm nay lúc 15:00'), 'Due-soon email must show GMT+7 today time');
+    assert.ok(dueSoonHtml.includes('#C93400') && overdueHtml.includes('#FF9F0A'), 'Due-soon email must include amber light & dark tokens');
+
+    const taskHtml = buildReminderEmailHtml({
+      taskText: 'Đối chiếu công nợ tháng 12',
+      noteTitle: 'Công nợ NCC',
+      dueAt: '2026-12-30T09:00:00+07:00',
+      nowMs: fixedNow,
+    });
+    assert.ok(taskHtml.includes('data-mail-type="task_reminder"'), 'Task email must tag task_reminder');
+    assert.ok(taskHtml.includes('Thuộc ghi chú: Công nợ NCC'), 'Task email must render Task Focus Panel with parent note');
+
+    const digestHtml = buildReminderEmailHtml({
+      noteTitle: 'Tổng hợp PO sáng nay',
+      content: 'Cần xử lý trước 11h:\n☐ PO-1001 <script>evil()</script>\n☑ PO-1002 Đã gửi NCC\n- PO-1003 Chờ xác nhận',
+      nowMs: fixedNow,
+    });
+    assert.ok(digestHtml.includes('data-mail-type="summary_digest"'), 'Digest email must tag summary_digest');
+    assert.ok(digestHtml.includes('3 mục'), 'Digest email must show itemized count');
+    assert.ok(digestHtml.includes('&lt;script&gt;evil()&lt;/script&gt;'), 'Digest items must strictly escape XSS');
+    assert.strictEqual(digestHtml.includes('<script>evil()'), false, 'Digest must not leak raw script tag');
+
+    const noteHtml = buildReminderEmailHtml({
+      noteTitle: 'Ghi chú họp giao ban',
+      content: 'Thống nhất lịch đặt hàng Tết 2027.',
+      nowMs: fixedNow,
+    });
+    assert.ok(noteHtml.includes('data-mail-type="note_reminder"'), 'Note email must tag note_reminder');
+
     const vercelEmailSrc = fs.readFileSync(
       path.resolve(__dirname, '../../../client/api/notifications/[action].js'),
       'utf8'
     );
     assert.strictEqual(vercelEmailSrc.includes('/logo-circle.png'), true, 'Vercel email API must use circular PNG logo');
     assert.strictEqual(vercelEmailSrc.includes('defangAutoLink'), true, 'Vercel email API must defang auto-links');
+    assert.strictEqual(vercelEmailSrc.includes('resolveMailType'), true, 'Vercel email API must include smart mailType resolver');
     assert.strictEqual(vercelEmailSrc.includes('lg-monolith'), false, 'Vercel email API must not use Liquid Glass');
     assert.strictEqual(vercelEmailSrc.includes('linear-gradient('), false, 'Vercel email API must not use linear-gradient');
 

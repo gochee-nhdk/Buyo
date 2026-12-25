@@ -278,7 +278,7 @@ export const AppleColorSpectrum: React.FC<AppleColorSpectrumProps> = ({
 
       {/* Quick Curated Swatches */}
       {showSwatches && (
-        <div className="grid grid-cols-8 gap-1.5 pt-0.5">
+        <div className="grid grid-cols-8 gap-1.5 pt-0.5 animate-in fade-in duration-150">
           {STROKE_QUICK_SWATCHES.map((swatch) => {
             const isSelected = normalizedValue === swatch.hex;
             return (
@@ -307,7 +307,7 @@ export const AppleColorSpectrum: React.FC<AppleColorSpectrumProps> = ({
 
       {/* Live Preview + HEX Input + Native Eyedropper */}
       {showHexRow && (
-        <div className="flex items-center gap-2 pt-0.5">
+        <div className="flex items-center gap-2 pt-0.5 animate-in fade-in duration-150">
           <span
             className="w-7 h-7 rounded-[9px] shrink-0 border border-white/25 shadow-[inset_0_1px_1px_rgba(255,255,255,0.2)]"
             style={{ backgroundColor: activeHex }}

@@ -15,7 +15,7 @@ import { toSafeMediaUrl } from '@/lib/htmlText';
 import { saveOrDownloadFile } from '@/lib/platform';
 import type { NoteImageAttachment } from '@/types/workspace';
 import type { OfficePreviewResult } from '@/services/officePreview/types';
-import { getAppleDocSvg } from './noteHelpers';
+import { AppleDocIcon } from './AppleDocIcon';
 import { WordDocumentViewer } from './viewers/WordDocumentViewer';
 import { ExcelSpreadsheetViewer } from './viewers/ExcelSpreadsheetViewer';
 import { PowerPointSlideViewer } from './viewers/PowerPointSlideViewer';
@@ -141,10 +141,9 @@ export const FilePreviewLightbox: React.FC<FilePreviewLightboxProps> = React.mem
             {/* Header */}
             <div className="flex items-center justify-between px-4 py-3 border-b border-black/[0.07] dark:border-white/[0.1] bg-[#fafafb] dark:bg-[#222226] shrink-0">
               <div className="flex items-center gap-3 min-w-0 pr-3">
-                <div
-                  className="shrink-0"
-                  dangerouslySetInnerHTML={{ __html: getAppleDocSvg(currentFilePreview.ext) }}
-                />
+                <div className="shrink-0">
+                  <AppleDocIcon ext={currentFilePreview.ext} />
+                </div>
                 <div className="min-w-0">
                   <h3
                     className="text-[13.5px] font-semibold tracking-[-0.01em] text-[#1d1d1f] dark:text-[#f5f5f7] truncate"
@@ -303,10 +302,9 @@ export const FilePreviewLightbox: React.FC<FilePreviewLightboxProps> = React.mem
               ) : (
                 <div className="flex-1 w-full flex items-center justify-center p-6">
                   <div className="w-full max-w-[380px] rounded-[22px] bg-white dark:bg-[#1c1c1e] border border-black/[0.08] dark:border-white/[0.1] shadow-[0_14px_36px_rgba(0,0,0,0.08)] dark:shadow-[0_18px_44px_rgba(0,0,0,0.45)] p-7 flex flex-col items-center text-center gap-3.5">
-                    <div
-                      className="w-16 h-16 flex items-center justify-center rounded-[18px] bg-[#f5f5f7] dark:bg-white/[0.06] border border-black/[0.05] dark:border-white/[0.08]"
-                      dangerouslySetInnerHTML={{ __html: getAppleDocSvg(extLower || 'file') }}
-                    />
+                    <div className="w-16 h-16 flex items-center justify-center rounded-[18px] bg-[#f5f5f7] dark:bg-white/[0.06] border border-black/[0.05] dark:border-white/[0.08]">
+                      <AppleDocIcon ext={extLower || 'file'} />
+                    </div>
                     <div className="space-y-1 min-w-0 w-full">
                       <p className="text-[15px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] tracking-[-0.015em] break-words">
                         {currentFilePreview.name}

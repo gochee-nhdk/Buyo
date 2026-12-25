@@ -599,9 +599,24 @@ const FILE_GLYPH_SVG: Record<string, string> = {
   default: '<svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5.2 3.2h6.3l3.3 3.3v10.3H5.2V3.2z"/><polyline points="11.2 3.2 11.2 6.8 14.8 6.8"/></svg>',
 };
 
-export const getAppleDocSvg = (ext: string): string => {
+export type AppleDocVariant =
+  | 'pdf'
+  | 'word'
+  | 'excel'
+  | 'ppt'
+  | 'exec'
+  | 'archive'
+  | 'backup'
+  | 'image'
+  | 'video'
+  | 'audio'
+  | 'code'
+  | 'text'
+  | 'default';
+
+export const getAppleDocMeta = (ext: string): { variant: AppleDocVariant; badge: string } => {
   const e = (ext || '').toLowerCase().trim();
-  let variant = 'default';
+  let variant: AppleDocVariant = 'default';
   let badge = (e.replace(/[^a-z0-9]/gi, '').slice(0, 4) || 'FILE').toUpperCase();
 
   if (e === 'pdf') {
@@ -642,6 +657,11 @@ export const getAppleDocSvg = (ext: string): string => {
     badge = e.toUpperCase().slice(0, 4) || 'TXT';
   }
 
+  return { variant, badge };
+};
+
+export const getAppleDocSvg = (ext: string): string => {
+  const { variant, badge } = getAppleDocMeta(ext);
   const glyph = FILE_GLYPH_SVG[variant] || FILE_GLYPH_SVG.default;
   const compactClass = badge.length >= 4 ? ' is-compact' : '';
   // Layered Apple folded-sheet icon + DOMPurify-safe inline SVG glyph (no <defs>/<text>)

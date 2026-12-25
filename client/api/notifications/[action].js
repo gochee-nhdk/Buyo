@@ -58,6 +58,15 @@ const verifySmtpSchema = z.object({
     .optional(),
 });
 
+const ALLOWED_MAIL_TYPES = [
+  'smtp_test',
+  'overdue_urgent',
+  'due_soon_today',
+  'task_reminder',
+  'note_reminder',
+  'summary_digest',
+];
+
 const sendEmailSchema = z.object({
   to: noHeaderInjectionString(254, 'Email người nhận').pipe(
     z.string().trim().email('Địa chỉ email người nhận không hợp lệ')
@@ -69,6 +78,14 @@ const sendEmailSchema = z.object({
   noteTitle: z.string().max(500).optional(),
   taskText: z.string().max(5000).optional(),
   dueAt: z.string().max(100).nullish(),
+  mailType: z.enum(ALLOWED_MAIL_TYPES).optional(),
+  meta: z
+    .object({
+      category: z.string().max(120).optional(),
+      itemCount: z.coerce.number().int().min(0).max(9999).optional(),
+      priority: z.enum(['low', 'normal', 'high', 'urgent']).optional(),
+    })
+    .optional(),
   smtpConfig: z
     .object({
       user: noHeaderInjectionString(254, 'Email SMTP').pipe(z.string().trim().email()),
@@ -348,6 +365,181 @@ function formatAppleBodyParagraphs(rawText, fontStack) {
     .join('\n');
 }
 
+function parseDueDateObj(dueAt) {
+  if (!dueAt) return null;
+  const trimmed = String(dueAt).trim();
+  if (!trimmed) return null;
+  const d = /^\d{4}-\d{2}-\d{2}$/.test(trimmed)
+    ? new Date(`${trimmed}T23:59:59+07:00`)
+    : new Date(trimmed);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
+function getGmt7DateKey(date) {
+  try {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Ho_Chi_Minh',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).formatToParts(date);
+    const get = (t) => parts.find((p) => p.type === t)?.value || '';
+    return `${get('year')}-${get('month')}-${get('day')}`;
+  } catch {
+    return date.toISOString().slice(0, 10);
+  }
+}
+
+function getGmt7TimeHM(date) {
+  try {
+    const parts = new Intl.DateTimeFormat('vi-VN', {
+      timeZone: 'Asia/Ho_Chi_Minh',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    }).formatToParts(date);
+    const get = (t) => parts.find((p) => p.type === t)?.value || '';
+    return `${get('hour')}:${get('minute')}`;
+  } catch {
+    return date.toISOString().slice(11, 16);
+  }
+}
+
+function parseListItemsFromText(rawText) {
+  const normalized = String(rawText || '').trim();
+  if (!normalized) return { introLines: [], items: [] };
+  const lines = normalized
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+  const introLines = [];
+  const items = [];
+  for (const line of lines) {
+    const checkedMatch = line.match(/^(?:☑|✓|✔|\[[xX]\])\s+(.+)$/);
+    if (checkedMatch) {
+      items.push({ text: checkedMatch[1].trim(), checked: true, marker: 'checked' });
+      continue;
+    }
+    const uncheckedMatch = line.match(/^(?:☐|\[\s?\])\s+(.+)$/);
+    if (uncheckedMatch) {
+      items.push({ text: uncheckedMatch[1].trim(), checked: false, marker: 'unchecked' });
+      continue;
+    }
+    const bulletMatch = line.match(/^(?:[-•*]|\d{1,3}[.)])\s+(.+)$/);
+    if (bulletMatch) {
+      items.push({ text: bulletMatch[1].trim(), checked: false, marker: 'bullet' });
+      continue;
+    }
+    if (items.length === 0) {
+      introLines.push(line);
+    } else {
+      items.push({ text: line, checked: false, marker: 'bullet' });
+    }
+  }
+  return { introLines, items };
+}
+
+function formatRelativeDueBadge(dueAt, nowMs = Date.now()) {
+  const dueDateObj = parseDueDateObj(dueAt);
+  if (!dueDateObj) return null;
+  const diffMs = dueDateObj.getTime() - nowMs;
+  const absMinutes = Math.max(1, Math.round(Math.abs(diffMs) / 60000));
+  const absHours = Math.round(absMinutes / 60);
+  const absDays = Math.round(absMinutes / 1440);
+
+  if (diffMs < 0) {
+    if (absMinutes < 60) return { state: 'overdue', label: `Quá hạn ${absMinutes} phút` };
+    if (absMinutes < 1440) return { state: 'overdue', label: `Quá hạn ${absHours} giờ` };
+    return { state: 'overdue', label: `Quá hạn ${absDays} ngày` };
+  }
+
+  const isSameGmt7Day = getGmt7DateKey(dueDateObj) === getGmt7DateKey(new Date(nowMs));
+  if (absMinutes < 60) {
+    return { state: 'due_soon', label: `Còn ${absMinutes} phút` };
+  }
+  if (isSameGmt7Day) {
+    return { state: 'due_soon', label: `Hôm nay lúc ${getGmt7TimeHM(dueDateObj)}` };
+  }
+  if (diffMs <= 24 * 60 * 60 * 1000) {
+    return { state: 'due_soon', label: `Còn ${absHours} giờ` };
+  }
+  return { state: 'upcoming', label: `Còn ${absDays} ngày` };
+}
+
+function resolveMailType({ mailType, content, noteTitle, taskText, dueAt, subject, nowMs = Date.now() }) {
+  if (mailType && ALLOWED_MAIL_TYPES.includes(mailType)) {
+    return mailType;
+  }
+  const combined = `${subject || ''} ${noteTitle || ''} ${content || ''}`;
+  const isTestEmail =
+    !taskText &&
+    /(?:kiểm tra\s*(?:kết nối|smtp|email|mail)|kết nối[^\n]{0,40}smtp|smtp[^\n]{0,40}sẵn sàng|gửi mail tự động đã sẵn sàng|\btest\s*(?:smtp|email|mail|kết nối)\b|\bsmtp\s*test\b)/i.test(
+      combined
+    );
+  if (isTestEmail) return 'smtp_test';
+
+  const rel = formatRelativeDueBadge(dueAt, nowMs);
+  if (rel?.state === 'overdue') return 'overdue_urgent';
+  if (rel?.state === 'due_soon') return 'due_soon_today';
+
+  if (!taskText) {
+    const { items } = parseListItemsFromText(content);
+    const isDigestHeading = /(?:tổng hợp|báo cáo nhanh|danh sách|đơn po|digest|summary)/i.test(
+      `${subject || ''} ${noteTitle || ''}`
+    );
+    if (items.length >= 2 || (isDigestHeading && items.length >= 1)) {
+      return 'summary_digest';
+    }
+  }
+
+  if (taskText && String(taskText).trim()) return 'task_reminder';
+  return 'note_reminder';
+}
+
+function buildScannableListPanel(items, fontText, accentHex) {
+  if (!Array.isArray(items) || items.length === 0) return '';
+  const rows = items
+    .slice(0, 30)
+    .map((item, idx) => {
+      const isLast = idx === Math.min(items.length, 30) - 1;
+      const sepStyle = isLast ? '' : 'border-bottom:1px solid #E5E5EA;';
+      const sepClass = isLast ? '' : 'fm-sep';
+      const glyph = item.marker === 'checked' ? '&#10003;' : item.marker === 'unchecked' ? '&#9744;' : '&bull;';
+      const glyphColor = item.marker === 'checked' ? '#1D8348' : accentHex;
+      const textStyle = item.checked
+        ? 'text-decoration:line-through;color:#86868B;'
+        : 'color:#1D1D1F;';
+      const textClass = item.checked ? 'fm-muted' : 'fm-body-text';
+      return `
+                <tr>
+                  <td class="${sepClass}" style="padding:11px 0;${sepStyle}">
+                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                      <tr>
+                        <td valign="top" width="22" style="font-family:${fontText};font-size:14px;font-weight:600;line-height:22px;color:${glyphColor};padding-right:8px;">
+                          ${glyph}
+                        </td>
+                        <td class="${textClass}" valign="top" style="font-family:${fontText};font-size:14.5px;font-weight:400;line-height:22px;letter-spacing:-0.01em;${textStyle}word-break:break-word;">
+                          ${escapeHtml(item.text)}
+                        </td>
+                      </tr>
+                    </table>
+                  </td>
+                </tr>`;
+    })
+    .join('');
+
+  return `
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="fm-panel" style="width:100%;background-color:#F5F5F7;border-radius:12px;">
+                <tr>
+                  <td class="fm-panel-pad" style="padding:4px 20px;">
+                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;">
+                      ${rows}
+                    </table>
+                  </td>
+                </tr>
+              </table>`;
+}
+
 function defangAutoLink(escapedStr) {
   return String(escapedStr || '')
     .replace(/\./g, '&#8203;.')
@@ -374,6 +566,81 @@ function buildSpecRow({ label, valueHtml, isLast = false, fontText }) {
                 </tr>`;
 }
 
+const MAIL_TYPE_THEMES = {
+  smtp_test: {
+    statusLabel: 'Đã kết nối',
+    accentLight: '#1D8348',
+    accentDark: '#30D158',
+    accentClass: 'fm-accent-green',
+    pillBgLight: '#EBF8F0',
+    pillBgDark: '#132B1D',
+    pillClass: 'fm-pill-green',
+    ctaBgLight: '#0071E3',
+    ctaBgDark: '#0A84FF',
+    ctaLabel: 'Mở Buyo',
+  },
+  overdue_urgent: {
+    statusLabel: 'Quá hạn',
+    accentLight: '#D70015',
+    accentDark: '#FF453A',
+    accentClass: 'fm-accent-red',
+    pillBgLight: '#FFF1F0',
+    pillBgDark: '#351416',
+    pillClass: 'fm-pill-red',
+    ctaBgLight: '#D70015',
+    ctaBgDark: '#FF453A',
+    ctaLabel: 'Xử lý ngay trong Buyo',
+  },
+  due_soon_today: {
+    statusLabel: 'Sắp đến hạn',
+    accentLight: '#C93400',
+    accentDark: '#FF9F0A',
+    accentClass: 'fm-accent-amber',
+    pillBgLight: '#FFF5EB',
+    pillBgDark: '#332010',
+    pillClass: 'fm-pill-amber',
+    ctaBgLight: '#C93400',
+    ctaBgDark: '#FF9F0A',
+    ctaLabel: 'Xem trong Buyo',
+  },
+  task_reminder: {
+    statusLabel: 'Nhắc việc',
+    accentLight: '#0071E3',
+    accentDark: '#2997FF',
+    accentClass: 'fm-accent-blue',
+    pillBgLight: '#EDF5FF',
+    pillBgDark: '#12263A',
+    pillClass: 'fm-pill-blue',
+    ctaBgLight: '#0071E3',
+    ctaBgDark: '#0A84FF',
+    ctaLabel: 'Mở đầu việc trong Buyo',
+  },
+  note_reminder: {
+    statusLabel: 'Ghi chú',
+    accentLight: '#0071E3',
+    accentDark: '#2997FF',
+    accentClass: 'fm-accent-blue',
+    pillBgLight: '#EDF5FF',
+    pillBgDark: '#12263A',
+    pillClass: 'fm-pill-blue',
+    ctaBgLight: '#0071E3',
+    ctaBgDark: '#0A84FF',
+    ctaLabel: 'Mở ghi chú trong Buyo',
+  },
+  summary_digest: {
+    statusLabel: 'Tổng hợp',
+    accentLight: '#5856D6',
+    accentDark: '#BF5AF2',
+    accentClass: 'fm-accent-indigo',
+    pillBgLight: '#F2F1FE',
+    pillBgDark: '#231F3D',
+    pillClass: 'fm-pill-indigo',
+    ctaBgLight: '#0071E3',
+    ctaBgDark: '#0A84FF',
+    ctaLabel: 'Xem danh sách trong Buyo',
+  },
+};
+
 function buildReminderEmailHtml({
   content,
   noteTitle,
@@ -383,7 +650,17 @@ function buildReminderEmailHtml({
   smtpHost,
   smtpPort,
   to,
+  mailType,
+  meta,
+  nowMs,
 }) {
+  const effectiveNow = typeof nowMs === 'number' && Number.isFinite(nowMs) ? nowMs : Date.now();
+  const resolvedType = resolveMailType({ mailType, content, noteTitle, taskText, dueAt, subject, nowMs: effectiveNow });
+  const theme = MAIL_TYPE_THEMES[resolvedType] || MAIL_TYPE_THEMES.note_reminder;
+  const isTestEmail = resolvedType === 'smtp_test';
+  const isOverdue = resolvedType === 'overdue_urgent';
+  const isDueSoon = resolvedType === 'due_soon_today';
+
   const safeNoteTitle = escapeHtml(noteTitle || '');
   const safeTaskText = escapeHtml(taskText || '');
   const safeSubject = escapeHtml(subject || 'Thông báo từ Buyo');
@@ -394,38 +671,14 @@ function buildReminderEmailHtml({
   const workspaceUrl = 'https://buyo-studio.vercel.app';
   const logoUrl = `${workspaceUrl}/logo-circle.png?v=5`;
 
-  const isTestEmail =
-    !taskText &&
-    /(?:kiểm tra\s*(?:kết nối|smtp|email|mail)|kết nối.*smtp|smtp.*sẵn sàng|gửi mail tự động đã sẵn sàng|\btest\s*(?:smtp|email|mail|kết nối)\b|\bsmtp\s*test\b)/i.test(
-      `${subject || ''} ${noteTitle || ''} ${content || ''}`
-    );
-  const dueDateObj = dueAt
-    ? /^\d{4}-\d{2}-\d{2}$/.test(String(dueAt).trim())
-      ? new Date(`${String(dueAt).trim()}T23:59:59+07:00`)
-      : new Date(dueAt)
-    : null;
-  const isOverdue = dueDateObj && !Number.isNaN(dueDateObj.getTime())
-    ? dueDateObj.getTime() < Date.now()
-    : false;
-
-  const sentInfo = formatEditorialDate(new Date());
+  const sentInfo = formatEditorialDate(new Date(effectiveNow));
   const dueInfo = dueAt ? formatEditorialDate(dueAt) : null;
+  const relDue = formatRelativeDueBadge(dueAt, effectiveNow);
 
-  // Authentic Apple email font stack: SF Pro on Apple platforms, Helvetica Neue / Arial on Windows/Web (never heavy Segoe UI or Courier)
   const FONT_TEXT =
     "-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', Helvetica, Arial, sans-serif";
   const FONT_DISPLAY =
     "-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Helvetica, Arial, sans-serif";
-
-  const statusText = isTestEmail
-    ? 'Đã kết nối'
-    : isOverdue
-      ? 'Quá hạn'
-      : 'Nhắc việc';
-
-  const accentHex = isTestEmail ? '#1D8348' : isOverdue ? '#D70015' : '#0071E3';
-  const accentClass = isTestEmail ? 'fm-accent-green' : isOverdue ? 'fm-accent-red' : 'fm-accent-blue';
-  const ctaBg = isOverdue ? '#D70015' : '#0071E3';
 
   const headline = isTestEmail
     ? 'Kết nối Gmail SMTP đã sẵn sàng'
@@ -433,11 +686,71 @@ function buildReminderEmailHtml({
       ? safeTaskText
       : safeNoteTitle || safeSubject;
 
-  const preheaderText = isTestEmail
-    ? `Kết nối Gmail SMTP (${smtpHost || 'smtp.gmail.com'}) đã xác thực thành công - Buyo.`
-    : `${taskText || noteTitle || subject || 'Nhắc việc từ Buyo'}${dueInfo ? ` · Hạn: ${dueInfo.fullDate}` : ''}`;
+  const parsedBody = parseListItemsFromText(content);
+  const useScannableList = !isTestEmail && parsedBody.items.length >= 2;
+  const introHtml = useScannableList
+    ? formatAppleBodyParagraphs(parsedBody.introLines.join('\n'), FONT_TEXT)
+    : formatAppleBodyParagraphs(content, FONT_TEXT);
+  const scannableListHtml = useScannableList
+    ? buildScannableListPanel(parsedBody.items, FONT_TEXT, theme.accentLight)
+    : '';
 
-  const bodyHtml = formatAppleBodyParagraphs(content, FONT_TEXT);
+  const itemCount = meta?.itemCount ?? (useScannableList ? parsedBody.items.length : 0);
+
+  const preheaderText =
+    resolvedType === 'smtp_test'
+      ? `Kết nối Gmail SMTP (${smtpHost || 'smtp.gmail.com'}) đã xác thực thành công - Buyo.`
+      : resolvedType === 'overdue_urgent'
+        ? `${relDue?.label || 'Quá hạn'}: ${taskText || noteTitle || subject || 'Nhắc việc'} - cần xử lý ngay trên Buyo.`
+        : resolvedType === 'due_soon_today'
+          ? `${relDue?.label || 'Sắp đến hạn'}: ${taskText || noteTitle || subject || 'Nhắc việc'} - Buyo.`
+          : resolvedType === 'summary_digest'
+            ? `Tổng hợp ${itemCount || parsedBody.items.length} mục: ${noteTitle || subject || 'Buyo'}.`
+            : resolvedType === 'task_reminder'
+              ? `Nhắc việc: ${taskText}${dueInfo ? ` · Hạn: ${dueInfo.fullDate}` : ''}`
+              : `${noteTitle || subject || 'Ghi chú từ Buyo'}${dueInfo ? ` · Hạn: ${dueInfo.fullDate}` : ''}`;
+
+  let calloutBannerHtml = '';
+  if ((isOverdue || isDueSoon) && relDue) {
+    const calloutTitle = isOverdue ? 'Cần xử lý ngay' : 'Sắp đến hạn';
+    const calloutSub = dueInfo ? `Thời hạn: ${escapeHtml(dueInfo.fullDate)} (GMT+7)` : '';
+    calloutBannerHtml = `
+          <tr>
+            <td style="padding:0 0 20px 0;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="${theme.pillClass}" style="width:100%;background-color:${theme.pillBgLight};border-radius:12px;">
+                <tr>
+                  <td style="padding:14px 18px;">
+                    <div class="${theme.accentClass}" style="font-family:${FONT_DISPLAY};font-size:15px;font-weight:600;line-height:21px;letter-spacing:-0.014em;color:${theme.accentLight};">
+                      ${escapeHtml(relDue.label)} &middot; ${calloutTitle}
+                    </div>
+                    ${calloutSub ? `<div class="fm-muted" style="font-family:${FONT_TEXT};font-size:13px;font-weight:400;line-height:19px;color:#6E6E73;margin-top:3px;">${calloutSub}</div>` : ''}
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>`;
+  } else if (resolvedType === 'task_reminder' && safeTaskText) {
+    calloutBannerHtml = `
+          <tr>
+            <td style="padding:0 0 20px 0;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="fm-pill-blue" style="width:100%;background-color:#EDF5FF;border-radius:12px;">
+                <tr>
+                  <td style="padding:14px 18px;">
+                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                      <tr>
+                        <td valign="top" width="24" class="fm-accent-blue" style="font-family:${FONT_TEXT};font-size:16px;font-weight:600;line-height:22px;color:#0071E3;padding-right:8px;">&#9744;</td>
+                        <td valign="top">
+                          <div class="fm-primary" style="font-family:${FONT_TEXT};font-size:14.5px;font-weight:600;line-height:21px;color:#1D1D1F;">${safeTaskText}</div>
+                          ${safeNoteTitle ? `<div class="fm-muted" style="font-family:${FONT_TEXT};font-size:12.5px;font-weight:400;line-height:18px;color:#6E6E73;margin-top:3px;">Thuộc ghi chú: ${safeNoteTitle}</div>` : ''}
+                        </td>
+                      </tr>
+                    </table>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>`;
+  }
 
   const specRowsData = isTestEmail
     ? [
@@ -475,11 +788,27 @@ function buildReminderEmailHtml({
               },
             ]
           : []),
+        ...(meta?.category
+          ? [
+              {
+                label: 'Danh mục',
+                valueHtml: escapeHtml(meta.category),
+              },
+            ]
+          : []),
+        ...(resolvedType === 'summary_digest' && itemCount > 0
+          ? [
+              {
+                label: 'Số lượng mục',
+                valueHtml: `<span class="fm-accent-indigo" style="color:#5856D6;font-weight:500;">${escapeHtml(String(itemCount))} mục</span>`,
+              },
+            ]
+          : []),
         ...(dueInfo
           ? [
               {
                 label: 'Thời hạn',
-                valueHtml: `<span class="${isOverdue ? 'fm-accent-red' : 'fm-primary'}" style="color:${isOverdue ? '#D70015' : '#1D1D1F'};font-weight:500;">${escapeHtml(dueInfo.fullDate)}${isOverdue ? ' &middot; Quá hạn' : ''}</span>`,
+                valueHtml: `<span class="${isOverdue ? 'fm-accent-red' : isDueSoon ? 'fm-accent-amber' : 'fm-primary'}" style="color:${isOverdue ? '#D70015' : isDueSoon ? '#C93400' : '#1D1D1F'};font-weight:500;">${escapeHtml(dueInfo.fullDate)}${relDue ? ` &middot; ${escapeHtml(relDue.label)}` : ''}</span>`,
               },
             ]
           : []),
@@ -507,8 +836,6 @@ function buildReminderEmailHtml({
       })
     )
     .join('');
-
-  const ctaLabel = isTestEmail ? 'Mở Buyo' : 'Xem trong Buyo';
 
   return `<!DOCTYPE html>
 <html lang="vi">
@@ -544,7 +871,14 @@ function buildReminderEmailHtml({
       .fm-accent-green { color: #30D158 !important; }
       .fm-accent-blue { color: #2997FF !important; }
       .fm-accent-red { color: #FF453A !important; }
-      .fm-cta { background-color: ${isOverdue ? '#FF453A' : '#0A84FF'} !important; color: #FFFFFF !important; }
+      .fm-accent-amber { color: #FF9F0A !important; }
+      .fm-accent-indigo { color: #BF5AF2 !important; }
+      .fm-pill-green { background-color: #132B1D !important; }
+      .fm-pill-blue { background-color: #12263A !important; }
+      .fm-pill-red { background-color: #351416 !important; }
+      .fm-pill-amber { background-color: #332010 !important; }
+      .fm-pill-indigo { background-color: #231F3D !important; }
+      .fm-cta { background-color: ${theme.ctaBgDark} !important; color: #FFFFFF !important; }
       .fm-cta span { color: #FFFFFF !important; }
     }
 
@@ -557,6 +891,13 @@ function buildReminderEmailHtml({
     [data-ogsc] .fm-accent-green { color: #30D158 !important; }
     [data-ogsc] .fm-accent-blue { color: #2997FF !important; }
     [data-ogsc] .fm-accent-red { color: #FF453A !important; }
+    [data-ogsc] .fm-accent-amber { color: #FF9F0A !important; }
+    [data-ogsc] .fm-accent-indigo { color: #BF5AF2 !important; }
+    [data-ogsc] .fm-pill-green { background-color: #132B1D !important; }
+    [data-ogsc] .fm-pill-blue { background-color: #12263A !important; }
+    [data-ogsc] .fm-pill-red { background-color: #351416 !important; }
+    [data-ogsc] .fm-pill-amber { background-color: #332010 !important; }
+    [data-ogsc] .fm-pill-indigo { background-color: #231F3D !important; }
     [data-ogsc] .fm-cta span { color: #FFFFFF !important; }
 
     @media only screen and (max-width: 600px) {
@@ -569,7 +910,7 @@ function buildReminderEmailHtml({
     }
   </style>
 </head>
-<body id="body" class="fm-canvas" style="margin:0;padding:0;background-color:#FFFFFF;font-family:${FONT_TEXT};color:#1D1D1F;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;">
+<body id="body" class="fm-canvas" data-mail-type="${resolvedType}" style="margin:0;padding:0;background-color:#FFFFFF;font-family:${FONT_TEXT};color:#1D1D1F;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;">
   <div style="display:none;max-height:0;overflow:hidden;opacity:0;font-size:1px;line-height:1px;color:transparent;">
     ${escapeHtml(preheaderText)}&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;
   </div>
@@ -580,7 +921,7 @@ function buildReminderEmailHtml({
 
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;width:100%;">
 
-          <!-- Apple-style Minimal Brand Bar -->
+          <!-- Apple-style Minimal Brand Bar with Tinted Status Pill -->
           <tr>
             <td style="padding:0 0 28px 0;">
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
@@ -603,8 +944,8 @@ function buildReminderEmailHtml({
                     </table>
                   </td>
                   <td align="right" valign="middle" style="white-space:nowrap;">
-                    <span class="${accentClass}" style="font-family:${FONT_TEXT};font-size:12.5px;font-weight:500;line-height:16px;letter-spacing:-0.008em;color:${accentHex};">
-                      ${statusText}
+                    <span class="${theme.pillClass} ${theme.accentClass}" style="display:inline-block;padding:4px 11px;border-radius:980px;background-color:${theme.pillBgLight};font-family:${FONT_TEXT};font-size:12px;font-weight:600;line-height:16px;letter-spacing:-0.008em;color:${theme.accentLight};">
+                      ${theme.statusLabel}
                     </span>
                   </td>
                 </tr>
@@ -621,8 +962,14 @@ function buildReminderEmailHtml({
             </td>
           </tr>
 
+          <!-- Contextual Callout Banner (Overdue / Due Soon / Task Focus) -->
+          ${calloutBannerHtml}
+
           <!-- Clean Editorial Body -->
-          ${bodyHtml ? `<tr><td style="padding:0 0 24px 0;">${bodyHtml}</td></tr>` : ''}
+          ${introHtml ? `<tr><td style="padding:0 0 ${scannableListHtml ? '16px' : '24px'} 0;">${introHtml}</td></tr>` : ''}
+
+          <!-- Scannable Apple Checklist / Itemized Panel -->
+          ${scannableListHtml ? `<tr><td style="padding:0 0 24px 0;">${scannableListHtml}</td></tr>` : ''}
 
           <!-- Apple-style Soft Neutral Summary Panel -->
           <tr>
@@ -645,8 +992,8 @@ function buildReminderEmailHtml({
               <table role="presentation" cellpadding="0" cellspacing="0" border="0">
                 <tr>
                   <td align="left">
-                    <a href="${workspaceUrl}" target="_blank" rel="noopener noreferrer" class="fm-cta" style="display:inline-block;padding:11px 24px;background-color:${ctaBg};color:#FFFFFF !important;font-family:${FONT_TEXT};font-size:14px;font-weight:500;line-height:20px;letter-spacing:-0.01em;text-decoration:none;border-radius:980px;">
-                      <span style="color:#FFFFFF;text-decoration:none;">${ctaLabel}</span>
+                    <a href="${workspaceUrl}" target="_blank" rel="noopener noreferrer" class="fm-cta" style="display:inline-block;padding:11px 24px;background-color:${theme.ctaBgLight};color:#FFFFFF !important;font-family:${FONT_TEXT};font-size:14px;font-weight:500;line-height:20px;letter-spacing:-0.01em;text-decoration:none;border-radius:980px;">
+                      <span style="color:#FFFFFF;text-decoration:none;">${theme.ctaLabel}</span>
                     </a>
                   </td>
                 </tr>
@@ -795,7 +1142,7 @@ async function handleRequest(req, res) {
       });
     }
 
-    const { to, subject, content, noteTitle, taskText, dueAt, smtpConfig } = parsed.data;
+    const { to, subject, content, noteTitle, taskText, dueAt, mailType, meta, smtpConfig } = parsed.data;
     if (!smtpConfig || !smtpConfig.user || !smtpConfig.pass) {
       return res.status(400).json({
         success: false,
@@ -834,6 +1181,8 @@ async function handleRequest(req, res) {
       smtpHost: canonicalHost,
       smtpPort: primaryPort,
       dueAt,
+      mailType,
+      meta,
     });
     const ports = getPortCandidates(primaryPort);
     let lastErr = null;

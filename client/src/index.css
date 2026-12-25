@@ -542,16 +542,8 @@
     @apply bg-[var(--background)] text-[var(--foreground)] antialiased relative selection:bg-[#0066cc]/20 selection:text-[#0066cc];
     letter-spacing: -0.011em;
   }
-  button, a, input, select, textarea, [role="button"], [role="tab"] {
+  button, a, input, select, textarea, [role="button"], [role="tab"], [role="option"], [contenteditable="true"] {
     -webkit-tap-highlight-color: transparent;
-  }
-  /* Prevent involuntary iOS Safari auto-zoom when focusing form controls on phones */
-  @media (max-width: 639px) {
-    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
-    textarea,
-    select {
-      font-size: 16px;
-    }
   }
 
   /* Smooth Apple crossfade for light/dark theme transition when OS theme changes passively */
@@ -644,10 +636,7 @@
     font-variant-numeric: tabular-nums;
   }
 
-  button, a, [role="button"], input, select, textarea, summary {
-    touch-action: manipulation;
-    -webkit-tap-highlight-color: transparent;
-  }
+
 
   .theme {
     --lq-radius: 16px;
@@ -1133,7 +1122,6 @@
     width 300ms var(--motion-ease-smooth),
     background-color 200ms var(--motion-ease-smooth),
     border-color 200ms var(--motion-ease-smooth),
-    box-shadow 220ms var(--motion-ease-smooth),
     transform 200ms var(--motion-ease-spring);
 }
 
@@ -2416,8 +2404,7 @@ tbody td {
   cursor: pointer;
   white-space: normal;
   backface-visibility: hidden;
-  will-change: transform, opacity;
-  transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease, box-shadow 0.26s ease;
+  transition: transform 0.26s var(--motion-ease-smooth), opacity 0.22s ease;
 }
 
 .liquid-glass-macos27-toast.toast-rich {
@@ -3822,7 +3809,7 @@ summary:focus-visible,
   text-decoration: none;
   user-select: none;
   vertical-align: middle;
-  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 0.22s var(--motion-ease-smooth), background-color 0.18s ease, border-color 0.18s ease;
 }
 
 .apple-file-attachment:hover {
@@ -3870,7 +3857,7 @@ summary:focus-visible,
     inset 0 1px 0 rgba(255, 255, 255, 0.32),
     inset 0 0 0 0.5px rgba(0, 0, 0, 0.08),
     0 2px 6px var(--file-shadow);
-  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 180ms ease;
+  transition: transform 180ms var(--motion-ease-smooth);
 }
 
 .apple-file-attachment:hover .apple-file-icon {
@@ -4322,10 +4309,6 @@ button:not(:disabled):not([data-no-motion]):active,
   to { opacity: 1; transform: scale3d(1, 1, 1); }
 }
 
-@keyframes universalSlideDown {
-  from { opacity: 0; transform: translate3d(0, -8px, 0); }
-  to { opacity: 1; transform: translate3d(0, 0, 0); }
-}
 
 .animate-in {
   animation-duration: var(--motion-duration-hover);
@@ -4644,10 +4627,16 @@ html.dark[data-low-power="true"] .sticky-liquid-header {
 }
 
 /* ==========================================================================
-   Local-App Touch Responsiveness & Scroll Ergonomics (Zero 300ms Tap Delay)
+   Mobile Zero-Auto-Zoom, Touch Ergonomics & Scroll Containment (UNLAYERED)
+   Placed outside @layer base so Tailwind utilities (e.g. text-[13px], text-sm)
+   NEVER override the 16px iOS Safari anti-zoom floor on touch/mobile devices.
    ========================================================================== */
 html,
 body {
+  touch-action: manipulation;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  overflow-x: clip;
   overscroll-behavior-y: contain;
 }
 
@@ -4660,9 +4649,51 @@ a,
 input,
 select,
 textarea,
+[contenteditable="true"],
+summary,
 label {
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
+}
+
+@media (pointer: coarse), (max-width: 1024px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  textarea,
+  select,
+  [contenteditable="true"] {
+    font-size: 16px !important;
+  }
+}
+
+/* Prevent scroll chaining on modals, drawers & popovers */
+[role="dialog"],
+[role="listbox"],
+[role="menu"] {
+  overscroll-behavior: contain;
+}
+
+/* Eliminate stuck hover transforms/highlights on touch-only screens */
+@media (hover: none) and (pointer: coarse) {
+  .liquid-lens-pill:hover:not(:disabled),
+  .liquid-lens-circle:hover:not(:disabled),
+  .apple-file-attachment:hover,
+  .apple-file-attachment:hover .apple-file-icon {
+    transform: none;
+  }
+}
+
+/* Offscreen row paint deferral for large Workspace & PO tables (Pillar 2) */
+.apple-cv-row {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 56px;
+}
+
+/* Mobile 44x44 touch-target floor utility for narrow viewports */
+@media (pointer: coarse), (max-width: 767px) {
+  .apple-touch-target {
+    min-width: 44px;
+    min-height: 44px;
+  }
 }
 
 

@@ -1148,29 +1148,33 @@ export const AppShell: React.FC = () => {
 
       {/* Global Command Palette (Mounted immediately on first open, kept mounted so close animation completes) */}
       {(commandPaletteOpen || hasOpenedCommandPalette) && (
-        <React.Suspense fallback={null}>
-          <CommandPalette
-            isOpen={commandPaletteOpen}
-            onClose={() => setCommandPaletteOpen(false)}
-            onOpenImportModal={openImportModal}
-            initialQuery={globalSearchQuery}
-            onQuerySync={setGlobalSearchQuery}
-          />
-        </React.Suspense>
+        <ErrorBoundary compact resetKey={commandPaletteOpen ? 1 : 0} fallbackTitle="Bảng lệnh nhanh gặp sự cố hiển thị">
+          <React.Suspense fallback={null}>
+            <CommandPalette
+              isOpen={commandPaletteOpen}
+              onClose={() => setCommandPaletteOpen(false)}
+              onOpenImportModal={openImportModal}
+              initialQuery={globalSearchQuery}
+              onQuerySync={setGlobalSearchQuery}
+            />
+          </React.Suspense>
+        </ErrorBoundary>
       )}
 
       {/* Excel Import Modal (Mounted immediately on first open, kept mounted so close animation completes) */}
       {(importModalOpen || hasOpenedImportModal) && (
-        <React.Suspense fallback={null}>
-          <ExcelImportModal
-            isOpen={importModalOpen}
-            onClose={() => setImportModalOpen(false)}
-            onSuccess={() => {
-              setImportModalOpen(false);
-              window.dispatchEvent(new CustomEvent('fm:workspace-refresh'));
-            }}
-          />
-        </React.Suspense>
+        <ErrorBoundary compact resetKey={importModalOpen ? 1 : 0} fallbackTitle="Cửa sổ Nhập Excel gặp sự cố hiển thị">
+          <React.Suspense fallback={null}>
+            <ExcelImportModal
+              isOpen={importModalOpen}
+              onClose={() => setImportModalOpen(false)}
+              onSuccess={() => {
+                setImportModalOpen(false);
+                window.dispatchEvent(new CustomEvent('fm:workspace-refresh'));
+              }}
+            />
+          </React.Suspense>
+        </ErrorBoundary>
       )}
 
       {/* Quick Note Interactive Window (Immediate mount on open, prefetched on idle) */}

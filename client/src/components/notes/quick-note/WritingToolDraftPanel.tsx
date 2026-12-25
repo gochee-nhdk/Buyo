@@ -8,6 +8,7 @@ import {
   SFCheckmark,
 } from '@/components/ui/AppleIcon';
 import { CloseButton } from '@/components/ui/close-button';
+import { sanitizeNoteHTML } from '@/lib/sanitizeHtml';
 import { formatWritingToolResultHtml } from './noteHelpers';
 
 export interface WritingToolDraftData {
@@ -39,7 +40,7 @@ export const WritingToolDraftPanel: React.FC<WritingToolDraftPanelProps> = React
     onCopy,
     onApply,
   }) => {
-    const formattedDraftHtml = aiDraft ? formatWritingToolResultHtml(aiDraft.result) : '';
+    const formattedDraftHtml = aiDraft ? sanitizeNoteHTML(formatWritingToolResultHtml(aiDraft.result)) : '';
 
     return (
       <div

@@ -1774,7 +1774,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
             Đang tải danh sách đơn mua hàng...
           </div>
         ) : filteredOrders.length === 0 ? (
-          <div className="p-12 text-center">
+          <div className="p-12 text-center animate-in fade-in duration-200">
             <div className="w-12 h-12 rounded-2xl bg-[#0071e3]/10 text-[#0071e3] dark:text-[#4da6ff] flex items-center justify-center mx-auto">
               <SFShippingboxFill size={22} />
             </div>

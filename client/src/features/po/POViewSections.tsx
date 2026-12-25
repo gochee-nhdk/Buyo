@@ -552,7 +552,7 @@ export const POSupplierSection: React.FC<POSupplierSectionProps> = React.memo(
                 </div>
 
                 {isExpanded && (
-                  <div>
+                  <div className="animate-in fade-in duration-150">
                     {isDesktop ? (
                       <div className="overflow-x-auto scrollbar-thin border-t border-black/[0.045] dark:border-white/[0.06]">
                         <table className="w-full min-w-[1060px] table-fixed text-left border-collapse text-[13px] text-[#1d1d1f] dark:text-[#f5f5f7]">

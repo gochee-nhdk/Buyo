@@ -451,7 +451,7 @@ export const AppleListbox: React.FC<AppleListboxProps> = ({
         : popoverContent}
 
       {error && (
-        <p id={errorId} role="alert" className="text-[11.5px] text-[#d70015] dark:text-[#ff6961] font-medium mt-1">
+        <p id={errorId} role="alert" className="text-[11.5px] text-[#d70015] dark:text-[#ff6961] font-medium mt-1 animate-in fade-in duration-150">
           {error}
         </p>
       )}

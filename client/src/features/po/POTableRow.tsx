@@ -93,7 +93,7 @@ export const PODesktopRow: React.FC<PORowProps> = React.memo(
           }
         }}
         className={cn(
-          'group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5AC8FA]',
+          'apple-cv-row group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5AC8FA]',
           checked
             ? 'bg-[var(--fm-surface-row-selected)] hover:bg-[#dcebff] dark:hover:bg-[#1d334f]'
             : 'bg-[var(--fm-surface-card)] hover:bg-[var(--fm-surface-row-hover)]'
