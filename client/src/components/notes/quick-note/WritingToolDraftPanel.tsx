@@ -18,6 +18,7 @@ export interface WritingToolDraftData {
 export interface WritingToolDraftPanelProps {
   aiDraft: WritingToolDraftData | null;
   writingToolLoading: boolean;
+  loadingStatus?: string | null;
   isDraftExpanded: boolean;
   aiDraftCopied: boolean;
   onToggleExpand: () => void;
@@ -31,6 +32,7 @@ export const WritingToolDraftPanel: React.FC<WritingToolDraftPanelProps> = React
   ({
     aiDraft,
     writingToolLoading,
+    loadingStatus,
     isDraftExpanded,
     aiDraftCopied,
     onToggleExpand,
@@ -75,7 +77,9 @@ export const WritingToolDraftPanel: React.FC<WritingToolDraftPanelProps> = React
               <SFWandAndSparkles size={11} aria-hidden="true" className="text-white" />
             </div>
             <span className="text-[13px] font-semibold tracking-tight text-[#1d1d1f] dark:text-white truncate">
-              {aiDraft ? aiDraft.title || 'Bản nháp Writing Tools' : 'Writing Tools đang soạn thảo...'}
+              {aiDraft
+                ? aiDraft.title || 'Bản nháp Writing Tools'
+                : loadingStatus || 'Writing Tools đang soạn thảo...'}
             </span>
           </div>
           <div className="flex items-center gap-1 shrink-0">
@@ -106,6 +110,11 @@ export const WritingToolDraftPanel: React.FC<WritingToolDraftPanelProps> = React
         {/* Content Body */}
         {writingToolLoading && !aiDraft ? (
           <div className="flex flex-col gap-2.5 py-1.5 px-0.5" aria-busy="true" aria-label="Đang tạo nội dung">
+            {loadingStatus && (
+              <p className="text-[12px] font-medium text-[#0071e3] dark:text-[#2997ff] tabular-nums">
+                {loadingStatus}
+              </p>
+            )}
             <div className="apple-wt-skeleton-bar h-3.5 w-[92%]" />
             <div className="apple-wt-skeleton-bar h-3.5 w-[78%]" />
             <div className="apple-wt-skeleton-bar h-3.5 w-[64%]" />

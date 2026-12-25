@@ -11,6 +11,15 @@ import {
 } from './geminiModelRegistry';
 import { getGeminiKeysPool } from './geminiKeyPool';
 import {
+  checkWebGpuCapability,
+  generateLocalText,
+  getAiEngineMode,
+  getCachedLocalModels,
+  getCachedLocalModelsSnapshot,
+  isLocalModelLoaded,
+  resolveEffectiveAiEngine,
+} from './localLlmService';
+import {
   addDaysToISO,
   computePOStatus,
   diffDaysISO,
@@ -708,7 +717,7 @@ export async function extractPOWithGemini(
   const pool = getGeminiKeysPool().filter((k) => k.isActive && k.key && k.key.trim());
   if (pool.length === 0) {
     throw new Error(
-      'Tệp ảnh hoặc PDF scan cần Google Gemini API Key để trích xuất. Hãy thêm khóa tại Cài đặt > API Key.'
+      'Mô hình AI cục bộ (Qwen/Gemma) xử lý trực tiếp PO dạng văn bản hoặc PDF có lớp chữ. Với ảnh chụp hoặc PDF scan, hãy dùng OCR cục bộ hoặc thêm Google Gemini API Key tại Cài đặt > API Key.'
     );
   }
 
@@ -876,11 +885,113 @@ export async function extractPOWithGemini(
   throw new Error(lastError);
 }
 
+function extractFirstJsonObject(raw: string): string {
+  const firstBrace = raw.indexOf('{');
+  const lastBrace = raw.lastIndexOf('}');
+  if (firstBrace === -1 || lastBrace === -1 || lastBrace <= firstBrace) {
+    throw new Error('AI cục bộ không trả về định dạng JSON hợp lệ.');
+  }
+  return raw.slice(firstBrace, lastBrace + 1);
+}
+
+/**
+ * Local WebLLM text-based PO JSON extractor (zero API key required).
+ * Feeds structured JSON output into Buyo's existing PO normalizer & reconciler.
+ */
+export async function extractPOFromTextWithLocalLlm(
+  rawText: string,
+  fileName: string,
+  sourceHash: string,
+  pageCount = 1,
+  startedAt = Date.now(),
+  signal?: AbortSignal
+): Promise<POParseResult> {
+  const clippedText = rawText.trim().slice(0, 12_000);
+  if (!clippedText) {
+    throw new Error('Không có văn bản PO để AI cục bộ trích xuất.');
+  }
+
+  const localRes = await generateLocalText({
+    systemPrompt:
+      'Bạn là bộ trích xuất Đơn mua hàng (PO) sang JSON thuần. Chỉ trả về một đối tượng JSON hợp lệ duy nhất, không markdown, không giải thích.',
+    userPrompt:
+      `${GEMINI_PO_PROMPT}\n\n` +
+      'Schema JSON bắt buộc: {"poNumber":"","documentDate":"YYYY-MM-DD","deliveryDate":"YYYY-MM-DD","vendorCode":"","vendorName":"","vendorPhone":"","branchCode":"","branchAddress":"","note":"","buyerName":"","subtotalBeforeVat":0,"orderDiscountPct":0,"orderDiscountAmount":0,"subtotalAfterDiscount":0,"vatTotal":0,"grandTotal":0,"items":[{"lineNo":1,"internalCode":"","barcode":"","itemName":"","qtyOrdered":0,"uom":"","unitPriceBeforeVat":0,"discountPct":0,"unitPriceAfterDiscount":0,"vatPct":0,"lineTotalBeforeVat":0,"expiryDate":""}]}\n\n' +
+      `Nội dung PO:\n${clippedText}`,
+    temperature: 0.0,
+    maxTokens: 2048,
+    signal,
+  });
+
+  const jsonText = extractFirstJsonObject(localRes.text);
+  const parsed = JSON.parse(jsonText);
+
+  const items: PurchaseOrderItem[] = Array.isArray(parsed.items)
+    ? parsed.items.map((it: any, idx: number) => ({
+        lineNo: Number(it.lineNo) || idx + 1,
+        internalCode: String(it.internalCode || '').trim(),
+        barcode: String(it.barcode || '').trim(),
+        itemName: String(it.itemName || '').trim(),
+        qtyOrdered: parseMoneyNumber(it.qtyOrdered),
+        qtyReceived: null,
+        uom: String(it.uom || '').trim(),
+        unitPriceBeforeVat: parseMoneyNumber(it.unitPriceBeforeVat),
+        discountPct: parseMoneyNumber(it.discountPct),
+        unitPriceAfterDiscount: parseMoneyNumber(it.unitPriceAfterDiscount),
+        vatPct: parseMoneyNumber(it.vatPct),
+        lineTotalBeforeVat: parseMoneyNumber(it.lineTotalBeforeVat),
+        ...(it.expiryDate ? { expiryDate: String(it.expiryDate).trim() } : {}),
+      }))
+    : [];
+
+  const fnFallback = extractFallbackFromFileName(fileName);
+  const baseRecord: Omit<PurchaseOrderRecord, 'id' | 'createdAt' | 'updatedAt' | 'fileRefId'> = {
+    poNumber: stripPOPrefix(String(parsed.poNumber || fnFallback.poNumber || '')),
+    documentDate: normalizeVietnameseDate(parsed.documentDate),
+    deliveryDate: normalizeVietnameseDate(parsed.deliveryDate),
+    vendorCode: String(parsed.vendorCode || '').trim(),
+    vendorName: String(parsed.vendorName || fnFallback.vendorName || '').trim(),
+    ...(parsed.vendorPhone ? { vendorPhone: String(parsed.vendorPhone).trim() } : {}),
+    ...(parsed.branchCode ? { branchCode: String(parsed.branchCode).trim() } : {}),
+    ...(parsed.branchAddress ? { branchAddress: String(parsed.branchAddress).trim() } : {}),
+    ...(parsed.note || fnFallback.note ? { note: String(parsed.note || fnFallback.note).trim() } : {}),
+    ...(parsed.buyerName ? { buyerName: String(parsed.buyerName).trim() } : {}),
+    items,
+    subtotalBeforeVat: parseMoneyNumber(parsed.subtotalBeforeVat),
+    orderDiscountPct: parseMoneyNumber(parsed.orderDiscountPct),
+    orderDiscountAmount: parseMoneyNumber(parsed.orderDiscountAmount),
+    subtotalAfterDiscount: parseMoneyNumber(parsed.subtotalAfterDiscount),
+    vatTotal: parseMoneyNumber(parsed.vatTotal),
+    grandTotal: parseMoneyNumber(parsed.grandTotal),
+    status: 'scheduled',
+    needsReview: false,
+    discrepancyNotes: [],
+    extractionMethod: 'local-llm',
+    confidence: 0.88,
+    sourceFileName: fileName,
+    sourceHash,
+    fileMimeType: 'application/pdf',
+  };
+
+  const recon = reconcilePurchaseOrder(baseRecord);
+  baseRecord.needsReview = recon.needsReview;
+  baseRecord.discrepancyNotes = recon.discrepancyNotes;
+  baseRecord.confidence = Math.min(0.92, recon.confidence);
+
+  return {
+    record: baseRecord,
+    rawTextLength: clippedText.length,
+    pageCount,
+    elapsedMs: Math.max(1, Date.now() - startedAt),
+  };
+}
+
 /**
  * Unified 3-Tier Hybrid PO File Parser:
  * 1. PDF vector -> pdfjs-dist Y/X coordinate parser (zero-LLM, ~10-30ms)
  * 2. Reconciliation Gate -> verifies ±1 VND math and critical fields
- * 3. Scanned PDF (no text) or Image (JPG/PNG/WEBP) -> automatic Gemini Vision fallback
+ * 3. Incomplete PDF text -> Local WebLLM (when local/auto+cached) or Gemini Vision fallback
+ *    Scanned PDF (no text) or Image (JPG/PNG/WEBP) -> Gemini Vision fallback
  */
 export async function parsePOFile(
   file: File,
@@ -914,9 +1025,54 @@ export async function parsePOFile(
       return vectorResult;
     }
 
-    // Scanned PDF or incomplete Tier-1 parse (e.g. missed grandTotal/items) -> try Gemini Vision recovery if key exists
     const hasGeminiKey = getGeminiKeysPool().some((k) => k.isActive && k.key?.trim());
-    if (hasGeminiKey) {
+    const engineMode = getAiEngineMode();
+
+    // Text-bearing PDF with incomplete Tier-1 parse -> try Local WebLLM if effective engine is local
+    if (vectorResult.rawTextLength >= 20 && engineMode !== 'cloud') {
+      const webGpu = await checkWebGpuCapability();
+      let hasCachedOrLoaded = isLocalModelLoaded() || getCachedLocalModelsSnapshot().length > 0;
+      if (!hasCachedOrLoaded && webGpu.supported && engineMode === 'auto') {
+        const cached = await getCachedLocalModels();
+        hasCachedOrLoaded = cached.length > 0;
+      }
+      const shouldTryLocal =
+        engineMode === 'local'
+          ? webGpu.supported
+          : resolveEffectiveAiEngine({
+              mode: engineMode,
+              hasActiveGeminiKey: hasGeminiKey,
+              hasWebGpu: webGpu.supported,
+              hasCachedOrLoadedLocalModel: hasCachedOrLoaded,
+            }) === 'local' && hasCachedOrLoaded;
+
+      if (shouldTryLocal) {
+        try {
+          onStageChange?.('ai_fallback');
+          const fullText = groupTokensIntoRows(tokens)
+            .map((r) => r.text)
+            .join('\n');
+          const localAiResult = await extractPOFromTextWithLocalLlm(
+            fullText,
+            file.name,
+            sourceHash,
+            pageCount,
+            startedAt
+          );
+          if (
+            localAiResult.record.grandTotal > vectorResult.record.grandTotal ||
+            localAiResult.record.items.length > vectorResult.record.items.length
+          ) {
+            return localAiResult;
+          }
+        } catch {
+          // Keep Tier-1 vector result or continue to cloud fallback if allowed
+        }
+      }
+    }
+
+    // Scanned PDF or incomplete Tier-1 parse -> try Gemini Vision recovery if key exists & not locked to local-only
+    if (hasGeminiKey && engineMode !== 'local') {
       try {
         onStageChange?.('ai_fallback');
         const aiResult = await extractPOWithGemini(buffer, 'application/pdf', file.name, sourceHash, startedAt);
@@ -940,12 +1096,12 @@ export async function parsePOFile(
     vectorResult.record.needsReview = true;
     vectorResult.record.discrepancyNotes = [
       ...vectorResult.record.discrepancyNotes,
-      'PDF dạng ảnh scan không có lớp text. Hãy thêm Google Gemini API Key tại Cài đặt > API Key để quét tự động.',
+      'PDF dạng ảnh scan không có lớp chữ. Mô hình AI cục bộ chỉ xử lý PO dạng văn bản hoặc PDF có lớp chữ; hãy dùng OCR cục bộ hoặc thêm Google Gemini API Key tại Cài đặt > API Key để quét ảnh tự động.',
     ];
     return vectorResult;
   }
 
-  // Image file -> Gemini Vision
+  // Image file -> Gemini Vision (local text LLMs do not process raw image scans)
   onStageChange?.('ai_fallback');
   const resolvedMime = mimeType || 'image/jpeg';
   return extractPOWithGemini(buffer, resolvedMime, file.name, sourceHash, startedAt);

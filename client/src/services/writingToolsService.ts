@@ -26,6 +26,17 @@ import {
   type AIProvider,
   type GeminiKeyItem,
 } from './geminiKeyPool';
+import {
+  checkWebGpuCapability,
+  generateLocalText,
+  getAiEngineMode,
+  getCachedLocalModels,
+  getCachedLocalModelsSnapshot,
+  isLocalModelLoaded,
+  resolveEffectiveAiEngine,
+  stripThinkBlocksLinear,
+  type LocalLlmLoadProgress,
+} from './localLlmService';
 
 export {
   API_KEY_HEALTH_EVENT,
@@ -93,11 +104,8 @@ export const sanitizeAiWritingOutput = (rawText: string): string => {
   if (!rawText || typeof rawText !== 'string') return '';
   let text = rawText.trim();
 
-  // 0. Strip <think>...</think> reasoning blocks (closed or truncated)
-  text = text
-    .replace(/<think>[\s\S]*?<\/think>/gi, '')
-    .replace(/<think>[\s\S]*$/gi, '')
-    .trim();
+  // 0. Strip <think>...</think> reasoning blocks (linear O(n), zero ReDoS)
+  text = stripThinkBlocksLinear(text);
 
   // 1. Remove outer markdown code fence if wrapped
   if (text.startsWith('```') && text.endsWith('```')) {
@@ -1298,9 +1306,45 @@ export const localTransform = (text: string, action: WritingToolAction): string 
   }
 };
 
+function buildWritingToolPrompts(trimmed: string, action: WritingToolAction): { systemInstruction: string; prompt: string } {
+  const systemInstruction =
+    'Bạn là công cụ xử lý văn bản thông minh của Buyo.\n' +
+    'YÊU CẦU BẮT BUỘC:\n' +
+    '1. Đầu ra PHẢI LÀ MỘT VĂN BẢN HOÀN CHỈNH, MẠCH LẠC, ĐẦY ĐỦ, ĐỌC LIỀN TỪ ĐẦU ĐẾN CUỐI ĐỂ NGƯỜI DÙNG CÓ THỂ THAY THẾ VÀO GHI CHÚ VÀ SỬ DỤNG ĐƯỢC NGAY LẬP TỨC.\n' +
+    '2. TUYỆT ĐỐI KHÔNG trả về danh sách đối chiếu thay đổi (KHÔNG viết dạng `* \'cũ\' -> mới`), KHÔNG liệt kê từng từ thay thế, KHÔNG kèm lời bình luận hay chú thích.\n' +
+    '3. Tuyệt đối KHÔNG kèm giải thích, KHÔNG tiêu đề, KHÔNG lời chào/kết ngoài nội dung văn bản.\n' +
+    '4. Tuyệt đối KHÔNG phân tích cấu trúc prompt, KHÔNG in các nhãn "* Input:", "* Goal:", "* Constraint", "Analysis:" hoặc các bước suy luận.';
+
+  let prompt = '';
+  if (action === 'summarize') {
+    prompt = `Hãy tóm tắt cô đọng đúng bản chất các thông tin cốt lõi (Ai, làm gì, khi nào, số lượng, lưu ý chính) của nội dung sau thành một bản tóm tắt hoàn chỉnh bằng tiếng Việt:\n\n${trimmed}`;
+  } else if (action === 'keypoints') {
+    prompt = `Hãy rút ra các ý chính mấu chốt quan trọng nhất từ văn bản sau bằng tiếng Việt, đánh số thứ tự 1, 2, 3... rõ ràng, ngắn gọn và đi thẳng vào trọng tâm:\n\n${trimmed}`;
+  } else if (action === 'professional') {
+    prompt = `Hãy viết lại toàn bộ văn bản sau thành một bức thư/email/văn bản hoàn chỉnh theo chuẩn văn phong công vụ, thương mại trang trọng, lịch sự và chuẩn mực tiếng Việt. BẢO TOÀN cấu trúc phân đoạn và thông tin cốt lõi (PO, số lượng, giá, thời hạn...), nhưng trau chuốt câu từ trang trọng. Trả về DUY NHẤT toàn văn bản đã viết lại hoàn chỉnh để người dùng có thể gửi ngay:\n\n${trimmed}`;
+  } else if (action === 'concise') {
+    prompt = `Hãy viết lại toàn bộ văn bản sau thành một văn bản hoàn chỉnh thật ngắn gọn, súc tích bằng tiếng Việt, giản lược tối đa các từ đệm, trạng từ thừa, cụm từ lặp lại, giữ nguyên 100% cốt lõi thông tin. Trả về DUY NHẤT toàn văn bản hoàn chỉnh đã rút gọn để người dùng có thể sử dụng ngay:\n\n${trimmed}`;
+  } else if (action === 'proofread') {
+    prompt = `Hãy sửa đúng chính tả tiếng Việt, chuẩn hóa dấu thanh, dấu câu, ngắt câu, viết hoa đầu câu trong văn bản sau mà KHÔNG làm thay đổi cấu trúc hay ý nghĩa câu. Trả về DUY NHẤT toàn bộ văn bản hoàn chỉnh sau khi sửa để người dùng có thể thay thế sử dụng ngay (TUYỆT ĐỐI KHÔNG liệt kê danh sách từ thay thế dạng A -> B):\n\n${trimmed}`;
+  } else if (action === 'expand') {
+    prompt = `Hãy phát triển câu từ tự nhiên, mạch lạc, bám sát ngữ cảnh thực tế của câu gốc bằng tiếng Việt (không dùng mẫu câu máy móc hay văn mẫu rập khuôn). Trả về DUY NHẤT toàn văn bản hoàn chỉnh đã mở rộng để người dùng có thể sử dụng ngay:\n\n${trimmed}`;
+  } else if (action === 'action_items') {
+    prompt = `Hãy trích xuất chính xác các hành động hoặc đầu việc cần thực hiện từ văn bản sau thành định dạng danh sách việc cần làm '- [ ] [Hành động cụ thể]':\n\n${trimmed}`;
+  } else if (action === 'translate_en') {
+    prompt = `Hãy dịch toàn bộ nội dung sau sang một văn bản tiếng Anh hoàn chỉnh, chuẩn, tự nhiên, chính xác cả về thuật ngữ kinh doanh/thu mua và đời sống để người dùng có thể sử dụng ngay:\n\n${trimmed}`;
+  } else if (action === 'translate_vi') {
+    prompt = `Hãy dịch toàn bộ nội dung sau sang một văn bản tiếng Việt hoàn chỉnh, mượt mà, thuần Việt, chuẩn ngữ pháp để người dùng có thể sử dụng ngay:\n\n${trimmed}`;
+  } else {
+    prompt = `Hãy sửa đúng chính tả tiếng Việt, chuẩn hóa dấu thanh, dấu câu, ngắt câu, viết hoa đầu câu trong văn bản sau mà KHÔNG làm thay đổi cấu trúc hay ý nghĩa câu. Trả về DUY NHẤT toàn văn bản hoàn chỉnh sau khi sửa để người dùng có thể sử dụng ngay:\n\n${trimmed}`;
+  }
+
+  return { systemInstruction, prompt };
+}
+
 /**
- * Execute Apple Intelligence Writing Tool
- * Privacy-first multi-tier pipeline with automatic backup keys failover:
+ * Execute Buyo Writing Tool
+ * Privacy-first multi-tier pipeline supporting zero-API-key Local WebLLM (WebGPU) & Gemini Cloud:
+ * 0. Local WebLLM (Qwen/Gemma in Web Worker) when engine mode routes to 'local'
  * 1. Direct Browser API for Google Gemini (API keys stay on user's device, never transit our server)
  * 2. Backend AI Proxy (/api/ai/writing-tool) ONLY as fallback on network/CORS failures
  * 3. Resilient local offline NLP / local dictionary fallback
@@ -1308,8 +1352,17 @@ export const localTransform = (text: string, action: WritingToolAction): string 
 export const runWritingTool = async (
   text: string,
   action: WritingToolAction,
-  signal?: AbortSignal
-): Promise<{ result: string; usedGemini: boolean; needsApiKey?: boolean; usedFallbackKey?: boolean; usedKeyName?: string }> => {
+  signal?: AbortSignal,
+  onLocalProgress?: (progress: LocalLlmLoadProgress) => void
+): Promise<{
+  result: string;
+  usedGemini: boolean;
+  usedLocalAi?: boolean;
+  localModelName?: string;
+  needsApiKey?: boolean;
+  usedFallbackKey?: boolean;
+  usedKeyName?: string;
+}> => {
   if (signal?.aborted) {
     throw new DOMException('Aborted', 'AbortError');
   }
@@ -1320,41 +1373,74 @@ export const runWritingTool = async (
 
   const activeKeys = getActiveGeminiKeys();
   const rawKeyStrings = activeKeys.map((k) => k.key.trim()).filter(Boolean);
+  const engineMode = getAiEngineMode();
+  const { systemInstruction, prompt } = buildWritingToolPrompts(trimmed, action);
+
+  // Tier 0: In-browser Local AI (WebLLM + WebGPU) - zero API key required
+  if (engineMode !== 'cloud') {
+    const webGpu = await checkWebGpuCapability();
+    let hasCachedOrLoaded = isLocalModelLoaded() || getCachedLocalModelsSnapshot().length > 0;
+    if (!hasCachedOrLoaded && webGpu.supported && engineMode === 'auto') {
+      const cached = await getCachedLocalModels();
+      hasCachedOrLoaded = cached.length > 0;
+    }
+    const effective = resolveEffectiveAiEngine({
+      mode: engineMode,
+      hasActiveGeminiKey: activeKeys.length > 0,
+      hasWebGpu: webGpu.supported,
+      hasCachedOrLoadedLocalModel: hasCachedOrLoaded,
+    });
+
+    if (effective === 'local') {
+      try {
+        const localRes = await generateLocalText({
+          systemPrompt: systemInstruction,
+          userPrompt: prompt,
+          temperature: 0.2,
+          maxTokens: 1024,
+          signal,
+          onProgress: onLocalProgress,
+        });
+        const cleanLocal = sanitizeAiWritingOutput(localRes.text);
+        if (cleanLocal) {
+          return {
+            result: cleanLocal,
+            usedGemini: false,
+            usedLocalAi: true,
+            localModelName: localRes.modelName,
+            needsApiKey: false,
+          };
+        }
+      } catch (localErr: any) {
+        if (signal?.aborted || localErr?.name === 'AbortError') throw localErr;
+        if (engineMode === 'local') {
+          throw new Error(
+            localErr?.message ||
+              'Không thể chạy AI cục bộ lúc này. Hãy kiểm tra mô hình tại Cài đặt > API Key.'
+          );
+        }
+        console.warn('Local WebLLM writing tool failed, falling back:', localErr?.message);
+      }
+    } else if (engineMode === 'local') {
+      throw new Error(
+        webGpu.reason ||
+          'Thiết bị này chưa hỗ trợ WebGPU cho AI cục bộ. Hãy chuyển sang chế độ Tự động hoặc Gemini API.'
+      );
+    }
+  }
+
+  // Respect explicit 'local' mode strictly (never leak requests to cloud)
+  if (engineMode === 'local') {
+    const fallbackText =
+      action === 'translate_en' || action === 'translate_vi'
+        ? offlineDictionaryTranslate(trimmed, action === 'translate_vi' ? 'vi' : 'en')
+        : localTransform(trimmed, action);
+    return { result: fallbackText, usedGemini: false, needsApiKey: false };
+  }
 
   // Tier 1: Direct browser API first (Google Gemini - keeps API keys off our backend)
   if (activeKeys.length > 0) {
     if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
-
-    const systemInstruction =
-      'Bạn là công cụ xử lý văn bản Apple Intelligence thông minh.\n' +
-      'YÊU CẦU BẮT BUỘC:\n' +
-      '1. Đầu ra PHẢI LÀ MỘT VĂN BẢN HOÀN CHỈNH, MẠCH LẠC, ĐẦY ĐỦ, ĐỌC LIỀN TỪ ĐẦU ĐẾN CUỐI ĐỂ NGƯỜI DÙNG CÓ THỂ THAY THẾ VÀO GHI CHÚ VÀ SỬ DỤNG ĐƯỢC NGAY LẬP TỨC.\n' +
-      '2. TUYỆT ĐỐI KHÔNG trả về danh sách đối chiếu thay đổi (KHÔNG viết dạng `* \'cũ\' -> mới`), KHÔNG liệt kê từng từ thay thế, KHÔNG kèm lời bình luận hay chú thích.\n' +
-      '3. Tuyệt đối KHÔNG kèm giải thích, KHÔNG tiêu đề, KHÔNG lời chào/kết ngoài nội dung văn bản.\n' +
-      '4. Tuyệt đối KHÔNG phân tích cấu trúc prompt, KHÔNG in các nhãn "* Input:", "* Goal:", "* Constraint", "Analysis:" hoặc các bước suy luận.';
-
-    let prompt = '';
-    if (action === 'summarize') {
-      prompt = `Hãy tóm tắt cô đọng đúng bản chất các thông tin cốt lõi (Ai, làm gì, khi nào, số lượng, lưu ý chính) của nội dung sau thành một bản tóm tắt hoàn chỉnh bằng tiếng Việt:\n\n${trimmed}`;
-    } else if (action === 'keypoints') {
-      prompt = `Hãy rút ra các ý chính mấu chốt quan trọng nhất từ văn bản sau bằng tiếng Việt, đánh số thứ tự 1, 2, 3... rõ ràng, ngắn gọn và đi thẳng vào trọng tâm:\n\n${trimmed}`;
-    } else if (action === 'professional') {
-      prompt = `Hãy viết lại toàn bộ văn bản sau thành một bức thư/email/văn bản hoàn chỉnh theo chuẩn văn phong công vụ, thương mại trang trọng, lịch sự và chuẩn mực tiếng Việt. BẢO TOÀN cấu trúc phân đoạn và thông tin cốt lõi (PO, số lượng, giá, thời hạn...), nhưng trau chuốt câu từ trang trọng. Trả về DUY NHẤT toàn văn bản đã viết lại hoàn chỉnh để người dùng có thể gửi ngay:\n\n${trimmed}`;
-    } else if (action === 'concise') {
-      prompt = `Hãy viết lại toàn bộ văn bản sau thành một văn bản hoàn chỉnh thật ngắn gọn, súc tích bằng tiếng Việt, giản lược tối đa các từ đệm, trạng từ thừa, cụm từ lặp lại, giữ nguyên 100% cốt lõi thông tin. Trả về DUY NHẤT toàn văn bản hoàn chỉnh đã rút gọn để người dùng có thể sử dụng ngay:\n\n${trimmed}`;
-    } else if (action === 'proofread') {
-      prompt = `Hãy sửa đúng chính tả tiếng Việt, chuẩn hóa dấu thanh, dấu câu, ngắt câu, viết hoa đầu câu trong văn bản sau mà KHÔNG làm thay đổi cấu trúc hay ý nghĩa câu. Trả về DUY NHẤT toàn bộ văn bản hoàn chỉnh sau khi sửa để người dùng có thể thay thế sử dụng ngay (TUYỆT ĐỐI KHÔNG liệt kê danh sách từ thay thế dạng A -> B):\n\n${trimmed}`;
-    } else if (action === 'expand') {
-      prompt = `Hãy phát triển câu từ tự nhiên, mạch lạc, bám sát ngữ cảnh thực tế của câu gốc bằng tiếng Việt (không dùng mẫu câu máy móc hay văn mẫu rập khuôn). Trả về DUY NHẤT toàn văn bản hoàn chỉnh đã mở rộng để người dùng có thể sử dụng ngay:\n\n${trimmed}`;
-    } else if (action === 'action_items') {
-      prompt = `Hãy trích xuất chính xác các hành động hoặc đầu việc cần thực hiện từ văn bản sau thành định dạng danh sách việc cần làm '- [ ] [Hành động cụ thể]':\n\n${trimmed}`;
-    } else if (action === 'translate_en') {
-      prompt = `Hãy dịch toàn bộ nội dung sau sang một văn bản tiếng Anh hoàn chỉnh, chuẩn, tự nhiên, chính xác cả về thuật ngữ kinh doanh/thu mua và đời sống để người dùng có thể sử dụng ngay:\n\n${trimmed}`;
-    } else if (action === 'translate_vi') {
-      prompt = `Hãy dịch toàn bộ nội dung sau sang một văn bản tiếng Việt hoàn chỉnh, mượt mà, thuần Việt, chuẩn ngữ pháp để người dùng có thể sử dụng ngay:\n\n${trimmed}`;
-    } else {
-      prompt = `Hãy sửa đúng chính tả tiếng Việt, chuẩn hóa dấu thanh, dấu câu, ngắt câu, viết hoa đầu câu trong văn bản sau mà KHÔNG làm thay đổi cấu trúc hay ý nghĩa câu. Trả về DUY NHẤT toàn văn bản hoàn chỉnh sau khi sửa để người dùng có thể sử dụng ngay:\n\n${trimmed}`;
-    }
 
     // Helper function to call Google Gemini API directly
     const callProviderApi = async (keyItem: GeminiKeyItem, pr: string, sig?: AbortSignal): Promise<string> => {

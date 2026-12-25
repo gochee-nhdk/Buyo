@@ -113,6 +113,7 @@ import {
   runWritingTool,
   WritingToolAction,
 } from '@/services/writingToolsService';
+import type { LocalLlmLoadProgress } from '@/services/localLlmService';
 import { attachmentService } from '@/services/attachmentService';
 import { CloseButton } from '@/components/ui/close-button';
 import { AppleLiquidDialog } from '@/components/ui/AppleLiquidDialog';
@@ -896,6 +897,7 @@ export const QuickNoteWindow: React.FC = () => {
   // AI Writing Tools states (In-place draft directly in active note)
   const [showWritingToolsMenu, setShowWritingToolsMenu] = useState(false);
   const [writingToolLoading, setWritingToolLoading] = useState(false);
+  const [writingToolStatus, setWritingToolStatus] = useState<string | null>(null);
   const [currentWritingAction, setCurrentWritingAction] = useState<WritingToolAction | null>(null);
   const [aiDraft, setAiDraft] = useState<{
     action: WritingToolAction;
@@ -1535,10 +1537,19 @@ export const QuickNoteWindow: React.FC = () => {
     writingToolAbortControllerRef.current = controller;
 
     setWritingToolLoading(true);
+    setWritingToolStatus(null);
     setCurrentWritingAction(action);
     toast.loading('AI Writing Tool đang tạo bản nháp...', { id: 'ai-writing' });
+    const handleLocalProgress = (progress: LocalLlmLoadProgress) => {
+      const msg =
+        progress.progress < 100
+          ? `Đang nạp ${progress.modelName} cục bộ (${progress.progress}%)...`
+          : `${progress.modelName} cục bộ đang soạn thảo...`;
+      setWritingToolStatus(msg);
+      toast.loading(msg, { id: 'ai-writing' });
+    };
     try {
-      const result = await runWritingTool(targetText, action, controller.signal);
+      const result = await runWritingTool(targetText, action, controller.signal, handleLocalProgress);
       toast.dismiss('ai-writing');
       playAppleChime();
       const title =
@@ -1583,6 +1594,7 @@ export const QuickNoteWindow: React.FC = () => {
       if (writingToolAbortControllerRef.current === controller) {
         writingToolAbortControllerRef.current = null;
         setWritingToolLoading(false);
+        setWritingToolStatus(null);
         setCurrentWritingAction(null);
       }
     }
@@ -2362,11 +2374,20 @@ export const QuickNoteWindow: React.FC = () => {
     writingToolAbortControllerRef.current = controller;
 
     setWritingToolLoading(true);
+    setWritingToolStatus(null);
     setCurrentWritingAction(action);
     setShowFloatingAiMenu(false);
     toast.loading('AI Writing Tool đang tạo bản nháp...', { id: 'ai-writing' });
+    const handleLocalProgress = (progress: LocalLlmLoadProgress) => {
+      const msg =
+        progress.progress < 100
+          ? `Đang nạp ${progress.modelName} cục bộ (${progress.progress}%)...`
+          : `${progress.modelName} cục bộ đang soạn thảo...`;
+      setWritingToolStatus(msg);
+      toast.loading(msg, { id: 'ai-writing' });
+    };
     try {
-      const result = await runWritingTool(targetText, action, controller.signal);
+      const result = await runWritingTool(targetText, action, controller.signal, handleLocalProgress);
       playAppleChime();
       const title =
         action === 'summarize'
@@ -2411,6 +2432,7 @@ export const QuickNoteWindow: React.FC = () => {
       if (writingToolAbortControllerRef.current === controller) {
         writingToolAbortControllerRef.current = null;
         setWritingToolLoading(false);
+        setWritingToolStatus(null);
         setCurrentWritingAction(null);
       }
     }
@@ -6661,6 +6683,7 @@ export const QuickNoteWindow: React.FC = () => {
                     <WritingToolDraftPanel
                       aiDraft={aiDraft}
                       writingToolLoading={writingToolLoading}
+                      loadingStatus={writingToolStatus}
                       isDraftExpanded={isDraftExpanded}
                       aiDraftCopied={aiDraftCopied}
                       onToggleExpand={() => setIsDraftExpanded((prev) => !prev)}

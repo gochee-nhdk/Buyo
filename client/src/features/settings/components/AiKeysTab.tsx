@@ -1,14 +1,19 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   SFKey,
   SFCheckmarkCircleFill,
   SFExclamationmarkTriangleFill,
   SFArrowClockwise,
   SFArrowUp,
+  SFArrowDownToLine,
   SFTrash,
   SFPlus,
   SFSparkles,
   SFSquareOnSquare,
+  SFWandAndSparkles,
+  SFGlobe,
+  SFCheckmark,
+  SFXmark,
 } from '@/components/ui/AppleIcon';
 import {
   getGeminiKeysPool,
@@ -18,6 +23,23 @@ import {
   setPrimaryKey,
   type GeminiKeyItem,
 } from '@/services/writingToolsService';
+import {
+  LOCAL_LLM_MODELS,
+  LOCAL_LLM_STATE_EVENT,
+  checkWebGpuCapability,
+  clearLocalModelCache,
+  getAiEngineMode,
+  getCachedLocalModels,
+  getLoadedLocalModelId,
+  getSelectedLocalModelId,
+  loadLocalModel,
+  setAiEngineMode,
+  setSelectedLocalModelId,
+  unloadLocalModel,
+  type AiEngineMode,
+  type LocalLlmLoadProgress,
+  type WebGpuCapability,
+} from '@/services/localLlmService';
 import { VAULT_UNLOCKED_EVENT, VAULT_LOCKED_EVENT, flushPendingVaultWrites } from '@/services/localSecretVault';
 import {
   probePoolItemRealtime,
@@ -30,6 +52,7 @@ import { resolveEffectiveProjectGroup } from '@/services/aiResource/quotaScopeMa
 import { Button } from '@/components/ui/button';
 import { ConfirmDeleteDialog } from '@/components/ui/ConfirmDeleteDialog';
 import { AppleSwitch } from '@/components/ui/AppleCheckbox';
+import { SegmentedNavigation, type SegmentedNavigationItem } from '@/components/ui/SegmentedNavigation';
 import { cn } from '@/lib/utils';
 import { copySensitiveToClipboard } from '@/lib/clipboardSecurity';
 import { triggerLiquidSpringClick } from '@/services/motionGuardian';
@@ -62,6 +85,12 @@ function formatRelativeAge(iso?: string, nowMs = Date.now()): string {
   return `${diffHr} giờ trước`;
 }
 
+const ENGINE_MODE_SEGMENTS: readonly SegmentedNavigationItem[] = [
+  { id: 'auto', label: 'Tự động', icon: <SFSparkles size={13} /> },
+  { id: 'local', label: 'AI Cục bộ', icon: <SFWandAndSparkles size={13} /> },
+  { id: 'cloud', label: 'Gemini API', icon: <SFGlobe size={13} /> },
+];
+
 export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActive = true }) => {
   const [geminiKeys, setGeminiKeys] = useState<GeminiKeyItem[]>(() => getGeminiKeysPool());
   const [newKeyInput, setNewKeyInput] = useState('');
@@ -72,13 +101,29 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
   const [keyToDelete, setKeyToDelete] = useState<{ id: string; name: string } | null>(null);
   const [nowTick, setNowTick] = useState(() => Date.now());
 
-  // Subscribe to real-time health updates from background monitor & actual AI usage
+  // Local WebLLM (WebGPU) state
+  const [engineMode, setEngineModeState] = useState<AiEngineMode>(() => getAiEngineMode());
+  const [selectedLocalModel, setSelectedLocalModelState] = useState<string>(() => getSelectedLocalModelId());
+  const [loadedLocalModel, setLoadedLocalModel] = useState<string | null>(() => getLoadedLocalModelId());
+  const [cachedLocalModels, setCachedLocalModels] = useState<string[]>([]);
+  const [webGpuCap, setWebGpuCap] = useState<WebGpuCapability | null>(null);
+  const [downloadingModelId, setDownloadingModelId] = useState<string | null>(null);
+  const [downloadProgress, setDownloadProgress] = useState<LocalLlmLoadProgress | null>(null);
+  const [isUnloadingVram, setIsUnloadingVram] = useState(false);
+  const [cacheToDelete, setCacheToDelete] = useState<{ modelId: string; name: string } | null>(null);
+  const localLoadAbortRef = useRef<AbortController | null>(null);
+
+  // Subscribe to real-time health updates from background monitor, vault & Local AI
   useEffect(() => {
     const syncFromStorage = () => {
       setGeminiKeys(getGeminiKeysPool());
+      setEngineModeState(getAiEngineMode());
+      setSelectedLocalModelState(getSelectedLocalModelId());
+      setLoadedLocalModel(getLoadedLocalModelId());
       setNowTick(Date.now());
     };
     window.addEventListener(API_KEY_HEALTH_EVENT, syncFromStorage);
+    window.addEventListener(LOCAL_LLM_STATE_EVENT, syncFromStorage);
     window.addEventListener(VAULT_UNLOCKED_EVENT, syncFromStorage);
     window.addEventListener(VAULT_LOCKED_EVENT, syncFromStorage);
     window.addEventListener('storage', syncFromStorage);
@@ -88,11 +133,108 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
 
     return () => {
       window.removeEventListener(API_KEY_HEALTH_EVENT, syncFromStorage);
+      window.removeEventListener(LOCAL_LLM_STATE_EVENT, syncFromStorage);
       window.removeEventListener(VAULT_UNLOCKED_EVENT, syncFromStorage);
       window.removeEventListener(VAULT_LOCKED_EVENT, syncFromStorage);
       window.removeEventListener('storage', syncFromStorage);
     };
   }, []);
+
+  // Detect WebGPU & check browser Cache API when tab becomes active
+  useEffect(() => {
+    if (!isActive) return;
+    let cancelled = false;
+    void checkWebGpuCapability().then((cap) => {
+      if (!cancelled) setWebGpuCap(cap);
+    });
+    void getCachedLocalModels().then((models) => {
+      if (!cancelled) setCachedLocalModels(models);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [isActive]);
+
+  const handleEngineModeChange = (nextId: string) => {
+    const saved = setAiEngineMode(nextId);
+    setEngineModeState(saved);
+  };
+
+  const handleSelectLocalModel = (modelId: string) => {
+    const saved = setSelectedLocalModelId(modelId);
+    setSelectedLocalModelState(saved);
+    const spec = LOCAL_LLM_MODELS.find((m) => m.modelId === saved);
+    if (spec) {
+      toast.success(`Đã chọn mô hình cục bộ ${spec.name}.`);
+    }
+  };
+
+  const handleLoadLocalModel = async (modelId: string, modelName: string) => {
+    if (downloadingModelId) return;
+    const controller = new AbortController();
+    localLoadAbortRef.current = controller;
+    setDownloadingModelId(modelId);
+    setDownloadProgress({
+      modelId,
+      modelName,
+      progress: 0,
+      stage: 'Đang chuẩn bị tải mô hình...',
+    });
+    try {
+      await loadLocalModel(
+        modelId,
+        (progress) => {
+          setDownloadProgress(progress);
+        },
+        controller.signal
+      );
+      setSelectedLocalModelState(getSelectedLocalModelId());
+      setLoadedLocalModel(getLoadedLocalModelId());
+      const refreshed = await getCachedLocalModels();
+      setCachedLocalModels(refreshed);
+      toast.success(`Đã kích hoạt ${modelName} sẵn sàng chạy Offline.`);
+    } catch (err: any) {
+      if (controller.signal.aborted || err?.name === 'AbortError') {
+        toast('Đã hủy tải mô hình cục bộ.');
+      } else {
+        toast.error(err?.message || `Không thể nạp mô hình ${modelName}.`);
+      }
+    } finally {
+      if (localLoadAbortRef.current === controller) {
+        localLoadAbortRef.current = null;
+      }
+      setDownloadingModelId(null);
+      setDownloadProgress(null);
+    }
+  };
+
+  const handleCancelLocalLoad = () => {
+    localLoadAbortRef.current?.abort();
+  };
+
+  const handleUnloadVram = async () => {
+    setIsUnloadingVram(true);
+    try {
+      await unloadLocalModel();
+      setLoadedLocalModel(null);
+      toast.success('Đã giải phóng bộ nhớ GPU VRAM.');
+    } finally {
+      setIsUnloadingVram(false);
+    }
+  };
+
+  const handleConfirmClearCache = async (modelId: string, name: string) => {
+    setCacheToDelete(null);
+    try {
+      await clearLocalModelCache(modelId);
+      const refreshed = await getCachedLocalModels();
+      setCachedLocalModels(refreshed);
+      setLoadedLocalModel(getLoadedLocalModelId());
+      toast.success(`Đã xóa bộ nhớ đệm của ${name}.`);
+    } catch {
+      toast.error(`Không thể xóa bộ nhớ đệm của ${name}.`);
+    }
+  };
 
   // Tick relative timestamps every 15s ONLY while Settings > API Key tab is actively visible
   useEffect(() => {
@@ -233,11 +375,255 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
   const quotaCount = geminiKeys.filter((k) => k.isActive && k.status === 'quota_exceeded').length;
   const networkCount = geminiKeys.filter((k) => k.isActive && k.status === 'network_error').length;
   const invalidCount = geminiKeys.filter((k) => k.status === 'invalid').length;
-  const capabilities = useMemo(() => getFeatureCapabilities(geminiKeys), [geminiKeys]);
+  const capabilities = useMemo(
+    () => getFeatureCapabilities(geminiKeys),
+    [geminiKeys, engineMode, loadedLocalModel, cachedLocalModels]
+  );
   const usageSummary = useMemo(() => getAiUsageSummary(), [geminiKeys, nowTick]);
+
+  const webGpuSupported = webGpuCap?.supported === true;
+  const cachedSet = useMemo(() => new Set(cachedLocalModels), [cachedLocalModels]);
 
   return (
     <div className="space-y-6">
+      {/* Local WebLLM (WebGPU) AI Card */}
+      <div className="glass-material rounded-[22px] p-5 sm:p-6 shadow-xs space-y-5">
+        <div className="flex items-start justify-between pb-3.5 border-b border-[#e0e0e0] dark:border-white/10 flex-wrap gap-3">
+          <div className="space-y-0.5 min-w-0">
+            <div className="flex items-center gap-2">
+              <SFWandAndSparkles size={18} className="text-[#0071e3] dark:text-[#2997ff] shrink-0" />
+              <h3 className="text-[15px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
+                AI Cục bộ trên máy
+              </h3>
+            </div>
+            <p className="text-[12px] text-[#6e6e73] dark:text-[#98989d]">
+              Miễn phí • Không cần API Key • Chạy trực tiếp bằng WebGPU trên trình duyệt
+            </p>
+          </div>
+
+          <div className="flex items-center gap-2 flex-wrap">
+            {webGpuCap === null ? (
+              <div className="apple-badge-base apple-badge-neutral">
+                <span>Đang kiểm tra WebGPU...</span>
+              </div>
+            ) : webGpuSupported ? (
+              <div className="apple-badge-base apple-badge-success">
+                <SFCheckmarkCircleFill size={12} className="shrink-0" />
+                <span>WebGPU sẵn sàng • Chạy Offline</span>
+              </div>
+            ) : (
+              <div className="apple-badge-base apple-badge-warning">
+                <SFExclamationmarkTriangleFill size={12} className="shrink-0 text-amber-500" />
+                <span>Chưa hỗ trợ WebGPU</span>
+              </div>
+            )}
+            {loadedLocalModel && (
+              <Button
+                variant="glass"
+                size="sm"
+                onClick={handleUnloadVram}
+                disabled={isUnloadingVram || Boolean(downloadingModelId)}
+                className="rounded-full h-[30px] px-3 text-[11.5px]"
+              >
+                {isUnloadingVram ? 'Đang giải phóng...' : 'Giải phóng VRAM'}
+              </Button>
+            )}
+          </div>
+        </div>
+
+        {/* Engine Mode Segmented Control */}
+        <div className="space-y-2">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <span className="text-[12.5px] font-medium text-[#1d1d1f] dark:text-[#f5f5f7]">
+              Chế độ xử lý AI
+            </span>
+            <span className="text-[11.5px] text-[#6e6e73] dark:text-[#98989d]">
+              {engineMode === 'auto'
+                ? 'Tự động chọn AI cục bộ nếu đã tải, hoặc Gemini API khi có khóa'
+                : engineMode === 'local'
+                  ? 'Luôn chạy Qwen / Gemma ngay trên máy, không gửi dữ liệu ra ngoài'
+                  : 'Luôn dùng Google Gemini API từ danh sách khóa bên dưới'}
+            </span>
+          </div>
+          <SegmentedNavigation
+            items={ENGINE_MODE_SEGMENTS}
+            activeId={engineMode}
+            label="Chế độ xử lý AI"
+            onChange={handleEngineModeChange}
+            fullWidth
+          />
+        </div>
+
+        {/* WebGPU unsupported info banner */}
+        {webGpuCap && !webGpuSupported && (
+          <div className="rounded-[14px] bg-amber-500/10 dark:bg-amber-500/15 border border-amber-500/20 px-3.5 py-2.5 text-[12px] text-amber-900 dark:text-amber-200 leading-relaxed">
+            {webGpuCap.reason || 'Thiết bị này chưa hỗ trợ WebGPU cho AI cục bộ, bạn có thể dùng Gemini API bên dưới.'}
+          </div>
+        )}
+
+        {/* Curated Qwen & Gemma Model Cards */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          {LOCAL_LLM_MODELS.map((model) => {
+            const isSelected = selectedLocalModel === model.modelId;
+            const isLoaded = loadedLocalModel === model.modelId;
+            const isCached = cachedSet.has(model.modelId) || isLoaded;
+            const isDownloadingThis = downloadingModelId === model.modelId;
+            const isAnyDownloading = Boolean(downloadingModelId);
+            const pct = isDownloadingThis && downloadProgress ? Math.round(downloadProgress.progress * 100) : 0;
+
+            return (
+              <div
+                key={model.modelId}
+                className={cn(
+                  'rounded-[16px] p-3.5 border transition-colors flex flex-col justify-between gap-3 min-w-0',
+                  isSelected
+                    ? 'border-[#0071e3]/50 bg-[#0071e3]/[0.04] dark:border-[#2997ff]/50 dark:bg-[#2997ff]/[0.07]'
+                    : 'border-[#e5e5ea] dark:border-white/10 bg-white/70 dark:bg-white/[0.03]'
+                )}
+              >
+                <div className="space-y-1.5 min-w-0">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
+                      <span className="text-[13.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] truncate">
+                        {model.name}
+                      </span>
+                      <span
+                        className={cn(
+                          'px-1.5 py-0.5 rounded-md text-[10.5px] font-semibold uppercase tracking-wide shrink-0',
+                          model.family === 'qwen'
+                            ? 'bg-indigo-500/12 text-indigo-700 dark:bg-indigo-400/20 dark:text-indigo-200'
+                            : 'bg-emerald-500/12 text-emerald-700 dark:bg-emerald-400/20 dark:text-emerald-200'
+                        )}
+                      >
+                        {model.family === 'qwen' ? 'Qwen' : 'Gemma'}
+                      </span>
+                    </div>
+                    <span className="text-[11px] font-medium text-[#6e6e73] dark:text-[#98989d] shrink-0">
+                      {model.sizeLabel}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    {model.recommended && (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-semibold bg-[#0071e3]/12 text-[#0071e3] dark:bg-[#2997ff]/20 dark:text-[#5ac8fa]">
+                        Khuyên dùng • Giỏi Tiếng Việt
+                      </span>
+                    )}
+                    {isLoaded ? (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
+                        <SFCheckmarkCircleFill size={10} />
+                        Đang nạp VRAM
+                      </span>
+                    ) : isCached ? (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-semibold bg-emerald-500/12 text-emerald-700 dark:text-emerald-300">
+                        <SFCheckmark size={10} />
+                        Đã tải Offline
+                      </span>
+                    ) : null}
+                  </div>
+
+                  <p className="text-[11.5px] text-[#6e6e73] dark:text-[#98989d] leading-snug">
+                    {model.description}
+                  </p>
+                </div>
+
+                {/* Live Download / Warmup Progress Bar */}
+                {isDownloadingThis && downloadProgress && (
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-2 text-[11px] text-[#1d1d1f] dark:text-[#f5f5f7]">
+                      <span className="truncate">{downloadProgress.stage}</span>
+                      <span className="font-semibold tabular-nums shrink-0">{pct}%</span>
+                    </div>
+                    <div className="h-1.5 w-full rounded-full bg-black/10 dark:bg-white/10 overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-[#0071e3] dark:bg-[#2997ff] transition-[width] duration-200"
+                        style={{ width: `${Math.max(4, Math.min(100, pct))}%` }}
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {/* Action Buttons */}
+                <div className="flex items-center justify-between gap-2 pt-1 flex-wrap">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    {isDownloadingThis ? (
+                      <Button
+                        variant="glass"
+                        size="sm"
+                        onClick={handleCancelLocalLoad}
+                        icon={<SFXmark size={12} />}
+                        className="rounded-full h-[30px] px-3 text-[11.5px]"
+                      >
+                        Hủy tải
+                      </Button>
+                    ) : isLoaded ? (
+                      <Button
+                        variant="glass"
+                        size="sm"
+                        onClick={() => handleSelectLocalModel(model.modelId)}
+                        disabled={isSelected}
+                        icon={<SFCheckmark size={12} />}
+                        className="rounded-full h-[30px] px-3 text-[11.5px]"
+                      >
+                        {isSelected ? 'Đang sử dụng' : 'Chọn dùng'}
+                      </Button>
+                    ) : isCached ? (
+                      <>
+                        <Button
+                          variant={isSelected ? 'glass' : 'glassProminent'}
+                          size="sm"
+                          onClick={() => handleSelectLocalModel(model.modelId)}
+                          disabled={isSelected}
+                          icon={<SFCheckmark size={12} />}
+                          className="rounded-full h-[30px] px-3 text-[11.5px]"
+                        >
+                          {isSelected ? 'Đã chọn' : 'Chọn dùng'}
+                        </Button>
+                        <Button
+                          variant="glass"
+                          size="sm"
+                          onClick={() => void handleLoadLocalModel(model.modelId, model.name)}
+                          disabled={!webGpuSupported || isAnyDownloading}
+                          icon={<SFArrowClockwise size={12} />}
+                          className="rounded-full h-[30px] px-3 text-[11.5px]"
+                        >
+                          Nạp VRAM
+                        </Button>
+                      </>
+                    ) : (
+                      <Button
+                        variant="glassProminent"
+                        size="sm"
+                        onClick={() => void handleLoadLocalModel(model.modelId, model.name)}
+                        disabled={!webGpuSupported || isAnyDownloading}
+                        icon={<SFArrowDownToLine size={12} />}
+                        className="rounded-full h-[30px] px-3 text-[11.5px]"
+                      >
+                        Tải & Kích hoạt
+                      </Button>
+                    )}
+                  </div>
+
+                  {isCached && !isDownloadingThis && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setCacheToDelete({ modelId: model.modelId, name: model.name })}
+                      disabled={isAnyDownloading}
+                      icon={<SFTrash size={12} />}
+                      title={`Xóa bộ nhớ đệm của ${model.name}`}
+                      className="rounded-full h-[30px] px-2.5 text-[11.5px] text-[#d70015] dark:text-[#ff453a] hover:bg-red-500/10"
+                    >
+                      Xóa cache
+                    </Button>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
       <div className="glass-material rounded-[22px] p-6 shadow-xs space-y-5">
         <div className="flex items-center justify-between pb-3.5 border-b border-[#e0e0e0] dark:border-white/10 flex-wrap gap-2">
           <div className="flex items-center gap-2">
@@ -680,6 +1066,21 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
           }
         }}
         onCancel={() => setKeyToDelete(null)}
+      />
+
+      <ConfirmDeleteDialog
+        isOpen={Boolean(cacheToDelete)}
+        title="Xóa bộ nhớ đệm mô hình cục bộ?"
+        message="Trọng số mô hình đã lưu trên trình duyệt sẽ bị xóa để giải phóng dung lượng ổ đĩa. Bạn có thể tải lại bất cứ lúc nào khi có mạng."
+        itemLabel={cacheToDelete?.name}
+        confirmText="Xóa cache"
+        cancelText="Hủy"
+        onConfirm={() => {
+          if (cacheToDelete) {
+            void handleConfirmClearCache(cacheToDelete.modelId, cacheToDelete.name);
+          }
+        }}
+        onCancel={() => setCacheToDelete(null)}
       />
     </div>
   );

@@ -26,6 +26,15 @@ import {
   getActiveCooldownForScope,
 } from './aiResource/quotaScopeManager';
 import { recordAiUsage } from './aiResource/aiUsageService';
+import {
+  findLocalModelSpec,
+  getAiEngineMode,
+  getCachedLocalModelsSnapshot,
+  getSelectedLocalModelId,
+  hasWebGpuNavigatorSync,
+  isLocalModelLoaded,
+  resolveEffectiveAiEngine,
+} from './localLlmService';
 
 export interface KeyProbeResult {
   success: boolean;
@@ -580,20 +589,41 @@ export function getFeatureCapabilities(pool: GeminiKeyItem[]): FeatureCapability
   const quotaOnlyAny = enabledKeys.length > 0 && enabledKeys.every((k) => k.status === 'quota_exceeded');
   const quotaOnlyGemini = enabledKeys.filter(isGeminiCapableKey).length > 0 && readyGemini.length === 0;
 
+  const engineMode = getAiEngineMode();
+  const hasWebGpu = hasWebGpuNavigatorSync();
+  const cachedLocal = getCachedLocalModelsSnapshot();
+  const hasCachedOrLoadedLocal = isLocalModelLoaded() || cachedLocal.length > 0;
+  const effectiveEngine = resolveEffectiveAiEngine({
+    mode: engineMode,
+    hasActiveGeminiKey: readyAny.length > 0,
+    hasWebGpu,
+    hasCachedOrLoadedLocalModel: hasCachedOrLoadedLocal,
+  });
+  const selectedLocalName = findLocalModelSpec(getSelectedLocalModelId())?.name || 'Qwen cục bộ';
+
   return {
-    writingTools: readyAny.length > 0
-      ? {
-          ready: true,
-          label: 'Sẵn sàng (AI)',
-          detail: `${readyAny.length} khóa khả dụng cho 9 công cụ soạn thảo`,
-        }
-      : {
-          ready: false,
-          label: quotaOnlyAny ? 'Đang hết quota' : 'Chế độ Offline',
-          detail: quotaOnlyAny
-            ? 'Tất cả khóa đã chạm 429 - tự động dùng xử lý nội bộ'
-            : 'Chưa có khóa hoạt động - đang dùng bộ xử lý offline dự phòng',
-        },
+    writingTools:
+      effectiveEngine === 'local'
+        ? {
+            ready: true,
+            label: 'Sẵn sàng (AI Cục bộ)',
+            detail: hasCachedOrLoadedLocal
+              ? `${selectedLocalName} sẵn sàng chạy Offline trên WebGPU (không cần API Key)`
+              : `WebGPU sẵn sàng cho ${selectedLocalName} (miễn phí, tự tải khi dùng)`,
+          }
+        : effectiveEngine === 'cloud'
+        ? {
+            ready: true,
+            label: 'Sẵn sàng (AI)',
+            detail: `${readyAny.length} khóa khả dụng cho 9 công cụ soạn thảo`,
+          }
+        : {
+            ready: false,
+            label: quotaOnlyAny ? 'Đang hết quota' : 'Chế độ Offline',
+            detail: quotaOnlyAny
+              ? 'Tất cả khóa đã chạm 429 - tự động dùng xử lý nội bộ'
+              : 'Chưa có khóa hoạt động - đang dùng bộ xử lý offline dự phòng',
+          },
     imageOcr: readyGemini.length > 0
       ? {
           ready: true,
