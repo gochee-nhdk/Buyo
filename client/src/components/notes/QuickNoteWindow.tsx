@@ -7013,13 +7013,15 @@ export const QuickNoteWindow: React.FC = () => {
                 </div>
               )}
 
-              {/* Live Voice Dictation Bar (Appears above bottom toolbar while recording or transcribing) */}
-              {!isCompactWindow && (voiceDictation.isListening || voiceDictation.isTranscribingAi) && (
+              {/* Live Voice Dictation HUD (Animated Enter/Exit above bottom toolbar) */}
+              {!isCompactWindow && (
                 <ErrorBoundary compact fallbackTitle="Thanh nhập giọng nói gặp sự cố">
                   <QuickNoteVoiceBar
                     isListening={voiceDictation.isListening}
                     isTranscribingAi={voiceDictation.isTranscribingAi}
                     interimText={voiceDictation.interimText}
+                    audioLevel={voiceDictation.audioLevel}
+                    elapsedSeconds={voiceDictation.elapsedSeconds}
                     lang={voiceDictation.lang}
                     engine={voiceDictation.engine}
                     isSpeechApiSupported={voiceDictation.isSpeechApiSupported}

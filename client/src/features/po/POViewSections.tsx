@@ -111,8 +111,10 @@ interface POListSectionProps {
   pageSize: number;
   loadMoreRef: React.RefObject<HTMLDivElement | null>;
   checkedIds: Set<string>;
+  visibleCheckedCount: number;
   quickBusyId: string | null;
   allVisibleChecked: boolean;
+  someVisibleChecked: boolean;
   openPopover: POColumnPopoverKey | null;
   sortKey: POSortKey | null;
   sortDir: POSortDir;
@@ -129,6 +131,7 @@ interface POListSectionProps {
   onOpenColumnPopover: (e: React.MouseEvent<HTMLButtonElement>, key: POColumnPopoverKey) => void;
   onSelectPo: (id: string) => void;
   onToggleCheck: (e: React.MouseEvent, id: string) => void;
+  onDragStartPO: (e: React.DragEvent, poId: string) => void;
   onQuickMarkReceived: (e: React.MouseEvent, po: PurchaseOrderRecord) => void;
   onToggleUnreceivedChecked: (e: React.MouseEvent, po: PurchaseOrderRecord) => void;
   onLoadMoreRows: () => void;
@@ -142,8 +145,10 @@ export const POListSection: React.FC<POListSectionProps> = React.memo(
     hasMoreRows,
     loadMoreRef,
     checkedIds,
+    visibleCheckedCount,
     quickBusyId,
     allVisibleChecked,
+    someVisibleChecked,
     openPopover,
     sortKey,
     sortDir,
@@ -160,6 +165,7 @@ export const POListSection: React.FC<POListSectionProps> = React.memo(
     onOpenColumnPopover,
     onSelectPo,
     onToggleCheck,
+    onDragStartPO,
     onQuickMarkReceived,
     onToggleUnreceivedChecked,
     onLoadMoreRows,
@@ -175,9 +181,12 @@ export const POListSection: React.FC<POListSectionProps> = React.memo(
                   <th className="pl-3 pr-1.5 py-2.5 text-center">
                     <input
                       type="checkbox"
+                      ref={(el) => {
+                        if (el) el.indeterminate = someVisibleChecked;
+                      }}
                       checked={allVisibleChecked}
                       onChange={onToggleCheckAll}
-                      aria-label="Chọn tất cả đơn PO"
+                      aria-label={allVisibleChecked ? 'Bỏ chọn tất cả đơn PO' : 'Chọn tất cả đơn PO'}
                       className="w-4 h-4 rounded text-[#0066cc] dark:text-[#2997ff] accent-[#0071e3] border-black/20 dark:border-white/20 focus:ring-0 focus:ring-offset-0 cursor-pointer active:scale-90 transition-transform duration-100 align-middle"
                     />
                   </th>
@@ -251,6 +260,7 @@ export const POListSection: React.FC<POListSectionProps> = React.memo(
                     isBusy={quickBusyId === row.po.id}
                     onSelect={onSelectPo}
                     onToggleCheck={onToggleCheck}
+                    onDragStartPO={onDragStartPO}
                     onQuickMarkReceived={onQuickMarkReceived}
                     onToggleUnreceivedChecked={onToggleUnreceivedChecked}
                   />
@@ -259,19 +269,53 @@ export const POListSection: React.FC<POListSectionProps> = React.memo(
             </table>
           </div>
         ) : (
-          <div className="divide-y divide-black/[0.06] dark:divide-white/[0.08]">
-            {visibleRows.map((row) => (
-              <POMobileCard
-                key={row.po.id}
-                row={row}
-                checked={checkedIds.has(row.po.id)}
-                isBusy={quickBusyId === row.po.id}
-                onSelect={onSelectPo}
-                onToggleCheck={onToggleCheck}
-                onQuickMarkReceived={onQuickMarkReceived}
-                onToggleUnreceivedChecked={onToggleUnreceivedChecked}
-              />
-            ))}
+          <div>
+            {totalFilteredCount > 0 && (
+              <div className="px-3.5 py-2.5 border-b border-black/[0.06] dark:border-white/[0.08] bg-[#f8f9fb] dark:bg-[#222226] flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={onToggleCheckAll}
+                  className={cn(
+                    'inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-[12px] font-semibold tabular-nums transition-[background-color,color,transform] duration-micro ease-spring active:scale-[0.97] cursor-pointer touch-manipulation',
+                    allVisibleChecked || someVisibleChecked
+                      ? 'bg-[#0071e3] dark:bg-[#0a84ff] text-white'
+                      : 'bg-white dark:bg-[#2c2c2e] text-[#1d1d1f] dark:text-[#f5f5f7] border border-black/[0.08] dark:border-white/[0.1]'
+                  )}
+                >
+                  <span>
+                    {allVisibleChecked
+                      ? 'Bỏ chọn'
+                      : someVisibleChecked
+                      ? `Đã chọn ${visibleCheckedCount}/${totalFilteredCount}`
+                      : `Chọn tất cả (${totalFilteredCount})`}
+                  </span>
+                </button>
+                {visibleCheckedCount > 0 && !allVisibleChecked && (
+                  <button
+                    type="button"
+                    onClick={onToggleCheckAll}
+                    className="text-[12px] font-semibold text-[#0071e3] dark:text-[#2997ff] px-2 py-1 rounded-full active:scale-95 transition-transform duration-micro cursor-pointer"
+                  >
+                    Chọn tất cả ({totalFilteredCount})
+                  </button>
+                )}
+              </div>
+            )}
+            <div className="divide-y divide-black/[0.06] dark:divide-white/[0.08]">
+              {visibleRows.map((row) => (
+                <POMobileCard
+                  key={row.po.id}
+                  row={row}
+                  checked={checkedIds.has(row.po.id)}
+                  isBusy={quickBusyId === row.po.id}
+                  onSelect={onSelectPo}
+                  onToggleCheck={onToggleCheck}
+                  onDragStartPO={onDragStartPO}
+                  onQuickMarkReceived={onQuickMarkReceived}
+                  onToggleUnreceivedChecked={onToggleUnreceivedChecked}
+                />
+              ))}
+            </div>
           </div>
         )}
         {hasMoreRows && (
@@ -302,8 +346,11 @@ interface POSupplierSectionProps {
   groupPageSize: number;
   loadMoreGroupsRef: React.RefObject<HTMLDivElement | null>;
   checkedIds: Set<string>;
+  visibleCheckedCount: number;
+  totalFilteredCount: number;
   quickBusyId: string | null;
   allVisibleChecked: boolean;
+  someVisibleChecked: boolean;
   openPopover: POColumnPopoverKey | null;
   sortKey: POSortKey | null;
   sortDir: POSortDir;
@@ -323,6 +370,7 @@ interface POSupplierSectionProps {
   onCopySupplierZalo: (e: React.MouseEvent, group: SupplierPOGroup) => void;
   onSelectPo: (id: string) => void;
   onToggleCheck: (e: React.MouseEvent, id: string) => void;
+  onDragStartPO: (e: React.DragEvent, poId: string) => void;
   onQuickMarkReceived: (e: React.MouseEvent, po: PurchaseOrderRecord) => void;
   onToggleUnreceivedChecked: (e: React.MouseEvent, po: PurchaseOrderRecord) => void;
   onLoadMoreGroups: () => void;
@@ -337,8 +385,11 @@ export const POSupplierSection: React.FC<POSupplierSectionProps> = React.memo(
     groupPageSize,
     loadMoreGroupsRef,
     checkedIds,
+    visibleCheckedCount,
+    totalFilteredCount,
     quickBusyId,
     allVisibleChecked,
+    someVisibleChecked,
     openPopover,
     sortKey,
     sortDir,
@@ -358,6 +409,7 @@ export const POSupplierSection: React.FC<POSupplierSectionProps> = React.memo(
     onCopySupplierZalo,
     onSelectPo,
     onToggleCheck,
+    onDragStartPO,
     onQuickMarkReceived,
     onToggleUnreceivedChecked,
     onLoadMoreGroups,
@@ -373,6 +425,28 @@ export const POSupplierSection: React.FC<POSupplierSectionProps> = React.memo(
 
     return (
       <div className="[contain:layout_style]">
+        {!isDesktop && totalFilteredCount > 0 && (
+          <div className="px-3.5 py-2.5 border-b border-black/[0.06] dark:border-white/[0.08] bg-[#f8f9fb] dark:bg-[#222226] flex items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={onToggleCheckAll}
+              className={cn(
+                'inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-[12px] font-semibold tabular-nums transition-[background-color,color,transform] duration-micro ease-spring active:scale-[0.97] cursor-pointer touch-manipulation',
+                allVisibleChecked || someVisibleChecked
+                  ? 'bg-[#0071e3] dark:bg-[#0a84ff] text-white'
+                  : 'bg-white dark:bg-[#2c2c2e] text-[#1d1d1f] dark:text-[#f5f5f7] border border-black/[0.08] dark:border-white/[0.1]'
+              )}
+            >
+              <span>
+                {allVisibleChecked
+                  ? 'Bỏ chọn'
+                  : someVisibleChecked
+                  ? `Đã chọn ${visibleCheckedCount}/${totalFilteredCount}`
+                  : `Chọn tất cả (${totalFilteredCount})`}
+              </span>
+            </button>
+          </div>
+        )}
         {/* Shared Interactive Column Header - 1:1 identical surface, height, and column alignment with POListSection */}
         {isDesktop && visibleSupplierGroups.length > 0 && (
           <div className="overflow-x-auto scrollbar-none bg-[var(--fm-surface-table-head)] border-b border-[var(--fm-border-table-head)]">
@@ -383,9 +457,12 @@ export const POSupplierSection: React.FC<POSupplierSectionProps> = React.memo(
                   <th className="pl-3 pr-1.5 py-2.5 text-center">
                     <input
                       type="checkbox"
+                      ref={(el) => {
+                        if (el) el.indeterminate = someVisibleChecked;
+                      }}
                       checked={allVisibleChecked}
                       onChange={onToggleCheckAll}
-                      aria-label="Chọn tất cả đơn PO"
+                      aria-label={allVisibleChecked ? 'Bỏ chọn tất cả đơn PO' : 'Chọn tất cả đơn PO'}
                       className="w-4 h-4 rounded text-[#0066cc] dark:text-[#2997ff] accent-[#0071e3] border-black/20 dark:border-white/20 focus:ring-0 focus:ring-offset-0 cursor-pointer active:scale-90 transition-transform duration-100 align-middle"
                     />
                   </th>
@@ -567,6 +644,7 @@ export const POSupplierSection: React.FC<POSupplierSectionProps> = React.memo(
                                 hideVendorColumn
                                 onSelect={onSelectPo}
                                 onToggleCheck={onToggleCheck}
+                                onDragStartPO={onDragStartPO}
                                 onQuickMarkReceived={onQuickMarkReceived}
                                 onToggleUnreceivedChecked={onToggleUnreceivedChecked}
                               />
@@ -584,6 +662,7 @@ export const POSupplierSection: React.FC<POSupplierSectionProps> = React.memo(
                             isBusy={quickBusyId === row.po.id}
                             onSelect={onSelectPo}
                             onToggleCheck={onToggleCheck}
+                            onDragStartPO={onDragStartPO}
                             onQuickMarkReceived={onQuickMarkReceived}
                             onToggleUnreceivedChecked={onToggleUnreceivedChecked}
                           />

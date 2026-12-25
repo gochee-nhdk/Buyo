@@ -1,16 +1,21 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   SFFolder,
   SFFolderBadgePlus,
   SFFolderFill,
   SFPencil,
+  SFPin,
   SFPinFill,
   SFTrash,
 } from '@/components/ui/AppleIcon';
+import { useAnimatedPresence } from '@/hooks/useAnimatedPresence';
+import { zIndexTokens } from '@/lib/designTokens';
 import { cn } from '@/lib/utils';
 import type { POFolderFilterId, POProjectFolder } from '@/types/po';
 
 export const PO_DRAG_MIME = 'application/x-buyo-po-id';
+export const PO_DRAG_IDS_MIME = 'application/x-buyo-po-ids';
 export const PO_DRAG_TEXT_PREFIX = 'buyo-po:';
 
 export interface POFolderStat {
@@ -27,24 +32,144 @@ interface POFolderBarProps {
   onSelectFolder: (folderId: POFolderFilterId) => void;
   onCreateFolder: () => void;
   onEditFolder: (folder: POProjectFolder) => void;
+  onTogglePinFolder?: (folder: POProjectFolder) => void;
   onDeleteFolder: (folder: POProjectFolder) => void;
-  onDropPOOnFolder: (poId: string, targetFolderId: string | null) => void;
+  onDropPOsOnFolder: (poIds: string[], targetFolderId: string | null) => void;
 }
 
-function extractDraggedPOId(dt: DataTransfer): string | null {
-  const custom = dt.getData(PO_DRAG_MIME);
-  if (custom) return custom.trim();
+/**
+ * Serializes one or more PO IDs into a deduplicated JSON array payload for drag-and-drop.
+ */
+export function serializeDraggedPOIds(poIds: string[]): string {
+  const unique: string[] = [];
+  const seen = new Set<string>();
+  for (const raw of poIds) {
+    const id = typeof raw === 'string' ? raw.trim() : '';
+    if (id && !seen.has(id)) {
+      seen.add(id);
+      unique.push(id);
+    }
+  }
+  return JSON.stringify(unique);
+}
+
+/**
+ * Extracts one or more dragged PO IDs from a DataTransfer-like object.
+ * Supports multi-PO JSON payload (`application/x-buyo-po-ids`) with full
+ * backward compatibility for single `application/x-buyo-po-id` and `text/plain`.
+ */
+export function extractDraggedPOIds(dt: Pick<DataTransfer, 'getData'>): string[] {
+  const seen = new Set<string>();
+  const pushUnique = (val: unknown, out: string[]) => {
+    const id = typeof val === 'string' ? val.trim() : '';
+    if (id && !seen.has(id)) {
+      seen.add(id);
+      out.push(id);
+    }
+  };
+
+  const multiRaw = dt.getData(PO_DRAG_IDS_MIME);
+  if (multiRaw) {
+    try {
+      const parsed = JSON.parse(multiRaw);
+      if (Array.isArray(parsed)) {
+        const out: string[] = [];
+        for (const item of parsed) {
+          pushUnique(item, out);
+        }
+        if (out.length > 0) return out;
+      }
+    } catch {
+      // Fallback to single-ID payloads below
+    }
+  }
+
+  const single = dt.getData(PO_DRAG_MIME);
+  if (single && single.trim()) {
+    return [single.trim()];
+  }
+
   const text = dt.getData('text/plain');
   if (text && text.startsWith(PO_DRAG_TEXT_PREFIX)) {
-    return text.slice(PO_DRAG_TEXT_PREFIX.length).trim();
+    const payload = text.slice(PO_DRAG_TEXT_PREFIX.length);
+    const out: string[] = [];
+    for (const part of payload.split(',')) {
+      pushUnique(part, out);
+    }
+    return out;
   }
-  return null;
+
+  return [];
+}
+
+/**
+ * Populates DataTransfer with single or multi-PO payloads and attaches a crisp
+ * Apple Blue drag ghost badge when dragging multiple POs together.
+ */
+export function writeDraggedPOs(dt: DataTransfer, poIds: string[]): void {
+  const cleanIds = JSON.parse(serializeDraggedPOIds(poIds)) as string[];
+  if (cleanIds.length === 0) return;
+
+  dt.setData(PO_DRAG_IDS_MIME, JSON.stringify(cleanIds));
+  dt.setData(PO_DRAG_MIME, cleanIds[0]);
+  dt.setData('text/plain', `${PO_DRAG_TEXT_PREFIX}${cleanIds.join(',')}`);
+  dt.effectAllowed = 'move';
+
+  if (cleanIds.length > 1 && typeof document !== 'undefined' && typeof dt.setDragImage === 'function') {
+    const ghost = document.createElement('div');
+    ghost.textContent = `Đang kéo ${cleanIds.length} đơn PO`;
+    ghost.style.position = 'fixed';
+    ghost.style.top = '-9999px';
+    ghost.style.left = '-9999px';
+    ghost.style.padding = '8px 14px';
+    ghost.style.borderRadius = '9999px';
+    ghost.style.background = '#0071e3';
+    ghost.style.color = '#ffffff';
+    ghost.style.fontFamily = '-apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", sans-serif';
+    ghost.style.fontSize = '13px';
+    ghost.style.fontWeight = '600';
+    ghost.style.letterSpacing = '-0.01em';
+    ghost.style.boxShadow = '0 8px 24px rgba(0, 113, 227, 0.35)';
+    ghost.style.whiteSpace = 'nowrap';
+    ghost.style.pointerEvents = 'none';
+    document.body.appendChild(ghost);
+
+    const rect = ghost.getBoundingClientRect();
+    dt.setDragImage(ghost, Math.round(rect.width / 2), Math.round(rect.height / 2));
+
+    const cleanup = () => {
+      if (ghost.parentNode) ghost.parentNode.removeChild(ghost);
+    };
+    if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+      window.requestAnimationFrame(cleanup);
+    } else {
+      setTimeout(cleanup, 0);
+    }
+  }
 }
 
 function hasDraggedPO(dt: DataTransfer): boolean {
   const types = Array.from(dt.types || []);
-  return types.includes(PO_DRAG_MIME) || types.includes('text/plain');
+  return (
+    types.includes(PO_DRAG_IDS_MIME) ||
+    types.includes(PO_DRAG_MIME) ||
+    types.includes('text/plain')
+  );
 }
+
+const RESTING_PILL_CLASS =
+  'bg-white dark:bg-[#242426] text-[#1d1d1f] dark:text-[#f5f5f7] font-medium border border-black/[0.08] dark:border-white/[0.1] shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:shadow-[0_1px_2px_rgba(0,0,0,0.28)] hover:bg-[#f5f5f7] dark:hover:bg-[#2c2c2e]';
+
+const ACTIVE_PILL_CLASS =
+  'bg-[#0071e3] dark:bg-[#0a84ff] text-white font-semibold border border-transparent shadow-[0_2px_8px_rgba(0,113,227,0.28)] dark:shadow-[0_2px_10px_rgba(10,132,255,0.34)]';
+
+const DRAG_TARGET_CLASS =
+  'ring-2 ring-[#0071e3] dark:ring-[#2997ff] bg-[#0071e3]/12 dark:bg-[#0a84ff]/20 text-[#0066cc] dark:text-[#64d2ff] font-semibold border border-[#0071e3]/35 scale-[1.03]';
+
+const RESTING_BADGE_CLASS =
+  'bg-black/[0.06] dark:bg-white/[0.1] text-[#555558] dark:text-[#c7c7cc]';
+
+const ACTIVE_BADGE_CLASS = 'bg-white/22 text-white';
 
 export const POFolderBar: React.FC<POFolderBarProps> = React.memo(
   ({
@@ -56,10 +181,70 @@ export const POFolderBar: React.FC<POFolderBarProps> = React.memo(
     onSelectFolder,
     onCreateFolder,
     onEditFolder,
+    onTogglePinFolder,
     onDeleteFolder,
-    onDropPOOnFolder,
+    onDropPOsOnFolder,
   }) => {
     const [dragOverTarget, setDragOverTarget] = useState<string | null>(null);
+    const [menuState, setMenuState] = useState<{
+      folder: POProjectFolder;
+      top: number;
+      left: number;
+    } | null>(null);
+    const menuRef = useRef<HTMLDivElement | null>(null);
+    const lastMenuStateRef = useRef(menuState);
+    if (menuState) {
+      lastMenuStateRef.current = menuState;
+    }
+
+    const { shouldRender: shouldRenderMenu, isExiting: isMenuExiting } = useAnimatedPresence(
+      Boolean(menuState),
+      150
+    );
+
+    const closeMenu = useCallback(() => setMenuState(null), []);
+
+    useEffect(() => {
+      if (!menuState) return;
+      const handleOutside = (e: MouseEvent) => {
+        const target = e.target as Node | null;
+        if (menuRef.current && target && menuRef.current.contains(target)) return;
+        setMenuState(null);
+      };
+      const handleEsc = (e: KeyboardEvent) => {
+        if (e.key === 'Escape') setMenuState(null);
+      };
+      const handleScroll = () => setMenuState(null);
+
+      window.addEventListener('mousedown', handleOutside);
+      window.addEventListener('keydown', handleEsc);
+      window.addEventListener('resize', handleScroll);
+      window.addEventListener('scroll', handleScroll, true);
+      return () => {
+        window.removeEventListener('mousedown', handleOutside);
+        window.removeEventListener('keydown', handleEsc);
+        window.removeEventListener('resize', handleScroll);
+        window.removeEventListener('scroll', handleScroll, true);
+      };
+    }, [menuState]);
+
+    const openFolderMenu = useCallback(
+      (e: React.MouseEvent<HTMLButtonElement>, folder: POProjectFolder) => {
+        e.stopPropagation();
+        if (menuState?.folder.id === folder.id) {
+          setMenuState(null);
+          return;
+        }
+        const rect = e.currentTarget.getBoundingClientRect();
+        const popoverWidth = 196;
+        const margin = 12;
+        const maxLeft = Math.max(margin, window.innerWidth - popoverWidth - margin);
+        const left = Math.min(Math.max(margin, rect.right - popoverWidth), maxLeft);
+        const top = Math.min(rect.bottom + 6, window.innerHeight - 160);
+        setMenuState({ folder, top, left });
+      },
+      [menuState?.folder.id]
+    );
 
     const handleDragOver = (e: React.DragEvent, targetKey: string) => {
       if (!hasDraggedPO(e.dataTransfer)) return;
@@ -81,46 +266,47 @@ export const POFolderBar: React.FC<POFolderBarProps> = React.memo(
       e.preventDefault();
       e.stopPropagation();
       setDragOverTarget(null);
-      const poId = extractDraggedPOId(e.dataTransfer);
-      if (poId) {
-        onDropPOOnFolder(poId, targetFolderId);
+      const poIds = extractDraggedPOIds(e.dataTransfer);
+      if (poIds.length > 0) {
+        onDropPOsOnFolder(poIds, targetFolderId);
       }
     };
+
+    const renderedMenu = menuState ?? lastMenuStateRef.current;
 
     return (
       <div
         role="region"
         aria-label="Thư mục dự án PO"
-        className="w-full overflow-x-auto scrollbar-none py-0.5"
+        className="w-full overflow-x-auto scrollbar-none py-1"
       >
-        <div className="inline-flex min-w-full sm:min-w-0 items-center gap-1.5 px-0.5">
+        <div className="inline-flex min-w-full sm:min-w-0 items-center gap-2 px-0.5">
           {/* All POs */}
           <button
             type="button"
             aria-pressed={activeFolderId === 'all'}
             onClick={() => onSelectFolder('all')}
             className={cn(
-              'inline-flex items-center gap-1.5 h-[34px] px-3 rounded-full text-[12.5px] whitespace-nowrap shrink-0 select-none touch-manipulation cursor-pointer transition-[background-color,color,transform,box-shadow] duration-micro ease-spring active:scale-[0.97]',
-              activeFolderId === 'all'
-                ? 'bg-[#1d1d1f] dark:bg-[#f5f5f7] text-white dark:text-[#1d1d1f] font-semibold shadow-xs'
-                : 'bg-[var(--fm-surface-card)] text-[#1d1d1f] dark:text-[#f5f5f7] font-medium shadow-[0_1px_2px_rgba(15,23,42,0.04),0_0_0_1px_rgba(15,23,42,0.07)] dark:shadow-[0_1px_2px_rgba(0,0,0,0.3),0_0_0_1px_rgba(255,255,255,0.09)] hover:bg-[var(--fm-surface-row-hover)]'
+              'inline-flex items-center gap-1.5 h-[40px] sm:h-[36px] px-3.5 rounded-full text-[12.5px] whitespace-nowrap shrink-0 select-none touch-manipulation cursor-pointer transition-[background-color,color,border-color,transform,box-shadow] duration-micro ease-spring active:scale-[0.97]',
+              activeFolderId === 'all' ? ACTIVE_PILL_CLASS : RESTING_PILL_CLASS
             )}
           >
-            <SFFolderFill size={13} className={activeFolderId === 'all' ? 'opacity-90' : 'text-[#0071e3] dark:text-[#2997ff]'} />
+            <SFFolderFill
+              size={13}
+              className={activeFolderId === 'all' ? 'text-white/90' : 'text-[#0071e3] dark:text-[#2997ff]'}
+            />
             <span>Tất cả PO</span>
             <span
               className={cn(
-                'min-w-[18px] h-[18px] px-1.5 inline-flex items-center justify-center rounded-full text-[11px] font-semibold tabular-nums',
-                activeFolderId === 'all'
-                  ? 'bg-white/20 dark:bg-black/15 text-current'
-                  : 'bg-black/[0.06] dark:bg-white/[0.1] text-[#555558] dark:text-[#c7c7cc]'
+                'min-w-[19px] h-[19px] px-1.5 inline-flex items-center justify-center rounded-full text-[11px] font-semibold tabular-nums',
+                activeFolderId === 'all' ? ACTIVE_BADGE_CLASS : RESTING_BADGE_CLASS
               )}
             >
               {totalOrdersCount}
             </span>
           </button>
 
-          {/* Unassigned POs (also droppable to remove from folder) */}
+          {/* Unassigned POs (droppable to remove from folder) */}
           <button
             type="button"
             aria-pressed={activeFolderId === 'unassigned'}
@@ -128,35 +314,38 @@ export const POFolderBar: React.FC<POFolderBarProps> = React.memo(
             onDragOver={(e) => handleDragOver(e, 'unassigned')}
             onDragLeave={(e) => handleDragLeave(e, 'unassigned')}
             onDrop={(e) => handleDrop(e, null)}
-            title="Các đơn PO chưa được gán thư mục (có thể kéo thả PO vào đây để gỡ thư mục)"
+            title="Các đơn PO chưa được gán thư mục (có thể kéo thả 1 hoặc nhiều PO vào đây để gỡ thư mục)"
             className={cn(
-              'inline-flex items-center gap-1.5 h-[34px] px-3 rounded-full text-[12.5px] whitespace-nowrap shrink-0 select-none touch-manipulation cursor-pointer transition-[background-color,color,transform,box-shadow] duration-micro ease-spring active:scale-[0.97]',
+              'inline-flex items-center gap-1.5 h-[40px] sm:h-[36px] px-3.5 rounded-full text-[12.5px] whitespace-nowrap shrink-0 select-none touch-manipulation cursor-pointer transition-[background-color,color,border-color,transform,box-shadow] duration-micro ease-spring active:scale-[0.97]',
               dragOverTarget === 'unassigned'
-                ? 'bg-[#0071e3]/14 dark:bg-[#0a84ff]/24 text-[#0066cc] dark:text-[#64d2ff] font-semibold ring-2 ring-[#0071e3] scale-[1.02]'
+                ? DRAG_TARGET_CLASS
                 : activeFolderId === 'unassigned'
-                ? 'bg-[#1d1d1f] dark:bg-[#f5f5f7] text-white dark:text-[#1d1d1f] font-semibold shadow-xs'
-                : 'bg-[var(--fm-surface-card)] text-[#515154] dark:text-[#c7c7cc] font-medium shadow-[0_1px_2px_rgba(15,23,42,0.04),0_0_0_1px_rgba(15,23,42,0.07)] dark:shadow-[0_1px_2px_rgba(0,0,0,0.3),0_0_0_1px_rgba(255,255,255,0.09)] hover:bg-[var(--fm-surface-row-hover)] hover:text-[#1d1d1f] dark:hover:text-[#f5f5f7]'
+                ? ACTIVE_PILL_CLASS
+                : RESTING_PILL_CLASS
             )}
           >
-            <SFFolder size={13} className="opacity-75" />
+            <SFFolder
+              size={13}
+              className={activeFolderId === 'unassigned' ? 'text-white/90' : 'text-[#6e6e73] dark:text-[#98989f]'}
+            />
             <span>Chưa phân loại</span>
             <span
               className={cn(
-                'min-w-[18px] h-[18px] px-1.5 inline-flex items-center justify-center rounded-full text-[11px] font-semibold tabular-nums',
-                activeFolderId === 'unassigned'
-                  ? 'bg-white/20 dark:bg-black/15 text-current'
-                  : 'bg-black/[0.06] dark:bg-white/[0.1] text-[#555558] dark:text-[#c7c7cc]'
+                'min-w-[19px] h-[19px] px-1.5 inline-flex items-center justify-center rounded-full text-[11px] font-semibold tabular-nums',
+                activeFolderId === 'unassigned' ? ACTIVE_BADGE_CLASS : RESTING_BADGE_CLASS
               )}
             >
               {unassignedCount}
             </span>
           </button>
 
-          {/* User Project Folders */}
+          {/* User Project Folders (Unified Apple 2027 Pills with Stable Width) */}
           {folders.map((folder) => {
             const isActive = activeFolderId === folder.id;
             const isDragTarget = dragOverTarget === folder.id;
             const stat = folderStats[folder.id] || { total: 0, urgent: 0 };
+            const isMenuOpen = menuState?.folder.id === folder.id;
+
             return (
               <div
                 key={folder.id}
@@ -164,12 +353,12 @@ export const POFolderBar: React.FC<POFolderBarProps> = React.memo(
                 onDragLeave={(e) => handleDragLeave(e, folder.id)}
                 onDrop={(e) => handleDrop(e, folder.id)}
                 className={cn(
-                  'group inline-flex items-center h-[34px] rounded-full shrink-0 transition-[background-color,color,transform,box-shadow] duration-micro ease-spring',
+                  'group inline-flex items-center h-[40px] sm:h-[36px] rounded-full shrink-0 transition-[background-color,color,border-color,transform,box-shadow] duration-micro ease-spring',
                   isDragTarget
-                    ? 'bg-[#0071e3]/14 dark:bg-[#0a84ff]/24 ring-2 ring-[#0071e3] scale-[1.03]'
+                    ? DRAG_TARGET_CLASS
                     : isActive
-                    ? 'bg-[#edf5ff] dark:bg-[#13263d] shadow-[0_1px_3px_rgba(0,113,227,0.12),0_0_0_1.5px_rgba(0,113,227,0.45)] dark:shadow-[0_1px_4px_rgba(0,0,0,0.4),0_0_0_1.5px_rgba(41,151,255,0.55)]'
-                    : 'bg-[var(--fm-surface-card)] shadow-[0_1px_2px_rgba(15,23,42,0.04),0_0_0_1px_rgba(15,23,42,0.07)] dark:shadow-[0_1px_2px_rgba(0,0,0,0.3),0_0_0_1px_rgba(255,255,255,0.09)] hover:bg-[var(--fm-surface-row-hover)]'
+                    ? ACTIVE_PILL_CLASS
+                    : RESTING_PILL_CLASS
                 )}
               >
                 <button
@@ -177,25 +366,30 @@ export const POFolderBar: React.FC<POFolderBarProps> = React.memo(
                   aria-pressed={isActive}
                   onClick={() => onSelectFolder(folder.id)}
                   title={folder.description ? `${folder.name}: ${folder.description}` : folder.name}
-                  className={cn(
-                    'inline-flex items-center gap-1.5 h-full pl-3 pr-2.5 text-[12.5px] whitespace-nowrap select-none touch-manipulation cursor-pointer rounded-l-full',
-                    !isActive && 'rounded-r-full',
-                    isActive
-                      ? 'font-semibold text-[#0055b3] dark:text-[#64d2ff]'
-                      : 'font-medium text-[#1d1d1f] dark:text-[#f5f5f7]'
-                  )}
+                  className="inline-flex items-center gap-1.5 h-full pl-3.5 pr-1.5 text-[12.5px] whitespace-nowrap select-none touch-manipulation cursor-pointer rounded-l-full active:scale-[0.98] transition-transform duration-micro ease-spring"
                 >
-                  <SFFolderFill size={13} style={{ color: folder.color || '#0071e3' }} className="shrink-0" />
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      'w-2 h-2 rounded-full shrink-0',
+                      isActive ? 'ring-1 ring-white/80' : ''
+                    )}
+                    style={{ backgroundColor: folder.color || '#0071e3' }}
+                  />
                   {folder.pinned && (
-                    <SFPinFill size={9.5} className="text-[#86868b] dark:text-[#98989f] shrink-0" />
+                    <SFPinFill
+                      size={9.5}
+                      className={cn(
+                        'shrink-0',
+                        isActive ? 'text-white/85' : 'text-[#86868b] dark:text-[#98989f]'
+                      )}
+                    />
                   )}
-                  <span className="max-w-[140px] truncate">{folder.name}</span>
+                  <span className="max-w-[148px] truncate">{folder.name}</span>
                   <span
                     className={cn(
-                      'min-w-[18px] h-[18px] px-1.5 inline-flex items-center justify-center rounded-full text-[11px] font-semibold tabular-nums',
-                      isActive
-                        ? 'bg-[#0071e3]/15 dark:bg-[#2997ff]/22 text-[#0055b3] dark:text-[#64d2ff]'
-                        : 'bg-black/[0.06] dark:bg-white/[0.1] text-[#555558] dark:text-[#c7c7cc]'
+                      'min-w-[19px] h-[19px] px-1.5 inline-flex items-center justify-center rounded-full text-[11px] font-semibold tabular-nums',
+                      isActive ? ACTIVE_BADGE_CLASS : RESTING_BADGE_CLASS
                     )}
                   >
                     {stat.total}
@@ -203,33 +397,34 @@ export const POFolderBar: React.FC<POFolderBarProps> = React.memo(
                   {stat.urgent > 0 && (
                     <span
                       title={`${stat.urgent} đơn cần xử lý gấp`}
-                      className="w-2 h-2 rounded-full bg-[#ff3b30] dark:bg-[#ff453a] shrink-0"
+                      className={cn(
+                        'w-2 h-2 rounded-full shrink-0',
+                        isActive ? 'bg-[#ffd60a]' : 'bg-[#ff3b30] dark:bg-[#ff453a]'
+                      )}
                     />
                   )}
                 </button>
 
-                {isActive && (
-                  <div className="inline-flex items-center gap-0.5 pr-1.5 pl-0.5 border-l border-[#0071e3]/18 dark:border-[#2997ff]/25">
-                    <button
-                      type="button"
-                      onClick={() => onEditFolder(folder)}
-                      title={`Sửa thư mục ${folder.name}`}
-                      aria-label={`Sửa thư mục ${folder.name}`}
-                      className="w-6 h-6 rounded-full inline-flex items-center justify-center text-[#0066cc] dark:text-[#64d2ff] hover:bg-[#0071e3]/15 dark:hover:bg-[#2997ff]/25 active:scale-90 transition-[background-color,transform] duration-micro cursor-pointer"
-                    >
-                      <SFPencil size={11} />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onDeleteFolder(folder)}
-                      title={`Xoá thư mục ${folder.name} (giữ nguyên toàn bộ đơn PO)`}
-                      aria-label={`Xoá thư mục ${folder.name}`}
-                      className="w-6 h-6 rounded-full inline-flex items-center justify-center text-[#d70015] dark:text-[#ff6961] hover:bg-[#ff3b30]/14 dark:hover:bg-[#ff453a]/22 active:scale-90 transition-[background-color,transform] duration-micro cursor-pointer"
-                    >
-                      <SFTrash size={11} />
-                    </button>
-                  </div>
-                )}
+                <button
+                  type="button"
+                  aria-label={`Tùy chọn thư mục ${folder.name}`}
+                  aria-haspopup="menu"
+                  aria-expanded={isMenuOpen}
+                  title={`Tùy chọn thư mục ${folder.name}`}
+                  onClick={(e) => openFolderMenu(e, folder)}
+                  className={cn(
+                    'w-7 h-7 mr-1 rounded-full inline-flex items-center justify-center shrink-0 cursor-pointer touch-manipulation active:scale-90 transition-[background-color,color,transform] duration-micro ease-spring',
+                    isActive
+                      ? 'text-white/85 hover:text-white hover:bg-white/18'
+                      : 'text-[#86868b] dark:text-[#98989f] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/[0.06] dark:hover:bg-white/[0.1]'
+                  )}
+                >
+                  <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                    <circle cx="3.25" cy="8" r="1.4" />
+                    <circle cx="8" cy="8" r="1.4" />
+                    <circle cx="12.75" cy="8" r="1.4" />
+                  </svg>
+                </button>
               </div>
             );
           })}
@@ -238,12 +433,85 @@ export const POFolderBar: React.FC<POFolderBarProps> = React.memo(
           <button
             type="button"
             onClick={onCreateFolder}
-            className="inline-flex items-center gap-1.5 h-[34px] px-3 rounded-full text-[12.5px] font-semibold text-[#0066cc] dark:text-[#2997ff] bg-[#0071e3]/[0.08] dark:bg-[#0a84ff]/[0.16] hover:bg-[#0071e3]/[0.14] dark:hover:bg-[#0a84ff]/[0.24] whitespace-nowrap shrink-0 select-none touch-manipulation cursor-pointer transition-[background-color,transform] duration-micro ease-spring active:scale-[0.97]"
+            className="inline-flex items-center gap-1.5 h-[40px] sm:h-[36px] px-3.5 rounded-full text-[12.5px] font-semibold text-[#0071e3] dark:text-[#2997ff] bg-white dark:bg-[#242426] border border-dashed border-[#0071e3]/35 dark:border-[#2997ff]/40 hover:border-[#0071e3]/60 dark:hover:border-[#2997ff]/70 hover:bg-[#0071e3]/[0.06] dark:hover:bg-[#0a84ff]/[0.12] whitespace-nowrap shrink-0 select-none touch-manipulation cursor-pointer transition-[background-color,border-color,color,transform] duration-micro ease-spring active:scale-[0.97]"
           >
             <SFFolderBadgePlus size={13.5} />
             <span>Thư mục mới</span>
           </button>
         </div>
+
+        {/* Portaled Apple 2027 Folder Action Popover */}
+        {shouldRenderMenu &&
+          renderedMenu &&
+          typeof document !== 'undefined' &&
+          createPortal(
+            <div
+              ref={menuRef}
+              role="menu"
+              aria-label={`Tùy chọn thư mục ${renderedMenu.folder.name}`}
+              style={{
+                position: 'fixed',
+                top: renderedMenu.top,
+                left: renderedMenu.left,
+                zIndex: zIndexTokens.dropdown,
+              }}
+              className={cn(
+                'w-[196px] rounded-[16px] bg-white dark:bg-[#242426] border border-black/[0.08] dark:border-white/[0.12] shadow-fm-modal p-1.5 origin-top-right',
+                isMenuExiting ? 'apple-popover-exit' : 'apple-popover-enter'
+              )}
+            >
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  const target = renderedMenu.folder;
+                  closeMenu();
+                  onEditFolder(target);
+                }}
+                className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-[10px] text-[13px] font-medium text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.05] dark:hover:bg-white/[0.09] transition-colors duration-micro cursor-pointer text-left"
+              >
+                <SFPencil size={13} className="text-[#0071e3] dark:text-[#2997ff] shrink-0" />
+                <span>Đổi tên / Sửa</span>
+              </button>
+
+              {onTogglePinFolder && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    const target = renderedMenu.folder;
+                    closeMenu();
+                    onTogglePinFolder(target);
+                  }}
+                  className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-[10px] text-[13px] font-medium text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.05] dark:hover:bg-white/[0.09] transition-colors duration-micro cursor-pointer text-left"
+                >
+                  {renderedMenu.folder.pinned ? (
+                    <SFPin size={13} className="text-[#6e6e73] dark:text-[#a1a1a6] shrink-0" />
+                  ) : (
+                    <SFPinFill size={13} className="text-[#f59e0b] shrink-0" />
+                  )}
+                  <span>{renderedMenu.folder.pinned ? 'Bỏ ghim đầu danh sách' : 'Ghim lên đầu'}</span>
+                </button>
+              )}
+
+              <div className="my-1 border-t border-black/[0.06] dark:border-white/[0.08]" />
+
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  const target = renderedMenu.folder;
+                  closeMenu();
+                  onDeleteFolder(target);
+                }}
+                className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-[10px] text-[13px] font-medium text-[#ff3b30] dark:text-[#ff453a] hover:bg-[#ff3b30]/10 dark:hover:bg-[#ff453a]/16 transition-colors duration-micro cursor-pointer text-left"
+              >
+                <SFTrash size={13} className="shrink-0" />
+                <span>Xoá thư mục</span>
+              </button>
+            </div>,
+            document.body
+          )}
       </div>
     );
   }

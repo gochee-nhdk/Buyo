@@ -2,7 +2,7 @@ import React from 'react';
 import { SFCheckmark, SFClockFill, SFExclamationmarkTriangleFill, SFFolderFill } from '@/components/ui/AppleIcon';
 import { cn } from '@/lib/utils';
 import type { POComputedStatus, PurchaseOrderRecord } from '@/types/po';
-import { PO_DRAG_MIME, PO_DRAG_TEXT_PREFIX } from './POFolderBar';
+import { writeDraggedPOs } from './POFolderBar';
 import { QuickCopyChip } from './QuickCopyChip';
 
 export const PO_STATUS_BADGE: Record<POComputedStatus, { label: string; className: string }> = {
@@ -60,12 +60,13 @@ interface PORowProps {
   hideVendorColumn?: boolean;
   onSelect: (id: string) => void;
   onToggleCheck: (e: React.MouseEvent, id: string) => void;
+  onDragStartPO?: (e: React.DragEvent, poId: string) => void;
   onQuickMarkReceived: (e: React.MouseEvent, po: PurchaseOrderRecord) => void;
   onToggleUnreceivedChecked: (e: React.MouseEvent, po: PurchaseOrderRecord) => void;
 }
 
 export const PODesktopRow: React.FC<PORowProps> = React.memo(
-  ({ row, checked, isBusy, hideVendorColumn = false, onSelect, onToggleCheck, onQuickMarkReceived, onToggleUnreceivedChecked }) => {
+  ({ row, checked, isBusy, hideVendorColumn = false, onSelect, onToggleCheck, onDragStartPO, onQuickMarkReceived, onToggleUnreceivedChecked }) => {
     const {
       po,
       status,
@@ -91,9 +92,11 @@ export const PODesktopRow: React.FC<PORowProps> = React.memo(
         tabIndex={0}
         draggable
         onDragStart={(e) => {
-          e.dataTransfer.setData(PO_DRAG_MIME, po.id);
-          e.dataTransfer.setData('text/plain', `${PO_DRAG_TEXT_PREFIX}${po.id}`);
-          e.dataTransfer.effectAllowed = 'move';
+          if (onDragStartPO) {
+            onDragStartPO(e, po.id);
+          } else {
+            writeDraggedPOs(e.dataTransfer, [po.id]);
+          }
         }}
         onClick={() => onSelect(po.id)}
         onKeyDown={(e) => {
@@ -296,7 +299,7 @@ export const PODesktopRow: React.FC<PORowProps> = React.memo(
 PODesktopRow.displayName = 'PODesktopRow';
 
 export const POMobileCard: React.FC<PORowProps> = React.memo(
-  ({ row, isBusy, onSelect, onQuickMarkReceived, onToggleUnreceivedChecked }) => {
+  ({ row, checked, isBusy, onSelect, onToggleCheck, onDragStartPO, onQuickMarkReceived, onToggleUnreceivedChecked }) => {
     const { po, status, cleanPoNumber, firstItemCode, firstItemName, deliveryDateLabel, grandTotalLabel, isPending, overdueDays, folderName, folderColor } = row;
     const badge = PO_STATUS_BADGE[status];
     const isUnreceivedChecked = Boolean(isPending && po.unreceivedCheckedAt);
@@ -305,6 +308,14 @@ export const POMobileCard: React.FC<PORowProps> = React.memo(
       <div
         role="button"
         tabIndex={0}
+        draggable
+        onDragStart={(e) => {
+          if (onDragStartPO) {
+            onDragStartPO(e, po.id);
+          } else {
+            writeDraggedPOs(e.dataTransfer, [po.id]);
+          }
+        }}
         onClick={() => onSelect(po.id)}
         onKeyDown={(e) => {
           if (e.target !== e.currentTarget) return;
@@ -313,10 +324,27 @@ export const POMobileCard: React.FC<PORowProps> = React.memo(
             onSelect(po.id);
           }
         }}
-        className="po-row-perf p-4 space-y-2 bg-white dark:bg-[#1c1c1e] hover:bg-[#f2f6fc] dark:hover:bg-[#26262e] active:bg-black/[0.03] dark:active:bg-white/[0.05] transition-colors duration-micro cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5AC8FA]"
+        className={cn(
+          'po-row-perf p-4 space-y-2 transition-colors duration-micro cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5AC8FA]',
+          checked
+            ? 'bg-[var(--fm-surface-row-selected)] hover:bg-[#dcebff] dark:hover:bg-[#1d334f]'
+            : 'bg-white dark:bg-[#1c1c1e] hover:bg-[#f2f6fc] dark:hover:bg-[#26262e] active:bg-black/[0.03] dark:active:bg-white/[0.05]'
+        )}
       >
         <div className="flex items-center justify-between gap-2">
-          <div className="inline-flex items-center gap-1.5 min-w-0">
+          <div className="inline-flex items-center gap-2 min-w-0">
+            <span
+              onClick={(e) => onToggleCheck(e, po.id)}
+              className="inline-flex items-center justify-center w-6 h-6 -ml-1 rounded-full shrink-0"
+            >
+              <input
+                type="checkbox"
+                checked={checked}
+                onChange={() => {}}
+                aria-label={`Chọn đơn ${cleanPoNumber}`}
+                className="w-4 h-4 rounded text-[#0066cc] dark:text-[#2997ff] accent-[#0071e3] border-black/20 dark:border-white/20 focus:ring-0 focus:ring-offset-0 cursor-pointer active:scale-90 transition-transform duration-100"
+              />
+            </span>
             {po.needsReview && (
               <span title="Cần kiểm tra đối soát toán học" className="inline-flex items-center shrink-0">
                 <SFExclamationmarkTriangleFill size={12.5} className="text-amber-500" />

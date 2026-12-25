@@ -1,12 +1,15 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
-  SFMicrophoneFill,
-  SFSparkles,
   SFArrowClockwise,
+  SFCheckmark,
+  SFChevronDown,
+  SFSparkles,
   SFStopFill,
 } from '@/components/ui/AppleIcon';
+import { useAnimatedPresence } from '@/hooks/useAnimatedPresence';
 import {
   VOICE_LANGUAGE_OPTIONS,
+  formatVoiceElapsed,
   type VoiceDictationEngine,
   type VoiceDictationLang,
 } from '@/hooks/useVoiceDictation';
@@ -16,6 +19,8 @@ export interface QuickNoteVoiceBarProps {
   isListening: boolean;
   isTranscribingAi: boolean;
   interimText: string;
+  audioLevel: number;
+  elapsedSeconds: number;
   lang: VoiceDictationLang;
   engine: VoiceDictationEngine;
   isSpeechApiSupported: boolean;
@@ -24,10 +29,14 @@ export interface QuickNoteVoiceBarProps {
   onStop: () => void;
 }
 
+const WAVE_WEIGHTS = [0.62, 1.0, 0.84, 0.56] as const;
+
 export const QuickNoteVoiceBar: React.FC<QuickNoteVoiceBarProps> = ({
   isListening,
   isTranscribingAi,
   interimText,
+  audioLevel,
+  elapsedSeconds,
   lang,
   engine,
   isSpeechApiSupported,
@@ -35,56 +44,180 @@ export const QuickNoteVoiceBar: React.FC<QuickNoteVoiceBarProps> = ({
   onChangeEngine,
   onStop,
 }) => {
-  if (!isListening && !isTranscribingAi) return null;
+  const isVisible = isListening || isTranscribingAi;
+  const { shouldRender, isExiting } = useAnimatedPresence(isVisible, 160);
+  const [langMenuOpen, setLangMenuOpen] = useState(false);
+  const { shouldRender: shouldRenderLangMenu, isExiting: isLangMenuExiting } = useAnimatedPresence(
+    langMenuOpen && isVisible,
+    140
+  );
+  const langMenuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!langMenuOpen) return;
+    const handleOutside = (e: MouseEvent) => {
+      const target = e.target as Node | null;
+      if (langMenuRef.current && target && langMenuRef.current.contains(target)) return;
+      setLangMenuOpen(false);
+    };
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setLangMenuOpen(false);
+    };
+    window.addEventListener('mousedown', handleOutside);
+    window.addEventListener('keydown', handleEsc);
+    return () => {
+      window.removeEventListener('mousedown', handleOutside);
+      window.removeEventListener('keydown', handleEsc);
+    };
+  }, [langMenuOpen]);
+
+  useEffect(() => {
+    if (!isVisible && langMenuOpen) {
+      setLangMenuOpen(false);
+    }
+  }, [isVisible, langMenuOpen]);
+
+  if (!shouldRender) return null;
+
+  const currentLangOption =
+    VOICE_LANGUAGE_OPTIONS.find((opt) => opt.code === lang) || VOICE_LANGUAGE_OPTIONS[0];
+  const clampedLevel = Math.min(1, Math.max(0.14, audioLevel));
 
   return (
     <div
       role="status"
       aria-live="polite"
-      className="mb-2 rounded-[16px] bg-[#f5f5f7] dark:bg-[#242428] border border-black/[0.08] dark:border-white/[0.1] px-3 py-2 flex flex-col gap-2"
+      className={cn(
+        'mb-2 rounded-[18px] bg-white dark:bg-[#242426] border border-black/[0.08] dark:border-white/[0.12] shadow-[0_6px_20px_rgba(15,23,42,0.08)] dark:shadow-[0_8px_24px_rgba(0,0,0,0.45)] overflow-visible origin-bottom',
+        isExiting ? 'apple-popover-exit' : 'apple-popover-enter'
+      )}
     >
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2 min-w-0">
+      {/* Single-Row Apple 2027 Voice HUD Capsule */}
+      <div className="px-3 py-2 flex items-center justify-between gap-2 flex-wrap sm:flex-nowrap">
+        {/* Left: Live 4-Bar Apple Blue Waveform / AI Spinner + Status + Elapsed Timer */}
+        <div className="flex items-center gap-2.5 min-w-0">
           {isTranscribingAi ? (
-            <SFArrowClockwise size={13} className="animate-spin text-[#0071e3] dark:text-[#409cff] shrink-0" />
+            <span className="w-6 h-6 rounded-full bg-[#0071e3]/12 dark:bg-[#0a84ff]/20 flex items-center justify-center shrink-0">
+              <SFArrowClockwise size={13} className="animate-spin text-[#0071e3] dark:text-[#2997ff]" />
+            </span>
           ) : (
-            <span className="relative flex h-2.5 w-2.5 shrink-0">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-500 opacity-75" />
-              <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-rose-500" />
+            <span
+              aria-hidden="true"
+              className="h-5 px-1 flex items-center gap-[2.5px] shrink-0"
+            >
+              {WAVE_WEIGHTS.map((weight, idx) => {
+                const scaleY = Math.min(1, Math.max(0.22, clampedLevel * weight + (idx % 2 === 0 ? 0.08 : 0.14)));
+                return (
+                  <span
+                    key={weight}
+                    className="w-[3px] h-4 rounded-full bg-[#0071e3] dark:bg-[#2997ff] origin-center transition-transform duration-100 ease-out transform-gpu"
+                    style={{ transform: `scaleY(${scaleY.toFixed(2)})` }}
+                  />
+                );
+              })}
             </span>
           )}
-          <span className="text-[12px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] truncate">
-            {isTranscribingAi
-              ? 'Đang chuyển giọng nói bằng Gemini AI...'
-              : engine === 'ai'
-                ? 'Đang ghi âm (nhấn Dừng để chép AI)...'
-                : 'Đang nghe...'}
-          </span>
+
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="text-[12.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] truncate">
+              {isTranscribingAi
+                ? 'Đang chép bằng Gemini AI...'
+                : engine === 'ai'
+                ? 'Đang ghi âm AI'
+                : 'Đang nghe'}
+            </span>
+            {!isTranscribingAi && (
+              <span className="text-[11.5px] font-semibold tabular-nums text-[#6e6e73] dark:text-[#a1a1a6] shrink-0">
+                {formatVoiceElapsed(elapsedSeconds)}
+              </span>
+            )}
+          </div>
         </div>
 
-        <div className="flex items-center gap-1.5 shrink-0">
+        {/* Right: Language Pill Dropdown + Engine Toggle + Apple Red Stop Pill */}
+        <div className="flex items-center gap-1.5 shrink-0 ml-auto">
+          {/* Compact Language Dropdown Pill */}
+          <div ref={langMenuRef} className="relative">
+            <button
+              type="button"
+              disabled={isTranscribingAi}
+              aria-haspopup="listbox"
+              aria-expanded={langMenuOpen}
+              onClick={() => setLangMenuOpen((prev) => !prev)}
+              title={`Ngôn ngữ nhận diện: ${currentLangOption.label}`}
+              className="h-9 sm:h-8 px-2.5 rounded-full bg-[#f5f5f7] dark:bg-[#2c2c2e] hover:bg-[#eaeaee] dark:hover:bg-[#363639] border border-black/[0.06] dark:border-white/[0.1] text-[12px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] inline-flex items-center gap-1 active:scale-95 transition-[background-color,transform] duration-micro ease-spring cursor-pointer disabled:opacity-50 touch-manipulation"
+            >
+              <span>{currentLangOption.shortLabel}</span>
+              <SFChevronDown
+                size={9.5}
+                className={cn(
+                  'text-[#6e6e73] dark:text-[#a1a1a6] transition-transform duration-micro ease-spring',
+                  langMenuOpen && 'rotate-180'
+                )}
+              />
+            </button>
+
+            {shouldRenderLangMenu && (
+              <div
+                role="listbox"
+                aria-label="Chọn ngôn ngữ nhập giọng nói"
+                className={cn(
+                  'absolute right-0 bottom-full mb-2 w-[188px] rounded-[16px] bg-white dark:bg-[#242426] border border-black/[0.08] dark:border-white/[0.12] shadow-fm-modal p-1.5 z-50 origin-bottom-right',
+                  isLangMenuExiting ? 'apple-popover-exit' : 'apple-popover-enter'
+                )}
+              >
+                {VOICE_LANGUAGE_OPTIONS.map((opt) => {
+                  const selected = opt.code === lang;
+                  return (
+                    <button
+                      key={opt.code}
+                      type="button"
+                      role="option"
+                      aria-selected={selected}
+                      onClick={() => {
+                        onChangeLang(opt.code);
+                        setLangMenuOpen(false);
+                      }}
+                      className={cn(
+                        'w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-[10px] text-[12.5px] transition-colors duration-micro cursor-pointer text-left',
+                        selected
+                          ? 'bg-[#0071e3]/12 dark:bg-[#0a84ff]/20 text-[#0071e3] dark:text-[#64d2ff] font-semibold'
+                          : 'text-[#1d1d1f] dark:text-[#f5f5f7] font-medium hover:bg-black/[0.05] dark:hover:bg-white/[0.08]'
+                      )}
+                    >
+                      <span className="truncate">{opt.label}</span>
+                      {selected && <SFCheckmark size={11} className="shrink-0" />}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* Engine Toggle Pill */}
           {!isTranscribingAi && isSpeechApiSupported && (
             <button
               type="button"
               onClick={() => onChangeEngine(engine === 'live' ? 'ai' : 'live')}
               className={cn(
-                'h-6 px-2 rounded-full text-[11px] font-semibold inline-flex items-center gap-1 border transition-colors duration-150 cursor-pointer',
+                'h-9 sm:h-8 px-2.5 rounded-full text-[12px] font-semibold inline-flex items-center gap-1 border active:scale-95 transition-[background-color,color,border-color,transform] duration-micro ease-spring cursor-pointer touch-manipulation',
                 engine === 'ai'
-                  ? 'bg-[#0071e3] text-white border-[#0071e3] dark:bg-[#0a84ff]'
-                  : 'bg-white dark:bg-[#2c2c2e] text-[#48484a] dark:text-[#d1d1d6] border-black/[0.08] dark:border-white/[0.1]'
+                  ? 'bg-[#0071e3] dark:bg-[#0a84ff] text-white border-transparent'
+                  : 'bg-[#f5f5f7] dark:bg-[#2c2c2e] text-[#1d1d1f] dark:text-[#f5f5f7] border-black/[0.06] dark:border-white/[0.1] hover:bg-[#eaeaee] dark:hover:bg-[#363639]'
               )}
-              title="Chuyển giữa nhận diện trực tiếp và chuyển giọng nói chuẩn xác bằng Gemini AI"
+              title="Chuyển giữa nhận diện Tức thì và AI Chuẩn (Gemini 4 Helium)"
             >
-              <SFSparkles size={10.5} />
-              <span>{engine === 'ai' ? 'Chuẩn xác AI' : 'Trực tiếp'}</span>
+              <SFSparkles size={11} />
+              <span>{engine === 'ai' ? 'AI Chuẩn' : 'Tức thì'}</span>
             </button>
           )}
 
+          {/* Apple System Red Stop Pill */}
           {isListening && (
             <button
               type="button"
               onClick={onStop}
-              className="h-6 px-2.5 rounded-full bg-rose-500 hover:bg-rose-600 text-white text-[11px] font-semibold inline-flex items-center gap-1 active:scale-95 transition-[transform,background-color] duration-150 ease-spring cursor-pointer"
+              className="h-10 sm:h-8 px-3.5 rounded-full bg-[#ff3b30] hover:bg-[#e5352b] dark:bg-[#ff453a] dark:hover:bg-[#ff5a52] text-white text-[12px] font-semibold inline-flex items-center gap-1.5 active:scale-95 transition-[transform,background-color] duration-micro ease-spring cursor-pointer touch-manipulation"
               aria-label="Dừng nhập giọng nói"
             >
               <SFStopFill size={9.5} />
@@ -94,32 +227,13 @@ export const QuickNoteVoiceBar: React.FC<QuickNoteVoiceBarProps> = ({
         </div>
       </div>
 
-      {/* Language Selector Chips */}
-      <div className="flex items-center gap-1 overflow-x-auto scrollbar-none">
-        <SFMicrophoneFill size={11} className="text-[#6e6e73] dark:text-[#98989f] shrink-0 mr-0.5" />
-        {VOICE_LANGUAGE_OPTIONS.map((opt) => (
-          <button
-            key={opt.code}
-            type="button"
-            disabled={isTranscribingAi}
-            onClick={() => onChangeLang(opt.code)}
-            className={cn(
-              'h-6 px-2 rounded-full text-[10.5px] font-semibold shrink-0 transition-colors duration-150 cursor-pointer disabled:opacity-50',
-              lang === opt.code
-                ? 'bg-[#1d1d1f] text-white dark:bg-[#f5f5f7] dark:text-[#1d1d1f]'
-                : 'bg-white dark:bg-[#2c2c2e] text-[#6e6e73] dark:text-[#a1a1a6] hover:text-[#1d1d1f] dark:hover:text-white'
-            )}
-            title={opt.label}
-          >
-            {opt.shortLabel}
-          </button>
-        ))}
-      </div>
-
+      {/* Hairline-Separated Live Interim Transcript Preview */}
       {interimText && (
-        <p className="text-[12px] text-[#48484a] dark:text-[#d1d1d6] italic leading-snug line-clamp-2">
-          {interimText}
-        </p>
+        <div className="px-3.5 py-2 border-t border-black/[0.06] dark:border-white/[0.08]">
+          <p className="text-[12.5px] text-[#48484a] dark:text-[#d1d1d6] italic leading-snug line-clamp-2">
+            {interimText}
+          </p>
+        </div>
       )}
     </div>
   );

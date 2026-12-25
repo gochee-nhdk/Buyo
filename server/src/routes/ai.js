@@ -1010,10 +1010,10 @@ async function handleAiRoute(req, res, pathname) {
 
     const langHint =
       language === 'auto'
-        ? 'Tự động nhận diện ngôn ngữ (ưu tiên tiếng Việt, tiếng Anh hoặc ngôn ngữ người nói sử dụng).'
-        : `Ngôn ngữ chính: ${language} (ưu tiên độ chính xác dấu tiếng Việt và thuật ngữ công việc nếu có).`;
+        ? 'Tự động nhận diện chính xác ngôn ngữ người nói (hỗ trợ đa ngôn ngữ và nói xen kẽ Việt-Anh tự nhiên).'
+        : `Ngôn ngữ chính: ${language} (ưu tiên chuẩn dấu thanh tiếng Việt và nhận diện tự nhiên khi người nói xen kẽ thuật ngữ tiếng Anh).`;
     const instruction =
-      `Chuyển đổi đoạn âm thanh sau thành văn bản sạch, đúng chính tả và dấu câu tự nhiên. ${langHint} Chỉ trả về duy nhất nội dung văn bản đã chuyển, không thêm lời giải thích, không bọc markdown.`;
+      `Chuyển đổi đoạn âm thanh sau thành văn bản sạch, chuẩn chính tả, chuẩn dấu thanh tiếng Việt và dấu câu tự nhiên. ${langHint} Giữ nguyên chuẩn xác các mã nghiệp vụ và số liệu nếu xuất hiện (ví dụ: PO, SKU, DC01, FM01, Excel, Zalo, số điện thoại, ngày tháng, số tiền VND). Không bịa thêm nội dung, không giải thích, không bọc markdown, chỉ trả về duy nhất đoạn văn bản đã chuyển.`;
 
     const deadline = Date.now() + OVERALL_TIME_BUDGET_MS;
     let attempts = 0;
@@ -1062,7 +1062,8 @@ async function handleAiRoute(req, res, pathname) {
                   },
                 ],
                 generationConfig: buildGeminiGenerationConfig(gm, {
-                  temperature: 0.1,
+                  temperature: 0,
+                  thinkingLevel: 'minimal',
                   maxOutputTokens: 2048,
                 }),
               }),

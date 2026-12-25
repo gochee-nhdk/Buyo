@@ -40,7 +40,7 @@ import { usePOStore } from '@/stores/po-store';
 import { ConfirmDeleteDialog } from '@/components/ui/ConfirmDeleteDialog';
 import { ErrorBoundary } from '@/components/ui/ErrorBoundary';
 import { PODetailDrawer } from './PODetailDrawer';
-import { POFolderBar, type POFolderStat } from './POFolderBar';
+import { POFolderBar, writeDraggedPOs, type POFolderStat } from './POFolderBar';
 import { POFolderModal } from './POFolderModal';
 import { POManualFormModal } from './POManualFormModal';
 import { POReminderSettingsModal } from './POReminderSettingsModal';
@@ -229,7 +229,6 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
     createFolder,
     updateFolder,
     deleteFolder,
-    assignPOToFolder,
     batchAssignPOsToFolder,
   } = usePOStore(
     useShallow((s) => ({
@@ -252,7 +251,6 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
       createFolder: s.createFolder,
       updateFolder: s.updateFolder,
       deleteFolder: s.deleteFolder,
-      assignPOToFolder: s.assignPOToFolder,
       batchAssignPOsToFolder: s.batchAssignPOsToFolder,
     }))
   );
@@ -946,6 +944,10 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
 
   const allVisibleChecked =
     filteredOrders.length > 0 && visibleCheckedIds.length === filteredOrders.length;
+  const someVisibleChecked = visibleCheckedIds.length > 0 && !allVisibleChecked;
+
+  const visibleCheckedIdsRef = useRef<string[]>(visibleCheckedIds);
+  visibleCheckedIdsRef.current = visibleCheckedIds;
 
   const handleToggleCheckAll = useCallback(() => {
     if (allVisibleChecked) {
@@ -954,6 +956,15 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
       setCheckedIds(new Set(filteredOrders.map((o) => o.id)));
     }
   }, [allVisibleChecked, filteredOrders]);
+
+  const handleDragStartPO = useCallback((e: React.DragEvent, poId: string) => {
+    const selected = visibleCheckedIdsRef.current;
+    if (selected.length > 1 && selected.includes(poId)) {
+      writeDraggedPOs(e.dataTransfer, selected);
+    } else {
+      writeDraggedPOs(e.dataTransfer, [poId]);
+    }
+  }, []);
 
   const handleBatchDelete = async () => {
     if (visibleCheckedIds.length === 0 || isBatchDeleting) return;
@@ -982,37 +993,97 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
     }
   };
 
-  const handleDropPOOnFolder = useCallback(
-    async (poId: string, targetFolderId: string | null) => {
+  const movePOsToFolderWithUndo = useCallback(
+    async (poIds: string[], targetFolderId: string | null) => {
+      const uniqueIds = Array.from(new Set(poIds.filter(Boolean)));
+      if (uniqueIds.length === 0) return;
+      const orderById = new Map(orders.map((o) => [o.id, o]));
+      const previousAssignments = new Map<string, string | null>();
+      for (const id of uniqueIds) {
+        const existing = orderById.get(id);
+        if (existing) {
+          previousAssignments.set(id, existing.folderId ?? null);
+        }
+      }
       try {
-        await assignPOToFolder(poId, targetFolderId);
+        await batchAssignPOsToFolder(uniqueIds, targetFolderId);
+        setCheckedIds(new Set());
         const folderName = targetFolderId
           ? folderById.get(targetFolderId)?.name || 'thư mục'
           : 'Chưa phân loại';
-        toast.success(`Đã chuyển đơn PO vào ${folderName}`);
+        const message = targetFolderId
+          ? `Đã chuyển ${uniqueIds.length} đơn PO vào thư mục ${folderName}`
+          : `Đã gỡ ${uniqueIds.length} đơn PO sang Chưa phân loại`;
+
+        toast(
+          (t) => (
+            <div className="flex items-center gap-3">
+              <span className="text-[13px] font-medium text-[#1d1d1f] dark:text-[#f5f5f7]">
+                {message}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  toast.dismiss(t.id);
+                  const groups = new Map<string | null, string[]>();
+                  for (const [id, prevFolderId] of previousAssignments.entries()) {
+                    const list = groups.get(prevFolderId) ?? [];
+                    list.push(id);
+                    groups.set(prevFolderId, list);
+                  }
+                  void Promise.all(
+                    Array.from(groups.entries()).map(([prevFolderId, ids]) =>
+                      batchAssignPOsToFolder(ids, prevFolderId)
+                    )
+                  )
+                    .then(() => {
+                      toast.success(`Đã hoàn tác chuyển ${uniqueIds.length} đơn PO`);
+                    })
+                    .catch(() => {
+                      toast.error('Không thể hoàn tác chuyển thư mục');
+                    });
+                }}
+                className="px-2.5 py-1 rounded-full bg-[#0071e3] hover:bg-[#0077ed] dark:bg-[#0a84ff] text-white text-[12px] font-semibold shrink-0 active:scale-95 transition-[background-color,transform] duration-150 cursor-pointer"
+              >
+                Hoàn tác
+              </button>
+            </div>
+          ),
+          { duration: 6000 }
+        );
       } catch {
         toast.error('Không thể chuyển thư mục cho đơn PO');
       }
     },
-    [assignPOToFolder, folderById]
+    [orders, batchAssignPOsToFolder, folderById]
+  );
+
+  const handleDropPOsOnFolder = useCallback(
+    async (poIds: string[], targetFolderId: string | null) => {
+      await movePOsToFolderWithUndo(poIds, targetFolderId);
+    },
+    [movePOsToFolderWithUndo]
   );
 
   const handleBatchMoveToFolder = useCallback(
     async (val: string) => {
       if (visibleCheckedIds.length === 0 || !val) return;
       const targetFolderId = val === '__none__' ? null : val;
+      await movePOsToFolderWithUndo(visibleCheckedIds, targetFolderId);
+    },
+    [visibleCheckedIds, movePOsToFolderWithUndo]
+  );
+
+  const handleTogglePinFolder = useCallback(
+    async (folder: POProjectFolder) => {
       try {
-        await batchAssignPOsToFolder(visibleCheckedIds, targetFolderId);
-        const folderName = targetFolderId
-          ? folderById.get(targetFolderId)?.name || 'thư mục'
-          : 'Chưa phân loại';
-        toast.success(`Đã chuyển ${visibleCheckedIds.length} đơn PO vào ${folderName}`);
-        setCheckedIds(new Set());
+        await updateFolder(folder.id, { pinned: !folder.pinned });
+        toast.success(folder.pinned ? `Đã bỏ ghim ${folder.name}` : `Đã ghim ${folder.name} lên đầu`);
       } catch {
-        toast.error('Không thể chuyển thư mục hàng loạt');
+        toast.error('Không thể cập nhật trạng thái ghim thư mục');
       }
     },
-    [visibleCheckedIds, batchAssignPOsToFolder, folderById]
+    [updateFolder]
   );
 
   const handleConfirmDeleteFolder = async () => {
@@ -1262,8 +1333,9 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
         }}
         onCreateFolder={() => setFolderModalState({ open: true, editingFolder: null })}
         onEditFolder={(folder) => setFolderModalState({ open: true, editingFolder: folder })}
+        onTogglePinFolder={handleTogglePinFolder}
         onDeleteFolder={(folder) => setDeletingFolder(folder)}
-        onDropPOOnFolder={handleDropPOOnFolder}
+        onDropPOsOnFolder={handleDropPOsOnFolder}
       />
 
       {/* Compact Apple 2027 Solid-Surface Metric Strip (symmetric 2x2 on mobile, 4-col on desktop) */}
@@ -1963,8 +2035,10 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
                 pageSize={PO_PAGE_SIZE}
                 loadMoreRef={loadMoreRef}
                 checkedIds={checkedIds}
+                visibleCheckedCount={visibleCheckedIds.length}
                 quickBusyId={quickBusyId}
                 allVisibleChecked={allVisibleChecked}
+                someVisibleChecked={someVisibleChecked}
                 openPopover={openPopover}
                 sortKey={sortKey}
                 sortDir={sortDir}
@@ -1981,6 +2055,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
                 onOpenColumnPopover={handleOpenColumnPopover}
                 onSelectPo={handleSelectPo}
                 onToggleCheck={handleToggleCheck}
+                onDragStartPO={handleDragStartPO}
                 onQuickMarkReceived={handleQuickMarkReceived}
                 onToggleUnreceivedChecked={handleToggleUnreceivedChecked}
                 onLoadMoreRows={handleLoadMoreRows}
@@ -1996,8 +2071,11 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
                   groupPageSize={SUPPLIER_GROUP_PAGE_SIZE}
                   loadMoreGroupsRef={loadMoreGroupsRef}
                   checkedIds={checkedIds}
+                  visibleCheckedCount={visibleCheckedIds.length}
+                  totalFilteredCount={filteredRows.length}
                   quickBusyId={quickBusyId}
                   allVisibleChecked={allVisibleChecked}
+                  someVisibleChecked={someVisibleChecked}
                   openPopover={openPopover}
                   sortKey={sortKey}
                   sortDir={sortDir}
@@ -2017,6 +2095,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
                   onCopySupplierZalo={handleCopySupplierZalo}
                   onSelectPo={handleSelectPo}
                   onToggleCheck={handleToggleCheck}
+                  onDragStartPO={handleDragStartPO}
                   onQuickMarkReceived={handleQuickMarkReceived}
                   onToggleUnreceivedChecked={handleToggleUnreceivedChecked}
                   onLoadMoreGroups={handleLoadMoreGroups}

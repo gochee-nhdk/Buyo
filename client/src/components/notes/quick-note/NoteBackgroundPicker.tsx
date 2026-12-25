@@ -25,8 +25,8 @@ interface NoteBackgroundPickerProps {
   onOpenChange?: (open: boolean) => void;
 }
 
-const POPOVER_DESKTOP_WIDTH = 376;
-const POPOVER_PREFERRED_HEIGHT = 368;
+const POPOVER_DESKTOP_WIDTH = 340;
+const POPOVER_PREFERRED_HEIGHT = 292;
 
 function toSentenceCase(value: string): string {
   if (!value) return value;
@@ -42,10 +42,9 @@ export const NoteBackgroundPicker: React.FC<NoteBackgroundPickerProps> = ({
   onOpenChange,
 }) => {
   const [open, setOpen] = useState(false);
-  const [hoveredStyle, setHoveredStyle] = useState<QuickNoteBackgroundStyle | null>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
-  const presence = useAnimatedPresence(open, 180);
+  const presence = useAnimatedPresence(open, 160);
 
   const resolvedColor = resolveNoteColor(activeColor, 'none');
   const resolvedStyle = resolveNoteBackgroundStyle(activeStyle);
@@ -56,7 +55,6 @@ export const NoteBackgroundPicker: React.FC<NoteBackgroundPickerProps> = ({
 
   const setPickerOpen = (next: boolean) => {
     setOpen(next);
-    if (!next) setHoveredStyle(null);
     onOpenChange?.(next);
   };
 
@@ -100,8 +98,6 @@ export const NoteBackgroundPicker: React.FC<NoteBackgroundPickerProps> = ({
 
   const activeMeta =
     NOTE_BACKGROUND_STYLES.find((item) => item.id === resolvedStyle) || NOTE_BACKGROUND_STYLES[0];
-  const footerMeta =
-    (hoveredStyle && NOTE_BACKGROUND_STYLES.find((item) => item.id === hoveredStyle)) || activeMeta;
 
   return (
     <>
@@ -120,7 +116,6 @@ export const NoteBackgroundPicker: React.FC<NoteBackgroundPickerProps> = ({
         aria-haspopup="dialog"
         aria-expanded={open}
       >
-        {/* Active color swatch indicator */}
         <span
           aria-hidden="true"
           className={cn(
@@ -135,7 +130,6 @@ export const NoteBackgroundPicker: React.FC<NoteBackgroundPickerProps> = ({
           )}
         </span>
 
-        {/* Pattern icon */}
         <svg
           width="13"
           height="13"
@@ -184,103 +178,89 @@ export const NoteBackgroundPicker: React.FC<NoteBackgroundPickerProps> = ({
               transformOrigin: `${coords.originX} ${coords.originY}`,
             }}
             className={cn(
-              'z-picker rounded-[24px] bg-white dark:bg-[#1c1c1e] p-4 overflow-y-auto shadow-[0_24px_60px_-12px_rgba(0,0,0,0.22),0_4px_16px_rgba(0,0,0,0.06),0_0_0_0.5px_rgba(0,0,0,0.08),inset_0_1px_0_rgba(255,255,255,0.85)] dark:shadow-[0_28px_64px_-12px_rgba(0,0,0,0.72),0_0_0_0.5px_rgba(255,255,255,0.12),inset_0_1px_0_rgba(255,255,255,0.08)]',
+              'z-picker rounded-[22px] bg-white dark:bg-[#1c1c1e] p-3.5 overflow-y-auto shadow-[0_24px_56px_-12px_rgba(0,0,0,0.22),0_4px_16px_rgba(0,0,0,0.06),0_0_0_0.5px_rgba(0,0,0,0.08)] dark:shadow-[0_28px_60px_-12px_rgba(0,0,0,0.72),0_0_0_0.5px_rgba(255,255,255,0.12)]',
               presence.isExiting ? 'apple-popover-exit pointer-events-none' : 'apple-popover-enter'
             )}
           >
-            {/* Header */}
-            <div className="flex items-center justify-between gap-2 mb-3.5">
-              <p className="text-[15px] font-semibold tracking-[-0.02em] text-[#1d1d1f] dark:text-[#f5f5f7]">
+            {/* Compact Header */}
+            <div className="flex items-center justify-between gap-2 mb-3 px-0.5">
+              <p className="text-[14px] font-semibold tracking-[-0.02em] text-[#1d1d1f] dark:text-[#f5f5f7]">
                 Nền ghi chú
               </p>
-              <button
-                type="button"
-                data-testid="note-bg-reset-default"
-                disabled={!isCustomAppearance}
-                onClick={() => onResetDefault()}
-                className={cn(
-                  'h-7 px-3 rounded-full text-[12px] font-medium tracking-[-0.01em] transition-[transform,background-color,color] duration-150 ease-snappy shrink-0',
-                  isCustomAppearance
-                    ? 'text-[#0071e3] dark:text-[#64d2ff] bg-[#0071e3]/[0.09] dark:bg-[#2997ff]/18 hover:bg-[#0071e3]/[0.15] dark:hover:bg-[#2997ff]/26 cursor-pointer active:scale-[0.96]'
-                    : 'text-[#aeaeb2] dark:text-[#636366] bg-[#f5f5f7] dark:bg-white/[0.05] cursor-default'
-                )}
-              >
-                Mặc định
-              </button>
+              {isCustomAppearance && (
+                <button
+                  type="button"
+                  data-testid="note-bg-reset-default"
+                  onClick={() => onResetDefault()}
+                  className="h-7 px-2.5 rounded-full text-[12px] font-medium tracking-[-0.01em] text-[#0071e3] dark:text-[#2997ff] hover:bg-[#0071e3]/[0.08] dark:hover:bg-[#0a84ff]/16 transition-[transform,background-color] duration-150 ease-snappy shrink-0 cursor-pointer active:scale-[0.96] touch-manipulation"
+                >
+                  Mặc định
+                </button>
+              )}
             </div>
 
-            {/* Section 1: Tonal Color Well */}
-            <div className="mb-4">
-              <div className="flex items-center justify-between mb-2 px-0.5">
-                <span className="text-[12px] font-semibold tracking-[-0.01em] text-[#1d1d1f] dark:text-[#f5f5f7]">
-                  Màu nền
-                </span>
-                <span className="text-[12px] font-medium tracking-[-0.01em] text-[#6e6e73] dark:text-[#a1a1a6]">
-                  {colorDisplayLabel}
-                </span>
-              </div>
-              <div className="rounded-[16px] bg-[#f5f5f7] dark:bg-[#2c2c2e]/85 px-3 py-2.5 flex items-center justify-between gap-2">
-                {NOTE_COLOR_ORDER.map((c) => {
-                  const isSelected = resolvedColor === c;
-                  const meta = COLOR_MAP[c];
-                  const isNeutral = c === 'none';
-                  const swatchLabel = toSentenceCase(meta.label);
-                  return (
-                    <button
-                      key={c}
-                      type="button"
-                      data-testid={`note-color-option-${c}`}
-                      aria-label={`Chọn màu ${meta.label}`}
-                      aria-pressed={isSelected}
-                      title={isNeutral ? 'Không màu' : `Màu ${meta.label}`}
-                      onClick={() => onSelectColor(c)}
-                      className={cn(
-                        'relative w-7 h-7 rounded-full flex items-center justify-center transition-[transform,box-shadow,opacity] duration-200 ease-spring cursor-pointer active:scale-90',
-                        isNeutral
-                          ? 'bg-white dark:bg-[#3a3a3c] shadow-[inset_0_0_0_1px_rgba(0,0,0,0.12),0_1px_2px_rgba(0,0,0,0.05)] dark:shadow-[inset_0_0_0_1px_rgba(255,255,255,0.2)]'
-                          : cn(
-                              meta.dot,
-                              'shadow-[inset_0_1px_1px_rgba(255,255,255,0.35),inset_0_-1px_2px_rgba(0,0,0,0.1),0_1px_2px_rgba(0,0,0,0.08)]'
-                            ),
-                        isSelected
-                          ? cn(
-                              'scale-105 ring-[2px] ring-offset-[2.5px] ring-offset-[#f5f5f7] dark:ring-offset-[#2c2c2e]',
-                              meta.activeRing
-                            )
-                          : 'opacity-90 hover:opacity-100 hover:scale-110'
-                      )}
-                    >
-                      <span className="sr-only">{swatchLabel}</span>
-                      {isNeutral && !isSelected && (
-                        <span
-                          aria-hidden="true"
-                          className="w-3.5 h-[1.5px] -rotate-45 rounded-full bg-[#8e8e93] dark:bg-[#98989f]"
-                        />
-                      )}
-                      {isSelected && (
-                        <SFCheckmark
-                          size={11.5}
-                          className={cn(
-                            isNeutral
-                              ? 'text-[#1d1d1f] dark:text-[#f5f5f7]'
-                              : 'text-white drop-shadow-[0_1px_1px_rgba(0,0,0,0.25)]'
-                          )}
-                        />
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
+            {/* Compact Color Swatch Tray */}
+            <div className="mb-3.5 rounded-[15px] bg-[#f5f5f7] dark:bg-[#2c2c2e] p-1.5 flex items-center justify-between gap-1.5">
+              {NOTE_COLOR_ORDER.map((c) => {
+                const isSelected = resolvedColor === c;
+                const meta = COLOR_MAP[c];
+                const isNeutral = c === 'none';
+                const swatchLabel = toSentenceCase(meta.label);
+                return (
+                  <button
+                    key={c}
+                    type="button"
+                    data-testid={`note-color-option-${c}`}
+                    aria-label={isNeutral ? 'Không màu' : `Chọn màu ${meta.label}`}
+                    aria-pressed={isSelected}
+                    title={isNeutral ? 'Không màu' : `Màu ${meta.label}`}
+                    onClick={() => onSelectColor(c)}
+                    className={cn(
+                      'relative w-8 h-8 sm:w-7 sm:h-7 rounded-full flex items-center justify-center transition-[transform,box-shadow,opacity] duration-150 ease-spring cursor-pointer active:scale-90 touch-manipulation',
+                      isNeutral
+                        ? 'bg-white dark:bg-[#3a3a3c] shadow-[inset_0_0_0_1px_rgba(0,0,0,0.14)] dark:shadow-[inset_0_0_0_1px_rgba(255,255,255,0.22)]'
+                        : cn(
+                            meta.dot,
+                            'shadow-[inset_0_1px_1px_rgba(255,255,255,0.32),inset_0_-1px_2px_rgba(0,0,0,0.1)]'
+                          ),
+                      isSelected
+                        ? cn(
+                            'scale-105 ring-2 ring-offset-2 ring-offset-[#f5f5f7] dark:ring-offset-[#2c2c2e]',
+                            meta.activeRing
+                          )
+                        : 'opacity-90 hover:opacity-100 hover:scale-105'
+                    )}
+                  >
+                    <span className="sr-only">{swatchLabel}</span>
+                    {isNeutral && !isSelected && (
+                      <span
+                        aria-hidden="true"
+                        className="w-3.5 h-[1.5px] -rotate-45 rounded-full bg-[#8e8e93] dark:bg-[#98989f]"
+                      />
+                    )}
+                    {isSelected && (
+                      <SFCheckmark
+                        size={11}
+                        className={cn(
+                          isNeutral
+                            ? 'text-[#1d1d1f] dark:text-[#f5f5f7]'
+                            : 'text-white'
+                        )}
+                      />
+                    )}
+                  </button>
+                );
+              })}
             </div>
 
-            {/* Section 2: Borderless Hero Pattern Grid */}
+            {/* Clean 4x2 Pattern Grid */}
             <div>
-              <div className="flex items-center justify-between mb-2.5 px-0.5">
-                <span className="text-[12px] font-semibold tracking-[-0.01em] text-[#1d1d1f] dark:text-[#f5f5f7]">
+              <div className="mb-2 px-0.5">
+                <span className="text-[11.5px] font-semibold tracking-[-0.01em] text-[#6e6e73] dark:text-[#98989f]">
                   Kiểu nền
                 </span>
               </div>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-x-2.5 gap-y-3">
+              <div className="grid grid-cols-4 gap-x-2 gap-y-2.5">
                 {NOTE_BACKGROUND_STYLES.map((item) => {
                   const isSelected = resolvedStyle === item.id;
                   return (
@@ -290,36 +270,33 @@ export const NoteBackgroundPicker: React.FC<NoteBackgroundPickerProps> = ({
                       data-testid={`note-bg-option-${item.id}`}
                       aria-pressed={isSelected}
                       title={item.description}
-                      onMouseEnter={() => setHoveredStyle(item.id)}
-                      onMouseLeave={() => setHoveredStyle(null)}
-                      onFocus={() => setHoveredStyle(item.id)}
-                      onBlur={() => setHoveredStyle(null)}
                       onClick={() => onSelectStyle(item.id)}
-                      className="group flex flex-col items-center gap-1.5 rounded-[14px] focus-visible:outline-none cursor-pointer active:scale-[0.96] transition-transform duration-150 ease-snappy"
+                      className="group flex flex-col items-center gap-1 rounded-[12px] focus-visible:outline-none cursor-pointer active:scale-[0.96] transition-transform duration-150 ease-snappy touch-manipulation"
                     >
                       <div
                         style={accentVars}
                         className={cn(
-                          'apple-note-bg-preview relative h-[58px] w-full rounded-[13px] overflow-hidden px-2.5 py-2.5 flex flex-col justify-center gap-[4.5px] transition-[transform,box-shadow] duration-200 ease-spring',
+                          'apple-note-bg-preview relative h-[52px] w-full rounded-[12px] overflow-hidden px-2 py-2 flex flex-col justify-center gap-[4px] transition-[transform,box-shadow] duration-150 ease-spring',
                           palette.canvasBg,
                           getNoteBackgroundClassName(item.id),
                           isSelected
-                            ? 'ring-[2.5px] ring-[#0071e3] dark:ring-[#2997ff] ring-offset-2 ring-offset-white dark:ring-offset-[#1c1c1e] shadow-[0_6px_16px_-4px_rgba(0,113,227,0.22)]'
-                            : 'shadow-[0_1px_3px_rgba(0,0,0,0.06),0_0_0_0.5px_rgba(0,0,0,0.08)] dark:shadow-[0_2px_6px_rgba(0,0,0,0.35),0_0_0_0.5px_rgba(255,255,255,0.12)] group-hover:-translate-y-[1.5px] group-hover:shadow-[0_6px_14px_-4px_rgba(0,0,0,0.12),0_0_0_0.5px_rgba(0,0,0,0.12)] dark:group-hover:shadow-[0_6px_16px_-4px_rgba(0,0,0,0.55),0_0_0_0.5px_rgba(255,255,255,0.18)]'
+                            ? 'ring-2 ring-[#0071e3] dark:ring-[#2997ff] ring-offset-1 ring-offset-white dark:ring-offset-[#1c1c1e]'
+                            : 'shadow-[0_1px_2px_rgba(0,0,0,0.06),0_0_0_0.5px_rgba(0,0,0,0.09)] dark:shadow-[0_1px_4px_rgba(0,0,0,0.35),0_0_0_0.5px_rgba(255,255,255,0.12)] group-hover:-translate-y-[1px]'
                         )}
                       >
-                        <span className="block h-[2.5px] w-[54%] rounded-full bg-[#1d1d1f]/50 dark:bg-[#f5f5f7]/60" />
-                        <span className="block h-[2px] w-[78%] rounded-full bg-[#1d1d1f]/22 dark:bg-[#f5f5f7]/28" />
-                        <span className="block h-[2px] w-[42%] rounded-full bg-[#1d1d1f]/16 dark:bg-[#f5f5f7]/20" />
+                        <span className="block h-[2px] w-[52%] rounded-full bg-[#1d1d1f]/45 dark:bg-[#f5f5f7]/55" />
+                        <span className="block h-[2px] w-[76%] rounded-full bg-[#1d1d1f]/20 dark:bg-[#f5f5f7]/25" />
+                        <span className="block h-[2px] w-[40%] rounded-full bg-[#1d1d1f]/14 dark:bg-[#f5f5f7]/18" />
                         {isSelected && (
-                          <span className="absolute top-1.5 right-1.5 w-[17px] h-[17px] rounded-full bg-[#0071e3] dark:bg-[#2997ff] text-white flex items-center justify-center shadow-[0_2px_6px_rgba(0,113,227,0.35)]">
-                            <SFCheckmark size={9.5} />
-                          </span>
+                          <span
+                            aria-hidden="true"
+                            className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#0071e3] dark:bg-[#2997ff]"
+                          />
                         )}
                       </div>
                       <span
                         className={cn(
-                          'text-center text-[11.5px] leading-tight whitespace-nowrap tracking-[-0.01em] transition-colors duration-150',
+                          'text-center text-[11px] leading-tight whitespace-nowrap tracking-[-0.01em] transition-colors duration-150',
                           isSelected
                             ? 'font-semibold text-[#0071e3] dark:text-[#64d2ff]'
                             : 'font-medium text-[#3a3a3c] dark:text-[#d1d1d6] group-hover:text-[#1d1d1f] dark:group-hover:text-[#f5f5f7]'
@@ -331,16 +308,6 @@ export const NoteBackgroundPicker: React.FC<NoteBackgroundPickerProps> = ({
                   );
                 })}
               </div>
-            </div>
-
-            {/* Stable Tonal Info Capsule (zero height jitter on hover) */}
-            <div className="mt-3.5 rounded-[12px] bg-[#f5f5f7] dark:bg-[#2c2c2e]/75 px-3 py-2 min-h-[46px] flex items-center">
-              <p className="text-[11.5px] leading-[1.4] tracking-[-0.005em] text-[#6e6e73] dark:text-[#a1a1a6]">
-                <span className="font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
-                  {footerMeta.label}:
-                </span>{' '}
-                {footerMeta.description}
-              </p>
             </div>
           </div>,
           document.body

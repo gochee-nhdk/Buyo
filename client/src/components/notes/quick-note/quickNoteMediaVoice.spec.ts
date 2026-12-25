@@ -48,13 +48,16 @@ describe('Quick Note strict image vs document separation', () => {
 });
 
 describe('Vietnamese spoken punctuation normalization', () => {
-  it('converts spoken Vietnamese punctuation cues cleanly', () => {
+  it('converts explicit spoken Vietnamese punctuation commands while preserving natural words', () => {
     expect(
-      applyVietnameseSpokenPunctuation('Gửi báo giá phẩy xác nhận giao hàng chấm hỏi', 'vi-VN')
+      applyVietnameseSpokenPunctuation('Gửi báo giá dấu phẩy xác nhận giao hàng dấu chấm hỏi', 'vi-VN')
     ).toBe('Gửi báo giá, xác nhận giao hàng?');
     expect(
-      applyVietnameseSpokenPunctuation('Mục một hai chấm kiểm kho xuống dòng Mục ba chấm', 'vi-VN')
+      applyVietnameseSpokenPunctuation('Mục một dấu hai chấm kiểm kho xuống dòng Mục ba dấu chấm', 'vi-VN')
     ).toBe('Mục một: kiểm kho\nMục ba.');
+    expect(
+      applyVietnameseSpokenPunctuation('mua thêm nước chấm và chấm công', 'vi-VN')
+    ).toBe('Mua thêm nước chấm và chấm công');
   });
 
   it('does not alter English transcripts when language is en-US', () => {

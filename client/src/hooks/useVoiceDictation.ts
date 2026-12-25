@@ -16,14 +16,15 @@ export const VOICE_LANGUAGE_OPTIONS: VoiceLanguageOption[] = [
   { code: 'zh-CN', shortLabel: 'ZH', label: '中文' },
   { code: 'ja-JP', shortLabel: 'JA', label: '日本語' },
   { code: 'ko-KR', shortLabel: 'KO', label: '한국어' },
-  { code: 'auto', shortLabel: 'Tự động', label: 'Tự động nhận diện' },
+  { code: 'auto', shortLabel: 'Đa ngôn ngữ', label: 'Đa ngôn ngữ (Tự động)' },
 ];
 
-interface SpeechRecognitionAlternativeLike {
+export interface SpeechRecognitionAlternativeLike {
   transcript: string;
+  confidence?: number;
 }
 
-interface SpeechRecognitionResultLike {
+export interface SpeechRecognitionResultLike {
   isFinal: boolean;
   length: number;
   [index: number]: SpeechRecognitionAlternativeLike;
@@ -67,7 +68,95 @@ function getSpeechRecognitionCtor(): SpeechRecognitionCtor | null {
 }
 
 /**
- * Normalizes spoken Vietnamese punctuation cues cleanly without regex backtracking.
+ * Picks the highest-confidence non-empty alternative from a SpeechRecognitionResult.
+ */
+export function pickBestAlternative(result: SpeechRecognitionResultLike | undefined): string {
+  if (!result || !result.length) return '';
+  let bestText = '';
+  let bestConfidence = -1;
+  const count = Math.min(result.length, 5);
+  for (let i = 0; i < count; i += 1) {
+    const alt = result[i];
+    const text = (alt?.transcript || '').trim();
+    if (!text) continue;
+    const conf = typeof alt?.confidence === 'number' && alt.confidence > 0 ? alt.confidence : 0;
+    if (!bestText || conf > bestConfidence) {
+      bestText = text;
+      bestConfidence = conf;
+    }
+  }
+  return bestText;
+}
+
+/**
+ * Removes duplicate or overlapping suffix-prefix repetitions emitted by mobile
+ * browsers (iOS Safari / Android Chrome) across consecutive recognition chunks.
+ */
+export function deduplicateTranscriptChunk(prevCommitted: string, nextChunk: string): string {
+  const next = String(nextChunk || '').trim();
+  if (!next) return '';
+  const prev = String(prevCommitted || '').trim();
+  if (!prev) return next;
+
+  const prevLower = prev.toLowerCase();
+  const nextLower = next.toLowerCase();
+
+  // Exact repeat or already contained at tail of previous committed segment
+  if (prevLower === nextLower || prevLower.endsWith(nextLower)) {
+    return '';
+  }
+
+  // Word-level suffix-prefix overlap detection (capped to prevent O(n^2) on long strings)
+  const prevWords = prev.split(/\s+/);
+  const nextWords = next.split(/\s+/);
+  const maxOverlap = Math.min(prevWords.length, nextWords.length, 24);
+
+  for (let overlap = maxOverlap; overlap >= 1; overlap -= 1) {
+    let matched = true;
+    for (let i = 0; i < overlap; i += 1) {
+      if (
+        prevWords[prevWords.length - overlap + i].toLowerCase() !==
+        nextWords[i].toLowerCase()
+      ) {
+        matched = false;
+        break;
+      }
+    }
+    if (matched) {
+      return nextWords.slice(overlap).join(' ').trim();
+    }
+  }
+
+  return next;
+}
+
+/**
+ * Capitalizes sentence starts after terminal punctuation or newlines (Unicode safe).
+ */
+function capitalizeSentenceStarts(text: string): string {
+  if (!text) return '';
+  let result = '';
+  let shouldCap = true;
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i];
+    if (shouldCap && /\p{L}/u.test(ch)) {
+      result += ch.toLocaleUpperCase('vi-VN');
+      shouldCap = false;
+      continue;
+    }
+    result += ch;
+    if (ch === '.' || ch === '?' || ch === '!' || ch === '\n') {
+      shouldCap = true;
+    } else if (/\S/.test(ch)) {
+      shouldCap = false;
+    }
+  }
+  return result;
+}
+
+/**
+ * Normalizes ONLY explicit, unambiguous spoken Vietnamese punctuation commands
+ * (never bare "chấm" or "phẩy", preserving natural words like "nước chấm", "chấm công").
  */
 export function applyVietnameseSpokenPunctuation(rawText: string, lang: VoiceDictationLang): string {
   const trimmed = String(rawText || '').trim();
@@ -75,23 +164,52 @@ export function applyVietnameseSpokenPunctuation(rawText: string, lang: VoiceDic
   if (lang !== 'vi-VN' && lang !== 'auto') return trimmed;
 
   const replacements: Array<[RegExp, string]> = [
-    [/\s+xuống dòng(?=\s|$)/gi, '\n'],
-    [/\s+chấm hỏi(?=\s|$)/gi, '?'],
-    [/\s+chấm than(?=\s|$)/gi, '!'],
-    [/\s+hai chấm(?=\s|$)/gi, ':'],
-    [/\s+chấm phẩy(?=\s|$)/gi, ';'],
-    [/\s+phẩy(?=\s|$)/gi, ','],
-    [/\s+chấm(?=\s|$)/gi, '.'],
+    [/(?:^|\s+)(?:xuống dòng|dòng mới)(?=\s|$|[.,!?;:])/gi, '\n'],
+    [/(?:^|\s+)dấu chấm hỏi(?=\s|$)/gi, '?'],
+    [/(?:^|\s+)dấu chấm than(?=\s|$)/gi, '!'],
+    [/(?:^|\s+)dấu chấm phẩy(?=\s|$)/gi, ';'],
+    [/(?:^|\s+)dấu hai chấm(?=\s|$)/gi, ':'],
+    [/(?:^|\s+)dấu phẩy(?=\s|$)/gi, ','],
+    [/(?:^|\s+)dấu chấm(?=\s|$)/gi, '.'],
   ];
 
   let out = trimmed;
   for (const [pattern, symbol] of replacements) {
     out = out.replace(pattern, symbol);
   }
-  return out
+
+  out = out
     .replace(/\n[ \t]+/g, '\n')
+    .replace(/[ \t]+\n/g, '\n')
     .replace(/[ \t]+([,.;:!?])/g, '$1')
+    .replace(/([,.;:!?])([^\s\n,.;:!?])/g, '$1 $2')
+    .replace(/[ \t]{2,}/g, ' ')
     .trim();
+
+  return capitalizeSentenceStarts(out);
+}
+
+export function formatVoiceElapsed(totalSeconds: number): string {
+  const safe = Math.max(0, Math.floor(totalSeconds));
+  const mins = Math.floor(safe / 60);
+  const secs = safe % 60;
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
+
+/**
+ * Pure flush-on-stop helper: deduplicates and formats any uncommitted interim
+ * words so zero final words are lost when the user presses Stop or auto-end fires.
+ */
+export function flushPendingTranscript(
+  pendingInterim: string,
+  lastCommitted: string,
+  lang: VoiceDictationLang
+): string {
+  const pending = String(pendingInterim || '').trim();
+  if (!pending) return '';
+  const deduped = deduplicateTranscriptChunk(lastCommitted, pending);
+  if (!deduped) return '';
+  return applyVietnameseSpokenPunctuation(deduped, lang);
 }
 
 function readStoredGeminiKeys(): string[] {
@@ -111,6 +229,14 @@ function readStoredGeminiKeys(): string[] {
     // Ignore storage read errors
   }
   return [];
+}
+
+function resolveAutoLiveLocale(): string {
+  if (typeof navigator !== 'undefined' && navigator.language) {
+    const nav = navigator.language.trim();
+    if (nav) return nav;
+  }
+  return 'vi-VN';
 }
 
 function blobToDataUrl(blob: Blob): Promise<string> {
@@ -133,13 +259,24 @@ export function useVoiceDictation({ onFinalTranscript, onError }: UseVoiceDictat
   const [isListening, setIsListening] = useState(false);
   const [isTranscribingAi, setIsTranscribingAi] = useState(false);
   const [interimText, setInterimText] = useState('');
+  const [audioLevel, setAudioLevel] = useState(0);
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const mediaStreamRef = useRef<MediaStream | null>(null);
+  const audioContextRef = useRef<AudioContext | null>(null);
+  const analyserRef = useRef<AnalyserNode | null>(null);
+  const rafIdRef = useRef<number | null>(null);
+  const restartTimerRef = useRef<number | null>(null);
+  const elapsedTimerRef = useRef<number | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
   const shouldKeepListeningRef = useRef(false);
+  const latestInterimRef = useRef('');
+  const lastCommittedSegmentRef = useRef('');
+  const processedResultIndexRef = useRef(0);
+  const activeLangRef = useRef<VoiceDictationLang>('vi-VN');
   const onFinalRef = useRef(onFinalTranscript);
   const onErrorRef = useRef(onError);
   onFinalRef.current = onFinalTranscript;
@@ -152,7 +289,90 @@ export function useVoiceDictation({ onFinalTranscript, onError }: UseVoiceDictat
     onErrorRef.current?.(msg);
   }, []);
 
+  const clearTimers = useCallback(() => {
+    if (restartTimerRef.current !== null) {
+      window.clearTimeout(restartTimerRef.current);
+      restartTimerRef.current = null;
+    }
+    if (elapsedTimerRef.current !== null) {
+      window.clearInterval(elapsedTimerRef.current);
+      elapsedTimerRef.current = null;
+    }
+  }, []);
+
+  const stopAudioMeter = useCallback(() => {
+    if (rafIdRef.current !== null) {
+      window.cancelAnimationFrame(rafIdRef.current);
+      rafIdRef.current = null;
+    }
+    analyserRef.current = null;
+    const ctx = audioContextRef.current;
+    audioContextRef.current = null;
+    if (ctx) {
+      void ctx.close().catch(() => {
+        // Ignore close errors
+      });
+    }
+    setAudioLevel(0);
+  }, []);
+
+  const startElapsedTimer = useCallback(() => {
+    if (elapsedTimerRef.current !== null) {
+      window.clearInterval(elapsedTimerRef.current);
+    }
+    setElapsedSeconds(0);
+    elapsedTimerRef.current = window.setInterval(() => {
+      setElapsedSeconds((prev) => prev + 1);
+    }, 1000);
+  }, []);
+
+  const startStreamAudioMeter = useCallback(
+    (stream: MediaStream) => {
+      stopAudioMeter();
+      if (typeof window === 'undefined') return;
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!AudioCtx) return;
+      try {
+        const ctx = new AudioCtx();
+        const source = ctx.createMediaStreamSource(stream);
+        const analyser = ctx.createAnalyser();
+        analyser.fftSize = 256;
+        analyser.smoothingTimeConstant = 0.72;
+        source.connect(analyser);
+
+        audioContextRef.current = ctx;
+        analyserRef.current = analyser;
+        const buffer = new Uint8Array(analyser.frequencyBinCount);
+        let lastFrameAt = 0;
+
+        const tick = (now: number) => {
+          if (!analyserRef.current) return;
+          if (now - lastFrameAt >= 48) {
+            lastFrameAt = now;
+            analyserRef.current.getByteTimeDomainData(buffer);
+            let sumSq = 0;
+            for (let i = 0; i < buffer.length; i += 1) {
+              const norm = (buffer[i] - 128) / 128;
+              sumSq += norm * norm;
+            }
+            const rms = Math.sqrt(sumSq / buffer.length);
+            const scaled = Math.min(1, Math.max(0.08, rms * 4.2));
+            setAudioLevel(scaled);
+          }
+          rafIdRef.current = window.requestAnimationFrame(tick);
+        };
+        rafIdRef.current = window.requestAnimationFrame(tick);
+      } catch {
+        // Fallback silently if AudioContext is restricted
+      }
+    },
+    [stopAudioMeter]
+  );
+
   const stopMediaTracks = useCallback(() => {
+    stopAudioMeter();
     const stream = mediaStreamRef.current;
     mediaStreamRef.current = null;
     if (stream) {
@@ -164,11 +384,34 @@ export function useVoiceDictation({ onFinalTranscript, onError }: UseVoiceDictat
         }
       });
     }
+  }, [stopAudioMeter]);
+
+  const commitTranscript = useCallback((rawChunk: string, activeLang: VoiceDictationLang) => {
+    const deduped = deduplicateTranscriptChunk(lastCommittedSegmentRef.current, rawChunk);
+    if (!deduped) return;
+    const formatted = applyVietnameseSpokenPunctuation(deduped, activeLang);
+    if (!formatted) return;
+    lastCommittedSegmentRef.current = formatted;
+    onFinalRef.current(formatted);
+  }, []);
+
+  const flushUncommittedInterim = useCallback((activeLang: VoiceDictationLang) => {
+    const pending = latestInterimRef.current;
+    latestInterimRef.current = '';
+    setInterimText('');
+    const flushed = flushPendingTranscript(pending, lastCommittedSegmentRef.current, activeLang);
+    if (flushed) {
+      lastCommittedSegmentRef.current = flushed;
+      onFinalRef.current(flushed);
+    }
   }, []);
 
   const stop = useCallback(() => {
     shouldKeepListeningRef.current = false;
-    setInterimText('');
+    clearTimers();
+
+    // Flush any uncommitted interim words so zero final words are lost on Stop
+    flushUncommittedInterim(activeLangRef.current);
 
     if (recognitionRef.current) {
       const rec = recognitionRef.current;
@@ -181,6 +424,7 @@ export function useVoiceDictation({ onFinalTranscript, onError }: UseVoiceDictat
       } catch {
         // Ignore stop errors
       }
+      stopAudioMeter();
       setIsListening(false);
     }
 
@@ -202,48 +446,70 @@ export function useVoiceDictation({ onFinalTranscript, onError }: UseVoiceDictat
 
     stopMediaTracks();
     setIsListening(false);
-  }, [stopMediaTracks]);
+  }, [clearTimers, flushUncommittedInterim, stopAudioMeter, stopMediaTracks]);
 
   const startLiveSpeech = useCallback(
-    (activeLang: VoiceDictationLang) => {
+    (activeLang: VoiceDictationLang, preserveSession = false) => {
       const Ctor = getSpeechRecognitionCtor();
       if (!Ctor) {
-        reportError('Trình duyệt này chưa hỗ trợ nhận diện giọng nói trực tiếp. Hãy chuyển sang chế độ Chuẩn xác AI.');
+        reportError('Trình duyệt này chưa hỗ trợ nhận diện giọng nói tức thì. Hãy chuyển sang chế độ AI Chuẩn.');
         return;
       }
 
-      setErrorMessage(null);
-      setInterimText('');
+      if (!preserveSession) {
+        setErrorMessage(null);
+        setInterimText('');
+        latestInterimRef.current = '';
+        lastCommittedSegmentRef.current = '';
+        startElapsedTimer();
+      }
+
+      processedResultIndexRef.current = 0;
+      activeLangRef.current = activeLang;
       shouldKeepListeningRef.current = true;
 
       const recognition = new Ctor();
-      recognition.lang = activeLang === 'auto' ? 'vi-VN' : activeLang;
+      recognition.lang = activeLang === 'auto' ? resolveAutoLiveLocale() : activeLang;
       recognition.continuous = true;
       recognition.interimResults = true;
-      recognition.maxAlternatives = 1;
+      recognition.maxAlternatives = 3;
 
       recognition.onstart = () => {
         setIsListening(true);
+        setAudioLevel(0.26);
       };
 
       recognition.onresult = (event) => {
         let interim = '';
         let finalChunk = '';
-        for (let i = event.resultIndex; i < event.results.length; i += 1) {
+        const startIdx = Math.max(event.resultIndex || 0, processedResultIndexRef.current);
+
+        for (let i = startIdx; i < event.results.length; i += 1) {
           const result = event.results[i];
-          const transcript = result?.[0]?.transcript || '';
+          const transcript = pickBestAlternative(result);
+          if (!transcript) continue;
           if (result?.isFinal) {
-            finalChunk += transcript;
+            finalChunk = finalChunk ? `${finalChunk} ${transcript}` : transcript;
+            processedResultIndexRef.current = i + 1;
           } else {
-            interim += transcript;
+            interim = interim ? `${interim} ${transcript}` : transcript;
           }
         }
-        setInterimText(interim.trim());
+
+        const cleanInterim = interim.trim();
+        latestInterimRef.current = cleanInterim;
+        setInterimText(cleanInterim);
+
+        // Drive responsive waveform motion from live speech cadence without double-locking iOS mic
+        const energy = cleanInterim
+          ? Math.min(0.96, 0.38 + ((cleanInterim.length % 11) / 18))
+          : finalChunk
+          ? 0.72
+          : 0.22;
+        setAudioLevel(energy);
+
         if (finalChunk.trim()) {
-          const formatted = applyVietnameseSpokenPunctuation(finalChunk, activeLang);
-          if (formatted) {
-            onFinalRef.current(formatted);
-          }
+          commitTranscript(finalChunk, activeLang);
         }
       };
 
@@ -264,16 +530,23 @@ export function useVoiceDictation({ onFinalTranscript, onError }: UseVoiceDictat
       };
 
       recognition.onend = () => {
-        setInterimText('');
+        // Flush any uncommitted interim speech before restarting or ending
+        flushUncommittedInterim(activeLang);
+
         if (shouldKeepListeningRef.current && recognitionRef.current === recognition) {
-          try {
-            recognition.start();
-            return;
-          } catch {
-            // Fall through to clean stop
-          }
+          recognitionRef.current = null;
+          restartTimerRef.current = window.setTimeout(() => {
+            restartTimerRef.current = null;
+            if (shouldKeepListeningRef.current) {
+              startLiveSpeech(activeLang, true);
+            }
+          }, 80);
+          return;
         }
+
         recognitionRef.current = null;
+        clearTimers();
+        setAudioLevel(0);
         setIsListening(false);
       };
 
@@ -283,33 +556,54 @@ export function useVoiceDictation({ onFinalTranscript, onError }: UseVoiceDictat
       } catch {
         recognitionRef.current = null;
         shouldKeepListeningRef.current = false;
+        clearTimers();
+        setAudioLevel(0);
         reportError('Không thể khởi động nhận diện giọng nói.');
       }
     },
-    [reportError]
+    [clearTimers, commitTranscript, flushUncommittedInterim, reportError, startElapsedTimer]
   );
 
   const startAiRecording = useCallback(
     async (activeLang: VoiceDictationLang) => {
-      if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+      if (
+        typeof navigator === 'undefined' ||
+        !navigator.mediaDevices?.getUserMedia ||
+        typeof MediaRecorder === 'undefined'
+      ) {
         reportError('Trình duyệt không hỗ trợ ghi âm để chuyển giọng nói bằng AI.');
         return;
       }
 
       setErrorMessage(null);
       setInterimText('');
+      latestInterimRef.current = '';
       audioChunksRef.current = [];
+      activeLangRef.current = activeLang;
 
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const stream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            channelCount: 1,
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true,
+          },
+        });
         mediaStreamRef.current = stream;
+        startStreamAudioMeter(stream);
+        startElapsedTimer();
 
-        const preferredMime = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg']
-          .find((m) => MediaRecorder.isTypeSupported(m));
+        const preferredMime = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/webm', 'audio/ogg'].find((m) =>
+          MediaRecorder.isTypeSupported(m)
+        );
 
-        const recorder = preferredMime
-          ? new MediaRecorder(stream, { mimeType: preferredMime })
-          : new MediaRecorder(stream);
+        const recorderOptions: MediaRecorderOptions = {
+          audioBitsPerSecond: 24000,
+          ...(preferredMime ? { mimeType: preferredMime } : {}),
+        };
+
+        const recorder = new MediaRecorder(stream, recorderOptions);
 
         recorder.ondataavailable = (e) => {
           if (e.data && e.data.size > 0) {
@@ -319,6 +613,7 @@ export function useVoiceDictation({ onFinalTranscript, onError }: UseVoiceDictat
 
         recorder.onstop = async () => {
           mediaRecorderRef.current = null;
+          clearTimers();
           stopMediaTracks();
           setIsListening(false);
 
@@ -362,9 +657,10 @@ export function useVoiceDictation({ onFinalTranscript, onError }: UseVoiceDictat
         };
 
         mediaRecorderRef.current = recorder;
-        recorder.start();
+        recorder.start(250);
         setIsListening(true);
       } catch (err) {
+        clearTimers();
         stopMediaTracks();
         const name = err instanceof Error ? err.name : '';
         if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
@@ -374,12 +670,18 @@ export function useVoiceDictation({ onFinalTranscript, onError }: UseVoiceDictat
         }
       }
     },
-    [reportError, stopMediaTracks]
+    [clearTimers, reportError, startElapsedTimer, startStreamAudioMeter, stopMediaTracks]
   );
 
   const start = useCallback(() => {
     if (isListening || isTranscribingAi) return;
-    if (engine === 'ai' || !isSpeechApiSupported) {
+    const hasGeminiKey = readStoredGeminiKeys().length > 0;
+    const shouldUseAi =
+      engine === 'ai' || !isSpeechApiSupported || (lang === 'auto' && hasGeminiKey);
+    if (shouldUseAi) {
+      if (lang === 'auto' && hasGeminiKey && engine !== 'ai') {
+        setEngine('ai');
+      }
       void startAiRecording(lang);
     } else {
       startLiveSpeech(lang);
@@ -397,20 +699,47 @@ export function useVoiceDictation({ onFinalTranscript, onError }: UseVoiceDictat
   const changeLanguage = useCallback(
     (nextLang: VoiceDictationLang) => {
       setLang(nextLang);
-      if (isListening && engine === 'live') {
+      if (!isListening) return;
+      const hasGeminiKey = readStoredGeminiKeys().length > 0;
+      if (engine === 'live') {
+        if (nextLang === 'auto' && hasGeminiKey) {
+          stop();
+          setEngine('ai');
+          window.setTimeout(() => {
+            void startAiRecording('auto');
+          }, 90);
+          return;
+        }
         stop();
         window.setTimeout(() => {
           startLiveSpeech(nextLang);
-        }, 120);
+        }, 90);
       }
     },
-    [engine, isListening, startLiveSpeech, stop]
+    [engine, isListening, startAiRecording, startLiveSpeech, stop]
   );
 
-  // Guaranteed deterministic mic cleanup on unmount
+  const changeEngine = useCallback(
+    (nextEngine: VoiceDictationEngine) => {
+      setEngine(nextEngine);
+      if (!isListening) return;
+      stop();
+      window.setTimeout(() => {
+        if (nextEngine === 'ai') {
+          void startAiRecording(lang);
+        } else {
+          startLiveSpeech(lang);
+        }
+      }, 90);
+    },
+    [isListening, lang, startAiRecording, startLiveSpeech, stop]
+  );
+
+  // Guaranteed deterministic mic + AudioContext + rAF cleanup on unmount
   useEffect(() => {
     return () => {
       shouldKeepListeningRef.current = false;
+      clearTimers();
       if (recognitionRef.current) {
         try {
           recognitionRef.current.abort();
@@ -429,16 +758,18 @@ export function useVoiceDictation({ onFinalTranscript, onError }: UseVoiceDictat
       mediaRecorderRef.current = null;
       stopMediaTracks();
     };
-  }, [stopMediaTracks]);
+  }, [clearTimers, stopMediaTracks]);
 
   return {
     lang,
     setLang: changeLanguage,
     engine,
-    setEngine,
+    setEngine: changeEngine,
     isListening,
     isTranscribingAi,
     interimText,
+    audioLevel,
+    elapsedSeconds,
     errorMessage,
     isSpeechApiSupported,
     start,
