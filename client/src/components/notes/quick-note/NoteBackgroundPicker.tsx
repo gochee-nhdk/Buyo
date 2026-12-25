@@ -8,6 +8,7 @@ import { QuickNoteBackgroundStyle, QuickNoteColor } from '@/types/workspace';
 import {
   COLOR_MAP,
   NOTE_BACKGROUND_STYLES,
+  NOTE_CANVAS_ELEVATED_SURFACE,
   NOTE_COLOR_ORDER,
   getNoteAccentCssVars,
   getNoteBackgroundClassName,
@@ -110,8 +111,9 @@ export const NoteBackgroundPicker: React.FC<NoteBackgroundPickerProps> = ({
         data-testid="note-bg-picker-trigger"
         onClick={() => setPickerOpen(!open)}
         className={cn(
-          'h-7 px-2 rounded-full inline-flex items-center gap-1.5 bg-black/[0.045] dark:bg-white/[0.07] hover:bg-black/[0.08] dark:hover:bg-white/[0.12] transition-[transform,background-color] duration-150 ease-snappy cursor-pointer active:scale-95',
-          open && 'bg-black/[0.09] dark:bg-white/[0.14]'
+          'group h-7 px-2 rounded-full inline-flex items-center gap-1.5 transition-[transform,background-color,border-color,color] duration-150 ease-snappy cursor-pointer active:scale-95',
+          NOTE_CANVAS_ELEVATED_SURFACE,
+          open && 'bg-white dark:bg-[#34343c] border-black/[0.15] dark:border-white/[0.2]'
         )}
         title={`Nền ghi chú: ${colorDisplayLabel} · ${activeMeta.label}`}
         aria-label="Màu và kiểu nền ghi chú"
@@ -144,7 +146,7 @@ export const NoteBackgroundPicker: React.FC<NoteBackgroundPickerProps> = ({
             'shrink-0 transition-colors duration-150',
             resolvedStyle !== 'plain'
               ? palette.iconColor
-              : 'text-[#6e6e73] dark:text-[#a1a1a6]'
+              : 'text-[#48484a] group-hover:text-[#1d1d1f] dark:text-[#d1d1d6] dark:group-hover:text-white'
           )}
         >
           <rect

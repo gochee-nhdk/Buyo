@@ -128,6 +128,9 @@ import {
   COLOR_MAP,
   getNoteAccentCssVars,
   getNoteBackgroundClassName,
+  NOTE_CANVAS_ELEVATED_SURFACE,
+  NOTE_CANVAS_ELEVATED_DOCK,
+  NOTE_CANVAS_ELEVATED_CHIP,
   type ChecklistRow,
   toDatetimeLocal,
   formatReminderBadge,
@@ -5872,16 +5875,16 @@ export const QuickNoteWindow: React.FC = () => {
 
               {/* Note Metadata Row: Timestamp, Auto-save status, Per-Note Reminder Button, Color Tags - ẨN trong compact mode */}
               {!isCompactWindow && (
-              <div className="flex items-center justify-between gap-3 text-[11px] text-[#86868b] dark:text-[#76767b] pb-2.5 pt-1 border-b border-black/[0.04] dark:border-white/[0.06] mb-3 shrink-0">
+              <div className="flex items-center justify-between gap-3 text-[11px] text-[#636366] dark:text-[#a1a1a6] pb-2.5 pt-1 border-b border-black/[0.07] dark:border-white/[0.09] mb-3 shrink-0">
                 <div className="flex items-center gap-2 whitespace-nowrap min-w-0">
                   {editorMode === 'checklist' ? (
-                    <span className="font-medium text-[#86868b] dark:text-[#a1a1a6] truncate">
+                    <span className="font-medium text-[#636366] dark:text-[#a1a1a6] truncate">
                       {checklistTotal > 0
                         ? `${checklistCompleted}/${checklistTotal} việc hoàn thành (${checklistPercent}%)`
                         : 'Chưa có việc nào'}
                     </span>
                   ) : (
-                    <span className="font-medium text-[#86868b] dark:text-[#a1a1a6] truncate">
+                    <span className="font-medium text-[#636366] dark:text-[#a1a1a6] truncate">
                       {new Date(activeNote.updatedAt).toLocaleTimeString('vi-VN', {
                         hour: '2-digit',
                         minute: '2-digit',
@@ -5889,18 +5892,21 @@ export const QuickNoteWindow: React.FC = () => {
                       • <span ref={charCountSpanRef}>{localCharCount}</span> ký tự
                     </span>
                   )}
-                  <span className="text-[#34c759] inline-flex items-center gap-1 font-medium shrink-0">
-                    <SFCheckmark size={12} className="text-[#34c759]" /> Đã lưu
+                  <span className="text-[#248a3d] dark:text-[#30d158] inline-flex items-center gap-1 font-medium shrink-0">
+                    <SFCheckmark size={12} className="text-[#248a3d] dark:text-[#30d158]" /> Đã lưu
                   </span>
                 </div>
 
                 <div className="flex items-center gap-2 shrink-0">
-                  {/* Note-Level Reminder Action: Icon-only Apple liquid glass button */}
+                  {/* Note-Level Reminder Action: Elevated Apple solid-surface pill */}
                   {activeNote.reminderAt && !activeNote.reminderCompleted ? (
                     <button
                       type="button"
                       onClick={handleOpenReminderModal}
-                      className="w-7 h-7 rounded-full flex items-center justify-center bg-black/[0.04] dark:bg-white/[0.06] hover:bg-black/[0.08] dark:hover:bg-white/[0.12] text-[#0071e3] dark:text-[#2997ff] border-0 transition-[transform,opacity,background-color,border-color,color] cursor-pointer relative group active:scale-90"
+                      className={cn(
+                        'w-7 h-7 rounded-full flex items-center justify-center text-[#0071e3] dark:text-[#2997ff] transition-[transform,opacity,background-color,border-color,color] cursor-pointer relative group active:scale-90',
+                        NOTE_CANVAS_ELEVATED_SURFACE
+                      )}
                       title={`Lịch nhắc: ${new Date(activeNote.reminderAt).toLocaleTimeString('vi-VN', {
                         hour: '2-digit',
                         minute: '2-digit',
@@ -5917,7 +5923,10 @@ export const QuickNoteWindow: React.FC = () => {
                     <button
                       type="button"
                       onClick={handleOpenReminderModal}
-                      className="w-7 h-7 rounded-full flex items-center justify-center bg-black/[0.04] dark:bg-white/[0.06] hover:bg-black/[0.08] dark:hover:bg-white/[0.12] text-[#76767b] hover:text-[#1d1d1f] dark:hover:text-white border-0 transition-[transform,opacity,background-color,border-color,color] cursor-pointer active:scale-90"
+                      className={cn(
+                        'w-7 h-7 rounded-full flex items-center justify-center text-[#48484a] hover:text-[#1d1d1f] dark:text-[#d1d1d6] dark:hover:text-white transition-[transform,opacity,background-color,border-color,color] cursor-pointer active:scale-90',
+                        NOTE_CANVAS_ELEVATED_SURFACE
+                      )}
                       title="Cài đặt lịch nhắc cho ghi chú này"
                       aria-label="Hẹn giờ nhắc"
                     >
@@ -5939,7 +5948,7 @@ export const QuickNoteWindow: React.FC = () => {
 
               {/* In-place Quick Formatting & Tools Strip - ẨN trong compact mode HOẶC khi đang ở chế độ To-do */}
               {!isCompactWindow && editorMode !== 'checklist' && (
-              <div className="flex items-center justify-between gap-1.5 pb-2 mb-2 border-b border-black/[0.06] dark:border-white/10 shrink-0 select-none relative">
+              <div className="flex items-center justify-between gap-1.5 pb-2 mb-2 border-b border-black/[0.07] dark:border-white/[0.09] shrink-0 select-none relative">
                 {/* Collapsible Rich-Text Formatting Controls with Liquid Spring Physics */}
                 <div
                   className="flex items-center gap-0.5 min-w-0 flex-1 pr-2 overflow-x-auto scrollbar-none py-0.5 [&>button]:shrink-0 opacity-100 translate-x-0 transition-[transform,opacity] duration-300 ease-spring"
@@ -5951,7 +5960,7 @@ export const QuickNoteWindow: React.FC = () => {
                     className={`w-7 h-7 rounded-full hover:scale-105 active:scale-90 flex items-center justify-center transition-[transform,opacity,background-color,border-color,color] duration-150 ease-spring touch-manipulation cursor-pointer ${
                       activeFormats.bold
                         ? 'bg-[#0071e3] text-white shadow-xs'
-                        : 'text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/6 dark:hover:bg-white/10'
+                        : 'text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-white/85 dark:hover:bg-white/[0.14] hover:shadow-2xs'
                     }`}
                     title="In đậm (Bold) - (Ctrl+B)"
                     aria-label="In đậm"
@@ -5965,7 +5974,7 @@ export const QuickNoteWindow: React.FC = () => {
                     className={`w-7 h-7 rounded-full hover:scale-105 active:scale-90 flex items-center justify-center transition-[transform,opacity,background-color,border-color,color] duration-150 ease-spring touch-manipulation cursor-pointer ${
                       activeFormats.italic
                         ? 'bg-[#0071e3] text-white shadow-xs'
-                        : 'text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/6 dark:hover:bg-white/10'
+                        : 'text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-white/85 dark:hover:bg-white/[0.14] hover:shadow-2xs'
                     }`}
                     title="In nghiêng (Italic) - (Ctrl+I)"
                     aria-label="In nghiêng"
@@ -5979,7 +5988,7 @@ export const QuickNoteWindow: React.FC = () => {
                     className={`w-7 h-7 rounded-full hover:scale-105 active:scale-90 flex items-center justify-center transition-[transform,opacity,background-color,border-color,color] duration-150 ease-spring touch-manipulation cursor-pointer ${
                       activeFormats.underline
                         ? 'bg-[#0071e3] text-white shadow-xs'
-                        : 'text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/6 dark:hover:bg-white/10'
+                        : 'text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-white/85 dark:hover:bg-white/[0.14] hover:shadow-2xs'
                     }`}
                     title="Gạch chân (Underline) - (Ctrl+U)"
                     aria-label="Gạch chân"
@@ -5993,7 +6002,7 @@ export const QuickNoteWindow: React.FC = () => {
                     className={`w-7 h-7 rounded-full hover:scale-105 active:scale-90 flex items-center justify-center transition-[transform,opacity,background-color,border-color,color] duration-150 ease-spring touch-manipulation cursor-pointer ${
                       activeFormats.strike
                         ? 'bg-[#0071e3] text-white shadow-xs'
-                        : 'text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/6 dark:hover:bg-white/10'
+                        : 'text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-white/85 dark:hover:bg-white/[0.14] hover:shadow-2xs'
                     }`}
                     title="Gạch ngang (Strikethrough)"
                     aria-label="Gạch ngang"
@@ -6012,8 +6021,8 @@ export const QuickNoteWindow: React.FC = () => {
                     }}
                     className={`w-7 h-7 rounded-full hover:scale-105 active:scale-90 flex flex-col items-center justify-center transition-[transform,opacity,background-color,border-color,color] duration-150 ease-spring touch-manipulation cursor-pointer ${
                       showToolbarColorMenu
-                        ? 'bg-black/[0.08] dark:bg-white/[0.15] text-[#1d1d1f] dark:text-white'
-                        : 'text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/6 dark:hover:bg-white/10'
+                        ? 'bg-white/95 dark:bg-white/[0.16] text-[#1d1d1f] dark:text-white shadow-2xs'
+                        : 'text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-white/85 dark:hover:bg-white/[0.14] hover:shadow-2xs'
                     }`}
                     title={`Đổi màu chữ (${NOTE_TEXT_COLOR_MAP[activeFormats.textColor].label})`}
                     aria-label="Đổi màu chữ"
@@ -6037,7 +6046,7 @@ export const QuickNoteWindow: React.FC = () => {
                     className={`w-7 h-7 rounded-full hover:scale-105 active:scale-90 flex items-center justify-center transition-[transform,opacity,background-color,border-color,color] duration-150 ease-spring touch-manipulation cursor-pointer ${
                       activeFormats.headingLevel === 1
                         ? 'bg-[#0071e3] text-white shadow-xs'
-                        : 'text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/6 dark:hover:bg-white/10'
+                        : 'text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-white/85 dark:hover:bg-white/[0.14] hover:shadow-2xs'
                     }`}
                     title="Tiêu đề lớn H1 (phím tắt: # + Space)"
                   >
@@ -6050,7 +6059,7 @@ export const QuickNoteWindow: React.FC = () => {
                     className={`w-7 h-7 rounded-full hover:scale-105 active:scale-90 flex items-center justify-center transition-[transform,opacity,background-color,border-color,color] duration-150 ease-spring touch-manipulation cursor-pointer ${
                       activeFormats.headingLevel === 2
                         ? 'bg-[#0071e3] text-white shadow-xs'
-                        : 'text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/6 dark:hover:bg-white/10'
+                        : 'text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-white/85 dark:hover:bg-white/[0.14] hover:shadow-2xs'
                     }`}
                     title="Tiêu đề mục H2 (phím tắt: ## + Space)"
                   >
@@ -6063,7 +6072,7 @@ export const QuickNoteWindow: React.FC = () => {
                     className={`w-7 h-7 rounded-full hover:scale-105 active:scale-90 flex items-center justify-center transition-[transform,opacity,background-color,border-color,color] duration-150 ease-spring touch-manipulation cursor-pointer ${
                       activeFormats.headingLevel === 3
                         ? 'bg-[#0071e3] text-white shadow-xs'
-                        : 'text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/6 dark:hover:bg-white/10'
+                        : 'text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-white/85 dark:hover:bg-white/[0.14] hover:shadow-2xs'
                     }`}
                     title="Tiêu đề phụ H3 (phím tắt: ### + Space)"
                   >
@@ -6079,7 +6088,7 @@ export const QuickNoteWindow: React.FC = () => {
                     className={`w-7 h-7 rounded-full hover:scale-105 active:scale-90 flex items-center justify-center transition-[transform,opacity,background-color,border-color,color] duration-150 ease-spring touch-manipulation cursor-pointer ${
                       activeFormats.bullet
                         ? 'bg-[#0071e3] text-white shadow-xs'
-                        : 'text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/6 dark:hover:bg-white/10'
+                        : 'text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-white/85 dark:hover:bg-white/[0.14] hover:shadow-2xs'
                     }`}
                     title="Danh sách gạch đầu dòng"
                   >
@@ -6092,7 +6101,7 @@ export const QuickNoteWindow: React.FC = () => {
                     className={`w-7 h-7 rounded-full hover:scale-105 active:scale-90 flex items-center justify-center transition-[transform,opacity,background-color,border-color,color] duration-150 ease-spring touch-manipulation cursor-pointer ${
                       activeFormats.number
                         ? 'bg-[#0071e3] text-white shadow-xs'
-                        : 'text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/6 dark:hover:bg-white/10'
+                        : 'text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-white/85 dark:hover:bg-white/[0.14] hover:shadow-2xs'
                     }`}
                     title="Danh sách số"
                   >
@@ -6155,11 +6164,12 @@ export const QuickNoteWindow: React.FC = () => {
                       }
                       setShowCompactAiMenu(!showCompactAiMenu);
                     }}
-                    className={`h-7 px-2.5 rounded-full flex items-center gap-1.5 text-[11px] font-semibold transition-[transform,opacity,background-color,border-color,color] cursor-pointer active:scale-95 shadow-2xs ${
+                    className={cn(
+                      'h-7 px-2.5 rounded-full flex items-center gap-1.5 text-[11px] font-semibold transition-[transform,opacity,background-color,border-color,color] cursor-pointer active:scale-95',
                       showCompactAiMenu
-                        ? 'bg-[#0071e3] text-white shadow-xs'
-                        : 'bg-black/[0.04] dark:bg-white/[0.08] hover:bg-black/[0.08] dark:hover:bg-white/[0.14] text-[#1d1d1f] dark:text-[#f5f5f7] border border-black/[0.06] dark:border-white/10'
-                    }`}
+                        ? 'bg-[#0071e3] text-white border border-transparent shadow-xs'
+                        : cn(NOTE_CANVAS_ELEVATED_SURFACE, 'text-[#1d1d1f] dark:text-[#f5f5f7]')
+                    )}
                     title="Công cụ AI soạn thảo & xử lý văn bản"
                   >
                     <SFWandAndSparkles size={11.5} className={showCompactAiMenu ? 'text-white' : 'text-[#0071e3] dark:text-[#2997ff]'} />
@@ -7251,11 +7261,14 @@ export const QuickNoteWindow: React.FC = () => {
                       return (
                         <div
                           key={copyKey}
-                          className="inline-flex items-center h-8 p-[3px] gap-0.5 rounded-full bg-[#f5f5f7] dark:bg-white/[0.08] border border-black/[0.08] dark:border-white/[0.12] hover:border-black/[0.14] dark:hover:border-white/[0.2] shrink-0 shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-[border-color,background-color] duration-150"
+                          className={cn(
+                            'inline-flex items-center h-8 p-[3px] gap-0.5 rounded-full shrink-0 transition-[border-color,background-color] duration-150',
+                            NOTE_CANVAS_ELEVATED_CHIP
+                          )}
                         >
                           <a
                             href={`tel:${chip.value.replace(/[^\d+*#]/g, '')}`}
-                            className="h-full pl-2.5 pr-2.5 rounded-full inline-flex items-center gap-1.5 text-[12px] font-medium tabular-nums text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-white dark:hover:bg-white/[0.12] hover:shadow-[0_1px_3px_rgba(0,0,0,0.08)] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/40 transition-[transform,background-color] duration-150"
+                            className="h-full pl-2.5 pr-2.5 rounded-full inline-flex items-center gap-1.5 text-[12px] font-medium tabular-nums text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.04] dark:hover:bg-white/[0.12] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/40 transition-[transform,background-color] duration-150"
                             title={`Gọi ${chip.label}`}
                           >
                             <SFPhone size={11.5} className="text-[#248a3d] dark:text-[#30d158] shrink-0" />
@@ -7267,7 +7280,7 @@ export const QuickNoteWindow: React.FC = () => {
                               href={zaloUrl}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="w-[26px] h-[26px] rounded-full inline-flex items-center justify-center hover:bg-white dark:hover:bg-white/[0.12] hover:shadow-[0_1px_3px_rgba(0,0,0,0.08)] active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0068FF]/40 transition-[transform,background-color] duration-150 shrink-0"
+                              className="w-[26px] h-[26px] rounded-full inline-flex items-center justify-center hover:bg-black/[0.04] dark:hover:bg-white/[0.12] active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0068FF]/40 transition-[transform,background-color] duration-150 shrink-0"
                               title={`Mở Zalo ${chip.label}`}
                               aria-label={`Mở Zalo ${chip.label}`}
                             >
@@ -7281,7 +7294,7 @@ export const QuickNoteWindow: React.FC = () => {
                               "w-[26px] h-[26px] rounded-full inline-flex items-center justify-center active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/40 transition-[transform,background-color,color] duration-150 cursor-pointer shrink-0",
                               isCopied
                                 ? "bg-[#248a3d]/12 dark:bg-[#30d158]/20 text-[#248a3d] dark:text-[#30d158]"
-                                : "text-[#6e6e73] dark:text-[#a1a1a6] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-white dark:hover:bg-white/[0.12] hover:shadow-[0_1px_3px_rgba(0,0,0,0.08)]"
+                                : "text-[#48484a] dark:text-[#d1d1d6] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/[0.05] dark:hover:bg-white/[0.12]"
                             )}
                             title="Sao chép SĐT"
                             aria-label={`Sao chép SĐT ${chip.label}`}
@@ -7295,11 +7308,14 @@ export const QuickNoteWindow: React.FC = () => {
                       return (
                         <div
                           key={copyKey}
-                          className="inline-flex items-center h-8 p-[3px] gap-0.5 rounded-full bg-[#f5f5f7] dark:bg-white/[0.08] border border-black/[0.08] dark:border-white/[0.12] hover:border-black/[0.14] dark:hover:border-white/[0.2] shrink-0 shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-[border-color,background-color] duration-150"
+                          className={cn(
+                            'inline-flex items-center h-8 p-[3px] gap-0.5 rounded-full shrink-0 transition-[border-color,background-color] duration-150',
+                            NOTE_CANVAS_ELEVATED_CHIP
+                          )}
                         >
                           <a
                             href={`mailto:${encodeURIComponent(chip.value.trim())}`}
-                            className="h-full pl-2.5 pr-2.5 rounded-full inline-flex items-center gap-1.5 text-[12px] font-medium text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-white dark:hover:bg-white/[0.12] hover:shadow-[0_1px_3px_rgba(0,0,0,0.08)] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/40 transition-[transform,background-color] duration-150"
+                            className="h-full pl-2.5 pr-2.5 rounded-full inline-flex items-center gap-1.5 text-[12px] font-medium text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.04] dark:hover:bg-white/[0.12] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/40 transition-[transform,background-color] duration-150"
                             title={`Gửi email tới ${chip.value}`}
                           >
                             <SFEnvelope size={11.5} className="text-[#5856d6] dark:text-[#7d7aff] shrink-0" />
@@ -7313,7 +7329,7 @@ export const QuickNoteWindow: React.FC = () => {
                               "w-[26px] h-[26px] rounded-full inline-flex items-center justify-center active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/40 transition-[transform,background-color,color] duration-150 cursor-pointer shrink-0",
                               isCopied
                                 ? "bg-[#248a3d]/12 dark:bg-[#30d158]/20 text-[#248a3d] dark:text-[#30d158]"
-                                : "text-[#6e6e73] dark:text-[#a1a1a6] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-white dark:hover:bg-white/[0.12] hover:shadow-[0_1px_3px_rgba(0,0,0,0.08)]"
+                                : "text-[#48484a] dark:text-[#d1d1d6] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/[0.05] dark:hover:bg-white/[0.12]"
                             )}
                             title="Sao chép email"
                             aria-label={`Sao chép email ${chip.value}`}
@@ -7328,18 +7344,21 @@ export const QuickNoteWindow: React.FC = () => {
                     return (
                       <div
                         key={copyKey}
-                        className="inline-flex items-center h-8 p-[3px] gap-0.5 rounded-full bg-[#f5f5f7] dark:bg-white/[0.08] border border-black/[0.08] dark:border-white/[0.12] hover:border-black/[0.14] dark:hover:border-white/[0.2] shrink-0 shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-[border-color,background-color] duration-150"
+                        className={cn(
+                          'inline-flex items-center h-8 p-[3px] gap-0.5 rounded-full shrink-0 transition-[border-color,background-color] duration-150',
+                          NOTE_CANVAS_ELEVATED_CHIP
+                        )}
                       >
                         <a
                           href={safeChipUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="group/link h-full pl-2.5 pr-2.5 rounded-full inline-flex items-center gap-1.5 text-[12px] font-medium text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-white dark:hover:bg-white/[0.12] hover:shadow-[0_1px_3px_rgba(0,0,0,0.08)] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/40 transition-[transform,background-color] duration-150"
+                          className="group/link h-full pl-2.5 pr-2.5 rounded-full inline-flex items-center gap-1.5 text-[12px] font-medium text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.04] dark:hover:bg-white/[0.12] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/40 transition-[transform,background-color] duration-150"
                           title={`Mở ${chip.value}`}
                         >
                           <SFLink size={11.5} className="text-[#0071e3] dark:text-[#4da6ff] shrink-0" />
                           <span className="max-w-[168px] truncate">{chip.label}</span>
-                          <SFArrowUpRight size={10} className="text-[#86868b] dark:text-[#a1a1a6] group-hover/link:text-[#0071e3] dark:group-hover/link:text-[#4da6ff] group-hover/link:translate-x-[1px] group-hover/link:-translate-y-[1px] transition-[transform,color] duration-150 shrink-0" />
+                          <SFArrowUpRight size={10} className="text-[#48484a] dark:text-[#d1d1d6] group-hover/link:text-[#0071e3] dark:group-hover/link:text-[#4da6ff] group-hover/link:translate-x-[1px] group-hover/link:-translate-y-[1px] transition-[transform,color] duration-150 shrink-0" />
                         </a>
                         <span aria-hidden="true" className="w-px h-3.5 bg-black/[0.1] dark:bg-white/[0.14] shrink-0" />
                         <button
@@ -7349,7 +7368,7 @@ export const QuickNoteWindow: React.FC = () => {
                             "w-[26px] h-[26px] rounded-full inline-flex items-center justify-center active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/40 transition-[transform,background-color,color] duration-150 cursor-pointer shrink-0",
                             isCopied
                               ? "bg-[#248a3d]/12 dark:bg-[#30d158]/20 text-[#248a3d] dark:text-[#30d158]"
-                              : "text-[#6e6e73] dark:text-[#a1a1a6] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-white dark:hover:bg-white/[0.12] hover:shadow-[0_1px_3px_rgba(0,0,0,0.08)]"
+                              : "text-[#48484a] dark:text-[#d1d1d6] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/[0.05] dark:hover:bg-white/[0.12]"
                           )}
                           title="Sao chép liên kết"
                           aria-label={`Sao chép liên kết ${chip.label}`}
@@ -7378,10 +7397,10 @@ export const QuickNoteWindow: React.FC = () => {
 
               {/* Bottom Quick Tools Bar - Apple Liquid Glass Dock - ẨN trong compact mode */}
               {!isCompactWindow && (
-              <div className="pt-3 border-t border-black/[0.04] dark:border-white/[0.06] flex items-center justify-between gap-2 shrink-0">
+              <div className="pt-3 border-t border-black/[0.07] dark:border-white/[0.09] flex items-center justify-between gap-2 shrink-0">
                 {/* Left: Content Insertion & Quick Tools (Tách biệt hoàn toàn: Chỉ hiển thị trong chế độ Ghi chú văn bản) */}
                 {editorMode === 'checklist' ? (
-                  <div className="flex items-center gap-2 text-[12px] text-[#86868b] dark:text-[#a1a1a6] font-medium select-none pl-1">
+                  <div className="flex items-center gap-2 text-[12px] text-[#636366] dark:text-[#a1a1a6] font-medium select-none pl-1">
                     <SFCheckmarkSquare size={14} className="text-[#0071e3] dark:text-[#2997ff]" />
                     <span>To-do • Danh sách việc cần làm</span>
                   </div>
@@ -7403,38 +7422,45 @@ export const QuickNoteWindow: React.FC = () => {
                       className="hidden"
                     />
 
-                    {/* 1. Nút Thêm hình ảnh riêng biệt (Tăng kích thước icon, sáng button khi hover, không đổi viền) */}
+                    {/* 1. Nút Thêm hình ảnh riêng biệt (Elevated Apple surface pill) */}
                     <button
                       type="button"
                       onClick={() => fileInputRef.current?.click()}
-                      className="w-8 h-8 rounded-full flex items-center justify-center bg-black/[0.04] dark:bg-white/[0.06] hover:bg-black/[0.12] dark:hover:bg-white/[0.18] hover:brightness-110 hover:scale-105 text-[#0071e3] dark:text-[#2997ff] border border-black/[0.05] dark:border-white/[0.08] transition-[transform,opacity,background-color,border-color,color] duration-150 ease-spring touch-manipulation cursor-pointer active:scale-90 shadow-2xs hover:shadow-xs"
+                      className={cn(
+                        'w-8 h-8 rounded-full flex items-center justify-center hover:scale-105 text-[#0071e3] dark:text-[#2997ff] transition-[transform,opacity,background-color,border-color,color] duration-150 ease-spring touch-manipulation cursor-pointer active:scale-90',
+                        NOTE_CANVAS_ELEVATED_SURFACE
+                      )}
                       title="Chèn hình ảnh trực tiếp vào văn bản (Hỗ trợ kéo thả & dán)"
                       aria-label="Thêm hình ảnh"
                     >
                       <SFPhotoBadgePlus size={18} />
                     </button>
 
-                    {/* 2. Nút Cắt màn hình Snipping Tool riêng biệt (Sáng button khi hover, không đổi viền) */}
+                    {/* 2. Nút Cắt màn hình Snipping Tool riêng biệt (Elevated Apple surface pill) */}
                     <button
                       type="button"
                       disabled={isCapturingScreen}
                       onClick={handleStartSnipping}
-                      className={`w-8 h-8 rounded-full flex items-center justify-center border border-black/[0.05] dark:border-white/[0.08] transition-[transform,opacity,background-color,border-color,color] duration-150 ease-spring touch-manipulation cursor-pointer active:scale-90 shadow-2xs ${
+                      className={cn(
+                        'w-8 h-8 rounded-full flex items-center justify-center transition-[transform,opacity,background-color,border-color,color] duration-150 ease-spring touch-manipulation cursor-pointer active:scale-90',
                         isCapturingScreen
-                          ? 'bg-amber-500/25 text-amber-600 animate-pulse'
-                          : 'bg-black/[0.04] dark:bg-white/[0.06] hover:bg-black/[0.12] dark:hover:bg-white/[0.18] hover:brightness-110 hover:scale-105 text-amber-500 dark:text-amber-400 hover:shadow-xs'
-                      }`}
+                          ? 'bg-amber-500/25 border border-amber-500/35 text-amber-600 animate-pulse'
+                          : cn(NOTE_CANVAS_ELEVATED_SURFACE, 'hover:scale-105 text-amber-500 dark:text-amber-400')
+                      )}
                       title="Cắt màn hình nhanh và chèn thẳng vào văn bản (Snipping Tool)"
                       aria-label="Cắt màn hình"
                     >
                       <SFScissors size={15.5} />
                     </button>
 
-                    {/* 3. Nút Đính kèm tệp tin đa dạng (Sáng button khi hover, không đổi viền) */}
+                    {/* 3. Nút Đính kèm tệp tin đa dạng (Elevated Apple surface pill) */}
                     <button
                       type="button"
                       onClick={() => attachmentInputRef.current?.click()}
-                      className="w-8 h-8 rounded-full flex items-center justify-center bg-black/[0.04] dark:bg-white/[0.06] hover:bg-black/[0.12] dark:hover:bg-white/[0.18] hover:brightness-110 hover:scale-105 text-emerald-600 dark:text-emerald-400 border border-black/[0.05] dark:border-white/[0.08] transition-[transform,opacity,background-color,border-color,color] duration-150 ease-spring touch-manipulation cursor-pointer active:scale-90 shadow-2xs hover:shadow-xs"
+                      className={cn(
+                        'w-8 h-8 rounded-full flex items-center justify-center hover:scale-105 text-emerald-600 dark:text-emerald-400 transition-[transform,opacity,background-color,border-color,color] duration-150 ease-spring touch-manipulation cursor-pointer active:scale-90',
+                        NOTE_CANVAS_ELEVATED_SURFACE
+                      )}
                       title="Đính kèm tệp tin đa dạng (PDF, Word, Excel, ZIP, Text... vào văn bản)"
                       aria-label="Đính kèm tệp tin"
                     >
@@ -7444,7 +7470,13 @@ export const QuickNoteWindow: React.FC = () => {
                 )}
 
                 {/* Right: Templates, Copy Zalo, Copy Raw & Delete */}
-                <div className="inline-flex items-center gap-1 p-0.5 rounded-full bg-black/[0.04] dark:bg-white/[0.06] border border-black/[0.05] dark:border-white/[0.08] shrink-0 shadow-2xs relative" ref={templatesMenuRef}>
+                <div
+                  className={cn(
+                    'inline-flex items-center gap-1 p-0.5 rounded-full shrink-0 relative',
+                    NOTE_CANVAS_ELEVATED_DOCK
+                  )}
+                  ref={templatesMenuRef}
+                >
                   <button
                     type="button"
                     onClick={() => {
@@ -7456,7 +7488,7 @@ export const QuickNoteWindow: React.FC = () => {
                     className={`h-8 px-2.5 rounded-full inline-flex items-center gap-1.5 text-[11.5px] font-semibold transition-[transform,opacity,background-color,color] duration-150 ease-spring touch-manipulation cursor-pointer active:scale-95 ${
                       showTemplatesMenu
                         ? 'bg-[#0071e3]/15 text-[#0066cc] dark:text-[#2997ff]'
-                        : 'text-[#555558] dark:text-[#d1d1d6] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-white dark:hover:bg-[#2c2c2e] hover:shadow-xs'
+                        : 'text-[#48484a] dark:text-[#d1d1d6] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/[0.05] dark:hover:bg-white/[0.12]'
                     }`}
                     title={editorMode === 'checklist' ? 'Chọn mẫu To-do công việc hoặc tự tạo mẫu' : 'Chọn mẫu ghi chú công việc hoặc tự tạo mẫu'}
                     aria-label="Mẫu ghi chú và To-do"
@@ -7569,7 +7601,7 @@ export const QuickNoteWindow: React.FC = () => {
                         ? 'bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 shadow-xs scale-105'
                         : showZaloMenu
                         ? 'bg-[#0071e3]/15 text-[#0066cc] dark:text-[#2997ff]'
-                        : 'text-[#0066cc] dark:text-[#2997ff] hover:bg-white dark:hover:bg-[#2c2c2e] hover:shadow-xs'
+                        : 'text-[#0066cc] dark:text-[#2997ff] hover:bg-black/[0.05] dark:hover:bg-white/[0.12]'
                     }`}
                     title={copiedZalo ? 'Đã sao chép tin nhắn chuẩn Zalo!' : 'Sao chép tin nhắn chuẩn Zalo công việc'}
                     aria-label="Sao chép tin nhắn chuẩn Zalo"
@@ -7625,7 +7657,7 @@ export const QuickNoteWindow: React.FC = () => {
                     className={`w-8 h-8 rounded-full flex items-center justify-center transition-[transform,opacity,background-color,color] duration-150 ease-spring touch-manipulation cursor-pointer hover:scale-105 active:scale-90 ${
                       copied
                         ? 'bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 shadow-xs scale-105'
-                        : 'text-[#76767b] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-white dark:hover:bg-[#2c2c2e] hover:shadow-xs'
+                        : 'text-[#48484a] dark:text-[#d1d1d6] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/[0.05] dark:hover:bg-white/[0.12]'
                     }`}
                     title={copied ? 'Đã sao chép nội dung!' : 'Sao chép toàn bộ nội dung ghi chú'}
                     aria-label="Sao chép nội dung"
@@ -7644,7 +7676,7 @@ export const QuickNoteWindow: React.FC = () => {
                         setNoteToDelete({ id: activeNote.id, title: activeNote.title?.trim() || 'Ghi chú hiện tại' });
                       }
                     }}
-                    className="w-8 h-8 rounded-full flex items-center justify-center text-[#76767b] hover:text-rose-600 hover:bg-rose-500/15 hover:scale-105 transition-[transform,opacity,background-color,border-color,color] duration-150 ease-spring touch-manipulation cursor-pointer active:scale-90 hover:shadow-xs"
+                    className="w-8 h-8 rounded-full flex items-center justify-center text-[#48484a] dark:text-[#d1d1d6] hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/15 hover:scale-105 transition-[transform,opacity,background-color,border-color,color] duration-150 ease-spring touch-manipulation cursor-pointer active:scale-90"
                     title="Xóa ghi chú này"
                     aria-label="Xóa ghi chú"
                   >

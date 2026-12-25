@@ -102,6 +102,19 @@ export function getNoteBackgroundClassName(style?: unknown): string {
   return NOTE_BACKGROUND_CLASS_MAP[safeStyle];
 }
 
+/**
+ * Shared elevated Apple solid-surface pill classes for interactive controls floating
+ * on top of tinted, aurora, or patterned note canvases (zero backdrop-filter cost).
+ */
+export const NOTE_CANVAS_ELEVATED_SURFACE =
+  'bg-white/92 hover:bg-white border border-black/[0.09] shadow-[0_1px_2px_rgba(15,23,42,0.06),0_1px_1px_rgba(15,23,42,0.03)] dark:bg-[#2a2a30]/92 dark:hover:bg-[#34343c] dark:border-white/[0.13] dark:shadow-[0_1px_3px_rgba(0,0,0,0.35)]';
+
+export const NOTE_CANVAS_ELEVATED_DOCK =
+  'bg-white/92 dark:bg-[#2a2a30]/92 border border-black/[0.09] dark:border-white/[0.13] shadow-[0_2px_6px_rgba(15,23,42,0.07)] dark:shadow-[0_2px_8px_rgba(0,0,0,0.4)]';
+
+export const NOTE_CANVAS_ELEVATED_CHIP =
+  'bg-white/92 dark:bg-[#26262c]/92 border border-black/[0.09] dark:border-white/[0.12] hover:border-black/[0.15] dark:hover:border-white/[0.2] shadow-[0_1px_2px_rgba(15,23,42,0.05)] dark:shadow-[0_1px_3px_rgba(0,0,0,0.32)]';
+
 export const COLOR_MAP: Record<
   QuickNoteColor,
   {

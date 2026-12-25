@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/AppleIcon';
 import {
   COLOR_MAP,
+  NOTE_CANVAS_ELEVATED_SURFACE,
   getNoteAccentCssVars,
   getNoteBackgroundClassName,
   resolveNoteColor,
@@ -375,10 +376,10 @@ export const DesktopPinnedNoteView: React.FC<DesktopPinnedNoteViewProps> = ({
               type="button"
               onClick={() => void handleCopyPlainText()}
               className={cn(
-                'w-7 h-7 rounded-full flex items-center justify-center transition-[transform,background-color,color] duration-150 ease-spring active:scale-90 cursor-pointer',
+                'w-7 h-7 rounded-full flex items-center justify-center transition-[transform,background-color,border-color,color] duration-150 ease-spring active:scale-90 cursor-pointer',
                 copied
-                  ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
-                  : 'text-[#6e6e73] dark:text-[#a1a1a6] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/[0.06] dark:hover:bg-white/[0.1]'
+                  ? 'bg-emerald-500/15 border border-emerald-500/25 text-emerald-600 dark:text-emerald-400'
+                  : cn(NOTE_CANVAS_ELEVATED_SURFACE, 'text-[#48484a] hover:text-[#1d1d1f] dark:text-[#d1d1d6] dark:hover:text-white')
               )}
               title={copied ? 'Đã sao chép nội dung' : 'Sao chép văn bản thuần'}
               aria-label="Sao chép văn bản thuần"
@@ -390,7 +391,10 @@ export const DesktopPinnedNoteView: React.FC<DesktopPinnedNoteViewProps> = ({
           <button
             type="button"
             onClick={onReturnToBuyo}
-            className="h-7 px-2 rounded-full inline-flex items-center gap-1 text-[11px] font-semibold text-[#0071e3] dark:text-[#2997ff] bg-[#0071e3]/10 dark:bg-[#2997ff]/15 hover:bg-[#0071e3]/18 dark:hover:bg-[#2997ff]/25 transition-[transform,background-color] duration-150 ease-spring active:scale-95 cursor-pointer"
+            className={cn(
+              'h-7 px-2.5 rounded-full inline-flex items-center gap-1 text-[11px] font-semibold text-[#0071e3] dark:text-[#2997ff] transition-[transform,background-color,border-color] duration-150 ease-spring active:scale-95 cursor-pointer',
+              NOTE_CANVAS_ELEVATED_SURFACE
+            )}
             title="Mở ghi chú này trong Buyo"
           >
             <span>Mở trong Buyo</span>
@@ -399,7 +403,10 @@ export const DesktopPinnedNoteView: React.FC<DesktopPinnedNoteViewProps> = ({
           <button
             type="button"
             onClick={onUnpin}
-            className="w-7 h-7 rounded-full flex items-center justify-center text-[#6e6e73] dark:text-[#a1a1a6] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/[0.06] dark:hover:bg-white/[0.1] transition-[transform,background-color,color] duration-150 ease-spring active:scale-90 cursor-pointer"
+            className={cn(
+              'w-7 h-7 rounded-full flex items-center justify-center text-[#48484a] hover:text-[#1d1d1f] dark:text-[#d1d1d6] dark:hover:text-white transition-[transform,background-color,border-color,color] duration-150 ease-spring active:scale-90 cursor-pointer',
+              NOTE_CANVAS_ELEVATED_SURFACE
+            )}
             title="Đóng ghim"
             aria-label="Đóng ghim"
           >
@@ -464,7 +471,7 @@ export const DesktopPinnedNoteView: React.FC<DesktopPinnedNoteViewProps> = ({
                   checklistRows.map((row, idx) => (
                     <label
                       key={`${row.lineIndex}-${idx}`}
-                      className="flex items-start gap-2.5 py-1.5 px-2 rounded-xl hover:bg-black/[0.04] dark:hover:bg-white/[0.06] transition-[background-color] duration-150 cursor-pointer"
+                      className="flex items-start gap-2.5 py-1.5 px-2 rounded-xl hover:bg-white/85 dark:hover:bg-white/[0.12] hover:shadow-2xs transition-[background-color] duration-150 cursor-pointer"
                     >
                       <input
                         type="checkbox"
@@ -476,7 +483,7 @@ export const DesktopPinnedNoteView: React.FC<DesktopPinnedNoteViewProps> = ({
                         className={cn(
                           'text-[13.5px] leading-snug break-words flex-1',
                           row.completed
-                            ? 'line-through text-[#86868b]'
+                            ? 'line-through text-[#636366] dark:text-[#a1a1a6]'
                             : 'text-[#1d1d1f] dark:text-[#f5f5f7]'
                         )}
                       >
@@ -489,7 +496,7 @@ export const DesktopPinnedNoteView: React.FC<DesktopPinnedNoteViewProps> = ({
 
               <form
                 onSubmit={handleAddChecklistRow}
-                className="px-3 py-2 border-t border-black/[0.06] dark:border-white/[0.08] flex items-center gap-1.5 shrink-0 bg-white/75 dark:bg-[#1c1c1e]/85"
+                className="px-3 py-2 border-t border-black/[0.07] dark:border-white/[0.09] flex items-center gap-1.5 shrink-0 bg-white/90 dark:bg-[#1c1c1e]/92"
               >
                 <input
                   type="text"
@@ -497,7 +504,7 @@ export const DesktopPinnedNoteView: React.FC<DesktopPinnedNoteViewProps> = ({
                   onChange={(e) => setNewTaskText(e.target.value)}
                   placeholder="Thêm việc cần làm..."
                   aria-label="Thêm việc cần làm"
-                  className="flex-1 min-w-0 h-8 px-2.5 rounded-lg bg-black/[0.04] dark:bg-white/[0.08] border border-transparent focus:border-[#0071e3]/50 outline-none text-[13px] text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#86868b] select-text"
+                  className="flex-1 min-w-0 h-8 px-2.5 rounded-lg bg-white/92 dark:bg-[#2a2a30]/92 border border-black/[0.09] dark:border-white/[0.13] focus:border-[#0071e3]/50 outline-none text-[13px] text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#636366] dark:placeholder:text-[#a1a1a6] shadow-[0_1px_2px_rgba(15,23,42,0.04)] select-text"
                 />
                 <button
                   type="submit"
@@ -535,7 +542,7 @@ export const DesktopPinnedNoteView: React.FC<DesktopPinnedNoteViewProps> = ({
       )}
 
       {/* Compact Footer Strip */}
-      <footer className="h-7 shrink-0 px-3 flex items-center justify-between text-[11px] font-medium text-[#86868b] bg-[#fafafb] dark:bg-[#222226] border-t border-black/[0.06] dark:border-white/[0.08] tabular-nums">
+      <footer className="h-7 shrink-0 px-3 flex items-center justify-between text-[11px] font-medium text-[#636366] dark:text-[#a1a1a6] bg-[#fafafb] dark:bg-[#222226] border-t border-black/[0.07] dark:border-white/[0.09] tabular-nums">
         <span>{saveState === 'saving' ? 'Đang lưu...' : 'Đã lưu'}</span>
         <span>
           {isLocked
