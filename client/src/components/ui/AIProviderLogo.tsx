@@ -1,76 +1,72 @@
 import React from 'react';
 import {
-  Cerebras,
-  Chutes,
-  Claude,
-  Cohere,
-  DeepInfra,
-  DeepSeek,
-  Fireworks,
-  Gemini,
-  Github,
-  Grok,
-  Groq,
-  HuggingFace,
-  Minimax,
-  Mistral,
-  Moonshot,
-  Novita,
-  Nvidia,
-  OpenAI,
-  OpenRouter,
-  Perplexity,
-  Qwen,
-  Replicate,
-  SambaNova,
-  SiliconCloud,
-  Together,
-  Voyage,
-  Zhipu,
-} from '@lobehub/icons';
+  CerebrasBrandMark,
+  ChutesBrandMark,
+  ClaudeBrandMark,
+  CohereBrandMark,
+  DeepInfraBrandMark,
+  DeepSeekBrandMark,
+  FireworksBrandMark,
+  GeminiBrandMark,
+  GithubBrandMark,
+  GrokBrandMark,
+  GroqBrandMark,
+  HuggingFaceBrandMark,
+  MinimaxBrandMark,
+  MistralBrandMark,
+  MoonshotBrandMark,
+  NovitaBrandMark,
+  NvidiaBrandMark,
+  OpenAIBrandMark,
+  OpenRouterBrandMark,
+  PerplexityBrandMark,
+  QwenBrandMark,
+  ReplicateBrandMark,
+  SambaNovaBrandMark,
+  SiliconCloudBrandMark,
+  TogetherBrandMark,
+  VoyageBrandMark,
+  ZhipuBrandMark,
+  type OfficialBrandMarkComponent,
+} from './officialProviderBrandMarks';
 import { SFKey } from '@/components/ui/AppleIcon';
 import { cn } from '@/lib/utils';
 import type { AIProvider } from '@/services/aiProviderRegistry';
 
-type BrandIconComponent = React.ComponentType<{
-  size?: number | string;
-  className?: string;
-  style?: React.CSSProperties;
-}>;
-
 /**
  * Official authentic brand logos for every named AIProvider in `aiProviderRegistry.ts`.
- * Powered by `@lobehub/icons` (tree-shakable official brand marks).
+ * Vendored verbatim from `@lobehub/icons` v6.21.0 (MIT) pure leaf SVG marks with zero
+ * runtime dependency on `@lobehub/icons` or `@lobehub/ui`.
  * Generic sparkle icons are NEVER used as provider logos.
  */
-export const NAMED_AI_PROVIDER_LOGOS: Record<Exclude<AIProvider, 'custom'>, BrandIconComponent> = {
-  gemini: Gemini.Color,
-  openai: OpenAI,
-  anthropic: Claude.Color,
-  openrouter: OpenRouter.Color,
-  groq: Groq,
-  deepseek: DeepSeek.Color,
-  xai: Grok,
-  mistral: Mistral.Color,
-  perplexity: Perplexity.Color,
-  together: Together.Color,
-  fireworks: Fireworks.Color,
-  cohere: Cohere.Color,
-  qwen: Qwen.Color,
-  moonshot: Moonshot,
-  siliconflow: SiliconCloud.Color,
-  novita: Novita.Color,
-  minimax: Minimax.Color,
-  deepinfra: DeepInfra.Color,
-  sambanova: SambaNova.Color,
-  github: Github,
-  zhipu: Zhipu.Color,
-  cerebras: Cerebras.Color,
-  nvidia: Nvidia.Color,
-  huggingface: HuggingFace.Color,
-  replicate: Replicate,
-  chutes: Chutes,
-  voyage: Voyage.Color,
+export const NAMED_AI_PROVIDER_LOGOS: Record<Exclude<AIProvider, 'custom'>, OfficialBrandMarkComponent> = {
+  gemini: GeminiBrandMark,
+  openai: OpenAIBrandMark,
+  anthropic: ClaudeBrandMark,
+  openrouter: OpenRouterBrandMark,
+  groq: GroqBrandMark,
+  deepseek: DeepSeekBrandMark,
+  xai: GrokBrandMark,
+  mistral: MistralBrandMark,
+  perplexity: PerplexityBrandMark,
+  together: TogetherBrandMark,
+  fireworks: FireworksBrandMark,
+  cohere: CohereBrandMark,
+  qwen: QwenBrandMark,
+  moonshot: MoonshotBrandMark,
+  siliconflow: SiliconCloudBrandMark,
+  novita: NovitaBrandMark,
+  minimax: MinimaxBrandMark,
+  deepinfra: DeepInfraBrandMark,
+  sambanova: SambaNovaBrandMark,
+  github: GithubBrandMark,
+  zhipu: ZhipuBrandMark,
+  cerebras: CerebrasBrandMark,
+  nvidia: NvidiaBrandMark,
+  huggingface: HuggingFaceBrandMark,
+  replicate: ReplicateBrandMark,
+  chutes: ChutesBrandMark,
+  voyage: VoyageBrandMark,
 };
 
 export interface AIProviderLogoProps {

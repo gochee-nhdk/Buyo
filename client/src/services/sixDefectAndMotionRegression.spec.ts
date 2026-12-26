@@ -1,5 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import {
   computeAdaptiveDetMaxSide,
@@ -11,7 +13,7 @@ import {
 } from './neuralOcrPostprocess';
 import { formatBranchDisplay } from './poService';
 import { AI_PROVIDER_LIST } from './aiProviderRegistry';
-import { NAMED_AI_PROVIDER_LOGOS } from '../components/ui/AIProviderLogo';
+import { AIProviderLogo, NAMED_AI_PROVIDER_LOGOS } from '../components/ui/AIProviderLogo';
 
 const SRC_ROOT = path.resolve(__dirname, '..');
 
@@ -216,8 +218,8 @@ describe('Six UI/OCR/Brand-Logo Defects and 60-120fps Motion Regression Suite', 
     });
   });
 
-  describe('6. Authentic official AI Provider brand logos (zero fake sparkles)', () => {
-    it('maps every named AIProvider in AI_PROVIDER_LIST to an authentic @lobehub/icons component', () => {
+  describe('6. Authentic official AI Provider brand logos (zero fake sparkles, zero @lobehub runtime imports)', () => {
+    it('renders every named AIProvider in AI_PROVIDER_LIST as an official SVG with non-empty path/g geometry', () => {
       const namedProviders = AI_PROVIDER_LIST.filter((p) => p.id !== 'custom');
       expect(namedProviders.length).toBeGreaterThanOrEqual(27);
       for (const provider of namedProviders) {
@@ -225,13 +227,53 @@ describe('Six UI/OCR/Brand-Logo Defects and 60-120fps Motion Regression Suite', 
           NAMED_AI_PROVIDER_LOGOS[provider.id],
           `Missing authentic logo for provider: ${provider.id}`
         ).toBeDefined();
+        const html = renderToStaticMarkup(
+          React.createElement(AIProviderLogo, { provider: provider.id, size: 16 })
+        );
+        expect(html, `Missing wrapper attribute for ${provider.id}`).toContain(
+          `data-provider-logo="${provider.id}"`
+        );
+        expect(html, `Missing <svg> for ${provider.id}`).toContain('<svg');
+        expect(html, `Missing official SVG geometry for ${provider.id}`).toMatch(/<(path|g|circle|rect|polygon)\b/);
+        expect(html).not.toContain('SFSparkles');
+      }
+    });
+
+    it('uses React.useId() so multiple identical gradient logos never produce duplicate DOM id collisions', () => {
+      for (const gradientProvider of ['gemini', 'minimax'] as const) {
+        const html = renderToStaticMarkup(
+          React.createElement(
+            'div',
+            null,
+            React.createElement(AIProviderLogo, { provider: gradientProvider, size: 16 }),
+            React.createElement(AIProviderLogo, { provider: gradientProvider, size: 20 })
+          )
+        );
+        const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]);
+        expect(ids.length, `Expected gradient IDs for ${gradientProvider}`).toBeGreaterThanOrEqual(2);
+        expect(new Set(ids).size, `Duplicate gradient IDs found for ${gradientProvider}: ${ids.join(', ')}`).toBe(
+          ids.length
+        );
+      }
+    });
+
+    it('zero source files in client/src import from @lobehub/icons or @lobehub/ui', () => {
+      const files = collectFilesRecursive(SRC_ROOT, ['.ts', '.tsx', '.js', '.jsx', '.mjs']).filter(
+        (f) => !f.endsWith('.test.ts') && !f.endsWith('.spec.ts') && !f.endsWith('.test.tsx') && !f.endsWith('.spec.tsx')
+      );
+      const forbiddenImport = /\b(?:from|import)\s*['"]@lobehub\/(?:icons|ui)(?:\/[^'"]*)?['"]|require\(\s*['"]@lobehub\/(?:icons|ui)/;
+      for (const file of files) {
+        const content = fs.readFileSync(file, 'utf8');
+        expect(content, `Forbidden @lobehub import found in ${file}`).not.toMatch(forbiddenImport);
       }
     });
 
     it('AIProviderLogo.tsx and AiKeysTab.tsx never import or render SFSparkles or hand-drawn GeminiLogo', () => {
       const logoSrc = readSrc('components/ui/AIProviderLogo.tsx');
+      const marksSrc = readSrc('components/ui/officialProviderBrandMarks.tsx');
       const keysSrc = readSrc('features/settings/components/AiKeysTab.tsx');
-      expect(logoSrc).toContain("from '@lobehub/icons'");
+      expect(logoSrc).toContain("from './officialProviderBrandMarks'");
+      expect(marksSrc).toContain('useId');
       expect(logoSrc).not.toMatch(/^import\s[^;]*SFSparkles/m);
       expect(logoSrc).not.toContain('<SFSparkles');
       expect(keysSrc).not.toContain('SFSparkles');
