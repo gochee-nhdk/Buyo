@@ -8,11 +8,22 @@ const __dirname = path.dirname(__filename);
 
 console.log('=== ALWAYS-ON APPLE MOTION & LOW-POWER MODE TESTS ===');
 
-// 1. Verify index.css provides WCAG @media (prefers-reduced-motion: reduce) support cleanly
+const srcRoot = path.resolve(__dirname, '..');
+const walkByExt = (dir: string, exts: readonly string[]): string[] => {
+  const out: string[] = [];
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) out.push(...walkByExt(full, exts));
+    else if (exts.some((ext) => entry.name.endsWith(ext))) out.push(full);
+  }
+  return out;
+};
+
+// 1. Verify Always-On Motion Policy: ZERO @media (prefers-reduced-motion: reduce) & ZERO motion-reduce: classes
 const indexCss = fs.readFileSync(path.resolve(__dirname, '../index.css'), 'utf8');
 assert.ok(
-  /@media\s*\(\s*prefers-reduced-motion\s*:\s*reduce\s*\)/i.test(indexCss),
-  'index.css must include @media (prefers-reduced-motion: reduce) for WCAG accessibility'
+  !/@media\s*\(\s*prefers-reduced-motion\s*:\s*reduce\s*\)/i.test(indexCss),
+  'index.css must contain ZERO @media (prefers-reduced-motion: reduce) blocks (Always-On Motion Policy)'
 );
 const liveTextTsx = fs.readFileSync(
   path.resolve(__dirname, '../components/notes/LiveTextOverlay.tsx'),
@@ -20,9 +31,17 @@ const liveTextTsx = fs.readFileSync(
 );
 assert.ok(
   !/@media\s*\(\s*prefers-reduced-motion\s*:\s*reduce\s*\)/i.test(liveTextTsx),
-  'LiveTextOverlay.tsx must delegate reduced-motion handling to index.css'
+  'LiveTextOverlay.tsx must contain ZERO @media (prefers-reduced-motion: reduce) blocks'
 );
-console.log('[PASS] 1. WCAG @media (prefers-reduced-motion: reduce) centralized in index.css');
+const motionReduceFiles = walkByExt(srcRoot, ['.tsx', '.css']).filter((f) =>
+  /\bmotion-reduce:/.test(fs.readFileSync(f, 'utf8'))
+);
+assert.strictEqual(
+  motionReduceFiles.length,
+  0,
+  `Disallowed motion-reduce: utility class found in: ${motionReduceFiles.join(', ')}`
+);
+console.log('[PASS] 1. Always-On Motion Policy: 0 @media (prefers-reduced-motion: reduce) and 0 motion-reduce: classes');
 
 // 2. Verify Zero Liquid Glass / Zero backdrop-filter / Zero CSS blur() across index.css
 assert.ok(
@@ -200,16 +219,7 @@ assert.ok(
 );
 
 // Scan all .tsx files under client/src to guarantee ZERO backdrop-blur (Zero Liquid Glass policy)
-const walkTsx = (dir: string): string[] => {
-  const out: string[] = [];
-  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) out.push(...walkTsx(full));
-    else if (entry.name.endsWith('.tsx')) out.push(full);
-  }
-  return out;
-};
-const srcRoot = path.resolve(__dirname, '..');
+const walkTsx = (dir: string): string[] => walkByExt(dir, ['.tsx']);
 const blurFiles = walkTsx(srcRoot).filter((f) =>
   /\bbackdrop-blur/.test(fs.readFileSync(f, 'utf8'))
 );
@@ -670,4 +680,4 @@ assert.ok(
 );
 console.log('[PASS] 19. Big Update V3 Mobile Zero-Auto-Zoom, Declarative SVG & Content-Visibility Guards passed');
 
-console.log('=== ALL WCAG REDUCED-MOTION, LOW-POWER & ANTI-LAG PERFORMANCE TESTS PASSED ===');
+console.log('=== ALL ALWAYS-ON MOTION, LOW-POWER & ANTI-LAG PERFORMANCE TESTS PASSED ===');

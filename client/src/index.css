@@ -4541,30 +4541,6 @@ a,
 }
 
 /* ==========================================================================
-   Accessibility: Respect OS prefers-reduced-motion: reduce
-   Collapses decorative/spring transitions & animations while preserving
-   essential indeterminate progress spinners.
-   ========================================================================== */
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
-  }
-
-  .apple-continuous-spin,
-  .animate-spin {
-    animation-name: appleContinuousSpin !important;
-    animation-duration: 1.2s !important;
-    animation-timing-function: linear !important;
-    animation-iteration-count: infinite !important;
-  }
-}
-
-/* ==========================================================================
    Low-Power Mode ("Chế độ máy yếu") - Disable ALL animations/motion, backdrop-filter & ambient orbs for maximum speed
    ========================================================================== */
 html[data-low-power="true"] *,
