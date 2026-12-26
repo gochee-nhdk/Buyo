@@ -492,14 +492,10 @@ export const noteService = {
       throw err;
     }
 
-    // 2. Clean up any attachments removed from this note during editing if no longer referenced elsewhere
-    if (prevAttachmentIds.length > 0) {
-      const nextIds = new Set(extractAttachmentIdsFromNote(noteToSave));
-      const removedIds = prevAttachmentIds.filter((attId) => !nextIds.has(attId));
-      if (removedIds.length > 0) {
-        await cleanupOrphanedAttachments(removedIds);
-      }
-    }
+    // 2. NEVER auto-delete attachments during routine saveNote (transient DOM upgrades or mode switches
+    // must never permanently wipe IndexedDB blobs). Orphan cleanup only runs on explicit deleteNote
+    // or explicit user click on a file card's delete button.
+    void prevAttachmentIds;
 
     // 3. Serialize encrypted localStorage cache update across all notes (prevents multi-note race condition)
     await withCacheLock(() => {

@@ -56,9 +56,11 @@ describe('Six UI/OCR/Brand-Logo Defects and 60-120fps Motion Regression Suite', 
   describe('2. AppShell Quick Note header button is strictly borderless', () => {
     const src = readSrc('components/layout/AppShell.tsx');
 
-    it('uses border-0 / !border-0 with solid-surface fills and no orange border ring', () => {
+    it('uses border-0 / !border-0 with crisp solid-surface fill, AppleNotesBadge, and active ring', () => {
       expect(src).toContain('!border-0 border-0');
-      expect(src).toContain('!bg-[#fff3e0] dark:!bg-[#3a2810]');
+      expect(src).toContain('!bg-white dark:!bg-[#2c2c2e]');
+      expect(src).toContain('ring-2 ring-[#ff9500] dark:ring-[#ff9f0a]');
+      expect(src).toContain('<AppleNotesBadge');
       expect(src).not.toContain('!border-[#ff9500]/35');
       expect(src).not.toContain('dark:!border-[#ff9f0a]/40');
     });

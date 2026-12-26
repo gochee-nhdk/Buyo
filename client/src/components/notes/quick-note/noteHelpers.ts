@@ -669,9 +669,9 @@ export const getAppleDocSvg = (ext: string): string => {
   const fontSize = isCompact ? '7.6' : '8.2';
   const letterSpacing = isCompact ? '0.2' : '0.4';
   const fitAttrs = isCompact ? ' textLength="30" lengthAdjust="spacingAndGlyphs"' : '';
-  // v3: Inset pure-SVG badge pill immune to browser minimum font-size inflation and squircle corner clipping
+  // v4: Inset pure-SVG badge pill immune to browser minimum font-size inflation and squircle corner clipping
   const badgeSvg = `<svg class="apple-file-icon-badge-svg" viewBox="0 0 36 12" width="36" height="12" aria-hidden="true"><text x="18" y="8.8" text-anchor="middle" fill="currentColor" font-size="${fontSize}" font-weight="700" letter-spacing="${letterSpacing}"${fitAttrs}>${safeBadge}</text></svg>`;
-  return `<span class="apple-file-icon apple-file-icon-${variant}${compactClass}" data-icon-v="3" aria-hidden="true"><span class="apple-file-icon-fold"></span><span class="apple-file-icon-glyph">${glyph}</span><span class="apple-file-icon-ribbon">${badgeSvg}</span></span>`;
+  return `<span class="apple-file-icon apple-file-icon-${variant}${compactClass}" data-icon-v="4" aria-hidden="true"><span class="apple-file-icon-fold"></span><span class="apple-file-icon-glyph">${glyph}</span><span class="apple-file-icon-ribbon">${badgeSvg}</span></span>`;
 };
 
 export const generateInlineImageHtml = (dataUrl: string, name: string): string => {
@@ -683,10 +683,23 @@ export const generateInlineImageHtml = (dataUrl: string, name: string): string =
   </span></p>`;
 };
 
+const isExternalOrSpecialUrl = (value: string): boolean => {
+  const trimmed = value.trim().toLowerCase();
+  return (
+    !trimmed ||
+    trimmed === '#' ||
+    trimmed.startsWith('http://') ||
+    trimmed.startsWith('https://') ||
+    trimmed.startsWith('data:') ||
+    trimmed.startsWith('blob:')
+  );
+};
+
 export const generateFileCardHtml = (fileIdOrUrl: string, fileName: string, ext: string, sizeStr: string): string => {
   const docSvg = getAppleDocSvg(ext);
-  const isAttachmentId = fileIdOrUrl.startsWith('att_');
-  const safeIdOrUrl = escapeHtmlAttr(isAttachmentId ? fileIdOrUrl : sanitizeMediaUrl(fileIdOrUrl));
+  const trimmedTarget = (fileIdOrUrl || '').trim();
+  const isAttachmentId = !isExternalOrSpecialUrl(trimmedTarget);
+  const safeIdOrUrl = escapeHtmlAttr(isAttachmentId ? trimmedTarget : sanitizeMediaUrl(trimmedTarget));
   const safeName = escapeHtmlAttr(fileName || 'Tệp đính kèm');
   const safeExt = escapeHtmlAttr((ext || '').replace(/[^a-z0-9._-]/gi, ''));
   const extUpper = safeExt ? safeExt.toUpperCase() : 'FILE';
@@ -830,7 +843,7 @@ export const ensureHtml = (content: string, noteImages?: NoteImageAttachment[]):
 
         const fileCards = doc.querySelectorAll('.apple-file-attachment');
         fileCards.forEach((card) => {
-          const hasIcon = !!card.querySelector('.apple-file-icon[data-icon-v="3"]');
+          const hasIcon = !!card.querySelector('.apple-file-icon[data-icon-v="4"]');
           const hasActions = !!card.querySelector('.apple-file-preview-btn, .apple-file-download-btn, .apple-file-delete-btn');
           const hasLegacyCard =
             !hasIcon ||
@@ -856,6 +869,29 @@ export const ensureHtml = (content: string, noteImages?: NoteImageAttachment[]):
             if (freshCard) card.replaceWith(freshCard);
           }
         });
+
+        // Collapse stray empty <p><br></p> spacers between consecutive file attachment cards
+        const isEmptySpacerP = (el: Element | null): boolean => {
+          if (!el || el.tagName.toLowerCase() !== 'p') return false;
+          if (el.querySelector('.apple-file-attachment, .apple-img-wrapper, img')) return false;
+          const text = (el.textContent || '').replace(/\u200B/g, '').trim();
+          return text.length === 0;
+        };
+        const fileCardParas = Array.from(doc.body.querySelectorAll('p')).filter((p) =>
+          Boolean(p.querySelector('.apple-file-attachment'))
+        );
+        for (const p of fileCardParas) {
+          let next = p.nextElementSibling;
+          const emptyBetween: Element[] = [];
+          while (next && isEmptySpacerP(next)) {
+            emptyBetween.push(next);
+            next = next.nextElementSibling;
+          }
+          if (emptyBetween.length > 0 && next && next.tagName.toLowerCase() === 'p' && next.querySelector('.apple-file-attachment')) {
+            emptyBetween.forEach((spacer) => spacer.remove());
+            modified = true;
+          }
+        }
 
         const linkified = linkifyContainerDom(doc.body);
         result = modified || linkified ? sanitizeNoteHTML(doc.body.innerHTML) : normalizedHtml;

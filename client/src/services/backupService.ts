@@ -1315,6 +1315,13 @@ async function importFullBackup(
       skipPreRestoreSnapshot = false,
     } = options;
     const isReplaceMode = conflictStrategy === 'replace';
+    const hasIncomingAttachments = Array.isArray(payload.attachments) && payload.attachments.length > 0;
+    const hasIncomingPoFiles = Array.isArray(payload.poFiles) && payload.poFiles.length > 0;
+    // Lightweight backups (e.g. auto-snapshots with 0 binaries) MUST preserve existing referenced binaries on replace
+    const shouldPreserveAttachmentsOnReplace =
+      isReplaceMode && (preserveReferencedBinariesOnReplace || !hasIncomingAttachments);
+    const shouldPreservePoFilesOnReplace =
+      isReplaceMode && (preserveReferencedBinariesOnReplace || !hasIncomingPoFiles);
     const isRawByteHashMode = payload.manifest?.binaryHashMode === 'raw-bytes';
     const now = new Date().toISOString();
 
@@ -1406,7 +1413,7 @@ async function importFullBackup(
       isReplaceMode ? [] : existingStores.map((x) => [x.id, { ...x }])
     );
     const stagedAttachments = new Map<string, StoredAttachment>(
-      isReplaceMode && !preserveReferencedBinariesOnReplace
+      isReplaceMode && !shouldPreserveAttachmentsOnReplace
         ? []
         : existingAttachments.map((x) => [x.id, { ...x }])
     );
@@ -1420,7 +1427,7 @@ async function importFullBackup(
       isReplaceMode ? [] : existingPOs.map((x) => [x.id, { ...x }])
     );
     const stagedPOFiles = new Map<string, StoredPOFile>(
-      isReplaceMode && !preserveReferencedBinariesOnReplace
+      isReplaceMode && !shouldPreservePoFilesOnReplace
         ? []
         : existingPOFiles.map((x) => [x.id, { ...x }])
     );
@@ -1904,7 +1911,7 @@ async function importFullBackup(
 
           const nextPoId = !po.id || stagedPOs.has(po.id) ? mintId('po') : po.id;
           const existingLocalForReplace =
-            isReplaceMode && preserveReferencedBinariesOnReplace
+            shouldPreservePoFilesOnReplace
               ? existingPOs.find((e) => e.id === nextPoId)?.fileRefId
               : undefined;
           const resolvedFileRef = resolvePoFileRef(po.fileRefId, existingLocalForReplace);
@@ -1925,8 +1932,8 @@ async function importFullBackup(
         }
       }
 
-      // If restoring a lightweight auto-snapshot in replace mode, prune unreferenced binaries safely
-      if (isReplaceMode && preserveReferencedBinariesOnReplace) {
+      // If restoring a lightweight snapshot in replace mode, prune only unreferenced binaries safely
+      if (shouldPreserveAttachmentsOnReplace) {
         const referencedAttIds = new Set<string>();
         for (const n of stagedNotes.values()) {
           if (Array.isArray(n.images)) {
@@ -1945,7 +1952,9 @@ async function importFullBackup(
             stagedAttachments.delete(attId);
           }
         }
+      }
 
+      if (shouldPreservePoFilesOnReplace) {
         const referencedPoFileIds = new Set<string>();
         for (const po of stagedPOs.values()) {
           if (po.fileRefId) referencedPoFileIds.add(po.fileRefId);

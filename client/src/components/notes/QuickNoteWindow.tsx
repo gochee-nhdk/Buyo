@@ -50,6 +50,7 @@ import { ErrorBoundary } from '@/components/ui/ErrorBoundary';
 import { useNoteStore } from '@/stores/note-store';
 import { QuickNoteItem, NoteImageAttachment } from '@/types/workspace';
 import { reminderService, playAppleChime } from '@/services/reminderService';
+import { cleanupOrphanedAttachments } from '@/services/noteService';
 import {
   compressImageFile,
   copyImageToClipboard,
@@ -881,6 +882,9 @@ export const QuickNoteWindow: React.FC = () => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const cameraInputRef = useRef<HTMLInputElement>(null);
   const attachmentInputRef = useRef<HTMLInputElement>(null);
+  const reattachInputRef = useRef<HTMLInputElement>(null);
+  const pendingReattachTargetRef = useRef<{ oldFileId: string; name: string; ext: string; sizeStr: string } | null>(null);
+  const pendingAttachmentActionRef = useRef<Set<string>>(new Set());
 
 
   // AI Writing Tools states (In-place draft directly in active note)
@@ -3969,9 +3973,6 @@ export const QuickNoteWindow: React.FC = () => {
         const noteIdAtClick = activeNoteIdRef.current;
 
         const finalizeFileDelete = () => {
-          if (fileId) {
-            attachmentService.deleteAttachment(fileId).catch(console.error);
-          }
           if (badge.isConnected) {
             const parentP = badge.parentElement;
             badge.remove();
@@ -3983,7 +3984,16 @@ export const QuickNoteWindow: React.FC = () => {
           setLocalContent(updated);
           localContentRef.current = updated;
           if (noteIdAtClick && activeNoteIdRef.current === noteIdAtClick) {
-            updateNote(noteIdAtClick, { content: updated });
+            Promise.resolve(updateNote(noteIdAtClick, { content: updated }))
+              .then(() => {
+                if (fileId) {
+                  return cleanupOrphanedAttachments([fileId]);
+                }
+                return undefined;
+              })
+              .catch(console.error);
+          } else if (fileId) {
+            cleanupOrphanedAttachments([fileId]).catch(console.error);
           }
         };
 
@@ -3994,6 +4004,44 @@ export const QuickNoteWindow: React.FC = () => {
       return;
     }
 
+    const persistHealedFileId = (targetBadge: HTMLElement | null, oldId: string, recoveredId: string) => {
+      if (!recoveredId || recoveredId === oldId) return;
+      if (targetBadge && targetBadge.isConnected) {
+        targetBadge.setAttribute('data-file-id', recoveredId);
+      }
+      if (editorRef.current) {
+        const updated = editorRef.current.innerHTML || '';
+        setLocalContent(updated);
+        localContentRef.current = updated;
+        const noteIdAtHeal = activeNoteIdRef.current;
+        if (noteIdAtHeal) {
+          void updateNote(noteIdAtHeal, { content: updated });
+        }
+      }
+    };
+
+    const showMissingAttachmentToast = (oldFileId: string, name: string, ext: string, sizeStr: string) => {
+      toast.error(
+        (t) => (
+          <div className="flex items-center gap-2.5 text-[13px]">
+            <span>Không tìm thấy tệp trong bộ nhớ cục bộ</span>
+            <button
+              type="button"
+              onClick={() => {
+                toast.dismiss(t.id);
+                pendingReattachTargetRef.current = { oldFileId, name, ext, sizeStr };
+                reattachInputRef.current?.click();
+              }}
+              className="px-2.5 py-1 rounded-full bg-[#0071e3] hover:bg-[#0077ed] text-white text-[12px] font-semibold whitespace-nowrap cursor-pointer transition-colors"
+            >
+              Đính kèm lại tệp
+            </button>
+          </div>
+        ),
+        { id: 'quicknote-attachment-missing', duration: 7000 }
+      );
+    };
+
     // 1b. Nhấp vào nút Tải xuống tệp đính kèm
     const fileDownloadBtn = target.closest('.apple-file-download-btn');
     if (fileDownloadBtn) {
@@ -4001,10 +4049,26 @@ export const QuickNoteWindow: React.FC = () => {
       if (badge) {
         const fileId = badge.getAttribute('data-file-id');
         const fileName = badge.getAttribute('data-file-name') || 'tep_tin';
+        const fileExt = badge.getAttribute('data-file-ext') || fileName.split('.').pop()?.toLowerCase() || '';
+        const fileSize = badge.getAttribute('data-file-size') || '';
         if (fileId) {
           e.preventDefault();
           e.stopPropagation();
-          attachmentService.downloadAttachment(fileId, fileName);
+          const actionKey = `dl:${fileId}`;
+          if (pendingAttachmentActionRef.current.has(actionKey)) return;
+          pendingAttachmentActionRef.current.add(actionKey);
+          void attachmentService
+            .downloadAttachment(fileId, fileName, { name: fileName, sizeStr: fileSize }, (recoveredId) => {
+              persistHealedFileId(badge, fileId, recoveredId);
+            })
+            .then((ok) => {
+              if (!ok) {
+                showMissingAttachmentToast(fileId, fileName, fileExt, fileSize);
+              }
+            })
+            .finally(() => {
+              pendingAttachmentActionRef.current.delete(actionKey);
+            });
           return;
         }
       }
@@ -4097,14 +4161,26 @@ export const QuickNoteWindow: React.FC = () => {
         const size = targetBadge.getAttribute('data-file-size') || '';
 
         if (fileId) {
-          attachmentService.getAttachment(fileId).then((att) => {
-            if (att) {
-              setFilePreviewModal({ fileId, url: att.url, name, ext, size: att.sizeStr || size });
-              playPopSound();
-            } else {
-              toast.error('Không tìm thấy tệp đính kèm trong bộ nhớ');
-            }
-          });
+          const actionKey = `preview:${fileId}`;
+          if (pendingAttachmentActionRef.current.has(actionKey)) return;
+          pendingAttachmentActionRef.current.add(actionKey);
+          void attachmentService
+            .getAttachment(fileId, { name, sizeStr: size })
+            .then((att) => {
+              if (att) {
+                const resolvedId = att.recoveredId || fileId;
+                if (att.recoveredId) {
+                  persistHealedFileId(targetBadge, fileId, att.recoveredId);
+                }
+                setFilePreviewModal({ fileId: resolvedId, url: att.url, name, ext, size: att.sizeStr || size });
+                playPopSound();
+              } else {
+                showMissingAttachmentToast(fileId, name, ext, size);
+              }
+            })
+            .finally(() => {
+              pendingAttachmentActionRef.current.delete(actionKey);
+            });
           return;
         }
 
@@ -5150,8 +5226,8 @@ export const QuickNoteWindow: React.FC = () => {
                 (isDraggingCompact || isResizing || isExiting || !windowPresence.isEntered)
                   ? "shadow-[0_18px_48px_-10px_rgba(0,0,0,0.14),0_4px_14px_-2px_rgba(0,0,0,0.06)] dark:shadow-[0_22px_56px_-10px_rgba(0,0,0,0.62)] transition-none select-none pointer-events-auto"
                   : isCompactWindow
-                    ? "shadow-[0_12px_36px_-8px_rgba(0,0,0,0.09),0_2px_10px_-2px_rgba(0,0,0,0.04),inset_0_1px_0_rgba(255,255,255,0.9)] dark:shadow-[0_16px_44px_-8px_rgba(0,0,0,0.52),0_4px_12px_-2px_rgba(0,0,0,0.28),inset_0_1px_0_rgba(255,255,255,0.12)] transition-[right,bottom,width,height,border-radius] duration-hover ease-spring"
-                    : "shadow-[-4px_-4px_24px_rgba(0,0,0,0.05),-1px_-1px_6px_rgba(0,0,0,0.03),inset_1px_1px_0_rgba(255,255,255,0.9)] dark:shadow-[-6px_-6px_32px_rgba(0,0,0,0.36),-1px_-1px_10px_rgba(0,0,0,0.22),inset_1px_1px_0_rgba(255,255,255,0.12)] transition-[right,bottom,width,height,border-radius] duration-hover ease-spring"
+                    ? "shadow-[0_12px_36px_-8px_rgba(0,0,0,0.09),0_2px_10px_-2px_rgba(0,0,0,0.04),inset_0_1px_0_rgba(255,255,255,0.9)] dark:shadow-[0_16px_44px_-8px_rgba(0,0,0,0.52),0_4px_12px_-2px_rgba(0,0,0,0.28),inset_0_1px_0_rgba(255,255,255,0.12)]"
+                    : "shadow-[-4px_-4px_24px_rgba(0,0,0,0.05),-1px_-1px_6px_rgba(0,0,0,0.03),inset_1px_1px_0_rgba(255,255,255,0.9)] dark:shadow-[-6px_-6px_32px_rgba(0,0,0,0.36),-1px_-1px_10px_rgba(0,0,0,0.22),inset_1px_1px_0_rgba(255,255,255,0.12)]"
               ),
           isExiting
             ? (isMobileScreen ? "apple-bottom-sheet-exit pointer-events-none" : "liquid-droplet-exit pointer-events-none")
@@ -6919,6 +6995,14 @@ export const QuickNoteWindow: React.FC = () => {
                   <div
                     ref={entitiesStripRef}
                     onScroll={updateEntitiesStripOverflow}
+                    onWheel={(e) => {
+                      const el = entitiesStripRef.current;
+                      if (!el || el.scrollWidth <= el.clientWidth) return;
+                      if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+                        e.preventDefault();
+                        el.scrollLeft += e.deltaY;
+                      }
+                    }}
                     className={cn(
                       'flex-1 flex items-center gap-1.5 px-0.5 overflow-x-auto scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
                       entitiesStripOverflow.left && entitiesStripOverflow.right
@@ -7142,6 +7226,58 @@ export const QuickNoteWindow: React.FC = () => {
                       onChange={handlePickFiles}
                       accept={DOCUMENT_FILE_ACCEPT}
                       multiple
+                      className="hidden"
+                    />
+                    <input
+                      type="file"
+                      ref={reattachInputRef}
+                      onChange={(e) => {
+                        const picked = e.target.files?.[0];
+                        const targetInfo = pendingReattachTargetRef.current;
+                        if (reattachInputRef.current) reattachInputRef.current.value = '';
+                        pendingReattachTargetRef.current = null;
+                        if (!picked || !targetInfo || !editorRef.current) return;
+                        void attachmentService
+                          .saveAttachment(picked, picked.name)
+                          .then((saved) => {
+                            if (!editorRef.current) return;
+                            const cards = Array.from(
+                              editorRef.current.querySelectorAll('.apple-file-attachment')
+                            ) as HTMLElement[];
+                            const targetCard = cards.find(
+                              (c) => c.getAttribute('data-file-id') === targetInfo.oldFileId
+                            );
+                            if (targetCard) {
+                              const nextExt = picked.name.includes('.')
+                                ? picked.name.split('.').pop()?.toLowerCase() || ''
+                                : targetInfo.ext;
+                              const freshHtml = generateFileCardHtml(saved.id, picked.name, nextExt, saved.sizeStr);
+                              const temp = document.createElement('div');
+                              temp.innerHTML = freshHtml;
+                              const freshCard = temp.querySelector('.apple-file-attachment');
+                              if (freshCard) {
+                                targetCard.replaceWith(freshCard);
+                              } else {
+                                targetCard.setAttribute('data-file-id', saved.id);
+                                targetCard.setAttribute('data-file-name', picked.name);
+                                targetCard.setAttribute('data-file-ext', nextExt);
+                                targetCard.setAttribute('data-file-size', saved.sizeStr);
+                              }
+                              const updated = editorRef.current.innerHTML || '';
+                              setLocalContent(updated);
+                              localContentRef.current = updated;
+                              const noteIdAtReattach = activeNoteIdRef.current;
+                              if (noteIdAtReattach) {
+                                void updateNote(noteIdAtReattach, { content: updated });
+                              }
+                              toast.success(`Đã đính kèm lại "${picked.name}"`, { id: 'quicknote-attachment-missing' });
+                            }
+                          })
+                          .catch(() => {
+                            toast.error('Không thể đính kèm lại tệp. Vui lòng thử lại.', { id: 'quicknote-attachment-missing' });
+                          });
+                      }}
+                      accept={DOCUMENT_FILE_ACCEPT}
                       className="hidden"
                     />
 

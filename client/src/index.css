@@ -3103,8 +3103,8 @@ summary:focus-visible,
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 30px;
   border-radius: 9999px;
   background: transparent;
   color: #6e6e73;
@@ -3117,12 +3117,12 @@ summary:focus-visible,
 }
 
 .apple-file-attachment .apple-file-preview-btn:hover {
-  background: rgba(0, 113, 227, 0.1);
+  background: rgba(0, 113, 227, 0.11);
   color: #0071e3;
 }
 
 .apple-file-attachment .apple-file-download-btn:hover {
-  background: rgba(0, 0, 0, 0.06);
+  background: rgba(0, 0, 0, 0.065);
   color: #1d1d1f;
 }
 
@@ -3134,7 +3134,7 @@ summary:focus-visible,
 .apple-file-attachment .apple-file-preview-btn:active,
 .apple-file-attachment .apple-file-download-btn:active,
 .apple-file-attachment .apple-file-delete-btn:active {
-  transform: scale(0.9);
+  transform: scale3d(0.9, 0.9, 1);
 }
 
 /* GPU-composited Apple Drag & Drop Overlay Motion (120fps transform + opacity only, zero blur) */
@@ -3924,13 +3924,13 @@ summary:focus-visible,
   align-items: center;
   gap: 12px;
   width: 100%;
-  max-width: 100%;
+  max-width: 540px;
   box-sizing: border-box;
   padding: 8px 10px 8px 8px;
-  margin: 4px 0;
+  margin: 6px 0 8px;
   border-radius: 18px;
   background: #ffffff;
-  border: 1px solid rgba(0, 0, 0, 0.06);
+  border: 1px solid rgba(0, 0, 0, 0.07);
   box-shadow:
     0 1px 2px rgba(0, 0, 0, 0.04),
     0 4px 12px rgba(0, 0, 0, 0.028),
@@ -3941,15 +3941,12 @@ summary:focus-visible,
   text-decoration: none;
   user-select: none;
   vertical-align: middle;
-  transition: transform 0.22s var(--motion-ease-smooth), background-color 0.18s ease, border-color 0.18s ease;
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), background-color 160ms ease, border-color 160ms ease;
 }
 
 .apple-file-attachment:hover {
-  background: #ffffff;
-  border-color: rgba(0, 0, 0, 0.11);
-  box-shadow:
-    0 8px 20px -6px rgba(0, 0, 0, 0.095),
-    0 2px 6px rgba(0, 0, 0, 0.04);
+  background: #fafafa;
+  border-color: rgba(0, 0, 0, 0.14);
   transform: translate3d(0, -1px, 0);
 }
 
@@ -3993,11 +3990,7 @@ summary:focus-visible,
 }
 
 .apple-file-attachment:hover .apple-file-icon {
-  transform: translateY(-0.5px) scale(1.025);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.38),
-    inset 0 0 0 0.5px rgba(0, 0, 0, 0.1),
-    0 4px 12px var(--file-shadow);
+  transform: translate3d(0, -0.5px, 0) scale3d(1.025, 1.025, 1);
 }
 
 /* Hidden to preserve crisp 4-corner Apple squircle symmetry */
@@ -4029,12 +4022,12 @@ summary:focus-visible,
   display: flex;
   align-items: center;
   justify-content: center;
-  width: calc(100% - 8px);
+  width: calc(100% - 10px);
   height: 13px;
-  margin: 0 auto 3.5px;
+  margin: 0 auto 4px;
   padding: 0 2px;
   box-sizing: border-box;
-  border-radius: 4.5px;
+  border-radius: 5px;
   overflow: hidden;
   flex-shrink: 0;
   background: rgba(0, 0, 0, 0.22);
@@ -4163,8 +4156,7 @@ summary:focus-visible,
 
 .dark .apple-file-attachment:hover {
   background: #2b2b30;
-  border-color: rgba(255, 255, 255, 0.14);
-  box-shadow: 0 8px 22px -4px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.09);
+  border-color: rgba(255, 255, 255, 0.16);
   transform: translate3d(0, -1px, 0);
 }
 

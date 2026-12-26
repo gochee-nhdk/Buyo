@@ -1,4 +1,5 @@
-import { STORES, idbGetById, idbGetByIndex, idbPut, idbDelete } from './storage/indexedDb';
+import { STORES, idbGetById, idbGetByIndex, idbGetAll, idbPut, idbDelete } from './storage/indexedDb';
+import { LEGACY_FM_DB_NAMES, listExistingDatabaseNames, openExistingDbReadOnly } from './storage/dbMigration';
 import { formatFileSize } from './noteImageService';
 import { autoBackupManager } from './autoBackupManager';
 import { saveOrDownloadFile } from '../lib/platform';
@@ -12,6 +13,11 @@ export interface StoredAttachment {
   dataUrl?: string;
   hash?: string;
   createdAt: string;
+}
+
+export interface AttachmentFallbackHint {
+  name?: string;
+  sizeStr?: string;
 }
 
 // Bounded LRU object URL cache for zero-latency preview without unbounded memory growth
@@ -52,49 +58,215 @@ function setCachedObjectUrl(id: string, url: string): void {
   objectUrlCache.set(id, url);
 }
 
+function normalizeFileName(name?: string): string {
+  return (name || '').trim().toLowerCase().replace(/\s+/g, ' ');
+}
+
+function extractSizeToken(sizeStr?: string): string {
+  const raw = (sizeStr || '').trim();
+  if (!raw) return '';
+  const parts = raw.split('•');
+  return (parts[parts.length - 1] || raw).trim().toLowerCase();
+}
+
+function decodeDataUrlToBlob(dataUrl: string, fallbackType?: string): Blob | null {
+  try {
+    const commaIdx = dataUrl.indexOf(',');
+    if (commaIdx < 0) return null;
+    const header = dataUrl.slice(0, commaIdx);
+    const body = dataUrl.slice(commaIdx + 1);
+    const colonIdx = header.indexOf(':');
+    const semiIdx = header.indexOf(';');
+    const mime =
+      colonIdx >= 0 && semiIdx > colonIdx
+        ? header.slice(colonIdx + 1, semiIdx)
+        : fallbackType || 'application/octet-stream';
+    const bstr = atob(body);
+    const u8arr = new Uint8Array(bstr.length);
+    for (let i = 0; i < bstr.length; i++) u8arr[i] = bstr.charCodeAt(i);
+    return new Blob([u8arr], { type: mime });
+  } catch {
+    return null;
+  }
+}
+
+async function isBlobReadable(blob: Blob): Promise<boolean> {
+  try {
+    const probe = blob.size > 0 ? blob.slice(0, Math.min(16, blob.size)) : blob;
+    await probe.arrayBuffer();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function resolveReadableBlobFromRecord(
+  record: StoredAttachment,
+  selfHealInActiveDb: boolean
+): Promise<Blob | null> {
+  if (record.blob) {
+    const readable = await isBlobReadable(record.blob);
+    if (readable) {
+      return record.blob;
+    }
+  }
+
+  if (record.dataUrl) {
+    const decoded = decodeDataUrlToBlob(record.dataUrl, record.type);
+    if (decoded) {
+      if (selfHealInActiveDb) {
+        try {
+          await idbPut<StoredAttachment>(STORES.ATTACHMENTS, {
+            ...record,
+            blob: decoded,
+            size: record.size || decoded.size,
+            type: record.type || decoded.type || 'application/octet-stream',
+          });
+        } catch {}
+      }
+      return decoded;
+    }
+  }
+
+  return null;
+}
+
+function findUniqueByHint(records: StoredAttachment[], hint?: AttachmentFallbackHint): StoredAttachment | null {
+  const normTarget = normalizeFileName(hint?.name);
+  if (!normTarget) return null;
+  const targetSizeToken = extractSizeToken(hint?.sizeStr);
+
+  const nameMatches = records.filter((rec) => normalizeFileName(rec.name) === normTarget);
+  if (nameMatches.length === 0) return null;
+
+  if (targetSizeToken) {
+    const exactMatches = nameMatches.filter(
+      (rec) => formatFileSize(rec.size).trim().toLowerCase() === targetSizeToken
+    );
+    if (exactMatches.length === 1) return exactMatches[0];
+    if (exactMatches.length > 1) return null;
+  }
+
+  return nameMatches.length === 1 ? nameMatches[0] : null;
+}
+
+async function readLegacyWorkspaceAttachment(
+  id: string,
+  hint?: AttachmentFallbackHint
+): Promise<StoredAttachment | null> {
+  if (typeof indexedDB === 'undefined') return null;
+  try {
+    const knownNames = await listExistingDatabaseNames(indexedDB);
+    const legacyDb = await openExistingDbReadOnly(indexedDB, LEGACY_FM_DB_NAMES.WORKSPACE, knownNames);
+    if (!legacyDb) return null;
+
+    try {
+      if (!legacyDb.objectStoreNames.contains(STORES.ATTACHMENTS)) return null;
+      const exactRecord = await new Promise<StoredAttachment | undefined>((resolve) => {
+        try {
+          const tx = legacyDb.transaction(STORES.ATTACHMENTS, 'readonly');
+          const req = tx.objectStore(STORES.ATTACHMENTS).get(id);
+          req.onsuccess = () => resolve(req.result as StoredAttachment | undefined);
+          req.onerror = () => resolve(undefined);
+        } catch {
+          resolve(undefined);
+        }
+      });
+      if (exactRecord) return exactRecord;
+
+      if (!hint?.name) return null;
+      const allLegacy = await new Promise<StoredAttachment[]>((resolve) => {
+        try {
+          const tx = legacyDb.transaction(STORES.ATTACHMENTS, 'readonly');
+          const req = tx.objectStore(STORES.ATTACHMENTS).getAll();
+          req.onsuccess = () => resolve((req.result as StoredAttachment[]) || []);
+          req.onerror = () => resolve([]);
+        } catch {
+          resolve([]);
+        }
+      });
+      return findUniqueByHint(allLegacy, hint);
+    } finally {
+      try {
+        legacyDb.close();
+      } catch {}
+    }
+  } catch {
+    return null;
+  }
+}
+
+async function computeBufferSha256(buffer: ArrayBuffer, size: number, type: string): Promise<string> {
+  try {
+    const hashBuffer = await crypto.subtle.digest('SHA-256', buffer);
+    const hashArray = Array.from(new Uint8Array(hashBuffer));
+    return hashArray.map((b) => b.toString(16).padStart(2, '0')).join('');
+  } catch {
+    // Fallback pseudo-hash for non-crypto test environments
+    return `hash_${size}_${type || 'bin'}`;
+  }
+}
+
 /**
  * Computes SHA-256 checksum for a Blob or File using Web Crypto API.
  */
 export async function computeBlobSha256(blob: Blob): Promise<string> {
   try {
     const buffer = await blob.arrayBuffer();
-    const hashBuffer = await crypto.subtle.digest('SHA-256', buffer);
-    const hashArray = Array.from(new Uint8Array(hashBuffer));
-    return hashArray.map((b) => b.toString(16).padStart(2, '0')).join('');
+    return computeBufferSha256(buffer, blob.size, blob.type);
   } catch {
-    // Fallback pseudo-hash for non-crypto test environments
     return `hash_${blob.size}_${blob.type || 'bin'}`;
   }
 }
 
 export const attachmentService = {
   /**
-   * Save a heavy file or blob directly into IndexedDB without blocking the main UI thread.
+   * Save a heavy file or blob directly into IndexedDB as an immutable, detached in-memory Blob
+   * (never persisting disk-backed File handles that can throw NotReadableError on Chromium/Windows).
    * BUG-012: Calculates SHA-256 hash to deduplicate files (e.g. FM_FOR WORK.xlsx uploaded multiple times).
    * Returns a lightweight ID and formatted size string to embed in HTML.
    */
   async saveAttachment(file: File | Blob, name: string): Promise<{ id: string; size: number; sizeStr: string; url: string }> {
-    const hash = await computeBlobSha256(file);
+    const mimeType = file.type || 'application/octet-stream';
+    const rawBuffer = await file.arrayBuffer();
+    const detachedBlob = new Blob([rawBuffer], { type: mimeType });
+    if (detachedBlob.size !== file.size) {
+      throw new Error(`Không thể đọc trọn vẹn dữ liệu tệp "${name}" (${detachedBlob.size}/${file.size} bytes).`);
+    }
+
+    const hash = await computeBufferSha256(rawBuffer, detachedBlob.size, mimeType);
 
     // BUG-012: O(1) index lookup by SHA-256 hash instead of loading all blobs into RAM
     try {
       const duplicate = await idbGetByIndex<StoredAttachment>(STORES.ATTACHMENTS, 'hash', hash);
 
       if (duplicate) {
-        // Reuse the existing attachment record to avoid duplicate blob storage
+        // Self-heal legacy disk-backed duplicate if unreadable
+        const readableDuplicate = await resolveReadableBlobFromRecord(duplicate, true);
+        const healthyBlob = readableDuplicate || detachedBlob;
+        if (!readableDuplicate) {
+          try {
+            await idbPut<StoredAttachment>(STORES.ATTACHMENTS, {
+              ...duplicate,
+              blob: detachedBlob,
+              size: detachedBlob.size,
+              type: mimeType,
+            });
+          } catch {}
+        }
+
         let bUrl = getCachedObjectUrl(duplicate.id);
         if (!bUrl) {
           try {
-            const rawBlob = duplicate.blob || file;
-            bUrl = URL.createObjectURL(rawBlob);
+            bUrl = URL.createObjectURL(healthyBlob);
             setCachedObjectUrl(duplicate.id, bUrl);
           } catch {}
         }
 
         return {
           id: duplicate.id,
-          size: duplicate.size,
-          sizeStr: formatFileSize(duplicate.size),
+          size: duplicate.size || detachedBlob.size,
+          sizeStr: formatFileSize(duplicate.size || detachedBlob.size),
           url: bUrl || '',
         };
       }
@@ -104,9 +276,9 @@ export const attachmentService = {
     const record: StoredAttachment = {
       id,
       name,
-      type: file.type || 'application/octet-stream',
-      size: file.size,
-      blob: file,
+      type: mimeType,
+      size: detachedBlob.size,
+      blob: detachedBlob,
       hash,
       createdAt: new Date().toISOString(),
     };
@@ -116,50 +288,102 @@ export const attachmentService = {
     // Trigger reactive auto-backup whenever new attachment is committed
     autoBackupManager.scheduleSync(2500);
 
-    // Cache the object URL in memory
+    // Cache the object URL in memory from the detached Blob
     let bUrl = '';
     try {
-      bUrl = URL.createObjectURL(file);
+      bUrl = URL.createObjectURL(detachedBlob);
       setCachedObjectUrl(id, bUrl);
     } catch {}
 
     return {
       id,
-      size: file.size,
-      sizeStr: formatFileSize(file.size),
+      size: detachedBlob.size,
+      sizeStr: formatFileSize(detachedBlob.size),
       url: bUrl,
     };
   },
 
   /**
-   * Retrieves an attachment's raw Blob directly from IndexedDB.
+   * Retrieves an attachment's raw Blob directly from IndexedDB, with 3-tier self-healing:
+   * (1) Exact ID lookup in active DB (self-healing unreadable legacy File handles from dataUrl),
+   * (2) Unique name + sizeStr match in active DB,
+   * (3) Read-only fallback to legacy FM_WORKSPACE_DB (copying recovered bytes as detached Blob into active DB).
    */
-  async getAttachmentBlob(id: string): Promise<{ blob: Blob; name: string; size: number; type: string; sizeStr: string } | null> {
+  async getAttachmentBlob(
+    id: string,
+    fallbackHint?: AttachmentFallbackHint
+  ): Promise<{ blob: Blob; name: string; size: number; type: string; sizeStr: string; recoveredId?: string } | null> {
     try {
+      // Tier 1: Exact ID lookup in active DB
       const record = await idbGetById<StoredAttachment>(STORES.ATTACHMENTS, id);
-      if (!record) return null;
+      if (record) {
+        const blob = await resolveReadableBlobFromRecord(record, true);
+        if (blob) {
+          return {
+            blob,
+            name: record.name,
+            size: record.size || blob.size,
+            type: record.type || blob.type || 'application/octet-stream',
+            sizeStr: formatFileSize(record.size || blob.size),
+          };
+        }
+      }
 
-      let blob = record.blob;
-      if (!blob && record.dataUrl) {
+      // Tier 2: Unique name (+ sizeStr) match in active STORES.ATTACHMENTS
+      if (fallbackHint?.name) {
         try {
-          const parts = record.dataUrl.split(',');
-          const mime = parts[0].match(/:(.*?);/)?.[1] || record.type || 'application/octet-stream';
-          const bstr = atob(parts[1]);
-          const u8arr = new Uint8Array(bstr.length);
-          for (let i = 0; i < bstr.length; i++) u8arr[i] = bstr.charCodeAt(i);
-          blob = new Blob([u8arr], { type: mime });
+          const allRecords = await idbGetAll<StoredAttachment>(STORES.ATTACHMENTS);
+          const matched = findUniqueByHint(allRecords, fallbackHint);
+          if (matched) {
+            const blob = await resolveReadableBlobFromRecord(matched, true);
+            if (blob) {
+              return {
+                blob,
+                name: matched.name,
+                size: matched.size || blob.size,
+                type: matched.type || blob.type || 'application/octet-stream',
+                sizeStr: formatFileSize(matched.size || blob.size),
+                recoveredId: matched.id,
+              };
+            }
+          }
         } catch {}
       }
 
-      if (!blob) return null;
+      // Tier 3: Read-only recovery from legacy FM_WORKSPACE_DB without resurrecting deleted DBs
+      const legacyRecord = await readLegacyWorkspaceAttachment(id, fallbackHint);
+      if (legacyRecord) {
+        const legacyBlob = await resolveReadableBlobFromRecord(legacyRecord, false);
+        if (legacyBlob) {
+          try {
+            const buf = await legacyBlob.arrayBuffer();
+            const detachedBlob = new Blob([buf], {
+              type: legacyRecord.type || legacyBlob.type || 'application/octet-stream',
+            });
+            const migratedId = legacyRecord.id || id;
+            const migratedRecord: StoredAttachment = {
+              id: migratedId,
+              name: legacyRecord.name || fallbackHint?.name || 'Tệp đính kèm',
+              type: detachedBlob.type,
+              size: detachedBlob.size,
+              blob: detachedBlob,
+              hash: legacyRecord.hash,
+              createdAt: legacyRecord.createdAt || new Date().toISOString(),
+            };
+            await idbPut<StoredAttachment>(STORES.ATTACHMENTS, migratedRecord);
+            return {
+              blob: detachedBlob,
+              name: migratedRecord.name,
+              size: migratedRecord.size,
+              type: migratedRecord.type,
+              sizeStr: formatFileSize(migratedRecord.size),
+              ...(migratedId !== id ? { recoveredId: migratedId } : {}),
+            };
+          } catch {}
+        }
+      }
 
-      return {
-        blob,
-        name: record.name,
-        size: record.size,
-        type: record.type || blob.type || 'application/octet-stream',
-        sizeStr: formatFileSize(record.size),
-      };
+      return null;
     } catch (err) {
       console.error('Lỗi khi truy xuất Blob từ IndexedDB:', err);
       return null;
@@ -169,15 +393,19 @@ export const attachmentService = {
   /**
    * Retrieves an attachment by ID from IndexedDB, reusing cached Blob URLs to prevent memory leaks.
    */
-  async getAttachment(id: string): Promise<{ blob: Blob; url: string; name: string; size: number; sizeStr?: string } | null> {
+  async getAttachment(
+    id: string,
+    fallbackHint?: AttachmentFallbackHint
+  ): Promise<{ blob: Blob; url: string; name: string; size: number; sizeStr?: string; recoveredId?: string } | null> {
     try {
-      const res = await this.getAttachmentBlob(id);
+      const res = await this.getAttachmentBlob(id, fallbackHint);
       if (!res) return null;
 
-      let cachedUrl = getCachedObjectUrl(id);
+      const cacheKey = res.recoveredId || id;
+      let cachedUrl = getCachedObjectUrl(cacheKey);
       if (!cachedUrl) {
         cachedUrl = URL.createObjectURL(res.blob);
-        setCachedObjectUrl(id, cachedUrl);
+        setCachedObjectUrl(cacheKey, cachedUrl);
       }
       return {
         blob: res.blob,
@@ -185,6 +413,7 @@ export const attachmentService = {
         name: res.name,
         size: res.size,
         sizeStr: res.sizeStr,
+        ...(res.recoveredId ? { recoveredId: res.recoveredId } : {}),
       };
     } catch (err) {
       console.error('Lỗi khi truy xuất tệp từ IndexedDB:', err);
@@ -195,15 +424,25 @@ export const attachmentService = {
   /**
    * Directly triggers download for an attachment using an isolated temporary blob URL
    * so the shared `objectUrlCache` entry is NEVER prematurely revoked (fixes Use-After-Revoke).
+   * Returns `true` if the file was found and downloaded, `false` if missing from storage.
    */
-  async downloadAttachment(id: string, fallbackName?: string): Promise<void> {
-    const att = await this.getAttachmentBlob(id);
-    if (!att) return;
+  async downloadAttachment(
+    id: string,
+    fallbackName?: string,
+    fallbackHint?: AttachmentFallbackHint,
+    onRecoveredId?: (recoveredId: string) => void
+  ): Promise<boolean> {
+    const att = await this.getAttachmentBlob(id, fallbackHint);
+    if (!att) return false;
+    if (att.recoveredId) {
+      onRecoveredId?.(att.recoveredId);
+    }
     await saveOrDownloadFile({
       blob: att.blob,
       filename: fallbackName || att.name || 'tep_tin',
       mimeType: att.blob.type || 'application/octet-stream',
     });
+    return true;
   },
 
   /**

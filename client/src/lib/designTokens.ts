@@ -133,6 +133,7 @@ export const zIndexTokens = {
   quickNoteBackdrop: 9989,
   quickNote: 9990,
   drawer: 9995,
+  inlineSearchDropdown: 9998,
   spotlight: 10000,
   quickNoteSubmodal: 10002,
   modal: 10005,

@@ -1038,7 +1038,7 @@ async function runTests() {
       inlineSearchSrc.includes('apple-thin-scrollbar') &&
       cmdPaletteSrc.includes('apple-thin-scrollbar') &&
       !inlineSearchSrc.includes('z-popover') &&
-      inlineSearchSrc.includes('zIndex: zIndexTokens.dropdown') &&
+      inlineSearchSrc.includes('zIndex: zIndexTokens.inlineSearchDropdown') &&
       inlineSearchSrc.includes('zIndex: zIndexTokens.shellOverlay') &&
       inlineSearchSrc.includes('<div className="sm:hidden shrink-0">') &&
       !inlineSearchSrc.includes('sm:hidden liquid-lens-circle') &&

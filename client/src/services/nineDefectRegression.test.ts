@@ -45,22 +45,22 @@ const sanitizeHtmlSrc = readSrc('lib/sanitizeHtml.ts');
 assert.ok(appleDocIcon.includes('data-icon-v="3"'), 'AppleDocIcon.tsx must emit data-icon-v="3"');
 assert.ok(appleDocIcon.includes('viewBox="0 0 36 12"'), 'AppleDocIcon.tsx must render SVG badge pill with viewBox="0 0 36 12"');
 assert.ok(appleDocIcon.includes('spacingAndGlyphs') && appleDocIcon.includes('lengthAdjust'), 'AppleDocIcon.tsx must scale long badges cleanly via lengthAdjust');
-assert.ok(noteHelpers.includes('data-icon-v="3"'), 'noteHelpers.ts must emit and auto-upgrade file cards to data-icon-v="3"');
+assert.ok(noteHelpers.includes('data-icon-v="4"'), 'noteHelpers.ts must emit and auto-upgrade file cards to data-icon-v="4"');
 assert.ok(noteHelpers.includes('viewBox="0 0 36 12"'), 'noteHelpers.ts getAppleDocSvg must use SVG badge pill with viewBox="0 0 36 12"');
 assert.ok(
   sanitizeHtmlSrc.includes("'text'") && sanitizeHtmlSrc.includes("'textLength'"),
-  'sanitizeHtml.ts must allow SVG <text> and textLength attributes so DOMPurify preserves v3 badges'
+  'sanitizeHtml.ts must allow SVG <text> and textLength attributes so DOMPurify preserves v4 badges'
 );
 assert.ok(
-  /\.apple-file-icon-ribbon\s*\{[^}]*width:\s*calc\(100%\s*-\s*8px\)/s.test(indexCss),
-  '.apple-file-icon-ribbon must be horizontally inset via width: calc(100% - 8px) to prevent corner clipping'
+  /\.apple-file-icon-ribbon\s*\{[^}]*width:\s*calc\(100%\s*-\s*10px\)/s.test(indexCss),
+  '.apple-file-icon-ribbon must be horizontally inset via width: calc(100% - 10px) to prevent corner clipping'
 );
-console.log('[PASS] 1. Defect #1: File squircle icon badges locked to v3 inset SVG pill');
+console.log('[PASS] 1. Defect #1: File squircle icon badges locked to v4 inset SVG pill');
 
-// 2. Defect #2: Full-width file cards, zero classic Windows scrollbar arrows, Smart Chip rail scroll fade
+// 2. Defect #2: Refined 540px file cards, zero classic Windows scrollbar arrows, Smart Chip rail scroll fade
 assert.ok(
-  /\.apple-file-attachment\s*\{[^}]*width:\s*100%;[^}]*max-width:\s*100%;/s.test(indexCss),
-  '.apple-file-attachment must span width: 100% with max-width: 100%'
+  /\.apple-file-attachment\s*\{[^}]*width:\s*100%;[^}]*max-width:\s*540px;/s.test(indexCss),
+  '.apple-file-attachment must span width: 100% with max-width: 540px'
 );
 assert.ok(
   !/\.apple-file-attachment\s*\{[^}]*408px/s.test(indexCss),
@@ -158,8 +158,8 @@ assert.ok(
   'AppShell.tsx Quick Note badge must use micro-badge sizing (-top-1 -right-1 min-w-[16px] h-[16px])'
 );
 assert.ok(
-  /<SFSquareAndPencil\s+size=\{15\}/.test(appShellSrc),
-  'AppShell.tsx Quick Note button must size SFSquareAndPencil at 15px for crisp badge clearance'
+  /<AppleNotesBadge\s+size=\{22\}/.test(appShellSrc),
+  'AppShell.tsx Quick Note button must render AppleNotesBadge at 22px for crisp contrast and badge clearance'
 );
 console.log('[PASS] 8. Defect #8: Quick Note header badge has clean micro-badge clearance in Light & Dark modes');
 

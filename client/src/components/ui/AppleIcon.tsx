@@ -30,26 +30,29 @@ export * from 'sf-symbols-lib';
 export const AppleNotesBadge: React.FC<{ size?: number; className?: string }> = ({
   size = 20,
   className = '',
-}) => (
-  <div
-    className={`inline-flex items-center justify-center shrink-0 rounded-[6px] overflow-hidden shadow-2xs border border-black/10 dark:border-white/20 ${className}`}
-    style={{ width: size, height: size }}
-  >
-    <svg width={size} height={size} viewBox="0 0 20 20" fill="none">
-      <rect width="20" height="20" rx="5" fill="#FFFFFF" />
-      <path d="M0 0H20V6H0V0Z" fill="url(#notes-badge-yellow)" />
-      <line x1="4" y1="9.5" x2="16" y2="9.5" stroke="#E5E5EA" strokeWidth="1.2" strokeLinecap="round" />
-      <line x1="4" y1="12.5" x2="16" y2="12.5" stroke="#E5E5EA" strokeWidth="1.2" strokeLinecap="round" />
-      <line x1="4" y1="15.5" x2="12" y2="15.5" stroke="#E5E5EA" strokeWidth="1.2" strokeLinecap="round" />
-      <defs>
-        <linearGradient id="notes-badge-yellow" x1="0" y1="0" x2="20" y2="6" gradientUnits="userSpaceOnUse">
-          <stop stopColor="#FFD60A" />
-          <stop offset="1" stopColor="#FF9F0A" />
-        </linearGradient>
-      </defs>
-    </svg>
-  </div>
-);
+}) => {
+  const gradientId = React.useId();
+  return (
+    <div
+      className={`inline-flex items-center justify-center shrink-0 rounded-[6px] overflow-hidden shadow-2xs border border-black/10 dark:border-white/20 ${className}`}
+      style={{ width: size, height: size }}
+    >
+      <svg width={size} height={size} viewBox="0 0 20 20" fill="none" aria-hidden="true">
+        <rect width="20" height="20" rx="5" fill="#FFFFFF" />
+        <path d="M0 0H20V6.2H0V0Z" fill={`url(#${gradientId})`} />
+        <line x1="3.75" y1="9.5" x2="16.25" y2="9.5" stroke="#C7C7CC" strokeWidth="1.5" strokeLinecap="round" />
+        <line x1="3.75" y1="12.75" x2="16.25" y2="12.75" stroke="#C7C7CC" strokeWidth="1.5" strokeLinecap="round" />
+        <line x1="3.75" y1="16" x2="12.5" y2="16" stroke="#C7C7CC" strokeWidth="1.5" strokeLinecap="round" />
+        <defs>
+          <linearGradient id={gradientId} x1="0" y1="0" x2="20" y2="6.2" gradientUnits="userSpaceOnUse">
+            <stop stopColor="#FFD60A" />
+            <stop offset="1" stopColor="#FF9500" />
+          </linearGradient>
+        </defs>
+      </svg>
+    </div>
+  );
+};
 
 /**
  * Official Zalo Brand Logo (Latest #0068FF Blue Squircle + White Speech Bubble + Bold #0068FF "Zalo" wordmark).

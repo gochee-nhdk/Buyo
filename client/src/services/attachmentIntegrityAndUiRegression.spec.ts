@@ -1,0 +1,261 @@
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+const { memStores } = vi.hoisted(() => ({
+  memStores: new Map<string, Map<string, Record<string, unknown>>>(),
+}));
+
+vi.mock('./storage/indexedDb', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./storage/indexedDb')>();
+  const getStore = (name: string) => {
+    let s = memStores.get(name);
+    if (!s) {
+      s = new Map();
+      memStores.set(name, s);
+    }
+    return s;
+  };
+  return {
+    ...actual,
+    idbPut: async <T extends { id: string }>(storeName: string, item: T) => {
+      getStore(storeName).set(item.id, item as unknown as Record<string, unknown>);
+      return item;
+    },
+    idbGetById: async <T>(storeName: string, id: string) => {
+      return getStore(storeName).get(id) as T | undefined;
+    },
+    idbGetByIndex: async <T>(storeName: string, indexName: string, value: unknown) => {
+      for (const rec of getStore(storeName).values()) {
+        if (rec[indexName] === value) return rec as T;
+      }
+      return undefined;
+    },
+    idbGetAll: async <T>(storeName: string) => {
+      return Array.from(getStore(storeName).values()) as T[];
+    },
+    idbDelete: async (storeName: string, id: string) => {
+      getStore(storeName).delete(id);
+    },
+    idbClear: async (storeName: string) => {
+      getStore(storeName).clear();
+    },
+    idbSnapshotAllStores: async (storeNames: readonly string[]) => {
+      const out: Record<string, unknown[]> = {};
+      for (const name of storeNames) {
+        out[name] = Array.from(getStore(name).values());
+      }
+      return out;
+    },
+    idbReplaceAllStoresAtomic: async (payload: Record<string, Array<{ id: string }>>) => {
+      for (const [name, rows] of Object.entries(payload)) {
+        const s = getStore(name);
+        s.clear();
+        for (const row of rows || []) {
+          if (row && typeof row.id === 'string') {
+            s.set(row.id, row as unknown as Record<string, unknown>);
+          }
+        }
+      }
+    },
+    withExclusiveStorageLock: async <T>(_name: string, fn: () => Promise<T>) => fn(),
+  };
+});
+
+import { attachmentService, type StoredAttachment } from './attachmentService';
+import { noteService } from './noteService';
+import { backupService } from './backupService';
+import { cryptoService } from './cryptoService';
+import type { FMBackupFile, FMBackupPayload } from '../types/workspace';
+import { BUYO_BACKUP_APP_NAME, FM_BACKUP_VERSION } from '../types/workspace';
+import { STORES, idbPut, idbGetById } from './storage/indexedDb';
+import { generateFileCardHtml, ensureHtml } from '../components/notes/quick-note/noteHelpers';
+import { zIndexTokens } from '../lib/designTokens';
+
+const ROOT_SRC = resolve(__dirname, '..');
+
+describe('Note Attachment Integrity & Apple 2027 UI/60-120FPS Regression Suite', () => {
+  beforeEach(() => {
+    memStores.clear();
+  });
+
+  it('1A: saveAttachment persists an immutable detached Blob (never raw File) and getAttachmentBlob self-heals unreadable legacy records from dataUrl', async () => {
+    const rawFile = new File(['Hello Buyo Attachment Bytes'], 'BaoCao_PO.xlsx', {
+      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    });
+
+    const saved = await attachmentService.saveAttachment(rawFile, rawFile.name);
+    expect(saved.id.startsWith('att_')).toBe(true);
+    expect(saved.size).toBe(rawFile.size);
+
+    const stored = await idbGetById<StoredAttachment>(STORES.ATTACHMENTS, saved.id);
+    expect(stored).toBeDefined();
+    expect(stored?.blob).toBeInstanceOf(Blob);
+    expect(stored?.blob instanceof File).toBe(false);
+    expect(stored?.blob?.size).toBe(rawFile.size);
+
+    // Simulate legacy record whose disk-backed File handle throws NotReadableError, with dataUrl fallback
+    const legacyId = 'att_legacy_unreadable_1';
+    const base64Payload = btoa('Recovered Legacy Content');
+    const brokenBlob = {
+      size: 24,
+      type: 'text/plain',
+      slice: () => ({
+        arrayBuffer: () => Promise.reject(new DOMException('NotReadableError', 'NotReadableError')),
+      }),
+      arrayBuffer: () => Promise.reject(new DOMException('NotReadableError', 'NotReadableError')),
+    } as unknown as Blob;
+
+    await idbPut<StoredAttachment>(STORES.ATTACHMENTS, {
+      id: legacyId,
+      name: 'LegacyNote.txt',
+      type: 'text/plain',
+      size: 24,
+      blob: brokenBlob,
+      dataUrl: `data:text/plain;base64,${base64Payload}`,
+      createdAt: new Date().toISOString(),
+    });
+
+    const recovered = await attachmentService.getAttachmentBlob(legacyId);
+    expect(recovered).not.toBeNull();
+    expect(await recovered!.blob.text()).toBe('Recovered Legacy Content');
+
+    // Verify record was self-healed in IDB with a real detached Blob
+    const healed = await idbGetById<StoredAttachment>(STORES.ATTACHMENTS, legacyId);
+    expect(healed?.blob).toBeInstanceOf(Blob);
+    expect(healed?.blob instanceof File).toBe(false);
+  });
+
+  it('1B: importFullBackup in replace mode auto-preserves referenced attachments when lightweight backup has 0 binaries', async () => {
+    const file = new File(['Important PO Spec'], 'Spec_2026.pdf', { type: 'application/pdf' });
+    const saved = await attachmentService.saveAttachment(file, file.name);
+
+    const cardHtml = generateFileCardHtml(saved.id, file.name, 'pdf', saved.sizeStr);
+    const payloadObj: FMBackupPayload = {
+      links: [],
+      accounts: [],
+      stores: [],
+      notes: [
+        {
+          id: 'note_lightweight_1',
+          title: 'Ghi chú có tệp đính kèm',
+          content: cardHtml,
+          updatedAt: new Date().toISOString(),
+          pinned: false,
+        },
+      ],
+      activities: [],
+      attachments: [],
+      poOrders: [],
+      poFiles: [],
+      poFolders: [],
+    };
+    const payloadStr = JSON.stringify(payloadObj);
+    const checksum = await cryptoService.sha256(payloadStr);
+    const lightweightBackup: FMBackupFile = {
+      header: {
+        version: FM_BACKUP_VERSION,
+        appName: BUYO_BACKUP_APP_NAME,
+        exportedAt: new Date().toISOString(),
+        checksum,
+        encrypted: false,
+        totalItems: {
+          links: 0,
+          accounts: 0,
+          stores: 0,
+          notes: 1,
+          attachments: 0,
+          poOrders: 0,
+          poFiles: 0,
+        },
+      },
+      payload: payloadStr,
+    };
+
+    // Intentionally omit preserveReferencedBinariesOnReplace to verify automatic protection
+    const importRes = await backupService.importFullBackup(lightweightBackup, {
+      conflictStrategy: 'replace',
+      skipPreRestoreSnapshot: true,
+    });
+
+    expect(importRes.success).toBe(true);
+    const stillPresent = await idbGetById<StoredAttachment>(STORES.ATTACHMENTS, saved.id);
+    expect(stillPresent).toBeDefined();
+    expect(stillPresent?.name).toBe('Spec_2026.pdf');
+  });
+
+  it('1C & 4: generateFileCardHtml preserves non-att_ IDs, emits data-icon-v="4", noteHelpers upgrades v3 & collapses spacers, and saveNote never wipes attachments', async () => {
+    const html = generateFileCardHtml('custom_legacy_id_42', 'HopDong.docx', 'docx', '120 KB');
+    expect(html).toContain('data-file-id="custom_legacy_id_42"');
+    expect(html).toContain('data-icon-v="4"');
+    expect(generateFileCardHtml('https://example.com/a.pdf', 'a.pdf', 'pdf', '10 KB')).toContain(
+      'data-file-url="https://example.com/a.pdf"'
+    );
+
+    const noteHelpersSrc = readFileSync(resolve(ROOT_SRC, 'components/notes/quick-note/noteHelpers.ts'), 'utf8');
+    expect(noteHelpersSrc).toContain('.apple-file-icon[data-icon-v="4"]');
+    expect(noteHelpersSrc).toContain('isEmptySpacerP');
+    expect(ensureHtml(html)).toContain('data-file-id="custom_legacy_id_42"');
+
+    // Routine saveNote must NOT wipe STORES.ATTACHMENTS even if a transient save omits data-file-id
+    const saved = await attachmentService.saveAttachment(new Blob(['keep-me'], { type: 'text/plain' }), 'Keep.txt');
+    const savedNote = await noteService.saveNote({
+      title: 'Test Note',
+      content: generateFileCardHtml(saved.id, 'Keep.txt', 'txt', saved.sizeStr),
+    });
+    await noteService.saveNote({
+      id: savedNote.id,
+      title: 'Test Note',
+      content: '<p>Transient text without card</p>',
+    });
+    const stillInIdb = await idbGetById<StoredAttachment>(STORES.ATTACHMENTS, saved.id);
+    expect(stillInIdb).toBeDefined();
+  });
+
+  it('1D: getAttachmentBlob self-heals by unique normalized name + sizeStr and downloadAttachment returns boolean', async () => {
+    const blob = new Blob(['Excel Data 12345'], { type: 'application/octet-stream' });
+    const saved = await attachmentService.saveAttachment(blob, 'DonHang_Thang12.xlsx');
+
+    const healed = await attachmentService.getAttachmentBlob('att_stale_missing_id', {
+      name: '  donhang_thang12.xlsx ',
+      sizeStr: saved.sizeStr,
+    });
+    expect(healed).not.toBeNull();
+    expect(healed?.recoveredId).toBe(saved.id);
+
+    const missingDownload = await attachmentService.downloadAttachment('att_truly_missing_xyz', 'Missing.pdf');
+    expect(missingDownload).toBe(false);
+  });
+
+  it('2, 3, 4, 5: Static UI, z-index layering, AppleNotesBadge, and 60-120fps GPU motion invariants', () => {
+    // Task 2: AppleNotesBadge uses useId() and AppShell renders it
+    const appleIconSrc = readFileSync(resolve(ROOT_SRC, 'components/ui/AppleIcon.tsx'), 'utf8');
+    const appShellSrc = readFileSync(resolve(ROOT_SRC, 'components/layout/AppShell.tsx'), 'utf8');
+    expect(appleIconSrc).toContain('React.useId()');
+    expect(appleIconSrc).not.toContain('id="notes-badge-yellow"');
+    expect(appShellSrc).toContain('<AppleNotesBadge');
+
+    // Task 3: inlineSearchDropdown z-index above quickNote & drawer, below spotlight
+    expect(zIndexTokens.inlineSearchDropdown).toBeGreaterThan(zIndexTokens.quickNote);
+    expect(zIndexTokens.inlineSearchDropdown).toBeGreaterThan(zIndexTokens.drawer);
+    expect(zIndexTokens.inlineSearchDropdown).toBeLessThan(zIndexTokens.spotlight);
+    const inlineSearchSrc = readFileSync(resolve(ROOT_SRC, 'components/ui/GlobalInlineSearch.tsx'), 'utf8');
+    expect(inlineSearchSrc).toContain('zIndex: zIndexTokens.inlineSearchDropdown');
+
+    // Task 4 & 5: QuickNoteWindow & index.css GPU-composited motion & zero reduced-motion kill switches
+    const quickNoteSrc = readFileSync(resolve(ROOT_SRC, 'components/notes/QuickNoteWindow.tsx'), 'utf8');
+    const indexCssSrc = readFileSync(resolve(ROOT_SRC, 'index.css'), 'utf8');
+
+    expect(quickNoteSrc).not.toContain('transition-[right,bottom,width,height');
+    expect(quickNoteSrc).toContain('pendingAttachmentActionRef');
+    expect(quickNoteSrc).toContain('quicknote-attachment-missing');
+    expect(quickNoteSrc).toContain('Đính kèm lại tệp');
+    expect(quickNoteSrc).toContain('el.scrollLeft += e.deltaY');
+
+    expect(indexCssSrc).toContain('max-width: 540px;');
+    expect(indexCssSrc).toContain('width: calc(100% - 10px);');
+    expect(indexCssSrc).not.toContain('prefers-reduced-motion: reduce');
+    expect(quickNoteSrc).not.toContain('motion-reduce:');
+    expect(appShellSrc).not.toContain('motion-reduce:');
+  });
+});

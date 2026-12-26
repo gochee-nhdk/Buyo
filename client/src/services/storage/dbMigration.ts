@@ -252,7 +252,7 @@ function getScopeFlagKey(userId?: string | null): string {
   return normalized ? `${DB_MIGRATION_FLAG_KEY}_${normalized}` : DB_MIGRATION_FLAG_KEY;
 }
 
-async function listExistingDatabaseNames(idb: IDBFactory): Promise<Set<string> | null> {
+export async function listExistingDatabaseNames(idb: IDBFactory): Promise<Set<string> | null> {
   try {
     const withDatabases = idb as IDBFactory & {
       databases?: () => Promise<Array<{ name?: string }>>;
@@ -275,7 +275,7 @@ async function listExistingDatabaseNames(idb: IDBFactory): Promise<Set<string> |
  * Opens an existing IndexedDB database WITHOUT creating it if it does not exist.
  * Returns null if the database does not exist.
  */
-async function openExistingDbReadOnly(
+export async function openExistingDbReadOnly(
   idb: IDBFactory,
   dbName: string,
   knownNames: Set<string> | null

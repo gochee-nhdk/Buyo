@@ -405,12 +405,24 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
         setImportProgress('Đang kiểm tra và giải mã file...');
 
         try {
+          const isLightweightBackup =
+            (parsedBackup.header?.totalItems?.attachments ?? 0) === 0 &&
+            (parsedBackup.header?.totalItems?.poFiles ?? 0) === 0;
+
+          if (isLightweightBackup && importConflictStrategy === 'replace') {
+            toast(
+              'Bản sao lưu gọn không kèm tệp nhị phân, các tệp đính kèm hiện có trên máy vẫn sẽ được giữ nguyên.',
+              { id: 'backup-lightweight-preserve-notice', duration: 5000 }
+            );
+          }
+
           const result = await backupService.importFullBackup(
             parsedBackup,
             {
               conflictStrategy: importConflictStrategy,
               restoreSettings: restoreSettingsOnImport,
               restoreSecrets: restoreSecretsOnImport,
+              preserveReferencedBinariesOnReplace: isLightweightBackup,
               passphrase: password,
             },
             (msg) => setImportProgress(msg)

@@ -670,7 +670,7 @@ export const GlobalInlineSearch = forwardRef<GlobalInlineSearchHandle, GlobalInl
               ref={dropdownRef}
               style={{
                 position: 'fixed',
-                zIndex: zIndexTokens.dropdown,
+                zIndex: zIndexTokens.inlineSearchDropdown,
                 top: popoverCoords.top,
                 bottom: popoverCoords.bottom,
                 left: popoverCoords.left,
