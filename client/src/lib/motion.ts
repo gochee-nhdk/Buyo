@@ -18,51 +18,51 @@ import { useUiStore } from '../stores/ui-store';
  */
 export const motionTokens = {
   duration: {
-    press:      110,  // 110ms - tactile press instant feedback
-    micro:      150,  // 150ms - micro-interaction (icon swap, checkbox, badge)
-    hover:      180,  // 180ms - hover state morphing
-    tabContent: 240,  // 240ms - fluid directional tab content glide
-    exit:       200,  // 200ms - unified ease-in exit timing (crisp & smooth)
-    popover:    280,  // 280ms - fluid Apple popover/dropdown expand
-    modal:      340,  // 340ms - silky modal/bottom sheet entrance
-    drawer:     360,  // 360ms - side drawer slide-in
-    toast:      320,  // 320ms - Dynamic Island HUD toast entrance
-    sidebar:    340,  // 340ms - sidebar width layout morph
-    spatial:    400,  // 400ms - large spatial transitions (lightbox, window morph)
-    themeIris:  500,  // 500ms - circular iris theme transition (Light -> Dark expand)
-    themeIrisClose: 460, // 460ms - circular iris theme transition (Dark -> Light contract)
+    press:      80,   // 80ms - instant ProMotion 120Hz tactile press feedback
+    micro:      120,  // 120ms - micro-interaction (icon swap, checkbox, badge)
+    hover:      140,  // 140ms - hover state morphing
+    tabContent: 180,  // 180ms - crisp directional tab content glide
+    exit:       150,  // 150ms - unified ease-in exit timing (zero drag)
+    popover:    180,  // 180ms - snappy Apple popover/dropdown expand
+    modal:      220,  // 220ms - silky modal/bottom sheet entrance
+    drawer:     240,  // 240ms - side drawer slide-in
+    toast:      220,  // 220ms - Dynamic Island HUD toast entrance
+    sidebar:    220,  // 220ms - sidebar width layout morph
+    spatial:    260,  // 260ms - large spatial transitions (lightbox, window morph)
+    themeIris:  340,  // 340ms - circular iris theme transition (Light -> Dark expand)
+    themeIrisClose: 300, // 300ms - circular iris theme transition (Dark -> Light contract)
   },
-  stagger: 35, // 35ms - Apple list/card stagger interval (30-50ms)
-  staggerCap: 280, // Max cumulative stagger delay (ms) so long lists stay crisp
+  stagger: 22, // 22ms - ProMotion 120Hz list/card stagger interval
+  staggerCap: 160, // Max cumulative stagger delay (ms) so long lists stay instant
   tiers: {
-    micro: { min: 110, max: 180, default: 150 },
-    overlay: { min: 240, max: 360, default: 340 },
-    layout: { min: 320, max: 500, default: 400 },
+    micro: { min: 80, max: 140, default: 120 },
+    overlay: { min: 150, max: 240, default: 220 },
+    layout: { min: 220, max: 340, default: 260 },
   },
   easing: {
-    // Enter: Apple 2027 fluid spring deceleration
-    spring:      'cubic-bezier(0.22, 1, 0.36, 1)',
+    // Enter: Apple 2027 ProMotion 120Hz out-exponential deceleration
+    spring:      'cubic-bezier(0.16, 1, 0.3, 1)',
     // Move / Layout: Apple iOS/macOS fluid ease-in-out
-    fluid:       'cubic-bezier(0.32, 0.72, 0, 1)',
+    fluid:       'cubic-bezier(0.2, 0.85, 0.25, 1)',
     // Tactile press & snap-back
     snappy:      'cubic-bezier(0.2, 0.9, 0.3, 1)',
     // Gentle ease-out deceleration for popovers & slides
     smooth:      'cubic-bezier(0.25, 1, 0.5, 1)',
     // Exit: crisp ease-in acceleration out of viewport
-    exit:        'cubic-bezier(0.4, 0, 0.75, 0.15)',
+    exit:        'cubic-bezier(0.4, 0, 1, 1)',
     // Subtle physical badge bounce (slight overshoot)
     subtleBounce:'cubic-bezier(0.34, 1.18, 0.64, 1)',
     // Theme iris clip-path curve - Apple fluid deceleration
-    iris:        'cubic-bezier(0.22, 1, 0.36, 1)',
-    irisClose:   'cubic-bezier(0.32, 0.72, 0, 1)',
+    iris:        'cubic-bezier(0.16, 1, 0.3, 1)',
+    irisClose:   'cubic-bezier(0.2, 0.85, 0.25, 1)',
     // Linear for shimmer/orb float
     linear:      'linear',
   },
-  // Physical spring config for useAppleTabSpring - critically tuned Apple 2027 UISpring (ζ ≈ 0.93)
+  // Physical spring config for useAppleTabSpring - ProMotion 120Hz crisp UISpring (zero overshoot jitter)
   spring: {
-    stiffness: 420,  // Silky immediate impulse with continuous visible glide
-    damping:   30,   // Critically tuned damping (ζ ≈ 0.93) for smooth, zero-jitter settle
-    mass:      0.62, // Natural Apple ProMotion 120fps physical weight
+    stiffness: 580,  // Instant 120Hz impulse with zero perceptible lag
+    damping:   38,   // Critically damped settle with crisp stop
+    mass:      0.55, // Lightweight Apple ProMotion physical feel
   },
   scale: {
     hover:        1.012,

@@ -274,9 +274,9 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose, onE
     setIsBusy(true);
     try {
       await markCancelled(activePo.id, trackingNote.trim() || undefined);
-      toast.success(`Đã đánh dấu huỷ đơn ${activePo.poNumber}`);
+      toast.success(`Đã đánh dấu hủy đơn ${activePo.poNumber}`);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Không thể huỷ đơn PO');
+      toast.error(err instanceof Error ? err.message : 'Không thể hủy đơn PO');
     } finally {
       setIsBusy(false);
     }
@@ -343,10 +343,10 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose, onE
     setIsBusy(true);
     try {
       await deleteOrder(activePo.id);
-      toast.success(`Đã xoá đơn ${activePo.poNumber}`);
+      toast.success(`Đã xóa đơn ${activePo.poNumber}`);
       onClose();
     } catch {
-      toast.error('Không thể xoá đơn PO');
+      toast.error('Không thể xóa đơn PO');
     } finally {
       setIsBusy(false);
     }
@@ -412,12 +412,12 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose, onE
         )}
       />
 
-      {/* Bottom Sheet on Mobile (<768px) / Right-docked Apple HIG Sheet on Desktop */}
+      {/* Bottom Sheet on Mobile (<768px) / Floating Apple 2027 Inspector Sheet on Desktop */}
       <div
         ref={drawerPanelRef}
         tabIndex={-1}
         className={cn(
-          'relative z-10 w-full max-w-[760px] max-h-[calc(100dvh-env(safe-area-inset-top,0px)-12px)] md:max-h-none md:h-full rounded-t-[24px] md:rounded-t-none md:rounded-l-[24px] overflow-hidden bg-white dark:bg-[#1c1c1e] border-t md:border-t-0 md:border-l border-black/[0.08] dark:border-white/10 shadow-fm-modal outline-none overscroll-contain flex flex-col',
+          'relative z-10 w-full max-w-[760px] max-h-[calc(100dvh-env(safe-area-inset-top,0px)-12px)] md:max-h-none md:m-2.5 md:h-[calc(100%-1.25rem)] rounded-t-[24px] md:rounded-[24px] overflow-hidden bg-white dark:bg-[#1c1c1e] border-t md:border border-black/[0.08] dark:border-white/10 shadow-fm-modal outline-none overscroll-contain flex flex-col',
           isExiting
             ? 'apple-right-drawer-exit pointer-events-none'
             : isEntered
@@ -426,7 +426,7 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose, onE
         )}
       >
         {/* Unified Header + Mobile Sheet Drag Indicator Handle */}
-        <div className="shrink-0 bg-[#f8f8fa] dark:bg-[#161618] rounded-t-[24px] md:rounded-t-none border-b border-black/[0.06] dark:border-white/10">
+        <div className="shrink-0 bg-[#f8f8fa] dark:bg-[#161618] rounded-t-[24px] border-b border-black/[0.06] dark:border-white/10">
           <div aria-hidden="true" className="md:hidden flex justify-center pt-2.5 pb-1 select-none">
             <div className="w-10 h-1.5 rounded-full bg-black/20 dark:bg-white/20" />
           </div>
@@ -591,7 +591,7 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose, onE
                   className="ml-auto group/btn fm-danger-glass-pill inline-flex items-center gap-1.5 min-h-[36px] sm:min-h-0 h-9 sm:h-8.5 px-3 text-[12.5px] font-semibold active:scale-[0.96] transition-[background-color,color,transform] duration-200 ease-spring cursor-pointer"
                 >
                   <SFXmark size={11.5} className="transition-transform duration-200 ease-spring group-hover/btn:scale-110" />
-                  <span>Huỷ đơn</span>
+                  <span>Hủy đơn</span>
                 </button>
               </>
             ) : (
@@ -651,7 +651,7 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose, onE
                   onClick={() => setIsRescheduleOpen(false)}
                   className="h-9 px-3 rounded-full bg-black/[0.05] dark:bg-white/[0.09] hover:bg-black/[0.09] dark:hover:bg-white/[0.14] text-[#1d1d1f] dark:text-[#f5f5f7] text-[12.5px] font-semibold transition-[background-color,transform] duration-micro ease-spring active:scale-[0.97] cursor-pointer shrink-0"
                 >
-                  Huỷ
+                  Hủy
                 </button>
                 <button
                   type="button"
@@ -824,7 +824,7 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose, onE
                       }}
                       className="h-8 px-3 rounded-full bg-black/[0.05] dark:bg-white/[0.09] hover:bg-black/[0.09] dark:hover:bg-white/[0.14] text-[#1d1d1f] dark:text-[#f5f5f7] text-[12px] font-semibold transition-[background-color,transform] duration-micro ease-spring active:scale-[0.97] cursor-pointer"
                     >
-                      Huỷ
+                      Hủy
                     </button>
                     <button
                       type="button"
@@ -1168,7 +1168,7 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose, onE
                 onClick={handleDelete}
                 className="h-8 px-3.5 rounded-full bg-rose-600 hover:bg-rose-700 text-white text-[12px] font-semibold cursor-pointer"
               >
-                Xác nhận xoá
+                Xác nhận xóa
               </button>
             </div>
           ) : (
@@ -1178,7 +1178,7 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose, onE
               className="inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-[12px] font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer shrink-0"
             >
               <SFTrash size={12.5} />
-              Xoá đơn
+              Xóa đơn
             </button>
           )}
         </div>

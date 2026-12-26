@@ -1,0 +1,165 @@
+import assert from 'assert';
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const srcRoot = path.resolve(__dirname, '..');
+
+const readSrc = (relPath: string): string =>
+  fs.readFileSync(path.join(srcRoot, relPath), 'utf8');
+
+console.log('=== 5-DEFECT UI/DATA + 120 FPS PROMOTION REGRESSION TESTS ===');
+
+// Defect #1: Accounts Table Password column cannot overflow onto "Đăng nhập" button
+const accountRow = readSrc('features/workspace/components/AccountTableRow.tsx');
+const workspaceTables = readSrc('features/workspace/components/WorkspaceTables.tsx');
+
+assert.ok(
+  /w-\[176px\]\s+max-w-\[176px\]\s+overflow-hidden/.test(accountRow),
+  'Defect #1: AccountTableRow password <td> must lock w-[176px] max-w-[176px] overflow-hidden'
+);
+assert.ok(
+  /flex items-center justify-between gap-1\.5 min-w-0 w-full/.test(accountRow),
+  'Defect #1: AccountTableRow password inner flex container must enforce min-w-0 w-full'
+);
+assert.ok(
+  !/noTruncate/.test(accountRow),
+  'Defect #1: AccountTableRow password QuickCopyChip must NOT pass noTruncate'
+);
+assert.ok(
+  /truncate leading-snug tracking-normal/.test(accountRow) &&
+    /shrink-0/.test(accountRow),
+  'Defect #1: AccountTableRow password text must truncate cleanly while keeping eye toggle shrink-0'
+);
+assert.ok(
+  /<th className="px-3\.5 py-3 whitespace-nowrap w-\[176px\]">Mật khẩu<\/th>/.test(workspaceTables),
+  'Defect #1: WorkspaceTables password <th> must match 176px width'
+);
+console.log('[PASS] Defect #1: Accounts password column overflow & eye-toggle lock verified');
+
+// Defect #2: Stores / Accounts / Links drag badge cannot bleed across column boundaries
+const storeRow = readSrc('features/workspace/components/StoreTableRow.tsx');
+const linkRow = readSrc('features/workspace/components/LinkTableRow.tsx');
+
+for (const [name, content] of [
+  ['AccountTableRow.tsx', accountRow],
+  ['StoreTableRow.tsx', storeRow],
+  ['LinkTableRow.tsx', linkRow],
+] as const) {
+  assert.ok(
+    !/Đang di chuyển/.test(content),
+    `Defect #2: ${name} must not render overflowing inline "Đang di chuyển" badge inside narrow first <td>`
+  );
+  assert.ok(
+    /overflow-hidden/.test(content) && /flex items-center gap-1\.5 min-w-0 overflow-hidden/.test(content),
+    `Defect #2: ${name} first cell wrapper must enforce min-w-0 and overflow-hidden`
+  );
+}
+console.log('[PASS] Defect #2: Zero overflowing drag badge across Stores/Accounts/Links rows verified');
+
+// Defect #3: PO Folder context menu single-line labels, normalized "Xóa thư mục", viewport-clamped width
+const poFolderBar = readSrc('features/po/POFolderBar.tsx');
+
+assert.ok(
+  /min-w-\[220px\]\s+w-max\s+max-w-\[280px\]/.test(poFolderBar),
+  'Defect #3: POFolderBar context menu must use min-w-[220px] w-max max-w-[280px]'
+);
+assert.ok(
+  /<span className="whitespace-nowrap">\{renderedMenu\.folder\.pinned \? 'Bỏ ghim đầu danh sách' : 'Ghim lên đầu'\}<\/span>/.test(
+    poFolderBar
+  ),
+  'Defect #3: POFolderBar pin label must have whitespace-nowrap so it never wraps to 2 lines'
+);
+assert.ok(
+  /<span className="whitespace-nowrap">Xóa thư mục<\/span>/.test(poFolderBar) &&
+    !/Xoá thư mục/.test(poFolderBar),
+  'Defect #3: POFolderBar delete label must be normalized to "Xóa thư mục" with whitespace-nowrap'
+);
+assert.ok(
+  /const popoverWidth = 256;/.test(poFolderBar),
+  'Defect #3: POFolderBar openFolderMenu must clamp viewport left coordinate using widened popoverWidth'
+);
+console.log('[PASS] Defect #3: PO Folder context menu single-line & viewport clamping verified');
+
+// Defect #4: Active-folder filterCounts / uniqueVendors / uniqueBranches scoping + PO Drawer floating sheet + tone marks
+const poPage = readSrc('features/po/PurchaseOrdersPage.tsx');
+const poDrawer = readSrc('features/po/PODetailDrawer.tsx');
+
+const uniqueBranchesMatch = poPage.match(/const uniqueBranches = useMemo\(\(\) => \{[\s\S]*?\}, \[([^\]]+)\]\);/);
+assert.ok(
+  uniqueBranchesMatch &&
+    /for \(const \{ po \} of folderScopedRows\)/.test(uniqueBranchesMatch[0]) &&
+    uniqueBranchesMatch[1].includes('folderScopedRows'),
+  'Defect #4: uniqueBranches in PurchaseOrdersPage must be scoped to folderScopedRows'
+);
+const uniqueVendorsMatch = poPage.match(/const uniqueVendors = useMemo\(\(\) => \{[\s\S]*?\}, \[([^\]]+)\]\);/);
+assert.ok(
+  uniqueVendorsMatch &&
+    /for \(const \{ po \} of folderScopedRows\)/.test(uniqueVendorsMatch[0]) &&
+    uniqueVendorsMatch[1].includes('folderScopedRows'),
+  'Defect #4: uniqueVendors in PurchaseOrdersPage must be scoped to folderScopedRows'
+);
+const filterCountsMatch = poPage.match(/const filterCounts = useMemo<POColumnFilterCounts>\(\(\) => \{[\s\S]*?\}, \[([^\]]+)\]\);/);
+assert.ok(
+  filterCountsMatch &&
+    /total:\s*folderScopedRows\.length/.test(filterCountsMatch[0]) &&
+    /for \(let i = 0; i < folderScopedRows\.length; i\+\+\)/.test(filterCountsMatch[0]) &&
+    !/preparedRows/.test(filterCountsMatch[0]) &&
+    filterCountsMatch[1].includes('folderScopedRows'),
+  'Defect #4: filterCounts in PurchaseOrdersPage must be strictly scoped to folderScopedRows (never global preparedRows)'
+);
+assert.ok(
+  /md:m-2\.5/.test(poDrawer) &&
+    /md:h-\[calc\(100%-1\.25rem\)\]/.test(poDrawer) &&
+    /md:rounded-\[24px\]/.test(poDrawer) &&
+    /border-t md:border\b/.test(poDrawer),
+  'Defect #4: PODetailDrawer desktop surface must use Apple 2027 floating Inspector Sheet geometry (zero corner notch)'
+);
+assert.ok(
+  !/Xoá|Huỷ|xoá|huỷ/.test(poDrawer),
+  'Defect #4: PODetailDrawer must normalize all Vietnamese tone marks ("Xóa đơn", "Hủy đơn", "Hủy")'
+);
+console.log('[PASS] Defect #4: Active-folder filter scoping & PO Detail Drawer polish verified');
+
+// Defect #5: QuickPasteModal disabled button visual contrast, textarea resize-none, pipe placeholders, h-9 toolbar buttons
+const quickPaste = readSrc('components/excel/QuickPasteModal.tsx');
+const indexCss = readSrc('index.css');
+
+assert.ok(
+  /disabled:!bg-black\/\[0\.07\]/.test(quickPaste) &&
+    /disabled:!text-\[#86868b\]/.test(quickPaste) &&
+    /\.fm-primary-pill-surface:disabled/.test(indexCss),
+  'Defect #5: Disabled primary button must override unlayered .fm-primary-pill-surface so "Thêm 0 dòng" is clearly muted'
+);
+assert.ok(
+  /resize-none\s+apple-thin-scrollbar/.test(quickPaste) && !/resize-y/.test(quickPaste),
+  'Defect #5: QuickPasteModal textarea must use resize-none apple-thin-scrollbar'
+);
+assert.ok(
+  /SAP Business One {2}\| {2}nguyen\.van\.a/.test(quickPaste) &&
+    /Báo cáo tồn kho tuần {2}\| {2}https:/.test(quickPaste) &&
+    /CH01 {2}\| {2}496 Nguyễn Thị Minh Khai/.test(quickPaste),
+  'Defect #5: QuickPasteModal placeholders must use clear "  |  " separators across accounts, links, and stores'
+);
+assert.ok(
+  /inline-flex items-center gap-1\.5 h-9 px-3/.test(quickPaste),
+  'Defect #5: QuickPasteModal "Quét từ ảnh" and "Dán Clipboard" buttons must align at h-9'
+);
+console.log('[PASS] Defect #5: QuickPasteModal disabled button, textarea, placeholders & alignment verified');
+
+// 120 FPS ProMotion Engine GPU & Zero-Double-rAF Invariants
+const presenceHook = readSrc('hooks/useAnimatedPresence.ts');
+assert.ok(
+  /isEntered:\s*isOpen/.test(presenceHook) && !/requestAnimationFrame/.test(presenceHook),
+  '120Hz ProMotion: useAnimatedPresence must have zero double-rAF dead latency'
+);
+assert.ok(
+  /\.apple-popover-enter\s*\{[\s\S]*?contain:\s*layout style;/.test(indexCss) &&
+    /\.apple-right-drawer-enter\s*\{[\s\S]*?contain:\s*layout style;/.test(indexCss) &&
+    /\.apple-modal-enter,\s*\.liquid-droplet-enter\s*\{[\s\S]*?contain:\s*layout style;/.test(indexCss),
+  '120Hz ProMotion: Animated overlays/drawers/modals must isolate paint/layout with contain: layout style'
+);
+console.log('[PASS] 120 FPS ProMotion Animation Engine invariants verified');
+console.log('=== ALL 5-DEFECT & 120 FPS PROMOTION REGRESSION TESTS PASSED ===');

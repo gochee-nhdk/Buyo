@@ -51,7 +51,7 @@ const TAB_META: Record<
     title: 'Dán nhanh Tài khoản',
     columns: ['Phần mềm', 'Tên đăng nhập', 'Mật khẩu', 'Link', 'Ghi chú'],
     placeholder:
-      'SAP Business One\tnguyen.van.a\tMatKhau123\thttps://erp.company.com\tThu mua',
+      'SAP Business One  |  nguyen.van.a  |  MatKhau123  |  https://erp.company.com  |  Thu mua',
     minCols: 2,
     headerKeywords: ['phần mềm', 'software', 'tên đăng nhập', 'username', 'tài khoản', 'mật khẩu'],
   },
@@ -59,7 +59,7 @@ const TAB_META: Record<
     shortLabel: 'Links',
     title: 'Dán nhanh Links',
     columns: ['Hạng mục', 'Đường dẫn (URL)', 'Danh mục', 'Ghi chú'],
-    placeholder: 'Báo cáo tồn kho tuần\thttps://docs.google.com/...\tBáo cáo\tCập nhật thứ 2',
+    placeholder: 'Báo cáo tồn kho tuần  |  https://docs.google.com/...  |  Báo cáo  |  Cập nhật thứ 2',
     minCols: 2,
     headerKeywords: ['hạng mục', 'tên', 'đường dẫn', 'url', 'link', 'danh mục'],
   },
@@ -67,7 +67,7 @@ const TAB_META: Record<
     shortLabel: 'Cửa hàng',
     title: 'Dán nhanh Cửa hàng',
     columns: ['Mã CH', 'Địa chỉ', 'Link Maps', 'Loại'],
-    placeholder: 'CH01\t496 Nguyễn Thị Minh Khai, Q.3, TP.HCM\thttps://maps.google.com/...\tStandard',
+    placeholder: 'CH01  |  496 Nguyễn Thị Minh Khai, Q.3, TP.HCM  |  https://maps.google.com/...  |  Standard',
     minCols: 2,
     headerKeywords: ['mã ch', 'mã cửa hàng', 'store', 'địa chỉ', 'address', 'khu vực'],
   },
@@ -445,7 +445,7 @@ export const QuickPasteModal: React.FC<QuickPasteModalProps> = ({
               type="button"
               disabled={scanningImage}
               onClick={() => imageInputRef.current?.click()}
-              className="group/btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[12px] font-semibold bg-amber-500/14 dark:bg-amber-500/20 text-amber-700 dark:text-amber-300 hover:bg-amber-600 dark:hover:bg-amber-600 hover:text-white active:scale-[0.96] transition-[background-color,color,transform] duration-200 ease-spring cursor-pointer touch-manipulation disabled:opacity-50"
+              className="group/btn inline-flex items-center gap-1.5 h-9 px-3 rounded-full text-[12px] font-semibold bg-amber-500/14 dark:bg-amber-500/20 text-amber-700 dark:text-amber-300 hover:bg-amber-600 dark:hover:bg-amber-600 hover:text-white active:scale-[0.96] transition-[background-color,color,transform] duration-200 ease-spring cursor-pointer touch-manipulation disabled:opacity-50"
               title="Chọn ảnh hoặc bấm Ctrl+V ảnh vào ô bên dưới để quét chữ tự động"
             >
               {scanningImage ? (
@@ -459,7 +459,7 @@ export const QuickPasteModal: React.FC<QuickPasteModalProps> = ({
             <button
               type="button"
               onClick={handlePasteFromClipboard}
-              className="group/btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[12px] font-semibold bg-[#0071e3]/12 dark:bg-[#0a84ff]/20 text-[#0066cc] dark:text-[#64d2ff] hover:bg-[#0071e3] dark:hover:bg-[#0a84ff] hover:text-white active:scale-[0.96] transition-[background-color,color,transform] duration-200 ease-spring cursor-pointer touch-manipulation"
+              className="group/btn inline-flex items-center gap-1.5 h-9 px-3 rounded-full text-[12px] font-semibold bg-[#0071e3]/12 dark:bg-[#0a84ff]/20 text-[#0066cc] dark:text-[#64d2ff] hover:bg-[#0071e3] dark:hover:bg-[#0a84ff] hover:text-white active:scale-[0.96] transition-[background-color,color,transform] duration-200 ease-spring cursor-pointer touch-manipulation"
             >
               <SFDocumentOnClipboard size={13} className="transition-transform duration-200 ease-spring group-hover/btn:scale-110" />
               <span>Dán Clipboard</span>
@@ -509,7 +509,7 @@ export const QuickPasteModal: React.FC<QuickPasteModalProps> = ({
           rows={5}
           placeholder={meta.placeholder}
           aria-label="Nội dung dán nhanh nhiều dòng"
-          className="w-full rounded-2xl p-3.5 text-[16px] sm:text-[12.5px] font-mono bg-black/[0.03] dark:bg-white/[0.05] border border-black/10 dark:border-white/12 text-[#1d1d1f] dark:text-white placeholder:text-[#6e6e73] dark:placeholder:text-[#98989f] focus:outline-none focus:ring-2 focus:ring-[#0071e3]/35 resize-y"
+          className="w-full rounded-2xl p-3.5 text-[16px] sm:text-[12.5px] font-mono bg-black/[0.03] dark:bg-white/[0.05] border border-black/10 dark:border-white/12 text-[#1d1d1f] dark:text-white placeholder:text-[#6e6e73] dark:placeholder:text-[#98989f] focus:outline-none focus:ring-2 focus:ring-[#0071e3]/35 resize-none apple-thin-scrollbar"
         />
 
         {/* Live Preview */}
@@ -583,7 +583,7 @@ export const QuickPasteModal: React.FC<QuickPasteModalProps> = ({
           onClick={handleImport}
           disabled={importableRows.length === 0 || submitting}
           icon={<SFCheckmarkCircleFill size={14} />}
-          className="disabled:opacity-100 disabled:bg-black/[0.08] disabled:text-[#6e6e73] dark:disabled:bg-white/[0.14] dark:disabled:text-[#c7c7cc] disabled:border disabled:border-black/[0.06] dark:disabled:border-white/[0.12]"
+          className="disabled:!bg-black/[0.07] disabled:!bg-none disabled:!text-[#86868b] disabled:!shadow-none dark:disabled:!bg-white/[0.1] dark:disabled:!text-[#8e8e93] disabled:cursor-not-allowed disabled:opacity-100 disabled:border disabled:border-black/[0.06] dark:disabled:border-white/[0.12]"
         >
           {submitting ? 'Đang lưu...' : `Thêm ${importableRows.length} dòng`}
         </Button>

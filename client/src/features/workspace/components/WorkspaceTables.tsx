@@ -834,7 +834,7 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
                       </th>
                       <th className="px-4 py-3 whitespace-nowrap w-[168px]">Phần mềm</th>
                       <th className="px-3.5 py-3 whitespace-nowrap w-[180px]">Tên đăng nhập</th>
-                      <th className="px-3.5 py-3 whitespace-nowrap w-[160px]">Mật khẩu</th>
+                      <th className="px-3.5 py-3 whitespace-nowrap w-[176px]">Mật khẩu</th>
                       <th className="px-3.5 py-3 whitespace-nowrap w-[152px]">Trang đăng nhập</th>
                       <th className="px-3.5 py-3 whitespace-nowrap">Ghi chú</th>
                       <th className="sticky right-0 z-20 px-4 py-3 text-right whitespace-nowrap w-[96px] bg-[var(--fm-surface-table-head)]">Thao tác</th>

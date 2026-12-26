@@ -268,28 +268,28 @@
   }
 
   :root {
-    /* Unified Apple 2027 Fluid HIG Motion Contract (120 FPS ProMotion balanced velocity) */
-    --motion-duration-press: 110ms;
-    --motion-duration-micro: 150ms;
-    --motion-duration-hover: 180ms;
-    --motion-duration-tab: 240ms;
-    --motion-duration-exit: 200ms;
-    --motion-duration-popover: 280ms;
-    --motion-duration-modal: 340ms;
-    --motion-duration-drawer: 360ms;
-    --motion-duration-toast: 320ms;
-    --motion-duration-sidebar: 340ms;
-    --motion-duration-spatial: 400ms;
-    --motion-duration-iris: 500ms;
-    --motion-duration-iris-close: 460ms;
-    --motion-stagger: 35ms;
-    --motion-ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
-    --motion-ease-fluid: cubic-bezier(0.32, 0.72, 0, 1);
+    /* Unified Apple 2027 ProMotion 120Hz Motion Contract (Snappy Zero-Lag Velocity) */
+    --motion-duration-press: 80ms;
+    --motion-duration-micro: 120ms;
+    --motion-duration-hover: 140ms;
+    --motion-duration-tab: 180ms;
+    --motion-duration-exit: 150ms;
+    --motion-duration-popover: 180ms;
+    --motion-duration-modal: 220ms;
+    --motion-duration-drawer: 240ms;
+    --motion-duration-toast: 220ms;
+    --motion-duration-sidebar: 220ms;
+    --motion-duration-spatial: 260ms;
+    --motion-duration-iris: 340ms;
+    --motion-duration-iris-close: 300ms;
+    --motion-stagger: 22ms;
+    --motion-ease-spring: cubic-bezier(0.16, 1, 0.3, 1);
+    --motion-ease-fluid: cubic-bezier(0.2, 0.85, 0.25, 1);
     --motion-ease-snappy: cubic-bezier(0.2, 0.9, 0.3, 1);
     --motion-ease-smooth: cubic-bezier(0.25, 1, 0.5, 1);
-    --motion-ease-exit: cubic-bezier(0.4, 0, 0.75, 0.15);
+    --motion-ease-exit: cubic-bezier(0.4, 0, 1, 1);
     --motion-ease-bounce: cubic-bezier(0.34, 1.18, 0.64, 1);
-    --motion-ease-iris: cubic-bezier(0.22, 1, 0.36, 1);
+    --motion-ease-iris: cubic-bezier(0.16, 1, 0.3, 1);
     --background: #e9ecf2;
     --foreground: #1d1d1f;
     --surface: #ffffff;
@@ -1364,6 +1364,20 @@
   box-shadow: none;
 }
 
+.fm-primary-pill-surface:disabled,
+.glass-btn-prominent:disabled {
+  background: rgba(15, 23, 42, 0.08);
+  color: #86868b;
+  box-shadow: none;
+}
+
+.dark .fm-primary-pill-surface:disabled,
+.dark .glass-btn-prominent:disabled {
+  background: rgba(255, 255, 255, 0.12);
+  color: #8e8e93;
+  box-shadow: none;
+}
+
 .fm-danger-pill-surface {
   background: #dc2626;
   border: none;
@@ -1870,11 +1884,13 @@
 .apple-popover-enter {
   animation: applePopoverEnter var(--motion-duration-popover) var(--motion-ease-spring) both;
   backface-visibility: hidden;
+  contain: layout style;
 }
 
 .apple-popover-exit {
   animation: applePopoverExit var(--motion-duration-exit) var(--motion-ease-exit) both;
   backface-visibility: hidden;
+  contain: layout style;
   pointer-events: none;
 }
 
@@ -1882,15 +1898,15 @@
 @keyframes applePickerEnter {
   0% {
     opacity: 0;
-    transform: scale(0.96) translate3d(0, -4px, 0);
+    transform: scale3d(0.96, 0.96, 1) translate3d(0, -4px, 0);
   }
   65% {
     opacity: 1;
-    transform: scale(1.006) translate3d(0, 0.5px, 0);
+    transform: scale3d(1.006, 1.006, 1) translate3d(0, 0.5px, 0);
   }
   100% {
     opacity: 1;
-    transform: scale(1) translate3d(0, 0, 0);
+    transform: scale3d(1, 1, 1) translate3d(0, 0, 0);
   }
 }
 
@@ -1908,11 +1924,15 @@
 .apple-picker-open {
   transform-origin: top center;
   animation: applePickerEnter var(--motion-duration-popover) var(--motion-ease-spring) both;
+  backface-visibility: hidden;
+  contain: layout style;
 }
 
 .apple-picker-close {
   transform-origin: top center;
-  animation: applePickerExit 160ms var(--motion-ease-exit) both;
+  animation: applePickerExit var(--motion-duration-exit) var(--motion-ease-exit) both;
+  backface-visibility: hidden;
+  contain: layout style;
   pointer-events: none;
 }
 
@@ -1941,11 +1961,15 @@
 .apple-picker-open-up {
   transform-origin: bottom center;
   animation: applePickerEnterUp var(--motion-duration-popover) var(--motion-ease-spring) both;
+  backface-visibility: hidden;
+  contain: layout style;
 }
 
 .apple-picker-close-up {
   transform-origin: bottom center;
-  animation: applePickerExitUp 160ms var(--motion-ease-exit) both;
+  animation: applePickerExitUp var(--motion-duration-exit) var(--motion-ease-exit) both;
+  backface-visibility: hidden;
+  contain: layout style;
   pointer-events: none;
 }
 
@@ -1995,51 +2019,49 @@
 @keyframes appleModalOpen {
   0% {
     opacity: 0;
-    transform: scale(0.92) translate3d(0, 12px, 0);
-  }
-  65% {
-    opacity: 1;
-    transform: scale(1.008) translate3d(0, -1px, 0);
+    transform: scale3d(0.95, 0.95, 1) translate3d(0, 10px, 0);
   }
   100% {
     opacity: 1;
-    transform: scale(1) translate3d(0, 0, 0);
+    transform: scale3d(1, 1, 1) translate3d(0, 0, 0);
   }
 }
 
 @keyframes appleModalClose {
   0% {
     opacity: 1;
-    transform: scale(1) translate3d(0, 0, 0);
+    transform: scale3d(1, 1, 1) translate3d(0, 0, 0);
   }
   100% {
     opacity: 0;
-    transform: scale(0.94) translate3d(0, 8px, 0);
+    transform: scale3d(0.96, 0.96, 1) translate3d(0, 6px, 0);
   }
 }
 
 .apple-modal-enter,
 .liquid-droplet-enter {
-  animation: appleModalOpen var(--motion-duration-modal) var(--motion-ease-spring) forwards;
+  animation: appleModalOpen var(--motion-duration-modal) var(--motion-ease-spring) both;
   backface-visibility: hidden;
-  contain: layout paint;
+  contain: layout style;
 }
 
 .apple-modal-exit,
 .liquid-droplet-exit {
-  animation: appleModalClose var(--motion-duration-exit) var(--motion-ease-exit) forwards;
+  animation: appleModalClose var(--motion-duration-exit) var(--motion-ease-exit) both;
   backface-visibility: hidden;
-  contain: layout paint;
+  contain: layout style;
 }
 
 .liquid-backdrop-enter {
-  animation: liquidBackdropFadeIn var(--motion-duration-popover) var(--motion-ease-spring) forwards;
+  animation: liquidBackdropFadeIn var(--motion-duration-popover) var(--motion-ease-spring) both;
   transform: translateZ(0);
+  backface-visibility: hidden;
 }
 
 .liquid-backdrop-exit {
-  animation: liquidBackdropFadeOut var(--motion-duration-exit) var(--motion-ease-exit) forwards;
+  animation: liquidBackdropFadeOut var(--motion-duration-exit) var(--motion-ease-exit) both;
   transform: translateZ(0);
+  backface-visibility: hidden;
 }
 
 /* Native Apple iOS Bottom Sheet Motion (Mobile 120 FPS Spring Physics) */
@@ -2062,39 +2084,47 @@
 }
 
 .apple-bottom-sheet-enter {
-  animation: appleBottomSheetSlideIn var(--motion-duration-modal) var(--motion-ease-spring) forwards;
+  animation: appleBottomSheetSlideIn var(--motion-duration-modal) var(--motion-ease-spring) both;
   transform: translateZ(0);
+  backface-visibility: hidden;
+  contain: layout style;
 }
 
 .apple-bottom-sheet-exit {
-  animation: appleBottomSheetSlideOut var(--motion-duration-exit) var(--motion-ease-exit) forwards;
+  animation: appleBottomSheetSlideOut var(--motion-duration-exit) var(--motion-ease-exit) both;
   transform: translateZ(0);
+  backface-visibility: hidden;
+  contain: layout style;
 }
 
 /* Responsive Liquid Glass Drawer / Dialog Surface Physics (Mobile: bottom sheet, Desktop: spatial modal) */
 @media (max-width: 639px) {
   .apple-drawer-surface-enter {
-    animation: appleBottomSheetSlideIn var(--motion-duration-modal) var(--motion-ease-spring) forwards;
+    animation: appleBottomSheetSlideIn var(--motion-duration-modal) var(--motion-ease-spring) both;
     transform: translateZ(0);
     backface-visibility: hidden;
+    contain: layout style;
   }
   .apple-drawer-surface-exit {
-    animation: appleBottomSheetSlideOut var(--motion-duration-exit) var(--motion-ease-exit) forwards;
+    animation: appleBottomSheetSlideOut var(--motion-duration-exit) var(--motion-ease-exit) both;
     transform: translateZ(0);
     backface-visibility: hidden;
+    contain: layout style;
   }
 }
 
 @media (min-width: 640px) {
   .apple-drawer-surface-enter {
-    animation: appleModalOpen var(--motion-duration-modal) var(--motion-ease-spring) forwards;
+    animation: appleModalOpen var(--motion-duration-modal) var(--motion-ease-spring) both;
     transform: translateZ(0);
     backface-visibility: hidden;
+    contain: layout style;
   }
   .apple-drawer-surface-exit {
-    animation: appleModalClose var(--motion-duration-exit) var(--motion-ease-exit) forwards;
+    animation: appleModalClose var(--motion-duration-exit) var(--motion-ease-exit) both;
     transform: translateZ(0);
     backface-visibility: hidden;
+    contain: layout style;
   }
 }
 
@@ -2118,15 +2148,17 @@
 }
 
 .apple-drawer-enter {
-  animation: appleDrawerSlideIn var(--motion-duration-drawer) var(--motion-ease-spring) forwards;
+  animation: appleDrawerSlideIn var(--motion-duration-drawer) var(--motion-ease-spring) both;
   transform: translateZ(0);
   backface-visibility: hidden;
+  contain: layout style;
 }
 
 .apple-drawer-exit {
-  animation: appleDrawerSlideOut var(--motion-duration-exit) var(--motion-ease-exit) forwards;
+  animation: appleDrawerSlideOut var(--motion-duration-exit) var(--motion-ease-exit) both;
   transform: translateZ(0);
   backface-visibility: hidden;
+  contain: layout style;
 }
 
 /* Native Apple Right-Docked Sheet / Inspector Drawer Slide Motion (120 FPS Spring Physics) */
@@ -2149,24 +2181,26 @@
 }
 
 .apple-right-drawer-enter {
-  animation: appleRightDrawerSlideIn var(--motion-duration-drawer) var(--motion-ease-spring) forwards;
+  animation: appleRightDrawerSlideIn var(--motion-duration-drawer) var(--motion-ease-spring) both;
   transform: translateZ(0);
   backface-visibility: hidden;
+  contain: layout style;
 }
 
 .apple-right-drawer-exit {
-  animation: appleRightDrawerSlideOut var(--motion-duration-exit) var(--motion-ease-exit) forwards;
+  animation: appleRightDrawerSlideOut var(--motion-duration-exit) var(--motion-ease-exit) both;
   transform: translateZ(0);
   backface-visibility: hidden;
+  contain: layout style;
 }
 
 @media (max-width: 767px) {
   .apple-right-drawer-enter {
-    animation: appleBottomSheetSlideIn var(--motion-duration-modal) var(--motion-ease-spring) forwards;
+    animation: appleBottomSheetSlideIn var(--motion-duration-modal) var(--motion-ease-spring) both;
   }
 
   .apple-right-drawer-exit {
-    animation: appleBottomSheetSlideOut var(--motion-duration-exit) var(--motion-ease-exit) forwards;
+    animation: appleBottomSheetSlideOut var(--motion-duration-exit) var(--motion-ease-exit) both;
   }
 }
 

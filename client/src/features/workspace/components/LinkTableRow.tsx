@@ -77,8 +77,8 @@ export const LinkTableRow = React.memo<LinkTableRowProps>(({
       </td>
 
       {/* Hang Muc + 1-Tap Apple Pin */}
-      <td className="px-4 py-3 font-semibold text-[#1d1d1f] dark:text-white min-w-[160px] max-w-[260px]">
-        <div className="flex items-center gap-1.5 min-w-0">
+      <td className="px-4 py-3 font-semibold text-[#1d1d1f] dark:text-white min-w-[160px] max-w-[260px] overflow-hidden">
+        <div className="flex items-center gap-1.5 min-w-0 overflow-hidden">
           <span
             data-drag-handle="true"
             className={`w-6 h-6 flex items-center justify-center rounded-md cursor-grab active:cursor-grabbing transition-[transform,opacity,color,background-color] duration-150 ease-spring touch-none select-none shrink-0 ${
@@ -118,12 +118,6 @@ export const LinkTableRow = React.memo<LinkTableRowProps>(({
           >
             {item.hangMuc}
           </span>
-
-          {isDragged && (
-            <span className="shrink-0 text-[10.5px] font-semibold px-2 py-0.5 rounded-full bg-[#0071e3]/12 dark:bg-[#2997ff]/20 text-[#0071e3] dark:text-[#2997ff] whitespace-nowrap">
-              Đang di chuyển
-            </span>
-          )}
         </div>
       </td>
 

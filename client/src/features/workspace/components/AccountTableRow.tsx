@@ -84,8 +84,8 @@ export const AccountTableRow = React.memo<AccountTableRowProps>(({
       </td>
 
       {/* Software + 1-Tap Apple Pin */}
-      <td className="px-4 py-3 font-semibold text-[#1d1d1f] dark:text-white min-w-[140px] max-w-[180px]">
-        <div className="flex items-center gap-1.5 min-w-0">
+      <td className="px-4 py-3 font-semibold text-[#1d1d1f] dark:text-white min-w-[140px] max-w-[180px] overflow-hidden">
+        <div className="flex items-center gap-1.5 min-w-0 overflow-hidden">
           <span
             data-drag-handle="true"
             className={`w-6 h-6 flex items-center justify-center rounded-md cursor-grab active:cursor-grabbing transition-[transform,opacity,color,background-color] duration-150 ease-spring touch-none select-none shrink-0 ${
@@ -118,11 +118,6 @@ export const AccountTableRow = React.memo<AccountTableRowProps>(({
             </button>
           )}
           <span className={`truncate tracking-[-0.01em] transition-opacity duration-150 ${isDragged ? 'opacity-45' : ''}`} title={item.software}>{item.software}</span>
-          {isDragged && (
-            <span className="shrink-0 text-[10.5px] font-semibold px-2 py-0.5 rounded-full bg-[#0071e3]/12 dark:bg-[#2997ff]/20 text-[#0071e3] dark:text-[#2997ff] whitespace-nowrap">
-              Đang di chuyển
-            </span>
-          )}
         </div>
       </td>
 
@@ -141,18 +136,17 @@ export const AccountTableRow = React.memo<AccountTableRowProps>(({
       </td>
 
       {/* Password (Unified QuickCopyChip - renders '-' directly when password is empty instead of fake dots) */}
-      <td className="px-3.5 py-3 w-[160px]">
+      <td className="px-3.5 py-3 w-[176px] max-w-[176px] overflow-hidden">
         {item.password && item.password.trim() ? (
-          <div className="flex items-center justify-between gap-2 w-full">
+          <div className="flex items-center justify-between gap-1.5 min-w-0 w-full">
             <QuickCopyChip
               value={showPassword ? item.password : '••••••••'}
               copyValue={item.password}
               label="mật khẩu"
               size="sm"
-              noTruncate
-              className="font-[450]"
-              textClassName={showPassword ? 'leading-snug tracking-normal' : 'leading-snug tracking-[0.14em] text-[12px]'}
-              title="Nhấn để sao chép Mật Khẩu"
+              className="font-[450] min-w-0 flex-1 max-w-full"
+              textClassName={showPassword ? 'truncate leading-snug tracking-normal' : 'truncate leading-snug tracking-[0.14em] text-[12px]'}
+              title={showPassword ? `Nhấn để sao chép: ${item.password}` : 'Nhấn để sao chép Mật Khẩu'}
               copied={copiedKey === `pass-${item.id}`}
               onCopy={() => onCopy(item.password || '', 'mật khẩu', `pass-${item.id}`)}
             />

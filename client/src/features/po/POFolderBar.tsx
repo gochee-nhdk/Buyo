@@ -236,7 +236,7 @@ export const POFolderBar: React.FC<POFolderBarProps> = React.memo(
           return;
         }
         const rect = e.currentTarget.getBoundingClientRect();
-        const popoverWidth = 196;
+        const popoverWidth = 256;
         const margin = 12;
         const maxLeft = Math.max(margin, window.innerWidth - popoverWidth - margin);
         const left = Math.min(Math.max(margin, rect.right - popoverWidth), maxLeft);
@@ -447,7 +447,7 @@ export const POFolderBar: React.FC<POFolderBarProps> = React.memo(
                 zIndex: zIndexTokens.dropdown,
               }}
               className={cn(
-                'w-[196px] rounded-[16px] bg-white dark:bg-[#242426] border border-black/[0.08] dark:border-white/[0.12] shadow-fm-modal p-1.5 origin-top-right',
+                'min-w-[220px] w-max max-w-[280px] rounded-[16px] bg-white dark:bg-[#242426] border border-black/[0.08] dark:border-white/[0.12] shadow-fm-modal p-1.5 origin-top-right',
                 isMenuExiting ? 'apple-popover-exit' : 'apple-popover-enter'
               )}
             >
@@ -462,7 +462,7 @@ export const POFolderBar: React.FC<POFolderBarProps> = React.memo(
                 className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-[10px] text-[13px] font-medium text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.05] dark:hover:bg-white/[0.09] transition-colors duration-micro cursor-pointer text-left"
               >
                 <SFPencil size={13} className="text-[#0071e3] dark:text-[#2997ff] shrink-0" />
-                <span>Đổi tên / Sửa</span>
+                <span className="whitespace-nowrap">Đổi tên / Sửa</span>
               </button>
 
               {onTogglePinFolder && (
@@ -481,7 +481,7 @@ export const POFolderBar: React.FC<POFolderBarProps> = React.memo(
                   ) : (
                     <SFPinFill size={13} className="text-[#f59e0b] shrink-0" />
                   )}
-                  <span>{renderedMenu.folder.pinned ? 'Bỏ ghim đầu danh sách' : 'Ghim lên đầu'}</span>
+                  <span className="whitespace-nowrap">{renderedMenu.folder.pinned ? 'Bỏ ghim đầu danh sách' : 'Ghim lên đầu'}</span>
                 </button>
               )}
 
@@ -498,7 +498,7 @@ export const POFolderBar: React.FC<POFolderBarProps> = React.memo(
                 className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-[10px] text-[13px] font-medium text-[#ff3b30] dark:text-[#ff453a] hover:bg-[#ff3b30]/10 dark:hover:bg-[#ff453a]/16 transition-colors duration-micro cursor-pointer text-left"
               >
                 <SFTrash size={13} className="shrink-0" />
-                <span>Xoá thư mục</span>
+                <span className="whitespace-nowrap">Xóa thư mục</span>
               </button>
             </div>,
             document.body

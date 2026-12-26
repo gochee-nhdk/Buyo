@@ -604,7 +604,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
 
   const uniqueBranches = useMemo(() => {
     const map = new Map<string, number>();
-    for (const po of orders) {
+    for (const { po } of folderScopedRows) {
       const label = (po.branchCode || po.note || '').trim();
       if (!label) continue;
       map.set(label, (map.get(label) || 0) + 1);
@@ -612,11 +612,11 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
     return Array.from(map.entries())
       .map(([name, count]) => ({ name, count }))
       .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'vi'));
-  }, [orders]);
+  }, [folderScopedRows]);
 
   const uniqueVendors = useMemo(() => {
     const map = new Map<string, number>();
-    for (const po of orders) {
+    for (const { po } of folderScopedRows) {
       const name = (po.vendorName || '').trim();
       if (!name) continue;
       map.set(name, (map.get(name) || 0) + 1);
@@ -624,7 +624,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
     return Array.from(map.entries())
       .map(([name, count]) => ({ name, count }))
       .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'vi'));
-  }, [orders]);
+  }, [folderScopedRows]);
 
   const filteredVendorsForPopover = useMemo(() => {
     const q = normalizeViText(vendorSearch.trim());
@@ -636,19 +636,19 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
     const next7ISO = addDaysToISO(todayISO, 7);
     const monthPrefix = todayISO.slice(0, 7);
     const counts: POColumnFilterCounts = {
-      total: preparedRows.length,
+      total: folderScopedRows.length,
       needsReview: 0,
       uncheckedPending: 0,
       checkedUnreceived: 0,
       date: {
-        all: preparedRows.length,
+        all: folderScopedRows.length,
         today: 0,
         next_7_days: 0,
         this_month: 0,
         overdue: 0,
       },
       amount: {
-        all: preparedRows.length,
+        all: folderScopedRows.length,
         under_5m: 0,
         '5m_20m': 0,
         '20m_50m': 0,
@@ -665,8 +665,8 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
       byDate: {},
     };
 
-    for (let i = 0; i < preparedRows.length; i++) {
-      const { po, status: st, isPending } = preparedRows[i];
+    for (let i = 0; i < folderScopedRows.length; i++) {
+      const { po, status: st, isPending } = folderScopedRows[i];
       if (po.needsReview || po.confidence < 0.85) counts.needsReview++;
       if (isPending) {
         if (po.unreceivedCheckedAt) counts.checkedUnreceived++;
@@ -697,7 +697,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
     }
 
     return counts;
-  }, [preparedRows, todayISO]);
+  }, [folderScopedRows, todayISO]);
 
   const activeColumnFilterCount = useMemo(() => {
     let count = 0;

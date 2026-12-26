@@ -273,21 +273,21 @@ assert.ok(
 console.log('[PASS] 7. 120fps Compositor, Zero-Delay Click & Anti-Lag Regression Guards passed');
 console.log('[PASS] 8. Sticky Header Layer-Stacking Anti-Regression Guard passed');
 
-// 9. Motion Token Single Source of Truth Sync (motion.ts <-> index.css)
+// 9. Motion Token Single Source of Truth Sync (motion.ts <-> index.css) - ProMotion 120Hz Contract
 const tokenPairs: Array<[string, string, number]> = [
-  ['press', '--motion-duration-press', 110],
-  ['micro', '--motion-duration-micro', 150],
-  ['hover', '--motion-duration-hover', 180],
-  ['tabContent', '--motion-duration-tab', 240],
-  ['exit', '--motion-duration-exit', 200],
-  ['popover', '--motion-duration-popover', 280],
-  ['modal', '--motion-duration-modal', 340],
-  ['drawer', '--motion-duration-drawer', 360],
-  ['toast', '--motion-duration-toast', 320],
-  ['sidebar', '--motion-duration-sidebar', 340],
-  ['spatial', '--motion-duration-spatial', 400],
-  ['themeIris', '--motion-duration-iris', 500],
-  ['themeIrisClose', '--motion-duration-iris-close', 460],
+  ['press', '--motion-duration-press', 80],
+  ['micro', '--motion-duration-micro', 120],
+  ['hover', '--motion-duration-hover', 140],
+  ['tabContent', '--motion-duration-tab', 180],
+  ['exit', '--motion-duration-exit', 150],
+  ['popover', '--motion-duration-popover', 180],
+  ['modal', '--motion-duration-modal', 220],
+  ['drawer', '--motion-duration-drawer', 240],
+  ['toast', '--motion-duration-toast', 220],
+  ['sidebar', '--motion-duration-sidebar', 220],
+  ['spatial', '--motion-duration-spatial', 260],
+  ['themeIris', '--motion-duration-iris', 340],
+  ['themeIrisClose', '--motion-duration-iris-close', 300],
 ];
 for (const [tsKey, cssVar, ms] of tokenPairs) {
   assert.ok(
@@ -296,7 +296,18 @@ for (const [tsKey, cssVar, ms] of tokenPairs) {
     `motion.ts ${tsKey} (${ms}) must stay synced with index.css ${cssVar} (${ms}ms)`
   );
 }
-console.log('[PASS] 9. Motion Tokens (motion.ts <-> index.css) Single Source of Truth Guard passed');
+assert.ok(
+  /stiffness\s*:\s*580/.test(motionTs) &&
+    /damping\s*:\s*38/.test(motionTs) &&
+    /mass\s*:\s*0\.55/.test(motionTs),
+  'motion.ts spring must use ProMotion 120Hz crisp tuning (stiffness: 580, damping: 38, mass: 0.55)'
+);
+assert.ok(
+  !/requestAnimationFrame\s*\(\s*\(\)\s*=>\s*\{[\s\S]*?requestAnimationFrame/.test(useAnimatedPresenceTs) &&
+    /isEntered:\s*isOpen/.test(useAnimatedPresenceTs),
+  'useAnimatedPresence.ts must activate isEntered immediately on Frame 0 with zero double-rAF dead latency'
+);
+console.log('[PASS] 9. Motion Tokens (motion.ts <-> index.css) & Zero-Double-rAF 120Hz ProMotion Guard passed');
 
 // 10. Zero Ambiguous Tailwind Arbitrary Easing Guard (arbitrary ease brackets conflict with tailwindcss-animate)
 const arbitraryEasePattern = new RegExp('\\b' + 'ease' + '-\\[[^\\]]+\\]');
@@ -684,11 +695,11 @@ assert.ok(
 );
 console.log('[PASS] 19. Big Update V3 Mobile Zero-Auto-Zoom, Declarative SVG & Content-Visibility Guards passed');
 
-// 20. Zero-Stall Cold-Start & Two-Frame Apple 2027 Fluid Spring Guards
+// 20. Zero-Stall Cold-Start & Frame-0 ProMotion 120Hz Spring Guards
 assert.ok(
-  /isEntered/.test(useAnimatedPresenceTs) &&
-    /requestAnimationFrame\s*\([\s\S]*?requestAnimationFrame/.test(useAnimatedPresenceTs),
-  'useAnimatedPresence.ts must expose isEntered activated via two-frame rAF settle (rAF -> rAF)'
+  /isEntered:\s*isOpen/.test(useAnimatedPresenceTs) &&
+    !/requestAnimationFrame\s*\([\s\S]*?requestAnimationFrame/.test(useAnimatedPresenceTs),
+  'useAnimatedPresence.ts must expose isEntered immediately on Frame 0 (zero double-rAF dead latency)'
 );
 assert.ok(
   /\.apple-enter-prepare\s*\{/.test(indexCss) &&
