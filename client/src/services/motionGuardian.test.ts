@@ -720,9 +720,9 @@ const aiKeysTabTsx = fs.readFileSync(
   'utf8'
 );
 assert.ok(
-  /advancedPanelPresence/.test(aiKeysTabTsx) &&
+  /AppleCollapsible/.test(aiKeysTabTsx) &&
     /h-10\s+px-3\.5/.test(aiKeysTabTsx),
-  'AiKeysTab.tsx must animate Advanced Provider panel and keep uniform h-10 symmetrical control geometry'
+  'AiKeysTab.tsx must animate Advanced Provider panel via AppleCollapsible and keep uniform h-10 symmetrical control geometry'
 );
 console.log('[PASS] 20. Zero-Stall Cold-Start, Two-Frame Enter & Apple 2027 UI Parity Guards passed');
 

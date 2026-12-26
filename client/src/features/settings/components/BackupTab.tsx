@@ -16,6 +16,7 @@ import {
 } from '@/components/ui/AppleIcon';
 import { SFExclamationmarkCircle } from 'sf-symbols-lib';
 import { Button } from '@/components/ui/button';
+import { AppleCollapsible } from '@/components/ui/AppleCollapsible';
 import { dataService } from '@/services/dataService';
 import { backupService, isSupportedBackupFilename } from '@/services/backupService';
 import { autoBackupManager, MAX_AUTO_SNAPSHOTS, trimAutoSnapshots, type AutoSnapshotRecord } from '@/services/autoBackupManager';
@@ -766,12 +767,12 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
           )}
         </div>
 
-        <div className="glass-material rounded-[22px] p-5 sm:p-6 shadow-xs space-y-4">
+        <div className="glass-material rounded-[22px] p-5 sm:p-6 shadow-xs">
           <button
             type="button"
             onClick={() => setIsFolderSyncExpanded((prev) => !prev)}
             aria-expanded={isFolderSyncExpanded}
-            className={`w-full text-left flex items-center justify-between gap-2 flex-wrap cursor-pointer touch-manipulation ${isFolderSyncExpanded ? 'pb-3 border-b border-[#e0e0e0] dark:border-white/10' : ''}`}
+            className="w-full text-left flex items-center justify-between gap-2 flex-wrap cursor-pointer touch-manipulation"
           >
             <div className="flex items-center gap-2 min-w-0">
               <SFInternaldrive size={18} className="text-[#0071e3] dark:text-[#2997ff] shrink-0" />
@@ -797,7 +798,7 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
             </div>
           </button>
 
-          {isFolderSyncExpanded && (
+          <AppleCollapsible open={isFolderSyncExpanded} openClassName="mt-4">
             <div className="space-y-4">
           <p className="text-[13px] text-[#86868b] dark:text-[#a1a1a6] leading-relaxed">
             Tự động ghi bản sao nhẹ <code className="text-[12px] px-1.5 py-0.5 rounded-md bg-black/[0.06] dark:bg-white/10 font-mono">Buyo_AutoBackup_Latest.buyobackup</code> (gồm Links, Tài khoản đã ẩn mật khẩu, Cửa hàng, Đơn PO, Ghi chú, To-do, Mẫu ghi chú &amp; Hồ sơ DN) vào thư mục <strong>Google Drive</strong> hoặc <strong>OneDrive</strong> trên máy. <em>(Bản tự động không bao gồm mật khẩu thô, nội dung ghi chú đã khóa, tệp đính kèm lớn và PDF PO gốc - hãy xuất .buyobackup thủ công để lưu trọn bộ tệp đính kèm &amp; PDF gốc.)</em>
@@ -854,7 +855,7 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
             )}
           </div>
             </div>
-          )}
+          </AppleCollapsible>
         </div>
 
         <div className="glass-material rounded-[22px] p-6 shadow-xs space-y-4">

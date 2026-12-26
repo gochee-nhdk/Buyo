@@ -4,6 +4,7 @@ import { SFBellBadgeFill, SFEnvelope } from '@/components/ui/AppleIcon';
 import { AppleSwitch } from '@/components/ui/AppleCheckbox';
 import { AppleLiquidDialog } from '@/components/ui/AppleLiquidDialog';
 import { AppleListbox, type AppleListboxOption } from '@/components/ui/AppleListbox';
+import { AppleCollapsible } from '@/components/ui/AppleCollapsible';
 import { CloseButton } from '@/components/ui/close-button';
 import { cn } from '@/lib/utils';
 import { usePOStore } from '@/stores/po-store';
@@ -246,7 +247,7 @@ export const POReminderSettingsModal: React.FC<POReminderSettingsModalProps> = (
               )}
             </div>
 
-            <div className="py-3 space-y-2.5">
+            <div className="py-3">
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3 min-w-0">
                   <div className="w-7 h-7 rounded-[8px] bg-[#0071e3] dark:bg-[#0a84ff] text-white shadow-[0_1px_4px_rgba(0,113,227,0.28)] flex items-center justify-center shrink-0">
@@ -263,7 +264,11 @@ export const POReminderSettingsModal: React.FC<POReminderSettingsModalProps> = (
                   className="gap-0 shrink-0"
                 />
               </div>
-              {reminderSettings.notifyEmail && (
+              <AppleCollapsible
+                open={reminderSettings.notifyEmail}
+                openClassName="mt-2.5"
+                contentClassName="px-0.5 pb-0.5"
+              >
                 <div className="pl-10">
                   <label
                     htmlFor="po-reminder-email"
@@ -280,7 +285,7 @@ export const POReminderSettingsModal: React.FC<POReminderSettingsModalProps> = (
                     className="w-full h-10 px-3.5 rounded-[12px] bg-[#f2f2f7] dark:bg-[#2c2c2e] focus:bg-[#e8f0fe]/60 dark:focus:bg-[#2c2c2e] focus:ring-2 focus:ring-[#0071e3]/35 outline-none text-[16px] sm:text-[13.5px] text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#86868b] dark:placeholder:text-[#98989f] transition-colors duration-micro"
                   />
                 </div>
-              )}
+              </AppleCollapsible>
             </div>
           </div>
         </div>

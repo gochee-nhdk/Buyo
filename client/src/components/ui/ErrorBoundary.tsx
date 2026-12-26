@@ -5,11 +5,11 @@ import {
   SFArrowClockwise,
   SFHouse,
   SFChevronDown,
-  SFChevronUp,
   SFSquareOnSquare,
   SFCheckmark,
   SFTrash,
 } from 'sf-symbols-lib';
+import { AppleCollapsible } from './AppleCollapsible';
 
 export interface ErrorBoundaryProps {
   children: React.ReactNode;
@@ -184,7 +184,7 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
           </p>
 
           <div className="w-full mb-5">
-            <div className="px-3.5 py-2.5 rounded-xl bg-black/[0.03] dark:bg-white/[0.05] border border-black/[0.06] dark:border-white/[0.08] text-[12px] font-mono text-[#d70015] dark:text-[#ff6961] truncate flex items-center justify-center gap-1.5">
+            <div className="px-3.5 py-2.5 rounded-xl bg-black/[0.035] dark:bg-white/[0.06] text-[12px] font-mono text-[#d70015] dark:text-[#ff6961] truncate flex items-center justify-center gap-1.5">
               <SFExclamationmarkTriangleFill size={13} className="shrink-0" aria-hidden="true" />
               <span className="truncate">{errMsg}</span>
             </div>
@@ -195,25 +195,19 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
               onClick={() => this.setState((prev) => ({ showDetails: !prev.showDetails }))}
               className="mt-2 text-[11.5px] font-medium text-[#0071e3] dark:text-[#2997ff] hover:underline inline-flex items-center gap-1 cursor-pointer transition-colors rounded-md outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/50 dark:focus-visible:ring-[#2997ff]/60"
             >
-              {this.state.showDetails ? (
-                <>
-                  <span>Ẩn chi tiết kỹ thuật</span>
-                  <SFChevronUp size={12} />
-                </>
-              ) : (
-                <>
-                  <span>Xem chi tiết lỗi kỹ thuật</span>
-                  <SFChevronDown size={12} />
-                </>
-              )}
+              <span>{this.state.showDetails ? 'Ẩn chi tiết kỹ thuật' : 'Xem chi tiết lỗi kỹ thuật'}</span>
+              <SFChevronDown
+                size={12}
+                className={`transition-transform duration-hover ease-spring ${this.state.showDetails ? 'rotate-180' : ''}`}
+              />
             </button>
 
-            {this.state.showDetails && (
-              <div className="mt-2.5 p-3.5 rounded-xl bg-black/[0.04] dark:bg-white/[0.06] border border-black/[0.06] dark:border-white/10 text-left relative">
+            <AppleCollapsible open={this.state.showDetails} openClassName="mt-2.5">
+              <div className="p-3.5 rounded-xl bg-black/[0.04] dark:bg-white/[0.06] text-left relative">
                 <button
                   type="button"
                   onClick={this.handleCopyError}
-                  className="absolute top-2.5 right-2.5 px-2.5 py-1 rounded-lg text-[10.5px] font-medium bg-white dark:bg-black/60 hover:bg-white dark:hover:bg-black/80 text-[#1d1d1f] dark:text-white border border-black/10 dark:border-white/10 flex items-center gap-1.5 cursor-pointer shadow-xs transition-colors outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/50 dark:focus-visible:ring-[#2997ff]/60"
+                  className="absolute top-2.5 right-2.5 px-2.5 py-1 rounded-lg text-[10.5px] font-medium bg-white dark:bg-[#2c2c2e] hover:bg-white/90 dark:hover:bg-[#3a3a3c] text-[#1d1d1f] dark:text-white flex items-center gap-1.5 cursor-pointer shadow-xs transition-colors outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/50 dark:focus-visible:ring-[#2997ff]/60"
                   title="Sao chép lỗi"
                 >
                   {this.state.copied ? (
@@ -232,7 +226,7 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
                   {this.state.error?.stack || this.state.error?.message || 'No stack trace available'}
                 </pre>
               </div>
-            )}
+            </AppleCollapsible>
           </div>
 
           <div className="flex flex-col sm:flex-row items-center gap-2.5 w-full justify-center">

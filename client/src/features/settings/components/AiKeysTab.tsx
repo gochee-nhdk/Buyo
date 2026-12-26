@@ -47,8 +47,7 @@ import { Button } from '@/components/ui/button';
 import { ConfirmDeleteDialog } from '@/components/ui/ConfirmDeleteDialog';
 import { AppleSwitch } from '@/components/ui/AppleCheckbox';
 import { AppleListbox } from '@/components/ui/AppleListbox';
-import { useAnimatedPresence } from '@/hooks/useAnimatedPresence';
-import { motionTokens } from '@/lib/motion';
+import { AppleCollapsible } from '@/components/ui/AppleCollapsible';
 import { cn } from '@/lib/utils';
 import { copySensitiveToClipboard } from '@/lib/clipboardSecurity';
 import { triggerLiquidSpringClick } from '@/services/motionGuardian';
@@ -92,7 +91,6 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
   const [discoveredForKey, setDiscoveredForKey] = useState<string>('');
   const [selectedModel, setSelectedModel] = useState<string>('');
   const [showAdvancedPanel, setShowAdvancedPanel] = useState(false);
-  const advancedPanelPresence = useAnimatedPresence(showAdvancedPanel, motionTokens.duration.exit);
   const [showAllProviders, setShowAllProviders] = useState(false);
   const [manualProvider, setManualProvider] = useState<'' | AIProvider>('');
   const [customBaseUrl, setCustomBaseUrl] = useState('');
@@ -628,7 +626,7 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
           </div>
         )}
 
-        <div className="space-y-2">
+        <div>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-[12px] text-[#6e6e73] dark:text-[#a1a1a6] leading-relaxed">
               Hỗ trợ 27 nhà cung cấp AI phổ biến và Endpoint tùy chỉnh tương thích OpenAI. Khóa lưu 100% cục bộ trong kho bí mật trình duyệt và tự động chuyển dự phòng khi chạm hạn mức.
@@ -639,11 +637,15 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
               aria-expanded={showAllProviders}
               className="touch-manipulation inline-flex items-center gap-1 text-[11.5px] font-medium text-[#0071e3] dark:text-[#2997ff] hover:underline cursor-pointer shrink-0"
             >
-              {showAllProviders ? 'Thu gọn' : 'Xem danh sách 27 nhà cung cấp'}
+              <span>{showAllProviders ? 'Thu gọn' : 'Xem danh sách 27 nhà cung cấp'}</span>
+              <SFChevronDown
+                size={11}
+                className={cn('transition-transform duration-hover ease-spring', showAllProviders && 'rotate-180')}
+              />
             </button>
           </div>
-          {showAllProviders && (
-            <div className="flex flex-wrap gap-1.5 pt-1">
+          <AppleCollapsible open={showAllProviders} openClassName="mt-2">
+            <div className="flex flex-wrap gap-1.5 pt-0.5">
               {[
                 'Google Gemini', 'OpenAI', 'Anthropic Claude', 'OpenRouter', 'Groq', 'DeepSeek',
                 'xAI Grok', 'Mistral', 'Perplexity', 'Together', 'Fireworks', 'Cohere',
@@ -659,7 +661,7 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
                 </span>
               ))}
             </div>
-          )}
+          </AppleCollapsible>
         </div>
 
         {/* Grouped Inset Key List - Apple System Settings */}
@@ -1158,17 +1160,8 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
                 />
               </button>
 
-              {advancedPanelPresence.shouldRender && (
-                <div
-                  className={cn(
-                    'mt-2.5 p-4 rounded-2xl bg-[#f5f5f7] dark:bg-[#2c2c2e]/70 border border-black/[0.06] dark:border-white/[0.08] space-y-3.5',
-                    advancedPanelPresence.isExiting
-                      ? 'apple-panel-reveal-exit'
-                      : advancedPanelPresence.isEntered
-                        ? 'apple-panel-reveal-enter'
-                        : 'apple-enter-prepare'
-                  )}
-                >
+              <AppleCollapsible open={showAdvancedPanel} openClassName="mt-2.5">
+                <div className="p-4 rounded-2xl bg-[#f5f5f7] dark:bg-[#2c2c2e]/75">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                     <div>
                       <label className="block text-[12px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] mb-1.5">
@@ -1180,7 +1173,7 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
                         options={providerSelectOptions}
                         placeholder="Tự động nhận diện"
                         className="w-full"
-                        triggerClassName="w-full h-10 min-h-0 px-3.5 py-0 rounded-xl bg-white dark:bg-[#1c1c1e] border-black/[0.10] dark:border-white/[0.12] text-[16px] sm:text-[13.5px] font-normal text-[#1d1d1f] dark:text-[#f5f5f7] shadow-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/25 dark:focus-visible:ring-[#2997ff]/30"
+                        triggerClassName="w-full h-10 min-h-0 px-3.5 py-0 rounded-xl bg-white dark:bg-[#1c1c1e] border-0 shadow-[0_1px_3px_rgba(15,23,42,0.05)] dark:shadow-[0_1px_4px_rgba(0,0,0,0.28)] text-[16px] sm:text-[13.5px] font-normal text-[#1d1d1f] dark:text-[#f5f5f7] focus-visible:ring-2 focus-visible:ring-[#0071e3]/35 dark:focus-visible:ring-[#2997ff]/40"
                         popoverWidth={280}
                       />
                     </div>
@@ -1194,12 +1187,16 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
                         value={customModelInput}
                         onChange={(e) => setCustomModelInput(e.target.value)}
                         placeholder="Để trống để tự chọn model tốt nhất"
-                        className="w-full h-10 px-3.5 text-[16px] sm:text-[13.5px] font-mono rounded-xl bg-white dark:bg-[#1c1c1e] border border-black/[0.10] dark:border-white/[0.12] outline-none text-[#1d1d1f] dark:text-[#f5f5f7] placeholder-[#86868b] hover:border-black/20 dark:hover:border-white/25 focus:border-[#0071e3] dark:focus:border-[#2997ff] focus-visible:ring-2 focus-visible:ring-[#0071e3]/25 dark:focus-visible:ring-[#2997ff]/30 transition-[border-color,background-color] duration-hover ease-spring"
+                        className="w-full h-10 px-3.5 text-[16px] sm:text-[13.5px] font-mono rounded-xl bg-white dark:bg-[#1c1c1e] shadow-[0_1px_3px_rgba(15,23,42,0.05)] dark:shadow-[0_1px_4px_rgba(0,0,0,0.28)] outline-none text-[#1d1d1f] dark:text-[#f5f5f7] placeholder-[#86868b] focus:ring-2 focus:ring-[#0071e3]/35 dark:focus:ring-[#2997ff]/40 transition-[background-color,box-shadow] duration-hover ease-spring"
                       />
                     </div>
                   </div>
 
-                  {(manualProvider === 'custom' || customBaseUrl.trim().length > 0) && (
+                  <AppleCollapsible
+                    open={manualProvider === 'custom' || customBaseUrl.trim().length > 0}
+                    openClassName="mt-3.5"
+                    contentClassName="px-0.5 pb-0.5"
+                  >
                     <div>
                       <label className="block text-[12px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] mb-1.5">
                         Base URL chuẩn OpenAI-Compatible
@@ -1209,15 +1206,15 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
                         value={customBaseUrl}
                         onChange={(e) => setCustomBaseUrl(e.target.value)}
                         placeholder="https://api.example.com/v1 hoặc http://localhost:11434/v1"
-                        className="w-full h-10 px-3.5 text-[16px] sm:text-[13.5px] font-mono rounded-xl bg-white dark:bg-[#1c1c1e] border border-black/[0.10] dark:border-white/[0.12] outline-none text-[#1d1d1f] dark:text-[#f5f5f7] placeholder-[#86868b] hover:border-black/20 dark:hover:border-white/25 focus:border-[#0071e3] dark:focus:border-[#2997ff] focus-visible:ring-2 focus-visible:ring-[#0071e3]/25 dark:focus-visible:ring-[#2997ff]/30 transition-[border-color,background-color] duration-hover ease-spring"
+                        className="w-full h-10 px-3.5 text-[16px] sm:text-[13.5px] font-mono rounded-xl bg-white dark:bg-[#1c1c1e] shadow-[0_1px_3px_rgba(15,23,42,0.05)] dark:shadow-[0_1px_4px_rgba(0,0,0,0.28)] outline-none text-[#1d1d1f] dark:text-[#f5f5f7] placeholder-[#86868b] focus:ring-2 focus:ring-[#0071e3]/35 dark:focus:ring-[#2997ff]/40 transition-[background-color,box-shadow] duration-hover ease-spring"
                       />
                       <p className="mt-1.5 text-[11px] text-[#6e6e73] dark:text-[#98989f] leading-relaxed">
                         Endpoint đám mây bắt buộc dùng HTTPS công khai (chống SSRF). Endpoint cục bộ như Ollama hoặc LM Studio (<code>http://localhost</code>) được gọi trực tiếp từ trình duyệt của bạn, không đi qua máy chủ trung gian.
                       </p>
                     </div>
-                  )}
+                  </AppleCollapsible>
                 </div>
-              )}
+              </AppleCollapsible>
             </div>
           </div>
         </div>

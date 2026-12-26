@@ -317,4 +317,38 @@ describe('Note Attachment Integrity & Apple 2027 UI/60-120FPS Regression Suite',
     expect(poPageSrc).toContain('if (movableIds.length === 0) return;');
     expect(poPageSrc).toContain('if (changedIds.length === 0) return;');
   });
+
+  it('7: Smooth 60-120fps AppleCollapsible animation & borderless Apple 2027 polish across all expandable sections', () => {
+    const collapsibleSrc = readFileSync(resolve(ROOT_SRC, 'components/ui/AppleCollapsible.tsx'), 'utf8');
+    const aiKeysSrc = readFileSync(resolve(ROOT_SRC, 'features/settings/components/AiKeysTab.tsx'), 'utf8');
+    const backupSrc = readFileSync(resolve(ROOT_SRC, 'features/settings/components/BackupTab.tsx'), 'utf8');
+    const poReminderSrc = readFileSync(resolve(ROOT_SRC, 'features/po/POReminderSettingsModal.tsx'), 'utf8');
+    const poViewSrc = readFileSync(resolve(ROOT_SRC, 'features/po/POViewSections.tsx'), 'utf8');
+    const errorBoundarySrc = readFileSync(resolve(ROOT_SRC, 'components/ui/ErrorBoundary.tsx'), 'utf8');
+
+    // AppleCollapsible core invariants
+    expect(collapsibleSrc).toContain('grid-rows-[1fr]');
+    expect(collapsibleSrc).toContain('grid-rows-[0fr]');
+    expect(collapsibleSrc).toContain('duration-modal ease-spring');
+    expect(collapsibleSrc).toContain('inert={!isExpanded || undefined}');
+    expect(collapsibleSrc).not.toContain('motion-reduce:');
+    expect(collapsibleSrc).not.toContain('prefers-reduced-motion');
+
+    // AiKeysTab: 3 collapsible sections (27 providers, advanced panel, nested custom Base URL) + borderless inputs
+    const aiCollapsibleCount = (aiKeysSrc.match(/<AppleCollapsible\b/g) || []).length;
+    expect(aiCollapsibleCount).toBeGreaterThanOrEqual(3);
+    expect(aiKeysSrc).not.toContain('advancedPanelPresence');
+    expect(aiKeysSrc).not.toContain('border-black/[0.10]');
+
+    // BackupTab, POReminderSettingsModal, POViewSections, ErrorBoundary all use AppleCollapsible
+    expect(backupSrc).toContain('<AppleCollapsible open={isFolderSyncExpanded}');
+    expect(poReminderSrc).toContain('<AppleCollapsible');
+    expect(poViewSrc).toContain('<AppleCollapsible open={isExpanded} lazyUnmount>');
+    expect(errorBoundarySrc).toContain('<AppleCollapsible open={this.state.showDetails}');
+    expect(errorBoundarySrc).not.toContain('SFChevronUp');
+
+    for (const src of [aiKeysSrc, backupSrc, poReminderSrc, poViewSrc, errorBoundarySrc]) {
+      expect(src).not.toContain('motion-reduce:');
+    }
+  });
 });

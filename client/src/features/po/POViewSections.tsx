@@ -1,5 +1,6 @@
 import React, { useCallback, useState } from 'react';
 import { AppleCheckbox } from '@/components/ui/AppleCheckbox';
+import { AppleCollapsible } from '@/components/ui/AppleCollapsible';
 import {
   SFChevronDown,
   SFChevronUp,
@@ -625,8 +626,8 @@ export const POSupplierSection: React.FC<POSupplierSectionProps> = React.memo(
                   </div>
                 </div>
 
-                {isExpanded && (
-                  <div className="animate-in fade-in duration-150">
+                <AppleCollapsible open={isExpanded} lazyUnmount>
+                  <div>
                     {isDesktop ? (
                       <div className="overflow-x-auto apple-thin-scrollbar border-t border-black/[0.045] dark:border-white/[0.06]">
                         <table className="w-full min-w-[1060px] table-fixed text-left border-collapse text-[13px] text-[#1d1d1f] dark:text-[#f5f5f7]">
@@ -678,7 +679,7 @@ export const POSupplierSection: React.FC<POSupplierSectionProps> = React.memo(
                       </div>
                     )}
                   </div>
-                )}
+                </AppleCollapsible>
               </div>
             );
           })}
