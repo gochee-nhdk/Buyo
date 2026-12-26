@@ -20,6 +20,7 @@ const SUITES = [
   'src/services/motionGuardian.test.ts',
   'src/services/apiKeyHealth.test.ts',
   'src/services/releaseQa.test.ts',
+  'src/services/nineDefectRegression.test.ts',
   'src/services/poParser.test.ts',
   'src/components/notes/image-editor/richTextHelpers.test.ts',
   'src/components/notes/quick-note/noteRichEntities.test.ts',

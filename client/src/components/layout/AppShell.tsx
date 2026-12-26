@@ -972,14 +972,14 @@ export const AppShell: React.FC = () => {
               aria-pressed={isNoteOpen}
             >
               <SFSquareAndPencil
-                size={16}
+                size={15}
                 className={cn(
                   'text-[#ff9500] dark:text-[#ff9f0a] transition-transform duration-hover ease-spring',
                   isNoteOpen ? 'scale-105' : 'group-hover:scale-110'
                 )}
               />
               {notesCount > 0 && (
-                <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 text-[10px] font-semibold leading-none bg-[#ff9500] dark:bg-[#ff9f0a] text-white rounded-full ring-2 ring-[#f5f5f7] dark:ring-[#121216] shadow-xs flex items-center justify-center tabular-nums pointer-events-none">
+                <span className="absolute -top-1 -right-1 min-w-[16px] h-[16px] px-1 text-[9.5px] font-bold leading-none bg-[#ff9500] dark:bg-[#ff9f0a] text-white rounded-full ring-[1.5px] ring-[#f5f5f7] dark:ring-[#0c0c0f] shadow-xs flex items-center justify-center tabular-nums pointer-events-none">
                   {notesCount}
                 </span>
               )}

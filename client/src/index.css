@@ -3886,11 +3886,12 @@ summary:focus-visible,
    Apple 2027 File Attachment Card & Unified 1:1 Squircle Icon Tile
    ========================================================================== */
 .apple-file-attachment {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   gap: 12px;
-  width: min(100%, 408px);
+  width: 100%;
   max-width: 100%;
+  box-sizing: border-box;
   padding: 8px 10px 8px 8px;
   margin: 4px 0;
   border-radius: 18px;
@@ -3983,39 +3984,50 @@ summary:focus-visible,
 }
 
 .apple-file-icon-glyph svg {
-  width: 19px;
-  height: 19px;
+  width: 17px;
+  height: 17px;
   display: block;
   filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.16));
 }
 
-/* Seamless translucent bottom extension band inside squircle (zero corner bleed) */
+/* Inset pure-SVG bottom badge pill inside squircle: immune to corner arc clipping and browser min-font-size */
 .apple-file-icon-ribbon {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 100%;
-  height: 15px;
+  width: calc(100% - 8px);
+  height: 13px;
+  margin: 0 auto 3.5px;
+  padding: 0 2px;
+  box-sizing: border-box;
+  border-radius: 4.5px;
+  overflow: hidden;
   flex-shrink: 0;
-  padding-top: 0.5px;
-  background: rgba(0, 0, 0, 0.18);
-  border-top: 0.5px solid rgba(255, 255, 255, 0.16);
+  background: rgba(0, 0, 0, 0.22);
+  box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.18);
   color: #ffffff;
   font-family: 'SF Pro Display', 'SF Pro Text', -apple-system, BlinkMacSystemFont, sans-serif;
-  font-size: 8.5px;
+  font-size: 7.5px;
   font-weight: 700;
-  letter-spacing: 0.045em;
+  letter-spacing: 0.04em;
   line-height: 1;
   text-transform: uppercase;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  text-shadow: 0 0.5px 1px rgba(0, 0, 0, 0.18);
   pointer-events: none;
 }
 
+.apple-file-icon-badge-svg {
+  width: 100%;
+  height: 12px;
+  display: block;
+  overflow: visible;
+  font-family: 'SF Pro Display', 'SF Pro Text', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
 .apple-file-icon.is-compact .apple-file-icon-ribbon {
-  font-size: 7.8px;
-  letter-spacing: 0.025em;
+  font-size: 7.2px;
+  letter-spacing: 0.02em;
 }
 
 .apple-file-icon-pdf {
@@ -4454,17 +4466,36 @@ button:not(:disabled):not([data-no-motion]):active,
   }
 }
 
+/* Scope scrollbar-width: thin strictly to Firefox so Chromium/Edge never restores classic Windows arrows */
 @supports not selector(::-webkit-scrollbar) {
-  .scrollbar-thin,
-  .apple-thin-scrollbar {
-    scrollbar-width: thin;
-    scrollbar-color: rgba(0, 0, 0, 0.18) transparent;
-  }
+  @supports (-moz-appearance: none) {
+    .scrollbar-thin,
+    .apple-thin-scrollbar {
+      scrollbar-width: thin;
+      scrollbar-color: rgba(0, 0, 0, 0.18) transparent;
+    }
 
-  .dark .scrollbar-thin,
-  .dark .apple-thin-scrollbar {
-    scrollbar-color: rgba(255, 255, 255, 0.22) transparent;
+    .dark .scrollbar-thin,
+    .dark .apple-thin-scrollbar {
+      scrollbar-color: rgba(255, 255, 255, 0.22) transparent;
+    }
   }
+}
+
+/* Smooth Smart Chip rail horizontal edge fades (cross-browser webkit + standard mask-image) */
+.apple-chip-rail-fade-right {
+  -webkit-mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 36px), transparent 100%);
+  mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 36px), transparent 100%);
+}
+
+.apple-chip-rail-fade-left {
+  -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 36px, #000 100%);
+  mask-image: linear-gradient(to right, transparent 0%, #000 36px, #000 100%);
+}
+
+.apple-chip-rail-fade-both {
+  -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 36px, #000 calc(100% - 36px), transparent 100%);
+  mask-image: linear-gradient(to right, transparent 0%, #000 36px, #000 calc(100% - 36px), transparent 100%);
 }
 
 .scrollbar-thin::-webkit-scrollbar {

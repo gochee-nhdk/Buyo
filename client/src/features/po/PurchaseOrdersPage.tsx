@@ -1415,6 +1415,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
               key={tab}
               type="button"
               aria-pressed={isActive}
+              aria-label={`${label}: ${value}${unit ? ` ${unit}` : ''}`}
               title={title}
               onClick={() => {
                 setActiveTab((prev) => {
@@ -1426,7 +1427,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
                 });
               }}
               className={cn(
-                'group relative flex items-center gap-2 sm:gap-3 px-2.5 py-2 sm:px-3.5 sm:py-2.5 rounded-[18px] border-0 text-left select-none touch-manipulation cursor-pointer min-w-0 transition-[transform,background-color] duration-micro ease-spring active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa] focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#070709]',
+                'group relative h-full flex items-center gap-2 sm:gap-3 px-2.5 py-2 sm:px-3.5 sm:py-2.5 rounded-[18px] border-0 text-left select-none touch-manipulation cursor-pointer min-w-0 transition-[transform,background-color] duration-micro ease-spring active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa] focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#070709]',
                 isActive
                   ? activeCard
                   : 'bg-[var(--fm-surface-card)] shadow-[var(--fm-shadow-sm),0_0_0_1px_rgba(15,23,42,0.06)] dark:shadow-[var(--fm-shadow-sm),0_0_0_1px_rgba(255,255,255,0.08)] hover:bg-[var(--fm-surface-row-hover)]'
@@ -1457,7 +1458,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
                     <>
                       <span
                         className={cn(
-                          'sm:hidden font-bold tracking-[-0.02em] tabular-nums leading-tight text-[clamp(1.05rem,4.4vw,1.35rem)] whitespace-nowrap',
+                          'sm:hidden font-bold tracking-[-0.02em] tabular-nums leading-tight text-[18px] whitespace-nowrap',
                           valueColor
                         )}
                       >
@@ -1465,7 +1466,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
                       </span>
                       <span
                         className={cn(
-                          'hidden sm:inline font-bold tracking-[-0.02em] tabular-nums leading-tight text-[clamp(0.95rem,1.5vw,1.15rem)] truncate',
+                          'hidden sm:inline font-bold tracking-[-0.02em] tabular-nums leading-tight text-[18px] sm:text-[20px] truncate',
                           valueColor
                         )}
                       >
@@ -1475,10 +1476,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
                   ) : (
                     <span
                       className={cn(
-                        'font-bold tracking-[-0.02em] tabular-nums leading-tight',
-                        isCurrency
-                          ? 'text-[clamp(0.95rem,4vw,1.15rem)] truncate'
-                          : 'text-[18px] sm:text-[21px] truncate',
+                        'font-bold tracking-[-0.02em] tabular-nums leading-tight text-[18px] sm:text-[20px] truncate',
                         valueColor
                       )}
                     >
@@ -1491,11 +1489,6 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
                     </span>
                   )}
                 </div>
-                {showCompactOnMobile && (
-                  <div className="sm:hidden text-[10px] font-medium tabular-nums text-[#6e6e73] dark:text-[#a1a1a6] leading-tight truncate">
-                    {value}
-                  </div>
-                )}
               </div>
             </button>
           );
@@ -1649,7 +1642,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
               }}
             />
           </div>
-          <div className="flex flex-wrap gap-1.5 max-h-20 overflow-y-auto scrollbar-thin">
+          <div className="flex flex-wrap gap-1.5 max-h-20 overflow-y-auto apple-thin-scrollbar">
             {uploadQueue.map((item) => (
               <span
                 key={item.id}

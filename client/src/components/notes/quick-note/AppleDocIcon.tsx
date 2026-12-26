@@ -118,16 +118,39 @@ const renderVariantGlyph = (variant: AppleDocVariant): React.ReactNode => {
 
 export const AppleDocIcon: React.FC<{ ext: string }> = React.memo(({ ext }) => {
   const { variant, badge } = getAppleDocMeta(ext);
-  const compactClass = badge.length >= 4 ? ' is-compact' : '';
+  const isCompact = badge.length >= 4;
+  const compactClass = isCompact ? ' is-compact' : '';
   return (
     <span
       className={`apple-file-icon apple-file-icon-${variant}${compactClass}`}
-      data-icon-v="2"
+      data-icon-v="3"
       aria-hidden="true"
     >
       <span className="apple-file-icon-fold" />
       <span className="apple-file-icon-glyph">{renderVariantGlyph(variant)}</span>
-      <span className="apple-file-icon-ribbon">{badge}</span>
+      <span className="apple-file-icon-ribbon">
+        <svg
+          className="apple-file-icon-badge-svg"
+          viewBox="0 0 36 12"
+          width="36"
+          height="12"
+          aria-hidden="true"
+        >
+          <text
+            x="18"
+            y="8.8"
+            textAnchor="middle"
+            fill="currentColor"
+            fontSize={isCompact ? '7.6' : '8.2'}
+            fontWeight="700"
+            letterSpacing={isCompact ? '0.2' : '0.4'}
+            textLength={isCompact ? 30 : undefined}
+            lengthAdjust={isCompact ? 'spacingAndGlyphs' : undefined}
+          >
+            {badge}
+          </text>
+        </svg>
+      </span>
     </span>
   );
 });

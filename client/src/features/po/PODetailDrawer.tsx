@@ -425,10 +425,12 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose, onE
               : 'apple-enter-prepare'
         )}
       >
-        {/* Mobile Sheet Drag Indicator Handle */}
-        <div aria-hidden="true" className="md:hidden w-10 h-1.5 rounded-full bg-black/20 dark:bg-white/20 mx-auto mt-2.5 mb-0.5 shrink-0 select-none" />
-        {/* Header */}
-        <div className="px-4 sm:px-5 pt-2.5 md:pt-[max(1rem,env(safe-area-inset-top,0px))] pb-3.5 border-b border-black/[0.06] dark:border-white/10 flex items-start justify-between gap-3 shrink-0 bg-[#f8f8fa] dark:bg-[#161618]">
+        {/* Unified Header + Mobile Sheet Drag Indicator Handle */}
+        <div className="shrink-0 bg-[#f8f8fa] dark:bg-[#161618] rounded-t-[24px] md:rounded-t-none border-b border-black/[0.06] dark:border-white/10">
+          <div aria-hidden="true" className="md:hidden flex justify-center pt-2.5 pb-1 select-none">
+            <div className="w-10 h-1.5 rounded-full bg-black/20 dark:bg-white/20" />
+          </div>
+          <div className="px-4 sm:px-5 pt-2 md:pt-[max(1rem,env(safe-area-inset-top,0px))] pb-3.5 flex items-start justify-between gap-3">
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-1.5">
               <div className="w-7.5 h-7.5 rounded-xl bg-[#0071e3]/12 dark:bg-[#0a84ff]/20 text-[#0071e3] dark:text-[#4da6ff] flex items-center justify-center shrink-0">
@@ -502,6 +504,7 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose, onE
               <span className="hidden sm:inline">Tệp gốc</span>
             </button>
             <CloseButton onClick={onClose} size="md" label="Đóng chi tiết PO" title="Đóng (Esc)" />
+          </div>
           </div>
         </div>
 

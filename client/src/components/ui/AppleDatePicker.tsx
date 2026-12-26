@@ -242,7 +242,7 @@ export const AppleDatePicker: React.FC<AppleDatePickerProps> = ({
                     }
               }
               className={cn(
-                'overflow-y-auto scrollbar-thin rounded-[22px] bg-white dark:bg-[#1c1c1e] border border-black/[0.08] dark:border-white/12 shadow-fm-popover dark:shadow-fm-popover-dark p-3.5 select-none outline-none',
+                'overflow-y-auto apple-thin-scrollbar rounded-[22px] bg-white dark:bg-[#1c1c1e] border border-black/[0.08] dark:border-white/12 shadow-fm-popover dark:shadow-fm-popover-dark p-3.5 select-none outline-none',
                 isMobileModal && 'relative z-10 w-full max-w-[340px] max-h-[85dvh] pb-[max(0.875rem,env(safe-area-inset-bottom,0px))]',
                 isExiting ? 'apple-popover-exit pointer-events-none' : 'apple-popover-enter pointer-events-auto'
               )}

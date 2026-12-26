@@ -4283,6 +4283,7 @@ export const QuickNoteWindow: React.FC = () => {
     const el = entitiesStripRef.current;
     if (!el) return;
     updateEntitiesStripOverflow();
+    const rafId = window.requestAnimationFrame(updateEntitiesStripOverflow);
     const handleStripWheel = (e: WheelEvent) => {
       if (el.scrollWidth <= el.clientWidth) return;
       if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
@@ -4295,10 +4296,11 @@ export const QuickNoteWindow: React.FC = () => {
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(updateEntitiesStripOverflow) : null;
     ro?.observe(el);
     return () => {
+      window.cancelAnimationFrame(rafId);
       el.removeEventListener('wheel', handleStripWheel);
       ro?.disconnect();
     };
-  }, [detectedNoteEntities.length, isCompactWindow, updateEntitiesStripOverflow]);
+  }, [activeNoteId, detectedNoteEntities, isCompactWindow, updateEntitiesStripOverflow]);
 
   // ──────── Parse Checklist Rows & match taskReminders ────────
   const checklistRows: ChecklistRow[] = useMemo(() => {
@@ -5858,7 +5860,7 @@ export const QuickNoteWindow: React.FC = () => {
                   {compactAiPresence.shouldRender && (
                     <div
                       onClick={(e) => e.stopPropagation()}
-                      className={`absolute right-0 top-full mt-1.5 w-60 rounded-2xl bg-white dark:bg-[#1c1c1e] border border-black/10 dark:border-white/15 shadow-[0_24px_60px_-8px_rgba(0,0,0,0.22),0_4px_16px_rgba(0,0,0,0.06),inset_0_1px_1px_rgba(255,255,255,0.9)] dark:shadow-[0_24px_60px_rgba(0,0,0,0.7),inset_0_1px_1px_rgba(255,255,255,0.15)] p-1.5 z-50 space-y-0.5 text-left max-h-[min(360px,calc(100dvh-160px))] overflow-y-auto overscroll-y-contain touch-pan-y scrollbar-thin [&::-webkit-scrollbar]:w-1 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-black/15 dark:[&::-webkit-scrollbar-thumb]:bg-white/20 [&::-webkit-scrollbar-thumb]:rounded-full select-none ${
+                      className={`absolute right-0 top-full mt-1.5 w-60 rounded-2xl bg-white dark:bg-[#1c1c1e] border border-black/10 dark:border-white/15 shadow-[0_24px_60px_-8px_rgba(0,0,0,0.22),0_4px_16px_rgba(0,0,0,0.06),inset_0_1px_1px_rgba(255,255,255,0.9)] dark:shadow-[0_24px_60px_rgba(0,0,0,0.7),inset_0_1px_1px_rgba(255,255,255,0.15)] p-1.5 z-50 space-y-0.5 text-left max-h-[min(360px,calc(100dvh-160px))] overflow-y-auto overscroll-y-contain touch-pan-y apple-thin-scrollbar select-none ${
                         compactAiPresence.isExiting
                           ? 'apple-popover-close-tr'
                           : 'apple-popover-tr'
@@ -6276,7 +6278,7 @@ export const QuickNoteWindow: React.FC = () => {
                     onPaste={handleEditorPaste}
                     onBlur={syncSmartEntitiesInEditor}
                     onClick={handleEditorClick}
-                    className="flex-1 w-full bg-transparent border-0 outline-none shadow-none ring-0 focus:ring-0 focus:outline-none focus:border-none font-sans text-[14.5px] leading-relaxed text-[#1d1d1f] dark:text-[#f5f5f7] p-0 pr-1 selection:bg-purple-500/25 selection:text-[#1d1d1f] dark:selection:text-white overflow-y-auto overscroll-y-contain touch-pan-y min-h-0 [&_h1]:text-[22px] sm:[&_h1]:text-[24px] [&_h1]:font-bold [&_h1_*]:font-bold [&_h1]:text-[#1d1d1f] dark:[&_h1]:text-white [&_h1]:mt-4 [&_h1]:mb-2 [&_h1]:leading-tight [&_h2]:text-[18px] sm:[&_h2]:text-[19px] [&_h2]:font-semibold [&_h2_*]:font-semibold [&_h2]:text-[#1d1d1f] dark:[&_h2]:text-white [&_h2]:mt-4 [&_h2]:mb-1.5 [&_h2]:leading-snug [&_h3]:text-[16px] [&_h3]:font-semibold [&_h3_*]:font-semibold [&_h3]:text-[#1d1d1f] dark:[&_h3]:text-white [&_h3]:mt-3 [&_h3]:mb-1 [&_h3]:leading-snug [&_p]:my-1.5 [&_p]:leading-relaxed [&_ul]:list-disc [&_ul]:list-outside [&_ul]:pl-6 [&_ul]:my-2 [&_ul]:space-y-1 [&_ol]:list-decimal [&_ol]:list-outside [&_ol]:pl-6 [&_ol]:my-2 [&_ol]:space-y-1 [&_li]:pl-0.5 [&_li]:leading-relaxed [&_blockquote]:border-l-[3px] [&_blockquote]:border-[#0071e3]/50 dark:[&_blockquote]:border-[#2997ff]/50 [&_blockquote]:pl-3.5 [&_blockquote]:py-1 [&_blockquote]:my-2.5 [&_blockquote]:text-[#515154] dark:[&_blockquote]:text-[#aeaeb2] [&_blockquote]:italic [&_blockquote]:bg-black/[0.02] dark:[&_blockquote]:bg-white/[0.03] [&_blockquote]:rounded-r-lg [&_code]:font-mono [&_code]:text-[13px] [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:rounded [&_code]:bg-black/[0.06] dark:[&_code]:bg-white/[0.1] [&_code]:text-[#1d1d1f] dark:[&_code]:text-[#f5f5f7] [&_pre]:my-2.5 [&_pre]:p-3 [&_pre]:rounded-xl [&_pre]:bg-[#f2f2f7] dark:[&_pre]:bg-[#1c1c1e] [&_pre]:border [&_pre]:border-black/[0.06] dark:[&_pre]:border-white/[0.08] [&_pre]:overflow-x-auto [&_pre_code]:bg-transparent dark:[&_pre_code]:bg-transparent [&_pre_code]:p-0 [&_pre_code]:text-[12.5px] [&_pre_code]:leading-relaxed [&_table]:block [&_table]:max-w-full [&_table]:overflow-x-auto [&_table]:border-collapse [&_table]:my-2.5 [&_table]:text-[13.5px] [&_th]:border [&_th]:border-black/10 dark:[&_th]:border-white/15 [&_th]:bg-black/[0.04] dark:[&_th]:bg-white/[0.06] [&_th]:px-3 [&_th]:py-1.5 [&_th]:font-semibold [&_th]:text-left [&_th]:whitespace-nowrap [&_td]:border [&_td]:border-black/10 dark:[&_td]:border-white/15 [&_td]:px-3 [&_td]:py-1.5 [&_td]:align-top [&_hr]:my-4 [&_hr]:border-0 [&_hr]:border-t [&_hr]:border-black/10 dark:[&_hr]:border-white/15 [&_a]:text-[#0071e3] dark:[&_a]:text-[#2997ff] [&_a]:underline [&_a]:underline-offset-2 hover:[&_a]:opacity-80 [&_b]:font-bold [&_strong]:font-bold [&_i]:italic [&_em]:italic [&_u]:underline [&_s]:line-through [&_del]:line-through [&_img]:!max-w-[320px] [&_img]:!max-h-[220px] [&_img]:!w-auto [&_img]:!h-auto [&_img]:object-contain [&_img]:rounded-xl [&_img]:cursor-zoom-in [&_.apple-img-wrapper]:my-1.5 [&_.apple-img-wrapper_img]:!m-0 [&_.apple-img-wrapper_img]:!p-0 [&_.apple-img-wrapper_img]:!border-0 [&_.apple-img-wrapper_img]:!shadow-none [&_.apple-img-wrapper_img]:!block cursor-text scrollbar-thin [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-black/15 dark:[&::-webkit-scrollbar-thumb]:bg-white/20 [&::-webkit-scrollbar-thumb]:rounded-full hover:[&::-webkit-scrollbar-thumb]:bg-black/30"
+                    className="flex-1 w-full bg-transparent border-0 outline-none shadow-none ring-0 focus:ring-0 focus:outline-none focus:border-none font-sans text-[14.5px] leading-relaxed text-[#1d1d1f] dark:text-[#f5f5f7] p-0 pr-1 selection:bg-purple-500/25 selection:text-[#1d1d1f] dark:selection:text-white overflow-y-auto overscroll-y-contain touch-pan-y min-h-0 [&_h1]:text-[22px] sm:[&_h1]:text-[24px] [&_h1]:font-bold [&_h1_*]:font-bold [&_h1]:text-[#1d1d1f] dark:[&_h1]:text-white [&_h1]:mt-4 [&_h1]:mb-2 [&_h1]:leading-tight [&_h2]:text-[18px] sm:[&_h2]:text-[19px] [&_h2]:font-semibold [&_h2_*]:font-semibold [&_h2]:text-[#1d1d1f] dark:[&_h2]:text-white [&_h2]:mt-4 [&_h2]:mb-1.5 [&_h2]:leading-snug [&_h3]:text-[16px] [&_h3]:font-semibold [&_h3_*]:font-semibold [&_h3]:text-[#1d1d1f] dark:[&_h3]:text-white [&_h3]:mt-3 [&_h3]:mb-1 [&_h3]:leading-snug [&_p]:my-1.5 [&_p]:leading-relaxed [&_ul]:list-disc [&_ul]:list-outside [&_ul]:pl-6 [&_ul]:my-2 [&_ul]:space-y-1 [&_ol]:list-decimal [&_ol]:list-outside [&_ol]:pl-6 [&_ol]:my-2 [&_ol]:space-y-1 [&_li]:pl-0.5 [&_li]:leading-relaxed [&_blockquote]:border-l-[3px] [&_blockquote]:border-[#0071e3]/50 dark:[&_blockquote]:border-[#2997ff]/50 [&_blockquote]:pl-3.5 [&_blockquote]:py-1 [&_blockquote]:my-2.5 [&_blockquote]:text-[#515154] dark:[&_blockquote]:text-[#aeaeb2] [&_blockquote]:italic [&_blockquote]:bg-black/[0.02] dark:[&_blockquote]:bg-white/[0.03] [&_blockquote]:rounded-r-lg [&_code]:font-mono [&_code]:text-[13px] [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:rounded [&_code]:bg-black/[0.06] dark:[&_code]:bg-white/[0.1] [&_code]:text-[#1d1d1f] dark:[&_code]:text-[#f5f5f7] [&_pre]:my-2.5 [&_pre]:p-3 [&_pre]:rounded-xl [&_pre]:bg-[#f2f2f7] dark:[&_pre]:bg-[#1c1c1e] [&_pre]:border [&_pre]:border-black/[0.06] dark:[&_pre]:border-white/[0.08] [&_pre]:overflow-x-auto [&_pre_code]:bg-transparent dark:[&_pre_code]:bg-transparent [&_pre_code]:p-0 [&_pre_code]:text-[12.5px] [&_pre_code]:leading-relaxed [&_table]:block [&_table]:max-w-full [&_table]:overflow-x-auto [&_table]:border-collapse [&_table]:my-2.5 [&_table]:text-[13.5px] [&_th]:border [&_th]:border-black/10 dark:[&_th]:border-white/15 [&_th]:bg-black/[0.04] dark:[&_th]:bg-white/[0.06] [&_th]:px-3 [&_th]:py-1.5 [&_th]:font-semibold [&_th]:text-left [&_th]:whitespace-nowrap [&_td]:border [&_td]:border-black/10 dark:[&_td]:border-white/15 [&_td]:px-3 [&_td]:py-1.5 [&_td]:align-top [&_hr]:my-4 [&_hr]:border-0 [&_hr]:border-t [&_hr]:border-black/10 dark:[&_hr]:border-white/15 [&_a]:text-[#0071e3] dark:[&_a]:text-[#2997ff] [&_a]:underline [&_a]:underline-offset-2 hover:[&_a]:opacity-80 [&_b]:font-bold [&_strong]:font-bold [&_i]:italic [&_em]:italic [&_u]:underline [&_s]:line-through [&_del]:line-through [&_img]:!max-w-[320px] [&_img]:!max-h-[220px] [&_img]:!w-auto [&_img]:!h-auto [&_img]:object-contain [&_img]:rounded-xl [&_img]:cursor-zoom-in [&_.apple-img-wrapper]:my-1.5 [&_.apple-img-wrapper_img]:!m-0 [&_.apple-img-wrapper_img]:!p-0 [&_.apple-img-wrapper_img]:!border-0 [&_.apple-img-wrapper_img]:!shadow-none [&_.apple-img-wrapper_img]:!block cursor-text apple-thin-scrollbar"
                     style={{
                       border: 'none',
                       outline: 'none',
@@ -6920,11 +6922,11 @@ export const QuickNoteWindow: React.FC = () => {
                     className={cn(
                       'flex-1 flex items-center gap-1.5 px-0.5 overflow-x-auto scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
                       entitiesStripOverflow.left && entitiesStripOverflow.right
-                        ? 'px-7 [mask-image:linear-gradient(to_right,transparent,black_22px,black_calc(100%-22px),transparent)]'
+                        ? 'px-9 apple-chip-rail-fade-both'
                         : entitiesStripOverflow.right
-                        ? 'pr-7 [mask-image:linear-gradient(to_right,black_calc(100%-22px),transparent)]'
+                        ? 'pr-9 apple-chip-rail-fade-right'
                         : entitiesStripOverflow.left
-                        ? 'pl-7 [mask-image:linear-gradient(to_right,transparent,black_22px)]'
+                        ? 'pl-9 apple-chip-rail-fade-left'
                         : ''
                     )}
                     aria-label="Liên kết, email và số điện thoại được nhận diện"

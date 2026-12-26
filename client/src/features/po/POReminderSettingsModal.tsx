@@ -108,7 +108,7 @@ export const POReminderSettingsModal: React.FC<POReminderSettingsModalProps> = (
         <CloseButton onClick={onClose} size="sm" label="Đóng cài đặt nhắc" title="Đóng" />
       </div>
 
-      <div className="p-4 sm:p-5 space-y-4 max-h-[75dvh] overflow-y-auto scrollbar-thin">
+      <div className="p-4 sm:p-5 space-y-4 max-h-[75dvh] overflow-y-auto apple-thin-scrollbar">
         {/* Group 1: Delivery Reminder Schedule (Apple 2027 Inset Grouped Solid-Surface) */}
         <div className="space-y-1.5">
           <div className="px-1.5 text-[11px] font-semibold uppercase tracking-[0.04em] text-[#6e6e73] dark:text-[#98989f]">

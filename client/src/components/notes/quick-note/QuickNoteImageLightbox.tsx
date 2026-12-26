@@ -202,7 +202,7 @@ export const QuickNoteImageLightbox: React.FC<QuickNoteImageLightboxProps> = ({
         {/* Ultra-compact Left Metadata Cluster: Image Icon + Size/Status Dot Pill */}
         <div className="flex items-center gap-1.5 shrink-0 pl-0.5">
           <div
-            className="w-7 h-7 rounded-full bg-white/[0.08] flex items-center justify-center text-white/80 shrink-0"
+            className="w-7 h-7 aspect-square p-0 rounded-full bg-white/[0.08] flex items-center justify-center text-white/80 shrink-0"
             title={activeImg.name || 'Ảnh ghi chú'}
           >
             <SFPhoto size={13.5} />
@@ -229,15 +229,15 @@ export const QuickNoteImageLightbox: React.FC<QuickNoteImageLightboxProps> = ({
           )}
         </div>
 
-        {/* 100% Icon-Only Uniform Circular Action Controls */}
-        <div className="flex items-center gap-0.5 sm:gap-1 shrink-0">
+        {/* 100% Icon-Only Uniform 1:1 Circular Action Controls */}
+        <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
           <button
             type="button"
             onPointerEnter={onPreloadEditor}
             onFocus={onPreloadEditor}
             onClick={onOpenEditor}
             aria-label="Chỉnh sửa ảnh"
-            className="w-10 h-10 sm:w-8 sm:h-8 rounded-full flex items-center justify-center text-white/80 hover:text-white hover:bg-white/12 active:scale-90 transition-[transform,background-color,color] duration-180 ease-spring hover:scale-105 touch-manipulation cursor-pointer shrink-0"
+            className="aspect-square shrink-0 w-9 h-9 sm:w-8 sm:h-8 p-0 rounded-full flex items-center justify-center text-white/80 hover:text-white hover:bg-white/12 active:bg-white/20 active:scale-90 transition-[transform,background-color,color] duration-180 ease-spring hover:scale-105 touch-manipulation cursor-pointer"
             title="Chỉnh sửa ảnh (E)"
           >
             <SFPencil size={14} />
@@ -254,10 +254,10 @@ export const QuickNoteImageLightbox: React.FC<QuickNoteImageLightboxProps> = ({
             aria-pressed={liveTextHighlightAll}
             aria-label={liveTextHighlightAll ? 'Tắt hiện vùng chữ' : 'Hiện vùng chữ'}
             className={cn(
-              'w-10 h-10 sm:w-8 sm:h-8 rounded-full flex items-center justify-center active:scale-90 transition-[transform,background-color,color,opacity] duration-180 ease-spring hover:scale-105 touch-manipulation cursor-pointer shrink-0 disabled:opacity-35 disabled:cursor-not-allowed',
+              'aspect-square shrink-0 w-9 h-9 sm:w-8 sm:h-8 p-0 rounded-full flex items-center justify-center active:scale-90 transition-[transform,background-color,color,opacity] duration-180 ease-spring hover:scale-105 touch-manipulation cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed',
               liveTextHighlightAll && liveTextHasText
                 ? 'bg-[#0A84FF] text-white shadow-[0_0_14px_rgba(10,132,255,0.45)]'
-                : 'text-white/80 hover:text-white hover:bg-white/12'
+                : 'text-white/80 hover:text-white hover:bg-white/12 active:bg-white/20'
             )}
             title={
               liveTextScanning
@@ -279,10 +279,10 @@ export const QuickNoteImageLightbox: React.FC<QuickNoteImageLightboxProps> = ({
             onClick={() => void onCopyAllText()}
             aria-label="Sao chép tất cả văn bản"
             className={cn(
-              'w-10 h-10 sm:w-8 sm:h-8 rounded-full flex items-center justify-center active:scale-90 transition-[transform,background-color,color,opacity] duration-180 ease-spring hover:scale-105 touch-manipulation cursor-pointer shrink-0 disabled:opacity-35 disabled:cursor-not-allowed',
+              'aspect-square shrink-0 w-9 h-9 sm:w-8 sm:h-8 p-0 rounded-full flex items-center justify-center active:scale-90 transition-[transform,background-color,color,opacity] duration-180 ease-spring hover:scale-105 touch-manipulation cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed',
               liveTextCopied
                 ? 'bg-[#30D158]/20 text-[#30D158]'
-                : 'text-white/80 hover:text-white hover:bg-white/12'
+                : 'text-white/80 hover:text-white hover:bg-white/12 active:bg-white/20'
             )}
             title={liveTextCopied ? 'Đã sao chép văn bản' : 'Sao chép tất cả văn bản'}
           >
@@ -296,7 +296,7 @@ export const QuickNoteImageLightbox: React.FC<QuickNoteImageLightboxProps> = ({
               disabled={liveTextScanning || !liveTextHasText}
               onClick={() => onInsertOcrIntoActiveNote()}
               aria-label="Chèn văn bản vào ghi chú"
-              className="w-10 h-10 sm:w-8 sm:h-8 rounded-full flex items-center justify-center text-white/80 hover:text-white hover:bg-white/12 active:scale-90 transition-[transform,background-color,color,opacity] duration-180 ease-spring hover:scale-105 touch-manipulation cursor-pointer shrink-0 disabled:opacity-35 disabled:cursor-not-allowed"
+              className="aspect-square shrink-0 w-9 h-9 sm:w-8 sm:h-8 p-0 rounded-full flex items-center justify-center text-white/80 hover:text-white hover:bg-white/12 active:bg-white/20 active:scale-90 transition-[transform,background-color,color,opacity] duration-180 ease-spring hover:scale-105 touch-manipulation cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
               title="Chèn văn bản vào ghi chú hiện tại"
             >
               <SFDocumentBadgePlus size={14} />
@@ -309,7 +309,7 @@ export const QuickNoteImageLightbox: React.FC<QuickNoteImageLightboxProps> = ({
             disabled={liveTextScanning}
             onClick={onRetryLiveText}
             aria-label="Quét lại OCR"
-            className="w-10 h-10 sm:w-8 sm:h-8 rounded-full flex items-center justify-center text-white/80 hover:text-white hover:bg-white/12 active:scale-90 transition-[transform,background-color,color,opacity] duration-180 ease-spring hover:scale-105 touch-manipulation cursor-pointer shrink-0 disabled:opacity-45 disabled:cursor-not-allowed"
+            className="aspect-square shrink-0 w-9 h-9 sm:w-8 sm:h-8 p-0 rounded-full flex items-center justify-center text-white/80 hover:text-white hover:bg-white/12 active:bg-white/20 active:scale-90 transition-[transform,background-color,color,opacity] duration-180 ease-spring hover:scale-105 touch-manipulation cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
             title={liveTextScanning ? 'Đang quét chữ...' : 'Quét lại chữ trên ảnh'}
           >
             <SFArrowClockwise size={13.5} className={liveTextScanning ? 'animate-spin' : undefined} />
@@ -331,12 +331,12 @@ export const QuickNoteImageLightbox: React.FC<QuickNoteImageLightboxProps> = ({
             aria-expanded={showOcrPanel}
             aria-label={liveTextHasText ? `Bảng văn bản (${liveTextStatus.lineCount} dòng)` : 'Bảng văn bản'}
             className={cn(
-              'relative w-10 h-10 sm:w-8 sm:h-8 rounded-full flex items-center justify-center active:scale-90 transition-[transform,background-color,color,opacity] duration-180 ease-spring hover:scale-105 touch-manipulation cursor-pointer shrink-0 disabled:opacity-35 disabled:cursor-not-allowed',
+              'relative aspect-square shrink-0 w-9 h-9 sm:w-8 sm:h-8 p-0 rounded-full flex items-center justify-center active:scale-90 transition-[transform,background-color,color,opacity] duration-180 ease-spring hover:scale-105 touch-manipulation cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed',
               liveTextError
                 ? 'bg-amber-500/24 hover:bg-amber-500/34 text-amber-200'
                 : showOcrPanel && liveTextHasText
                 ? 'bg-[#0A84FF] text-white shadow-[0_0_14px_rgba(10,132,255,0.45)]'
-                : 'text-white/80 hover:text-white hover:bg-white/12'
+                : 'text-white/80 hover:text-white hover:bg-white/12 active:bg-white/20'
             )}
             title={
               liveTextScanning
@@ -368,7 +368,7 @@ export const QuickNoteImageLightbox: React.FC<QuickNoteImageLightboxProps> = ({
             type="button"
             onClick={() => onCopyImage(activeImg)}
             aria-label="Sao chép ảnh"
-            className="hidden sm:flex w-8 h-8 rounded-full items-center justify-center text-white/80 hover:text-white hover:bg-white/12 active:scale-90 transition-[transform,background-color,color] duration-180 ease-spring hover:scale-105 touch-manipulation cursor-pointer shrink-0"
+            className="hidden sm:flex aspect-square shrink-0 w-8 h-8 p-0 rounded-full items-center justify-center text-white/80 hover:text-white hover:bg-white/12 active:bg-white/20 active:scale-90 transition-[transform,background-color,color] duration-180 ease-spring hover:scale-105 touch-manipulation cursor-pointer"
             title="Sao chép ảnh"
           >
             <SFSquareOnSquare size={14} />
@@ -378,7 +378,7 @@ export const QuickNoteImageLightbox: React.FC<QuickNoteImageLightboxProps> = ({
             type="button"
             onClick={() => downloadImage(activeImg.url, activeImg.name)}
             aria-label="Tải ảnh về máy"
-            className="w-10 h-10 sm:w-8 sm:h-8 rounded-full flex items-center justify-center text-white/80 hover:text-white hover:bg-white/12 active:scale-90 transition-[transform,background-color,color] duration-180 ease-spring hover:scale-105 touch-manipulation cursor-pointer shrink-0"
+            className="aspect-square shrink-0 w-9 h-9 sm:w-8 sm:h-8 p-0 rounded-full flex items-center justify-center text-white/80 hover:text-white hover:bg-white/12 active:bg-white/20 active:scale-90 transition-[transform,background-color,color] duration-180 ease-spring hover:scale-105 touch-manipulation cursor-pointer"
             title="Tải ảnh về máy"
           >
             <SFArrowDownToLine size={14} />
@@ -391,7 +391,7 @@ export const QuickNoteImageLightbox: React.FC<QuickNoteImageLightboxProps> = ({
               onClose();
             }}
             aria-label="Xóa ảnh khỏi ghi chú"
-            className="w-10 h-10 sm:w-8 sm:h-8 rounded-full flex items-center justify-center text-white/75 hover:text-[#FF453A] hover:bg-[#FF453A]/15 active:scale-90 transition-[transform,background-color,color] duration-180 ease-spring hover:scale-105 touch-manipulation cursor-pointer shrink-0"
+            className="aspect-square shrink-0 w-9 h-9 sm:w-8 sm:h-8 p-0 rounded-full flex items-center justify-center text-white/75 hover:text-[#FF453A] hover:bg-[#FF453A]/15 active:bg-[#FF453A]/25 active:scale-90 transition-[transform,background-color,color] duration-180 ease-spring hover:scale-105 touch-manipulation cursor-pointer"
             title="Xóa ảnh khỏi ghi chú"
           >
             <SFTrash size={14} />
@@ -403,7 +403,7 @@ export const QuickNoteImageLightbox: React.FC<QuickNoteImageLightboxProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Đóng xem ảnh"
-            className="w-10 h-10 sm:w-8 sm:h-8 rounded-full flex items-center justify-center bg-white/[0.08] hover:bg-white/[0.16] text-white/85 hover:text-white active:scale-90 transition-[transform,background-color,color] duration-180 ease-spring hover:scale-105 touch-manipulation cursor-pointer shrink-0"
+            className="aspect-square shrink-0 w-9 h-9 sm:w-8 sm:h-8 p-0 rounded-full flex items-center justify-center bg-white/[0.08] hover:bg-white/[0.16] active:bg-white/[0.24] text-white/85 hover:text-white active:scale-90 transition-[transform,background-color,color] duration-180 ease-spring hover:scale-105 touch-manipulation cursor-pointer"
             title="Đóng xem ảnh (Esc)"
           >
             <SFXmark size={13} />

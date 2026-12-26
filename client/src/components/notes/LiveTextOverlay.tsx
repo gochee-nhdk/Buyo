@@ -475,10 +475,10 @@ export const LiveTextOverlay: React.FC<LiveTextOverlayProps> = ({
 
       const padX = Math.max(SPOTLIGHT_MIN_PAD_X, Math.min(SPOTLIGHT_MAX_PAD_X, lineHeightPx * 0.28));
       const padY = Math.max(SPOTLIGHT_MIN_PAD_Y, Math.min(SPOTLIGHT_MAX_PAD_Y, lineHeightPx * 0.16));
-      const cutoutX = Math.max(0, lineLeftPx - padX);
-      const cutoutY = Math.max(0, lineTopPx - padY);
-      const cutoutW = Math.min(widthPx - cutoutX, lineTargetPx + padX * 2);
-      const cutoutH = Math.min(heightPx - cutoutY, lineHeightPx + padY * 2);
+      const cutoutX = Math.max(0.5, Math.min(widthPx - 2, lineLeftPx - padX));
+      const cutoutY = Math.max(0.5, Math.min(heightPx - 2, lineTopPx - padY));
+      const cutoutW = Math.max(2, Math.min(widthPx - cutoutX - 0.5, lineTargetPx + padX * 2));
+      const cutoutH = Math.max(2, Math.min(heightPx - cutoutY - 0.5, lineHeightPx + padY * 2));
       const cutoutRadius = Math.max(4, Math.min(6, cutoutH * 0.24));
 
       // Magnetic per-word CTC-aligned spans when multi-word CTC boxes are available
@@ -811,7 +811,7 @@ export const LiveTextOverlay: React.FC<LiveTextOverlayProps> = ({
               y="0"
               width={imageRect.width}
               height={imageRect.height}
-              fill="rgba(0, 0, 0, 0.36)"
+              fill="rgba(0, 0, 0, 0.22)"
               mask={`url(#${spotlightMaskId})`}
             />
             {renderedLines.map((line) => (
@@ -824,8 +824,8 @@ export const LiveTextOverlay: React.FC<LiveTextOverlayProps> = ({
                 rx={line.cutoutRadius}
                 ry={line.cutoutRadius}
                 fill="none"
-                stroke="rgba(255, 255, 255, 0.28)"
-                strokeWidth="0.85"
+                stroke="rgba(10, 132, 255, 0.45)"
+                strokeWidth="0.9"
               />
             ))}
           </svg>

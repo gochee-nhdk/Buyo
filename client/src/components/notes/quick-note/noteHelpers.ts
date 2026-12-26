@@ -663,9 +663,15 @@ export const getAppleDocMeta = (ext: string): { variant: AppleDocVariant; badge:
 export const getAppleDocSvg = (ext: string): string => {
   const { variant, badge } = getAppleDocMeta(ext);
   const glyph = FILE_GLYPH_SVG[variant] || FILE_GLYPH_SVG.default;
-  const compactClass = badge.length >= 4 ? ' is-compact' : '';
-  // Layered Apple folded-sheet icon + DOMPurify-safe inline SVG glyph (no <defs>/<text>)
-  return `<span class="apple-file-icon apple-file-icon-${variant}${compactClass}" data-icon-v="2" aria-hidden="true"><span class="apple-file-icon-fold"></span><span class="apple-file-icon-glyph">${glyph}</span><span class="apple-file-icon-ribbon">${badge}</span></span>`;
+  const isCompact = badge.length >= 4;
+  const compactClass = isCompact ? ' is-compact' : '';
+  const safeBadge = escapeHtmlAttr(badge);
+  const fontSize = isCompact ? '7.6' : '8.2';
+  const letterSpacing = isCompact ? '0.2' : '0.4';
+  const fitAttrs = isCompact ? ' textLength="30" lengthAdjust="spacingAndGlyphs"' : '';
+  // v3: Inset pure-SVG badge pill immune to browser minimum font-size inflation and squircle corner clipping
+  const badgeSvg = `<svg class="apple-file-icon-badge-svg" viewBox="0 0 36 12" width="36" height="12" aria-hidden="true"><text x="18" y="8.8" text-anchor="middle" fill="currentColor" font-size="${fontSize}" font-weight="700" letter-spacing="${letterSpacing}"${fitAttrs}>${safeBadge}</text></svg>`;
+  return `<span class="apple-file-icon apple-file-icon-${variant}${compactClass}" data-icon-v="3" aria-hidden="true"><span class="apple-file-icon-fold"></span><span class="apple-file-icon-glyph">${glyph}</span><span class="apple-file-icon-ribbon">${badgeSvg}</span></span>`;
 };
 
 export const generateInlineImageHtml = (dataUrl: string, name: string): string => {
@@ -824,7 +830,7 @@ export const ensureHtml = (content: string, noteImages?: NoteImageAttachment[]):
 
         const fileCards = doc.querySelectorAll('.apple-file-attachment');
         fileCards.forEach((card) => {
-          const hasIcon = !!card.querySelector('.apple-file-icon[data-icon-v="2"]');
+          const hasIcon = !!card.querySelector('.apple-file-icon[data-icon-v="3"]');
           const hasActions = !!card.querySelector('.apple-file-preview-btn, .apple-file-download-btn, .apple-file-delete-btn');
           const hasLegacyCard =
             !hasIcon ||

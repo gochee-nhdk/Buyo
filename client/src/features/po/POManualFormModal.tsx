@@ -224,7 +224,7 @@ export const POManualFormModal: React.FC<POManualFormModalProps> = ({
       </div>
 
       <form onSubmit={handleSave} className="flex flex-col flex-1 min-h-0">
-        <div className="px-5 sm:px-6 py-4 overflow-y-auto scrollbar-thin flex-1 space-y-4">
+        <div className="px-5 sm:px-6 py-4 overflow-y-auto apple-thin-scrollbar flex-1 space-y-4">
           {/* Section 1: Grouped Inset Order Information */}
           <section className="rounded-[18px] bg-white dark:bg-[#242426] border border-black/[0.06] dark:border-white/[0.08] p-4 space-y-3.5">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">

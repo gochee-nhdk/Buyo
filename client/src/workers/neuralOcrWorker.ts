@@ -16,10 +16,12 @@ import {
   REC_IMG_HEIGHT,
   REC_MAX_WIDTH,
   buildCtcAlignedWords,
+  buildInvertedDetTensorData,
   computeDetResizeDimensions,
   decodeCtcGreedy,
   extractDbNetBoxes,
   hasValidWasmMagicHeader,
+  mergeDualPolarityBoxes,
   shouldAcceptNeuralLine,
   snapDbNetBoxToGlyphInk,
   type CtcDecodeResult,
@@ -457,7 +459,7 @@ async function recognizeBitmap(bitmap: ImageBitmap): Promise<{
   const mapW = detDims[detDims.length - 1] ?? detSpec.paddedW;
   const probMap = detOut.data as Float32Array;
 
-  const detectedBoxes = extractDbNetBoxes(
+  const primaryBoxes = extractDbNetBoxes(
     probMap,
     mapW,
     mapH,
@@ -470,6 +472,41 @@ async function recognizeBitmap(bitmap: ImageBitmap): Promise<{
       paddedH: detSpec.paddedH,
     }
   );
+
+  // Stage 1B: Dual-Polarity Inverted + Contrast-Boosted DBNet Pass
+  // Recovers white/light text on dark, colored, or photographic backgrounds
+  // (hero headlines, pill buttons, dark mode UI badges) that primary DBNet misses.
+  const invertedData = buildInvertedDetTensorData(
+    detRgba,
+    detSpec.paddedW * detSpec.paddedH,
+    IMAGENET_MEAN,
+    IMAGENET_STD
+  );
+  const invertedTensor = new ort.Tensor('float32', invertedData, [1, 3, detSpec.paddedH, detSpec.paddedW]);
+  const invertedOutputs = await detSession.run({ [detInputName]: invertedTensor });
+  const invertedOut = invertedOutputs[detOutputName];
+  const invDims = invertedOut.dims;
+  const invMapH = invDims[invDims.length - 2] ?? detSpec.paddedH;
+  const invMapW = invDims[invDims.length - 1] ?? detSpec.paddedW;
+  const invProbMap = invertedOut.data as Float32Array;
+
+  const secondaryBoxes = extractDbNetBoxes(
+    invProbMap,
+    invMapW,
+    invMapH,
+    origW,
+    origH,
+    detSpec.resizedW,
+    detSpec.resizedH,
+    {
+      paddedW: detSpec.paddedW,
+      paddedH: detSpec.paddedH,
+      thresh: 0.22,
+      boxThresh: 0.42,
+    }
+  );
+
+  const detectedBoxes = mergeDualPolarityBoxes(primaryBoxes, secondaryBoxes, 0.35);
 
   if (detectedBoxes.length === 0) {
     return {

@@ -4,8 +4,8 @@ import {
   SFArrowClockwise,
   SFCheckmark,
   SFExclamationmarkTriangleFill,
+  SFXmark,
 } from '@/components/ui/AppleIcon';
-import { CloseButton } from '@/components/ui/close-button';
 import { AppleLiquidDialog } from '@/components/ui/AppleLiquidDialog';
 
 export interface QuickNoteCameraModalProps {
@@ -141,6 +141,10 @@ export const QuickNoteCameraModal: React.FC<QuickNoteCameraModalProps> = ({
     canvas.height = video.videoHeight;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
+    if (facingMode === 'user') {
+      ctx.translate(canvas.width, 0);
+      ctx.scale(-1, 1);
+    }
     ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
     const dataUrl = canvas.toDataURL('image/jpeg', 0.92);
     stopStream();
@@ -180,14 +184,16 @@ export const QuickNoteCameraModal: React.FC<QuickNoteCameraModalProps> = ({
       onClose={handleClose}
       zIndex={10025}
       title="Chụp hình chèn vào ghi chú"
-      contentClassName="relative w-full max-w-[540px] bg-white dark:bg-[#1c1c1e] rounded-[24px] border-0 shadow-fm-modal overflow-hidden flex flex-col"
+      backdropClassName="bg-black/84 dark:bg-black/90"
+      contentClassName="relative w-full max-w-[540px] bg-[#141416] text-white rounded-[26px] border-0 shadow-fm-modal ring-1 ring-white/[0.12] overflow-hidden flex flex-col"
     >
-      <div className="px-5 py-3.5 border-b border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between gap-3 bg-[#fbfbfd] dark:bg-[#222226]">
+      {/* Minimal Translucent-Dark Apple 2027 Camera Studio Header */}
+      <div className="px-4 py-3 border-b border-white/[0.08] flex items-center justify-between gap-3 bg-[#1a1a1e]/95">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-8 h-8 rounded-full bg-[#0071e3]/12 dark:bg-[#2997ff]/18 flex items-center justify-center text-[#0071e3] dark:text-[#409cff] shrink-0">
-            <SFCameraFill size={15} />
+          <div className="w-7 h-7 aspect-square rounded-full bg-white/[0.1] flex items-center justify-center text-white/90 shrink-0">
+            <SFCameraFill size={13.5} />
           </div>
-          <h3 className="text-[15px] font-bold text-[#1d1d1f] dark:text-[#f5f5f7] truncate">
+          <h3 className="text-[14.5px] font-semibold tracking-[-0.01em] text-white truncate">
             Chụp hình
           </h3>
         </div>
@@ -196,18 +202,27 @@ export const QuickNoteCameraModal: React.FC<QuickNoteCameraModalProps> = ({
             <button
               type="button"
               onClick={handleSwitchCamera}
-              className="h-8 px-2.5 rounded-full bg-black/[0.05] dark:bg-white/[0.08] hover:bg-black/[0.09] dark:hover:bg-white/[0.14] text-[11.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] inline-flex items-center gap-1.5 active:scale-95 transition-[transform,background-color] duration-150 ease-spring cursor-pointer"
+              aria-label="Đổi camera trước / sau"
+              className="w-8 h-8 aspect-square p-0 rounded-full bg-white/[0.1] hover:bg-white/[0.18] active:bg-white/[0.24] text-white/90 hover:text-white inline-flex items-center justify-center active:scale-90 transition-[transform,background-color,color] duration-150 ease-spring cursor-pointer shrink-0"
               title="Đổi camera trước / sau"
             >
-              <SFArrowClockwise size={12} />
-              <span>Đổi cam</span>
+              <SFArrowClockwise size={13.5} />
             </button>
           )}
-          <CloseButton onClick={handleClose} size="md" title="Đóng camera" />
+          <button
+            type="button"
+            onClick={handleClose}
+            aria-label="Đóng camera"
+            title="Đóng camera"
+            className="w-8 h-8 aspect-square p-0 rounded-full bg-white/[0.1] hover:bg-white/[0.18] active:bg-white/[0.24] text-white/85 hover:text-white inline-flex items-center justify-center active:scale-90 transition-[transform,background-color,color] duration-150 ease-spring cursor-pointer shrink-0"
+          >
+            <SFXmark size={12.5} />
+          </button>
         </div>
       </div>
 
-      <div className="relative w-full aspect-[4/3] bg-black flex items-center justify-center overflow-hidden">
+      {/* Live Camera Viewfinder with Edge/Chrome PiP & Video Enhance Overlay Suppression */}
+      <div className="relative w-full aspect-[4/3] bg-black flex items-center justify-center overflow-hidden select-none">
         {errorMessage ? (
           <div className="p-6 text-center flex flex-col items-center gap-3 max-w-sm">
             <div className="w-11 h-11 rounded-full bg-amber-500/20 flex items-center justify-center text-amber-400">
@@ -222,17 +237,28 @@ export const QuickNoteCameraModal: React.FC<QuickNoteCameraModalProps> = ({
               autoPlay
               playsInline
               muted
-              className={`w-full h-full object-cover transition-[opacity,transform] duration-micro ease-smooth ${capturedDataUrl ? 'opacity-0 scale-[0.985] pointer-events-none' : 'opacity-100 scale-100'}`}
+              disablePictureInPicture
+              disableRemotePlayback
+              controlsList="nodownload nofullscreen noremoteplayback"
+              tabIndex={-1}
+              className={`w-full h-full object-cover pointer-events-none transition-[opacity,transform] duration-micro ease-smooth ${facingMode === 'user' ? 'scale-x-[-1]' : ''} ${capturedDataUrl ? 'opacity-0' : 'opacity-100'}`}
             />
+            {/* Transparent interaction shield prevents Edge/Chrome hover triggers for PiP / Video Enhance icons */}
+            {!capturedDataUrl && (
+              <div
+                aria-hidden="true"
+                className="absolute inset-0 z-10 pointer-events-auto select-none"
+              />
+            )}
             {capturedDataUrl && (
               <img
                 src={capturedDataUrl}
                 alt="Ảnh vừa chụp"
-                className="absolute inset-0 w-full h-full object-contain bg-black apple-lightbox-stage-enter"
+                className="absolute inset-0 z-20 w-full h-full object-contain bg-black apple-lightbox-stage-enter"
               />
             )}
             {isStarting && !capturedDataUrl && (
-              <div className="absolute inset-0 bg-black/70 flex flex-col items-center justify-center gap-2 text-white/80 transition-opacity duration-micro ease-smooth">
+              <div className="absolute inset-0 z-20 bg-black/75 flex flex-col items-center justify-center gap-2 text-white/85 transition-opacity duration-micro ease-smooth">
                 <SFArrowClockwise className="w-6 h-6 animate-spin text-[#409cff]" />
                 <span className="text-[12.5px] font-medium">Đang mở camera...</span>
               </div>
@@ -241,20 +267,21 @@ export const QuickNoteCameraModal: React.FC<QuickNoteCameraModalProps> = ({
         )}
       </div>
 
-      <div className="px-5 py-4 bg-[#fbfbfd] dark:bg-[#222226] border-t border-black/[0.06] dark:border-white/[0.08] flex items-center justify-center gap-3">
+      {/* Authentic Apple 2027 Concentric Shutter Footer */}
+      <div className="px-5 py-4 bg-[#141416] border-t border-white/[0.08] flex items-center justify-center gap-3">
         {capturedDataUrl ? (
           <>
             <button
               type="button"
               onClick={handleRetake}
-              className="h-10 px-4 rounded-full bg-black/[0.06] dark:bg-white/[0.1] hover:bg-black/[0.1] dark:hover:bg-white/[0.16] text-[13px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] active:scale-95 transition-[transform,background-color] duration-150 ease-spring cursor-pointer"
+              className="h-10 px-4 rounded-full bg-white/[0.12] hover:bg-white/[0.2] text-[13px] font-semibold text-white active:scale-95 transition-[transform,background-color] duration-150 ease-spring cursor-pointer"
             >
               Chụp lại
             </button>
             <button
               type="button"
               onClick={handleConfirm}
-              className="h-10 px-5 rounded-full bg-[#0071e3] hover:bg-[#0077ed] dark:bg-[#0a84ff] text-white text-[13px] font-semibold inline-flex items-center gap-1.5 active:scale-95 transition-[transform,background-color] duration-150 ease-spring cursor-pointer"
+              className="h-10 px-5 rounded-full bg-[#0A84FF] hover:bg-[#2997ff] text-white text-[13px] font-semibold inline-flex items-center gap-1.5 active:scale-95 transition-[transform,background-color] duration-150 ease-spring cursor-pointer shadow-[0_6px_18px_rgba(10,132,255,0.35)]"
             >
               <SFCheckmark size={14} />
               <span>Chèn vào ghi chú</span>
@@ -266,9 +293,9 @@ export const QuickNoteCameraModal: React.FC<QuickNoteCameraModalProps> = ({
             disabled={isStarting || Boolean(errorMessage)}
             onClick={handleShutter}
             aria-label="Chụp ảnh"
-            className="w-14 h-14 rounded-full bg-[#0071e3] hover:bg-[#0077ed] dark:bg-[#0a84ff] text-white flex items-center justify-center shadow-lg ring-4 ring-[#0071e3]/20 disabled:opacity-40 active:scale-90 transition-[transform,background-color] duration-150 ease-spring cursor-pointer"
+            className="w-[68px] h-[68px] aspect-square rounded-full border-[3px] border-white/95 bg-transparent p-1 flex items-center justify-center shadow-[0_8px_24px_rgba(0,0,0,0.45)] disabled:opacity-40 active:scale-90 transition-[transform,opacity] duration-150 ease-spring cursor-pointer"
           >
-            <SFCameraFill size={22} />
+            <span className="w-[54px] h-[54px] rounded-full bg-white hover:bg-white/92 transition-colors duration-150 block" />
           </button>
         )}
       </div>

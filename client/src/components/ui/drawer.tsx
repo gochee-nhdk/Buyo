@@ -119,22 +119,26 @@ export const Drawer: React.FC<DrawerProps> = ({
               : 'apple-enter-prepare'
         )}
       >
-        {/* Mobile Sheet Drag Indicator Handle */}
-        <div aria-hidden="true" className="sm:hidden w-10 h-1.5 rounded-pill bg-black/20 dark:bg-white/20 mx-auto mt-2.5 -mb-1 shrink-0 select-none" />
-        <div className="px-4 sm:px-6 py-3.5 sm:py-5 border-b border-black/[0.06] dark:border-white/10 flex items-center justify-between gap-3 shrink-0 bg-[var(--fm-surface-chrome)]">
-          <div className="min-w-0 flex-1">
-            {title && (
-              <h2 id={titleId} className="text-[17px] sm:text-[19px] font-bold text-fm-textPrimary tracking-tight truncate">
-                {title}
-              </h2>
-            )}
-            {description && (
-              <p id={descriptionId} className="text-[12.5px] sm:text-[13px] text-fm-textSecondary mt-0.5 leading-normal">
-                {description}
-              </p>
-            )}
+        {/* Unified Header + Mobile Sheet Drag Indicator Handle (zero seam, zero negative margin) */}
+        <div className="shrink-0 bg-[var(--fm-surface-chrome)] rounded-t-[24px] sm:rounded-t-none border-b border-black/[0.06] dark:border-white/10">
+          <div aria-hidden="true" className="sm:hidden flex justify-center pt-2.5 pb-1 select-none">
+            <div className="w-10 h-1.5 rounded-pill bg-black/20 dark:bg-white/20" />
           </div>
-          <CloseButton onClick={handleClose} size="md" className="shrink-0" />
+          <div className="px-4 sm:px-6 pt-2 pb-3.5 sm:py-5 flex items-center justify-between gap-3">
+            <div className="min-w-0 flex-1">
+              {title && (
+                <h2 id={titleId} className="text-[17px] sm:text-[19px] font-bold text-fm-textPrimary tracking-tight truncate">
+                  {title}
+                </h2>
+              )}
+              {description && (
+                <p id={descriptionId} className="text-[12.5px] sm:text-[13px] text-fm-textSecondary mt-0.5 leading-normal">
+                  {description}
+                </p>
+              )}
+            </div>
+            <CloseButton onClick={handleClose} size="md" className="shrink-0" />
+          </div>
         </div>
         <div ref={bodyScrollRef} className="p-4 sm:p-6 overflow-y-auto overscroll-contain flex-1 apple-thin-scrollbar">
           {isExiting && lastChildrenRef.current ? lastChildrenRef.current : children}

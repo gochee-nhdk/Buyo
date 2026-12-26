@@ -27,10 +27,13 @@ const {
   DBNET_UNCLIP_RATIO,
   REC_IMG_HEIGHT,
   buildCtcAlignedWords,
+  buildInvertedDetTensorData,
+  computeBBoxIoU,
   computeDetResizeDimensions,
   decodeCtcGreedy,
   extractDbNetBoxes,
   hasValidWasmMagicHeader,
+  mergeDualPolarityBoxes,
   mergeRefinedTextPreservingBoxes,
   needsVietnameseDiacriticPolish,
   shouldAcceptNeuralLine,
@@ -57,12 +60,12 @@ const fakeWindow: any = {
 (globalThis as any).document = fakeDocument;
 (globalThis as any).Worker = function FakeWorker() {};
 
-// 1. Verify CACHE_KEY_VERSION bumped to v17 and cache key is content-addressed (imageId-independent for 0ms hits)
+// 1. Verify CACHE_KEY_VERSION bumped to v18 and cache key is content-addressed (imageId-independent for 0ms hits)
 const key = buildLiveTextCacheKey('img-1', 'data:image/png;base64,abc123');
 const keySameContent = buildLiveTextCacheKey('img-other-id', 'data:image/png;base64,abc123');
-assert.ok(key.startsWith('v17::'), `Expected cache key to start with "v17::", got "${key}"`);
+assert.ok(key.startsWith('v18::'), `Expected cache key to start with "v18::", got "${key}"`);
 assert.strictEqual(key, keySameContent, 'Identical image URLs must share the same content-addressed cache key');
-console.log('[PASS] 1. buildLiveTextCacheKey uses content-addressed v17 key');
+console.log('[PASS] 1. buildLiveTextCacheKey uses content-addressed v18 key');
 
 // 2. Verify getCachedLiveTextSync returns null on miss and empty URL
 assert.strictEqual(getCachedLiveTextSync('img-1', 'data:image/png;base64,abc123'), null);
@@ -742,7 +745,8 @@ console.log('✓ v6 Smart Entity extraction (Money, Bank/MST, Date, Smart Link/E
   const overlaySrc = fs.readFileSync(path.resolve(__dirname, '../components/notes/LiveTextOverlay.tsx'), 'utf8');
   const inspectorSrc = fs.readFileSync(path.resolve(__dirname, '../components/notes/quick-note/OcrSideInspector.tsx'), 'utf8');
   const workerSrc = fs.readFileSync(path.resolve(__dirname, '../workers/neuralOcrWorker.ts'), 'utf8');
-  assert.ok(overlaySrc.includes('rgba(255, 255, 255, 0.28)'), 'Spotlight cutout border must use crisp rgba(255, 255, 255, 0.28)');
+  assert.ok(overlaySrc.includes('rgba(10, 132, 255, 0.45)'), 'Spotlight cutout border must use crisp Apple blue hairline rgba(10, 132, 255, 0.45)');
+  assert.ok(overlaySrc.includes('rgba(0, 0, 0, 0.22)'), 'Spotlight dim must use balanced rgba(0, 0, 0, 0.22)');
   assert.ok(overlaySrc.includes('Chèn ghi chú'), 'Floating selection pill must support Chèn ghi chú action');
   assert.ok(overlaySrc.includes('Mở liên kết') && overlaySrc.includes('Gọi số'), 'Floating selection pill must support contextual smart actions');
   assert.ok(!overlaySrc.includes('backdrop-blur'), 'LiveTextOverlay must never use backdrop-blur');
@@ -874,4 +878,84 @@ console.log('✓ v6 Smart Entity extraction (Money, Bank/MST, Date, Smart Link/E
   assert.ok(!/>\s*Ảnh ghi chú\s*</.test(lightboxSrc), 'Redundant visible Ảnh ghi chú top label must be removed');
   assert.ok(!lightboxSrc.includes('Kéo chọn chữ'), 'Noisy bottom helper text must be removed');
   console.log('✓ v17 DBNet stride mapping, colored/dark recall, glyph snapping & icon-only Apple 2027 Lightbox passed!');
+}
+
+// v18 Regression Tests: Dual-Polarity DBNet Recall (white text on dark/photo backgrounds),
+// IoU-based deduplication merge, and zero bbox drift across 16:9, 16:10, 4:3, and 9:16 aspect ratios
+{
+  const mean: readonly [number, number, number] = [0.485, 0.456, 0.406];
+  const std: readonly [number, number, number] = [0.229, 0.224, 0.225];
+  // 2x1 RGBA buffer: pixel 0 is pure white text (255,255,255), pixel 1 is dark bg (16,16,16)
+  const rgba = new Uint8ClampedArray([
+    255, 255, 255, 255,
+    16, 16, 16, 255,
+  ]);
+  const invTensor = buildInvertedDetTensorData(rgba, 2, mean, std);
+  assert.strictEqual(invTensor.length, 3 * 2 * 1, 'Inverted tensor must have CHW size 3*W*H');
+  // After inversion, white text becomes dark (lower normalized value) and dark bg becomes light (higher normalized value)
+  assert.ok(invTensor[0] < invTensor[1], 'White text pixel must invert to darker intensity than dark background');
+
+  // IoU calculation checks
+  const boxA = { x0: 0.1, y0: 0.1, x1: 0.5, y1: 0.2 };
+  const boxB = { x0: 0.1, y0: 0.1, x1: 0.5, y1: 0.2 };
+  const boxDisjoint = { x0: 0.6, y0: 0.6, x1: 0.9, y1: 0.7 };
+  assert.ok(Math.abs(computeBBoxIoU(boxA, boxB) - 1) < 1e-6, 'Identical boxes must have IoU = 1');
+  assert.strictEqual(computeBBoxIoU(boxA, boxDisjoint), 0, 'Disjoint boxes must have IoU = 0');
+
+  // mergeDualPolarityBoxes keeps primary boxes, recovers missed white-on-dark secondary boxes, and drops duplicates
+  const primary = [
+    { bbox: { x0: 0.1, y0: 0.5, x1: 0.45, y1: 0.55 }, pixelBox: { x0: 100, y0: 500, x1: 450, y1: 550 }, score: 0.91 },
+  ];
+  const secondary = [
+    // Duplicate overlapping primary (IoU > 0.35) -> must be dropped
+    { bbox: { x0: 0.11, y0: 0.5, x1: 0.44, y1: 0.55 }, pixelBox: { x0: 110, y0: 500, x1: 440, y1: 550 }, score: 0.78 },
+    // White hero headline on dark/photo header (IoU = 0) -> must be recovered and sorted first
+    { bbox: { x0: 0.15, y0: 0.08, x1: 0.85, y1: 0.16 }, pixelBox: { x0: 150, y0: 80, x1: 850, y1: 160 }, score: 0.82 },
+  ];
+  const merged = mergeDualPolarityBoxes(primary, secondary, 0.35);
+  assert.strictEqual(merged.length, 2, `Expected 2 merged dual-polarity boxes, got ${merged.length}`);
+  assert.ok(merged[0].bbox.y0 < merged[1].bbox.y0, 'Merged boxes must be sorted in top-to-bottom reading order');
+  assert.strictEqual(merged[0].bbox.y0, 0.08, 'Recovered white-on-dark hero headline must appear first');
+
+  // Zero DBNet bbox drift across 16:9, 16:10, 4:3, and 9:16 aspect ratios
+  const aspectCases = [
+    { label: '16:9', w: 1920, h: 1080 },
+    { label: '16:10', w: 1920, h: 1200 },
+    { label: '4:3', w: 1600, h: 1200 },
+    { label: '9:16', w: 1080, h: 1920 },
+  ];
+  for (const tc of aspectCases) {
+    const spec = computeDetResizeDimensions(tc.w, tc.h, 1440);
+    const mW = spec.paddedW / 4;
+    const mH = spec.paddedH / 4;
+    const pMap = new Float32Array(mW * mH);
+    // Place a text box at normalized [0.20..0.60] x [0.40..0.46] in resized image space
+    const xStart = Math.round((spec.resizedW * 0.2) / 4);
+    const xEnd = Math.round((spec.resizedW * 0.6) / 4);
+    const yStart = Math.round((spec.resizedH * 0.4) / 4);
+    const yEnd = Math.round((spec.resizedH * 0.46) / 4);
+    for (let y = yStart; y <= yEnd; y++) {
+      for (let x = xStart; x <= xEnd; x++) {
+        pMap[y * mW + x] = 0.88;
+      }
+    }
+    const res = extractDbNetBoxes(pMap, mW, mH, tc.w, tc.h, spec.resizedW, spec.resizedH, {
+      paddedW: spec.paddedW,
+      paddedH: spec.paddedH,
+    });
+    assert.strictEqual(res.length, 1, `${tc.label}: expected 1 box`);
+    assert.ok(
+      Math.abs(res[0].bbox.x0 - 0.2) < 0.03 && Math.abs(res[0].bbox.x1 - 0.6) < 0.03,
+      `${tc.label}: X bbox drifted [${res[0].bbox.x0.toFixed(3)}, ${res[0].bbox.x1.toFixed(3)}]`
+    );
+    assert.ok(
+      Math.abs(res[0].bbox.y0 - 0.4) < 0.03 && Math.abs(res[0].bbox.y1 - 0.46) < 0.03,
+      `${tc.label}: Y bbox drifted [${res[0].bbox.y0.toFixed(3)}, ${res[0].bbox.y1.toFixed(3)}]`
+    );
+  }
+
+  const workerSrcV18 = fs.readFileSync(path.resolve(__dirname, '../workers/neuralOcrWorker.ts'), 'utf8');
+  assert.ok(workerSrcV18.includes('buildInvertedDetTensorData'), 'neuralOcrWorker must build inverted DBNet tensor for dual-polarity recall');
+  assert.ok(workerSrcV18.includes('mergeDualPolarityBoxes'), 'neuralOcrWorker must merge primary + inverted DBNet boxes');
+  console.log('✓ v18 Dual-Polarity DBNet Recall, IoU Merge & Multi-Aspect-Ratio Zero-Drift passed!');
 }

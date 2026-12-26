@@ -537,8 +537,10 @@ export const GlobalInlineSearch = forwardRef<GlobalInlineSearchHandle, GlobalInl
             onMouseDown={(e) => e.preventDefault()}
             onClick={handleExpand}
             className={cn(
-              'group w-full shrink-0 flex items-center px-3.5 pt-2.5 border-t border-black/[0.06] dark:border-white/[0.08] bg-[#f5f5f7] dark:bg-[#252528] hover:bg-[#0071e3]/10 dark:hover:bg-[#0a84ff]/18 active:bg-[#0071e3]/16 dark:active:bg-[#0a84ff]/26 focus-visible:bg-[#0071e3]/12 dark:focus-visible:bg-[#0a84ff]/22 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#0071e3]/45 dark:focus-visible:ring-[#2997ff]/50 text-[#0066cc] dark:text-[#4da6ff] text-[12px] font-semibold transition-[background-color,color] duration-150 outline-none cursor-pointer',
-              isMobile ? 'pb-[calc(env(safe-area-inset-bottom,0px)+0.625rem)]' : 'pb-2.5'
+              'group w-full shrink-0 flex items-center px-3.5 pt-2.5 border-t border-black/[0.08] dark:border-white/[0.1] bg-[#f5f5f7] dark:bg-[#252528] hover:bg-[#0071e3]/10 dark:hover:bg-[#0a84ff]/18 active:bg-[#0071e3]/16 dark:active:bg-[#0a84ff]/26 focus-visible:bg-[#0071e3]/12 dark:focus-visible:bg-[#0a84ff]/22 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#0071e3]/45 dark:focus-visible:ring-[#2997ff]/50 text-[#0066cc] dark:text-[#4da6ff] text-[12px] font-semibold transition-[background-color,color] duration-150 outline-none cursor-pointer',
+              isMobile
+                ? 'rounded-b-[22px] pb-[calc(env(safe-area-inset-bottom,0px)+0.625rem)]'
+                : 'rounded-b-[18px] pb-2.5'
             )}
           >
             <span className="w-full flex items-center justify-between gap-2 group-active:scale-[0.985] transition-transform duration-150 ease-spring">

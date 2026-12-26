@@ -304,7 +304,14 @@ export function extractDbNetBoxes(
   }
 
   // Sort in natural reading order (top-to-bottom, then left-to-right on same visual row)
-  kept.sort((a, b) => {
+  return sortDetectedBoxesReadingOrder(kept);
+}
+
+/**
+ * Sorts detected boxes in natural reading order (top-to-bottom, then left-to-right on same visual row).
+ */
+export function sortDetectedBoxesReadingOrder(boxes: readonly DetectedBox[]): DetectedBox[] {
+  return [...boxes].sort((a, b) => {
     const aMidY = (a.bbox.y0 + a.bbox.y1) / 2;
     const bMidY = (b.bbox.y0 + b.bbox.y1) / 2;
     const avgH = Math.max(0.004, ((a.bbox.y1 - a.bbox.y0) + (b.bbox.y1 - b.bbox.y0)) / 2);
@@ -313,8 +320,79 @@ export function extractDbNetBoxes(
     }
     return a.bbox.x0 - b.bbox.x0;
   });
+}
 
-  return kept;
+/**
+ * Computes Intersection-over-Union (IoU) between two normalized LiveTextBBox rectangles.
+ */
+export function computeBBoxIoU(a: LiveTextBBox, b: LiveTextBBox): number {
+  const ix = Math.max(0, Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0));
+  const iy = Math.max(0, Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0));
+  const inter = ix * iy;
+  if (inter <= 0) return 0;
+  const aArea = Math.max(1e-6, (a.x1 - a.x0) * (a.y1 - a.y0));
+  const bArea = Math.max(1e-6, (b.x1 - b.x0) * (b.y1 - b.y0));
+  const union = aArea + bArea - inter;
+  return union > 0 ? inter / union : 0;
+}
+
+/**
+ * Builds an inverted + contrast-boosted CHW Float32 tensor from the detection RGBA buffer.
+ * Turns white-on-blue UI buttons ("+ Thêm Tài khoản", "Ghi chú") and dark-mode taskbar text
+ * ("04:29 AM", "26-Dec-26") into high-contrast dark-on-light strokes for secondary DBNet recall.
+ */
+export function buildInvertedDetTensorData(
+  rgba: Uint8ClampedArray,
+  hw: number,
+  mean: readonly [number, number, number] = [0.485, 0.456, 0.406],
+  std: readonly [number, number, number] = [0.229, 0.224, 0.225],
+  contrastGain: number = 1.18
+): Float32Array {
+  const tensorData = new Float32Array(3 * hw);
+  const clampByte = (v: number) => (v < 0 ? 0 : v > 255 ? 255 : v);
+
+  for (let i = 0; i < hw; i++) {
+    const p = i * 4;
+    const invR = clampByte((255 - rgba[p] - 128) * contrastGain + 128);
+    const invG = clampByte((255 - rgba[p + 1] - 128) * contrastGain + 128);
+    const invB = clampByte((255 - rgba[p + 2] - 128) * contrastGain + 128);
+
+    tensorData[i] = (invR / 255 - mean[0]) / std[0];
+    tensorData[hw + i] = (invG / 255 - mean[1]) / std[1];
+    tensorData[2 * hw + i] = (invB / 255 - mean[2]) / std[2];
+  }
+
+  return tensorData;
+}
+
+/**
+ * Merges secondary dual-polarity (inverted/contrast-boosted) DBNet boxes into the primary pass.
+ * Keeps all primary detections and appends only non-overlapping secondary boxes (IoU < iouThreshold
+ * and not largely contained inside an existing primary box), eliminating duplicates before CTC.
+ */
+export function mergeDualPolarityBoxes(
+  primaryBoxes: readonly DetectedBox[],
+  secondaryBoxes: readonly DetectedBox[],
+  iouThreshold: number = 0.35
+): DetectedBox[] {
+  if (secondaryBoxes.length === 0) {
+    return sortDetectedBoxesReadingOrder(primaryBoxes);
+  }
+  const merged: DetectedBox[] = [...primaryBoxes];
+  for (const cand of secondaryBoxes) {
+    const cArea = Math.max(1e-6, (cand.bbox.x1 - cand.bbox.x0) * (cand.bbox.y1 - cand.bbox.y0));
+    const overlapsExisting = merged.some((existing) => {
+      if (computeBBoxIoU(cand.bbox, existing.bbox) >= iouThreshold) return true;
+      const ix = Math.max(0, Math.min(cand.bbox.x1, existing.bbox.x1) - Math.max(cand.bbox.x0, existing.bbox.x0));
+      const iy = Math.max(0, Math.min(cand.bbox.y1, existing.bbox.y1) - Math.max(cand.bbox.y0, existing.bbox.y0));
+      const inter = ix * iy;
+      return inter / cArea >= 0.65;
+    });
+    if (!overlapsExisting) {
+      merged.push(cand);
+    }
+  }
+  return sortDetectedBoxesReadingOrder(merged);
 }
 
 function medianByte(values: number[]): number {

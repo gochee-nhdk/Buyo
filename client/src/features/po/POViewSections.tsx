@@ -174,7 +174,7 @@ export const POListSection: React.FC<POListSectionProps> = React.memo(
     return (
       <div className="[contain:layout_style]">
         {isDesktop ? (
-          <div className="overflow-x-auto scrollbar-thin">
+          <div className="overflow-x-auto apple-thin-scrollbar">
             <table className="w-full min-w-[1060px] table-fixed text-left border-collapse text-[13px] text-[#1d1d1f] dark:text-[#f5f5f7]">
               {PO_TABLE_COLGROUP}
               <thead className="bg-[var(--fm-surface-table-head)] border-b border-[var(--fm-border-table-head)] text-[12px] font-bold tracking-[0.01em] text-[#1d1d1f] dark:text-[#ffffff] select-none">
@@ -628,7 +628,7 @@ export const POSupplierSection: React.FC<POSupplierSectionProps> = React.memo(
                 {isExpanded && (
                   <div className="animate-in fade-in duration-150">
                     {isDesktop ? (
-                      <div className="overflow-x-auto scrollbar-thin border-t border-black/[0.045] dark:border-white/[0.06]">
+                      <div className="overflow-x-auto apple-thin-scrollbar border-t border-black/[0.045] dark:border-white/[0.06]">
                         <table className="w-full min-w-[1060px] table-fixed text-left border-collapse text-[13px] text-[#1d1d1f] dark:text-[#f5f5f7]">
                           {PO_TABLE_COLGROUP}
                           <tbody className="divide-y divide-black/[0.045] dark:divide-white/[0.055]">
