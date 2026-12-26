@@ -306,9 +306,9 @@ describe('Note Attachment Integrity & Apple 2027 UI/60-120FPS Regression Suite',
     expect(poReminderSrc).not.toMatch(/\bring-1\b/);
     expect(poReminderSrc).not.toMatch(/\bborder(?:-[btlr])?\s+border-/);
 
-    // PurchaseOrdersPage: zero Bỏ chọn, right-aligned global actions, smart BulkMoveFolderControl + no-op guard
+    // PurchaseOrdersPage: zero Bỏ chọn, right-aligned global actions, dedicated contextual selection bar, smart BulkMoveFolderControl + no-op guard
     expect(poPageSrc).not.toContain('Bỏ chọn');
-    expect(poPageSrc).toContain('sm:mr-auto');
+    expect(poPageSrc).toContain('Thao tác hàng loạt cho đơn PO đã chọn');
     expect(poPageSrc).toContain('sm:justify-end sm:ml-auto');
     expect(poPageSrc).toContain('selectedFolderMembership');
     expect(poPageSrc).toContain('isAllInFolder');

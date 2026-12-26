@@ -160,7 +160,7 @@ const BulkMoveFolderControl: React.FC<BulkMoveFolderControlProps> = ({
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        className="h-[38px] px-3.5 rounded-full bg-[#0071e3]/10 dark:bg-[#0a84ff]/18 hover:bg-[#0071e3]/16 dark:hover:bg-[#0a84ff]/26 text-[#0066cc] dark:text-[#64d2ff] text-[13px] font-semibold whitespace-nowrap inline-flex items-center gap-1.5 active:scale-[0.97] transition-[transform,background-color] duration-150 cursor-pointer shrink-0"
+        className="h-[36px] px-3.5 rounded-full bg-white dark:bg-[#2c2c2e] hover:bg-[#f5f5f7] dark:hover:bg-[#3a3a3c] text-[#0066cc] dark:text-[#64d2ff] shadow-[0_1px_3px_rgba(0,0,0,0.06)] dark:shadow-[0_2px_6px_rgba(0,0,0,0.3)] text-[13px] font-semibold whitespace-nowrap inline-flex items-center gap-1.5 active:scale-[0.97] transition-[transform,background-color] duration-150 cursor-pointer shrink-0"
       >
         <SFFolder size={14} className="shrink-0" />
         <span>Chuyển thư mục ({selectedCount})</span>
@@ -2030,10 +2030,10 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
         </div>
       )}
 
-      {/* Tier 1 Toolbar: Smart Filter Tabs + Primary Actions */}
-      <div className="flex flex-col lg:flex-row lg:flex-wrap lg:items-center lg:justify-between gap-2.5">
+      {/* Tier 1 Toolbar: Smart Filter Tabs (Left) + Global Page Actions (Always Right-Aligned) */}
+      <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-2.5">
         {/* Segmented Filter Control - edge-aware horizontal rail on mobile so first tab never clips */}
-        <div className="w-full lg:w-auto min-w-0 max-w-full overflow-x-auto scrollbar-none flex justify-start px-0.5 py-0.5">
+        <div className="w-full xl:w-auto min-w-0 max-w-full overflow-x-auto scrollbar-none flex justify-start px-0.5 py-0.5">
           <div
             ref={tabTrackRef}
             role="tablist"
@@ -2102,31 +2102,8 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
           </div>
         </div>
 
-        {/* Contextual Bulk Actions (Left) + Global Page Actions (Always Right-Aligned) */}
-        <div className="w-full lg:flex-1 flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-end gap-2 max-w-full">
-          {visibleCheckedIds.length > 0 && (
-            <div className="flex items-center flex-wrap gap-2 w-full sm:w-auto sm:mr-auto">
-              <BulkMoveFolderControl
-                selectedCount={visibleCheckedIds.length}
-                selectedFolderMembership={selectedFolderMembership}
-                folders={folders}
-                folderStats={folderStats}
-                onSelectDestination={(val) => void handleBatchMoveToFolder(val)}
-              />
-              <Button
-                variant="danger"
-                size="sm"
-                disabled={isBatchDeleting}
-                onClick={() => setConfirmBatchDeleteOpen(true)}
-                className="h-[38px] px-3.5 rounded-full text-[13px] leading-none font-semibold whitespace-nowrap shrink-0"
-                icon={<SFTrash size={13.5} />}
-              >
-                Xóa ({visibleCheckedIds.length})
-              </Button>
-            </div>
-          )}
-
-          <div className="grid grid-cols-2 sm:flex sm:flex-wrap sm:items-center sm:justify-end sm:ml-auto gap-2 w-full sm:w-auto">
+        {/* Global Page Actions - always right-aligned on desktop, symmetric 2x2 grid on mobile */}
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap sm:items-center sm:justify-end sm:ml-auto gap-2 w-full sm:w-auto shrink-0">
             <Button
               variant="liquiGlass"
               size="sm"
@@ -2174,7 +2151,6 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
                 {isUploading ? `${uploadDoneCount}/${uploadQueue.length}` : 'Nhập PO'}
               </Button>
             )}
-          </div>
         </div>
       </div>
 
@@ -2216,7 +2192,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
             ) : (
               <kbd
                 aria-hidden="true"
-                className="hidden md:inline-flex items-center justify-center px-1.5 py-0.5 text-[10px] font-mono rounded-md bg-black/[0.04] dark:bg-white/[0.08] border border-black/[0.08] dark:border-white/[0.1] text-[#86868b] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                className="hidden md:inline-flex items-center justify-center px-1.5 py-0.5 text-[10px] font-mono rounded-md bg-black/[0.05] dark:bg-white/[0.10] text-[#86868b] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"
               >
                 /
               </kbd>
@@ -2364,6 +2340,46 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
         onClearSort={() => setSortKey(null)}
         onResetAll={resetColumnFilters}
       />
+
+      {/* Contextual Bulk Selection Bar - appears directly above the table without shifting Tier 1 global actions */}
+      {visibleCheckedIds.length > 0 && (
+        <div
+          role="region"
+          aria-label="Thao tác hàng loạt cho đơn PO đã chọn"
+          className="rounded-[16px] bg-[#0071e3]/[0.07] dark:bg-[#0a84ff]/[0.14] px-3.5 py-2 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 shadow-[0_2px_10px_rgba(0,113,227,0.06)] dark:shadow-[0_4px_16px_rgba(0,0,0,0.28)]"
+        >
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-[#0071e3] dark:bg-[#0a84ff] text-white shrink-0">
+              <SFCheckmark size={11.5} />
+            </span>
+            <span className="text-[13px] font-semibold text-[#0066cc] dark:text-[#64d2ff] tabular-nums">
+              Đã chọn {visibleCheckedIds.length} đơn PO
+            </span>
+            <span className="hidden sm:inline text-[12px] text-[#6e6e73] dark:text-[#a1a1a6]">
+              Nhấn Esc hoặc bỏ tích đầu bảng để hủy chọn
+            </span>
+          </div>
+          <div className="flex items-center flex-wrap gap-2 sm:ml-auto">
+            <BulkMoveFolderControl
+              selectedCount={visibleCheckedIds.length}
+              selectedFolderMembership={selectedFolderMembership}
+              folders={folders}
+              folderStats={folderStats}
+              onSelectDestination={(val) => void handleBatchMoveToFolder(val)}
+            />
+            <Button
+              variant="danger"
+              size="sm"
+              disabled={isBatchDeleting}
+              onClick={() => setConfirmBatchDeleteOpen(true)}
+              className="h-[36px] px-3.5 rounded-full text-[13px] leading-none font-semibold whitespace-nowrap shrink-0"
+              icon={<SFTrash size={13.5} />}
+            >
+              Xóa ({visibleCheckedIds.length})
+            </Button>
+          </div>
+        </div>
+      )}
 
       {/* Main PO Table / Empty State - aligned 1:1 with Buyo elevated Layer-2 Solid-Surface */}
       <div className="rounded-[22px] bg-[var(--fm-surface-card)] overflow-hidden shadow-[var(--fm-shadow-md),0_0_0_1px_rgba(15,23,42,0.06)] dark:shadow-[var(--fm-shadow-md),0_0_0_1px_rgba(255,255,255,0.08)]">
