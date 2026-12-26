@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import toast from 'react-hot-toast';
 import { SFArrowUpRight, SFDocumentOnDocument, SFSquareOnSquare } from '@/components/ui/AppleIcon';
@@ -48,36 +48,18 @@ function computeRenderedImageRect(
   fallbackContainer: HTMLElement | null
 ): RenderedImageRect {
   if (img) {
-    const positionedParent =
-      (fallbackContainer?.offsetParent as HTMLElement | null) ||
-      fallbackContainer?.parentElement ||
-      img.offsetParent as HTMLElement | null ||
-      img.parentElement;
-
-    const imgBounds = img.getBoundingClientRect();
-    const parentBounds = positionedParent?.getBoundingClientRect();
-
-    // Compute effective ancestor CSS transform scale (e.g. lightbox zoom scale) so layout coords stay locked 1:1
-    const scaleX = img.offsetWidth > 0 && imgBounds.width > 0 ? imgBounds.width / img.offsetWidth : 1;
-    const scaleY = img.offsetHeight > 0 && imgBounds.height > 0 ? imgBounds.height / img.offsetHeight : 1;
-
-    const boxW = img.clientWidth > 0 ? img.clientWidth : imgBounds.width / Math.max(0.01, scaleX);
-    const boxH = img.clientHeight > 0 ? img.clientHeight : imgBounds.height / Math.max(0.01, scaleY);
+    // Use strictly unscaled layout dimensions (immune to ancestor CSS entrance scale/translate animations)
+    const boxW = img.clientWidth;
+    const boxH = img.clientHeight;
 
     if (boxW > 0 && boxH > 0) {
       const natW = img.naturalWidth;
       const natH = img.naturalHeight;
-      const baseLeft =
-        parentBounds && Number.isFinite(imgBounds.left - parentBounds.left)
-          ? (imgBounds.left - parentBounds.left) / Math.max(0.01, scaleX)
-          : img.offsetLeft;
-      const baseTop =
-        parentBounds && Number.isFinite(imgBounds.top - parentBounds.top)
-          ? (imgBounds.top - parentBounds.top) / Math.max(0.01, scaleY)
-          : img.offsetTop;
+      const baseLeft = img.offsetLeft || 0;
+      const baseTop = img.offsetTop || 0;
 
       if (natW > 0 && natH > 0) {
-        // Compute exact painted bitmap rect inside <img> (eliminates object-contain letterbox drift)
+        // Exact painted bitmap rect inside <img> (zero object-contain letterbox drift)
         const fitScale = Math.min(boxW / natW, boxH / natH);
         const renderedW = natW * fitScale;
         const renderedH = natH * fitScale;
@@ -206,18 +188,26 @@ const LIVE_TEXT_SCOPED_STYLES = `
   position: absolute;
   inset: -1px -2px;
   border-radius: 4px;
-  background-color: rgba(10, 132, 255, 0.16);
+  background-color: rgba(10, 132, 255, 0.14);
+  border: 1px solid rgba(10, 132, 255, 0.36);
   opacity: 0;
   pointer-events: none;
-  transition: opacity ${motionTokens.duration.micro}ms ${motionTokens.easing.smooth};
+  transition: opacity ${motionTokens.duration.micro}ms ${motionTokens.easing.smooth}, background-color ${motionTokens.duration.micro}ms ${motionTokens.easing.smooth}, border-color ${motionTokens.duration.micro}ms ${motionTokens.easing.smooth};
+}
+
+.fm-live-text-layer[data-interactive="true"][data-highlight-all="true"] .fm-live-text-line::before {
+  opacity: 1;
 }
 
 .fm-live-text-layer[data-interactive="true"] .fm-live-text-line:hover::before {
+  background-color: rgba(10, 132, 255, 0.22);
+  border-color: rgba(10, 132, 255, 0.58);
   opacity: 1;
 }
 
 .fm-live-text-layer[data-interactive="true"] .fm-live-text-line[data-copied="true"]::before {
-  background-color: rgba(48, 209, 88, 0.28);
+  background-color: rgba(48, 209, 88, 0.26);
+  border-color: rgba(48, 209, 88, 0.6);
   opacity: 1;
 }
 
@@ -246,11 +236,6 @@ export const LiveTextOverlay: React.FC<LiveTextOverlayProps> = ({
   onStatusChange,
   onInsertText,
 }) => {
-  const rawMaskId = useId();
-  const spotlightMaskId = useMemo(
-    () => `fm-live-text-spotlight-${rawMaskId.replace(/[^a-zA-Z0-9_-]/g, '')}`,
-    [rawMaskId]
-  );
   const containerRef = useRef<HTMLDivElement | null>(null);
   const onStatusChangeRef = useRef(onStatusChange);
   onStatusChangeRef.current = onStatusChange;
@@ -332,8 +317,12 @@ export const LiveTextOverlay: React.FC<LiveTextOverlayProps> = ({
       if (img) observer.observe(img);
       if (container) observer.observe(container);
     }
+    const stageEl = container?.parentElement?.parentElement || container?.parentElement || null;
     if (img) {
       img.addEventListener('load', scheduleUpdateRect);
+    }
+    if (stageEl) {
+      stageEl.addEventListener('animationend', scheduleUpdateRect);
     }
     window.addEventListener('resize', scheduleUpdateRect, { passive: true });
 
@@ -341,6 +330,7 @@ export const LiveTextOverlay: React.FC<LiveTextOverlayProps> = ({
       if (rectRafId !== null) window.cancelAnimationFrame(rectRafId);
       observer?.disconnect();
       if (img) img.removeEventListener('load', scheduleUpdateRect);
+      if (stageEl) stageEl.removeEventListener('animationend', scheduleUpdateRect);
       window.removeEventListener('resize', scheduleUpdateRect);
     };
   }, [imageRef, imageUrl]);
@@ -740,6 +730,7 @@ export const LiveTextOverlay: React.FC<LiveTextOverlayProps> = ({
         aria-label="Live Text selectable overlay"
         data-live-text-state={status.state}
         data-interactive={isInteractive ? 'true' : 'false'}
+        data-highlight-all={highlightAll ? 'true' : 'false'}
         onMouseDown={(e) => {
           if (isInteractive) e.stopPropagation();
         }}
@@ -775,60 +766,6 @@ export const LiveTextOverlay: React.FC<LiveTextOverlayProps> = ({
           >
             <div className="fm-live-text-scan-bar h-full w-1/2 bg-gradient-to-r from-transparent via-[#0A84FF] to-transparent opacity-90" />
           </div>
-        )}
-
-        {/* Toggleable Zalo-style Spotlight Overlay (only visible when user enables Highlight All Text) */}
-        {isInteractive && imageRect.width > 0 && imageRect.height > 0 && (
-          <svg
-            aria-hidden="true"
-            width={imageRect.width}
-            height={imageRect.height}
-            viewBox={`0 0 ${imageRect.width} ${imageRect.height}`}
-            preserveAspectRatio="none"
-            className={`absolute inset-0 w-full h-full pointer-events-none select-none transition-opacity duration-200 ease-spring ${
-              highlightAll ? 'opacity-100' : 'opacity-0'
-            }`}
-          >
-            <defs>
-              <mask id={spotlightMaskId}>
-                <rect x="0" y="0" width={imageRect.width} height={imageRect.height} fill="white" />
-                {renderedLines.map((line) => (
-                  <rect
-                    key={line.key}
-                    x={line.cutoutX}
-                    y={line.cutoutY}
-                    width={line.cutoutW}
-                    height={line.cutoutH}
-                    rx={line.cutoutRadius}
-                    ry={line.cutoutRadius}
-                    fill="black"
-                  />
-                ))}
-              </mask>
-            </defs>
-            <rect
-              x="0"
-              y="0"
-              width={imageRect.width}
-              height={imageRect.height}
-              fill="rgba(0, 0, 0, 0.22)"
-              mask={`url(#${spotlightMaskId})`}
-            />
-            {renderedLines.map((line) => (
-              <rect
-                key={`ring-${line.key}`}
-                x={line.cutoutX}
-                y={line.cutoutY}
-                width={line.cutoutW}
-                height={line.cutoutH}
-                rx={line.cutoutRadius}
-                ry={line.cutoutRadius}
-                fill="none"
-                stroke="rgba(10, 132, 255, 0.45)"
-                strokeWidth="0.9"
-              />
-            ))}
-          </svg>
         )}
 
         {/* Transparent selectable text layer locked 1:1 to painted image pixels */}

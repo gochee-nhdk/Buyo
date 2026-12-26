@@ -188,8 +188,10 @@ export const POFolderBar: React.FC<POFolderBarProps> = React.memo(
     const [dragOverTarget, setDragOverTarget] = useState<string | null>(null);
     const [menuState, setMenuState] = useState<{
       folder: POProjectFolder;
-      top: number;
-      left: number;
+      top?: number;
+      bottom?: number;
+      right: number;
+      placement: 'bottom' | 'top';
     } | null>(null);
     const menuRef = useRef<HTMLDivElement | null>(null);
     const lastMenuStateRef = useRef(menuState);
@@ -206,9 +208,12 @@ export const POFolderBar: React.FC<POFolderBarProps> = React.memo(
 
     useEffect(() => {
       if (!menuState) return;
+      const activeFolderIdForMenu = menuState.folder.id;
       const handleOutside = (e: MouseEvent) => {
-        const target = e.target as Node | null;
+        const target = e.target as HTMLElement | null;
         if (menuRef.current && target && menuRef.current.contains(target)) return;
+        const triggerBtn = target?.closest?.('[data-folder-menu-trigger]') as HTMLElement | null;
+        if (triggerBtn?.dataset.folderMenuTrigger === activeFolderIdForMenu) return;
         setMenuState(null);
       };
       const handleEsc = (e: KeyboardEvent) => {
@@ -236,12 +241,21 @@ export const POFolderBar: React.FC<POFolderBarProps> = React.memo(
           return;
         }
         const rect = e.currentTarget.getBoundingClientRect();
-        const popoverWidth = 256;
+        const popoverHeight = 148;
         const margin = 12;
-        const maxLeft = Math.max(margin, window.innerWidth - popoverWidth - margin);
-        const left = Math.min(Math.max(margin, rect.right - popoverWidth), maxLeft);
-        const top = Math.min(rect.bottom + 6, window.innerHeight - 160);
-        setMenuState({ folder, top, left });
+        const right = Math.max(margin, window.innerWidth - rect.right);
+        const fitsBelow = rect.bottom + 6 + popoverHeight <= window.innerHeight - margin;
+        const placement: 'bottom' | 'top' =
+          fitsBelow || rect.top < popoverHeight + margin ? 'bottom' : 'top';
+        const top =
+          placement === 'bottom'
+            ? Math.min(rect.bottom + 6, Math.max(margin, window.innerHeight - popoverHeight - margin))
+            : undefined;
+        const bottom =
+          placement === 'top'
+            ? Math.max(margin, window.innerHeight - rect.top + 6)
+            : undefined;
+        setMenuState({ folder, top, bottom, right, placement });
       },
       [menuState?.folder.id]
     );
@@ -398,6 +412,7 @@ export const POFolderBar: React.FC<POFolderBarProps> = React.memo(
 
                 <button
                   type="button"
+                  data-folder-menu-trigger={folder.id}
                   aria-label={`Tùy chọn thư mục ${folder.name}`}
                   aria-haspopup="menu"
                   aria-expanded={isMenuOpen}
@@ -442,12 +457,15 @@ export const POFolderBar: React.FC<POFolderBarProps> = React.memo(
               aria-label={`Tùy chọn thư mục ${renderedMenu.folder.name}`}
               style={{
                 position: 'fixed',
-                top: renderedMenu.top,
-                left: renderedMenu.left,
+                right: renderedMenu.right,
+                ...(renderedMenu.placement === 'top'
+                  ? { bottom: renderedMenu.bottom }
+                  : { top: renderedMenu.top }),
                 zIndex: zIndexTokens.dropdown,
               }}
               className={cn(
-                'min-w-[220px] w-max max-w-[280px] rounded-[16px] bg-white dark:bg-[#242426] border border-black/[0.08] dark:border-white/[0.12] shadow-fm-modal p-1.5 origin-top-right',
+                'w-[208px] rounded-[16px] bg-white dark:bg-[#242426] border border-black/[0.08] dark:border-white/[0.12] shadow-fm-modal p-1.5',
+                renderedMenu.placement === 'top' ? 'origin-bottom-right' : 'origin-top-right',
                 isMenuExiting ? 'apple-popover-exit' : 'apple-popover-enter'
               )}
             >

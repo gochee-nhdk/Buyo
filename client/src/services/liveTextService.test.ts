@@ -745,8 +745,9 @@ console.log('✓ v6 Smart Entity extraction (Money, Bank/MST, Date, Smart Link/E
   const overlaySrc = fs.readFileSync(path.resolve(__dirname, '../components/notes/LiveTextOverlay.tsx'), 'utf8');
   const inspectorSrc = fs.readFileSync(path.resolve(__dirname, '../components/notes/quick-note/OcrSideInspector.tsx'), 'utf8');
   const workerSrc = fs.readFileSync(path.resolve(__dirname, '../workers/neuralOcrWorker.ts'), 'utf8');
-  assert.ok(overlaySrc.includes('rgba(10, 132, 255, 0.45)'), 'Spotlight cutout border must use crisp Apple blue hairline rgba(10, 132, 255, 0.45)');
-  assert.ok(overlaySrc.includes('rgba(0, 0, 0, 0.22)'), 'Spotlight dim must use balanced rgba(0, 0, 0, 0.22)');
+  assert.ok(overlaySrc.includes('rgba(10, 132, 255, 0.36)'), 'Apple Photos Live Text pill border must use crisp Apple blue hairline rgba(10, 132, 255, 0.36)');
+  assert.ok(overlaySrc.includes('rgba(10, 132, 255, 0.14)'), 'Apple Photos Live Text pill fill must use clean translucent blue rgba(10, 132, 255, 0.14)');
+  assert.ok(!overlaySrc.includes('rgba(0, 0, 0, 0.22)'), 'LiveTextOverlay must not render the legacy dark veil rgba(0, 0, 0, 0.22)');
   assert.ok(overlaySrc.includes('Chèn ghi chú'), 'Floating selection pill must support Chèn ghi chú action');
   assert.ok(overlaySrc.includes('Mở liên kết') && overlaySrc.includes('Gọi số'), 'Floating selection pill must support contextual smart actions');
   assert.ok(!overlaySrc.includes('backdrop-blur'), 'LiveTextOverlay must never use backdrop-blur');

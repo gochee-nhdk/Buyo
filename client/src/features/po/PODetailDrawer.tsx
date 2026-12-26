@@ -3,6 +3,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { createPortal } from 'react-dom';
 import toast from 'react-hot-toast';
 import {
+  SFArchivebox,
   SFArrowClockwise,
   SFCalendar,
   SFCheckmark,
@@ -13,11 +14,11 @@ import {
   SFFolderFill,
   SFPencil,
   SFShippingboxFill,
-  SFSparkles,
   SFTrash,
   SFXmark,
   ZaloLogo,
 } from '@/components/ui/AppleIcon';
+import { AIProviderLogo } from '@/components/ui/AIProviderLogo';
 import { AppleDatePicker } from '@/components/ui/AppleDatePicker';
 import { AppleListbox } from '@/components/ui/AppleListbox';
 import { CloseButton } from '@/components/ui/close-button';
@@ -425,86 +426,92 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose, onE
               : 'apple-enter-prepare'
         )}
       >
-        {/* Unified Header + Mobile Sheet Drag Indicator Handle */}
-        <div className="shrink-0 bg-[#f8f8fa] dark:bg-[#161618] rounded-t-[24px] border-b border-black/[0.06] dark:border-white/10">
+        {/* Balanced 2-Line Apple 2027 Header + Mobile Sheet Drag Indicator Handle */}
+        <div className="shrink-0 bg-[#f8f8fa] dark:bg-[#161618] rounded-t-[24px] border-b border-black/[0.06] dark:border-white/[0.08]">
           <div aria-hidden="true" className="md:hidden flex justify-center pt-2.5 pb-1 select-none">
             <div className="w-10 h-1.5 rounded-full bg-black/20 dark:bg-white/20" />
           </div>
-          <div className="px-4 sm:px-5 pt-2 md:pt-[max(1rem,env(safe-area-inset-top,0px))] pb-3.5 flex items-start justify-between gap-3">
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <div className="w-7.5 h-7.5 rounded-xl bg-[#0071e3]/12 dark:bg-[#0a84ff]/20 text-[#0071e3] dark:text-[#4da6ff] flex items-center justify-center shrink-0">
-                <SFShippingboxFill size={15} aria-hidden="true" />
-              </div>
-              <h2 id={titleId} className="sr-only">Chi tiết đơn mua hàng {displayPoNumber}</h2>
-              <QuickCopyChip
-                value={displayPoNumber}
-                copyValue={displayPoNumber}
-                label="số PO"
-                size="md"
-                alwaysShowIcon
-              />
-              <span className={cn('px-2.5 py-0.5 rounded-full text-[11.5px] font-semibold whitespace-nowrap', statusMeta.badgeClass)}>
-                {overdueDays > 0 ? `Trễ ${overdueDays} ngày` : statusMeta.label}
-              </span>
-              {activePo.extractionMethod === 'gemini-vision' && (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-violet-500/12 text-violet-700 dark:text-violet-300">
-                  <SFSparkles size={10} />
-                  Gemini Vision
-                </span>
-              )}
-            </div>
-            <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
-              {activePo.vendorCode ? (
+          <div className="px-4 sm:px-5 pt-2 md:pt-[max(0.875rem,env(safe-area-inset-top,0px))] pb-3.5 space-y-2">
+            {/* Row 1: PO Identity & Status (Left) + Compact Primary Actions (Right) */}
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
+                <div className="w-7.5 h-7.5 rounded-xl bg-[#0071e3]/12 dark:bg-[#0a84ff]/20 text-[#0071e3] dark:text-[#4da6ff] flex items-center justify-center shrink-0">
+                  <SFShippingboxFill size={15} aria-hidden="true" />
+                </div>
+                <h2 id={titleId} className="sr-only">Chi tiết đơn mua hàng {displayPoNumber}</h2>
                 <QuickCopyChip
-                  value={activePo.vendorCode}
-                  label="mã NCC"
-                  size="sm"
+                  value={displayPoNumber}
+                  copyValue={displayPoNumber}
+                  label="số PO"
+                  size="md"
                   alwaysShowIcon
-                  className="!ml-0 px-2 py-0.5 rounded-[8px] bg-black/[0.045] dark:bg-white/[0.08] text-[12.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]"
                 />
+                <span className={cn('px-2.5 py-0.5 rounded-full text-[11.5px] font-semibold whitespace-nowrap', statusMeta.badgeClass)}>
+                  {overdueDays > 0 ? `Trễ ${overdueDays} ngày` : statusMeta.label}
+                </span>
+                {activePo.extractionMethod === 'gemini-vision' && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#0071e3]/10 dark:bg-[#0a84ff]/16 text-[#0066cc] dark:text-[#64d2ff]">
+                    <AIProviderLogo provider="gemini" size={11} />
+                    <span>Gemini Vision</span>
+                  </span>
+                )}
+              </div>
+
+              <div className="flex items-center gap-1.5 shrink-0">
+                {onEditManual && (
+                  <button
+                    type="button"
+                    onClick={() => onEditManual(activePo)}
+                    title="Chỉnh sửa thông tin đơn PO"
+                    aria-label="Chỉnh sửa thông tin đơn PO"
+                    className="inline-flex items-center justify-center gap-1.5 min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 sm:h-8 px-2.5 rounded-full text-[12px] font-semibold bg-black/[0.05] dark:bg-white/[0.09] text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.1] dark:hover:bg-white/[0.15] transition-[background-color,transform] duration-micro ease-spring active:scale-[0.96] cursor-pointer"
+                  >
+                    <SFPencil size={13} />
+                    <span className="hidden sm:inline">Chỉnh sửa</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={handleCopyZaloReminder}
+                  title="Sao chép mẫu tin nhắn nhắc giao hàng qua Zalo"
+                  aria-label="Sao chép mẫu tin nhắn nhắc giao hàng qua Zalo"
+                  className="inline-flex items-center justify-center gap-1.5 min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 sm:h-8 px-2.5 rounded-full text-[12px] font-semibold bg-[#0068ff]/10 dark:bg-[#0a84ff]/18 text-[#0068ff] dark:text-[#64b5ff] hover:bg-[#0068ff] hover:text-white transition-[background-color,color,transform] duration-micro ease-spring active:scale-[0.96] cursor-pointer"
+                >
+                  <ZaloLogo size={14} />
+                  <span className="hidden sm:inline">Nhắc Zalo</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleOpenSourceFile}
+                  title="Mở tệp PO gốc"
+                  aria-label="Mở tệp PO gốc"
+                  className="inline-flex items-center justify-center gap-1.5 min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 sm:h-8 px-2.5 rounded-full text-[12px] font-semibold bg-black/[0.05] dark:bg-white/[0.09] text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.1] dark:hover:bg-white/[0.15] transition-[background-color,transform] duration-micro ease-spring active:scale-[0.96] cursor-pointer"
+                >
+                  <SFEye size={13.5} />
+                  <span className="hidden sm:inline">Tệp gốc</span>
+                </button>
+                <CloseButton onClick={onClose} size="md" label="Đóng chi tiết PO" title="Đóng (Esc)" />
+              </div>
+            </div>
+
+            {/* Row 2: Vendor Code Chip · Vendor Name */}
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
+              {activePo.vendorCode ? (
+                <>
+                  <QuickCopyChip
+                    value={activePo.vendorCode}
+                    label="mã NCC"
+                    size="sm"
+                    alwaysShowIcon
+                    className="!ml-0 px-2 py-0.5 rounded-[8px] bg-black/[0.05] dark:bg-white/[0.08] text-[12px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] shrink-0"
+                  />
+                  <span aria-hidden="true" className="text-[#86868b] dark:text-[#6e6e73] select-none">·</span>
+                </>
               ) : null}
-              <p className="text-[13px] font-semibold leading-snug text-[#1d1d1f] dark:text-[#f5f5f7] truncate">
+              <p className="text-[13px] font-semibold leading-snug text-[#1d1d1f] dark:text-[#f5f5f7] truncate min-w-0">
                 {activePo.vendorName || 'Chưa rõ nhà cung cấp'}
               </p>
             </div>
-          </div>
-
-          <div className="flex items-center gap-1.5 shrink-0">
-            {onEditManual && (
-              <button
-                type="button"
-                onClick={() => onEditManual(activePo)}
-                title="Chỉnh sửa thông tin đơn PO"
-                aria-label="Chỉnh sửa thông tin đơn PO"
-                className="inline-flex items-center justify-center gap-1.5 min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 sm:h-8 px-2.5 rounded-full text-[12px] font-semibold bg-black/[0.05] dark:bg-white/[0.09] text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.1] dark:hover:bg-white/[0.15] transition-[background-color,transform] duration-micro ease-spring active:scale-[0.96] cursor-pointer"
-              >
-                <SFPencil size={13} />
-                <span className="hidden sm:inline">Chỉnh sửa</span>
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={handleCopyZaloReminder}
-              title="Sao chép mẫu tin nhắn nhắc giao hàng qua Zalo"
-              aria-label="Sao chép mẫu tin nhắn nhắc giao hàng qua Zalo"
-              className="inline-flex items-center justify-center gap-1.5 min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 sm:h-8 px-2.5 rounded-full text-[12px] font-semibold bg-[#0068ff]/10 dark:bg-[#0a84ff]/18 text-[#0068ff] dark:text-[#64b5ff] hover:bg-[#0068ff] hover:text-white transition-[background-color,color,transform] duration-micro ease-spring active:scale-[0.96] cursor-pointer"
-            >
-              <ZaloLogo size={14} />
-              <span className="hidden sm:inline">Nhắc Zalo</span>
-            </button>
-            <button
-              type="button"
-              onClick={handleOpenSourceFile}
-              title="Mở tệp PO gốc"
-              aria-label="Mở tệp PO gốc"
-              className="inline-flex items-center justify-center gap-1.5 min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 sm:h-8 px-2.5 rounded-full text-[12px] font-semibold bg-black/[0.05] dark:bg-white/[0.09] text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.1] dark:hover:bg-white/[0.15] transition-[background-color,transform] duration-micro ease-spring active:scale-[0.96] cursor-pointer"
-            >
-              <SFEye size={13.5} />
-              <span className="hidden sm:inline">Tệp gốc</span>
-            </button>
-            <CloseButton onClick={onClose} size="md" label="Đóng chi tiết PO" title="Đóng (Esc)" />
-          </div>
           </div>
         </div>
 
@@ -554,10 +561,10 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose, onE
                     'group/btn inline-flex items-center gap-1.5 min-h-[36px] sm:min-h-0 h-9 sm:h-8.5 px-3.5 rounded-full text-[12.5px] font-semibold hover:bg-[#0071e3] dark:hover:bg-[#0a84ff] hover:text-white active:scale-[0.96] transition-[background-color,color,transform] duration-200 ease-spring cursor-pointer',
                     isPartialMode
                       ? 'bg-[#0071e3] dark:bg-[#0a84ff] text-white'
-                      : 'bg-black/[0.045] dark:bg-white/[0.08] text-[#1d1d1f] dark:text-[#f5f5f7]'
+                      : 'bg-[#f5f5f7] dark:bg-[#242428] text-[#1d1d1f] dark:text-[#f5f5f7]'
                   )}
                 >
-                  <SFPencil size={12.5} className="transition-transform duration-200 ease-spring group-hover/btn:scale-110" />
+                  <SFArchivebox size={13} className="transition-transform duration-200 ease-spring group-hover/btn:scale-110" />
                   <span>Về một phần</span>
                 </button>
                 <button
@@ -765,6 +772,7 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose, onE
                 <AppleListbox
                   compact
                   value={activePo.folderId || '__none__'}
+                  triggerClassName="!border-0 !bg-white dark:!bg-[#1c1c20] shadow-[0_1px_2px_rgba(15,23,42,0.06)] dark:shadow-none"
                   onChange={async (val) => {
                     const nextFolderId = val === '__none__' ? null : val;
                     try {
@@ -856,7 +864,7 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose, onE
                 return (
                   <div
                     key={item.lineNo}
-                    className="rounded-[14px] border border-[rgba(15,23,42,0.08)] dark:border-white/10 bg-[var(--fm-surface-card)] p-3 space-y-2"
+                    className="rounded-[16px] border-0 bg-[#f5f5f7] dark:bg-[#242428] p-3.5 space-y-2"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0 flex-1">
@@ -941,20 +949,20 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose, onE
               })}
             </div>
 
-            {/* Desktop Item Table (>= sm) */}
-            <div className="hidden sm:block rounded-[16px] overflow-x-auto bg-[var(--fm-surface-card)] shadow-[var(--fm-shadow-sm),0_0_0_1px_rgba(15,23,42,0.06)] dark:shadow-[var(--fm-shadow-sm),0_0_0_1px_rgba(255,255,255,0.08)]">
+            {/* Desktop Item Table (>= sm) - Borderless Apple 2027 Grouped Solid Surface */}
+            <div className="hidden sm:block rounded-[16px] overflow-x-auto bg-[#f5f5f7] dark:bg-[#242428] border-0">
               <table className="w-full text-left border-collapse text-[12.5px]">
-                <thead className="bg-[var(--fm-surface-table-head)] border-b border-[var(--fm-border-table-head)] text-[11.5px] font-bold tracking-[0.01em] text-[#1d1d1f] dark:text-[#ffffff] select-none">
+                <thead className="bg-[#f5f5f7] dark:bg-[#242428] border-b border-black/[0.06] dark:border-white/[0.08] text-[11.5px] font-bold tracking-[0.01em] text-[#1d1d1f] dark:text-[#ffffff] select-none">
                   <tr>
-                    <th className="py-2 px-3 whitespace-nowrap min-w-[152px]">Mã Hàng / Barcode</th>
-                    <th className="py-2 px-3 whitespace-nowrap">Tên Mặt Hàng</th>
-                    <th className="py-2 px-2.5 whitespace-nowrap text-right">SL Đặt</th>
-                    <th className="py-2 px-2.5 whitespace-nowrap text-right">Thực Nhận</th>
-                    <th className="py-2 px-2.5 whitespace-nowrap">ĐVT</th>
-                    <th className="py-2 px-3 whitespace-nowrap text-right">Thành Tiền</th>
+                    <th className="py-2.5 px-3 whitespace-nowrap min-w-[152px]">Mã Hàng / Barcode</th>
+                    <th className="py-2.5 px-3 whitespace-nowrap">Tên Mặt Hàng</th>
+                    <th className="py-2.5 px-2.5 whitespace-nowrap text-right">SL Đặt</th>
+                    <th className="py-2.5 px-2.5 whitespace-nowrap text-right">Thực Nhận</th>
+                    <th className="py-2.5 px-2.5 whitespace-nowrap">ĐVT</th>
+                    <th className="py-2.5 px-3 whitespace-nowrap text-right">Thành Tiền</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[rgba(15,23,42,0.07)] dark:divide-white/[0.08]">
+                <tbody className="divide-y divide-black/[0.05] dark:divide-white/[0.07]">
                   {activePo.items.map((item) => (
                     <tr key={item.lineNo} className="hover:bg-[var(--fm-surface-row-hover)] transition-colors duration-micro">
                       <td className="py-2.5 px-3 align-top whitespace-nowrap min-w-[152px]">
@@ -1127,7 +1135,7 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose, onE
                     value={trackingNote}
                     onChange={(e) => setTrackingNote(e.target.value)}
                     placeholder="VD: Tài xế báo giao lúc 14h, thiếu 2 thùng..."
-                    className="flex-1 h-9 px-3 rounded-xl bg-[#f8f9fc] dark:bg-[#252528] border border-black/10 dark:border-white/12 text-[16px] sm:text-[13px] text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#6e6e73] dark:placeholder:text-[#98989f] outline-none focus:border-[#0071e3] focus-visible:ring-2 focus-visible:ring-[#0071e3]/25"
+                    className="flex-1 h-9 px-3.5 rounded-xl bg-[#f5f5f7] dark:bg-[#242428] border-0 text-[16px] sm:text-[13px] text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#6e6e73] dark:placeholder:text-[#98989f] outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/30"
                   />
                   <button
                     type="button"

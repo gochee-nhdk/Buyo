@@ -89,11 +89,19 @@ const STATUS_PRIORITY: Record<string, number> = {
 
 /**
  * Deduplicates branchCode when branchAddress already begins with it
- * (e.g. "DC02" + "DC02, 552 Quốc Lộ 13..." -> "DC02, 552 Quốc Lộ 13...").
+ * (e.g. "DC02" + "DC02, 552 Quốc Lộ 13..." -> "DC02, 552 Quốc Lộ 13...")
+ * and ensures trailing country code "VN" never glues onto the preceding word
+ * (e.g. "P. Hiệp BìnhVN" -> "P. Hiệp Bình, VN").
  */
 export function formatBranchDisplay(branchCode?: string, branchAddress?: string): string {
-  const code = (branchCode || '').trim();
-  const addr = (branchAddress || '').trim();
+  const normalizeSpacing = (raw: string): string =>
+    raw
+      .trim()
+      .replace(/([\p{Ll}])VN(?=$|[\s,;.)])/gu, '$1, VN')
+      .replace(/\s{2,}/g, ' ');
+
+  const code = normalizeSpacing(branchCode || '');
+  const addr = normalizeSpacing(branchAddress || '');
   if (!code) return addr;
   if (!addr) return code;
   const codeLower = code.toLowerCase();

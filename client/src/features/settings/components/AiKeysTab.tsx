@@ -7,7 +7,6 @@ import {
   SFArrowUp,
   SFTrash,
   SFPlus,
-  SFSparkles,
   SFSquareOnSquare,
   SFChevronDown,
   SFGlobe,
@@ -15,6 +14,7 @@ import {
   SFEyeSlash,
   SFXmark,
 } from '@/components/ui/AppleIcon';
+import { AIProviderLogo } from '@/components/ui/AIProviderLogo';
 import {
   getGeminiKeysPool,
   addGeminiKey,
@@ -53,22 +53,6 @@ import { cn } from '@/lib/utils';
 import { copySensitiveToClipboard } from '@/lib/clipboardSecurity';
 import { triggerLiquidSpringClick } from '@/services/motionGuardian';
 import toast from 'react-hot-toast';
-
-const GeminiLogo: React.FC<{ className?: string }> = ({ className = 'w-4 h-4' }) => (
-  <svg viewBox="0 0 24 24" className={className} fill="none">
-    <path
-      d="M12 2C12 7.52 7.52 12 2 12C7.52 12 12 16.48 12 22C12 16.48 16.48 12 22 12C16.48 12 12 7.52 12 2Z"
-      fill="url(#gemini-grad-settings)"
-    />
-    <defs>
-      <linearGradient id="gemini-grad-settings" x1="2" y1="2" x2="22" y2="22" gradientUnits="userSpaceOnUse">
-        <stop stopColor="#1A73E8" />
-        <stop offset="0.5" stopColor="#8AB4F8" />
-        <stop offset="1" stopColor="#D93025" />
-      </linearGradient>
-    </defs>
-  </svg>
-);
 
 function formatRelativeAge(iso?: string, nowMs = Date.now()): string {
   if (!iso) return '';
@@ -743,16 +727,12 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
                         )}
                         <span
                           className={cn(
-                            'inline-flex items-center gap-1 text-[10.5px] font-semibold px-2 py-0.5 rounded-full',
+                            'inline-flex items-center gap-1.5 text-[10.5px] font-semibold px-2 py-0.5 rounded-full',
                             providerDef.badgeBgClass,
                             providerDef.badgeTextClass,
                           )}
                         >
-                          {providerId === 'gemini' ? (
-                            <GeminiLogo className="w-3 h-3 shrink-0" />
-                          ) : (
-                            <SFSparkles size={10.5} className="shrink-0" />
-                          )}
+                          <AIProviderLogo provider={providerId} size={12.5} />
                           <span>{providerDef.label}</span>
                         </span>
 
@@ -959,8 +939,8 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
             <div className="flex items-center gap-2">
               <div className="relative flex-1">
                 <div className="absolute left-3.5 top-1/2 -translate-y-1/2 flex items-center gap-1.5 pointer-events-none">
-                  {effectiveResolvedProvider === 'gemini' ? (
-                    <GeminiLogo className="w-4 h-4" />
+                  {effectiveResolvedProvider ? (
+                    <AIProviderLogo provider={effectiveResolvedProvider} size={15} />
                   ) : (
                     <SFKey size={14} className="text-[#0071e3] dark:text-[#2997ff]" />
                   )}
@@ -1081,7 +1061,7 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
                       </>
                     ) : stage1Prefix?.provider ? (
                       <>
-                        <SFSparkles size={13} className="shrink-0 text-[#0071e3] dark:text-[#2997ff]" />
+                        <AIProviderLogo provider={stage1Prefix.provider} size={14} />
                         <span>
                           Nhận diện nhanh tiền tố: <strong>{getProviderDefinition(stage1Prefix.provider).label}</strong>
                         </span>

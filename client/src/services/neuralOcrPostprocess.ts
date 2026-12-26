@@ -7,6 +7,7 @@
 import type { LiveTextBBox, LiveTextLine, LiveTextResult, LiveTextWord } from './liveTextService';
 
 export const DBNET_DET_MAX_SIDE = 1440;
+export const DBNET_DET_MAX_SIDE_WIDE = 1920;
 export const DBNET_THRESH = 0.24;
 export const DBNET_BOX_THRESH = 0.45;
 export const DBNET_UNCLIP_RATIO = 1.55;
@@ -78,7 +79,7 @@ export function shouldAcceptNeuralLine(text: string, confidence: number): boolea
   if (!ALNUM_CHAR_REGEX.test(trimmed)) {
     return conf >= 55;
   }
-  if (trimmed.length <= 16) {
+  if (trimmed.length <= 20) {
     return conf >= 14;
   }
   return conf >= 24;
@@ -89,6 +90,18 @@ function clamp01(value: number): number {
   if (value < 0) return 0;
   if (value > 1) return 1;
   return value;
+}
+
+/**
+ * Raises effective DBNet detection resolution for high-res desktop screenshots
+ * so small UI labels, badges, and taskbar timestamps stay above `minBoxPx`.
+ */
+export function computeAdaptiveDetMaxSide(srcWidth: number, srcHeight: number): number {
+  const longest = Math.max(Math.round(srcWidth || 0), Math.round(srcHeight || 0));
+  if (longest >= 1600) {
+    return Math.min(DBNET_DET_MAX_SIDE_WIDE, longest);
+  }
+  return DBNET_DET_MAX_SIDE;
 }
 
 /**
@@ -231,11 +244,12 @@ export function extractDbNetBoxes(
         }
       }
 
-      if (count < 4) continue;
+      if (count < 3) continue;
 
       const boxW = maxX - minX + 1;
       const boxH = maxY - minY + 1;
-      if (Math.min(boxW, boxH) < minBoxPx) continue;
+      const isSmallHorizontalStrip = boxH >= 1 && boxW >= 5 && count >= 5;
+      if (Math.min(boxW, boxH) < minBoxPx && !isSmallHorizontalStrip) continue;
 
       const meanScore = probSum / count;
       if (meanScore < boxThresh) continue;
@@ -430,29 +444,79 @@ export function snapDbNetBoxToGlyphInk(
   const bh = rawY1 - rawY0 + 1;
   if (bw < 4 || bh < 3) return bbox;
 
-  // 1. Estimate local background color from top & bottom 1px perimeter rows
-  const bgRs: number[] = [];
-  const bgGs: number[] = [];
-  const bgBs: number[] = [];
+  // 1. Estimate local background color robustly from top & bottom perimeters.
+  //    If top and bottom disagree sharply (e.g., header border or divider right above the box),
+  //    choose whichever candidate matches the majority of interior pixels (text ink < 40%).
+  const topRs: number[] = [];
+  const topGs: number[] = [];
+  const topBs: number[] = [];
+  const botRs: number[] = [];
+  const botGs: number[] = [];
+  const botBs: number[] = [];
   const sampleStep = Math.max(1, Math.floor(bw / 24));
   const topY = Math.max(0, rawY0 - 1);
   const botY = Math.min(resizedH - 1, rawY1 + 1);
 
   for (let x = rawX0; x <= rawX1; x += sampleStep) {
     const pTop = (topY * strideW + x) * 4;
-    bgRs.push(rgba[pTop]);
-    bgGs.push(rgba[pTop + 1]);
-    bgBs.push(rgba[pTop + 2]);
+    topRs.push(rgba[pTop]);
+    topGs.push(rgba[pTop + 1]);
+    topBs.push(rgba[pTop + 2]);
 
     const pBot = (botY * strideW + x) * 4;
-    bgRs.push(rgba[pBot]);
-    bgGs.push(rgba[pBot + 1]);
-    bgBs.push(rgba[pBot + 2]);
+    botRs.push(rgba[pBot]);
+    botGs.push(rgba[pBot + 1]);
+    botBs.push(rgba[pBot + 2]);
   }
 
-  const bgR = medianByte(bgRs);
-  const bgG = medianByte(bgGs);
-  const bgB = medianByte(bgBs);
+  const topBgR = medianByte(topRs);
+  const topBgG = medianByte(topGs);
+  const topBgB = medianByte(topBs);
+  const botBgR = medianByte(botRs);
+  const botBgG = medianByte(botGs);
+  const botBgB = medianByte(botBs);
+
+  const edgeDelta = Math.max(
+    Math.abs(topBgR - botBgR),
+    Math.abs(topBgG - botBgG),
+    Math.abs(topBgB - botBgB)
+  );
+
+  let bgR: number;
+  let bgG: number;
+  let bgB: number;
+
+  if (edgeDelta > 30) {
+    let topMatches = 0;
+    let botMatches = 0;
+    const yStep = Math.max(1, Math.floor(bh / 8));
+    for (let y = rawY0; y <= rawY1; y += yStep) {
+      for (let x = rawX0; x <= rawX1; x += sampleStep) {
+        const p = (y * strideW + x) * 4;
+        const dTop = Math.max(
+          Math.abs(rgba[p] - topBgR),
+          Math.abs(rgba[p + 1] - topBgG),
+          Math.abs(rgba[p + 2] - topBgB)
+        );
+        const dBot = Math.max(
+          Math.abs(rgba[p] - botBgR),
+          Math.abs(rgba[p + 1] - botBgG),
+          Math.abs(rgba[p + 2] - botBgB)
+        );
+        if (dTop <= dBot) topMatches++;
+        else botMatches++;
+      }
+    }
+    if (topMatches >= botMatches) {
+      bgR = topBgR; bgG = topBgG; bgB = topBgB;
+    } else {
+      bgR = botBgR; bgG = botBgG; bgB = botBgB;
+    }
+  } else {
+    bgR = medianByte([...topRs, ...botRs]);
+    bgG = medianByte([...topGs, ...botGs]);
+    bgB = medianByte([...topBs, ...botBs]);
+  }
 
   const pixelDiff = (x: number, y: number): number => {
     const p = (y * strideW + x) * 4;
@@ -488,6 +552,14 @@ export function snapDbNetBoxToGlyphInk(
     rowInk[y - rawY0] = rCount;
   }
 
+  // Ignore solid single-edge horizontal divider lines (e.g., card/header border at top or bottom edge)
+  const dividerMinW = Math.max(4, Math.floor(bw * 0.85));
+  const emptyMaxW = Math.floor(bw * 0.12);
+  if (bh >= 5) {
+    if (rowInk[0] >= dividerMinW && rowInk[1] <= emptyMaxW) rowInk[0] = 0;
+    if (rowInk[bh - 1] >= dividerMinW && rowInk[bh - 2] <= emptyMaxW) rowInk[bh - 1] = 0;
+  }
+
   let left = 0;
   while (left < bw && colInk[left] === 0) left++;
   let right = bw - 1;
@@ -499,12 +571,12 @@ export function snapDbNetBoxToGlyphInk(
   const iconGapMin = Math.max(4, Math.round(bh * 0.55));
   const maxTrailingIconW = Math.max(6, Math.round(bh * 1.15));
   if (right - left > iconGapMin + 8) {
-    let runEnd = right;
+    const runEnd = right;
     let runStart = right;
     while (runStart > left && colInk[runStart - 1] > 0) runStart--;
     const trailingBlobW = runEnd - runStart + 1;
     if (trailingBlobW <= maxTrailingIconW) {
-      let gapEnd = runStart - 1;
+      const gapEnd = runStart - 1;
       let gapStart = gapEnd;
       while (gapStart > left && colInk[gapStart] === 0) gapStart--;
       const gapW = gapEnd - gapStart;
@@ -549,16 +621,22 @@ export function snapDbNetBoxToGlyphInk(
     }
   }
 
-  // 6. Zero-destructive-shrink guardrail: keep original axis if snap shrank excessively
-  const newW = snappedX1 - snappedX0 + 1;
-  const newH = snappedY1 - snappedY0 + 1;
-  if (newW < bw * 0.5) {
-    snappedX0 = rawX0;
-    snappedX1 = rawX1;
-  }
-  if (newH < bh * 0.45) {
+  // 6. Strict Anti-Jump Overlap Guardrail: enforce >= 0.65 vertical/horizontal overlap
+  //    with the raw DBNet box so boxes never float above or drift off their glyphs.
+  const vOverlap = Math.max(0, Math.min(snappedY1, rawY1) - Math.max(snappedY0, rawY0) + 1);
+  const vOverlapRatio = vOverlap / Math.max(1, bh);
+  const rawCenterY = (rawY0 + rawY1) / 2;
+  const snappedCenterY = (snappedY0 + snappedY1) / 2;
+  if (vOverlapRatio < 0.65 || Math.abs(snappedCenterY - rawCenterY) > bh * 0.28) {
     snappedY0 = rawY0;
     snappedY1 = rawY1;
+  }
+
+  const hOverlap = Math.max(0, Math.min(snappedX1, rawX1) - Math.max(snappedX0, rawX0) + 1);
+  const hOverlapRatio = hOverlap / Math.max(1, bw);
+  if (hOverlapRatio < 0.65) {
+    snappedX0 = rawX0;
+    snappedX1 = rawX1;
   }
 
   // 7. Add 1px crisp glyph breathing room and normalize to [0, 1]
@@ -573,6 +651,101 @@ export function snapDbNetBoxToGlyphInk(
     x1: Math.max(0, Math.min(1, finalX1 / resizedW)),
     y1: Math.max(0, Math.min(1, finalY1 / resizedH)),
   };
+}
+
+/**
+ * Polarity-aware crop normalization for SVTR/CRNN recognition.
+ * Detects light text on dark or colored backgrounds (e.g., white text on blue button
+ * or dark taskbar clock) by comparing border luminance against interior luminance,
+ * then inverts and contrast-normalizes to crisp dark-on-light while leaving bboxes untouched.
+ */
+export function normalizeRecCropPolarity(
+  rgba: Uint8ClampedArray,
+  width: number,
+  height: number
+): { rgba: Uint8ClampedArray; inverted: boolean } {
+  if (width < 4 || height < 4 || rgba.length < width * height * 4) {
+    return { rgba, inverted: false };
+  }
+
+  let borderLumSum = 0;
+  let borderCount = 0;
+  for (let x = 0; x < width; x++) {
+    const pTop = x * 4;
+    borderLumSum += 0.299 * rgba[pTop] + 0.587 * rgba[pTop + 1] + 0.114 * rgba[pTop + 2];
+    const pBot = ((height - 1) * width + x) * 4;
+    borderLumSum += 0.299 * rgba[pBot] + 0.587 * rgba[pBot + 1] + 0.114 * rgba[pBot + 2];
+    borderCount += 2;
+  }
+  for (let y = 1; y < height - 1; y++) {
+    const pLeft = (y * width) * 4;
+    borderLumSum += 0.299 * rgba[pLeft] + 0.587 * rgba[pLeft + 1] + 0.114 * rgba[pLeft + 2];
+    const pRight = (y * width + (width - 1)) * 4;
+    borderLumSum += 0.299 * rgba[pRight] + 0.587 * rgba[pRight + 1] + 0.114 * rgba[pRight + 2];
+    borderCount += 2;
+  }
+  const borderLum = borderCount > 0 ? borderLumSum / borderCount : 255;
+
+  // Only consider inversion when the crop's background perimeter is dark or mid-dark colored
+  if (borderLum >= 135) {
+    return { rgba, inverted: false };
+  }
+
+  let interiorLumSum = 0;
+  let interiorCount = 0;
+  let brightPixels = 0;
+  const yStart = Math.max(1, Math.floor(height * 0.15));
+  const yEnd = Math.min(height - 1, Math.ceil(height * 0.85));
+  const xStart = Math.max(1, Math.floor(width * 0.05));
+  const xEnd = Math.min(width - 1, Math.ceil(width * 0.95));
+
+  for (let y = yStart; y < yEnd; y++) {
+    for (let x = xStart; x < xEnd; x++) {
+      const p = (y * width + x) * 4;
+      const lum = 0.299 * rgba[p] + 0.587 * rgba[p + 1] + 0.114 * rgba[p + 2];
+      interiorLumSum += lum;
+      interiorCount++;
+      if (lum > borderLum + 32) brightPixels++;
+    }
+  }
+
+  const interiorLum = interiorCount > 0 ? interiorLumSum / interiorCount : borderLum;
+  const brightRatio = interiorCount > 0 ? brightPixels / interiorCount : 0;
+  const isLightOnDark = interiorLum > borderLum + 8 || brightRatio >= 0.06;
+  if (!isLightOnDark) {
+    return { rgba, inverted: false };
+  }
+
+  const out = new Uint8ClampedArray(rgba.length);
+  let minV = 255;
+  let maxV = 0;
+  for (let i = 0; i < rgba.length; i += 4) {
+    const r = 255 - rgba[i];
+    const g = 255 - rgba[i + 1];
+    const b = 255 - rgba[i + 2];
+    out[i] = r;
+    out[i + 1] = g;
+    out[i + 2] = b;
+    out[i + 3] = rgba[i + 3];
+    if (r < minV) minV = r;
+    if (g < minV) minV = g;
+    if (b < minV) minV = b;
+    if (r > maxV) maxV = r;
+    if (g > maxV) maxV = g;
+    if (b > maxV) maxV = b;
+  }
+
+  const span = maxV - minV;
+  if (span > 16 && span < 210) {
+    const scale = 255 / span;
+    for (let i = 0; i < out.length; i += 4) {
+      out[i] = Math.min(255, Math.max(0, Math.round((out[i] - minV) * scale)));
+      out[i + 1] = Math.min(255, Math.max(0, Math.round((out[i + 1] - minV) * scale)));
+      out[i + 2] = Math.min(255, Math.max(0, Math.round((out[i + 2] - minV) * scale)));
+    }
+  }
+
+  return { rgba: out, inverted: true };
 }
 
 /**

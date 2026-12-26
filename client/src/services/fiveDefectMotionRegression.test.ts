@@ -59,12 +59,12 @@ for (const [name, content] of [
 }
 console.log('[PASS] Defect #2: Zero overflowing drag badge across Stores/Accounts/Links rows verified');
 
-// Defect #3: PO Folder context menu single-line labels, normalized "Xóa thư mục", viewport-clamped width
+// Defect #3: PO Folder context menu single-line labels, normalized "Xóa thư mục", right-aligned below trigger & toggle-close
 const poFolderBar = readSrc('features/po/POFolderBar.tsx');
 
 assert.ok(
-  /min-w-\[220px\]\s+w-max\s+max-w-\[280px\]/.test(poFolderBar),
-  'Defect #3: POFolderBar context menu must use min-w-[220px] w-max max-w-[280px]'
+  /w-\[208px\]/.test(poFolderBar),
+  'Defect #3: POFolderBar context menu must use compact w-[208px] width'
 );
 assert.ok(
   /<span className="whitespace-nowrap">\{renderedMenu\.folder\.pinned \? 'Bỏ ghim đầu danh sách' : 'Ghim lên đầu'\}<\/span>/.test(
@@ -78,10 +78,11 @@ assert.ok(
   'Defect #3: POFolderBar delete label must be normalized to "Xóa thư mục" with whitespace-nowrap'
 );
 assert.ok(
-  /const popoverWidth = 256;/.test(poFolderBar),
-  'Defect #3: POFolderBar openFolderMenu must clamp viewport left coordinate using widened popoverWidth'
+  /data-folder-menu-trigger=\{folder\.id\}/.test(poFolderBar) &&
+    /window\.innerWidth - rect\.right/.test(poFolderBar),
+  'Defect #3: POFolderBar must tag trigger with data-folder-menu-trigger and right-align below trigger'
 );
-console.log('[PASS] Defect #3: PO Folder context menu single-line & viewport clamping verified');
+console.log('[PASS] Defect #3: PO Folder context menu single-line, right-aligned & toggle-close verified');
 
 // Defect #4: Active-folder filterCounts / uniqueVendors / uniqueBranches scoping + PO Drawer floating sheet + tone marks
 const poPage = readSrc('features/po/PurchaseOrdersPage.tsx');

@@ -955,7 +955,7 @@ export const AppShell: React.FC = () => {
               </button>
             )}
 
-            {/* Quick Note Button - Unified Apple 2027 solid circular header control (44x44px mobile touch target) */}
+            {/* Quick Note Button - Borderless Apple 2027 solid circular header control (44x44px mobile touch target) */}
             <button
               type="button"
               onClick={() => toggleNote()}
@@ -963,8 +963,10 @@ export const AppShell: React.FC = () => {
               onPointerDown={() => void loadQuickNoteWindow().catch(() => {})}
               onFocus={() => void loadQuickNoteWindow().catch(() => {})}
               className={cn(
-                'liquid-lens-circle w-11 h-11 sm:w-10 sm:h-10 group relative cursor-pointer active:scale-92 transition-[transform,background-color,border-color,color] duration-micro ease-spring',
-                isNoteOpen && '!bg-[#fff4e5] dark:!bg-[#332410] !border-[#ff9500]/35 dark:!border-[#ff9f0a]/40'
+                'liquid-lens-circle w-11 h-11 sm:w-10 sm:h-10 group relative cursor-pointer !border-0 border-0 shadow-[0_1px_3px_rgba(15,23,42,0.08),0_4px_12px_-4px_rgba(15,23,42,0.08)] dark:shadow-[0_1px_3px_rgba(0,0,0,0.35),0_4px_12px_-4px_rgba(0,0,0,0.42)] active:scale-92 transition-[transform,background-color,color] duration-micro ease-spring',
+                isNoteOpen
+                  ? '!bg-[#fff3e0] dark:!bg-[#3a2810]'
+                  : '!bg-white dark:!bg-[#242426] hover:!bg-[#f5f5f7] dark:hover:!bg-[#2c2c2e]'
               )}
               title={isMac ? 'Ghi chú (⌥N hoặc ⌘J)' : 'Ghi chú (Alt + N hoặc Ctrl + J)'}
               aria-label="Mở hoặc đóng Ghi chú"

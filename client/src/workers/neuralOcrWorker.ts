@@ -11,17 +11,18 @@
  */
 import type { LiveTextLine } from '../services/liveTextService';
 import {
-  DBNET_DET_MAX_SIDE,
   REC_BATCH_SIZE,
   REC_IMG_HEIGHT,
   REC_MAX_WIDTH,
   buildCtcAlignedWords,
   buildInvertedDetTensorData,
+  computeAdaptiveDetMaxSide,
   computeDetResizeDimensions,
   decodeCtcGreedy,
   extractDbNetBoxes,
   hasValidWasmMagicHeader,
   mergeDualPolarityBoxes,
+  normalizeRecCropPolarity,
   shouldAcceptNeuralLine,
   snapDbNetBoxToGlyphInk,
   type CtcDecodeResult,
@@ -439,7 +440,8 @@ async function recognizeBitmap(bitmap: ImageBitmap): Promise<{
 
   const origW = bitmap.width;
   const origH = bitmap.height;
-  const detSpec = computeDetResizeDimensions(origW, origH, DBNET_DET_MAX_SIDE);
+  const adaptiveMaxSide = computeAdaptiveDetMaxSide(origW, origH);
+  const detSpec = computeDetResizeDimensions(origW, origH, adaptiveMaxSide);
 
   // Stage 1: Pixel-exact DBNet Text Detection
   const detInputName = detSession.inputNames[0];
@@ -554,7 +556,8 @@ async function recognizeBitmap(bitmap: ImageBitmap): Promise<{
       cropCtx.clearRect(0, 0, item.targetW, REC_IMG_HEIGHT);
       cropCtx.drawImage(bitmap, x0, y0, bw, bh, 0, 0, item.targetW, REC_IMG_HEIGHT);
 
-      const { data } = cropCtx.getImageData(0, 0, item.targetW, REC_IMG_HEIGHT);
+      const rawCrop = cropCtx.getImageData(0, 0, item.targetW, REC_IMG_HEIGHT).data;
+      const { rgba: data } = normalizeRecCropPolarity(rawCrop, item.targetW, REC_IMG_HEIGHT);
       const batchBase = b * 3 * hw;
 
       for (let row = 0; row < REC_IMG_HEIGHT; row++) {
