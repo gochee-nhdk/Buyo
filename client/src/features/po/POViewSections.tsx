@@ -120,7 +120,6 @@ interface POListSectionProps {
   openPopover: POColumnPopoverKey | null;
   sortKey: POSortKey | null;
   sortDir: POSortDir;
-  branchFilter: string;
   vendorFilter: string;
   datePreset: PODatePreset;
   dateFrom: string;
@@ -154,7 +153,6 @@ export const POListSection: React.FC<POListSectionProps> = React.memo(
     openPopover,
     sortKey,
     sortDir,
-    branchFilter,
     vendorFilter,
     datePreset,
     dateFrom,
@@ -193,9 +191,9 @@ export const POListSection: React.FC<POListSectionProps> = React.memo(
                   <th className="py-2.5 px-2 whitespace-nowrap">
                     <POColumnHeaderButton
                       label="Số PO"
-                      popoverKey="branch"
+                      popoverKey="poNumber"
                       openPopover={openPopover}
-                      isFiltered={branchFilter !== 'all' || onlyNeedsReview}
+                      isFiltered={onlyNeedsReview}
                       isSorted={sortKey === 'poNumber'}
                       sortDir={sortDir}
                       onOpen={onOpenColumnPopover}
@@ -467,9 +465,9 @@ export const POSupplierSection: React.FC<POSupplierSectionProps> = React.memo(
                   <th className="py-2.5 px-2 whitespace-nowrap">
                     <POColumnHeaderButton
                       label="Số PO"
-                      popoverKey="branch"
+                      popoverKey="poNumber"
                       openPopover={openPopover}
-                      isFiltered={branchFilter !== 'all' || onlyNeedsReview}
+                      isFiltered={onlyNeedsReview}
                       isSorted={sortKey === 'poNumber'}
                       sortDir={sortDir}
                       onOpen={onOpenColumnPopover}
@@ -481,7 +479,7 @@ export const POSupplierSection: React.FC<POSupplierSectionProps> = React.memo(
                       popoverKey="branch"
                       openPopover={openPopover}
                       isFiltered={branchFilter !== 'all'}
-                      isSorted={false}
+                      isSorted={sortKey === 'branch'}
                       sortDir={sortDir}
                       onOpen={onOpenColumnPopover}
                     />

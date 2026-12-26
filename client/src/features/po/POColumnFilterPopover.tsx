@@ -31,7 +31,7 @@ import type {
   POUnreceivedCheckFilter,
 } from './POActiveFilterStrip';
 
-export type POColumnPopoverKey = 'branch' | 'vendor' | 'deliveryDate' | 'grandTotal' | 'status';
+export type POColumnPopoverKey = 'poNumber' | 'branch' | 'vendor' | 'deliveryDate' | 'grandTotal' | 'status';
 
 export interface POFilterFacetOption {
   name: string;
@@ -110,7 +110,8 @@ const STATUS_OPTIONS: Array<{ id: POComputedStatus; label: string; dot: string }
 ];
 
 const ARIA_LABELS: Record<POColumnPopoverKey, string> = {
-  branch: 'Bộ lọc Số PO và Kho nhận',
+  poNumber: 'Bộ lọc Số PO',
+  branch: 'Bộ lọc Chi Nhánh / Kho nhận',
   vendor: 'Bộ lọc Nhà Cung Cấp',
   deliveryDate: 'Bộ lọc Ngày Giao',
   grandTotal: 'Bộ lọc Tổng Tiền Hàng',
@@ -121,7 +122,8 @@ const POPOVER_SORT_CONFIG: Record<
   POColumnPopoverKey,
   { sortKey: POSortKey; ascLabel: string; descLabel: string }
 > = {
-  branch: { sortKey: 'poNumber', ascLabel: 'Tăng dần', descLabel: 'Giảm dần' },
+  poNumber: { sortKey: 'poNumber', ascLabel: 'Tăng dần', descLabel: 'Giảm dần' },
+  branch: { sortKey: 'branch', ascLabel: 'A đến Z', descLabel: 'Z đến A' },
   vendor: { sortKey: 'vendorName', ascLabel: 'A đến Z', descLabel: 'Z đến A' },
   deliveryDate: { sortKey: 'deliveryDate', ascLabel: 'Cũ nhất', descLabel: 'Mới nhất' },
   grandTotal: { sortKey: 'grandTotal', ascLabel: 'Thấp nhất', descLabel: 'Cao nhất' },
@@ -306,6 +308,8 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
         : 290
       : activeKey === 'status'
       ? 380
+      : activeKey === 'poNumber'
+      ? 190
       : 320;
   const align = activeKey === 'grandTotal' || activeKey === 'status' ? 'end' : 'start';
 
@@ -373,7 +377,8 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
 
   const hasColumnActiveState =
     currentSortMode !== 'default' ||
-    (activeKey === 'branch' && (branchFilter !== 'all' || onlyNeedsReview)) ||
+    (activeKey === 'poNumber' && onlyNeedsReview) ||
+    (activeKey === 'branch' && branchFilter !== 'all') ||
     (activeKey === 'vendor' && vendorFilter !== 'all') ||
     (activeKey === 'deliveryDate' && (datePreset !== 'all' || Boolean(dateFrom || dateTo))) ||
     (activeKey === 'grandTotal' && amountTier !== 'all') ||
@@ -383,9 +388,10 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
     if (sortKey === sortCfg.sortKey) {
       onSetSort(null, 'asc');
     }
-    if (activeKey === 'branch') {
-      setBranchFilter('all');
+    if (activeKey === 'poNumber') {
       setOnlyNeedsReview(false);
+    } else if (activeKey === 'branch') {
+      setBranchFilter('all');
     } else if (activeKey === 'vendor') {
       setVendorFilter('all');
       setVendorSearch('');
@@ -465,6 +471,33 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
       </div>
 
       {/* Column-Specific Smart Faceted Filter Body */}
+      {activeKey === 'poNumber' && (
+        <div className="space-y-0.5">
+          <button
+            type="button"
+            onClick={() => { setOnlyNeedsReview(false); onClose(); }}
+            className={optionBtn(!onlyNeedsReview)}
+          >
+            <span>Tất cả đơn PO</span>
+            <span className="inline-flex items-center gap-1.5 shrink-0">
+              {renderCountBadge(counts.total, !onlyNeedsReview)}
+              {!onlyNeedsReview && <SFCheckmark size={11} />}
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => { setOnlyNeedsReview(true); onClose(); }}
+            className={optionBtn(onlyNeedsReview, counts.needsReview === 0)}
+          >
+            <span>Chỉ đơn cần kiểm tra</span>
+            <span className="inline-flex items-center gap-1.5 shrink-0">
+              {renderCountBadge(counts.needsReview, onlyNeedsReview)}
+              {onlyNeedsReview && <SFCheckmark size={11} />}
+            </span>
+          </button>
+        </div>
+      )}
+
       {activeKey === 'branch' && (
         <div className="space-y-0.5 max-h-60 overflow-y-auto overscroll-contain apple-thin-scrollbar">
           <button
@@ -492,19 +525,6 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
               </span>
             </button>
           ))}
-          <div className="pt-1.5 mt-1.5">
-            <button
-              type="button"
-              onClick={() => setOnlyNeedsReview(!onlyNeedsReview)}
-              className={optionBtn(onlyNeedsReview, counts.needsReview === 0)}
-            >
-              <span>Chỉ đơn cần kiểm tra</span>
-              <span className="inline-flex items-center gap-1.5 shrink-0">
-                {renderCountBadge(counts.needsReview, onlyNeedsReview)}
-                {onlyNeedsReview && <SFCheckmark size={11} />}
-              </span>
-            </button>
-          </div>
         </div>
       )}
 

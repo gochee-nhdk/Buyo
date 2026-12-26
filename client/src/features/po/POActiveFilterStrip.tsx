@@ -3,7 +3,7 @@ import { SFXmark } from '@/components/ui/AppleIcon';
 import type { POComputedStatus } from '@/types/po';
 import { formatISODateVi } from '@/services/poParser';
 
-export type POSortKey = 'poNumber' | 'vendorName' | 'deliveryDate' | 'grandTotal' | 'status';
+export type POSortKey = 'poNumber' | 'branch' | 'vendorName' | 'deliveryDate' | 'grandTotal' | 'status';
 export type POSortDir = 'asc' | 'desc';
 export type PODatePreset = 'all' | 'today' | 'next_7_days' | 'this_month' | 'overdue' | 'custom';
 export type POAmountTier = 'all' | 'under_5m' | '5m_20m' | '20m_50m' | 'over_50m';
@@ -37,6 +37,7 @@ const STATUS_LABELS: Record<POComputedStatus, string> = {
 
 const SORT_LABELS: Record<POSortKey, string> = {
   poNumber: 'Số PO',
+  branch: 'Chi nhánh / Kho',
   vendorName: 'Nhà cung cấp',
   deliveryDate: 'Ngày giao',
   grandTotal: 'Tổng tiền',

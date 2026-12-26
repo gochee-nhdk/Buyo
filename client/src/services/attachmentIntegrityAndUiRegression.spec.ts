@@ -351,4 +351,24 @@ describe('Note Attachment Integrity & Apple 2027 UI/60-120FPS Regression Suite',
       expect(src).not.toContain('motion-reduce:');
     }
   });
+
+  it('8: PO column filters keep Số PO (poNumber) and Chi Nhánh / Ghi Chú (branch) strictly separated with zero key collision', () => {
+    const popoverSrc = readFileSync(resolve(ROOT_SRC, 'features/po/POColumnFilterPopover.tsx'), 'utf8');
+    const viewSectionsSrc = readFileSync(resolve(ROOT_SRC, 'features/po/POViewSections.tsx'), 'utf8');
+    const activeStripSrc = readFileSync(resolve(ROOT_SRC, 'features/po/POActiveFilterStrip.tsx'), 'utf8');
+    const poPageSrc = readFileSync(resolve(ROOT_SRC, 'features/po/PurchaseOrdersPage.tsx'), 'utf8');
+
+    // Distinct popover keys and sort keys
+    expect(popoverSrc).toContain("'poNumber' | 'branch'");
+    expect(popoverSrc).toContain("activeKey === 'poNumber'");
+    expect(popoverSrc).toContain("activeKey === 'branch'");
+    expect(activeStripSrc).toContain("'poNumber' | 'branch'");
+    expect(poPageSrc).toContain("deferredSortKey === 'branch'");
+
+    // POViewSections must bind Số PO strictly to poNumber and Chi Nhánh / Ghi Chú strictly to branch
+    const poNumberHeaderMatches = viewSectionsSrc.match(/label="Số PO"\s+popoverKey="poNumber"/g) || [];
+    expect(poNumberHeaderMatches.length).toBe(2);
+    expect(viewSectionsSrc).not.toMatch(/label="Số PO"\s+popoverKey="branch"/);
+    expect(viewSectionsSrc).toMatch(/label="Chi Nhánh \/ Ghi Chú"\s+popoverKey="branch"/);
+  });
 });

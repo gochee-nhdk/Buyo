@@ -1056,6 +1056,8 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
       let cmp = 0;
       if (deferredSortKey === 'poNumber') {
         cmp = VI_NUMERIC_COLLATOR.compare(a.cleanPoNumber, b.cleanPoNumber);
+      } else if (deferredSortKey === 'branch') {
+        cmp = VI_COLLATOR.compare(a.po.note || a.branchLabel || '', b.po.note || b.branchLabel || '');
       } else if (deferredSortKey === 'vendorName') {
         cmp = VI_COLLATOR.compare(a.vendorNameTrimmed, b.vendorNameTrimmed);
       } else if (deferredSortKey === 'deliveryDate') {
@@ -2432,7 +2434,6 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
                 openPopover={openPopover}
                 sortKey={sortKey}
                 sortDir={sortDir}
-                branchFilter={branchFilter}
                 vendorFilter={vendorFilter}
                 datePreset={datePreset}
                 dateFrom={dateFrom}
