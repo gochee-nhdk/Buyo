@@ -470,30 +470,16 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
 
                     {/* Title & Subtitle */}
                     <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2">
-                        <HighlightedText
-                          text={item.label}
-                          query={query}
-                          className={cn(
-                            'truncate text-[13.5px]',
-                            isSelected
-                              ? 'text-[#0066cc] dark:text-white font-semibold'
-                              : 'text-[#1d1d1f] dark:text-white font-medium'
-                          )}
-                        />
-                        {item.tag && (
-                          <span
-                            className={cn(
-                              'text-[10.5px] font-medium px-1.5 py-0.5 rounded-md shrink-0',
-                              isSelected
-                                ? 'bg-black/[0.06] dark:bg-white/15 text-[#555558] dark:text-white/90'
-                                : 'bg-black/[0.045] dark:bg-white/[0.09] text-[#6e6e73] dark:text-[#c7c7cc]'
-                            )}
-                          >
-                            {item.tag}
-                          </span>
+                      <HighlightedText
+                        text={item.label}
+                        query={query}
+                        className={cn(
+                          'block truncate text-[13.5px]',
+                          isSelected
+                            ? 'text-[#0066cc] dark:text-white font-semibold'
+                            : 'text-[#1d1d1f] dark:text-white font-medium'
                         )}
-                      </div>
+                      />
                       {item.sub && (
                         <div
                           className={cn(
@@ -505,6 +491,20 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                         </div>
                       )}
                     </div>
+
+                    {/* Right-Aligned Category Badge Column */}
+                    {item.tag && (
+                      <span
+                        className={cn(
+                          'ml-auto text-[10.5px] font-medium px-2 py-0.5 rounded-md shrink-0 whitespace-nowrap',
+                          isSelected
+                            ? 'bg-black/[0.06] dark:bg-white/15 text-[#555558] dark:text-white/90'
+                            : 'bg-black/[0.045] dark:bg-white/[0.09] text-[#6e6e73] dark:text-[#c7c7cc]'
+                        )}
+                      >
+                        {item.tag}
+                      </span>
+                    )}
 
                     {/* 1-Click Direct Copy Action */}
                     {item.copyText && (

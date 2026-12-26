@@ -136,12 +136,12 @@ export const WorkspaceSearchBar: React.FC<WorkspaceSearchBarProps> = React.memo(
               }
               placeholder={
                 activeTab === 'links'
-                  ? 'Tìm nhanh link, hạng mục, ghi chú...'
+                  ? 'Tìm link, hạng mục, ghi chú...'
                   : activeTab === 'accounts'
-                  ? 'Tìm theo phần mềm, tên đăng nhập, link...'
-                  : 'Tìm theo mã CH (CH01), địa chỉ, khu vực...'
+                  ? 'Tìm phần mềm, tài khoản, link...'
+                  : 'Tìm mã CH, địa chỉ, khu vực...'
               }
-              className="glass-input w-full text-[16px] sm:text-[13px] rounded-full pl-9 pr-9 py-2 placeholder:text-[#6e6e73] dark:placeholder:text-[#98989f]"
+              className="glass-input w-full text-[16px] sm:text-[13px] rounded-full pl-9 pr-9 py-2 overflow-hidden text-ellipsis placeholder:text-[#6e6e73] dark:placeholder:text-[#98989f]"
               value={search}
               onChange={(e) => onSearchChange(e.target.value)}
               onKeyDown={(e) => {

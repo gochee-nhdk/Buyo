@@ -430,30 +430,16 @@ export const GlobalInlineSearch = forwardRef<GlobalInlineSearchHandle, GlobalInl
                       </div>
 
                       <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-1.5">
-                          <HighlightedText
-                            text={item.label}
-                            query={query}
-                            className={cn(
-                              'truncate text-[13px] leading-[1.25]',
-                              isSelected
-                                ? 'text-[#0066cc] dark:text-white font-semibold'
-                                : 'text-[#1d1d1f] dark:text-white font-medium'
-                            )}
-                          />
-                          {item.tag && (
-                            <span
-                              className={cn(
-                                'text-[10px] leading-tight font-medium px-1.5 py-[1px] rounded-[5px] shrink-0',
-                                isSelected
-                                  ? 'bg-[#0071e3]/12 dark:bg-white/15 text-[#0066cc] dark:text-white/90'
-                                  : 'bg-black/[0.05] dark:bg-white/[0.09] text-[#6e6e73] dark:text-[#c7c7cc]'
-                              )}
-                            >
-                              {item.tag}
-                            </span>
+                        <HighlightedText
+                          text={item.label}
+                          query={query}
+                          className={cn(
+                            'block truncate text-[13px] leading-[1.25]',
+                            isSelected
+                              ? 'text-[#0066cc] dark:text-white font-semibold'
+                              : 'text-[#1d1d1f] dark:text-white font-medium'
                           )}
-                        </div>
+                        />
                         {item.sub && (
                           <div
                             className={cn(
@@ -467,6 +453,19 @@ export const GlobalInlineSearch = forwardRef<GlobalInlineSearchHandle, GlobalInl
                           </div>
                         )}
                       </div>
+
+                      {item.tag && (
+                        <span
+                          className={cn(
+                            'ml-auto text-[10px] leading-tight font-medium px-1.5 py-[2px] rounded-[5px] shrink-0 whitespace-nowrap',
+                            isSelected
+                              ? 'bg-[#0071e3]/12 dark:bg-white/15 text-[#0066cc] dark:text-white/90'
+                              : 'bg-black/[0.05] dark:bg-white/[0.09] text-[#6e6e73] dark:text-[#c7c7cc]'
+                          )}
+                        >
+                          {item.tag}
+                        </span>
+                      )}
 
                       {item.copyText && (
                         <button

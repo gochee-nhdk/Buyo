@@ -755,5 +755,17 @@ console.log('✓ v6 Smart Entity extraction (Money, Bank/MST, Date, Smart Link/E
   // 8. Verify main bundle keeps onnxruntime-web lazy inside Web Worker
   assert.ok(!serviceSrc.includes("from 'onnxruntime-web'"), 'liveTextService.ts must not eagerly import onnxruntime-web');
   assert.ok(serviceSrc.includes('recognizeWithNeuralOcr'), 'liveTextService.ts must wire Tier 1 Local Neural OCR');
+  // 9. BUG-01 Regression Guard: extractSmartChipsFromText always preserves leading 0 on VN phones
+  const vnEdgeChips = extractSmartChipsFromText(
+    'Kho DC01: 0941\u200B 160 660 | Huy: 0918 696 538 | +84 0941 160 660'
+  ).filter((c) => c.type === 'phone');
+  assert.deepStrictEqual(
+    vnEdgeChips.map((c) => ({ label: c.label, value: c.value })),
+    [
+      { label: '0941 160 660', value: '0941160660' },
+      { label: '0918 696 538', value: '0918696538' },
+    ],
+    'BUG-01: extractSmartChipsFromText must preserve leading 0 for 0941 160 660 and 0918 696 538'
+  );
   console.log('✓ v16 Local Neural OCR (Self-Hosted ORT WASM + CTC Word-Box + VN Diacritics + Apple 2027 UX) passed!');
 }

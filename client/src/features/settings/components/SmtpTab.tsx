@@ -224,7 +224,7 @@ export const SmtpTab: React.FC = React.memo(() => {
           </div>
 
           <div>
-            <div className="flex items-center justify-between mb-1">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 mb-1">
               <label htmlFor="smtp-password-input" className="text-[12px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
                 Mật khẩu ứng dụng (Google App Password):
               </label>
@@ -232,9 +232,10 @@ export const SmtpTab: React.FC = React.memo(() => {
                 href="https://myaccount.google.com/apppasswords"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-[11px] text-[#0071e3] dark:text-[#2997ff] hover:underline"
+                className="inline-flex items-center gap-0.5 whitespace-nowrap shrink-0 text-[11px] text-[#0071e3] dark:text-[#2997ff] hover:underline"
               >
-                Tạo App Password ↗
+                <span>Tạo App Password</span>
+                <span aria-hidden="true">↗</span>
               </a>
             </div>
             <div className="relative flex items-center">
@@ -252,7 +253,7 @@ export const SmtpTab: React.FC = React.memo(() => {
                   setSmtpPassword(e.target.value);
                   if (fieldErrors.password) setFieldErrors((prev) => ({ ...prev, password: undefined }));
                 }}
-                className={`w-full px-3.5 py-2 pr-10 rounded-xl text-[13px] bg-white dark:bg-white/10 border outline-none focus:ring-2 text-[#1d1d1f] dark:text-white font-mono tracking-wider transition-[border-color] duration-180 ease-spring ${
+                className={`w-full px-3.5 py-2 pr-12 overflow-hidden text-ellipsis rounded-xl text-[16px] sm:text-[13px] bg-white dark:bg-white/10 border outline-none focus:ring-2 text-[#1d1d1f] dark:text-white font-mono tracking-wider transition-[border-color] duration-180 ease-spring ${
                   fieldErrors.password
                     ? 'border-[#ff3b30] dark:border-[#ff453a] focus:border-[#ff3b30] focus:ring-[#ff3b30]/25'
                     : 'border-black/12 dark:border-white/15 focus:border-[#0088FF] dark:focus:border-[#0091FF] focus:ring-[#0088FF]/25'
@@ -305,13 +306,13 @@ export const SmtpTab: React.FC = React.memo(() => {
                 type="email"
                 aria-label="Email người nhận thử nghiệm"
                 aria-invalid={Boolean(fieldErrors.testRecipient)}
-                placeholder="Nhập email nhận thử (vd: nguoinhan@gmail.com)"
+                placeholder="Email nhận thử (vd: ten@gmail.com)"
                 value={testRecipient}
                 onChange={(e) => {
                   setTestRecipient(e.target.value);
                   if (fieldErrors.testRecipient) setFieldErrors((prev) => ({ ...prev, testRecipient: undefined }));
                 }}
-                className={`flex-1 px-3 py-1.5 rounded-xl text-[12px] bg-white dark:bg-white/10 border outline-none focus:ring-2 text-[#1d1d1f] dark:text-white transition-[border-color] duration-180 ease-spring ${
+                className={`flex-1 min-w-0 px-3 py-1.5 overflow-hidden text-ellipsis rounded-xl text-[16px] sm:text-[12px] bg-white dark:bg-white/10 border outline-none focus:ring-2 text-[#1d1d1f] dark:text-white transition-[border-color] duration-180 ease-spring ${
                   fieldErrors.testRecipient
                     ? 'border-[#ff3b30] dark:border-[#ff453a] focus:border-[#ff3b30] focus:ring-[#ff3b30]/25'
                     : 'border-black/12 dark:border-white/15 focus:border-[#0088FF] dark:focus:border-[#0091FF] focus:ring-[#0088FF]/25'

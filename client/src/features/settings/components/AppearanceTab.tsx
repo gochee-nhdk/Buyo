@@ -135,7 +135,7 @@ export const AppearanceTab: React.FC = React.memo(() => {
           />
         </div>
         <p className="text-[13px] text-[#6e6e73] dark:text-[#a1a1a6] leading-relaxed">
-          Khi bật: tắt toàn bộ hiệu ứng chuyển động (animation/motion) và bóng đổ nổi để máy yếu chạy nhanh và mượt nhất. Khi tắt: bật đầy đủ 100% hiệu ứng chuyển động mượt mà chuẩn Apple.
+          Khi bật: tắt toàn bộ hiệu ứng chuyển động và bóng đổ để ứng dụng chạy nhanh, mượt hơn trên máy cấu hình thấp. Khi tắt: bật đầy đủ 100% hiệu ứng chuyển động mượt mà.
         </p>
         <div className="pt-3 border-t border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between gap-4">
           <div className="min-w-0">

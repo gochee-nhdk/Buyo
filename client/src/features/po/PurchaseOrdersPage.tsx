@@ -124,12 +124,21 @@ const SUPPLIER_GROUP_PAGE_SIZE = 10;
 const SUPPLIER_INITIAL_EXPANDED_COUNT = 2;
 
 const VI_NUMBER_FORMAT = new Intl.NumberFormat('vi-VN');
+const VI_COMPACT_DECIMAL_FORMAT = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 });
 const VI_TIME_FORMAT = new Intl.DateTimeFormat('vi-VN', { hour: '2-digit', minute: '2-digit' });
 const VI_COLLATOR = new Intl.Collator('vi');
 const VI_NUMERIC_COLLATOR = new Intl.Collator('vi', { numeric: true });
 
 const formatVND = (amount: number): string =>
   `${VI_NUMBER_FORMAT.format(Math.round(amount || 0))} ₫`;
+
+const formatCompactVND = (amount: number): string => {
+  const val = Math.round(amount || 0);
+  if (Math.abs(val) >= 1_000_000_000) {
+    return `${VI_COMPACT_DECIMAL_FORMAT.format(val / 1_000_000_000)} tỷ ₫`;
+  }
+  return formatVND(val);
+};
 
 const formatShortCheckTime = (iso?: string | null): string => {
   if (!iso) return '';
@@ -1385,6 +1394,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
               tab: 'action_needed' as const,
               label: 'Giá trị chờ giao',
               value: formatVND(metrics.openValue),
+              compactValue: formatCompactVND(metrics.openValue),
               unit: '',
               Icon: SFBanknote,
               activeCard: 'bg-[#ecfaf2] dark:bg-[#12291f] shadow-[0_4px_12px_-4px_rgba(0,0,0,0.07)] dark:shadow-[0_6px_18px_-6px_rgba(0,0,0,0.55)]',
@@ -1395,7 +1405,10 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
               title: `Nhấn để lọc tất cả đơn đang chờ xử lý: ${formatVND(metrics.openValue)}`,
             },
           ] as const
-        ).map(({ tab, label, value, unit, Icon, activeCard, iconIdle, iconActive, valueColor, isCurrency, title }) => {
+        ).map((item) => {
+          const { tab, label, value, unit, Icon, activeCard, iconIdle, iconActive, valueColor, isCurrency, title } = item;
+          const compactValue = 'compactValue' in item ? item.compactValue : value;
+          const showCompactOnMobile = isCurrency && compactValue !== value;
           const isActive = activeTab === tab;
           return (
             <button
@@ -1440,23 +1453,49 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
                   {label}
                 </div>
                 <div className="mt-0.5 flex items-baseline gap-1 min-w-0">
-                  <span
-                    className={cn(
-                      'font-bold tracking-[-0.02em] tabular-nums leading-tight',
-                      isCurrency
-                        ? 'text-[14.5px] sm:text-[17px] xl:text-[18.5px] truncate'
-                        : 'text-[18px] sm:text-[21px] truncate',
-                      valueColor
-                    )}
-                  >
-                    {value}
-                  </span>
+                  {showCompactOnMobile ? (
+                    <>
+                      <span
+                        className={cn(
+                          'sm:hidden font-bold tracking-[-0.02em] tabular-nums leading-tight text-[clamp(1.05rem,4.4vw,1.35rem)] whitespace-nowrap',
+                          valueColor
+                        )}
+                      >
+                        {compactValue}
+                      </span>
+                      <span
+                        className={cn(
+                          'hidden sm:inline font-bold tracking-[-0.02em] tabular-nums leading-tight text-[clamp(0.95rem,1.5vw,1.15rem)] truncate',
+                          valueColor
+                        )}
+                      >
+                        {value}
+                      </span>
+                    </>
+                  ) : (
+                    <span
+                      className={cn(
+                        'font-bold tracking-[-0.02em] tabular-nums leading-tight',
+                        isCurrency
+                          ? 'text-[clamp(0.95rem,4vw,1.15rem)] truncate'
+                          : 'text-[18px] sm:text-[21px] truncate',
+                        valueColor
+                      )}
+                    >
+                      {value}
+                    </span>
+                  )}
                   {unit && (
                     <span className="text-[11.5px] font-medium text-[#86868b] dark:text-[#8e8e93] leading-none shrink-0">
                       {unit}
                     </span>
                   )}
                 </div>
+                {showCompactOnMobile && (
+                  <div className="sm:hidden text-[10px] font-medium tabular-nums text-[#6e6e73] dark:text-[#a1a1a6] leading-tight truncate">
+                    {value}
+                  </div>
+                )}
               </div>
             </button>
           );

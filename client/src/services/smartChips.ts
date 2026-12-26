@@ -224,10 +224,17 @@ export function extractSmartChipsFromText(fullText: string): SmartOcrChip[] {
 
   // 3. Vietnamese & International phone numbers with OCR digit repair + anti-false-positive context guard
   const formatPhoneDisplay = (digits: string): string => {
-    if (digits.startsWith('+') && !digits.startsWith('+84')) {
-      return digits.replace(/^(\+\d{1,3})(\d{3})(\d{3})(\d+)$/, '$1 $2 $3 $4');
+    const clean = (digits || '').replace(/[\u200B-\u200D\uFEFF\s./()_-]/g, '');
+    if (clean.startsWith('+') && !clean.startsWith('+84')) {
+      return clean.replace(/^(\+\d{1,3})(\d{3})(\d{3})(\d+)$/, '$1 $2 $3 $4');
     }
-    const local = digits.startsWith('+84') ? `0${digits.slice(3)}` : digits;
+    let local = clean;
+    if (local.startsWith('+840')) local = `0${local.slice(4)}`;
+    else if (local.startsWith('+84')) local = `0${local.slice(3)}`;
+    else if (local.startsWith('00840')) local = `0${local.slice(5)}`;
+    else if (local.startsWith('0084')) local = `0${local.slice(4)}`;
+    else if (local.startsWith('840') && local.length >= 12) local = `0${local.slice(3)}`;
+    else if (local.startsWith('84') && local.length >= 11) local = `0${local.slice(2)}`;
     if (/^(?:1800|1900)\d{4,6}$/.test(local)) {
       return local.length === 8
         ? `${local.slice(0, 4)} ${local.slice(4)}`
@@ -263,11 +270,11 @@ export function extractSmartChipsFromText(fullText: string): SmartOcrChip[] {
 
   // 3a. Vietnamese mobile (03/05/07/08/09, +84, (+84), 84, 0084, (+84) 0...), landlines (024/028 & 02xx 4-digit), hotlines (1800/1900)
   const vnPhoneRegex =
-    /(?<![\d.])(?:(?:\(?(?:\+84|0084|84)\)?[\s./_-]*0?|\(?0)(?:3|5|7|8|9)\)?(?:[\s./_-]?\d){8}|(?:\(?(?:\+84|0084|84)\)?[\s./_-]*0?|\(?0)2\d{1,2}\)?(?:[\s./_-]?\d){7,8}|(?:1800|1900)(?:[\s./_-]?\d){4,6})(?!\d)/g;
+    /(?<![\d.])(?:(?:\(?(?:\+84|0084|84)\)?[\s\u200B-\u200D\uFEFF./_-]*0?|\(?0)(?:3|5|7|8|9)\)?(?:[\s\u200B-\u200D\uFEFF./_-]?\d){8}|(?:\(?(?:\+84|0084|84)\)?[\s\u200B-\u200D\uFEFF./_-]*0?|\(?0)2\d{1,2}\)?(?:[\s\u200B-\u200D\uFEFF./_-]?\d){7,8}|(?:1800|1900)(?:[\s\u200B-\u200D\uFEFF./_-]?\d){4,6})(?!\d)/g;
   let vnMatch: RegExpExecArray | null;
   while ((vnMatch = vnPhoneRegex.exec(phoneSource)) !== null) {
     if (isNonPhoneContext(phoneSource, vnMatch.index)) continue;
-    const rawDigits = vnMatch[0].replace(/[\s./()_-]/g, '');
+    const rawDigits = vnMatch[0].replace(/[\s\u200B-\u200D\uFEFF./()_-]/g, '');
     let normalizedLocal = rawDigits;
     if (normalizedLocal.startsWith('+840')) {
       normalizedLocal = `0${normalizedLocal.slice(4)}`;

@@ -4229,6 +4229,36 @@ export const QuickNoteWindow: React.FC = () => {
     return extractNoteActionEntities(rawSource);
   }, [editorMode, localChecklist, deferredLocalContent]);
 
+  // Formatting Toolbar horizontal overflow fade detection (UX-09)
+  const formatToolbarRef = useRef<HTMLDivElement>(null);
+  const [formatToolbarOverflow, setFormatToolbarOverflow] = useState<{ left: boolean; right: boolean }>({
+    left: false,
+    right: false,
+  });
+  const updateFormatToolbarOverflow = useCallback(() => {
+    const el = formatToolbarRef.current;
+    if (!el) {
+      setFormatToolbarOverflow((prev) => (prev.left || prev.right ? { left: false, right: false } : prev));
+      return;
+    }
+    const nextLeft = el.scrollLeft > 2;
+    const nextRight = el.scrollLeft + el.clientWidth < el.scrollWidth - 2;
+    setFormatToolbarOverflow((prev) =>
+      prev.left === nextLeft && prev.right === nextRight ? prev : { left: nextLeft, right: nextRight }
+    );
+  }, []);
+
+  useEffect(() => {
+    const el = formatToolbarRef.current;
+    if (!el) return;
+    updateFormatToolbarOverflow();
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(updateFormatToolbarOverflow) : null;
+    ro?.observe(el);
+    return () => {
+      ro?.disconnect();
+    };
+  }, [isCompactWindow, editorMode, updateFormatToolbarOverflow]);
+
   // Smart Entities Strip horizontal wheel scrolling & dynamic edge-fade / chevron overflow detection
   const entitiesStripRef = useRef<HTMLDivElement>(null);
   const [entitiesStripOverflow, setEntitiesStripOverflow] = useState<{ left: boolean; right: boolean }>({
@@ -5579,9 +5609,20 @@ export const QuickNoteWindow: React.FC = () => {
               {/* In-place Quick Formatting & Tools Strip - ẨN trong compact mode HOẶC khi đang ở chế độ To-do */}
               {!isCompactWindow && editorMode !== 'checklist' && (
               <div className="flex items-center justify-between gap-1.5 pb-2 mb-2 border-b border-black/[0.07] dark:border-white/[0.09] shrink-0 select-none relative">
-                {/* Collapsible Rich-Text Formatting Controls with Liquid Spring Physics */}
+                {/* Collapsible Rich-Text Formatting Controls with GPU-composited edge-fade scroll affordance */}
                 <div
-                  className="flex items-center gap-0.5 min-w-0 flex-1 pr-2 overflow-x-auto scrollbar-none py-0.5 [&>button]:shrink-0 opacity-100 translate-x-0 transition-[transform,opacity] duration-300 ease-spring"
+                  ref={formatToolbarRef}
+                  onScroll={updateFormatToolbarOverflow}
+                  className={cn(
+                    'flex items-center gap-0.5 min-w-0 flex-1 pr-3 overflow-x-auto scrollbar-none py-0.5 [&>button]:shrink-0 opacity-100 translate-x-0 transition-[transform,opacity] duration-300 ease-spring',
+                    formatToolbarOverflow.left && formatToolbarOverflow.right
+                      ? '[mask-image:linear-gradient(to_right,transparent,black_18px,black_calc(100%-24px),transparent)]'
+                      : formatToolbarOverflow.right
+                      ? '[mask-image:linear-gradient(to_right,black_calc(100%-24px),transparent)]'
+                      : formatToolbarOverflow.left
+                      ? '[mask-image:linear-gradient(to_right,transparent,black_18px)]'
+                      : ''
+                  )}
                 >
                   <button
                     type="button"
@@ -6871,7 +6912,7 @@ export const QuickNoteWindow: React.FC = () => {
                     ref={entitiesStripRef}
                     onScroll={updateEntitiesStripOverflow}
                     className={cn(
-                      'flex-1 flex items-center gap-1.5 overflow-x-auto scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
+                      'flex-1 flex items-center gap-1.5 px-0.5 overflow-x-auto scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
                       entitiesStripOverflow.left && entitiesStripOverflow.right
                         ? 'px-7 [mask-image:linear-gradient(to_right,transparent,black_22px,black_calc(100%-22px),transparent)]'
                         : entitiesStripOverflow.right
@@ -6892,17 +6933,17 @@ export const QuickNoteWindow: React.FC = () => {
                         <div
                           key={copyKey}
                           className={cn(
-                            'inline-flex items-center h-8 p-[3px] gap-0.5 rounded-full shrink-0 transition-[border-color,background-color] duration-150',
+                            'inline-flex items-center h-8 p-[3px] gap-0.5 rounded-full shrink-0 whitespace-nowrap transition-[border-color,background-color] duration-150',
                             NOTE_CANVAS_ELEVATED_CHIP
                           )}
                         >
                           <a
                             href={`tel:${chip.value.replace(/[^\d+*#]/g, '')}`}
-                            className="h-full pl-2.5 pr-2.5 rounded-full inline-flex items-center gap-1.5 text-[12px] font-medium tabular-nums text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.04] dark:hover:bg-white/[0.12] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/40 transition-[transform,background-color] duration-150"
+                            className="h-full px-2.5 rounded-full inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap text-[12px] font-medium tabular-nums text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.04] dark:hover:bg-white/[0.12] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/40 transition-[transform,background-color] duration-150"
                             title={`Gọi ${chip.label}`}
                           >
                             <SFPhone size={11.5} className="text-[#248a3d] dark:text-[#30d158] shrink-0" />
-                            <span className="whitespace-nowrap">{chip.label}</span>
+                            <span className="whitespace-nowrap shrink-0">{chip.label}</span>
                           </a>
                           <span aria-hidden="true" className="w-px h-3.5 bg-black/[0.1] dark:bg-white/[0.14] shrink-0" />
                           {showZaloChip && (

@@ -63,6 +63,10 @@ export const TodayFocusStrip: React.FC = React.memo(
     const todoListContainerRef = useRef<HTMLDivElement | null>(null);
     const todoMeasureRef = useRef<HTMLDivElement | null>(null);
     const [visibleTodoCount, setVisibleTodoCount] = useState<number>(MAX_INLINE_TODO_CANDIDATES);
+    const [isTouchOrMobile, setIsTouchOrMobile] = useState<boolean>(() => {
+      if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
+      return window.matchMedia('(max-width: 639px), (pointer: coarse)').matches;
+    });
 
     const [collapsed, setCollapsed] = useState<boolean>(() => {
       try {
@@ -71,6 +75,15 @@ export const TodayFocusStrip: React.FC = React.memo(
         return false;
       }
     });
+
+    useEffect(() => {
+      if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+      const mq = window.matchMedia('(max-width: 639px), (pointer: coarse)');
+      const syncViewport = () => setIsTouchOrMobile(mq.matches);
+      syncViewport();
+      mq.addEventListener('change', syncViewport);
+      return () => mq.removeEventListener('change', syncViewport);
+    }, []);
 
     useEffect(() => {
       const timers = timersRef.current;
@@ -413,9 +426,9 @@ export const TodayFocusStrip: React.FC = React.memo(
                 type="text"
                 value={quickTaskText}
                 onChange={(e) => setQuickTaskText(e.target.value)}
-                placeholder="Thêm nhanh việc cần làm... (Enter)"
+                placeholder={isTouchOrMobile ? 'Thêm nhanh việc cần làm...' : 'Thêm nhanh việc cần làm... (Enter)'}
                 aria-label="Thêm nhanh việc cần làm"
-                className="flex-1 min-w-0 bg-transparent border-0 !outline-none focus:!outline-none focus-visible:!outline-none focus:ring-0 p-0 text-[16px] sm:text-[12.5px] leading-none text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#6e6e73] dark:placeholder:text-[#a1a1a6]"
+                className="flex-1 min-w-0 bg-transparent border-0 !outline-none focus:!outline-none focus-visible:!outline-none focus:ring-0 p-0 text-[16px] sm:text-[12.5px] leading-none overflow-hidden text-ellipsis text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#6e6e73] dark:placeholder:text-[#a1a1a6]"
               />
               <button
                 type="submit"

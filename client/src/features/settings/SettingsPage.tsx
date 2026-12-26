@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   SFPaintpalette,
   SFEnvelope,
@@ -47,8 +47,31 @@ export const SettingsPage: React.FC<{ isActive?: boolean; routeSearch?: string }
     }
   }, [isActive, routeSearch]);
 
+  const tabScrollRef = useRef<HTMLDivElement>(null);
+  const [tabOverflow, setTabOverflow] = useState<{ left: boolean; right: boolean }>({ left: false, right: false });
+  const updateTabOverflow = useCallback(() => {
+    const el = tabScrollRef.current;
+    if (!el) return;
+    const nextLeft = el.scrollLeft > 4;
+    const nextRight = el.scrollLeft + el.clientWidth < el.scrollWidth - 4;
+    setTabOverflow((prev) => (prev.left === nextLeft && prev.right === nextRight ? prev : { left: nextLeft, right: nextRight }));
+  }, []);
+
+  useEffect(() => {
+    const el = tabScrollRef.current;
+    if (!el) return;
+    updateTabOverflow();
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(updateTabOverflow) : null;
+    ro?.observe(el);
+    return () => ro?.disconnect();
+  }, [updateTabOverflow]);
+
   useEffect(() => {
     setVisitedTabs((prev) => (prev.has(activeTab) ? prev : new Set(prev).add(activeTab)));
+    const container = tabScrollRef.current;
+    if (!container) return;
+    const activeBtn = container.querySelector<HTMLElement>('[aria-selected="true"]');
+    activeBtn?.scrollIntoView?.({ inline: 'center', block: 'nearest', behavior: 'smooth' });
   }, [activeTab]);
 
   const handleTabChange = useCallback(
@@ -148,7 +171,19 @@ export const SettingsPage: React.FC<{ isActive?: boolean; routeSearch?: string }
   return (
     <div className="w-full pb-[calc(env(safe-area-inset-bottom,0px)+8rem)]">
       <div className="sticky-liquid-header -mx-4 sm:-mx-5 lg:-mx-6 px-4 sm:px-5 lg:px-6 py-2.5">
-        <div className="max-w-4xl mx-auto flex items-center justify-start overflow-x-auto py-1.5 pl-1 pr-6 sm:pr-1 scrollbar-none touch-pan-x w-full">
+        <div
+          ref={tabScrollRef}
+          onScroll={updateTabOverflow}
+          className={`max-w-4xl mx-auto flex items-center justify-start overflow-x-auto py-1.5 px-1 scrollbar-none touch-pan-x w-full ${
+            tabOverflow.left && tabOverflow.right
+              ? '[mask-image:linear-gradient(to_right,transparent,black_18px,black_calc(100%-22px),transparent)]'
+              : tabOverflow.right
+              ? '[mask-image:linear-gradient(to_right,black_calc(100%-22px),transparent)]'
+              : tabOverflow.left
+              ? '[mask-image:linear-gradient(to_right,transparent,black_18px)]'
+              : ''
+          }`}
+        >
           <SegmentedNavigation
             label="Cài đặt hệ thống"
             activeId={activeTab}

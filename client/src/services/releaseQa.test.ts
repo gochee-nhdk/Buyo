@@ -698,11 +698,11 @@ async function runTests() {
   );
   const appSrc = fs.readFileSync(path.join(srcRoot, 'app', 'App.tsx'), 'utf8');
   assert(
-    appSrc.includes('position="top-center"') &&
+    appSrc.includes("isMobileViewport ? 'bottom-center' : 'top-center'") &&
       appSrc.includes("pointerEvents: 'none'") &&
       appSrc.includes("top: 'calc(env(safe-area-inset-top, 0px) + 10px)'") &&
-      !appSrc.includes("'bottom-center'"),
-    '12.3: WorkspaceToaster anchors at top-center HUD (+10px) with pointer-events-none wrapper so it never blocks header buttons, Settings tabs, or modal footers'
+      appSrc.includes("bottom: 'calc(env(safe-area-inset-bottom, 0px) + 16px)'"),
+    '12.3: WorkspaceToaster anchors at top-center HUD (+10px) on desktop and bottom safe-area on mobile (<768px) with pointer-events-none wrapper so it never blocks Settings tabs or header buttons'
   );
   const quickPasteSrc = fs.readFileSync(
     path.join(srcRoot, 'components', 'excel', 'QuickPasteModal.tsx'),
@@ -1092,14 +1092,15 @@ async function runTests() {
       quickNoteSrc.includes('acquireBodyScrollLock') &&
       quickNoteSidebarSrc.includes('pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)] pl-[env(safe-area-inset-left,0px)]') &&
       quickNoteSidebarSrc.includes('text-[16px] sm:text-[12.5px]') &&
-      quickNoteSrc.includes('min-w-0 flex-1 pr-2 overflow-x-auto') &&
+      quickNoteSrc.includes('min-w-0 flex-1 pr-3 overflow-x-auto') &&
+      quickNoteSrc.includes('formatToolbarOverflow') &&
       quickNoteSrc.includes('document.activeElement.blur()') &&
       imgEditorHeaderSrc.includes('flex flex-col gap-1.5 sm:grid sm:grid-cols-3') &&
       imgEditorModalSrc.includes('useMobileVisualViewport') &&
       imgEditorModalSrc.includes('isMobileInline ? 190 : 120') &&
       drawerSrc.includes('useMobileVisualViewport') &&
       dialogSrc.includes('useMobileVisualViewport') &&
-      indexCssSrc.includes('top: calc(env(safe-area-inset-top, 0px) + 64px) !important;') &&
+      indexCssSrc.includes('bottom: calc(env(safe-area-inset-bottom, 0px) + 16px) !important;') &&
       indexCssSrc.includes('font-size: max(16px, 1em);') &&
       inlineSearchSrc.includes('instantDismissMobile') &&
       !poPageSrc.includes("isCurrency && 'col-span-2 sm:col-span-1'") &&
@@ -1111,7 +1112,7 @@ async function runTests() {
       appleDatePickerSrc.includes("document.addEventListener('pointerdown'") &&
       appleDatePickerSrc.includes('isMobileModal') &&
       appleDateTimePickerSrc.includes('w < 640 || h < 520'),
-    '17.10 (iPhone 16 Pro / iOS PWA Fix Guard): SegmentedNavigation mobile scroll, QuickNoteWindow safe-areas/scroll-lock/toolbar/lightbox blur, ImageEditor 2-row header + visualViewport + inline box clamp, Drawer/Dialog keyboard-only visualViewport sync, mobile toast +64px, global 16px anti-zoom, instant mobile search dismiss, symmetric 2x2 PO KPI grid, and AppleDatePicker mobile modal locked'
+    '17.10 (iPhone 16 Pro / iOS PWA Fix Guard): SegmentedNavigation mobile scroll, QuickNoteWindow safe-areas/scroll-lock/toolbar edge-fade/lightbox blur, ImageEditor 2-row header + visualViewport + inline box clamp, Drawer/Dialog keyboard-only visualViewport sync, mobile bottom safe-area toast, global 16px anti-zoom, instant mobile search dismiss, symmetric 2x2 PO KPI grid, and AppleDatePicker mobile modal locked'
   );
 
   const poFolderModalSrc = fs.readFileSync(

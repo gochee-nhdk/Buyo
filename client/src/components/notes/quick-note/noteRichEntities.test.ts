@@ -254,4 +254,26 @@ assert.equal(blockH1Fmt.bold, true);
 assert.equal(blockH1Fmt.textColor, 'blue');
 console.log('[PASS] 9. Block-level selection descends into child spans/inline tags for color & format sync');
 
+// 10. BUG-01 Regression Guard: Leading zero preservation across punctuation, zero-width chars, and +84 variants
+const edgePhoneSample = [
+  'SĐT:0941\u200B160 660; (0918) 696-538',
+  'Hotline +84 0941 160 660 / 84 918 696 538',
+].join('\n');
+const edgeEntities = findSmartEntitiesInText(edgePhoneSample).filter((m) => m.type === 'phone');
+assert.ok(edgeEntities.length >= 2, 'Should extract both VN phone numbers from edge-case text');
+for (const phone of edgeEntities) {
+  assert.ok(phone.value.startsWith('0'), `Phone value must preserve leading 0: ${phone.value}`);
+  assert.ok(phone.label.startsWith('0'), `Phone label must preserve leading 0: ${phone.label}`);
+  assert.ok(phone.href.startsWith('tel:0'), `Phone href must preserve leading 0: ${phone.href}`);
+}
+const edgeActionChips = extractNoteActionEntities(edgePhoneSample).filter((c) => c.type === 'phone');
+assert.deepEqual(
+  edgeActionChips.map((c) => [c.value, c.label]),
+  [
+    ['0941160660', '0941 160 660'],
+    ['0918696538', '0918 696 538'],
+  ]
+);
+console.log('[PASS] 10. BUG-01 Regression Guard: leading 0 preserved for 0941 160 660 & 0918 696 538');
+
 console.log('ALL NOTE RICH ENTITIES TESTS PASSED!');

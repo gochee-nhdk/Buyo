@@ -12,6 +12,7 @@ import {
   SFEye,
   SFEyeSlash,
   SFLock,
+  SFChevronDown,
 } from '@/components/ui/AppleIcon';
 import { SFExclamationmarkCircle } from 'sf-symbols-lib';
 import { Button } from '@/components/ui/button';
@@ -105,6 +106,12 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
     const [isCleaningLegacy, setIsCleaningLegacy] = useState(false);
     const [localFolderStatus, setLocalFolderStatus] = useState<LocalFolderBackupStatus | null>(null);
     const [isSyncingFolder, setIsSyncingFolder] = useState(false);
+    const [isFolderSyncExpanded, setIsFolderSyncExpanded] = useState<boolean>(() => {
+      if (typeof window === 'undefined') return true;
+      const hasPicker = 'showDirectoryPicker' in window;
+      const isMobile = typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 767px)').matches;
+      return hasPicker && !isMobile;
+    });
     const [autoSnapshots, setAutoSnapshots] = useState<AutoSnapshotRecord[]>([]);
     const [lastAutoBackupTime, setLastAutoBackupTime] = useState<Date | null>(null);
     const [isAutoSyncing, setIsAutoSyncing] = useState(false);
@@ -594,7 +601,7 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
               return (
                 <div
                   title={quotaTitle}
-                  className={`min-h-[84px] px-3 py-3.5 rounded-[16px] flex flex-col items-center justify-center ${cardTone}`}
+                  className={`col-span-2 sm:col-span-2 lg:col-span-1 min-h-[84px] px-3 py-3.5 rounded-[16px] flex flex-col items-center justify-center ${cardTone}`}
                 >
                   <div className={`text-[22px] leading-[28px] font-semibold tracking-tight tabular-nums whitespace-nowrap ${valueTone}`}>
                     {sizeNumber}
@@ -747,26 +754,39 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
           )}
         </div>
 
-        <div className="glass-material rounded-[22px] p-6 shadow-xs space-y-4">
-          <div className="flex items-center justify-between pb-3 border-b border-[#e0e0e0] dark:border-white/10 flex-wrap gap-2">
-            <div className="flex items-center gap-2">
-              <SFInternaldrive size={18} className="text-[#0071e3] dark:text-[#2997ff]" />
+        <div className="glass-material rounded-[22px] p-5 sm:p-6 shadow-xs space-y-4">
+          <button
+            type="button"
+            onClick={() => setIsFolderSyncExpanded((prev) => !prev)}
+            aria-expanded={isFolderSyncExpanded}
+            className={`w-full text-left flex items-center justify-between gap-2 flex-wrap cursor-pointer touch-manipulation ${isFolderSyncExpanded ? 'pb-3 border-b border-[#e0e0e0] dark:border-white/10' : ''}`}
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              <SFInternaldrive size={18} className="text-[#0071e3] dark:text-[#2997ff] shrink-0" />
               <h3 className="text-[15px] font-semibold text-[#1d1d1f] dark:text-white">
                 Đồng bộ tự động ra thư mục máy tính
               </h3>
             </div>
-            {localFolderStatus?.connected ? (
-              <div className="apple-badge-base apple-badge-success">
-                <SFCheckmarkCircleFill size={12} className="shrink-0" />
-                <span>{localFolderStatus.folderName}</span>
-              </div>
-            ) : (
-              <div className="apple-badge-base apple-badge-info">
-                <span>{localFolderStatus?.supported ? 'Chưa kết nối' : 'Cần Chrome/Edge Desktop'}</span>
-              </div>
-            )}
-          </div>
+            <div className="flex items-center gap-2 shrink-0">
+              {localFolderStatus?.connected ? (
+                <div className="apple-badge-base apple-badge-success">
+                  <SFCheckmarkCircleFill size={12} className="shrink-0" />
+                  <span>{localFolderStatus.folderName}</span>
+                </div>
+              ) : (
+                <div className="apple-badge-base apple-badge-info">
+                  <span>{localFolderStatus?.supported ? 'Chưa kết nối' : 'Chỉ hỗ trợ máy tính'}</span>
+                </div>
+              )}
+              <SFChevronDown
+                size={14}
+                className={`text-[#86868b] transition-transform duration-200 ease-spring ${isFolderSyncExpanded ? 'rotate-180' : ''}`}
+              />
+            </div>
+          </button>
 
+          {isFolderSyncExpanded && (
+            <div className="space-y-4">
           <p className="text-[13px] text-[#86868b] dark:text-[#a1a1a6] leading-relaxed">
             Tự động ghi bản sao nhẹ <code className="text-[12px] px-1.5 py-0.5 rounded-md bg-black/[0.06] dark:bg-white/10 font-mono">Buyo_AutoBackup_Latest.buyobackup</code> (gồm Links, Tài khoản đã ẩn mật khẩu, Cửa hàng, Đơn PO, Ghi chú, To-do, Mẫu ghi chú &amp; Hồ sơ DN) vào thư mục <strong>Google Drive</strong> hoặc <strong>OneDrive</strong> trên máy. <em>(Bản tự động không bao gồm mật khẩu thô, nội dung ghi chú đã khóa, tệp đính kèm lớn và PDF PO gốc - hãy xuất .buyobackup thủ công để lưu trọn bộ tệp đính kèm &amp; PDF gốc.)</em>
           </p>
@@ -821,6 +841,8 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
               </>
             )}
           </div>
+            </div>
+          )}
         </div>
 
         <div className="glass-material rounded-[22px] p-6 shadow-xs space-y-4">
@@ -874,12 +896,12 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
                 type={showExportPassword ? 'text' : 'password'}
                 placeholder={
                   requiresBackupPassphrase
-                    ? 'Nhập mật khẩu mã hóa AES-GCM-256 để bảo vệ mật khẩu, API Key & SMTP...'
-                    : 'Nhập mật khẩu nếu muốn mã hóa toàn bộ file (có thể để trống)...'
+                    ? 'Mật khẩu mã hóa AES-GCM-256...'
+                    : 'Mật khẩu mã hóa (tùy chọn)...'
                 }
                 value={exportPassword}
                 onChange={(e) => setExportPassword(e.target.value)}
-                className="w-full px-3.5 py-2 pr-10 rounded-xl text-[12.5px] bg-white dark:bg-white/10 border border-black/10 dark:border-white/12 outline-none focus:border-[#0088FF] dark:focus:border-[#0091FF] focus:ring-2 focus:ring-[#0088FF]/25 text-[#1d1d1f] dark:text-white font-mono transition-[border-color] duration-180 ease-spring"
+                className="w-full px-3.5 py-2 pr-12 overflow-hidden text-ellipsis rounded-xl text-[16px] sm:text-[12.5px] bg-white dark:bg-white/10 border border-black/10 dark:border-white/12 outline-none focus:border-[#0088FF] dark:focus:border-[#0091FF] focus:ring-2 focus:ring-[#0088FF]/25 text-[#1d1d1f] dark:text-white font-mono transition-[border-color] duration-180 ease-spring"
               />
               <button
                 type="button"
@@ -1286,43 +1308,45 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
             />
           </div>
 
-          <div className="pt-3 border-t border-black/5 dark:border-white/10 flex items-center gap-2 flex-wrap text-xs text-[#76767b]">
-            <span>Xuất nhanh từng sheet:</span>
-            <button
-              type="button"
-              onClick={() =>
-                import('@/services/excelService')
-                  .then(({ excelService }) => excelService.exportDataset('LINK'))
-                  .catch(() => toast.error('Lỗi khi xuất Sheet LINK'))
-              }
-              className="px-2.5 py-1 rounded-full bg-black/[0.04] dark:bg-white/[0.06] hover:bg-[#0071e3]/10 text-[#1d1d1f] dark:text-white font-medium transition-colors cursor-pointer"
-            >
-              Sheet LINK ({counts.links})
-            </button>
-            <button
-              type="button"
-              onClick={() =>
-                import('@/services/excelService')
-                  .then(({ excelService }) =>
-                    excelService.exportDataset('ACCOUNT', { maskPasswords: maskPasswordInExport })
-                  )
-                  .catch(() => toast.error('Lỗi khi xuất Sheet ACCOUNT'))
-              }
-              className="px-2.5 py-1 rounded-full bg-black/[0.04] dark:bg-white/[0.06] hover:bg-emerald-500/10 text-[#1d1d1f] dark:text-white font-medium transition-colors cursor-pointer"
-            >
-              Sheet ACCOUNT ({counts.accounts})
-            </button>
-            <button
-              type="button"
-              onClick={() =>
-                import('@/services/excelService')
-                  .then(({ excelService }) => excelService.exportDataset('STORE'))
-                  .catch(() => toast.error('Lỗi khi xuất Sheet DS CH'))
-              }
-              className="px-2.5 py-1 rounded-full bg-black/[0.04] dark:bg-white/[0.06] hover:bg-amber-500/10 text-[#1d1d1f] dark:text-white font-medium transition-colors cursor-pointer"
-            >
-              Sheet DS CH ({counts.stores})
-            </button>
+          <div className="pt-3 border-t border-black/5 dark:border-white/10 space-y-2 text-xs text-[#76767b] dark:text-[#a1a1a6]">
+            <div className="font-medium">Xuất nhanh từng sheet</div>
+            <div className="grid grid-cols-3 gap-2 w-full sm:inline-grid sm:w-auto">
+              <button
+                type="button"
+                onClick={() =>
+                  import('@/services/excelService')
+                    .then(({ excelService }) => excelService.exportDataset('LINK'))
+                    .catch(() => toast.error('Lỗi khi xuất Sheet LINK'))
+                }
+                className="touch-manipulation min-h-[38px] px-2.5 py-1.5 rounded-xl sm:rounded-full bg-black/[0.04] dark:bg-white/[0.06] hover:bg-[#0071e3]/10 text-[#1d1d1f] dark:text-white font-medium text-center whitespace-nowrap truncate transition-colors cursor-pointer"
+              >
+                Sheet LINK ({counts.links})
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  import('@/services/excelService')
+                    .then(({ excelService }) =>
+                      excelService.exportDataset('ACCOUNT', { maskPasswords: maskPasswordInExport })
+                    )
+                    .catch(() => toast.error('Lỗi khi xuất Sheet ACCOUNT'))
+                }
+                className="touch-manipulation min-h-[38px] px-2.5 py-1.5 rounded-xl sm:rounded-full bg-black/[0.04] dark:bg-white/[0.06] hover:bg-emerald-500/10 text-[#1d1d1f] dark:text-white font-medium text-center whitespace-nowrap truncate transition-colors cursor-pointer"
+              >
+                Sheet ACCOUNT ({counts.accounts})
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  import('@/services/excelService')
+                    .then(({ excelService }) => excelService.exportDataset('STORE'))
+                    .catch(() => toast.error('Lỗi khi xuất Sheet DS CH'))
+                }
+                className="touch-manipulation min-h-[38px] px-2.5 py-1.5 rounded-xl sm:rounded-full bg-black/[0.04] dark:bg-white/[0.06] hover:bg-amber-500/10 text-[#1d1d1f] dark:text-white font-medium text-center whitespace-nowrap truncate transition-colors cursor-pointer"
+              >
+                Sheet DS CH ({counts.stores})
+              </button>
+            </div>
           </div>
         </div>
 

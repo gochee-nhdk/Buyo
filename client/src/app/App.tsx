@@ -594,8 +594,22 @@ const MAX_VISIBLE_TOASTS = 2;
 
 function WorkspaceToaster() {
   const [bounds, setBounds] = useState<{ left: number; right: number }>({ left: 16, right: 16 });
+  const [isMobileViewport, setIsMobileViewport] = useState<boolean>(() =>
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(max-width: 767px)').matches
+      : false
+  );
   const { toasts } = useToasterStore();
   const isLocked = useSecurityStore((s) => s.isLocked);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(max-width: 767px)');
+    const sync = () => setIsMobileViewport(mq.matches);
+    sync();
+    mq.addEventListener?.('change', sync);
+    return () => mq.removeEventListener?.('change', sync);
+  }, []);
 
   // Security: clear non-system toasts immediately whenever screen lock activates
   useEffect(() => {
@@ -691,16 +705,26 @@ function WorkspaceToaster() {
 
   return (
     <Toaster
-      position="top-center"
+      position={isMobileViewport ? 'bottom-center' : 'top-center'}
       gutter={8}
       containerClassName="apple-toaster-container pointer-events-none"
-      containerStyle={{
-        top: 'calc(env(safe-area-inset-top, 0px) + 10px)',
-        left: `${bounds.left}px`,
-        right: `${Math.max(bounds.right, 16)}px`,
-        zIndex: zIndexTokens.toast,
-        pointerEvents: 'none',
-      }}
+      containerStyle={
+        isMobileViewport
+          ? {
+              bottom: 'calc(env(safe-area-inset-bottom, 0px) + 16px)',
+              left: '12px',
+              right: '12px',
+              zIndex: zIndexTokens.toast,
+              pointerEvents: 'none',
+            }
+          : {
+              top: 'calc(env(safe-area-inset-top, 0px) + 10px)',
+              left: `${bounds.left}px`,
+              right: `${Math.max(bounds.right, 16)}px`,
+              zIndex: zIndexTokens.toast,
+              pointerEvents: 'none',
+            }
+      }
       toastOptions={{
         duration: 2200,
         success: { duration: 1800 },

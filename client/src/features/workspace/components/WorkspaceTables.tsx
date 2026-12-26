@@ -1010,15 +1010,20 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
                             )}
                           </button>
 
-                          <div className="flex items-center gap-2 flex-wrap pt-0.5">
+                          <div
+                            className={`grid ${
+                              safeMaps ? 'grid-cols-3' : 'grid-cols-2'
+                            } gap-1.5 w-full sm:flex sm:items-center sm:gap-2 sm:flex-wrap sm:w-auto pt-0.5`}
+                          >
                             {(item.googleMaps || item.address) && (
                               <button
                                 type="button"
                                 onClick={() => onPreviewMapStore(item)}
-                                className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 py-1.5 rounded-full text-[12.5px] font-semibold bg-[#0071e3] text-white active:scale-95 touch-manipulation cursor-pointer"
+                                className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-2 sm:px-3.5 py-1.5 rounded-full text-[12px] sm:text-[12.5px] font-semibold bg-[#0071e3] text-white whitespace-nowrap active:scale-95 touch-manipulation cursor-pointer"
                               >
-                                <SFMappinAndEllipse size={12} />
-                                <span>Xem bản đồ</span>
+                                <SFMappinAndEllipse size={12} className="shrink-0" />
+                                <span className="sm:hidden">Bản đồ</span>
+                                <span className="hidden sm:inline">Xem bản đồ</span>
                               </button>
                             )}
                             {safeMaps && (
@@ -1027,23 +1032,29 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 draggable={false}
-                                className="inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 rounded-full text-[12.5px] font-medium bg-black/[0.05] dark:bg-white/10 text-[#1d1d1f] dark:text-white active:scale-95 touch-manipulation [-webkit-user-drag:none]"
+                                className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-2 sm:px-3 py-1.5 rounded-full text-[12px] sm:text-[12.5px] font-medium bg-black/[0.05] dark:bg-white/10 text-[#1d1d1f] dark:text-white whitespace-nowrap active:scale-95 touch-manipulation [-webkit-user-drag:none]"
                               >
-                                <span>Google Maps</span>
-                                <SFArrowUpRightSquare size={12} />
+                                <span className="sm:hidden">Maps</span>
+                                <span className="hidden sm:inline">Google Maps</span>
+                                <SFArrowUpRightSquare size={12} className="shrink-0" />
                               </a>
                             )}
                             <button
                               type="button"
                               onClick={() => onCopy(formatStoreSummary(item), 'thông tin cửa hàng', `store-summary-${item.id}`)}
-                              className="inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 rounded-full text-[12.5px] font-medium bg-black/[0.05] dark:bg-white/10 text-[#1d1d1f] dark:text-white active:scale-95 touch-manipulation cursor-pointer"
+                              className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-2 sm:px-3 py-1.5 rounded-full text-[12px] sm:text-[12.5px] font-medium bg-black/[0.05] dark:bg-white/10 text-[#1d1d1f] dark:text-white whitespace-nowrap active:scale-95 touch-manipulation cursor-pointer"
                             >
                               {copiedKey === `store-summary-${item.id}` ? (
-                                <SFCheckmark size={13} className="text-[#34c759]" />
+                                <SFCheckmark size={13} className="text-[#34c759] shrink-0" />
                               ) : (
-                                <SFDocumentOnClipboard size={13} />
+                                <SFDocumentOnClipboard size={13} className="shrink-0" />
                               )}
-                              <span>{copiedKey === `store-summary-${item.id}` ? 'Đã chép' : 'Chép chuẩn'}</span>
+                              <span className="sm:hidden">
+                                {copiedKey === `store-summary-${item.id}` ? 'Đã chép' : 'Chép'}
+                              </span>
+                              <span className="hidden sm:inline">
+                                {copiedKey === `store-summary-${item.id}` ? 'Đã chép' : 'Chép chuẩn'}
+                              </span>
                             </button>
                           </div>
                         </div>

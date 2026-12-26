@@ -467,17 +467,23 @@ export const QuickPasteModal: React.FC<QuickPasteModalProps> = ({
           </div>
         </div>
 
-        {/* Column Order Chips - fixed minimum height prevents modal jump across tabs */}
-        <div className="flex items-start content-start gap-1.5 flex-wrap text-[11.5px] min-h-[46px]">
-          <span className="text-[#6e6e73] dark:text-[#a1a1a6] font-medium leading-[22px]">Thứ tự cột:</span>
-          {meta.columns.map((col, idx) => (
-            <span
-              key={col}
-              className="px-2 py-0.5 rounded-full bg-black/[0.04] dark:bg-white/[0.08] text-[#1d1d1f] dark:text-[#f5f5f7] font-medium"
-            >
-              {idx + 1}. {col}
-            </span>
-          ))}
+        {/* Column Order Guide - fixed minimum height prevents modal jump across tabs */}
+        <div className="rounded-xl bg-black/[0.03] dark:bg-white/[0.045] border border-black/[0.05] dark:border-white/[0.08] px-3 py-2 text-[11.5px] min-h-[46px] flex flex-col justify-center gap-0.5">
+          <span className="text-[11px] font-semibold text-[#6e6e73] dark:text-[#a1a1a6]">
+            Thứ tự cột
+          </span>
+          <div className="flex items-center flex-wrap gap-x-1.5 gap-y-0.5 text-[#1d1d1f] dark:text-[#f5f5f7] font-medium leading-snug">
+            {meta.columns.map((col, idx) => (
+              <React.Fragment key={col}>
+                {idx > 0 && (
+                  <span aria-hidden="true" className="text-[#86868b] dark:text-[#8e8e93] select-none">
+                    →
+                  </span>
+                )}
+                <span>{col}</span>
+              </React.Fragment>
+            ))}
+          </div>
         </div>
 
         {/* Options Row using AppleCheckbox */}
@@ -577,6 +583,7 @@ export const QuickPasteModal: React.FC<QuickPasteModalProps> = ({
           onClick={handleImport}
           disabled={importableRows.length === 0 || submitting}
           icon={<SFCheckmarkCircleFill size={14} />}
+          className="disabled:opacity-100 disabled:bg-black/[0.08] disabled:text-[#6e6e73] dark:disabled:bg-white/[0.14] dark:disabled:text-[#c7c7cc] disabled:border disabled:border-black/[0.06] dark:disabled:border-white/[0.12]"
         >
           {submitting ? 'Đang lưu...' : `Thêm ${importableRows.length} dòng`}
         </Button>

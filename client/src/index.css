@@ -2401,14 +2401,18 @@ tbody td {
   margin: 0 auto !important;
 }
 
-@media (max-width: 639px) {
+@media (max-width: 767px) {
   .apple-toaster-container {
-    top: calc(env(safe-area-inset-top, 0px) + 64px) !important;
+    top: auto !important;
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 16px) !important;
     left: 12px !important;
     right: 12px !important;
     max-width: calc(100vw - 24px) !important;
     align-items: center !important;
   }
+}
+
+@media (max-width: 639px) {
 
   /* Prevent iOS Safari automatic viewport zoom when focusing inputs below 16px */
   input[type="text"],

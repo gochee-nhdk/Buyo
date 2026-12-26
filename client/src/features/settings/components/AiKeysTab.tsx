@@ -106,6 +106,7 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
   const [discoveredForKey, setDiscoveredForKey] = useState<string>('');
   const [selectedModel, setSelectedModel] = useState<string>('');
   const [showAdvancedPanel, setShowAdvancedPanel] = useState(false);
+  const [showAllProviders, setShowAllProviders] = useState(false);
   const [manualProvider, setManualProvider] = useState<'' | AIProvider>('');
   const [customBaseUrl, setCustomBaseUrl] = useState('');
   const [customModelInput, setCustomModelInput] = useState('');
@@ -640,11 +641,39 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
           </div>
         )}
 
-        <p className="text-[12px] text-[#6e6e73] dark:text-[#a1a1a6] leading-relaxed">
-          Hỗ trợ 27 nhà cung cấp AI phổ biến (Google Gemini, OpenAI, Anthropic Claude, OpenRouter, Groq, DeepSeek, xAI Grok, Mistral, Perplexity, Together, Fireworks, Cohere, Qwen, Moonshot, SiliconFlow, Novita, MiniMax, DeepInfra, SambaNova, GitHub Models, Zhipu, Cerebras, NVIDIA NIM, Hugging Face, Replicate, Chutes AI, Voyage AI) cùng Endpoint tùy chỉnh chuẩn OpenAI. Khóa lưu 100% cục bộ trong kho bí mật trình duyệt (hỗ trợ mã hóa kèm tệp{' '}
-          <code className="font-mono text-[11px] px-1 py-0.5 rounded bg-black/[0.045] dark:bg-white/[0.08] text-[#1d1d1f] dark:text-[#f5f5f7]">.buyobackup</code>
-          ) và tự động chuyển dự phòng khi chạm hạn mức.
-        </p>
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-[12px] text-[#6e6e73] dark:text-[#a1a1a6] leading-relaxed">
+              Hỗ trợ 27 nhà cung cấp AI phổ biến và Endpoint tùy chỉnh tương thích OpenAI. Khóa lưu 100% cục bộ trong kho bí mật trình duyệt và tự động chuyển dự phòng khi chạm hạn mức.
+            </p>
+            <button
+              type="button"
+              onClick={() => setShowAllProviders((prev) => !prev)}
+              aria-expanded={showAllProviders}
+              className="touch-manipulation inline-flex items-center gap-1 text-[11.5px] font-medium text-[#0071e3] dark:text-[#2997ff] hover:underline cursor-pointer shrink-0"
+            >
+              {showAllProviders ? 'Thu gọn' : 'Xem danh sách 27 nhà cung cấp'}
+            </button>
+          </div>
+          {showAllProviders && (
+            <div className="flex flex-wrap gap-1.5 pt-1">
+              {[
+                'Google Gemini', 'OpenAI', 'Anthropic Claude', 'OpenRouter', 'Groq', 'DeepSeek',
+                'xAI Grok', 'Mistral', 'Perplexity', 'Together', 'Fireworks', 'Cohere',
+                'Qwen', 'Moonshot', 'SiliconFlow', 'Novita', 'MiniMax', 'DeepInfra',
+                'SambaNova', 'GitHub Models', 'Zhipu', 'Cerebras', 'NVIDIA NIM',
+                'Hugging Face', 'Replicate', 'Chutes AI', 'Voyage AI',
+              ].map((name) => (
+                <span
+                  key={name}
+                  className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-black/[0.045] dark:bg-white/[0.08] text-[#1d1d1f] dark:text-[#f5f5f7]"
+                >
+                  {name}
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
 
         {/* Grouped Inset Key List - Apple System Settings */}
         {geminiKeys.length === 0 ? (
@@ -790,16 +819,16 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
                         )}
                       </div>
 
-                      <div className="flex items-center gap-1.5 shrink-0">
+                      <div className="flex items-center gap-2 sm:gap-1.5 w-full sm:w-auto shrink-0 pt-1 sm:pt-0">
                         <button
                           type="button"
                           onClick={() => handleTestSingleGeminiKey(item)}
                           disabled={isTesting}
-                          className="touch-manipulation w-[30px] h-[30px] rounded-full flex items-center justify-center bg-black/[0.045] dark:bg-white/[0.08] hover:bg-black/[0.09] dark:hover:bg-white/[0.14] text-[#1d1d1f] dark:text-white transition-[transform,opacity,background-color] duration-150 ease-spring active:scale-95 cursor-pointer disabled:opacity-45"
+                          className="touch-manipulation min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 sm:w-[30px] sm:h-[30px] rounded-full flex items-center justify-center bg-black/[0.045] dark:bg-white/[0.08] hover:bg-black/[0.09] dark:hover:bg-white/[0.14] text-[#1d1d1f] dark:text-white transition-[transform,opacity,background-color] duration-150 ease-spring active:scale-95 cursor-pointer disabled:opacity-45"
                           title="Kiểm tra khóa này ngay"
                           aria-label="Kiểm tra khóa này ngay"
                         >
-                          <SFArrowClockwise size={12.5} className={isTesting ? 'animate-spin' : ''} />
+                          <SFArrowClockwise size={14} className={isTesting ? 'animate-spin' : ''} />
                         </button>
 
                         {!isPrimary && (
@@ -809,29 +838,31 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
                               triggerLiquidSpringClick(e.currentTarget);
                               handleSetPrimaryGeminiKey(item.id);
                             }}
-                            className="touch-manipulation w-[30px] h-[30px] rounded-full flex items-center justify-center bg-[#0071e3]/10 hover:bg-[#0071e3]/18 text-[#0071e3] dark:text-[#2997ff] transition-[transform,background-color] duration-150 ease-spring active:scale-95 cursor-pointer"
+                            className="touch-manipulation min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 sm:w-[30px] sm:h-[30px] rounded-full flex items-center justify-center bg-[#0071e3]/10 hover:bg-[#0071e3]/18 text-[#0071e3] dark:text-[#2997ff] transition-[transform,background-color] duration-150 ease-spring active:scale-95 cursor-pointer"
                             title="Đặt làm khóa mặc định"
                             aria-label="Đặt làm khóa mặc định"
                           >
-                            <SFArrowUp size={12.5} />
+                            <SFArrowUp size={14} />
                           </button>
                         )}
 
-                        <AppleSwitch
-                          checked={item.isActive}
-                          onChange={() => handleToggleActiveGeminiKey(item.id, item.isActive)}
-                          size="sm"
-                          title={item.isActive ? 'Khóa đang BẬT (nhấp để tạm dừng)' : 'Khóa đang TẮT (nhấp để kích hoạt)'}
-                        />
+                        <div className="min-h-[44px] sm:min-h-0 inline-flex items-center px-1 sm:px-0">
+                          <AppleSwitch
+                            checked={item.isActive}
+                            onChange={() => handleToggleActiveGeminiKey(item.id, item.isActive)}
+                            size="sm"
+                            title={item.isActive ? 'Khóa đang BẬT (nhấp để tạm dừng)' : 'Khóa đang TẮT (nhấp để kích hoạt)'}
+                          />
+                        </div>
 
                         <button
                           type="button"
                           onClick={() => setKeyToDelete({ id: item.id, name: item.name })}
-                          className="touch-manipulation w-[30px] h-[30px] rounded-full text-[#86868b] hover:text-[#ff383c] hover:bg-red-500/10 flex items-center justify-center transition-[transform,background-color,color] duration-150 ease-spring active:scale-95 cursor-pointer"
+                          className="touch-manipulation ml-auto sm:ml-2 min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 sm:w-[30px] sm:h-[30px] rounded-full text-[#86868b] hover:text-[#ff383c] hover:bg-red-500/10 flex items-center justify-center transition-[transform,background-color,color] duration-150 ease-spring active:scale-95 cursor-pointer"
                           title="Xóa khóa này"
                           aria-label="Xóa khóa này"
                         >
-                          <SFTrash size={12.5} />
+                          <SFTrash size={14} />
                         </button>
                       </div>
                     </div>
@@ -941,10 +972,10 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
                     setNewKeyInput(e.target.value);
                     if (newKeyError) setNewKeyError(null);
                   }}
-                  placeholder="Dán API Key bất kỳ (Gemini, OpenAI, Claude, OpenRouter, Groq, DeepSeek, Grok...)"
+                  placeholder="Dán API Key bất kỳ..."
                   className={cn(
-                    'w-full pl-9 py-2 text-[16px] sm:text-[13px] font-mono rounded-xl bg-white dark:bg-white/10 border outline-none text-[#1d1d1f] dark:text-white placeholder-[#86868b] focus-visible:ring-2 transition-colors',
-                    newKeyInput.length > 0 ? 'pr-16' : 'pr-9',
+                    'w-full pl-9 py-2 text-[16px] sm:text-[13px] font-mono rounded-xl bg-white dark:bg-white/10 border outline-none text-[#1d1d1f] dark:text-white placeholder-[#86868b] overflow-hidden text-ellipsis focus-visible:ring-2 transition-colors',
+                    newKeyInput.length > 0 ? 'pr-20' : 'pr-12',
                     newKeyError
                       ? 'border-[#ff3b30] dark:border-[#ff453a] focus:border-[#ff3b30] dark:focus:border-[#ff453a] focus-visible:ring-[#ff3b30]/25'
                       : 'border-black/15 dark:border-white/15 focus:border-[#0071e3] dark:focus:border-[#2997ff] focus-visible:ring-[#0071e3]/25',
