@@ -4818,7 +4818,7 @@ label {
   textarea,
   select,
   [contenteditable="true"],
-  [contenteditable="true"] *:not(h1):not(h2):not(h3),
+  [contenteditable="true"] *:not(h1):not(h2):not(h3):not([contenteditable="false"]):not([contenteditable="false"] *):not(.apple-file-attachment):not(.apple-file-attachment *):not(.apple-img-wrapper):not(.apple-img-wrapper *):not(svg):not(svg *),
   [role="textbox"] {
     font-size: 16px !important;
   }

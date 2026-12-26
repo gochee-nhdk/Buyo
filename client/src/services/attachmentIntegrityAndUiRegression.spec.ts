@@ -256,6 +256,8 @@ describe('Note Attachment Integrity & Apple 2027 UI/60-120FPS Regression Suite',
 
     expect(indexCssSrc).toContain('max-width: 540px;');
     expect(indexCssSrc).toContain('width: calc(100% - 10px);');
+    expect(indexCssSrc).toContain(':not(.apple-file-attachment):not(.apple-file-attachment *)');
+    expect(indexCssSrc).toContain(':not(svg):not(svg *)');
     expect(indexCssSrc).not.toContain('prefers-reduced-motion: reduce');
     expect(quickNoteSrc).not.toContain('motion-reduce:');
     expect(appShellSrc).not.toContain('motion-reduce:');
