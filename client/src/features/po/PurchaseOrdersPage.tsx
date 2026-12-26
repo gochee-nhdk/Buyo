@@ -65,8 +65,14 @@ import {
   type POColumnPopoverKey,
 } from './POColumnFilterPopover';
 
+interface SelectedFolderMembership {
+  countsByFolderId: Record<string, number>;
+  assignedCount: number;
+}
+
 interface BulkMoveFolderControlProps {
   selectedCount: number;
+  selectedFolderMembership: SelectedFolderMembership;
   folders: POProjectFolder[];
   folderStats: Record<string, POFolderStat>;
   onSelectDestination: (targetId: string) => void;
@@ -74,6 +80,7 @@ interface BulkMoveFolderControlProps {
 
 const BulkMoveFolderControl: React.FC<BulkMoveFolderControlProps> = ({
   selectedCount,
+  selectedFolderMembership,
   folders,
   folderStats,
   onSelectDestination,
@@ -182,7 +189,7 @@ const BulkMoveFolderControl: React.FC<BulkMoveFolderControlProps> = ({
               transformOrigin: `${coords.originX} ${coords.originY}`,
             }}
             className={cn(
-              'w-[260px] max-w-[calc(100vw-2rem)] rounded-[18px] bg-white dark:bg-[#1c1c1e] ring-1 ring-black/[0.08] dark:ring-white/[0.12] shadow-[0_18px_48px_rgba(0,0,0,0.14)] dark:shadow-[0_22px_56px_rgba(0,0,0,0.65)] p-1.5 flex flex-col overflow-hidden select-none',
+              'w-[260px] max-w-[calc(100vw-2rem)] rounded-[18px] bg-white dark:bg-[#1c1c1e] shadow-[0_18px_48px_rgba(0,0,0,0.14)] dark:shadow-[0_22px_56px_rgba(0,0,0,0.65)] p-1.5 flex flex-col overflow-hidden select-none',
               isExiting ? 'apple-popover-exit pointer-events-none' : 'apple-popover-enter pointer-events-auto'
             )}
           >
@@ -200,7 +207,7 @@ const BulkMoveFolderControl: React.FC<BulkMoveFolderControlProps> = ({
                     onChange={(e) => setSearch(e.target.value)}
                     placeholder="Tìm thư mục..."
                     aria-label="Tìm thư mục đích"
-                    className="w-full h-8 pl-7.5 pr-2.5 rounded-[10px] bg-[#f5f5f7] dark:bg-[#2c2c2e] border border-black/[0.06] dark:border-white/[0.08] focus:bg-white dark:focus:bg-[#1c1c1e] focus:border-[#0071e3] dark:focus:border-[#0a84ff] outline-none text-[16px] sm:text-[12.5px] text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#86868b] dark:placeholder:text-[#98989f]"
+                    className="w-full h-8 pl-7.5 pr-2.5 rounded-[10px] bg-[#f2f2f7] dark:bg-[#2c2c2e] focus:bg-[#e8f0fe]/60 dark:focus:bg-[#2c2c2e] focus:ring-2 focus:ring-[#0071e3]/35 outline-none text-[16px] sm:text-[12.5px] text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#86868b] dark:placeholder:text-[#98989f]"
                   />
                 </div>
               </div>
@@ -214,51 +221,90 @@ const BulkMoveFolderControl: React.FC<BulkMoveFolderControlProps> = ({
               ) : (
                 filteredFolders.map((folder) => {
                   const count = folderStats[folder.id]?.total ?? 0;
+                  const inFolderCount = selectedFolderMembership.countsByFolderId[folder.id] ?? 0;
+                  const isAllInFolder = selectedCount > 0 && inFolderCount === selectedCount;
+                  const isPartialInFolder = inFolderCount > 0 && inFolderCount < selectedCount;
                   return (
                     <button
                       key={folder.id}
                       type="button"
                       role="menuitem"
+                      disabled={isAllInFolder}
+                      aria-disabled={isAllInFolder}
                       onClick={() => {
+                        if (isAllInFolder) return;
                         close();
                         onSelectDestination(folder.id);
                       }}
-                      className="w-full px-2.5 py-2 rounded-[11px] text-[13px] font-medium text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.05] dark:hover:bg-white/[0.09] flex items-center gap-2.5 transition-colors duration-micro cursor-pointer text-left"
+                      className={cn(
+                        'w-full px-2.5 py-2 rounded-[11px] text-[13px] font-medium flex items-center gap-2.5 transition-colors duration-micro text-left',
+                        isAllInFolder
+                          ? 'bg-[#0071e3]/8 dark:bg-[#0a84ff]/14 text-[#0066cc] dark:text-[#64d2ff] cursor-default'
+                          : 'text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.05] dark:hover:bg-white/[0.09] cursor-pointer'
+                      )}
                     >
                       <span
                         aria-hidden="true"
-                        className="w-2.5 h-2.5 rounded-full shrink-0 ring-1 ring-black/[0.08] dark:ring-white/[0.14]"
+                        className="w-2.5 h-2.5 rounded-full shrink-0"
                         style={{ backgroundColor: folder.color || '#0071e3' }}
                       />
-                      <span className="truncate flex-1">{folder.name}</span>
-                      {folder.pinned && (
-                        <SFPinFill size={9.5} className="text-[#f59e0b] shrink-0" />
-                      )}
-                      <span className="min-w-[19px] h-[19px] px-1.5 inline-flex items-center justify-center rounded-full bg-black/[0.055] dark:bg-white/[0.09] text-[#555558] dark:text-[#c7c7cc] text-[11px] font-semibold tabular-nums shrink-0">
-                        {count}
+                      <span className="flex items-center gap-1.5 min-w-0 flex-1">
+                        <span className="truncate">{folder.name}</span>
+                        {folder.pinned && (
+                          <SFPinFill size={9.5} className="text-[#f59e0b] shrink-0" />
+                        )}
                       </span>
+                      {isAllInFolder ? (
+                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#0066cc] dark:text-[#64d2ff] shrink-0 whitespace-nowrap">
+                          <SFCheckmark size={11} />
+                          <span>Đã ở đây</span>
+                        </span>
+                      ) : isPartialInFolder ? (
+                        <span className="min-w-[28px] h-[19px] px-1.5 inline-flex items-center justify-center rounded-full bg-[#0071e3]/10 dark:bg-[#0a84ff]/18 text-[#0066cc] dark:text-[#64d2ff] text-[11px] font-semibold tabular-nums shrink-0">
+                          {inFolderCount}/{selectedCount}
+                        </span>
+                      ) : (
+                        <span className="min-w-[19px] h-[19px] px-1.5 inline-flex items-center justify-center rounded-full bg-black/[0.055] dark:bg-white/[0.09] text-[#555558] dark:text-[#c7c7cc] text-[11px] font-semibold tabular-nums shrink-0">
+                          {count}
+                        </span>
+                      )}
                     </button>
                   );
                 })
               )}
             </div>
 
-            <div className="my-1 border-t border-black/[0.06] dark:border-white/[0.08]" />
+            <div className="my-1.5 h-px bg-black/[0.045] dark:bg-white/[0.06] mx-1.5" />
 
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                close();
-                onSelectDestination('__none__');
-              }}
-              className="w-full px-2.5 py-2 rounded-[11px] text-[13px] font-medium text-[#6e6e73] dark:text-[#a1a1a6] hover:text-[#ff3b30] dark:hover:text-[#ff453a] hover:bg-[#ff3b30]/10 dark:hover:bg-[#ff453a]/16 flex items-center gap-2.5 transition-colors duration-micro cursor-pointer text-left"
-            >
-              <span className="relative inline-flex items-center justify-center w-4 h-4 shrink-0">
-                <SFFolder size={13.5} />
-              </span>
-              <span className="truncate">Bỏ khỏi thư mục</span>
-            </button>
+            {(() => {
+              const hasAssigned = selectedFolderMembership.assignedCount > 0;
+              return (
+                <button
+                  type="button"
+                  role="menuitem"
+                  disabled={!hasAssigned}
+                  aria-disabled={!hasAssigned}
+                  onClick={() => {
+                    if (!hasAssigned) return;
+                    close();
+                    onSelectDestination('__none__');
+                  }}
+                  className={cn(
+                    'w-full px-2.5 py-2 rounded-[11px] text-[13px] font-medium flex items-center gap-2.5 transition-colors duration-micro text-left',
+                    hasAssigned
+                      ? 'text-[#6e6e73] dark:text-[#a1a1a6] hover:text-[#ff3b30] dark:hover:text-[#ff453a] hover:bg-[#ff3b30]/10 dark:hover:bg-[#ff453a]/16 cursor-pointer'
+                      : 'text-[#86868b] dark:text-[#636366] opacity-65 cursor-default'
+                  )}
+                >
+                  <span className="relative inline-flex items-center justify-center w-4 h-4 shrink-0">
+                    <SFFolder size={13.5} />
+                  </span>
+                  <span className="truncate">
+                    {hasAssigned ? 'Bỏ khỏi thư mục' : 'Chưa thuộc thư mục nào'}
+                  </span>
+                </button>
+              );
+            })()}
           </div>,
           document.body
         )}
@@ -1147,6 +1193,62 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
     [visibleCheckedOrders]
   );
 
+  const selectedFolderMembership = useMemo<SelectedFolderMembership>(() => {
+    const countsByFolderId: Record<string, number> = {};
+    let assignedCount = 0;
+    for (const po of visibleCheckedOrders) {
+      const fid = po.folderId || null;
+      if (fid) {
+        countsByFolderId[fid] = (countsByFolderId[fid] ?? 0) + 1;
+        assignedCount++;
+      }
+    }
+    return { countsByFolderId, assignedCount };
+  }, [visibleCheckedOrders]);
+
+  useEffect(() => {
+    if (
+      !isActive ||
+      checkedIds.size === 0 ||
+      selectedPoId ||
+      reminderModalOpen ||
+      confirmBatchDeleteOpen ||
+      manualFormState.open ||
+      folderModalState.open ||
+      deletingFolder ||
+      openPopover
+    ) {
+      return;
+    }
+    const handleEscClearSelection = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      const activeEl = document.activeElement as HTMLElement | null;
+      if (
+        activeEl &&
+        (activeEl.tagName === 'INPUT' ||
+          activeEl.tagName === 'TEXTAREA' ||
+          activeEl.tagName === 'SELECT' ||
+          activeEl.isContentEditable)
+      ) {
+        return;
+      }
+      if (document.querySelector('[role="dialog"], [role="menu"]')) return;
+      setCheckedIds(new Set());
+    };
+    window.addEventListener('keydown', handleEscClearSelection);
+    return () => window.removeEventListener('keydown', handleEscClearSelection);
+  }, [
+    isActive,
+    checkedIds.size,
+    selectedPoId,
+    reminderModalOpen,
+    confirmBatchDeleteOpen,
+    manualFormState.open,
+    folderModalState.open,
+    deletingFolder,
+    openPopover,
+  ]);
+
   const batchDeleteItemLabel = useMemo(() => {
     if (visibleCheckedOrders.length === 0) return undefined;
     const preview = visibleCheckedOrders
@@ -1214,21 +1316,25 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
       if (uniqueIds.length === 0) return;
       const orderById = new Map(orders.map((o) => [o.id, o]));
       const previousAssignments = new Map<string, string | null>();
+      const changedIds: string[] = [];
       for (const id of uniqueIds) {
         const existing = orderById.get(id);
-        if (existing) {
-          previousAssignments.set(id, existing.folderId ?? null);
-        }
+        if (!existing) continue;
+        const currentFolderId = existing.folderId || null;
+        if (currentFolderId === targetFolderId) continue;
+        changedIds.push(id);
+        previousAssignments.set(id, currentFolderId);
       }
+      if (changedIds.length === 0) return;
       try {
-        await batchAssignPOsToFolder(uniqueIds, targetFolderId);
+        await batchAssignPOsToFolder(changedIds, targetFolderId);
         setCheckedIds(new Set());
         const folderName = targetFolderId
           ? folderById.get(targetFolderId)?.name || 'thư mục'
           : 'Chưa phân loại';
         const message = targetFolderId
-          ? `Đã chuyển ${uniqueIds.length} đơn PO vào thư mục ${folderName}`
-          : `Đã gỡ ${uniqueIds.length} đơn PO sang Chưa phân loại`;
+          ? `Đã chuyển ${changedIds.length} đơn PO vào thư mục ${folderName}`
+          : `Đã gỡ ${changedIds.length} đơn PO sang Chưa phân loại`;
 
         toast(
           (t) => (
@@ -1252,7 +1358,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
                     )
                   )
                     .then(() => {
-                      toast.success(`Đã hoàn tác chuyển ${uniqueIds.length} đơn PO`);
+                      toast.success(`Đã hoàn tác chuyển ${changedIds.length} đơn PO`);
                     })
                     .catch(() => {
                       toast.error('Không thể hoàn tác chuyển thư mục');
@@ -1282,11 +1388,15 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
 
   const handleBatchMoveToFolder = useCallback(
     async (val: string) => {
-      if (visibleCheckedIds.length === 0 || !val) return;
+      if (visibleCheckedOrders.length === 0 || !val) return;
       const targetFolderId = val === '__none__' ? null : val;
-      await movePOsToFolderWithUndo(visibleCheckedIds, targetFolderId);
+      const movableIds = visibleCheckedOrders
+        .filter((po) => (po.folderId || null) !== targetFolderId)
+        .map((po) => po.id);
+      if (movableIds.length === 0) return;
+      await movePOsToFolderWithUndo(movableIds, targetFolderId);
     },
-    [visibleCheckedIds, movePOsToFolderWithUndo]
+    [visibleCheckedOrders, movePOsToFolderWithUndo]
   );
 
   const handleTogglePinFolder = useCallback(
@@ -1992,12 +2102,13 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
           </div>
         </div>
 
-        {/* Primary Right Action Buttons - symmetric 2x2 grid on mobile, inline cluster on desktop */}
-        <div className="w-full lg:w-auto flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 max-w-full">
+        {/* Contextual Bulk Actions (Left) + Global Page Actions (Always Right-Aligned) */}
+        <div className="w-full lg:flex-1 flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-end gap-2 max-w-full">
           {visibleCheckedIds.length > 0 && (
-            <div className="flex items-center flex-wrap gap-2 w-full sm:w-auto">
+            <div className="flex items-center flex-wrap gap-2 w-full sm:w-auto sm:mr-auto">
               <BulkMoveFolderControl
                 selectedCount={visibleCheckedIds.length}
+                selectedFolderMembership={selectedFolderMembership}
                 folders={folders}
                 folderStats={folderStats}
                 onSelectDestination={(val) => void handleBatchMoveToFolder(val)}
@@ -2012,18 +2123,10 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
               >
                 Xóa ({visibleCheckedIds.length})
               </Button>
-              <button
-                type="button"
-                onClick={() => setCheckedIds(new Set())}
-                className="h-[38px] px-3 rounded-full bg-black/[0.05] dark:bg-white/[0.09] hover:bg-black/[0.08] dark:hover:bg-white/[0.14] text-[#555558] dark:text-[#c7c7cc] text-[12.5px] font-semibold whitespace-nowrap inline-flex items-center gap-1 active:scale-[0.97] transition-[transform,background-color] duration-150 cursor-pointer shrink-0"
-              >
-                <SFXmark size={10.5} />
-                <span>Bỏ chọn</span>
-              </button>
             </div>
           )}
 
-          <div className="grid grid-cols-2 sm:flex sm:flex-wrap sm:items-center gap-2 w-full sm:w-auto">
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap sm:items-center sm:justify-end sm:ml-auto gap-2 w-full sm:w-auto">
             <Button
               variant="liquiGlass"
               size="sm"

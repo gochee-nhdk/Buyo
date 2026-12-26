@@ -110,13 +110,16 @@ describe('Apple 2027 UX/UI Harmonization and 60-120 FPS Polish Regression Suite'
   describe('Task 4: Apple 2027 HIG Inset Grouped POReminderSettingsModal', () => {
     const src = readSrc('features/po/POReminderSettingsModal.tsx');
 
-    it('uses Apple 2027 header squircle, inset grouped cards, symmetric channel badges, and soft inputs', () => {
+    it('uses Apple 2027 header squircle, sentence-case headings, borderless inset grouped cards, symmetric channel badges, and soft inputs', () => {
       expect(src).toContain('bg-gradient-to-b from-[#ff9f0a] to-[#ff7a00]');
       expect(src).toContain('Tự động theo dõi lịch giao hàng theo múi giờ Việt Nam');
       expect(src).toContain('rounded-[18px] bg-white dark:bg-[#1c1c1e]');
       expect(src).toContain('opacity-50 pointer-events-none');
       expect(src).toContain('w-7 h-7 rounded-[8px]');
-      expect(src).toContain('focus:ring-[#0071e3]/15');
+      expect(src).toContain('focus:ring-[#0071e3]/35');
+      expect(src).not.toContain('uppercase');
+      expect(src).not.toMatch(/\bring-1\b/);
+      expect(src).not.toMatch(/\bborder(?:-[btlr])?\s+border-/);
     });
   });
 
@@ -182,15 +185,17 @@ describe('Apple 2027 UX/UI Harmonization and 60-120 FPS Polish Regression Suite'
     });
   });
 
-  describe('Task 6: Bulk Move Folder Control and Clear Selection pill in PurchaseOrdersPage', () => {
+  describe('Task 6: Bulk Move Folder Control & Right-Aligned Global Actions in PurchaseOrdersPage', () => {
     const src = readSrc('features/po/PurchaseOrdersPage.tsx');
 
-    it('renders untruncated Chuyển thư mục trigger, color-coded folder popover, and Bỏ chọn pill', () => {
+    it('renders untruncated Chuyển thư mục trigger, smart folder membership popover, right-aligned global actions, and zero redundant Bỏ chọn button', () => {
       expect(src).toContain('BulkMoveFolderControl');
       expect(src).toContain('Chuyển thư mục ({selectedCount})');
       expect(src).toContain('whitespace-nowrap');
       expect(src).toContain('Bỏ khỏi thư mục');
-      expect(src).toContain('Bỏ chọn');
+      expect(src).toContain('Đã ở đây');
+      expect(src).toContain('sm:justify-end sm:ml-auto');
+      expect(src).not.toContain('Bỏ chọn');
       expect(src).toContain('w-[260px]');
       expect(src).not.toContain('AppleListbox');
     });

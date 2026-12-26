@@ -216,4 +216,30 @@ assert.ok(
 );
 
 console.log('[PASS] 7-Defect Apple 2027 Borderless HIG & Layout regression guards verified');
+
+// 4-Task PO & Quick Note Regression Guards (Borderless Reminder Modal, Right-Aligned PO Actions, Shared Icons, Smart Bulk Move)
+const poReminderModal = readSrc('features/po/POReminderSettingsModal.tsx');
+const appleDocIconSrc = readSrc('components/notes/quick-note/AppleDocIcon.tsx');
+const noteHelpersSrc = readSrc('components/notes/quick-note/noteHelpers.ts');
+
+assert.ok(
+  !/\buppercase\b/.test(poReminderModal) &&
+    !/\bring-1\b/.test(poReminderModal) &&
+    !/\bborder(?:-[btlr])?\s+border-/.test(poReminderModal),
+  'Task 1: POReminderSettingsModal must use Sentence-case headings and zero decorative ring-1/border outlines'
+);
+assert.ok(
+  !/Bỏ chọn/.test(poPage) &&
+    poPage.includes('sm:justify-end sm:ml-auto') &&
+    poPage.includes('selectedFolderMembership') &&
+    poPage.includes('isAllInFolder') &&
+    poPage.includes('if (movableIds.length === 0) return;'),
+  'Tasks 2 & 4: PurchaseOrdersPage must remove Bỏ chọn, right-align global actions, disable already-resident folders, and skip no-op moves'
+);
+assert.ok(
+  appleDocIconSrc.includes("from './appleDocGlyphs'") &&
+    noteHelpersSrc.includes("from './appleDocGlyphs'"),
+  'Task 3: AppleDocIcon.tsx and noteHelpers.ts must share a single source of truth in appleDocGlyphs.ts'
+);
+console.log('[PASS] 4-Task PO & Quick Note regression guards verified');
 console.log('=== ALL 5-DEFECT & 120 FPS PROMOTION REGRESSION TESTS PASSED ===');

@@ -262,4 +262,59 @@ describe('Note Attachment Integrity & Apple 2027 UI/60-120FPS Regression Suite',
     expect(quickNoteSrc).not.toContain('motion-reduce:');
     expect(appShellSrc).not.toContain('motion-reduce:');
   });
+
+  it('6: Unified Apple 2027 attachment icons (AppleDocIcon & noteHelpers) + borderless lightbox/card + PO UX fixes', () => {
+    const appleDocIconSrc = readFileSync(resolve(ROOT_SRC, 'components/notes/quick-note/AppleDocIcon.tsx'), 'utf8');
+    const noteHelpersSrc = readFileSync(resolve(ROOT_SRC, 'components/notes/quick-note/noteHelpers.ts'), 'utf8');
+    const appleDocGlyphsSrc = readFileSync(resolve(ROOT_SRC, 'components/notes/quick-note/appleDocGlyphs.ts'), 'utf8');
+    const lightboxSrc = readFileSync(resolve(ROOT_SRC, 'components/notes/quick-note/FilePreviewLightbox.tsx'), 'utf8');
+    const indexCssSrc = readFileSync(resolve(ROOT_SRC, 'index.css'), 'utf8');
+    const poReminderSrc = readFileSync(resolve(ROOT_SRC, 'features/po/POReminderSettingsModal.tsx'), 'utf8');
+    const poPageSrc = readFileSync(resolve(ROOT_SRC, 'features/po/PurchaseOrdersPage.tsx'), 'utf8');
+
+    // Single source of truth for all 13 file icon variants
+    expect(appleDocIconSrc).toContain("from './appleDocGlyphs'");
+    expect(noteHelpersSrc).toContain("from './appleDocGlyphs'");
+    expect(noteHelpersSrc).not.toContain('FILE_GLYPH_SVG');
+    for (const variant of [
+      'pdf',
+      'word',
+      'excel',
+      'ppt',
+      'exec',
+      'archive',
+      'backup',
+      'image',
+      'video',
+      'audio',
+      'code',
+      'text',
+      'default',
+    ]) {
+      expect(appleDocGlyphsSrc).toContain(`${variant}:`);
+    }
+
+    // Borderless FilePreviewLightbox & .apple-file-attachment
+    expect(lightboxSrc).not.toMatch(/border(?:-[btlr])?\s+border-black/);
+    expect(indexCssSrc).toMatch(/\.apple-file-attachment\s*\{[^}]*border:\s*none;/s);
+    expect(indexCssSrc).toMatch(/\.dark\s+\.apple-file-attachment\s*\{[^}]*border:\s*none;/s);
+
+    // POReminderSettingsModal: sentence-case headings + zero decorative ring-1 / border
+    expect(poReminderSrc).toContain('Lịch nhắc giao hàng');
+    expect(poReminderSrc).toContain('Kênh thông báo');
+    expect(poReminderSrc).not.toContain('uppercase');
+    expect(poReminderSrc).not.toMatch(/\bring-1\b/);
+    expect(poReminderSrc).not.toMatch(/\bborder(?:-[btlr])?\s+border-/);
+
+    // PurchaseOrdersPage: zero Bỏ chọn, right-aligned global actions, smart BulkMoveFolderControl + no-op guard
+    expect(poPageSrc).not.toContain('Bỏ chọn');
+    expect(poPageSrc).toContain('sm:mr-auto');
+    expect(poPageSrc).toContain('sm:justify-end sm:ml-auto');
+    expect(poPageSrc).toContain('selectedFolderMembership');
+    expect(poPageSrc).toContain('isAllInFolder');
+    expect(poPageSrc).toContain('Đã ở đây');
+    expect(poPageSrc).toContain('Chưa thuộc thư mục nào');
+    expect(poPageSrc).toContain('if (movableIds.length === 0) return;');
+    expect(poPageSrc).toContain('if (changedIds.length === 0) return;');
+  });
 });

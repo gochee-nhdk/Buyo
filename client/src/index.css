@@ -3933,23 +3933,21 @@ summary:focus-visible,
   margin: 6px 0 8px;
   border-radius: 16px;
   background: #ffffff;
-  border: 1px solid rgba(0, 0, 0, 0.07);
+  border: none;
   box-shadow:
-    0 1px 2px rgba(0, 0, 0, 0.04),
-    0 4px 12px rgba(0, 0, 0, 0.028),
-    inset 0 1px 0 rgba(255, 255, 255, 0.96);
+    0 1px 3px rgba(0, 0, 0, 0.05),
+    0 4px 14px rgba(0, 0, 0, 0.045);
   font-family: 'SF Pro Text', 'SF Pro Display', -apple-system, BlinkMacSystemFont, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-decoration: none;
   user-select: none;
   vertical-align: middle;
-  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), background-color 160ms ease, border-color 160ms ease;
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), background-color 160ms ease;
 }
 
 .apple-file-attachment:hover {
-  background: #fafafa;
-  border-color: rgba(0, 0, 0, 0.14);
+  background: #f5f5f7;
   transform: translate3d(0, -1px, 0);
 }
 
@@ -4154,13 +4152,12 @@ summary:focus-visible,
 
 .dark .apple-file-attachment {
   background: #242428;
-  border: 1px solid rgba(255, 255, 255, 0.075);
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  border: none;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.38);
 }
 
 .dark .apple-file-attachment:hover {
   background: #2b2b30;
-  border-color: rgba(255, 255, 255, 0.16);
   transform: translate3d(0, -1px, 0);
 }
 
