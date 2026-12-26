@@ -64,6 +64,14 @@ import {
   type POColumnFilterCounts,
   type POColumnPopoverKey,
 } from './POColumnFilterPopover';
+import {
+  buildPoSeriesBuckets,
+  EMPTY_PO_NUMBER_FILTER,
+  getPoNumericBounds,
+  hasActivePoNumberFilter,
+  matchesPoNumberFilter,
+  type PONumberFilterState,
+} from './poNumberFilterUtils';
 
 interface SelectedFolderMembership {
   countsByFolderId: Record<string, number>;
@@ -547,7 +555,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
   const [amountTier, setAmountTier] = useState<POAmountTier>('all');
   const [statusFilters, setStatusFilters] = useState<POComputedStatus[]>([]);
   const [checkFilter, setCheckFilter] = useState<POUnreceivedCheckFilter>('all');
-  const [onlyNeedsReview, setOnlyNeedsReview] = useState(false);
+  const [poNumberFilter, setPoNumberFilter] = useState<PONumberFilterState>(EMPTY_PO_NUMBER_FILTER);
   const [openPopover, setOpenPopover] = useState<POColumnPopoverKey | null>(null);
   const [popoverAnchorEl, setPopoverAnchorEl] = useState<HTMLElement | null>(null);
   const [visibleCount, setVisibleCount] = useState<number>(PO_PAGE_SIZE);
@@ -890,6 +898,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
     const counts: POColumnFilterCounts = {
       total: folderScopedRows.length,
       needsReview: 0,
+      withNotes: 0,
       uncheckedPending: 0,
       checkedUnreceived: 0,
       date: {
@@ -920,6 +929,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
     for (let i = 0; i < folderScopedRows.length; i++) {
       const { po, status: st, isPending } = folderScopedRows[i];
       if (po.needsReview || po.confidence < 0.85) counts.needsReview++;
+      if (po.note?.trim() || po.trackingNote?.trim()) counts.withNotes++;
       if (isPending) {
         if (po.unreceivedCheckedAt) counts.checkedUnreceived++;
         else counts.uncheckedPending++;
@@ -951,6 +961,33 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
     return counts;
   }, [folderScopedRows, todayISO]);
 
+  const poSeriesBuckets = useMemo(
+    () => buildPoSeriesBuckets(folderScopedRows.map((r) => r.cleanPoNumber)),
+    [folderScopedRows]
+  );
+
+  const poNumericBounds = useMemo(
+    () => getPoNumericBounds(folderScopedRows.map((r) => r.cleanPoNumber)),
+    [folderScopedRows]
+  );
+
+  const isPoNumberFiltered = useMemo(
+    () => hasActivePoNumberFilter(poNumberFilter),
+    [poNumberFilter]
+  );
+
+  const handleClearPoNumberFilterPart = useCallback(
+    (part: 'query' | 'range' | 'prefix' | 'note') => {
+      setPoNumberFilter((prev) => {
+        if (part === 'query') return { ...prev, query: '' };
+        if (part === 'range') return { ...prev, from: '', to: '' };
+        if (part === 'prefix') return { ...prev, prefix: 'all' };
+        return { ...prev, hasNoteOnly: false };
+      });
+    },
+    []
+  );
+
   const activeColumnFilterCount = useMemo(() => {
     let count = 0;
     if (branchFilter !== 'all') count++;
@@ -959,9 +996,9 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
     if (amountTier !== 'all') count++;
     if (statusFilters.length > 0) count++;
     if (checkFilter !== 'all') count++;
-    if (onlyNeedsReview) count++;
+    if (isPoNumberFiltered) count++;
     return count;
-  }, [branchFilter, vendorFilter, datePreset, dateFrom, dateTo, amountTier, statusFilters, checkFilter, onlyNeedsReview]);
+  }, [branchFilter, vendorFilter, datePreset, dateFrom, dateTo, amountTier, statusFilters, checkFilter, isPoNumberFiltered]);
 
   const resetColumnFilters = useCallback(() => {
     setActiveTab('all');
@@ -975,7 +1012,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
     setAmountTier('all');
     setStatusFilters([]);
     setCheckFilter('all');
-    setOnlyNeedsReview(false);
+    setPoNumberFilter(EMPTY_PO_NUMBER_FILTER);
     setSortKey(null);
     setSortDir('asc');
     setOpenPopover(null);
@@ -1043,7 +1080,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
       if (statusFilters.length > 0 && !statusFilters.includes(st)) return false;
       if (checkFilter === 'checked_unreceived' && (!row.isPending || !po.unreceivedCheckedAt)) return false;
       if (checkFilter === 'unchecked' && (!row.isPending || Boolean(po.unreceivedCheckedAt))) return false;
-      if (onlyNeedsReview && !po.needsReview && po.confidence >= 0.85) return false;
+      if (isPoNumberFiltered && !matchesPoNumberFilter(row.cleanPoNumber, Boolean(po.note?.trim() || po.trackingNote?.trim()), poNumberFilter)) return false;
 
       if (!q) return true;
       return row.searchBlob.includes(q) || (Boolean(qStripped) && row.searchBlob.includes(qStripped));
@@ -1084,7 +1121,8 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
     amountTier,
     statusFilters,
     checkFilter,
-    onlyNeedsReview,
+    isPoNumberFiltered,
+    poNumberFilter,
     deferredSortKey,
     deferredSortDir,
   ]);
@@ -1105,7 +1143,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
     amountTier,
     statusFilters,
     checkFilter,
-    onlyNeedsReview,
+    poNumberFilter,
     sortKey,
     sortDir,
   ]);
@@ -2327,7 +2365,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
         amountTier={amountTier}
         statusFilters={statusFilters}
         checkFilter={checkFilter}
-        onlyNeedsReview={onlyNeedsReview}
+        poNumberFilter={poNumberFilter}
         sortKey={sortKey}
         sortDir={sortDir}
         filteredCount={filteredOrders.length}
@@ -2338,7 +2376,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
         onClearAmount={() => setAmountTier('all')}
         onToggleStatus={toggleStatusFilter}
         onClearCheckFilter={() => setCheckFilter('all')}
-        onClearNeedsReview={() => setOnlyNeedsReview(false)}
+        onClearPoNumberFilter={handleClearPoNumberFilterPart}
         onClearSort={() => setSortKey(null)}
         onResetAll={resetColumnFilters}
       />
@@ -2441,7 +2479,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
                 amountTier={amountTier}
                 statusFilters={statusFilters}
                 checkFilter={checkFilter}
-                onlyNeedsReview={onlyNeedsReview}
+                isPoNumberFiltered={isPoNumberFiltered}
                 onToggleCheckAll={handleToggleCheckAll}
                 onOpenColumnPopover={handleOpenColumnPopover}
                 onSelectPo={handleSelectPo}
@@ -2477,7 +2515,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
                   amountTier={amountTier}
                   statusFilters={statusFilters}
                   checkFilter={checkFilter}
-                  onlyNeedsReview={onlyNeedsReview}
+                  isPoNumberFiltered={isPoNumberFiltered}
                   formatVND={formatVND}
                   isVendorGroupExpanded={isVendorGroupExpanded}
                   onToggleCheckAll={handleToggleCheckAll}
@@ -2527,8 +2565,10 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
         onClearStatus={() => setStatusFilters([])}
         checkFilter={checkFilter}
         setCheckFilter={setCheckFilter}
-        onlyNeedsReview={onlyNeedsReview}
-        setOnlyNeedsReview={setOnlyNeedsReview}
+        poNumberFilter={poNumberFilter}
+        setPoNumberFilter={setPoNumberFilter}
+        poSeriesBuckets={poSeriesBuckets}
+        poNumericBounds={poNumericBounds}
         onClose={() => setOpenPopover(null)}
       />
 

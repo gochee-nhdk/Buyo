@@ -1,4 +1,11 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import {
+  buildPoSeriesBuckets,
+  EMPTY_PO_NUMBER_FILTER,
+  getPoNumericBounds,
+  matchesPoNumberFilter,
+  parsePoNumberTokens,
+} from '../features/po/poNumberFilterUtils';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
@@ -370,5 +377,39 @@ describe('Note Attachment Integrity & Apple 2027 UI/60-120FPS Regression Suite',
     expect(poNumberHeaderMatches.length).toBe(2);
     expect(viewSectionsSrc).not.toMatch(/label="Số PO"\s+popoverKey="branch"/);
     expect(viewSectionsSrc).toMatch(/label="Chi Nhánh \/ Ghi Chú"\s+popoverKey="branch"/);
+    expect(popoverSrc).not.toContain('Chỉ đơn cần kiểm tra');
+    expect(popoverSrc).toContain('Tìm hoặc dán nhiều số PO...');
+  });
+
+  it('9: Smart PO Number filter supports multi-PO batch paste, numeric ranges, auto-detected series buckets, and note filter', () => {
+    const samplePos = ['122879', '122883', '123731', '123732', '124299'];
+
+    const buckets = buildPoSeriesBuckets(samplePos);
+    expect(buckets).toEqual([
+      { prefix: '122xxx', count: 2 },
+      { prefix: '123xxx', count: 2 },
+      { prefix: '124xxx', count: 1 },
+    ]);
+    expect(buildPoSeriesBuckets(['123001', '123002'])).toEqual([]);
+
+    expect(getPoNumericBounds(samplePos)).toEqual({ min: '122879', max: '124299' });
+
+    const tokens = parsePoNumberTokens('PO122879, #124299 123730-123735');
+    expect(tokens).toHaveLength(3);
+    const batchFilter = { ...EMPTY_PO_NUMBER_FILTER, query: 'PO122879, #124299 123730-123735' };
+    expect(matchesPoNumberFilter('122879', false, batchFilter)).toBe(true);
+    expect(matchesPoNumberFilter('123732', false, batchFilter)).toBe(true);
+    expect(matchesPoNumberFilter('124299', false, batchFilter)).toBe(true);
+    expect(matchesPoNumberFilter('122883', false, batchFilter)).toBe(false);
+
+    const rangeFilter = { ...EMPTY_PO_NUMBER_FILTER, from: '123000', to: '124000' };
+    expect(matchesPoNumberFilter('123731', false, rangeFilter)).toBe(true);
+    expect(matchesPoNumberFilter('122879', false, rangeFilter)).toBe(false);
+    expect(matchesPoNumberFilter('124299', false, rangeFilter)).toBe(false);
+
+    const seriesNoteFilter = { ...EMPTY_PO_NUMBER_FILTER, prefix: '123xxx', hasNoteOnly: true };
+    expect(matchesPoNumberFilter('123731', true, seriesNoteFilter)).toBe(true);
+    expect(matchesPoNumberFilter('123731', false, seriesNoteFilter)).toBe(false);
+    expect(matchesPoNumberFilter('124299', true, seriesNoteFilter)).toBe(false);
   });
 });

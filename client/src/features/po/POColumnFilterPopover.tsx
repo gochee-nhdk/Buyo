@@ -30,6 +30,13 @@ import type {
   POSortKey,
   POUnreceivedCheckFilter,
 } from './POActiveFilterStrip';
+import {
+  EMPTY_PO_NUMBER_FILTER,
+  hasActivePoNumberFilter,
+  parsePoNumberTokens,
+  type PONumberFilterState,
+  type POSeriesBucket,
+} from './poNumberFilterUtils';
 
 export type POColumnPopoverKey = 'poNumber' | 'branch' | 'vendor' | 'deliveryDate' | 'grandTotal' | 'status';
 
@@ -41,6 +48,7 @@ export interface POFilterFacetOption {
 export interface POColumnFilterCounts {
   total: number;
   needsReview: number;
+  withNotes: number;
   uncheckedPending: number;
   checkedUnreceived: number;
   date: Record<Exclude<PODatePreset, 'custom'>, number>;
@@ -78,8 +86,10 @@ export interface POColumnFilterPopoverProps {
   onClearStatus: () => void;
   checkFilter: POUnreceivedCheckFilter;
   setCheckFilter: (v: POUnreceivedCheckFilter) => void;
-  onlyNeedsReview: boolean;
-  setOnlyNeedsReview: (v: boolean) => void;
+  poNumberFilter: PONumberFilterState;
+  setPoNumberFilter: React.Dispatch<React.SetStateAction<PONumberFilterState>>;
+  poSeriesBuckets: POSeriesBucket[];
+  poNumericBounds: { min: string; max: string } | null;
   onClose: () => void;
 }
 
@@ -240,14 +250,17 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
   onClearStatus,
   checkFilter,
   setCheckFilter,
-  onlyNeedsReview,
-  setOnlyNeedsReview,
+  poNumberFilter,
+  setPoNumberFilter,
+  poSeriesBuckets,
+  poNumericBounds,
   onClose,
 }) => {
   const isOpen = Boolean(openPopover);
   const { shouldRender, isExiting } = useAnimatedPresence(isOpen, motionTokens.duration.exit);
   const [renderedKey, setRenderedKey] = useState<POColumnPopoverKey | null>(openPopover);
   const vendorSearchInputRef = useRef<HTMLInputElement>(null);
+  const poNumberInputRef = useRef<HTMLInputElement>(null);
 
   const todayISO = getVietnamTodayISO();
   const initialDate = parseISO(dateFrom) ?? parseISO(dateTo) ?? parseISO(todayISO) ?? { year: 2026, month: 11, day: 22 };
@@ -278,6 +291,10 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
         rafId = requestAnimationFrame(() => {
           vendorSearchInputRef.current?.focus({ preventScroll: true });
         });
+      } else if (openPopover === 'poNumber') {
+        rafId = requestAnimationFrame(() => {
+          poNumberInputRef.current?.focus({ preventScroll: true });
+        });
       }
     }
     return () => {
@@ -300,7 +317,12 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
     initialFocus: false,
     restoreFocus: false,
   });
-  const popoverWidth = activeKey === 'deliveryDate' ? 296 : activeKey === 'vendor' ? 292 : 264;
+  const popoverWidth =
+    activeKey === 'deliveryDate' || activeKey === 'poNumber'
+      ? 296
+      : activeKey === 'vendor'
+      ? 292
+      : 264;
   const preferredHeight =
     activeKey === 'deliveryDate'
       ? showCustomCalendar
@@ -309,7 +331,7 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
       : activeKey === 'status'
       ? 380
       : activeKey === 'poNumber'
-      ? 190
+      ? 300
       : 320;
   const align = activeKey === 'grandTotal' || activeKey === 'status' ? 'end' : 'start';
 
@@ -375,9 +397,11 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
   const currentSortMode: 'default' | 'asc' | 'desc' =
     sortKey === sortCfg.sortKey ? sortDir : 'default';
 
+  const parsedPoTokens = parsePoNumberTokens(poNumberFilter.query);
+
   const hasColumnActiveState =
     currentSortMode !== 'default' ||
-    (activeKey === 'poNumber' && onlyNeedsReview) ||
+    (activeKey === 'poNumber' && hasActivePoNumberFilter(poNumberFilter)) ||
     (activeKey === 'branch' && branchFilter !== 'all') ||
     (activeKey === 'vendor' && vendorFilter !== 'all') ||
     (activeKey === 'deliveryDate' && (datePreset !== 'all' || Boolean(dateFrom || dateTo))) ||
@@ -389,7 +413,7 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
       onSetSort(null, 'asc');
     }
     if (activeKey === 'poNumber') {
-      setOnlyNeedsReview(false);
+      setPoNumberFilter(EMPTY_PO_NUMBER_FILTER);
     } else if (activeKey === 'branch') {
       setBranchFilter('all');
     } else if (activeKey === 'vendor') {
@@ -472,29 +496,134 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
 
       {/* Column-Specific Smart Faceted Filter Body */}
       {activeKey === 'poNumber' && (
-        <div className="space-y-0.5">
-          <button
-            type="button"
-            onClick={() => { setOnlyNeedsReview(false); onClose(); }}
-            className={optionBtn(!onlyNeedsReview)}
-          >
-            <span>Tất cả đơn PO</span>
-            <span className="inline-flex items-center gap-1.5 shrink-0">
-              {renderCountBadge(counts.total, !onlyNeedsReview)}
-              {!onlyNeedsReview && <SFCheckmark size={11} />}
-            </span>
-          </button>
-          <button
-            type="button"
-            onClick={() => { setOnlyNeedsReview(true); onClose(); }}
-            className={optionBtn(onlyNeedsReview, counts.needsReview === 0)}
-          >
-            <span>Chỉ đơn cần kiểm tra</span>
-            <span className="inline-flex items-center gap-1.5 shrink-0">
-              {renderCountBadge(counts.needsReview, onlyNeedsReview)}
-              {onlyNeedsReview && <SFCheckmark size={11} />}
-            </span>
-          </button>
+        <div className="space-y-2.5">
+          {/* 1. Smart Multi-PO / Prefix / Batch Paste Search */}
+          <div className="space-y-1">
+            <div className="relative group">
+              <SFMagnifyingglass
+                size={13}
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-[#76767b] dark:text-[#a1a1a6] group-focus-within:text-[#0071e3] dark:group-focus-within:text-[#2997ff] pointer-events-none transition-colors"
+              />
+              <input
+                ref={poNumberInputRef}
+                type="text"
+                value={poNumberFilter.query}
+                onChange={(e) =>
+                  setPoNumberFilter((prev) => ({ ...prev, query: e.target.value }))
+                }
+                placeholder="Tìm hoặc dán nhiều số PO..."
+                className="glass-input w-full rounded-full pl-8 pr-8 py-1.5 text-[16px] sm:text-[12.5px] tabular-nums placeholder:text-[#6e6e73] dark:placeholder:text-[#98989f]"
+              />
+              {poNumberFilter.query && (
+                <CloseButton
+                  onClick={() => setPoNumberFilter((prev) => ({ ...prev, query: '' }))}
+                  size="xs"
+                  className="absolute right-2 inset-y-0 my-auto"
+                  label="Xoá tìm số PO"
+                  title="Xoá"
+                />
+              )}
+            </div>
+            {parsedPoTokens.length > 1 ? (
+              <div className="px-1 text-[11px] font-medium text-[#0071e3] dark:text-[#64b5ff] tabular-nums">
+                Đang lọc theo {parsedPoTokens.length} mã / khoảng PO
+              </div>
+            ) : (
+              <div className="px-1 text-[10.5px] text-[#6e6e73] dark:text-[#98989d]">
+                Hỗ trợ dán danh sách (VD: 122879, 123731) hoặc dải 123000-124000
+              </div>
+            )}
+          </div>
+
+          {/* 2. Numeric PO Range (From -> To) */}
+          <div className="space-y-1">
+            <div className="px-1 text-[11px] font-semibold text-[#6e6e73] dark:text-[#98989d]">
+              Khoảng số PO
+            </div>
+            <div className="grid grid-cols-2 gap-1.5">
+              <input
+                type="text"
+                inputMode="numeric"
+                aria-label="Từ số PO"
+                value={poNumberFilter.from}
+                onChange={(e) =>
+                  setPoNumberFilter((prev) => ({ ...prev, from: e.target.value }))
+                }
+                placeholder={poNumericBounds ? `Từ ${poNumericBounds.min}` : 'Từ số PO'}
+                className="w-full h-8 px-2.5 rounded-[10px] bg-[#f2f2f7] dark:bg-[#2c2c2e] text-[16px] sm:text-[12px] font-medium tabular-nums text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#86868b] dark:placeholder:text-[#98989f] outline-none focus:ring-2 focus:ring-[#0071e3]/35 dark:focus:ring-[#2997ff]/40 transition-colors duration-micro"
+              />
+              <input
+                type="text"
+                inputMode="numeric"
+                aria-label="Đến số PO"
+                value={poNumberFilter.to}
+                onChange={(e) =>
+                  setPoNumberFilter((prev) => ({ ...prev, to: e.target.value }))
+                }
+                placeholder={poNumericBounds ? `Đến ${poNumericBounds.max}` : 'Đến số PO'}
+                className="w-full h-8 px-2.5 rounded-[10px] bg-[#f2f2f7] dark:bg-[#2c2c2e] text-[16px] sm:text-[12px] font-medium tabular-nums text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#86868b] dark:placeholder:text-[#98989f] outline-none focus:ring-2 focus:ring-[#0071e3]/35 dark:focus:ring-[#2997ff]/40 transition-colors duration-micro"
+              />
+            </div>
+          </div>
+
+          {/* 3. Auto-Detected PO Series Chips (only when dataset spans >= 2 series) */}
+          {poSeriesBuckets.length >= 2 && (
+            <div className="space-y-1.5">
+              <div className="px-1 text-[11px] font-semibold text-[#6e6e73] dark:text-[#98989d]">
+                Nhóm đầu số tự động
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {poSeriesBuckets.map((bucket) => {
+                  const active = poNumberFilter.prefix === bucket.prefix;
+                  return (
+                    <button
+                      key={bucket.prefix}
+                      type="button"
+                      onClick={() =>
+                        setPoNumberFilter((prev) => ({
+                          ...prev,
+                          prefix: prev.prefix === bucket.prefix ? 'all' : bucket.prefix,
+                        }))
+                      }
+                      className={cn(
+                        'inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full text-[11.5px] font-semibold tabular-nums transition-[background-color,color,transform] duration-micro ease-spring active:scale-[0.96] cursor-pointer',
+                        active
+                          ? 'bg-[#0071e3] dark:bg-[#0a84ff] text-white'
+                          : 'bg-[#f2f2f7] dark:bg-[#2c2c2e] text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.08] dark:hover:bg-white/[0.14]'
+                      )}
+                    >
+                      <span>{bucket.prefix}</span>
+                      <span
+                        className={cn(
+                          'text-[10.5px] font-semibold',
+                          active ? 'text-white/85' : 'text-[#6e6e73] dark:text-[#98989d]'
+                        )}
+                      >
+                        {bucket.count}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* 4. Non-Redundant PO Attribute Filter (Buyer Notes) */}
+          {counts.withNotes > 0 && counts.withNotes < counts.total && (
+            <button
+              type="button"
+              onClick={() =>
+                setPoNumberFilter((prev) => ({ ...prev, hasNoteOnly: !prev.hasNoteOnly }))
+              }
+              className={optionBtn(poNumberFilter.hasNoteOnly)}
+            >
+              <span>Chỉ đơn có ghi chú</span>
+              <span className="inline-flex items-center gap-1.5 shrink-0">
+                {renderCountBadge(counts.withNotes, poNumberFilter.hasNoteOnly)}
+                {poNumberFilter.hasNoteOnly && <SFCheckmark size={11} />}
+              </span>
+            </button>
+          )}
         </div>
       )}
 

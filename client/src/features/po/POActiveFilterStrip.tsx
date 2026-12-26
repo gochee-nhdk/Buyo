@@ -2,6 +2,7 @@ import React from 'react';
 import { SFXmark } from '@/components/ui/AppleIcon';
 import type { POComputedStatus } from '@/types/po';
 import { formatISODateVi } from '@/services/poParser';
+import { hasActivePoNumberFilter, parsePoNumberTokens, type PONumberFilterState } from './poNumberFilterUtils';
 
 export type POSortKey = 'poNumber' | 'branch' | 'vendorName' | 'deliveryDate' | 'grandTotal' | 'status';
 export type POSortDir = 'asc' | 'desc';
@@ -53,7 +54,7 @@ export interface POActiveFilterStripProps {
   amountTier: POAmountTier;
   statusFilters: POComputedStatus[];
   checkFilter: POUnreceivedCheckFilter;
-  onlyNeedsReview: boolean;
+  poNumberFilter: PONumberFilterState;
   sortKey: POSortKey | null;
   sortDir: POSortDir;
   filteredCount: number;
@@ -64,7 +65,7 @@ export interface POActiveFilterStripProps {
   onClearAmount: () => void;
   onToggleStatus: (st: POComputedStatus) => void;
   onClearCheckFilter: () => void;
-  onClearNeedsReview: () => void;
+  onClearPoNumberFilter: (part: 'query' | 'range' | 'prefix' | 'note') => void;
   onClearSort: () => void;
   onResetAll: () => void;
 }
@@ -97,7 +98,7 @@ export const POActiveFilterStrip: React.FC<POActiveFilterStripProps> = ({
   amountTier,
   statusFilters,
   checkFilter,
-  onlyNeedsReview,
+  poNumberFilter,
   sortKey,
   sortDir,
   filteredCount,
@@ -108,10 +109,12 @@ export const POActiveFilterStrip: React.FC<POActiveFilterStripProps> = ({
   onClearAmount,
   onToggleStatus,
   onClearCheckFilter,
-  onClearNeedsReview,
+  onClearPoNumberFilter,
   onClearSort,
   onResetAll,
 }) => {
+  const poFilterActive = hasActivePoNumberFilter(poNumberFilter);
+  const poTokens = parsePoNumberTokens(poNumberFilter.query);
   const hasAny =
     branchFilter !== 'all' ||
     vendorFilter !== 'all' ||
@@ -119,7 +122,7 @@ export const POActiveFilterStrip: React.FC<POActiveFilterStripProps> = ({
     amountTier !== 'all' ||
     statusFilters.length > 0 ||
     checkFilter !== 'all' ||
-    onlyNeedsReview ||
+    poFilterActive ||
     sortKey !== null;
 
   if (!hasAny) return null;
@@ -165,8 +168,33 @@ export const POActiveFilterStrip: React.FC<POActiveFilterStripProps> = ({
             onRemove={onClearCheckFilter}
           />
         )}
-        {onlyNeedsReview && (
-          <Chip label="Đối soát" value="Cần kiểm tra" onRemove={onClearNeedsReview} />
+        {poNumberFilter.query.trim() && (
+          <Chip
+            label="Số PO"
+            value={poTokens.length > 1 ? `${poTokens.length} mã / khoảng` : poNumberFilter.query.trim()}
+            onRemove={() => onClearPoNumberFilter('query')}
+          />
+        )}
+        {(poNumberFilter.from.trim() || poNumberFilter.to.trim()) && (
+          <Chip
+            label="Khoảng PO"
+            value={`${poNumberFilter.from.trim() || '...'} - ${poNumberFilter.to.trim() || '...'}`}
+            onRemove={() => onClearPoNumberFilter('range')}
+          />
+        )}
+        {poNumberFilter.prefix !== 'all' && (
+          <Chip
+            label="Đầu số PO"
+            value={poNumberFilter.prefix}
+            onRemove={() => onClearPoNumberFilter('prefix')}
+          />
+        )}
+        {poNumberFilter.hasNoteOnly && (
+          <Chip
+            label="Ghi chú"
+            value="Có ghi chú"
+            onRemove={() => onClearPoNumberFilter('note')}
+          />
         )}
         {sortKey && (
           <Chip

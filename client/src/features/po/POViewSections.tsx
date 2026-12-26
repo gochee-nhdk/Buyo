@@ -127,7 +127,7 @@ interface POListSectionProps {
   amountTier: POAmountTier;
   statusFilters: POComputedStatus[];
   checkFilter: POUnreceivedCheckFilter;
-  onlyNeedsReview: boolean;
+  isPoNumberFiltered: boolean;
   onToggleCheckAll: () => void;
   onOpenColumnPopover: (e: React.MouseEvent<HTMLButtonElement>, key: POColumnPopoverKey) => void;
   onSelectPo: (id: string) => void;
@@ -160,7 +160,7 @@ export const POListSection: React.FC<POListSectionProps> = React.memo(
     amountTier,
     statusFilters,
     checkFilter,
-    onlyNeedsReview,
+    isPoNumberFiltered,
     onToggleCheckAll,
     onOpenColumnPopover,
     onSelectPo,
@@ -193,7 +193,7 @@ export const POListSection: React.FC<POListSectionProps> = React.memo(
                       label="Số PO"
                       popoverKey="poNumber"
                       openPopover={openPopover}
-                      isFiltered={onlyNeedsReview}
+                      isFiltered={isPoNumberFiltered}
                       isSorted={sortKey === 'poNumber'}
                       sortDir={sortDir}
                       onOpen={onOpenColumnPopover}
@@ -359,7 +359,7 @@ interface POSupplierSectionProps {
   amountTier: POAmountTier;
   statusFilters: POComputedStatus[];
   checkFilter: POUnreceivedCheckFilter;
-  onlyNeedsReview: boolean;
+  isPoNumberFiltered: boolean;
   formatVND: (amount: number) => string;
   isVendorGroupExpanded: (key: string, index: number) => boolean;
   onToggleCheckAll: () => void;
@@ -398,7 +398,7 @@ export const POSupplierSection: React.FC<POSupplierSectionProps> = React.memo(
     amountTier,
     statusFilters,
     checkFilter,
-    onlyNeedsReview,
+    isPoNumberFiltered,
     formatVND,
     isVendorGroupExpanded,
     onToggleCheckAll,
@@ -467,7 +467,7 @@ export const POSupplierSection: React.FC<POSupplierSectionProps> = React.memo(
                       label="Số PO"
                       popoverKey="poNumber"
                       openPopover={openPopover}
-                      isFiltered={onlyNeedsReview}
+                      isFiltered={isPoNumberFiltered}
                       isSorted={sortKey === 'poNumber'}
                       sortDir={sortDir}
                       onOpen={onOpenColumnPopover}
