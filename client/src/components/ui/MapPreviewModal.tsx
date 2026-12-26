@@ -252,12 +252,12 @@ export const MapPreviewModal: React.FC<MapPreviewModalProps> = ({
       zIndex={10010}
       title={currentStore ? `Bản đồ cửa hàng ${currentStore.storeCode}` : 'Bản đồ cửa hàng'}
       overlayClassName="pt-[max(0.75rem,env(safe-area-inset-top,0px))] pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] pl-[max(0.75rem,env(safe-area-inset-left,0px))] pr-[max(0.75rem,env(safe-area-inset-right,0px))] sm:p-5 md:p-6"
-      contentClassName="relative w-full max-w-4xl max-h-[calc(100dvh-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px)-24px)] sm:max-h-[90dvh] bg-white dark:bg-[#1c1c1e] rounded-[24px] border border-black/10 dark:border-white/15 shadow-[0_24px_80px_rgba(0,0,0,0.25),inset_0_1.5px_1px_rgba(255,255,255,0.95)] dark:shadow-[0_28px_84px_rgba(0,0,0,0.6),inset_0_1.5px_1px_rgba(255,255,255,0.12)] overflow-hidden flex flex-col z-10"
+      contentClassName="relative w-full max-w-[820px] max-h-[calc(100dvh-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px)-24px)] sm:max-h-[90dvh] bg-white dark:bg-[#1c1c1e] rounded-[24px] shadow-[0_24px_80px_rgba(15,23,42,0.22)] dark:shadow-[0_28px_84px_rgba(0,0,0,0.68)] overflow-hidden flex flex-col z-10"
     >
       {currentStore && (
         <>
           {/* Apple Window Header: 2-row responsive layout on mobile (<sm), single-row on desktop (sm+) */}
-          <div className="px-4 sm:px-6 py-3 sm:py-3.5 border-b border-black/[0.06] dark:border-white/10 bg-[#fbfbfd]/90 dark:bg-white/[0.03] shrink-0">
+          <div className="px-4 sm:px-6 py-3 sm:py-3.5 bg-[#fbfbfd] dark:bg-[#242426] shrink-0">
             {/* Mobile (<sm) Header */}
             <div className="sm:hidden flex flex-col gap-2.5">
               {/* Row 1: Pin + Store Code + Hub badge + Copy + Close */}
@@ -269,7 +269,7 @@ export const MapPreviewModal: React.FC<MapPreviewModalProps> = ({
                   {currentStore.storeCode}
                 </h3>
                 {currentStore.type && (
-                  <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-black/[0.04] dark:bg-white/[0.08] text-[#555558] dark:text-[#a1a1a6] border border-black/[0.05] dark:border-white/10 shrink-0">
+                  <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-black/[0.05] dark:bg-white/[0.09] text-[#555558] dark:text-[#a1a1a6] shrink-0">
                     {currentStore.type}
                   </span>
                 )}
@@ -330,7 +330,7 @@ export const MapPreviewModal: React.FC<MapPreviewModalProps> = ({
                       {currentStore.storeCode}
                     </h3>
                     {currentStore.type && (
-                      <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-black/[0.04] dark:bg-white/[0.08] text-[#555558] dark:text-[#a1a1a6] border border-black/[0.05] dark:border-white/10">
+                      <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-black/[0.05] dark:bg-white/[0.09] text-[#555558] dark:text-[#a1a1a6]">
                         {currentStore.type}
                       </span>
                     )}
@@ -390,7 +390,7 @@ export const MapPreviewModal: React.FC<MapPreviewModalProps> = ({
           </div>
 
         {/* Map Viewport Area */}
-        <div className="relative w-full h-[360px] sm:h-[490px] md:h-[540px] flex-1 min-h-[260px] bg-[#eef0f3] dark:bg-[#121216] overflow-hidden">
+        <div className="relative w-full h-[56vh] min-h-[380px] max-h-[580px] sm:aspect-[16/10] bg-[#eef0f3] dark:bg-[#121216] overflow-hidden">
           {/* Missing Location Warning Banner */}
           {hasNoAddress ? (
             <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 p-6 text-center bg-white dark:bg-black/70">
@@ -433,15 +433,12 @@ export const MapPreviewModal: React.FC<MapPreviewModalProps> = ({
                 <iframe
                   title={`Google Maps ${currentStore.storeCode}`}
                   src={mapData.url}
-                  width="100%"
-                  height="100%"
-                  style={{ border: 0 }}
                   allowFullScreen
                   loading="lazy"
                   sandbox="allow-scripts allow-same-origin allow-popups"
                   referrerPolicy="no-referrer"
                   onLoad={() => setIframeLoading(false)}
-                  className={`w-full h-full transition-opacity duration-200 ease-out ${
+                  className={`absolute inset-0 w-full h-full border-0 transition-opacity duration-200 ease-out ${
                     iframeLoading ? 'opacity-0' : 'opacity-100'
                   }`}
                 />
@@ -450,19 +447,21 @@ export const MapPreviewModal: React.FC<MapPreviewModalProps> = ({
           )}
         </div>
 
-        {/* Apple Liquid Glass Footer */}
-        <div className="px-5 sm:px-6 py-3.5 border-t border-black/[0.06] dark:border-white/10 flex items-center justify-between text-xs text-[#76767b] dark:text-[#a1a1a6] bg-[#fbfbfd]/80 dark:bg-white/[0.03]">
+        {/* Compact Utility Status Strip (zero duplicate address) */}
+        <div className="px-4 sm:px-6 py-2.5 flex items-center justify-between gap-3 text-xs text-[#6e6e73] dark:text-[#a1a1a6] bg-[#fbfbfd] dark:bg-[#242426] shrink-0">
           <div className="flex items-center gap-2 min-w-0">
             <span className="w-2 h-2 rounded-full bg-[#34c759] shadow-[0_0_6px_rgba(52,199,89,0.7)] shrink-0" />
-            <span className="truncate font-medium text-[#1d1d1f] dark:text-[#f5f5f7]">
-              {currentStore.address || mapData?.queryUsed || 'Vị trí đã định vị'}
+            <span className="truncate font-medium text-[#1d1d1f] dark:text-[#f5f5f7] tabular-nums">
+              {mapData?.isCoordinates
+                ? `Tọa độ ${mapData.queryUsed}`
+                : `${currentStore.storeCode}${currentStore.type ? ` · ${currentStore.type}` : ''} · Đã định vị`}
             </span>
           </div>
 
-          <div className="hidden sm:flex items-center gap-3 shrink-0 text-[11px] font-medium opacity-80">
-            <span>Cuộn chuột để thu phóng</span>
-            <span>•</span>
-            <span>Kéo giữ để di chuyển bản đồ</span>
+          <div className="hidden sm:flex items-center gap-2 shrink-0 text-[11px] font-medium text-[#86868b] dark:text-[#98989f]">
+            <span>Cuộn để thu phóng</span>
+            <span>·</span>
+            <span>Kéo để di chuyển</span>
           </div>
         </div>
         </>

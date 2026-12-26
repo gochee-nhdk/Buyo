@@ -168,10 +168,10 @@ export const AppleDatePicker: React.FC<AppleDatePickerProps> = ({
         aria-haspopup="dialog"
         onClick={() => setIsOpen((v) => !v)}
         className={cn(
-          'w-full h-9 px-3 rounded-xl bg-white dark:bg-[#1c1c1e] border text-[14px] sm:text-[13.5px] font-semibold tabular-nums text-[#1d1d1f] dark:text-[#f5f5f7] flex items-center justify-between gap-2 transition-[border-color,transform] duration-micro ease-spring active:scale-[0.99] outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/35 focus-visible:border-[#0071e3] cursor-pointer disabled:opacity-50',
+          'w-full h-9 px-3 rounded-xl border-0 text-[14px] sm:text-[13.5px] font-semibold tabular-nums text-[#1d1d1f] dark:text-[#f5f5f7] flex items-center justify-between gap-2 transition-[background-color,color,transform] duration-micro ease-spring active:scale-[0.99] outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/40 cursor-pointer disabled:opacity-50',
           isOpen
-            ? 'border-[#0071e3] ring-2 ring-[#0071e3]/20'
-            : 'border-black/12 dark:border-white/15 hover:border-black/25 dark:hover:border-white/25'
+            ? 'bg-[#0071e3]/12 dark:bg-[#0a84ff]/22 text-[#0071e3] dark:text-[#5ac8fa]'
+            : 'bg-[#f2f2f7] dark:bg-[#2c2c2e] hover:bg-[#e8e8ed] dark:hover:bg-[#3a3a3c]'
         )}
       >
         <span className={value ? 'text-[#1d1d1f] dark:text-[#f5f5f7]' : 'text-[#6e6e73] dark:text-[#98989f] font-normal'}>

@@ -139,17 +139,28 @@ export const AccountTableRow = React.memo<AccountTableRowProps>(({
       <td className="px-3.5 py-3 w-[176px] max-w-[176px] overflow-hidden">
         {item.password && item.password.trim() ? (
           <div className="flex items-center justify-between gap-1.5 min-w-0 w-full">
-            <QuickCopyChip
-              value={showPassword ? item.password : '••••••••'}
-              copyValue={item.password}
-              label="mật khẩu"
-              size="sm"
-              className="font-[450] min-w-0 flex-1 max-w-full"
-              textClassName={showPassword ? 'truncate leading-snug tracking-normal' : 'truncate leading-snug tracking-[0.14em] text-[12px]'}
-              title={showPassword ? `Nhấn để sao chép: ${item.password}` : 'Nhấn để sao chép Mật Khẩu'}
-              copied={copiedKey === `pass-${item.id}`}
-              onCopy={() => onCopy(item.password || '', 'mật khẩu', `pass-${item.id}`)}
-            />
+            <div className="min-w-0 flex-1 flex items-center">
+              <QuickCopyChip
+                value={showPassword ? item.password : '••••••••'}
+                displayContent={
+                  showPassword ? undefined : (
+                    <span className="inline-flex items-center gap-[3.5px] h-[18px]" aria-hidden="true">
+                      {Array.from({ length: 8 }).map((_, idx) => (
+                        <span key={idx} className="w-[4.5px] h-[4.5px] rounded-full bg-current shrink-0" />
+                      ))}
+                    </span>
+                  )
+                }
+                copyValue={item.password}
+                label="mật khẩu"
+                size="sm"
+                className="font-[450] max-w-full"
+                textClassName={showPassword ? 'truncate leading-snug tracking-normal' : 'leading-snug'}
+                title={showPassword ? `Nhấn để sao chép: ${item.password}` : 'Nhấn để sao chép Mật Khẩu'}
+                copied={copiedKey === `pass-${item.id}`}
+                onCopy={() => onCopy(item.password || '', 'mật khẩu', `pass-${item.id}`)}
+              />
+            </div>
             <button
               type="button"
               onClick={() => onTogglePassword(item.id)}

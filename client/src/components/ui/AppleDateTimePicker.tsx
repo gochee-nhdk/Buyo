@@ -341,9 +341,9 @@ export const AppleDateTimePicker: React.FC<AppleDateTimePickerProps> = ({
         </div>
       )}
 
-      {/* 3. Unified Apple 2027 Hairline Time Pill & Done Action Bar */}
+      {/* 3. Unified Apple 2027 Borderless Time Pill & Done Action Bar */}
       <div className={APPLE_CALENDAR_FOOTER_CLASS}>
-        <div className="h-9 px-2.5 rounded-[12px] bg-[#f5f5f7] dark:bg-[#2c2c2e] ring-1 ring-black/[0.06] dark:ring-white/[0.09] flex items-center">
+        <div className="h-9 px-2.5 rounded-[12px] bg-[#f2f2f7] dark:bg-[#2c2c2e] flex items-center">
           <SFClock size={13.5} className="text-[#0071e3] dark:text-[#4da6ff] mr-1.5 shrink-0" />
 
           <input
@@ -404,7 +404,7 @@ export const AppleDateTimePicker: React.FC<AppleDateTimePickerProps> = ({
             title="Phút (Gõ số hoặc phím Mũi tên Lên/Xuống)"
           />
 
-          <div className="flex flex-col ml-1.5 pl-1.5 border-l border-black/[0.08] dark:border-white/[0.1] gap-0.5">
+          <div className="flex flex-col ml-1.5 pl-1 gap-0.5">
             <button
               type="button"
               onClick={() => handleStepMinute(5)}
@@ -465,10 +465,10 @@ export const AppleDateTimePicker: React.FC<AppleDateTimePickerProps> = ({
         aria-expanded={isOpen}
         onClick={() => setIsOpen((prev) => !prev)}
         className={cn(
-          'w-full min-h-[44px] sm:min-h-0 flex items-center justify-between px-3.5 py-2.5 rounded-2xl text-[12.5px] font-medium active:scale-95 transition-[transform,background-color,border-color] duration-hover ease-spring cursor-pointer shadow-2xs focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa]',
-          'bg-white dark:bg-[#1c1c1e] border border-black/10 dark:border-white/12',
-          'text-[#1d1d1f] dark:text-[#f5f5f7] hover:border-black/20 dark:hover:border-white/25',
-          isOpen && 'border-[#0071e3] ring-2 ring-[#0071e3]/25 dark:border-[#4da6ff] dark:ring-[#4da6ff]/30'
+          'w-full min-h-[44px] sm:min-h-0 flex items-center justify-between px-3.5 py-2.5 rounded-2xl border-0 text-[12.5px] font-medium active:scale-95 transition-[transform,background-color,color] duration-hover ease-spring cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa]',
+          isOpen
+            ? 'bg-[#0071e3]/12 dark:bg-[#0a84ff]/22 text-[#0071e3] dark:text-[#5ac8fa]'
+            : 'bg-[#f2f2f7] dark:bg-[#2c2c2e] text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-[#e8e8ed] dark:hover:bg-[#3a3a3c]'
         )}
       >
         <span className="flex items-center gap-2 truncate">

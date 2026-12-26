@@ -1555,150 +1555,177 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
 
       {/* Compact Apple 2027 Solid-Surface Metric Strip (symmetric 2x2 on mobile, 4-col on desktop) */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-2.5">
-        {(
-          [
-            {
-              tab: 'due_today' as const,
-              label: 'Giao hôm nay',
-              value: String(metrics.dueToday),
-              unit: 'đơn',
-              Icon: SFClock,
-              activeCard: 'bg-[#fff6e8] dark:bg-[#2a2013] shadow-[0_4px_12px_-4px_rgba(0,0,0,0.07)] dark:shadow-[0_6px_18px_-6px_rgba(0,0,0,0.55)]',
-              iconIdle: 'bg-[#f59e0b]/14 text-[#b45309] dark:text-[#fbbf24]',
-              iconActive: 'bg-[#f59e0b] text-white',
-              valueColor: 'text-[#b45309] dark:text-[#fbbf24]',
-              isCurrency: false,
-              title: 'Nhấn để lọc các đơn giao hôm nay',
-            },
-            {
-              tab: 'overdue' as const,
-              label: 'Quá hạn chưa về',
-              value: String(metrics.overdue),
-              unit: 'đơn',
-              Icon: SFExclamationmarkTriangle,
-              activeCard: 'bg-[#fff0f0] dark:bg-[#2c1619] shadow-[0_4px_12px_-4px_rgba(0,0,0,0.07)] dark:shadow-[0_6px_18px_-6px_rgba(0,0,0,0.55)]',
-              iconIdle: 'bg-[#ff3b30]/14 text-[#d70015] dark:text-[#ff6961]',
-              iconActive: 'bg-[#ff3b30] text-white',
-              valueColor: 'text-[#d70015] dark:text-[#ff6961]',
-              isCurrency: false,
-              title: 'Nhấn để lọc các đơn quá hạn chưa về',
-            },
-            {
-              tab: 'upcoming' as const,
-              label: 'Chờ giao hàng',
-              value: String(metrics.upcoming),
-              unit: 'đơn',
-              Icon: SFShippingbox,
-              activeCard: 'bg-[#edf5ff] dark:bg-[#132336] shadow-[0_4px_12px_-4px_rgba(0,0,0,0.07)] dark:shadow-[0_6px_18px_-6px_rgba(0,0,0,0.55)]',
-              iconIdle: 'bg-[#0071e3]/13 text-[#0071e3] dark:text-[#5ac8fa]',
-              iconActive: 'bg-[#0071e3] dark:bg-[#0a84ff] text-white',
-              valueColor: 'text-[#0071e3] dark:text-[#5ac8fa]',
-              isCurrency: false,
-              title: 'Nhấn để lọc các đơn chờ giao hàng',
-            },
-            {
-              tab: 'action_needed' as const,
-              label: 'Giá trị chờ giao',
-              value: formatVND(metrics.openValue),
-              compactValue: formatCompactVND(metrics.openValue),
-              unit: '',
-              Icon: SFBanknote,
-              activeCard: 'bg-[#ecfaf2] dark:bg-[#12291f] shadow-[0_4px_12px_-4px_rgba(0,0,0,0.07)] dark:shadow-[0_6px_18px_-6px_rgba(0,0,0,0.55)]',
-              iconIdle: 'bg-[#10b981]/14 text-[#047857] dark:text-[#34d399]',
-              iconActive: 'bg-[#10b981] text-white',
-              valueColor: 'text-[#047857] dark:text-[#34d399]',
-              isCurrency: true,
-              title: `Nhấn để lọc tất cả đơn đang chờ xử lý: ${formatVND(metrics.openValue)}`,
-            },
-          ] as const
-        ).map((item) => {
-          const { tab, label, value, unit, Icon, activeCard, iconIdle, iconActive, valueColor, isCurrency, title } = item;
-          const compactValue = 'compactValue' in item ? item.compactValue : value;
-          const showCompactOnMobile = isCurrency && compactValue !== value;
-          const isActive = activeTab === tab;
+        {(() => {
+          const totalOpenCount = metrics.dueToday + metrics.overdue + metrics.upcoming;
+          const pct = (count: number) =>
+            totalOpenCount > 0 ? `${Math.round((count / totalOpenCount) * 100)}% đơn mở` : '0% đơn mở';
+
           return (
-            <button
-              key={tab}
-              type="button"
-              aria-pressed={isActive}
-              aria-label={`${label}: ${value}${unit ? ` ${unit}` : ''}`}
-              title={title}
-              onClick={() => {
-                setActiveTab((prev) => {
-                  const next = prev === tab ? 'all' : tab;
-                  if (next !== 'all' && searchQuery.trim()) {
-                    setSearchQuery('');
-                  }
-                  return next;
-                });
-              }}
-              className={cn(
-                'group relative h-full flex items-center gap-2 sm:gap-3 px-2.5 py-2 sm:px-3.5 sm:py-2.5 rounded-[18px] border-0 text-left select-none touch-manipulation cursor-pointer min-w-0 transition-[transform,background-color] duration-micro ease-spring active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa] focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#070709]',
-                isActive
-                  ? activeCard
-                  : 'bg-[var(--fm-surface-card)] shadow-[var(--fm-shadow-sm),0_0_0_1px_rgba(15,23,42,0.06)] dark:shadow-[var(--fm-shadow-sm),0_0_0_1px_rgba(255,255,255,0.08)] hover:bg-[var(--fm-surface-row-hover)]'
-              )}
-            >
-              <span
-                aria-hidden="true"
+            [
+              {
+                tab: 'due_today' as const,
+                label: 'Giao hôm nay',
+                value: String(metrics.dueToday),
+                unit: 'đơn',
+                contextLabel: pct(metrics.dueToday),
+                activePillClass: 'bg-[#f59e0b]/16 text-[#b45309] dark:bg-[#f59e0b]/24 dark:text-[#fbbf24]',
+                Icon: SFClock,
+                activeCard: 'bg-[#fff6e8] dark:bg-[#2a2013] shadow-[0_4px_12px_-4px_rgba(0,0,0,0.07)] dark:shadow-[0_6px_18px_-6px_rgba(0,0,0,0.55)]',
+                iconIdle: 'bg-[#f59e0b]/14 text-[#b45309] dark:text-[#fbbf24]',
+                iconActive: 'bg-[#f59e0b] text-white',
+                valueColor: 'text-[#b45309] dark:text-[#fbbf24]',
+                isCurrency: false,
+                title: 'Nhấn để lọc các đơn giao hôm nay',
+              },
+              {
+                tab: 'overdue' as const,
+                label: 'Quá hạn chưa về',
+                value: String(metrics.overdue),
+                unit: 'đơn',
+                contextLabel: metrics.overdue === 0 ? 'Không trễ' : pct(metrics.overdue),
+                activePillClass: 'bg-[#ff3b30]/16 text-[#d70015] dark:bg-[#ff453a]/24 dark:text-[#ff6961]',
+                Icon: SFExclamationmarkTriangle,
+                activeCard: 'bg-[#fff0f0] dark:bg-[#2c1619] shadow-[0_4px_12px_-4px_rgba(0,0,0,0.07)] dark:shadow-[0_6px_18px_-6px_rgba(0,0,0,0.55)]',
+                iconIdle: 'bg-[#ff3b30]/14 text-[#d70015] dark:text-[#ff6961]',
+                iconActive: 'bg-[#ff3b30] text-white',
+                valueColor: 'text-[#d70015] dark:text-[#ff6961]',
+                isCurrency: false,
+                title: 'Nhấn để lọc các đơn quá hạn chưa về',
+              },
+              {
+                tab: 'upcoming' as const,
+                label: 'Chờ giao hàng',
+                value: String(metrics.upcoming),
+                unit: 'đơn',
+                contextLabel: pct(metrics.upcoming),
+                activePillClass: 'bg-[#0071e3]/15 text-[#0071e3] dark:bg-[#0a84ff]/24 dark:text-[#5ac8fa]',
+                Icon: SFShippingbox,
+                activeCard: 'bg-[#edf5ff] dark:bg-[#132336] shadow-[0_4px_12px_-4px_rgba(0,0,0,0.07)] dark:shadow-[0_6px_18px_-6px_rgba(0,0,0,0.55)]',
+                iconIdle: 'bg-[#0071e3]/13 text-[#0071e3] dark:text-[#5ac8fa]',
+                iconActive: 'bg-[#0071e3] dark:bg-[#0a84ff] text-white',
+                valueColor: 'text-[#0071e3] dark:text-[#5ac8fa]',
+                isCurrency: false,
+                title: 'Nhấn để lọc các đơn chờ giao hàng',
+              },
+              {
+                tab: 'action_needed' as const,
+                label: 'Giá trị chờ giao',
+                value: formatVND(metrics.openValue),
+                compactValue: formatCompactVND(metrics.openValue),
+                unit: '',
+                contextLabel: `${metrics.actionNeeded} đơn mở`,
+                activePillClass: 'bg-[#10b981]/16 text-[#047857] dark:bg-[#10b981]/24 dark:text-[#34d399]',
+                Icon: SFBanknote,
+                activeCard: 'bg-[#ecfaf2] dark:bg-[#12291f] shadow-[0_4px_12px_-4px_rgba(0,0,0,0.07)] dark:shadow-[0_6px_18px_-6px_rgba(0,0,0,0.55)]',
+                iconIdle: 'bg-[#10b981]/14 text-[#047857] dark:text-[#34d399]',
+                iconActive: 'bg-[#10b981] text-white',
+                valueColor: 'text-[#047857] dark:text-[#34d399]',
+                isCurrency: true,
+                title: `Nhấn để lọc tất cả đơn đang chờ xử lý: ${formatVND(metrics.openValue)}`,
+              },
+            ] as const
+          ).map((item) => {
+            const { tab, label, value, unit, contextLabel, activePillClass, Icon, activeCard, iconIdle, iconActive, valueColor, isCurrency, title } = item;
+            const compactValue = 'compactValue' in item ? item.compactValue : value;
+            const showCompactOnMobile = isCurrency && compactValue !== value;
+            const isActive = activeTab === tab;
+            return (
+              <button
+                key={tab}
+                type="button"
+                aria-pressed={isActive}
+                aria-label={`${label}: ${value}${unit ? ` ${unit}` : ''}`}
+                title={title}
+                onClick={() => {
+                  setActiveTab((prev) => {
+                    const next = prev === tab ? 'all' : tab;
+                    if (next !== 'all' && searchQuery.trim()) {
+                      setSearchQuery('');
+                    }
+                    return next;
+                  });
+                }}
                 className={cn(
-                  'w-8 h-8 rounded-[10px] flex items-center justify-center shrink-0 transition-[background-color,color] duration-micro',
-                  isActive ? iconActive : iconIdle
+                  'group relative h-full flex items-center justify-between gap-2 sm:gap-3 px-2.5 py-2 sm:px-3.5 sm:py-2.5 rounded-[18px] border-0 text-left select-none touch-manipulation cursor-pointer min-w-0 transition-[transform,background-color] duration-micro ease-spring active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa] focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#070709]',
+                  isActive
+                    ? activeCard
+                    : 'bg-[var(--fm-surface-card)] shadow-[var(--fm-shadow-sm)] hover:bg-[var(--fm-surface-row-hover)]'
                 )}
               >
-                <Icon size={15} />
-              </span>
-              <div className="min-w-0 flex-1">
-                <div
-                  className={cn(
-                    'text-[11.5px] tracking-[-0.01em] truncate leading-tight',
-                    isActive
-                      ? 'font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]'
-                      : 'font-medium text-[#6e6e73] dark:text-[#a1a1a6] group-hover:text-[#1d1d1f] dark:group-hover:text-[#f5f5f7]'
-                  )}
-                >
-                  {label}
-                </div>
-                <div className="mt-0.5 flex items-baseline gap-1 min-w-0">
-                  {showCompactOnMobile ? (
-                    <>
-                      <span
-                        className={cn(
-                          'sm:hidden font-bold tracking-[-0.02em] tabular-nums leading-tight text-[18px] whitespace-nowrap',
-                          valueColor
-                        )}
-                      >
-                        {compactValue}
-                      </span>
-                      <span
-                        className={cn(
-                          'hidden sm:inline font-bold tracking-[-0.02em] tabular-nums leading-tight text-[18px] sm:text-[20px] truncate',
-                          valueColor
-                        )}
-                      >
-                        {value}
-                      </span>
-                    </>
-                  ) : (
-                    <span
+                <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      'w-8 h-8 rounded-[10px] flex items-center justify-center shrink-0 transition-[background-color,color] duration-micro',
+                      isActive ? iconActive : iconIdle
+                    )}
+                  >
+                    <Icon size={15} />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div
                       className={cn(
-                        'font-bold tracking-[-0.02em] tabular-nums leading-tight text-[18px] sm:text-[20px] truncate',
-                        valueColor
+                        'text-[11.5px] tracking-[-0.01em] truncate leading-tight',
+                        isActive
+                          ? 'font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]'
+                          : 'font-medium text-[#6e6e73] dark:text-[#a1a1a6] group-hover:text-[#1d1d1f] dark:group-hover:text-[#f5f5f7]'
                       )}
                     >
-                      {value}
-                    </span>
-                  )}
-                  {unit && (
-                    <span className="text-[11.5px] font-medium text-[#86868b] dark:text-[#8e8e93] leading-none shrink-0">
-                      {unit}
-                    </span>
-                  )}
+                      {label}
+                    </div>
+                    <div className="mt-0.5 flex items-baseline gap-1 min-w-0">
+                      {showCompactOnMobile ? (
+                        <>
+                          <span
+                            className={cn(
+                              'sm:hidden font-bold tracking-[-0.02em] tabular-nums leading-tight text-[18px] whitespace-nowrap',
+                              valueColor
+                            )}
+                          >
+                            {compactValue}
+                          </span>
+                          <span
+                            className={cn(
+                              'hidden sm:inline font-bold tracking-[-0.02em] tabular-nums leading-tight text-[18px] sm:text-[20px] truncate',
+                              valueColor
+                            )}
+                          >
+                            {value}
+                          </span>
+                        </>
+                      ) : (
+                        <span
+                          className={cn(
+                            'font-bold tracking-[-0.02em] tabular-nums leading-tight text-[18px] sm:text-[20px] truncate',
+                            valueColor
+                          )}
+                        >
+                          {value}
+                        </span>
+                      )}
+                      {unit && (
+                        <span className="text-[11.5px] font-medium text-[#86868b] dark:text-[#8e8e93] leading-none shrink-0">
+                          {unit}
+                        </span>
+                      )}
+                    </div>
+                  </div>
                 </div>
-              </div>
-            </button>
-          );
-        })}
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    'hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold tabular-nums whitespace-nowrap shrink-0 transition-colors duration-micro',
+                    isActive
+                      ? activePillClass
+                      : 'bg-black/[0.045] dark:bg-white/[0.07] text-[#6e6e73] dark:text-[#a1a1a6] group-hover:bg-black/[0.07] dark:group-hover:bg-white/[0.11]'
+                  )}
+                >
+                  {isActive ? 'Đang lọc' : contextLabel}
+                </span>
+              </button>
+            );
+          });
+        })()}
       </div>
 
       {/* Full Bulk PO Dropzone shown inline ONLY when workspace is empty */}

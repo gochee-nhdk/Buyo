@@ -255,8 +255,11 @@ export const POFolderBar: React.FC<POFolderBarProps> = React.memo(
 
     useEffect(() => () => clearDragAutoOpen(), [clearDragAutoOpen]);
 
-    // Zone 1 quick-switch folders: up to 4 pinned favorites + currently active unpinned folder
+    // Zone 1 quick-switch folders: show all directly when <= 4; otherwise up to 4 pinned + active unpinned
     const quickSwitchFolders = useMemo(() => {
+      if (folders.length <= MAX_QUICK_PINNED) {
+        return folders;
+      }
       const pinned = folders.filter((f) => f.pinned);
       const selected = pinned.slice(0, MAX_QUICK_PINNED);
       if (activeFolderId !== 'all' && activeFolderId !== 'unassigned') {
@@ -267,6 +270,9 @@ export const POFolderBar: React.FC<POFolderBarProps> = React.memo(
       }
       return selected;
     }, [folders, activeFolderId]);
+
+    const showManagerTrigger =
+      folders.length > MAX_QUICK_PINNED || quickSwitchFolders.length < folders.length;
 
     // Zone 2 grouped folders inside Folder Manager Popover
     const { pinnedList, otherList } = useMemo(() => {
@@ -443,7 +449,7 @@ export const POFolderBar: React.FC<POFolderBarProps> = React.memo(
           onDragLeave={(e) => handleDragLeave(e, `mgr:${folder.id}`)}
           onDrop={(e) => handleDrop(e, folder.id)}
           className={cn(
-            'group/row flex items-center gap-1.5 px-2 py-1.5 rounded-[12px] transition-[background-color,color,transform,box-shadow] duration-micro ease-spring',
+            'relative group/row flex items-center gap-2.5 px-2.5 h-10 rounded-[12px] transition-[background-color,color,transform,box-shadow] duration-micro ease-spring',
             isDragTarget
               ? 'ring-2 ring-[#0071e3] dark:ring-[#2997ff] bg-[#0071e3]/12 dark:bg-[#0a84ff]/20'
               : isActive
@@ -457,16 +463,16 @@ export const POFolderBar: React.FC<POFolderBarProps> = React.memo(
               onSelectFolder(folder.id);
               closeManager();
             }}
-            className="flex-1 min-w-0 flex items-center gap-2 text-left cursor-pointer focus-visible:outline-none"
+            className="flex-1 min-w-0 h-full flex items-center gap-2.5 text-left cursor-pointer focus-visible:outline-none"
           >
             <span
               aria-hidden="true"
-              className="w-2.5 h-2.5 rounded-full shrink-0 ring-1 ring-black/[0.08] dark:ring-white/[0.14]"
+              className="w-2.5 h-2.5 rounded-full shrink-0"
               style={{ backgroundColor: folder.color || '#0071e3' }}
             />
             <span
               className={cn(
-                'truncate text-[13px]',
+                'flex-1 min-w-0 truncate text-[13px]',
                 isActive
                   ? 'font-semibold text-[#0066cc] dark:text-[#64d2ff]'
                   : 'font-medium text-[#1d1d1f] dark:text-[#f5f5f7]'
@@ -474,27 +480,36 @@ export const POFolderBar: React.FC<POFolderBarProps> = React.memo(
             >
               {folder.name}
             </span>
-            {urgentCount > 0 && (
-              <span
-                title={`${urgentCount} đơn cần chú ý`}
-                className="shrink-0 px-1.5 py-0.5 rounded-full bg-rose-500/12 dark:bg-rose-500/20 text-[#d70015] dark:text-[#ff6961] text-[10.5px] font-semibold tabular-nums"
-              >
-                {urgentCount} gấp
+            <span className="shrink-0 inline-flex items-center gap-1.5">
+              {urgentCount > 0 && (
+                <span
+                  title={`${urgentCount} đơn cần chú ý`}
+                  className="shrink-0 px-1.5 py-0.5 rounded-full bg-rose-500/12 dark:bg-rose-500/20 text-[#d70015] dark:text-[#ff6961] text-[10.5px] font-semibold tabular-nums"
+                >
+                  {urgentCount} gấp
+                </span>
+              )}
+              <span className="shrink-0 min-w-[22px] h-[20px] px-1.5 inline-flex items-center justify-center rounded-full bg-black/[0.055] dark:bg-white/[0.09] text-[#555558] dark:text-[#c7c7cc] text-[11px] font-semibold tabular-nums">
+                {stat.total}
               </span>
-            )}
-            <span className="ml-auto shrink-0 min-w-[20px] h-[20px] px-1.5 inline-flex items-center justify-center rounded-full bg-black/[0.055] dark:bg-white/[0.09] text-[#555558] dark:text-[#c7c7cc] text-[11px] font-semibold tabular-nums">
-              {stat.total}
+              <span className="w-3.5 shrink-0 inline-flex items-center justify-center" aria-hidden="true">
+                {isActive && (
+                  <SFCheckmark
+                    size={11}
+                    className="text-[#0071e3] dark:text-[#64d2ff]"
+                  />
+                )}
+              </span>
             </span>
-            {isActive && (
-              <SFCheckmark
-                size={11}
-                className="shrink-0 text-[#0071e3] dark:text-[#64d2ff]"
-              />
-            )}
           </button>
 
-          {/* Inline quick-action buttons (hover/focus visible, zero nested submenus) */}
-          <div className="flex items-center gap-0.5 shrink-0 opacity-80 sm:opacity-0 sm:group-hover/row:opacity-100 sm:group-focus-within/row:opacity-100 transition-opacity duration-micro">
+          {/* Overlaid floating quick-action buttons on desktop (zero dead whitespace when idle) */}
+          <div
+            className={cn(
+              'absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center gap-0.5 pl-4 rounded-r-[10px] bg-gradient-to-l from-white via-white to-transparent dark:from-[#2c2c2e] dark:via-[#2c2c2e] opacity-0 pointer-events-none group-hover/row:opacity-100 group-hover/row:pointer-events-auto group-focus-within/row:opacity-100 group-focus-within/row:pointer-events-auto [@media(hover:none)]:static [@media(hover:none)]:translate-y-0 [@media(hover:none)]:pl-0 [@media(hover:none)]:bg-none [@media(hover:none)]:opacity-100 [@media(hover:none)]:pointer-events-auto transition-opacity duration-micro',
+              isActive && 'from-[#edf5fd] via-[#edf5fd] dark:from-[#1d2d40] dark:via-[#1d2d40]'
+            )}
+          >
             {onTogglePinFolder && (
               <button
                 type="button"
@@ -642,11 +657,8 @@ export const POFolderBar: React.FC<POFolderBarProps> = React.memo(
                 >
                   <span
                     aria-hidden="true"
-                    className={cn(
-                      'w-2 h-2 rounded-full shrink-0',
-                      isActive ? 'ring-1 ring-white/80' : ''
-                    )}
-                    style={{ backgroundColor: folder.color || '#0071e3' }}
+                    className="w-2 h-2 rounded-full shrink-0"
+                    style={{ backgroundColor: isActive ? '#ffffff' : (folder.color || '#0071e3') }}
                   />
                   {folder.pinned && (
                     <SFPinFill
@@ -693,8 +705,8 @@ export const POFolderBar: React.FC<POFolderBarProps> = React.memo(
             );
           })}
 
-          {/* Zone 2: Unified Searchable Folder Picker & Manager Popover Trigger */}
-          {folders.length > 0 && (
+          {/* Zone 2: Unified Searchable Folder Picker & Manager Popover Trigger (only when > 4 folders or overflow) */}
+          {showManagerTrigger && (
             <button
               ref={managerTriggerRef}
               type="button"
@@ -713,7 +725,7 @@ export const POFolderBar: React.FC<POFolderBarProps> = React.memo(
                 dragOverTarget === '__manager__'
                   ? DRAG_TARGET_CLASS
                   : managerOpen
-                  ? 'bg-[#1d1d1f] dark:bg-[#f5f5f7] text-white dark:text-[#1d1d1f] font-semibold border-0 shadow-xs'
+                  ? 'bg-[#0071e3]/12 dark:bg-[#0a84ff]/22 text-[#0071e3] dark:text-[#5ac8fa] font-semibold border-0'
                   : RESTING_PILL_CLASS
               )}
             >
@@ -721,16 +733,16 @@ export const POFolderBar: React.FC<POFolderBarProps> = React.memo(
                 size={13}
                 className={
                   managerOpen
-                    ? 'text-white/90 dark:text-[#1d1d1f]'
+                    ? 'text-[#0071e3] dark:text-[#5ac8fa]'
                     : 'text-[#0071e3] dark:text-[#2997ff]'
                 }
               />
-              <span>Thư mục</span>
+              <span>Tất cả thư mục</span>
               <span
                 className={cn(
                   'min-w-[19px] h-[19px] px-1.5 inline-flex items-center justify-center rounded-full text-[11px] font-semibold tabular-nums',
                   managerOpen
-                    ? 'bg-white/20 dark:bg-black/15 text-white dark:text-[#1d1d1f]'
+                    ? 'bg-[#0071e3]/16 dark:bg-[#0a84ff]/28 text-[#0071e3] dark:text-[#5ac8fa]'
                     : RESTING_BADGE_CLASS
                 )}
               >
@@ -777,7 +789,7 @@ export const POFolderBar: React.FC<POFolderBarProps> = React.memo(
                 transformOrigin: `${managerCoords.originX} ${managerCoords.originY}`,
               }}
               className={cn(
-                'w-[320px] max-w-[calc(100vw-2rem)] flex flex-col rounded-[20px] bg-white dark:bg-[#1c1c1e] ring-1 ring-black/[0.08] dark:ring-white/[0.12] shadow-[0_20px_54px_rgba(0,0,0,0.14),0_4px_16px_rgba(0,0,0,0.06)] dark:shadow-[0_24px_64px_rgba(0,0,0,0.68)] overflow-hidden select-none',
+                'w-[320px] max-w-[calc(100vw-2rem)] flex flex-col rounded-[20px] bg-white dark:bg-[#1c1c1e] shadow-[0_20px_54px_rgba(0,0,0,0.14),0_4px_16px_rgba(0,0,0,0.06)] dark:shadow-[0_24px_64px_rgba(0,0,0,0.68)] overflow-hidden select-none',
                 isManagerExiting
                   ? 'apple-popover-exit pointer-events-none'
                   : 'apple-popover-enter pointer-events-auto'
@@ -785,7 +797,7 @@ export const POFolderBar: React.FC<POFolderBarProps> = React.memo(
             >
               {/* Instant Search Bar (shown when >= 4 folders) */}
               {folders.length >= 4 && (
-                <div className="p-2.5 pb-2 border-b border-black/[0.06] dark:border-white/[0.08]">
+                <div className="p-2.5 pb-1.5">
                   <div className="relative">
                     <SFMagnifyingglass
                       size={13}
@@ -798,7 +810,7 @@ export const POFolderBar: React.FC<POFolderBarProps> = React.memo(
                       onChange={(e) => setManagerSearch(e.target.value)}
                       placeholder="Tìm thư mục..."
                       aria-label="Tìm thư mục"
-                      className="w-full h-9 pl-8 pr-3 rounded-[12px] bg-[#f5f5f7] dark:bg-[#2c2c2e] border border-black/[0.06] dark:border-white/[0.08] focus:bg-white dark:focus:bg-[#1c1c1e] focus:border-[#0071e3] dark:focus:border-[#0a84ff] focus:ring-[3px] focus:ring-[#0071e3]/15 outline-none text-[16px] sm:text-[13px] text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#86868b] dark:placeholder:text-[#98989f] transition-colors duration-micro"
+                      className="w-full h-9 pl-8 pr-3 rounded-[12px] bg-[#f5f5f7] dark:bg-[#2c2c2e] border-0 focus:bg-[#ededf0] dark:focus:bg-[#363638] focus-visible:ring-2 focus-visible:ring-[#0071e3]/35 outline-none text-[16px] sm:text-[13px] text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#86868b] dark:placeholder:text-[#98989f] transition-colors duration-micro"
                     />
                   </div>
                 </div>
@@ -834,7 +846,7 @@ export const POFolderBar: React.FC<POFolderBarProps> = React.memo(
               </div>
 
               {/* Sticky Bottom CTA */}
-              <div className="p-2 border-t border-black/[0.06] dark:border-white/[0.08] bg-[#f5f5f7]/60 dark:bg-[#2c2c2e]/50">
+              <div className="p-2 bg-[#f5f5f7] dark:bg-[#242426]">
                 <button
                   type="button"
                   onClick={() => {
@@ -844,7 +856,7 @@ export const POFolderBar: React.FC<POFolderBarProps> = React.memo(
                   className="w-full h-9 px-3 rounded-[12px] inline-flex items-center justify-center gap-1.5 text-[12.5px] font-semibold text-[#0071e3] dark:text-[#409cff] hover:bg-[#0071e3]/10 dark:hover:bg-[#0a84ff]/16 transition-[background-color,transform] duration-micro ease-spring active:scale-[0.98] cursor-pointer"
                 >
                   <SFFolderBadgePlus size={13.5} />
-                  <span>+ Tạo thư mục mới</span>
+                  <span>Tạo thư mục mới</span>
                 </button>
               </div>
             </div>,
@@ -869,7 +881,7 @@ export const POFolderBar: React.FC<POFolderBarProps> = React.memo(
                 zIndex: zIndexTokens.dropdown,
               }}
               className={cn(
-                'w-[208px] rounded-[16px] bg-white dark:bg-[#242426] border border-black/[0.08] dark:border-white/[0.12] shadow-fm-modal p-1.5',
+                'w-[208px] rounded-[16px] bg-white dark:bg-[#242426] shadow-fm-modal p-1.5',
                 renderedMenu.placement === 'top' ? 'origin-bottom-right' : 'origin-top-right',
                 isMenuExiting ? 'apple-popover-exit' : 'apple-popover-enter'
               )}
@@ -908,7 +920,7 @@ export const POFolderBar: React.FC<POFolderBarProps> = React.memo(
                 </button>
               )}
 
-              <div className="my-1 border-t border-black/[0.06] dark:border-white/[0.08]" />
+              <div className="my-1" />
 
               <button
                 type="button"

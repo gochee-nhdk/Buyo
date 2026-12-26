@@ -443,12 +443,12 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
         transformOrigin: `${coords.originX} ${coords.originY}`,
       }}
       className={cn(
-        'overflow-y-auto overscroll-contain apple-thin-scrollbar rounded-[18px] bg-white dark:bg-[#1c1c1e] border border-black/[0.09] dark:border-white/[0.14] shadow-fm-popover dark:shadow-fm-popover-dark p-2.5 select-none',
+        'overflow-y-auto overscroll-contain apple-thin-scrollbar rounded-[18px] bg-white dark:bg-[#1c1c1e] shadow-fm-popover dark:shadow-fm-popover-dark p-2.5 select-none',
         isExiting ? 'apple-popover-exit pointer-events-none' : 'apple-popover-enter pointer-events-auto'
       )}
     >
       {/* Compact Apple HIG Segmented Sort Control with 120fps Physics Spring Pill */}
-      <div className="mb-1.5 pb-1.5 border-b border-black/[0.07] dark:border-white/[0.09]">
+      <div className="mb-2">
         <PopoverSortSegmented
           ariaLabel={`Sắp xếp ${ARIA_LABELS[activeKey]}`}
           currentSortMode={currentSortMode}
@@ -492,7 +492,7 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
               </span>
             </button>
           ))}
-          <div className="pt-1.5 mt-1.5 border-t border-black/[0.07] dark:border-white/[0.09]">
+          <div className="pt-1.5 mt-1.5">
             <button
               type="button"
               onClick={() => setOnlyNeedsReview(!onlyNeedsReview)}
@@ -618,16 +618,16 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
                 type="button"
                 onClick={() => setPickingEnd('from')}
                 className={cn(
-                  'px-2.5 py-1.5 rounded-[10px] bg-[#f5f5f7] dark:bg-[#2c2c2e] border text-left transition-[border-color,background-color] duration-micro cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/45',
+                  'px-2.5 py-1.5 rounded-[10px] border-0 text-left transition-[background-color,color] duration-micro cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/45',
                   pickingEnd === 'from'
-                    ? 'bg-white dark:bg-[#1c1c1e] border-[#0071e3] ring-2 ring-[#0071e3]/15'
-                    : 'border-transparent hover:border-black/[0.1] dark:hover:border-white/[0.12]'
+                    ? 'bg-[#0071e3]/12 dark:bg-[#0a84ff]/22'
+                    : 'bg-[#f2f2f7] dark:bg-[#2c2c2e] hover:bg-[#e8e8ed] dark:hover:bg-[#3a3a3c]'
                 )}
               >
-                <div className="text-[10px] font-semibold text-[#6e6e73] dark:text-[#98989d]">
+                <div className={cn('text-[10px] font-semibold', pickingEnd === 'from' ? 'text-[#0071e3] dark:text-[#5ac8fa]' : 'text-[#6e6e73] dark:text-[#98989d]')}>
                   Từ ngày
                 </div>
-                <div className="text-[12px] font-bold tabular-nums text-[#1d1d1f] dark:text-[#f5f5f7]">
+                <div className={cn('text-[12px] font-bold tabular-nums', pickingEnd === 'from' ? 'text-[#0066cc] dark:text-[#64d2ff]' : 'text-[#1d1d1f] dark:text-[#f5f5f7]')}>
                   {dateFrom ? formatISODateVi(dateFrom) : 'Chọn ngày'}
                 </div>
               </button>
@@ -635,16 +635,16 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
                 type="button"
                 onClick={() => setPickingEnd('to')}
                 className={cn(
-                  'px-2.5 py-1.5 rounded-[10px] bg-[#f5f5f7] dark:bg-[#2c2c2e] border text-left transition-[border-color,background-color] duration-micro cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/45',
+                  'px-2.5 py-1.5 rounded-[10px] border-0 text-left transition-[background-color,color] duration-micro cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/45',
                   pickingEnd === 'to'
-                    ? 'bg-white dark:bg-[#1c1c1e] border-[#0071e3] ring-2 ring-[#0071e3]/15'
-                    : 'border-transparent hover:border-black/[0.1] dark:hover:border-white/[0.12]'
+                    ? 'bg-[#0071e3]/12 dark:bg-[#0a84ff]/22'
+                    : 'bg-[#f2f2f7] dark:bg-[#2c2c2e] hover:bg-[#e8e8ed] dark:hover:bg-[#3a3a3c]'
                 )}
               >
-                <div className="text-[10px] font-semibold text-[#6e6e73] dark:text-[#98989d]">
+                <div className={cn('text-[10px] font-semibold', pickingEnd === 'to' ? 'text-[#0071e3] dark:text-[#5ac8fa]' : 'text-[#6e6e73] dark:text-[#98989d]')}>
                   Đến ngày
                 </div>
-                <div className="text-[12px] font-bold tabular-nums text-[#1d1d1f] dark:text-[#f5f5f7]">
+                <div className={cn('text-[12px] font-bold tabular-nums', pickingEnd === 'to' ? 'text-[#0066cc] dark:text-[#64d2ff]' : 'text-[#1d1d1f] dark:text-[#f5f5f7]')}>
                   {dateTo ? formatISODateVi(dateTo) : 'Chọn ngày'}
                 </div>
               </button>
@@ -784,7 +784,7 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
             )}
 
             {/* Action Bar: Instant Done + Clear */}
-            <div className="flex items-center justify-between gap-1.5 pt-1.5 border-t border-black/[0.06] dark:border-white/[0.08]">
+            <div className="flex items-center justify-between gap-1.5 pt-2">
               <span className="text-[10.5px] text-[#6e6e73] dark:text-[#98989d] truncate">
                 {pickingEnd === 'to' && dateFrom
                   ? 'Chọn ngày kết thúc'
@@ -843,7 +843,7 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
             })}
 
             {/* Drill-In Custom Date Range Trigger */}
-            <div className="pt-1.5 mt-1 border-t border-black/[0.06] dark:border-white/[0.08]">
+            <div className="pt-1.5 mt-1">
               <button
                 type="button"
                 onClick={() => setShowCustomCalendar(true)}
@@ -915,7 +915,7 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
               </button>
             );
           })}
-          <div className="pt-1.5 mt-1.5 border-t border-black/[0.07] dark:border-white/[0.09] space-y-0.5">
+          <div className="pt-1.5 mt-1.5 space-y-0.5">
             <button
               type="button"
               onClick={() => setCheckFilter(checkFilter === 'unchecked' ? 'all' : 'unchecked')}

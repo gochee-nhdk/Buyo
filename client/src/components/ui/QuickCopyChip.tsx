@@ -6,6 +6,8 @@ import { cn } from '@/lib/utils';
 export interface QuickCopyChipProps {
   /** Text displayed on the chip */
   value: string;
+  /** Optional rich visual content rendered inside the chip (preserves value/copyValue/a11y) */
+  displayContent?: React.ReactNode;
   /** Optional raw value copied to clipboard (defaults to `value`, e.g. digits after "PO-") */
   copyValue?: string;
   label: string;
@@ -51,6 +53,7 @@ async function copyTextSafe(text: string): Promise<boolean> {
 
 export const QuickCopyChip: React.FC<QuickCopyChipProps> = React.memo(({
   value,
+  displayContent,
   copyValue,
   label,
   size = 'sm',
@@ -105,7 +108,7 @@ export const QuickCopyChip: React.FC<QuickCopyChipProps> = React.memo(({
       ? 'px-1.5 py-0.5 -ml-1.5 text-[11.5px] rounded-[7px] gap-1'
       : size === 'md'
       ? 'px-2 py-0.5 -ml-1 text-[17px] font-bold tracking-tight rounded-[10px] gap-1.5'
-      : 'px-1.5 py-0.5 -ml-1.5 text-[13px] font-semibold rounded-[8px] gap-1.5';
+      : 'px-2 py-0.5 -ml-2 text-[13px] font-semibold rounded-[8px] gap-1.5';
 
   const iconSize = size === 'xs' ? 10 : size === 'md' ? 14 : 11.5;
 
@@ -116,7 +119,7 @@ export const QuickCopyChip: React.FC<QuickCopyChipProps> = React.memo(({
       title={title ?? `Nhấn để sao chép ${label}: ${payload}`}
       aria-label={`Sao chép ${label} ${payload}`}
       className={cn(
-        'group/copy inline-flex items-center cursor-pointer select-none border-0 transition-[background-color,color,transform] duration-micro ease-spring active:scale-[0.97] outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/40 touch-manipulation',
+        'group/copy w-fit inline-flex items-center cursor-pointer select-none border-0 transition-[background-color,color,transform] duration-micro ease-spring active:scale-[0.97] outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/40 touch-manipulation',
         !noTruncate && 'max-w-full',
         mono && 'tabular-nums',
         sizeStyles,
@@ -126,25 +129,33 @@ export const QuickCopyChip: React.FC<QuickCopyChipProps> = React.memo(({
           'bg-[#34c759]/14 dark:bg-[#30d158]/20 text-[#0f7a3a] dark:text-[#5de47a] font-semibold hover:bg-[#34c759]/18 dark:hover:bg-[#30d158]/24 hover:text-[#0f7a3a] dark:hover:text-[#5de47a]'
       )}
     >
-      <span className={cn(noTruncate ? 'whitespace-nowrap' : 'truncate', textClassName)}>
-        {displayText}
-      </span>
-      {isCopied ? (
-        <SFCheckmark
-          size={iconSize}
-          className="shrink-0 text-[#34c759] dark:text-[#5de47a] transition-transform duration-micro ease-spring scale-105"
-        />
+      {displayContent ? (
+        <span className={cn('inline-flex items-center shrink-0', textClassName)}>
+          {displayContent}
+        </span>
       ) : (
-        <SFSquareOnSquare
-          size={iconSize}
-          className={cn(
-            'shrink-0 text-current transition-opacity duration-micro',
-            alwaysShowIcon
-              ? 'opacity-45 group-hover/copy:opacity-100'
-              : 'opacity-0 group-hover/copy:opacity-100 [@media(hover:none)]:opacity-55'
-          )}
-        />
+        <span className={cn(noTruncate ? 'whitespace-nowrap' : 'truncate', textClassName)}>
+          {displayText}
+        </span>
       )}
+      <span className="inline-flex items-center justify-center shrink-0">
+        {isCopied ? (
+          <SFCheckmark
+            size={iconSize}
+            className="shrink-0 text-[#34c759] dark:text-[#5de47a]"
+          />
+        ) : (
+          <SFSquareOnSquare
+            size={iconSize}
+            className={cn(
+              'shrink-0 text-current transition-opacity duration-micro',
+              alwaysShowIcon
+                ? 'opacity-45 group-hover/copy:opacity-100'
+                : 'opacity-0 group-hover/copy:opacity-100 [@media(hover:none)]:opacity-55'
+            )}
+          />
+        )}
+      </span>
     </button>
   );
 });

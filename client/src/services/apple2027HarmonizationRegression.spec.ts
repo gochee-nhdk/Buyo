@@ -148,14 +148,15 @@ describe('Apple 2027 UX/UI Harmonization and 60-120 FPS Polish Regression Suite'
       expect(formatCalendarISO(2026, 11, 26)).toBe('2026-12-26');
     });
 
-    it('applies unified Today highlight ring and Selected Apple Blue pill styling', () => {
+    it('applies unified borderless Today highlight pill and Selected Apple Blue pill styling', () => {
       const todayClass = getAppleCalendarDayClass({
         inMonth: true,
         isSelected: false,
         isToday: true,
       });
-      expect(todayClass).toContain('bg-[#0071e3]/12');
-      expect(todayClass).toContain('ring-1 ring-[#0071e3]/30');
+      expect(todayClass).toContain('bg-[#0071e3]/14');
+      expect(todayClass).not.toContain('ring-1');
+      expect(todayClass).not.toContain('border');
 
       const selectedClass = getAppleCalendarDayClass({
         inMonth: true,

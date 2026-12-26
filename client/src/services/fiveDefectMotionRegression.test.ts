@@ -163,4 +163,57 @@ assert.ok(
   '120Hz ProMotion: Animated overlays/drawers/modals must isolate paint/layout with contain: layout style'
 );
 console.log('[PASS] 120 FPS ProMotion Animation Engine invariants verified');
+
+// 7-Defect Apple 2027 Borderless HIG & Layout Regression Guards
+const mapModal = readSrc('components/ui/MapPreviewModal.tsx');
+const calendarGrid = readSrc('components/ui/AppleCalendarGrid.tsx');
+
+// Guard 1: AccountTableRow password QuickCopyChip: no flex-1 directly on QuickCopyChip, geometric dots, zero tracking-[0.14em]
+const passwordChipBlock =
+  accountRow
+    .split('<QuickCopyChip')
+    .find((chunk) => chunk.includes('label="mật khẩu"'))
+    ?.split('onCopy=')[0] ?? '';
+assert.ok(
+  passwordChipBlock.length > 0 && !/\bflex-1\b/.test(passwordChipBlock),
+  'Guard 1: AccountTableRow password <QuickCopyChip> must NOT apply flex-1 directly'
+);
+assert.ok(
+  /rounded-full bg-current/.test(accountRow) && !/tracking-\[0\.14em\]/.test(accountRow),
+  'Guard 1: AccountTableRow must use geometric rounded-full bg-current masked dots with zero tracking-[0.14em] drift'
+);
+
+// Guard 2: MapPreviewModal: absolute inset-0 iframe and zero decorative border on modal shell
+const mapContentClass = mapModal.match(/contentClassName="([^"]+)"/)?.[1] ?? '';
+assert.ok(
+  /absolute inset-0 w-full h-full border-0/.test(mapModal),
+  'Guard 2: MapPreviewModal <iframe> must use absolute inset-0 w-full h-full border-0'
+);
+assert.ok(
+  mapContentClass.length > 0 && !/\bborder\b/.test(mapContentClass),
+  'Guard 2: MapPreviewModal shell must have zero decorative border class'
+);
+
+// Guard 3: POFolderBar: zero "+ Tạo thư mục mới", zero black open-state pill, zero ring-1 border on popover
+assert.ok(
+  !/\+ Tạo thư mục mới/.test(poFolderBar),
+  'Guard 3: POFolderBar must not render redundant "+ Tạo thư mục mới" prefix'
+);
+assert.ok(
+  !/bg-\[#1d1d1f\]/.test(poFolderBar),
+  'Guard 3: POFolderBar trigger must not use harsh black bg-[#1d1d1f] open-state pill'
+);
+assert.ok(
+  !/ring-1\s+ring-black/.test(poFolderBar),
+  'Guard 3: POFolderBar popover must have zero ring-1 border outline'
+);
+
+// Guard 4: AppleCalendarGrid: borderless Today cell (zero ring-1 or border)
+const todayBranch = calendarGrid.match(/:\s*isToday\s*\?\s*'([^']+)'/)?.[1] ?? '';
+assert.ok(
+  todayBranch.length > 0 && !/\bring-1\b/.test(todayBranch) && !/\bborder\b/.test(todayBranch),
+  'Guard 4: AppleCalendarGrid isToday cell must have zero ring-1 or border classes'
+);
+
+console.log('[PASS] 7-Defect Apple 2027 Borderless HIG & Layout regression guards verified');
 console.log('=== ALL 5-DEFECT & 120 FPS PROMOTION REGRESSION TESTS PASSED ===');

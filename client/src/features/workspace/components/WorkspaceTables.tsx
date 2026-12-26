@@ -759,9 +759,20 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
                                 >
                                   <div className="min-w-0">
                                     <span className={`block text-[10.5px] font-medium ${copiedKey === `pass-${item.id}` ? 'text-[#0f7a3a]/80 dark:text-[#5de47a]/85' : 'text-[#86868b]'}`}>Mật khẩu</span>
-                                    <span className={`block tabular-nums text-[13px] ${copiedKey === `pass-${item.id}` ? 'font-semibold text-[#0f7a3a] dark:text-[#5de47a]' : 'text-[#1d1d1f] dark:text-white'} ${isShown ? 'break-all' : 'whitespace-nowrap tracking-[0.14em] text-[12px]'}`}>
-                                      {isShown ? item.password : '••••••••'}
-                                    </span>
+                                    {isShown ? (
+                                      <span className={`block tabular-nums text-[13px] break-all ${copiedKey === `pass-${item.id}` ? 'font-semibold text-[#0f7a3a] dark:text-[#5de47a]' : 'text-[#1d1d1f] dark:text-white'}`}>
+                                        {item.password}
+                                      </span>
+                                    ) : (
+                                      <span
+                                        className={`inline-flex items-center gap-[3.5px] h-[18px] ${copiedKey === `pass-${item.id}` ? 'text-[#0f7a3a] dark:text-[#5de47a]' : 'text-[#1d1d1f] dark:text-white'}`}
+                                        aria-hidden="true"
+                                      >
+                                        {Array.from({ length: 8 }).map((_, idx) => (
+                                          <span key={idx} className="w-[4.5px] h-[4.5px] rounded-full bg-current shrink-0" />
+                                        ))}
+                                      </span>
+                                    )}
                                   </div>
                                   {copiedKey === `pass-${item.id}` ? (
                                     <SFCheckmark size={14} className="text-[#34c759] dark:text-[#5de47a] shrink-0" />

@@ -20,10 +20,10 @@ export const MONTH_NAMES_VI = [
 ] as const;
 
 export const APPLE_CALENDAR_SURFACE_CLASS =
-  'rounded-[22px] bg-white dark:bg-[#1c1c1e] ring-1 ring-black/[0.08] dark:ring-white/[0.12] shadow-[0_20px_54px_rgba(0,0,0,0.14),0_4px_16px_rgba(0,0,0,0.06)] dark:shadow-[0_24px_64px_rgba(0,0,0,0.68)] p-3.5 select-none';
+  'rounded-[22px] bg-white dark:bg-[#1c1c1e] shadow-[0_20px_54px_rgba(0,0,0,0.14),0_4px_16px_rgba(0,0,0,0.06)] dark:shadow-[0_24px_64px_rgba(0,0,0,0.68)] p-3.5 select-none';
 
 export const APPLE_CALENDAR_FOOTER_CLASS =
-  'border-t border-black/[0.06] dark:border-white/[0.08] pt-3 mt-2.5 flex items-center justify-between gap-2';
+  'pt-3 mt-2.5 flex items-center justify-between gap-2';
 
 export interface AppleCalendarCell {
   iso: string;
@@ -113,7 +113,7 @@ export function getAppleCalendarDayClass({
     isSelected
       ? 'bg-[#0071e3] dark:bg-[#0a84ff] text-white font-semibold shadow-[0_2px_8px_rgba(0,113,227,0.32)]'
       : isToday
-      ? 'bg-[#0071e3]/12 dark:bg-[#0a84ff]/22 text-[#0071e3] dark:text-[#4da6ff] font-semibold ring-1 ring-[#0071e3]/30'
+      ? 'bg-[#0071e3]/14 dark:bg-[#0a84ff]/24 text-[#0071e3] dark:text-[#5ac8fa] font-bold hover:bg-[#0071e3]/20 dark:hover:bg-[#0a84ff]/32'
       : isInRange
       ? 'text-[#0066cc] dark:text-[#64b5ff] font-semibold hover:bg-[#0071e3]/15'
       : inMonth
@@ -201,7 +201,7 @@ export const AppleCalendarMonthYearPicker: React.FC<AppleCalendarMonthYearPicker
 }) => (
   <div className="space-y-2.5 py-1 animate-in fade-in duration-150">
     {/* Inline Year Stepper */}
-    <div className="flex items-center justify-between px-1 py-1 rounded-[12px] bg-[#f5f5f7] dark:bg-[#2c2c2e] ring-1 ring-black/[0.05] dark:ring-white/[0.08]">
+    <div className="flex items-center justify-between px-1 py-1 rounded-[12px] bg-[#f2f2f7] dark:bg-[#2c2c2e]">
       <button
         type="button"
         onClick={() => onSelectYear(Math.max(minYear, viewYear - 1))}
