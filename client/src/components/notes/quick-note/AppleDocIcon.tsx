@@ -123,7 +123,7 @@ export const AppleDocIcon: React.FC<{ ext: string }> = React.memo(({ ext }) => {
   return (
     <span
       className={`apple-file-icon apple-file-icon-${variant}${compactClass}`}
-      data-icon-v="3"
+      data-icon-v="5"
       aria-hidden="true"
     >
       <span className="apple-file-icon-fold" />
@@ -138,14 +138,12 @@ export const AppleDocIcon: React.FC<{ ext: string }> = React.memo(({ ext }) => {
         >
           <text
             x="18"
-            y="8.8"
+            y="8.7"
             textAnchor="middle"
             fill="currentColor"
-            fontSize={isCompact ? '7.6' : '8.2'}
+            fontSize={isCompact ? '7.2' : '8.2'}
             fontWeight="700"
-            letterSpacing={isCompact ? '0.2' : '0.4'}
-            textLength={isCompact ? 30 : undefined}
-            lengthAdjust={isCompact ? 'spacingAndGlyphs' : undefined}
+            letterSpacing={isCompact ? '0.15' : '0.4'}
           >
             {badge}
           </text>

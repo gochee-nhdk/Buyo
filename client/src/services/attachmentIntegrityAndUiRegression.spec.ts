@@ -184,16 +184,18 @@ describe('Note Attachment Integrity & Apple 2027 UI/60-120FPS Regression Suite',
     expect(stillPresent?.name).toBe('Spec_2026.pdf');
   });
 
-  it('1C & 4: generateFileCardHtml preserves non-att_ IDs, emits data-icon-v="4", noteHelpers upgrades v3 & collapses spacers, and saveNote never wipes attachments', async () => {
+  it('1C & 4: generateFileCardHtml preserves non-att_ IDs, emits undistorted data-icon-v="5", noteHelpers upgrades legacy cards & collapses spacers, and saveNote never wipes attachments', async () => {
     const html = generateFileCardHtml('custom_legacy_id_42', 'HopDong.docx', 'docx', '120 KB');
     expect(html).toContain('data-file-id="custom_legacy_id_42"');
-    expect(html).toContain('data-icon-v="4"');
+    expect(html).toContain('data-icon-v="5"');
+    expect(html).not.toContain('textLength=');
+    expect(html).not.toContain('spacingAndGlyphs');
     expect(generateFileCardHtml('https://example.com/a.pdf', 'a.pdf', 'pdf', '10 KB')).toContain(
       'data-file-url="https://example.com/a.pdf"'
     );
 
     const noteHelpersSrc = readFileSync(resolve(ROOT_SRC, 'components/notes/quick-note/noteHelpers.ts'), 'utf8');
-    expect(noteHelpersSrc).toContain('.apple-file-icon[data-icon-v="4"]');
+    expect(noteHelpersSrc).toContain('.apple-file-icon[data-icon-v="5"]');
     expect(noteHelpersSrc).toContain('isEmptySpacerP');
     expect(ensureHtml(html)).toContain('data-file-id="custom_legacy_id_42"');
 

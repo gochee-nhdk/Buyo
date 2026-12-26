@@ -41,21 +41,22 @@ const liveTextServiceSrc = readSrc('services/liveTextService.ts');
 const neuralOcrWorkerSrc = readSrc('workers/neuralOcrWorker.ts');
 const sanitizeHtmlSrc = readSrc('lib/sanitizeHtml.ts');
 
-// 1. Defect #1: File Attachment Squircle Icon Badges use data-icon-v="3" + pure SVG badge (viewBox="0 0 36 12" + textLength)
-assert.ok(appleDocIcon.includes('data-icon-v="3"'), 'AppleDocIcon.tsx must emit data-icon-v="3"');
+// 1. Defect #1: File Attachment Squircle Icon Badges use data-icon-v="5" + undistorted pure SVG badge (viewBox="0 0 36 12")
+assert.ok(appleDocIcon.includes('data-icon-v="5"'), 'AppleDocIcon.tsx must emit data-icon-v="5"');
 assert.ok(appleDocIcon.includes('viewBox="0 0 36 12"'), 'AppleDocIcon.tsx must render SVG badge pill with viewBox="0 0 36 12"');
-assert.ok(appleDocIcon.includes('spacingAndGlyphs') && appleDocIcon.includes('lengthAdjust'), 'AppleDocIcon.tsx must scale long badges cleanly via lengthAdjust');
-assert.ok(noteHelpers.includes('data-icon-v="4"'), 'noteHelpers.ts must emit and auto-upgrade file cards to data-icon-v="4"');
+assert.ok(!appleDocIcon.includes('spacingAndGlyphs') && !appleDocIcon.includes('textLength'), 'AppleDocIcon.tsx must NOT horizontally stretch 4-char badges via textLength/spacingAndGlyphs');
+assert.ok(noteHelpers.includes('data-icon-v="5"'), 'noteHelpers.ts must emit and auto-upgrade file cards to data-icon-v="5"');
 assert.ok(noteHelpers.includes('viewBox="0 0 36 12"'), 'noteHelpers.ts getAppleDocSvg must use SVG badge pill with viewBox="0 0 36 12"');
+assert.ok(!noteHelpers.includes('spacingAndGlyphs') && !noteHelpers.includes('textLength='), 'noteHelpers.ts must NOT horizontally stretch 4-char badges via textLength/spacingAndGlyphs');
 assert.ok(
   sanitizeHtmlSrc.includes("'text'") && sanitizeHtmlSrc.includes("'textLength'"),
-  'sanitizeHtml.ts must allow SVG <text> and textLength attributes so DOMPurify preserves v4 badges'
+  'sanitizeHtml.ts must allow SVG <text> attributes so DOMPurify preserves v5 badges'
 );
 assert.ok(
   /\.apple-file-icon-ribbon\s*\{[^}]*width:\s*calc\(100%\s*-\s*10px\)/s.test(indexCss),
   '.apple-file-icon-ribbon must be horizontally inset via width: calc(100% - 10px) to prevent corner clipping'
 );
-console.log('[PASS] 1. Defect #1: File squircle icon badges locked to v4 inset SVG pill');
+console.log('[PASS] 1. Defect #1: File squircle icon badges locked to v5 undistorted inset SVG pill');
 
 // 2. Defect #2: Refined 540px file cards, zero classic Windows scrollbar arrows, Smart Chip rail scroll fade
 assert.ok(
