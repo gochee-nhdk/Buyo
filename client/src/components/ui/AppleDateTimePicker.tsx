@@ -6,8 +6,17 @@ import {
   SFCalendar,
   SFChevronDown,
   SFChevronUp,
-  SFXmark,
 } from '@/components/ui/AppleIcon';
+import {
+  APPLE_CALENDAR_FOOTER_CLASS,
+  APPLE_CALENDAR_SURFACE_CLASS,
+  AppleCalendarHeader,
+  AppleCalendarMonthYearPicker,
+  AppleCalendarWeekdayRow,
+  buildCalendarMonthCells,
+  formatCalendarISO,
+  getAppleCalendarDayClass,
+} from '@/components/ui/AppleCalendarGrid';
 import { useAnchoredPopover } from '@/hooks/useAnchoredPopover';
 import { useAnimatedPresence } from '@/hooks/useAnimatedPresence';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
@@ -22,26 +31,9 @@ export interface AppleDateTimePickerProps {
   defaultOpen?: boolean;
 }
 
-const WEEKDAYS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
-const MONTH_NAMES = [
-  'Tháng 1',
-  'Tháng 2',
-  'Tháng 3',
-  'Tháng 4',
-  'Tháng 5',
-  'Tháng 6',
-  'Tháng 7',
-  'Tháng 8',
-  'Tháng 9',
-  'Tháng 10',
-  'Tháng 11',
-  'Tháng 12',
-];
-
 const CURRENT_YEAR = new Date().getFullYear();
 const MIN_PICKER_YEAR = CURRENT_YEAR - 2;
 const MAX_PICKER_YEAR = CURRENT_YEAR + 15;
-const DEFAULT_YEAR_LIST = Array.from({ length: MAX_PICKER_YEAR - MIN_PICKER_YEAR + 1 }, (_, i) => MIN_PICKER_YEAR + i);
 
 const pad = (n: number) => n.toString().padStart(2, '0');
 
@@ -96,17 +88,7 @@ export const AppleDateTimePicker: React.FC<AppleDateTimePickerProps> = ({
     motionTokens.duration.exit
   );
 
-  // Layer 3 sub-picker state: 'month' | 'year' | null
-  const [activeSubPicker, setActiveSubPicker] = useState<'month' | 'year' | null>(null);
-  const lastSubPickerRef = useRef<'month' | 'year'>('month');
-  if (activeSubPicker) {
-    lastSubPickerRef.current = activeSubPicker;
-  }
-  const renderedSubPicker = activeSubPicker ?? lastSubPickerRef.current;
-  const { shouldRender: shouldRenderSubPicker, isExiting: isSubPickerExiting } = useAnimatedPresence(
-    activeSubPicker !== null,
-    motionTokens.duration.exit
-  );
+  const [showMonthYearPicker, setShowMonthYearPicker] = useState(false);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -122,13 +104,13 @@ export const AppleDateTimePicker: React.FC<AppleDateTimePickerProps> = ({
     if (h >= 240 && Math.abs(h - measuredPickerHeight) > 4) {
       setMeasuredPickerHeight(h);
     }
-  }, [shouldRenderDropdown, embedded, activeSubPicker, measuredPickerHeight]);
+  }, [shouldRenderDropdown, embedded, showMonthYearPicker, measuredPickerHeight]);
 
   // Floating Popover positioning (layout-shift, scroll & short-screen safe)
   const popoverCoords = useAnchoredPopover({
     active: Boolean(shouldRenderDropdown && !embedded),
     anchorEl: triggerRef.current,
-    popoverWidth: 288,
+    popoverWidth: 296,
     preferredHeight: measuredPickerHeight,
     align: 'center',
     gap: 8,
@@ -144,8 +126,8 @@ export const AppleDateTimePicker: React.FC<AppleDateTimePickerProps> = ({
     isExiting: isDropdownExiting,
     containerRef: dialogPanelRef,
     onEscape: () => {
-      if (activeSubPicker) {
-        setActiveSubPicker(null);
+      if (showMonthYearPicker) {
+        setShowMonthYearPicker(false);
       } else {
         setIsOpen(false);
       }
@@ -159,17 +141,17 @@ export const AppleDateTimePicker: React.FC<AppleDateTimePickerProps> = ({
 
   // Embedded mode still closes sub-picker on Escape
   useEffect(() => {
-    if (!embedded || !activeSubPicker) return;
+    if (!embedded || !showMonthYearPicker) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
         e.stopPropagation();
-        setActiveSubPicker(null);
+        setShowMonthYearPicker(false);
       }
     };
     window.addEventListener('keydown', handleKeyDown, true);
     return () => window.removeEventListener('keydown', handleKeyDown, true);
-  }, [embedded, activeSubPicker]);
+  }, [embedded, showMonthYearPicker]);
 
   // Calendar navigation state (month & year)
   const [navYear, setNavYear] = useState(currentDate.getFullYear());
@@ -178,30 +160,9 @@ export const AppleDateTimePicker: React.FC<AppleDateTimePickerProps> = ({
   // Close sub-picker if main popover closes
   useEffect(() => {
     if (!isOpen) {
-      setActiveSubPicker(null);
+      setShowMonthYearPicker(false);
     }
   }, [isOpen]);
-
-  const yearListContainerRef = useRef<HTMLDivElement>(null);
-  const activeYearRef = useRef<HTMLButtonElement>(null);
-
-  // Auto-scroll to center current year when year picker opens
-  useEffect(() => {
-    if (activeSubPicker === 'year') {
-      const timer = setTimeout(() => {
-        if (activeYearRef.current && yearListContainerRef.current) {
-          const container = yearListContainerRef.current;
-          const target = activeYearRef.current;
-          const offsetTop = target.offsetTop - container.offsetTop;
-          container.scrollTo({
-            top: Math.max(0, offsetTop - container.clientHeight / 2 + target.clientHeight / 2),
-            behavior: 'auto',
-          });
-        }
-      }, 40);
-      return () => clearTimeout(timer);
-    }
-  }, [activeSubPicker, navYear]);
 
   // Local hours & minutes
   const [hours, setHours] = useState(currentDate.getHours());
@@ -222,44 +183,18 @@ export const AppleDateTimePicker: React.FC<AppleDateTimePickerProps> = ({
     setMinInputStr(pad(d.getMinutes()));
   }, [value]);
 
-  // Calendar day calculation
-  const calendarDays = useMemo(() => {
-    const firstDayOfMonth = new Date(navYear, navMonth, 1);
-    const lastDayOfMonth = new Date(navYear, navMonth + 1, 0);
+  const calendarCells = useMemo(
+    () => buildCalendarMonthCells(navYear, navMonth),
+    [navYear, navMonth]
+  );
 
-    let startingDay = firstDayOfMonth.getDay() - 1;
-    if (startingDay === -1) startingDay = 6;
-
-    const days = [];
-    const prevMonthLastDay = new Date(navYear, navMonth, 0).getDate();
-
-    // Previous month filler days
-    for (let i = startingDay - 1; i >= 0; i--) {
-      days.push({
-        date: new Date(navYear, navMonth - 1, prevMonthLastDay - i),
-        isCurrentMonth: false,
-      });
-    }
-
-    // Current month days
-    for (let i = 1; i <= lastDayOfMonth.getDate(); i++) {
-      days.push({
-        date: new Date(navYear, navMonth, i),
-        isCurrentMonth: true,
-      });
-    }
-
-    // Next month filler days (fill up to complete weeks)
-    const remaining = (7 - (days.length % 7)) % 7;
-    for (let i = 1; i <= remaining; i++) {
-      days.push({
-        date: new Date(navYear, navMonth + 1, i),
-        isCurrentMonth: false,
-      });
-    }
-
-    return days;
-  }, [navYear, navMonth]);
+  const now = new Date();
+  const todayISO = formatCalendarISO(now.getFullYear(), now.getMonth(), now.getDate());
+  const selectedISO = formatCalendarISO(
+    currentDate.getFullYear(),
+    currentDate.getMonth(),
+    currentDate.getDate()
+  );
 
   const handleSelectMonthOrYear = (targetYear: number, targetMonth: number) => {
     setNavYear(targetYear);
@@ -268,15 +203,13 @@ export const AppleDateTimePicker: React.FC<AppleDateTimePickerProps> = ({
     const clampedDay = Math.min(currentDate.getDate(), maxDay);
     const newD = new Date(targetYear, targetMonth, clampedDay, hours, minutes, 0, 0);
     onChange(toDatetimeLocalString(newD));
-    setActiveSubPicker(null);
   };
 
-  const handleSelectDay = (targetDate: Date) => {
-    const newDate = new Date(targetDate);
-    newDate.setHours(hours, minutes, 0, 0);
-    if (newDate.getMonth() !== navMonth) {
-      setNavMonth(newDate.getMonth());
-      setNavYear(newDate.getFullYear());
+  const handleSelectDay = (year: number, month: number, day: number) => {
+    const newDate = new Date(year, month, day, hours, minutes, 0, 0);
+    if (month !== navMonth || year !== navYear) {
+      setNavMonth(month);
+      setNavYear(year);
     }
     onChange(toDatetimeLocalString(newDate));
   };
@@ -332,20 +265,12 @@ export const AppleDateTimePicker: React.FC<AppleDateTimePickerProps> = ({
     }
   };
 
-  const prevYear = () => {
-    setNavYear((y) => Math.max(MIN_PICKER_YEAR, y - 1));
-  };
-
-  const nextYear = () => {
-    setNavYear((y) => Math.min(MAX_PICKER_YEAR, y + 1));
-  };
-
   const lastMonthWheelTimeRef = useRef<number>(0);
   const handleMonthWheel = (e: React.WheelEvent) => {
     e.stopPropagation();
-    const now = Date.now();
-    if (now - lastMonthWheelTimeRef.current < 180) return;
-    lastMonthWheelTimeRef.current = now;
+    const nowTs = Date.now();
+    if (nowTs - lastMonthWheelTimeRef.current < 180) return;
+    lastMonthWheelTimeRef.current = nowTs;
     if (e.deltaY < 0) {
       prevMonth();
     } else if (e.deltaY > 0) {
@@ -353,144 +278,74 @@ export const AppleDateTimePicker: React.FC<AppleDateTimePickerProps> = ({
     }
   };
 
-  const lastYearWheelTimeRef = useRef<number>(0);
-  const handleYearWheel = (e: React.WheelEvent) => {
-    e.stopPropagation();
-    const now = Date.now();
-    if (now - lastYearWheelTimeRef.current < 180) return;
-    lastYearWheelTimeRef.current = now;
-    if (e.deltaY < 0) {
-      prevYear();
-    } else if (e.deltaY > 0) {
-      nextYear();
-    }
-  };
-
-  const isToday = (d: Date) => {
-    const now = new Date();
-    return (
-      d.getDate() === now.getDate() &&
-      d.getMonth() === now.getMonth() &&
-      d.getFullYear() === now.getFullYear()
-    );
-  };
-
-  const isSelected = (d: Date) => {
-    return (
-      d.getDate() === currentDate.getDate() &&
-      d.getMonth() === currentDate.getMonth() &&
-      d.getFullYear() === currentDate.getFullYear()
-    );
-  };
-
-  // Render the petite, ultra-compact square Apple picker panel
+  // Unified Apple 2027 Calendar + Time Footer Panel
   const renderPickerBody = () => (
-    <div className="relative w-[288px] max-h-[calc(100dvh-24px)] overflow-y-auto overscroll-contain mx-auto p-3.5 rounded-2xl bg-white dark:bg-[#1c1c22] border border-black/10 dark:border-white/15 shadow-fm-modal space-y-2.5 select-none font-sans text-left">
-      {/* LAYER 2: Main Calendar & Time Controls */}
-      {/* 1. Month & Year Navigation Header: Clean Apple Pills (Wheel Scrollable) */}
-      <div className="flex items-center justify-between gap-2 px-0.5">
-        {/* Month Selector Pill */}
-        <button
-          type="button"
-          onClick={() => setActiveSubPicker(activeSubPicker === 'month' ? null : 'month')}
+    <div
+      className={cn(
+        'relative w-[296px] max-h-[calc(100dvh-24px)] overflow-y-auto overscroll-contain mx-auto font-sans text-left apple-thin-scrollbar',
+        APPLE_CALENDAR_SURFACE_CLASS
+      )}
+    >
+      {/* 1. Unified Apple 2027 Month/Year Header + Prev/Next Arrows */}
+      <AppleCalendarHeader
+        viewYear={navYear}
+        viewMonth={navMonth}
+        isMonthYearPickerOpen={showMonthYearPicker}
+        onToggleMonthYearPicker={() => setShowMonthYearPicker((v) => !v)}
+        onPrevMonth={prevMonth}
+        onNextMonth={nextMonth}
+      />
+
+      {/* 2. Inline Month+Year Quick Picker OR Dynamic 5-or-6 Row Calendar Days Grid */}
+      {showMonthYearPicker ? (
+        <AppleCalendarMonthYearPicker
+          viewYear={navYear}
+          viewMonth={navMonth}
+          minYear={MIN_PICKER_YEAR}
+          maxYear={MAX_PICKER_YEAR}
+          onSelectYear={(y) => handleSelectMonthOrYear(y, navMonth)}
+          onSelectMonth={(m) => {
+            handleSelectMonthOrYear(navYear, m);
+            setShowMonthYearPicker(false);
+          }}
+        />
+      ) : (
+        <div
           onWheel={handleMonthWheel}
-          className={cn(
-            'flex-1 flex items-center justify-between px-3 py-1.5 rounded-xl',
-            'bg-black/[0.03] dark:bg-white/[0.05] hover:bg-[#0071e3]/10 dark:hover:bg-[#0071e3]/20',
-            'border border-black/5 dark:border-white/10 transition-[transform,opacity,background-color,border-color,color] cursor-pointer active:scale-95 group'
-          )}
-          title="Cuộn chuột để đổi tháng, hoặc nhấp để mở bảng chọn tháng"
+          className="animate-in fade-in duration-140 ease-spring"
+          title="Cuộn chuột để chuyển tháng"
         >
-          <span className="text-[13px] font-semibold text-[#0066cc] dark:text-[#4da6ff]">
-            {MONTH_NAMES[navMonth]}
-          </span>
-          <SFChevronDown
-            size={11}
-            className={cn(
-              'text-[#0066cc]/75 dark:text-[#4da6ff]/80 group-hover:text-[#0066cc] dark:group-hover:text-[#4da6ff] transition-transform duration-200',
-              activeSubPicker === 'month' && 'rotate-180'
-            )}
-          />
-        </button>
+          <AppleCalendarWeekdayRow />
 
-        {/* Year Selector Pill */}
-        <button
-          type="button"
-          onClick={() => setActiveSubPicker(activeSubPicker === 'year' ? null : 'year')}
-          onWheel={handleYearWheel}
-          className={cn(
-            'flex-1 flex items-center justify-between px-3 py-1.5 rounded-xl',
-            'bg-black/[0.03] dark:bg-white/[0.05] hover:bg-[#0071e3]/10 dark:hover:bg-[#0071e3]/20',
-            'border border-black/5 dark:border-white/10 transition-[transform,opacity,background-color,border-color,color] cursor-pointer active:scale-95 group'
-          )}
-          title="Cuộn chuột để đổi năm, hoặc nhấp để mở bảng chọn năm"
-        >
-          <span className="text-[13px] font-semibold text-[#0066cc] dark:text-[#4da6ff] tabular-nums">
-            {navYear}
-          </span>
-          <SFChevronDown
-            size={11}
-            className={cn(
-              'text-[#0066cc]/75 dark:text-[#4da6ff]/80 group-hover:text-[#0066cc] dark:group-hover:text-[#4da6ff] transition-transform duration-200',
-              activeSubPicker === 'year' && 'rotate-180'
-            )}
-          />
-        </button>
-      </div>
+          <div className="grid grid-cols-7 gap-y-0.5">
+            {calendarCells.map((cell) => {
+              const selected = cell.iso === selectedISO;
+              const today = cell.iso === todayISO;
 
-      {/* 2. Calendar Days Grid (Cuộn chuột để chuyển tháng nhanh chóng) */}
-      <div
-        onWheel={handleMonthWheel}
-        className="space-y-1 animate-in fade-in duration-140 ease-spring"
-        title="Cuộn chuột để chuyển tháng"
-      >
-        {/* Weekday Row */}
-        <div className="grid grid-cols-7 gap-1 text-center py-0.5">
-          {WEEKDAYS.map((wd) => (
-            <span key={wd} className="text-[10.5px] font-semibold text-[#3a3a3c] dark:text-[#d1d1d6]">
-              {wd}
-            </span>
-          ))}
+              return (
+                <button
+                  key={cell.iso}
+                  type="button"
+                  onClick={() => handleSelectDay(cell.year, cell.month, cell.day)}
+                  className={getAppleCalendarDayClass({
+                    isSelected: selected,
+                    isToday: today,
+                    inMonth: cell.inMonth,
+                  })}
+                >
+                  {cell.day}
+                </button>
+              );
+            })}
+          </div>
         </div>
+      )}
 
-        {/* Days Grid: Uniform 30px Circular Hit Targets */}
-        <div className="grid grid-cols-7 gap-1 place-items-center">
-          {calendarDays.map((item, index) => {
-            const selected = isSelected(item.date);
-            const today = isToday(item.date);
-            const dayNum = item.date.getDate();
+      {/* 3. Unified Apple 2027 Hairline Time Pill & Done Action Bar */}
+      <div className={APPLE_CALENDAR_FOOTER_CLASS}>
+        <div className="h-9 px-2.5 rounded-[12px] bg-[#f5f5f7] dark:bg-[#2c2c2e] ring-1 ring-black/[0.06] dark:ring-white/[0.09] flex items-center">
+          <SFClock size={13.5} className="text-[#0071e3] dark:text-[#4da6ff] mr-1.5 shrink-0" />
 
-            return (
-              <button
-                key={index}
-                type="button"
-                onClick={() => handleSelectDay(item.date)}
-                className={cn(
-                  'w-[30px] h-[30px] rounded-full text-[12px] font-medium flex items-center justify-center transition-colors cursor-pointer relative',
-                  item.isCurrentMonth
-                    ? 'text-[#1d1d1f] dark:text-[#f5f5f7]'
-                    : 'text-[#86868b]/30 dark:text-[#a1a1a6]/25',
-                  selected &&
-                    'bg-[#0071e3] text-white font-semibold shadow-[0_2px_8px_rgba(0,113,227,0.4)] ring-0',
-                  today &&
-                    !selected &&
-                    'font-bold text-[#0071e3] dark:text-[#2997ff] bg-[#0071e3]/12 ring-1 ring-[#0071e3]/30',
-                  !selected && 'hover:bg-black/5 dark:hover:bg-white/10 active:scale-95'
-                )}
-              >
-                <span className="tabular-nums leading-none">{dayNum}</span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* 3. Detailed Time Capsule & Done Action Bar */}
-      <div className="pt-2 border-t border-black/[0.06] dark:border-white/10 flex items-center justify-between gap-2">
-        {/* Detailed Time Capsule [ ⏰ HH : MM ▲/▼ ] */}
-        <div className="flex items-center bg-black/[0.03] dark:bg-white/[0.05] border border-black/10 dark:border-white/15 rounded-xl px-2.5 py-1 shadow-2xs">
-          <SFClock size={13} className="text-[#0071e3] dark:text-[#2997ff] mr-1.5 shrink-0" />
-          
           <input
             type="text"
             inputMode="numeric"
@@ -514,7 +369,7 @@ export const AppleDateTimePicker: React.FC<AppleDateTimePickerProps> = ({
                 handleApplyPresetTime((hours + 23) % 24, minutes);
               }
             }}
-            className="w-6 text-center font-semibold text-[16px] sm:text-[13px] tabular-nums bg-transparent text-[#1d1d1f] dark:text-white border-0 p-0 focus:ring-0 focus:outline-none"
+            className="w-6 text-center font-semibold text-[16px] sm:text-[13.5px] tabular-nums bg-transparent text-[#1d1d1f] dark:text-white border-0 p-0 focus:ring-0 focus:outline-none"
             aria-label="Giờ"
             title="Giờ (Gõ số hoặc phím Mũi tên Lên/Xuống)"
           />
@@ -544,17 +399,16 @@ export const AppleDateTimePicker: React.FC<AppleDateTimePickerProps> = ({
                 handleStepMinute(-5);
               }
             }}
-            className="w-6 text-center font-semibold text-[16px] sm:text-[13px] tabular-nums bg-transparent text-[#1d1d1f] dark:text-white border-0 p-0 focus:ring-0 focus:outline-none"
+            className="w-6 text-center font-semibold text-[16px] sm:text-[13.5px] tabular-nums bg-transparent text-[#1d1d1f] dark:text-white border-0 p-0 focus:ring-0 focus:outline-none"
             aria-label="Phút"
             title="Phút (Gõ số hoặc phím Mũi tên Lên/Xuống)"
           />
 
-          {/* Up / Down Stepper Buttons */}
-          <div className="flex flex-col ml-1.5 pl-1.5 border-l border-black/10 dark:border-white/10 gap-0.5">
+          <div className="flex flex-col ml-1.5 pl-1.5 border-l border-black/[0.08] dark:border-white/[0.1] gap-0.5">
             <button
               type="button"
               onClick={() => handleStepMinute(5)}
-              className="w-4 h-3.5 [@media(pointer:coarse)]:w-7 [@media(pointer:coarse)]:h-5 flex items-center justify-center text-[#6e6e73] dark:text-[#a1a1a6] hover:text-[#0066cc] dark:hover:text-[#4da6ff] transition-colors cursor-pointer"
+              className="w-4 h-3.5 [@media(pointer:coarse)]:w-7 [@media(pointer:coarse)]:h-5 flex items-center justify-center text-[#6e6e73] dark:text-[#a1a1a6] hover:text-[#0071e3] dark:hover:text-[#4da6ff] transition-colors cursor-pointer"
               aria-label="Tăng 5 phút"
               title="Tăng 5 phút"
             >
@@ -563,7 +417,7 @@ export const AppleDateTimePicker: React.FC<AppleDateTimePickerProps> = ({
             <button
               type="button"
               onClick={() => handleStepMinute(-5)}
-              className="w-4 h-3.5 [@media(pointer:coarse)]:w-7 [@media(pointer:coarse)]:h-5 flex items-center justify-center text-[#6e6e73] dark:text-[#a1a1a6] hover:text-[#0066cc] dark:hover:text-[#4da6ff] transition-colors cursor-pointer"
+              className="w-4 h-3.5 [@media(pointer:coarse)]:w-7 [@media(pointer:coarse)]:h-5 flex items-center justify-center text-[#6e6e73] dark:text-[#a1a1a6] hover:text-[#0071e3] dark:hover:text-[#4da6ff] transition-colors cursor-pointer"
               aria-label="Giảm 5 phút"
               title="Giảm 5 phút"
             >
@@ -572,104 +426,27 @@ export const AppleDateTimePicker: React.FC<AppleDateTimePickerProps> = ({
           </div>
         </div>
 
-        {/* Done / Confirm button */}
-        {!embedded && (
+        {!embedded ? (
           <button
             type="button"
             onClick={() => setIsOpen(false)}
-            className="px-4 py-1.5 rounded-xl text-[12px] font-semibold bg-[#0071e3] text-white hover:bg-[#0077ed] transition-[transform,opacity,background-color,border-color,color] duration-180 ease-spring cursor-pointer shadow-xs active:scale-95 shrink-0"
+            className="h-9 px-4 rounded-full text-[13px] font-semibold bg-[#0071e3] hover:bg-[#0077ed] text-white transition-[transform,background-color] duration-180 ease-spring cursor-pointer shadow-[0_2px_8px_rgba(0,113,227,0.28)] active:scale-95 shrink-0"
           >
             Xong
           </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => handleSelectDay(now.getFullYear(), now.getMonth(), now.getDate())}
+            className="h-9 px-3.5 rounded-full text-[12.5px] font-semibold text-[#0071e3] dark:text-[#4da6ff] bg-[#0071e3]/10 dark:bg-[#0a84ff]/18 hover:bg-[#0071e3]/16 dark:hover:bg-[#0a84ff]/26 transition-[transform,background-color] duration-micro ease-spring cursor-pointer active:scale-95 shrink-0"
+          >
+            Hôm nay
+          </button>
         )}
       </div>
-
-      {/* In-Place Apple Calendar Month / Year View Switch */}
-      {shouldRenderSubPicker && (
-        <div
-          className={cn(
-            'absolute inset-0 !mt-0 z-20 rounded-2xl p-3.5 flex flex-col gap-2.5',
-            'bg-white dark:bg-[#1c1c22]',
-            'transition-[opacity,transform] duration-200 ease-spring',
-            isSubPickerExiting
-              ? 'opacity-0 scale-[0.97] pointer-events-none'
-              : 'opacity-100 scale-100 pointer-events-auto animate-in fade-in zoom-in-[0.97] duration-200'
-          )}
-        >
-          {/* Crisp Header: Title + Back/Close Icon Button */}
-          <div className="flex items-center justify-between pb-2 border-b border-black/[0.06] dark:border-white/10 shrink-0">
-            <span className="text-[13.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] tracking-tight px-0.5">
-              {renderedSubPicker === 'month' ? 'Chọn tháng' : 'Chọn năm'}
-            </span>
-
-            <button
-              type="button"
-              onClick={() => setActiveSubPicker(null)}
-              className="w-6 h-6 rounded-full bg-black/[0.05] dark:bg-white/10 hover:bg-black/10 dark:hover:bg-white/20 text-[#86868b] hover:text-[#1d1d1f] dark:hover:text-white flex items-center justify-center transition-[transform,background-color,color] duration-150 ease-spring cursor-pointer active:scale-90"
-              title="Quay lại lịch"
-              aria-label="Quay lại lịch"
-            >
-              <SFXmark size={11} />
-            </button>
-          </div>
-
-          {/* Body: Clean 3x4 Month Grid or Scrollable 3-Column Year Grid */}
-          {renderedSubPicker === 'month' ? (
-            <div className="grid grid-cols-3 gap-2 flex-1 content-center py-1">
-              {MONTH_NAMES.map((mName, mIdx) => {
-                const isCurrMonth = mIdx === navMonth;
-                return (
-                  <button
-                    key={mName}
-                    type="button"
-                    onClick={() => handleSelectMonthOrYear(navYear, mIdx)}
-                    className={cn(
-                      'py-2.5 rounded-xl text-[12px] font-medium transition-[transform,background-color,color] duration-180 ease-spring cursor-pointer text-center active:scale-95',
-                      isCurrMonth
-                        ? 'bg-[#0071e3] text-white font-semibold shadow-[0_2px_8px_rgba(0,113,227,0.35)]'
-                        : 'bg-black/[0.025] dark:bg-white/[0.04] hover:bg-[#0071e3]/10 dark:hover:bg-[#0071e3]/20 hover:text-[#0071e3] dark:hover:text-[#2997ff] text-[#1d1d1f] dark:text-[#f5f5f7]'
-                    )}
-                  >
-                    {mName}
-                  </button>
-                );
-              })}
-            </div>
-          ) : (
-            <div
-              ref={yearListContainerRef}
-              className="grid grid-cols-3 gap-1.5 flex-1 min-h-0 overflow-y-auto overscroll-contain apple-thin-scrollbar pr-1 py-0.5 content-start select-none"
-            >
-              {(DEFAULT_YEAR_LIST.includes(navYear)
-                ? DEFAULT_YEAR_LIST
-                : [...DEFAULT_YEAR_LIST, navYear].sort((a, b) => a - b)
-              ).map((y) => {
-                const isCurrYear = y === navYear;
-                return (
-                  <button
-                    key={y}
-                    ref={isCurrYear ? activeYearRef : undefined}
-                    type="button"
-                    onClick={() => handleSelectMonthOrYear(y, navMonth)}
-                    className={cn(
-                      'py-2 rounded-xl text-[12px] font-medium transition-[transform,background-color,color] duration-180 ease-spring cursor-pointer tabular-nums text-center active:scale-95',
-                      isCurrYear
-                        ? 'bg-[#0071e3] text-white font-semibold shadow-[0_2px_8px_rgba(0,113,227,0.35)]'
-                        : 'bg-black/[0.025] dark:bg-white/[0.04] hover:bg-[#0071e3]/10 dark:hover:bg-[#0071e3]/20 hover:text-[#0071e3] dark:hover:text-[#2997ff] text-[#1d1d1f] dark:text-[#f5f5f7]'
-                    )}
-                  >
-                    {y}
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      )}
     </div>
   );
 
-  // If embedded mode is active, render picker directly
   if (embedded) {
     return (
       <div ref={containerRef} className={cn('relative w-full', className)}>
@@ -730,7 +507,6 @@ export const AppleDateTimePicker: React.FC<AppleDateTimePickerProps> = ({
             )}
             onClick={() => setIsOpen(false)}
           >
-            {/* Click-outside backdrop in anchored mode */}
             {popoverCoords && (
               <div
                 className="fixed inset-0 bg-transparent pointer-events-auto"

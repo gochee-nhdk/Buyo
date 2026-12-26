@@ -22,7 +22,6 @@ import {
   SFArrowDownToLine,
   SFChevronLeft,
   SFChevronRight,
-  SFChevronDown,
   SFWandAndSparkles,
   SFSparkles,
   SFListBullet,
@@ -284,10 +283,9 @@ export const QuickNoteWindow: React.FC = () => {
   const [smtpPassInput, setSmtpPassInput] = useState('');
   const [isConfiguringSmtp, setIsConfiguringSmtp] = useState(false);
 
-  // Compact AI dropdown menu & outside click ref
-  const [showCompactAiMenu, setShowCompactAiMenu] = useState(false);
-  const compactAiPresence = useAnimatedPresence(showCompactAiMenu, 180);
-  const compactAiMenuRef = useRef<HTMLDivElement>(null);
+  // GPU FLIP refs for smooth 60-120 FPS compact/expanded window morph
+  const compactMorphPrevRectRef = useRef<DOMRect | null>(null);
+  const compactMorphAnimRef = useRef<Animation | null>(null);
 
   // Text color picker menus (Main toolbar + Floating selection toolbar)
   const [showToolbarColorMenu, setShowToolbarColorMenu] = useState(false);
@@ -440,17 +438,7 @@ export const QuickNoteWindow: React.FC = () => {
     };
   }, [isMobileScreen, isOpen]);
 
-  // Auto-close Writing Tools menu when clicking outside
-  useEffect(() => {
-    if (!showCompactAiMenu) return;
-    const handleOutsideClick = (e: MouseEvent) => {
-      if (compactAiMenuRef.current && !compactAiMenuRef.current.contains(e.target as Node)) {
-        setShowCompactAiMenu(false);
-      }
-    };
-    document.addEventListener('mousedown', handleOutsideClick);
-    return () => document.removeEventListener('mousedown', handleOutsideClick);
-  }, [showCompactAiMenu]);
+
 
   // Auto-close Note Templates & Zalo Copy popovers when clicking outside or pressing Escape
   useEffect(() => {
@@ -476,6 +464,9 @@ export const QuickNoteWindow: React.FC = () => {
   }, [showTemplatesMenu, showZaloMenu]);
 
   const handleToggleCompactMode = () => {
+    if (!isMobileScreen) {
+      compactMorphPrevRectRef.current = windowRef.current?.getBoundingClientRect() ?? null;
+    }
     if (!isCompactWindow) {
       setIsCompactWindow(true);
       setShowSidebar(false);
@@ -489,6 +480,50 @@ export const QuickNoteWindow: React.FC = () => {
       setIsCompactWindow(false);
     }
   };
+
+  // True GPU-composited FLIP morph when toggling between Compact and Expanded Quick Note window
+  useLayoutEffect(() => {
+    if (isMobileScreen) {
+      compactMorphPrevRectRef.current = null;
+      return;
+    }
+    const prev = compactMorphPrevRectRef.current;
+    const el = windowRef.current;
+    if (!prev || !el) return;
+    compactMorphPrevRectRef.current = null;
+
+    if (compactMorphAnimRef.current) {
+      compactMorphAnimRef.current.cancel();
+      compactMorphAnimRef.current = null;
+    }
+
+    const next = el.getBoundingClientRect();
+    if (next.width <= 0 || next.height <= 0 || typeof el.animate !== 'function') return;
+
+    const dx = prev.left - next.left;
+    const dy = prev.top - next.top;
+    const sx = prev.width / next.width;
+    const sy = prev.height / next.height;
+
+    const prevOrigin = el.style.transformOrigin;
+    el.style.transformOrigin = 'top left';
+    const anim = el.animate(
+      [
+        { transform: `translate3d(${dx}px, ${dy}px, 0) scale3d(${sx}, ${sy}, 1)`, opacity: 0.96 },
+        { transform: 'translate3d(0, 0, 0) scale3d(1, 1, 1)', opacity: 1 },
+      ],
+      { duration: 280, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+    );
+    compactMorphAnimRef.current = anim;
+    const cleanup = () => {
+      el.style.transformOrigin = prevOrigin;
+      if (compactMorphAnimRef.current === anim) {
+        compactMorphAnimRef.current = null;
+      }
+    };
+    anim.onfinish = cleanup;
+    anim.oncancel = cleanup;
+  }, [isCompactWindow, isMobileScreen]);
 
   const handleCompactHeaderMouseDown = (e: React.MouseEvent) => {
     if ((e.target as HTMLElement).closest('button, input, select, textarea')) return;
@@ -1428,160 +1463,6 @@ export const QuickNoteWindow: React.FC = () => {
     toast.dismiss('ai-writing');
   };
 
-  const handleExecuteWritingTool = async (action: WritingToolAction) => {
-    // Cancel any previous in-flight Writing Tools request cleanly
-    if (writingToolAbortControllerRef.current) {
-      writingToolAbortControllerRef.current.abort();
-      writingToolAbortControllerRef.current = null;
-    }
-    setAiDraft(null);
-    setAiDraftCopied(false);
-    setShowWritingToolsMenu(false);
-    setShowCompactAiMenu(false);
-    let isSelection = false;
-    let targetText = '';
-    const sel = window.getSelection();
-    if (sel && sel.rangeCount > 0 && !sel.isCollapsed && editorRef.current?.contains(sel.anchorNode)) {
-      const selectedStr = sel.toString().trim();
-      if (selectedStr) {
-        targetText = selectedStr;
-        isSelection = true;
-        savedSelectionRangeRef.current = sel.getRangeAt(0).cloneRange();
-        if (canvasRef.current) {
-          const range = sel.getRangeAt(0);
-          const selRect = range.getBoundingClientRect();
-          const canvasRect = canvasRef.current.getBoundingClientRect();
-          const lineRects = getStrictSelectionLineRects(range, canvasRect);
-          let minLeft = selRect.left - canvasRect.left;
-          let maxRight = selRect.right - canvasRect.left;
-          let minTop = selRect.top - canvasRect.top;
-          let maxBottom = selRect.bottom - canvasRect.top;
-
-          if (lineRects.length > 0) {
-            minLeft = Math.min(...lineRects.map((r) => r.left));
-            maxRight = Math.max(...lineRects.map((r) => r.left + r.width));
-            minTop = Math.min(...lineRects.map((r) => r.top));
-            maxBottom = Math.max(...lineRects.map((r) => r.top + r.height));
-          }
-
-          setSelectionBounds({
-            top: minTop,
-            bottom: maxBottom,
-            left: minLeft,
-            right: maxRight,
-            width: Math.max(20, maxRight - minLeft),
-            height: Math.max(16, maxBottom - minTop),
-            lineRects,
-          });
-        }
-      }
-    }
-
-    if (!targetText) {
-      savedSelectionRangeRef.current = null;
-      if (editorMode === 'checklist') {
-        targetText = localChecklist
-          .split('\n')
-          .map((l) => l.replace(/^(?:-\s*)?\[([ xX])\]\s*/, '').trim())
-          .filter(Boolean)
-          .join('\n');
-      } else {
-        targetText = extractPlainText(localContent);
-      }
-
-      // Auto-detect line rects for the whole note when no specific selection is active
-      if (canvasRef.current && editorRef.current && targetText.trim()) {
-        try {
-          const fullRange = document.createRange();
-          fullRange.selectNodeContents(editorRef.current);
-          const canvasRect = canvasRef.current.getBoundingClientRect();
-          const lineRects = getStrictSelectionLineRects(fullRange, canvasRect);
-          if (lineRects.length > 0) {
-            const minLeft = Math.min(...lineRects.map((r) => r.left));
-            const maxRight = Math.max(...lineRects.map((r) => r.left + r.width));
-            const minTop = Math.min(...lineRects.map((r) => r.top));
-            const maxBottom = Math.max(...lineRects.map((r) => r.top + r.height));
-            setSelectionBounds({
-              top: minTop,
-              bottom: maxBottom,
-              left: minLeft,
-              right: maxRight,
-              width: Math.max(20, maxRight - minLeft),
-              height: Math.max(16, maxBottom - minTop),
-              lineRects,
-            });
-          } else {
-            setSelectionBounds(null);
-          }
-        } catch {
-          setSelectionBounds(null);
-        }
-      } else {
-        setSelectionBounds(null);
-      }
-    }
-    if (!targetText.trim()) {
-      toast.error('Ghi chú chưa có nội dung để AI xử lý!');
-      return;
-    }
-
-    const controller = new AbortController();
-    writingToolAbortControllerRef.current = controller;
-
-    setWritingToolLoading(true);
-    setCurrentWritingAction(action);
-    toast.loading('AI Writing Tool đang tạo bản nháp...', { id: 'ai-writing' });
-    try {
-      const { runWritingTool } = await import('@/services/writingToolsService');
-      const result = await runWritingTool(targetText, action, controller.signal);
-      toast.dismiss('ai-writing');
-      playAppleChime();
-      const title =
-        action === 'summarize'
-          ? 'Tóm tắt nội dung ghi chú'
-          : action === 'keypoints'
-          ? 'Rút ra các ý chính'
-          : action === 'professional'
-          ? 'Viết phong cách chuyên nghiệp'
-          : action === 'concise'
-          ? 'Viết ngắn gọn, súc tích'
-          : action === 'proofread'
-          ? 'Sửa chính tả & câu từ'
-          : action === 'expand'
-          ? 'Mở rộng & phát triển ý'
-          : action === 'action_items'
-          ? 'Liệt kê công việc cần làm'
-          : action === 'translate_en'
-          ? 'Dịch sang tiếng Anh'
-          : 'Dịch sang tiếng Việt';
-      setAiDraft({
-        action,
-        title,
-        result: result.result,
-        usedGemini: result.usedGemini,
-        isSelectionOnly: isSelection,
-        originalText: targetText,
-      });
-      if (result.usedFallbackKey) {
-        toast(`Đã tự động chuyển sang khóa dự phòng (${result.usedKeyName || 'Khóa phụ'}) để tiếp tục!`, {
-          id: 'ai-fallback-notify',
-          duration: 4000,
-        });
-      }
-    } catch (err: any) {
-      if (err.name === 'AbortError' || err.message?.includes('aborted') || controller.signal.aborted) {
-        return;
-      }
-      toast.error(err.message || 'Không thể xử lý văn bản', { id: 'ai-writing' });
-    } finally {
-      if (writingToolAbortControllerRef.current === controller) {
-        writingToolAbortControllerRef.current = null;
-        setWritingToolLoading(false);
-
-        setCurrentWritingAction(null);
-      }
-    }
-  };
 
   const handleApplyAiDraft = (mode: 'replace' | 'append') => {
     if (!aiDraft) return;
@@ -2069,16 +1950,12 @@ export const QuickNoteWindow: React.FC = () => {
         const hasRoomBelow = belowTop + toolbarHeight <= viewportH - viewportPad;
 
         let top: number;
-        let placedAbove = true;
         if (hasRoomAbove) {
           top = aboveTop;
-          placedAbove = true;
         } else if (hasRoomBelow) {
           top = belowTop;
-          placedAbove = false;
         } else {
           top = Math.max(viewportPad, Math.min(viewportH - toolbarHeight - viewportPad, aboveTop));
-          placedAbove = true;
         }
 
         // Clamp horizontal position within Quick Note window (when wide enough) and viewport bounds
@@ -2092,14 +1969,19 @@ export const QuickNoteWindow: React.FC = () => {
           : viewportW - viewportPad - effectiveHalf;
         const left = Math.max(minLeftBound, Math.min(maxLeftBound, selectionCenterX));
 
-        const spaceAbove = top;
-        const spaceBelow = viewportH - (top + toolbarHeight);
+        const editorBoundsTop = Math.max(viewportPad, Math.round(canvasRect.top) + 4);
+        const editorBoundsBottom = Math.min(
+          viewportH - viewportPad,
+          winRect ? Math.round(winRect.bottom) - 8 : Math.round(canvasRect.bottom)
+        );
+        const spaceAbove = Math.max(0, top - editorBoundsTop);
+        const spaceBelow = Math.max(0, editorBoundsBottom - (top + toolbarHeight));
 
-        // Open color/AI popovers AWAY from the selected text whenever space allows
-        const openMenuUp = placedAbove ? spaceAbove >= 60 : spaceAbove > spaceBelow && spaceAbove >= 140;
-        const maxMenuHeight = openMenuUp
-          ? Math.max(130, Math.min(260, Math.max(130, top - 8)))
-          : Math.max(130, Math.min(260, Math.max(130, spaceBelow - 8)));
+        // Clamp floating Writing Tools / color popovers strictly inside Quick Note editor bounds
+        // (below titlebar) so they never overlap the Quick Note header or poke outside the window.
+        const openMenuUp = spaceBelow < 180 && spaceAbove > spaceBelow;
+        const availableSpace = openMenuUp ? spaceAbove : spaceBelow;
+        const maxMenuHeight = Math.max(140, Math.min(280, Math.floor(availableSpace - 12)));
 
         setToolbarCoords({ top, left, openMenuUp, maxMenuHeight });
         setSelectionState({ text, start: 0, end: text.length });
@@ -3238,13 +3120,11 @@ export const QuickNoteWindow: React.FC = () => {
         todoReminderTarget ||
         showLockConfigModal ||
         showWritingToolsMenu ||
-        showCompactAiMenu ||
         showFloatingAiMenu ||
         showSmtpConfig
       ) {
         if (showImagePickerMenu) setShowImagePickerMenu(false);
         if (showFloatingAiMenu) setShowFloatingAiMenu(false);
-        if (showCompactAiMenu) setShowCompactAiMenu(false);
         if (showWritingToolsMenu) setShowWritingToolsMenu(false);
         if (showReminderModal) setShowReminderModal(false);
         if (todoReminderTarget) setTodoReminderTarget(null);
@@ -3271,7 +3151,6 @@ export const QuickNoteWindow: React.FC = () => {
     todoReminderTarget,
     showLockConfigModal,
     showWritingToolsMenu,
-    showCompactAiMenu,
     showFloatingAiMenu,
     showSmtpConfig,
     handleCloseNote,
@@ -5769,7 +5648,6 @@ export const QuickNoteWindow: React.FC = () => {
                     type="button"
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={() => {
-                      setShowCompactAiMenu(false);
                       setShowTemplatesMenu(false);
                       setShowZaloMenu(false);
                       setShowToolbarColorMenu((prev) => !prev);
@@ -5908,168 +5786,6 @@ export const QuickNoteWindow: React.FC = () => {
                   </div>
                 )}
 
-                {/* Tools Dropdown trigger with outside click listener ref (Writing tools) */}
-                <div ref={compactAiMenuRef} className="relative shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (writingToolLoading) {
-                        toast('Đang có tác vụ AI đang xử lý. Vui lòng đợi hoặc bấm Hủy.', { icon: '⏳', id: 'writing-busy' });
-                        return;
-                      }
-                      setShowCompactAiMenu(!showCompactAiMenu);
-                    }}
-                    className={cn(
-                      'h-7 px-2.5 rounded-full flex items-center gap-1.5 text-[11px] font-semibold transition-[transform,opacity,background-color,border-color,color] cursor-pointer active:scale-95',
-                      showCompactAiMenu
-                        ? 'bg-[#0071e3] text-white border border-transparent shadow-xs'
-                        : cn(NOTE_CANVAS_ELEVATED_SURFACE, 'text-[#1d1d1f] dark:text-[#f5f5f7]')
-                    )}
-                    title="Công cụ AI soạn thảo & xử lý văn bản"
-                  >
-                    <SFWandAndSparkles size={11.5} className={showCompactAiMenu ? 'text-white' : 'text-[#0071e3] dark:text-[#2997ff]'} />
-                    <span className="hidden sm:inline">Writing Tools</span>
-                    <span className="sm:hidden">AI</span>
-                    <SFChevronDown size={10} className={`transition-transform duration-150 ${showCompactAiMenu ? 'rotate-180' : ''}`} />
-                  </button>
-
-                  {compactAiPresence.shouldRender && (
-                    <div
-                      onClick={(e) => e.stopPropagation()}
-                      className={`absolute right-0 top-full mt-1.5 w-60 rounded-2xl bg-white dark:bg-[#1c1c1e] border border-black/10 dark:border-white/15 shadow-[0_24px_60px_-8px_rgba(0,0,0,0.22),0_4px_16px_rgba(0,0,0,0.06),inset_0_1px_1px_rgba(255,255,255,0.9)] dark:shadow-[0_24px_60px_rgba(0,0,0,0.7),inset_0_1px_1px_rgba(255,255,255,0.15)] p-1.5 z-50 space-y-0.5 text-left max-h-[min(360px,calc(100dvh-160px))] overflow-y-auto overscroll-y-contain touch-pan-y apple-thin-scrollbar select-none ${
-                        compactAiPresence.isExiting
-                          ? 'apple-popover-close-tr'
-                          : 'apple-popover-tr'
-                      }`}
-                    >
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setShowCompactAiMenu(false);
-                          handleExecuteWritingTool('summarize');
-                        }}
-                        className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-xl text-[11.5px] font-medium text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-[#0071e3]/10 dark:hover:bg-white/10 hover:translate-x-1 active:scale-[0.98] transition-[transform,opacity,background-color,border-color,color] duration-160 cursor-pointer"
-                      >
-                        <div className="w-5.5 h-5.5 rounded-lg bg-[#0071e3]/10 text-[#0071e3] dark:text-[#2997ff] flex items-center justify-center shrink-0">
-                          <SFDocument size={12} />
-                        </div>
-                        <span className="truncate">Tóm tắt nội dung</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setShowCompactAiMenu(false);
-                          handleExecuteWritingTool('keypoints');
-                        }}
-                        className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-xl text-[11.5px] font-medium text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-amber-500/10 dark:hover:bg-white/10 hover:translate-x-1 active:scale-[0.98] transition-[transform,opacity,background-color,border-color,color] duration-160 cursor-pointer"
-                      >
-                        <div className="w-5.5 h-5.5 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
-                          <SFListBullet size={12} />
-                        </div>
-                        <span className="truncate">Rút ra ý chính</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setShowCompactAiMenu(false);
-                          handleExecuteWritingTool('professional');
-                        }}
-                        className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-xl text-[11.5px] font-medium text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-purple-500/10 dark:hover:bg-white/10 hover:translate-x-1 active:scale-[0.98] transition-[transform,opacity,background-color,border-color,color] duration-160 cursor-pointer"
-                      >
-                        <div className="w-5.5 h-5.5 rounded-lg bg-purple-500/10 text-purple-600 dark:text-purple-400 flex items-center justify-center shrink-0">
-                          <SFBriefcase size={12} />
-                        </div>
-                        <span className="truncate">Viết chuyên nghiệp</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setShowCompactAiMenu(false);
-                          handleExecuteWritingTool('concise');
-                        }}
-                        className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-xl text-[11.5px] font-medium text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-emerald-500/10 dark:hover:bg-white/10 hover:translate-x-1 active:scale-[0.98] transition-[transform,opacity,background-color,border-color,color] duration-160 cursor-pointer"
-                      >
-                        <div className="w-5.5 h-5.5 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
-                          <SFTextQuote size={12} />
-                        </div>
-                        <span className="truncate">Viết ngắn gọn, súc tích</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setShowCompactAiMenu(false);
-                          handleExecuteWritingTool('proofread');
-                        }}
-                        className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-xl text-[11.5px] font-medium text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-rose-500/10 dark:hover:bg-white/10 hover:translate-x-1 active:scale-[0.98] transition-[transform,opacity,background-color,border-color,color] duration-160 cursor-pointer"
-                      >
-                        <div className="w-5.5 h-5.5 rounded-lg bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
-                          <SFCheckmarkCircle size={12} />
-                        </div>
-                        <span className="truncate">Sửa chính tả & câu từ</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setShowCompactAiMenu(false);
-                          handleExecuteWritingTool('expand');
-                        }}
-                        className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-xl text-[11.5px] font-medium text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-indigo-500/10 dark:hover:bg-white/10 hover:translate-x-1 active:scale-[0.98] transition-[transform,opacity,background-color,border-color,color] duration-160 cursor-pointer"
-                      >
-                        <div className="w-5.5 h-5.5 rounded-lg bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
-                          <SFSquareAndPencil size={12} />
-                        </div>
-                        <span className="truncate">Mở rộng & phát triển ý</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setShowCompactAiMenu(false);
-                          handleExecuteWritingTool('action_items');
-                        }}
-                        className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-xl text-[11.5px] font-medium text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-sky-500/10 dark:hover:bg-white/10 hover:translate-x-1 active:scale-[0.98] transition-[transform,opacity,background-color,border-color,color] duration-160 cursor-pointer"
-                      >
-                        <div className="w-5.5 h-5.5 rounded-lg bg-sky-500/10 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0">
-                          <SFCheckmarkSquare size={12} />
-                        </div>
-                        <span className="truncate">Liệt kê việc cần làm</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setShowCompactAiMenu(false);
-                          handleExecuteWritingTool('translate_en');
-                        }}
-                        className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-xl text-[11.5px] font-medium text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-blue-500/10 dark:hover:bg-white/10 hover:translate-x-1 active:scale-[0.98] transition-[transform,opacity,background-color,border-color,color] duration-160 cursor-pointer"
-                      >
-                        <div className="w-5.5 h-5.5 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
-                          <SFGlobe size={12} />
-                        </div>
-                        <span className="truncate">Dịch sang tiếng Anh</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setShowCompactAiMenu(false);
-                          handleExecuteWritingTool('translate_vi');
-                        }}
-                        className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-xl text-[11.5px] font-medium text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-teal-500/10 dark:hover:bg-white/10 hover:translate-x-1 active:scale-[0.98] transition-[transform,opacity,background-color,border-color,color] duration-160 cursor-pointer"
-                      >
-                        <div className="w-5.5 h-5.5 rounded-lg bg-teal-500/10 text-teal-600 dark:text-teal-400 flex items-center justify-center shrink-0">
-                          <SFGlobe size={12} />
-                        </div>
-                        <span className="truncate">Dịch sang tiếng Việt</span>
-                      </button>
-                    </div>
-                  )}
-                </div>
               </div>
               )} {/* end !isCompactWindow toolbar strip */}
 
@@ -7374,7 +7090,6 @@ export const QuickNoteWindow: React.FC = () => {
                     onClick={() => {
                       setShowZaloMenu(false);
                       setShowToolbarColorMenu(false);
-                      setShowCompactAiMenu(false);
                       setShowTemplatesMenu((prev) => !prev);
                     }}
                     className={`h-8 px-2.5 rounded-full inline-flex items-center gap-1.5 text-[11.5px] font-semibold transition-[transform,opacity,background-color,color] duration-150 ease-spring touch-manipulation cursor-pointer active:scale-95 ${
@@ -7485,7 +7200,6 @@ export const QuickNoteWindow: React.FC = () => {
                     onClick={() => {
                       setShowTemplatesMenu(false);
                       setShowToolbarColorMenu(false);
-                      setShowCompactAiMenu(false);
                       setShowZaloMenu((prev) => !prev);
                     }}
                     className={`w-8 h-8 rounded-full flex items-center justify-center transition-[transform,opacity,background-color,color] duration-150 ease-spring touch-manipulation cursor-pointer hover:scale-105 active:scale-90 ${

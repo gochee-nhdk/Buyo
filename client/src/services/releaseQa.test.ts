@@ -837,9 +837,10 @@ async function runTests() {
     '15.2: QuickNoteModeSwitcher keeps solid blue pill (#0071e3/#0a84ff) with borderless track (border-0) and crisp inactive contrast'
   );
   assert(
-    quickNoteSrc.includes('max-h-[min(360px,calc(100dvh-160px))]') &&
-      !quickNoteSrc.includes('max-h-[min(295px,calc(100dvh-300px))]'),
-    '15.3: Writing Tools dropdown expands max-height to fit all 8 commands cleanly with visible thin scrollbar'
+    !quickNoteSrc.includes('showCompactAiMenu') &&
+      quickNoteSrc.includes('Math.max(140, Math.min(280, Math.floor(availableSpace - 12)))') &&
+      quickNoteSrc.includes('toolbarCoords.maxMenuHeight'),
+    '15.3: Writing Tools lives exclusively in the floating selection toolbar and clamps maxMenuHeight inside Quick Note editor bounds'
   );
   assert(
     filePreviewSrc.includes('exitDurationMs={130}') &&

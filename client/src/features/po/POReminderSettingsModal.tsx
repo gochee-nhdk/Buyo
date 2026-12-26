@@ -5,6 +5,7 @@ import { AppleSwitch } from '@/components/ui/AppleCheckbox';
 import { AppleLiquidDialog } from '@/components/ui/AppleLiquidDialog';
 import { AppleListbox, type AppleListboxOption } from '@/components/ui/AppleListbox';
 import { CloseButton } from '@/components/ui/close-button';
+import { cn } from '@/lib/utils';
 import { usePOStore } from '@/stores/po-store';
 import { reminderService } from '@/services/reminderService';
 
@@ -25,10 +26,22 @@ interface ToggleRowProps {
   description: string;
   checked: boolean;
   onChange: (next: boolean) => void;
+  disabled?: boolean;
 }
 
-const ToggleRow: React.FC<ToggleRowProps> = ({ label, description, checked, onChange }) => (
-  <div className="flex items-center justify-between gap-4 py-3">
+const ToggleRow: React.FC<ToggleRowProps> = ({
+  label,
+  description,
+  checked,
+  onChange,
+  disabled = false,
+}) => (
+  <div
+    className={cn(
+      'flex items-center justify-between gap-4 py-3 transition-opacity duration-micro',
+      disabled && 'opacity-50 pointer-events-none'
+    )}
+  >
     <div className="min-w-0">
       <div className="text-[13.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">{label}</div>
       <div className="text-[12px] text-[#6e6e73] dark:text-[#a1a1a6] mt-0.5 leading-snug">
@@ -88,33 +101,45 @@ export const POReminderSettingsModal: React.FC<POReminderSettingsModalProps> = (
     onClose();
   };
 
+  const scheduleDisabled = !reminderSettings.enabled;
+
   return (
     <AppleLiquidDialog
       isOpen={open}
       onClose={onClose}
       ariaLabelledBy={titleId}
       backdropClassName="bg-[var(--fm-scrim)]"
-      containerClassName="w-full max-w-[480px] rounded-[24px] bg-[var(--fm-canvas)] shadow-fm-modal overflow-hidden"
+      containerClassName="w-full max-w-[480px] rounded-[24px] bg-[#f5f5f7] dark:bg-[#141416] ring-1 ring-black/[0.06] dark:ring-white/[0.10] shadow-fm-modal overflow-hidden"
     >
-      <div className="px-5 py-4 border-b border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between gap-3 bg-[var(--fm-surface-modal)]">
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center">
-            <SFBellBadgeFill size={16} aria-hidden="true" />
+      {/* Apple 2027 Modal Header */}
+      <div className="px-5 py-4 border-b border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between gap-3 bg-white dark:bg-[#1c1c1e]">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-9 h-9 rounded-[11px] bg-gradient-to-b from-[#ff9f0a] to-[#ff7a00] text-white shadow-[0_2px_8px_rgba(255,149,0,0.28)] flex items-center justify-center shrink-0">
+            <SFBellBadgeFill size={17} aria-hidden="true" />
           </div>
-          <h2 id={titleId} className="text-[16px] font-semibold tracking-tight text-[#1d1d1f] dark:text-[#f5f5f7]">
-            Cài đặt nhắc giao hàng PO
-          </h2>
+          <div className="min-w-0">
+            <h2
+              id={titleId}
+              className="text-[16px] font-semibold tracking-tight text-[#1d1d1f] dark:text-[#f5f5f7] leading-tight"
+            >
+              Cài đặt nhắc giao hàng PO
+            </h2>
+            <p className="text-[12px] text-[#6e6e73] dark:text-[#98989f] mt-0.5 truncate">
+              Tự động theo dõi lịch giao hàng theo múi giờ Việt Nam
+            </p>
+          </div>
         </div>
         <CloseButton onClick={onClose} size="sm" label="Đóng cài đặt nhắc" title="Đóng" />
       </div>
 
+      {/* Apple 2027 Inset Grouped Settings Body */}
       <div className="p-4 sm:p-5 space-y-4 max-h-[75dvh] overflow-y-auto apple-thin-scrollbar">
-        {/* Group 1: Delivery Reminder Schedule (Apple 2027 Inset Grouped Solid-Surface) */}
+        {/* Group 1: Delivery Reminder Schedule */}
         <div className="space-y-1.5">
-          <div className="px-1.5 text-[11px] font-semibold uppercase tracking-[0.04em] text-[#6e6e73] dark:text-[#98989f]">
+          <div className="px-2 text-[11px] font-semibold uppercase tracking-[0.04em] text-[#6e6e73] dark:text-[#98989f]">
             Lịch nhắc giao hàng
           </div>
-          <div className="rounded-[16px] bg-[var(--fm-surface-card)] px-4 divide-y divide-black/[0.055] dark:divide-white/[0.07] shadow-[0_1px_2px_rgba(0,0,0,0.03)] dark:shadow-none">
+          <div className="rounded-[18px] bg-white dark:bg-[#1c1c1e] ring-1 ring-black/[0.05] dark:ring-white/[0.08] px-4 divide-y divide-black/[0.055] dark:divide-white/[0.07]">
             <ToggleRow
               label="Bật tự động nhắc giao hàng"
               description="Quét định kỳ lịch giao hàng PO theo múi giờ Việt Nam"
@@ -126,20 +151,28 @@ export const POReminderSettingsModal: React.FC<POReminderSettingsModalProps> = (
               description="Thông báo kiểm tra hàng về đúng ngày giao D-0 trên PO"
               checked={reminderSettings.notifyOnDeliveryDay}
               onChange={(v) => updateReminderSettings({ notifyOnDeliveryDay: v })}
+              disabled={scheduleDisabled}
             />
             <ToggleRow
               label="Nhắc trước 1 ngày"
               description="Nhắc lúc 16:00 ngày D-1 để chuẩn bị lịch nhận và đối chiếu NCC"
               checked={reminderSettings.notifyDMinus1}
               onChange={(v) => updateReminderSettings({ notifyDMinus1: v })}
+              disabled={scheduleDisabled}
             />
             <ToggleRow
               label="Tổng hợp đơn quá hạn mỗi sáng"
               description="Gom toàn bộ PO quá ngày giao chưa về thành 1 thông báo gọn"
               checked={reminderSettings.notifyOverdueDigest}
               onChange={(v) => updateReminderSettings({ notifyOverdueDigest: v })}
+              disabled={scheduleDisabled}
             />
-            <div className="flex items-center justify-between gap-3 py-3">
+            <div
+              className={cn(
+                'flex items-center justify-between gap-3 py-3 transition-opacity duration-micro',
+                scheduleDisabled && 'opacity-50 pointer-events-none'
+              )}
+            >
               <div className="min-w-0">
                 <div className="text-[13.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
                   Giờ bắt đầu nhắc trong ngày
@@ -164,30 +197,35 @@ export const POReminderSettingsModal: React.FC<POReminderSettingsModalProps> = (
                   }
                 }}
                 options={NOTIFY_TIME_OPTIONS}
-                className="w-[100px] shrink-0"
-                triggerClassName="h-9 rounded-xl bg-[var(--fm-surface-input)] border-0 shadow-none font-semibold tabular-nums text-[13.5px]"
+                className="w-[104px] shrink-0"
+                triggerClassName="h-9 rounded-[12px] bg-[#f5f5f7] dark:bg-[#2c2c2e] ring-1 ring-black/[0.06] dark:ring-white/[0.09] border-0 shadow-none font-semibold tabular-nums text-[13.5px]"
               />
             </div>
           </div>
         </div>
 
-        {/* Group 2: Notification Channels */}
+        {/* Group 2: Notification Channels (Symmetric Squircle Row Iconography) */}
         <div className="space-y-1.5">
-          <div className="px-1.5 text-[11px] font-semibold uppercase tracking-[0.04em] text-[#6e6e73] dark:text-[#98989f]">
+          <div className="px-2 text-[11px] font-semibold uppercase tracking-[0.04em] text-[#6e6e73] dark:text-[#98989f]">
             Kênh thông báo
           </div>
-          <div className="rounded-[16px] bg-[var(--fm-surface-card)] px-4 divide-y divide-black/[0.055] dark:divide-white/[0.07] shadow-[0_1px_2px_rgba(0,0,0,0.03)] dark:shadow-none">
+          <div className="rounded-[18px] bg-white dark:bg-[#1c1c1e] ring-1 ring-black/[0.05] dark:ring-white/[0.08] px-4 divide-y divide-black/[0.055] dark:divide-white/[0.07]">
             <div className="flex items-center justify-between gap-3 py-3">
-              <div className="min-w-0">
-                <div className="text-[13.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
-                  Thông báo trình duyệt
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-7 h-7 rounded-[8px] bg-gradient-to-b from-[#ff9f0a] to-[#ff7a00] text-white shadow-[0_1px_4px_rgba(255,149,0,0.28)] flex items-center justify-center shrink-0">
+                  <SFBellBadgeFill size={13.5} aria-hidden="true" />
                 </div>
-                <div className="text-[12px] text-[#6e6e73] dark:text-[#a1a1a6] mt-0.5 leading-snug">
-                  {notifPerm === 'granted'
-                    ? 'Đã cấp quyền hiển thị thông báo ngoài màn hình Desktop'
-                    : notifPerm === 'denied'
-                    ? 'Trình duyệt đang chặn thông báo Desktop'
-                    : 'Cấp quyền để nhận nhắc Desktop ngay cả khi chuyển tab'}
+                <div className="min-w-0">
+                  <div className="text-[13.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
+                    Thông báo trình duyệt
+                  </div>
+                  <div className="text-[12px] text-[#6e6e73] dark:text-[#a1a1a6] mt-0.5 leading-snug">
+                    {notifPerm === 'granted'
+                      ? 'Đã cấp quyền hiển thị thông báo ngoài màn hình Desktop'
+                      : notifPerm === 'denied'
+                      ? 'Trình duyệt đang chặn thông báo Desktop'
+                      : 'Cấp quyền để nhận nhắc Desktop ngay cả khi chuyển tab'}
+                  </div>
                 </div>
               </div>
               {notifPerm === 'granted' ? (
@@ -210,8 +248,10 @@ export const POReminderSettingsModal: React.FC<POReminderSettingsModalProps> = (
 
             <div className="py-3 space-y-2.5">
               <div className="flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2 min-w-0">
-                  <SFEnvelope size={14} aria-hidden="true" className="text-[#0071e3] dark:text-[#4da6ff] shrink-0" />
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-7 h-7 rounded-[8px] bg-[#0071e3] dark:bg-[#0a84ff] text-white shadow-[0_1px_4px_rgba(0,113,227,0.28)] flex items-center justify-center shrink-0">
+                    <SFEnvelope size={13.5} aria-hidden="true" />
+                  </div>
                   <span className="text-[13.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
                     Gửi email nhắc qua SMTP
                   </span>
@@ -224,10 +264,10 @@ export const POReminderSettingsModal: React.FC<POReminderSettingsModalProps> = (
                 />
               </div>
               {reminderSettings.notifyEmail && (
-                <div>
+                <div className="pl-10">
                   <label
                     htmlFor="po-reminder-email"
-                    className="block text-[12px] font-semibold text-[#6e6e73] dark:text-[#a1a1a6] mb-1"
+                    className="block text-[12px] font-semibold text-[#6e6e73] dark:text-[#a1a1a6] mb-1.5"
                   >
                     Email nhận thông báo
                   </label>
@@ -237,7 +277,7 @@ export const POReminderSettingsModal: React.FC<POReminderSettingsModalProps> = (
                     value={emailInput}
                     onChange={(e) => setEmailInput(e.target.value)}
                     placeholder="buyer@company.vn"
-                    className="w-full h-9 px-3 rounded-xl bg-[var(--fm-surface-input)] focus:bg-[var(--fm-surface-input-focus)] text-[16px] sm:text-[13.5px] text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#6e6e73] dark:placeholder:text-[#98989f] outline-none focus:ring-2 focus:ring-[#0071e3]/30 dark:focus:ring-[#2997ff]/35 transition-colors duration-micro"
+                    className="w-full h-10 px-3.5 rounded-[12px] bg-[#f5f5f7] dark:bg-[#2c2c2e] border border-black/[0.08] dark:border-white/[0.10] focus:bg-white dark:focus:bg-[#1c1c1e] focus:border-[#0071e3] dark:focus:border-[#0a84ff] focus:ring-[3px] focus:ring-[#0071e3]/15 outline-none text-[16px] sm:text-[13.5px] text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#86868b] dark:placeholder:text-[#98989f] transition-colors duration-micro"
                   />
                 </div>
               )}
@@ -246,18 +286,19 @@ export const POReminderSettingsModal: React.FC<POReminderSettingsModalProps> = (
         </div>
       </div>
 
-      <div className="px-5 py-3.5 border-t border-black/[0.06] dark:border-white/[0.08] bg-[var(--fm-surface-modal)] flex justify-end gap-2">
+      {/* Apple 2027 Modal Footer */}
+      <div className="px-5 py-3.5 border-t border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#1c1c1e] flex justify-end gap-2">
         <button
           type="button"
           onClick={onClose}
-          className="h-9 px-4 rounded-full text-[13px] font-semibold text-[#555558] dark:text-[#a1a1a6] hover:bg-black/[0.05] dark:hover:bg-white/10 transition-[background-color,transform] duration-micro ease-spring active:scale-[0.97] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa]"
+          className="h-9 px-4 rounded-full text-[13px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] bg-black/[0.05] dark:bg-white/[0.09] hover:bg-black/[0.08] dark:hover:bg-white/[0.14] transition-[background-color,transform] duration-micro ease-spring active:scale-[0.97] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa]"
         >
           Đóng
         </button>
         <button
           type="button"
           onClick={handleSave}
-          className="h-9 px-5 rounded-full bg-[#0071e3] hover:bg-[#0077ed] text-white text-[13px] font-semibold transition-[background-color,transform] duration-micro ease-spring active:scale-[0.97] shadow-xs cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa] focus-visible:ring-offset-1"
+          className="h-9 px-5 rounded-full bg-[#0071e3] hover:bg-[#0077ed] text-white text-[13px] font-semibold transition-[background-color,transform] duration-micro ease-spring active:scale-[0.97] shadow-[0_2px_8px_rgba(0,113,227,0.28)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa] focus-visible:ring-offset-1"
         >
           Lưu cài đặt
         </button>

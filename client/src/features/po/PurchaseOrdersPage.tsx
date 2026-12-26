@@ -9,11 +9,14 @@ import {
   SFBanknote,
   SFBellBadgeFill,
   SFCheckmark,
+  SFChevronDown,
   SFClock,
   SFClockFill,
   SFExclamationmarkTriangle,
+  SFFolder,
   SFKey,
   SFMagnifyingglass,
+  SFPinFill,
   SFPlus,
   SFShippingbox,
   SFShippingboxFill,
@@ -22,9 +25,11 @@ import {
   SFTrayAndArrowUp,
   SFXmark,
 } from '@/components/ui/AppleIcon';
-import { AppleListbox } from '@/components/ui/AppleListbox';
 import { Button } from '@/components/ui/button';
 import { CloseButton } from '@/components/ui/close-button';
+import { useAnchoredPopover } from '@/hooks/useAnchoredPopover';
+import { useAnimatedPresence } from '@/hooks/useAnimatedPresence';
+import { zIndexTokens } from '@/lib/designTokens';
 import { useAppleTabSpring, motionTokens } from '@/lib/motion';
 import { cn } from '@/lib/utils';
 import type { POComputedStatus, POProjectFolder, PurchaseOrderRecord } from '@/types/po';
@@ -59,6 +64,207 @@ import {
   type POColumnFilterCounts,
   type POColumnPopoverKey,
 } from './POColumnFilterPopover';
+
+interface BulkMoveFolderControlProps {
+  selectedCount: number;
+  folders: POProjectFolder[];
+  folderStats: Record<string, POFolderStat>;
+  onSelectDestination: (targetId: string) => void;
+}
+
+const BulkMoveFolderControl: React.FC<BulkMoveFolderControlProps> = ({
+  selectedCount,
+  folders,
+  folderStats,
+  onSelectDestination,
+}) => {
+  const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState('');
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const popoverRef = useRef<HTMLDivElement | null>(null);
+  const searchRef = useRef<HTMLInputElement | null>(null);
+
+  const { shouldRender, isExiting } = useAnimatedPresence(open, 150);
+  const coords = useAnchoredPopover({
+    active: shouldRender,
+    anchorEl: triggerRef.current,
+    popoverWidth: 260,
+    preferredHeight: 300,
+    align: 'end',
+    gap: 6,
+    margin: 12,
+    onAnchorHidden: open ? () => setOpen(false) : undefined,
+  });
+
+  const close = useCallback(() => {
+    setOpen(false);
+    setSearch('');
+  }, []);
+
+  useEffect(() => {
+    if (!open || folders.length < 5) return;
+    if (typeof window !== 'undefined' && window.innerWidth < 640) return;
+    const raf = requestAnimationFrame(() => {
+      searchRef.current?.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [open, folders.length]);
+
+  useEffect(() => {
+    if (!open) return;
+    const handleOutside = (e: MouseEvent) => {
+      const target = e.target as Node | null;
+      if (popoverRef.current && target && popoverRef.current.contains(target)) return;
+      if (triggerRef.current && target && triggerRef.current.contains(target)) return;
+      close();
+    };
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') close();
+    };
+    window.addEventListener('mousedown', handleOutside);
+    window.addEventListener('keydown', handleEsc);
+    return () => {
+      window.removeEventListener('mousedown', handleOutside);
+      window.removeEventListener('keydown', handleEsc);
+    };
+  }, [open, close]);
+
+  const filteredFolders = useMemo(() => {
+    const q = search
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .trim();
+    if (!q) return folders;
+    return folders.filter((f) =>
+      f.name
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .includes(q)
+    );
+  }, [folders, search]);
+
+  return (
+    <>
+      <button
+        ref={triggerRef}
+        type="button"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+        className="h-[38px] px-3.5 rounded-full bg-[#0071e3]/10 dark:bg-[#0a84ff]/18 hover:bg-[#0071e3]/16 dark:hover:bg-[#0a84ff]/26 text-[#0066cc] dark:text-[#64d2ff] text-[13px] font-semibold whitespace-nowrap inline-flex items-center gap-1.5 active:scale-[0.97] transition-[transform,background-color] duration-150 cursor-pointer shrink-0"
+      >
+        <SFFolder size={14} className="shrink-0" />
+        <span>Chuyển thư mục ({selectedCount})</span>
+        <SFChevronDown
+          size={11}
+          className={cn('shrink-0 transition-transform duration-150', open && 'rotate-180')}
+        />
+      </button>
+
+      {shouldRender &&
+        coords &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            ref={popoverRef}
+            role="menu"
+            aria-label="Chọn thư mục đích cho đơn PO đã chọn"
+            style={{
+              position: 'fixed',
+              top: coords.placement === 'bottom' ? coords.top : undefined,
+              bottom: coords.placement === 'top' ? coords.bottom : undefined,
+              left: coords.left,
+              width: Math.min(260, coords.width),
+              maxHeight: Math.min(340, coords.maxHeight),
+              zIndex: zIndexTokens.dropdown,
+              transformOrigin: `${coords.originX} ${coords.originY}`,
+            }}
+            className={cn(
+              'w-[260px] max-w-[calc(100vw-2rem)] rounded-[18px] bg-white dark:bg-[#1c1c1e] ring-1 ring-black/[0.08] dark:ring-white/[0.12] shadow-[0_18px_48px_rgba(0,0,0,0.14)] dark:shadow-[0_22px_56px_rgba(0,0,0,0.65)] p-1.5 flex flex-col overflow-hidden select-none',
+              isExiting ? 'apple-popover-exit pointer-events-none' : 'apple-popover-enter pointer-events-auto'
+            )}
+          >
+            {folders.length >= 5 && (
+              <div className="p-1 pb-1.5">
+                <div className="relative">
+                  <SFMagnifyingglass
+                    size={12.5}
+                    className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[#6e6e73] dark:text-[#98989f] pointer-events-none"
+                  />
+                  <input
+                    ref={searchRef}
+                    type="text"
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    placeholder="Tìm thư mục..."
+                    aria-label="Tìm thư mục đích"
+                    className="w-full h-8 pl-7.5 pr-2.5 rounded-[10px] bg-[#f5f5f7] dark:bg-[#2c2c2e] border border-black/[0.06] dark:border-white/[0.08] focus:bg-white dark:focus:bg-[#1c1c1e] focus:border-[#0071e3] dark:focus:border-[#0a84ff] outline-none text-[16px] sm:text-[12.5px] text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#86868b] dark:placeholder:text-[#98989f]"
+                  />
+                </div>
+              </div>
+            )}
+
+            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain apple-thin-scrollbar space-y-0.5">
+              {filteredFolders.length === 0 ? (
+                <div className="py-4 text-center text-[12px] text-[#6e6e73] dark:text-[#98989f]">
+                  Không có thư mục phù hợp
+                </div>
+              ) : (
+                filteredFolders.map((folder) => {
+                  const count = folderStats[folder.id]?.total ?? 0;
+                  return (
+                    <button
+                      key={folder.id}
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        close();
+                        onSelectDestination(folder.id);
+                      }}
+                      className="w-full px-2.5 py-2 rounded-[11px] text-[13px] font-medium text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.05] dark:hover:bg-white/[0.09] flex items-center gap-2.5 transition-colors duration-micro cursor-pointer text-left"
+                    >
+                      <span
+                        aria-hidden="true"
+                        className="w-2.5 h-2.5 rounded-full shrink-0 ring-1 ring-black/[0.08] dark:ring-white/[0.14]"
+                        style={{ backgroundColor: folder.color || '#0071e3' }}
+                      />
+                      <span className="truncate flex-1">{folder.name}</span>
+                      {folder.pinned && (
+                        <SFPinFill size={9.5} className="text-[#f59e0b] shrink-0" />
+                      )}
+                      <span className="min-w-[19px] h-[19px] px-1.5 inline-flex items-center justify-center rounded-full bg-black/[0.055] dark:bg-white/[0.09] text-[#555558] dark:text-[#c7c7cc] text-[11px] font-semibold tabular-nums shrink-0">
+                        {count}
+                      </span>
+                    </button>
+                  );
+                })
+              )}
+            </div>
+
+            <div className="my-1 border-t border-black/[0.06] dark:border-white/[0.08]" />
+
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                close();
+                onSelectDestination('__none__');
+              }}
+              className="w-full px-2.5 py-2 rounded-[11px] text-[13px] font-medium text-[#6e6e73] dark:text-[#a1a1a6] hover:text-[#ff3b30] dark:hover:text-[#ff453a] hover:bg-[#ff3b30]/10 dark:hover:bg-[#ff453a]/16 flex items-center gap-2.5 transition-colors duration-micro cursor-pointer text-left"
+            >
+              <span className="relative inline-flex items-center justify-center w-4 h-4 shrink-0">
+                <SFFolder size={13.5} />
+              </span>
+              <span className="truncate">Bỏ khỏi thư mục</span>
+            </button>
+          </div>,
+          document.body
+        )}
+    </>
+  );
+};
 
 type POFilterTab =
   | 'all'
@@ -1762,19 +1968,13 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
         {/* Primary Right Action Buttons - symmetric 2x2 grid on mobile, inline cluster on desktop */}
         <div className="w-full lg:w-auto flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 max-w-full">
           {visibleCheckedIds.length > 0 && (
-            <div className="flex items-center gap-2 w-full sm:w-auto">
-              <div className="flex-1 sm:w-[190px]">
-                <AppleListbox
-                  compact
-                  value=""
-                  onChange={(val) => void handleBatchMoveToFolder(val)}
-                  options={[
-                    { value: '__none__', label: 'Bỏ khỏi thư mục' },
-                    ...folders.map((f) => ({ value: f.id, label: f.name })),
-                  ]}
-                  placeholder={`Chuyển ${visibleCheckedIds.length} PO...`}
-                />
-              </div>
+            <div className="flex items-center flex-wrap gap-2 w-full sm:w-auto">
+              <BulkMoveFolderControl
+                selectedCount={visibleCheckedIds.length}
+                folders={folders}
+                folderStats={folderStats}
+                onSelectDestination={(val) => void handleBatchMoveToFolder(val)}
+              />
               <Button
                 variant="danger"
                 size="sm"
@@ -1785,6 +1985,14 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
               >
                 Xóa ({visibleCheckedIds.length})
               </Button>
+              <button
+                type="button"
+                onClick={() => setCheckedIds(new Set())}
+                className="h-[38px] px-3 rounded-full bg-black/[0.05] dark:bg-white/[0.09] hover:bg-black/[0.08] dark:hover:bg-white/[0.14] text-[#555558] dark:text-[#c7c7cc] text-[12.5px] font-semibold whitespace-nowrap inline-flex items-center gap-1 active:scale-[0.97] transition-[transform,background-color] duration-150 cursor-pointer shrink-0"
+              >
+                <SFXmark size={10.5} />
+                <span>Bỏ chọn</span>
+              </button>
             </div>
           )}
 

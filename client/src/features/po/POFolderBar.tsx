@@ -1,14 +1,18 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
+  SFCheckmark,
+  SFChevronDown,
   SFFolder,
   SFFolderBadgePlus,
   SFFolderFill,
+  SFMagnifyingglass,
   SFPencil,
   SFPin,
   SFPinFill,
   SFTrash,
 } from '@/components/ui/AppleIcon';
+import { useAnchoredPopover } from '@/hooks/useAnchoredPopover';
 import { useAnimatedPresence } from '@/hooks/useAnimatedPresence';
 import { zIndexTokens } from '@/lib/designTokens';
 import { cn } from '@/lib/utils';
@@ -157,6 +161,16 @@ function hasDraggedPO(dt: DataTransfer): boolean {
   );
 }
 
+function normalizeFolderQuery(raw: string): string {
+  return raw
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+}
+
+const MAX_QUICK_PINNED = 4;
+
 const RESTING_PILL_CLASS =
   'bg-white dark:bg-[#242426] text-[#1d1d1f] dark:text-[#f5f5f7] font-medium border-0 shadow-[0_1px_3px_rgba(15,23,42,0.06)] dark:shadow-none hover:bg-[#f5f5f7] dark:hover:bg-[#2c2c2e]';
 
@@ -193,7 +207,14 @@ export const POFolderBar: React.FC<POFolderBarProps> = React.memo(
       right: number;
       placement: 'bottom' | 'top';
     } | null>(null);
+    const [managerOpen, setManagerOpen] = useState(false);
+    const [managerSearch, setManagerSearch] = useState('');
+
     const menuRef = useRef<HTMLDivElement | null>(null);
+    const managerTriggerRef = useRef<HTMLButtonElement | null>(null);
+    const managerPopoverRef = useRef<HTMLDivElement | null>(null);
+    const managerSearchRef = useRef<HTMLInputElement | null>(null);
+    const dragAutoOpenTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const lastMenuStateRef = useRef(menuState);
     if (menuState) {
       lastMenuStateRef.current = menuState;
@@ -203,9 +224,80 @@ export const POFolderBar: React.FC<POFolderBarProps> = React.memo(
       Boolean(menuState),
       150
     );
+    const { shouldRender: shouldRenderManager, isExiting: isManagerExiting } = useAnimatedPresence(
+      managerOpen,
+      150
+    );
+
+    const managerCoords = useAnchoredPopover({
+      active: shouldRenderManager,
+      anchorEl: managerTriggerRef.current,
+      popoverWidth: 320,
+      preferredHeight: 380,
+      align: 'start',
+      gap: 6,
+      margin: 12,
+      onAnchorHidden: managerOpen ? () => setManagerOpen(false) : undefined,
+    });
 
     const closeMenu = useCallback(() => setMenuState(null), []);
+    const closeManager = useCallback(() => {
+      setManagerOpen(false);
+      setManagerSearch('');
+    }, []);
 
+    const clearDragAutoOpen = useCallback(() => {
+      if (dragAutoOpenTimerRef.current) {
+        clearTimeout(dragAutoOpenTimerRef.current);
+        dragAutoOpenTimerRef.current = null;
+      }
+    }, []);
+
+    useEffect(() => () => clearDragAutoOpen(), [clearDragAutoOpen]);
+
+    // Zone 1 quick-switch folders: up to 4 pinned favorites + currently active unpinned folder
+    const quickSwitchFolders = useMemo(() => {
+      const pinned = folders.filter((f) => f.pinned);
+      const selected = pinned.slice(0, MAX_QUICK_PINNED);
+      if (activeFolderId !== 'all' && activeFolderId !== 'unassigned') {
+        const activeFolder = folders.find((f) => f.id === activeFolderId);
+        if (activeFolder && !selected.some((f) => f.id === activeFolder.id)) {
+          selected.push(activeFolder);
+        }
+      }
+      return selected;
+    }, [folders, activeFolderId]);
+
+    // Zone 2 grouped folders inside Folder Manager Popover
+    const { pinnedList, otherList } = useMemo(() => {
+      const q = normalizeFolderQuery(managerSearch);
+      const matches = q
+        ? folders.filter((f) => {
+            const nameMatch = normalizeFolderQuery(f.name).includes(q);
+            const descMatch = f.description ? normalizeFolderQuery(f.description).includes(q) : false;
+            return nameMatch || descMatch;
+          })
+        : folders;
+      const pinned: POProjectFolder[] = [];
+      const other: POProjectFolder[] = [];
+      for (const folder of matches) {
+        if (folder.pinned) pinned.push(folder);
+        else other.push(folder);
+      }
+      return { pinnedList: pinned, otherList: other };
+    }, [folders, managerSearch]);
+
+    // Auto-focus desktop search input when Folder Manager opens with >= 4 folders
+    useEffect(() => {
+      if (!managerOpen || folders.length < 4) return;
+      if (typeof window !== 'undefined' && window.innerWidth < 640) return;
+      const raf = requestAnimationFrame(() => {
+        managerSearchRef.current?.focus({ preventScroll: true });
+      });
+      return () => cancelAnimationFrame(raf);
+    }, [managerOpen, folders.length]);
+
+    // Outside click & Escape for per-pill quick context menu
     useEffect(() => {
       if (!menuState) return;
       const activeFolderIdForMenu = menuState.folder.id;
@@ -233,9 +325,30 @@ export const POFolderBar: React.FC<POFolderBarProps> = React.memo(
       };
     }, [menuState]);
 
+    // Outside click & Escape for Folder Manager Popover
+    useEffect(() => {
+      if (!managerOpen) return;
+      const handleOutside = (e: MouseEvent) => {
+        const target = e.target as HTMLElement | null;
+        if (managerPopoverRef.current && target && managerPopoverRef.current.contains(target)) return;
+        if (managerTriggerRef.current && target && managerTriggerRef.current.contains(target)) return;
+        closeManager();
+      };
+      const handleEsc = (e: KeyboardEvent) => {
+        if (e.key === 'Escape') closeManager();
+      };
+      window.addEventListener('mousedown', handleOutside);
+      window.addEventListener('keydown', handleEsc);
+      return () => {
+        window.removeEventListener('mousedown', handleOutside);
+        window.removeEventListener('keydown', handleEsc);
+      };
+    }, [managerOpen, closeManager]);
+
     const openFolderMenu = useCallback(
       (e: React.MouseEvent<HTMLButtonElement>, folder: POProjectFolder) => {
         e.stopPropagation();
+        setManagerOpen(false);
         if (menuState?.folder.id === folder.id) {
           setMenuState(null);
           return;
@@ -279,22 +392,167 @@ export const POFolderBar: React.FC<POFolderBarProps> = React.memo(
     const handleDrop = (e: React.DragEvent, targetFolderId: string | null) => {
       e.preventDefault();
       e.stopPropagation();
+      clearDragAutoOpen();
       setDragOverTarget(null);
       const poIds = extractDraggedPOIds(e.dataTransfer);
       if (poIds.length > 0) {
         onDropPOsOnFolder(poIds, targetFolderId);
+        if (managerOpen) {
+          closeManager();
+        }
+      }
+    };
+
+    const handleManagerTriggerDragOver = (e: React.DragEvent) => {
+      if (!hasDraggedPO(e.dataTransfer)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      e.dataTransfer.dropEffect = 'move';
+      if (dragOverTarget !== '__manager__') {
+        setDragOverTarget('__manager__');
+      }
+      if (!managerOpen && !dragAutoOpenTimerRef.current) {
+        dragAutoOpenTimerRef.current = setTimeout(() => {
+          dragAutoOpenTimerRef.current = null;
+          setManagerOpen(true);
+        }, 300);
+      }
+    };
+
+    const handleManagerTriggerDragLeave = (e: React.DragEvent) => {
+      if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+        clearDragAutoOpen();
+        if (dragOverTarget === '__manager__') {
+          setDragOverTarget(null);
+        }
       }
     };
 
     const renderedMenu = menuState ?? lastMenuStateRef.current;
 
+    const renderManagerFolderRow = (folder: POProjectFolder) => {
+      const isActive = activeFolderId === folder.id;
+      const isDragTarget = dragOverTarget === `mgr:${folder.id}`;
+      const stat = folderStats[folder.id] || { total: 0, urgent: 0 };
+      const urgentCount = stat.urgent;
+
+      return (
+        <div
+          key={folder.id}
+          onDragOver={(e) => handleDragOver(e, `mgr:${folder.id}`)}
+          onDragLeave={(e) => handleDragLeave(e, `mgr:${folder.id}`)}
+          onDrop={(e) => handleDrop(e, folder.id)}
+          className={cn(
+            'group/row flex items-center gap-1.5 px-2 py-1.5 rounded-[12px] transition-[background-color,color,transform,box-shadow] duration-micro ease-spring',
+            isDragTarget
+              ? 'ring-2 ring-[#0071e3] dark:ring-[#2997ff] bg-[#0071e3]/12 dark:bg-[#0a84ff]/20'
+              : isActive
+              ? 'bg-[#0071e3]/10 dark:bg-[#0a84ff]/18'
+              : 'hover:bg-black/[0.045] dark:hover:bg-white/[0.07]'
+          )}
+        >
+          <button
+            type="button"
+            onClick={() => {
+              onSelectFolder(folder.id);
+              closeManager();
+            }}
+            className="flex-1 min-w-0 flex items-center gap-2 text-left cursor-pointer focus-visible:outline-none"
+          >
+            <span
+              aria-hidden="true"
+              className="w-2.5 h-2.5 rounded-full shrink-0 ring-1 ring-black/[0.08] dark:ring-white/[0.14]"
+              style={{ backgroundColor: folder.color || '#0071e3' }}
+            />
+            <span
+              className={cn(
+                'truncate text-[13px]',
+                isActive
+                  ? 'font-semibold text-[#0066cc] dark:text-[#64d2ff]'
+                  : 'font-medium text-[#1d1d1f] dark:text-[#f5f5f7]'
+              )}
+            >
+              {folder.name}
+            </span>
+            {urgentCount > 0 && (
+              <span
+                title={`${urgentCount} đơn cần chú ý`}
+                className="shrink-0 px-1.5 py-0.5 rounded-full bg-rose-500/12 dark:bg-rose-500/20 text-[#d70015] dark:text-[#ff6961] text-[10.5px] font-semibold tabular-nums"
+              >
+                {urgentCount} gấp
+              </span>
+            )}
+            <span className="ml-auto shrink-0 min-w-[20px] h-[20px] px-1.5 inline-flex items-center justify-center rounded-full bg-black/[0.055] dark:bg-white/[0.09] text-[#555558] dark:text-[#c7c7cc] text-[11px] font-semibold tabular-nums">
+              {stat.total}
+            </span>
+            {isActive && (
+              <SFCheckmark
+                size={11}
+                className="shrink-0 text-[#0071e3] dark:text-[#64d2ff]"
+              />
+            )}
+          </button>
+
+          {/* Inline quick-action buttons (hover/focus visible, zero nested submenus) */}
+          <div className="flex items-center gap-0.5 shrink-0 opacity-80 sm:opacity-0 sm:group-hover/row:opacity-100 sm:group-focus-within/row:opacity-100 transition-opacity duration-micro">
+            {onTogglePinFolder && (
+              <button
+                type="button"
+                aria-label={folder.pinned ? `Bỏ ghim ${folder.name}` : `Ghim ${folder.name}`}
+                title={folder.pinned ? 'Bỏ ghim' : 'Ghim lên thanh nhanh'}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onTogglePinFolder(folder);
+                }}
+                className={cn(
+                  'w-6 h-6 rounded-full inline-flex items-center justify-center cursor-pointer transition-[background-color,color,transform] duration-micro active:scale-90',
+                  folder.pinned
+                    ? 'text-[#f59e0b] hover:bg-amber-500/12'
+                    : 'text-[#6e6e73] dark:text-[#98989f] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/[0.06] dark:hover:bg-white/[0.1]'
+                )}
+              >
+                {folder.pinned ? <SFPinFill size={11} /> : <SFPin size={11} />}
+              </button>
+            )}
+            <button
+              type="button"
+              aria-label={`Sửa thư mục ${folder.name}`}
+              title="Đổi tên / Sửa"
+              onClick={(e) => {
+                e.stopPropagation();
+                closeManager();
+                onEditFolder(folder);
+              }}
+              className="w-6 h-6 rounded-full inline-flex items-center justify-center text-[#6e6e73] dark:text-[#98989f] hover:text-[#0071e3] dark:hover:text-[#4da6ff] hover:bg-[#0071e3]/10 cursor-pointer transition-[background-color,color,transform] duration-micro active:scale-90"
+            >
+              <SFPencil size={11} />
+            </button>
+            <button
+              type="button"
+              aria-label={`Xóa thư mục ${folder.name}`}
+              title="Xóa thư mục"
+              onClick={(e) => {
+                e.stopPropagation();
+                closeManager();
+                onDeleteFolder(folder);
+              }}
+              className="w-6 h-6 rounded-full inline-flex items-center justify-center text-[#6e6e73] dark:text-[#98989f] hover:text-[#ff3b30] dark:hover:text-[#ff453a] hover:bg-[#ff3b30]/10 cursor-pointer transition-[background-color,color,transform] duration-micro active:scale-90"
+            >
+              <SFTrash size={11} />
+            </button>
+          </div>
+        </div>
+      );
+    };
+
     return (
       <div
         role="region"
         aria-label="Thư mục dự án PO"
-        className="w-full overflow-x-auto scrollbar-none py-1"
+        className="w-full flex items-center justify-between gap-2 py-1"
       >
-        <div className="inline-flex min-w-full sm:min-w-0 items-center gap-2 px-0.5">
+        {/* Zone 1 (Quick-Switch Pills) + Zone 2 (Folder Manager Trigger) */}
+        <div className="min-w-0 flex-1 flex items-center gap-2 overflow-x-auto scrollbar-none px-0.5 py-0.5">
           {/* All POs */}
           <button
             type="button"
@@ -353,8 +611,8 @@ export const POFolderBar: React.FC<POFolderBarProps> = React.memo(
             </span>
           </button>
 
-          {/* User Project Folders (Unified Apple 2027 Pills with Stable Width) */}
-          {folders.map((folder) => {
+          {/* Pinned Favorites (up to 4) + Currently Active Unpinned Folder */}
+          {quickSwitchFolders.map((folder) => {
             const isActive = activeFolderId === folder.id;
             const isDragTarget = dragOverTarget === folder.id;
             const stat = folderStats[folder.id] || { total: 0, urgent: 0 };
@@ -435,18 +693,165 @@ export const POFolderBar: React.FC<POFolderBarProps> = React.memo(
             );
           })}
 
-          {/* Create Folder CTA */}
-          <button
-            type="button"
-            onClick={onCreateFolder}
-            className="inline-flex items-center gap-1.5 h-[40px] sm:h-[36px] px-3.5 rounded-full text-[12.5px] font-semibold text-[#0071e3] dark:text-[#409cff] bg-[#0071e3]/10 dark:bg-[#0a84ff]/16 hover:bg-[#0071e3]/16 dark:hover:bg-[#0a84ff]/24 border-0 whitespace-nowrap shrink-0 select-none touch-manipulation cursor-pointer transition-[background-color,color,transform] duration-micro ease-spring active:scale-[0.97]"
-          >
-            <SFFolderBadgePlus size={13.5} />
-            <span>Thư mục mới</span>
-          </button>
+          {/* Zone 2: Unified Searchable Folder Picker & Manager Popover Trigger */}
+          {folders.length > 0 && (
+            <button
+              ref={managerTriggerRef}
+              type="button"
+              aria-haspopup="dialog"
+              aria-expanded={managerOpen}
+              aria-label={`Quản lý tất cả ${folders.length} thư mục`}
+              onClick={() => {
+                setMenuState(null);
+                setManagerOpen((prev) => !prev);
+              }}
+              onDragOver={handleManagerTriggerDragOver}
+              onDragLeave={handleManagerTriggerDragLeave}
+              title="Mở danh sách tìm kiếm & quản lý toàn bộ thư mục (kéo PO giữ lên đây để thả vào bất kỳ thư mục nào)"
+              className={cn(
+                'inline-flex items-center gap-1.5 h-[40px] sm:h-[36px] px-3.5 rounded-full text-[12.5px] whitespace-nowrap shrink-0 select-none touch-manipulation cursor-pointer transition-[background-color,color,transform,box-shadow] duration-micro ease-spring active:scale-[0.97]',
+                dragOverTarget === '__manager__'
+                  ? DRAG_TARGET_CLASS
+                  : managerOpen
+                  ? 'bg-[#1d1d1f] dark:bg-[#f5f5f7] text-white dark:text-[#1d1d1f] font-semibold border-0 shadow-xs'
+                  : RESTING_PILL_CLASS
+              )}
+            >
+              <SFFolder
+                size={13}
+                className={
+                  managerOpen
+                    ? 'text-white/90 dark:text-[#1d1d1f]'
+                    : 'text-[#0071e3] dark:text-[#2997ff]'
+                }
+              />
+              <span>Thư mục</span>
+              <span
+                className={cn(
+                  'min-w-[19px] h-[19px] px-1.5 inline-flex items-center justify-center rounded-full text-[11px] font-semibold tabular-nums',
+                  managerOpen
+                    ? 'bg-white/20 dark:bg-black/15 text-white dark:text-[#1d1d1f]'
+                    : RESTING_BADGE_CLASS
+                )}
+              >
+                {folders.length}
+              </span>
+              <SFChevronDown
+                size={10}
+                className={cn(
+                  'transition-transform duration-150 ease-spring',
+                  managerOpen && 'rotate-180'
+                )}
+              />
+            </button>
+          )}
         </div>
 
-        {/* Portaled Apple 2027 Folder Action Popover */}
+        {/* Zone 3: Sticky Right Action (+ Thư mục mới) */}
+        <button
+          type="button"
+          onClick={onCreateFolder}
+          className="inline-flex items-center gap-1.5 h-[40px] sm:h-[36px] px-3.5 rounded-full text-[12.5px] font-semibold text-[#0071e3] dark:text-[#409cff] bg-[#0071e3]/10 dark:bg-[#0a84ff]/16 hover:bg-[#0071e3]/16 dark:hover:bg-[#0a84ff]/24 border-0 whitespace-nowrap shrink-0 select-none touch-manipulation cursor-pointer transition-[background-color,color,transform] duration-micro ease-spring active:scale-[0.97]"
+        >
+          <SFFolderBadgePlus size={13.5} />
+          <span>Thư mục mới</span>
+        </button>
+
+        {/* Zone 2 Portal: Apple 2027 Searchable Folder Manager Popover */}
+        {shouldRenderManager &&
+          managerCoords &&
+          typeof document !== 'undefined' &&
+          createPortal(
+            <div
+              ref={managerPopoverRef}
+              role="dialog"
+              aria-label="Quản lý thư mục dự án PO"
+              style={{
+                position: 'fixed',
+                top: managerCoords.placement === 'bottom' ? managerCoords.top : undefined,
+                bottom: managerCoords.placement === 'top' ? managerCoords.bottom : undefined,
+                left: managerCoords.left,
+                width: Math.min(320, managerCoords.width),
+                maxHeight: Math.min(440, managerCoords.maxHeight),
+                zIndex: zIndexTokens.dropdown,
+                transformOrigin: `${managerCoords.originX} ${managerCoords.originY}`,
+              }}
+              className={cn(
+                'w-[320px] max-w-[calc(100vw-2rem)] flex flex-col rounded-[20px] bg-white dark:bg-[#1c1c1e] ring-1 ring-black/[0.08] dark:ring-white/[0.12] shadow-[0_20px_54px_rgba(0,0,0,0.14),0_4px_16px_rgba(0,0,0,0.06)] dark:shadow-[0_24px_64px_rgba(0,0,0,0.68)] overflow-hidden select-none',
+                isManagerExiting
+                  ? 'apple-popover-exit pointer-events-none'
+                  : 'apple-popover-enter pointer-events-auto'
+              )}
+            >
+              {/* Instant Search Bar (shown when >= 4 folders) */}
+              {folders.length >= 4 && (
+                <div className="p-2.5 pb-2 border-b border-black/[0.06] dark:border-white/[0.08]">
+                  <div className="relative">
+                    <SFMagnifyingglass
+                      size={13}
+                      className="absolute left-3 top-1/2 -translate-y-1/2 text-[#6e6e73] dark:text-[#98989f] pointer-events-none"
+                    />
+                    <input
+                      ref={managerSearchRef}
+                      type="text"
+                      value={managerSearch}
+                      onChange={(e) => setManagerSearch(e.target.value)}
+                      placeholder="Tìm thư mục..."
+                      aria-label="Tìm thư mục"
+                      className="w-full h-9 pl-8 pr-3 rounded-[12px] bg-[#f5f5f7] dark:bg-[#2c2c2e] border border-black/[0.06] dark:border-white/[0.08] focus:bg-white dark:focus:bg-[#1c1c1e] focus:border-[#0071e3] dark:focus:border-[#0a84ff] focus:ring-[3px] focus:ring-[#0071e3]/15 outline-none text-[16px] sm:text-[13px] text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#86868b] dark:placeholder:text-[#98989f] transition-colors duration-micro"
+                    />
+                  </div>
+                </div>
+              )}
+
+              {/* Grouped Folder Rows (all rows are live PO drop targets) */}
+              <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain apple-thin-scrollbar p-1.5 space-y-2">
+                {pinnedList.length === 0 && otherList.length === 0 ? (
+                  <div className="py-6 text-center text-[12.5px] text-[#6e6e73] dark:text-[#98989f]">
+                    Không tìm thấy thư mục phù hợp
+                  </div>
+                ) : (
+                  <>
+                    {pinnedList.length > 0 && (
+                      <div className="space-y-0.5">
+                        <div className="px-2 pt-1 pb-0.5 text-[10.5px] font-semibold uppercase tracking-[0.04em] text-[#86868b] dark:text-[#98989f]">
+                          Đã ghim
+                        </div>
+                        {pinnedList.map(renderManagerFolderRow)}
+                      </div>
+                    )}
+
+                    {otherList.length > 0 && (
+                      <div className="space-y-0.5">
+                        <div className="px-2 pt-1 pb-0.5 text-[10.5px] font-semibold uppercase tracking-[0.04em] text-[#86868b] dark:text-[#98989f]">
+                          Tất cả thư mục
+                        </div>
+                        {otherList.map(renderManagerFolderRow)}
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
+
+              {/* Sticky Bottom CTA */}
+              <div className="p-2 border-t border-black/[0.06] dark:border-white/[0.08] bg-[#f5f5f7]/60 dark:bg-[#2c2c2e]/50">
+                <button
+                  type="button"
+                  onClick={() => {
+                    closeManager();
+                    onCreateFolder();
+                  }}
+                  className="w-full h-9 px-3 rounded-[12px] inline-flex items-center justify-center gap-1.5 text-[12.5px] font-semibold text-[#0071e3] dark:text-[#409cff] hover:bg-[#0071e3]/10 dark:hover:bg-[#0a84ff]/16 transition-[background-color,transform] duration-micro ease-spring active:scale-[0.98] cursor-pointer"
+                >
+                  <SFFolderBadgePlus size={13.5} />
+                  <span>+ Tạo thư mục mới</span>
+                </button>
+              </div>
+            </div>,
+            document.body
+          )}
+
+        {/* Portaled Apple 2027 Per-Pill Folder Action Popover */}
         {shouldRenderMenu &&
           renderedMenu &&
           typeof document !== 'undefined' &&

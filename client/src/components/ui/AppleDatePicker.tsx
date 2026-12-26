@@ -1,6 +1,15 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { SFCalendar, SFChevronLeft, SFChevronRight } from 'sf-symbols-lib';
+import { SFCalendar } from 'sf-symbols-lib';
+import {
+  APPLE_CALENDAR_FOOTER_CLASS,
+  APPLE_CALENDAR_SURFACE_CLASS,
+  AppleCalendarHeader,
+  AppleCalendarMonthYearPicker,
+  AppleCalendarWeekdayRow,
+  buildCalendarMonthCells,
+  getAppleCalendarDayClass,
+} from '@/components/ui/AppleCalendarGrid';
 import { useAnchoredPopover } from '@/hooks/useAnchoredPopover';
 import { useAnimatedPresence } from '@/hooks/useAnimatedPresence';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
@@ -19,20 +28,10 @@ export interface AppleDatePickerProps {
   hideFooterPresets?: boolean;
 }
 
-const WEEKDAYS_VI = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
-
 function parseISO(iso: string): { year: number; month: number; day: number } | null {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec((iso || '').trim());
   if (!m) return null;
   return { year: Number(m[1]), month: Number(m[2]) - 1, day: Number(m[3]) };
-}
-
-function toISO(year: number, monthZeroBased: number, day: number): string {
-  const dt = new Date(Date.UTC(year, monthZeroBased, day));
-  const y = dt.getUTCFullYear();
-  const m = String(dt.getUTCMonth() + 1).padStart(2, '0');
-  const d = String(dt.getUTCDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
 }
 
 export const AppleDatePicker: React.FC<AppleDatePickerProps> = ({
@@ -53,6 +52,7 @@ export const AppleDatePicker: React.FC<AppleDatePickerProps> = ({
   );
   const [viewYear, setViewYear] = useState(initialParsed.year);
   const [viewMonth, setViewMonth] = useState(initialParsed.month);
+  const [showMonthYearPicker, setShowMonthYearPicker] = useState(false);
 
   const triggerRef = useRef<HTMLButtonElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
@@ -61,17 +61,17 @@ export const AppleDatePicker: React.FC<AppleDatePickerProps> = ({
   useEffect(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
     const mq = window.matchMedia('(max-width: 639px)');
-    const onChange = (e: MediaQueryListEvent) => setIsMobileModal(e.matches);
+    const onChangeMedia = (e: MediaQueryListEvent) => setIsMobileModal(e.matches);
     setIsMobileModal(mq.matches);
-    mq.addEventListener('change', onChange);
-    return () => mq.removeEventListener('change', onChange);
+    mq.addEventListener('change', onChangeMedia);
+    return () => mq.removeEventListener('change', onChangeMedia);
   }, []);
 
   const popoverCoords = useAnchoredPopover({
     active: shouldRender && !isMobileModal,
     anchorEl: triggerRef.current,
-    popoverWidth: 292,
-    preferredHeight: 336,
+    popoverWidth: 296,
+    preferredHeight: 332,
     align: 'start',
     gap: 6,
     margin: 10,
@@ -81,6 +81,7 @@ export const AppleDatePicker: React.FC<AppleDatePickerProps> = ({
 
   useEffect(() => {
     if (isOpen) {
+      setShowMonthYearPicker(false);
       const parsed = parseISO(value) ?? parseISO(todayISO);
       if (parsed) {
         setViewYear(parsed.year);
@@ -93,7 +94,13 @@ export const AppleDatePicker: React.FC<AppleDatePickerProps> = ({
     active: shouldRender,
     isExiting,
     containerRef: popoverRef,
-    onEscape: () => setIsOpen(false),
+    onEscape: () => {
+      if (showMonthYearPicker) {
+        setShowMonthYearPicker(false);
+      } else {
+        setIsOpen(false);
+      }
+    },
     closeOnEsc: true,
     lockScroll: isMobileModal,
     trapFocus: true,
@@ -120,39 +127,10 @@ export const AppleDatePicker: React.FC<AppleDatePickerProps> = ({
     };
   }, [isOpen]);
 
-  const calendarCells = useMemo(() => {
-    const firstOfMonth = new Date(Date.UTC(viewYear, viewMonth, 1));
-    // Convert Sunday=0..Saturday=6 to Monday=0..Sunday=6
-    const startOffset = (firstOfMonth.getUTCDay() + 6) % 7;
-    const daysInMonth = new Date(Date.UTC(viewYear, viewMonth + 1, 0)).getUTCDate();
-    const cells: Array<{ iso: string; day: number; inMonth: boolean }> = [];
-
-    for (let i = startOffset - 1; i >= 0; i--) {
-      const dt = new Date(Date.UTC(viewYear, viewMonth, -i));
-      cells.push({
-        iso: toISO(dt.getUTCFullYear(), dt.getUTCMonth(), dt.getUTCDate()),
-        day: dt.getUTCDate(),
-        inMonth: false,
-      });
-    }
-    for (let d = 1; d <= daysInMonth; d++) {
-      cells.push({
-        iso: toISO(viewYear, viewMonth, d),
-        day: d,
-        inMonth: true,
-      });
-    }
-    while (cells.length < 42) {
-      const nextIdx = cells.length - startOffset - daysInMonth + 1;
-      const dt = new Date(Date.UTC(viewYear, viewMonth + 1, nextIdx));
-      cells.push({
-        iso: toISO(dt.getUTCFullYear(), dt.getUTCMonth(), dt.getUTCDate()),
-        day: dt.getUTCDate(),
-        inMonth: false,
-      });
-    }
-    return cells;
-  }, [viewYear, viewMonth]);
+  const calendarCells = useMemo(
+    () => buildCalendarMonthCells(viewYear, viewMonth),
+    [viewYear, viewMonth]
+  );
 
   const goPrevMonth = () => {
     if (viewMonth === 0) {
@@ -242,94 +220,83 @@ export const AppleDatePicker: React.FC<AppleDatePickerProps> = ({
                     }
               }
               className={cn(
-                'overflow-y-auto apple-thin-scrollbar rounded-[22px] bg-white dark:bg-[#1c1c1e] border border-black/[0.08] dark:border-white/12 shadow-fm-popover dark:shadow-fm-popover-dark p-3.5 select-none outline-none',
+                'overflow-y-auto apple-thin-scrollbar outline-none',
+                APPLE_CALENDAR_SURFACE_CLASS,
                 isMobileModal && 'relative z-10 w-full max-w-[340px] max-h-[85dvh] pb-[max(0.875rem,env(safe-area-inset-bottom,0px))]',
                 isExiting ? 'apple-popover-exit pointer-events-none' : 'apple-popover-enter pointer-events-auto'
               )}
             >
-            {/* Month Header */}
-            <div className="flex items-center justify-between mb-2.5 px-1">
-              <div className="text-[14px] font-bold tracking-tight text-[#1d1d1f] dark:text-[#f5f5f7]">
-                Tháng {viewMonth + 1}, {viewYear}
-              </div>
-              <div className="flex items-center gap-1">
-                <button
-                  type="button"
-                  onClick={goPrevMonth}
-                  aria-label="Tháng trước"
-                  className="w-7 h-7 [@media(pointer:coarse)]:w-10 [@media(pointer:coarse)]:h-10 rounded-full flex items-center justify-center text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.06] dark:hover:bg-white/10 transition-[background-color,transform] duration-micro ease-spring active:scale-90 cursor-pointer"
-                >
-                  <SFChevronLeft size={12} />
-                </button>
-                <button
-                  type="button"
-                  onClick={goNextMonth}
-                  aria-label="Tháng sau"
-                  className="w-7 h-7 [@media(pointer:coarse)]:w-10 [@media(pointer:coarse)]:h-10 rounded-full flex items-center justify-center text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.06] dark:hover:bg-white/10 transition-[background-color,transform] duration-micro ease-spring active:scale-90 cursor-pointer"
-                >
-                  <SFChevronRight size={12} />
-                </button>
-              </div>
-            </div>
+              {/* Unified Apple 2027 Month/Year Header */}
+              <AppleCalendarHeader
+                viewYear={viewYear}
+                viewMonth={viewMonth}
+                isMonthYearPickerOpen={showMonthYearPicker}
+                onToggleMonthYearPicker={() => setShowMonthYearPicker((v) => !v)}
+                onPrevMonth={goPrevMonth}
+                onNextMonth={goNextMonth}
+              />
 
-            {/* Weekday Labels */}
-            <div className="grid grid-cols-7 mb-1">
-              {WEEKDAYS_VI.map((wd) => (
-                <div
-                  key={wd}
-                  className="h-7 flex items-center justify-center text-[11px] font-bold text-[#6e6e73] dark:text-[#98989d]"
-                >
-                  {wd}
-                </div>
-              ))}
-            </div>
+              {showMonthYearPicker ? (
+                <AppleCalendarMonthYearPicker
+                  viewYear={viewYear}
+                  viewMonth={viewMonth}
+                  onSelectYear={(y) => setViewYear(y)}
+                  onSelectMonth={(m) => {
+                    setViewMonth(m);
+                    setShowMonthYearPicker(false);
+                  }}
+                />
+              ) : (
+                <>
+                  {/* Unified Weekday Labels */}
+                  <AppleCalendarWeekdayRow />
 
-            {/* Days Grid */}
-            <div className="grid grid-cols-7 gap-y-0.5">
-              {calendarCells.map((cell) => {
-                const isSelected = cell.iso === value;
-                const isToday = cell.iso === todayISO;
-                return (
+                  {/* Dynamic 5-or-6 Row Days Grid */}
+                  <div className="grid grid-cols-7 gap-y-0.5">
+                    {calendarCells.map((cell) => {
+                      const isSelected = cell.iso === value;
+                      const isToday = cell.iso === todayISO;
+                      return (
+                        <button
+                          key={cell.iso}
+                          type="button"
+                          onClick={() => handleSelect(cell.iso)}
+                          className={cn(
+                            '[@media(pointer:coarse)]:w-10 [@media(pointer:coarse)]:h-10',
+                            getAppleCalendarDayClass({
+                              isSelected,
+                              isToday,
+                              inMonth: cell.inMonth,
+                            })
+                          )}
+                        >
+                          {cell.day}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </>
+              )}
+
+              {/* Unified Footer Bar */}
+              {!hideFooterPresets && (
+                <div className={APPLE_CALENDAR_FOOTER_CLASS}>
                   <button
-                    key={cell.iso}
                     type="button"
-                    onClick={() => handleSelect(cell.iso)}
-                    className={cn(
-                      'w-10 h-10 min-h-[40px] sm:w-9 sm:h-9 sm:min-h-0 mx-auto rounded-full text-[13px] tabular-nums flex items-center justify-center transition-[background-color,color,transform] duration-micro ease-spring active:scale-90 cursor-pointer',
-                      isSelected
-                        ? 'bg-[#0071e3] text-white font-bold shadow-[0_2px_8px_rgba(0,113,227,0.35)]'
-                        : isToday
-                        ? 'bg-[#0071e3]/12 text-[#0071e3] dark:text-[#4da6ff] font-bold'
-                        : cell.inMonth
-                        ? 'text-[#1d1d1f] dark:text-[#f5f5f7] font-medium hover:bg-black/[0.06] dark:hover:bg-white/10'
-                        : 'text-[#86868b]/50 dark:text-[#636366] hover:bg-black/[0.04] dark:hover:bg-white/[0.05]'
-                    )}
+                    onClick={() => handleSelect(todayISO)}
+                    className="h-8 px-3.5 rounded-full text-[12.5px] font-semibold text-[#0071e3] dark:text-[#4da6ff] bg-[#0071e3]/10 dark:bg-[#0a84ff]/18 hover:bg-[#0071e3]/16 dark:hover:bg-[#0a84ff]/26 transition-[background-color,transform] duration-micro ease-spring active:scale-[0.97] cursor-pointer"
                   >
-                    {cell.day}
+                    Hôm nay
                   </button>
-                );
-              })}
-            </div>
-
-            {/* Quick Footer Pills */}
-            {!hideFooterPresets && (
-              <div className="mt-3 pt-2.5 border-t border-black/[0.06] dark:border-white/10 flex items-center justify-between gap-2">
-                <button
-                  type="button"
-                  onClick={() => handleSelect(todayISO)}
-                  className="flex-1 h-8 rounded-full bg-black/[0.045] dark:bg-white/[0.08] hover:bg-[#0071e3]/12 hover:text-[#0071e3] dark:hover:text-[#4da6ff] text-[12px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] transition-[background-color,color,transform] duration-micro ease-spring active:scale-[0.97] cursor-pointer"
-                >
-                  Hôm nay
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleSelect(tomorrowISO)}
-                  className="flex-1 h-8 rounded-full bg-black/[0.045] dark:bg-white/[0.08] hover:bg-[#0071e3]/12 hover:text-[#0071e3] dark:hover:text-[#4da6ff] text-[12px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] transition-[background-color,color,transform] duration-micro ease-spring active:scale-[0.97] cursor-pointer"
-                >
-                  Ngày mai
-                </button>
-              </div>
-            )}
+                  <button
+                    type="button"
+                    onClick={() => handleSelect(tomorrowISO)}
+                    className="h-8 px-3.5 rounded-full text-[12.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] bg-black/[0.05] dark:bg-white/[0.09] hover:bg-black/[0.08] dark:hover:bg-white/[0.14] transition-[background-color,transform] duration-micro ease-spring active:scale-[0.97] cursor-pointer"
+                  >
+                    Ngày mai
+                  </button>
+                </div>
+              )}
             </div>
           </div>,
           document.body

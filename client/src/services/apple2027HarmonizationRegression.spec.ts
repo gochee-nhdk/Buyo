@@ -1,0 +1,219 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+import {
+  buildCalendarMonthCells,
+  formatCalendarISO,
+  getAppleCalendarDayClass,
+  WEEKDAYS_VI,
+  MONTH_NAMES_VI,
+} from '../components/ui/AppleCalendarGrid';
+import {
+  PO_DRAG_MIME,
+  PO_DRAG_IDS_MIME,
+  PO_DRAG_TEXT_PREFIX,
+  serializeDraggedPOIds,
+  extractDraggedPOIds,
+} from '../features/po/POFolderBar';
+
+const SRC_ROOT = path.resolve(__dirname, '..');
+
+function readSrc(relPath: string): string {
+  return fs.readFileSync(path.join(SRC_ROOT, relPath), 'utf8');
+}
+
+describe('Apple 2027 UX/UI Harmonization and 60-120 FPS Polish Regression Suite', () => {
+  describe('Task 1: Scalable Apple 2027 3-Zone POFolderBar', () => {
+    const src = readSrc('features/po/POFolderBar.tsx');
+
+    it('implements a 3-zone toolbar with sticky right create button and searchable folder manager popover', () => {
+      expect(src).toContain('flex items-center justify-between gap-2');
+      expect(src).toContain('Thư mục mới');
+      expect(src).toContain('Tìm thư mục...');
+      expect(src).toContain('Đã ghim');
+      expect(src).toContain('Tất cả thư mục');
+      expect(src).toContain('Tạo thư mục mới');
+      expect(src).toContain('w-[320px] max-w-[calc(100vw-2rem)]');
+      expect(src).toContain('createPortal');
+      expect(src).toContain('zIndexTokens.dropdown');
+    });
+
+    it('supports drag-over auto-open for the Folder Manager Popover and preserves drag helpers', () => {
+      expect(src).toContain('300');
+      expect(PO_DRAG_MIME).toBeTruthy();
+      expect(PO_DRAG_IDS_MIME).toBeTruthy();
+      expect(PO_DRAG_TEXT_PREFIX).toBeTruthy();
+
+      const serialized = serializeDraggedPOIds(['po-1', 'po-2', 'po-1']);
+      expect(JSON.parse(serialized)).toEqual(['po-1', 'po-2']);
+
+      const mockDT = {
+        getData: (type: string) => {
+          if (type === PO_DRAG_IDS_MIME) return serialized;
+          return '';
+        },
+      } as unknown as DataTransfer;
+      expect(extractDraggedPOIds(mockDT)).toEqual(['po-1', 'po-2']);
+    });
+
+    it('preserves releaseQa POFolderBar contracts', () => {
+      expect(src).not.toContain('stat.urgent > 0');
+      expect(src).toContain('border-0 shadow-[0_1px_3px_rgba(15,23,42,0.06)]');
+      expect(src).not.toContain('border-dashed');
+    });
+  });
+
+  describe('Task 2: QuickNoteWindow Writing Tools deduplication and editor bounds clamping', () => {
+    const src = readSrc('components/notes/QuickNoteWindow.tsx');
+
+    it('removes redundant outer Writing Tools trigger and dead showCompactAiMenu state', () => {
+      expect(src).not.toContain('showCompactAiMenu');
+      expect(src).not.toContain('compactAiMenuRef');
+      expect(src).not.toContain('compactAiPresence');
+      expect(src).not.toContain('handleExecuteWritingTool');
+    });
+
+    it('keeps Writing Tools in the floating selection toolbar and clamps popover inside editor bounds', () => {
+      expect(src).toContain('Writing Tools');
+      expect(src).toContain('openMenuUp');
+      expect(src).toContain('maxMenuHeight');
+      expect(src).toContain('Math.max(140, Math.min(280');
+      expect(src).toContain('const openMenuUp = spaceBelow < 180 && spaceAbove > spaceBelow;');
+    });
+  });
+
+  describe('Task 3A: QuickNoteWindow GPU-composited FLIP compact/expanded morph animation', () => {
+    const src = readSrc('components/notes/QuickNoteWindow.tsx');
+
+    it('uses GPU-composited Web Animations API FLIP morph with translate3d and scale3d', () => {
+      expect(src).toContain('compactMorphPrevRectRef');
+      expect(src).toContain('compactMorphAnimRef');
+      expect(src).toContain('el.animate(');
+      expect(src).toContain('translate3d(');
+      expect(src).toContain('scale3d(');
+      expect(src).toContain('cubic-bezier(0.22, 1, 0.36, 1)');
+    });
+  });
+
+  describe('Task 3B: Uniform fixed attachment card dimensions in index.css', () => {
+    const css = readSrc('index.css');
+
+    it('locks .apple-file-attachment to uniform 420px max-width and 60px fixed height', () => {
+      expect(css).toMatch(/\.apple-file-attachment\s*\{[^}]*width:\s*min\(100%,\s*420px\)/s);
+      expect(css).toMatch(/\.apple-file-attachment\s*\{[^}]*max-width:\s*420px/s);
+      expect(css).toMatch(/\.apple-file-attachment\s*\{[^}]*height:\s*60px;\s*min-height:\s*60px;\s*max-height:\s*60px/s);
+      expect(css).toMatch(/\.apple-file-icon\s*\{[^}]*width:\s*40px;\s*height:\s*40px/s);
+      expect(css).toMatch(/\.apple-file-icon-ribbon\s*\{[^}]*width:\s*calc\(100%\s*-\s*8px\)/s);
+    });
+  });
+
+  describe('Task 4: Apple 2027 HIG Inset Grouped POReminderSettingsModal', () => {
+    const src = readSrc('features/po/POReminderSettingsModal.tsx');
+
+    it('uses Apple 2027 header squircle, inset grouped cards, symmetric channel badges, and soft inputs', () => {
+      expect(src).toContain('bg-gradient-to-b from-[#ff9f0a] to-[#ff7a00]');
+      expect(src).toContain('Tự động theo dõi lịch giao hàng theo múi giờ Việt Nam');
+      expect(src).toContain('rounded-[18px] bg-white dark:bg-[#1c1c1e]');
+      expect(src).toContain('opacity-50 pointer-events-none');
+      expect(src).toContain('w-7 h-7 rounded-[8px]');
+      expect(src).toContain('focus:ring-[#0071e3]/15');
+    });
+  });
+
+  describe('Task 5: Unified Apple 2027 Calendar Design System', () => {
+    const datePickerSrc = readSrc('components/ui/AppleDatePicker.tsx');
+    const dateTimePickerSrc = readSrc('components/ui/AppleDateTimePicker.tsx');
+    const columnFilterSrc = readSrc('features/po/POColumnFilterPopover.tsx');
+
+    it('builds exact 4-row, 5-row, and 6-row month grids with zero trailing empty weeks', () => {
+      // Feb 2021 starts on Monday and has 28 days -> exactly 4 rows (28 cells)
+      const feb2021 = buildCalendarMonthCells(2021, 1);
+      expect(feb2021).toHaveLength(28);
+      expect(feb2021.every((c) => c.inMonth)).toBe(true);
+      expect(feb2021[0].iso).toBe('2021-02-01');
+      expect(feb2021[27].iso).toBe('2021-02-28');
+
+      // Feb 2026 starts on Sunday (offset 6) and has 28 days -> 35 cells (5 rows)
+      const feb2026 = buildCalendarMonthCells(2026, 1);
+      expect(feb2026).toHaveLength(35);
+      expect(feb2026.filter((c) => c.inMonth)).toHaveLength(28);
+
+      // March 2026 starts on Sunday (offset 6) and has 31 days -> 37 -> 42 cells (6 rows)
+      const mar2026 = buildCalendarMonthCells(2026, 2);
+      expect(mar2026).toHaveLength(42);
+      expect(mar2026.filter((c) => c.inMonth)).toHaveLength(31);
+
+      expect(WEEKDAYS_VI).toEqual(['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN']);
+      expect(MONTH_NAMES_VI).toHaveLength(12);
+      expect(formatCalendarISO(2026, 11, 26)).toBe('2026-12-26');
+    });
+
+    it('applies unified Today highlight ring and Selected Apple Blue pill styling', () => {
+      const todayClass = getAppleCalendarDayClass({
+        inMonth: true,
+        isSelected: false,
+        isToday: true,
+      });
+      expect(todayClass).toContain('bg-[#0071e3]/12');
+      expect(todayClass).toContain('ring-1 ring-[#0071e3]/30');
+
+      const selectedClass = getAppleCalendarDayClass({
+        inMonth: true,
+        isSelected: true,
+        isToday: true,
+      });
+      expect(selectedClass).toContain('bg-[#0071e3] dark:bg-[#0a84ff] text-white');
+    });
+
+    it('wires AppleCalendarGrid into AppleDatePicker, AppleDateTimePicker, and POColumnFilterPopover', () => {
+      for (const src of [datePickerSrc, dateTimePickerSrc, columnFilterSrc]) {
+        expect(src).toContain('AppleCalendarGrid');
+        expect(src).toContain('AppleCalendarHeader');
+        expect(src).toContain('AppleCalendarMonthYearPicker');
+        expect(src).toContain('buildCalendarMonthCells');
+      }
+      // Preserve releaseQa contracts
+      expect(datePickerSrc).toContain("document.addEventListener('pointerdown'");
+      expect(datePickerSrc).toContain('isMobileModal');
+      expect(dateTimePickerSrc).toContain('centerWhenTight: true');
+      expect(dateTimePickerSrc).toContain('max-h-[calc(100dvh-24px)] overflow-y-auto');
+      expect(dateTimePickerSrc).toContain('w < 640 || h < 520');
+    });
+  });
+
+  describe('Task 6: Bulk Move Folder Control and Clear Selection pill in PurchaseOrdersPage', () => {
+    const src = readSrc('features/po/PurchaseOrdersPage.tsx');
+
+    it('renders untruncated Chuyển thư mục trigger, color-coded folder popover, and Bỏ chọn pill', () => {
+      expect(src).toContain('BulkMoveFolderControl');
+      expect(src).toContain('Chuyển thư mục ({selectedCount})');
+      expect(src).toContain('whitespace-nowrap');
+      expect(src).toContain('Bỏ khỏi thư mục');
+      expect(src).toContain('Bỏ chọn');
+      expect(src).toContain('w-[260px]');
+      expect(src).not.toContain('AppleListbox');
+    });
+  });
+
+  describe('Always-On 60-120 FPS Motion Policy Guardrail', () => {
+    const touchedFiles = [
+      'features/po/POFolderBar.tsx',
+      'components/notes/QuickNoteWindow.tsx',
+      'index.css',
+      'features/po/POReminderSettingsModal.tsx',
+      'components/ui/AppleCalendarGrid.tsx',
+      'components/ui/AppleDatePicker.tsx',
+      'components/ui/AppleDateTimePicker.tsx',
+      'features/po/POColumnFilterPopover.tsx',
+      'features/po/PurchaseOrdersPage.tsx',
+    ];
+
+    it('contains zero prefers-reduced-motion or motion-reduce directives in all touched files', () => {
+      for (const rel of touchedFiles) {
+        const content = readSrc(rel);
+        expect(content, `${rel} must not contain prefers-reduced-motion`).not.toMatch(/prefers-reduced-motion/);
+        expect(content, `${rel} must not contain motion-reduce:`).not.toMatch(/motion-reduce:/);
+      }
+    });
+  });
+});

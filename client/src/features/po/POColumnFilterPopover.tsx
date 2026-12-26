@@ -7,6 +7,13 @@ import {
   SFChevronRight,
   SFMagnifyingglass,
 } from '@/components/ui/AppleIcon';
+import {
+  AppleCalendarHeader,
+  AppleCalendarMonthYearPicker,
+  AppleCalendarWeekdayRow,
+  buildCalendarMonthCells,
+  getAppleCalendarDayClass,
+} from '@/components/ui/AppleCalendarGrid';
 import { CloseButton } from '@/components/ui/close-button';
 import { useAnchoredPopover } from '@/hooks/useAnchoredPopover';
 import { useAnimatedPresence } from '@/hooks/useAnimatedPresence';
@@ -76,7 +83,6 @@ export interface POColumnFilterPopoverProps {
   onClose: () => void;
 }
 
-const WEEKDAYS_VI = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
 
 const DATE_OPTIONS: Array<{ id: Exclude<PODatePreset, 'custom'>; label: string }> = [
   { id: 'all', label: 'Tất cả ngày giao' },
@@ -126,14 +132,6 @@ function parseISO(iso: string): { year: number; month: number; day: number } | n
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec((iso || '').trim());
   if (!m) return null;
   return { year: Number(m[1]), month: Number(m[2]) - 1, day: Number(m[3]) };
-}
-
-function toISO(year: number, monthZeroBased: number, day: number): string {
-  const dt = new Date(Date.UTC(year, monthZeroBased, day));
-  const y = dt.getUTCFullYear();
-  const m = String(dt.getUTCMonth() + 1).padStart(2, '0');
-  const d = String(dt.getUTCDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
 }
 
 interface PopoverSortSegmentedProps {
@@ -252,6 +250,7 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
   const todayISO = getVietnamTodayISO();
   const initialDate = parseISO(dateFrom) ?? parseISO(dateTo) ?? parseISO(todayISO) ?? { year: 2026, month: 11, day: 22 };
   const [showCustomCalendar, setShowCustomCalendar] = useState(datePreset === 'custom');
+  const [showMonthYearPicker, setShowMonthYearPicker] = useState(false);
   const [pickingEnd, setPickingEnd] = useState<'from' | 'to'>('from');
   const [hoverDateISO, setHoverDateISO] = useState<string | null>(null);
   const [viewYear, setViewYear] = useState(initialDate.year);
@@ -264,6 +263,7 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
       setRenderedKey(openPopover);
       if (openPopover === 'deliveryDate') {
         setShowCustomCalendar(datePreset === 'custom' || Boolean(dateFrom || dateTo));
+        setShowMonthYearPicker(false);
         setPickingEnd('from');
         setHoverDateISO(null);
         const parsed = parseISO(dateFrom) ?? parseISO(dateTo) ?? parseISO(todayISO);
@@ -320,39 +320,10 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
     onAnchorHidden: isOpen ? onClose : undefined,
   });
 
-  const calendarCells = useMemo(() => {
-    const firstOfMonth = new Date(Date.UTC(viewYear, viewMonth, 1));
-    const startOffset = (firstOfMonth.getUTCDay() + 6) % 7;
-    const daysInMonth = new Date(Date.UTC(viewYear, viewMonth + 1, 0)).getUTCDate();
-    const cells: Array<{ iso: string; day: number; inMonth: boolean }> = [];
-
-    for (let i = startOffset - 1; i >= 0; i--) {
-      const dt = new Date(Date.UTC(viewYear, viewMonth, -i));
-      cells.push({
-        iso: toISO(dt.getUTCFullYear(), dt.getUTCMonth(), dt.getUTCDate()),
-        day: dt.getUTCDate(),
-        inMonth: false,
-      });
-    }
-    for (let d = 1; d <= daysInMonth; d++) {
-      cells.push({
-        iso: toISO(viewYear, viewMonth, d),
-        day: d,
-        inMonth: true,
-      });
-    }
-    const targetCells = cells.length <= 35 ? 35 : 42;
-    while (cells.length < targetCells) {
-      const nextIdx = cells.length - startOffset - daysInMonth + 1;
-      const dt = new Date(Date.UTC(viewYear, viewMonth + 1, nextIdx));
-      cells.push({
-        iso: toISO(dt.getUTCFullYear(), dt.getUTCMonth(), dt.getUTCDate()),
-        day: dt.getUTCDate(),
-        inMonth: false,
-      });
-    }
-    return cells;
-  }, [viewYear, viewMonth]);
+  const calendarCells = useMemo(
+    () => buildCalendarMonthCells(viewYear, viewMonth),
+    [viewYear, viewMonth]
+  );
 
   const goPrevMonth = () => {
     setMonthSlideDir('prev');
@@ -679,57 +650,45 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
               </button>
             </div>
 
-            {/* Month Navigation */}
-            <div className="flex items-center justify-between px-0.5">
-              <span className="text-[12.5px] font-bold tracking-[-0.012em] text-[#1d1d1f] dark:text-[#f5f5f7]">
-                Tháng {viewMonth + 1}, {viewYear}
-              </span>
-              <div className="flex items-center gap-1">
-                <button
-                  type="button"
-                  onClick={goPrevMonth}
-                  aria-label="Tháng trước"
-                  className="w-6.5 h-6.5 [@media(pointer:coarse)]:w-9 [@media(pointer:coarse)]:h-9 rounded-full flex items-center justify-center bg-[#f5f5f7] dark:bg-[#2c2c2e] text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.08] dark:hover:bg-white/[0.14] transition-[background-color,transform] duration-micro ease-spring active:scale-90 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa]"
-                >
-                  <SFChevronLeft size={10} />
-                </button>
-                <button
-                  type="button"
-                  onClick={goNextMonth}
-                  aria-label="Tháng sau"
-                  className="w-6.5 h-6.5 [@media(pointer:coarse)]:w-9 [@media(pointer:coarse)]:h-9 rounded-full flex items-center justify-center bg-[#f5f5f7] dark:bg-[#2c2c2e] text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.08] dark:hover:bg-white/[0.14] transition-[background-color,transform] duration-micro ease-spring active:scale-90 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa]"
-                >
-                  <SFChevronRight size={10} />
-                </button>
-              </div>
-            </div>
+            {/* Unified Apple 2027 Calendar Header */}
+            <AppleCalendarHeader
+              viewYear={viewYear}
+              viewMonth={viewMonth}
+              isMonthYearPickerOpen={showMonthYearPicker}
+              onToggleMonthYearPicker={() => setShowMonthYearPicker((v) => !v)}
+              onPrevMonth={goPrevMonth}
+              onNextMonth={goNextMonth}
+              compact
+            />
 
-            {/* Weekday Header */}
-            <div className="grid grid-cols-7">
-              {WEEKDAYS_VI.map((wd) => (
-                <div
-                  key={wd}
-                  className="h-5 flex items-center justify-center text-[10px] font-bold text-[#6e6e73] dark:text-[#98989d]"
-                >
-                  {wd}
-                </div>
-              ))}
-            </div>
+            {showMonthYearPicker ? (
+              <AppleCalendarMonthYearPicker
+                viewYear={viewYear}
+                viewMonth={viewMonth}
+                onSelectYear={(y) => setViewYear(y)}
+                onSelectMonth={(m) => {
+                  setViewMonth(m);
+                  setShowMonthYearPicker(false);
+                }}
+              />
+            ) : (
+              <>
+                <AppleCalendarWeekdayRow compact />
 
-            {/* Compact Apple Calendar Grid with Seamless Range Ribbon, Directional Slide & PO-Day Dots */}
-            <div className="overflow-hidden">
-              <div
-                key={`${viewYear}-${viewMonth}`}
-                className={cn(
-                  'grid grid-cols-7 gap-y-0.5',
-                  monthSlideDir === 'next'
-                    ? 'apple-cal-slide-next'
-                    : monthSlideDir === 'prev'
-                    ? 'apple-cal-slide-prev'
-                    : undefined
-                )}
-                onMouseLeave={() => setHoverDateISO(null)}
-              >
+                {/* Unified Apple 2027 Calendar Grid with Seamless Range Ribbon, Directional Slide & PO-Day Dots */}
+                <div className="overflow-hidden">
+                  <div
+                    key={`${viewYear}-${viewMonth}`}
+                    className={cn(
+                      'grid grid-cols-7 gap-y-0.5',
+                      monthSlideDir === 'next'
+                        ? 'apple-cal-slide-next'
+                        : monthSlideDir === 'prev'
+                        ? 'apple-cal-slide-prev'
+                        : undefined
+                    )}
+                    onMouseLeave={() => setHoverDateISO(null)}
+                  >
                 {calendarCells.map((cell, idx) => {
                   const col = idx % 7;
                   const previewFrom =
@@ -798,34 +757,31 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
                       )}
                       <span
                         className={cn(
-                          'relative z-10 w-7 h-7 rounded-full flex items-center justify-center text-[12px] tabular-nums transition-[background-color,color,transform] duration-micro ease-spring group-active/day:scale-90',
-                          isEndpoint
-                            ? 'bg-[#0071e3] dark:bg-[#0a84ff] text-white font-bold shadow-[0_2px_8px_rgba(0,113,227,0.34)]'
-                            : isInRange
-                            ? 'text-[#0066cc] dark:text-[#64b5ff] font-semibold group-hover/day:bg-[#0071e3]/15'
-                            : cell.inMonth
-                            ? 'text-[#1d1d1f] dark:text-[#f5f5f7] font-medium group-hover/day:bg-black/[0.06] dark:group-hover/day:bg-white/[0.1]'
-                            : 'text-[#86868b]/50 dark:text-[#636366] font-normal group-hover/day:bg-black/[0.04] dark:group-hover/day:bg-white/[0.06]'
+                          'relative z-10',
+                          getAppleCalendarDayClass({
+                            isSelected: isEndpoint,
+                            isToday,
+                            inMonth: cell.inMonth,
+                            isInRange,
+                            compact: true,
+                          })
                         )}
                       >
                         {cell.day}
                       </span>
-                      {!isEndpoint && (dayOrderCount > 0 || isToday) && (
+                      {!isEndpoint && dayOrderCount > 0 && (
                         <span
                           aria-hidden="true"
-                          className={cn(
-                            'absolute bottom-[2px] left-1/2 -translate-x-1/2 z-20 w-1 h-1 rounded-full pointer-events-none',
-                            isToday
-                              ? 'bg-amber-500'
-                              : 'bg-[#0071e3]/80 dark:bg-[#64b5ff]/90'
-                          )}
+                          className="absolute bottom-[1px] left-1/2 -translate-x-1/2 z-20 w-1 h-1 rounded-full pointer-events-none bg-[#0071e3]/85 dark:bg-[#64b5ff]/90"
                         />
                       )}
                     </button>
                   );
                 })}
-              </div>
-            </div>
+                  </div>
+                </div>
+              </>
+            )}
 
             {/* Action Bar: Instant Done + Clear */}
             <div className="flex items-center justify-between gap-1.5 pt-1.5 border-t border-black/[0.06] dark:border-white/[0.08]">

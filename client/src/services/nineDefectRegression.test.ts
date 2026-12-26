@@ -53,15 +53,15 @@ assert.ok(
   'sanitizeHtml.ts must allow SVG <text> attributes so DOMPurify preserves v5 badges'
 );
 assert.ok(
-  /\.apple-file-icon-ribbon\s*\{[^}]*width:\s*calc\(100%\s*-\s*10px\)/s.test(indexCss),
-  '.apple-file-icon-ribbon must be horizontally inset via width: calc(100% - 10px) to prevent corner clipping'
+  /\.apple-file-icon-ribbon\s*\{[^}]*width:\s*calc\(100%\s*-\s*8px\)/s.test(indexCss),
+  '.apple-file-icon-ribbon must be horizontally inset via width: calc(100% - 8px) to prevent corner clipping'
 );
 console.log('[PASS] 1. Defect #1: File squircle icon badges locked to v5 undistorted inset SVG pill');
 
-// 2. Defect #2: Refined 540px file cards, zero classic Windows scrollbar arrows, Smart Chip rail scroll fade
+// 2. Defect #2: Uniform fixed 420x60 file cards, zero classic Windows scrollbar arrows, Smart Chip rail scroll fade
 assert.ok(
-  /\.apple-file-attachment\s*\{[^}]*width:\s*100%;[^}]*max-width:\s*540px;/s.test(indexCss),
-  '.apple-file-attachment must span width: 100% with max-width: 540px'
+  /\.apple-file-attachment\s*\{[^}]*width:\s*min\(100%,\s*420px\);[^}]*max-width:\s*420px;[^}]*height:\s*60px;/s.test(indexCss),
+  '.apple-file-attachment must lock uniform dimensions width: min(100%, 420px), max-width: 420px, height: 60px'
 );
 assert.ok(
   !/\.apple-file-attachment\s*\{[^}]*408px/s.test(indexCss),
