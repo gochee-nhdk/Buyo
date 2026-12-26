@@ -496,13 +496,13 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
 
       {/* Column-Specific Smart Faceted Filter Body */}
       {activeKey === 'poNumber' && (
-        <div className="space-y-2.5">
-          {/* 1. Smart Multi-PO / Prefix / Batch Paste Search */}
-          <div className="space-y-1">
+        <div className="space-y-3">
+          {/* 1. Apple 2027 Borderless Solid-Surface Multi-PO Search Pill */}
+          <div className="space-y-1.5">
             <div className="relative group">
               <SFMagnifyingglass
                 size={13}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-[#76767b] dark:text-[#a1a1a6] group-focus-within:text-[#0071e3] dark:group-focus-within:text-[#2997ff] pointer-events-none transition-colors"
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-[#86868b] dark:text-[#98989f] group-focus-within:text-[#0071e3] dark:group-focus-within:text-[#2997ff] pointer-events-none transition-colors duration-micro"
               />
               <input
                 ref={poNumberInputRef}
@@ -512,7 +512,8 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
                   setPoNumberFilter((prev) => ({ ...prev, query: e.target.value }))
                 }
                 placeholder="Tìm hoặc dán nhiều số PO..."
-                className="glass-input w-full rounded-full pl-8 pr-8 py-1.5 text-[16px] sm:text-[12.5px] tabular-nums placeholder:text-[#6e6e73] dark:placeholder:text-[#98989f]"
+                title="Hỗ trợ dán danh sách (VD: 122879, 123731) hoặc dải 123000-124000"
+                className="w-full h-9 rounded-full border-0 bg-[#f2f2f7] dark:bg-[#2c2c2e] pl-8 pr-8 text-[16px] sm:text-[12.5px] font-medium tabular-nums text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#86868b] dark:placeholder:text-[#98989f] outline-none focus:bg-[#e8f0fe]/70 dark:focus:bg-[#3a3a3c] focus:ring-2 focus:ring-[#0071e3]/35 dark:focus:ring-[#2997ff]/40 transition-colors duration-micro"
               />
               {poNumberFilter.query && (
                 <CloseButton
@@ -524,55 +525,61 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
                 />
               )}
             </div>
-            {parsedPoTokens.length > 1 ? (
-              <div className="px-1 text-[11px] font-medium text-[#0071e3] dark:text-[#64b5ff] tabular-nums">
+            {parsedPoTokens.length > 1 && (
+              <div className="px-2 text-[11px] font-semibold text-[#0071e3] dark:text-[#64b5ff] tabular-nums">
                 Đang lọc theo {parsedPoTokens.length} mã / khoảng PO
-              </div>
-            ) : (
-              <div className="px-1 text-[10.5px] text-[#6e6e73] dark:text-[#98989d]">
-                Hỗ trợ dán danh sách (VD: 122879, 123731) hoặc dải 123000-124000
               </div>
             )}
           </div>
 
-          {/* 2. Numeric PO Range (From -> To) */}
-          <div className="space-y-1">
-            <div className="px-1 text-[11px] font-semibold text-[#6e6e73] dark:text-[#98989d]">
+          {/* 2. Apple 2027 Solid-Surface Range Tiles (Matching Ngày Giao From/To Parity) */}
+          <div className="space-y-1.5">
+            <div className="px-1 text-[11.5px] font-semibold text-[#6e6e73] dark:text-[#98989d]">
               Khoảng số PO
             </div>
             <div className="grid grid-cols-2 gap-1.5">
-              <input
-                type="text"
-                inputMode="numeric"
-                aria-label="Từ số PO"
-                value={poNumberFilter.from}
-                onChange={(e) =>
-                  setPoNumberFilter((prev) => ({ ...prev, from: e.target.value }))
-                }
-                placeholder={poNumericBounds ? `Từ ${poNumericBounds.min}` : 'Từ số PO'}
-                className="w-full h-8 px-2.5 rounded-[10px] bg-[#f2f2f7] dark:bg-[#2c2c2e] text-[16px] sm:text-[12px] font-medium tabular-nums text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#86868b] dark:placeholder:text-[#98989f] outline-none focus:ring-2 focus:ring-[#0071e3]/35 dark:focus:ring-[#2997ff]/40 transition-colors duration-micro"
-              />
-              <input
-                type="text"
-                inputMode="numeric"
-                aria-label="Đến số PO"
-                value={poNumberFilter.to}
-                onChange={(e) =>
-                  setPoNumberFilter((prev) => ({ ...prev, to: e.target.value }))
-                }
-                placeholder={poNumericBounds ? `Đến ${poNumericBounds.max}` : 'Đến số PO'}
-                className="w-full h-8 px-2.5 rounded-[10px] bg-[#f2f2f7] dark:bg-[#2c2c2e] text-[16px] sm:text-[12px] font-medium tabular-nums text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#86868b] dark:placeholder:text-[#98989f] outline-none focus:ring-2 focus:ring-[#0071e3]/35 dark:focus:ring-[#2997ff]/40 transition-colors duration-micro"
-              />
+              <label className="block px-2.5 py-1.5 rounded-[12px] bg-[#f2f2f7] dark:bg-[#2c2c2e] focus-within:bg-[#e8f0fe]/70 dark:focus-within:bg-[#3a3a3c] focus-within:ring-2 focus-within:ring-[#0071e3]/35 dark:focus-within:ring-[#2997ff]/40 transition-colors duration-micro cursor-text">
+                <span className="block text-[10px] font-semibold text-[#86868b] dark:text-[#98989d] leading-tight">
+                  Từ số
+                </span>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  aria-label="Từ số PO"
+                  value={poNumberFilter.from}
+                  onChange={(e) =>
+                    setPoNumberFilter((prev) => ({ ...prev, from: e.target.value }))
+                  }
+                  placeholder={poNumericBounds ? poNumericBounds.min : '122879'}
+                  className="w-full mt-0.5 p-0 border-0 bg-transparent text-[16px] sm:text-[12.5px] font-semibold tabular-nums text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:font-medium placeholder:text-[#86868b]/80 dark:placeholder:text-[#98989f]/70 outline-none focus:ring-0"
+                />
+              </label>
+              <label className="block px-2.5 py-1.5 rounded-[12px] bg-[#f2f2f7] dark:bg-[#2c2c2e] focus-within:bg-[#e8f0fe]/70 dark:focus-within:bg-[#3a3a3c] focus-within:ring-2 focus-within:ring-[#0071e3]/35 dark:focus-within:ring-[#2997ff]/40 transition-colors duration-micro cursor-text">
+                <span className="block text-[10px] font-semibold text-[#86868b] dark:text-[#98989d] leading-tight">
+                  Đến số
+                </span>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  aria-label="Đến số PO"
+                  value={poNumberFilter.to}
+                  onChange={(e) =>
+                    setPoNumberFilter((prev) => ({ ...prev, to: e.target.value }))
+                  }
+                  placeholder={poNumericBounds ? poNumericBounds.max : '127036'}
+                  className="w-full mt-0.5 p-0 border-0 bg-transparent text-[16px] sm:text-[12.5px] font-semibold tabular-nums text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:font-medium placeholder:text-[#86868b]/80 dark:placeholder:text-[#98989f]/70 outline-none focus:ring-0"
+                />
+              </label>
             </div>
           </div>
 
-          {/* 3. Auto-Detected PO Series Chips (only when dataset spans >= 2 series) */}
+          {/* 3. Balanced 3-Column Bento Grid for Auto-Detected PO Series */}
           {poSeriesBuckets.length >= 2 && (
             <div className="space-y-1.5">
-              <div className="px-1 text-[11px] font-semibold text-[#6e6e73] dark:text-[#98989d]">
-                Nhóm đầu số tự động
+              <div className="px-1 text-[11.5px] font-semibold text-[#6e6e73] dark:text-[#98989d]">
+                Đầu số
               </div>
-              <div className="flex flex-wrap gap-1.5">
+              <div className="grid grid-cols-3 gap-1.5">
                 {poSeriesBuckets.map((bucket) => {
                   const active = poNumberFilter.prefix === bucket.prefix;
                   return (
@@ -586,17 +593,19 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
                         }))
                       }
                       className={cn(
-                        'inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full text-[11.5px] font-semibold tabular-nums transition-[background-color,color,transform] duration-micro ease-spring active:scale-[0.96] cursor-pointer',
+                        'h-8 px-2 rounded-[10px] border-0 flex items-center justify-between gap-1 text-[11.5px] font-semibold tabular-nums transition-[background-color,color,transform] duration-micro ease-spring active:scale-[0.96] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/45',
                         active
-                          ? 'bg-[#0071e3] dark:bg-[#0a84ff] text-white'
-                          : 'bg-[#f2f2f7] dark:bg-[#2c2c2e] text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.08] dark:hover:bg-white/[0.14]'
+                          ? 'bg-[#0071e3]/12 dark:bg-[#0a84ff]/22 text-[#0066cc] dark:text-[#64b5ff]'
+                          : 'bg-[#f2f2f7] dark:bg-[#2c2c2e] text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-[#e8e8ed] dark:hover:bg-[#3a3a3c]'
                       )}
                     >
-                      <span>{bucket.prefix}</span>
+                      <span className="truncate">{bucket.prefix}</span>
                       <span
                         className={cn(
-                          'text-[10.5px] font-semibold',
-                          active ? 'text-white/85' : 'text-[#6e6e73] dark:text-[#98989d]'
+                          'text-[10.5px] font-semibold shrink-0',
+                          active
+                            ? 'text-[#0066cc]/80 dark:text-[#64b5ff]/90'
+                            : 'text-[#86868b] dark:text-[#98989d]'
                         )}
                       >
                         {bucket.count}
@@ -610,19 +619,21 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
 
           {/* 4. Non-Redundant PO Attribute Filter (Buyer Notes) */}
           {counts.withNotes > 0 && counts.withNotes < counts.total && (
-            <button
-              type="button"
-              onClick={() =>
-                setPoNumberFilter((prev) => ({ ...prev, hasNoteOnly: !prev.hasNoteOnly }))
-              }
-              className={optionBtn(poNumberFilter.hasNoteOnly)}
-            >
-              <span>Chỉ đơn có ghi chú</span>
-              <span className="inline-flex items-center gap-1.5 shrink-0">
-                {renderCountBadge(counts.withNotes, poNumberFilter.hasNoteOnly)}
-                {poNumberFilter.hasNoteOnly && <SFCheckmark size={11} />}
-              </span>
-            </button>
+            <div className="pt-0.5">
+              <button
+                type="button"
+                onClick={() =>
+                  setPoNumberFilter((prev) => ({ ...prev, hasNoteOnly: !prev.hasNoteOnly }))
+                }
+                className={optionBtn(poNumberFilter.hasNoteOnly)}
+              >
+                <span>Chỉ đơn có ghi chú</span>
+                <span className="inline-flex items-center gap-1.5 shrink-0">
+                  {renderCountBadge(counts.withNotes, poNumberFilter.hasNoteOnly)}
+                  {poNumberFilter.hasNoteOnly && <SFCheckmark size={11} />}
+                </span>
+              </button>
+            </div>
           )}
         </div>
       )}
@@ -670,7 +681,7 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
               value={vendorSearch}
               onChange={(e) => setVendorSearch(e.target.value)}
               placeholder="Tìm nhanh NCC (không cần dấu)..."
-              className="glass-input w-full rounded-full pl-8 pr-8 py-1.5 text-[16px] sm:text-[12.5px] placeholder:text-[#6e6e73] dark:placeholder:text-[#98989f]"
+              className="w-full h-9 rounded-full border-0 bg-[#f2f2f7] dark:bg-[#2c2c2e] pl-8 pr-8 text-[16px] sm:text-[12.5px] font-medium text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#86868b] dark:placeholder:text-[#98989f] outline-none focus:bg-[#e8f0fe]/70 dark:focus:bg-[#3a3a3c] focus:ring-2 focus:ring-[#0071e3]/35 dark:focus:ring-[#2997ff]/40 transition-colors duration-micro"
             />
             {vendorSearch && (
               <CloseButton
