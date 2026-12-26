@@ -275,13 +275,17 @@ console.log('[PASS] 8. Sticky Header Layer-Stacking Anti-Regression Guard passed
 
 // 9. Motion Token Single Source of Truth Sync (motion.ts <-> index.css)
 const tokenPairs: Array<[string, string, number]> = [
-  ['micro', '--motion-duration-micro', 120],
-  ['hover', '--motion-duration-hover', 150],
-  ['exit', '--motion-duration-exit', 180],
-  ['popover', '--motion-duration-popover', 220],
-  ['modal', '--motion-duration-modal', 260],
-  ['drawer', '--motion-duration-drawer', 280],
-  ['toast', '--motion-duration-toast', 280],
+  ['press', '--motion-duration-press', 110],
+  ['micro', '--motion-duration-micro', 150],
+  ['hover', '--motion-duration-hover', 180],
+  ['tabContent', '--motion-duration-tab', 240],
+  ['exit', '--motion-duration-exit', 200],
+  ['popover', '--motion-duration-popover', 280],
+  ['modal', '--motion-duration-modal', 340],
+  ['drawer', '--motion-duration-drawer', 360],
+  ['toast', '--motion-duration-toast', 320],
+  ['sidebar', '--motion-duration-sidebar', 340],
+  ['spatial', '--motion-duration-spatial', 400],
   ['themeIris', '--motion-duration-iris', 500],
   ['themeIrisClose', '--motion-duration-iris-close', 460],
 ];
@@ -679,5 +683,78 @@ assert.ok(
   'index.css and POTableRow.tsx must apply content-visibility: auto via .apple-cv-row'
 );
 console.log('[PASS] 19. Big Update V3 Mobile Zero-Auto-Zoom, Declarative SVG & Content-Visibility Guards passed');
+
+// 20. Zero-Stall Cold-Start & Two-Frame Apple 2027 Fluid Spring Guards
+assert.ok(
+  /isEntered/.test(useAnimatedPresenceTs) &&
+    /requestAnimationFrame\s*\([\s\S]*?requestAnimationFrame/.test(useAnimatedPresenceTs),
+  'useAnimatedPresence.ts must expose isEntered activated via two-frame rAF settle (rAF -> rAF)'
+);
+assert.ok(
+  /\.apple-enter-prepare\s*\{/.test(indexCss) &&
+    /\.apple-panel-reveal-enter\s*\{/.test(indexCss),
+  'index.css must define .apple-enter-prepare and .apple-panel-reveal-enter for zero-drop enters'
+);
+assert.ok(
+  /const loaders:/.test(appShellTsx) &&
+    /runStep/.test(appShellTsx),
+  'AppShell.tsx must use sequential staggered chunk preloading (loaders + runStep) instead of 5-way burst'
+);
+assert.ok(
+  /windowPresence\.isEntered/.test(quickNoteTsx),
+  'QuickNoteWindow.tsx must gate enter animation on windowPresence.isEntered'
+);
+const aiKeysTabTsx = fs.readFileSync(
+  path.join(srcDir, 'features', 'settings', 'components', 'AiKeysTab.tsx'),
+  'utf8'
+);
+assert.ok(
+  /advancedPanelPresence/.test(aiKeysTabTsx) &&
+    /h-10\s+px-3\.5/.test(aiKeysTabTsx),
+  'AiKeysTab.tsx must animate Advanced Provider panel and keep uniform h-10 symmetrical control geometry'
+);
+console.log('[PASS] 20. Zero-Stall Cold-Start, Two-Frame Enter & Apple 2027 UI Parity Guards passed');
+
+// 21. SSR Minimal-DOM Safety & Vercel Config Header Parity Regression Guards
+const prevDocForSsr = globalThis.document;
+try {
+  Object.defineProperty(globalThis, 'document', {
+    value: { body: {} },
+    configurable: true,
+    writable: true,
+  });
+  assert.strictEqual(
+    shouldReduceMotion(),
+    false,
+    'shouldReduceMotion() must return false without throwing when document.documentElement is undefined (SSR/minimal DOM)'
+  );
+} finally {
+  Object.defineProperty(globalThis, 'document', {
+    value: prevDocForSsr,
+    configurable: true,
+    writable: true,
+  });
+}
+
+const repoRootDir = path.resolve(__dirname, '../../..');
+const rootVercel = JSON.parse(fs.readFileSync(path.join(repoRootDir, 'vercel.json'), 'utf8')) as {
+  headers?: Array<{ source: string; headers: Array<{ key: string; value: string }> }>;
+};
+const clientVercel = JSON.parse(fs.readFileSync(path.join(repoRootDir, 'client/vercel.json'), 'utf8')) as {
+  headers?: Array<{ source: string; headers: Array<{ key: string; value: string }> }>;
+};
+const getHeaderValue = (cfg: typeof rootVercel, key: string): string =>
+  cfg.headers?.find((h) => h.source === '/(.*)')?.headers.find((x) => x.key === key)?.value || '';
+assert.strictEqual(
+  getHeaderValue(rootVercel, 'Permissions-Policy'),
+  getHeaderValue(clientVercel, 'Permissions-Policy'),
+  'Root vercel.json and client/vercel.json must keep identical Permissions-Policy (microphone=(self) for Talk-to-Text)'
+);
+assert.strictEqual(
+  getHeaderValue(rootVercel, 'Content-Security-Policy'),
+  getHeaderValue(clientVercel, 'Content-Security-Policy'),
+  'Root vercel.json and client/vercel.json must keep identical Content-Security-Policy (including Neural OCR mirrors)'
+);
+console.log('[PASS] 21. SSR Minimal-DOM Safety & Vercel Security Header Parity Guards passed');
 
 console.log('=== ALL ALWAYS-ON MOTION, LOW-POWER & ANTI-LAG PERFORMANCE TESTS PASSED ===');

@@ -36,10 +36,11 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   initialQuery = '',
   onQuerySync,
 }) => {
-  const { shouldRender: isMounted, isExiting: isClosing } = useAnimatedPresence(
-    isOpen,
-    motionTokens.duration.exit
-  );
+  const {
+    shouldRender: isMounted,
+    isExiting: isClosing,
+    isEntered,
+  } = useAnimatedPresence(isOpen, motionTokens.duration.exit);
   const [query, setQuery] = useState(initialQuery);
   const [activeCategory, setActiveCategory] = useState<FilterCategory>('all');
   const [selectedIndex, setSelectedIndex] = useState<number>(-1);
@@ -241,7 +242,11 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       <div
         className={cn(
           'fixed inset-0 bg-black/45 dark:bg-black/70',
-          isClosing ? 'liquid-backdrop-exit' : 'liquid-backdrop-enter'
+          isClosing
+            ? 'liquid-backdrop-exit'
+            : isEntered
+              ? 'liquid-backdrop-enter'
+              : 'apple-enter-prepare'
         )}
         onClick={handleClose}
       />
@@ -253,7 +258,11 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         aria-label="Tìm kiếm nhanh Spotlight"
         className={cn(
           'relative w-[calc(100vw-24px)] sm:w-full max-w-2xl sm:max-w-[700px] max-h-[calc(100dvh-1.5rem)] sm:max-h-[calc(100dvh-7rem)] bg-white dark:bg-[#1c1c1e] rounded-[22px] shadow-[0_32px_90px_rgba(0,0,0,0.32),0_10px_30px_rgba(0,0,0,0.12),inset_0_1.5px_1px_rgba(255,255,255,1)] dark:shadow-[0_36px_100px_rgba(0,0,0,0.85),0_12px_36px_rgba(0,0,0,0.6),inset_0_1.5px_1px_rgba(255,255,255,0.14)] border border-black/10 dark:border-white/14 overflow-hidden overscroll-contain z-10 flex flex-col',
-          isClosing ? 'liquid-droplet-exit' : 'liquid-droplet-enter'
+          isClosing
+            ? 'liquid-droplet-exit'
+            : isEntered
+              ? 'liquid-droplet-enter'
+              : 'apple-enter-prepare'
         )}
       >
         {/* Search Input Header */}

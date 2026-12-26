@@ -12,7 +12,7 @@ import { motionTokens } from '../lib/motion';
 
 export function shouldReduceMotion(): boolean {
   if (typeof document !== 'undefined') {
-    return document.documentElement.dataset.lowPower === 'true';
+    return document.documentElement?.dataset?.lowPower === 'true';
   }
   return false;
 }

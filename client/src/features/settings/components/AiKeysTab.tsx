@@ -47,6 +47,8 @@ import { Button } from '@/components/ui/button';
 import { ConfirmDeleteDialog } from '@/components/ui/ConfirmDeleteDialog';
 import { AppleSwitch } from '@/components/ui/AppleCheckbox';
 import { AppleListbox } from '@/components/ui/AppleListbox';
+import { useAnimatedPresence } from '@/hooks/useAnimatedPresence';
+import { motionTokens } from '@/lib/motion';
 import { cn } from '@/lib/utils';
 import { copySensitiveToClipboard } from '@/lib/clipboardSecurity';
 import { triggerLiquidSpringClick } from '@/services/motionGuardian';
@@ -106,6 +108,7 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
   const [discoveredForKey, setDiscoveredForKey] = useState<string>('');
   const [selectedModel, setSelectedModel] = useState<string>('');
   const [showAdvancedPanel, setShowAdvancedPanel] = useState(false);
+  const advancedPanelPresence = useAnimatedPresence(showAdvancedPanel, motionTokens.duration.exit);
   const [showAllProviders, setShowAllProviders] = useState(false);
   const [manualProvider, setManualProvider] = useState<'' | AIProvider>('');
   const [customBaseUrl, setCustomBaseUrl] = useState('');
@@ -1159,42 +1162,51 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
               </p>
             )}
 
-            {/* Collapsible Manual Provider / Custom Endpoint Panel */}
+            {/* Collapsible Manual Provider / Custom Endpoint Panel (Apple 2027 Solid-Surface HIG) */}
             <div className="pt-1">
               <button
                 type="button"
                 onClick={() => setShowAdvancedPanel((prev) => !prev)}
                 aria-expanded={showAdvancedPanel}
-                className="touch-manipulation inline-flex items-center gap-1.5 text-[12px] font-medium text-[#0071e3] dark:text-[#2997ff] hover:underline cursor-pointer"
+                className="touch-manipulation inline-flex items-center gap-1.5 text-[12.5px] font-medium text-[#0071e3] dark:text-[#2997ff] hover:underline cursor-pointer"
               >
-                <SFGlobe size={12.5} />
+                <SFGlobe size={13} />
                 <span>Chọn nhà cung cấp / Endpoint tùy chỉnh</span>
                 <SFChevronDown
                   size={11}
-                  className={cn('transition-transform duration-180', showAdvancedPanel && 'rotate-180')}
+                  className={cn('transition-transform duration-hover ease-spring', showAdvancedPanel && 'rotate-180')}
                 />
               </button>
 
-              {showAdvancedPanel && (
-                <div className="mt-2.5 p-3.5 rounded-2xl bg-black/[0.025] dark:bg-white/[0.04] border border-black/[0.06] dark:border-white/[0.08] space-y-3">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div className="space-y-1">
-                      <label className="text-[11.5px] font-medium text-[#555558] dark:text-[#a1a1a6] block">
+              {advancedPanelPresence.shouldRender && (
+                <div
+                  className={cn(
+                    'mt-2.5 p-4 rounded-2xl bg-[#f5f5f7] dark:bg-[#2c2c2e]/70 border border-black/[0.06] dark:border-white/[0.08] space-y-3.5',
+                    advancedPanelPresence.isExiting
+                      ? 'apple-panel-reveal-exit'
+                      : advancedPanelPresence.isEntered
+                        ? 'apple-panel-reveal-enter'
+                        : 'apple-enter-prepare'
+                  )}
+                >
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <div>
+                      <label className="block text-[12px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] mb-1.5">
                         Nhà cung cấp AI
                       </label>
                       <AppleListbox
-                        compact
                         value={manualProvider}
                         onChange={(val) => setManualProvider(val as '' | AIProvider)}
                         options={providerSelectOptions}
                         placeholder="Tự động nhận diện"
-                        triggerClassName="py-2 px-3 text-[12.5px] rounded-xl w-full"
+                        className="w-full"
+                        triggerClassName="w-full h-10 min-h-0 px-3.5 py-0 rounded-xl bg-white dark:bg-[#1c1c1e] border-black/[0.10] dark:border-white/[0.12] text-[16px] sm:text-[13.5px] font-normal text-[#1d1d1f] dark:text-[#f5f5f7] shadow-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/25 dark:focus-visible:ring-[#2997ff]/30"
                         popoverWidth={280}
                       />
                     </div>
 
-                    <div className="space-y-1">
-                      <label className="text-[11.5px] font-medium text-[#555558] dark:text-[#a1a1a6] block">
+                    <div>
+                      <label className="block text-[12px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] mb-1.5">
                         Model ID tùy chọn
                       </label>
                       <input
@@ -1202,14 +1214,14 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
                         value={customModelInput}
                         onChange={(e) => setCustomModelInput(e.target.value)}
                         placeholder="Để trống để tự chọn model tốt nhất"
-                        className="w-full px-3 py-2 text-[16px] sm:text-[12.5px] font-mono rounded-xl bg-white dark:bg-white/10 border border-black/15 dark:border-white/15 outline-none text-[#1d1d1f] dark:text-white placeholder-[#86868b] focus:border-[#0071e3] dark:focus:border-[#2997ff] transition-colors"
+                        className="w-full h-10 px-3.5 text-[16px] sm:text-[13.5px] font-mono rounded-xl bg-white dark:bg-[#1c1c1e] border border-black/[0.10] dark:border-white/[0.12] outline-none text-[#1d1d1f] dark:text-[#f5f5f7] placeholder-[#86868b] hover:border-black/20 dark:hover:border-white/25 focus:border-[#0071e3] dark:focus:border-[#2997ff] focus-visible:ring-2 focus-visible:ring-[#0071e3]/25 dark:focus-visible:ring-[#2997ff]/30 transition-[border-color,background-color] duration-hover ease-spring"
                       />
                     </div>
                   </div>
 
                   {(manualProvider === 'custom' || customBaseUrl.trim().length > 0) && (
-                    <div className="space-y-1">
-                      <label className="text-[11.5px] font-medium text-[#555558] dark:text-[#a1a1a6] block">
+                    <div>
+                      <label className="block text-[12px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] mb-1.5">
                         Base URL chuẩn OpenAI-Compatible
                       </label>
                       <input
@@ -1217,9 +1229,9 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
                         value={customBaseUrl}
                         onChange={(e) => setCustomBaseUrl(e.target.value)}
                         placeholder="https://api.example.com/v1 hoặc http://localhost:11434/v1"
-                        className="w-full px-3 py-2 text-[16px] sm:text-[12.5px] font-mono rounded-xl bg-white dark:bg-white/10 border border-black/15 dark:border-white/15 outline-none text-[#1d1d1f] dark:text-white placeholder-[#86868b] focus:border-[#0071e3] dark:focus:border-[#2997ff] transition-colors"
+                        className="w-full h-10 px-3.5 text-[16px] sm:text-[13.5px] font-mono rounded-xl bg-white dark:bg-[#1c1c1e] border border-black/[0.10] dark:border-white/[0.12] outline-none text-[#1d1d1f] dark:text-[#f5f5f7] placeholder-[#86868b] hover:border-black/20 dark:hover:border-white/25 focus:border-[#0071e3] dark:focus:border-[#2997ff] focus-visible:ring-2 focus-visible:ring-[#0071e3]/25 dark:focus-visible:ring-[#2997ff]/30 transition-[border-color,background-color] duration-hover ease-spring"
                       />
-                      <p className="text-[11px] text-[#6e6e73] dark:text-[#98989f] leading-relaxed">
+                      <p className="mt-1.5 text-[11px] text-[#6e6e73] dark:text-[#98989f] leading-relaxed">
                         Endpoint đám mây bắt buộc dùng HTTPS công khai (chống SSRF). Endpoint cục bộ như Ollama hoặc LM Studio (<code>http://localhost</code>) được gọi trực tiếp từ trình duyệt của bạn, không đi qua máy chủ trung gian.
                       </p>
                     </div>

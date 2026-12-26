@@ -234,10 +234,11 @@ const RouteMountSkeleton: React.FC<{ variant?: RouteSkeletonVariant }> = ({ vari
 export const AppShell: React.FC = () => {
   const isMac = isApplePlatform();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const { shouldRender: shouldRenderMobileMenu, isExiting: isMobileMenuClosing } = useAnimatedPresence(
-    mobileMenuOpen,
-    motionTokens.duration.exit
-  );
+  const {
+    shouldRender: shouldRenderMobileMenu,
+    isExiting: isMobileMenuClosing,
+    isEntered: isMobileMenuEntered,
+  } = useAnimatedPresence(mobileMenuOpen, motionTokens.duration.exit);
 
   useEffect(() => {
     if (!shouldRenderMobileMenu) return;
@@ -286,27 +287,64 @@ export const AppShell: React.FC = () => {
     }
   }, [isNoteOpen, hasOpenedQuickNote]);
 
-  // Warm primary route chunks + CommandPalette/ExcelModal/QuickNoteWindow JS modules during browser idle right after F5
-  // (module cache only, DOM stays unmounted until visited so RAM stays low while first click has 0ms network/parse stall).
+  // Sequential, main-thread-friendly staggered chunk preloader after F5:
+  // Loads one chunk at a time with idle/timer yields (QuickNote first) so the main thread
+  // is never saturated by a 5-way parse burst and first clicks animate at 120 FPS with 0ms stall.
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const conn = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
     if (conn?.saveData || conn?.effectiveType === '2g' || conn?.effectiveType === 'slow-2g') return;
 
-    const warmFrequentChunks = () => {
-      void prefetchPurchaseOrdersPage().catch(() => {});
-      void prefetchSettingsPage().catch(() => {});
-      void loadCommandPalette().catch(() => {});
-      void loadExcelImportModal().catch(() => {});
-      void loadQuickNoteWindow().catch(() => {});
+    let cancelled = false;
+    let timerId: ReturnType<typeof setTimeout> | null = null;
+    let idleId: number | null = null;
+
+    const scheduleNext = (fn: () => void, delayMs: number, idleTimeoutMs: number) => {
+      if (cancelled) return;
+      timerId = setTimeout(() => {
+        timerId = null;
+        if (cancelled) return;
+        if ('requestIdleCallback' in window) {
+          idleId = window.requestIdleCallback(() => {
+            idleId = null;
+            if (!cancelled) fn();
+          }, { timeout: idleTimeoutMs });
+        } else {
+          fn();
+        }
+      }, delayMs);
     };
 
-    if ('requestIdleCallback' in window) {
-      const idleId = window.requestIdleCallback(warmFrequentChunks, { timeout: 1400 });
-      return () => window.cancelIdleCallback(idleId);
-    }
-    const timerId = setTimeout(warmFrequentChunks, 650);
-    return () => clearTimeout(timerId);
+    const loaders: Array<{ load: () => Promise<unknown>; gapMs: number }> = [
+      { load: loadQuickNoteWindow, gapMs: 320 },
+      { load: loadCommandPalette, gapMs: 380 },
+      { load: prefetchPurchaseOrdersPage, gapMs: 420 },
+      { load: prefetchSettingsPage, gapMs: 420 },
+      { load: loadExcelImportModal, gapMs: 450 },
+    ];
+
+    const runStep = (index: number) => {
+      if (cancelled || index >= loaders.length) return;
+      const { load, gapMs } = loaders[index];
+      void Promise.resolve()
+        .then(() => load())
+        .catch(() => {})
+        .finally(() => {
+          if (!cancelled && index + 1 < loaders.length) {
+            scheduleNext(() => runStep(index + 1), gapMs, 1500);
+          }
+        });
+    };
+
+    scheduleNext(() => runStep(0), 420, 1200);
+
+    return () => {
+      cancelled = true;
+      if (timerId !== null) clearTimeout(timerId);
+      if (idleId !== null && 'cancelIdleCallback' in window) {
+        window.cancelIdleCallback(idleId);
+      }
+    };
   }, []);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState<boolean>(() => {
     try {
@@ -917,7 +955,7 @@ export const AppShell: React.FC = () => {
               </button>
             )}
 
-            {/* Quick Note Button - Single unified trigger for Desktop and Mobile (44x44px touch target on mobile) */}
+            {/* Quick Note Button - Unified Apple 2027 solid circular header control (44x44px mobile touch target) */}
             <button
               type="button"
               onClick={() => toggleNote()}
@@ -925,8 +963,8 @@ export const AppShell: React.FC = () => {
               onPointerDown={() => void loadQuickNoteWindow().catch(() => {})}
               onFocus={() => void loadQuickNoteWindow().catch(() => {})}
               className={cn(
-                'liquid-lens-circle w-11 h-11 sm:w-10 sm:h-10 group relative cursor-pointer active:scale-95 transition-[transform,background-color,color] duration-micro ease-spring',
-                isNoteOpen && '!bg-amber-500/18 dark:!bg-amber-400/22 !border-transparent'
+                'liquid-lens-circle w-11 h-11 sm:w-10 sm:h-10 group relative cursor-pointer active:scale-92 transition-[transform,background-color,border-color,color] duration-micro ease-spring',
+                isNoteOpen && '!bg-[#fff4e5] dark:!bg-[#332410] !border-[#ff9500]/35 dark:!border-[#ff9f0a]/40'
               )}
               title={isMac ? 'Ghi chú (⌥N hoặc ⌘J)' : 'Ghi chú (Alt + N hoặc Ctrl + J)'}
               aria-label="Mở hoặc đóng Ghi chú"
@@ -936,12 +974,12 @@ export const AppShell: React.FC = () => {
               <SFSquareAndPencil
                 size={16}
                 className={cn(
-                  'text-amber-500 dark:text-amber-400 transition-transform duration-200 ease-spring',
-                  isNoteOpen ? 'scale-110 -rotate-3' : 'group-hover:scale-110'
+                  'text-[#ff9500] dark:text-[#ff9f0a] transition-transform duration-hover ease-spring',
+                  isNoteOpen ? 'scale-105' : 'group-hover:scale-110'
                 )}
               />
               {notesCount > 0 && (
-                <span className="absolute -top-1 -right-1 min-w-[17px] h-[17px] px-1 text-[9.5px] font-bold leading-none bg-amber-500 text-white rounded-full flex items-center justify-center tabular-nums pointer-events-none">
+                <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 text-[10px] font-semibold leading-none bg-[#ff9500] dark:bg-[#ff9f0a] text-white rounded-full ring-2 ring-[#f5f5f7] dark:ring-[#121216] shadow-xs flex items-center justify-center tabular-nums pointer-events-none">
                   {notesCount}
                 </span>
               )}
@@ -1033,14 +1071,22 @@ export const AppShell: React.FC = () => {
             <div
               className={cn(
                 "fixed inset-0 bg-black/50",
-                isMobileMenuClosing ? "liquid-backdrop-exit pointer-events-none" : "liquid-backdrop-enter pointer-events-auto"
+                isMobileMenuClosing
+                  ? "liquid-backdrop-exit pointer-events-none"
+                  : isMobileMenuEntered
+                    ? "liquid-backdrop-enter pointer-events-auto"
+                    : "apple-enter-prepare"
               )}
               onClick={handleCloseMobileMenu}
             />
             <div
               className={cn(
                 "fixed inset-y-0 left-0 w-[285px] max-w-[85vw] pt-[max(1rem,env(safe-area-inset-top,0px))] pb-[max(1rem,env(safe-area-inset-bottom,0px))] pl-[max(0.75rem,env(safe-area-inset-left,0px))] bg-white dark:bg-[#1c1c1e] shadow-2xl flex flex-col z-10 border-r border-black/[0.08] dark:border-white/10 select-none",
-                isMobileMenuClosing ? "apple-drawer-exit pointer-events-none" : "apple-drawer-enter pointer-events-auto"
+                isMobileMenuClosing
+                  ? "apple-drawer-exit pointer-events-none"
+                  : isMobileMenuEntered
+                    ? "apple-drawer-enter pointer-events-auto"
+                    : "apple-enter-prepare"
               )}
             >
               {/* Workspace Brand Header - Exact 1:1 Desktop Match */}

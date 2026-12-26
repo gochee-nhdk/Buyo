@@ -127,7 +127,7 @@ const STATUS_META: Record<
 
 export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose, onEditManual }) => {
   const isOpen = Boolean(po);
-  const { shouldRender, isExiting } = useAnimatedPresence(isOpen, motionTokens.duration.exit);
+  const { shouldRender, isExiting, isEntered } = useAnimatedPresence(isOpen, motionTokens.duration.exit);
   const [cachedPo, setCachedPo] = useState<PurchaseOrderRecord | null>(po);
   const drawerPanelRef = useRef<HTMLDivElement | null>(null);
   const titleId = useId();
@@ -404,7 +404,11 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose, onE
         onClick={onClose}
         className={cn(
           'fixed inset-0 bg-black/45',
-          isExiting ? 'liquid-backdrop-exit pointer-events-none' : 'liquid-backdrop-enter pointer-events-auto'
+          isExiting
+            ? 'liquid-backdrop-exit pointer-events-none'
+            : isEntered
+              ? 'liquid-backdrop-enter pointer-events-auto'
+              : 'apple-enter-prepare'
         )}
       />
 
@@ -416,7 +420,9 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose, onE
           'relative z-10 w-full max-w-[760px] max-h-[calc(100dvh-env(safe-area-inset-top,0px)-12px)] md:max-h-none md:h-full rounded-t-[24px] md:rounded-t-none md:rounded-l-[24px] overflow-hidden bg-white dark:bg-[#1c1c1e] border-t md:border-t-0 md:border-l border-black/[0.08] dark:border-white/10 shadow-fm-modal outline-none overscroll-contain flex flex-col',
           isExiting
             ? 'apple-right-drawer-exit pointer-events-none'
-            : 'apple-right-drawer-enter pointer-events-auto'
+            : isEntered
+              ? 'apple-right-drawer-enter pointer-events-auto'
+              : 'apple-enter-prepare'
         )}
       >
         {/* Mobile Sheet Drag Indicator Handle */}

@@ -24,7 +24,7 @@ export const Drawer: React.FC<DrawerProps> = ({
   children,
   width = 'md'
 }) => {
-  const { shouldRender, isExiting } = useAnimatedPresence(isOpen, motionTokens.duration.exit + 10);
+  const { shouldRender, isExiting, isEntered } = useAnimatedPresence(isOpen, motionTokens.duration.exit + 10);
   const mobileViewport = useMobileVisualViewport(shouldRender);
   const lastChildrenRef = useRef<React.ReactNode | null>(null);
   const drawerPanelRef = useRef<HTMLDivElement | null>(null);
@@ -95,7 +95,11 @@ export const Drawer: React.FC<DrawerProps> = ({
       <div
         className={cn(
           'fixed inset-0 bg-[var(--fm-scrim)]',
-          isExiting ? 'liquid-backdrop-exit pointer-events-none' : 'liquid-backdrop-enter pointer-events-auto'
+          isExiting
+            ? 'liquid-backdrop-exit pointer-events-none'
+            : isEntered
+              ? 'liquid-backdrop-enter pointer-events-auto'
+              : 'apple-enter-prepare'
         )}
         onClick={handleClose}
       />
@@ -108,7 +112,11 @@ export const Drawer: React.FC<DrawerProps> = ({
           'relative w-full bg-[var(--fm-surface-modal)] shadow-fm-modal border-t sm:border border-black/[0.08] dark:border-white/[0.12] rounded-t-[24px] sm:rounded-modal rounded-b-none sm:rounded-b-modal flex flex-col max-h-[calc(100dvh-env(safe-area-inset-top,0px)-12px)] sm:max-h-[90dvh] overflow-hidden z-10 outline-none',
           mobileViewport?.isKeyboardOpen ? 'pb-0' : 'pb-[env(safe-area-inset-bottom,0px)]',
           widths[width],
-          isExiting ? 'apple-drawer-surface-exit pointer-events-none' : 'apple-drawer-surface-enter pointer-events-auto'
+          isExiting
+            ? 'apple-drawer-surface-exit pointer-events-none'
+            : isEntered
+              ? 'apple-drawer-surface-enter pointer-events-auto'
+              : 'apple-enter-prepare'
         )}
       >
         {/* Mobile Sheet Drag Indicator Handle */}

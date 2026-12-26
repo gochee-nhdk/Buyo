@@ -244,7 +244,7 @@ export const QuickNoteWindow: React.FC = () => {
       changeNoteAppearanceNote: s.changeNoteAppearanceNote,
     }))
   );
-  const windowPresence = useAnimatedPresence(isOpen, 200);
+  const windowPresence = useAnimatedPresence(isOpen, motionTokens.duration.exit);
 
   const [noteToDelete, setNoteToDelete] = useState<{ id: string; title: string } | null>(null);
 
@@ -5100,7 +5100,11 @@ export const QuickNoteWindow: React.FC = () => {
         <div
           className={cn(
             "fixed inset-0 bg-black/40 z-quick-note-backdrop",
-            isExiting ? "liquid-backdrop-exit" : "liquid-backdrop-enter"
+            isExiting
+              ? "liquid-backdrop-exit"
+              : windowPresence.isEntered
+                ? "liquid-backdrop-enter"
+                : "apple-enter-prepare"
           )}
           onClick={handleCloseNote}
           aria-hidden="true"
@@ -5141,15 +5145,17 @@ export const QuickNoteWindow: React.FC = () => {
                 isCompactWindow
                   ? "rounded-[26px] border border-black/[0.08] dark:border-white/[0.15]"
                   : "rounded-tl-[26px] rounded-tr-none rounded-br-none rounded-bl-none border-t border-l border-r-0 border-b-0 border-black/[0.08] dark:border-white/[0.14]",
-                (isDraggingCompact || isResizing || isExiting)
+                (isDraggingCompact || isResizing || isExiting || !windowPresence.isEntered)
                   ? "shadow-[0_18px_48px_-10px_rgba(0,0,0,0.14),0_4px_14px_-2px_rgba(0,0,0,0.06)] dark:shadow-[0_22px_56px_-10px_rgba(0,0,0,0.62)] transition-none select-none pointer-events-auto"
                   : isCompactWindow
-                    ? "shadow-[0_12px_36px_-8px_rgba(0,0,0,0.09),0_2px_10px_-2px_rgba(0,0,0,0.04),inset_0_1px_0_rgba(255,255,255,0.9)] dark:shadow-[0_16px_44px_-8px_rgba(0,0,0,0.52),0_4px_12px_-2px_rgba(0,0,0,0.28),inset_0_1px_0_rgba(255,255,255,0.12)] transition-[right,bottom,width,height,border-radius] duration-200 ease-spring"
-                    : "shadow-[-4px_-4px_24px_rgba(0,0,0,0.05),-1px_-1px_6px_rgba(0,0,0,0.03),inset_1px_1px_0_rgba(255,255,255,0.9)] dark:shadow-[-6px_-6px_32px_rgba(0,0,0,0.36),-1px_-1px_10px_rgba(0,0,0,0.22),inset_1px_1px_0_rgba(255,255,255,0.12)] transition-[right,bottom,width,height,border-radius] duration-200 ease-spring"
+                    ? "shadow-[0_12px_36px_-8px_rgba(0,0,0,0.09),0_2px_10px_-2px_rgba(0,0,0,0.04),inset_0_1px_0_rgba(255,255,255,0.9)] dark:shadow-[0_16px_44px_-8px_rgba(0,0,0,0.52),0_4px_12px_-2px_rgba(0,0,0,0.28),inset_0_1px_0_rgba(255,255,255,0.12)] transition-[right,bottom,width,height,border-radius] duration-hover ease-spring"
+                    : "shadow-[-4px_-4px_24px_rgba(0,0,0,0.05),-1px_-1px_6px_rgba(0,0,0,0.03),inset_1px_1px_0_rgba(255,255,255,0.9)] dark:shadow-[-6px_-6px_32px_rgba(0,0,0,0.36),-1px_-1px_10px_rgba(0,0,0,0.22),inset_1px_1px_0_rgba(255,255,255,0.12)] transition-[right,bottom,width,height,border-radius] duration-hover ease-spring"
               ),
           isExiting
             ? (isMobileScreen ? "apple-bottom-sheet-exit pointer-events-none" : "liquid-droplet-exit pointer-events-none")
-            : (isMobileScreen ? "apple-bottom-sheet-enter" : "liquid-droplet-enter")
+            : windowPresence.isEntered
+              ? (isMobileScreen ? "apple-bottom-sheet-enter" : "liquid-droplet-enter")
+              : "apple-enter-prepare"
         )}
         onClick={(e) => e.stopPropagation()}
         onDragOver={(e) => {

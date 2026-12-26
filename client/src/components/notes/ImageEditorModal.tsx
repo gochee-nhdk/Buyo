@@ -129,7 +129,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
   image,
   onSave,
 }) => {
-  const { shouldRender, isExiting } = useAnimatedPresence(isOpen, 220);
+  const { shouldRender, isExiting, isEntered } = useAnimatedPresence(isOpen, motionTokens.duration.exit);
 
   // Lock body scroll while editor modal is active (reference-counted)
   useEffect(() => {
@@ -2685,7 +2685,9 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
               ? "opacity-0"
               : isExiting
               ? "apple-lightbox-stage-exit"
-              : "apple-lightbox-stage-enter"
+              : isEntered
+              ? "apple-lightbox-stage-enter"
+              : "apple-enter-prepare"
           )}
         >
           <canvas
