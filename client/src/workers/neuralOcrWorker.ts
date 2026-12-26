@@ -21,6 +21,7 @@ import {
   extractDbNetBoxes,
   hasValidWasmMagicHeader,
   shouldAcceptNeuralLine,
+  snapDbNetBoxToGlyphInk,
   type CtcDecodeResult,
 } from '../services/neuralOcrPostprocess';
 
@@ -419,7 +420,10 @@ function buildDetTensor(
     tensorData[2 * hw + i] = (data[p + 2] / 255 - IMAGENET_MEAN[2]) / IMAGENET_STD[2];
   }
 
-  return new ort.Tensor('float32', tensorData, [1, 3, paddedH, paddedW]);
+  return {
+    tensor: new ort.Tensor('float32', tensorData, [1, 3, paddedH, paddedW]),
+    rgba: data,
+  };
 }
 
 async function recognizeBitmap(bitmap: ImageBitmap): Promise<{
@@ -438,7 +442,7 @@ async function recognizeBitmap(bitmap: ImageBitmap): Promise<{
   // Stage 1: Pixel-exact DBNet Text Detection
   const detInputName = detSession.inputNames[0];
   const detOutputName = detSession.outputNames[0];
-  const detTensor = buildDetTensor(
+  const { tensor: detTensor, rgba: detRgba } = buildDetTensor(
     ort,
     bitmap,
     detSpec.resizedW,
@@ -460,14 +464,18 @@ async function recognizeBitmap(bitmap: ImageBitmap): Promise<{
     origW,
     origH,
     detSpec.resizedW,
-    detSpec.resizedH
+    detSpec.resizedH,
+    {
+      paddedW: detSpec.paddedW,
+      paddedH: detSpec.paddedH,
+    }
   );
 
   if (detectedBoxes.length === 0) {
     return {
       lines: [],
       fullText: '',
-      latencyMs: Math.round(performance.now() - startedAt),
+      latencyMs: Math.max(1, Math.round(performance.now() - startedAt)),
       backend,
     };
   }
@@ -543,17 +551,24 @@ async function recognizeBitmap(bitmap: ImageBitmap): Promise<{
     }
   }
 
-  // Reconstruct lines in exact DBNet reading order with CTC glyph-aligned word bounding boxes
+  // Reconstruct lines in exact DBNet reading order with glyph-ink-snapped boxes & CTC-aligned words
   const lines: LiveTextLine[] = [];
   for (let i = 0; i < detectedBoxes.length; i++) {
     const rec = recognizedByIndex.get(i);
     if (!rec || !shouldAcceptNeuralLine(rec.decoded.text, rec.decoded.confidence)) continue;
     const box = detectedBoxes[i];
-    const words = buildCtcAlignedWords(box.bbox, rec.decoded, rec.validWidthRatio);
+    const snappedBBox = snapDbNetBoxToGlyphInk(
+      detRgba,
+      detSpec.paddedW,
+      detSpec.resizedW,
+      detSpec.resizedH,
+      box.bbox
+    );
+    const words = buildCtcAlignedWords(snappedBBox, rec.decoded, rec.validWidthRatio);
 
     lines.push({
       text: rec.decoded.text,
-      bbox: box.bbox,
+      bbox: snappedBBox,
       words,
       confidence: rec.decoded.confidence,
     });
@@ -562,7 +577,7 @@ async function recognizeBitmap(bitmap: ImageBitmap): Promise<{
   return {
     lines,
     fullText: lines.map((l) => l.text).join('\n'),
-    latencyMs: Math.round(performance.now() - startedAt),
+    latencyMs: Math.max(1, Math.round(performance.now() - startedAt)),
     backend,
   };
 }

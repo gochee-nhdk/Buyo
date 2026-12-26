@@ -21,6 +21,9 @@ const {
 } = await import('./liveTextService');
 const { extractSmartChipsFromText } = await import('./smartChips');
 const {
+  DBNET_BOX_THRESH,
+  DBNET_MIN_BOX_SIZE_PX,
+  DBNET_THRESH,
   DBNET_UNCLIP_RATIO,
   REC_IMG_HEIGHT,
   buildCtcAlignedWords,
@@ -31,6 +34,7 @@ const {
   mergeRefinedTextPreservingBoxes,
   needsVietnameseDiacriticPolish,
   shouldAcceptNeuralLine,
+  snapDbNetBoxToGlyphInk,
 } = await import('./neuralOcrPostprocess');
 
 // Minimal browser shims for testing runtime behavior in Node/tsx
@@ -53,12 +57,12 @@ const fakeWindow: any = {
 (globalThis as any).document = fakeDocument;
 (globalThis as any).Worker = function FakeWorker() {};
 
-// 1. Verify CACHE_KEY_VERSION bumped to v16 and cache key is content-addressed (imageId-independent for 0ms hits)
+// 1. Verify CACHE_KEY_VERSION bumped to v17 and cache key is content-addressed (imageId-independent for 0ms hits)
 const key = buildLiveTextCacheKey('img-1', 'data:image/png;base64,abc123');
 const keySameContent = buildLiveTextCacheKey('img-other-id', 'data:image/png;base64,abc123');
-assert.ok(key.startsWith('v16::'), `Expected cache key to start with "v16::", got "${key}"`);
+assert.ok(key.startsWith('v17::'), `Expected cache key to start with "v17::", got "${key}"`);
 assert.strictEqual(key, keySameContent, 'Identical image URLs must share the same content-addressed cache key');
-console.log('[PASS] 1. buildLiveTextCacheKey uses content-addressed v16 key');
+console.log('[PASS] 1. buildLiveTextCacheKey uses content-addressed v17 key');
 
 // 2. Verify getCachedLiveTextSync returns null on miss and empty URL
 assert.strictEqual(getCachedLiveTextSync('img-1', 'data:image/png;base64,abc123'), null);
@@ -768,4 +772,106 @@ console.log('✓ v6 Smart Entity extraction (Money, Bank/MST, Date, Smart Link/E
     'BUG-01: extractSmartChipsFromText must preserve leading 0 for 0941 160 660 and 0918 696 538'
   );
   console.log('✓ v16 Local Neural OCR (Self-Hosted ORT WASM + CTC Word-Box + VN Diacritics + Apple 2027 UX) passed!');
+}
+
+// v17 Regression Tests: Downsampled DBNet coordinate mapping (paddedW !== mapW), colored-button/dark-taskbar recall,
+// tight horizontal unclipping, glyph-ink snapping, and Apple 2027 Icon-Only Lightbox invariants
+{
+  // 1. Thresholds tuned for white-on-blue buttons, dark taskbars, and tiny toolbar labels (B I U S A H1 H2 H3)
+  assert.strictEqual(DBNET_THRESH, 0.24, 'DBNET_THRESH must be 0.24 for high recall on colored/dark UI');
+  assert.strictEqual(DBNET_BOX_THRESH, 0.45, 'DBNET_BOX_THRESH must be 0.45 for colored/dark UI buttons');
+  assert.strictEqual(DBNET_MIN_BOX_SIZE_PX, 2, 'DBNET_MIN_BOX_SIZE_PX must be 2 to retain small toolbar glyphs');
+
+  // 2. Downsampled DBNet map (mapW = paddedW / 4, mapH = paddedH / 4) MUST NOT drift toward right/bottom edges
+  const origW = 1920;
+  const origH = 1080;
+  const resizedW = 1280;
+  const resizedH = 720;
+  const paddedW = 1280;
+  const paddedH = 736; // 16px bottom padding
+  const mapW = 320; // stride 4x
+  const mapH = 184; // stride 4x
+  const prob = new Float32Array(mapW * mapH);
+  const fillMap = (x0: number, y0: number, x1: number, y1: number, val: number) => {
+    for (let y = y0; y <= y1; y++) {
+      for (let x = x0; x <= x1; x++) {
+        prob[y * mapW + x] = val;
+      }
+    }
+  };
+  // Bottom-right dark taskbar clock "04:29 AM" at ~x: 90%..97%, y: 95%..98% in resized space
+  // resized x: 1152..1240 -> map x: 288..310; resized y: 684..704 -> map y: 171..176
+  fillMap(288, 171, 310, 176, 0.48); // lower prob white-on-dark taskbar clock
+  // Tiny 2px-tall toolbar letter "B" in map space (prob 0.52)
+  fillMap(40, 20, 44, 21, 0.52);
+
+  const dsBoxes = extractDbNetBoxes(prob, mapW, mapH, origW, origH, resizedW, resizedH, {
+    paddedW,
+    paddedH,
+  });
+  assert.strictEqual(dsBoxes.length, 2, `Expected 2 detected boxes (toolbar glyph + dark taskbar clock), got ${dsBoxes.length}`);
+  const clockBox = dsBoxes[1];
+  assert.ok(
+    clockBox.bbox.x0 >= 0.88 && clockBox.bbox.x1 <= 0.99,
+    `Clock x must map accurately near [0.90, 0.97] without stride drift, got [${clockBox.bbox.x0.toFixed(3)}, ${clockBox.bbox.x1.toFixed(3)}]`
+  );
+  assert.ok(
+    clockBox.bbox.y0 >= 0.93 && clockBox.bbox.y1 <= 1.0,
+    `Clock y must map accurately near [0.95, 0.98] without stride drift, got [${clockBox.bbox.y0.toFixed(3)}, ${clockBox.bbox.y1.toFixed(3)}]`
+  );
+
+  // 3. Glyph-ink snapping trims trailing adjacent icon next to phone number & recovers clipped leading glyph
+  const W = 200;
+  const H = 48;
+  const buf = new Uint8ClampedArray(W * H * 4);
+  // Apple Blue button background (#0A84FF)
+  for (let i = 0; i < W * H; i++) {
+    buf[i * 4] = 10;
+    buf[i * 4 + 1] = 132;
+    buf[i * 4 + 2] = 255;
+    buf[i * 4 + 3] = 255;
+  }
+  const paintWhite = (x0: number, y0: number, x1: number, y1: number) => {
+    for (let y = y0; y <= y1; y++) {
+      for (let x = x0; x <= x1; x++) {
+        const p = (y * W + x) * 4;
+        buf[p] = 255;
+        buf[p + 1] = 255;
+        buf[p + 2] = 255;
+      }
+    }
+  };
+  // White text "0941 160 660" at x=20..112, y=16..28, plus detached copy icon at x=126..136 (13px gap)
+  paintWhite(20, 16, 112, 28);
+  paintWhite(126, 16, 136, 28);
+  const snappedNoIcon = snapDbNetBoxToGlyphInk(buf, W, W, H, {
+    x0: 22 / W, // clipped 2px on left edge -> must micro-expand back to x=20
+    y0: 14 / H,
+    x1: 138 / W, // spilled onto adjacent copy icon -> must trim off icon
+    y1: 30 / H,
+  });
+  assert.ok(
+    snappedNoIcon.x0 * W <= 20.5,
+    `snapDbNetBoxToGlyphInk must recover clipped leading glyph at x=20, got ${(snappedNoIcon.x0 * W).toFixed(1)}`
+  );
+  assert.ok(
+    snappedNoIcon.x1 * W <= 116,
+    `snapDbNetBoxToGlyphInk must trim detached trailing icon at x=126..136, got ${(snappedNoIcon.x1 * W).toFixed(1)}`
+  );
+
+  // 4. Apple 2027 Icon-Only Lightbox UX invariants
+  const lightboxSrc = fs.readFileSync(
+    path.resolve(__dirname, '../components/notes/quick-note/QuickNoteImageLightbox.tsx'),
+    'utf8'
+  );
+  assert.ok(!lightboxSrc.includes('backdrop-blur'), 'QuickNoteImageLightbox must never use backdrop-blur');
+  assert.ok(!lightboxSrc.includes('transition-all'), 'QuickNoteImageLightbox must never use transition-all');
+  assert.ok(!lightboxSrc.includes('ease-['), 'QuickNoteImageLightbox must never use arbitrary ease-[...]');
+  assert.ok(!lightboxSrc.includes('prefers-reduced-motion'), 'QuickNoteImageLightbox must preserve motionGuardian invariant');
+  assert.ok(!/>\s*Hiện vùng chữ\s*</.test(lightboxSrc), 'Top Live Text toggle must be icon-only without visible Hiện vùng chữ label');
+  assert.ok(!/>\s*Sao chép tất cả/.test(lightboxSrc), 'Top Copy All Text button must be icon-only without visible Sao chép tất cả label');
+  assert.ok(!lightboxSrc.includes('Chép chữ'), 'Duplicate bottom Chép chữ text button must be removed');
+  assert.ok(!/>\s*Ảnh ghi chú\s*</.test(lightboxSrc), 'Redundant visible Ảnh ghi chú top label must be removed');
+  assert.ok(!lightboxSrc.includes('Kéo chọn chữ'), 'Noisy bottom helper text must be removed');
+  console.log('✓ v17 DBNet stride mapping, colored/dark recall, glyph snapping & icon-only Apple 2027 Lightbox passed!');
 }

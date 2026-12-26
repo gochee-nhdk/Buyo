@@ -7,10 +7,10 @@
 import type { LiveTextBBox, LiveTextLine, LiveTextResult, LiveTextWord } from './liveTextService';
 
 export const DBNET_DET_MAX_SIDE = 1440;
-export const DBNET_THRESH = 0.3;
-export const DBNET_BOX_THRESH = 0.55;
+export const DBNET_THRESH = 0.24;
+export const DBNET_BOX_THRESH = 0.45;
 export const DBNET_UNCLIP_RATIO = 1.55;
-export const DBNET_MIN_BOX_SIZE_PX = 3;
+export const DBNET_MIN_BOX_SIZE_PX = 2;
 export const DBNET_MAX_CANDIDATES = 600;
 
 export const REC_IMG_HEIGHT = 48;
@@ -136,6 +136,8 @@ export function extractDbNetBoxes(
   resizedW: number,
   resizedH: number,
   options?: {
+    paddedW?: number;
+    paddedH?: number;
     thresh?: number;
     boxThresh?: number;
     unclipRatio?: number;
@@ -154,15 +156,19 @@ export function extractDbNetBoxes(
   const unclipRatio = options?.unclipRatio ?? DBNET_UNCLIP_RATIO;
   const minBoxPx = options?.minBoxPx ?? DBNET_MIN_BOX_SIZE_PX;
   const maxCandidates = options?.maxCandidates ?? DBNET_MAX_CANDIDATES;
+  const paddedW = options?.paddedW && options.paddedW > 0 ? options.paddedW : mapW;
+  const paddedH = options?.paddedH && options.paddedH > 0 ? options.paddedH : mapH;
 
   const visited = new Uint8Array(totalPixels);
   const stack = new Int32Array(Math.min(totalPixels, 65536));
   const rawBoxes: DetectedBox[] = [];
 
+  const mapToPaddedX = paddedW / mapW;
+  const mapToPaddedY = paddedH / mapH;
   const scaleToOrigX = origW / resizedW;
   const scaleToOrigY = origH / resizedH;
-  const validMapW = Math.min(mapW, Math.ceil(resizedW));
-  const validMapH = Math.min(mapH, Math.ceil(resizedH));
+  const validMapW = Math.min(mapW, Math.ceil(resizedW / mapToPaddedX));
+  const validMapH = Math.min(mapH, Math.ceil(resizedH / mapToPaddedY));
 
   for (let y = 0; y < validMapH; y++) {
     const rowOffset = y * mapW;
@@ -234,21 +240,35 @@ export function extractDbNetBoxes(
       const meanScore = probSum / count;
       if (meanScore < boxThresh) continue;
 
+      // Map component bounds from probability map space into padded pixel space first
+      // (eliminates progressive right/bottom drift whenever mapW !== paddedW or mapH !== paddedH).
+      const padX0 = minX * mapToPaddedX;
+      const padY0 = minY * mapToPaddedY;
+      const padX1 = (maxX + 1) * mapToPaddedX;
+      const padY1 = (maxY + 1) * mapToPaddedY;
+      const padBoxW = Math.max(1, padX1 - padX0);
+      const padBoxH = Math.max(1, padY1 - padY0);
+
       // DBNet standard unclipping: distance = (area * unclipRatio) / perimeter
-      // Slightly tighter horizontal expansion than vertical so adjacent pills/buttons stay distinct
-      // while Vietnamese ascenders/descenders (ệ, ấ, ộ, Đ) get clean breathing room.
-      const rectArea = boxW * boxH;
-      const perimeter = 2 * (boxW + boxH);
+      // Tightly clamp horizontal expansion so adjacent icons (copy/Zalo buttons) are never swallowed,
+      // while preserving vertical breathing room for Vietnamese diacritics (ệ, ấ, ộ, Đ).
+      const rectArea = padBoxW * padBoxH;
+      const perimeter = 2 * (padBoxW + padBoxH);
       const baseExpand = (rectArea * unclipRatio) / Math.max(1, perimeter);
-      const expandY = Math.min(Math.max(1.5, baseExpand * 0.42), boxH * 0.65);
-      const expandX = Math.min(Math.max(2, baseExpand * 0.34), Math.max(boxH * 0.55, 6));
+      const expandY = Math.min(Math.max(1.5, baseExpand * 0.42), padBoxH * 0.62);
+      const expandX = Math.min(Math.max(1.2, baseExpand * 0.22), Math.min(padBoxH * 0.32, 4.5));
 
-      const px0 = Math.max(0, Math.floor((minX - expandX) * scaleToOrigX));
-      const py0 = Math.max(0, Math.floor((minY - expandY) * scaleToOrigY));
-      const px1 = Math.min(origW, Math.ceil((maxX + 1 + expandX) * scaleToOrigX));
-      const py1 = Math.min(origH, Math.ceil((maxY + 1 + expandY) * scaleToOrigY));
+      const clampedX0 = Math.max(0, Math.min(resizedW, padX0 - expandX));
+      const clampedY0 = Math.max(0, Math.min(resizedH, padY0 - expandY));
+      const clampedX1 = Math.max(0, Math.min(resizedW, padX1 + expandX));
+      const clampedY1 = Math.max(0, Math.min(resizedH, padY1 + expandY));
 
-      if (px1 - px0 < 4 || py1 - py0 < 4) continue;
+      const px0 = Math.max(0, Math.floor(clampedX0 * scaleToOrigX));
+      const py0 = Math.max(0, Math.floor(clampedY0 * scaleToOrigY));
+      const px1 = Math.min(origW, Math.ceil(clampedX1 * scaleToOrigX));
+      const py1 = Math.min(origH, Math.ceil(clampedY1 * scaleToOrigY));
+
+      if (px1 - px0 < 3 || py1 - py0 < 4) continue;
 
       rawBoxes.push({
         score: meanScore,
@@ -295,6 +315,186 @@ export function extractDbNetBoxes(
   });
 
   return kept;
+}
+
+function medianByte(values: number[]): number {
+  if (values.length === 0) return 0;
+  values.sort((a, b) => a - b);
+  return values[values.length >> 1];
+}
+
+/**
+ * Pixel-exact glyph-ink snapping for DBNet boxes on the detection RGBA buffer.
+ * - Estimates local background RGB from the box perimeter (works for dark-on-light,
+ *   white-on-blue buttons, and light-on-dark taskbars).
+ * - Trims horizontal unclipping spillover and rejects tiny detached icon blobs
+ *   separated by a wide empty gap at the box edges (e.g., copy/Zalo icons beside phone numbers).
+ * - Micro-expands into contiguous ink if the first/last glyph (e.g., "Tìm") touches the edge.
+ * - Never destructively shrinks low-contrast or multi-word boxes.
+ */
+export function snapDbNetBoxToGlyphInk(
+  rgba: Uint8ClampedArray,
+  strideW: number,
+  resizedW: number,
+  resizedH: number,
+  bbox: LiveTextBBox
+): LiveTextBBox {
+  if (resizedW <= 0 || resizedH <= 0 || strideW < resizedW || rgba.length < strideW * resizedH * 4) {
+    return bbox;
+  }
+
+  const rawX0 = Math.max(0, Math.min(resizedW - 1, Math.floor(bbox.x0 * resizedW)));
+  const rawY0 = Math.max(0, Math.min(resizedH - 1, Math.floor(bbox.y0 * resizedH)));
+  const rawX1 = Math.max(rawX0 + 1, Math.min(resizedW - 1, Math.ceil(bbox.x1 * resizedW)));
+  const rawY1 = Math.max(rawY0 + 1, Math.min(resizedH - 1, Math.ceil(bbox.y1 * resizedH)));
+
+  const bw = rawX1 - rawX0 + 1;
+  const bh = rawY1 - rawY0 + 1;
+  if (bw < 4 || bh < 3) return bbox;
+
+  // 1. Estimate local background color from top & bottom 1px perimeter rows
+  const bgRs: number[] = [];
+  const bgGs: number[] = [];
+  const bgBs: number[] = [];
+  const sampleStep = Math.max(1, Math.floor(bw / 24));
+  const topY = Math.max(0, rawY0 - 1);
+  const botY = Math.min(resizedH - 1, rawY1 + 1);
+
+  for (let x = rawX0; x <= rawX1; x += sampleStep) {
+    const pTop = (topY * strideW + x) * 4;
+    bgRs.push(rgba[pTop]);
+    bgGs.push(rgba[pTop + 1]);
+    bgBs.push(rgba[pTop + 2]);
+
+    const pBot = (botY * strideW + x) * 4;
+    bgRs.push(rgba[pBot]);
+    bgGs.push(rgba[pBot + 1]);
+    bgBs.push(rgba[pBot + 2]);
+  }
+
+  const bgR = medianByte(bgRs);
+  const bgG = medianByte(bgGs);
+  const bgB = medianByte(bgBs);
+
+  const pixelDiff = (x: number, y: number): number => {
+    const p = (y * strideW + x) * 4;
+    const dr = Math.abs(rgba[p] - bgR);
+    const dg = Math.abs(rgba[p + 1] - bgG);
+    const db = Math.abs(rgba[p + 2] - bgB);
+    return Math.max(dr, dg, db);
+  };
+
+  // 2. Measure peak ink contrast inside the box (skip low-contrast surfaces safely)
+  let maxContrast = 0;
+  for (let y = rawY0; y <= rawY1; y++) {
+    for (let x = rawX0; x <= rawX1; x++) {
+      const d = pixelDiff(x, y);
+      if (d > maxContrast) maxContrast = d;
+    }
+  }
+  if (maxContrast < 22) return bbox;
+
+  const inkThresh = Math.max(20, Math.round(maxContrast * 0.3));
+
+  // 3. Column & row ink profiles
+  const colInk = new Uint16Array(bw);
+  const rowInk = new Uint16Array(bh);
+  for (let y = rawY0; y <= rawY1; y++) {
+    let rCount = 0;
+    for (let x = rawX0; x <= rawX1; x++) {
+      if (pixelDiff(x, y) >= inkThresh) {
+        colInk[x - rawX0]++;
+        rCount++;
+      }
+    }
+    rowInk[y - rawY0] = rCount;
+  }
+
+  let left = 0;
+  while (left < bw && colInk[left] === 0) left++;
+  let right = bw - 1;
+  while (right > left && colInk[right] === 0) right--;
+  if (left >= right) return bbox;
+
+  // 4. Reject small detached trailing icon blob separated by a wide empty gap
+  //    (e.g., copy/Zalo action icon next to a phone number or label)
+  const iconGapMin = Math.max(4, Math.round(bh * 0.55));
+  const maxTrailingIconW = Math.max(6, Math.round(bh * 1.15));
+  if (right - left > iconGapMin + 8) {
+    let runEnd = right;
+    let runStart = right;
+    while (runStart > left && colInk[runStart - 1] > 0) runStart--;
+    const trailingBlobW = runEnd - runStart + 1;
+    if (trailingBlobW <= maxTrailingIconW) {
+      let gapEnd = runStart - 1;
+      let gapStart = gapEnd;
+      while (gapStart > left && colInk[gapStart] === 0) gapStart--;
+      const gapW = gapEnd - gapStart;
+      if (gapW >= iconGapMin && gapStart - left >= Math.round(bw * 0.45)) {
+        right = gapStart;
+      }
+    }
+  }
+
+  let top = 0;
+  while (top < bh && rowInk[top] === 0) top++;
+  let bottom = bh - 1;
+  while (bottom > top && rowInk[bottom] === 0) bottom--;
+  if (top >= bottom) return bbox;
+
+  let snappedX0 = rawX0 + left;
+  let snappedX1 = rawX0 + right;
+  let snappedY0 = rawY0 + top;
+  let snappedY1 = rawY0 + bottom;
+
+  // 5. Micro-expand horizontally only if glyph ink touches the original box boundary
+  const maxExpandPx = Math.min(6, Math.max(2, Math.round(bh * 0.45)));
+  const colHasInk = (x: number): boolean => {
+    for (let y = snappedY0; y <= snappedY1; y++) {
+      if (pixelDiff(x, y) >= inkThresh) return true;
+    }
+    return false;
+  };
+
+  if (left === 0 && colInk[0] > 0) {
+    for (let step = 1; step <= maxExpandPx; step++) {
+      const cx = rawX0 - step;
+      if (cx < 0 || !colHasInk(cx)) break;
+      snappedX0 = cx;
+    }
+  }
+  if (right === bw - 1 && colInk[bw - 1] > 0) {
+    for (let step = 1; step <= maxExpandPx; step++) {
+      const cx = rawX1 + step;
+      if (cx >= resizedW || !colHasInk(cx)) break;
+      snappedX1 = cx;
+    }
+  }
+
+  // 6. Zero-destructive-shrink guardrail: keep original axis if snap shrank excessively
+  const newW = snappedX1 - snappedX0 + 1;
+  const newH = snappedY1 - snappedY0 + 1;
+  if (newW < bw * 0.5) {
+    snappedX0 = rawX0;
+    snappedX1 = rawX1;
+  }
+  if (newH < bh * 0.45) {
+    snappedY0 = rawY0;
+    snappedY1 = rawY1;
+  }
+
+  // 7. Add 1px crisp glyph breathing room and normalize to [0, 1]
+  const finalX0 = Math.max(0, snappedX0 - 1);
+  const finalY0 = Math.max(0, snappedY0 - 1);
+  const finalX1 = Math.min(resizedW, snappedX1 + 2);
+  const finalY1 = Math.min(resizedH, snappedY1 + 2);
+
+  return {
+    x0: Math.max(0, Math.min(1, finalX0 / resizedW)),
+    y0: Math.max(0, Math.min(1, finalY0 / resizedH)),
+    x1: Math.max(0, Math.min(1, finalX1 / resizedW)),
+    y1: Math.max(0, Math.min(1, finalY1 / resizedH)),
+  };
 }
 
 /**

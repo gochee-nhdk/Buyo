@@ -1,6 +1,5 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
-import toast from 'react-hot-toast';
 import { toSafeMediaUrl } from '@/lib/htmlText';
 import { buildSafeZaloUrl, cn } from '@/lib/utils';
 import { toSafeHttpHref } from '@/lib/sanitizeHtml';
@@ -13,8 +12,10 @@ import {
   SFCheckmark,
   SFChevronLeft,
   SFChevronRight,
+  SFDocumentBadgePlus,
   SFDocumentOnDocument,
   SFEnvelope,
+  SFListBullet,
   SFMinus,
   SFPencil,
   SFPhoto,
@@ -94,20 +95,6 @@ export interface QuickNoteImageLightboxProps {
   hiddenZaloPhones: Set<string>;
 }
 
-const formatDisplayImageName = (rawName?: string): string => {
-  const raw = rawName?.trim();
-  if (!raw) return 'Ảnh ghi chú';
-  const stem = raw.replace(/\.[^/.]+$/, '');
-  if (
-    !stem ||
-    /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i.test(stem) ||
-    /^[0-9a-f_-]{16,}$/i.test(stem) ||
-    /^(?:img|image|photo|note[-_]?img|attachment|upload|paste)[-_]?\d{8,}[a-z0-9_-]*$/i.test(stem)
-  ) {
-    return 'Ảnh ghi chú';
-  }
-  return raw;
-};
 
 export const QuickNoteImageLightbox: React.FC<QuickNoteImageLightboxProps> = ({
   isExiting,
@@ -167,13 +154,17 @@ export const QuickNoteImageLightbox: React.FC<QuickNoteImageLightboxProps> = ({
   const liveTextRefining = liveTextStatus.state === 'refining';
   const liveTextError = liveTextStatus.state === 'error';
 
-  const statusPillLabel = liveTextScanning
+  const statusTooltip = liveTextScanning
     ? 'Đang quét chữ...'
+    : liveTextError
+    ? liveTextStatus.error || 'Lỗi nhận diện chữ'
     : liveTextRefining
-    ? `${liveTextStatus.lineCount} dòng · Tinh chỉnh dấu...`
-    : typeof liveTextStatus.latencyMs === 'number' && liveTextStatus.latencyMs > 0
-    ? `${liveTextStatus.lineCount} dòng · ${liveTextStatus.latencyMs}ms`
-    : `${liveTextStatus.lineCount} dòng`;
+    ? `Đã nhận diện · ${liveTextStatus.lineCount} dòng · Tinh chỉnh dấu...`
+    : liveTextHasText
+    ? typeof liveTextStatus.latencyMs === 'number' && liveTextStatus.latencyMs > 0
+      ? `Đã nhận diện · ${liveTextStatus.lineCount} dòng · ${liveTextStatus.latencyMs}ms`
+      : `Đã nhận diện · ${liveTextStatus.lineCount} dòng`
+    : 'Chưa phát hiện chữ trong ảnh';
 
   const quickChips = liveTextStatus.smartChips || [];
   const MAX_INLINE_CHIPS = 3;
@@ -198,58 +189,61 @@ export const QuickNoteImageLightbox: React.FC<QuickNoteImageLightboxProps> = ({
           : 'liquid-backdrop-enter pointer-events-auto'
       )}
     >
-      {/* Top Floating Pill Capsule Toolbar - Unified Apple Dark Pro Studio */}
+      {/* Top Floating Pill Capsule Toolbar - Minimal Icon-Only Apple 2027 Studio Dock */}
       <header
         onClick={(e) => e.stopPropagation()}
         className={cn(
-          'w-full max-w-5xl overflow-hidden flex items-center justify-between gap-2 sm:gap-3 px-2.5 sm:px-3.5 py-1.5 rounded-full bg-[#1c1c1e] border border-white/15 shadow-[0_18px_48px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.16)] text-white shrink-0 z-20 antialiased transition-[transform,opacity] duration-200 ease-spring',
+          'w-fit max-w-[min(96vw,780px)] flex items-center justify-between gap-2 sm:gap-3 px-2 sm:px-2.5 py-1.5 rounded-full bg-[#1c1c1e] border border-white/15 shadow-[0_18px_48px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.16)] text-white shrink-0 z-20 antialiased transition-[transform,opacity] duration-200 ease-spring',
           isExiting
             ? '-translate-y-4 opacity-0 scale-95 pointer-events-none'
             : 'translate-y-0 opacity-100 scale-100'
         )}
       >
-        <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1 overflow-hidden pl-0.5 pr-1">
-          <div className="w-7 h-7 rounded-full bg-white/[0.08] flex items-center justify-center text-white/80 shrink-0">
+        {/* Ultra-compact Left Metadata Cluster: Image Icon + Size/Status Dot Pill */}
+        <div className="flex items-center gap-1.5 shrink-0 pl-0.5">
+          <div
+            className="w-7 h-7 rounded-full bg-white/[0.08] flex items-center justify-center text-white/80 shrink-0"
+            title={activeImg.name || 'Ảnh ghi chú'}
+          >
             <SFPhoto size={13.5} />
           </div>
-          <span className="text-[13px] font-semibold tracking-[-0.015em] truncate min-w-0 max-w-[140px] sm:max-w-[220px] lg:max-w-[280px] text-white/95">
-            {formatDisplayImageName(activeImg.name)}
-          </span>
-          {activeImg.size && (
-            <span className="hidden sm:inline-flex text-[11px] font-medium tabular-nums text-white/55 bg-white/[0.07] px-2 py-0.5 rounded-full shrink-0 whitespace-nowrap">
-              {formatFileSize(activeImg.size)}
-            </span>
-          )}
-          {/* Single-source Live Text Status Pill */}
-          {(liveTextScanning || liveTextHasText) && (
-            <span className="hidden lg:inline-flex items-center gap-1.5 min-w-0 max-w-[220px] text-[11px] font-medium tabular-nums text-white/75 bg-white/[0.07] border border-white/10 px-2.5 py-0.5 rounded-full shrink-0">
+          {(activeImg.size || liveTextScanning || liveTextHasText || liveTextError) && (
+            <span
+              title={statusTooltip}
+              className="inline-flex items-center gap-1.5 h-6 px-2 rounded-full bg-white/[0.07] border border-white/10 text-[11px] font-medium tabular-nums text-white/75 shrink-0 whitespace-nowrap"
+            >
               <span
                 className={cn(
                   'w-1.5 h-1.5 rounded-full shrink-0',
-                  liveTextScanning || liveTextRefining
+                  liveTextError
+                    ? 'bg-[#FF9F0A]'
+                    : liveTextScanning || liveTextRefining
                     ? 'bg-[#0A84FF] animate-pulse'
-                    : 'bg-[#30D158]'
+                    : liveTextHasText
+                    ? 'bg-[#30D158]'
+                    : 'bg-white/35'
                 )}
               />
-              <span className="truncate">{statusPillLabel}</span>
+              {activeImg.size && <span>{formatFileSize(activeImg.size)}</span>}
             </span>
           )}
         </div>
 
-        {/* Unified Borderless Ghost Controls - 100% consistent with ImageEditor Studio Dock */}
+        {/* 100% Icon-Only Uniform Circular Action Controls */}
         <div className="flex items-center gap-0.5 sm:gap-1 shrink-0">
           <button
             type="button"
             onPointerEnter={onPreloadEditor}
             onFocus={onPreloadEditor}
             onClick={onOpenEditor}
+            aria-label="Chỉnh sửa ảnh"
             className="w-10 h-10 sm:w-8 sm:h-8 rounded-full flex items-center justify-center text-white/80 hover:text-white hover:bg-white/12 active:scale-90 transition-[transform,background-color,color] duration-180 ease-spring hover:scale-105 touch-manipulation cursor-pointer shrink-0"
-            title="Chỉnh sửa ảnh (Bút vẽ, Dạ quang, Chữ, Cắt ảnh) - Phím E"
+            title="Chỉnh sửa ảnh (E)"
           >
             <SFPencil size={14} />
           </button>
 
-          {/* Spotlight Toggle: Hiện vùng chữ */}
+          {/* Toggle Live Text Spotlight Overlay */}
           <button
             type="button"
             disabled={liveTextScanning || !liveTextHasText}
@@ -260,64 +254,68 @@ export const QuickNoteImageLightbox: React.FC<QuickNoteImageLightboxProps> = ({
             aria-pressed={liveTextHighlightAll}
             aria-label={liveTextHighlightAll ? 'Tắt hiện vùng chữ' : 'Hiện vùng chữ'}
             className={cn(
-              'relative h-10 sm:h-8 px-2.5 rounded-full flex items-center gap-1.5 text-[12px] font-medium tracking-[-0.01em] active:scale-95 transition-[transform,background-color,color,opacity] duration-180 ease-spring touch-manipulation cursor-pointer shrink-0 disabled:opacity-40 disabled:cursor-not-allowed',
+              'w-10 h-10 sm:w-8 sm:h-8 rounded-full flex items-center justify-center active:scale-90 transition-[transform,background-color,color,opacity] duration-180 ease-spring hover:scale-105 touch-manipulation cursor-pointer shrink-0 disabled:opacity-35 disabled:cursor-not-allowed',
               liveTextHighlightAll && liveTextHasText
                 ? 'bg-[#0A84FF] text-white shadow-[0_0_14px_rgba(10,132,255,0.45)]'
-                : liveTextHasText
-                ? 'bg-white/[0.08] hover:bg-white/16 text-white/90'
-                : 'text-white/55 hover:text-white hover:bg-white/12'
+                : 'text-white/80 hover:text-white hover:bg-white/12'
             )}
             title={
               liveTextScanning
                 ? 'Đang quét chữ...'
                 : !liveTextHasText
-                ? 'Chưa phát hiện chữ trong ảnh này'
+                ? 'Chưa phát hiện chữ trong ảnh'
                 : liveTextHighlightAll
-                ? 'Đang hiện vùng chữ - bấm để tắt'
+                ? 'Tắt hiện vùng chữ'
                 : 'Hiện vùng chữ'
             }
           >
-            <SFTextBelowPhoto size={13.5} className="shrink-0" />
-            <span className="hidden lg:inline whitespace-nowrap">Hiện vùng chữ</span>
+            <SFTextBelowPhoto size={14} />
           </button>
 
-          {/* 1-click Copy All Text */}
-          {liveTextHasText && !liveTextScanning && (
+          {/* Copy All Recognized Text */}
+          <button
+            type="button"
+            disabled={liveTextScanning || !liveTextHasText}
+            onClick={() => void onCopyAllText()}
+            aria-label="Sao chép tất cả văn bản"
+            className={cn(
+              'w-10 h-10 sm:w-8 sm:h-8 rounded-full flex items-center justify-center active:scale-90 transition-[transform,background-color,color,opacity] duration-180 ease-spring hover:scale-105 touch-manipulation cursor-pointer shrink-0 disabled:opacity-35 disabled:cursor-not-allowed',
+              liveTextCopied
+                ? 'bg-[#30D158]/20 text-[#30D158]'
+                : 'text-white/80 hover:text-white hover:bg-white/12'
+            )}
+            title={liveTextCopied ? 'Đã sao chép văn bản' : 'Sao chép tất cả văn bản'}
+          >
+            {liveTextCopied ? <SFCheckmark size={13.5} /> : <SFDocumentOnDocument size={14} />}
+          </button>
+
+          {/* Insert Recognized Text into Active Note */}
+          {hasActiveNote && (
             <button
               type="button"
-              onClick={() => {
-                const textToCopy = (liveTextStatus.fullText || '').trim();
-                if (!textToCopy) return;
-                void navigator.clipboard.writeText(textToCopy).then(
-                  () =>
-                    toast.success(`Đã sao chép tất cả (${liveTextStatus.lineCount} dòng)`, {
-                      id: 'live-text-copy-all',
-                    }),
-                  () => toast.error('Không thể sao chép văn bản.')
-                );
-              }}
-              className="h-10 sm:h-8 px-2.5 rounded-full flex items-center gap-1.5 text-[12px] font-medium tracking-[-0.01em] bg-white/[0.08] hover:bg-white/16 text-white/90 active:scale-95 transition-[transform,background-color,color] duration-180 ease-spring touch-manipulation cursor-pointer shrink-0"
-              title="Sao chép tất cả chữ nhận diện được"
+              disabled={liveTextScanning || !liveTextHasText}
+              onClick={() => onInsertOcrIntoActiveNote()}
+              aria-label="Chèn văn bản vào ghi chú"
+              className="w-10 h-10 sm:w-8 sm:h-8 rounded-full flex items-center justify-center text-white/80 hover:text-white hover:bg-white/12 active:scale-90 transition-[transform,background-color,color,opacity] duration-180 ease-spring hover:scale-105 touch-manipulation cursor-pointer shrink-0 disabled:opacity-35 disabled:cursor-not-allowed"
+              title="Chèn văn bản vào ghi chú hiện tại"
             >
-              <SFSquareOnSquare size={12.5} className="shrink-0" />
-              <span className="hidden xl:inline whitespace-nowrap">Sao chép tất cả</span>
+              <SFDocumentBadgePlus size={14} />
             </button>
           )}
 
-          {/* Re-scan OCR button */}
-          {!liveTextScanning && (
-            <button
-              type="button"
-              onClick={onRetryLiveText}
-              className="w-10 h-10 sm:w-8 sm:h-8 rounded-full flex items-center justify-center text-white/75 hover:text-white hover:bg-white/12 active:scale-90 transition-[transform,background-color,color] duration-180 ease-spring hover:scale-105 touch-manipulation cursor-pointer shrink-0"
-              title="Quét lại chữ trên ảnh"
-              aria-label="Quét lại"
-            >
-              <SFArrowClockwise size={13} />
-            </button>
-          )}
+          {/* Re-scan OCR */}
+          <button
+            type="button"
+            disabled={liveTextScanning}
+            onClick={onRetryLiveText}
+            aria-label="Quét lại OCR"
+            className="w-10 h-10 sm:w-8 sm:h-8 rounded-full flex items-center justify-center text-white/80 hover:text-white hover:bg-white/12 active:scale-90 transition-[transform,background-color,color,opacity] duration-180 ease-spring hover:scale-105 touch-manipulation cursor-pointer shrink-0 disabled:opacity-45 disabled:cursor-not-allowed"
+            title={liveTextScanning ? 'Đang quét chữ...' : 'Quét lại chữ trên ảnh'}
+          >
+            <SFArrowClockwise size={13.5} className={liveTextScanning ? 'animate-spin' : undefined} />
+          </button>
 
-          {/* Unified Apple Photos-style OCR Extractor Trigger */}
+          {/* Open Text / Entities Side Inspector with Tiny Corner Count Badge */}
           <button
             type="button"
             onClick={() => {
@@ -331,15 +329,14 @@ export const QuickNoteImageLightbox: React.FC<QuickNoteImageLightboxProps> = ({
             }}
             disabled={isEditingImage || liveTextScanning || (!liveTextHasText && !liveTextError)}
             aria-expanded={showOcrPanel}
+            aria-label={liveTextHasText ? `Bảng văn bản (${liveTextStatus.lineCount} dòng)` : 'Bảng văn bản'}
             className={cn(
-              'h-10 sm:h-8 px-2.5 sm:px-3 rounded-full flex items-center gap-1.5 transition-[transform,background-color,color,opacity] duration-180 ease-spring active:scale-95 touch-manipulation cursor-pointer shrink-0 text-[12px] font-semibold tracking-[-0.01em] disabled:opacity-45 disabled:cursor-not-allowed',
+              'relative w-10 h-10 sm:w-8 sm:h-8 rounded-full flex items-center justify-center active:scale-90 transition-[transform,background-color,color,opacity] duration-180 ease-spring hover:scale-105 touch-manipulation cursor-pointer shrink-0 disabled:opacity-35 disabled:cursor-not-allowed',
               liveTextError
                 ? 'bg-amber-500/24 hover:bg-amber-500/34 text-amber-200'
                 : showOcrPanel && liveTextHasText
-                ? 'bg-[#0A84FF] text-white'
-                : liveTextHasText
-                ? 'bg-white/[0.10] hover:bg-white/[0.18] text-white/90'
-                : 'bg-white/[0.06] text-white/60'
+                ? 'bg-[#0A84FF] text-white shadow-[0_0_14px_rgba(10,132,255,0.45)]'
+                : 'text-white/80 hover:text-white hover:bg-white/12'
             )}
             title={
               liveTextScanning
@@ -347,26 +344,22 @@ export const QuickNoteImageLightbox: React.FC<QuickNoteImageLightboxProps> = ({
                 : liveTextError
                 ? `${liveTextStatus.error || 'Lỗi nhận diện chữ'} - Bấm để quét lại`
                 : liveTextHasText
-                ? `Mở bảng xem & sửa toàn bộ ${liveTextStatus.lineCount} dòng chữ`
-                : 'Không tìm thấy chữ trong ảnh này'
+                ? `Xem & chỉnh sửa ${liveTextStatus.lineCount} dòng văn bản`
+                : 'Không tìm thấy chữ trong ảnh'
             }
           >
-            {liveTextScanning ? (
-              <SFArrowClockwise size={12} className="animate-spin shrink-0" />
-            ) : liveTextError ? (
-              <SFArrowClockwise size={12} className="shrink-0" />
-            ) : (
-              <SFDocumentOnDocument size={12.5} className="shrink-0" />
+            <SFListBullet size={14} />
+            {liveTextHasText && liveTextStatus.lineCount > 0 && !liveTextScanning && (
+              <span
+                aria-hidden="true"
+                className={cn(
+                  'absolute -top-0.5 -right-0.5 min-w-[16px] h-[16px] px-1 rounded-full text-[9.5px] font-bold tabular-nums leading-none flex items-center justify-center border border-[#1c1c1e] pointer-events-none',
+                  showOcrPanel ? 'bg-white text-[#0A84FF]' : 'bg-[#0A84FF] text-white'
+                )}
+              >
+                {liveTextStatus.lineCount > 99 ? '99+' : liveTextStatus.lineCount}
+              </span>
             )}
-            <span className="hidden sm:inline whitespace-nowrap">
-              {liveTextScanning
-                ? 'Đang quét...'
-                : liveTextError
-                ? 'Quét lại'
-                : liveTextHasText && liveTextStatus.lineCount > 0
-                ? `Văn bản (${liveTextStatus.lineCount})`
-                : 'Văn bản'}
-            </span>
           </button>
 
           <span className="hidden sm:block w-px h-4 bg-white/12 mx-0.5 shrink-0" />
@@ -374,6 +367,7 @@ export const QuickNoteImageLightbox: React.FC<QuickNoteImageLightboxProps> = ({
           <button
             type="button"
             onClick={() => onCopyImage(activeImg)}
+            aria-label="Sao chép ảnh"
             className="hidden sm:flex w-8 h-8 rounded-full items-center justify-center text-white/80 hover:text-white hover:bg-white/12 active:scale-90 transition-[transform,background-color,color] duration-180 ease-spring hover:scale-105 touch-manipulation cursor-pointer shrink-0"
             title="Sao chép ảnh"
           >
@@ -383,6 +377,7 @@ export const QuickNoteImageLightbox: React.FC<QuickNoteImageLightboxProps> = ({
           <button
             type="button"
             onClick={() => downloadImage(activeImg.url, activeImg.name)}
+            aria-label="Tải ảnh về máy"
             className="w-10 h-10 sm:w-8 sm:h-8 rounded-full flex items-center justify-center text-white/80 hover:text-white hover:bg-white/12 active:scale-90 transition-[transform,background-color,color] duration-180 ease-spring hover:scale-105 touch-manipulation cursor-pointer shrink-0"
             title="Tải ảnh về máy"
           >
@@ -395,6 +390,7 @@ export const QuickNoteImageLightbox: React.FC<QuickNoteImageLightboxProps> = ({
               onDeleteImage(activeImg.id, activeImg.url);
               onClose();
             }}
+            aria-label="Xóa ảnh khỏi ghi chú"
             className="w-10 h-10 sm:w-8 sm:h-8 rounded-full flex items-center justify-center text-white/75 hover:text-[#FF453A] hover:bg-[#FF453A]/15 active:scale-90 transition-[transform,background-color,color] duration-180 ease-spring hover:scale-105 touch-manipulation cursor-pointer shrink-0"
             title="Xóa ảnh khỏi ghi chú"
           >
@@ -565,20 +561,19 @@ export const QuickNoteImageLightbox: React.FC<QuickNoteImageLightboxProps> = ({
         )}
       </div>
 
-      {/* Direct On-Screen Live Text Quick Actions Dock */}
-      {liveTextHasText && !showOcrPanel && (
+      {/* Compact Single-Row Smart Chips Strip (only when phone/URL/email/store entities exist) */}
+      {liveTextHasText && !showOcrPanel && visibleChips.length > 0 && (
         <div
           data-testid="ocr-inline-quick-bar"
           onClick={(e) => e.stopPropagation()}
           className={cn(
-            'w-fit max-w-[min(94vw,860px)] flex flex-col sm:flex-row sm:items-center gap-1.5 p-1.5 mb-2 rounded-[22px] sm:rounded-full bg-[#1c1c1e] border border-white/[0.15] shadow-[0_14px_40px_rgba(0,0,0,0.48),inset_0_1px_0_rgba(255,255,255,0.16)] text-white shrink-0 z-20 transition-[transform,opacity] duration-popover ease-spring',
+            'w-fit max-w-[min(94vw,760px)] flex items-center p-1 mb-2 rounded-full bg-[#1c1c1e] border border-white/[0.15] shadow-[0_14px_40px_rgba(0,0,0,0.48),inset_0_1px_0_rgba(255,255,255,0.16)] text-white shrink-0 z-20 transition-[transform,opacity] duration-popover ease-spring',
             isExiting
               ? 'translate-y-4 opacity-0 scale-95 pointer-events-none'
               : 'translate-y-0 opacity-100 scale-100'
           )}
         >
-          {visibleChips.length > 0 && (
-            <div className="min-w-0 flex-1 flex items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden rounded-full">
+          <div className="min-w-0 flex items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden rounded-full">
               {visibleChips.map((chip) => {
                 const copyKey = `inline-${chip.type}-${chip.value}`;
                 const isCopied = copiedOcrKey === copyKey;
@@ -732,39 +727,6 @@ export const QuickNoteImageLightbox: React.FC<QuickNoteImageLightboxProps> = ({
                   +{hiddenChipsCount}
                 </button>
               )}
-            </div>
-          )}
-
-          {visibleChips.length > 0 && (
-            <span className="hidden sm:block w-px h-5 bg-white/[0.14] mx-0.5 shrink-0" />
-          )}
-
-          {/* Pinned Primary Actions - never clipped or scrolled off-screen */}
-          <div
-            className={cn(
-              'flex items-center justify-end gap-1.5 shrink-0',
-              visibleChips.length > 0 && 'pt-1.5 border-t border-white/[0.10] sm:pt-0 sm:border-t-0'
-            )}
-          >
-            <button
-              type="button"
-              onClick={() => void onCopyAllText()}
-              className="h-8 px-3.5 rounded-full bg-[#0A84FF] hover:bg-[#1a8dff] shadow-[0_2px_10px_rgba(10,132,255,0.35),inset_0_1px_0_rgba(255,255,255,0.22)] text-white text-[12px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 active:scale-95 transition-[transform,background-color] duration-150 ease-spring cursor-pointer"
-              title="Sao chép toàn bộ văn bản trong ảnh"
-            >
-              {liveTextCopied ? <SFCheckmark size={11.5} /> : <SFDocumentOnDocument size={11.5} />}
-              <span>{liveTextCopied ? 'Đã chép' : 'Chép chữ'}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onInsertOcrIntoActiveNote()}
-              className="h-8 px-3 rounded-full bg-white/[0.12] hover:bg-white/[0.20] border border-white/[0.14] text-white/95 text-[12px] font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 active:scale-95 transition-[transform,background-color] duration-150 ease-spring cursor-pointer"
-              title="Chèn trực tiếp văn bản vào ghi chú hiện tại"
-            >
-              <SFPlus size={11.5} />
-              <span>Chèn Note</span>
-            </button>
           </div>
         </div>
       )}
@@ -813,15 +775,6 @@ export const QuickNoteImageLightbox: React.FC<QuickNoteImageLightboxProps> = ({
           <SFPlus size={11.5} />
         </button>
 
-        {liveTextInteractive && liveTextHasText && (
-          <>
-            <span className="hidden md:inline-block w-px h-4 bg-white/15 mx-1.5 shrink-0" />
-            <span className="hidden md:inline-flex items-center gap-1.5 font-sans text-[12px] font-medium tracking-[-0.01em] text-white/80 pr-2.5 select-none truncate">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#30D158] shadow-[0_0_6px_rgba(48,209,88,0.65)] shrink-0" />
-              Kéo chọn chữ · Nhấp đúp để chép dòng
-            </span>
-          </>
-        )}
 
         {noteImages.length > 1 && (
           <>

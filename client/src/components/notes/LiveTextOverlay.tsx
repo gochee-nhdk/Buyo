@@ -231,10 +231,10 @@ const LIVE_TEXT_SCOPED_STYLES = `
 }
 `;
 
-const SPOTLIGHT_MIN_PAD_X = 3;
-const SPOTLIGHT_MAX_PAD_X = 5;
-const SPOTLIGHT_MIN_PAD_Y = 1.5;
-const SPOTLIGHT_MAX_PAD_Y = 2.5;
+const SPOTLIGHT_MIN_PAD_X = 1.5;
+const SPOTLIGHT_MAX_PAD_X = 2.5;
+const SPOTLIGHT_MIN_PAD_Y = 1;
+const SPOTLIGHT_MAX_PAD_Y = 1.8;
 
 export const LiveTextOverlay: React.FC<LiveTextOverlayProps> = ({
   imageId,

@@ -71,7 +71,7 @@ const IDB_VERSION = 1;
 const IDB_STORE = 'entries';
 const IDB_LRU_LIMIT = 200;
 const MEMORY_LRU_LIMIT = 40;
-const CACHE_KEY_VERSION = 'v16';
+const CACHE_KEY_VERSION = 'v17';
 const MAX_IMAGE_EDGE = 2200;
 const FAST_SCAN_EDGE = 2200;
 const MIN_UPSCALE_TRIGGER_EDGE = 1200;
@@ -2082,7 +2082,7 @@ async function executeOcrPipeline(
           bboxCalibrated: true,
           wordPixelSnapped: true,
           engine: 'neural',
-          latencyMs: neural.latencyMs || Math.max(1, Date.now() - pipelineStartedAt),
+          latencyMs: Math.max(1, neural.latencyMs || Date.now() - pipelineStartedAt),
           updatedAt: Date.now(),
         };
         await writeCache(cacheKey, neuralResult);
@@ -2252,6 +2252,7 @@ async function executeOcrPipeline(
           refined: false,
           hasAccurateBBoxes: true,
           engine: 'tesseract',
+          latencyMs: Math.max(1, Date.now() - pipelineStartedAt),
           updatedAt: Date.now(),
         };
       }, signal);
@@ -2269,10 +2270,14 @@ async function executeOcrPipeline(
         if (signal?.aborted) throw createAbortError();
 
         if (visionResult) {
-          if (visionResult.fullText.trim().length > 0) {
-            await writeCache(cacheKey, visionResult);
+          const timedVisionFallback: LiveTextResult = {
+            ...visionResult,
+            latencyMs: Math.max(1, Date.now() - pipelineStartedAt),
+          };
+          if (timedVisionFallback.fullText.trim().length > 0) {
+            await writeCache(cacheKey, timedVisionFallback);
           }
-          return visionResult;
+          return timedVisionFallback;
         }
       }
 
@@ -2285,6 +2290,7 @@ async function executeOcrPipeline(
         fullText: '',
         refined: true,
         hasAccurateBBoxes: true,
+        latencyMs: Math.max(1, Date.now() - pipelineStartedAt),
         updatedAt: Date.now(),
       };
     }
