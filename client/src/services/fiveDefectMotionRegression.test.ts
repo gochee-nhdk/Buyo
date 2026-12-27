@@ -335,5 +335,47 @@ assert.ok(
   'Buyo V5: .gitignore must ignore accidental PowerShell Microsoft/ cache directory'
 );
 
+// GPU FLIP Fullscreen & Expand/Collapse Motion Regression Guards (60-120 FPS)
+const appleLiquidDialogSrc = readSrc('components/ui/AppleLiquidDialog.tsx');
+const filePreviewLightboxSrc = readSrc('components/notes/quick-note/FilePreviewLightbox.tsx');
+const writingToolDraftPanelSrc = readSrc('components/notes/quick-note/WritingToolDraftPanel.tsx');
+const wordViewerSrc = readSrc('components/notes/quick-note/viewers/WordDocumentViewer.tsx');
+const pptViewerSrc = readSrc('components/notes/quick-note/viewers/PowerPointSlideViewer.tsx');
+const pdfViewerSrc = readSrc('components/ui/PdfCanvasViewer.tsx');
+
+assert.ok(
+  appleLiquidDialogSrc.includes('getBoundingClientRect') &&
+    appleLiquidDialogSrc.includes('translate3d(') &&
+    appleLiquidDialogSrc.includes('scale(') &&
+    appleLiquidDialogSrc.includes('panel.animate(') &&
+    appleLiquidDialogSrc.includes('cubic-bezier(0.22, 1, 0.36, 1)') &&
+    appleLiquidDialogSrc.includes('flipAnimRef.current.cancel()') &&
+    appleLiquidDialogSrc.includes('ResizeObserver') &&
+    !/transition-\[(?:width|height|max-width|max-height|padding)/.test(appleLiquidDialogSrc),
+  'GPU FLIP: AppleLiquidDialog must implement WAAPI FLIP morph with ResizeObserver, in-flight cancellation, and zero CSS layout transitions'
+);
+assert.ok(
+  filePreviewLightboxSrc.includes('fullscreen={effectiveFullscreen}') &&
+    filePreviewLightboxSrc.includes('active:scale-95') &&
+    !/transition-\[(?:width|height|max-width|max-height|padding)/.test(filePreviewLightboxSrc),
+  'GPU FLIP: FilePreviewLightbox must delegate fullscreen morphing cleanly to AppleLiquidDialog without layout transitions'
+);
+assert.ok(
+  writingToolDraftPanelSrc.includes('getBoundingClientRect') &&
+    writingToolDraftPanelSrc.includes('translate3d(') &&
+    writingToolDraftPanelSrc.includes('scale(') &&
+    writingToolDraftPanelSrc.includes('panel.animate(') &&
+    writingToolDraftPanelSrc.includes('cubic-bezier(0.22, 1, 0.36, 1)') &&
+    writingToolDraftPanelSrc.includes('flipAnimRef.current.cancel()'),
+  'GPU FLIP: WritingToolDraftPanel must implement WAAPI FLIP expand/collapse morph with in-flight cancellation'
+);
+assert.ok(
+  wordViewerSrc.includes('transition-transform duration-200 ease-fluid transform-gpu') &&
+    pptViewerSrc.includes('transition-transform duration-200 ease-fluid transform-gpu') &&
+    pdfViewerSrc.includes('transition-transform duration-200 ease-fluid transform-gpu'),
+  'GPU Zoom: WordDocumentViewer, PowerPointSlideViewer, and PdfCanvasViewer must use GPU transform transitions'
+);
+
+console.log('[PASS] GPU FLIP fullscreen, WritingToolDraftPanel & document zoom regression guards verified');
 console.log('[PASS] Buyo V5 Master Overhaul permanent regression guards verified');
 console.log('=== ALL 5-DEFECT & 120 FPS PROMOTION REGRESSION TESTS PASSED ===');

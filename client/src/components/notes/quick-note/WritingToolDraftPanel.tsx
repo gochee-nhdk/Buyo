@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useEffect, useLayoutEffect, useRef } from 'react';
+import { cn } from '@/lib/utils';
 import {
   SFWandAndSparkles,
   SFArrowDownRightAndArrowUpLeft,
@@ -41,14 +42,114 @@ export const WritingToolDraftPanel: React.FC<WritingToolDraftPanelProps> = React
     onApply,
   }) => {
     const formattedDraftHtml = aiDraft ? sanitizeNoteHTML(formatWritingToolResultHtml(aiDraft.result)) : '';
+    const effectiveExpanded = Boolean(isDraftExpanded && aiDraft);
+    const panelRef = useRef<HTMLDivElement | null>(null);
+    const lastRectRef = useRef<DOMRect | null>(null);
+    const prevExpandedRef = useRef(effectiveExpanded);
+    const flipAnimRef = useRef<Animation | null>(null);
+
+    useEffect(() => {
+      if (typeof window === 'undefined') return;
+      const panel = panelRef.current;
+      if (!panel) return;
+
+      const captureSnapshot = () => {
+        if (flipAnimRef.current) return;
+        const rect = panel.getBoundingClientRect();
+        if (rect.width > 0 && rect.height > 0) {
+          lastRectRef.current = rect;
+        }
+      };
+
+      captureSnapshot();
+      panel.addEventListener('animationend', captureSnapshot);
+      const observer =
+        typeof ResizeObserver !== 'undefined'
+          ? new ResizeObserver(() => {
+              captureSnapshot();
+            })
+          : null;
+      observer?.observe(panel);
+
+      return () => {
+        panel.removeEventListener('animationend', captureSnapshot);
+        observer?.disconnect();
+      };
+    }, []);
+
+    useLayoutEffect(() => {
+      if (typeof window === 'undefined') return;
+      if (prevExpandedRef.current === effectiveExpanded) return;
+      prevExpandedRef.current = effectiveExpanded;
+
+      const panel = panelRef.current;
+      if (!panel) return;
+
+      if (flipAnimRef.current) {
+        flipAnimRef.current.cancel();
+        flipAnimRef.current = null;
+      }
+
+      const prevRect = lastRectRef.current;
+      const nextRect = panel.getBoundingClientRect();
+      lastRectRef.current = nextRect;
+
+      if (!prevRect || nextRect.width <= 0 || nextRect.height <= 0 || typeof panel.animate !== 'function') {
+        return;
+      }
+
+      const dx = prevRect.left - nextRect.left + (prevRect.width - nextRect.width) / 2;
+      const dy = prevRect.top - nextRect.top + (prevRect.height - nextRect.height) / 2;
+      const sx = prevRect.width / nextRect.width;
+      const sy = prevRect.height / nextRect.height;
+
+      const anim = panel.animate(
+        [
+          { transform: `translate3d(${dx}px, ${dy}px, 0) scale(${sx}, ${sy})` },
+          { transform: 'translate3d(0, 0, 0) scale(1, 1)' },
+        ],
+        {
+          duration: 300,
+          easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+          fill: 'none',
+        }
+      );
+      flipAnimRef.current = anim;
+
+      const handleSettled = () => {
+        if (flipAnimRef.current === anim) {
+          flipAnimRef.current = null;
+        }
+        const currentPanel = panelRef.current;
+        if (currentPanel) {
+          const settledRect = currentPanel.getBoundingClientRect();
+          if (settledRect.width > 0 && settledRect.height > 0) {
+            lastRectRef.current = settledRect;
+          }
+        }
+      };
+
+      anim.onfinish = handleSettled;
+      anim.oncancel = handleSettled;
+    }, [effectiveExpanded]);
+
+    useEffect(() => {
+      return () => {
+        if (flipAnimRef.current) {
+          flipAnimRef.current.cancel();
+          flipAnimRef.current = null;
+        }
+      };
+    }, []);
 
     return (
       <div
+        ref={panelRef}
         role="region"
         aria-label="Bản nháp Writing Tools"
-        className="absolute z-50 px-4 py-3.5 rounded-[22px] bg-white dark:bg-[#1c1c1e] shadow-[0_22px_54px_-12px_rgba(0,0,0,0.28)] dark:shadow-[0_26px_64px_-12px_rgba(0,0,0,0.78)] select-none flex flex-col gap-3 transition-[transform,opacity] duration-modal ease-spring apple-draft-card-enter"
+        className="absolute z-50 px-4 py-3.5 rounded-[22px] bg-white dark:bg-[#1c1c1e] shadow-[0_22px_54px_-12px_rgba(0,0,0,0.28)] dark:shadow-[0_26px_64px_-12px_rgba(0,0,0,0.78)] select-none flex flex-col gap-3 transition-[transform,opacity] duration-modal ease-spring transform-gpu apple-draft-card-enter"
         style={
-          isDraftExpanded && aiDraft
+          effectiveExpanded
             ? {
                 top: '8px',
                 bottom: '8px',
@@ -84,15 +185,30 @@ export const WritingToolDraftPanel: React.FC<WritingToolDraftPanelProps> = React
               <button
                 type="button"
                 onClick={onToggleExpand}
-                className="w-6 h-6 rounded-full flex items-center justify-center text-[#86868b] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10 transition-[transform,opacity,background-color,border-color,color] cursor-pointer active:scale-90"
+                className="w-6 h-6 rounded-full flex items-center justify-center text-[#86868b] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10 transition-[transform,opacity,background-color,border-color,color] duration-150 ease-spring cursor-pointer active:scale-95 transform-gpu"
                 title={isDraftExpanded ? 'Thu nhỏ về dạng hộp nổi' : 'Phóng to toàn khung để kiểm tra văn bản dễ nhất'}
                 aria-label={isDraftExpanded ? 'Thu nhỏ' : 'Phóng to'}
               >
-                {isDraftExpanded ? (
-                  <SFArrowDownRightAndArrowUpLeft size={11.5} />
-                ) : (
-                  <SFArrowUpLeftAndArrowDownRight size={11.5} />
-                )}
+                <span className="relative inline-flex w-3.5 h-3.5 items-center justify-center">
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      'absolute inset-0 inline-flex items-center justify-center transition-[transform,opacity] duration-200 ease-fluid transform-gpu',
+                      isDraftExpanded ? 'scale-100 opacity-100' : 'scale-75 opacity-0 pointer-events-none'
+                    )}
+                  >
+                    <SFArrowDownRightAndArrowUpLeft size={11.5} />
+                  </span>
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      'absolute inset-0 inline-flex items-center justify-center transition-[transform,opacity] duration-200 ease-fluid transform-gpu',
+                      isDraftExpanded ? 'scale-75 opacity-0 pointer-events-none' : 'scale-100 opacity-100'
+                    )}
+                  >
+                    <SFArrowUpLeftAndArrowDownRight size={11.5} />
+                  </span>
+                </span>
               </button>
             )}
             <CloseButton

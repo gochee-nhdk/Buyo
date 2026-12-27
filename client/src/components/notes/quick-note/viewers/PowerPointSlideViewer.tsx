@@ -273,7 +273,7 @@ export const PowerPointSlideViewer: React.FC<PowerPointSlideViewerProps> = React
               setZoom((z) => [...SLIDE_ZOOM_STEPS].reverse().find((v) => v < z - 0.01) ?? SLIDE_ZOOM_STEPS[0])
             }
             disabled={zoom <= SLIDE_ZOOM_STEPS[0]}
-            className="w-7 h-7 rounded-md flex items-center justify-center text-[#374151] dark:text-[#D1D5DB] hover:bg-black/[0.06] dark:hover:bg-white/[0.08] disabled:opacity-35 cursor-pointer"
+            className="w-7 h-7 rounded-md flex items-center justify-center text-[#374151] dark:text-[#D1D5DB] hover:bg-black/[0.06] dark:hover:bg-white/[0.08] disabled:opacity-35 transition-[transform,background-color] duration-150 ease-spring active:scale-95 cursor-pointer"
             title="Thu nhỏ"
           >
             <ZoomOut className="w-3.5 h-3.5" />
@@ -287,7 +287,7 @@ export const PowerPointSlideViewer: React.FC<PowerPointSlideViewerProps> = React
               setZoom((z) => SLIDE_ZOOM_STEPS.find((v) => v > z + 0.01) ?? SLIDE_ZOOM_STEPS[SLIDE_ZOOM_STEPS.length - 1])
             }
             disabled={zoom >= SLIDE_ZOOM_STEPS[SLIDE_ZOOM_STEPS.length - 1]}
-            className="w-7 h-7 rounded-md flex items-center justify-center text-[#374151] dark:text-[#D1D5DB] hover:bg-black/[0.06] dark:hover:bg-white/[0.08] disabled:opacity-35 cursor-pointer"
+            className="w-7 h-7 rounded-md flex items-center justify-center text-[#374151] dark:text-[#D1D5DB] hover:bg-black/[0.06] dark:hover:bg-white/[0.08] disabled:opacity-35 transition-[transform,background-color] duration-150 ease-spring active:scale-95 cursor-pointer"
             title="Phóng to"
           >
             <ZoomIn className="w-3.5 h-3.5" />
@@ -378,12 +378,13 @@ export const PowerPointSlideViewer: React.FC<PowerPointSlideViewerProps> = React
         <div className="flex-1 min-w-0 flex flex-col overflow-hidden">
           <div className="flex-1 min-h-0 overflow-auto flex items-center justify-center p-4 sm:p-8">
             <div
-              className="w-full"
+              className="w-full origin-top transition-transform duration-200 ease-fluid transform-gpu"
               style={{
-                maxWidth: `${Math.round(920 * zoom)}px`,
+                maxWidth: '920px',
+                transform: `scale(${zoom})`,
               }}
             >
-              <SlideCanvasFrame slide={currentSlide} scaleFactor={zoom} />
+              <SlideCanvasFrame slide={currentSlide} scaleFactor={1} />
             </div>
           </div>
 

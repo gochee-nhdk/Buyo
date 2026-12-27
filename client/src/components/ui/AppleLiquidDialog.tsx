@@ -1,4 +1,4 @@
-import React, { useRef, useCallback } from 'react';
+import React, { useRef, useCallback, useEffect, useLayoutEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { cn } from '@/lib/utils';
 import { motionTokens } from '@/lib/motion';
@@ -31,7 +31,8 @@ export interface AppleLiquidDialogProps {
 /**
  * AppleLiquidDialog - Solid-Surface Apple HIG Modal Container
  * Driven by `useAnimatedPresence` and `useDialogA11y` (stack-aware Escape,
- * focus trap, focus restore, and reference-counted scroll lock).
+ * focus trap, focus restore, and reference-counted scroll lock), with a
+ * 60-120 FPS GPU-composited WAAPI FLIP morph on `fullscreen` toggles.
  */
 export const AppleLiquidDialog: React.FC<AppleLiquidDialogProps> = ({
   isOpen,
@@ -58,6 +59,9 @@ export const AppleLiquidDialog: React.FC<AppleLiquidDialogProps> = ({
   const lastChildrenRef = useRef<React.ReactNode | null>(null);
   const lastFullscreenRef = useRef(fullscreen);
   const dialogPanelRef = useRef<HTMLDivElement | null>(null);
+  const lastPanelRectRef = useRef<DOMRect | null>(null);
+  const lastBorderRadiusRef = useRef<string>('');
+  const flipAnimRef = useRef<Animation | null>(null);
 
   const mobileViewport = useMobileVisualViewport(shouldRender);
 
@@ -74,6 +78,133 @@ export const AppleLiquidDialog: React.FC<AppleLiquidDialogProps> = ({
     lastFullscreenRef.current = fullscreen;
   }
   const effectiveFullscreen = isExiting ? lastFullscreenRef.current : fullscreen;
+  const prevFullscreenRef = useRef(effectiveFullscreen);
+
+  // Track the settled panel bounding rect & borderRadius so fullscreen FLIP starts from exact geometry
+  useEffect(() => {
+    if (typeof window === 'undefined' || !shouldRender || !isEntered || isExiting) return;
+    const panel = dialogPanelRef.current;
+    if (!panel) return;
+
+    const captureSnapshot = () => {
+      if (flipAnimRef.current) return;
+      const rect = panel.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) {
+        lastPanelRectRef.current = rect;
+        lastBorderRadiusRef.current = window.getComputedStyle(panel).borderRadius;
+      }
+    };
+
+    captureSnapshot();
+    panel.addEventListener('animationend', captureSnapshot);
+
+    const observer =
+      typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(() => {
+            captureSnapshot();
+          })
+        : null;
+    observer?.observe(panel);
+
+    return () => {
+      panel.removeEventListener('animationend', captureSnapshot);
+      observer?.disconnect();
+    };
+  }, [shouldRender, isEntered, isExiting]);
+
+  // Execute a 60-120 FPS GPU-composited WAAPI FLIP morph whenever `fullscreen` toggles while open
+  useLayoutEffect(() => {
+    if (!isOpen) {
+      prevFullscreenRef.current = effectiveFullscreen;
+      if (flipAnimRef.current) {
+        flipAnimRef.current.cancel();
+        flipAnimRef.current = null;
+      }
+      lastPanelRectRef.current = null;
+      lastBorderRadiusRef.current = '';
+      return;
+    }
+
+    if (typeof window === 'undefined' || !isEntered || isExiting) {
+      return;
+    }
+
+    if (prevFullscreenRef.current === effectiveFullscreen) {
+      return;
+    }
+    prevFullscreenRef.current = effectiveFullscreen;
+
+    const panel = dialogPanelRef.current;
+    if (!panel) return;
+
+    if (flipAnimRef.current) {
+      flipAnimRef.current.cancel();
+      flipAnimRef.current = null;
+    }
+
+    const prevRect = lastPanelRectRef.current;
+    const prevRadius = lastBorderRadiusRef.current;
+    const nextRect = panel.getBoundingClientRect();
+    const nextRadius = window.getComputedStyle(panel).borderRadius;
+
+    lastPanelRectRef.current = nextRect;
+    lastBorderRadiusRef.current = nextRadius;
+
+    if (!prevRect || nextRect.width <= 0 || nextRect.height <= 0 || typeof panel.animate !== 'function') {
+      return;
+    }
+
+    const dx = prevRect.left - nextRect.left + (prevRect.width - nextRect.width) / 2;
+    const dy = prevRect.top - nextRect.top + (prevRect.height - nextRect.height) / 2;
+    const sx = prevRect.width / nextRect.width;
+    const sy = prevRect.height / nextRect.height;
+
+    const anim = panel.animate(
+      [
+        {
+          transform: `translate3d(${dx}px, ${dy}px, 0) scale(${sx}, ${sy})`,
+          borderRadius: prevRadius || nextRadius,
+        },
+        {
+          transform: 'translate3d(0, 0, 0) scale(1, 1)',
+          borderRadius: nextRadius,
+        },
+      ],
+      {
+        duration: 300,
+        easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+        fill: 'none',
+      }
+    );
+    flipAnimRef.current = anim;
+
+    const handleSettled = () => {
+      if (flipAnimRef.current === anim) {
+        flipAnimRef.current = null;
+      }
+      const currentPanel = dialogPanelRef.current;
+      if (currentPanel && typeof window !== 'undefined') {
+        const settledRect = currentPanel.getBoundingClientRect();
+        if (settledRect.width > 0 && settledRect.height > 0) {
+          lastPanelRectRef.current = settledRect;
+          lastBorderRadiusRef.current = window.getComputedStyle(currentPanel).borderRadius;
+        }
+      }
+    };
+
+    anim.onfinish = handleSettled;
+    anim.oncancel = handleSettled;
+  }, [effectiveFullscreen, isOpen, isEntered, isExiting]);
+
+  // Cancel any in-flight FLIP animation on unmount
+  useEffect(() => {
+    return () => {
+      if (flipAnimRef.current) {
+        flipAnimRef.current.cancel();
+        flipAnimRef.current = null;
+      }
+    };
+  }, []);
 
   useDialogA11y({
     active: shouldRender,

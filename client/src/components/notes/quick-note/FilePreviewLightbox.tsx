@@ -206,15 +206,29 @@ export const FilePreviewLightbox: React.FC<FilePreviewLightboxProps> = React.mem
                 <button
                   type="button"
                   onClick={onToggleFullscreen}
-                  className="w-8 h-8 rounded-full flex items-center justify-center bg-black/[0.04] dark:bg-white/[0.08] hover:bg-black/[0.09] dark:hover:bg-white/[0.14] text-[#48484a] dark:text-[#ebebf5] transition-[transform,background-color,color] duration-150 ease-spring active:scale-90 cursor-pointer"
+                  className="w-8 h-8 rounded-full flex items-center justify-center bg-black/[0.04] dark:bg-white/[0.08] hover:bg-black/[0.09] dark:hover:bg-white/[0.14] text-[#48484a] dark:text-[#ebebf5] transition-[transform,background-color,color] duration-150 ease-spring active:scale-95 transform-gpu cursor-pointer"
                   title={isPreviewFullscreen ? 'Thu gọn cửa sổ' : 'Phóng to toàn màn hình'}
+                  aria-label={isPreviewFullscreen ? 'Thu gọn cửa sổ' : 'Phóng to toàn màn hình'}
                 >
-                  <span className="inline-flex items-center justify-center">
-                    {isPreviewFullscreen ? (
+                  <span className="relative inline-flex w-4 h-4 items-center justify-center">
+                    <span
+                      aria-hidden="true"
+                      className={cn(
+                        'absolute inset-0 inline-flex items-center justify-center transition-[transform,opacity] duration-200 ease-fluid transform-gpu',
+                        isPreviewFullscreen ? 'scale-100 opacity-100' : 'scale-75 opacity-0 pointer-events-none'
+                      )}
+                    >
                       <SFArrowDownRightAndArrowUpLeft size={14} />
-                    ) : (
+                    </span>
+                    <span
+                      aria-hidden="true"
+                      className={cn(
+                        'absolute inset-0 inline-flex items-center justify-center transition-[transform,opacity] duration-200 ease-fluid transform-gpu',
+                        isPreviewFullscreen ? 'scale-75 opacity-0 pointer-events-none' : 'scale-100 opacity-100'
+                      )}
+                    >
                       <SFArrowUpLeftAndArrowDownRight size={14} />
-                    )}
+                    </span>
                   </span>
                 </button>
 
@@ -276,7 +290,7 @@ export const FilePreviewLightbox: React.FC<FilePreviewLightboxProps> = React.mem
               ) : previewTextContent != null ? (
                 <pre
                   className={cn(
-                    'w-full h-full bg-white dark:bg-[#1a1a20] rounded-xl shadow-[0_2px_10px_rgba(0,0,0,0.05)] dark:shadow-[0_4px_16px_rgba(0,0,0,0.35)] p-4 text-[12.5px] font-mono text-[#1d1d1f] dark:text-[#f5f5f7] overflow-auto whitespace-pre-wrap select-text transition-[max-width] duration-[320ms] ease-fluid',
+                    'w-full h-full bg-white dark:bg-[#1a1a20] rounded-xl shadow-[0_2px_10px_rgba(0,0,0,0.05)] dark:shadow-[0_4px_16px_rgba(0,0,0,0.35)] p-4 text-[12.5px] font-mono text-[#1d1d1f] dark:text-[#f5f5f7] overflow-auto whitespace-pre-wrap select-text',
                     effectiveFullscreen ? 'max-w-[100%]' : 'max-w-[896px]'
                   )}
                 >

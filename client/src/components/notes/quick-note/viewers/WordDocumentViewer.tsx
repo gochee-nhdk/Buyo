@@ -105,7 +105,7 @@ export const WordDocumentViewer: React.FC<WordDocumentViewerProps> = React.memo(
             type="button"
             onClick={handleZoomOut}
             disabled={zoom <= ZOOM_STEPS[0]}
-            className="w-7 h-7 rounded-md flex items-center justify-center text-[#374151] dark:text-[#D1D5DB] hover:bg-black/[0.06] dark:hover:bg-white/[0.08] disabled:opacity-35 cursor-pointer"
+            className="w-7 h-7 rounded-md flex items-center justify-center text-[#374151] dark:text-[#D1D5DB] hover:bg-black/[0.06] dark:hover:bg-white/[0.08] disabled:opacity-35 transition-[transform,background-color] duration-150 ease-spring active:scale-95 cursor-pointer"
             title="Thu nhỏ"
           >
             <ZoomOut className="w-3.5 h-3.5" />
@@ -117,7 +117,7 @@ export const WordDocumentViewer: React.FC<WordDocumentViewerProps> = React.memo(
             type="button"
             onClick={handleZoomIn}
             disabled={zoom >= ZOOM_STEPS[ZOOM_STEPS.length - 1]}
-            className="w-7 h-7 rounded-md flex items-center justify-center text-[#374151] dark:text-[#D1D5DB] hover:bg-black/[0.06] dark:hover:bg-white/[0.08] disabled:opacity-35 cursor-pointer"
+            className="w-7 h-7 rounded-md flex items-center justify-center text-[#374151] dark:text-[#D1D5DB] hover:bg-black/[0.06] dark:hover:bg-white/[0.08] disabled:opacity-35 transition-[transform,background-color] duration-150 ease-spring active:scale-95 cursor-pointer"
             title="Phóng to"
           >
             <ZoomIn className="w-3.5 h-3.5" />
@@ -126,7 +126,7 @@ export const WordDocumentViewer: React.FC<WordDocumentViewerProps> = React.memo(
             <button
               type="button"
               onClick={() => setZoom(1)}
-              className="ml-1 px-2 h-7 rounded-md flex items-center gap-1 text-[11px] font-medium text-[#374151] dark:text-[#D1D5DB] hover:bg-black/[0.06] dark:hover:bg-white/[0.08] cursor-pointer"
+              className="ml-1 px-2 h-7 rounded-md flex items-center gap-1 text-[11px] font-medium text-[#374151] dark:text-[#D1D5DB] hover:bg-black/[0.06] dark:hover:bg-white/[0.08] transition-[transform,background-color] duration-150 ease-spring active:scale-95 cursor-pointer"
               title="Đặt lại 100%"
             >
               <RotateCcw className="w-3 h-3" />
@@ -186,9 +186,9 @@ export const WordDocumentViewer: React.FC<WordDocumentViewerProps> = React.memo(
         ) : null}
 
         <div
-          className="origin-top mx-auto"
+          className="origin-top mx-auto transition-transform duration-200 ease-fluid transform-gpu"
           style={{
-            transform: zoom === 1 ? undefined : `scale(${zoom})`,
+            transform: `scale(${zoom})`,
             transformOrigin: 'top center',
             width: zoom === 1 ? '100%' : `${100 / zoom}%`,
           }}
