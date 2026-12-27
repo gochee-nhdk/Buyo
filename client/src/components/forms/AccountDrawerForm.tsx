@@ -169,12 +169,12 @@ export const AccountDrawerForm: React.FC<AccountDrawerFormProps> = ({
           <label htmlFor="account-password" className="block text-[12px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] tracking-tight mb-1.5">
             Mật khẩu
           </label>
-          <div className="group relative flex items-center rounded-xl shadow-2xs">
+          <div className="group relative flex items-center rounded-control shadow-2xs">
             <input
               id="account-password"
               type={showPassword ? 'text' : 'password'}
               placeholder="Nhập mật khẩu..."
-              className="w-full min-h-[44px] sm:min-h-0 text-[16px] sm:text-[13px] rounded-xl bg-white dark:bg-[#1c1c1e] pl-10 pr-10 py-2.5 text-[#1d1d1f] dark:text-white placeholder:text-[#6e6e73] dark:placeholder:text-[#98989f] focus:outline-none focus:ring-2 focus:ring-[#0071e3]/35 dark:focus:ring-[#2997ff]/35 tabular-nums transition-colors duration-200 ease-spring"
+              className="w-full min-h-[44px] sm:min-h-0 text-[16px] sm:text-[13.5px] rounded-control border-0 bg-[var(--fm-surface-input)] hover:bg-black/[0.06] dark:hover:bg-white/[0.09] focus:bg-[var(--fm-surface-input-focus)] pl-10 pr-10 py-2.5 text-fm-textPrimary placeholder:text-[#6e6e73] dark:placeholder:text-[#98989f] focus:outline-none focus:ring-2 focus:ring-[#0071e3]/35 dark:focus:ring-[#0a84ff]/40 tabular-nums transition-[background-color,box-shadow] duration-hover ease-spring"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
             />
@@ -245,7 +245,7 @@ export const AccountDrawerForm: React.FC<AccountDrawerFormProps> = ({
           <textarea
             id="account-note"
             rows={2}
-            className="w-full text-[16px] sm:text-[13px] rounded-xl border-[rgba(15,23,42,0.10)] bg-[var(--fm-surface-input)] focus:bg-[var(--fm-surface-input-focus)] p-3 text-[#1d1d1f] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#0071e3]/35 dark:focus:ring-[#2997ff]/35 resize-none transition-colors duration-200 ease-spring placeholder:text-[#6e6e73] dark:placeholder:text-[#98989f] shadow-2xs"
+            className="w-full text-[16px] sm:text-[13.5px] rounded-control border-0 bg-[var(--fm-surface-input)] hover:bg-black/[0.06] dark:hover:bg-white/[0.09] focus:bg-[var(--fm-surface-input-focus)] p-3 text-fm-textPrimary focus:outline-none focus:ring-2 focus:ring-[#0071e3]/35 dark:focus:ring-[#0a84ff]/40 resize-none transition-[background-color,box-shadow] duration-hover ease-spring placeholder:text-[#6e6e73] dark:placeholder:text-[#98989f] shadow-2xs"
             placeholder="Ghi chú phân quyền, tài khoản chung hay cá nhân..."
             value={note}
             onChange={(e) => setNote(e.target.value)}

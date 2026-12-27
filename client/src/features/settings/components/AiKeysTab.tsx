@@ -1187,7 +1187,7 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
                         value={customModelInput}
                         onChange={(e) => setCustomModelInput(e.target.value)}
                         placeholder="Để trống để tự chọn model tốt nhất"
-                        className="w-full h-10 px-3.5 text-[16px] sm:text-[13.5px] font-mono rounded-xl bg-white dark:bg-[#1c1c1e] shadow-[0_1px_3px_rgba(15,23,42,0.05)] dark:shadow-[0_1px_4px_rgba(0,0,0,0.28)] outline-none text-[#1d1d1f] dark:text-[#f5f5f7] placeholder-[#86868b] focus:ring-2 focus:ring-[#0071e3]/35 dark:focus:ring-[#2997ff]/40 transition-[background-color,box-shadow] duration-hover ease-spring"
+                        className="w-full h-10 px-3.5 text-[16px] sm:text-[13.5px] font-mono rounded-control border-0 bg-[var(--fm-surface-input)] hover:bg-black/[0.06] dark:hover:bg-white/[0.09] focus:bg-[var(--fm-surface-input-focus)] shadow-2xs outline-none text-fm-textPrimary placeholder-[#86868b] focus:ring-2 focus:ring-[#0071e3]/35 dark:focus:ring-[#0a84ff]/40 transition-[background-color,box-shadow] duration-hover ease-spring"
                       />
                     </div>
                   </div>
@@ -1206,7 +1206,7 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
                         value={customBaseUrl}
                         onChange={(e) => setCustomBaseUrl(e.target.value)}
                         placeholder="https://api.example.com/v1 hoặc http://localhost:11434/v1"
-                        className="w-full h-10 px-3.5 text-[16px] sm:text-[13.5px] font-mono rounded-xl bg-white dark:bg-[#1c1c1e] shadow-[0_1px_3px_rgba(15,23,42,0.05)] dark:shadow-[0_1px_4px_rgba(0,0,0,0.28)] outline-none text-[#1d1d1f] dark:text-[#f5f5f7] placeholder-[#86868b] focus:ring-2 focus:ring-[#0071e3]/35 dark:focus:ring-[#2997ff]/40 transition-[background-color,box-shadow] duration-hover ease-spring"
+                        className="w-full h-10 px-3.5 text-[16px] sm:text-[13.5px] font-mono rounded-control border-0 bg-[var(--fm-surface-input)] hover:bg-black/[0.06] dark:hover:bg-white/[0.09] focus:bg-[var(--fm-surface-input-focus)] shadow-2xs outline-none text-fm-textPrimary placeholder-[#86868b] focus:ring-2 focus:ring-[#0071e3]/35 dark:focus:ring-[#0a84ff]/40 transition-[background-color,box-shadow] duration-hover ease-spring"
                       />
                       <p className="mt-1.5 text-[11px] text-[#6e6e73] dark:text-[#98989f] leading-relaxed">
                         Endpoint đám mây bắt buộc dùng HTTPS công khai (chống SSRF). Endpoint cục bộ như Ollama hoặc LM Studio (<code>http://localhost</code>) được gọi trực tiếp từ trình duyệt của bạn, không đi qua máy chủ trung gian.

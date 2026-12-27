@@ -992,13 +992,20 @@
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
     overscroll-behavior-y: none;
-    scrollbar-width: thin;
-    scrollbar-color: rgba(0, 0, 0, 0.20) transparent;
   }
 
   html.dark {
     color-scheme: dark;
-    scrollbar-color: rgba(255, 255, 255, 0.22) transparent;
+  }
+
+  @supports not selector(::-webkit-scrollbar) {
+    html {
+      scrollbar-width: thin;
+      scrollbar-color: rgba(0, 0, 0, 0.20) transparent;
+    }
+    html.dark {
+      scrollbar-color: rgba(255, 255, 255, 0.22) transparent;
+    }
   }
 
   button, a, [role="button"] {
@@ -2013,6 +2020,13 @@
   animation: applePanelRevealExit var(--motion-duration-exit) var(--motion-ease-exit) forwards;
   backface-visibility: hidden;
   pointer-events: none;
+}
+
+/* Unify tailwindcss-animate .animate-in with Apple 2027 60-120fps spring timing in Tailwind v4 */
+.animate-in {
+  animation-duration: var(--motion-duration-popover);
+  animation-timing-function: var(--motion-ease-spring);
+  animation-fill-mode: both;
 }
 
 /* Apple Modal & Sheet Spatial Spring Entrances - liquid glass spatial depth 120fps */

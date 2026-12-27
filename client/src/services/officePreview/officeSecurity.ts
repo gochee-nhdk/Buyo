@@ -13,10 +13,10 @@ import type {
   ZipInspectionStats,
 } from './types';
 
-// Safe limits calibrated for real procurement workbooks (including 37.1 MB+ Excel files)
+// Safe limits calibrated for real procurement & sales workbooks (including 41.4 MB+ Excel files)
 export const OFFICE_MAX_BYTES: Record<OfficeDocumentFamily, number> = {
   word: 40 * 1024 * 1024, // 40 MiB
-  excel: 65 * 1024 * 1024, // 65 MiB (supports 37.1 MB+ procurement catalogs safely via Worker)
+  excel: 100 * 1024 * 1024, // 100 MiB (supports 41.4 MB+ sales/procurement catalogs safely via Worker)
   powerpoint: 55 * 1024 * 1024, // 55 MiB
   pdf: 80 * 1024 * 1024, // 80 MiB
   unsupported: 25 * 1024 * 1024,
@@ -24,9 +24,10 @@ export const OFFICE_MAX_BYTES: Record<OfficeDocumentFamily, number> = {
 
 export const ZIP_LIMITS = {
   maxEntries: 4096,
-  maxSingleEntryUncompressedBytes: 90 * 1024 * 1024, // 90 MiB
+  maxSingleEntryUncompressedBytes: 90 * 1024 * 1024, // 90 MiB for Word/PPTX
+  maxSingleEntryUncompressedBytesExcel: 512 * 1024 * 1024, // 512 MiB for large Excel worksheet XML
   maxTotalUncompressedBytesWordPptx: 150 * 1024 * 1024, // 150 MiB
-  maxTotalUncompressedBytesExcel: 320 * 1024 * 1024, // 320 MiB (large sharedStrings/sheet XML)
+  maxTotalUncompressedBytesExcel: 640 * 1024 * 1024, // 640 MiB (large sharedStrings + sheet XML)
   maxCompressionRatio: 140,
   ratioCheckMinUncompressedBytes: 4 * 1024 * 1024, // only flag ratio bombs on >4 MiB entries
 } as const;
@@ -264,7 +265,11 @@ export function inspectZipCentralDirectory(
       isEncrypted = true;
     }
 
-    if (uncompSize > ZIP_LIMITS.maxSingleEntryUncompressedBytes) {
+    const maxSingleEntryBytes =
+      family === 'excel'
+        ? ZIP_LIMITS.maxSingleEntryUncompressedBytesExcel
+        : ZIP_LIMITS.maxSingleEntryUncompressedBytes;
+    if (uncompSize > maxSingleEntryBytes) {
       return {
         ok: false,
         errorCode: 'SECURITY_BLOCKED_ZIP_BOMB',

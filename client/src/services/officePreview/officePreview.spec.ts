@@ -234,6 +234,16 @@ describe('Buyo Office Preview Security Gate', () => {
     expect(res.errorCode).toBe('SECURITY_BLOCKED_ZIP_BOMB');
   });
 
+  it('allows legitimate large Excel worksheet XML (e.g. 41.4 MB workbook expanding to ~280 MiB at ~7:1 ratio)', () => {
+    const legitLargeSheet = buildCraftedZipCentralDir(
+      'xl/worksheets/sheet1.xml',
+      41 * 1024 * 1024,
+      280 * 1024 * 1024
+    );
+    const res = validateOfficeBuffer(legitLargeSheet, 'xlsx');
+    expect(res.ok).toBe(true);
+  });
+
   it('blocks XXE / DOCTYPE payloads in Word XML', async () => {
     expect(containsDangerousXmlConstructs('<!DOCTYPE foo [<!ENTITY xxe SYSTEM "file:///etc/passwd">]>')).toBe(true);
     const xxeDocx = await buildSyntheticDocx({

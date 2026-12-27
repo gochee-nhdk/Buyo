@@ -223,7 +223,7 @@ export const CompanyProfileTab: React.FC<{ totalRecords?: number }> = React.memo
               placeholder="vd: CÔNG TY TNHH THƯƠNG MẠI DỊCH VỤ ABC"
               value={companyName}
               onChange={(e) => setCompanyName(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl text-[13px] bg-white dark:bg-white/10 outline-none focus:ring-2 focus:ring-[#0088FF]/25 text-[#1d1d1f] dark:text-white transition-[border-color] duration-180 ease-spring"
+              className="w-full px-3.5 py-2.5 rounded-control border-0 text-[16px] sm:text-[13.5px] bg-[var(--fm-surface-input)] hover:bg-black/[0.06] dark:hover:bg-white/[0.09] focus:bg-[var(--fm-surface-input-focus)] outline-none focus:ring-2 focus:ring-[#0071e3]/35 dark:focus:ring-[#0a84ff]/40 text-fm-textPrimary transition-[background-color,box-shadow] duration-hover ease-spring shadow-2xs"
             />
           </div>
 
@@ -241,7 +241,7 @@ export const CompanyProfileTab: React.FC<{ totalRecords?: number }> = React.memo
               placeholder="vd: 0312345678"
               value={taxCode}
               onChange={(e) => setTaxCode(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl text-[13px] bg-white dark:bg-white/10 outline-none focus:ring-2 focus:ring-[#0088FF]/25 text-[#1d1d1f] dark:text-white tabular-nums transition-[border-color] duration-180 ease-spring"
+              className="w-full px-3.5 py-2.5 rounded-control border-0 text-[16px] sm:text-[13.5px] bg-[var(--fm-surface-input)] hover:bg-black/[0.06] dark:hover:bg-white/[0.09] focus:bg-[var(--fm-surface-input-focus)] outline-none focus:ring-2 focus:ring-[#0071e3]/35 dark:focus:ring-[#0a84ff]/40 text-fm-textPrimary tabular-nums transition-[background-color,box-shadow] duration-hover ease-spring shadow-2xs"
             />
           </div>
 
@@ -259,7 +259,7 @@ export const CompanyProfileTab: React.FC<{ totalRecords?: number }> = React.memo
               placeholder="vd: 028 3822 1234"
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl text-[13px] bg-white dark:bg-white/10 outline-none focus:ring-2 focus:ring-[#0088FF]/25 text-[#1d1d1f] dark:text-white transition-[border-color] duration-180 ease-spring"
+              className="w-full px-3.5 py-2.5 rounded-control border-0 text-[16px] sm:text-[13.5px] bg-[var(--fm-surface-input)] hover:bg-black/[0.06] dark:hover:bg-white/[0.09] focus:bg-[var(--fm-surface-input-focus)] outline-none focus:ring-2 focus:ring-[#0071e3]/35 dark:focus:ring-[#0a84ff]/40 text-fm-textPrimary transition-[background-color,box-shadow] duration-hover ease-spring shadow-2xs"
             />
           </div>
 
@@ -277,7 +277,7 @@ export const CompanyProfileTab: React.FC<{ totalRecords?: number }> = React.memo
               placeholder="vd: Nguyễn Văn A"
               value={representative}
               onChange={(e) => setRepresentative(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl text-[13px] bg-white dark:bg-white/10 outline-none focus:ring-2 focus:ring-[#0088FF]/25 text-[#1d1d1f] dark:text-white transition-[border-color] duration-180 ease-spring"
+              className="w-full px-3.5 py-2.5 rounded-control border-0 text-[16px] sm:text-[13.5px] bg-[var(--fm-surface-input)] hover:bg-black/[0.06] dark:hover:bg-white/[0.09] focus:bg-[var(--fm-surface-input-focus)] outline-none focus:ring-2 focus:ring-[#0071e3]/35 dark:focus:ring-[#0a84ff]/40 text-fm-textPrimary transition-[background-color,box-shadow] duration-hover ease-spring shadow-2xs"
             />
           </div>
 
@@ -295,7 +295,7 @@ export const CompanyProfileTab: React.FC<{ totalRecords?: number }> = React.memo
               placeholder="vd: 123 Nguyễn Huệ, P. Bến Nghé, Quận 1, TP. Hồ Chí Minh"
               value={taxAddress}
               onChange={(e) => setTaxAddress(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl text-[13px] bg-white dark:bg-white/10 outline-none focus:ring-2 focus:ring-[#0088FF]/25 text-[#1d1d1f] dark:text-white transition-[border-color] duration-180 ease-spring"
+              className="w-full px-3.5 py-2.5 rounded-control border-0 text-[16px] sm:text-[13.5px] bg-[var(--fm-surface-input)] hover:bg-black/[0.06] dark:hover:bg-white/[0.09] focus:bg-[var(--fm-surface-input-focus)] outline-none focus:ring-2 focus:ring-[#0071e3]/35 dark:focus:ring-[#0a84ff]/40 text-fm-textPrimary transition-[background-color,box-shadow] duration-hover ease-spring shadow-2xs"
             />
           </div>
         </div>

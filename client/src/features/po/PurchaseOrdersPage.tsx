@@ -2386,7 +2386,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
         <div
           role="region"
           aria-label="Thao tác hàng loạt cho đơn PO đã chọn"
-          className="rounded-[16px] bg-[#0071e3]/[0.07] dark:bg-[#0a84ff]/[0.14] px-3.5 py-2 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 shadow-[0_2px_10px_rgba(0,113,227,0.06)] dark:shadow-[0_4px_16px_rgba(0,0,0,0.28)] animate-in fade-in slide-in-from-top-1 duration-popover ease-spring"
+          className="rounded-[16px] bg-[#0071e3]/[0.07] dark:bg-[#0a84ff]/[0.14] px-3.5 py-2 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 shadow-[0_2px_10px_rgba(0,113,227,0.06)] dark:shadow-[0_4px_16px_rgba(0,0,0,0.28)] apple-panel-reveal-enter"
         >
           <div className="flex items-center gap-2.5 min-w-0">
             <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-[#0071e3] dark:bg-[#0a84ff] text-white shrink-0">

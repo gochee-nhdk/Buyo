@@ -78,8 +78,8 @@ export const AppleCheckbox: React.FC<AppleCheckboxProps> = ({
           isSm ? 'w-4 h-4 rounded-[4.5px]' : 'w-[18px] h-[18px] rounded-[5.5px]',
           !disabled && 'active:scale-90 group-active:scale-90',
           isActive
-            ? 'bg-macos-blue border-macos-blue text-white shadow-[0_1px_4px_rgba(0,136,255,0.35)]'
-            : 'bg-white/70 dark:bg-black/30 group-hover:bg-white dark:group-hover:bg-black/50',
+            ? 'bg-macos-blue border-[1.5px] border-macos-blue text-white shadow-[0_1px_4px_rgba(0,136,255,0.35)]'
+            : 'border-[1.5px] border-black/25 dark:border-white/30 bg-white dark:bg-white/[0.08] group-hover:border-macos-blue group-hover:bg-white dark:group-hover:bg-white/[0.12]',
           boxClassName
         )}
       >

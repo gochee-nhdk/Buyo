@@ -283,7 +283,7 @@ export const AppleListbox: React.FC<AppleListboxProps> = ({
       }
       className={cn(
         !usePortal && 'absolute left-0 right-0 top-full mt-1.5 z-50',
-        'flex flex-col overflow-hidden rounded-[18px] bg-white dark:bg-[#272733] border-[rgba(15,23,42,0.10)] p-1.5 shadow-fm-popover dark:shadow-fm-popover-dark select-none text-left',
+        'flex flex-col overflow-hidden rounded-[18px] bg-white dark:bg-[#272733] border border-black/[0.08] dark:border-white/[0.12] p-1.5 shadow-fm-popover dark:shadow-fm-popover-dark select-none text-left',
         isExiting
           ? coords?.placement === 'top'
             ? 'apple-picker-close-up pointer-events-none'
@@ -413,15 +413,15 @@ export const AppleListbox: React.FC<AppleListboxProps> = ({
         aria-invalid={error ? 'true' : undefined}
         aria-describedby={error ? errorId : undefined}
         className={cn(
-          'group w-full min-h-[44px] sm:min-h-0 flex items-center justify-between text-[16px] sm:text-sm font-medium active:scale-[0.98] transition-[transform,background-color,border-color,color] duration-hover ease-spring text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa]',
+          'group w-full min-h-[44px] sm:min-h-0 flex items-center justify-between text-[16px] sm:text-[13.5px] font-medium active:scale-[0.985] transition-[transform,background-color,color] duration-hover ease-spring text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/40 dark:focus-visible:ring-[#0a84ff]/45',
           compact ? 'px-3 py-1.5 rounded-control text-[12.5px]' : 'px-3.5 py-2.5 rounded-control',
           disabled
-            ? 'opacity-40 cursor-not-allowed bg-fm-parchment dark:bg-white/5 border-black/10 dark:border-white/10 text-[#6e6e73] dark:text-[#8e8e93]'
-            : 'cursor-pointer bg-[var(--fm-surface-input)] text-fm-textPrimary shadow-2xs',
+            ? 'opacity-40 cursor-not-allowed bg-fm-parchment dark:bg-white/5 text-[#6e6e73] dark:text-[#8e8e93]'
+            : 'cursor-pointer bg-[var(--fm-surface-input)] hover:bg-black/[0.06] dark:hover:bg-white/[0.09] text-fm-textPrimary shadow-2xs',
           !disabled && isOpen
-            ? 'border-[#0071e3] dark:border-[#2997ff] ring-2 ring-[#0071e3]/20 dark:ring-[#2997ff]/25'
-            : !disabled && 'border-black/10 dark:border-white/12 hover:border-black/20 dark:hover:border-white/25',
-          error ? 'border-[#d70015] dark:border-[#ff6961] focus-visible:ring-[#d70015]/40' : '',
+            ? 'bg-[var(--fm-surface-input-focus)] ring-2 ring-[#0071e3]/35 dark:ring-[#0a84ff]/40'
+            : '',
+          error ? 'ring-2 ring-[#ff3b30]/45 dark:ring-[#ff6961]/50' : '',
           triggerClassName
         )}
       >

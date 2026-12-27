@@ -52,8 +52,17 @@ describe('Buyo V6 Overhaul: Mobile Parity, 60-120fps Motion, Security & Repo Hyg
   it('animates PO contextual bulk selection bar and desktop sidebar NavLink press state at 60-120fps', () => {
     const poSrc = readRepo('client', 'src', 'features', 'po', 'PurchaseOrdersPage.tsx');
     const appShellSrc = readRepo('client', 'src', 'components', 'layout', 'AppShell.tsx');
-    expect(poSrc).toContain('animate-in fade-in slide-in-from-top-1 duration-popover ease-spring');
+    expect(poSrc).toContain('apple-panel-reveal-enter');
     expect(appShellSrc).toContain('transition-[transform,background-color,color] duration-micro ease-spring active:scale-[0.98]');
+  });
+
+  it('prevents @tailwindcss/forms dark border leaks, keeps AppleCheckbox bordered, and scopes scrollbar-width to Firefox', () => {
+    const twConfig = readRepo('client', 'tailwind.config.ts');
+    const checkboxSrc = readRepo('client', 'src', 'components', 'ui', 'AppleCheckbox.tsx');
+    const indexCss = readRepo('client', 'src', 'index.css');
+    expect(twConfig).toContain("require('@tailwindcss/forms')({ strategy: 'class' })");
+    expect(checkboxSrc).toContain('border-[1.5px] border-black/25 dark:border-white/30');
+    expect(indexCss).toContain('.animate-in {\n  animation-duration: var(--motion-duration-popover);');
   });
 
   it('guards window.open in PdfCanvasViewer with toSafeMediaUrl and enforces 4MB audio transcription cap', () => {

@@ -206,7 +206,7 @@ export const LinkDrawerForm: React.FC<LinkDrawerFormProps> = ({
             />
           </div>
           {!link.trim() && (
-            <p className="mt-1 text-[11.5px] text-[#b45309] dark:text-[#fbbf24] flex items-center gap-1 font-medium">
+            <p className="mt-1.5 text-[11.5px] text-[#b45309] dark:text-[#fbbf24] flex items-center gap-1 font-medium apple-panel-reveal-enter">
               <SFExclamationmarkCircle size={14} className="inline shrink-0" /> Để trống sẽ hiển thị trạng thái "Chưa có URL"
             </p>
           )}
@@ -232,7 +232,7 @@ export const LinkDrawerForm: React.FC<LinkDrawerFormProps> = ({
             />
 
             {isCustomCategory && (
-              <div className="mt-2">
+              <div className="mt-2 apple-panel-reveal-enter">
                 <label htmlFor="link-custom-category" className="block text-[12px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] tracking-tight mb-1.5">
                   Tên nhóm mới
                 </label>
@@ -241,7 +241,7 @@ export const LinkDrawerForm: React.FC<LinkDrawerFormProps> = ({
                   type="text"
                   autoFocus
                   placeholder="Nhập tên phân nhóm mới..."
-                  className="w-full min-h-[44px] sm:min-h-0 text-[16px] sm:text-[13px] rounded-xl bg-[var(--fm-surface-input)] focus:bg-[var(--fm-surface-input-focus)] px-3.5 py-2 text-[#1d1d1f] dark:text-white placeholder:text-[#6e6e73] dark:placeholder:text-[#98989f] focus:outline-none focus:ring-2 focus:ring-[#0071e3]/35 dark:focus:ring-[#2997ff]/35 transition-colors duration-200 ease-spring font-medium shadow-2xs"
+                  className="w-full min-h-[44px] sm:min-h-0 text-[16px] sm:text-[13.5px] rounded-control border-0 bg-[var(--fm-surface-input)] hover:bg-black/[0.06] dark:hover:bg-white/[0.09] focus:bg-[var(--fm-surface-input-focus)] px-3.5 py-2.5 text-fm-textPrimary placeholder:text-[#6e6e73] dark:placeholder:text-[#98989f] focus:outline-none focus:ring-2 focus:ring-[#0071e3]/35 dark:focus:ring-[#0a84ff]/40 transition-[background-color,box-shadow] duration-hover ease-spring font-medium shadow-2xs"
                   value={customCategory}
                   onChange={(e) => {
                     setCustomCategory(e.target.value);
@@ -291,7 +291,7 @@ export const LinkDrawerForm: React.FC<LinkDrawerFormProps> = ({
           <textarea
             id="link-note"
             rows={3}
-            className="w-full text-[16px] sm:text-[13px] rounded-xl border-[rgba(15,23,42,0.10)] bg-[var(--fm-surface-input)] focus:bg-[var(--fm-surface-input-focus)] p-3 text-[#1d1d1f] dark:text-white hover:border-[rgba(15,23,42,0.20)] focus:outline-none focus:ring-2 focus:ring-[#0071e3]/35 dark:focus:ring-[#2997ff]/35 resize-none transition-colors duration-200 ease-spring placeholder:text-[#6e6e73] dark:placeholder:text-[#98989f] shadow-2xs"
+            className="w-full text-[16px] sm:text-[13.5px] rounded-control border-0 bg-[var(--fm-surface-input)] hover:bg-black/[0.06] dark:hover:bg-white/[0.09] focus:bg-[var(--fm-surface-input-focus)] p-3 text-fm-textPrimary focus:outline-none focus:ring-2 focus:ring-[#0071e3]/35 dark:focus:ring-[#0a84ff]/40 resize-none transition-[background-color,box-shadow] duration-hover ease-spring placeholder:text-[#6e6e73] dark:placeholder:text-[#98989f] shadow-2xs"
             placeholder="Ghi chú về cách dùng, chu kỳ báo cáo, hoặc người phụ trách..."
             value={note}
             onChange={(e) => setNote(e.target.value)}
