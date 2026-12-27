@@ -12,6 +12,7 @@ import {
   getProviderConfig,
   classifyKeyPrefix,
   validateCustomBaseUrl,
+  resolveAllowlistedCustomBaseUrl,
   redactAllProviderSecrets,
 } from '../_lib/aiProviders.js';
 import {
@@ -583,7 +584,7 @@ async function handleAiRoute(req, res, pathname) {
       return sendError(res, 400, 'ValidationError', 'API key không hợp lệ hoặc chứa ký tự không được phép');
     }
     if (provider === 'custom' || (baseUrl && !provider)) {
-      const check = validateCustomBaseUrl(baseUrl);
+      const check = resolveAllowlistedCustomBaseUrl(baseUrl);
       if (!check.ok) return sendError(res, 400, 'ValidationError', check.error);
     }
     const result = await discoverApiKeyOnServer({ apiKey, provider, baseUrl });
@@ -618,7 +619,7 @@ async function handleAiRoute(req, res, pathname) {
 
     if (resolvedProvider !== 'gemini') {
       if (resolvedProvider === 'custom') {
-        const check = validateCustomBaseUrl(baseUrl);
+        const check = resolveAllowlistedCustomBaseUrl(baseUrl);
         if (!check.ok) {
           return res.status(400).json({ success: false, status: 'invalid', provider: 'custom', message: check.error });
         }

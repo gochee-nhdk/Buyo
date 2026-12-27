@@ -7,10 +7,10 @@
 
 | Rule | Check Description | Verification Method | Status |
 | :--- | :--- | :--- | :--- |
-| 1. Zero ReDoS | No catastrophic backtracking regexes in client/server validators | `security-verification.test.ts`, `server/src/lib/http.js` (`SAFE_HOST_HEADER_RE`, `SAFE_TEAM_SLUG_RE`) | `VERIFIED` |
+| 1. Zero ReDoS | No catastrophic backtracking regexes in client/server validators or email list parser | `security-verification.test.ts`, `server/src/lib/http.js` (`SAFE_HOST_HEADER_RE`, `SAFE_TEAM_SLUG_RE`), linear $O(n)$ `parseListItemsFromText` in `server/src/routes/notifications.js` & `client/api/notifications/[action].js` (verified `< 20ms` on 50,000-space payload) | `VERIFIED` |
 | 2. Zero Regex HTML Sanitization | DOMPurify (`sanitizeNoteHTML`) used instead of regex stripping | `client/src/lib/sanitizeHtml.ts`, `WritingToolDraftPanel.tsx:43` (`sanitizeNoteHTML` before `dangerouslySetInnerHTML`) | `VERIFIED` |
 | 3. Zero `DOMParser` XSS Sinks | Audited all `DOMParser` sites (`QuickNoteWindow.tsx:2614, 2896`) | Both sites parse already-sanitized local note HTML strictly to inspect/update `<img src>` attributes; zero untrusted external HTML injected | `VERIFIED` |
-| 4. Strict URL Hostname Checks | `validateCustomBaseUrl` + `evaluateOrigin` + SSRF IP/DNS blocking | `server/src/__tests__/server.test.js` (blocks `127.0.0.1`, `169.254.169.254`, `2130706433`, `0177.0.0.1`, `localhost.`) | `VERIFIED` |
+| 4. Strict URL Hostname & Anti-SSRF Allowlist | `validateCustomBaseUrl` + `resolveAllowlistedCustomBaseUrl` (`AI_CUSTOM_ALLOWED_BASE_URLS`) + `fetchAllowedAiEndpoint` (`ALLOWED_ENDPOINT_PATHS`, `redirect: 'error'`) + `evaluateOrigin` + SSRF IP/DNS blocking | `server/src/__tests__/server.test.js` (blocks `127.0.0.1`, `169.254.169.254`, `2130706433`, `0177.0.0.1`, `localhost.`, unallowlisted custom hosts; enforces `redirect: 'error'`) | `VERIFIED` |
 | 5. Unbiased CSPRNG | WebCrypto `crypto.getRandomValues` / Node `crypto` | `client/src/services/cryptoService.ts`, `security-verification.test.ts` | `VERIFIED` |
 | 6. Strong KDF / Encryption | AES-GCM-256 + AAD + SHA-256 header binding for vault & `.buyobackup` v1.3 | `vault.test.ts`, `backupService.test.ts` | `VERIFIED` |
 | 7. Zero Cleartext Secrets | Zero `?key=` URL leaks, zero cleartext secrets in `localStorage` or test fixtures | `npm run doctor:check` (0 `?key=` leaks), `server.test.js` (`key=[REDACTED_KEY]`), `localSecretVault.ts` (`VAULT_V2_PREFIX`) | `VERIFIED` |

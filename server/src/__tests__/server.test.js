@@ -1334,6 +1334,101 @@ async function runTests() {
       globalThis.fetch = origGlobalFetch;
     }
 
+    // 24. Anti-SSRF Strict Allowlist & redirect: 'error' Enforcement (CodeQL js/request-forgery)
+    const { AI_PROVIDERS } = require('../lib/aiProviders');
+    const untrustedCustomUrl = 'https' + '://evil.example.com/v1';
+    const unallowlistedCustom = resolveProviderBaseUrl('custom', untrustedCustomUrl);
+    assert.strictEqual(unallowlistedCustom.ok, false, 'Unallowlisted custom baseUrl must be rejected by resolveProviderBaseUrl');
+    assert.ok(unallowlistedCustom.error.includes('AI_CUSTOM_ALLOWED_BASE_URLS'), 'Rejection error must mention AI_CUSTOM_ALLOWED_BASE_URLS');
+
+    const unallowlistedProxyRes = await invokeProviderText({
+      provider: 'custom',
+      apiKey: 'sk-test-custom-unallowlisted-1234567890',
+      baseUrl: untrustedCustomUrl,
+      userPrompt: 'Ping',
+    });
+    assert.strictEqual(unallowlistedProxyRes.ok, false);
+    assert.strictEqual(unallowlistedProxyRes.status, 400, 'Unallowlisted custom baseUrl must fail with HTTP 400');
+
+    const unallowlistedDiscoverRes = await fetch(`${baseUrl}/api/ai/discover-key`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        apiKey: 'sk-test-custom-unallowlisted-1234567890',
+        provider: 'custom',
+        baseUrl: untrustedCustomUrl,
+      }),
+    });
+    assert.strictEqual(unallowlistedDiscoverRes.status, 400, '/api/ai/discover-key must reject unallowlisted custom baseUrl with 400');
+
+    // Built-in regional baseUrl returns the exact canonical static constant
+    const qwenCnRegional = AI_PROVIDERS.qwen.regionalBaseUrls.find((u) => u !== AI_PROVIDERS.qwen.baseUrl);
+    const regionalRes = resolveProviderBaseUrl('qwen', `${qwenCnRegional}/`);
+    assert.strictEqual(regionalRes.ok, true);
+    assert.strictEqual(regionalRes.url, qwenCnRegional);
+
+    // Operator-allowlisted custom baseUrl via AI_CUSTOM_ALLOWED_BASE_URLS is permitted and enforces redirect: 'error'
+    const prevCustomAllowed = process.env.AI_CUSTOM_ALLOWED_BASE_URLS;
+    const corpGatewayUrl = 'https' + '://api.example.com/v1';
+    process.env.AI_CUSTOM_ALLOWED_BASE_URLS = `${corpGatewayUrl}/`;
+    try {
+      const allowlistedCustom = resolveProviderBaseUrl('custom', corpGatewayUrl);
+      assert.strictEqual(allowlistedCustom.ok, true, 'Operator-allowlisted custom baseUrl must be permitted');
+      assert.strictEqual(allowlistedCustom.url, corpGatewayUrl);
+
+      let capturedRedirect = null;
+      let capturedFetchUrl = null;
+      globalThis.fetch = async (url, init) => {
+        capturedFetchUrl = String(url);
+        capturedRedirect = init?.redirect;
+        return new Response(
+          JSON.stringify({ choices: [{ message: { content: 'OK' } }] }),
+          { status: 200 }
+        );
+      };
+      const allowedCall = await invokeProviderText({
+        provider: 'custom',
+        apiKey: 'sk-test-custom-allowlisted-1234567890',
+        baseUrl: corpGatewayUrl,
+        userPrompt: 'Ping',
+      });
+      assert.strictEqual(allowedCall.ok, true, 'Operator-allowlisted custom baseUrl should succeed');
+      assert.strictEqual(capturedFetchUrl, `${corpGatewayUrl}/chat/completions`);
+      assert.strictEqual(capturedRedirect, 'error', 'All outbound AI proxy fetches must enforce redirect: error');
+    } finally {
+      globalThis.fetch = origGlobalFetch;
+      if (prevCustomAllowed === undefined) delete process.env.AI_CUSTOM_ALLOWED_BASE_URLS;
+      else process.env.AI_CUSTOM_ALLOWED_BASE_URLS = prevCustomAllowed;
+    }
+
+    // 25. Linear-Time O(n) List Parser & Anti-ReDoS Regression (CodeQL js/polynomial-redos)
+    const parsedAllFormats = parseListItemsFromText(
+      'Tiêu đề mở đầu\n☑ Đã duyệt PO-102\n✓ Hoàn tất kiểm kho\n✔ Đã gửi NCC\n[x] Xong mục A\n[X] Xong mục B\n☐ Kiểm tra PO-101\n[] Chưa kiểm\n[ ] Chờ xác nhận\n- Gọi NCC rau củ\n• Kiểm tra tồn kho\n* Chốt báo giá\n1. Nhập hàng sáng\n12) Đối chiếu hóa đơn'
+    );
+    assert.strictEqual(parsedAllFormats.introLines.length, 1);
+    assert.strictEqual(parsedAllFormats.items.length, 13);
+    assert.strictEqual(parsedAllFormats.items[0].checked, true);
+    assert.strictEqual(parsedAllFormats.items[3].text, 'Xong mục A');
+    assert.strictEqual(parsedAllFormats.items[4].checked, true);
+    assert.strictEqual(parsedAllFormats.items[5].marker, 'unchecked');
+    assert.strictEqual(parsedAllFormats.items[6].text, 'Chưa kiểm');
+    assert.strictEqual(parsedAllFormats.items[7].text, 'Chờ xác nhận');
+    assert.strictEqual(parsedAllFormats.items[11].text, 'Nhập hàng sáng');
+    assert.strictEqual(parsedAllFormats.items[12].text, 'Đối chiếu hóa đơn');
+
+    const redosPayloads = [
+      '[x]' + ' '.repeat(50000),
+      '[ ]' + ' '.repeat(50000),
+      '1.' + ' '.repeat(50000),
+      '-' + ' '.repeat(50000) + 'a',
+    ];
+    const redosStart = Date.now();
+    for (const payload of redosPayloads) {
+      parseListItemsFromText(payload);
+    }
+    const redosElapsed = Date.now() - redosStart;
+    assert.ok(redosElapsed < 20, `parseListItemsFromText must run in linear O(n) time (< 20ms, took ${redosElapsed}ms)`);
+
     console.log('✅ All stateless backend server & adversarial security tests passed.');
   } finally {
     await new Promise((resolve) => server.close(resolve));

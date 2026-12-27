@@ -423,17 +423,73 @@ function validateCustomBaseUrl(rawUrl) {
   return { ok: true, url: stripTrailingSlashes(parsed.toString()) };
 }
 
+const BUILTIN_ALLOWED_BASE_URLS = (() => {
+  const map = new Map();
+  for (const id of BUILTIN_PROVIDER_IDS) {
+    const cfg = AI_PROVIDERS[id];
+    if (!cfg) continue;
+    const primary = stripTrailingSlashes(cfg.baseUrl);
+    if (primary) map.set(primary, primary);
+    if (Array.isArray(cfg.regionalBaseUrls)) {
+      for (const regional of cfg.regionalBaseUrls) {
+        const clean = stripTrailingSlashes(regional);
+        if (clean) map.set(clean, clean);
+      }
+    }
+  }
+  return map;
+})();
+
+function getOperatorAllowedCustomBaseUrls() {
+  const map = new Map();
+  const raw = String(process.env.AI_CUSTOM_ALLOWED_BASE_URLS || '').trim();
+  if (!raw) return map;
+  for (const entry of raw.split(',')) {
+    const candidate = entry.trim();
+    if (!candidate) continue;
+    const check = validateCustomBaseUrl(candidate);
+    if (check.ok && check.url) {
+      map.set(check.url, check.url);
+    }
+  }
+  return map;
+}
+
+function getAllowedAiBaseUrlMap() {
+  const map = new Map(BUILTIN_ALLOWED_BASE_URLS);
+  for (const [key, value] of getOperatorAllowedCustomBaseUrls().entries()) {
+    map.set(key, value);
+  }
+  return map;
+}
+
+function resolveAllowlistedCustomBaseUrl(customBaseUrl) {
+  const check = validateCustomBaseUrl(customBaseUrl);
+  if (!check.ok) return check;
+  const allowedMap = getAllowedAiBaseUrlMap();
+  const canonical = allowedMap.get(check.url);
+  if (!canonical) {
+    return {
+      ok: false,
+      error:
+        'Để chống SSRF, proxy đám mây chỉ cho phép kết nối tới các nhà cung cấp AI đã xác thực hoặc endpoint được cấu hình trong AI_CUSTOM_ALLOWED_BASE_URLS.',
+    };
+  }
+  return { ok: true, url: canonical };
+}
+
 function resolveProviderBaseUrl(providerId, customBaseUrl) {
   if (BUILTIN_PROVIDER_IDS.has(providerId)) {
     const cfg = AI_PROVIDERS[providerId];
     const requested = stripTrailingSlashes(customBaseUrl || '');
-    if (requested && Array.isArray(cfg.regionalBaseUrls) && cfg.regionalBaseUrls.includes(requested)) {
-      return { ok: true, url: requested };
-    }
-    return { ok: true, url: cfg.baseUrl };
+    const matched =
+      requested && Array.isArray(cfg.regionalBaseUrls)
+        ? cfg.regionalBaseUrls.find((allowed) => allowed === requested)
+        : undefined;
+    return { ok: true, url: matched || cfg.baseUrl };
   }
   if (providerId === 'custom') {
-    return validateCustomBaseUrl(customBaseUrl);
+    return resolveAllowlistedCustomBaseUrl(customBaseUrl);
   }
   return { ok: false, error: 'Nhà cung cấp AI không hợp lệ.' };
 }
@@ -442,10 +498,15 @@ function getProviderProbeTargets(providerId, explicitBaseUrl) {
   const cfg = getProviderConfig(providerId);
   const requested = stripTrailingSlashes(explicitBaseUrl || '');
   if (providerId === 'custom') {
-    return [{ provider: 'custom', baseUrl: requested, isRegionalVariant: false }];
+    const check = resolveAllowlistedCustomBaseUrl(explicitBaseUrl);
+    return check.ok ? [{ provider: 'custom', baseUrl: check.url, isRegionalVariant: false }] : [];
   }
-  if (requested && Array.isArray(cfg.regionalBaseUrls) && cfg.regionalBaseUrls.includes(requested)) {
-    return [{ provider: providerId, baseUrl: requested, isRegionalVariant: requested !== cfg.baseUrl }];
+  const matched =
+    requested && Array.isArray(cfg.regionalBaseUrls)
+      ? cfg.regionalBaseUrls.find((allowed) => allowed === requested)
+      : undefined;
+  if (matched) {
+    return [{ provider: providerId, baseUrl: matched, isRegionalVariant: matched !== cfg.baseUrl }];
   }
   if (Array.isArray(cfg.regionalBaseUrls) && cfg.regionalBaseUrls.length > 0) {
     return cfg.regionalBaseUrls.map((url) => ({
@@ -567,6 +628,8 @@ module.exports = {
   stripTrailingSlashes,
   isBlockedCustomHost,
   validateCustomBaseUrl,
+  getAllowedAiBaseUrlMap,
+  resolveAllowlistedCustomBaseUrl,
   resolveProviderBaseUrl,
   getProviderProbeTargets,
   isChatCapableModelId,

@@ -3,6 +3,7 @@ import {
   isValidProviderId,
   getProviderConfig,
   classifyKeyPrefix,
+  getAllowedAiBaseUrlMap,
   resolveProviderBaseUrl,
   getProviderProbeTargets,
   rankDiscoveredModels,
@@ -12,6 +13,29 @@ import {
 const DISCOVER_TIMEOUT_MS = 6500;
 const QUOTA_OR_BALANCE_MESSAGE = 'Khóa hợp lệ nhưng tài khoản đang hết số dư hoặc chạm hạn mức';
 const SAFE_MODEL_ID_RE = /^[a-zA-Z0-9._:/-]{1,160}$/;
+const ALLOWED_ENDPOINT_PATHS = Object.freeze({
+  authKey: '/auth/key',
+  models: '/models',
+  messages: '/messages',
+  chatCompletions: '/chat/completions',
+  audioTranscriptions: '/audio/transcriptions',
+});
+
+function fetchAllowedAiEndpoint(resolvedBaseUrl, endpointKey, init) {
+  const allowedPath = Object.prototype.hasOwnProperty.call(ALLOWED_ENDPOINT_PATHS, endpointKey)
+    ? ALLOWED_ENDPOINT_PATHS[endpointKey]
+    : null;
+  if (!allowedPath) {
+    throw new Error('Endpoint AI không nằm trong danh sách cho phép.');
+  }
+  const allowedMap = getAllowedAiBaseUrlMap();
+  const cleanBaseUrl = allowedMap.get(String(resolvedBaseUrl || ''));
+  if (!cleanBaseUrl) {
+    throw new Error('Base URL không nằm trong danh sách nhà cung cấp AI được phép.');
+  }
+  const safeUrl = `${cleanBaseUrl}${allowedPath}`;
+  return fetch(safeUrl, { ...init, redirect: 'error' });
+}
 
 function isAuthRejectionMessage(msg) {
   return /api.?key|unauthoriz|unauthenticat|invalid.?token|invalid.?credential|permission.?denied|forbidden|auth/i.test(
@@ -182,7 +206,7 @@ export async function probeModelsEndpoint(
   try {
     // OpenRouter /models is public (returns 200 even for fake keys): verify real auth via /auth/key first.
     if (providerId === 'openrouter') {
-      const authRes = await fetch(`${resolved.url}/auth/key`, {
+      const authRes = await fetchAllowedAiEndpoint(resolved.url, 'authKey', {
         method: 'GET',
         headers: buildProviderHeaders(providerId, apiKey),
         signal: timeout.signal,
@@ -217,7 +241,7 @@ export async function probeModelsEndpoint(
       }
     }
 
-    const res = await fetch(`${resolved.url}/models`, {
+    const res = await fetchAllowedAiEndpoint(resolved.url, 'models', {
       method: 'GET',
       headers: buildProviderHeaders(providerId, apiKey),
       signal: timeout.signal,
@@ -380,7 +404,7 @@ export async function invokeProviderText({
 
   try {
     if (cfg.protocol === 'anthropic') {
-      const res = await fetch(`${resolved.url}/messages`, {
+      const res = await fetchAllowedAiEndpoint(resolved.url, 'messages', {
         method: 'POST',
         headers,
         body: JSON.stringify({
@@ -417,7 +441,7 @@ export async function invokeProviderText({
       provider,
     });
 
-    let res = await fetch(`${resolved.url}/chat/completions`, {
+    let res = await fetchAllowedAiEndpoint(resolved.url, 'chatCompletions', {
       method: 'POST',
       headers,
       body: JSON.stringify(body),
@@ -429,7 +453,7 @@ export async function invokeProviderText({
       const firstErrMsg = firstErrJson?.error?.message || firstErrJson?.message || 'HTTP 400';
       const retryBody = buildCompatRetryBody(body, firstErrMsg);
       if (retryBody) {
-        res = await fetch(`${resolved.url}/chat/completions`, {
+        res = await fetchAllowedAiEndpoint(resolved.url, 'chatCompletions', {
           method: 'POST',
           headers,
           body: JSON.stringify(retryBody),
@@ -479,7 +503,7 @@ export async function invokeProviderVision({
   try {
     if (cfg.protocol === 'anthropic') {
       const normalizedMime = mimeType === 'image/jpg' ? 'image/jpeg' : mimeType;
-      const res = await fetch(`${resolved.url}/messages`, {
+      const res = await fetchAllowedAiEndpoint(resolved.url, 'messages', {
         method: 'POST',
         headers,
         body: JSON.stringify({
@@ -527,7 +551,7 @@ export async function invokeProviderVision({
       provider,
     });
 
-    let res = await fetch(`${resolved.url}/chat/completions`, {
+    let res = await fetchAllowedAiEndpoint(resolved.url, 'chatCompletions', {
       method: 'POST',
       headers,
       body: JSON.stringify(body),
@@ -538,7 +562,7 @@ export async function invokeProviderVision({
       const firstErrMsg = firstErrJson?.error?.message || firstErrJson?.message || 'HTTP 400';
       const retryBody = buildCompatRetryBody(body, firstErrMsg);
       if (retryBody) {
-        res = await fetch(`${resolved.url}/chat/completions`, {
+        res = await fetchAllowedAiEndpoint(resolved.url, 'chatCompletions', {
           method: 'POST',
           headers,
           body: JSON.stringify(retryBody),
@@ -603,7 +627,7 @@ export async function invokeProviderAudio({
     if (language && language !== 'auto') {
       formData.append('language', String(language).split('-')[0].toLowerCase());
     }
-    const res = await fetch(`${resolved.url}/audio/transcriptions`, {
+    const res = await fetchAllowedAiEndpoint(resolved.url, 'audioTranscriptions', {
       method: 'POST',
       headers: { Authorization: `Bearer ${apiKey}` },
       body: formData,
@@ -764,6 +788,7 @@ export async function discoverApiKeyOnServer({ apiKey, provider, baseUrl }) {
               headers: { 'Content-Type': 'application/json', 'x-goog-api-key': cleanKey },
               body: JSON.stringify({ contents: [{ parts: [{ text: 'OK' }] }], generationConfig: { maxOutputTokens: 1 } }),
               signal: timeout.signal,
+              redirect: 'error',
             },
           );
           if (r.ok) {

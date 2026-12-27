@@ -437,8 +437,59 @@ function getGmt7TimeHM(date) {
   }
 }
 
+const MAX_PARSE_TEXT_LEN = 20000;
+
+function isWhitespaceChar(ch) {
+  return Boolean(ch) && /\s/.test(ch);
+}
+
+function extractAfterWhitespace(line, prefixLen) {
+  if (line.length <= prefixLen || !isWhitespaceChar(line[prefixLen])) return null;
+  const rest = line.slice(prefixLen).trim();
+  return rest || null;
+}
+
+function matchCheckedLine(line) {
+  if (line.startsWith('☑') || line.startsWith('✓') || line.startsWith('✔')) {
+    return extractAfterWhitespace(line, 1);
+  }
+  if (line.startsWith('[x]') || line.startsWith('[X]')) {
+    return extractAfterWhitespace(line, 3);
+  }
+  return null;
+}
+
+function matchUncheckedLine(line) {
+  if (line.startsWith('☐')) {
+    return extractAfterWhitespace(line, 1);
+  }
+  if (line.startsWith('[]')) {
+    return extractAfterWhitespace(line, 2);
+  }
+  if (line.length >= 4 && line[0] === '[' && isWhitespaceChar(line[1]) && line[2] === ']') {
+    return extractAfterWhitespace(line, 3);
+  }
+  return null;
+}
+
+function matchBulletOrNumberedLine(line) {
+  if (line.startsWith('-') || line.startsWith('•') || line.startsWith('*')) {
+    return extractAfterWhitespace(line, 1);
+  }
+  let idx = 0;
+  while (idx < line.length && idx < 3) {
+    const code = line.charCodeAt(idx);
+    if (code < 48 || code > 57) break;
+    idx += 1;
+  }
+  if (idx >= 1 && idx <= 3 && idx < line.length && (line[idx] === '.' || line[idx] === ')')) {
+    return extractAfterWhitespace(line, idx + 1);
+  }
+  return null;
+}
+
 function parseListItemsFromText(rawText) {
-  const normalized = String(rawText || '').trim();
+  const normalized = String(rawText || '').slice(0, MAX_PARSE_TEXT_LEN).trim();
   if (!normalized) return { introLines: [], items: [] };
   const lines = normalized
     .split(/\r?\n/)
@@ -447,19 +498,19 @@ function parseListItemsFromText(rawText) {
   const introLines = [];
   const items = [];
   for (const line of lines) {
-    const checkedMatch = line.match(/^(?:☑|✓|✔|\[[xX]\])\s+(.+)$/);
-    if (checkedMatch) {
-      items.push({ text: checkedMatch[1].trim(), checked: true, marker: 'checked' });
+    const checkedText = matchCheckedLine(line);
+    if (checkedText !== null) {
+      items.push({ text: checkedText, checked: true, marker: 'checked' });
       continue;
     }
-    const uncheckedMatch = line.match(/^(?:☐|\[\s?\])\s+(.+)$/);
-    if (uncheckedMatch) {
-      items.push({ text: uncheckedMatch[1].trim(), checked: false, marker: 'unchecked' });
+    const uncheckedText = matchUncheckedLine(line);
+    if (uncheckedText !== null) {
+      items.push({ text: uncheckedText, checked: false, marker: 'unchecked' });
       continue;
     }
-    const bulletMatch = line.match(/^(?:[-•*]|\d{1,3}[.)])\s+(.+)$/);
-    if (bulletMatch) {
-      items.push({ text: bulletMatch[1].trim(), checked: false, marker: 'bullet' });
+    const bulletText = matchBulletOrNumberedLine(line);
+    if (bulletText !== null) {
+      items.push({ text: bulletText, checked: false, marker: 'bullet' });
       continue;
     }
     if (items.length === 0) {
