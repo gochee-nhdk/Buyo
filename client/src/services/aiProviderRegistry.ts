@@ -73,8 +73,8 @@ export const AI_PROVIDER_LIST: AIProviderDefinition[] = [
     supportsModelsEndpoint: true,
     keyPrefixes: ['AIza', 'AQ.'],
     accentColor: '#0071E3',
-    badgeBgClass: 'bg-blue-500/10',
-    badgeTextClass: 'text-blue-700 dark:text-blue-300',
+    badgeBgClass: 'bg-[#0071e3]/12 dark:bg-[#0a84ff]/20',
+    badgeTextClass: 'text-[#0071e3] dark:text-[#0a84ff]',
     docsUrl: 'https://aistudio.google.com/apikey',
   },
   {
@@ -217,8 +217,8 @@ export const AI_PROVIDER_LIST: AIProviderDefinition[] = [
     supportsModelsEndpoint: true,
     keyPrefixes: ['tgp_v1_'],
     accentColor: '#0F62FE',
-    badgeBgClass: 'bg-blue-500/10',
-    badgeTextClass: 'text-blue-700 dark:text-blue-300',
+    badgeBgClass: 'bg-[#0071e3]/12 dark:bg-[#0a84ff]/20',
+    badgeTextClass: 'text-[#0071e3] dark:text-[#0a84ff]',
     docsUrl: 'https://api.together.xyz/settings/api-keys',
   },
   {
@@ -393,8 +393,8 @@ export const AI_PROVIDER_LIST: AIProviderDefinition[] = [
     supportsModelsEndpoint: true,
     keyPrefixes: [],
     accentColor: '#2563EB',
-    badgeBgClass: 'bg-blue-500/10',
-    badgeTextClass: 'text-blue-700 dark:text-blue-300',
+    badgeBgClass: 'bg-[#0071e3]/12 dark:bg-[#0a84ff]/20',
+    badgeTextClass: 'text-[#0071e3] dark:text-[#0a84ff]',
     docsUrl: 'https://open.bigmodel.cn/usercenter/apikeys',
   },
   {

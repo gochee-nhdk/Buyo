@@ -88,7 +88,7 @@ export const QuickNoteVoiceBar: React.FC<QuickNoteVoiceBarProps> = ({
       role="status"
       aria-live="polite"
       className={cn(
-        'mb-2 rounded-[18px] bg-white dark:bg-[#242426] border border-black/[0.08] dark:border-white/[0.12] shadow-[0_6px_20px_rgba(15,23,42,0.08)] dark:shadow-[0_8px_24px_rgba(0,0,0,0.45)] overflow-visible origin-bottom',
+        'mb-2 rounded-[18px] bg-white dark:bg-[#242426] shadow-[0_6px_20px_rgba(15,23,42,0.08)] dark:shadow-[0_8px_24px_rgba(0,0,0,0.45)] overflow-visible origin-bottom',
         isExiting ? 'apple-popover-exit' : 'apple-popover-enter'
       )}
     >
@@ -148,7 +148,7 @@ export const QuickNoteVoiceBar: React.FC<QuickNoteVoiceBarProps> = ({
               aria-expanded={langMenuOpen}
               onClick={() => setLangMenuOpen((prev) => !prev)}
               title={`Ngôn ngữ nhận diện: ${currentLangOption.label}`}
-              className="h-9 sm:h-8 px-2.5 rounded-full bg-[#f5f5f7] dark:bg-[#2c2c2e] hover:bg-[#eaeaee] dark:hover:bg-[#363639] border border-black/[0.06] dark:border-white/[0.1] text-[12px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] inline-flex items-center gap-1 active:scale-95 transition-[background-color,transform] duration-micro ease-spring cursor-pointer disabled:opacity-50 touch-manipulation"
+              className="h-9 sm:h-8 px-2.5 rounded-full bg-[#f5f5f7] dark:bg-[#2c2c2e] hover:bg-[#eaeaee] dark:hover:bg-[#363639] text-[12px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] inline-flex items-center gap-1 active:scale-95 transition-[background-color,transform] duration-micro ease-spring cursor-pointer disabled:opacity-50 touch-manipulation"
             >
               <span>{currentLangOption.shortLabel}</span>
               <SFChevronDown
@@ -165,7 +165,7 @@ export const QuickNoteVoiceBar: React.FC<QuickNoteVoiceBarProps> = ({
                 role="listbox"
                 aria-label="Chọn ngôn ngữ nhập giọng nói"
                 className={cn(
-                  'absolute right-0 bottom-full mb-2 w-[188px] rounded-[16px] bg-white dark:bg-[#242426] border border-black/[0.08] dark:border-white/[0.12] shadow-fm-modal p-1.5 z-50 origin-bottom-right',
+                  'absolute right-0 bottom-full mb-2 w-[188px] rounded-[16px] bg-white dark:bg-[#242426] shadow-fm-modal p-1.5 z-50 origin-bottom-right',
                   isLangMenuExiting ? 'apple-popover-exit' : 'apple-popover-enter'
                 )}
               >
@@ -203,7 +203,7 @@ export const QuickNoteVoiceBar: React.FC<QuickNoteVoiceBarProps> = ({
               type="button"
               onClick={() => onChangeEngine(engine === 'live' ? 'ai' : 'live')}
               className={cn(
-                'h-9 sm:h-8 px-2.5 rounded-full text-[12px] font-semibold inline-flex items-center gap-1 border active:scale-95 transition-[background-color,color,border-color,transform] duration-micro ease-spring cursor-pointer touch-manipulation',
+                'h-9 sm:h-8 px-2.5 rounded-full text-[12px] font-semibold inline-flex items-center gap-1 active:scale-95 transition-[background-color,color,border-color,transform] duration-micro ease-spring cursor-pointer touch-manipulation',
                 engine === 'ai'
                   ? 'bg-[#0071e3] dark:bg-[#0a84ff] text-white border-transparent'
                   : 'bg-[#f5f5f7] dark:bg-[#2c2c2e] text-[#1d1d1f] dark:text-[#f5f5f7] border-black/[0.06] dark:border-white/[0.1] hover:bg-[#eaeaee] dark:hover:bg-[#363639]'

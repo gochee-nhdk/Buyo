@@ -241,7 +241,7 @@ export const LinkDrawerForm: React.FC<LinkDrawerFormProps> = ({
                   type="text"
                   autoFocus
                   placeholder="Nhập tên phân nhóm mới..."
-                  className="w-full min-h-[44px] sm:min-h-0 text-[16px] sm:text-[13px] rounded-xl border border-[#0071e3] dark:border-[#2997ff] bg-[var(--fm-surface-input)] focus:bg-[var(--fm-surface-input-focus)] px-3.5 py-2 text-[#1d1d1f] dark:text-white placeholder:text-[#6e6e73] dark:placeholder:text-[#98989f] focus:outline-none focus:ring-2 focus:ring-[#0071e3]/35 dark:focus:ring-[#2997ff]/35 transition-colors duration-200 ease-spring font-medium shadow-2xs"
+                  className="w-full min-h-[44px] sm:min-h-0 text-[16px] sm:text-[13px] rounded-xl bg-[var(--fm-surface-input)] focus:bg-[var(--fm-surface-input-focus)] px-3.5 py-2 text-[#1d1d1f] dark:text-white placeholder:text-[#6e6e73] dark:placeholder:text-[#98989f] focus:outline-none focus:ring-2 focus:ring-[#0071e3]/35 dark:focus:ring-[#2997ff]/35 transition-colors duration-200 ease-spring font-medium shadow-2xs"
                   value={customCategory}
                   onChange={(e) => {
                     setCustomCategory(e.target.value);
@@ -291,7 +291,7 @@ export const LinkDrawerForm: React.FC<LinkDrawerFormProps> = ({
           <textarea
             id="link-note"
             rows={3}
-            className="w-full text-[16px] sm:text-[13px] rounded-xl border border-[rgba(15,23,42,0.10)] dark:border-white/12 bg-[var(--fm-surface-input)] focus:bg-[var(--fm-surface-input-focus)] p-3 text-[#1d1d1f] dark:text-white hover:border-[rgba(15,23,42,0.20)] dark:hover:border-white/25 focus:outline-none focus:ring-2 focus:ring-[#0071e3]/35 dark:focus:ring-[#2997ff]/35 focus:border-[#0071e3] dark:focus:border-[#2997ff] resize-none transition-colors duration-200 ease-spring placeholder:text-[#6e6e73] dark:placeholder:text-[#98989f] shadow-2xs"
+            className="w-full text-[16px] sm:text-[13px] rounded-xl border-[rgba(15,23,42,0.10)] bg-[var(--fm-surface-input)] focus:bg-[var(--fm-surface-input-focus)] p-3 text-[#1d1d1f] dark:text-white hover:border-[rgba(15,23,42,0.20)] focus:outline-none focus:ring-2 focus:ring-[#0071e3]/35 dark:focus:ring-[#2997ff]/35 resize-none transition-colors duration-200 ease-spring placeholder:text-[#6e6e73] dark:placeholder:text-[#98989f] shadow-2xs"
             placeholder="Ghi chú về cách dùng, chu kỳ báo cáo, hoặc người phụ trách..."
             value={note}
             onChange={(e) => setNote(e.target.value)}
@@ -299,7 +299,7 @@ export const LinkDrawerForm: React.FC<LinkDrawerFormProps> = ({
         </div>
 
         <div className="pt-2">
-          <div className="p-3.5 rounded-2xl border border-black/10 dark:border-white/12 bg-[#f5f5f7] dark:bg-white/[0.04] hover:bg-[#efeff2] dark:hover:bg-white/[0.08] transition-colors duration-180 ease-spring">
+          <div className="p-3.5 rounded-2xl bg-[#f5f5f7] dark:bg-white/[0.04] hover:bg-[#efeff2] dark:hover:bg-white/[0.08] transition-colors duration-180 ease-spring">
             <AppleCheckbox
               checked={favorite}
               onChange={setFavorite}

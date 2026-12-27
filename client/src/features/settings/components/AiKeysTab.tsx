@@ -573,7 +573,7 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
             <div
               key={id}
               title={cap.detail}
-              className="flex flex-col justify-between gap-2 h-full px-3.5 py-3 rounded-[16px] bg-black/[0.025] dark:bg-white/[0.04] border border-black/[0.06] dark:border-white/[0.08] transition-colors duration-180"
+              className="flex flex-col justify-between gap-2 h-full px-3.5 py-3 rounded-[16px] bg-black/[0.025] dark:bg-white/[0.04] transition-colors duration-180"
             >
               <div className="flex items-center justify-between gap-2 min-w-0">
                 <span className="text-[13px] font-semibold tracking-[-0.01em] text-[#1d1d1f] dark:text-[#f5f5f7] truncate">
@@ -676,7 +676,7 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
             </p>
           </div>
         ) : (
-          <div className="rounded-[18px] bg-black/[0.02] dark:bg-white/[0.03] border border-black/[0.06] dark:border-white/[0.08] divide-y divide-black/[0.06] dark:divide-white/[0.08] overflow-hidden">
+          <div className="rounded-[18px] bg-black/[0.02] dark:bg-white/[0.03] divide-y divide-black/[0.06] dark:divide-white/[0.08] overflow-hidden">
             {geminiKeys.map((item, idx) => {
               const isPrimary = idx === 0;
               const isTesting = testingKeyId === item.id || item.status === 'checking';
@@ -959,7 +959,7 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
                   }}
                   placeholder="Dán API Key bất kỳ..."
                   className={cn(
-                    'w-full pl-9 py-2 text-[16px] sm:text-[13px] font-mono rounded-xl bg-white dark:bg-white/10 border outline-none text-[#1d1d1f] dark:text-white placeholder-[#86868b] overflow-hidden text-ellipsis focus-visible:ring-2 transition-colors',
+                    'w-full pl-9 py-2 text-[16px] sm:text-[13px] font-mono rounded-xl bg-white dark:bg-white/10 outline-none text-[#1d1d1f] dark:text-white placeholder-[#86868b] overflow-hidden text-ellipsis focus-visible:ring-2 transition-colors',
                     newKeyInput.length > 0 ? 'pr-20' : 'pr-12',
                     newKeyError
                       ? 'border-[#ff3b30] dark:border-[#ff453a] focus:border-[#ff3b30] dark:focus:border-[#ff453a] focus-visible:ring-[#ff3b30]/25'
@@ -1019,7 +1019,7 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
               <div
                 aria-live="polite"
                 className={cn(
-                  'rounded-2xl px-3.5 py-2.5 border text-[12px] space-y-2.5 transition-colors duration-180',
+                  'rounded-2xl px-3.5 py-2.5 text-[12px] space-y-2.5 transition-colors duration-180',
                   isDiscovering
                     ? 'bg-[#0071e3]/[0.05] dark:bg-[#0a84ff]/[0.08] border-[#0071e3]/20 dark:border-[#0a84ff]/25 text-[#1d1d1f] dark:text-[#f5f5f7]'
                     : discoveryResult?.matched && discoveryResult.status === 'quota_exceeded'
@@ -1076,7 +1076,7 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
                       {getCapabilityPills(discoveryResult.provider, selectedModel || discoveryResult.model).map((cap) => (
                         <span
                           key={cap.id}
-                          className="text-[10.5px] font-medium px-2 py-0.5 rounded-full bg-white/85 dark:bg-black/30 border border-black/[0.06] dark:border-white/[0.1] text-[#1d1d1f] dark:text-[#f5f5f7]"
+                          className="text-[10.5px] font-medium px-2 py-0.5 rounded-full bg-white/85 dark:bg-black/30 text-[#1d1d1f] dark:text-[#f5f5f7]"
                         >
                           {cap.label}
                         </span>

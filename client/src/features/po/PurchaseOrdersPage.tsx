@@ -1916,7 +1916,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
                   <span>Tự động tách NCC, số PO, ngày giao, mã hàng, barcode, số lượng, tổng tiền</span>
                   <span className="hidden sm:inline text-black/20 dark:text-white/20">·</span>
                   <span className="inline-flex items-center gap-1 text-[11.5px] font-medium text-[#1d1d1f]/80 dark:text-[#f5f5f7]/80">
-                    <kbd className="px-1.5 py-0.5 rounded-[6px] bg-[#f5f5f7] dark:bg-[#2c2c2e] border border-black/[0.08] dark:border-white/[0.12] text-[10px] font-semibold font-sans text-[#1d1d1f] dark:text-[#f5f5f7]">
+                    <kbd className="px-1.5 py-0.5 rounded-[6px] bg-[#f5f5f7] dark:bg-[#2c2c2e] text-[10px] font-semibold font-sans text-[#1d1d1f] dark:text-[#f5f5f7]">
                       Ctrl+V
                     </kbd>
                     <span>dán ảnh nhanh</span>
@@ -2287,7 +2287,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
             <button
               type="button"
               onClick={handleCollapseAllVendors}
-              className="hidden sm:inline-flex items-center h-9 px-3 rounded-full liquid-lens-pill text-[12px] font-medium text-[#1d1d1f] dark:text-[#f5f5f7] transform-gpu transition-[transform,background-color,color] duration-140 ease-spring active:duration-75 hover:scale-[1.015] active:scale-[0.96] cursor-pointer whitespace-nowrap select-none"
+              className="inline-flex items-center min-h-[44px] sm:min-h-0 h-9 px-3 rounded-full liquid-lens-pill text-[12px] font-medium text-[#1d1d1f] dark:text-[#f5f5f7] transform-gpu transition-[transform,background-color,color] duration-140 ease-spring active:duration-75 hover:scale-[1.015] active:scale-[0.96] cursor-pointer whitespace-nowrap select-none touch-manipulation"
             >
               Thu gọn tất cả
             </button>

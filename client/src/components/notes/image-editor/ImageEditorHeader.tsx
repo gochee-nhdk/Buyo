@@ -57,7 +57,7 @@ const SPRING_HEADER_BTN =
   'touch-manipulation transition-[transform,opacity,background-color,border-color,color] duration-200 ease-spring hover:scale-[1.06] active:scale-[0.90] cursor-pointer';
 
 const HEADER_ACTION_BTN_CLASS =
-  'w-10 h-10 sm:w-9 sm:h-9 rounded-full items-center justify-center bg-white/10 hover:bg-white/20 text-white/90 hover:text-white border border-white/15 shadow-xs hover:shadow-[0_4px_14px_rgba(255,255,255,0.12)]';
+  'w-10 h-10 sm:w-9 sm:h-9 rounded-full items-center justify-center bg-white/10 hover:bg-white/20 text-white/90 hover:text-white shadow-xs hover:shadow-[0_4px_14px_rgba(255,255,255,0.12)]';
 
 export const ImageEditorHeader: React.FC<ImageEditorHeaderProps> = React.memo(
   ({
@@ -85,7 +85,7 @@ export const ImageEditorHeader: React.FC<ImageEditorHeaderProps> = React.memo(
         {/* Mobile Row 1 (sm:contents restores 3-column desktop grid) */}
         <div className="flex items-center justify-between gap-2 w-full sm:contents">
           <div className="flex items-center gap-2.5 min-w-0 sm:order-1 sm:justify-self-start">
-            <div className="w-8 h-8 rounded-full bg-white/[0.09] border border-white/[0.1] text-white/90 flex items-center justify-center shrink-0">
+            <div className="w-8 h-8 rounded-full bg-white/[0.09] text-white/90 flex items-center justify-center shrink-0">
               <SFPhoto size={15} />
             </div>
             <div className="min-w-0">
@@ -103,7 +103,7 @@ export const ImageEditorHeader: React.FC<ImageEditorHeaderProps> = React.memo(
               type="button"
               onClick={onCopy}
               aria-label="Sao chép ảnh đã chỉnh sửa"
-              className={cn('hidden sm:flex', HEADER_ACTION_BTN_CLASS, SPRING_HEADER_BTN)}
+              className={cn('flex', HEADER_ACTION_BTN_CLASS, SPRING_HEADER_BTN)}
               title="Sao chép ảnh đã chỉnh sửa (Clipboard)"
             >
               <SFSquareOnSquare size={15} />
@@ -125,7 +125,7 @@ export const ImageEditorHeader: React.FC<ImageEditorHeaderProps> = React.memo(
               disabled={isSaving}
               aria-label={isSaving ? 'Đang lưu ảnh' : 'Lưu ảnh đã chỉnh sửa'}
               className={cn(
-                'w-9 h-9 rounded-full flex items-center justify-center text-white bg-[#007AFF] hover:bg-[#0066D6] border border-white/15 shadow-[0_4px_16px_rgba(0,122,255,0.42),inset_0_1px_0.5px_rgba(255,255,255,0.35)] hover:shadow-[0_6px_20px_rgba(0,122,255,0.55),inset_0_1px_0.5px_rgba(255,255,255,0.4)] disabled:opacity-50 disabled:pointer-events-none',
+                'w-9 h-9 rounded-full flex items-center justify-center text-white bg-[#007AFF] hover:bg-[#0066D6] shadow-[0_4px_16px_rgba(0,122,255,0.42),inset_0_1px_0.5px_rgba(255,255,255,0.35)] hover:shadow-[0_6px_20px_rgba(0,122,255,0.55),inset_0_1px_0.5px_rgba(255,255,255,0.4)] disabled:opacity-50 disabled:pointer-events-none',
                 SPRING_HEADER_BTN
               )}
               title={isSaving ? 'Đang lưu...' : 'Lưu ảnh (Ctrl+S)'}
@@ -150,7 +150,7 @@ export const ImageEditorHeader: React.FC<ImageEditorHeaderProps> = React.memo(
         </div>
 
         {/* Mobile Row 2 / Desktop Center Column: Undo, Redo, Ảnh gốc, Clear */}
-        <div className="self-center sm:order-2 sm:justify-self-center flex items-center gap-1 sm:gap-1.5 px-2 py-1 rounded-full bg-[#16161b]/85 border border-white/[0.12] shadow-[0_8px_24px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.12)]">
+        <div className="self-center sm:order-2 sm:justify-self-center flex items-center gap-1 sm:gap-1.5 px-2 py-1 rounded-full bg-[#16161b]/85 shadow-[0_8px_24px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.12)]">
           <button
             type="button"
             onClick={onUndo}

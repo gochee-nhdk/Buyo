@@ -242,4 +242,98 @@ assert.ok(
   'Task 3: AppleDocIcon.tsx and noteHelpers.ts must share a single source of truth in appleDocGlyphs.ts'
 );
 console.log('[PASS] 4-Task PO & Quick Note regression guards verified');
+
+// Buyo V5 Master Overhaul Permanent Regression Guards
+const repoRoot = path.resolve(srcRoot, '..', '..');
+const walkNonTestFiles = (dir: string): string[] => {
+  const results: string[] = [];
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      if (entry.name === '__tests__') continue;
+      results.push(...walkNonTestFiles(full));
+    } else if (
+      /\.(ts|tsx|css)$/.test(entry.name) &&
+      !/\.(test|spec)\.(ts|tsx)$/.test(entry.name)
+    ) {
+      results.push(full);
+    }
+  }
+  return results;
+};
+
+const nonTestFiles = walkNonTestFiles(srcRoot);
+const v5Violations = {
+  transitionAll: [] as string[],
+  reducedMotion: [] as string[],
+  offBrandBlue: [] as string[],
+  rawRangeInput: [] as string[],
+  decorativeRing1: [] as string[],
+};
+
+for (const filePath of nonTestFiles) {
+  const content = fs.readFileSync(filePath, 'utf8');
+  const rel = path.relative(srcRoot, filePath).replace(/\\/g, '/');
+
+  if (/\btransition-all\b/.test(content)) {
+    v5Violations.transitionAll.push(rel);
+  }
+  if (
+    /@media\s*\(\s*prefers-reduced-motion/i.test(content) ||
+    /matchMedia\s*\([^)]*prefers-reduced-motion/i.test(content) ||
+    /\bmotion-reduce:/.test(content)
+  ) {
+    v5Violations.reducedMotion.push(rel);
+  }
+  if (/\b(?:bg|text|border|ring|from|to|via)-blue-(?:500|600|700)\b/.test(content)) {
+    v5Violations.offBrandBlue.push(rel);
+  }
+  if (/<input\b[^>]*type=["']range["']/.test(content)) {
+    v5Violations.rawRangeInput.push(rel);
+  }
+  if (/(?<![:\-\w])ring-1(?![\-\w])/.test(content)) {
+    v5Violations.decorativeRing1.push(rel);
+  }
+}
+
+assert.strictEqual(
+  v5Violations.transitionAll.length,
+  0,
+  `Buyo V5: Zero transition-all allowed in client/src/ (found: ${v5Violations.transitionAll.join(', ')})`
+);
+assert.strictEqual(
+  v5Violations.reducedMotion.length,
+  0,
+  `Buyo V5: Zero prefers-reduced-motion / motion-reduce: allowed in client/src/ (found: ${v5Violations.reducedMotion.join(', ')})`
+);
+assert.strictEqual(
+  v5Violations.offBrandBlue.length,
+  0,
+  `Buyo V5: Zero off-brand blue-500/600/700 classes allowed in client/src/ (found: ${v5Violations.offBrandBlue.join(', ')})`
+);
+assert.strictEqual(
+  v5Violations.rawRangeInput.length,
+  0,
+  `Buyo V5: Zero raw <input type="range"> allowed in client/src/; use AppleSlider (found: ${v5Violations.rawRangeInput.join(', ')})`
+);
+assert.strictEqual(
+  v5Violations.decorativeRing1.length,
+  0,
+  `Buyo V5: Zero decorative ring-1 outlines allowed in client/src/ (found: ${v5Violations.decorativeRing1.join(', ')})`
+);
+
+const rootVercel = fs.readFileSync(path.join(repoRoot, 'vercel.json'), 'utf8');
+const clientVercel = fs.readFileSync(path.join(repoRoot, 'client', 'vercel.json'), 'utf8');
+assert.ok(
+  rootVercel.includes("object-src 'none'") && clientVercel.includes("object-src 'none'"),
+  "Buyo V5: Both vercel.json and client/vercel.json must enforce CSP object-src 'none'"
+);
+
+const gitignore = fs.readFileSync(path.join(repoRoot, '.gitignore'), 'utf8');
+assert.ok(
+  /^Microsoft\/$/m.test(gitignore),
+  'Buyo V5: .gitignore must ignore accidental PowerShell Microsoft/ cache directory'
+);
+
+console.log('[PASS] Buyo V5 Master Overhaul permanent regression guards verified');
 console.log('=== ALL 5-DEFECT & 120 FPS PROMOTION REGRESSION TESTS PASSED ===');

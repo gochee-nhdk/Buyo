@@ -34,7 +34,7 @@ export const AppleNotesBadge: React.FC<{ size?: number; className?: string }> = 
   const gradientId = React.useId();
   return (
     <div
-      className={`inline-flex items-center justify-center shrink-0 rounded-[6px] overflow-hidden shadow-2xs border border-black/10 dark:border-white/20 ${className}`}
+      className={`inline-flex items-center justify-center shrink-0 rounded-[6px] overflow-hidden shadow-2xs ${className}`}
       style={{ width: size, height: size }}
     >
       <svg width={size} height={size} viewBox="0 0 20 20" fill="none" aria-hidden="true">

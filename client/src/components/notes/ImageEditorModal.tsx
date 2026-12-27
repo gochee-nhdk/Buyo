@@ -24,6 +24,7 @@ import {
 } from '@/components/ui/AppleIcon';
 import { downloadImage, copyImageToClipboard } from '@/services/noteImageService';
 import { ConfirmDeleteDialog } from '@/components/ui/ConfirmDeleteDialog';
+import { AppleSlider } from '@/components/ui/AppleSlider';
 import { motionTokens } from '@/lib/motion';
 import { useAnimatedPresence } from '@/hooks/useAnimatedPresence';
 import { useMobileVisualViewport } from '@/hooks/useMobileVisualViewport';
@@ -2679,7 +2680,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
               : undefined
           }
           className={cn(
-            "relative shrink-0 rounded-[11px] shadow-[0_20px_70px_rgba(0,0,0,0.85)] ring-1 ring-white/15 will-change-[transform,opacity]",
+            "relative shrink-0 rounded-[11px] shadow-[0_20px_70px_rgba(0,0,0,0.85)] will-change-[transform,opacity]",
             isSpacePanning && "pointer-events-none",
             !imgLoaded || !displaySize
               ? "opacity-0"
@@ -2790,7 +2791,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
               <div
                 ref={inlineToolbarRef}
                 className={cn(
-                  'absolute z-30 flex items-center gap-1 h-7 px-1.5 rounded-full bg-[#1c1c1e] border border-white/18 shadow-[0_8px_24px_rgba(0,0,0,0.36),inset_0_1px_0_rgba(255,255,255,0.22)] text-white w-max antialiased origin-bottom',
+                  'absolute z-30 flex items-center gap-1 h-7 px-1.5 rounded-full bg-[#1c1c1e] shadow-[0_8px_24px_rgba(0,0,0,0.36),inset_0_1px_0_rgba(255,255,255,0.22)] text-white w-max antialiased origin-bottom',
                   alignToolbarRight ? 'right-0' : 'left-0',
                   flipToolbarBelow
                     ? 'top-full mt-2 origin-top apple-popover-tl'
@@ -2873,7 +2874,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                 <div
                   ref={inlineFrameRef}
                   style={{ width: clampedFrameWidth }}
-                  className="relative z-10 rounded-[10px] border-[1.5px] border-[#0A84FF] bg-transparent px-2.5 py-1.5 shadow-[0_0_0_1px_rgba(255,255,255,0.75),0_4px_16px_rgba(10,132,255,0.18)] apple-inline-text-enter"
+                  className="relative z-10 rounded-[10px] bg-transparent px-2.5 py-1.5 shadow-[0_0_0_1px_rgba(255,255,255,0.75),0_4px_16px_rgba(10,132,255,0.18)] apple-inline-text-enter"
                 >
                   {/* Generous Invisible Perimeter Edge Drag Strips - grab ANY border edge to move smoothly */}
                   <div
@@ -3037,7 +3038,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                     title="Kéo để chỉnh chiều rộng khung (nhấp đúp để tự vừa chữ)"
                     className="group absolute -right-[9px] top-1/2 -translate-y-1/2 w-[18px] h-[28px] flex items-center justify-center cursor-ew-resize z-20 touch-none"
                   >
-                    <span className="w-[4.5px] h-[15px] rounded-full !bg-white border-[1.5px] border-[#0A84FF] shadow-[0_1px_4px_rgba(0,0,0,0.26)] transition-transform duration-150 ease-spring group-hover:scale-y-115 group-hover:scale-x-110 group-active:scale-95" />
+                    <span className="w-[4.5px] h-[15px] rounded-full !bg-white shadow-[0_1px_4px_rgba(0,0,0,0.26)] transition-transform duration-150 ease-spring group-hover:scale-y-115 group-hover:scale-x-110 group-active:scale-95" />
                   </div>
 
                   {/* Bottom-Right Corner Scale Handle (generous 22×22px hit zone wrapping crisp 11px Apple white knob) */}
@@ -3070,7 +3071,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
         )}
       >
         <div className="flex items-center justify-center gap-2 sm:gap-2.5 flex-wrap max-w-[calc(100vw-24px)]">
-        <div className="flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-full bg-[#1c1c1e] dark:bg-white/[0.08] border border-white/15 shadow-[0_20px_60px_rgba(0,0,0,0.65),inset_0_1px_0.5px_rgba(255,255,255,0.28)] text-white flex-nowrap overflow-x-auto scrollbar-none max-w-full justify-start sm:flex-wrap sm:overflow-visible sm:justify-center touch-pan-x">
+        <div className="flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-full bg-[#1c1c1e] dark:bg-white/[0.08] shadow-[0_20px_60px_rgba(0,0,0,0.65),inset_0_1px_0.5px_rgba(255,255,255,0.28)] text-white flex-nowrap overflow-x-auto scrollbar-none max-w-full justify-start sm:flex-wrap sm:overflow-visible sm:justify-center touch-pan-x">
           {/* Primary Markup Tools - Uniform h-8 w-8 Circular Controls */}
           <div className="flex items-center gap-0.5">
             {/* Tool 1: Con trỏ chọn & di chuyển (Select) */}
@@ -3357,7 +3358,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                     }}
                   >
                     <div
-                      className="w-full h-full rounded-full border border-black/30 dark:border-white/30 shadow-inner"
+                      className="w-full h-full rounded-full shadow-inner"
                       style={{ backgroundColor: selectedColor }}
                     />
                   </div>
@@ -3373,7 +3374,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                         }
                       }}
                       className={cn(
-                        "w-[292px] rounded-[20px] bg-[#1c1c1e] border border-white/15 shadow-[0_24px_64px_rgba(0,0,0,0.72),inset_0_1px_0_rgba(255,255,255,0.18)] p-3.5 space-y-3 text-white font-sans select-none",
+                        "w-[292px] rounded-[20px] bg-[#1c1c1e] shadow-[0_24px_64px_rgba(0,0,0,0.72),inset_0_1px_0_rgba(255,255,255,0.18)] p-3.5 space-y-3 text-white font-sans select-none",
                         colorPickerPresence.isExiting ? "apple-picker-close-up" : "apple-picker-open-up"
                       )}
                     >
@@ -3394,12 +3395,12 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                               aria-label={`Chọn màu ${col.name}`}
                               aria-pressed={isSelected}
                               className={cn(
-                                "w-[22px] h-[22px] rounded-full relative flex items-center justify-center border",
+                                "w-[22px] h-[22px] rounded-full relative flex items-center justify-center",
                                 SPRING_SWATCH_BTN,
                                 isSelected
                                   ? "border-white ring-[2px] ring-[#0A84FF] ring-offset-[2px] ring-offset-[#18181d] shadow-[0_0_10px_rgba(10,132,255,0.45)]"
                                   : isDarkSwatch
-                                  ? "border-white/35 ring-1 ring-inset ring-white/15 hover:scale-110 hover:border-white/65"
+                                  ? "border-white/35 hover:scale-110 hover:border-white/65"
                                   : "border-white/20 hover:scale-110 hover:border-white/55"
                               )}
                               style={{ backgroundColor: col.hex }}
@@ -3429,11 +3430,11 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                           title="Mở bảng màu quang phổ"
                         >
                           <span
-                            className="w-full h-full rounded-[8px] border border-black/25 shadow-[inset_0_1px_1px_rgba(255,255,255,0.22)] block"
+                            className="w-full h-full rounded-[8px] shadow-[inset_0_1px_1px_rgba(255,255,255,0.22)] block"
                             style={{ backgroundColor: selectedColor }}
                           />
                         </button>
-                        <div className="flex-1 flex items-center gap-1 h-8 px-2.5 rounded-[10px] bg-white/[0.08] border border-white/12 focus-within:border-[#0A84FF] focus-within:bg-white/[0.11] focus-within:ring-2 focus-within:ring-[#0A84FF]/30 transition-[background-color,border-color] duration-180 ease-spring">
+                        <div className="flex-1 flex items-center gap-1 h-8 px-2.5 rounded-[10px] bg-white/[0.08] focus-within:border-[#0A84FF] focus-within:bg-white/[0.11] focus-within:ring-2 focus-within:ring-[#0A84FF]/30 transition-[background-color,border-color] duration-180 ease-spring">
                           <span className="text-[12px] font-sans font-semibold text-white/55 select-none">
                             #
                           </span>
@@ -3485,7 +3486,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                             }}
                             aria-label="Hút màu từ màn hình"
                             className={cn(
-                              "w-8 h-8 rounded-[10px] flex items-center justify-center shrink-0 bg-white/[0.08] hover:bg-white/[0.16] border border-white/12 text-[#5AC8FA]",
+                              "w-8 h-8 rounded-[10px] flex items-center justify-center shrink-0 bg-white/[0.08] hover:bg-white/[0.16] text-[#5AC8FA]",
                               SPRING_ICON_BTN
                             )}
                             title="Hút màu từ màn hình"
@@ -3539,22 +3540,14 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                       }}
                     />
                   </div>
-                  <input
-                    type="range"
+                  <AppleSlider
+                    tone="dark"
                     aria-label="Kích thước nét vẽ"
                     min={1}
                     max={40}
                     value={selectedStrokeWidth}
-                    onInput={(e) => {
-                      const val = Number((e.target as HTMLInputElement).value);
-                      handleStrokeWidthChange(val);
-                    }}
-                    onChange={(e) => handleStrokeWidthChange(Number(e.target.value))}
-                    style={{
-                      background: `linear-gradient(to right, #007AFF 0%, #007AFF ${strokeSliderPct}%, rgba(255,255,255,0.22) ${strokeSliderPct}%, rgba(255,255,255,0.22) 100%)`,
-                    }}
-                    className={cn("w-20 sm:w-24", APPLE_SLIDER_CLASS)}
-                    title={`Kích thước nét vẽ: ${selectedStrokeWidth}px`}
+                    onChange={(val) => handleStrokeWidthChange(val)}
+                    className="w-20 sm:w-24"
                   />
                   <span
                     ref={strokeWidthDisplayRef}
@@ -3599,7 +3592,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                         aria-label="Chọn phông chữ"
                         onMouseDown={(e) => e.preventDefault()}
                         className={cn(
-                          "absolute bottom-full mb-2.5 left-0 w-64 rounded-[18px] bg-[#1c1c1e] border border-white/[0.14] shadow-[0_22px_54px_-8px_rgba(0,0,0,0.72),0_6px_18px_rgba(0,0,0,0.35),inset_0_1px_0.5px_rgba(255,255,255,0.14)] p-1.5 z-50 text-white select-none",
+                          "absolute bottom-full mb-2.5 left-0 w-64 rounded-[18px] bg-[#1c1c1e] shadow-[0_22px_54px_-8px_rgba(0,0,0,0.72),0_6px_18px_rgba(0,0,0,0.35),inset_0_1px_0.5px_rgba(255,255,255,0.14)] p-1.5 z-50 text-white select-none",
                           fontDropdownPresence.isExiting ? "apple-popover-close-bl" : "apple-popover-bl"
                         )}
                       >
@@ -3937,7 +3930,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                     {fontSizePresence.shouldRender && (
                       <div
                         className={cn(
-                          "absolute bottom-full right-0 mb-2.5 w-[268px] p-3.5 rounded-[20px] bg-[#1c1c1e]/96 border border-white/14 shadow-[0_24px_56px_rgba(0,0,0,0.72),inset_0_0.5px_0_rgba(255,255,255,0.16)] z-50 select-none",
+                          "absolute bottom-full right-0 mb-2.5 w-[268px] p-3.5 rounded-[20px] bg-[#1c1c1e]/96 shadow-[0_24px_56px_rgba(0,0,0,0.72),inset_0_0.5px_0_rgba(255,255,255,0.16)] z-50 select-none",
                           fontSizePresence.isExiting ? "apple-picker-close-up" : "apple-picker-open-up"
                         )}
                       >
@@ -3951,19 +3944,16 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                         </div>
 
                         {/* Smooth Apple Scrub Slider (8px - 240px, unlimited via direct input or +) */}
-                        <div className="flex items-center gap-2.5 px-2.5 py-2 rounded-[12px] bg-white/[0.05] border border-white/[0.07] mb-3">
+                        <div className="flex items-center gap-2.5 px-2.5 py-2 rounded-[12px] bg-white/[0.06] mb-3">
                           <span className="text-[10px] font-medium text-white/48 tabular-nums">8</span>
-                          <input
-                            type="range"
+                          <AppleSlider
+                            tone="dark"
                             aria-label="Thanh trượt cỡ chữ nhanh"
                             min={FONT_SLIDER_MIN}
                             max={FONT_SLIDER_MAX}
                             value={Math.min(FONT_SLIDER_MAX, Math.max(FONT_SLIDER_MIN, selectedFontSize))}
-                            onChange={(e) => handleFontSizeChange(Number(e.target.value))}
-                            style={{
-                              background: `linear-gradient(to right, #0A84FF 0%, #0A84FF ${fontSliderPct}%, rgba(255,255,255,0.20) ${fontSliderPct}%, rgba(255,255,255,0.20) 100%)`,
-                            }}
-                            className={cn("flex-1", APPLE_SLIDER_CLASS)}
+                            onChange={(val) => handleFontSizeChange(val)}
+                            className="flex-1"
                           />
                           <span className="text-[10px] font-medium text-white/48 tabular-nums">240+</span>
                         </div>

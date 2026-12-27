@@ -80,7 +80,7 @@ export const SegmentedNavigation: React.FC<SegmentedNavigationProps> = ({
       className={cn(
         'touch-manipulation p-[3px] items-center relative select-none rounded-pill h-[36px] gap-[2px]',
         forceDark
-          ? 'bg-[#2c2c2e] border border-white/[0.08]'
+          ? 'bg-[#2c2c2e]'
           : 'liquid-glass-segmented-track',
         fullWidth
           ? 'flex w-full max-w-full'

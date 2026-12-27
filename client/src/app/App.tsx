@@ -183,26 +183,12 @@ function WorkspaceDataBootstrap() {
 
 function LowPowerSync() {
   const lowPowerMode = useUiStore((state) => state.lowPowerMode);
-  const respectSystemReducedMotion = useUiStore((state) => state.respectSystemReducedMotion);
 
   useEffect(() => {
     const root = document.documentElement;
-    const mq =
-      typeof window !== 'undefined' && window.matchMedia
-        ? window.matchMedia('(prefers-reduced-motion: reduce)')
-        : null;
-    const apply = () => {
-      const effectiveLowPower =
-        lowPowerMode || (respectSystemReducedMotion && Boolean(mq?.matches));
-      root.setAttribute('data-low-power', effectiveLowPower ? 'true' : 'false');
-    };
-    apply();
-    if (!mq || !respectSystemReducedMotion) return;
-    mq.addEventListener?.('change', apply);
-    return () => {
-      mq.removeEventListener?.('change', apply);
-    };
-  }, [lowPowerMode, respectSystemReducedMotion]);
+    // Always-On 60-120 FPS Motion Policy: only honor explicit in-app lowPowerMode
+    root.setAttribute('data-low-power', lowPowerMode ? 'true' : 'false');
+  }, [lowPowerMode]);
 
   return null;
 }
@@ -221,7 +207,7 @@ function UpdateAvailableToast({
   return (
     <div
       onClick={(e) => e.stopPropagation()}
-      className={`flex items-center justify-center max-w-full min-w-0 transition-[padding] duration-260 ease-spring ${
+      className={`flex items-center justify-center max-w-full min-w-0 transition-[transform,opacity] duration-modal ease-spring ${
         isUpdating ? 'px-2 py-0.5' : ''
       }`}
     >

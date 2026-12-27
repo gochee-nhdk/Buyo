@@ -81,7 +81,7 @@ export const ContextualLoading: React.FC<ContextualLoadingProps> = ({
   className
 }) => {
   return (
-    <div role="status" aria-live="polite" className={cn('p-6 rounded-lg-panel border border-fm-blue/20 dark:border-fm-sky/20 bg-fm-blue/5 dark:bg-fm-sky/10 text-center space-y-3', className)}>
+    <div role="status" aria-live="polite" className={cn('p-6 rounded-lg-panel bg-fm-blue/5 dark:bg-fm-sky/10 text-center space-y-3', className)}>
       <div className="flex justify-center">
         <SFArrowClockwise size={24} aria-hidden="true" className="text-fm-blue dark:text-fm-sky animate-spin" />
       </div>

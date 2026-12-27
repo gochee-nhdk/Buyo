@@ -42,7 +42,7 @@ const LockModeSwitcher: React.FC<{
       role="tablist"
       aria-label="Chọn phương thức khóa bảo vệ"
       onClick={(e) => e.stopPropagation()}
-      className="relative grid grid-cols-2 p-1 rounded-full bg-black/[0.055] dark:bg-[#161618] border border-black/[0.05] dark:border-white/[0.1] dark:shadow-[inset_0_1px_2px_rgba(0,0,0,0.55)] select-none"
+      className="relative grid grid-cols-2 p-1 rounded-full bg-black/[0.055] dark:bg-[#161618] dark:shadow-[inset_0_1px_2px_rgba(0,0,0,0.55)] select-none"
     >
       <span
         ref={pillRef}
@@ -278,7 +278,7 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
             Toàn bộ dữ liệu (Liên kết, Tài khoản, Cửa hàng, Ghi chú, Việc cần làm và API Key) được lưu hoàn toàn cục bộ trong <strong className="text-[#1d1d1f] dark:text-white font-semibold">IndexedDB của trình duyệt</strong> - không gửi dữ liệu lên tài khoản đám mây. Bạn toàn quyền kiểm soát bằng cách <strong className="text-[#1d1d1f] dark:text-white font-semibold">Xuất / Nhập file <code>.buyobackup</code> hoặc Excel</strong> tại tab Sao lưu.
           </p>
 
-          <div className="rounded-[16px] p-3.5 bg-white/70 dark:bg-black/30 border border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between flex-wrap gap-2">
+          <div className="rounded-[16px] p-3.5 bg-white/70 dark:bg-black/30 flex items-center justify-between flex-wrap gap-2">
             <div className="text-[12.5px] text-[#1d1d1f] dark:text-[#f5f5f7]">
               {isAutoSyncing
                 ? 'Đang cập nhật snapshot an toàn cục bộ...'
@@ -474,7 +474,7 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
             Buyo là không gian làm việc và quản lý mua hàng (PO) nội bộ dành cho mọi doanh nghiệp theo kiến trúc Local-First - không thu thập hay lưu trữ dữ liệu vận hành, đơn hàng hay hồ sơ doanh nghiệp trên máy chủ trung tâm. Bạn có thể xem chi tiết Chính sách bảo mật, Điều khoản sử dụng hoặc tắt đo lường hiệu năng ẩn danh bất cứ lúc nào.
           </p>
 
-          <div className="rounded-[16px] p-3.5 bg-black/[0.025] dark:bg-white/[0.04] border border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between gap-4">
+          <div className="rounded-[16px] p-3.5 bg-black/[0.025] dark:bg-white/[0.04] flex items-center justify-between gap-4">
             <div className="space-y-0.5 min-w-0">
               <div className="text-[13px] font-medium text-[#1d1d1f] dark:text-white">
                 Đo lường hiệu năng ẩn danh (Vercel Analytics)
@@ -522,7 +522,7 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
           }}
           zIndex={10020}
           title="Kích hoạt khóa lưu trữ vĩnh viễn"
-          contentClassName="w-full max-w-lg p-6 rounded-[24px] bg-white dark:bg-[#1c1c1e] border border-black/10 dark:border-white/12 shadow-2xl space-y-4"
+          contentClassName="w-full max-w-lg p-6 rounded-[24px] bg-white dark:bg-[#1c1c1e] shadow-2xl space-y-4"
         >
           <div className="flex items-center gap-3 text-[#1d1d1f] dark:text-white">
             <div className="w-11 h-11 rounded-2xl bg-[#0071e3]/10 dark:bg-[#2997ff]/15 text-[#0071e3] dark:text-[#2997ff] flex items-center justify-center">
@@ -538,11 +538,11 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
             Trình duyệt yêu cầu website phải đạt một mức tin cậy tối thiểu trước khi tự động cấp quyền <strong>Lưu Trữ Kiên Cố (Persistent Storage)</strong> để tránh các trang web lạ lạm dụng ổ cứng:
           </p>
 
-          <div className="p-4 rounded-2xl bg-black/[0.03] dark:bg-white/[0.04] border border-black/5 dark:border-white/5 space-y-3">
+          <div className="p-4 rounded-2xl bg-black/[0.03] dark:bg-white/[0.04] space-y-3">
             <div className="flex items-start gap-2.5">
               <span className="w-5 h-5 rounded-full bg-[#0071e3] text-white flex items-center justify-center text-xs font-bold shrink-0 mt-0.5">1</span>
               <p className="text-[12.5px] text-[#1d1d1f] dark:text-white leading-normal">
-                <strong>Đánh dấu trang (Bookmark):</strong> Nhấn phím <kbd className="px-1.5 py-0.5 rounded bg-white dark:bg-black/30 border border-black/10 font-mono text-[11px] font-bold">Ctrl + D</kbd> (hoặc <kbd className="px-1.5 py-0.5 rounded bg-white dark:bg-black/30 border border-black/10 font-mono text-[11px] font-bold">⌘ + D</kbd> trên Mac) để lưu địa chỉ web này vào thanh dấu trang. Đây là cách nhanh nhất để Chrome &amp; Edge duyệt quyền lưu vĩnh viễn 100%.
+                <strong>Đánh dấu trang (Bookmark):</strong> Nhấn phím <kbd className="px-1.5 py-0.5 rounded bg-white dark:bg-black/30 font-mono text-[11px] font-bold">Ctrl + D</kbd> (hoặc <kbd className="px-1.5 py-0.5 rounded bg-white dark:bg-black/30 font-mono text-[11px] font-bold">⌘ + D</kbd> trên Mac) để lưu địa chỉ web này vào thanh dấu trang. Đây là cách nhanh nhất để Chrome &amp; Edge duyệt quyền lưu vĩnh viễn 100%.
               </p>
             </div>
 
@@ -745,7 +745,7 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
                       setPinMismatch(false);
                     }}
                     placeholder="Nhập Passphrase mới (≥ 8 ký tự)"
-                    className="w-full pl-3.5 pr-12 py-2.5 rounded-[14px] text-[16px] sm:text-[13.5px] overflow-hidden text-ellipsis bg-[#f5f5f7] dark:bg-white/[0.08] border border-black/[0.1] dark:border-white/[0.14] text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#86868b] dark:placeholder:text-[#98989f] outline-none focus:outline-none focus:border-[#0071e3] dark:focus:border-[#2997ff] focus:ring-3 focus:ring-[#0071e3]/20 transition-colors duration-150"
+                    className="w-full pl-3.5 pr-12 py-2.5 rounded-[14px] text-[16px] sm:text-[13.5px] overflow-hidden text-ellipsis bg-[#f5f5f7] dark:bg-white/[0.08] text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#86868b] dark:placeholder:text-[#98989f] outline-none focus:outline-none focus:ring-3 focus:ring-[#0071e3]/20 transition-colors duration-150"
                   />
                   <button
                     type="button"
@@ -770,7 +770,7 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
                       setPinMismatch(false);
                     }}
                     placeholder="Nhập lại Passphrase để xác nhận"
-                    className="w-full pl-3.5 pr-12 py-2.5 rounded-[14px] text-[16px] sm:text-[13.5px] overflow-hidden text-ellipsis bg-[#f5f5f7] dark:bg-white/[0.08] border border-black/[0.1] dark:border-white/[0.14] text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#86868b] dark:placeholder:text-[#98989f] outline-none focus:outline-none focus:border-[#0071e3] dark:focus:border-[#2997ff] focus:ring-3 focus:ring-[#0071e3]/20 transition-colors duration-150"
+                    className="w-full pl-3.5 pr-12 py-2.5 rounded-[14px] text-[16px] sm:text-[13.5px] overflow-hidden text-ellipsis bg-[#f5f5f7] dark:bg-white/[0.08] text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#86868b] dark:placeholder:text-[#98989f] outline-none focus:outline-none focus:ring-3 focus:ring-[#0071e3]/20 transition-colors duration-150"
                   />
                   <button
                     type="button"
@@ -1002,7 +1002,7 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
                       setPinRemoveMismatch(false);
                     }}
                     placeholder="Nhập Passphrase hiện tại..."
-                    className="w-full pl-3.5 pr-12 py-2.5 rounded-[14px] text-[16px] sm:text-[13.5px] overflow-hidden text-ellipsis bg-[#f5f5f7] dark:bg-white/[0.08] border border-black/[0.1] dark:border-white/[0.14] text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#86868b] dark:placeholder:text-[#98989f] outline-none focus:outline-none focus:border-[#ff3b30] dark:focus:border-[#ff453a] focus:ring-3 focus:ring-[#ff3b30]/20 transition-colors duration-150"
+                    className="w-full pl-3.5 pr-12 py-2.5 rounded-[14px] text-[16px] sm:text-[13.5px] overflow-hidden text-ellipsis bg-[#f5f5f7] dark:bg-white/[0.08] text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#86868b] dark:placeholder:text-[#98989f] outline-none focus:outline-none focus:ring-3 focus:ring-[#ff3b30]/20 transition-colors duration-150"
                   />
                   <button
                     type="button"
@@ -1218,7 +1218,7 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
                       setOldPinMismatch(false);
                     }}
                     placeholder="Nhập Passphrase hiện tại..."
-                    className="w-full pl-3.5 pr-12 py-2.5 rounded-[14px] text-[16px] sm:text-[13.5px] overflow-hidden text-ellipsis bg-[#f5f5f7] dark:bg-white/[0.08] border border-black/[0.1] dark:border-white/[0.14] text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#86868b] dark:placeholder:text-[#98989f] outline-none focus:outline-none focus:border-[#0071e3] dark:focus:border-[#2997ff] focus:ring-3 focus:ring-[#0071e3]/20 transition-colors duration-150"
+                    className="w-full pl-3.5 pr-12 py-2.5 rounded-[14px] text-[16px] sm:text-[13.5px] overflow-hidden text-ellipsis bg-[#f5f5f7] dark:bg-white/[0.08] text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#86868b] dark:placeholder:text-[#98989f] outline-none focus:outline-none focus:ring-3 focus:ring-[#0071e3]/20 transition-colors duration-150"
                   />
                   <button
                     type="button"
@@ -1349,7 +1349,7 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
           zIndex={10030}
           title="Mã khôi phục khẩn cấp (Recovery Key)"
           overlayClassName="p-4"
-          contentClassName="w-full max-w-[420px] p-6 rounded-[28px] bg-white dark:bg-[#1c1c1e] border border-black/[0.08] dark:border-white/[0.12] shadow-[0_24px_60px_rgba(0,0,0,0.18),0_2px_8px_rgba(0,0,0,0.06)] dark:shadow-[0_24px_60px_rgba(0,0,0,0.72),0_2px_8px_rgba(0,0,0,0.32)] space-y-5"
+          contentClassName="w-full max-w-[420px] p-6 rounded-[28px] bg-white dark:bg-[#1c1c1e] shadow-[0_24px_60px_rgba(0,0,0,0.18),0_2px_8px_rgba(0,0,0,0.06)] dark:shadow-[0_24px_60px_rgba(0,0,0,0.72),0_2px_8px_rgba(0,0,0,0.32)] space-y-5"
         >
           <div className="flex items-start gap-3.5">
             <div className="w-11 h-11 rounded-[14px] bg-[#0071e3]/[0.12] dark:bg-[#0a84ff]/[0.18] text-[#0071e3] dark:text-[#409cff] flex items-center justify-center shrink-0">
@@ -1365,7 +1365,7 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
             </div>
           </div>
 
-          <div className="px-4 py-4 rounded-[16px] bg-[#f5f5f7] dark:bg-[#2c2c2e]/85 border border-black/[0.07] dark:border-white/[0.1] text-center">
+          <div className="px-4 py-4 rounded-[16px] bg-[#f5f5f7] dark:bg-[#2c2c2e]/85 text-center">
             <code className="text-[15.5px] font-mono font-semibold tracking-[0.06em] tabular-nums text-[#1d1d1f] dark:text-[#f5f5f7] select-all">
               {generatedRecoveryKey}
             </code>
@@ -1404,7 +1404,7 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
           zIndex={10030}
           title={legalModal === 'privacy' ? 'Chính sách bảo mật' : 'Điều khoản sử dụng'}
           overlayClassName="p-4"
-          contentClassName="w-full max-w-lg max-h-[82dvh] overflow-y-auto p-6 rounded-[24px] bg-white dark:bg-[#1c1c1e] border border-black/10 dark:border-white/12 shadow-2xl space-y-4"
+          contentClassName="w-full max-w-lg max-h-[82dvh] overflow-y-auto p-6 rounded-[24px] bg-white dark:bg-[#1c1c1e] shadow-2xl space-y-4"
         >
           {legalModal === 'privacy' ? (
             <div className="space-y-3 text-[13px] text-[#555558] dark:text-[#a1a1a6] leading-relaxed">

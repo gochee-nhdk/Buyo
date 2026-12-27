@@ -309,7 +309,7 @@ export const CropOverlay: React.FC<CropOverlayProps> = React.memo(
               width: `${widthPct}%`,
               height: `${heightPct}%`,
             }}
-            className="absolute border border-white/95 shadow-[0_0_0_1px_rgba(0,0,0,0.32)]"
+            className="absolute shadow-[0_0_0_1px_rgba(0,0,0,0.32)]"
           >
             {/* Subtle Rule-of-Thirds grid lines - smoothly revealed while dragging/resizing */}
             <div
@@ -330,7 +330,7 @@ export const CropOverlay: React.FC<CropOverlayProps> = React.memo(
               <span
                 ref={dimensionPillRef}
                 className={cn(
-                  'inline-flex items-center px-2.5 py-0.5 rounded-full bg-black/70 border border-white/20 text-white text-[11px] font-mono font-medium tabular-nums tracking-tight whitespace-nowrap shadow-[0_4px_14px_rgba(0,0,0,0.38),inset_0_1px_0_rgba(255,255,255,0.22)] transition-transform duration-micro ease-spring',
+                  'inline-flex items-center px-2.5 py-0.5 rounded-full bg-black/70 text-white text-[11px] font-mono font-medium tabular-nums tracking-tight whitespace-nowrap shadow-[0_4px_14px_rgba(0,0,0,0.38),inset_0_1px_0_rgba(255,255,255,0.22)] transition-transform duration-micro ease-spring',
                   isDragging && 'scale-105 bg-black/75 border-white/30'
                 )}
               >

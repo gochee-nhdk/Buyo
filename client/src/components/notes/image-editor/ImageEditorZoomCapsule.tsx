@@ -17,7 +17,7 @@ export const ImageEditorZoomCapsule: React.FC<ImageEditorZoomCapsuleProps> = Rea
     return (
       <div
         onMouseDown={(e) => e.stopPropagation()}
-        className="flex items-center gap-0.5 h-[44px] px-1.5 rounded-full bg-[#1c1c1e] dark:bg-white/[0.10] border border-white/15 shadow-[0_20px_60px_rgba(0,0,0,0.65),inset_0_1px_0.5px_rgba(255,255,255,0.28)] text-white font-sans select-none shrink-0"
+        className="flex items-center gap-0.5 h-[44px] px-1.5 rounded-full bg-[#1c1c1e] dark:bg-white/[0.10] shadow-[0_20px_60px_rgba(0,0,0,0.65),inset_0_1px_0.5px_rgba(255,255,255,0.28)] text-white font-sans select-none shrink-0"
       >
         <button
           type="button"

@@ -50,7 +50,7 @@ const createEmptyRow = (): DraftItemRow => ({
 });
 
 const SKU_INPUT_CLASS =
-  'w-full h-9 px-2.5 rounded-[10px] border border-[rgba(15,23,42,0.10)] dark:border-white/12 bg-[var(--fm-surface-input)] hover:border-[rgba(15,23,42,0.20)] dark:hover:border-white/25 focus:bg-[var(--fm-surface-input-focus)] focus:border-[#0071e3] dark:focus:border-[#2997ff] focus:ring-2 focus:ring-[#0071e3]/35 dark:focus:ring-[#2997ff]/35 focus:outline-none text-[16px] sm:text-[13px] text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#6e6e73] dark:placeholder:text-[#98989f] transition-[background-color,border-color] duration-hover ease-spring';
+  'w-full h-9 px-2.5 rounded-[10px] border-[rgba(15,23,42,0.10)] bg-[var(--fm-surface-input)] hover:border-[rgba(15,23,42,0.20)] focus:bg-[var(--fm-surface-input-focus)] focus:ring-2 focus:ring-[#0071e3]/35 dark:focus:ring-[#2997ff]/35 focus:outline-none text-[16px] sm:text-[13px] text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#6e6e73] dark:placeholder:text-[#98989f] transition-[background-color,border-color] duration-hover ease-spring';
 
 const SKU_NUMBER_INPUT_CLASS = `${SKU_INPUT_CLASS} tabular-nums text-right [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none`;
 
@@ -203,7 +203,7 @@ export const POManualFormModal: React.FC<POManualFormModalProps> = ({
       zIndex={zIndexTokens.modalNested}
       title={editingOrder ? `Chỉnh sửa PO ${editingOrder.poNumber}` : 'Tạo đơn PO thủ công'}
       overlayClassName="p-3 sm:p-5"
-      contentClassName="relative bg-[#f5f5f7] dark:bg-[#1c1c1e] rounded-[24px] max-w-[780px] w-full shadow-fm-modal border border-black/[0.08] dark:border-white/[0.12] flex flex-col max-h-[90dvh] overflow-hidden"
+      contentClassName="relative bg-[#f5f5f7] dark:bg-[#1c1c1e] rounded-[24px] max-w-[780px] w-full shadow-fm-modal flex flex-col max-h-[90dvh] overflow-hidden"
     >
       {/* Unified Apple HIG Header with Icon Badge */}
       <div className="flex items-center justify-between px-5 sm:px-6 pt-5 pb-4 bg-white dark:bg-[#1c1c1e] border-b border-black/[0.06] dark:border-white/[0.08] shrink-0">
@@ -226,7 +226,7 @@ export const POManualFormModal: React.FC<POManualFormModalProps> = ({
       <form onSubmit={handleSave} className="flex flex-col flex-1 min-h-0">
         <div className="px-5 sm:px-6 py-4 overflow-y-auto apple-thin-scrollbar flex-1 space-y-4">
           {/* Section 1: Grouped Inset Order Information */}
-          <section className="rounded-[18px] bg-white dark:bg-[#242426] border border-black/[0.06] dark:border-white/[0.08] p-4 space-y-3.5">
+          <section className="rounded-[18px] bg-white dark:bg-[#242426] p-4 space-y-3.5">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div>
                 <label
@@ -371,7 +371,7 @@ export const POManualFormModal: React.FC<POManualFormModalProps> = ({
               </button>
             </div>
 
-            <div className="rounded-[18px] bg-white dark:bg-[#242426] border border-black/[0.06] dark:border-white/[0.08] overflow-hidden">
+            <div className="rounded-[18px] bg-white dark:bg-[#242426] overflow-hidden">
               <table className="w-full border-collapse block sm:table">
                 <thead className="hidden sm:table-header-group">
                   <tr className="bg-[var(--fm-surface-table-head)] border-b border-[var(--fm-border-table-head)]">
@@ -510,7 +510,7 @@ export const POManualFormModal: React.FC<POManualFormModalProps> = ({
           </section>
 
           {/* Section 3: Delivery Tracking Notes */}
-          <section className="rounded-[18px] bg-white dark:bg-[#242426] border border-black/[0.06] dark:border-white/[0.08] p-4">
+          <section className="rounded-[18px] bg-white dark:bg-[#242426] p-4">
             <label
               htmlFor="po-manual-note"
               className="block text-[12px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] tracking-tight mb-1.5"
@@ -523,7 +523,7 @@ export const POManualFormModal: React.FC<POManualFormModalProps> = ({
               value={trackingNote}
               onChange={(e) => setTrackingNote(e.target.value)}
               placeholder="Ghi chú khung giờ giao, người liên hệ hoặc lưu ý đặc biệt..."
-              className="w-full p-3 rounded-[12px] bg-[#f5f5f7] dark:bg-[#1c1c1e] border border-black/[0.08] dark:border-white/[0.1] hover:border-black/[0.18] dark:hover:border-white/[0.2] focus:bg-white dark:focus:bg-[#1c1c1e] focus:border-[#0071e3] dark:focus:border-[#2997ff] focus:ring-2 focus:ring-[#0071e3]/25 dark:focus:ring-[#2997ff]/25 focus:outline-none text-[13px] text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#6e6e73] dark:placeholder:text-[#98989f] transition-[background-color,border-color] duration-150 resize-none"
+              className="w-full p-3 rounded-[12px] bg-[#f5f5f7] dark:bg-[#1c1c1e] focus:bg-white dark:focus:bg-[#1c1c1e] focus:ring-2 focus:ring-[#0071e3]/25 dark:focus:ring-[#2997ff]/25 focus:outline-none text-[13px] text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#6e6e73] dark:placeholder:text-[#98989f] transition-[background-color,border-color] duration-150 resize-none"
             />
           </section>
         </div>

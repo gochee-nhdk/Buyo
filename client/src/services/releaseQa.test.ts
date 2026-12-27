@@ -781,23 +781,23 @@ async function runTests() {
     '13.5: Spotlight Search (globalSearchEngine.tsx + command-palette.tsx) indexes, counts, and navigates directly to Purchase Orders (Đơn PO)'
   );
 
-  // 14. Regression guard: fullscreen/expand toggles must declare explicit geometry transitions (no instant snap)
+  // 14. Regression guard: fullscreen/expand toggles must declare GPU-composited transitions (zero layout-thrashing)
   const filePreviewSrc = fs.readFileSync(
     path.join(srcRoot, 'components', 'notes', 'quick-note', 'FilePreviewLightbox.tsx'),
     'utf8'
   );
   assert(
-    filePreviewSrc.includes('transition-[padding]') &&
-      filePreviewSrc.includes('transition-[max-width,height,max-height,border-radius,padding]'),
-    '14.1: FilePreviewLightbox animates fullscreen expand/collapse smoothly across overlay and modal container'
+    filePreviewSrc.includes('transition-opacity') &&
+      filePreviewSrc.includes('transition-[transform,opacity] duration-modal ease-fluid transform-gpu'),
+    '14.1: FilePreviewLightbox animates fullscreen expand/collapse smoothly with GPU-composited transitions'
   );
   const draftPanelSrc = fs.readFileSync(
     path.join(srcRoot, 'components', 'notes', 'quick-note', 'WritingToolDraftPanel.tsx'),
     'utf8'
   );
   assert(
-    draftPanelSrc.includes('transition-[transform,opacity,top,bottom,left,right,max-width,max-height]'),
-    '14.2: WritingToolDraftPanel animates expand/collapse geometry smoothly'
+    draftPanelSrc.includes('transition-[transform,opacity] duration-modal ease-spring'),
+    '14.2: WritingToolDraftPanel animates expand/collapse smoothly with GPU-composited spring transitions'
   );
   const canvasHelpersSrc = fs.readFileSync(
     path.join(srcRoot, 'components', 'notes', 'image-editor', 'canvasHelpers.ts'),

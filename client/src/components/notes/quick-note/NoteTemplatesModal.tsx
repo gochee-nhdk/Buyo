@@ -40,7 +40,7 @@ const TemplateTypeSwitcher: React.FC<{
       ref={trackRef}
       role="tablist"
       aria-label="Chọn loại mẫu"
-      className="relative grid grid-cols-2 p-1 rounded-full bg-black/[0.055] dark:bg-[#161618] border border-black/[0.05] dark:border-white/10 dark:shadow-[inset_0_1px_2px_rgba(0,0,0,0.55)] select-none"
+      className="relative grid grid-cols-2 p-1 rounded-full bg-black/[0.055] dark:bg-[#161618] dark:shadow-[inset_0_1px_2px_rgba(0,0,0,0.55)] select-none"
     >
       <span
         ref={pillRef}
@@ -85,7 +85,7 @@ export const NoteTemplatesModal: React.FC<NoteTemplatesModalProps> = React.memo(
         zIndex={10008}
         title={draft.id ? 'Chỉnh sửa mẫu' : 'Lưu mẫu tùy chỉnh'}
         overlayClassName="p-4"
-        contentClassName="w-full max-w-[448px] flex flex-col bg-white dark:bg-[#1c1c1e] rounded-[26px] border border-white/60 dark:border-white/12 shadow-[0_24px_60px_rgba(0,0,0,0.18),0_2px_8px_rgba(0,0,0,0.06),inset_0_1px_0_rgba(255,255,255,0.8)] dark:shadow-[0_24px_60px_rgba(0,0,0,0.7),inset_0_1px_0_rgba(255,255,255,0.1)] overflow-hidden text-left"
+        contentClassName="w-full max-w-[448px] flex flex-col bg-white dark:bg-[#1c1c1e] rounded-[26px] shadow-[0_24px_60px_rgba(0,0,0,0.18),0_2px_8px_rgba(0,0,0,0.06),inset_0_1px_0_rgba(255,255,255,0.8)] dark:shadow-[0_24px_60px_rgba(0,0,0,0.7),inset_0_1px_0_rgba(255,255,255,0.1)] overflow-hidden text-left"
       >
         <div className="px-5 py-4 border-b border-black/[0.06] dark:border-white/10 flex items-center justify-between gap-3 bg-black/[0.01] dark:bg-white/[0.02]">
           <div className="flex items-center gap-3 min-w-0">
@@ -126,7 +126,7 @@ export const NoteTemplatesModal: React.FC<NoteTemplatesModalProps> = React.memo(
                 value={draft.name}
                 onChange={(e) => onChangeDraft((prev) => ({ ...prev, name: e.target.value }))}
                 placeholder="VD: Báo cáo tồn đầu tuần"
-                className="w-full h-9.5 px-3 rounded-[11px] bg-white/85 dark:bg-white/[0.06] border border-black/[0.1] dark:border-white/12 text-[13px] tracking-[-0.01em] text-[#1d1d1f] dark:text-white placeholder:text-[#8e8e93] shadow-[inset_0_1px_2px_rgba(0,0,0,0.03)] focus:outline-none focus:ring-3 focus:ring-[#0071e3]/20 focus:border-[#0071e3] transition-[border-color] duration-150"
+                className="w-full h-9.5 px-3 rounded-[11px] bg-white/85 dark:bg-white/[0.06] text-[13px] tracking-[-0.01em] text-[#1d1d1f] dark:text-white placeholder:text-[#8e8e93] shadow-[inset_0_1px_2px_rgba(0,0,0,0.03)] focus:outline-none focus:ring-3 focus:ring-[#0071e3]/20 transition-[border-color] duration-150"
               />
             </div>
             <div className="space-y-1.5">
@@ -138,7 +138,7 @@ export const NoteTemplatesModal: React.FC<NoteTemplatesModalProps> = React.memo(
                 value={draft.subtitle}
                 onChange={(e) => onChangeDraft((prev) => ({ ...prev, subtitle: e.target.value }))}
                 placeholder="Hiển thị trong menu Mẫu"
-                className="w-full h-9.5 px-3 rounded-[11px] bg-white/85 dark:bg-white/[0.06] border border-black/[0.1] dark:border-white/12 text-[13px] tracking-[-0.01em] text-[#1d1d1f] dark:text-white placeholder:text-[#8e8e93] shadow-[inset_0_1px_2px_rgba(0,0,0,0.03)] focus:outline-none focus:ring-3 focus:ring-[#0071e3]/20 focus:border-[#0071e3] transition-[border-color] duration-150"
+                className="w-full h-9.5 px-3 rounded-[11px] bg-white/85 dark:bg-white/[0.06] text-[13px] tracking-[-0.01em] text-[#1d1d1f] dark:text-white placeholder:text-[#8e8e93] shadow-[inset_0_1px_2px_rgba(0,0,0,0.03)] focus:outline-none focus:ring-3 focus:ring-[#0071e3]/20 transition-[border-color] duration-150"
               />
             </div>
           </div>
@@ -158,7 +158,7 @@ export const NoteTemplatesModal: React.FC<NoteTemplatesModalProps> = React.memo(
                   ? 'Kiểm tra tồn kho 7 ngày\nGửi PO cho NCC trước 11h\nXác nhận lịch giao với cửa hàng'
                   : 'Nhà cung cấp:\nMã SP / Tên SP:\nGhi chú xử lý:'
               }
-              className="w-full p-3 rounded-[14px] bg-white/85 dark:bg-white/[0.06] border border-black/[0.1] dark:border-white/12 text-[13px] leading-relaxed tracking-[-0.01em] text-[#1d1d1f] dark:text-white placeholder:text-[#8e8e93] shadow-[inset_0_1px_2px_rgba(0,0,0,0.03)] focus:outline-none focus:ring-3 focus:ring-[#0071e3]/20 focus:border-[#0071e3] transition-[border-color] duration-150 resize-none"
+              className="w-full p-3 rounded-[14px] bg-white/85 dark:bg-white/[0.06] text-[13px] leading-relaxed tracking-[-0.01em] text-[#1d1d1f] dark:text-white placeholder:text-[#8e8e93] shadow-[inset_0_1px_2px_rgba(0,0,0,0.03)] focus:outline-none focus:ring-3 focus:ring-[#0071e3]/20 transition-[border-color] duration-150 resize-none"
             />
           </div>
         </div>
@@ -167,7 +167,7 @@ export const NoteTemplatesModal: React.FC<NoteTemplatesModalProps> = React.memo(
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-1.5 rounded-full text-[12.5px] font-medium tracking-[-0.01em] text-[#1d1d1f] dark:text-[#f5f5f7] bg-black/[0.05] dark:bg-white/[0.08] hover:bg-black/[0.09] dark:hover:bg-white/[0.14] border border-black/5 dark:border-white/10 transition-colors cursor-pointer active:scale-95"
+            className="px-4 py-1.5 rounded-full text-[12.5px] font-medium tracking-[-0.01em] text-[#1d1d1f] dark:text-[#f5f5f7] bg-black/[0.05] dark:bg-white/[0.08] hover:bg-black/[0.09] dark:hover:bg-white/[0.14] transition-colors cursor-pointer active:scale-95"
           >
             Hủy
           </button>

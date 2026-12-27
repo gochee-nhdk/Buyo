@@ -78,7 +78,7 @@ export const POFolderModal: React.FC<POFolderModalProps> = ({
       zIndex={zIndexTokens.modalNested}
       title={editingFolder ? 'Chỉnh sửa thư mục dự án' : 'Tạo thư mục dự án PO'}
       overlayClassName="p-3 sm:p-5 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] sm:pb-5"
-      contentClassName="relative bg-white dark:bg-[#1c1c1e] rounded-[24px] max-w-[460px] w-full shadow-fm-modal border border-black/[0.08] dark:border-white/[0.12] flex flex-col max-h-[90dvh] overflow-hidden"
+      contentClassName="relative bg-white dark:bg-[#1c1c1e] rounded-[24px] max-w-[460px] w-full shadow-fm-modal flex flex-col max-h-[90dvh] overflow-hidden"
     >
       {/* Clean Hairline Header */}
       <div className="flex items-center justify-between gap-3 px-5 pt-5 pb-4 border-b border-black/[0.06] dark:border-white/[0.08] shrink-0">

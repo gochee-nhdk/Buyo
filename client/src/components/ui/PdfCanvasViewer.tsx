@@ -290,7 +290,7 @@ export const PdfCanvasViewer: React.FC<PdfCanvasViewerProps> = ({
             disabled={!fitWidthMode && scale <= MIN_SCALE}
             aria-label="Thu nhỏ PDF"
             title="Thu nhỏ"
-            className="w-8 h-8 rounded-full flex items-center justify-center bg-white dark:bg-[#2c2c2e] border border-black/[0.08] dark:border-white/[0.1] text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-[#f2f2f7] dark:hover:bg-[#3a3a3c] disabled:opacity-40 active:scale-95 transition-[transform,background-color] duration-150 ease-spring cursor-pointer"
+            className="w-8 h-8 rounded-full flex items-center justify-center bg-white dark:bg-[#2c2c2e] text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-[#f2f2f7] dark:hover:bg-[#3a3a3c] disabled:opacity-40 active:scale-95 transition-[transform,background-color] duration-150 ease-spring cursor-pointer"
           >
             <SFMinus size={12} />
           </button>
@@ -299,7 +299,7 @@ export const PdfCanvasViewer: React.FC<PdfCanvasViewerProps> = ({
             type="button"
             onClick={handleResetZoom}
             title="Đặt tỷ lệ 100%"
-            className="h-8 px-2.5 rounded-full bg-white dark:bg-[#2c2c2e] border border-black/[0.08] dark:border-white/[0.1] text-[11.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-[#f2f2f7] dark:hover:bg-[#3a3a3c] tabular-nums active:scale-95 transition-[transform,background-color] duration-150 ease-spring cursor-pointer"
+            className="h-8 px-2.5 rounded-full bg-white dark:bg-[#2c2c2e] text-[11.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-[#f2f2f7] dark:hover:bg-[#3a3a3c] tabular-nums active:scale-95 transition-[transform,background-color] duration-150 ease-spring cursor-pointer"
           >
             {zoomPercent}
           </button>
@@ -310,7 +310,7 @@ export const PdfCanvasViewer: React.FC<PdfCanvasViewerProps> = ({
             disabled={!fitWidthMode && scale >= MAX_SCALE}
             aria-label="Phóng to PDF"
             title="Phóng to"
-            className="w-8 h-8 rounded-full flex items-center justify-center bg-white dark:bg-[#2c2c2e] border border-black/[0.08] dark:border-white/[0.1] text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-[#f2f2f7] dark:hover:bg-[#3a3a3c] disabled:opacity-40 active:scale-95 transition-[transform,background-color] duration-150 ease-spring cursor-pointer"
+            className="w-8 h-8 rounded-full flex items-center justify-center bg-white dark:bg-[#2c2c2e] text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-[#f2f2f7] dark:hover:bg-[#3a3a3c] disabled:opacity-40 active:scale-95 transition-[transform,background-color] duration-150 ease-spring cursor-pointer"
           >
             <SFPlus size={12} />
           </button>
@@ -319,7 +319,7 @@ export const PdfCanvasViewer: React.FC<PdfCanvasViewerProps> = ({
             type="button"
             onClick={handleFitWidth}
             className={cn(
-              'h-8 px-2.5 rounded-full text-[11.5px] font-semibold border transition-[transform,background-color,color,border-color] duration-150 ease-spring active:scale-95 cursor-pointer',
+              'h-8 px-2.5 rounded-full text-[11.5px] font-semibold transition-[transform,background-color,color,border-color] duration-150 ease-spring active:scale-95 cursor-pointer',
               fitWidthMode
                 ? 'bg-[#0071e3] text-white border-[#0071e3] dark:bg-[#0a84ff] dark:border-[#0a84ff]'
                 : 'bg-white dark:bg-[#2c2c2e] text-[#1d1d1f] dark:text-[#f5f5f7] border-black/[0.08] dark:border-white/[0.1] hover:bg-[#f2f2f7] dark:hover:bg-[#3a3a3c]'
@@ -333,7 +333,7 @@ export const PdfCanvasViewer: React.FC<PdfCanvasViewerProps> = ({
         <button
           type="button"
           onClick={handleOpenInBrowser}
-          className="inline-flex items-center gap-1.5 h-8 px-3 rounded-full bg-white dark:bg-[#2c2c2e] border border-black/[0.08] dark:border-white/[0.1] hover:bg-[#f2f2f7] dark:hover:bg-[#3a3a3c] text-[11.5px] font-semibold text-[#0071e3] dark:text-[#409cff] active:scale-95 transition-[transform,background-color] duration-150 ease-spring cursor-pointer"
+          className="inline-flex items-center gap-1.5 h-8 px-3 rounded-full bg-white dark:bg-[#2c2c2e] hover:bg-[#f2f2f7] dark:hover:bg-[#3a3a3c] text-[11.5px] font-semibold text-[#0071e3] dark:text-[#409cff] active:scale-95 transition-[transform,background-color] duration-150 ease-spring cursor-pointer"
           title="Mở bằng trình duyệt hoặc tải xuống"
         >
           <SFArrowUpRightSquare size={12} />
@@ -355,7 +355,7 @@ export const PdfCanvasViewer: React.FC<PdfCanvasViewerProps> = ({
           </div>
         ) : errorMessage ? (
           <div className="h-full min-h-[260px] flex flex-col items-center justify-center p-6 text-center">
-            <div className="w-full max-w-[380px] rounded-[20px] bg-white dark:bg-[#1c1c1e] border border-black/[0.08] dark:border-white/[0.1] p-6 flex flex-col items-center gap-3">
+            <div className="w-full max-w-[380px] rounded-[20px] bg-white dark:bg-[#1c1c1e] p-6 flex flex-col items-center gap-3">
               <div className="w-11 h-11 rounded-full bg-amber-500/15 flex items-center justify-center text-amber-600 dark:text-amber-400">
                 <SFExclamationmarkTriangleFill size={20} />
               </div>

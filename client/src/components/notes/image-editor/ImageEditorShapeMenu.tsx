@@ -117,7 +117,7 @@ export const ImageEditorShapeMenu: React.FC<ImageEditorShapeMenuProps> = React.m
           <div className="absolute bottom-full mb-3 left-1/2 -translate-x-1/2 z-50">
             <div
               className={cn(
-                'rounded-2xl bg-[#1c1c1e] border border-white/15 shadow-[0_24px_60px_rgba(0,0,0,0.7),inset_0_1px_0_rgba(255,255,255,0.16)] p-1.5 flex items-center gap-1 select-none text-white',
+                'rounded-2xl bg-[#1c1c1e] shadow-[0_24px_60px_rgba(0,0,0,0.7),inset_0_1px_0_rgba(255,255,255,0.16)] p-1.5 flex items-center gap-1 select-none text-white',
                 isExiting ? 'apple-picker-close-up' : 'apple-picker-open-up'
               )}
             >

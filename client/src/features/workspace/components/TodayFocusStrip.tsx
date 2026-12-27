@@ -420,7 +420,7 @@ export const TodayFocusStrip: React.FC = React.memo(
           <div className="flex items-center gap-1.5 w-full md:w-auto">
             <form
               onSubmit={handleQuickAddTodo}
-              className="flex items-center flex-1 md:w-64 lg:w-72 h-9 rounded-full bg-[var(--fm-surface-input)] border border-[rgba(15,23,42,0.10)] dark:border-white/[0.12] pl-3.5 pr-1 gap-1.5 shadow-[inset_0_1px_1px_rgba(0,0,0,0.02)] focus-within:bg-[var(--fm-surface-input-focus)] focus-within:border-[#0071e3] dark:focus-within:border-[#2997ff] focus-within:ring-[3px] focus-within:ring-[#0071e3]/15 dark:focus-within:ring-[#2997ff]/20 transition-[background-color,border-color] duration-180 ease-spring"
+              className="flex items-center flex-1 md:w-64 lg:w-72 h-9 rounded-full bg-[var(--fm-surface-input)] border-[rgba(15,23,42,0.10)] pl-3.5 pr-1 gap-1.5 shadow-[inset_0_1px_1px_rgba(0,0,0,0.02)] focus-within:bg-[var(--fm-surface-input-focus)] focus-within:border-[#0071e3] dark:focus-within:border-[#2997ff] focus-within:ring-[3px] focus-within:ring-[#0071e3]/15 dark:focus-within:ring-[#2997ff]/20 transition-[background-color,border-color] duration-180 ease-spring"
             >
               <input
                 type="text"
@@ -524,7 +524,7 @@ export const TodayFocusStrip: React.FC = React.memo(
                           />
                         )}
                         <span
-                          className={`w-[18px] h-[18px] rounded-full border-[1.5px] flex items-center justify-center transition-colors duration-150 ${
+                          className={`w-[18px] h-[18px] rounded-full flex items-center justify-center transition-colors duration-150 ${
                             isCompleting
                               ? 'border-emerald-500 bg-emerald-500 text-white todo-check-pop'
                               : 'border-black/22 dark:border-white/28 group-hover/task:border-emerald-500 group-hover/task:bg-emerald-500 text-transparent group-hover/task:text-white'

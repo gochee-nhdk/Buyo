@@ -189,7 +189,7 @@ export const QuickNoteImageLightbox: React.FC<QuickNoteImageLightboxProps> = ({
       <header
         onClick={(e) => e.stopPropagation()}
         className={cn(
-          'w-fit max-w-[min(96vw,780px)] flex items-center justify-between gap-2 sm:gap-2.5 px-2 sm:px-2.5 py-1.5 rounded-full bg-[#1c1c1e] border border-white/15 shadow-[0_18px_48px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.16)] text-white shrink-0 z-20 antialiased transition-[transform,opacity] duration-200 ease-spring',
+          'w-fit max-w-[min(96vw,780px)] flex items-center justify-between gap-2 sm:gap-2.5 px-2 sm:px-2.5 py-1.5 rounded-full bg-[#1c1c1e] shadow-[0_18px_48px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.16)] text-white shrink-0 z-20 antialiased transition-[transform,opacity] duration-200 ease-spring',
           isExiting
             ? '-translate-y-4 opacity-0 scale-95 pointer-events-none'
             : 'translate-y-0 opacity-100 scale-100'
@@ -285,7 +285,7 @@ export const QuickNoteImageLightbox: React.FC<QuickNoteImageLightboxProps> = ({
                 <span
                   aria-hidden="true"
                   className={cn(
-                    'absolute -top-0.5 -right-0.5 min-w-[16px] h-[16px] px-1 rounded-full text-[9.5px] font-bold tabular-nums leading-none flex items-center justify-center border border-[#1c1c1e] pointer-events-none',
+                    'absolute -top-0.5 -right-0.5 min-w-[16px] h-[16px] px-1 rounded-full text-[9.5px] font-bold tabular-nums leading-none flex items-center justify-center pointer-events-none',
                     showOcrPanel ? 'bg-white text-[#0A84FF]' : 'bg-[#0A84FF] text-white'
                   )}
                 >
@@ -381,7 +381,7 @@ export const QuickNoteImageLightbox: React.FC<QuickNoteImageLightboxProps> = ({
                 onPrevImage();
               }}
               className={cn(
-                'absolute left-4 sm:left-8 inset-y-0 my-auto w-11 h-11 rounded-full bg-white/12 hover:bg-white/25 active:scale-90 text-white border border-white/18 flex items-center justify-center transition-[transform,opacity,background-color] duration-180 ease-spring hover:scale-105 touch-manipulation cursor-pointer shadow-lg z-20',
+                'absolute left-4 sm:left-8 inset-y-0 my-auto w-11 h-11 rounded-full bg-white/12 hover:bg-white/25 active:scale-90 text-white flex items-center justify-center transition-[transform,opacity,background-color] duration-180 ease-spring hover:scale-105 touch-manipulation cursor-pointer shadow-lg z-20',
                 isExiting && 'opacity-0 scale-90 pointer-events-none'
               )}
               title="Ảnh trước (Phím Mũi tên trái)"
@@ -428,7 +428,7 @@ export const QuickNoteImageLightbox: React.FC<QuickNoteImageLightboxProps> = ({
                   ? 'none'
                   : 'transform var(--motion-duration-popover) var(--motion-ease-spring)',
               }}
-              className="buyo-pinch-zoom relative inline-flex items-center justify-center rounded-2xl shadow-[0_24px_80px_rgba(0,0,0,0.85),0_4px_16px_rgba(0,0,0,0.5)] border border-white/15 will-change-transform overflow-hidden"
+              className="buyo-pinch-zoom relative inline-flex items-center justify-center rounded-2xl shadow-[0_24px_80px_rgba(0,0,0,0.85),0_4px_16px_rgba(0,0,0,0.5)] will-change-transform overflow-hidden"
             >
               <img
                 ref={lightboxImgRef}
@@ -473,7 +473,7 @@ export const QuickNoteImageLightbox: React.FC<QuickNoteImageLightboxProps> = ({
                 onNextImage();
               }}
               className={cn(
-                'absolute right-4 sm:right-8 inset-y-0 my-auto w-11 h-11 rounded-full bg-white/12 hover:bg-white/25 active:scale-90 text-white border border-white/18 flex items-center justify-center transition-[transform,opacity,background-color] duration-180 ease-spring hover:scale-105 touch-manipulation cursor-pointer shadow-lg z-20',
+                'absolute right-4 sm:right-8 inset-y-0 my-auto w-11 h-11 rounded-full bg-white/12 hover:bg-white/25 active:scale-90 text-white flex items-center justify-center transition-[transform,opacity,background-color] duration-180 ease-spring hover:scale-105 touch-manipulation cursor-pointer shadow-lg z-20',
                 isExiting && 'opacity-0 scale-90 pointer-events-none'
               )}
               title="Ảnh kế tiếp (Phím Mũi tên phải)"
@@ -517,7 +517,7 @@ export const QuickNoteImageLightbox: React.FC<QuickNoteImageLightboxProps> = ({
           data-testid="ocr-inline-quick-bar"
           onClick={(e) => e.stopPropagation()}
           className={cn(
-            'w-fit max-w-[min(94vw,760px)] flex items-center p-1 mb-2 rounded-full bg-[#1c1c1e] border border-white/[0.15] shadow-[0_14px_40px_rgba(0,0,0,0.48),inset_0_1px_0_rgba(255,255,255,0.16)] text-white shrink-0 z-20 transition-[transform,opacity] duration-popover ease-spring',
+            'w-fit max-w-[min(94vw,760px)] flex items-center p-1 mb-2 rounded-full bg-[#1c1c1e] shadow-[0_14px_40px_rgba(0,0,0,0.48),inset_0_1px_0_rgba(255,255,255,0.16)] text-white shrink-0 z-20 transition-[transform,opacity] duration-popover ease-spring',
             isExiting
               ? 'translate-y-4 opacity-0 scale-95 pointer-events-none'
               : 'translate-y-0 opacity-100 scale-100'
@@ -533,7 +533,7 @@ export const QuickNoteImageLightbox: React.FC<QuickNoteImageLightboxProps> = ({
                   return (
                     <div
                       key={copyKey}
-                      className="inline-flex items-center h-8 p-[3px] gap-0.5 rounded-full bg-white/[0.09] border border-white/[0.12] hover:border-white/[0.2] shrink-0 transition-[border-color,background-color] duration-150"
+                      className="inline-flex items-center h-8 p-[3px] gap-0.5 rounded-full bg-white/[0.09] shrink-0 transition-[border-color,background-color] duration-150"
                     >
                       <a
                         href={safeUrl}
@@ -571,7 +571,7 @@ export const QuickNoteImageLightbox: React.FC<QuickNoteImageLightboxProps> = ({
                   return (
                     <div
                       key={copyKey}
-                      className="inline-flex items-center h-8 p-[3px] gap-0.5 rounded-full bg-white/[0.09] border border-white/[0.12] hover:border-white/[0.2] shrink-0 transition-[border-color,background-color] duration-150"
+                      className="inline-flex items-center h-8 p-[3px] gap-0.5 rounded-full bg-white/[0.09] shrink-0 transition-[border-color,background-color] duration-150"
                     >
                       <a
                         href={`mailto:${encodeURIComponent(chip.value.trim())}`}
@@ -608,7 +608,7 @@ export const QuickNoteImageLightbox: React.FC<QuickNoteImageLightboxProps> = ({
                   return (
                     <div
                       key={copyKey}
-                      className="inline-flex items-center h-8 p-[3px] gap-0.5 rounded-full bg-white/[0.09] border border-white/[0.12] hover:border-white/[0.2] shrink-0 transition-[border-color,background-color] duration-150"
+                      className="inline-flex items-center h-8 p-[3px] gap-0.5 rounded-full bg-white/[0.09] shrink-0 transition-[border-color,background-color] duration-150"
                     >
                       <a
                         href={`tel:${chip.value.replace(/[^\d+*#]/g, '')}`}
@@ -653,7 +653,7 @@ export const QuickNoteImageLightbox: React.FC<QuickNoteImageLightboxProps> = ({
                     key={copyKey}
                     type="button"
                     onClick={() => void onCopyOcrSnippet(chip.value, copyKey, `Đã chép ${chip.label}!`)}
-                    className="h-8 px-2.5 rounded-full bg-white/[0.08] hover:bg-white/[0.14] border border-white/[0.10] text-[12px] font-medium tabular-nums text-white/92 inline-flex items-center gap-1.5 shrink-0 active:scale-95 transition-[transform,background-color] duration-150 ease-spring cursor-pointer"
+                    className="h-8 px-2.5 rounded-full bg-white/[0.08] hover:bg-white/[0.14] text-[12px] font-medium tabular-nums text-white/92 inline-flex items-center gap-1.5 shrink-0 active:scale-95 transition-[transform,background-color] duration-150 ease-spring cursor-pointer"
                     title={`Bấm để sao chép ${chip.label}`}
                   >
                     {chip.type === 'store' && <SFBuilding2 size={11.5} className="text-[#64D2FF] shrink-0" />}
@@ -670,7 +670,7 @@ export const QuickNoteImageLightbox: React.FC<QuickNoteImageLightboxProps> = ({
                     onChangeOcrInspectorTab('entities');
                     onSetShowOcrPanel(true);
                   }}
-                  className="h-8 px-2.5 rounded-full bg-white/[0.10] hover:bg-white/[0.18] border border-white/[0.12] text-[11.5px] font-semibold tabular-nums text-white/90 inline-flex items-center shrink-0 active:scale-95 transition-[transform,background-color] duration-150 ease-spring cursor-pointer"
+                  className="h-8 px-2.5 rounded-full bg-white/[0.10] hover:bg-white/[0.18] text-[11.5px] font-semibold tabular-nums text-white/90 inline-flex items-center shrink-0 active:scale-95 transition-[transform,background-color] duration-150 ease-spring cursor-pointer"
                   title={`Xem thêm ${hiddenChipsCount} mục trong bảng Live Text`}
                   aria-label={`Xem thêm ${hiddenChipsCount} mục`}
                 >
@@ -685,7 +685,7 @@ export const QuickNoteImageLightbox: React.FC<QuickNoteImageLightboxProps> = ({
       <footer
         onClick={(e) => e.stopPropagation()}
         className={cn(
-          'flex items-center gap-1 h-[38px] max-w-[min(94vw,680px)] overflow-hidden px-1.5 rounded-full bg-[#1c1c1e] border border-white/15 shadow-[0_14px_40px_rgba(0,0,0,0.52),inset_0_1px_0.5px_rgba(255,255,255,0.18)] text-white font-sans antialiased shrink-0 z-20 transition-[transform,opacity] duration-popover ease-spring',
+          'flex items-center gap-1 h-[38px] max-w-[min(94vw,680px)] overflow-hidden px-1.5 rounded-full bg-[#1c1c1e] shadow-[0_14px_40px_rgba(0,0,0,0.52),inset_0_1px_0.5px_rgba(255,255,255,0.18)] text-white font-sans antialiased shrink-0 z-20 transition-[transform,opacity] duration-popover ease-spring',
           isExiting
             ? 'translate-y-4 opacity-0 scale-95 pointer-events-none'
             : 'translate-y-0 opacity-100 scale-100'

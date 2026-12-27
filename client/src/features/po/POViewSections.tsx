@@ -9,7 +9,7 @@ import {
 import { cn } from '@/lib/utils';
 import type { POComputedStatus, PurchaseOrderRecord } from '@/types/po';
 import { PODesktopRow, POMobileCard, type PreparedPORow } from './POTableRow';
-import { QuickCopyChip } from './QuickCopyChip';
+import { QuickCopyChip } from '@/components/ui/QuickCopyChip';
 import type {
   POAmountTier,
   PODatePreset,
@@ -277,7 +277,7 @@ export const POListSection: React.FC<POListSectionProps> = React.memo(
                     'inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-[12px] font-semibold tabular-nums transition-[background-color,color,transform] duration-micro ease-spring active:scale-[0.97] cursor-pointer touch-manipulation',
                     allVisibleChecked || someVisibleChecked
                       ? 'bg-[#0071e3] dark:bg-[#0a84ff] text-white'
-                      : 'bg-white dark:bg-[#2c2c2e] text-[#1d1d1f] dark:text-[#f5f5f7] border border-black/[0.08] dark:border-white/[0.1]'
+                      : 'bg-white dark:bg-[#2c2c2e] text-[#1d1d1f] dark:text-[#f5f5f7]'
                   )}
                 >
                   <span>
@@ -432,7 +432,7 @@ export const POSupplierSection: React.FC<POSupplierSectionProps> = React.memo(
                 'inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-[12px] font-semibold tabular-nums transition-[background-color,color,transform] duration-micro ease-spring active:scale-[0.97] cursor-pointer touch-manipulation',
                 allVisibleChecked || someVisibleChecked
                   ? 'bg-[#0071e3] dark:bg-[#0a84ff] text-white'
-                  : 'bg-white dark:bg-[#2c2c2e] text-[#1d1d1f] dark:text-[#f5f5f7] border border-black/[0.08] dark:border-white/[0.1]'
+                  : 'bg-white dark:bg-[#2c2c2e] text-[#1d1d1f] dark:text-[#f5f5f7]'
               )}
             >
               <span>

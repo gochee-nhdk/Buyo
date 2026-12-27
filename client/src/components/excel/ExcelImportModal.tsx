@@ -229,7 +229,7 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
       zIndex={10010}
       title="Nhập / Xuất dữ liệu Excel"
       overlayClassName="p-3 sm:p-5"
-      contentClassName="relative bg-[#f5f5f7] dark:bg-[#1c1c1e] rounded-[24px] max-w-[680px] w-full shadow-fm-modal border border-black/[0.08] dark:border-white/[0.12] flex flex-col max-h-[90dvh] overflow-hidden"
+      contentClassName="relative bg-[#f5f5f7] dark:bg-[#1c1c1e] rounded-[24px] max-w-[680px] w-full shadow-fm-modal flex flex-col max-h-[90dvh] overflow-hidden"
     >
       {/* Header */}
       <div className="flex items-center justify-between px-5 sm:px-6 pt-5 pb-4 bg-white dark:bg-[#1c1c1e] border-b border-black/[0.06] dark:border-white/[0.08] shrink-0">
@@ -406,7 +406,7 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
         {mode === 'import' && step === 'preview' && previewData && (
           <div className="space-y-4 apple-draft-card-enter">
             {/* File Info Bar */}
-            <div className="px-3.5 py-2.5 rounded-[14px] bg-white dark:bg-[#1f1f22] border border-black/[0.06] dark:border-white/[0.09] flex items-center justify-between gap-3">
+            <div className="px-3.5 py-2.5 rounded-[14px] bg-white dark:bg-[#1f1f22] flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5 min-w-0">
                 <div className="w-7 h-7 rounded-[8px] bg-[#1a7f47]/12 dark:bg-[#30d158]/16 text-[#1a7f47] dark:text-[#30d158] flex items-center justify-center shrink-0">
                   <SFDocument size={14} />
@@ -434,7 +434,7 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
                 </span>
               </div>
 
-              <div className="rounded-[16px] bg-white dark:bg-[#1f1f22] border border-black/[0.06] dark:border-white/[0.09] divide-y divide-black/[0.06] dark:divide-white/[0.07]">
+              <div className="rounded-[16px] bg-white dark:bg-[#1f1f22] divide-y divide-black/[0.06] dark:divide-white/[0.07]">
                 {previewData.sheets.map((sheet, idx) => {
                   const isIgnored = sheet.targetDataset === 'IGNORE';
                   return (
@@ -509,13 +509,13 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
                 ref={duplicateTrackRef}
                 role="tablist"
                 aria-label="Xử lý khi phát hiện bản ghi trùng lặp"
-                className="relative p-1 rounded-[12px] bg-black/[0.05] dark:bg-[#161618] border border-black/[0.05] dark:border-white/[0.1] dark:shadow-[inset_0_1px_2px_rgba(0,0,0,0.55)] grid grid-cols-3 gap-1 select-none"
+                className="relative p-1 rounded-[12px] bg-black/[0.05] dark:bg-[#161618] dark:shadow-[inset_0_1px_2px_rgba(0,0,0,0.55)] grid grid-cols-3 gap-1 select-none"
               >
                 <div
                   ref={duplicatePillRef}
                   data-layout-id="excel-duplicate-strategy-pill"
                   aria-hidden="true"
-                  className="absolute inset-y-1 left-0 rounded-[9px] pointer-events-none z-0 bg-white dark:bg-[#48484c] shadow-[0_1px_4px_rgba(0,0,0,0.12),0_0.5px_1px_rgba(0,0,0,0.06)] dark:shadow-[0_2px_6px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.18)] border border-black/[0.04] dark:border-white/[0.22] origin-center transform-gpu opacity-0 transition-opacity duration-150"
+                  className="absolute inset-y-1 left-0 rounded-[9px] pointer-events-none z-0 bg-white dark:bg-[#48484c] shadow-[0_1px_4px_rgba(0,0,0,0.12),0_0.5px_1px_rgba(0,0,0,0.06)] dark:shadow-[0_2px_6px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.18)] origin-center transform-gpu opacity-0 transition-opacity duration-150"
                 />
                 {(
                   [

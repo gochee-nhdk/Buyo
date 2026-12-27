@@ -167,7 +167,7 @@ export const WorkspaceSearchBar: React.FC<WorkspaceSearchBarProps> = React.memo(
             ) : (
               <kbd
                 aria-hidden="true"
-                className="hidden md:inline-flex items-center justify-center px-1.5 py-0.5 text-[10px] font-mono rounded-md bg-black/[0.04] dark:bg-white/[0.08] border border-black/[0.08] dark:border-white/[0.1] text-[#86868b] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                className="hidden md:inline-flex items-center justify-center px-1.5 py-0.5 text-[10px] font-mono rounded-md bg-black/[0.04] dark:bg-white/[0.08] text-[#86868b] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"
               >
                 /
               </kbd>
@@ -216,7 +216,7 @@ export const WorkspaceSearchBar: React.FC<WorkspaceSearchBarProps> = React.memo(
                   <div
                     role="listbox"
                     aria-label="Lọc theo nhóm liên kết"
-                    className={`absolute left-0 top-full mt-2 w-60 max-w-[calc(100vw-2rem)] rounded-[18px] bg-white dark:bg-[#272733] border border-black/[0.08] dark:border-white/[0.14] p-1.5 shadow-fm-popover dark:shadow-fm-popover-dark z-dropdown isolate select-none ${categoryPresence.isExiting ? 'apple-popover-close-tl pointer-events-none' : 'apple-popover-tl'}`}
+                    className={`absolute left-0 top-full mt-2 w-60 max-w-[calc(100vw-2rem)] rounded-[18px] bg-white dark:bg-[#272733] p-1.5 shadow-fm-popover dark:shadow-fm-popover-dark z-dropdown isolate select-none ${categoryPresence.isExiting ? 'apple-popover-close-tl pointer-events-none' : 'apple-popover-tl'}`}
                   >
                     <div className="max-h-60 overflow-y-auto space-y-0.5 scrollbar-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                       <button
@@ -337,7 +337,7 @@ export const WorkspaceSearchBar: React.FC<WorkspaceSearchBarProps> = React.memo(
                 <div
                   role="listbox"
                   aria-label="Lọc theo loại cửa hàng"
-                  className={`absolute left-0 top-full mt-2 w-60 max-w-[calc(100vw-2rem)] rounded-[18px] bg-white dark:bg-[#272733] border border-black/[0.08] dark:border-white/[0.14] p-1.5 shadow-fm-popover dark:shadow-fm-popover-dark z-dropdown isolate select-none ${storeTypePresence.isExiting ? 'apple-popover-close-tl pointer-events-none' : 'apple-popover-tl'}`}
+                  className={`absolute left-0 top-full mt-2 w-60 max-w-[calc(100vw-2rem)] rounded-[18px] bg-white dark:bg-[#272733] p-1.5 shadow-fm-popover dark:shadow-fm-popover-dark z-dropdown isolate select-none ${storeTypePresence.isExiting ? 'apple-popover-close-tl pointer-events-none' : 'apple-popover-tl'}`}
                 >
                   <div className="max-h-60 overflow-y-auto space-y-0.5 scrollbar-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                     <button
@@ -420,15 +420,15 @@ export const WorkspaceSearchBar: React.FC<WorkspaceSearchBarProps> = React.memo(
           </div>
         </div>
 
-        <div className="hidden sm:flex items-center gap-1.5 text-xs text-[#76767b] dark:text-[#a1a1a6] shrink-0">
+        <div className="flex items-center justify-between sm:justify-start gap-1.5 text-xs text-[#76767b] dark:text-[#a1a1a6] shrink-0">
           {loading && resultCount === 0 ? (
             <span className="inline-block h-3.5 w-24 rounded-full bg-black/[0.06] dark:bg-white/[0.08]" aria-hidden="true" />
           ) : (
-            <>
+            <div className="flex items-center gap-1.5">
               <span>Hiển thị:</span>
               <span className="font-semibold tabular-nums text-[#1d1d1f] dark:text-white">{resultCount}</span>
               <span>kết quả</span>
-            </>
+            </div>
           )}
         </div>
       </div>

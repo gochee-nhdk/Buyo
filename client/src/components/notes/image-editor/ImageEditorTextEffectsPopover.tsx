@@ -1,6 +1,7 @@
 import React from 'react';
 import { SFChevronDown } from '@/components/ui/AppleIcon';
 import { AppleSwitch } from '@/components/ui/AppleCheckbox';
+import { AppleSlider } from '@/components/ui/AppleSlider';
 import { cn } from '@/lib/utils';
 import { AppleColorSpectrum } from './AppleColorSpectrum';
 import type { TextEffects } from './types';
@@ -11,7 +12,7 @@ export interface ImageEditorTextEffectsPopoverProps {
   isStrokeColorOpen: boolean;
   setIsStrokeColorOpen: React.Dispatch<React.SetStateAction<boolean>>;
   updateTextEffects: (updater: (prev: TextEffects) => TextEffects) => void;
-  sliderClassName: string;
+  sliderClassName?: string;
   supportsEyeDropper: boolean;
 }
 
@@ -22,25 +23,24 @@ export const ImageEditorTextEffectsPopover: React.FC<ImageEditorTextEffectsPopov
     isStrokeColorOpen,
     setIsStrokeColorOpen,
     updateTextEffects,
-    sliderClassName,
     supportsEyeDropper,
   }) => {
     const hasAnyEffect = Boolean(
       textEffects.shadowEnabled || textEffects.strokeEnabled || textEffects.blurEnabled
     );
     const effectiveBlur = Math.max(1, textEffects.blurRadius || 2);
-    const blurPct = Math.round(((effectiveBlur - 1) / 9) * 100);
     const activeStrokeHex = (textEffects.strokeColor || '#000000').toUpperCase();
 
     return (
       <div
         onMouseDown={(e) => {
-          if ((e.target as HTMLElement).tagName !== 'INPUT') {
+          const target = e.target as HTMLElement;
+          if (target.tagName !== 'INPUT' && target.getAttribute('role') !== 'slider') {
             e.preventDefault();
           }
         }}
         className={cn(
-          'absolute bottom-full mb-2.5 right-0 w-[304px] max-h-[min(72vh,460px)] overflow-y-auto overscroll-contain apple-thin-scrollbar rounded-[20px] bg-[#1c1c1e]/98 border border-white/14 shadow-[0_26px_64px_rgba(0,0,0,0.74),inset_0_0.5px_0_rgba(255,255,255,0.16)] p-3 z-50 text-white font-sans select-none',
+          'absolute bottom-full mb-2.5 right-0 w-[304px] max-h-[min(72vh,460px)] overflow-y-auto overscroll-contain apple-thin-scrollbar rounded-[20px] bg-[#1c1c1e]/98 shadow-[0_26px_64px_rgba(0,0,0,0.74),inset_0_0.5px_0_rgba(255,255,255,0.14)] p-3 z-50 text-white font-sans select-none',
           isExiting ? 'apple-popover-close-br' : 'apple-popover-br'
         )}
       >
@@ -77,10 +77,10 @@ export const ImageEditorTextEffectsPopover: React.FC<ImageEditorTextEffectsPopov
           {/* 1. Drop Shadow Controls */}
           <div
             className={cn(
-              'rounded-[14px] border px-3 py-2.5 transition-[background-color,border-color] duration-200 ease-spring',
+              'rounded-[14px] px-3 py-2.5 transition-[background-color] duration-hover ease-spring',
               textEffects.shadowEnabled
-                ? 'bg-white/[0.075] border-white/[0.12]'
-                : 'bg-white/[0.045] border-white/[0.07]'
+                ? 'bg-white/[0.085]'
+                : 'bg-white/[0.045]'
             )}
           >
             <div className="flex items-center justify-between font-semibold tracking-[-0.01em] text-white/95">
@@ -103,22 +103,18 @@ export const ImageEditorTextEffectsPopover: React.FC<ImageEditorTextEffectsPopov
               )}
             >
               <div className="overflow-hidden">
-                <div className="flex flex-col gap-2.5 pt-2.5 mt-2.5 border-t border-white/[0.08]">
+                <div className="flex flex-col gap-2.5 pt-2.5 mt-2.5">
                   <div className="grid grid-cols-[76px_1fr_36px] items-center gap-2.5">
                     <span className="text-[11.5px] font-medium text-white/65 truncate">Độ nhòe</span>
-                    <input
-                      type="range"
+                    <AppleSlider
+                      tone="dark"
                       aria-label="Độ nhòe bóng chữ"
                       min={0}
                       max={20}
                       value={textEffects.shadowBlur ?? 6}
-                      onChange={(e) =>
-                        updateTextEffects((prev) => ({ ...prev, shadowBlur: Number(e.target.value) }))
+                      onChange={(val) =>
+                        updateTextEffects((prev) => ({ ...prev, shadowBlur: val }))
                       }
-                      style={{
-                        background: `linear-gradient(to right, #0A84FF 0%, #0A84FF ${Math.round(((textEffects.shadowBlur ?? 6) / 20) * 100)}%, rgba(255,255,255,0.20) ${Math.round(((textEffects.shadowBlur ?? 6) / 20) * 100)}%, rgba(255,255,255,0.20) 100%)`,
-                      }}
-                      className={cn('w-full', sliderClassName)}
                     />
                     <span className="text-[11.5px] font-sans font-medium text-white/85 text-right tabular-nums">
                       {textEffects.shadowBlur ?? 6}px
@@ -126,19 +122,15 @@ export const ImageEditorTextEffectsPopover: React.FC<ImageEditorTextEffectsPopov
                   </div>
                   <div className="grid grid-cols-[76px_1fr_36px] items-center gap-2.5">
                     <span className="text-[11.5px] font-medium text-white/65 truncate">Khoảng cách</span>
-                    <input
-                      type="range"
+                    <AppleSlider
+                      tone="dark"
                       aria-label="Khoảng cách bóng chữ"
                       min={0}
                       max={15}
                       value={textEffects.shadowOffset ?? 2}
-                      onChange={(e) =>
-                        updateTextEffects((prev) => ({ ...prev, shadowOffset: Number(e.target.value) }))
+                      onChange={(val) =>
+                        updateTextEffects((prev) => ({ ...prev, shadowOffset: val }))
                       }
-                      style={{
-                        background: `linear-gradient(to right, #0A84FF 0%, #0A84FF ${Math.round(((textEffects.shadowOffset ?? 2) / 15) * 100)}%, rgba(255,255,255,0.20) ${Math.round(((textEffects.shadowOffset ?? 2) / 15) * 100)}%, rgba(255,255,255,0.20) 100%)`,
-                      }}
-                      className={cn('w-full', sliderClassName)}
                     />
                     <span className="text-[11.5px] font-sans font-medium text-white/85 text-right tabular-nums">
                       {textEffects.shadowOffset ?? 2}px
@@ -146,19 +138,15 @@ export const ImageEditorTextEffectsPopover: React.FC<ImageEditorTextEffectsPopov
                   </div>
                   <div className="grid grid-cols-[76px_1fr_36px] items-center gap-2.5">
                     <span className="text-[11.5px] font-medium text-white/65 truncate">Góc đổ</span>
-                    <input
-                      type="range"
+                    <AppleSlider
+                      tone="dark"
                       aria-label="Góc đổ bóng chữ"
                       min={0}
                       max={360}
                       value={textEffects.shadowAngle ?? 45}
-                      onChange={(e) =>
-                        updateTextEffects((prev) => ({ ...prev, shadowAngle: Number(e.target.value) }))
+                      onChange={(val) =>
+                        updateTextEffects((prev) => ({ ...prev, shadowAngle: val }))
                       }
-                      style={{
-                        background: `linear-gradient(to right, #0A84FF 0%, #0A84FF ${Math.round(((textEffects.shadowAngle ?? 45) / 360) * 100)}%, rgba(255,255,255,0.20) ${Math.round(((textEffects.shadowAngle ?? 45) / 360) * 100)}%, rgba(255,255,255,0.20) 100%)`,
-                      }}
-                      className={cn('w-full', sliderClassName)}
                     />
                     <span className="text-[11.5px] font-sans font-medium text-white/85 text-right tabular-nums">
                       {textEffects.shadowAngle ?? 45}°
@@ -172,10 +160,10 @@ export const ImageEditorTextEffectsPopover: React.FC<ImageEditorTextEffectsPopov
           {/* 2. Text Outline / Stroke Controls */}
           <div
             className={cn(
-              'rounded-[14px] border px-3 py-2.5 transition-[background-color,border-color] duration-200 ease-spring',
+              'rounded-[14px] px-3 py-2.5 transition-[background-color] duration-hover ease-spring',
               textEffects.strokeEnabled
-                ? 'bg-white/[0.075] border-white/[0.12]'
-                : 'bg-white/[0.045] border-white/[0.07]'
+                ? 'bg-white/[0.085]'
+                : 'bg-white/[0.045]'
             )}
           >
             <div className="flex items-center justify-between font-semibold tracking-[-0.01em] text-white/95">
@@ -199,22 +187,18 @@ export const ImageEditorTextEffectsPopover: React.FC<ImageEditorTextEffectsPopov
               )}
             >
               <div className="overflow-hidden">
-                <div className="flex flex-col gap-2.5 pt-2.5 mt-2.5 border-t border-white/[0.08]">
+                <div className="flex flex-col gap-2.5 pt-2.5 mt-2.5">
                   <div className="grid grid-cols-[76px_1fr_36px] items-center gap-2.5">
                     <span className="text-[11.5px] font-medium text-white/65 truncate">Độ dày</span>
-                    <input
-                      type="range"
+                    <AppleSlider
+                      tone="dark"
                       aria-label="Độ dày viền chữ"
                       min={1}
                       max={8}
                       value={textEffects.strokeWidth ?? 2}
-                      onChange={(e) =>
-                        updateTextEffects((prev) => ({ ...prev, strokeWidth: Number(e.target.value) }))
+                      onChange={(val) =>
+                        updateTextEffects((prev) => ({ ...prev, strokeWidth: val }))
                       }
-                      style={{
-                        background: `linear-gradient(to right, #0A84FF 0%, #0A84FF ${Math.round((((textEffects.strokeWidth ?? 2) - 1) / 7) * 100)}%, rgba(255,255,255,0.20) ${Math.round((((textEffects.strokeWidth ?? 2) - 1) / 7) * 100)}%, rgba(255,255,255,0.20) 100%)`,
-                      }}
-                      className={cn('w-full', sliderClassName)}
                     />
                     <span className="text-[11.5px] font-sans font-medium text-white/85 text-right tabular-nums">
                       {textEffects.strokeWidth ?? 2}px
@@ -238,7 +222,7 @@ export const ImageEditorTextEffectsPopover: React.FC<ImageEditorTextEffectsPopov
                       )}
                     >
                       <span
-                        className="w-4 h-4 rounded-full border border-white/35 shadow-[inset_0_1px_1px_rgba(255,255,255,0.2)] shrink-0"
+                        className="w-4 h-4 rounded-full shadow-[inset_0_1px_1px_rgba(255,255,255,0.2),0_0_0_1px_rgba(255,255,255,0.3)] shrink-0"
                         style={{ backgroundColor: activeStrokeHex }}
                       />
                       <span className="text-[11.5px] font-sans font-semibold text-white/90 tabular-nums uppercase tracking-[0.03em]">
@@ -264,7 +248,7 @@ export const ImageEditorTextEffectsPopover: React.FC<ImageEditorTextEffectsPopov
                     )}
                   >
                     <div className="overflow-hidden">
-                      <div className="pt-2.5 border-t border-white/[0.08]">
+                      <div className="pt-2.5">
                         <AppleColorSpectrum
                           value={activeStrokeHex}
                           onChange={(hex) =>
@@ -285,10 +269,10 @@ export const ImageEditorTextEffectsPopover: React.FC<ImageEditorTextEffectsPopov
           {/* 3. Text Blur Controls */}
           <div
             className={cn(
-              'rounded-[14px] border px-3 py-2.5 transition-[background-color,border-color] duration-200 ease-spring',
+              'rounded-[14px] px-3 py-2.5 transition-[background-color] duration-hover ease-spring',
               textEffects.blurEnabled
-                ? 'bg-white/[0.075] border-white/[0.12]'
-                : 'bg-white/[0.045] border-white/[0.07]'
+                ? 'bg-white/[0.085]'
+                : 'bg-white/[0.045]'
             )}
           >
             <div className="flex items-center justify-between font-semibold tracking-[-0.01em] text-white/95">
@@ -315,21 +299,17 @@ export const ImageEditorTextEffectsPopover: React.FC<ImageEditorTextEffectsPopov
               )}
             >
               <div className="overflow-hidden">
-                <div className="grid grid-cols-[76px_1fr_36px] items-center gap-2.5 pt-2.5 mt-2.5 border-t border-white/[0.08]">
+                <div className="grid grid-cols-[76px_1fr_36px] items-center gap-2.5 pt-2.5 mt-2.5">
                   <span className="text-[11.5px] font-medium text-white/65 truncate">Mức mờ</span>
-                  <input
-                    type="range"
+                  <AppleSlider
+                    tone="dark"
                     aria-label="Mức làm mờ chữ"
                     min={1}
                     max={10}
                     value={effectiveBlur}
-                    onChange={(e) =>
-                      updateTextEffects((prev) => ({ ...prev, blurRadius: Number(e.target.value) }))
+                    onChange={(val) =>
+                      updateTextEffects((prev) => ({ ...prev, blurRadius: val }))
                     }
-                    style={{
-                      background: `linear-gradient(to right, #0A84FF 0%, #0A84FF ${blurPct}%, rgba(255,255,255,0.20) ${blurPct}%, rgba(255,255,255,0.20) 100%)`,
-                    }}
-                    className={cn('w-full', sliderClassName)}
                   />
                   <span className="text-[11.5px] font-sans font-medium text-white/85 text-right tabular-nums">
                     {effectiveBlur}px

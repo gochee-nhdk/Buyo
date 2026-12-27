@@ -46,7 +46,7 @@ export const WritingToolDraftPanel: React.FC<WritingToolDraftPanelProps> = React
       <div
         role="region"
         aria-label="Bản nháp Writing Tools"
-        className="absolute z-50 px-4 py-3.5 rounded-[22px] bg-white dark:bg-[#1c1c1e] border border-black/[0.1] dark:border-white/[0.15] ring-1 ring-black/[0.04] dark:ring-white/[0.06] shadow-[0_22px_54px_-12px_rgba(0,0,0,0.28)] dark:shadow-[0_26px_64px_-12px_rgba(0,0,0,0.78)] select-none flex flex-col gap-3 transition-[transform,opacity,top,bottom,left,right,max-width,max-height] duration-[280ms] ease-spring apple-draft-card-enter"
+        className="absolute z-50 px-4 py-3.5 rounded-[22px] bg-white dark:bg-[#1c1c1e] shadow-[0_22px_54px_-12px_rgba(0,0,0,0.28)] dark:shadow-[0_26px_64px_-12px_rgba(0,0,0,0.78)] select-none flex flex-col gap-3 transition-[transform,opacity] duration-modal ease-spring apple-draft-card-enter"
         style={
           isDraftExpanded && aiDraft
             ? {
@@ -124,7 +124,7 @@ export const WritingToolDraftPanel: React.FC<WritingToolDraftPanelProps> = React
             <button
               type="button"
               onClick={onCopy}
-              className="px-3 py-1.5 rounded-full bg-black/[0.045] dark:bg-white/[0.08] hover:bg-black/[0.09] dark:hover:bg-white/[0.15] text-[#1d1d1f] dark:text-[#f5f5f7] text-[12px] font-medium transition-[transform,opacity,background-color,border-color,color] cursor-pointer border border-black/[0.05] dark:border-white/[0.08] active:scale-95 flex items-center gap-1.5"
+              className="px-3 py-1.5 rounded-full bg-black/[0.045] dark:bg-white/[0.08] hover:bg-black/[0.09] dark:hover:bg-white/[0.15] text-[#1d1d1f] dark:text-[#f5f5f7] text-[12px] font-medium transition-[transform,opacity,background-color,border-color,color] cursor-pointer active:scale-95 flex items-center gap-1.5"
               title="Sao chép kết quả"
             >
               <SFDocumentOnDocument size={12} />
@@ -133,7 +133,7 @@ export const WritingToolDraftPanel: React.FC<WritingToolDraftPanelProps> = React
             <button
               type="button"
               onClick={() => onApply('append')}
-              className="px-3 py-1.5 rounded-full bg-black/[0.045] dark:bg-white/[0.08] hover:bg-black/[0.09] dark:hover:bg-white/[0.15] text-[#1d1d1f] dark:text-[#f5f5f7] text-[12px] font-medium transition-[transform,opacity,background-color,border-color,color] cursor-pointer border border-black/[0.05] dark:border-white/[0.08] active:scale-95 flex items-center gap-1.5"
+              className="px-3 py-1.5 rounded-full bg-black/[0.045] dark:bg-white/[0.08] hover:bg-black/[0.09] dark:hover:bg-white/[0.15] text-[#1d1d1f] dark:text-[#f5f5f7] text-[12px] font-medium transition-[transform,opacity,background-color,border-color,color] cursor-pointer active:scale-95 flex items-center gap-1.5"
               title="Chèn nguyên vẹn từng đoạn xuống dưới phần chọn"
             >
               <SFPlus size={11.5} />

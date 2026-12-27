@@ -577,7 +577,7 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
             ].map((item) => (
               <div
                 key={item.label}
-                className="min-h-[84px] px-3 py-3.5 rounded-[16px] bg-[#f5f5f7]/75 dark:bg-white/[0.045] border border-black/[0.06] dark:border-white/[0.08] flex flex-col items-center justify-center"
+                className="min-h-[84px] px-3 py-3.5 rounded-[16px] bg-[#f5f5f7]/75 dark:bg-white/[0.045] flex flex-col items-center justify-center"
               >
                 <div className={`text-[22px] leading-[28px] font-semibold tracking-tight tabular-nums ${item.tone}`}>
                   {item.value}
@@ -726,7 +726,7 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
               {autoSnapshots.map((snap, idx) => (
                 <div
                   key={snap.id}
-                  className="flex items-center justify-between gap-3 flex-wrap px-3.5 py-2.5 rounded-[14px] bg-[#f5f5f7]/75 dark:bg-white/[0.045] border border-black/[0.06] dark:border-white/[0.08]"
+                  className="flex items-center justify-between gap-3 flex-wrap px-3.5 py-2.5 rounded-[14px] bg-[#f5f5f7]/75 dark:bg-white/[0.045]"
                 >
                   <div className="min-w-0 space-y-0.5">
                     <div className="flex items-center gap-2 flex-wrap">
@@ -761,7 +761,7 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
               ))}
             </div>
           ) : (
-            <div className="text-[12.5px] text-[#6e6e73] dark:text-[#a1a1a6] px-3.5 py-3 rounded-[14px] bg-[#f5f5f7]/60 dark:bg-white/[0.03] border border-black/[0.05] dark:border-white/[0.06]">
+            <div className="text-[12.5px] text-[#6e6e73] dark:text-[#a1a1a6] px-3.5 py-3 rounded-[14px] bg-[#f5f5f7]/60 dark:bg-white/[0.03]">
               Chưa có bản chụp tự động nào. Bấm &ldquo;Tạo bản chụp ngay&rdquo; hoặc chỉnh sửa dữ liệu để hệ thống tự động tạo bản chụp đầu tiên.
             </div>
           )}
@@ -879,7 +879,7 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
             Mọi bản xuất được tự động xác thực SHA-256 trước khi lưu và hỗ trợ mã hóa AES-GCM-256.
           </p>
 
-          <div className="p-3.5 rounded-xl bg-black/[0.03] dark:bg-white/[0.04] border border-black/5 dark:border-white/5 space-y-2.5">
+          <div className="p-3.5 rounded-xl bg-black/[0.03] dark:bg-white/[0.04] space-y-2.5">
             <div className="flex items-center justify-between flex-wrap gap-1.5">
               <label
                 htmlFor="fm-backup-export-password"
@@ -914,7 +914,7 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
                 }
                 value={exportPassword}
                 onChange={(e) => setExportPassword(e.target.value)}
-                className="w-full px-3.5 py-2 pr-12 overflow-hidden text-ellipsis rounded-xl text-[16px] sm:text-[12.5px] bg-white dark:bg-white/10 border border-black/10 dark:border-white/12 outline-none focus:border-[#0088FF] dark:focus:border-[#0091FF] focus:ring-2 focus:ring-[#0088FF]/25 text-[#1d1d1f] dark:text-white font-mono transition-[border-color] duration-180 ease-spring"
+                className="w-full px-3.5 py-2 pr-12 overflow-hidden text-ellipsis rounded-xl text-[16px] sm:text-[12.5px] bg-white dark:bg-white/10 outline-none focus:ring-2 focus:ring-[#0088FF]/25 text-[#1d1d1f] dark:text-white font-mono transition-[border-color] duration-180 ease-spring"
               />
               <button
                 type="button"
@@ -941,7 +941,7 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
             {!exportPassword.trim() && requiresBackupPassphrase && (
               <div
                 role="alert"
-                className="flex items-start gap-3 px-3.5 py-3 rounded-2xl bg-black/[0.025] dark:bg-white/[0.04] border border-black/[0.06] dark:border-white/[0.08]"
+                className="flex items-start gap-3 px-3.5 py-3 rounded-2xl bg-black/[0.025] dark:bg-white/[0.04]"
               >
                 <div className="w-7 h-7 rounded-xl bg-[#ff9500]/12 dark:bg-[#ff9f0a]/15 text-[#c97200] dark:text-[#ffb340] flex items-center justify-center shrink-0 mt-0.5">
                   <SFShieldFill size={14} />
@@ -1119,7 +1119,7 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
               <div
                 role="status"
                 aria-live="polite"
-                className="page-glide-enter rounded-[18px] p-4 sm:p-5 bg-[var(--fm-surface-table-group)] border border-[rgba(15,23,42,0.08)] dark:border-white/[0.1] space-y-3.5"
+                className="page-glide-enter rounded-[18px] p-4 sm:p-5 bg-[var(--fm-surface-table-group)] border-[rgba(15,23,42,0.08)] space-y-3.5"
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-start gap-3 min-w-0">
@@ -1162,7 +1162,7 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
                       <div
                         key={label}
                         className={[
-                          'px-2.5 py-2.5 rounded-[12px] border transition-colors',
+                          'px-2.5 py-2.5 rounded-[12px] transition-colors',
                           hasImported
                             ? 'bg-[#34c759]/[0.06] dark:bg-[#30d158]/[0.1] border-[#34c759]/25 dark:border-[#30d158]/25'
                             : 'bg-white dark:bg-[#1c1c1e] border-black/[0.05] dark:border-white/[0.07]',
@@ -1213,7 +1213,7 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
                 )}
 
                 {importResult.errors.length > 0 && (
-                  <div className="rounded-[12px] px-3 py-2.5 bg-[#ff3b30]/[0.06] dark:bg-[#ff453a]/[0.1] border border-[#ff3b30]/15 dark:border-[#ff453a]/20 space-y-1">
+                  <div className="rounded-[12px] px-3 py-2.5 bg-[#ff3b30]/[0.06] dark:bg-[#ff453a]/[0.1] space-y-1">
                     {importResult.errors.slice(0, 3).map((err, i) => (
                       <p key={i} className="text-[11.5px] text-[#d70015] dark:text-[#ff6961] leading-relaxed">
                         {err}
@@ -1288,7 +1288,7 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
             </Button>
           </div>
 
-          <div className="rounded-[16px] px-4 py-3.5 bg-black/[0.025] dark:bg-white/[0.04] hover:bg-black/[0.04] dark:hover:bg-white/[0.06] border border-black/[0.06] dark:border-white/[0.08] transition-colors duration-180 select-none">
+          <div className="rounded-[16px] px-4 py-3.5 bg-black/[0.025] dark:bg-white/[0.04] hover:bg-black/[0.04] dark:hover:bg-white/[0.06] transition-colors duration-180 select-none">
             <AppleSwitch
               checked={exportExcelIncludePasswords}
               onChange={setExportExcelIncludePasswords}
@@ -1363,7 +1363,7 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
           </div>
         </div>
 
-        <div className="glass-material rounded-[22px] border border-black/10 dark:border-white/10 p-6 shadow-xs space-y-4">
+        <div className="glass-material rounded-[22px] p-6 shadow-xs space-y-4">
           <div className="flex items-center gap-2 pb-3 border-b border-[#e0e0e0] dark:border-white/10">
             <SFInternaldrive size={18} className="text-[#0071e3] dark:text-[#2997ff]" />
             <h3 className="text-[15px] font-semibold text-[#1d1d1f] dark:text-white">
@@ -1451,7 +1451,7 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
           zIndex={10020}
           title="Mở khóa tệp sao lưu"
           overlayClassName="p-3 sm:p-4"
-          contentClassName="relative w-full max-w-[420px] p-5 sm:p-6 rounded-[24px] bg-white dark:bg-[#1c1c1e] border border-black/10 dark:border-white/15 shadow-[0_24px_80px_rgba(0,0,0,0.25),inset_0_1.5px_1px_rgba(255,255,255,0.95)] dark:shadow-[0_28px_84px_rgba(0,0,0,0.65),inset_0_1.5px_1px_rgba(255,255,255,0.12)] space-y-4"
+          contentClassName="relative w-full max-w-[420px] p-5 sm:p-6 rounded-[24px] bg-white dark:bg-[#1c1c1e] shadow-[0_24px_80px_rgba(0,0,0,0.25),inset_0_1.5px_1px_rgba(255,255,255,0.95)] dark:shadow-[0_28px_84px_rgba(0,0,0,0.65),inset_0_1.5px_1px_rgba(255,255,255,0.12)] space-y-4"
         >
           <CloseButton
             onClick={() => {
@@ -1482,7 +1482,7 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
             Nhập mật khẩu bạn đã đặt khi xuất tệp để giải mã và khôi phục dữ liệu vào workspace.
           </p>
 
-          <div className="flex items-center h-11 px-4 rounded-full bg-black/[0.04] dark:bg-white/[0.07] border border-black/[0.1] dark:border-white/[0.12] focus-within:border-[#0071e3] dark:focus-within:border-[#0A84FF] focus-within:ring-2 focus-within:ring-[#0071e3]/20 dark:focus-within:ring-[#0A84FF]/25 transition-[border-color] duration-150">
+          <div className="flex items-center h-11 px-4 rounded-full bg-black/[0.04] dark:bg-white/[0.07] focus-within:border-[#0071e3] dark:focus-within:border-[#0A84FF] focus-within:ring-2 focus-within:ring-[#0071e3]/20 dark:focus-within:ring-[#0A84FF]/25 transition-[border-color] duration-150">
             <input
               type={showImportPassword ? 'text' : 'password'}
               placeholder="Nhập mật khẩu giải mã..."
@@ -1516,7 +1516,7 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
                 setImportPassword('');
                 setShowImportPassword(false);
               }}
-              className="h-9 px-4 rounded-full text-[13px] font-medium text-[#1d1d1f] dark:text-[#f5f5f7] bg-black/[0.05] hover:bg-black/[0.09] dark:bg-white/[0.08] dark:hover:bg-white/[0.14] border border-black/[0.08] dark:border-white/[0.12] transition-[transform,background-color,border-color] duration-150 active:scale-[0.97] cursor-pointer"
+              className="h-9 px-4 rounded-full text-[13px] font-medium text-[#1d1d1f] dark:text-[#f5f5f7] bg-black/[0.05] hover:bg-black/[0.09] dark:bg-white/[0.08] dark:hover:bg-white/[0.14] transition-[transform,background-color,border-color] duration-150 active:scale-[0.97] cursor-pointer"
             >
               Hủy bỏ
             </button>

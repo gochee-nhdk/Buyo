@@ -466,8 +466,8 @@ export function useGlobalSearch({
         searchText: 'backup buyobackup fmbackup excel xlsx indexeddb dung luong xuat nhap khoi phuc xoa sach reset du lieu',
         path: '/settings?tab=backup',
         icon: <SFArchivebox size={16} />,
-        iconBg: 'bg-blue-500/12 dark:bg-blue-500/20',
-        iconColor: 'text-blue-600 dark:text-blue-400',
+        iconBg: 'bg-[#0071e3]/12 dark:bg-[#0a84ff]/20',
+        iconColor: 'text-[#0071e3] dark:text-[#0a84ff]',
       },
       {
         type: 'setting',
@@ -532,8 +532,8 @@ export function useGlobalSearch({
         searchText: 'ban lam viec trang chu dashboard home',
         path: '/',
         icon: <SFSquareGrid2x2Fill size={16} />,
-        iconBg: 'bg-blue-500/12 dark:bg-blue-500/20',
-        iconColor: 'text-blue-600 dark:text-blue-400',
+        iconBg: 'bg-[#0071e3]/12 dark:bg-[#0a84ff]/20',
+        iconColor: 'text-[#0071e3] dark:text-[#0a84ff]',
       },
       {
         type: 'nav',
@@ -874,10 +874,10 @@ export function useGlobalSearch({
           <SFSquareAndPencil size={15} />
         ),
         iconBg: isChecklist
-          ? 'bg-blue-500/12 dark:bg-blue-500/20'
+          ? 'bg-[#0071e3]/12 dark:bg-[#0a84ff]/20'
           : 'bg-amber-500/12 dark:bg-amber-500/20',
         iconColor: isChecklist
-          ? 'text-blue-600 dark:text-blue-400'
+          ? 'text-[#0071e3] dark:text-[#0a84ff]'
           : 'text-amber-600 dark:text-amber-400',
       };
     });
@@ -945,8 +945,8 @@ export function useGlobalSearch({
         searchText: `${folder.name} ${folder.description || ''} folder thu muc du an po project`,
         path: `/purchase-orders?folder=${encodeURIComponent(folder.id)}`,
         icon: <SFFolderFill size={16} style={{ color: folder.color || '#0071e3' }} />,
-        iconBg: 'bg-blue-500/12 dark:bg-blue-500/20',
-        iconColor: 'text-blue-600 dark:text-blue-400',
+        iconBg: 'bg-[#0071e3]/12 dark:bg-[#0a84ff]/20',
+        iconColor: 'text-[#0071e3] dark:text-[#0a84ff]',
       };
     });
 

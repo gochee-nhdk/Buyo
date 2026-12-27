@@ -25,7 +25,7 @@ export const QuickNoteLockScreen: React.FC<QuickNoteLockScreenProps> = ({
     >
       <div
         className={cn(
-          'w-full max-w-[340px] p-6 rounded-[26px] bg-white dark:bg-[#1c1c1e] border border-black/10 dark:border-white/12 shadow-[0_16px_40px_rgba(0,0,0,0.12)] flex flex-col items-center relative apple-modal-enter',
+          'w-full max-w-[340px] p-6 rounded-[26px] bg-white dark:bg-[#1c1c1e] shadow-[0_16px_40px_rgba(0,0,0,0.12)] flex flex-col items-center relative apple-modal-enter',
           unlockShake && 'apple-shake'
         )}
       >

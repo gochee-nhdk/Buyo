@@ -95,7 +95,7 @@ const RouteMountSkeleton: React.FC<{ variant?: RouteSkeletonVariant }> = ({ vari
         {/* Left-aligned segmented rail matching SettingsPage sticky header 1:1 */}
         <div className="-mx-4 sm:-mx-5 lg:-mx-6 px-4 sm:px-5 lg:px-6 py-2.5">
           <div className="max-w-4xl mx-auto flex items-center justify-start py-1.5 pl-1">
-            <div className="apple-skeleton-surface h-[42px] w-full max-w-[660px] rounded-full bg-white dark:bg-[#1c1c1e] border border-black/[0.045] dark:border-white/[0.055] p-1 flex items-center gap-1">
+            <div className="apple-skeleton-surface h-[42px] w-full max-w-[660px] rounded-full bg-white dark:bg-[#1c1c1e] p-1 flex items-center gap-1">
               <div className="h-full w-[108px] shrink-0 rounded-full bg-black/[0.06] dark:bg-white/[0.1]" />
               {['w-20', 'w-16', 'w-16', 'w-16', 'w-[72px]'].map((width, idx) => (
                 <div
@@ -109,7 +109,7 @@ const RouteMountSkeleton: React.FC<{ variant?: RouteSkeletonVariant }> = ({ vari
 
         <div className="max-w-4xl mx-auto mt-6 space-y-5">
           {/* Primary Apple System Settings grouped inset surface */}
-          <div className="apple-skeleton-surface rounded-[22px] bg-white dark:bg-[#1c1c1e] border border-black/[0.045] dark:border-white/[0.055]">
+          <div className="apple-skeleton-surface rounded-[22px] bg-white dark:bg-[#1c1c1e]">
             <div className="flex items-center gap-3.5 px-5 sm:px-6 py-5 border-b border-black/[0.045] dark:border-white/[0.055]">
               <div className={`w-10 h-10 rounded-[12px] shrink-0 ${bar}`} />
               <div className="space-y-2 flex-1 min-w-0">
@@ -148,7 +148,7 @@ const RouteMountSkeleton: React.FC<{ variant?: RouteSkeletonVariant }> = ({ vari
           </div>
 
           {/* Secondary compact grouped card */}
-          <div className="apple-skeleton-surface rounded-[22px] bg-white dark:bg-[#1c1c1e] border border-black/[0.045] dark:border-white/[0.055] px-5 sm:px-6 py-4.5 flex items-center justify-between gap-4">
+          <div className="apple-skeleton-surface rounded-[22px] bg-white dark:bg-[#1c1c1e] px-5 sm:px-6 py-4.5 flex items-center justify-between gap-4">
             <div className="flex items-center gap-3.5 flex-1 min-w-0">
               <div className={`w-9 h-9 rounded-[11px] shrink-0 ${barSoft}`} />
               <div className="space-y-2 flex-1 min-w-0">
@@ -966,7 +966,7 @@ export const AppShell: React.FC = () => {
                 'liquid-lens-circle w-11 h-11 sm:w-10 sm:h-10 group relative cursor-pointer !border-0 border-0 !bg-white dark:!bg-[#2c2c2e] hover:!bg-[#f5f5f7] dark:hover:!bg-[#363638] shadow-[0_1px_3px_rgba(15,23,42,0.08),0_4px_12px_-4px_rgba(15,23,42,0.08)] dark:shadow-[0_1px_3px_rgba(0,0,0,0.35),0_4px_12px_-4px_rgba(0,0,0,0.42)] active:scale-92 transition-[transform,background-color] duration-micro ease-spring',
                 isNoteOpen
                   ? 'ring-2 ring-[#ff9500] dark:ring-[#ff9f0a]'
-                  : 'ring-1 ring-black/[0.10] dark:ring-white/[0.16]'
+                  : ''
               )}
               title={isMac ? 'Ghi chú (⌥N hoặc ⌘J)' : 'Ghi chú (Alt + N hoặc Ctrl + J)'}
               aria-label="Mở hoặc đóng Ghi chú"

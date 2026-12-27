@@ -288,7 +288,7 @@ export const ExcelSpreadsheetViewer: React.FC<ExcelSpreadsheetViewerProps> = Rea
 
           <div className="flex items-center gap-2">
             {/* In-sheet Search */}
-            <div className="flex items-center gap-1.5 px-2.5 h-7 rounded-full bg-[#F3F4F6] dark:bg-[#262830] border border-black/[0.08] dark:border-white/[0.1] focus-within:bg-white dark:focus-within:bg-[#1E2027] focus-within:border-[#0071E3]/60 focus-within:ring-2 focus-within:ring-[#0071E3]/20 transition-[background-color,border-color] duration-150">
+            <div className="flex items-center gap-1.5 px-2.5 h-7 rounded-full bg-[#F3F4F6] dark:bg-[#262830] focus-within:bg-white dark:focus-within:bg-[#1E2027] focus-within:border-[#0071E3]/60 focus-within:ring-2 focus-within:ring-[#0071E3]/20 transition-[background-color,border-color] duration-150">
               <Search className="w-3.5 h-3.5 text-[#6B7280] shrink-0" />
               <input
                 type="text"
@@ -390,7 +390,7 @@ export const ExcelSpreadsheetViewer: React.FC<ExcelSpreadsheetViewerProps> = Rea
 
         {/* Read-Only Excel Formula Bar */}
         <div className="flex items-center gap-2 px-4 py-1.5 bg-[#F9FAFB] dark:bg-[#191B20] border-b border-black/[0.07] dark:border-white/[0.08] text-[12px] shrink-0">
-          <span className="min-w-[52px] px-2 py-0.5 rounded bg-white dark:bg-[#24262E] border border-black/[0.08] dark:border-white/[0.1] text-center font-mono font-semibold text-[#111827] dark:text-[#F3F4F6]">
+          <span className="min-w-[52px] px-2 py-0.5 rounded bg-white dark:bg-[#24262E] text-center font-mono font-semibold text-[#111827] dark:text-[#F3F4F6]">
             {selectedAddress}
           </span>
           <span className="font-serif italic text-[#6B7280] dark:text-[#9CA3AF] select-none px-1">
@@ -575,7 +575,7 @@ export const ExcelSpreadsheetViewer: React.FC<ExcelSpreadsheetViewerProps> = Rea
                 }}
                 className={`px-3 py-1 rounded-md text-[12px] font-medium whitespace-nowrap transition-colors cursor-pointer ${
                   isActive
-                    ? 'bg-white dark:bg-[#2A2D36] text-[#16A34A] dark:text-[#4ADE80] border border-black/[0.1] dark:border-white/[0.12] font-semibold'
+                    ? 'bg-white dark:bg-[#2A2D36] text-[#16A34A] dark:text-[#4ADE80] font-semibold'
                     : 'text-[#4B5563] dark:text-[#9CA3AF] hover:bg-black/[0.05] dark:hover:bg-white/[0.06]'
                 }`}
                 title={`${meta.name} (${meta.totalRows.toLocaleString('vi-VN')} dòng × ${meta.totalCols} cột)`}

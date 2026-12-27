@@ -97,7 +97,7 @@ const SlideElementView: React.FC<{ el: PptxSlideElement; scaleFactor: number }> 
                         textAlign: cell.align || 'left',
                         fontSize: `${Math.max(9, Math.round(11 * scaleFactor))}px`,
                       }}
-                      className="border border-[#CBD5E1] px-1.5 py-1 align-middle"
+                      className="px-1.5 py-1 align-middle"
                     >
                       {cell.text}
                     </td>
@@ -152,7 +152,7 @@ SlideElementView.displayName = 'SlideElementView';
 const SlideCanvasFrame: React.FC<{ slide: PptxSlideCanvas; scaleFactor: number }> = React.memo(
   ({ slide, scaleFactor }) => (
     <div
-      className="relative w-full overflow-hidden rounded-[6px] border border-black/[0.14] shadow-[0_6px_24px_rgba(0,0,0,0.14)]"
+      className="relative w-full overflow-hidden rounded-[6px] shadow-[0_6px_24px_rgba(0,0,0,0.14)]"
       style={{
         aspectRatio: `${slide.widthPt} / ${slide.heightPt}`,
         backgroundColor: slide.backgroundColor || '#FFFFFF',

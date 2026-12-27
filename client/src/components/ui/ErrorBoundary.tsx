@@ -166,7 +166,7 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
         role="alert"
         className="relative min-h-[100dvh] w-full flex items-center justify-center p-4 sm:p-8 bg-[#f5f5f7] dark:bg-[#121216] font-sans select-none overflow-hidden"
       >
-        <div className="apple-modal-panel-enter relative w-full max-w-lg p-6 sm:p-8 rounded-[28px] bg-white dark:bg-[#1c1c1e] border border-black/[0.08] dark:border-white/15 shadow-[0_24px_64px_rgba(0,0,0,0.12)] dark:shadow-[0_28px_72px_rgba(0,0,0,0.75)] flex flex-col items-center text-center z-10">
+        <div className="apple-modal-panel-enter relative w-full max-w-lg p-6 sm:p-8 rounded-[28px] bg-white dark:bg-[#1c1c1e] shadow-[0_24px_64px_rgba(0,0,0,0.12)] dark:shadow-[0_28px_72px_rgba(0,0,0,0.75)] flex flex-col items-center text-center z-10">
           <div aria-hidden="true" className="relative w-16 h-16 rounded-2xl bg-amber-500/12 dark:bg-amber-500/18 flex items-center justify-center text-amber-500 dark:text-amber-400 mb-4">
             <SFExclamationmarkTriangleFill size={30} />
           </div>
@@ -242,7 +242,7 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
             <button
               type="button"
               onClick={this.handleGoHome}
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-full bg-black/[0.04] dark:bg-white/[0.08] hover:bg-black/[0.08] dark:hover:bg-white/[0.14] text-[#1d1d1f] dark:text-[#f5f5f7] font-medium text-[13px] border border-black/[0.06] dark:border-white/10 active:scale-[0.98] transition-[transform,opacity,background-color,border-color,color] cursor-pointer"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-full bg-black/[0.04] dark:bg-white/[0.08] hover:bg-black/[0.08] dark:hover:bg-white/[0.14] text-[#1d1d1f] dark:text-[#f5f5f7] font-medium text-[13px] active:scale-[0.98] transition-[transform,opacity,background-color,border-color,color] cursor-pointer"
             >
               <SFHouse size={14} />
               <span>Về trang chủ</span>

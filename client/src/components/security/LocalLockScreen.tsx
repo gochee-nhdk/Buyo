@@ -247,7 +247,7 @@ export const LocalLockScreen: React.FC = () => {
             inputRef.current?.focus();
           }
         }}
-        className={`apple-modal-enter w-full max-w-[356px] bg-white dark:bg-[#1c1c1e] rounded-[26px] border border-black/[0.08] dark:border-white/12 shadow-fm-modal p-6 text-center space-y-4 relative cursor-default outline-none transition-colors duration-200 ${
+        className={`apple-modal-enter w-full max-w-[356px] bg-white dark:bg-[#1c1c1e] rounded-[26px] shadow-fm-modal p-6 text-center space-y-4 relative cursor-default outline-none transition-colors duration-200 ${
           isShaking ? 'apple-shake border-[#d70015]/60 ring-2 ring-[#d70015]/30' : ''
         }`}
       >
@@ -309,7 +309,7 @@ export const LocalLockScreen: React.FC = () => {
                   setIsError(false);
                 }}
                 placeholder="Nhập mật khẩu bảo vệ..."
-                className="w-full pl-3.5 pr-10 py-2.5 rounded-[14px] text-[16px] sm:text-[14px] bg-[#f5f5f7] dark:bg-white/[0.08] border border-black/[0.1] dark:border-white/[0.14] text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#6e6e73] dark:placeholder:text-[#98989f] outline-none focus:outline-none focus:border-[#0071e3] dark:focus:border-[#2997ff] focus:ring-3 focus:ring-[#0071e3]/20 disabled:opacity-45 transition-colors duration-150"
+                className="w-full pl-3.5 pr-10 py-2.5 rounded-[14px] text-[16px] sm:text-[14px] bg-[#f5f5f7] dark:bg-white/[0.08] text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#6e6e73] dark:placeholder:text-[#98989f] outline-none focus:outline-none focus:ring-3 focus:ring-[#0071e3]/20 disabled:opacity-45 transition-colors duration-150"
                 aria-label="Nhập mật khẩu mở khóa"
                 aria-invalid={isError ? 'true' : undefined}
                 aria-describedby="local-lock-screen-status"
@@ -432,7 +432,7 @@ export const LocalLockScreen: React.FC = () => {
         {recoveryMode === 'options' && (
           <div
             onClick={(e) => e.stopPropagation()}
-            className="p-3.5 rounded-2xl bg-black/[0.03] dark:bg-white/[0.05] border border-black/10 dark:border-white/10 text-left space-y-3 animate-fade-in"
+            className="p-3.5 rounded-2xl bg-black/[0.03] dark:bg-white/[0.05] text-left space-y-3 animate-fade-in"
           >
             {recoveryKeyHash && (
               <form onSubmit={handleRecoveryKeySubmit} className="space-y-2 pb-3 border-b border-black/10 dark:border-white/10">
@@ -450,7 +450,7 @@ export const LocalLockScreen: React.FC = () => {
                   aria-label="Nhập mã khôi phục"
                   aria-invalid={recoveryKeyError ? 'true' : undefined}
                   aria-describedby={recoveryKeyError ? 'local-lock-recovery-error' : undefined}
-                  className="w-full px-3 py-2 sm:py-1.5 rounded-[12px] text-[16px] sm:text-[12.5px] font-mono bg-white dark:bg-black/40 border border-black/10 dark:border-white/15 text-[#1d1d1f] dark:text-[#f5f5f7] outline-none focus:outline-none focus:border-[#0071e3] focus:ring-3 focus:ring-[#0071e3]/20"
+                  className="w-full px-3 py-2 sm:py-1.5 rounded-[12px] text-[16px] sm:text-[12.5px] font-mono bg-white dark:bg-black/40 text-[#1d1d1f] dark:text-[#f5f5f7] outline-none focus:outline-none focus:ring-3 focus:ring-[#0071e3]/20"
                 />
                 {recoveryKeyError && (
                   <p id="local-lock-recovery-error" role="alert" className="text-[11.5px] text-[#d70015] dark:text-[#ff6961] font-medium">{recoveryKeyError}</p>
@@ -513,7 +513,7 @@ export const LocalLockScreen: React.FC = () => {
               onChange={(e) => setWipeConfirmText(e.target.value)}
               placeholder="Nhập XOA để xác nhận"
               aria-label="Nhập XOA để xác nhận xóa dữ liệu cục bộ"
-              className="w-full px-3 py-1.5 rounded-xl text-[16px] sm:text-[12px] font-mono bg-white dark:bg-black/40 border border-rose-500/30 text-[#1d1d1f] dark:text-white focus:outline-none focus:ring-2 focus:ring-rose-500/40"
+              className="w-full px-3 py-1.5 rounded-xl text-[16px] sm:text-[12px] font-mono bg-white dark:bg-black/40 text-[#1d1d1f] dark:text-white focus:outline-none focus:ring-2 focus:ring-rose-500/40"
             />
             <div className="flex items-center justify-end gap-2 pt-1">
               <button
@@ -549,7 +549,7 @@ export const LocalLockScreen: React.FC = () => {
                 handleBackspace();
               }}
               disabled={pin.length === 0}
-              className="px-4 py-1.5 rounded-full text-[12px] font-medium text-[#1d1d1f] dark:text-[#f5f5f7] bg-black/[0.04] dark:bg-white/[0.08] hover:bg-black/[0.08] dark:hover:bg-white/[0.14] border border-black/5 dark:border-white/10 transition-colors cursor-pointer active:scale-95 disabled:opacity-30 disabled:pointer-events-none flex items-center gap-1.5"
+              className="px-4 py-1.5 rounded-full text-[12px] font-medium text-[#1d1d1f] dark:text-[#f5f5f7] bg-black/[0.04] dark:bg-white/[0.08] hover:bg-black/[0.08] dark:hover:bg-white/[0.14] transition-colors cursor-pointer active:scale-95 disabled:opacity-30 disabled:pointer-events-none flex items-center gap-1.5"
             >
               <SFDeleteLeft size={13} />
               <span>Xóa</span>

@@ -4,7 +4,7 @@ import { SFCheckmark, SFClockFill, SFExclamationmarkTriangleFill, SFFolderFill }
 import { cn } from '@/lib/utils';
 import type { POComputedStatus, PurchaseOrderRecord } from '@/types/po';
 import { writeDraggedPOs } from './POFolderBar';
-import { QuickCopyChip } from './QuickCopyChip';
+import { QuickCopyChip } from '@/components/ui/QuickCopyChip';
 
 export const PO_STATUS_BADGE: Record<POComputedStatus, { label: string; className: string }> = {
   due_today: {

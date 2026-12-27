@@ -76,7 +76,7 @@ export const BatchActionBar: React.FC<BatchActionBarProps> = React.memo(
             : 'translate-y-12 opacity-0 scale-[0.96] pointer-events-none invisible'
         }`}
       >
-        <div className="flex items-center gap-1.5 p-1.5 rounded-pill bg-white dark:bg-[#1c1c1e] border border-black/[0.09] dark:border-white/[0.14] shadow-[0_20px_50px_-12px_rgba(0,0,0,0.18),0_4px_14px_-2px_rgba(0,0,0,0.06),inset_0_1px_0_rgba(255,255,255,0.95)] dark:shadow-[0_24px_60px_-12px_rgba(0,0,0,0.72),0_4px_16px_-2px_rgba(0,0,0,0.45),inset_0_0.5px_0_rgba(255,255,255,0.16)] whitespace-nowrap">
+        <div className="flex items-center gap-1.5 p-1.5 rounded-pill bg-white dark:bg-[#1c1c1e] shadow-[0_20px_50px_-12px_rgba(0,0,0,0.18),0_4px_14px_-2px_rgba(0,0,0,0.06),inset_0_1px_0_rgba(255,255,255,0.95)] dark:shadow-[0_24px_60px_-12px_rgba(0,0,0,0.72),0_4px_16px_-2px_rgba(0,0,0,0.45),inset_0_0.5px_0_rgba(255,255,255,0.16)] whitespace-nowrap">
           <div
             aria-live="polite"
             className="flex items-center gap-2 pl-1.5 pr-1 select-none"

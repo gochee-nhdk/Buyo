@@ -185,7 +185,7 @@ export const QuickNoteCameraModal: React.FC<QuickNoteCameraModalProps> = ({
       zIndex={10025}
       title="Chụp hình chèn vào ghi chú"
       backdropClassName="bg-black/84 dark:bg-black/90"
-      contentClassName="relative w-full max-w-[540px] bg-[#141416] text-white rounded-[26px] border-0 shadow-fm-modal ring-1 ring-white/[0.12] overflow-hidden flex flex-col"
+      contentClassName="relative w-full max-w-[540px] bg-[#141416] text-white rounded-[26px] border-0 shadow-fm-modal overflow-hidden flex flex-col"
     >
       {/* Minimal Translucent-Dark Apple 2027 Camera Studio Header */}
       <div className="px-4 py-3 border-b border-white/[0.08] flex items-center justify-between gap-3 bg-[#1a1a1e]/95">

@@ -399,7 +399,7 @@ export const QuickPasteModal: React.FC<QuickPasteModalProps> = ({
       closeOnEsc={!submitting}
       closeOnBackdropClick={!submitting}
       containerClassName="w-full max-w-2xl"
-      contentClassName="w-full max-h-[90dvh] flex flex-col bg-white dark:bg-[#1c1c1e] rounded-[24px] border border-black/[0.08] dark:border-white/12 shadow-fm-modal overflow-hidden"
+      contentClassName="w-full max-h-[90dvh] flex flex-col bg-white dark:bg-[#1c1c1e] rounded-[24px] shadow-fm-modal overflow-hidden"
     >
       {/* Header */}
       <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-black/[0.06] dark:border-white/10">
@@ -468,7 +468,7 @@ export const QuickPasteModal: React.FC<QuickPasteModalProps> = ({
         </div>
 
         {/* Column Order Guide - fixed minimum height prevents modal jump across tabs */}
-        <div className="rounded-xl bg-black/[0.03] dark:bg-white/[0.045] border border-black/[0.05] dark:border-white/[0.08] px-3 py-2 text-[11.5px] min-h-[46px] flex flex-col justify-center gap-0.5">
+        <div className="rounded-xl bg-black/[0.03] dark:bg-white/[0.045] px-3 py-2 text-[11.5px] min-h-[46px] flex flex-col justify-center gap-0.5">
           <span className="text-[11px] font-semibold text-[#6e6e73] dark:text-[#a1a1a6]">
             Thứ tự cột
           </span>
@@ -509,7 +509,7 @@ export const QuickPasteModal: React.FC<QuickPasteModalProps> = ({
           rows={5}
           placeholder={meta.placeholder}
           aria-label="Nội dung dán nhanh nhiều dòng"
-          className="w-full rounded-2xl p-3.5 text-[16px] sm:text-[12.5px] font-mono bg-black/[0.03] dark:bg-white/[0.05] border border-black/10 dark:border-white/12 text-[#1d1d1f] dark:text-white placeholder:text-[#6e6e73] dark:placeholder:text-[#98989f] focus:outline-none focus:ring-2 focus:ring-[#0071e3]/35 resize-none apple-thin-scrollbar"
+          className="w-full rounded-2xl p-3.5 text-[16px] sm:text-[12.5px] font-mono bg-black/[0.03] dark:bg-white/[0.05] text-[#1d1d1f] dark:text-white placeholder:text-[#6e6e73] dark:placeholder:text-[#98989f] focus:outline-none focus:ring-2 focus:ring-[#0071e3]/35 resize-none apple-thin-scrollbar"
         />
 
         {/* Live Preview */}
@@ -532,7 +532,7 @@ export const QuickPasteModal: React.FC<QuickPasteModalProps> = ({
                 )}
               </div>
             </div>
-            <div className="max-h-44 overflow-auto rounded-2xl border border-black/[0.07] dark:border-white/10 bg-black/[0.015] dark:bg-white/[0.02]">
+            <div className="max-h-44 overflow-auto rounded-2xl bg-black/[0.015] dark:bg-white/[0.02]">
               <table className="w-full text-left text-[12px] border-collapse">
                 <thead className="bg-[var(--fm-surface-table-head)] border-b border-[var(--fm-border-table-head)] text-[#1d1d1f] dark:text-[#ffffff]">
                   <tr>

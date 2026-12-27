@@ -150,8 +150,8 @@ export const CompanyProfileTab: React.FC<{ totalRecords?: number }> = React.memo
         </p>
 
         {/* Logo Upload Block */}
-        <div className="rounded-[18px] p-4 bg-[#f5f5f7]/80 dark:bg-white/[0.04] border border-black/[0.06] dark:border-white/[0.08] flex flex-col sm:flex-row items-start sm:items-center gap-4">
-          <div className="w-[76px] h-[76px] rounded-full bg-white dark:bg-[#2c2c2e] border border-black/10 dark:border-white/12 flex items-center justify-center overflow-hidden shrink-0 shadow-2xs">
+        <div className="rounded-[18px] p-4 bg-[#f5f5f7]/80 dark:bg-white/[0.04] flex flex-col sm:flex-row items-start sm:items-center gap-4">
+          <div className="w-[76px] h-[76px] rounded-full bg-white dark:bg-[#2c2c2e] flex items-center justify-center overflow-hidden shrink-0 shadow-2xs">
             {logoDataUrl ? (
               <img
                 src={logoDataUrl}
@@ -223,7 +223,7 @@ export const CompanyProfileTab: React.FC<{ totalRecords?: number }> = React.memo
               placeholder="vd: CÔNG TY TNHH THƯƠNG MẠI DỊCH VỤ ABC"
               value={companyName}
               onChange={(e) => setCompanyName(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl text-[13px] bg-white dark:bg-white/10 border border-black/12 dark:border-white/15 outline-none focus:border-[#0088FF] dark:focus:border-[#0091FF] focus:ring-2 focus:ring-[#0088FF]/25 text-[#1d1d1f] dark:text-white transition-[border-color] duration-180 ease-spring"
+              className="w-full px-3.5 py-2.5 rounded-xl text-[13px] bg-white dark:bg-white/10 outline-none focus:ring-2 focus:ring-[#0088FF]/25 text-[#1d1d1f] dark:text-white transition-[border-color] duration-180 ease-spring"
             />
           </div>
 
@@ -241,7 +241,7 @@ export const CompanyProfileTab: React.FC<{ totalRecords?: number }> = React.memo
               placeholder="vd: 0312345678"
               value={taxCode}
               onChange={(e) => setTaxCode(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl text-[13px] bg-white dark:bg-white/10 border border-black/12 dark:border-white/15 outline-none focus:border-[#0088FF] dark:focus:border-[#0091FF] focus:ring-2 focus:ring-[#0088FF]/25 text-[#1d1d1f] dark:text-white tabular-nums transition-[border-color] duration-180 ease-spring"
+              className="w-full px-3.5 py-2.5 rounded-xl text-[13px] bg-white dark:bg-white/10 outline-none focus:ring-2 focus:ring-[#0088FF]/25 text-[#1d1d1f] dark:text-white tabular-nums transition-[border-color] duration-180 ease-spring"
             />
           </div>
 
@@ -259,7 +259,7 @@ export const CompanyProfileTab: React.FC<{ totalRecords?: number }> = React.memo
               placeholder="vd: 028 3822 1234"
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl text-[13px] bg-white dark:bg-white/10 border border-black/12 dark:border-white/15 outline-none focus:border-[#0088FF] dark:focus:border-[#0091FF] focus:ring-2 focus:ring-[#0088FF]/25 text-[#1d1d1f] dark:text-white transition-[border-color] duration-180 ease-spring"
+              className="w-full px-3.5 py-2.5 rounded-xl text-[13px] bg-white dark:bg-white/10 outline-none focus:ring-2 focus:ring-[#0088FF]/25 text-[#1d1d1f] dark:text-white transition-[border-color] duration-180 ease-spring"
             />
           </div>
 
@@ -277,7 +277,7 @@ export const CompanyProfileTab: React.FC<{ totalRecords?: number }> = React.memo
               placeholder="vd: Nguyễn Văn A"
               value={representative}
               onChange={(e) => setRepresentative(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl text-[13px] bg-white dark:bg-white/10 border border-black/12 dark:border-white/15 outline-none focus:border-[#0088FF] dark:focus:border-[#0091FF] focus:ring-2 focus:ring-[#0088FF]/25 text-[#1d1d1f] dark:text-white transition-[border-color] duration-180 ease-spring"
+              className="w-full px-3.5 py-2.5 rounded-xl text-[13px] bg-white dark:bg-white/10 outline-none focus:ring-2 focus:ring-[#0088FF]/25 text-[#1d1d1f] dark:text-white transition-[border-color] duration-180 ease-spring"
             />
           </div>
 
@@ -295,7 +295,7 @@ export const CompanyProfileTab: React.FC<{ totalRecords?: number }> = React.memo
               placeholder="vd: 123 Nguyễn Huệ, P. Bến Nghé, Quận 1, TP. Hồ Chí Minh"
               value={taxAddress}
               onChange={(e) => setTaxAddress(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl text-[13px] bg-white dark:bg-white/10 border border-black/12 dark:border-white/15 outline-none focus:border-[#0088FF] dark:focus:border-[#0091FF] focus:ring-2 focus:ring-[#0088FF]/25 text-[#1d1d1f] dark:text-white transition-[border-color] duration-180 ease-spring"
+              className="w-full px-3.5 py-2.5 rounded-xl text-[13px] bg-white dark:bg-white/10 outline-none focus:ring-2 focus:ring-[#0088FF]/25 text-[#1d1d1f] dark:text-white transition-[border-color] duration-180 ease-spring"
             />
           </div>
         </div>
@@ -345,14 +345,14 @@ export const CompanyProfileTab: React.FC<{ totalRecords?: number }> = React.memo
           </span>
         </div>
 
-        <div className="rounded-[16px] overflow-hidden border border-black/10 dark:border-white/12 bg-white dark:bg-[#1c1c1e] text-[#1d1d1f] dark:text-[#f5f5f7] shadow-2xs">
+        <div className="rounded-[16px] overflow-hidden bg-white dark:bg-[#1c1c1e] text-[#1d1d1f] dark:text-[#f5f5f7] shadow-2xs">
           {isDraftConfigured ? (
             <>
               {/* Zone 1: Pure Company Identity & Circular Logo ONLY */}
               <div className="px-4 py-3.5 flex items-center gap-4 border-b border-[#d2d2d7] dark:border-white/12">
                 <div
                   style={{ width: `${previewLogoPx}px`, height: `${previewLogoPx}px` }}
-                  className="rounded-full bg-white dark:bg-[#2c2c2e] border border-black/8 dark:border-white/12 flex items-center justify-center overflow-hidden shrink-0 shadow-2xs transition-[width,height] duration-200 ease-spring"
+                  className="rounded-full bg-white dark:bg-[#2c2c2e] flex items-center justify-center overflow-hidden shrink-0 shadow-2xs transition-transform duration-hover ease-spring transform-gpu"
                 >
                   <img
                     src={logoDataUrl || '/logo.png'}
@@ -391,7 +391,7 @@ export const CompanyProfileTab: React.FC<{ totalRecords?: number }> = React.memo
           ) : (
             /* Default Buyo 2-Row Brand Banner Preview */
             <div className="px-4 py-3.5 flex items-center gap-4 border-b border-[#d2d2d7] dark:border-white/12">
-              <div className="w-[52px] h-[52px] rounded-xl bg-white dark:bg-[#2c2c2e] border border-black/8 dark:border-white/12 flex items-center justify-center overflow-hidden shrink-0 shadow-2xs">
+              <div className="w-[52px] h-[52px] rounded-xl bg-white dark:bg-[#2c2c2e] flex items-center justify-center overflow-hidden shrink-0 shadow-2xs">
                 <img
                   src="/logo.png"
                   alt="Logo Buyo"

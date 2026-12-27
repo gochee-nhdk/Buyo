@@ -87,7 +87,7 @@ export const QuickNotePinModals: React.FC<QuickNotePinModalsProps> = React.memo(
           title="Cài đặt mã PIN"
           overlayClassName="p-4"
           contentClassName={cn(
-            'w-full max-w-[340px] bg-white dark:bg-[#1c1c1e] rounded-[26px] border border-white/60 dark:border-white/12 shadow-[0_24px_60px_rgba(0,0,0,0.16),0_2px_8px_rgba(0,0,0,0.06),inset_0_1px_0_rgba(255,255,255,0.8)] dark:shadow-[0_24px_60px_rgba(0,0,0,0.7),0_2px_8px_rgba(0,0,0,0.3),inset_0_1px_0_rgba(255,255,255,0.1)] p-6 text-center space-y-5 relative cursor-default',
+            'w-full max-w-[340px] bg-white dark:bg-[#1c1c1e] rounded-[26px] shadow-[0_24px_60px_rgba(0,0,0,0.16),0_2px_8px_rgba(0,0,0,0.06),inset_0_1px_0_rgba(255,255,255,0.8)] dark:shadow-[0_24px_60px_rgba(0,0,0,0.7),0_2px_8px_rgba(0,0,0,0.3),inset_0_1px_0_rgba(255,255,255,0.1)] p-6 text-center space-y-5 relative cursor-default',
             lockConfigMismatch && 'apple-shake'
           )}
         >
@@ -271,7 +271,7 @@ export const QuickNotePinModals: React.FC<QuickNotePinModalsProps> = React.memo(
                 <button
                   type="button"
                   onClick={resetConfigState}
-                  className="px-3.5 py-1.5 rounded-full text-[12px] font-medium text-[#1d1d1f] dark:text-[#f5f5f7] bg-black/[0.04] dark:bg-white/[0.08] hover:bg-black/[0.08] dark:hover:bg-white/[0.14] border border-black/5 dark:border-white/10 transition-colors cursor-pointer active:scale-95"
+                  className="px-3.5 py-1.5 rounded-full text-[12px] font-medium text-[#1d1d1f] dark:text-[#f5f5f7] bg-black/[0.04] dark:bg-white/[0.08] hover:bg-black/[0.08] dark:hover:bg-white/[0.14] transition-colors cursor-pointer active:scale-95"
                 >
                   Hủy
                 </button>
@@ -287,7 +287,7 @@ export const QuickNotePinModals: React.FC<QuickNotePinModalsProps> = React.memo(
           title="Gỡ bỏ mật khẩu ghi chú"
           overlayClassName="p-4"
           contentClassName={cn(
-            'w-full max-w-[340px] bg-white dark:bg-[#1c1c1e] rounded-[26px] border border-white/60 dark:border-white/12 shadow-[0_24px_60px_rgba(0,0,0,0.16),0_2px_8px_rgba(0,0,0,0.06),inset_0_1px_0_rgba(255,255,255,0.8)] dark:shadow-[0_24px_60px_rgba(0,0,0,0.7),0_2px_8px_rgba(0,0,0,0.3),inset_0_1px_0_rgba(255,255,255,0.1)] p-6 text-center space-y-4 relative cursor-default',
+            'w-full max-w-[340px] bg-white dark:bg-[#1c1c1e] rounded-[26px] shadow-[0_24px_60px_rgba(0,0,0,0.16),0_2px_8px_rgba(0,0,0,0.06),inset_0_1px_0_rgba(255,255,255,0.8)] dark:shadow-[0_24px_60px_rgba(0,0,0,0.7),0_2px_8px_rgba(0,0,0,0.3),inset_0_1px_0_rgba(255,255,255,0.1)] p-6 text-center space-y-4 relative cursor-default',
             lockRemoveMismatch && 'apple-shake'
           )}
         >
@@ -389,7 +389,7 @@ export const QuickNotePinModals: React.FC<QuickNotePinModalsProps> = React.memo(
               <button
                 type="button"
                 onClick={resetRemoveState}
-                className="px-3.5 py-1.5 rounded-full text-[12px] font-medium text-[#1d1d1f] dark:text-[#f5f5f7] bg-black/[0.04] dark:bg-white/[0.08] hover:bg-black/[0.08] dark:hover:bg-white/[0.14] border border-black/5 dark:border-white/10 transition-colors cursor-pointer active:scale-95"
+                className="px-3.5 py-1.5 rounded-full text-[12px] font-medium text-[#1d1d1f] dark:text-[#f5f5f7] bg-black/[0.04] dark:bg-white/[0.08] hover:bg-black/[0.08] dark:hover:bg-white/[0.14] transition-colors cursor-pointer active:scale-95"
               >
                 Hủy
               </button>

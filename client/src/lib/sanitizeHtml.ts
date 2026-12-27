@@ -215,7 +215,7 @@ const SAFE_CSS_PROPERTIES = new Set([
   'padding-right',
   'padding-bottom',
   'padding-left',
-  'border',
+  '',
   'border-top',
   'border-right',
   'border-bottom',

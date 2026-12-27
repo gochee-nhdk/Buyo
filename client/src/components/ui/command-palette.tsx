@@ -257,7 +257,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         aria-modal="true"
         aria-label="Tìm kiếm nhanh Spotlight"
         className={cn(
-          'relative w-[calc(100vw-24px)] sm:w-full max-w-2xl sm:max-w-[700px] max-h-[calc(100dvh-1.5rem)] sm:max-h-[calc(100dvh-7rem)] bg-white dark:bg-[#1c1c1e] rounded-[22px] shadow-[0_32px_90px_rgba(0,0,0,0.32),0_10px_30px_rgba(0,0,0,0.12),inset_0_1.5px_1px_rgba(255,255,255,1)] dark:shadow-[0_36px_100px_rgba(0,0,0,0.85),0_12px_36px_rgba(0,0,0,0.6),inset_0_1.5px_1px_rgba(255,255,255,0.14)] border border-black/10 dark:border-white/14 overflow-hidden overscroll-contain z-10 flex flex-col',
+          'relative w-[calc(100vw-24px)] sm:w-full max-w-2xl sm:max-w-[700px] max-h-[calc(100dvh-1.5rem)] sm:max-h-[calc(100dvh-7rem)] bg-white dark:bg-[#1c1c1e] rounded-[22px] shadow-[0_32px_90px_rgba(0,0,0,0.32),0_10px_30px_rgba(0,0,0,0.12),inset_0_1.5px_1px_rgba(255,255,255,1)] dark:shadow-[0_36px_100px_rgba(0,0,0,0.85),0_12px_36px_rgba(0,0,0,0.6),inset_0_1.5px_1px_rgba(255,255,255,0.14)] overflow-hidden overscroll-contain z-10 flex flex-col',
           isClosing
             ? 'liquid-droplet-exit'
             : isEntered
@@ -389,7 +389,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                         key={term}
                         type="button"
                         onClick={() => updateQuery(term)}
-                        className="px-3 py-1 text-[12px] rounded-full bg-black/[0.04] dark:bg-white/[0.08] hover:bg-[#0071e3]/10 dark:hover:bg-[#2997ff]/15 hover:text-[#0066cc] dark:hover:text-[#4da6ff] text-[#1d1d1f] dark:text-white active:scale-95 transition-[transform,background-color,color] duration-150 border border-black/[0.06] dark:border-white/10 cursor-pointer font-medium"
+                        className="px-3 py-1 text-[12px] rounded-full bg-black/[0.04] dark:bg-white/[0.08] hover:bg-[#0071e3]/10 dark:hover:bg-[#2997ff]/15 hover:text-[#0066cc] dark:hover:text-[#4da6ff] text-[#1d1d1f] dark:text-white active:scale-95 transition-[transform,background-color,color] duration-150 cursor-pointer font-medium"
                       >
                         {term}
                       </button>
@@ -407,7 +407,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                         key={tag}
                         type="button"
                         onClick={() => updateQuery(tag)}
-                        className="px-3 py-1 text-[12px] rounded-full bg-black/[0.04] dark:bg-white/[0.08] hover:bg-[#0071e3]/10 dark:hover:bg-[#2997ff]/15 hover:text-[#0066cc] dark:hover:text-[#4da6ff] text-[#1d1d1f] dark:text-[#f5f5f7] active:scale-95 transition-[transform,background-color,color] duration-150 border border-black/[0.06] dark:border-white/10 cursor-pointer font-medium"
+                        className="px-3 py-1 text-[12px] rounded-full bg-black/[0.04] dark:bg-white/[0.08] hover:bg-[#0071e3]/10 dark:hover:bg-[#2997ff]/15 hover:text-[#0066cc] dark:hover:text-[#4da6ff] text-[#1d1d1f] dark:text-[#f5f5f7] active:scale-95 transition-[transform,background-color,color] duration-150 cursor-pointer font-medium"
                       >
                         {tag}
                       </button>
@@ -461,7 +461,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                     className={cn(
                       'w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left active:scale-[0.99] transition-[transform,background-color] duration-150 ease-spring group cursor-pointer',
                       isSelected
-                        ? 'bg-[#0071e3]/10 dark:bg-[#0A84FF]/26 dark:ring-1 dark:ring-[#64D2FF]/25'
+                        ? 'bg-[#0071e3]/10 dark:bg-[#0A84FF]/26'
                         : 'hover:bg-black/[0.035] dark:hover:bg-white/[0.06]'
                     )}
                   >
@@ -563,7 +563,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
             </div>
           ) : (
             <div id="command-palette-listbox" role="listbox" aria-label="Kết quả tìm kiếm" className="py-10 text-center px-4">
-              <div className="w-10 h-10 rounded-xl bg-black/[0.03] dark:bg-white/[0.05] border border-black/[0.06] dark:border-white/10 flex items-center justify-center mx-auto mb-2.5 text-[#76767b]">
+              <div className="w-10 h-10 rounded-xl bg-black/[0.03] dark:bg-white/[0.05] flex items-center justify-center mx-auto mb-2.5 text-[#76767b]">
                 <SFMagnifyingglass size={20} className="opacity-45" />
               </div>
               <p className="text-[13.5px] font-medium text-[#1d1d1f] dark:text-white">
@@ -589,25 +589,25 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         <div className="apple-desktop-kbd hidden sm:flex px-5 py-2.5 border-t border-black/[0.06] dark:border-white/10 bg-[#f5f5f7]/90 dark:bg-[#18181c]/90 items-center justify-between text-[11.5px] text-[#636366] dark:text-[#98989f]">
           <div className="flex items-center gap-3 flex-wrap">
             <span className="inline-flex items-center gap-1">
-              <kbd className="px-1.5 py-0.5 text-[10px] font-mono bg-white dark:bg-[#272729] rounded border border-black/[0.08] dark:border-white/10 shadow-2xs font-semibold text-[#1d1d1f] dark:text-white">
+              <kbd className="px-1.5 py-0.5 text-[10px] font-mono bg-white dark:bg-[#272729] rounded shadow-2xs font-semibold text-[#1d1d1f] dark:text-white">
                 ↑↓
               </kbd>
               <span>di chuyển</span>
             </span>
             <span className="inline-flex items-center gap-1">
-              <kbd className="px-1.5 py-0.5 text-[10px] font-mono bg-white dark:bg-[#272729] rounded border border-black/[0.08] dark:border-white/10 shadow-2xs font-semibold text-[#1d1d1f] dark:text-white">
+              <kbd className="px-1.5 py-0.5 text-[10px] font-mono bg-white dark:bg-[#272729] rounded shadow-2xs font-semibold text-[#1d1d1f] dark:text-white">
                 ↵
               </kbd>
               <span>mở</span>
             </span>
             <span className="inline-flex items-center gap-1">
-              <kbd className="px-1.5 py-0.5 text-[10px] font-mono bg-white dark:bg-[#272729] rounded border border-black/[0.08] dark:border-white/10 shadow-2xs font-semibold text-[#1d1d1f] dark:text-white">
+              <kbd className="px-1.5 py-0.5 text-[10px] font-mono bg-white dark:bg-[#272729] rounded shadow-2xs font-semibold text-[#1d1d1f] dark:text-white">
                 Tab
               </kbd>
               <span>đổi lọc</span>
             </span>
             <span className="inline-flex items-center gap-1">
-              <kbd className="px-1.5 py-0.5 text-[10px] font-mono bg-white dark:bg-[#272729] rounded border border-black/[0.08] dark:border-white/10 shadow-2xs font-semibold text-[#1d1d1f] dark:text-white">
+              <kbd className="px-1.5 py-0.5 text-[10px] font-mono bg-white dark:bg-[#272729] rounded shadow-2xs font-semibold text-[#1d1d1f] dark:text-white">
                 Esc
               </kbd>
               <span>đóng</span>

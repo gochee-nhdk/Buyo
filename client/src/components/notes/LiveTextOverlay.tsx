@@ -908,7 +908,7 @@ export const LiveTextOverlay: React.FC<LiveTextOverlayProps> = ({
               onClick={(e) => e.stopPropagation()}
               className={`z-live-text select-none ${selectionPillPresence.isExiting ? 'pointer-events-none' : 'pointer-events-auto'}`}
             >
-              <div className={`${pillMotionClass} flex items-center p-0.5 bg-white text-[#1d1d1f] border border-black/[0.12] dark:bg-[#1c1c1e] dark:text-white dark:border-white/15 rounded-full shadow-2xl text-[12px] font-medium tracking-[-0.01em] whitespace-nowrap`}>
+              <div className={`${pillMotionClass} flex items-center p-0.5 bg-white text-[#1d1d1f] dark:bg-[#1c1c1e] dark:text-white rounded-full shadow-2xl text-[12px] font-medium tracking-[-0.01em] whitespace-nowrap`}>
                 <button
                   type="button"
                   onMouseDown={(e) => {

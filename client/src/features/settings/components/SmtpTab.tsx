@@ -210,7 +210,7 @@ export const SmtpTab: React.FC = React.memo(() => {
                 setSmtpEmail(e.target.value);
                 if (fieldErrors.email) setFieldErrors((prev) => ({ ...prev, email: undefined }));
               }}
-              className={`w-full px-3.5 py-2 rounded-xl text-[13px] bg-white dark:bg-white/10 border outline-none focus:ring-2 text-[#1d1d1f] dark:text-white transition-[border-color] duration-180 ease-spring ${
+              className={`w-full px-3.5 py-2 rounded-xl text-[13px] bg-white dark:bg-white/10 outline-none focus:ring-2 text-[#1d1d1f] dark:text-white transition-[border-color] duration-180 ease-spring ${
                 fieldErrors.email
                   ? 'border-[#ff3b30] dark:border-[#ff453a] focus:border-[#ff3b30] focus:ring-[#ff3b30]/25'
                   : 'border-black/12 dark:border-white/15 focus:border-[#0088FF] dark:focus:border-[#0091FF] focus:ring-[#0088FF]/25'
@@ -253,7 +253,7 @@ export const SmtpTab: React.FC = React.memo(() => {
                   setSmtpPassword(e.target.value);
                   if (fieldErrors.password) setFieldErrors((prev) => ({ ...prev, password: undefined }));
                 }}
-                className={`w-full px-3.5 py-2 pr-12 overflow-hidden text-ellipsis rounded-xl text-[16px] sm:text-[13px] bg-white dark:bg-white/10 border outline-none focus:ring-2 text-[#1d1d1f] dark:text-white font-mono tracking-wider transition-[border-color] duration-180 ease-spring ${
+                className={`w-full px-3.5 py-2 pr-12 overflow-hidden text-ellipsis rounded-xl text-[16px] sm:text-[13px] bg-white dark:bg-white/10 outline-none focus:ring-2 text-[#1d1d1f] dark:text-white font-mono tracking-wider transition-[border-color] duration-180 ease-spring ${
                   fieldErrors.password
                     ? 'border-[#ff3b30] dark:border-[#ff453a] focus:border-[#ff3b30] focus:ring-[#ff3b30]/25'
                     : 'border-black/12 dark:border-white/15 focus:border-[#0088FF] dark:focus:border-[#0091FF] focus:ring-[#0088FF]/25'
@@ -285,7 +285,7 @@ export const SmtpTab: React.FC = React.memo(() => {
               placeholder="Buyo • Trợ lý Thu mua"
               value={smtpSenderName}
               onChange={(e) => setSmtpSenderName(e.target.value)}
-              className="w-full px-3.5 py-2 rounded-xl text-[13px] bg-white dark:bg-white/10 border border-black/12 dark:border-white/15 outline-none focus:border-[#0088FF] dark:focus:border-[#0091FF] focus:ring-2 focus:ring-[#0088FF]/25 text-[#1d1d1f] dark:text-white transition-[border-color] duration-180 ease-spring"
+              className="w-full px-3.5 py-2 rounded-xl text-[13px] bg-white dark:bg-white/10 outline-none focus:ring-2 focus:ring-[#0088FF]/25 text-[#1d1d1f] dark:text-white transition-[border-color] duration-180 ease-spring"
             />
           </div>
 
@@ -293,7 +293,7 @@ export const SmtpTab: React.FC = React.memo(() => {
             <label className="text-[12px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] block mb-1">
               Máy chủ &amp; Cổng SMTP:
             </label>
-            <div className="w-full px-3.5 py-2 rounded-xl text-[13px] bg-black/[0.03] dark:bg-white/5 border border-black/10 dark:border-white/10 text-[#76767b] dark:text-[#a1a1a6]">
+            <div className="w-full px-3.5 py-2 rounded-xl text-[13px] bg-black/[0.03] dark:bg-white/5 text-[#76767b] dark:text-[#a1a1a6]">
               smtp.gmail.com : 465 / 587 (SSL / STARTTLS)
             </div>
           </div>
@@ -312,7 +312,7 @@ export const SmtpTab: React.FC = React.memo(() => {
                   setTestRecipient(e.target.value);
                   if (fieldErrors.testRecipient) setFieldErrors((prev) => ({ ...prev, testRecipient: undefined }));
                 }}
-                className={`flex-1 min-w-0 px-3 py-1.5 overflow-hidden text-ellipsis rounded-xl text-[16px] sm:text-[12px] bg-white dark:bg-white/10 border outline-none focus:ring-2 text-[#1d1d1f] dark:text-white transition-[border-color] duration-180 ease-spring ${
+                className={`flex-1 min-w-0 px-3 py-1.5 overflow-hidden text-ellipsis rounded-xl text-[16px] sm:text-[12px] bg-white dark:bg-white/10 outline-none focus:ring-2 text-[#1d1d1f] dark:text-white transition-[border-color] duration-180 ease-spring ${
                   fieldErrors.testRecipient
                     ? 'border-[#ff3b30] dark:border-[#ff453a] focus:border-[#ff3b30] focus:ring-[#ff3b30]/25'
                     : 'border-black/12 dark:border-white/15 focus:border-[#0088FF] dark:focus:border-[#0091FF] focus:ring-[#0088FF]/25'

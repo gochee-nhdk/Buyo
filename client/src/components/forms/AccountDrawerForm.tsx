@@ -174,7 +174,7 @@ export const AccountDrawerForm: React.FC<AccountDrawerFormProps> = ({
               id="account-password"
               type={showPassword ? 'text' : 'password'}
               placeholder="Nhập mật khẩu..."
-              className="w-full min-h-[44px] sm:min-h-0 text-[16px] sm:text-[13px] rounded-xl border border-black/10 dark:border-white/12 bg-white dark:bg-[#1c1c1e] pl-10 pr-10 py-2.5 text-[#1d1d1f] dark:text-white placeholder:text-[#6e6e73] dark:placeholder:text-[#98989f] hover:border-black/20 dark:hover:border-white/25 focus:outline-none focus:ring-2 focus:ring-[#0071e3]/35 dark:focus:ring-[#2997ff]/35 focus:border-[#0071e3] dark:focus:border-[#2997ff] tabular-nums transition-colors duration-200 ease-spring"
+              className="w-full min-h-[44px] sm:min-h-0 text-[16px] sm:text-[13px] rounded-xl bg-white dark:bg-[#1c1c1e] pl-10 pr-10 py-2.5 text-[#1d1d1f] dark:text-white placeholder:text-[#6e6e73] dark:placeholder:text-[#98989f] focus:outline-none focus:ring-2 focus:ring-[#0071e3]/35 dark:focus:ring-[#2997ff]/35 tabular-nums transition-colors duration-200 ease-spring"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
             />
@@ -245,7 +245,7 @@ export const AccountDrawerForm: React.FC<AccountDrawerFormProps> = ({
           <textarea
             id="account-note"
             rows={2}
-            className="w-full text-[16px] sm:text-[13px] rounded-xl border border-[rgba(15,23,42,0.10)] dark:border-white/12 bg-[var(--fm-surface-input)] focus:bg-[var(--fm-surface-input-focus)] p-3 text-[#1d1d1f] dark:text-white hover:border-black/20 dark:hover:border-white/25 focus:outline-none focus:ring-2 focus:ring-[#0071e3]/35 dark:focus:ring-[#2997ff]/35 focus:border-[#0071e3] dark:focus:border-[#2997ff] resize-none transition-colors duration-200 ease-spring placeholder:text-[#6e6e73] dark:placeholder:text-[#98989f] shadow-2xs"
+            className="w-full text-[16px] sm:text-[13px] rounded-xl border-[rgba(15,23,42,0.10)] bg-[var(--fm-surface-input)] focus:bg-[var(--fm-surface-input-focus)] p-3 text-[#1d1d1f] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#0071e3]/35 dark:focus:ring-[#2997ff]/35 resize-none transition-colors duration-200 ease-spring placeholder:text-[#6e6e73] dark:placeholder:text-[#98989f] shadow-2xs"
             placeholder="Ghi chú phân quyền, tài khoản chung hay cá nhân..."
             value={note}
             onChange={(e) => setNote(e.target.value)}
@@ -253,7 +253,7 @@ export const AccountDrawerForm: React.FC<AccountDrawerFormProps> = ({
         </div>
 
         <div className="pt-2">
-          <div className="p-3.5 rounded-2xl border border-black/10 dark:border-white/12 bg-[#f5f5f7] dark:bg-white/[0.04] hover:bg-[#efeff2] dark:hover:bg-white/[0.08] transition-colors duration-180 ease-spring">
+          <div className="p-3.5 rounded-2xl bg-[#f5f5f7] dark:bg-white/[0.04] hover:bg-[#efeff2] dark:hover:bg-white/[0.08] transition-colors duration-180 ease-spring">
             <AppleCheckbox
               checked={favorite}
               onChange={setFavorite}

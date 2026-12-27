@@ -170,7 +170,7 @@ export const StoreDrawerForm: React.FC<StoreDrawerFormProps> = ({
             aria-invalid={errors.address ? 'true' : undefined}
             aria-describedby={errors.address ? 'store-address-error' : undefined}
             className={cn(
-              'w-full text-[16px] sm:text-[13px] rounded-xl border border-[rgba(15,23,42,0.10)] dark:border-white/12 bg-[var(--fm-surface-input)] focus:bg-[var(--fm-surface-input-focus)] p-3 text-[#1d1d1f] dark:text-white hover:border-black/20 dark:hover:border-white/25 focus:outline-none focus:ring-2 focus:ring-[#0071e3]/35 dark:focus:ring-[#2997ff]/35 focus:border-[#0071e3] dark:focus:border-[#2997ff] resize-none transition-colors duration-200 ease-spring placeholder:text-[#6e6e73] dark:placeholder:text-[#98989f] shadow-2xs',
+              'w-full text-[16px] sm:text-[13px] rounded-xl border-[rgba(15,23,42,0.10)] bg-[var(--fm-surface-input)] focus:bg-[var(--fm-surface-input-focus)] p-3 text-[#1d1d1f] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#0071e3]/35 dark:focus:ring-[#2997ff]/35 resize-none transition-colors duration-200 ease-spring placeholder:text-[#6e6e73] dark:placeholder:text-[#98989f] shadow-2xs',
               errors.address ? 'border-[#d70015] dark:border-[#ff6961] focus:ring-[#d70015]/30 focus:border-[#d70015] dark:focus:border-[#ff6961]' : ''
             )}
             placeholder="Số nhà, tên đường, phường/xã, quận/huyện, tỉnh/thành..."
@@ -223,7 +223,7 @@ export const StoreDrawerForm: React.FC<StoreDrawerFormProps> = ({
               </button>
 
               {showMapPreview && (
-                <div className="mt-2.5 rounded-2xl overflow-hidden border border-black/10 dark:border-white/15 h-56 bg-[#f2f2f7] dark:bg-[#1c1c1e] relative shadow-sm">
+                <div className="mt-2.5 rounded-2xl overflow-hidden h-56 bg-[#f2f2f7] dark:bg-[#1c1c1e] relative shadow-sm">
                   {!mapLoaded && (
                     <div className="absolute inset-0 flex items-center justify-center bg-[#f2f2f7] dark:bg-[#1c1c1e] text-[12px] text-[#6e6e73] dark:text-[#98989f] pointer-events-none z-10">
                       <span className="inline-flex items-center gap-2">

@@ -132,7 +132,7 @@ export const OfficePreviewErrorView: React.FC<OfficeErrorViewProps> = React.memo
 
     return (
       <div className="w-full h-full flex items-center justify-center p-6 bg-[#F3F4F6] dark:bg-[#121317]">
-        <div className="w-full max-w-[460px] rounded-[20px] bg-white dark:bg-[#1C1D22] border border-black/[0.08] dark:border-white/[0.1] p-6 text-center shadow-[0_8px_28px_rgba(0,0,0,0.08)]">
+        <div className="w-full max-w-[460px] rounded-[20px] bg-white dark:bg-[#1C1D22] p-6 text-center shadow-[0_8px_28px_rgba(0,0,0,0.08)]">
           <div
             className={`w-12 h-12 rounded-2xl mx-auto mb-4 flex items-center justify-center ${
               isSecurity

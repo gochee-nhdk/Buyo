@@ -177,7 +177,7 @@ export const WordDocumentViewer: React.FC<WordDocumentViewerProps> = React.memo(
         ) : null}
 
         {renderError ? (
-          <div className="max-w-[520px] mx-auto my-8 rounded-xl bg-white dark:bg-[#1C1D22] border border-black/[0.08] dark:border-white/[0.1] p-5 text-center">
+          <div className="max-w-[520px] mx-auto my-8 rounded-xl bg-white dark:bg-[#1C1D22] p-5 text-center">
             <p className="text-[13px] font-medium text-[#DC2626] dark:text-[#F87171] mb-1">
               Không thể dựng trang Word cục bộ
             </p>

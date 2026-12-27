@@ -225,7 +225,7 @@ export const AppleColorSpectrum: React.FC<AppleColorSpectrumProps> = ({
         onPointerMove={handleSvPointerMove}
         onPointerUp={handlePointerEnd}
         onPointerCancel={handlePointerEnd}
-        className="relative w-full h-[116px] rounded-[12px] overflow-hidden cursor-crosshair touch-none ring-1 ring-inset ring-white/16 shadow-[inset_0_1px_2px_rgba(0,0,0,0.35)]"
+        className="relative w-full h-[116px] rounded-[12px] overflow-hidden cursor-crosshair touch-none shadow-[inset_0_1px_2px_rgba(0,0,0,0.35)]"
         style={{
           backgroundColor: pureHueHex,
           backgroundImage:
@@ -258,7 +258,7 @@ export const AppleColorSpectrum: React.FC<AppleColorSpectrumProps> = ({
         onPointerMove={handleHuePointerMove}
         onPointerUp={handlePointerEnd}
         onPointerCancel={handlePointerEnd}
-        className="relative w-full h-3.5 rounded-full cursor-pointer touch-none ring-1 ring-inset ring-white/18 shadow-[inset_0_1px_2px_rgba(0,0,0,0.35)]"
+        className="relative w-full h-3.5 rounded-full cursor-pointer touch-none shadow-[inset_0_1px_2px_rgba(0,0,0,0.35)]"
         style={{
           background:
             'linear-gradient(to right, #FF0000 0%, #FFFF00 17%, #00FF00 33%, #00FFFF 50%, #0000FF 67%, #FF00FF 83%, #FF0000 100%)',
@@ -291,7 +291,7 @@ export const AppleColorSpectrum: React.FC<AppleColorSpectrumProps> = ({
                 aria-pressed={isSelected}
                 title={swatch.name}
                 className={cn(
-                  'w-5 h-5 rounded-full border transition-[transform,border-color] duration-150 ease-spring hover:scale-110 active:scale-90 cursor-pointer mx-auto',
+                  'w-5 h-5 rounded-full transition-[transform,border-color] duration-150 ease-spring hover:scale-110 active:scale-90 cursor-pointer mx-auto',
                   isSelected
                     ? 'border-white ring-[2px] ring-[#0A84FF] ring-offset-[1.5px] ring-offset-[#1c1c1e]'
                     : swatch.hex === '#000000'
@@ -309,12 +309,12 @@ export const AppleColorSpectrum: React.FC<AppleColorSpectrumProps> = ({
       {showHexRow && (
         <div className="flex items-center gap-2 pt-0.5 animate-in fade-in duration-150">
           <span
-            className="w-7 h-7 rounded-[9px] shrink-0 border border-white/25 shadow-[inset_0_1px_1px_rgba(255,255,255,0.2)]"
+            className="w-7 h-7 rounded-[9px] shrink-0 shadow-[inset_0_1px_1px_rgba(255,255,255,0.2)]"
             style={{ backgroundColor: activeHex }}
             title={`Màu hiện tại: ${activeHex}`}
           />
 
-          <label className="flex-1 flex items-center gap-1 h-7 px-2.5 rounded-[9px] bg-white/[0.08] border border-white/12 focus-within:border-[#0A84FF] focus-within:bg-white/[0.12] focus-within:ring-2 focus-within:ring-[#0A84FF]/28 transition-[background-color,border-color] duration-180 ease-spring cursor-text">
+          <label className="flex-1 flex items-center gap-1 h-7 px-2.5 rounded-[9px] bg-white/[0.08] focus-within:border-[#0A84FF] focus-within:bg-white/[0.12] focus-within:ring-2 focus-within:ring-[#0A84FF]/28 transition-[background-color,border-color] duration-180 ease-spring cursor-text">
             <span className="text-[11.5px] font-sans font-semibold text-white/50 select-none">#</span>
             <input
               type="text"
@@ -357,7 +357,7 @@ export const AppleColorSpectrum: React.FC<AppleColorSpectrumProps> = ({
               }}
               aria-label="Hút màu từ màn hình"
               title="Hút màu từ màn hình"
-              className="w-7 h-7 rounded-[9px] flex items-center justify-center shrink-0 bg-white/[0.08] hover:bg-white/[0.16] border border-white/12 text-[#5AC8FA] active:scale-92 transition-[transform,background-color] duration-150 ease-spring cursor-pointer"
+              className="w-7 h-7 rounded-[9px] flex items-center justify-center shrink-0 bg-white/[0.08] hover:bg-white/[0.16] text-[#5AC8FA] active:scale-92 transition-[transform,background-color] duration-150 ease-spring cursor-pointer"
             >
               <SFEyedropper size={13} />
             </button>

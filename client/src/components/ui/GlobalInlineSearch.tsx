@@ -337,7 +337,7 @@ export const GlobalInlineSearch = forwardRef<GlobalInlineSearchHandle, GlobalInl
                           type="button"
                           onMouseDown={(e) => e.preventDefault()}
                           onClick={() => onQueryChange(term)}
-                          className="px-2.5 py-1 text-[11.5px] leading-none rounded-full bg-[#f5f5f7] dark:bg-[#2c2c2e] ring-1 ring-black/[0.05] dark:ring-white/[0.08] hover:bg-[#0071e3]/12 dark:hover:bg-[#2997ff]/18 hover:text-[#0066cc] dark:hover:text-[#4da6ff] text-[#1d1d1f] dark:text-white active:scale-95 transition-[transform,background-color,color] duration-150 ease-spring cursor-pointer font-medium"
+                          className="px-2.5 py-1 text-[11.5px] leading-none rounded-full bg-[#f5f5f7] dark:bg-[#2c2c2e] hover:bg-[#0071e3]/12 dark:hover:bg-[#2997ff]/18 hover:text-[#0066cc] dark:hover:text-[#4da6ff] text-[#1d1d1f] dark:text-white active:scale-95 transition-[transform,background-color,color] duration-150 ease-spring cursor-pointer font-medium"
                         >
                           {term}
                         </button>
@@ -356,7 +356,7 @@ export const GlobalInlineSearch = forwardRef<GlobalInlineSearchHandle, GlobalInl
                           type="button"
                           onMouseDown={(e) => e.preventDefault()}
                           onClick={() => onQueryChange(tag)}
-                          className="px-2.5 py-1 text-[11.5px] leading-none rounded-full bg-[#f5f5f7] dark:bg-[#2c2c2e] ring-1 ring-black/[0.05] dark:ring-white/[0.08] hover:bg-[#0071e3]/12 dark:hover:bg-[#2997ff]/18 hover:text-[#0066cc] dark:hover:text-[#4da6ff] text-[#1d1d1f] dark:text-[#f5f5f7] active:scale-95 transition-[transform,background-color,color] duration-150 ease-spring cursor-pointer font-medium"
+                          className="px-2.5 py-1 text-[11.5px] leading-none rounded-full bg-[#f5f5f7] dark:bg-[#2c2c2e] hover:bg-[#0071e3]/12 dark:hover:bg-[#2997ff]/18 hover:text-[#0066cc] dark:hover:text-[#4da6ff] text-[#1d1d1f] dark:text-[#f5f5f7] active:scale-95 transition-[transform,background-color,color] duration-150 ease-spring cursor-pointer font-medium"
                         >
                           {tag}
                         </button>
@@ -414,7 +414,7 @@ export const GlobalInlineSearch = forwardRef<GlobalInlineSearchHandle, GlobalInl
                       className={cn(
                         'w-full flex items-center gap-2.5 px-2 py-1.5 rounded-[12px] text-left active:scale-[0.99] transition-[transform,background-color] duration-150 ease-spring group cursor-pointer',
                         isSelected
-                          ? 'bg-[#0071e3]/10 dark:bg-[#0A84FF]/24 dark:ring-1 dark:ring-[#64D2FF]/25'
+                          ? 'bg-[#0071e3]/10 dark:bg-[#0A84FF]/24'
                           : 'hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'
                       )}
                     >
@@ -493,7 +493,7 @@ export const GlobalInlineSearch = forwardRef<GlobalInlineSearchHandle, GlobalInl
                       )}
 
                       {isSelected ? (
-                        <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-[6px] bg-white dark:bg-white/16 ring-1 ring-black/[0.07] dark:ring-white/15 text-[10.5px] font-semibold text-[#0066cc] dark:text-white shrink-0">
+                        <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-[6px] bg-white dark:bg-white/16 text-[10.5px] font-semibold text-[#0066cc] dark:text-white shrink-0">
                           <SFReturn size={11} />
                         </span>
                       ) : item.url || item.mapsUrl ? (
@@ -550,7 +550,7 @@ export const GlobalInlineSearch = forwardRef<GlobalInlineSearchHandle, GlobalInl
                   {trimmed ? `Mở rộng tìm kiếm (${totalMatches})` : 'Mở rộng tìm kiếm'}
                 </span>
               </span>
-              <kbd className="apple-desktop-kbd hidden sm:inline-flex items-center px-1.5 py-0.5 text-[10px] font-medium rounded-[6px] bg-white dark:bg-[#3a3a3c] ring-1 ring-black/[0.08] dark:ring-white/[0.12] shadow-[0_1px_0_rgba(0,0,0,0.06)] text-[#5c5c61] dark:text-[#e5e5ea] shrink-0">
+              <kbd className="apple-desktop-kbd hidden sm:inline-flex items-center px-1.5 py-0.5 text-[10px] font-medium rounded-[6px] bg-white dark:bg-[#3a3a3c] shadow-[0_1px_0_rgba(0,0,0,0.06)] text-[#5c5c61] dark:text-[#e5e5ea] shrink-0">
                 {isMac ? '⌘ K' : 'Ctrl + K'}
               </kbd>
             </span>
@@ -636,7 +636,7 @@ export const GlobalInlineSearch = forwardRef<GlobalInlineSearchHandle, GlobalInl
             ) : (
               !isFocused &&
               !desktopDropdownOpen && (
-                <kbd className="apple-desktop-kbd hidden md:inline-flex items-center px-1.5 py-0.5 text-[10px] font-mono rounded-md bg-white dark:bg-white/10 border border-black/10 dark:border-white/10 text-[#5c5c61] dark:text-[#b4b4bb] shadow-2xs pointer-events-none select-none">
+                <kbd className="apple-desktop-kbd hidden md:inline-flex items-center px-1.5 py-0.5 text-[10px] font-mono rounded-md bg-white dark:bg-white/10 text-[#5c5c61] dark:text-[#b4b4bb] shadow-2xs pointer-events-none select-none">
                   {isMac ? '⌘ K' : 'Ctrl + K'}
                 </kbd>
               )
@@ -679,7 +679,7 @@ export const GlobalInlineSearch = forwardRef<GlobalInlineSearchHandle, GlobalInl
                 transformOrigin: 'top right',
               }}
               className={cn(
-                'hidden sm:flex flex-col bg-white dark:bg-[#1c1c1e] rounded-[18px] ring-1 ring-black/[0.08] dark:ring-white/[0.12] shadow-[0_20px_54px_rgba(0,0,0,0.14),0_4px_16px_rgba(0,0,0,0.06)] dark:shadow-[0_24px_64px_rgba(0,0,0,0.68),0_6px_20px_rgba(0,0,0,0.42)] overflow-hidden overscroll-contain',
+                'hidden sm:flex flex-col bg-white dark:bg-[#1c1c1e] rounded-[18px] shadow-[0_20px_54px_rgba(0,0,0,0.14),0_4px_16px_rgba(0,0,0,0.06)] dark:shadow-[0_24px_64px_rgba(0,0,0,0.68),0_6px_20px_rgba(0,0,0,0.42)] overflow-hidden overscroll-contain',
                 isDesktopDropdownExiting
                   ? 'apple-popover-exit pointer-events-none'
                   : 'apple-popover-enter pointer-events-auto'
@@ -713,14 +713,14 @@ export const GlobalInlineSearch = forwardRef<GlobalInlineSearchHandle, GlobalInl
 
               <div
                 className={cn(
-                  'relative z-10 w-full bg-white dark:bg-[#1c1c1e] pt-[calc(env(safe-area-inset-top,0px)+0.5rem)] pl-[env(safe-area-inset-left,0px)] pr-[env(safe-area-inset-right,0px)] rounded-b-[22px] ring-1 ring-black/[0.08] dark:ring-white/[0.12] shadow-[0_20px_54px_rgba(0,0,0,0.28)] overflow-hidden flex flex-col',
+                  'relative z-10 w-full bg-white dark:bg-[#1c1c1e] pt-[calc(env(safe-area-inset-top,0px)+0.5rem)] pl-[env(safe-area-inset-left,0px)] pr-[env(safe-area-inset-right,0px)] rounded-b-[22px] shadow-[0_20px_54px_rgba(0,0,0,0.28)] overflow-hidden flex flex-col',
                   isMobileOverlayExiting
                     ? 'apple-popover-exit pointer-events-none'
                     : 'apple-popover-enter pointer-events-auto'
                 )}
               >
                 <div className="flex items-center gap-2 px-3 pb-2.5 border-b border-black/[0.06] dark:border-white/10">
-                  <div className="flex-1 flex items-center gap-2 h-11 px-3 rounded-full bg-[#f5f5f7] dark:bg-[#2c2c2e] ring-1 ring-black/[0.06] dark:ring-white/[0.08] focus-within:ring-2 focus-within:ring-[#0071e3]/45">
+                  <div className="flex-1 flex items-center gap-2 h-11 px-3 rounded-full bg-[#f5f5f7] dark:bg-[#2c2c2e] focus-within:ring-2 focus-within:ring-[#0071e3]/45">
                     <SFMagnifyingglass
                       size={14}
                       className="text-[#0088FF] dark:text-[#0091FF] shrink-0"
