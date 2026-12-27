@@ -14,6 +14,7 @@ import {
   buildCalendarMonthCells,
   getAppleCalendarDayClass,
 } from '@/components/ui/AppleCalendarGrid';
+import { AppleSwitch } from '@/components/ui/AppleCheckbox';
 import { CloseButton } from '@/components/ui/close-button';
 import { useAnchoredPopover } from '@/hooks/useAnchoredPopover';
 import { useAnimatedPresence } from '@/hooks/useAnimatedPresence';
@@ -513,7 +514,7 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
                 }
                 placeholder="Tìm hoặc dán nhiều số PO..."
                 title="Hỗ trợ dán danh sách (VD: 122879, 123731) hoặc dải 123000-124000"
-                className="w-full h-9 rounded-full border-0 bg-[#f2f2f7] dark:bg-[#2c2c2e] pl-8 pr-8 text-[16px] sm:text-[12.5px] font-medium tabular-nums text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#86868b] dark:placeholder:text-[#98989f] outline-none focus:bg-[#e8f0fe]/70 dark:focus:bg-[#3a3a3c] focus:ring-2 focus:ring-[#0071e3]/35 dark:focus:ring-[#2997ff]/40 transition-colors duration-micro"
+                className="w-full h-9 rounded-full border-0 bg-[var(--fm-surface-input)] dark:bg-[#2c2c2e] pl-8 pr-8 text-[16px] sm:text-[12.5px] font-medium tabular-nums text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#86868b] dark:placeholder:text-[#98989f] outline-none focus:bg-[var(--fm-surface-input-focus)] dark:focus:bg-[#3a3a3c] focus:ring-2 focus:ring-[#0071e3]/35 dark:focus:ring-[#2997ff]/40 transition-colors duration-micro"
               />
               {poNumberFilter.query && (
                 <CloseButton
@@ -538,7 +539,7 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
               Khoảng số PO
             </div>
             <div className="grid grid-cols-2 gap-1.5">
-              <label className="block px-2.5 py-1.5 rounded-[12px] bg-[#f2f2f7] dark:bg-[#2c2c2e] focus-within:bg-[#e8f0fe]/70 dark:focus-within:bg-[#3a3a3c] focus-within:ring-2 focus-within:ring-[#0071e3]/35 dark:focus-within:ring-[#2997ff]/40 transition-colors duration-micro cursor-text">
+              <label className="block px-2.5 py-1.5 rounded-control bg-[var(--fm-surface-input)] dark:bg-[#2c2c2e] focus-within:bg-[var(--fm-surface-input-focus)] dark:focus-within:bg-[#3a3a3c] focus-within:ring-2 focus-within:ring-[#0071e3]/35 dark:focus-within:ring-[#2997ff]/40 transition-colors duration-micro cursor-text">
                 <span className="block text-[10px] font-semibold text-[#86868b] dark:text-[#98989d] leading-tight">
                   Từ số
                 </span>
@@ -554,7 +555,7 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
                   className="w-full mt-0.5 p-0 border-0 bg-transparent text-[16px] sm:text-[12.5px] font-semibold tabular-nums text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:font-medium placeholder:text-[#86868b]/80 dark:placeholder:text-[#98989f]/70 outline-none focus:ring-0"
                 />
               </label>
-              <label className="block px-2.5 py-1.5 rounded-[12px] bg-[#f2f2f7] dark:bg-[#2c2c2e] focus-within:bg-[#e8f0fe]/70 dark:focus-within:bg-[#3a3a3c] focus-within:ring-2 focus-within:ring-[#0071e3]/35 dark:focus-within:ring-[#2997ff]/40 transition-colors duration-micro cursor-text">
+              <label className="block px-2.5 py-1.5 rounded-control bg-[var(--fm-surface-input)] dark:bg-[#2c2c2e] focus-within:bg-[var(--fm-surface-input-focus)] dark:focus-within:bg-[#3a3a3c] focus-within:ring-2 focus-within:ring-[#0071e3]/35 dark:focus-within:ring-[#2997ff]/40 transition-colors duration-micro cursor-text">
                 <span className="block text-[10px] font-semibold text-[#86868b] dark:text-[#98989d] leading-tight">
                   Đến số
                 </span>
@@ -596,7 +597,7 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
                         'h-8 px-2 rounded-[10px] border-0 flex items-center justify-between gap-1 text-[11.5px] font-semibold tabular-nums transition-[background-color,color,transform] duration-micro ease-spring active:scale-[0.96] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/45',
                         active
                           ? 'bg-[#0071e3]/12 dark:bg-[#0a84ff]/22 text-[#0066cc] dark:text-[#64b5ff]'
-                          : 'bg-[#f2f2f7] dark:bg-[#2c2c2e] text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-[#e8e8ed] dark:hover:bg-[#3a3a3c]'
+                          : 'bg-[var(--fm-surface-input)] dark:bg-[#2c2c2e] text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.06] dark:hover:bg-[#3a3a3c]'
                       )}
                     >
                       <span className="truncate">{bucket.prefix}</span>
@@ -617,22 +618,33 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
             </div>
           )}
 
-          {/* 4. Non-Redundant PO Attribute Filter (Buyer Notes) */}
+          {/* 4. Non-Redundant PO Attribute Filter (Buyer Notes) - Native Apple 2027 Switch Row */}
           {counts.withNotes > 0 && counts.withNotes < counts.total && (
-            <div className="pt-0.5">
-              <button
-                type="button"
-                onClick={() =>
-                  setPoNumberFilter((prev) => ({ ...prev, hasNoteOnly: !prev.hasNoteOnly }))
-                }
-                className={optionBtn(poNumberFilter.hasNoteOnly)}
+            <div className="pt-2 mt-1 border-t border-black/[0.06] dark:border-white/[0.08]">
+              <div
+                className={cn(
+                  'w-full flex items-center justify-between gap-2 px-2 py-1.5 rounded-[10px] transition-colors duration-micro',
+                  poNumberFilter.hasNoteOnly
+                    ? 'bg-[#0071e3]/8 dark:bg-[#0a84ff]/14'
+                    : 'hover:bg-black/[0.035] dark:hover:bg-white/[0.05]'
+                )}
               >
-                <span>Chỉ đơn có ghi chú</span>
-                <span className="inline-flex items-center gap-1.5 shrink-0">
-                  {renderCountBadge(counts.withNotes, poNumberFilter.hasNoteOnly)}
-                  {poNumberFilter.hasNoteOnly && <SFCheckmark size={11} />}
-                </span>
-              </button>
+                <AppleSwitch
+                  size="sm"
+                  activeColor="blue"
+                  checked={poNumberFilter.hasNoteOnly}
+                  onChange={(checked) =>
+                    setPoNumberFilter((prev) => ({ ...prev, hasNoteOnly: checked }))
+                  }
+                  label={
+                    <span className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-[#1d1d1f] dark:text-[#f5f5f7]">
+                      <span>Chỉ đơn có ghi chú</span>
+                      {renderCountBadge(counts.withNotes, poNumberFilter.hasNoteOnly)}
+                    </span>
+                  }
+                  className="w-full"
+                />
+              </div>
             </div>
           )}
         </div>
@@ -681,7 +693,7 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
               value={vendorSearch}
               onChange={(e) => setVendorSearch(e.target.value)}
               placeholder="Tìm nhanh NCC (không cần dấu)..."
-              className="w-full h-9 rounded-full border-0 bg-[#f2f2f7] dark:bg-[#2c2c2e] pl-8 pr-8 text-[16px] sm:text-[12.5px] font-medium text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#86868b] dark:placeholder:text-[#98989f] outline-none focus:bg-[#e8f0fe]/70 dark:focus:bg-[#3a3a3c] focus:ring-2 focus:ring-[#0071e3]/35 dark:focus:ring-[#2997ff]/40 transition-colors duration-micro"
+              className="w-full h-9 rounded-full border-0 bg-[var(--fm-surface-input)] dark:bg-[#2c2c2e] pl-8 pr-8 text-[16px] sm:text-[12.5px] font-medium text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#86868b] dark:placeholder:text-[#98989f] outline-none focus:bg-[var(--fm-surface-input-focus)] dark:focus:bg-[#3a3a3c] focus:ring-2 focus:ring-[#0071e3]/35 dark:focus:ring-[#2997ff]/40 transition-colors duration-micro"
             />
             {vendorSearch && (
               <CloseButton
@@ -778,10 +790,10 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
                 type="button"
                 onClick={() => setPickingEnd('from')}
                 className={cn(
-                  'px-2.5 py-1.5 rounded-[10px] border-0 text-left transition-[background-color,color] duration-micro cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/45',
+                  'px-2.5 py-1.5 rounded-control border-0 text-left transition-[background-color,color] duration-micro cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/45',
                   pickingEnd === 'from'
                     ? 'bg-[#0071e3]/12 dark:bg-[#0a84ff]/22'
-                    : 'bg-[#f2f2f7] dark:bg-[#2c2c2e] hover:bg-[#e8e8ed] dark:hover:bg-[#3a3a3c]'
+                    : 'bg-[var(--fm-surface-input)] dark:bg-[#2c2c2e] hover:bg-black/[0.06] dark:hover:bg-[#3a3a3c]'
                 )}
               >
                 <div className={cn('text-[10px] font-semibold', pickingEnd === 'from' ? 'text-[#0071e3] dark:text-[#5ac8fa]' : 'text-[#6e6e73] dark:text-[#98989d]')}>
@@ -795,10 +807,10 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
                 type="button"
                 onClick={() => setPickingEnd('to')}
                 className={cn(
-                  'px-2.5 py-1.5 rounded-[10px] border-0 text-left transition-[background-color,color] duration-micro cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/45',
+                  'px-2.5 py-1.5 rounded-control border-0 text-left transition-[background-color,color] duration-micro cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/45',
                   pickingEnd === 'to'
                     ? 'bg-[#0071e3]/12 dark:bg-[#0a84ff]/22'
-                    : 'bg-[#f2f2f7] dark:bg-[#2c2c2e] hover:bg-[#e8e8ed] dark:hover:bg-[#3a3a3c]'
+                    : 'bg-[var(--fm-surface-input)] dark:bg-[#2c2c2e] hover:bg-black/[0.06] dark:hover:bg-[#3a3a3c]'
                 )}
               >
                 <div className={cn('text-[10px] font-semibold', pickingEnd === 'to' ? 'text-[#0071e3] dark:text-[#5ac8fa]' : 'text-[#6e6e73] dark:text-[#98989d]')}>

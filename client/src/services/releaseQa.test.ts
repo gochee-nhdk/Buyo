@@ -560,11 +560,11 @@ async function runTests() {
   const darkSegTrackBlock = indexCssText.match(/\.dark\s+\.liquid-glass-segmented-track\s*\{([\s\S]*?)\}/)?.[1] ?? '';
   const darkSegPillBlock = indexCssText.match(/\.dark\s+\.liquid-lens-pill-active\s*\{([\s\S]*?)\}/)?.[1] ?? '';
   assert(
-    /background:\s*rgba\(15,\s*23,\s*42,\s*0\.15\)\s*;/.test(lightSegTrackBlock) &&
+    /background:\s*rgba\(15,\s*23,\s*42,\s*0\.085\)\s*;/.test(lightSegTrackBlock) &&
       !lightSegTrackBlock.includes('rgba(118, 118, 128, 0.13)') &&
       !lightSegTrackBlock.includes('rgba(0, 0, 0, 0.06)') &&
       /border:\s*none\s*;/.test(lightSegTrackBlock) &&
-      indexCssText.includes('background: #cbd1db !important;') &&
+      indexCssText.includes('background: #e2e5ec !important;') &&
       !indexCssText.includes('background: #e4e5ea !important;') &&
       /background:\s*#ffffff\s*;/.test(lightSegPillBlock) &&
       /border:\s*none\s*;/.test(lightSegPillBlock) &&
@@ -577,7 +577,7 @@ async function runTests() {
       !darkSegPillBlock.includes('rgba(10, 132, 255') &&
       !indexCssText.includes('.segmented-track-recessed') &&
       !indexCssText.includes('.segmented-track-elevated'),
-    '11.6a: Segmented controls use high-contrast borderless Light track rgba(15,23,42,0.15) (#cbd1db reduced-transparency), Dark track rgba(255,255,255,0.09), and neutral elevated pills with zero blue rings'
+    '11.6a: Segmented controls use crisp Apple 2027 borderless Light track rgba(15,23,42,0.085) (#e2e5ec reduced-transparency), Dark track rgba(255,255,255,0.09), and neutral elevated pills with zero blue rings'
   );
   const segNavSource = fs.readFileSync(
     path.join(srcRoot, 'components', 'ui', 'SegmentedNavigation.tsx'),
@@ -843,10 +843,12 @@ async function runTests() {
     '15.3: Writing Tools lives exclusively in the floating selection toolbar and clamps maxMenuHeight inside Quick Note editor bounds'
   );
   assert(
-    filePreviewSrc.includes('exitDurationMs={130}') &&
+    filePreviewSrc.includes('exitDurationMs={180}') &&
+      filePreviewSrc.includes('enterClassName="apple-lightbox-stage-enter"') &&
+      filePreviewSrc.includes('exitClassName="apple-lightbox-stage-exit"') &&
       filePreviewSrc.includes('<PdfCanvasViewer') &&
       !filePreviewSrc.includes('<iframe'),
-    '15.4: FilePreviewLightbox uses fast 130ms exit and renders PDFs via HiDPI PdfCanvasViewer instead of blank iOS iframe'
+    '15.4: FilePreviewLightbox uses Apple Quick Look open/close stage spring animation (180ms exit) and renders PDFs via HiDPI PdfCanvasViewer instead of blank iOS iframe'
   );
 
   // 16. Live browser QA regression guards (Floating Toolbar dismiss/stray-comma, empty password, AppearanceTab, scrollbars, Ctrl+K, backup todo count)

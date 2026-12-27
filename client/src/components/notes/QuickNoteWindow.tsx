@@ -907,6 +907,14 @@ export const QuickNoteWindow: React.FC = () => {
       setHasOpenedFilePreview(true);
     }
   }, [filePreviewModal, hasOpenedFilePreview]);
+  // Preload FilePreviewLightbox chunk while Quick Note is open so the very first preview plays its full 120fps open spring
+  useEffect(() => {
+    if (!isOpen || hasOpenedFilePreview) return;
+    const timer = window.setTimeout(() => {
+      void import('./quick-note/FilePreviewLightbox');
+    }, 400);
+    return () => window.clearTimeout(timer);
+  }, [isOpen, hasOpenedFilePreview]);
   const [isPreviewFullscreen, setIsPreviewFullscreen] = useState(false);
   const [previewTextContent, setPreviewTextContent] = useState<string | null>(null);
   const [officePreview, setOfficePreview] = useState<OfficePreviewResult | null>(null);
@@ -2674,15 +2682,19 @@ export const QuickNoteWindow: React.FC = () => {
     excelSheetAbortRef.current?.abort();
     excelSheetAbortRef.current = null;
     if (!filePreviewModal) {
-      setPreviewTextContent(null);
-      setOfficePreview(null);
-      setIsSwitchingExcelSheet(false);
-      setIsPreviewLoading(false);
-      if (previewBlobUrl) {
-        URL.revokeObjectURL(previewBlobUrl);
-        setPreviewBlobUrl(null);
-      }
-      return;
+      // Wait for the 180ms Apple Quick Look exit animation before clearing preview content and revoking blob URLs
+      const blobToRevoke = previewBlobUrl;
+      const cleanupTimer = window.setTimeout(() => {
+        setPreviewTextContent(null);
+        setOfficePreview(null);
+        setIsSwitchingExcelSheet(false);
+        setIsPreviewLoading(false);
+        if (blobToRevoke) {
+          URL.revokeObjectURL(blobToRevoke);
+          setPreviewBlobUrl((prev) => (prev === blobToRevoke ? null : prev));
+        }
+      }, 210);
+      return () => window.clearTimeout(cleanupTimer);
     }
 
     const ext = filePreviewModal.ext.toLowerCase();

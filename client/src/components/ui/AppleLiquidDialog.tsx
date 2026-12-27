@@ -24,6 +24,8 @@ export interface AppleLiquidDialogProps {
   closeOnBackdropClick?: boolean;
   exitDurationMs?: number;
   fullscreen?: boolean;
+  enterClassName?: string;
+  exitClassName?: string;
 }
 
 /**
@@ -48,6 +50,8 @@ export const AppleLiquidDialog: React.FC<AppleLiquidDialogProps> = ({
   closeOnBackdropClick = true,
   exitDurationMs,
   fullscreen = false,
+  enterClassName = 'apple-modal-enter',
+  exitClassName = 'apple-modal-exit',
 }) => {
   const resolvedExitMs = typeof exitDurationMs === 'number' ? exitDurationMs : motionTokens.duration.exit;
   const { shouldRender, isExiting, isEntered } = useAnimatedPresence(isOpen, resolvedExitMs + 10);
@@ -132,9 +136,9 @@ export const AppleLiquidDialog: React.FC<AppleLiquidDialogProps> = ({
               ]
             : 'outline-none overscroll-contain max-h-[calc(100%-env(safe-area-inset-top,0px)-12px)] sm:max-h-[90dvh]',
           isExiting
-            ? 'apple-modal-exit pointer-events-none'
+            ? `${exitClassName} pointer-events-none`
             : isEntered
-              ? 'apple-modal-enter pointer-events-auto'
+              ? `${enterClassName} pointer-events-auto`
               : 'apple-enter-prepare',
           containerClassName,
           contentClassName

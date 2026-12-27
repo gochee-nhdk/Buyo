@@ -111,7 +111,9 @@ export const FilePreviewLightbox: React.FC<FilePreviewLightboxProps> = React.mem
         isOpen={isOpen}
         onClose={onClose}
         zIndex={10010}
-        exitDurationMs={130}
+        exitDurationMs={180}
+        enterClassName="apple-lightbox-stage-enter"
+        exitClassName="apple-lightbox-stage-exit"
         fullscreen={effectiveFullscreen}
         title={currentFilePreview ? `Xem trước tệp ${currentFilePreview.name}` : 'Xem trước tệp'}
         overlayClassName={cn(
@@ -282,8 +284,8 @@ export const FilePreviewLightbox: React.FC<FilePreviewLightboxProps> = React.mem
                 </pre>
               ) : (
                 <div className="flex-1 w-full flex items-center justify-center p-6">
-                  <div className="w-full max-w-[380px] rounded-[22px] bg-white dark:bg-[#1c1c1e] shadow-[0_14px_36px_rgba(0,0,0,0.08)] dark:shadow-[0_18px_44px_rgba(0,0,0,0.45)] p-7 flex flex-col items-center text-center gap-3.5">
-                    <div className="w-16 h-16 flex items-center justify-center rounded-[18px] bg-[#f5f5f7] dark:bg-white/[0.06]">
+                  <div className="w-full max-w-[380px] rounded-[22px] bg-[var(--fm-surface-card)] dark:bg-[#1c1c1e] shadow-[0_14px_36px_rgba(0,0,0,0.08)] dark:shadow-[0_18px_44px_rgba(0,0,0,0.45)] p-7 flex flex-col items-center text-center gap-3.5 apple-panel-reveal-enter">
+                    <div className="w-16 h-16 flex items-center justify-center rounded-[18px] bg-[var(--fm-surface-input)] dark:bg-white/[0.06]">
                       <AppleDocIcon ext={extLower || 'file'} />
                     </div>
                     <div className="space-y-1 min-w-0 w-full">
@@ -292,7 +294,7 @@ export const FilePreviewLightbox: React.FC<FilePreviewLightboxProps> = React.mem
                       </p>
                       <div className="inline-flex items-center gap-1.5 text-[12px] font-medium text-[#6e6e73] dark:text-[#a1a1a6]">
                         {extLower && (
-                          <span className="px-2 py-0.5 rounded-full bg-black/[0.05] dark:bg-white/[0.09] uppercase tracking-wide text-[10.5px] font-semibold">
+                          <span className="px-2 py-0.5 rounded-full bg-[var(--fm-surface-input)] dark:bg-white/[0.09] uppercase tracking-wide text-[10.5px] font-semibold">
                             .{extLower}
                           </span>
                         )}
@@ -307,7 +309,7 @@ export const FilePreviewLightbox: React.FC<FilePreviewLightboxProps> = React.mem
                     <button
                       type="button"
                       onClick={() => triggerDownload(currentFilePreview)}
-                      className="mt-1 inline-flex items-center justify-center gap-2 h-9 px-4 rounded-full bg-[#0071e3] hover:bg-[#0077ed] dark:bg-[#0a84ff] dark:hover:bg-[#1c8eff] text-white text-[13px] font-semibold shadow-xs active:scale-[0.97] transition-[background-color,transform] duration-150 ease-spring cursor-pointer"
+                      className="mt-1 inline-flex items-center justify-center gap-2 h-9 px-4 rounded-full bg-[#0071e3] hover:bg-[#0077ed] dark:bg-[#0a84ff] dark:hover:bg-[#1c8eff] text-white text-[13px] font-semibold shadow-xs active:scale-[0.97] transition-[background-color,transform] duration-micro ease-spring cursor-pointer"
                     >
                       <SFArrowDownToLine size={14} />
                       <span>Tải xuống tệp gốc</span>

@@ -1473,13 +1473,11 @@
   box-shadow: none;
 }
 
-/* Apple HIG UISegmentedControl / macOS Sequoia: Borderless Adaptive Track */
+/* Apple HIG 2027 UISegmentedControl: Crisp Borderless Adaptive Track */
 .liquid-glass-segmented-track {
-  background: rgba(15, 23, 42, 0.15);
+  background: rgba(15, 23, 42, 0.085);
   border: none;
-  box-shadow:
-    inset 0 1.5px 3px rgba(15, 23, 42, 0.13),
-    inset 0 0.5px 1px rgba(15, 23, 42, 0.08);
+  box-shadow: inset 0 0.5px 1.5px rgba(15, 23, 42, 0.06);
   border-radius: 9999px;
   padding: 3px;
   height: 36px;
@@ -1505,14 +1503,14 @@
   box-shadow: none;
 }
 
-/* Apple HIG Borderless Neutral Active Pill (Zero Blue Ring, Soft Elevation Shadow) */
+/* Apple HIG Borderless Neutral Active Pill (Zero Blue Ring, Crisp Elevation) */
 .liquid-lens-pill-active {
   background: #ffffff;
   border: none;
   border-radius: 9999px;
   box-shadow:
-    0 2px 6px rgba(15, 23, 42, 0.14),
-    0 0.5px 1.5px rgba(15, 23, 42, 0.08);
+    0 1.5px 4px rgba(15, 23, 42, 0.10),
+    0 0.5px 1px rgba(15, 23, 42, 0.06);
 }
 
 .dark .liquid-lens-pill-active {
@@ -3246,9 +3244,9 @@ summary:focus-visible,
 /* Accessibility: Honor Reduce Transparency */
 @media (prefers-reduced-transparency: reduce) {
   .liquid-glass-segmented-track {
-    background: #cbd1db !important;
+    background: #e2e5ec !important;
     border: none !important;
-    box-shadow: inset 0 1.5px 3px rgba(15, 23, 42, 0.13) !important;
+    box-shadow: inset 0 0.5px 1.5px rgba(15, 23, 42, 0.06) !important;
   }
   .liquid-lens-pill-active {
     background: #ffffff !important;

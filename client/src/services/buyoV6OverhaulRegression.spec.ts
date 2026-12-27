@@ -76,4 +76,20 @@ describe('Buyo V6 Overhaul: Mobile Parity, 60-120fps Motion, Security & Repo Hyg
     expect(swSrc).toContain("'/apple-app-icon.svg'");
     expect(swSrc).toContain("typeof event.data !== 'object'");
   });
+
+  it('guarantees Apple Quick Look open/close stage animation on FilePreviewLightbox and Apple 2027 POColumnFilterPopover controls', () => {
+    const lightboxSrc = readRepo('client', 'src', 'components', 'notes', 'quick-note', 'FilePreviewLightbox.tsx');
+    const quickNoteSrc = readRepo('client', 'src', 'components', 'notes', 'QuickNoteWindow.tsx');
+    const popoverSrc = readRepo('client', 'src', 'features', 'po', 'POColumnFilterPopover.tsx');
+    const indexCss = readRepo('client', 'src', 'index.css');
+
+    expect(lightboxSrc).toContain('enterClassName="apple-lightbox-stage-enter"');
+    expect(lightboxSrc).toContain('exitClassName="apple-lightbox-stage-exit"');
+    expect(lightboxSrc).toContain('exitDurationMs={180}');
+    expect(quickNoteSrc).toContain("void import('./quick-note/FilePreviewLightbox')");
+    expect(popoverSrc).toContain('import { AppleSwitch } from');
+    expect(popoverSrc).toContain('<AppleSwitch');
+    expect(popoverSrc).not.toContain('bg-[#f2f2f7]');
+    expect(indexCss).toContain('background: rgba(15, 23, 42, 0.085);');
+  });
 });
