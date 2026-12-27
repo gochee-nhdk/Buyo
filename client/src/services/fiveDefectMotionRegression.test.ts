@@ -348,11 +348,13 @@ assert.ok(
     appleLiquidDialogSrc.includes('translate3d(') &&
     appleLiquidDialogSrc.includes('scale(') &&
     appleLiquidDialogSrc.includes('panel.animate(') &&
-    appleLiquidDialogSrc.includes('cubic-bezier(0.22, 1, 0.36, 1)') &&
+    appleLiquidDialogSrc.includes('motionTokens.duration.spatial') &&
+    appleLiquidDialogSrc.includes('motionTokens.easing.spring') &&
+    !appleLiquidDialogSrc.includes('borderRadius') &&
     appleLiquidDialogSrc.includes('flipAnimRef.current.cancel()') &&
     appleLiquidDialogSrc.includes('ResizeObserver') &&
     !/transition-\[(?:width|height|max-width|max-height|padding)/.test(appleLiquidDialogSrc),
-  'GPU FLIP: AppleLiquidDialog must implement WAAPI FLIP morph with ResizeObserver, in-flight cancellation, and zero CSS layout transitions'
+  'GPU FLIP: AppleLiquidDialog must implement compositor-only WAAPI FLIP morph with ResizeObserver, in-flight cancellation, and zero CSS layout transitions'
 );
 assert.ok(
   filePreviewLightboxSrc.includes('fullscreen={effectiveFullscreen}') &&

@@ -230,6 +230,33 @@ export const ExcelSpreadsheetViewer: React.FC<ExcelSpreadsheetViewerProps> = Rea
       setScrollTop(0);
     }, [preview.activeSheetIndex]);
 
+    // Keep virtualized viewport height synced on mount and after fullscreen/window resize (debounced 240ms to avoid mid-FLIP re-render)
+    useEffect(() => {
+      const el = scrollRef.current;
+      if (!el) return;
+      let resizeTimer: ReturnType<typeof setTimeout> | null = null;
+      const syncHeight = () => {
+        const nextH = el.clientHeight;
+        if (nextH > 0) {
+          setViewportHeight((prev) => (Math.abs(prev - nextH) > 20 ? nextH : prev));
+        }
+      };
+      syncHeight();
+      if (typeof ResizeObserver === 'undefined') return;
+      const ro = new ResizeObserver(() => {
+        if (resizeTimer !== null) clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(() => {
+          resizeTimer = null;
+          syncHeight();
+        }, 240);
+      });
+      ro.observe(el);
+      return () => {
+        if (resizeTimer !== null) clearTimeout(resizeTimer);
+        ro.disconnect();
+      };
+    }, []);
+
     // Cancel any pending rAF on unmount
     useEffect(() => {
       return () => {

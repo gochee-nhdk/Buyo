@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
@@ -118,7 +120,8 @@ describe('AppleLiquidDialog fullscreen layout', () => {
     expect(full.panelClass.split(/\s+/)).toContain('max-h-[100dvh]');
     expect(full.panelClass.split(/\s+/)).toContain('sm:max-h-[100dvh]');
     expect(full.panelClass.split(/\s+/)).toContain('rounded-none');
-    expect(full.panelClass.split(/\s+/)).toContain('ease-fluid');
+    expect(full.panelClass.split(/\s+/)).toContain('transform-gpu');
+    expect(full.panelClass).not.toContain('transition-[transform,opacity]');
     expect(full.panelClass.split(/\s+/)).not.toContain('max-w-none');
     expect(full.panelClass.split(/\s+/)).not.toContain('max-h-none');
     expect(full.panelClass).not.toContain('sm:max-h-[90dvh]');
@@ -133,5 +136,63 @@ describe('AppleLiquidDialog fullscreen layout', () => {
     expect(collapsed.panelClass.split(/\s+/)).toContain('sm:max-h-[880px]');
     expect(collapsed.panelClass.split(/\s+/)).toContain('rounded-[22px]');
     expect(collapsed.panelClass.split(/\s+/)).not.toContain('sm:max-h-[90dvh]');
+  });
+});
+
+describe('File Preview Lightbox 120 FPS Compositor-Thread FLIP & Zero-Jank Viewers', () => {
+  const srcDir = path.resolve(import.meta.dirname, '..', '..');
+  const read = (...parts: string[]) => fs.readFileSync(path.join(srcDir, ...parts), 'utf8');
+
+  const dialogSrc = read('components', 'ui', 'AppleLiquidDialog.tsx');
+  const lightboxSrc = read('components', 'notes', 'quick-note', 'FilePreviewLightbox.tsx');
+  const pdfSrc = read('components', 'ui', 'PdfCanvasViewer.tsx');
+  const wordSrc = read('components', 'notes', 'quick-note', 'viewers', 'WordDocumentViewer.tsx');
+  const excelSrc = read('components', 'notes', 'quick-note', 'viewers', 'ExcelSpreadsheetViewer.tsx');
+  const pptSrc = read('components', 'notes', 'quick-note', 'viewers', 'PowerPointSlideViewer.tsx');
+
+  it('animates ONLY transform in AppleLiquidDialog FLIP with scoped will-change and data-dialog-flipping cleanup', () => {
+    const animateBlock = dialogSrc.slice(dialogSrc.indexOf('panel.animate('), dialogSrc.indexOf('flipAnimRef.current = anim;'));
+    expect(animateBlock).toContain('translate3d(');
+    expect(animateBlock).toContain('scale(');
+    expect(animateBlock).toContain('motionTokens.duration.spatial');
+    expect(animateBlock).toContain('motionTokens.easing.spring');
+    expect(animateBlock).not.toContain('borderRadius');
+    expect(dialogSrc).toContain("panel.style.willChange = 'transform'");
+    expect(dialogSrc).toContain("panel.setAttribute('data-dialog-flipping', 'true')");
+    expect(dialogSrc).toContain("removeAttribute('data-dialog-flipping')");
+    expect(dialogSrc).toContain("style.willChange = ''");
+  });
+
+  it('isolates FilePreviewLightbox preview body with CSS containment and removes conflicting panel transitions', () => {
+    expect(lightboxSrc).toContain("contain: 'layout paint'");
+    const contentClassSlice = lightboxSrc.slice(
+      lightboxSrc.indexOf('contentClassName={cn('),
+      lightboxSrc.indexOf('>', lightboxSrc.indexOf('contentClassName={cn('))
+    );
+    expect(contentClassSlice).toContain('transform-gpu');
+    expect(contentClassSlice).not.toContain('transition-[transform,opacity]');
+  });
+
+  it('debounces PdfCanvasViewer ResizeObserver updates, yields between pages, and scales canvases fluidly', () => {
+    expect(pdfSrc).toContain('setTimeout(');
+    expect(pdfSrc).toContain('300');
+    expect(pdfSrc).toContain('requestAnimationFrame');
+    expect(pdfSrc).toContain('max-w-full h-auto');
+  });
+
+  it('prevents WordDocumentViewer width reflow mutations during zoom and debounces ExcelSpreadsheetViewer resize', () => {
+    expect(wordSrc).not.toContain('100 / zoom');
+    expect(wordSrc).toContain('transform: `scale(${zoom})`');
+    expect(excelSrc).toContain('ResizeObserver');
+    expect(excelSrc).toContain('240');
+    expect(pptSrc).toContain("contain: 'layout paint'");
+  });
+
+  it('introduces zero prefers-reduced-motion or motion-reduce directives across preview modules', () => {
+    const motionReduceRe = new RegExp(`\\bmotion-${'reduce'}:`);
+    for (const src of [dialogSrc, lightboxSrc, pdfSrc, wordSrc, excelSrc, pptSrc]) {
+      expect(src).not.toMatch(/prefers-reduced-motion/i);
+      expect(src).not.toMatch(motionReduceRe);
+    }
   });
 });

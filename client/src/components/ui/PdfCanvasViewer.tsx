@@ -61,19 +61,29 @@ export const PdfCanvasViewer: React.FC<PdfCanvasViewerProps> = ({
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  // Track container width for Fit Width mode
+  // Track container width for Fit Width mode (synchronous initial measure, 300ms debounced on resize so fullscreen FLIP never stalls)
   useEffect(() => {
     const el = scrollContainerRef.current;
     if (!el) return;
+    let debounceTimer: ReturnType<typeof setTimeout> | null = null;
     const updateWidth = () => {
       const next = Math.max(240, Math.floor(el.clientWidth - 24));
       setContainerWidth((prev) => (Math.abs(prev - next) >= 4 ? next : prev));
     };
     updateWidth();
     if (typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver(updateWidth);
+    const ro = new ResizeObserver(() => {
+      if (debounceTimer !== null) clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(() => {
+        debounceTimer = null;
+        updateWidth();
+      }, 300);
+    });
     ro.observe(el);
-    return () => ro.disconnect();
+    return () => {
+      if (debounceTimer !== null) clearTimeout(debounceTimer);
+      ro.disconnect();
+    };
   }, []);
 
   // Load PDF document and guarantee deterministic cleanup on unmount/src change
@@ -208,6 +218,9 @@ export const PdfCanvasViewer: React.FC<PdfCanvasViewerProps> = ({
           renderTasksRef.current.set(pageNum, renderTask);
           await renderTask.promise;
           renderTasksRef.current.delete(pageNum);
+          if (pageNum < numPages && !cancelled && typeof requestAnimationFrame === 'function') {
+            await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+          }
         } catch (err) {
           const name = err instanceof Error ? err.name : '';
           if (name === 'RenderingCancelledException' || cancelled) {
@@ -395,7 +408,7 @@ export const PdfCanvasViewer: React.FC<PdfCanvasViewerProps> = ({
                       }
                     }}
                     aria-label={`${fileName} - Trang ${pageNum}`}
-                    className="block"
+                    className="block max-w-full h-auto"
                   />
                 </div>
               );

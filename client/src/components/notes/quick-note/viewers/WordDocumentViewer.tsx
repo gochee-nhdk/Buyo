@@ -186,11 +186,11 @@ export const WordDocumentViewer: React.FC<WordDocumentViewerProps> = React.memo(
         ) : null}
 
         <div
-          className="origin-top mx-auto transition-transform duration-popover ease-fluid transform-gpu"
+          className="w-full origin-top mx-auto transition-transform duration-popover ease-fluid transform-gpu"
           style={{
             transform: `scale(${zoom})`,
             transformOrigin: 'top center',
-            width: zoom === 1 ? '100%' : `${100 / zoom}%`,
+            willChange: zoom !== 1 ? 'transform' : undefined,
           }}
         >
           <div ref={hostRef} className="w-full" />

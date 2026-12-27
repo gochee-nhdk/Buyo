@@ -60,7 +60,6 @@ export const AppleLiquidDialog: React.FC<AppleLiquidDialogProps> = ({
   const lastFullscreenRef = useRef(fullscreen);
   const dialogPanelRef = useRef<HTMLDivElement | null>(null);
   const lastPanelRectRef = useRef<DOMRect | null>(null);
-  const lastBorderRadiusRef = useRef<string>('');
   const flipAnimRef = useRef<Animation | null>(null);
 
   const mobileViewport = useMobileVisualViewport(shouldRender);
@@ -80,7 +79,7 @@ export const AppleLiquidDialog: React.FC<AppleLiquidDialogProps> = ({
   const effectiveFullscreen = isExiting ? lastFullscreenRef.current : fullscreen;
   const prevFullscreenRef = useRef(effectiveFullscreen);
 
-  // Track the settled panel bounding rect & borderRadius so fullscreen FLIP starts from exact geometry
+  // Track the settled panel bounding rect so fullscreen FLIP starts from exact geometry
   useEffect(() => {
     if (typeof window === 'undefined' || !shouldRender || !isEntered || isExiting) return;
     const panel = dialogPanelRef.current;
@@ -91,7 +90,6 @@ export const AppleLiquidDialog: React.FC<AppleLiquidDialogProps> = ({
       const rect = panel.getBoundingClientRect();
       if (rect.width > 0 && rect.height > 0) {
         lastPanelRectRef.current = rect;
-        lastBorderRadiusRef.current = window.getComputedStyle(panel).borderRadius;
       }
     };
 
@@ -112,7 +110,7 @@ export const AppleLiquidDialog: React.FC<AppleLiquidDialogProps> = ({
     };
   }, [shouldRender, isEntered, isExiting]);
 
-  // Execute a 60-120 FPS GPU-composited WAAPI FLIP morph whenever `fullscreen` toggles while open
+  // Execute a 100% compositor-thread 60-120 FPS WAAPI FLIP morph whenever `fullscreen` toggles while open
   useLayoutEffect(() => {
     if (!isOpen) {
       prevFullscreenRef.current = effectiveFullscreen;
@@ -120,8 +118,12 @@ export const AppleLiquidDialog: React.FC<AppleLiquidDialogProps> = ({
         flipAnimRef.current.cancel();
         flipAnimRef.current = null;
       }
+      const currentPanel = dialogPanelRef.current;
+      if (currentPanel) {
+        currentPanel.removeAttribute('data-dialog-flipping');
+        currentPanel.style.willChange = '';
+      }
       lastPanelRectRef.current = null;
-      lastBorderRadiusRef.current = '';
       return;
     }
 
@@ -143,12 +145,8 @@ export const AppleLiquidDialog: React.FC<AppleLiquidDialogProps> = ({
     }
 
     const prevRect = lastPanelRectRef.current;
-    const prevRadius = lastBorderRadiusRef.current;
     const nextRect = panel.getBoundingClientRect();
-    const nextRadius = window.getComputedStyle(panel).borderRadius;
-
     lastPanelRectRef.current = nextRect;
-    lastBorderRadiusRef.current = nextRadius;
 
     if (!prevRect || nextRect.width <= 0 || nextRect.height <= 0 || typeof panel.animate !== 'function') {
       return;
@@ -159,20 +157,25 @@ export const AppleLiquidDialog: React.FC<AppleLiquidDialogProps> = ({
     const sx = prevRect.width / nextRect.width;
     const sy = prevRect.height / nextRect.height;
 
+    if (Math.abs(dx) < 1 && Math.abs(dy) < 1 && Math.abs(sx - 1) < 0.005 && Math.abs(sy - 1) < 0.005) {
+      return;
+    }
+
+    panel.style.willChange = 'transform';
+    panel.setAttribute('data-dialog-flipping', 'true');
+
     const anim = panel.animate(
       [
         {
           transform: `translate3d(${dx}px, ${dy}px, 0) scale(${sx}, ${sy})`,
-          borderRadius: prevRadius || nextRadius,
         },
         {
           transform: 'translate3d(0, 0, 0) scale(1, 1)',
-          borderRadius: nextRadius,
         },
       ],
       {
-        duration: 300,
-        easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+        duration: motionTokens.duration.spatial,
+        easing: motionTokens.easing.spring,
         fill: 'none',
       }
     );
@@ -183,11 +186,14 @@ export const AppleLiquidDialog: React.FC<AppleLiquidDialogProps> = ({
         flipAnimRef.current = null;
       }
       const currentPanel = dialogPanelRef.current;
-      if (currentPanel && typeof window !== 'undefined') {
-        const settledRect = currentPanel.getBoundingClientRect();
-        if (settledRect.width > 0 && settledRect.height > 0) {
-          lastPanelRectRef.current = settledRect;
-          lastBorderRadiusRef.current = window.getComputedStyle(currentPanel).borderRadius;
+      if (currentPanel) {
+        currentPanel.removeAttribute('data-dialog-flipping');
+        currentPanel.style.willChange = '';
+        if (typeof window !== 'undefined') {
+          const settledRect = currentPanel.getBoundingClientRect();
+          if (settledRect.width > 0 && settledRect.height > 0) {
+            lastPanelRectRef.current = settledRect;
+          }
         }
       }
     };
@@ -196,12 +202,18 @@ export const AppleLiquidDialog: React.FC<AppleLiquidDialogProps> = ({
     anim.oncancel = handleSettled;
   }, [effectiveFullscreen, isOpen, isEntered, isExiting]);
 
-  // Cancel any in-flight FLIP animation on unmount
+  // Cancel any in-flight FLIP animation and release GPU tile memory on unmount
   useEffect(() => {
+    const panel = dialogPanelRef.current;
     return () => {
       if (flipAnimRef.current) {
         flipAnimRef.current.cancel();
         flipAnimRef.current = null;
+      }
+      const activePanel = dialogPanelRef.current || panel;
+      if (activePanel) {
+        activePanel.removeAttribute('data-dialog-flipping');
+        activePanel.style.willChange = '';
       }
     };
   }, []);

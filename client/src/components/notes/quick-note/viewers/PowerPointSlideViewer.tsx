@@ -154,6 +154,7 @@ const SlideCanvasFrame: React.FC<{ slide: PptxSlideCanvas; scaleFactor: number }
     <div
       className="relative w-full overflow-hidden rounded-[6px] shadow-[0_6px_24px_rgba(0,0,0,0.14)]"
       style={{
+        contain: 'layout paint',
         aspectRatio: `${slide.widthPt} / ${slide.heightPt}`,
         backgroundColor: slide.backgroundColor || '#FFFFFF',
         backgroundImage: slide.backgroundImageUrl
@@ -382,6 +383,7 @@ export const PowerPointSlideViewer: React.FC<PowerPointSlideViewerProps> = React
               style={{
                 maxWidth: '920px',
                 transform: `scale(${zoom})`,
+                willChange: zoom !== 1 ? 'transform' : undefined,
               }}
             >
               <SlideCanvasFrame slide={currentSlide} scaleFactor={1} />

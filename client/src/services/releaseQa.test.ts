@@ -788,8 +788,10 @@ async function runTests() {
   );
   assert(
     filePreviewSrc.includes('transition-opacity') &&
-      filePreviewSrc.includes('transition-[transform,opacity] duration-modal ease-fluid transform-gpu'),
-    '14.1: FilePreviewLightbox animates fullscreen expand/collapse smoothly with GPU-composited transitions'
+      filePreviewSrc.includes('transform-gpu') &&
+      filePreviewSrc.includes("contain: 'layout paint'") &&
+      !filePreviewSrc.includes('transition-[transform,opacity] duration-modal'),
+    '14.1: FilePreviewLightbox animates fullscreen expand/collapse smoothly with compositor-only GPU FLIP and isolated preview body'
   );
   const draftPanelSrc = fs.readFileSync(
     path.join(srcRoot, 'components', 'notes', 'quick-note', 'WritingToolDraftPanel.tsx'),

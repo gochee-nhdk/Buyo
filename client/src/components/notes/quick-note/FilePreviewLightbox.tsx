@@ -123,10 +123,10 @@ export const FilePreviewLightbox: React.FC<FilePreviewLightboxProps> = React.mem
             : 'pt-[max(0.75rem,env(safe-area-inset-top,0px))] pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] pl-[max(0.75rem,env(safe-area-inset-left,0px))] pr-[max(0.75rem,env(safe-area-inset-right,0px))] sm:p-6'
         )}
         contentClassName={cn(
-          'relative bg-white dark:bg-[#1c1c20] flex flex-col overflow-hidden transition-[transform,opacity] duration-modal ease-fluid transform-gpu',
+          'relative bg-white dark:bg-[#1c1c20] flex flex-col overflow-hidden transform-gpu',
           effectiveFullscreen
             ? 'w-full max-w-[100%] h-[100dvh] max-h-[100dvh] sm:max-h-[100dvh] pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)] pl-[env(safe-area-inset-left,0px)] pr-[env(safe-area-inset-right,0px)] rounded-none shadow-none border-0'
-            : 'w-full max-w-[1080px] h-[88dvh] max-h-[880px] sm:max-h-[880px] rounded-[22px] shadow-[0_28px_72px_-12px_rgba(0,0,0,0.42),0_6px_20px_rgba(0,0,0,0.12)]'
+            : 'w-full max-w-[1080px] h-[88dvh] max-h-[880px] sm:max-h-[880px] rounded-[22px] shadow-[0_20px_48px_-12px_rgba(0,0,0,0.34),0_4px_14px_rgba(0,0,0,0.10)]'
         )}
       >
         {currentFilePreview && (
@@ -243,6 +243,7 @@ export const FilePreviewLightbox: React.FC<FilePreviewLightboxProps> = React.mem
 
             {/* Preview Body */}
             <div
+              style={{ contain: 'layout paint' }}
               className={cn(
                 'flex-1 min-h-0 overflow-auto bg-[#eceef2] dark:bg-[#111114]',
                 FULL_BLEED_PREVIEW_EXTS.has(extLower)
