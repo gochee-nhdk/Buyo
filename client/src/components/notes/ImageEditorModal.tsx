@@ -2508,15 +2508,9 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
       : 1;
   displayScaleRef.current = canvasScale;
 
-  // Dynamic slider track fill percentages for Apple-style compact sliders
-  const strokeSliderPct = Math.round(((selectedStrokeWidth - 1) / (40 - 1)) * 100);
   const FONT_SLIDER_MIN = 8;
   const FONT_SLIDER_MAX = 240;
   const FONT_SIZE_PRESETS = [12, 16, 24, 32, 48, 64, 96, 128, 200, 300] as const;
-  const fontSliderPct = Math.min(
-    100,
-    Math.max(0, Math.round(((selectedFontSize - FONT_SLIDER_MIN) / (FONT_SLIDER_MAX - FONT_SLIDER_MIN)) * 100))
-  );
   const getFontStep = (current: number, shiftKey?: boolean) => {
     if (shiftKey) return 10;
     if (current < 48) return 2;

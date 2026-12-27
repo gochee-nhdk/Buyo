@@ -1,0 +1,70 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+const clientDir = path.resolve(import.meta.dirname, '..', '..');
+const repoRoot = path.resolve(clientDir, '..');
+
+function readRepo(...segments: string[]): string {
+  return fs.readFileSync(path.join(repoRoot, ...segments), 'utf8');
+}
+
+describe('Buyo V6 Overhaul: Mobile Parity, 60-120fps Motion, Security & Repo Hygiene', () => {
+  it('removes dead workflows, orphan UI primitives, and legacy audit/qa-report bloat', () => {
+    expect(fs.existsSync(path.join(repoRoot, '.github', 'workflows', 'release-desktop.yml'))).toBe(false);
+    expect(fs.existsSync(path.join(clientDir, 'src', 'components', 'ui', 'badge.tsx'))).toBe(false);
+    expect(fs.existsSync(path.join(repoRoot, 'qa-reports'))).toBe(false);
+    expect(fs.existsSync(path.join(repoRoot, 'docs', 'audits'))).toBe(false);
+  });
+
+  it('enforces 100% Mobile-Desktop column filter & sort parity in POViewSections', () => {
+    const src = readRepo('client', 'src', 'features', 'po', 'POViewSections.tsx');
+    expect(src).toContain('Bộ lọc và sắp xếp đơn PO trên điện thoại');
+    expect(src).toContain('Bộ lọc và sắp xếp đơn PO theo nhà cung cấp trên điện thoại');
+  });
+
+  it('enforces 100% Mobile-Desktop multi-select & bulk action parity in WorkspaceTables', () => {
+    const src = readRepo('client', 'src', 'features', 'workspace', 'components', 'WorkspaceTables.tsx');
+    expect(src).toContain('ariaLabel={`Chọn liên kết ${item.hangMuc}`}');
+    expect(src).toContain('ariaLabel={`Chọn tài khoản ${item.software}`}');
+    expect(src).toContain('ariaLabel={`Chọn cửa hàng ${item.storeCode}`}');
+  });
+
+  it('keeps Copy Image button visible on mobile with 44px target in QuickNoteImageLightbox', () => {
+    const src = readRepo('client', 'src', 'components', 'notes', 'quick-note', 'QuickNoteImageLightbox.tsx');
+    const copySection = src.slice(src.indexOf('4. Copy Image'), src.indexOf('5. Download Image'));
+    expect(copySection).not.toContain('hidden sm:flex');
+    expect(copySection).toContain('w-11 h-11 sm:w-9 sm:h-9');
+  });
+
+  it('provides mobile horizontal slide thumbnail strip in PowerPointSlideViewer', () => {
+    const src = readRepo('client', 'src', 'components', 'notes', 'quick-note', 'viewers', 'PowerPointSlideViewer.tsx');
+    expect(src).toContain('flex sm:hidden');
+    expect(src).toContain('Danh sách slide trình chiếu');
+  });
+
+  it('enforces GPU-composited scaleX progress bar in QuickNoteSidebar (zero transition-[width])', () => {
+    const src = readRepo('client', 'src', 'components', 'notes', 'quick-note', 'QuickNoteSidebar.tsx');
+    expect(src).not.toContain('transition-[width]');
+    expect(src).toContain('scaleX(');
+  });
+
+  it('animates PO contextual bulk selection bar and desktop sidebar NavLink press state at 60-120fps', () => {
+    const poSrc = readRepo('client', 'src', 'features', 'po', 'PurchaseOrdersPage.tsx');
+    const appShellSrc = readRepo('client', 'src', 'components', 'layout', 'AppShell.tsx');
+    expect(poSrc).toContain('animate-in fade-in slide-in-from-top-1 duration-popover ease-spring');
+    expect(appShellSrc).toContain('transition-[transform,background-color,color] duration-micro ease-spring active:scale-[0.98]');
+  });
+
+  it('guards window.open in PdfCanvasViewer with toSafeMediaUrl and enforces 4MB audio transcription cap', () => {
+    const pdfSrc = readRepo('client', 'src', 'components', 'ui', 'PdfCanvasViewer.tsx');
+    const serverApp = readRepo('server', 'src', 'app.js');
+    const swSrc = readRepo('client', 'public', 'sw.js');
+
+    expect(pdfSrc).toContain("import { toSafeMediaUrl } from '@/lib/htmlText'");
+    expect(pdfSrc).toContain('const safeSrc = toSafeMediaUrl(src)');
+    expect(serverApp).toContain("pathname === '/ai/transcribe-audio'");
+    expect(swSrc).toContain("'/apple-app-icon.svg'");
+    expect(swSrc).toContain("typeof event.data !== 'object'");
+  });
+});

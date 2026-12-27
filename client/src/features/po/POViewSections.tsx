@@ -269,34 +269,83 @@ export const POListSection: React.FC<POListSectionProps> = React.memo(
         ) : (
           <div>
             {totalFilteredCount > 0 && (
-              <div className="px-3.5 py-2.5 border-b border-black/[0.06] dark:border-white/[0.08] bg-[#f8f9fb] dark:bg-[#222226] flex items-center justify-between gap-2">
-                <button
-                  type="button"
-                  onClick={onToggleCheckAll}
-                  className={cn(
-                    'inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-[12px] font-semibold tabular-nums transition-[background-color,color,transform] duration-micro ease-spring active:scale-[0.97] cursor-pointer touch-manipulation',
-                    allVisibleChecked || someVisibleChecked
-                      ? 'bg-[#0071e3] dark:bg-[#0a84ff] text-white'
-                      : 'bg-white dark:bg-[#2c2c2e] text-[#1d1d1f] dark:text-[#f5f5f7]'
-                  )}
-                >
-                  <span>
-                    {allVisibleChecked
-                      ? 'Bỏ chọn'
-                      : someVisibleChecked
-                      ? `Đã chọn ${visibleCheckedCount}/${totalFilteredCount}`
-                      : `Chọn tất cả (${totalFilteredCount})`}
-                  </span>
-                </button>
-                {visibleCheckedCount > 0 && !allVisibleChecked && (
+              <div className="px-3.5 py-2.5 border-b border-black/[0.06] dark:border-white/[0.08] bg-[#f8f9fb] dark:bg-[#222226] space-y-2">
+                <div className="flex items-center justify-between gap-2">
                   <button
                     type="button"
                     onClick={onToggleCheckAll}
-                    className="text-[12px] font-semibold text-[#0071e3] dark:text-[#2997ff] px-2 py-1 rounded-full active:scale-95 transition-transform duration-micro cursor-pointer"
+                    className={cn(
+                      'inline-flex items-center gap-1.5 min-h-[38px] px-3.5 rounded-full text-[12px] font-semibold tabular-nums transition-[background-color,color,transform] duration-micro ease-spring active:scale-[0.96] cursor-pointer touch-manipulation',
+                      allVisibleChecked || someVisibleChecked
+                        ? 'bg-[#0071e3] dark:bg-[#0a84ff] text-white'
+                        : 'bg-white dark:bg-[#2c2c2e] text-[#1d1d1f] dark:text-[#f5f5f7]'
+                    )}
                   >
-                    Chọn tất cả ({totalFilteredCount})
+                    <span>
+                      {allVisibleChecked
+                        ? 'Bỏ chọn'
+                        : someVisibleChecked
+                        ? `Đã chọn ${visibleCheckedCount}/${totalFilteredCount}`
+                        : `Chọn tất cả (${totalFilteredCount})`}
+                    </span>
                   </button>
-                )}
+                  {visibleCheckedCount > 0 && !allVisibleChecked && (
+                    <button
+                      type="button"
+                      onClick={onToggleCheckAll}
+                      className="text-[12px] font-semibold text-[#0071e3] dark:text-[#2997ff] px-2.5 py-1.5 rounded-full active:scale-95 transition-transform duration-micro ease-spring touch-manipulation cursor-pointer"
+                    >
+                      Chọn tất cả ({totalFilteredCount})
+                    </button>
+                  )}
+                </div>
+                {/* Mobile Filter & Sort Pill Rail (100% Desktop Column Header Parity) */}
+                <div
+                  role="toolbar"
+                  aria-label="Bộ lọc và sắp xếp đơn PO trên điện thoại"
+                  className="flex items-center gap-1.5 overflow-x-auto scrollbar-none pb-0.5 -mx-0.5 px-0.5"
+                >
+                  {([
+                    { key: 'poNumber' as POColumnPopoverKey, label: 'Số PO', isFiltered: isPoNumberFiltered, isSorted: sortKey === 'poNumber' },
+                    { key: 'vendor' as POColumnPopoverKey, label: 'Nhà cung cấp', isFiltered: vendorFilter !== 'all', isSorted: sortKey === 'vendorName' },
+                    { key: 'deliveryDate' as POColumnPopoverKey, label: 'Ngày giao', isFiltered: datePreset !== 'all' || Boolean(dateFrom || dateTo), isSorted: sortKey === 'deliveryDate' },
+                    { key: 'grandTotal' as POColumnPopoverKey, label: 'Tổng tiền', isFiltered: amountTier !== 'all', isSorted: sortKey === 'grandTotal' },
+                    { key: 'status' as POColumnPopoverKey, label: 'Trạng thái', isFiltered: statusFilters.length > 0 || checkFilter !== 'all', isSorted: sortKey === 'status' },
+                  ]).map((pill) => {
+                    const active = openPopover === pill.key || pill.isFiltered || pill.isSorted;
+                    return (
+                      <button
+                        key={pill.key}
+                        type="button"
+                        data-po-filter-trigger="true"
+                        aria-expanded={openPopover === pill.key}
+                        onClick={(e) => onOpenColumnPopover(e, pill.key)}
+                        className={cn(
+                          'inline-flex items-center gap-1.5 min-h-[36px] px-3 rounded-full text-[12px] font-semibold whitespace-nowrap shrink-0 transform-gpu transition-[background-color,color,transform] duration-micro ease-spring active:scale-[0.96] touch-manipulation cursor-pointer',
+                          active
+                            ? 'bg-[#0071e3]/12 dark:bg-[#0a84ff]/20 text-[#0071e3] dark:text-[#64b5ff]'
+                            : 'bg-white dark:bg-[#2c2c2e] text-[#1d1d1f] dark:text-[#f5f5f7]'
+                        )}
+                      >
+                        <span>{pill.label}</span>
+                        {pill.isFiltered && (
+                          <span className="w-1.5 h-1.5 rounded-full bg-[#0071e3] dark:bg-[#64b5ff]" />
+                        )}
+                        {pill.isSorted && sortDir === 'asc' ? (
+                          <SFChevronUp size={9.5} />
+                        ) : (
+                          <SFChevronDown
+                            size={9.5}
+                            className={cn(
+                              'transition-transform duration-micro ease-spring',
+                              openPopover === pill.key ? 'rotate-180' : pill.isSorted ? '' : 'opacity-45'
+                            )}
+                          />
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             )}
             <div className="divide-y divide-black/[0.06] dark:divide-white/[0.08]">
@@ -424,25 +473,74 @@ export const POSupplierSection: React.FC<POSupplierSectionProps> = React.memo(
     return (
       <div className="[contain:layout_style]">
         {!isDesktop && totalFilteredCount > 0 && (
-          <div className="px-3.5 py-2.5 border-b border-black/[0.06] dark:border-white/[0.08] bg-[#f8f9fb] dark:bg-[#222226] flex items-center justify-between gap-2">
-            <button
-              type="button"
-              onClick={onToggleCheckAll}
-              className={cn(
-                'inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-[12px] font-semibold tabular-nums transition-[background-color,color,transform] duration-micro ease-spring active:scale-[0.97] cursor-pointer touch-manipulation',
-                allVisibleChecked || someVisibleChecked
-                  ? 'bg-[#0071e3] dark:bg-[#0a84ff] text-white'
-                  : 'bg-white dark:bg-[#2c2c2e] text-[#1d1d1f] dark:text-[#f5f5f7]'
-              )}
+          <div className="px-3.5 py-2.5 border-b border-black/[0.06] dark:border-white/[0.08] bg-[#f8f9fb] dark:bg-[#222226] space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={onToggleCheckAll}
+                className={cn(
+                  'inline-flex items-center gap-1.5 min-h-[38px] px-3.5 rounded-full text-[12px] font-semibold tabular-nums transition-[background-color,color,transform] duration-micro ease-spring active:scale-[0.96] cursor-pointer touch-manipulation',
+                  allVisibleChecked || someVisibleChecked
+                    ? 'bg-[#0071e3] dark:bg-[#0a84ff] text-white'
+                    : 'bg-white dark:bg-[#2c2c2e] text-[#1d1d1f] dark:text-[#f5f5f7]'
+                )}
+              >
+                <span>
+                  {allVisibleChecked
+                    ? 'Bỏ chọn'
+                    : someVisibleChecked
+                    ? `Đã chọn ${visibleCheckedCount}/${totalFilteredCount}`
+                    : `Chọn tất cả (${totalFilteredCount})`}
+                </span>
+              </button>
+            </div>
+            {/* Mobile Filter & Sort Pill Rail (100% Desktop Supplier Column Parity) */}
+            <div
+              role="toolbar"
+              aria-label="Bộ lọc và sắp xếp đơn PO theo nhà cung cấp trên điện thoại"
+              className="flex items-center gap-1.5 overflow-x-auto scrollbar-none pb-0.5 -mx-0.5 px-0.5"
             >
-              <span>
-                {allVisibleChecked
-                  ? 'Bỏ chọn'
-                  : someVisibleChecked
-                  ? `Đã chọn ${visibleCheckedCount}/${totalFilteredCount}`
-                  : `Chọn tất cả (${totalFilteredCount})`}
-              </span>
-            </button>
+              {([
+                { key: 'poNumber' as POColumnPopoverKey, label: 'Số PO', isFiltered: isPoNumberFiltered, isSorted: sortKey === 'poNumber' },
+                { key: 'branch' as POColumnPopoverKey, label: 'Chi nhánh', isFiltered: branchFilter !== 'all', isSorted: sortKey === 'branch' },
+                { key: 'deliveryDate' as POColumnPopoverKey, label: 'Ngày giao', isFiltered: datePreset !== 'all' || Boolean(dateFrom || dateTo), isSorted: sortKey === 'deliveryDate' },
+                { key: 'grandTotal' as POColumnPopoverKey, label: 'Tổng tiền', isFiltered: amountTier !== 'all', isSorted: sortKey === 'grandTotal' },
+                { key: 'status' as POColumnPopoverKey, label: 'Trạng thái', isFiltered: statusFilters.length > 0 || checkFilter !== 'all', isSorted: sortKey === 'status' },
+              ]).map((pill) => {
+                const active = openPopover === pill.key || pill.isFiltered || pill.isSorted;
+                return (
+                  <button
+                    key={pill.key}
+                    type="button"
+                    data-po-filter-trigger="true"
+                    aria-expanded={openPopover === pill.key}
+                    onClick={(e) => onOpenColumnPopover(e, pill.key)}
+                    className={cn(
+                      'inline-flex items-center gap-1.5 min-h-[36px] px-3 rounded-full text-[12px] font-semibold whitespace-nowrap shrink-0 transform-gpu transition-[background-color,color,transform] duration-micro ease-spring active:scale-[0.96] touch-manipulation cursor-pointer',
+                      active
+                        ? 'bg-[#0071e3]/12 dark:bg-[#0a84ff]/20 text-[#0071e3] dark:text-[#64b5ff]'
+                        : 'bg-white dark:bg-[#2c2c2e] text-[#1d1d1f] dark:text-[#f5f5f7]'
+                    )}
+                  >
+                    <span>{pill.label}</span>
+                    {pill.isFiltered && (
+                      <span className="w-1.5 h-1.5 rounded-full bg-[#0071e3] dark:bg-[#64b5ff]" />
+                    )}
+                    {pill.isSorted && sortDir === 'asc' ? (
+                      <SFChevronUp size={9.5} />
+                    ) : (
+                      <SFChevronDown
+                        size={9.5}
+                        className={cn(
+                          'transition-transform duration-micro ease-spring',
+                          openPopover === pill.key ? 'rotate-180' : pill.isSorted ? '' : 'opacity-45'
+                        )}
+                      />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         )}
         {/* Shared Interactive Column Header - 1:1 identical surface, height, and column alignment with POListSection */}

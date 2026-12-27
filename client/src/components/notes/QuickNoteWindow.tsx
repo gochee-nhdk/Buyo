@@ -5375,7 +5375,7 @@ export const QuickNoteWindow: React.FC = () => {
               <button
                 type="button"
                 onClick={() => handleCreateNewNote(editorMode === 'checklist' ? 'checklist' : 'note')}
-                className="w-7 h-7 rounded-full bg-black/[0.04] dark:bg-white/[0.06] hover:bg-[#0071e3]/15 hover:text-[#0071e3] dark:hover:text-[#2997ff] text-[#76767b] flex items-center justify-center transition-[transform,opacity,background-color,border-color,color] cursor-pointer active:scale-90 ml-0.5 shadow-2xs"
+                className="w-9 h-9 sm:w-7 sm:h-7 rounded-full bg-black/[0.04] dark:bg-white/[0.06] hover:bg-[#0071e3]/15 hover:text-[#0071e3] dark:hover:text-[#2997ff] text-[#76767b] flex items-center justify-center transition-[transform,opacity,background-color,border-color,color] duration-micro ease-spring touch-manipulation cursor-pointer active:scale-90 ml-0.5 shadow-2xs"
                 title="Tạo ghi chú / to-do mới (+)"
               >
                 <SFPlus size={14} />
@@ -5403,7 +5403,7 @@ export const QuickNoteWindow: React.FC = () => {
                         toast('Vui lòng nhập mã PIN 6 số để mở khóa ghi chú', { id: 'lock-pin-hint' });
                       }
                     }}
-                    className={`w-7 h-7 rounded-full flex items-center justify-center hover:scale-105 active:scale-90 transition-[transform,opacity,background-color,color] duration-150 ease-spring touch-manipulation cursor-pointer ${
+                    className={`w-9 h-9 sm:w-7 sm:h-7 rounded-full flex items-center justify-center hover:scale-105 active:scale-90 transition-[transform,opacity,background-color,color] duration-micro ease-spring touch-manipulation cursor-pointer ${
                       activeNote.isLocked
                         ? unlockedNoteIds.includes(activeNote.id)
                           ? 'bg-emerald-500/14 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400'
@@ -5434,7 +5434,7 @@ export const QuickNoteWindow: React.FC = () => {
                     <button
                       type="button"
                       onClick={handleOpenLockConfig}
-                      className="w-7 h-7 rounded-full flex items-center justify-center text-[#76767b] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10 hover:scale-105 active:scale-90 transition-[transform,background-color,color] duration-150 ease-spring touch-manipulation cursor-pointer"
+                      className="w-9 h-9 sm:w-7 sm:h-7 rounded-full flex items-center justify-center text-[#76767b] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10 hover:scale-105 active:scale-90 transition-[transform,background-color,color] duration-micro ease-spring touch-manipulation cursor-pointer"
                       title="Quản lý mật khẩu ghi chú (Đổi hoặc gỡ mã PIN)"
                     >
                       <SFGearshape size={13} />

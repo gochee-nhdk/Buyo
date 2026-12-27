@@ -10,6 +10,7 @@ const APP_SHELL_URLS = [
   '/favicon-16x16.png',
   '/favicon-32x32.png',
   '/favicon.png',
+  '/apple-app-icon.svg',
   '/apple-touch-icon.png',
   '/icon-192.png',
   '/icon-256.png',
@@ -72,7 +73,7 @@ self.addEventListener('install', (event) => {
 });
 
 self.addEventListener('message', (event) => {
-  if (!event.data) return;
+  if (!event.data || typeof event.data !== 'object') return;
   if (event.data.type === 'SKIP_WAITING') {
     self.skipWaiting();
     return;

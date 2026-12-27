@@ -807,7 +807,7 @@ export const AppShell: React.FC = () => {
                 className={({ isActive }) =>
                   `relative z-10 flex items-center ${
                     isSidebarCollapsed ? 'justify-center w-10 h-10 aspect-square shrink-0 mx-auto px-0' : 'gap-3 px-3.5 h-10'
-                  } rounded-full text-[13px] transition-colors duration-micro active:scale-[0.98] select-none [-webkit-user-drag:none] outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/50 dark:focus-visible:ring-[#2997ff]/60 ${
+                  } rounded-full text-[13px] transition-[transform,background-color,color] duration-micro ease-spring active:scale-[0.98] select-none [-webkit-user-drag:none] outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/50 dark:focus-visible:ring-[#2997ff]/60 ${
                     isActive
                       ? 'text-white font-semibold'
                       : 'text-[#555558] dark:text-[#a1a1a6] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/[0.04] dark:hover:bg-white/[0.06] font-medium'

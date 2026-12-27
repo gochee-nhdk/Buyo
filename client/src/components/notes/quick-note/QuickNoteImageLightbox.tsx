@@ -310,12 +310,12 @@ export const QuickNoteImageLightbox: React.FC<QuickNoteImageLightboxProps> = ({
 
           <span className="hidden sm:block w-px h-4 bg-white/12 mx-0.5 shrink-0" />
 
-          {/* 4. Copy Image */}
+          {/* 4. Copy Image (100% Desktop & Mobile Parity) */}
           <button
             type="button"
             onClick={() => onCopyImage(activeImg)}
             aria-label="Sao chép ảnh"
-            className="hidden sm:flex aspect-square shrink-0 w-9 h-9 p-0 rounded-full items-center justify-center text-white/80 hover:text-white hover:bg-white/12 active:bg-white/20 active:scale-90 transition-[transform,background-color,color] duration-180 ease-spring hover:scale-105 touch-manipulation cursor-pointer"
+            className="flex aspect-square shrink-0 w-11 h-11 sm:w-9 sm:h-9 p-0 rounded-full items-center justify-center text-white/80 hover:text-white hover:bg-white/12 active:bg-white/20 active:scale-90 transition-[transform,background-color,color] duration-180 ease-spring hover:scale-105 touch-manipulation cursor-pointer"
             title="Sao chép ảnh"
           >
             <SFSquareOnSquare size={15} />

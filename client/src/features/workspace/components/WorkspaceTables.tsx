@@ -446,6 +446,30 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
               <>
                 {/* Mobile/Tablet Card Layout (< 1024px) - zero horizontal table scroll */}
                 <div className="lg:hidden divide-y divide-black/[0.06] dark:divide-white/[0.08]">
+                  {!loading && filteredLinks.length > 0 && (
+                    <div className="px-3.5 py-2 bg-[#f8f9fb] dark:bg-[#222226] flex items-center justify-between gap-2">
+                      <button
+                        type="button"
+                        onClick={onSelectAll}
+                        className={`inline-flex items-center gap-1.5 min-h-[36px] px-3 rounded-full text-[12px] font-semibold tabular-nums transition-[background-color,color,transform] duration-micro ease-spring active:scale-[0.96] touch-manipulation cursor-pointer ${
+                          selectedIds.size > 0
+                            ? 'bg-[#0071e3] dark:bg-[#0a84ff] text-white'
+                            : 'bg-white dark:bg-[#2c2c2e] text-[#1d1d1f] dark:text-[#f5f5f7]'
+                        }`}
+                      >
+                        <span>
+                          {selectedIds.size === filteredLinks.length
+                            ? 'Bỏ chọn'
+                            : selectedIds.size > 0
+                              ? `Đã chọn ${selectedIds.size}/${filteredLinks.length}`
+                              : `Chọn tất cả (${filteredLinks.length})`}
+                        </span>
+                      </button>
+                      <span className="text-[11.5px] font-medium text-[#6e6e73] dark:text-[#a1a1a6] tabular-nums">
+                        {filteredLinks.length} liên kết
+                      </span>
+                    </div>
+                  )}
                   {loading ? (
                     <div className="p-4 space-y-3">
                       {[1, 2, 3].map((k) => (
@@ -465,7 +489,15 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
                           }`}
                         >
                           <div className="flex items-start justify-between gap-2">
-                            <div className="flex items-start gap-2 min-w-0 flex-1">
+                            <div className="flex items-start gap-2.5 min-w-0 flex-1">
+                              <div className="pt-0.5 shrink-0">
+                                <AppleCheckbox
+                                  size="sm"
+                                  checked={selectedIds.has(item.id)}
+                                  onChange={() => onToggleSelect(item.id)}
+                                  ariaLabel={`Chọn liên kết ${item.hangMuc}`}
+                                />
+                              </div>
                               <div className="min-w-0 flex-1">
                                 <p className="text-[14.5px] font-semibold text-[#1d1d1f] dark:text-white leading-snug break-words">
                                   {item.hangMuc}
@@ -661,6 +693,30 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
               <>
                 {/* Mobile/Tablet Card Layout (< 1024px) */}
                 <div className="lg:hidden divide-y divide-black/[0.06] dark:divide-white/[0.08]">
+                  {!loading && filteredAccounts.length > 0 && (
+                    <div className="px-3.5 py-2 bg-[#f8f9fb] dark:bg-[#222226] flex items-center justify-between gap-2">
+                      <button
+                        type="button"
+                        onClick={onSelectAll}
+                        className={`inline-flex items-center gap-1.5 min-h-[36px] px-3 rounded-full text-[12px] font-semibold tabular-nums transition-[background-color,color,transform] duration-micro ease-spring active:scale-[0.96] touch-manipulation cursor-pointer ${
+                          selectedIds.size > 0
+                            ? 'bg-[#0071e3] dark:bg-[#0a84ff] text-white'
+                            : 'bg-white dark:bg-[#2c2c2e] text-[#1d1d1f] dark:text-[#f5f5f7]'
+                        }`}
+                      >
+                        <span>
+                          {selectedIds.size === filteredAccounts.length
+                            ? 'Bỏ chọn'
+                            : selectedIds.size > 0
+                              ? `Đã chọn ${selectedIds.size}/${filteredAccounts.length}`
+                              : `Chọn tất cả (${filteredAccounts.length})`}
+                        </span>
+                      </button>
+                      <span className="text-[11.5px] font-medium text-[#6e6e73] dark:text-[#a1a1a6] tabular-nums">
+                        {filteredAccounts.length} tài khoản
+                      </span>
+                    </div>
+                  )}
                   {loading ? (
                     <div className="p-4 space-y-3">
                       {[1, 2, 3].map((k) => (
@@ -681,7 +737,13 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
                           }`}
                         >
                           <div className="flex items-start justify-between gap-2">
-                            <div className="flex items-center gap-2 min-w-0 flex-1">
+                            <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                              <AppleCheckbox
+                                size="sm"
+                                checked={selectedIds.has(item.id)}
+                                onChange={() => onToggleSelect(item.id)}
+                                ariaLabel={`Chọn tài khoản ${item.software}`}
+                              />
                               <p className="text-[14.5px] font-semibold text-[#1d1d1f] dark:text-white truncate">
                                 {item.software}
                               </p>
@@ -925,6 +987,30 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
               <>
                 {/* Mobile/Tablet Card Layout (< 1024px) */}
                 <div className="lg:hidden divide-y divide-black/[0.06] dark:divide-white/[0.08]">
+                  {!loading && filteredStores.length > 0 && (
+                    <div className="px-3.5 py-2 bg-[#f8f9fb] dark:bg-[#222226] flex items-center justify-between gap-2">
+                      <button
+                        type="button"
+                        onClick={onSelectAll}
+                        className={`inline-flex items-center gap-1.5 min-h-[36px] px-3 rounded-full text-[12px] font-semibold tabular-nums transition-[background-color,color,transform] duration-micro ease-spring active:scale-[0.96] touch-manipulation cursor-pointer ${
+                          selectedIds.size > 0
+                            ? 'bg-[#0071e3] dark:bg-[#0a84ff] text-white'
+                            : 'bg-white dark:bg-[#2c2c2e] text-[#1d1d1f] dark:text-[#f5f5f7]'
+                        }`}
+                      >
+                        <span>
+                          {selectedIds.size === filteredStores.length
+                            ? 'Bỏ chọn'
+                            : selectedIds.size > 0
+                              ? `Đã chọn ${selectedIds.size}/${filteredStores.length}`
+                              : `Chọn tất cả (${filteredStores.length})`}
+                        </span>
+                      </button>
+                      <span className="text-[11.5px] font-medium text-[#6e6e73] dark:text-[#a1a1a6] tabular-nums">
+                        {filteredStores.length} cửa hàng
+                      </span>
+                    </div>
+                  )}
                   {loading ? (
                     <div className="p-4 space-y-3">
                       {[1, 2, 3].map((k) => (
@@ -945,6 +1031,12 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
                         >
                           <div className="flex items-start justify-between gap-2">
                             <div className="flex items-center gap-2 flex-wrap min-w-0">
+                              <AppleCheckbox
+                                size="sm"
+                                checked={selectedIds.has(item.id)}
+                                onChange={() => onToggleSelect(item.id)}
+                                ariaLabel={`Chọn cửa hàng ${item.storeCode}`}
+                              />
                               <button
                                 type="button"
                                 onClick={() => onCopy(item.storeCode || '', 'mã cửa hàng', `store-code-${item.id}`)}

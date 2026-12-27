@@ -34,7 +34,7 @@ function resolvePathname(req, forcedPath) {
 
 function getMaxBodyBytesForPath(rawUrl) {
   const pathname = resolvePathname({ url: rawUrl });
-  if (pathname === '/ai/extract-image-text') {
+  if (pathname === '/ai/extract-image-text' || pathname === '/ai/transcribe-audio') {
     return IMAGE_OCR_MAX_BODY_BYTES;
   }
   return DEFAULT_MAX_BODY_BYTES;

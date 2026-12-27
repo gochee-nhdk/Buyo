@@ -291,7 +291,7 @@ for (const filePath of nonTestFiles) {
   if (/<input\b[^>]*type=["']range["']/.test(content)) {
     v5Violations.rawRangeInput.push(rel);
   }
-  if (/(?<![:\-\w])ring-1(?![\-\w])/.test(content)) {
+  if (/(?<![:-\w])ring-1(?![-\w])/.test(content)) {
     v5Violations.decorativeRing1.push(rel);
   }
 }

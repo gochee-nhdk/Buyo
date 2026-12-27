@@ -313,33 +313,66 @@ export const PowerPointSlideViewer: React.FC<PowerPointSlideViewerProps> = React
 
       <PreviewDiagnosticsStrip diagnostics={deck.diagnostics} />
 
-      {/* Main Split: Thumbnail Rail + Slide Canvas Stage */}
-      <div className="flex-1 min-h-0 flex overflow-hidden">
+      {/* Main Split: Thumbnail Rail (Desktop Left Rail + Mobile Horizontal Strip) + Slide Canvas Stage */}
+      <div className="flex-1 min-h-0 flex flex-col sm:flex-row overflow-hidden">
         {showThumbnails ? (
-          <aside className="hidden sm:flex flex-col w-[168px] shrink-0 bg-[#F8FAFC] dark:bg-[#191B20] border-r border-black/[0.08] dark:border-white/[0.08] overflow-y-auto p-2.5 gap-2.5">
-            {deck.slides.map((slide, idx) => {
-              const isActive = idx === activeIndex;
-              return (
-                <button
-                  key={slide.slideNum}
-                  type="button"
-                  onClick={() => setActiveIndex(idx)}
-                  className={`group flex flex-col gap-1 p-1.5 rounded-lg text-left transition-colors cursor-pointer ${
-                    isActive
-                      ? 'bg-[#E8F2FF] dark:bg-[#1E2E4A] ring-2 ring-[#0071e3] dark:ring-[#2997ff]'
-                      : 'hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'
-                  }`}
-                >
-                  <div className="pointer-events-none">
-                    <SlideCanvasFrame slide={slide} scaleFactor={0.22} />
-                  </div>
-                  <span className="text-[11px] font-medium text-[#4B5563] dark:text-[#9CA3AF] tabular-nums">
-                    Slide {slide.slideNum}
-                  </span>
-                </button>
-              );
-            })}
-          </aside>
+          <>
+            {/* Mobile Horizontal Slide Thumbnail Strip (100% Desktop Parity) */}
+            <div
+              role="region"
+              aria-label="Danh sách slide trình chiếu"
+              className="flex sm:hidden items-center gap-2 px-2.5 py-2 bg-[#F8FAFC] dark:bg-[#191B20] border-b border-black/[0.08] dark:border-white/[0.08] overflow-x-auto scrollbar-none snap-x snap-mandatory shrink-0"
+            >
+              {deck.slides.map((slide, idx) => {
+                const isActive = idx === activeIndex;
+                return (
+                  <button
+                    key={`mobile-${slide.slideNum}`}
+                    type="button"
+                    onClick={() => setActiveIndex(idx)}
+                    className={`snap-start shrink-0 w-[108px] flex flex-col gap-1 p-1.5 rounded-xl text-left transition-[transform,background-color,color] duration-micro ease-spring active:scale-[0.96] touch-manipulation cursor-pointer ${
+                      isActive
+                        ? 'bg-[#E8F2FF] dark:bg-[#1E2E4A] ring-2 ring-[#0071e3] dark:ring-[#2997ff]'
+                        : 'bg-white/70 dark:bg-white/[0.04] hover:bg-black/[0.04] dark:hover:bg-white/[0.08]'
+                    }`}
+                  >
+                    <div className="pointer-events-none">
+                      <SlideCanvasFrame slide={slide} scaleFactor={0.14} />
+                    </div>
+                    <span className="text-[10.5px] font-semibold text-[#4B5563] dark:text-[#9CA3AF] tabular-nums">
+                      Slide {slide.slideNum}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Desktop Vertical Thumbnail Rail */}
+            <aside className="hidden sm:flex flex-col w-[168px] shrink-0 bg-[#F8FAFC] dark:bg-[#191B20] border-r border-black/[0.08] dark:border-white/[0.08] overflow-y-auto p-2.5 gap-2.5">
+              {deck.slides.map((slide, idx) => {
+                const isActive = idx === activeIndex;
+                return (
+                  <button
+                    key={slide.slideNum}
+                    type="button"
+                    onClick={() => setActiveIndex(idx)}
+                    className={`group flex flex-col gap-1 p-1.5 rounded-lg text-left transition-[transform,background-color,color] duration-micro ease-spring active:scale-[0.97] cursor-pointer ${
+                      isActive
+                        ? 'bg-[#E8F2FF] dark:bg-[#1E2E4A] ring-2 ring-[#0071e3] dark:ring-[#2997ff]'
+                        : 'hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'
+                    }`}
+                  >
+                    <div className="pointer-events-none">
+                      <SlideCanvasFrame slide={slide} scaleFactor={0.22} />
+                    </div>
+                    <span className="text-[11px] font-medium text-[#4B5563] dark:text-[#9CA3AF] tabular-nums">
+                      Slide {slide.slideNum}
+                    </span>
+                  </button>
+                );
+              })}
+            </aside>
+          </>
         ) : null}
 
         <div className="flex-1 min-w-0 flex flex-col overflow-hidden">

@@ -288,8 +288,8 @@ export const QuickNoteSidebar: React.FC<QuickNoteSidebarProps> = React.memo(
                           {checklistTotalCount > 0 && (
                             <div className="w-full h-1.5 bg-black/[0.07] dark:bg-white/10 rounded-full overflow-hidden">
                               <div
-                                className="h-full bg-gradient-to-r from-[#0088FF] to-emerald-500 rounded-full transition-[width] duration-220 ease-spring"
-                                style={{ width: `${checklistPercentVal}%` }}
+                                className="h-full w-full origin-left transform-gpu bg-gradient-to-r from-[#0088FF] to-emerald-500 rounded-full transition-transform duration-hover ease-spring"
+                                style={{ transform: `scaleX(${Math.max(0, Math.min(1, checklistPercentVal / 100))})` }}
                               />
                             </div>
                           )}
