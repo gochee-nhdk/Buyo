@@ -47,7 +47,7 @@ export const QuickNoteLockScreen: React.FC<QuickNoteLockScreenProps> = ({
               <div
                 key={idx}
                 className={cn(
-                  'w-4 h-4 rounded-full transition-[transform,opacity,background-color,border-color,color] duration-180',
+                  'w-4 h-4 rounded-full transition-[transform,opacity,background-color,border-color,color] duration-popover',
                   isFilled
                     ? unlockError
                       ? 'bg-rose-500 shadow-xs scale-110'
@@ -73,7 +73,7 @@ export const QuickNoteLockScreen: React.FC<QuickNoteLockScreenProps> = ({
         </div>
 
         {unlockError && (
-          <p className="text-[12px] text-rose-500 font-medium animate-in fade-in duration-150">
+          <p className="text-[12px] text-rose-500 font-medium animate-in fade-in duration-hover">
             {unlockError}
           </p>
         )}

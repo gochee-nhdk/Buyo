@@ -107,7 +107,7 @@ export const NoteBackgroundPicker: React.FC<NoteBackgroundPickerProps> = ({
         data-testid="note-bg-picker-trigger"
         onClick={() => setPickerOpen(!open)}
         className={cn(
-          'group h-7 px-2 rounded-full inline-flex items-center gap-1.5 transition-[transform,background-color,border-color,color] duration-150 ease-snappy cursor-pointer active:scale-95',
+          'group h-7 px-2 rounded-full inline-flex items-center gap-1.5 transition-[transform,background-color,border-color,color] duration-hover ease-snappy cursor-pointer active:scale-95',
           NOTE_CANVAS_ELEVATED_SURFACE,
           open && 'bg-white dark:bg-[#34343c] border-black/[0.15] dark:border-white/[0.2]'
         )}
@@ -137,7 +137,7 @@ export const NoteBackgroundPicker: React.FC<NoteBackgroundPickerProps> = ({
           fill="none"
           aria-hidden="true"
           className={cn(
-            'shrink-0 transition-colors duration-150',
+            'shrink-0 transition-colors duration-hover',
             resolvedStyle !== 'plain'
               ? palette.iconColor
               : 'text-[#48484a] group-hover:text-[#1d1d1f] dark:text-[#d1d1d6] dark:group-hover:text-white'
@@ -192,7 +192,7 @@ export const NoteBackgroundPicker: React.FC<NoteBackgroundPickerProps> = ({
                   type="button"
                   data-testid="note-bg-reset-default"
                   onClick={() => onResetDefault()}
-                  className="h-7 px-2.5 rounded-full text-[12px] font-medium tracking-[-0.01em] text-[#0071e3] dark:text-[#2997ff] hover:bg-[#0071e3]/[0.08] dark:hover:bg-[#0a84ff]/16 transition-[transform,background-color] duration-150 ease-snappy shrink-0 cursor-pointer active:scale-[0.96] touch-manipulation"
+                  className="h-7 px-2.5 rounded-full text-[12px] font-medium tracking-[-0.01em] text-[#0071e3] dark:text-[#2997ff] hover:bg-[#0071e3]/[0.08] dark:hover:bg-[#0a84ff]/16 transition-[transform,background-color] duration-hover ease-snappy shrink-0 cursor-pointer active:scale-[0.96] touch-manipulation"
                 >
                   Mặc định
                 </button>
@@ -216,7 +216,7 @@ export const NoteBackgroundPicker: React.FC<NoteBackgroundPickerProps> = ({
                     title={isNeutral ? 'Không màu' : `Màu ${meta.label}`}
                     onClick={() => onSelectColor(c)}
                     className={cn(
-                      'relative w-8 h-8 sm:w-7 sm:h-7 rounded-full flex items-center justify-center transition-[transform,box-shadow,opacity] duration-150 ease-spring cursor-pointer active:scale-90 touch-manipulation',
+                      'relative w-8 h-8 sm:w-7 sm:h-7 rounded-full flex items-center justify-center transition-[transform,box-shadow,opacity] duration-hover ease-spring cursor-pointer active:scale-90 touch-manipulation',
                       isNeutral
                         ? 'bg-white dark:bg-[#3a3a3c] shadow-[inset_0_0_0_1px_rgba(0,0,0,0.14)] dark:shadow-[inset_0_0_0_1px_rgba(255,255,255,0.22)]'
                         : cn(
@@ -271,12 +271,12 @@ export const NoteBackgroundPicker: React.FC<NoteBackgroundPickerProps> = ({
                       aria-pressed={isSelected}
                       title={item.description}
                       onClick={() => onSelectStyle(item.id)}
-                      className="group flex flex-col items-center gap-1 rounded-[12px] focus-visible:outline-none cursor-pointer active:scale-[0.96] transition-transform duration-150 ease-snappy touch-manipulation"
+                      className="group flex flex-col items-center gap-1 rounded-[12px] focus-visible:outline-none cursor-pointer active:scale-[0.96] transition-transform duration-hover ease-snappy touch-manipulation"
                     >
                       <div
                         style={accentVars}
                         className={cn(
-                          'apple-note-bg-preview relative h-[52px] w-full rounded-[12px] overflow-hidden px-2 py-2 flex flex-col justify-center gap-[4px] transition-[transform,box-shadow] duration-150 ease-spring',
+                          'apple-note-bg-preview relative h-[52px] w-full rounded-[12px] overflow-hidden px-2 py-2 flex flex-col justify-center gap-[4px] transition-[transform,box-shadow] duration-hover ease-spring',
                           palette.canvasBg,
                           getNoteBackgroundClassName(item.id),
                           isSelected
@@ -296,7 +296,7 @@ export const NoteBackgroundPicker: React.FC<NoteBackgroundPickerProps> = ({
                       </div>
                       <span
                         className={cn(
-                          'text-center text-[11px] leading-tight whitespace-nowrap tracking-[-0.01em] transition-colors duration-150',
+                          'text-center text-[11px] leading-tight whitespace-nowrap tracking-[-0.01em] transition-colors duration-hover',
                           isSelected
                             ? 'font-semibold text-[#0071e3] dark:text-[#64d2ff]'
                             : 'font-medium text-[#3a3a3c] dark:text-[#d1d1d6] group-hover:text-[#1d1d1f] dark:group-hover:text-[#f5f5f7]'

@@ -23,6 +23,7 @@ import {
 import { ensureBuyoStorageMigrated, resolveSnapshotDbName } from './storage/dbMigration';
 import { STORES, idbGetAll, idbPut } from './storage/indexedDb';
 import type { AccountItem, QuickNoteItem } from '../types/workspace';
+import { logRecoveredError } from '@/lib/logger';
 
 export const VAULT_V2_PREFIX = 'fmv2:';
 const LEGACY_V1_PREFIX = 'fmv1:';
@@ -608,7 +609,7 @@ export function removeCachedLocalSecret(storageKey: string): void {
   if (typeof localStorage !== 'undefined') {
     try {
       localStorage.removeItem(storageKey);
-    } catch {}
+    } catch (err) { logRecoveredError('localSecretVault', err); }
   }
 }
 
@@ -709,7 +710,7 @@ async function reencryptAutoSnapshots(oldKey: CryptoKey | null, newKey: CryptoKe
       opened.onversionchange = () => {
         try {
           opened.close();
-        } catch {}
+        } catch (err) { logRecoveredError('localSecretVault', err); }
       };
       resolve(opened);
     };

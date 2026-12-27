@@ -212,7 +212,7 @@ export const StoreDrawerForm: React.FC<StoreDrawerFormProps> = ({
                   setShowMapPreview((prev) => !prev);
                 }}
                 className={cn(
-                  "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium transition-[transform,opacity,background-color,color] duration-180 ease-spring cursor-pointer active:scale-95",
+                  "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium transition-[transform,opacity,background-color,color] duration-popover ease-spring cursor-pointer active:scale-95",
                   showMapPreview
                     ? "bg-[#0071e3]/12 text-[#0066cc] dark:text-[#4da6ff]"
                     : "bg-black/[0.04] dark:bg-white/[0.06] text-[#555558] dark:text-[#a1a1a6] hover:bg-black/[0.07] dark:hover:bg-white/10 hover:text-[#1d1d1f] dark:hover:text-white"
@@ -244,7 +244,7 @@ export const StoreDrawerForm: React.FC<StoreDrawerFormProps> = ({
                     loading="lazy"
                     onLoad={() => setMapLoaded(true)}
                     className={cn(
-                      'w-full h-full transition-opacity duration-200 ease-out',
+                      'w-full h-full transition-opacity duration-popover ease-out',
                       mapLoaded ? 'opacity-100' : 'opacity-0'
                     )}
                   />

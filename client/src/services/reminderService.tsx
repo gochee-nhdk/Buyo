@@ -31,6 +31,7 @@ import {
   VAULT_V2_PREFIX,
 } from './localSecretVault';
 import toast from 'react-hot-toast';
+import { logRecoveredError } from '@/lib/logger';
 
 const PREFERRED_EMAIL_KEY = 'fm_user_preferred_reminder_email';
 const PREFERRED_PROVIDER_KEY = 'fm_user_preferred_email_provider';
@@ -60,7 +61,7 @@ function createTabId(): string {
     if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
       return crypto.randomUUID();
     }
-  } catch {}
+  } catch (err) { logRecoveredError('reminderService', err); }
   return `tab_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
 }
 
@@ -86,7 +87,7 @@ function readFiredLog(): Record<string, number> {
 function writeFiredLog(log: Record<string, number>): void {
   try {
     localStorage.setItem(REMINDER_FIRED_LOG_KEY, JSON.stringify(log));
-  } catch {}
+  } catch (err) { logRecoveredError('reminderService', err); }
 }
 
 interface StoredSmtpConfig {
@@ -116,13 +117,13 @@ function getLocalSmtp(): StoredSmtpConfig | null {
 async function saveLocalSmtp(config: StoredSmtpConfig): Promise<void> {
   try {
     await setCachedLocalSecret(LOCAL_SMTP_KEY, JSON.stringify(config));
-  } catch {}
+  } catch (err) { logRecoveredError('reminderService', err); }
 }
 
 function removeLocalSmtp(): void {
   try {
     removeCachedLocalSecret(LOCAL_SMTP_KEY);
-  } catch {}
+  } catch (err) { logRecoveredError('reminderService', err); }
 }
 
 function stripHtmlToText(html?: string | null): string {
@@ -236,7 +237,7 @@ class ReminderService {
     if (!this.channel) return;
     try {
       this.channel.close();
-    } catch {}
+    } catch (err) { logRecoveredError('reminderService', err); }
     this.channel = null;
   }
 
@@ -276,7 +277,7 @@ class ReminderService {
         tabId: this.tabId,
         firedAt: now,
       } satisfies ReminderSyncMessage);
-    } catch {}
+    } catch (err) { logRecoveredError('reminderService', err); }
   }
 
   private tryAcquireStorageLease(): boolean {
@@ -318,7 +319,7 @@ class ReminderService {
       if (existing?.owner === this.tabId) {
         localStorage.removeItem(REMINDER_LEASE_KEY);
       }
-    } catch {}
+    } catch (err) { logRecoveredError('reminderService', err); }
   }
 
   private async withCrossTabLock(fn: () => Promise<void>): Promise<void> {
@@ -399,7 +400,7 @@ class ReminderService {
       } else {
         void setCachedLocalSecret(PREFERRED_EMAIL_KEY, trimmed);
       }
-    } catch {}
+    } catch (err) { logRecoveredError('reminderService', err); }
   }
 
   /**
@@ -419,7 +420,7 @@ class ReminderService {
   setPreferredProvider(provider: EmailProviderType): void {
     try {
       localStorage.setItem(PREFERRED_PROVIDER_KEY, provider);
-    } catch {}
+    } catch (err) { logRecoveredError('reminderService', err); }
   }
 
   /**
@@ -461,7 +462,7 @@ class ReminderService {
           senderName: res.data?.senderName,
         };
       }
-    } catch {}
+    } catch (err) { logRecoveredError('reminderService', err); }
 
     return { configured: false };
   }
@@ -664,7 +665,7 @@ class ReminderService {
         window.history.pushState({}, '', target);
         window.dispatchEvent(new PopStateEvent('popstate'));
       }
-    } catch {}
+    } catch (err) { logRecoveredError('reminderService', err); }
   }
 
   async checkDueReminders(): Promise<void> {
@@ -793,7 +794,7 @@ class ReminderService {
           window.focus();
           useNoteStore.getState().openNote(note.id);
         };
-      } catch {}
+      } catch (err) { logRecoveredError('reminderService', err); }
     }
 
     // 2. In-App Apple 2027 Dynamic Banner Alert
@@ -833,7 +834,7 @@ class ReminderService {
                 toast.dismiss(t.id);
                 useNoteStore.getState().openNote(note.id);
               }}
-              className="h-8 px-3.5 rounded-full text-[12.5px] font-semibold bg-[#0071e3] text-white hover:bg-[#0077ed] active:scale-[0.96] transition-[background-color,transform] duration-150 cursor-pointer"
+              className="h-8 px-3.5 rounded-full text-[12.5px] font-semibold bg-[#0071e3] text-white hover:bg-[#0077ed] active:scale-[0.96] transition-[background-color,transform] duration-hover cursor-pointer"
             >
               Mở xem
             </button>
@@ -899,7 +900,7 @@ class ReminderService {
           window.focus();
           useNoteStore.getState().openNote(note.id);
         };
-      } catch {}
+      } catch (err) { logRecoveredError('reminderService', err); }
     }
 
     // 2. In-App Apple 2027 Dynamic Banner Alert
@@ -939,7 +940,7 @@ class ReminderService {
                 toast.dismiss(t.id);
                 useNoteStore.getState().openNote(note.id);
               }}
-              className="h-8 px-3.5 rounded-full text-[12.5px] font-semibold bg-[#0071e3] text-white hover:bg-[#0077ed] active:scale-[0.96] transition-[background-color,transform] duration-150 cursor-pointer"
+              className="h-8 px-3.5 rounded-full text-[12.5px] font-semibold bg-[#0071e3] text-white hover:bg-[#0077ed] active:scale-[0.96] transition-[background-color,transform] duration-hover cursor-pointer"
             >
               Mở note
             </button>
@@ -1079,7 +1080,7 @@ class ReminderService {
           window.focus();
           this.navigateToPO(po.id);
         };
-      } catch {}
+      } catch (err) { logRecoveredError('reminderService', err); }
     }
 
     toast(
@@ -1117,7 +1118,7 @@ class ReminderService {
               toast.dismiss(t.id);
               this.navigateToPO(po.id);
             }}
-            className="h-8 px-3.5 rounded-full text-[12.5px] font-semibold bg-[#0071e3] text-white hover:bg-[#0077ed] active:scale-[0.96] transition-[background-color,transform] duration-150 cursor-pointer shrink-0"
+            className="h-8 px-3.5 rounded-full text-[12.5px] font-semibold bg-[#0071e3] text-white hover:bg-[#0077ed] active:scale-[0.96] transition-[background-color,transform] duration-hover cursor-pointer shrink-0"
           >
             Kiểm tra
           </button>
@@ -1189,7 +1190,7 @@ class ReminderService {
           window.focus();
           this.navigateToPO(overdueList.length === 1 ? overdueList[0].id : undefined);
         };
-      } catch {}
+      } catch (err) { logRecoveredError('reminderService', err); }
     }
 
     toast(
@@ -1219,7 +1220,7 @@ class ReminderService {
               toast.dismiss(t.id);
               this.navigateToPO(overdueList.length === 1 ? overdueList[0].id : undefined);
             }}
-            className="h-8 px-3.5 rounded-full text-[12.5px] font-semibold bg-[#ff3b30] text-white hover:bg-[#e0332a] active:scale-[0.96] transition-[background-color,transform] duration-150 cursor-pointer shrink-0"
+            className="h-8 px-3.5 rounded-full text-[12.5px] font-semibold bg-[#ff3b30] text-white hover:bg-[#e0332a] active:scale-[0.96] transition-[background-color,transform] duration-hover cursor-pointer shrink-0"
           >
             Xem ngay
           </button>

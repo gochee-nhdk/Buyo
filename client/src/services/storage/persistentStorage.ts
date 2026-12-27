@@ -1,3 +1,4 @@
+import { logRecoveredError } from '@/lib/logger';
 /**
  * Persistent Storage Service
  * Activates browser's navigator.storage.persist() API
@@ -88,7 +89,7 @@ export const persistentStorage = {
           if (notifPerm === 'granted') {
             isPersisted = await navigator.storage.persist();
           }
-        } catch {}
+        } catch (err) { logRecoveredError('persistentStorage', err); }
       }
 
       if (isPersisted) {
@@ -135,7 +136,7 @@ export const persistentStorage = {
       if (navigator.storage.persisted) {
         isPersisted = await navigator.storage.persisted();
       }
-    } catch {}
+    } catch (err) { logRecoveredError('persistentStorage', err); }
 
     let quotaBytes: number | undefined;
     let usageBytes: number | undefined;
@@ -150,7 +151,7 @@ export const persistentStorage = {
           usagePercent = Math.min(100, Math.round((usageBytes / quotaBytes) * 1000) / 10);
         }
       }
-    } catch {}
+    } catch (err) { logRecoveredError('persistentStorage', err); }
 
     return {
       isPersisted,
@@ -175,13 +176,13 @@ export const persistentStorage = {
       if (typeof navigator !== 'undefined' && navigator.storage?.estimate) {
         beforeBytes = (await navigator.storage.estimate()).usage || 0;
       }
-    } catch {}
+    } catch (err) { logRecoveredError('persistentStorage', err); }
 
     let deletedSnapshots = 0;
     if (trimSnapshotsFn) {
       try {
         deletedSnapshots = await trimSnapshotsFn(1);
-      } catch {}
+      } catch (err) { logRecoveredError('persistentStorage', err); }
     }
 
     let deletedCaches = 0;
@@ -198,14 +199,14 @@ export const persistentStorage = {
           }
         }
       }
-    } catch {}
+    } catch (err) { logRecoveredError('persistentStorage', err); }
 
     let afterBytes = beforeBytes;
     try {
       if (typeof navigator !== 'undefined' && navigator.storage?.estimate) {
         afterBytes = (await navigator.storage.estimate()).usage || 0;
       }
-    } catch {}
+    } catch (err) { logRecoveredError('persistentStorage', err); }
 
     return {
       deletedSnapshots,

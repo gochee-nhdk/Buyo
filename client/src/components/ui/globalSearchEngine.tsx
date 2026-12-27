@@ -34,6 +34,7 @@ import { computePOStatus, getVietnamTodayISO } from '@/services/poDateUtils';
 import { sanitizeUrl } from '@/lib/utils';
 import { copySensitiveToClipboard } from '@/lib/clipboardSecurity';
 import { toggleThemeWithIris } from '@/lib/themeTransition';
+import { logRecoveredError } from '@/lib/logger';
 
 export type FilterCategory =
   | 'all'
@@ -407,10 +408,10 @@ export function useGlobalSearch({
         const updated = [clean, ...prev.filter((t) => t.toLowerCase() !== clean.toLowerCase())].slice(0, 5);
         try {
           localStorage.setItem(RECENT_STORAGE_KEY, JSON.stringify(updated));
-        } catch {}
+        } catch (err) { logRecoveredError('globalSearchEngine', err); }
         return updated;
       });
-    } catch {}
+    } catch (err) { logRecoveredError('globalSearchEngine', err); }
   }, []);
 
   const clearRecentSearches = useCallback((e: React.MouseEvent) => {
@@ -418,7 +419,7 @@ export function useGlobalSearch({
     setRecentSearches([]);
     try {
       localStorage.removeItem(RECENT_STORAGE_KEY);
-    } catch {}
+    } catch (err) { logRecoveredError('globalSearchEngine', err); }
   }, []);
 
   const handleQuickCopy = useCallback(async (e: React.MouseEvent, item: PaletteItem) => {

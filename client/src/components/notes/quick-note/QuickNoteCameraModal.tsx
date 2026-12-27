@@ -203,7 +203,7 @@ export const QuickNoteCameraModal: React.FC<QuickNoteCameraModalProps> = ({
               type="button"
               onClick={handleSwitchCamera}
               aria-label="Đổi camera trước / sau"
-              className="w-8 h-8 aspect-square p-0 rounded-full bg-white/[0.1] hover:bg-white/[0.18] active:bg-white/[0.24] text-white/90 hover:text-white inline-flex items-center justify-center active:scale-90 transition-[transform,background-color,color] duration-150 ease-spring cursor-pointer shrink-0"
+              className="w-8 h-8 aspect-square p-0 rounded-full bg-white/[0.1] hover:bg-white/[0.18] active:bg-white/[0.24] text-white/90 hover:text-white inline-flex items-center justify-center active:scale-90 transition-[transform,background-color,color] duration-hover ease-spring cursor-pointer shrink-0"
               title="Đổi camera trước / sau"
             >
               <SFArrowClockwise size={13.5} />
@@ -214,7 +214,7 @@ export const QuickNoteCameraModal: React.FC<QuickNoteCameraModalProps> = ({
             onClick={handleClose}
             aria-label="Đóng camera"
             title="Đóng camera"
-            className="w-8 h-8 aspect-square p-0 rounded-full bg-white/[0.1] hover:bg-white/[0.18] active:bg-white/[0.24] text-white/85 hover:text-white inline-flex items-center justify-center active:scale-90 transition-[transform,background-color,color] duration-150 ease-spring cursor-pointer shrink-0"
+            className="w-8 h-8 aspect-square p-0 rounded-full bg-white/[0.1] hover:bg-white/[0.18] active:bg-white/[0.24] text-white/85 hover:text-white inline-flex items-center justify-center active:scale-90 transition-[transform,background-color,color] duration-hover ease-spring cursor-pointer shrink-0"
           >
             <SFXmark size={12.5} />
           </button>
@@ -274,14 +274,14 @@ export const QuickNoteCameraModal: React.FC<QuickNoteCameraModalProps> = ({
             <button
               type="button"
               onClick={handleRetake}
-              className="h-10 px-4 rounded-full bg-white/[0.12] hover:bg-white/[0.2] text-[13px] font-semibold text-white active:scale-95 transition-[transform,background-color] duration-150 ease-spring cursor-pointer"
+              className="h-10 px-4 rounded-full bg-white/[0.12] hover:bg-white/[0.2] text-[13px] font-semibold text-white active:scale-95 transition-[transform,background-color] duration-hover ease-spring cursor-pointer"
             >
               Chụp lại
             </button>
             <button
               type="button"
               onClick={handleConfirm}
-              className="h-10 px-5 rounded-full bg-[#0A84FF] hover:bg-[#2997ff] text-white text-[13px] font-semibold inline-flex items-center gap-1.5 active:scale-95 transition-[transform,background-color] duration-150 ease-spring cursor-pointer shadow-[0_6px_18px_rgba(10,132,255,0.35)]"
+              className="h-10 px-5 rounded-full bg-[#0A84FF] hover:bg-[#2997ff] text-white text-[13px] font-semibold inline-flex items-center gap-1.5 active:scale-95 transition-[transform,background-color] duration-hover ease-spring cursor-pointer shadow-[0_6px_18px_rgba(10,132,255,0.35)]"
             >
               <SFCheckmark size={14} />
               <span>Chèn vào ghi chú</span>
@@ -293,9 +293,9 @@ export const QuickNoteCameraModal: React.FC<QuickNoteCameraModalProps> = ({
             disabled={isStarting || Boolean(errorMessage)}
             onClick={handleShutter}
             aria-label="Chụp ảnh"
-            className="w-[68px] h-[68px] aspect-square rounded-full border-[3px] border-white/95 bg-transparent p-1 flex items-center justify-center shadow-[0_8px_24px_rgba(0,0,0,0.45)] disabled:opacity-40 active:scale-90 transition-[transform,opacity] duration-150 ease-spring cursor-pointer"
+            className="w-[68px] h-[68px] aspect-square rounded-full border-[3px] border-white/95 bg-transparent p-1 flex items-center justify-center shadow-[0_8px_24px_rgba(0,0,0,0.45)] disabled:opacity-40 active:scale-90 transition-[transform,opacity] duration-hover ease-spring cursor-pointer"
           >
-            <span className="w-[54px] h-[54px] rounded-full bg-white hover:bg-white/92 transition-colors duration-150 block" />
+            <span className="w-[54px] h-[54px] rounded-full bg-white hover:bg-white/92 transition-colors duration-hover block" />
           </button>
         )}
       </div>

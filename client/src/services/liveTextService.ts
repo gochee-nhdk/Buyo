@@ -17,6 +17,7 @@ import {
   mergeRefinedTextPreservingBoxes,
   needsVietnameseDiacriticPolish,
 } from './neuralOcrPostprocess';
+import { logRecoveredError } from '@/lib/logger';
 
 export interface LiveTextBBox {
   x0: number; // normalized [0..1]
@@ -197,7 +198,7 @@ function openCacheDb(): Promise<IDBDatabase | null> {
         db.onversionchange = () => {
           try {
             db.close();
-          } catch {}
+          } catch (err) { logRecoveredError('liveTextService', err); }
           dbPromise = null;
         };
         db.onclose = () => {

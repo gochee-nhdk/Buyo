@@ -54,7 +54,7 @@ interface ImageEditorHeaderProps {
 }
 
 const SPRING_HEADER_BTN =
-  'touch-manipulation transition-[transform,opacity,background-color,border-color,color] duration-200 ease-spring hover:scale-[1.06] active:scale-[0.90] cursor-pointer';
+  'touch-manipulation transition-[transform,opacity,background-color,border-color,color] duration-popover ease-spring hover:scale-[1.06] active:scale-[0.90] cursor-pointer';
 
 const HEADER_ACTION_BTN_CLASS =
   'w-10 h-10 sm:w-9 sm:h-9 rounded-full items-center justify-center bg-white/10 hover:bg-white/20 text-white/90 hover:text-white shadow-xs hover:shadow-[0_4px_14px_rgba(255,255,255,0.12)]';

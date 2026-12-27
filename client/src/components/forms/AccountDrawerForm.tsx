@@ -178,11 +178,11 @@ export const AccountDrawerForm: React.FC<AccountDrawerFormProps> = ({
               value={password}
               onChange={(e) => setPassword(e.target.value)}
             />
-            <SFLockFill size={16} className="text-[#6e6e73] dark:text-[#a1a1a6] group-focus-within:text-[#0071e3] dark:group-focus-within:text-[#2997ff] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none transition-colors duration-200" />
+            <SFLockFill size={16} className="text-[#6e6e73] dark:text-[#a1a1a6] group-focus-within:text-[#0071e3] dark:group-focus-within:text-[#2997ff] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none transition-colors duration-popover" />
             <button
               type="button"
               onClick={() => setShowPassword(!showPassword)}
-              className="absolute right-2.5 inset-y-0 my-auto w-7 h-7 [@media(pointer:coarse)]:w-10 [@media(pointer:coarse)]:h-10 rounded-full flex items-center justify-center text-[#6e6e73] dark:text-[#a1a1a6] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10 active:scale-95 transition-[transform,opacity,background-color,border-color,color] duration-150 ease-spring cursor-pointer touch-manipulation"
+              className="absolute right-2.5 inset-y-0 my-auto w-7 h-7 [@media(pointer:coarse)]:w-10 [@media(pointer:coarse)]:h-10 rounded-full flex items-center justify-center text-[#6e6e73] dark:text-[#a1a1a6] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10 active:scale-95 transition-[transform,opacity,background-color,border-color,color] duration-hover ease-spring cursor-pointer touch-manipulation"
               title={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
               aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
             >
@@ -253,7 +253,7 @@ export const AccountDrawerForm: React.FC<AccountDrawerFormProps> = ({
         </div>
 
         <div className="pt-2">
-          <div className="p-3.5 rounded-2xl bg-[#f5f5f7] dark:bg-white/[0.04] hover:bg-[#efeff2] dark:hover:bg-white/[0.08] transition-colors duration-180 ease-spring">
+          <div className="p-3.5 rounded-2xl bg-[#f5f5f7] dark:bg-white/[0.04] hover:bg-[#efeff2] dark:hover:bg-white/[0.08] transition-colors duration-popover ease-spring">
             <AppleCheckbox
               checked={favorite}
               onChange={setFavorite}

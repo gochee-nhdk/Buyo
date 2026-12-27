@@ -9,6 +9,7 @@
  */
 
 import type { QuotaErrorCategory, ResetConfidence } from './quotaClassifier';
+import { logRecoveredError } from '@/lib/logger';
 
 export type ProjectGroupConfidence = 'provider_confirmed' | 'user_configured' | 'unknown';
 
@@ -42,7 +43,7 @@ function notifyListeners(): void {
   for (const cb of listeners) {
     try {
       cb();
-    } catch {}
+    } catch (err) { logRecoveredError('quotaScopeManager', err); }
   }
 }
 
@@ -121,14 +122,14 @@ function persistToStorage(): void {
       .filter((s) => s.cooldownUntilMs > now)
       .map((s) => ({ ...s, inFlightRecovery: false }));
     localStorage.setItem(STORAGE_KEY, JSON.stringify(active));
-  } catch {}
+  } catch (err) { logRecoveredError('quotaScopeManager', err); }
 }
 
 function broadcast(payload: unknown): void {
   if (!channel) return;
   try {
     channel.postMessage(payload);
-  } catch {}
+  } catch (err) { logRecoveredError('quotaScopeManager', err); }
 }
 
 function categoryToDimension(category: QuotaErrorCategory): QuotaDimension {
@@ -245,7 +246,7 @@ export function __resetQuotaScopesForTests(): void {
   if (typeof localStorage !== 'undefined') {
     try {
       localStorage.removeItem(STORAGE_KEY);
-    } catch {}
+    } catch (err) { logRecoveredError('quotaScopeManager', err); }
   }
   broadcast({ type: 'scope_reset' });
   notifyListeners();

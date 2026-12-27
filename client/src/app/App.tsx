@@ -26,6 +26,7 @@ import {
   queryWorkerBuildId,
   readAppBuildId,
 } from '@/lib/swUpdate';
+import { logRecoveredError } from '@/lib/logger';
 
 /**
  * ThemeSync - listens to the store theme, resolves system/auto preference,
@@ -233,7 +234,7 @@ function UpdateAvailableToast({
       {/* Smooth horizontal grid-collapse so pill re-centers around the center axis on update */}
       <div
         aria-hidden={isUpdating}
-        className={`grid shrink-0 transition-[grid-template-columns,opacity,transform,margin] duration-260 ease-spring ${
+        className={`grid shrink-0 transition-[grid-template-columns,opacity,transform,margin] duration-spatial ease-spring ${
           isUpdating
             ? 'grid-cols-[0fr] opacity-0 scale-90 ml-0 pointer-events-none'
             : 'grid-cols-[1fr] opacity-100 scale-100 ml-3'
@@ -348,7 +349,7 @@ function ServiceWorkerUpdater() {
         if (activeReg.waiting && activeReg.waiting.state !== 'redundant') {
           try {
             activeReg.waiting.postMessage({ type: 'SKIP_WAITING' });
-          } catch {}
+          } catch (err) { logRecoveredError('App', err); }
           reloadFallbackTimer = window.setTimeout(triggerReload, 900);
           return;
         }
@@ -471,7 +472,7 @@ function ServiceWorkerUpdater() {
       if (hasNewerRemote) {
         try {
           updateChannel?.postMessage({ type: 'UPDATE_AVAILABLE', buildId: remoteBuildId });
-        } catch {}
+        } catch (err) { logRecoveredError('App', err); }
         showUpdateToast(() => {
           void applyCleanUpdate(activeReg?.waiting ?? null);
         }, remoteBuildId);
@@ -746,7 +747,7 @@ function WorkspaceToaster() {
               <>
                 <div
                   aria-hidden="true"
-                  className={`shrink-0 flex items-center justify-center w-6 h-6 rounded-full text-white transition-transform duration-200 group-hover:scale-105 ${
+                  className={`shrink-0 flex items-center justify-center w-6 h-6 rounded-full text-white transition-transform duration-popover group-hover:scale-105 ${
                     isSuccess
                       ? 'bg-[#34c759]'
                       : isError

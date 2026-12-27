@@ -54,7 +54,7 @@ export const LinkTableRow = React.memo<LinkTableRowProps>(({
       onDragLeave={(e) => onDragLeave(item.id, e)}
       onDrop={(e) => onDrop(item.id, e)}
       onDragEnd={onDragEnd}
-      className={`apple-cv-row [contain:style] transition-[background-color,opacity] duration-180 ease-smooth group relative focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa] ${
+      className={`apple-cv-row [contain:style] transition-[background-color,opacity] duration-popover ease-smooth group relative focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa] ${
         isDragged
           ? 'bg-[#0071e3]/[0.06] dark:bg-[#2997ff]/[0.1] shadow-[inset_3px_0_0_#0071e3] dark:shadow-[inset_3px_0_0_#2997ff]'
           : isSelected
@@ -81,7 +81,7 @@ export const LinkTableRow = React.memo<LinkTableRowProps>(({
         <div className="flex items-center gap-1.5 min-w-0 overflow-hidden">
           <span
             data-drag-handle="true"
-            className={`w-6 h-6 flex items-center justify-center rounded-md cursor-grab active:cursor-grabbing transition-[transform,opacity,color,background-color] duration-150 ease-spring touch-none select-none shrink-0 ${
+            className={`w-6 h-6 flex items-center justify-center rounded-md cursor-grab active:cursor-grabbing transition-[transform,opacity,color,background-color] duration-hover ease-spring touch-none select-none shrink-0 ${
               isDragged
                 ? 'opacity-100 text-[#0071e3] dark:text-[#2997ff] bg-[#0071e3]/12 dark:bg-[#2997ff]/20'
                 : 'opacity-30 group-hover:opacity-80 hover:opacity-100 text-[#8e8e93] hover:text-[#0071e3] dark:hover:text-[#2997ff] hover:bg-black/[0.04] dark:hover:bg-white/[0.07]'
@@ -98,7 +98,7 @@ export const LinkTableRow = React.memo<LinkTableRowProps>(({
               aria-label={item.favorite ? 'Bỏ ghim liên kết' : 'Ghim liên kết lên đầu'}
               aria-pressed={!!item.favorite}
               title={item.favorite ? 'Đã ghim lên đầu • Bấm để bỏ ghim' : 'Ghim lên đầu danh sách'}
-              className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 transition-[transform,opacity,background-color,color] duration-180 ease-spring active:scale-85 cursor-pointer touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa] ${
+              className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 transition-[transform,opacity,background-color,color] duration-popover ease-spring active:scale-85 cursor-pointer touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa] ${
                 item.favorite
                   ? 'opacity-100 bg-[#FF9F0A]/[0.14] hover:bg-[#FF9F0A]/[0.24] text-[#D97706] dark:text-[#FFB340]'
                   : 'opacity-45 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 text-[#6e6e73] dark:text-[#a1a1a6] hover:text-[#D97706] dark:hover:text-[#FFB340] hover:bg-[#FF9F0A]/[0.12]'
@@ -113,7 +113,7 @@ export const LinkTableRow = React.memo<LinkTableRowProps>(({
           )}
 
           <span
-            className={`truncate tracking-[-0.01em] transition-opacity duration-150 ${isDragged ? 'opacity-45' : ''}`}
+            className={`truncate tracking-[-0.01em] transition-opacity duration-hover ${isDragged ? 'opacity-45' : ''}`}
             title={item.hangMuc}
           >
             {item.hangMuc}
@@ -130,11 +130,11 @@ export const LinkTableRow = React.memo<LinkTableRowProps>(({
               target="_blank"
               rel="noopener noreferrer"
               draggable={false}
-              className="group/link inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[12px] font-semibold whitespace-nowrap shrink-0 bg-[#0071e3]/12 dark:bg-[#0a84ff]/20 text-[#0066cc] dark:text-[#64d2ff] hover:bg-[#0071e3] dark:hover:bg-[#0a84ff] hover:text-white active:scale-[0.96] transition-[background-color,color,transform] duration-200 ease-spring cursor-pointer touch-manipulation [-webkit-user-drag:none]"
+              className="group/link inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[12px] font-semibold whitespace-nowrap shrink-0 bg-[#0071e3]/12 dark:bg-[#0a84ff]/20 text-[#0066cc] dark:text-[#64d2ff] hover:bg-[#0071e3] dark:hover:bg-[#0a84ff] hover:text-white active:scale-[0.96] transition-[background-color,color,transform] duration-popover ease-spring cursor-pointer touch-manipulation [-webkit-user-drag:none]"
               title="Mở liên kết trong tab mới"
             >
               <span className="whitespace-nowrap">Mở liên kết</span>
-              <SFArrowUpRightSquare size={10.5} className="transition-transform duration-200 ease-spring group-hover/link:scale-110 shrink-0" />
+              <SFArrowUpRightSquare size={10.5} className="transition-transform duration-popover ease-spring group-hover/link:scale-110 shrink-0" />
             </a>
             <button
               type="button"
@@ -184,7 +184,7 @@ export const LinkTableRow = React.memo<LinkTableRowProps>(({
 
       {/* Actions */}
       <td
-        className={`sticky right-0 z-10 px-3 sm:px-4 py-2.5 text-right whitespace-nowrap w-[96px] min-w-[96px] border-l border-black/[0.05] dark:border-white/[0.07] transition-colors duration-180 ease-smooth ${
+        className={`sticky right-0 z-10 px-3 sm:px-4 py-2.5 text-right whitespace-nowrap w-[96px] min-w-[96px] border-l border-black/[0.05] dark:border-white/[0.07] transition-colors duration-popover ease-smooth ${
           isDragged
             ? 'bg-[#f0f6fd] dark:bg-[#17202c] opacity-55'
             : isSelected
@@ -192,11 +192,11 @@ export const LinkTableRow = React.memo<LinkTableRowProps>(({
             : 'bg-[var(--fm-surface-card)] group-hover:bg-[var(--fm-surface-row-hover)]'
         }`}
       >
-        <div className="inline-flex items-center justify-end gap-0.5 opacity-80 group-hover:opacity-100 transition-opacity duration-150">
+        <div className="inline-flex items-center justify-end gap-0.5 opacity-80 group-hover:opacity-100 transition-opacity duration-hover">
           <button
             type="button"
             onClick={() => onEdit(item)}
-            className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-black/[0.06] dark:hover:bg-white/10 active:bg-black/10 dark:active:bg-white/20 text-[#76767b] hover:text-[#1d1d1f] dark:hover:text-white transition-[transform,background-color,color] duration-150 ease-spring active:scale-90 touch-manipulation cursor-pointer"
+            className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-black/[0.06] dark:hover:bg-white/10 active:bg-black/10 dark:active:bg-white/20 text-[#76767b] hover:text-[#1d1d1f] dark:hover:text-white transition-[transform,background-color,color] duration-hover ease-spring active:scale-90 touch-manipulation cursor-pointer"
             title="Chỉnh sửa"
             aria-label="Chỉnh sửa"
           >
@@ -205,7 +205,7 @@ export const LinkTableRow = React.memo<LinkTableRowProps>(({
           <button
             type="button"
             onClick={() => onDelete(item)}
-            className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-rose-500/10 active:bg-rose-500/20 active:text-rose-700 text-[#76767b] hover:text-rose-600 transition-[transform,background-color,color] duration-150 ease-spring active:scale-90 touch-manipulation cursor-pointer"
+            className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-rose-500/10 active:bg-rose-500/20 active:text-rose-700 text-[#76767b] hover:text-rose-600 transition-[transform,background-color,color] duration-hover ease-spring active:scale-90 touch-manipulation cursor-pointer"
             title="Xóa link"
             aria-label="Xóa link"
           >

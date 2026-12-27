@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { SFCheckmark, SFFolderFill, SFPin, SFPinFill } from '@/components/ui/AppleIcon';
+import { AppleSwitch } from '@/components/ui/AppleCheckbox';
 import { AppleLiquidDialog } from '@/components/ui/AppleLiquidDialog';
 import { Button } from '@/components/ui/button';
 import { CloseButton } from '@/components/ui/close-button';
@@ -172,33 +173,21 @@ export const POFolderModal: React.FC<POFolderModalProps> = ({
             />
           </div>
 
-          <div className="pt-1 flex items-center justify-between gap-3 rounded-[14px] bg-[#f5f5f7] dark:bg-[#242426] px-3.5 py-2.5">
-            <div className="flex items-center gap-2 text-[13px] font-medium text-[#1d1d1f] dark:text-[#f5f5f7]">
+          <div className="pt-1 flex items-center justify-between gap-3 rounded-[14px] bg-fm-parchment dark:bg-[#242426] px-3.5 py-2.5">
+            <div className="flex items-center gap-2 text-[13px] font-medium text-fm-textPrimary">
               {pinned ? (
-                <SFPinFill size={13} className="text-[#0071e3] dark:text-[#2997ff] shrink-0" />
+                <SFPinFill size={13} className="text-fm-accent shrink-0" />
               ) : (
-                <SFPin size={13} className="text-[#86868b] shrink-0" />
+                <SFPin size={13} className="text-fm-textTertiary shrink-0" />
               )}
               <span>Ghim lên đầu danh sách thư mục</span>
             </div>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={pinned}
-              aria-label="Ghim lên đầu danh sách thư mục"
-              onClick={() => setPinned((prev) => !prev)}
-              className={cn(
-                'relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors duration-micro ease-smooth cursor-pointer',
-                pinned ? 'bg-[#34c759] dark:bg-[#30d158]' : 'bg-black/[0.14] dark:bg-white/[0.18]'
-              )}
-            >
-              <span
-                className={cn(
-                  'inline-block h-5 w-5 rounded-full bg-white shadow-xs transition-transform duration-micro ease-spring',
-                  pinned ? 'translate-x-[22px]' : 'translate-x-[2px]'
-                )}
-              />
-            </button>
+            <AppleSwitch
+              checked={pinned}
+              onChange={setPinned}
+              activeColor="green"
+              title="Ghim lên đầu danh sách thư mục"
+            />
           </div>
         </div>
 

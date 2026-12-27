@@ -47,7 +47,7 @@ const LockModeSwitcher: React.FC<{
       <span
         ref={pillRef}
         aria-hidden="true"
-        className="pointer-events-none absolute top-1 bottom-1 left-0 rounded-full z-0 bg-white dark:bg-[#48484c] border border-transparent dark:border-white/[0.22] shadow-[0_1px_4px_rgba(0,0,0,0.12),0_0.5px_1px_rgba(0,0,0,0.06)] dark:shadow-[0_2px_6px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.18)] opacity-0 transition-opacity duration-150"
+        className="pointer-events-none absolute top-1 bottom-1 left-0 rounded-full z-0 bg-white dark:bg-[#48484c] border border-transparent dark:border-white/[0.22] shadow-[0_1px_4px_rgba(0,0,0,0.12),0_0.5px_1px_rgba(0,0,0,0.06)] dark:shadow-[0_2px_6px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.18)] opacity-0 transition-opacity duration-hover"
       />
       {([
         { id: 'pin', label: 'Mã PIN 6 số' },
@@ -62,7 +62,7 @@ const LockModeSwitcher: React.FC<{
             data-tab-id={opt.id}
             type="button"
             onClick={() => onChange(opt.id)}
-            className={`relative z-10 h-8.5 rounded-full inline-flex items-center justify-center text-[12.5px] tracking-[-0.01em] transition-colors duration-200 cursor-pointer touch-manipulation ${
+            className={`relative z-10 h-8.5 rounded-full inline-flex items-center justify-center text-[12.5px] tracking-[-0.01em] transition-colors duration-popover cursor-pointer touch-manipulation ${
               active
                 ? 'text-[#1d1d1f] dark:text-[#f5f5f7] font-semibold'
                 : 'text-[#6e6e73] dark:text-[#a1a1a6] font-medium hover:text-[#1d1d1f] dark:hover:text-white'
@@ -729,7 +729,7 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
                     setIsBusyLockOp(false);
                   }
                 }}
-                className="space-y-3 text-left animate-in fade-in duration-200"
+                className="space-y-3 text-left animate-in fade-in duration-popover"
               >
                 <div className="relative flex items-center">
                   <input
@@ -745,12 +745,12 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
                       setPinMismatch(false);
                     }}
                     placeholder="Nhập Passphrase mới (≥ 8 ký tự)"
-                    className="w-full pl-3.5 pr-12 py-2.5 rounded-[14px] text-[16px] sm:text-[13.5px] overflow-hidden text-ellipsis bg-[#f5f5f7] dark:bg-white/[0.08] text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#86868b] dark:placeholder:text-[#98989f] outline-none focus:outline-none focus:ring-3 focus:ring-[#0071e3]/20 transition-colors duration-150"
+                    className="w-full pl-3.5 pr-12 py-2.5 rounded-[14px] text-[16px] sm:text-[13.5px] overflow-hidden text-ellipsis bg-[#f5f5f7] dark:bg-white/[0.08] text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#86868b] dark:placeholder:text-[#98989f] outline-none focus:outline-none focus:ring-3 focus:ring-[#0071e3]/20 transition-colors duration-hover"
                   />
                   <button
                     type="button"
                     onClick={() => setShowNewPassphrase((v) => !v)}
-                    className="absolute right-2 inset-y-0 my-auto w-8 h-8 rounded-full flex items-center justify-center text-[#6e6e73] dark:text-[#a1a1a6] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/[0.06] dark:hover:bg-white/[0.1] active:scale-95 transition-[transform,background-color,color] duration-150 ease-spring cursor-pointer touch-manipulation"
+                    className="absolute right-2 inset-y-0 my-auto w-8 h-8 rounded-full flex items-center justify-center text-[#6e6e73] dark:text-[#a1a1a6] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/[0.06] dark:hover:bg-white/[0.1] active:scale-95 transition-[transform,background-color,color] duration-hover ease-spring cursor-pointer touch-manipulation"
                     title={showNewPassphrase ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
                     aria-label={showNewPassphrase ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
                   >
@@ -770,12 +770,12 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
                       setPinMismatch(false);
                     }}
                     placeholder="Nhập lại Passphrase để xác nhận"
-                    className="w-full pl-3.5 pr-12 py-2.5 rounded-[14px] text-[16px] sm:text-[13.5px] overflow-hidden text-ellipsis bg-[#f5f5f7] dark:bg-white/[0.08] text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#86868b] dark:placeholder:text-[#98989f] outline-none focus:outline-none focus:ring-3 focus:ring-[#0071e3]/20 transition-colors duration-150"
+                    className="w-full pl-3.5 pr-12 py-2.5 rounded-[14px] text-[16px] sm:text-[13.5px] overflow-hidden text-ellipsis bg-[#f5f5f7] dark:bg-white/[0.08] text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#86868b] dark:placeholder:text-[#98989f] outline-none focus:outline-none focus:ring-3 focus:ring-[#0071e3]/20 transition-colors duration-hover"
                   />
                   <button
                     type="button"
                     onClick={() => setShowConfirmPassphrase((v) => !v)}
-                    className="absolute right-2 inset-y-0 my-auto w-8 h-8 rounded-full flex items-center justify-center text-[#6e6e73] dark:text-[#a1a1a6] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/[0.06] dark:hover:bg-white/[0.1] active:scale-95 transition-[transform,background-color,color] duration-150 ease-spring cursor-pointer touch-manipulation"
+                    className="absolute right-2 inset-y-0 my-auto w-8 h-8 rounded-full flex items-center justify-center text-[#6e6e73] dark:text-[#a1a1a6] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/[0.06] dark:hover:bg-white/[0.1] active:scale-95 transition-[transform,background-color,color] duration-hover ease-spring cursor-pointer touch-manipulation"
                     title={showConfirmPassphrase ? 'Ẩn mật khẩu xác nhận' : 'Hiện mật khẩu xác nhận'}
                     aria-label={showConfirmPassphrase ? 'Ẩn mật khẩu xác nhận' : 'Hiện mật khẩu xác nhận'}
                   >
@@ -800,7 +800,7 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
                     return (
                       <div
                         key={i}
-                        className={`w-4 h-4 rounded-full transition-[transform,opacity,background-color,border-color,color] duration-150 ${
+                        className={`w-4 h-4 rounded-full transition-[transform,opacity,background-color,border-color,color] duration-hover ${
                           pinMismatch
                             ? 'bg-rose-500 shadow-xs scale-110'
                             : isFilled
@@ -1002,12 +1002,12 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
                       setPinRemoveMismatch(false);
                     }}
                     placeholder="Nhập Passphrase hiện tại..."
-                    className="w-full pl-3.5 pr-12 py-2.5 rounded-[14px] text-[16px] sm:text-[13.5px] overflow-hidden text-ellipsis bg-[#f5f5f7] dark:bg-white/[0.08] text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#86868b] dark:placeholder:text-[#98989f] outline-none focus:outline-none focus:ring-3 focus:ring-[#ff3b30]/20 transition-colors duration-150"
+                    className="w-full pl-3.5 pr-12 py-2.5 rounded-[14px] text-[16px] sm:text-[13.5px] overflow-hidden text-ellipsis bg-[#f5f5f7] dark:bg-white/[0.08] text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#86868b] dark:placeholder:text-[#98989f] outline-none focus:outline-none focus:ring-3 focus:ring-[#ff3b30]/20 transition-colors duration-hover"
                   />
                   <button
                     type="button"
                     onClick={() => setShowRemovePassphrase((v) => !v)}
-                    className="absolute right-2 inset-y-0 my-auto w-8 h-8 rounded-full flex items-center justify-center text-[#6e6e73] dark:text-[#a1a1a6] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/[0.06] dark:hover:bg-white/[0.1] active:scale-95 transition-[transform,background-color,color] duration-150 ease-spring cursor-pointer touch-manipulation"
+                    className="absolute right-2 inset-y-0 my-auto w-8 h-8 rounded-full flex items-center justify-center text-[#6e6e73] dark:text-[#a1a1a6] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/[0.06] dark:hover:bg-white/[0.1] active:scale-95 transition-[transform,background-color,color] duration-hover ease-spring cursor-pointer touch-manipulation"
                     title={showRemovePassphrase ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
                     aria-label={showRemovePassphrase ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
                   >
@@ -1029,7 +1029,7 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
                   return (
                     <div
                       key={i}
-                      className={`w-4 h-4 rounded-full transition-[transform,opacity,background-color,border-color,color] duration-150 ${
+                      className={`w-4 h-4 rounded-full transition-[transform,opacity,background-color,border-color,color] duration-hover ${
                         pinRemoveMismatch
                           ? 'bg-rose-500 shadow-xs scale-110'
                           : isFilled
@@ -1218,12 +1218,12 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
                       setOldPinMismatch(false);
                     }}
                     placeholder="Nhập Passphrase hiện tại..."
-                    className="w-full pl-3.5 pr-12 py-2.5 rounded-[14px] text-[16px] sm:text-[13.5px] overflow-hidden text-ellipsis bg-[#f5f5f7] dark:bg-white/[0.08] text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#86868b] dark:placeholder:text-[#98989f] outline-none focus:outline-none focus:ring-3 focus:ring-[#0071e3]/20 transition-colors duration-150"
+                    className="w-full pl-3.5 pr-12 py-2.5 rounded-[14px] text-[16px] sm:text-[13.5px] overflow-hidden text-ellipsis bg-[#f5f5f7] dark:bg-white/[0.08] text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#86868b] dark:placeholder:text-[#98989f] outline-none focus:outline-none focus:ring-3 focus:ring-[#0071e3]/20 transition-colors duration-hover"
                   />
                   <button
                     type="button"
                     onClick={() => setShowVerifyOldPassphrase((v) => !v)}
-                    className="absolute right-2 inset-y-0 my-auto w-8 h-8 rounded-full flex items-center justify-center text-[#6e6e73] dark:text-[#a1a1a6] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/[0.06] dark:hover:bg-white/[0.1] active:scale-95 transition-[transform,background-color,color] duration-150 ease-spring cursor-pointer touch-manipulation"
+                    className="absolute right-2 inset-y-0 my-auto w-8 h-8 rounded-full flex items-center justify-center text-[#6e6e73] dark:text-[#a1a1a6] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/[0.06] dark:hover:bg-white/[0.1] active:scale-95 transition-[transform,background-color,color] duration-hover ease-spring cursor-pointer touch-manipulation"
                     title={showVerifyOldPassphrase ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
                     aria-label={showVerifyOldPassphrase ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
                   >
@@ -1245,7 +1245,7 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
                   return (
                     <div
                       key={i}
-                      className={`w-4 h-4 rounded-full transition-[transform,opacity,background-color,border-color,color] duration-150 ${
+                      className={`w-4 h-4 rounded-full transition-[transform,opacity,background-color,border-color,color] duration-hover ${
                         oldPinMismatch
                           ? 'bg-rose-500 shadow-xs scale-110'
                           : isFilled

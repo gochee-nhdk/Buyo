@@ -38,6 +38,7 @@ import {
   hasCompanyProfile,
   resolveExcelBranding,
 } from './companyProfileService';
+import { logRecoveredError } from '@/lib/logger';
 
 const MAX_EXCEL_FILE_BYTES = 25 * 1024 * 1024; // 25 MB safety ceiling
 const MAX_EXCEL_SHEETS = 25;
@@ -1549,7 +1550,7 @@ class ExcelService {
         const refreshedNotes = await idbGetAll<QuickNoteItem>(STORES.NOTES);
         noteService.saveLocalStorageNotesDirect(refreshedNotes);
         await useNoteStore.getState().loadNotes();
-      } catch {}
+      } catch (err) { logRecoveredError('excelService', err); }
     }
 
     notifyCrossTabStorageChange(['links', 'accounts', 'stores', 'notes']);

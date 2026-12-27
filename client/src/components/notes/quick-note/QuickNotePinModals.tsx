@@ -133,7 +133,7 @@ export const QuickNotePinModals: React.FC<QuickNotePinModalsProps> = React.memo(
                   <div
                     key={i}
                     className={cn(
-                      'w-4 h-4 rounded-full transition-[transform,opacity,background-color,border-color,color] duration-150',
+                      'w-4 h-4 rounded-full transition-[transform,opacity,background-color,border-color,color] duration-hover',
                       lockConfigMismatch
                         ? 'bg-rose-500 shadow-xs scale-110'
                         : isFilled
@@ -320,7 +320,7 @@ export const QuickNotePinModals: React.FC<QuickNotePinModalsProps> = React.memo(
                   <div
                     key={i}
                     className={cn(
-                      'w-4 h-4 rounded-full transition-[transform,opacity,background-color,border-color,color] duration-150',
+                      'w-4 h-4 rounded-full transition-[transform,opacity,background-color,border-color,color] duration-hover',
                       lockRemoveMismatch
                         ? 'bg-rose-500 shadow-xs scale-110'
                         : isFilled

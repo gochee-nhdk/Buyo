@@ -12,6 +12,7 @@ import {
   isValidAIProvider,
   normalizeBaseUrl,
 } from './aiProviderRegistry';
+import { logRecoveredError } from '@/lib/logger';
 
 export type { AIProvider };
 
@@ -140,7 +141,7 @@ export const getGeminiKeysPool = (): GeminiKeyItem[] => {
         });
       }
     }
-  } catch {}
+  } catch (err) { logRecoveredError('geminiKeyPool', err); }
 
   // Never overwrite an already-sealed fmv2: pool while vault is still initializing or locked
   if (hasSealedLocalSecret(GEMINI_KEYS_POOL_STORAGE)) {
@@ -188,7 +189,7 @@ export const saveGeminiKeysPool = (pool: GeminiKeyItem[]): void => {
         removeCachedLocalSecret(GEMINI_KEY_STORAGE);
       }
     }
-  } catch {}
+  } catch (err) { logRecoveredError('geminiKeyPool', err); }
   if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
     window.dispatchEvent(new CustomEvent(API_KEY_HEALTH_EVENT, { detail: { pool } }));
   }

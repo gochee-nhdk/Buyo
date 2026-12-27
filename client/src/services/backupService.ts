@@ -112,6 +112,7 @@ export const BACKUP_FILE_EXT = '.buyobackup';
 export const LEGACY_BACKUP_FILE_EXT = '.fmbackup';
 const BACKUP_MIME = 'application/json';
 import { SETTINGS_RESTORED_EVENT } from '@/lib/backupConstants';
+import { logRecoveredError } from '@/lib/logger';
 export { SETTINGS_RESTORED_EVENT };
 
 const LIVE_KEYS = {
@@ -223,7 +224,7 @@ export function collectExportSettings(): FMBackupPayload['settings'] {
         extraSettings.exportExcelIncludePasswords = liveUi.exportExcelIncludePasswords;
       }
     }
-  } catch {}
+  } catch (err) { logRecoveredError('backupService', err); }
 
   try {
     if (typeof localStorage !== 'undefined') {
@@ -314,7 +315,7 @@ export function collectExportSettings(): FMBackupPayload['settings'] {
         }
       }
     }
-  } catch {}
+  } catch (err) { logRecoveredError('backupService', err); }
 
   return { ...extraSettings, theme };
 }
@@ -1129,7 +1130,7 @@ function dispatchPostHydrationEvents(detail?: {
     if (detail?.secretsRestored) {
       window.dispatchEvent(new CustomEvent('fm:api-key-health'));
     }
-  } catch {}
+  } catch (err) { logRecoveredError('backupService', err); }
 }
 
 async function restoreWorkspaceSnapshot(snapshot: WorkspaceRollbackSnapshot): Promise<void> {
@@ -1143,7 +1144,7 @@ async function restoreWorkspaceSnapshot(snapshot: WorkspaceRollbackSnapshot): Pr
     }
     // Cleanly decrypt restored fmv2: entries into unlockedSecretCache RAM
     await rehydrateUnlockedCache();
-  } catch {}
+  } catch (err) { logRecoveredError('backupService', err); }
 
   // 3. Restore in-memory Zustand stores atomically (zero stale overwrite)
   try {
@@ -1153,11 +1154,11 @@ async function restoreWorkspaceSnapshot(snapshot: WorkspaceRollbackSnapshot): Pr
       lowPowerModeUserSet: snapshot.uiState.lowPowerModeUserSet,
       exportExcelIncludePasswords: snapshot.uiState.exportExcelIncludePasswords,
     });
-  } catch {}
+  } catch (err) { logRecoveredError('backupService', err); }
 
   try {
     usePOStore.setState({ reminderSettings: getPOReminderSettings() });
-  } catch {}
+  } catch (err) { logRecoveredError('backupService', err); }
 
   try {
     noteService.saveLocalStorageNotesDirect((snapshot.stores[STORES.NOTES] as QuickNoteItem[]) || []);
@@ -1165,7 +1166,7 @@ async function restoreWorkspaceSnapshot(snapshot: WorkspaceRollbackSnapshot): Pr
       useNoteStore.getState().loadNotes(),
       usePOStore.getState().loadOrders({ silent: true }),
     ]);
-  } catch {}
+  } catch (err) { logRecoveredError('backupService', err); }
 
   dispatchPostHydrationEvents({ secretsRestored: true });
 }
@@ -1345,7 +1346,7 @@ async function importFullBackup(
           rawLocalStorage[key] = localStorage.getItem(key);
         }
       }
-    } catch {}
+    } catch (err) { logRecoveredError('backupService', err); }
 
     const prevUi = useUiStore.getState();
     const rollbackSnapshot: WorkspaceRollbackSnapshot = {
@@ -2049,7 +2050,7 @@ async function importFullBackup(
                 ...cleanPoSettings,
               })
             );
-          } catch {}
+          } catch (err) { logRecoveredError('backupService', err); }
         }
       }
 

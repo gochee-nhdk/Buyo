@@ -42,6 +42,7 @@ import { useUiStore } from '@/stores/ui-store';
 import { formatBytes } from '@/lib/utils';
 import toast from 'react-hot-toast';
 import type { BackupImportOptions, BackupImportResult, FMBackupFile } from '@/types/workspace';
+import { logRecoveredError } from '@/lib/logger';
 
 export interface WorkspaceCounts {
   links: number;
@@ -131,7 +132,7 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
         setLocalFolderStatus(folder);
         setAutoSnapshots(snaps);
         setLegacyStorageStatus(legacy);
-      } catch {}
+      } catch (err) { logRecoveredError('BackupTab', err); }
     }, []);
 
     useEffect(() => {
@@ -490,7 +491,7 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
         if (!isSupportedBackupFilename(file.name)) {
           try {
             inputEl.value = '';
-          } catch {}
+          } catch (err) { logRecoveredError('BackupTab', err); }
           toast.error('Vui lòng chọn file có đuôi .buyobackup (hoặc .fmbackup cũ) hợp lệ.');
           return;
         }
@@ -503,7 +504,7 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
         } finally {
           try {
             inputEl.value = '';
-          } catch {}
+          } catch (err) { logRecoveredError('BackupTab', err); }
         }
 
         if (!validation.valid || !validation.parsed) {
@@ -793,7 +794,7 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
               )}
               <SFChevronDown
                 size={14}
-                className={`text-[#86868b] transition-transform duration-200 ease-spring ${isFolderSyncExpanded ? 'rotate-180' : ''}`}
+                className={`text-[#86868b] transition-transform duration-popover ease-spring ${isFolderSyncExpanded ? 'rotate-180' : ''}`}
               />
             </div>
           </button>
@@ -914,12 +915,12 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
                 }
                 value={exportPassword}
                 onChange={(e) => setExportPassword(e.target.value)}
-                className="w-full px-3.5 py-2 pr-12 overflow-hidden text-ellipsis rounded-xl text-[16px] sm:text-[12.5px] bg-white dark:bg-white/10 outline-none focus:ring-2 focus:ring-[#0088FF]/25 text-[#1d1d1f] dark:text-white font-mono transition-[border-color] duration-180 ease-spring"
+                className="w-full px-3.5 py-2 pr-12 overflow-hidden text-ellipsis rounded-xl text-[16px] sm:text-[12.5px] bg-white dark:bg-white/10 outline-none focus:ring-2 focus:ring-[#0088FF]/25 text-[#1d1d1f] dark:text-white font-mono transition-[border-color] duration-popover ease-spring"
               />
               <button
                 type="button"
                 onClick={() => setShowExportPassword(!showExportPassword)}
-                className="absolute right-2.5 inset-y-0 my-auto w-6 h-6 rounded-full flex items-center justify-center text-[#86868b] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10 transition-[transform,background-color,color] duration-180 ease-spring cursor-pointer select-none active:scale-90 touch-manipulation"
+                className="absolute right-2.5 inset-y-0 my-auto w-6 h-6 rounded-full flex items-center justify-center text-[#86868b] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10 transition-[transform,background-color,color] duration-popover ease-spring cursor-pointer select-none active:scale-90 touch-manipulation"
                 title={showExportPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
                 aria-label={showExportPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
               >
@@ -1043,7 +1044,7 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
                   onClick={() => setImportConflictStrategy(value)}
                   title={desc}
                   className={[
-                    'px-3.5 py-1.5 rounded-full text-[12px] font-semibold transform-gpu transition-[transform,background-color,border-color,color] duration-140 ease-spring active:duration-75 hover:scale-[1.015] active:scale-[0.96] touch-manipulation cursor-pointer select-none',
+                    'px-3.5 py-1.5 rounded-full text-[12px] font-semibold transform-gpu transition-[transform,background-color,border-color,color] duration-hover ease-spring active:duration-press hover:scale-[1.015] active:scale-[0.96] touch-manipulation cursor-pointer select-none',
                     importConflictStrategy === value
                       ? 'fm-tinted-pill-surface'
                       : 'liquid-lens-pill text-[#555558] dark:text-[#d1d1d6]',
@@ -1288,7 +1289,7 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
             </Button>
           </div>
 
-          <div className="rounded-[16px] px-4 py-3.5 bg-black/[0.025] dark:bg-white/[0.04] hover:bg-black/[0.04] dark:hover:bg-white/[0.06] transition-colors duration-180 select-none">
+          <div className="rounded-[16px] px-4 py-3.5 bg-black/[0.025] dark:bg-white/[0.04] hover:bg-black/[0.04] dark:hover:bg-white/[0.06] transition-colors duration-popover select-none">
             <AppleSwitch
               checked={exportExcelIncludePasswords}
               onChange={setExportExcelIncludePasswords}
@@ -1298,7 +1299,7 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
               label={
                 <div className="flex items-center gap-3 min-w-0">
                   <span
-                    className={`w-8 h-8 rounded-[9px] flex items-center justify-center shrink-0 transition-colors duration-200 ${
+                    className={`w-8 h-8 rounded-[9px] flex items-center justify-center shrink-0 transition-colors duration-popover ${
                       exportExcelIncludePasswords
                         ? 'bg-[#0071e3]/12 dark:bg-[#2997ff]/18 text-[#0071e3] dark:text-[#2997ff]'
                         : 'bg-black/[0.05] dark:bg-white/[0.08] text-[#6e6e73] dark:text-[#a1a1a6]'
@@ -1482,7 +1483,7 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
             Nhập mật khẩu bạn đã đặt khi xuất tệp để giải mã và khôi phục dữ liệu vào workspace.
           </p>
 
-          <div className="flex items-center h-11 px-4 rounded-full bg-black/[0.04] dark:bg-white/[0.07] focus-within:border-[#0071e3] dark:focus-within:border-[#0A84FF] focus-within:ring-2 focus-within:ring-[#0071e3]/20 dark:focus-within:ring-[#0A84FF]/25 transition-[border-color] duration-150">
+          <div className="flex items-center h-11 px-4 rounded-full bg-black/[0.04] dark:bg-white/[0.07] focus-within:border-[#0071e3] dark:focus-within:border-[#0A84FF] focus-within:ring-2 focus-within:ring-[#0071e3]/20 dark:focus-within:ring-[#0A84FF]/25 transition-[border-color] duration-hover">
             <input
               type={showImportPassword ? 'text' : 'password'}
               placeholder="Nhập mật khẩu giải mã..."
@@ -1516,7 +1517,7 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
                 setImportPassword('');
                 setShowImportPassword(false);
               }}
-              className="h-9 px-4 rounded-full text-[13px] font-medium text-[#1d1d1f] dark:text-[#f5f5f7] bg-black/[0.05] hover:bg-black/[0.09] dark:bg-white/[0.08] dark:hover:bg-white/[0.14] transition-[transform,background-color,border-color] duration-150 active:scale-[0.97] cursor-pointer"
+              className="h-9 px-4 rounded-full text-[13px] font-medium text-[#1d1d1f] dark:text-[#f5f5f7] bg-black/[0.05] hover:bg-black/[0.09] dark:bg-white/[0.08] dark:hover:bg-white/[0.14] transition-[transform,background-color,border-color] duration-hover active:scale-[0.97] cursor-pointer"
             >
               Hủy bỏ
             </button>

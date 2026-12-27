@@ -314,6 +314,7 @@ export const normalizeChecklistDraft = (raw?: string | null): string => {
 };
 
 import { convertMarkdownToNoteHtml } from './noteMarkdown';
+import { logRecoveredError } from '@/lib/logger';
 
 /**
  * Safely converts AI Writing Tools markdown output into clean, semantic HTML.
@@ -409,7 +410,7 @@ export const getStrictSelectionLineRects = (
     if (curr && curr.nodeType === Node.TEXT_NODE && curr.textContent && curr.textContent.trim().length > 0) {
       try {
         if (range.intersectsNode(curr)) textNodes.push(curr as Text);
-      } catch {}
+      } catch (err) { logRecoveredError('noteHelpers', err); }
     }
     while (walker.nextNode()) {
       textNodes.push(walker.currentNode as Text);
@@ -457,7 +458,7 @@ export const getStrictSelectionLineRects = (
           });
         }
       }
-    } catch {}
+    } catch (err) { logRecoveredError('noteHelpers', err); }
   }
 
   if (rawRects.length === 0) return [];
@@ -685,7 +686,51 @@ export const generateFileCardHtml = (fileIdOrUrl: string, fileName: string, ext:
 
 const ENSURE_HTML_CACHE_LIMIT = 24;
 const ensureHtmlCache = new Map<string, string>();
-const IMG_DELETE_BTN_SVG = `<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4.25h11M5.5 4.25V2.9a1.15 1.15 0 0 1 1.15-1.15h2.7a1.15 1.15 0 0 1 1.15 1.15v1.35m1.75 0v8.6a1.4 1.4 0 0 1-1.4 1.4H5.15a1.4 1.4 0 0 1-1.4-1.4v-8.6"/><line x1="6.5" y1="7" x2="6.5" y2="11.75"/><line x1="9.5" y1="7" x2="9.5" y2="11.75"/></svg>`;
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+const createImageDeleteIconSvg = (ownerDoc: Document): SVGSVGElement => {
+  const svg = ownerDoc.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('width', '12');
+  svg.setAttribute('height', '12');
+  svg.setAttribute('viewBox', '0 0 16 16');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', '1.75');
+  svg.setAttribute('stroke-linecap', 'round');
+  svg.setAttribute('stroke-linejoin', 'round');
+  svg.setAttribute('data-icon-v', '2');
+
+  const path = ownerDoc.createElementNS(SVG_NS, 'path');
+  path.setAttribute(
+    'd',
+    'M2.5 4.25h11M5.5 4.25V2.9a1.15 1.15 0 0 1 1.15-1.15h2.7a1.15 1.15 0 0 1 1.15 1.15v1.35m1.75 0v8.6a1.4 1.4 0 0 1-1.4 1.4H5.15a1.4 1.4 0 0 1-1.4-1.4v-8.6'
+  );
+  const line1 = ownerDoc.createElementNS(SVG_NS, 'line');
+  line1.setAttribute('x1', '6.5');
+  line1.setAttribute('y1', '7');
+  line1.setAttribute('x2', '6.5');
+  line1.setAttribute('y2', '11.75');
+  const line2 = ownerDoc.createElementNS(SVG_NS, 'line');
+  line2.setAttribute('x1', '9.5');
+  line2.setAttribute('y1', '7');
+  line2.setAttribute('x2', '9.5');
+  line2.setAttribute('y2', '11.75');
+
+  svg.appendChild(path);
+  svg.appendChild(line1);
+  svg.appendChild(line2);
+  return svg;
+};
+
+const createImageDeleteButton = (ownerDoc: Document): HTMLButtonElement => {
+  const btn = ownerDoc.createElement('button');
+  btn.type = 'button';
+  btn.className = 'apple-img-delete-btn';
+  btn.setAttribute('title', 'Xóa hình ảnh này');
+  btn.setAttribute('aria-label', 'Xóa hình ảnh này');
+  btn.appendChild(createImageDeleteIconSvg(ownerDoc));
+  return btn;
+};
 
 const getImagesCacheSig = (noteImages?: NoteImageAttachment[]): string => {
   if (!noteImages || noteImages.length === 0) return '';
@@ -761,16 +806,28 @@ export const ensureHtml = (content: string, noteImages?: NoteImageAttachment[]):
           }
 
           const wrapper = img.closest('.apple-img-wrapper');
+          const ownerDoc = img.ownerDocument || document;
           if (!wrapper) {
             modified = true;
-            const safeSrc = escapeHtmlAttr(sanitizeMediaUrl(src));
-            const safeAlt = escapeHtmlAttr(img.getAttribute('alt') || 'Hình ảnh');
-            const span = document.createElement('span');
+            const safeSrc = sanitizeMediaUrl(src);
+            const safeAlt = img.getAttribute('alt') || 'Hình ảnh';
+            const span = ownerDoc.createElement('span');
             span.className = 'apple-img-wrapper';
             span.setAttribute('contenteditable', 'false');
             span.setAttribute('data-media-type', 'image');
             span.setAttribute('style', 'position: relative; display: inline-flex; line-height: 0; font-size: 0; padding: 0; margin: 6px 0; max-width: 100%; vertical-align: middle; border-radius: 14px; overflow: hidden; box-shadow: 0 3px 12px rgba(0,0,0,0.08); border: 1px solid rgba(0,0,0,0.08); background: transparent;');
-            span.innerHTML = `<img src="${safeSrc}" alt="${safeAlt}" decoding="async" loading="lazy" class="apple-note-inline-img" style="max-width: 320px; max-height: 220px; width: auto; height: auto; object-fit: contain; border-radius: 13px; display: block; margin: 0; padding: 0; border: none; box-shadow: none; vertical-align: top; line-height: 0; cursor: zoom-in;" title="Nhấp để xem ảnh đầy đủ" /><button type="button" class="apple-img-delete-btn" title="Xóa hình ảnh này" aria-label="Xóa hình ảnh này">${IMG_DELETE_BTN_SVG}</button>`;
+
+            const inlineImg = ownerDoc.createElement('img');
+            inlineImg.setAttribute('src', safeSrc);
+            inlineImg.setAttribute('alt', safeAlt);
+            inlineImg.setAttribute('decoding', 'async');
+            inlineImg.setAttribute('loading', 'lazy');
+            inlineImg.className = 'apple-note-inline-img';
+            inlineImg.setAttribute('style', 'max-width: 320px; max-height: 220px; width: auto; height: auto; object-fit: contain; border-radius: 13px; display: block; margin: 0; padding: 0; border: none; box-shadow: none; vertical-align: top; line-height: 0; cursor: zoom-in;');
+            inlineImg.setAttribute('title', 'Nhấp để xem ảnh đầy đủ');
+
+            span.appendChild(inlineImg);
+            span.appendChild(createImageDeleteButton(ownerDoc));
             img.replaceWith(span);
           } else {
             if (img.getAttribute('src') !== src) {
@@ -780,23 +837,17 @@ export const ensureHtml = (content: string, noteImages?: NoteImageAttachment[]):
             const existingBtn = wrapper.querySelector('.apple-img-delete-btn');
             if (!existingBtn) {
               modified = true;
-              const btn = document.createElement('button');
-              btn.type = 'button';
-              btn.className = 'apple-img-delete-btn';
-              btn.setAttribute('title', 'Xóa hình ảnh này');
-              btn.setAttribute('aria-label', 'Xóa hình ảnh này');
-              btn.innerHTML = IMG_DELETE_BTN_SVG;
-              wrapper.appendChild(btn);
+              wrapper.appendChild(createImageDeleteButton(ownerDoc));
             } else if (
               existingBtn.hasAttribute('style') ||
               existingBtn.getAttribute('title') !== 'Xóa hình ảnh này' ||
-              existingBtn.innerHTML !== IMG_DELETE_BTN_SVG
+              !existingBtn.querySelector('svg[data-icon-v="2"]')
             ) {
               modified = true;
               existingBtn.removeAttribute('style');
               existingBtn.setAttribute('title', 'Xóa hình ảnh này');
               existingBtn.setAttribute('aria-label', 'Xóa hình ảnh này');
-              existingBtn.innerHTML = IMG_DELETE_BTN_SVG;
+              existingBtn.replaceChildren(createImageDeleteIconSvg(ownerDoc));
             }
           }
         });
@@ -822,7 +873,7 @@ export const ensureHtml = (content: string, noteImages?: NoteImageAttachment[]):
             if (!ext && fileName.includes('.')) ext = fileName.split('.').pop() || '';
             const sizeStr = card.getAttribute('data-file-size') || card.querySelector('.apple-file-attachment-size')?.textContent?.trim() || '';
 
-            const freshHtml = generateFileCardHtml(fileId || fileUrl || '#', fileName, ext, sizeStr);
+            const freshHtml = sanitizeNoteHTML(generateFileCardHtml(fileId || fileUrl || '#', fileName, ext, sizeStr));
             const tempDiv = document.createElement('div');
             tempDiv.innerHTML = freshHtml;
             const freshCard = tempDiv.querySelector('.apple-file-attachment');

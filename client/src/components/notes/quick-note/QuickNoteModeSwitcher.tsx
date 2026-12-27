@@ -38,7 +38,7 @@ export const QuickNoteModeSwitcher: React.FC<QuickNoteModeSwitcherProps> = React
           <div
             ref={pillRef}
             aria-hidden="true"
-            className="absolute inset-y-0 left-0 rounded-full bg-[#0071e3] dark:bg-[#0a84ff] shadow-[0_1.5px_5px_rgba(0,113,227,0.28),0_0.5px_1.5px_rgba(0,113,227,0.16)] dark:shadow-[0_2px_6px_rgba(10,132,255,0.34)] pointer-events-none z-0 opacity-0 transition-opacity duration-150"
+            className="absolute inset-y-0 left-0 rounded-full bg-[#0071e3] dark:bg-[#0a84ff] shadow-[0_1.5px_5px_rgba(0,113,227,0.28),0_0.5px_1.5px_rgba(0,113,227,0.16)] dark:shadow-[0_2px_6px_rgba(10,132,255,0.34)] pointer-events-none z-0 opacity-0 transition-opacity duration-hover"
           />
 
           <button
@@ -48,7 +48,7 @@ export const QuickNoteModeSwitcher: React.FC<QuickNoteModeSwitcherProps> = React
             data-tab-id="note"
             onClick={() => onSwitchMode('note')}
             className={cn(
-              'group relative z-10 w-full h-full flex items-center justify-center gap-1.5 rounded-full text-[12px] transition-[transform,opacity,background-color,color] duration-200 cursor-pointer active:scale-95 shrink-0 whitespace-nowrap px-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa]',
+              'group relative z-10 w-full h-full flex items-center justify-center gap-1.5 rounded-full text-[12px] transition-[transform,opacity,background-color,color] duration-popover cursor-pointer active:scale-95 shrink-0 whitespace-nowrap px-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa]',
               !isChecklistActive
                 ? 'text-white font-bold'
                 : 'font-semibold text-[#5c5c63] dark:text-[#a1a1a6] hover:text-[#1d1d1f] dark:hover:text-white'
@@ -58,7 +58,7 @@ export const QuickNoteModeSwitcher: React.FC<QuickNoteModeSwitcherProps> = React
             <SFSquareAndPencil
               size={13}
               className={cn(
-                'shrink-0 transition-[color,transform] duration-200',
+                'shrink-0 transition-[color,transform] duration-popover',
                 !isChecklistActive
                   ? 'text-white scale-105'
                   : 'text-[#5c5c63] dark:text-[#a1a1a6] group-hover:text-[#1d1d1f] dark:group-hover:text-white'
@@ -74,7 +74,7 @@ export const QuickNoteModeSwitcher: React.FC<QuickNoteModeSwitcherProps> = React
             data-tab-id="checklist"
             onClick={() => onSwitchMode('checklist')}
             className={cn(
-              'group relative z-10 w-full h-full flex items-center justify-center gap-1.5 rounded-full text-[12px] transition-[transform,opacity,background-color,color] duration-200 cursor-pointer active:scale-95 shrink-0 whitespace-nowrap px-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa]',
+              'group relative z-10 w-full h-full flex items-center justify-center gap-1.5 rounded-full text-[12px] transition-[transform,opacity,background-color,color] duration-popover cursor-pointer active:scale-95 shrink-0 whitespace-nowrap px-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa]',
               isChecklistActive
                 ? 'text-white font-bold'
                 : 'font-semibold text-[#5c5c63] dark:text-[#a1a1a6] hover:text-[#1d1d1f] dark:hover:text-white'
@@ -84,7 +84,7 @@ export const QuickNoteModeSwitcher: React.FC<QuickNoteModeSwitcherProps> = React
             <SFCheckmarkSquare
               size={13}
               className={cn(
-                'shrink-0 transition-[color,transform] duration-200',
+                'shrink-0 transition-[color,transform] duration-popover',
                 isChecklistActive
                   ? 'text-white scale-105'
                   : 'text-[#5c5c63] dark:text-[#a1a1a6] group-hover:text-[#1d1d1f] dark:group-hover:text-white'

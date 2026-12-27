@@ -185,7 +185,7 @@ export const WorkspaceSearchBar: React.FC<WorkspaceSearchBarProps> = React.memo(
                   aria-expanded={categoryDropdownOpen}
                   aria-haspopup="listbox"
                   onClick={() => setCategoryDropdownOpen((prev) => !prev)}
-                  className={`group h-9 flex items-center gap-2 px-3.5 rounded-full text-[12.5px] font-medium transform-gpu transition-[transform,opacity,background-color,border-color,color] duration-140 ease-spring active:duration-75 hover:scale-[1.015] active:scale-[0.96] cursor-pointer select-none touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa] ${
+                  className={`group h-9 flex items-center gap-2 px-3.5 rounded-full text-[12.5px] font-medium transform-gpu transition-[transform,opacity,background-color,border-color,color] duration-hover ease-spring active:duration-press hover:scale-[1.015] active:scale-[0.96] cursor-pointer select-none touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa] ${
                     selectedCategory !== 'ALL'
                       ? 'fm-tinted-pill-surface font-semibold'
                       : 'liquid-lens-pill text-[#1d1d1f] dark:text-[#f5f5f7]'
@@ -202,7 +202,7 @@ export const WorkspaceSearchBar: React.FC<WorkspaceSearchBarProps> = React.memo(
                   </span>
                   <SFChevronDown
                     size={12.5}
-                    className={`transition-[transform,color,opacity] duration-200 ease-spring shrink-0 ${
+                    className={`transition-[transform,color,opacity] duration-popover ease-spring shrink-0 ${
                       selectedCategory !== 'ALL'
                         ? `text-current ${categoryDropdownOpen ? 'rotate-180 opacity-100' : 'opacity-80 group-hover:opacity-100'}`
                         : categoryDropdownOpen
@@ -227,7 +227,7 @@ export const WorkspaceSearchBar: React.FC<WorkspaceSearchBarProps> = React.memo(
                           onSelectCategory('ALL');
                           setCategoryDropdownOpen(false);
                         }}
-                        className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-[11px] text-[13px] tracking-[-0.01em] active:scale-[0.98] transition-[transform,background-color,color] duration-140 ease-spring cursor-pointer text-left ${
+                        className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-[11px] text-[13px] tracking-[-0.01em] active:scale-[0.98] transition-[transform,background-color,color] duration-hover ease-spring cursor-pointer text-left ${
                           selectedCategory === 'ALL'
                             ? 'bg-[#0071e3]/[0.1] dark:bg-[#2997ff]/[0.18] text-[#0071e3] dark:text-[#2997ff] font-semibold'
                             : 'text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.045] dark:hover:bg-white/[0.08] font-normal'
@@ -265,7 +265,7 @@ export const WorkspaceSearchBar: React.FC<WorkspaceSearchBarProps> = React.memo(
                               onSelectCategory(c);
                               setCategoryDropdownOpen(false);
                             }}
-                            className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-[11px] text-[13px] tracking-[-0.01em] active:scale-[0.98] transition-[transform,background-color,color] duration-140 ease-spring cursor-pointer text-left ${
+                            className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-[11px] text-[13px] tracking-[-0.01em] active:scale-[0.98] transition-[transform,background-color,color] duration-hover ease-spring cursor-pointer text-left ${
                               isSelected
                                 ? 'bg-[#0071e3]/[0.1] dark:bg-[#2997ff]/[0.18] text-[#0071e3] dark:text-[#2997ff] font-semibold'
                                 : 'text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.045] dark:hover:bg-white/[0.08] font-normal'
@@ -306,7 +306,7 @@ export const WorkspaceSearchBar: React.FC<WorkspaceSearchBarProps> = React.memo(
                 aria-expanded={storeTypeDropdownOpen}
                 aria-haspopup="listbox"
                 onClick={() => setStoreTypeDropdownOpen((prev) => !prev)}
-                className={`group h-9 flex items-center gap-2 px-3.5 rounded-full text-[12.5px] font-medium transform-gpu transition-[transform,opacity,background-color,border-color,color] duration-140 ease-spring active:duration-75 hover:scale-[1.015] active:scale-[0.96] cursor-pointer select-none touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa] ${
+                className={`group h-9 flex items-center gap-2 px-3.5 rounded-full text-[12.5px] font-medium transform-gpu transition-[transform,opacity,background-color,border-color,color] duration-hover ease-spring active:duration-press hover:scale-[1.015] active:scale-[0.96] cursor-pointer select-none touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa] ${
                   selectedStoreType !== 'ALL'
                     ? 'fm-tinted-pill-surface font-semibold'
                     : 'liquid-lens-pill text-[#1d1d1f] dark:text-[#f5f5f7]'
@@ -323,7 +323,7 @@ export const WorkspaceSearchBar: React.FC<WorkspaceSearchBarProps> = React.memo(
                 </span>
                 <SFChevronDown
                   size={12.5}
-                  className={`transition-[transform,color,opacity] duration-200 ease-spring shrink-0 ${
+                  className={`transition-[transform,color,opacity] duration-popover ease-spring shrink-0 ${
                     selectedStoreType !== 'ALL'
                       ? `text-current ${storeTypeDropdownOpen ? 'rotate-180 opacity-100' : 'opacity-80 group-hover:opacity-100'}`
                       : storeTypeDropdownOpen
@@ -348,7 +348,7 @@ export const WorkspaceSearchBar: React.FC<WorkspaceSearchBarProps> = React.memo(
                         onSelectStoreType('ALL');
                         setStoreTypeDropdownOpen(false);
                       }}
-                      className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-[11px] text-[13px] tracking-[-0.01em] active:scale-[0.98] transition-[transform,background-color,color] duration-140 ease-spring cursor-pointer text-left ${
+                      className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-[11px] text-[13px] tracking-[-0.01em] active:scale-[0.98] transition-[transform,background-color,color] duration-hover ease-spring cursor-pointer text-left ${
                         selectedStoreType === 'ALL'
                           ? 'bg-[#0071e3]/[0.1] dark:bg-[#2997ff]/[0.18] text-[#0071e3] dark:text-[#2997ff] font-semibold'
                           : 'text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.045] dark:hover:bg-white/[0.08] font-normal'
@@ -386,7 +386,7 @@ export const WorkspaceSearchBar: React.FC<WorkspaceSearchBarProps> = React.memo(
                             onSelectStoreType(st);
                             setStoreTypeDropdownOpen(false);
                           }}
-                          className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-[11px] text-[13px] tracking-[-0.01em] active:scale-[0.98] transition-[transform,background-color,color] duration-140 ease-spring cursor-pointer text-left ${
+                          className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-[11px] text-[13px] tracking-[-0.01em] active:scale-[0.98] transition-[transform,background-color,color] duration-hover ease-spring cursor-pointer text-left ${
                             isSelected
                               ? 'bg-[#0071e3]/[0.1] dark:bg-[#2997ff]/[0.18] text-[#0071e3] dark:text-[#2997ff] font-semibold'
                               : 'text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.045] dark:hover:bg-white/[0.08] font-normal'

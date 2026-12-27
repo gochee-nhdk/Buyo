@@ -11,6 +11,7 @@ import { withExclusiveStorageLock } from './storage/indexedDb';
 import { ensureBuyoStorageMigrated, resolveSnapshotDbName } from './storage/dbMigration';
 import { sealSecret, unsealSecret, isVaultUnlocked } from './localSecretVault';
 import { syncPayloadToLocalFolder } from './localFolderBackup';
+import { logRecoveredError } from '@/lib/logger';
 
 // Dedicated IndexedDB for real workspace snapshots (capped to last N)
 // Kept in its own database so the main workspace DB schema/version is untouched.
@@ -74,7 +75,7 @@ async function resolveSnapshotPayloadProvider(): Promise<SnapshotPayloadProvider
       snapshotPayloadProvider = mod.backupService.generateBackupPayload;
       return snapshotPayloadProvider;
     }
-  } catch {}
+  } catch (err) { logRecoveredError('autoBackupManager', err); }
   return snapshotPayloadProvider;
 }
 
@@ -107,13 +108,13 @@ async function openSnapshotDb(): Promise<IDBDatabase> {
       if (settled) {
         try {
           db.close();
-        } catch {}
+        } catch (err) { logRecoveredError('autoBackupManager', err); }
         return;
       }
       db.onversionchange = () => {
         try {
           db.close();
-        } catch {}
+        } catch (err) { logRecoveredError('autoBackupManager', err); }
       };
       settled = true;
       resolve(db);
@@ -366,7 +367,7 @@ class AutoBackupManager {
     this.listeners.forEach((cb) => {
       try {
         cb(this.lastBackupTime, this.isSyncing);
-      } catch {}
+      } catch (err) { logRecoveredError('autoBackupManager', err); }
     });
   }
 
@@ -380,7 +381,7 @@ class AutoBackupManager {
     // 1. Request persistent storage on startup
     try {
       await persistentStorage.requestPersistence();
-    } catch {}
+    } catch (err) { logRecoveredError('autoBackupManager', err); }
 
     // 2. Perform initial background sync during idle time after app startup (defer to avoid contention)
     if (typeof window !== 'undefined' && 'requestIdleCallback' in window) {
@@ -604,7 +605,7 @@ class AutoBackupManager {
             'fm_local_auto_snapshot_meta',
             JSON.stringify({ updatedAt: now.toISOString(), totalItems })
           );
-        } catch {}
+        } catch (err) { logRecoveredError('autoBackupManager', err); }
         this.lastBackupTime = now;
         this.isDirty = false;
         return true;

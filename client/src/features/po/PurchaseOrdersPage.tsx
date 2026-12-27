@@ -168,13 +168,13 @@ const BulkMoveFolderControl: React.FC<BulkMoveFolderControlProps> = ({
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        className="h-[36px] px-3.5 rounded-full bg-white dark:bg-[#2c2c2e] hover:bg-[#f5f5f7] dark:hover:bg-[#3a3a3c] text-[#0066cc] dark:text-[#64d2ff] shadow-[0_1px_3px_rgba(0,0,0,0.06)] dark:shadow-[0_2px_6px_rgba(0,0,0,0.3)] text-[13px] font-semibold whitespace-nowrap inline-flex items-center gap-1.5 active:scale-[0.97] transition-[transform,background-color] duration-150 cursor-pointer shrink-0"
+        className="h-[36px] px-3.5 rounded-full bg-white dark:bg-[#2c2c2e] hover:bg-[#f5f5f7] dark:hover:bg-[#3a3a3c] text-[#0066cc] dark:text-[#64d2ff] shadow-[0_1px_3px_rgba(0,0,0,0.06)] dark:shadow-[0_2px_6px_rgba(0,0,0,0.3)] text-[13px] font-semibold whitespace-nowrap inline-flex items-center gap-1.5 active:scale-[0.97] transition-[transform,background-color] duration-hover cursor-pointer shrink-0"
       >
         <SFFolder size={14} className="shrink-0" />
         <span>Chuyển thư mục ({selectedCount})</span>
         <SFChevronDown
           size={11}
-          className={cn('shrink-0 transition-transform duration-150', open && 'rotate-180')}
+          className={cn('shrink-0 transition-transform duration-hover', open && 'rotate-180')}
         />
       </button>
 
@@ -1404,7 +1404,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
                       toast.error('Không thể hoàn tác chuyển thư mục');
                     });
                 }}
-                className="px-2.5 py-1 rounded-full bg-[#0071e3] hover:bg-[#0077ed] dark:bg-[#0a84ff] text-white text-[12px] font-semibold shrink-0 active:scale-95 transition-[background-color,transform] duration-150 cursor-pointer"
+                className="px-2.5 py-1 rounded-full bg-[#0071e3] hover:bg-[#0077ed] dark:bg-[#0a84ff] text-white text-[12px] font-semibold shrink-0 active:scale-95 transition-[background-color,transform] duration-hover cursor-pointer"
               >
                 Hoàn tác
               </button>
@@ -1864,10 +1864,10 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
                 <span
                   aria-hidden="true"
                   className={cn(
-                    'hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold tabular-nums whitespace-nowrap shrink-0 transition-colors duration-micro',
+                    'items-center px-2 py-0.5 rounded-full text-[11px] font-semibold tabular-nums whitespace-nowrap shrink-0 transition-colors duration-micro',
                     isActive
-                      ? activePillClass
-                      : 'bg-black/[0.045] dark:bg-white/[0.07] text-[#6e6e73] dark:text-[#a1a1a6] group-hover:bg-black/[0.07] dark:group-hover:bg-white/[0.11]'
+                      ? cn('inline-flex', activePillClass)
+                      : 'hidden sm:inline-flex bg-black/[0.045] dark:bg-white/[0.07] text-[#6e6e73] dark:text-[#a1a1a6] group-hover:bg-black/[0.07] dark:group-hover:bg-white/[0.11]'
                   )}
                 >
                   {isActive ? 'Đang lọc' : contextLabel}
@@ -2011,7 +2011,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
           <div className="h-1.5 w-full rounded-full bg-black/[0.06] dark:bg-white/[0.09] overflow-hidden">
             <div
               className={cn(
-                'h-full w-full rounded-full origin-left transition-[transform,background-color] duration-300 ease-smooth',
+                'h-full w-full rounded-full origin-left transition-[transform,background-color] duration-spatial ease-smooth',
                 !isUploading && uploadDoneCount === uploadQueue.length
                   ? uploadBatchOutcome === 'success'
                     ? 'bg-[#34c759] dark:bg-[#30d158]'
@@ -2250,7 +2250,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
               }
               title="Lọc nhanh các đơn chờ giao chưa được check xác nhận"
               className={cn(
-                'group h-9 inline-flex items-center gap-2 px-3.5 rounded-full text-[12.5px] font-medium whitespace-nowrap transform-gpu transition-[transform,opacity,background-color,border-color,color] duration-140 ease-spring active:duration-75 hover:scale-[1.015] active:scale-[0.96] cursor-pointer select-none touch-manipulation',
+                'group h-9 inline-flex items-center gap-2 px-3.5 rounded-full text-[12.5px] font-medium whitespace-nowrap transform-gpu transition-[transform,opacity,background-color,border-color,color] duration-hover ease-spring active:duration-press hover:scale-[1.015] active:scale-[0.96] cursor-pointer select-none touch-manipulation',
                 checkFilter === 'unchecked'
                   ? 'fm-tinted-pill-surface font-semibold'
                   : 'liquid-lens-pill text-[#1d1d1f] dark:text-[#f5f5f7]'
@@ -2264,7 +2264,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
               {filterCounts.uncheckedPending > 0 && (
                 <span
                   className={cn(
-                    'min-w-[18px] h-[18px] px-1.5 inline-flex items-center justify-center rounded-full text-[11px] font-semibold tabular-nums transition-[background-color,color] duration-140 ease-spring',
+                    'min-w-[18px] h-[18px] px-1.5 inline-flex items-center justify-center rounded-full text-[11px] font-semibold tabular-nums transition-[background-color,color] duration-hover ease-spring',
                     checkFilter === 'unchecked'
                       ? 'fm-tinted-pill-badge bg-[#0071e3]/15 dark:bg-[#2997ff]/20 text-[#0066cc] dark:text-[#64d2ff] group-hover:bg-white/20 group-hover:text-white'
                       : 'bg-black/[0.06] dark:bg-white/[0.11] text-[#555558] dark:text-[#d1d1d6]'
@@ -2287,7 +2287,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
             <button
               type="button"
               onClick={handleCollapseAllVendors}
-              className="inline-flex items-center min-h-[44px] sm:min-h-0 h-9 px-3 rounded-full liquid-lens-pill text-[12px] font-medium text-[#1d1d1f] dark:text-[#f5f5f7] transform-gpu transition-[transform,background-color,color] duration-140 ease-spring active:duration-75 hover:scale-[1.015] active:scale-[0.96] cursor-pointer whitespace-nowrap select-none touch-manipulation"
+              className="inline-flex items-center min-h-[44px] sm:min-h-0 h-9 px-3 rounded-full liquid-lens-pill text-[12px] font-medium text-[#1d1d1f] dark:text-[#f5f5f7] transform-gpu transition-[transform,background-color,color] duration-hover ease-spring active:duration-press hover:scale-[1.015] active:scale-[0.96] cursor-pointer whitespace-nowrap select-none touch-manipulation"
             >
               Thu gọn tất cả
             </button>
@@ -2428,7 +2428,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
             Đang tải danh sách đơn mua hàng...
           </div>
         ) : filteredOrders.length === 0 ? (
-          <div className="p-12 text-center animate-in fade-in duration-200">
+          <div className="p-12 text-center animate-in fade-in duration-popover">
             <div className="w-12 h-12 rounded-2xl bg-[#0071e3]/10 text-[#0071e3] dark:text-[#4da6ff] flex items-center justify-center mx-auto">
               <SFShippingboxFill size={22} />
             </div>

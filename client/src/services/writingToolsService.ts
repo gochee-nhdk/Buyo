@@ -39,6 +39,7 @@ import {
 } from './aiProviderRegistry';
 import { selectEligibleCredentials } from './aiResource/apiKeyScheduler';
 import { recordQuotaFailure, recordQuotaSuccess } from './aiResource/quotaScopeManager';
+import { logRecoveredError } from '@/lib/logger';
 
 export {
   API_KEY_HEALTH_EVENT,
@@ -640,7 +641,7 @@ export const discoverBestFlashModels = async (
       if (rawPreferred && isStableFlashGeminiModel(rawPreferred)) {
         preferred = rawPreferred;
       }
-    } catch {}
+    } catch (err) { logRecoveredError('writingToolsService', err); }
   }
 
   const fetchAndCacheModels = async (): Promise<string[] | null> => {

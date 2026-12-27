@@ -321,7 +321,7 @@ export const AppleListbox: React.FC<AppleListboxProps> = ({
                 }}
                 onClick={() => handleSelectOption(opt.value)}
                 className={cn(
-                  'w-full shrink-0 flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-[11px] text-[13px] tracking-[-0.01em] active:scale-[0.98] transition-[transform,background-color,color] duration-140 ease-spring cursor-pointer text-left',
+                  'w-full shrink-0 flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-[11px] text-[13px] tracking-[-0.01em] active:scale-[0.98] transition-[transform,background-color,color] duration-hover ease-spring cursor-pointer text-left',
                   isSelected
                     ? 'bg-[#0071e3]/[0.1] dark:bg-[#2997ff]/[0.18] text-[#0066cc] dark:text-[#4da6ff] font-semibold'
                     : isHighlighted
@@ -369,7 +369,7 @@ export const AppleListbox: React.FC<AppleListboxProps> = ({
             onMouseEnter={() => setHighlightedIndex(normalizedOptions.length)}
             onClick={handleSelectCustom}
             className={cn(
-              'w-full flex items-center gap-2 px-2.5 py-2 rounded-[11px] text-[13px] tracking-[-0.01em] active:scale-[0.98] transition-[transform,background-color,color] duration-140 ease-spring cursor-pointer text-left',
+              'w-full flex items-center gap-2 px-2.5 py-2 rounded-[11px] text-[13px] tracking-[-0.01em] active:scale-[0.98] transition-[transform,background-color,color] duration-hover ease-spring cursor-pointer text-left',
               isCustomSelected
                 ? 'bg-[#0071e3]/[0.1] dark:bg-[#2997ff]/[0.18] text-[#0066cc] dark:text-[#4da6ff] font-semibold'
                 : highlightedIndex === normalizedOptions.length
@@ -451,7 +451,7 @@ export const AppleListbox: React.FC<AppleListboxProps> = ({
         : popoverContent}
 
       {error && (
-        <p id={errorId} role="alert" className="text-[11.5px] text-[#d70015] dark:text-[#ff6961] font-medium mt-1 animate-in fade-in duration-150">
+        <p id={errorId} role="alert" className="text-[11.5px] text-[#d70015] dark:text-[#ff6961] font-medium mt-1 animate-in fade-in duration-hover">
           {error}
         </p>
       )}

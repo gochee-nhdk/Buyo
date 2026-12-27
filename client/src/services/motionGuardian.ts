@@ -1,4 +1,5 @@
 import { motionTokens } from '../lib/motion';
+import { logRecoveredError } from '@/lib/logger';
 
 /**
  * ==============================================================================
@@ -47,7 +48,7 @@ export function triggerLiquidSpringClick(target: HTMLElement | null): void {
         fill: 'none',
       }
     );
-  } catch {}
+  } catch (err) { logRecoveredError('motionGuardian', err); }
 }
 
 export const motionGuardian = new MotionGuardianAgent();

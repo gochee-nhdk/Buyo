@@ -113,7 +113,7 @@ export const QuickNoteVoiceBar: React.FC<QuickNoteVoiceBarProps> = ({
                 return (
                   <span
                     key={idx}
-                    className="w-[3px] h-4 rounded-full bg-[#0071e3] dark:bg-[#2997ff] origin-center transition-transform duration-75 ease-out transform-gpu will-change-transform"
+                    className="w-[3px] h-4 rounded-full bg-[#0071e3] dark:bg-[#2997ff] origin-center transition-transform duration-press ease-out transform-gpu will-change-transform"
                     style={{ transform: `scaleY(${scaleY.toFixed(2)})` }}
                   />
                 );

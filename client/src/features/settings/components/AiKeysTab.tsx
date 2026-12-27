@@ -573,7 +573,7 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
             <div
               key={id}
               title={cap.detail}
-              className="flex flex-col justify-between gap-2 h-full px-3.5 py-3 rounded-[16px] bg-black/[0.025] dark:bg-white/[0.04] transition-colors duration-180"
+              className="flex flex-col justify-between gap-2 h-full px-3.5 py-3 rounded-[16px] bg-black/[0.025] dark:bg-white/[0.04] transition-colors duration-popover"
             >
               <div className="flex items-center justify-between gap-2 min-w-0">
                 <span className="text-[13px] font-semibold tracking-[-0.01em] text-[#1d1d1f] dark:text-[#f5f5f7] truncate">
@@ -710,7 +710,7 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
                 <div
                   key={item.id}
                   className={cn(
-                    'px-4 py-3.5 transition-colors duration-150',
+                    'px-4 py-3.5 transition-colors duration-hover',
                     isPrimary && 'bg-[#0071e3]/[0.025] dark:bg-[#0a84ff]/[0.05]',
                     !item.isActive && 'opacity-55',
                   )}
@@ -809,7 +809,7 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
                           type="button"
                           onClick={() => handleTestSingleGeminiKey(item)}
                           disabled={isTesting}
-                          className="touch-manipulation min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 sm:w-[30px] sm:h-[30px] rounded-full flex items-center justify-center bg-black/[0.045] dark:bg-white/[0.08] hover:bg-black/[0.09] dark:hover:bg-white/[0.14] text-[#1d1d1f] dark:text-white transition-[transform,opacity,background-color] duration-150 ease-spring active:scale-95 cursor-pointer disabled:opacity-45"
+                          className="touch-manipulation min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 sm:w-[30px] sm:h-[30px] rounded-full flex items-center justify-center bg-black/[0.045] dark:bg-white/[0.08] hover:bg-black/[0.09] dark:hover:bg-white/[0.14] text-[#1d1d1f] dark:text-white transition-[transform,opacity,background-color] duration-hover ease-spring active:scale-95 cursor-pointer disabled:opacity-45"
                           title="Kiểm tra khóa này ngay"
                           aria-label="Kiểm tra khóa này ngay"
                         >
@@ -823,7 +823,7 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
                               triggerLiquidSpringClick(e.currentTarget);
                               handleSetPrimaryGeminiKey(item.id);
                             }}
-                            className="touch-manipulation min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 sm:w-[30px] sm:h-[30px] rounded-full flex items-center justify-center bg-[#0071e3]/10 hover:bg-[#0071e3]/18 text-[#0071e3] dark:text-[#2997ff] transition-[transform,background-color] duration-150 ease-spring active:scale-95 cursor-pointer"
+                            className="touch-manipulation min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 sm:w-[30px] sm:h-[30px] rounded-full flex items-center justify-center bg-[#0071e3]/10 hover:bg-[#0071e3]/18 text-[#0071e3] dark:text-[#2997ff] transition-[transform,background-color] duration-hover ease-spring active:scale-95 cursor-pointer"
                             title="Đặt làm khóa mặc định"
                             aria-label="Đặt làm khóa mặc định"
                           >
@@ -843,7 +843,7 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
                         <button
                           type="button"
                           onClick={() => setKeyToDelete({ id: item.id, name: item.name })}
-                          className="touch-manipulation ml-auto sm:ml-2 min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 sm:w-[30px] sm:h-[30px] rounded-full text-[#86868b] hover:text-[#ff383c] hover:bg-red-500/10 flex items-center justify-center transition-[transform,background-color,color] duration-150 ease-spring active:scale-95 cursor-pointer"
+                          className="touch-manipulation ml-auto sm:ml-2 min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 sm:w-[30px] sm:h-[30px] rounded-full text-[#86868b] hover:text-[#ff383c] hover:bg-red-500/10 flex items-center justify-center transition-[transform,background-color,color] duration-hover ease-spring active:scale-95 cursor-pointer"
                           title="Xóa khóa này"
                           aria-label="Xóa khóa này"
                         >
@@ -865,7 +865,7 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
                             }
                           });
                         }}
-                        className="touch-manipulation inline-flex items-center gap-1.5 h-[30px] px-2.5 rounded-lg font-mono text-[11.5px] text-[#1d1d1f] dark:text-[#f5f5f7] bg-black/[0.045] dark:bg-white/[0.08] hover:bg-black/[0.08] dark:hover:bg-white/[0.13] transition-[background-color,transform] duration-150 ease-spring active:scale-[0.98] cursor-pointer max-w-full overflow-hidden"
+                        className="touch-manipulation inline-flex items-center gap-1.5 h-[30px] px-2.5 rounded-lg font-mono text-[11.5px] text-[#1d1d1f] dark:text-[#f5f5f7] bg-black/[0.045] dark:bg-white/[0.08] hover:bg-black/[0.08] dark:hover:bg-white/[0.13] transition-[background-color,transform] duration-hover ease-spring active:scale-[0.98] cursor-pointer max-w-full overflow-hidden"
                         title="Nhấp để sao chép khóa API (tự xóa sau 45s)"
                         aria-label="Sao chép khóa API"
                       >
@@ -929,7 +929,7 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
                 target="_blank"
                 rel="noopener noreferrer"
                 title="Mở trang quản lý khóa API của nhà cung cấp"
-                className="touch-manipulation inline-flex items-center gap-1.5 whitespace-nowrap text-[11.5px] font-medium px-2.5 py-1 rounded-full bg-[#0071e3]/[0.08] hover:bg-[#0071e3]/[0.14] text-[#0071e3] dark:text-[#2997ff] transition-[background-color,transform] duration-180 ease-spring active:scale-95"
+                className="touch-manipulation inline-flex items-center gap-1.5 whitespace-nowrap text-[11.5px] font-medium px-2.5 py-1 rounded-full bg-[#0071e3]/[0.08] hover:bg-[#0071e3]/[0.14] text-[#0071e3] dark:text-[#2997ff] transition-[background-color,transform] duration-popover ease-spring active:scale-95"
               >
                 <SFKey size={11.5} />
                 <span>{confirmedProviderDef?.docsUrl ? `${confirmedProviderDef.shortLabel} Console ↗` : 'Lấy API Key ↗'}</span>
@@ -1019,7 +1019,7 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
               <div
                 aria-live="polite"
                 className={cn(
-                  'rounded-2xl px-3.5 py-2.5 text-[12px] space-y-2.5 transition-colors duration-180',
+                  'rounded-2xl px-3.5 py-2.5 text-[12px] space-y-2.5 transition-colors duration-popover',
                   isDiscovering
                     ? 'bg-[#0071e3]/[0.05] dark:bg-[#0a84ff]/[0.08] border-[#0071e3]/20 dark:border-[#0a84ff]/25 text-[#1d1d1f] dark:text-[#f5f5f7]'
                     : discoveryResult?.matched && discoveryResult.status === 'quota_exceeded'
@@ -1091,7 +1091,7 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
                     <button
                       type="button"
                       onClick={() => setDiscoverRetryNonce((n) => n + 1)}
-                      className="touch-manipulation inline-flex items-center gap-1.5 h-7 px-3 rounded-full bg-amber-600/12 dark:bg-amber-400/16 hover:bg-amber-600/20 dark:hover:bg-amber-400/24 text-[11.5px] font-semibold text-[#7d4900] dark:text-[#ffd479] transition-[background-color,transform] duration-150 ease-spring active:scale-95 cursor-pointer"
+                      className="touch-manipulation inline-flex items-center gap-1.5 h-7 px-3 rounded-full bg-amber-600/12 dark:bg-amber-400/16 hover:bg-amber-600/20 dark:hover:bg-amber-400/24 text-[11.5px] font-semibold text-[#7d4900] dark:text-[#ffd479] transition-[background-color,transform] duration-hover ease-spring active:scale-95 cursor-pointer"
                     >
                       <SFArrowClockwise size={11.5} />
                       <span>Thử dò lại</span>
@@ -1099,7 +1099,7 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
                     <button
                       type="button"
                       onClick={() => setShowAdvancedPanel(true)}
-                      className="touch-manipulation inline-flex items-center gap-1.5 h-7 px-3 rounded-full bg-black/[0.06] dark:bg-white/[0.1] hover:bg-black/[0.1] dark:hover:bg-white/[0.16] text-[11.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] transition-[background-color,transform] duration-150 ease-spring active:scale-95 cursor-pointer"
+                      className="touch-manipulation inline-flex items-center gap-1.5 h-7 px-3 rounded-full bg-black/[0.06] dark:bg-white/[0.1] hover:bg-black/[0.1] dark:hover:bg-white/[0.16] text-[11.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] transition-[background-color,transform] duration-hover ease-spring active:scale-95 cursor-pointer"
                     >
                       <SFGlobe size={11.5} />
                       <span>Chọn thủ công / Nhập URL</span>

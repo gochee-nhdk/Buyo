@@ -3,6 +3,7 @@ import { useSecurityStore } from '@/stores/security-store';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
 import { SFShieldFill, SFLock, SFDeleteLeft, SFEye, SFEyeSlash } from 'sf-symbols-lib';
 import toast from 'react-hot-toast';
+import { logRecoveredError } from '@/lib/logger';
 
 function formatLockoutCountdown(totalSeconds: number): string {
   const mins = Math.floor(totalSeconds / 60);
@@ -150,7 +151,7 @@ export const LocalLockScreen: React.FC = () => {
       if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
         try {
           navigator.vibrate([40, 50, 40]);
-        } catch {}
+        } catch (err) { logRecoveredError('LocalLockScreen', err); }
       }
 
       // Tactile reset: stop shake and clear digits, but keep error message visible until next keystroke
@@ -174,7 +175,7 @@ export const LocalLockScreen: React.FC = () => {
     if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
       try {
         navigator.vibrate(10);
-      } catch {}
+      } catch (err) { logRecoveredError('LocalLockScreen', err); }
     }
 
     const nextPin = pin + digit;
@@ -190,7 +191,7 @@ export const LocalLockScreen: React.FC = () => {
     if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
       try {
         navigator.vibrate(8);
-      } catch {}
+      } catch (err) { logRecoveredError('LocalLockScreen', err); }
     }
     setPin((prev) => prev.slice(0, -1));
     setIsError(false);
@@ -247,7 +248,7 @@ export const LocalLockScreen: React.FC = () => {
             inputRef.current?.focus();
           }
         }}
-        className={`apple-modal-enter w-full max-w-[356px] bg-white dark:bg-[#1c1c1e] rounded-[26px] shadow-fm-modal p-6 text-center space-y-4 relative cursor-default outline-none transition-colors duration-200 ${
+        className={`apple-modal-enter w-full max-w-[356px] bg-white dark:bg-[#1c1c1e] rounded-[26px] shadow-fm-modal p-6 text-center space-y-4 relative cursor-default outline-none transition-colors duration-popover ${
           isShaking ? 'apple-shake border-[#d70015]/60 ring-2 ring-[#d70015]/30' : ''
         }`}
       >
@@ -263,7 +264,7 @@ export const LocalLockScreen: React.FC = () => {
             id="local-lock-screen-status"
             role={isError || isLockedOut ? 'alert' : 'status'}
             aria-live={isError || isLockedOut ? 'assertive' : 'polite'}
-            className="text-[12px] min-h-[18px] transition-colors duration-150"
+            className="text-[12px] min-h-[18px] transition-colors duration-hover"
           >
             {isLockedOut ? (
               <span className="text-[#d70015] dark:text-[#ff6961] font-medium">
@@ -309,7 +310,7 @@ export const LocalLockScreen: React.FC = () => {
                   setIsError(false);
                 }}
                 placeholder="Nhập mật khẩu bảo vệ..."
-                className="w-full pl-3.5 pr-10 py-2.5 rounded-[14px] text-[16px] sm:text-[14px] bg-[#f5f5f7] dark:bg-white/[0.08] text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#6e6e73] dark:placeholder:text-[#98989f] outline-none focus:outline-none focus:ring-3 focus:ring-[#0071e3]/20 disabled:opacity-45 transition-colors duration-150"
+                className="w-full pl-3.5 pr-10 py-2.5 rounded-[14px] text-[16px] sm:text-[14px] bg-[#f5f5f7] dark:bg-white/[0.08] text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#6e6e73] dark:placeholder:text-[#98989f] outline-none focus:outline-none focus:ring-3 focus:ring-[#0071e3]/20 disabled:opacity-45 transition-colors duration-hover"
                 aria-label="Nhập mật khẩu mở khóa"
                 aria-invalid={isError ? 'true' : undefined}
                 aria-describedby="local-lock-screen-status"
@@ -317,7 +318,7 @@ export const LocalLockScreen: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setShowPassphrase((v) => !v)}
-                className="absolute right-2 inset-y-0 my-auto w-8 h-8 rounded-full flex items-center justify-center text-[#6e6e73] dark:text-[#a1a1a6] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/[0.06] dark:hover:bg-white/[0.1] active:scale-95 transition-[transform,background-color,color] duration-150 ease-spring cursor-pointer touch-manipulation"
+                className="absolute right-2 inset-y-0 my-auto w-8 h-8 rounded-full flex items-center justify-center text-[#6e6e73] dark:text-[#a1a1a6] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/[0.06] dark:hover:bg-white/[0.1] active:scale-95 transition-[transform,background-color,color] duration-hover ease-spring cursor-pointer touch-manipulation"
                 title={showPassphrase ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
                 aria-label={showPassphrase ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
               >
@@ -339,7 +340,7 @@ export const LocalLockScreen: React.FC = () => {
               return (
                 <div
                   key={i}
-                  className={`w-4 h-4 rounded-full transition-[transform,opacity,background-color,border-color,color] duration-200 ease-spring ${
+                  className={`w-4 h-4 rounded-full transition-[transform,opacity,background-color,border-color,color] duration-popover ease-spring ${
                     isError
                       ? 'bg-rose-500 shadow-xs scale-110'
                       : isFilled

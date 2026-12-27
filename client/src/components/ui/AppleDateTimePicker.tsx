@@ -312,7 +312,7 @@ export const AppleDateTimePicker: React.FC<AppleDateTimePickerProps> = ({
       ) : (
         <div
           onWheel={handleMonthWheel}
-          className="animate-in fade-in duration-140 ease-spring"
+          className="animate-in fade-in duration-hover ease-spring"
           title="Cuộn chuột để chuyển tháng"
         >
           <AppleCalendarWeekdayRow />
@@ -430,7 +430,7 @@ export const AppleDateTimePicker: React.FC<AppleDateTimePickerProps> = ({
           <button
             type="button"
             onClick={() => setIsOpen(false)}
-            className="h-9 px-4 rounded-full text-[13px] font-semibold bg-[#0071e3] hover:bg-[#0077ed] text-white transition-[transform,background-color] duration-180 ease-spring cursor-pointer shadow-[0_2px_8px_rgba(0,113,227,0.28)] active:scale-95 shrink-0"
+            className="h-9 px-4 rounded-full text-[13px] font-semibold bg-[#0071e3] hover:bg-[#0077ed] text-white transition-[transform,background-color] duration-popover ease-spring cursor-pointer shadow-[0_2px_8px_rgba(0,113,227,0.28)] active:scale-95 shrink-0"
           >
             Xong
           </button>
@@ -486,7 +486,7 @@ export const AppleDateTimePicker: React.FC<AppleDateTimePickerProps> = ({
         <SFChevronDown
           size={14}
           className={cn(
-            'text-[#6e6e73] dark:text-[#a1a1a6] transition-transform duration-260 ease-spring shrink-0 ml-2',
+            'text-[#6e6e73] dark:text-[#a1a1a6] transition-transform duration-spatial ease-spring shrink-0 ml-2',
             isOpen && 'rotate-180 text-[#0066cc] dark:text-[#4da6ff]'
           )}
         />

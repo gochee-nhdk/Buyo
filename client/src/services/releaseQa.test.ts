@@ -1131,7 +1131,8 @@ async function runTests() {
     'utf8'
   );
   assert(
-    poFolderModalSrc.includes('bg-[#34c759] dark:bg-[#30d158]') &&
+    poFolderModalSrc.includes('<AppleSwitch') &&
+      !poFolderModalSrc.includes('role="switch"') &&
       !poFolderModalSrc.includes("pinned ? 'bg-[#0071e3]") &&
       !poFolderBarSrc.includes('stat.urgent > 0') &&
       poFolderBarSrc.includes('border-0 shadow-[0_1px_3px_rgba(15,23,42,0.06)]') &&
@@ -1139,7 +1140,7 @@ async function runTests() {
       quickNoteSrc.includes('(showCameraModal || hasOpenedCameraModal)') &&
       cameraModalSrc.includes('closeCleanupTimerRef') &&
       cameraModalSrc.includes('border-0 shadow-fm-modal'),
-    '17.11 (Buyo 5-Point UI/Motion Polish): Apple Green switch in POFolderModal, borderless POFolderBar pills without urgent red dot, shortened Tạo PO CTA, and 120fps QuickNoteCameraModal exit animation locked'
+    '17.11 (Buyo 5-Point UI/Motion Polish): Canonical AppleSwitch in POFolderModal, borderless POFolderBar pills without urgent red dot, shortened Tạo PO CTA, and 120fps QuickNoteCameraModal exit animation locked'
   );
 
   console.log('\n=== ALL COMMERCIAL RELEASE QA UNIT TESTS PASSED! ===');

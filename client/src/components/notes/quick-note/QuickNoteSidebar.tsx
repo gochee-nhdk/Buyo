@@ -54,7 +54,7 @@ export const QuickNoteSidebar: React.FC<QuickNoteSidebarProps> = React.memo(
           aria-hidden="true"
           onClick={onClose}
           className={cn(
-            'absolute inset-0 z-20 bg-black/[0.16] dark:bg-black/45 transition-opacity duration-200',
+            'absolute inset-0 z-20 bg-black/[0.16] dark:bg-black/45 transition-opacity duration-popover',
             isExiting ? 'opacity-0 pointer-events-none' : 'opacity-100 pointer-events-auto'
           )}
         />
@@ -82,7 +82,7 @@ export const QuickNoteSidebar: React.FC<QuickNoteSidebarProps> = React.memo(
                 <button
                   type="button"
                   onClick={() => onCreateNewNote(editorMode === 'checklist' ? 'checklist' : 'note')}
-                  className="w-9 h-9 sm:w-7 sm:h-7 rounded-lg flex items-center justify-center text-[#0071e3] dark:text-[#2997ff] hover:bg-[#0071e3]/10 dark:hover:bg-[#0A84FF]/15 transition-[transform,background-color] duration-150 ease-spring cursor-pointer active:scale-92"
+                  className="w-11 h-11 sm:w-7 sm:h-7 rounded-lg flex items-center justify-center text-fm-accent hover:bg-[#0071e3]/10 dark:hover:bg-[#0A84FF]/15 transition-[transform,background-color] duration-hover ease-spring cursor-pointer active:scale-92 touch-manipulation"
                   title={editorMode === 'checklist' ? 'Tạo danh sách việc mới' : 'Tạo ghi chú mới'}
                   aria-label={editorMode === 'checklist' ? 'Tạo danh sách việc mới' : 'Tạo ghi chú mới'}
                 >
@@ -92,7 +92,7 @@ export const QuickNoteSidebar: React.FC<QuickNoteSidebarProps> = React.memo(
                 <button
                   type="button"
                   onClick={onClose}
-                  className="w-9 h-9 sm:w-7 sm:h-7 rounded-lg flex items-center justify-center text-[#6e6e73] dark:text-[#98989f] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/[0.06] dark:hover:bg-white/10 active:scale-92 transition-[transform,background-color,color] duration-150 ease-spring touch-manipulation cursor-pointer"
+                  className="w-11 h-11 sm:w-7 sm:h-7 rounded-lg flex items-center justify-center text-fm-textSecondary hover:text-fm-textPrimary hover:bg-black/[0.06] dark:hover:bg-white/10 active:scale-92 transition-[transform,background-color,color] duration-hover ease-spring touch-manipulation cursor-pointer"
                   title="Đóng danh sách"
                   aria-label="Đóng danh sách"
                 >
@@ -111,14 +111,14 @@ export const QuickNoteSidebar: React.FC<QuickNoteSidebarProps> = React.memo(
                 placeholder={editorMode === 'checklist' ? 'Tìm danh sách việc' : 'Tìm ghi chú'}
                 value={searchTerm}
                 onChange={(e) => onSearchChange(e.target.value)}
-                className="w-full h-9 sm:h-8 pl-8 pr-7 rounded-[9px] text-[16px] sm:text-[12.5px] bg-black/[0.045] dark:bg-white/[0.08] border border-transparent focus:bg-white dark:focus:bg-[#26262c] focus:border-[#0071e3]/50 dark:focus:border-[#2997ff]/50 focus:ring-2 focus:ring-[#0071e3]/15 focus:outline-none text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#86868b] transition-[background-color,border-color] duration-150"
+                className="w-full h-9 sm:h-8 pl-8 pr-7 rounded-[9px] text-[16px] sm:text-[12.5px] bg-black/[0.045] dark:bg-white/[0.08] border border-transparent focus:bg-white dark:focus:bg-[#26262c] focus:border-[#0071e3]/50 dark:focus:border-[#2997ff]/50 focus:ring-2 focus:ring-[#0071e3]/15 focus:outline-none text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#86868b] transition-[background-color,border-color] duration-hover"
               />
               {searchTerm && (
                 <button
                   type="button"
                   onClick={() => onSearchChange('')}
                   aria-label="Xóa từ khóa tìm kiếm"
-                  className="w-4 h-4 rounded-full bg-black/[0.12] dark:bg-white/[0.16] hover:bg-black/[0.18] dark:hover:bg-white/[0.24] text-[#555558] dark:text-[#d1d1d6] flex items-center justify-center absolute right-2 inset-y-0 my-auto cursor-pointer active:scale-90 transition-[transform,background-color,color] duration-150 ease-spring"
+                  className="w-4 h-4 rounded-full bg-black/[0.12] dark:bg-white/[0.16] hover:bg-black/[0.18] dark:hover:bg-white/[0.24] text-[#555558] dark:text-[#d1d1d6] flex items-center justify-center absolute right-2 inset-y-0 my-auto cursor-pointer active:scale-90 transition-[transform,background-color,color] duration-hover ease-spring"
                 >
                   <SFXmark size={9} />
                 </button>
@@ -190,7 +190,7 @@ export const QuickNoteSidebar: React.FC<QuickNoteSidebarProps> = React.memo(
                         onSelectNote(note.id);
                       }
                     }}
-                    className={`list-row-perf group relative px-3 py-2.5 rounded-[10px] cursor-pointer transition-[background-color] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5AC8FA] ${
+                    className={`list-row-perf group relative px-3 py-2.5 rounded-[10px] cursor-pointer transition-[background-color] duration-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5AC8FA] ${
                       isSelected
                         ? 'bg-[#0071e3]/[0.11] dark:bg-[#0A84FF]/[0.20]'
                         : 'hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'
@@ -221,10 +221,11 @@ export const QuickNoteSidebar: React.FC<QuickNoteSidebarProps> = React.memo(
                                 e.stopPropagation();
                                 onToggleLockNote(note.id, isUnlocked);
                               }}
-                              className={`w-5 h-5 rounded-md flex items-center justify-center transition-[opacity,background-color,color] duration-150 cursor-pointer ${
+                              aria-label={isUnlocked ? 'Khóa lại ghi chú' : 'Mở khóa ghi chú'}
+                              className={`min-w-[44px] min-h-[44px] -my-2 sm:my-0 sm:min-w-0 sm:min-h-0 sm:w-6 sm:h-6 rounded-md flex items-center justify-center transition-[opacity,background-color,color,transform] duration-hover ease-spring cursor-pointer active:scale-90 touch-manipulation ${
                                 isUnlocked
                                   ? 'text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/12'
-                                  : 'text-[#0071e3] dark:text-[#2997ff] hover:bg-[#0071e3]/12'
+                                  : 'text-fm-accent hover:bg-[#0071e3]/12'
                               }`}
                               title={
                                 isUnlocked
@@ -232,7 +233,7 @@ export const QuickNoteSidebar: React.FC<QuickNoteSidebarProps> = React.memo(
                                   : 'Đang khóa - Nhấp để nhập mã PIN mở khóa'
                               }
                             >
-                              {isUnlocked ? <SFLockOpen size={11.5} /> : <SFLock size={11.5} />}
+                              {isUnlocked ? <SFLockOpen size={12.5} /> : <SFLock size={12.5} />}
                             </button>
                           )}
 
@@ -243,14 +244,14 @@ export const QuickNoteSidebar: React.FC<QuickNoteSidebarProps> = React.memo(
                               onTogglePinNote(note.id);
                             }}
                             aria-label={note.pinned ? 'Bỏ ghim ghi chú' : 'Ghim ghi chú lên đầu'}
-                            className={`w-5 h-5 rounded-md flex items-center justify-center transition-[opacity,background-color,color,transform] duration-150 cursor-pointer active:scale-90 ${
+                            className={`min-w-[44px] min-h-[44px] -my-2 sm:my-0 sm:min-w-0 sm:min-h-0 sm:w-6 sm:h-6 rounded-md flex items-center justify-center transition-[opacity,background-color,color,transform] duration-hover ease-spring cursor-pointer active:scale-90 touch-manipulation ${
                               note.pinned
                                 ? 'text-amber-500 dark:text-amber-400 hover:bg-amber-500/12 opacity-100'
-                                : 'text-[#86868b] hover:text-amber-500 hover:bg-black/[0.06] dark:hover:bg-white/10 opacity-0 group-hover:opacity-100'
+                                : 'text-fm-textTertiary hover:text-amber-500 hover:bg-black/[0.06] dark:hover:bg-white/10 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 [@media(pointer:coarse)]:opacity-100'
                             }`}
                             title={note.pinned ? 'Bỏ ghim' : 'Ghim lên đầu'}
                           >
-                            <SFPin size={11.5} className={note.pinned ? 'fill-amber-500' : ''} />
+                            <SFPin size={12.5} className={note.pinned ? 'fill-amber-500' : ''} />
                           </button>
 
                           <button
@@ -263,10 +264,10 @@ export const QuickNoteSidebar: React.FC<QuickNoteSidebarProps> = React.memo(
                               });
                             }}
                             aria-label="Xóa ghi chú"
-                            className="w-5 h-5 rounded-md flex items-center justify-center text-[#86868b] hover:text-rose-500 dark:hover:text-rose-400 hover:bg-rose-500/10 opacity-0 group-hover:opacity-100 transition-[opacity,background-color,color,transform] duration-150 cursor-pointer active:scale-90"
+                            className="min-w-[44px] min-h-[44px] -my-2 sm:my-0 sm:min-w-0 sm:min-h-0 sm:w-6 sm:h-6 rounded-md flex items-center justify-center text-fm-textTertiary hover:text-rose-500 dark:hover:text-rose-400 hover:bg-rose-500/10 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 [@media(pointer:coarse)]:opacity-100 transition-[opacity,background-color,color,transform] duration-hover ease-spring cursor-pointer active:scale-90 touch-manipulation"
                             title="Xóa ghi chú"
                           >
-                            <SFTrash size={11.5} />
+                            <SFTrash size={12.5} />
                           </button>
                         </div>
                       </div>

@@ -416,9 +416,9 @@ export const POMobileCard: React.FC<PORowProps> = React.memo(
               type="button"
               disabled={isBusy}
               onClick={(e) => onQuickMarkReceived(e, po)}
-              className="group/btn inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full text-[12px] font-semibold bg-emerald-500/14 dark:bg-emerald-500/20 text-[#047857] dark:text-[#34d399] hover:bg-emerald-600 dark:hover:bg-emerald-500 hover:text-white active:scale-[0.96] transition-[background-color,color,transform] duration-200 ease-spring disabled:opacity-60 cursor-pointer"
+              className="group/btn inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full text-[12px] font-semibold bg-emerald-500/14 dark:bg-emerald-500/20 text-[#047857] dark:text-[#34d399] hover:bg-emerald-600 dark:hover:bg-emerald-500 hover:text-white active:scale-[0.96] transition-[background-color,color,transform] duration-popover ease-spring disabled:opacity-60 cursor-pointer"
             >
-              <SFCheckmark size={11} className="transition-transform duration-200 ease-spring group-hover/btn:scale-110" />
+              <SFCheckmark size={11} className="transition-transform duration-popover ease-spring group-hover/btn:scale-110" />
               <span>Đã nhận</span>
             </button>
             <button
@@ -427,16 +427,16 @@ export const POMobileCard: React.FC<PORowProps> = React.memo(
               aria-pressed={isUnreceivedChecked}
               onClick={(e) => onToggleUnreceivedChecked(e, po)}
               className={cn(
-                'group/btn inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full text-[12px] font-semibold active:scale-[0.96] transition-[background-color,color,transform] duration-200 ease-spring disabled:opacity-60 cursor-pointer',
+                'group/btn inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full text-[12px] font-semibold active:scale-[0.96] transition-[background-color,color,transform] duration-popover ease-spring disabled:opacity-60 cursor-pointer',
                 isUnreceivedChecked
                   ? 'bg-amber-500/14 dark:bg-amber-500/20 text-[#b45309] dark:text-[#fbbf24] hover:bg-amber-600 dark:hover:bg-amber-500 hover:text-white'
                   : 'bg-[#eceef2] dark:bg-[#2e2e36] text-[#3a3a3c] dark:text-[#d1d1d6] hover:bg-amber-500/14 dark:hover:bg-amber-500/22 hover:text-[#b45309] dark:hover:text-[#fbbf24]'
               )}
             >
               {isUnreceivedChecked ? (
-                <SFCheckmark size={11} className="transition-transform duration-200 ease-spring group-hover/btn:scale-110" />
+                <SFCheckmark size={11} className="transition-transform duration-popover ease-spring group-hover/btn:scale-110" />
               ) : (
-                <SFClockFill size={11} className="transition-transform duration-200 ease-spring group-hover/btn:scale-110 group-hover/btn:-rotate-12" />
+                <SFClockFill size={11} className="transition-transform duration-popover ease-spring group-hover/btn:scale-110 group-hover/btn:-rotate-12" />
               )}
               <span>{isUnreceivedChecked ? 'Đã check' : 'Chưa check'}</span>
             </button>

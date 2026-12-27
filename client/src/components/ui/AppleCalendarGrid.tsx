@@ -155,7 +155,7 @@ export const AppleCalendarHeader: React.FC<AppleCalendarHeaderProps> = ({
       <SFChevronDown
         size={11}
         className={cn(
-          'text-[#0071e3] dark:text-[#4da6ff] transition-transform duration-180 ease-spring',
+          'text-[#0071e3] dark:text-[#4da6ff] transition-transform duration-popover ease-spring',
           isMonthYearPickerOpen && 'rotate-180'
         )}
       />
@@ -199,7 +199,7 @@ export const AppleCalendarMonthYearPicker: React.FC<AppleCalendarMonthYearPicker
   minYear = 2015,
   maxYear = 2045,
 }) => (
-  <div className="space-y-2.5 py-1 animate-in fade-in duration-150">
+  <div className="space-y-2.5 py-1 animate-in fade-in duration-hover">
     {/* Inline Year Stepper */}
     <div className="flex items-center justify-between px-1 py-1 rounded-[12px] bg-[#f2f2f7] dark:bg-[#2c2c2e]">
       <button

@@ -169,7 +169,7 @@ export const FilePreviewLightbox: React.FC<FilePreviewLightboxProps> = React.mem
                         createdAt: new Date().toISOString(),
                       });
                     }}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#0071e3]/10 hover:bg-[#0071e3]/18 text-[#0071e3] dark:text-[#409cff] text-[12px] font-medium transition-[transform,background-color,color] duration-150 ease-spring active:scale-[0.96] cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#0071e3]/10 hover:bg-[#0071e3]/18 text-[#0071e3] dark:text-[#409cff] text-[12px] font-medium transition-[transform,background-color,color] duration-hover ease-spring active:scale-[0.96] cursor-pointer"
                     title="Chỉnh sửa hình ảnh"
                   >
                     <SFPencil size={13} />
@@ -180,7 +180,7 @@ export const FilePreviewLightbox: React.FC<FilePreviewLightboxProps> = React.mem
                 <button
                   type="button"
                   onClick={() => triggerDownload(currentFilePreview)}
-                  className="w-8 h-8 rounded-full flex items-center justify-center bg-black/[0.04] dark:bg-white/[0.08] hover:bg-black/[0.09] dark:hover:bg-white/[0.14] text-[#48484a] dark:text-[#ebebf5] hover:text-[#1d1d1f] dark:hover:text-white transition-[transform,background-color,color] duration-150 ease-spring active:scale-90 cursor-pointer"
+                  className="w-8 h-8 rounded-full flex items-center justify-center bg-black/[0.04] dark:bg-white/[0.08] hover:bg-black/[0.09] dark:hover:bg-white/[0.14] text-[#48484a] dark:text-[#ebebf5] hover:text-[#1d1d1f] dark:hover:text-white transition-[transform,background-color,color] duration-hover ease-spring active:scale-90 cursor-pointer"
                   title="Tải xuống tệp gốc"
                   aria-label="Tải xuống tệp gốc"
                 >
@@ -196,7 +196,7 @@ export const FilePreviewLightbox: React.FC<FilePreviewLightboxProps> = React.mem
                       currentFilePreview.fileId
                     )
                   }
-                  className="w-8 h-8 rounded-full flex items-center justify-center bg-[#ff3b30]/10 hover:bg-[#ff3b30]/18 text-[#ff3b30] dark:text-[#ff453a] transition-[transform,background-color,color] duration-150 ease-spring active:scale-90 cursor-pointer"
+                  className="w-8 h-8 rounded-full flex items-center justify-center bg-[#ff3b30]/10 hover:bg-[#ff3b30]/18 text-[#ff3b30] dark:text-[#ff453a] transition-[transform,background-color,color] duration-hover ease-spring active:scale-90 cursor-pointer"
                   title="Xóa tệp đính kèm này"
                   aria-label="Xóa tệp đính kèm này"
                 >
@@ -206,7 +206,7 @@ export const FilePreviewLightbox: React.FC<FilePreviewLightboxProps> = React.mem
                 <button
                   type="button"
                   onClick={onToggleFullscreen}
-                  className="w-8 h-8 rounded-full flex items-center justify-center bg-black/[0.04] dark:bg-white/[0.08] hover:bg-black/[0.09] dark:hover:bg-white/[0.14] text-[#48484a] dark:text-[#ebebf5] transition-[transform,background-color,color] duration-150 ease-spring active:scale-95 transform-gpu cursor-pointer"
+                  className="w-8 h-8 rounded-full flex items-center justify-center bg-black/[0.04] dark:bg-white/[0.08] hover:bg-black/[0.09] dark:hover:bg-white/[0.14] text-[#48484a] dark:text-[#ebebf5] transition-[transform,background-color,color] duration-hover ease-spring active:scale-95 transform-gpu cursor-pointer"
                   title={isPreviewFullscreen ? 'Thu gọn cửa sổ' : 'Phóng to toàn màn hình'}
                   aria-label={isPreviewFullscreen ? 'Thu gọn cửa sổ' : 'Phóng to toàn màn hình'}
                 >
@@ -214,7 +214,7 @@ export const FilePreviewLightbox: React.FC<FilePreviewLightboxProps> = React.mem
                     <span
                       aria-hidden="true"
                       className={cn(
-                        'absolute inset-0 inline-flex items-center justify-center transition-[transform,opacity] duration-200 ease-fluid transform-gpu',
+                        'absolute inset-0 inline-flex items-center justify-center transition-[transform,opacity] duration-popover ease-fluid transform-gpu',
                         isPreviewFullscreen ? 'scale-100 opacity-100' : 'scale-75 opacity-0 pointer-events-none'
                       )}
                     >
@@ -223,7 +223,7 @@ export const FilePreviewLightbox: React.FC<FilePreviewLightboxProps> = React.mem
                     <span
                       aria-hidden="true"
                       className={cn(
-                        'absolute inset-0 inline-flex items-center justify-center transition-[transform,opacity] duration-200 ease-fluid transform-gpu',
+                        'absolute inset-0 inline-flex items-center justify-center transition-[transform,opacity] duration-popover ease-fluid transform-gpu',
                         isPreviewFullscreen ? 'scale-75 opacity-0 pointer-events-none' : 'scale-100 opacity-100'
                       )}
                     >
@@ -235,7 +235,7 @@ export const FilePreviewLightbox: React.FC<FilePreviewLightboxProps> = React.mem
                 <CloseButton
                   onClick={onClose}
                   size="md"
-                  className="w-8 h-8 min-w-[32px] min-h-[32px] bg-black/[0.04] dark:bg-white/[0.08] hover:bg-black/[0.09] dark:hover:bg-white/[0.16] text-[#48484a] hover:text-[#1d1d1f] dark:text-[#ebebf5] dark:hover:text-white border-0 transition-[transform,background-color,color] duration-160 ease-spring hover:scale-105 active:scale-90"
+                  className="w-8 h-8 min-w-[32px] min-h-[32px] bg-black/[0.04] dark:bg-white/[0.08] hover:bg-black/[0.09] dark:hover:bg-white/[0.16] text-[#48484a] hover:text-[#1d1d1f] dark:text-[#ebebf5] dark:hover:text-white border-0 transition-[transform,background-color,color] duration-hover ease-spring hover:scale-105 active:scale-90"
                   title="Đóng xem trước (Esc)"
                 />
               </div>

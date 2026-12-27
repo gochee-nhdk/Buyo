@@ -315,7 +315,7 @@ export const CropOverlay: React.FC<CropOverlayProps> = React.memo(
             <div
               aria-hidden="true"
               className={cn(
-                'absolute inset-0 pointer-events-none transition-opacity duration-150 ease-spring',
+                'absolute inset-0 pointer-events-none transition-opacity duration-hover ease-spring',
                 isDragging ? 'opacity-100' : 'opacity-0'
               )}
             >
@@ -353,7 +353,7 @@ export const CropOverlay: React.FC<CropOverlayProps> = React.memo(
               aria-label="Kéo cạnh trên"
               className="absolute -top-3.5 left-1/2 -translate-x-1/2 w-12 h-7 flex items-center justify-center cursor-ns-resize pointer-events-auto touch-none z-20 group"
             >
-              <span className="w-7 h-[3.5px] rounded-full bg-white shadow-[0_1px_4px_rgba(0,0,0,0.6)] transition-transform duration-150 ease-spring group-hover:scale-110" />
+              <span className="w-7 h-[3.5px] rounded-full bg-white shadow-[0_1px_4px_rgba(0,0,0,0.6)] transition-transform duration-hover ease-spring group-hover:scale-110" />
             </div>
             <div
               {...handleProps('s')}
@@ -361,7 +361,7 @@ export const CropOverlay: React.FC<CropOverlayProps> = React.memo(
               aria-label="Kéo cạnh dưới"
               className="absolute -bottom-3.5 left-1/2 -translate-x-1/2 w-12 h-7 flex items-center justify-center cursor-ns-resize pointer-events-auto touch-none z-20 group"
             >
-              <span className="w-7 h-[3.5px] rounded-full bg-white shadow-[0_1px_4px_rgba(0,0,0,0.6)] transition-transform duration-150 ease-spring group-hover:scale-110" />
+              <span className="w-7 h-[3.5px] rounded-full bg-white shadow-[0_1px_4px_rgba(0,0,0,0.6)] transition-transform duration-hover ease-spring group-hover:scale-110" />
             </div>
             <div
               {...handleProps('w')}
@@ -369,7 +369,7 @@ export const CropOverlay: React.FC<CropOverlayProps> = React.memo(
               aria-label="Kéo cạnh trái"
               className="absolute -left-3.5 top-1/2 -translate-y-1/2 w-7 h-12 flex items-center justify-center cursor-ew-resize pointer-events-auto touch-none z-20 group"
             >
-              <span className="w-[3.5px] h-7 rounded-full bg-white shadow-[0_1px_4px_rgba(0,0,0,0.6)] transition-transform duration-150 ease-spring group-hover:scale-110" />
+              <span className="w-[3.5px] h-7 rounded-full bg-white shadow-[0_1px_4px_rgba(0,0,0,0.6)] transition-transform duration-hover ease-spring group-hover:scale-110" />
             </div>
             <div
               {...handleProps('e')}
@@ -377,7 +377,7 @@ export const CropOverlay: React.FC<CropOverlayProps> = React.memo(
               aria-label="Kéo cạnh phải"
               className="absolute -right-3.5 top-1/2 -translate-y-1/2 w-7 h-12 flex items-center justify-center cursor-ew-resize pointer-events-auto touch-none z-20 group"
             >
-              <span className="w-[3.5px] h-7 rounded-full bg-white shadow-[0_1px_4px_rgba(0,0,0,0.6)] transition-transform duration-150 ease-spring group-hover:scale-110" />
+              <span className="w-[3.5px] h-7 rounded-full bg-white shadow-[0_1px_4px_rgba(0,0,0,0.6)] transition-transform duration-hover ease-spring group-hover:scale-110" />
             </div>
 
             {/* 4 Apple-style Thick L-Shaped Corner Handles (32x32px hit areas >= 24px) */}
@@ -387,8 +387,8 @@ export const CropOverlay: React.FC<CropOverlayProps> = React.memo(
               aria-label="Kéo góc trên trái"
               className="absolute -top-[15px] -left-[15px] w-8 h-8 cursor-nwse-resize pointer-events-auto touch-none z-30 group"
             >
-              <span className="absolute top-[12px] left-[12px] w-[18px] h-[3.5px] bg-white rounded-[1.5px] shadow-[0_1px_3px_rgba(0,0,0,0.6)] transition-transform duration-150 ease-spring origin-top-left group-hover:scale-110" />
-              <span className="absolute top-[12px] left-[12px] w-[3.5px] h-[18px] bg-white rounded-[1.5px] shadow-[0_1px_3px_rgba(0,0,0,0.6)] transition-transform duration-150 ease-spring origin-top-left group-hover:scale-110" />
+              <span className="absolute top-[12px] left-[12px] w-[18px] h-[3.5px] bg-white rounded-[1.5px] shadow-[0_1px_3px_rgba(0,0,0,0.6)] transition-transform duration-hover ease-spring origin-top-left group-hover:scale-110" />
+              <span className="absolute top-[12px] left-[12px] w-[3.5px] h-[18px] bg-white rounded-[1.5px] shadow-[0_1px_3px_rgba(0,0,0,0.6)] transition-transform duration-hover ease-spring origin-top-left group-hover:scale-110" />
             </div>
             <div
               {...handleProps('ne')}
@@ -396,8 +396,8 @@ export const CropOverlay: React.FC<CropOverlayProps> = React.memo(
               aria-label="Kéo góc trên phải"
               className="absolute -top-[15px] -right-[15px] w-8 h-8 cursor-nesw-resize pointer-events-auto touch-none z-30 group"
             >
-              <span className="absolute top-[12px] right-[12px] w-[18px] h-[3.5px] bg-white rounded-[1.5px] shadow-[0_1px_3px_rgba(0,0,0,0.6)] transition-transform duration-150 ease-spring origin-top-right group-hover:scale-110" />
-              <span className="absolute top-[12px] right-[12px] w-[3.5px] h-[18px] bg-white rounded-[1.5px] shadow-[0_1px_3px_rgba(0,0,0,0.6)] transition-transform duration-150 ease-spring origin-top-right group-hover:scale-110" />
+              <span className="absolute top-[12px] right-[12px] w-[18px] h-[3.5px] bg-white rounded-[1.5px] shadow-[0_1px_3px_rgba(0,0,0,0.6)] transition-transform duration-hover ease-spring origin-top-right group-hover:scale-110" />
+              <span className="absolute top-[12px] right-[12px] w-[3.5px] h-[18px] bg-white rounded-[1.5px] shadow-[0_1px_3px_rgba(0,0,0,0.6)] transition-transform duration-hover ease-spring origin-top-right group-hover:scale-110" />
             </div>
             <div
               {...handleProps('sw')}
@@ -405,8 +405,8 @@ export const CropOverlay: React.FC<CropOverlayProps> = React.memo(
               aria-label="Kéo góc dưới trái"
               className="absolute -bottom-[15px] -left-[15px] w-8 h-8 cursor-nesw-resize pointer-events-auto touch-none z-30 group"
             >
-              <span className="absolute bottom-[12px] left-[12px] w-[18px] h-[3.5px] bg-white rounded-[1.5px] shadow-[0_1px_3px_rgba(0,0,0,0.6)] transition-transform duration-150 ease-spring origin-bottom-left group-hover:scale-110" />
-              <span className="absolute bottom-[12px] left-[12px] w-[3.5px] h-[18px] bg-white rounded-[1.5px] shadow-[0_1px_3px_rgba(0,0,0,0.6)] transition-transform duration-150 ease-spring origin-bottom-left group-hover:scale-110" />
+              <span className="absolute bottom-[12px] left-[12px] w-[18px] h-[3.5px] bg-white rounded-[1.5px] shadow-[0_1px_3px_rgba(0,0,0,0.6)] transition-transform duration-hover ease-spring origin-bottom-left group-hover:scale-110" />
+              <span className="absolute bottom-[12px] left-[12px] w-[3.5px] h-[18px] bg-white rounded-[1.5px] shadow-[0_1px_3px_rgba(0,0,0,0.6)] transition-transform duration-hover ease-spring origin-bottom-left group-hover:scale-110" />
             </div>
             <div
               {...handleProps('se')}
@@ -414,8 +414,8 @@ export const CropOverlay: React.FC<CropOverlayProps> = React.memo(
               aria-label="Kéo góc dưới phải"
               className="absolute -bottom-[15px] -right-[15px] w-8 h-8 cursor-nwse-resize pointer-events-auto touch-none z-30 group"
             >
-              <span className="absolute bottom-[12px] right-[12px] w-[18px] h-[3.5px] bg-white rounded-[1.5px] shadow-[0_1px_3px_rgba(0,0,0,0.6)] transition-transform duration-150 ease-spring origin-bottom-right group-hover:scale-110" />
-              <span className="absolute bottom-[12px] right-[12px] w-[3.5px] h-[18px] bg-white rounded-[1.5px] shadow-[0_1px_3px_rgba(0,0,0,0.6)] transition-transform duration-150 ease-spring origin-bottom-right group-hover:scale-110" />
+              <span className="absolute bottom-[12px] right-[12px] w-[18px] h-[3.5px] bg-white rounded-[1.5px] shadow-[0_1px_3px_rgba(0,0,0,0.6)] transition-transform duration-hover ease-spring origin-bottom-right group-hover:scale-110" />
+              <span className="absolute bottom-[12px] right-[12px] w-[3.5px] h-[18px] bg-white rounded-[1.5px] shadow-[0_1px_3px_rgba(0,0,0,0.6)] transition-transform duration-hover ease-spring origin-bottom-right group-hover:scale-110" />
             </div>
           </div>
         </div>

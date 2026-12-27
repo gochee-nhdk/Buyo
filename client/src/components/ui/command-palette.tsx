@@ -337,7 +337,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                 }
               }}
               className={cn(
-                'px-2.5 py-1 rounded-full font-semibold active:scale-95 transition-[transform,background-color,color] duration-150 ease-spring cursor-pointer flex items-center gap-1.5 whitespace-nowrap text-[12px]',
+                'px-2.5 py-1 rounded-full font-semibold active:scale-95 transition-[transform,background-color,color] duration-hover ease-spring cursor-pointer flex items-center gap-1.5 whitespace-nowrap text-[12px]',
                 activeCategory === cat.id
                   ? 'bg-[#0071e3] text-white shadow-[0_2px_8px_rgba(0,113,227,0.32)]'
                   : 'bg-black/[0.045] dark:bg-white/[0.07] text-[#555558] dark:text-[#d1d1d6] hover:bg-black/[0.08] dark:hover:bg-white/[0.13] hover:text-[#1d1d1f] dark:hover:text-white'
@@ -389,7 +389,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                         key={term}
                         type="button"
                         onClick={() => updateQuery(term)}
-                        className="px-3 py-1 text-[12px] rounded-full bg-black/[0.04] dark:bg-white/[0.08] hover:bg-[#0071e3]/10 dark:hover:bg-[#2997ff]/15 hover:text-[#0066cc] dark:hover:text-[#4da6ff] text-[#1d1d1f] dark:text-white active:scale-95 transition-[transform,background-color,color] duration-150 cursor-pointer font-medium"
+                        className="px-3 py-1 text-[12px] rounded-full bg-black/[0.04] dark:bg-white/[0.08] hover:bg-[#0071e3]/10 dark:hover:bg-[#2997ff]/15 hover:text-[#0066cc] dark:hover:text-[#4da6ff] text-[#1d1d1f] dark:text-white active:scale-95 transition-[transform,background-color,color] duration-hover cursor-pointer font-medium"
                       >
                         {term}
                       </button>
@@ -407,7 +407,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                         key={tag}
                         type="button"
                         onClick={() => updateQuery(tag)}
-                        className="px-3 py-1 text-[12px] rounded-full bg-black/[0.04] dark:bg-white/[0.08] hover:bg-[#0071e3]/10 dark:hover:bg-[#2997ff]/15 hover:text-[#0066cc] dark:hover:text-[#4da6ff] text-[#1d1d1f] dark:text-[#f5f5f7] active:scale-95 transition-[transform,background-color,color] duration-150 cursor-pointer font-medium"
+                        className="px-3 py-1 text-[12px] rounded-full bg-black/[0.04] dark:bg-white/[0.08] hover:bg-[#0071e3]/10 dark:hover:bg-[#2997ff]/15 hover:text-[#0066cc] dark:hover:text-[#4da6ff] text-[#1d1d1f] dark:text-[#f5f5f7] active:scale-95 transition-[transform,background-color,color] duration-hover cursor-pointer font-medium"
                       >
                         {tag}
                       </button>
@@ -459,7 +459,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                     onClick={() => handleExecute(item)}
                     onMouseEnter={() => handleItemMouseEnter(idx)}
                     className={cn(
-                      'w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left active:scale-[0.99] transition-[transform,background-color] duration-150 ease-spring group cursor-pointer',
+                      'w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left active:scale-[0.99] transition-[transform,background-color] duration-hover ease-spring group cursor-pointer',
                       isSelected
                         ? 'bg-[#0071e3]/10 dark:bg-[#0A84FF]/26'
                         : 'hover:bg-black/[0.035] dark:hover:bg-white/[0.06]'
@@ -468,7 +468,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                     {/* Category Icon */}
                     <div
                       className={cn(
-                        'w-8 h-8 rounded-lg flex items-center justify-center shrink-0 transition-transform duration-150',
+                        'w-8 h-8 rounded-lg flex items-center justify-center shrink-0 transition-transform duration-hover',
                         item.iconBg,
                         item.iconColor,
                         isSelected ? 'scale-105' : 'group-hover:scale-105'
@@ -521,7 +521,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                         type="button"
                         onClick={(e) => handleQuickCopy(e, item)}
                         className={cn(
-                          'inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold transition-[background-color,color,transform,opacity] duration-200 ease-spring active:scale-[0.96] cursor-pointer shrink-0',
+                          'inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold transition-[background-color,color,transform,opacity] duration-popover ease-spring active:scale-[0.96] cursor-pointer shrink-0',
                           isCopied
                             ? 'bg-emerald-500/14 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300'
                             : 'bg-black/[0.05] dark:bg-white/[0.09] hover:bg-[#0071e3] dark:hover:bg-[#0a84ff] hover:text-white text-[#555558] dark:text-[#d1d1d6] opacity-90 group-hover:opacity-100'

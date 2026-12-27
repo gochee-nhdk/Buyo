@@ -1,5 +1,6 @@
 import { htmlToPlainText } from '@/lib/htmlText';
 import { autoBackupManager } from '@/services/autoBackupManager';
+import { logRecoveredError } from '@/lib/logger';
 
 export type QuickNoteTemplateIcon =
   | 'calendar'
@@ -273,7 +274,7 @@ function notifyCustomTemplatesChanged(list: QuickNoteTemplate[]): void {
     if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
       window.dispatchEvent(new CustomEvent(CUSTOM_TEMPLATES_UPDATED_EVENT, { detail: list }));
     }
-  } catch {}
+  } catch (err) { logRecoveredError('noteTemplates', err); }
 }
 
 function persistCustomNoteTemplates(
@@ -294,7 +295,7 @@ function persistCustomNoteTemplates(
   if (options.triggerSync !== false) {
     try {
       autoBackupManager.scheduleSync();
-    } catch {}
+    } catch (err) { logRecoveredError('noteTemplates', err); }
   }
 }
 

@@ -525,9 +525,9 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose, onE
                   type="button"
                   disabled={isBusy}
                   onClick={handleMarkReceived}
-                  className="group/btn inline-flex items-center gap-1.5 min-h-[36px] sm:min-h-0 h-9 sm:h-8.5 px-3.5 rounded-full text-[12.5px] font-semibold bg-emerald-500/14 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-600 dark:hover:bg-emerald-600 hover:text-white active:scale-[0.96] transition-[background-color,color,transform] duration-200 ease-spring disabled:opacity-60 cursor-pointer"
+                  className="group/btn inline-flex items-center gap-1.5 min-h-[36px] sm:min-h-0 h-9 sm:h-8.5 px-3.5 rounded-full text-[12.5px] font-semibold bg-emerald-500/14 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-600 dark:hover:bg-emerald-600 hover:text-white active:scale-[0.96] transition-[background-color,color,transform] duration-popover ease-spring disabled:opacity-60 cursor-pointer"
                 >
-                  <SFCheckmarkCircleFill size={13.5} className="transition-transform duration-200 ease-spring group-hover/btn:scale-110" />
+                  <SFCheckmarkCircleFill size={13.5} className="transition-transform duration-popover ease-spring group-hover/btn:scale-110" />
                   <span>Đã nhận</span>
                 </button>
                 <button
@@ -536,16 +536,16 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose, onE
                   aria-pressed={isUnreceivedChecked}
                   onClick={handleToggleUnreceivedChecked}
                   className={cn(
-                    'group/btn inline-flex items-center gap-1.5 min-h-[36px] sm:min-h-0 h-9 sm:h-8.5 px-3.5 rounded-full text-[12.5px] font-semibold active:scale-[0.96] transition-[background-color,color,transform] duration-200 ease-spring disabled:opacity-60 cursor-pointer',
+                    'group/btn inline-flex items-center gap-1.5 min-h-[36px] sm:min-h-0 h-9 sm:h-8.5 px-3.5 rounded-full text-[12.5px] font-semibold active:scale-[0.96] transition-[background-color,color,transform] duration-popover ease-spring disabled:opacity-60 cursor-pointer',
                     isUnreceivedChecked
                       ? 'bg-amber-500/14 dark:bg-amber-500/22 text-amber-700 dark:text-amber-300 hover:bg-amber-600 dark:hover:bg-amber-600 hover:text-white'
                       : 'bg-black/[0.045] dark:bg-white/[0.08] text-[#3a3a3c] dark:text-[#e5e5ea] hover:bg-amber-500/14 dark:hover:bg-amber-500/22 hover:text-amber-700 dark:hover:text-amber-300'
                   )}
                 >
                   {isUnreceivedChecked ? (
-                    <SFCheckmark size={12} className="transition-transform duration-200 ease-spring group-hover/btn:scale-110" />
+                    <SFCheckmark size={12} className="transition-transform duration-popover ease-spring group-hover/btn:scale-110" />
                   ) : (
-                    <SFClock size={12.5} className="transition-transform duration-200 ease-spring group-hover/btn:scale-110 group-hover/btn:-rotate-12" />
+                    <SFClock size={12.5} className="transition-transform duration-popover ease-spring group-hover/btn:scale-110 group-hover/btn:-rotate-12" />
                   )}
                   <span>{isUnreceivedChecked ? 'Đã check' : 'Chưa check'}</span>
                 </button>
@@ -558,13 +558,13 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose, onE
                     setIsRescheduleOpen(false);
                   }}
                   className={cn(
-                    'group/btn inline-flex items-center gap-1.5 min-h-[36px] sm:min-h-0 h-9 sm:h-8.5 px-3.5 rounded-full text-[12.5px] font-semibold hover:bg-[#0071e3] dark:hover:bg-[#0a84ff] hover:text-white active:scale-[0.96] transition-[background-color,color,transform] duration-200 ease-spring cursor-pointer',
+                    'group/btn inline-flex items-center gap-1.5 min-h-[36px] sm:min-h-0 h-9 sm:h-8.5 px-3.5 rounded-full text-[12.5px] font-semibold hover:bg-[#0071e3] dark:hover:bg-[#0a84ff] hover:text-white active:scale-[0.96] transition-[background-color,color,transform] duration-popover ease-spring cursor-pointer',
                     isPartialMode
                       ? 'bg-[#0071e3] dark:bg-[#0a84ff] text-white'
                       : 'bg-[#f5f5f7] dark:bg-[#242428] text-[#1d1d1f] dark:text-[#f5f5f7]'
                   )}
                 >
-                  <SFArchivebox size={13} className="transition-transform duration-200 ease-spring group-hover/btn:scale-110" />
+                  <SFArchivebox size={13} className="transition-transform duration-popover ease-spring group-hover/btn:scale-110" />
                   <span>Về một phần</span>
                 </button>
                 <button
@@ -582,22 +582,22 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose, onE
                     setIsPartialMode(false);
                   }}
                   className={cn(
-                    'group/btn inline-flex items-center gap-1.5 min-h-[36px] sm:min-h-0 h-9 sm:h-8.5 px-3.5 rounded-full text-[12.5px] font-semibold hover:bg-[#0071e3] dark:hover:bg-[#0a84ff] hover:text-white active:scale-[0.96] transition-[background-color,color,transform] duration-200 ease-spring cursor-pointer',
+                    'group/btn inline-flex items-center gap-1.5 min-h-[36px] sm:min-h-0 h-9 sm:h-8.5 px-3.5 rounded-full text-[12.5px] font-semibold hover:bg-[#0071e3] dark:hover:bg-[#0a84ff] hover:text-white active:scale-[0.96] transition-[background-color,color,transform] duration-popover ease-spring cursor-pointer',
                     isRescheduleOpen
                       ? 'bg-[#0071e3] dark:bg-[#0a84ff] text-white'
                       : 'bg-black/[0.045] dark:bg-white/[0.08] text-[#1d1d1f] dark:text-[#f5f5f7]'
                   )}
                 >
-                  <SFCalendar size={12.5} className="transition-transform duration-200 ease-spring group-hover/btn:scale-110" />
+                  <SFCalendar size={12.5} className="transition-transform duration-popover ease-spring group-hover/btn:scale-110" />
                   <span>Hẹn giao lại</span>
                 </button>
                 <button
                   type="button"
                   disabled={isBusy}
                   onClick={handleCancelOrder}
-                  className="ml-auto group/btn fm-danger-glass-pill inline-flex items-center gap-1.5 min-h-[36px] sm:min-h-0 h-9 sm:h-8.5 px-3 text-[12.5px] font-semibold active:scale-[0.96] transition-[background-color,color,transform] duration-200 ease-spring cursor-pointer"
+                  className="ml-auto group/btn fm-danger-glass-pill inline-flex items-center gap-1.5 min-h-[36px] sm:min-h-0 h-9 sm:h-8.5 px-3 text-[12.5px] font-semibold active:scale-[0.96] transition-[background-color,color,transform] duration-popover ease-spring cursor-pointer"
                 >
-                  <SFXmark size={11.5} className="transition-transform duration-200 ease-spring group-hover/btn:scale-110" />
+                  <SFXmark size={11.5} className="transition-transform duration-popover ease-spring group-hover/btn:scale-110" />
                   <span>Hủy đơn</span>
                 </button>
               </>

@@ -3,6 +3,7 @@ import { LEGACY_FM_DB_NAMES, listExistingDatabaseNames, openExistingDbReadOnly }
 import { formatFileSize } from './noteImageService';
 import { autoBackupManager } from './autoBackupManager';
 import { saveOrDownloadFile } from '../lib/platform';
+import { logRecoveredError } from '@/lib/logger';
 
 export interface StoredAttachment {
   id: string;
@@ -40,7 +41,7 @@ function setCachedObjectUrl(id: string, url: string): void {
     if (prev && prev !== url) {
       try {
         URL.revokeObjectURL(prev);
-      } catch {}
+      } catch (err) { logRecoveredError('attachmentService', err); }
     }
     objectUrlCache.delete(id);
   }
@@ -52,7 +53,7 @@ function setCachedObjectUrl(id: string, url: string): void {
     if (oldestUrl) {
       try {
         URL.revokeObjectURL(oldestUrl);
-      } catch {}
+      } catch (err) { logRecoveredError('attachmentService', err); }
     }
   }
   objectUrlCache.set(id, url);
@@ -122,7 +123,7 @@ async function resolveReadableBlobFromRecord(
             size: record.size || decoded.size,
             type: record.type || decoded.type || 'application/octet-stream',
           });
-        } catch {}
+        } catch (err) { logRecoveredError('attachmentService', err); }
       }
       return decoded;
     }
@@ -189,7 +190,7 @@ async function readLegacyWorkspaceAttachment(
     } finally {
       try {
         legacyDb.close();
-      } catch {}
+      } catch (err) { logRecoveredError('attachmentService', err); }
     }
   } catch {
     return null;
@@ -252,7 +253,7 @@ export const attachmentService = {
               size: detachedBlob.size,
               type: mimeType,
             });
-          } catch {}
+          } catch (err) { logRecoveredError('attachmentService', err); }
         }
 
         let bUrl = getCachedObjectUrl(duplicate.id);
@@ -260,7 +261,7 @@ export const attachmentService = {
           try {
             bUrl = URL.createObjectURL(healthyBlob);
             setCachedObjectUrl(duplicate.id, bUrl);
-          } catch {}
+          } catch (err) { logRecoveredError('attachmentService', err); }
         }
 
         return {
@@ -270,7 +271,7 @@ export const attachmentService = {
           url: bUrl || '',
         };
       }
-    } catch {}
+    } catch (err) { logRecoveredError('attachmentService', err); }
 
     const id = 'att_' + Date.now().toString(36) + '_' + Math.random().toString(36).substring(2, 8);
     const record: StoredAttachment = {
@@ -293,7 +294,7 @@ export const attachmentService = {
     try {
       bUrl = URL.createObjectURL(detachedBlob);
       setCachedObjectUrl(id, bUrl);
-    } catch {}
+    } catch (err) { logRecoveredError('attachmentService', err); }
 
     return {
       id,
@@ -347,7 +348,7 @@ export const attachmentService = {
               };
             }
           }
-        } catch {}
+        } catch (err) { logRecoveredError('attachmentService', err); }
       }
 
       // Tier 3: Read-only recovery from legacy FM_WORKSPACE_DB without resurrecting deleted DBs
@@ -379,7 +380,7 @@ export const attachmentService = {
               sizeStr: formatFileSize(migratedRecord.size),
               ...(migratedId !== id ? { recoveredId: migratedId } : {}),
             };
-          } catch {}
+          } catch (err) { logRecoveredError('attachmentService', err); }
         }
       }
 
@@ -452,7 +453,7 @@ export const attachmentService = {
     for (const url of objectUrlCache.values()) {
       try {
         URL.revokeObjectURL(url);
-      } catch {}
+      } catch (err) { logRecoveredError('attachmentService', err); }
     }
     objectUrlCache.clear();
   },
@@ -472,7 +473,7 @@ export const attachmentService = {
     if (cachedUrl) {
       try {
         URL.revokeObjectURL(cachedUrl);
-      } catch {}
+      } catch (err) { logRecoveredError('attachmentService', err); }
       objectUrlCache.delete(id);
     }
     try {

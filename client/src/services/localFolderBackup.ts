@@ -9,6 +9,7 @@
 
 import { BUYO_BACKUP_APP_NAME, FM_BACKUP_VERSION } from '@/types/workspace';
 import { BUYO_DB_NAMES, ensureBuyoStorageMigrated, resolveLocalBackupHandleDbName } from './storage/dbMigration';
+import { logRecoveredError } from '@/lib/logger';
 const HANDLE_STORE = 'handles';
 const HANDLE_KEY = 'primary';
 const LATEST_BACKUP_FILENAME = 'Buyo_AutoBackup_Latest.buyobackup';
@@ -79,13 +80,13 @@ async function openHandleDb(): Promise<IDBDatabase> {
       if (settled) {
         try {
           db.close();
-        } catch {}
+        } catch (err) { logRecoveredError('localFolderBackup', err); }
         return;
       }
       db.onversionchange = () => {
         try {
           db.close();
-        } catch {}
+        } catch (err) { logRecoveredError('localFolderBackup', err); }
       };
       settled = true;
       resolve(db);
@@ -156,7 +157,7 @@ function writeMeta(meta: { lastSyncedAt: string | null; lastError: string | null
     if (typeof localStorage !== 'undefined') {
       localStorage.setItem(META_STORAGE_KEY, JSON.stringify(meta));
     }
-  } catch {}
+  } catch (err) { logRecoveredError('localFolderBackup', err); }
 }
 
 /**
@@ -278,12 +279,12 @@ export async function pickLocalBackupFolder(): Promise<LocalFolderBackupStatus> 
 export async function disconnectLocalBackupFolder(): Promise<void> {
   try {
     await handleTx('readwrite', (s) => s.delete(HANDLE_KEY));
-  } catch {}
+  } catch (err) { logRecoveredError('localFolderBackup', err); }
   try {
     if (typeof localStorage !== 'undefined') {
       localStorage.removeItem(META_STORAGE_KEY);
     }
-  } catch {}
+  } catch (err) { logRecoveredError('localFolderBackup', err); }
 }
 
 /**
@@ -367,7 +368,7 @@ export async function syncPayloadToLocalFolder(
     if (writable?.abort) {
       try {
         await writable.abort();
-      } catch {}
+      } catch (err) { logRecoveredError('localFolderBackup', err); }
     }
     writeMeta({
       lastSyncedAt: readMeta().lastSyncedAt,

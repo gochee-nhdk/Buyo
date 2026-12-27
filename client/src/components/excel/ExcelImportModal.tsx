@@ -321,7 +321,7 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
                     disabled={Boolean(exportingKey)}
                     onClick={() => void handleExport(item.key)}
                     aria-label={`Xuất Excel ${item.title}`}
-                    className="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[12px] font-semibold bg-[#0071e3] hover:bg-[#0077ed] dark:bg-[#0a84ff] dark:hover:bg-[#2494ff] text-white whitespace-nowrap cursor-pointer touch-manipulation transform-gpu transition-[background-color,transform,opacity] duration-150 ease-spring active:scale-[0.95] disabled:opacity-60 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa] focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-[#1f1f22]"
+                    className="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[12px] font-semibold bg-[#0071e3] hover:bg-[#0077ed] dark:bg-[#0a84ff] dark:hover:bg-[#2494ff] text-white whitespace-nowrap cursor-pointer touch-manipulation transform-gpu transition-[background-color,transform,opacity] duration-hover ease-spring active:scale-[0.95] disabled:opacity-60 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa] focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-[#1f1f22]"
                   >
                     {exportingKey === item.key ? (
                       <SFArrowClockwise size={13} className="animate-spin" />
@@ -349,7 +349,7 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
                 fileInputRef.current?.click();
               }
             }}
-            className={`apple-draft-card-enter cursor-pointer rounded-[18px] px-6 py-10 text-center border border-dashed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa] transition-[transform,border-color,background-color] duration-200 ease-spring ${
+            className={`apple-draft-card-enter cursor-pointer rounded-[18px] px-6 py-10 text-center border border-dashed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa] transition-[transform,border-color,background-color] duration-popover ease-spring ${
               dragActive
                 ? 'border-[#0071e3] dark:border-[#0a84ff] bg-[#0071e3]/[0.07] dark:bg-[#0a84ff]/[0.1] scale-[0.99]'
                 : 'border-black/[0.15] dark:border-white/[0.16] bg-white dark:bg-[#1f1f22] hover:border-[#0071e3]/60 dark:hover:border-[#0a84ff]/60'
@@ -515,7 +515,7 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
                   ref={duplicatePillRef}
                   data-layout-id="excel-duplicate-strategy-pill"
                   aria-hidden="true"
-                  className="absolute inset-y-1 left-0 rounded-[9px] pointer-events-none z-0 bg-white dark:bg-[#48484c] shadow-[0_1px_4px_rgba(0,0,0,0.12),0_0.5px_1px_rgba(0,0,0,0.06)] dark:shadow-[0_2px_6px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.18)] origin-center transform-gpu opacity-0 transition-opacity duration-150"
+                  className="absolute inset-y-1 left-0 rounded-[9px] pointer-events-none z-0 bg-white dark:bg-[#48484c] shadow-[0_1px_4px_rgba(0,0,0,0.12),0_0.5px_1px_rgba(0,0,0,0.06)] dark:shadow-[0_2px_6px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.18)] origin-center transform-gpu opacity-0 transition-opacity duration-hover"
                 />
                 {(
                   [
@@ -533,7 +533,7 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
                       aria-selected={active}
                       data-tab-id={opt.id}
                       onClick={() => setDuplicateStrategy(opt.id)}
-                      className={`relative z-10 px-2 sm:px-3 py-1.5 rounded-[9px] text-[11.5px] sm:text-[12.5px] leading-tight whitespace-nowrap cursor-pointer transition-[color,transform] duration-180 ease-spring active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/50 ${
+                      className={`relative z-10 px-2 sm:px-3 py-1.5 rounded-[9px] text-[11.5px] sm:text-[12.5px] leading-tight whitespace-nowrap cursor-pointer transition-[color,transform] duration-popover ease-spring active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/50 ${
                         active
                           ? 'text-[#1d1d1f] dark:text-[#f5f5f7] font-semibold'
                           : 'text-[#6e6e73] dark:text-[#aeaeb2] hover:text-[#1d1d1f] dark:hover:text-[#f5f5f7] font-medium'

@@ -210,7 +210,7 @@ export const SmtpTab: React.FC = React.memo(() => {
                 setSmtpEmail(e.target.value);
                 if (fieldErrors.email) setFieldErrors((prev) => ({ ...prev, email: undefined }));
               }}
-              className={`w-full px-3.5 py-2 rounded-xl text-[13px] bg-white dark:bg-white/10 outline-none focus:ring-2 text-[#1d1d1f] dark:text-white transition-[border-color] duration-180 ease-spring ${
+              className={`w-full px-3.5 py-2 rounded-xl text-[13px] bg-white dark:bg-white/10 outline-none focus:ring-2 text-[#1d1d1f] dark:text-white transition-[border-color] duration-popover ease-spring ${
                 fieldErrors.email
                   ? 'border-[#ff3b30] dark:border-[#ff453a] focus:border-[#ff3b30] focus:ring-[#ff3b30]/25'
                   : 'border-black/12 dark:border-white/15 focus:border-[#0088FF] dark:focus:border-[#0091FF] focus:ring-[#0088FF]/25'
@@ -253,7 +253,7 @@ export const SmtpTab: React.FC = React.memo(() => {
                   setSmtpPassword(e.target.value);
                   if (fieldErrors.password) setFieldErrors((prev) => ({ ...prev, password: undefined }));
                 }}
-                className={`w-full px-3.5 py-2 pr-12 overflow-hidden text-ellipsis rounded-xl text-[16px] sm:text-[13px] bg-white dark:bg-white/10 outline-none focus:ring-2 text-[#1d1d1f] dark:text-white font-mono tracking-wider transition-[border-color] duration-180 ease-spring ${
+                className={`w-full px-3.5 py-2 pr-12 overflow-hidden text-ellipsis rounded-xl text-[16px] sm:text-[13px] bg-white dark:bg-white/10 outline-none focus:ring-2 text-[#1d1d1f] dark:text-white font-mono tracking-wider transition-[border-color] duration-popover ease-spring ${
                   fieldErrors.password
                     ? 'border-[#ff3b30] dark:border-[#ff453a] focus:border-[#ff3b30] focus:ring-[#ff3b30]/25'
                     : 'border-black/12 dark:border-white/15 focus:border-[#0088FF] dark:focus:border-[#0091FF] focus:ring-[#0088FF]/25'
@@ -262,7 +262,7 @@ export const SmtpTab: React.FC = React.memo(() => {
               <button
                 type="button"
                 onClick={() => setShowSmtpPassword(!showSmtpPassword)}
-                className="absolute right-2.5 inset-y-0 my-auto w-6 h-6 rounded-full flex items-center justify-center text-[#86868b] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10 transition-[transform,background-color,color] duration-150 ease-spring cursor-pointer select-none active:scale-90 touch-manipulation"
+                className="absolute right-2.5 inset-y-0 my-auto w-6 h-6 rounded-full flex items-center justify-center text-[#86868b] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10 transition-[transform,background-color,color] duration-hover ease-spring cursor-pointer select-none active:scale-90 touch-manipulation"
                 title={showSmtpPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
                 aria-label={showSmtpPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
               >
@@ -285,7 +285,7 @@ export const SmtpTab: React.FC = React.memo(() => {
               placeholder="Buyo • Trợ lý Thu mua"
               value={smtpSenderName}
               onChange={(e) => setSmtpSenderName(e.target.value)}
-              className="w-full px-3.5 py-2 rounded-xl text-[13px] bg-white dark:bg-white/10 outline-none focus:ring-2 focus:ring-[#0088FF]/25 text-[#1d1d1f] dark:text-white transition-[border-color] duration-180 ease-spring"
+              className="w-full px-3.5 py-2 rounded-xl text-[13px] bg-white dark:bg-white/10 outline-none focus:ring-2 focus:ring-[#0088FF]/25 text-[#1d1d1f] dark:text-white transition-[border-color] duration-popover ease-spring"
             />
           </div>
 
@@ -312,7 +312,7 @@ export const SmtpTab: React.FC = React.memo(() => {
                   setTestRecipient(e.target.value);
                   if (fieldErrors.testRecipient) setFieldErrors((prev) => ({ ...prev, testRecipient: undefined }));
                 }}
-                className={`flex-1 min-w-0 px-3 py-1.5 overflow-hidden text-ellipsis rounded-xl text-[16px] sm:text-[12px] bg-white dark:bg-white/10 outline-none focus:ring-2 text-[#1d1d1f] dark:text-white transition-[border-color] duration-180 ease-spring ${
+                className={`flex-1 min-w-0 px-3 py-1.5 overflow-hidden text-ellipsis rounded-xl text-[16px] sm:text-[12px] bg-white dark:bg-white/10 outline-none focus:ring-2 text-[#1d1d1f] dark:text-white transition-[border-color] duration-popover ease-spring ${
                   fieldErrors.testRecipient
                     ? 'border-[#ff3b30] dark:border-[#ff453a] focus:border-[#ff3b30] focus:ring-[#ff3b30]/25'
                     : 'border-black/12 dark:border-white/15 focus:border-[#0088FF] dark:focus:border-[#0091FF] focus:ring-[#0088FF]/25'

@@ -225,14 +225,14 @@ export const QuickNoteReminderModals: React.FC<QuickNoteReminderModalsProps> = R
                             key={preset.key}
                             type="button"
                             onClick={preset.onSelect}
-                            className={`flex items-center gap-2.5 px-3 py-2.5 rounded-[16px] text-left transition-[transform,background-color,color] duration-150 ease-spring active:scale-[0.98] cursor-pointer ${
+                            className={`flex items-center gap-2.5 px-3 py-2.5 rounded-[16px] text-left transition-[transform,background-color,color] duration-hover ease-spring active:scale-[0.98] cursor-pointer ${
                               preset.active
                                 ? 'bg-[#0071e3]/[0.12] dark:bg-[#0a84ff]/[0.22] text-[#0071e3] dark:text-[#409cff]'
                                 : 'bg-[#f5f5f7] dark:bg-[#2c2c2e]/80 hover:bg-[#ebebf0] dark:hover:bg-[#3a3a3c] text-[#1d1d1f] dark:text-[#f5f5f7]'
                             }`}
                           >
                             <span
-                              className={`w-8 h-8 rounded-[10px] flex items-center justify-center shrink-0 transition-colors duration-150 ${
+                              className={`w-8 h-8 rounded-[10px] flex items-center justify-center shrink-0 transition-colors duration-hover ${
                                 preset.active
                                   ? 'bg-[#0071e3] dark:bg-[#0a84ff] text-white'
                                   : 'bg-white dark:bg-white/[0.1] text-[#0071e3] dark:text-[#409cff] shadow-[0_1px_2px_rgba(0,0,0,0.05)]'
@@ -316,7 +316,7 @@ export const QuickNoteReminderModals: React.FC<QuickNoteReminderModalsProps> = R
                           </div>
 
                           {reminderNotifyEmail && (
-                            <div className="pt-2.5 border-t border-black/[0.06] dark:border-white/[0.08] space-y-2 animate-in fade-in duration-150">
+                            <div className="pt-2.5 border-t border-black/[0.06] dark:border-white/[0.08] space-y-2 animate-in fade-in duration-hover">
                               <div className="flex items-center gap-2">
                                 <input
                                   type="email"
@@ -363,7 +363,7 @@ export const QuickNoteReminderModals: React.FC<QuickNoteReminderModalsProps> = R
                               </div>
 
                               {showSmtpConfig && (
-                                <div className="p-3 rounded-[14px] bg-white dark:bg-[#1c1c1e] space-y-2 animate-in fade-in duration-150">
+                                <div className="p-3 rounded-[14px] bg-white dark:bg-[#1c1c1e] space-y-2 animate-in fade-in duration-hover">
                                   <div className="flex items-center justify-between">
                                     <span className="font-semibold text-[12px] text-[#1d1d1f] dark:text-white">
                                       Cài đặt mật khẩu ứng dụng Gmail
@@ -418,7 +418,7 @@ export const QuickNoteReminderModals: React.FC<QuickNoteReminderModalsProps> = R
                       <button
                         type="button"
                         onClick={handleRemoveNoteReminder}
-                        className="px-3 py-1.5 rounded-full text-[12.5px] font-medium tracking-[-0.01em] text-[#ff3b30] dark:text-[#ff453a] hover:bg-[#ff3b30]/[0.1] active:scale-95 transition-[transform,background-color] duration-150 cursor-pointer"
+                        className="px-3 py-1.5 rounded-full text-[12.5px] font-medium tracking-[-0.01em] text-[#ff3b30] dark:text-[#ff453a] hover:bg-[#ff3b30]/[0.1] active:scale-95 transition-[transform,background-color] duration-hover cursor-pointer"
                       >
                         Xóa lịch nhắc
                       </button>
@@ -557,14 +557,14 @@ export const QuickNoteReminderModals: React.FC<QuickNoteReminderModalsProps> = R
                             key={preset.key}
                             type="button"
                             onClick={preset.onSelect}
-                            className={`flex items-center gap-2.5 px-3 py-2.5 rounded-[16px] text-left transition-[transform,background-color,color] duration-150 ease-spring active:scale-[0.98] cursor-pointer ${
+                            className={`flex items-center gap-2.5 px-3 py-2.5 rounded-[16px] text-left transition-[transform,background-color,color] duration-hover ease-spring active:scale-[0.98] cursor-pointer ${
                               preset.active
                                 ? 'bg-[#0071e3]/[0.12] dark:bg-[#0a84ff]/[0.22] text-[#0071e3] dark:text-[#409cff]'
                                 : 'bg-[#f5f5f7] dark:bg-[#2c2c2e]/80 hover:bg-[#ebebf0] dark:hover:bg-[#3a3a3c] text-[#1d1d1f] dark:text-[#f5f5f7]'
                             }`}
                           >
                             <span
-                              className={`w-8 h-8 rounded-[10px] flex items-center justify-center shrink-0 transition-colors duration-150 ${
+                              className={`w-8 h-8 rounded-[10px] flex items-center justify-center shrink-0 transition-colors duration-hover ${
                                 preset.active
                                   ? 'bg-[#0071e3] dark:bg-[#0a84ff] text-white'
                                   : 'bg-white dark:bg-white/[0.1] text-[#0071e3] dark:text-[#409cff] shadow-[0_1px_2px_rgba(0,0,0,0.05)]'
@@ -613,7 +613,7 @@ export const QuickNoteReminderModals: React.FC<QuickNoteReminderModalsProps> = R
                           );
                           setTodoReminderTarget(null);
                         }}
-                        className="px-3 py-1.5 rounded-full text-[12.5px] font-medium tracking-[-0.01em] text-[#ff3b30] dark:text-[#ff453a] hover:bg-[#ff3b30]/[0.1] active:scale-95 transition-[transform,background-color] duration-150 cursor-pointer"
+                        className="px-3 py-1.5 rounded-full text-[12.5px] font-medium tracking-[-0.01em] text-[#ff3b30] dark:text-[#ff453a] hover:bg-[#ff3b30]/[0.1] active:scale-95 transition-[transform,background-color] duration-hover cursor-pointer"
                       >
                         Xóa lịch nhắc
                       </button>

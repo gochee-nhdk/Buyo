@@ -1,3 +1,4 @@
+import { logRecoveredError } from '@/lib/logger';
 /**
  * Buyo Storage Migration Engine (FM_* -> BUYO_*)
  * Zero-Data-Loss, multi-tab locked, verify-before-switch migration for IndexedDB & localStorage.
@@ -104,7 +105,7 @@ export function ensureWorkspaceSchema(db: IDBDatabase, upgradeTx: IDBTransaction
       if (!attachStore.indexNames.contains('hash')) {
         attachStore.createIndex('hash', 'hash', { unique: false });
       }
-    } catch {}
+    } catch (err) { logRecoveredError('dbMigration', err); }
   }
   if (!db.objectStoreNames.contains(WORKSPACE_STORES.PURCHASE_ORDERS)) {
     const poStore = db.createObjectStore(WORKSPACE_STORES.PURCHASE_ORDERS, { keyPath: 'id' });
@@ -243,7 +244,7 @@ function getIdbFactory(): IDBFactory | null {
 function getLocalStorageSafe(): Storage | null {
   try {
     if (typeof localStorage !== 'undefined' && localStorage) return localStorage;
-  } catch {}
+  } catch (err) { logRecoveredError('dbMigration', err); }
   return null;
 }
 
@@ -292,7 +293,7 @@ export async function openExistingDbReadOnly(
         createdNew = true;
         try {
           req.transaction?.abort();
-        } catch {}
+        } catch (err) { logRecoveredError('dbMigration', err); }
       }
     };
     req.onsuccess = () => {
@@ -300,7 +301,7 @@ export async function openExistingDbReadOnly(
       if (createdNew) {
         try {
           db.close();
-        } catch {}
+        } catch (err) { logRecoveredError('dbMigration', err); }
         resolve(null);
         return;
       }
@@ -470,7 +471,7 @@ async function copyAndVerifySingleDb(
   } finally {
     try {
       srcDb.close();
-    } catch {}
+    } catch (err) { logRecoveredError('dbMigration', err); }
   }
 
   // Legacy DB exists but has zero records: nothing to copy.
@@ -485,7 +486,7 @@ async function copyAndVerifySingleDb(
           if (d) {
             try {
               d.close();
-            } catch {}
+            } catch (err) { logRecoveredError('dbMigration', err); }
             return true;
           }
           return false;
@@ -547,7 +548,7 @@ async function copyAndVerifySingleDb(
   } catch (err) {
     try {
       destDb.close();
-    } catch {}
+    } catch (err) { logRecoveredError('dbMigration', err); }
     if (!targetExistedBefore) {
       await deleteDbQuietly(idb, spec.targetName);
     }
@@ -555,7 +556,7 @@ async function copyAndVerifySingleDb(
   } finally {
     try {
       destDb.close();
-    } catch {}
+    } catch (err) { logRecoveredError('dbMigration', err); }
   }
 
   return { migrated: true, copiedRecords, createdTarget: !targetExistedBefore };
@@ -590,7 +591,7 @@ export function getBuyoStorageItem(buyoKey: string, legacyKey: string): string |
       }
       return legacy;
     }
-  } catch {}
+  } catch (err) { logRecoveredError('dbMigration', err); }
   return null;
 }
 
@@ -602,7 +603,7 @@ export function setBuyoStorageItem(buyoKey: string, value: string, legacyKey?: s
     if (legacyKey && legacyKey !== buyoKey) {
       ls.setItem(legacyKey, value);
     }
-  } catch {}
+  } catch (err) { logRecoveredError('dbMigration', err); }
 }
 
 export function removeBuyoStorageItem(buyoKey: string, legacyKey?: string): void {
@@ -611,7 +612,7 @@ export function removeBuyoStorageItem(buyoKey: string, legacyKey?: string): void
   try {
     ls.removeItem(buyoKey);
     if (legacyKey) ls.removeItem(legacyKey);
-  } catch {}
+  } catch (err) { logRecoveredError('dbMigration', err); }
 }
 
 /**
@@ -734,7 +735,7 @@ export async function ensureBuyoStorageMigrated(userId?: string | null): Promise
         if (!ls?.getItem(DB_MIGRATION_AT_KEY)) {
           ls?.setItem(DB_MIGRATION_AT_KEY, new Date().toISOString());
         }
-      } catch {}
+      } catch (err) { logRecoveredError('dbMigration', err); }
 
       return {
         status: migratedDbs.length > 0 || migratedLocalStorageKeys > 0 ? 'migrated' : 'fresh',
@@ -793,7 +794,7 @@ export async function getLegacyFmStorageStatus(userId?: string | null): Promise<
           legacyDbNames.push(spec.legacyName);
           try {
             probe.close();
-          } catch {}
+          } catch (err) { logRecoveredError('dbMigration', err); }
         }
       }
     }
@@ -808,7 +809,7 @@ export async function getLegacyFmStorageStatus(userId?: string | null): Promise<
           legacyLocalStorageCount += 1;
         }
       }
-    } catch {}
+    } catch (err) { logRecoveredError('dbMigration', err); }
   }
 
   return {
@@ -874,7 +875,7 @@ export async function cleanupLegacyFmStorage(userId?: string | null): Promise<{
       } finally {
         try {
           srcDb.close();
-        } catch {}
+        } catch (err) { logRecoveredError('dbMigration', err); }
       }
       if (hasData) {
         const targetDb = await openExistingDbReadOnly(idb, spec.targetName, known).catch(() => null);
@@ -888,7 +889,7 @@ export async function cleanupLegacyFmStorage(userId?: string | null): Promise<{
         }
         try {
           targetDb.close();
-        } catch {}
+        } catch (err) { logRecoveredError('dbMigration', err); }
       }
     }
 
@@ -923,7 +924,7 @@ export async function cleanupLegacyFmStorage(userId?: string | null): Promise<{
 
     try {
       ls?.setItem(LEGACY_CLEANED_FLAG_KEY, 'done');
-    } catch {}
+    } catch (err) { logRecoveredError('dbMigration', err); }
 
     // Preserve fm_* / fm-* localStorage keys because live UI stores and vault caches still read them directly
     // (and localStorage overhead is negligible compared to IndexedDB). Zero risk of losing preferences or secrets.

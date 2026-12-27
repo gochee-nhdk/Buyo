@@ -308,7 +308,7 @@ export const MapPreviewModal: React.FC<MapPreviewModalProps> = ({
                   href={externalUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11.5px] font-semibold text-white bg-[#0071e3] hover:bg-[#0062cc] dark:bg-[#0a84ff] active:scale-95 transition-[transform,background-color] duration-150 ease-spring shrink-0"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11.5px] font-semibold text-white bg-[#0071e3] hover:bg-[#0062cc] dark:bg-[#0a84ff] active:scale-95 transition-[transform,background-color] duration-hover ease-spring shrink-0"
                   title="Mở trên ứng dụng Google Maps ngoài"
                 >
                   <SFLocationFill size={12} />
@@ -418,7 +418,7 @@ export const MapPreviewModal: React.FC<MapPreviewModalProps> = ({
               {/* Apple Loading Skeleton with Smooth Cross-Fade (Solid Dark Surface prevents white iframe flash) */}
               <div
                 aria-hidden={!iframeLoading}
-                className={`absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-[#f2f2f7] dark:bg-[#121216] transition-opacity duration-200 ${
+                className={`absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-[#f2f2f7] dark:bg-[#121216] transition-opacity duration-popover ${
                   iframeLoading ? 'opacity-100' : 'opacity-0 pointer-events-none'
                 }`}
               >
@@ -438,7 +438,7 @@ export const MapPreviewModal: React.FC<MapPreviewModalProps> = ({
                   sandbox="allow-scripts allow-same-origin allow-popups"
                   referrerPolicy="no-referrer"
                   onLoad={() => setIframeLoading(false)}
-                  className={`absolute inset-0 w-full h-full border-0 transition-opacity duration-200 ease-out ${
+                  className={`absolute inset-0 w-full h-full border-0 transition-opacity duration-popover ease-out ${
                     iframeLoading ? 'opacity-0' : 'opacity-100'
                   }`}
                 />

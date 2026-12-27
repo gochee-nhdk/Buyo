@@ -189,7 +189,7 @@ export const QuickNoteImageLightbox: React.FC<QuickNoteImageLightboxProps> = ({
       <header
         onClick={(e) => e.stopPropagation()}
         className={cn(
-          'w-fit max-w-[min(96vw,780px)] flex items-center justify-between gap-2 sm:gap-2.5 px-2 sm:px-2.5 py-1.5 rounded-full bg-[#1c1c1e] shadow-[0_18px_48px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.16)] text-white shrink-0 z-20 antialiased transition-[transform,opacity] duration-200 ease-spring',
+          'w-fit max-w-[min(96vw,780px)] flex items-center justify-between gap-2 sm:gap-2.5 px-2 sm:px-2.5 py-1.5 rounded-full bg-[#1c1c1e] shadow-[0_18px_48px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.16)] text-white shrink-0 z-20 antialiased transition-[transform,opacity] duration-popover ease-spring',
           isExiting
             ? '-translate-y-4 opacity-0 scale-95 pointer-events-none'
             : 'translate-y-0 opacity-100 scale-100'
@@ -230,7 +230,7 @@ export const QuickNoteImageLightbox: React.FC<QuickNoteImageLightboxProps> = ({
             aria-pressed={liveTextHighlightAll}
             aria-label={liveTextHighlightAll ? 'Tắt hiện vùng chữ' : 'Hiện vùng chữ'}
             className={cn(
-              'aspect-square shrink-0 w-11 h-11 sm:w-9 sm:h-9 p-0 rounded-full flex items-center justify-center active:scale-90 transition-[transform,background-color,color,opacity] duration-180 ease-spring hover:scale-105 touch-manipulation cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed',
+              'aspect-square shrink-0 w-11 h-11 sm:w-9 sm:h-9 p-0 rounded-full flex items-center justify-center active:scale-90 transition-[transform,background-color,color,opacity] duration-popover ease-spring hover:scale-105 touch-manipulation cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed',
               liveTextHighlightAll && liveTextHasText
                 ? 'bg-[#0A84FF] text-white shadow-[0_0_14px_rgba(10,132,255,0.45)]'
                 : 'text-white/80 hover:text-white hover:bg-white/12 active:bg-white/20'
@@ -265,7 +265,7 @@ export const QuickNoteImageLightbox: React.FC<QuickNoteImageLightboxProps> = ({
               aria-expanded={showOcrPanel}
               aria-label={liveTextHasText ? `Bảng văn bản (${liveTextStatus.lineCount} dòng)` : 'Bảng văn bản'}
               className={cn(
-                'relative aspect-square shrink-0 w-11 h-11 sm:w-9 sm:h-9 p-0 rounded-full flex items-center justify-center active:scale-90 transition-[transform,background-color,color,opacity] duration-180 ease-spring hover:scale-105 touch-manipulation cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed',
+                'relative aspect-square shrink-0 w-11 h-11 sm:w-9 sm:h-9 p-0 rounded-full flex items-center justify-center active:scale-90 transition-[transform,background-color,color,opacity] duration-popover ease-spring hover:scale-105 touch-manipulation cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed',
                 liveTextError
                   ? 'bg-amber-500/24 hover:bg-amber-500/34 text-amber-200'
                   : showOcrPanel && liveTextHasText
@@ -302,7 +302,7 @@ export const QuickNoteImageLightbox: React.FC<QuickNoteImageLightboxProps> = ({
             onFocus={onPreloadEditor}
             onClick={onOpenEditor}
             aria-label="Chỉnh sửa ảnh"
-            className="aspect-square shrink-0 w-11 h-11 sm:w-9 sm:h-9 p-0 rounded-full flex items-center justify-center text-white/80 hover:text-white hover:bg-white/12 active:bg-white/20 active:scale-90 transition-[transform,background-color,color] duration-180 ease-spring hover:scale-105 touch-manipulation cursor-pointer"
+            className="aspect-square shrink-0 w-11 h-11 sm:w-9 sm:h-9 p-0 rounded-full flex items-center justify-center text-white/80 hover:text-white hover:bg-white/12 active:bg-white/20 active:scale-90 transition-[transform,background-color,color] duration-popover ease-spring hover:scale-105 touch-manipulation cursor-pointer"
             title="Chỉnh sửa ảnh (E)"
           >
             <SFPencil size={15} />
@@ -315,7 +315,7 @@ export const QuickNoteImageLightbox: React.FC<QuickNoteImageLightboxProps> = ({
             type="button"
             onClick={() => onCopyImage(activeImg)}
             aria-label="Sao chép ảnh"
-            className="flex aspect-square shrink-0 w-11 h-11 sm:w-9 sm:h-9 p-0 rounded-full items-center justify-center text-white/80 hover:text-white hover:bg-white/12 active:bg-white/20 active:scale-90 transition-[transform,background-color,color] duration-180 ease-spring hover:scale-105 touch-manipulation cursor-pointer"
+            className="flex aspect-square shrink-0 w-11 h-11 sm:w-9 sm:h-9 p-0 rounded-full items-center justify-center text-white/80 hover:text-white hover:bg-white/12 active:bg-white/20 active:scale-90 transition-[transform,background-color,color] duration-popover ease-spring hover:scale-105 touch-manipulation cursor-pointer"
             title="Sao chép ảnh"
           >
             <SFSquareOnSquare size={15} />
@@ -326,7 +326,7 @@ export const QuickNoteImageLightbox: React.FC<QuickNoteImageLightboxProps> = ({
             type="button"
             onClick={() => downloadImage(activeImg.url, activeImg.name)}
             aria-label="Tải ảnh về máy"
-            className="aspect-square shrink-0 w-11 h-11 sm:w-9 sm:h-9 p-0 rounded-full flex items-center justify-center text-white/80 hover:text-white hover:bg-white/12 active:bg-white/20 active:scale-90 transition-[transform,background-color,color] duration-180 ease-spring hover:scale-105 touch-manipulation cursor-pointer"
+            className="aspect-square shrink-0 w-11 h-11 sm:w-9 sm:h-9 p-0 rounded-full flex items-center justify-center text-white/80 hover:text-white hover:bg-white/12 active:bg-white/20 active:scale-90 transition-[transform,background-color,color] duration-popover ease-spring hover:scale-105 touch-manipulation cursor-pointer"
             title="Tải ảnh về máy"
           >
             <SFArrowDownToLine size={15} />
@@ -340,7 +340,7 @@ export const QuickNoteImageLightbox: React.FC<QuickNoteImageLightboxProps> = ({
               onClose();
             }}
             aria-label="Xóa ảnh khỏi ghi chú"
-            className="aspect-square shrink-0 w-11 h-11 sm:w-9 sm:h-9 p-0 rounded-full flex items-center justify-center text-white/75 hover:text-[#FF453A] hover:bg-[#FF453A]/15 active:bg-[#FF453A]/25 active:scale-90 transition-[transform,background-color,color] duration-180 ease-spring hover:scale-105 touch-manipulation cursor-pointer"
+            className="aspect-square shrink-0 w-11 h-11 sm:w-9 sm:h-9 p-0 rounded-full flex items-center justify-center text-white/75 hover:text-[#FF453A] hover:bg-[#FF453A]/15 active:bg-[#FF453A]/25 active:scale-90 transition-[transform,background-color,color] duration-popover ease-spring hover:scale-105 touch-manipulation cursor-pointer"
             title="Xóa ảnh khỏi ghi chú"
           >
             <SFTrash size={15} />
@@ -353,7 +353,7 @@ export const QuickNoteImageLightbox: React.FC<QuickNoteImageLightboxProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Đóng xem ảnh"
-            className="aspect-square shrink-0 w-11 h-11 sm:w-9 sm:h-9 p-0 rounded-full flex items-center justify-center bg-white/[0.08] hover:bg-white/[0.16] active:bg-white/[0.24] text-white/85 hover:text-white active:scale-90 transition-[transform,background-color,color] duration-180 ease-spring hover:scale-105 touch-manipulation cursor-pointer"
+            className="aspect-square shrink-0 w-11 h-11 sm:w-9 sm:h-9 p-0 rounded-full flex items-center justify-center bg-white/[0.08] hover:bg-white/[0.16] active:bg-white/[0.24] text-white/85 hover:text-white active:scale-90 transition-[transform,background-color,color] duration-popover ease-spring hover:scale-105 touch-manipulation cursor-pointer"
             title="Đóng xem ảnh (Esc)"
           >
             <SFXmark size={14} />
@@ -381,7 +381,7 @@ export const QuickNoteImageLightbox: React.FC<QuickNoteImageLightboxProps> = ({
                 onPrevImage();
               }}
               className={cn(
-                'absolute left-4 sm:left-8 inset-y-0 my-auto w-11 h-11 rounded-full bg-white/12 hover:bg-white/25 active:scale-90 text-white flex items-center justify-center transition-[transform,opacity,background-color] duration-180 ease-spring hover:scale-105 touch-manipulation cursor-pointer shadow-lg z-20',
+                'absolute left-4 sm:left-8 inset-y-0 my-auto w-11 h-11 rounded-full bg-white/12 hover:bg-white/25 active:scale-90 text-white flex items-center justify-center transition-[transform,opacity,background-color] duration-popover ease-spring hover:scale-105 touch-manipulation cursor-pointer shadow-lg z-20',
                 isExiting && 'opacity-0 scale-90 pointer-events-none'
               )}
               title="Ảnh trước (Phím Mũi tên trái)"
@@ -473,7 +473,7 @@ export const QuickNoteImageLightbox: React.FC<QuickNoteImageLightboxProps> = ({
                 onNextImage();
               }}
               className={cn(
-                'absolute right-4 sm:right-8 inset-y-0 my-auto w-11 h-11 rounded-full bg-white/12 hover:bg-white/25 active:scale-90 text-white flex items-center justify-center transition-[transform,opacity,background-color] duration-180 ease-spring hover:scale-105 touch-manipulation cursor-pointer shadow-lg z-20',
+                'absolute right-4 sm:right-8 inset-y-0 my-auto w-11 h-11 rounded-full bg-white/12 hover:bg-white/25 active:scale-90 text-white flex items-center justify-center transition-[transform,opacity,background-color] duration-popover ease-spring hover:scale-105 touch-manipulation cursor-pointer shadow-lg z-20',
                 isExiting && 'opacity-0 scale-90 pointer-events-none'
               )}
               title="Ảnh kế tiếp (Phím Mũi tên phải)"
@@ -533,20 +533,20 @@ export const QuickNoteImageLightbox: React.FC<QuickNoteImageLightboxProps> = ({
                   return (
                     <div
                       key={copyKey}
-                      className="inline-flex items-center h-8 p-[3px] gap-0.5 rounded-full bg-white/[0.09] shrink-0 transition-[border-color,background-color] duration-150"
+                      className="inline-flex items-center h-8 p-[3px] gap-0.5 rounded-full bg-white/[0.09] shrink-0 transition-[border-color,background-color] duration-hover"
                     >
                       <a
                         href={safeUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="group/link h-full pl-2.5 pr-2.5 rounded-full inline-flex items-center gap-1.5 text-[12px] font-medium text-white/92 hover:bg-white/[0.14] active:scale-[0.98] transition-[transform,background-color] duration-150 ease-spring"
+                        className="group/link h-full pl-2.5 pr-2.5 rounded-full inline-flex items-center gap-1.5 text-[12px] font-medium text-white/92 hover:bg-white/[0.14] active:scale-[0.98] transition-[transform,background-color] duration-hover ease-spring"
                         title={`Mở ${chip.value}`}
                       >
                         <SFLink size={12} className="text-[#64D2FF] shrink-0" />
                         <span className="max-w-[152px] truncate">{chip.label}</span>
                         <SFArrowUpRight
                           size={10}
-                          className="text-white/50 group-hover/link:text-[#64D2FF] group-hover/link:translate-x-[1px] group-hover/link:-translate-y-[1px] transition-[transform,color] duration-150 shrink-0"
+                          className="text-white/50 group-hover/link:text-[#64D2FF] group-hover/link:translate-x-[1px] group-hover/link:-translate-y-[1px] transition-[transform,color] duration-hover shrink-0"
                         />
                       </a>
                       <span aria-hidden="true" className="w-px h-3.5 bg-white/[0.14] shrink-0" />
@@ -554,7 +554,7 @@ export const QuickNoteImageLightbox: React.FC<QuickNoteImageLightboxProps> = ({
                         type="button"
                         onClick={() => void onCopyOcrSnippet(chip.value, copyKey, `Đã chép link ${chip.label}!`)}
                         className={cn(
-                          'w-[26px] h-[26px] rounded-full inline-flex items-center justify-center active:scale-90 transition-[transform,background-color,color] duration-150 ease-spring cursor-pointer shrink-0',
+                          'w-[26px] h-[26px] rounded-full inline-flex items-center justify-center active:scale-90 transition-[transform,background-color,color] duration-hover ease-spring cursor-pointer shrink-0',
                           isCopied
                             ? 'bg-[#30D158]/20 text-[#30D158]'
                             : 'text-white/70 hover:text-white hover:bg-white/[0.14]'
@@ -571,11 +571,11 @@ export const QuickNoteImageLightbox: React.FC<QuickNoteImageLightboxProps> = ({
                   return (
                     <div
                       key={copyKey}
-                      className="inline-flex items-center h-8 p-[3px] gap-0.5 rounded-full bg-white/[0.09] shrink-0 transition-[border-color,background-color] duration-150"
+                      className="inline-flex items-center h-8 p-[3px] gap-0.5 rounded-full bg-white/[0.09] shrink-0 transition-[border-color,background-color] duration-hover"
                     >
                       <a
                         href={`mailto:${encodeURIComponent(chip.value.trim())}`}
-                        className="h-full pl-2.5 pr-2.5 rounded-full inline-flex items-center gap-1.5 text-[12px] font-medium text-white/92 hover:bg-white/[0.14] active:scale-[0.98] transition-[transform,background-color] duration-150 ease-spring"
+                        className="h-full pl-2.5 pr-2.5 rounded-full inline-flex items-center gap-1.5 text-[12px] font-medium text-white/92 hover:bg-white/[0.14] active:scale-[0.98] transition-[transform,background-color] duration-hover ease-spring"
                         title={`Gửi email tới ${chip.value}`}
                       >
                         <SFEnvelope size={12} className="text-white/75 shrink-0" />
@@ -586,7 +586,7 @@ export const QuickNoteImageLightbox: React.FC<QuickNoteImageLightboxProps> = ({
                         type="button"
                         onClick={() => void onCopyOcrSnippet(chip.value, copyKey, `Đã chép email ${chip.value}!`)}
                         className={cn(
-                          'w-[26px] h-[26px] rounded-full inline-flex items-center justify-center active:scale-90 transition-[transform,background-color,color] duration-150 ease-spring cursor-pointer shrink-0',
+                          'w-[26px] h-[26px] rounded-full inline-flex items-center justify-center active:scale-90 transition-[transform,background-color,color] duration-hover ease-spring cursor-pointer shrink-0',
                           isCopied
                             ? 'bg-[#30D158]/20 text-[#30D158]'
                             : 'text-white/70 hover:text-white hover:bg-white/[0.14]'
@@ -608,11 +608,11 @@ export const QuickNoteImageLightbox: React.FC<QuickNoteImageLightboxProps> = ({
                   return (
                     <div
                       key={copyKey}
-                      className="inline-flex items-center h-8 p-[3px] gap-0.5 rounded-full bg-white/[0.09] shrink-0 transition-[border-color,background-color] duration-150"
+                      className="inline-flex items-center h-8 p-[3px] gap-0.5 rounded-full bg-white/[0.09] shrink-0 transition-[border-color,background-color] duration-hover"
                     >
                       <a
                         href={`tel:${chip.value.replace(/[^\d+*#]/g, '')}`}
-                        className="h-full pl-2.5 pr-2.5 rounded-full inline-flex items-center gap-1.5 text-[12px] font-medium tabular-nums text-white/92 hover:bg-white/[0.14] active:scale-[0.98] transition-[transform,background-color] duration-150 ease-spring"
+                        className="h-full pl-2.5 pr-2.5 rounded-full inline-flex items-center gap-1.5 text-[12px] font-medium tabular-nums text-white/92 hover:bg-white/[0.14] active:scale-[0.98] transition-[transform,background-color] duration-hover ease-spring"
                         title={`Gọi ${chip.label}`}
                       >
                         <SFPhone size={12} className="text-[#30D158] shrink-0" />
@@ -624,7 +624,7 @@ export const QuickNoteImageLightbox: React.FC<QuickNoteImageLightboxProps> = ({
                           href={zaloUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="w-[26px] h-[26px] rounded-full inline-flex items-center justify-center hover:bg-[#0068FF]/25 active:scale-90 transition-[transform,background-color] duration-150 ease-spring shrink-0"
+                          className="w-[26px] h-[26px] rounded-full inline-flex items-center justify-center hover:bg-[#0068FF]/25 active:scale-90 transition-[transform,background-color] duration-hover ease-spring shrink-0"
                           title={`Mở Zalo ${chip.label}`}
                           aria-label={`Mở Zalo ${chip.label}`}
                         >
@@ -635,7 +635,7 @@ export const QuickNoteImageLightbox: React.FC<QuickNoteImageLightboxProps> = ({
                         type="button"
                         onClick={() => void onCopyOcrSnippet(chip.value, copyKey, `Đã chép SĐT ${chip.label}!`)}
                         className={cn(
-                          'w-[26px] h-[26px] rounded-full inline-flex items-center justify-center active:scale-90 transition-[transform,background-color,color] duration-150 ease-spring cursor-pointer shrink-0',
+                          'w-[26px] h-[26px] rounded-full inline-flex items-center justify-center active:scale-90 transition-[transform,background-color,color] duration-hover ease-spring cursor-pointer shrink-0',
                           isCopied
                             ? 'bg-[#30D158]/20 text-[#30D158]'
                             : 'text-white/70 hover:text-white hover:bg-white/[0.14]'
@@ -653,7 +653,7 @@ export const QuickNoteImageLightbox: React.FC<QuickNoteImageLightboxProps> = ({
                     key={copyKey}
                     type="button"
                     onClick={() => void onCopyOcrSnippet(chip.value, copyKey, `Đã chép ${chip.label}!`)}
-                    className="h-8 px-2.5 rounded-full bg-white/[0.08] hover:bg-white/[0.14] text-[12px] font-medium tabular-nums text-white/92 inline-flex items-center gap-1.5 shrink-0 active:scale-95 transition-[transform,background-color] duration-150 ease-spring cursor-pointer"
+                    className="h-8 px-2.5 rounded-full bg-white/[0.08] hover:bg-white/[0.14] text-[12px] font-medium tabular-nums text-white/92 inline-flex items-center gap-1.5 shrink-0 active:scale-95 transition-[transform,background-color] duration-hover ease-spring cursor-pointer"
                     title={`Bấm để sao chép ${chip.label}`}
                   >
                     {chip.type === 'store' && <SFBuilding2 size={11.5} className="text-[#64D2FF] shrink-0" />}
@@ -670,7 +670,7 @@ export const QuickNoteImageLightbox: React.FC<QuickNoteImageLightboxProps> = ({
                     onChangeOcrInspectorTab('entities');
                     onSetShowOcrPanel(true);
                   }}
-                  className="h-8 px-2.5 rounded-full bg-white/[0.10] hover:bg-white/[0.18] text-[11.5px] font-semibold tabular-nums text-white/90 inline-flex items-center shrink-0 active:scale-95 transition-[transform,background-color] duration-150 ease-spring cursor-pointer"
+                  className="h-8 px-2.5 rounded-full bg-white/[0.10] hover:bg-white/[0.18] text-[11.5px] font-semibold tabular-nums text-white/90 inline-flex items-center shrink-0 active:scale-95 transition-[transform,background-color] duration-hover ease-spring cursor-pointer"
                   title={`Xem thêm ${hiddenChipsCount} mục trong bảng Live Text`}
                   aria-label={`Xem thêm ${hiddenChipsCount} mục`}
                 >
@@ -695,7 +695,7 @@ export const QuickNoteImageLightbox: React.FC<QuickNoteImageLightboxProps> = ({
           type="button"
           onClick={onZoomOut}
           aria-label="Thu nhỏ"
-          className="w-7 h-7 rounded-full hover:bg-white/14 active:scale-90 text-white/80 hover:text-white flex items-center justify-center transition-[transform,background-color,color] duration-180 ease-spring touch-manipulation cursor-pointer shrink-0"
+          className="w-7 h-7 rounded-full hover:bg-white/14 active:scale-90 text-white/80 hover:text-white flex items-center justify-center transition-[transform,background-color,color] duration-popover ease-spring touch-manipulation cursor-pointer shrink-0"
           title="Thu nhỏ (-)"
         >
           <SFMinus size={11.5} />
@@ -705,7 +705,7 @@ export const QuickNoteImageLightbox: React.FC<QuickNoteImageLightboxProps> = ({
           type="button"
           onClick={onResetZoom}
           className={cn(
-            'min-w-[46px] h-7 px-2 rounded-full active:scale-95 transition-[transform,background-color,color] duration-180 ease-spring touch-manipulation cursor-pointer font-sans text-[12px] font-semibold tabular-nums tracking-[-0.01em] shrink-0',
+            'min-w-[46px] h-7 px-2 rounded-full active:scale-95 transition-[transform,background-color,color] duration-popover ease-spring touch-manipulation cursor-pointer font-sans text-[12px] font-semibold tabular-nums tracking-[-0.01em] shrink-0',
             lightboxZoom !== 1
               ? 'text-[#5AC8FA] bg-[#0A84FF]/16 hover:bg-[#0A84FF]/26'
               : 'text-white/92 hover:bg-white/14'
@@ -719,7 +719,7 @@ export const QuickNoteImageLightbox: React.FC<QuickNoteImageLightboxProps> = ({
           type="button"
           onClick={onZoomIn}
           aria-label="Phóng to"
-          className="w-7 h-7 rounded-full hover:bg-white/14 active:scale-90 text-white/80 hover:text-white flex items-center justify-center transition-[transform,background-color,color] duration-180 ease-spring touch-manipulation cursor-pointer shrink-0"
+          className="w-7 h-7 rounded-full hover:bg-white/14 active:scale-90 text-white/80 hover:text-white flex items-center justify-center transition-[transform,background-color,color] duration-popover ease-spring touch-manipulation cursor-pointer shrink-0"
           title="Phóng to (+)"
         >
           <SFPlus size={11.5} />

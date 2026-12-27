@@ -1,4 +1,5 @@
 import toast from 'react-hot-toast';
+import { logRecoveredError } from '@/lib/logger';
 
 export interface ApiRequestConfig {
   method?: string;
@@ -165,7 +166,7 @@ const createRequestId = (): string => {
     if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
       return `buyo-${crypto.randomUUID()}`;
     }
-  } catch {}
+  } catch (err) { logRecoveredError('api', err); }
   return `buyo-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 };
 

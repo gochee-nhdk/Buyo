@@ -63,7 +63,7 @@ export const ImageEditorTextEffectsPopover: React.FC<ImageEditorTextEffectsPopov
             }}
             disabled={!hasAnyEffect}
             className={cn(
-              'h-6 px-2.5 rounded-full text-[11px] font-medium transition-[opacity,transform,background-color,color] duration-180 ease-spring',
+              'h-6 px-2.5 rounded-full text-[11px] font-medium transition-[opacity,transform,background-color,color] duration-popover ease-spring',
               hasAnyEffect
                 ? 'opacity-100 scale-100 bg-white/[0.08] hover:bg-white/[0.15] text-[#64D2FF] active:scale-95 cursor-pointer'
                 : 'opacity-0 scale-95 pointer-events-none'
@@ -215,7 +215,7 @@ export const ImageEditorTextEffectsPopover: React.FC<ImageEditorTextEffectsPopov
                       aria-expanded={isStrokeColorOpen}
                       aria-label="Chọn màu viền chữ"
                       className={cn(
-                        'h-7 pl-2 pr-2 rounded-full flex items-center gap-2 transition-[background-color,transform] duration-180 ease-spring active:scale-[0.97] cursor-pointer',
+                        'h-7 pl-2 pr-2 rounded-full flex items-center gap-2 transition-[background-color,transform] duration-popover ease-spring active:scale-[0.97] cursor-pointer',
                         isStrokeColorOpen
                           ? 'bg-white/[0.16]'
                           : 'bg-white/[0.08] hover:bg-white/[0.12]'
@@ -231,7 +231,7 @@ export const ImageEditorTextEffectsPopover: React.FC<ImageEditorTextEffectsPopov
                       <SFChevronDown
                         size={9.5}
                         className={cn(
-                          'text-white/55 transition-transform duration-200 ease-spring',
+                          'text-white/55 transition-transform duration-popover ease-spring',
                           isStrokeColorOpen ? 'rotate-180 text-[#64D2FF]' : 'rotate-0'
                         )}
                       />

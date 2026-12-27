@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useCallback, useDeferredValue } from 'react';
+import React, { useState, useRef, useEffect, useLayoutEffect, useCallback, useDeferredValue } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { createPortal } from 'react-dom';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
@@ -49,6 +49,7 @@ import { SETTINGS_RESTORED_EVENT } from '@/lib/backupConstants';
 import { Button } from '@/components/ui/button';
 import { CloseButton } from '@/components/ui/close-button';
 import { motionTokens } from '@/lib/motion';
+import { shouldReduceMotion } from '@/services/motionGuardian';
 import { useAnimatedPresence } from '@/hooks/useAnimatedPresence';
 import { acquireBodyScrollLock } from '@/lib/scrollLock';
 import { useSecurityStore } from '@/stores/security-store';
@@ -698,6 +699,50 @@ export const AppShell: React.FC = () => {
     }, 180);
   }, []);
 
+  const sidebarRef = useRef<HTMLElement | null>(null);
+  const prevSidebarWidthRef = useRef<number | null>(null);
+  const sidebarFlipAnimRef = useRef<Animation | null>(null);
+
+  useLayoutEffect(() => {
+    const el = sidebarRef.current;
+    if (!el || typeof el.animate !== 'function') return;
+    const nextWidth = el.getBoundingClientRect().width;
+    const prevWidth = prevSidebarWidthRef.current;
+    prevSidebarWidthRef.current = nextWidth;
+    if (!prevWidth || !nextWidth || Math.abs(prevWidth - nextWidth) < 1 || shouldReduceMotion()) {
+      return;
+    }
+    if (sidebarFlipAnimRef.current) {
+      sidebarFlipAnimRef.current.cancel();
+      sidebarFlipAnimRef.current = null;
+    }
+    const scaleX = prevWidth / nextWidth;
+    const anim = el.animate(
+      [
+        { transform: `scale3d(${scaleX.toFixed(4)}, 1, 1)` },
+        { transform: 'scale3d(1, 1, 1)' },
+      ],
+      {
+        duration: motionTokens.duration.sidebar,
+        easing: motionTokens.easing.spring,
+        fill: 'none',
+      }
+    );
+    sidebarFlipAnimRef.current = anim;
+    const clearAnim = () => {
+      if (sidebarFlipAnimRef.current === anim) sidebarFlipAnimRef.current = null;
+    };
+    anim.onfinish = clearAnim;
+    anim.oncancel = clearAnim;
+  }, [isSidebarCollapsed]);
+
+  useEffect(() => {
+    return () => {
+      sidebarFlipAnimRef.current?.cancel();
+      sidebarFlipAnimRef.current = null;
+    };
+  }, []);
+
   const pageTitle = PAGE_TITLES[location.pathname] ?? 'Buyo';
 
   // Security: While locked, do NOT render workspace DOM, notes, or tables behind the lock screen
@@ -723,9 +768,10 @@ export const AppShell: React.FC = () => {
 
       {/* ─────────────────── visionOS Desktop Sidebar (Image 2) ─────────────────── */}
       <aside
+        ref={sidebarRef}
         className={`hidden md:flex flex-col ${
           isSidebarCollapsed ? 'w-[72px]' : 'w-[228px]'
-        } vision-glass-sidebar shrink-0 h-full select-none z-30 transition-[width] duration-sidebar ease-motion-spring relative overflow-hidden`}
+        } vision-glass-sidebar shrink-0 h-full select-none z-30 origin-left transform-gpu relative overflow-hidden`}
       >
 
         {/* Workspace Brand Header */}
@@ -745,12 +791,12 @@ export const AppShell: React.FC = () => {
             title="Làm mới ứng dụng & dọn bộ nhớ tạm"
             aria-label="Làm mới ứng dụng và dọn bộ nhớ tạm"
           >
-            <div className="w-[44px] h-[44px] flex items-center justify-center shrink-0 drop-shadow-[0_3px_10px_rgba(91,79,233,0.16)] group-hover:scale-[1.04] group-active:scale-95 transition-transform duration-200 ease-spring">
+            <div className="w-[44px] h-[44px] flex items-center justify-center shrink-0 drop-shadow-[0_3px_10px_rgba(91,79,233,0.16)] group-hover:scale-[1.04] group-active:scale-95 transition-transform duration-popover ease-spring">
               <img src="/apple-app-icon.svg?v=7" alt="Buyo" className="w-full h-full object-contain pointer-events-none" />
             </div>
             {!isSidebarCollapsed && (
               <div className="min-w-0 flex-1 flex flex-col justify-center select-none font-sans antialiased">
-                <span className="font-semibold text-[16px] leading-[1.15] tracking-[-0.025em] text-[#1d1d1f] dark:text-[#f5f5f7] whitespace-nowrap group-hover:text-[#0066cc] dark:group-hover:text-[#2997ff] transition-colors duration-180">
+                <span className="font-semibold text-[16px] leading-[1.15] tracking-[-0.025em] text-[#1d1d1f] dark:text-[#f5f5f7] whitespace-nowrap group-hover:text-[#0066cc] dark:group-hover:text-[#2997ff] transition-colors duration-popover">
                   Buyo
                 </span>
                 <span className="text-[11.5px] leading-[1.2] font-medium tracking-[-0.01em] text-[#6e6e73] dark:text-[#98989f] mt-0.5 whitespace-nowrap">
@@ -768,7 +814,7 @@ export const AppShell: React.FC = () => {
             title={isSidebarCollapsed ? 'Mở rộng thanh bên (Ctrl+\\)' : 'Thu gọn thanh bên (Ctrl+\\)'}
             aria-label={isSidebarCollapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'}
           >
-            <SFSidebarLeft size={16} className={`transition-transform duration-180 ease-spring ${isSidebarCollapsed ? 'rotate-180' : ''}`} />
+            <SFSidebarLeft size={16} className={`transition-transform duration-popover ease-spring ${isSidebarCollapsed ? 'rotate-180' : ''}`} />
           </button>
         </div>
 
@@ -781,7 +827,7 @@ export const AppShell: React.FC = () => {
             <div
               data-layout-id="active-sidebar-pill"
               aria-hidden="true"
-              className={`absolute top-0 inset-x-0 mx-auto h-10 fm-primary-pill-surface rounded-full pointer-events-none z-0 will-change-transform transition-[transform,width] duration-300 ease-motion-spring ${
+              className={`absolute top-0 inset-x-0 mx-auto h-10 fm-primary-pill-surface rounded-full pointer-events-none z-0 will-change-transform transform-gpu transition-transform duration-sidebar ease-motion-spring ${
                 isSidebarCollapsed ? 'w-10' : 'w-full'
               }`}
               style={{ transform: `translate3d(0, ${activeNavIndex * 46}px, 0)` }}
@@ -830,8 +876,9 @@ export const AppShell: React.FC = () => {
                     )}
                     {item.to === '/purchase-orders' && poUrgentCount > 0 && (
                       <span
+                        key={poUrgentCount}
                         className={cn(
-                          'rounded-full leading-none flex items-center justify-center tabular-nums shrink-0 transition-colors duration-micro',
+                          'apple-badge-pop rounded-full leading-none flex items-center justify-center tabular-nums shrink-0 transition-colors duration-micro',
                           isSidebarCollapsed
                             ? 'absolute -top-0.5 -right-0.5 min-w-[17px] h-[17px] px-1 text-[9.5px] font-bold'
                             : 'min-w-[22px] h-5 px-1.5 text-[11px] font-semibold',
@@ -865,7 +912,7 @@ export const AppShell: React.FC = () => {
             title="Nhập / Xuất dữ liệu Excel"
             className={`flex items-center ${
               isSidebarCollapsed ? 'justify-center w-11 h-11 aspect-square shrink-0 mx-auto px-0' : 'w-full justify-center gap-2 px-3 py-2.5'
-            } rounded-full text-[13px] font-medium text-[#0088FF] dark:text-[#0091FF] liquid-lens-pill hover:!bg-white dark:hover:!bg-white/[0.14] transition-[transform,opacity,background-color,border-color,color] duration-180 ease-spring active:scale-[0.97] touch-manipulation cursor-pointer`}
+            } rounded-full text-[13px] font-medium text-[#0088FF] dark:text-[#0091FF] liquid-lens-pill hover:!bg-white dark:hover:!bg-white/[0.14] transition-[transform,opacity,background-color,border-color,color] duration-popover ease-spring active:scale-[0.97] touch-manipulation cursor-pointer`}
           >
             <SFTablecells size={16} className="shrink-0 text-[#0088FF] dark:text-[#0091FF]" />
             {!isSidebarCollapsed && <span className="whitespace-nowrap">Nhập / Xuất Excel</span>}
@@ -951,7 +998,7 @@ export const AppShell: React.FC = () => {
                 title="Khóa bảo vệ màn hình ngay"
                 aria-label="Khóa màn hình làm việc"
               >
-                <SFLock size={15} className="text-[#0071e3] dark:text-[#2997ff] group-hover:scale-110 transition-transform duration-200" />
+                <SFLock size={15} className="text-[#0071e3] dark:text-[#2997ff] group-hover:scale-110 transition-transform duration-popover" />
               </button>
             )}
 
@@ -981,7 +1028,10 @@ export const AppShell: React.FC = () => {
                 )}
               />
               {notesCount > 0 && (
-                <span className="absolute -top-1 -right-1 min-w-[16px] h-[16px] px-1 text-[9.5px] font-bold leading-none bg-[#ff9500] dark:bg-[#ff9f0a] text-white rounded-full ring-[1.5px] ring-[#f5f5f7] dark:ring-[#0c0c0f] shadow-xs flex items-center justify-center tabular-nums pointer-events-none">
+                <span
+                  key={notesCount}
+                  className="apple-badge-pop absolute -top-1 -right-1 min-w-[16px] h-[16px] px-1 text-[9.5px] font-bold leading-none bg-[#ff9500] dark:bg-[#ff9f0a] text-white rounded-full ring-[1.5px] ring-[#f5f5f7] dark:ring-[#0c0c0f] shadow-xs flex items-center justify-center tabular-nums pointer-events-none"
+                >
                   {notesCount}
                 </span>
               )}
@@ -1001,9 +1051,9 @@ export const AppShell: React.FC = () => {
               aria-pressed={resolveTheme(theme) === 'dark'}
             >
               {resolveTheme(theme) === 'dark' ? (
-                <SFSunMaxFill size={16} className="text-amber-400 group-hover:rotate-45 transition-transform duration-200 ease-spring" />
+                <SFSunMaxFill size={16} className="text-amber-400 group-hover:rotate-45 transition-transform duration-popover ease-spring" />
               ) : (
-                <SFMoonFill size={16} className="text-[#0066cc] group-hover:-rotate-12 transition-transform duration-200 ease-spring" />
+                <SFMoonFill size={16} className="text-[#0066cc] group-hover:-rotate-12 transition-transform duration-popover ease-spring" />
               )}
             </button>
           </div>
@@ -1016,7 +1066,7 @@ export const AppShell: React.FC = () => {
             <div
               aria-hidden={!isWorkspaceVisible}
               style={isWorkspaceVisible ? { contentVisibility: 'visible', contain: 'layout style' } : { contentVisibility: 'hidden', contain: 'strict' }}
-              className={isWorkspaceVisible ? 'relative opacity-100 transition-opacity duration-150 ease-out' : 'absolute inset-x-0 top-0 h-0 overflow-hidden opacity-0 pointer-events-none select-none'}
+              className={isWorkspaceVisible ? 'relative opacity-100 transition-opacity duration-hover ease-out' : 'absolute inset-x-0 top-0 h-0 overflow-hidden opacity-0 pointer-events-none select-none'}
             >
               <ErrorBoundary compact fallbackTitle="Bàn làm việc gặp sự cố hiển thị">
                 <UnifiedWorkspacePage isActive={isWorkspaceVisible} routeSearch={workspaceSearchRef.current} />
@@ -1029,7 +1079,7 @@ export const AppShell: React.FC = () => {
             <div
               aria-hidden={!isPOVisible}
               style={isPOVisible ? { contentVisibility: 'visible', contain: 'layout style' } : { contentVisibility: 'hidden', contain: 'strict' }}
-              className={isPOVisible ? 'relative pt-4 sm:pt-5 lg:pt-6 opacity-100 transition-opacity duration-150 ease-out' : 'absolute inset-x-0 top-0 h-0 overflow-hidden opacity-0 pointer-events-none select-none'}
+              className={isPOVisible ? 'relative pt-4 sm:pt-5 lg:pt-6 opacity-100 transition-opacity duration-hover ease-out' : 'absolute inset-x-0 top-0 h-0 overflow-hidden opacity-0 pointer-events-none select-none'}
             >
               <ErrorBoundary compact fallbackTitle="Quản lý PO gặp sự cố hiển thị">
                 <React.Suspense fallback={<RouteMountSkeleton variant="po" />}>
@@ -1044,7 +1094,7 @@ export const AppShell: React.FC = () => {
             <div
               aria-hidden={!isSettingsVisible}
               style={isSettingsVisible ? { contentVisibility: 'visible', contain: 'layout style' } : { contentVisibility: 'hidden', contain: 'strict' }}
-              className={isSettingsVisible ? 'relative opacity-100 transition-opacity duration-150 ease-out' : 'absolute inset-x-0 top-0 h-0 overflow-hidden opacity-0 pointer-events-none select-none'}
+              className={isSettingsVisible ? 'relative opacity-100 transition-opacity duration-hover ease-out' : 'absolute inset-x-0 top-0 h-0 overflow-hidden opacity-0 pointer-events-none select-none'}
             >
               <ErrorBoundary compact fallbackTitle="Cài đặt gặp sự cố hiển thị">
                 <React.Suspense fallback={<RouteMountSkeleton variant="settings" />}>
@@ -1103,11 +1153,11 @@ export const AppShell: React.FC = () => {
                   title="Làm mới ứng dụng & dọn bộ nhớ tạm"
                   aria-label="Làm mới ứng dụng và dọn bộ nhớ tạm"
                 >
-                  <div className="w-[44px] h-[44px] flex items-center justify-center shrink-0 drop-shadow-[0_3px_10px_rgba(91,79,233,0.16)] group-hover:scale-[1.04] active:scale-95 transition-transform duration-200 ease-spring">
+                  <div className="w-[44px] h-[44px] flex items-center justify-center shrink-0 drop-shadow-[0_3px_10px_rgba(91,79,233,0.16)] group-hover:scale-[1.04] active:scale-95 transition-transform duration-popover ease-spring">
                     <img src="/apple-app-icon.svg?v=7" alt="Buyo" className="w-full h-full object-contain pointer-events-none" />
                   </div>
                   <div className="min-w-0 flex-1 flex flex-col justify-center select-none font-sans antialiased">
-                    <span className="font-semibold text-[16px] leading-[1.15] tracking-[-0.025em] text-[#1d1d1f] dark:text-[#f5f5f7] whitespace-nowrap group-hover:text-[#0066cc] dark:group-hover:text-[#2997ff] transition-colors duration-180">
+                    <span className="font-semibold text-[16px] leading-[1.15] tracking-[-0.025em] text-[#1d1d1f] dark:text-[#f5f5f7] whitespace-nowrap group-hover:text-[#0066cc] dark:group-hover:text-[#2997ff] transition-colors duration-popover">
                       Buyo
                     </span>
                     <span className="text-[11.5px] leading-[1.2] font-medium tracking-[-0.01em] text-[#6e6e73] dark:text-[#98989f] mt-0.5 whitespace-nowrap">
@@ -1137,7 +1187,7 @@ export const AppShell: React.FC = () => {
                       onDragStart={(e) => e.preventDefault()}
                       onClick={handleCloseMobileMenu}
                       className={({ isActive }) =>
-                        `relative flex items-center gap-3 px-3.5 h-11 rounded-full text-[13.5px] transition-[transform,opacity,background-color,border-color,color] duration-150 active:scale-[0.98] select-none [-webkit-user-drag:none] ${
+                        `relative flex items-center gap-3 px-3.5 h-11 rounded-full text-[13.5px] transition-[transform,opacity,background-color,border-color,color] duration-hover active:scale-[0.98] select-none [-webkit-user-drag:none] ${
                           isActive
                             ? 'fm-primary-pill-surface text-white font-semibold shadow-[0_4px_16px_rgba(0,136,255,0.35)]'
                             : 'text-[#555558] dark:text-[#a1a1a6] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/[0.04] dark:hover:bg-white/[0.06] font-medium'
@@ -1183,7 +1233,7 @@ export const AppShell: React.FC = () => {
                   }}
                   aria-label="Nhập / Xuất dữ liệu Excel"
                   title="Nhập / Xuất dữ liệu Excel"
-                  className="w-full flex items-center gap-3 px-4 py-2.5 rounded-full text-[13px] font-medium text-[#0088FF] dark:text-[#0091FF] liquid-lens-pill hover:!bg-white dark:hover:!bg-white/[0.14] transition-[transform,opacity,background-color,border-color,color] duration-180 ease-spring active:scale-[0.97] touch-manipulation cursor-pointer"
+                  className="w-full flex items-center gap-3 px-4 py-2.5 rounded-full text-[13px] font-medium text-[#0088FF] dark:text-[#0091FF] liquid-lens-pill hover:!bg-white dark:hover:!bg-white/[0.14] transition-[transform,opacity,background-color,border-color,color] duration-popover ease-spring active:scale-[0.97] touch-manipulation cursor-pointer"
                 >
                   <SFTablecells size={16} className="shrink-0 text-[#0088FF] dark:text-[#0091FF]" />
                   <span>Nhập / Xuất Excel</span>

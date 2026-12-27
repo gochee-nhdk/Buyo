@@ -659,7 +659,7 @@ export const POSupplierSection: React.FC<POSupplierSectionProps> = React.memo(
                       <SFChevronDown
                         size={11}
                         className={cn(
-                          'transition-transform duration-200 ease-spring',
+                          'transition-transform duration-popover ease-spring',
                           !isExpanded && '-rotate-90'
                         )}
                       />

@@ -482,7 +482,7 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
                       return (
                         <div
                           key={item.id}
-                          className={`list-row-perf p-3.5 space-y-2.5 transition-colors duration-200 ease-spring ${
+                          className={`list-row-perf p-3.5 space-y-2.5 transition-colors duration-popover ease-spring ${
                             selectedIds.has(item.id)
                               ? 'bg-[var(--fm-surface-row-selected)]'
                               : 'bg-transparent'
@@ -514,7 +514,7 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
                                 <button
                                   type="button"
                                   onClick={(e) => onToggleFavoriteLink(item.id, e)}
-                                  className={`w-10 h-10 rounded-full flex items-center justify-center transition-[color,background-color,transform] duration-200 ease-spring active:scale-90 touch-manipulation cursor-pointer ${
+                                  className={`w-10 h-10 rounded-full flex items-center justify-center transition-[color,background-color,transform] duration-popover ease-spring active:scale-90 touch-manipulation cursor-pointer ${
                                     item.favorite
                                       ? 'text-[#FF9500] dark:text-[#FF9F0A] bg-[#FF9500]/[0.12] dark:bg-[#FF9F0A]/[0.16]'
                                       : 'text-[#8e8e93] hover:text-[#FF9500] hover:bg-[#FF9500]/[0.08]'
@@ -730,7 +730,7 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
                       return (
                         <div
                           key={item.id}
-                          className={`list-row-perf p-3.5 space-y-2.5 transition-colors duration-200 ease-spring ${
+                          className={`list-row-perf p-3.5 space-y-2.5 transition-colors duration-popover ease-spring ${
                             selectedIds.has(item.id)
                               ? 'bg-[var(--fm-surface-row-selected)]'
                               : 'bg-transparent'
@@ -753,7 +753,7 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
                                 <button
                                   type="button"
                                   onClick={(e) => onToggleFavoriteAccount(item.id, e)}
-                                  className={`w-10 h-10 rounded-full flex items-center justify-center transition-[color,background-color,transform] duration-200 ease-spring active:scale-90 touch-manipulation cursor-pointer ${
+                                  className={`w-10 h-10 rounded-full flex items-center justify-center transition-[color,background-color,transform] duration-popover ease-spring active:scale-90 touch-manipulation cursor-pointer ${
                                     item.favorite
                                       ? 'text-[#FF9500] dark:text-[#FF9F0A] bg-[#FF9500]/[0.12] dark:bg-[#FF9F0A]/[0.16]'
                                       : 'text-[#8e8e93] hover:text-[#FF9500] hover:bg-[#FF9500]/[0.08]'
@@ -1023,7 +1023,7 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
                       return (
                         <div
                           key={item.id}
-                          className={`list-row-perf p-3.5 space-y-2.5 transition-colors duration-200 ease-spring ${
+                          className={`list-row-perf p-3.5 space-y-2.5 transition-colors duration-popover ease-spring ${
                             selectedIds.has(item.id)
                               ? 'bg-[var(--fm-surface-row-selected)]'
                               : 'bg-transparent'
@@ -1064,7 +1064,7 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
                                 <button
                                   type="button"
                                   onClick={(e) => onToggleFavoriteStore(item.id, e)}
-                                  className={`w-10 h-10 rounded-full flex items-center justify-center transition-[color,background-color,transform] duration-200 ease-spring active:scale-90 touch-manipulation cursor-pointer ${
+                                  className={`w-10 h-10 rounded-full flex items-center justify-center transition-[color,background-color,transform] duration-popover ease-spring active:scale-90 touch-manipulation cursor-pointer ${
                                     item.favorite
                                       ? 'text-[#FF9500] dark:text-[#FF9F0A] bg-[#FF9500]/[0.12] dark:bg-[#FF9F0A]/[0.16]'
                                       : 'text-[#8e8e93] hover:text-[#FF9500] hover:bg-[#FF9500]/[0.08]'

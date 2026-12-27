@@ -3,6 +3,7 @@
  * Zero desktop/Tauri/Rust IPC baggage; works uniformly across mobile, tablet, and desktop browsers.
  */
 import { toSafeDownloadUrl } from '@/lib/htmlText';
+import { logRecoveredError } from '@/lib/logger';
 
 export function isAllowedExternalUrl(rawUrl?: string | null): boolean {
   const trimmed = String(rawUrl || '').trim();
@@ -153,7 +154,7 @@ export async function saveOrDownloadFile(
     if (shouldRevoke) {
       try {
         URL.revokeObjectURL(href);
-      } catch {}
+      } catch (err) { logRecoveredError('platform', err); }
     }
     throw new Error('Đường dẫn tệp tải xuống không hợp lệ hoặc không an toàn.');
   }
@@ -171,7 +172,7 @@ export async function saveOrDownloadFile(
     if (shouldRevoke) {
       try {
         URL.revokeObjectURL(href);
-      } catch {}
+      } catch (err) { logRecoveredError('platform', err); }
     }
   }, 1000);
 
@@ -240,12 +241,12 @@ export async function openOrDownloadBlobFile(
     window.setTimeout(() => {
       try {
         URL.revokeObjectURL(wrapperUrl);
-      } catch {}
+      } catch (err) { logRecoveredError('platform', err); }
     }, 15_000);
     window.setTimeout(() => {
       try {
         URL.revokeObjectURL(fileUrl);
-      } catch {}
+      } catch (err) { logRecoveredError('platform', err); }
     }, 300_000);
     return { saved: true, cancelled: false };
   }
@@ -254,7 +255,7 @@ export async function openOrDownloadBlobFile(
   window.setTimeout(() => {
     try {
       URL.revokeObjectURL(fileUrl);
-    } catch {}
+    } catch (err) { logRecoveredError('platform', err); }
   }, 120_000);
   return { saved: true, cancelled: false };
 }

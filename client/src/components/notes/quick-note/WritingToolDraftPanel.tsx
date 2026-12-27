@@ -8,6 +8,7 @@ import {
   SFPlus,
   SFCheckmark,
 } from '@/components/ui/AppleIcon';
+import { Button } from '@/components/ui/button';
 import { CloseButton } from '@/components/ui/close-button';
 import { sanitizeNoteHTML } from '@/lib/sanitizeHtml';
 import { formatWritingToolResultHtml } from './noteHelpers';
@@ -185,7 +186,7 @@ export const WritingToolDraftPanel: React.FC<WritingToolDraftPanelProps> = React
               <button
                 type="button"
                 onClick={onToggleExpand}
-                className="w-6 h-6 rounded-full flex items-center justify-center text-[#86868b] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10 transition-[transform,opacity,background-color,border-color,color] duration-150 ease-spring cursor-pointer active:scale-95 transform-gpu"
+                className="w-11 h-11 sm:w-6 sm:h-6 rounded-full flex items-center justify-center text-fm-textTertiary hover:text-fm-textPrimary hover:bg-black/5 dark:hover:bg-white/10 transition-[transform,opacity,background-color,color] duration-hover ease-spring cursor-pointer active:scale-95 transform-gpu"
                 title={isDraftExpanded ? 'Thu nhỏ về dạng hộp nổi' : 'Phóng to toàn khung để kiểm tra văn bản dễ nhất'}
                 aria-label={isDraftExpanded ? 'Thu nhỏ' : 'Phóng to'}
               >
@@ -193,7 +194,7 @@ export const WritingToolDraftPanel: React.FC<WritingToolDraftPanelProps> = React
                   <span
                     aria-hidden="true"
                     className={cn(
-                      'absolute inset-0 inline-flex items-center justify-center transition-[transform,opacity] duration-200 ease-fluid transform-gpu',
+                      'absolute inset-0 inline-flex items-center justify-center transition-[transform,opacity] duration-popover ease-fluid transform-gpu',
                       isDraftExpanded ? 'scale-100 opacity-100' : 'scale-75 opacity-0 pointer-events-none'
                     )}
                   >
@@ -202,7 +203,7 @@ export const WritingToolDraftPanel: React.FC<WritingToolDraftPanelProps> = React
                   <span
                     aria-hidden="true"
                     className={cn(
-                      'absolute inset-0 inline-flex items-center justify-center transition-[transform,opacity] duration-200 ease-fluid transform-gpu',
+                      'absolute inset-0 inline-flex items-center justify-center transition-[transform,opacity] duration-popover ease-fluid transform-gpu',
                       isDraftExpanded ? 'scale-75 opacity-0 pointer-events-none' : 'scale-100 opacity-100'
                     )}
                   >
@@ -237,33 +238,39 @@ export const WritingToolDraftPanel: React.FC<WritingToolDraftPanelProps> = React
         {/* Action buttons bar */}
         {aiDraft && (
           <div className="flex items-center justify-end gap-1.5 pt-2 border-t border-black/[0.06] dark:border-white/[0.08] shrink-0">
-            <button
+            <Button
               type="button"
+              variant="secondary"
+              size="sm"
               onClick={onCopy}
-              className="px-3 py-1.5 rounded-full bg-black/[0.045] dark:bg-white/[0.08] hover:bg-black/[0.09] dark:hover:bg-white/[0.15] text-[#1d1d1f] dark:text-[#f5f5f7] text-[12px] font-medium transition-[transform,opacity,background-color,border-color,color] cursor-pointer active:scale-95 flex items-center gap-1.5"
+              icon={<SFDocumentOnDocument size={12} />}
+              className="h-9 sm:h-8 px-3 rounded-full text-[12px]"
               title="Sao chép kết quả"
             >
-              <SFDocumentOnDocument size={12} />
-              <span>{aiDraftCopied ? 'Đã chép' : 'Sao chép'}</span>
-            </button>
-            <button
+              {aiDraftCopied ? 'Đã chép' : 'Sao chép'}
+            </Button>
+            <Button
               type="button"
+              variant="secondary"
+              size="sm"
               onClick={() => onApply('append')}
-              className="px-3 py-1.5 rounded-full bg-black/[0.045] dark:bg-white/[0.08] hover:bg-black/[0.09] dark:hover:bg-white/[0.15] text-[#1d1d1f] dark:text-[#f5f5f7] text-[12px] font-medium transition-[transform,opacity,background-color,border-color,color] cursor-pointer active:scale-95 flex items-center gap-1.5"
+              icon={<SFPlus size={11.5} />}
+              className="h-9 sm:h-8 px-3 rounded-full text-[12px]"
               title="Chèn nguyên vẹn từng đoạn xuống dưới phần chọn"
             >
-              <SFPlus size={11.5} />
-              <span>Chèn dưới</span>
-            </button>
-            <button
+              Chèn dưới
+            </Button>
+            <Button
               type="button"
+              variant="primary"
+              size="sm"
               onClick={() => onApply('replace')}
-              className="px-3.5 py-1.5 rounded-full bg-[#0071e3] hover:bg-[#0077ed] text-white text-[12px] font-semibold flex items-center gap-1.5 transition-[transform,opacity,background-color,border-color,color] cursor-pointer shadow-xs active:scale-95"
+              icon={<SFCheckmark size={11.5} className="stroke-[3]" />}
+              className="h-9 sm:h-8 px-3.5 rounded-full text-[12px]"
               title="Thay thế đoạn văn bản đã chọn"
             >
-              <SFCheckmark size={11.5} className="stroke-[3]" />
-              <span>Thay thế</span>
-            </button>
+              Thay thế
+            </Button>
           </div>
         )}
       </div>

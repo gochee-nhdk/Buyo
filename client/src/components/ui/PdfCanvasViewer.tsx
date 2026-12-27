@@ -370,7 +370,7 @@ export const PdfCanvasViewer: React.FC<PdfCanvasViewerProps> = ({
               <button
                 type="button"
                 onClick={onDownload}
-                className="mt-1 inline-flex items-center gap-1.5 h-9 px-4 rounded-full bg-[#0071e3] hover:bg-[#0077ed] dark:bg-[#0a84ff] text-white text-[13px] font-semibold active:scale-95 transition-[transform,background-color] duration-150 ease-spring cursor-pointer"
+                className="mt-1 inline-flex items-center gap-1.5 h-9 px-4 rounded-full bg-[#0071e3] hover:bg-[#0077ed] dark:bg-[#0a84ff] text-white text-[13px] font-semibold active:scale-95 transition-[transform,background-color] duration-hover ease-spring cursor-pointer"
               >
                 <SFArrowDownToLine size={14} />
                 <span>Mở bằng trình duyệt / Tải xuống</span>
@@ -384,7 +384,7 @@ export const PdfCanvasViewer: React.FC<PdfCanvasViewerProps> = ({
               return (
                 <div
                   key={pageNum}
-                  className="bg-white rounded-[10px] shadow-[0_6px_22px_rgba(0,0,0,0.12)] dark:shadow-[0_10px_28px_rgba(0,0,0,0.45)] overflow-hidden shrink-0 transition-transform duration-200 ease-fluid transform-gpu"
+                  className="bg-white rounded-[10px] shadow-[0_6px_22px_rgba(0,0,0,0.12)] dark:shadow-[0_10px_28px_rgba(0,0,0,0.45)] overflow-hidden shrink-0 transition-transform duration-popover ease-fluid transform-gpu"
                 >
                   <canvas
                     ref={(node) => {

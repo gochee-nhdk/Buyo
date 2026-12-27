@@ -5,6 +5,7 @@
  */
 
 import DOMPurify from 'dompurify';
+import { logRecoveredError } from '@/lib/logger';
 
 /**
  * Sanitize external URLs to prevent javascript:, vbscript:, data:, file:, blob:, or malicious protocol execution.
@@ -562,7 +563,7 @@ export function sanitizeNoteHTML(dirty: string): string {
           ],
         });
       }
-    } catch {}
+    } catch (err) { logRecoveredError('sanitizeHtml', err); }
   }
 
   // 2. Headless/Defense-in-depth linear-time HTML + strict CSS allowlist pass

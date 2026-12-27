@@ -1,3 +1,4 @@
+import { logRecoveredError } from '@/lib/logger';
 /**
  * Shared safe HTML-to-plain-text extraction and strict URL protocol validation helpers.
  * - Uses browser DOMParser (non-executing) or a linear-time character scanner (zero regex tag filters)
@@ -289,5 +290,5 @@ export function persistPreferredGeminiModel(modelName: string): void {
   if (!matched) return;
   try {
     localStorage.setItem('gemini_preferred_model', matched);
-  } catch {}
+  } catch (err) { logRecoveredError('htmlText', err); }
 }

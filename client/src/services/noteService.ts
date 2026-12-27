@@ -26,6 +26,7 @@ import {
   setCachedLocalSecret,
   removeCachedLocalSecret,
 } from './localSecretVault';
+import { logRecoveredError } from '@/lib/logger';
 
 const LOCAL_STORAGE_KEY_PREFIX = 'fm_quick_notes_cache';
 const getLocalStorageKey = (): string => {
@@ -145,7 +146,7 @@ const saveLocalStorageNotes = (notes: QuickNoteItem[]): void => {
         password: '',
       }));
       void setCachedLocalSecret(key, JSON.stringify(stripped));
-    } catch {}
+    } catch (err) { logRecoveredError('noteService', err); }
   }
 };
 
@@ -180,7 +181,7 @@ export async function cleanupOrphanedAttachments(candidateAttachmentIds: string[
         if (ok) deleted.push(attId);
       }
     }
-  } catch {}
+  } catch (err) { logRecoveredError('noteService', err); }
   return deleted;
 }
 
@@ -287,7 +288,7 @@ export const noteService = {
               reader.readAsDataURL(att.blob);
             });
             // Keep binary blob as single source of truth in IDB - do NOT persist dataUrl alongside blob
-          } catch {}
+          } catch (err) { logRecoveredError('noteService', err); }
         }
 
         if (dataUrl) {
@@ -299,7 +300,7 @@ export const noteService = {
       if (typeof localStorage !== 'undefined') {
         try {
           localStorage.setItem(compactFlagKey, 'true');
-        } catch {}
+        } catch (err) { logRecoveredError('noteService', err); }
       }
 
       if (!hasNotesWithBlobUrls) {
@@ -402,7 +403,7 @@ export const noteService = {
     try {
       const note = await idbGetById<QuickNoteItem>(STORES.NOTES, id);
       if (note) return unsealNotePassword(note);
-    } catch {}
+    } catch (err) { logRecoveredError('noteService', err); }
     const cached = getLocalStorageNotes();
     return cached.find((n) => n.id === id) || null;
   },

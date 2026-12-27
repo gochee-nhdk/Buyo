@@ -3231,13 +3231,13 @@ summary:focus-visible,
   background-color: rgba(34, 34, 40, 0.96);
 }
 
-@supports not (height: 100dvh) {
-  .min-h-dvh {
-    min-height: 100vh;
-  }
-  .h-dvh {
-    height: 100vh;
-  }
+.min-h-dvh {
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+.h-dvh {
+  height: 100vh;
+  height: 100dvh;
 }
 
 
@@ -4869,6 +4869,30 @@ label {
     min-width: 44px;
     min-height: 44px;
   }
+}
+
+/* GPU-only tactile badge counter pop (subtleBounce on count change) */
+@keyframes appleBadgePop {
+  0% {
+    transform: scale3d(0.76, 0.76, 1);
+    opacity: 0.72;
+  }
+  60% {
+    transform: scale3d(1.12, 1.12, 1);
+    opacity: 1;
+  }
+  100% {
+    transform: scale3d(1, 1, 1);
+    opacity: 1;
+  }
+}
+
+.apple-badge-pop {
+  animation: appleBadgePop var(--motion-duration-modal) var(--motion-ease-bounce) both;
+}
+
+html[data-low-power="true"] .apple-badge-pop {
+  animation: none;
 }
 
 

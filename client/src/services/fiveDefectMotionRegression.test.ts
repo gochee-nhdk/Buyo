@@ -370,10 +370,10 @@ assert.ok(
   'GPU FLIP: WritingToolDraftPanel must implement WAAPI FLIP expand/collapse morph with in-flight cancellation'
 );
 assert.ok(
-  wordViewerSrc.includes('transition-transform duration-200 ease-fluid transform-gpu') &&
-    pptViewerSrc.includes('transition-transform duration-200 ease-fluid transform-gpu') &&
-    pdfViewerSrc.includes('transition-transform duration-200 ease-fluid transform-gpu'),
-  'GPU Zoom: WordDocumentViewer, PowerPointSlideViewer, and PdfCanvasViewer must use GPU transform transitions'
+  wordViewerSrc.includes('transition-transform duration-popover ease-fluid transform-gpu') &&
+    pptViewerSrc.includes('transition-transform duration-popover ease-fluid transform-gpu') &&
+    pdfViewerSrc.includes('transition-transform duration-popover ease-fluid transform-gpu'),
+  'GPU Zoom: WordDocumentViewer, PowerPointSlideViewer, and PdfCanvasViewer must use GPU transform transitions with semantic duration-popover token'
 );
 
 console.log('[PASS] GPU FLIP fullscreen, WritingToolDraftPanel & document zoom regression guards verified');

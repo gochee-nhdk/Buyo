@@ -337,7 +337,7 @@ export const GlobalInlineSearch = forwardRef<GlobalInlineSearchHandle, GlobalInl
                           type="button"
                           onMouseDown={(e) => e.preventDefault()}
                           onClick={() => onQueryChange(term)}
-                          className="px-2.5 py-1 text-[11.5px] leading-none rounded-full bg-[#f5f5f7] dark:bg-[#2c2c2e] hover:bg-[#0071e3]/12 dark:hover:bg-[#2997ff]/18 hover:text-[#0066cc] dark:hover:text-[#4da6ff] text-[#1d1d1f] dark:text-white active:scale-95 transition-[transform,background-color,color] duration-150 ease-spring cursor-pointer font-medium"
+                          className="px-2.5 py-1 text-[11.5px] leading-none rounded-full bg-[#f5f5f7] dark:bg-[#2c2c2e] hover:bg-[#0071e3]/12 dark:hover:bg-[#2997ff]/18 hover:text-[#0066cc] dark:hover:text-[#4da6ff] text-[#1d1d1f] dark:text-white active:scale-95 transition-[transform,background-color,color] duration-hover ease-spring cursor-pointer font-medium"
                         >
                           {term}
                         </button>
@@ -356,7 +356,7 @@ export const GlobalInlineSearch = forwardRef<GlobalInlineSearchHandle, GlobalInl
                           type="button"
                           onMouseDown={(e) => e.preventDefault()}
                           onClick={() => onQueryChange(tag)}
-                          className="px-2.5 py-1 text-[11.5px] leading-none rounded-full bg-[#f5f5f7] dark:bg-[#2c2c2e] hover:bg-[#0071e3]/12 dark:hover:bg-[#2997ff]/18 hover:text-[#0066cc] dark:hover:text-[#4da6ff] text-[#1d1d1f] dark:text-[#f5f5f7] active:scale-95 transition-[transform,background-color,color] duration-150 ease-spring cursor-pointer font-medium"
+                          className="px-2.5 py-1 text-[11.5px] leading-none rounded-full bg-[#f5f5f7] dark:bg-[#2c2c2e] hover:bg-[#0071e3]/12 dark:hover:bg-[#2997ff]/18 hover:text-[#0066cc] dark:hover:text-[#4da6ff] text-[#1d1d1f] dark:text-[#f5f5f7] active:scale-95 transition-[transform,background-color,color] duration-hover ease-spring cursor-pointer font-medium"
                         >
                           {tag}
                         </button>
@@ -412,7 +412,7 @@ export const GlobalInlineSearch = forwardRef<GlobalInlineSearchHandle, GlobalInl
                         setSelectedIndex(idx);
                       }}
                       className={cn(
-                        'w-full flex items-center gap-2.5 px-2 py-1.5 rounded-[12px] text-left active:scale-[0.99] transition-[transform,background-color] duration-150 ease-spring group cursor-pointer',
+                        'w-full flex items-center gap-2.5 px-2 py-1.5 rounded-[12px] text-left active:scale-[0.99] transition-[transform,background-color] duration-hover ease-spring group cursor-pointer',
                         isSelected
                           ? 'bg-[#0071e3]/10 dark:bg-[#0A84FF]/24'
                           : 'hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'
@@ -420,7 +420,7 @@ export const GlobalInlineSearch = forwardRef<GlobalInlineSearchHandle, GlobalInl
                     >
                       <div
                         className={cn(
-                          'w-8 h-8 rounded-[9px] flex items-center justify-center shrink-0 transition-transform duration-150 ease-spring',
+                          'w-8 h-8 rounded-[9px] flex items-center justify-center shrink-0 transition-transform duration-hover ease-spring',
                           item.iconBg,
                           item.iconColor,
                           isSelected ? 'scale-[1.03]' : 'group-hover:scale-[1.03]'
@@ -473,7 +473,7 @@ export const GlobalInlineSearch = forwardRef<GlobalInlineSearchHandle, GlobalInl
                           onMouseDown={(e) => e.preventDefault()}
                           onClick={(e) => handleQuickCopy(e, item)}
                           className={cn(
-                            'inline-flex items-center gap-1 px-2 py-1 rounded-full text-[10.5px] font-semibold transition-[background-color,color,transform] duration-150 ease-spring active:scale-95 cursor-pointer shrink-0',
+                            'inline-flex items-center gap-1 px-2 py-1 rounded-full text-[10.5px] font-semibold transition-[background-color,color,transform] duration-hover ease-spring active:scale-95 cursor-pointer shrink-0',
                             isCopied
                               ? 'bg-emerald-500/14 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300'
                               : 'bg-black/[0.05] dark:bg-white/[0.09] hover:bg-[#0071e3] dark:hover:bg-[#0a84ff] hover:text-white text-[#555558] dark:text-[#d1d1d6]'
@@ -537,13 +537,13 @@ export const GlobalInlineSearch = forwardRef<GlobalInlineSearchHandle, GlobalInl
             onMouseDown={(e) => e.preventDefault()}
             onClick={handleExpand}
             className={cn(
-              'group w-full shrink-0 flex items-center px-3.5 pt-2.5 border-t border-black/[0.08] dark:border-white/[0.1] bg-[#f5f5f7] dark:bg-[#252528] hover:bg-[#0071e3]/10 dark:hover:bg-[#0a84ff]/18 active:bg-[#0071e3]/16 dark:active:bg-[#0a84ff]/26 focus-visible:bg-[#0071e3]/12 dark:focus-visible:bg-[#0a84ff]/22 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#0071e3]/45 dark:focus-visible:ring-[#2997ff]/50 text-[#0066cc] dark:text-[#4da6ff] text-[12px] font-semibold transition-[background-color,color] duration-150 outline-none cursor-pointer',
+              'group w-full shrink-0 flex items-center px-3.5 pt-2.5 border-t border-black/[0.08] dark:border-white/[0.1] bg-[#f5f5f7] dark:bg-[#252528] hover:bg-[#0071e3]/10 dark:hover:bg-[#0a84ff]/18 active:bg-[#0071e3]/16 dark:active:bg-[#0a84ff]/26 focus-visible:bg-[#0071e3]/12 dark:focus-visible:bg-[#0a84ff]/22 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#0071e3]/45 dark:focus-visible:ring-[#2997ff]/50 text-[#0066cc] dark:text-[#4da6ff] text-[12px] font-semibold transition-[background-color,color] duration-hover outline-none cursor-pointer',
               isMobile
                 ? 'rounded-b-[22px] pb-[calc(env(safe-area-inset-bottom,0px)+0.625rem)]'
                 : 'rounded-b-[18px] pb-2.5'
             )}
           >
-            <span className="w-full flex items-center justify-between gap-2 group-active:scale-[0.985] transition-transform duration-150 ease-spring">
+            <span className="w-full flex items-center justify-between gap-2 group-active:scale-[0.985] transition-transform duration-hover ease-spring">
               <span className="inline-flex items-center gap-1.5 truncate">
                 <SFArrowUpLeftAndArrowDownRight size={12.5} className="shrink-0" />
                 <span className="truncate">
@@ -584,7 +584,7 @@ export const GlobalInlineSearch = forwardRef<GlobalInlineSearchHandle, GlobalInl
               desktopInputRef.current?.focus();
               setDesktopDropdownOpen(true);
             }}
-            className="w-5 h-5 rounded-full bg-[#0088FF]/15 dark:bg-[#0091FF]/20 flex items-center justify-center text-[#0088FF] dark:text-[#0091FF] group-focus-within:scale-105 transition-transform duration-150 shrink-0 cursor-text"
+            className="w-5 h-5 rounded-full bg-[#0088FF]/15 dark:bg-[#0091FF]/20 flex items-center justify-center text-[#0088FF] dark:text-[#0091FF] group-focus-within:scale-105 transition-transform duration-hover shrink-0 cursor-text"
           >
             <SFMagnifyingglass size={12.5} />
           </button>
@@ -627,7 +627,7 @@ export const GlobalInlineSearch = forwardRef<GlobalInlineSearchHandle, GlobalInl
                 type="button"
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => handleClearQuery(desktopInputRef)}
-                className="w-6 h-6 rounded-full flex items-center justify-center text-[#6e6e73] dark:text-[#98989f] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/[0.06] dark:hover:bg-white/12 active:scale-95 transition-[transform,background-color,color] duration-150 ease-spring cursor-pointer"
+                className="w-6 h-6 rounded-full flex items-center justify-center text-[#6e6e73] dark:text-[#98989f] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/[0.06] dark:hover:bg-white/12 active:scale-95 transition-[transform,background-color,color] duration-hover ease-spring cursor-pointer"
                 aria-label="Xóa từ khóa"
                 title="Xóa từ khóa"
               >
@@ -653,7 +653,7 @@ export const GlobalInlineSearch = forwardRef<GlobalInlineSearchHandle, GlobalInl
               setInstantDismissMobile(false);
               setMobileOverlayOpen(true);
             }}
-            className="liquid-lens-circle w-11 h-11 flex items-center justify-center cursor-pointer active:scale-95 transition-[transform,background-color,color] duration-150 ease-spring"
+            className="liquid-lens-circle w-11 h-11 flex items-center justify-center cursor-pointer active:scale-95 transition-[transform,background-color,color] duration-hover ease-spring"
             aria-label="Tìm kiếm nhanh"
             title="Tìm kiếm nhanh"
           >

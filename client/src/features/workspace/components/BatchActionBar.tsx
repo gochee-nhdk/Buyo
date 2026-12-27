@@ -70,7 +70,7 @@ export const BatchActionBar: React.FC<BatchActionBarProps> = React.memo(
         style={centerX !== null ? { left: `${centerX}px` } : undefined}
         className={`fixed bottom-[calc(env(safe-area-inset-bottom,0px)+1.25rem)] sm:bottom-[calc(env(safe-area-inset-bottom,0px)+1.5rem)] ${
           centerX === null ? 'left-1/2' : ''
-        } -translate-x-1/2 z-50 max-w-[calc(100vw-max(1.5rem,env(safe-area-inset-left,0px)+env(safe-area-inset-right,0px)))] transition-[transform,opacity,visibility] duration-220 ease-spring ${
+        } -translate-x-1/2 z-50 max-w-[calc(100vw-max(1.5rem,env(safe-area-inset-left,0px)+env(safe-area-inset-right,0px)))] transition-[transform,opacity,visibility] duration-modal ease-spring ${
           isVisible
             ? 'translate-y-0 opacity-100 scale-100 pointer-events-auto visible'
             : 'translate-y-12 opacity-0 scale-[0.96] pointer-events-none invisible'

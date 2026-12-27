@@ -4,6 +4,7 @@ import {
   ensureWorkspaceSchema,
   resolveWorkspaceDbBaseName,
 } from './dbMigration';
+import { logRecoveredError } from '@/lib/logger';
 
 const DB_VERSION = 10;
 const LEGACY_FAKE_TOKEN = 'cloud-web-session';
@@ -67,7 +68,7 @@ const TAB_ID = (() => {
     if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
       return crypto.randomUUID();
     }
-  } catch {}
+  } catch (err) { logRecoveredError('indexedDb', err); }
   return `tab_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
 })();
 
@@ -113,7 +114,7 @@ export function closeStorageSyncChannel(): void {
   if (!storageSyncChannel) return;
   try {
     storageSyncChannel.close();
-  } catch {}
+  } catch (err) { logRecoveredError('indexedDb', err); }
   storageSyncChannel = null;
 }
 
@@ -125,7 +126,7 @@ export function broadcastCloseDatabase(dbName?: string): void {
       dbName: dbName || getActiveDbName(),
       timestamp: Date.now(),
     } satisfies StorageSyncMessage);
-  } catch {}
+  } catch (err) { logRecoveredError('indexedDb', err); }
 }
 
 export function notifyCrossTabStorageChange(domains: string[] = ['all']): void {
@@ -137,7 +138,7 @@ export function notifyCrossTabStorageChange(domains: string[] = ['all']): void {
       domains,
       timestamp: Date.now(),
     } satisfies StorageSyncMessage);
-  } catch {}
+  } catch (err) { logRecoveredError('indexedDb', err); }
 }
 
 /**
@@ -186,7 +187,7 @@ const readPersistedUserId = (): string | null => {
     if (typeof parsed?.id === 'string' && parsed.id.trim()) {
       return parsed.id.trim();
     }
-  } catch {}
+  } catch (err) { logRecoveredError('indexedDb', err); }
   return null;
 };
 
@@ -208,7 +209,7 @@ export const closeDatabaseConnection = (): void => {
   if (dbInstance) {
     try {
       dbInstance.close();
-    } catch {}
+    } catch (err) { logRecoveredError('indexedDb', err); }
   }
   dbInstance = null;
   dbOpenPromise = null;
@@ -225,7 +226,7 @@ export const switchDatabaseUser = async (newUserId?: string | null): Promise<boo
   if (dbInstance) {
     try {
       dbInstance.close();
-    } catch {}
+    } catch (err) { logRecoveredError('indexedDb', err); }
   }
   dbInstance = null;
   dbOpenPromise = null;
@@ -317,7 +318,7 @@ export const getDB = (): Promise<IDBDatabase> => {
       if (settled) {
         try {
           db.close();
-        } catch {}
+        } catch (err) { logRecoveredError('indexedDb', err); }
         return;
       }
 
@@ -325,7 +326,7 @@ export const getDB = (): Promise<IDBDatabase> => {
       if (openGeneration !== dbGeneration || openUserId !== activeUserId) {
         try {
           db.close();
-        } catch {}
+        } catch (err) { logRecoveredError('indexedDb', err); }
         if (dbOpenPromise === openPromise) {
           dbOpenPromise = null;
         }
@@ -343,7 +344,7 @@ export const getDB = (): Promise<IDBDatabase> => {
       db.onversionchange = () => {
         try {
           db.close();
-        } catch {}
+        } catch (err) { logRecoveredError('indexedDb', err); }
         if (dbInstance === db) {
           dbInstance = null;
         }
@@ -652,7 +653,7 @@ export const idbReplaceAllStoresAtomic = async (
           failed = true;
           try {
             tx.abort();
-          } catch {}
+          } catch (err) { logRecoveredError('indexedDb', err); }
           reject(normalizeIdbError(err, fallback));
         };
 

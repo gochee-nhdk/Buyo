@@ -59,7 +59,7 @@ export const StoreTableRow = React.memo<StoreTableRowProps>(({
       onDragLeave={(e) => onDragLeave(item.id, e)}
       onDrop={(e) => onDrop(item.id, e)}
       onDragEnd={onDragEnd}
-      className={`apple-cv-row [contain:style] transition-[background-color,opacity] duration-180 ease-smooth group relative focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa] ${
+      className={`apple-cv-row [contain:style] transition-[background-color,opacity] duration-popover ease-smooth group relative focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa] ${
         isDragged
           ? 'bg-[#0071e3]/[0.06] dark:bg-[#2997ff]/[0.1] shadow-[inset_3px_0_0_#0071e3] dark:shadow-[inset_3px_0_0_#2997ff]'
           : isSelected
@@ -86,7 +86,7 @@ export const StoreTableRow = React.memo<StoreTableRowProps>(({
         <div className="flex items-center gap-1.5 min-w-0 overflow-hidden">
           <span
             data-drag-handle="true"
-            className={`w-6 h-6 flex items-center justify-center rounded-md cursor-grab active:cursor-grabbing transition-[transform,opacity,color,background-color] duration-150 ease-spring touch-none select-none shrink-0 ${
+            className={`w-6 h-6 flex items-center justify-center rounded-md cursor-grab active:cursor-grabbing transition-[transform,opacity,color,background-color] duration-hover ease-spring touch-none select-none shrink-0 ${
               isDragged
                 ? 'opacity-100 text-[#0071e3] dark:text-[#2997ff] bg-[#0071e3]/12 dark:bg-[#2997ff]/20'
                 : 'opacity-30 group-hover:opacity-80 hover:opacity-100 text-[#8e8e93] hover:text-[#0071e3] dark:hover:text-[#2997ff] hover:bg-black/[0.04] dark:hover:bg-white/[0.07]'
@@ -102,7 +102,7 @@ export const StoreTableRow = React.memo<StoreTableRowProps>(({
               aria-label={item.favorite ? 'Bỏ ghim cửa hàng' : 'Ghim cửa hàng lên đầu'}
               aria-pressed={!!item.favorite}
               title={item.favorite ? 'Đã ghim lên đầu • Bấm để bỏ ghim' : 'Ghim lên đầu danh sách'}
-              className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 transition-[transform,opacity,background-color,color] duration-180 ease-spring active:scale-85 cursor-pointer touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa] ${
+              className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 transition-[transform,opacity,background-color,color] duration-popover ease-spring active:scale-85 cursor-pointer touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa] ${
                 item.favorite
                   ? 'opacity-100 bg-[#FF9F0A]/[0.14] hover:bg-[#FF9F0A]/[0.24] text-[#D97706] dark:text-[#FFB340]'
                   : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 [@media(hover:none)]:scale-100 scale-90 group-hover:scale-100 text-[#8e8e93] hover:text-[#D97706] dark:hover:text-[#FFB340] hover:bg-[#FF9F0A]/[0.12]'
@@ -167,10 +167,10 @@ export const StoreTableRow = React.memo<StoreTableRowProps>(({
                 <button
                   type="button"
                   onClick={() => onPreviewMap(item)}
-                  className="group/map inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[12px] font-semibold whitespace-nowrap shrink-0 bg-[#0071e3]/12 dark:bg-[#0a84ff]/20 text-[#0066cc] dark:text-[#64d2ff] hover:bg-[#0071e3] dark:hover:bg-[#0a84ff] hover:text-white active:scale-[0.96] transition-[background-color,color,transform] duration-200 ease-spring cursor-pointer touch-manipulation"
+                  className="group/map inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[12px] font-semibold whitespace-nowrap shrink-0 bg-[#0071e3]/12 dark:bg-[#0a84ff]/20 text-[#0066cc] dark:text-[#64d2ff] hover:bg-[#0071e3] dark:hover:bg-[#0a84ff] hover:text-white active:scale-[0.96] transition-[background-color,color,transform] duration-popover ease-spring cursor-pointer touch-manipulation"
                   title="Xem trước bản đồ Google Maps trong ứng dụng"
                 >
-                  <SFMappinAndEllipse size={11} className="transition-transform duration-200 ease-spring group-hover/map:scale-110 shrink-0" />
+                  <SFMappinAndEllipse size={11} className="transition-transform duration-popover ease-spring group-hover/map:scale-110 shrink-0" />
                   <span className="whitespace-nowrap">Xem bản đồ</span>
                 </button>
                 {externalMapsUrl && (
@@ -180,7 +180,7 @@ export const StoreTableRow = React.memo<StoreTableRowProps>(({
                     rel="noopener noreferrer"
                     draggable={false}
                     aria-label={`Mở Google Maps của ${item.storeCode} trong tab mới`}
-                    className="w-6.5 h-6.5 rounded-full flex items-center justify-center text-[#5c5c61] dark:text-[#a1a1a6] hover:text-[#0071e3] dark:hover:text-[#2997ff] hover:bg-black/5 dark:hover:bg-white/10 active:scale-90 active:bg-black/10 dark:active:bg-white/20 transition-[transform,opacity,background-color,border-color,color] duration-150 shrink-0 touch-manipulation [-webkit-user-drag:none] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa]"
+                    className="w-6.5 h-6.5 rounded-full flex items-center justify-center text-[#5c5c61] dark:text-[#a1a1a6] hover:text-[#0071e3] dark:hover:text-[#2997ff] hover:bg-black/5 dark:hover:bg-white/10 active:scale-90 active:bg-black/10 dark:active:bg-white/20 transition-[transform,opacity,background-color,border-color,color] duration-hover shrink-0 touch-manipulation [-webkit-user-drag:none] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa]"
                     title="Mở trang Google Maps ngoài tab mới"
                   >
                     <SFArrowUpRightSquare size={12} className="opacity-85 hover:opacity-100" />
@@ -196,7 +196,7 @@ export const StoreTableRow = React.memo<StoreTableRowProps>(({
 
       {/* Actions */}
       <td
-        className={`sticky right-0 z-10 px-3 sm:px-4 py-2.5 text-right whitespace-nowrap w-[120px] border-l border-black/[0.05] dark:border-white/[0.07] transition-colors duration-180 ease-smooth ${
+        className={`sticky right-0 z-10 px-3 sm:px-4 py-2.5 text-right whitespace-nowrap w-[120px] border-l border-black/[0.05] dark:border-white/[0.07] transition-colors duration-popover ease-smooth ${
           isDragged
             ? 'bg-[#f0f6fd] dark:bg-[#17202c] opacity-55'
             : isSelected
@@ -204,7 +204,7 @@ export const StoreTableRow = React.memo<StoreTableRowProps>(({
             : 'bg-[var(--fm-surface-card)] group-hover:bg-[var(--fm-surface-row-hover)]'
         }`}
       >
-        <div className="inline-flex items-center justify-end gap-1 opacity-95 group-hover:opacity-100 transition-opacity duration-150">
+        <div className="inline-flex items-center justify-end gap-1 opacity-95 group-hover:opacity-100 transition-opacity duration-hover">
           <button
             type="button"
             onClick={() => onCopy(formatStoreSummary(item), 'thông tin cửa hàng', `store-summary-${item.id}`)}
@@ -225,7 +225,7 @@ export const StoreTableRow = React.memo<StoreTableRowProps>(({
           <button
             type="button"
             onClick={() => onEdit(item)}
-            className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-black/5 dark:hover:bg-white/10 active:bg-black/10 dark:active:bg-white/20 text-[#76767b] hover:text-[#1d1d1f] dark:hover:text-white transition-[transform,opacity,background-color,border-color,color] duration-150 active:scale-90 touch-manipulation cursor-pointer"
+            className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-black/5 dark:hover:bg-white/10 active:bg-black/10 dark:active:bg-white/20 text-[#76767b] hover:text-[#1d1d1f] dark:hover:text-white transition-[transform,opacity,background-color,border-color,color] duration-hover active:scale-90 touch-manipulation cursor-pointer"
             title="Chỉnh sửa"
             aria-label="Chỉnh sửa"
           >
@@ -234,7 +234,7 @@ export const StoreTableRow = React.memo<StoreTableRowProps>(({
           <button
             type="button"
             onClick={() => onDelete(item)}
-            className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-rose-500/10 active:bg-rose-500/20 active:text-rose-700 text-[#76767b] hover:text-rose-600 transition-[transform,opacity,background-color,border-color,color] duration-150 active:scale-90 touch-manipulation cursor-pointer"
+            className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-rose-500/10 active:bg-rose-500/20 active:text-rose-700 text-[#76767b] hover:text-rose-600 transition-[transform,opacity,background-color,border-color,color] duration-hover active:scale-90 touch-manipulation cursor-pointer"
             title="Xóa cửa hàng"
             aria-label="Xóa cửa hàng"
           >

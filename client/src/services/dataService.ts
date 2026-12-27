@@ -28,6 +28,7 @@ import { clearCompanyProfile } from './companyProfileService';
 import { clearCustomNoteTemplates } from '@/components/notes/quick-note/noteTemplates';
 import { useNoteStore } from '@/stores/note-store';
 import { usePOStore } from '@/stores/po-store';
+import { logRecoveredError } from '@/lib/logger';
 
 const generateId = (): string => {
   if (typeof crypto !== 'undefined' && crypto.randomUUID) {
@@ -109,7 +110,7 @@ class DataService {
       const sorted = items.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
       const stale = sorted.slice(maxEntries);
       await Promise.all(stale.map((item) => idbDelete(STORES.ACTIVITIES, item.id).catch(() => {})));
-    } catch {}
+    } catch (err) { logRecoveredError('dataService', err); }
   }
 
   async logActivity(
@@ -492,12 +493,12 @@ class DataService {
       try {
         const { closeLiveTextCacheDb } = await import('./liveTextService');
         await closeLiveTextCacheDb();
-      } catch {}
+      } catch (err) { logRecoveredError('dataService', err); }
 
       // Revoke cached attachment blob URLs before clearing IDB stores
       try {
         attachmentService.revokeAllObjectUrls();
-      } catch {}
+      } catch (err) { logRecoveredError('dataService', err); }
 
       // Atomically wipe all 8 primary workspace stores in a single transaction
       await idbClearAll();
@@ -541,7 +542,7 @@ class DataService {
           useNoteStore.getState().loadNotes(),
           usePOStore.getState().loadOrders({ silent: true }),
         ]);
-      } catch {}
+      } catch (err) { logRecoveredError('dataService', err); }
 
       if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
         window.dispatchEvent(new CustomEvent('fm:workspace-refresh'));
@@ -556,7 +557,7 @@ class DataService {
       autoBackupManager.cancelPendingSync();
       try {
         attachmentService.revokeAllObjectUrls();
-      } catch {}
+      } catch (err) { logRecoveredError('dataService', err); }
       await idbClearAll();
       noteService.clearCache();
       if (initialLinks.length > 0) await idbBulkPut(STORES.LINKS, initialLinks);
@@ -571,7 +572,7 @@ class DataService {
           useNoteStore.getState().loadNotes(),
           usePOStore.getState().loadOrders({ silent: true }),
         ]);
-      } catch {}
+      } catch (err) { logRecoveredError('dataService', err); }
       if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
         window.dispatchEvent(new CustomEvent('fm:workspace-refresh'));
       }

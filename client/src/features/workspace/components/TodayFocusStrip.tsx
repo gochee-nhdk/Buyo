@@ -394,7 +394,7 @@ export const TodayFocusStrip: React.FC = React.memo(
             <button
               type="button"
               onClick={handleOpenTodos}
-              className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11.5px] font-medium bg-[#0071e3]/10 dark:bg-[#0A84FF]/22 text-[#0066cc] dark:text-[#70D7FF] hover:bg-[#0071e3]/18 dark:hover:bg-[#0A84FF]/30 active:scale-95 transition-[transform,background-color] duration-150 ease-spring cursor-pointer"
+              className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11.5px] font-medium bg-[#0071e3]/10 dark:bg-[#0A84FF]/22 text-[#0066cc] dark:text-[#70D7FF] hover:bg-[#0071e3]/18 dark:hover:bg-[#0A84FF]/30 active:scale-95 transition-[transform,background-color] duration-hover ease-spring cursor-pointer"
               title="Mở danh sách To-do trong Ghi chú nhanh"
             >
               <SFChecklist size={11.5} />
@@ -406,7 +406,7 @@ export const TodayFocusStrip: React.FC = React.memo(
               <button
                 type="button"
                 onClick={handleOpenReminders}
-                className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11.5px] font-semibold bg-amber-500/14 text-amber-700 dark:text-amber-300 hover:bg-amber-500/22 active:scale-95 transition-[transform,background-color] duration-150 ease-spring cursor-pointer"
+                className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11.5px] font-semibold bg-amber-500/14 text-amber-700 dark:text-amber-300 hover:bg-amber-500/22 active:scale-95 transition-[transform,background-color] duration-hover ease-spring cursor-pointer"
                 title="Mở nhắc nhở đến hạn hôm nay"
               >
                 <SFBell size={11} className="text-amber-500" />
@@ -420,7 +420,7 @@ export const TodayFocusStrip: React.FC = React.memo(
           <div className="flex items-center gap-1.5 w-full md:w-auto">
             <form
               onSubmit={handleQuickAddTodo}
-              className="flex items-center flex-1 md:w-64 lg:w-72 h-9 rounded-full bg-[var(--fm-surface-input)] border-[rgba(15,23,42,0.10)] pl-3.5 pr-1 gap-1.5 shadow-[inset_0_1px_1px_rgba(0,0,0,0.02)] focus-within:bg-[var(--fm-surface-input-focus)] focus-within:border-[#0071e3] dark:focus-within:border-[#2997ff] focus-within:ring-[3px] focus-within:ring-[#0071e3]/15 dark:focus-within:ring-[#2997ff]/20 transition-[background-color,border-color] duration-180 ease-spring"
+              className="flex items-center flex-1 md:w-64 lg:w-72 h-9 rounded-full bg-[var(--fm-surface-input)] border-[rgba(15,23,42,0.10)] pl-3.5 pr-1 gap-1.5 shadow-[inset_0_1px_1px_rgba(0,0,0,0.02)] focus-within:bg-[var(--fm-surface-input-focus)] focus-within:border-[#0071e3] dark:focus-within:border-[#2997ff] focus-within:ring-[3px] focus-within:ring-[#0071e3]/15 dark:focus-within:ring-[#2997ff]/20 transition-[background-color,border-color] duration-popover ease-spring"
             >
               <input
                 type="text"
@@ -433,7 +433,7 @@ export const TodayFocusStrip: React.FC = React.memo(
               <button
                 type="submit"
                 disabled={!quickTaskText.trim()}
-                className="w-7 h-7 rounded-full shrink-0 bg-[#0071e3] hover:bg-[#0066cc] disabled:bg-black/[0.07] dark:disabled:bg-white/[0.09] text-white disabled:text-[#86868b] flex items-center justify-center active:scale-90 transition-[transform,background-color,color] duration-150 ease-spring cursor-pointer disabled:cursor-default touch-manipulation"
+                className="w-7 h-7 rounded-full shrink-0 bg-[#0071e3] hover:bg-[#0066cc] disabled:bg-black/[0.07] dark:disabled:bg-white/[0.09] text-white disabled:text-[#86868b] flex items-center justify-center active:scale-90 transition-[transform,background-color,color] duration-hover ease-spring cursor-pointer disabled:cursor-default touch-manipulation"
                 title="Thêm vào To-do"
                 aria-label="Thêm việc"
               >
@@ -447,12 +447,12 @@ export const TodayFocusStrip: React.FC = React.memo(
                 onClick={handleToggleCollapse}
                 aria-expanded={!collapsed}
                 aria-label={collapsed ? 'Hiện danh sách việc chưa xong' : 'Thu gọn danh sách việc'}
-                className="w-7 h-7 rounded-full flex items-center justify-center text-[#76767b] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/[0.05] dark:hover:bg-white/10 active:scale-90 transition-[transform,background-color,color] duration-180 ease-spring cursor-pointer shrink-0 touch-manipulation"
+                className="w-7 h-7 rounded-full flex items-center justify-center text-[#76767b] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/[0.05] dark:hover:bg-white/10 active:scale-90 transition-[transform,background-color,color] duration-popover ease-spring cursor-pointer shrink-0 touch-manipulation"
                 title={collapsed ? 'Hiện việc chưa xong' : 'Thu gọn'}
               >
                 <SFChevronDown
                   size={12.5}
-                  className={`transition-transform duration-200 ease-spring ${collapsed ? '-rotate-90' : 'rotate-0'}`}
+                  className={`transition-transform duration-popover ease-spring ${collapsed ? '-rotate-90' : 'rotate-0'}`}
                 />
               </button>
             )}
@@ -509,7 +509,7 @@ export const TodayFocusStrip: React.FC = React.memo(
                       disabled={isCompleting}
                       aria-busy={isCompleting}
                       onClick={() => handleCompleteInlineTodo(task, key)}
-                      className={`group/task inline-flex items-center gap-2 h-8 max-w-full pl-2 pr-3.5 rounded-full text-[12.5px] font-medium leading-none transition-[transform,background-color,color,opacity] duration-180 ease-spring touch-manipulation ${
+                      className={`group/task inline-flex items-center gap-2 h-8 max-w-full pl-2 pr-3.5 rounded-full text-[12.5px] font-medium leading-none transition-[transform,background-color,color,opacity] duration-popover ease-spring touch-manipulation ${
                         isCompleting
                           ? 'bg-emerald-500/14 dark:bg-emerald-500/22 text-emerald-700 dark:text-emerald-300 cursor-default'
                           : 'bg-black/[0.045] dark:bg-white/[0.08] hover:bg-emerald-500/12 dark:hover:bg-emerald-500/18 text-[#1d1d1f] dark:text-[#f5f5f7] active:scale-95 cursor-pointer'
@@ -524,7 +524,7 @@ export const TodayFocusStrip: React.FC = React.memo(
                           />
                         )}
                         <span
-                          className={`w-[18px] h-[18px] rounded-full flex items-center justify-center transition-colors duration-150 ${
+                          className={`w-[18px] h-[18px] rounded-full flex items-center justify-center transition-colors duration-hover ${
                             isCompleting
                               ? 'border-emerald-500 bg-emerald-500 text-white todo-check-pop'
                               : 'border-black/22 dark:border-white/28 group-hover/task:border-emerald-500 group-hover/task:bg-emerald-500 text-transparent group-hover/task:text-white'
@@ -534,7 +534,7 @@ export const TodayFocusStrip: React.FC = React.memo(
                         </span>
                       </span>
                       <span
-                        className={`truncate max-w-[220px] sm:max-w-[260px] transition-opacity duration-150 ${
+                        className={`truncate max-w-[220px] sm:max-w-[260px] transition-opacity duration-hover ${
                           isCompleting ? 'line-through opacity-75' : ''
                         }`}
                       >
@@ -547,7 +547,7 @@ export const TodayFocusStrip: React.FC = React.memo(
                   <button
                     type="button"
                     onClick={handleOpenTodos}
-                    className="inline-flex items-center gap-1 h-8 px-3 rounded-full text-[12px] font-semibold leading-none text-[#0066cc] dark:text-[#2997ff] bg-[#0071e3]/10 dark:bg-[#2997ff]/14 hover:bg-[#0071e3]/16 dark:hover:bg-[#2997ff]/22 active:scale-95 transition-[transform,background-color] duration-150 ease-spring cursor-pointer"
+                    className="inline-flex items-center gap-1 h-8 px-3 rounded-full text-[12px] font-semibold leading-none text-[#0066cc] dark:text-[#2997ff] bg-[#0071e3]/10 dark:bg-[#2997ff]/14 hover:bg-[#0071e3]/16 dark:hover:bg-[#2997ff]/22 active:scale-95 transition-[transform,background-color] duration-hover ease-spring cursor-pointer"
                   >
                     <span>+{remainingHiddenCount} việc khác</span>
                     <SFArrowRight size={10.5} />

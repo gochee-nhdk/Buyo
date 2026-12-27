@@ -12,6 +12,7 @@ import {
   hasExistingIndexedDb,
   resolveVaultKeyDbName,
 } from './dbMigration';
+import { logRecoveredError } from '@/lib/logger';
 
 export const VAULT_KEY_DB_NAME = BUYO_DB_NAMES.VAULT_KEYS;
 const VAULT_KEY_STORE_NAME = 'keys';
@@ -71,13 +72,13 @@ function openVaultKeyDbByName(dbName: string): Promise<IDBDatabase> {
       if (settled) {
         try {
           db.close();
-        } catch {}
+        } catch (err) { logRecoveredError('vaultKeyStore', err); }
         return;
       }
       db.onversionchange = () => {
         try {
           db.close();
-        } catch {}
+        } catch (err) { logRecoveredError('vaultKeyStore', err); }
       };
       settled = true;
       resolve(db);

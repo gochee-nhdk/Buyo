@@ -10,6 +10,7 @@ import {
   SFTrash,
 } from 'sf-symbols-lib';
 import { AppleCollapsible } from './AppleCollapsible';
+import { logRecoveredError } from '@/lib/logger';
 
 export interface ErrorBoundaryProps {
   children: React.ReactNode;
@@ -79,7 +80,7 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
     try {
       sessionStorage.clear();
       localStorage.removeItem('fm_sidebar_collapsed');
-    } catch {}
+    } catch (err) { logRecoveredError('ErrorBoundary', err); }
     window.location.href = '/';
   };
 

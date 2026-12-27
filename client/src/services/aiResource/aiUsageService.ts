@@ -10,6 +10,7 @@ import {
   setCachedLocalSecret,
   removeCachedLocalSecret,
 } from '../localSecretVault';
+import { logRecoveredError } from '@/lib/logger';
 
 export interface AiUsageRecord {
   credentialId: string;
@@ -62,13 +63,13 @@ function hydrate(): void {
         usageMap.set(keyOf(r.credentialId, r.model), r);
       }
     }
-  } catch {}
+  } catch (err) { logRecoveredError('aiUsageService', err); }
 }
 
 function persist(): void {
   try {
     void setCachedLocalSecret(STORAGE_KEY, JSON.stringify(Array.from(usageMap.values())));
-  } catch {}
+  } catch (err) { logRecoveredError('aiUsageService', err); }
 }
 
 export function estimateTokensRough(text: string): number {
@@ -173,5 +174,5 @@ export function clearAiUsageStats(): void {
   hydrated = true;
   try {
     removeCachedLocalSecret(STORAGE_KEY);
-  } catch {}
+  } catch (err) { logRecoveredError('aiUsageService', err); }
 }

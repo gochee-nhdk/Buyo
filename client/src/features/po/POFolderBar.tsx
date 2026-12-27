@@ -751,7 +751,7 @@ export const POFolderBar: React.FC<POFolderBarProps> = React.memo(
               <SFChevronDown
                 size={10}
                 className={cn(
-                  'transition-transform duration-150 ease-spring',
+                  'transition-transform duration-hover ease-spring',
                   managerOpen && 'rotate-180'
                 )}
               />
