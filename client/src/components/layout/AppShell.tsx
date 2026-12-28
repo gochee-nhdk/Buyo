@@ -463,18 +463,19 @@ export const AppShell: React.FC = () => {
               >
                 <SFExclamationmarkTriangleFill size={13} />
               </div>
-              <span className="leading-snug">
+              <span className="leading-snug font-medium text-[#1d1d1f] dark:text-[#f5f5f7] tracking-tight">
                 {level === 'critical'
                   ? `Bộ nhớ trình duyệt gần đầy (${pct}% · ${usedLabel}/${quotaLabel}). Đã tự dọn bản chụp cũ - hãy xuất .buyobackup ngay.`
                   : `Bộ nhớ trình duyệt đã dùng ${pct}% (${usedLabel}/${quotaLabel}). Nên sao lưu .buyobackup hoặc dọn bớt tệp đính kèm cũ.`}
               </span>
               <button
                 type="button"
-                onClick={() => {
+                onClick={(e) => {
+                  e.stopPropagation();
                   toast.dismiss(t.id);
                   navigate('/settings?tab=backup');
                 }}
-                className="shrink-0 px-2.5 py-1 rounded-full bg-[#0071e3] text-white text-[12px] font-semibold cursor-pointer"
+                className="shrink-0 px-3 py-1 rounded-full bg-[#0071e3]/10 dark:bg-[#0a84ff]/18 hover:bg-[#0071e3]/16 dark:hover:bg-[#0a84ff]/26 text-[#0071e3] dark:text-[#409cff] text-[12.5px] font-semibold active:scale-95 transition-[transform,background-color] duration-micro ease-spring transform-gpu cursor-pointer"
               >
                 Kiểm tra
               </button>

@@ -1145,6 +1145,45 @@ async function runTests() {
     '17.11 (Buyo 5-Point UI/Motion Polish): Canonical AppleSwitch in POFolderModal, borderless POFolderBar pills without urgent red dot, shortened Tạo PO CTA, and 120fps QuickNoteCameraModal exit animation locked'
   );
 
+  const toastBaseBlock = indexCssSrc.match(/\.liquid-glass-macos27-toast\s*\{([\s\S]*?)\}/)?.[1] ?? '';
+  const toastRichBlock = indexCssSrc.match(/\.liquid-glass-macos27-toast\.toast-rich\s*\{([\s\S]*?)\}/)?.[1] ?? '';
+  const toastActionPillBlock =
+    indexCssSrc.match(/\.liquid-glass-macos27-toast\.toast-action-pill\s*\{([\s\S]*?)\}/)?.[1] ?? '';
+  const toastHoverBlock = indexCssSrc.match(/\.liquid-glass-macos27-toast:hover\s*\{([\s\S]*?)\}/)?.[1] ?? '';
+  const toastDarkBlock = indexCssSrc.match(/\.dark\s+\.liquid-glass-macos27-toast\s*\{([\s\S]*?)\}/)?.[1] ?? '';
+  const toastDarkHoverBlock =
+    indexCssSrc.match(/\.dark\s+\.liquid-glass-macos27-toast:hover\s*\{([\s\S]*?)\}/)?.[1] ?? '';
+  const mdAutoformatIdx = quickNoteSrc.indexOf("id: 'note-md-autoformat'");
+  const mdAutoformatSlice =
+    mdAutoformatIdx > 0 ? quickNoteSrc.slice(Math.max(0, mdAutoformatIdx - 1800), mdAutoformatIdx + 120) : '';
+  const reminderServiceSrc = fs.readFileSync(
+    path.join(srcRoot, 'services', 'reminderService.tsx'),
+    'utf8'
+  );
+  assert(
+    !toastBaseBlock.includes('0 0 0 1px') &&
+      !toastHoverBlock.includes('0 0 0 1px') &&
+      !toastDarkBlock.includes('0 0 0 1px') &&
+      !toastDarkHoverBlock.includes('0 0 0 1px') &&
+      !toastRichBlock.includes('372px') &&
+      toastRichBlock.includes('width: fit-content;') &&
+      toastRichBlock.includes('min-width: 0;') &&
+      toastActionPillBlock.includes('border-radius: 9999px;') &&
+      toastActionPillBlock.includes('width: fit-content;') &&
+      toastActionPillBlock.includes('min-width: 0;') &&
+      appSrc.includes("t.className?.includes('toast-action-pill')") &&
+      appSrc.includes("isActionPillToast || isUpdateToast ? 'w-fit' : 'w-full'") &&
+      mdAutoformatSlice.includes('Đã tự động định dạng Markdown') &&
+      mdAutoformatSlice.includes("className: 'toast-action-pill'") &&
+      mdAutoformatSlice.includes('<SFCheckmarkCircleFill') &&
+      mdAutoformatSlice.includes('rounded-full') &&
+      mdAutoformatSlice.includes('e.stopPropagation()') &&
+      quickNoteSrc.includes("id: 'quicknote-attachment-missing', duration: 7000, className: 'toast-action-pill'") &&
+      poPageSrc.includes("{ duration: 6000, className: 'toast-action-pill' }") &&
+      (reminderServiceSrc.match(/w-\[min\(calc\(100vw-48px\),360px\)\]/g) || []).length === 4,
+    '17.12 (Apple 2027 Borderless Action Pill Toasts): Zero 1px border ring on .liquid-glass-macos27-toast, fit-content .toast-rich without hardcoded 372px min-width, .toast-action-pill HUD geometry, QuickNote/PO inline action pills with stopPropagation, and preserved 360px reminder cards locked'
+  );
+
   console.log('\n=== ALL COMMERCIAL RELEASE QA UNIT TESTS PASSED! ===');
 }
 

@@ -28,6 +28,8 @@ import {
   SFListNumber,
   SFTextQuote,
   SFCheckmarkCircle,
+  SFCheckmarkCircleFill,
+  SFExclamationmarkCircle,
   SFBriefcase,
   SFDocumentOnDocument,
   SFGlobe,
@@ -3644,11 +3646,20 @@ export const QuickNoteWindow: React.FC = () => {
 
         toast(
           (t) => (
-            <span className="flex items-center gap-2 text-[13px] font-medium">
-              <span>Đã tự động định dạng Markdown</span>
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div
+                aria-hidden="true"
+                className="w-6 h-6 rounded-full bg-[#34c759] text-white flex items-center justify-center shrink-0"
+              >
+                <SFCheckmarkCircleFill size={15} />
+              </div>
+              <span className="text-[13px] leading-snug font-medium text-[#1d1d1f] dark:text-[#f5f5f7] tracking-tight whitespace-nowrap">
+                Đã tự động định dạng Markdown
+              </span>
               <button
                 type="button"
-                onClick={() => {
+                onClick={(e) => {
+                  e.stopPropagation();
                   if (editorRef.current) {
                     editorRef.current.innerHTML = sanitizeNoteHTML(prePasteHtml);
                     const restoredPlain = (editorRef.current.innerText || '').replace(/[\u200B\u00A0]/g, '').trim();
@@ -3666,13 +3677,13 @@ export const QuickNoteWindow: React.FC = () => {
                   }
                   toast.dismiss(t.id);
                 }}
-                className="px-2 py-0.5 rounded-md bg-black/8 dark:bg-white/15 hover:bg-black/14 dark:hover:bg-white/25 text-[#0071e3] dark:text-[#2997ff] font-semibold transition-colors cursor-pointer"
+                className="px-3 py-1 rounded-full bg-[#0071e3]/10 dark:bg-[#0a84ff]/18 hover:bg-[#0071e3]/16 dark:hover:bg-[#0a84ff]/26 text-[#0071e3] dark:text-[#409cff] text-[12.5px] font-semibold active:scale-95 transition-[transform,background-color] duration-micro ease-spring transform-gpu cursor-pointer shrink-0"
               >
                 Hoàn tác
               </button>
-            </span>
+            </div>
           ),
-          { id: 'note-md-autoformat', duration: 5000 }
+          { id: 'note-md-autoformat', duration: 5000, className: 'toast-action-pill' }
         );
         return;
       }
@@ -3915,22 +3926,31 @@ export const QuickNoteWindow: React.FC = () => {
     const showMissingAttachmentToast = (oldFileId: string, name: string, ext: string, sizeStr: string) => {
       toast.error(
         (t) => (
-          <div className="flex items-center gap-2.5 text-[13px]">
-            <span>Không tìm thấy tệp trong bộ nhớ cục bộ</span>
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div
+              aria-hidden="true"
+              className="w-6 h-6 rounded-full bg-[#ff3b30] text-white flex items-center justify-center shrink-0"
+            >
+              <SFExclamationmarkCircle size={15} />
+            </div>
+            <span className="text-[13px] leading-snug font-medium text-[#1d1d1f] dark:text-[#f5f5f7] tracking-tight">
+              Không tìm thấy tệp trong bộ nhớ cục bộ
+            </span>
             <button
               type="button"
-              onClick={() => {
+              onClick={(e) => {
+                e.stopPropagation();
                 toast.dismiss(t.id);
                 pendingReattachTargetRef.current = { oldFileId, name, ext, sizeStr };
                 reattachInputRef.current?.click();
               }}
-              className="px-2.5 py-1 rounded-full bg-[#0071e3] hover:bg-[#0077ed] text-white text-[12px] font-semibold whitespace-nowrap cursor-pointer transition-colors"
+              className="px-3 py-1 rounded-full bg-[#0071e3]/10 dark:bg-[#0a84ff]/18 hover:bg-[#0071e3]/16 dark:hover:bg-[#0a84ff]/26 text-[#0071e3] dark:text-[#409cff] text-[12.5px] font-semibold whitespace-nowrap active:scale-95 transition-[transform,background-color] duration-micro ease-spring transform-gpu cursor-pointer shrink-0"
             >
               Đính kèm lại tệp
             </button>
           </div>
         ),
-        { id: 'quicknote-attachment-missing', duration: 7000 }
+        { id: 'quicknote-attachment-missing', duration: 7000, className: 'toast-action-pill' }
       );
     };
 

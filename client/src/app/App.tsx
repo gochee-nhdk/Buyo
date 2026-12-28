@@ -725,6 +725,20 @@ function WorkspaceToaster() {
         const resolvedMsg = resolveValue(t.message, t);
         const isCustomReactNode = typeof resolvedMsg !== 'string' && typeof resolvedMsg !== 'number';
         const isUpdateToast = t.id === 'sw-update-available';
+        const isActionPillToast = Boolean(t.className?.includes('toast-action-pill'));
+        const variantClass = isUpdateToast
+          ? 'toast-update'
+          : isActionPillToast
+          ? 'toast-action-pill'
+          : isCustomReactNode
+          ? 'toast-rich'
+          : '';
+        const extraClassName = t.className
+          ? t.className
+              .split(/\s+/)
+              .filter((cls) => cls && cls !== 'toast-action-pill' && cls !== 'toast-rich' && cls !== 'toast-update')
+              .join(' ')
+          : '';
 
         return (
           <div
@@ -733,15 +747,17 @@ function WorkspaceToaster() {
             onClick={() => {
               if (!isUpdateToast) toast.dismiss(t.id);
             }}
-            className={`liquid-glass-macos27-toast ${isUpdateToast ? 'toast-update' : isCustomReactNode ? 'toast-rich' : ''} group ${
+            className={`liquid-glass-macos27-toast ${variantClass} ${extraClassName} group ${
               isUpdateToast ? 'cursor-default' : 'cursor-pointer'
             } select-none ${
               t.visible ? 'apple-toast-enter pointer-events-auto' : 'apple-toast-exit pointer-events-none'
             }`}
           >
             {isCustomReactNode ? (
-              // Custom Rich Notification (e.g. reminder alerts with actions)
-              <div className="z-10 w-full min-w-0">{resolvedMsg}</div>
+              // Custom Rich Notification or Compact Action Pill
+              <div className={`z-10 ${isActionPillToast || isUpdateToast ? 'w-fit' : 'w-full'} min-w-0`}>
+                {resolvedMsg}
+              </div>
             ) : (
               // Standard Apple HIG Solid-Surface HUD Toast
               <>

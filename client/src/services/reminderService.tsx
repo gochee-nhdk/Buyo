@@ -800,7 +800,7 @@ class ReminderService {
     // 2. In-App Apple 2027 Dynamic Banner Alert
     toast(
       (t) => (
-        <div className="flex items-center gap-3.5">
+        <div className="flex items-center gap-3.5 w-[min(calc(100vw-48px),360px)]">
           <div
             aria-hidden="true"
             className={`w-10 h-10 rounded-[14px] flex items-center justify-center shrink-0 ${
@@ -906,7 +906,7 @@ class ReminderService {
     // 2. In-App Apple 2027 Dynamic Banner Alert
     toast(
       (t) => (
-        <div className="flex items-center gap-3.5">
+        <div className="flex items-center gap-3.5 w-[min(calc(100vw-48px),360px)]">
           <div
             aria-hidden="true"
             className={`w-10 h-10 rounded-[14px] flex items-center justify-center shrink-0 ${
@@ -1085,7 +1085,7 @@ class ReminderService {
 
     toast(
       (t) => (
-        <div className="flex items-center gap-3.5">
+        <div className="flex items-center gap-3.5 w-[min(calc(100vw-48px),360px)]">
           <div
             aria-hidden="true"
             className={`w-10 h-10 rounded-[14px] flex items-center justify-center shrink-0 ${
@@ -1195,7 +1195,7 @@ class ReminderService {
 
     toast(
       (t) => (
-        <div className="flex items-center gap-3.5">
+        <div className="flex items-center gap-3.5 w-[min(calc(100vw-48px),360px)]">
           <div
             aria-hidden="true"
             className="w-10 h-10 rounded-[14px] bg-[#ff3b30]/12 text-[#d70015] dark:bg-[#ff453a]/18 dark:text-[#ff6961] flex items-center justify-center shrink-0"

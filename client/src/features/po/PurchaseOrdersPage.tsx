@@ -9,6 +9,7 @@ import {
   SFBanknote,
   SFBellBadgeFill,
   SFCheckmark,
+  SFCheckmarkCircleFill,
   SFChevronDown,
   SFClock,
   SFClockFill,
@@ -1378,13 +1379,20 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
 
         toast(
           (t) => (
-            <div className="flex items-center gap-3">
-              <span className="text-[13px] font-medium text-[#1d1d1f] dark:text-[#f5f5f7]">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div
+                aria-hidden="true"
+                className="w-6 h-6 rounded-full bg-[#34c759] text-white flex items-center justify-center shrink-0"
+              >
+                <SFCheckmarkCircleFill size={15} />
+              </div>
+              <span className="text-[13px] leading-snug font-medium text-[#1d1d1f] dark:text-[#f5f5f7] tracking-tight">
                 {message}
               </span>
               <button
                 type="button"
-                onClick={() => {
+                onClick={(e) => {
+                  e.stopPropagation();
                   toast.dismiss(t.id);
                   const groups = new Map<string | null, string[]>();
                   for (const [id, prevFolderId] of previousAssignments.entries()) {
@@ -1404,13 +1412,13 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
                       toast.error('Không thể hoàn tác chuyển thư mục');
                     });
                 }}
-                className="px-2.5 py-1 rounded-full bg-[#0071e3] hover:bg-[#0077ed] dark:bg-[#0a84ff] text-white text-[12px] font-semibold shrink-0 active:scale-95 transition-[background-color,transform] duration-hover cursor-pointer"
+                className="px-3 py-1 rounded-full bg-[#0071e3]/10 dark:bg-[#0a84ff]/18 hover:bg-[#0071e3]/16 dark:hover:bg-[#0a84ff]/26 text-[#0071e3] dark:text-[#409cff] text-[12.5px] font-semibold active:scale-95 transition-[transform,background-color] duration-micro ease-spring transform-gpu cursor-pointer shrink-0"
               >
                 Hoàn tác
               </button>
             </div>
           ),
-          { duration: 6000 }
+          { duration: 6000, className: 'toast-action-pill' }
         );
       } catch {
         toast.error('Không thể chuyển thư mục cho đơn PO');
