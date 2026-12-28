@@ -180,6 +180,17 @@ describe('File Preview Lightbox 120 FPS Compositor-Thread FLIP & Zero-Jank Viewe
     expect(pdfSrc).toContain('max-w-full h-auto');
   });
 
+  it('optically centers PdfCanvasViewer zoom controls in a unified pill capsule with concise Mở tab mới action', () => {
+    expect(pdfSrc).toContain('sm:grid-cols-[1fr_auto_1fr]');
+    expect(pdfSrc).toContain('sm:justify-self-start');
+    expect(pdfSrc).toContain('sm:justify-self-center');
+    expect(pdfSrc).toContain('sm:justify-self-end');
+    expect(pdfSrc).toContain('inline-flex items-center p-[3px] rounded-full bg-black/[0.06] dark:bg-white/[0.09] gap-0.5');
+    expect(pdfSrc).toContain('<span>Mở tab mới</span>');
+    expect(pdfSrc).not.toContain('Mở bằng trình duyệt / Tải xuống');
+    expect(pdfSrc).not.toContain('border-[#0071e3]');
+  });
+
   it('prevents WordDocumentViewer width reflow mutations during zoom and debounces ExcelSpreadsheetViewer resize', () => {
     expect(wordSrc).not.toContain('100 / zoom');
     expect(wordSrc).toContain('transform: `scale(${zoom})`');

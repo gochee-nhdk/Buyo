@@ -289,23 +289,21 @@ export const PdfCanvasViewer: React.FC<PdfCanvasViewerProps> = ({
   return (
     <div className="flex flex-col w-full h-full min-h-0 bg-[#eceef2] dark:bg-[#111114]">
       {/* Compact Apple PDF Controls Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 px-3 sm:px-4 py-2 border-b border-black/[0.06] dark:border-white/[0.08] bg-[#f7f7f9] dark:bg-[#1c1c20] shrink-0">
+      <div className="flex flex-wrap sm:grid sm:grid-cols-[1fr_auto_1fr] items-center justify-between gap-2 px-4 py-2 bg-[#fafafb] dark:bg-[#222226] border-b border-black/[0.06] dark:border-white/[0.07] shrink-0">
         {/* Page Counter */}
-        <div className="inline-flex items-center gap-2 text-[12px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] tabular-nums">
-          <span className="px-2.5 py-1 rounded-full bg-black/[0.05] dark:bg-white/[0.08]">
-            {numPages > 0 ? `Trang ${currentPage} / ${numPages}` : 'PDF'}
-          </span>
-        </div>
+        <span className="sm:justify-self-start h-8 px-3 inline-flex items-center rounded-full bg-black/[0.055] dark:bg-white/[0.09] text-[12px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] tabular-nums">
+          {numPages > 0 ? `Trang ${currentPage} / ${numPages}` : 'PDF'}
+        </span>
 
-        {/* Zoom Controls */}
-        <div className="flex items-center gap-1">
+        {/* Unified Center Zoom Capsule */}
+        <div className="sm:justify-self-center inline-flex items-center p-[3px] rounded-full bg-black/[0.06] dark:bg-white/[0.09] gap-0.5">
           <button
             type="button"
             onClick={handleZoomOut}
             disabled={!fitWidthMode && scale <= MIN_SCALE}
             aria-label="Thu nhỏ PDF"
             title="Thu nhỏ"
-            className="w-10 h-10 sm:w-8 sm:h-8 rounded-full flex items-center justify-center bg-white dark:bg-[#2c2c2e] text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-[#f2f2f7] dark:hover:bg-[#3a3a3c] disabled:opacity-40 active:scale-95 transition-[transform,background-color] duration-micro ease-spring touch-manipulation cursor-pointer"
+            className="w-8 h-8 sm:w-7 sm:h-7 rounded-full flex items-center justify-center text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-white/80 dark:hover:bg-white/[0.12] disabled:opacity-35 active:scale-95 transition-[transform,background-color] duration-micro ease-spring touch-manipulation cursor-pointer"
           >
             <SFMinus size={12} />
           </button>
@@ -314,7 +312,7 @@ export const PdfCanvasViewer: React.FC<PdfCanvasViewerProps> = ({
             type="button"
             onClick={handleResetZoom}
             title="Đặt tỷ lệ 100%"
-            className="h-10 sm:h-8 px-3 sm:px-2.5 rounded-full bg-white dark:bg-[#2c2c2e] text-[11.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-[#f2f2f7] dark:hover:bg-[#3a3a3c] tabular-nums active:scale-95 transition-[transform,background-color] duration-micro ease-spring touch-manipulation cursor-pointer"
+            className="h-8 sm:h-7 min-w-[54px] px-2 rounded-full text-[12px] font-semibold tabular-nums text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-white/80 dark:hover:bg-white/[0.12] active:scale-95 transition-[transform,background-color] duration-micro ease-spring touch-manipulation cursor-pointer"
           >
             {zoomPercent}
           </button>
@@ -325,35 +323,36 @@ export const PdfCanvasViewer: React.FC<PdfCanvasViewerProps> = ({
             disabled={!fitWidthMode && scale >= MAX_SCALE}
             aria-label="Phóng to PDF"
             title="Phóng to"
-            className="w-10 h-10 sm:w-8 sm:h-8 rounded-full flex items-center justify-center bg-white dark:bg-[#2c2c2e] text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-[#f2f2f7] dark:hover:bg-[#3a3a3c] disabled:opacity-40 active:scale-95 transition-[transform,background-color] duration-micro ease-spring touch-manipulation cursor-pointer"
+            className="w-8 h-8 sm:w-7 sm:h-7 rounded-full flex items-center justify-center text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-white/80 dark:hover:bg-white/[0.12] disabled:opacity-35 active:scale-95 transition-[transform,background-color] duration-micro ease-spring touch-manipulation cursor-pointer"
           >
             <SFPlus size={12} />
           </button>
+
+          <span aria-hidden="true" className="w-px h-4 bg-black/[0.10] dark:bg-white/[0.14] mx-1 shrink-0" />
 
           <button
             type="button"
             onClick={handleFitWidth}
             className={cn(
-              'h-10 sm:h-8 px-3 sm:px-2.5 rounded-full text-[11.5px] font-semibold transition-[transform,background-color,color,border-color] duration-micro ease-spring active:scale-95 touch-manipulation cursor-pointer',
+              'h-8 sm:h-7 px-3 rounded-full text-[12px] font-semibold transition-[transform,background-color,color,box-shadow] duration-micro ease-spring active:scale-95 touch-manipulation cursor-pointer',
               fitWidthMode
-                ? 'bg-[#0071e3] text-white border-[#0071e3] dark:bg-[#0a84ff] dark:border-[#0a84ff]'
-                : 'bg-white dark:bg-[#2c2c2e] text-[#1d1d1f] dark:text-[#f5f5f7] border-black/[0.08] dark:border-white/[0.1] hover:bg-[#f2f2f7] dark:hover:bg-[#3a3a3c]'
+                ? 'bg-[#0071e3] dark:bg-[#0a84ff] text-white shadow-[0_1px_4px_rgba(0,113,227,0.3)]'
+                : 'bg-white dark:bg-[#2c2c2e] text-[#1d1d1f] dark:text-[#f5f5f7] shadow-[0_1px_2px_rgba(0,0,0,0.06)] hover:bg-white/90 dark:hover:bg-[#3a3a3c]'
             )}
           >
             Vừa chiều rộng
           </button>
         </div>
 
-        {/* Fallback Open / Download Button */}
+        {/* Concise Open-in-New-Tab Action Pill */}
         <button
           type="button"
           onClick={handleOpenInBrowser}
-          className="inline-flex items-center gap-1.5 h-10 sm:h-8 px-3.5 sm:px-3 rounded-full bg-white dark:bg-[#2c2c2e] hover:bg-[#f2f2f7] dark:hover:bg-[#3a3a3c] text-[11.5px] font-semibold text-[#0071e3] dark:text-[#409cff] active:scale-95 transition-[transform,background-color] duration-micro ease-spring touch-manipulation cursor-pointer"
+          className="sm:justify-self-end inline-flex items-center gap-1.5 h-8 px-3 rounded-full bg-[#0071e3]/10 dark:bg-[#0a84ff]/18 hover:bg-[#0071e3]/16 dark:hover:bg-[#0a84ff]/26 text-[12px] font-semibold text-[#0071e3] dark:text-[#409cff] active:scale-95 transition-[transform,background-color] duration-micro ease-spring touch-manipulation cursor-pointer"
           title="Mở bằng trình duyệt hoặc tải xuống"
         >
           <SFArrowUpRightSquare size={12} />
-          <span className="hidden sm:inline">Mở bằng trình duyệt / Tải xuống</span>
-          <span className="sm:hidden">Mở / Tải</span>
+          <span>Mở tab mới</span>
         </button>
       </div>
 
@@ -361,7 +360,7 @@ export const PdfCanvasViewer: React.FC<PdfCanvasViewerProps> = ({
       <div
         ref={scrollContainerRef}
         onScroll={handleScroll}
-        className="buyo-pinch-zoom flex-1 min-h-0 overflow-auto apple-thin-scrollbar p-3 sm:p-4"
+        className="buyo-pinch-zoom flex-1 min-h-0 overflow-auto apple-thin-scrollbar px-3 py-4 sm:px-6 sm:py-5"
       >
         {isLoading ? (
           <div className="h-full min-h-[260px] flex flex-col items-center justify-center gap-3 text-[#636366] dark:text-[#a1a1a6]">
@@ -386,7 +385,7 @@ export const PdfCanvasViewer: React.FC<PdfCanvasViewerProps> = ({
                 className="mt-1 inline-flex items-center gap-1.5 h-9 px-4 rounded-full bg-[#0071e3] hover:bg-[#0077ed] dark:bg-[#0a84ff] text-white text-[13px] font-semibold active:scale-95 transition-[transform,background-color] duration-hover ease-spring cursor-pointer"
               >
                 <SFArrowDownToLine size={14} />
-                <span>Mở bằng trình duyệt / Tải xuống</span>
+                <span>Tải xuống tệp gốc</span>
               </button>
             </div>
           </div>

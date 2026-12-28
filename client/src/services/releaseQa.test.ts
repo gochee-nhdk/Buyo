@@ -1228,6 +1228,23 @@ async function runTests() {
     '17.12 (Apple 2027 Borderless Action Pill Toasts): Zero 1px border ring on .liquid-glass-macos27-toast, fit-content .toast-rich without hardcoded 372px min-width, .toast-action-pill HUD geometry, QuickNote/PO inline action pills with stopPropagation, and preserved 360px reminder cards locked'
   );
 
+  const pdfViewerSrc = fs.readFileSync(
+    path.join(srcRoot, 'components', 'ui', 'PdfCanvasViewer.tsx'),
+    'utf8'
+  );
+  assert(
+    pdfViewerSrc.includes('sm:grid-cols-[1fr_auto_1fr]') &&
+      pdfViewerSrc.includes('sm:justify-self-start') &&
+      pdfViewerSrc.includes('sm:justify-self-center') &&
+      pdfViewerSrc.includes('sm:justify-self-end') &&
+      pdfViewerSrc.includes('inline-flex items-center p-[3px] rounded-full bg-black/[0.06] dark:bg-white/[0.09] gap-0.5') &&
+      pdfViewerSrc.includes('<span>Mở tab mới</span>') &&
+      !pdfViewerSrc.includes('Mở bằng trình duyệt / Tải xuống') &&
+      !pdfViewerSrc.includes('border-[#0071e3]') &&
+      pdfViewerSrc.includes('px-3 py-4 sm:px-6 sm:py-5'),
+    '17.13 (Apple 2027 PDF Preview Toolbar Polish): PdfCanvasViewer uses sm:grid-cols-[1fr_auto_1fr] optical centering, unified recessed zoom capsule without stray border classes, concise Mở tab mới pill, and balanced viewport breathing room'
+  );
+
   console.log('\n=== ALL COMMERCIAL RELEASE QA UNIT TESTS PASSED! ===');
 }
 
