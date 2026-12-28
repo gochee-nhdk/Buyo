@@ -553,6 +553,27 @@ async function runTests() {
       linkRowSource.includes('bg-[#34c759]/14'),
     '11.5c: StoreTableRow, AccountTableRow, POTableRow, and LinkTableRow all use the unified emerald Click-to-Copy pattern'
   );
+  assert(
+    quickCopySource.includes("!noTruncate && 'max-w-full min-w-0'") &&
+      quickCopySource.includes("noTruncate ? 'whitespace-nowrap' : 'truncate min-w-0'"),
+    '11.5d: QuickCopyChip applies min-w-0 on both button and truncated text span when !noTruncate to prevent flex overflow clipping'
+  );
+  const storesTablesSource = fs.readFileSync(
+    path.join(srcRoot, 'features', 'workspace', 'components', 'WorkspaceTables.tsx'),
+    'utf8'
+  );
+  const storeCodeHeaderMatch = storesTablesSource.match(
+    /<th[^>]*w-\[(\d+)px\][^>]*>\s*Mã cửa hàng\s*<\/th>/
+  );
+  const storeCodeColWidth = storeCodeHeaderMatch ? Number(storeCodeHeaderMatch[1]) : 0;
+  const storeCodeChipBlock = storeRowSource.split('<QuickCopyChip')[1]?.split('/>')[0] ?? '';
+  assert(
+    storeCodeColWidth >= 172 &&
+      storeRowSource.includes('min-w-[180px]') &&
+      storeCodeChipBlock.includes('ml-0') &&
+      storeCodeChipBlock.includes('min-w-0'),
+    `11.5e: WorkspaceTables allocates >= 172px for "Mã cửa hàng" (actual: ${storeCodeColWidth}px) and StoreTableRow passes ml-0 + min-w-0 to store code QuickCopyChip`
+  );
 
   // 11.6: Segmented Control Visibility Guard (Apple HIG Borderless Adaptive tertiarySystemFill)
   const lightSegTrackBlock = indexCssText.match(/\.liquid-glass-segmented-track\s*\{([\s\S]*?)\}/)?.[1] ?? '';

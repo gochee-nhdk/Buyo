@@ -1188,7 +1188,7 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
                           className="align-middle"
                         />
                       </th>
-                      <th className="px-4 py-3 whitespace-nowrap w-[136px]">Mã cửa hàng</th>
+                      <th className="px-4 py-3 whitespace-nowrap w-[180px]">Mã cửa hàng</th>
                       <th className="px-3.5 py-3 whitespace-nowrap">Địa chỉ cửa hàng</th>
                       <th className="px-3.5 py-3 whitespace-nowrap w-[120px]">Khu vực / Loại</th>
                       <th className="px-3.5 py-3 whitespace-nowrap w-[164px]">Google Maps</th>

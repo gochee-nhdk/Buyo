@@ -13,7 +13,7 @@ import {
 import { AppleCheckbox } from '@/components/ui/AppleCheckbox';
 import { QuickCopyChip } from '@/components/ui/QuickCopyChip';
 import { StoreItem } from '@/types/workspace';
-import { sanitizeUrl } from '@/lib/utils';
+import { cn, sanitizeUrl } from '@/lib/utils';
 import { formatStoreSummary } from '../utils/storeFormat';
 
 export interface StoreTableRowProps {
@@ -82,7 +82,7 @@ export const StoreTableRow = React.memo<StoreTableRowProps>(({
       </td>
 
       {/* Store Code + 1-Tap Apple Pin */}
-      <td className="px-4 py-3 font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] min-w-[120px] overflow-hidden">
+      <td className="px-4 py-3 font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] min-w-[180px] overflow-hidden">
         <div className="flex items-center gap-1.5 min-w-0 overflow-hidden">
           <span
             data-drag-handle="true"
@@ -119,7 +119,7 @@ export const StoreTableRow = React.memo<StoreTableRowProps>(({
             value={item.storeCode || ''}
             label="mã cửa hàng"
             size="sm"
-            className={isDragged ? 'opacity-45' : undefined}
+            className={cn('ml-0 min-w-0', isDragged && 'opacity-45')}
             title={`Nhấn để sao chép Mã cửa hàng: ${item.storeCode}`}
             copied={copiedKey === `store-code-${item.id}`}
             onCopy={() => onCopy(item.storeCode || '', 'mã cửa hàng', `store-code-${item.id}`)}

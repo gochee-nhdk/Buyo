@@ -120,7 +120,7 @@ export const QuickCopyChip: React.FC<QuickCopyChipProps> = React.memo(({
       aria-label={`Sao chép ${label} ${payload}`}
       className={cn(
         'group/copy w-fit inline-flex items-center cursor-pointer select-none border-0 transition-[background-color,color,transform] duration-micro ease-spring active:scale-[0.97] outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/40 touch-manipulation',
-        !noTruncate && 'max-w-full',
+        !noTruncate && 'max-w-full min-w-0',
         mono && 'tabular-nums',
         sizeStyles,
         'bg-transparent text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-[#0071e3]/[0.08] dark:hover:bg-[#2997ff]/[0.15] hover:text-[#0066cc] dark:hover:text-[#5ac8fa]',
@@ -134,7 +134,7 @@ export const QuickCopyChip: React.FC<QuickCopyChipProps> = React.memo(({
           {displayContent}
         </span>
       ) : (
-        <span className={cn(noTruncate ? 'whitespace-nowrap' : 'truncate', textClassName)}>
+        <span className={cn(noTruncate ? 'whitespace-nowrap' : 'truncate min-w-0', textClassName)}>
           {displayText}
         </span>
       )}
