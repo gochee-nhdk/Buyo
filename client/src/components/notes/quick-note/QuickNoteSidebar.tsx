@@ -111,7 +111,7 @@ export const QuickNoteSidebar: React.FC<QuickNoteSidebarProps> = React.memo(
                 placeholder={editorMode === 'checklist' ? 'Tìm danh sách việc' : 'Tìm ghi chú'}
                 value={searchTerm}
                 onChange={(e) => onSearchChange(e.target.value)}
-                className="w-full h-9 sm:h-8 pl-8 pr-7 rounded-[9px] text-[16px] sm:text-[12.5px] bg-black/[0.045] dark:bg-white/[0.08] border border-transparent focus:bg-white dark:focus:bg-[#26262c] focus:border-[#0071e3]/50 dark:focus:border-[#2997ff]/50 focus:ring-2 focus:ring-[#0071e3]/15 focus:outline-none text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#86868b] transition-[background-color,border-color] duration-hover"
+                className="w-full h-9 sm:h-8 pl-8 pr-7 rounded-[9px] text-[16px] sm:text-[12.5px] bg-black/[0.045] dark:bg-white/[0.08] border-0 focus:bg-white dark:focus:bg-[#26262c] apple-input-focus text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#86868b]"
               />
               {searchTerm && (
                 <button

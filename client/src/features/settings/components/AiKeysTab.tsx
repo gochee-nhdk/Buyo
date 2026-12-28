@@ -959,11 +959,9 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
                   }}
                   placeholder="Dán API Key bất kỳ..."
                   className={cn(
-                    'w-full pl-9 py-2 text-[16px] sm:text-[13px] font-mono rounded-xl bg-white dark:bg-white/10 outline-none text-[#1d1d1f] dark:text-white placeholder-[#86868b] overflow-hidden text-ellipsis focus-visible:ring-2 transition-colors',
+                    'w-full pl-9 py-2 text-[16px] sm:text-[13px] font-mono rounded-xl bg-white dark:bg-white/10 text-[#1d1d1f] dark:text-white placeholder-[#86868b] overflow-hidden text-ellipsis apple-input-focus',
                     newKeyInput.length > 0 ? 'pr-20' : 'pr-12',
-                    newKeyError
-                      ? 'border-[#ff3b30] dark:border-[#ff453a] focus:border-[#ff3b30] dark:focus:border-[#ff453a] focus-visible:ring-[#ff3b30]/25'
-                      : 'border-black/15 dark:border-white/15 focus:border-[#0071e3] dark:focus:border-[#2997ff] focus-visible:ring-[#0071e3]/25',
+                    newKeyError && 'shadow-[0_0_0_1px_rgba(255,59,48,0.65)] dark:shadow-[0_0_0_1px_rgba(255,69,58,0.72)]',
                   )}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') {
@@ -1187,7 +1185,7 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
                         value={customModelInput}
                         onChange={(e) => setCustomModelInput(e.target.value)}
                         placeholder="Để trống để tự chọn model tốt nhất"
-                        className="w-full h-10 px-3.5 text-[16px] sm:text-[13.5px] font-mono rounded-control border-0 bg-[var(--fm-surface-input)] hover:bg-black/[0.06] dark:hover:bg-white/[0.09] focus:bg-[var(--fm-surface-input-focus)] shadow-2xs outline-none text-fm-textPrimary placeholder-[#86868b] focus:ring-2 focus:ring-[#0071e3]/35 dark:focus:ring-[#0a84ff]/40 transition-[background-color,box-shadow] duration-hover ease-spring"
+                        className="w-full h-10 px-3.5 text-[16px] sm:text-[13.5px] font-mono rounded-control border-0 bg-[var(--fm-surface-input)] hover:bg-black/[0.06] dark:hover:bg-white/[0.09] focus:bg-[var(--fm-surface-input-focus)] shadow-2xs text-fm-textPrimary placeholder-[#86868b] apple-input-focus"
                       />
                     </div>
                   </div>
@@ -1206,7 +1204,7 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
                         value={customBaseUrl}
                         onChange={(e) => setCustomBaseUrl(e.target.value)}
                         placeholder="https://api.example.com/v1 hoặc http://localhost:11434/v1"
-                        className="w-full h-10 px-3.5 text-[16px] sm:text-[13.5px] font-mono rounded-control border-0 bg-[var(--fm-surface-input)] hover:bg-black/[0.06] dark:hover:bg-white/[0.09] focus:bg-[var(--fm-surface-input-focus)] shadow-2xs outline-none text-fm-textPrimary placeholder-[#86868b] focus:ring-2 focus:ring-[#0071e3]/35 dark:focus:ring-[#0a84ff]/40 transition-[background-color,box-shadow] duration-hover ease-spring"
+                        className="w-full h-10 px-3.5 text-[16px] sm:text-[13.5px] font-mono rounded-control border-0 bg-[var(--fm-surface-input)] hover:bg-black/[0.06] dark:hover:bg-white/[0.09] focus:bg-[var(--fm-surface-input-focus)] shadow-2xs text-fm-textPrimary placeholder-[#86868b] apple-input-focus"
                       />
                       <p className="mt-1.5 text-[11px] text-[#6e6e73] dark:text-[#98989f] leading-relaxed">
                         Endpoint đám mây bắt buộc dùng HTTPS công khai (chống SSRF). Endpoint cục bộ như Ollama hoặc LM Studio (<code>http://localhost</code>) được gọi trực tiếp từ trình duyệt của bạn, không đi qua máy chủ trung gian.

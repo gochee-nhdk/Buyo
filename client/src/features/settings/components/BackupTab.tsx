@@ -915,7 +915,7 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
                 }
                 value={exportPassword}
                 onChange={(e) => setExportPassword(e.target.value)}
-                className="w-full px-3.5 py-2 pr-12 overflow-hidden text-ellipsis rounded-xl text-[16px] sm:text-[12.5px] bg-white dark:bg-white/10 outline-none focus:ring-2 focus:ring-[#0088FF]/25 text-[#1d1d1f] dark:text-white font-mono transition-[border-color] duration-popover ease-spring"
+                className="w-full px-3.5 py-2 pr-12 overflow-hidden text-ellipsis rounded-xl text-[16px] sm:text-[12.5px] bg-white dark:bg-white/10 apple-input-focus text-[#1d1d1f] dark:text-white font-mono"
               />
               <button
                 type="button"
@@ -1483,7 +1483,7 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
             Nhập mật khẩu bạn đã đặt khi xuất tệp để giải mã và khôi phục dữ liệu vào workspace.
           </p>
 
-          <div className="flex items-center h-11 px-4 rounded-full bg-black/[0.04] dark:bg-white/[0.07] focus-within:border-[#0071e3] dark:focus-within:border-[#0A84FF] focus-within:ring-2 focus-within:ring-[#0071e3]/20 dark:focus-within:ring-[#0A84FF]/25 transition-[border-color] duration-hover">
+          <div className="flex items-center h-11 px-4 rounded-full bg-black/[0.04] dark:bg-white/[0.07] apple-input-focus">
             <input
               type={showImportPassword ? 'text' : 'password'}
               placeholder="Nhập mật khẩu giải mã..."

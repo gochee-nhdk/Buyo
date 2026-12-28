@@ -514,7 +514,7 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
                 }
                 placeholder="Tìm hoặc dán nhiều số PO..."
                 title="Hỗ trợ dán danh sách (VD: 122879, 123731) hoặc dải 123000-124000"
-                className="w-full h-9 rounded-full border-0 bg-[var(--fm-surface-input)] dark:bg-[#2c2c2e] pl-8 pr-8 text-[16px] sm:text-[12.5px] font-medium tabular-nums text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#86868b] dark:placeholder:text-[#98989f] outline-none focus:bg-[var(--fm-surface-input-focus)] dark:focus:bg-[#3a3a3c] focus:ring-2 focus:ring-[#0071e3]/35 dark:focus:ring-[#2997ff]/40 transition-colors duration-micro"
+                className="w-full h-9 rounded-full border-0 bg-[var(--fm-surface-input)] dark:bg-[#2c2c2e] pl-8 pr-8 text-[16px] sm:text-[12.5px] font-medium tabular-nums text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#86868b] dark:placeholder:text-[#98989f] focus:bg-[var(--fm-surface-input-focus)] dark:focus:bg-[#3a3a3c] apple-input-focus"
               />
               {poNumberFilter.query && (
                 <CloseButton
@@ -539,7 +539,7 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
               Khoảng số PO
             </div>
             <div className="grid grid-cols-2 gap-1.5">
-              <label className="block px-2.5 py-1.5 rounded-control bg-[var(--fm-surface-input)] dark:bg-[#2c2c2e] focus-within:bg-[var(--fm-surface-input-focus)] dark:focus-within:bg-[#3a3a3c] focus-within:ring-2 focus-within:ring-[#0071e3]/35 dark:focus-within:ring-[#2997ff]/40 transition-colors duration-micro cursor-text">
+              <label className="block px-2.5 py-1.5 rounded-control bg-[var(--fm-surface-input)] dark:bg-[#2c2c2e] focus-within:bg-[var(--fm-surface-input-focus)] dark:focus-within:bg-[#3a3a3c] apple-input-focus cursor-text">
                 <span className="block text-[10px] font-semibold text-[#86868b] dark:text-[#98989d] leading-tight">
                   Từ số
                 </span>
@@ -555,7 +555,7 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
                   className="w-full mt-0.5 p-0 border-0 bg-transparent text-[16px] sm:text-[12.5px] font-semibold tabular-nums text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:font-medium placeholder:text-[#86868b]/80 dark:placeholder:text-[#98989f]/70 outline-none focus:ring-0"
                 />
               </label>
-              <label className="block px-2.5 py-1.5 rounded-control bg-[var(--fm-surface-input)] dark:bg-[#2c2c2e] focus-within:bg-[var(--fm-surface-input-focus)] dark:focus-within:bg-[#3a3a3c] focus-within:ring-2 focus-within:ring-[#0071e3]/35 dark:focus-within:ring-[#2997ff]/40 transition-colors duration-micro cursor-text">
+              <label className="block px-2.5 py-1.5 rounded-control bg-[var(--fm-surface-input)] dark:bg-[#2c2c2e] focus-within:bg-[var(--fm-surface-input-focus)] dark:focus-within:bg-[#3a3a3c] apple-input-focus cursor-text">
                 <span className="block text-[10px] font-semibold text-[#86868b] dark:text-[#98989d] leading-tight">
                   Đến số
                 </span>
@@ -693,7 +693,7 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
               value={vendorSearch}
               onChange={(e) => setVendorSearch(e.target.value)}
               placeholder="Tìm nhanh NCC (không cần dấu)..."
-              className="w-full h-9 rounded-full border-0 bg-[var(--fm-surface-input)] dark:bg-[#2c2c2e] pl-8 pr-8 text-[16px] sm:text-[12.5px] font-medium text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#86868b] dark:placeholder:text-[#98989f] outline-none focus:bg-[var(--fm-surface-input-focus)] dark:focus:bg-[#3a3a3c] focus:ring-2 focus:ring-[#0071e3]/35 dark:focus:ring-[#2997ff]/40 transition-colors duration-micro"
+              className="w-full h-9 rounded-full border-0 bg-[var(--fm-surface-input)] dark:bg-[#2c2c2e] pl-8 pr-8 text-[16px] sm:text-[12.5px] font-medium text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#86868b] dark:placeholder:text-[#98989f] focus:bg-[var(--fm-surface-input-focus)] dark:focus:bg-[#3a3a3c] apple-input-focus"
             />
             {vendorSearch && (
               <CloseButton

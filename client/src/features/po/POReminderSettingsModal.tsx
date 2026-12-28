@@ -282,7 +282,7 @@ export const POReminderSettingsModal: React.FC<POReminderSettingsModalProps> = (
                     value={emailInput}
                     onChange={(e) => setEmailInput(e.target.value)}
                     placeholder="buyer@company.vn"
-                    className="w-full h-10 px-3.5 rounded-[12px] bg-[#f2f2f7] dark:bg-[#2c2c2e] focus:bg-[#e8f0fe]/60 dark:focus:bg-[#2c2c2e] focus:ring-2 focus:ring-[#0071e3]/35 outline-none text-[16px] sm:text-[13.5px] text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#86868b] dark:placeholder:text-[#98989f] transition-colors duration-micro"
+                    className="w-full h-10 px-3.5 rounded-[12px] bg-[#f2f2f7] dark:bg-[#2c2c2e] focus:bg-[#e8f0fe]/60 dark:focus:bg-[#2c2c2e] apple-input-focus text-[16px] sm:text-[13.5px] text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#86868b] dark:placeholder:text-[#98989f]"
                   />
                 </div>
               </AppleCollapsible>

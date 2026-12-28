@@ -924,10 +924,10 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose, onE
                                   setReceivedDraft((prev) => ({ ...prev, [item.lineNo]: e.target.value }))
                                 }
                                 className={cn(
-                                  'w-18 h-7.5 px-2 text-right rounded-lg bg-[#f8f9fc] dark:bg-[#2c2c2e] text-[16px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] outline-none focus:ring-2 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none',
+                                  'w-18 h-7.5 px-2 text-right rounded-lg bg-[#f8f9fc] dark:bg-[#2c2c2e] text-[16px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none',
                                   isOverOrdered
-                                    ? 'border-amber-500 focus:border-amber-500 focus:ring-amber-500/20'
-                                    : 'border-[#0071e3]/45 focus:border-[#0071e3] focus:ring-[#0071e3]/20'
+                                    ? 'shadow-[0_0_0_1px_rgba(245,158,11,0.75)] focus:shadow-[0_0_0_1px_rgba(245,158,11,0.85),0_0_0_4px_rgba(245,158,11,0.22)] transition-colors duration-hover'
+                                    : 'apple-input-focus'
                                 )}
                               />
                               {isOverOrdered && (
@@ -1016,10 +1016,10 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose, onE
                                   setReceivedDraft((prev) => ({ ...prev, [item.lineNo]: e.target.value }))
                                 }
                                 className={cn(
-                                  'w-20 h-7.5 px-2 text-right rounded-lg bg-[#f8f9fc] dark:bg-[#2c2c2e] text-[16px] sm:text-[12.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] outline-none focus:ring-2 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none',
+                                  'w-20 h-7.5 px-2 text-right rounded-lg bg-[#f8f9fc] dark:bg-[#2c2c2e] text-[16px] sm:text-[12.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none',
                                   isOverOrdered
-                                    ? 'border-amber-500 focus:border-amber-500 focus:ring-amber-500/20'
-                                    : 'border-[#0071e3]/45 focus:border-[#0071e3] focus:ring-[#0071e3]/20'
+                                    ? 'shadow-[0_0_0_1px_rgba(245,158,11,0.75)] focus:shadow-[0_0_0_1px_rgba(245,158,11,0.85),0_0_0_4px_rgba(245,158,11,0.22)] transition-colors duration-hover'
+                                    : 'apple-input-focus'
                                 )}
                               />
                               {isOverOrdered && (

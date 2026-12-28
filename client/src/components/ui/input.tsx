@@ -35,10 +35,10 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
             aria-invalid={error ? 'true' : undefined}
             aria-describedby={describedBy}
             className={cn(
-              'block w-full min-h-[44px] sm:min-h-0 text-[16px] sm:text-[13.5px] rounded-control border-0 bg-[var(--fm-surface-input)] hover:bg-black/[0.06] dark:hover:bg-white/[0.09] focus:bg-[var(--fm-surface-input-focus)] text-fm-textPrimary placeholder:text-[#6e6e73] dark:placeholder:text-[#98989f] focus:outline-none focus:ring-2 focus:ring-[#0071e3]/35 dark:focus:ring-[#0a84ff]/40 transition-[background-color,box-shadow] duration-hover ease-spring py-2.5 px-3.5 disabled:opacity-40 disabled:cursor-not-allowed disabled:bg-fm-parchment dark:disabled:bg-white/5',
+              'block w-full min-h-[44px] sm:min-h-0 text-[16px] sm:text-[13.5px] rounded-control border-0 bg-[var(--fm-surface-input)] hover:bg-black/[0.06] dark:hover:bg-white/[0.09] focus:bg-[var(--fm-surface-input-focus)] text-fm-textPrimary placeholder:text-[#6e6e73] dark:placeholder:text-[#98989f] apple-input-focus py-2.5 px-3.5 disabled:opacity-40 disabled:cursor-not-allowed disabled:bg-fm-parchment dark:disabled:bg-white/5',
               leftIcon ? 'pl-10' : '',
               rightIcon ? 'pr-10' : '',
-              error ? 'ring-2 ring-[#ff3b30]/45 dark:ring-[#ff6961]/50 focus:ring-[#ff3b30]/55 dark:focus:ring-[#ff6961]/60' : '',
+              error ? 'ring-2 ring-[#ff3b30]/45 dark:ring-[#ff6961]/50' : '',
               className
             )}
             {...props}

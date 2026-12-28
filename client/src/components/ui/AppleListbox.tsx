@@ -413,13 +413,13 @@ export const AppleListbox: React.FC<AppleListboxProps> = ({
         aria-invalid={error ? 'true' : undefined}
         aria-describedby={error ? errorId : undefined}
         className={cn(
-          'group w-full min-h-[44px] sm:min-h-0 flex items-center justify-between text-[16px] sm:text-[13.5px] font-medium active:scale-[0.985] transition-[transform,background-color,color] duration-hover ease-spring text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/40 dark:focus-visible:ring-[#0a84ff]/45',
+          'group w-full min-h-[44px] sm:min-h-0 flex items-center justify-between text-[16px] sm:text-[13.5px] font-medium active:scale-[0.985] transition-[transform,background-color,color,box-shadow] duration-hover ease-spring text-left apple-input-focus',
           compact ? 'px-3 py-1.5 rounded-control text-[12.5px]' : 'px-3.5 py-2.5 rounded-control',
           disabled
             ? 'opacity-40 cursor-not-allowed bg-fm-parchment dark:bg-white/5 text-[#6e6e73] dark:text-[#8e8e93]'
             : 'cursor-pointer bg-[var(--fm-surface-input)] hover:bg-black/[0.06] dark:hover:bg-white/[0.09] text-fm-textPrimary shadow-2xs',
           !disabled && isOpen
-            ? 'bg-[var(--fm-surface-input-focus)] ring-2 ring-[#0071e3]/35 dark:ring-[#0a84ff]/40'
+            ? 'bg-[var(--fm-surface-input-focus)] shadow-[var(--fm-focus-ring-shadow)]'
             : '',
           error ? 'ring-2 ring-[#ff3b30]/45 dark:ring-[#ff6961]/50' : '',
           triggerClassName

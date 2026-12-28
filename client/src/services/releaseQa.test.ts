@@ -1245,6 +1245,42 @@ async function runTests() {
     '17.13 (Apple 2027 PDF Preview Toolbar Polish): PdfCanvasViewer uses sm:grid-cols-[1fr_auto_1fr] optical centering, unified recessed zoom capsule without stray border classes, concise Mở tab mới pill, and balanced viewport breathing room'
   );
 
+  // Guard 17.14: Unified Apple 2027 Focus Ring & Caret Token System (Light & Dark)
+  const focusIndexCss = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/index.css'),
+    'utf-8'
+  );
+  const todayFocusSrc = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/features/workspace/components/TodayFocusStrip.tsx'),
+    'utf-8'
+  );
+  const workspaceSearchSrc = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/features/workspace/components/WorkspaceSearchBar.tsx'),
+    'utf-8'
+  );
+  const inputPrimitiveSrc = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/ui/input.tsx'),
+    'utf-8'
+  );
+  assert(
+    focusIndexCss.includes('--fm-focus-stroke: rgba(0, 113, 227, 0.55);') &&
+      focusIndexCss.includes('--fm-focus-halo: rgba(0, 113, 227, 0.16);') &&
+      focusIndexCss.includes('--fm-focus-ring-shadow: 0 0 0 1px var(--fm-focus-stroke), 0 0 0 4px var(--fm-focus-halo);') &&
+      focusIndexCss.includes('--fm-focus-caret: #0071e3;') &&
+      focusIndexCss.includes('--fm-focus-stroke: rgba(41, 151, 255, 0.62);') &&
+      focusIndexCss.includes('--fm-focus-halo: rgba(41, 151, 255, 0.22);') &&
+      focusIndexCss.includes('--fm-focus-caret: #2997ff;') &&
+      focusIndexCss.includes('.apple-input-focus') &&
+      focusIndexCss.includes('.apple-inline-search-pill:hover:not(:focus-within)') &&
+      /\.apple-inline-search-pill:focus-within[\s\S]*?box-shadow:\s*var\(--fm-focus-ring-shadow\)/.test(focusIndexCss) &&
+      todayFocusSrc.includes('apple-input-focus') &&
+      !todayFocusSrc.includes('focus-within:ring-[3px]') &&
+      workspaceSearchSrc.includes('apple-input-focus') &&
+      inputPrimitiveSrc.includes('apple-input-focus') &&
+      !inputPrimitiveSrc.includes('focus:ring-2'),
+    '17.14 (Apple 2027 Unified Focus Ring & Caret System): index.css defines canonical Light/Dark focus-ring and caret tokens + .apple-input-focus, .apple-inline-search-pill uses var(--fm-focus-ring-shadow) without hover override, and TodayFocusStrip/WorkspaceSearchBar/Input have zero ad-hoc focus-ring drift'
+  );
+
   console.log('\n=== ALL COMMERCIAL RELEASE QA UNIT TESTS PASSED! ===');
 }
 

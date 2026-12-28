@@ -629,7 +629,7 @@ export const OcrSideInspector: React.FC<OcrSideInspectorProps> = React.memo(
                     value={ocrSearchQuery}
                     onChange={(e) => onChangeSearchQuery(e.target.value)}
                     placeholder="Lọc nhanh dòng chữ..."
-                    className="w-full h-8 pl-8 pr-7 rounded-full bg-white/[0.07] text-[12px] text-white placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-[#0A84FF]/35 transition-[border-color] duration-hover"
+                    className="w-full h-8 pl-8 pr-7 rounded-full bg-white/[0.07] text-[12px] text-white placeholder:text-white/40 apple-input-focus"
                   />
                   {ocrSearchQuery && (
                     <button
@@ -721,7 +721,7 @@ export const OcrSideInspector: React.FC<OcrSideInspectorProps> = React.memo(
                   rows={10}
                   value={ocrDraftText}
                   onChange={(e) => onChangeDraftText(e.target.value)}
-                  className="w-full flex-1 min-h-[220px] p-3 rounded-[16px] bg-black/35 text-[12.5px] leading-relaxed text-white/92 placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-[#0A84FF]/35 resize-none font-normal"
+                  className="w-full flex-1 min-h-[220px] p-3 rounded-[16px] bg-black/35 text-[12.5px] leading-relaxed text-white/92 placeholder:text-white/40 apple-input-focus resize-none font-normal"
                   placeholder="Nội dung nhận diện từ ảnh..."
                 />
               )}

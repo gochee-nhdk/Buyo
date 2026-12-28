@@ -116,7 +116,7 @@ describe('Apple 2027 UX/UI Harmonization and 60-120 FPS Polish Regression Suite'
       expect(src).toContain('rounded-[18px] bg-white dark:bg-[#1c1c1e]');
       expect(src).toContain('opacity-50 pointer-events-none');
       expect(src).toContain('w-7 h-7 rounded-[8px]');
-      expect(src).toContain('focus:ring-[#0071e3]/35');
+      expect(src).toContain('apple-input-focus');
       expect(src).not.toContain('uppercase');
       expect(src).not.toMatch(/\bring-1\b/);
       expect(src).not.toMatch(/\bborder(?:-[btlr])?\s+border-/);
@@ -198,6 +198,42 @@ describe('Apple 2027 UX/UI Harmonization and 60-120 FPS Polish Regression Suite'
       expect(src).not.toContain('Bỏ chọn');
       expect(src).toContain('w-[260px]');
       expect(src).not.toContain('AppleListbox');
+    });
+  });
+
+  describe('Task 7: Unified Apple 2027 Focus Ring & Caret Tokens (Light & Dark)', () => {
+    const indexCss = readSrc('index.css');
+    const todayFocusSrc = readSrc('features/workspace/components/TodayFocusStrip.tsx');
+    const workspaceSearchSrc = readSrc('features/workspace/components/WorkspaceSearchBar.tsx');
+    const inputPrimitiveSrc = readSrc('components/ui/input.tsx');
+    const globalSearchSrc = readSrc('components/ui/GlobalInlineSearch.tsx');
+
+    it('defines canonical focus-ring and caret tokens in :root and .dark plus .apple-input-focus', () => {
+      expect(indexCss).toContain('--fm-focus-stroke: rgba(0, 113, 227, 0.55);');
+      expect(indexCss).toContain('--fm-focus-halo: rgba(0, 113, 227, 0.16);');
+      expect(indexCss).toContain('--fm-focus-ring-shadow: 0 0 0 1px var(--fm-focus-stroke), 0 0 0 4px var(--fm-focus-halo);');
+      expect(indexCss).toContain('--fm-focus-caret: #0071e3;');
+      expect(indexCss).toContain('--fm-focus-stroke: rgba(41, 151, 255, 0.62);');
+      expect(indexCss).toContain('--fm-focus-halo: rgba(41, 151, 255, 0.22);');
+      expect(indexCss).toContain('--fm-focus-caret: #2997ff;');
+      expect(indexCss).toContain('.apple-input-focus');
+      expect(indexCss).toContain('caret-color: var(--fm-focus-caret);');
+    });
+
+    it('routes .apple-inline-search-pill focus ring through var(--fm-focus-ring-shadow) without hover override', () => {
+      expect(indexCss).toContain('.apple-inline-search-pill:hover:not(:focus-within)');
+      expect(indexCss).toContain('.dark .apple-inline-search-pill:hover:not(:focus-within)');
+      expect(indexCss).toMatch(/\.apple-inline-search-pill:focus-within[\s\S]*?box-shadow:\s*var\(--fm-focus-ring-shadow\)/);
+    });
+
+    it('migrates TodayFocusStrip, WorkspaceSearchBar, Input, and GlobalInlineSearch to canonical focus ring & caret with zero drift', () => {
+      expect(todayFocusSrc).toContain('apple-input-focus');
+      expect(todayFocusSrc).not.toContain('focus-within:ring-[3px]');
+      expect(workspaceSearchSrc).toContain('apple-input-focus');
+      expect(inputPrimitiveSrc).toContain('apple-input-focus');
+      expect(inputPrimitiveSrc).not.toContain('focus:ring-2');
+      expect(globalSearchSrc).toContain("caretColor: 'var(--fm-focus-caret)'");
+      expect(globalSearchSrc).toContain('apple-input-focus');
     });
   });
 

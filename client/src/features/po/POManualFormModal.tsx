@@ -50,7 +50,7 @@ const createEmptyRow = (): DraftItemRow => ({
 });
 
 const SKU_INPUT_CLASS =
-  'w-full h-9 px-2.5 rounded-control border-0 bg-[var(--fm-surface-input)] hover:bg-black/[0.06] dark:hover:bg-white/[0.09] focus:bg-[var(--fm-surface-input-focus)] focus:ring-2 focus:ring-[#0071e3]/35 dark:focus:ring-[#0a84ff]/40 focus:outline-none text-[16px] sm:text-[13.5px] text-fm-textPrimary placeholder:text-[#6e6e73] dark:placeholder:text-[#98989f] transition-[background-color,box-shadow] duration-hover ease-spring shadow-2xs';
+  'w-full h-9 px-2.5 rounded-control border-0 bg-[var(--fm-surface-input)] hover:bg-black/[0.06] dark:hover:bg-white/[0.09] focus:bg-[var(--fm-surface-input-focus)] apple-input-focus text-[16px] sm:text-[13.5px] text-fm-textPrimary placeholder:text-[#6e6e73] dark:placeholder:text-[#98989f] shadow-2xs';
 
 const SKU_NUMBER_INPUT_CLASS = `${SKU_INPUT_CLASS} tabular-nums text-right [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none`;
 
@@ -523,7 +523,7 @@ export const POManualFormModal: React.FC<POManualFormModalProps> = ({
               value={trackingNote}
               onChange={(e) => setTrackingNote(e.target.value)}
               placeholder="Ghi chú khung giờ giao, người liên hệ hoặc lưu ý đặc biệt..."
-              className="w-full p-3 rounded-control border-0 bg-[var(--fm-surface-input)] hover:bg-black/[0.06] dark:hover:bg-white/[0.09] focus:bg-[var(--fm-surface-input-focus)] focus:ring-2 focus:ring-[#0071e3]/35 dark:focus:ring-[#0a84ff]/40 focus:outline-none text-[16px] sm:text-[13.5px] text-fm-textPrimary placeholder:text-[#6e6e73] dark:placeholder:text-[#98989f] transition-[background-color,box-shadow] duration-hover ease-spring resize-none shadow-2xs"
+              className="w-full p-3 rounded-control border-0 bg-[var(--fm-surface-input)] hover:bg-black/[0.06] dark:hover:bg-white/[0.09] focus:bg-[var(--fm-surface-input-focus)] apple-input-focus text-[16px] sm:text-[13.5px] text-fm-textPrimary placeholder:text-[#6e6e73] dark:placeholder:text-[#98989f] resize-none shadow-2xs"
             />
           </section>
         </div>

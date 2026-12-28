@@ -126,7 +126,7 @@ export const NoteTemplatesModal: React.FC<NoteTemplatesModalProps> = React.memo(
                 value={draft.name}
                 onChange={(e) => onChangeDraft((prev) => ({ ...prev, name: e.target.value }))}
                 placeholder="VD: Báo cáo tồn đầu tuần"
-                className="w-full h-9.5 px-3 rounded-[11px] bg-white/85 dark:bg-white/[0.06] text-[13px] tracking-[-0.01em] text-[#1d1d1f] dark:text-white placeholder:text-[#8e8e93] shadow-[inset_0_1px_2px_rgba(0,0,0,0.03)] focus:outline-none focus:ring-3 focus:ring-[#0071e3]/20 transition-[border-color] duration-hover"
+                className="w-full h-9.5 px-3 rounded-[11px] bg-white/85 dark:bg-white/[0.06] text-[13px] tracking-[-0.01em] text-[#1d1d1f] dark:text-white placeholder:text-[#8e8e93] shadow-[inset_0_1px_2px_rgba(0,0,0,0.03)] apple-input-focus"
               />
             </div>
             <div className="space-y-1.5">
@@ -138,7 +138,7 @@ export const NoteTemplatesModal: React.FC<NoteTemplatesModalProps> = React.memo(
                 value={draft.subtitle}
                 onChange={(e) => onChangeDraft((prev) => ({ ...prev, subtitle: e.target.value }))}
                 placeholder="Hiển thị trong menu Mẫu"
-                className="w-full h-9.5 px-3 rounded-[11px] bg-white/85 dark:bg-white/[0.06] text-[13px] tracking-[-0.01em] text-[#1d1d1f] dark:text-white placeholder:text-[#8e8e93] shadow-[inset_0_1px_2px_rgba(0,0,0,0.03)] focus:outline-none focus:ring-3 focus:ring-[#0071e3]/20 transition-[border-color] duration-hover"
+                className="w-full h-9.5 px-3 rounded-[11px] bg-white/85 dark:bg-white/[0.06] text-[13px] tracking-[-0.01em] text-[#1d1d1f] dark:text-white placeholder:text-[#8e8e93] shadow-[inset_0_1px_2px_rgba(0,0,0,0.03)] apple-input-focus"
               />
             </div>
           </div>
@@ -158,7 +158,7 @@ export const NoteTemplatesModal: React.FC<NoteTemplatesModalProps> = React.memo(
                   ? 'Kiểm tra tồn kho 7 ngày\nGửi PO cho NCC trước 11h\nXác nhận lịch giao với cửa hàng'
                   : 'Nhà cung cấp:\nMã SP / Tên SP:\nGhi chú xử lý:'
               }
-              className="w-full p-3 rounded-[14px] bg-white/85 dark:bg-white/[0.06] text-[13px] leading-relaxed tracking-[-0.01em] text-[#1d1d1f] dark:text-white placeholder:text-[#8e8e93] shadow-[inset_0_1px_2px_rgba(0,0,0,0.03)] focus:outline-none focus:ring-3 focus:ring-[#0071e3]/20 transition-[border-color] duration-hover resize-none"
+              className="w-full p-3 rounded-[14px] bg-white/85 dark:bg-white/[0.06] text-[13px] leading-relaxed tracking-[-0.01em] text-[#1d1d1f] dark:text-white placeholder:text-[#8e8e93] shadow-[inset_0_1px_2px_rgba(0,0,0,0.03)] apple-input-focus resize-none"
             />
           </div>
         </div>

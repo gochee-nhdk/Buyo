@@ -509,7 +509,7 @@ export const QuickPasteModal: React.FC<QuickPasteModalProps> = ({
           rows={5}
           placeholder={meta.placeholder}
           aria-label="Nội dung dán nhanh nhiều dòng"
-          className="w-full rounded-2xl p-3.5 text-[16px] sm:text-[12.5px] font-mono bg-black/[0.03] dark:bg-white/[0.05] text-[#1d1d1f] dark:text-white placeholder:text-[#6e6e73] dark:placeholder:text-[#98989f] focus:outline-none focus:ring-2 focus:ring-[#0071e3]/35 resize-none apple-thin-scrollbar"
+          className="w-full rounded-2xl p-3.5 text-[16px] sm:text-[12.5px] font-mono bg-black/[0.03] dark:bg-white/[0.05] text-[#1d1d1f] dark:text-white placeholder:text-[#6e6e73] dark:placeholder:text-[#98989f] apple-input-focus resize-none apple-thin-scrollbar"
         />
 
         {/* Live Preview */}

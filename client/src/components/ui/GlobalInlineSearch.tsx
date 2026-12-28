@@ -617,7 +617,7 @@ export const GlobalInlineSearch = forwardRef<GlobalInlineSearchHandle, GlobalInl
             onKeyDown={handleInputKeyDown}
             placeholder="Tìm kiếm nhanh"
             className="w-full min-w-0 bg-transparent border-0 outline-none ring-0 p-0 shadow-none text-[13px] font-normal text-[#1d1d1f] dark:text-white placeholder:text-[#6e6e73] dark:placeholder:text-[#98989f]"
-            style={{ outline: 'none', boxShadow: 'none', border: 'none', caretColor: '#0071e3' }}
+            style={{ outline: 'none', boxShadow: 'none', border: 'none', caretColor: 'var(--fm-focus-caret)' }}
           />
 
           {/* Right Controls Cluster */}
@@ -720,7 +720,7 @@ export const GlobalInlineSearch = forwardRef<GlobalInlineSearchHandle, GlobalInl
                 )}
               >
                 <div className="flex items-center gap-2 px-3 pb-2.5 border-b border-black/[0.06] dark:border-white/10">
-                  <div className="flex-1 flex items-center gap-2 h-11 px-3 rounded-full bg-[#f5f5f7] dark:bg-[#2c2c2e] focus-within:ring-2 focus-within:ring-[#0071e3]/45">
+                  <div className="flex-1 flex items-center gap-2 h-11 px-3 rounded-full bg-[#f5f5f7] dark:bg-[#2c2c2e] apple-input-focus">
                     <SFMagnifyingglass
                       size={14}
                       className="text-[#0088FF] dark:text-[#0091FF] shrink-0"
@@ -741,7 +741,7 @@ export const GlobalInlineSearch = forwardRef<GlobalInlineSearchHandle, GlobalInl
                       onKeyDown={handleInputKeyDown}
                       placeholder="Tìm kiếm nhanh..."
                       className="w-full min-w-0 bg-transparent border-0 outline-none ring-0 p-0 text-[16px] text-[#1d1d1f] dark:text-white placeholder:text-[#6e6e73] dark:placeholder:text-[#98989f]"
-                      style={{ outline: 'none', boxShadow: 'none', border: 'none', caretColor: '#0071e3' }}
+                      style={{ outline: 'none', boxShadow: 'none', border: 'none', caretColor: 'var(--fm-focus-caret)' }}
                     />
                     {query.length > 0 && (
                       <button

@@ -170,8 +170,8 @@ export const StoreDrawerForm: React.FC<StoreDrawerFormProps> = ({
             aria-invalid={errors.address ? 'true' : undefined}
             aria-describedby={errors.address ? 'store-address-error' : undefined}
             className={cn(
-              'w-full text-[16px] sm:text-[13.5px] rounded-control border-0 bg-[var(--fm-surface-input)] hover:bg-black/[0.06] dark:hover:bg-white/[0.09] focus:bg-[var(--fm-surface-input-focus)] p-3 text-fm-textPrimary focus:outline-none focus:ring-2 focus:ring-[#0071e3]/35 dark:focus:ring-[#0a84ff]/40 resize-none transition-[background-color,box-shadow] duration-hover ease-spring placeholder:text-[#6e6e73] dark:placeholder:text-[#98989f] shadow-2xs',
-              errors.address ? 'ring-2 ring-[#ff3b30]/45 dark:ring-[#ff6961]/50 focus:ring-[#ff3b30]/55 dark:focus:ring-[#ff6961]/60' : ''
+              'w-full text-[16px] sm:text-[13.5px] rounded-control border-0 bg-[var(--fm-surface-input)] hover:bg-black/[0.06] dark:hover:bg-white/[0.09] focus:bg-[var(--fm-surface-input-focus)] p-3 text-fm-textPrimary apple-input-focus resize-none placeholder:text-[#6e6e73] dark:placeholder:text-[#98989f] shadow-2xs',
+              errors.address ? 'ring-2 ring-[#ff3b30]/45 dark:ring-[#ff6961]/50' : ''
             )}
             placeholder="Số nhà, tên đường, phường/xã, quận/huyện, tỉnh/thành..."
             value={address}

@@ -241,7 +241,7 @@ export const LinkDrawerForm: React.FC<LinkDrawerFormProps> = ({
                   type="text"
                   autoFocus
                   placeholder="Nhập tên phân nhóm mới..."
-                  className="w-full min-h-[44px] sm:min-h-0 text-[16px] sm:text-[13.5px] rounded-control border-0 bg-[var(--fm-surface-input)] hover:bg-black/[0.06] dark:hover:bg-white/[0.09] focus:bg-[var(--fm-surface-input-focus)] px-3.5 py-2.5 text-fm-textPrimary placeholder:text-[#6e6e73] dark:placeholder:text-[#98989f] focus:outline-none focus:ring-2 focus:ring-[#0071e3]/35 dark:focus:ring-[#0a84ff]/40 transition-[background-color,box-shadow] duration-hover ease-spring font-medium shadow-2xs"
+                  className="w-full min-h-[44px] sm:min-h-0 text-[16px] sm:text-[13.5px] rounded-control border-0 bg-[var(--fm-surface-input)] hover:bg-black/[0.06] dark:hover:bg-white/[0.09] focus:bg-[var(--fm-surface-input-focus)] px-3.5 py-2.5 text-fm-textPrimary placeholder:text-[#6e6e73] dark:placeholder:text-[#98989f] apple-input-focus font-medium shadow-2xs"
                   value={customCategory}
                   onChange={(e) => {
                     setCustomCategory(e.target.value);
@@ -291,7 +291,7 @@ export const LinkDrawerForm: React.FC<LinkDrawerFormProps> = ({
           <textarea
             id="link-note"
             rows={3}
-            className="w-full text-[16px] sm:text-[13.5px] rounded-control border-0 bg-[var(--fm-surface-input)] hover:bg-black/[0.06] dark:hover:bg-white/[0.09] focus:bg-[var(--fm-surface-input-focus)] p-3 text-fm-textPrimary focus:outline-none focus:ring-2 focus:ring-[#0071e3]/35 dark:focus:ring-[#0a84ff]/40 resize-none transition-[background-color,box-shadow] duration-hover ease-spring placeholder:text-[#6e6e73] dark:placeholder:text-[#98989f] shadow-2xs"
+            className="w-full text-[16px] sm:text-[13.5px] rounded-control border-0 bg-[var(--fm-surface-input)] hover:bg-black/[0.06] dark:hover:bg-white/[0.09] focus:bg-[var(--fm-surface-input-focus)] p-3 text-fm-textPrimary apple-input-focus resize-none placeholder:text-[#6e6e73] dark:placeholder:text-[#98989f] shadow-2xs"
             placeholder="Ghi chú về cách dùng, chu kỳ báo cáo, hoặc người phụ trách..."
             value={note}
             onChange={(e) => setNote(e.target.value)}

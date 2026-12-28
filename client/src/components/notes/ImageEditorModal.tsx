@@ -3429,7 +3429,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
                             style={{ backgroundColor: selectedColor }}
                           />
                         </button>
-                        <div className="flex-1 flex items-center gap-1 h-8 px-2.5 rounded-[10px] bg-white/[0.08] focus-within:border-[#0A84FF] focus-within:bg-white/[0.11] focus-within:ring-2 focus-within:ring-[#0A84FF]/30 transition-[background-color,border-color] duration-popover ease-spring">
+                        <div className="flex-1 flex items-center gap-1 h-8 px-2.5 rounded-[10px] bg-white/[0.08] focus-within:bg-white/[0.11] apple-input-focus">
                           <span className="text-[12px] font-sans font-semibold text-white/55 select-none">
                             #
                           </span>

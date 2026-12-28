@@ -315,7 +315,7 @@ export const ExcelSpreadsheetViewer: React.FC<ExcelSpreadsheetViewerProps> = Rea
 
           <div className="flex items-center gap-2">
             {/* In-sheet Search */}
-            <div className="flex items-center gap-1.5 px-2.5 h-7 rounded-full bg-[#F3F4F6] dark:bg-[#262830] focus-within:bg-white dark:focus-within:bg-[#1E2027] focus-within:border-[#0071E3]/60 focus-within:ring-2 focus-within:ring-[#0071E3]/20 transition-[background-color,border-color] duration-hover">
+            <div className="flex items-center gap-1.5 px-2.5 h-7 rounded-full bg-[#F3F4F6] dark:bg-[#262830] focus-within:bg-white dark:focus-within:bg-[#1E2027] apple-input-focus">
               <Search className="w-3.5 h-3.5 text-[#6B7280] shrink-0" />
               <input
                 type="text"

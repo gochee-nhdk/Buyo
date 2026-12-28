@@ -465,9 +465,9 @@ export const AppleDateTimePicker: React.FC<AppleDateTimePickerProps> = ({
         aria-expanded={isOpen}
         onClick={() => setIsOpen((prev) => !prev)}
         className={cn(
-          'w-full min-h-[44px] sm:min-h-0 flex items-center justify-between px-3.5 py-2.5 rounded-2xl border-0 text-[12.5px] font-medium active:scale-95 transition-[transform,background-color,color] duration-hover ease-spring cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa]',
+          'w-full min-h-[44px] sm:min-h-0 flex items-center justify-between px-3.5 py-2.5 rounded-2xl border-0 text-[12.5px] font-medium active:scale-95 transition-[transform,background-color,color] duration-hover ease-spring cursor-pointer apple-input-focus',
           isOpen
-            ? 'bg-[#0071e3]/12 dark:bg-[#0a84ff]/22 text-[#0071e3] dark:text-[#5ac8fa]'
+            ? 'bg-[#0071e3]/12 dark:bg-[#0a84ff]/22 text-[#0071e3] dark:text-[#5ac8fa] shadow-[var(--fm-focus-ring-shadow)]'
             : 'bg-[#f2f2f7] dark:bg-[#2c2c2e] text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-[#e8e8ed] dark:hover:bg-[#3a3a3c]'
         )}
       >
