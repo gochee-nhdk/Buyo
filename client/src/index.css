@@ -1135,7 +1135,7 @@
     transform 200ms var(--motion-ease-spring);
 }
 
-.apple-inline-search-pill:hover:not(:disabled) {
+.apple-inline-search-pill:hover:not(:focus-within) {
   background: #ffffff;
   border-color: rgba(15, 23, 42, 0.14);
   box-shadow:
@@ -1144,7 +1144,8 @@
     0 6px 16px -6px rgba(0, 0, 0, 0.08);
 }
 
-.apple-inline-search-pill:focus-within {
+.apple-inline-search-pill:focus-within,
+.apple-inline-search-pill:focus-within:hover {
   background: #ffffff;
   border-color: rgba(0, 113, 227, 0.45);
   box-shadow:
@@ -1156,7 +1157,7 @@
   background: #242426;
 }
 
-.dark .apple-inline-search-pill:hover:not(:disabled) {
+.dark .apple-inline-search-pill:hover:not(:focus-within) {
   background: #2c2c2e;
   border-color: rgba(255, 255, 255, 0.18);
   box-shadow:
@@ -1165,7 +1166,8 @@
     0 8px 18px -6px rgba(0, 0, 0, 0.42);
 }
 
-.dark .apple-inline-search-pill:focus-within {
+.dark .apple-inline-search-pill:focus-within,
+.dark .apple-inline-search-pill:focus-within:hover {
   background: #2c2c2e;
   border-color: rgba(41, 151, 255, 0.45);
   box-shadow:

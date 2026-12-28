@@ -1067,6 +1067,11 @@ async function runTests() {
       !inlineSearchSrc.includes('sm:hidden liquid-lens-circle') &&
       inlineSearchSrc.includes('apple-inline-search-pill') &&
       indexCssSrc.includes('.apple-inline-search-pill') &&
+      indexCssSrc.includes('.apple-inline-search-pill:hover:not(:focus-within)') &&
+      indexCssSrc.includes('.dark .apple-inline-search-pill:hover:not(:focus-within)') &&
+      indexCssSrc.includes('.apple-inline-search-pill:focus-within:hover') &&
+      indexCssSrc.includes('.dark .apple-inline-search-pill:focus-within:hover') &&
+      !indexCssSrc.includes('.apple-inline-search-pill:hover:not(:disabled)') &&
       indexCssSrc.includes('width 300ms var(--motion-ease-smooth)') &&
       indexCssSrc.includes('.apple-thin-scrollbar') &&
       indexCssSrc.includes('@supports not selector(::-webkit-scrollbar)') &&
@@ -1078,7 +1083,7 @@ async function runTests() {
       !inlineSearchSrc.includes('ease-[') &&
       !globalSearchEngineSrc.includes('backdrop-blur') &&
       !globalSearchEngineSrc.includes('transition-all'),
-    '17.9 (Apple 2027 120fps Inline Search + Hover Modality + Cross-Device Polish): GlobalInlineSearch & CommandPalette clear stuck hover via interactionModeRef, use .apple-thin-scrollbar, 120fps anti-thrash popover anchoring, canonical zIndexTokens, 44px mobile touch targets, and zero Apple HIG violations'
+    '17.9 (Apple 2027 120fps Inline Search + Hover Modality + Cross-Device Polish): GlobalInlineSearch & CommandPalette clear stuck hover via interactionModeRef, use .apple-thin-scrollbar, 120fps anti-thrash popover anchoring, canonical zIndexTokens, 44px mobile touch targets, non-overriding :hover:not(:focus-within) specificity on .apple-inline-search-pill, and zero Apple HIG violations'
   );
 
   const segNavSrc = fs.readFileSync(
