@@ -39,7 +39,7 @@ jobs:
           sha256sum Buyo-Release.zip sbom-server.cdx.json sbom-client.cdx.json > checksums.sha256
 
       - name: Upload Release Assets
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         if: startsWith(github.ref, 'refs/tags/')
         with:
           files: |
