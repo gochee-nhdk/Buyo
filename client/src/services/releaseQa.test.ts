@@ -1325,6 +1325,33 @@ async function runTests() {
     '17.15 (Apple 2027 Recessed Input Surfaces): SmtpTab and all settings/modal inputs use bg-[var(--fm-surface-input)] + apple-input-focus with zero white-on-white or bg-[#f5f5f7] drift and zero reduced-motion overrides'
   );
 
+  // Guard 17.16: POColumnFilterPopover & App-Wide Recessed Editable Input Affordance
+  const indexCss16 = fs.readFileSync(path.join(process.cwd(), 'src/index.css'), 'utf8');
+  const poPopoverSrc16 = fs.readFileSync(
+    path.join(process.cwd(), 'src/features/po/POColumnFilterPopover.tsx'),
+    'utf8'
+  );
+  const inputUiSrc16 = fs.readFileSync(
+    path.join(process.cwd(), 'src/components/ui/input.tsx'),
+    'utf8'
+  );
+  const recessedIdx16 = indexCss16.indexOf('.apple-input-recessed');
+  const focusIdx16 = indexCss16.indexOf('.apple-input-focus {');
+  const popoverRecessedMatches = poPopoverSrc16.match(/apple-input-recessed apple-input-focus/g) || [];
+  assert(
+    indexCss16.includes('--fm-surface-input: #edf0f5;') &&
+      indexCss16.includes('--fm-surface-input: #262632;') &&
+      recessedIdx16 > -1 &&
+      focusIdx16 > recessedIdx16 &&
+      inputUiSrc16.includes('apple-input-recessed apple-input-focus') &&
+      popoverRecessedMatches.length >= 4 &&
+      poPopoverSrc16.includes('apple-chip-raised text-[#1d1d1f] dark:text-[#f5f5f7]') &&
+      poPopoverSrc16.includes('apple-chip-active') &&
+      !poPopoverSrc16.includes('ring-1') &&
+      !/prefers-reduced-motion|motion-reduce:/.test(indexCss16 + poPopoverSrc16 + inputUiSrc16),
+    '17.16 (Apple 2027 Recessed Input Affordance & POColumnFilterPopover Hierarchy): --fm-surface-input refined in Light/Dark, .apple-input-recessed yields cleanly to .apple-input-focus, POColumnFilterPopover separates recessed editable fields from raised clickable chips, zero reduced-motion overrides'
+  );
+
   console.log('\n=== ALL COMMERCIAL RELEASE QA UNIT TESTS PASSED! ===');
 }
 

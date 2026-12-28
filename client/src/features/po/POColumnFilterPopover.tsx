@@ -474,12 +474,12 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
         transformOrigin: `${coords.originX} ${coords.originY}`,
       }}
       className={cn(
-        'overflow-y-auto overscroll-contain apple-thin-scrollbar rounded-[18px] bg-white dark:bg-[#1c1c1e] shadow-fm-popover dark:shadow-fm-popover-dark p-2.5 select-none',
+        'overflow-y-auto overscroll-contain apple-thin-scrollbar rounded-[18px] bg-white dark:bg-[#1c1c1e] shadow-fm-popover dark:shadow-fm-popover-dark p-3 select-none',
         isExiting ? 'apple-popover-exit pointer-events-none' : 'apple-popover-enter pointer-events-auto'
       )}
     >
       {/* Compact Apple HIG Segmented Sort Control with 120fps Physics Spring Pill */}
-      <div className="mb-2">
+      <div className="mb-2.5">
         <PopoverSortSegmented
           ariaLabel={`Sắp xếp ${ARIA_LABELS[activeKey]}`}
           currentSortMode={currentSortMode}
@@ -503,7 +503,7 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
             <div className="relative group">
               <SFMagnifyingglass
                 size={13}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-[#86868b] dark:text-[#98989f] group-focus-within:text-[#0071e3] dark:group-focus-within:text-[#2997ff] pointer-events-none transition-colors duration-micro"
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-[#6e6e73] dark:text-[#a1a1a6] group-focus-within:text-[#0071e3] dark:group-focus-within:text-[#2997ff] pointer-events-none transition-colors duration-micro"
               />
               <input
                 ref={poNumberInputRef}
@@ -514,7 +514,7 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
                 }
                 placeholder="Tìm hoặc dán nhiều số PO..."
                 title="Hỗ trợ dán danh sách (VD: 122879, 123731) hoặc dải 123000-124000"
-                className="w-full h-9 rounded-full border-0 bg-[var(--fm-surface-input)] dark:bg-[#2c2c2e] pl-8 pr-8 text-[16px] sm:text-[12.5px] font-medium tabular-nums text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#86868b] dark:placeholder:text-[#98989f] focus:bg-[var(--fm-surface-input-focus)] dark:focus:bg-[#3a3a3c] apple-input-focus"
+                className="w-full h-9 rounded-full border-0 bg-[var(--fm-surface-input)] pl-8 pr-8 text-[16px] sm:text-[12.5px] font-medium tabular-nums text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#6e6e73] dark:placeholder:text-[#a1a1a6] focus:bg-[var(--fm-surface-input-focus)] apple-input-recessed apple-input-focus"
               />
               {poNumberFilter.query && (
                 <CloseButton
@@ -539,8 +539,8 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
               Khoảng số PO
             </div>
             <div className="grid grid-cols-2 gap-1.5">
-              <label className="block px-2.5 py-1.5 rounded-control bg-[var(--fm-surface-input)] dark:bg-[#2c2c2e] focus-within:bg-[var(--fm-surface-input-focus)] dark:focus-within:bg-[#3a3a3c] apple-input-focus cursor-text">
-                <span className="block text-[10px] font-semibold text-[#86868b] dark:text-[#98989d] leading-tight">
+              <label className="block px-2.5 py-1.5 rounded-control bg-[var(--fm-surface-input)] focus-within:bg-[var(--fm-surface-input-focus)] apple-input-recessed apple-input-focus cursor-text">
+                <span className="block text-[10.5px] font-semibold text-[#6e6e73] dark:text-[#a1a1a6] leading-tight">
                   Từ số
                 </span>
                 <input
@@ -552,11 +552,11 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
                     setPoNumberFilter((prev) => ({ ...prev, from: e.target.value }))
                   }
                   placeholder={poNumericBounds ? poNumericBounds.min : '122879'}
-                  className="w-full mt-0.5 p-0 border-0 bg-transparent text-[16px] sm:text-[12.5px] font-semibold tabular-nums text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:font-medium placeholder:text-[#86868b]/80 dark:placeholder:text-[#98989f]/70 outline-none focus:ring-0"
+                  className="w-full mt-0.5 p-0 border-0 bg-transparent text-[16px] sm:text-[12.5px] font-semibold tabular-nums text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:font-medium placeholder:text-[#6e6e73]/80 dark:placeholder:text-[#a1a1a6]/75 outline-none focus:ring-0"
                 />
               </label>
-              <label className="block px-2.5 py-1.5 rounded-control bg-[var(--fm-surface-input)] dark:bg-[#2c2c2e] focus-within:bg-[var(--fm-surface-input-focus)] dark:focus-within:bg-[#3a3a3c] apple-input-focus cursor-text">
-                <span className="block text-[10px] font-semibold text-[#86868b] dark:text-[#98989d] leading-tight">
+              <label className="block px-2.5 py-1.5 rounded-control bg-[var(--fm-surface-input)] focus-within:bg-[var(--fm-surface-input-focus)] apple-input-recessed apple-input-focus cursor-text">
+                <span className="block text-[10.5px] font-semibold text-[#6e6e73] dark:text-[#a1a1a6] leading-tight">
                   Đến số
                 </span>
                 <input
@@ -568,7 +568,7 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
                     setPoNumberFilter((prev) => ({ ...prev, to: e.target.value }))
                   }
                   placeholder={poNumericBounds ? poNumericBounds.max : '127036'}
-                  className="w-full mt-0.5 p-0 border-0 bg-transparent text-[16px] sm:text-[12.5px] font-semibold tabular-nums text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:font-medium placeholder:text-[#86868b]/80 dark:placeholder:text-[#98989f]/70 outline-none focus:ring-0"
+                  className="w-full mt-0.5 p-0 border-0 bg-transparent text-[16px] sm:text-[12.5px] font-semibold tabular-nums text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:font-medium placeholder:text-[#6e6e73]/80 dark:placeholder:text-[#a1a1a6]/75 outline-none focus:ring-0"
                 />
               </label>
             </div>
@@ -596,8 +596,8 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
                       className={cn(
                         'h-8 px-2 rounded-[10px] border-0 flex items-center justify-between gap-1 text-[11.5px] font-semibold tabular-nums transition-[background-color,color,transform] duration-micro ease-spring active:scale-[0.96] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/45',
                         active
-                          ? 'bg-[#0071e3]/12 dark:bg-[#0a84ff]/22 text-[#0066cc] dark:text-[#64b5ff]'
-                          : 'bg-[var(--fm-surface-input)] dark:bg-[#2c2c2e] text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.06] dark:hover:bg-[#3a3a3c]'
+                          ? 'bg-[#0071e3]/12 dark:bg-[#0a84ff]/22 text-[#0071e3] dark:text-[#64b5ff] apple-chip-active'
+                          : 'apple-chip-raised text-[#1d1d1f] dark:text-[#f5f5f7]'
                       )}
                     >
                       <span className="truncate">{bucket.prefix}</span>
@@ -620,10 +620,10 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
 
           {/* 4. Non-Redundant PO Attribute Filter (Buyer Notes) - Native Apple 2027 Switch Row */}
           {counts.withNotes > 0 && counts.withNotes < counts.total && (
-            <div className="pt-2 mt-1 border-t border-black/[0.06] dark:border-white/[0.08]">
+            <div className="pt-2.5 mt-1 border-t border-black/[0.06] dark:border-white/[0.08]">
               <div
                 className={cn(
-                  'w-full flex items-center justify-between gap-2 px-2 py-1.5 rounded-[10px] transition-colors duration-micro',
+                  'w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-[10px] transition-colors duration-micro',
                   poNumberFilter.hasNoteOnly
                     ? 'bg-[#0071e3]/8 dark:bg-[#0a84ff]/14'
                     : 'hover:bg-black/[0.035] dark:hover:bg-white/[0.05]'
@@ -685,7 +685,7 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
           <div className="relative group">
             <SFMagnifyingglass
               size={13}
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-[#76767b] dark:text-[#a1a1a6] group-focus-within:text-[#0071e3] dark:group-focus-within:text-[#2997ff] pointer-events-none transition-colors"
+              className="absolute left-3 top-1/2 -translate-y-1/2 text-[#6e6e73] dark:text-[#a1a1a6] group-focus-within:text-[#0071e3] dark:group-focus-within:text-[#2997ff] pointer-events-none transition-colors"
             />
             <input
               ref={vendorSearchInputRef}
@@ -693,7 +693,7 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
               value={vendorSearch}
               onChange={(e) => setVendorSearch(e.target.value)}
               placeholder="Tìm nhanh NCC (không cần dấu)..."
-              className="w-full h-9 rounded-full border-0 bg-[var(--fm-surface-input)] dark:bg-[#2c2c2e] pl-8 pr-8 text-[16px] sm:text-[12.5px] font-medium text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#86868b] dark:placeholder:text-[#98989f] focus:bg-[var(--fm-surface-input-focus)] dark:focus:bg-[#3a3a3c] apple-input-focus"
+              className="w-full h-9 rounded-full border-0 bg-[var(--fm-surface-input)] pl-8 pr-8 text-[16px] sm:text-[12.5px] font-medium text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#6e6e73] dark:placeholder:text-[#a1a1a6] focus:bg-[var(--fm-surface-input-focus)] apple-input-recessed apple-input-focus"
             />
             {vendorSearch && (
               <CloseButton
@@ -765,7 +765,7 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
                     setDatePreset('custom');
                     setPickingEnd('from');
                   }}
-                  className="px-2 py-0.5 rounded-full bg-[#f5f5f7] dark:bg-[#2c2c2e] text-[11px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.08] dark:hover:bg-white/[0.14] transition-[background-color,transform] duration-micro ease-spring active:scale-95 cursor-pointer"
+                  className="px-2.5 py-0.5 rounded-full apple-chip-raised text-[11px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] transition-[background-color,transform] duration-micro ease-spring active:scale-95 cursor-pointer"
                 >
                   Hôm nay
                 </button>
@@ -777,7 +777,7 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
                     setDatePreset('custom');
                     setPickingEnd('from');
                   }}
-                  className="px-2 py-0.5 rounded-full bg-[#f5f5f7] dark:bg-[#2c2c2e] text-[11px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] hover:bg-black/[0.08] dark:hover:bg-white/[0.14] transition-[background-color,transform] duration-micro ease-spring active:scale-95 cursor-pointer"
+                  className="px-2.5 py-0.5 rounded-full apple-chip-raised text-[11px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] transition-[background-color,transform] duration-micro ease-spring active:scale-95 cursor-pointer"
                 >
                   7 ngày
                 </button>
@@ -792,11 +792,11 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
                 className={cn(
                   'px-2.5 py-1.5 rounded-control border-0 text-left transition-[background-color,color] duration-micro cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/45',
                   pickingEnd === 'from'
-                    ? 'bg-[#0071e3]/12 dark:bg-[#0a84ff]/22'
-                    : 'bg-[var(--fm-surface-input)] dark:bg-[#2c2c2e] hover:bg-black/[0.06] dark:hover:bg-[#3a3a3c]'
+                    ? 'bg-[#0071e3]/12 dark:bg-[#0a84ff]/22 apple-chip-active'
+                    : 'apple-chip-raised'
                 )}
               >
-                <div className={cn('text-[10px] font-semibold', pickingEnd === 'from' ? 'text-[#0071e3] dark:text-[#5ac8fa]' : 'text-[#6e6e73] dark:text-[#98989d]')}>
+                <div className={cn('text-[10.5px] font-semibold', pickingEnd === 'from' ? 'text-[#0071e3] dark:text-[#5ac8fa]' : 'text-[#6e6e73] dark:text-[#a1a1a6]')}>
                   Từ ngày
                 </div>
                 <div className={cn('text-[12px] font-bold tabular-nums', pickingEnd === 'from' ? 'text-[#0066cc] dark:text-[#64d2ff]' : 'text-[#1d1d1f] dark:text-[#f5f5f7]')}>
@@ -809,8 +809,8 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
                 className={cn(
                   'px-2.5 py-1.5 rounded-control border-0 text-left transition-[background-color,color] duration-micro cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/45',
                   pickingEnd === 'to'
-                    ? 'bg-[#0071e3]/12 dark:bg-[#0a84ff]/22'
-                    : 'bg-[var(--fm-surface-input)] dark:bg-[#2c2c2e] hover:bg-black/[0.06] dark:hover:bg-[#3a3a3c]'
+                    ? 'bg-[#0071e3]/12 dark:bg-[#0a84ff]/22 apple-chip-active'
+                    : 'apple-chip-raised'
                 )}
               >
                 <div className={cn('text-[10px] font-semibold', pickingEnd === 'to' ? 'text-[#0071e3] dark:text-[#5ac8fa]' : 'text-[#6e6e73] dark:text-[#98989d]')}>
@@ -1122,11 +1122,11 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
 
       {/* Smart 1-Click Column Reset Footer (hidden inside custom calendar view which already has Xoá | Xong) */}
       {hasColumnActiveState && !(activeKey === 'deliveryDate' && showCustomCalendar) && (
-        <div className="pt-2 mt-2 border-t border-black/[0.06] dark:border-white/[0.08]">
+        <div className="pt-2.5 mt-2.5 border-t border-black/[0.06] dark:border-white/[0.08]">
           <button
             type="button"
             onClick={handleResetCurrentColumn}
-            className="w-full py-1.5 rounded-[9px] text-[12px] font-semibold text-[#d70015] dark:text-[#ff6961] hover:bg-rose-500/10 transition-[background-color,transform] duration-micro ease-spring active:scale-[0.98] cursor-pointer"
+            className="w-full py-2 rounded-[10px] text-[12px] font-semibold text-[#d70015] dark:text-[#ff6961] hover:bg-rose-500/10 transition-[background-color,transform] duration-micro ease-spring active:scale-[0.98] cursor-pointer"
           >
             Đặt lại bộ lọc cột này
           </button>

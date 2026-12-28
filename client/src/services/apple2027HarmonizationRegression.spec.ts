@@ -268,11 +268,39 @@ describe('Apple 2027 UX/UI Harmonization and 60-120 FPS Polish Regression Suite'
     });
   });
 
+  describe('Task 9: POColumnFilterPopover & App-Wide Recessed Editable Input Affordance', () => {
+    const indexCss = readSrc('index.css');
+    const popoverSrc = readSrc('features/po/POColumnFilterPopover.tsx');
+    const inputSrc = readSrc('components/ui/input.tsx');
+
+    it('defines refined Light/Dark --fm-surface-input tokens and .apple-input-recessed before .apple-input-focus', () => {
+      expect(indexCss).toContain('--fm-surface-input: #edf0f5;');
+      expect(indexCss).toContain('--fm-surface-input: #262632;');
+      expect(indexCss).toContain('.apple-input-recessed');
+      expect(indexCss).toContain('.dark .apple-input-recessed');
+      const recessedIdx = indexCss.indexOf('.apple-input-recessed');
+      const focusIdx = indexCss.indexOf('.apple-input-focus {');
+      expect(recessedIdx).toBeGreaterThan(-1);
+      expect(focusIdx).toBeGreaterThan(recessedIdx);
+    });
+
+    it('applies .apple-input-recessed + .apple-input-focus on editable fields while visually separating clickable Đầu số chips', () => {
+      expect(inputSrc).toContain('apple-input-recessed apple-input-focus');
+      const recessedFocusCount = (popoverSrc.match(/apple-input-recessed apple-input-focus/g) || []).length;
+      expect(recessedFocusCount).toBeGreaterThanOrEqual(4); // PO search, Từ số, Đến số, Vendor search
+      expect(popoverSrc).toContain('apple-chip-raised text-[#1d1d1f] dark:text-[#f5f5f7]');
+      expect(popoverSrc).toContain('apple-chip-active');
+      expect(popoverSrc).not.toContain('ring-1');
+      expect(popoverSrc).toContain('p-3 select-none');
+    });
+  });
+
   describe('Always-On 60-120 FPS Motion Policy Guardrail', () => {
     const touchedFiles = [
       'features/po/POFolderBar.tsx',
       'components/notes/QuickNoteWindow.tsx',
       'index.css',
+      'components/ui/input.tsx',
       'features/po/POReminderSettingsModal.tsx',
       'components/ui/AppleCalendarGrid.tsx',
       'components/ui/AppleDatePicker.tsx',
