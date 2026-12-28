@@ -90,6 +90,36 @@ describe('Buyo V6 Overhaul: Mobile Parity, 60-120fps Motion, Security & Repo Hyg
     expect(popoverSrc).toContain('import { AppleSwitch } from');
     expect(popoverSrc).toContain('<AppleSwitch');
     expect(popoverSrc).not.toContain('bg-[#f2f2f7]');
-    expect(indexCss).toContain('background: rgba(15, 23, 42, 0.085);');
+    expect(indexCss).toContain('background: rgba(15, 23, 42, 0.13);');
+  });
+
+  it('guards TodayFocusStrip checkbox circle visibility and segmented track recessed contrast in Light & Dark modes', () => {
+    const todayFocusSrc = readRepo(
+      'client',
+      'src',
+      'features',
+      'workspace',
+      'components',
+      'TodayFocusStrip.tsx'
+    );
+    const indexCss = readRepo('client', 'src', 'index.css');
+
+    expect(todayFocusSrc).toMatch(/ring-\[1\.5px\]|border-\[1\.5px\]/);
+    expect(todayFocusSrc).toContain('bg-[#eceff5]');
+    expect(todayFocusSrc).not.toContain('bg-black/[0.045]');
+
+    const lightTrack = indexCss.match(/\.liquid-glass-segmented-track\s*\{([\s\S]*?)\}/)?.[1] ?? '';
+    const darkTrack = indexCss.match(/\.dark\s+\.liquid-glass-segmented-track\s*\{([\s\S]*?)\}/)?.[1] ?? '';
+    const lightAlpha = Number(
+      lightTrack.match(/background:\s*rgba\(15,\s*23,\s*42,\s*([0-9.]+)\)\s*;/)?.[1] ?? '0'
+    );
+    const darkAlpha = Number(
+      darkTrack.match(/background:\s*rgba\(255,\s*255,\s*255,\s*([0-9.]+)\)\s*;/)?.[1] ?? '0'
+    );
+
+    expect(lightAlpha).toBeGreaterThanOrEqual(0.12);
+    expect(darkAlpha).toBeGreaterThanOrEqual(0.12);
+    expect(lightTrack).toMatch(/border:\s*none\s*;/);
+    expect(darkTrack).toMatch(/border:\s*none\s*;/);
   });
 });

@@ -559,17 +559,24 @@ async function runTests() {
   const lightSegPillBlock = indexCssText.match(/\.liquid-lens-pill-active\s*\{([\s\S]*?)\}/)?.[1] ?? '';
   const darkSegTrackBlock = indexCssText.match(/\.dark\s+\.liquid-glass-segmented-track\s*\{([\s\S]*?)\}/)?.[1] ?? '';
   const darkSegPillBlock = indexCssText.match(/\.dark\s+\.liquid-lens-pill-active\s*\{([\s\S]*?)\}/)?.[1] ?? '';
+  const lightSegAlpha = Number(
+    lightSegTrackBlock.match(/background:\s*rgba\(15,\s*23,\s*42,\s*([0-9.]+)\)\s*;/)?.[1] ?? '0'
+  );
+  const darkSegAlpha = Number(
+    darkSegTrackBlock.match(/background:\s*rgba\(255,\s*255,\s*255,\s*([0-9.]+)\)\s*;/)?.[1] ?? '0'
+  );
   assert(
-    /background:\s*rgba\(15,\s*23,\s*42,\s*0\.085\)\s*;/.test(lightSegTrackBlock) &&
+    lightSegAlpha >= 0.12 &&
       !lightSegTrackBlock.includes('rgba(118, 118, 128, 0.13)') &&
       !lightSegTrackBlock.includes('rgba(0, 0, 0, 0.06)') &&
       /border:\s*none\s*;/.test(lightSegTrackBlock) &&
-      indexCssText.includes('background: #e2e5ec !important;') &&
+      indexCssText.includes('background: #d4d9e4 !important;') &&
+      indexCssText.includes('background: #2e2e38 !important;') &&
       !indexCssText.includes('background: #e4e5ea !important;') &&
       /background:\s*#ffffff\s*;/.test(lightSegPillBlock) &&
       /border:\s*none\s*;/.test(lightSegPillBlock) &&
       !lightSegPillBlock.includes('rgba(0, 113, 227') &&
-      /background:\s*rgba\(255,\s*255,\s*255,\s*0\.09\)\s*;/.test(darkSegTrackBlock) &&
+      darkSegAlpha >= 0.12 &&
       /border:\s*none\s*;/.test(darkSegTrackBlock) &&
       /background:\s*#464652\s*;/.test(darkSegPillBlock) &&
       /border:\s*none\s*;/.test(darkSegPillBlock) &&
@@ -577,7 +584,18 @@ async function runTests() {
       !darkSegPillBlock.includes('rgba(10, 132, 255') &&
       !indexCssText.includes('.segmented-track-recessed') &&
       !indexCssText.includes('.segmented-track-elevated'),
-    '11.6a: Segmented controls use crisp Apple 2027 borderless Light track rgba(15,23,42,0.085) (#e2e5ec reduced-transparency), Dark track rgba(255,255,255,0.09), and neutral elevated pills with zero blue rings'
+    '11.6a: Segmented controls use crisp Apple 2027 borderless Light track (>=0.12 alpha, #d4d9e4 reduced-transparency), Dark track (>=0.12 alpha, #2e2e38 reduced-transparency), and neutral elevated pills with zero blue rings'
+  );
+  const todayFocusSource = fs.readFileSync(
+    path.join(srcRoot, 'features', 'workspace', 'components', 'TodayFocusStrip.tsx'),
+    'utf8'
+  );
+  assert(
+    (todayFocusSource.includes('ring-[1.5px]') || todayFocusSource.includes('border-[1.5px]')) &&
+      todayFocusSource.includes('bg-[#eceff5]') &&
+      !todayFocusSource.includes('bg-black/[0.045]') &&
+      !todayFocusSource.includes('bg-black/[0.04]'),
+    '11.6c: TodayFocusStrip renders a visible circular checkbox indicator (ring-[1.5px]/border-[1.5px]) and crisp pill contrast (not washed-out bg-black/[0.045])'
   );
   const segNavSource = fs.readFileSync(
     path.join(srcRoot, 'components', 'ui', 'SegmentedNavigation.tsx'),

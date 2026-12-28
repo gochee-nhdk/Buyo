@@ -386,7 +386,7 @@ export const TodayFocusStrip: React.FC = React.memo(
             <span className="text-[12.5px] font-semibold text-[#1d1d1f] dark:text-white tracking-tight">
               Việc hôm nay
             </span>
-            <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-black/[0.04] dark:bg-white/[0.08] text-[#6e6e73] dark:text-[#c7c7cc]">
+            <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-[#eceff5] dark:bg-white/[0.10] text-[#6e6e73] dark:text-[#c7c7cc]">
               {todayLabel}
             </span>
 
@@ -512,7 +512,7 @@ export const TodayFocusStrip: React.FC = React.memo(
                       className={`group/task inline-flex items-center gap-2 h-8 max-w-full pl-2 pr-3.5 rounded-full text-[12.5px] font-medium leading-none transition-[transform,background-color,color,opacity] duration-popover ease-spring touch-manipulation ${
                         isCompleting
                           ? 'bg-emerald-500/14 dark:bg-emerald-500/22 text-emerald-700 dark:text-emerald-300 cursor-default'
-                          : 'bg-black/[0.045] dark:bg-white/[0.08] hover:bg-emerald-500/12 dark:hover:bg-emerald-500/18 text-[#1d1d1f] dark:text-[#f5f5f7] active:scale-95 cursor-pointer'
+                          : 'bg-[#eceff5] dark:bg-white/[0.11] hover:bg-emerald-500/14 dark:hover:bg-emerald-500/20 text-[#1d1d1f] dark:text-[#f5f5f7] shadow-[inset_0_0.5px_1px_rgba(15,23,42,0.05)] active:scale-95 cursor-pointer'
                       } ${isExiting ? 'todo-pill-complete-exit pointer-events-none' : ''}`}
                       title="Bấm để đánh dấu hoàn thành ngay"
                     >
@@ -526,8 +526,8 @@ export const TodayFocusStrip: React.FC = React.memo(
                         <span
                           className={`w-[18px] h-[18px] rounded-full flex items-center justify-center transition-colors duration-hover ${
                             isCompleting
-                              ? 'border-emerald-500 bg-emerald-500 text-white todo-check-pop'
-                              : 'border-black/22 dark:border-white/28 group-hover/task:border-emerald-500 group-hover/task:bg-emerald-500 text-transparent group-hover/task:text-white'
+                              ? 'ring-[1.5px] ring-inset ring-emerald-500 bg-emerald-500 text-white todo-check-pop'
+                              : 'ring-[1.5px] ring-inset ring-black/28 dark:ring-white/34 bg-white dark:bg-[#2c2c34] group-hover/task:ring-emerald-500 group-hover/task:bg-emerald-500 text-transparent group-hover/task:text-white'
                           }`}
                         >
                           <SFCheckmark size={10} />
