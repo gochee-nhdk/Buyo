@@ -720,7 +720,7 @@ export const GlobalInlineSearch = forwardRef<GlobalInlineSearchHandle, GlobalInl
                 )}
               >
                 <div className="flex items-center gap-2 px-3 pb-2.5 border-b border-black/[0.06] dark:border-white/10">
-                  <div className="flex-1 flex items-center gap-2 h-11 px-3 rounded-full bg-[#f5f5f7] dark:bg-[#2c2c2e] apple-input-focus">
+                  <div className="flex-1 flex items-center gap-2 h-11 px-3 rounded-full bg-[var(--fm-surface-input)] focus-within:bg-[var(--fm-surface-input-focus)] apple-input-focus">
                     <SFMagnifyingglass
                       size={14}
                       className="text-[#0088FF] dark:text-[#0091FF] shrink-0"

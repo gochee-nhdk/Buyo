@@ -959,7 +959,7 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
                   }}
                   placeholder="Dán API Key bất kỳ..."
                   className={cn(
-                    'w-full pl-9 py-2 text-[16px] sm:text-[13px] font-mono rounded-xl bg-white dark:bg-white/10 text-[#1d1d1f] dark:text-white placeholder-[#86868b] overflow-hidden text-ellipsis apple-input-focus',
+                    'w-full pl-9 py-2 text-[16px] sm:text-[13px] font-mono rounded-control border-0 bg-[var(--fm-surface-input)] hover:bg-black/[0.06] dark:hover:bg-white/[0.09] focus:bg-[var(--fm-surface-input-focus)] text-fm-textPrimary placeholder-[#86868b] overflow-hidden text-ellipsis apple-input-focus',
                     newKeyInput.length > 0 ? 'pr-20' : 'pr-12',
                     newKeyError && 'shadow-[0_0_0_1px_rgba(255,59,48,0.65)] dark:shadow-[0_0_0_1px_rgba(255,69,58,0.72)]',
                   )}

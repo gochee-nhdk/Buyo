@@ -310,7 +310,7 @@ export const LocalLockScreen: React.FC = () => {
                   setIsError(false);
                 }}
                 placeholder="Nhập mật khẩu bảo vệ..."
-                className="w-full pl-3.5 pr-10 py-2.5 rounded-[14px] text-[16px] sm:text-[14px] bg-[#f5f5f7] dark:bg-white/[0.08] text-[#1d1d1f] dark:text-[#f5f5f7] placeholder:text-[#6e6e73] dark:placeholder:text-[#98989f] apple-input-focus disabled:opacity-45"
+                className="w-full pl-3.5 pr-10 py-2.5 rounded-control border-0 text-[16px] sm:text-[14px] bg-[var(--fm-surface-input)] hover:bg-black/[0.06] dark:hover:bg-white/[0.09] focus:bg-[var(--fm-surface-input-focus)] text-fm-textPrimary placeholder:text-[#6e6e73] dark:placeholder:text-[#98989f] apple-input-focus disabled:opacity-45"
                 aria-label="Nhập mật khẩu mở khóa"
                 aria-invalid={isError ? 'true' : undefined}
                 aria-describedby="local-lock-screen-status"
@@ -451,7 +451,7 @@ export const LocalLockScreen: React.FC = () => {
                   aria-label="Nhập mã khôi phục"
                   aria-invalid={recoveryKeyError ? 'true' : undefined}
                   aria-describedby={recoveryKeyError ? 'local-lock-recovery-error' : undefined}
-                  className="w-full px-3 py-2 sm:py-1.5 rounded-[12px] text-[16px] sm:text-[12.5px] font-mono bg-white dark:bg-black/40 text-[#1d1d1f] dark:text-[#f5f5f7] apple-input-focus"
+                  className="w-full px-3 py-2 sm:py-1.5 rounded-control border-0 text-[16px] sm:text-[12.5px] font-mono bg-[var(--fm-surface-input)] hover:bg-black/[0.06] dark:hover:bg-white/[0.09] focus:bg-[var(--fm-surface-input-focus)] text-fm-textPrimary apple-input-focus"
                 />
                 {recoveryKeyError && (
                   <p id="local-lock-recovery-error" role="alert" className="text-[11.5px] text-[#d70015] dark:text-[#ff6961] font-medium">{recoveryKeyError}</p>
@@ -514,7 +514,7 @@ export const LocalLockScreen: React.FC = () => {
               onChange={(e) => setWipeConfirmText(e.target.value)}
               placeholder="Nhập XOA để xác nhận"
               aria-label="Nhập XOA để xác nhận xóa dữ liệu cục bộ"
-              className="w-full px-3 py-1.5 rounded-xl text-[16px] sm:text-[12px] font-mono bg-white dark:bg-black/40 text-[#1d1d1f] dark:text-white apple-input-focus"
+              className="w-full px-3 py-1.5 rounded-control border-0 text-[16px] sm:text-[12px] font-mono bg-[var(--fm-surface-input)] hover:bg-black/[0.06] dark:hover:bg-white/[0.09] focus:bg-[var(--fm-surface-input-focus)] text-fm-textPrimary apple-input-focus"
             />
             <div className="flex items-center justify-end gap-2 pt-1">
               <button

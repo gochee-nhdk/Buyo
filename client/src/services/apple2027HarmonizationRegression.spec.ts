@@ -237,6 +237,37 @@ describe('Apple 2027 UX/UI Harmonization and 60-120 FPS Polish Regression Suite'
     });
   });
 
+  describe('Task 8: Apple 2027 Recessed Input Surfaces (SmtpTab & App-Wide)', () => {
+    const smtpTabSrc = readSrc('features/settings/components/SmtpTab.tsx');
+    const aiKeysTabSrc = readSrc('features/settings/components/AiKeysTab.tsx');
+    const backupTabSrc = readSrc('features/settings/components/BackupTab.tsx');
+    const shieldTabSrc = readSrc('features/settings/components/ShieldTab.tsx');
+    const lockScreenSrc = readSrc('components/security/LocalLockScreen.tsx');
+    const noteTemplatesSrc = readSrc('components/notes/quick-note/NoteTemplatesModal.tsx');
+    const quickPasteSrc = readSrc('components/excel/QuickPasteModal.tsx');
+
+    it('eliminates white-on-white inputs, raw warning emoji, and hardcoded dividers in SmtpTab', () => {
+      expect(smtpTabSrc).not.toContain('bg-white dark:bg-white/10');
+      expect(smtpTabSrc).not.toContain('border-[#e0e0e0]');
+      expect(smtpTabSrc).not.toContain('⚠️');
+      expect(smtpTabSrc).toContain('SFExclamationmarkTriangleFill');
+      expect(smtpTabSrc).toContain('id="smtp-sender-name-input"');
+      expect(smtpTabSrc).toContain('bg-[var(--fm-surface-input)]');
+      expect(smtpTabSrc).toContain('apple-input-focus');
+    });
+
+    it('unifies all settings, lockscreen, and modal inputs onto --fm-surface-input with zero off-spec backgrounds', () => {
+      expect(aiKeysTabSrc).not.toContain('bg-white dark:bg-white/10');
+      expect(backupTabSrc).not.toContain('bg-white dark:bg-white/10');
+      expect(shieldTabSrc).not.toMatch(/bg-\[#f5f5f7\][^\n]*apple-input-focus/);
+      expect(shieldTabSrc).toContain('bg-[var(--fm-surface-input)]');
+      expect(lockScreenSrc).not.toMatch(/bg-\[#f5f5f7\][^\n]*apple-input-focus/);
+      expect(lockScreenSrc).not.toContain('bg-white dark:bg-black/40');
+      expect(noteTemplatesSrc).not.toContain('bg-white/85');
+      expect(quickPasteSrc).toContain('bg-[var(--fm-surface-input)]');
+    });
+  });
+
   describe('Always-On 60-120 FPS Motion Policy Guardrail', () => {
     const touchedFiles = [
       'features/po/POFolderBar.tsx',

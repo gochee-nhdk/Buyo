@@ -915,7 +915,7 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
                 }
                 value={exportPassword}
                 onChange={(e) => setExportPassword(e.target.value)}
-                className="w-full px-3.5 py-2 pr-12 overflow-hidden text-ellipsis rounded-xl text-[16px] sm:text-[12.5px] bg-white dark:bg-white/10 apple-input-focus text-[#1d1d1f] dark:text-white font-mono"
+                className="w-full px-3.5 py-2.5 pr-12 overflow-hidden text-ellipsis rounded-control border-0 text-[16px] sm:text-[13px] bg-[var(--fm-surface-input)] hover:bg-black/[0.06] dark:hover:bg-white/[0.09] focus:bg-[var(--fm-surface-input-focus)] apple-input-focus text-fm-textPrimary font-mono"
               />
               <button
                 type="button"

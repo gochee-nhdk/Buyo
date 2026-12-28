@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { SFExclamationmarkTriangleFill } from 'sf-symbols-lib';
 import {
   SFEnvelope,
   SFPaperplaneFill,
@@ -170,7 +171,7 @@ export const SmtpTab: React.FC = React.memo(() => {
   return (
     <div className="space-y-6">
       <div className="glass-material rounded-[22px] p-6 shadow-xs space-y-5">
-        <div className="flex items-center justify-between pb-3.5 border-b border-[#e0e0e0] dark:border-white/10 flex-wrap gap-2">
+        <div className="flex items-center justify-between pb-3.5 border-b border-black/[0.06] dark:border-white/10 flex-wrap gap-2">
           <div className="flex items-center gap-2">
             <SFEnvelope size={20} className="text-[#0071e3] dark:text-[#2997ff]" />
             <h3 className="text-[15px] font-semibold text-[#1d1d1f] dark:text-white">
@@ -185,7 +186,8 @@ export const SmtpTab: React.FC = React.memo(() => {
               </div>
             ) : (
               <div className="apple-badge-base apple-badge-warning">
-                <span>⚠️ Chưa cấu hình</span>
+                <SFExclamationmarkTriangleFill size={12} className="shrink-0" />
+                <span>Chưa cấu hình</span>
               </div>
             )}
           </div>
@@ -210,7 +212,7 @@ export const SmtpTab: React.FC = React.memo(() => {
                 setSmtpEmail(e.target.value);
                 if (fieldErrors.email) setFieldErrors((prev) => ({ ...prev, email: undefined }));
               }}
-              className={`w-full px-3.5 py-2 rounded-xl text-[13px] bg-white dark:bg-white/10 apple-input-focus text-[#1d1d1f] dark:text-white ${
+              className={`w-full min-h-[40px] px-3.5 py-2.5 rounded-control border-0 text-[16px] sm:text-[13px] bg-[var(--fm-surface-input)] hover:bg-black/[0.06] dark:hover:bg-white/[0.09] focus:bg-[var(--fm-surface-input-focus)] apple-input-focus text-fm-textPrimary placeholder:text-[#6e6e73] dark:placeholder:text-[#98989f] ${
                 fieldErrors.email
                   ? 'shadow-[0_0_0_1px_rgba(255,59,48,0.65)] dark:shadow-[0_0_0_1px_rgba(255,69,58,0.72)]'
                   : ''
@@ -253,7 +255,7 @@ export const SmtpTab: React.FC = React.memo(() => {
                   setSmtpPassword(e.target.value);
                   if (fieldErrors.password) setFieldErrors((prev) => ({ ...prev, password: undefined }));
                 }}
-                className={`w-full px-3.5 py-2 pr-12 overflow-hidden text-ellipsis rounded-xl text-[16px] sm:text-[13px] bg-white dark:bg-white/10 apple-input-focus text-[#1d1d1f] dark:text-white font-mono tracking-wider ${
+                className={`w-full min-h-[40px] px-3.5 py-2.5 pr-12 overflow-hidden text-ellipsis rounded-control border-0 text-[16px] sm:text-[13px] bg-[var(--fm-surface-input)] hover:bg-black/[0.06] dark:hover:bg-white/[0.09] focus:bg-[var(--fm-surface-input-focus)] apple-input-focus text-fm-textPrimary placeholder:text-[#6e6e73] dark:placeholder:text-[#98989f] font-mono tracking-wider ${
                   fieldErrors.password
                     ? 'shadow-[0_0_0_1px_rgba(255,59,48,0.65)] dark:shadow-[0_0_0_1px_rgba(255,69,58,0.72)]'
                     : ''
@@ -262,7 +264,7 @@ export const SmtpTab: React.FC = React.memo(() => {
               <button
                 type="button"
                 onClick={() => setShowSmtpPassword(!showSmtpPassword)}
-                className="absolute right-2.5 inset-y-0 my-auto w-6 h-6 rounded-full flex items-center justify-center text-[#86868b] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10 transition-[transform,background-color,color] duration-hover ease-spring cursor-pointer select-none active:scale-90 touch-manipulation"
+                className="absolute right-1.5 inset-y-0 my-auto w-8 h-8 rounded-full flex items-center justify-center text-[#86868b] hover:text-[#1d1d1f] dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10 transition-[transform,background-color,color] duration-hover ease-spring cursor-pointer select-none active:scale-90 touch-manipulation"
                 title={showSmtpPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
                 aria-label={showSmtpPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
               >
@@ -277,32 +279,34 @@ export const SmtpTab: React.FC = React.memo(() => {
           </div>
 
           <div>
-            <label className="text-[12px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] block mb-1">
+            <label htmlFor="smtp-sender-name-input" className="text-[12px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] block mb-1">
               Tên người gửi hiển thị:
             </label>
             <input
+              id="smtp-sender-name-input"
               type="text"
               placeholder="Buyo • Trợ lý Thu mua"
               value={smtpSenderName}
               onChange={(e) => setSmtpSenderName(e.target.value)}
-              className="w-full px-3.5 py-2 rounded-xl text-[13px] bg-white dark:bg-white/10 apple-input-focus text-[#1d1d1f] dark:text-white"
+              className="w-full min-h-[40px] px-3.5 py-2.5 rounded-control border-0 text-[16px] sm:text-[13px] bg-[var(--fm-surface-input)] hover:bg-black/[0.06] dark:hover:bg-white/[0.09] focus:bg-[var(--fm-surface-input-focus)] apple-input-focus text-fm-textPrimary placeholder:text-[#6e6e73] dark:placeholder:text-[#98989f]"
             />
           </div>
 
           <div>
-            <label className="text-[12px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] block mb-1">
+            <span className="text-[12px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] block mb-1">
               Máy chủ &amp; Cổng SMTP:
-            </label>
-            <div className="w-full px-3.5 py-2 rounded-xl text-[13px] bg-black/[0.03] dark:bg-white/5 text-[#76767b] dark:text-[#a1a1a6]">
+            </span>
+            <div className="w-full min-h-[40px] flex items-center px-3.5 py-2.5 rounded-control bg-transparent border border-dashed border-black/[0.12] dark:border-white/[0.14] text-[#6e6e73] dark:text-[#a1a1a6] text-[13px] tabular-nums">
               smtp.gmail.com : 465 / 587 (SSL / STARTTLS)
             </div>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-black/[0.06] dark:border-white/10">
           <div className="flex-1 min-w-[260px] max-w-md space-y-1">
             <div className="flex items-center gap-2">
               <input
+                id="smtp-test-recipient-input"
                 type="email"
                 aria-label="Email người nhận thử nghiệm"
                 aria-invalid={Boolean(fieldErrors.testRecipient)}
@@ -312,7 +316,7 @@ export const SmtpTab: React.FC = React.memo(() => {
                   setTestRecipient(e.target.value);
                   if (fieldErrors.testRecipient) setFieldErrors((prev) => ({ ...prev, testRecipient: undefined }));
                 }}
-                className={`flex-1 min-w-0 px-3 py-1.5 overflow-hidden text-ellipsis rounded-xl text-[16px] sm:text-[12px] bg-white dark:bg-white/10 apple-input-focus text-[#1d1d1f] dark:text-white ${
+                className={`flex-1 min-w-0 h-9 px-3.5 overflow-hidden text-ellipsis rounded-control border-0 text-[16px] sm:text-[13px] bg-[var(--fm-surface-input)] hover:bg-black/[0.06] dark:hover:bg-white/[0.09] focus:bg-[var(--fm-surface-input-focus)] apple-input-focus text-fm-textPrimary placeholder:text-[#6e6e73] dark:placeholder:text-[#98989f] ${
                   fieldErrors.testRecipient
                     ? 'shadow-[0_0_0_1px_rgba(255,59,48,0.65)] dark:shadow-[0_0_0_1px_rgba(255,69,58,0.72)]'
                     : ''
@@ -325,7 +329,7 @@ export const SmtpTab: React.FC = React.memo(() => {
                 onClick={handleTestSendFromSettings}
                 disabled={isSendingTest || !smtpStatus.configured}
                 icon={<SFPaperplaneFill size={14} />}
-                className="shrink-0 text-xs"
+                className="h-9 shrink-0 text-xs"
               >
                 {isSendingTest ? 'Đang gửi…' : 'Gửi thử'}
               </Button>
@@ -345,7 +349,7 @@ export const SmtpTab: React.FC = React.memo(() => {
                 size="sm"
                 onClick={() => setConfirmDisconnectSmtpOpen(true)}
                 disabled={isDisconnectingSmtp}
-                className="text-red-600 dark:text-red-400 hover:bg-red-500/10 text-xs font-medium"
+                className="h-9 text-red-600 dark:text-red-400 hover:bg-red-500/10 text-xs font-medium"
               >
                 {isDisconnectingSmtp ? 'Đang gỡ…' : 'Gỡ tài khoản'}
               </Button>
@@ -357,7 +361,7 @@ export const SmtpTab: React.FC = React.memo(() => {
               size="sm"
               onClick={handleSaveSmtp}
               disabled={isSavingSmtp}
-              className="font-medium shrink-0"
+              className="h-9 font-medium shrink-0"
             >
               {isSavingSmtp ? 'Đang kiểm tra…' : smtpStatus.configured ? 'Cập nhật' : 'Lưu & Kiểm tra'}
             </Button>

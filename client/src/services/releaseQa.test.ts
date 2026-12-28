@@ -1281,6 +1281,50 @@ async function runTests() {
     '17.14 (Apple 2027 Unified Focus Ring & Caret System): index.css defines canonical Light/Dark focus-ring and caret tokens + .apple-input-focus, .apple-inline-search-pill uses var(--fm-focus-ring-shadow) without hover override, and TodayFocusStrip/WorkspaceSearchBar/Input have zero ad-hoc focus-ring drift'
   );
 
+  // Guard 17.15: Apple 2027 Recessed Input Surface Standardization (SmtpTab & App-Wide)
+  const shieldTabSrc15 = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/features/settings/components/ShieldTab.tsx'),
+    'utf-8'
+  );
+  const lockScreenSrc15 = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/security/LocalLockScreen.tsx'),
+    'utf-8'
+  );
+  const noteTemplatesSrc15 = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/notes/quick-note/NoteTemplatesModal.tsx'),
+    'utf-8'
+  );
+  const recessedSurfaceFiles = [
+    smtpTabSrc,
+    aiKeysTabSrc,
+    backupTabSrc,
+    shieldTabSrc15,
+    lockScreenSrc15,
+    noteTemplatesSrc15,
+    quickPasteSrc,
+  ];
+  assert(
+    !smtpTabSrc.includes('bg-white dark:bg-white/10') &&
+      !smtpTabSrc.includes('border-[#e0e0e0]') &&
+      !smtpTabSrc.includes('⚠️') &&
+      smtpTabSrc.includes('SFExclamationmarkTriangleFill') &&
+      smtpTabSrc.includes('id="smtp-sender-name-input"') &&
+      smtpTabSrc.includes('bg-[var(--fm-surface-input)]') &&
+      smtpTabSrc.includes('apple-input-focus') &&
+      !aiKeysTabSrc.includes('bg-white dark:bg-white/10') &&
+      !backupTabSrc.includes('bg-white dark:bg-white/10') &&
+      !/bg-\[#f5f5f7\][^\n]*apple-input-focus/.test(shieldTabSrc15) &&
+      shieldTabSrc15.includes('bg-[var(--fm-surface-input)]') &&
+      !/bg-\[#f5f5f7\][^\n]*apple-input-focus/.test(lockScreenSrc15) &&
+      !lockScreenSrc15.includes('bg-white dark:bg-black/40') &&
+      !noteTemplatesSrc15.includes('bg-white/85') &&
+      quickPasteSrc.includes('bg-[var(--fm-surface-input)]') &&
+      recessedSurfaceFiles.every(
+        (src) => !/prefers-reduced-motion|motion-reduce:/.test(src)
+      ),
+    '17.15 (Apple 2027 Recessed Input Surfaces): SmtpTab and all settings/modal inputs use bg-[var(--fm-surface-input)] + apple-input-focus with zero white-on-white or bg-[#f5f5f7] drift and zero reduced-motion overrides'
+  );
+
   console.log('\n=== ALL COMMERCIAL RELEASE QA UNIT TESTS PASSED! ===');
 }
 
