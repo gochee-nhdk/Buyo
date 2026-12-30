@@ -21,7 +21,7 @@ import {
   SFExclamationmarkTriangleFill,
   SFShippingboxFill,
 } from '@/components/ui/AppleIcon';
-import { api, COLD_START_TIMEOUT_MS, formatApiErrorMessage, getApiBaseUrl, HttpError } from '@/lib/api';
+import { api, COLD_START_TIMEOUT_MS, formatApiErrorMessage, getFallbackApiBaseUrl, HttpError, isConfirmedMissingApiRoute } from '@/lib/api';
 import { htmlToPlainText } from '@/lib/htmlText';
 
 import {
@@ -162,9 +162,10 @@ async function postSmtpEndpoint<T = Record<string, any>>(
   payload: Record<string, unknown>
 ): Promise<T> {
   const sameOriginUrl = `/api${endpointPath}`;
-  const externalBase = getApiBaseUrl();
+  const externalBase = getFallbackApiBaseUrl();
   // Render Free blocks outbound SMTP ports 465/587 and cold-starts slowly; never fall back to it for SMTP
-  const canFallbackToExternal = externalBase !== '/api' && !isRenderFreeHost(externalBase);
+  const canFallbackToExternal = Boolean(externalBase && !isRenderFreeHost(externalBase));
+  const mayReplay = endpointPath === '/notifications/verify-smtp';
 
   try {
     const res = await api.post(sameOriginUrl, payload, {
@@ -174,12 +175,12 @@ async function postSmtpEndpoint<T = Record<string, any>>(
       _usedFallbackBaseUrl: true,
       headers: { 'Content-Type': 'application/json' },
     });
-    if (isJsonApiPayload(res.data) && 'success' in res.data) {
+    if (isJsonApiPayload(res.data) && typeof res.data.success === 'boolean') {
       return res.data as T;
     }
     // Same-origin returned non-JSON (e.g. SPA HTML fallback) - try external backend if configured
-    if (!canFallbackToExternal) {
-      throw new Error('Máy chủ gửi thư chưa phản hồi đúng định dạng JSON.');
+    if (!canFallbackToExternal || !mayReplay) {
+      throw new Error('Chưa thể xác nhận gửi thư. Vui lòng kiểm tra thư đã gửi trước khi thử lại.');
     }
   } catch (err: unknown) {
     const axErr = err as HttpError<any>;
@@ -187,11 +188,12 @@ async function postSmtpEndpoint<T = Record<string, any>>(
     const data = axErr?.response?.data;
 
     // Real JSON API error from same-origin SMTP handler (e.g. 400 invalid App Password, 429 rate limit)
-    if (isJsonApiPayload(data) && 'success' in data) {
+    if (isJsonApiPayload(data) && typeof data.success === 'boolean' && !isConfirmedMissingApiRoute(axErr)) {
       throw err;
     }
     // No external fallback available or non-fallback error (avoid hanging on Render Free)
-    if (!canFallbackToExternal || (status !== undefined && status !== 404 && status !== 405 && status < 500)) {
+    if (!canFallbackToExternal || (!mayReplay && !isConfirmedMissingApiRoute(axErr)) ||
+        (status !== undefined && status !== 404 && status !== 405 && status < 500)) {
       throw err;
     }
   }
@@ -200,7 +202,11 @@ async function postSmtpEndpoint<T = Record<string, any>>(
     timeout: COLD_START_TIMEOUT_MS,
     suppressErrorToast: true,
     showWakeupToast: true,
+    baseURL: externalBase ?? undefined,
   });
+  if (!isJsonApiPayload(fallbackRes.data) || typeof fallbackRes.data.success !== 'boolean') {
+    throw new Error('Chưa thể xác nhận gửi thư. Vui lòng kiểm tra thư đã gửi trước khi thử lại.');
+  }
   return fallbackRes.data as T;
 }
 
@@ -591,19 +597,23 @@ class ReminderService {
         payload
       );
       return {
-        success: resData?.success ?? true,
+        success: resData?.success === true,
         message: resData?.message || 'Đã gửi email thông báo thành công',
         configured: true,
       };
     } catch (err: unknown) {
-      console.warn('sendAutomatedEmail dispatch error:', err);
+      // HttpError.config can contain SMTP credentials; do not log the object.
+      const safeError = err instanceof HttpError ? { code: err.code, status: err.response?.status } : { type: 'smtp_dispatch_error' };
+      logRecoveredError('reminderService', safeError);
       return {
         success: false,
         configured: Boolean(local),
-        message: formatApiErrorMessage(
-          err,
-          'Không thể kết nối máy chủ gửi email. Vui lòng kiểm tra lại mạng hoặc App Password.'
-        ),
+        message: err instanceof HttpError && !err.response && ['ERR_NETWORK', 'ECONNABORTED'].includes(String(err.code))
+          ? 'Chưa thể xác nhận email đã được gửi hay chưa. Vui lòng kiểm tra thư đã gửi trước khi thử lại.'
+          : formatApiErrorMessage(
+              err,
+              'Không thể kết nối máy chủ gửi email. Vui lòng kiểm tra lại mạng hoặc App Password.'
+            ),
       };
     }
   }

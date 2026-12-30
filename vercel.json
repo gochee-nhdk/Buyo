@@ -1,6 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "installCommand": "unset npm_config_cache_dir NPM_CONFIG_CACHE_DIR && if [ -f client/package.json ]; then npm --prefix server install --omit=dev && npm --prefix client install --legacy-peer-deps; else npm install --legacy-peer-deps; fi",
+  "installCommand": "unset npm_config_cache_dir NPM_CONFIG_CACHE_DIR && if [ -f client/package.json ]; then npm --prefix server ci --omit=dev && npm --prefix client ci --legacy-peer-deps; else npm ci --legacy-peer-deps; fi",
   "buildCommand": "unset npm_config_cache_dir NPM_CONFIG_CACHE_DIR && if [ -f client/package.json ]; then npm --prefix client run build && rm -rf dist && cp -r client/dist dist; else npm run build; fi",
   "outputDirectory": "dist",
   "functions": {

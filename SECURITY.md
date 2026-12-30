@@ -23,7 +23,7 @@
    - Hardened HTTP headers on both Vercel (`vercel.json` and `client/vercel.json`) and API responses (`server/src/lib/http.js`): `Strict-Transport-Security: max-age=63072000; includeSubDomains; preload`, strict `Content-Security-Policy` with `object-src 'none'` (allowing ONNX Neural OCR model mirrors `huggingface.co`, `*.hf.co`, `cdn.jsdelivr.net` for one-time local caching), `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Resource-Policy: same-origin`, `X-Permitted-Cross-Domain-Policies: none`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy: camera=(self), microphone=(self), geolocation=(), payment=(), usb=(), bluetooth=(), accelerometer=(), gyroscope=(), magnetometer=(), display-capture=()` on Vercel (and `camera=(), microphone=(), geolocation=(), payment=(), usb=(), bluetooth=(), accelerometer=(), gyroscope=(), magnetometer=(), display-capture=()` on the stateless API server), immutable static caching for `/ocr/ort/(.*)`, and `Cache-Control: no-store` on APIs.
    - Production stack traces and internal error details are suppressed (`isHostedEnvironment()`).
 3. **A03:2025 - Software Supply Chain Failures**
-   - Locked dependencies (`package-lock.json`), CI secret scanning (Gitleaks 8.30.1, pinned SHA-256 release archive), SCA (`npm audit --audit-level=high`), SAST (`github/codeql-action@v3`), CycloneDX SBOM generation (`sbom-server.cdx.json`, `sbom-client.cdx.json`), and SHA-256 release checksums (`checksums.sha256`).
+   - Locked dependencies (`package-lock.json`), CI secret scanning (Gitleaks 8.30.1, pinned SHA-256 release archive), SCA (`npm audit --audit-level=high`), SAST (`github/codeql-action@v4`), CycloneDX SBOM generation (`sbom-server.cdx.json`, `sbom-client.cdx.json`), and SHA-256 release checksums (`checksums.sha256`).
 4. **A04:2025 - Cryptographic Failures**
    - Outbound SMTP enforces `minVersion: 'TLSv1.2'` and `rejectUnauthorized: true`.
    - Local secret vault (`localSecretVault.ts`), PIN/passphrase screen lock (`security-store.ts`), and encrypted `.buyobackup` exports (`cryptoService.ts`, including optional account passwords, multi-provider AI API keys, and Gmail SMTP configuration) use **AES-GCM-256** + **PBKDF2-HMAC-SHA256 (600,000 iterations)** via Web Crypto API (`SubtleCrypto`).
@@ -67,6 +67,13 @@
 - `.gitleaksignore` permits only individually reviewed historical false positives identified by full commit, path, rule, and line. A new commit at the same path and line is not exempt. No repository-specific path-wide, commit-wide, or regex allowlists are used; inline suppression comments are not honored.
 - CI runs isolated synthetic controls to verify clean code passes, a new credential-shaped value fails, and a historical fingerprint cannot suppress a new commit. Scan reports redact detected values; a scan or policy-control failure blocks the remaining gates.
 - Do not add exceptions for uncertain credentials. If genuine exposure is confirmed, revoke or rotate the credential first, investigate impact, and coordinate history remediation if necessary. Never validate a suspected credential against its provider without authorization.
+
+## Transport reliability and live health
+
+- The public read-only `/api/health` Vercel endpoint and the Render `/health` endpoint return service identity and readiness without exposing credentials, user content or configuration. CI validates both APIs and the frontend, failing on an invalid response instead of silently skipping missing variables.
+- The CI dependency install uses the committed lockfiles. The release archive is generated from committed sources and verified build artifacts, excludes local environment and dependency folders, validates its ZIP structure, and includes checksums and SBOMs.
+- The client HTTP transport does not automatically replay non-idempotent AI or email POST requests after ambiguous network errors. A confirmed missing application route is distinct from an upstream provider error.
+- SMTP alternate-port delivery is restricted to confirmed pre-delivery connection errors. On ambiguous delivery, the user is asked to inspect Sent mail before retrying. Nodemailer prevents URL/file access for SMTP message content. Credential-bearing HTTP errors are not dumped into the production console.
 
 ## Reporting a Vulnerability
 

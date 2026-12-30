@@ -317,12 +317,32 @@ function buildTransporter(host, port, secure, user, pass, timeoutMs = 10000, res
     port,
     secure,
     requireTLS: !secure,
+    disableFileAccess: true,
+    disableUrlAccess: true,
     auth: { user, pass },
     tls: { servername: host, rejectUnauthorized: true, minVersion: 'TLSv1.2' },
     connectionTimeout: timeoutMs,
     greetingTimeout: Math.min(timeoutMs, 9000),
     socketTimeout: timeoutMs + 2000,
   });
+}
+
+// A failed final DATA acknowledgement may mean the SMTP server accepted the
+// message. Only change ports after a confirmed pre-delivery connection failure.
+function isSafeSmtpPortFallback(err) {
+  const command = String(err?.command || '').toUpperCase();
+  const code = String(err?.code || '').toUpperCase();
+  const timeoutType = String(err?.timeoutType || '').toUpperCase();
+  if (['CONNECT_TIMEOUT', 'GREETING_TIMEOUT', 'UPGRADE_TIMEOUT'].includes(timeoutType)) return true;
+  return ['CONN', 'EHLO', 'HELO', 'STARTTLS'].includes(command) &&
+    ['ECONNECTION', 'ETIMEDOUT', 'ECONNREFUSED', 'ECONNRESET', 'ESOCKET', 'EDNS', 'ETLS'].includes(code);
+}
+
+function isSmtpDeliveryUncertain(err) {
+  if (!err || isSmtpAuthError(err) || isSafeSmtpPortFallback(err)) return false;
+  const code = String(err.code || '').toUpperCase();
+  if (code === 'EENVELOPE' || (Number(err.responseCode) >= 400 && Number(err.responseCode) <= 599)) return false;
+  return true;
 }
 
 function isSmtpAuthError(err) {
@@ -1741,20 +1761,23 @@ async function handleNotificationsRoute(req, res, pathname) {
         hostCheck.resolvedAddress
       );
       try {
-        await transporter.sendMail({
+        const delivery = await transporter.sendMail({
           from: { name: senderName, address: cleanUser },
           to: cleanTo,
           subject: mailSubject,
           html: mailHtml,
           text: content || taskText || noteTitle || 'Thông báo từ Buyo',
         });
+        if (!Array.isArray(delivery.accepted) || delivery.accepted.length === 0) {
+          return sendError(res, 400, 'DeliveryUnconfirmed', 'Máy chủ SMTP chưa xác nhận người nhận. Vui lòng kiểm tra thư đã gửi trước khi thử lại.');
+        }
         return res.status(200).json({
           success: true,
           message: `Đã gửi email thành công tới ${cleanTo}`,
         });
       } catch (err) {
         lastSendErr = err;
-        if (isSmtpAuthError(err)) {
+        if (!isSafeSmtpPortFallback(err)) {
           break;
         }
       } finally {
@@ -1766,7 +1789,10 @@ async function handleNotificationsRoute(req, res, pathname) {
 
     return res.status(400).json({
       success: false,
-      message: mapSmtpErrorMessage(lastSendErr),
+      message: isSmtpDeliveryUncertain(lastSendErr)
+        ? 'Chưa thể xác nhận email đã được gửi hay chưa. Vui lòng kiểm tra thư đã gửi trước khi thử lại.'
+        : mapSmtpErrorMessage(lastSendErr),
+      ...(isSmtpDeliveryUncertain(lastSendErr) ? { error: 'DeliveryUnconfirmed' } : {}),
     });
   }
 
@@ -1780,6 +1806,8 @@ module.exports = {
   isAlternativeIpNotation,
   assertSafeSmtpHost,
   buildTransporter,
+  isSafeSmtpPortFallback,
+  isSmtpDeliveryUncertain,
   buildReminderEmailHtml,
   resolveMailType,
   formatRelativeDueBadge,

@@ -99,9 +99,9 @@ assert(
   '16. POST /notifications/test-email must NOT auto-retry (prevents duplicate emails)'
 );
 assert(
-  isSafeRetryableRequest('post', '/ai/chat', false) === true &&
+  isSafeRetryableRequest('post', '/ai/chat', false) === false &&
     isSafeRetryableRequest('post', '/ai/chat', true) === false,
-  '17. POST /ai/* retries only on network/no-response errors'
+  '17. POST /ai/* never retries automatically after ambiguous failures'
 );
 
 // 18. Same-origin '/api' first on HTTPS production hosts (eliminates Render Free cold start)

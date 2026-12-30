@@ -270,8 +270,8 @@ describe('Buyo AI Resource Manager', () => {
   });
 
   describe('3. Duplicate Billing Protection, Atomic Replacement & Secret Safety', () => {
-    it('blocks automatic retries on ambiguous POST /ai/* timeouts', () => {
-      expect(isSafeRetryableRequest('post', '/ai/chat', false, false)).toBe(true);
+    it('blocks automatic retries on ambiguous POST /ai/* network failures and timeouts', () => {
+      expect(isSafeRetryableRequest('post', '/ai/chat', false, false)).toBe(false);
       expect(isSafeRetryableRequest('post', '/ai/chat', false, true)).toBe(false);
       expect(isSafeRetryableRequest('post', '/ai/extract-image-text', false, true)).toBe(false);
     });

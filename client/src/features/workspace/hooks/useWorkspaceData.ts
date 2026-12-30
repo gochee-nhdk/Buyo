@@ -36,31 +36,53 @@ interface WorkspaceDataSnapshot {
 }
 
 let cachedWorkspaceSnapshot: WorkspaceDataSnapshot | null = null;
+let cachedWorkspaceSnapshotAt = 0;
 let inflightWorkspacePrefetch: Promise<WorkspaceDataSnapshot> | null = null;
+let cacheGeneration = 0;
+const INITIAL_PREFETCH_FRESH_MS = 1000;
 
-/**
- * Pre-warms Workspace IndexedDB data into module memory on app boot so navigating
- * to "Bàn làm việc" renders synchronously on frame 1 without skeleton or "0 kết quả" flash.
- */
+async function readWorkspaceSnapshot(): Promise<WorkspaceDataSnapshot> {
+  const [links, accounts, stores] = await Promise.all([
+    dataService.getLinks(),
+    dataService.getAccounts(),
+    dataService.getStores(),
+  ]);
+  return { links, accounts, stores };
+}
+
+/** Clear decrypted view data on lock; an older pending read cannot refill it. */
+export function clearWorkspaceDataCache(): void {
+  cacheGeneration += 1;
+  cachedWorkspaceSnapshot = null;
+  cachedWorkspaceSnapshotAt = 0;
+  inflightWorkspacePrefetch = null;
+}
+
+/** Share startup IndexedDB reads and account decryptions with the initial UI. */
 export function prefetchWorkspaceData(): Promise<WorkspaceDataSnapshot> {
-  if (cachedWorkspaceSnapshot !== null) {
-    return Promise.resolve(cachedWorkspaceSnapshot);
+  if (inflightWorkspacePrefetch) return inflightWorkspacePrefetch;
+  if (cachedWorkspaceSnapshot !== null) return Promise.resolve(cachedWorkspaceSnapshot);
+  const generation = cacheGeneration;
+  const pending = readWorkspaceSnapshot().then((snapshot) => {
+    if (generation === cacheGeneration) {
+      cachedWorkspaceSnapshot = snapshot;
+      cachedWorkspaceSnapshotAt = Date.now();
+    }
+    return snapshot;
+  }).finally(() => {
+    if (inflightWorkspacePrefetch === pending) inflightWorkspacePrefetch = null;
+  });
+  inflightWorkspacePrefetch = pending;
+  return pending;
+}
+
+/** Reuse only a current startup snapshot; explicit refreshes always read fresh data. */
+export function loadWorkspaceSnapshotForView(initial: boolean): Promise<WorkspaceDataSnapshot> {
+  if (initial && (inflightWorkspacePrefetch || cachedWorkspaceSnapshot === null ||
+      Date.now() - cachedWorkspaceSnapshotAt <= INITIAL_PREFETCH_FRESH_MS)) {
+    return prefetchWorkspaceData();
   }
-  if (!inflightWorkspacePrefetch) {
-    inflightWorkspacePrefetch = Promise.all([
-      dataService.getLinks(),
-      dataService.getAccounts(),
-      dataService.getStores(),
-    ])
-      .then(([links, accounts, stores]) => {
-        cachedWorkspaceSnapshot = { links, accounts, stores };
-        return cachedWorkspaceSnapshot;
-      })
-      .finally(() => {
-        inflightWorkspacePrefetch = null;
-      });
-  }
-  return inflightWorkspacePrefetch;
+  return readWorkspaceSnapshot();
 }
 
 export function useWorkspaceData() {
@@ -81,7 +103,7 @@ export function useWorkspaceData() {
     };
   }, []);
 
-  const loadData = useCallback(async (options?: { silent?: boolean }) => {
+  const loadData = useCallback(async (options?: { silent?: boolean; initial?: boolean }) => {
     const reqId = ++requestIdRef.current;
     const hasStaleData = hasLoadedDataRef.current || cachedWorkspaceSnapshot !== null;
     try {
@@ -90,13 +112,12 @@ export function useWorkspaceData() {
         setLoading(true);
       }
       setLoadError(null);
-      const [l, a, s] = await Promise.all([
-        dataService.getLinks(),
-        dataService.getAccounts(),
-        dataService.getStores(),
-      ]);
-      if (!isMountedRef.current || reqId !== requestIdRef.current) return;
-      cachedWorkspaceSnapshot = { links: l, accounts: a, stores: s };
+      const generation = cacheGeneration;
+      const snapshot = await loadWorkspaceSnapshotForView(Boolean(options?.initial));
+      if (!isMountedRef.current || reqId !== requestIdRef.current || generation !== cacheGeneration) return;
+      const { links: l, accounts: a, stores: s } = snapshot;
+      cachedWorkspaceSnapshot = snapshot;
+      cachedWorkspaceSnapshotAt = Date.now();
       hasLoadedDataRef.current = true;
       // Atomic swap only after fresh data resolves
       setLinks(l);
@@ -116,12 +137,11 @@ export function useWorkspaceData() {
   }, []);
 
   useEffect(() => {
-    loadData({ silent: cachedWorkspaceSnapshot !== null });
+    loadData({ silent: cachedWorkspaceSnapshot !== null, initial: true });
   }, [loadData]);
 
   useEffect(() => {
-    if (!loading) {
-      hasLoadedDataRef.current = true;
+    if (!loading && hasLoadedDataRef.current) {
       cachedWorkspaceSnapshot = { links, accounts, stores };
     }
   }, [loading, links, accounts, stores]);
