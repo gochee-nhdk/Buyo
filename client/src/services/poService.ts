@@ -3,7 +3,10 @@ import {
   idbGetAll,
   idbGetById,
   idbPut,
+  idbBulkPut,
+  idbMutateStoresAtomic,
   idbDelete,
+  withExclusiveStorageLock,
 } from './storage/indexedDb';
 import type {
   POBatchUploadItem,
@@ -19,11 +22,15 @@ import {
   computePOStatus,
   formatISODateVi,
   getVietnamTodayISO,
+  normalizeVietnameseDate,
   reconcilePurchaseOrder,
   sha256HexFromBytes,
   stripPOPrefix,
 } from './poDateUtils';
 import { autoBackupManager } from './autoBackupManager';
+import { carryPOReceipts } from './poRevision';
+
+const PO_WRITE_LOCK = 'buyo-po-write';
 
 const PO_REMINDER_SETTINGS_KEY = 'fm_po_reminder_settings_v1';
 const MAX_STORED_FILE_BYTES = 12 * 1024 * 1024; // 12 MB per original PDF/image
@@ -144,6 +151,15 @@ export function sortPurchaseOrders(
   });
 }
 
+async function ensureUniquePONumber(poNumber: string, excludeId?: string): Promise<void> {
+  const key = stripPOPrefix(poNumber).toUpperCase();
+  if (!key) throw new Error('Vui lòng nhập số PO hợp lệ.');
+  const all = await idbGetAll<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS);
+  if (all.some((record) => record.id !== excludeId && stripPOPrefix(record.poNumber).toUpperCase() === key)) {
+    throw new Error('Số PO đã tồn tại. Hãy chỉnh sửa đơn hiện có.');
+  }
+}
+
 class POService {
   async getAllPOs(): Promise<PurchaseOrderRecord[]> {
     const rawItems = await idbGetAll<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS);
@@ -181,56 +197,85 @@ class POService {
   }
 
   async savePO(record: PurchaseOrderRecord): Promise<PurchaseOrderRecord> {
-    const updated: PurchaseOrderRecord = {
-      ...record,
-      poNumber: stripPOPrefix(record.poNumber),
-      updatedAt: new Date().toISOString(),
-    };
-    await idbPut<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS, updated);
-    autoBackupManager.scheduleSync();
-    return updated;
+    return withExclusiveStorageLock(PO_WRITE_LOCK, async () => {
+      await ensureUniquePONumber(record.poNumber, record.id);
+      const updated: PurchaseOrderRecord = {
+        ...record,
+        poNumber: stripPOPrefix(record.poNumber),
+        updatedAt: new Date().toISOString(),
+      };
+      await idbPut<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS, updated);
+      autoBackupManager.scheduleSync();
+      return updated;
+    });
   }
 
   async updatePO(
     id: string,
     patch: Partial<Omit<PurchaseOrderRecord, 'id' | 'createdAt'>>
   ): Promise<PurchaseOrderRecord> {
-    const existing = await idbGetById<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS, id);
-    if (!existing) throw new Error('Đơn PO không tồn tại.');
+    return withExclusiveStorageLock(PO_WRITE_LOCK, async () => {
+      const existing = await idbGetById<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS, id);
+      if (!existing) throw new Error('Đơn PO không tồn tại.');
 
-    const deliveryChanged =
-      typeof patch.deliveryDate === 'string' &&
-      patch.deliveryDate.trim() !== '' &&
-      patch.deliveryDate !== existing.deliveryDate;
+      const deliveryChanged =
+        typeof patch.deliveryDate === 'string' &&
+        patch.deliveryDate.trim() !== '' &&
+        patch.deliveryDate !== existing.deliveryDate;
 
-    const nextPoNumber =
-      typeof patch.poNumber === 'string'
-        ? stripPOPrefix(patch.poNumber)
-        : stripPOPrefix(existing.poNumber);
+      const nextPoNumber =
+        typeof patch.poNumber === 'string'
+          ? stripPOPrefix(patch.poNumber)
+          : stripPOPrefix(existing.poNumber);
 
-    const merged: PurchaseOrderRecord = {
-      ...existing,
-      ...patch,
-      poNumber: nextPoNumber,
-      // Reset delivery reminder markers automatically when delivery date is rescheduled
-      ...(deliveryChanged ? { remindedAt: {} } : {}),
-      updatedAt: new Date().toISOString(),
-    };
+      if (patch.poNumber !== undefined && nextPoNumber.toUpperCase() !== stripPOPrefix(existing.poNumber).toUpperCase()) {
+        await ensureUniquePONumber(nextPoNumber, id);
+      }
+      const normalizedPatch = { ...patch };
+      for (const key of ['deliveryDate', 'documentDate'] as const) {
+        if (patch[key] !== undefined) {
+          const day = normalizeVietnameseDate(patch[key]);
+          if (!day) throw new Error('Ngày PO không hợp lệ.');
+          normalizedPatch[key] = day;
+        }
+      }
+      const merged: PurchaseOrderRecord = {
+        ...existing,
+        ...normalizedPatch,
+        poNumber: nextPoNumber,
+        // Reset delivery reminder markers automatically when delivery date is rescheduled
+        ...(deliveryChanged ? { remindedAt: {} } : {}),
+        updatedAt: new Date().toISOString(),
+      };
 
-    const recon = reconcilePurchaseOrder(merged);
-    const preservedOcrNotes = (existing.discrepancyNotes || []).filter((note) =>
-      /(?:scan|ocr|gemini|không có lớp text|api key)/i.test(note)
-    );
-    const mergedDiscrepancyNotes = Array.from(
-      new Set([...preservedOcrNotes, ...recon.discrepancyNotes])
-    );
-    merged.needsReview = recon.needsReview || preservedOcrNotes.length > 0;
-    merged.discrepancyNotes = mergedDiscrepancyNotes;
-    merged.confidence = Math.max(merged.confidence, recon.confidence);
+      if (patch.items) {
+        if (patch.items.some((item) => !Number.isFinite(item.qtyOrdered) || item.qtyOrdered <= 0 ||
+          !Number.isFinite(item.unitPriceBeforeVat) || item.unitPriceBeforeVat < 0)) {
+          throw new Error('Số lượng/đơn giá PO không hợp lệ.');
+        }
+        if (existing.status === 'received' || existing.status === 'partially_received' ||
+          existing.items.some((item) => (item.qtyReceived ?? 0) > 0)) {
+          Object.assign(merged, carryPOReceipts(existing, merged.items));
+        }
+      }
+      if (patch.grandTotal !== undefined && (!Number.isFinite(patch.grandTotal) || patch.grandTotal < 0)) {
+        throw new Error('Giá trị PO không hợp lệ.');
+      }
+      const recon = reconcilePurchaseOrder(merged);
+      const preservedOcrNotes = (existing.discrepancyNotes || []).filter((note) =>
+        /(?:scan|ocr|gemini|không có lớp text|api key)/i.test(note)
+      );
+      const mergedDiscrepancyNotes = Array.from(
+        new Set([...preservedOcrNotes, ...recon.discrepancyNotes])
+      );
+      merged.needsReview = recon.needsReview || preservedOcrNotes.length > 0;
+      merged.discrepancyNotes = mergedDiscrepancyNotes;
+      merged.confidence = existing.extractionMethod === 'manual' ? recon.confidence : Math.min(merged.confidence, recon.confidence);
 
-    await idbPut<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS, merged);
-    autoBackupManager.scheduleSync();
-    return merged;
+      await idbPut<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS, merged);
+      autoBackupManager.scheduleSync();
+      return merged;
+    });
   }
 
   async createManualPO(input: {
@@ -246,51 +291,71 @@ class POService {
     items: PurchaseOrderItem[];
     trackingNote?: string;
   }): Promise<PurchaseOrderRecord> {
-    const nowIso = new Date().toISOString();
-    const cleanedItems = input.items.map((it, idx) => ({
-      ...it,
-      lineNo: idx + 1,
-      qtyReceived: it.qtyReceived ?? null,
-    }));
-    const computedSubtotal = cleanedItems.reduce((sum, it) => sum + (it.lineTotalBeforeVat || 0), 0);
-    const grandTotal = input.grandTotal > 0 ? input.grandTotal : computedSubtotal;
-    const record: PurchaseOrderRecord = {
-      id: typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-        ? crypto.randomUUID()
-        : `po-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-      poNumber: stripPOPrefix(input.poNumber),
-      folderId: input.folderId ?? null,
-      vendorCode: (input.vendorCode || '').trim(),
-      vendorName: input.vendorName.trim(),
-      branchCode: (input.branchCode || '').trim() || undefined,
-      branchAddress: (input.branchAddress || '').trim() || undefined,
-      documentDate: input.documentDate || nowIso.slice(0, 10),
-      deliveryDate: input.deliveryDate,
-      status: 'scheduled',
-      items: cleanedItems,
-      subtotalBeforeVat: computedSubtotal || grandTotal,
-      orderDiscountPct: 0,
-      orderDiscountAmount: 0,
-      subtotalAfterDiscount: computedSubtotal || grandTotal,
-      vatTotal: Math.max(0, grandTotal - (computedSubtotal || grandTotal)),
-      grandTotal,
-      buyerName: '',
-      trackingNote: (input.trackingNote || '').trim(),
-      sourceFileName: 'Tạo thủ công',
-      sourceHash: `manual-${Date.now()}`,
-      extractionMethod: 'manual',
-      confidence: 1,
-      needsReview: false,
-      discrepancyNotes: [],
-      remindedAt: {},
-      receivedAt: null,
-      unreceivedCheckedAt: null,
-      createdAt: nowIso,
-      updatedAt: nowIso,
-    };
-    await idbPut<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS, record);
-    autoBackupManager.scheduleSync();
-    return record;
+    return withExclusiveStorageLock(PO_WRITE_LOCK, async () => {
+      await ensureUniquePONumber(input.poNumber);
+      if (!input.vendorName.trim()) throw new Error('Vui lòng nhập tên nhà cung cấp.');
+      const deliveryDate = normalizeVietnameseDate(input.deliveryDate);
+      const documentDate = normalizeVietnameseDate(input.documentDate || getVietnamTodayISO());
+      if (!deliveryDate || !documentDate) throw new Error('Ngày PO không hợp lệ.');
+      if (input.items.some((item) => !Number.isFinite(item.qtyOrdered) || item.qtyOrdered <= 0 ||
+        !Number.isFinite(item.unitPriceBeforeVat) || item.unitPriceBeforeVat < 0)) {
+        throw new Error('Số lượng/đơn giá PO không hợp lệ.');
+      }
+      if (!Number.isFinite(input.grandTotal) || input.grandTotal < 0) throw new Error('Giá trị PO không hợp lệ.');
+      const nowIso = new Date().toISOString();
+      const id = generatePOId('po');
+      const cleanedItems = input.items.map((it, idx) => ({
+        ...it,
+        lineNo: idx + 1,
+        qtyReceived: it.qtyReceived ?? null,
+      }));
+      const computedSubtotal = cleanedItems.reduce((sum, it) => sum + (it.lineTotalBeforeVat || 0), 0);
+      const grandTotal = input.grandTotal;
+      const record: PurchaseOrderRecord = {
+        id,
+        poNumber: stripPOPrefix(input.poNumber),
+        folderId: input.folderId ?? null,
+        vendorCode: (input.vendorCode || '').trim(),
+        vendorName: input.vendorName.trim(),
+        branchCode: (input.branchCode || '').trim() || undefined,
+        branchAddress: (input.branchAddress || '').trim() || undefined,
+        documentDate,
+        deliveryDate,
+        status: 'scheduled',
+        items: cleanedItems,
+        subtotalBeforeVat: cleanedItems.length ? computedSubtotal : grandTotal,
+        orderDiscountPct: 0,
+        orderDiscountAmount: 0,
+        subtotalAfterDiscount: cleanedItems.length ? computedSubtotal : grandTotal,
+        vatTotal: Math.max(0, grandTotal - (cleanedItems.length ? computedSubtotal : grandTotal)),
+        grandTotal,
+        buyerName: '',
+        trackingNote: (input.trackingNote || '').trim(),
+        sourceFileName: 'Tạo thủ công',
+        sourceHash: `manual-${id}`,
+        extractionMethod: 'manual',
+        confidence: 1,
+        needsReview: false,
+        discrepancyNotes: [],
+        remindedAt: {},
+        receivedAt: null,
+        unreceivedCheckedAt: null,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      };
+      const review = reconcilePurchaseOrder(record);
+      record.needsReview = review.needsReview;
+      record.discrepancyNotes = review.discrepancyNotes;
+      record.confidence = review.confidence;
+      if (cleanedItems.length && Math.abs(computedSubtotal - grandTotal) > 1.01) {
+        record.needsReview = true;
+        record.discrepancyNotes.push('Tổng giá trị nhập tay chưa khớp tổng mặt hàng; kiểm tra thuế/chiết khấu.');
+        record.confidence = Math.min(record.confidence, 0.75);
+      }
+      await idbPut<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS, record);
+      autoBackupManager.scheduleSync();
+      return record;
+    });
   }
 
   // ---------------------------------------------------------------------------
@@ -352,34 +417,23 @@ class POService {
 
   /** Safe delete: unassigns all POs in this folder (folderId = null) and never deletes POs. */
   async deleteFolder(id: string): Promise<void> {
-    const allOrders = await idbGetAll<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS);
-    const affected = allOrders.filter((po) => po.folderId === id);
-    const nowIso = new Date().toISOString();
-    if (affected.length > 0) {
-      await Promise.all(
-        affected.map((po) =>
-          idbPut<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS, {
-            ...po,
-            folderId: null,
-            updatedAt: nowIso,
-          })
-        )
-      );
-    }
-    await idbDelete(STORES.PO_FOLDERS, id);
-    autoBackupManager.scheduleSync();
+    return withExclusiveStorageLock(PO_WRITE_LOCK, async () => {
+      const allOrders = await idbGetAll<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS);
+      const nowIso = new Date().toISOString();
+      const affected = allOrders
+        .filter((po) => po.folderId === id)
+        .map((po) => ({ ...po, folderId: null, updatedAt: nowIso }));
+      await idbMutateStoresAtomic({
+        [STORES.PURCHASE_ORDERS]: { puts: affected },
+        [STORES.PO_FOLDERS]: { deletes: [id] },
+      });
+      autoBackupManager.scheduleSync();
+    });
   }
 
   async assignPOToFolder(poId: string, folderId: string | null): Promise<PurchaseOrderRecord> {
-    const existing = await idbGetById<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS, poId);
-    if (!existing) throw new Error('Đơn PO không tồn tại.');
-    const updated: PurchaseOrderRecord = {
-      ...existing,
-      folderId: folderId || null,
-      updatedAt: new Date().toISOString(),
-    };
-    await idbPut<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS, updated);
-    autoBackupManager.scheduleSync();
+    const [updated] = await this.batchAssignPOsToFolder([poId], folderId);
+    if (!updated) throw new Error('Đơn PO không tồn tại.');
     return updated;
   }
 
@@ -388,23 +442,21 @@ class POService {
     folderId: string | null
   ): Promise<PurchaseOrderRecord[]> {
     if (!poIds.length) return [];
-    const nowIso = new Date().toISOString();
-    const updatedList: PurchaseOrderRecord[] = [];
-    for (const poId of poIds) {
-      const existing = await idbGetById<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS, poId);
-      if (!existing) continue;
-      const updated: PurchaseOrderRecord = {
-        ...existing,
-        folderId: folderId || null,
-        updatedAt: nowIso,
-      };
-      await idbPut<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS, updated);
-      updatedList.push(updated);
-    }
-    if (updatedList.length > 0) {
+    return withExclusiveStorageLock(PO_WRITE_LOCK, async () => {
+      if (folderId && !await idbGetById<POProjectFolder>(STORES.PO_FOLDERS, folderId)) {
+        throw new Error('Thư mục dự án không còn tồn tại.');
+      }
+      const ids = new Set(poIds);
+      const nowIso = new Date().toISOString();
+      const records = await idbGetAll<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS);
+      const updatedList = records
+        .filter((po) => ids.has(po.id))
+        .map((po) => ({ ...po, folderId: folderId || null, updatedAt: nowIso }));
+      if (updatedList.length !== ids.size) throw new Error('Một hoặc nhiều đơn PO không còn tồn tại.');
+      await idbBulkPut(STORES.PURCHASE_ORDERS, updatedList);
       autoBackupManager.scheduleSync();
-    }
-    return updatedList;
+      return updatedList;
+    });
   }
 
   async markReceived(id: string, trackingNote?: string): Promise<PurchaseOrderRecord> {
@@ -507,45 +559,44 @@ class POService {
   }
 
   async deletePO(id: string): Promise<void> {
-    const existing = await idbGetById<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS, id);
-    await idbDelete(STORES.PURCHASE_ORDERS, id);
-    if (existing?.fileRefId) {
-      await idbDelete(STORES.PO_FILES, existing.fileRefId).catch(() => {});
-    }
-    autoBackupManager.scheduleSync();
+    return this.deleteBatchPOs([id]);
   }
 
   async deleteBatchPOs(ids: string[]): Promise<void> {
-    await Promise.all(ids.map((id) => this.deletePO(id)));
+    if (!ids.length) return;
+    return withExclusiveStorageLock(PO_WRITE_LOCK, async () => {
+      const selectedIds = new Set(ids);
+      const all = await idbGetAll<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS);
+      const retainedFiles = new Set(all.filter((po) => !selectedIds.has(po.id)).map((po) => po.fileRefId));
+      const removedFiles = Array.from(new Set(all
+        .filter((po) => selectedIds.has(po.id) && po.fileRefId && !retainedFiles.has(po.fileRefId))
+        .map((po) => po.fileRefId!)));
+      await idbMutateStoresAtomic({
+        [STORES.PURCHASE_ORDERS]: { deletes: [...selectedIds] },
+        [STORES.PO_FILES]: { deletes: removedFiles },
+      });
+      autoBackupManager.scheduleSync();
+    });
   }
 
   async getPOFile(fileRefId: string): Promise<StoredPOFile | undefined> {
     return (await idbGetById<StoredPOFile>(STORES.PO_FILES, fileRefId)) ?? undefined;
   }
 
-  private async saveOriginalFile(
-    poId: string,
-    file: File,
-    hash: string
-  ): Promise<string | undefined> {
-    if (file.size > MAX_STORED_FILE_BYTES) return undefined;
-    try {
-      const fileRefId = generatePOId('pofile');
-      const record: StoredPOFile = {
-        id: fileRefId,
-        poId,
-        name: file.name,
-        mimeType: file.type || (file.name.toLowerCase().endsWith('.pdf') ? 'application/pdf' : 'image/jpeg'),
-        size: file.size,
-        blob: file,
-        hash,
-        createdAt: new Date().toISOString(),
-      };
-      await idbPut<StoredPOFile>(STORES.PO_FILES, record);
-      return fileRefId;
-    } catch {
-      return undefined;
+  private buildOriginalFile(poId: string, file: File, hash: string): StoredPOFile {
+    if (file.size > MAX_STORED_FILE_BYTES) {
+      throw new Error('Tệp PO vượt quá giới hạn lưu bản gốc 12 MB. Dữ liệu chưa được nhập.');
     }
+    return {
+      id: generatePOId('pofile'),
+      poId,
+      name: file.name,
+      mimeType: file.type || (file.name.toLowerCase().endsWith('.pdf') ? 'application/pdf' : 'image/jpeg'),
+      size: file.size,
+      blob: file,
+      hash,
+      createdAt: new Date().toISOString(),
+    };
   }
 
   /**
@@ -567,11 +618,8 @@ class POService {
   }> {
     const existingAll = await this.getAllPOs();
     const byHash = new Map<string, PurchaseOrderRecord>();
-    const byPoNumber = new Map<string, PurchaseOrderRecord>();
     for (const po of existingAll) {
       if (po.sourceHash) byHash.set(po.sourceHash, po);
-      const cleanKey = stripPOPrefix(po.poNumber).toUpperCase();
-      if (cleanKey) byPoNumber.set(cleanKey, po);
     }
 
     let created = 0;
@@ -610,6 +658,9 @@ class POService {
         const idx = cursor++;
         const { file, uploadItem } = queue[idx];
         try {
+          if (file.size > MAX_STORED_FILE_BYTES) {
+            throw new Error('Tệp PO vượt quá giới hạn lưu bản gốc 12 MB. Dữ liệu chưa được nhập.');
+          }
           uploadItem.status = 'parsing';
           callbacks?.onItemUpdate?.({ ...uploadItem });
 
@@ -617,8 +668,9 @@ class POService {
           const startedAt = Date.now();
           const buffer = await file.arrayBuffer();
           const sourceHash = await sha256HexFromBytes(buffer);
-          const preDup = byHash.get(sourceHash);
-          if (preDup) {
+          const previousDuplicate = byHash.get(sourceHash);
+          const preDup = previousDuplicate ? await idbGetById<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS, previousDuplicate.id) : undefined;
+          if (preDup?.sourceHash === sourceHash) {
             await enqueueCommit(async () => {
               duplicates++;
               uploadItem.status = 'duplicate';
@@ -641,13 +693,14 @@ class POService {
             { buffer, sourceHash }
           );
 
-          await enqueueCommit(async () => {
+          await enqueueCommit(() => withExclusiveStorageLock(PO_WRITE_LOCK, async () => {
+            const currentOrders = await idbGetAll<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS);
             const hash = parsed.record.sourceHash;
             parsed.record.poNumber = stripPOPrefix(parsed.record.poNumber);
             const poKey = parsed.record.poNumber.toUpperCase();
 
             // Exact byte-identical file already imported -> skip cleanly
-            const exactDup = byHash.get(hash);
+            const exactDup = currentOrders.find((po) => po.sourceHash === hash);
             if (exactDup) {
               duplicates++;
               uploadItem.status = 'duplicate';
@@ -660,36 +713,42 @@ class POService {
             }
 
             const now = new Date().toISOString();
-            const samePo = poKey ? byPoNumber.get(poKey) : undefined;
+            const sameNumbers = poKey ? currentOrders.filter((po) => stripPOPrefix(po.poNumber).toUpperCase() === poKey) : [];
+            if (sameNumbers.length > 1) throw new Error('Có nhiều đơn cùng số PO. Vui lòng xử lý trùng lặp trước khi nhập bản mới.');
+            const samePo = sameNumbers[0];
+            const defaultFolder = callbacks?.defaultFolderId;
+            if (defaultFolder && !await idbGetById<POProjectFolder>(STORES.PO_FOLDERS, defaultFolder)) {
+              throw new Error('Thư mục dự án không còn tồn tại. Chọn lại rồi nhập PO.');
+            }
 
             if (samePo) {
               // Re-uploaded revised PO with same PO number -> preserve tracking status if already received
+              const receipts = carryPOReceipts(samePo, parsed.record.items);
               const previousFileRefId = samePo.fileRefId;
-              const newFileRefId = await this.saveOriginalFile(samePo.id, file, hash);
-              const fileRefId = newFileRefId ?? previousFileRefId;
+              const newFile = this.buildOriginalFile(samePo.id, file, hash);
+              const fileRefId = newFile.id;
               const nextRecord: PurchaseOrderRecord = {
                 ...samePo,
                 ...parsed.record,
                 id: samePo.id,
                 folderId: samePo.folderId ?? callbacks?.defaultFolderId ?? null,
-                status:
-                  samePo.status === 'received' || samePo.status === 'cancelled'
-                    ? samePo.status
-                    : parsed.record.status,
-                receivedAt: samePo.receivedAt ?? null,
+                ...receipts,
+                unreceivedCheckedAt: receipts.status === 'received' ? null : (samePo.deliveryDate !== parsed.record.deliveryDate ? null : samePo.unreceivedCheckedAt),
                 trackingNote: samePo.trackingNote,
                 remindedAt: samePo.deliveryDate !== parsed.record.deliveryDate ? {} : samePo.remindedAt,
                 fileRefId,
                 createdAt: samePo.createdAt,
                 updatedAt: now,
               };
-              await idbPut<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS, nextRecord);
-              // Clean up replaced original PO file blob after the new record is durably persisted
-              if (newFileRefId && previousFileRefId && previousFileRefId !== newFileRefId) {
-                await idbDelete(STORES.PO_FILES, previousFileRefId).catch(() => {});
-              }
+              const mayDeleteOldFile = previousFileRefId && !currentOrders.some((po) =>
+                po.id !== samePo.id && po.fileRefId === previousFileRefId
+              );
+              await idbMutateStoresAtomic({
+                [STORES.PURCHASE_ORDERS]: { puts: [nextRecord] },
+                [STORES.PO_FILES]: { puts: [newFile], deletes: mayDeleteOldFile && previousFileRefId ? [previousFileRefId] : [] },
+              });
+              if (samePo.sourceHash !== hash) byHash.delete(samePo.sourceHash);
               byHash.set(hash, nextRecord);
-              byPoNumber.set(poKey, nextRecord);
               updated++;
               uploadItem.status = 'done';
               uploadItem.poNumber = nextRecord.poNumber;
@@ -700,7 +759,8 @@ class POService {
               callbacks?.onPOReady?.(nextRecord, 'updated');
             } else {
               const newId = generatePOId('po');
-              const fileRefId = await this.saveOriginalFile(newId, file, hash);
+              const newFile = this.buildOriginalFile(newId, file, hash);
+              const fileRefId = newFile.id;
               const newRecord: PurchaseOrderRecord = {
                 ...parsed.record,
                 id: newId,
@@ -709,9 +769,11 @@ class POService {
                 createdAt: now,
                 updatedAt: now,
               };
-              await idbPut<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS, newRecord);
+              await idbMutateStoresAtomic({
+                [STORES.PURCHASE_ORDERS]: { puts: [newRecord] },
+                [STORES.PO_FILES]: { puts: [newFile] },
+              });
               byHash.set(hash, newRecord);
-              if (poKey) byPoNumber.set(poKey, newRecord);
               created++;
               uploadItem.status = 'done';
               uploadItem.poNumber = newRecord.poNumber;
@@ -721,7 +783,7 @@ class POService {
               callbacks?.onItemUpdate?.({ ...uploadItem });
               callbacks?.onPOReady?.(newRecord, 'created');
             }
-          });
+          }));
         } catch (err: any) {
           errors++;
           uploadItem.status = 'error';

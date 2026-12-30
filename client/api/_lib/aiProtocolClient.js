@@ -759,7 +759,21 @@ export async function discoverApiKeyOnServer({ apiKey, provider, baseUrl }) {
   }
 
   const stage1 = classifyKeyPrefix(cleanKey);
-  const candidates = explicitProvider ? [explicitProvider] : stage1.candidates;
+  // A secret must never be used to probe unrelated providers. Prefix matches
+  // marked ambiguous/unknown are only suggestions; require explicit selection.
+  if (!explicitProvider && stage1.confidence !== 'exact') {
+    return {
+      matched: false,
+      status: 'invalid',
+      provider: null,
+      providerLabel: 'Chưa chọn nhà cung cấp',
+      availableModels: [],
+      capabilities: { text: false, vision: false, audio: false },
+      latencyMs: Date.now() - startedAt,
+      message: 'Tiền tố khóa không xác định duy nhất nhà cung cấp. Hãy chọn đúng nhà cung cấp trước khi kiểm tra để tránh gửi khóa sang dịch vụ khác.',
+    };
+  }
+  const candidates = explicitProvider ? [explicitProvider] : [stage1.provider].filter(Boolean);
   if (!candidates || candidates.length === 0) {
     return {
       matched: false,
@@ -887,7 +901,7 @@ export async function discoverApiKeyOnServer({ apiKey, provider, baseUrl }) {
     }
   }
 
-  // Expand all candidates (including regional endpoints such as Qwen CN, Moonshot CN, SiliconFlow CN)
+  // Probe only the selected/uniquely identified provider (including its own regional endpoints).
   const targets = candidates.flatMap((cand) => getProviderProbeTargets(cand, baseUrl));
   const { winner, results } = await raceCandidateTargets(targets, cleanKey, DISCOVER_TIMEOUT_MS);
 

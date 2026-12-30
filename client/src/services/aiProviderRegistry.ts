@@ -563,7 +563,7 @@ export function normalizeBaseUrl(rawUrl?: string): string {
 /**
  * Stage 1 (0ms Deterministic Prefix Classifier).
  * Identifies unambiguous provider prefixes immediately and groups ambiguous keys
- * for Stage 2 zero-token parallel discovery.
+ * as suggestions for explicit provider selection before any live discovery.
  */
 export function classifyKeyPrefix(rawKey: string): KeyPrefixClassification {
   const key = String(rawKey || '').trim();

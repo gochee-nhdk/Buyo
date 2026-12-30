@@ -1,0 +1,288 @@
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import type { AccountItem, QuickNoteItem, SheetPreview } from '@/types/workspace';
+import type { PurchaseOrderItem, PurchaseOrderRecord, StoredPOFile } from '@/types/po';
+
+const { stores, fault, notified } = vi.hoisted(() => ({
+  stores: new Map<string, Map<string, any>>(),
+  fault: { atomic: false, unreadable: false },
+  notified: [] as string[][],
+}));
+
+vi.mock('./storage/indexedDb', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./storage/indexedDb')>();
+  const getStore = (name: string) => {
+    if (!stores.has(name)) stores.set(name, new Map());
+    return stores.get(name)!;
+  };
+  return {
+    ...actual,
+    idbGetAll: async (name: string) => structuredClone([...getStore(name).values()]),
+    idbGetById: async (name: string, id: string) => structuredClone(getStore(name).get(id)),
+    idbPut: async (name: string, record: any) => {
+      getStore(name).set(record.id, structuredClone(record));
+      return record;
+    },
+    idbDelete: async (name: string, id: string) => { getStore(name).delete(id); },
+    idbBulkPut: async (name: string, rows: any[]) => {
+      for (const row of rows) getStore(name).set(row.id, structuredClone(row));
+    },
+    idbSnapshotAllStores: async (names: string[]) =>
+      Object.fromEntries(names.map((name) => [name, structuredClone([...getStore(name).values()])])),
+    idbMutateStoresAtomic: async (mutations: Record<string, { puts?: any[]; deletes?: string[] }>) => {
+      if (fault.atomic) throw new Error('Injected quota failure before commit');
+      for (const [name, mutation] of Object.entries(mutations)) {
+        for (const id of mutation.deletes ?? []) getStore(name).delete(id);
+        for (const row of mutation.puts ?? []) getStore(name).set(row.id, structuredClone(row));
+      }
+    },
+    notifyCrossTabStorageChange: (domains: string[]) => { notified.push(domains); },
+  };
+});
+
+vi.mock('./localSecretVault', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./localSecretVault')>();
+  return {
+    ...actual,
+    // Test fixture ciphertext adapter (no real credentials or crypto claims).
+    sealSecret: async (text: string) => `mock-sealed:${text}`,
+    unsealSecret: async (text: string) => {
+      if (fault.unreadable) throw new Error('Vault unavailable');
+      return text.replace(/^mock-sealed:/, '');
+    },
+  };
+});
+
+vi.mock('./poParser', async () => ({
+  parsePOFile: async (file: File, _stage: unknown, options: { sourceHash: string }) => ({
+    record: {
+      ...parsedPO(file.name.includes('revision') ? [poItem(20, 'SKU-B', 12), poItem(10, 'SKU-A', 10)] : [poItem(1, 'SKU-A', 10), poItem(2, 'SKU-B', 10)]),
+      sourceHash: options.sourceHash,
+      sourceFileName: file.name,
+    },
+    rawTextLength: 30,
+    pageCount: 1,
+    elapsedMs: 1,
+  }),
+}));
+
+import { STORES, idbGetAll, idbGetById, idbPut } from './storage/indexedDb';
+import { dataService, WORKSPACE_SEARCH_CHANGED_EVENT } from './dataService';
+import { autoBackupManager } from './autoBackupManager';
+import { excelService, MASKED_ACCOUNT_PASSWORD_PLACEHOLDER, parseImportedAccountPassword, ATTACHMENT_ONLY_NOTE_PLACEHOLDER } from './excelService';
+import { accountPasswordPatch } from '../components/forms/accountPasswordInput';
+import { buildManualPOItems, draftFromPOItem } from '../features/po/poManualItems';
+import { poService } from './poService';
+import { carryPOReceipts } from './poRevision';
+import { getVietnamTodayISO, normalizeVietnameseDate, parseMoneyNumber, computePOStatus } from './poDateUtils';
+
+const stamp = '2026-12-30T00:00:00.000Z';
+const poItem = (lineNo: number, code: string, qtyOrdered: number, qtyReceived: number | null = null): PurchaseOrderItem => ({
+  lineNo, internalCode: code, barcode: '8931234567890', itemName: code, qtyOrdered,
+  qtyReceived, uom: 'Cái', unitPriceBeforeVat: 1000, discountPct: 10, unitPriceAfterDiscount: 900,
+  vatPct: 8, lineTotalBeforeVat: qtyOrdered * 900, expiryDate: '2027-01-01',
+});
+const parsedPO = (items: PurchaseOrderItem[]): Omit<PurchaseOrderRecord, 'id' | 'createdAt' | 'updatedAt' | 'fileRefId'> => ({
+  poNumber: '98765401',
+  vendorName: 'Synthetic QA vendor',
+  vendorCode: 'QA',
+  documentDate: '2026-12-30',
+  deliveryDate: '2027-01-01',
+  items,
+  subtotalBeforeVat: items.reduce((sum, item) => sum + item.lineTotalBeforeVat, 0),
+  orderDiscountPct: 0, orderDiscountAmount: 0,
+  subtotalAfterDiscount: items.reduce((sum, item) => sum + item.lineTotalBeforeVat, 0),
+  vatTotal: 0, grandTotal: items.reduce((sum, item) => sum + item.lineTotalBeforeVat, 0),
+  status: 'scheduled', needsReview: false, discrepancyNotes: [],
+  extractionMethod: 'pdf-vector', confidence: 1, sourceFileName: 'test.pdf', sourceHash: 'test-hash',
+});
+const record = (overrides: Partial<PurchaseOrderRecord> = {}): PurchaseOrderRecord => ({
+  ...parsedPO([poItem(1, 'SKU-A', 10), poItem(2, 'SKU-B', 10)]),
+  id: 'record-1', createdAt: stamp, updatedAt: stamp, ...overrides,
+});
+const accountRow = (overrides: Record<string, unknown> = {}) => ({
+  software: 'QA portal', username: 'qa_user', password: '  synthetic secret  ', note: 'unchanged', ...overrides,
+});
+const sheet = (targetDataset: SheetPreview['targetDataset'], rows: any[]): SheetPreview => ({
+  sheetName: targetDataset, targetDataset, totalRows: rows.length, validCount: rows.length, invalidCount: 0, duplicateCount: 0, rows, errors: [],
+});
+const account = (id: string, password: string): AccountItem => ({ id, software: 'QA portal', username: 'qa_user',
+  password, note: 'before', createdAt: stamp, updatedAt: stamp });
+
+beforeEach(() => {
+  stores.clear();
+  fault.atomic = false;
+  fault.unreadable = false;
+  notified.length = 0;
+  vi.restoreAllMocks();
+  vi.spyOn(autoBackupManager, 'scheduleSync').mockImplementation(() => {});
+  vi.stubGlobal('localStorage', {
+    getItem: (key: string) => key.startsWith('fm_workspace_seeded') ? 'true' : null,
+    setItem: () => {}, removeItem: () => {}, key: () => null, length: 0,
+  });
+});
+
+describe('Excel credential and duplicate integrity', () => {
+  it('masked export preview and actual update preserve existing ciphertext and never create a fake password', async () => {
+    const original = 'mock-sealed:  synthetic secret  ';
+    await idbPut(STORES.ACCOUNTS, account('acct-1', original));
+    const raw = [{ 'Phần mềm': 'QA portal', 'Tên đăng nhập': 'qa_user', 'Mật khẩu': MASKED_ACCOUNT_PASSWORD_PLACEHOLDER }];
+    const preview = excelService.analyzeSheetRows('ACCOUNT', 'ACCOUNT', raw, Object.keys(raw[0]));
+    expect(preview.rows[0].password).toBe('');
+    await excelService.executeImport([sheet('ACCOUNT', [accountRow({ password: MASKED_ACCOUNT_PASSWORD_PLACEHOLDER })])], 'update');
+    expect((await idbGetById<AccountItem>(STORES.ACCOUNTS, 'acct-1'))?.password).toBe(original);
+    await excelService.executeImport([sheet('ACCOUNT', [accountRow({ software: 'another QA portal', password: MASKED_ACCOUNT_PASSWORD_PLACEHOLDER })])], 'skip');
+    const all = await idbGetAll<AccountItem>(STORES.ACCOUNTS);
+    expect(all.find((item) => item.software === 'another QA portal')?.password).toBe('');
+    expect(parseImportedAccountPassword('  synthetic secret  ')).toBe('  synthetic secret  ');
+    expect(parseImportedAccountPassword(`${MASKED_ACCOUNT_PASSWORD_PLACEHOLDER} `)).toBe(`${MASKED_ACCOUNT_PASSWORD_PLACEHOLDER} `);
+  });
+
+  it('deduplicates both same sheet and repeated sheets while allowing explicit duplicates', async () => {
+    const raw = [
+      { 'Phần mềm': 'QA portal', 'Tên đăng nhập': 'qa_user', 'Mật khẩu': 'first' },
+      { 'Phần mềm': 'QA portal', 'Tên đăng nhập': 'qa_user', 'Mật khẩu': 'second' },
+    ];
+    const preview = excelService.analyzeSheetRows('ACCOUNT', 'ACCOUNT', raw, Object.keys(raw[0]));
+    expect(preview.duplicateCount).toBe(1);
+    await excelService.executeImport([sheet('ACCOUNT', [accountRow({ password: 'first' }), accountRow({ password: 'second' })]), sheet('ACCOUNT', [accountRow({ password: 'third' })])], 'skip');
+    expect(await idbGetAll<AccountItem>(STORES.ACCOUNTS)).toHaveLength(1);
+    expect((await idbGetAll<AccountItem>(STORES.ACCOUNTS))[0].password).toBe('mock-sealed:first');
+    await excelService.executeImport([sheet('ACCOUNT', [accountRow({ password: 'second' })]), sheet('ACCOUNT', [accountRow({ password: 'third' })])], 'update');
+    expect(await idbGetAll<AccountItem>(STORES.ACCOUNTS)).toHaveLength(1);
+    expect((await idbGetAll<AccountItem>(STORES.ACCOUNTS))[0].password).toBe('mock-sealed:third');
+    await excelService.executeImport([sheet('ACCOUNT', [accountRow(), accountRow()])], 'duplicate');
+    expect(await idbGetAll<AccountItem>(STORES.ACCOUNTS)).toHaveLength(3);
+  });
+
+  it('does not replace rich note HTML with exported attachment placeholder', async () => {
+    const html = '<div data-file-id="qa-attachment"></div>';
+    await idbPut(STORES.NOTES, { id: 'note-1', title: 'QA note', content: html, color: 'amber', createdAt: stamp, updatedAt: stamp });
+    await excelService.executeImport([sheet('NOTE', [{ title: 'QA note', content: ATTACHMENT_ONLY_NOTE_PLACEHOLDER }])], 'update');
+    expect((await idbGetById<QuickNoteItem>(STORES.NOTES, 'note-1'))?.content).toBe(html);
+  });
+
+  it('does not apply any sheet on a failed atomic commit', async () => {
+    await idbPut(STORES.ACCOUNTS, account('acct-1', 'mock-sealed:original'));
+    fault.atomic = true;
+    await expect(excelService.executeImport([
+      sheet('ACCOUNT', [accountRow({ password: 'changed' })]),
+      sheet('STORE', [{ storeCode: 'QA1', address: 'Synthetic', type: 'Standard' }]),
+    ], 'update')).rejects.toThrow('Injected quota failure');
+    expect((await idbGetById<AccountItem>(STORES.ACCOUNTS, 'acct-1'))?.password).toBe('mock-sealed:original');
+    expect(await idbGetAll(STORES.STORES)).toHaveLength(0);
+  });
+
+  it('preserves whitespace and does not overwrite an unreadable unchanged vault secret during an account edit', async () => {
+    const eventTarget = new EventTarget();
+    vi.stubGlobal('window', eventTarget);
+    const seen = vi.fn();
+    eventTarget.addEventListener(WORKSPACE_SEARCH_CHANGED_EVENT, seen);
+    const created = await dataService.createAccount(accountRow({ password: '  synthetic secret  ' }) as Omit<AccountItem, 'id' | 'createdAt' | 'updatedAt'>);
+    expect(created.password).toBe('  synthetic secret  ');
+    expect((await idbGetById<AccountItem>(STORES.ACCOUNTS, created.id))?.password).toBe('mock-sealed:  synthetic secret  ');
+    fault.unreadable = true;
+    const [unavailable] = await dataService.getAccounts();
+    expect(unavailable.password).toBe('');
+    expect(accountPasswordPatch('', unavailable)).toEqual({});
+    await dataService.updateAccount(created.id, { note: 'edited', ...accountPasswordPatch('', unavailable) });
+    expect((await idbGetById<AccountItem>(STORES.ACCOUNTS, created.id))?.password).toBe('mock-sealed:  synthetic secret  ');
+    expect(seen).toHaveBeenCalled();
+    expect(notified.some((domains) => domains.includes('accounts'))).toBe(true);
+    vi.unstubAllGlobals();
+  });
+  it('QuickPaste leaves zero partial rows on failure and safely retries with fresh duplicate keys', async () => {
+    const rows = [
+      ['QA1', 'synthetic user', '  synthetic secret  '],
+      ['QA1', 'synthetic user', 'second password'],
+      ['QA2', 'other user', MASKED_ACCOUNT_PASSWORD_PLACEHOLDER],
+    ];
+    fault.atomic = true;
+    await expect(dataService.importQuickPasteRows('accounts', rows, true)).rejects.toThrow('Injected quota failure');
+    expect(await idbGetAll(STORES.ACCOUNTS)).toHaveLength(0);
+    fault.atomic = false;
+    expect(await dataService.importQuickPasteRows('accounts', rows, true)).toEqual({ created: 2, skipped: 1 });
+    const saved = await idbGetAll<AccountItem>(STORES.ACCOUNTS);
+    expect(saved.find((item) => item.software === 'QA1')?.password).toBe('mock-sealed:  synthetic secret  ');
+    expect(saved.find((item) => item.software === 'QA2')?.password).toBe('');
+    expect(await dataService.importQuickPasteRows('accounts', rows, true)).toEqual({ created: 0, skipped: 3 });
+    expect(await idbGetAll(STORES.ACCOUNTS)).toHaveLength(2);
+  });
+});
+
+describe('PO edit, revision, and atomic storage integrity', () => {
+  it('preserves noneditable imported line metadata and correct receipt after removing a preceding line', () => {
+    const first = poItem(1, 'SKU-A', 10, 2);
+    const second = poItem(2, 'SKU-B', 10, 7);
+    const rows = [draftFromPOItem(first, 0), draftFromPOItem(second, 1)];
+    expect(buildManualPOItems(rows)).toEqual([first, second]);
+    expect(buildManualPOItems([rows[1]])).toEqual([second]);
+    expect(buildManualPOItems([{ ...rows[1], qtyOrdered: '12' }])[0]).toMatchObject({
+      barcode: second.barcode, qtyReceived: 7, discountPct: 10, vatPct: 8, lineTotalBeforeVat: 10800,
+    });
+    expect(() => buildManualPOItems([{ ...rows[1], qtyOrdered: '0' }])).toThrow('số lượng');
+    expect(() => buildManualPOItems([{ ...rows[1], internalCode: 'DIFFERENT' }])).toThrow('đã có số lượng nhận');
+  });
+
+  it('preserves receipt quantities on revision by stable SKU and refuses unmatched received lines', () => {
+    const old = record({ status: 'partially_received', items: [poItem(1, 'SKU-A', 10, 2), poItem(2, 'SKU-B', 10, 7)] });
+    const merged = carryPOReceipts(old, [poItem(9, 'SKU-B', 12), poItem(10, 'SKU-A', 10)]);
+    expect(merged.status).toBe('partially_received');
+    expect(merged.items.map((row) => row.qtyReceived)).toEqual([7, 2]);
+    expect(() => carryPOReceipts(old, [poItem(1, 'OTHER', 10)])).toThrow('dữ liệu giao nhận cũ được giữ nguyên');
+  });
+
+  it('rejects concurrent normalized duplicate creation and later edit to a different PO number', async () => {
+    const manual = { poNumber: 'PO-98765401', vendorName: 'Synthetic QA vendor', deliveryDate: '2027-01-01', grandTotal: 9000, items: [poItem(1, 'SKU-A', 10)] };
+    const results = await Promise.allSettled([poService.createManualPO(manual), poService.createManualPO({ ...manual, poNumber: '98765401' })]);
+    expect(results.map((r) => r.status).sort()).toEqual(['fulfilled', 'rejected']);
+    const other = await poService.createManualPO({ ...manual, poNumber: '98765402' });
+    await expect(poService.updatePO(other.id, { poNumber: '#PO 98765401' })).rejects.toThrow('đã tồn tại');
+    expect((await idbGetById<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS, other.id))?.poNumber).toBe('98765402');
+  });
+
+  it('atomically persists source file with record and carries partial receipts through revised import', async () => {
+    const first = new File(['qa synthetic pdf 1'], 'original.pdf', { type: 'application/pdf' });
+    expect(await poService.importPOFiles([first])).toEqual({ created: 1, updated: 0, duplicates: 0, errors: 0 });
+    const [initial] = await idbGetAll<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS);
+    expect((await idbGetById<StoredPOFile>(STORES.PO_FILES, initial.fileRefId!))?.poId).toBe(initial.id);
+    await idbPut(STORES.PURCHASE_ORDERS, { ...initial, status: 'partially_received', items: initial.items.map((item, i) => ({ ...item, qtyReceived: i ? 7 : 2 })) });
+    const revised = new File(['qa synthetic pdf 2'], 'revision.pdf', { type: 'application/pdf' });
+    const result = await poService.importPOFiles([revised]);
+    expect(result.updated).toBe(1);
+    const current = await idbGetById<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS, initial.id);
+    expect(current?.status).toBe('partially_received');
+    expect(current?.items.map((row) => row.qtyReceived)).toEqual([7, 2]);
+    expect(await idbGetAll(STORES.PO_FILES)).toHaveLength(1);
+    expect((await idbGetById<StoredPOFile>(STORES.PO_FILES, current!.fileRefId!))?.name).toBe('revision.pdf');
+    fault.atomic = true;
+    const failed = await poService.importPOFiles([new File(['qa synthetic pdf 3'], 'revision.pdf')]);
+    expect(failed).toMatchObject({ created: 0, updated: 0, errors: 1 });
+    expect((await idbGetById<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS, initial.id))?.fileRefId).toBe(current?.fileRefId);
+    expect(await idbGetAll(STORES.PO_FILES)).toHaveLength(1);
+  });
+
+  it('does not delete POs or unassign them when folder transaction fails', async () => {
+    await idbPut(STORES.PURCHASE_ORDERS, record({ folderId: 'folder-1' }));
+    await idbPut(STORES.PO_FOLDERS, { id: 'folder-1', name: 'qa', createdAt: stamp, updatedAt: stamp });
+    fault.atomic = true;
+    await expect(poService.deleteFolder('folder-1')).rejects.toThrow('Injected quota failure');
+    expect((await idbGetById<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS, 'record-1'))?.folderId).toBe('folder-1');
+    expect(await idbGetById(STORES.PO_FOLDERS, 'folder-1')).toBeDefined();
+    fault.atomic = false;
+    await poService.deleteFolder('folder-1');
+    expect((await idbGetById<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS, 'record-1'))?.folderId).toBeNull();
+    expect(await idbGetById(STORES.PO_FOLDERS, 'folder-1')).toBeUndefined();
+  });
+
+  it('validates Vietnamese calendar dates and interprets VND thousands without converting fractional quantity', () => {
+    expect(normalizeVietnameseDate('31/02/2026')).toBe('');
+    expect(normalizeVietnameseDate('2026-99-99')).toBe('');
+    expect(normalizeVietnameseDate('29/02/2028')).toBe('2028-02-29');
+    expect(computePOStatus({ status: 'scheduled', deliveryDate: '2026-99-99' }, '2026-12-30')).toBe('scheduled');
+    expect(getVietnamTodayISO(new Date('2026-12-29T17:01:00.000Z'))).toBe('2026-12-30');
+    expect(parseMoneyNumber('36.900')).toBe(36900);
+    expect(parseMoneyNumber('36.900', 'scalar')).toBe(36.9);
+    expect(parseMoneyNumber('1.040.498,00')).toBe(1040498);
+    expect(parseMoneyNumber('1,040,498.00')).toBe(1040498);
+  });
+});

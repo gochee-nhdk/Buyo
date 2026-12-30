@@ -461,3 +461,113 @@ describe('Buyo Office Preview Engine: Word, Excel, PowerPoint & Benchmarks', () 
     expect(zoomed).toBeGreaterThan(computeExcelScrollLeft(visibleCols, colWidths, 5, 1, 400));
   });
 });
+
+describe('Note attachment routing and byte identity regressions', () => {
+  it('routes all engine-supported Office extensions through the same gate', async () => {
+    const { isOfficePreviewableExtension } = await import('./officeSecurity');
+    for (const ext of ['docx', 'docm', 'dotx', 'dotm', 'doc', 'rtf', 'xlsx', 'xlsm', 'xls', 'xlsb', 'csv', 'tsv', 'pptx', 'pptm', 'ppsx', 'potx', 'ppt']) {
+      expect(isOfficePreviewableExtension(ext), ext).toBe(true);
+    }
+    for (const ext of ['pdf', 'svg', 'zip', 'odt', 'ods', 'txt']) {
+      expect(isOfficePreviewableExtension(ext), ext).toBe(false);
+    }
+  });
+
+  it('previews modern Word and PowerPoint macro/template families without executing macros', async () => {
+    const doc = await buildSyntheticDocx({ includeMacro: true });
+    for (const ext of ['docx', 'docm', 'dotx', 'dotm']) {
+      const result = await loadOfficePreviewFromBuffer(doc, { filename: `qa.${ext}` });
+      expect(result.kind, ext).toBe('word');
+      if (result.kind === 'word') expect(result.hasMacros).toBe(true);
+    }
+    const ppt = await buildSyntheticPptx();
+    for (const ext of ['pptx', 'pptm', 'ppsx', 'potx']) {
+      const result = await loadOfficePreviewFromBuffer(ppt, { filename: `qa.${ext}` });
+      expect(result.kind, ext).toBe('powerpoint');
+      if (result.kind === 'powerpoint') expect(result.slides.length).toBe(1);
+    }
+    const wb = buildSyntheticXlsx({ sheetCount: 2 });
+    for (const ext of ['xlsx', 'xlsm']) {
+      const result = await loadOfficePreviewFromBuffer(wb, { filename: `qa.${ext}` });
+      expect(result.kind, ext).toBe('excel');
+    }
+    const rtf = new TextEncoder().encode('{\\rtf1\\ansi QA}').buffer;
+    const unsupported = await loadOfficePreviewFromBuffer(rtf, { filename: 'qa.rtf' });
+    expect(unsupported.kind).toBe('error');
+  });
+
+  it('separates files with identical names, lengths and first 512 KiB', async () => {
+    const { computeCacheKey } = await import('./officePreviewEngine');
+    const a = new Uint8Array(600 * 1024);
+    const b = new Uint8Array(a);
+    b[b.length - 1] = 1;
+    const ka = await computeCacheKey(a.buffer, 'same.xlsx', 'xlsx');
+    const kb = await computeCacheKey(b.buffer, 'same.xlsx', 'xlsx');
+    expect(ka).not.toBe(kb);
+    expect(await computeCacheKey(a.buffer, 'same.xlsx', 'xlsx')).toBe(ka);
+  });
+
+  it('retains the content identity while loading another workbook sheet', async () => {
+    const { computeCacheKey } = await import('./officePreviewEngine');
+    const buffer = buildSyntheticXlsx({ sheetCount: 2 });
+    const result = await loadOfficePreviewFromBuffer(buffer, { filename: 'qa.xlsx' });
+    expect(result.kind).toBe('excel');
+    if (result.kind !== 'excel') return;
+    expect(result.sourceCacheKey).toBe(await computeCacheKey(buffer, 'qa.xlsx', 'xlsx'));
+    const next = await loadExcelSheetOnDemand(result, 1, 'qa.xlsx');
+    expect(next.sourceCacheKey).toBe(result.sourceCacheKey);
+    expect(next.loadedSheets[1]?.name).toBe('Sheet_2');
+  });
+});
+
+describe('spreadsheet preview fidelity', () => {
+  it('does not show a made-up zero for a formula without cached result', async () => {
+    const original = buildSyntheticXlsx({ sheetCount: 1 });
+    const zip = await JSZip.loadAsync(original);
+    const filename = 'xl/worksheets/sheet1.xml';
+    const xml = await zip.file(filename)!.async('string');
+    const noCache = xml.replace(/(<c\b[^>]*\br="E2"[^>]*>[\s\S]*?<f[^>]*>[\s\S]*?<\/f>)[\s\S]*?<\/c>/, '$1<v></v></c>');
+    expect(noCache).not.toBe(xml);
+    zip.file(filename, noCache);
+    const buffer = await zip.generateAsync({ type: 'arraybuffer' });
+    const preview = await loadOfficePreviewFromBuffer(buffer, { filename: 'uncalculated.xlsx' });
+    expect(preview.kind).toBe('excel');
+    if (preview.kind !== 'excel') return;
+    const cell = preview.loadedSheets[0].rows[1][4];
+    expect(cell.f).toBe('C2*D2');
+    expect(cell.formulaCacheMissing).toBe(true);
+    expect(cell.v).toBe('-');
+    const { extractSheetFromWorkbook } = await import('./excelParser');
+    const cachedZero = extractSheetFromWorkbook(XLSX, { SheetNames: ['test'], Sheets: { test: { '!ref': 'A1', A1: { t: 'n', v: 0, f: '1-1' } } } }, 0).rows[0][0];
+    expect(cachedZero.formulaCacheMissing).toBeUndefined();
+    expect(cachedZero.v).toBe('0');
+  });
+
+  it('previews TSV as a table, preserving quoted values and tabs', async () => {
+    const text = 'Name\tQty\n"QA, item"\t15\n';
+    const preview = await loadOfficePreviewFromBuffer(new TextEncoder().encode(text).buffer, { filename: 'qa.tsv' });
+    expect(preview.kind).toBe('excel');
+    if (preview.kind === 'excel') {
+      expect(preview.loadedSheets[0].totalCols).toBe(2);
+      expect(preview.loadedSheets[0].rows[1][0].v).toBe('QA, item');
+      expect(preview.loadedSheets[0].rows[1][1].v).toBe('15');
+    }
+  });
+});
+
+describe('actual binary workbook formats', () => {
+  for (const ext of ['xls', 'xlsb'] as const) {
+    it(`renders ${ext} workbook data from its genuine binary format`, async () => {
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['QA binary', 'Value'], [ext, 12345]]), 'QA');
+      const written = XLSX.write(wb, { bookType: ext, type: 'array' });
+      const buffer: ArrayBuffer = written instanceof ArrayBuffer ? written : written.buffer;
+      const preview = await loadOfficePreviewFromBuffer(buffer, { filename: `qa.${ext}` });
+      expect(preview.kind).toBe('excel');
+      if (preview.kind === 'excel') {
+        expect(preview.loadedSheets[0].rows[0][0].v).toBe('QA binary');
+        expect(preview.loadedSheets[0].rows[1][1].v).toBe('12345');
+      }
+    });
+  }
+});

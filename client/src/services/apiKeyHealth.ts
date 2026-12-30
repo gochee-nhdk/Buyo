@@ -368,6 +368,14 @@ async function probeLocalhostDirect(cleanKey: string, baseUrl: string, signal?: 
   const startedAt = Date.now();
   const normalized = normalizeBaseUrl(baseUrl);
   const def = getProviderDefinition('custom');
+  if (typeof window !== 'undefined' && window.location?.protocol === 'https:' && !isLocalhostBaseUrl(window.location.origin)) {
+    return {
+      matched: false, status: 'network_error', provider: 'custom',
+      providerLabel: def.label, availableModels: [], capabilities: def.capabilities,
+      latencyMs: 0,
+      message: 'Phiên bản web HTTPS không hỗ trợ truy cập endpoint localhost theo chính sách bảo mật. Hãy chạy Buyo cục bộ và bật CORS cho Ollama/LM Studio.',
+    };
+  }
   try {
     const res = await fetch(`${normalized}/models`, {
       method: 'GET',
@@ -445,6 +453,18 @@ export async function discoverApiKeyRealtime(
 
   const stage1 = classifyKeyPrefix(cleanKey);
   const explicitProvider = options?.provider && isValidAIProvider(options.provider) ? options.provider : undefined;
+  if (!explicitProvider && !options?.baseUrl?.trim() && stage1.confidence !== 'exact') {
+    return {
+      matched: false,
+      status: 'invalid',
+      provider: null,
+      providerLabel: 'Chưa chọn nhà cung cấp',
+      availableModels: [],
+      capabilities: { text: false, vision: false, audio: false },
+      latencyMs: 0,
+      message: 'Tiền tố khóa không xác định duy nhất nhà cung cấp. Hãy chọn đúng nhà cung cấp trước khi kiểm tra; khóa chưa được gửi đi.',
+    };
+  }
 
   if ((!explicitProvider || explicitProvider === 'gemini') && !options?.baseUrl && cleanKey.startsWith('AIza')) {
     const controller = new AbortController();
@@ -695,6 +715,16 @@ export async function probeKeyRealtime(
     };
   }
 
+  const classified = classifyKeyPrefix(cleanKey);
+  if (!(options?.provider && isValidAIProvider(options.provider)) && !options?.baseUrl?.trim() && classified.confidence !== 'exact') {
+    return {
+      success: false,
+      status: 'invalid',
+      provider: classified.provider || 'gemini',
+      latencyMs: 0,
+      message: 'Hãy chọn đúng nhà cung cấp trước khi kiểm tra khóa API; khóa chưa được gửi đi.',
+    };
+  }
   const resolvedProvider: AIProvider =
     options?.provider && isValidAIProvider(options.provider)
       ? options.provider

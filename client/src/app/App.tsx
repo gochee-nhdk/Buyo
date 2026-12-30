@@ -21,7 +21,6 @@ import {
   decideWaitingWorkerAction,
   fetchLatestBuildId,
   isNewerBuildAvailable,
-  purgeAppShellCaches,
   queryWorkerBuildId,
   readAppBuildId,
 } from '@/lib/swUpdate';
@@ -329,30 +328,25 @@ function ServiceWorkerUpdater() {
         }
       };
 
-      // Clear all CacheStorage shell caches in parallel so reload fetches 100% fresh build assets
-      const cachePurgePromise = purgeAppShellCaches();
+      // The waiting worker has already validated its build-specific cache. Never
+      // delete that cache or the previous shell while activating an update.
 
       const targetWaiting = waitingWorker ?? activeReg?.waiting ?? null;
       if (targetWaiting && targetWaiting.state !== 'redundant') {
         try {
           targetWaiting.postMessage({ type: 'SKIP_WAITING' });
         } catch {
-          // Fallback below will still purge caches and reload
+          // Fallback below reloads if controllerchange does not arrive.
         }
         // Safety fallback if controllerchange never fires; spinner continues rotating until reload
-        reloadFallbackTimer = window.setTimeout(() => {
-          void cachePurgePromise.finally(triggerReload);
-        }, 1200);
+        reloadFallbackTimer = window.setTimeout(triggerReload, 1200);
         return;
       }
 
       // Detected early via /version.json before waiting SW finished installing:
-      // pull latest SW registration + clear CacheStorage, then reload cleanly.
+      // pull latest SW registration; network-first navigation fetches the new build.
       if (activeReg) {
-        await Promise.allSettled([
-          cachePurgePromise,
-          activeReg.update().catch(() => undefined),
-        ]);
+        await activeReg.update().catch(() => undefined);
         if (activeReg.waiting && activeReg.waiting.state !== 'redundant') {
           try {
             activeReg.waiting.postMessage({ type: 'SKIP_WAITING' });
@@ -360,8 +354,6 @@ function ServiceWorkerUpdater() {
           reloadFallbackTimer = window.setTimeout(triggerReload, 900);
           return;
         }
-      } else {
-        await cachePurgePromise;
       }
       finishReload();
     };
@@ -407,14 +399,14 @@ function ServiceWorkerUpdater() {
     const handleControllerChange = async () => {
       if (isDisposed || refreshing) return;
       if (userConfirmedReload) {
-        void purgeAppShellCaches().finally(triggerReload);
+        triggerReload();
         return;
       }
       const activeSwBuildId = await queryWorkerBuildId(navigator.serviceWorker.controller);
       if (isDisposed || refreshing) return;
       const action = decideControllerChangeAction(userConfirmedReload, appBuildId, activeSwBuildId);
       if (action === 'reload') {
-        void purgeAppShellCaches().finally(triggerReload);
+        triggerReload();
       } else if (action === 'prompt-reload') {
         showUpdateToast(() => {
           void applyCleanUpdate(null);

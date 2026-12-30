@@ -20,6 +20,8 @@ interface NoteStoreState {
   notes: QuickNoteItem[];
   loading: boolean;
   searchQuery: string;
+  noteSaveStatuses: Record<string, "saved" | "dirty" | "saving" | "error">;
+  markNoteDirty: (id: string) => void;
 
   // Actions
   loadNotes: () => Promise<void>;
@@ -62,6 +64,10 @@ export const useNoteStore = create<NoteStoreState>((set, get) => ({
   notes: [],
   loading: false,
   searchQuery: '',
+  noteSaveStatuses: {},
+  markNoteDirty: (id) => set((state) => state.noteSaveStatuses[id] === 'dirty' ? state : ({
+    noteSaveStatuses: { ...state.noteSaveStatuses, [id]: 'dirty' },
+  })),
 
   loadNotes: async () => {
     if (loadNotesPromise) return loadNotesPromise;
@@ -370,12 +376,12 @@ export const useNoteStore = create<NoteStoreState>((set, get) => ({
 
     set((state) => ({
       notes: state.notes.map((n) => (n.id === id ? optimistic : n)),
+      noteSaveStatuses: { ...state.noteSaveStatuses, [id]: 'saving' },
     }));
 
     // Asynchronously persist
     try {
       const updated = await noteService.saveNote({
-        ...current,
         ...sanitizedFields,
         id,
       });
@@ -391,6 +397,7 @@ export const useNoteStore = create<NoteStoreState>((set, get) => ({
         const updatedNotes = state.notes.map((n) => (n.id === id ? updated : n));
         return {
           notes: fields.pinned !== undefined ? noteService.sortNotes(updatedNotes) : updatedNotes,
+          noteSaveStatuses: state.noteSaveStatuses[id] === 'dirty' ? state.noteSaveStatuses : { ...state.noteSaveStatuses, [id]: 'saved' },
         };
       });
     } catch (err) {
@@ -398,6 +405,7 @@ export const useNoteStore = create<NoteStoreState>((set, get) => ({
       if (noteUpdateRevisions.get(id) === revision) {
         set((state) => ({
           notes: state.notes.map((n) => (n.id === id ? current : n)),
+          noteSaveStatuses: { ...state.noteSaveStatuses, [id]: 'error' },
         }));
       }
       console.error('Failed to persist note update:', err);
@@ -449,8 +457,11 @@ export const useNoteStore = create<NoteStoreState>((set, get) => ({
       nextActiveId = isChecklist ? (nextActiveChecklistId || nextActiveTextId) : (nextActiveTextId || nextActiveChecklistId);
     }
 
+    const remainingSaveStatuses = { ...get().noteSaveStatuses };
+    delete remainingSaveStatuses[id];
     set({
       notes: remaining,
+      noteSaveStatuses: remainingSaveStatuses,
       activeNoteId: nextActiveId,
       activeTextNoteId: nextActiveTextId,
       activeChecklistId: nextActiveChecklistId,

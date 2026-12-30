@@ -8,6 +8,7 @@ import { AccountItem } from '@/types/workspace';
 import { SFEye, SFEyeSlash, SFLockFill, SFGlobe } from 'sf-symbols-lib';
 import { AppleCheckbox } from '@/components/ui/AppleCheckbox';
 import toast from 'react-hot-toast';
+import { accountPasswordPatch } from './accountPasswordInput';
 
 interface AccountDrawerFormProps {
   isOpen: boolean;
@@ -108,7 +109,8 @@ export const AccountDrawerForm: React.FC<AccountDrawerFormProps> = ({
       await onSave({
         software: software.trim(),
         username: username.trim(),
-        password: password.trim(),
+        // Preserve exact credential bytes, and do not overwrite an unchanged/unavailable secret.
+        ...accountPasswordPatch(password, initialData),
         link: sanitizeUrl(link),
         note: note.trim(),
         stt: normalizedStt,

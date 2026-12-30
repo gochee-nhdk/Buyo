@@ -13,14 +13,14 @@ import {
 } from '@/types/workspace';
 import {
   idbGetAll,
-  idbBulkPut,
-  idbPut,
-  idbReplaceAllStoresAtomic,
+  idbMutateStoresAtomic,
+  withExclusiveStorageLock,
   idbSnapshotAllStores,
   notifyCrossTabStorageChange,
   STORES,
 } from './storage/indexedDb';
 import { sealSecret } from './localSecretVault';
+import { MASKED_ACCOUNT_PASSWORD_PLACEHOLDER, parseImportedAccountPassword } from './accountCredentialSemantics';
 import { dataService } from './dataService';
 import { noteService } from './noteService';
 import { useNoteStore } from '@/stores/note-store';
@@ -46,6 +46,7 @@ const MAX_EXCEL_ROWS_PER_SHEET = 50_000;
 const MAX_EXCEL_COLS = 100;
 const DANGEROUS_PROTO_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 export const DEFAULT_MASK_PASSWORDS = true;
+export { MASKED_ACCOUNT_PASSWORD_PLACEHOLDER, parseImportedAccountPassword } from './accountCredentialSemantics';
 export const LOCKED_NOTE_MASK_PLACEHOLDER = '[Ghi chú đã khóa bằng mã PIN]';
 export const ATTACHMENT_ONLY_NOTE_PLACEHOLDER =
   '[Ghi chú chứa ảnh/tệp đính kèm - dùng tệp .buyobackup để sao lưu đầy đủ]';
@@ -87,6 +88,17 @@ const norm = (str: any): string => {
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/[^a-z0-9]/g, '');
 };
+
+/** Shared workbook preview identities matching executeImport duplicate semantics. */
+function excelDuplicateKeys(dataset: ExcelTargetDataset, row: any): string[] {
+  if (dataset === 'LINK') {
+    return [`LINK:name:${norm(row.hangMuc)}`, ...(row.link ? [`LINK:url:${norm(row.link)}`] : [])];
+  }
+  if (dataset === 'ACCOUNT') return [`ACCOUNT:${norm(row.software)}:${norm(row.username)}`];
+  if (dataset === 'STORE') return [`STORE:${norm(row.storeCode)}`];
+  if (dataset === 'NOTE' || dataset === 'TODO') return [`${dataset}:${norm(row.title)}`];
+  return [];
+}
 
 // Sanitize cell input to prevent oversized payloads and control character glitches
 export const sanitizeCellInput = (val: any, maxLength = 1000): string => {
@@ -950,6 +962,7 @@ class ExcelService {
     const existingNotes = await idbGetAll<QuickNoteItem>(STORES.NOTES).catch(() => [] as QuickNoteItem[]);
 
     const sheets: SheetPreview[] = [];
+    const keysFromPreviousSheets = new Set<string>();
 
     for (const sheetName of workbook.SheetNames) {
       const worksheet = workbook.Sheets[sheetName];
@@ -972,6 +985,14 @@ class ExcelService {
         existingStores,
         existingNotes
       );
+      for (const row of preview.rows) {
+        const keys = excelDuplicateKeys(preview.targetDataset, row);
+        if (!row.isDuplicate && keys.some((key) => keysFromPreviousSheets.has(key))) {
+          row.isDuplicate = true;
+          preview.duplicateCount++;
+        }
+        for (const key of keys) keysFromPreviousSheets.add(key);
+      }
       sheets.push(preview);
     }
 
@@ -1134,7 +1155,12 @@ class ExcelService {
 
         const software = sanitizeCellInput(rawSoftware, 200);
         const username = sanitizeCellInput(rawUser, 200);
-        const password = sanitizeCellInput(rawPass, 300);
+        let password: string;
+        try { password = parseImportedAccountPassword(rawPass); } catch {
+          invalidCount++;
+          errors.push(`Dòng ${idx + 1}: Mật khẩu vượt quá độ dài hỗ trợ.`);
+          return;
+        }
         const rawLinkSanitized = sanitizeCellInput(rawLink, 1000);
         const link = rawLinkSanitized ? sanitizeUrl(rawLinkSanitized) : '';
         const note = sanitizeCellInput(colNote ? row[colNote] : '', 500);
@@ -1290,6 +1316,15 @@ class ExcelService {
       });
     }
 
+    const seenInSheet = new Set<string>();
+    for (const row of parsedRows) {
+      const keys = excelDuplicateKeys(targetDataset, row);
+      if (!row.isDuplicate && keys.some((key) => seenInSheet.has(key))) {
+        row.isDuplicate = true;
+        duplicateCount++;
+      }
+      for (const key of keys) seenInSheet.add(key);
+    }
     return {
       sheetName,
       targetDataset,
@@ -1313,42 +1348,40 @@ class ExcelService {
     importedNotes: number;
     importedTodos: number;
   }> {
-    // Capture atomic pre-import baseline (raw sealed records - NEVER unseal note/account passwords here! DATA-01)
-    const preSnapshot = await idbSnapshotAllStores([
-      STORES.LINKS,
-      STORES.ACCOUNTS,
-      STORES.STORES,
-      STORES.NOTES,
-    ]);
-    const existingLinks = (preSnapshot[STORES.LINKS] as LinkItem[]).map((x) => ({ ...x }));
-    const existingAccounts = (preSnapshot[STORES.ACCOUNTS] as AccountItem[]).map((x) => ({ ...x }));
-    const existingStores = (preSnapshot[STORES.STORES] as StoreItem[]).map((x) => ({ ...x }));
-    const existingNotes = (preSnapshot[STORES.NOTES] as QuickNoteItem[]).map((x) => ({ ...x }));
+    return withExclusiveStorageLock('buyo_workspace_mutation', async () => {
+      // Capture atomic pre-import baseline (raw sealed records - NEVER unseal note/account passwords here! DATA-01)
+      const preSnapshot = await idbSnapshotAllStores([
+        STORES.LINKS,
+        STORES.ACCOUNTS,
+        STORES.STORES,
+        STORES.NOTES,
+      ]);
+      const existingLinks = (preSnapshot[STORES.LINKS] as LinkItem[]).map((x) => ({ ...x }));
+      const existingAccounts = (preSnapshot[STORES.ACCOUNTS] as AccountItem[]).map((x) => ({ ...x }));
+      const existingStores = (preSnapshot[STORES.STORES] as StoreItem[]).map((x) => ({ ...x }));
+      const existingNotes = (preSnapshot[STORES.NOTES] as QuickNoteItem[]).map((x) => ({ ...x }));
 
-    const rollbackBaseline = {
-      [STORES.LINKS]: (preSnapshot[STORES.LINKS] as LinkItem[]).map((x) => ({ ...x })),
-      [STORES.ACCOUNTS]: (preSnapshot[STORES.ACCOUNTS] as AccountItem[]).map((x) => ({ ...x })),
-      [STORES.STORES]: (preSnapshot[STORES.STORES] as StoreItem[]).map((x) => ({ ...x })),
-      [STORES.NOTES]: (preSnapshot[STORES.NOTES] as QuickNoteItem[]).map((x) => ({ ...x })),
-    };
+      // Stage only changed records; commit every sheet in one transaction, not
+      // independent puts followed by an expensive full-store rollback.
+      const changedLinks = new Map<string, LinkItem>();
+      const changedAccounts = new Map<string, AccountItem>();
+      const changedStores = new Map<string, StoreItem>();
+      const changedNotes = new Map<string, QuickNoteItem>();
 
-    let importedLinks = 0;
-    let importedAccounts = 0;
-    let importedStores = 0;
-    let importedNotes = 0;
-    let importedTodos = 0;
+      let importedLinks = 0;
+      let importedAccounts = 0;
+      let importedStores = 0;
+      let importedNotes = 0;
+      let importedTodos = 0;
 
-    const now = new Date().toISOString();
+      const now = new Date().toISOString();
 
-    try {
       for (const sheet of sheets) {
         if (sheet.targetDataset === 'IGNORE' || !sheet.rows || sheet.rows.length === 0) {
           continue;
         }
 
         if (sheet.targetDataset === 'LINK') {
-          const linksToSave: LinkItem[] = [];
-
           for (const row of sheet.rows) {
             const existing = existingLinks.find(
               (l) => norm(l.hangMuc) === norm(row.hangMuc) || (row.link && norm(l.link) === norm(row.link))
@@ -1363,14 +1396,14 @@ class ExcelService {
                 existing.note = row.note || existing.note;
                 existing.category = row.category || existing.category;
                 existing.updatedAt = now;
-                await idbPut(STORES.LINKS, existing);
+                changedLinks.set(existing.id, existing);
                 importedLinks++;
                 continue;
               }
             }
 
             // Strategy is 'duplicate' or new record
-            linksToSave.push({
+            const created: LinkItem = {
               id: typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`,
               stt: row.stt,
               hangMuc: row.hangMuc,
@@ -1380,22 +1413,20 @@ class ExcelService {
               favorite: false,
               createdAt: now,
               updatedAt: now,
-            });
+            };
+            changedLinks.set(created.id, created);
+            existingLinks.push(created);
             importedLinks++;
           }
 
-          if (linksToSave.length > 0) {
-            await idbBulkPut(STORES.LINKS, linksToSave);
-          }
         } else if (sheet.targetDataset === 'ACCOUNT') {
-          const accsToSave: AccountItem[] = [];
-
           for (const row of sheet.rows) {
             const existing = existingAccounts.find(
               (a) => norm(a.software) === norm(row.software) && norm(a.username) === norm(row.username)
             );
 
-            const sealedPassword = row.password ? await sealSecret(row.password) : '';
+            const incomingPassword = parseImportedAccountPassword(row.password);
+            const sealedPassword = incomingPassword ? await sealSecret(incomingPassword) : '';
 
             if (existing) {
               if (strategy === 'skip') {
@@ -1407,13 +1438,13 @@ class ExcelService {
                 if (row.link) existing.link = row.link;
                 if (row.note) existing.note = row.note;
                 existing.updatedAt = now;
-                await idbPut(STORES.ACCOUNTS, existing);
+                changedAccounts.set(existing.id, existing);
                 importedAccounts++;
                 continue;
               }
             }
 
-            accsToSave.push({
+            const created: AccountItem = {
               id: typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`,
               stt: row.stt,
               software: row.software,
@@ -1423,16 +1454,13 @@ class ExcelService {
               note: row.note,
               createdAt: now,
               updatedAt: now,
-            });
+            };
+            changedAccounts.set(created.id, created);
+            existingAccounts.push(created);
             importedAccounts++;
           }
 
-          if (accsToSave.length > 0) {
-            await idbBulkPut(STORES.ACCOUNTS, accsToSave);
-          }
         } else if (sheet.targetDataset === 'STORE') {
-          const storesToSave: StoreItem[] = [];
-
           for (const row of sheet.rows) {
             const existing = existingStores.find(
               (s) => norm(s.storeCode) === norm(row.storeCode)
@@ -1446,13 +1474,13 @@ class ExcelService {
                 if (row.googleMaps) existing.googleMaps = row.googleMaps;
                 if (row.type) existing.type = row.type;
                 existing.updatedAt = now;
-                await idbPut(STORES.STORES, existing);
+                changedStores.set(existing.id, existing);
                 importedStores++;
                 continue;
               }
             }
 
-            storesToSave.push({
+            const created: StoreItem = {
               id: typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`,
               storeCode: row.storeCode,
               address: row.address,
@@ -1460,17 +1488,14 @@ class ExcelService {
               type: row.type,
               createdAt: now,
               updatedAt: now,
-            });
+            };
+            changedStores.set(created.id, created);
+            existingStores.push(created);
             importedStores++;
           }
 
-          if (storesToSave.length > 0) {
-            await idbBulkPut(STORES.STORES, storesToSave);
-          }
         } else if (sheet.targetDataset === 'NOTE' || sheet.targetDataset === 'TODO') {
           const isTodo = sheet.targetDataset === 'TODO';
-          const notesToSave: QuickNoteItem[] = [];
-
           for (const row of sheet.rows) {
             const existing = existingNotes.find(
               (n) => (n.noteType === 'checklist') === isTodo && norm(n.title) === norm(row.title)
@@ -1492,9 +1517,13 @@ class ExcelService {
                 // Never overwrite locked note content with masked placeholder and preserve existing sealed password ciphertext
                 const isPlaceholderBody =
                   row.content === LOCKED_NOTE_MASK_PLACEHOLDER ||
+                  row.content === ATTACHMENT_ONLY_NOTE_PLACEHOLDER ||
                   row.checklistContent === LOCKED_NOTE_MASK_PLACEHOLDER;
+                // A normal Excel export flattens rich text. A round trip with
+                // unchanged visible text must not destroy inline HTML/media.
+                const unchangedNoteBody = !isTodo && row.content === formatNotePlainContentForExcel(existing);
                 existing.title = row.title;
-                if (!isPlaceholderBody) {
+                if (!isPlaceholderBody && !unchangedNoteBody) {
                   if (isTodo) {
                     existing.checklistContent = row.checklistContent || existing.checklistContent;
                   } else {
@@ -1505,14 +1534,14 @@ class ExcelService {
                 existing.color = row.color || existing.color;
                 existing.pinned = Boolean(row.pinned);
                 existing.updatedAt = now;
-                await idbPut(STORES.NOTES, existing);
+                changedNotes.set(existing.id, existing);
                 if (isTodo) importedTodos++;
                 else importedNotes++;
                 continue;
               }
             }
 
-            notesToSave.push({
+            const created: QuickNoteItem = {
               id:
                 typeof crypto !== 'undefined' && crypto.randomUUID
                   ? crypto.randomUUID()
@@ -1526,43 +1555,41 @@ class ExcelService {
               pinned: Boolean(row.pinned),
               createdAt: now,
               updatedAt: now,
-            });
+            };
+            changedNotes.set(created.id, created);
+            existingNotes.push(created);
             if (isTodo) importedTodos++;
             else importedNotes++;
           }
 
-          if (notesToSave.length > 0) {
-            await idbBulkPut(STORES.NOTES, notesToSave);
-          }
         }
       }
-    } catch (importErr) {
-      try {
-        await idbReplaceAllStoresAtomic(rollbackBaseline);
-      } catch (rbErr) {
-        console.error('[ExcelService] Rollback after import error failed:', rbErr);
+      await idbMutateStoresAtomic({
+        [STORES.LINKS]: { puts: [...changedLinks.values()] },
+        [STORES.ACCOUNTS]: { puts: [...changedAccounts.values()] },
+        [STORES.STORES]: { puts: [...changedStores.values()] },
+        [STORES.NOTES]: { puts: [...changedNotes.values()] },
+      });
+
+      if (importedNotes > 0 || importedTodos > 0) {
+        try {
+          const refreshedNotes = await idbGetAll<QuickNoteItem>(STORES.NOTES);
+          noteService.saveLocalStorageNotesDirect(refreshedNotes);
+          await useNoteStore.getState().loadNotes();
+        } catch (err) { logRecoveredError('excelService', err); }
       }
-      throw importErr;
-    }
 
-    if (importedNotes > 0 || importedTodos > 0) {
-      try {
-        const refreshedNotes = await idbGetAll<QuickNoteItem>(STORES.NOTES);
-        noteService.saveLocalStorageNotesDirect(refreshedNotes);
-        await useNoteStore.getState().loadNotes();
-      } catch (err) { logRecoveredError('excelService', err); }
-    }
+      notifyCrossTabStorageChange(['links', 'accounts', 'stores', 'notes']);
 
-    notifyCrossTabStorageChange(['links', 'accounts', 'stores', 'notes']);
+      await dataService.logActivity(
+        'import',
+        'ALL',
+        'import-excel',
+        `Import Excel hoàn tất: ${importedLinks} links, ${importedAccounts} tài khoản, ${importedStores} cửa hàng, ${importedNotes} ghi chú, ${importedTodos} to-do`
+      );
 
-    await dataService.logActivity(
-      'import',
-      'ALL',
-      'import-excel',
-      `Import Excel hoàn tất: ${importedLinks} links, ${importedAccounts} tài khoản, ${importedStores} cửa hàng, ${importedNotes} ghi chú, ${importedTodos} to-do`
-    );
-
-    return { importedLinks, importedAccounts, importedStores, importedNotes, importedTodos };
+      return { importedLinks, importedAccounts, importedStores, importedNotes, importedTodos };
+    });
   }
 
   // ==================== EXPORT EXCEL (APPLE HIG EXECUTIVE STANDARD) ====================
@@ -1616,7 +1643,7 @@ class ExcelService {
         STT: item.stt ?? idx + 1,
         'Phần mềm': shieldFormula(item.software),
         'Tên đăng nhập': shieldFormula(item.username),
-        'Mật khẩu': shieldFormula(maskPasswords ? '••••••••' : (item.password || '')),
+        'Mật khẩu': shieldFormula(maskPasswords ? MASKED_ACCOUNT_PASSWORD_PLACEHOLDER : (item.password || '')),
         'Đường dẫn': shieldFormula(item.link || ''),
         'Ghi chú': shieldFormula(item.note || ''),
       }));
@@ -1962,7 +1989,7 @@ class ExcelService {
       STT: item.stt ?? idx + 1,
       'Phần mềm': shieldFormula(item.software),
       'Tên đăng nhập': shieldFormula(item.username),
-      'Mật khẩu': shieldFormula(maskPasswords ? '••••••••' : (item.password || '')),
+      'Mật khẩu': shieldFormula(maskPasswords ? MASKED_ACCOUNT_PASSWORD_PLACEHOLDER : (item.password || '')),
       'Đường dẫn': shieldFormula(item.link || ''),
       'Ghi chú': shieldFormula(item.note || ''),
     }));

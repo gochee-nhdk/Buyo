@@ -1,5 +1,6 @@
 const BUILD_ID = '__BUILD_ID__';
 const CACHE_NAME = 'buyo-shell-' + BUILD_ID;
+const BUILD_CORE_ASSETS = /* __PRECACHE_ASSETS__ */ [];
 const MAX_CACHE_ENTRIES = 100;
 const APP_SHELL_URLS = [
   '/',
@@ -22,7 +23,7 @@ const APP_SHELL_URLS = [
   '/logo-circle.png',
   '/theme-init.js',
 ];
-const PROTECTED_SHELL_PATHS = new Set(APP_SHELL_URLS);
+const PROTECTED_SHELL_PATHS = new Set([...APP_SHELL_URLS, ...BUILD_CORE_ASSETS]);
 
 function isCacheableStaticPath(pathname) {
   return (
@@ -30,7 +31,8 @@ function isCacheableStaticPath(pathname) {
     pathname.startsWith('/assets/') ||
     pathname.startsWith('/fonts/') ||
     pathname.startsWith('/icons/') ||
-    pathname.startsWith('/ocr/')
+    pathname.startsWith('/ocr/') ||
+    pathname.startsWith('/pdfjs/')
   );
 }
 
@@ -62,14 +64,31 @@ const CORE_SHELL_URLS = [
 ];
 
 self.addEventListener('install', (event) => {
-  // Fast-install critical shell only (<150ms) so updates surface immediately;
-  // brand icons & hashed assets are cached lazily on fetch while still protected in PROTECTED_SHELL_PATHS.
-  event.waitUntil(
-    caches
-      .open(CACHE_NAME)
-      .then((cache) => Promise.allSettled(CORE_SHELL_URLS.map((url) => cache.add(url))))
-      .catch(() => {})
-  );
+  // A new worker may not activate until the complete required shell is cached.
+  // Keep the old worker/cache intact if the network or storage fails mid-install.
+  event.waitUntil((async () => {
+    try {
+      const cache = await caches.open(CACHE_NAME);
+      const required = [...new Set([...CORE_SHELL_URLS, ...BUILD_CORE_ASSETS])];
+      const results = await Promise.allSettled(required.map(async (url) => {
+        const res = await fetch(url, { cache: 'reload' });
+        if (!res.ok || (url.startsWith('/assets/') && /text\/html/i.test(res.headers.get('content-type') || ''))) {
+          throw new Error('Incomplete application shell: ' + url);
+        }
+        if ((url === '/' || url === '/index.html') && /^[0-9a-f]{12}$/.test(BUILD_ID)) {
+          const html = await res.clone().text();
+          if (!html.includes(`content="${BUILD_ID}"`) && !html.includes(`content='${BUILD_ID}'`)) {
+            throw new Error('Application shell does not match service worker build');
+          }
+        }
+        await cache.put(url, res);
+      }));
+      if (results.some((result) => result.status === 'rejected')) throw new Error('Incomplete application shell');
+    } catch (err) {
+      await caches.delete(CACHE_NAME).catch(() => {});
+      throw err;
+    }
+  })());
 });
 
 self.addEventListener('message', (event) => {
@@ -104,17 +123,15 @@ async function purgePoisonedAssetEntries(cacheName) {
 }
 
 self.addEventListener('activate', (event) => {
-  const cleanOldCaches = caches
-    .keys()
-    .then((keys) =>
-      Promise.all(
-        keys
-          .filter((k) => k !== CACHE_NAME && !k.startsWith('buyo-neural-ocr-'))
-          .map((k) => caches.delete(k))
-      )
-    )
-    .then(() => purgePoisonedAssetEntries(CACHE_NAME))
-    .catch(() => {});
+  const cleanOldCaches = caches.keys().then(async (keys) => {
+    // Preserve the immediately previous shell for open older tabs; CacheStorage
+    // key order is creation order, build identifiers themselves are not sorted.
+    const previous = keys.filter((key) => key.startsWith('buyo-shell-') && key !== CACHE_NAME).at(-1);
+    await Promise.all(keys
+      .filter((key) => key.startsWith('buyo-shell-') && key !== CACHE_NAME && key !== previous)
+      .map((key) => caches.delete(key)));
+    await purgePoisonedAssetEntries(CACHE_NAME);
+  }).catch(() => {});
 
   const enableNavPreload = self.registration.navigationPreload
     ? self.registration.navigationPreload.enable().catch(() => {})
@@ -140,16 +157,13 @@ self.addEventListener('fetch', (event) => {
         try {
           const preloaded = await Promise.resolve(event.preloadResponse).catch(() => undefined);
           const res = preloaded || (await fetch(req, { cache: 'no-cache' }));
-          if (res && res.ok) {
-            const copy = res.clone();
-            caches
-              .open(CACHE_NAME)
-              .then((cache) => cache.put('/index.html', copy))
-              .catch(() => {});
-          }
-          return res;
+          if (res && res.ok) return res;
+          // Do not overwrite the validated build-specific HTML with HTML from a
+          // newer deployment while a previous worker is still active.
+          if (res && res.status < 500) return res;
+          return (await (await caches.open(CACHE_NAME)).match('/index.html')) || res || Response.error();
         } catch {
-          return (await caches.match('/index.html')) || Response.error();
+          return (await (await caches.open(CACHE_NAME)).match('/index.html')) || Response.error();
         }
       })()
     );
@@ -165,7 +179,7 @@ self.addEventListener('fetch', (event) => {
         if (cached) {
           const cachedType = (cached.headers.get('content-type') || '').toLowerCase();
           if (!cachedType.includes('text/html')) return cached;
-          caches.open(CACHE_NAME).then((cache) => cache.delete(req)).catch(() => {});
+          event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.delete(req)).catch(() => {}));
         }
         return fetch(req)
           .then((res) => {
@@ -175,10 +189,10 @@ self.addEventListener('fetch', (event) => {
               return Response.error();
             }
             const copy = res.clone();
-            caches
+            event.waitUntil(caches
               .open(CACHE_NAME)
               .then((cache) => cache.put(req, copy).then(() => trimCache(CACHE_NAME, MAX_CACHE_ENTRIES)))
-              .catch(() => {});
+              .catch(() => {}));
             return res;
           })
           .catch(() => Response.error());
@@ -197,10 +211,10 @@ self.addEventListener('fetch', (event) => {
         .then((res) => {
           if (res && res.ok) {
             const copy = res.clone();
-            caches
+            event.waitUntil(caches
               .open(CACHE_NAME)
               .then((cache) => cache.put(req, copy).then(() => trimCache(CACHE_NAME, MAX_CACHE_ENTRIES)))
-              .catch(() => {});
+              .catch(() => {}));
           }
           return res;
         })
@@ -213,17 +227,22 @@ self.addEventListener('fetch', (event) => {
     caches.match(req).then((cached) => {
       const fetchPromise = fetch(req)
         .then((res) => {
-          if (res && res.ok) {
+          if (res && res.ok && !/text\/html/i.test(res.headers.get('content-type') || '')) {
             const copy = res.clone();
-            caches
+            event.waitUntil(caches
               .open(CACHE_NAME)
               .then((cache) => cache.put(req, copy).then(() => trimCache(CACHE_NAME, MAX_CACHE_ENTRIES)))
-              .catch(() => {});
+              .catch(() => {}));
+            return res;
           }
-          return res;
+          return cached || Response.error();
         })
         .catch(() => cached || Response.error());
-      return cached || fetchPromise;
+      if (cached) {
+        event.waitUntil(fetchPromise.catch(() => {}));
+        return cached;
+      }
+      return fetchPromise;
     })
   );
 });

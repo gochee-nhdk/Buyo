@@ -1,10 +1,13 @@
 import { sealSecret, unsealSecret } from './localSecretVault';
+import { parseImportedAccountPassword } from './accountCredentialSemantics';
+import { sanitizeUrl } from '@/lib/sanitizeHtml';
 import {
   idbCount,
   idbGetAll,
   idbGetById,
   idbPut,
   idbBulkPut,
+  idbMutateStoresAtomic,
   idbDelete,
   idbClearAll,
   getActiveUserId,
@@ -47,6 +50,17 @@ const isCloudWorkspacePendingInit = (): boolean => {
   if (!uid || typeof localStorage === 'undefined') return false;
   return localStorage.getItem(`fm_workspace_initialized_${uid}`) !== 'true';
 };
+
+export const WORKSPACE_SEARCH_CHANGED_EVENT = 'buyo:workspace-search-changed';
+
+/** Notify local-search cache and other tabs only after data commits. */
+export function announceWorkspaceMutation(domains: string[]): void {
+  if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function' && typeof CustomEvent !== 'undefined') {
+    try { window.dispatchEvent(new CustomEvent(WORKSPACE_SEARCH_CHANGED_EVENT, { detail: { domains } })); }
+    catch (err) { logRecoveredError('dataService', err); }
+  }
+  notifyCrossTabStorageChange(domains);
+}
 
 class DataService {
   private initialized = false;
@@ -99,6 +113,56 @@ class DataService {
     return this.initPromise;
   }
 
+  /**
+   * Recheck persisted duplicate keys during commit; prepare/seal every row
+   * before an atomic write so a failed paste is safe to retry.
+   */
+  async importQuickPasteRows(
+    tab: 'accounts' | 'links' | 'stores',
+    rows: readonly string[][],
+    skipDuplicates: boolean
+  ): Promise<{ created: number; skipped: number }> {
+    await this.ensureInitialized();
+    return withExclusiveStorageLock('buyo_workspace_mutation', async () => {
+      const storeName = tab === 'accounts' ? STORES.ACCOUNTS : tab === 'links' ? STORES.LINKS : STORES.STORES;
+      const existing = await idbGetAll<AccountItem | LinkItem | StoreItem>(storeName);
+      const keyFor = (row: AccountItem | LinkItem | StoreItem): string =>
+        'software' in row
+          ? JSON.stringify([row.software.trim().toLowerCase(), row.username.trim().toLowerCase()])
+          : 'hangMuc' in row
+          ? JSON.stringify([row.hangMuc.trim().toLowerCase(), (row.link || '').trim().toLowerCase()])
+          : row.storeCode.trim().toUpperCase();
+      const seen = new Set(existing.map(keyFor));
+      const incoming: Array<AccountItem | LinkItem | StoreItem> = [];
+      let skipped = 0;
+      const now = new Date().toISOString();
+      for (const cols of rows) {
+        const first = (cols[0] || '').trim();
+        const second = (cols[1] || '').trim();
+        if (!first || !second) throw new Error('Dòng dữ liệu dán nhanh không hợp lệ.');
+        const base = { id: generateId(), createdAt: now, updatedAt: now };
+        const item: AccountItem | LinkItem | StoreItem = tab === 'accounts'
+          ? { ...base, software: first, username: second, link: sanitizeUrl(cols[3] || ''), note: (cols[4] || '').trim() }
+          : tab === 'links'
+          ? { ...base, hangMuc: first, link: sanitizeUrl(second), category: (cols[2] || '').trim() || 'Chung', note: (cols[3] || '').trim(), favorite: false }
+          : { ...base, storeCode: first.toUpperCase(), address: second, googleMaps: sanitizeUrl(cols[2] || ''), type: (cols[3] || '').trim() || 'Standard' };
+        const key = keyFor(item);
+        if (skipDuplicates && seen.has(key)) { skipped++; continue; }
+        if ('software' in item) {
+          const password = parseImportedAccountPassword(cols[2]);
+          item.password = password ? await sealSecret(password) : '';
+        }
+        seen.add(key);
+        incoming.push(item);
+      }
+      if (incoming.length > 0) {
+        await idbMutateStoresAtomic({ [storeName]: { puts: incoming } });
+        void this.logActivity('import', 'ALL', 'quick-paste', `Đã dán nhanh ${incoming.length} dòng.`);
+      }
+      return { created: incoming.length, skipped };
+    });
+  }
+
   // ==================== ACTIVITY LOG ====================
   // Note: NEVER pass password into details or log records!
   private activityWritesSincePrune = 0;
@@ -119,6 +183,10 @@ class DataService {
     recordId: string,
     details: string
   ): Promise<void> {
+    if (action !== 'export') {
+      const domain = dataset === 'LINK' ? 'links' : dataset === 'ACCOUNT' ? 'accounts' : dataset === 'STORE' ? 'stores' : 'all';
+      announceWorkspaceMutation([domain]);
+    }
     try {
       const activity: ActivityLogItem = {
         id: generateId(),
@@ -213,6 +281,7 @@ class DataService {
       updatedAt: new Date().toISOString(),
     }));
     await idbBulkPut(STORES.LINKS, updated);
+    announceWorkspaceMutation(['links']);
     autoBackupManager.scheduleSync();
   }
 
@@ -261,6 +330,7 @@ class DataService {
       })
     );
     await idbBulkPut(STORES.ACCOUNTS, updated);
+    announceWorkspaceMutation(['accounts']);
     autoBackupManager.scheduleSync();
   }
 
@@ -341,6 +411,7 @@ class DataService {
       updatedAt: new Date().toISOString(),
     }));
     await idbBulkPut(STORES.STORES, updated);
+    announceWorkspaceMutation(['stores']);
     autoBackupManager.scheduleSync();
   }
 

@@ -51,16 +51,17 @@ import { ErrorBoundary } from '@/components/ui/ErrorBoundary';
 import { useNoteStore } from '@/stores/note-store';
 import { QuickNoteItem, NoteImageAttachment } from '@/types/workspace';
 import { reminderService, playAppleChime } from '@/services/reminderService';
-import { cleanupOrphanedAttachments } from '@/services/noteService';
 import {
   compressImageFile,
   copyImageToClipboard,
+  InlineImageUnsupportedError,
 } from '@/services/noteImageService';
 import {
   IMAGE_FILE_ACCEPT,
   DOCUMENT_FILE_ACCEPT,
   partitionImageSelection,
   partitionDocumentSelection,
+  isImageFile,
 } from './quick-note/quickNoteMediaValidation';
 import { QuickNoteVoiceBar } from './quick-note/QuickNoteVoiceBar';
 import { useVoiceDictation } from '@/hooks/useVoiceDictation';
@@ -149,6 +150,13 @@ import { sanitizeNoteHTML } from '@/lib/sanitizeHtml';
 import toast from 'react-hot-toast';
 
 import {
+  bindNoteImageElements,
+  deleteNoteImageById,
+  isRenderableNoteImageUrl,
+  noteImageById,
+  updateNoteImageById,
+} from './quick-note/noteImageIdentity';
+import {
   COLOR_MAP,
   getNoteAccentCssVars,
   getNoteBackgroundClassName,
@@ -160,7 +168,6 @@ import {
   formatReminderBadge,
   playPopSound,
   cleanChecklistText,
-  normalizeChecklistDraft,
   formatWritingToolResultHtml,
   formatWritingToolPlainText,
   convertTextToNoteBlocks,
@@ -169,7 +176,8 @@ import {
   generateFileCardHtml,
   ensureHtml,
   extractPlainText,
-  removeAttachmentFromHtml,
+  matchesNoteSearch,
+  isWritingDraftContextCurrent,
 } from './quick-note/noteHelpers';
 import {
   NOTE_TEXT_COLORS,
@@ -189,21 +197,33 @@ import {
 import { detectMarkdown, convertMarkdownToNoteHtml } from './quick-note/noteMarkdown';
 import { dataUrlToBlob } from './quick-note/documentParsers';
 import type { OfficePreviewResult } from '@/services/officePreview/types';
+import { isOfficePreviewableExtension } from '@/services/officePreview/officeSecurity';
+import { isCurrentFileCard, removeOneFileCard } from './quick-note/fileCardIdentity';
 import { logRecoveredError } from '@/lib/logger';
 
-const OFFICE_PREVIEWABLE_EXTENSIONS = new Set([
-  'xlsx',
-  'xls',
-  'csv',
-  'tsv',
-  'docx',
-  'pptx',
-  'odt',
-  'ods',
-]);
-const isOfficePreviewableExtension = (ext: string): boolean =>
-  OFFICE_PREVIEWABLE_EXTENSIONS.has(ext.toLowerCase());
-
+// Every insertion represents its own occurrence, even for identical image bytes.
+const prepareNoteImage = async (
+  file: File,
+  fallbackName: string,
+): Promise<{ image?: NoteImageAttachment; html: string; originalOnly: boolean }> => {
+  const name = file.name || fallbackName;
+  try {
+    const { dataUrl, size } = await compressImageFile(file);
+    const image: NoteImageAttachment = {
+      id: 'img_' + crypto.randomUUID(),
+      url: dataUrl,
+      name,
+      size,
+      createdAt: new Date().toISOString(),
+    };
+    return { image, html: generateInlineImageHtml(dataUrl, name, image.id), originalOnly: false };
+  } catch (err) {
+    if (!(err instanceof InlineImageUnsupportedError)) throw err;
+    const { id, sizeStr } = await attachmentService.saveAttachment(file, name);
+    const ext = name.split('.').pop()?.toLowerCase() || '';
+    return { html: generateFileCardHtml(id, name, ext, sizeStr), originalOnly: true };
+  }
+};
 
 export const QuickNoteWindow: React.FC = () => {
   const {
@@ -247,6 +267,7 @@ export const QuickNoteWindow: React.FC = () => {
       changeNoteAppearanceNote: s.changeNoteAppearanceNote,
     }))
   );
+  const persistedSaveStatus = useNoteStore((state) => activeNoteId ? state.noteSaveStatuses[activeNoteId] ?? 'saved' : 'saved');
   const windowPresence = useAnimatedPresence(isOpen, motionTokens.duration.exit);
 
   const [noteToDelete, setNoteToDelete] = useState<{ id: string; title: string } | null>(null);
@@ -767,6 +788,9 @@ export const QuickNoteWindow: React.FC = () => {
   const lastEditorRangeRef = useRef<Range | null>(null);
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const titleDebounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const saveStatus = persistedSaveStatus === 'saved' && (titleDebounceTimerRef.current || debounceTimerRef.current)
+    ? 'dirty'
+    : persistedSaveStatus;
   const charCountSpanRef = useRef<HTMLSpanElement | null>(null);
   const [hiddenZaloPhones] = useState<Set<string>>(() => {
     try {
@@ -787,6 +811,7 @@ export const QuickNoteWindow: React.FC = () => {
   const [isDraggingFile, setIsDraggingFile] = useState(false);
   const dropOverlayPresence = useAnimatedPresence(isDraggingFile, motionTokens.duration.exit);
   const [lightboxImage, setLightboxImage] = useState<NoteImageAttachment | null>(null);
+  const lightboxOwnerNoteIdRef = useRef<string | null>(null);
   const lightboxPresence = useAnimatedPresence(Boolean(lightboxImage), 220);
   const lastLightboxImageRef = useRef<NoteImageAttachment | null>(null);
   if (lightboxImage) {
@@ -901,6 +926,8 @@ export const QuickNoteWindow: React.FC = () => {
     size: string;
   } | null>(null);
   const lastFilePreviewModalRef = useRef<typeof filePreviewModal>(null);
+  // The exact card clicked to open preview. Do not infer an occurrence by filename or URL.
+  const filePreviewTargetRef = useRef<{ badge: HTMLElement; noteId: string } | null>(null);
   if (filePreviewModal) {
     lastFilePreviewModalRef.current = filePreviewModal;
   }
@@ -929,7 +956,7 @@ export const QuickNoteWindow: React.FC = () => {
   const cameraInputRef = useRef<HTMLInputElement>(null);
   const attachmentInputRef = useRef<HTMLInputElement>(null);
   const reattachInputRef = useRef<HTMLInputElement>(null);
-  const pendingReattachTargetRef = useRef<{ oldFileId: string; name: string; ext: string; sizeStr: string } | null>(null);
+  const pendingReattachTargetRef = useRef<{ badge: HTMLElement; noteId: string; oldFileId: string; ext: string } | null>(null);
   const pendingAttachmentActionRef = useRef<Set<string>>(new Set());
 
 
@@ -943,6 +970,10 @@ export const QuickNoteWindow: React.FC = () => {
     title: string;
     result: string;
     usedGemini: boolean;
+    needsApiKey?: boolean;
+    dictionaryOnly?: boolean;
+    noteId: string;
+    sourceHtml: string;
     isSelectionOnly: boolean;
     originalText: string;
   } | null>(null);
@@ -1296,7 +1327,8 @@ export const QuickNoteWindow: React.FC = () => {
   // ──────── Image, Camera, File & Voice Dictation Handlers ────────
   const handleInsertImageFiles = useCallback(
     async (files: File[]) => {
-      if (!files.length || !activeNote) return;
+      if (!files.length || !activeNote || isNoteLocked) return;
+      const targetNoteId = activeNote.id;
       if (editorMode === 'checklist') {
         toast('Chế độ To-do chỉ quản lý việc cần làm, vui lòng chuyển sang Ghi chú để chèn hình ảnh.', { id: 'note-img-mode' });
         return;
@@ -1312,26 +1344,21 @@ export const QuickNoteWindow: React.FC = () => {
         const newAttachments: NoteImageAttachment[] = [];
         let combinedHtml = '';
 
+        const originalOnlyNames: string[] = [];
         for (let i = 0; i < validImages.length; i += 1) {
           const file = validImages[i];
-          const { dataUrl, size } = await compressImageFile(file);
-          const att: NoteImageAttachment = {
-            id: 'img_' + Date.now().toString(36) + '_' + Math.random().toString(36).substring(2, 7),
-            url: dataUrl,
-            name: file.name || `Anh_${(activeNote.images?.length || 0) + newAttachments.length + 1}.jpg`,
-            size,
-            createdAt: new Date().toISOString(),
-          };
-          newAttachments.push(att);
-          combinedHtml += generateInlineImageHtml(dataUrl, att.name || 'Hình ảnh');
+          const prepared = await prepareNoteImage(file, `Anh_${i + 1}.jpg`);
+          if (prepared.image) newAttachments.push(prepared.image);
+          if (prepared.originalOnly) originalOnlyNames.push(file.name);
+          combinedHtml += prepared.html;
         }
 
-        if (newAttachments.length > 0) {
+        if (combinedHtml && activeNoteIdRef.current === targetNoteId) {
           const updatedHtml = insertHtmlIntoEditor(combinedHtml, { skipSave: true });
-          const currentImages = activeNote.images || [];
+          const currentImages = useNoteStore.getState().notes.find((note) => note.id === targetNoteId)?.images || [];
           const nextImages = [...currentImages, ...newAttachments];
 
-          await updateActiveNote({
+          await updateNote(targetNoteId, {
             content: updatedHtml,
             images: nextImages,
           });
@@ -1341,13 +1368,14 @@ export const QuickNoteWindow: React.FC = () => {
             { immediate: true }
           );
 
+          if (originalOnlyNames.length) toast(`Đã lưu tệp gốc (không hiển thị nội tuyến): ${originalOnlyNames.join(', ')}`, { id: 'note-image-original-only', duration: 5000 });
           playAppleChime();
         }
       } catch (err: any) {
         toast.error(err.message || 'Lỗi khi nạp ảnh', { id: 'note-img-process' });
       }
     },
-    [activeNote, editorMode, insertHtmlIntoEditor, updateActiveNote, triggerPrefetchImagesLiveText]
+    [activeNote, editorMode, isNoteLocked, insertHtmlIntoEditor, updateNote, triggerPrefetchImagesLiveText]
   );
 
   const handlePickImages = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -1373,7 +1401,8 @@ export const QuickNoteWindow: React.FC = () => {
   // Strictly non-image document attachments (PDF, Word, Excel, ZIP, Text, etc.)
   const handlePickFiles = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files ? Array.from(e.target.files) : [];
-    if (files.length === 0 || !activeNote) return;
+    if (files.length === 0 || !activeNote || isNoteLocked) return;
+    const targetNoteId = activeNote.id;
 
     if (editorMode === 'checklist') {
       toast('Chế độ To-do chỉ quản lý việc cần làm, vui lòng chuyển sang Ghi chú để đính kèm tệp tin.', { id: 'note-file-mode' });
@@ -1398,9 +1427,9 @@ export const QuickNoteWindow: React.FC = () => {
         combinedHtml += generateFileCardHtml(id, file.name, ext, sizeStr);
       }
 
-      if (combinedHtml) {
+      if (combinedHtml && activeNoteIdRef.current === targetNoteId) {
         const updatedHtml = insertHtmlIntoEditor(combinedHtml, { skipSave: true });
-        await updateActiveNote({ content: updatedHtml });
+        await updateNote(targetNoteId, { content: updatedHtml });
         playAppleChime();
       }
     } catch (err: any) {
@@ -1410,10 +1439,11 @@ export const QuickNoteWindow: React.FC = () => {
     }
   };
 
+  const dictationTargetNoteIdRef = useRef<string | null>(null);
   const handleVoiceTranscript = useCallback(
     (transcript: string) => {
       const clean = transcript.trim();
-      if (!clean || !activeNoteIdRef.current) return;
+      if (!clean || !activeNoteIdRef.current || isNoteLocked || dictationTargetNoteIdRef.current !== activeNoteIdRef.current) return;
       if (editorMode === 'checklist') {
         const currentLines = (localChecklistRef.current || '')
           .split('\n')
@@ -1436,7 +1466,7 @@ export const QuickNoteWindow: React.FC = () => {
         .replace(/\n/g, '<br />');
       insertHtmlIntoEditor(`${escapedHtml} `);
     },
-    [editorMode, insertHtmlIntoEditor, updateNote]
+    [editorMode, isNoteLocked, insertHtmlIntoEditor, updateNote]
   );
 
   const voiceDictation = useVoiceDictation({
@@ -1444,12 +1474,21 @@ export const QuickNoteWindow: React.FC = () => {
     onError: (msg) => toast.error(msg, { id: 'quick-note-voice-err' }),
   });
 
-  // Stop voice dictation deterministically if Quick Note closes
-  useEffect(() => {
-    if (!isOpen && voiceDictation.isListening) {
-      voiceDictation.stop();
+  const handleVoiceToggle = () => {
+    if (isNoteLocked || !activeNoteIdRef.current) return;
+    if (!voiceDictation.isListening && !voiceDictation.isTranscribingAi) {
+      dictationTargetNoteIdRef.current = activeNoteIdRef.current;
     }
-  }, [isOpen, voiceDictation]);
+    voiceDictation.toggle();
+  };
+
+  // Never deliver a delayed transcript into the next or now-locked note.
+  useEffect(() => {
+    if (!isOpen || isNoteLocked || (dictationTargetNoteIdRef.current && dictationTargetNoteIdRef.current !== activeNoteId)) {
+      dictationTargetNoteIdRef.current = null;
+      if (voiceDictation.isListening) voiceDictation.stop();
+    }
+  }, [isOpen, activeNoteId, isNoteLocked, voiceDictation]);
 
   // Close image picker popover on outside click
   useEffect(() => {
@@ -1476,132 +1515,62 @@ export const QuickNoteWindow: React.FC = () => {
 
 
   const handleApplyAiDraft = (mode: 'replace' | 'append') => {
-    if (!aiDraft) return;
+    if (!aiDraft || aiDraft.dictionaryOnly) return;
+    const editor = editorRef.current;
+    const savedRange = savedSelectionRangeRef.current;
+    if (
+      !editor || !savedRange || editorMode !== 'text' ||
+      !editor.contains(savedRange.commonAncestorContainer) ||
+      !isWritingDraftContextCurrent(aiDraft, {
+        noteId: activeNoteIdRef.current,
+        sourceHtml: editor.innerHTML,
+        selectedText: savedRange.toString(),
+        locked: isNoteLocked,
+      })
+    ) {
+      toast.error('Ghi chú hoặc vùng chọn đã thay đổi. Hãy chọn lại văn bản và tạo bản nháp mới.');
+      handleDiscardAiDraft();
+      return;
+    }
 
-    if (editorMode === 'checklist') {
-      if (mode === 'replace') {
-        const newChecklist = normalizeChecklistDraft(aiDraft.result);
-        setLocalChecklist(newChecklist);
-        localChecklistRef.current = newChecklist;
-        if (activeNoteIdRef.current) {
-          updateNote(activeNoteIdRef.current, {
-            content: '<p><br></p>',
-            checklistContent: newChecklist,
-            images: [],
-          });
-        }
-      } else {
-        const draftChecklist = normalizeChecklistDraft(aiDraft.result);
-        const baseChecklist = localChecklist.trim() && localChecklist.trim() !== '- [ ] '
-          ? localChecklist.trim()
-          : '';
-        const newChecklist = [baseChecklist, draftChecklist]
-          .filter(Boolean)
-          .join('\n');
-        setLocalChecklist(newChecklist);
-        localChecklistRef.current = newChecklist;
-        if (activeNoteIdRef.current) {
-          updateNote(activeNoteIdRef.current, {
-            content: '<p><br></p>',
-            checklistContent: newChecklist,
-            images: [],
-          });
-        }
+    editor.focus();
+    if (mode === 'replace') {
+      // Replacing only the selected Range preserves unselected text (including
+      // the prefix/suffix of a multi-paragraph selection). Never remove whole
+      // blocks or overwrite the note if the selection is detached/stale.
+      const fragment = document.createDocumentFragment();
+      for (const [index, line] of aiDraft.result.split('\n').entries()) {
+        if (index) fragment.appendChild(document.createElement('br'));
+        fragment.appendChild(document.createTextNode(line));
       }
+      savedRange.deleteContents();
+      savedRange.insertNode(fragment);
     } else {
-      const editor = editorRef.current;
-      if (editor) {
-        editor.focus();
-        const savedRange = savedSelectionRangeRef.current;
-
-        if (mode === 'replace') {
-          if (aiDraft.isSelectionOnly && savedRange && editor.contains(savedRange.commonAncestorContainer)) {
-            let startBlock: Node | null = savedRange.startContainer;
-            while (startBlock && startBlock.parentNode !== editor) {
-              startBlock = startBlock.parentNode;
-            }
-            let endBlock: Node | null = savedRange.endContainer;
-            while (endBlock && endBlock.parentNode !== editor) {
-              endBlock = endBlock.parentNode;
-            }
-
-            const newBlocks = convertTextToNoteBlocks(aiDraft.result);
-            const frag = document.createDocumentFragment();
-            for (const b of newBlocks) {
-              frag.appendChild(b);
-            }
-
-            const selectedText = savedRange.toString().trim();
-            const isSingleBlock = Boolean(startBlock && endBlock && startBlock === endBlock);
-            const isFullBlockSelected = isSingleBlock && (startBlock?.textContent || '').trim() === selectedText;
-            const hasRichMarkdown = /(?:^|\n)\s*(?:[-*•]\s+|\d+[.)]\s+|#{1,3}\s+|(?:[-*•]\s*)?\[[ xX]\])|\*\*[^*\n]+\*\*|__[^_\n]+__|`[^`\n]+`/.test(aiDraft.result);
-
-            if (isSingleBlock && !isFullBlockSelected && !aiDraft.result.includes('\n') && !hasRichMarkdown) {
-              // Partial plain-text selection inside a single paragraph/line -> replace inline cleanly without wiping the whole paragraph
-              savedRange.deleteContents();
-              const textNode = document.createTextNode(aiDraft.result);
-              savedRange.insertNode(textNode);
-            } else if (startBlock && endBlock && startBlock.parentNode === editor && endBlock.parentNode === editor) {
-              const blocksToRemove: Node[] = [];
-              let curr: Node | null = startBlock;
-              while (curr) {
-                blocksToRemove.push(curr);
-                if (curr === endBlock) break;
-                curr = curr.nextSibling;
-              }
-              editor.insertBefore(frag, startBlock);
-              for (const b of blocksToRemove) {
-                b.parentNode?.removeChild(b);
-              }
-            } else {
-              savedRange.deleteContents();
-              savedRange.insertNode(frag);
-            }
-          } else {
-            editor.innerHTML = sanitizeNoteHTML(formatWritingToolResultHtml(aiDraft.result, { forEditor: true })) || '<p><br></p>';
-          }
-        } else {
-          // 'append' mode (Chèn dưới):
-          // Preserve multi-line paragraph structure exactly without collapsing lines
-          const newBlocks = convertTextToNoteBlocks(aiDraft.result);
-          const frag = document.createDocumentFragment();
-
-          // Spacing separator before inserted content if editor already has text
-          if (editor.textContent?.trim().length) {
-            const sep = document.createElement('p');
-            sep.appendChild(document.createElement('br'));
-            frag.appendChild(sep);
-          }
-          for (const b of newBlocks) {
-            frag.appendChild(b);
-          }
-
-          let targetBlock: HTMLElement | null = null;
-          if (savedRange && editor.contains(savedRange.endContainer)) {
-            let curr: Node | null = savedRange.endContainer;
-            while (curr && curr.parentNode !== editor) {
-              curr = curr.parentNode;
-            }
-            if (curr && curr.parentNode === editor) {
-              targetBlock = curr as HTMLElement;
-            }
-          }
-
-          if (targetBlock && targetBlock.parentNode === editor) {
-            targetBlock.after(frag);
-          } else {
-            editor.appendChild(frag);
-          }
-        }
-
-        const updated = editor.innerHTML;
-        setLocalContent(updated);
-        localContentRef.current = updated;
-        if (activeNoteIdRef.current) {
-          updateNote(activeNoteIdRef.current, { content: updated });
-        }
+      // Insert complete formatted blocks below the selection, without changing
+      // any original text or accidentally appending to another note.
+      const fragment = document.createDocumentFragment();
+      const separator = document.createElement('p');
+      separator.appendChild(document.createElement('br'));
+      fragment.appendChild(separator);
+      for (const block of convertTextToNoteBlocks(aiDraft.result)) fragment.appendChild(block);
+      let target: Node | null = savedRange.endContainer;
+      while (target && target.parentNode !== editor) target = target.parentNode;
+      if (target?.parentNode === editor) {
+        editor.insertBefore(fragment, target.nextSibling);
+      } else {
+        editor.appendChild(fragment);
       }
     }
+    const updated = editor.innerHTML;
+    setLocalContent(updated);
+    localContentRef.current = updated;
+    if (debounceTimerRef.current) {
+      clearTimeout(debounceTimerRef.current);
+      debounceTimerRef.current = null;
+    }
+    void updateNote(aiDraft.noteId, { content: updated }).catch(() => {
+      // Save state and error toast are handled by the note store.
+    });
 
     playAppleChime();
     setAiDraft(null);
@@ -1665,6 +1634,7 @@ export const QuickNoteWindow: React.FC = () => {
     if (isTargetChecklist === isCurrentChecklist) return;
 
     playPopSound();
+    handleDiscardAiDraft();
     savePendingDraft(activeNoteIdRef.current);
 
     // Drop the previous editor's live DOM immediately; the next mode is hydrated
@@ -2121,9 +2091,11 @@ export const QuickNoteWindow: React.FC = () => {
       });
     }
     if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
+    const targetNoteId = activeNoteIdRef.current;
+    if (targetNoteId) useNoteStore.getState().markNoteDirty(targetNoteId);
     debounceTimerRef.current = setTimeout(() => {
       debounceTimerRef.current = null;
-      updateActiveNote({ content: updatedHtml });
+      if (targetNoteId) void updateNote(targetNoteId, { content: updatedHtml }).catch(() => {});
     }, 300);
     playPopSound();
   };
@@ -2142,9 +2114,11 @@ export const QuickNoteWindow: React.FC = () => {
     setLocalContent(updatedHtml);
     localContentRef.current = updatedHtml;
     if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
+    const targetNoteId = activeNoteIdRef.current;
+    if (targetNoteId) useNoteStore.getState().markNoteDirty(targetNoteId);
     debounceTimerRef.current = setTimeout(() => {
       debounceTimerRef.current = null;
-      updateActiveNote({ content: updatedHtml });
+      if (targetNoteId) void updateNote(targetNoteId, { content: updatedHtml }).catch(() => {});
     }, 300);
     playPopSound();
   };
@@ -2183,10 +2157,11 @@ export const QuickNoteWindow: React.FC = () => {
     localContentRef.current = updatedHtml;
     setLocalContent(updatedHtml);
     if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
+    const targetNoteId = activeNoteIdRef.current;
+    if (targetNoteId) useNoteStore.getState().markNoteDirty(targetNoteId);
     debounceTimerRef.current = setTimeout(() => {
-      if (activeNoteIdRef.current) {
-        updateNote(activeNoteIdRef.current, { content: updatedHtml });
-      }
+      debounceTimerRef.current = null;
+      if (targetNoteId) void updateNote(targetNoteId, { content: updatedHtml }).catch(() => {});
     }, 300);
   }, [updateNote]);
 
@@ -2200,6 +2175,11 @@ export const QuickNoteWindow: React.FC = () => {
     setAiDraftCopied(false);
     if (!selectionState || !selectionState.text.trim()) return;
     const targetText = selectionState.text.trim();
+    savedSelectionRangeRef.current = null;
+    const sourceEditor = editorRef.current;
+    const sourceNoteId = activeNoteIdRef.current;
+    const sourceHtml = sourceEditor?.innerHTML;
+    if (!sourceEditor || !sourceNoteId || sourceHtml == null || isNoteLocked) return;
 
     const sel = window.getSelection();
     if (sel && sel.rangeCount > 0 && !sel.isCollapsed && editorRef.current?.contains(sel.anchorNode) && canvasRef.current) {
@@ -2231,6 +2211,11 @@ export const QuickNoteWindow: React.FC = () => {
       });
     }
 
+    const selectedRange = savedSelectionRangeRef.current;
+    if (!selectedRange || !sourceEditor.contains(selectedRange.commonAncestorContainer) || selectedRange.toString().trim() !== targetText) {
+      toast.error('Vùng chọn đã thay đổi. Vui lòng chọn lại văn bản.');
+      return;
+    }
     const controller = new AbortController();
     writingToolAbortControllerRef.current = controller;
 
@@ -2241,6 +2226,10 @@ export const QuickNoteWindow: React.FC = () => {
     try {
       const { runWritingTool } = await import('@/services/writingToolsService');
       const result = await runWritingTool(targetText, action, controller.signal);
+      if (controller.signal.aborted || activeNoteIdRef.current !== sourceNoteId || editorRef.current?.innerHTML !== sourceHtml) {
+        toast.dismiss('ai-writing');
+        return;
+      }
       playAppleChime();
       const title =
         action === 'summarize'
@@ -2265,6 +2254,10 @@ export const QuickNoteWindow: React.FC = () => {
         title,
         result: result.result,
         usedGemini: result.usedGemini,
+        needsApiKey: result.needsApiKey,
+        dictionaryOnly: !result.usedGemini && (action === 'translate_en' || action === 'translate_vi'),
+        noteId: sourceNoteId,
+        sourceHtml,
         isSelectionOnly: true,
         originalText: targetText,
       });
@@ -2304,157 +2297,88 @@ export const QuickNoteWindow: React.FC = () => {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [aiDraft]);
 
-  const handleDeleteImage = async (imageId?: string, imageUrl?: string, e?: React.MouseEvent) => {
+  const handleDeleteImage = async (imageId?: string, _imageUrl?: string, e?: React.MouseEvent) => {
     e?.stopPropagation();
-    if (!activeNote) return;
-
+    if (!activeNote || isNoteLocked || !imageId) return;
+    const targetNoteId = activeNote.id;
+    const sourceHtml = editorRef.current?.innerHTML ?? localContentRef.current ?? activeNote.content ?? '';
+    const doc = new DOMParser().parseFromString(sourceHtml, 'text/html');
+    const images = useNoteStore.getState().notes.find((n) => n.id === targetNoteId)?.images || [];
+    bindNoteImageElements(doc, images);
+    const image = [...doc.querySelectorAll('img')].find((img) => img.getAttribute('data-image-id') === imageId);
+    if (!image) {
+      toast.error('Không tìm thấy đúng ảnh cần xóa. Vui lòng mở lại ghi chú.');
+      return;
+    }
+    const wrapper = image.closest('.apple-img-wrapper') || image;
+    const parent = wrapper.parentElement;
+    wrapper.remove();
+    if (parent?.tagName === 'P' && parent.children.length === 0 && !parent.textContent?.trim()) parent.remove();
     if (debounceTimerRef.current) {
       clearTimeout(debounceTimerRef.current);
       debounceTimerRef.current = null;
     }
-
-    // 1. Xóa phần tử hình ảnh trong editor DOM bằng selector an toàn
-    if (editorRef.current) {
-      const imgs = Array.from(editorRef.current.querySelectorAll('img'));
-      imgs.forEach((img) => {
-        const src = img.getAttribute('src') || '';
-        const matches =
-          (imageUrl &&
-            (src === imageUrl ||
-              src.includes(imageUrl.substring(0, 80)) ||
-              imageUrl.includes(src.substring(0, 80)))) ||
-          (imageId && (img.getAttribute('data-image-id') === imageId || img.id === imageId));
-        if (matches) {
-          const wrapper = img.closest('.apple-img-wrapper') || img;
-          const parentP = wrapper.parentElement;
-          wrapper.remove();
-          if (parentP && parentP.tagName.toLowerCase() === 'p' && parentP.children.length === 0 && !parentP.textContent?.trim()) {
-            parentP.remove();
-          }
-        }
-      });
-    }
-
-    const baseContent = editorRef.current ? editorRef.current.innerHTML : (localContentRef.current || activeNote.content || '');
-    const updatedHtml = imageUrl ? removeAttachmentFromHtml(baseContent, imageUrl) : baseContent;
-
-    // 2. Lọc triệt để trong mảng activeNote.images
-    const currentImages = activeNote.images || [];
-    const updatedImages = currentImages.filter((img) => {
-      if (imageId && (img.id === imageId || (img.id && imageId.includes(img.id)))) return false;
-      if (imageUrl && (img.url === imageUrl || (img.url && (img.url.includes(imageUrl.substring(0, 80)) || imageUrl.includes(img.url.substring(0, 80)))))) return false;
-      return true;
-    });
-
+    const updatedHtml = sanitizeNoteHTML(doc.body.innerHTML);
+    const updatedImages = deleteNoteImageById(images, imageId);
+    if (editorRef.current) editorRef.current.innerHTML = sanitizeNoteHTML(updatedHtml);
     setLocalContent(updatedHtml);
     localContentRef.current = updatedHtml;
-    if (editorRef.current && editorRef.current.innerHTML !== updatedHtml) {
-      editorRef.current.innerHTML = sanitizeNoteHTML(updatedHtml);
+    try {
+      await updateNote(targetNoteId, { images: updatedImages, content: updatedHtml });
+      if (activeNoteIdRef.current !== targetNoteId) return;
+      setLightboxImage(null);
+      setLightboxZoom(1);
+      playPopSound();
+    } catch {
+      if (activeNoteIdRef.current === targetNoteId && localContentRef.current === updatedHtml) {
+        if (editorRef.current) editorRef.current.innerHTML = sanitizeNoteHTML(sourceHtml);
+        setLocalContent(sourceHtml);
+        localContentRef.current = sourceHtml;
+      }
     }
 
-    await updateNote(activeNote.id, { images: updatedImages, content: updatedHtml });
-
-    // Đóng ngay lightbox nếu ảnh này đang được mở
-    setLightboxImage(null);
-    setLightboxZoom(1);
-
-    playPopSound();
   };
 
-  const handleDeleteFileFromPreview = async (fileUrl: string, fileName?: string, fileId?: string) => {
-    if (fileId) {
-      attachmentService.deleteAttachment(fileId).catch(console.error);
+  // Delete exactly one card occurrence. Binary attachments are deduplicated across
+  // notes: removing a card must not eagerly erase bytes that another note or a
+  // concurrent editor might still reference.
+  const removeFileCardOccurrence = async (badge: HTMLElement, noteId: string) => {
+    const editor = editorRef.current;
+    if (!editor || activeNoteIdRef.current !== noteId || isNoteLocked ||
+        !editor.contains(badge) || !badge.classList.contains('apple-file-attachment')) {
+      toast.error('Tệp hoặc ghi chú đã thay đổi. Hãy mở lại ghi chú và chọn đúng tệp.');
+      return;
     }
-
     if (debounceTimerRef.current) {
       clearTimeout(debounceTimerRef.current);
       debounceTimerRef.current = null;
     }
-
-    const noteIdAtDelete = activeNoteIdRef.current;
-    const imagesSnapshot = activeNote?.images || [];
-    const matchedNodes: HTMLElement[] = [];
-
-    // 1. Tìm đúng phần tử tệp/ảnh trong editor DOM để chạy hiệu ứng tan biến chuẩn Apple
-    if (editorRef.current) {
-      const elements = Array.from(editorRef.current.querySelectorAll('.apple-file-attachment, .apple-img-wrapper, img'));
-      elements.forEach((el) => {
-        const isFile = el.classList.contains('apple-file-attachment');
-        if (isFile) {
-          const fid = el.getAttribute('data-file-id');
-          const u = el.getAttribute('data-file-url');
-          const n = el.getAttribute('data-file-name');
-          const a = el.querySelector('a');
-          if (
-            (fileId && fid === fileId) ||
-            (fileUrl && (u === fileUrl || a?.getAttribute('href') === fileUrl)) ||
-            (fileName && (n === fileName || a?.getAttribute('download') === fileName))
-          ) {
-            matchedNodes.push(el as HTMLElement);
-          }
-        } else {
-          const img = el.tagName.toLowerCase() === 'img' ? (el as HTMLImageElement) : el.querySelector('img');
-          const src = img?.getAttribute('src') || '';
-          const alt = img?.getAttribute('alt') || '';
-          if ((fileUrl && src === fileUrl) || (fileName && alt === fileName)) {
-            const targetContainer = (el.closest('.apple-img-wrapper') || el) as HTMLElement;
-            if (!matchedNodes.includes(targetContainer)) {
-              matchedNodes.push(targetContainer);
-            }
-          }
-        }
-      });
+    const before = editor.innerHTML;
+    if (!removeOneFileCard(editor, badge)) return;
+    const updated = editor.innerHTML;
+    setLocalContent(updated);
+    localContentRef.current = updated;
+    try {
+      await updateNote(noteId, { content: updated });
+      playPopSound();
+    } catch {
+      // Retain the original blob, and never replace text edited during the save.
+      if (activeNoteIdRef.current === noteId && editorRef.current === editor && editor.innerHTML === updated) {
+        editor.innerHTML = sanitizeNoteHTML(before);
+        setLocalContent(before);
+        localContentRef.current = before;
+      }
+      toast.error('Không thể lưu thay đổi xóa tệp; tệp gốc vẫn được giữ lại.');
     }
+  };
 
-    const finalizeDelete = async () => {
-      matchedNodes.forEach((node) => {
-        if (!node.isConnected) return;
-        const parent = node.parentElement;
-        node.remove();
-        if (parent && parent.tagName.toLowerCase() === 'p' && parent.children.length === 0 && !parent.textContent?.trim()) {
-          parent.remove();
-        }
-      });
-
-      // 2. Dọn dẹp an toàn qua DOMParser (tuyệt đối không dùng regex làm hỏng thẻ lân cận)
-      const baseContent = editorRef.current ? editorRef.current.innerHTML : (localContentRef.current || activeNote?.content || '');
-      const updatedHtml = removeAttachmentFromHtml(baseContent, fileUrl, fileName);
-
-      // 3. Nếu là hình ảnh, gỡ bỏ khỏi activeNote.images
-      const updatedImages = imagesSnapshot.filter(
-        (img) => (fileUrl ? img.url !== fileUrl : true) && (fileName ? img.name !== fileName : true)
-      );
-
-      setLocalContent(updatedHtml);
-      localContentRef.current = updatedHtml;
-      if (editorRef.current && editorRef.current.innerHTML !== updatedHtml) {
-        editorRef.current.innerHTML = sanitizeNoteHTML(updatedHtml);
-      }
-
-      if (noteIdAtDelete && activeNoteIdRef.current === noteIdAtDelete) {
-        await updateNote(noteIdAtDelete, {
-          content: updatedHtml,
-          images: updatedImages,
-        });
-      }
-    };
-
+  const handleDeleteFileFromPreview = async () => {
+    const target = filePreviewTargetRef.current;
     setFilePreviewModal(null);
     setIsPreviewFullscreen(false);
-    playPopSound();
-
-    if (matchedNodes.length > 0) {
-      matchedNodes.forEach((node) => {
-        node.classList.add(
-          node.classList.contains('apple-file-attachment') ? 'apple-file-vanishing' : 'apple-img-vanishing'
-        );
-      });
-      window.setTimeout(() => {
-        void finalizeDelete();
-      }, 235);
-    } else {
-      await finalizeDelete();
-    }
+    filePreviewTargetRef.current = null;
+    if (!target) return;
+    await removeFileCardOccurrence(target.badge, target.noteId);
   };
 
   const handleCopyImage = async (img: NoteImageAttachment) => {
@@ -2467,83 +2391,47 @@ export const QuickNoteWindow: React.FC = () => {
   };
 
   const handleSaveEditedImage = async (editedDataUrl: string, name: string, size: number) => {
-    if (!activeNote) return;
+    if (!activeNote || isNoteLocked || activeNoteIdRef.current !== lightboxOwnerNoteIdRef.current) {
+      throw new Error('Ghi chú đã thay đổi. Vui lòng mở lại ảnh.');
+    }
     const currentActiveImg = lightboxImage || lastLightboxImageRef.current;
-    if (!currentActiveImg) return;
-
-    const oldUrl = currentActiveImg.url;
+    if (!currentActiveImg || !isRenderableNoteImageUrl(editedDataUrl)) throw new Error('Ảnh không còn khả dụng.');
+    const targetNoteId = activeNote.id;
     const oldId = currentActiveImg.id;
+    const images = useNoteStore.getState().notes.find((n) => n.id === targetNoteId)?.images || [];
+    const currentHtml = editorRef.current?.innerHTML ?? localContentRef.current ?? activeNote.content ?? '';
+    const doc = new DOMParser().parseFromString(currentHtml, 'text/html');
+    bindNoteImageElements(doc, images);
+    const targetImage = [...doc.querySelectorAll('img')].find((image) => image.getAttribute('data-image-id') === oldId);
+    if (!targetImage) throw new Error('Không tìm thấy đúng ảnh cần cập nhật. Vui lòng mở lại ảnh.');
 
-    // 1. Luôn dùng Base64 dataUrl làm URL chính để vĩnh viễn không bị vỡ ảnh khi F5 hoặc mở lại session mới
-    const updatedUrl = editedDataUrl;
-
-    // Lưu backup vào IndexedDB attachment store trong nền (không ghi đè URL bằng blob URL tạm thời)
-    try {
-      const res = await fetch(editedDataUrl);
-      const blob = await res.blob();
-      await attachmentService.saveAttachment(blob, name);
-    } catch (err) {
-      console.warn('Backup attachment save error:', err);
+    // A URL is content, not identity: identical uploads remain independently
+    // editable. Only this occurrence ID changes, never every matching src.
+    targetImage.setAttribute('src', editedDataUrl);
+    targetImage.setAttribute('alt', name);
+    const oldRecord = noteImageById(images, oldId) || currentActiveImg;
+    const updatedImage = { ...oldRecord, id: oldId, url: editedDataUrl, name, size };
+    const updatedImages = updateNoteImageById(images, updatedImage);
+    const updatedHtml = sanitizeNoteHTML(doc.body.innerHTML);
+    if (debounceTimerRef.current) {
+      clearTimeout(debounceTimerRef.current);
+      debounceTimerRef.current = null;
     }
-
-    // 2. Update activeNote.images list
-    const updatedImages = (activeNote.images || []).map((img) => {
-      if (img.id === oldId || img.url === oldUrl) {
-        return {
-          ...img,
-          url: updatedUrl,
-          name,
-          size,
-        };
-      }
-      return img;
-    });
-
-    // 3. Update editor DOM / HTML content
-    const currentHtml = editorRef.current ? editorRef.current.innerHTML : (localContentRef.current || activeNote.content || '');
-    let updatedHtml = currentHtml;
-
-    if (oldUrl && updatedHtml.includes(oldUrl)) {
-      updatedHtml = updatedHtml.split(oldUrl).join(updatedUrl);
-    } else {
-      // DOM-based replacement if exact string split failed
-      try {
-        const parser = new DOMParser();
-        const doc = parser.parseFromString(currentHtml, 'text/html');
-        const imgs = Array.from(doc.querySelectorAll('img'));
-        let matched = false;
-        for (const img of imgs) {
-          const src = img.getAttribute('src') || '';
-          if (src === oldUrl || src.startsWith('blob:') || !src) {
-            img.setAttribute('src', updatedUrl);
-            matched = true;
-            break;
-          }
-        }
-        if (matched) {
-          updatedHtml = doc.body.innerHTML;
-        }
-      } catch (err) { logRecoveredError('QuickNoteWindow', err); }
-    }
-
-    if (editorRef.current && editorRef.current.innerHTML !== updatedHtml) {
-      editorRef.current.innerHTML = sanitizeNoteHTML(updatedHtml);
-    }
+    if (editorRef.current) editorRef.current.innerHTML = sanitizeNoteHTML(updatedHtml);
     setLocalContent(updatedHtml);
     localContentRef.current = updatedHtml;
-
-    // 4. Update note in store
-    await updateNote(activeNote.id, { images: updatedImages, content: updatedHtml });
-
-    // 5. Update active lightbox image so user sees the newly edited image right away
-    setLightboxImage({
-      id: oldId,
-      url: updatedUrl,
-      name,
-      size,
-      createdAt: new Date().toISOString(),
-    });
-
+    try {
+      await updateNote(targetNoteId, { images: updatedImages, content: updatedHtml });
+    } catch (err) {
+      if (activeNoteIdRef.current === targetNoteId && localContentRef.current === updatedHtml) {
+        if (editorRef.current) editorRef.current.innerHTML = sanitizeNoteHTML(currentHtml);
+        setLocalContent(currentHtml);
+        localContentRef.current = currentHtml;
+      }
+      throw err;
+    }
+    if (activeNoteIdRef.current !== targetNoteId) return;
+    setLightboxImage(updatedImage);
     playPopSound();
     toast.success('Đã lưu ảnh đã chỉnh sửa vào ghi chú!');
   };
@@ -2593,8 +2481,8 @@ export const QuickNoteWindow: React.FC = () => {
     if (!isOpen) return;
 
     const handleGlobalPaste = async (e: ClipboardEvent) => {
-      if (!isOpen || !activeNote) return;
-
+      if (!isOpen || !activeNote || isNoteLocked || !windowRef.current?.contains(e.target as Node)) return;
+      const targetNoteId = activeNote.id;
       const items = e.clipboardData?.items;
       if (!items) return;
 
@@ -2643,25 +2531,23 @@ export const QuickNoteWindow: React.FC = () => {
       }
 
       if (imageFiles.length > 0) {
+        if (!editorRef.current?.contains(e.target as Node)) return;
         e.preventDefault();
         try {
           const newAttachments: NoteImageAttachment[] = [];
           let combinedHtml = '';
+          const originalOnlyNames: string[] = [];
           for (const f of imageFiles) {
-            const { dataUrl, size } = await compressImageFile(f);
-            newAttachments.push({
-              id: 'img_' + Date.now().toString(36) + '_' + Math.random().toString(36).substring(2, 7),
-              url: dataUrl,
-              name: f.name || `Anh_dan_${new Date().toLocaleTimeString('vi-VN').replace(/:/g, '-')}.jpg`,
-              size,
-              createdAt: new Date().toISOString(),
-            });
-            combinedHtml += generateInlineImageHtml(dataUrl, f.name || 'Hình ảnh dán');
+            const prepared = await prepareNoteImage(f, 'Anh_dan.jpg');
+            if (prepared.image) newAttachments.push(prepared.image);
+            if (prepared.originalOnly) originalOnlyNames.push(f.name || 'Ảnh dán');
+            combinedHtml += prepared.html;
           }
+          if (activeNoteIdRef.current !== targetNoteId) return;
           const updatedHtml = insertHtmlIntoEditor(combinedHtml, { skipSave: true });
-          const currentImages = activeNote.images || [];
+          const currentImages = useNoteStore.getState().notes.find((note) => note.id === targetNoteId)?.images || [];
           const nextImages = [...currentImages, ...newAttachments];
-          await updateActiveNote({
+          await updateNote(targetNoteId, {
             content: updatedHtml,
             images: nextImages,
           });
@@ -2669,6 +2555,7 @@ export const QuickNoteWindow: React.FC = () => {
             newAttachments.map((a) => ({ id: a.id, url: a.url })),
             { immediate: true }
           );
+          if (originalOnlyNames.length) toast(`Đã lưu tệp gốc (không hiển thị nội tuyến): ${originalOnlyNames.join(', ')}`, { id: 'note-image-original-only', duration: 5000 });
           playAppleChime();
         } catch (err: any) {
           toast.error(err.message || 'Lỗi khi dán hình ảnh', { id: 'note-img-paste' });
@@ -2678,7 +2565,7 @@ export const QuickNoteWindow: React.FC = () => {
 
     window.addEventListener('paste', handleGlobalPaste);
     return () => window.removeEventListener('paste', handleGlobalPaste);
-  }, [isOpen, activeNote, editorMode, updateActiveNote, insertHtmlIntoEditor, localChecklist, updateNote]);
+  }, [isOpen, activeNote, editorMode, isNoteLocked, insertHtmlIntoEditor, localChecklist, updateNote]);
 
   // Load and parse in-app file preview when filePreviewModal changes
   useEffect(() => {
@@ -2787,38 +2674,22 @@ export const QuickNoteWindow: React.FC = () => {
     };
   }, [filePreviewModal]);
 
-  // Active note images computed strictly from actual note content
+  // Active note images computed strictly from occurrence IDs in actual note HTML.
   const noteImages: NoteImageAttachment[] = useMemo(() => {
     if (!activeNote) return [];
-
-    const html = localContentRef.current || activeNote.content || '';
-    if (!html || !html.includes('<img')) return [];
-
-    const parser = new DOMParser();
-    const doc = parser.parseFromString(html, 'text/html');
-    const imgEls = Array.from(doc.querySelectorAll('img'));
-
-    if (imgEls.length === 0) return [];
-
-    const storedImages = activeNote.images || [];
-
-    return imgEls
-      .map((img, index) => {
-        const src = img.getAttribute('src') || '';
-        const alt = img.getAttribute('alt') || `Hình ảnh ${index + 1}`;
-        const matched = storedImages.find(
-          (si) => si.url && (si.url === src || src.includes(si.url.substring(0, 80)) || si.url.includes(src.substring(0, 80)))
-        );
-        return {
-          id: matched?.id || `img_${index}_${src.slice(-12)}`,
-          url: src,
-          name: matched?.name || alt,
-          size: matched?.size,
-          createdAt: matched?.createdAt || activeNote.updatedAt,
-        };
-      })
-      .filter((img) => Boolean(img.url));
-  }, [activeNote?.content, activeNote?.images, localContent]);
+    const html = activeNoteIdRef.current === activeNote.id ? localContentRef.current || activeNote.content || '' : activeNote.content || '';
+    if (!html.includes('<img')) return [];
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    return bindNoteImageElements(doc, activeNote.images || [])
+      .filter((binding) => Boolean(binding.src))
+      .map((binding, index) => ({
+        id: binding.id,
+        url: binding.src,
+        name: binding.alt || `Hình ảnh ${index + 1}`,
+        size: binding.stored?.size,
+        createdAt: binding.stored?.createdAt || activeNote.updatedAt,
+      }));
+  }, [activeNote?.id, activeNote?.content, activeNote?.images, localContent]);
 
   // Hydrate IndexedDB Live Text cache immediately (<2ms), but defer heavy canvas OCR prefetch
   // until after the To-do <-> Ghi chú transition settles (650ms) so mode switching stays locked at 120 FPS.
@@ -2845,7 +2716,7 @@ export const QuickNoteWindow: React.FC = () => {
 
   const currentImageIndex = lightboxImage
     ? noteImages.findIndex(
-        (img) => (img.id && img.id === lightboxImage.id) || (img.url && img.url === lightboxImage.url)
+        (img) => img.id === lightboxImage.id
       )
     : -1;
 
@@ -2991,27 +2862,36 @@ export const QuickNoteWindow: React.FC = () => {
     (targetId?: string | null) => {
       const noteId = targetId || activeNoteIdRef.current;
       const hadPendingDebounce = Boolean(debounceTimerRef.current);
+      const hadPendingTitle = Boolean(titleDebounceTimerRef.current);
+      if (titleDebounceTimerRef.current) {
+        clearTimeout(titleDebounceTimerRef.current);
+        titleDebounceTimerRef.current = null;
+      }
       if (debounceTimerRef.current) {
         clearTimeout(debounceTimerRef.current);
         debounceTimerRef.current = null;
       }
       // Only flush when an actual unsaved debounced edit exists.
       // Prevents stale localChecklistRef/localContentRef from overwriting external updates (e.g. TodayFocusStrip task completion) before reload.
-      if (!hadPendingDebounce) return;
+      if (!hadPendingDebounce && !hadPendingTitle) return;
       if (noteId) {
-        const current = notes.find((n) => n.id === noteId);
+        const current = useNoteStore.getState().notes.find((n) => n.id === noteId);
         if (!current) return;
-        const newTitle = localTitleRef.current;
+        const newTitle = hadPendingTitle ? localTitleRef.current : current.title;
+        if (!hadPendingDebounce) {
+          if (hadPendingTitle && current.title !== newTitle) void updateNote(noteId, { title: newTitle }).catch(() => {});
+          return;
+        }
 
         if (current.noteType === 'checklist') {
           const newChecklist = localChecklistRef.current;
           if (current.title !== newTitle || current.checklistContent !== newChecklist) {
-            updateNote(noteId, {
+            void updateNote(noteId, {
               title: newTitle,
               checklistContent: newChecklist,
               content: '<p><br></p>',
               images: [],
-            });
+            }).catch(() => {});
           }
         } else {
           const newContent = localContentRef.current;
@@ -3028,21 +2908,22 @@ export const QuickNoteWindow: React.FC = () => {
 
           // Only trigger update if content or title actually changed
           if (current.title !== newTitle || current.content !== newContent) {
-            updateNote(noteId, {
+            void updateNote(noteId, {
               title: newTitle,
               content: newContent,
               checklistContent: '',
-            });
+            }).catch(() => {});
           }
         }
       }
     },
-    [notes, updateNote]
+    [updateNote]
   );
   const savePendingDraftRef = useRef(savePendingDraft);
   savePendingDraftRef.current = savePendingDraft;
 
   const handleCreateNewNote = async (type: 'note' | 'checklist' = 'note') => {
+    handleDiscardAiDraft();
     savePendingDraft(activeNoteIdRef.current);
     // Auto-sync filter & editorMode so new note is immediately visible and opened
     if (type === 'note') {
@@ -3057,6 +2938,7 @@ export const QuickNoteWindow: React.FC = () => {
 
   const handleSelectNote = (id: string) => {
     if (id === activeNote?.id) return;
+    handleDiscardAiDraft();
     if (writingToolAbortControllerRef.current) {
       writingToolAbortControllerRef.current.abort();
       writingToolAbortControllerRef.current = null;
@@ -3097,6 +2979,8 @@ export const QuickNoteWindow: React.FC = () => {
     if (prevIsOpenRef.current && !isOpen) {
       savePendingDraft(activeNoteIdRef.current);
       setUnlockedNoteIds([]);
+      setAiDraft(null);
+      savedSelectionRangeRef.current = null;
       setIsWindowClosing(false);
     }
     prevIsOpenRef.current = isOpen;
@@ -3220,7 +3104,7 @@ export const QuickNoteWindow: React.FC = () => {
           setLocalChecklist('- [ ] ');
           localChecklistRef.current = '- [ ] ';
           if (editorRef.current) {
-            const hydrationKey = `${activeNote.id}:${html.length}:${html.slice(0, 48)}:${html.slice(-48)}`;
+            const hydrationKey = `${activeNote.id}:${html}`;
             if (lastHydratedKeyRef.current !== hydrationKey || editorRef.current.childNodes.length === 0) {
               lastHydratedKeyRef.current = hydrationKey;
               editorRef.current.innerHTML = sanitizeNoteHTML(html);
@@ -3294,7 +3178,7 @@ export const QuickNoteWindow: React.FC = () => {
       if (document.activeElement === editorRef.current) return;
       const source = localContentRef.current || activeNote?.content || '';
       const html = ensureHtml(source, activeNote?.images);
-      const hydrationKey = `${activeNote?.id || ''}:${html.length}:${html.slice(0, 48)}:${html.slice(-48)}`;
+      const hydrationKey = `${activeNote?.id || ''}:${html}`;
       if (lastHydratedKeyRef.current !== hydrationKey || editorRef.current.childNodes.length === 0) {
         lastHydratedKeyRef.current = hydrationKey;
         editorRef.current.innerHTML = sanitizeNoteHTML(html);
@@ -3305,37 +3189,21 @@ export const QuickNoteWindow: React.FC = () => {
     }
   }, [isOpen, editorMode, activeNote?.id, isNoteLocked, activeNote?.images]);
 
-  // Self-Healing Image Error Interceptor: Nếu thẻ img phát sinh lỗi tải (ví dụ blob URL cũ bị revoke),
-  // tự động tìm ảnh tương ứng trong activeNote.images (dạng Base64 dataUrl) để khôi phục ngay lập tức
+  // Image errors are presentation failures, never permission to substitute
+  // another attachment or persist modified content. Hydration can recover
+  // only the exact occurrence ID; a failed decode leaves the original intact.
   useEffect(() => {
     const editor = editorRef.current;
     if (!editor) return;
-
-    const handleImgError = (e: Event) => {
-      const target = e.target as HTMLElement;
-      if (target && target.tagName === 'IMG') {
-        const img = target as HTMLImageElement;
-        const currentSrc = img.getAttribute('src') || '';
-        if (currentSrc.startsWith('blob:') || !currentSrc || img.naturalWidth === 0) {
-          const noteImages = activeNote?.images || [];
-          const validImg = noteImages.find((item) => item.url && item.url.startsWith('data:image/'));
-          if (validImg) {
-            img.src = validImg.url;
-            img.setAttribute('src', validImg.url);
-            if (activeNote) {
-              const healedHtml = editor.innerHTML;
-              setLocalContent(healedHtml);
-              localContentRef.current = healedHtml;
-              updateNote(activeNote.id, { content: healedHtml });
-            }
-          }
-        }
+    const handleImgError = (event: Event) => {
+      const image = event.target;
+      if (image instanceof HTMLImageElement && editor.contains(image)) {
+        toast.error(`Không thể hiển thị ảnh "${image.alt || 'không xác định'}". Dữ liệu gốc chưa bị thay đổi.`, { id: 'note-image-unavailable' });
       }
     };
-
     editor.addEventListener('error', handleImgError, true);
     return () => editor.removeEventListener('error', handleImgError, true);
-  }, [activeNote, updateNote]);
+  }, [activeNote?.id, isOpen, isNoteLocked]);
 
   // Clean up and flush ONLY genuine pending drafts on true unmount or pagehide (never on every notes store update)
   useEffect(() => {
@@ -3366,10 +3234,7 @@ export const QuickNoteWindow: React.FC = () => {
         if (typeFilter === 'checklist' && !isChecklist) return false;
 
         if (!q) return true;
-        return (
-          (n.title || '').toLowerCase().includes(q) ||
-          (n.content || '').toLowerCase().includes(q)
-        );
+        return matchesNoteSearch(n, q, unlockedNoteIds.includes(n.id));
       })
       .sort((a, b) => {
         const aPinned = Boolean(a.pinned);
@@ -3378,7 +3243,7 @@ export const QuickNoteWindow: React.FC = () => {
         if (!aPinned && bPinned) return 1;
         return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
       });
-  }, [notes, editorMode, typeFilter, deferredSearchTerm]);
+  }, [notes, editorMode, typeFilter, deferredSearchTerm, unlockedNoteIds]);
 
   const handleTitleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const val = e.target.value;
@@ -3386,11 +3251,11 @@ export const QuickNoteWindow: React.FC = () => {
     localTitleRef.current = val;
 
     if (titleDebounceTimerRef.current) clearTimeout(titleDebounceTimerRef.current);
+    const targetNoteId = activeNoteIdRef.current;
+    if (targetNoteId) useNoteStore.getState().markNoteDirty(targetNoteId);
     titleDebounceTimerRef.current = setTimeout(() => {
       titleDebounceTimerRef.current = null;
-      if (activeNoteIdRef.current) {
-        updateNote(activeNoteIdRef.current, { title: val });
-      }
+      if (targetNoteId) void updateNote(targetNoteId, { title: val }).catch(() => {});
     }, 250);
   };
 
@@ -3427,6 +3292,8 @@ export const QuickNoteWindow: React.FC = () => {
 
     // Keep typing 100% zero-re-render: update ref, live char counter, & placeholder DOM immediately
     localContentRef.current = nextHtml;
+    const targetNoteId = activeNoteIdRef.current;
+    if (targetNoteId) useNoteStore.getState().markNoteDirty(targetNoteId);
     if (charCountSpanRef.current) {
       charCountSpanRef.current.textContent = String(plainText.length);
     }
@@ -3436,9 +3303,7 @@ export const QuickNoteWindow: React.FC = () => {
     debounceTimerRef.current = setTimeout(() => {
       debounceTimerRef.current = null;
       setLocalContent(nextHtml);
-      if (activeNoteIdRef.current) {
-        updateNote(activeNoteIdRef.current, { content: nextHtml });
-      }
+      if (targetNoteId) void updateNote(targetNoteId, { content: nextHtml }).catch(() => {});
     }, 300);
 
     const nativeEvent = e.nativeEvent as InputEvent;
@@ -3500,8 +3365,11 @@ export const QuickNoteWindow: React.FC = () => {
             setLocalContent(updated);
             localContentRef.current = updated;
             if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
+            const mathNoteId = activeNoteIdRef.current;
+            if (mathNoteId) useNoteStore.getState().markNoteDirty(mathNoteId);
             debounceTimerRef.current = setTimeout(() => {
-              if (activeNoteIdRef.current) updateNote(activeNoteIdRef.current, { content: updated });
+              debounceTimerRef.current = null;
+              if (mathNoteId) void updateNote(mathNoteId, { content: updated }).catch(() => {});
             }, 300);
           } catch (err) { logRecoveredError('QuickNoteWindow', err); }
         };
@@ -3632,12 +3500,12 @@ export const QuickNoteWindow: React.FC = () => {
         syncPlaceholderVisibility(nextHtml);
 
         if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
+        const pasteNoteId = activeNoteIdRef.current;
+        if (pasteNoteId) useNoteStore.getState().markNoteDirty(pasteNoteId);
         debounceTimerRef.current = setTimeout(() => {
           debounceTimerRef.current = null;
-          setLocalContent(nextHtml);
-          if (activeNoteIdRef.current) {
-            updateNote(activeNoteIdRef.current, { content: nextHtml });
-          }
+          if (activeNoteIdRef.current === pasteNoteId) setLocalContent(nextHtml);
+          if (pasteNoteId) void updateNote(pasteNoteId, { content: nextHtml }).catch(() => {});
         }, 300);
 
         if (/@|\.|:\/\/|\d{4,}/.test(text)) {
@@ -3857,73 +3725,46 @@ export const QuickNoteWindow: React.FC = () => {
     }
   };
 
+  const openInlineImage = (img: HTMLImageElement) => {
+    const editor = editorRef.current;
+    if (!activeNote || !editor?.contains(img) || isNoteLocked) return;
+    bindNoteImageElements(editor, activeNote.images || []);
+    const id = img.getAttribute('data-image-id') || '';
+    const src = img.getAttribute('src') || '';
+    if (!id || !isRenderableNoteImageUrl(src)) {
+      toast.error('Ảnh này không thể hiển thị. Dữ liệu gốc chưa bị thay đổi.');
+      return;
+    }
+    const stored = noteImageById(activeNote.images, id);
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    lightboxOwnerNoteIdRef.current = activeNote.id;
+    setLightboxImage({
+      id,
+      url: src,
+      name: stored?.name || img.alt || 'Ảnh chi tiết',
+      size: stored?.size,
+      createdAt: stored?.createdAt || activeNote.updatedAt,
+    });
+    handleResetLightboxZoom();
+    playPopSound();
+  };
+
   const handleEditorClick = (e: React.MouseEvent<HTMLDivElement>) => {
     const target = e.target as HTMLElement;
 
-    // 1. Nhấp vào nút Xóa tệp đính kèm (✕) - hiệu ứng tan biến GPU-only chuẩn Apple
+    // 1. Remove the exact clicked document card, not its deduplicated blob.
     const fileDeleteBtn = target.closest('.apple-file-delete-btn');
     if (fileDeleteBtn) {
       e.preventDefault();
       e.stopPropagation();
-      if (debounceTimerRef.current) {
-        clearTimeout(debounceTimerRef.current);
-        debounceTimerRef.current = null;
-      }
       const badge = fileDeleteBtn.closest('.apple-file-attachment') as HTMLElement | null;
-      if (badge) {
-        if (badge.classList.contains('apple-file-vanishing')) return;
-        const fileId = badge.getAttribute('data-file-id');
-        const noteIdAtClick = activeNoteIdRef.current;
-
-        const finalizeFileDelete = () => {
-          if (badge.isConnected) {
-            const parentP = badge.parentElement;
-            badge.remove();
-            if (parentP && parentP.tagName.toLowerCase() === 'p' && parentP.children.length === 0 && !parentP.textContent?.trim()) {
-              parentP.remove();
-            }
-          }
-          const updated = editorRef.current?.innerHTML || '';
-          setLocalContent(updated);
-          localContentRef.current = updated;
-          if (noteIdAtClick && activeNoteIdRef.current === noteIdAtClick) {
-            Promise.resolve(updateNote(noteIdAtClick, { content: updated }))
-              .then(() => {
-                if (fileId) {
-                  return cleanupOrphanedAttachments([fileId]);
-                }
-                return undefined;
-              })
-              .catch(console.error);
-          } else if (fileId) {
-            cleanupOrphanedAttachments([fileId]).catch(console.error);
-          }
-        };
-
-        playPopSound();
-        badge.classList.add('apple-file-vanishing');
-        window.setTimeout(finalizeFileDelete, 235);
-      }
+      const noteIdAtClick = activeNoteIdRef.current;
+      if (badge && noteIdAtClick) void removeFileCardOccurrence(badge, noteIdAtClick);
       return;
     }
 
-    const persistHealedFileId = (targetBadge: HTMLElement | null, oldId: string, recoveredId: string) => {
-      if (!recoveredId || recoveredId === oldId) return;
-      if (targetBadge && targetBadge.isConnected) {
-        targetBadge.setAttribute('data-file-id', recoveredId);
-      }
-      if (editorRef.current) {
-        const updated = editorRef.current.innerHTML || '';
-        setLocalContent(updated);
-        localContentRef.current = updated;
-        const noteIdAtHeal = activeNoteIdRef.current;
-        if (noteIdAtHeal) {
-          void updateNote(noteIdAtHeal, { content: updated });
-        }
-      }
-    };
-
-    const showMissingAttachmentToast = (oldFileId: string, name: string, ext: string, sizeStr: string) => {
+    const showMissingAttachmentToast = (badge: HTMLElement, noteId: string, oldFileId: string, ext: string) => {
+      if (activeNoteIdRef.current !== noteId || !editorRef.current?.contains(badge)) return;
       toast.error(
         (t) => (
           <div className="flex items-center gap-2.5 min-w-0">
@@ -3941,7 +3782,8 @@ export const QuickNoteWindow: React.FC = () => {
               onClick={(e) => {
                 e.stopPropagation();
                 toast.dismiss(t.id);
-                pendingReattachTargetRef.current = { oldFileId, name, ext, sizeStr };
+                if (activeNoteIdRef.current !== noteId || !editorRef.current?.contains(badge)) return;
+                pendingReattachTargetRef.current = { badge, noteId, oldFileId, ext };
                 reattachInputRef.current?.click();
               }}
               className="px-3 py-1 rounded-full bg-[#0071e3]/10 dark:bg-[#0a84ff]/18 hover:bg-[#0071e3]/16 dark:hover:bg-[#0a84ff]/26 text-[#0071e3] dark:text-[#409cff] text-[12.5px] font-semibold whitespace-nowrap active:scale-95 transition-[transform,background-color] duration-micro ease-spring transform-gpu cursor-pointer shrink-0"
@@ -3962,20 +3804,18 @@ export const QuickNoteWindow: React.FC = () => {
         const fileId = badge.getAttribute('data-file-id');
         const fileName = badge.getAttribute('data-file-name') || 'tep_tin';
         const fileExt = badge.getAttribute('data-file-ext') || fileName.split('.').pop()?.toLowerCase() || '';
-        const fileSize = badge.getAttribute('data-file-size') || '';
-        if (fileId) {
+        const downloadNoteId = activeNoteIdRef.current;
+        if (fileId && downloadNoteId && !isNoteLocked) {
           e.preventDefault();
           e.stopPropagation();
           const actionKey = `dl:${fileId}`;
           if (pendingAttachmentActionRef.current.has(actionKey)) return;
           pendingAttachmentActionRef.current.add(actionKey);
           void attachmentService
-            .downloadAttachment(fileId, fileName, { name: fileName, sizeStr: fileSize }, (recoveredId) => {
-              persistHealedFileId(badge, fileId, recoveredId);
-            })
+            .downloadAttachment(fileId, fileName)
             .then((ok) => {
               if (!ok) {
-                showMissingAttachmentToast(fileId, fileName, fileExt, fileSize);
+                showMissingAttachmentToast(badge, downloadNoteId, fileId, fileExt);
               }
             })
             .finally(() => {
@@ -3986,75 +3826,27 @@ export const QuickNoteWindow: React.FC = () => {
       }
     }
 
-    // 2. Nhấp vào nút Xóa nhanh hình ảnh trực tiếp - hiệu ứng tan biến GPU-only mượt mà
+    // 2. Delete one inline occurrence by its persistent ID.
     const imgDeleteBtn = target.closest('.apple-img-delete-btn');
     if (imgDeleteBtn) {
       e.preventDefault();
       e.stopPropagation();
-      if (debounceTimerRef.current) {
-        clearTimeout(debounceTimerRef.current);
-        debounceTimerRef.current = null;
-      }
-      const wrapper = imgDeleteBtn.closest('.apple-img-wrapper') || imgDeleteBtn.parentElement;
-      if (wrapper?.classList.contains('apple-img-vanishing')) return;
-
-      const imgEl = wrapper?.querySelector('img');
-      const imgSrc = imgEl?.getAttribute('src') || '';
-      const noteIdAtClick = activeNoteIdRef.current;
-      const imagesSnapshot = activeNote?.images || [];
-
-      const finalizeDelete = () => {
-        if (wrapper && wrapper.isConnected) {
-          const parentP = wrapper.parentElement;
-          wrapper.remove();
-          if (parentP && parentP.tagName.toLowerCase() === 'p' && parentP.children.length === 0 && !parentP.textContent?.trim()) {
-            parentP.remove();
-          }
-        }
-        const updatedHtml = editorRef.current?.innerHTML || '';
-        setLocalContent(updatedHtml);
-        localContentRef.current = updatedHtml;
-
-        const updatedImages = imgSrc ? imagesSnapshot.filter((img) => img.url !== imgSrc) : imagesSnapshot;
-        if (noteIdAtClick && activeNoteIdRef.current === noteIdAtClick) {
-          updateNote(noteIdAtClick, { content: updatedHtml, images: updatedImages });
-        }
-      };
-
-      playPopSound();
-      if (wrapper) {
-        wrapper.classList.add('apple-img-vanishing');
-        window.setTimeout(finalizeDelete, 250);
-      } else {
-        finalizeDelete();
-      }
+      const editor = editorRef.current;
+      const image = imgDeleteBtn.closest('.apple-img-wrapper')?.querySelector('img');
+      if (!editor || !image || !activeNote) return;
+      bindNoteImageElements(editor, activeNote.images || []);
+      const id = image.getAttribute('data-image-id');
+      if (id) void handleDeleteImage(id);
       return;
     }
 
-    // 3. Nhấp vào nút Phóng to ảnh (🔍) trên thanh tác vụ ảnh
+    // 3. Open the exact inline occurrence (also supports legacy zoom buttons).
     const imgZoomBtn = target.closest('.apple-img-zoom-btn');
     if (imgZoomBtn) {
       e.preventDefault();
       e.stopPropagation();
-      const wrapper = imgZoomBtn.closest('.apple-img-wrapper') || imgZoomBtn.parentElement;
-      const imgEl = wrapper?.querySelector('img');
-      const src = imgEl?.getAttribute('src') || '';
-      const alt = imgEl?.getAttribute('alt') || 'Ảnh chi tiết';
-      if (src) {
-        if (document.activeElement instanceof HTMLElement) {
-          document.activeElement.blur();
-        }
-        const matched = activeNote?.images?.find((img) => img.url === src);
-        setLightboxImage({
-          id: matched?.id || ('img_zoom_' + Date.now()),
-          url: src,
-          name: matched?.name || alt,
-          size: matched?.size,
-          createdAt: matched?.createdAt || new Date().toISOString(),
-        });
-        handleResetLightboxZoom();
-        playPopSound();
-      }
+      const image = imgZoomBtn.closest('.apple-img-wrapper')?.querySelector('img');
+      if (image) openInlineImage(image);
       return;
     }
 
@@ -4066,6 +3858,8 @@ export const QuickNoteWindow: React.FC = () => {
       if (targetBadge) {
         e.preventDefault();
         e.stopPropagation();
+        const previewNoteId = activeNoteIdRef.current;
+        if (!previewNoteId || isNoteLocked) return;
         const fileId = targetBadge.getAttribute('data-file-id');
         const url = targetBadge.getAttribute('data-file-url') || targetBadge.querySelector('a')?.getAttribute('href') || '';
         const name = targetBadge.getAttribute('data-file-name') || targetBadge.querySelector('a')?.getAttribute('download') || 'Tệp đính kèm';
@@ -4077,17 +3871,15 @@ export const QuickNoteWindow: React.FC = () => {
           if (pendingAttachmentActionRef.current.has(actionKey)) return;
           pendingAttachmentActionRef.current.add(actionKey);
           void attachmentService
-            .getAttachment(fileId, { name, sizeStr: size })
+            .getAttachment(fileId)
             .then((att) => {
               if (att) {
-                const resolvedId = att.recoveredId || fileId;
-                if (att.recoveredId) {
-                  persistHealedFileId(targetBadge, fileId, att.recoveredId);
-                }
-                setFilePreviewModal({ fileId: resolvedId, url: att.url, name, ext, size: att.sizeStr || size });
+                if (activeNoteIdRef.current !== previewNoteId || !editorRef.current?.contains(targetBadge)) return;
+                filePreviewTargetRef.current = { badge: targetBadge, noteId: previewNoteId };
+                setFilePreviewModal({ fileId, url: att.url, name, ext, size: att.sizeStr || size });
                 playPopSound();
               } else {
-                showMissingAttachmentToast(fileId, name, ext, size);
+                showMissingAttachmentToast(targetBadge, previewNoteId, fileId, ext);
               }
             })
             .finally(() => {
@@ -4097,6 +3889,7 @@ export const QuickNoteWindow: React.FC = () => {
         }
 
         if (url) {
+          filePreviewTargetRef.current = { badge: targetBadge, noteId: previewNoteId };
           setFilePreviewModal({ url, name, ext, size });
           playPopSound();
         }
@@ -4115,23 +3908,7 @@ export const QuickNoteWindow: React.FC = () => {
     ) {
       e.preventDefault();
       e.stopPropagation();
-      const src = imgEl.getAttribute('src') || '';
-      const alt = imgEl.getAttribute('alt') || 'Ảnh chi tiết';
-      if (src) {
-        if (document.activeElement instanceof HTMLElement) {
-          document.activeElement.blur();
-        }
-        const matched = activeNote?.images?.find((img) => img.url === src);
-        setLightboxImage({
-          id: matched?.id || ('img_zoom_' + Date.now()),
-          url: src,
-          name: matched?.name || alt,
-          size: matched?.size,
-          createdAt: matched?.createdAt || new Date().toISOString(),
-        });
-        handleResetLightboxZoom();
-        playPopSound();
-      }
+      openInlineImage(imgEl);
       return;
     }
 
@@ -4359,7 +4136,7 @@ export const QuickNoteWindow: React.FC = () => {
         void updateNote(targetNoteId, {
           checklistContent: newContent,
           ...(syncedReminders !== undefined ? { taskReminders: syncedReminders } : {}),
-        });
+        }).catch(() => {});
       }
     }
   };
@@ -4404,11 +4181,12 @@ export const QuickNoteWindow: React.FC = () => {
       }
 
       if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
+      const targetNoteId = activeNote?.id || activeNoteIdRef.current;
+      if (targetNoteId) useNoteStore.getState().markNoteDirty(targetNoteId);
       debounceTimerRef.current = setTimeout(() => {
         debounceTimerRef.current = null;
-        const targetNoteId = activeNote?.id || activeNoteIdRef.current;
         if (targetNoteId) {
-          void updateNote(targetNoteId, { checklistContent: newContent, taskReminders: updatedReminders });
+          void updateNote(targetNoteId, { checklistContent: newContent, taskReminders: updatedReminders }).catch(() => {});
         }
       }, 750);
     }
@@ -4525,9 +4303,9 @@ export const QuickNoteWindow: React.FC = () => {
 
   // 1-Click copy whole note
   const handleCopyNote = async () => {
-    if (!activeNote) return;
+    if (!activeNote || isNoteLocked) return;
     const title = localTitle.trim() || activeNote?.title || 'Ghi chú';
-    const plain = extractPlainText(localContent);
+    const plain = editorMode === 'checklist' ? localChecklistRef.current : extractPlainText(localContentRef.current);
     let text = `${title}\n\n${plain}`.trim();
     if (activeNote.images && activeNote.images.length > 0) {
       text += `\n\n[Đính kèm ${activeNote.images.length} hình ảnh]`;
@@ -5150,6 +4928,7 @@ export const QuickNoteWindow: React.FC = () => {
         onClick={(e) => e.stopPropagation()}
         onDragOver={(e) => {
           if (!e.dataTransfer?.types?.includes('Files')) return;
+          if (isNoteLocked) { e.preventDefault(); e.dataTransfer.dropEffect = 'none'; return; }
           e.preventDefault();
           e.dataTransfer.dropEffect = editorMode === 'checklist' ? 'none' : 'copy';
           if (!isDraggingFile) setIsDraggingFile(true);
@@ -5163,7 +4942,8 @@ export const QuickNoteWindow: React.FC = () => {
         onDrop={async (e) => {
           e.preventDefault();
           setIsDraggingFile(false);
-          if (!activeNote) return;
+          if (!activeNote || isNoteLocked) return;
+          const targetNoteId = activeNote.id;
 
           if (editorMode === 'checklist') {
             toast('Chế độ To-do chỉ quản lý danh sách việc cần làm. Vui lòng chuyển sang Ghi chú để đính kèm tệp tin.', {
@@ -5180,18 +4960,13 @@ export const QuickNoteWindow: React.FC = () => {
             const newAttachments: NoteImageAttachment[] = [];
             let combinedHtml = '';
 
+            const originalOnlyNames: string[] = [];
             for (const file of files) {
-              if (file.type.startsWith('image/')) {
-                const { dataUrl, size } = await compressImageFile(file);
-                const newAttachment: NoteImageAttachment = {
-                  id: 'img_' + Date.now().toString(36) + '_' + Math.random().toString(36).substring(2, 7),
-                  url: dataUrl,
-                  name: file.name || `Anh_${(activeNote.images?.length || 0) + newAttachments.length + 1}.jpg`,
-                  size,
-                  createdAt: new Date().toISOString(),
-                };
-                newAttachments.push(newAttachment);
-                combinedHtml += generateInlineImageHtml(dataUrl, newAttachment.name || 'Hình ảnh');
+              if (isImageFile(file)) {
+                const prepared = await prepareNoteImage(file, `Anh_${newAttachments.length + 1}.jpg`);
+                if (prepared.image) newAttachments.push(prepared.image);
+                if (prepared.originalOnly) originalOnlyNames.push(file.name);
+                combinedHtml += prepared.html;
               } else {
                 const { id, sizeStr } = await attachmentService.saveAttachment(file, file.name);
                 const ext = file.name.split('.').pop()?.toLowerCase() || '';
@@ -5199,11 +4974,11 @@ export const QuickNoteWindow: React.FC = () => {
               }
             }
 
-            if (combinedHtml) {
+            if (combinedHtml && activeNoteIdRef.current === targetNoteId) {
               const updatedHtml = insertHtmlIntoEditor(combinedHtml, { skipSave: true });
-              const currentImages = activeNote.images || [];
+              const currentImages = useNoteStore.getState().notes.find((note) => note.id === targetNoteId)?.images || [];
               const nextImages = [...currentImages, ...newAttachments];
-              await updateActiveNote({
+              await updateNote(targetNoteId, {
                 content: updatedHtml,
                 images: nextImages,
               });
@@ -5213,6 +4988,7 @@ export const QuickNoteWindow: React.FC = () => {
                   { immediate: true }
                 );
               }
+              if (originalOnlyNames.length) toast(`Đã lưu tệp gốc (không hiển thị nội tuyến): ${originalOnlyNames.join(', ')}`, { id: 'note-image-original-only', duration: 5000 });
               playAppleChime();
             }
           } catch (err: any) {
@@ -5362,7 +5138,9 @@ export const QuickNoteWindow: React.FC = () => {
         )}
 
         {/* ───────── Main Editor Column ───────── */}
-        <div className="flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden relative">
+        <div className={cn("flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden relative",
+          showSidebar && !isCompactWindow && !isMobileScreen && "ml-[288px]")}
+          inert={showSidebar && !isCompactWindow && isMobileScreen}>
           {/* Apple Window Title Bar */}
           <div
             onMouseDown={handleCompactHeaderMouseDown}
@@ -5548,8 +5326,11 @@ export const QuickNoteWindow: React.FC = () => {
                       • <span ref={charCountSpanRef}>{localCharCount}</span> ký tự
                     </span>
                   )}
-                  <span className="text-[#248a3d] dark:text-[#30d158] inline-flex items-center gap-1 font-medium shrink-0">
-                    <SFCheckmark size={12} className="text-[#248a3d] dark:text-[#30d158]" /> Đã lưu
+                  <span role="status" className={cn("inline-flex items-center gap-1 font-medium shrink-0",
+                    saveStatus === 'error' ? 'text-red-600 dark:text-red-400' :
+                    saveStatus === 'saved' ? 'text-[#248a3d] dark:text-[#30d158]' : 'text-fm-textSecondary')}>
+                    {saveStatus === 'saved' ? <><SFCheckmark size={12} /> Đã lưu</> :
+                      saveStatus === 'error' ? 'Chưa lưu được' : 'Đang lưu...'}
                   </span>
                 </div>
 
@@ -6934,7 +6715,7 @@ export const QuickNoteWindow: React.FC = () => {
                   <div className="flex items-center gap-2 text-[12px] text-[#636366] dark:text-[#a1a1a6] font-medium select-none pl-1">
                     <button
                       type="button"
-                      onClick={voiceDictation.toggle}
+                      onClick={handleVoiceToggle}
                       disabled={voiceDictation.isTranscribingAi}
                       className={cn(
                         'w-8 h-8 rounded-full flex items-center justify-center transition-[transform,opacity,background-color,border-color,color] duration-hover ease-spring touch-manipulation cursor-pointer active:scale-90',
@@ -6985,18 +6766,14 @@ export const QuickNoteWindow: React.FC = () => {
                         const targetInfo = pendingReattachTargetRef.current;
                         if (reattachInputRef.current) reattachInputRef.current.value = '';
                         pendingReattachTargetRef.current = null;
-                        if (!picked || !targetInfo || !editorRef.current) return;
+                        if (!picked || !targetInfo ||
+                            !isCurrentFileCard(editorRef.current, activeNoteIdRef.current, targetInfo)) return;
                         void attachmentService
                           .saveAttachment(picked, picked.name)
                           .then((saved) => {
-                            if (!editorRef.current) return;
-                            const cards = Array.from(
-                              editorRef.current.querySelectorAll('.apple-file-attachment')
-                            ) as HTMLElement[];
-                            const targetCard = cards.find(
-                              (c) => c.getAttribute('data-file-id') === targetInfo.oldFileId
-                            );
-                            if (targetCard) {
+                            const editor = editorRef.current;
+                            const targetCard = targetInfo.badge;
+                            if (editor && isCurrentFileCard(editor, activeNoteIdRef.current, targetInfo)) {
                               const nextExt = picked.name.includes('.')
                                 ? picked.name.split('.').pop()?.toLowerCase() || ''
                                 : targetInfo.ext;
@@ -7011,13 +6788,10 @@ export const QuickNoteWindow: React.FC = () => {
                                 targetCard.setAttribute('data-file-ext', nextExt);
                                 targetCard.setAttribute('data-file-size', saved.sizeStr);
                               }
-                              const updated = editorRef.current.innerHTML || '';
+                              const updated = editor.innerHTML || '';
                               setLocalContent(updated);
                               localContentRef.current = updated;
-                              const noteIdAtReattach = activeNoteIdRef.current;
-                              if (noteIdAtReattach) {
-                                void updateNote(noteIdAtReattach, { content: updated });
-                              }
+                              void updateNote(targetInfo.noteId, { content: updated });
                               toast.success(`Đã đính kèm lại "${picked.name}"`, { id: 'quicknote-attachment-missing' });
                             }
                           })
@@ -7079,7 +6853,7 @@ export const QuickNoteWindow: React.FC = () => {
                     <button
                       type="button"
                       disabled={voiceDictation.isTranscribingAi}
-                      onClick={voiceDictation.toggle}
+                      onClick={handleVoiceToggle}
                       className={cn(
                         'w-8 h-8 rounded-full flex items-center justify-center transition-[transform,opacity,background-color,border-color,color] duration-hover ease-spring touch-manipulation cursor-pointer active:scale-90',
                         voiceDictation.isListening
@@ -7627,8 +7401,33 @@ export const QuickNoteWindow: React.FC = () => {
                   });
               }}
               onEditImage={(image) => {
-                setLightboxImage(image);
-                setIsEditingImage(true);
+                // A file card and an inline image occurrence are different objects.
+                // Keep the original attachment and create an independent editable image.
+                const owner = activeNoteIdRef.current;
+                const previewTarget = filePreviewTargetRef.current;
+                if (!owner || isNoteLocked || editorMode !== 'text' || !previewTarget) return;
+                void (async () => {
+                  try {
+                    if (!image.url.startsWith('blob:') && !image.url.startsWith('data:')) throw new Error('Chỉ có thể chỉnh sửa ảnh cục bộ.');
+                    const blob = await dataUrlToBlob(image.url);
+                    const file = new File([blob], image.name || 'Anh_dinh_kem', { type: blob.type });
+                    const prepared = await prepareNoteImage(file, image.name || 'Anh_dinh_kem');
+                    if (!prepared.image) throw new Error('Định dạng ảnh này không hỗ trợ chỉnh sửa nội tuyến.');
+                    if (activeNoteIdRef.current !== owner || filePreviewTargetRef.current !== previewTarget ||
+                        !editorRef.current?.contains(previewTarget.badge)) return;
+                    const nextHtml = insertHtmlIntoEditor(prepared.html, { skipSave: true });
+                    const currentImages = useNoteStore.getState().notes.find((n) => n.id === owner)?.images || [];
+                    await updateNote(owner, { content: nextHtml, images: [...currentImages, prepared.image] });
+                    if (activeNoteIdRef.current !== owner) return;
+                    setFilePreviewModal(null);
+                    setIsPreviewFullscreen(false);
+                    lightboxOwnerNoteIdRef.current = owner;
+                    setLightboxImage(prepared.image);
+                    setIsEditingImage(true);
+                  } catch (err) {
+                    toast.error(err instanceof Error ? err.message : 'Không thể tạo bản sao ảnh để chỉnh sửa.');
+                  }
+                })();
               }}
               onDeleteFile={handleDeleteFileFromPreview}
             />

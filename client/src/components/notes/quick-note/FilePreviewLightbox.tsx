@@ -59,6 +59,7 @@ const FULL_BLEED_PREVIEW_EXTS = new Set([
   'xls',
   'xlsb',
   'csv',
+  'tsv',
   'pptx',
   'pptm',
   'ppsx',
@@ -156,12 +157,11 @@ export const FilePreviewLightbox: React.FC<FilePreviewLightboxProps> = React.mem
               </div>
 
               <div className="flex items-center gap-1.5 shrink-0">
-                {['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'svg'].includes(extLower) && (
+                {['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'avif'].includes(extLower) && (
                   <button
                     type="button"
                     onClick={() => {
                       const imgTarget = currentFilePreview;
-                      onClose();
                       onEditImage({
                         id: imgTarget.fileId || `img_${Date.now()}`,
                         url: previewBlobUrl || imgTarget.url,
@@ -170,10 +170,10 @@ export const FilePreviewLightbox: React.FC<FilePreviewLightboxProps> = React.mem
                       });
                     }}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#0071e3]/10 hover:bg-[#0071e3]/18 text-[#0071e3] dark:text-[#409cff] text-[12px] font-medium transition-[transform,background-color,color] duration-hover ease-spring active:scale-[0.96] cursor-pointer"
-                    title="Chỉnh sửa hình ảnh"
+                    title="Chèn bản sao ảnh vào ghi chú để chỉnh sửa"
                   >
                     <SFPencil size={13} />
-                    <span>Chỉnh sửa</span>
+                    <span>Chỉnh sửa bản sao</span>
                   </button>
                 )}
 
@@ -282,7 +282,7 @@ export const FilePreviewLightbox: React.FC<FilePreviewLightboxProps> = React.mem
                 />
               ) : officePreview?.kind === 'powerpoint' ? (
                 <PowerPointSlideViewer deck={officePreview} />
-              ) : ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'svg'].includes(extLower) ? (
+              ) : ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'avif'].includes(extLower) ? (
                 <img
                   src={toSafeMediaUrl(previewBlobUrl || currentFilePreview.url)}
                   alt={currentFilePreview.name}

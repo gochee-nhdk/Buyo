@@ -18,7 +18,7 @@ import {
   recognizeImageLiveText,
 } from '@/services/liveTextService';
 import { dataService } from '@/services/dataService';
-import { sanitizeUrl } from '@/lib/utils';
+import { MASKED_ACCOUNT_PASSWORD_PLACEHOLDER } from '@/services/accountCredentialSemantics';
 import type { WorkspaceTabType } from '@/features/workspace/hooks/useWorkspaceData';
 import toast from 'react-hot-toast';
 
@@ -87,9 +87,9 @@ function matchKnownStoreType(token: string | undefined): string | null {
   return KNOWN_STORE_TYPE_MAP[token.trim().toLowerCase()] ?? null;
 }
 
-function splitLineColumns(line: string): string[] {
+function splitLineColumns(line: string, preservePassword = false): string[] {
   if (line.includes('\t')) {
-    return line.split('\t').map((c) => c.trim());
+    return line.split('\t').map((column, idx) => preservePassword && idx === 2 ? column : column.trim());
   }
   if (line.includes(' | ')) {
     return line.split(' | ').map((c) => c.trim());
@@ -230,7 +230,7 @@ export const QuickPasteModal: React.FC<QuickPasteModalProps> = ({
           toast.error('Không tìm thấy chữ rõ nét trên ảnh này.', { id: toastId });
           return;
         }
-        const combined = rawText.trim() ? `${rawText.trim()}\n${extracted}` : extracted;
+        const combined = rawText.trim() ? `${rawText}\n${extracted}` : extracted;
         handleTextChange(combined);
         toast.success(
           `Đã trích xuất ${res.lines.length || extracted.split('\n').length} dòng từ ảnh!`,
@@ -283,13 +283,12 @@ export const QuickPasteModal: React.FC<QuickPasteModalProps> = ({
   const parsedRows = useMemo<ParsedRow[]>(() => {
     const lines = rawText
       .split(/\r?\n/)
-      .map((l) => l.trim())
-      .filter(Boolean);
+      .filter((line) => Boolean(line.trim()));
     const effective = skipHeader ? lines.slice(1) : lines;
     const seenInBatch = new Set<string>();
 
     return effective.map((line) => {
-      const rawCols = splitLineColumns(line);
+      const rawCols = splitLineColumns(line, targetTab === 'accounts');
       const cols = targetTab === 'stores' ? normalizeStoreColumns(rawCols, line) : rawCols;
       let valid = cols.length >= meta.minCols && Boolean(cols[0]) && Boolean(cols[1]);
       if (valid && targetTab === 'stores') {
@@ -341,38 +340,13 @@ export const QuickPasteModal: React.FC<QuickPasteModalProps> = ({
     if (importableRows.length === 0 || submitting) return;
     setSubmitting(true);
     try {
-      let created = 0;
-      for (const row of importableRows) {
-        const c = row.cols;
-        if (targetTab === 'accounts') {
-          await dataService.createAccount({
-            software: c[0],
-            username: c[1],
-            password: c[2] || '',
-            link: c[3] ? sanitizeUrl(c[3]) : '',
-            note: c[4] || '',
-          });
-          created += 1;
-        } else if (targetTab === 'links') {
-          await dataService.createLink({
-            hangMuc: c[0],
-            link: c[1] ? sanitizeUrl(c[1]) : '',
-            category: c[2] || 'Chung',
-            note: c[3] || '',
-            favorite: false,
-          });
-          created += 1;
-        } else {
-          await dataService.createStore({
-            storeCode: c[0].toUpperCase(),
-            address: c[1],
-            googleMaps: c[2] ? sanitizeUrl(c[2]) : '',
-            type: c[3] || 'Standard',
-          });
-          created += 1;
-        }
+      const result = await dataService.importQuickPasteRows(targetTab, importableRows.map((row) => row.cols), skipDuplicates);
+      if (result.created > 0) {
+        toast.success(`Đã thêm nhanh ${result.created} dòng vào ${meta.shortLabel}!`);
+      } else {
+        toast('Không có dòng mới; dữ liệu đã tồn tại.');
       }
-      toast.success(`Đã thêm nhanh ${created} dòng vào ${meta.shortLabel}!`);
+      if (result.skipped > 0) toast(`Bỏ qua ${result.skipped} dòng trùng phát hiện khi lưu.`);
       setRawText('');
       await onImported();
       onClose();
@@ -560,7 +534,7 @@ export const QuickPasteModal: React.FC<QuickPasteModalProps> = ({
                           key={cIdx}
                           className="px-3 py-1.5 max-w-[160px] truncate text-[#1d1d1f] dark:text-[#f5f5f7]"
                         >
-                          {row.cols[cIdx] || '-'}
+                          {targetTab === 'accounts' && cIdx === 2 && row.cols[cIdx] ? MASKED_ACCOUNT_PASSWORD_PLACEHOLDER : (row.cols[cIdx] || '-')}
                         </td>
                       ))}
                     </tr>

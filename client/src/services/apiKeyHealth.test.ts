@@ -256,6 +256,21 @@ try {
   assert.ok(opaque.candidates.includes('sambanova') && opaque.candidates.includes('deepinfra'));
   console.log('[PASS] 9b. Extended Stage 1 prefixes (sk-admin, GitHub Models, Zhipu dot-format, expanded candidates)');
 
+  // Do not transmit ambiguous/opaque keys until the provider is selected.
+  let unauthorizedDiscoveryCalls = 0;
+  globalThis.fetch = (async () => {
+    unauthorizedDiscoveryCalls += 1;
+    throw new Error('Unexpected network call');
+  }) as any;
+  for (const fixture of ['sk-' + 'ambiguous-fixture-1234', 'opaque-fixture-1234']) {
+    const discovery = await discoverApiKeyRealtime(fixture);
+    assert.strictEqual(discovery.matched, false);
+    assert.strictEqual(discovery.provider, null);
+    const verification = await probeKeyRealtime(fixture);
+    assert.strictEqual(verification.success, false);
+  }
+  assert.strictEqual(unauthorizedDiscoveryCalls, 0);
+
   // 11. Capability-aware credential scheduler (requireVision & requireAudio)
   const multiPool = [
     { id: 'd1', name: 'DeepSeek', key: ['sk', 'deepseek', '123456'].join('-'), provider: 'deepseek' as const, isActive: true, status: 'active' as const },

@@ -88,6 +88,7 @@ export interface WordPreviewPayload {
 export interface ExcelCellData {
   v: string;
   f?: string;
+  formulaCacheMissing?: boolean;
   t?: 's' | 'n' | 'b' | 'd' | 'e';
   bold?: boolean;
   italic?: boolean;
@@ -157,6 +158,8 @@ export interface ExcelWorkbookPreview {
    */
   sourceBuffer?: ArrayBuffer;
   sourceExt?: OfficeFormat;
+  /** Content-derived identity of the workbook held by the preview worker. */
+  sourceCacheKey?: string;
 }
 
 export interface PptxTextRun {

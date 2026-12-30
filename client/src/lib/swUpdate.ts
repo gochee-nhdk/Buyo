@@ -147,14 +147,21 @@ export function createThrottledUpdateChecker(
 }
 
 /**
- * Purges all Service Worker CacheStorage entries before an explicit app update reload.
- * User data is stored in IndexedDB/localStorage and is completely untouched.
+ * Dọn các bản shell cũ, không đụng vào shell hoạt động, worker đang chờ
+ * hoặc model OCR. Current + previous cached build are retained for old tabs.
  */
 export async function purgeAppShellCaches(): Promise<void> {
   if (typeof caches === 'undefined') return;
   try {
-    const keys = await caches.keys();
-    await Promise.allSettled(keys.map((key) => caches.delete(key)));
+    const keys = (await caches.keys()).filter((key) => key.startsWith('buyo-shell-'));
+    // Build IDs are hashes, not chronologically sortable.
+    const keep = new Set(keys.slice(-2));
+    if (typeof navigator !== 'undefined' && navigator.serviceWorker?.controller) {
+      const activeId = await queryWorkerBuildId(navigator.serviceWorker.controller);
+      if (!activeId) return; // Legacy controller: don't risk deleting its shell.
+      keep.add('buyo-shell-' + activeId);
+    }
+    await Promise.allSettled(keys.filter((key) => !keep.has(key)).map((key) => caches.delete(key)));
   } catch {
     // Ignore restricted/private-mode CacheStorage errors
   }

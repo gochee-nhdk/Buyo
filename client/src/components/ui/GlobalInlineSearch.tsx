@@ -93,6 +93,7 @@ export const GlobalInlineSearch = forwardRef<GlobalInlineSearchHandle, GlobalInl
 
     const {
       results,
+      isUpdating,
       counts,
       recentSearches,
       popularTags,
@@ -294,7 +295,7 @@ export const GlobalInlineSearch = forwardRef<GlobalInlineSearchHandle, GlobalInl
       return (
         <>
           <div className="sr-only" role="status" aria-live="polite">
-            {trimmed
+            {isUpdating ? `Đang tìm kiếm ${trimmed}` : trimmed
               ? `Có ${totalMatches} kết quả cho ${trimmed}`
               : `${results.length} mục đề xuất`}
           </div>
@@ -375,13 +376,15 @@ export const GlobalInlineSearch = forwardRef<GlobalInlineSearchHandle, GlobalInl
             {trimmed && (
               <div className="px-2 pt-0.5 pb-1.5 text-[11.5px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] flex items-center justify-between">
                 <span>
-                  Kết quả cho &ldquo;{trimmed}&rdquo; ({totalMatches})
+                  {isUpdating ? `Đang tìm kiếm “${trimmed}”…` : `Kết quả cho “${trimmed}” (${totalMatches})`}
                 </span>
               </div>
             )}
 
             {/* Results list */}
-            {results.length > 0 ? (
+            {isUpdating ? (
+              <div id="global-inline-search-listbox" role="listbox" aria-label="Đang tìm kiếm" aria-busy="true" className="py-6 text-center text-[13px] text-fm-textSecondary">Đang tìm kiếm…</div>
+            ) : results.length > 0 ? (
               <div
                 id="global-inline-search-listbox"
                 role="listbox"
@@ -547,7 +550,7 @@ export const GlobalInlineSearch = forwardRef<GlobalInlineSearchHandle, GlobalInl
               <span className="inline-flex items-center gap-1.5 truncate">
                 <SFArrowUpLeftAndArrowDownRight size={12.5} className="shrink-0" />
                 <span className="truncate">
-                  {trimmed ? `Mở rộng tìm kiếm (${totalMatches})` : 'Mở rộng tìm kiếm'}
+                  {trimmed && !isUpdating ? `Mở rộng tìm kiếm (${totalMatches})` : 'Mở rộng tìm kiếm'}
                 </span>
               </span>
               <kbd className="apple-desktop-kbd hidden sm:inline-flex items-center px-1.5 py-0.5 text-[10px] font-medium rounded-[6px] bg-white dark:bg-[#3a3a3c] shadow-[0_1px_0_rgba(0,0,0,0.06)] text-[#5c5c61] dark:text-[#e5e5ea] shrink-0">

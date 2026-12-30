@@ -1,4 +1,5 @@
 import { logRecoveredError } from '@/lib/logger';
+import { queryWorkerBuildId } from '@/lib/swUpdate';
 /**
  * Persistent Storage Service
  * Activates browser's navigator.storage.persist() API
@@ -189,11 +190,18 @@ export const persistentStorage = {
     try {
       if (typeof window !== 'undefined' && 'caches' in window) {
         const keys = await window.caches.keys();
-        // Preserve the newest active PWA App Shell cache (`buyo-shell-*`) so offline launch stays intact
-        const shellKeys = keys.filter((k) => k.startsWith('buyo-shell-')).sort();
-        const activeShellKey = shellKeys.length > 0 ? shellKeys[shellKeys.length - 1] : null;
+        // Hashes do not sort by build age. Keep current/previous shell plus
+        // the controller's specific build; never delete other apps' caches.
+        const shellKeys = keys.filter((k) => k.startsWith('buyo-shell-'));
+        const keep = new Set(shellKeys.slice(-2));
+        const controller = typeof navigator !== 'undefined' ? navigator.serviceWorker?.controller : null;
+        if (controller) {
+          const activeId = await queryWorkerBuildId(controller);
+          if (activeId) keep.add('buyo-shell-' + activeId);
+          else for (const key of shellKeys) keep.add(key); // old worker cannot declare its build
+        }
         for (const key of keys) {
-          if (activeShellKey && key === activeShellKey) continue;
+          if (keep.has(key) || (!key.startsWith('buyo-shell-') && !key.startsWith('buyo-neural-ocr-'))) continue;
           if (await window.caches.delete(key)) {
             deletedCaches += 1;
           }

@@ -125,8 +125,15 @@ export const getGeminiKeysPool = (): GeminiKeyItem[] => {
           const clean = (item?.key || '').trim();
           const classified = classifyKeyPrefix(clean);
           const storedProvider = isValidAIProvider(item?.provider) ? item.provider : undefined;
-          // Self-heal legacy pool items where non-Gemini keys were saved as 'gemini'
+          // A legacy key without a selected provider must be identified uniquely
+          // before it can be used; don't guess where to send an opaque credential.
+          if (!storedProvider && !item?.baseUrl && classified.confidence !== 'exact') {
+            return { ...item, isActive: false, status: 'invalid' as const,
+              statusMessage: 'Khóa cũ chưa xác định nhà cung cấp. Hãy thêm lại với nhà cung cấp được chọn.' };
+          }
+          // Self-heal only unambiguous legacy pool items where non-Gemini keys were saved as 'gemini'.
           if (
+            classified.confidence === 'exact' &&
             (!storedProvider || storedProvider === 'gemini') &&
             classified.provider &&
             classified.provider !== 'gemini' &&
@@ -150,14 +157,16 @@ export const getGeminiKeysPool = (): GeminiKeyItem[] => {
 
   const legacyKey = getCachedLocalSecret(GEMINI_KEY_STORAGE);
   if (legacyKey && legacyKey.trim()) {
+    const uniquelyIdentified = classifyKeyPrefix(legacyKey.trim()).confidence === 'exact';
     const initialPool: GeminiKeyItem[] = [
       {
         id: 'key_primary',
         name: 'Khóa chính (Mặc định)',
         key: legacyKey.trim(),
-        provider: detectProvider(legacyKey.trim()),
-        isActive: true,
-        status: 'unchecked',
+        provider: uniquelyIdentified ? detectProvider(legacyKey.trim()) : undefined,
+        isActive: uniquelyIdentified,
+        status: uniquelyIdentified ? 'unchecked' : 'invalid',
+        ...(!uniquelyIdentified ? { statusMessage: 'Khóa cũ chưa xác định nhà cung cấp. Hãy thêm lại với nhà cung cấp được chọn.' } : {}),
       },
     ];
     if (isVaultUnlocked()) {

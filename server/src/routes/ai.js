@@ -318,12 +318,21 @@ function extractGeminiText(data) {
     .trim();
 }
 
+// Only explicit upstream rejection responses can be retried safely. Lost
+// responses, timeouts, 5xx and malformed successful output may already be billed.
+function isConfirmedAiRejection(status) {
+  return [400, 401, 402, 403, 404, 422, 429].includes(status);
+}
+function sendUncertainAiFailure(res) {
+  return sendAiFailure(res, 'OUTCOME_UNCERTAIN', 'Chưa thể xác nhận kết quả AI. Nhà cung cấp có thể đã xử lý và tính hạn mức; không tự động gửi lại.');
+}
+
 function classifyAiError(status, message, err) {
   const msg = String(message || err?.message || '');
   if (err?.name === 'TimeoutError' || err?.name === 'AbortError' || status === 504 || /timeout|timed out|aborted/i.test(msg)) {
     return 'TIMEOUT';
   }
-  if (status === 429 || /429|quota|rate.?limit|resource_exhausted|exhausted/i.test(msg)) {
+  if (status === 402 || status === 429 || /429|quota|rate.?limit|resource_exhausted|exhausted/i.test(msg)) {
     return 'QUOTA';
   }
   if (
@@ -362,6 +371,7 @@ function sendAiFailure(res, errorCode, message, extra = {}) {
     INVALID_KEY: 401,
     QUOTA: 429,
     TIMEOUT: 504,
+    OUTCOME_UNCERTAIN: 503,
   };
   const status = statusMap[errorCode] || 500;
   return res.status(status).json({
@@ -450,10 +460,11 @@ function resolveCandidateCredentials(_req, { credentials, apiKeys, apiKey }) {
       if (!item || !isSafeApiKey(item.key)) continue;
       const cleanKey = item.key.trim();
       const explicitProvider = isValidProviderId(item.provider) ? item.provider : null;
-      const detected = explicitProvider || (item.baseUrl ? 'custom' : classifyKeyPrefix(cleanKey).provider || 'gemini');
-      const dedupeKey = `${detected}:${cleanKey}`;
-      if (seen.has(dedupeKey)) continue;
-      seen.add(dedupeKey);
+      const classified = classifyKeyPrefix(cleanKey);
+      if (!explicitProvider && !item.baseUrl && classified.confidence !== 'exact') continue;
+      const detected = explicitProvider || (item.baseUrl ? 'custom' : classified.provider);
+      if (!detected || seen.has(cleanKey)) continue;
+      seen.add(cleanKey);
       out.push({
         key: cleanKey,
         provider: detected,
@@ -466,11 +477,11 @@ function resolveCandidateCredentials(_req, { credentials, apiKeys, apiKey }) {
   for (const k of raw) {
     if (!isSafeApiKey(k)) continue;
     const cleanKey = k.trim();
-    const detected = classifyKeyPrefix(cleanKey).provider || 'gemini';
-    const dedupeKey = `${detected}:${cleanKey}`;
-    if (seen.has(dedupeKey)) continue;
-    seen.add(dedupeKey);
-    out.push({ key: cleanKey, provider: detected });
+    // Legacy aliases cannot override a structured credential's explicit provider.
+    const classified = classifyKeyPrefix(cleanKey);
+    if (seen.has(cleanKey) || classified.confidence !== 'exact' || !classified.provider) continue;
+    seen.add(cleanKey);
+    out.push({ key: cleanKey, provider: classified.provider });
   }
   return out;
 }
@@ -595,7 +606,7 @@ async function handleAiRoute(req, res, pathname) {
     return;
   }
 
-  // POST /ai/discover-key (Zero-token Stage 1 + Stage 2 provider & live model discovery)
+  // POST /ai/discover-key (one provider only; some restricted keys need a one-token verification probe)
   if (pathname === '/ai/discover-key' && req.method === 'POST') {
     const parsed = discoverKeySchema.safeParse(req.body || {});
     if (!parsed.success) {
@@ -631,6 +642,9 @@ async function handleAiRoute(req, res, pathname) {
     const rawProvider = (parsed.data.provider || '').toLowerCase().trim();
     const baseUrl = parsed.data.baseUrl ? parsed.data.baseUrl.trim() : undefined;
     const classified = classifyKeyPrefix(cleanKey);
+    if (!isValidProviderId(rawProvider) && !baseUrl && classified.confidence !== 'exact') {
+      return sendError(res, 400, 'ProviderSelectionRequired', 'Hãy chọn đúng nhà cung cấp trước khi kiểm tra khóa API có tiền tố không xác định.');
+    }
     const resolvedProvider = isValidProviderId(rawProvider)
       ? rawProvider
       : baseUrl
@@ -904,7 +918,7 @@ async function handleAiRoute(req, res, pathname) {
     let lastErr = null;
     let lastErrorCode = 'UPSTREAM_ERROR';
 
-    for (let kIdx = 0; kIdx < visionCreds.length && attempts < MAX_AI_ATTEMPTS; kIdx++) {
+    credentialLoop: for (let kIdx = 0; kIdx < visionCreds.length && attempts < MAX_AI_ATTEMPTS; kIdx++) {
       const cred = visionCreds[kIdx];
       const k = cred.key;
       if (cred.provider !== 'gemini') {
@@ -940,6 +954,7 @@ async function handleAiRoute(req, res, pathname) {
         }
         lastErr = result.error;
         lastErrorCode = classifyAiError(result.status, result.error, result.err);
+        if (!isConfirmedAiRejection(result.status)) return sendUncertainAiFailure(res);
         continue;
       }
       const models = await discoverBestGeminiModels(k);
@@ -982,6 +997,8 @@ async function handleAiRoute(req, res, pathname) {
               const msg = err.error?.message || `HTTP ${fetchRes.status}`;
               lastErr = msg;
               lastErrorCode = classifyAiError(fetchRes.status, msg);
+              if (!isConfirmedAiRejection(fetchRes.status)) return sendUncertainAiFailure(res);
+              if ([401, 402, 403, 429].includes(fetchRes.status)) continue credentialLoop;
               if (lastErrorCode === 'INVALID_KEY') break; // Try next endpoint (for AQ. fallback) or next key
               continue;
             }
@@ -999,7 +1016,7 @@ async function handleAiRoute(req, res, pathname) {
             });
           } catch (err) {
             lastErr = err.message;
-            lastErrorCode = classifyAiError(0, err.message, err);
+            return sendUncertainAiFailure(res);
           }
         }
       }
@@ -1036,7 +1053,7 @@ async function handleAiRoute(req, res, pathname) {
     let lastErr = null;
     let lastErrorCode = 'UPSTREAM_ERROR';
 
-    for (let kIdx = 0; kIdx < candidateCreds.length && attempts < MAX_AI_ATTEMPTS; kIdx++) {
+    credentialLoop: for (let kIdx = 0; kIdx < candidateCreds.length && attempts < MAX_AI_ATTEMPTS; kIdx++) {
       const cred = candidateCreds[kIdx];
       const k = cred.key;
       if (cred.provider !== 'gemini') {
@@ -1071,11 +1088,11 @@ async function handleAiRoute(req, res, pathname) {
             });
           }
           lastErr = 'Số lượng dòng OCR sau hiệu đính không khớp với đầu vào';
-          lastErrorCode = 'LENGTH_MISMATCH';
-          continue;
+          return sendUncertainAiFailure(res);
         }
         lastErr = result.error;
         lastErrorCode = classifyAiError(result.status, result.error, result.err);
+        if (!isConfirmedAiRejection(result.status)) return sendUncertainAiFailure(res);
         continue;
       }
       const models = await discoverBestGeminiModels(k);
@@ -1118,6 +1135,8 @@ async function handleAiRoute(req, res, pathname) {
               const msg = err.error?.message || `HTTP ${fetchRes.status}`;
               lastErr = msg;
               lastErrorCode = classifyAiError(fetchRes.status, msg);
+              if (!isConfirmedAiRejection(fetchRes.status)) return sendUncertainAiFailure(res);
+              if ([401, 402, 403, 429].includes(fetchRes.status)) continue credentialLoop;
               if (lastErrorCode === 'INVALID_KEY') break;
               continue;
             }
@@ -1127,8 +1146,7 @@ async function handleAiRoute(req, res, pathname) {
             const refinedLines = parseRefinedOcrJson(rawText, lines.length);
             if (!refinedLines) {
               lastErr = 'Số lượng dòng OCR sau hiệu đính không khớp với đầu vào';
-              lastErrorCode = 'LENGTH_MISMATCH';
-              continue;
+              return sendUncertainAiFailure(res);
             }
 
             setCachedWorkingModel(k, model);
@@ -1141,7 +1159,7 @@ async function handleAiRoute(req, res, pathname) {
             });
           } catch (err) {
             lastErr = err.message;
-            lastErrorCode = classifyAiError(0, err.message, err);
+            return sendUncertainAiFailure(res);
           }
         }
       }
@@ -1178,7 +1196,7 @@ async function handleAiRoute(req, res, pathname) {
     let lastErr = null;
     let lastErrorCode = 'UPSTREAM_ERROR';
 
-    for (let kIdx = 0; kIdx < candidateCreds.length && attempts < MAX_AI_ATTEMPTS; kIdx++) {
+    credentialLoop: for (let kIdx = 0; kIdx < candidateCreds.length && attempts < MAX_AI_ATTEMPTS; kIdx++) {
       const cred = candidateCreds[kIdx];
       const k = cred.key;
       const remaining = deadline - Date.now();
@@ -1213,6 +1231,7 @@ async function handleAiRoute(req, res, pathname) {
         }
         lastErr = result.error || 'Không nhận được nội dung từ nhà cung cấp AI';
         lastErrorCode = classifyAiError(result.status, result.error, result.err);
+        if (!isConfirmedAiRejection(result.status)) return sendUncertainAiFailure(res);
         continue;
       }
 
@@ -1262,17 +1281,19 @@ async function handleAiRoute(req, res, pathname) {
                 });
               }
               lastErr = 'Không nhận được nội dung từ Gemini';
-              lastErrorCode = 'UPSTREAM_ERROR';
+              return sendUncertainAiFailure(res);
             } else {
               const errJson = await gRes.json().catch(() => ({}));
               const msg = errJson.error?.message || `HTTP ${gRes.status}`;
               lastErr = msg;
               lastErrorCode = classifyAiError(gRes.status, msg);
+              if (!isConfirmedAiRejection(gRes.status)) return sendUncertainAiFailure(res);
+              if ([401, 402, 403, 429].includes(gRes.status)) continue credentialLoop;
               if (lastErrorCode === 'INVALID_KEY') break;
             }
           } catch (err) {
             lastErr = err.message;
-            lastErrorCode = classifyAiError(0, err.message, err);
+            return sendUncertainAiFailure(res);
           }
         }
       }
@@ -1317,7 +1338,7 @@ async function handleAiRoute(req, res, pathname) {
     let lastErr = null;
     let lastErrorCode = 'UPSTREAM_ERROR';
 
-    for (let kIdx = 0; kIdx < audioCreds.length && attempts < MAX_AI_ATTEMPTS; kIdx++) {
+    credentialLoop: for (let kIdx = 0; kIdx < audioCreds.length && attempts < MAX_AI_ATTEMPTS; kIdx++) {
       const cred = audioCreds[kIdx];
       const k = cred.key;
       if (cred.provider !== 'gemini') {
@@ -1348,6 +1369,7 @@ async function handleAiRoute(req, res, pathname) {
         }
         lastErr = result.error || 'Không nhận được nội dung văn bản từ âm thanh';
         lastErrorCode = classifyAiError(result.status, result.error, result.err);
+        if (!isConfirmedAiRejection(result.status)) return sendUncertainAiFailure(res);
         continue;
       }
       const gModels = await discoverBestGeminiModels(k);
@@ -1412,11 +1434,13 @@ async function handleAiRoute(req, res, pathname) {
               const msg = errJson.error?.message || `HTTP ${gRes.status}`;
               lastErr = msg;
               lastErrorCode = classifyAiError(gRes.status, msg);
+              if (!isConfirmedAiRejection(gRes.status)) return sendUncertainAiFailure(res);
+              if ([401, 402, 403, 429].includes(gRes.status)) continue credentialLoop;
               if (lastErrorCode === 'INVALID_KEY') break;
             }
           } catch (err) {
             lastErr = err.message;
-            lastErrorCode = classifyAiError(0, err.message, err);
+            return sendUncertainAiFailure(res);
           }
         }
       }
@@ -1452,7 +1476,7 @@ async function handleAiRoute(req, res, pathname) {
     let lastErr = null;
     let lastErrorCode = 'UPSTREAM_ERROR';
 
-    for (let kIdx = 0; kIdx < candidateCreds.length && attempts < MAX_AI_ATTEMPTS; kIdx++) {
+    credentialLoop: for (let kIdx = 0; kIdx < candidateCreds.length && attempts < MAX_AI_ATTEMPTS; kIdx++) {
       const cred = candidateCreds[kIdx];
       const validKey = cred.key;
       if (cred.provider !== 'gemini') {
@@ -1485,6 +1509,7 @@ async function handleAiRoute(req, res, pathname) {
         }
         lastErr = result.error || 'Không nhận được phản hồi từ AI';
         lastErrorCode = classifyAiError(result.status, result.error, result.err);
+        if (!isConfirmedAiRejection(result.status)) return sendUncertainAiFailure(res);
         continue;
       }
       const convCacheKey = `${deriveCacheKey(validKey)}:${convId}`;
@@ -1565,7 +1590,8 @@ async function handleAiRoute(req, res, pathname) {
                     apiMode: 'interactions',
                   });
                 }
-              } else if (interRes.status === 401 || interRes.status === 403 || interRes.status === 429) {
+                return sendUncertainAiFailure(res);
+              } else if ([401, 402, 403, 429].includes(interRes.status)) {
                 const errPayload = await interRes.json().catch(() => ({}));
                 lastErr = errPayload?.error?.message || `HTTP ${interRes.status}`;
                 if (interRes.status === 401 || interRes.status === 403) {
@@ -1574,9 +1600,12 @@ async function handleAiRoute(req, res, pathname) {
                     message: 'API Key Gemini không hợp lệ hoặc không có quyền truy cập.',
                   });
                 }
-                continue;
+                lastErrorCode = classifyAiError(interRes.status, lastErr);
+                continue credentialLoop;
+              } else if (!isConfirmedAiRejection(interRes.status)) {
+                return sendUncertainAiFailure(res);
               }
-            } catch (_) {}
+            } catch (_) { return sendUncertainAiFailure(res); }
           }
 
           const chatEndpoints = getGeminiGenerateContentEndpoints(validKey);
@@ -1614,13 +1643,15 @@ async function handleAiRoute(req, res, pathname) {
               const msg = errJson.error?.message || `HTTP ${chatRes.status}`;
               lastErr = msg;
               lastErrorCode = classifyAiError(chatRes.status, msg);
+              if (!isConfirmedAiRejection(chatRes.status)) return sendUncertainAiFailure(res);
+              if ([401, 402, 403, 429].includes(chatRes.status)) continue credentialLoop;
               if (lastErrorCode !== 'INVALID_KEY') break;
             }
           }
           if (lastErrorCode === 'INVALID_KEY') break;
         } catch (err) {
           lastErr = err.message;
-          lastErrorCode = classifyAiError(0, err.message, err);
+          return sendUncertainAiFailure(res);
         }
       }
       if (Date.now() >= deadline) break;

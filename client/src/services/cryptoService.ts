@@ -25,12 +25,17 @@ const B64_CHUNK_SIZE = 0x8000;
 export function bytesToBase64(buffer: ArrayBuffer | Uint8Array): string {
   const bytes = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
   if (bytes.byteLength === 0) return '';
+  const nativeEncode = (bytes as Uint8Array & { toBase64?: () => string }).toBase64;
+  if (typeof nativeEncode === 'function') return nativeEncode.call(bytes);
   if (typeof btoa === 'function') {
     const chunks: string[] = [];
-    for (let i = 0; i < bytes.byteLength; i += B64_CHUNK_SIZE) {
-      chunks.push(String.fromCharCode(...bytes.subarray(i, Math.min(i + B64_CHUNK_SIZE, bytes.byteLength))));
+    const chunkSize = B64_CHUNK_SIZE - (B64_CHUNK_SIZE % 3);
+    // Only the final chunk may introduce padding. Encode each chunk independently
+    // so we never assemble a full-size binary JavaScript string.
+    for (let i = 0; i < bytes.byteLength; i += chunkSize) {
+      chunks.push(btoa(String.fromCharCode(...bytes.subarray(i, Math.min(i + chunkSize, bytes.byteLength)))));
     }
-    return btoa(chunks.join(''));
+    return chunks.join('');
   }
   if (typeof Buffer !== 'undefined') {
     return Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString('base64');
@@ -40,23 +45,35 @@ export function bytesToBase64(buffer: ArrayBuffer | Uint8Array): string {
 
 export function base64ToBytes(base64: string): Uint8Array {
   if (!base64) return new Uint8Array(0);
-  if (typeof atob === 'function') {
-    let binary: string;
-    try {
-      binary = atob(base64);
-    } catch {
-      throw new Error('Gói dữ liệu mã hóa bị hỏng hoặc không đúng định dạng Base64.');
+  const nativeDecode = (Uint8Array as typeof Uint8Array & {
+    fromBase64?: (input: string) => Uint8Array;
+  }).fromBase64;
+  try {
+    // Modern browsers decode directly into bytes, without an equally large binary string.
+    if (typeof nativeDecode === 'function') return nativeDecode.call(Uint8Array, base64);
+    if (typeof atob === 'function') {
+      const clean = /[\t\n\f\r ]/.test(base64) ? base64.replace(/[\t\n\f\r ]/g, '') : base64;
+      const padding = clean.endsWith('==') ? 2 : clean.endsWith('=') ? 1 : 0;
+      if (clean.length % 4 === 1 || (padding > 0 && clean.length % 4 !== 0)) throw new Error('Invalid base64 length');
+      const bytes = new Uint8Array(Math.floor(clean.length * 3 / 4) - padding);
+      // Every non-final chunk is a multiple of four characters. Bound temporary
+      // decoded strings even when restoring large PDFs or encrypted backup payloads.
+      let written = 0;
+      for (let offset = 0; offset < clean.length; offset += B64_CHUNK_SIZE) {
+        const chunk = clean.slice(offset, offset + B64_CHUNK_SIZE);
+        if (offset + B64_CHUNK_SIZE < clean.length && chunk.includes('=')) throw new Error('Unexpected base64 padding');
+        const binary = atob(chunk);
+        for (let i = 0; i < binary.length; i++) bytes[written++] = binary.charCodeAt(i);
+      }
+      if (written !== bytes.length) throw new Error('Invalid base64 byte count');
+      return bytes;
     }
-    const len = binary.length;
-    const bytes = new Uint8Array(len);
-    for (let i = 0; i < len; i++) {
-      bytes[i] = binary.charCodeAt(i);
+    if (typeof Buffer !== 'undefined') {
+      const buf = Buffer.from(base64, 'base64');
+      return new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength);
     }
-    return bytes;
-  }
-  if (typeof Buffer !== 'undefined') {
-    const buf = Buffer.from(base64, 'base64');
-    return new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength);
+  } catch {
+    throw new Error('Gói dữ liệu mã hóa bị hỏng hoặc không đúng định dạng Base64.');
   }
   throw new Error('Base64 decoder unavailable in this environment.');
 }

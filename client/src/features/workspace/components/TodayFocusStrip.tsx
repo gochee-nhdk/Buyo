@@ -46,7 +46,7 @@ export const TodayFocusStrip: React.FC = React.memo(
     const notes = useNoteStore(
       useShallow((state) =>
         state.notes.filter(
-          (n) => n.noteType === 'checklist' || (Boolean(n.reminderAt) && !n.reminderCompleted)
+          (n) => !n.isLocked && (n.noteType === 'checklist' || (Boolean(n.reminderAt) && !n.reminderCompleted))
         )
       )
     );
@@ -193,9 +193,9 @@ export const TodayFocusStrip: React.FC = React.memo(
           const checklistNote =
             (latestState.activeChecklistId
               ? latestState.notes.find(
-                  (n) => n.id === latestState.activeChecklistId && n.noteType === 'checklist'
+                  (n) => n.id === latestState.activeChecklistId && n.noteType === 'checklist' && !n.isLocked
                 )
-              : undefined) || latestState.notes.find((n) => n.noteType === 'checklist');
+              : undefined) || latestState.notes.find((n) => n.noteType === 'checklist' && !n.isLocked);
 
           if (checklistNote) {
             const nextUpdate = prependChecklistTodoToNote(checklistNote, text);
@@ -251,7 +251,7 @@ export const TodayFocusStrip: React.FC = React.memo(
         try {
           // Always read latest store snapshot so rapid multi-ticks never overwrite each other
           const latestTarget = useNoteStore.getState().notes.find((n) => n.id === item.noteId);
-          if (!latestTarget) return;
+          if (!latestTarget || latestTarget.isLocked) return;
 
           const nextUpdate = completeChecklistTodoInNote(latestTarget, item);
           if (!nextUpdate) return;

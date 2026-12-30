@@ -24,7 +24,7 @@ import {
 } from 'sf-symbols-lib';
 import toast from 'react-hot-toast';
 import { formatStoreSummary } from '@/features/workspace/utils/storeFormat';
-import { dataService } from '@/services/dataService';
+import { dataService, WORKSPACE_SEARCH_CHANGED_EVENT } from '@/services/dataService';
 import { LinkItem, AccountItem, StoreItem } from '@/types/workspace';
 import { useUiStore, resolveTheme } from '@/stores/ui-store';
 import { useNoteStore } from '@/stores/note-store';
@@ -293,6 +293,7 @@ export interface UseGlobalSearchOptions {
 
 export interface UseGlobalSearchResult {
   results: PaletteItem[];
+  isUpdating: boolean;
   counts: Record<FilterCategory, number>;
   recentSearches: string[];
   popularTags: string[];
@@ -331,6 +332,7 @@ export function useGlobalSearch({
   const folders = usePOStore((s) => s.folders);
   const isLocked = useSecurityStore((s) => s.isLocked);
   const dataDirtyRef = useRef(true);
+  const [dataRevision, setDataRevision] = useState(0);
   const [recentSearches, setRecentSearches] = useState<string[]>([]);
   const [copiedItemId, setCopiedItemId] = useState<string | null>(null);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -348,9 +350,14 @@ export function useGlobalSearch({
   useEffect(() => {
     const markDirty = () => {
       dataDirtyRef.current = true;
+      setDataRevision((value) => value + 1);
     };
     window.addEventListener('fm:workspace-refresh', markDirty);
-    return () => window.removeEventListener('fm:workspace-refresh', markDirty);
+    window.addEventListener(WORKSPACE_SEARCH_CHANGED_EVENT, markDirty);
+    return () => {
+      window.removeEventListener('fm:workspace-refresh', markDirty);
+      window.removeEventListener(WORKSPACE_SEARCH_CHANGED_EVENT, markDirty);
+    };
   }, []);
 
   // Drop cached decrypted accounts immediately when local screen shield locks
@@ -365,7 +372,7 @@ export function useGlobalSearch({
 
   // Lazily load workspace datasets only when search is active (focused/opened)
   useEffect(() => {
-    if (!active) return;
+    if (!active || isLocked) return;
     let cancelled = false;
 
     const poState = usePOStore.getState();
@@ -394,7 +401,7 @@ export function useGlobalSearch({
     return () => {
       cancelled = true;
     };
-  }, [active]);
+  }, [active, dataRevision, isLocked]);
 
   const finishAction = useCallback(() => {
     onAfterExecute?.();
@@ -1142,8 +1149,11 @@ export function useGlobalSearch({
     return dynamic.slice(0, 5);
   }, [accounts, stores, notes]);
 
+  const isUpdating = query !== deferredQuery;
   return {
-    results,
+    // Never allow a stale result to execute for the newly typed query.
+    results: isUpdating ? [] : results,
+    isUpdating,
     counts,
     recentSearches,
     popularTags,

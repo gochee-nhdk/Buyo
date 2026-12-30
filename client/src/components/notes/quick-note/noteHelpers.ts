@@ -2,6 +2,7 @@ import {
   QuickNoteColor,
   QuickNoteBackgroundStyle,
   NoteImageAttachment,
+  type QuickNoteItem,
   VALID_NOTE_COLORS,
   VALID_NOTE_BACKGROUND_STYLES,
   resolveNoteColor,
@@ -9,9 +10,9 @@ import {
 } from '@/types/workspace';
 import { htmlToPlainText, sanitizeChecklistContent } from '@/lib/htmlText';
 import { sanitizeNoteHTML } from '@/lib/sanitizeHtml';
-import { attachmentService } from '@/services/attachmentService';
 import { linkifyContainerDom, linkifyNoteHtml } from './noteRichEntities';
 import { renderAppleDocGlyphHtml, type AppleDocVariant } from './appleDocGlyphs';
+import { bindNoteImageElements } from './noteImageIdentity';
 
 export type { AppleDocVariant };
 
@@ -635,11 +636,12 @@ export const getAppleDocSvg = (ext: string): string => {
   return `<span class="apple-file-icon apple-file-icon-${variant}${compactClass}" data-icon-v="5" aria-hidden="true"><span class="apple-file-icon-fold"></span><span class="apple-file-icon-glyph">${glyph}</span><span class="apple-file-icon-ribbon">${badgeSvg}</span></span>`;
 };
 
-export const generateInlineImageHtml = (dataUrl: string, name: string): string => {
+export const generateInlineImageHtml = (dataUrl: string, name: string, imageId: string): string => {
   const safeSrc = escapeHtmlAttr(sanitizeMediaUrl(dataUrl));
   const safeAlt = escapeHtmlAttr(name || 'Hình ảnh');
+  const safeId = escapeHtmlAttr(imageId);
   return `<p><span class="apple-img-wrapper" contenteditable="false" data-media-type="image" style="position: relative; display: inline-flex; line-height: 0; font-size: 0; padding: 0; margin: 4px 0; max-width: 100%; vertical-align: middle; border-radius: 14px; overflow: hidden; box-shadow: 0 3px 12px rgba(0,0,0,0.08); border: 1px solid rgba(0,0,0,0.08); background: transparent;">
-    <img src="${safeSrc}" alt="${safeAlt}" class="apple-note-inline-img" style="max-width: 320px; max-height: 220px; width: auto; height: auto; object-fit: contain; border-radius: 13px; display: block; margin: 0; padding: 0; border: none; box-shadow: none; vertical-align: top; line-height: 0; cursor: zoom-in;" title="Nhấp để xem ảnh đầy đủ" />
+    <img data-image-id="${safeId}" src="${safeSrc}" alt="${safeAlt}" class="apple-note-inline-img" style="max-width: 320px; max-height: 220px; width: auto; height: auto; object-fit: contain; border-radius: 13px; display: block; margin: 0; padding: 0; border: none; box-shadow: none; vertical-align: top; line-height: 0; cursor: zoom-in;" title="Nhấp để xem ảnh đầy đủ" />
     <button type="button" class="apple-img-delete-btn" title="Xóa hình ảnh này" aria-label="Xóa hình ảnh này"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4.25h11M5.5 4.25V2.9a1.15 1.15 0 0 1 1.15-1.15h2.7a1.15 1.15 0 0 1 1.15 1.15v1.35m1.75 0v8.6a1.4 1.4 0 0 1-1.4 1.4H5.15a1.4 1.4 0 0 1-1.4-1.4v-8.6"/><line x1="6.5" y1="7" x2="6.5" y2="11.75"/><line x1="9.5" y1="7" x2="9.5" y2="11.75"/></svg></button>
   </span></p>`;
 };
@@ -732,18 +734,14 @@ const createImageDeleteButton = (ownerDoc: Document): HTMLButtonElement => {
   return btn;
 };
 
-const getImagesCacheSig = (noteImages?: NoteImageAttachment[]): string => {
-  if (!noteImages || noteImages.length === 0) return '';
-  return noteImages.map((img) => `${img.id || ''}:${img.url?.length || 0}`).join('|');
-};
-
 export const ensureHtml = (content: string, noteImages?: NoteImageAttachment[]): string => {
   if (!content) return '<p><br></p>';
 
-  // Fast O(1) cache hit: avoids re-running DOMPurify + DOMParser on multi-MB Base64 notes
-  const cacheKey = `${content.length}:${content.slice(0, 64)}:${content.slice(-64)}|${getImagesCacheSig(noteImages)}`;
-  const cached = ensureHtmlCache.get(cacheKey);
-  if (cached !== undefined && cached !== '') {
+  // Image-bearing notes need exact identity mapping. Do not cache them under
+  // lossy content-length/prefix signatures (equal-sized images may differ).
+  const cacheKey = !noteImages?.length && !content.includes('<img') && content.length <= 150_000 ? content : null;
+  const cached = cacheKey === null ? undefined : ensureHtmlCache.get(cacheKey);
+  if (cacheKey !== null && cached !== undefined && cached !== '') {
     ensureHtmlCache.delete(cacheKey);
     ensureHtmlCache.set(cacheKey, cached);
     return cached;
@@ -778,23 +776,12 @@ export const ensureHtml = (content: string, noteImages?: NoteImageAttachment[]):
         let modified = false;
 
         const imgs = doc.querySelectorAll('img');
-        imgs.forEach((img, idx) => {
-          let src = img.getAttribute('src') || '';
-          if ((src.startsWith('blob:') || !src) && noteImages && noteImages.length > 0) {
-            const matchImg = noteImages[idx] || noteImages.find((item) => item.url?.startsWith('data:image/'));
-            if (matchImg?.url && matchImg.url.startsWith('data:image/')) {
-              src = matchImg.url;
-              img.setAttribute('src', src);
-              modified = true;
-            } else if (src.startsWith('blob:')) {
-              img.setAttribute('src', '');
-              modified = true;
-            }
-          } else if (src.startsWith('blob:')) {
-            img.setAttribute('src', '');
-            modified = true;
-          }
-
+        if (imgs.length) {
+          bindNoteImageElements(doc, noteImages || []);
+          modified = true;
+        }
+        imgs.forEach((img) => {
+          const src = img.getAttribute('src') || '';
           // Decode inline images off the critical frame when switching from To-do to Notes
           if (img.getAttribute('decoding') !== 'async') {
             img.setAttribute('decoding', 'async');
@@ -818,7 +805,8 @@ export const ensureHtml = (content: string, noteImages?: NoteImageAttachment[]):
             span.setAttribute('style', 'position: relative; display: inline-flex; line-height: 0; font-size: 0; padding: 0; margin: 6px 0; max-width: 100%; vertical-align: middle; border-radius: 14px; overflow: hidden; box-shadow: 0 3px 12px rgba(0,0,0,0.08); border: 1px solid rgba(0,0,0,0.08); background: transparent;');
 
             const inlineImg = ownerDoc.createElement('img');
-            inlineImg.setAttribute('src', safeSrc);
+            if (src && safeSrc !== '#') inlineImg.setAttribute('src', safeSrc);
+            inlineImg.setAttribute('data-image-id', img.getAttribute('data-image-id') || '');
             inlineImg.setAttribute('alt', safeAlt);
             inlineImg.setAttribute('decoding', 'async');
             inlineImg.setAttribute('loading', 'lazy');
@@ -830,10 +818,7 @@ export const ensureHtml = (content: string, noteImages?: NoteImageAttachment[]):
             span.appendChild(createImageDeleteButton(ownerDoc));
             img.replaceWith(span);
           } else {
-            if (img.getAttribute('src') !== src) {
-              img.setAttribute('src', src);
-              modified = true;
-            }
+
             const existingBtn = wrapper.querySelector('.apple-img-delete-btn');
             if (!existingBtn) {
               modified = true;
@@ -929,11 +914,11 @@ export const ensureHtml = (content: string, noteImages?: NoteImageAttachment[]):
     result = sanitizeNoteHTML(linkifyNoteHtml(rendered));
   }
 
-  if (ensureHtmlCache.size >= ENSURE_HTML_CACHE_LIMIT) {
+  if (cacheKey !== null && ensureHtmlCache.size >= ENSURE_HTML_CACHE_LIMIT) {
     const oldestKey = ensureHtmlCache.keys().next().value;
     if (oldestKey !== undefined) ensureHtmlCache.delete(oldestKey);
   }
-  ensureHtmlCache.set(cacheKey, result);
+  if (cacheKey !== null) ensureHtmlCache.set(cacheKey, result);
   return result;
 };
 
@@ -944,6 +929,27 @@ export const extractPlainText = (html: string): string => {
     .replace(/\n{3,}/g, '\n\n')
     .trim();
 };
+
+/** Locked note bodies never participate in discovery until explicitly unlocked. */
+export const matchesNoteSearch = (
+  note: Pick<QuickNoteItem, 'title' | 'content' | 'checklistContent' | 'noteType' | 'isLocked'>,
+  query: string,
+  unlocked = false
+): boolean => {
+  const q = query.trim().toLowerCase();
+  if (!q || (note.title || '').toLowerCase().includes(q)) return true;
+  if (note.isLocked && !unlocked) return false;
+  const body = note.noteType === 'checklist' ? note.checklistContent || '' : extractPlainText(note.content || '');
+  return body.toLowerCase().includes(q);
+};
+
+export const isWritingDraftContextCurrent = (draft: { noteId: string; sourceHtml: string; originalText: string }, current: {
+  noteId: string | null;
+  sourceHtml: string;
+  selectedText: string;
+  locked: boolean;
+}): boolean => !current.locked && draft.noteId === current.noteId && draft.sourceHtml === current.sourceHtml &&
+  draft.originalText === current.selectedText.trim();
 
 export const formatNotePreview = (content: string): string => {
   if (!content || !content.trim()) return 'Trống...';
@@ -958,60 +964,4 @@ export const formatNotePreview = (content: string): string => {
   return raw.replace(/^(?:-\s*)?\[([ xX])\]\s*/, (_, check) =>
     check.toLowerCase() === 'x' ? '[x] ' : '[ ] '
   );
-};
-
-export const removeAttachmentFromHtml = (rawHtml: string, targetUrl: string, targetName?: string): string => {
-  if (!rawHtml || (!targetUrl && !targetName)) return rawHtml;
-  try {
-    const parser = new DOMParser();
-    const doc = parser.parseFromString(rawHtml, 'text/html');
-    let modified = false;
-
-    const fileBadges = Array.from(doc.querySelectorAll('.apple-file-attachment'));
-    fileBadges.forEach((badge) => {
-      const fileId = badge.getAttribute('data-file-id');
-      const u = badge.getAttribute('data-file-url');
-      const n = badge.getAttribute('data-file-name');
-      const a = badge.querySelector('a');
-      const href = a?.getAttribute('href');
-      const download = a?.getAttribute('download');
-
-      if (
-        (targetUrl && (fileId === targetUrl || u === targetUrl || href === targetUrl)) ||
-        (targetName && (n === targetName || download === targetName))
-      ) {
-        if (fileId) {
-          attachmentService.deleteAttachment(fileId).catch(console.error);
-        }
-        const parent = badge.parentElement;
-        badge.remove();
-        modified = true;
-        if (parent && parent.tagName.toLowerCase() === 'p' && parent.children.length === 0 && !parent.textContent?.trim()) {
-          parent.remove();
-        }
-      }
-    });
-
-    const imgWrappers = Array.from(doc.querySelectorAll('.apple-img-wrapper, img'));
-    imgWrappers.forEach((el) => {
-      const img = el.tagName.toLowerCase() === 'img' ? (el as HTMLImageElement) : el.querySelector('img');
-      const src = img?.getAttribute('src') || '';
-      const alt = img?.getAttribute('alt') || '';
-
-      if ((targetUrl && src === targetUrl) || (targetName && alt === targetName)) {
-        const targetContainer = el.closest('.apple-img-wrapper') || el;
-        const parent = targetContainer.parentElement;
-        targetContainer.remove();
-        modified = true;
-        if (parent && parent.tagName.toLowerCase() === 'p' && parent.children.length === 0 && !parent.textContent?.trim()) {
-          parent.remove();
-        }
-      }
-    });
-
-    if (modified) return doc.body.innerHTML;
-  } catch (err) {
-    console.error('Lỗi khi xóa tệp khỏi HTML:', err);
-  }
-  return rawHtml;
 };

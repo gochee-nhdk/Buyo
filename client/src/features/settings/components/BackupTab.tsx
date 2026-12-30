@@ -87,8 +87,8 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
     const [importResult, setImportResult] = useState<BackupImportResult | null>(null);
     const [importConflictStrategy, setImportConflictStrategy] =
       useState<BackupImportOptions['conflictStrategy']>('skip');
-    const [restoreSettingsOnImport, setRestoreSettingsOnImport] = useState(true);
-    const [restoreSecretsOnImport, setRestoreSecretsOnImport] = useState(true);
+    const [restoreSettingsOnImport, setRestoreSettingsOnImport] = useState(false);
+    const [restoreSecretsOnImport, setRestoreSecretsOnImport] = useState(false);
     const backupFileInputRef = useRef<HTMLInputElement>(null);
     const exportPasswordInputRef = useRef<HTMLInputElement>(null);
 
@@ -176,6 +176,8 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
             (res.todos || 0) +
             res.attachments +
             (res.poOrders || 0) +
+            (res.poFiles || 0) +
+            (res.poFolders || 0) +
             (res.customTemplates || 0);
           toast.success(
             `✅ Đã khôi phục ${total} mục về đúng mốc bản chụp (tự động giữ các tệp PDF/đính kèm còn liên kết)!`,
@@ -442,10 +444,12 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
               result.attachments +
               (result.poOrders || 0) +
               (result.poFiles || 0) +
+              (result.poFolders || 0) +
               (result.customTemplates || 0);
             const extraParts: string[] = [];
             if (result.poOrders) extraParts.push(`${result.poOrders} PO`);
             if (result.poFiles) extraParts.push(`${result.poFiles} Tệp PO gốc`);
+            if (result.poFolders) extraParts.push(`${result.poFolders} Thư mục PO`);
             if (result.customTemplates) extraParts.push(`${result.customTemplates} Mẫu ghi chú`);
             if (result.companyProfileRestored) extraParts.push('Hồ sơ DN');
             if (result.secretsRestored) extraParts.push('API Key & SMTP');
@@ -466,6 +470,15 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
             if (result.errors.some((e) => e.includes('mã hóa') || e.includes('mật khẩu'))) {
               setPendingEncryptedBackup(parsedBackup);
               setShowPasswordPromptModal(true);
+            } else {
+              // The password was accepted: close the modal so storage/recovery details
+              // are visible immediately rather than suggesting another password attempt.
+              setShowPasswordPromptModal(false);
+              setPendingEncryptedBackup(null);
+              setImportPassword('');
+            }
+            if (result.recoveryStatus === 'failed') {
+              await Promise.allSettled([onRefreshStats(), onRefreshSyncStatus()]);
             }
             toast.error(`Nhập thất bại: ${result.errors[0] ?? 'Lỗi không xác định'}`, {
               duration: 7000,
@@ -1059,15 +1072,15 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
                 checked={restoreSecretsOnImport}
                 onChange={setRestoreSecretsOnImport}
                 size="sm"
-                label="Khôi phục API Key Gemini & cấu hình SMTP (nếu có trong file mã hóa)"
+                label="Khôi phục API Key AI & cấu hình SMTP (nếu có trong file mã hóa)"
                 title="Tự động giải mã và lưu lại API Key & cấu hình SMTP vào kho bảo mật thiết bị"
               />
               <AppleCheckbox
                 checked={restoreSettingsOnImport}
                 onChange={setRestoreSettingsOnImport}
                 size="sm"
-                label="Khôi phục cài đặt giao diện (theme) từ backup"
-                title="Khôi phục trạng thái giao diện đã lưu trong tệp sao lưu"
+                label="Khôi phục cài đặt giao diện & nhắc giao PO từ backup"
+                title="Khôi phục các tùy chọn giao diện, nhắc giao PO và các tùy chọn ứng dụng đã lưu trong tệp sao lưu"
               />
             </div>
           </div>
@@ -1096,6 +1109,8 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
               { label: 'Tệp ghi chú', count: importResult.attachments },
               { label: 'Đơn PO', count: importResult.poOrders || 0 },
               { label: 'Tệp PO gốc', count: importResult.poFiles || 0 },
+              { label: 'Thư mục PO', count: importResult.poFolders || 0 },
+              { label: 'Mẫu ghi chú', count: importResult.customTemplates || 0 },
             ];
             const totalImported = metricTiles.reduce((sum, item) => sum + item.count, 0);
             const statusSubtitle = importResult.success
@@ -1106,7 +1121,13 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
                   : importResult.skipped > 0
                     ? `Dữ liệu đã đồng bộ sẵn · Giữ nguyên ${importResult.skipped} mục trùng lặp (${strategyLabel})`
                     : 'Hoàn tất kiểm tra tệp sao lưu'
-              : 'Một số mục chưa thể khôi phục hoàn toàn';
+              : importResult.recoveryStatus === 'failed'
+                ? 'Không thể xác nhận hoàn tác đầy đủ · Cần kiểm tra dữ liệu trước khi thử lại'
+                : importResult.recoveryStatus === 'restored'
+                  ? 'Nhập thất bại · Giao dịch phục hồi dữ liệu cũ đã hoàn tất'
+                  : importResult.recoveryStatus === 'unchanged'
+                    ? 'Nhập thất bại · Dữ liệu nhập chưa được ghi vào kho dữ liệu chính'
+                    : 'Không thể nhập dữ liệu';
             const hasMetaPills =
               importResult.success &&
               Boolean(

@@ -137,6 +137,9 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
     return classifyKeyPrefix(trimmed);
   }, [newKeyInput]);
 
+  const requiresProviderSelection = newKeyInput.trim().length >= 8 && !manualProvider &&
+    !customBaseUrl.trim() && stage1Prefix?.confidence !== 'exact';
+
   // Stage 2: Debounced (180ms), abortable live provider & model discovery
   useEffect(() => {
     const cleanKey = newKeyInput.trim();
@@ -155,6 +158,12 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
 
     if (cleanKey.length < 8) {
       setIsDiscovering(false);
+      return;
+    }
+
+    if (!effectiveProvider && !cleanBaseUrl && classifyKeyPrefix(cleanKey).confidence !== 'exact') {
+      setIsDiscovering(false);
+      setShowAdvancedPanel(true);
       return;
     }
 
@@ -205,7 +214,7 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
     if (manualProvider) return manualProvider;
     if (customBaseUrl.trim()) return 'custom';
     if (discoveryResult?.provider) return discoveryResult.provider;
-    if (stage1Prefix?.provider) return stage1Prefix.provider;
+    if (stage1Prefix?.confidence === 'exact' && stage1Prefix.provider) return stage1Prefix.provider;
     return null;
   }, [manualProvider, customBaseUrl, discoveryResult, stage1Prefix]);
 
@@ -252,6 +261,13 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
     }
 
     const cleanBaseUrl = customBaseUrl.trim();
+    if (!manualProvider && !cleanBaseUrl && classifyKeyPrefix(key).confidence !== 'exact') {
+      const msg = 'Hãy chọn đúng nhà cung cấp AI. Tiền tố này không xác định duy nhất; khóa chưa được gửi đi.';
+      setNewKeyError(msg);
+      setShowAdvancedPanel(true);
+      toast.error(msg);
+      return;
+    }
     if (manualProvider === 'custom' && !cleanBaseUrl) {
       const msg = 'Vui lòng nhập Base URL cho Endpoint tùy chỉnh (ví dụ: https://api.example.com/v1 hoặc http://localhost:11434/v1).';
       setNewKeyError(msg);
@@ -263,7 +279,7 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
     setNewKeyError(null);
     setIsAddingKey(true);
     try {
-      let resolvedDiscovery = discoveredForKey === key ? discoveryResult : null;
+      let resolvedDiscovery = discoveredForKey === key && discoveryResult?.provider === effectiveResolvedProvider && !cleanBaseUrl ? discoveryResult : null;
 
       // Trigger discovery on submit if not yet completed for this key
       if (!resolvedDiscovery) {
@@ -1003,7 +1019,7 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
                 variant="glassProminent"
                 size="sm"
                 onClick={() => void handleAddGeminiKey()}
-                disabled={isAddingKey || !newKeyInput.trim()}
+                disabled={isAddingKey || !newKeyInput.trim() || requiresProviderSelection}
                 icon={<SFPlus size={13} />}
                 title="Thêm khóa API vào hệ thống"
                 className="rounded-full px-4 h-[38px] whitespace-nowrap"
@@ -1013,7 +1029,7 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
             </div>
 
             {/* Live Paste-to-Auto-Detect Status Bar */}
-            {(isDiscovering || discoveryResult || (newKeyInput.trim().length >= 8 && stage1Prefix?.provider)) && (
+            {(isDiscovering || discoveryResult || requiresProviderSelection || (newKeyInput.trim().length >= 8 && stage1Prefix?.provider)) && (
               <div
                 aria-live="polite"
                 className={cn(
@@ -1059,6 +1075,8 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
                         <SFExclamationmarkTriangleFill size={14} className="shrink-0 text-amber-600 dark:text-amber-400" />
                         <span className="font-medium">{discoveryResult.message}</span>
                       </>
+                    ) : requiresProviderSelection ? (
+                      <span className="font-medium text-[#7d4900] dark:text-[#ffd479]">Chọn nhà cung cấp bên dưới: khóa này không có tiền tố xác định duy nhất và chưa được gửi đi.</span>
                     ) : stage1Prefix?.provider ? (
                       <>
                         <AIProviderLogo provider={stage1Prefix.provider} size={14} />
@@ -1106,7 +1124,7 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
                 )}
 
                 {/* Inline Apple Model Selector populated ONLY when matched or explicitly overridden */}
-                {!isDiscovering && (!discoveryResult || discoveryResult.matched) && availableModelChoices.length > 0 && (
+                {!isDiscovering && (!discoveryResult || discoveryResult.matched) && !requiresProviderSelection && availableModelChoices.length > 0 && (
                   <div className="flex items-center gap-2.5 flex-wrap pt-1 border-t border-black/[0.06] dark:border-white/[0.08]">
                     <span className="text-[11.5px] font-medium text-[#555558] dark:text-[#a1a1a6] shrink-0">
                       Model mặc định:
@@ -1160,6 +1178,7 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
 
               <AppleCollapsible open={showAdvancedPanel} openClassName="mt-2.5">
                 <div className="p-4 rounded-2xl bg-[#f5f5f7] dark:bg-[#2c2c2e]/75">
+                  <p className="mb-3 text-[11px] text-fm-textSecondary leading-relaxed">Khóa chỉ được kiểm tra với nhà cung cấp đã chọn hoặc có tiền tố xác định duy nhất. Một số nhà cung cấp có thể cần phép thử sinh văn bản rất ngắn, có thể sử dụng hạn mức; các vùng Global/CN của cùng nhà cung cấp có thể được kiểm tra.</p>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                     <div>
                       <label className="block text-[12px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] mb-1.5">
@@ -1207,7 +1226,7 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
                         className="w-full h-10 px-3.5 text-[16px] sm:text-[13.5px] font-mono rounded-control border-0 bg-[var(--fm-surface-input)] hover:bg-black/[0.06] dark:hover:bg-white/[0.09] focus:bg-[var(--fm-surface-input-focus)] shadow-2xs text-fm-textPrimary placeholder-[#86868b] apple-input-focus"
                       />
                       <p className="mt-1.5 text-[11px] text-[#6e6e73] dark:text-[#98989f] leading-relaxed">
-                        Endpoint đám mây bắt buộc dùng HTTPS công khai (chống SSRF). Endpoint cục bộ như Ollama hoặc LM Studio (<code>http://localhost</code>) được gọi trực tiếp từ trình duyệt của bạn, không đi qua máy chủ trung gian.
+                        Endpoint đám mây bắt buộc dùng HTTPS công khai (chống SSRF). Ollama hoặc LM Studio (<code>http://localhost</code>) chỉ khả dụng khi chạy Buyo cục bộ với CORS phù hợp; bản web HTTPS không cho phép truy cập localhost.
                       </p>
                     </div>
                   </AppleCollapsible>

@@ -236,36 +236,21 @@ describe('HTTP 402/429 & 403/404 Fallback Auth Detection in aiProtocolClient', (
     expect(result.availableModels).toEqual([]);
   });
 
-  it('aborts losing candidate probes immediately on early-win race', async () => {
-    const abortedSignals: boolean[] = [];
-
-    globalThis.fetch = (async (url: string | URL | Request, init?: RequestInit) => {
-      const parsed = new URL(String(url));
-      if (parsed.hostname === 'api.deepseek.com') {
-        return new Response(
-          JSON.stringify({ data: [{ id: 'deepseek-chat' }, { id: 'deepseek-reasoner' }] }),
-          { status: 200 },
-        );
-      }
-      return new Promise<Response>((_resolve, reject) => {
-        const sig = init?.signal;
-        if (sig) {
-          sig.addEventListener('abort', () => {
-            abortedSignals.push(true);
-            reject(new DOMException('Aborted', 'AbortError'));
-          });
-        }
-      });
+  it('requires explicit selection for ambiguous/unknown prefixes without contacting any upstream', async () => {
+    const contactedHosts: string[] = [];
+    globalThis.fetch = (async (url: string | URL | Request) => {
+      const host = new URL(String(url)).hostname;
+      contactedHosts.push(host);
+      return new Response(JSON.stringify({ data: [{ id: 'deepseek-chat' }] }), { status: 200 });
     }) as typeof fetch;
-
-    const result = await clientAiProtocol.discoverApiKeyOnServer({
-      apiKey: syntheticToken(['sk', '-'], 'f', 28),
-    });
-
-    expect(result.matched).toBe(true);
-    expect(result.status).toBe('active');
-    expect(result.provider).toBe('deepseek');
-    expect(result.model).toBe('deepseek-chat');
-    expect(abortedSignals.length).toBeGreaterThan(0);
+    const key = syntheticToken(['sk', '-'], 'f', 28);
+    for (const apiKey of [key, 'opaque-synthetic-fixture']) {
+      const result = await clientAiProtocol.discoverApiKeyOnServer({ apiKey });
+      expect(result).toMatchObject({ matched: false, provider: null });
+    }
+    expect(contactedHosts).toEqual([]);
+    const result = await clientAiProtocol.discoverApiKeyOnServer({ apiKey: key, provider: 'deepseek' });
+    expect(result).toMatchObject({ matched: true, status: 'active', provider: 'deepseek', model: 'deepseek-chat' });
+    expect(contactedHosts).toEqual(['api.deepseek.com']);
   });
 });

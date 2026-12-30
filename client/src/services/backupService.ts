@@ -27,6 +27,9 @@ import {
   STORES,
   idbGetAll,
   idbReplaceAllStoresAtomic,
+  estimateAtomicStoreWriteBytes,
+  AtomicStoreCommitError,
+  StorageQuotaError,
   idbSnapshotAllStores,
   isQuotaExceededError,
   notifyCrossTabStorageChange,
@@ -50,6 +53,7 @@ import {
   getCachedLocalSecret,
   setCachedLocalSecret,
   rehydrateUnlockedCache,
+  flushPendingVaultWrites,
   VAULT_V2_PREFIX,
 } from './localSecretVault';
 import { sanitizeNoteHTML, sanitizeUrl } from '@/lib/sanitizeHtml';
@@ -366,7 +370,8 @@ export function buildBackupManifest(
   purchaseOrders: PurchaseOrderRecord[] = [],
   companyProfile?: CompanyProfile | null,
   poFiles: SerializedPOFile[] = [],
-  customNoteTemplates: SerializedCustomNoteTemplate[] = []
+  customNoteTemplates: SerializedCustomNoteTemplate[] = [],
+  poFolders: POProjectFolder[] = []
 ): FMBackupManifest {
   const textNotes = allNotes.filter((n) => n.noteType !== 'checklist');
   const todoNotes = allNotes.filter((n) => n.noteType === 'checklist');
@@ -436,6 +441,7 @@ export function buildBackupManifest(
     customTemplates: {
       total: customNoteTemplates.length,
     },
+    poFolders: { total: poFolders.length },
     hasCompanyProfile: hasCompanyProfile(companyProfile),
     activities: { total: activities.length },
     settingsKeys: Object.keys(settings).sort(),
@@ -653,9 +659,12 @@ function dataUrlToBytes(dataUrl: string): Uint8Array {
 }
 
 function bytesToBlob(bytes: Uint8Array, mimeType: string): Blob {
-  const copy = new Uint8Array(bytes.byteLength);
-  copy.set(bytes);
-  return new Blob([copy.buffer], { type: mimeType || 'application/octet-stream' });
+  // Blob itself snapshots the view. Avoid a second full-size temporary allocation for
+  // normal ArrayBuffer-backed input, while retaining the exact view offset/length.
+  const view = bytes.buffer instanceof ArrayBuffer
+    ? new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+    : new Uint8Array(bytes);
+  return new Blob([view], { type: mimeType || 'application/octet-stream' });
 }
 
 // ---------------------------------------------------------------------------
@@ -840,7 +849,8 @@ async function buildBackupPayloadInternal(options: {
     purchaseOrders,
     companyProfile,
     poFiles,
-    customNoteTemplates
+    customNoteTemplates,
+    rawPOFolders
   );
 
   const payload: FMBackupPayload = {
@@ -1101,6 +1111,8 @@ const ROLLBACK_LOCALSTORAGE_KEYS: readonly string[] = [
   LIVE_KEYS.PREFERRED_AI_MODEL,
   LIVE_KEYS.ANALYTICS_OPT_OUT,
   LIVE_KEYS.LEGACY_ANALYTICS_OPT_OUT,
+  LIVE_KEYS.SPOTLIGHT_RECENT,
+  LIVE_KEYS.HIDDEN_ZALO_PHONES,
   LIVE_KEYS.COMPANY_PROFILE,
   LIVE_KEYS.PO_REMINDER_SETTINGS,
   LIVE_KEYS.CUSTOM_TEMPLATES,
@@ -1111,6 +1123,7 @@ const ROLLBACK_LOCALSTORAGE_KEYS: readonly string[] = [
 
 function restoreOptionalStorageKey(key: string, value: string | null): void {
   if (typeof localStorage === 'undefined') return;
+  if (localStorage.getItem(key) === value) return;
   if (value !== null) localStorage.setItem(key, value);
   else localStorage.removeItem(key);
 }
@@ -1133,42 +1146,77 @@ function dispatchPostHydrationEvents(detail?: {
   } catch (err) { logRecoveredError('backupService', err); }
 }
 
-async function restoreWorkspaceSnapshot(snapshot: WorkspaceRollbackSnapshot): Promise<void> {
-  // 1. Restore ALL 8 IndexedDB stores in a SINGLE atomic transaction
-  await idbReplaceAllStoresAtomic(snapshot.stores);
-
-  // 2. Restore exact raw localStorage entries (INCLUDING raw fmv2: ciphertexts without double-sealing or poisoning RAM!)
+async function restoreWorkspaceSnapshot(
+  snapshot: WorkspaceRollbackSnapshot,
+  committedStores?: Parameters<typeof idbReplaceAllStoresAtomic>[0]
+): Promise<void> {
+  // Called only after the import transaction committed. An aborted IDB transaction
+  // restores its own records and must never be rewritten under quota pressure.
+  const failures: string[] = [];
+  let idbRestored = false;
   try {
-    for (const [key, value] of Object.entries(snapshot.rawLocalStorage)) {
+    await idbReplaceAllStoresAtomic(snapshot.stores, committedStores);
+    idbRestored = true;
+  } catch (err) {
+    logRecoveredError('backupService', err);
+    failures.push('IndexedDB');
+  }
+
+  // Flush pending vault writes before reverting raw storage so an older async write
+  // cannot overwrite the restored ciphertext. Skip keys that are already correct.
+  try {
+    await flushPendingVaultWrites();
+  } catch (err) {
+    logRecoveredError('backupService', err);
+    failures.push('kho bảo mật');
+  }
+  for (const [key, value] of Object.entries(snapshot.rawLocalStorage)) {
+    try {
       restoreOptionalStorageKey(key, value);
+      if (typeof localStorage !== 'undefined' && localStorage.getItem(key) !== value) {
+        throw new Error('Giá trị lưu trữ sau khi hoàn tác không khớp');
+      }
+    } catch (err) {
+      logRecoveredError('backupService', err);
+      failures.push('cài đặt cục bộ');
     }
-    // Cleanly decrypt restored fmv2: entries into unlockedSecretCache RAM
+  }
+  try {
     await rehydrateUnlockedCache();
-  } catch (err) { logRecoveredError('backupService', err); }
-
-  // 3. Restore in-memory Zustand stores atomically (zero stale overwrite)
-  try {
-    useUiStore.setState({
-      theme: snapshot.uiState.theme,
-      lowPowerMode: snapshot.uiState.lowPowerMode,
-      lowPowerModeUserSet: snapshot.uiState.lowPowerModeUserSet,
-      exportExcelIncludePasswords: snapshot.uiState.exportExcelIncludePasswords,
-    });
-  } catch (err) { logRecoveredError('backupService', err); }
+  } catch (err) {
+    logRecoveredError('backupService', err);
+    failures.push('kho bảo mật');
+  }
 
   try {
+    useUiStore.setState(snapshot.uiState);
     usePOStore.setState({ reminderSettings: getPOReminderSettings() });
-  } catch (err) { logRecoveredError('backupService', err); }
+  } catch (err) {
+    logRecoveredError('backupService', err);
+    failures.push('trạng thái giao diện');
+  }
 
   try {
-    noteService.saveLocalStorageNotesDirect((snapshot.stores[STORES.NOTES] as QuickNoteItem[]) || []);
+    // If rollback itself failed, reload from actual persistent records instead of
+    // pretending the earlier note snapshot is again the source of truth.
+    const notes = idbRestored
+      ? snapshot.stores[STORES.NOTES] as QuickNoteItem[]
+      : await idbGetAll<QuickNoteItem>(STORES.NOTES);
+    noteService.saveLocalStorageNotesDirect(notes);
     await Promise.all([
       useNoteStore.getState().loadNotes(),
       usePOStore.getState().loadOrders({ silent: true }),
     ]);
-  } catch (err) { logRecoveredError('backupService', err); }
+  } catch (err) {
+    logRecoveredError('backupService', err);
+    failures.push('đồng bộ ghi chú và PO');
+  }
 
   dispatchPostHydrationEvents({ secretsRestored: true });
+  notifyCrossTabStorageChange(['all']);
+  if (failures.length) {
+    throw new Error(`Không thể xác nhận hoàn tác đầy đủ: ${[...new Set(failures)].join(', ')}.`);
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -1187,6 +1235,9 @@ function verifyPayloadAgainstManifest(payload: FMBackupPayload): string | null {
   const attachmentsCount = Array.isArray(payload.attachments) ? payload.attachments.length : 0;
   const poOrdersCount = Array.isArray(payload.poOrders) ? payload.poOrders.length : 0;
   const poFilesCount = Array.isArray(payload.poFiles) ? payload.poFiles.length : 0;
+  const foldersCount = Array.isArray(payload.poFolders) ? payload.poFolders.length : 0;
+  const templatesCount = Array.isArray(payload.customNoteTemplates) ? payload.customNoteTemplates.length : 0;
+  const activitiesCount = Array.isArray(payload.activities) ? payload.activities.length : 0;
 
   if (manifest.links && manifest.links.total !== linksCount) {
     return `Manifest không khớp số lượng Links (manifest=${manifest.links.total}, thực tế=${linksCount}).`;
@@ -1211,6 +1262,60 @@ function verifyPayloadAgainstManifest(payload: FMBackupPayload): string | null {
   }
   if (manifest.poFiles && manifest.poFiles.total !== poFilesCount) {
     return `Manifest không khớp số lượng Tệp PO gốc (manifest=${manifest.poFiles.total}, thực tế=${poFilesCount}).`;
+  }
+  if (manifest.poFolders && manifest.poFolders.total !== foldersCount) {
+    return 'Manifest không khớp số lượng thư mục PO.';
+  }
+  if (manifest.customTemplates && manifest.customTemplates.total !== templatesCount) {
+    return 'Manifest không khớp số lượng mẫu ghi chú.';
+  }
+  if (manifest.activities && manifest.activities.total !== activitiesCount) {
+    return 'Manifest không khớp số lượng lịch sử hoạt động.';
+  }
+  return null;
+}
+
+/** Reject records that the current format importer would silently discard. Legacy format
+ * normalization remains permissive for compatibility; current manifest-backed files must
+ * be complete before a replace operation is allowed to commit.
+ */
+function verifyCurrentBackupRecords(payload: FMBackupPayload, header: FMBackupFile['header']): string | null {
+  if (header.version !== FM_BACKUP_VERSION || payload.manifest?.schemaVersion !== FM_BACKUP_VERSION) return null;
+
+  const arrays: Array<[string, unknown, boolean]> = [
+    ['Links', payload.links, false], ['Tài khoản', payload.accounts, false],
+    ['Cửa hàng', payload.stores, false], ['Ghi chú', payload.notes, false],
+    ['Tệp đính kèm', payload.attachments, false], ['Lịch sử', payload.activities, false],
+    ['PO', payload.poOrders, true], ['Tệp PO', payload.poFiles, true],
+    ['Thư mục PO', payload.poFolders, true], ['Mẫu ghi chú', payload.customNoteTemplates, true],
+  ];
+  for (const [label, records, optional] of arrays) {
+    if (optional && records === undefined) continue;
+    if (!Array.isArray(records) || records.some((item) => !item || typeof item !== 'object' || Array.isArray(item))) {
+      return `Nhóm ${label} chứa dữ liệu không hợp lệ.`;
+    }
+  }
+  if (payload.attachments.some((file) => typeof file.dataBase64 !== 'string') ||
+      payload.poFiles?.some((file) => typeof file.dataBase64 !== 'string')) {
+    return 'Tệp đính kèm hoặc tệp PO thiếu dữ liệu nhị phân.';
+  }
+  if (payload.poOrders?.some((entry) => {
+    const po = entry as Partial<PurchaseOrderRecord>;
+    return typeof po.poNumber !== 'string' || !po.poNumber.trim() || !Array.isArray(po.items);
+  })) {
+    return 'Có đơn PO thiếu số PO hoặc danh sách mặt hàng.';
+  }
+  if (payload.poFolders?.some((entry) => {
+    const folder = entry as Partial<POProjectFolder>;
+    return typeof folder.name !== 'string' || !folder.name.trim();
+  })) {
+    return 'Có thư mục PO thiếu tên.';
+  }
+  if (payload.customNoteTemplates && sanitizeCustomNoteTemplates(payload.customNoteTemplates).length !== payload.customNoteTemplates.length) {
+    return 'Có mẫu ghi chú không hợp lệ hoặc trùng định danh.';
+  }
+  if (typeof header.totalItems?.poFolders === 'number' && header.totalItems.poFolders !== (payload.poFolders?.length ?? 0)) {
+    return 'Header không khớp số lượng thư mục PO.';
   }
   return null;
 }
@@ -1246,6 +1351,7 @@ async function importFullBackup(
       customTemplates: 0,
       poFolders: 0,
       verified: false,
+      recoveryStatus: 'unchanged',
       warnings: [],
       skipped: 0,
       errors: [],
@@ -1302,7 +1408,7 @@ async function importFullBackup(
     }
 
     // Verify payload counts against manifest (BKP-06)
-    const manifestMismatch = verifyPayloadAgainstManifest(payload);
+    const manifestMismatch = verifyPayloadAgainstManifest(payload) ?? verifyCurrentBackupRecords(payload, backupFile.header);
     if (manifestMismatch) {
       result.errors.push(`Dữ liệu sao lưu không toàn vẹn: ${manifestMismatch}`);
       return result;
@@ -1311,7 +1417,7 @@ async function importFullBackup(
     const {
       conflictStrategy,
       restoreSettings = false,
-      restoreSecrets = true,
+      restoreSecrets = false,
       preserveReferencedBinariesOnReplace = false,
       skipPreRestoreSnapshot = false,
     } = options;
@@ -1341,12 +1447,17 @@ async function importFullBackup(
 
     const rawLocalStorage: Record<string, string | null> = {};
     try {
+      await flushPendingVaultWrites();
       if (typeof localStorage !== 'undefined') {
         for (const key of ROLLBACK_LOCALSTORAGE_KEYS) {
           rawLocalStorage[key] = localStorage.getItem(key);
         }
       }
-    } catch (err) { logRecoveredError('backupService', err); }
+    } catch (err) {
+      logRecoveredError('backupService', err);
+      result.errors.push('Không thể tạo trạng thái phục hồi cài đặt cục bộ. Đã hủy nhập trước khi ghi dữ liệu.');
+      return result;
+    }
 
     const prevUi = useUiStore.getState();
     const rollbackSnapshot: WorkspaceRollbackSnapshot = {
@@ -1446,6 +1557,8 @@ async function importFullBackup(
     const existingPOFilesList = isReplaceMode ? [] : existingPOFiles;
     const existingPOFoldersList = isReplaceMode ? [] : existingPOFolders;
 
+    let idbCommitted = false;
+    let committedStoreData: Parameters<typeof idbReplaceAllStoresAtomic>[0] | undefined;
     try {
       // 4a. Links
       progress('Đang chuẩn bị Links...');
@@ -1536,7 +1649,7 @@ async function importFullBackup(
       const importedAttachmentHashes = new Map<string, string>();
       const importAttachmentIdRemap = new Map<string, string>();
       for (const att of Array.isArray(payload.attachments) ? payload.attachments : []) {
-        if (!att || typeof att !== 'object' || typeof att.dataBase64 !== 'string' || !att.dataBase64) continue;
+        if (!att || typeof att !== 'object' || typeof att.dataBase64 !== 'string') continue;
         const rawBytes = base64ToBytes(att.dataBase64);
         const rawHash = await sha256HexBytes(rawBytes);
 
@@ -1718,7 +1831,7 @@ async function importFullBackup(
       if (backupHasPOFiles) {
         progress('Đang xác thực & chuẩn bị Tệp gốc PO (PDF/Ảnh)...');
         for (const pf of incomingPOFiles) {
-          if (!pf || typeof pf !== 'object' || typeof pf.dataBase64 !== 'string' || !pf.dataBase64) continue;
+          if (!pf || typeof pf !== 'object' || typeof pf.dataBase64 !== 'string') continue;
           const rawBytes = base64ToBytes(pf.dataBase64);
           const rawHash = await sha256HexBytes(rawBytes);
 
@@ -1970,8 +2083,7 @@ async function importFullBackup(
       // Legacy backups containing `scannedDocs` / `scannedPages` are ignored safely (stores removed in DB v9).
 
       // Step 5: SINGLE ATOMIC MULTI-STORE INDEXEDDB COMMIT (all 9 stores in 1 transaction!)
-      progress('Đang ghi nguyên tử toàn bộ cơ sở dữ liệu...');
-      await idbReplaceAllStoresAtomic({
+      committedStoreData = {
         [STORES.LINKS]: Array.from(stagedLinks.values()),
         [STORES.ACCOUNTS]: Array.from(stagedAccounts.values()),
         [STORES.STORES]: Array.from(stagedStores.values()),
@@ -1981,7 +2093,31 @@ async function importFullBackup(
         [STORES.PURCHASE_ORDERS]: Array.from(stagedPOs.values()),
         [STORES.PO_FILES]: Array.from(stagedPOFiles.values()),
         [STORES.PO_FOLDERS]: Array.from(stagedPOFolders.values()),
-      });
+      };
+
+      // Preflight against current origin estimates; these may not reflect transient
+      // IDB limits, so real quota failures still use terminal transaction recovery.
+      progress('Đang kiểm tra dung lượng khả dụng trước khi ghi...');
+      if (typeof navigator !== 'undefined' && navigator.storage?.estimate) {
+        let estimate: StorageEstimate | undefined;
+        try {
+          estimate = await navigator.storage.estimate();
+        } catch (err) {
+          logRecoveredError('backupService', err);
+        }
+        const required = estimateAtomicStoreWriteBytes(committedStoreData, preStores);
+        if (typeof estimate?.quota === 'number' && estimate.quota > 0 && typeof estimate.usage === 'number') {
+          const available = Math.max(0, estimate.quota - estimate.usage);
+          if (required > available) {
+            throw new StorageQuotaError(
+              `Dung lượng trống ước tính không đủ (cần khoảng ${(required / 1048576).toFixed(1)} MB, còn ${(available / 1048576).toFixed(1)} MB). Hãy giải phóng dung lượng rồi thử lại.`
+            );
+          }
+        }
+      }
+      progress('Đang ghi nguyên tử các thay đổi vào cơ sở dữ liệu...');
+      await idbReplaceAllStoresAtomic(committedStoreData, preStores);
+      idbCommitted = true;
 
       // Step 6: Restore Company Profile (logo PNG + enterprise details)
       if (payload.companyProfile && typeof payload.companyProfile === 'object') {
@@ -2037,20 +2173,18 @@ async function importFullBackup(
       }
 
       // Step 8: Restore PO Reminder Settings & refresh usePOStore in-memory state (BKP-07)
-      if ((restoreSettings || conflictStrategy === 'overwrite' || isReplaceMode) && payload.poReminderSettings) {
+      if (restoreSettings && payload.poReminderSettings) {
         const cleanPoSettings = sanitizePOReminderSettings(payload.poReminderSettings);
         if (cleanPoSettings && typeof localStorage !== 'undefined') {
-          try {
-            const existingRaw = isReplaceMode ? null : localStorage.getItem(LIVE_KEYS.PO_REMINDER_SETTINGS);
-            const existingObj = existingRaw ? safeJsonParse<Record<string, unknown>>(existingRaw) : {};
-            localStorage.setItem(
-              LIVE_KEYS.PO_REMINDER_SETTINGS,
-              JSON.stringify({
-                ...(existingObj && typeof existingObj === 'object' ? existingObj : {}),
-                ...cleanPoSettings,
-              })
-            );
-          } catch (err) { logRecoveredError('backupService', err); }
+          const existingRaw = isReplaceMode ? null : localStorage.getItem(LIVE_KEYS.PO_REMINDER_SETTINGS);
+          const existingObj = existingRaw ? safeJsonParse<Record<string, unknown>>(existingRaw) : {};
+          localStorage.setItem(
+            LIVE_KEYS.PO_REMINDER_SETTINGS,
+            JSON.stringify({
+              ...(existingObj && typeof existingObj === 'object' ? existingObj : {}),
+              ...cleanPoSettings,
+            })
+          );
         }
       }
 
@@ -2174,6 +2308,7 @@ async function importFullBackup(
       notifyCrossTabStorageChange(['all']);
 
       result.verified = true;
+      result.recoveryStatus = undefined;
       result.success =
         result.errors.length === 0 ||
         result.links +
@@ -2190,13 +2325,20 @@ async function importFullBackup(
 
       return result;
     } catch (writeErr: any) {
-      // Automatic atomic rollback on any failure (including QuotaExceededError or tampered blob)
-      progress('Phát hiện lỗi ghi dữ liệu - đang hoàn tác nguyên tử về trạng thái trước khi nhập...');
-      try {
-        await restoreWorkspaceSnapshot(rollbackSnapshot);
-      } catch (rollbackErr: any) {
-        console.error('Rollback failed after import error:', rollbackErr);
-        result.errors.push(`Lỗi hoàn tác dữ liệu: ${rollbackErr?.message || String(rollbackErr)}`);
+      // IDB rolls back all changes itself when the first transaction aborts.
+      // Only a terminal committed transaction requires a second write to restore old state.
+      if (idbCommitted || writeErr instanceof AtomicStoreCommitError) {
+        progress('Phát hiện lỗi sau khi ghi dữ liệu - đang khôi phục trạng thái trước khi nhập...');
+        try {
+          await restoreWorkspaceSnapshot(rollbackSnapshot, committedStoreData);
+          result.recoveryStatus = 'restored';
+        } catch (rollbackErr: any) {
+          console.error('Rollback failed after import error:', rollbackErr);
+          result.recoveryStatus = 'failed';
+          result.errors.push(`Lỗi hoàn tác dữ liệu: ${rollbackErr?.message || String(rollbackErr)}`);
+        }
+      } else {
+        result.recoveryStatus = 'unchanged';
       }
 
       result.links = 0;
@@ -2207,6 +2349,7 @@ async function importFullBackup(
       result.attachments = 0;
       result.poOrders = 0;
       result.poFiles = 0;
+      result.poFolders = 0;
       result.customTemplates = 0;
       result.companyProfileRestored = false;
       result.secretsRestored = false;
@@ -2215,11 +2358,17 @@ async function importFullBackup(
       result.success = false;
 
       const isQuota = isQuotaExceededError(writeErr);
-      result.errors.unshift(
-        isQuota
-          ? 'Bộ nhớ trình duyệt đã đầy (QuotaExceededError). Đã tự động hoàn tác giữ nguyên dữ liệu cũ.'
-          : `Lỗi ghi dữ liệu trong quá trình nhập (${writeErr?.message || 'không xác định'}). Đã tự động hoàn tác giữ nguyên dữ liệu cũ.`
-      );
+      const recoveryMessage = result.recoveryStatus === 'restored'
+        ? 'Giao dịch phục hồi dữ liệu cũ đã hoàn tất.'
+        : result.recoveryStatus === 'failed'
+          ? 'KHÔNG thể xác nhận dữ liệu cũ đã được hoàn tác đầy đủ. Không xóa dữ liệu hoặc thử nhập lại; hãy kiểm tra bản sao lưu và trạng thái dữ liệu trước.'
+          : 'Dữ liệu nhập chưa được ghi thành công vào kho dữ liệu chính.';
+      const failureMessage = isQuota
+        ? writeErr instanceof StorageQuotaError
+          ? writeErr.message
+          : 'Không đủ dung lượng lưu trữ (QuotaExceededError).'
+        : `Lỗi trong quá trình nhập (${writeErr?.message || 'không xác định'}).`;
+      result.errors.unshift(`${failureMessage} ${recoveryMessage}`);
       return result;
     }
   });

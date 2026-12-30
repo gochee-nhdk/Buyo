@@ -488,10 +488,12 @@ function sanitizeHtmlLinear(input: string): string {
       continue;
     }
 
-    if (!skipBlockTag) {
-      out.push(input[i]);
-    }
-    i += 1;
+    // Copy a whole text span at once, not one array element per character.
+    // The next iteration still parses every tag and all its attributes.
+    const nextTag = input.indexOf('<', i);
+    const end = nextTag === -1 ? len : nextTag;
+    if (!skipBlockTag) out.push(input.slice(i, end));
+    i = end;
   }
 
   return out.join('');
@@ -543,7 +545,7 @@ export function sanitizeNoteHTML(dirty: string): string {
             'href', 'target', 'rel', 'src', 'alt', 'title', 'class', 'style', 'width', 'height',
             'color', 'face', 'size', 'colspan', 'rowspan', 'align', 'valign', 'start', 'reversed', 'dir', 'open',
             'role', 'aria-label', 'aria-checked', 'aria-hidden',
-            'contenteditable', 'data-media-type', 'data-checked', 'data-id', 'data-url', 'data-name', 'data-size',
+            'contenteditable', 'data-media-type', 'data-image-id', 'data-checked', 'data-id', 'data-url', 'data-name', 'data-size',
             'data-file-id', 'data-file-url', 'data-file-name', 'data-file-ext', 'data-file-size', 'data-note-format', 'download',
             'stroke', 'stroke-width', 'stroke-linecap', 'stroke-linejoin', 'fill', 'viewBox', 'type',
             'x1', 'y1', 'x2', 'y2', 'd', 'cx', 'cy', 'r', 'x', 'y', 'rx', 'ry', 'points',

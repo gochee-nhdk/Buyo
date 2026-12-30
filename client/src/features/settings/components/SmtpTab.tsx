@@ -10,6 +10,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { ConfirmDeleteDialog } from '@/components/ui/ConfirmDeleteDialog';
 import { reminderService } from '@/services/reminderService';
+import { readReminderEmailDeliveries, REMINDER_EMAIL_DELIVERY_EVENT } from '@/services/reminderDeliveryStatus';
 import { formatApiErrorMessage, sanitizeUserErrorMessage } from '@/lib/api';
 import toast from 'react-hot-toast';
 
@@ -22,6 +23,18 @@ export const SmtpTab: React.FC = React.memo(() => {
     fullUser?: string | null;
     senderName?: string;
   }>({ configured: false });
+  const [deliveryHistory, setDeliveryHistory] = useState(() => readReminderEmailDeliveries());
+  useEffect(() => {
+    const refresh = () => setDeliveryHistory(readReminderEmailDeliveries());
+    window.addEventListener('storage', refresh);
+    window.addEventListener(REMINDER_EMAIL_DELIVERY_EVENT, refresh);
+    const interval = window.setInterval(refresh, 15_000);
+    return () => {
+      window.removeEventListener('storage', refresh);
+      window.removeEventListener(REMINDER_EMAIL_DELIVERY_EVENT, refresh);
+      window.clearInterval(interval);
+    };
+  }, []);
   const [smtpEmail, setSmtpEmail] = useState('');
   const [smtpPassword, setSmtpPassword] = useState('');
   const [smtpSenderName, setSmtpSenderName] = useState('Buyo • Trợ lý Thu mua');
@@ -193,6 +206,20 @@ export const SmtpTab: React.FC = React.memo(() => {
           </div>
         </div>
 
+        {deliveryHistory.length > 0 && (
+          <section aria-label="Trạng thái email nhắc việc" className="rounded-control p-3 bg-black/[0.035] dark:bg-white/[0.06] space-y-2">
+            <h3 className="text-[13px] font-semibold">Email nhắc việc gần đây</h3>
+            <ul className="space-y-1 text-[12px]">
+              {deliveryHistory.slice(0, 5).map((entry) => (
+                <li key={entry.key} className="flex justify-between gap-2 flex-wrap">
+                  <span>{entry.state === 'sent' ? 'Đã xác nhận gửi' : entry.state === 'failed' ? 'Gửi thất bại' : entry.state === 'pending' ? 'Đang chờ xác nhận' : 'Chưa xác nhận kết quả'}</span>
+                  <time dateTime={new Date(entry.updatedAt).toISOString()}>{new Date(entry.updatedAt).toLocaleString('vi-VN')}</time>
+                </li>
+              ))}
+            </ul>
+            <p className="text-[11px] text-fm-textSecondary">Trạng thái chưa xác nhận có thể đã gửi. Kiểm tra thư đã gửi trước khi thử lại; Buyo không tự gửi lại.</p>
+          </section>
+        )}
         <p className="text-[13px] text-[#86868b] dark:text-[#a1a1a6] leading-relaxed">
           Hệ thống sử dụng máy chủ SMTP của Google để gửi thông báo nhắc việc và email trực tiếp đến hòm thư của bạn. Thông tin cấu hình chỉ lưu cục bộ trên trình duyệt này - hãy bấm <strong>Gỡ tài khoản</strong> nếu sử dụng trên máy tính dùng chung.
         </p>

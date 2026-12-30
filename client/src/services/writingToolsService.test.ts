@@ -143,6 +143,20 @@ Kiểm tra lại hợp đồng vận chuyển`;
   const viTermRes = localTransform('supplier', 'translate_vi');
   assert(viTermRes.toLowerCase().includes('nhà cung cấp'), 'localTransform translate_vi uses dictionary instead of untranslated text');
 
+  // Regression: Unicode boundaries, business data, deadlines and long content.
+  const immutableVi = 'Cần đặt 25 sản phẩm để giao vào thứ Sáu. Kiểm tra tồn kho trước khi đặt hàng.';
+  assert(localTransform(immutableVi, 'proofread') === immutableVi, 'Proofread never replaces the ng within hàng');
+  assert(localTransform(immutableVi, 'professional') === immutableVi, 'Professional fallback preserves valid Vietnamese text');
+  assert(!localTransform(immutableVi, 'expand').includes('hàngười'), 'Expand fallback does not corrupt hàng');
+  const nfdVi = 'đặt hàng.'.normalize('NFD');
+  assert(localTransform(nfdVi, 'proofread') === nfdVi, 'Decomposed Vietnamese diacritics do not split a word');
+  const sensitiveTokens = 'Gửi PO-12345 tới https://example.com/a/ng?id=42 lúc 14:30 ngày 30/12.\nMã SKU-11, giá 1.200.000.';
+  assert(localTransform(sensitiveTokens, 'proofread') === sensitiveTokens, 'Proofread preserves IDs, URLs, dates, quantities and newlines');
+  const deadline = 'Ngày mai cần hoàn thành đơn đặt hàng dài, kiểm tra tồn kho và số lượng theo yêu cầu, giao hàng trước 17:00 hôm nay với số lượng 250 sản phẩm.';
+  const concise = localTransform(deadline, 'concise');
+  assert(concise === deadline, 'Concise offline fallback never drops deadlines or truncates critical information');
+  assert(offlineDictionaryTranslate('Bút chì và sổ tay', 'en') === 'pencil và notebook', 'Offline dictionary uses longest phrases and does not claim full translation');
+
   // Test 7: AI Output Sanitizer (fixes Image 1 meta-analysis reflection error)
   console.log('\n--- TEST GROUP 7: AI Output Sanitizer (Fix Image 1 Error) ---');
 

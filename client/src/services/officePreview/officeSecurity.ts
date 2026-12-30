@@ -53,6 +53,8 @@ export function normalizeOfficeFormat(extOrFilename: string): OfficeFormat {
   const dotIdx = cleaned.lastIndexOf('.');
   const ext = dotIdx >= 0 ? cleaned.slice(dotIdx + 1) : cleaned;
   switch (ext) {
+    case 'tsv':
+      return 'csv';
     case 'docx':
     case 'docm':
     case 'dotx':
@@ -74,6 +76,12 @@ export function normalizeOfficeFormat(extOrFilename: string): OfficeFormat {
     default:
       return 'unknown';
   }
+}
+
+/** The single source of truth for file-card dispatch and Office preview validation. PDF uses its own viewer. */
+export function isOfficePreviewableExtension(ext: string): boolean {
+  const format = normalizeOfficeFormat(ext);
+  return format !== 'unknown' && format !== 'pdf';
 }
 
 export function getOfficeFamily(format: OfficeFormat): OfficeDocumentFamily {

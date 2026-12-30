@@ -50,14 +50,14 @@ export const QuickNoteSidebar: React.FC<QuickNoteSidebarProps> = React.memo(
   }) => {
     return (
       <>
-        <div
+        {isMobileScreen && <div
           aria-hidden="true"
           onClick={onClose}
           className={cn(
             'absolute inset-0 z-20 bg-black/[0.16] dark:bg-black/45 transition-opacity duration-popover',
             isExiting ? 'opacity-0 pointer-events-none' : 'opacity-100 pointer-events-auto'
           )}
-        />
+        />}
         <div
           aria-hidden={isExiting}
           className={cn(

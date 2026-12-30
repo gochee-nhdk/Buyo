@@ -65,3 +65,15 @@ Buyo/
 - Kiểm thử độc lập mới theo tên `*.test.ts` được phát hiện tự động, kiểm thử Vitest theo tên `*.spec.ts(x)`. Không cho phép suite trống báo PASS.
 - Khi đổi môi trường triển khai, cập nhật URL health check đúng dịch vụ. Không bỏ qua probe vì thiếu biến cấu hình. Các probe chỉ kiểm tra GET công khai, không dùng khóa AI hay tài khoản SMTP.
 - Gói phát hành phải giữ bố cục dự án, mã nguồn, lockfile, `client/dist` và SBOM; kiểm tra nội dung ZIP và SHA-256 trước khi công bố.
+
+### Kiểm thử an toàn dữ liệu và tích hợp trước phát hành
+
+- Kiểm thử import backup với giao dịch bị hủy trước commit, lỗi sau commit và lỗi phục hồi; phân biệt rollback xác minh được với lỗi chưa xác minh. Không dùng dữ liệu thật trên production để kiểm thử phá hủy.
+- Kiểm thử xuất/nhập Excel mật khẩu đã che, bảo toàn metadata PO, ghi chú và trạng thái lưu khi lỗi quota.
+- Dùng credential giả và mock network cho xác minh nhà cung cấp AI; khóa mơ hồ phải chọn nhà cung cấp trước khi truyền, không gửi email thật hoặc thực hiện inference trả phí trong CI.
+- Đối chiếu ca runtime với ca unit/regression, ghi rõ trình duyệt/tính năng còn bị chặn, chỉ công bố PASS khi đã xác minh đầu ra.
+
+### Note multimedia regression gates
+- Exercise distinct image files, identical image uploads, broken/unsupported image inputs, per-occurrence edit/delete and reload; never replace a failed decode with another image.
+- Exercise each Office format routed by the shared validator, TSV, empty formula cache vs legitimate zero, identical filenames/sizes and equal prefix with different suffixes, and sheet switch isolation.
+- Verify card removal affects only the selected card and does not erase shared content-addressed attachments. Never execute uploaded macros or active SVG for preview.
