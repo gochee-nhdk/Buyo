@@ -1,5 +1,6 @@
 import { logRecoveredError } from '@/lib/logger';
 import { queryWorkerBuildId } from '@/lib/swUpdate';
+import { getQuotaWriteFailures } from './writeHealth';
 /**
  * Persistent Storage Service
  * Activates browser's navigator.storage.persist() API
@@ -27,6 +28,7 @@ export interface StorageStatus {
   usagePercent?: number;
   healthLevel?: StorageHealthLevel;
   isSecureContext?: boolean;
+  quotaWriteFailures?: ReadonlyArray<{ store: string; at: number }>;
 }
 
 export interface StorageReclaimResult {
@@ -129,7 +131,7 @@ export const persistentStorage = {
     const isSecureContext = typeof window !== 'undefined' ? window.isSecureContext : true;
 
     if (typeof navigator === 'undefined' || !navigator.storage) {
-      return { isPersisted: false, supported: false, isSecureContext };
+      return { isPersisted: false, supported: false, isSecureContext, quotaWriteFailures: getQuotaWriteFailures() };
     }
 
     let isPersisted = false;
@@ -161,6 +163,7 @@ export const persistentStorage = {
       usageBytes,
       usagePercent,
       healthLevel: getStorageHealthLevel(usagePercent),
+      quotaWriteFailures: getQuotaWriteFailures(),
       isSecureContext,
     };
   },

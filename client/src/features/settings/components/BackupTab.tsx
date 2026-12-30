@@ -21,6 +21,7 @@ import { dataService } from '@/services/dataService';
 import { backupService, isSupportedBackupFilename } from '@/services/backupService';
 import { autoBackupManager, MAX_AUTO_SNAPSHOTS, trimAutoSnapshots, type AutoSnapshotRecord } from '@/services/autoBackupManager';
 import { persistentStorage, STORAGE_WARNING_THRESHOLD, type StorageStatus } from '@/services/storage/persistentStorage';
+import { STORAGE_WRITE_HEALTH_EVENT } from '@/services/storage/writeHealth';
 import {
   cleanupLegacyFmStorage,
   getLegacyFmStorageStatus,
@@ -122,13 +123,14 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
 
     const refreshStorageAndFolder = useCallback(async () => {
       try {
-        const [st, folder, snaps, legacy] = await Promise.all([
-          persistentStorage.getStatus(),
+        // Storage health must remain visible even if a separate snapshot/folder read fails.
+        const st = await persistentStorage.getStatus();
+        setStorageStatus(st);
+        const [folder, snaps, legacy] = await Promise.all([
           getLocalFolderStatus(),
           autoBackupManager.listSnapshots(),
           getLegacyFmStorageStatus(),
         ]);
-        setStorageStatus(st);
         setLocalFolderStatus(folder);
         setAutoSnapshots(snaps);
         setLegacyStorageStatus(legacy);
@@ -146,6 +148,27 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
       });
       return unsub;
     }, [refreshStorageAndFolder]);
+
+    useEffect(() => {
+      const onWriteHealth = () => {
+        void persistentStorage.getStatus().then(setStorageStatus).catch(() => {});
+      };
+      window.addEventListener(STORAGE_WRITE_HEALTH_EVENT, onWriteHealth);
+      return () => window.removeEventListener(STORAGE_WRITE_HEALTH_EVENT, onWriteHealth);
+    }, []);
+
+    const handleReclaimCacheOnly = async () => {
+      setIsReclaimingStorage(true);
+      try {
+        const result = await persistentStorage.reclaimStorageSpace();
+        await refreshStorageAndFolder();
+        toast.success(`Đã dọn ${result.deletedCaches} bộ nhớ đệm. Ghi chú, tệp đính kèm và bản chụp vẫn giữ nguyên. Hãy thử lưu lại.`);
+      } catch {
+        toast.error('Không thể dọn bộ nhớ đệm. Dữ liệu chưa bị xóa.');
+      } finally {
+        setIsReclaimingStorage(false);
+      }
+    };
 
     const handleManualAutoSnapshot = async () => {
       const ok = await autoBackupManager.triggerSync('manual');
@@ -643,6 +666,20 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
               );
             })()}
           </div>
+
+          {Boolean(storageStatus?.quotaWriteFailures?.length) && (
+            <div role="alert" className="p-3 rounded-xl bg-rose-500/10 text-rose-700 dark:text-rose-300 text-[12.5px] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+              <span>
+                Trình duyệt đã từ chối ghi dữ liệu (QuotaExceededError), dù dung lượng hiển thị có thể còn trống.
+                Dung lượng chỉ là ước tính, không bảo đảm giao dịch ghi thành công. Hãy sao lưu dữ liệu,
+                kiểm tra ổ đĩa trống, dọn cache an toàn rồi thử lại. Không xóa ghi chú hoặc tệp gốc để vượt hạn mức.
+              </span>
+              <Button type="button" variant="glass" size="sm" onClick={handleReclaimCacheOnly}
+                disabled={isReclaimingStorage} className="shrink-0">
+                {isReclaimingStorage ? 'Đang dọn...' : 'Dọn cache, giữ bản chụp'}
+              </Button>
+            </div>
+          )}
 
           {storageStatus?.usagePercent !== undefined && storageStatus.usagePercent >= STORAGE_WARNING_THRESHOLD && (
             <div

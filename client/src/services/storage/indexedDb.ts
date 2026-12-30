@@ -5,6 +5,7 @@ import {
   resolveWorkspaceDbBaseName,
 } from './dbMigration';
 import { logRecoveredError } from '@/lib/logger';
+import { reportCommittedWrite, reportQuotaWriteFailure } from './writeHealth';
 
 const DB_VERSION = 10;
 const LEGACY_FAKE_TOKEN = 'cloud-web-session';
@@ -16,7 +17,7 @@ export class StorageQuotaError extends Error {
   readonly isQuotaExceeded = true;
   readonly cause?: unknown;
 
-  constructor(message = 'Bộ nhớ trình duyệt đã đầy (QuotaExceededError).', cause?: unknown) {
+  constructor(message = 'Trình duyệt từ chối ghi dữ liệu (QuotaExceededError). Hạn mức hiển thị chỉ là ước tính.', cause?: unknown) {
     super(message);
     this.name = 'QuotaExceededError';
     this.cause = cause;
@@ -51,6 +52,12 @@ function normalizeIdbError(err: unknown, fallbackMessage: string): Error {
   }
   if (err instanceof Error) return err;
   return new Error(fallbackMessage);
+}
+
+function normalizeWriteError(store: StoreName, err: unknown, message: string): Error {
+  const normalized = normalizeIdbError(err, message);
+  if (isQuotaExceededError(normalized)) reportQuotaWriteFailure(store);
+  return normalized;
 }
 
 function getIndexedDbFactory(): IDBFactory | null {
@@ -529,10 +536,10 @@ export const idbPut = async <T>(storeName: StoreName, item: T): Promise<T> =>
         const store = tx.objectStore(storeName);
         const request = store.put(item);
 
-        request.onerror = () => reject(normalizeIdbError(request.error, 'IndexedDB put failed'));
-        tx.oncomplete = () => resolve(item);
-        tx.onerror = () => reject(normalizeIdbError(tx.error || request.error, 'IndexedDB transaction failed'));
-        tx.onabort = () => reject(normalizeIdbError(tx.error, 'IndexedDB transaction aborted'));
+        request.onerror = () => reject(normalizeWriteError(storeName, request.error, 'IndexedDB put failed'));
+        tx.oncomplete = () => { reportCommittedWrite(storeName); resolve(item); };
+        tx.onerror = () => reject(normalizeWriteError(storeName, tx.error || request.error, 'IndexedDB transaction failed'));
+        tx.onabort = () => reject(normalizeWriteError(storeName, tx.error, 'IndexedDB transaction aborted'));
       })
   );
 
@@ -544,12 +551,13 @@ export const idbBulkPut = async <T>(storeName: StoreName, items: T[]): Promise<v
         const store = tx.objectStore(storeName);
 
         items.forEach((item) => {
-          store.put(item);
+          const request = store.put(item);
+          request.onerror = () => reject(normalizeWriteError(storeName, request.error, 'IndexedDB bulk put failed'));
         });
 
-        tx.oncomplete = () => resolve();
-        tx.onerror = () => reject(normalizeIdbError(tx.error, 'IndexedDB bulk put failed'));
-        tx.onabort = () => reject(normalizeIdbError(tx.error, 'IndexedDB transaction aborted'));
+        tx.oncomplete = () => { if (items.length > 0) reportCommittedWrite(storeName); resolve(); };
+        tx.onerror = () => reject(normalizeWriteError(storeName, tx.error, 'IndexedDB bulk put failed'));
+        tx.onabort = () => reject(normalizeWriteError(storeName, tx.error, 'IndexedDB transaction aborted'));
       })
   );
 
@@ -561,10 +569,10 @@ export const idbDelete = async (storeName: StoreName, id: string): Promise<void>
         const store = tx.objectStore(storeName);
         const request = store.delete(id);
 
-        request.onerror = () => reject(normalizeIdbError(request.error, 'IndexedDB delete failed'));
+        request.onerror = () => reject(normalizeWriteError(storeName, request.error, 'IndexedDB delete failed'));
         tx.oncomplete = () => resolve();
-        tx.onerror = () => reject(normalizeIdbError(tx.error || request.error, 'IndexedDB transaction failed'));
-        tx.onabort = () => reject(normalizeIdbError(tx.error, 'IndexedDB transaction aborted'));
+        tx.onerror = () => reject(normalizeWriteError(storeName, tx.error || request.error, 'IndexedDB transaction failed'));
+        tx.onabort = () => reject(normalizeWriteError(storeName, tx.error, 'IndexedDB transaction aborted'));
       })
   );
 
@@ -576,10 +584,10 @@ export const idbClear = async (storeName: StoreName): Promise<void> =>
         const store = tx.objectStore(storeName);
         const request = store.clear();
 
-        request.onerror = () => reject(normalizeIdbError(request.error, 'IndexedDB clear failed'));
+        request.onerror = () => reject(normalizeWriteError(storeName, request.error, 'IndexedDB clear failed'));
         tx.oncomplete = () => resolve();
-        tx.onerror = () => reject(normalizeIdbError(tx.error || request.error, 'IndexedDB transaction failed'));
-        tx.onabort = () => reject(normalizeIdbError(tx.error, 'IndexedDB transaction aborted'));
+        tx.onerror = () => reject(normalizeWriteError(storeName, tx.error || request.error, 'IndexedDB transaction failed'));
+        tx.onabort = () => reject(normalizeWriteError(storeName, tx.error, 'IndexedDB transaction aborted'));
       })
   );
 

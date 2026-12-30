@@ -296,7 +296,7 @@ npm run build:all
 ### Kiểm thử và vận hành an toàn sau kiểm toán
 
 - Khi khôi phục backup, tùy chọn **Khôi phục API Key AI & cấu hình SMTP** và **Khôi phục cài đặt giao diện & nhắc giao PO từ backup** mặc định tắt. Chỉ bật khi chủ workspace thực sự muốn khôi phục các cấu hình đó. App kiểm tra dung lượng khả dụng trước ghi và phân biệt giao dịch bị hủy, phục hồi thành công và phục hồi chưa xác minh.
-- Dữ liệu gốc còn ở tệp backup; nếu báo lỗi quota hoặc lỗi phục hồi, không xóa tệp backup, không thử xóa dữ liệu để vượt hạn mức. Hạn mức trình duyệt là ước tính, không phải bảo đảm mọi giao dịch có thể ghi thành công.
+- Dữ liệu gốc còn ở tệp backup; nếu báo lỗi quota hoặc lỗi phục hồi, không xóa tệp backup, không thử xóa dữ liệu để vượt hạn mức. Hạn mức trình duyệt là ước tính, không phải bảo đảm mọi giao dịch có thể ghi thành công. Cài đặt Sao lưu hiển thị lỗi ghi quota thực tế ngay cả khi phần trăm thấp; tùy chọn dọn cache không xóa bản chụp hay dữ liệu gốc.
 - Writing Tools offline chỉ xử lý quy tắc ngôn ngữ đơn giản và tra từ điển; dịch đầy đủ cần nhà cung cấp hỗ trợ. Kiểm tra kết quả OCR/AI trước dùng.
 - PWA lưu app shell khởi động và màn hình khóa sau khi cài Service Worker thành công; các phân hệ lớn được cache khi sử dụng, nên cần mở trước để dùng ngoại tuyến. Trình nhắc hẹn chỉ được bảo đảm trong phạm vi phiên Buyo đang hoạt động; lịch gửi email có trạng thái riêng, không tự gửi lại khi chưa xác định kết quả.
 
