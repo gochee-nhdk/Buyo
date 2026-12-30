@@ -1,0 +1,169 @@
+# Buyo: reviewed historical false positives only.
+# Every exception is pinned to commit:path:rule:line; never add a path-only
+# exception, a broad pattern, or an unverified credential. New commits remain scanned.
+# Reviewed against the exact historical source on 2026-12-30.
+
+# Architecture documentation: names of cryptographic algorithms, not credentials.
+6768ba5a4bb1aa82751eec3a6e772add40a8fbd9:qa-reports/PROJECT_ARCHITECTURE.md:generic-api-key:30
+
+# Synthetic credential, canary or redaction fixture in test source; reviewed in historical context.
+135036eb8ebba414318840b3e2aa43368aa22186:client/src/services/apiKeyHealth.test.ts:generic-api-key:82
+135036eb8ebba414318840b3e2aa43368aa22186:client/src/services/apiKeyHealth.test.ts:generic-api-key:89
+287b95a5fc638129d549afb36f8796b7c13b67b6:client/src/services/writingToolsService.test.ts:generic-api-key:360
+287b95a5fc638129d549afb36f8796b7c13b67b6:client/src/services/writingToolsService.test.ts:generic-api-key:361
+3ad8ad07e7ec659ca3be6f0638b95619af0dc6a6:server/src/__tests__/server.test.js:generic-api-key:1066
+3ad8ad07e7ec659ca3be6f0638b95619af0dc6a6:server/src/__tests__/server.test.js:generic-api-key:1076
+3ad8ad07e7ec659ca3be6f0638b95619af0dc6a6:server/src/__tests__/server.test.js:generic-api-key:1150
+4918c2936220de9cda1e64a0d7c886759e606bea:client/src/services/backupService.test.ts:generic-api-key:664
+6f6ee780c7eb9ec9081f01b0de79008cc8848383:server/src/__tests__/server.test.js:generic-api-key:484
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/apps/daemon/tests/composio-config.test.ts:generic-api-key:48
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/apps/daemon/tests/composio-config.test.ts:generic-api-key:55
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/apps/daemon/tests/diagnostics-export.test.ts:generic-api-key:472
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/apps/daemon/tests/langfuse-bridge.test.ts:generic-api-key:570
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/apps/daemon/tests/langfuse-bridge.test.ts:generic-api-key:584
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/apps/daemon/tests/library-ingest-ssrf.test.ts:generic-api-key:37
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/apps/daemon/tests/media/aihubmix.test.ts:generic-api-key:130
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/apps/daemon/tests/observability/main-run-observation.test.ts:generic-api-key:125
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/apps/daemon/tests/observability/main-run-observation.test.ts:generic-api-key:126
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/apps/daemon/tests/observability/main-run-observation.test.ts:generic-api-key:140
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/apps/daemon/tests/observability/main-run-observation.test.ts:generic-api-key:217
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/apps/daemon/tests/observability/task-observation-rollout.test.ts:generic-api-key:614
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/apps/daemon/tests/observability/task-observation-rollout.test.ts:generic-api-key:627
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/apps/daemon/tests/observability/task-observation-rollout.test.ts:generic-api-key:638
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/apps/daemon/tests/observability/task-observation-rollout.test.ts:generic-api-key:648
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/e2e/tests/tools-dev/inspect.test.ts:generic-api-key:117
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/e2e/ui/entry-configuration-flows.test.ts:generic-api-key:270
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/packages/sidecar-proto/tests/index.test.ts:generic-api-key:81
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/tools/pack/tests/config/config.test.ts:generic-api-key:160
+8a2fdab8b950a56bc80afcbccc6cddcdbcf1f808:server/src/__tests__/security-access-control.test.ts:generic-api-key:143
+8f2ae619c38e8a19045c75dfb588230df9d1dfe5:server/src/__tests__/security.test.ts:generic-api-key:130
+aab28a30b5452addcc859f9ecc54a704a41c2467:client/src/services/apiKeyHealth.test.ts:generic-api-key:127
+d10a6176c830a655e6963db759917699472d41d5:client/src/services/apiKeyHealth.test.ts:generic-api-key:141
+d10a6176c830a655e6963db759917699472d41d5:client/src/services/apiKeyHealth.test.ts:generic-api-key:253
+e8c667d260980fb1063d144c6add722604f6618d:api/__tests__/security.test.cjs:generic-api-key:50
+
+# Application storage/migration names or UI state identifiers, not credentials.
+18013bf1ae254ef4de53441f20d3f598e9926f72:client/src/services/storage/dbMigration.ts:generic-api-key:31
+c8c6ab653faf87d1563b4ad0b692e3dae0950ba0:client/src/services/aiResource/quotaScopeManager.ts:generic-api-key:33
+d74e030d4e1b8237e35ecdb43140a6a20d533c29:client/src/features/po-tracker/components/POStatsBar.tsx:generic-api-key:185
+
+# Model names or token estimation method enum values, not credentials.
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/apps/daemon/src/agent-protocol/acp/session.ts:generic-api-key:665
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/apps/daemon/src/media-adapters/seed.ts:generic-api-key:119
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/apps/daemon/src/run-diagnostics.ts:generic-api-key:169
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/apps/daemon/tests/acp.test.ts:generic-api-key:112
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/apps/daemon/tests/langfuse-bridge.test.ts:generic-api-key:1097
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/apps/daemon/tests/langfuse-bridge.test.ts:generic-api-key:1179
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/apps/daemon/tests/langfuse-bridge.test.ts:generic-api-key:995
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/apps/daemon/tests/media-adapters.test.ts:generic-api-key:196
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/apps/daemon/tests/run-diagnostics.test.ts:generic-api-key:520
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/apps/daemon/tests/run-diagnostics.test.ts:generic-api-key:546
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/apps/daemon/tests/run-diagnostics.test.ts:generic-api-key:574
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/apps/daemon/tests/run-diagnostics.test.ts:generic-api-key:596
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/apps/daemon/tests/services/run-analytics-lifecycle.test.ts:generic-api-key:312
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/apps/daemon/tests/services/run-analytics-lifecycle.test.ts:generic-api-key:337
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/packages/contracts/tests/analytics-run-finished-contract.test.ts:generic-api-key:209
+
+# Public OAuth client identifier (not an OAuth client secret).
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/apps/daemon/src/integrations/xai-oauth.ts:generic-api-key:47
+
+# Static synthetic protocol marker / sample payload used by OpenDesign tests and documentation.
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/apps/daemon/tests/artifact-focus-protocol.test.ts:generic-api-key:33
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/apps/daemon/tests/done-marker-protocol.test.ts:generic-api-key:128
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/apps/daemon/tests/done-marker-protocol.test.ts:generic-api-key:132
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/apps/daemon/tests/done-marker-protocol.test.ts:generic-api-key:143
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/apps/daemon/tests/done-marker-protocol.test.ts:generic-api-key:72
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/apps/daemon/tests/done-marker-protocol.test.ts:generic-api-key:76
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/apps/daemon/tests/done-marker-protocol.test.ts:generic-api-key:77
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/apps/daemon/tests/next-step-marker.test.ts:generic-api-key:17
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/apps/daemon/tests/next-step-protocol.test.ts:generic-api-key:32
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/apps/web/src/runtime/chat/build-turn-blocks.ts:generic-api-key:1044
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/apps/web/src/runtime/chat/build-turn-blocks.ts:generic-api-key:139
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/apps/web/src/runtime/chat/build-turn-blocks.ts:generic-api-key:66
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/apps/web/tests/components/AssistantMessage.hidden-extra-ui-review.test.tsx:generic-api-key:8
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/apps/web/tests/components/AssistantMessage.hidden-extra-ui.test.tsx:generic-api-key:9
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/apps/web/tests/components/ChatPane.pending-question-continue.test.tsx:generic-api-key:144
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/apps/web/tests/components/chat/execution-shell-card-boundaries.test.tsx:generic-api-key:182
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/apps/web/tests/components/chat/hidden-brand-browser-assist.test.tsx:generic-api-key:10
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/apps/web/tests/components/chat/hidden-card-question-form-ownership.test.tsx:generic-api-key:9
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/apps/web/tests/components/chat/hidden-card-replay-boundary.test.tsx:generic-api-key:10
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/apps/web/tests/components/chat/hidden-card-replay-boundary.test.tsx:generic-api-key:11
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/apps/web/tests/components/chat/hidden-verify-scorecard.test.tsx:generic-api-key:10
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/apps/web/tests/components/chat/mirror-gallery.test.tsx:generic-api-key:2021
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/apps/web/tests/components/chat/od-card-inside-execution-shell.test.tsx:generic-api-key:16
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/apps/web/tests/components/chat/question-form-before-explicit-done.test.tsx:generic-api-key:8
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/apps/web/tests/components/chat/question-form-payload-sibling-ownership.test.tsx:generic-api-key:8
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/apps/web/tests/components/chat/rebound-run-clock.test.tsx:generic-api-key:21
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/apps/web/tests/components/chat/rebound-run-clock.test.tsx:generic-api-key:82
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/apps/web/tests/components/chat/removed-undesigned-cards.test.tsx:generic-api-key:10
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/apps/web/tests/components/chat/shell-collapse-on-done.test.tsx:generic-api-key:40
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/apps/web/tests/components/chat/todo-recall.test.tsx:generic-api-key:238
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/apps/web/tests/fixtures/chat/clarification-hydration.json:generic-api-key:7
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/apps/web/tests/fixtures/chat/odnext-clarification-form.json:generic-api-key:7
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/apps/web/tests/runtime/chat/authenticated-done.test.ts:generic-api-key:7
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/apps/web/tests/runtime/chat/block-attribution-ruling.test.ts:generic-api-key:45
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/apps/web/tests/runtime/chat/done-marker-key.test.ts:generic-api-key:28
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/apps/web/tests/runtime/chat/done-marker-key.test.ts:generic-api-key:29
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/apps/web/tests/runtime/chat/first-visible-done-marker.test.ts:generic-api-key:6
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/apps/web/tests/runtime/chat/implicit-done-validity.test.ts:generic-api-key:9
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/apps/web/tests/runtime/chat/opend-2823-2824-folded-run-timing.test.ts:generic-api-key:206
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/apps/web/tests/runtime/chat/shell-elapsed-includes-thinking.test.ts:generic-api-key:36
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/apps/web/tests/runtime/chat/shell-elapsed-turn-span.test.ts:generic-api-key:25
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/apps/web/tests/runtime/chat/shell-elapsed.test.ts:generic-api-key:22
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/packages/contracts/src/api/artifact-focus-marker.ts:generic-api-key:14
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/packages/contracts/src/api/artifact-focus-marker.ts:generic-api-key:15
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/packages/contracts/src/api/artifact-focus-marker.ts:generic-api-key:16
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/packages/contracts/src/api/done-marker.ts:generic-api-key:10
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/packages/contracts/src/api/next-step-marker.ts:generic-api-key:12
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/packages/contracts/src/api/next-step-marker.ts:generic-api-key:13
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/packages/contracts/src/api/next-step-marker.ts:generic-api-key:14
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/packages/contracts/tests/chat-turn-host-protocol.test.ts:generic-api-key:5
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/packages/contracts/tests/od-next-prompt-recipe.test.ts:generic-api-key:634
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/packages/contracts/tests/od-next-prompt-recipe.test.ts:generic-api-key:641
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/packages/contracts/tests/od-next-prompt-recipe.test.ts:generic-api-key:706
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/packages/contracts/tests/od-next-prompt-recipe.test.ts:generic-api-key:736
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/packages/contracts/tests/od-next-prompt-recipe.test.ts:generic-api-key:737
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/packages/contracts/tests/od-next-prompt-recipe.test.ts:generic-api-key:738
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/packages/contracts/tests/opend-2765-next-step-locale.test.ts:generic-api-key:29
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/packages/contracts/tests/run-completeness.test.ts:generic-api-key:146
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/packages/contracts/tests/run-completeness.test.ts:generic-api-key:188
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/packages/contracts/tests/run-completeness.test.ts:generic-api-key:72
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/packages/contracts/tests/run-completeness.test.ts:generic-api-key:84
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/packages/contracts/tests/run-completeness.test.ts:generic-api-key:96
+
+# Synthetic OAuth attempt identifiers in test fixtures, not credentials.
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/apps/daemon/tests/integrations/vela.routes.test.ts:generic-api-key:1417
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/apps/daemon/tests/integrations/vela.routes.test.ts:generic-api-key:1418
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/apps/daemon/tests/integrations/vela.routes.test.ts:generic-api-key:1548
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/apps/daemon/tests/integrations/vela.routes.test.ts:generic-api-key:1950
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/apps/daemon/tests/integrations/vela.routes.test.ts:generic-api-key:1951
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/apps/daemon/tests/vela-login-activation.test.ts:generic-api-key:60
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/apps/daemon/tests/vela-login-activation.test.ts:generic-api-key:63
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/apps/web/tests/components/SettingsDialog.execution.test.tsx:generic-api-key:243
+
+# Imported public upstream JWT redaction test fixture; identical source verified.
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/apps/daemon/tests/redact.test.ts:jwt:70
+
+# Intentionally public upstream community invitation link in support-channel UI.
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/apps/web/src/components/chat/support-channels.tsx:generic-api-key:19
+
+# Imported public upstream UI rendering fixture with a sample Feishu URL; identical source verified.
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/apps/web/tests/components/chat/mirror-gallery.test.tsx:generic-api-key:1384
+
+# Unquoted browser API expression; not a secret literal.
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/clipper/brand-capture.js:generic-api-key:1289
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/clipper/brand-capture.js:generic-api-key:154
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/clipper/brand-capture.js:generic-api-key:159
+
+# Design-system manifest test fixtures: CSS token/file identifiers, not authentication material.
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/e2e/tests/scripts/check-design-system-manifests.test.ts:generic-api-key:362
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/e2e/tests/scripts/check-design-system-manifests.test.ts:generic-api-key:371
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/e2e/tests/scripts/check-design-system-manifests.test.ts:generic-api-key:388
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/e2e/tests/scripts/check-design-system-manifests.test.ts:generic-api-key:407
+
+# Expired localhost self-signed TLS fixture; matching certificate verified locally (127.0.0.1).
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/e2e/tests/packaged-smoke-workflow.test.ts:private-key:4136
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/tools/release/tests/channel-prepare.test.ts:private-key:479
+
+# Mock upload script storage key prefix; not authentication material.
+8198af421a70be40ee9378a21d54fb7a041549b0:open-design/mocks/scripts/upload-recording.sh:generic-api-key:35

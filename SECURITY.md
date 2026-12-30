@@ -23,7 +23,7 @@
    - Hardened HTTP headers on both Vercel (`vercel.json` and `client/vercel.json`) and API responses (`server/src/lib/http.js`): `Strict-Transport-Security: max-age=63072000; includeSubDomains; preload`, strict `Content-Security-Policy` with `object-src 'none'` (allowing ONNX Neural OCR model mirrors `huggingface.co`, `*.hf.co`, `cdn.jsdelivr.net` for one-time local caching), `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Resource-Policy: same-origin`, `X-Permitted-Cross-Domain-Policies: none`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy: camera=(self), microphone=(self), geolocation=(), payment=(), usb=(), bluetooth=(), accelerometer=(), gyroscope=(), magnetometer=(), display-capture=()` on Vercel (and `camera=(), microphone=(), geolocation=(), payment=(), usb=(), bluetooth=(), accelerometer=(), gyroscope=(), magnetometer=(), display-capture=()` on the stateless API server), immutable static caching for `/ocr/ort/(.*)`, and `Cache-Control: no-store` on APIs.
    - Production stack traces and internal error details are suppressed (`isHostedEnvironment()`).
 3. **A03:2025 - Software Supply Chain Failures**
-   - Locked dependencies (`package-lock.json`), CI secret scanning (`gitleaks`), SCA (`npm audit --audit-level=high`), SAST (`github/codeql-action@v3`), CycloneDX SBOM generation (`sbom-server.cdx.json`, `sbom-client.cdx.json`), and SHA-256 release checksums (`checksums.sha256`).
+   - Locked dependencies (`package-lock.json`), CI secret scanning (Gitleaks 8.30.1, pinned SHA-256 release archive), SCA (`npm audit --audit-level=high`), SAST (`github/codeql-action@v3`), CycloneDX SBOM generation (`sbom-server.cdx.json`, `sbom-client.cdx.json`), and SHA-256 release checksums (`checksums.sha256`).
 4. **A04:2025 - Cryptographic Failures**
    - Outbound SMTP enforces `minVersion: 'TLSv1.2'` and `rejectUnauthorized: true`.
    - Local secret vault (`localSecretVault.ts`), PIN/passphrase screen lock (`security-store.ts`), and encrypted `.buyobackup` exports (`cryptoService.ts`, including optional account passwords, multi-provider AI API keys, and Gmail SMTP configuration) use **AES-GCM-256** + **PBKDF2-HMAC-SHA256 (600,000 iterations)** via Web Crypto API (`SubtleCrypto`).
@@ -60,6 +60,13 @@
 - **Data Minimization & Local-First:** Zero user account database and zero server-side PII storage. Active workspace IndexedDB (`BUYO_WORKSPACE_DB`, schema v10, with backward-compatible migration from legacy `FM_WORKSPACE_DB`) stores all 9 active object stores locally: `links`, `accounts`, `stores`, `activities`, `notes`, `attachments`, `purchase_orders`, `po_files`, and `po_folders` (Thư mục Dự án PO).
 - **Right to Erasure:** `dataService.clearAllData()` purges the main workspace IndexedDB (including all 9 stores: `links`, `accounts`, `stores`, `activities`, `notes`, `attachments`, `purchase_orders`, `po_files`, and `po_folders`), note cache, Live Text OCR cache (`buyo_live_text_cache` / legacy `fm_live_text_cache`), and automatic local snapshots (`BUYO_AUTO_SNAPSHOTS_DB` / legacy `FM_AUTO_SNAPSHOTS_DB`).
 - **3-2-1 Backup Guidance:** Users can export AES-256-GCM encrypted `.buyobackup` archives covering all 9 stores including `po_folders` (plus optional API Keys & SMTP settings for seamless device/domain migration) alongside automatic local folder mirroring and IndexedDB snapshots.
+
+## Secret scanning policy
+
+- All CI triggers use the same full Git history scan with upstream Gitleaks detection rules. The executable is version-pinned and checked against the release SHA-256 digest before use.
+- `.gitleaksignore` permits only individually reviewed historical false positives identified by full commit, path, rule, and line. A new commit at the same path and line is not exempt. No repository-specific path-wide, commit-wide, or regex allowlists are used; inline suppression comments are not honored.
+- CI runs isolated synthetic controls to verify clean code passes, a new credential-shaped value fails, and a historical fingerprint cannot suppress a new commit. Scan reports redact detected values; a scan or policy-control failure blocks the remaining gates.
+- Do not add exceptions for uncertain credentials. If genuine exposure is confirmed, revoke or rotate the credential first, investigate impact, and coordinate history remediation if necessary. Never validate a suspected credential against its provider without authorization.
 
 ## Reporting a Vulnerability
 
