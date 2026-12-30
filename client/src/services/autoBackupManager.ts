@@ -7,7 +7,8 @@
  */
 
 import { persistentStorage } from './storage/persistentStorage';
-import { withExclusiveStorageLock } from './storage/indexedDb';
+import { isQuotaExceededError, withExclusiveStorageLock } from './storage/indexedDb';
+import { reportCommittedWrite, reportQuotaWriteFailure } from './storage/writeHealth';
 import { ensureBuyoStorageMigrated, resolveSnapshotDbName } from './storage/dbMigration';
 import { sealSecret, unsealSecret, isVaultUnlocked } from './localSecretVault';
 import { syncPayloadToLocalFolder } from './localFolderBackup';
@@ -273,38 +274,54 @@ async function saveSnapshotAtomic(record: AutoSnapshotRecord): Promise<boolean> 
     payload: await sealSecret(record.payload),
   };
 
-  const db = await openSnapshotDb();
+  let db: IDBDatabase | null = null;
   try {
+    db = await openSnapshotDb();
+    const connection = db;
     await new Promise<void>((resolve, reject) => {
-      const tx = db.transaction(SNAPSHOT_STORE, 'readwrite');
+      const tx = connection.transaction(SNAPSHOT_STORE, 'readwrite');
       const store = tx.objectStore(SNAPSHOT_STORE);
-      store.put(sealedRecord);
-
       const getAllReq = store.getAll();
-      getAllReq.onsuccess = () => {
-        const all = (getAllReq.result as AutoSnapshotRecord[]) || [];
-        const preRestore = all
-          .filter((r) => r.reason === 'pre-restore')
-          .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-        const regular = all
-          .filter((r) => r.reason !== 'pre-restore')
-          .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+      let putReq: IDBRequest<IDBValidKey> | undefined;
+      let requestError: unknown;
 
-        for (const stale of preRestore.slice(MAX_PRE_RESTORE_SNAPSHOTS)) {
-          store.delete(stale.id);
-        }
-        for (const stale of regular.slice(MAX_AUTO_SNAPSHOTS)) {
-          store.delete(stale.id);
+      getAllReq.onsuccess = () => {
+        try {
+          const all = (getAllReq.result as AutoSnapshotRecord[]) || [];
+          // Queue the planned retention deletes before writing the new record, in the
+          // same atomic transaction. If the put/commit fails, all old snapshots survive.
+          const existing = all.filter((r) => r.id !== sealedRecord.id);
+          const preRestore = existing
+            .filter((r) => r.reason === 'pre-restore')
+            .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+          const regular = existing
+            .filter((r) => r.reason !== 'pre-restore')
+            .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+          const preRestoreKeep = MAX_PRE_RESTORE_SNAPSHOTS - (record.reason === 'pre-restore' ? 1 : 0);
+          const regularKeep = MAX_AUTO_SNAPSHOTS - (record.reason === 'pre-restore' ? 0 : 1);
+          for (const stale of [...preRestore.slice(preRestoreKeep), ...regular.slice(regularKeep)]) {
+            const req = store.delete(stale.id);
+            req.onerror = () => { requestError = req.error; };
+          }
+          putReq = store.put(sealedRecord);
+          putReq.onerror = () => { requestError = putReq?.error; };
+        } catch (err) {
+          requestError = err;
+          try { tx.abort(); } catch { reject(err); }
         }
       };
 
       tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(tx.error || getAllReq.error);
-      tx.onabort = () => reject(tx.error || new Error('Save snapshot transaction aborted'));
+      tx.onerror = () => reject(requestError || tx.error || getAllReq.error || new Error('Save snapshot transaction failed'));
+      tx.onabort = () => reject(requestError || tx.error || new Error('Save snapshot transaction aborted'));
     });
+    reportCommittedWrite(SNAPSHOT_STORE);
     return true;
+  } catch (err) {
+    if (isQuotaExceededError(err)) reportQuotaWriteFailure(SNAPSHOT_STORE);
+    throw err;
   } finally {
-    db.close();
+    db?.close();
   }
 }
 
@@ -347,6 +364,7 @@ class AutoBackupManager {
   private initialized = false;
   private lastBackupTime: Date | null = null;
   private lastSnapshotAt = 0;
+  private lastSnapshotAttemptAt = 0;
   private listeners: Array<(time: Date | null, isSyncing: boolean) => void> = [];
   private handleVisibilityChange: (() => void) | null = null;
   private handlePageHide: (() => void) | null = null;
@@ -555,41 +573,50 @@ class AutoBackupManager {
             this.lastSnapshotAt = parsedTs;
           }
         }
-        const stale = !this.lastSnapshotAt || now.getTime() - this.lastSnapshotAt >= MIN_SNAPSHOT_INTERVAL_MS;
-        if (type === 'manual' || stale) {
-          const provider = await resolveSnapshotPayloadProvider();
-          if (provider) {
-            try {
-              // Exclude heavy binary attachments/PO PDFs from rolling in-browser snapshots so they stay fast & lean
-              const { payloadStr, checksum, itemCounts } = await provider({
-                includeAttachments: false,
-                includePOFiles: false,
-              });
-              if (!latest || latest.checksum !== checksum) {
-                const saved = await saveSnapshotAtomic({
-                  id: `snap_${now.getTime().toString(36)}`,
-                  createdAt: now.toISOString(),
-                  checksum,
-                  counts: itemCounts,
-                  reason: type === 'manual' ? 'manual' : 'auto',
-                  payload: payloadStr,
-                });
-                if (!saved) {
-                  snapshotOk = false;
-                } else {
-                  await syncPayloadToLocalFolder(payloadStr, itemCounts).catch(() => {});
-                }
-              } else if (type === 'manual') {
-                await syncPayloadToLocalFolder(payloadStr, itemCounts, { requestPermissionIfNeeded: true }).catch(() => {});
-              }
-              if (snapshotOk) {
-                this.lastSnapshotAt = now.getTime();
-              }
-            } catch (snapErr) {
+        // Display only the durable snapshot timestamp; a throttled check is not a backup.
+        const latestTs = latest?.createdAt ? Date.parse(latest.createdAt) : NaN;
+        this.lastBackupTime = Number.isFinite(latestTs) ? new Date(latestTs) : null;
+        // A failed quota attempt must not re-encrypt/write on every keystroke.
+        // Manual retries still bypass the cooldown and dirty changes remain queued.
+        const lastAttempt = Math.max(latest ? this.lastSnapshotAt : 0, this.lastSnapshotAttemptAt);
+        const stale = !lastAttempt || now.getTime() - lastAttempt >= MIN_SNAPSHOT_INTERVAL_MS;
+        if (type !== 'manual' && !stale) {
+          // Keep pending mutations dirty so the periodic check retries after the throttle.
+          return false;
+        }
+        const provider = await resolveSnapshotPayloadProvider();
+        if (!provider) return false;
+        this.lastSnapshotAttemptAt = now.getTime();
+        try {
+          // Exclude heavy binary attachments/PO PDFs from rolling in-browser snapshots so they stay fast & lean
+          const { payloadStr, checksum, itemCounts } = await provider({
+            includeAttachments: false,
+            includePOFiles: false,
+          });
+          if (!latest || latest.checksum !== checksum) {
+            const saved = await saveSnapshotAtomic({
+              id: `snap_${now.getTime().toString(36)}`,
+              createdAt: now.toISOString(),
+              checksum,
+              counts: itemCounts,
+              reason: type === 'manual' ? 'manual' : 'auto',
+              payload: payloadStr,
+            });
+            if (!saved) {
               snapshotOk = false;
-              console.warn('[AutoBackup] Real snapshot failed (quota/lock?):', snapErr);
+            } else {
+              this.lastBackupTime = now;
+              await syncPayloadToLocalFolder(payloadStr, itemCounts).catch(() => {});
             }
+          } else if (type === 'manual') {
+            await syncPayloadToLocalFolder(payloadStr, itemCounts, { requestPermissionIfNeeded: true }).catch(() => {});
           }
+          if (snapshotOk) {
+            this.lastSnapshotAt = now.getTime();
+          }
+        } catch (snapErr) {
+          snapshotOk = false;
+          console.warn('[AutoBackup] Real snapshot failed (quota/lock?):', snapErr);
         }
 
         if (!snapshotOk) {
@@ -603,11 +630,10 @@ class AutoBackupManager {
           );
           localStorage.setItem(
             'fm_local_auto_snapshot_meta',
-            JSON.stringify({ updatedAt: now.toISOString(), totalItems })
+            JSON.stringify({ updatedAt: this.lastBackupTime?.toISOString(), totalItems })
           );
         } catch (err) { logRecoveredError('autoBackupManager', err); }
-        this.lastBackupTime = now;
-        this.isDirty = false;
+        this.isDirty = this.pendingResync;
         return true;
       });
     } catch (err) {

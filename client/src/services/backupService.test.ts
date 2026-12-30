@@ -1,3 +1,5 @@
+import { mock } from 'node:test';
+import { getQuotaWriteFailures } from './storage/writeHealth.js';
 import {
   sanitizeNoteHTML,
   safeJsonParse,
@@ -45,6 +47,9 @@ import {
   listAutoSnapshotMeta,
   getLatestAutoSnapshotMeta,
   readAutoSnapshotById,
+  autoBackupManager,
+  registerSnapshotPayloadProvider,
+  MAX_AUTO_SNAPSHOTS,
 } from './autoBackupManager.js';
 import {
   loadCustomNoteTemplates,
@@ -97,6 +102,7 @@ interface MockDbState {
 function installInMemoryIndexedDB() {
   const databases = new Map<string, MockDbState>();
   let injectQuotaErrorOnStore: string | null = null;
+  let snapshotCapacity: number | null = null;
   let quotaFaultHits = 0;
 
   const cloneValue = (val: any): any => {
@@ -260,6 +266,9 @@ function installInMemoryIndexedDB() {
                   : schema.keyPath
                   ? String(value[schema.keyPath])
                   : String(Date.now());
+                if (name === 'snapshots' && snapshotCapacity !== null && !map.has(k) && map.size >= snapshotCapacity) {
+                  throw new DOMException('Simulated full snapshot ring', 'QuotaExceededError');
+                }
                 map.set(k, cloneValue(value));
                 req.result = k;
               });
@@ -356,6 +365,7 @@ function installInMemoryIndexedDB() {
     setQuotaFault(storeName: string | null) {
       injectQuotaErrorOnStore = storeName;
     },
+    setSnapshotCapacity(limit: number | null) { snapshotCapacity = limit; },
     getQuotaFaultHits: () => quotaFaultHits,
     restore() {
       closeDatabaseConnection();
@@ -1443,6 +1453,98 @@ async function runTests() {
         legacyScannerImportRes.links === 1,
       '25.1: Legacy .buyobackup containing removed scannedDocs/scannedPages restores cleanly without errors'
     );
+
+    // 26. Dedicated snapshot DB quota failures must preserve existing recovery points,
+    // remain visible independently of storage estimates, and clear only on committed writes.
+    autoBackupManager.cancelPendingSync();
+    let revision = 0;
+    let providerCalls = 0;
+    registerSnapshotPayloadProvider(async () => {
+      providerCalls += 1;
+      return {
+        payloadStr: JSON.stringify({ revision }),
+        checksum: `snapshot-regression-${revision}`,
+        itemCounts: { notes: 1 },
+      };
+    });
+    mock.timers.enable({ apis: ['Date'], now: Date.now() + 1000 });
+    try {
+      for (let n = 0; n < MAX_AUTO_SNAPSHOTS; n++) {
+        revision += 1;
+        mock.timers.tick(1000);
+        assert(await autoBackupManager.triggerSync('manual'), '26.1: manual snapshot committed');
+      }
+      const before = await listAutoSnapshotMeta();
+      const beforePayloads = await Promise.all(before.map((meta) => readAutoSnapshotById(meta.id)));
+      const priorTime = autoBackupManager.getLastBackupTime()?.getTime();
+      assert(before.filter((meta) => meta.reason !== 'pre-restore').length === MAX_AUTO_SNAPSHOTS, '26.2: regular retention reached');
+      const priorSafetyIds = before.filter((meta) => meta.reason === 'pre-restore').map((meta) => meta.id).sort();
+      revision += 1;
+      mock.timers.tick(1000);
+      mockIdb.setQuotaFault('snapshots');
+      try {
+        assert(!(await autoBackupManager.triggerSync('manual')), '26.3: real snapshot quota refusal never reports success');
+      } finally {
+        mockIdb.setQuotaFault(null);
+      }
+      const afterFailure = await listAutoSnapshotMeta();
+      assert(JSON.stringify(afterFailure) === JSON.stringify(before) &&
+        JSON.stringify(await Promise.all(afterFailure.map((meta) => readAutoSnapshotById(meta.id)))) === JSON.stringify(beforePayloads),
+        '26.4: failed replacement transaction rolls back retention deletes, preserves all old snapshots and payloads');
+      assert(getQuotaWriteFailures().some((failure) => failure.store === 'snapshots') &&
+        (await persistentStorage.getStatus()).quotaWriteFailures?.some((failure) => failure.store === 'snapshots') === true &&
+        autoBackupManager.getLastBackupTime()?.getTime() === priorTime,
+        '26.5: snapshot quota incident and last durable timestamp are truthful');
+      await idbPut(STORES.LINKS, { id: 'qa_snapshot_unrelated_write', hangMuc: 'QA', link: '', createdAt: '', updatedAt: '' });
+      assert(getQuotaWriteFailures().some((failure) => failure.store === 'snapshots'), '26.6: unrelated workspace write does not clear snapshot incident');
+      mock.timers.tick(1000);
+      mockIdb.setSnapshotCapacity(before.length);
+      assert(await autoBackupManager.triggerSync('manual'), '26.7: atomic retention-before-put succeeds even at full ring capacity');
+      const recovered = await listAutoSnapshotMeta();
+      assert(recovered.filter((meta) => meta.reason !== 'pre-restore').length === MAX_AUTO_SNAPSHOTS &&
+        JSON.stringify(recovered.filter((meta) => meta.reason === 'pre-restore').map((meta) => meta.id).sort()) === JSON.stringify(priorSafetyIds) &&
+        !getQuotaWriteFailures().some((failure) => failure.store === 'snapshots'),
+        '26.8: successful replacement rotates exactly the regular ring, preserves safety snapshots, clears incident');
+
+      const durableTime = autoBackupManager.getLastBackupTime()?.getTime();
+      mock.timers.tick(1000);
+      assert(await autoBackupManager.triggerSync('manual') &&
+        autoBackupManager.getLastBackupTime()?.getTime() === durableTime,
+        '26.9: deduplicated manual check does not advance the durable timestamp');
+      revision += 1;
+      autoBackupManager.scheduleSync(60_000);
+      const callsBeforeThrottle = providerCalls;
+      mock.timers.tick(1000);
+      assert(!(await autoBackupManager.triggerSync('auto')) &&
+        providerCalls === callsBeforeThrottle &&
+        autoBackupManager.getLastBackupTime()?.getTime() === durableTime,
+        '26.10: throttled update does not claim a fresh backup');
+      mock.timers.tick(5 * 60 * 1000 + 1);
+      assert(await autoBackupManager.triggerSync('snapshot') &&
+        (await getLatestAutoSnapshotMeta())?.checksum === `snapshot-regression-${revision}`,
+        '26.11: throttled dirty change gets a real periodic snapshot when the interval expires');
+
+      revision += 1;
+      autoBackupManager.scheduleSync(60_000);
+      mock.timers.tick(5 * 60 * 1000 + 1);
+      mockIdb.setQuotaFault('snapshots');
+      assert(!(await autoBackupManager.triggerSync('snapshot')), '26.12: automatic quota refusal retains dirty work');
+      const callsAfterFailure = providerCalls;
+      mock.timers.tick(1000);
+      assert(!(await autoBackupManager.triggerSync('auto')) && providerCalls === callsAfterFailure,
+        '26.13: cooldown prevents repeated encryption/write attempts after failure');
+      mockIdb.setQuotaFault(null);
+      mock.timers.tick(5 * 60 * 1000 + 1);
+      assert(await autoBackupManager.triggerSync('snapshot') &&
+        (await getLatestAutoSnapshotMeta())?.checksum === `snapshot-regression-${revision}`,
+        '26.14: pending data retries automatically when failure cooldown expires');
+    } finally {
+      mockIdb.setQuotaFault(null);
+      mockIdb.setSnapshotCapacity(null);
+      autoBackupManager.cancelPendingSync();
+      registerSnapshotPayloadProvider(backupService.generateBackupPayload);
+      mock.timers.reset();
+    }
 
     clearCustomNoteTemplates({ triggerSync: false });
   } finally {
