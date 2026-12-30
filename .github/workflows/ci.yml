@@ -70,7 +70,7 @@ jobs:
 
       - name: Upload redacted secret scan report
         if: failure() && steps.secret-scan.outcome == 'failure'
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: gitleaks-redacted-report
           path: ${{ runner.temp }}/gitleaks-results.json
@@ -88,7 +88,7 @@ jobs:
           npm --prefix client sbom --sbom-format=cyclonedx > sbom-client.cdx.json
 
       - name: Upload CycloneDX SBOM Artifacts
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: cyclonedx-sbom
           path: |
