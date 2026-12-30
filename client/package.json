@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "test": "node scripts/run-tests.mjs && vitest run --passWithNoTests --reporter=default",
+    "test": "node scripts/run-tests.mjs && vitest run --reporter=default",
     "postinstall": "node scripts/postinstall-sf-symbols.cjs && node scripts/sync-ort-wasm.mjs",
     "sync:ort": "node scripts/sync-ort-wasm.mjs",
     "prebuild": "node scripts/sync-ort-wasm.mjs",
@@ -18,21 +18,21 @@
     "@vercel/analytics": "^2.0.1",
     "clsx": "^2.1.0",
     "docx-preview": "^0.4.1",
-    "dompurify": "^3.4.17",
+    "dompurify": "^3.5.2",
     "jszip": "^3.10.2",
-    "nodemailer": "^10.2.1",
+    "nodemailer": "^11.1.0",
     "onnxruntime-web": "^1.31.1",
     "pdfjs-dist": "^6.5.438",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-hot-toast": "^2.4.1",
-    "react-router-dom": "^7.0.0",
+    "react-router-dom": "^7.18.8",
     "sf-symbols-lib": "^2.0.1",
-    "tailwind-merge": "^2.2.2",
+    "tailwind-merge": "^3.7.3",
     "tesseract.js": "^7.0.0",
     "xlsx-js-style": "^1.2.0",
     "zod": "^4.6.7",
-    "zustand": "^5.1.0"
+    "zustand": "^5.1.1"
   },
   "devDependencies": {
     "@tailwindcss/forms": "^0.5.7",
@@ -48,7 +48,7 @@
     "tailwindcss-animate": "^1.0.7",
     "tsx": "^4.23.15",
     "typescript": "^7.1.2",
-    "vite": "^8.4.5",
+    "vite": "^8.4.6",
     "vitest": "^5.1.2"
   },
   "allowScripts": {

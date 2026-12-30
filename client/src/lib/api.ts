@@ -133,22 +133,36 @@ const sleepWithAbort = (delayMs: number, signal?: AbortSignal): Promise<void> =>
   });
 };
 
-const isIdempotentSmtpUrl = (url: string): boolean =>
-  url.includes('/notifications/verify-smtp');
+const isIdempotentSmtpUrl = (url: string): boolean => {
+  // Do not match a different endpoint or a query-string containing this path.
+  return url.split(/[?#]/, 1)[0].replace(/\/+$/, '') === '/notifications/verify-smtp';
+};
 
 export const isSafeRetryableRequest = (
   method: string,
   url: string,
-  hasResponse: boolean,
-  isTimeout = false,
+  _hasResponse: boolean,
+  _isTimeout = false,
 ): boolean => {
   const normalizedMethod = (method || 'get').toLowerCase();
-  if (normalizedMethod === 'get') return true;
+  if (normalizedMethod === 'get' || normalizedMethod === 'head') return true;
   if (normalizedMethod === 'post' && isIdempotentSmtpUrl(url)) return true;
-  // Never blindly retry ambiguous POST /ai/* timeouts (upstream may already have processed & billed)
-  if (normalizedMethod === 'post' && !hasResponse && !isTimeout && url.startsWith('/ai/')) return true;
+  // A browser network error does not establish that the upstream has not
+  // processed or billed a POST. Leave potentially billable and mail-sending
+  // operations to explicit user retry after an ambiguous failure.
   return false;
 };
+
+export function isConfirmedMissingApiRoute(error?: { response?: { status: number; data?: unknown; headers?: Headers } } | null): boolean {
+  const response = error?.response;
+  if (response?.status !== 404) return false;
+  if (response.headers?.get?.('x-vercel-error') === 'NOT_FOUND') return true;
+  const data = response.data;
+  return Boolean(typeof data === 'object' && data !== null &&
+    (data as { error?: unknown }).error === 'NotFound' &&
+    typeof (data as { message?: unknown }).message === 'string' &&
+    (data as { message: string }).message.startsWith('Endpoint '));
+}
 
 export const sanitizeUserErrorMessage = (
   message: string | undefined | null,
@@ -236,11 +250,15 @@ function buildRequestUrl(baseURL: string, url: string): string {
 }
 
 async function parseResponseBody(res: Response): Promise<any> {
+  if (res.status === 204 || res.status === 205) return null;
   const contentType = res.headers.get('content-type') || '';
   if (contentType.includes('application/json')) {
     try {
       return await res.json();
-    } catch {
+    } catch (err) {
+      // Preserve canceled/failed response streams; neither is a successful
+      // response. Malformed successful JSON must not silently become null.
+      if (!(err instanceof SyntaxError) || res.ok) throw err;
       return null;
     }
   }
@@ -314,8 +332,20 @@ async function executeFetch<T = any>(config: ApiRequestConfig): Promise<ApiRespo
 
   try {
     const res = await fetch(url, init);
-    const data = await parseResponseBody(res);
     const responseRequestId = res.headers?.get?.('x-request-id') || requestId;
+    let data: unknown;
+    try {
+      data = await parseResponseBody(res);
+    } catch (err) {
+      // Our controller remains active while the response body is consumed.
+      if (timedOut || config.signal?.aborted) throw err;
+      throw new HttpError('Invalid or interrupted response body', {
+        code: 'ERR_BAD_RESPONSE',
+        config,
+        requestId: responseRequestId,
+        response: { status: res.status, statusText: res.statusText, data: null, headers: res.headers },
+      });
+    }
 
     if (!res.ok) {
       throw new HttpError(`Request failed with status code ${res.status}`, {
@@ -390,7 +420,7 @@ async function requestWithInterceptors<T = any>(rawConfig: ApiRequestConfig): Pr
       config.headers?.['x-suppress-error-toast']
     );
 
-    // Same-origin '/api' fallback: if Vercel Serverless '/api' is absent (404), unreachable, or returns 5xx and VITE_API_URL is set, fall back once for safe/idempotent requests
+    // Same-origin fallback is allowed only for safe operations or a confirmed missing route.
     const isFallbackEligibleStatus = status === 404 || !error.response || (status !== undefined && status >= 500);
     if (
       !config._usedFallbackBaseUrl &&
@@ -402,8 +432,10 @@ async function requestWithInterceptors<T = any>(rawConfig: ApiRequestConfig): Pr
       if (fallbackBase) {
         const url = String(config.url || '');
         const isTimeout = error.code === 'ECONNABORTED' || /timeout/i.test(String(error.message || ''));
-        const isSafeFallback =
-          status === 404 ||
+        const routeMissing = isConfirmedMissingApiRoute(error);
+        // Only fall back for idempotent operations or a confirmed missing
+        // application route, not an upstream model/provider 404.
+        const isSafeFallback = routeMissing ||
           isSafeRetryableRequest(method, url, Boolean(error.response), isTimeout);
         if (isSafeFallback) {
           config._usedFallbackBaseUrl = true;
@@ -470,7 +502,16 @@ export const api = {
   get<T = any>(url: string, config: ApiRequestConfig = {}): Promise<ApiResponse<T>> {
     if (!config.signal) {
       const baseURL = config.baseURL ?? api.defaults.baseURL;
-      const dedupeKey = `${buildRequestUrl(baseURL, url)}|${JSON.stringify(config.headers || {})}`;
+      const headerPairs = [...new Headers({ ...api.defaults.headers, ...config.headers }).entries()]
+        .sort(([a], [b]) => a.localeCompare(b));
+      const dedupeKey = JSON.stringify([
+        buildRequestUrl(baseURL, url),
+        headerPairs,
+        config.timeout ?? api.defaults.timeout,
+        config.suppressErrorToast ?? false,
+        config.showWakeupToast ?? false,
+        config.requestId ?? null,
+      ]);
       const existing = inFlightGetRequests.get(dedupeKey);
       if (existing) return existing as Promise<ApiResponse<T>>;
       const reqPromise = requestWithInterceptors<T>({ ...config, method: 'GET', url }).finally(() => {
@@ -494,7 +535,7 @@ export const api = {
 let warmupDispatched = false;
 export const warmupBackend = (): void => {
   if (warmupDispatched || typeof window === 'undefined') return;
-  // Same-origin '/api' runs on Vercel Serverless (no /api/health endpoint, no Render cold-start)
+  // Same-origin '/api' runs on Vercel Serverless; no Render warm-up is needed.
   if (getApiBaseUrl() === '/api') {
     warmupDispatched = true;
     return;

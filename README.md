@@ -249,7 +249,7 @@ Buyo/
 ## 🛠️ Cài đặt, Phát triển & Kiểm thử
 
 ### Yêu cầu môi trường
-- **Node.js** `>= 20.x` (khuyến nghị `26.x` khớp `client/package.json`)
+- **Node.js** `26.x` (khớp `client/package.json` và CI)
 - **npm** `>= 10.x`
 
 ### 1. Chạy cục bộ (Local Development)
@@ -283,3 +283,12 @@ npm run build:all
   <p><b>Buyo</b> - <i>Gọn việc trọn nhịp</i></p>
   <p>© 2026 Buyo Workspace</p>
 </div>
+
+
+### 3. Kiểm tra môi trường Production và gói phát hành
+
+- Startup dùng chung lượt đọc IndexedDB và giải mã tài khoản giữa prefetch và giao diện, tách bộ nhắc việc khỏi JS khởi động và không tải đầu cơ các chunk trên thiết bị/mạng hạn chế. Doctor có ngân sách tổng JS + CSS khởi động 330 KiB gzip.
+- CI cài đặt đúng lockfile bằng `npm run install:ci`, tự phát hiện các bộ kiểm thử độc lập và chạy đầy đủ Vitest.
+- `node scripts/check-production-health.mjs` xác minh ba bề mặt thực tế: giao diện Buyo, `/api/health` trên Vercel và `/health` trên backend Render. URL mặc định là các địa chỉ Production đã xác minh; nếu thay đổi tên miền, có thể ghi đè bằng biến `FRONTEND_URL`, `VERCEL_HEALTH_URL` và `BACKEND_HEALTH_URL`.
+- Gói `Buyo-Release.zip` chứa mã nguồn đã commit, lockfile, thư mục `client/dist` đã build, SBOM và hướng dẫn. Sau khi giải nén, chạy `npm run install:ci` rồi `npm run dev` nếu cần khởi chạy cục bộ. Gói không chứa `node_modules`, thông tin đăng nhập hay tệp môi trường cục bộ.
+- Ngày 30/12/2026: đồng bộ thư viện Tailwind Merge 3 với Tailwind CSS 4, Nodemailer 11 ở cả hai backend, cùng các bản cập nhật phụ thuộc và GitHub Actions đã kiểm định.

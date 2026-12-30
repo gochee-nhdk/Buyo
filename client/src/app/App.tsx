@@ -9,8 +9,7 @@ import { useUiStore, resolveTheme } from '@/stores/ui-store';
 import { useNoteStore } from '@/stores/note-store';
 import { usePOStore } from '@/stores/po-store';
 import { useSecurityStore } from '@/stores/security-store';
-import { prefetchWorkspaceData } from '@/features/workspace/hooks/useWorkspaceData';
-import { reminderService } from '@/services/reminderService';
+import { clearWorkspaceDataCache, prefetchWorkspaceData } from '@/features/workspace/hooks/useWorkspaceData';
 import { autoBackupManager } from '@/services/autoBackupManager';
 import { warmupBackend } from '@/lib/api';
 import { zIndexTokens } from '@/lib/designTokens';
@@ -140,11 +139,13 @@ function WorkspaceDataBootstrap() {
 
   useEffect(() => {
     if (isLocked) {
+      clearWorkspaceDataCache();
       return;
     }
 
     let cancelled = false;
     let stopKeyMonitor: (() => void) | null = null;
+    let stopWatcher: (() => void) | null = null;
 
     // Ensure auto-backup manager initializes cleanly after unlock
     autoBackupManager.init().catch(() => {});
@@ -157,8 +158,14 @@ function WorkspaceDataBootstrap() {
     // Wake up Render stateless proxy early (fire-and-forget)
     warmupBackend();
 
-    // Start background reminder watcher
-    const stopWatcher = reminderService.startMonitoring();
+    // The reminder scheduler is not needed for the initial render. Start it
+    // immediately after unlocked mount in its own chunk, with StrictMode and
+    // lock/unmount cancellation so a late import cannot start a stale watcher.
+    void import('@/services/reminderService')
+      .then(({ reminderService }) => {
+        if (!cancelled) stopWatcher = reminderService.startMonitoring();
+      })
+      .catch(() => {});
 
     // Defer loading apiKeyHealth chunk past initial startup paint (monitor waits 3s before probing anyway)
     const keyMonitorBootTimer = window.setTimeout(() => {
@@ -174,7 +181,7 @@ function WorkspaceDataBootstrap() {
     return () => {
       cancelled = true;
       window.clearTimeout(keyMonitorBootTimer);
-      stopWatcher();
+      stopWatcher?.();
       stopKeyMonitor?.();
     };
   }, [isLocked, loadNotes, loadOrders]);

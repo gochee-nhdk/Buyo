@@ -9,12 +9,14 @@ import { execSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
+import { measureInitialAssets } from './initial-assets.mjs';
 
 const ROOT = process.cwd();
 const CHECK_ONLY = process.argv.includes('--check-only');
 
 // Bundle budgets (generous enough for current features, strict enough to catch accidental bloat)
 const BUDGETS = {
+  initialAssetsGzipKb: 330, // declared startup JS + CSS, baseline ~300 KiB
   mainJsGzipKb: 165, // current ~115 KB gzip
   cssGzipKb: 60,     // current ~39.5 KB gzip
   maxChunkGzipKb: 380, // current vendor-excel-style ~323 KB gzip
@@ -87,6 +89,16 @@ const checkBundleBudgets = () => {
   });
 
   const violations = [];
+  try {
+    const initial = measureInitialAssets(path.dirname(assetsDir));
+    const kb = initial.gzipBytes / 1024;
+    console.log(`  Initial JS + CSS (distinct HTML references): ${kb.toFixed(2)} KiB gzip, ${initial.assets.length} assets.`);
+    if (kb > BUDGETS.initialAssetsGzipKb) {
+      violations.push(`Initial JS + CSS ${kb.toFixed(2)} KiB gzip > budget ${BUDGETS.initialAssetsGzipKb} KiB`);
+    }
+  } catch (error) {
+    violations.push(`Cannot verify initial asset budget: ${error.message}`);
+  }
   const mainJs = stats.find((s) => /^index-.*\.js$/.test(s.file));
   const mainCss = stats.find((s) => /^index-.*\.css$/.test(s.file));
 

@@ -5,42 +5,29 @@
  */
 import { spawn } from 'node:child_process';
 import os from 'node:os';
+import fs from 'node:fs';
 import path from 'node:path';
 
-const SUITES = [
-  'src/lib/api.test.ts',
-  'src/lib/swUpdate.test.ts',
-  'src/services/vault.test.ts',
-  'src/services/productionAudit.test.ts',
-  'src/services/backupService.test.ts',
-  'src/services/security-verification.test.ts',
-  'src/services/writingToolsService.test.ts',
-  'src/services/liveTextService.test.ts',
-  'src/services/ocrBenchmark.test.ts',
-  'src/services/motionGuardian.test.ts',
-  'src/services/apiKeyHealth.test.ts',
-  'src/services/releaseQa.test.ts',
-  'src/services/nineDefectRegression.test.ts',
-  'src/services/fiveDefectMotionRegression.test.ts',
-  'src/services/poParser.test.ts',
-  'src/components/notes/image-editor/richTextHelpers.test.ts',
-  'src/components/notes/quick-note/noteRichEntities.test.ts',
-  'src/components/notes/quick-note/noteMarkdown.test.ts',
-  'src/components/notes/quick-note/noteBackgrounds.test.ts',
-  'src/components/notes/quick-note/checklistSpacePreservation.test.ts',
-  'src/hooks/useAnchoredPopover.test.ts',
-  'src/features/workspace/components/TodayFocusStrip.test.ts',
-  'src/services/storage/dbMigration.test.ts',
-];
-
 const CLIENT_DIR = path.resolve(import.meta.dirname, '..');
-const TSX_CLI = path.join(CLIENT_DIR, 'node_modules', 'tsx', 'dist', 'cli.mjs');
-const CONCURRENCY = Math.max(2, Math.min(os.cpus().length, 6));
+const CONCURRENCY = Math.max(2, Math.min(os.availableParallelism?.() ?? os.cpus().length, 6));
+const SUITE_TIMEOUT_MS = 120_000;
+
+// Discover all standalone tests so newly added files cannot silently escape CI.
+function findSuites(dir) {
+  return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const target = path.join(dir, entry.name);
+    if (entry.isDirectory()) return findSuites(target);
+    return entry.isFile() && /\.test\.[cm]?[jt]sx?$/.test(entry.name)
+      ? [path.relative(CLIENT_DIR, target)] : [];
+  });
+}
+const SUITES = findSuites(path.join(CLIENT_DIR, 'src')).sort();
+if (SUITES.length === 0) throw new Error('No standalone tests discovered');
 
 function runSuite(suite) {
   return new Promise((resolve) => {
     const start = Date.now();
-    const child = spawn(process.execPath, [TSX_CLI, suite], {
+    const child = spawn(process.execPath, ['--import', 'tsx', suite], {
       cwd: CLIENT_DIR,
       stdio: ['ignore', 'pipe', 'pipe'],
       env: process.env,
@@ -49,15 +36,21 @@ function runSuite(suite) {
     let stderr = '';
     child.stdout.on('data', (chunk) => { stdout += chunk.toString(); });
     child.stderr.on('data', (chunk) => { stderr += chunk.toString(); });
-    child.on('close', (code) => {
-      resolve({
-        suite,
-        code: code ?? 1,
-        ms: Date.now() - start,
-        stdout,
-        stderr,
-      });
-    });
+    let settled = false;
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      stderr += '\nTest suite timed out';
+      child.kill('SIGKILL');
+    }, SUITE_TIMEOUT_MS);
+    function finish(code) {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve({ suite, code: timedOut ? 1 : (code ?? 1), ms: Date.now() - start, stdout, stderr });
+    }
+    child.once('error', (error) => { stderr += '\n' + error.message; finish(1); });
+    child.once('close', finish);
   });
 }
 

@@ -17,7 +17,7 @@ Buyo/
 
 ## Yêu cầu môi trường
 
-- **Node.js** `>= 20.x` (khuyến nghị `26.x` theo `client/package.json`)
+- **Node.js** `26.x` (khớp `client/package.json` và CI)
 - **npm** `>= 10.x`
 - Ngăn xếp chính: **React 19** (+ React Compiler), **TypeScript 7**, **Vite 8**, **Tailwind CSS 4**, **Zustand 5**, **Vitest**, **Oxlint**.
 
@@ -30,11 +30,11 @@ Buyo/
    ```
 3. Cài đặt môi trường và chạy đầy đủ bộ kiểm định tự động:
    ```bash
-   npm run setup
-   npm run doctor:check
+   npm run install:ci
    npm run lint
    npm test
    npm run build:all
+   npm run doctor:check
    ```
 4. Thực hiện thay đổi và tuân thủ các tiêu chuẩn bắt buộc của Buyo:
    - Giao diện tuân thủ chuẩn **Apple HIG** bề mặt đặc (font SF Pro, chuyển động 120fps, hỗ trợ Sáng/Tối, không dùng `backdrop-blur`, không dùng `transition-all`, không dùng OS emoji trong UI, không dùng dấu em-dash hoặc en-dash trong tiếng Việt, tiêu đề `h1`-`h4` không chứa ngoặc đơn `(...)`).
@@ -57,3 +57,11 @@ Buyo/
 - [ ] `CONTRIBUTING.md`: Cập nhật cấu trúc thư mục, yêu cầu môi trường và lệnh kiểm định nếu thay đổi.
 - [ ] `client/src/features/settings/components/ShieldTab.tsx`: Cập nhật **Chính sách bảo mật** (Privacy Policy), **Điều khoản sử dụng** (Terms of Service) và ngày cập nhật lần cuối khớp với mọi thay đổi về dữ liệu, AI, SMTP hoặc quyền thiết bị.
 - [ ] Xác minh vượt qua toàn bộ cổng kiểm định tự động (`npm run doctor:check`, `npm run lint`, `npm test` bao gồm `releaseQa.test.ts` & `docsAndLegalSync.spec.ts`, và `npm run build:all`) với 0 lỗi.
+
+
+## Vận hành và phát hành
+
+- Không thay đổi lockfile ngầm khi chạy CI; dùng `npm run install:ci`.
+- Kiểm thử độc lập mới theo tên `*.test.ts` được phát hiện tự động, kiểm thử Vitest theo tên `*.spec.ts(x)`. Không cho phép suite trống báo PASS.
+- Khi đổi môi trường triển khai, cập nhật URL health check đúng dịch vụ. Không bỏ qua probe vì thiếu biến cấu hình. Các probe chỉ kiểm tra GET công khai, không dùng khóa AI hay tài khoản SMTP.
+- Gói phát hành phải giữ bố cục dự án, mã nguồn, lockfile, `client/dist` và SBOM; kiểm tra nội dung ZIP và SHA-256 trước khi công bố.

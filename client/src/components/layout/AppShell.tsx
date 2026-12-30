@@ -41,6 +41,7 @@ const ExcelImportModal = React.lazy(loadExcelImportModal);
 const QuickNoteWindow = React.lazy(loadQuickNoteWindow);
 const PurchaseOrdersPage = React.lazy(loadPurchaseOrdersPage);
 const SettingsPage = React.lazy(loadSettingsPage);
+import { shouldPrefetchStartupChunks } from '@/lib/preloadPolicy';
 import { useUiStore, resolveTheme } from '@/stores/ui-store';
 import { toggleThemeWithIris } from '@/lib/themeTransition';
 import { useNoteStore } from '@/stores/note-store';
@@ -234,6 +235,7 @@ const RouteMountSkeleton: React.FC<{ variant?: RouteSkeletonVariant }> = ({ vari
 
 export const AppShell: React.FC = () => {
   const isMac = isApplePlatform();
+  const lowPowerMode = useUiStore((state) => state.lowPowerMode);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const {
     shouldRender: shouldRenderMobileMenu,
@@ -290,11 +292,17 @@ export const AppShell: React.FC = () => {
 
   // Sequential, main-thread-friendly staggered chunk preloader after F5:
   // Loads one chunk at a time with idle/timer yields (QuickNote first) so the main thread
-  // is never saturated by a 5-way parse burst and first clicks animate at 120 FPS with 0ms stall.
+  // avoids a five-way parse burst and gives actual interaction higher priority.
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    const conn = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
-    if (conn?.saveData || conn?.effectiveType === '2g' || conn?.effectiveType === 'slow-2g') return;
+    const canPrefetch = () => shouldPrefetchStartupChunks({
+      lowPowerMode,
+      hidden: document.visibilityState === 'hidden',
+      connection: (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection,
+      hardwareConcurrency: navigator.hardwareConcurrency,
+      deviceMemory: (navigator as Navigator & { deviceMemory?: number }).deviceMemory,
+    });
+    if (!canPrefetch()) return;
 
     let cancelled = false;
     let timerId: ReturnType<typeof setTimeout> | null = null;
@@ -325,7 +333,7 @@ export const AppShell: React.FC = () => {
     ];
 
     const runStep = (index: number) => {
-      if (cancelled || index >= loaders.length) return;
+      if (cancelled || index >= loaders.length || !canPrefetch()) return;
       const { load, gapMs } = loaders[index];
       void Promise.resolve()
         .then(() => load())
@@ -337,7 +345,7 @@ export const AppShell: React.FC = () => {
         });
     };
 
-    scheduleNext(() => runStep(0), 420, 1200);
+    scheduleNext(() => runStep(0), 'requestIdleCallback' in window ? 420 : 1000, 1200);
 
     return () => {
       cancelled = true;
@@ -346,7 +354,7 @@ export const AppShell: React.FC = () => {
         window.cancelIdleCallback(idleId);
       }
     };
-  }, []);
+  }, [lowPowerMode]);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState<boolean>(() => {
     try {
       const saved = localStorage.getItem('fm_sidebar_collapsed');

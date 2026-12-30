@@ -170,6 +170,8 @@ Nhấn **`Alt + N`** (hoặc `Ctrl + J`) ở bất kỳ màn hình nào để m�
 
 ---
 
+**Lưu ý khi mất kết nối:** Nếu Buyo chưa xác nhận được email đã gửi hay chưa, hãy kiểm tra thư đã gửi trước khi bấm gửi lại để tránh trùng thông báo. Lớp kết nối HTTP không tự gửi lại yêu cầu AI có thể phát sinh chi phí khi kết quả chưa xác định.
+
 ## 13. 🔒 Khóa màn hình, Khóa ghi chú riêng tư & Quyền riêng tư
 
 - **Khóa màn hình PIN 6 số:** Thiết lập tại **Cài đặt → Bảo vệ dữ liệu**, hỗ trợ khóa tự động khi rời máy và lưu **Mã khôi phục (`BUYO-...`)**.

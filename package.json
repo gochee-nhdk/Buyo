@@ -4,7 +4,7 @@
   "author": "Buyo",
   "license": "UNLICENSED",
   "private": true,
-  "description": "Buyo - Gọn việc trọn nhịp. Local-First Personal Work OS & Procurement Assistant",
+  "description": "Buyo - G\u1ecdn vi\u1ec7c tr\u1ecdn nh\u1ecbp. Local-First Personal Work OS & Procurement Assistant",
   "main": "server/src/index.js",
   "scripts": {
     "setup": "npm install && npm --prefix server install && npm --prefix client install --legacy-peer-deps && npm run build:all",
@@ -18,9 +18,10 @@
     "build:all": "npm --prefix server run build && npm --prefix client run build",
     "start": "node server/src/index.js",
     "lint": "npm --prefix server run lint && npm --prefix client run lint",
-    "test": "npm --prefix server test && npm --prefix client test",
+    "test": "node --test scripts/*.test.mjs && npm --prefix server test && npm --prefix client test",
     "doctor": "node scripts/doctor.mjs",
-    "doctor:check": "node scripts/doctor.mjs --check-only"
+    "doctor:check": "node scripts/doctor.mjs --check-only",
+    "install:ci": "npm ci --no-audit && npm --prefix server ci --no-audit && npm --prefix client ci --legacy-peer-deps --no-audit"
   },
   "devDependencies": {
     "concurrently": "^10.1.0"

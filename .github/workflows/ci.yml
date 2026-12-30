@@ -28,9 +28,13 @@ jobs:
         with:
           node-version: 26
           cache: 'npm'
+          cache-dependency-path: |
+            package-lock.json
+            server/package-lock.json
+            client/package-lock.json
 
       - name: Install dependencies
-        run: npm run install:all
+        run: npm run install:ci
 
       - name: Backend Syntax Check & Client Typecheck
         run: npm run lint
@@ -70,7 +74,7 @@ jobs:
 
       - name: Upload redacted secret scan report
         if: failure() && steps.secret-scan.outcome == 'failure'
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: gitleaks-redacted-report
           path: ${{ runner.temp }}/gitleaks-results.json
@@ -79,6 +83,7 @@ jobs:
 
       - name: Dependency Vulnerability Audit
         run: |
+          npm audit --audit-level=high
           npm --prefix server audit --audit-level=high
           npm --prefix client audit --audit-level=high
 
@@ -88,7 +93,7 @@ jobs:
           npm --prefix client sbom --sbom-format=cyclonedx > sbom-client.cdx.json
 
       - name: Upload CycloneDX SBOM Artifacts
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: cyclonedx-sbom
           path: |
@@ -100,26 +105,20 @@ jobs:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     needs: test-and-build
+    timeout-minutes: 6
 
     steps:
-      - name: Check Production Frontend & Backend Health
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js 26
+        uses: actions/setup-node@v7
+        with:
+          node-version: 26
+
+      - name: Check Production Frontend, Vercel API & Render Health
         env:
           FRONTEND_URL: ${{ vars.FRONTEND_URL }}
+          VERCEL_HEALTH_URL: ${{ vars.VERCEL_HEALTH_URL }}
           BACKEND_HEALTH_URL: ${{ vars.BACKEND_HEALTH_URL }}
-        run: |
-          if [ -n "$FRONTEND_URL" ]; then
-            echo "Checking Frontend endpoint..."
-            curl --fail --silent --show-error --location --max-time 20 "$FRONTEND_URL" > /dev/null
-            echo "Frontend OK (HTTP 200)"
-          else
-            echo "Skipping Frontend ping: set GitHub Actions variable FRONTEND_URL to enable."
-          fi
-
-          if [ -n "$BACKEND_HEALTH_URL" ]; then
-            echo "Checking Backend /health (allowing Render Free cold start up to 75s)..."
-            curl --fail --silent --show-error --retry 3 --retry-delay 15 --retry-all-errors --max-time 30 "$BACKEND_HEALTH_URL"
-            echo ""
-            echo "Backend Health OK"
-          else
-            echo "Skipping Backend ping: set GitHub Actions variable BACKEND_HEALTH_URL to enable."
-          fi
+        run: node scripts/check-production-health.mjs
