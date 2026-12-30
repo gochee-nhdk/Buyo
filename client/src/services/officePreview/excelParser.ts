@@ -346,7 +346,11 @@ export function extractSheetFromWorkbook(
         continue;
       }
 
-      const formatted =
+      // The SheetJS parser emits a stub { t: 'z', f, v: 0 } for an OOXML
+      // formula whose cached <v> is empty. This is not a calculated zero.
+      const missingFormulaCache = typeof cell.f === 'string' && cell.f.length > 0 &&
+        (cell.t === 'z' || cell.v === undefined || cell.v === null);
+      const formatted = missingFormulaCache ? '-' :
         cell.w !== undefined && cell.w !== null
           ? String(cell.w)
           : cell.v !== undefined && cell.v !== null
@@ -354,6 +358,7 @@ export function extractSheetFromWorkbook(
             : '';
 
       const cellData: ExcelCellData = { v: formatted };
+      if (missingFormulaCache) cellData.formulaCacheMissing = true;
 
       if (typeof cell.t === 'string') {
         if (cell.t === 's' || cell.t === 'n' || cell.t === 'b' || cell.t === 'd' || cell.t === 'e') {
@@ -509,7 +514,7 @@ export async function parseExcelWorkbookBuffer(
       code: 'EXCEL_CACHED_FORMULAS',
       severity: 'info',
       message:
-        'Bảng tính có công thức: Buyo hiển thị giá trị đã tính sẵn (cached value) lưu trong tệp và không tự tính lại công thức động.',
+        'Bảng tính có công thức: Buyo hiển thị giá trị đã tính sẵn (cached value) lưu trong tệp; ô không có kết quả lưu sẵn hiển thị dấu gạch ngang và không tự tính công thức.',
     });
   }
 
@@ -530,6 +535,7 @@ export function parseCsvBuffer(buffer: ArrayBuffer, filename: string): {
     text = text.slice(1);
   }
 
+  const separator = /\.tsv$/i.test(filename) ? '\t' : ',';
   const parsedRows: string[][] = [];
   let row: string[] = [];
   let cell = '';
@@ -550,7 +556,7 @@ export function parseCsvBuffer(buffer: ArrayBuffer, filename: string): {
       }
     } else if (ch === '"') {
       inQuotes = true;
-    } else if (ch === ',') {
+    } else if (ch === separator) {
       row.push(cell);
       cell = '';
     } else if (ch === '\r' || ch === '\n') {
@@ -595,7 +601,7 @@ export function parseCsvBuffer(buffer: ArrayBuffer, filename: string): {
     rows.push(rowArr);
   }
 
-  const sheetName = filename.replace(/\.csv$/i, '') || 'CSV';
+  const sheetName = filename.replace(/\.(?:csv|tsv)$/i, '') || 'CSV';
   const activeSheet: ExcelParsedSheet = {
     name: sheetName,
     index: 0,

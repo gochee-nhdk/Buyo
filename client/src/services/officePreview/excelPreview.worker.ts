@@ -64,7 +64,7 @@ function buildSheetDiagnostics(activeSheet: ExcelParsedSheet): PreviewDiagnostic
       code: 'EXCEL_CACHED_FORMULAS',
       severity: 'info',
       message:
-        'Trang tính có chứa công thức Excel. Buyo hiển thị giá trị tính sẵn (cached value) ở chế độ chỉ đọc.',
+        'Trang tính có chứa công thức Excel. Buyo chỉ hiển thị giá trị tính sẵn; ô chưa có kết quả được đánh dấu bằng dấu gạch ngang.',
     });
   }
   return diagnostics;

@@ -115,15 +115,17 @@ function buildErrorPayload(
   };
 }
 
-async function computeCacheKey(buffer: ArrayBuffer, filename: string, format: OfficeFormat): Promise<string> {
+const fallbackBufferIds = new WeakMap<ArrayBuffer, number>();
+let fallbackBufferSeq = 0;
+
+/** Identity must cover every byte: same filename/size or equal prefixes do not identify a workbook. */
+export async function computeCacheKey(buffer: ArrayBuffer, filename: string, format: OfficeFormat): Promise<string> {
   const size = buffer.byteLength;
   if (typeof crypto !== 'undefined' && crypto.subtle) {
     try {
-      // Hash first 512 KiB + size + filename for sub-millisecond cache keying even on 37.1 MB files
-      const sliceLen = Math.min(size, 512 * 1024);
-      const digest = await crypto.subtle.digest('SHA-256', buffer.slice(0, sliceLen));
+      // Full SHA-256 is required to distinguish attachments with identical prefixes and length.
+      const digest = await crypto.subtle.digest('SHA-256', buffer);
       const hex = Array.from(new Uint8Array(digest))
-        .slice(0, 12)
         .map((b) => b.toString(16).padStart(2, '0'))
         .join('');
       return `${format}:${size}:${hex}:${filename}`;
@@ -131,7 +133,13 @@ async function computeCacheKey(buffer: ArrayBuffer, filename: string, format: Of
       // fallback below
     }
   }
-  return `${format}:${size}:${filename}`;
+  // Without Web Crypto, reuse only the same in-memory buffer identity, never a filename/length match.
+  let id = fallbackBufferIds.get(buffer);
+  if (id === undefined) {
+    id = ++fallbackBufferSeq;
+    fallbackBufferIds.set(buffer, id);
+  }
+  return `${format}:${size}:buffer-${id}:${filename}`;
 }
 
 function setCachedPreview(key: string, result: OfficePreviewResult): void {
@@ -347,7 +355,7 @@ export async function loadExcelSheetOnDemand(
     return { ...preview, activeSheetIndex: sheetIndex };
   }
 
-  const workbookKey = `${preview.sourceExt}:${preview.fileSizeBytes}:${filename}`;
+  const workbookKey = preview.sourceCacheKey || await computeCacheKey(preview.sourceBuffer, filename, preview.sourceExt);
   const parsed = await parseSpreadsheetWithWorker(
     preview.sourceBuffer,
     preview.sourceExt,
@@ -422,7 +430,7 @@ export async function loadOfficePreviewFromBuffer(
 
     if (family === 'excel') {
       const startedAt = performance.now();
-      const workbookKey = `${format}:${buffer.byteLength}:${meta.filename}`;
+      const workbookKey = cacheKey;
       const parsed = await parseSpreadsheetWithWorker(
         buffer,
         format,
@@ -449,6 +457,7 @@ export async function loadOfficePreviewFromBuffer(
         diagnostics: [...security.warnings, ...parsed.diagnostics],
         sourceBuffer: buffer,
         sourceExt: format,
+        sourceCacheKey: cacheKey,
       };
       setCachedPreview(cacheKey, excelResult);
       return excelResult;
@@ -489,7 +498,4 @@ export async function loadOfficePreviewFromBuffer(
   }
 }
 
-export function isOfficePreviewableExtension(ext: string): boolean {
-  const fmt = normalizeOfficeFormat(ext);
-  return fmt !== 'unknown' && fmt !== 'pdf';
-}
+export { isOfficePreviewableExtension } from './officeSecurity';

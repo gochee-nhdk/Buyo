@@ -263,7 +263,6 @@ export const noteService = {
           healedAttachments++;
           if (isImage && hasNotesWithBlobUrls) {
             if (att.id) attachmentMap.set(att.id, existingDataUrl);
-            if (att.name) attachmentMap.set(att.name, existingDataUrl);
           }
           continue;
         }
@@ -293,7 +292,6 @@ export const noteService = {
 
         if (dataUrl) {
           if (att.id) attachmentMap.set(att.id, dataUrl);
-          if (att.name) attachmentMap.set(att.name, dataUrl);
         }
       }
 
@@ -311,12 +309,14 @@ export const noteService = {
       for (const note of notes) {
         let changed = false;
 
-        // Heal images array
-        if (note.images && note.images.length > 0) {
-          const healedImages = note.images.map((img) => {
-            if (img.url && img.url.startsWith('blob:')) {
-              const found = attachmentMap.get(img.id) || (img.name ? attachmentMap.get(img.name) : undefined);
-              if (found) {
+        // Repair only by exact persisted identity. A same-name attachment or
+        // another image in this note is never a substitute for missing bytes.
+        const originalImages = note.images || [];
+        if (originalImages.length > 0) {
+          const healedImages = originalImages.map((img) => {
+            if (img.url?.startsWith('blob:')) {
+              const found = attachmentMap.get(img.id);
+              if (found && /^data:image\/(?:png|jpeg|jpg|gif|webp|bmp|avif);base64,/i.test(found)) {
                 changed = true;
                 return { ...img, url: found };
               }
@@ -326,27 +326,24 @@ export const noteService = {
           note.images = healedImages;
         }
 
-        // Heal inline img tags with blob: src in note.content
-        if (note.content && note.content.includes('blob:')) {
-          const dataImages = (note.images || []).filter((img) => img.url?.startsWith('data:image/'));
-          const fixedContent = note.content.replace(/src=["']blob:([^"']+)["']/gi, (match, blobSuffix) => {
-            const fullBlobUrl = `blob:${blobSuffix}`;
-            const exactImg = dataImages.find((img) => img.id && fullBlobUrl.includes(img.id));
-            if (exactImg?.url) {
-              changed = true;
-              return `src="${exactImg.url}"`;
-            }
-            // Only replace with note's own image if unambiguous (single image on this note);
-            // NEVER substitute an arbitrary unrelated attachment from STORES.ATTACHMENTS.
-            if (dataImages.length === 1 && dataImages[0]?.url) {
-              changed = true;
-              return `src="${dataImages[0].url}"`;
-            }
-            return match;
-          });
-
-          if (fixedContent !== note.content) {
-            note.content = fixedContent;
+        // A legacy src without an explicit ID can be recovered only when its
+        // original exact blob URL belongs uniquely to a known note image.
+        if (note.content?.includes('blob:') && typeof DOMParser !== 'undefined') {
+          const doc = new DOMParser().parseFromString(note.content, 'text/html');
+          let contentChanged = false;
+          for (const img of doc.querySelectorAll('img[src^="blob:"]')) {
+            const oldUrl = img.getAttribute('src') || '';
+            const explicitId = img.getAttribute('data-image-id');
+            const exact = originalImages.filter((candidate) => explicitId ? candidate.id === explicitId : candidate.url === oldUrl);
+            if (exact.length !== 1) continue;
+            const recovered = note.images?.find((candidate) => candidate.id === exact[0].id);
+            if (!recovered?.url || !/^data:image\/(?:png|jpeg|jpg|gif|webp|bmp|avif);base64,/i.test(recovered.url)) continue;
+            img.setAttribute('data-image-id', recovered.id);
+            img.setAttribute('src', recovered.url);
+            contentChanged = true;
+          }
+          if (contentChanged) {
+            note.content = sanitizeNoteHTML(doc.body.innerHTML);
             changed = true;
           }
         }

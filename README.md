@@ -299,3 +299,9 @@ npm run build:all
 - Dữ liệu gốc còn ở tệp backup; nếu báo lỗi quota hoặc lỗi phục hồi, không xóa tệp backup, không thử xóa dữ liệu để vượt hạn mức. Hạn mức trình duyệt là ước tính, không phải bảo đảm mọi giao dịch có thể ghi thành công.
 - Writing Tools offline chỉ xử lý quy tắc ngôn ngữ đơn giản và tra từ điển; dịch đầy đủ cần nhà cung cấp hỗ trợ. Kiểm tra kết quả OCR/AI trước dùng.
 - PWA lưu app shell khởi động và màn hình khóa sau khi cài Service Worker thành công; các phân hệ lớn được cache khi sử dụng, nên cần mở trước để dùng ngoại tuyến. Trình nhắc hẹn chỉ được bảo đảm trong phạm vi phiên Buyo đang hoạt động; lịch gửi email có trạng thái riêng, không tự gửi lại khi chưa xác định kết quả.
+
+### Định dạng xem trước tài liệu và an toàn ảnh
+
+- Note có xem trước cục bộ PDF, DOCX/DOCM/DOTX/DOTM, XLSX/XLSM/XLS/XLSB, CSV/TSV, PPTX/PPTM/PPSX/POTX và tệp văn bản/mã nguồn thông dụng. Office luôn chỉ đọc, không chạy macro và không tự tính công thức; dấu gạch ngang trong ô công thức nghĩa là chưa có kết quả lưu sẵn. Các định dạng DOC/PPT/RTF, ODT/ODS, ZIP, âm thanh/video và định dạng ngoài phạm vi có chế độ giữ/tải tệp gốc, không giả lập bản xem trước.
+- Ảnh nội tuyến cần giải mã thành công và thuộc định dạng raster an toàn. Ảnh phía trình xem không hỗ trợ (ví dụ TIFF/HEIC chưa giải mã được, SVG/SVGZ, hoặc tệp ảnh hỏng) được giữ dưới dạng tệp gốc thay vì thay bằng ảnh khác. Mỗi lần chèn ảnh có ID riêng kể cả nội dung trùng nhau. Khi chỉnh sửa ảnh từ một thẻ tệp đính kèm, Buyo tạo bản sao ảnh nội tuyến và giữ tệp gốc. Không tự khôi phục ảnh cũ bị hỏng bằng ảnh không liên quan.
+- Xóa thẻ tệp khỏi Note không xóa ngay blob dùng chung; ưu tiên an toàn dữ liệu cho các ghi chú khác đang giữ tham chiếu. Chưa có cam kết tự động thu hồi toàn bộ dung lượng gốc khi xóa thẻ.

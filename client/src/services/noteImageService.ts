@@ -75,11 +75,29 @@ const encodeCanvasHD = (
   };
 };
 
+/** Determine safe passthrough MIME from actual signature, not extension or claimed MIME. */
+export function sniffSafeRasterMime(bytes: Uint8Array): string | null {
+  const ascii = (offset: number, length: number) => String.fromCharCode(...bytes.slice(offset, offset + length));
+  if (bytes.length >= 8 && bytes[0] === 0x89 && ascii(1, 3) === 'PNG' && bytes[4] === 13 && bytes[5] === 10 && bytes[6] === 26 && bytes[7] === 10) return 'image/png';
+  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return 'image/jpeg';
+  if (ascii(0, 6) === 'GIF87a' || ascii(0, 6) === 'GIF89a') return 'image/gif';
+  if (ascii(0, 4) === 'RIFF' && ascii(8, 4) === 'WEBP') return 'image/webp';
+  if (ascii(0, 2) === 'BM') return 'image/bmp';
+  if (ascii(4, 4) === 'ftyp' && (ascii(8, 4) === 'avif' || ascii(8, 4) === 'avis')) return 'image/avif';
+  return null;
+}
+
+export class InlineImageUnsupportedError extends Error {
+  constructor() {
+    super('Không thể xem ảnh an toàn trong trình duyệt. Hãy đính kèm tệp gốc để tải về.');
+    this.name = 'InlineImageUnsupportedError';
+  }
+}
+
 /**
- * Process an image file or blob for Note attachment while preserving original quality:
- * - Images below 4K (< 3840px on both edges) and <= 15 MB keep their EXACT original bytes untouched (zero re-compression blur).
- * - Only 4K+ images (>= 3840px) or files exceeding 15 MB are downscaled cleanly to FullHD+ (2560px) at high quality.
- * - Always resolves to a permanent data:image/...;base64 string (strictly NO blob: URLs).
+ * Decode before admitting an image. Browser-specific formats can be safely
+ * rasterized when a decoder exists, but must never be stored as invalid
+ * inline data URLs. SVG/XML originals are not decoded or rendered inline.
  */
 export const compressImageFile = async (
   file: File | Blob,
@@ -87,137 +105,75 @@ export const compressImageFile = async (
   maxHeight = FULL_HD_PLUS_TARGET_EDGE,
   quality = 0.96
 ): Promise<{ dataUrl: string; size: number }> => {
-  const isCustomSmallTarget =
-    maxWidth < FULL_HD_PLUS_TARGET_EDGE || maxHeight < FULL_HD_PLUS_TARGET_EDGE;
+  if (!file.size) throw new InlineImageUnsupportedError();
+  const header = new Uint8Array(await file.slice(0, 1024).arrayBuffer());
+  const signature = sniffSafeRasterMime(header);
+  const name = 'name' in file ? String(file.name) : '';
+  const headerText = new TextDecoder().decode(header);
+  if (/svg|xml/i.test(file.type) || /\.svgz?$/i.test(name) || /^\s*(?:<\?xml|<svg[\s>]|<!doctype\s+svg)/i.test(headerText.replace(/^\uFEFF/, ''))) {
+    throw new InlineImageUnsupportedError();
+  }
 
-  // 1. Off-thread decoding via native createImageBitmap (background thread, zero UI lag)
-  if (typeof window !== 'undefined' && 'createImageBitmap' in window) {
+  // A known raster signature allows an exact-byte passthrough only after
+  // successful decoding; a MIME mismatch must not produce a broken src.
+  const source = signature && file.type !== signature ? new Blob([file], { type: signature }) : file;
+  const isCustomSmallTarget = maxWidth < FULL_HD_PLUS_TARGET_EDGE || maxHeight < FULL_HD_PLUS_TARGET_EDGE;
+  const processDecoded = async (image: CanvasImageSource, width: number, height: number) => {
+    if (!Number.isFinite(width) || !Number.isFinite(height) || width < 1 || height < 1) throw new InlineImageUnsupportedError();
+    const isBelow4K = width < FOUR_K_EDGE_THRESHOLD && height < FOUR_K_EDGE_THRESHOLD;
+    if (signature && !isCustomSmallTarget && isBelow4K && source.size <= ORIGINAL_PASSTHROUGH_MAX_BYTES) {
+      return { dataUrl: await fileToDataUrl(source), size: source.size };
+    }
+    if (width > maxWidth || height > maxHeight) {
+      const scale = Math.min(maxWidth / width, maxHeight / height);
+      width = Math.max(1, Math.round(width * scale));
+      height = Math.max(1, Math.round(height * scale));
+    }
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
     try {
-      const bitmap = await createImageBitmap(file);
-      let { width, height } = bitmap;
-      const isBelow4K = width < FOUR_K_EDGE_THRESHOLD && height < FOUR_K_EDGE_THRESHOLD;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) throw new InlineImageUnsupportedError();
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(image, 0, 0, width, height);
+      const { dataUrl } = encodeCanvasHD(canvas, quality);
+      if (!/^data:image\/(?:png|webp|jpeg);base64,[A-Za-z0-9+/]/.test(dataUrl)) throw new InlineImageUnsupportedError();
+      return { dataUrl, size: estimateDataUrlBytes(dataUrl, source.size) };
+    } finally {
+      canvas.width = 0;
+      canvas.height = 0;
+    }
+  };
 
-      // Fast-path: preserve original file bytes 100% untouched for all images below 4K (PNG, JPEG, WebP, etc.)
-      if (
-        !isCustomSmallTarget &&
-        isBelow4K &&
-        file.size > 0 &&
-        file.size <= ORIGINAL_PASSTHROUGH_MAX_BYTES
-      ) {
-        bitmap.close();
-        const originalDataUrl = await fileToDataUrl(file);
-        return {
-          dataUrl: originalDataUrl,
-          size: file.size,
-        };
-      }
-
-      // Downscale 4K+ (or oversized) images cleanly to FullHD+ maintaining exact aspect ratio
-      if (width > maxWidth || height > maxHeight) {
-        const scale = Math.min(maxWidth / width, maxHeight / height);
-        width = Math.max(1, Math.round(width * scale));
-        height = Math.max(1, Math.round(height * scale));
-      }
-
-      const canvas = document.createElement('canvas');
-      canvas.width = width;
-      canvas.height = height;
-      try {
-        const ctx = canvas.getContext('2d');
-        if (ctx) {
-          ctx.imageSmoothingEnabled = true;
-          ctx.imageSmoothingQuality = 'high';
-          ctx.drawImage(bitmap, 0, 0, width, height);
-          bitmap.close(); // Immediate memory release
-
-          const { dataUrl } = encodeCanvasHD(canvas, quality);
-          return {
-            dataUrl,
-            size: estimateDataUrlBytes(dataUrl, file.size),
-          };
-        }
-        bitmap.close();
-      } finally {
-        canvas.width = 0;
-        canvas.height = 0;
-      }
-    } catch (err) {
-      console.warn('createImageBitmap failed, falling back to FileReader / Canvas:', err);
+  // Native decoder first; both it and the Image fallback must succeed.
+  if (typeof window !== 'undefined' && 'createImageBitmap' in window) {
+    let bitmap: ImageBitmap | undefined;
+    try {
+      bitmap = await createImageBitmap(source);
+      return await processDecoded(bitmap, bitmap.width, bitmap.height);
+    } catch {
+      // Browser DOM decoder may support additional safe raster formats.
+    } finally {
+      bitmap?.close();
     }
   }
 
-  // 2. Safe Fallback using Image loading and FileReader fallback (strictly NO blob: URLs returned)
-  let base64Fallback = '';
+  const objectUrl = URL.createObjectURL(source);
+  const image = new Image();
   try {
-    base64Fallback = await fileToDataUrl(file);
+    await new Promise<void>((resolve, reject) => {
+      image.onload = () => resolve();
+      image.onerror = () => reject(new InlineImageUnsupportedError());
+      image.src = objectUrl;
+    });
+    return await processDecoded(image, image.naturalWidth || image.width, image.naturalHeight || image.height);
   } catch {
-    base64Fallback = '';
+    throw new InlineImageUnsupportedError();
+  } finally {
+    URL.revokeObjectURL(objectUrl);
   }
-
-  return new Promise((resolve, reject) => {
-    const objectUrl = URL.createObjectURL(file);
-    const img = new Image();
-    img.onload = () => {
-      URL.revokeObjectURL(objectUrl);
-      let { width, height } = img;
-      const isBelow4K = width < FOUR_K_EDGE_THRESHOLD && height < FOUR_K_EDGE_THRESHOLD;
-
-      // Fast-path: preserve original file bytes 100% untouched for all images below 4K
-      if (
-        !isCustomSmallTarget &&
-        isBelow4K &&
-        base64Fallback &&
-        file.size > 0 &&
-        file.size <= ORIGINAL_PASSTHROUGH_MAX_BYTES
-      ) {
-        resolve({ dataUrl: base64Fallback, size: file.size });
-        return;
-      }
-
-      if (width > maxWidth || height > maxHeight) {
-        const scale = Math.min(maxWidth / width, maxHeight / height);
-        width = Math.max(1, Math.round(width * scale));
-        height = Math.max(1, Math.round(height * scale));
-      }
-
-      const canvas = document.createElement('canvas');
-      canvas.width = width;
-      canvas.height = height;
-      try {
-        const ctx = canvas.getContext('2d');
-        if (!ctx) {
-          if (base64Fallback) {
-            resolve({ dataUrl: base64Fallback, size: file.size });
-          } else {
-            fileToDataUrl(file).then((dUrl) => resolve({ dataUrl: dUrl, size: file.size })).catch(reject);
-          }
-          return;
-        }
-
-        ctx.imageSmoothingEnabled = true;
-        ctx.imageSmoothingQuality = 'high';
-        ctx.drawImage(img, 0, 0, width, height);
-
-        const { dataUrl } = encodeCanvasHD(canvas, quality);
-        resolve({
-          dataUrl,
-          size: estimateDataUrlBytes(dataUrl, file.size),
-        });
-      } finally {
-        canvas.width = 0;
-        canvas.height = 0;
-      }
-    };
-    img.onerror = () => {
-      URL.revokeObjectURL(objectUrl);
-      if (base64Fallback) {
-        resolve({ dataUrl: base64Fallback, size: file.size });
-      } else {
-        fileToDataUrl(file).then((dUrl) => resolve({ dataUrl: dUrl, size: file.size })).catch(reject);
-      }
-    };
-    img.src = objectUrl;
-  });
 };
 
 interface CaptureControllerLike {

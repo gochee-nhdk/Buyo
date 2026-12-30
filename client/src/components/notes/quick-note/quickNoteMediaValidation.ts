@@ -1,8 +1,8 @@
 export const IMAGE_FILE_ACCEPT =
-  'image/png,image/jpeg,image/webp,image/gif,image/heic,image/heif,image/bmp,image/svg+xml,.png,.jpg,.jpeg,.webp,.gif,.heic,.heif,.bmp,.svg';
+  'image/png,image/jpeg,image/webp,image/gif,image/heic,image/heif,image/bmp,image/svg+xml,image/tiff,image/avif,.png,.jpg,.jpeg,.webp,.gif,.heic,.heif,.bmp,.svg,.svgz,.tif,.tiff,.avif';
 
 export const DOCUMENT_FILE_ACCEPT =
-  '.pdf,.doc,.docx,.docm,.xls,.xlsx,.xlsm,.xlsb,.csv,.ppt,.pptx,.txt,.md,.json,.xml,.zip,.rar,.7z,.rtf,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation,text/plain,text/csv,application/zip';
+  '.svg,.svgz,.tif,.tiff,.heic,.heif,.pdf,.doc,.docx,.docm,.xls,.xlsx,.xlsm,.xlsb,.csv,.ppt,.pptx,.txt,.md,.json,.xml,.zip,.rar,.7z,.rtf,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation,text/plain,text/csv,application/zip';
 
 const IMAGE_EXTENSIONS = new Set([
   'png',
@@ -14,6 +14,9 @@ const IMAGE_EXTENSIONS = new Set([
   'heif',
   'bmp',
   'svg',
+  'svgz',
+  'tif',
+  'tiff',
   'avif',
 ]);
 
@@ -48,6 +51,12 @@ export function partitionImageSelection<T extends { name: string; type?: string 
   return { validImages, rejectedNames };
 }
 
+// Unsupported inline formats may also be attached as original, download-only files.
+export function isOriginalOnlyImage(file: {name: string; type?: string}): boolean {
+  return ['svg', 'svgz', 'tif', 'tiff', 'heic', 'heif'].includes(getFileExtension(file.name)) ||
+    /^image\/(?:svg\+xml|tiff?|heic|heif)(?:$|;)/i.test(file.type || '');
+}
+
 export function partitionDocumentSelection<T extends { name: string; type?: string }>(
   files: ArrayLike<T>
 ): { validDocuments: T[]; rejectedImages: string[] } {
@@ -56,7 +65,7 @@ export function partitionDocumentSelection<T extends { name: string; type?: stri
   for (let i = 0; i < files.length; i += 1) {
     const f = files[i];
     if (!f) continue;
-    if (isImageFile(f)) {
+    if (isImageFile(f) && !isOriginalOnlyImage(f)) {
       rejectedImages.push(f.name || 'hình ảnh');
     } else {
       validDocuments.push(f);

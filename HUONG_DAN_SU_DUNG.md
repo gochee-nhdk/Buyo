@@ -198,3 +198,10 @@ Vào **Cài đặt → Sao lưu**:
 ---
 
 *Buyo - Gọn việc trọn nhịp, ưu tiên hiệu năng và bảo vệ dữ liệu Local-First!*
+
+### Xem trước, chỉnh sửa và xóa tệp trong Ghi chú
+
+- Bấm biểu tượng xem trước để mở PDF, Word hiện đại (.docx/.docm/.dotx/.dotm), Excel (.xlsx/.xlsm/.xls/.xlsb), CSV/TSV, PowerPoint hiện đại (.pptx/.pptm/.ppsx/.potx) hoặc nội dung tệp văn bản. Đây là xem chỉ đọc, không chạy macro hay thực thi mã nguồn. Ô công thức chưa có giá trị lưu sẵn hiển thị dấu gạch ngang; hãy mở Excel để tính lại.
+- Các tệp .doc/.ppt/.rtf đời cũ, ODT/ODS, ZIP, âm thanh/video và định dạng khác có thể giữ và tải tệp gốc nhưng không có trình xem trực tiếp tương ứng. Nếu tệp hỏng hoặc không giải mã được, app báo giới hạn hoặc giữ bản gốc thay vì hiện dữ liệu sai.
+- Nút ảnh chỉ chèn ảnh nội tuyến khi giải mã an toàn; SVG/SVGZ và các ảnh không tương thích có thể lưu ở dạng thẻ **Tệp đính kèm** để tải gốc. Ảnh nội tuyến sửa theo từng ảnh riêng; nếu mở ảnh từ thẻ tệp, chọn **Chỉnh sửa bản sao** để thêm bản sao vào ghi chú mà không sửa tệp gốc. Nếu ảnh cũ đã bị ghi đè bởi lỗi phiên bản trước, hãy phục hồi từ nguồn ảnh hoặc backup còn nguyên.
+- Xóa thẻ tài liệu chỉ gỡ đúng thẻ được chọn, không xóa ngay blob dùng chung giữa các ghi chú.

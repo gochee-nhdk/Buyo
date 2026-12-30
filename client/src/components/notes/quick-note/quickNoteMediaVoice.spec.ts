@@ -45,6 +45,17 @@ describe('Quick Note strict image vs document separation', () => {
     expect(res.rejectedImages).toEqual(['receipt.png', 'snap.webp']);
   });
 
+  it('accepts original-only raster/vector file fallbacks as documents', () => {
+    const res = partitionDocumentSelection([
+      { name: 'vector.svg', type: 'image/svg+xml' },
+      { name: 'scan.tiff', type: 'image/tiff' },
+      { name: 'heic.heic', type: 'image/heic' },
+      { name: 'photo.jpg', type: 'image/jpeg' },
+    ]);
+    expect(res.validDocuments.map((file) => file.name)).toEqual(['vector.svg', 'scan.tiff', 'heic.heic']);
+    expect(res.rejectedImages).toEqual(['photo.jpg']);
+  });
+
   it('keeps IMAGE_FILE_ACCEPT and DOCUMENT_FILE_ACCEPT cleanly disjoint', () => {
     expect(IMAGE_FILE_ACCEPT).toContain('image/png');
     expect(IMAGE_FILE_ACCEPT).not.toContain('.pdf');

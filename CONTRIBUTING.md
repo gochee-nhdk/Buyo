@@ -72,3 +72,8 @@ Buyo/
 - Kiểm thử xuất/nhập Excel mật khẩu đã che, bảo toàn metadata PO, ghi chú và trạng thái lưu khi lỗi quota.
 - Dùng credential giả và mock network cho xác minh nhà cung cấp AI; khóa mơ hồ phải chọn nhà cung cấp trước khi truyền, không gửi email thật hoặc thực hiện inference trả phí trong CI.
 - Đối chiếu ca runtime với ca unit/regression, ghi rõ trình duyệt/tính năng còn bị chặn, chỉ công bố PASS khi đã xác minh đầu ra.
+
+### Note multimedia regression gates
+- Exercise distinct image files, identical image uploads, broken/unsupported image inputs, per-occurrence edit/delete and reload; never replace a failed decode with another image.
+- Exercise each Office format routed by the shared validator, TSV, empty formula cache vs legitimate zero, identical filenames/sizes and equal prefix with different suffixes, and sheet switch isolation.
+- Verify card removal affects only the selected card and does not erase shared content-addressed attachments. Never execute uploaded macros or active SVG for preview.

@@ -559,7 +559,7 @@ export const ExcelSpreadsheetViewer: React.FC<ExcelSpreadsheetViewerProps> = Rea
                             style={style}
                             onClick={() => setSelectedCell({ r, c })}
                             className="px-2 py-0.5 cursor-cell"
-                            title={cell?.v || undefined}
+                            title={cell?.formulaCacheMissing ? 'Công thức chưa có kết quả tính sẵn trong tệp; Buyo không tính lại.' : cell?.v || undefined}
                           >
                             {cell?.v ?? ''}
                           </td>
