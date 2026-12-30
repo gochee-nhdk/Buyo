@@ -19,12 +19,14 @@ export interface TaskReminderLike {
 export interface ChecklistLikeNote<TReminder extends TaskReminderLike = TaskReminderLike> {
   checklistContent?: string;
   content?: string;
+  isLocked?: boolean;
   taskReminders?: TReminder[];
 }
 
 export function getNormalizedChecklistLines(
-  note: Pick<ChecklistLikeNote, 'checklistContent' | 'content'>
+  note: Pick<ChecklistLikeNote, 'checklistContent' | 'content' | 'isLocked'>
 ): string[] {
+  if (note.isLocked) return [];
   const rawSource =
     note.checklistContent && note.checklistContent.trim().length > 0
       ? note.checklistContent
@@ -41,7 +43,7 @@ export function prependChecklistTodoToNote<TReminder extends TaskReminderLike = 
   rawText: string
 ): { checklistContent: string; taskReminders?: TReminder[] } | null {
   const text = rawText.trim();
-  if (!text) return null;
+  if (!text || note.isLocked) return null;
 
   const existingLines = getNormalizedChecklistLines(note);
   const hasRealContent = existingLines.some((line) => {
@@ -112,11 +114,8 @@ export function completeChecklistTodoInNote<TReminder extends TaskReminderLike =
     });
   }
 
-  // Secondary fallback: if directLine is still any unchecked checkbox line, complete it
-  if (targetIdx === -1 && directLine !== undefined && PENDING_TODO_LINE_REGEX.test(directLine.trim())) {
-    targetIdx = item.lineIndex;
-  }
-
+  // Never complete an unrelated task when a stale row index points at another
+  // pending item. Exact text is mandatory if the index moved.
   if (targetIdx === -1) return null;
 
   lines[targetIdx] = lines[targetIdx].replace(/\[\s*\]/, '[x]');

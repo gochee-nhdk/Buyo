@@ -16,6 +16,9 @@ import { formatWritingToolResultHtml } from './noteHelpers';
 export interface WritingToolDraftData {
   title: string;
   result: string;
+  usedGemini?: boolean;
+  needsApiKey?: boolean;
+  dictionaryOnly?: boolean;
 }
 
 export interface WritingToolDraftPanelProps {
@@ -221,6 +224,15 @@ export const WritingToolDraftPanel: React.FC<WritingToolDraftPanelProps> = React
           </div>
         </div>
 
+        {aiDraft?.usedGemini === false && (
+          <p role="status" className="shrink-0 text-[12px] text-amber-800 dark:text-amber-300">
+            {aiDraft.dictionaryOnly
+              ? 'Tra từ điển ngoại tuyến, không phải bản dịch hoàn chỉnh. Cần API AI để dịch toàn bộ văn bản.'
+              : aiDraft.needsApiKey
+                ? 'Chế độ ngoại tuyến giới hạn. Vui lòng kiểm tra kết quả trước khi sử dụng.'
+                : 'AI không khả dụng; đang sử dụng xử lý văn bản ngoại tuyến giới hạn.'}
+          </p>
+        )}
         {/* Content Body */}
         {writingToolLoading && !aiDraft ? (
           <div className="flex flex-col gap-2.5 py-1.5 px-0.5" aria-busy="true" aria-label="Đang tạo nội dung">
@@ -253,6 +265,7 @@ export const WritingToolDraftPanel: React.FC<WritingToolDraftPanelProps> = React
               type="button"
               variant="secondary"
               size="sm"
+              disabled={aiDraft.dictionaryOnly}
               onClick={() => onApply('append')}
               icon={<SFPlus size={11.5} />}
               className="h-9 sm:h-8 px-3 rounded-full text-[12px]"
@@ -264,6 +277,7 @@ export const WritingToolDraftPanel: React.FC<WritingToolDraftPanelProps> = React
               type="button"
               variant="primary"
               size="sm"
+              disabled={aiDraft.dictionaryOnly}
               onClick={() => onApply('replace')}
               icon={<SFCheckmark size={11.5} className="stroke-[3]" />}
               className="h-9 sm:h-8 px-3.5 rounded-full text-[12px]"

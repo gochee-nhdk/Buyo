@@ -133,3 +133,12 @@ import {
 }
 
 console.log('✓ TodayFocusStrip checklist sync, width-fit & completion tests passed!');
+
+// Locked checklists are not visible or editable from the workspace.
+const lockedNote = { checklistContent: '- [ ] việc bí mật', content: '', isLocked: true };
+assert.deepStrictEqual(getNormalizedChecklistLines(lockedNote), []);
+assert.equal(prependChecklistTodoToNote(lockedNote, 'việc mới'), null);
+assert.equal(completeChecklistTodoInNote(lockedNote, { lineIndex: 0, text: 'việc bí mật' }), null);
+assert.equal(completeChecklistTodoInNote({ checklistContent: '- [ ] unrelated task' }, {
+  lineIndex: 0, text: 'deleted task'
+}), null, 'Stale row index must not complete a different task');

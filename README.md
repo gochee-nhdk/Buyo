@@ -7,7 +7,7 @@
 ### **Gọn việc trọn nhịp**
 
 **Không gian làm việc & Quản lý PO nội bộ doanh nghiệp 100% Local-First (Pure Webapp / PWA)**  
-*Tập trung toàn bộ Quản lý Đơn mua hàng (PO) & Thư mục Dự án PO, Tài khoản phần mềm, Liên kết, Danh bạ cửa hàng/chi nhánh, Ghi chú nhanh đa phương tiện + Talk-to-Text, Việc cần làm, Hồ sơ doanh nghiệp, AI đa nhà cung cấp (Google Gemini 4 Helium, OpenAI, Anthropic Claude, OpenRouter, Groq, DeepSeek, Grok...) & Live Text OCR ngay trên trình duyệt - phản hồi tức thì 120fps, bảo mật tuyệt đối, sẵn sàng cho mọi doanh nghiệp.*
+*Tập trung toàn bộ Quản lý Đơn mua hàng (PO) & Thư mục Dự án PO, Tài khoản phần mềm, Liên kết, Danh bạ cửa hàng/chi nhánh, Ghi chú nhanh đa phương tiện + Talk-to-Text, Việc cần làm, Hồ sơ doanh nghiệp, AI đa nhà cung cấp (Google Gemini 4 Helium, OpenAI, Anthropic Claude, OpenRouter, Groq, DeepSeek, Grok...) & Live Text OCR ngay trên trình duyệt - ưu tiên phản hồi nhanh và bảo vệ dữ liệu, sẵn sàng cho mọi doanh nghiệp.*
 
 **[Truy cập ứng dụng trực tuyến: https://buyo-studio.vercel.app/](https://buyo-studio.vercel.app/)**
 
@@ -27,16 +27,16 @@
 
 ## ✨ Giới thiệu dự án
 
-**Buyo** là nền tảng không gian làm việc và theo dõi đơn mua hàng (PO) nội bộ theo kiến trúc **100% Pure Webapp / PWA Local-First** với điều hướng tinh gọn 3 mục (**Bàn làm việc**, **Quản lý PO**, **Cài đặt**). Không cần tạo tài khoản đám mây, không lưu dữ liệu vận hành lên máy chủ trung tâm: mọi dữ liệu hằng ngày (đơn mua hàng PO, thư mục dự án PO, tài khoản phần mềm, liên kết nội bộ, danh bạ cửa hàng/chi nhánh, hồ sơ doanh nghiệp, ghi chú đa phương tiện và việc cần làm) đều lưu trực tiếp trên **IndexedDB** của thiết bị với độ trễ dưới 50ms, vận hành mượt mà trên **Windows, macOS, Android và iOS**.
+**Buyo** là nền tảng không gian làm việc và theo dõi đơn mua hàng (PO) nội bộ theo kiến trúc **100% Pure Webapp / PWA Local-First** với điều hướng tinh gọn 3 mục (**Bàn làm việc**, **Quản lý PO**, **Cài đặt**). Không cần tạo tài khoản đám mây, không lưu dữ liệu vận hành lên máy chủ trung tâm: mọi dữ liệu hằng ngày (đơn mua hàng PO, thư mục dự án PO, tài khoản phần mềm, liên kết nội bộ, danh bạ cửa hàng/chi nhánh, hồ sơ doanh nghiệp, ghi chú đa phương tiện và việc cần làm) đều lưu trực tiếp trên **IndexedDB** của thiết bị với mục tiêu giảm độ trễ, vận hành trên **Windows, macOS, Android và iOS**.
 
 | Trụ cột thiết kế | Giá trị thực tế cho doanh nghiệp |
 |---|---|
-| **⚡ 100% Pure Webapp / PWA Local-First** | Dữ liệu lưu trực tiếp trên **IndexedDB (v10)** của thiết bị. Mở tức thì, bấm F5 hay mất mạng vẫn vận hành bình thường. |
+| **⚡ 100% Pure Webapp / PWA Local-First** | Dữ liệu lưu trực tiếp trên **IndexedDB (v10)** của thiết bị. Có khả năng hoạt động ngoại tuyến khi app và tài nguyên cần thiết đã được cache. Hiệu năng phụ thuộc trình duyệt, thiết bị và dữ liệu. |
 | **📦 Quản lý PO & Thư mục Dự án PO** | Phân nhóm PO vào thư mục dự án tùy chỉnh, Chọn tất cả + kéo-thả hàng loạt PO vào thư mục, trích xuất PDF/ảnh siêu tốc và tự nhắc giao hàng 24h. |
 | **📝 Ghi chú nhanh đa phương tiện & Talk-to-Text** | Tách biệt rõ Đính kèm ảnh (Chọn ảnh từ thiết bị / Chụp hình trực tiếp bằng Camera) vs. Đính kèm tệp, chuyển giọng nói thành văn bản đa ngôn ngữ & tiếng Việt, cùng 8 kiểu nền ghi chú sáng tạo. |
-| **🎨 Thẩm mỹ Apple HIG & Hiệu năng 120fps** | Ngữ pháp chuyển động bề mặt đặc chuẩn Apple 2027, tối ưu Mobile zero-auto-zoom, trình xem PDF Canvas `pdfjs-dist` mượt mà trên iOS/Mobile. |
+| **🎨 Thẩm mỹ Apple HIG & tối ưu chuyển động** | Ngữ pháp chuyển động bề mặt đặc chuẩn Apple 2027, tối ưu Mobile zero-auto-zoom, trình xem PDF Canvas `pdfjs-dist` mượt mà trên iOS/Mobile. |
 | **🛡️ An toàn dữ liệu & Sao lưu 3-2-1** | Khóa màn hình PIN 6 số, tự xóa clipboard sau 45 giây, sao lưu toàn diện `.buyobackup` mã hóa **AES-GCM-256** (gồm cả thư mục PO) và đồng bộ thư mục cục bộ. |
-| **🤖 AI đa nhà cung cấp & Tự nhận diện khóa (BYOK)** | Hỗ trợ 27 nhà cung cấp AI (Google Gemini 4 Helium, OpenAI, Anthropic Claude, OpenRouter, Groq, DeepSeek, xAI Grok, Mistral, Qwen, Moonshot, SiliconFlow, GitHub Models, Replicate, Chutes, Voyage...) + vùng Global/CN + Endpoint tùy chỉnh / Ollama cục bộ; dán khóa tự động dò song song (early-win), nhận diện chuẩn HTTP 402/429 và xác thực khóa giới hạn quyền qua `/api/ai/discover-key` kèm failover đa khóa cho PO, 9 công cụ biên tập, **Live Text OCR** và **Talk-to-Text**. |
+| **🤖 AI đa nhà cung cấp & Tự nhận diện khóa (BYOK)** | Hỗ trợ 27 nhà cung cấp AI (Google Gemini 4 Helium, OpenAI, Anthropic Claude, OpenRouter, Groq, DeepSeek, xAI Grok, Mistral, Qwen, Moonshot, SiliconFlow, GitHub Models, Replicate, Chutes, Voyage...) + vùng Global/CN + Endpoint tùy chỉnh HTTPS; chỉ tự dò khóa khi tiền tố xác định rõ một nhà cung cấp, còn khóa mơ hồ phải chọn nhà cung cấp trước; chỉ dò regional Global/CN trong cùng nhà cung cấp, nhận diện chuẩn HTTP 402/429 và xác thực khóa giới hạn quyền qua `/api/ai/discover-key` kèm failover đa khóa cho PO, 9 công cụ biên tập, **Live Text OCR** và **Talk-to-Text**. |
 
 ---
 
@@ -72,22 +72,22 @@
 - **Tách biệt rạch ròi Ảnh vs. Tệp đính kèm:**
   - Nút **Ảnh** riêng biệt với 2 tùy chọn: **Chọn ảnh từ thiết bị** và **Chụp hình** trực tiếp qua Camera (xử lý và lưu 100% cục bộ trong IndexedDB).
   - Nút **Đính kèm tệp** riêng biệt cho PDF, Word, Excel, PowerPoint, ZIP... cùng hỗ trợ dán ảnh `Ctrl + V` và kéo-thả trực tiếp.
-- **Chuyển giọng nói thành văn bản (Talk-to-Text):** Hỗ trợ đọc chính tả tiếng Việt độ chính xác cao (`maxAlternatives = 1`, chống lặp/lộn dấu theo chuẩn NFD) và đa ngôn ngữ với **cơ chế 2 động cơ**:
-  - **Nhận diện trực tiếp (Web Speech API):** Hiển thị chữ theo thời gian thực ngay trên trình duyệt, tự gợi ý chuyển sang chế độ AI nếu Web Speech gặp lỗi.
+- **Chuyển giọng nói thành văn bản (Talk-to-Text):** Hỗ trợ đọc chính tả tiếng Việt (`maxAlternatives = 1`, chống lặp/lộn dấu theo chuẩn NFD) và đa ngôn ngữ với **cơ chế 2 động cơ**:
+  - **Nhận diện trực tiếp (Web Speech API):** Hiển thị chữ theo thời gian thực; xử lý âm thanh có thể phụ thuộc dịch vụ của trình duyệt/hệ điều hành, tự gợi ý chuyển sang chế độ AI nếu Web Speech gặp lỗi.
   - **Nhận diện AI tốc độ cao (`/api/ai/transcribe-audio`, 64 kbps):** Đọc khóa từ kho mã hóa AES-256-GCM, lọc bỏ đoạn im lặng và gửi âm thanh phi trạng thái (stateless) qua HTTPS tới **Groq (`whisper-large-v3-turbo`)**, **OpenAI (`gpt-4o-mini-transcribe` / `whisper-1`)** hoặc **Google Gemini Flash** với gợi ý thuật ngữ nghiệp vụ tiếng Việt.
 - **8 kiểu nền ghi chú sáng tạo (`NoteBackgroundPicker`):** Tùy biến nhanh giao diện từng ghi chú theo ngữ cảnh công việc và mức độ ưu tiên.
 - **Soạn thảo Rich-Text, Math Notes & Khóa riêng tư:** Hỗ trợ định dạng `B / I / U / S / H1-H3`, checklist tương tác, tự tính toán khi gõ `=` (ví dụ: `150 * 32000 = 4,800,000`) và khóa mã PIN 6 số cho từng ghi chú nhạy cảm.
 
 ### 6. Live Text OCR - Nhận diện & sao chép chữ trên ảnh tức thì
 > [!TIP]
-> Vừa chọn ảnh từ thiết bị, chụp hình từ Camera, dán `Ctrl + V` hay kéo-thả ảnh xong là Buyo tự động quét chữ ngầm ngay trên thiết bị bằng mô hình Neural OCR cục bộ. Khi bạn bấm mở ảnh, toàn bộ văn bản đã sẵn sàng để bôi đen liên mạch, nhấp đúp sao chép hoặc chèn trực tiếp vào ghi chú trong **0ms**.
+> Vừa chọn ảnh từ thiết bị, chụp hình từ Camera, dán `Ctrl + V` hay kéo-thả ảnh xong là Buyo tự động bắt đầu quét chữ trên thiết bị bằng mô hình Neural OCR cục bộ. Khi bạn bấm mở ảnh, toàn bộ văn bản đã sẵn sàng để bôi đen liên mạch, nhấp đúp sao chép hoặc chèn trực tiếp vào ghi chú khi quá trình nhận dạng hoàn tất. Độ chính xác và thời gian quét tùy ảnh và thiết bị.
 
-- **Bộ máy Neural OCR cục bộ siêu tốc (Self-Hosted ORT WASM) & cache v18:** Sử dụng `onnxruntime-web` tự lưu trữ tại `/ocr/ort/` (kiểm tra header nhị phân `\0asm`, tự động chọn WebGPU, WASM SIMD đa luồng hoặc WASM đơn luồng) cùng mô hình **PP-OCRv5 DBNet + SVTR/CRNN** chạy hoàn toàn trong Web Worker riêng với **cơ chế quét 2 cực (Dual-Polarity DBNet Recall + gộp IoU)** để bắt trọn cả chữ trắng trên nền tối/ảnh chụp/nút màu lẫn chữ tối trên nền sáng. Bộ mô hình được tải dự phòng đa mirror và lưu vĩnh viễn tại `CacheStorage` (`buyo-neural-ocr-models-v2`, dự phòng IndexedDB), ánh xạ chuẩn hệ tọa độ DBNet sang không gian padding + bám sát nét chữ (glyph ink snapping) và căn chỉnh khung từ theo **CTC timestep** giúp quét cục bộ nhanh và mở lại tức thì `<1ms` mà không cần tải ảnh lên máy chủ.
-- **Hiệu đính dấu tiếng Việt bất đồng bộ (0ms chờ thêm):** Ngay sau khi lớp chữ 1px khóa chặt trên ảnh, nếu bạn có cấu hình bất kỳ khóa AI nào, Buyo gửi **chỉ mảng văn bản JSON (~1-3KB, tuyệt đối không gửi ảnh)** tới `POST /api/ai/refine-ocr-lines` để tinh chỉnh dấu tiếng Việt 1-đối-1 mà vẫn giữ nguyên 100% khung tọa độ DBNet. Tự động dự phòng qua `TextDetector` gốc trình duyệt, AI Vision hoặc Tesseract.js WASM nếu thiết bị không hỗ trợ Web Worker/OffscreenCanvas.
+- **Bộ máy Neural OCR cục bộ siêu tốc (Self-Hosted ORT WASM) & cache v18:** Sử dụng `onnxruntime-web` tự lưu trữ tại `/ocr/ort/` (kiểm tra header nhị phân `\0asm`, tự động chọn WebGPU, WASM SIMD đa luồng hoặc WASM đơn luồng) cùng mô hình **PP-OCRv5 DBNet + SVTR/CRNN** chạy hoàn toàn trong Web Worker riêng với **cơ chế quét 2 cực (Dual-Polarity DBNet Recall + gộp IoU)** để bắt trọn cả chữ trắng trên nền tối/ảnh chụp/nút màu lẫn chữ tối trên nền sáng. Bộ mô hình được tải dự phòng đa mirror và lưu vào cache cục bộ tại `CacheStorage` (`buyo-neural-ocr-models-v2`, dự phòng IndexedDB), ánh xạ chuẩn hệ tọa độ DBNet sang không gian padding + bám sát nét chữ (glyph ink snapping) và căn chỉnh khung từ theo **CTC timestep** giúp quét cục bộ nhanh và ưu tiên mở lại nhanh khi cache còn hiệu lực mà không cần tải ảnh lên máy chủ.
+- **Hiệu đính dấu tiếng Việt bất đồng bộ:** Ngay sau khi lớp chữ 1px khóa chặt trên ảnh, nếu bạn có cấu hình bất kỳ khóa AI nào, Buyo gửi **chỉ mảng văn bản JSON (~1-3KB, tuyệt đối không gửi ảnh)** tới `POST /api/ai/refine-ocr-lines` để tinh chỉnh dấu tiếng Việt 1-đối-1 mà vẫn giữ nguyên khung tọa độ DBNet. Tự động dự phòng qua `TextDetector` gốc trình duyệt, AI Vision hoặc Tesseract.js WASM nếu thiết bị không hỗ trợ Web Worker/OffscreenCanvas.
 - **Trải nghiệm Lightbox Apple 2027 tối giản (Icon-Only Studio Dock):** Thanh công cụ nổi dạng viên thuốc 100% biểu tượng gọn gàng (chỉnh sửa ảnh, bật/tắt **Hiện vùng chữ** Spotlight cutout ôm sát nét chữ, **Sao chép tất cả**, **Chèn vào ghi chú**, **Quét lại OCR**, mở **Bảng văn bản & thực thể** kèm huy hiệu đếm số dòng), chấm trạng thái kèm chú giải tốc độ quét (`ms`), nhấp đúp sao chép nhanh và thanh nổi chọn chữ tích hợp **Sao chép**, **Chèn ghi chú** cùng thao tác thông minh cho **URL, Email, SĐT, Mã PO**.
 
 ### 7. AI đa nhà cung cấp (27 Presets + Endpoint tùy chỉnh) & 9 công cụ Writing Tools
-Hỗ trợ toàn diện **27 nhà cung cấp AI tích hợp** (**Google Gemini 4 Helium**, **OpenAI**, **Anthropic Claude**, **OpenRouter**, **Groq**, **DeepSeek**, **xAI Grok**, **Mistral**, **Perplexity**, **Together AI**, **Fireworks AI**, **Cohere**, **Alibaba Qwen**, **Moonshot Kimi**, **SiliconFlow**, **Novita AI**, **MiniMax**, **DeepInfra**, **SambaNova**, **GitHub Models**, **Zhipu GLM**, **Cerebras**, **NVIDIA NIM**, **Hugging Face**, **Replicate**, **Chutes**, **Voyage**) kèm tự dò vùng Global/CN (`Qwen`, `Moonshot`, `SiliconFlow`, `MiniMax`) và **Endpoint tùy chỉnh chuẩn OpenAI** (Azure OpenAI, Ollama, LM Studio, vLLM...) thông qua 3 giao thức chuẩn (`gemini`, `anthropic`, `openai-compatible`). Chỉ cần **dán API Key bất kỳ**, hệ thống tự động nhận diện nhà cung cấp qua `POST /api/ai/discover-key` (đua song song early-win, nhận diện chuẩn HTTP `402`/`429` hết số dư/hạn mức, xác thực OpenRouter `/auth/key`, dự phòng tới 2 model nhẹ cho khóa giới hạn quyền `403`/`404` và đồng bộ 100% giữa Vercel & Render), tự động lọc theo năng lực (Văn bản, OCR Ảnh, Giọng nói) và failover xuyên suốt nhóm khóa ưu tiên cho bóc tách PO, Live Text OCR, Talk-to-Text và 9 công cụ biên tập:
+Hỗ trợ toàn diện **27 nhà cung cấp AI tích hợp** (**Google Gemini 4 Helium**, **OpenAI**, **Anthropic Claude**, **OpenRouter**, **Groq**, **DeepSeek**, **xAI Grok**, **Mistral**, **Perplexity**, **Together AI**, **Fireworks AI**, **Cohere**, **Alibaba Qwen**, **Moonshot Kimi**, **SiliconFlow**, **Novita AI**, **MiniMax**, **DeepInfra**, **SambaNova**, **GitHub Models**, **Zhipu GLM**, **Cerebras**, **NVIDIA NIM**, **Hugging Face**, **Replicate**, **Chutes**, **Voyage**) kèm tự dò vùng Global/CN (`Qwen`, `Moonshot`, `SiliconFlow`, `MiniMax`) và **Endpoint tùy chỉnh chuẩn OpenAI** (Azure OpenAI, Ollama, LM Studio, vLLM...) thông qua 3 giao thức chuẩn (`gemini`, `anthropic`, `openai-compatible`). Dán API Key có tiền tố đặc trưng để nhận diện; với khóa không rõ nhà cung cấp, chọn nhà cung cấp hoặc endpoint tùy chỉnh trước khi gửi yêu cầu. `POST /api/ai/discover-key` chỉ xác minh nhà cung cấp đã xác định (dò vùng trong cùng nhà cung cấp, nhận diện chuẩn HTTP `402`/`429` hết số dư/hạn mức, xác thực OpenRouter `/auth/key`, dự phòng tới 2 model nhẹ cho khóa giới hạn quyền `403`/`404` và đồng bộ 100% giữa Vercel & Render), tự động lọc theo năng lực (Văn bản, OCR Ảnh, Giọng nói) và failover xuyên suốt nhóm khóa ưu tiên cho bóc tách PO, Live Text OCR, Talk-to-Text và 9 công cụ biên tập:
 
 | Công cụ | Ứng dụng thực tế |
 |---|---|
@@ -98,12 +98,12 @@ Hỗ trợ toàn diện **27 nhà cung cấp AI tích hợp** (**Google Gemini 4
 | **Sửa chính tả & câu từ** | Hiệu đính dấu câu, ngữ pháp tiếng Việt tự nhiên |
 | **Mở rộng & phát triển ý** | Bổ sung ngữ cảnh thực tế cho nghiệp vụ vận hành |
 | **Liệt kê việc cần làm** | Biến đoạn trao đổi thành checklist hành động cụ thể |
-| **Dịch Anh ↔ Việt** | Dịch song ngữ chuẩn thuật ngữ thương mại & logistics |
-| **Tạo bảng biểu** | Chuyển dữ liệu liệt kê thành bảng ngắn gọn, dễ đối chiếu |
+| **Dịch sang tiếng Anh** | Dịch tiếng Việt sang tiếng Anh bằng nhà cung cấp AI hỗ trợ dịch |
+| **Dịch sang tiếng Việt** | Dịch tiếng Anh sang tiếng Việt bằng nhà cung cấp AI hỗ trợ dịch |
 
 ### 8. Trình sửa ảnh Apple Pro Studio
 - Độ sắc nét **HiDPI Retina 2×**, hỗ trợ bút vẽ, bút dạ quang, 5 hình học, mũi tên, tẩy, cắt ảnh (Crop theo tỷ lệ) và xoay 90°.
-- Hộp văn bản **WYSIWYG chuẩn tiếng Việt Telex/VNI** không nhảy chữ, tự giãn chiều cao, kéo di chuyển mượt 120 FPS và hút màu (Eyedropper).
+- Hộp văn bản **WYSIWYG chuẩn tiếng Việt Telex/VNI** không nhảy chữ, tự giãn chiều cao, kéo di chuyển ưu tiên mượt trên thiết bị hỗ trợ và hút màu (Eyedropper).
 
 ### 9. Thông báo Email chuẩn Apple Mail thông minh & Đồng bộ Excel
 - **7 mẫu thông báo Email chuẩn Apple Mail thông minh (Dark Mode + Outlook/Gmail safe):** Gửi qua SMTP do người dùng tự cấu hình (không lưu trên máy chủ, đồng bộ 100% giữa Vercel & Render), hỗ trợ đầy đủ 7 loại thông báo:
@@ -128,7 +128,7 @@ flowchart TD
     subgraph LocalFirst ["💾 100% Local-First trên Thiết bị (Không lưu đám mây)"]
         SPA --> MainDB[("BUYO_WORKSPACE_DB (IndexedDB v10)\nLinks • Accounts • Stores • POs & PO Folders • Notes • Attachments")]
         SPA --> SnapDB[("BUYO_AUTO_SNAPSHOTS_DB\n5 bản snapshot mã hoá AES-GCM-256 phục hồi tự động")]
-        SPA --> OcrDB[("buyo_live_text_cache\nCache OCR 0ms • Dual-Polarity Tesseract WASM")]
+        SPA --> OcrDB[("buyo_live_text_cache\nCache OCR • Dual-Polarity Tesseract WASM")]
         SPA --> LocalFolder["📂 Thư mục máy / Drive Desktop\nBuyo_AutoBackup_Latest.buyobackup (3-2-1)"]
     end
 
@@ -144,7 +144,7 @@ flowchart TD
 | **Frontend Core** | **React 19** (`19.3.x`) + **React Compiler** (`babel-plugin-react-compiler`), **TypeScript 7**, **Vite 8**, **Tailwind CSS 4** (`@tailwindcss/vite`), **Zustand 5**, React Router 7 |
 | **UI, Mobile & Motion** | `sf-symbols-lib`, ngữ pháp chuyển động bề mặt đặc Apple 2027 120fps (`motion.ts`), Mobile zero-auto-zoom (`>= 16px`), `react-hot-toast` |
 | **PDF, OCR, Voice & Tài liệu** | `pdfjs-dist` (trình xem PDF Canvas gốc cho iOS/Mobile & bóc tách PO offline), `tesseract.js` (WASM offline OCR), Web Speech API + `/api/ai/transcribe-audio` (Talk-to-Text), `xlsx-js-style`, `docx-preview`, `jszip`, `dompurify` |
-| **AI đa nhà cung cấp (BYOK)** | **27 nhà cung cấp tích hợp** (`Google Gemini 4 Helium`, `OpenAI`, `Anthropic Claude`, `OpenRouter`, `Groq`, `DeepSeek`, `xAI Grok`, `Qwen`, `Moonshot`, `SiliconFlow`, `GitHub Models`, `Replicate`, `Chutes`, `Voyage`...) kèm tự dò vùng Global/CN + **Endpoint tùy chỉnh** (HTTPS công khai chống SSRF; `localhost`/Ollama chạy trực tiếp từ trình duyệt) với dán khóa tự nhận diện `/api/ai/discover-key` |
+| **AI đa nhà cung cấp (BYOK)** | **27 nhà cung cấp tích hợp** (`Google Gemini 4 Helium`, `OpenAI`, `Anthropic Claude`, `OpenRouter`, `Groq`, `DeepSeek`, `xAI Grok`, `Qwen`, `Moonshot`, `SiliconFlow`, `GitHub Models`, `Replicate`, `Chutes`, `Voyage`...) kèm tự dò vùng Global/CN + **Endpoint tùy chỉnh** (HTTPS công khai chống SSRF; endpoint loopback chỉ dùng trực tiếp từ môi trường trình duyệt cho phép, production HTTPS hiện chặn HTTP localhost) với dán khóa tự nhận diện `/api/ai/discover-key` |
 | **Backend Stateless Relay** | Vercel Serverless Functions (`api/ai/[action].js`, `api/notifications/[action].js`) & Render Node.js Server (`server/src/`), `nodemailer`, `zod` |
 | **Kiểm thử & Chất lượng (QA)** | `vitest`, `oxlint`, `tsx` (`scripts/run-tests.mjs`), bộ kiểm thử hồi quy `releaseQa.test.ts`, `nineDefectRegression.test.ts` & `docsAndLegalSync.spec.ts` |
 | **PWA & Đa nền tảng** | 100% Pure Webapp/PWA với Service Worker chuẩn Network-First, bộ icon Buyo v4 tối ưu Windows, macOS, iOS và Android |
@@ -159,7 +159,7 @@ flowchart TD
 | Lớp bảo vệ | Cơ chế kỹ thuật |
 |---|---|
 | **1. Lưu trữ 100% cục bộ** | Toàn bộ dữ liệu nằm trong **IndexedDB** (`BUYO_WORKSPACE_DB`, gồm cả `po_folders`). Không có tài khoản đăng nhập máy chủ, không đặt cookie quảng cáo, tôn trọng `Do Not Track` và cho phép tắt đo lường ẩn danh trong Cài đặt. |
-| **2. Quyền Camera & Microphone** | Ảnh chụp từ nút **Chụp hình** lưu 100% cục bộ trong IndexedDB, không tải lên máy chủ Buyo. **Talk-to-Text** chạy cục bộ qua Web Speech API hoặc gửi âm thanh phi trạng thái (stateless) qua `/api/ai/transcribe-audio` tới Google Gemini API với **0 lưu trữ, 0 cache, 0 log âm thanh** trên máy chủ. |
+| **2. Quyền Camera & Microphone** | Ảnh chụp từ nút **Chụp hình** lưu 100% cục bộ trong IndexedDB, không tải lên máy chủ Buyo. **Talk-to-Text** dùng Web Speech API của trình duyệt (cách xử lý âm thanh phụ thuộc trình duyệt/hệ điều hành, có thể dùng dịch vụ nhận dạng bên ngoài) hoặc gửi âm thanh phi trạng thái (stateless) qua `/api/ai/transcribe-audio` tới Google Gemini API với **0 lưu trữ, 0 cache, 0 log âm thanh** trên máy chủ. |
 | **3. Sao lưu `.buyobackup` toàn diện** | Sao lưu 100% dữ liệu: Links, Tài khoản, Cửa hàng, **Đơn PO & Thư mục Dự án PO (`po_folders`)**, Hồ sơ doanh nghiệp, Ghi chú đầy đủ định dạng/ảnh/tệp đính kèm, Cài đặt; hỗ trợ mã hóa **AES-GCM-256** (**PBKDF2 600.000 vòng**) + **SHA-256 checksum**. Tương thích ngược với `.fmbackup`. |
 | **4. Sao lưu 3-2-1 & Auto-Snapshots** | Tự động ghi gương `Buyo_AutoBackup_Latest.buyobackup` ra thư mục máy tính (hoặc Google Drive / OneDrive Desktop) và tự lưu **5 bản snapshot** mã hoá cục bộ; bản tự động luôn tự lọc bỏ mật khẩu thô & bí mật. |
 | **5. Khóa màn hình (Screen Shield)** | Mã PIN 6 số băm **PBKDF2 / SHA-256**, chống dò mật khẩu (anti brute-force backoff), khóa tự động khi rời máy và mã khôi phục **Recovery Key (`BUYO-...`)**. |
@@ -182,7 +182,7 @@ Xem hướng dẫn chi tiết từng bước tại **[`HUONG_DAN_SU_DUNG.md`](./
 - **Ghi chú nhanh (`Alt + N`):** Dùng nút **Ảnh** (**Chọn ảnh từ thiết bị** / **Chụp hình**), nút **Đính kèm tệp**, biểu tượng **Micro (Talk-to-Text)** để đọc thành chữ và chọn **Nền ghi chú** (8 kiểu nền).
 
 ### Bước 3: Bật nhóm khóa AI đa nhà cung cấp & Email SMTP thông minh
-1. Vào **Cài đặt → Khóa AI** và dán một hoặc nhiều API Key bất kỳ (Google Gemini, OpenAI, Anthropic Claude, OpenRouter, Groq, DeepSeek, xAI Grok hoặc Endpoint tùy chỉnh). Buyo tự động nhận diện nhà cung cấp, nạp danh sách model khả dụng và bật failover cho PO Parsing, Writing Tools, Live Text OCR và Talk-to-Text AI.
+1. Vào **Cài đặt → Khóa AI** và dán một hoặc nhiều API Key bất kỳ (Google Gemini, OpenAI, Anthropic Claude, OpenRouter, Groq, DeepSeek, xAI Grok hoặc Endpoint tùy chỉnh). Buyo tự nhận diện khóa có tiền tố đặc trưng; với khóa mơ hồ, bạn chọn nhà cung cấp trước khi xác minh. Sau đó hệ thống nạp danh sách model khả dụng và bật failover cho PO Parsing, Writing Tools, Live Text OCR và Talk-to-Text AI.
 2. Vào **Cài đặt → Email SMTP** để cấu hình Gmail SMTP và bật 6 mẫu thông báo chuẩn Apple Mail.
 
 ### Bước 4: Thiết lập sao lưu an toàn 3-2-1
@@ -292,3 +292,10 @@ npm run build:all
 - `node scripts/check-production-health.mjs` xác minh ba bề mặt thực tế: giao diện Buyo, `/api/health` trên Vercel và `/health` trên backend Render. URL mặc định là các địa chỉ Production đã xác minh; nếu thay đổi tên miền, có thể ghi đè bằng biến `FRONTEND_URL`, `VERCEL_HEALTH_URL` và `BACKEND_HEALTH_URL`.
 - Gói `Buyo-Release.zip` chứa mã nguồn đã commit, lockfile, thư mục `client/dist` đã build, SBOM và hướng dẫn. Sau khi giải nén, chạy `npm run install:ci` rồi `npm run dev` nếu cần khởi chạy cục bộ. Gói không chứa `node_modules`, thông tin đăng nhập hay tệp môi trường cục bộ.
 - Ngày 30/12/2026: đồng bộ thư viện Tailwind Merge 3 với Tailwind CSS 4, Nodemailer 11 ở cả hai backend, cùng các bản cập nhật phụ thuộc và GitHub Actions đã kiểm định.
+
+### Kiểm thử và vận hành an toàn sau kiểm toán
+
+- Khi khôi phục backup, tùy chọn **Khôi phục API Key AI & cấu hình SMTP** và **Khôi phục cài đặt giao diện & nhắc giao PO từ backup** mặc định tắt. Chỉ bật khi chủ workspace thực sự muốn khôi phục các cấu hình đó. App kiểm tra dung lượng khả dụng trước ghi và phân biệt giao dịch bị hủy, phục hồi thành công và phục hồi chưa xác minh.
+- Dữ liệu gốc còn ở tệp backup; nếu báo lỗi quota hoặc lỗi phục hồi, không xóa tệp backup, không thử xóa dữ liệu để vượt hạn mức. Hạn mức trình duyệt là ước tính, không phải bảo đảm mọi giao dịch có thể ghi thành công.
+- Writing Tools offline chỉ xử lý quy tắc ngôn ngữ đơn giản và tra từ điển; dịch đầy đủ cần nhà cung cấp hỗ trợ. Kiểm tra kết quả OCR/AI trước dùng.
+- PWA lưu app shell khởi động và màn hình khóa sau khi cài Service Worker thành công; các phân hệ lớn được cache khi sử dụng, nên cần mở trước để dùng ngoại tuyến. Trình nhắc hẹn chỉ được bảo đảm trong phạm vi phiên Buyo đang hoạt động; lịch gửi email có trạng thái riêng, không tự gửi lại khi chưa xác định kết quả.

@@ -31,7 +31,7 @@ Buyo tối giản toàn bộ thao tác xoay quanh 3 khu vực chính trên thanh
 - **Quản lý PO:** Tải lên, bóc tách, phân loại theo Thư mục Dự án PO, theo dõi lịch giao hàng và xuất báo cáo Excel PO.
 - **Cài đặt:** Quản lý Hồ sơ doanh nghiệp, Khóa AI đa nhà cung cấp (Google Gemini 4 Helium, OpenAI, Claude, OpenRouter, Groq, DeepSeek...), Email SMTP, Sao lưu `.buyobackup`, Bảo vệ dữ liệu (Chính sách bảo mật & Điều khoản sử dụng) và Giao diện.
 
-**Cài đặt thành App (PWA):**
+**Cài đặt thành App (PWA):** Mở trực tuyến và chờ Service Worker cài thành công. Các phân hệ lớn nên mở ít nhất một lần để có tài nguyên cache dùng ngoại tuyến.
 - **Windows / macOS (Chrome, Edge):** Mở [https://buyo-studio.vercel.app/](https://buyo-studio.vercel.app/) rồi bấm biểu tượng **Install Buyo** trên thanh địa chỉ.
 - **iOS / Android (Safari, Chrome):** Chọn **Chia sẻ → Thêm vào màn hình chính (Add to Home Screen)**.
 
@@ -116,9 +116,9 @@ Nhấn **`Alt + N`** (hoặc `Ctrl + J`) ở bất kỳ màn hình nào để m�
 - **Nút Đính kèm tệp:** Dùng riêng để đính kèm tài liệu (PDF, Word, Excel, PowerPoint, ZIP...). Bạn vẫn có thể dán ảnh nhanh bằng `Ctrl + V` hoặc kéo-thả tệp trực tiếp vào vùng soạn thảo.
 
 ### Chuyển giọng nói thành văn bản (Talk-to-Text)
-- Bấm biểu tượng **Micro** trên thanh công cụ ghi chú để bật chế độ đọc thành chữ (hỗ trợ **tiếng Việt độ chính xác cao** và đa ngôn ngữ).
+- Bấm biểu tượng **Micro** trên thanh công cụ ghi chú để bật chế độ đọc thành chữ (hỗ trợ **tiếng Việt** và đa ngôn ngữ).
 - **2 cơ chế linh hoạt:**
-  - **Nhận diện trực tiếp (Web Speech API):** Hiển thị chữ tức thì ngay khi bạn đang nói.
+  - **Nhận diện trực tiếp (Web Speech API):** Hiển thị chữ khi bạn đang nói; tùy trình duyệt/hệ điều hành, nhận dạng có thể sử dụng dịch vụ trực tuyến.
   - **Nhận diện AI đa nhà cung cấp (Google Gemini 4 Helium, OpenAI Whisper, Groq Whisper):** Khi cần độ chính xác cao hơn hoặc trên trình duyệt không hỗ trợ Web Speech API, âm thanh được ghi và gửi phi trạng thái qua `/api/ai/transcribe-audio` tới khóa AI có hỗ trợ giọng nói để chuyển thành văn bản sạch dấu câu, sau đó chèn thẳng vào vị trí con trỏ.
 - Bạn luôn có thể cấp hoặc thu hồi quyền Camera/Microphone bất kỳ lúc nào trong phần cài đặt quyền của trình duyệt.
 
@@ -139,7 +139,7 @@ Nhấn **`Alt + N`** (hoặc `Ctrl + J`) ở bất kỳ màn hình nào để m�
 
 ## 10. 🔍 Live Text OCR & Trình sửa ảnh Apple Pro Studio
 
-- **Live Text OCR (Neural OCR cục bộ v18):** Ngay khi bạn chọn ảnh, chụp hình bằng Camera Studio hoặc dán `Ctrl + V`, Buyo tự động quét chữ ngầm ngay trên trình duyệt bằng bộ máy **ONNX Runtime Web tự lưu trữ (`/ocr/ort/`, PP-OCRv5 DBNet 2 cực sáng/tối + SVTR/CRNN)** trong Web Worker riêng (tải mô hình dự phòng đa mirror một lần và lưu vĩnh viễn tại `buyo-neural-ocr-models-v2`, bắt trọn cả chữ trắng trên nền tối/ảnh chụp, nút màu và taskbar tối màu, căn chỉnh tọa độ từ chuẩn theo **CTC timestep**, quét cục bộ nhanh và mở lại `<1ms` mà không tải ảnh lên máy chủ). Nếu có khóa AI, Buyo tinh chỉnh dấu tiếng Việt chạy ngầm chỉ bằng mảng văn bản JSON (~1-3KB, không gửi ảnh). Khi xem ảnh, thanh công cụ nổi Apple 2027 tối giản chỉ gồm biểu tượng tròn chuẩn 1:1 cho phép bạn bật/tắt **Hiện vùng chữ**, **Sao chép tất cả**, **Chèn vào ghi chú**, **Quét lại**, mở **Bảng văn bản & thực thể** (có số đếm góc), nhấp đúp sao chép từng dòng, hoặc bôi đen chữ để dùng thanh nổi **Sao chép / Chèn ghi chú / Mở liên kết / Gọi số / Gửi email**.
+- **Live Text OCR (Neural OCR cục bộ v18):** Ngay khi bạn chọn ảnh, chụp hình bằng Camera Studio hoặc dán `Ctrl + V`, Buyo tự động quét chữ ngầm ngay trên trình duyệt bằng bộ máy **ONNX Runtime Web tự lưu trữ (`/ocr/ort/`, PP-OCRv5 DBNet 2 cực sáng/tối + SVTR/CRNN)** trong Web Worker riêng (tải mô hình dự phòng đa mirror một lần và lưu cache cục bộ tại `buyo-neural-ocr-models-v2`, bắt trọn cả chữ trắng trên nền tối/ảnh chụp, nút màu và taskbar tối màu, căn chỉnh tọa độ từ chuẩn theo **CTC timestep**, quét và mở lại từ cache khi có sẵn; thời gian và độ chính xác phụ thuộc ảnh và thiết bị mà không tải ảnh lên máy chủ). Nếu có khóa AI, Buyo tinh chỉnh dấu tiếng Việt chạy ngầm chỉ bằng mảng văn bản JSON (~1-3KB, không gửi ảnh). Khi xem ảnh, thanh công cụ nổi Apple 2027 tối giản chỉ gồm biểu tượng tròn chuẩn 1:1 cho phép bạn bật/tắt **Hiện vùng chữ**, **Sao chép tất cả**, **Chèn vào ghi chú**, **Quét lại**, mở **Bảng văn bản & thực thể** (có số đếm góc), nhấp đúp sao chép từng dòng, hoặc bôi đen chữ để dùng thanh nổi **Sao chép / Chèn ghi chú / Mở liên kết / Gọi số / Gửi email**.
 - **Trình sửa ảnh Apple Pro Studio:** Bấm phím `E` khi đang xem ảnh để chú thích bằng bút vẽ, dạ quang, hình học, mũi tên, hộp chữ tiếng Việt Telex/VNI chuẩn xác, cắt (Crop) hoặc xoay ảnh 90° ở độ nét Retina 2×.
 
 ---
@@ -147,11 +147,11 @@ Nhấn **`Alt + N`** (hoặc `Ctrl + J`) ở bất kỳ màn hình nào để m�
 ## 11. 🤖 Cấu hình AI đa nhà cung cấp (Tự nhận diện khóa) & 9 công cụ Writing Tools
 
 1. Vào **Cài đặt → Khóa AI**.
-2. **Dán API Key bất kỳ** từ 27 nhà cung cấp tích hợp (**Google Gemini 4 Helium**, **OpenAI**, **Anthropic Claude**, **OpenRouter**, **Groq**, **DeepSeek**, **xAI Grok**, **Mistral**, **Perplexity**, **Together AI**, **Fireworks AI**, **Cohere**, **Qwen**, **Moonshot Kimi**, **SiliconFlow**, **Novita AI**, **MiniMax**, **DeepInfra**, **SambaNova**, **GitHub Models**, **Zhipu GLM**, **Cerebras**, **NVIDIA NIM**, **Hugging Face**, **Replicate**, **Chutes**, **Voyage**). Buyo tự động nhận diện nhà cung cấp (bao gồm tự chọn vùng Global/CN cho Qwen, Moonshot, SiliconFlow, MiniMax, nhận diện chuẩn trạng thái hết số dư HTTP 402/429 và hỗ trợ cả khóa giới hạn quyền `/models`), tải danh sách model thực tế qua `/api/ai/discover-key` và chọn sẵn model tối ưu để bạn bấm **Thêm khóa** trong 1 chạm hoặc đổi model ngay trong danh sách.
-3. Nếu dùng máy chủ riêng (**Azure OpenAI**, **Ollama**, **LM Studio**, **vLLM**...), bấm **Chọn nhà cung cấp / Endpoint tùy chỉnh**, chọn **Endpoint tùy chỉnh** rồi nhập Base URL (Endpoint đám mây bắt buộc dùng HTTPS công khai chống SSRF; Endpoint cục bộ `http://localhost` chạy trực tiếp từ trình duyệt của bạn).
+2. **Dán API Key** từ 27 nhà cung cấp tích hợp (**Google Gemini 4 Helium**, **OpenAI**, **Anthropic Claude**, **OpenRouter**, **Groq**, **DeepSeek**, **xAI Grok**, **Mistral**, **Perplexity**, **Together AI**, **Fireworks AI**, **Cohere**, **Qwen**, **Moonshot Kimi**, **SiliconFlow**, **Novita AI**, **MiniMax**, **DeepInfra**, **SambaNova**, **GitHub Models**, **Zhipu GLM**, **Cerebras**, **NVIDIA NIM**, **Hugging Face**, **Replicate**, **Chutes**, **Voyage**). Nếu tiền tố xác định duy nhất nhà cung cấp, Buyo tự nhận diện; các khóa mơ hồ hoặc không nhận diện được yêu cầu người dùng chọn nhà cung cấp trước khi gửi khóa. Trong phạm vi nhà cung cấp đã chọn, Buyo tự dò vùng Global/CN cho Qwen, Moonshot, SiliconFlow, MiniMax, nhận diện chuẩn trạng thái hết số dư HTTP 402/429 và hỗ trợ cả khóa giới hạn quyền `/models`; kiểm tra model có thể phát sinh một yêu cầu tạo nội dung ngắn tùy nhà cung cấp. Hệ thống tải danh sách model thực tế qua `/api/ai/discover-key` và chọn sẵn model tối ưu để bạn bấm **Thêm khóa** trong 1 chạm hoặc đổi model ngay trong danh sách.
+3. Nếu dùng máy chủ riêng (**Azure OpenAI**, **Ollama**, **LM Studio**, **vLLM**...), bấm **Chọn nhà cung cấp / Endpoint tùy chỉnh**, chọn **Endpoint tùy chỉnh** rồi nhập Base URL (Endpoint đám mây bắt buộc dùng HTTPS công khai chống SSRF; Endpoint cục bộ `http://localhost` chỉ chạy trong môi trường trình duyệt cho phép; trên production HTTPS, CSP hiện không cho phép HTTP localhost).
 4. Bạn có thể thêm nhiều khóa từ nhiều nhà cung cấp khác nhau để tạo **nhóm khóa ưu tiên** - Buyo tự động phân bổ đúng năng lực (Văn bản, OCR Ảnh, Giọng nói) và chuyển dự phòng (failover) khi một khóa chạm hạn mức.
-5. Trong Ghi chú nhanh, bấm nút **Writing Tools** để dùng 9 công cụ: **Tóm tắt nội dung**, **Rút ra ý chính**, **Viết chuyên nghiệp**, **Viết ngắn gọn**, **Sửa chính tả & câu từ**, **Mở rộng ý**, **Liệt kê việc cần làm**, **Dịch Anh ↔ Việt** và **Tạo bảng biểu**.
-6. Lưu ý: Hãy luôn rà soát và kiểm chứng nội dung do AI chép lời (Talk-to-Text), OCR hoặc bóc tách PO trước khi sử dụng cho giao dịch vận hành chính thức.
+5. Trong Ghi chú nhanh, bấm nút **Writing Tools** để dùng 9 công cụ: **Tóm tắt nội dung**, **Rút ra ý chính**, **Viết chuyên nghiệp**, **Viết ngắn gọn**, **Sửa chính tả & câu từ**, **Mở rộng ý**, **Liệt kê việc cần làm**, **Dịch sang tiếng Anh** và **Dịch sang tiếng Việt**.
+6. Lưu ý: Writing Tools ngoại tuyến chỉ dùng các quy tắc đơn giản và từ điển; bản dịch đầy đủ cần nhà cung cấp AI. Hãy luôn rà soát và kiểm chứng nội dung do AI chép lời (Talk-to-Text), OCR hoặc bóc tách PO trước khi sử dụng cho giao dịch vận hành chính thức.
 
 ---
 
@@ -170,7 +170,7 @@ Nhấn **`Alt + N`** (hoặc `Ctrl + J`) ở bất kỳ màn hình nào để m�
 
 ---
 
-**Lưu ý khi mất kết nối:** Nếu Buyo chưa xác nhận được email đã gửi hay chưa, hãy kiểm tra thư đã gửi trước khi bấm gửi lại để tránh trùng thông báo. Lớp kết nối HTTP không tự gửi lại yêu cầu AI có thể phát sinh chi phí khi kết quả chưa xác định.
+**Lưu ý khi mất kết nối:** Nếu Buyo chưa xác nhận được email đã gửi hay chưa, kiểm tra lịch sử trạng thái gửi trong Cài đặt gửi mail và thư đã gửi trước khi thực hiện thao tác mới. Trình nhắc hẹn cần phiên Buyo đang hoạt động; đóng tab hoặc hệ điều hành hạn chế chạy nền có thể làm trễ nhắc hẹn. Lớp kết nối HTTP không tự gửi lại yêu cầu AI có thể phát sinh chi phí khi kết quả chưa xác định.
 
 ## 13. 🔒 Khóa màn hình, Khóa ghi chú riêng tư & Quyền riêng tư
 
@@ -186,7 +186,7 @@ Vào **Cài đặt → Sao lưu**:
 - **Phạm vi sao lưu 100%:** Bao gồm Links, Tài khoản, Cửa hàng, **Đơn PO & Thư mục Dự án PO (`po_folders`)**, Hồ sơ doanh nghiệp, toàn bộ Ghi chú (kèm ảnh chụp Camera, ảnh tải lên và tệp đính kèm) và Cài đặt hệ thống.
 - **Mã hóa AES-GCM-256 & toàn vẹn SHA-256:** Bật mật khẩu mã hóa khi cần sao lưu kèm mật khẩu tài khoản, nhóm khóa API AI đa nhà cung cấp hoặc cấu hình SMTP. Tương thích ngược khi khôi phục tệp `.fmbackup` cũ.
 - **Sao lưu 3-2-1 tự động:** Chọn **Thư mục sao lưu tự động** (nên chọn thư mục đồng bộ Google Drive / OneDrive trên máy tính) để Buyo tự động lưu `Buyo_AutoBackup_Latest.buyobackup` cùng 5 bản Auto-Snapshots cục bộ.
-- **Tùy chọn khi nhập dữ liệu:** *Bỏ qua trùng*, *Ghi đè trùng* hoặc *Gộp tất cả*.
+- **Tùy chọn khi nhập dữ liệu:** *Bỏ qua trùng*, *Ghi đè trùng*, *Gộp tất cả* hoặc *Khôi phục sạch* (chỉ dành cho trường hợp muốn thay thế workspace). Mặc định không khôi phục API Key AI/SMTP và cài đặt giao diện/nhắc giao PO. Khi dung lượng không đủ, hãy giữ file gốc, kiểm tra kết quả xác minh và không tự cho rằng dữ liệu đã được phục hồi nếu app báo lỗi.
 
 ---
 
@@ -197,4 +197,4 @@ Vào **Cài đặt → Sao lưu**:
 
 ---
 
-*Buyo - Gọn việc trọn nhịp, tốc độ vượt trội và bảo mật 100% Local-First!*
+*Buyo - Gọn việc trọn nhịp, ưu tiên hiệu năng và bảo vệ dữ liệu Local-First!*

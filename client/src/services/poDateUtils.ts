@@ -97,19 +97,14 @@ export function normalizeVietnameseDate(raw: string | undefined | null): string 
   if (!raw) return '';
   const clean = raw.trim();
   const iso = /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/.exec(clean);
-  if (iso) {
-    return `${iso[1]}-${iso[2].padStart(2, '0')}-${iso[3].padStart(2, '0')}`;
-  }
-  const dmy = /(\d{1,2})[./-](\d{1,2})[./-](\d{4})/.exec(clean);
-  if (dmy) {
-    const day = Number(dmy[1]);
-    const month = Number(dmy[2]);
-    const year = Number(dmy[3]);
-    if (month >= 1 && month <= 12 && day >= 1 && day <= 31 && year >= 2000 && year <= 2100) {
-      return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-    }
-  }
-  return '';
+  const dmy = /^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/.exec(clean);
+  const parts = iso ? [iso[1], iso[2], iso[3]] : dmy ? [dmy[3], dmy[2], dmy[1]] : null;
+  if (!parts) return '';
+  const [year, month, day] = parts.map(Number);
+  if (year < 2000 || year > 2100 || month < 1 || month > 12 || day < 1 || day > 31) return '';
+  const dt = new Date(Date.UTC(year, month - 1, day));
+  if (dt.getUTCFullYear() !== year || dt.getUTCMonth() + 1 !== month || dt.getUTCDate() !== day) return '';
+  return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
 }
 
 /**
@@ -125,7 +120,7 @@ export function stripPOPrefix(poNumber: string | undefined | null): string {
   return stripped || clean;
 }
 
-export function parseMoneyNumber(raw: string | number | undefined | null): number {
+export function parseMoneyNumber(raw: string | number | undefined | null, kind: 'money' | 'scalar' = 'money'): number {
   if (typeof raw === 'number') return Number.isFinite(raw) ? raw : 0;
   if (!raw) return 0;
   let str = String(raw).trim().replace(/[^\d.,-]/g, '');
@@ -149,7 +144,7 @@ export function parseMoneyNumber(raw: string | number | undefined | null): numbe
   } else if (str.includes('.')) {
     const parts = str.split('.');
     // Multiple dots (e.g. "36.900.000") are unambiguously VN thousands separators
-    if (parts.length > 2) {
+    if (parts.length > 2 || (kind === 'money' && /^-?[1-9]\d{0,2}\.\d{3}$/.test(str))) {
       str = str.replace(/\./g, '');
     }
   }
@@ -164,7 +159,7 @@ export function computePOStatus(
   if (po.status === 'received' || po.status === 'cancelled' || po.status === 'partially_received') {
     return po.status;
   }
-  if (!po.deliveryDate || !/^\d{4}-\d{2}-\d{2}$/.test(po.deliveryDate)) {
+  if (!po.deliveryDate || normalizeVietnameseDate(po.deliveryDate) !== po.deliveryDate) {
     return 'scheduled';
   }
   if (po.deliveryDate === todayISO) return 'due_today';
@@ -210,7 +205,7 @@ export function reconcilePurchaseOrder(
     notes.push('Thiếu tên nhà cung cấp');
     penalty += 0.2;
   }
-  if (!record.deliveryDate) {
+  if (!normalizeVietnameseDate(record.deliveryDate)) {
     notes.push('Thiếu ngày giao hàng');
     penalty += 0.3;
   }

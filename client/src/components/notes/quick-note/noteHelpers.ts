@@ -2,6 +2,7 @@ import {
   QuickNoteColor,
   QuickNoteBackgroundStyle,
   NoteImageAttachment,
+  type QuickNoteItem,
   VALID_NOTE_COLORS,
   VALID_NOTE_BACKGROUND_STYLES,
   resolveNoteColor,
@@ -944,6 +945,27 @@ export const extractPlainText = (html: string): string => {
     .replace(/\n{3,}/g, '\n\n')
     .trim();
 };
+
+/** Locked note bodies never participate in discovery until explicitly unlocked. */
+export const matchesNoteSearch = (
+  note: Pick<QuickNoteItem, 'title' | 'content' | 'checklistContent' | 'noteType' | 'isLocked'>,
+  query: string,
+  unlocked = false
+): boolean => {
+  const q = query.trim().toLowerCase();
+  if (!q || (note.title || '').toLowerCase().includes(q)) return true;
+  if (note.isLocked && !unlocked) return false;
+  const body = note.noteType === 'checklist' ? note.checklistContent || '' : extractPlainText(note.content || '');
+  return body.toLowerCase().includes(q);
+};
+
+export const isWritingDraftContextCurrent = (draft: { noteId: string; sourceHtml: string; originalText: string }, current: {
+  noteId: string | null;
+  sourceHtml: string;
+  selectedText: string;
+  locked: boolean;
+}): boolean => !current.locked && draft.noteId === current.noteId && draft.sourceHtml === current.sourceHtml &&
+  draft.originalText === current.selectedText.trim();
 
 export const formatNotePreview = (content: string): string => {
   if (!content || !content.trim()) return 'Trống...';

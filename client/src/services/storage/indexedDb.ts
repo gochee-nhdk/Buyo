@@ -618,67 +618,153 @@ export const idbSnapshotAllStores = async (
       })
   );
 
+type AtomicStoreData = Partial<Record<StoreName, unknown[]>>;
+type StoreWritePlan = { clear: boolean; deletes: string[]; puts: unknown[] };
+
+/** A transaction reported an error but nevertheless reached its committed terminal event. */
+export class AtomicStoreCommitError extends Error {
+  constructor(cause: Error) {
+    super(cause.message, { cause });
+    this.name = 'AtomicStoreCommitError';
+  }
+}
+
+function isIdentifiedRecord(record: unknown): record is Record<string, unknown> & { id: string } {
+  return record !== null && typeof record === 'object' && typeof (record as { id?: unknown }).id === 'string';
+}
+
+function sameRecord(a: Record<string, unknown>, b: Record<string, unknown>): boolean {
+  // Existing staged records preserve their original Blob and nested object references.
+  // A shallow comparison safely skips unchanged records, without decoding or hashing a Blob again.
+  const keys = Object.keys(a);
+  return keys.length === Object.keys(b).length && keys.every((k) => Object.hasOwn(b, k) && Object.is(a[k], b[k]));
+}
+
+function planStoreWrites(next: unknown[], previous?: unknown[]): StoreWritePlan {
+  if (!previous || !next.every(isIdentifiedRecord) || !previous.every(isIdentifiedRecord)) {
+    return { clear: true, deletes: [], puts: next };
+  }
+  const before = new Map(previous.map((record) => [record.id, record]));
+  const after = new Set(next.map((record) => record.id));
+  return {
+    clear: false,
+    deletes: previous.filter((record) => !after.has(record.id)).map((record) => record.id),
+    puts: next.filter((record) => {
+      const old = before.get(record.id);
+      return !old || !sameRecord(old, record);
+    }),
+  };
+}
+
+/** Approximate bytes written, excluding unchanged records. Storage estimates are advisory. */
+export function estimateAtomicStoreWriteBytes(next: AtomicStoreData, previous?: AtomicStoreData): number {
+  let total = 0;
+  for (const [name, records] of Object.entries(next)) {
+    for (const record of planStoreWrites(records ?? [], previous?.[name as StoreName]).puts) {
+      if (record !== null && typeof record === 'object') {
+        for (const value of Object.values(record)) {
+          if (typeof Blob !== 'undefined' && value instanceof Blob) total += value.size;
+        }
+      }
+      total += (JSON.stringify(record)?.length ?? 0) * 2;
+    }
+  }
+  return total;
+}
+
+type NamedStoreWritePlan = StoreWritePlan & { name: StoreName };
+
+function executeAtomicStoreWrites(db: IDBDatabase, allPlans: NamedStoreWritePlan[]): Promise<void> {
+  const plans = allPlans.filter((plan) => plan.clear || plan.deletes.length || plan.puts.length);
+  if (plans.length === 0) return Promise.resolve();
+  for (const plan of plans) {
+    if (!db.objectStoreNames.contains(plan.name)) {
+      return Promise.reject(new Error(`Không tìm thấy kho dữ liệu ${plan.name}`));
+    }
+  }
+  return new Promise((resolve, reject) => {
+    let tx: IDBTransaction;
+    try {
+      tx = (db.transaction as unknown as (
+        names: StoreName[],
+        mode: IDBTransactionMode,
+        options?: { durability?: 'default' | 'strict' | 'relaxed' }
+      ) => IDBTransaction)(plans.map((plan) => plan.name), 'readwrite', { durability: 'strict' });
+    } catch {
+      tx = db.transaction(plans.map((plan) => plan.name), 'readwrite');
+    }
+
+    let firstError: Error | undefined;
+    const fail = (err: unknown, fallback: string) => {
+      if (firstError) return;
+      firstError = normalizeIdbError(err, fallback);
+      try {
+        tx.abort();
+      } catch (err) { logRecoveredError('indexedDb', err); }
+      // Let onabort/oncomplete settle the promise; an error event is not a terminal event.
+    };
+
+    tx.oncomplete = () => {
+      if (firstError) reject(new AtomicStoreCommitError(firstError));
+      else resolve();
+    };
+    tx.onerror = () => fail(tx.error, 'IndexedDB atomic restore transaction failed');
+    tx.onabort = () => reject(firstError ?? normalizeIdbError(tx.error, 'IndexedDB atomic restore transaction aborted'));
+
+    try {
+      for (const plan of plans) {
+        const store = tx.objectStore(plan.name);
+        if (plan.clear) {
+          const clearReq = store.clear();
+          clearReq.onerror = () => fail(clearReq.error, `IndexedDB clear failed (${plan.name})`);
+        } else {
+          for (const id of plan.deletes) {
+            const req = store.delete(id);
+            req.onerror = () => fail(req.error, `IndexedDB delete failed (${plan.name})`);
+          }
+        }
+        for (const item of plan.puts) {
+          const putReq = store.put(item);
+          putReq.onerror = () => fail(putReq.error, `IndexedDB put failed (${plan.name})`);
+        }
+      }
+    } catch (syncErr) {
+      fail(syncErr, 'IndexedDB atomic restore failed');
+    }
+  });
+}
+
 /**
  * Atomically replaces the contents of multiple object stores in a SINGLE readwrite transaction.
- * If any put/clear fails (including QuotaExceededError), IndexedDB aborts and rolls back ALL stores.
+ * When a consistent previous snapshot is supplied, apply only its changed/deleted records.
+ * The first request error is retained; callers cannot start recovery until the transaction
+ * has reached its terminal abort or commit event.
  */
 export const idbReplaceAllStoresAtomic = async (
-  storeData: Partial<Record<StoreName, unknown[]>>
+  storeData: AtomicStoreData,
+  previousStoreData?: AtomicStoreData
 ): Promise<void> =>
-  withDbRetry(
-    (db) =>
-      new Promise((resolve, reject) => {
-        const targetStores = (Object.keys(storeData) as StoreName[]).filter((name) =>
-          db.objectStoreNames.contains(name)
-        );
-        if (targetStores.length === 0) {
-          resolve();
-          return;
-        }
+  withDbRetry((db) => executeAtomicStoreWrites(
+    db,
+    (Object.keys(storeData) as StoreName[]).map((name) => ({
+      name,
+      ...planStoreWrites(storeData[name] ?? [], previousStoreData?.[name]),
+    }))
+  ));
 
-        let tx: IDBTransaction;
-        try {
-          tx = (db.transaction as unknown as (
-            names: StoreName[],
-            mode: IDBTransactionMode,
-            options?: { durability?: 'default' | 'strict' | 'relaxed' }
-          ) => IDBTransaction)(targetStores, 'readwrite', { durability: 'strict' });
-        } catch {
-          tx = db.transaction(targetStores, 'readwrite');
-        }
-
-        let failed = false;
-        const fail = (err: unknown, fallback: string) => {
-          if (failed) return;
-          failed = true;
-          try {
-            tx.abort();
-          } catch (err) { logRecoveredError('indexedDb', err); }
-          reject(normalizeIdbError(err, fallback));
-        };
-
-        tx.oncomplete = () => {
-          if (!failed) resolve();
-        };
-        tx.onerror = () => fail(tx.error, 'IndexedDB atomic restore transaction failed');
-        tx.onabort = () => fail(tx.error, 'IndexedDB atomic restore transaction aborted');
-
-        try {
-          for (const storeName of targetStores) {
-            const store = tx.objectStore(storeName);
-            const clearReq = store.clear();
-            clearReq.onerror = () => fail(clearReq.error, `IndexedDB clear failed (${storeName})`);
-            const items = storeData[storeName] || [];
-            for (const item of items) {
-              const putReq = store.put(item);
-              putReq.onerror = () => fail(putReq.error, `IndexedDB put failed (${storeName})`);
-            }
-          }
-        } catch (syncErr) {
-          fail(syncErr, 'IndexedDB atomic restore failed');
-        }
-      })
-  );
+/** Atomically apply targeted puts/deletes without clearing unrelated records. */
+export const idbMutateStoresAtomic = async (
+  mutations: Partial<Record<StoreName, { puts?: unknown[]; deletes?: string[] }>>
+): Promise<void> =>
+  withDbRetry((db) => executeAtomicStoreWrites(
+    db,
+    (Object.keys(mutations) as StoreName[]).map((name) => ({
+      name,
+      clear: false,
+      puts: mutations[name]?.puts ?? [],
+      deletes: mutations[name]?.deletes ?? [],
+    }))
+  ));
 
 /**
  * Atomically clears all workspace object stores in a single readwrite transaction.

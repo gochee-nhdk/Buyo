@@ -64,6 +64,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
 
   const {
     results,
+    isUpdating,
     counts,
     recentSearches,
     popularTags,
@@ -350,14 +351,14 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                   activeCategory === cat.id ? 'text-white/90' : 'text-[#86868b] dark:text-[#98989f]'
                 )}
               >
-                {cat.count}
+                {isUpdating ? '…' : cat.count}
               </span>
             </button>
           ))}
         </div>
 
         <div className="sr-only" role="status" aria-live="polite">
-          {query ? `Có ${results.length} kết quả cho ${query}` : `${results.length} mục đề xuất`}
+          {isUpdating ? `Đang tìm kiếm ${query}` : query ? `Có ${counts[activeCategory]} kết quả cho ${query}` : `${results.length} mục đề xuất`}
         </div>
 
         {/* Content Body */}
@@ -426,13 +427,15 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           {query && (
             <div className="px-1.5 pt-0.5 pb-1 text-[12px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7] flex items-center justify-between">
               <span>
-                Kết quả cho &ldquo;{query}&rdquo; ({results.length})
+                {isUpdating ? `Đang tìm kiếm “${query}”…` : `Kết quả cho “${query}” (${counts[activeCategory]})`}
               </span>
             </div>
           )}
 
           {/* Results List */}
-          {results.length > 0 ? (
+          {isUpdating ? (
+            <div id="command-palette-listbox" role="listbox" aria-label="Đang tìm kiếm" aria-busy="true" className="py-8 text-center text-[13px] text-fm-textSecondary">Đang tìm kiếm…</div>
+          ) : results.length > 0 ? (
             <div
               id="command-palette-listbox"
               role="listbox"

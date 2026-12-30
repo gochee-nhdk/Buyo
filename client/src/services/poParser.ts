@@ -128,12 +128,12 @@ function parseItemRowText(rowText: string): PurchaseOrderItem | null {
       barcode = '';
     }
 
-    const qtyOrdered = parseMoneyNumber(m[5]);
+    const qtyOrdered = parseMoneyNumber(m[5], 'scalar');
     const uom = (m[6] || '').trim();
     const unitPriceBeforeVat = parseMoneyNumber(m[7]);
-    const discountPct = parseMoneyNumber(m[8]);
+    const discountPct = parseMoneyNumber(m[8], 'scalar');
     const unitPriceAfterDiscount = parseMoneyNumber(m[9]);
-    const vatPct = parseMoneyNumber(m[10]);
+    const vatPct = parseMoneyNumber(m[10], 'scalar');
     let lineTotalBeforeVat = parseMoneyNumber(m[11]);
     if (lineTotalBeforeVat === 0 && qtyOrdered > 0 && (unitPriceAfterDiscount > 0 || unitPriceBeforeVat > 0)) {
       lineTotalBeforeVat = Math.round(qtyOrdered * (unitPriceAfterDiscount || unitPriceBeforeVat));
@@ -165,10 +165,10 @@ function parseItemRowText(rowText: string): PurchaseOrderItem | null {
     const internalCode = (mc[2] || '').trim();
     const barcode = (mc[3] || '').trim();
     const itemName = (mc[4] || '').trim();
-    const qtyOrdered = parseMoneyNumber(mc[5]);
+    const qtyOrdered = parseMoneyNumber(mc[5], 'scalar');
     const uom = (mc[6] || '').trim();
     const unitPriceBeforeVat = parseMoneyNumber(mc[7]);
-    const vatPct = mc[8] ? parseMoneyNumber(mc[8]) : 0;
+    const vatPct = mc[8] ? parseMoneyNumber(mc[8], 'scalar') : 0;
     let lineTotalBeforeVat = parseMoneyNumber(mc[9]);
     if (lineTotalBeforeVat === 0 && qtyOrdered > 0 && unitPriceBeforeVat > 0) {
       lineTotalBeforeVat = Math.round(qtyOrdered * unitPriceBeforeVat);
@@ -202,7 +202,7 @@ function parseItemRowText(rowText: string): PurchaseOrderItem | null {
   const internalCode = (ms[2] || '').trim();
   const itemName = (ms[3] || '').trim();
   const uom = (ms[4] || 'Cái').trim();
-  const qtyOrdered = parseMoneyNumber(ms[5]);
+  const qtyOrdered = parseMoneyNumber(ms[5], 'scalar');
   const unitPriceBeforeVat = parseMoneyNumber(ms[6]);
   let lineTotalBeforeVat = parseMoneyNumber(ms[7]);
   if (lineTotalBeforeVat === 0 && qtyOrdered > 0 && unitPriceBeforeVat > 0) {
@@ -361,7 +361,7 @@ export function parsePOTextItems(
     if (/CHIẾT\s*KHẤU\s*ĐƠN\s*HÀNG/i.test(line)) {
       inItemsSection = false;
       const pctMatch = /CHIẾT\s*KHẤU\s*ĐƠN\s*HÀNG\s*([\d.,]+)\s*\(%\)/i.exec(line);
-      if (pctMatch) orderDiscountPct = parseMoneyNumber(pctMatch[1]);
+      if (pctMatch) orderDiscountPct = parseMoneyNumber(pctMatch[1], 'scalar');
       const amtMatch = line.match(/([\d,]+\.\d{2}|[\d.]+,\d{2})\s*(?:VND|VNĐ|₫|đ)?\s*$/i);
       if (amtMatch) orderDiscountAmount = parseMoneyNumber(amtMatch[1]);
       continue;
@@ -877,13 +877,13 @@ export async function extractPOWithGemini(
                 internalCode: String(it.internalCode || '').trim(),
                 barcode: String(it.barcode || '').trim(),
                 itemName: String(it.itemName || '').trim(),
-                qtyOrdered: parseMoneyNumber(it.qtyOrdered),
+                qtyOrdered: parseMoneyNumber(it.qtyOrdered, 'scalar'),
                 qtyReceived: null,
                 uom: String(it.uom || '').trim(),
                 unitPriceBeforeVat: parseMoneyNumber(it.unitPriceBeforeVat),
-                discountPct: parseMoneyNumber(it.discountPct),
+                discountPct: parseMoneyNumber(it.discountPct, 'scalar'),
                 unitPriceAfterDiscount: parseMoneyNumber(it.unitPriceAfterDiscount),
-                vatPct: parseMoneyNumber(it.vatPct),
+                vatPct: parseMoneyNumber(it.vatPct, 'scalar'),
                 lineTotalBeforeVat: parseMoneyNumber(it.lineTotalBeforeVat),
                 ...(it.expiryDate ? { expiryDate: String(it.expiryDate).trim() } : {}),
               }))
@@ -903,7 +903,7 @@ export async function extractPOWithGemini(
             ...(parsed.buyerName ? { buyerName: String(parsed.buyerName).trim() } : {}),
             items,
             subtotalBeforeVat: parseMoneyNumber(parsed.subtotalBeforeVat),
-            orderDiscountPct: parseMoneyNumber(parsed.orderDiscountPct),
+            orderDiscountPct: parseMoneyNumber(parsed.orderDiscountPct, 'scalar'),
             orderDiscountAmount: parseMoneyNumber(parsed.orderDiscountAmount),
             subtotalAfterDiscount: parseMoneyNumber(parsed.subtotalAfterDiscount),
             vatTotal: parseMoneyNumber(parsed.vatTotal),

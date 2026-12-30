@@ -32,6 +32,7 @@ import {
 } from './localSecretVault';
 import toast from 'react-hot-toast';
 import { logRecoveredError } from '@/lib/logger';
+import { classifySmtpFailure, recordReminderEmailDelivery, type ReminderEmailDeliveryState } from './reminderDeliveryStatus';
 
 const PREFERRED_EMAIL_KEY = 'fm_user_preferred_reminder_email';
 const PREFERRED_PROVIDER_KEY = 'fm_user_preferred_email_provider';
@@ -574,12 +575,13 @@ class ReminderService {
       itemCount?: number;
       priority?: 'low' | 'normal' | 'high' | 'urgent';
     };
-  }): Promise<{ success: boolean; message?: string; configured?: boolean }> {
+  }): Promise<{ success: boolean; message?: string; configured?: boolean; deliveryState: Exclude<ReminderEmailDeliveryState, 'pending'> }> {
     const local = getLocalSmtp();
     if (!local || !local.user || !local.pass) {
       return {
         success: false,
         configured: false,
+        deliveryState: 'failed',
         message: 'Chưa có thông tin Gmail và Mật khẩu ứng dụng trong Cài đặt → Gửi mail.',
       };
     }
@@ -592,29 +594,59 @@ class ReminderService {
           port: local.port || 465,
         },
       };
-      const resData = await postSmtpEndpoint<{ success?: boolean; message?: string }>(
+      const resData = await postSmtpEndpoint<{ success?: boolean; message?: string; error?: string }>(
         '/notifications/send-reminder-email',
         payload
       );
       return {
         success: resData?.success === true,
-        message: resData?.message || 'Đã gửi email thông báo thành công',
+        message: resData?.message || (resData?.success ? 'Đã gửi email thông báo thành công' : 'Máy chủ chưa xác nhận gửi email.'),
+        deliveryState: resData?.success === true ? 'sent' : resData?.error === 'DeliveryUnconfirmed' ? 'unknown' : 'failed',
         configured: true,
       };
     } catch (err: unknown) {
       // HttpError.config can contain SMTP credentials; do not log the object.
       const safeError = err instanceof HttpError ? { code: err.code, status: err.response?.status } : { type: 'smtp_dispatch_error' };
       logRecoveredError('reminderService', safeError);
+      const deliveryState = classifySmtpFailure(err instanceof HttpError ? err.response?.status : undefined, err instanceof HttpError ? err.response?.data?.error : undefined);
       return {
         success: false,
         configured: Boolean(local),
-        message: err instanceof HttpError && !err.response && ['ERR_NETWORK', 'ECONNABORTED'].includes(String(err.code))
+        deliveryState,
+        message: deliveryState === 'unknown'
           ? 'Chưa thể xác nhận email đã được gửi hay chưa. Vui lòng kiểm tra thư đã gửi trước khi thử lại.'
           : formatApiErrorMessage(
               err,
               'Không thể kết nối máy chủ gửi email. Vui lòng kiểm tra lại mạng hoặc App Password.'
             ),
       };
+    }
+  }
+
+
+  private async sendTrackedReminderEmail(dedupeKey: string, options: Parameters<ReminderService['sendAutomatedEmail']>[0]): Promise<void> {
+    if (!options.to.trim()) {
+      recordReminderEmailDelivery(dedupeKey, 'failed');
+      toast.error('Không gửi được email nhắc việc: chưa có địa chỉ người nhận.');
+      return;
+    }
+    // Keep the reminder's local firing marker separate from mail delivery.
+    // In-flight records become unknown if the app closes before a response.
+    recordReminderEmailDelivery(dedupeKey, 'pending');
+    try {
+      const result = await this.sendAutomatedEmail(options);
+      recordReminderEmailDelivery(dedupeKey, result.deliveryState);
+      if (result.deliveryState === 'sent') {
+        toast.success('Đã gửi email nhắc việc.', { id: `email-delivery-${dedupeKey}` });
+      } else {
+        toast.error(result.deliveryState === 'unknown'
+          ? 'Chưa xác nhận được email nhắc việc. Kiểm tra thư đã gửi trước khi thử lại.'
+          : 'Email nhắc việc chưa gửi được. Kiểm tra Cài đặt → Gửi mail.',
+          { id: `email-delivery-${dedupeKey}`, duration: 12000 });
+      }
+    } catch {
+      recordReminderEmailDelivery(dedupeKey, 'unknown');
+      toast.error('Chưa xác nhận được email nhắc việc. Không tự động gửi lại.');
     }
   }
 
@@ -786,9 +818,10 @@ class ReminderService {
     const titlePrefix = isOverdue ? 'Nhắc nhở quá hạn: ' : 'Nhắc nhở: ';
     const LOCKED_NOTE_MASK = '[Ghi chú đã khóa bằng mã PIN]';
     const plainContent = note.isLocked ? LOCKED_NOTE_MASK : stripHtmlToText(note.content);
+    const safeNoteTitle = note.isLocked ? LOCKED_NOTE_MASK : (note.title || 'Ghi chú công việc');
 
     // 1. Desktop Notification
-    const noteNotifTitle = `${titlePrefix}${note.title || 'Ghi chú công việc'}`;
+    const noteNotifTitle = `${titlePrefix}${safeNoteTitle}`;
     const noteNotifBody = note.isLocked
       ? LOCKED_NOTE_MASK
       : plainContent
@@ -830,7 +863,7 @@ class ReminderService {
               {isOverdue ? 'Đã quá hạn' : 'Đến giờ nhắc hẹn'}
             </span>
             <p className="font-bold text-[14px] text-[#1d1d1f] dark:text-[#f5f5f7] tracking-[-0.015em] leading-snug truncate">
-              {note.title || 'Ghi chú công việc'}
+              {safeNoteTitle}
             </p>
             <p className="text-[12px] font-medium text-[#6e6e73] dark:text-[#98989d] leading-snug truncate">
               {plainContent ? plainContent.slice(0, 60) : 'Nhấp để mở xem chi tiết công việc'}
@@ -859,21 +892,15 @@ class ReminderService {
 
     // 3. Automated Email Notification
     const targetEmail = (note.reminderEmail && note.reminderEmail.trim()) || this.getPreferredEmail();
-    if (note.reminderNotifyEmail && targetEmail) {
-      this.sendAutomatedEmail({
+    if (note.reminderNotifyEmail) {
+      void this.sendTrackedReminderEmail(dedupeKey, {
         to: targetEmail,
-        subject: `${titlePrefix}${note.title || 'Ghi chú công việc'}`,
+        subject: `${titlePrefix}${safeNoteTitle}`,
         content: plainContent ? plainContent.slice(0, 500) : 'Đã đến thời gian nhắc nhở công việc bạn đã hẹn.',
-        noteTitle: note.title || 'Ghi chú công việc',
+        noteTitle: safeNoteTitle,
         dueAt: note.reminderAt || undefined,
         mailType: isOverdue ? 'overdue_urgent' : 'note_reminder',
         meta: { category: 'Ghi chú nhanh', priority: isOverdue ? 'urgent' : 'normal' },
-      }).then((res) => {
-        if (res.success) {
-          toast.success(`Đã gửi email nhắc việc tới ${targetEmail}`, { id: `email-sent-${note.id}` });
-        }
-      }).catch((err) => {
-        console.warn('Auto send note reminder email failed:', err);
       });
     }
   }
@@ -894,12 +921,13 @@ class ReminderService {
 
     const titlePrefix = isOverdue ? 'Nhắc việc quá hạn: ' : 'Nhắc việc: ';
     const safeTaskText = note.isLocked ? '[Ghi chú đã khóa bằng mã PIN]' : task.taskText;
+    const safeNoteTitle = note.isLocked ? '[Ghi chú đã khóa bằng mã PIN]' : (note.title || 'Ghi chú công việc');
 
     // 1. Desktop Notification
     const taskNotifTitle = `${titlePrefix}${safeTaskText}`;
     const taskNotifBody = note.isLocked
       ? '[Ghi chú đã khóa bằng mã PIN]'
-      : `Ghi chú: "${note.title || 'Ghi chú mới'}" • ${isOverdue ? 'Đầu việc này đã quá hạn!' : 'Đã đến giờ thực hiện.'}`;
+      : `Ghi chú: "${safeNoteTitle}" • ${isOverdue ? 'Đầu việc này đã quá hạn!' : 'Đã đến giờ thực hiện.'}`;
     if (note.reminderNotifyDesktop !== false && 'Notification' in window && Notification.permission === 'granted') {
       try {
         const notif = new Notification(taskNotifTitle, {
@@ -939,7 +967,7 @@ class ReminderService {
               {safeTaskText}
             </p>
             <p className="text-[12px] font-medium text-[#6e6e73] dark:text-[#98989d] leading-snug truncate">
-              Trong: {note.title || 'Ghi chú mới'}
+              Trong: {safeNoteTitle}
             </p>
           </div>
           <div className="flex items-center shrink-0 pl-1">
@@ -965,24 +993,18 @@ class ReminderService {
 
     // 3. Automated Email Notification
     const targetEmail = (note.reminderEmail && note.reminderEmail.trim()) || this.getPreferredEmail();
-    if (note.reminderNotifyEmail && targetEmail) {
-      this.sendAutomatedEmail({
+    if (note.reminderNotifyEmail) {
+      void this.sendTrackedReminderEmail(dedupeKey, {
         to: targetEmail,
         subject: `${titlePrefix}${safeTaskText}`,
         content: note.isLocked
           ? '[Ghi chú đã khóa bằng mã PIN] - Vui lòng mở Buyo và nhập mã PIN để xem chi tiết đầu việc.'
-          : `Mục việc: "${task.taskText}" trong ghi chú "${note.title || 'Ghi chú công việc'}" đã đến hạn hoàn thành.`,
-        noteTitle: note.title || 'Ghi chú công việc',
+          : `Mục việc: "${task.taskText}" trong ghi chú "${safeNoteTitle}" đã đến hạn hoàn thành.`,
+        noteTitle: safeNoteTitle,
         taskText: safeTaskText,
         dueAt: task.reminderAt || undefined,
         mailType: isOverdue ? 'overdue_urgent' : 'task_reminder',
         meta: { category: 'Đầu việc ghi chú', priority: isOverdue ? 'urgent' : 'high' },
-      }).then((res) => {
-        if (res.success) {
-          toast.success(`Đã gửi email nhắc việc tới ${targetEmail}`, { id: `email-sent-task-${task.id}` });
-        }
-      }).catch((err) => {
-        console.warn('Auto send task reminder email failed:', err);
       });
     }
   }
@@ -1141,11 +1163,11 @@ class ReminderService {
     );
 
     const targetEmail = (settings.recipientEmail && settings.recipientEmail.trim()) || this.getPreferredEmail();
-    if (settings.notifyEmail && targetEmail) {
+    if (settings.notifyEmail) {
       const folderName = po.folderId
         ? usePOStore.getState().folders.find((f) => f.id === po.folderId)?.name
         : undefined;
-      void this.sendAutomatedEmail({
+      void this.sendTrackedReminderEmail(dedupeKey, {
         to: targetEmail,
         subject: `[Buyo PO] ${heading}`,
         content: `Đơn mua hàng ${cleanPoNumber} (${po.vendorName}) có lịch giao hàng ngày ${formatISODateVi(po.deliveryDate)}. Tổng ${po.items.length} mặt hàng, giá trị ${Math.round(po.grandTotal || 0).toLocaleString('vi-VN')} ₫. Vui lòng kiểm tra hàng thực tế đã về kho chưa và cập nhật trạng thái trên Buyo.`,
@@ -1158,7 +1180,7 @@ class ReminderService {
           itemCount: po.items.length,
           priority: 'high',
         },
-      }).catch(() => {});
+      });
     }
   }
 
@@ -1243,11 +1265,11 @@ class ReminderService {
     );
 
     const targetEmail = (settings.recipientEmail && settings.recipientEmail.trim()) || this.getPreferredEmail();
-    if (settings.notifyEmail && targetEmail) {
+    if (settings.notifyEmail) {
       const lines = overdueList
         .map((p) => `- ${stripPOPrefix(p.poNumber)} | ${p.vendorName} | Hạn giao: ${formatISODateVi(p.deliveryDate)} | ${Math.round(p.grandTotal || 0).toLocaleString('vi-VN')} ₫`)
         .join('\n');
-      void this.sendAutomatedEmail({
+      void this.sendTrackedReminderEmail(dedupeKey, {
         to: targetEmail,
         subject: `[Buyo PO] ${heading}`,
         content: `Danh sách ${count} đơn mua hàng đã quá ngày giao dự kiến nhưng chưa xác nhận nhận hàng:\n${lines}`,
@@ -1255,7 +1277,7 @@ class ReminderService {
         dueAt: todayISO,
         mailType: 'summary_digest',
         meta: { category: 'Tổng hợp PO quá hạn', itemCount: count, priority: 'urgent' },
-      }).catch(() => {});
+      });
     }
   }
 }

@@ -1282,15 +1282,23 @@ async function runTests() {
       assert.strictEqual(restrictedOpenAi.provider, 'openai');
       assert.strictEqual(restrictedOpenAi.status, 'active');
 
-      // 23c. Ambiguous sk- race: Qwen CN wins and persists resolvedBaseUrl
+      // 23c. Ambiguous key must not reach ANY provider until explicitly selected.
+      const discoveryHosts = [];
       globalThis.fetch = async (url) => {
+        discoveryHosts.push(new URL(String(url)).hostname);
         if (String(url).startsWith('https://dashscope.aliyuncs.com/compatible-mode/v1/models')) {
           return new Response(JSON.stringify({ data: [{ id: 'qwen-plus' }, { id: 'qwen-max' }] }), { status: 200 });
         }
         return new Response(JSON.stringify({ error: { message: 'Unauthorized' } }), { status: 401 });
       };
-      const qwenCn = await discoverApiKeyOnServer({ apiKey: 'sk-ambiguous-qwen-cn-fixture12345' });
-      assert.strictEqual(qwenCn.matched, true, 'Qwen CN regional endpoint must win ambiguous sk- race');
+      const ambiguousKey = ['sk', 'ambiguous-qwen-cn-fixture12345'].join('-');
+      const unspecified = await discoverApiKeyOnServer({ apiKey: ambiguousKey });
+      assert.strictEqual(unspecified.matched, false);
+      assert.strictEqual(unspecified.provider, null);
+      assert.strictEqual(discoveryHosts.length, 0, 'Ambiguous credentials must not leave the server');
+      const qwenCn = await discoverApiKeyOnServer({ apiKey: ambiguousKey, provider: 'qwen' });
+      assert.ok(discoveryHosts.every((host) => ['dashscope.aliyuncs.com', 'dashscope-intl.aliyuncs.com'].includes(host)));
+      assert.strictEqual(qwenCn.matched, true, 'Explicitly selected Qwen CN regional endpoint must win');
       assert.strictEqual(qwenCn.provider, 'qwen');
       assert.strictEqual(
         qwenCn.resolvedBaseUrl,
@@ -1330,6 +1338,34 @@ async function runTests() {
       assert.strictEqual(capturedBodies[0].max_tokens, undefined, 'gpt-5-mini must omit max_tokens');
       assert.strictEqual(capturedBodies[0].temperature, undefined, 'gpt-5-mini must omit temperature');
       assert.strictEqual(capturedBodies[1].response_format, undefined, 'Retry must strip rejected response_format');
+
+      // 23e. A lost response can already have generated/billed output. Never send another
+      // provider request or model fallback after this ambiguous result (mocked network only).
+      let ambiguousPostCount = 0;
+      globalThis.fetch = async (_url, init) => {
+        if (init?.method === 'POST') ambiguousPostCount += 1;
+        throw new TypeError('Failed to fetch after request dispatch');
+      };
+      let uncertainOutput;
+      const uncertainResponse = {
+        locals: {},
+        setHeader() {},
+        status(code) { this.statusCode = code; return this; },
+        json(body) { uncertainOutput = body; return this; },
+        end() { return this; },
+      };
+      await handleApiRequest({
+        method: 'POST', url: '/api/ai/writing-tool',
+        headers: { origin: 'https://buyo-studio.vercel.app', 'content-type': 'application/json' },
+        socket: { remoteAddress: '127.0.0.2' },
+        body: { text: 'Synthetic note', action: 'proofread', credentials: [
+          { key: ['sk', 'proj', 'testFixtureAlpha12345'].join('-'), provider: 'openai', model: 'gpt-5-mini' },
+          { key: ['sk', 'proj', 'testFixtureBeta12345'].join('-'), provider: 'openai', model: 'gpt-5-mini' },
+        ] },
+      }, uncertainResponse);
+      assert.strictEqual(uncertainResponse.statusCode, 503);
+      assert.strictEqual(uncertainOutput.errorCode, 'OUTCOME_UNCERTAIN');
+      assert.strictEqual(ambiguousPostCount, 1, 'Ambiguous outcome must never trigger another provider POST');
     } finally {
       globalThis.fetch = origGlobalFetch;
     }

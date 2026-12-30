@@ -1,3 +1,4 @@
+import { purgeAppShellCaches } from '@/lib/swUpdate';
 import React, { useState, useRef, useEffect, useLayoutEffect, useCallback, useDeferredValue } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { createPortal } from 'react-dom';
@@ -681,10 +682,7 @@ export const AppShell: React.FC = () => {
       if (typeof sessionStorage !== 'undefined') {
         sessionStorage.clear();
       }
-      if (typeof caches !== 'undefined' && typeof caches.keys === 'function') {
-        const keys = await caches.keys();
-        await Promise.all(keys.map((k) => caches.delete(k).catch(() => false)));
-      }
+      await purgeAppShellCaches();
       if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
         const regs = await navigator.serviceWorker.getRegistrations().catch(() => []);
         await Promise.all(

@@ -9,6 +9,8 @@ import { Input } from '@/components/ui/input';
 import { zIndexTokens } from '@/lib/designTokens';
 import type { POProjectFolder, PurchaseOrderItem, PurchaseOrderRecord } from '@/types/po';
 import toast from 'react-hot-toast';
+import { getVietnamTodayISO, normalizeVietnameseDate } from '@/services/poDateUtils';
+import { buildManualPOItems, draftFromPOItem, draftManualSubtotal, type DraftItemRow } from './poManualItems';
 
 interface POManualFormModalProps {
   isOpen: boolean;
@@ -29,15 +31,6 @@ interface POManualFormModalProps {
     trackingNote?: string;
     folderId?: string | null;
   }) => Promise<void>;
-}
-
-interface DraftItemRow {
-  id: string;
-  internalCode: string;
-  itemName: string;
-  uom: string;
-  qtyOrdered: string;
-  unitPriceBeforeVat: string;
 }
 
 const createEmptyRow = (): DraftItemRow => ({
@@ -65,8 +58,8 @@ export const POManualFormModal: React.FC<POManualFormModalProps> = ({
   const [poNumber, setPoNumber] = useState('');
   const [vendorName, setVendorName] = useState('');
   const [storeCode, setStoreCode] = useState('');
-  const [orderDate, setOrderDate] = useState(() => new Date().toISOString().slice(0, 10));
-  const [deliveryDate, setDeliveryDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [orderDate, setOrderDate] = useState(() => getVietnamTodayISO());
+  const [deliveryDate, setDeliveryDate] = useState(() => getVietnamTodayISO());
   const [manualTotal, setManualTotal] = useState('');
   const [trackingNote, setTrackingNote] = useState('');
   const [folderId, setFolderId] = useState<string>('__none__');
@@ -79,25 +72,17 @@ export const POManualFormModal: React.FC<POManualFormModalProps> = ({
       setPoNumber(editingOrder.poNumber || '');
       setVendorName(editingOrder.vendorName || '');
       setStoreCode(editingOrder.branchCode || '');
-      setOrderDate(editingOrder.documentDate || new Date().toISOString().slice(0, 10));
-      setDeliveryDate(editingOrder.deliveryDate || new Date().toISOString().slice(0, 10));
-      setManualTotal(editingOrder.grandTotal > 0 ? String(editingOrder.grandTotal) : '');
+      setOrderDate(editingOrder.documentDate || getVietnamTodayISO());
+      setDeliveryDate(editingOrder.deliveryDate || getVietnamTodayISO());
+      setManualTotal(Number.isFinite(editingOrder.grandTotal) ? String(editingOrder.grandTotal) : '');
       setTrackingNote(editingOrder.trackingNote || '');
       setFolderId(editingOrder.folderId || '__none__');
       setRows(
         editingOrder.items.length > 0
-          ? editingOrder.items.map((it, idx) => ({
-              id: `edit-${idx}-${it.internalCode || idx}`,
-              internalCode: it.internalCode || '',
-              itemName: it.itemName || '',
-              uom: it.uom || 'Cái',
-              qtyOrdered: String(it.qtyOrdered || 1),
-              unitPriceBeforeVat: String(it.unitPriceBeforeVat || 0),
-            }))
-          : [createEmptyRow()]
+          ? editingOrder.items.map(draftFromPOItem) : [createEmptyRow()]
       );
     } else {
-      const today = new Date().toISOString().slice(0, 10);
+      const today = getVietnamTodayISO();
       setPoNumber('');
       setVendorName('');
       setStoreCode('');
@@ -110,15 +95,11 @@ export const POManualFormModal: React.FC<POManualFormModalProps> = ({
     }
   }, [isOpen, editingOrder, defaultFolderId]);
 
-  const computedItemsTotal = rows.reduce((sum, row) => {
-    const qty = Number(row.qtyOrdered) || 0;
-    const price = Number(row.unitPriceBeforeVat) || 0;
-    return sum + Math.round(qty * price);
-  }, 0);
+  const computedItemsTotal = draftManualSubtotal(rows);
 
-  const parsedManualTotal = Number(manualTotal.replace(/[^\d.-]/g, '')) || 0;
+  const parsedManualTotal = Number(manualTotal) || 0;
 
-  const handleRowChange = (id: string, field: keyof DraftItemRow, value: string) => {
+  const handleRowChange = (id: string, field: Exclude<keyof DraftItemRow, 'id' | 'original'>, value: string) => {
     setRows((prev) => prev.map((r) => (r.id === id ? { ...r, [field]: value } : r)));
   };
 
@@ -147,29 +128,22 @@ export const POManualFormModal: React.FC<POManualFormModalProps> = ({
       return;
     }
 
-    const items: PurchaseOrderItem[] = rows
-      .filter((r) => r.itemName.trim() || r.internalCode.trim())
-      .map((r, idx) => {
-        const qtyOrdered = Math.max(0, Number(r.qtyOrdered) || 0);
-        const unitPriceBeforeVat = Math.max(0, Number(r.unitPriceBeforeVat) || 0);
-        const lineTotalBeforeVat = Math.round(qtyOrdered * unitPriceBeforeVat);
-        return {
-          lineNo: idx + 1,
-          internalCode: r.internalCode.trim(),
-          barcode: '',
-          itemName: r.itemName.trim() || r.internalCode.trim(),
-          qtyOrdered: qtyOrdered || 1,
-          qtyReceived: editingOrder?.items[idx]?.qtyReceived ?? null,
-          uom: r.uom.trim() || 'Cái',
-          unitPriceBeforeVat,
-          discountPct: 0,
-          unitPriceAfterDiscount: unitPriceBeforeVat,
-          vatPct: 0,
-          lineTotalBeforeVat,
-        };
-      });
-
-    const grandTotal = parsedManualTotal > 0 ? parsedManualTotal : computedItemsTotal;
+    if (!normalizeVietnameseDate(deliveryDate) || (orderDate && !normalizeVietnameseDate(orderDate))) {
+      toast.error('Ngày chứng từ hoặc ngày giao không hợp lệ.');
+      return;
+    }
+    let items: PurchaseOrderItem[];
+    try {
+      items = buildManualPOItems(rows);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Dòng mặt hàng không hợp lệ.');
+      return;
+    }
+    if (manualTotal.trim() !== '' && (!Number.isFinite(Number(manualTotal)) || Number(manualTotal) < 0)) {
+      toast.error('Tổng giá trị PO không hợp lệ.');
+      return;
+    }
+    const grandTotal = manualTotal.trim() !== '' ? parsedManualTotal : computedItemsTotal;
 
     try {
       setSaving(true);

@@ -5,8 +5,33 @@ import path from 'path';
 import fs from 'fs';
 import crypto from 'crypto';
 
+// Collect Vite's actual emitted entry/static dependency graph and the lock screen.
+// Optional routes, notes, OCR models and previews remain warm-on-use to bound
+// installation bandwidth and CacheStorage pressure.
+let serviceWorkerCoreAssets: string[] = [];
 const stampServiceWorkerBuildId = {
   name: 'stamp-service-worker-build-id',
+  generateBundle(_options: unknown, bundle: Record<string, any>) {
+    const files = new Set<string>();
+    const visited = new Set<string>();
+    const visit = (fileName: string) => {
+      if (visited.has(fileName)) return;
+      visited.add(fileName);
+      const output = bundle[fileName];
+      if (!output || output.type !== 'chunk') return;
+      files.add('/' + fileName);
+      for (const css of output.viteMetadata?.importedCss || []) files.add('/' + css);
+      for (const imported of output.imports || []) visit(imported);
+    };
+    for (const [fileName, output] of Object.entries(bundle)) {
+      if (output.type !== 'chunk') continue;
+      const facade = String(output.facadeModuleId || '').replace(/\\/g, '/');
+      if (output.isEntry || /\/LocalLockScreen\.tsx$/.test(facade)) {
+        visit(fileName);
+      }
+    }
+    serviceWorkerCoreAssets = [...files].sort();
+  },
   closeBundle() {
     const distDir = path.resolve(import.meta.dirname, 'dist');
     const swPath = path.join(distDir, 'sw.js');
@@ -14,7 +39,12 @@ const stampServiceWorkerBuildId = {
     const rawIndex = fs.existsSync(indexPath) ? fs.readFileSync(indexPath, 'utf8') : '';
     const rawSw = fs.existsSync(swPath) ? fs.readFileSync(swPath, 'utf8') : '';
     if (!rawIndex && !rawSw) return;
-    const seed = `${rawIndex}\n${rawSw}` || String(Date.now());
+    // Include HTML-declared stylesheet and module preload assets as a safety net.
+    for (const match of rawIndex.matchAll(/(?:src|href)=["'](\/assets\/[^"'?#]+)["']/g)) {
+      if (!serviceWorkerCoreAssets.includes(match[1])) serviceWorkerCoreAssets.push(match[1]);
+    }
+    serviceWorkerCoreAssets.sort();
+    const seed = `${rawIndex}\n${rawSw}\n${JSON.stringify(serviceWorkerCoreAssets)}` || String(Date.now());
     const buildId = crypto.createHash('sha256').update(seed).digest('hex').slice(0, 12);
     const appOrigin = (
       process.env.VITE_PUBLIC_APP_URL ||
@@ -27,7 +57,7 @@ const stampServiceWorkerBuildId = {
       fs.writeFileSync(indexPath, stampedIndex, 'utf8');
     }
     if (rawSw) {
-      fs.writeFileSync(swPath, rawSw.replace(/__BUILD_ID__/g, buildId), 'utf8');
+      fs.writeFileSync(swPath, rawSw.replace(/__BUILD_ID__/g, buildId).replace('/* __PRECACHE_ASSETS__ */ []', JSON.stringify(serviceWorkerCoreAssets)), 'utf8');
     }
     fs.writeFileSync(
       path.join(distDir, 'version.json'),

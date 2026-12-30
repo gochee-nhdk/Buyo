@@ -11,7 +11,7 @@ import {
 } from './backupService.js';
 import { scrubSensitivePasswordsFromPayload } from './localFolderBackup.js';
 import { isRasterImageAttachment, noteService } from './noteService.js';
-import { cryptoService, sha256HexBytes, bytesToBase64 } from './cryptoService.js';
+import { cryptoService, sha256HexBytes, bytesToBase64, base64ToBytes } from './cryptoService.js';
 import {
   sanitizeCompanyProfile,
   hasCompanyProfile,
@@ -97,6 +97,7 @@ interface MockDbState {
 function installInMemoryIndexedDB() {
   const databases = new Map<string, MockDbState>();
   let injectQuotaErrorOnStore: string | null = null;
+  let quotaFaultHits = 0;
 
   const cloneValue = (val: any): any => {
     if (val === null || val === undefined || typeof val !== 'object') return val;
@@ -250,6 +251,7 @@ function installInMemoryIndexedDB() {
             put(value: any, explicitKey?: string) {
               return makeReq((req) => {
                 if (injectQuotaErrorOnStore && injectQuotaErrorOnStore === name) {
+                  quotaFaultHits++;
                   const err = new DOMException('Simulated QuotaExceededError', 'QuotaExceededError');
                   throw err;
                 }
@@ -354,6 +356,7 @@ function installInMemoryIndexedDB() {
     setQuotaFault(storeName: string | null) {
       injectQuotaErrorOnStore = storeName;
     },
+    getQuotaFaultHits: () => quotaFaultHits,
     restore() {
       closeDatabaseConnection();
       (globalThis as any).indexedDB = prevIdb;
@@ -361,7 +364,7 @@ function installInMemoryIndexedDB() {
   };
 }
 
-function installMockLocalStorage(options?: { failOnKey?: () => string | null }) {
+function installMockLocalStorage(options?: { failOnKey?: () => string | null; onFault?: () => void }) {
   const store = new Map<string, string>();
   const prev = (globalThis as any).localStorage;
   (globalThis as any).localStorage = {
@@ -372,6 +375,7 @@ function installMockLocalStorage(options?: { failOnKey?: () => string | null }) 
     getItem: (k: string) => (store.has(k) ? store.get(k)! : null),
     setItem: (k: string, v: string) => {
       if (options?.failOnKey && options.failOnKey() === k) {
+        options.onFault?.();
         throw new DOMException('Simulated localStorage QuotaExceededError', 'QuotaExceededError');
       }
       store.set(k, String(v));
@@ -390,6 +394,32 @@ function installMockLocalStorage(options?: { failOnKey?: () => string | null }) 
 }
 
 async function runTests() {
+  const binaryFixture = Uint8Array.from({ length: 200003 }, (_, i) => (i * 71 + 13) % 256);
+  const binaryEncoded = bytesToBase64(binaryFixture);
+  const binarySha = await sha256HexBytes(binaryFixture);
+  assert(await sha256HexBytes(base64ToBytes(binaryEncoded)) === binarySha,
+    'BKP-01: Large base64 round trip preserves every byte');
+  const nativeBase64Descriptor = Object.getOwnPropertyDescriptor(Uint8Array, 'fromBase64');
+  const nativeEncodeDescriptor = Object.getOwnPropertyDescriptor(Uint8Array.prototype, 'toBase64');
+  try {
+    Object.defineProperty(Uint8Array, 'fromBase64', { configurable: true, value: undefined });
+    Object.defineProperty(Uint8Array.prototype, 'toBase64', { configurable: true, value: undefined });
+    assert(bytesToBase64(binaryFixture) === binaryEncoded && await sha256HexBytes(base64ToBytes(binaryEncoded)) === binarySha &&
+      await sha256HexBytes(base64ToBytes(binaryEncoded.replace(/.{1000}/g, '$&\n'))) === binarySha &&
+      base64ToBytes('YQ').length === 1,
+      'BKP-02: Chunked legacy decode handles boundaries, padding, whitespace and unpadded base64');
+    let invalidRejected = false;
+    try {
+      base64ToBytes('AQ==AAAA');
+    } catch { invalidRejected = true; }
+    assert(invalidRejected, 'BKP-03: Chunked decode rejects invalid internal base64 padding');
+  } finally {
+    if (nativeBase64Descriptor) Object.defineProperty(Uint8Array, 'fromBase64', nativeBase64Descriptor);
+    else Reflect.deleteProperty(Uint8Array, 'fromBase64');
+    if (nativeEncodeDescriptor) Object.defineProperty(Uint8Array.prototype, 'toBase64', nativeEncodeDescriptor);
+    else Reflect.deleteProperty(Uint8Array.prototype, 'toBase64');
+  }
+
   console.log('=== BACKUP & RESTORE COMPREHENSIVE SECURITY, INTEGRITY & REAL-IDB TESTS ===\n');
 
   // 1. Adversarial HTML / XSS / SVG / MathML / Data-URI / CSS Sanitization for Notes
@@ -714,7 +744,13 @@ async function runTests() {
 
   let lsFaultKey: string | null = null;
   const mockIdb = installInMemoryIndexedDB();
-  const mockLs = installMockLocalStorage({ failOnKey: () => lsFaultKey });
+  let rollbackFaultStore: string | null = null;
+  const mockLs = installMockLocalStorage({
+    failOnKey: () => lsFaultKey,
+    onFault: () => {
+      if (rollbackFaultStore) mockIdb.setQuotaFault(rollbackFaultStore);
+    },
+  });
 
   try {
     await wipeVaultKeys();
@@ -1101,12 +1137,37 @@ async function runTests() {
       '20.1: Corrupted per-blob SHA-256 hash rejected cleanly with zero mutation to existing workspace'
     );
 
+    // A manifest-compatible array count is not enough if one record is malformed.
+    const malformed = JSON.parse(corruptedBlobPayload);
+    delete malformed.poFiles[0].dataBase64;
+    const malformedString = JSON.stringify(malformed);
+    const malformedRes = await backupService.importFullBackup(
+      { header: { ...badBlobFile.header, checksum: await cryptoService.sha256(malformedString) }, payload: malformedString },
+      { conflictStrategy: 'replace', skipPreRestoreSnapshot: true }
+    );
+    assert(
+      !malformedRes.success && malformedRes.recoveryStatus === 'unchanged' &&
+        Boolean(malformedRes.errors[0]?.includes('thiếu dữ liệu nhị phân')) &&
+        (await idbGetAll<any>(STORES.LINKS)).some((l) => l.id === 'link_1'),
+      '20.2: Current manifest-compatible malformed PO attachment is rejected before any store write'
+    );
+    malformed.manifest.customTemplates = { total: 1 };
+    malformed.customNoteTemplates = [];
+    const wrongManifestString = JSON.stringify(malformed);
+    const wrongManifestRes = await backupService.importFullBackup(
+      { header: { ...badBlobFile.header, checksum: await cryptoService.sha256(wrongManifestString) }, payload: wrongManifestString },
+      { conflictStrategy: 'replace', skipPreRestoreSnapshot: true }
+    );
+    assert(!wrongManifestRes.success && wrongManifestRes.errors[0]?.includes('mẫu ghi chú') === true,
+      '20.3: Manifest template count cannot silently diverge from the actual backup payload');
+
     // 21. Simulated Mid-Import QuotaExceededError -> Atomic Rollback + Disk Safety Snapshot + Zero Vault RAM Poisoning!
     const beforeFaultStores = await idbSnapshotAllStores();
     const beforeFaultKeys = getCachedLocalSecret('fm_gemini_api_keys_pool');
     const beforeFaultSmtp = getCachedLocalSecret('fm_user_smtp_vault');
 
     // 21a: Fault DURING single atomic IDB transaction (on STORES.PO_FILES)
+    const quotaHitsBefore = mockIdb.getQuotaFaultHits();
     mockIdb.setQuotaFault(STORES.PO_FILES);
     const idbQuotaRes = await backupService.importFullBackup(
       makeMockFile(exportedJson, undefined, 'fault.buyobackup'),
@@ -1120,8 +1181,12 @@ async function runTests() {
     mockIdb.setQuotaFault(null);
 
     assert(
-      idbQuotaRes.success === false && Boolean(idbQuotaRes.errors[0]?.includes('QuotaExceededError')),
-      '21.1a: Mid-IDB QuotaExceededError reported clearly'
+      idbQuotaRes.success === false &&
+        idbQuotaRes.recoveryStatus === 'unchanged' &&
+        Boolean(idbQuotaRes.errors[0]?.includes('QuotaExceededError')) &&
+        mockIdb.getQuotaFaultHits() === quotaHitsBefore + 1 &&
+        !idbQuotaRes.errors.some((error) => error.includes('Lỗi hoàn tác dữ liệu')),
+      '21.1a: Mid-IDB QuotaExceededError aborts once, with no quota-failing redundant rollback'
     );
     assert(
       Boolean(idbQuotaRes.preRestoreSnapshotId) &&
@@ -1129,13 +1194,26 @@ async function runTests() {
       '21.1b: Disk-backed pre-restore safety snapshot saved into FM_AUTO_SNAPSHOTS_DB before mutating'
     );
     const afterIdbFaultStores = await idbSnapshotAllStores();
+    const snapshotDigest = async (records: Record<string, unknown[]>) => {
+      const result: Record<string, unknown[]> = {};
+      for (const [name, items] of Object.entries(records)) {
+        result[name] = await Promise.all(items.map(async (item) => {
+          const normalized: Record<string, unknown> = {};
+          for (const [key, value] of Object.entries(item as Record<string, unknown>)) {
+            normalized[key] = value instanceof Blob ? await sha256HexBytes(new Uint8Array(await value.arrayBuffer())) : value;
+          }
+          return normalized;
+        }));
+      }
+      return JSON.stringify(result);
+    };
+    const beforeFaultDigest = await snapshotDigest(beforeFaultStores);
     assert(
-      afterIdbFaultStores[STORES.LINKS].length === beforeFaultStores[STORES.LINKS].length &&
-        afterIdbFaultStores[STORES.PO_FILES].length === beforeFaultStores[STORES.PO_FILES].length &&
+      await snapshotDigest(afterIdbFaultStores) === beforeFaultDigest &&
         getCachedLocalSecret('fm_gemini_api_keys_pool') === beforeFaultKeys &&
         !getCachedLocalSecret('fm_gemini_api_keys_pool').startsWith(VAULT_V2_PREFIX) &&
         getCachedLocalSecret('fm_user_smtp_vault') === beforeFaultSmtp,
-      '21.1c: Atomic IDB rollback preserves all 8 stores AND vault RAM cache (zero fmv2: poisoning!)'
+      '21.1c: Aborted IDB transaction preserves all 9 stores, Blob digests and vault RAM cache'
     );
 
     // 21b: Fault AFTER IDB commit (during localStorage write) -> restoreWorkspaceSnapshot rolls back ALL 8 IDB stores + localStorage + vault RAM!
@@ -1154,13 +1232,89 @@ async function runTests() {
 
     assert(
       postIdbFaultRes.success === false &&
+        postIdbFaultRes.recoveryStatus === 'restored' &&
         Boolean(postIdbFaultRes.errors[0]?.includes('QuotaExceededError')) &&
         getCachedLocalSecret('fm_gemini_api_keys_pool') === beforeFaultKeys &&
         !getCachedLocalSecret('fm_gemini_api_keys_pool').startsWith(VAULT_V2_PREFIX) &&
         getCachedLocalSecret('fm_user_smtp_vault') === beforeFaultSmtp &&
-        (await idbGetAll<StoredPOFile>(STORES.PO_FILES)).length === beforeFaultStores[STORES.PO_FILES].length,
-      '21.2: Post-IDB QuotaExceededError triggers full atomic rollback of IDB + localStorage + clean rehydrateUnlockedCache()'
+        await snapshotDigest(await idbSnapshotAllStores()) === beforeFaultDigest,
+      '21.2: Post-IDB QuotaExceededError triggers exact rollback of all 9 stores and vault cache'
     );
+
+    // A second failure DURING recovery must not claim the original state was restored.
+    lsFaultKey = 'fm_sidebar_collapsed';
+    rollbackFaultStore = STORES.PO_FILES;
+    const failedRollbackRes = await backupService.importFullBackup(
+      makeMockFile(exportedJson, undefined, 'fault3.buyobackup'),
+      {
+        conflictStrategy: 'replace',
+        restoreSettings: true,
+        restoreSecrets: true,
+        passphrase: 'UltraSecureBuyo#2026!',
+        skipPreRestoreSnapshot: true,
+      }
+    );
+    lsFaultKey = null;
+    rollbackFaultStore = null;
+    mockIdb.setQuotaFault(null);
+    assert(
+      failedRollbackRes.success === false &&
+        failedRollbackRes.recoveryStatus === 'failed' &&
+        Boolean(failedRollbackRes.errors[0]?.includes('KHÔNG thể xác nhận')) &&
+        failedRollbackRes.errors.some((error) => error.includes('Lỗi hoàn tác dữ liệu')),
+      '21.3: Failed recovery after commit is surfaced distinctly; no false preservation claim'
+    );
+    // Re-establish independent baseline for the remaining tests.
+    await idbReplaceAllStoresAtomic(beforeFaultStores);
+
+    // Estimate reports insufficient capacity before any IDB write.
+    const navBeforeQuotaTest = (globalThis as any).navigator;
+    try {
+      Object.defineProperty(globalThis, 'navigator', {
+        configurable: true,
+        value: { storage: { estimate: async () => ({ quota: 1, usage: 0 }) } },
+      });
+      const preflightResult = await backupService.importFullBackup(
+        makeMockFile(exportedJson, undefined, 'preflight.buyobackup'),
+        { conflictStrategy: 'replace', passphrase: 'UltraSecureBuyo#2026!', skipPreRestoreSnapshot: true }
+      );
+      assert(
+        !preflightResult.success &&
+          preflightResult.recoveryStatus === 'unchanged' &&
+          preflightResult.errors.some((error) => error.includes('Dung lượng trống ước tính không đủ')) &&
+          await snapshotDigest(await idbSnapshotAllStores()) === beforeFaultDigest,
+        '21.4: Insufficient estimated quota stops before mutating all 9 workspace stores'
+      );
+    } finally {
+      Object.defineProperty(globalThis, 'navigator', { configurable: true, value: navBeforeQuotaTest });
+    }
+
+    // Overwrite mode must not silently modify reminders or AI/SMTP secrets.
+    const safeReminder = JSON.stringify({ enabled: false, notifyEmail: false });
+    const originalReminder = mockLs.store.get('fm_po_reminder_settings_v1');
+    mockLs.store.set('fm_po_reminder_settings_v1', safeReminder);
+    const safeKeyPool = JSON.stringify([{ id: 'user-local-only', key: 'synthetic-not-used' }]);
+    await setCachedLocalSecret('fm_gemini_api_keys_pool', safeKeyPool);
+    const noSettingsRestore = await backupService.importFullBackup(
+      makeMockFile(exportedJson, undefined, 'settings-off.buyobackup'),
+      {
+        conflictStrategy: 'overwrite',
+        restoreSettings: false,
+        passphrase: 'UltraSecureBuyo#2026!',
+        skipPreRestoreSnapshot: true,
+      }
+    );
+    assert(
+      noSettingsRestore.success &&
+        !noSettingsRestore.secretsRestored &&
+        mockLs.store.get('fm_po_reminder_settings_v1') === safeReminder &&
+        getCachedLocalSecret('fm_gemini_api_keys_pool') === safeKeyPool,
+      '21.5: Overwrite with settings disabled and credentials not opted in leaves both intact'
+    );
+    await idbReplaceAllStoresAtomic(beforeFaultStores);
+    if (originalReminder !== undefined) mockLs.store.set('fm_po_reminder_settings_v1', originalReminder);
+    else mockLs.store.delete('fm_po_reminder_settings_v1');
+    await setCachedLocalSecret('fm_gemini_api_keys_pool', beforeFaultKeys);
 
     // 22. Auto-Snapshot Metadata-Only Listing + On-Demand Restore Preserving Referenced Binaries
     const latestMeta = await getLatestAutoSnapshotMeta();

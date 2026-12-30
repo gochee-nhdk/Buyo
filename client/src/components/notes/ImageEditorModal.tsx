@@ -314,6 +314,8 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
   const [isDraggingPan, setIsDraggingPan] = useState(false);
   const panDragRef = useRef<{ startX: number; startY: number; originX: number; originY: number } | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+  const savingRef = useRef(false);
+  const savedRef = useRef(false);
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
   const [confirmDiscardOpen, setConfirmDiscardOpen] = useState(false);
 
@@ -396,6 +398,11 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
   }, []);
 
   const handleRequestClose = useCallback(() => {
+    if (savingRef.current) return;
+    if (savedRef.current) {
+      onClose();
+      return;
+    }
     const liveInlineText =
       inlineTextareaRef.current?.innerText ??
       inlineTextValueRef.current ??
@@ -564,6 +571,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
       return;
     }
 
+    savedRef.current = false;
     setImgLoaded(false);
     setHasCropped(false);
     setAnnotations([]);
@@ -2408,6 +2416,8 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
 
   // Action: Save to note
   const handleSave = async () => {
+    if (savingRef.current) return;
+    savingRef.current = true;
     try {
       setIsSaving(true);
       const { nextAnnotations } = commitActiveInlineText();
@@ -2424,10 +2434,13 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
       const cleanName = originalName.replace(/\.[^/.]+$/, '') + '_edited.png';
 
       await onSave(res.dataUrl, cleanName, res.size);
+      savedRef.current = true;
+      setConfirmDiscardOpen(false);
       onClose();
     } catch (err: any) {
       toast.error(err.message || 'Lỗi khi lưu ảnh');
     } finally {
+      savingRef.current = false;
       setIsSaving(false);
     }
   };

@@ -252,6 +252,7 @@ export interface FMBackupManifest {
   attachments: { total: number; totalBytes: number };
   poOrders?: { total: number; received: number; active: number };
   poFiles?: { total: number; totalBytes: number };
+  poFolders?: { total: number };
   customTemplates?: { total: number };
   hasCompanyProfile?: boolean;
   activities: { total: number };
@@ -342,7 +343,7 @@ export interface BackupExportOptions {
 export interface BackupImportOptions {
   conflictStrategy: 'skip' | 'overwrite' | 'merge' | 'replace';
   restoreSettings?: boolean;   // default: false (safer)
-  restoreSecrets?: boolean;    // default: true when encrypted backup contains secrets
+  restoreSecrets?: boolean;    // default: false; only restore encrypted API/SMTP credentials when explicitly chosen
   passphrase?: string;         // Required if backup was encrypted
 }
 
@@ -363,6 +364,8 @@ export interface BackupImportResult {
   secretsRestored?: boolean;
   verified?: boolean;
   preRestoreSnapshotId?: string;
+  /** Recovery outcome on failed import; absent on a successful import. */
+  recoveryStatus?: 'unchanged' | 'restored' | 'failed';
   warnings?: string[];
   skipped: number;
   errors: string[];
