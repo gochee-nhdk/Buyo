@@ -174,7 +174,7 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
       const ok = await autoBackupManager.triggerSync('manual');
       await refreshStorageAndFolder();
       if (ok) {
-        toast.success('Đã tạo bản chụp tự động (mã hóa AES-GCM-256) thành công!');
+        toast.success('Dữ liệu đã có bản chụp mã hóa AES-GCM-256.');
       } else {
         toast.error('Không thể tạo bản chụp ngay lúc này.');
       }
@@ -671,6 +671,8 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
             <div role="alert" className="p-3 rounded-xl bg-rose-500/10 text-rose-700 dark:text-rose-300 text-[12.5px] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
               <span>
                 Trình duyệt đã từ chối ghi dữ liệu (QuotaExceededError), dù dung lượng hiển thị có thể còn trống.
+                {storageStatus?.quotaWriteFailures?.some((failure) => failure.store === 'snapshots') &&
+                  ' Bản chụp gần đây chưa ghi thành công; các bản chụp cũ vẫn được giữ. '}
                 Dung lượng chỉ là ước tính, không bảo đảm giao dịch ghi thành công. Hãy sao lưu dữ liệu,
                 kiểm tra ổ đĩa trống, dọn cache an toàn rồi thử lại. Không xóa ghi chú hoặc tệp gốc để vượt hạn mức.
               </span>
@@ -761,10 +763,10 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
           </div>
 
           <p className="text-[13px] text-[#86868b] dark:text-[#a1a1a6] leading-relaxed">
-            Hệ thống tự động chụp toàn bộ Links, Tài khoản, Cửa hàng, Đơn mua hàng (PO) &amp; lịch nhắc giao, Thông tin doanh nghiệp (logo &amp; MST), Ghi chú (giữ nguyên toàn bộ định dạng HTML, tiêu đề, màu chữ, bảng biểu, checklist, nhắc hẹn) và Cài đặt hệ thống mỗi khi dữ liệu thay đổi hoặc khi đóng tab, mã hóa AES-GCM-256 trong IndexedDB.
+            Hệ thống tự động chụp toàn bộ Links, Tài khoản, Cửa hàng, Đơn mua hàng (PO) &amp; lịch nhắc giao, Thông tin doanh nghiệp (logo &amp; MST), Ghi chú (giữ nguyên toàn bộ định dạng HTML, tiêu đề, màu chữ, bảng biểu, checklist, nhắc hẹn) và Cài đặt hệ thống sau khi dữ liệu thay đổi, với khoảng cách tối thiểu 5 phút giữa các lần chụp tự động, mã hóa AES-GCM-256 trong IndexedDB. Khi đóng tab, việc chụp chỉ được thực hiện nếu trình duyệt cho phép hoàn tất; dùng Tạo bản chụp ngay khi cần.
             {lastAutoBackupTime && (
               <>
-                {' '}Cập nhật gần nhất:{' '}
+                {' '}Bản chụp đã lưu gần nhất:{' '}
                 <strong className="text-[#1d1d1f] dark:text-[#f5f5f7]">
                   {lastAutoBackupTime.toLocaleString('vi-VN')}
                 </strong>
