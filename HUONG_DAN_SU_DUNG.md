@@ -205,3 +205,7 @@ Vào **Cài đặt → Sao lưu**:
 - Các tệp .doc/.ppt/.rtf đời cũ, ODT/ODS, ZIP, âm thanh/video và định dạng khác có thể giữ và tải tệp gốc nhưng không có trình xem trực tiếp tương ứng. Nếu tệp hỏng hoặc không giải mã được, app báo giới hạn hoặc giữ bản gốc thay vì hiện dữ liệu sai.
 - Nút ảnh chỉ chèn ảnh nội tuyến khi giải mã an toàn; SVG/SVGZ và các ảnh không tương thích có thể lưu ở dạng thẻ **Tệp đính kèm** để tải gốc. Ảnh nội tuyến sửa theo từng ảnh riêng; nếu mở ảnh từ thẻ tệp, chọn **Chỉnh sửa bản sao** để thêm bản sao vào ghi chú mà không sửa tệp gốc. Nếu ảnh cũ đã bị ghi đè bởi lỗi phiên bản trước, hãy phục hồi từ nguồn ảnh hoặc backup còn nguyên.
 - Xóa thẻ tài liệu chỉ gỡ đúng thẻ được chọn, không xóa ngay blob dùng chung giữa các ghi chú.
+
+### Khi trình duyệt từ chối lưu dữ liệu
+
+Hạn mức trong Cài đặt chỉ là ước tính. Một giao dịch có thể bị từ chối dù phần trăm sử dụng còn thấp. Khi có lỗi QuotaExceededError khi ghi IndexedDB, Buyo hiển thị cảnh báo trong Sao lưu và cho phép dọn cache mà không xóa bản chụp, ghi chú hoặc tệp gốc. Lỗi chỉ được gỡ khỏi trạng thái theo dõi khi có giao dịch ghi đã hoàn tất ở kho bị ảnh hưởng. Hãy xuất bản sao lưu, kiểm tra ổ đĩa và thử lưu lại; không xóa dữ liệu gốc để vượt hạn mức.

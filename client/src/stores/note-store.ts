@@ -7,7 +7,7 @@ import {
   resolveNoteBackgroundStyle,
 } from '@/types/workspace';
 import { noteService } from '@/services/noteService';
-import { getActiveUserId } from '@/services/storage/indexedDb';
+import { getActiveUserId, isQuotaExceededError } from '@/services/storage/indexedDb';
 import toast from 'react-hot-toast';
 
 interface NoteStoreState {
@@ -409,7 +409,9 @@ export const useNoteStore = create<NoteStoreState>((set, get) => ({
         }));
       }
       console.error('Failed to persist note update:', err);
-      toast.error('Không thể lưu ghi chú vào bộ nhớ trình duyệt. Vui lòng kiểm tra dung lượng trống.', {
+      toast.error(isQuotaExceededError(err)
+        ? 'Trình duyệt từ chối ghi. Dữ liệu đã lưu trước đó không bị ghi đè. Vào Cài đặt > Sao lưu để kiểm tra và dọn cache an toàn rồi thử lại.'
+        : 'Không thể lưu ghi chú vào bộ nhớ trình duyệt. Vui lòng thử lại.', {
         id: 'note-save-error',
       });
       throw err;
