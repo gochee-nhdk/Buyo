@@ -2,6 +2,7 @@
  * Service to handle Image compression, Screen Capture, and Clipboard operations for Notes
  */
 import { saveOrDownloadFile } from '../lib/platform';
+import { toSafeMediaUrl } from '../lib/htmlText';
 
 export interface ProcessedImage {
   dataUrl: string;
@@ -408,8 +409,22 @@ export const captureScreenSnapshot = async (): Promise<string | null> => {
 /**
  * Trigger download of image to local disk across Web and Tauri Desktop
  */
-export const downloadImage = (dataUrl: string, filename = 'note-image.jpg'): void => {
-  void saveOrDownloadFile({ dataUrl, filename });
+export const downloadImage = async (dataUrl: string, filename = 'note-image.jpg'): Promise<boolean> => {
+  const safeUrl = toSafeMediaUrl(dataUrl);
+  if (!safeUrl) throw new Error('Dữ liệu ảnh không hợp lệ hoặc không an toàn.');
+  if (safeUrl.startsWith('data:')) {
+    // Use the same Blob download path as document attachments; some browsers
+    // do not reliably hand off downloads from a data: URL.
+    const comma = safeUrl.indexOf(',');
+    const mimeType = safeUrl.slice(5, comma).split(';')[0];
+    const binary = atob(safeUrl.slice(comma + 1));
+    if (!binary.length) throw new Error('Ảnh không có dữ liệu để tải.');
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+    const result = await saveOrDownloadFile({ blob: new Blob([bytes], { type: mimeType }), filename });
+    return result.saved;
+  }
+  return (await saveOrDownloadFile({ url: safeUrl, filename })).saved;
 };
 
 /**

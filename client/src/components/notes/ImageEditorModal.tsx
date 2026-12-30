@@ -2455,8 +2455,13 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
       handleApplyCrop();
     }
     const filename = (image.name ? image.name.replace(/\.[^/.]+$/, '') : 'note-image') + '_markup.png';
-    downloadImage(res.dataUrl, filename);
-    toast.success('Đã tải hình ảnh đã chỉnh sửa về máy!');
+    try {
+      const started = await downloadImage(res.dataUrl, filename);
+      if (started) toast.success('Đã gửi yêu cầu tải hình ảnh đã chỉnh sửa.');
+      else toast.error('Không thể gửi yêu cầu tải ảnh.');
+    } catch {
+      toast.error('Không thể tải ảnh. Vui lòng thử lại.');
+    }
   };
 
   // Action: Copy to clipboard

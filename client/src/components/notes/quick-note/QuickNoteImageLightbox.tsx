@@ -1,4 +1,5 @@
 import React from 'react';
+import toast from 'react-hot-toast';
 import { createPortal } from 'react-dom';
 import { toSafeMediaUrl } from '@/lib/htmlText';
 import { buildSafeZaloUrl, cn } from '@/lib/utils';
@@ -324,7 +325,15 @@ export const QuickNoteImageLightbox: React.FC<QuickNoteImageLightboxProps> = ({
           {/* 5. Download Image */}
           <button
             type="button"
-            onClick={() => downloadImage(activeImg.url, activeImg.name)}
+            onClick={async () => {
+              try {
+                const started = await downloadImage(activeImg.url, activeImg.name);
+                if (started) toast.success('Đã gửi yêu cầu tải ảnh.');
+                else toast.error('Không thể gửi yêu cầu tải ảnh.');
+              } catch {
+                toast.error('Không thể tải ảnh. Vui lòng thử lại.');
+              }
+            }}
             aria-label="Tải ảnh về máy"
             className="aspect-square shrink-0 w-11 h-11 sm:w-9 sm:h-9 p-0 rounded-full flex items-center justify-center text-white/80 hover:text-white hover:bg-white/12 active:bg-white/20 active:scale-90 transition-[transform,background-color,color] duration-popover ease-spring hover:scale-105 touch-manipulation cursor-pointer"
             title="Tải ảnh về máy"
