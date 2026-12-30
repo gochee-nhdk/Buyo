@@ -1,44 +1,8 @@
 title = "Buyo Gitleaks Configuration"
+minVersion = "v8.30.1"
 
+# Use upstream detection rules. The only repository-specific suppressions are
+# individually reviewed historical fingerprints in .gitleaksignore.
+# No commit-wide, path-wide, or regex allowlists.
 [extend]
 useDefault = true
-
-[[allowlists]]
-description = "Allow synthetic test-only dummy key fixtures in automated Buyo test suites (strictly scoped to test files AND explicit synthetic patterns)"
-condition = "AND"
-paths = [
-  '''^server/src/__tests__/.*\.(test|spec)\.(js|ts)$''',
-  '''^api/__tests__/.*\.(test|spec)\.(js|cjs|ts)$''',
-  '''^client/src/services/.*\.(test|spec)\.ts$''',
-]
-regexes = [
-  '''AIzaSy(?:Fake|TEST_|PRIMARY_|SLOW_BACKUP_|FAST_BACKUP_|1234567890|UserA|UserB|Secret|Cached|Sensitive|ValidGemini|ValidKey|TestGemini|TestKey|RealKey999|StandardKey|BenchKey|DISCOVER|D1234567890|ASecretKey|TaintedSecret|PROJECT_[AB]_|ORIGINAL_KEY_|EXISTING_KEY_|NEW_VALID_KEY_|VERY_SECRET_KEY_|Abc123456|Runtime[123]|_BackupKey[12]_|_Test_Secret_Key_)[A-Za-z0-9_!@#\-]*''',
-  '''sk-(?:proj-(?:secret1234567890|secret123456|SecretOpenAI1234567890)|svcacct-(?:secret123456|testkey999)|test-custom-[A-Za-z0-9\-]+|ambiguous-qwen-cn-fixture[0-9]+|ant-api03-(?:1234567890[0-9]*|123456|xyz|xxxx|secret123456|testkey999|legacy123|valid-test-key-123456|SecretClaude123456)|or-v1-(?:abc123|SecretOpenRouter12345)|deepseek(?:-123456[0-9]*|-secret123456|1234)|generic1234567890|legacy-12345678901234567890|invalid-provider-key)''',
-  '''(?:gsk_SecretGroqKey1234567890123|xai-SecretGrokKey1234567890123|hf_SecretHuggingFace1234567890)''',
-  '''eyJhbGciOiJIUzI1NiJ9\.abc\.def''',
-  '''eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9\.(?:e30\.t-IDcSemACt8x4iTMCda8Yhe3iZaWbvV5XKSTbuAn0M|invalid\.signature)''',
-]
-
-[[allowlists]]
-description = "Allow deleted historical patch file containing synthetic test key fixtures from commit 212d02a5"
-condition = "AND"
-commits = [
-  "212d02a5603d7a65f4bf3b232731599121a5562b",
-]
-paths = [
-  '''^fm-workspace-apikey-reload-persistence-fix\.patch$''',
-]
-regexes = [
-  '''AIzaSy_BackupKey[12]_[A-Za-z0-9]+''',
-]
-
-[[allowlists]]
-description = "Allow deleted initial-commit synthetic test/doc fixtures in open-design tests and agency skill docs (commit 8198af42, audited zero real secrets)"
-condition = "AND"
-commits = [
-  "8198af421a70be40ee9378a21d54fb7a041549b0",
-]
-paths = [
-  '''^open-design/.*\.test\.tsx?$''',
-  '''^\.agents/skills/agency-.*\.md$''',
-]
