@@ -22,6 +22,7 @@ vi.mock('./storage/indexedDb', async (importOriginal) => {
     idbCount: async (name: string) => { countReads.push(name); return getStore(name).size; },
     idbGetAll: async (name: string) => { fullReads.push(name); return structuredClone([...getStore(name).values()]); },
     idbGetById: async (name: string, id: string) => structuredClone(getStore(name).get(id)),
+    idbGetManyByIds: async (name: string, ids: string[]) => ids.map(id=>structuredClone(getStore(name).get(id)??null)),
     idbPut: async (name: string, record: any) => {
       getStore(name).set(record.id, structuredClone(record));
       return record;
@@ -446,6 +447,82 @@ describe('PO edit, revision, and atomic storage integrity', () => {
     expect(failed).toMatchObject({ created: 0, updated: 0, errors: 1 });
     expect((await idbGetById<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS, initial.id))?.fileRefId).toBe(current?.fileRefId);
     expect(await idbGetAll(STORES.PO_FILES)).toHaveLength(1);
+  });
+
+  it('uses targeted reads and rejects stale undo without overwriting a later move',async()=>{
+    for(const id of ['a','b']) await idbPut(STORES.PO_FOLDERS,{id,name:id});
+    await idbPut(STORES.PURCHASE_ORDERS,record());
+    fullReads.length=0;
+    const first=await poService.movePOsToFolderWithReceipt(['record-1'],'a');
+    const second=await poService.movePOsToFolderWithReceipt(['record-1'],'b');
+    expect(first.changes[0].previousFolderId).toBeNull();
+    expect(second.changes[0].previousFolderId).toBe('a');
+    expect((await poService.movePOsToFolderWithReceipt(['record-1'],'b')).changes).toEqual([]);
+    expect(await idbGetById(STORES.PURCHASE_ORDERS,'record-1')).toEqual(second.records[0]);
+    expect(fullReads).not.toContain(STORES.PURCHASE_ORDERS);
+    await expect(poService.undoPOFolderMove(first.changes)).rejects.toThrow('cửa sổ khác');
+    expect((await idbGetById<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS,'record-1'))?.folderId).toBe('b');
+    await poService.undoPOFolderMove(second.changes);
+    expect((await idbGetById<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS,'record-1'))?.folderId).toBe('a');
+  });
+
+  it('rejects an obsolete receipt even after moving A to B and back to A in the same clock tick',async()=>{
+    for(const id of ['a','b']) await idbPut(STORES.PO_FOLDERS,{id,name:id});
+    await idbPut(STORES.PURCHASE_ORDERS,record());
+    const clock=vi.spyOn(Date,'now').mockReturnValue(Date.parse(stamp));
+    try {
+      const first=await poService.movePOsToFolderWithReceipt(['record-1'],'a');
+      await poService.movePOsToFolderWithReceipt(['record-1'],'b');
+      const latest=await poService.movePOsToFolderWithReceipt(['record-1'],'a');
+      expect(latest.records[0].updatedAt).not.toBe(first.records[0].updatedAt);
+      await expect(poService.undoPOFolderMove(first.changes)).rejects.toThrow('cửa sổ khác');
+      expect((await idbGetById<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS,'record-1'))?.folderId).toBe('a');
+    }finally{clock.mockRestore();}
+  });
+
+  it('undo restores mixed original folders atomically or preserves every record on fault/conflict',async()=>{
+    for(const id of ['a','b','c']) await idbPut(STORES.PO_FOLDERS,{id,name:id});
+    await idbPut(STORES.PURCHASE_ORDERS,record({id:'p1',folderId:'a'}));
+    await idbPut(STORES.PURCHASE_ORDERS,record({id:'p2',folderId:'b'}));
+    const receipt=await poService.movePOsToFolderWithReceipt(['p1','p2'],'c');
+    fault.atomic=true;
+    await expect(poService.undoPOFolderMove(receipt.changes)).rejects.toThrow('Injected quota failure');
+    fault.atomic=false;
+    expect((await idbGetAll<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS)).map(p=>p.folderId)).toEqual(['c','c']);
+    stores.get(STORES.PO_FOLDERS)?.delete('b');
+    await expect(poService.undoPOFolderMove(receipt.changes)).rejects.toThrow('cửa sổ khác');
+    expect((await idbGetAll<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS)).map(p=>p.folderId)).toEqual(['c','c']);
+    await idbPut(STORES.PO_FOLDERS,{id:'b',name:'b'});
+    await poService.undoPOFolderMove(receipt.changes);
+    expect((await idbGetAll<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS)).map(p=>p.folderId)).toEqual(['a','b']);
+  });
+
+  it('refuses a folder undo after a receipt or other record edit and does not recreate deleted orders',async()=>{
+    await idbPut(STORES.PO_FOLDERS,{id:'a',name:'a'});
+    await idbPut(STORES.PURCHASE_ORDERS,record());
+    const receipt=await poService.movePOsToFolderWithReceipt(['record-1'],'a');
+    const received={...receipt.records[0],trackingNote:'later edit',status:'received'};
+    await idbPut(STORES.PURCHASE_ORDERS,received);
+    await expect(poService.undoPOFolderMove(receipt.changes)).rejects.toThrow('cửa sổ khác');
+    expect(await idbGetById(STORES.PURCHASE_ORDERS,'record-1')).toEqual(received);
+    stores.get(STORES.PURCHASE_ORDERS)?.delete('record-1');
+    await expect(poService.undoPOFolderMove(receipt.changes)).rejects.toThrow('cửa sổ khác');
+    expect(await idbGetById(STORES.PURCHASE_ORDERS,'record-1')).toBeUndefined();
+  });
+
+  it('serializes receipt and folder moves without losing either, refuses failed status commits',async()=>{
+    await idbPut(STORES.PO_FOLDERS,{id:'a',name:'a'});
+    const po=record();
+    await idbPut(STORES.PURCHASE_ORDERS,po);
+    await Promise.all([poService.markReceived(po.id,'received QA'),poService.batchAssignPOsToFolder([po.id],'a')]);
+    const committed=await idbGetById<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS,po.id);
+    expect(committed).toMatchObject({status:'received',folderId:'a',trackingNote:'received QA'});
+    expect(committed?.items.map(it=>it.qtyReceived)).toEqual(po.items.map(it=>it.qtyOrdered));
+    usePOStore.setState({orders:[committed!],urgentCount:0});
+    fault.atomic=true;
+    await expect(usePOStore.getState().toggleUnreceivedChecked(po.id,true)).rejects.toThrow('Injected quota failure');
+    expect(usePOStore.getState().orders).toEqual([committed]);
+    expect(await idbGetById(STORES.PURCHASE_ORDERS,po.id)).toEqual(committed);
   });
 
   it('does not delete POs or unassign them when folder transaction fails', async () => {

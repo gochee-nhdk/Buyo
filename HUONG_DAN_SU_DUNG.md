@@ -67,12 +67,12 @@ Thanh tìm kiếm trực tiếp (`GlobalInlineSearch`) luôn sẵn sàng ngay tr
 ### Tạo và quản lý Thư mục Dự án PO
 1. Vào mục **Quản lý PO**. Trên thanh thẻ dự án phía trên bảng PO, bấm nút **+ Thư mục mới**.
 2. Nhập tên dự án/chiến dịch, chọn màu nhận diện và bật **Ghim thư mục** (nếu muốn luôn ưu tiên hiển thị ở đầu thanh thư mục).
-3. Để **đổi tên**, **đổi màu**, **bỏ ghim** hoặc **xóa** thư mục: bấm biểu tượng tùy chọn trên thẻ thư mục đó. Khi xóa thư mục, các đơn PO bên trong không bị mất mà tự động chuyển về trạng thái chưa phân loại.
+3. Để **đổi tên**, **đổi màu**, **bỏ ghim** hoặc **xóa** thư mục: bấm biểu tượng tùy chọn trên thẻ thư mục đó. Khi xóa thư mục, các đơn PO bên trong không bị mất mà tự động chuyển về trạng thái chưa phân loại. Menu tùy chọn bám nút thư mục khi cuộn nhẹ trên điện thoại và tự đóng nếu nút đi khỏi vùng hiển thị.
 
 ### Chọn nhiều / Chọn tất cả PO và kéo-thả hàng loạt vào Thư mục
 1. Tích chọn từng đơn PO hoặc bấm ô **Chọn tất cả** trên tiêu đề bảng PO.
 2. Nhấn giữ và **kéo-thả** cụm PO đã chọn thả thẳng vào bất kỳ thẻ **Thư mục Dự án PO** nào trên thanh thư mục phía trên (hoặc dùng thanh thao tác nhanh để gán thư mục).
-3. Mọi thay đổi thư mục được lưu ngay vào IndexedDB (`po_folders`), đồng bộ tự động vào `.buyobackup` và xuất kèm cột **Dự án / Thư mục** khi xuất Excel PO.
+3. Hoàn tác dùng trạng thái trước lần chuyển đã ghi; nếu PO hoặc thư mục đã thay đổi, Buyo báo không thể hoàn tác và giữ nguyên nhóm PO. Cập nhật trạng thái giao nhận được xác nhận sau khi giao dịch lưu thành công. Mọi thay đổi thư mục được lưu ngay vào IndexedDB (`po_folders`), đồng bộ tự động vào `.buyobackup` và xuất kèm cột **Dự án / Thư mục** khi xuất Excel PO.
 
 ### Nhập PO hàng loạt & Xem PDF trên Mobile/iOS
 - Kéo-thả hoặc chọn nhiều tệp PDF/ảnh PO cùng lúc: Buyo trích xuất offline 100% với PDF thuần văn bản và tự động dùng AI Vision Google Gemini 4 Helium cho ảnh chụp hoặc PDF scan.

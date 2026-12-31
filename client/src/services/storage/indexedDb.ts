@@ -484,6 +484,23 @@ export const idbGetById = async <T>(storeName: StoreName, id: string): Promise<T
       })
   );
 
+/** Read only the requested records in one consistent transaction. */
+export const idbGetManyByIds = async <T>(storeName: StoreName, ids: readonly string[]): Promise<(T | null)[]> => {
+  if (!ids.length) return [];
+  return withDbRetry(db => new Promise((resolve, reject) => {
+    const tx = db.transaction(storeName, 'readonly');
+    const store = tx.objectStore(storeName);
+    const records: (T | null)[] = new Array(ids.length).fill(null);
+    for (let i = 0; i < ids.length; i++) {
+      const req = store.get(ids[i]);
+      req.onsuccess = () => { records[i] = (req.result as T) ?? null; };
+    }
+    tx.oncomplete = () => resolve(records);
+    tx.onerror = () => reject(normalizeIdbError(tx.error, 'IndexedDB multi-record read failed'));
+    tx.onabort = () => reject(normalizeIdbError(tx.error, 'IndexedDB multi-record read aborted'));
+  }));
+};
+
 export const idbGetByIndex = async <T>(
   storeName: StoreName,
   indexName: string,
@@ -725,7 +742,7 @@ function planGuardedStoreWrites(next: unknown[], previous?: unknown[]): StoreWri
 type NamedStoreWritePlan = StoreWritePlan & { name: StoreName; checks?: AtomicWriteCheck[] };
 
 function executeAtomicStoreWrites(db: IDBDatabase, allPlans: NamedStoreWritePlan[]): Promise<void> {
-  const plans = allPlans.filter((plan) => plan.clear || plan.deletes.length || plan.puts.length);
+  const plans = allPlans.filter((plan) => plan.clear || plan.deletes.length || plan.puts.length || plan.checks?.length);
   if (plans.length === 0) return Promise.resolve();
   for (const plan of plans) {
     if (!db.objectStoreNames.contains(plan.name)) {
@@ -745,9 +762,18 @@ function executeAtomicStoreWrites(db: IDBDatabase, allPlans: NamedStoreWritePlan
     }
 
     let firstError: Error | undefined;
-    const fail = (err: unknown, fallback: string) => {
+    const writePlans = plans.filter(plan=>plan.clear||plan.deletes.length||plan.puts.length);
+    const reportAtomicQuota = (err:unknown, store?:StoreName) => {
+      if (isQuotaExceededError(err)) {
+        for (const plan of writePlans) {
+          if (!store || plan.name===store) reportQuotaWriteFailure(plan.name);
+        }
+      }
+    };
+    const fail = (err: unknown, fallback: string, store?:StoreName) => {
       if (firstError) return;
       firstError = normalizeIdbError(err, fallback);
+      reportAtomicQuota(firstError,store);
       try {
         tx.abort();
       } catch (err) { logRecoveredError('indexedDb', err); }
@@ -756,26 +782,32 @@ function executeAtomicStoreWrites(db: IDBDatabase, allPlans: NamedStoreWritePlan
 
     tx.oncomplete = () => {
       if (firstError) reject(new AtomicStoreCommitError(firstError));
-      else resolve();
+      else {
+        for (const plan of writePlans) reportCommittedWrite(plan.name);
+        resolve();
+      }
     };
     tx.onerror = () => fail(tx.error, 'IndexedDB atomic restore transaction failed');
-    tx.onabort = () => reject(firstError ?? normalizeIdbError(tx.error, 'IndexedDB atomic restore transaction aborted'));
+    tx.onabort = () => {
+      if (!firstError) reportAtomicQuota(tx.error);
+      reject(firstError ?? normalizeIdbError(tx.error, 'IndexedDB atomic restore transaction aborted'));
+    };
 
     const queueWrites = () => {
       for (const plan of plans) {
         const store = tx.objectStore(plan.name);
         if (plan.clear) {
           const clearReq = store.clear();
-          clearReq.onerror = () => fail(clearReq.error, `IndexedDB clear failed (${plan.name})`);
+          clearReq.onerror = () => fail(clearReq.error, `IndexedDB clear failed (${plan.name})`,plan.name);
         } else {
           for (const id of plan.deletes) {
             const req = store.delete(id);
-            req.onerror = () => fail(req.error, `IndexedDB delete failed (${plan.name})`);
+            req.onerror = () => fail(req.error, `IndexedDB delete failed (${plan.name})`,plan.name);
           }
         }
         for (const item of plan.puts) {
           const putReq = store.put(item);
-          putReq.onerror = () => fail(putReq.error, `IndexedDB put failed (${plan.name})`);
+          putReq.onerror = () => fail(putReq.error, `IndexedDB put failed (${plan.name})`,plan.name);
         }
       }
     };

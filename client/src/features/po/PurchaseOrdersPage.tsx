@@ -499,7 +499,8 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
     createFolder,
     updateFolder,
     deleteFolder,
-    batchAssignPOsToFolder,
+    movePOsToFolderWithReceipt,
+    undoPOFolderMove,
   } = usePOStore(
     useShallow((s) => ({
       orders: s.orders,
@@ -521,7 +522,8 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
       createFolder: s.createFolder,
       updateFolder: s.updateFolder,
       deleteFolder: s.deleteFolder,
-      batchAssignPOsToFolder: s.batchAssignPOsToFolder,
+      movePOsToFolderWithReceipt: s.movePOsToFolderWithReceipt,
+      undoPOFolderMove: s.undoPOFolderMove,
     }))
   );
 
@@ -1194,7 +1196,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
       } catch {
         toast.error('Không thể cập nhật trạng thái');
       } finally {
-        setQuickBusyId(null);
+        setQuickBusyId(current=>current===po.id?null:current);
       }
     },
     [markReceived]
@@ -1202,6 +1204,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
 
   const handleToggleUnreceivedChecked = useCallback(async (e: React.MouseEvent, po: PurchaseOrderRecord) => {
     e.stopPropagation();
+    setQuickBusyId(po.id);
     try {
       const nextChecked = !po.unreceivedCheckedAt;
       await toggleUnreceivedChecked(po.id, nextChecked);
@@ -1212,6 +1215,8 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
       );
     } catch {
       toast.error('Không thể cập nhật trạng thái kiểm tra');
+    } finally {
+      setQuickBusyId(current=>current===po.id?null:current);
     }
   }, [toggleUnreceivedChecked]);
 
@@ -1356,20 +1361,10 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
     async (poIds: string[], targetFolderId: string | null) => {
       const uniqueIds = Array.from(new Set(poIds.filter(Boolean)));
       if (uniqueIds.length === 0) return;
-      const orderById = new Map(orders.map((o) => [o.id, o]));
-      const previousAssignments = new Map<string, string | null>();
-      const changedIds: string[] = [];
-      for (const id of uniqueIds) {
-        const existing = orderById.get(id);
-        if (!existing) continue;
-        const currentFolderId = existing.folderId || null;
-        if (currentFolderId === targetFolderId) continue;
-        changedIds.push(id);
-        previousAssignments.set(id, currentFolderId);
-      }
-      if (changedIds.length === 0) return;
       try {
-        await batchAssignPOsToFolder(changedIds, targetFolderId);
+        const { changes } = await movePOsToFolderWithReceipt(uniqueIds, targetFolderId);
+        if (!changes.length) return;
+        const changedIds = changes.map(change=>change.committed.id);
         setCheckedIds(new Set());
         const folderName = targetFolderId
           ? folderById.get(targetFolderId)?.name || 'thư mục'
@@ -1395,22 +1390,12 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
                 onClick={(e) => {
                   e.stopPropagation();
                   toast.dismiss(t.id);
-                  const groups = new Map<string | null, string[]>();
-                  for (const [id, prevFolderId] of previousAssignments.entries()) {
-                    const list = groups.get(prevFolderId) ?? [];
-                    list.push(id);
-                    groups.set(prevFolderId, list);
-                  }
-                  void Promise.all(
-                    Array.from(groups.entries()).map(([prevFolderId, ids]) =>
-                      batchAssignPOsToFolder(ids, prevFolderId)
-                    )
-                  )
+                  void undoPOFolderMove(changes)
                     .then(() => {
                       toast.success(`Đã hoàn tác chuyển ${changedIds.length} đơn PO`);
                     })
                     .catch(() => {
-                      toast.error('Không thể hoàn tác chuyển thư mục');
+                      toast.error('Không thể hoàn tác: dữ liệu hoặc thư mục đã thay đổi, vui lòng kiểm tra lại.');
                     });
                 }}
                 className="px-3 py-1 rounded-full bg-[#0071e3]/10 dark:bg-[#0a84ff]/18 hover:bg-[#0071e3]/16 dark:hover:bg-[#0a84ff]/26 text-[#0071e3] dark:text-[#409cff] text-[12.5px] font-semibold active:scale-95 transition-[transform,background-color] duration-micro ease-spring transform-gpu cursor-pointer shrink-0"
@@ -1425,7 +1410,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
         toast.error('Không thể chuyển thư mục cho đơn PO');
       }
     },
-    [orders, batchAssignPOsToFolder, folderById]
+    [movePOsToFolderWithReceipt, undoPOFolderMove, folderById]
   );
 
   const handleDropPOsOnFolder = useCallback(
@@ -1439,9 +1424,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
     async (val: string) => {
       if (visibleCheckedOrders.length === 0 || !val) return;
       const targetFolderId = val === '__none__' ? null : val;
-      const movableIds = visibleCheckedOrders
-        .filter((po) => (po.folderId || null) !== targetFolderId)
-        .map((po) => po.id);
+      const movableIds = visibleCheckedOrders.map((po) => po.id);
       if (movableIds.length === 0) return;
       await movePOsToFolderWithUndo(movableIds, targetFolderId);
     },

@@ -424,7 +424,8 @@ describe('Note Attachment Integrity & Apple 2027 UI/60-120FPS Regression Suite',
     expect(poPageSrc).toContain('Đã ở đây');
     expect(poPageSrc).toContain('Chưa thuộc thư mục nào');
     expect(poPageSrc).toContain('if (movableIds.length === 0) return;');
-    expect(poPageSrc).toContain('if (changedIds.length === 0) return;');
+    expect(poPageSrc).toContain('if (!changes.length) return;');
+    expect(poPageSrc).toContain('movePOsToFolderWithReceipt(uniqueIds, targetFolderId)');
   });
 
   it('7: Smooth 60-120fps AppleCollapsible animation & borderless Apple 2027 polish across all expandable sections', () => {

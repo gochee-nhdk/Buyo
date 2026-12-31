@@ -79,7 +79,8 @@ assert.ok(
 );
 assert.ok(
   /data-folder-menu-trigger=\{folder\.id\}/.test(poFolderBar) &&
-    /window\.innerWidth - rect\.right/.test(poFolderBar),
+    /menuCoords = useAnchoredPopover/.test(poFolderBar) && /align: 'end'/.test(poFolderBar) &&
+    /left: menuCoords.left/.test(poFolderBar) && !/const handleScroll = \(\) => setMenuState\(null\)/.test(poFolderBar),
   'Defect #3: POFolderBar must tag trigger with data-folder-menu-trigger and right-align below trigger'
 );
 console.log('[PASS] Defect #3: PO Folder context menu single-line, right-aligned & toggle-close verified');
