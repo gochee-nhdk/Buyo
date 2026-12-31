@@ -56,6 +56,23 @@ describe('Unambiguous Notes list disclosure', () => {
     }
   });
 
+  it('places the close control in the leading slot before title/count and creation for both modes', () => {
+    for (const editorMode of ['text', 'checklist'] as const) {
+      const html = renderToStaticMarkup(<QuickNoteSidebar {...baseSidebar} editorMode={editorMode} />);
+      const closeLabel = editorMode === 'text' ? 'Ẩn danh sách ghi chú' : 'Ẩn danh sách việc cần làm';
+      const createLabel = editorMode === 'text' ? 'Tạo ghi chú mới' : 'Tạo danh sách việc mới';
+      const closeIndex = html.indexOf(`aria-label="${closeLabel}"`);
+      const titleIndex = html.indexOf('<h4');
+      const createIndex = html.indexOf(`aria-label="${createLabel}"`);
+      expect(closeIndex).toBeGreaterThan(-1);
+      expect(closeIndex).toBeLessThan(titleIndex);
+      expect(titleIndex).toBeLessThan(createIndex);
+      expect(html).toContain('h-12 flex items-center gap-2 sm:gap-2.5');
+      expect(html).toContain('px-3 sm:px-4 pb-2.5');
+      expect(html).toContain('flex flex-1 items-center gap-1.5 min-w-0');
+    }
+  });
+
   it('uses the identical leading-panel glyph at both disclosure endpoints and keeps their names distinct', () => {
     const opener = renderToStaticMarkup(
       <QuickNoteListOpenButton isOpen={false} isCompactWindow={false} panelRendered={false} editorMode="text" onOpen={noop} />
