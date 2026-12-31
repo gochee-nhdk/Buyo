@@ -186,6 +186,32 @@ async function checkResponsiveRoutes(name, size, touch) {
   } finally { await context.close(); }
 }
 
+async function checkManualPoSourceAction() {
+  const { context, page, errors } = await openApp({ width: 390, height: 844 }, true);
+  try {
+    await page.goto(origin + '/purchase-orders', { waitUntil: 'domcontentloaded' });
+    await page.getByRole('button', { name: 'Tạo đơn PO thủ công' }).click({ timeout: 20000 });
+    const form = page.getByRole('dialog', { name: 'Tạo đơn PO thủ công' });
+    await form.getByRole('textbox', { name: 'Số PO *' }).fill('990001');
+    await form.getByRole('textbox', { name: 'Nhà cung cấp *' }).fill('QA NCC');
+    await form.getByRole('textbox', { name: 'Mã SKU dòng 1' }).fill('QA0001');
+    await form.getByRole('textbox', { name: 'Tên mặt hàng dòng 1' }).fill('Hàng thử');
+    await form.getByRole('spinbutton', { name: 'Số lượng dòng 1' }).fill('2');
+    await form.getByRole('spinbutton', { name: 'Đơn giá dòng 1' }).fill('12500');
+    await form.getByRole('button', { name: 'Tạo đơn PO', exact: true }).click();
+    await form.waitFor({ state: 'detached' });
+    const detail = page.getByRole('dialog', { name: 'Chi tiết đơn mua hàng 990001' });
+    await detail.waitFor();
+    assert.equal(await detail.getByRole('button', { name: 'Mở tệp PO gốc' }).count(), 0,
+      'Manual PO without a source must not offer a guaranteed-to-fail file action');
+    assert.match(await detail.innerText(), /25[.,]000/);
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.getByText('990001', { exact: true }).first().waitFor();
+    assert.deepEqual(errors, []);
+    console.log('PASS mobile manual PO: total, persistence, no misleading source-file action');
+  } finally { await context.close(); }
+}
+
 try {
   await waitForServer();
   // Custom executable can be supplied by local QA; CI uses Playwright's pinned Chromium.
@@ -200,7 +226,8 @@ try {
   await checkResponsiveRoutes('desktop', { width: 1440, height: 900 }, false);
   await checkResponsiveRoutes('compact phone', { width: 320, height: 640 }, true);
   await checkResponsiveRoutes('phone landscape', { width: 844, height: 390 }, true);
-  console.log('8/8 real-browser entry-point smoke checks PASS (synthetic data only)');
+  await checkManualPoSourceAction();
+  console.log('9/9 real-browser entry-point smoke checks PASS (synthetic data only)');
   await browser.close();
   browser = undefined;
   const sidebar = spawn(process.execPath, [path.resolve(import.meta.dirname, 'sidebar-motion-browser.mjs')], {

@@ -80,7 +80,7 @@ const IDB_VERSION = 1;
 const IDB_STORE = 'entries';
 const IDB_LRU_LIMIT = 200;
 const MEMORY_LRU_LIMIT = 40;
-const CACHE_KEY_VERSION = 'v23';
+const CACHE_KEY_VERSION = 'v24';
 const MAX_IMAGE_EDGE = 2200;
 const FAST_SCAN_EDGE = 2200;
 const MIN_UPSCALE_TRIGGER_EDGE = 1200;
@@ -2051,7 +2051,7 @@ async function tryGeminiVisionBBoxPrimary(
 
 function isContextPunctuation(word: TesseractWordLike, index: number, words: readonly TesseractWordLike[]): boolean {
   const text = (word.text ?? '').trim();
-  if (!/^[-\u2013\u2014:;,.+/%&]$/u.test(text) || (word.confidence ?? 0) < 75 || !word.bbox) return false;
+  if (!/^[-\u2013\u2014:;,.+/%&|]$/u.test(text) || (word.confidence ?? 0) < 75 || !word.bbox) return false;
   const box = word.bbox;
   if (box.x1 <= box.x0 || box.y1 <= box.y0 || box.x1 - box.x0 > 35) return false;
   const before = words[index - 1], after = words[index + 1];
@@ -2062,6 +2062,17 @@ function isContextPunctuation(word: TesseractWordLike, index: number, words: rea
     const mid = (box.y0 + box.y1) / 2;
     return gap >= -h * .2 && gap <= h * 1.25 && mid >= other.y0 - h * .2 && mid <= other.y1 + h * .2;
   };
+  // A vertical separator is often mistaken for a table border. Preserve it
+  // only if the OCR engine emitted the actual glyph with strong confidence,
+  // matched neighbouring words on both sides, and a text-sized stroke.
+  if (text === '|') {
+    if ((word.confidence ?? 0) < 85 || !close(before, true) || !close(after, false)) return false;
+    const left = before.bbox!, right = after.bbox!;
+    const height = box.y1 - box.y0;
+    const lh = left.y1 - left.y0, rh = right.y1 - right.y0;
+    if (lh <= 0 || rh <= 0 || height < .65 * Math.max(lh, rh) || height > 1.65 * Math.min(lh, rh)) return false;
+    return box.x0 - left.x1 <= .85 * lh && right.x0 - box.x1 <= .85 * rh;
+  }
   // Connectors such as hyphen/slash must join actual neighbouring words.
   // Sentence punctuation may follow a word very closely, never be standalone.
   if (/^[-\u2013\u2014+\/&]$/u.test(text)) return close(before, true) && close(after, false);
@@ -2085,7 +2096,7 @@ export function extractTesseractLines(blocks: TesseractBlockLike[], normWidth: n
             x1: Math.min(normWidth, rawWb.x1 - pad),
             y1: Math.min(normHeight, rawWb.y1 - pad),
           };
-          if (!isValidOcrWord(wordText, wb, word.confidence, normWidth, normHeight) && !isContextPunctuation(word, wordIndex, rawWords)) {
+          if ((wordText === '|' || !isValidOcrWord(wordText, wb, word.confidence, normWidth, normHeight)) && !isContextPunctuation(word, wordIndex, rawWords)) {
             continue;
           }
           validWords.push({

@@ -480,7 +480,7 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose, onE
                   <ZaloLogo size={14} />
                   <span className="hidden sm:inline">Nhắc Zalo</span>
                 </button>
-                <button
+                {activePo.fileRefId && <button
                   type="button"
                   onClick={handleOpenSourceFile}
                   title="Mở tệp PO gốc"
@@ -489,7 +489,7 @@ export const PODetailDrawer: React.FC<PODetailDrawerProps> = ({ po, onClose, onE
                 >
                   <SFEye size={13.5} />
                   <span className="hidden sm:inline">Tệp gốc</span>
-                </button>
+                </button>}
                 <CloseButton onClick={onClose} size="md" label="Đóng chi tiết PO" title="Đóng (Esc)" />
               </div>
             </div>
