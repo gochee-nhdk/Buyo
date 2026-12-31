@@ -386,6 +386,7 @@ export const QuickNoteWindow: React.FC = () => {
   // 6-digit Passcode config & removal modal visibility
   const [showLockConfigModal, setShowLockConfigModal] = useState(false);
   const [showLockRemoveModal, setShowLockRemoveModal] = useState(false);
+  const pinModalGuardRef = useRef<{ owner: string; mode: 'config' | 'remove' } | null>(null);
 
   const editorRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLDivElement>(null);
@@ -1189,6 +1190,21 @@ export const QuickNoteWindow: React.FC = () => {
     ? 'dirty'
     : persistedSaveStatus;
   const isNoteLocked = Boolean(activeNote?.isLocked && !unlockedNoteIds.includes(activeNote?.id || ''));
+  useLayoutEffect(() => {
+    if (!isOpen || !activeNote || (!showLockConfigModal && !showLockRemoveModal)) {
+      pinModalGuardRef.current = null;
+      return;
+    }
+    const previous = pinModalGuardRef.current;
+    if (previous && previous.owner !== activeNote.id) {
+      pinModalGuardRef.current = null;
+      setShowLockConfigModal(false);
+      setShowLockRemoveModal(false);
+      return;
+    }
+    pinModalGuardRef.current = {owner:activeNote.id,mode:showLockRemoveModal?'remove':'config'};
+  }, [isOpen, activeNote?.id, showLockConfigModal, showLockRemoveModal]);
+
   const textModeOpening = Boolean(isOpen && editorMode === 'text' && !isNoteLocked && pendingTextOwner === activeNote?.id);
   useEffect(() => {
     if (!pendingTextOwner || isWindowClosing) return;
@@ -2085,11 +2101,13 @@ export const QuickNoteWindow: React.FC = () => {
       const owner = activeNote.id;
       const { valid, needsUpgrade } = await verifyNotePassword(clean, activeNote.password);
       if (activeNoteIdRef.current !== owner || !useNoteStore.getState().isOpen) return;
+      const latest = useNoteStore.getState().notes.find(note => note.id === owner);
+      if (!latest?.isLocked || latest.password !== activeNote.password) return;
       if (valid) {
         if (needsUpgrade) {
           const upgradedHash = await hashNotePasswordV2(clean);
           if (activeNoteIdRef.current !== owner || !useNoteStore.getState().isOpen) return;
-          void updateNote(owner, { password: upgradedHash }).catch(() => {});
+          void updateNote(owner, { password: upgradedHash }, {isLocked:true,password:activeNote.password}).catch(() => {});
         }
         // Pre-hydrate content synchronously before unlocking to prevent any blank renders
         const noteContent = activeNote.content || '';
@@ -2128,28 +2146,51 @@ export const QuickNoteWindow: React.FC = () => {
   };
 
   // Save new 6-digit lock passcode
-  const handleSaveLockPassword = async (customPass = '', customConfirm = '') => {
-    if (!activeNote) return;
-    if (activeNote.isLocked && !unlockedNoteIds.includes(activeNote.id)) {
+  const handleSaveLockPassword = async (owner: string, customPass = '', customConfirm = ''): Promise<boolean> => {
+    const scope = pinModalGuardRef.current;
+    if (!scope || scope.owner !== owner || scope.mode !== 'config' || activeNote?.id !== owner) return false;
+    if (activeNote.isLocked && !unlockedNoteIds.includes(owner)) {
       toast.error('Ghi chú đang bị khóa. Bạn phải mở khóa trước khi đổi mã PIN!');
-      return;
+      return false;
     }
     const cleanPass = customPass.replace(/\D/g, '');
     const cleanConfirm = customConfirm.replace(/\D/g, '');
-    if (cleanPass.length !== 6) {
-      toast.error('Mã PIN phải gồm đúng 6 chữ số (0-9)', { id: 'note-lock-err' });
-      return;
+    if (cleanPass.length !== 6 || cleanPass !== cleanConfirm) {
+      toast.error('Mã PIN hoặc mã xác nhận không hợp lệ', { id: 'note-lock-err' });
+      return false;
     }
-    if (cleanPass !== cleanConfirm) {
-      toast.error('Mã PIN xác nhận không khớp', { id: 'note-lock-err' });
-      return;
+    try {
+      const hashedPassword = await hashNotePasswordV2(cleanPass);
+      if (pinModalGuardRef.current !== scope || useNoteStore.getState().activeNoteId !== owner || !useNoteStore.getState().isOpen) return false;
+      await updateNote(owner, { isLocked: true, password: hashedPassword }, {
+        isLocked: Boolean(activeNote.isLocked), password: activeNote.password,
+      });
+      if (pinModalGuardRef.current === scope) {
+        setUnlockedNoteIds(prev => prev.includes(owner) ? prev : [...prev, owner]);
+        setShowLockConfigModal(false);
+      }
+      playAppleChime();
+      toast.success('Đã cài mật khẩu 6 số bảo vệ ghi chú thành công!', { id: 'note-lock-set' });
+      return true;
+    } catch {
+      toast.error('Không thể lưu mã PIN. Vui lòng thử lại.', {id:'note-lock-err'});
+      return false;
     }
-    const hashedPassword = await hashNotePasswordV2(cleanPass);
-    updateActiveNote({ isLocked: true, password: hashedPassword });
-    setUnlockedNoteIds((prev) => [...prev, activeNote.id]);
-    setShowLockConfigModal(false);
-    playAppleChime();
-    toast.success('Đã cài mật khẩu 6 số bảo vệ ghi chú thành công!', { id: 'note-lock-set' });
+  };
+
+  const handleRemoveNoteLock = async (owner: string, verifiedHash?: string): Promise<boolean> => {
+    const scope = pinModalGuardRef.current;
+    if (!scope || scope.owner !== owner || scope.mode !== 'remove' ||
+        useNoteStore.getState().activeNoteId !== owner || !useNoteStore.getState().isOpen || !verifiedHash) return false;
+    try {
+      await updateNote(owner, {isLocked:false,password:''}, {isLocked:true,password:verifiedHash});
+      setUnlockedNoteIds(prev => prev.filter(id => id !== owner));
+      if (pinModalGuardRef.current === scope) setShowLockRemoveModal(false);
+      return true;
+    } catch {
+      toast.error('Không thể gỡ mã PIN. Vui lòng xác thực lại.', {id:'note-pin-remove-err'});
+      return false;
+    }
   };
 
 
@@ -7584,13 +7625,8 @@ export const QuickNoteWindow: React.FC = () => {
               onOpenLockRemove={() => setShowLockRemoveModal(true)}
               onCloseLockRemove={() => setShowLockRemoveModal(false)}
               onVerifyPin={verifyNotePassword}
-              onHashPin={(pin) => hashNotePasswordV2(pin)}
               onSaveLockPassword={handleSaveLockPassword}
-              onUpgradePasswordHash={(upgradedHash) => updateActiveNote({ password: upgradedHash })}
-              onRemoveLockSuccess={(noteId) => {
-                updateActiveNote({ isLocked: false, password: '' });
-                setUnlockedNoteIds((prev) => prev.filter((id) => id !== noteId));
-              }}
+              onRemoveLockSuccess={handleRemoveNoteLock}
             />
           </React.Suspense>
         </ErrorBoundary>

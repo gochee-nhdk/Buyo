@@ -3,7 +3,6 @@ import {
   idbGetAll,
   idbGetById,
   idbPut,
-  idbDelete,
   getActiveDbName,
   notifyCrossTabStorageChange,
   idbMutateStoresAtomic,
@@ -160,6 +159,38 @@ async function unsealNotePassword(note: QuickNoteItem): Promise<QuickNoteItem> {
   } catch {
     return { ...note, password: '' };
   }
+}
+
+export type NoteLockExpectation = { isLocked: boolean; password?: string };
+
+type NoteMetadataPatch = Pick<Partial<QuickNoteItem>, 'pinned' | 'color' | 'backgroundStyle'>;
+
+/** Apply metadata intent to the authoritative raw record, without reading a
+ * decrypted/cache snapshot or re-sanitizing unrelated body and PIN fields. */
+async function mutateNoteMetadata(
+  id: string,
+  patch: (current: QuickNoteItem) => NoteMetadataPatch
+): Promise<QuickNoteItem | null> {
+  return withNoteLock(id, async () => {
+    const raw = await idbGetById<QuickNoteItem>(STORES.NOTES, id);
+    if (!raw) return null;
+    const next = { ...raw, ...patch(raw), updatedAt: new Date().toISOString() };
+    await idbMutateStoresAtomic({
+      [STORES.NOTES]: {
+        puts: [next],
+        checks: [{ id, test: current => samePersistedValue(raw, current) }],
+      },
+    });
+    await withCacheLock(() => {
+      const latest = getLocalStorageNotes();
+      saveLocalStorageNotes(latest.some(n => n.id === id)
+        ? latest.map(n => n.id === id ? next : n)
+        : [next, ...latest]);
+    });
+    autoBackupManager.scheduleSync();
+    notifyCrossTabStorageChange(['notes']);
+    return unsealNotePassword(next);
+  });
 }
 
 /**
@@ -411,7 +442,7 @@ export const noteService = {
   /**
    * Create or update note with zero-delay auto-save and anti-loss guard
    */
-  async saveNote(data: Partial<QuickNoteItem> & { id?: string }): Promise<QuickNoteItem> {
+  async saveNote(data: Partial<QuickNoteItem> & { id?: string }, expectedLock?: NoteLockExpectation): Promise<QuickNoteItem> {
     const isNew = !data.id;
     const id = data.id || generateId();
     return withNoteLock(id, async () => {
@@ -425,6 +456,11 @@ export const noteService = {
       throw new Error('Ghi chú không còn tồn tại trong kho dữ liệu. Hãy tải lại danh sách trước khi sửa.');
     }
     const existing = rawIdbExisting ? await unsealNotePassword(rawIdbExisting) : null;
+    if (expectedLock && (!existing || Boolean(existing.isLocked) !== expectedLock.isLocked ||
+        (existing.password ?? '') !== (expectedLock.password ?? '') ||
+        (expectedLock.isLocked && !expectedLock.password))) {
+      throw Error('Mã PIN hoặc trạng thái khóa đã thay đổi. Vui lòng xác thực lại.');
+    }
 
     // Preserve existing content on partial updates (when data.content is undefined),
     // while allowing explicit empty clears ('' or '<p><br></p>') to save cleanly.
@@ -537,12 +573,19 @@ export const noteService = {
    */
   async deleteNote(id: string): Promise<boolean> {
     return withNoteLock(id, async () => {
-      const targetNote = await this.getNoteById(id).catch(() => null);
+      // A cache fallback is not proof that deletion is safe. Read the raw
+      // record and refuse to remove a new edit, lock change or restore.
+      const targetNote = await idbGetById<QuickNoteItem>(STORES.NOTES, id);
       const candidateAttachmentIds = extractAttachmentIdsFromNote(targetNote);
 
       // 1. Remove from IndexedDB first (propagate errors so UI doesn't falsely show deletion)
       try {
-        await idbDelete(STORES.NOTES, id);
+        if (targetNote) await idbMutateStoresAtomic({
+          [STORES.NOTES]: {
+            deletes: [id],
+            checks: [{id,test:current => samePersistedValue(targetNote,current)}],
+          },
+        });
       } catch (err) {
         console.error('Failed to delete note from IDB:', err);
         throw err;
@@ -569,18 +612,14 @@ export const noteService = {
    * Toggle pinned state
    */
   async togglePin(id: string): Promise<QuickNoteItem | null> {
-    const note = await this.getNoteById(id);
-    if (!note) return null;
-    return this.saveNote({ ...note, pinned: !note.pinned });
+    return mutateNoteMetadata(id, note => ({ pinned: !note.pinned }));
   },
 
   /**
    * Change note color
    */
   async changeColor(id: string, color: QuickNoteColor): Promise<QuickNoteItem | null> {
-    const note = await this.getNoteById(id);
-    if (!note) return null;
-    return this.saveNote({ ...note, color: resolveNoteColor(color, 'none') });
+    return mutateNoteMetadata(id, () => ({ color: resolveNoteColor(color, 'none') }));
   },
 
   /**
@@ -590,9 +629,7 @@ export const noteService = {
     id: string,
     backgroundStyle: QuickNoteBackgroundStyle
   ): Promise<QuickNoteItem | null> {
-    const note = await this.getNoteById(id);
-    if (!note) return null;
-    return this.saveNote({ ...note, backgroundStyle: resolveNoteBackgroundStyle(backgroundStyle) });
+    return mutateNoteMetadata(id, () => ({ backgroundStyle: resolveNoteBackgroundStyle(backgroundStyle) }));
   },
 
   /**
@@ -603,12 +640,9 @@ export const noteService = {
     color: QuickNoteColor,
     backgroundStyle: QuickNoteBackgroundStyle
   ): Promise<QuickNoteItem | null> {
-    const note = await this.getNoteById(id);
-    if (!note) return null;
-    return this.saveNote({
-      ...note,
+    return mutateNoteMetadata(id, () => ({
       color: resolveNoteColor(color, 'none'),
       backgroundStyle: resolveNoteBackgroundStyle(backgroundStyle),
-    });
+    }));
   },
 };

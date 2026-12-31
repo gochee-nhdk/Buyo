@@ -6,7 +6,7 @@ import {
   resolveNoteColor,
   resolveNoteBackgroundStyle,
 } from '@/types/workspace';
-import { noteService } from '@/services/noteService';
+import { noteService, type NoteLockExpectation } from '@/services/noteService';
 import { migrateLegacyMixedNotes } from '@/services/legacyNoteMigration';
 import { getActiveUserId, isQuotaExceededError } from '@/services/storage/indexedDb';
 import toast from 'react-hot-toast';
@@ -33,7 +33,7 @@ interface NoteStoreState {
   togglePinned: () => void;
   createNote: (type?: 'note' | 'checklist', initialContent?: string, initialTitle?: string, selectAfterCreate?: boolean) => Promise<QuickNoteItem>;
   selectNote: (id: string) => void;
-  updateNote: (id: string, fields: Partial<QuickNoteItem>) => Promise<void>;
+  updateNote: (id: string, fields: Partial<QuickNoteItem>, expectedLock?: NoteLockExpectation) => Promise<void>;
   updateActiveNote: (fields: Partial<QuickNoteItem>) => Promise<void>;
   deleteNote: (id: string) => Promise<void>;
   togglePinNote: (id: string) => Promise<void>;
@@ -54,6 +54,26 @@ const getNotesMigratedKey = (): string => {
 };
 let loadNotesPromise: Promise<void> | null = null;
 const noteUpdateRevisions = new Map<string, number>();
+type AppearanceKey = 'color' | 'backgroundStyle';
+const appearanceRevisions = new Map<string, number>();
+const appearanceRevisionKey = (id: string, key: AppearanceKey) => `${id}:${key}`;
+function startAppearanceRevision(id: string, keys: AppearanceKey[]) {
+  return keys.map(key => {
+    const slot = appearanceRevisionKey(id, key);
+    const revision = (appearanceRevisions.get(slot) ?? 0) + 1;
+    appearanceRevisions.set(slot, revision);
+    return { key, slot, revision };
+  });
+}
+function currentAppearanceKeys(revisions: ReturnType<typeof startAppearanceRevision>): AppearanceKey[] {
+  return revisions.filter(({slot,revision}) => appearanceRevisions.get(slot) === revision).map(({key}) => key);
+}
+function mergeNoteFields(note: QuickNoteItem, source: QuickNoteItem, keys: readonly (keyof QuickNoteItem)[]): QuickNoteItem {
+  if (!keys.length) return note;
+  const fields = Object.fromEntries(keys.map(key => [key, source[key]]));
+  return { ...note, ...fields, updatedAt: source.updatedAt > note.updatedAt ? source.updatedAt : note.updatedAt };
+}
+
 
 export const useNoteStore = create<NoteStoreState>((set, get) => ({
   isOpen: false,
@@ -242,10 +262,13 @@ export const useNoteStore = create<NoteStoreState>((set, get) => ({
     }));
   },
 
-  updateNote: async (id: string, fields: Partial<QuickNoteItem>) => {
+  updateNote: async (id: string, fields: Partial<QuickNoteItem>, expectedLock?: NoteLockExpectation) => {
     const { notes } = get();
     const current = notes.find((n) => n.id === id);
-    if (!current) return;
+    if (!current) {
+      if (expectedLock) throw Error('Ghi chú không còn tồn tại.');
+      return;
+    }
 
     const revision = (noteUpdateRevisions.get(id) ?? 0) + 1;
     noteUpdateRevisions.set(id, revision);
@@ -277,7 +300,7 @@ export const useNoteStore = create<NoteStoreState>((set, get) => ({
       const updated = await noteService.saveNote({
         ...sanitizedFields,
         id,
-      });
+      }, expectedLock);
 
       // Revision guard: ignore stale resolution if a newer updateNote for this ID started
       if (noteUpdateRevisions.get(id) !== revision) {
@@ -287,7 +310,17 @@ export const useNoteStore = create<NoteStoreState>((set, get) => ({
       // Update in-place to preserve stable list position during active editing & selecting!
       // Only re-sort if pinned status changed, preventing the list from jumping wildly.
       set((state) => {
-        const updatedNotes = state.notes.map((n) => (n.id === id ? updated : n));
+        const updatedNotes = state.notes.map((n) => (n.id === id
+          ? {
+            ...updated,
+            // A concurrent appearance/pin intent may be newer than this body
+            // save response. The rest of the record stays authoritative.
+            pinned: sanitizedFields.pinned === undefined ? n.pinned : updated.pinned,
+            color: sanitizedFields.color === undefined ? n.color : updated.color,
+            backgroundStyle: sanitizedFields.backgroundStyle === undefined ? n.backgroundStyle : updated.backgroundStyle,
+            updatedAt: updated.updatedAt > n.updatedAt ? updated.updatedAt : n.updatedAt,
+          }
+          : n));
         return {
           notes: fields.pinned !== undefined ? noteService.sortNotes(updatedNotes) : updatedNotes,
           noteSaveStatuses: state.noteSaveStatuses[id] === 'dirty' ? state.noteSaveStatuses : { ...state.noteSaveStatuses, [id]: 'saved' },
@@ -297,7 +330,9 @@ export const useNoteStore = create<NoteStoreState>((set, get) => ({
       // Roll back optimistic state if no newer edit superseded this revision
       if (noteUpdateRevisions.get(id) === revision) {
         set((state) => ({
-          notes: state.notes.map((n) => (n.id === id ? current : n)),
+          notes: state.notes.map((n) => (n.id === id
+            ? mergeNoteFields(n, current, Object.keys(sanitizedFields) as (keyof QuickNoteItem)[])
+            : n)),
           noteSaveStatuses: { ...state.noteSaveStatuses, [id]: 'error' },
         }));
       }
@@ -326,6 +361,8 @@ export const useNoteStore = create<NoteStoreState>((set, get) => ({
       throw err;
     }
     noteUpdateRevisions.delete(id);
+    appearanceRevisions.delete(appearanceRevisionKey(id, 'color'));
+    appearanceRevisions.delete(appearanceRevisionKey(id, 'backgroundStyle'));
     const { notes, activeNoteId, activeTextNoteId, activeChecklistId } = get();
     const target = notes.find((n) => n.id === id);
     const isChecklist = target?.noteType === 'checklist';
@@ -373,35 +410,31 @@ export const useNoteStore = create<NoteStoreState>((set, get) => ({
   },
 
   togglePinNote: async (id: string) => {
-    const updated = await noteService.togglePin(id);
-    if (!updated) return;
-
-    set((state) => ({
-      notes: noteService.sortNotes(
-        state.notes.map((n) => (n.id === id ? updated : n))
-      ),
-    }));
+    try {
+      const updated = await noteService.togglePin(id);
+      if (!updated) return;
+      set((state) => ({
+        notes: noteService.sortNotes(state.notes.map(n => n.id === id ? mergeNoteFields(n, updated, ['pinned']) : n)),
+      }));
+    } catch (err) {
+      console.error('Failed to toggle pin:', err);
+      toast.error('Không thể lưu trạng thái ghim ghi chú.', { id: 'note-pin-error' });
+    }
   },
 
   changeColorNote: async (id: string, color: QuickNoteColor) => {
     const safeColor = resolveNoteColor(color, 'none');
-    const previous = get().notes.find((n) => n.id === id);
+    const previous = get().notes.find(n => n.id === id);
     if (!previous) return;
-
-    set((state) => ({
-      notes: state.notes.map((n) => (n.id === id ? { ...n, color: safeColor } : n)),
-    }));
-
+    const revisions = startAppearanceRevision(id, ['color']);
+    set(state => ({ notes: state.notes.map(n => n.id === id ? { ...n, color: safeColor } : n) }));
     try {
       const updated = await noteService.changeColor(id, safeColor);
-      if (!updated) return;
-      set((state) => ({
-        notes: state.notes.map((n) => (n.id === id ? updated : n)),
-      }));
+      if (!updated) throw Error('Ghi chú không còn tồn tại.');
+      set(state => ({ notes: state.notes.map(n => n.id === id ? mergeNoteFields(n, updated, currentAppearanceKeys(revisions)) : n) }));
     } catch (err) {
-      set((state) => ({
-        notes: state.notes.map((n) => (n.id === id ? previous : n)),
-      }));
+      const retained = await noteService.getNoteById(id).catch(() => null) ?? previous;
+      set(state => ({ notes: state.notes.map(n => n.id === id ? mergeNoteFields(n, retained, currentAppearanceKeys(revisions)) : n) }));
       console.error('Failed to change note color:', err);
       toast.error('Không thể lưu màu ghi chú.', { id: 'note-color-error' });
     }
@@ -409,54 +442,36 @@ export const useNoteStore = create<NoteStoreState>((set, get) => ({
 
   changeBackgroundStyleNote: async (id: string, backgroundStyle: QuickNoteBackgroundStyle) => {
     const safeStyle = resolveNoteBackgroundStyle(backgroundStyle);
-    const previous = get().notes.find((n) => n.id === id);
+    const previous = get().notes.find(n => n.id === id);
     if (!previous) return;
-
-    set((state) => ({
-      notes: state.notes.map((n) => (n.id === id ? { ...n, backgroundStyle: safeStyle } : n)),
-    }));
-
+    const revisions = startAppearanceRevision(id, ['backgroundStyle']);
+    set(state => ({ notes: state.notes.map(n => n.id === id ? { ...n, backgroundStyle: safeStyle } : n) }));
     try {
       const updated = await noteService.changeBackgroundStyle(id, safeStyle);
-      if (!updated) return;
-      set((state) => ({
-        notes: state.notes.map((n) => (n.id === id ? updated : n)),
-      }));
+      if (!updated) throw Error('Ghi chú không còn tồn tại.');
+      set(state => ({ notes: state.notes.map(n => n.id === id ? mergeNoteFields(n, updated, currentAppearanceKeys(revisions)) : n) }));
     } catch (err) {
-      set((state) => ({
-        notes: state.notes.map((n) => (n.id === id ? previous : n)),
-      }));
+      const retained = await noteService.getNoteById(id).catch(() => null) ?? previous;
+      set(state => ({ notes: state.notes.map(n => n.id === id ? mergeNoteFields(n, retained, currentAppearanceKeys(revisions)) : n) }));
       console.error('Failed to change note background style:', err);
       toast.error('Không thể lưu kiểu nền ghi chú.', { id: 'note-bg-error' });
     }
   },
 
-  changeNoteAppearanceNote: async (
-    id: string,
-    color: QuickNoteColor,
-    backgroundStyle: QuickNoteBackgroundStyle
-  ) => {
+  changeNoteAppearanceNote: async (id: string, color: QuickNoteColor, backgroundStyle: QuickNoteBackgroundStyle) => {
     const safeColor = resolveNoteColor(color, 'none');
     const safeStyle = resolveNoteBackgroundStyle(backgroundStyle);
-    const previous = get().notes.find((n) => n.id === id);
+    const previous = get().notes.find(n => n.id === id);
     if (!previous) return;
-
-    set((state) => ({
-      notes: state.notes.map((n) =>
-        n.id === id ? { ...n, color: safeColor, backgroundStyle: safeStyle } : n
-      ),
-    }));
-
+    const revisions = startAppearanceRevision(id, ['color', 'backgroundStyle']);
+    set(state => ({ notes: state.notes.map(n => n.id === id ? { ...n, color: safeColor, backgroundStyle: safeStyle } : n) }));
     try {
       const updated = await noteService.changeAppearance(id, safeColor, safeStyle);
-      if (!updated) return;
-      set((state) => ({
-        notes: state.notes.map((n) => (n.id === id ? updated : n)),
-      }));
+      if (!updated) throw Error('Ghi chú không còn tồn tại.');
+      set(state => ({ notes: state.notes.map(n => n.id === id ? mergeNoteFields(n, updated, currentAppearanceKeys(revisions)) : n) }));
     } catch (err) {
-      set((state) => ({
-        notes: state.notes.map((n) => (n.id === id ? previous : n)),
-      }));
+      const retained = await noteService.getNoteById(id).catch(() => null) ?? previous;
+      set(state => ({ notes: state.notes.map(n => n.id === id ? mergeNoteFields(n, retained, currentAppearanceKeys(revisions)) : n) }));
       console.error('Failed to update note appearance:', err);
       toast.error('Không thể cập nhật giao diện ghi chú.', { id: 'note-appearance-error' });
     }

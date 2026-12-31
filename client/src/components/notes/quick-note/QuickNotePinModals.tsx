@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import { SFLock, SFLockOpen } from 'sf-symbols-lib';
 import toast from 'react-hot-toast';
 import { cn } from '@/lib/utils';
@@ -15,10 +15,8 @@ export interface QuickNotePinModalsProps {
   onOpenLockRemove: () => void;
   onCloseLockRemove: () => void;
   onVerifyPin: (pin: string, storedHash?: string) => Promise<{ valid: boolean; needsUpgrade: boolean }>;
-  onHashPin: (pin: string) => Promise<string>;
-  onSaveLockPassword: (newPin: string, confirmPin: string) => void;
-  onUpgradePasswordHash: (upgradedHash: string) => void;
-  onRemoveLockSuccess: (noteId: string) => void;
+  onSaveLockPassword: (noteId: string, newPin: string, confirmPin: string) => Promise<boolean>;
+  onRemoveLockSuccess: (noteId: string, verifiedHash?: string) => Promise<boolean>;
 }
 
 export const QuickNotePinModals: React.FC<QuickNotePinModalsProps> = React.memo(
@@ -31,9 +29,7 @@ export const QuickNotePinModals: React.FC<QuickNotePinModalsProps> = React.memo(
     onOpenLockRemove,
     onCloseLockRemove,
     onVerifyPin,
-    onHashPin,
     onSaveLockPassword,
-    onUpgradePasswordHash,
     onRemoveLockSuccess,
   }) => {
     const [lockCurrentPassword, setLockCurrentPassword] = useState('');
@@ -44,35 +40,43 @@ export const QuickNotePinModals: React.FC<QuickNotePinModalsProps> = React.memo(
     const [lockRemoveInput, setLockRemoveInput] = useState('');
     const [lockRemoveMismatch, setLockRemoveMismatch] = useState(false);
 
-    useEffect(() => {
-      if (!showLockConfigModal) {
-        setLockCurrentPassword('');
-        setLockNewPassword('');
-        setLockConfirmPassword('');
-        setLockConfigMismatch(false);
-      }
-    }, [showLockConfigModal]);
-
-    useEffect(() => {
-      if (!showLockRemoveModal) {
-        setLockRemoveInput('');
-        setLockRemoveMismatch(false);
-      }
-    }, [showLockRemoveModal]);
-
-    const resetConfigState = () => {
+    const [oldPinVerified, setOldPinVerified] = useState(false);
+    const [busy, setBusy] = useState(false);
+    const busyRef = useRef(false);
+    const epochRef = useRef(0);
+    const invalidate = () => { epochRef.current++; busyRef.current = false; setBusy(false); };
+    const clearConfig = () => {
       setLockCurrentPassword('');
       setLockNewPassword('');
       setLockConfirmPassword('');
       setLockConfigMismatch(false);
-      onCloseLockConfig();
+      setOldPinVerified(false);
     };
+    const clearRemove = () => { setLockRemoveInput(''); setLockRemoveMismatch(false); };
+    useLayoutEffect(() => {
+      invalidate();
+      clearConfig();
+      clearRemove();
+      return () => { epochRef.current++; busyRef.current = false; };
+    }, [showLockConfigModal, showLockRemoveModal, activeNote?.id, activeNote?.password, activeNote?.isLocked]);
 
-    const resetRemoveState = () => {
-      setLockRemoveInput('');
-      setLockRemoveMismatch(false);
-      onCloseLockRemove();
+    const resetConfigState = () => { invalidate(); clearConfig(); onCloseLockConfig(); };
+    const resetRemoveState = () => { invalidate(); clearRemove(); onCloseLockRemove(); };
+
+    const begin = () => {
+      if (busyRef.current) return null;
+      busyRef.current = true;
+      setBusy(true);
+      return epochRef.current;
     };
+    const finish = (epoch: number) => {
+      if (epoch !== epochRef.current) return false;
+      busyRef.current = false;
+      setBusy(false);
+      return true;
+    };
+    const oldStep = Boolean(activeNote?.isLocked && !oldPinVerified);
+    const focusInput = (id:string) => document.getElementById(id)?.focus();
 
     return (
       <>
@@ -107,7 +111,7 @@ export const QuickNotePinModals: React.FC<QuickNotePinModalsProps> = React.memo(
                 {activeNote?.isLocked ? 'Đổi mã PIN bảo vệ' : 'Cài mã PIN bảo vệ'}
               </h3>
               <p className="text-[12px] text-[#86868b] dark:text-[#a1a1a6] min-h-[18px]">
-                {activeNote?.isLocked && lockCurrentPassword.length < 6
+                {busy ? 'Đang xác thực và lưu...' : oldStep
                   ? lockConfigMismatch
                     ? 'Mã PIN hiện tại không đúng! Vui lòng thử lại'
                     : 'Nhập mã PIN 6 số hiện tại để xác thực'
@@ -121,7 +125,7 @@ export const QuickNotePinModals: React.FC<QuickNotePinModalsProps> = React.memo(
 
             <div className="flex items-center justify-center gap-3.5 my-3 cursor-pointer relative py-2">
               {Array.from({ length: 6 }).map((_, i) => {
-                const isVerifyingOld = Boolean(activeNote?.isLocked && lockCurrentPassword.length < 6);
+                const isVerifyingOld = Boolean(oldStep);
                 const isConfirming = !isVerifyingOld && lockNewPassword.length === 6;
                 const currentPin = isVerifyingOld
                   ? lockCurrentPassword
@@ -152,7 +156,7 @@ export const QuickNotePinModals: React.FC<QuickNotePinModalsProps> = React.memo(
                 maxLength={6}
                 autoFocus
                 value={
-                  activeNote?.isLocked && lockCurrentPassword.length < 6
+                  oldStep
                     ? lockCurrentPassword
                     : lockNewPassword.length < 6
                       ? lockNewPassword
@@ -163,8 +167,9 @@ export const QuickNotePinModals: React.FC<QuickNotePinModalsProps> = React.memo(
                     resetConfigState();
                     return;
                   }
+                  if (busyRef.current) { e.preventDefault(); return; }
                   if (e.key === 'Backspace') {
-                    const isStep1 = Boolean(activeNote?.isLocked && lockCurrentPassword.length < 6);
+                    const isStep1 = Boolean(oldStep);
                     const isStep2 = !isStep1 && lockNewPassword.length < 6;
                     if (!isStep1 && !isStep2 && lockConfirmPassword.length === 0 && lockNewPassword.length > 0) {
                       e.preventDefault();
@@ -182,55 +187,53 @@ export const QuickNotePinModals: React.FC<QuickNotePinModalsProps> = React.memo(
                     }
                   }
                 }}
+                readOnly={busy}
                 onChange={async (e) => {
+                  if (busyRef.current || !activeNote) return;
                   const digits = e.target.value.replace(/\D/g, '').slice(0, 6);
                   setLockConfigMismatch(false);
-
-                  if (activeNote?.isLocked && lockCurrentPassword.length < 6) {
+                  if (oldStep) {
                     setLockCurrentPassword(digits);
-                    if (digits.length === 6) {
-                      const { valid, needsUpgrade } = await onVerifyPin(digits, activeNote.password);
+                    if (digits.length !== 6) return;
+                    const epoch = begin();
+                    if (epoch === null) return;
+                    try {
+                      const { valid } = await onVerifyPin(digits, activeNote.password);
+                      if (epoch !== epochRef.current) return;
                       if (valid) {
-                        if (needsUpgrade) {
-                          const upgradedHash = await onHashPin(digits);
-                          onUpgradePasswordHash(upgradedHash);
-                        }
+                        setOldPinVerified(true);
                         playAppleChime();
-                        setLockConfigMismatch(false);
                       } else {
                         setLockConfigMismatch(true);
+                        setLockCurrentPassword('');
                         toast.error('Mã PIN hiện tại không chính xác!', { id: 'note-old-pin-err' });
-                        setTimeout(() => {
-                          setLockCurrentPassword('');
-                          setLockConfigMismatch(false);
-                          const input = document.getElementById('apple-pin-config-input') as HTMLInputElement | null;
-                          input?.focus();
-                        }, 600);
                       }
-                    }
+                    } catch {
+                      if (epoch === epochRef.current) {
+                        setLockCurrentPassword('');
+                        toast.error('Không thể xác thực mã PIN.', {id:'note-old-pin-err'});
+                      }
+                    } finally { if (finish(epoch)) focusInput('apple-pin-config-input'); }
                     return;
                   }
-
                   if (lockNewPassword.length < 6) {
                     setLockNewPassword(digits);
                     return;
                   }
-
                   setLockConfirmPassword(digits);
-                  if (digits.length === 6) {
-                    if (digits === lockNewPassword) {
-                      onSaveLockPassword(lockNewPassword, digits);
-                    } else {
-                      setLockConfigMismatch(true);
-                      toast.error('Mã xác nhận không khớp! Đang làm mới...', { id: 'note-lock-err' });
-                      setTimeout(() => {
-                        setLockConfirmPassword('');
-                        setLockConfigMismatch(false);
-                        const input = document.getElementById('apple-pin-config-input') as HTMLInputElement | null;
-                        input?.focus();
-                      }, 500);
-                    }
+                  if (digits.length !== 6) return;
+                  if (digits !== lockNewPassword) {
+                    setLockConfigMismatch(true);
+                    toast.error('Mã xác nhận không khớp!', { id: 'note-lock-err' });
+                    setLockConfirmPassword('');
+                    return;
                   }
+                  const epoch = begin();
+                  if (epoch === null) return;
+                  try {
+                    const saved = await onSaveLockPassword(activeNote.id, lockNewPassword, digits);
+                    if (epoch === epochRef.current && !saved) setLockConfirmPassword('');
+                  } finally { if (finish(epoch)) focusInput('apple-pin-config-input'); }
                 }}
                 className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
               />
@@ -239,7 +242,7 @@ export const QuickNotePinModals: React.FC<QuickNotePinModalsProps> = React.memo(
             <div className="flex items-center justify-center">
               <span className="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-black/[0.04] dark:bg-white/[0.06] text-[#86868b] dark:text-[#a1a1a6]">
                 {activeNote?.isLocked
-                  ? lockCurrentPassword.length < 6
+                  ? !oldPinVerified
                     ? 'Bước 1/3: Xác thực PIN cũ'
                     : lockNewPassword.length < 6
                       ? 'Bước 2/3: Đặt PIN mới'
@@ -254,7 +257,9 @@ export const QuickNotePinModals: React.FC<QuickNotePinModalsProps> = React.memo(
               {activeNote?.isLocked ? (
                 <button
                   type="button"
+                  disabled={busy}
                   onClick={() => {
+                    if (busyRef.current) return;
                     resetConfigState();
                     setLockRemoveInput('');
                     setLockRemoveMismatch(false);
@@ -339,48 +344,43 @@ export const QuickNotePinModals: React.FC<QuickNotePinModalsProps> = React.memo(
                 maxLength={6}
                 autoFocus
                 value={lockRemoveInput}
-                onKeyDown={async (e) => {
-                  if (['Backspace', 'Tab', 'Escape'].includes(e.key)) {
-                    if (e.key === 'Escape') {
-                      resetRemoveState();
-                    }
-                    if (e.key === 'Backspace') {
-                      e.preventDefault();
-                      setLockRemoveInput((prev) => prev.slice(0, -1));
-                      setLockRemoveMismatch(false);
-                    }
-                    return;
-                  }
-                  if (!/^[0-9]$/.test(e.key)) {
-                    e.preventDefault();
-                    return;
-                  }
-                  e.preventDefault();
-                  const digit = e.key;
-                  if (lockRemoveInput.length < 6) {
-                    const nextVal = lockRemoveInput + digit;
-                    setLockRemoveInput(nextVal);
-                    if (nextVal.length === 6) {
-                      const { valid } = await onVerifyPin(nextVal, activeNote?.password);
-                      if (valid && activeNote) {
-                        onRemoveLockSuccess(activeNote.id);
-                        resetRemoveState();
-                        playAppleChime();
-                        toast.success('Đã gỡ bỏ mật khẩu ghi chú thành công!', { id: 'note-lock-removed' });
-                      } else {
-                        setLockRemoveMismatch(true);
-                        toast.error('Mã PIN không chính xác! Đang làm mới...', { id: 'note-pin-remove-err' });
-                        setTimeout(() => {
-                          setLockRemoveInput('');
-                          setLockRemoveMismatch(false);
-                          const input = document.getElementById('apple-note-pin-remove-input') as HTMLInputElement | null;
-                          input?.focus();
-                        }, 600);
-                      }
-                    }
-                  }
+                readOnly={busy}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') resetRemoveState();
+                  else if (busyRef.current) e.preventDefault();
                 }}
-                onChange={() => {}}
+                onChange={async e => {
+                  if (busyRef.current || !activeNote) return;
+                  const digits = e.target.value.replace(/\D/g, '').slice(0, 6);
+                  setLockRemoveInput(digits);
+                  setLockRemoveMismatch(false);
+                  if (digits.length !== 6) return;
+                  const epoch = begin();
+                  if (epoch === null) return;
+                  try {
+                    const {valid} = await onVerifyPin(digits,activeNote.password);
+                    if (epoch !== epochRef.current) return;
+                    if (valid) {
+                      const removed = await onRemoveLockSuccess(activeNote.id, activeNote.password);
+                      if (!removed) {
+                        if (epoch === epochRef.current) setLockRemoveInput('');
+                        return;
+                      }
+                      if (epoch === epochRef.current) resetRemoveState();
+                      playAppleChime();
+                      toast.success('Đã gỡ bỏ mật khẩu ghi chú thành công!', {id:'note-lock-removed'});
+                    } else {
+                      setLockRemoveMismatch(true);
+                      setLockRemoveInput('');
+                      toast.error('Mã PIN không chính xác!', {id:'note-pin-remove-err'});
+                    }
+                  } catch {
+                    if (epoch === epochRef.current) {
+                      setLockRemoveInput('');
+                      toast.error('Không thể xác thực mã PIN.', {id:'note-pin-remove-err'});
+                    }
+                  } finally { if (finish(epoch)) focusInput('apple-note-pin-remove-input'); }
+                }}
                 className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
               />
             </div>

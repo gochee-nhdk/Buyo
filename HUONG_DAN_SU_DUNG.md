@@ -188,7 +188,7 @@ Nhấn **`Alt + N`** (hoặc `Ctrl + J`) ở bất kỳ màn hình nào để m�
 ## 13. 🔒 Khóa màn hình, Khóa ghi chú riêng tư & Quyền riêng tư
 
 - **Khóa màn hình PIN 6 số:** Thiết lập tại **Cài đặt → Bảo vệ dữ liệu**, hỗ trợ khóa tự động khi rời máy và lưu **Mã khôi phục (`BUYO-...`)**.
-- **Khóa từng ghi chú riêng tư:** Bấm biểu tượng **Khóa** trên ghi chú nhạy cảm để ẩn toàn bộ nội dung và ảnh đính kèm sau mã PIN 6 số.
+- **Khóa từng ghi chú riêng tư:** Bấm biểu tượng **Khóa** trên ghi chú nhạy cảm để ẩn toàn bộ nội dung và ảnh đính kèm sau mã PIN 6 số. Khi đổi/gỡ PIN, chờ xác thực PIN cũ trước bước tiếp theo; chỉ báo thành công khi lưu xong. Đổi màu, nền hay ghim không thay đổi PIN hoặc nội dung.
 - **Bản cập nhật mới:** Biểu tượng xoay liên tục khi thông báo xuất hiện và trong lúc áp dụng bản mới. Chữ trạng thái phân biệt phiên bản đã sẵn sàng và đang tải; bấm **Cập nhật** hoặc **Để sau**.
 - **Minh bạch pháp lý trong ứng dụng:** Bạn có thể xem toàn văn **Chính sách bảo mật** và **Điều khoản sử dụng** cập nhật mới nhất ngay tại **Cài đặt → Bảo vệ dữ liệu**.
 

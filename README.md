@@ -79,7 +79,7 @@
 - **Điều khiển giọng nói:** Dừng để hoàn tất nhận dạng, chọn lại ngôn ngữ/chế độ rồi bấm Bắt đầu; Hủy/đóng ghi chú ngắt phiên và không tự mở lại micro. Mỗi đoạn AI tối đa 5 phút hoặc đến giới hạn dung lượng. Nếu dịch vụ AI lỗi tạm thời, bản ghi được giữ trong bộ nhớ phiên tối đa 5 phút để người dùng chủ động thử lại hoặc bỏ; không tự gửi lại, yêu cầu trước có thể đã tính hạn mức.
 - **Nhập chữ trên ảnh:** Khung chỉnh sửa có một viền xanh, gợi ý chữ tương phản và tay nắm thu nhỏ; gợi ý chỉ hiển thị khi trống, không phải nội dung ảnh. Chữ đã nhập giữ nền trong suốt.
 - **8 kiểu nền ghi chú sáng tạo (`NoteBackgroundPicker`):** Tùy biến nhanh giao diện từng ghi chú theo ngữ cảnh công việc và mức độ ưu tiên.
-- **Soạn thảo Rich-Text, Math Notes & Khóa riêng tư:** Hỗ trợ định dạng `B / I / U / S / H1-H3`, checklist tương tác, tự tính toán khi gõ `=` (ví dụ: `150 * 32000 = 4,800,000`) và khóa mã PIN 6 số cho từng ghi chú nhạy cảm.
+- **Soạn thảo Rich-Text, Math Notes & Khóa riêng tư:** Hỗ trợ định dạng `B / I / U / S / H1-H3`, checklist tương tác, tự tính toán khi gõ `=` (ví dụ: `150 * 32000 = 4,800,000`) và khóa mã PIN 6 số cho từng ghi chú nhạy cảm. Đổi màu, nền và ghim chỉ cập nhật đúng metadata, không ghi đè nội dung hoặc PIN; đổi/gỡ PIN chờ xác thực hoàn thành, đối chiếu trạng thái khóa hiện hành và chỉ báo thành công sau khi ghi dữ liệu.
 
 ### 6. Live Text OCR - Nhận diện & sao chép chữ trên ảnh tức thì
 > [!TIP]
