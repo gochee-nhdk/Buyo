@@ -202,3 +202,56 @@ it('requires confidence for actionable OCR telephone digits; raw recognized text
   expect(extractOcrSmartChips(text,[{...entry,words:[entry.words[0],{text:'0941234567',confidence:96}]}])
     .map(c=>c.value)).toEqual(['0941234567']);
 });
+
+import { selectShortWordRegions, mergeAgreedShortWord } from './localOcrEnhancement';
+
+describe('native small Vietnamese word rescue', () => {
+  const small = (text: string, x0=.1, y0=.2, x1=.116, y1=.217, confidence=96): LiveTextLine => {
+    const bbox={x0,y0,x1,y1};
+    return {text,bbox,words:[{text,bbox,confidence}],confidence};
+  };
+
+  it('selects isolated tiny alphabetic cells, excluding numeric ID/amounts, neighbors, paragraphs and large words', () => {
+    const a=small('Họp');
+    const adjacent=small('Bánh',.2,.2,.22,.217);
+    const neighbor=small('Sữa',.2205,.2,.24,.217);
+    const amount=small('17.500',.5,.2,.53,.217);
+    const identifier=small('SKU-0109',.6,.2,.65,.217);
+    const large=small('Họp',.1,.5,.14,.56);
+    const paragraph={...small('Ghi chú',.7,.4,.75,.417),words:[...small('Ghi',.7,.4,.72,.417).words,...small('chú',.73,.4,.75,.417).words]};
+    const fragment=small('Ghi',.7,.6,.72,.617), neighboringFragment=small('chú',.724,.6,.745,.617);
+    const selected=selectShortWordRegions([a,adjacent,neighbor,amount,identifier,large,paragraph,fragment,neighboringFragment],2200,900);
+    expect(selected.map(r=>r.lineIndex)).toEqual([0]);
+    expect(selected[0].x0).toBeLessThan(a.bbox.x0*2200);
+    expect(selected[0].y0).toBeLessThan(a.bbox.y0*900);
+    const separated=Array.from({length:50},(_,i)=>small('Hộp',.02+(i%10)*.095,.02+Math.floor(i/10)*.18,
+      .036+(i%10)*.095,.037+Math.floor(i/10)*.18));
+    expect(selectShortWordRegions(separated,2200,900,100)).toHaveLength(32);
+  });
+
+  it('corrects a measured omitted mark only when both rereads agree at high confidence', () => {
+    const wrong=small('Họp',.1,.2,.116,.217);
+    const r1=small('Hộp',.1,.197,.116,.217);
+    const r2=small('Hộp',.1,.198,.116,.217);
+    const corrected=mergeAgreedShortWord(wrong,r1,r2);
+    expect(corrected.text).toBe('Hộp');
+    expect(corrected.bbox.y0).toBe(.197);
+    expect(corrected.words[0].bbox).toEqual(corrected.bbox);
+    expect(mergeAgreedShortWord(wrong,r1,small('Họp'))).toBe(wrong);
+    expect(mergeAgreedShortWord(wrong,r1,small('Hộp',.1,.198,.116,.217,90))).toBe(wrong);
+    expect(mergeAgreedShortWord(wrong,r1,small('Hộp',.4,.4,.416,.417))).toBe(wrong);
+    expect(mergeAgreedShortWord(wrong,small('Học'),small('Học'))).toBe(wrong);
+  });
+
+  it('keeps verified minimal pairs and punctuation; never transforms dollars, phones or SKUs', () => {
+    for (const text of ['Họp','Hộp','Hợp','Hóp','Hốp','Sữa','Sửa','Đề','Dé','Mơ','Mờ']) {
+      const original=small(text);
+      expect(mergeAgreedShortWord(original,small(text),small(text))).toBe(original);
+    }
+    const original=small('Hop.');
+    expect(mergeAgreedShortWord(original,small('Hộp'),small('Hộp')).text).toBe('Hộp.');
+    for(const text of ['0912345678','SKU-0109','17.500']){
+      const old=small(text);expect(mergeAgreedShortWord(old,small('Hộp'),small('Hộp'))).toBe(old);
+    }
+  });
+});

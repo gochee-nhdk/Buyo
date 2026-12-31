@@ -134,17 +134,17 @@ for (const btn of buttonBlocks) {
 }
 console.log('[PASS] 5. Defect #5: All Lightbox studio toolbar buttons locked to 1:1 aspect-square circular geometry');
 
-// 6. Defect #6: Live Text OCR Dual-Polarity Recall + v21 Content-Bound Cache Key
+// 6. Defect #6: Live Text OCR Dual-Polarity Recall + v22 Content-Bound Cache Key
 assert.ok(
-  liveTextServiceSrc.includes("const CACHE_KEY_VERSION = 'v21'"),
-  'liveTextService.ts must use CACHE_KEY_VERSION = v21'
+  liveTextServiceSrc.includes("const CACHE_KEY_VERSION = 'v22'"),
+  'liveTextService.ts must use CACHE_KEY_VERSION = v22'
 );
 assert.ok(
   neuralOcrWorkerSrc.includes('buildInvertedDetTensorData') &&
     neuralOcrWorkerSrc.includes('mergeDualPolarityBoxes'),
   'neuralOcrWorker.ts must run dual-polarity inverted DBNet pass and IoU merge'
 );
-console.log('[PASS] 6. Defect #6: Live Text OCR dual-polarity recall & v21 content-bound cache key verified');
+console.log('[PASS] 6. Defect #6: Live Text OCR dual-polarity recall & v22 content-bound cache key verified');
 
 // 7. Defect #7: Quick Search Footer "Mở rộng tìm kiếm" matching rounded bottom corners
 assert.ok(

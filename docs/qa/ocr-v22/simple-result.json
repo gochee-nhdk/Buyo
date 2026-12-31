@@ -1,0 +1,107 @@
+{
+  "primaryMs": 719,
+  "tileTimes": [],
+  "shortRegions": 0,
+  "wordMs": 0,
+  "repairs": [],
+  "newWrong": [],
+  "before": {
+    "regions": 3,
+    "exact": 3,
+    "recall": 3,
+    "cer": 0,
+    "wer": 0,
+    "charErrors": 0,
+    "chars": 60,
+    "wordErrors": 0,
+    "totalWords": 12,
+    "unmatchedWords": 0,
+    "wordCount": 12,
+    "failures": [],
+    "predictions": [
+      {
+        "expected": "Buyo kiểm tra dữ liệu",
+        "actual": "Buyo kiểm tra dữ liệu",
+        "bbox": [
+          100,
+          124,
+          572,
+          170
+        ]
+      },
+      {
+        "expected": "Nhận diện chữ tiếng Việt",
+        "actual": "Nhận diện chữ tiếng Việt",
+        "bbox": [
+          100,
+          284,
+          645,
+          330
+        ]
+      },
+      {
+        "expected": "SĐT: 0901234567",
+        "actual": "SĐT: 0901234567",
+        "bbox": [
+          100,
+          448,
+          493,
+          481
+        ]
+      }
+    ]
+  },
+  "final": {
+    "regions": 3,
+    "exact": 3,
+    "recall": 3,
+    "cer": 0,
+    "wer": 0,
+    "charErrors": 0,
+    "chars": 60,
+    "wordErrors": 0,
+    "totalWords": 12,
+    "unmatchedWords": 0,
+    "wordCount": 12,
+    "failures": [],
+    "predictions": [
+      {
+        "expected": "Buyo kiểm tra dữ liệu",
+        "actual": "Buyo kiểm tra dữ liệu",
+        "bbox": [
+          100,
+          124,
+          572,
+          170
+        ]
+      },
+      {
+        "expected": "Nhận diện chữ tiếng Việt",
+        "actual": "Nhận diện chữ tiếng Việt",
+        "bbox": [
+          100,
+          284,
+          645,
+          330
+        ]
+      },
+      {
+        "expected": "SĐT: 0901234567",
+        "actual": "SĐT: 0901234567",
+        "bbox": [
+          100,
+          448,
+          493,
+          481
+        ]
+      }
+    ]
+  },
+  "chips": [
+    {
+      "type": "phone",
+      "label": "0901 234 567",
+      "value": "0901234567"
+    }
+  ]
+}

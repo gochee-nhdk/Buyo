@@ -25,3 +25,7 @@ OCR_BENCH_LANG_PATH=/path/to/local/traineddata node --import tsx scripts/bench-o
 ```
 
 The matching `*-result.json` files capture exact observed outputs; optionally set `OCR_BENCH_OUTPUT` to write a new result elsewhere. The runtime still requires browser testing for progressive rendering, timeout, cache, and low-power behavior.
+
+## Production UAT after PR #38
+
+On 2026-12-31 the same persisted `dense.png` was reopened in the QA browser on production build `2288e2f2017e`. Recognized overlay lines increased from 57 to 99. All 12 dates and all 12 gray timestamp labels appeared (one still contained an accent error); all ten numeric quantities and all ten numeric price values matched their source values, including recovery of 17.500. The currency glyph and some Vietnamese diacritics still differed. In the unit column, 2/10 entries exactly matched "Hộp" (3/10 ignoring trailing punctuation); the other seven contained accent or spelling errors. The reported OCR completion time was 6,418 ms; cached close/reopen displayed 99 lines within approximately 283 ms of the click. These are browser observations, not the local harness CER/WER metrics. A second synthetic paragraph upload was refused by the QA browser's IndexedDB quota; all nine prior images remained after reload.
