@@ -3,7 +3,8 @@ import {
   idbGetAll,
   idbGetById,
   idbPut,
-  idbBulkPut,
+  idbGetManyByIds,
+  samePersistedValue,
   idbMutateStoresAtomic,
   idbDelete,
   withExclusiveStorageLock,
@@ -31,7 +32,26 @@ import {
 import { autoBackupManager } from './autoBackupManager';
 import { carryPOReceipts } from './poRevision';
 
+export interface POFolderMoveChange {
+  previousFolderId: string | null;
+  committed: PurchaseOrderRecord;
+}
+export interface POFolderMoveReceipt {
+  records: PurchaseOrderRecord[];
+  changes: POFolderMoveChange[];
+}
+
 const PO_WRITE_LOCK = 'buyo-po-write';
+
+// A rapid A → B → A sequence must never recreate an older receipt, even
+// when the underlying clock has millisecond precision or moves backwards.
+function nextFolderWriteTime(previous: string): string {
+  const parsed = Date.parse(previous);
+  const now = Date.now();
+  const next = Number.isFinite(parsed) && parsed < 8.64e15 ? Math.max(now, parsed + 1) : now;
+  return new Date(next).toISOString();
+}
+
 
 const PO_REMINDER_SETTINGS_KEY = 'fm_po_reminder_settings_v1';
 const MAX_STORED_FILE_BYTES = 12 * 1024 * 1024; // 12 MB per original PDF/image
@@ -257,7 +277,7 @@ class POService {
       merged.discrepancyNotes = mergedDiscrepancyNotes;
       merged.confidence = existing.extractionMethod === 'manual' ? recon.confidence : Math.min(merged.confidence, recon.confidence);
 
-      await idbPut<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS, merged);
+      await idbMutateStoresAtomic({[STORES.PURCHASE_ORDERS]:{puts:[merged],checks:[{id,test:current=>samePersistedValue(existing,current)}]}});
       notifyCrossTabStorageChange(['po']);
       autoBackupManager.scheduleSync();
       return merged;
@@ -409,11 +429,10 @@ class POService {
     return withExclusiveStorageLock(PO_WRITE_LOCK, async () => {
       const allOrders = await idbGetAll<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS);
       const nowIso = new Date().toISOString();
-      const affected = allOrders
-        .filter((po) => po.folderId === id)
-        .map((po) => ({ ...po, folderId: null, updatedAt: nowIso }));
+      const originals = allOrders.filter(po=>po.folderId===id);
+      const affected = originals.map(po=>({...po,folderId:null,updatedAt:nowIso}));
       await idbMutateStoresAtomic({
-        [STORES.PURCHASE_ORDERS]: { puts: affected },
+        [STORES.PURCHASE_ORDERS]: { puts: affected, checks: originals.map(po=>({id:po.id,test:current=>samePersistedValue(po,current)})) },
         [STORES.PO_FOLDERS]: { deletes: [id] },
       });
       notifyCrossTabStorageChange(['po']);
@@ -431,47 +450,106 @@ class POService {
     poIds: string[],
     folderId: string | null
   ): Promise<PurchaseOrderRecord[]> {
-    if (!poIds.length) return [];
+    return (await this.movePOsToFolderWithReceipt(poIds, folderId)).records;
+  }
+
+  /** The undo receipt is built from the actual committed records, never stale UI state. */
+  async movePOsToFolderWithReceipt(
+    poIds: string[], folderId: string | null
+  ): Promise<POFolderMoveReceipt> {
+    const ids = [...new Set(poIds)];
+    if (!ids.length) return { records: [], changes: [] };
     return withExclusiveStorageLock(PO_WRITE_LOCK, async () => {
-      if (folderId && !await idbGetById<POProjectFolder>(STORES.PO_FOLDERS, folderId)) {
+      const destination = folderId || null;
+      if (destination && !await idbGetById<POProjectFolder>(STORES.PO_FOLDERS, destination)) {
         throw new Error('Thư mục dự án không còn tồn tại.');
       }
-      const ids = new Set(poIds);
-      const nowIso = new Date().toISOString();
-      const records = await idbGetAll<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS);
-      const updatedList = records
-        .filter((po) => ids.has(po.id))
-        .map((po) => ({ ...po, folderId: folderId || null, updatedAt: nowIso }));
-      if (updatedList.length !== ids.size) throw new Error('Một hoặc nhiều đơn PO không còn tồn tại.');
-      await idbBulkPut(STORES.PURCHASE_ORDERS, updatedList);
+      const found = await idbGetManyByIds<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS, ids);
+      if (found.some(po => !po)) throw new Error('Một hoặc nhiều đơn PO không còn tồn tại.');
+      const records = found as PurchaseOrderRecord[];
+      const changes: POFolderMoveChange[] = [];
+      const updated = records.map(po => {
+        const previousFolderId = po.folderId || null;
+        if (previousFolderId === destination) return po;
+        const committed = { ...po, folderId: destination, updatedAt: nextFolderWriteTime(po.updatedAt) };
+        changes.push({ previousFolderId, committed });
+        return committed;
+      });
+      if (changes.length) {
+        const previous = new Map(records.map(po => [po.id, po]));
+        await idbMutateStoresAtomic({
+          [STORES.PURCHASE_ORDERS]: {
+            puts: changes.map(change => change.committed),
+            checks: changes.map(({committed}) => ({id:committed.id,test:(current:unknown)=>samePersistedValue(previous.get(committed.id),current)})),
+          },
+          ...(destination ? {[STORES.PO_FOLDERS]:{checks:[{id:destination,test:(current:unknown)=>Boolean(current && (current as POProjectFolder).id===destination)}]}} : {}),
+        });
+        notifyCrossTabStorageChange(['po']);
+        autoBackupManager.scheduleSync();
+      }
+      return {records:updated,changes};
+    });
+  }
+
+  /** Undo a complete prior move or nothing: reject edits, later moves and missing folders. */
+  async undoPOFolderMove(changes: readonly POFolderMoveChange[]): Promise<PurchaseOrderRecord[]> {
+    if (!changes.length) return [];
+    return withExclusiveStorageLock(PO_WRITE_LOCK, async () => {
+      const ids = new Set(changes.map(change => change.committed.id));
+      if(ids.size !== changes.length) throw new Error('Dữ liệu hoàn tác không hợp lệ.');
+      const folderIds = [...new Set(changes.flatMap(change => change.previousFolderId ? [change.previousFolderId] : []))];
+      const restored = changes.map(({committed,previousFolderId})=>({...committed,folderId:previousFolderId,updatedAt:nextFolderWriteTime(committed.updatedAt)}));
+      await idbMutateStoresAtomic({
+        [STORES.PURCHASE_ORDERS]: {
+          puts: restored,
+          checks: changes.map(({committed})=>({id:committed.id,test:(current:unknown)=>samePersistedValue(committed,current)})),
+        },
+        ...(folderIds.length ? {[STORES.PO_FOLDERS]:{checks:folderIds.map(id=>({id,test:(current:unknown)=>Boolean(current && (current as POProjectFolder).id===id)}))}} : {}),
+      });
       notifyCrossTabStorageChange(['po']);
       autoBackupManager.scheduleSync();
-      return updatedList;
+      return restored;
+    });
+  }
+
+  private async mutatePOStatus(
+    id: string, transform: (existing: PurchaseOrderRecord) => PurchaseOrderRecord
+  ): Promise<PurchaseOrderRecord> {
+    return withExclusiveStorageLock(PO_WRITE_LOCK, async () => {
+      const existing = await idbGetById<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS,id);
+      if (!existing) throw new Error('Đơn PO không tồn tại.');
+      const updated = transform(existing);
+      await idbMutateStoresAtomic({
+        [STORES.PURCHASE_ORDERS]: {
+          puts: [updated],
+          checks: [{id,test:current=>samePersistedValue(existing,current)}],
+        },
+      });
+      notifyCrossTabStorageChange(['po']);
+      autoBackupManager.scheduleSync();
+      return updated;
     });
   }
 
   async markReceived(id: string, trackingNote?: string): Promise<PurchaseOrderRecord> {
-    const existing = await idbGetById<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS, id);
-    if (!existing) throw new Error('Đơn PO không tồn tại.');
+    return this.mutatePOStatus(id, existing => {
 
-    const completedItems: PurchaseOrderItem[] = existing.items.map((it) => ({
-      ...it,
-      qtyReceived: it.qtyOrdered,
-    }));
+      const completedItems: PurchaseOrderItem[] = existing.items.map((it) => ({
+        ...it,
+        qtyReceived: it.qtyOrdered,
+      }));
 
-    const updated: PurchaseOrderRecord = {
-      ...existing,
-      items: completedItems,
-      status: 'received',
-      receivedAt: new Date().toISOString(),
-      unreceivedCheckedAt: null,
-      ...(trackingNote !== undefined ? { trackingNote } : {}),
-      updatedAt: new Date().toISOString(),
-    };
-    await idbPut<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS, updated);
-    notifyCrossTabStorageChange(['po']);
-    autoBackupManager.scheduleSync();
-    return updated;
+      const updated: PurchaseOrderRecord = {
+        ...existing,
+        items: completedItems,
+        status: 'received',
+        receivedAt: new Date().toISOString(),
+        unreceivedCheckedAt: null,
+        ...(trackingNote !== undefined ? { trackingNote } : {}),
+        updatedAt: new Date().toISOString(),
+      };
+      return updated;
+    });
   }
 
   async markPartialReceived(
@@ -479,48 +557,42 @@ class POService {
     receivedByLine: Record<number, number>,
     trackingNote?: string
   ): Promise<PurchaseOrderRecord> {
-    const existing = await idbGetById<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS, id);
-    if (!existing) throw new Error('Đơn PO không tồn tại.');
+    return this.mutatePOStatus(id, existing => {
 
-    const updatedItems = existing.items.map((it) => {
-      const val = receivedByLine[it.lineNo];
-      return {
-        ...it,
-        qtyReceived: typeof val === 'number' && Number.isFinite(val) && val >= 0 ? val : it.qtyReceived,
+      const updatedItems = existing.items.map((it) => {
+        const val = receivedByLine[it.lineNo];
+        return {
+          ...it,
+          qtyReceived: typeof val === 'number' && Number.isFinite(val) && val >= 0 ? val : it.qtyReceived,
+        };
+      });
+
+      const allFull =
+        updatedItems.length > 0 &&
+        updatedItems.every((it) => (it.qtyReceived ?? 0) >= it.qtyOrdered);
+
+      const updated: PurchaseOrderRecord = {
+        ...existing,
+        items: updatedItems,
+        status: allFull ? 'received' : 'partially_received',
+        receivedAt: allFull ? new Date().toISOString() : existing.receivedAt ?? null,
+        ...(allFull ? { unreceivedCheckedAt: null } : {}),
+        ...(trackingNote !== undefined ? { trackingNote } : {}),
+        updatedAt: new Date().toISOString(),
       };
+      return updated;
     });
-
-    const allFull =
-      updatedItems.length > 0 &&
-      updatedItems.every((it) => (it.qtyReceived ?? 0) >= it.qtyOrdered);
-
-    const updated: PurchaseOrderRecord = {
-      ...existing,
-      items: updatedItems,
-      status: allFull ? 'received' : 'partially_received',
-      receivedAt: allFull ? new Date().toISOString() : existing.receivedAt ?? null,
-      ...(allFull ? { unreceivedCheckedAt: null } : {}),
-      ...(trackingNote !== undefined ? { trackingNote } : {}),
-      updatedAt: new Date().toISOString(),
-    };
-    await idbPut<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS, updated);
-    notifyCrossTabStorageChange(['po']);
-    autoBackupManager.scheduleSync();
-    return updated;
   }
 
   async markUnreceivedChecked(id: string, checked: boolean): Promise<PurchaseOrderRecord> {
-    const existing = await idbGetById<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS, id);
-    if (!existing) throw new Error('Đơn PO không tồn tại.');
-    const updated: PurchaseOrderRecord = {
-      ...existing,
-      unreceivedCheckedAt: checked ? new Date().toISOString() : null,
-      updatedAt: new Date().toISOString(),
-    };
-    await idbPut<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS, updated);
-    notifyCrossTabStorageChange(['po']);
-    autoBackupManager.scheduleSync();
-    return updated;
+    return this.mutatePOStatus(id, existing => {
+      const updated: PurchaseOrderRecord = {
+        ...existing,
+        unreceivedCheckedAt: checked ? new Date().toISOString() : null,
+        updatedAt: new Date().toISOString(),
+      };
+      return updated;
+    });
   }
 
   async rescheduleDelivery(
@@ -538,19 +610,16 @@ class POService {
   }
 
   async markCancelled(id: string, trackingNote?: string): Promise<PurchaseOrderRecord> {
-    const existing = await idbGetById<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS, id);
-    if (!existing) throw new Error('Đơn PO không tồn tại.');
-    const updated: PurchaseOrderRecord = {
-      ...existing,
-      status: 'cancelled',
-      unreceivedCheckedAt: null,
-      ...(trackingNote !== undefined ? { trackingNote } : {}),
-      updatedAt: new Date().toISOString(),
-    };
-    await idbPut<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS, updated);
-    notifyCrossTabStorageChange(['po']);
-    autoBackupManager.scheduleSync();
-    return updated;
+    return this.mutatePOStatus(id, existing => {
+      const updated: PurchaseOrderRecord = {
+        ...existing,
+        status: 'cancelled',
+        unreceivedCheckedAt: null,
+        ...(trackingNote !== undefined ? { trackingNote } : {}),
+        updatedAt: new Date().toISOString(),
+      };
+      return updated;
+    });
   }
 
   async deletePO(id: string): Promise<void> {

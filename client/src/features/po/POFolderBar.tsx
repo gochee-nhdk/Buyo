@@ -202,10 +202,7 @@ export const POFolderBar: React.FC<POFolderBarProps> = React.memo(
     const [dragOverTarget, setDragOverTarget] = useState<string | null>(null);
     const [menuState, setMenuState] = useState<{
       folder: POProjectFolder;
-      top?: number;
-      bottom?: number;
-      right: number;
-      placement: 'bottom' | 'top';
+      anchorEl: HTMLButtonElement;
     } | null>(null);
     const [managerOpen, setManagerOpen] = useState(false);
     const [managerSearch, setManagerSearch] = useState('');
@@ -228,6 +225,19 @@ export const POFolderBar: React.FC<POFolderBarProps> = React.memo(
       managerOpen,
       150
     );
+
+    // A touch scroll or focus adjustment can occur after tapping a horizontally
+    // scrolled folder. Reposition instead of dismissing the open menu.
+    const menuCoords = useAnchoredPopover({
+      active: shouldRenderMenu,
+      anchorEl: menuState?.anchorEl ?? lastMenuStateRef.current?.anchorEl ?? null,
+      popoverWidth: 208,
+      preferredHeight: 148,
+      align: 'end',
+      gap: 6,
+      margin: 12,
+      onAnchorHidden: menuState ? () => setMenuState(null) : undefined,
+    });
 
     const managerCoords = useAnchoredPopover({
       active: shouldRenderManager,
@@ -303,6 +313,20 @@ export const POFolderBar: React.FC<POFolderBarProps> = React.memo(
       return () => cancelAnimationFrame(raf);
     }, [managerOpen, folders.length]);
 
+    // Viewport tracking alone cannot see an anchor clipped by the horizontal
+    // rail. Observe the actual intersection; partially visible controls stay open.
+    const menuAnchor = menuState?.anchorEl;
+    useEffect(() => {
+      if (!menuAnchor || typeof IntersectionObserver === 'undefined') return;
+      const observer = new IntersectionObserver(entries => {
+        if (entries.some(entry => entry.target === menuAnchor && !entry.isIntersecting)) {
+          setMenuState(current => current?.anchorEl === menuAnchor ? null : current);
+        }
+      });
+      observer.observe(menuAnchor);
+      return () => observer.disconnect();
+    }, [menuAnchor]);
+
     // Outside click & Escape for per-pill quick context menu
     useEffect(() => {
       if (!menuState) return;
@@ -317,17 +341,11 @@ export const POFolderBar: React.FC<POFolderBarProps> = React.memo(
       const handleEsc = (e: KeyboardEvent) => {
         if (e.key === 'Escape') setMenuState(null);
       };
-      const handleScroll = () => setMenuState(null);
-
       window.addEventListener('mousedown', handleOutside);
       window.addEventListener('keydown', handleEsc);
-      window.addEventListener('resize', handleScroll);
-      window.addEventListener('scroll', handleScroll, true);
       return () => {
         window.removeEventListener('mousedown', handleOutside);
         window.removeEventListener('keydown', handleEsc);
-        window.removeEventListener('resize', handleScroll);
-        window.removeEventListener('scroll', handleScroll, true);
       };
     }, [menuState]);
 
@@ -359,22 +377,7 @@ export const POFolderBar: React.FC<POFolderBarProps> = React.memo(
           setMenuState(null);
           return;
         }
-        const rect = e.currentTarget.getBoundingClientRect();
-        const popoverHeight = 148;
-        const margin = 12;
-        const right = Math.max(margin, window.innerWidth - rect.right);
-        const fitsBelow = rect.bottom + 6 + popoverHeight <= window.innerHeight - margin;
-        const placement: 'bottom' | 'top' =
-          fitsBelow || rect.top < popoverHeight + margin ? 'bottom' : 'top';
-        const top =
-          placement === 'bottom'
-            ? Math.min(rect.bottom + 6, Math.max(margin, window.innerHeight - popoverHeight - margin))
-            : undefined;
-        const bottom =
-          placement === 'top'
-            ? Math.max(margin, window.innerHeight - rect.top + 6)
-            : undefined;
-        setMenuState({ folder, top, bottom, right, placement });
+        setMenuState({ folder, anchorEl: e.currentTarget });
       },
       [menuState?.folder.id]
     );
@@ -866,6 +869,7 @@ export const POFolderBar: React.FC<POFolderBarProps> = React.memo(
         {/* Portaled Apple 2027 Per-Pill Folder Action Popover */}
         {shouldRenderMenu &&
           renderedMenu &&
+          menuCoords &&
           typeof document !== 'undefined' &&
           createPortal(
             <div
@@ -874,16 +878,18 @@ export const POFolderBar: React.FC<POFolderBarProps> = React.memo(
               aria-label={`Tùy chọn thư mục ${renderedMenu.folder.name}`}
               style={{
                 position: 'fixed',
-                right: renderedMenu.right,
-                ...(renderedMenu.placement === 'top'
-                  ? { bottom: renderedMenu.bottom }
-                  : { top: renderedMenu.top }),
+                left: menuCoords.left,
+                width: menuCoords.width,
+                maxHeight: menuCoords.maxHeight,
+                ...(menuCoords.placement === 'top'
+                  ? { bottom: menuCoords.bottom }
+                  : { top: menuCoords.top }),
+                transformOrigin: `${menuCoords.originX} ${menuCoords.originY}`,
                 zIndex: zIndexTokens.dropdown,
               }}
               className={cn(
-                'w-[208px] rounded-[16px] bg-white dark:bg-[#242426] shadow-fm-modal p-1.5',
-                renderedMenu.placement === 'top' ? 'origin-bottom-right' : 'origin-top-right',
-                isMenuExiting ? 'apple-popover-exit' : 'apple-popover-enter'
+                'w-[208px] rounded-[16px] bg-white dark:bg-[#242426] shadow-fm-modal p-1.5 overflow-y-auto overscroll-contain',
+                isMenuExiting ? 'apple-popover-exit pointer-events-none' : 'apple-popover-enter'
               )}
             >
               <button

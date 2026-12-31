@@ -12,6 +12,7 @@ import {
   snapDbNetBoxToGlyphInk,
 } from './neuralOcrPostprocess';
 import { formatBranchDisplay } from './poService';
+import { computeAnchoredPopoverPosition } from '../hooks/useAnchoredPopover';
 import { AI_PROVIDER_LIST } from './aiProviderRegistry';
 import { AIProviderLogo, NAMED_AI_PROVIDER_LOGOS } from '../components/ui/AIProviderLogo';
 
@@ -46,10 +47,18 @@ describe('Six UI/OCR/Brand-Logo Defects and 60-120fps Motion Regression Suite', 
 
     it('anchors the popover right-aligned below the trigger with compact w-[208px] width and upward flip', () => {
       expect(src).toContain('w-[208px]');
-      expect(src).toContain('window.innerWidth - rect.right');
-      expect(src).toContain("placement: 'bottom' | 'top'");
-      expect(src).toContain('origin-bottom-right');
-      expect(src).toContain('origin-top-right');
+      expect(src).toContain('menuCoords = useAnchoredPopover');
+      expect(src).toContain("align: 'end'");
+      expect(src).toContain('transformOrigin:');
+      const below=computeAnchoredPopoverPosition({anchorRect:{left:225,right:253,top:90,bottom:118,width:28,height:28},viewportW:390,viewportH:844,popoverWidth:208,preferredHeight:148,align:'end'});
+      expect(below.placement).toBe('bottom');
+      expect(below.left+below.width).toBe(253);
+      expect(below.top).toBe(124);
+      const above=computeAnchoredPopoverPosition({anchorRect:{left:18,right:46,top:570,bottom:598,width:28,height:28},viewportW:320,viewportH:640,popoverWidth:208,preferredHeight:148,align:'end'});
+      expect(above.placement).toBe('top');
+      expect(above.left).toBe(12);
+      expect(src).not.toContain('const handleScroll = () => setMenuState(null)');
+
     });
   });
 
