@@ -54,12 +54,31 @@ try {
  for(const [section,name,remove] of [['Tài khoản','QA Account','Xóa tài khoản'],['Links','QA link-synthetic','Xóa link'],['DS Cửa hàng','QA001','Xóa cửa hàng']]){
   await tab(section);await row(name).getByRole('button',{name:remove,exact:true}).click();
   await p.getByRole('button',{name:'Xác nhận xóa',exact:true}).click();
+  // The row may disappear optimistically. Wait for the exact success result,
+  // which is emitted only after the IndexedDB delete transaction completes.
+  await p.getByText(`Đã xóa "${name}"`,{exact:true}).waitFor({timeout:30000});
+  await p.getByRole('button',{name:'Xác nhận xóa',exact:true}).waitFor({state:'hidden'});
   await row(name).waitFor({state:'detached'});
  }
  await p.reload({waitUntil:'domcontentloaded'});
  for(const [section,name] of [['Tài khoản','QA Account'],['Links','QA link-synthetic'],['DS Cửa hàng','QA001']]){
-  await tab(section);await p.waitForTimeout(250);assert.equal(await row(name).count(),0);
+  await tab(section);await row(name).waitFor({state:'hidden',timeout:30000});
  }
+ const remaining=await p.evaluate(async()=>{
+  const known=await indexedDB.databases();
+  for(const item of known){
+   if(!item.name)continue;
+   const database=await new Promise((res,rej)=>{const req=indexedDB.open(item.name);req.onsuccess=()=>res(req.result);req.onerror=()=>rej(req.error);});
+   try{
+    const stores=['accounts','links','stores'];
+    if(!stores.every(name=>database.objectStoreNames.contains(name)))continue;
+    const records=await Promise.all(stores.map(name=>new Promise((res,rej)=>{const req=database.transaction(name).objectStore(name).getAll();req.onsuccess=()=>res(req.result);req.onerror=()=>rej(req.error);})));
+    return [records[0].some(row=>row.software==='QA Account'),records[1].some(row=>row.hangMuc==='QA link-synthetic'),records[2].some(row=>row.storeCode==='QA001')];
+   }finally{database.close();}
+  }
+  return null;
+ });
+ assert.deepEqual(remaining,[false,false,false],'All three confirmed deletions persist in IndexedDB');
  assert.deepEqual(errors,[]);
  console.log('PASS isolated workspace create/edit/pin/delete/reload and exact password preservation',viewport);
  }catch(e){console.log('FAIL',viewport,String(e));console.log((await p.locator('body').innerText()).slice(-1500));throw e;}finally{await c.close();}
