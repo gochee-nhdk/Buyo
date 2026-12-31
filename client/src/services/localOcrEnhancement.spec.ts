@@ -54,6 +54,19 @@ describe('progressive local OCR and dense dark UI recovery', () => {
     expect(result[0].words[1].bbox.y1).toBeCloseTo(37 / 1280);
   });
 
+  it('preserves an actual high-confidence pipe between words but never fabricates one or retains a table border', () => {
+    // Raw geometry captured from the production QA image with the vie+eng worker.
+    const left = word('128116', 158, 290, 208, 234, 96);
+    const pipe = word('|', 307, 311, 207, 243, 97);
+    const right = word('Số', 329, 371, 204, 234, 96);
+    const extract = (words: ReturnType<typeof word>[]) => extractTesseractLines([{ paragraphs: [{ lines: [{ confidence: 95, words }] }] }], 1200, 600, 0).flatMap(l => l.words.map(w => w.text));
+    expect(extract([left, pipe, right])).toEqual(['128116', '|', 'Số']);
+    expect(extract([left, right])).toEqual(['128116', 'Số']);
+    expect(extract([left, word('|', 307, 311, 180, 260, 99), right])).not.toContain('|');
+    expect(extract([left, word('|', 307, 311, 207, 243, 75), right])).not.toContain('|');
+    expect(extract([left, pipe])).not.toContain('|');
+  });
+
   it('detects compact dark UI pills, prioritizes weak regions, bounds work to 3, and ignores a large dark document', () => {
     const width = 1000, height = 600;
     const raw = pixels(width, height, [
