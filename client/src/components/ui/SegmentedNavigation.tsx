@@ -16,6 +16,7 @@ interface SegmentedNavigationProps {
   onChange: (id: string, event?: React.MouseEvent<HTMLButtonElement>) => void;
   fullWidth?: boolean;
   forceDark?: boolean;
+  disabled?: boolean;
   className?: string;
 }
 
@@ -35,6 +36,7 @@ export const SegmentedNavigation: React.FC<SegmentedNavigationProps> = ({
   onChange,
   fullWidth = false,
   forceDark = false,
+  disabled = false,
   className,
 }) => {
   const trackRef = useRef<HTMLDivElement>(null);
@@ -47,6 +49,7 @@ export const SegmentedNavigation: React.FC<SegmentedNavigationProps> = ({
   });
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (disabled) return;
     const currentIndex = items.findIndex((item) => item.id === activeId);
     if (currentIndex < 0 || items.length === 0) return;
 
@@ -122,11 +125,12 @@ export const SegmentedNavigation: React.FC<SegmentedNavigationProps> = ({
             type="button"
             role="tab"
             aria-selected={isActive}
-            tabIndex={isActive ? 0 : -1}
+            disabled={disabled}
+            tabIndex={isActive && !disabled ? 0 : -1}
             data-tab-id={item.id}
-            onClick={(event) => onChange(item.id, event)}
+            onClick={(event) => { if (!disabled) onChange(item.id, event); }}
             className={cn(
-              'group touch-manipulation transform-gpu relative z-10 inline-flex h-[30px] items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap rounded-pill px-2.5 sm:px-3.5 text-[12px] sm:text-[13px] leading-none select-none cursor-pointer active:scale-[0.98] active:duration-press focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa] transition-[color,background-color,transform] duration-hover ease-spring',
+              'group touch-manipulation transform-gpu relative z-10 inline-flex h-[30px] items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap rounded-pill px-2.5 sm:px-3.5 text-[12px] sm:text-[13px] leading-none select-none cursor-pointer disabled:cursor-default active:scale-[0.98] active:duration-press focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3] dark:focus-visible:ring-[#5ac8fa] transition-[color,background-color,transform] duration-hover ease-spring',
               fullWidth ? 'flex-1 min-w-0 justify-center' : 'shrink-0 sm:min-w-[96px]',
               forceDark
                 ? isActive
