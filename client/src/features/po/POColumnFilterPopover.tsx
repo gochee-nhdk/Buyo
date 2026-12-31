@@ -1157,7 +1157,7 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
           shared collapse motion instead of jumping the bottom edge. */}
       <AppleCollapsible open={hasColumnActiveState && !(activeKey === 'deliveryDate' && showCustomCalendar)}>
         <div className="pt-3 mt-3 border-t border-[var(--fm-border-hairline)]">
-          <Button type="button" variant="secondary" size="sm" onClick={handleResetCurrentColumn} className="w-full font-semibold [@media(pointer:coarse)]:min-h-[44px]">
+          <Button type="button" variant="secondary" size="sm" onClick={handleResetCurrentColumn} aria-label="Đặt lại bộ lọc cột này" className="w-full font-semibold [@media(pointer:coarse)]:min-h-[44px]">
             Đặt lại bộ lọc cột này
           </Button>
         </div>
