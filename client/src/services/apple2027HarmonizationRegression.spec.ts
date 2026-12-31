@@ -284,6 +284,22 @@ describe('Apple 2027 UX/UI Harmonization and 60-120 FPS Polish Regression Suite'
       expect(focusIdx).toBeGreaterThan(recessedIdx);
     });
 
+    it('uses one borderless selected-chip tint in Light/Dark and a separate keyboard focus outline', () => {
+      const active = indexCss.match(/\.apple-chip-active\s*\{([^}]+)\}/)?.[1] || '';
+      const activeDark = indexCss.match(/\.dark \.apple-chip-active\s*\{([^}]+)\}/)?.[1] || '';
+      expect(active).toContain('background-color: rgba(0, 113, 227, 0.12)');
+      expect(active).toContain('border: 0');
+      expect(active).toContain('box-shadow: none');
+      expect(active).not.toContain('inset');
+      expect(activeDark).toContain('background-color: rgba(10, 132, 255, 0.20)');
+      expect(activeDark).not.toContain('box-shadow');
+      expect(indexCss).toMatch(/\.apple-chip-active:focus-visible,\s*\.apple-chip-raised:focus-visible\s*\{[^}]*outline:\s*2px solid var\(--fm-accent\)/);
+      const sidebar = readSrc('components/notes/quick-note/QuickNoteSidebar.tsx');
+      expect(sidebar).toContain('apple-chip-active text-[#0066cc]');
+      expect(sidebar).not.toContain('apple-chip-active bg-');
+      expect(popoverSrc).toContain('apple-chip-active text-[#0066cc]');
+    });
+
     it('applies .apple-input-recessed + .apple-input-focus on editable fields while visually separating clickable Đầu số chips', () => {
       expect(inputSrc).toContain('apple-input-recessed apple-input-focus');
       const recessedFocusCount = (popoverSrc.match(/apple-input-recessed apple-input-focus/g) || []).length;

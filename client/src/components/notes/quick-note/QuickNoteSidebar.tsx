@@ -117,38 +117,36 @@ export const QuickNoteSidebar: React.FC<QuickNoteSidebarProps> = React.memo(
             isExiting ? 'apple-drawer-exit pointer-events-none' : 'apple-drawer-enter pointer-events-auto'
           )}
         >
-          <div className="px-3.5 pt-3 pb-2.5 border-b border-black/[0.06] dark:border-white/[0.08] space-y-2.5">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5 min-w-0">
-                <h4 className="text-[14.5px] font-semibold tracking-[-0.015em] text-[#1d1d1f] dark:text-white truncate">
+          <div className="px-3 sm:px-4 pb-2.5 border-b border-black/[0.06] dark:border-white/[0.08] space-y-2">
+            {/* Same leading slot, height and padding as the closed Notes title bar. */}
+            <div className="h-12 flex items-center gap-2 sm:gap-2.5">
+              <SidebarToggleButton
+                ref={closeButtonRef}
+                compact
+                onClick={onClose}
+                title={`Ẩn ${listLabel(editorMode)}`}
+                aria-label={`Ẩn ${listLabel(editorMode)}`}
+                aria-controls={QUICK_NOTE_LIST_PANEL_ID}
+                aria-expanded={!isExiting}
+              />
+              <div className="flex flex-1 items-center gap-1.5 min-w-0">
+                <h4 className="text-[14.5px] font-semibold tracking-[-0.015em] text-fm-textPrimary truncate">
                   {editorMode === 'checklist' ? 'Việc cần làm' : 'Ghi chú'}
                 </h4>
-                <span className="px-1.5 py-0.5 rounded-md text-[11px] font-medium text-[#86868b] dark:text-[#98989f] tabular-nums shrink-0">
+                <span className="px-1.5 py-0.5 rounded-md text-[11px] font-medium text-fm-textSecondary tabular-nums shrink-0">
                   {visibleNotes.length}{smartFilter !== 'all' && `/${filteredNotes.length}`}
                 </span>
               </div>
 
-              <div className="flex items-center gap-1 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => onCreateNewNote(editorMode === 'checklist' ? 'checklist' : 'note')}
-                  className="w-11 h-11 sm:w-7 sm:h-7 rounded-lg flex items-center justify-center text-fm-accent hover:bg-[#0071e3]/10 dark:hover:bg-[#0A84FF]/15 transition-[transform,background-color] duration-hover ease-spring cursor-pointer active:scale-92 touch-manipulation"
-                  title={editorMode === 'checklist' ? 'Tạo danh sách việc mới' : 'Tạo ghi chú mới'}
-                  aria-label={editorMode === 'checklist' ? 'Tạo danh sách việc mới' : 'Tạo ghi chú mới'}
-                >
-                  <SFSquareAndPencil size={15} />
-                </button>
-
-                <SidebarToggleButton
-                  ref={closeButtonRef}
-                  compact
-                  onClick={onClose}
-                  title={`Ẩn ${listLabel(editorMode)}`}
-                  aria-label={`Ẩn ${listLabel(editorMode)}`}
-                  aria-controls={QUICK_NOTE_LIST_PANEL_ID}
-                  aria-expanded={!isExiting}
-                />
-              </div>
+              <button
+                type="button"
+                onClick={() => onCreateNewNote(editorMode === 'checklist' ? 'checklist' : 'note')}
+                className="w-11 h-11 sm:w-7 sm:h-7 shrink-0 rounded-lg flex items-center justify-center text-fm-accent hover:bg-[#0071e3]/10 dark:hover:bg-[#0A84FF]/15 transition-[transform,background-color] duration-hover ease-spring cursor-pointer active:scale-92 touch-manipulation focus-visible:outline-2 focus-visible:outline-macos-blue/50"
+                title={editorMode === 'checklist' ? 'Tạo danh sách việc mới' : 'Tạo ghi chú mới'}
+                aria-label={editorMode === 'checklist' ? 'Tạo danh sách việc mới' : 'Tạo ghi chú mới'}
+              >
+                <SFSquareAndPencil size={15} />
+              </button>
             </div>
 
             <div className="relative">
@@ -185,7 +183,7 @@ export const QuickNoteSidebar: React.FC<QuickNoteSidebarProps> = React.memo(
                   className={cn(
                     'min-h-7 [@media(pointer:coarse)]:min-h-11 px-2.5 rounded-pill text-[11.5px] font-semibold transition-[background-color,color,transform] duration-hover ease-spring active:scale-95 touch-manipulation cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-macos-blue/50',
                     smartFilter === filter.id
-                      ? 'apple-chip-active bg-[#0071e3]/12 dark:bg-[#0a84ff]/20 text-[#0066cc] dark:text-[#64b5ff]'
+                      ? 'apple-chip-active text-[#0066cc] dark:text-[#64b5ff]'
                       : 'apple-chip-raised text-fm-textPrimary'
                   )}
                 >

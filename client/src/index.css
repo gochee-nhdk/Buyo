@@ -1164,12 +1164,32 @@
     0 1px 2px rgba(0, 0, 0, 0.30);
 }
 
+/* Selected is a fill, not a focus outline. Share this tint across Notes
+   and PO filters instead of giving each selected chip a permanent blue rim. */
 .apple-chip-active {
-  box-shadow: inset 0 0 0 1px rgba(0, 113, 227, 0.35);
+  background-color: rgba(0, 113, 227, 0.12);
+  border: 0;
+  box-shadow: none;
+}
+
+.apple-chip-active:hover:not(:disabled) {
+  background-color: rgba(0, 113, 227, 0.16);
 }
 
 .dark .apple-chip-active {
-  box-shadow: inset 0 0 0 1px rgba(41, 151, 255, 0.42);
+  background-color: rgba(10, 132, 255, 0.20);
+}
+
+.dark .apple-chip-active:hover:not(:disabled) {
+  background-color: rgba(10, 132, 255, 0.25);
+}
+
+/* Separate keyboard focus from selection, including raised chips whose
+   surface shadow would otherwise override a utility-based focus ring. */
+.apple-chip-active:focus-visible,
+.apple-chip-raised:focus-visible {
+  outline: 2px solid var(--fm-accent);
+  outline-offset: 2px;
 }
 
 /* 1a. Canonical Apple 2027 Single-Source Input/Search Focus Ring (Light & Dark) */

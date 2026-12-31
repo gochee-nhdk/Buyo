@@ -637,7 +637,7 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
                       className={cn(
                         'min-h-9 [@media(pointer:coarse)]:min-h-[44px] px-2 rounded-control border-0 flex items-center justify-between gap-1 text-[11.5px] font-semibold tabular-nums transition-[background-color,color,transform] duration-micro ease-spring active:scale-[0.98] cursor-pointer touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/45',
                         active
-                          ? 'bg-[#0071e3]/12 dark:bg-[#0a84ff]/22 text-[#0071e3] dark:text-[#64b5ff] apple-chip-active'
+                          ? 'apple-chip-active text-[#0066cc] dark:text-[#64b5ff]'
                           : 'apple-chip-raised text-[#1d1d1f] dark:text-[#f5f5f7]'
                       )}
                     >
@@ -819,7 +819,7 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
                 className={cn(
                   'px-2.5 py-1.5 rounded-control border-0 text-left transition-[background-color,color] duration-micro cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/45',
                   pickingEnd === 'from'
-                    ? 'bg-[#0071e3]/12 dark:bg-[#0a84ff]/22 apple-chip-active'
+                    ? 'apple-chip-active'
                     : 'apple-chip-raised'
                 )}
               >
@@ -837,7 +837,7 @@ export const POColumnFilterPopover: React.FC<POColumnFilterPopoverProps> = ({
                 className={cn(
                   'px-2.5 py-1.5 rounded-control border-0 text-left transition-[background-color,color] duration-micro cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/45',
                   pickingEnd === 'to'
-                    ? 'bg-[#0071e3]/12 dark:bg-[#0a84ff]/22 apple-chip-active'
+                    ? 'apple-chip-active'
                     : 'apple-chip-raised'
                 )}
               >
