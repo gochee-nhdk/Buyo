@@ -5,7 +5,7 @@ import type { PurchaseOrderItem, PurchaseOrderRecord, StoredPOFile } from '@/typ
 
 const { stores, fault, notified, fullReads, countReads } = vi.hoisted(() => ({
   stores: new Map<string, Map<string, any>>(),
-  fault: { atomic: false, unreadable: false, lockBeforeCommit: false },
+  fault: { atomic: false, unreadable: false, lockBeforeCommit: false, workspaceBeforeCommit:false },
   notified: [] as string[][],
   fullReads: [] as string[],
   countReads: [] as string[],
@@ -37,6 +37,10 @@ vi.mock('./storage/indexedDb', async (importOriginal) => {
       if (fault.lockBeforeCommit) {
         const note = getStore('notes').get('note-race');
         if (note) getStore('notes').set('note-race', {...note, isLocked:true,password:'mock-sealed:new-pin'});
+      }
+      if (fault.workspaceBeforeCommit) {
+        const current=getStore('accounts').get('qa-delete-a');
+        if(current)getStore('accounts').set('qa-delete-a',{...current,note:'Concurrent update'});
       }
       for (const [name, mutation] of Object.entries(mutations)) {
         for (const check of mutation.checks ?? []) if (!check.test(getStore(name).get(check.id))) throw new Error('Dữ liệu đã thay đổi hoặc được khóa ở cửa sổ khác');
@@ -133,6 +137,7 @@ beforeEach(() => {
   fault.atomic = false;
   fault.unreadable = false;
   fault.lockBeforeCommit = false;
+  fault.workspaceBeforeCommit=false;
   notified.length = 0;
   fullReads.length = 0;
   countReads.length = 0;
@@ -198,6 +203,26 @@ describe('startup resource and privacy regression',()=>{
     await useNoteStore.getState().loadNotes();
     expect(await idbGetAll(STORES.NOTES)).toEqual([original]);
     expect(useNoteStore.getState().notes[0].content).toBe(original.content);
+  });
+});
+
+describe('Workspace deletion transaction',()=>{
+  it('preserves every selected account on quota failure or concurrent edit, then deletes atomically after retry',async()=>{
+    await idbPut(STORES.ACCOUNTS,account('qa-delete-a','mock-sealed:synthetic-a'));
+    await idbPut(STORES.ACCOUNTS,account('qa-delete-b','mock-sealed:synthetic-b'));
+    await idbPut(STORES.ACCOUNTS,account('qa-keep','mock-sealed:synthetic-keep'));
+    fault.atomic=true;
+    await expect(dataService.deleteWorkspaceItems('accounts',['qa-delete-a','qa-delete-b'])).rejects.toThrow('Injected quota failure');
+    fault.atomic=false;
+    fault.workspaceBeforeCommit=true;
+    await expect(dataService.deleteWorkspaceItems('accounts',['qa-delete-a','qa-delete-b'])).rejects.toThrow('Dữ liệu đã thay đổi');
+    expect(await idbGetById(STORES.ACCOUNTS,'qa-delete-a')).toMatchObject({note:'Concurrent update'});
+    expect(await idbGetById(STORES.ACCOUNTS,'qa-delete-b')).toBeDefined();
+    fault.workspaceBeforeCommit=false;
+    expect(await dataService.deleteWorkspaceItems('accounts',['qa-delete-a','qa-delete-b','qa-delete-b'])).toBe(2);
+    expect(await idbGetById(STORES.ACCOUNTS,'qa-delete-a')).toBeUndefined();
+    expect(await idbGetById(STORES.ACCOUNTS,'qa-delete-b')).toBeUndefined();
+    expect(await idbGetById(STORES.ACCOUNTS,'qa-keep')).toBeDefined();
   });
 });
 

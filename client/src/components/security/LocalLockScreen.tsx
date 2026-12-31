@@ -28,6 +28,7 @@ export const LocalLockScreen: React.FC = () => {
   const [showPassphrase, setShowPassphrase] = useState(false);
   const [isShaking, setIsShaking] = useState(false);
   const [isError, setIsError] = useState(false);
+  const [vaultReadError,setVaultReadError]=useState(false);
   const [isVerifying, setIsVerifying] = useState(false);
   const [lockoutRemainingSec, setLockoutRemainingSec] = useState(() =>
     Math.max(0, Math.ceil((lockoutUntil - Date.now()) / 1000))
@@ -100,7 +101,7 @@ export const LocalLockScreen: React.FC = () => {
   useEffect(() => {
     if (isLocked) {
       setPin('');
-      setIsError(false);
+      setIsError(false);setVaultReadError(false);
       setIsShaking(false);
       setIsVerifying(false);
       setRecoveryMode('none');
@@ -133,10 +134,17 @@ export const LocalLockScreen: React.FC = () => {
     if (!isPassphraseMode && candidatePin.length !== 6) return;
     setIsVerifying(true);
 
-    const success = await unlock(candidatePin);
+    setVaultReadError(false);
+    let success:boolean;
+    try{success=await unlock(candidatePin);}
+    catch{
+      setPin('');setIsVerifying(false);setIsError(false);setVaultReadError(true);
+      inputRef.current?.focus();
+      return;
+    }
     if (success) {
       setPin('');
-      setIsError(false);
+      setIsError(false);setVaultReadError(false);
       setIsShaking(false);
       setIsVerifying(false);
       setRecoveryMode('none');
@@ -180,7 +188,7 @@ export const LocalLockScreen: React.FC = () => {
 
     const nextPin = pin + digit;
     setPin(nextPin);
-    setIsError(false);
+    setIsError(false);setVaultReadError(false);
     if (nextPin.length === 6) {
       submitPin(nextPin);
     }
@@ -194,7 +202,7 @@ export const LocalLockScreen: React.FC = () => {
       } catch (err) { logRecoveredError('LocalLockScreen', err); }
     }
     setPin((prev) => prev.slice(0, -1));
-    setIsError(false);
+    setIsError(false);setVaultReadError(false);
     inputRef.current?.focus();
   };
 
@@ -213,6 +221,8 @@ export const LocalLockScreen: React.FC = () => {
       } else {
         setRecoveryKeyError('Mã Khôi Phục không chính xác. Vui lòng kiểm tra lại.');
       }
+    } catch {
+      setRecoveryKeyError('Chưa đọc được kho mã hóa. Dữ liệu được giữ nguyên; vui lòng thử lại.');
     } finally {
       setIsVerifyingRecovery(false);
     }
@@ -262,14 +272,16 @@ export const LocalLockScreen: React.FC = () => {
           </h2>
           <p
             id="local-lock-screen-status"
-            role={isError || isLockedOut ? 'alert' : 'status'}
-            aria-live={isError || isLockedOut ? 'assertive' : 'polite'}
+            role={isError || vaultReadError || isLockedOut ? 'alert' : 'status'}
+            aria-live={isError || vaultReadError || isLockedOut ? 'assertive' : 'polite'}
             className="text-[12px] min-h-[18px] transition-colors duration-hover"
           >
             {isLockedOut ? (
               <span className="text-[#d70015] dark:text-[#ff6961] font-medium">
                 Tạm khóa do nhập sai {failedAttempts} lần. Thử lại sau {formatLockoutCountdown(lockoutRemainingSec)}
               </span>
+            ) : vaultReadError ? (
+              <span className="text-[#d70015] dark:text-[#ff6961] font-medium">Chưa đọc được kho mã hóa. Dữ liệu được giữ nguyên. Vui lòng thử lại.</span>
             ) : isError ? (
               <span className="text-[#d70015] dark:text-[#ff6961] font-medium">
                 {failedAttempts > 0 && failedAttempts < 3
@@ -307,7 +319,7 @@ export const LocalLockScreen: React.FC = () => {
                 value={pin}
                 onChange={(e) => {
                   setPin(e.target.value);
-                  setIsError(false);
+                  setIsError(false);setVaultReadError(false);
                 }}
                 placeholder="Nhập mật khẩu bảo vệ..."
                 className="w-full pl-3.5 pr-10 py-2.5 rounded-control border-0 text-[16px] sm:text-[14px] bg-[var(--fm-surface-input)] hover:bg-black/[0.06] dark:hover:bg-white/[0.09] focus:bg-[var(--fm-surface-input-focus)] text-fm-textPrimary placeholder:text-[#6e6e73] dark:placeholder:text-[#98989f] apple-input-focus disabled:opacity-45"
@@ -371,7 +383,7 @@ export const LocalLockScreen: React.FC = () => {
                   if (e.key === 'Escape') {
                     if (pin.length > 0) {
                       setPin('');
-                      setIsError(false);
+                      setIsError(false);setVaultReadError(false);
                     }
                   }
                   if (e.key === 'Backspace') {
@@ -391,7 +403,7 @@ export const LocalLockScreen: React.FC = () => {
                 if (isLockedOut) return;
                 const digits = e.target.value.replace(/\D/g, '').slice(0, 6);
                 setPin(digits);
-                setIsError(false);
+                setIsError(false);setVaultReadError(false);
                 if (digits.length === 6) {
                   submitPin(digits);
                 }

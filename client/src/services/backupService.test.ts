@@ -243,6 +243,9 @@ function installInMemoryIndexedDB() {
             createIndex(indexName: string, keyPath: string) {
               schema.indexes.set(indexName, keyPath);
             },
+            getAllKeys() {
+              return makeReq(req => {req.result=Array.from(map.keys());});
+            },
             getAll() {
               return makeReq((req) => {
                 req.result = Array.from(map.values()).map(cloneValue);
@@ -275,6 +278,19 @@ function installInMemoryIndexedDB() {
             get(key: string) {
               return makeReq((req) => {
                 req.result = map.has(String(key)) ? cloneValue(map.get(String(key))) : undefined;
+              });
+            },
+            add(value: any, explicitKey?: string) {
+              return makeReq((req) => {
+                if (injectQuotaErrorOnStore && injectQuotaErrorOnStore === name) {
+                  quotaFaultHits++;
+                  throw new DOMException('Simulated QuotaExceededError', 'QuotaExceededError');
+                }
+                const k = explicitKey !== undefined ? String(explicitKey)
+                  : schema.keyPath ? String(value[schema.keyPath]) : String(Date.now());
+                if(map.has(k))throw new DOMException('Duplicate IndexedDB key','ConstraintError');
+                map.set(k,cloneValue(value));
+                req.result=k;
               });
             },
             put(value: any, explicitKey?: string) {
@@ -995,6 +1011,16 @@ async function runTests() {
       [STORES.PURCHASE_ORDERS]: [],
       [STORES.PO_FILES]: [],
     });
+    // A genuinely fresh device has no encrypted auto-snapshots under the
+    // previous master key either. Keep the production missing-key guard intact.
+    autoBackupManager.cancelPendingSync();
+    for(const name of ['BUYO_AUTO_SNAPSHOTS_DB','FM_AUTO_SNAPSHOTS_DB']){
+      await new Promise<void>((resolve,reject)=>{
+        const request=indexedDB.deleteDatabase(name);
+        request.onsuccess=()=>resolve();
+        request.onerror=()=>reject(request.error);
+      });
+    }
     mockLs.store.clear();
     useUiStore.setState({ theme: 'light', lowPowerMode: false, lowPowerModeUserSet: false, exportExcelIncludePasswords: false });
     await wipeVaultKeys();

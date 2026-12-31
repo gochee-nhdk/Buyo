@@ -16,12 +16,15 @@ import {
   WrappedMasterKeyRecord,
   LockCredentialMode,
   getVaultKeyRecord,
+  getOrCreateInitialVaultMasterKey,
+  finishVaultRotation,
+  updateVaultSlotsGuarded,
+  type VaultRotationRecord,
   putVaultKeyRecord,
-  deleteVaultKeyRecord,
   clearVaultKeyStore,
 } from './storage/vaultKeyStore';
 import { ensureBuyoStorageMigrated, resolveSnapshotDbName } from './storage/dbMigration';
-import { STORES, idbGetAll, idbPut } from './storage/indexedDb';
+import { STORES, idbGetAll, withExclusiveStorageLock, idbMutateStoresAtomic, samePersistedValue } from './storage/indexedDb';
 import type { AccountItem, QuickNoteItem } from '../types/workspace';
 import { logRecoveredError } from '@/lib/logger';
 
@@ -49,7 +52,7 @@ const MANAGED_LOCALSTORAGE_SECRET_KEYS = [
 
 const MANAGED_LOCALSTORAGE_SECRET_PREFIXES = ['fm_quick_notes_cache_'];
 
-function getManagedLocalStorageSecretKeys(): string[] {
+function getManagedLocalStorageSecretKeys(strict=false): string[] {
   const keys = new Set<string>(MANAGED_LOCALSTORAGE_SECRET_KEYS);
   if (
     typeof localStorage !== 'undefined' &&
@@ -69,8 +72,9 @@ function getManagedLocalStorageSecretKeys(): string[] {
           keys.add(k);
         }
       }
-    } catch {
-      // Ignore storage enumeration errors in restricted environments
+    } catch (err) {
+      if(strict)throw err;
+      // Non-mutating hydration can skip inaccessible entries; key conversion cannot.
     }
   }
   return Array.from(keys);
@@ -79,6 +83,62 @@ function getManagedLocalStorageSecretKeys(): string[] {
 let activeVaultKey: CryptoKey | null = null;
 let vaultLockedByPolicy = false;
 let initPromise: Promise<boolean> | null = null;
+let rotationCompletion: Promise<void> | null = null;
+// Every current-app unlocked tab holds a shared browser lease. Conversion to
+// a new master key requires the exclusive lease; no other unlocked tab may
+// keep using the retired key. IDB atomic initialization works independently.
+const VAULT_SESSION_LOCK='buyo_vault_active_session_v1';
+let sessionLease: {ready:Promise<void>;release:()=>void;done:Promise<void>}|null=null;
+function currentLocks():LockManager|undefined{
+  return typeof navigator!=='undefined'?navigator.locks:undefined;
+}
+function releaseVaultSession():Promise<void>{
+  const previous=sessionLease;
+  sessionLease=null;
+  previous?.release();
+  return previous?.done??Promise.resolve();
+}
+async function holdVaultSession():Promise<void>{
+  const locks=currentLocks();
+  if(!locks)return;
+  if(sessionLease)return sessionLease.ready;
+  let ready!:()=>void,rejectReady!:(err:unknown)=>void,release!:()=>void;
+  const acquired=new Promise<void>((resolve,reject)=>{ready=resolve;rejectReady=reject;});
+  const held=new Promise<void>(resolve=>{release=resolve;});
+  const controller=new AbortController();
+  const lease={ready:acquired,release:()=>{controller.abort();release();},done:Promise.resolve()};
+  sessionLease=lease;
+  lease.done=locks.request(VAULT_SESSION_LOCK,{mode:'shared',signal:controller.signal},async()=>{
+    ready();await held;
+  }).catch(err=>{rejectReady(err);if(sessionLease===lease)sessionLease=null;});
+  return acquired;
+}
+async function withExclusiveVaultSession<T>(task:()=>Promise<T>):Promise<T>{
+  const locks=currentLocks();
+  if(!locks){
+    if(typeof window!=='undefined'&&typeof indexedDB!=='undefined'){
+      throw Error('Trình duyệt không hỗ trợ khóa liên cửa sổ an toàn. Vui lòng dùng trình duyệt được cập nhật để bật bảo vệ kho bí mật.');
+    }
+    return task();
+  }
+  // Give a recently closed peer time to release its lease, but do not wait
+  // indefinitely when another tab is still actively using the vault.
+  const controller=new AbortController();
+  let acquired=false;
+  const timer=setTimeout(()=>controller.abort(),750);
+  try{
+    return await locks.request(VAULT_SESSION_LOCK,{mode:'exclusive',signal:controller.signal},async lock=>{
+      acquired=Boolean(lock);
+      clearTimeout(timer);
+      if(!lock)throw Error('Không thể lấy khóa chuyển đổi kho bí mật.');
+      return task();
+    });
+  }catch(err){
+    if(!acquired&&controller.signal.aborted)throw Error('Vui lòng đóng các cửa sổ Buyo khác trước khi chuyển khóa bảo vệ dữ liệu.');
+    throw err;
+  }finally{clearTimeout(timer);}
+}
+
 const unlockedSecretCache = new Map<string, string>();
 const pendingWrites = new Set<Promise<void>>();
 const keyWriteVersions = new Map<string, number>();
@@ -333,7 +393,8 @@ export function isVaultUnlocked(): boolean {
 
 export async function hasWrappedMasterKey(): Promise<boolean> {
   const wrapped = await getVaultKeyRecord<WrappedMasterKeyRecord>(VAULT_KEY_SLOTS.WRAPPED_MASTER_KEY);
-  return Boolean(wrapped && wrapped.version === 2 && wrapped.wrapped);
+  if (wrapped && (wrapped.version !== 2 || !wrapped.wrapped)) throw Error('Khóa bảo vệ kho bí mật không hợp lệ.');
+  return Boolean(wrapped);
 }
 
 export async function hasRecoveryWrappedMasterKey(): Promise<boolean> {
@@ -348,28 +409,28 @@ export async function getWrappedCredentialMode(): Promise<LockCredentialMode | n
 
 async function hydrateUnlockedCache(): Promise<void> {
   unlockedSecretCache.clear();
-  if (typeof localStorage === 'undefined' || !activeVaultKey) return;
-  for (const key of getManagedLocalStorageSecretKeys()) {
+  const key=activeVaultKey,epoch=vaultEpoch;
+  if (typeof localStorage === 'undefined' || !key) return;
+  for (const name of getManagedLocalStorageSecretKeys()) {
+    if (epoch!==vaultEpoch || activeVaultKey!==key) return;
     try {
-      const raw = localStorage.getItem(key);
+      const raw = localStorage.getItem(name);
       if (!raw) continue;
-      if (raw.startsWith(VAULT_V2_PREFIX)) {
-        const plain = await decryptWithKey(activeVaultKey, raw);
-        unlockedSecretCache.set(key, plain);
-      } else if (raw.startsWith(LEGACY_V1_PREFIX)) {
-        const plain = unsealLegacyV1Secret(raw);
-        unlockedSecretCache.set(key, plain);
-      } else {
-        unlockedSecretCache.set(key, raw);
-      }
+      const plain = raw.startsWith(VAULT_V2_PREFIX)
+        ? await decryptWithKey(key,raw)
+        : raw.startsWith(LEGACY_V1_PREFIX) ? unsealLegacyV1Secret(raw) : raw;
+      if (epoch!==vaultEpoch || activeVaultKey!==key) return;
+      unlockedSecretCache.set(name,plain);
     } catch {
-      // Skip unreadable/corrupt entry without crashing app boot
+      // Skip unreadable/corrupt entry without crashing app boot.
     }
   }
 }
 
 export async function migrateLegacySecrets(): Promise<number> {
-  if (!activeVaultKey) return 0;
+  const vaultKey=activeVaultKey,epoch=vaultEpoch;
+  if (!vaultKey) return 0;
+  const current=()=>epoch===vaultEpoch&&activeVaultKey===vaultKey;
   let migrated = 0;
 
   // 1. Migrate managed localStorage secrets (fmv1: or legacy plaintext -> fmv2:)
@@ -380,7 +441,8 @@ export async function migrateLegacySecrets(): Promise<number> {
         if (!raw || raw.startsWith(VAULT_V2_PREFIX)) continue;
         const plain = raw.startsWith(LEGACY_V1_PREFIX) ? unsealLegacyV1Secret(raw) : raw;
         if (!plain) continue;
-        const sealed = await encryptWithKey(activeVaultKey, plain);
+        const sealed = await encryptWithKey(vaultKey, plain);
+        if(!current()||localStorage.getItem(key)!==raw)continue;
         localStorage.setItem(key, sealed);
         unlockedSecretCache.set(key, plain);
         migrated++;
@@ -400,8 +462,9 @@ export async function migrateLegacySecrets(): Promise<number> {
           ? unsealLegacyV1Secret(acc.password)
           : acc.password;
         if (!plain) continue;
-        const sealed = await encryptWithKey(activeVaultKey, plain);
-        await idbPut<AccountItem>(STORES.ACCOUNTS, { ...acc, password: sealed });
+        const sealed = await encryptWithKey(vaultKey,plain);
+        if(!current())return migrated;
+        await idbMutateStoresAtomic({[STORES.ACCOUNTS]:{puts:[{...acc,password:sealed}],checks:[{id:acc.id,test:raw=>samePersistedValue(acc,raw)}]}});
         migrated++;
       }
     } catch {
@@ -415,8 +478,9 @@ export async function migrateLegacySecrets(): Promise<number> {
           ? unsealLegacyV1Secret(note.password)
           : note.password;
         if (!plain) continue;
-        const sealed = await encryptWithKey(activeVaultKey, plain);
-        await idbPut<QuickNoteItem>(STORES.NOTES, { ...note, password: sealed });
+        const sealed = await encryptWithKey(vaultKey,plain);
+        if(!current())return migrated;
+        await idbMutateStoresAtomic({[STORES.NOTES]:{puts:[{...note,password:sealed}],checks:[{id:note.id,test:raw=>samePersistedValue(note,raw)}]}});
         migrated++;
       }
     } catch {
@@ -427,44 +491,97 @@ export async function migrateLegacySecrets(): Promise<number> {
   return migrated;
 }
 
-export async function initVault(options?: { isLockEnabled?: boolean }): Promise<boolean> {
-  const lockEnabled = options?.isLockEnabled ?? isSecurityLockEnabledInStorage();
-  const hasWrapped = await hasWrappedMasterKey();
-
-  if (lockEnabled || hasWrapped) {
-    vaultLockedByPolicy = true;
-    activeVaultKey = null;
-    unlockedSecretCache.clear();
-    return false;
-  }
-
-  if (activeVaultKey) {
-    return true;
-  }
-
-  if (initPromise) {
-    return initPromise;
-  }
-
-  initPromise = (async () => {
-    try {
-      vaultLockedByPolicy = false;
-      let key = await getVaultKeyRecord<CryptoKey>(VAULT_KEY_SLOTS.MASTER_KEY);
-      if (!key) {
-        key = await generateMasterKey(false);
-        await putVaultKeyRecord(VAULT_KEY_SLOTS.MASTER_KEY, key);
-      }
-      activeVaultKey = key;
-      await hydrateUnlockedCache();
-      await migrateLegacySecrets();
-      dispatchVaultEvent(VAULT_UNLOCKED_EVENT);
-      return true;
-    } finally {
-      initPromise = null;
+/** Check only on the exceptional no-key path. Existing ciphertext means
+ * missing key is not a new installation. Snapshot bodies are inspected one at
+ * a time, never bulk-loaded into memory. Any uncertainty rejects initialization. */
+async function hasPersistedVaultCiphertext(): Promise<boolean> {
+  if (typeof localStorage !== 'undefined') {
+    for(let i=0;i<localStorage.length;i++){
+      const name=localStorage.key(i);
+      if(name&&localStorage.getItem(name)?.startsWith(VAULT_V2_PREFIX))return true;
     }
-  })();
+  }
+  if (typeof indexedDB === 'undefined') return false;
+  const [accounts,notes]=await Promise.all([idbGetAll<AccountItem>(STORES.ACCOUNTS),idbGetAll<QuickNoteItem>(STORES.NOTES)]);
+  if(accounts.some(row=>row.password?.startsWith(VAULT_V2_PREFIX))||notes.some(row=>row.password?.startsWith(VAULT_V2_PREFIX)))return true;
+  const dbName=resolveSnapshotDbName();
+  if(typeof indexedDB.databases==='function'){
+    const names=await indexedDB.databases();
+    if(!names.some(row=>row.name===dbName))return false;
+  }
+  const db=await new Promise<IDBDatabase>((resolve,reject)=>{
+    const req=indexedDB.open(dbName,1);
+    req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains('snapshots'))req.result.createObjectStore('snapshots',{keyPath:'id'});};
+    req.onsuccess=()=>resolve(req.result);
+    req.onerror=()=>reject(req.error||Error('Không thể kiểm tra bản chụp.'));
+    req.onblocked=()=>reject(Error('Kho bản chụp đang được sử dụng.'));
+  });
+  try{
+    if(!db.objectStoreNames.contains('snapshots'))return false;
+    return await new Promise<boolean>((resolve,reject)=>{
+      const tx=db.transaction('snapshots','readonly');let found=false;
+      const request=tx.objectStore('snapshots').openCursor();
+      request.onsuccess=()=>{
+        const cursor=request.result;
+        if(!cursor)return;
+        if(typeof cursor.value?.payload==='string'&&cursor.value.payload.startsWith(VAULT_V2_PREFIX))found=true;
+        else cursor.continue();
+      };
+      tx.oncomplete=()=>resolve(found);
+      tx.onerror=()=>reject(tx.error||request.error);
+      tx.onabort=()=>reject(tx.error||Error('Không thể xác minh bản chụp.'));
+    });
+  }finally{db.close();}
+}
 
-  return initPromise;
+function validateMasterKey(key:CryptoKey):void{
+  if(key?.type!=='secret'||key.algorithm?.name!=='AES-GCM'||(key.algorithm as AesKeyAlgorithm).length!==256||
+     key.extractable||!key.usages.includes('encrypt')||!key.usages.includes('decrypt')){
+    throw Error('Khóa gốc kho bí mật không hợp lệ; dữ liệu hiện có được giữ nguyên.');
+  }
+}
+
+export async function initVault(options?: { isLockEnabled?: boolean }): Promise<boolean> {
+  if (initPromise) return initPromise;
+  const epoch=vaultEpoch;
+  const pending=(async()=>{
+    await holdVaultSession();
+    if(epoch!==vaultEpoch)return false;
+    return withExclusiveStorageLock('buyo_vault_master_init',async()=>{
+    // A crash during key conversion must restore the old key's ciphertext
+    // before deciding whether the vault is locked or safe to initialize.
+    await recoverPendingVaultRotation();
+    const lockEnabled=options?.isLockEnabled??isSecurityLockEnabledInStorage();
+    if(lockEnabled||await hasWrappedMasterKey()){
+      if(epoch===vaultEpoch){vaultLockedByPolicy=true;activeVaultKey=null;unlockedSecretCache.clear();}
+      return false;
+    }
+    if(epoch!==vaultEpoch)return false;
+    if(activeVaultKey)return true;
+    let key=await getVaultKeyRecord<CryptoKey>(VAULT_KEY_SLOTS.MASTER_KEY);
+    if(!key){
+      const hasCiphertext=await hasPersistedVaultCiphertext();
+      key=await getOrCreateInitialVaultMasterKey(hasCiphertext?null:await generateMasterKey(false));
+    }
+    validateMasterKey(key);
+    if(epoch!==vaultEpoch)return false;
+    vaultLockedByPolicy=false;
+    activeVaultKey=key;
+    await hydrateUnlockedCache();
+    if(epoch!==vaultEpoch||activeVaultKey!==key)return false;
+    await migrateLegacySecrets();
+    if(epoch!==vaultEpoch||activeVaultKey!==key)return false;
+    dispatchVaultEvent(VAULT_UNLOCKED_EVENT);
+    return true;
+    });
+  })();
+  initPromise=pending;
+  try{
+    const opened=await pending;
+    if(!opened)releaseVaultSession();
+    return opened;
+  }catch(err){if(!activeVaultKey)releaseVaultSession();throw err;}
+  finally{if(initPromise===pending)initPromise=null;}
 }
 
 export async function vaultReady(): Promise<boolean> {
@@ -473,6 +590,7 @@ export async function vaultReady(): Promise<boolean> {
 }
 
 export function lockVault(): void {
+  releaseVaultSession();
   vaultEpoch += 1;
   activeVaultKey = null;
   vaultLockedByPolicy = true;
@@ -495,6 +613,7 @@ export async function flushPendingVaultWrites(): Promise<void> {
 }
 
 async function ensureActiveVaultKey(): Promise<CryptoKey> {
+  if(rotationCompletion)await rotationCompletion;
   if (!activeVaultKey) {
     if (vaultLockedByPolicy || isSecurityLockEnabledInStorage() || (await hasWrappedMasterKey())) {
       throw new Error('VAULT_LOCKED: Không thể mã hóa khi ứng dụng đang khóa.');
@@ -520,6 +639,7 @@ export async function unsealSecret(stored: string | null | undefined): Promise<s
   if (!stored || typeof stored !== 'string') return '';
 
   if (stored.startsWith(VAULT_V2_PREFIX)) {
+    if(rotationCompletion)await rotationCompletion;
     if (!activeVaultKey) {
       if (!vaultLockedByPolicy && !isSecurityLockEnabledInStorage() && !(await hasWrappedMasterKey())) {
         await initVault({ isLockEnabled: false });
@@ -594,6 +714,7 @@ export function setCachedLocalSecret(storageKey: string, plaintext: string): Pro
       if (typeof localStorage !== 'undefined') {
         localStorage.setItem(storageKey, sealed);
       }
+      unlockedSecretCache.set(storageKey,effectivePlaintext);
     } catch (err) {
       console.warn(`[LocalSecretVault] Failed to seal key "${storageKey}":`, err);
     }
@@ -616,138 +737,94 @@ export function removeCachedLocalSecret(storageKey: string): void {
 // ────────────────────────────────────────────────────────────────────────────
 // Re-encryption & PIN / Passphrase Wrapping Operations
 // ────────────────────────────────────────────────────────────────────────────
-async function reencryptAllManagedSecrets(oldKey: CryptoKey | null, newKey: CryptoKey): Promise<void> {
-  // 1. Re-encrypt managed localStorage secrets
-  if (typeof localStorage !== 'undefined') {
-    for (const storageKey of getManagedLocalStorageSecretKeys()) {
-      try {
-        let plain = unlockedSecretCache.get(storageKey);
-        if (plain === undefined) {
-          const raw = localStorage.getItem(storageKey);
-          if (!raw) continue;
-          if (raw.startsWith(VAULT_V2_PREFIX)) {
-            if (!oldKey) continue;
-            plain = await decryptWithKey(oldKey, raw);
-          } else if (raw.startsWith(LEGACY_V1_PREFIX)) {
-            plain = unsealLegacyV1Secret(raw);
-          } else {
-            plain = raw;
-          }
-        }
-        if (!plain) continue;
-        const resealed = await encryptWithKey(newKey, plain);
-        localStorage.setItem(storageKey, resealed);
-        unlockedSecretCache.set(storageKey, plain);
-      } catch (err) {
-        console.warn(`[LocalSecretVault] Could not re-encrypt ${storageKey}:`, err);
-      }
-    }
+/** Idempotent: recover/rotate from either key, skip ciphertext already
+ * under the target, never swallow a read/crypto/write error. */
+async function resealForRotation(raw:string,target:CryptoKey,alternate:CryptoKey):Promise<string>{
+  if(!raw)return raw;
+  if(raw.startsWith(VAULT_V2_PREFIX)){
+    try{await decryptWithKey(target,raw);return raw;}catch{/* may use alternate */}
+    return encryptWithKey(target,await decryptWithKey(alternate,raw));
   }
-
-  // 2. Re-encrypt IndexedDB account passwords & note passwords
-  if (typeof indexedDB !== 'undefined') {
-    try {
-      const accounts = await idbGetAll<AccountItem>(STORES.ACCOUNTS);
-      for (const acc of accounts) {
-        if (!acc.password) continue;
-        let plain: string;
-        if (acc.password.startsWith(VAULT_V2_PREFIX)) {
-          if (!oldKey) continue;
-          plain = await decryptWithKey(oldKey, acc.password);
-        } else if (acc.password.startsWith(LEGACY_V1_PREFIX)) {
-          plain = unsealLegacyV1Secret(acc.password);
-        } else {
-          plain = acc.password;
-        }
-        const resealed = await encryptWithKey(newKey, plain);
-        await idbPut<AccountItem>(STORES.ACCOUNTS, { ...acc, password: resealed });
-      }
-    } catch {
-      // Ignore if DB does not exist yet
-    }
-    try {
-      const notes = await idbGetAll<QuickNoteItem>(STORES.NOTES);
-      for (const note of notes) {
-        if (!note.password) continue;
-        let plain: string;
-        if (note.password.startsWith(VAULT_V2_PREFIX)) {
-          if (!oldKey) continue;
-          plain = await decryptWithKey(oldKey, note.password);
-        } else if (note.password.startsWith(LEGACY_V1_PREFIX)) {
-          plain = unsealLegacyV1Secret(note.password);
-        } else {
-          plain = note.password;
-        }
-        const resealed = await encryptWithKey(newKey, plain);
-        await idbPut<QuickNoteItem>(STORES.NOTES, { ...note, password: resealed });
-      }
-    } catch {
-      // Ignore if DB does not exist yet
-    }
-  }
-
-  // 3. Re-encrypt auto-snapshots in FM_AUTO_SNAPSHOTS_DB if present
-  if (typeof indexedDB !== 'undefined') {
-    try {
-      await reencryptAutoSnapshots(oldKey, newKey);
-    } catch {
-      // Ignore if snapshot DB does not exist yet
-    }
-  }
+  const plain=raw.startsWith(LEGACY_V1_PREFIX)?unsealLegacyV1Secret(raw):raw;
+  if(!plain)throw Error('Không thể xác minh dữ liệu bí mật khi chuyển khóa.');
+  return encryptWithKey(target,plain);
 }
 
-async function reencryptAutoSnapshots(oldKey: CryptoKey | null, newKey: CryptoKey): Promise<void> {
-  await ensureBuyoStorageMigrated().catch(() => undefined);
-  const db = await new Promise<IDBDatabase>((resolve, reject) => {
-    const req = indexedDB.open(resolveSnapshotDbName(), 1);
-    req.onupgradeneeded = () => {
-      if (!req.result.objectStoreNames.contains('snapshots')) {
-        req.result.createObjectStore('snapshots', { keyPath: 'id' });
-      }
-    };
-    req.onsuccess = () => {
-      const opened = req.result;
-      opened.onversionchange = () => {
-        try {
-          opened.close();
-        } catch (err) { logRecoveredError('localSecretVault', err); }
-      };
-      resolve(opened);
-    };
-    req.onblocked = () => reject(new Error('Auto-snapshot database blocked by another tab'));
-    req.onerror = () => reject(req.error);
+async function rewriteVaultCiphertexts(target:CryptoKey,alternate:CryptoKey):Promise<void>{
+  if(typeof localStorage!=='undefined'){
+    for(const name of getManagedLocalStorageSecretKeys(true)){
+      const raw=localStorage.getItem(name);
+      if(!raw)continue;
+      const next=await resealForRotation(raw,target,alternate);
+      if(raw!==localStorage.getItem(name))throw Error('Dữ liệu kho bí mật vừa thay đổi ở cửa sổ khác.');
+      if(next!==raw)localStorage.setItem(name,next);
+    }
+  }
+  if(typeof indexedDB==='undefined')return;
+  // Guard each affected account and note inside the one write transaction.
+  for(const name of [STORES.ACCOUNTS,STORES.NOTES] as const){
+    const rows=await idbGetAll<AccountItem|QuickNoteItem>(name);
+    const puts:Array<AccountItem|QuickNoteItem>=[],checks:Array<{id:string;test:(current:unknown)=>boolean}>=[];
+    for(const row of rows){
+      if(!row.password)continue;
+      const next=await resealForRotation(row.password,target,alternate);
+      if(next===row.password)continue;
+      puts.push({...row,password:next});
+      checks.push({id:row.id,test:current=>samePersistedValue(row,current)});
+    }
+    if(puts.length)await idbMutateStoresAtomic({[name]:{puts,checks}});
+  }
+  await rewriteSnapshotCiphertexts(target,alternate);
+}
+
+async function rewriteSnapshotCiphertexts(target:CryptoKey,alternate:CryptoKey):Promise<void>{
+  await ensureBuyoStorageMigrated();
+  const db=await new Promise<IDBDatabase>((resolve,reject)=>{
+    const req=indexedDB.open(resolveSnapshotDbName(),1);
+    req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains('snapshots'))req.result.createObjectStore('snapshots',{keyPath:'id'});};
+    req.onsuccess=()=>resolve(req.result);
+    req.onerror=()=>reject(req.error||Error('Không thể đọc bản chụp.'));
+    req.onblocked=()=>reject(Error('Kho bản chụp đang bị chặn.'));
   });
-
-  try {
-    const records = await new Promise<Array<{ id: string; payload: string }>>((resolve, reject) => {
-      const tx = db.transaction('snapshots', 'readonly');
-      const req = tx.objectStore('snapshots').getAll();
-      tx.oncomplete = () => resolve(req.result || []);
-      tx.onerror = () => reject(tx.error || req.error);
+  try{
+    const ids=await new Promise<IDBValidKey[]>((resolve,reject)=>{
+      const tx=db.transaction('snapshots','readonly'),req=tx.objectStore('snapshots').getAllKeys();
+      tx.oncomplete=()=>resolve(req.result||[]);
+      tx.onerror=()=>reject(tx.error||req.error);tx.onabort=()=>reject(tx.error||Error('Không đọc được danh sách bản chụp.'));
     });
-
-    for (const rec of records) {
-      if (!rec || typeof rec.payload !== 'string' || !rec.payload) continue;
-      let plain: string;
-      if (rec.payload.startsWith(VAULT_V2_PREFIX)) {
-        if (!oldKey) continue;
-        plain = await decryptWithKey(oldKey, rec.payload);
-      } else if (rec.payload.startsWith(LEGACY_V1_PREFIX)) {
-        plain = unsealLegacyV1Secret(rec.payload);
-      } else {
-        plain = rec.payload;
-      }
-      const resealed = await encryptWithKey(newKey, plain);
-      await new Promise<void>((resolve, reject) => {
-        const tx = db.transaction('snapshots', 'readwrite');
-        tx.objectStore('snapshots').put({ ...rec, payload: resealed });
-        tx.oncomplete = () => resolve();
-        tx.onerror = () => reject(tx.error);
+    for(const id of ids){
+      const row=await new Promise<{id:string;payload:string}|undefined>((resolve,reject)=>{
+        const tx=db.transaction('snapshots','readonly'),req=tx.objectStore('snapshots').get(id);
+        tx.oncomplete=()=>resolve(req.result);tx.onerror=()=>reject(tx.error||req.error);tx.onabort=()=>reject(tx.error||Error('Không đọc được bản chụp.'));
+      });
+      if(!row||typeof row.payload!=='string'||!row.payload)continue;
+      const payload=await resealForRotation(row.payload,target,alternate);
+      if(payload===row.payload)continue;
+      await new Promise<void>((resolve,reject)=>{
+        const tx=db.transaction('snapshots','readwrite'),store=tx.objectStore('snapshots'),req=store.get(id);
+        let failure:unknown;
+        req.onsuccess=()=>{
+          try{
+            if(!samePersistedValue(row,req.result))throw Error('Bản chụp đã thay đổi trong lúc chuyển khóa.');
+            store.put({...row,payload});
+          }catch(err){failure=err;tx.abort();}
+        };
+        tx.oncomplete=()=>failure?reject(failure):resolve();
+        tx.onerror=()=>reject(tx.error||req.error);tx.onabort=()=>reject(failure||tx.error||Error('Không thể ghi bản chụp.'));
       });
     }
-  } finally {
-    db.close();
-  }
+  }finally{db.close();}
+}
+
+/** Crash recovery rolls all mixed ciphertext back to the still-persisted
+ * old device key, retaining both non-extractable handles until complete. */
+async function recoverPendingVaultRotation():Promise<void>{
+  const journal=await getVaultKeyRecord<VaultRotationRecord>(VAULT_KEY_SLOTS.ROTATION_PENDING);
+  if(!journal)return;
+  if(journal.version!==1||!journal.id)throw Error('Hồ sơ chuyển khóa không hợp lệ. Dữ liệu được giữ nguyên.');
+  validateMasterKey(journal.oldKey);validateMasterKey(journal.newKey);
+  await rewriteVaultCiphertexts(journal.oldKey,journal.newKey);
+  await finishVaultRotation(journal.id);
 }
 
 /**
@@ -756,32 +833,52 @@ async function reencryptAutoSnapshots(oldKey: CryptoKey | null, newKey: CryptoKe
  * and deletes any unprotected master key from IndexedDB.
  */
 export async function enablePinVaultProtection(
-  secret: string,
-  mode: LockCredentialMode = 'pin',
-  iterations = VAULT_PBKDF2_ITERATIONS
-): Promise<void> {
+  secret:string,
+  mode:LockCredentialMode='pin',
+  iterations=VAULT_PBKDF2_ITERATIONS
+):Promise<void>{
   await flushPendingVaultWrites();
-
-  // Capture old key (if any) so existing fmv2: secrets can be decrypted & re-encrypted
-  const oldKey = activeVaultKey || (await getVaultKeyRecord<CryptoKey>(VAULT_KEY_SLOTS.MASTER_KEY));
-
-  // Generate a fresh master key transiently extractable for wrapping, then convert to non-extractable runtime handle
-  const transientMasterKey = await generateMasterKey(true);
-  const wrappedRecord = await wrapMasterKeyWithSecret(transientMasterKey, secret, 'PIN', mode, iterations);
-  const runtimeNonExtractableKey = await toNonExtractableKey(transientMasterKey);
-
-  // Re-encrypt all secrets under the new master key BEFORE removing old master key
-  await reencryptAllManagedSecrets(oldKey, runtimeNonExtractableKey);
-
-  // Persist wrapped key and remove raw/unwrapped master key & any stale recovery wrapper
-  await putVaultKeyRecord(VAULT_KEY_SLOTS.WRAPPED_MASTER_KEY, wrappedRecord);
-  await deleteVaultKeyRecord(VAULT_KEY_SLOTS.MASTER_KEY);
-  await deleteVaultKeyRecord(VAULT_KEY_SLOTS.RECOVERY_WRAPPED_MASTER_KEY);
-
-  activeVaultKey = runtimeNonExtractableKey;
-  vaultLockedByPolicy = false;
-  await hydrateUnlockedCache();
-  dispatchVaultEvent(VAULT_UNLOCKED_EVENT);
+  if(initPromise)await initPromise;
+  if(rotationCompletion)throw Error('Kho bí mật đang chuyển khóa.');
+  const epoch=vaultEpoch;
+  let release!:()=>void;
+  rotationCompletion=new Promise<void>(resolve=>{release=resolve;});
+  await releaseVaultSession();
+  try{
+    return await withExclusiveVaultSession(()=>withExclusiveStorageLock('buyo_vault_master_init',async()=>{
+      await recoverPendingVaultRotation();
+      if(await hasWrappedMasterKey())throw Error('Kho bí mật đã có PIN. Vui lòng xác thực trước khi đổi.');
+      let oldKey:CryptoKey|null=null;
+      oldKey=await getVaultKeyRecord<CryptoKey>(VAULT_KEY_SLOTS.MASTER_KEY);
+      if(!oldKey)oldKey=await getOrCreateInitialVaultMasterKey(await hasPersistedVaultCiphertext()?null:await generateMasterKey(false));
+      validateMasterKey(oldKey);
+      const transient=await generateMasterKey(true);
+      const wrapped=await wrapMasterKeyWithSecret(transient,secret,'PIN',mode,iterations);
+      const newKey=await toNonExtractableKey(transient);
+      const journal:VaultRotationRecord={version:1,id:crypto.randomUUID(),oldKey,newKey};
+      await putVaultKeyRecord(VAULT_KEY_SLOTS.ROTATION_PENDING,journal);
+      try{
+        await rewriteVaultCiphertexts(newKey,oldKey);
+        if(epoch!==vaultEpoch)throw Error('Phiên kho bí mật đã khóa trước khi chuyển khóa hoàn tất.');
+        await finishVaultRotation(journal.id,wrapped);
+      }catch(err){
+        try{
+          await recoverPendingVaultRotation();
+          if(epoch===vaultEpoch){activeVaultKey=oldKey;await hydrateUnlockedCache();}
+        }catch{
+          // Journal still holds the original and tentative non-extractable keys.
+          activeVaultKey=null;unlockedSecretCache.clear();
+          throw Error('Chuyển khóa chưa hoàn tất. Dữ liệu và khóa khôi phục vẫn được giữ; mở lại Buyo để phục hồi.');
+        }
+        throw err;
+      }
+      if(epoch===vaultEpoch){activeVaultKey=newKey;vaultLockedByPolicy=false;await hydrateUnlockedCache();dispatchVaultEvent(VAULT_UNLOCKED_EVENT);}
+    }));
+  }finally{
+    try{if(activeVaultKey&&epoch===vaultEpoch)await holdVaultSession();}
+    catch{activeVaultKey=null;unlockedSecretCache.clear();}
+    finally{rotationCompletion=null;release();}
+  }
 }
 
 /**
@@ -798,6 +895,9 @@ export async function unlockVaultWithSecret(secret: string): Promise<boolean> {
     return false;
   }
 
+  const epoch=vaultEpoch;
+  await holdVaultSession();
+  if(epoch!==vaultEpoch)return false;
   activeVaultKey = unwrapped;
   vaultLockedByPolicy = false;
   await hydrateUnlockedCache();
@@ -829,7 +929,9 @@ export async function changePinVaultProtection(
   if (!transientMasterKey) return false;
 
   const newWrapped = await wrapMasterKeyWithSecret(transientMasterKey, newSecret, 'PIN', newMode, iterations);
-  await putVaultKeyRecord(VAULT_KEY_SLOTS.WRAPPED_MASTER_KEY, newWrapped);
+  await updateVaultSlotsGuarded(VAULT_KEY_SLOTS.WRAPPED_MASTER_KEY,wrappedRecord,[
+    {slot:VAULT_KEY_SLOTS.WRAPPED_MASTER_KEY,value:newWrapped},
+  ]);
   activeVaultKey = await toNonExtractableKey(transientMasterKey);
   return true;
 }
@@ -860,7 +962,9 @@ export async function wrapVaultKeyForRecovery(
     undefined,
     iterations
   );
-  await putVaultKeyRecord(VAULT_KEY_SLOTS.RECOVERY_WRAPPED_MASTER_KEY, recoveryWrapped);
+  await updateVaultSlotsGuarded(VAULT_KEY_SLOTS.WRAPPED_MASTER_KEY,currentWrapped,[
+    {slot:VAULT_KEY_SLOTS.RECOVERY_WRAPPED_MASTER_KEY,value:recoveryWrapped},
+  ]);
   return true;
 }
 
@@ -871,16 +975,18 @@ export async function disablePinVaultProtection(currentSecret: string): Promise<
   const wrappedRecord = await getVaultKeyRecord<WrappedMasterKeyRecord>(VAULT_KEY_SLOTS.WRAPPED_MASTER_KEY);
   if (!wrappedRecord) {
     vaultLockedByPolicy = false;
-    await initVault({ isLockEnabled: false });
-    return true;
+    return initVault({ isLockEnabled: false });
   }
   const unwrappedNonExtractable = await unwrapMasterKeyWithSecret(wrappedRecord, currentSecret, 'PIN', false);
   if (!unwrappedNonExtractable) return false;
 
-  await putVaultKeyRecord(VAULT_KEY_SLOTS.MASTER_KEY, unwrappedNonExtractable);
-  await deleteVaultKeyRecord(VAULT_KEY_SLOTS.WRAPPED_MASTER_KEY);
-  await deleteVaultKeyRecord(VAULT_KEY_SLOTS.RECOVERY_WRAPPED_MASTER_KEY);
+  await updateVaultSlotsGuarded(VAULT_KEY_SLOTS.WRAPPED_MASTER_KEY,wrappedRecord,[
+    {slot:VAULT_KEY_SLOTS.MASTER_KEY,value:unwrappedNonExtractable},
+    {slot:VAULT_KEY_SLOTS.WRAPPED_MASTER_KEY,remove:true},
+    {slot:VAULT_KEY_SLOTS.RECOVERY_WRAPPED_MASTER_KEY,remove:true},
+  ]);
 
+  await holdVaultSession();
   activeVaultKey = unwrappedNonExtractable;
   vaultLockedByPolicy = false;
   await hydrateUnlockedCache();
@@ -900,8 +1006,7 @@ export async function unlockAndDisablePinWithRecovery(normalizedRecoveryKey: str
     const hasWrapped = await hasWrappedMasterKey();
     if (!hasWrapped) {
       vaultLockedByPolicy = false;
-      await initVault({ isLockEnabled: false });
-      return true;
+      return initVault({ isLockEnabled: false });
     }
     return false;
   }
@@ -914,10 +1019,13 @@ export async function unlockAndDisablePinWithRecovery(normalizedRecoveryKey: str
   );
   if (!unwrappedNonExtractable) return false;
 
-  await putVaultKeyRecord(VAULT_KEY_SLOTS.MASTER_KEY, unwrappedNonExtractable);
-  await deleteVaultKeyRecord(VAULT_KEY_SLOTS.WRAPPED_MASTER_KEY);
-  await deleteVaultKeyRecord(VAULT_KEY_SLOTS.RECOVERY_WRAPPED_MASTER_KEY);
+  await updateVaultSlotsGuarded(VAULT_KEY_SLOTS.RECOVERY_WRAPPED_MASTER_KEY,recoveryWrapped,[
+    {slot:VAULT_KEY_SLOTS.MASTER_KEY,value:unwrappedNonExtractable},
+    {slot:VAULT_KEY_SLOTS.WRAPPED_MASTER_KEY,remove:true},
+    {slot:VAULT_KEY_SLOTS.RECOVERY_WRAPPED_MASTER_KEY,remove:true},
+  ]);
 
+  await holdVaultSession();
   activeVaultKey = unwrappedNonExtractable;
   vaultLockedByPolicy = false;
   await hydrateUnlockedCache();
@@ -933,6 +1041,7 @@ export async function unlockAndDisablePinWithRecovery(normalizedRecoveryKey: str
  * Completely destroy all vault keys and clear memory (called on Wipe & Reset).
  */
 export async function wipeVaultKeys(): Promise<void> {
+  releaseVaultSession();
   vaultEpoch += 1;
   keyWriteVersions.clear();
   activeVaultKey = null;
@@ -945,6 +1054,7 @@ export async function wipeVaultKeys(): Promise<void> {
  * Test-only reset helper to reset in-memory state between unit tests.
  */
 export function __resetVaultMemoryForTests(): void {
+  releaseVaultSession();
   vaultEpoch += 1;
   keyWriteVersions.clear();
   activeVaultKey = null;

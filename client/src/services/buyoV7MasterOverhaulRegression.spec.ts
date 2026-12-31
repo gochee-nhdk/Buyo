@@ -145,9 +145,12 @@ describe('Buyo V7 Master Overhaul Regression Suite', () => {
       expect(hydration).toMatch(/const html = sanitizeNoteHTML\(this\.normalize\(source, images\)\) as SanitizedEditorHtml/);
       expect(hydration).toMatch(/function mountPreparedNoteHtml\(editor: HTMLElement, html: SanitizedEditorHtml\): void \{\s*editor\.innerHTML = html;\s*\}/);
       expect(hydration.match(/\.innerHTML\s*=/g)).toHaveLength(1);
-      expect(quickNote).toMatch(/const prepared = isNoteLocked \? null : editorHydration\.current\.prepare[\s\S]*?mountPreparedNoteHtml\(editorRef\.current, prepared\)/);
-      expect(quickNote).toMatch(/const html = editorHydration\.current\.prepare[\s\S]*?mountPreparedNoteHtml\(editor, html\)/);
-      expect(quickNote.match(/mountPreparedNoteHtml\(/g)).toHaveLength(2);
+      expect(hydration).toContain('else mountPreparedNoteHtml(editor,html)');
+      expect(hydration).toContain('record.observer.takeRecords()');
+      expect(hydration).toContain('!allowed||dirty||record.editor.isConnected');
+      expect(quickNote).toMatch(/const prepared = isNoteLocked \? null : editorHydration\.current\.prepare[\s\S]*?editorDomCache\.current\.mount\(editorRef\.current,activeNote\.id,prepared,activeNote\.images,!activeNote\.isLocked\)/);
+      expect(quickNote).toMatch(/const html = editorHydration\.current\.prepare[\s\S]*?editorDomCache\.current\.mount\(editor,activeNote\.id,html,activeNote\.images,!activeNote\.isLocked\)/);
+      expect(quickNote.match(/editorDomCache\.current\.mount\(/g)).toHaveLength(2);
 
       for (const [name, src] of [
         ['QuickNoteWindow.tsx', quickNote],

@@ -109,7 +109,7 @@ const QuickNoteReminderModals = React.lazy(() =>
 );
 import { NoteBackgroundPicker } from './quick-note/NoteBackgroundPicker';
 import { QuickNoteModeSwitcher } from './quick-note/QuickNoteModeSwitcher';
-import { NoteEditorHydrationCache, mountPreparedNoteHtml } from './quick-note/noteEditorHydration';
+import { NoteEditorHydrationCache, NoteEditorDomCache } from './quick-note/noteEditorHydration';
 import { QuickNoteListDisclosureButton, NoteListDisclosureSlot, QuickNoteSidebar } from './quick-note/QuickNoteSidebar';
 import { useSidebarMotion } from '@/lib/sidebarMotion';
 import {
@@ -827,6 +827,7 @@ export const QuickNoteWindow: React.FC = () => {
   const activeNoteIdRef = useRef<string | null>(null);
   const [hydratedDraftOwner, setHydratedDraftOwner] = useState<string | null>(null);
   const editorHydration = useRef(new NoteEditorHydrationCache());
+  const editorDomCache = useRef(new NoteEditorDomCache());
   const creatingNewNoteRef = useRef(false);
   const pendingModeCreateRef = useRef(new Set<'note' | 'checklist'>());
   const lastEditorRangeRef = useRef<Range | null>(null);
@@ -3496,7 +3497,7 @@ export const QuickNoteWindow: React.FC = () => {
           setLocalChecklist('- [ ] ');
           localChecklistRef.current = '- [ ] ';
           if (editorRef.current && prepared !== null) {
-            mountPreparedNoteHtml(editorRef.current, prepared);
+            editorDomCache.current.mount(editorRef.current,activeNote.id,prepared,activeNote.images,!activeNote.isLocked);
             lastHydratedRef.current = { editor: editorRef.current, id: activeNote.id, html, images: activeNote.images };
             syncPlaceholderVisibility(html);
           }
@@ -3574,7 +3575,7 @@ export const QuickNoteWindow: React.FC = () => {
         ? localContentRef.current : activeNote.content || '';
       const html = editorHydration.current.prepare(activeNote.id, source, activeNote.images, !activeNote.isLocked);
       if (last?.editor !== editor || last.id !== activeNote.id || last.html !== html || !editor.childNodes.length) {
-        mountPreparedNoteHtml(editor, html);
+        editorDomCache.current.mount(editor,activeNote.id,html,activeNote.images,!activeNote.isLocked);
       }
       lastHydratedRef.current = { editor, id: activeNote.id, html, images: activeNote.images };
       if (localContentRef.current !== html) {
@@ -3584,10 +3585,23 @@ export const QuickNoteWindow: React.FC = () => {
       syncPlaceholderVisibility(html);
     } else {
       lastHydratedRef.current = null;
-      if (!isOpen || isNoteLocked) editorHydration.current.clear();
+      const owner=editorDomCache.current.owner;
+      const parkedNote=owner?useNoteStore.getState().notes.find(n=>n.id===owner):null;
+      editorDomCache.current.park(Boolean(isOpen&&!isNoteLocked&&parkedNote&&!parkedNote.isLocked));
+      if (!isOpen || isNoteLocked) {
+        editorHydration.current.clear();
+        editorDomCache.current.clear();
+      }
     }
   }, [isOpen, editorMode, activeNote?.id, isNoteLocked, activeNote?.images, textModeOpening]);
 
+
+  // Protected or deleted records must not survive as detached document nodes.
+  useLayoutEffect(()=>{
+    const owner=editorDomCache.current.owner;
+    if(owner&&!notes.some(n=>n.id===owner&&!n.isLocked))editorDomCache.current.clear();
+  },[notes]);
+  useEffect(()=>()=>editorDomCache.current.clear(),[]);
 
   // Image errors are presentation failures, never permission to substitute
   // another attachment or persist modified content. Hydration can recover

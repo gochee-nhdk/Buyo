@@ -254,6 +254,9 @@ export const useSecurityStore = create<SecurityState>()(
       lockoutUntil: 0,
 
       setPin: async (secret: string, mode: LockCredentialMode = 'pin', currentSecret?: string) => {
+        // Do the expensive hash first so the UI lock configuration can be
+        // published immediately after the atomic vault key commit.
+        const hash=await hashPinPBKDF2(secret);
         let resetRecoveryHash = false;
         if (get().isLockEnabled) {
           if (currentSecret) {
@@ -272,7 +275,6 @@ export const useSecurityStore = create<SecurityState>()(
           resetRecoveryHash = true;
         }
 
-        const hash = await hashPinPBKDF2(secret);
         set((state) => ({
           isLockEnabled: true,
           lockMode: mode,
