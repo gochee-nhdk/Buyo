@@ -2750,8 +2750,8 @@ tbody td {
   .apple-toaster-container {
     top: auto !important;
     bottom: calc(env(safe-area-inset-bottom, 0px) + 16px) !important;
-    left: 12px !important;
-    right: 12px !important;
+    left: max(12px, env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px)) !important;
+    right: max(12px, env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px)) !important;
     max-width: calc(100vw - 24px) !important;
     align-items: center !important;
   }
@@ -3791,6 +3791,17 @@ summary:focus-visible,
 }
 
 /* Continuous 360-degree spinner that runs smoothly on the GPU until unmounted */
+/* Camera illumination is an optical control, not a theme surface.
+ * Keep it physically white in either theme, including front flash. */
+.camera-physical-white,
+.dark .camera-physical-white {
+  background-color: #ffffff;
+}
+[data-photo-booth-screen-flash] {
+  background-color: #ffffff;
+  opacity: 1;
+  color-scheme: light;
+}
 /* Camera shutter: animate only the inner disc; the ring remains fixed. */
 @keyframes cameraShutterBounce {
   0% { transform: scale(0.90); }
@@ -3852,10 +3863,7 @@ summary:focus-visible,
   to { opacity:1; transform: scale3d(1,1,1); }
 }
 .booth-review-control-enter { animation: boothReviewControlEnter var(--motion-duration-popover) var(--motion-ease-spring) both; }
-/* The illumination stays white during the actual exposure. Only a brief
- * ramp-in, never an animation that fades before the shutter captures. */
-@keyframes boothScreenFlashEnter { from { opacity:.82; } to { opacity:1; } }
-.booth-screen-flash-enter { animation: boothScreenFlashEnter var(--motion-duration-micro) var(--motion-ease-fluid) both; }
+/* Front-screen flash is immediate, physically white throughout exposure. */
 
 
 

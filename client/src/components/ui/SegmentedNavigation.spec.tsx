@@ -112,3 +112,14 @@ describe('settings navigation and count read path', () => {
     expect(source).not.toContain('dataService.getWorkspaceSummary()');
   });
 });
+
+describe('physical illumination palette override',()=>{
+  it('uses literal light track/pill and no dark-mode label override',()=>{
+    const html=renderToStaticMarkup(<SegmentedNavigation items={SAMPLE_ITEMS} activeId="light" label="Camera fill" onChange={()=>{}} fullWidth forceLight/>);
+    expect(html).toContain('bg-[#e9e9ed]');
+    expect(html).toContain('camera-physical-white');
+    expect(html).not.toContain('liquid-lens-pill-active');
+    expect(html).not.toContain('dark:text-white');
+    expect(html).toContain('text-[#0066cc]');
+  });
+});

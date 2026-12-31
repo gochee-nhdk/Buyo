@@ -128,8 +128,8 @@ async function checkStudio({size,touch,choice,count,frame,film,restyle,restyleCo
     const shot=camera.getByRole('img',{name:'Ảnh BuyoBooth'});
     await shot.waitFor({timeout:65000});
     await page.waitForFunction(()=>Boolean(document.querySelector('[data-booth-preview]')?.dataset.boothDesign));
-    const initial=await shot.evaluate(canvas=>({key:canvas.dataset.boothDesign,width:canvas.width,height:canvas.height}));
-    assert(initial.width>0&&initial.height>0&&initial.width<=1100&&initial.height<=1100&&initial.width*initial.height<=650000,JSON.stringify(initial));
+    const initial=await shot.evaluate(canvas=>({key:canvas.dataset.boothDesign,quality:canvas.dataset.boothQuality,width:canvas.width,height:canvas.height}));
+    assert(initial.width>0&&initial.height>0&&initial.width<=(initial.quality==='high'?2048:1100)&&initial.height<=(initial.quality==='high'?2048:1100)&&initial.width*initial.height<=(initial.quality==='high'?2400000:650000),JSON.stringify(initial));
     assert.equal(await page.evaluate(()=>window.qaBoothWorkerReplies),0,'No full-resolution worker processing before Save');
     const originalEncodes=await page.evaluate(()=>window.qaJpegEncodes);
     if(process.env.BUYO_BOOTH_QA_SCREENSHOT_DIR) await page.screenshot({path:path.join(process.env.BUYO_BOOTH_QA_SCREENSHOT_DIR,`booth-initial-${count}-${size.width}.png`)});
@@ -150,21 +150,21 @@ async function checkStudio({size,touch,choice,count,frame,film,restyle,restyleCo
     assert(new Set(times).size>=count,JSON.stringify(times));
     await studio.getByRole('tab',{name:'Bố cục',exact:true}).click();
     const wrongCount=button(count===6?'4 ảnh dọc':'6 ảnh 2×3');
-    assert(await wrongCount.isDisabled(),'Cannot silently change the number of already captured frames');
+    assert(await wrongCount.count()===0||await wrongCount.isDisabled(),'Cannot silently change the number of already captured frames');
     const latencies=[];
     const pick=async label=>{
       const oldKey=await shot.evaluate(canvas=>canvas.dataset.boothDesign);
-      await page.evaluate(()=>{
+      await page.evaluate(oldKey=>{
         window.qaClickTime=0;window.qaStyleTiming=null;
         const canvas=document.querySelector('[data-booth-preview]');
         document.addEventListener('click',()=>window.qaClickTime=performance.now(),{capture:true,once:true});
         const observer=new MutationObserver(()=>{
-          if(!window.qaClickTime)return;
+          if(!window.qaClickTime||canvas.dataset.boothDesign===oldKey)return;
           const rendered=performance.now()-window.qaClickTime;observer.disconnect();
           requestAnimationFrame(()=>{window.qaStyleTiming={rendered,frame:performance.now()-window.qaClickTime};});
         });
         observer.observe(canvas,{attributes:true,attributeFilter:['data-booth-design']});
-      });
+      },oldKey);
       await button(label).click();
       await page.waitForFunction(key=>document.querySelector('[data-booth-preview]')?.dataset.boothDesign!==key&&window.qaStyleTiming,oldKey,{timeout:2000});
       const latency=await page.evaluate(()=>window.qaStyleTiming);
@@ -193,6 +193,18 @@ async function checkStudio({size,touch,choice,count,frame,film,restyle,restyleCo
       return {width:img.width,height:img.height,meanSpread:meanSpread/400};
     },restyle);
     assert(changed.meanSpread<12,'Noir preview must actually be drawn: '+JSON.stringify(changed));
+    // Wait for the independently upgraded exact latest review on a real browser.
+    // This high tier is never the stored output and must not trigger final JPEG encoding.
+    const selectedKey=await shot.evaluate(canvas=>canvas.dataset.boothDesign);
+    await page.waitForFunction(key=>{const canvas=document.querySelector('[data-booth-preview]');return canvas?.dataset.boothQuality==='high'&&canvas.dataset.boothDesign===key},selectedKey,{timeout:30000});
+    const refined=await shot.evaluate(canvas=>({width:canvas.width,height:canvas.height,quality:canvas.dataset.boothQuality,key:canvas.dataset.boothDesign}));
+    assert(refined.width*refined.height<=2400000&&Math.max(refined.width,refined.height)<=2048,JSON.stringify(refined));
+    assert.equal(refined.key,selectedKey);
+    assert(refined.width>=changed.width&&refined.height>=changed.height,'High tier unexpectedly shrank preview '+JSON.stringify({changed,refined}));
+    assert.equal(await page.evaluate(()=>window.qaJpegEncodes),originalEncodes);
+    assert.equal(await page.evaluate(()=>window.qaBoothWorkerReplies),0);
+    console.log('PASS high-quality progressive preview',JSON.stringify(refined));
+
     if(process.env.BUYO_BOOTH_QA_SCREENSHOT_DIR) await page.screenshot({path:path.join(process.env.BUYO_BOOTH_QA_SCREENSHOT_DIR,`booth-${count}-${size.width}.png`)});
     assert.notDeepEqual({width:changed.width,height:changed.height},{width:initial.width,height:initial.height},'New layout must recompose without recapture');
     assert(await camera.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'Camera viewport horizontal overflow');

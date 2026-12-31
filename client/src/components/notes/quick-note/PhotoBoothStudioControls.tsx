@@ -1,8 +1,9 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { SFBoltFill, SFBoltSlash, SFCheckmark, SFCircleLefthalfFilled, SFClock, SFSquareGrid3x3 } from '@/components/ui/AppleIcon';
 import { SegmentedNavigation } from '@/components/ui/SegmentedNavigation';
 import { cn } from '@/lib/utils';
 import { useAppleTabSpring } from '@/lib/motion';
+import { useHorizontalRail } from './horizontalRail';
 import { BOOTH_COUNTDOWN_CHOICES, boothLayout, type BoothCountdown } from './photoBooth';
 import { BOOTH_LAYOUTS, BOOTH_FRAMES_STYLES, BOOTH_FILMS, BOOTH_FILM_FAMILIES, boothFilmCss, drawBoothFrame, getBoothLayout, type BoothDesign, type BoothFrameStyle, type BoothFilm, type BoothLayoutId } from './photoBoothDesign';
 
@@ -13,7 +14,12 @@ const TABS = [
   { id: 'film', label: 'Màu phim', icon: <SFCircleLefthalfFilled size={14} /> },
 ] as const;
 
-const cardStyle = 'relative flex flex-col items-center justify-center gap-1 w-[92px] shrink-0 min-h-[74px] rounded-[13px] px-1.5 py-1.5 outline-none focus-visible:ring-2 focus-visible:ring-[#0a84ff] focus-visible:ring-inset disabled:opacity-40 disabled:cursor-not-allowed transition-[background-color,color,border-color,transform,opacity] duration-hover ease-spring border [@media(max-height:560px)]:min-h-[52px] [@media(max-height:560px)]:flex-row [@media(max-height:560px)]:w-[110px]';
+const cardStyle = `relative flex flex-col items-center justify-center gap-1 w-[92px] shrink-0 min-h-[74px] rounded-[13px] px-1.5 py-1.5 outline-none focus-visible:ring-2 focus-visible:ring-[#0a84ff] focus-visible:ring-inset disabled:opacity-40 disabled:cursor-not-allowed transition-[background-color,color,border-color,transform,opacity] duration-hover ease-spring border [@media(max-height:560px)]:min-h-[52px] [@media(max-height:560px)]:flex-row
+  @min-[194px]/boothrail:w-[calc((100cqw-18px)/2+0.15px)] @min-[300px]/boothrail:w-[calc((100cqw-24px)/3+0.15px)]
+  @min-[400px]/boothrail:w-[calc((100cqw-30px)/4+0.15px)] @min-[500px]/boothrail:w-[calc((100cqw-36px)/5+0.15px)]
+  @min-[600px]/boothrail:w-[calc((100cqw-42px)/6+0.15px)] @min-[700px]/boothrail:w-[calc((100cqw-48px)/7+0.15px)]
+  @min-[800px]/boothrail:w-[calc((100cqw-54px)/8+0.15px)] @min-[900px]/boothrail:w-[calc((100cqw-60px)/9+0.15px)]
+  @min-[1000px]/boothrail:w-[calc((100cqw-66px)/10+0.15px)] @max-[194px]/boothrail:w-[calc(100cqw-12px)]`;
 const cardLabel = 'font-semibold leading-[1.13] text-[11px] text-center [@media(max-height:560px)]:text-left whitespace-normal';
 const artStyle = 'shrink-0 w-[66px] h-[42px] [@media(max-height:560px)]:w-[38px] [@media(max-height:560px)]:h-[33px] flex items-center justify-center relative';
 
@@ -96,6 +102,41 @@ function Choice({label,accessibleLabel,selected,disabled,light,onClick,title,chi
   </button>;
 }
 
+/** Navigation stays outside the content viewport; fades live in the reserved
+ * gutters, so neither selected artwork nor focus rings are covered. */
+export function HorizontalChoiceRail({label,selectionKey,children,light,compact=false}:{
+  label:string;selectionKey:string;children:React.ReactNode;light:boolean;compact?:boolean;
+}) {
+  const viewportId=useId();
+  const {railRef,contentRef,edges,move}=useHorizontalRail(selectionKey);
+  const arrow=(direction:-1|1)=>{
+    const enabled=direction<0?edges.before:edges.after;
+    return <button type="button" aria-label={`Cuộn ${direction<0?'trái':'phải'}: ${label}`} aria-controls={viewportId}
+      disabled={!enabled} tabIndex={enabled?0:-1} onClick={()=>move(direction)} title={direction<0?'Xem thêm về bên trái':'Xem thêm về bên phải'}
+      className={cn('relative z-10 self-center shrink-0 w-7 h-9 rounded-full flex items-center justify-center outline-none focus-visible:ring-2 focus-visible:ring-[#0a84ff] transition-[background-color,color,opacity,transform] duration-hover ease-spring disabled:opacity-30 disabled:cursor-default',
+        compact?'h-8':'[@media(pointer:coarse)]:h-11',
+        light?'bg-[#edf0f5] text-[#39465a] hover:bg-[#dfe5ee]':'bg-[#303037] text-[#e4e4e8] hover:bg-[#42424b]',
+        !edges.overflow&&'invisible')}>
+      <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d={direction<0?'M7.5 2.5 4 6l3.5 3.5':'M4.5 2.5 8 6l-3.5 3.5'} stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"/></svg>
+    </button>;
+  };
+  return <div data-booth-rail-shell className={cn("relative grid grid-cols-[28px_minmax(0,1fr)_28px] items-center gap-1 min-w-0",!compact&&"photo-booth-rail-enter")}>
+    {arrow(-1)}
+    <div className="relative min-w-0">
+      <div ref={railRef} id={viewportId} role="group" aria-label={label} data-booth-horizontal-rail
+        className="@container/boothrail relative min-w-0 w-full overflow-x-auto overscroll-x-auto scrollbar-none touch-pan-x select-none">
+        <div ref={contentRef} data-booth-rail-content
+          className={cn('relative flex justify-center items-stretch min-w-full w-max gap-1.5 px-1.5 py-1',compact?'gap-1 pb-1.5':'pb-1.5')}>
+          {children}
+        </div>
+      </div>
+      <span aria-hidden="true" className={cn('pointer-events-none absolute top-1 bottom-1 -left-1 w-1 transition-opacity duration-hover rounded-full',light?'bg-gradient-to-r from-[#dce2ed] to-transparent':'bg-gradient-to-r from-[#44444c] to-transparent',edges.before?'opacity-100':'opacity-0')}/>
+      <span aria-hidden="true" className={cn('pointer-events-none absolute top-1 bottom-1 -right-1 w-1 transition-opacity duration-hover rounded-full',light?'bg-gradient-to-l from-[#dce2ed] to-transparent':'bg-gradient-to-l from-[#44444c] to-transparent',edges.after?'opacity-100':'opacity-0')}/>
+    </div>
+    {arrow(1)}
+  </div>;
+}
+
 function CountdownGroup({countdown,onCountdown,disabled,light}:{
   countdown:BoothCountdown;onCountdown:(value:BoothCountdown)=>void;disabled:boolean;light:boolean;
 }) {
@@ -105,10 +146,10 @@ function CountdownGroup({countdown,onCountdown,disabled,light}:{
     <div ref={trackRef} role="group" aria-label="Thời gian đếm ngược BuyoBooth"
       className={cn('relative flex items-center gap-0.5 w-max rounded-pill p-[2px]',light?'bg-[#f0f0f2]':'bg-white/[.075]')}>
       <span className={cn('h-8 pl-2 pr-1 hidden @min-[400px]:flex items-center shrink-0',light?'text-[#636366]':'text-white/65')} aria-hidden="true"><SFClock size={15}/></span>
-      <div ref={pillRef} aria-hidden="true" className={cn('absolute inset-y-[2px] left-0 rounded-pill pointer-events-none opacity-0 transition-opacity duration-micro ease-spring',light?'bg-white shadow-sm':'bg-[#4a4a4e] shadow-sm')}/>
+      <div ref={pillRef} aria-hidden="true" className={cn('absolute inset-y-[2px] left-0 rounded-pill pointer-events-none opacity-0 transition-opacity duration-micro ease-spring',light?'bg-[#ffffff] shadow-sm':'bg-[#4a4a4e] shadow-sm')}/>
       {BOOTH_COUNTDOWN_CHOICES.map(seconds=><button key={seconds} type="button" data-tab-id={String(seconds)} aria-label={`${seconds} giây đếm ngược`} aria-pressed={countdown===seconds} disabled={disabled}
-        onClick={()=>onCountdown(seconds)} className={cn('relative z-10 shrink-0 min-w-[35px] min-h-[44px] @min-[400px]:min-h-[32px] px-1.5 rounded-full text-[11px] font-semibold tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#409cff] disabled:opacity-40 transition-[background-color,color,transform] duration-hover ease-spring',
-          countdown===seconds?light?'text-[#0066cc]':'text-white':light?'text-[#49494e] hover:bg-white/60':'text-[#b5b5bc] hover:bg-white/[.08]')}>{seconds}s</button>)}
+        onClick={()=>onCountdown(seconds)} className={cn('relative z-10 shrink-0 min-w-[32px] @min-[400px]:min-w-[35px] min-h-[44px] @min-[400px]:min-h-[32px] px-1.5 rounded-full text-[11px] font-semibold tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#409cff] disabled:opacity-40 transition-[background-color,color,transform] duration-hover ease-spring',
+          countdown===seconds?light?'text-[#0066cc]':'text-white':light?'text-[#49494e] hover:bg-[#e3e5e9]':'text-[#b5b5bc] hover:bg-white/[.08]')}>{seconds}s</button>)}
     </div>
   </div>;
 }
@@ -118,69 +159,52 @@ export const PhotoBoothStudioControls = React.memo(function PhotoBoothStudioCont
 }: {design:BoothDesign;onChange:(design:BoothDesign)=>void;disabled:boolean;capturedCount?:number;lockedCount?:number;partialCount?:number;light:boolean;updating:boolean;countdown:BoothCountdown;onCountdown:(value:BoothCountdown)=>void;autoFlash:boolean;onAutoFlash:(value:boolean)=>void;flashLabel:string}) {
   const [tab,setTab]=useState<StudioTab>('layout');
   const [filmFamily,setFilmFamily]=useState<typeof BOOTH_FILM_FAMILIES[number]['id']>('all');
-  const railRef=useRef<HTMLDivElement>(null);
-  useLayoutEffect(()=>{
-    const rail=railRef.current;
-    if(!rail)return;
-    const revealSelected=()=>{
-      const selected=rail.querySelector<HTMLButtonElement>('button[aria-pressed="true"]');
-      if(!selected)return;
-      const left=selected.offsetLeft, right=left+selected.offsetWidth;
-      // Only the horizontal rail moves. No ancestor scroll, layout loop or
-      // delayed focus. Reserve one gap at the edges to preserve the focus ring.
-      if(left<rail.scrollLeft+4)rail.scrollLeft=Math.max(0,left-4);
-      else if(right>rail.scrollLeft+rail.clientWidth-4)rail.scrollLeft=right-rail.clientWidth+4;
-    };
-    revealSelected();
-    const observer=typeof ResizeObserver!=='undefined'?new ResizeObserver(revealSelected):null;
-    observer?.observe(rail);
-    return()=>observer?.disconnect();
-  },[tab,design.frame,design.film,design.layout,filmFamily]);
   const layout=getBoothLayout(design.layout);
   const flashSupported=flashLabel!=='Flash không hỗ trợ';
   const countConstraint=lockedCount||capturedCount;
+  const visibleLayouts=countConstraint?BOOTH_LAYOUTS.filter(item=>item.count===countConstraint):BOOTH_LAYOUTS;
   const status=updating?'Đang xử lý…':partialCount&&lockedCount?`${partialCount}/${lockedCount} ảnh đã chụp`:capturedCount?`${capturedCount} ảnh đã chụp`:`Xem trực tiếp · ${layout.count} ảnh`;
   return (
     <section aria-label="Tùy chỉnh BuyoBooth" data-photo-booth-controls
       className={cn('@container shrink-0 relative border-t px-[max(.75rem,env(safe-area-inset-left))] pr-[max(.75rem,env(safe-area-inset-right))] pt-2 pb-1.5 transition-colors duration-hover [@media(max-height:560px)]:pt-1 [@media(max-height:560px)]:pb-0.5',
-        light?'bg-white text-[#1d1d1f] border-black/[.06]':'bg-[#141416] text-white border-white/[.07]')}>
-      <div className="max-w-3xl mx-auto min-w-0">
-        <div className="flex items-center justify-between gap-3 min-w-0 pb-1.5">
+        light?'bg-[#ffffff] text-[#1d1d1f] border-black/[.06]':'bg-[#141416] text-white border-white/[.07]')}>
+      <div className="w-full max-w-[68rem] mx-auto min-w-0">
+        <div className="relative flex items-center justify-center gap-3 min-w-0 pb-1.5">
           <SegmentedNavigation items={TABS} activeId={tab} label="Loại chỉnh sửa" onChange={id=>setTab(id as StudioTab)}
-            fullWidth forceDark={!light} disabled={disabled}
-            className={cn('min-w-0 @min-[400px]:max-w-[340px] h-[50px] @min-[400px]:h-[38px] [&_[role=tab]]:h-[44px] @min-[400px]:[&_[role=tab]]:h-[32px] [&_[role=tab]]:px-1.5 [&_[role=tab]]:gap-1',
-              light&&'bg-[#f0f0f2] [&>div]:bg-white [&_[role=tab][aria-selected=true]]:text-[#0066cc] [&_[role=tab][aria-selected=false]]:text-[#49494e] [&_[role=tab][aria-selected=true]>span]:text-[#0066cc] [&_[role=tab][aria-selected=false]>span]:text-[#49494e]')}/>
-          <span className={cn('sr-only @min-[400px]:not-sr-only text-[11px] font-medium tabular-nums shrink-0',light?'text-black/55':'text-white/60')} role="status">{status}</span>
+            fullWidth forceDark={!light} forceLight={light} disabled={disabled}
+            className="min-w-0 @min-[400px]:max-w-[340px] h-[50px] @min-[400px]:h-[38px] [&_[role=tab]]:h-[44px] @min-[400px]:[&_[role=tab]]:h-[32px] [&_[role=tab]]:px-1.5 [&_[role=tab]]:gap-1" />
+          <span className={cn('sr-only @min-[650px]:not-sr-only @min-[650px]:absolute @min-[650px]:right-0 text-[11px] font-medium tabular-nums shrink-0',light?'text-black/55':'text-white/60')} role="status">{status}</span>
         </div>
-        {tab==='film'&&<div role="group" aria-label="Nhóm màu phim" className="flex gap-1 overflow-x-auto overscroll-x-contain scrollbar-none pb-1.5 photo-booth-rail-enter">
+        {tab==='film'&&<HorizontalChoiceRail label="Nhóm màu phim" selectionKey={filmFamily} light={light} compact>
           {BOOTH_FILM_FAMILIES.map(family=><button type="button" key={family.id} disabled={disabled}
             onClick={()=>setFilmFamily(family.id)} aria-pressed={filmFamily===family.id}
             className={cn('shrink-0 rounded-full px-2.5 min-h-[30px] text-[10.5px] font-semibold transition-[background-color,color,transform] duration-hover ease-spring active:scale-95 focus-visible:ring-2 focus-visible:ring-[#0a84ff] disabled:opacity-40',
               filmFamily===family.id?light?'bg-[#e3efff] text-[#0066cc]':'bg-white/[.17] text-white':light?'bg-[#f4f4f6] text-[#55555a]':'bg-white/[.06] text-white/65')}>{family.label}</button>)}
-        </div>}
-        <div ref={railRef} key={tab} role="group" aria-label={tab==='layout'?'Kiểu bố cục':tab==='frame'?'Bộ khung ảnh':'Bộ lọc màu phim'}
-          className="photo-booth-rail-enter relative flex w-full gap-1.5 overflow-x-auto overscroll-x-contain scrollbar-none touch-pan-x select-none p-0.5 pb-1.5">
-          {tab==='layout'&&BOOTH_LAYOUTS.map(item=><Choice key={item.id} accessibleLabel={item.label} label={item.label} selected={design.layout===item.id}
-            light={light} disabled={disabled||Boolean(countConstraint&&countConstraint!==item.count)} onClick={()=>onChange({...design,layout:item.id})}
-            title={countConstraint&&countConstraint!==item.count?'Chụp lại để chọn số ảnh khác':item.label}>
+        </HorizontalChoiceRail>}
+        <HorizontalChoiceRail key={tab} label={tab==='layout'?'Kiểu bố cục':tab==='frame'?'Bộ khung ảnh':'Bộ lọc màu phim'} light={light}
+          selectionKey={tab==='layout'?design.layout:tab==='frame'?design.frame:`${filmFamily}:${design.film}`}>
+          {tab==='layout'&&visibleLayouts.map(item=><Choice key={item.id} accessibleLabel={item.label} label={item.label} selected={design.layout===item.id}
+            light={light} disabled={disabled} onClick={()=>onChange({...design,layout:item.id})}
+            title={item.label}>
             <LayoutThumbnail id={item.id}/>
           </Choice>)}
           {tab==='frame'&&BOOTH_FRAMES_STYLES.map(item=><Choice key={item.id} accessibleLabel={`Khung ${item.label}`} label={item.label} selected={design.frame===item.id}
             light={light} disabled={disabled} onClick={()=>onChange({...design,frame:item.id})}><FrameThumbnail frame={item} layoutId={design.layout}/></Choice>)}
           {tab==='film'&&BOOTH_FILMS.filter(item=>filmFamily==='all'||item.family===filmFamily||item.id==='natural'||item.id===design.film).map(item=><Choice key={item.id} accessibleLabel={`Màu phim ${item.label}`} label={item.label} selected={design.film===item.id}
             light={light} disabled={disabled} onClick={()=>onChange({...design,film:item.id})}><FilmThumbnail film={item}/></Choice>)}
-        </div>
-        {capturedCount&&!partialCount?<div className={cn('@min-[400px]:hidden text-[11px] text-center h-4 font-medium',light?'text-black/55':'text-white/65')} aria-hidden="true">{status}</div>:
-          <div className="relative flex min-w-0 items-center justify-between gap-1.5">
+        </HorizontalChoiceRail>
+        {tab==='layout'&&Boolean(countConstraint)&&<p className={cn('text-center text-[11px] leading-tight py-0.5',light?'text-[#626269]':'text-white/70')}>Chụp lại để đổi số ảnh</p>}
+        {capturedCount&&!partialCount?<div className={cn('@min-[650px]:hidden text-[11px] text-center h-4 font-medium',light?'text-black/55':'text-white/65')} aria-hidden="true">{status}</div>:
+          <div className="relative flex min-w-0 items-center justify-center gap-1.5 @min-[400px]:gap-3">
             <CountdownGroup countdown={countdown} onCountdown={onCountdown} disabled={disabled} light={light}/>
             <button type="button" disabled={disabled} aria-label="Flash tự động BuyoBooth" aria-pressed={autoFlash} aria-description={flashLabel} title={flashLabel} onClick={()=>onAutoFlash(!autoFlash)}
               className={cn('flex shrink-0 items-center justify-center gap-1 rounded-full min-h-[44px] @min-[400px]:min-h-[36px] px-2.5 text-[11px] font-semibold whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#409cff] disabled:opacity-40 transition-[background-color,color,transform] duration-hover ease-spring',
-                autoFlash&&flashSupported?light?'bg-[#fff1c8] text-[#805700]':'bg-[#ffcc00]/15 text-[#ffe57c]':light?'bg-[#f0f0f2] text-[#49494e]':'bg-white/[.075] text-white/65')}>
+                autoFlash&&flashSupported?'bg-[#ffcc00] text-[#302300] hover:bg-[#ffdb4d]':light?'bg-[#f0f0f2] text-[#49494e]':'bg-[#35353d] text-[#e7e7ec]')}>
               {autoFlash&&flashSupported?<SFBoltFill size={14}/>:<SFBoltSlash size={14}/>}
               <span>Flash <span className="font-medium">{!flashSupported?'':!autoFlash?'tắt':'auto'}</span></span>
             </button>
           </div>}
-        {Boolean(partialCount)&&<div className={cn('@min-[400px]:hidden text-[11px] text-center h-4 font-medium', light?'text-black/55':'text-white/65')} aria-hidden="true">{status}</div>}
+        {Boolean(partialCount)&&<div className={cn('@min-[650px]:hidden text-[11px] text-center h-4 font-medium', light?'text-black/55':'text-white/65')} aria-hidden="true">{status}</div>}
       </div>
     </section>
   );

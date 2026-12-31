@@ -57,6 +57,21 @@ jobs:
       - name: Photo Booth synthetic camera regression (desktop and touch)
         run: node scripts/photo-booth-browser.mjs
 
+      - name: Camera dark/light illumination, wheel and toast alignment
+        run: node scripts/camera-ux-browser.mjs
+
+      - name: BuyoBooth rail geometry, wheel boundaries and compatible review layout
+        run: |
+          set -euo pipefail
+          npm --prefix client run preview -- --host 127.0.0.1 --port 4197 --strictPort > "$RUNNER_TEMP/buyo-booth-rail.log" 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          for attempt in {1..60}; do
+            if curl -fsS http://127.0.0.1:4197/ > /dev/null; then break; fi
+            sleep 1
+          done
+          node scripts/photo-booth-rails-browser.mjs
+
       - name: Notes heavy mode switch and draft regression
         run: |
           set -euo pipefail

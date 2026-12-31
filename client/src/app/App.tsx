@@ -598,7 +598,6 @@ function ServiceWorkerUpdater() {
 const MAX_VISIBLE_TOASTS = 2;
 
 function WorkspaceToaster() {
-  const [bounds, setBounds] = useState<{ left: number; right: number }>({ left: 16, right: 16 });
   const [isMobileViewport, setIsMobileViewport] = useState<boolean>(() =>
     typeof window !== 'undefined' && typeof window.matchMedia === 'function'
       ? window.matchMedia('(max-width: 767px)').matches
@@ -632,81 +631,10 @@ function WorkspaceToaster() {
       .forEach((t) => toast.dismiss(t.id));
   }, [toasts]);
 
-  // Always keep HUD toasts anchored at top-center so they never overlap modal footer action buttons (Hủy / Lưu thay đổi).
-
-  useEffect(() => {
-    if (typeof window === 'undefined' || typeof document === 'undefined') return;
-    let observedMain: Element | null = null;
-    let pendingResizeRaf: number | null = null;
-    const scheduleUpdateBounds = () => {
-      if (pendingResizeRaf !== null) return;
-      pendingResizeRaf = requestAnimationFrame(() => {
-        pendingResizeRaf = null;
-        updateBounds();
-      });
-    };
-    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(scheduleUpdateBounds) : null;
-
-    let mo: MutationObserver | null = null;
-    const updateBounds = () => {
-      const mainEl = document.querySelector('main');
-      if (ro && mainEl !== observedMain) {
-        if (observedMain) ro.unobserve(observedMain);
-        if (mainEl) {
-          ro.observe(mainEl);
-          // Stop observing entire document.body mutations once <main> is mounted & tracked by ResizeObserver
-          mo?.disconnect();
-        }
-        observedMain = mainEl;
-      }
-      if (mainEl) {
-        const rect = mainEl.getBoundingClientRect();
-        const visibleWidth = mainEl.clientWidth > 0 ? mainEl.clientWidth : rect.width;
-        if (visibleWidth > 0 && rect.width <= window.innerWidth) {
-          const nextLeft = Math.max(16, Math.round(rect.left) + 16);
-          const nextRight = Math.max(16, Math.round(window.innerWidth - (rect.left + visibleWidth)) + 16);
-          setBounds((prev) =>
-            prev.left === nextLeft && prev.right === nextRight
-              ? prev
-              : { left: nextLeft, right: nextRight }
-          );
-          return;
-        }
-      }
-      setBounds((prev) => (prev.left === 16 && prev.right === 16 ? prev : { left: 16, right: 16 }));
-    };
-
-    let pendingMutationRaf: number | null = null;
-    mo =
-      typeof MutationObserver !== 'undefined'
-        ? new MutationObserver(() => {
-            // Fast path: skip full-document querySelector while <main> is still mounted & observed
-            if (observedMain && observedMain.isConnected) return;
-            if (pendingMutationRaf !== null) return;
-            pendingMutationRaf = requestAnimationFrame(() => {
-              pendingMutationRaf = null;
-              if (document.querySelector('main') !== observedMain) {
-                updateBounds();
-              }
-            });
-          })
-        : null;
-    updateBounds();
-    const raf = requestAnimationFrame(updateBounds);
-    if (!observedMain) {
-      mo?.observe(document.body, { childList: true, subtree: true });
-    }
-    window.addEventListener('resize', scheduleUpdateBounds, { passive: true });
-
-    return () => {
-      cancelAnimationFrame(raf);
-      if (pendingResizeRaf !== null) cancelAnimationFrame(pendingResizeRaf);
-      if (pendingMutationRaf !== null) cancelAnimationFrame(pendingMutationRaf);
-      ro?.disconnect();
-      mo?.disconnect();
-      window.removeEventListener('resize', scheduleUpdateBounds);
-    };
-  }, []);
+  // A toast is a global viewport HUD, not part of the scrolling main pane.
+  // Symmetric safe-area insets keep it centered when sidebars or dialogs move.
+  const desktopInset = 'max(16px, env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px))';
+  const mobileInset = 'max(12px, env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px))';
 
   return (
     <Toaster
@@ -717,15 +645,15 @@ function WorkspaceToaster() {
         isMobileViewport
           ? {
               bottom: 'calc(env(safe-area-inset-bottom, 0px) + 16px)',
-              left: '12px',
-              right: '12px',
+              left: mobileInset,
+              right: mobileInset,
               zIndex: zIndexTokens.toast,
               pointerEvents: 'none',
             }
           : {
               top: 'calc(env(safe-area-inset-top, 0px) + 10px)',
-              left: `${bounds.left}px`,
-              right: `${Math.max(bounds.right, 16)}px`,
+              left: desktopInset,
+              right: desktopInset,
               zIndex: zIndexTokens.toast,
               pointerEvents: 'none',
             }
@@ -800,7 +728,7 @@ function WorkspaceToaster() {
                 </div>
 
                 {/* Apple Typography Message Label - Balanced Wrap & Optical Alignment */}
-                <span className="text-[13px] leading-snug font-medium text-[#1d1d1f] dark:text-[#f5f5f7] tracking-tight z-10 break-words whitespace-normal max-w-[380px]">
+                <span className="text-[13px] leading-snug font-medium text-[#1d1d1f] dark:text-[#f5f5f7] tracking-tight z-10 min-w-0 break-words whitespace-normal max-w-[380px]">
                   {resolvedMsg}
                 </span>
               </>
