@@ -93,3 +93,5 @@ The local Office preview dispatcher uses the same format recognition as the vali
 **Định tuyến khóa Google:** Tiền tố AQ không xác định dịch vụ Vertex. Buyo ưu tiên Gemini Developer API và chỉ thử endpoint Vertex đã cho phép sau từ chối xác thực/cấp quyền hoặc lỗi model rõ ràng; tuyệt đối không chuyển endpoint để gửi lại khi kết quả chưa xác định hoặc quota bị giới hạn. Khóa không được đưa vào URL.
 
 **UI motion:** Spring geometry, tab scrolling and collapsible transitions remain entirely device-local; these changes add no storage, permission, telemetry or network request.
+
+**PO column filtering:** Search terms, date range, series chips, sorting and note-presence filters run locally. Resetting a PO column filter changes view state only, with no deletion, record write, new network request, or permission.

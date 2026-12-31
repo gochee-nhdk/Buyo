@@ -85,19 +85,24 @@ export function extractPoPrefixKey(cleanPoNumber: string): string | null {
   return null;
 }
 
-export function buildPoSeriesBuckets(cleanPoNumbers: string[]): POSeriesBucket[] {
+export function buildPoSeriesBuckets(cleanPoNumbers: string[], selectedPrefix = 'all'): POSeriesBucket[] {
   const map = new Map<string, number>();
   for (const poNum of cleanPoNumbers) {
     const key = extractPoPrefixKey(poNum);
     if (!key) continue;
     map.set(key, (map.get(key) || 0) + 1);
   }
-  // Only surface series chips when the dataset spans at least 2 distinct series
-  if (map.size < 2) return [];
-  return Array.from(map.entries())
+  // Normally hide redundant single-bucket controls. Retain the active
+  // selection even across a folder change or when it falls outside the cap.
+  if (map.size < 2 && selectedPrefix === 'all') return [];
+  const ranked = Array.from(map.entries())
     .map(([prefix, count]) => ({ prefix, count }))
-    .sort((a, b) => VI_COLLATOR.compare(a.prefix, b.prefix))
-    .slice(0, 8);
+    .sort((a, b) => VI_COLLATOR.compare(a.prefix, b.prefix));
+  const visible = ranked.slice(0, 8);
+  if (selectedPrefix !== 'all' && !visible.some(bucket => bucket.prefix === selectedPrefix)) {
+    return [...visible.slice(0, 7), { prefix: selectedPrefix, count: map.get(selectedPrefix) ?? 0 }];
+  }
+  return visible;
 }
 
 export function getPoNumericBounds(cleanPoNumbers: string[]): { min: string; max: string } | null {
@@ -162,40 +167,35 @@ export function hasActivePoNumberFilter(filter: PONumberFilterState): boolean {
   );
 }
 
-export function matchesPoNumberFilter(
-  cleanPoNumber: string,
-  hasNote: boolean,
-  filter: PONumberFilterState
-): boolean {
-  if (filter.hasNoteOnly && !hasNote) return false;
-
-  if (filter.prefix !== 'all') {
-    if (extractPoPrefixKey(cleanPoNumber) !== filter.prefix) return false;
-  }
-
+/** Compile the user's batch query/range once per filter change, rather than
+ * re-parsing every token for each PO in a long list. */
+export function createPoNumberMatcher(filter: PONumberFilterState): (cleanPoNumber: string, hasNote: boolean) => boolean {
+  const { hasNoteOnly, prefix } = filter;
   const fromNum = extractNumericValue(filter.from);
   const toNum = extractNumericValue(filter.to);
-  if (fromNum !== null || toNum !== null) {
-    const poNum = extractNumericValue(cleanPoNumber);
-    if (poNum === null) return false;
-    const low = fromNum !== null && toNum !== null ? Math.min(fromNum, toNum) : fromNum;
-    const high = fromNum !== null && toNum !== null ? Math.max(fromNum, toNum) : toNum;
-    if (low !== null && poNum < low) return false;
-    if (high !== null && poNum > high) return false;
-  }
-
+  const low = fromNum !== null && toNum !== null ? Math.min(fromNum, toNum) : fromNum;
+  const high = fromNum !== null && toNum !== null ? Math.max(fromNum, toNum) : toNum;
   const tokens = parsePoNumberTokens(filter.query);
-  if (tokens.length > 0) {
-    const lowerPo = cleanPoNumber.toLowerCase();
-    const poNum = extractNumericValue(cleanPoNumber);
-    const matchedAny = tokens.some((tok) => {
-      if (tok.type === 'range') {
-        return poNum !== null && poNum >= tok.from && poNum <= tok.to;
-      }
-      return lowerPo.includes(tok.value);
-    });
-    if (!matchedAny) return false;
-  }
+  const needsNumeric = low !== null || high !== null || tokens.some(token => token.type === 'range');
+  return (cleanPoNumber, hasNote) => {
+    if (hasNoteOnly && !hasNote) return false;
+    if (prefix !== 'all' && extractPoPrefixKey(cleanPoNumber) !== prefix) return false;
+    const poNum = needsNumeric ? extractNumericValue(cleanPoNumber) : null;
+    if (low !== null || high !== null) {
+      if (poNum === null) return false;
+      if (low !== null && poNum < low) return false;
+      if (high !== null && poNum > high) return false;
+    }
+    if (tokens.length) {
+      const lowerPo = cleanPoNumber.toLowerCase();
+      return tokens.some(tok => tok.type === 'range'
+        ? poNum !== null && poNum >= tok.from && poNum <= tok.to
+        : lowerPo.includes(tok.value));
+    }
+    return true;
+  };
+}
 
-  return true;
+export function matchesPoNumberFilter(cleanPoNumber: string, hasNote: boolean, filter: PONumberFilterState): boolean {
+  return createPoNumberMatcher(filter)(cleanPoNumber, hasNote);
 }
