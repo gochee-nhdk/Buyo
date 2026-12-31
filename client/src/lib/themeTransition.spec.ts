@@ -15,7 +15,7 @@ vi.mock('@/stores/ui-store', () => ({
   }) },
 }));
 vi.mock('@/lib/motion', () => ({
-  motionTokens: { duration: { themeIris: 500, themeIrisClose: 460 }, easing: { iris: 'ease', irisClose: 'ease', spring: 'ease' } },
+  motionTokens: { duration: { themeIris: 340, themeIrisClose: 300, modal: 220 }, easing: { iris: 'ease', irisClose: 'ease', spring: 'ease' } },
 }));
 vi.mock('@/lib/reducedMotion', () => ({
   getEffectiveReducedMotion: () => state.reduced,
@@ -25,49 +25,36 @@ vi.mock('@/lib/reducedMotion', () => ({
   },
 }));
 
-function deferred() {
-  let resolve!: () => void;
-  const promise = new Promise<void>(done => { resolve = done; });
-  return { promise, resolve };
-}
-function fixture(native = true) {
+function fixture() {
   const classes = new Set<string>();
-  const style = new Map<string, string>();
   const dataset: Record<string, string> = {};
-  const snapshots: {
-    update: () => void; ready: ReturnType<typeof deferred>; finished: ReturnType<typeof deferred>; skip: ReturnType<typeof vi.fn>;
-  }[] = [];
-  const overlays = new Set<object>();
+  const overlays = new Set<ReturnType<typeof createElement>>();
+  const attributes = new Map<string, string>();
+  function createElement() {
+    const element = Object.assign(new EventTarget(), {
+      id: '', className: '', style: {} as Record<string, string>,
+      setAttribute: (name: string, value: string) => attributes.set(name, value),
+      remove: () => overlays.delete(element),
+    });
+    return element;
+  }
+  const startViewTransition = vi.fn(() => { throw Error('Never block live document hit-testing'); });
   const doc = Object.assign(new EventTarget(), {
     documentElement: {
       classList: { remove: (key: string) => classes.delete(key), toggle: (key: string, enabled: boolean) => enabled ? classes.add(key) : classes.delete(key) },
-      style: { setProperty: (key: string, val: string) => style.set(key, val), removeProperty: (key: string) => style.delete(key) },
       dataset,
     },
     querySelector: () => null,
-    createElement: () => {
-      const animation = { onfinish: null as (() => void) | null, oncancel: null as (() => void) | null, cancel: vi.fn() };
-      const element = { id: '', style: {}, animate: vi.fn(() => animation), remove: () => overlays.delete(element) };
-      return element;
-    },
-    body: { appendChild: (element: object) => overlays.add(element) },
-    startViewTransition: native ? (update: () => void) => {
-      const ready = deferred();
-      const finished = deferred();
-      // The browser may still run update after skipTransition; test that race explicitly.
-      const skip = vi.fn();
-      snapshots.push({ update, ready, finished, skip });
-      return { ready: ready.promise, finished: finished.promise, skipTransition: skip };
-    } : undefined,
+    createElement,
+    body: { appendChild: (element: ReturnType<typeof createElement>) => overlays.add(element) },
+    startViewTransition,
   });
   vi.stubGlobal('document', doc);
   vi.stubGlobal('window', { innerWidth: 1200, innerHeight: 800 });
-  vi.stubGlobal('requestAnimationFrame', (cb: () => void) => setTimeout(cb, 16));
-  vi.stubGlobal('cancelAnimationFrame', clearTimeout);
-  return { doc, classes, dataset, style, snapshots, overlays };
+  return { doc, classes, dataset, overlays, attributes, startViewTransition };
 }
 
-describe('Interruptible theme transitions', () => {
+describe('Live, interruptible theme feedback', () => {
   beforeEach(() => {
     vi.resetModules();
     vi.useFakeTimers();
@@ -82,86 +69,78 @@ describe('Interruptible theme transitions', () => {
     vi.unstubAllGlobals();
   });
 
-  it('honors a rapid second toggle even before the first native update; stale callbacks cannot repaint dark', async () => {
+  it('commits each toggle synchronously and preserves animation without any document snapshot', async () => {
     const f = fixture();
     const { toggleThemeWithIris } = await import('./themeTransition');
     toggleThemeWithIris();
-    expect(f.snapshots).toHaveLength(1);
-    expect(state.theme).toBe('light');
+    expect(state.theme).toBe('dark');
+    expect(f.classes.has('dark')).toBe(true);
+    expect(f.overlays.size).toBe(1);
+    const first = [...f.overlays][0];
+    expect(first.style.pointerEvents).toBe('none');
+    expect(first.style.animation).toContain('340ms');
+    expect(f.attributes.get('aria-hidden')).toBe('true');
     toggleThemeWithIris();
-    expect(f.snapshots[0].skip).toHaveBeenCalledOnce();
     expect(state.theme).toBe('light');
-    f.snapshots[0].update();
-    f.snapshots[0].finished.resolve();
-    await Promise.resolve();
-    expect(state.theme).toBe('light');
-    expect(state.writes).toEqual([]);
+    expect(f.classes.has('dark')).toBe(false);
+    expect(f.overlays.size).toBe(1);
+    expect([...f.overlays][0].style.animation).toContain('300ms');
+    toggleThemeWithIris();
+    expect(state.theme).toBe('dark');
+    expect(state.writes).toEqual(['dark','light','dark']);
+    expect(f.startViewTransition).not.toHaveBeenCalled();
+    expect(state.watchers.size).toBe(1);
+    vi.runAllTimers();
+    expect(f.overlays.size).toBe(0);
     expect(f.dataset).toEqual({});
-    expect(f.style.size).toBe(0);
     expect(state.watchers.size).toBe(0);
   });
 
-  it('keeps the normal iris, releases capture-only motion suppression when ready, and lets the next pointer action settle it', async () => {
+  it('does not swallow pointer/keyboard actions or suppress the rest of the UI', async () => {
     const f = fixture();
     const { toggleThemeWithIris } = await import('./themeTransition');
     toggleThemeWithIris('dark');
-    expect(f.dataset.themeCapturing).toBe('true');
-    f.snapshots[0].update();
-    expect(state.theme).toBe('dark');
-    f.snapshots[0].ready.resolve();
-    await Promise.resolve();
+    const pointer = new Event('pointerdown', { cancelable: true });
+    const key = new Event('keydown', { cancelable: true });
+    expect(f.doc.dispatchEvent(pointer)).toBe(true);
+    expect(f.doc.dispatchEvent(key)).toBe(true);
+    expect(pointer.defaultPrevented).toBe(false);
+    expect(key.defaultPrevented).toBe(false);
+    expect(f.dataset.themeTransition).toBe('interactive');
     expect(f.dataset.themeCapturing).toBeUndefined();
-    expect(f.dataset.themeTransition).toBe('to-dark');
-    const nextAction = new Event('pointerdown', { cancelable: true });
-    expect(f.doc.dispatchEvent(nextAction)).toBe(true);
-    expect(nextAction.defaultPrevented).toBe(false);
-    expect(f.snapshots[0].skip).toHaveBeenCalledOnce();
+    expect(f.startViewTransition).not.toHaveBeenCalled();
+    [...f.overlays][0].dispatchEvent(new Event('animationend'));
+    expect(f.overlays.size).toBe(0);
     expect(f.dataset).toEqual({});
-    expect(f.classes.has('dark')).toBe(true);
-    toggleThemeWithIris();
-    expect(f.snapshots).toHaveLength(2);
-    f.snapshots[1].update();
-    f.snapshots[0].finished.resolve(); // old completion must not clean the new transition
-    await Promise.resolve();
-    await Promise.resolve();
-    expect(f.dataset.themeTransition).toBe('to-light');
-    expect(state.theme).toBe('light');
-    f.doc.dispatchEvent(new Event('keydown'));
-    expect(f.dataset).toEqual({});
-    expect(state.watchers.size).toBe(0);
   });
 
-  it('commits the requested fallback theme on interaction and cleans every overlay on reversal', async () => {
-    const f = fixture(false);
+  it('a late end/cancel from an old feedback layer cannot clear the latest one', async () => {
+    const f = fixture();
     const { toggleThemeWithIris } = await import('./themeTransition');
     toggleThemeWithIris();
-    expect(f.overlays.size).toBe(1);
-    f.doc.dispatchEvent(new Event('pointerdown'));
-    expect(state.theme).toBe('dark');
-    expect(f.overlays.size).toBe(0);
+    const old = [...f.overlays][0];
     toggleThemeWithIris();
-    expect(state.theme).toBe('light');
+    old.dispatchEvent(new Event('animationend'));
+    old.dispatchEvent(new Event('animationcancel'));
     expect(f.overlays.size).toBe(1);
-    toggleThemeWithIris(); // latest toggle reverses while the fallback is still playing
-    expect(state.theme).toBe('dark');
-    expect(f.overlays.size).toBe(0);
+    expect(f.dataset.themeTransition).toBe('interactive');
+    expect(state.theme).toBe('light');
     vi.runAllTimers();
-    expect(state.theme).toBe('dark');
-    expect(state.watchers.size).toBe(0);
+    expect(f.dataset).toEqual({});
   });
 
-  it('applies effective reduction immediately and ensures no late update can override the next theme', async () => {
+  it('honors mid-animation motion reduction and applies future requests without animation', async () => {
     const f = fixture();
     const { toggleThemeWithIris } = await import('./themeTransition');
     toggleThemeWithIris('dark');
     state.reduced = true;
     [...state.watchers].forEach(cb => cb());
     expect(state.theme).toBe('dark');
+    expect(f.overlays.size).toBe(0);
     expect(f.dataset).toEqual({});
     toggleThemeWithIris('light');
-    f.snapshots[0].update();
     expect(state.theme).toBe('light');
-    expect(f.snapshots).toHaveLength(1);
+    expect(f.overlays.size).toBe(0);
     expect(state.watchers.size).toBe(0);
   });
 });

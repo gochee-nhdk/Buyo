@@ -314,7 +314,7 @@ npm run build:all
 
 **Motion và phản hồi tương tác:** Thanh chọn dùng một spring chung, giữ kích thước/động lượng khi chọn liên tiếp hoặc đổi kích thước cửa sổ; chỉ cập nhật transform trong vòng lặp. Tab trên màn hình hẹp cuộn ngang trong vùng chứa khi bị che, không kéo trang dọc. Các bảng thu gọn bỏ hiệu ứng opacity lồng và gợi ý tăng tốc GPU thường trực; chế độ giảm chuyển động bỏ thời gian chờ thu gọn. Cài đặt dùng đếm bản ghi IndexedDB thay vì tải/sắp xếp toàn bộ PO chỉ để hiển thị số lượng. Mục tiêu là chuyển động nhẹ, phù hợp Apple HIG; tốc độ khung hình thực tế phụ thuộc thiết bị.
 
-**Sidebar:** Thanh điều hướng chính và danh sách Notes/To-do dùng chung nút panel leading, cùng trạng thái tương tác, nhưng điều khiển độc lập. Mỗi panel Notes chỉ có một nút mở hoặc thu gọn. Chuyển Notes/To-do đồng bộ tiêu đề và nội dung trước khi vẽ; đổi theme tiếp nhận ý định mới nhất và không chặn thao tác kế tiếp.
+**Sidebar:** Thanh điều hướng chính và danh sách Notes/To-do dùng chung nút panel leading, cùng trạng thái tương tác, nhưng điều khiển độc lập. Mỗi panel Notes chỉ có một nút mở hoặc thu gọn. Chuyển Notes/To-do đồng bộ tiêu đề và nội dung trước khi vẽ; đổi theme áp dụng màu ngay, chuyển sắc ngắn và phản hồi ánh sáng hướng từ nút bấm trên lớp không nhận sự kiện; không dùng ảnh chụp toàn màn hình chặn thao tác.
 
 **Tìm nhanh trong Notes:** Tìm nhiều từ không dấu, tiêu đề, nội dung, thẻ # và tên tệp/ảnh đính kèm. Lọc nhanh Đã ghim, Đã khóa, Có tệp và Nhắc việc ngay trong sidebar. Nội dung và metadata nhạy cảm của ghi chú khóa chỉ được tìm sau khi mở khóa.
 

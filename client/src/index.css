@@ -565,75 +565,29 @@
                 color var(--motion-duration-sidebar) var(--motion-ease-smooth);
   }
 
-  /* ==========================================================================
-     Apple Iris Circular Theme Transition (120 FPS Native View Transitions)
-     ========================================================================== */
-  @keyframes iris-reveal {
-    from {
-      clip-path: circle(0px at var(--iris-x, 100%) var(--iris-y, 0%));
-    }
-    to {
-      clip-path: circle(var(--iris-r, 160vmax) at var(--iris-x, 100%) var(--iris-y, 0%));
-    }
+  /* Interactive theme feedback never substitutes a full-document snapshot.
+     Only opacity/transform on one temporary, pointer-transparent layer. */
+  .buyo-theme-feedback {
+    position: fixed;
+    inset: 0;
+    z-index: 9999999;
+    pointer-events: none !important;
+    will-change: transform, opacity;
+  }
+  @keyframes buyo-theme-feedback {
+    from { opacity: 1; transform: scale(0.92); }
+    to { opacity: 0; transform: scale(1.08); }
   }
 
-  @keyframes iris-conceal {
-    from {
-      clip-path: circle(var(--iris-r, 160vmax) at var(--iris-x, 100%) var(--iris-y, 0%));
-    }
-    to {
-      clip-path: circle(0px at var(--iris-x, 100%) var(--iris-y, 0%));
-    }
-  }
-
-  /* A snapshot is visual only; the next pointer/keyboard action settles it. */
-  html[data-theme-transition]::view-transition {
-    pointer-events: none;
-  }
-
-  ::view-transition-group(root) {
-    animation-duration: 0s;
-  }
-
-  ::view-transition-image-pair(root) {
-    isolation: isolate;
-  }
-
-  /* Drive View Transition iris declaratively in CSS from Frame 0 so WebView2 never paints an unclipped dark flash */
-  ::view-transition-old(root),
-  ::view-transition-new(root) {
-    animation: none;
-    mix-blend-mode: normal;
-    will-change: clip-path;
-  }
-
-  /* Freeze element-level CSS transitions during ViewTransition snapshot capture so sticky table cells never lag or flash */
-  html[data-theme-capturing] *,
-  html[data-theme-capturing] *::before,
-  html[data-theme-capturing] *::after {
-    transition-duration: 0s !important;
-  }
-
-  /* Sáng -> Tối: New dark snapshot expands outward from theme button above the stationary light snapshot */
-  html[data-theme-transition="to-dark"]::view-transition-old(root) {
-    z-index: 1;
-    animation: none;
-    opacity: 1;
-  }
-  html[data-theme-transition="to-dark"]::view-transition-new(root) {
-    z-index: 999999;
-    animation: iris-reveal var(--iris-duration, 500ms) var(--iris-easing, cubic-bezier(0.22, 1, 0.36, 1)) both;
-  }
-
-  /* Tối -> Sáng: Old dark snapshot contracts back into theme button, revealing stationary light UI underneath */
-  html[data-theme-transition="to-light"]::view-transition-old(root) {
-    z-index: 999999;
-    animation: iris-conceal var(--iris-duration, 460ms) var(--iris-easing, cubic-bezier(0.32, 0.72, 0, 1)) both;
-  }
-  html[data-theme-transition="to-light"]::view-transition-new(root) {
-    z-index: 1;
-    animation: none;
-    opacity: 1;
+  /* Short surface color interpolation on the major chrome only. Avoid a
+     document-wide transition freeze or animating every row/cell. */
+  html[data-theme-transition="interactive"] body,
+  html[data-theme-transition="interactive"] header,
+  html[data-theme-transition="interactive"] aside,
+  html[data-theme-transition="interactive"] main {
+    transition: background-color var(--motion-duration-sidebar) var(--motion-ease-smooth),
+                border-color var(--motion-duration-sidebar) var(--motion-ease-smooth),
+                color var(--motion-duration-sidebar) var(--motion-ease-smooth);
   }
 
   button, input, select, textarea {
