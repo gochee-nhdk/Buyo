@@ -35,11 +35,16 @@ ensureBuyoStorageMigrated()
   .catch(console.warn)
   .then(async()=>{
     const opened=await initVault();
-    if(!opened&&!useSecurityStore.getState().isLockEnabled&&await hasWrappedMasterKey()){
-      // A crash between committing the wrapped key and saving the UI flag
-      // must not strand the vault without its screen-lock entry point.
-      const mode=await getWrappedCredentialMode()??'pin';
-      useSecurityStore.setState({isLockEnabled:true,isLocked:true,lockMode:mode,pinHash:null});
+    if(!opened&&await hasWrappedMasterKey()){
+      // IndexedDB is authoritative: a crash or stale tab can leave the
+      // persisted UI mode behind even when the lock was already enabled.
+      // A numeric-only screen cannot accept a newly committed passphrase.
+      const state=useSecurityStore.getState();
+      const storedMode=await getWrappedCredentialMode();
+      const mode=storedMode??(state.isLockEnabled?state.lockMode:'pin');
+      if(!state.isLockEnabled||state.lockMode!==mode){
+        useSecurityStore.setState({isLockEnabled:true,isLocked:true,lockMode:mode,pinHash:null});
+      }
     }
     if(opened&&!useSecurityStore.getState().isLocked)autoBackupManager.init().catch(console.warn);
   })
