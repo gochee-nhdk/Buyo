@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import {
-  SFCameraFill,
   SFArrowClockwise,
   SFCheckmark,
   SFExclamationmarkTriangleFill,
@@ -12,7 +11,6 @@ import {
 } from '@/components/ui/AppleIcon';
 import { AppleLiquidDialog } from '@/components/ui/AppleLiquidDialog';
 import {
-  CAMERA_SHARPEN_MAX_PIXELS,
   canUseCameraTorch,
   captureNoteCameraPhoto,
   getContainedCameraRect,
@@ -33,8 +31,9 @@ export interface QuickNoteCameraModalProps {
 }
 
 type CameraPreview = CameraCaptureResult & { previewUrl: string };
-const toolButton = 'h-9 min-w-9 px-2.5 rounded-full inline-flex items-center justify-center gap-1.5 shrink-0 text-[11.5px] font-medium active:scale-95 transition-[transform,background-color,color] duration-hover ease-spring cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5ac8fa]';
-const inactiveTool = 'bg-white/[0.10] text-white/90 hover:bg-white/[0.18]';
+const toolButton = 'h-10 min-w-10 px-3 rounded-full inline-flex items-center justify-center gap-1.5 shrink-0 text-[11.5px] font-medium active:scale-95 transition-[transform,background-color,color] duration-hover ease-spring cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5ac8fa]';
+const darkTool = 'bg-white/[0.10] text-white/90 hover:bg-white/[0.18]';
+const lightTool = 'bg-black/[0.08] text-[#1d1d1f] hover:bg-black/[0.13]';
 const activeTool = 'bg-[#0a84ff] text-white hover:bg-[#2997ff]';
 
 export const QuickNoteCameraModal: React.FC<QuickNoteCameraModalProps> = ({
@@ -66,7 +65,6 @@ export const QuickNoteCameraModal: React.FC<QuickNoteCameraModalProps> = ({
   const [captureNotice, setCaptureNotice] = useState<string | null>(null);
   const [showGrid, setShowGrid] = useState(true);
   const [gridRect, setGridRect] = useState<CameraRect | null>(null);
-  const [sharpen, setSharpen] = useState(false);
   const [torchAvailable, setTorchAvailable] = useState(false);
   const [stillFlashAvailable, setStillFlashAvailable] = useState(false);
   const [lightEnabled, setLightEnabled] = useState(false);
@@ -285,7 +283,7 @@ export const QuickNoteCameraModal: React.FC<QuickNoteCameraModalProps> = ({
       // Continuous hardware torch is confirmed in the live video, so retain
       // that exact lit frame instead of allowing still mode to reset exposure.
       const still = lightEnabled && torchAvailable ? null : stillRef.current;
-      const result = await captureNoteCameraPhoto(video, still, { mirror, sharpen, flash, isCurrent });
+      const result = await captureNoteCameraPhoto(video, still, { mirror, sharpen: true, flash, isCurrent });
       if (!isCurrent()) return;
       const preview = { ...result, previewUrl: URL.createObjectURL(result.blob) };
       // No grid, UI overlay or screen-fill surface is part of the raw camera frame.
@@ -372,72 +370,65 @@ export const QuickNoteCameraModal: React.FC<QuickNoteCameraModalProps> = ({
   const lightLabel = torchAvailable ? 'Đèn camera' : 'Flash khi chụp';
   const liveToolsDisabled = isStarting || isCapturing || isSaving || !isFrameReady;
   const showLiveTools = !capturedPhoto && !errorMessage;
+  const fillActive = screenFill && showLiveTools;
+  const inactiveTool = fillActive ? lightTool : darkTool;
+  const controlBar = fillActive ? 'bg-white text-[#1d1d1f]' : 'bg-[#141416] text-white';
   return (
     <AppleLiquidDialog
       isOpen={isOpen}
       onClose={handleClose}
       zIndex={10025}
       title="Chụp hình chèn vào ghi chú"
-      backdropClassName="bg-black/84 dark:bg-black/90"
+      fullscreen
+      backdropClassName="bg-black"
       closeOnEsc={!isSaving}
-      closeOnBackdropClick={!isSaving}
-      contentClassName="relative w-full max-w-[1120px] h-[min(86dvh,920px)] sm:h-[min(90dvh,920px)] min-h-0 bg-[#141416] text-white rounded-[26px] border-0 shadow-fm-modal overflow-hidden flex flex-col"
+      closeOnBackdropClick={false}
+      contentClassName={`relative w-full h-full max-w-none min-h-0 rounded-none border-0 overflow-hidden flex flex-col transition-colors duration-hover ${controlBar}`}
     >
-      <div className="px-4 py-2 sm:py-3 shrink-0 border-b border-white/[0.08] flex items-center justify-between gap-3 bg-[#1a1a1e]/95">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-7 h-7 aspect-square rounded-full bg-white/[0.1] flex items-center justify-center text-white/90 shrink-0">
-            <SFCameraFill size={13.5} />
-          </div>
-          <h3 className="text-[14.5px] font-semibold tracking-[-0.01em] text-white truncate">Chụp hình</h3>
+      <div className={`shrink-0 flex items-center justify-between gap-2 px-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] pt-[max(0.5rem,env(safe-area-inset-top))] pb-2 transition-colors duration-hover ${controlBar}`}>
+        <h3 className="sr-only">Chụp hình</h3>
+        <div className="flex items-center gap-1.5 min-w-0">
+          {showLiveTools && (
+            <>
+              <button type="button" disabled={isCapturing} aria-label="Lưới bố cục 3 × 3" aria-pressed={showGrid}
+                title="Bật/tắt lưới bố cục; không lưu vào ảnh" onClick={() => setShowGrid(previous => !previous)}
+                className={`${toolButton} ${showGrid ? activeTool : inactiveTool}`}>
+                <SFSquareGrid3x3 size={17} />
+              </button>
+              <button type="button" disabled={liveToolsDisabled || lightBusy || !hardwareLight} aria-label={lightLabel}
+                aria-pressed={lightEnabled} onClick={() => void handleLightToggle()}
+                title={hardwareLight ? (torchAvailable ? 'Bật/tắt đèn trợ sáng phần cứng liên tục' : 'Bật/tắt flash phần cứng khi nhấn chụp') : 'Thiết bị/trình duyệt không hỗ trợ đèn hoặc flash camera'}
+                className={`${toolButton} ${lightEnabled ? activeTool : inactiveTool}`}>
+                {lightEnabled ? <SFBoltFill size={17} /> : <SFBoltSlash size={17} />}
+              </button>
+              <button type="button" disabled={liveToolsDisabled} aria-label="Đèn màn hình (không phải flash)" aria-pressed={screenFill}
+                title="Bật/tắt nền trắng trợ sáng toàn màn hình" onClick={() => setScreenFill(previous => !previous)}
+                className={`${toolButton} ${screenFill ? activeTool : inactiveTool}`}>
+                <SFSunMaxFill size={17} />
+              </button>
+            </>
+          )}
         </div>
         <div className="flex items-center gap-1.5 shrink-0">
           {showLiveTools && (
             <button type="button" disabled={isStarting || isSaving || isCapturing || lightBusy}
               onClick={handleSwitchCamera} aria-label="Đổi camera trước / sau" title="Đổi camera trước / sau"
               className={`${toolButton} ${inactiveTool}`}>
-              <SFArrowClockwise size={13.5} />
+              <SFArrowClockwise size={17} />
             </button>
           )}
           <button type="button" disabled={isSaving} onClick={handleClose} aria-label="Đóng camera" title="Đóng camera"
             className={`${toolButton} ${inactiveTool}`}>
-            <SFXmark size={12.5} />
+            <SFXmark size={15} />
           </button>
         </div>
       </div>
 
-      {showLiveTools && (
-        <div className="px-3 py-2 shrink-0 flex flex-wrap items-center justify-center gap-1.5 bg-[#1a1a1e] border-b border-white/[0.08]">
-          <button type="button" disabled={isCapturing} aria-label="Lưới bố cục 3 × 3" aria-pressed={showGrid}
-            title="Bật/tắt lưới bố cục; không lưu vào ảnh" onClick={() => setShowGrid((previous) => !previous)}
-            className={`${toolButton} ${showGrid ? activeTool : inactiveTool}`}>
-            <SFSquareGrid3x3 size={14} /><span>Lưới</span>
-          </button>
-          <button type="button" disabled={liveToolsDisabled || lightBusy || !hardwareLight} aria-label={lightLabel}
-            aria-pressed={lightEnabled} onClick={() => void handleLightToggle()}
-            title={hardwareLight ? (torchAvailable ? 'Bật/tắt đèn trợ sáng phần cứng liên tục' : 'Bật/tắt flash phần cứng khi nhấn chụp') : 'Thiết bị/trình duyệt không hỗ trợ đèn hoặc flash camera'}
-            className={`${toolButton} ${lightEnabled ? activeTool : inactiveTool}`}>
-            {lightEnabled ? <SFBoltFill size={14} /> : <SFBoltSlash size={14} />}
-            <span>{hardwareLight ? lightLabel : 'Không có flash'}</span>
-          </button>
-          {(!hardwareLight || screenFill) && (
-            <button type="button" disabled={liveToolsDisabled} aria-label="Đèn màn hình (không phải flash)" aria-pressed={screenFill}
-              title="Ánh sáng viền màn hình liên tục; không phải đèn flash" onClick={() => setScreenFill((previous) => !previous)}
-              className={`${toolButton} ${screenFill ? activeTool : inactiveTool}`}>
-              <SFSunMaxFill size={14} /><span>Đèn màn hình</span>
-            </button>
-          )}
-          <button type="button" disabled={isCapturing} aria-pressed={sharpen} aria-label="Tăng nét nhẹ"
-            title={`Tăng nét cục bộ, không tạo chi tiết giả; tối đa ${CAMERA_SHARPEN_MAX_PIXELS / 1_000_000} MP`}
-            onClick={() => setSharpen((previous) => !previous)} className={`${toolButton} ${sharpen ? activeTool : inactiveTool}`}>
-            Tăng nét nhẹ
-          </button>
-        </div>
-      )}
-
-      {/* A steady light-colored surround reflects some screen light; it is
-          never a simulated flash and does not replace or overlay the video. */}
-      <div className={`relative flex flex-1 min-h-0 w-full overflow-hidden ${screenFill && showLiveTools ? 'p-5 sm:p-9 bg-[#fff7e8]' : 'bg-black'}`}>
-        <div ref={stageRef} className="relative w-full flex-1 min-h-0 bg-black flex items-center justify-center overflow-hidden select-none">
+      {/* The full viewport becomes a steady white light source. Scaling the
+          viewfinder (not its layout) keeps the video and grid aligned throughout
+          the transition and never changes the captured frame. */}
+      <div data-camera-surround className={`relative flex flex-1 min-h-0 w-full overflow-hidden transition-colors duration-hover ${fillActive ? 'bg-white' : 'bg-black'}`}>
+        <div ref={stageRef} data-camera-preview className={`relative w-full flex-1 min-h-0 flex items-center justify-center overflow-hidden select-none transition-[transform,background-color] duration-spatial ease-spring ${fillActive ? 'scale-[0.62] sm:scale-50 bg-white' : 'scale-100 bg-black'}`}>
           <video
             ref={videoRef}
             onLoadedData={markFrameReady}
@@ -465,9 +456,9 @@ export const QuickNoteCameraModal: React.FC<QuickNoteCameraModalProps> = ({
             <img src={capturedPhoto.previewUrl} alt="Ảnh vừa chụp" className="absolute inset-0 z-20 w-full h-full object-contain bg-black apple-lightbox-stage-enter" />
           )}
           {(isStarting || !isFrameReady || isCapturing) && !capturedPhoto && !errorMessage && (
-            <div role="status" className="absolute inset-0 z-20 bg-black/75 flex flex-col items-center justify-center gap-2 text-white/85 transition-opacity duration-micro ease-smooth">
+            <div role="status" className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-2 pointer-events-none transition-opacity duration-micro ease-smooth">
               <SFArrowClockwise className="w-6 h-6 animate-spin text-[#409cff]" />
-              <span className="text-[12.5px] font-medium">{isCapturing ? 'Đang chụp ảnh…' : 'Đang mở camera...'}</span>
+              <span className="sr-only">{isCapturing ? 'Đang chụp ảnh…' : 'Đang mở camera...'}</span>
             </div>
           )}
           {errorMessage && !capturedPhoto && (
@@ -482,28 +473,29 @@ export const QuickNoteCameraModal: React.FC<QuickNoteCameraModalProps> = ({
       </div>
 
       {capturedPhoto && (
-        <div className="shrink-0 px-4 pt-2 text-center text-[11.5px] text-white/65" role="status">
+        <div className="sr-only" role="status">
           {capturedPhoto.width} × {capturedPhoto.height} px · {capturedPhoto.source === 'still' ? 'Ảnh tĩnh từ camera' : 'Khung video thực'}{capturedPhoto.sharpened ? ' · Tăng nét nhẹ' : ''}
           {capturedPhoto.notice && <p className="mt-0.5">{capturedPhoto.notice}</p>}
         </div>
       )}
-      {captureNotice && !capturedPhoto && <p role="status" className="shrink-0 px-4 pt-2 text-center text-[12px] text-amber-300">{captureNotice}</p>}
-      <div className="px-4 py-2 sm:py-3 shrink-0 bg-[#141416] border-t border-white/[0.08] flex flex-wrap items-center justify-center gap-3">
+      {captureNotice && !capturedPhoto && <p role="status" className={`shrink-0 px-4 pt-2 text-center text-[12px] ${fillActive ? 'text-amber-800' : 'text-amber-300'}`}>{captureNotice}</p>}
+      <div className={`px-4 pt-2 sm:pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shrink-0 flex items-center justify-center gap-4 transition-colors duration-hover ${controlBar}`}>
         {capturedPhoto ? (
           <>
-            <button type="button" disabled={isSaving} onClick={handleRetake} className="h-10 px-4 rounded-full bg-white/[0.12] hover:bg-white/[0.2] text-[13px] font-semibold text-white active:scale-95 transition-[transform,background-color] duration-hover ease-spring cursor-pointer">Chụp lại</button>
-            <button type="button" disabled={isSaving} onClick={handleConfirm} className="h-10 px-5 rounded-full bg-[#0A84FF] hover:bg-[#2997ff] text-white text-[13px] font-semibold inline-flex items-center gap-1.5 active:scale-95 transition-[transform,background-color] duration-hover ease-spring cursor-pointer shadow-[0_6px_18px_rgba(10,132,255,0.35)]">
-              <SFCheckmark size={14} /><span>{isSaving ? 'Đang lưu…' : 'Chèn vào ghi chú'}</span>
+            <button type="button" disabled={isSaving} onClick={handleRetake} aria-label="Chụp lại" title="Chụp lại" className={`${toolButton} ${darkTool}`}>
+              <SFArrowClockwise size={19} />
+            </button>
+            <button type="button" disabled={isSaving} onClick={handleConfirm} aria-label="Chèn vào ghi chú" title="Chèn vào ghi chú" aria-busy={isSaving} className={`${toolButton} ${activeTool}`}>
+              {isSaving ? <SFArrowClockwise size={19} className="animate-spin" /> : <SFCheckmark size={19} />}
             </button>
           </>
         ) : (
           <>
             <button type="button" disabled={liveToolsDisabled || lightBusy || Boolean(errorMessage)} onClick={() => void handleShutter()}
-              aria-label="Chụp ảnh" className="w-[56px] h-[56px] sm:w-[64px] sm:h-[64px] shrink-0 aspect-square rounded-full border-[3px] border-white/95 bg-transparent p-1 flex items-center justify-center shadow-[0_8px_24px_rgba(0,0,0,0.45)] disabled:opacity-40 active:scale-90 transition-[transform,opacity] duration-hover ease-spring cursor-pointer">
-              <span className="w-full h-full rounded-full bg-white hover:bg-white/92 transition-colors duration-hover block" />
+              aria-label="Chụp ảnh" aria-busy={isCapturing} title="Chụp ảnh" data-camera-shutter
+              className={`group w-[64px] h-[64px] sm:w-[72px] sm:h-[72px] shrink-0 aspect-square rounded-full border-[3px] p-1 bg-transparent flex items-center justify-center cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0a84ff] transition-[opacity,border-color] duration-hover ${fillActive ? 'border-[#1d1d1f]' : 'border-white/95'} ${!isCapturing && (liveToolsDisabled || lightBusy || errorMessage) ? 'opacity-40' : ''}`}>
+              <span data-camera-shutter-core className={`w-full h-full rounded-full block transition-[transform,background-color] duration-spatial ease-spring group-active:scale-90 ${fillActive ? 'bg-[#1d1d1f]' : 'bg-white'} ${isCapturing ? 'camera-shutter-bounce' : ''}`} />
             </button>
-            {showLiveTools && onUseNativeCamera && <button type="button" disabled={isCapturing || lightBusy} onClick={handleNative}
-              className={`${toolButton} ${inactiveTool}`} title="Dùng camera gốc của thiết bị nếu cần chế độ chụp riêng">Camera thiết bị</button>}
           </>
         )}
       </div>
