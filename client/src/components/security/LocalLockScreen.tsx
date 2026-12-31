@@ -97,9 +97,13 @@ export const LocalLockScreen: React.FC = () => {
     };
   }, [lockoutUntil]);
 
-  // Focus hidden input on lock and handle auto-refocus
+  // Focus the correct credential input on lock or recovered mode change.
   useEffect(() => {
     if (isLocked) {
+      if (resetErrorTimerRef.current) {
+        clearTimeout(resetErrorTimerRef.current);
+        resetErrorTimerRef.current = null;
+      }
       setPin('');
       setIsError(false);setVaultReadError(false);
       setIsShaking(false);
@@ -113,7 +117,7 @@ export const LocalLockScreen: React.FC = () => {
       }, 60);
       return () => clearTimeout(timer);
     }
-  }, [isLocked]);
+  }, [isLocked, lockMode]);
 
   useEffect(() => {
     if (!isLocked) return;

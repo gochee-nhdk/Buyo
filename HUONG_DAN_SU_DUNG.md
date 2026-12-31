@@ -187,7 +187,7 @@ Nhấn **`Alt + N`** (hoặc `Ctrl + J`) ở bất kỳ màn hình nào để m�
 
 ## 13. 🔒 Khóa màn hình, Khóa ghi chú riêng tư & Quyền riêng tư
 
-- **Khóa màn hình PIN 6 số:** Thiết lập tại **Cài đặt → Bảo vệ dữ liệu**, hỗ trợ khóa tự động khi rời máy và lưu **Mã khôi phục (`BUYO-...`)**. Khi bật khóa bảo vệ kho, đóng các cửa sổ Buyo khác; trình duyệt phải hỗ trợ Web Locks. Nếu kho không đọc được khóa hoặc báo chuyển khóa chưa xong, không xóa dữ liệu; mở lại Buyo để thử phục hồi, giữ bản backup đã mã hóa.
+- **Khóa màn hình PIN 6 số:** Thiết lập tại **Cài đặt → Bảo vệ dữ liệu**, hỗ trợ khóa tự động khi rời máy và lưu **Mã khôi phục (`BUYO-...`)**. Khi bật khóa bảo vệ kho, đóng các cửa sổ Buyo khác; trình duyệt phải hỗ trợ Web Locks. Nếu bị đóng đột ngột khi đổi giữa PIN và Passphrase, mở lại Buyo để giao diện tự đồng bộ với kiểu khóa đã ghi thành công. Nếu kho không đọc được khóa hoặc báo chuyển khóa chưa xong, không xóa dữ liệu; mở lại Buyo để thử phục hồi, giữ bản backup đã mã hóa.
 - **Khóa từng ghi chú riêng tư:** Bấm biểu tượng **Khóa** trên ghi chú nhạy cảm để ẩn toàn bộ nội dung và ảnh đính kèm sau mã PIN 6 số. Khi đổi/gỡ PIN, chờ xác thực PIN cũ trước bước tiếp theo; chỉ báo thành công khi lưu xong. Đổi màu, nền hay ghim không thay đổi PIN hoặc nội dung.
 - **Bản cập nhật mới:** Biểu tượng xoay liên tục khi thông báo xuất hiện và trong lúc áp dụng bản mới. Chữ trạng thái phân biệt phiên bản đã sẵn sàng và đang tải; bấm **Cập nhật** hoặc **Để sau**.
 - **Minh bạch pháp lý trong ứng dụng:** Bạn có thể xem toàn văn **Chính sách bảo mật** và **Điều khoản sử dụng** cập nhật mới nhất ngay tại **Cài đặt → Bảo vệ dữ liệu**.
