@@ -28,6 +28,38 @@ async function isolatedPage(options) {
  return page;
 }
 
+// A tactile press can legitimately shrink the button (Tailwind scale-95 and
+// the global scale3d(.965) press transition compose). A bounds-edge assertion
+// during release measures that feedback, not movement of the disclosure slot.
+// Check its unaffected layout, visible center AND settled rectangle instead.
+async function disclosureGeometry(locator) {
+  return locator.evaluate(e => {
+    const rect = el => {
+      const r = el.getBoundingClientRect();
+      return {x:r.x,y:r.y,width:r.width,height:r.height};
+    };
+    return {
+      rect:rect(e),
+      slot:rect(e.parentElement),
+      layout:{x:e.offsetLeft,y:e.offsetTop,width:e.offsetWidth,height:e.offsetHeight},
+      transform:getComputedStyle(e).transform,
+      scale:getComputedStyle(e).scale,
+    };
+  });
+}
+function assertDisclosureStable(initial, current, {settled=false}={}) {
+  const near=(a,b,label)=>assert.ok(Math.abs(a-b)<1, JSON.stringify({label,initial,current}));
+  assert.deepEqual(current.layout,initial.layout,'Disclosure layout must never change');
+  for (const field of ['x','y','width','height']) near(current.slot[field],initial.slot[field],`slot.${field}`);
+  for (const axis of ['x','y']) {
+    const dimension=axis==='x'?'width':'height';
+    near(current.rect[axis]+current.rect[dimension]/2,initial.rect[axis]+initial.rect[dimension]/2,`center.${axis}`);
+  }
+  if (settled) {
+    for (const field of ['x','y','width','height']) near(current.rect[field],initial.rect[field],`settled.${field}`);
+  }
+}
+
 async function desktop() {
  const page=await isolatedPage({viewport:{width:1280,height:850}});
  const errors=[];
@@ -80,7 +112,8 @@ async function desktop() {
  await disclose.waitFor();
  await page.waitForTimeout(350);
  await disclose.evaluate(e=>window.firstNoteToggle=e);
- const initial=await disclose.boundingBox();
+ const initialGeometry=await disclosureGeometry(disclose);
+ const initial=initialGeometry.rect;
  const noteBounds=await note.boundingBox();
  assert.ok(initial);
  assert.ok(noteBounds);
@@ -88,19 +121,22 @@ async function desktop() {
  await page.waitForFunction(()=>window.firstNoteToggle.getAttribute('aria-expanded')==='true');
  await page.waitForTimeout(28);
  const panelMid=await getRect('note-panel');
- const openRect=await disclose.boundingBox();
- assert.ok(Math.abs(initial.x-openRect.x)<1&&Math.abs(initial.y-openRect.y)<1,{initial,openRect});
+ const openGeometry=await disclosureGeometry(disclose);
+ const openRect=openGeometry.rect;
+ assertDisclosureStable(initialGeometry,openGeometry);
  assert.equal(await disclose.evaluate(e=>e===window.firstNoteToggle),true);
  await clickAt(disclose);
  await page.waitForFunction(()=>window.firstNoteToggle.getAttribute('aria-expanded')==='false');
  assert.equal(await query('note-panel').getAttribute('aria-hidden'),'true');
  const desktopClosedPanel=await getRect('note-panel');
  assert.ok(desktopClosedPanel.x <= noteBounds.x+1 && desktopClosedPanel.x >= noteBounds.x-289, 'Closing Notes panel stays on the left');
- const closedRect=await disclose.boundingBox();
- assert.ok(Math.abs(initial.x-closedRect.x)<1&&Math.abs(initial.y-closedRect.y)<1);
+ const closedGeometry=await disclosureGeometry(disclose);
+ const closedRect=closedGeometry.rect;
+ assertDisclosureStable(initialGeometry,closedGeometry);
  await clickAt(disclose);
  await page.waitForFunction(()=>window.firstNoteToggle.getAttribute('aria-expanded')==='true');
  await page.waitForTimeout(350);
+ assertDisclosureStable(initialGeometry,await disclosureGeometry(disclose),{settled:true});
  const notePanelEnd=await getRect('note-panel');
  const editorOpen=await getRect('note-editor');
  assert.equal(Math.round(editorOpen.x-notePanelEnd.x),288);
@@ -168,13 +204,15 @@ async function mobile() {
  const disclose=note.getByRole('button',{name:/Hiện danh sách ghi chú|Ẩn danh sách ghi chú/});
  await disclose.waitFor();await page.waitForTimeout(300);
  await disclose.evaluate(e=>window.mobileStableToggle=e);
- const initial=await disclose.boundingBox();
+ const initialGeometry=await disclosureGeometry(disclose);
+ const initial=initialGeometry.rect;
  assert.ok(initial.width>=44&&initial.height>=44,JSON.stringify(initial));
  await tap(disclose);
  await page.waitForFunction(()=>window.mobileStableToggle.getAttribute('aria-expanded')==='true');
  const noteMid=await getRect('note-panel');
- const openRect=await disclose.boundingBox();
- assert.ok(Math.abs(openRect.x-initial.x)<1&&Math.abs(openRect.y-initial.y)<1);
+ const openGeometry=await disclosureGeometry(disclose);
+ const openRect=openGeometry.rect;
+ assertDisclosureStable(initialGeometry,openGeometry);
  assert.equal(await page.locator('[data-sidebar-motion-key="note-editor"]').getAttribute('inert'),'');
  await tap(disclose);
  await page.waitForFunction(()=>window.mobileStableToggle.getAttribute('aria-expanded')==='false');
@@ -188,7 +226,9 @@ async function mobile() {
  const editor=await getRect('note-editor');
  assert.equal(Math.round(noteOpen.x),0);assert.equal(Math.round(editor.x),0);
  assert.equal(await disclose.evaluate(e=>e===window.mobileStableToggle),true);
- const noteOpenToggleRect=await disclose.boundingBox();
+ const noteOpenToggleGeometry=await disclosureGeometry(disclose);
+ const noteOpenToggleRect=noteOpenToggleGeometry.rect;
+ assertDisclosureStable(initialGeometry,noteOpenToggleGeometry,{settled:true});
  await tap(disclose);await page.waitForTimeout(300);
  assert.equal(await page.locator('[data-sidebar-motion-key="note-panel"]').count(),0);
  assert.equal(await disclose.evaluate(e=>document.activeElement===e),true);
@@ -217,7 +257,7 @@ async function mobile() {
  await page.waitForFunction(()=>!document.querySelector('[data-sidebar-motion-key="note-panel"]'));
  assert.deepEqual(errors,[]);
  await page.close();
- return {mobilePanelMid,mobilePanelOpen,closePos,openReverse,note:{initial,openRect,noteMid,noteOpen,editor,noteOpenToggleRect},mobileReduced,noteReduced,errors};
+ return {mobilePanelMid,mobilePanelOpen,closePos,openReverse,note:{initial,openRect,openGeometry,noteMid,noteOpen,editor,noteOpenToggleRect},mobileReduced,noteReduced,errors};
 
 }
 
