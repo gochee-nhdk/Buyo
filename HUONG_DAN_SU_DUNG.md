@@ -209,3 +209,5 @@ Vào **Cài đặt → Sao lưu**:
 ### Khi trình duyệt từ chối lưu dữ liệu
 
 Hạn mức trong Cài đặt chỉ là ước tính. Một giao dịch có thể bị từ chối dù phần trăm sử dụng còn thấp. Khi có lỗi QuotaExceededError khi ghi IndexedDB, Buyo hiển thị cảnh báo trong Sao lưu và cho phép dọn cache mà không xóa bản chụp, ghi chú hoặc tệp gốc. Lỗi chỉ được gỡ khỏi trạng thái theo dõi khi có giao dịch ghi đã hoàn tất ở kho bị ảnh hưởng. Điều này áp dụng cả cho kho bản chụp riêng biệt: nếu giao dịch thay thế bản chụp thất bại, các bản chụp hiện có được giữ nguyên. Thời điểm bản chụp đã lưu gần nhất chỉ phản ánh bản chụp thực sự tồn tại, không phải lần kiểm tra hoặc chờ giới hạn 5 phút. Nếu bản chụp tự động bị từ chối, Buyo giữ trạng thái chờ và thử lại sau khoảng giới hạn; có thể chọn Tạo bản chụp ngay để thử thủ công. Hãy xuất bản sao lưu, kiểm tra ổ đĩa và thử lưu lại; không xóa dữ liệu gốc để vượt hạn mức.
+
+> **Khóa Gemini dạng AQ:** Khóa mới từ Google AI Studio dùng được trực tiếp với Gemini Developer API; không cần bật Vertex AI Express chỉ vì tiền tố AQ. Buyo sẽ không tự gửi lại yêu cầu khi kết quả chưa xác định hoặc hết hạn mức.

@@ -77,3 +77,5 @@ Buyo/
 - Exercise distinct image files, identical image uploads, broken/unsupported image inputs, per-occurrence edit/delete and reload; never replace a failed decode with another image.
 - Exercise each Office format routed by the shared validator, TSV, empty formula cache vs legitimate zero, identical filenames/sizes and equal prefix with different suffixes, and sheet switch isolation.
 - Verify card removal affects only the selected card and does not erase shared content-addressed attachments. Never execute uploaded macros or active SVG for preview.
+
+**QA Google authorization key (AQ):** Kiểm thử Gemini Developer API trước, Vertex Express sau từ chối rõ ràng; khẳng định 429/503/timeout không phát sinh yêu cầu sang endpoint khác. Không dùng khóa thật trong mã, fixture hoặc log.

@@ -493,6 +493,8 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
           ? 'Vision'
           : capabilities.imageOcr.label.toLowerCase().includes('quota')
           ? 'Hết quota'
+          : capabilities.imageOcr.label.includes('chưa khả dụng')
+          ? 'Khóa lỗi'
           : 'Cần Vision',
         cap: capabilities.imageOcr,
       },
@@ -505,7 +507,7 @@ export const AiKeysTab: React.FC<{ isActive?: boolean }> = React.memo(({ isActiv
       {
         id: 'voice',
         title: 'Giọng nói AI',
-        pill: voiceCap.ready ? 'Audio AI' : 'Trình duyệt',
+        pill: voiceCap.ready ? 'Audio AI' : voiceCap.label.includes('quota') ? 'Hết quota' : voiceCap.label.includes('chưa khả dụng') ? 'Khóa lỗi' : 'Trình duyệt',
         cap: voiceCap,
       },
     ];

@@ -229,6 +229,7 @@ export const buildGeminiGenerationConfig = (
   };
 };
 
+/** AQ authorization keys can belong to either Google Gemini API or Vertex Express. */
 export const isVertexExpressKey = (apiKey: string): boolean => {
   return typeof apiKey === 'string' && apiKey.trim().startsWith('AQ.');
 };
@@ -237,9 +238,9 @@ export const getGeminiGenerateContentEndpoints = (apiKey: string): Array<(model:
   if (isVertexExpressKey(apiKey)) {
     return [
       (m: string) =>
-        `https://aiplatform.googleapis.com/v1/publishers/google/models/${encodeURIComponent(m)}:generateContent`,
-      (m: string) =>
         `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`,
+      (m: string) =>
+        `https://aiplatform.googleapis.com/v1/publishers/google/models/${encodeURIComponent(m)}:generateContent`,
     ];
   }
   return [

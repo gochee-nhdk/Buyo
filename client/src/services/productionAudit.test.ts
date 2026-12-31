@@ -211,9 +211,9 @@ async function runTests() {
   assert(isVertexExpressKey('AIzaSyStandardKey12345') === false, 'H3.2: isVertexExpressKey returns false for AIza keys');
   const aqUrls = getGeminiGenerateContentEndpoints('AQ.TestVertexKey12345').map((fn) => fn('gemini-4-hydrogen'));
   assert(
-    aqUrls[0] === 'https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-4-hydrogen:generateContent' &&
-      aqUrls[1] === 'https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent',
-    'H3.3: Vertex AQ. keys route to aiplatform.googleapis.com first with Gemini fallback'
+    aqUrls[0] === 'https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent' &&
+      aqUrls[1] === 'https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-4-hydrogen:generateContent',
+    'H3.3: AQ keys route to Gemini API first with Vertex fallback'
   );
 
   const gen4HydrogenCfg = buildGeminiGenerationConfig('gemini-4-hydrogen', { maxOutputTokens: 1, thinkingLevel: 'minimal' });
@@ -252,7 +252,7 @@ async function runTests() {
     'M2.2: extractGeminiInteractionsText parses outputs text cleanly'
   );
 
-  // Verify live probe for AQ. key uses aiplatform.googleapis.com + Gemini 4 thinkingConfig
+  // Verify live probe for AQ. key uses generativelanguage.googleapis.com + Gemini 4 thinkingConfig
   const origFetch = globalThis.fetch;
   let capturedUrl = '';
   let capturedBody: any = null;
@@ -265,8 +265,8 @@ async function runTests() {
     const res = await probeKeyRealtime('AQ.TestVertexKeyLive999');
     assert(res.success && res.status === 'active', 'H3.5a: Vertex AQ. live probe succeeds');
     assert(
-      capturedUrl.endsWith('/publishers/google/models/gemini-helium:generateContent'),
-      'H3.5b: Vertex AQ. probe hits Vertex AI Express with gemini-helium first'
+      capturedUrl === 'https://generativelanguage.googleapis.com/v1beta/models/gemini-helium:generateContent',
+      'H3.5b: AQ probe hits Gemini API with gemini-helium first'
     );
     assert(
       capturedBody?.generationConfig?.thinkingConfig?.thinkingLevel === 'minimal',

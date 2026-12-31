@@ -220,7 +220,7 @@ async function probeGeminiDirect(cleanKey: string, preferredModel?: string, keyI
   const endpoints = getGeminiGenerateContentEndpoints(cleanKey);
 
   let sawQuota = false;
-  let sawInvalid = false;
+  let rejectedEndpoints = 0;
   let sawNetwork = false;
   let lastErrMsg = '';
   let didQuotaBackoffRetry = false;
@@ -229,8 +229,7 @@ async function probeGeminiDirect(cleanKey: string, preferredModel?: string, keyI
     const buildUrl = endpoints[endpointIdx];
     const isAuthoritativeEndpoint = !isVertexKey || endpointIdx === 0;
 
-    // For Vertex Express (AQ.) keys, if aiplatform.googleapis.com already reported quota or network/5xx,
-    // do NOT fall through to generativelanguage.googleapis.com (which rejects AQ. keys with 401/403).
+    // AQ authorization keys work with either Google service. Never switch services after quota or uncertain network outcome.
     if (isVertexKey && endpointIdx > 0 && (sawQuota || sawNetwork)) {
       break;
     }
@@ -310,11 +309,7 @@ async function probeGeminiDirect(cleanKey: string, preferredModel?: string, keyI
           errStatus === 'PERMISSION_DENIED' ||
           /API_KEY_INVALID|key not valid|PERMISSION_DENIED/i.test(errMsg)
         ) {
-          // Only mark invalid if the authoritative endpoint rejected the key (never let generativelanguage
-          // 401/403 poison a valid Vertex AI Express AQ. key).
-          if (isAuthoritativeEndpoint) {
-            sawInvalid = true;
-          }
+          rejectedEndpoints++;
           break;
         }
 
@@ -342,14 +337,14 @@ async function probeGeminiDirect(cleanKey: string, preferredModel?: string, keyI
       message: lastErrMsg,
     };
   }
-  if (sawInvalid) {
+  if (rejectedEndpoints === endpoints.length && !sawNetwork) {
     return {
       success: false,
       status: 'invalid',
       provider: 'gemini',
       latencyMs,
       message: isVertexKey
-        ? 'Khóa Vertex AI Express (AQ.) không hợp lệ hoặc đã bị thu hồi.'
+        ? 'Khóa Google (AQ.) bị cả hai dịch vụ từ chối xác thực hoặc cấp quyền.'
         : 'Khóa API không hợp lệ hoặc đã bị vô hiệu hóa trên Google AI Studio.',
     };
   }
@@ -918,8 +913,12 @@ export function getFeatureCapabilities(pool: GeminiKeyItem[]): FeatureCapability
   const readyVision = readyAny.filter(isVisionCapableKey);
   const readyAudio = readyAny.filter(isAudioCapableKey);
   const quotaOnlyAny = enabledKeys.length > 0 && enabledKeys.every((k) => k.status === 'quota_exceeded');
-  const quotaOnlyVision = enabledKeys.filter(isVisionCapableKey).length > 0 && readyVision.length === 0;
-  const quotaOnlyAudio = enabledKeys.filter(isAudioCapableKey).length > 0 && readyAudio.length === 0;
+  const visionKeys = enabledKeys.filter(isVisionCapableKey);
+  const audioKeys = enabledKeys.filter(isAudioCapableKey);
+  const quotaOnlyVision = visionKeys.length > 0 && visionKeys.every((k) => k.status === 'quota_exceeded');
+  const quotaOnlyAudio = audioKeys.length > 0 && audioKeys.every((k) => k.status === 'quota_exceeded');
+  const invalidVision = visionKeys.length > 0 && readyVision.length === 0 && !quotaOnlyVision;
+  const invalidAudio = audioKeys.length > 0 && readyAudio.length === 0 && !quotaOnlyAudio;
 
   return {
     writingTools:
@@ -944,8 +943,8 @@ export function getFeatureCapabilities(pool: GeminiKeyItem[]): FeatureCapability
         }
       : {
           ready: false,
-          label: quotaOnlyVision ? 'Hết quota Vision' : 'Cần khóa hỗ trợ ảnh',
-          detail: 'Quét ảnh chính xác cao yêu cầu ít nhất 1 khóa hỗ trợ Vision (Gemini, OpenAI, Claude, OpenRouter, Groq...)',
+          label: quotaOnlyVision ? 'Hết quota Vision' : invalidVision ? 'Khóa Vision chưa khả dụng' : 'Cần khóa hỗ trợ ảnh',
+          detail: quotaOnlyVision ? 'Khóa Vision đã chạm hạn mức.' : invalidVision ? 'Khóa hỗ trợ ảnh chưa hoạt động. Kiểm tra trạng thái khóa.' : 'Quét ảnh chính xác cao yêu cầu ít nhất 1 khóa hỗ trợ Vision (Gemini, OpenAI, Claude, OpenRouter, Groq...)',
         },
     liveTextRefine: readyAny.length > 0
       ? {
@@ -966,8 +965,8 @@ export function getFeatureCapabilities(pool: GeminiKeyItem[]): FeatureCapability
         }
       : {
           ready: false,
-          label: quotaOnlyAudio ? 'Hết quota Audio' : 'Web Speech cục bộ',
-          detail: 'Dùng nhận diện giọng nói trình duyệt; thêm khóa Gemini, OpenAI hoặc Groq để nâng cao độ chính xác',
+          label: quotaOnlyAudio ? 'Hết quota Audio' : invalidAudio ? 'Khóa Audio chưa khả dụng' : 'Web Speech cục bộ',
+          detail: quotaOnlyAudio ? 'Khóa Audio đã chạm hạn mức; dùng nhận diện trình duyệt.' : invalidAudio ? 'Khóa hỗ trợ giọng nói chưa hoạt động; dùng nhận diện trình duyệt.' : 'Dùng nhận diện giọng nói trình duyệt; thêm khóa Gemini, OpenAI hoặc Groq để nâng cao độ chính xác',
         },
   };
 }

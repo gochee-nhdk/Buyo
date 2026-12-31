@@ -82,7 +82,7 @@ describe('Real-Time Documentation & Legal Synchronization Gate', () => {
   });
 
   it('keeps ShieldTab.tsx Privacy Policy and Terms of Service synchronized with zero copy/heading violations', () => {
-    expect(shieldTab).toContain('30/12/2026');
+    expect(shieldTab.match(/Cập nhật lần cuối: 31\/12\/2026/g)).toHaveLength(2);
     expect(shieldTab).toContain('Camera');
     expect(shieldTab).toContain('Microphone');
     expect(shieldTab).toContain('Talk-to-Text');
