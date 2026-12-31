@@ -25,36 +25,65 @@ vi.mock('@/lib/reducedMotion', () => ({
   },
 }));
 
-function fixture() {
+vi.mock('react-dom', () => ({ flushSync: (cb: () => void) => cb() }));
+
+function deferred() {
+  let resolve!: () => void;
+  let reject!: (reason: Error) => void;
+  const promise = new Promise<void>((res, rej) => { resolve = res; reject = rej; });
+  return { promise, resolve, reject };
+}
+function fixture(native = false, blocked = false) {
   const classes = new Set<string>();
   const dataset: Record<string, string> = {};
+  const properties = new Map<string, string>();
   const overlays = new Set<ReturnType<typeof createElement>>();
-  const attributes = new Map<string, string>();
   function createElement() {
+    const attrs = new Map<string, string>();
     const element = Object.assign(new EventTarget(), {
-      id: '', className: '', style: {} as Record<string, string>,
-      setAttribute: (name: string, value: string) => attributes.set(name, value),
+      className: '', style: {} as Record<string, string>, attrs,
+      setAttribute: (name: string, value: string) => attrs.set(name, value),
       remove: () => overlays.delete(element),
     });
     return element;
   }
-  const startViewTransition = vi.fn(() => { throw Error('Never block live document hit-testing'); });
+  const button = {
+    isConnected: true,
+    getBoundingClientRect: () => ({ left: 1120, top: 20, width: 40, height: 40 }),
+    contains: (el: unknown) => el === button,
+  };
+  const transitions: ReturnType<typeof startViewTransition>[] = [];
+  function startViewTransition(update: () => void) {
+    const ready = deferred();
+    const finished = deferred();
+    const callback = deferred();
+    const transition = {
+      ready: ready.promise, finished: finished.promise, updateCallbackDone: callback.promise,
+      skipTransition: vi.fn(() => { ready.reject(Error('skipped')); finished.resolve(); }),
+      capture: () => { update(); callback.resolve(); ready.resolve(); },
+      finish: finished.resolve,
+    };
+    transitions.push(transition);
+    return transition;
+  }
   const doc = Object.assign(new EventTarget(), {
     documentElement: {
       classList: { remove: (key: string) => classes.delete(key), toggle: (key: string, enabled: boolean) => enabled ? classes.add(key) : classes.delete(key) },
       dataset,
+      style: { setProperty: (key: string, value: string) => properties.set(key, value), removeProperty: (key: string) => properties.delete(key) },
     },
-    querySelector: () => null,
+    querySelector: () => button,
+    elementFromPoint: () => blocked ? null : button,
     createElement,
     body: { appendChild: (element: ReturnType<typeof createElement>) => overlays.add(element) },
-    startViewTransition,
+    startViewTransition: native ? startViewTransition : undefined,
   });
   vi.stubGlobal('document', doc);
-  vi.stubGlobal('window', { innerWidth: 1200, innerHeight: 800 });
-  return { doc, classes, dataset, overlays, attributes, startViewTransition };
+  vi.stubGlobal('window', Object.assign(new EventTarget(), { innerWidth: 1200, innerHeight: 800 }));
+  return { doc, classes, dataset, properties, overlays, transitions };
 }
 
-describe('Live, interruptible theme feedback', () => {
+describe('Circular theme reveal and withdrawal', () => {
   beforeEach(() => {
     vi.resetModules();
     vi.useFakeTimers();
@@ -69,64 +98,106 @@ describe('Live, interruptible theme feedback', () => {
     vi.unstubAllGlobals();
   });
 
-  it('commits each toggle synchronously and preserves animation without any document snapshot', async () => {
+  it('uses the clicked control as the origin and covers the farthest corner', async () => {
     const f = fixture();
     const { toggleThemeWithIris } = await import('./themeTransition');
     toggleThemeWithIris();
+    expect(f.dataset.themeTransition).toBe('to-dark');
+    expect(f.properties.get('--iris-x')).toBe('1140px');
+    expect(f.properties.get('--iris-y')).toBe('40px');
+    expect(parseFloat(f.properties.get('--iris-radius')!)).toBeGreaterThan(Math.hypot(1140,760));
+    expect(f.properties.get('--iris-duration')).toBe('340ms');
+    const wipe = [...f.overlays][0];
+    expect(wipe.className).toBe('buyo-theme-iris-surface');
+    expect(wipe.style.pointerEvents).toBe('none');
+    expect(wipe.attrs.get('aria-hidden')).toBe('true');
+    expect(state.theme).toBe('light'); // Old light UI is visible outside the growing dark circle.
+    wipe.dispatchEvent(new Event('animationend'));
     expect(state.theme).toBe('dark');
     expect(f.classes.has('dark')).toBe(true);
-    expect(f.overlays.size).toBe(1);
-    const first = [...f.overlays][0];
-    expect(first.style.pointerEvents).toBe('none');
-    expect(first.style.animation).toContain('340ms');
-    expect(f.attributes.get('aria-hidden')).toBe('true');
     toggleThemeWithIris();
-    expect(state.theme).toBe('light');
-    expect(f.classes.has('dark')).toBe(false);
-    expect(f.overlays.size).toBe(1);
-    expect([...f.overlays][0].style.animation).toContain('300ms');
-    toggleThemeWithIris();
-    expect(state.theme).toBe('dark');
-    expect(state.writes).toEqual(['dark','light','dark']);
-    expect(f.startViewTransition).not.toHaveBeenCalled();
-    expect(state.watchers.size).toBe(1);
+    expect(state.theme).toBe('light'); // New light UI is revealed as the dark circle withdraws.
+    expect(f.dataset.themeTransition).toBe('to-light');
+    expect(f.properties.get('--iris-duration')).toBe('300ms');
     vi.runAllTimers();
     expect(f.overlays.size).toBe(0);
     expect(f.dataset).toEqual({});
+    expect(f.properties.size).toBe(0);
     expect(state.watchers.size).toBe(0);
   });
 
-  it('does not swallow pointer/keyboard actions or suppress the rest of the UI', async () => {
-    const f = fixture();
+  it('uses the native snapshot when it preserves actual control hit-testing', async () => {
+    const f = fixture(true);
     const { toggleThemeWithIris } = await import('./themeTransition');
-    toggleThemeWithIris('dark');
-    const pointer = new Event('pointerdown', { cancelable: true });
-    const key = new Event('keydown', { cancelable: true });
-    expect(f.doc.dispatchEvent(pointer)).toBe(true);
-    expect(f.doc.dispatchEvent(key)).toBe(true);
-    expect(pointer.defaultPrevented).toBe(false);
-    expect(key.defaultPrevented).toBe(false);
-    expect(f.dataset.themeTransition).toBe('interactive');
+    toggleThemeWithIris();
+    expect(f.transitions.length).toBe(1);
+    f.transitions[0].capture();
+    await Promise.resolve();
+    expect(state.theme).toBe('dark');
     expect(f.dataset.themeCapturing).toBeUndefined();
-    expect(f.startViewTransition).not.toHaveBeenCalled();
-    [...f.overlays][0].dispatchEvent(new Event('animationend'));
     expect(f.overlays.size).toBe(0);
+    f.transitions[0].finish();
+    await Promise.resolve();
     expect(f.dataset).toEqual({});
+    toggleThemeWithIris();
+    f.transitions[1].capture();
+    await Promise.resolve();
+    expect(f.dataset.themeTransition).toBe('to-light');
+    expect(state.theme).toBe('light');
+    f.transitions[1].finish();
+    await Promise.resolve();
+    expect(f.properties.size).toBe(0);
   });
 
-  it('a late end/cancel from an old feedback layer cannot clear the latest one', async () => {
-    const f = fixture();
+  it('stops a native snapshot that swallows hit-testing and uses the live fallback next time', async () => {
+    const f = fixture(true, true);
     const { toggleThemeWithIris } = await import('./themeTransition');
     toggleThemeWithIris();
-    const old = [...f.overlays][0];
-    toggleThemeWithIris();
-    old.dispatchEvent(new Event('animationend'));
-    old.dispatchEvent(new Event('animationcancel'));
+    f.transitions[0].capture();
+    await Promise.resolve();
+    expect(f.transitions[0].skipTransition).toHaveBeenCalled();
     expect(f.overlays.size).toBe(1);
-    expect(f.dataset.themeTransition).toBe('interactive');
+    const pointer = new Event('pointerdown', { cancelable: true });
+    expect(f.doc.dispatchEvent(pointer)).toBe(true);
+    expect(pointer.defaultPrevented).toBe(false);
+    expect(state.theme).toBe('dark');
+    expect(f.overlays.size).toBe(0);
+    toggleThemeWithIris();
+    expect(f.transitions.length).toBe(1);
+    expect(f.overlays.size).toBe(1);
     expect(state.theme).toBe('light');
+  });
+
+  it('rapid toggles and late callbacks cannot write a stale theme or clear the current animation', async () => {
+    const f = fixture(true);
+    const { toggleThemeWithIris } = await import('./themeTransition');
+    toggleThemeWithIris();
+    toggleThemeWithIris();
+    expect(state.theme).toBe('dark');
+    f.transitions[0].capture();
+    f.transitions[1].capture();
+    await Promise.resolve();
+    expect(state.theme).toBe('light');
+    expect(f.dataset.themeTransition).toBe('to-light');
     vi.runAllTimers();
     expect(f.dataset).toEqual({});
+    expect(state.writes).toEqual(['dark', 'light']);
+  });
+
+  it('settles on keyboard/wheel/resize without consuming the event', async () => {
+    const f = fixture();
+    const { toggleThemeWithIris } = await import('./themeTransition');
+    for (const type of ['keydown','wheel']) {
+      toggleThemeWithIris();
+      const input = new Event(type, { cancelable: true });
+      expect(f.doc.dispatchEvent(input)).toBe(true);
+      expect(input.defaultPrevented).toBe(false);
+      expect(f.overlays.size).toBe(0);
+    }
+    toggleThemeWithIris();
+    window.dispatchEvent(new Event('resize'));
+    expect(f.overlays.size).toBe(0);
+    expect(state.theme).toBe('dark');
   });
 
   it('honors mid-animation motion reduction and applies future requests without animation', async () => {
