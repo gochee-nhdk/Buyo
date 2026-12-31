@@ -276,7 +276,7 @@ export const ShieldTab: React.FC<ShieldTabProps> = React.memo(
 
           <p className="text-[13px] text-[#86868b] dark:text-[#a1a1a6] leading-relaxed">
             Toàn bộ dữ liệu (Liên kết, Tài khoản, Cửa hàng, Ghi chú, Việc cần làm và API Key) được lưu hoàn toàn cục bộ trong <strong className="text-[#1d1d1f] dark:text-white font-semibold">IndexedDB của trình duyệt</strong> - không gửi dữ liệu lên tài khoản đám mây. Bạn toàn quyền kiểm soát bằng cách <strong className="text-[#1d1d1f] dark:text-white font-semibold">Xuất / Nhập file <code>.buyobackup</code> hoặc Excel</strong> tại tab Sao lưu.
-          </p>
+           Excel chỉ trao đổi văn bản và che nội dung, thẻ, nhắc việc của ghi chú có PIN; không ghi đè bản được bảo vệ hoặc bản có nguy cơ mất định dạng/tệp. Dùng tệp .buyobackup để sao lưu đầy đủ. </p>
 
           <div className="rounded-[16px] p-3.5 bg-white/70 dark:bg-black/30 flex items-center justify-between flex-wrap gap-2">
             <div className="text-[12.5px] text-[#1d1d1f] dark:text-[#f5f5f7]">

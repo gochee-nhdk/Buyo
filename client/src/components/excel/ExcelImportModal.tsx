@@ -42,6 +42,7 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
   const [dragActive, setDragActive] = useState(false);
   const exportExcelIncludePasswords = useUiStore((s) => s.exportExcelIncludePasswords);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const importingRef = useRef(false);
   const duplicateTrackRef = useRef<HTMLDivElement>(null);
   const duplicatePillRef = useRef<HTMLDivElement>(null);
 
@@ -179,7 +180,8 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
   };
 
   const handleConfirmImport = async () => {
-    if (!previewData) return;
+    if (!previewData || importingRef.current) return;
+    importingRef.current = true;
 
     try {
       setStep('importing');
@@ -195,9 +197,20 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
         result.importedNotes +
         result.importedTodos;
 
-      toast.success(
-        `Import thành công! Đã nạp ${totalImported} bản ghi (${result.importedLinks} links, ${result.importedAccounts} tài khoản, ${result.importedStores} cửa hàng, ${result.importedNotes} ghi chú, ${result.importedTodos} việc cần làm).`
-      );
+      const skipped = [
+        [result.skippedNotes.locked, 'ghi chú/to-do có PIN'],
+        [result.skippedNotes.rich, 'ghi chú/to-do có định dạng, tệp hoặc nhắc việc'],
+        [result.skippedNotes.ambiguous, 'ghi chú/to-do trùng nhiều tiêu đề'],
+        [result.skippedNotes.masked, 'dòng chỉ có thông tin đã che'],
+        [result.skippedNotes.tooLong, 'dòng vượt giới hạn nội dung'],
+      ] as const;
+      const skippedSummary = skipped.filter(([count]) => count > 0).map(([count, label]) => `${count} ${label}`).join('; ');
+      const importedSummary = `Đã nạp ${totalImported} bản ghi (${result.importedLinks} links, ${result.importedAccounts} tài khoản, ${result.importedStores} cửa hàng, ${result.importedNotes} ghi chú, ${result.importedTodos} việc cần làm).`;
+      if (skippedSummary) {
+        toast(`${totalImported ? importedSummary : 'Không có bản ghi mới được nạp.'} Đã giữ nguyên dữ liệu an toàn, bỏ qua: ${skippedSummary}.`, { duration: 8000 });
+      } else {
+        toast.success(importedSummary);
+      }
 
       onSuccess();
       handleClose();
@@ -206,6 +219,7 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
       toast.error(`Lỗi khi import: ${err.message || 'Không thể ghi vào cơ sở dữ liệu'}`);
       setStep('preview');
     } finally {
+      importingRef.current = false;
       setLoading(false);
     }
   };
@@ -219,6 +233,11 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
   const activeSheetsCount = previewData
     ? previewData.sheets.filter((s) => s.targetDataset !== 'IGNORE').length
     : 0;
+
+  const protectedPreviewCount = previewData?.sheets.reduce((sum, sheet) =>
+    sum + (sheet.targetDataset === 'NOTE' || sheet.targetDataset === 'TODO'
+      ? sheet.rows.filter(row => row.noteImportTooLong || row.noteImportProtection === 'masked' ||
+        (duplicateStrategy === 'update' && row.noteImportProtection)).length : 0), 0) ?? 0;
 
   return (
     <AppleLiquidDialog
@@ -499,6 +518,13 @@ export const ExcelImportModal: React.FC<ExcelImportModalProps> = ({
                 })}
               </div>
             </div>
+
+            {protectedPreviewCount > 0 && (
+              <p role="status" className="rounded-[12px] border border-[#ff9f0a]/25 bg-[#ff9f0a]/10 px-3 py-2 text-[12px] leading-relaxed text-[#935500] dark:text-[#ffbd55]">
+                {protectedPreviewCount} dòng dự kiến bỏ qua để bảo vệ ghi chú/to-do có PIN, định dạng, tệp, nhắc việc,
+                nội dung đã che, vượt giới hạn hoặc nhiều bản trùng. Dữ liệu gốc được giữ nguyên; dùng .buyobackup để sao lưu đầy đủ.
+              </p>
+            )}
 
             {/* Duplicate Strategy Segmented Control */}
             <div className="space-y-1.5">
