@@ -168,24 +168,11 @@ export function deduplicateTranscriptChunk(prevCommitted: string, nextChunk: str
  * Capitalizes sentence starts after terminal punctuation or newlines (Unicode safe).
  */
 function capitalizeSentenceStarts(text: string): string {
-  if (!text) return '';
-  let result = '';
-  let shouldCap = true;
-  for (let i = 0; i < text.length; i += 1) {
-    const ch = text[i];
-    if (shouldCap && /\p{L}/u.test(ch)) {
-      result += ch.toLocaleUpperCase('vi-VN');
-      shouldCap = false;
-      continue;
-    }
-    result += ch;
-    if (ch === '.' || ch === '?' || ch === '!' || ch === '\n') {
-      shouldCap = true;
-    } else if (/\S/.test(ch)) {
-      shouldCap = false;
-    }
-  }
-  return result;
+  // Preserve literal numbers/URLs/email and punctuation inside a token.
+  return text.replace(/(^|[.!?]\s+|\n)(\p{L}[^\s]*)/gu, (whole, prefix: string, token: string) => {
+    if (/^(?:https?:\/\/|www\.)/i.test(token) || token.includes('@')) return whole;
+    return prefix + token[0].toLocaleUpperCase('vi-VN') + token.slice(1);
+  });
 }
 
 /**
@@ -216,7 +203,6 @@ export function applyVietnameseSpokenPunctuation(rawText: string, lang: VoiceDic
     .replace(/\n[ \t]+/g, '\n')
     .replace(/[ \t]+\n/g, '\n')
     .replace(/[ \t]+([,.;:!?])/g, '$1')
-    .replace(/([,.;:!?])([^\s\n,.;:!?])/g, '$1 $2')
     .replace(/[ \t]{2,}/g, ' ')
     .trim();
 
@@ -313,6 +299,8 @@ export function useVoiceDictation({ onFinalTranscript, onError }: UseVoiceDictat
   const [lang, setLang] = useState<VoiceDictationLang>('vi-VN');
   const [engine, setEngine] = useState<VoiceDictationEngine>('live');
   const [isListening, setIsListening] = useState(false);
+  const [isStarting, setIsStarting] = useState(false);
+  const [isStopping, setIsStopping] = useState(false);
   const [isTranscribingAi, setIsTranscribingAi] = useState(false);
   const [interimText, setInterimText] = useState('');
   const [audioLevel, setAudioLevel] = useState(0);
@@ -320,6 +308,11 @@ export function useVoiceDictation({ onFinalTranscript, onError }: UseVoiceDictat
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [aiFallbackSuggested, setAiFallbackSuggested] = useState(false);
 
+  const phaseRef = useRef<'idle' | 'starting' | 'live' | 'recording' | 'stopping' | 'transcribing'>('idle');
+  const abortTranscriptionRef = useRef<AbortController | null>(null);
+  const stopTimerRef = useRef<number | null>(null);
+  const rapidRestartsRef = useRef(0);
+  const stopActionRef = useRef<() => void>(() => {});
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const mediaStreamRef = useRef<MediaStream | null>(null);
@@ -333,7 +326,6 @@ export function useVoiceDictation({ onFinalTranscript, onError }: UseVoiceDictat
   const sessionEpochRef = useRef(0);
   const committedResultsRef = useRef<Map<number, string>>(new Map());
   const latestInterimRef = useRef('');
-  const lastCommittedSegmentRef = useRef('');
   const activeLangRef = useRef<VoiceDictationLang>('vi-VN');
   const peakRmsRef = useRef(0);
   const speechFramesRef = useRef(0);
@@ -351,6 +343,10 @@ export function useVoiceDictation({ onFinalTranscript, onError }: UseVoiceDictat
   }, []);
 
   const clearTimers = useCallback(() => {
+    if (stopTimerRef.current !== null) {
+      window.clearTimeout(stopTimerRef.current);
+      stopTimerRef.current = null;
+    }
     if (restartTimerRef.current !== null) {
       window.clearTimeout(restartTimerRef.current);
       restartTimerRef.current = null;
@@ -382,8 +378,12 @@ export function useVoiceDictation({ onFinalTranscript, onError }: UseVoiceDictat
       window.clearInterval(elapsedTimerRef.current);
     }
     setElapsedSeconds(0);
+    const startedAt = Date.now();
     elapsedTimerRef.current = window.setInterval(() => {
-      setElapsedSeconds((prev) => prev + 1);
+      const elapsed = Math.floor((Date.now() - startedAt) / 1000);
+      setElapsedSeconds(elapsed);
+      // 5 minutes at 64 kbps stays below the proxy's 4 MiB JSON limit.
+      if (phaseRef.current === 'recording' && elapsed >= 300) stopActionRef.current();
     }, 1000);
   }, []);
 
@@ -459,11 +459,10 @@ export function useVoiceDictation({ onFinalTranscript, onError }: UseVoiceDictat
   }, [stopAudioMeter]);
 
   const commitTranscript = useCallback((rawChunk: string, activeLang: VoiceDictationLang) => {
-    const deduped = deduplicateTranscriptChunk(lastCommittedSegmentRef.current, rawChunk);
-    if (!deduped) return;
-    const formatted = applyVietnameseSpokenPunctuation(deduped, activeLang);
+    // Web Speech's final result index, not similar wording, proves duplication.
+    // A user may intentionally repeat a word or an entire sentence.
+    const formatted = applyVietnameseSpokenPunctuation(rawChunk, activeLang);
     if (!formatted) return;
-    lastCommittedSegmentRef.current = formatted;
     onFinalRef.current(formatted);
   }, []);
 
@@ -471,55 +470,86 @@ export function useVoiceDictation({ onFinalTranscript, onError }: UseVoiceDictat
     const pending = latestInterimRef.current;
     latestInterimRef.current = '';
     setInterimText('');
-    const flushed = flushPendingTranscript(pending, lastCommittedSegmentRef.current, activeLang);
+    // Interim results have not been committed at their distinct result indices.
+    const flushed = applyVietnameseSpokenPunctuation(pending, activeLang);
     if (flushed) {
-      lastCommittedSegmentRef.current = flushed;
       onFinalRef.current(flushed);
     }
   }, []);
 
-  const stop = useCallback(() => {
+  const cancel = useCallback(() => {
+    // Invalidate all asynchronous work before releasing devices. Cancellation never uploads audio.
+    ++sessionEpochRef.current;
+    phaseRef.current = 'idle';
     shouldKeepListeningRef.current = false;
-    sessionEpochRef.current += 1;
     clearTimers();
-
-    // Flush pending interim ONLY on explicit user stop()
-    flushUncommittedInterim(activeLangRef.current);
-
-    if (recognitionRef.current) {
-      const rec = recognitionRef.current;
-      recognitionRef.current = null;
-      rec.onend = null;
-      rec.onerror = null;
-      rec.onresult = null;
-      try {
-        rec.stop();
-      } catch {
-        // Ignore stop errors
-      }
-      stopAudioMeter();
-      setIsListening(false);
+    abortTranscriptionRef.current?.abort();
+    abortTranscriptionRef.current = null;
+    const rec = recognitionRef.current;
+    recognitionRef.current = null;
+    if (rec) {
+      rec.onstart = rec.onend = rec.onerror = rec.onresult = null;
+      try { rec.abort(); } catch { /* already closed */ }
     }
+    const recorder = mediaRecorderRef.current;
+    mediaRecorderRef.current = null;
+    if (recorder) {
+      recorder.ondataavailable = recorder.onstop = recorder.onerror = null;
+      try { if (recorder.state !== 'inactive') recorder.stop(); } catch { /* already closed */ }
+    }
+    audioChunksRef.current = [];
+    latestInterimRef.current = '';
+    stopMediaTracks();
+    setInterimText('');
+    setIsStarting(false);
+    setIsStopping(false);
+    setIsListening(false);
+    setIsTranscribingAi(false);
+  }, [clearTimers, stopMediaTracks]);
 
-    if (mediaRecorderRef.current) {
-      const recorder = mediaRecorderRef.current;
-      if (recorder.state !== 'inactive') {
-        try {
-          recorder.stop();
-        } catch {
-          stopMediaTracks();
-          setIsListening(false);
+  const stop = useCallback(() => {
+    const phase = phaseRef.current;
+    if (phase === 'idle' || phase === 'stopping' || phase === 'transcribing') return;
+    if (phase === 'starting') {
+      cancel();
+      return;
+    }
+    shouldKeepListeningRef.current = false;
+    clearTimers();
+    phaseRef.current = 'stopping';
+    setIsStopping(true);
+    setIsListening(false);
+    const epoch = sessionEpochRef.current;
+    const rec = recognitionRef.current;
+    if (rec) {
+      // stop() may emit a more accurate final result before onend. Preserve that result.
+      const finish = () => {
+        if (epoch !== sessionEpochRef.current || phaseRef.current !== 'stopping') return;
+        flushUncommittedInterim(activeLangRef.current);
+        cancel();
+      };
+      stopTimerRef.current = window.setTimeout(finish, 1500);
+      try { rec.stop(); } catch { finish(); }
+      return;
+    }
+    const recorder = mediaRecorderRef.current;
+    if (recorder && recorder.state !== 'inactive') {
+      stopTimerRef.current = window.setTimeout(() => {
+        if (epoch === sessionEpochRef.current && phaseRef.current === 'stopping') {
+          cancel();
+          reportError('Không nhận được dữ liệu ghi âm. Vui lòng thử lại.');
         }
-      } else {
-        stopMediaTracks();
-        setIsListening(false);
+      }, 3000);
+      try { recorder.stop(); } catch {
+        cancel();
+        reportError('Không thể kết thúc ghi âm. Vui lòng thử lại.');
       }
       return;
     }
-
-    stopMediaTracks();
-    setIsListening(false);
-  }, [clearTimers, flushUncommittedInterim, stopAudioMeter, stopMediaTracks]);
+    flushUncommittedInterim(activeLangRef.current);
+    cancel();
+  }, [cancel, clearTimers, flushUncommittedInterim, reportError]);
+  stopActionRef.current = stop;
 
   const startLiveSpeech = useCallback(
     (activeLang: VoiceDictationLang, preserveSession = false) => {
@@ -536,11 +566,14 @@ export function useVoiceDictation({ onFinalTranscript, onError }: UseVoiceDictat
       }
 
       if (!preserveSession) {
+        if (phaseRef.current !== 'idle') return;
+        phaseRef.current = 'starting';
+        setIsStarting(true);
+        rapidRestartsRef.current = 0;
         setErrorMessage(null);
         setAiFallbackSuggested(false);
         setInterimText('');
         latestInterimRef.current = '';
-        lastCommittedSegmentRef.current = '';
         startElapsedTimer();
       }
 
@@ -549,7 +582,13 @@ export function useVoiceDictation({ onFinalTranscript, onError }: UseVoiceDictat
       activeLangRef.current = activeLang;
       shouldKeepListeningRef.current = true;
 
-      const recognition = new Ctor();
+      let recognition: SpeechRecognitionLike;
+      try { recognition = new Ctor(); } catch {
+        cancel();
+        reportError('Không thể khởi tạo nhận diện giọng nói.');
+        return;
+      }
+      const openedAt = Date.now();
       recognition.lang = activeLang === 'auto' ? resolveAutoLiveLocale() : activeLang;
       recognition.continuous = true;
       recognition.interimResults = true;
@@ -557,6 +596,12 @@ export function useVoiceDictation({ onFinalTranscript, onError }: UseVoiceDictat
 
       recognition.onstart = () => {
         if (epoch !== sessionEpochRef.current) return;
+        if (stopTimerRef.current !== null) {
+          window.clearTimeout(stopTimerRef.current);
+          stopTimerRef.current = null;
+        }
+        phaseRef.current = 'live';
+        setIsStarting(false);
         setIsListening(true);
         setAudioLevel(0.26);
       };
@@ -568,12 +613,12 @@ export function useVoiceDictation({ onFinalTranscript, onError }: UseVoiceDictat
         let finalChunk = '';
         const startIdx = Math.max(0, event.resultIndex || 0);
 
-        for (let i = startIdx; i < event.results.length; i += 1) {
+        for (let i = 0; i < event.results.length; i += 1) {
           const result = event.results[i];
           const transcript = pickBestAlternative(result);
           if (!transcript) continue;
           if (result?.isFinal) {
-            if (committedResultsRef.current.has(i)) continue;
+            if (i < startIdx || committedResultsRef.current.has(i)) continue;
             committedResultsRef.current.set(i, transcript);
             finalChunk = finalChunk ? `${finalChunk} ${transcript}` : transcript;
           } else {
@@ -601,10 +646,11 @@ export function useVoiceDictation({ onFinalTranscript, onError }: UseVoiceDictat
       recognition.onerror = (event) => {
         if (epoch !== sessionEpochRef.current) return;
         const code = event?.error || '';
-        if (code === 'no-speech' || code === 'aborted') {
+        if (phaseRef.current === 'stopping' || code === 'no-speech' || code === 'aborted') {
           return;
         }
         shouldKeepListeningRef.current = false;
+        cancel();
         const hasAudioKey = hasEligibleAudioCredential();
         if (code === 'not-allowed' || code === 'service-not-allowed') {
           reportError('Bạn chưa cấp quyền micro. Vui lòng cho phép truy cập micro trong trình duyệt.');
@@ -634,8 +680,24 @@ export function useVoiceDictation({ onFinalTranscript, onError }: UseVoiceDictat
       recognition.onend = () => {
         if (epoch !== sessionEpochRef.current) return;
 
-        // Auto-restart NEVER flushes unfinalized noisy interim hypotheses into the note
+        if (phaseRef.current === 'stopping') {
+          flushUncommittedInterim(activeLangRef.current);
+          cancel();
+          return;
+        }
+        // Bounded reconnect; a browser that immediately ends cannot loop forever.
         if (shouldKeepListeningRef.current && recognitionRef.current === recognition) {
+          rapidRestartsRef.current = Date.now() - openedAt < 1500 ? rapidRestartsRef.current + 1 : 0;
+          if (rapidRestartsRef.current >= 3) {
+            cancel();
+            setAiFallbackSuggested(hasEligibleAudioCredential());
+            reportError('Nhận diện tức thì liên tục bị ngắt. Vui lòng kiểm tra micro/mạng hoặc chọn AI Chuẩn.');
+            return;
+          }
+          if (stopTimerRef.current !== null) {
+            window.clearTimeout(stopTimerRef.current);
+            stopTimerRef.current = null;
+          }
           recognitionRef.current = null;
           latestInterimRef.current = '';
           setInterimText('');
@@ -648,22 +710,19 @@ export function useVoiceDictation({ onFinalTranscript, onError }: UseVoiceDictat
           return;
         }
 
-        recognitionRef.current = null;
-        latestInterimRef.current = '';
-        setInterimText('');
-        clearTimers();
-        setAudioLevel(0);
-        setIsListening(false);
+        cancel();
       };
 
       recognitionRef.current = recognition;
       try {
+        stopTimerRef.current = window.setTimeout(() => {
+          if (epoch !== sessionEpochRef.current) return;
+          cancel();
+          reportError('Micro chưa bắt đầu nhận diện. Hãy kiểm tra quyền truy cập và thử lại.');
+        }, 15000);
         recognition.start();
       } catch {
-        recognitionRef.current = null;
-        shouldKeepListeningRef.current = false;
-        clearTimers();
-        setAudioLevel(0);
+        cancel();
         if (hasEligibleAudioCredential()) {
           setAiFallbackSuggested(true);
           reportError('Không thể khởi động nhận diện tức thì. Hãy chuyển sang chế độ AI Chuẩn.');
@@ -672,7 +731,7 @@ export function useVoiceDictation({ onFinalTranscript, onError }: UseVoiceDictat
         }
       }
     },
-    [clearTimers, commitTranscript, reportError, startElapsedTimer]
+    [cancel, commitTranscript, flushUncommittedInterim, reportError, startElapsedTimer]
   );
 
   const startAiRecording = useCallback(
@@ -694,6 +753,10 @@ export function useVoiceDictation({ onFinalTranscript, onError }: UseVoiceDictat
         return;
       }
 
+      if (phaseRef.current !== 'idle') return;
+      const epoch = ++sessionEpochRef.current;
+      phaseRef.current = 'starting';
+      setIsStarting(true);
       setErrorMessage(null);
       setAiFallbackSuggested(false);
       setInterimText('');
@@ -710,6 +773,10 @@ export function useVoiceDictation({ onFinalTranscript, onError }: UseVoiceDictat
             autoGainControl: true,
           },
         });
+        if (epoch !== sessionEpochRef.current || phaseRef.current !== 'starting') {
+          stream.getTracks().forEach((track) => track.stop());
+          return;
+        }
         mediaStreamRef.current = stream;
         startStreamAudioMeter(stream);
         startElapsedTimer();
@@ -726,12 +793,18 @@ export function useVoiceDictation({ onFinalTranscript, onError }: UseVoiceDictat
         const recorder = new MediaRecorder(stream, recorderOptions);
 
         recorder.ondataavailable = (e) => {
-          if (e.data && e.data.size > 0) {
+          if (epoch === sessionEpochRef.current && e.data && e.data.size > 0) {
             audioChunksRef.current.push(e.data);
           }
         };
 
+        recorder.onerror = () => {
+          if (epoch !== sessionEpochRef.current) return;
+          cancel();
+          reportError('Ghi âm bị gián đoạn. Vui lòng thử lại.');
+        };
         recorder.onstop = async () => {
+          if (epoch !== sessionEpochRef.current) return;
           mediaRecorderRef.current = null;
           const sampledFrames = meterSampledFramesRef.current;
           const clipPeakRms = peakRmsRef.current;
@@ -739,24 +812,33 @@ export function useVoiceDictation({ onFinalTranscript, onError }: UseVoiceDictat
           clearTimers();
           stopMediaTracks();
           setIsListening(false);
+          setIsStopping(false);
 
           const chunks = audioChunksRef.current;
           audioChunksRef.current = [];
-          if (chunks.length === 0) return;
-
           const blob = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' });
-          if (blob.size < 256) return;
+          if (blob.size < 256 || blob.size > 2_800_000) {
+            cancel();
+            reportError(blob.size < 256 ? 'Đoạn ghi âm quá ngắn hoặc không có dữ liệu.' : 'Đoạn ghi âm quá lớn. Vui lòng chia thành đoạn ngắn hơn.');
+            return;
+          }
 
           // Skip uploading pure-silence clips when Web Audio RMS meter actively sampled frames
           if (sampledFrames > 0 && isAudioClipSilent(clipPeakRms, clipSpeechFrames)) {
+            cancel();
             reportError('Không phát hiện giọng nói trong đoạn ghi âm. Vui lòng nói gần micro hơn.');
             return;
           }
 
+          phaseRef.current = 'transcribing';
           setIsTranscribingAi(true);
+          const controller = new AbortController();
+          abortTranscriptionRef.current = controller;
           try {
             const audioDataUrl = await blobToDataUrl(blob);
+            if (epoch !== sessionEpochRef.current) return;
             const credentials = getEligibleAudioCredentials();
+            if (!credentials.length) throw new Error('Khóa API âm thanh không còn khả dụng. Vui lòng kiểm tra Cài đặt.');
             const { data } = await api.post<{
               success?: boolean;
               text?: string;
@@ -769,28 +851,30 @@ export function useVoiceDictation({ onFinalTranscript, onError }: UseVoiceDictat
                 language: activeLang,
                 ...(credentials.length > 0 ? { credentials } : {}),
               },
-              { suppressErrorToast: true }
+              { suppressErrorToast: true, signal: controller.signal }
             );
+            if (epoch !== sessionEpochRef.current) return;
             if (!data?.success) {
               throw new Error(data?.message || data?.error || 'Không thể chuyển giọng nói thành văn bản.');
             }
             const transcript = applyVietnameseSpokenPunctuation(data.text || '', activeLang);
-            if (transcript) {
-              onFinalRef.current(transcript);
-            }
+            if (transcript) onFinalRef.current(transcript);
+            else reportError('AI không nhận được lời nói rõ ràng từ đoạn ghi âm.');
           } catch (err) {
-            reportError(err instanceof Error ? err.message : 'Lỗi khi chuyển giọng nói AI.');
+            if (epoch === sessionEpochRef.current) reportError(err instanceof Error ? err.message : 'Lỗi khi chuyển giọng nói AI.');
           } finally {
-            setIsTranscribingAi(false);
+            if (epoch === sessionEpochRef.current) cancel();
           }
         };
 
         mediaRecorderRef.current = recorder;
-        recorder.start(250);
+        recorder.start(1000);
+        phaseRef.current = 'recording';
+        setIsStarting(false);
         setIsListening(true);
       } catch (err) {
-        clearTimers();
-        stopMediaTracks();
+        if (epoch !== sessionEpochRef.current) return;
+        cancel();
         const name = err instanceof Error ? err.name : '';
         if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
           reportError('Bạn chưa cấp quyền micro. Vui lòng cho phép truy cập micro trong trình duyệt.');
@@ -799,110 +883,45 @@ export function useVoiceDictation({ onFinalTranscript, onError }: UseVoiceDictat
         }
       }
     },
-    [clearTimers, reportError, startElapsedTimer, startStreamAudioMeter, stopMediaTracks]
+    [cancel, clearTimers, reportError, startElapsedTimer, startStreamAudioMeter, stopMediaTracks]
   );
 
   const start = useCallback(() => {
-    if (isListening || isTranscribingAi) return;
-    const hasAudioKey = hasEligibleAudioCredential();
-    const shouldUseAi =
-      engine === 'ai' || !isSpeechApiSupported || (lang === 'auto' && hasAudioKey);
+    if (phaseRef.current !== 'idle') return;
+    const shouldUseAi = engine === 'ai' || !isSpeechApiSupported || lang === 'auto';
     if (shouldUseAi) {
-      if (lang === 'auto' && hasAudioKey && engine !== 'ai') {
-        setEngine('ai');
-      }
+      setEngine('ai');
       void startAiRecording(lang);
     } else {
       startLiveSpeech(lang);
     }
-  }, [engine, isListening, isSpeechApiSupported, isTranscribingAi, lang, startAiRecording, startLiveSpeech]);
+  }, [engine, isSpeechApiSupported, lang, startAiRecording, startLiveSpeech]);
 
   const toggle = useCallback(() => {
-    if (isListening) {
-      stop();
-    } else {
-      start();
-    }
-  }, [isListening, start, stop]);
+    if (phaseRef.current === 'idle') start();
+    else if (phaseRef.current === 'transcribing') cancel();
+    else stop();
+  }, [cancel, start, stop]);
 
-  const changeLanguage = useCallback(
-    (nextLang: VoiceDictationLang) => {
-      setLang(nextLang);
-      if (!isListening) return;
-      const hasAudioKey = hasEligibleAudioCredential();
-      if (engine === 'live') {
-        if (nextLang === 'auto' && hasAudioKey) {
-          stop();
-          setEngine('ai');
-          window.setTimeout(() => {
-            void startAiRecording('auto');
-          }, 90);
-          return;
-        }
-        stop();
-        window.setTimeout(() => {
-          startLiveSpeech(nextLang);
-        }, 90);
-      }
-    },
-    [engine, isListening, startAiRecording, startLiveSpeech, stop]
-  );
+  // Finish the old recording first. No delayed, untracked automatic mic reopening.
+  // The chosen setting applies to the next explicitly started session.
+  const changeLanguage = useCallback((nextLang: VoiceDictationLang) => {
+    if (phaseRef.current !== 'idle') return;
+    setLang(nextLang);
+    if (nextLang === 'auto') setEngine('ai');
+  }, []);
 
-  const changeEngine = useCallback(
-    (nextEngine: VoiceDictationEngine) => {
-      setEngine(nextEngine);
-      setAiFallbackSuggested(false);
-      if (!isListening) return;
-      stop();
-      window.setTimeout(() => {
-        if (nextEngine === 'ai') {
-          void startAiRecording(lang);
-        } else {
-          startLiveSpeech(lang);
-        }
-      }, 90);
-    },
-    [isListening, lang, startAiRecording, startLiveSpeech, stop]
-  );
-
-  const switchToAiFallback = useCallback(() => {
+  const changeEngine = useCallback((nextEngine: VoiceDictationEngine) => {
+    if (phaseRef.current !== 'idle') return;
+    if (nextEngine === 'live' && lang === 'auto') setLang('vi-VN');
+    setEngine(nextEngine);
     setAiFallbackSuggested(false);
-    setEngine('ai');
-    if (isListening) {
-      stop();
-      window.setTimeout(() => {
-        void startAiRecording(lang);
-      }, 90);
-    } else {
-      void startAiRecording(lang);
-    }
-  }, [isListening, lang, startAiRecording, stop]);
+    setErrorMessage(null);
+  }, [lang]);
 
-  // Guaranteed deterministic mic + AudioContext + rAF cleanup on unmount
-  useEffect(() => {
-    return () => {
-      shouldKeepListeningRef.current = false;
-      sessionEpochRef.current += 1;
-      clearTimers();
-      if (recognitionRef.current) {
-        try {
-          recognitionRef.current.abort();
-        } catch {
-          // Ignore abort errors
-        }
-        recognitionRef.current = null;
-      }
-      if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
-        try {
-          mediaRecorderRef.current.stop();
-        } catch {
-          // Ignore stop errors
-        }
-      }
-      mediaRecorderRef.current = null;
-      stopMediaTracks();
-    };
-  }, [clearTimers, stopMediaTracks]);
+  const switchToAiFallback = useCallback(() => changeEngine('ai'), [changeEngine]);
+
+  useEffect(() => () => cancel(), [cancel]);
 
   return {
     lang,
@@ -910,6 +929,8 @@ export function useVoiceDictation({ onFinalTranscript, onError }: UseVoiceDictat
     engine,
     setEngine: changeEngine,
     isListening,
+    isStarting,
+    isStopping,
     isTranscribingAi,
     interimText,
     audioLevel,
@@ -919,6 +940,7 @@ export function useVoiceDictation({ onFinalTranscript, onError }: UseVoiceDictat
     isSpeechApiSupported,
     start,
     stop,
+    cancel,
     toggle,
     switchToAiFallback,
   };

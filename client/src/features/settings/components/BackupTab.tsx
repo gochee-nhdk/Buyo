@@ -1,4 +1,5 @@
 import React, { useState, useRef, useCallback, useEffect } from 'react';
+import { getMotionScrollBehavior } from '@/lib/reducedMotion';
 import { useShallow } from 'zustand/react/shallow';
 import {
   SFInternaldrive,
@@ -1019,7 +1020,7 @@ export const BackupTab: React.FC<BackupTabProps> = React.memo(
               size="sm"
               onClick={() => {
                 if (requiresBackupPassphrase && !exportPassword.trim()) {
-                  exportPasswordInputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                  exportPasswordInputRef.current?.scrollIntoView({ behavior: getMotionScrollBehavior(), block: 'center' });
                   exportPasswordInputRef.current?.focus({ preventScroll: true });
                   toast('Nhập mật khẩu mã hóa AES-GCM-256 ở ô phía trên để xuất file sao lưu.', {
                     id: 'backup-need-password',

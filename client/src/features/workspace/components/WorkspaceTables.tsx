@@ -20,7 +20,7 @@ import {
 import { AppleCheckbox } from '@/components/ui/AppleCheckbox';
 import { EmptyState } from '@/components/ui/empty-state';
 import { TableSkeleton } from '@/components/ui/loading';
-import { useUiStore } from '@/stores/ui-store';
+import { useReducedMotion } from '@/lib/motion';
 import { LinkItem, AccountItem, StoreItem } from '@/types/workspace';
 import { sanitizeUrl } from '@/lib/utils';
 import { formatStoreSummary } from '../utils/storeFormat';
@@ -129,7 +129,7 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
       search.trim() || selectedStoreType !== 'ALL'
     );
 
-    const lowPowerMode = useUiStore((s) => s.lowPowerMode);
+    const reducedMotion = useReducedMotion();
     const tableStageRef = useRef<HTMLDivElement>(null);
     const linksBodyRef = useRef<HTMLTableSectionElement>(null);
     const accountsBodyRef = useRef<HTMLTableSectionElement>(null);
@@ -223,7 +223,7 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
       const timers: number[] = [];
       const cleanups: Array<() => void> = [];
       const shouldAnimate =
-        !lowPowerMode &&
+        !reducedMotion &&
         prevFlipContextRef.current === contextKey &&
         !draggedId &&
         prevRowTopsRef.current.size > 0 &&
@@ -277,7 +277,7 @@ export const WorkspaceTables: React.FC<WorkspaceTablesProps> = React.memo(
         timers.forEach((id) => window.clearTimeout(id));
         cleanups.forEach((fn) => fn());
       };
-    }, [activeTab, loading, lowPowerMode, search, selectedCategory, selectedStoreType, draggedId, filteredLinks, filteredAccounts, filteredStores]);
+    }, [activeTab, loading, reducedMotion, search, selectedCategory, selectedStoreType, draggedId, filteredLinks, filteredAccounts, filteredStores]);
 
     // Sync ARIA row attributes (data-row-id, aria-selected, roving tabIndex) onto rendered <tr> elements
     useEffect(() => {

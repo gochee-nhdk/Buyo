@@ -32,7 +32,7 @@ const getSystemPreference = (): 'light' | 'dark' => {
  * Default low-power mode detection:
  * Enabled automatically on legacy/low-spec devices with <= 4 logical CPU cores
  * or <= 2 GB reported deviceMemory.
- * Intentionally ignores OS `prefers-reduced-motion: reduce` per Always-On Motion policy.
+ * Hardware detection is independent of the optional system motion preference.
  */
 export const detectDefaultLowPowerMode = (): boolean => {
   if (typeof window === 'undefined' || typeof navigator === 'undefined') return false;

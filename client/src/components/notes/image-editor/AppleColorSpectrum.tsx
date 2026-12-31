@@ -314,7 +314,7 @@ export const AppleColorSpectrum: React.FC<AppleColorSpectrumProps> = ({
             title={`Màu hiện tại: ${activeHex}`}
           />
 
-          <label className="flex-1 flex items-center gap-1 h-7 px-2.5 rounded-[9px] bg-white/[0.08] focus-within:bg-white/[0.12] apple-input-focus cursor-text">
+          <label className="flex-1 flex items-center gap-1 h-7 px-2.5 rounded-[9px] bg-white/[0.08] focus-within:bg-white/[0.12] apple-input-focus apple-input-on-dark cursor-text">
             <span className="text-[11.5px] font-sans font-semibold text-white/50 select-none">#</span>
             <input
               type="text"

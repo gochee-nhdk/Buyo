@@ -1,7 +1,6 @@
 import type { Worker as TesseractWorker, PSM as TesseractPSM } from 'tesseract.js';
 import {
   extractLiveTextBlocksWithGeminiFailover,
-  extractTextFromImageWithFailover,
   refineOcrLinesWithAi,
 } from '@/services/writingToolsService';
 import { detectProvider, getActiveGeminiKeys } from '@/services/geminiKeyPool';
@@ -16,6 +15,7 @@ import {
 import {
   mergeRefinedTextPreservingBoxes,
   needsVietnameseDiacriticPolish,
+  shouldPolishOcrLine,
 } from './neuralOcrPostprocess';
 import { logRecoveredError } from '@/lib/logger';
 
@@ -72,7 +72,7 @@ const IDB_VERSION = 1;
 const IDB_STORE = 'entries';
 const IDB_LRU_LIMIT = 200;
 const MEMORY_LRU_LIMIT = 40;
-const CACHE_KEY_VERSION = 'v18';
+const CACHE_KEY_VERSION = 'v19';
 const MAX_IMAGE_EDGE = 2200;
 const FAST_SCAN_EDGE = 2200;
 const MIN_UPSCALE_TRIGGER_EDGE = 1200;
@@ -151,24 +151,28 @@ function clamp01(value: number): number {
   return Math.min(1, Math.max(0, value));
 }
 
-function fnv1aHash(input: string): string {
-  // Sample head, middle, and tail for very large data URLs so hashing stays <1ms
-  let sample = input;
-  if (input.length > 4096) {
-    const mid = Math.floor(input.length / 2);
-    sample = `${input.slice(0, 1536)}|${input.slice(mid - 512, mid + 512)}|${input.slice(-1536)}`;
-  }
-  let hash = 0x811c9dc5;
-  for (let i = 0; i < sample.length; i++) {
-    hash ^= sample.charCodeAt(i);
-    hash = Math.imul(hash, 0x01000193);
-  }
-  return (hash >>> 0).toString(36);
-}
-
+// Hash all bytes, not sparse samples: an edit between samples must never
+// retrieve another image's OCR text and geometry. Keep only recent exact URLs
+// to avoid repeatedly hashing a large image during React renders.
+const recentContentKeys = new Map<string, string>();
 export function buildLiveTextCacheKey(_imageId: string, imageUrl: string): string {
-  // Content-addressed key so identical images hit 0ms cache even if note imageId changes on re-render/paste
-  return `${CACHE_KEY_VERSION}::${imageUrl.length}::${fnv1aHash(imageUrl)}`;
+  const recent = recentContentKeys.get(imageUrl);
+  if (recent) return recent;
+  let a = 0x811c9dc5;
+  let b = 0x9e3779b9;
+  for (let i = 0; i < imageUrl.length; i++) {
+    const code = imageUrl.charCodeAt(i);
+    a = Math.imul(a ^ code, 0x01000193);
+    b = Math.imul(b ^ code, 0x85ebca6b);
+    b ^= b >>> 13;
+  }
+  const key = `${CACHE_KEY_VERSION}::${imageUrl.length}::${(a >>> 0).toString(36)}-${(b >>> 0).toString(36)}`;
+  // Don't retain copies of many large Base64 URLs solely for memoization.
+  if (imageUrl.length <= 5_000_000) {
+    if (recentContentKeys.size >= 4) recentContentKeys.delete(recentContentKeys.keys().next().value!);
+    recentContentKeys.set(imageUrl, key);
+  }
+  return key;
 }
 
 // ---------------------------------------------------------------------------
@@ -354,6 +358,7 @@ async function writeCache(cacheKey: string, result: LiveTextResult): Promise<voi
 
 export async function clearLiveTextCache(): Promise<void> {
   memoryCache.clear();
+  recentContentKeys.clear();
   const db = await openCacheDb();
   if (!db) return;
 
@@ -795,77 +800,6 @@ function hasActiveAiTextKey(): boolean {
   return getActiveGeminiKeys().length > 0;
 }
 
-function buildSyntheticLinesFromPlainText(text: string): LiveTextLine[] {
-  const rawLines = text
-    .split(/\r?\n/)
-    .map((line) => line.replace(/\s+/g, ' ').trim())
-    .filter(Boolean);
-
-  if (rawLines.length === 0) return [];
-
-  const topPad = 0.05;
-  const bottomPad = 0.05;
-  const usableHeight = Math.max(0.1, 1 - topPad - bottomPad);
-  const slotHeight = usableHeight / rawLines.length;
-  const lineHeight = Math.min(0.08, Math.max(0.018, slotHeight * 0.78));
-
-  return rawLines.map((lineText, idx) => {
-    const y0 = clamp01(topPad + idx * slotHeight);
-    const y1 = clamp01(Math.min(0.98, y0 + lineHeight));
-    const baseLine: LiveTextLine = {
-      text: lineText,
-      bbox: { x0: 0.04, y0, x1: 0.96, y1 },
-      words: [],
-    };
-    return applyRefinedLineText(baseLine, lineText);
-  });
-}
-
-async function tryGeminiVisionFallback(
-  canvas: HTMLCanvasElement,
-  originalImageUrl: string,
-  signal?: AbortSignal
-): Promise<LiveTextResult | null> {
-  if (signal?.aborted) throw createAbortError();
-  if (!hasActiveGeminiVisionKey()) return null;
-
-  let dataUrl = '';
-  try {
-    dataUrl = canvas.toDataURL('image/jpeg', 0.9);
-  } catch {
-    if (originalImageUrl.startsWith('data:image/')) {
-      dataUrl = originalImageUrl;
-    }
-  }
-  if (!dataUrl || !dataUrl.startsWith('data:image/')) return null;
-
-  try {
-    const res = await extractTextFromImageWithFailover(dataUrl, signal);
-    if (signal?.aborted) throw createAbortError();
-    if (!res.success || res.noText || !res.text?.trim()) {
-      return {
-        lines: [],
-        fullText: '',
-        refined: true,
-        updatedAt: Date.now(),
-      };
-    }
-
-    const lines = buildSyntheticLinesFromPlainText(res.text);
-    const fullText = lines.map((l) => l.text).join('\n');
-    return {
-      lines,
-      fullText,
-      refined: true,
-      hasAccurateBBoxes: false,
-      updatedAt: Date.now(),
-    };
-  } catch (err) {
-    if (signal?.aborted || isAbortError(err)) throw err;
-    return null;
-  }
-}
-
 async function tryRefineLinesWithAi(
   rawResult: LiveTextResult,
   cacheKey: string,
@@ -876,8 +810,10 @@ async function tryRefineLinesWithAi(
   if (!hasActiveAiTextKey()) return null;
   if (!needsVietnameseDiacriticPolish(rawResult.lines)) return null;
 
-  const targetCount = Math.min(rawResult.lines.length, MAX_REFINE_LINES);
-  const inputLines = rawResult.lines.slice(0, targetCount).map((line) => line.text);
+  const targets = rawResult.lines.map((line, i) => ({ line, i }))
+    .filter(({ line }) => shouldPolishOcrLine(line)).slice(0, MAX_REFINE_LINES);
+  if (targets.length === 0) return null;
+  const inputLines = targets.map(({ line }) => line.text);
 
   options?.onRefiningStart?.();
 
@@ -890,7 +826,9 @@ async function tryRefineLinesWithAi(
     }
 
     // Strictly preserve frozen 1px-exact DBNet/OCR bounding boxes while upgrading text 1-to-1
-    const refinedResult = mergeRefinedTextPreservingBoxes(rawResult, refinedLinesPayload, targetCount);
+    const allLines = rawResult.lines.map(line => line.text);
+    targets.forEach(({ i }, index) => { allLines[i] = refinedLinesPayload[index]; });
+    const refinedResult = mergeRefinedTextPreservingBoxes(rawResult, allLines);
 
     await writeCache(cacheKey, refinedResult);
     if (!options?.signal?.aborted) {
@@ -1024,14 +962,19 @@ function buildValidatedLineSegment(
   };
 }
 
-export function splitWordsIntoLineSegments(words: LiveTextWord[]): LiveTextWord[][] {
+export function splitWordsIntoLineSegments(words: LiveTextWord[], imageAspect?: number): LiveTextWord[][] {
   if (words.length <= 1) return words.length === 1 ? [words] : [];
 
   const sorted = [...words].sort((a, b) => a.bbox.x0 - b.bbox.x0);
   const avgHeight =
     sorted.reduce((sum, w) => sum + (w.bbox.y1 - w.bbox.y0), 0) / sorted.length;
   // Split across table/column gaps (e.g. Excel cells: SKU | Barcode | Product | Unit | Qty)
-  const maxGap = Math.max(avgHeight * 2.2, 0.045);
+  // X and Y are normalized by different image dimensions. On desktop
+  // screenshots, a 4.5%-of-width gap can merge adjacent UI cells (90+ px).
+  // Keep the legacy neutral threshold when no pixel aspect is available.
+  const maxGap = imageAspect && imageAspect > 0
+    ? Math.max(0.003, Math.min(0.045, avgHeight * 2.2 / imageAspect))
+    : Math.max(avgHeight * 2.2, 0.045);
 
   const segments: LiveTextWord[][] = [[sorted[0]]];
   for (let i = 1; i < sorted.length; i++) {
@@ -1183,12 +1126,8 @@ export interface SpatialTileSpec {
 }
 
 /**
- * Adaptive 2D band tiling for ultra-tall, ultra-wide, or ultra-high-res captures:
- * - Standard screenshots, mobile captures, and contact cards (aspect <= 2.4 & maxDim <= 2200)
- *   ALWAYS run as 1 full-frame pass for Zalo-grade speed (<1.5s) and zero seam clipping.
- * - Ultra-tall scrolling captures (height/width > 2.4 & height >= 1400) split into 3 overlapping vertical bands.
- * - Ultra-wide panoramas/tables (width/height > 2.4 & width >= 2000) split into 2 overlapping left/right bands.
- * - Ultra-large 4K/HiDPI captures (maxDim > 2200) split into 2 overlapping horizontal bands.
+ * Plan in SOURCE pixels, before encoding tiles. Standard screenshots stay a
+ * single call; scrolling/wide/HiDPI images use overlapping bounded crops.
  */
 export function computeSpatialTiles(width: number, height: number): SpatialTileSpec[] {
   const safeW = Math.max(1, width);
@@ -1206,13 +1145,34 @@ export function computeSpatialTiles(width: number, height: number): SpatialTileS
       { yStart: 0, yEnd: 1, xStart: 0.46, xEnd: 1 },
     ];
   }
-  if (Math.max(safeW, safeH) > 2200) {
+  if (Math.max(safeW, safeH) > 3200 && Math.min(safeW, safeH) > 1600) {
     return [
-      { yStart: 0, yEnd: 0.54 },
-      { yStart: 0.46, yEnd: 1 },
+      { yStart: 0, yEnd: 0.54, xStart: 0, xEnd: 0.54 },
+      { yStart: 0, yEnd: 0.54, xStart: 0.46, xEnd: 1 },
+      { yStart: 0.46, yEnd: 1, xStart: 0, xEnd: 0.54 },
+      { yStart: 0.46, yEnd: 1, xStart: 0.46, xEnd: 1 },
     ];
   }
+  if (Math.max(safeW, safeH) > 2200) {
+    return safeW >= safeH
+      ? [{ yStart: 0, yEnd: 1, xStart: 0, xEnd: 0.54 }, { yStart: 0, yEnd: 1, xStart: 0.46, xEnd: 1 }]
+      : [{ yStart: 0, yEnd: 0.54 }, { yStart: 0.46, yEnd: 1 }];
+  }
   return [{ yStart: 0, yEnd: 1 }];
+}
+
+/** Actual pixel crop (floor/ceil) and the exact normalized coordinates used
+ *  to map vision boxes back to the original image, avoiding seam drift. */
+export function computeSpatialTileCrop(tile: SpatialTileSpec, sourceWidth: number, sourceHeight: number, maxEdge: number) {
+  const sx = Math.max(0, Math.floor((tile.xStart ?? 0) * sourceWidth));
+  const ex = Math.min(sourceWidth, Math.ceil((tile.xEnd ?? 1) * sourceWidth));
+  const sy = Math.max(0, Math.floor(tile.yStart * sourceHeight));
+  const ey = Math.min(sourceHeight, Math.ceil(tile.yEnd * sourceHeight));
+  const sw = Math.max(1, ex - sx);
+  const sh = Math.max(1, ey - sy);
+  const scale = Math.min(1, maxEdge / Math.max(sw, sh));
+  return { sx, sy, sw, sh, width: Math.max(1, Math.round(sw * scale)), height: Math.max(1, Math.round(sh * scale)),
+    tile: { xStart: sx / sourceWidth, xEnd: ex / sourceWidth, yStart: sy / sourceHeight, yEnd: ey / sourceHeight } };
 }
 
 /**
@@ -1243,9 +1203,10 @@ export function mergeTiledGeminiBlocks(
     for (const block of blocks) {
       const [ty0, tx0, ty1, tx1] = block.box;
       const fullY0 = Math.max(0, Math.min(1000, Math.round((tile.yStart + (ty0 / 1000) * spanY) * 1000)));
-      const fullY1 = Math.max(fullY0 + 1, Math.min(1000, Math.round((tile.yStart + (ty1 / 1000) * spanY) * 1000)));
+      const fullY1 = Math.min(1000, Math.max(fullY0 + 1, Math.round((tile.yStart + (ty1 / 1000) * spanY) * 1000)));
       const fullX0 = Math.max(0, Math.min(1000, Math.round((xStart + (tx0 / 1000) * spanX) * 1000)));
-      const fullX1 = Math.max(fullX0 + 1, Math.min(1000, Math.round((xStart + (tx1 / 1000) * spanX) * 1000)));
+      const fullX1 = Math.min(1000, Math.max(fullX0 + 1, Math.round((xStart + (tx1 / 1000) * spanX) * 1000)));
+      if (fullX1 <= fullX0 || fullY1 <= fullY0) continue;
       const nearInteriorSeam =
         (hasTopSeam && ty0 <= 12) ||
         (hasBottomSeam && ty1 >= 988) ||
@@ -1658,12 +1619,14 @@ export function snapLineAndWordsToPixels(
 function encodeCanvasForVision(canvas: HTMLCanvasElement): string {
   // Encode directly to compact WebP (0.86) or JPEG (0.88), targeting ~100KB-320KB for fast upload & tokenization
   try {
-    const webp = canvas.toDataURL('image/webp', 0.86);
+    const png = canvas.toDataURL('image/png');
+    if (png.startsWith('data:image/png') && png.length <= 460_000) return png;
+    const webp = canvas.toDataURL('image/webp', 0.92);
     if (webp.startsWith('data:image/webp') && webp.length <= 460_000) return webp;
   } catch {
     // Fall through to JPEG
   }
-  return canvas.toDataURL('image/jpeg', 0.88);
+  return canvas.toDataURL('image/jpeg', 0.92);
 }
 
 async function loadImageForVisionAndPixels(
@@ -1690,7 +1653,7 @@ async function loadImageForVisionAndPixels(
     const natW = img.naturalWidth || img.width;
     const natH = img.naturalHeight || img.height;
     const maxDim = Math.max(1, natW, natH);
-    const scale = Math.min(1, GEMINI_FAST_VISION_EDGE / maxDim);
+    const scale = Math.min(1, MAX_IMAGE_EDGE / maxDim);
     const w = Math.max(1, Math.round(natW * scale));
     const h = Math.max(1, Math.round(natH * scale));
     const c = document.createElement('canvas');
@@ -1715,42 +1678,31 @@ async function loadImageForVisionAndPixels(
         pixels = null;
       }
 
-      const tileSpecs = computeSpatialTiles(w, h);
-      if (tileSpecs.length === 1) {
-        const canFastPass =
-          scale === 1 &&
-          (imageUrl.startsWith('data:image/webp') || imageUrl.startsWith('data:image/jpeg')) &&
-          imageUrl.length <= 360_000;
-        return {
-          tiles: [{ tile: tileSpecs[0], dataUrl: canFastPass ? imageUrl : encodeCanvasForVision(c) }],
-          pixels,
-        };
-      }
-
+      const tileSpecs = computeSpatialTiles(natW, natH);
       const tiles: Array<{ tile: SpatialTileSpec; dataUrl: string }> = [];
       for (const tile of tileSpecs) {
-        const sx = Math.max(0, Math.floor((tile.xStart ?? 0) * w));
-        const ex = Math.min(w, Math.ceil((tile.xEnd ?? 1) * w));
-        const tw = Math.max(1, ex - sx);
-        const sy = Math.max(0, Math.floor(tile.yStart * h));
-        const ey = Math.min(h, Math.ceil(tile.yEnd * h));
-        const th = Math.max(1, ey - sy);
+        const crop = computeSpatialTileCrop(tile, natW, natH, GEMINI_FAST_VISION_EDGE);
         const tc = document.createElement('canvas');
-        tc.width = tw;
-        tc.height = th;
+        tc.width = crop.width;
+        tc.height = crop.height;
         try {
           const tctx = tc.getContext('2d');
-          if (!tctx) continue;
+          if (!tctx) return { tiles: [], pixels };
           tctx.fillStyle = '#ffffff';
-          tctx.fillRect(0, 0, tw, th);
-          tctx.drawImage(c, sx, sy, tw, th, 0, 0, tw, th);
-          tiles.push({ tile, dataUrl: encodeCanvasForVision(tc) });
+          tctx.fillRect(0, 0, tc.width, tc.height);
+          tctx.imageSmoothingEnabled = true;
+          tctx.imageSmoothingQuality = 'high';
+          // Crop original decoded pixels first, then resize just this region.
+          tctx.drawImage(img, crop.sx, crop.sy, crop.sw, crop.sh, 0, 0, tc.width, tc.height);
+          const useOriginal = tileSpecs.length === 1 && crop.width === natW && crop.height === natH &&
+            /^(data:image\/(png|webp|jpeg);)/.test(imageUrl) && imageUrl.length <= 460_000;
+          tiles.push({ tile: crop.tile, dataUrl: useOriginal ? imageUrl : encodeCanvasForVision(tc) });
         } finally {
           tc.width = 0;
           tc.height = 0;
         }
       }
-      return { tiles: tiles.length > 0 ? tiles : fallbackSingle(), pixels };
+      return { tiles, pixels };
     } finally {
       c.width = 0;
       c.height = 0;
@@ -1914,15 +1866,10 @@ async function tryGeminiVisionBBoxPrimary(
       await Promise.all(Array.from({ length: Math.min(tileConcurrency, loaded.tiles.length) }, () => runTileWorker()));
       if (validTileOutputs.length === loaded.tiles.length) {
         blocks = mergeTiledGeminiBlocks(validTileOutputs);
-      } else if (!signal?.aborted) {
-        // Never accept a half-scanned tiled image: fall back cleanly to a single full-frame scan
-        const fullFrameBlocks = await extractLiveTextBlocksWithGeminiFailover(imageUrl, signal);
-        blocks =
-          fullFrameBlocks && fullFrameBlocks.length > 0
-            ? fullFrameBlocks
-            : validTileOutputs.length > 0
-            ? mergeTiledGeminiBlocks(validTileOutputs)
-            : null;
+      } else {
+        // A timed-out tile may have been billed; don't retry the full image
+        // or report half a page as complete. Fall back to the local engine.
+        return null;
       }
     }
   } catch (err) {
@@ -2048,7 +1995,7 @@ async function tryGeminiVisionBBoxPrimary(
     fullText: mergedLines.map((l) => l.text).join('\n'),
     refined: true,
     hasAccurateBBoxes: true,
-    bboxCalibrated: true,
+    bboxCalibrated: false, // model spatial estimates cannot be certified pixel-exact
     wordPixelSnapped: Boolean(pixels),
     engine: 'gemini',
     updatedAt: Date.now(),
@@ -2068,8 +2015,7 @@ async function executeOcrPipeline(
   if (signal?.aborted) throw createAbortError();
   const pipelineStartedAt = Date.now();
 
-  // Tier 1 (Primary): Local Neural ONNX Worker (PP-OCRv5 DBNet + batched 48px SVTR/CRNN)
-  // Achieves ±1px bounding-box accuracy across all button/taskbar colors in ~150-450ms warm.
+  // Optional neural path only when its Vietnamese dictionary/model manifest passes the capability gate.
   if (isNeuralOcrSupported()) {
     try {
       const neural = await recognizeWithNeuralOcr(imageUrl, signal);
@@ -2101,30 +2047,13 @@ async function executeOcrPipeline(
     if (signal?.aborted) throw createAbortError();
 
     const nativeResult = await tryNativeTextDetector(canvas, width, height, pad, signal);
-    if (nativeResult && nativeResult.lines.length > 0) {
-      const timedNative: LiveTextResult = {
-        ...nativeResult,
-        latencyMs: Math.max(1, Date.now() - pipelineStartedAt),
-      };
-      await writeCache(cacheKey, timedNative);
-      return timedNative;
-    }
+    // Native detection can be partial (especially multi-column screenshots).
+    // Show its fast preview, but do not cache it as the completed result.
+    if (nativeResult?.lines.length) options?.onProgressResult?.(nativeResult);
     if (signal?.aborted) throw createAbortError();
 
-    // Tier 3a: Gemini Vision BBox fallback only when local Neural OCR & TextDetector unavailable
-    if (options?.allowGeminiFallback !== false && hasActiveGeminiVisionKey()) {
-      const visionFallback = await tryGeminiVisionBBoxPrimary(imageUrl, signal);
-      if (signal?.aborted) throw createAbortError();
-      if (visionFallback && visionFallback.lines.length > 0) {
-        const timedVision: LiveTextResult = {
-          ...visionFallback,
-          latencyMs: Math.max(1, Date.now() - pipelineStartedAt),
-        };
-        await writeCache(cacheKey, timedVision);
-        return timedVision;
-      }
-    }
-
+    // Vietnamese-capable engine first. Model-generated spatial boxes are only
+    // a fallback when local recognition cannot return any text.
     // Encode compact high-quality WebP blob off main thread for fast worker transfer & Leptonica decode
     const ocrInput = await canvasToFastBlob(canvas);
     const invertedInput = invertedCanvas ? await canvasToFastBlob(invertedCanvas) : null;
@@ -2173,7 +2102,7 @@ async function executeOcrPipeline(
                   });
                 }
                 if (validWords.length === 0) continue;
-                const segments = splitWordsIntoLineSegments(validWords);
+                const segments = splitWordsIntoLineSegments(validWords, normWidth / normHeight);
                 for (const segment of segments) {
                   const validated = buildValidatedLineSegment(segment, line.confidence);
                   if (validated) extracted.push(validated);
@@ -2264,20 +2193,19 @@ async function executeOcrPipeline(
 
     if (signal?.aborted) throw createAbortError();
 
-    // 3. Fallback to Gemini Vision OCR if Tesseract returned empty or errored and a Gemini key is configured
+    // 3. Only one cloud fallback after local recognition actually failed.
+    // Raw native text still beats discarding a verified preview.
     if (!tesseractResult || tesseractResult.lines.length === 0) {
-      if (options?.allowGeminiFallback) {
-        const visionResult = await tryGeminiVisionFallback(canvas, imageUrl, signal);
+      if (nativeResult?.lines.length) {
+        await writeCache(cacheKey, nativeResult);
+        return nativeResult;
+      }
+      if (options?.allowGeminiFallback === true && hasActiveGeminiVisionKey()) {
+        const visionResult = await tryGeminiVisionBBoxPrimary(imageUrl, signal);
         if (signal?.aborted) throw createAbortError();
-
-        if (visionResult) {
-          const timedVisionFallback: LiveTextResult = {
-            ...visionResult,
-            latencyMs: Math.max(1, Date.now() - pipelineStartedAt),
-          };
-          if (timedVisionFallback.fullText.trim().length > 0) {
-            await writeCache(cacheKey, timedVisionFallback);
-          }
+        if (visionResult?.lines.length) {
+          const timedVisionFallback = { ...visionResult, latencyMs: Math.max(1, Date.now() - pipelineStartedAt) };
+          await writeCache(cacheKey, timedVisionFallback);
           return timedVisionFallback;
         }
       }
@@ -2296,7 +2224,12 @@ async function executeOcrPipeline(
       };
     }
 
-    // Persist non-empty Tesseract result so reopening is instant
+    // Native detector may catch a small label the local parser missed.
+    if (nativeResult?.lines.length) {
+      const lines = mergeOcrGapFill(tesseractResult.lines, nativeResult.lines);
+      tesseractResult = { ...tesseractResult, lines, fullText: lines.map(line => line.text).join('\n') };
+    }
+    // Persist non-empty Tesseract result so reopening is instant.
     await writeCache(cacheKey, tesseractResult);
     return tesseractResult;
   } finally {
@@ -2347,8 +2280,8 @@ export async function hydrateLiveTextMemoryCache(
 }
 
 /**
- * Proactively pre-scans up to 8 uncached images in the background (concurrency 2 for Gemini Vision)
- * so opening Live Text feels instant (0ms cache hit).
+ * Proactively pre-scans up to 8 uncached images locally in the background, serially.
+ * Never starts a provider request or competes with a known active scan.
  * Skips automatically in Low-Power Mode to protect weak PCs.
  */
 export function prefetchImagesLiveText(
@@ -2359,8 +2292,7 @@ export function prefetchImagesLiveText(
   if (isLowPowerModeEnabled()) return;
   if (!Array.isArray(images) || images.length === 0) return;
 
-  const useNeuralPrimary = isNeuralOcrSupported();
-  const useGeminiFallback = hasActiveGeminiVisionKey();
+  const useGeminiFallback = false; // background prefetch is local-only
   const seenKeys = new Set<string>();
   const targets: Array<{ url: string; cacheKey: string }> = [];
 
@@ -2374,7 +2306,7 @@ export function prefetchImagesLiveText(
 
     if (inFlightScans.has(cacheKey)) continue;
     const memHit = memoryCache.get(cacheKey);
-    if (memHit && (memHit.engine === 'neural' || (!useNeuralPrimary && (!useGeminiFallback || memHit.engine === 'gemini')))) {
+    if (memHit && (memHit.lines.length > 0 || memHit.fullText.trim().length > 0)) {
       continue;
     }
     targets.push({ url: img.url, cacheKey });
@@ -2390,13 +2322,13 @@ export function prefetchImagesLiveText(
     let cursor = 0;
     const workerLoop = async () => {
       while (cursor < targets.length) {
-        if (isLowPowerModeEnabled()) break;
+        if (isLowPowerModeEnabled() || inFlightScans.size > 0) break;
         const target = targets[cursor++];
         if (!target || inFlightScans.has(target.cacheKey)) continue;
         try {
           const idbHit = await readCache(target.cacheKey);
           const hasText = Boolean(idbHit && (idbHit.lines.length > 0 || idbHit.fullText.trim().length > 0));
-          if (hasText && (idbHit?.engine === 'neural' || !useNeuralPrimary)) {
+          if (hasText) {
             continue;
           }
           if (isLowPowerModeEnabled() || inFlightScans.has(target.cacheKey)) {
@@ -2420,28 +2352,6 @@ export function prefetchImagesLiveText(
   }
 }
 
-async function upgradeCachedOfflineWithGemini(
-  cacheKey: string,
-  imageUrl: string,
-  options?: RecognizeLiveTextOptions
-): Promise<void> {
-  const signal = options?.signal;
-  if (signal?.aborted || !hasActiveGeminiVisionKey()) return;
-  options?.onRefiningStart?.();
-  try {
-    const visionResult = await tryGeminiVisionBBoxPrimary(imageUrl, signal);
-    if (signal?.aborted) return;
-    if (visionResult && visionResult.lines.length > 0) {
-      await writeCache(cacheKey, visionResult);
-      options?.onRefinedResult?.(visionResult);
-    }
-  } catch {
-    // Keep existing cached offline OCR result untouched on failure
-  } finally {
-    options?.onRefiningEnd?.();
-  }
-}
-
 export async function recognizeImageLiveText(
   imageId: string,
   imageUrl: string,
@@ -2462,11 +2372,6 @@ export async function recognizeImageLiveText(
     if (signal?.aborted) throw createAbortError();
     if (cached && (cached.lines.length > 0 || cached.fullText.trim().length > 0)) {
       options?.onRawResult?.(cached);
-      if (!cached.refined && cached.lines.length > 0) {
-        void tryRefineLinesWithAi(cached, cacheKey, options);
-      } else if (cached.engine !== 'neural' && cached.engine !== 'gemini' && !cached.bboxCalibrated && hasActiveGeminiVisionKey()) {
-        void upgradeCachedOfflineWithGemini(cacheKey, imageUrl, options);
-      }
       return cached;
     }
 
@@ -2477,9 +2382,6 @@ export async function recognizeImageLiveText(
         const sharedResult = await awaitWithAbortSignal(existing, signal);
         if (signal?.aborted) throw createAbortError();
         options?.onRawResult?.(sharedResult);
-        if (!sharedResult.refined && sharedResult.lines.length > 0) {
-          void tryRefineLinesWithAi(sharedResult, cacheKey, options);
-        }
         return sharedResult;
       } catch (err) {
         if (signal?.aborted) throw createAbortError();
@@ -2489,52 +2391,17 @@ export async function recognizeImageLiveText(
     }
   }
 
-  // 2.5 Progressive OS-native preview: if TextDetector finishes (40-80ms) while cold-start Neural OCR
-  // is downloading ONNX models (>350ms), emit TextDetector immediately, then upgrade via onRefinedResult.
-  const hasNativeDetector = typeof (globalThis as unknown as { TextDetector?: unknown }).TextDetector === 'function';
+  // Native and primary-pass progress is emitted by the same pipeline.
+  // Do not decode the same large image a second time for a separate preview.
   let emittedProgressivePreview = false;
   let scanCompleted = false;
-  let nativePreviewTimer: ReturnType<typeof setTimeout> | null = null;
-  if (hasNativeDetector && (isNeuralOcrSupported() || hasActiveGeminiVisionKey()) && options?.onRawResult) {
-    const previewStartedAt = Date.now();
-    void preprocessImageToCanvas(imageUrl, signal)
-      .then(async ({ canvas, invertedCanvas, width, height, pad }) => {
-        try {
-          return await tryNativeTextDetector(canvas, width, height, pad, signal);
-        } finally {
-          canvas.width = 0;
-          canvas.height = 0;
-          if (invertedCanvas) {
-            invertedCanvas.width = 0;
-            invertedCanvas.height = 0;
-          }
-        }
-      })
-      .then((nativePreview) => {
-        if (signal?.aborted || scanCompleted || !nativePreview || nativePreview.lines.length === 0) return;
-        const remainingDelay = Math.max(0, 350 - (Date.now() - previewStartedAt));
-        const emitPreview = () => {
-          nativePreviewTimer = null;
-          if (signal?.aborted || scanCompleted || memoryCache.has(cacheKey)) return;
-          emittedProgressivePreview = true;
-          options.onRawResult?.(nativePreview);
-          options.onRefiningStart?.();
-        };
-        if (remainingDelay === 0) {
-          emitPreview();
-        } else {
-          nativePreviewTimer = setTimeout(emitPreview, remainingDelay);
-        }
-      })
-      .catch(() => {});
-  }
 
   // 3. Run OCR pipeline and track in inFlightScans for deduplication
   let result: LiveTextResult;
   try {
     result = await startInFlightScan(cacheKey, imageUrl, {
       signal,
-      allowGeminiFallback: true,
+      allowGeminiFallback: false,
       onProgressResult: (progressResult) => {
         if (signal?.aborted || scanCompleted) return;
         emittedProgressivePreview = true;
@@ -2544,29 +2411,68 @@ export async function recognizeImageLiveText(
     });
   } finally {
     scanCompleted = true;
-    if (nativePreviewTimer !== null) {
-      clearTimeout(nativePreviewTimer);
-      nativePreviewTimer = null;
-    }
+
   }
   if (signal?.aborted) throw createAbortError();
 
   // Emit final result (or upgrade native/primary-pass preview seamlessly)
-  if (emittedProgressivePreview && options?.onRefinedResult) {
-    options.onRefinedResult(result);
-    options.onRefiningEnd?.();
+  if (emittedProgressivePreview) {
+    (options?.onRefinedResult ?? options?.onRawResult)?.(result);
+    options?.onRefiningEnd?.();
   } else {
     options?.onRawResult?.(result);
-  }
-
-  // 4. Fire non-blocking AI Vietnamese diacritic refinement if active keys exist
-  if (!result.refined && result.lines.length > 0) {
-    void tryRefineLinesWithAi(result, cacheKey, options);
   }
 
   return result;
 }
 
+
+/**
+ * Merge cloud candidates only in previously uncovered regions. Do not let
+ * estimated AI boxes overwrite local measured coordinates or verified text.
+ */
+export function mergeOcrGapFill(local: readonly LiveTextLine[], extra: readonly LiveTextLine[]): LiveTextLine[] {
+  const kept = [...local];
+  for (const candidate of extra) {
+    const area = Math.max(1e-8, (candidate.bbox.x1 - candidate.bbox.x0) * (candidate.bbox.y1 - candidate.bbox.y0));
+    const overlaps = kept.some(existing => {
+      const existingArea = Math.max(1e-8, (existing.bbox.x1 - existing.bbox.x0) * (existing.bbox.y1 - existing.bbox.y0));
+      const ix = Math.max(0, Math.min(candidate.bbox.x1, existing.bbox.x1) - Math.max(candidate.bbox.x0, existing.bbox.x0));
+      const iy = Math.max(0, Math.min(candidate.bbox.y1, existing.bbox.y1) - Math.max(candidate.bbox.y0, existing.bbox.y0));
+      return ix * iy / Math.min(area, existingArea) >= 0.3;
+    });
+    if (!overlaps) kept.push(candidate);
+  }
+  return kept.sort((a, b) => {
+    const yDiff = a.bbox.y0 - b.bbox.y0;
+    const avgH = ((a.bbox.y1 - a.bbox.y0) + (b.bbox.y1 - b.bbox.y0)) / 2;
+    return Math.abs(yDiff) > avgH * 0.5 ? yDiff : a.bbox.x0 - b.bbox.x0;
+  });
+}
+
+/** Entry point for an explicit per-image user action. The ordinary local OCR
+ * path and background prefetch never invoke providers. Cloud geometry is
+ * approximate and isn't persisted over the exact local cache. */
+export async function recognizeImageLiveTextWithAi(
+  imageId: string, imageUrl: string, mode: 'text' | 'image', signal?: AbortSignal,
+): Promise<LiveTextResult | null> {
+  if (signal?.aborted) throw createAbortError();
+  const key = buildLiveTextCacheKey(imageId, imageUrl);
+  const cached = await readCache(key);
+  if (signal?.aborted) throw createAbortError();
+  if (mode === 'text') {
+    if (!cached) throw new Error('Hãy quét chữ trên máy trước.');
+    if (!hasActiveAiTextKey()) throw new Error('Chưa có khóa API AI khả dụng.');
+    if (cached.refined || !needsVietnameseDiacriticPolish(cached.lines)) return cached;
+    return tryRefineLinesWithAi(cached, key, { signal });
+  }
+  if (!hasActiveGeminiVisionKey()) throw new Error('Chưa có khóa API hỗ trợ nhận diện ảnh.');
+  const result = await tryGeminiVisionBBoxPrimary(imageUrl, signal);
+  if (signal?.aborted) throw createAbortError();
+  if (!result?.lines.length) return null;
+  const lines = mergeOcrGapFill(cached?.lines ?? [], result.lines);
+  return { ...result, lines, fullText: lines.map(line => line.text).join('\n'), bboxCalibrated: false };
+}
 
 /**
  * Groups horizontally-aligned OCR lines into visual table rows separated by tabs (`\t`),

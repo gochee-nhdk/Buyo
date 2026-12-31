@@ -1,6 +1,7 @@
 import { flushSync } from 'react-dom';
 import { resolveTheme, useUiStore, Theme } from '@/stores/ui-store';
 import { motionTokens } from '@/lib/motion';
+import { getEffectiveReducedMotion, subscribeEffectiveReducedMotion } from '@/lib/reducedMotion';
 
 /** Guard & cancellation handles for rapid theme switching */
 let isTransitioning = false;
@@ -49,8 +50,8 @@ export const toggleThemeWithIris = (
 
   const isGoingDark = nextResolved === 'dark';
 
-  // Always-On Motion Policy: ignore OS prefers-reduced-motion; only skip iris when explicit Low-Power Mode is active
-  if (useUiStore.getState().lowPowerMode) {
+  // Snap the theme when either manual or opted-in system motion reduction is effective.
+  if (getEffectiveReducedMotion()) {
     const root = document.documentElement;
     if (isGoingDark) {
       root.classList.add('dark');
@@ -97,7 +98,7 @@ export const toggleThemeWithIris = (
 
   if (originEl && typeof originEl.animate === 'function') {
     try {
-      originEl.animate(
+      const pulse = originEl.animate(
         [
           { transform: 'scale(1)' },
           { transform: 'scale(0.86)' },
@@ -106,6 +107,10 @@ export const toggleThemeWithIris = (
         ],
         { duration: 360, easing: motionTokens.easing.spring }
       );
+      const stopWatching = subscribeEffectiveReducedMotion(() => {
+        if (getEffectiveReducedMotion()) pulse.cancel();
+      });
+      void pulse.finished.then(stopWatching, stopWatching);
     } catch {
       // ignore if animations unsupported
     }
@@ -160,9 +165,11 @@ function runViewTransition(
 
   let hasCleanedUp = false;
   let safetyTimer: ReturnType<typeof setTimeout> | null = null;
+  let stopWatching = () => {};
   const cleanup = () => {
     if (hasCleanedUp) return;
     hasCleanedUp = true;
+    stopWatching();
     if (safetyTimer !== null) {
       clearTimeout(safetyTimer);
       safetyTimer = null;
@@ -198,6 +205,13 @@ function runViewTransition(
       });
     });
     activeViewTransition = transition;
+    stopWatching = subscribeEffectiveReducedMotion(() => {
+      if (!getEffectiveReducedMotion()) return;
+      // Native skipTransition still runs its update callback, so the requested
+      // theme is applied even though the iris is cut short.
+      transition.skipTransition?.();
+      cleanup();
+    });
 
     Promise.resolve(transition.finished)
       .catch(() => {})
@@ -241,72 +255,74 @@ function runGpuOverlayFallback(
     `circle(${endRadius.toFixed(1)}px at ${x.toFixed(1)}px ${y.toFixed(1)}px)`,
   ];
 
+  let animation: Animation | null = null;
+  let frameId: number | null = null;
+  let fallbackTimer: ReturnType<typeof setTimeout> | null = null;
+  let removed = false;
+  let stopWatching = () => {};
+  const applyTheme = () => {
+    root.classList.toggle('dark', isGoingDark);
+    useUiStore.getState().setTheme(nextTarget);
+  };
   const removeOverlay = () => {
+    if (removed) return;
+    removed = true;
+    stopWatching();
+    if (fallbackTimer !== null) clearTimeout(fallbackTimer);
+    if (frameId !== null) cancelAnimationFrame(frameId);
+    animation?.cancel();
+    animation = null;
     overlay.remove();
-    isTransitioning = false;
+    if (activeCleanupFn === removeOverlay) {
+      activeCleanupFn = null;
+      isTransitioning = false;
+    }
+  };
+  activeCleanupFn = removeOverlay;
+  fallbackTimer = setTimeout(() => {
+    applyTheme();
+    removeOverlay();
+  }, 1100);
+  stopWatching = subscribeEffectiveReducedMotion(() => {
+    if (!getEffectiveReducedMotion()) return;
+    applyTheme();
+    removeOverlay();
+  });
+
+  const play = (frames: string[], duration: number, easing: string, onFinish: () => void) => {
+    if (removed) return;
+    try {
+      animation = overlay.animate({ clipPath: frames }, {
+        duration, easing, fill: 'forwards',
+      });
+      animation.onfinish = () => {
+        if (!removed) onFinish();
+      };
+      animation.oncancel = removeOverlay;
+    } catch {
+      applyTheme();
+      removeOverlay();
+    }
   };
 
-  const fallbackTimer = setTimeout(removeOverlay, 1100);
-
   if (isGoingDark) {
-    // Sáng -> Tối: Dark overlay starts at button and expands until full screen
+    // Cover the old light DOM before applying the dark theme.
     overlay.style.clipPath = clipPath[0];
     document.body.appendChild(overlay);
-
-    const anim = overlay.animate(
-      { clipPath: clipPath },
-      {
-        duration: motionTokens.duration.themeIris,
-        easing: motionTokens.easing.iris,
-        fill: 'forwards',
-      }
-    );
-
-    anim.onfinish = () => {
-      // The dark overlay has fully covered the screen.
-      // Switch DOM underneath the opaque dark overlay so user never sees light flash!
-      root.classList.add('dark');
-      useUiStore.getState().setTheme(nextTarget);
-
-      // Wait 2 animation frames for the dark DOM paint to commit before removing the overlay
-      requestAnimationFrame(() => {
-        requestAnimationFrame(() => {
-          clearTimeout(fallbackTimer);
-          removeOverlay();
-        });
+    play(clipPath, motionTokens.duration.themeIris, motionTokens.easing.iris, () => {
+      applyTheme();
+      frameId = requestAnimationFrame(() => {
+        if (!removed) frameId = requestAnimationFrame(removeOverlay);
       });
-    };
-    anim.oncancel = () => {
-      clearTimeout(fallbackTimer);
-      removeOverlay();
-    };
+    });
   } else {
-    // Tối -> Sáng: Dark overlay covers the screen, switch DOM underneath to light,
-    // then shrink the dark overlay into the button to reveal light mode.
+    // Reveal the new light DOM by shrinking the dark overlay.
     overlay.style.clipPath = clipPath[1];
     document.body.appendChild(overlay);
-
-    root.classList.remove('dark');
-    useUiStore.getState().setTheme(nextTarget);
-
-    requestAnimationFrame(() => {
-      const anim = overlay.animate(
-        { clipPath: [clipPath[1], clipPath[0]] },
-        {
-          duration: motionTokens.duration.themeIrisClose,
-          easing: motionTokens.easing.irisClose,
-          fill: 'forwards',
-        }
-      );
-
-      anim.onfinish = () => {
-        clearTimeout(fallbackTimer);
-        removeOverlay();
-      };
-      anim.oncancel = () => {
-        clearTimeout(fallbackTimer);
-        removeOverlay();
-      };
+    applyTheme();
+    frameId = requestAnimationFrame(() => {
+      play([clipPath[1], clipPath[0]], motionTokens.duration.themeIrisClose,
+        motionTokens.easing.irisClose, removeOverlay);
     });
   }
 }

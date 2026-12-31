@@ -280,7 +280,7 @@ for (const filePath of nonTestFiles) {
   }
   if (
     /@media\s*\(\s*prefers-reduced-motion/i.test(content) ||
-    /matchMedia\s*\([^)]*prefers-reduced-motion/i.test(content) ||
+    (rel !== 'lib/reducedMotion.ts' && /matchMedia\s*\([^)]*prefers-reduced-motion/i.test(content)) ||
     /\bmotion-reduce:/.test(content)
   ) {
     v5Violations.reducedMotion.push(rel);
@@ -304,7 +304,7 @@ assert.strictEqual(
 assert.strictEqual(
   v5Violations.reducedMotion.length,
   0,
-  `Buyo V5: Zero prefers-reduced-motion / motion-reduce: allowed in client/src/ (found: ${v5Violations.reducedMotion.join(', ')})`
+  `Buyo V5: No unconditional system motion media rules or local motion-reduce classes; use lib/reducedMotion.ts (found: ${v5Violations.reducedMotion.join(', ')})`
 );
 assert.strictEqual(
   v5Violations.offBrandBlue.length,

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useCallback } from 'react';
-import { useUiStore } from '../stores/ui-store';
+import { useEffectiveReducedMotion } from './reducedMotion';
 
 /**
  * Apple macOS / iOS Liquid Glass Motion System Tokens - 120 FPS Edition
@@ -79,13 +79,10 @@ export const motionTokens = {
   }
 } as const;
 
-/**
- * Always-On Apple Motion Policy:
- * Ignores OS/browser `prefers-reduced-motion: reduce` so all animations run at full fidelity.
- * Only returns true if the user explicitly enabled in-app "Chế độ máy yếu" (`lowPowerMode`).
- */
+/** Default full-fidelity motion, unless low-power mode or the user's
+ * explicit opt-in to their system's reduced-motion preference requests less. */
 export function useReducedMotion(): boolean {
-  return useUiStore((s) => s.lowPowerMode);
+  return useEffectiveReducedMotion();
 }
 
 /**

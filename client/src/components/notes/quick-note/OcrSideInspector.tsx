@@ -41,6 +41,7 @@ interface OcrSideInspectorProps {
   onCopyTabularText: () => void | Promise<void>;
   onInsertIntoActiveNote: () => void;
   onRetryScan: () => void;
+  onAiScan: (mode: 'text' | 'image') => void;
   onClose: () => void;
 }
 
@@ -64,6 +65,7 @@ export const OcrSideInspector: React.FC<OcrSideInspectorProps> = React.memo(
     onCopyTabularText,
     onInsertIntoActiveNote,
     onRetryScan,
+    onAiScan,
     onClose,
   }) => {
     const allChips = React.useMemo(() => {
@@ -169,6 +171,20 @@ export const OcrSideInspector: React.FC<OcrSideInspectorProps> = React.memo(
             </button>
           </div>
         </div>
+        <div className="px-3.5 py-2 border-b border-white/[0.09] shrink-0 space-y-2">
+          <p className="text-[10.5px] text-white/65">OCR mặc định trên máy. Chỉ dùng AI nếu đồng ý gửi dữ liệu tới nhà cung cấp API; vùng chữ AI chỉ ước lượng.</p>
+          <div className="flex gap-1.5">
+            <button type="button" disabled={liveTextScanning || liveTextStatus.state === 'refining'}
+              onClick={() => onAiScan('image')}
+              className="flex-1 min-w-0 rounded-full bg-[#0A84FF]/20 px-2 py-1.5 text-[11px] font-semibold text-[#7CC4FF] hover:bg-[#0A84FF]/30 disabled:opacity-40 transition-colors duration-micro"
+              title="Gửi ảnh này đến nhà cung cấp AI để tìm thêm vùng chữ">Gửi ảnh đến AI</button>
+            <button type="button" disabled={liveTextScanning || liveTextStatus.state === 'refining' || !liveTextStatus.fullText.trim()}
+              onClick={() => onAiScan('text')}
+              className="flex-1 min-w-0 rounded-full bg-white/10 px-2 py-1.5 text-[11px] font-semibold text-white/90 hover:bg-white/15 disabled:opacity-40 transition-colors duration-micro"
+              title="Gửi các dòng chữ chưa chắc chắn đến AI để sửa dấu, không gửi ảnh">Gửi chữ sửa dấu</button>
+          </div>
+        </div>
+
 
         {/* Apple Sliding Pill Segmented Control: Thông tin nhanh vs Toàn bộ văn bản */}
         <div className="px-3 pt-2.5 pb-1.5 shrink-0">
@@ -629,7 +645,7 @@ export const OcrSideInspector: React.FC<OcrSideInspectorProps> = React.memo(
                     value={ocrSearchQuery}
                     onChange={(e) => onChangeSearchQuery(e.target.value)}
                     placeholder="Lọc nhanh dòng chữ..."
-                    className="w-full h-8 pl-8 pr-7 rounded-full bg-white/[0.07] text-[12px] text-white placeholder:text-white/40 apple-input-focus"
+                    className="w-full h-8 pl-8 pr-7 rounded-full bg-white/[0.07] text-[12px] text-white placeholder:text-white/40 apple-input-focus apple-input-on-dark"
                   />
                   {ocrSearchQuery && (
                     <button
@@ -721,7 +737,7 @@ export const OcrSideInspector: React.FC<OcrSideInspectorProps> = React.memo(
                   rows={10}
                   value={ocrDraftText}
                   onChange={(e) => onChangeDraftText(e.target.value)}
-                  className="w-full flex-1 min-h-[220px] p-3 rounded-[16px] bg-black/35 text-[12.5px] leading-relaxed text-white/92 placeholder:text-white/40 apple-input-focus resize-none font-normal"
+                  className="w-full flex-1 min-h-[220px] p-3 rounded-[16px] bg-black/35 text-[12.5px] leading-relaxed text-white/92 placeholder:text-white/40 apple-input-focus apple-input-on-dark resize-none font-normal"
                   placeholder="Nội dung nhận diện từ ảnh..."
                 />
               )}

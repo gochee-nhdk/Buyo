@@ -1,6 +1,7 @@
 import React, { useRef, useEffect } from 'react';
 import { cn } from '@/lib/utils';
 import { useAppleTabSpring, motionTokens } from '@/lib/motion';
+import { getMotionScrollBehavior } from '@/lib/reducedMotion';
 
 export interface SegmentedNavigationItem {
   id: string;
@@ -67,7 +68,7 @@ export const SegmentedNavigation: React.FC<SegmentedNavigationProps> = ({
     if (fullWidth) return;
     const activeBtn = trackRef.current?.querySelector<HTMLButtonElement>(`[data-tab-id="${activeId}"]`);
     if (activeBtn && typeof activeBtn.scrollIntoView === 'function') {
-      activeBtn.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
+      activeBtn.scrollIntoView({ inline: 'center', block: 'nearest', behavior: getMotionScrollBehavior() });
     }
   }, [activeId, fullWidth]);
 

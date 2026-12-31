@@ -60,12 +60,12 @@ const fakeWindow: any = {
 (globalThis as any).document = fakeDocument;
 (globalThis as any).Worker = function FakeWorker() {};
 
-// 1. Verify CACHE_KEY_VERSION bumped to v18 and cache key is content-addressed (imageId-independent for 0ms hits)
+// 1. Verify CACHE_KEY_VERSION bumped to v19 and cache key is content-addressed (imageId-independent for 0ms hits)
 const key = buildLiveTextCacheKey('img-1', 'data:image/png;base64,abc123');
 const keySameContent = buildLiveTextCacheKey('img-other-id', 'data:image/png;base64,abc123');
-assert.ok(key.startsWith('v18::'), `Expected cache key to start with "v18::", got "${key}"`);
+assert.ok(key.startsWith('v19::'), `Expected cache key to start with "v19::", got "${key}"`);
 assert.strictEqual(key, keySameContent, 'Identical image URLs must share the same content-addressed cache key');
-console.log('[PASS] 1. buildLiveTextCacheKey uses content-addressed v18 key');
+console.log('[PASS] 1. buildLiveTextCacheKey uses content-addressed v19 key');
 
 // 2. Verify getCachedLiveTextSync returns null on miss and empty URL
 assert.strictEqual(getCachedLiveTextSync('img-1', 'data:image/png;base64,abc123'), null);
@@ -565,7 +565,7 @@ console.log('✓ v6 Smart Entity extraction (Money, Bank/MST, Date, Smart Link/E
 
   const ultraResTiles = computeSpatialTiles(2560, 1440);
   assert.strictEqual(ultraResTiles.length, 2, 'Ultra-large >2200w capture uses 2 overlapping horizontal bands');
-  assert.ok(ultraResTiles[0].yEnd > ultraResTiles[1].yStart, '2-band tiles must overlap at seam');
+  assert.ok((ultraResTiles[0].xEnd ?? 1) > (ultraResTiles[1].xStart ?? 0), '2-band tiles must overlap at seam');
 
   const tallTiles = computeSpatialTiles(1080, 2800);
   assert.strictEqual(tallTiles.length, 3, 'Ultra-tall scrolling screenshot (aspect > 2.4) must use 3 overlapping bands');

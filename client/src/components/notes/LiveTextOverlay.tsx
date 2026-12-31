@@ -10,6 +10,7 @@ import {
   getCachedLiveTextSync,
   isAbortError,
   recognizeImageLiveText,
+  recognizeImageLiveTextWithAi,
   type LiveTextEngine,
   type LiveTextResult,
 } from '@/services/liveTextService';
@@ -32,6 +33,7 @@ export interface LiveTextOverlayProps {
   highlightAll?: boolean; // true = Zalo-style spotlight overlay illuminating all detected text blocks
   imageRef?: React.RefObject<HTMLImageElement | null>;
   retryToken?: number;
+  aiRequest?: { imageId: string; imageUrl: string; mode: 'text' | 'image'; token: number };
   onStatusChange?: (status: LiveTextStatus) => void;
   onInsertText?: (text: string) => void;
 }
@@ -233,6 +235,7 @@ export const LiveTextOverlay: React.FC<LiveTextOverlayProps> = ({
   highlightAll = false,
   imageRef,
   retryToken = 0,
+  aiRequest,
   onStatusChange,
   onInsertText,
 }) => {
@@ -246,6 +249,9 @@ export const LiveTextOverlay: React.FC<LiveTextOverlayProps> = ({
   const [result, setResult] = useState<LiveTextResult | null>(() =>
     imageUrl && retryToken === 0 ? getCachedLiveTextSync(imageId, imageUrl) : null
   );
+  const latestResultRef = useRef(result);
+  latestResultRef.current = result;
+  const lastAiTokenRef = useRef<number | null>(null);
   const [status, setStatus] = useState<LiveTextStatus>(() => {
     if (!imageUrl) return { state: 'idle', fullText: '', lineCount: 0 };
     const cached = retryToken === 0 ? getCachedLiveTextSync(imageId, imageUrl) : null;
@@ -411,6 +417,31 @@ export const LiveTextOverlay: React.FC<LiveTextOverlayProps> = ({
       controller.abort();
     };
   }, [imageId, imageUrl, retryToken, emitStatus]);
+
+  // One explicit request for this exact image. Abort on image switch/retry
+  // or closing the dialog; never trigger on background scans/cache hydration.
+  useEffect(() => {
+    if (!aiRequest || aiRequest.imageId !== imageId || aiRequest.imageUrl !== imageUrl ||
+      lastAiTokenRef.current === aiRequest.token) return;
+    lastAiTokenRef.current = aiRequest.token;
+    const controller = new AbortController();
+    const prior = latestResultRef.current;
+    emitStatus({ state: prior?.lines.length ? 'refining' : 'scanning',
+      fullText: prior?.fullText ?? '', lineCount: prior?.lines.length ?? 0 });
+    void recognizeImageLiveTextWithAi(imageId, imageUrl, aiRequest.mode, controller.signal).then(next => {
+      if (controller.signal.aborted) return;
+      if (!next) throw new Error('AI chưa trả kết quả đầy đủ, giữ nguyên văn bản trên máy.');
+      setResult(next);
+      emitStatus(statusFromLiveTextResult(next));
+    }).catch(error => {
+      if (controller.signal.aborted || isAbortError(error)) return;
+      toast.error(error instanceof Error ? error.message : 'Không thể nhận diện bằng AI.');
+      if (prior) emitStatus(statusFromLiveTextResult(prior));
+      else emitStatus({ state: 'error', fullText: '', lineCount: 0,
+        error: error instanceof Error ? error.message : 'Không thể nhận diện bằng AI.' });
+    });
+    return () => controller.abort();
+  }, [aiRequest, imageId, imageUrl, retryToken, emitStatus]);
 
   // Keyboard shortcut: Ctrl+Shift+C / Cmd+Shift+C copies fullText
   useEffect(() => {

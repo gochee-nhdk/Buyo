@@ -27,6 +27,7 @@ import { BatchActionBar } from './components/BatchActionBar';
 import { TodayFocusStrip } from './components/TodayFocusStrip';
 import { sortLinksWithFavorites } from './utils/linkSort';
 import { formatStoreSummary } from './utils/storeFormat';
+import { isCurrentBatchDelete, pickVisibleSelection, snapshotBatchDelete, type BatchDeleteSnapshot } from './utils/batchSelection';
 
 const loadQuickPasteModal = () =>
   import('@/components/excel/QuickPasteModal').then((m) => ({ default: m.QuickPasteModal }));
@@ -169,7 +170,23 @@ export const UnifiedWorkspacePage: React.FC<{ isActive?: boolean; routeSearch?: 
 
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
-  const [batchDeleteOpen, setBatchDeleteOpen] = useState(false);
+  const selectionOwnerRef = useRef(activeTab);
+  const [batchDeleteTarget, setBatchDeleteTarget] = useState<BatchDeleteSnapshot | null>(null);
+  const batchDeleteOpen = Boolean(batchDeleteTarget);
+  const lastBatchDeleteTargetRef = useRef<BatchDeleteSnapshot | null>(null);
+  if (batchDeleteTarget) lastBatchDeleteTargetRef.current = batchDeleteTarget;
+  const shownBatchDeleteTarget = batchDeleteTarget ?? lastBatchDeleteTargetRef.current;
+  const batchDeleteInFlightRef = useRef(false);
+  const batchContextRef = useRef({ activeTab, isActive });
+  batchContextRef.current = { activeTab, isActive };
+
+  useEffect(() => {
+    // This page is cached by AppShell. A portal must never retain an actionable
+    // selection across hidden routes or a different workspace dataset.
+    selectionOwnerRef.current = activeTab;
+    setSelectedIds((prev) => prev.size ? new Set<string>() : prev);
+    setBatchDeleteTarget(null);
+  }, [activeTab, isActive]);
 
   // Handle deep-link URL params: ?tab=<tab>&action=add and ?tab=<tab>&q=<query>
   useEffect(() => {
@@ -223,8 +240,10 @@ export const UnifiedWorkspacePage: React.FC<{ isActive?: boolean; routeSearch?: 
         storeDrawerOpen ||
         !!previewMapStore ||
         !!deleteTarget ||
+        quickPasteOpen ||
         batchDeleteOpen;
       if (
+        isActive &&
         event.key === 'Escape' &&
         !event.defaultPrevented &&
         selectedIds.size > 0 &&
@@ -243,6 +262,8 @@ export const UnifiedWorkspacePage: React.FC<{ isActive?: boolean; routeSearch?: 
     previewMapStore,
     deleteTarget,
     batchDeleteOpen,
+    quickPasteOpen,
+    isActive,
   ]);
 
   const handleTogglePassword = useCallback((id: string) => {
@@ -434,27 +455,18 @@ export const UnifiedWorkspacePage: React.FC<{ isActive?: boolean; routeSearch?: 
     return [...result].sort((a, b) => Number(Boolean(b.favorite)) - Number(Boolean(a.favorite)));
   }, [activeTab, stores, debouncedSearch, selectedStoreType]);
 
-  // Prune selectedIds whenever visible list changes so hidden rows are never targeted
+  // Use intersection immediately, even in the render before the pruning effect.
+  // Hidden/deleted rows must never be targeted by a toolbar action.
+  const visibleSelection = useMemo(() => isActive && selectionOwnerRef.current === activeTab
+    ? pickVisibleSelection(selectedIds, activeTab === 'links' ? filteredLinks : activeTab === 'accounts' ? filteredAccounts : filteredStores)
+    : new Set<string>(), [isActive, activeTab, selectedIds, filteredLinks, filteredAccounts, filteredStores]);
   useEffect(() => {
-    const visibleIds = new Set(
-      (activeTab === 'links'
-        ? filteredLinks
-        : activeTab === 'accounts'
-        ? filteredAccounts
-        : filteredStores
-      ).map((item) => item.id)
-    );
-    setSelectedIds((prev) => {
-      if (prev.size === 0) return prev;
-      let changed = false;
-      const next = new Set<string>();
-      prev.forEach((id) => {
-        if (visibleIds.has(id)) next.add(id);
-        else changed = true;
-      });
-      return changed ? next : prev;
-    });
-  }, [activeTab, filteredLinks, filteredAccounts, filteredStores]);
+    if (selectedIds.size !== visibleSelection.size) setSelectedIds(visibleSelection);
+  }, [selectedIds, visibleSelection]);
+
+  const batchLinkTargets = useMemo(() => activeTab === 'links'
+    ? filteredLinks.filter((link) => visibleSelection.has(link.id)).map((link) => sanitizeUrl(link.link)).filter((url): url is string => Boolean(url))
+    : [], [activeTab, filteredLinks, visibleSelection]);
 
   const handleClearFilters = useCallback(() => {
     setSearch('');
@@ -480,75 +492,77 @@ export const UnifiedWorkspacePage: React.FC<{ isActive?: boolean; routeSearch?: 
         : activeTab === 'accounts'
         ? filteredAccounts
         : filteredStores;
-    if (selectedIds.size === currentList.length && currentList.length > 0) {
+    if (visibleSelection.size === currentList.length && currentList.length > 0) {
       setSelectedIds(new Set());
     } else {
       setSelectedIds(new Set(currentList.map((i) => i.id)));
     }
-  }, [activeTab, filteredLinks, filteredAccounts, filteredStores, selectedIds.size]);
+  }, [activeTab, filteredLinks, filteredAccounts, filteredStores, visibleSelection.size]);
 
 
-  const handleBatchOpenLinks = useCallback(async () => {
-    if (activeTab !== 'links' || selectedIds.size === 0) return;
-    const chosen = filteredLinks.filter((l) => selectedIds.has(l.id) && l.link?.trim());
-    if (chosen.length === 0) {
-      toast.error('Không có đường dẫn hợp lệ trong các mục đã chọn.');
-      return;
-    }
+  const handleBatchOpenLinks = useCallback(() => {
+    if (!isActive || activeTab !== 'links' || !batchLinkTargets.length) return;
     const maxTabs = 10;
-    const targets = chosen.slice(0, maxTabs);
-    let opened = 0;
-    for (const item of targets) {
-      const safeUrl = sanitizeUrl(item.link);
-      if (!safeUrl) continue;
-      const win = window.open(safeUrl, '_blank', 'noopener,noreferrer');
-      if (win) opened += 1;
+    const targets = batchLinkTargets.slice(0, maxTabs);
+    for (const safeUrl of targets) window.open(safeUrl, '_blank', 'noopener,noreferrer');
+    // With noopener/noreferrer, even an opened tab can produce null. Don't
+    // mistake that for failure or claim a confirmed count the browser won't expose.
+    if (batchLinkTargets.length > maxTabs) {
+      toast(`Đã gửi yêu cầu mở ${maxTabs} liên kết đầu tiên (giới hạn 10 tab/lần). Trình duyệt có thể chặn một số tab.`);
+    } else {
+      toast(`Đã gửi yêu cầu mở ${targets.length} liên kết. Nếu không thấy tab mới, hãy kiểm tra quyền cửa sổ bật lên.`, { id: 'batch-open' });
     }
-    if (opened === 0) {
-      toast.error('Trình duyệt đang chặn mở nhiều tab (Pop-up). Hãy cho phép Pop-up cho trang này.');
-    } else if (chosen.length > maxTabs) {
-      toast(`Đã mở ${opened}/${maxTabs} link đầu tiên (giới hạn 10 tab/lần).`, { icon: 'ℹ️' });
-    }
-  }, [activeTab, selectedIds, filteredLinks]);
+  }, [activeTab, isActive, batchLinkTargets]);
 
   const handleBatchCopy = useCallback(async () => {
-    if (selectedIds.size === 0) return;
+    if (!isActive || visibleSelection.size === 0) return;
     let lines: string[] = [];
     if (activeTab === 'stores') {
-      lines = filteredStores
-        .filter((s) => selectedIds.has(s.id))
-        .map((s) => formatStoreSummary(s));
+      lines = filteredStores.filter((s) => visibleSelection.has(s.id)).map((s) => formatStoreSummary(s));
     } else if (activeTab === 'links') {
-      lines = filteredLinks
-        .filter((l) => selectedIds.has(l.id))
-        .map((l) => `• ${l.hangMuc}: ${l.link}${l.note ? ` (${l.note})` : ''}`);
+      lines = filteredLinks.filter((l) => visibleSelection.has(l.id)).map((l) => `• ${l.hangMuc}: ${l.link}${l.note ? ` (${l.note})` : ''}`);
     } else {
-      lines = filteredAccounts
-        .filter((a) => selectedIds.has(a.id))
-        .map((a) => `• ${a.software} - TK: ${a.username}${a.link ? ` (${a.link})` : ''}`);
+      lines = filteredAccounts.filter((a) => visibleSelection.has(a.id)).map((a) => `• ${a.software} - TK: ${a.username}${a.link ? ` (${a.link})` : ''}`);
     }
     if (lines.length === 0) return;
     try {
       await navigator.clipboard.writeText(lines.join('\n'));
-      toast.success(`Đã sao chép ${lines.length} mục đã chọn (sẵn sàng dán Zalo/Email)!`, {
-        id: 'batch-copy',
-      });
+      toast.success(`Đã sao chép ${lines.length} mục đã chọn (sẵn sàng dán Zalo/Email)!`, { id: 'batch-copy' });
     } catch {
       toast.error('Trình duyệt từ chối quyền sao chép.');
     }
-  }, [selectedIds, activeTab, filteredStores, filteredLinks, filteredAccounts]);
+  }, [isActive, visibleSelection, activeTab, filteredStores, filteredLinks, filteredAccounts]);
+
+  const handleRequestBatchDelete = useCallback(() => {
+    if (!isActive || batchDeleteInFlightRef.current) return;
+    setBatchDeleteTarget(snapshotBatchDelete(activeTab, visibleSelection));
+  }, [activeTab, visibleSelection, isActive]);
 
   const handleConfirmBatchDelete = useCallback(async () => {
-    if (selectedIds.size === 0) return;
+    if (batchDeleteInFlightRef.current) return;
+    const target = batchDeleteTarget;
+    if (!isCurrentBatchDelete(target, activeTab, visibleSelection, isActive)) {
+      setBatchDeleteTarget(null);
+      toast.error('Danh sách đã chọn đã thay đổi. Vui lòng chọn và xác nhận lại.');
+      return;
+    }
+    batchDeleteInFlightRef.current = true;
     try {
-      await deleteBatchItems(activeTab, Array.from(selectedIds));
-      setSelectedIds(new Set());
-      setBatchDeleteOpen(false);
+      await deleteBatchItems(target.tab, [...target.ids]);
+      // A late save from an older tab must not clear another tab's selection.
+      const context = batchContextRef.current;
+      if (context.isActive && context.activeTab === target.tab) {
+        const deletedIds = new Set(target.ids);
+        setSelectedIds((prev) => new Set([...prev].filter((id) => !deletedIds.has(id))));
+      }
+      setBatchDeleteTarget(null);
     } catch (err) {
       console.error('Lỗi khi xóa hàng loạt:', err);
       toast.error('Lỗi khi xóa hàng loạt các mục');
+    } finally {
+      batchDeleteInFlightRef.current = false;
     }
-  }, [selectedIds, activeTab, deleteBatchItems]);
+  }, [batchDeleteTarget, activeTab, visibleSelection, isActive, deleteBatchItems]);
 
   const handleOpenAdd = useCallback(() => {
     if (activeTab === 'links') {
@@ -690,7 +704,7 @@ export const UnifiedWorkspacePage: React.FC<{ isActive?: boolean; routeSearch?: 
               filteredLinks={filteredLinks}
               filteredAccounts={filteredAccounts}
               filteredStores={filteredStores}
-              selectedIds={selectedIds}
+              selectedIds={visibleSelection}
               onToggleSelect={handleToggleSelect}
               onSelectAll={handleSelectAll}
               draggedId={draggedId}
@@ -805,13 +819,14 @@ export const UnifiedWorkspacePage: React.FC<{ isActive?: boolean; routeSearch?: 
           description={`Bạn có chắc chắn muốn xóa "${deleteTarget?.label}"? Thao tác này không thể hoàn tác.`}
         />
 
-        <BatchActionBar
-          selectedCount={selectedIds.size}
+        {isActive && <BatchActionBar
+          selectedCount={visibleSelection.size}
+          openCount={Math.min(10, batchLinkTargets.length)}
           onBatchCopy={handleBatchCopy}
           onBatchOpenLinks={activeTab === 'links' ? handleBatchOpenLinks : undefined}
-          onBatchDelete={() => setBatchDeleteOpen(true)}
+          onBatchDelete={handleRequestBatchDelete}
           onClearSelection={() => setSelectedIds(new Set())}
-        />
+        />}
 
         {(!!previewMapStore || hasOpenedMapPreview) && (
           <ErrorBoundary compact fallbackTitle="Bản đồ xem nhanh gặp sự cố">
@@ -842,12 +857,12 @@ export const UnifiedWorkspacePage: React.FC<{ isActive?: boolean; routeSearch?: 
         )}
 
         <ConfirmDeleteDialog
-          isOpen={batchDeleteOpen}
-          onClose={() => setBatchDeleteOpen(false)}
+          isOpen={isActive && batchDeleteOpen}
+          onClose={() => setBatchDeleteTarget(null)}
           onConfirm={handleConfirmBatchDelete}
-          title={`Xóa hàng loạt ${selectedIds.size} mục?`}
-          description={`Bạn có chắc chắn muốn xóa ${selectedIds.size} mục đã chọn trong bảng ${
-            activeTab === 'links' ? 'Links' : activeTab === 'accounts' ? 'Tài khoản' : 'Cửa hàng'
+          title={`Xóa hàng loạt ${shownBatchDeleteTarget?.ids.length ?? 0} mục?`}
+          description={`Bạn có chắc chắn muốn xóa ${shownBatchDeleteTarget?.ids.length ?? 0} mục đã chọn trong bảng ${
+            shownBatchDeleteTarget?.tab === 'links' ? 'Links' : shownBatchDeleteTarget?.tab === 'accounts' ? 'Tài khoản' : 'Cửa hàng'
           }? Thao tác này không thể hoàn tác.`}
         />
       </div>

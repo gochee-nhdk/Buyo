@@ -343,7 +343,7 @@ export const AppleDateTimePicker: React.FC<AppleDateTimePickerProps> = ({
 
       {/* 3. Unified Apple 2027 Borderless Time Pill & Done Action Bar */}
       <div className={APPLE_CALENDAR_FOOTER_CLASS}>
-        <div className="h-9 px-2.5 rounded-[12px] bg-[#f2f2f7] dark:bg-[#2c2c2e] flex items-center">
+        <div className="h-9 px-2.5 rounded-[12px] bg-[#f2f2f7] dark:bg-[#2c2c2e] flex items-center apple-input-focus">
           <SFClock size={13.5} className="text-[#0071e3] dark:text-[#4da6ff] mr-1.5 shrink-0" />
 
           <input

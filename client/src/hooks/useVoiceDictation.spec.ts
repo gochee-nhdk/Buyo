@@ -34,6 +34,12 @@ describe('useVoiceDictation Vietnamese-first engine, encrypted key pool & flush-
     ).toBe('Ghi chú: giao sáng\nNhận đủ');
   });
 
+  it('does not split prices, decimals, domains or URLs during punctuation normalization', () => {
+    expect(applyVietnameseSpokenPunctuation('giá 36.900 đ tại https://example.com/po?a=1', 'vi-VN'))
+      .toBe('Giá 36.900 đ tại https://example.com/po?a=1');
+    expect(applyVietnameseSpokenPunctuation('https://example.com', 'vi-VN')).toBe('https://example.com');
+  });
+
   it('normalizes Vietnamese diacritics and đ/Đ cleanly for overlap matching', () => {
     expect(normalizeVietnameseForOverlap('Đơn hàng nước chấm, PO-01!')).toBe('don hang nuoc cham po 01');
     expect(normalizeVietnameseForOverlap('đặt hàng ngày mai.')).toBe('dat hang ngay mai');

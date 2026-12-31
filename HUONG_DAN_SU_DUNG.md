@@ -112,7 +112,7 @@ Nhấn **`Alt + N`** (hoặc `Ctrl + J`) ở bất kỳ màn hình nào để m�
 ### Tách biệt Ảnh (Thiết bị / Camera) và Đính kèm tệp
 - **Nút Ảnh:** Cho phép chọn một trong hai thao tác:
   - **Chọn ảnh từ thiết bị:** Tải ảnh PNG, JPG, WebP từ máy tính hoặc thư viện ảnh điện thoại.
-  - **Chụp hình:** Mở trực tiếp Camera thiết bị ngay trong cửa sổ ghi chú để chụp hóa đơn, bảng giá, chứng từ. Ảnh chụp được xử lý và lưu 100% cục bộ trong IndexedDB, không tải lên máy chủ Buyo.
+  - **Chụp hình:** Mở Camera với khung lớn tự thích ứng theo màn hình, giữ toàn bộ khung ảnh. Chờ camera sẵn sàng, bấm chụp, chọn **Chụp lại** hoặc **Chèn vào ghi chú**; nếu lưu thất bại ảnh xem trước vẫn được giữ để thử lại. Ảnh chụp được xử lý và lưu 100% cục bộ trong IndexedDB, không tải lên máy chủ Buyo.
 - **Nút Đính kèm tệp:** Dùng riêng để đính kèm tài liệu (PDF, Word, Excel, PowerPoint, ZIP...). Bạn vẫn có thể dán ảnh nhanh bằng `Ctrl + V` hoặc kéo-thả tệp trực tiếp vào vùng soạn thảo.
 
 ### Chuyển giọng nói thành văn bản (Talk-to-Text)
@@ -120,6 +120,7 @@ Nhấn **`Alt + N`** (hoặc `Ctrl + J`) ở bất kỳ màn hình nào để m�
 - **2 cơ chế linh hoạt:**
   - **Nhận diện trực tiếp (Web Speech API):** Hiển thị chữ khi bạn đang nói; tùy trình duyệt/hệ điều hành, nhận dạng có thể sử dụng dịch vụ trực tuyến.
   - **Nhận diện AI đa nhà cung cấp (Google Gemini 4 Helium, OpenAI Whisper, Groq Whisper):** Khi cần độ chính xác cao hơn hoặc trên trình duyệt không hỗ trợ Web Speech API, âm thanh được ghi và gửi phi trạng thái qua `/api/ai/transcribe-audio` tới khóa AI có hỗ trợ giọng nói để chuyển thành văn bản sạch dấu câu, sau đó chèn thẳng vào vị trí con trỏ.
+- Bấm **Dừng** để hoàn tất đoạn ghi, sau đó đổi ngôn ngữ hoặc chế độ (**Tức thì** / **AI Chuẩn**) và bấm **Bắt đầu**. Chế độ đa ngôn ngữ tự động dùng AI nếu có khóa phù hợp. Khi **Hủy**, đóng hoặc chuyển ghi chú/chế độ, bản ghi chưa gửi bị hủy và micro được giải phóng. Chế độ AI giới hạn 5 phút mỗi đoạn hoặc khi đạt giới hạn dung lượng.
 - Bạn luôn có thể cấp hoặc thu hồi quyền Camera/Microphone bất kỳ lúc nào trong phần cài đặt quyền của trình duyệt.
 
 ### Nền ghi chú (8 kiểu nền sáng tạo)
@@ -139,7 +140,7 @@ Nhấn **`Alt + N`** (hoặc `Ctrl + J`) ở bất kỳ màn hình nào để m�
 
 ## 10. 🔍 Live Text OCR & Trình sửa ảnh Apple Pro Studio
 
-- **Live Text OCR (Neural OCR cục bộ v18):** Ngay khi bạn chọn ảnh, chụp hình bằng Camera Studio hoặc dán `Ctrl + V`, Buyo tự động quét chữ ngầm ngay trên trình duyệt bằng bộ máy **ONNX Runtime Web tự lưu trữ (`/ocr/ort/`, PP-OCRv5 DBNet 2 cực sáng/tối + SVTR/CRNN)** trong Web Worker riêng (tải mô hình dự phòng đa mirror một lần và lưu cache cục bộ tại `buyo-neural-ocr-models-v2`, bắt trọn cả chữ trắng trên nền tối/ảnh chụp, nút màu và taskbar tối màu, căn chỉnh tọa độ từ chuẩn theo **CTC timestep**, quét và mở lại từ cache khi có sẵn; thời gian và độ chính xác phụ thuộc ảnh và thiết bị mà không tải ảnh lên máy chủ). Nếu có khóa AI, Buyo tinh chỉnh dấu tiếng Việt chạy ngầm chỉ bằng mảng văn bản JSON (~1-3KB, không gửi ảnh). Khi xem ảnh, thanh công cụ nổi Apple 2027 tối giản chỉ gồm biểu tượng tròn chuẩn 1:1 cho phép bạn bật/tắt **Hiện vùng chữ**, **Sao chép tất cả**, **Chèn vào ghi chú**, **Quét lại**, mở **Bảng văn bản & thực thể** (có số đếm góc), nhấp đúp sao chép từng dòng, hoặc bôi đen chữ để dùng thanh nổi **Sao chép / Chèn ghi chú / Mở liên kết / Gọi số / Gửi email**.
+- **Live Text OCR cục bộ (cache v19):** Khi chèn hoặc dán ảnh, Buyo ưu tiên `Tesseract.js` WASM với tiếng Việt và tiếng Anh (`vie+eng`), quét cả chữ sáng/tối khi cần và cập nhật vùng chữ theo từng lượt; `TextDetector` chỉ xem trước khi có hỗ trợ. Neural OCR `onnxruntime-web` tại `/ocr/ort/` chỉ được bật khi model và từ điển tiếng Việt đạt kiểm tra. Quét mặc định không gửi ảnh/chữ đến nhà cung cấp AI. Mở **Bảng văn bản & thực thể** và tự chọn **Gửi ảnh đến AI** để bổ sung vùng chữ còn thiếu (khung chữ AI ước lượng) hoặc **Gửi chữ sửa dấu** chỉ gửi các dòng chưa chắc chắn, không gửi ảnh. Bạn vẫn có thể bật/tắt **Hiện vùng chữ**, **Sao chép tất cả**, **Chèn vào ghi chú**, **Quét lại**, nhấp đúp sao chép từng dòng và chọn chữ để dùng thao tác thông minh. Độ chính xác/thời gian phụ thuộc chất lượng ảnh, thiết bị và cache; luôn rà soát nội dung.
 - **Trình sửa ảnh Apple Pro Studio:** Bấm phím `E` khi đang xem ảnh để chú thích bằng bút vẽ, dạ quang, hình học, mũi tên, hộp chữ tiếng Việt Telex/VNI chuẩn xác, cắt (Crop) hoặc xoay ảnh 90° ở độ nét Retina 2×.
 
 ---
@@ -193,7 +194,7 @@ Vào **Cài đặt → Sao lưu**:
 ## 15. 📊 Nạp & Xuất bảng tính Excel (`.xlsx`) & Giao diện Sáng / Tối
 
 - **Nhập / Xuất Excel:** Bấm nút **Nhập / Xuất dữ liệu Excel** ở thanh bên (hoặc trong **Quản lý PO**) để nhập dữ liệu từ Excel hoặc xuất báo cáo chuẩn Apple HIG (có tùy chọn ẩn mật khẩu thành `••••••••`, tự động gắn logo Hồ sơ doanh nghiệp và kèm cột **Dự án / Thư mục** cho bảng PO).
-- **Tùy chỉnh giao diện:** Vào **Cài đặt → Giao diện** để chuyển đổi giữa **Sáng**, **Tối**, **Tự động theo giờ** hoặc **Theo hệ thống**, cùng tùy chọn giảm chuyển động cho máy cấu hình thấp.
+- **Tùy chỉnh giao diện:** Vào **Cài đặt → Giao diện** để chuyển đổi giữa **Sáng**, **Tối**, **Tự động theo giờ** hoặc **Theo hệ thống**, cùng Chế độ máy yếu và tùy chọn tôn trọng giảm chuyển động của hệ thống (mặc định tắt).
 
 ---
 

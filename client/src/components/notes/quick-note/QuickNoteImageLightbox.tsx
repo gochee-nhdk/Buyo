@@ -145,6 +145,12 @@ export const QuickNoteImageLightbox: React.FC<QuickNoteImageLightboxProps> = ({
   onCopyOcrSnippet,
   hiddenZaloPhones,
 }) => {
+  const [aiRequest, setAiRequest] = React.useState<{ imageId: string; imageUrl: string; mode: 'text' | 'image'; token: number }>();
+  const aiTokenRef = React.useRef(0);
+  React.useEffect(() => setAiRequest(undefined), [activeImg.id, activeImg.url]);
+  const requestAiScan = (mode: 'text' | 'image') => {
+    setAiRequest({ imageId: activeImg.id, imageUrl: activeImg.url, mode, token: ++aiTokenRef.current });
+  };
   const liveTextHasText = liveTextStatus.fullText.trim().length > 0;
   const liveTextInteractive = liveTextEnabled && liveTextHasText;
   const liveTextScanning = liveTextStatus.state === 'scanning';
@@ -156,7 +162,7 @@ export const QuickNoteImageLightbox: React.FC<QuickNoteImageLightboxProps> = ({
     : liveTextError
     ? liveTextStatus.error || 'Lỗi nhận diện chữ'
     : liveTextRefining
-    ? `Đã nhận diện · ${liveTextStatus.lineCount} dòng · Tinh chỉnh dấu...`
+    ? `Đã nhận diện · ${liveTextStatus.lineCount} dòng · Đang bổ sung...`
     : liveTextHasText
     ? typeof liveTextStatus.latencyMs === 'number' && liveTextStatus.latencyMs > 0
       ? `Đã nhận diện · ${liveTextStatus.lineCount} dòng · ${liveTextStatus.latencyMs}ms`
@@ -344,10 +350,7 @@ export const QuickNoteImageLightbox: React.FC<QuickNoteImageLightboxProps> = ({
           {/* 6. Delete Image */}
           <button
             type="button"
-            onClick={() => {
-              onDeleteImage(activeImg.id, activeImg.url);
-              onClose();
-            }}
+            onClick={() => onDeleteImage(activeImg.id, activeImg.url)}
             aria-label="Xóa ảnh khỏi ghi chú"
             className="aspect-square shrink-0 w-11 h-11 sm:w-9 sm:h-9 p-0 rounded-full flex items-center justify-center text-white/75 hover:text-[#FF453A] hover:bg-[#FF453A]/15 active:bg-[#FF453A]/25 active:scale-90 transition-[transform,background-color,color] duration-popover ease-spring hover:scale-105 touch-manipulation cursor-pointer"
             title="Xóa ảnh khỏi ghi chú"
@@ -466,6 +469,7 @@ export const QuickNoteImageLightbox: React.FC<QuickNoteImageLightboxProps> = ({
                   enabled={liveTextEnabled}
                   highlightAll={liveTextHighlightAll}
                   retryToken={liveTextRetryToken}
+                  aiRequest={aiRequest}
                   onStatusChange={onLiveTextStatusChange}
                   onInsertText={hasActiveNote ? (txt) => onInsertOcrIntoActiveNote(txt) : undefined}
                 />
@@ -513,7 +517,8 @@ export const QuickNoteImageLightbox: React.FC<QuickNoteImageLightboxProps> = ({
               onCopyAllText={() => onCopyAllText()}
               onCopyTabularText={onCopyTabularText}
               onInsertIntoActiveNote={onInsertOcrIntoActiveNote}
-              onRetryScan={onRetryLiveText}
+              onRetryScan={() => { setAiRequest(undefined); onRetryLiveText(); }}
+              onAiScan={requestAiScan}
               onClose={() => onSetShowOcrPanel(false)}
             />
           </React.Suspense>
