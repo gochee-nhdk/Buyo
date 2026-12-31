@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const CLIENT_DIR = path.resolve(import.meta.dirname, '..');
-const CONCURRENCY = Math.max(2, Math.min(os.availableParallelism?.() ?? os.cpus().length, 6));
+const CONCURRENCY = Math.max(1, Math.min(os.availableParallelism?.() ?? os.cpus().length, 6));
 const SUITE_TIMEOUT_MS = 120_000;
 
 // Discover all standalone tests so newly added files cannot silently escape CI.
@@ -23,6 +23,12 @@ function findSuites(dir) {
 }
 const SUITES = findSuites(path.join(CLIENT_DIR, 'src')).sort();
 if (SUITES.length === 0) throw new Error('No standalone tests discovered');
+
+// Wall-clock benchmarks must not compete with test worker startup, crypto
+// or GC. The exact same suite and time threshold still block release on failure.
+const ISOLATED_TIMING_SUITES = new Set([
+  path.join('src', 'components', 'notes', 'quick-note', 'noteMarkdown.test.ts'),
+]);
 
 function runSuite(suite) {
   return new Promise((resolve) => {
@@ -56,21 +62,29 @@ function runSuite(suite) {
 
 async function main() {
   const startedAt = Date.now();
-  const queue = [...SUITES];
+  const queue = SUITES.filter(suite => !ISOLATED_TIMING_SUITES.has(suite));
   const results = [];
+
+  const runAndReport = async (suite) => {
+    const res = await runSuite(suite);
+    results.push(res);
+    const badge = res.code === 0 ? 'PASS' : 'FAIL';
+    console.log(`[${badge}] ${res.suite} (${res.ms}ms)`);
+    if (res.code !== 0) {
+      if (res.stdout.trim()) console.error(res.stdout);
+      if (res.stderr.trim()) console.error(res.stderr);
+    }
+  };
+
+  for (const suite of SUITES.filter(suite => ISOLATED_TIMING_SUITES.has(suite))) {
+    await runAndReport(suite);
+  }
 
   const workers = Array.from({ length: Math.min(CONCURRENCY, queue.length) }, async () => {
     while (queue.length > 0) {
       const suite = queue.shift();
       if (!suite) break;
-      const res = await runSuite(suite);
-      results.push(res);
-      const badge = res.code === 0 ? 'PASS' : 'FAIL';
-      console.log(`[${badge}] ${res.suite} (${res.ms}ms)`);
-      if (res.code !== 0) {
-        if (res.stdout.trim()) console.error(res.stdout);
-        if (res.stderr.trim()) console.error(res.stderr);
-      }
+      await runAndReport(suite);
     }
   });
 

@@ -96,6 +96,18 @@ async function run() {
   assert.equal(isNewerBuildAvailable('build-v1', null), false);
   assert.equal(isNewerBuildAvailable('build-v1', BUILD_ID_PLACEHOLDER), false);
 
+  // 9. The update-ready toast must rotate from first paint, not only after
+  // confirmation; stable unkeyed markup prevents restarting the CSS animation.
+  const appSource = fs.readFileSync(path.join(clientRoot, 'src/app/App.tsx'), 'utf8');
+  const css = fs.readFileSync(path.join(clientRoot, 'src/index.css'), 'utf8');
+  const toastSource = appSource.slice(appSource.indexOf('function UpdateAvailableToast('), appSource.indexOf('function ServiceWorkerUpdater('));
+  assert.match(toastSource, /aria-hidden="true"\s+className="apple-continuous-spin w-\[15px\] h-\[15px\] shrink-0"/);
+  assert.doesNotMatch(toastSource, /isUpdating\s*\?[^\n]*apple-continuous-spin/);
+  assert.doesNotMatch(toastSource, /key=\{isUpdating\}/);
+  assert.match(toastSource, /isUpdating \? 'Đang cập nhật Buyo\.\.\.' : 'Bản cập nhật mới'/);
+  assert.match(css, /\.apple-continuous-spin\s*\{[^}]*animation:\s*appleContinuousSpin 0\.78s linear infinite !important;[^}]*animation-play-state:\s*running !important;/s);
+  assert.match(css, /@keyframes appleContinuousSpin[\s\S]*?rotate\(0deg\)[\s\S]*?rotate\(360deg\)/);
+
   console.log('✅ swUpdate.test.ts: all Service Worker update lifecycle assertions passed');
 }
 

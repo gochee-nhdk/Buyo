@@ -85,7 +85,7 @@ Please do not open a public GitHub issue for security vulnerabilities. Report pr
 
 The application checks available storage as an advisory preflight, waits for IndexedDB transaction outcomes, avoids unnecessary full rewrites after an aborted transaction and distinguishes recovery failures from verified recovery. Backup settings and credentials are opt-in on import; retain the original encrypted backup until restoration and integrity checks succeed.
 
-Reminder email delivery is tracked separately from reminder completion; unknown delivery outcomes must not trigger automatic replay. App-shell cache updates retain the active/previous build and exclude large OCR model binaries from startup precaching.
+Reminder email delivery is tracked separately from reminder completion; unknown delivery outcomes must not trigger automatic replay. App-shell cache updates retain the active/previous build and exclude large OCR model binaries from startup precaching. The continuously rotating update-toast icon is local presentation only; it does not trigger a reload or transmit data.
 
 ### Note attachment identity and local preview
 The local Office preview dispatcher uses the same format recognition as the validation engine; no macro or document-embedded code is executed. Preview and workbook-worker caches are keyed by complete content digest (or unique in-memory buffer identity when Web Crypto is absent), not filename plus length or a partial digest. Inline raster image occurrences carry independent IDs; undecodable or unsafe vector content remains downloadable original-only. Document-card removal must not directly delete shared content-addressed blobs. Older corrupted content cannot be reconstructed from unrelated attachments.
