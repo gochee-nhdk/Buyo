@@ -70,7 +70,7 @@ import {
   EMPTY_PO_NUMBER_FILTER,
   getPoNumericBounds,
   hasActivePoNumberFilter,
-  matchesPoNumberFilter,
+  createPoNumberMatcher,
   type PONumberFilterState,
 } from './poNumberFilterUtils';
 
@@ -963,8 +963,8 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
   }, [folderScopedRows, todayISO]);
 
   const poSeriesBuckets = useMemo(
-    () => buildPoSeriesBuckets(folderScopedRows.map((r) => r.cleanPoNumber)),
-    [folderScopedRows]
+    () => buildPoSeriesBuckets(folderScopedRows.map((r) => r.cleanPoNumber), poNumberFilter.prefix),
+    [folderScopedRows, poNumberFilter.prefix]
   );
 
   const poNumericBounds = useMemo(
@@ -1049,6 +1049,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
     const next7ISO = addDaysToISO(todayISO, 7);
     const monthPrefix = todayISO.slice(0, 7);
 
+    const poNumberMatcher = isPoNumberFiltered ? createPoNumberMatcher(poNumberFilter) : null;
     const matched = folderScopedRows.filter((row) => {
       const { po, status: st } = row;
       if (deferredActiveTab === 'action_needed' && (st === 'received' || (!row.isPending && !po.needsReview && po.confidence >= 0.85))) return false;
@@ -1081,7 +1082,7 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
       if (statusFilters.length > 0 && !statusFilters.includes(st)) return false;
       if (checkFilter === 'checked_unreceived' && (!row.isPending || !po.unreceivedCheckedAt)) return false;
       if (checkFilter === 'unchecked' && (!row.isPending || Boolean(po.unreceivedCheckedAt))) return false;
-      if (isPoNumberFiltered && !matchesPoNumberFilter(row.cleanPoNumber, Boolean(po.note?.trim() || po.trackingNote?.trim()), poNumberFilter)) return false;
+      if (poNumberMatcher && !poNumberMatcher(row.cleanPoNumber, Boolean(po.note?.trim() || po.trackingNote?.trim()))) return false;
 
       if (!q) return true;
       return row.searchBlob.includes(q) || (Boolean(qStripped) && row.searchBlob.includes(qStripped));
@@ -2435,108 +2436,113 @@ export const PurchaseOrdersPage: React.FC<PurchaseOrdersPageProps> = React.memo(
           <div className="p-10 text-center text-[13.5px] text-[#6e6e73] dark:text-[#a1a1a6]">
             Đang tải danh sách đơn mua hàng...
           </div>
-        ) : filteredOrders.length === 0 ? (
-          <div className="p-12 text-center animate-in fade-in duration-popover">
-            <div className="w-12 h-12 rounded-2xl bg-[#0071e3]/10 text-[#0071e3] dark:text-[#4da6ff] flex items-center justify-center mx-auto">
-              <SFShippingboxFill size={22} />
-            </div>
-            <h3 className="mt-3 text-[15px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
-              {orders.length === 0
-                ? 'Chưa có đơn mua hàng nào'
-                : 'Không tìm thấy đơn PO phù hợp'}
-            </h3>
-            <p className="mt-1 text-[13px] text-[#6e6e73] dark:text-[#a1a1a6] max-w-md mx-auto">
-              {orders.length === 0
-                ? 'Kéo thả hàng loạt file PO (PDF hoặc ảnh chụp) vào khung phía trên để tự động trích xuất và bật nhắc ngày giao hàng.'
-                : 'Thử đổi bộ lọc trạng thái hoặc nhập từ khoá khác (số PO, tên NCC, mã hàng, barcode).'}
-            </p>
-            {activeColumnFilterCount > 0 && (
-              <Button
-                variant="primary"
-                size="sm"
-                onClick={resetColumnFilters}
-                className="mt-4 h-[36px] px-4 rounded-full text-[12.5px] font-semibold"
-                icon={<SFXmark size={10} />}
-              >
-                Đặt lại bộ lọc cột
-              </Button>
-            )}
-          </div>
         ) : (
           <>
-            <div className={viewMode === 'list' ? undefined : 'hidden'}>
-              <POListSection
-                isDesktop={isDesktop}
-                visibleRows={visibleRows}
-                totalFilteredCount={filteredRows.length}
-                hasMoreRows={hasMoreRows}
-                pageSize={PO_PAGE_SIZE}
-                loadMoreRef={loadMoreRef}
-                checkedIds={checkedIds}
-                visibleCheckedCount={visibleCheckedIds.length}
-                quickBusyId={quickBusyId}
-                allVisibleChecked={allVisibleChecked}
-                someVisibleChecked={someVisibleChecked}
-                openPopover={openPopover}
-                sortKey={sortKey}
-                sortDir={sortDir}
-                vendorFilter={vendorFilter}
-                datePreset={datePreset}
-                dateFrom={dateFrom}
-                dateTo={dateTo}
-                amountTier={amountTier}
-                statusFilters={statusFilters}
-                checkFilter={checkFilter}
-                isPoNumberFiltered={isPoNumberFiltered}
-                onToggleCheckAll={handleToggleCheckAll}
-                onOpenColumnPopover={handleOpenColumnPopover}
-                onSelectPo={handleSelectPo}
-                onToggleCheck={handleToggleCheck}
-                onDragStartPO={handleDragStartPO}
-                onQuickMarkReceived={handleQuickMarkReceived}
-                onToggleUnreceivedChecked={handleToggleUnreceivedChecked}
-                onLoadMoreRows={handleLoadMoreRows}
-              />
-            </div>
-            {hasMountedSupplier && (
-              <div className={viewMode === 'supplier' ? undefined : 'hidden'}>
-                <POSupplierSection
-                  isDesktop={isDesktop}
-                  visibleSupplierGroups={visibleSupplierGroups}
-                  totalSupplierCount={supplierGroups.length}
-                  hasMoreGroups={hasMoreGroups}
-                  groupPageSize={SUPPLIER_GROUP_PAGE_SIZE}
-                  loadMoreGroupsRef={loadMoreGroupsRef}
-                  checkedIds={checkedIds}
-                  visibleCheckedCount={visibleCheckedIds.length}
-                  totalFilteredCount={filteredRows.length}
-                  quickBusyId={quickBusyId}
-                  allVisibleChecked={allVisibleChecked}
-                  someVisibleChecked={someVisibleChecked}
-                  openPopover={openPopover}
-                  sortKey={sortKey}
-                  sortDir={sortDir}
-                  branchFilter={branchFilter}
-                  datePreset={datePreset}
-                  dateFrom={dateFrom}
-                  dateTo={dateTo}
-                  amountTier={amountTier}
-                  statusFilters={statusFilters}
-                  checkFilter={checkFilter}
-                  isPoNumberFiltered={isPoNumberFiltered}
-                  formatVND={formatVND}
-                  isVendorGroupExpanded={isVendorGroupExpanded}
-                  onToggleCheckAll={handleToggleCheckAll}
-                  onOpenColumnPopover={handleOpenColumnPopover}
-                  onToggleVendorGroup={handleToggleVendorGroup}
-                  onCopySupplierZalo={handleCopySupplierZalo}
-                  onSelectPo={handleSelectPo}
-                  onToggleCheck={handleToggleCheck}
-                  onDragStartPO={handleDragStartPO}
-                  onQuickMarkReceived={handleQuickMarkReceived}
-                  onToggleUnreceivedChecked={handleToggleUnreceivedChecked}
-                  onLoadMoreGroups={handleLoadMoreGroups}
-                />
+            {orders.length > 0 && (
+              <>
+                <div className={viewMode === 'list' ? undefined : 'hidden'}>
+                  <POListSection
+                    isDesktop={isDesktop}
+                    visibleRows={visibleRows}
+                    totalFilteredCount={filteredRows.length}
+                    hasMoreRows={hasMoreRows}
+                    pageSize={PO_PAGE_SIZE}
+                    loadMoreRef={loadMoreRef}
+                    checkedIds={checkedIds}
+                    visibleCheckedCount={visibleCheckedIds.length}
+                    quickBusyId={quickBusyId}
+                    allVisibleChecked={allVisibleChecked}
+                    someVisibleChecked={someVisibleChecked}
+                    openPopover={openPopover}
+                    sortKey={sortKey}
+                    sortDir={sortDir}
+                    vendorFilter={vendorFilter}
+                    datePreset={datePreset}
+                    dateFrom={dateFrom}
+                    dateTo={dateTo}
+                    amountTier={amountTier}
+                    statusFilters={statusFilters}
+                    checkFilter={checkFilter}
+                    isPoNumberFiltered={isPoNumberFiltered}
+                    onToggleCheckAll={handleToggleCheckAll}
+                    onOpenColumnPopover={handleOpenColumnPopover}
+                    onSelectPo={handleSelectPo}
+                    onToggleCheck={handleToggleCheck}
+                    onDragStartPO={handleDragStartPO}
+                    onQuickMarkReceived={handleQuickMarkReceived}
+                    onToggleUnreceivedChecked={handleToggleUnreceivedChecked}
+                    onLoadMoreRows={handleLoadMoreRows}
+                  />
+                </div>
+                {hasMountedSupplier && (
+                  <div className={viewMode === 'supplier' ? undefined : 'hidden'}>
+                    <POSupplierSection
+                      isDesktop={isDesktop}
+                      visibleSupplierGroups={visibleSupplierGroups}
+                      totalSupplierCount={supplierGroups.length}
+                      hasMoreGroups={hasMoreGroups}
+                      groupPageSize={SUPPLIER_GROUP_PAGE_SIZE}
+                      loadMoreGroupsRef={loadMoreGroupsRef}
+                      checkedIds={checkedIds}
+                      visibleCheckedCount={visibleCheckedIds.length}
+                      totalFilteredCount={filteredRows.length}
+                      quickBusyId={quickBusyId}
+                      allVisibleChecked={allVisibleChecked}
+                      someVisibleChecked={someVisibleChecked}
+                      openPopover={openPopover}
+                      sortKey={sortKey}
+                      sortDir={sortDir}
+                      branchFilter={branchFilter}
+                      datePreset={datePreset}
+                      dateFrom={dateFrom}
+                      dateTo={dateTo}
+                      amountTier={amountTier}
+                      statusFilters={statusFilters}
+                      checkFilter={checkFilter}
+                      isPoNumberFiltered={isPoNumberFiltered}
+                      formatVND={formatVND}
+                      isVendorGroupExpanded={isVendorGroupExpanded}
+                      onToggleCheckAll={handleToggleCheckAll}
+                      onOpenColumnPopover={handleOpenColumnPopover}
+                      onToggleVendorGroup={handleToggleVendorGroup}
+                      onCopySupplierZalo={handleCopySupplierZalo}
+                      onSelectPo={handleSelectPo}
+                      onToggleCheck={handleToggleCheck}
+                      onDragStartPO={handleDragStartPO}
+                      onQuickMarkReceived={handleQuickMarkReceived}
+                      onToggleUnreceivedChecked={handleToggleUnreceivedChecked}
+                      onLoadMoreGroups={handleLoadMoreGroups}
+                    />
+                  </div>
+                )}
+              </>
+            )}
+            {filteredOrders.length === 0 && (
+              <div className="p-12 text-center animate-in fade-in duration-popover">
+                <div className="w-12 h-12 rounded-2xl bg-[#0071e3]/10 text-[#0071e3] dark:text-[#4da6ff] flex items-center justify-center mx-auto">
+                  <SFShippingboxFill size={22} />
+                </div>
+                <h3 className="mt-3 text-[15px] font-semibold text-[#1d1d1f] dark:text-[#f5f5f7]">
+                  {orders.length === 0
+                    ? 'Chưa có đơn mua hàng nào'
+                    : 'Không tìm thấy đơn PO phù hợp'}
+                </h3>
+                <p className="mt-1 text-[13px] text-[#6e6e73] dark:text-[#a1a1a6] max-w-md mx-auto">
+                  {orders.length === 0
+                    ? 'Kéo thả hàng loạt file PO (PDF hoặc ảnh chụp) vào khung phía trên để tự động trích xuất và bật nhắc ngày giao hàng.'
+                    : 'Thử đổi bộ lọc trạng thái hoặc nhập từ khoá khác (số PO, tên NCC, mã hàng, barcode).'}
+                </p>
+                {activeColumnFilterCount > 0 && (
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    onClick={resetColumnFilters}
+                    className="mt-4 h-[36px] px-4 rounded-full text-[12.5px] font-semibold"
+                    icon={<SFXmark size={10} />}
+                  >
+                    Đặt lại bộ lọc cột
+                  </Button>
+                )}
               </div>
             )}
           </>

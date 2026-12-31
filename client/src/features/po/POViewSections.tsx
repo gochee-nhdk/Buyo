@@ -72,10 +72,11 @@ const POColumnHeaderButton: React.FC<POColumnHeaderButtonProps> = ({
     <button
       type="button"
       data-po-filter-trigger="true"
+      aria-haspopup="dialog"
       onClick={(e) => onOpen(e, popoverKey)}
       aria-expanded={openPopover === popoverKey}
       className={cn(
-        'inline-flex items-center gap-1.5 py-1 px-2 rounded-[9px] font-bold transition-[background-color,color,transform] duration-micro ease-spring active:scale-[0.97] cursor-pointer',
+        'inline-flex items-center gap-1.5 py-1 px-2 rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-macos-blue/50 font-bold transition-[background-color,color,transform] duration-micro ease-spring active:scale-[0.97] cursor-pointer',
         align === 'right'
           ? 'justify-end'
           : align === 'center'
@@ -183,6 +184,7 @@ export const POListSection: React.FC<POListSectionProps> = React.memo(
                       size="sm"
                       checked={allVisibleChecked}
                       indeterminate={someVisibleChecked}
+                      disabled={totalFilteredCount === 0}
                       onChange={() => onToggleCheckAll()}
                       ariaLabel={allVisibleChecked ? 'Bỏ chọn tất cả đơn PO' : 'Chọn tất cả đơn PO'}
                       className="align-middle"
@@ -268,14 +270,14 @@ export const POListSection: React.FC<POListSectionProps> = React.memo(
           </div>
         ) : (
           <div>
-            {totalFilteredCount > 0 && (
               <div className="px-3.5 py-2.5 border-b border-black/[0.06] dark:border-white/[0.08] bg-[#f8f9fb] dark:bg-[#222226] space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <button
                     type="button"
                     onClick={onToggleCheckAll}
+                    disabled={totalFilteredCount === 0}
                     className={cn(
-                      'inline-flex items-center gap-1.5 min-h-[38px] px-3.5 rounded-full text-[12px] font-semibold tabular-nums transition-[background-color,color,transform] duration-micro ease-spring active:scale-[0.96] cursor-pointer touch-manipulation',
+                      'inline-flex items-center gap-1.5 min-h-[38px] px-3.5 rounded-full text-[12px] font-semibold tabular-nums disabled:opacity-40 disabled:cursor-not-allowed transition-[background-color,color,transform] duration-micro ease-spring active:scale-[0.96] cursor-pointer touch-manipulation',
                       allVisibleChecked || someVisibleChecked
                         ? 'bg-[#0071e3] dark:bg-[#0a84ff] text-white'
                         : 'bg-white dark:bg-[#2c2c2e] text-[#1d1d1f] dark:text-[#f5f5f7]'
@@ -318,10 +320,11 @@ export const POListSection: React.FC<POListSectionProps> = React.memo(
                         key={pill.key}
                         type="button"
                         data-po-filter-trigger="true"
+                        aria-haspopup="dialog"
                         aria-expanded={openPopover === pill.key}
                         onClick={(e) => onOpenColumnPopover(e, pill.key)}
                         className={cn(
-                          'inline-flex items-center gap-1.5 min-h-[36px] px-3 rounded-full text-[12px] font-semibold whitespace-nowrap shrink-0 transform-gpu transition-[background-color,color,transform] duration-micro ease-spring active:scale-[0.96] touch-manipulation cursor-pointer',
+                          'inline-flex items-center gap-1.5 min-h-[44px] px-3 rounded-pill text-[12px] font-semibold whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-macos-blue/50 transform-gpu transition-[background-color,color,transform] duration-micro ease-spring active:scale-[0.96] touch-manipulation cursor-pointer',
                           active
                             ? 'bg-[#0071e3]/12 dark:bg-[#0a84ff]/20 text-[#0071e3] dark:text-[#64b5ff]'
                             : 'bg-white dark:bg-[#2c2c2e] text-[#1d1d1f] dark:text-[#f5f5f7]'
@@ -347,7 +350,6 @@ export const POListSection: React.FC<POListSectionProps> = React.memo(
                   })}
                 </div>
               </div>
-            )}
             <div className="divide-y divide-black/[0.06] dark:divide-white/[0.08]">
               {visibleRows.map((row) => (
                 <POMobileCard
@@ -472,14 +474,15 @@ export const POSupplierSection: React.FC<POSupplierSectionProps> = React.memo(
 
     return (
       <div className="[contain:layout_style]">
-        {!isDesktop && totalFilteredCount > 0 && (
+        {!isDesktop && (
           <div className="px-3.5 py-2.5 border-b border-black/[0.06] dark:border-white/[0.08] bg-[#f8f9fb] dark:bg-[#222226] space-y-2">
             <div className="flex items-center justify-between gap-2">
               <button
                 type="button"
                 onClick={onToggleCheckAll}
+                disabled={totalFilteredCount === 0}
                 className={cn(
-                  'inline-flex items-center gap-1.5 min-h-[38px] px-3.5 rounded-full text-[12px] font-semibold tabular-nums transition-[background-color,color,transform] duration-micro ease-spring active:scale-[0.96] cursor-pointer touch-manipulation',
+                  'inline-flex items-center gap-1.5 min-h-[38px] px-3.5 rounded-full text-[12px] font-semibold tabular-nums disabled:opacity-40 disabled:cursor-not-allowed transition-[background-color,color,transform] duration-micro ease-spring active:scale-[0.96] cursor-pointer touch-manipulation',
                   allVisibleChecked || someVisibleChecked
                     ? 'bg-[#0071e3] dark:bg-[#0a84ff] text-white'
                     : 'bg-white dark:bg-[#2c2c2e] text-[#1d1d1f] dark:text-[#f5f5f7]'
@@ -513,10 +516,11 @@ export const POSupplierSection: React.FC<POSupplierSectionProps> = React.memo(
                     key={pill.key}
                     type="button"
                     data-po-filter-trigger="true"
+                    aria-haspopup="dialog"
                     aria-expanded={openPopover === pill.key}
                     onClick={(e) => onOpenColumnPopover(e, pill.key)}
                     className={cn(
-                      'inline-flex items-center gap-1.5 min-h-[36px] px-3 rounded-full text-[12px] font-semibold whitespace-nowrap shrink-0 transform-gpu transition-[background-color,color,transform] duration-micro ease-spring active:scale-[0.96] touch-manipulation cursor-pointer',
+                      'inline-flex items-center gap-1.5 min-h-[44px] px-3 rounded-pill text-[12px] font-semibold whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-macos-blue/50 transform-gpu transition-[background-color,color,transform] duration-micro ease-spring active:scale-[0.96] touch-manipulation cursor-pointer',
                       active
                         ? 'bg-[#0071e3]/12 dark:bg-[#0a84ff]/20 text-[#0071e3] dark:text-[#64b5ff]'
                         : 'bg-white dark:bg-[#2c2c2e] text-[#1d1d1f] dark:text-[#f5f5f7]'
@@ -544,7 +548,7 @@ export const POSupplierSection: React.FC<POSupplierSectionProps> = React.memo(
           </div>
         )}
         {/* Shared Interactive Column Header - 1:1 identical surface, height, and column alignment with POListSection */}
-        {isDesktop && visibleSupplierGroups.length > 0 && (
+        {isDesktop && (
           <div className="overflow-x-auto scrollbar-none bg-[var(--fm-surface-table-head)] border-b border-[var(--fm-border-table-head)]">
             <table className="w-full min-w-[1060px] table-fixed text-left border-collapse text-[12px] select-none">
               {PO_TABLE_COLGROUP}
@@ -555,6 +559,7 @@ export const POSupplierSection: React.FC<POSupplierSectionProps> = React.memo(
                       size="sm"
                       checked={allVisibleChecked}
                       indeterminate={someVisibleChecked}
+                      disabled={totalFilteredCount === 0}
                       onChange={() => onToggleCheckAll()}
                       ariaLabel={allVisibleChecked ? 'Bỏ chọn tất cả đơn PO' : 'Chọn tất cả đơn PO'}
                       className="align-middle"

@@ -95,3 +95,5 @@ Buyo/
 - Với OCR dấu tiếng Việt, kiểm thử từ ngắn đứng riêng và các cặp Họp/Hộp/Hợp, mã/số, dấu câu, tọa độ hai biến thể; báo độ chính xác trước/sau và số vùng vốn đúng bị thay đổi. Không đánh giá độ chính xác dựa trên số vùng nhận diện đơn thuần.
 
 - Motion QA: verify continuity at rapid retarget and resize (including unequal-width tabs), zero unnecessary horizontal/vertical ancestor scrolling, bounded animation lifetime, low-power/reduced-motion collapse and overlapping WAAPI click cancellation. Check that Settings counts do not load or rewrite the full PO list. The FPS target is not a measured device guarantee.
+
+- PO filter QA: verify green ON/neutral OFF note switch, all six column popovers, 44px touch targets, keyboard sort, selected series across empty folders, first/second date clicks in either order, live zero-result-to-match recovery without unmounting desktop/mobile headers in list and supplier views; reset must never write/delete records.
