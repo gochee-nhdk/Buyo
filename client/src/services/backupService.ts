@@ -1205,7 +1205,7 @@ async function restoreWorkspaceSnapshot(
     noteService.saveLocalStorageNotesDirect(notes);
     await Promise.all([
       useNoteStore.getState().loadNotes(),
-      usePOStore.getState().loadOrders({ silent: true }),
+      usePOStore.getState().loadOrders({ silent: true, refresh: true }),
     ]);
   } catch (err) {
     logRecoveredError('backupService', err);
@@ -2294,7 +2294,7 @@ async function importFullBackup(
         usePOStore.setState({ reminderSettings: getPOReminderSettings() });
         await Promise.all([
           useNoteStore.getState().loadNotes(),
-          usePOStore.getState().loadOrders({ silent: true }),
+          usePOStore.getState().loadOrders({ silent: true, refresh: true }),
         ]);
       } catch (err) {
         console.warn('Store reload error after backup import:', err);

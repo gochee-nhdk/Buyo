@@ -26,7 +26,7 @@ interface POStoreState {
   reminderSettings: POReminderSettings;
   urgentCount: number; // due_today + overdue count for sidebar badge
 
-  loadOrders: (options?: { silent?: boolean }) => Promise<void>;
+  loadOrders: (options?: { silent?: boolean; refresh?: boolean }) => Promise<void>;
   loadFolders: () => Promise<void>;
   setActiveFolderId: (folderId: POFolderFilterId) => void;
   createFolder: (input: Parameters<typeof poService.createFolder>[0]) => Promise<POProjectFolder>;
@@ -84,6 +84,11 @@ function resolveScopedFolderId(activeFolderId: POFolderFilterId): string | null 
   return activeFolderId;
 }
 
+// App bootstrap, PO page and global search can request the same read together.
+// Explicit post-mutation refreshes queue one trailing authoritative read.
+let ordersLoadPromise: Promise<void> | null = null;
+let ordersRefreshRequested = false;
+
 export const usePOStore = create<POStoreState>((set, get) => ({
   orders: [],
   folders: [],
@@ -95,33 +100,47 @@ export const usePOStore = create<POStoreState>((set, get) => ({
   reminderSettings: getPOReminderSettings(),
   urgentCount: 0,
 
-  loadOrders: async (options) => {
-    if (!options?.silent && !get().initialized) {
-      set({ loading: true });
+  loadOrders: (options) => {
+    if (!options?.silent && !get().initialized) set({ loading: true });
+    if (ordersLoadPromise) {
+      if (options?.refresh) ordersRefreshRequested = true;
+      return ordersLoadPromise;
     }
-    try {
-      const [orders, folders] = await Promise.all([
-        poService.getAllPOs(),
-        poService.getAllFolders().catch(() => [] as POProjectFolder[]),
-      ]);
-      set((state) => {
-        const folderExists =
-          state.activeFolderId === 'all' ||
-          state.activeFolderId === 'unassigned' ||
-          folders.some((f) => f.id === state.activeFolderId);
-        return {
-          orders,
-          folders,
-          activeFolderId: folderExists ? state.activeFolderId : 'all',
-          loading: false,
-          initialized: true,
-          urgentCount: countUrgent(orders),
-        };
-      });
-    } catch (err) {
-      console.warn('Failed to load purchase orders:', err);
-      set({ loading: false, initialized: true });
-    }
+    ordersLoadPromise = (async () => {
+      do {
+        ordersRefreshRequested = false;
+        const baselineOrders = get().orders;
+        const baselineFolders = get().folders;
+        try {
+          const [orders, folders] = await Promise.all([
+            poService.getAllPOs(),
+            poService.getAllFolders().catch(() => null),
+          ]);
+          // Don't publish a stale read over a mutation/streamed upload or an
+          // explicitly requested refresh that arrived while it was in flight.
+          if (ordersRefreshRequested || get().orders !== baselineOrders || get().folders !== baselineFolders) {
+            ordersRefreshRequested = true;
+            continue;
+          }
+          set((state) => ({
+            orders,
+            folders: folders ?? state.folders,
+            activeFolderId: !folders || state.activeFolderId === 'all' || state.activeFolderId === 'unassigned' ||
+              folders.some(f => f.id === state.activeFolderId) ? state.activeFolderId : 'all',
+            loading: false,
+            initialized: true,
+            urgentCount: countUrgent(orders),
+          }));
+        } catch (err) {
+          console.warn('Failed to load purchase orders:', err);
+          if (!ordersRefreshRequested) set({ loading: false, initialized: true });
+        }
+      } while (ordersRefreshRequested);
+    })().finally(() => {
+      ordersLoadPromise = null;
+      if (ordersRefreshRequested) return get().loadOrders({ silent: true, refresh: true });
+    });
+    return ordersLoadPromise;
   },
 
   loadFolders: async () => {

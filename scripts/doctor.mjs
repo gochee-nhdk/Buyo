@@ -20,6 +20,8 @@ const BUDGETS = {
   mainJsGzipKb: 165, // current ~115 KB gzip
   cssGzipKb: 60,     // current ~39.5 KB gzip
   maxChunkGzipKb: 380, // current vendor-excel-style ~323 KB gzip
+  deploymentRawMib: 110, // all deployable files, including lazy binaries
+  selfHostedOrtRawMib: 46, // the standard SIMD and JSEP runtime pairs only
 };
 
 const run = (cmd, label) => {
@@ -98,6 +100,29 @@ const checkBundleBudgets = () => {
     }
   } catch (error) {
     violations.push(`Cannot verify initial asset budget: ${error.message}`);
+  }
+  const directoryBytes = dir => fs.readdirSync(dir, { withFileTypes: true }).reduce((total, entry) => {
+    const file = path.join(dir, entry.name);
+    return total + (entry.isDirectory() ? directoryBytes(file) : fs.statSync(file).size);
+  }, 0);
+  const distDir = path.dirname(assetsDir);
+  const deploymentMiB = directoryBytes(distDir) / 1048576;
+  console.log(`  Complete deployment: ${deploymentMiB.toFixed(2)} MiB raw (not startup transfer).`);
+  if (deploymentMiB > BUDGETS.deploymentRawMib) {
+    violations.push(`Deployment ${deploymentMiB.toFixed(2)} MiB > budget ${BUDGETS.deploymentRawMib} MiB`);
+  }
+  const ortDir = path.join(distDir, 'ocr', 'ort');
+  if (!fs.existsSync(ortDir)) {
+    violations.push('Self-hosted OCR runtime directory missing');
+  } else {
+    const ortMiB = directoryBytes(ortDir) / 1048576;
+    const expected = ['ort-wasm-simd-threaded.jsep.mjs', 'ort-wasm-simd-threaded.jsep.wasm',
+      'ort-wasm-simd-threaded.mjs', 'ort-wasm-simd-threaded.wasm'].sort();
+    const present = fs.readdirSync(ortDir).sort();
+    console.log(`  Self-hosted OCR runtime: ${ortMiB.toFixed(2)} MiB raw, ${present.length} assets.`);
+    if (JSON.stringify(present) !== JSON.stringify(expected) || ortMiB > BUDGETS.selfHostedOrtRawMib) {
+      violations.push(`Unexpected OCR runtime inventory or >${BUDGETS.selfHostedOrtRawMib} MiB budget; review runtime variant requirements`);
+    }
   }
   const mainJs = stats.find((s) => /^index-.*\.js$/.test(s.file));
   const mainCss = stats.find((s) => /^index-.*\.css$/.test(s.file));

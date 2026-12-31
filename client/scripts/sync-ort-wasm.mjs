@@ -1,6 +1,6 @@
 /**
  * Deterministic sync script for self-hosted ONNX Runtime Web WASM/MJS binaries.
- * Copies all required `ort-wasm*` runtime assets from `onnxruntime-web/dist`
+ * Copies the standard SIMD and JSEP runtime pairs from `onnxruntime-web/dist`
  * into `client/public/ocr/ort/` so Live Text local Neural OCR works 100% offline
  * without CDN fetches or HTML 404 responses.
  */
@@ -15,6 +15,15 @@ const repoRoot = path.resolve(clientRoot, '..');
 const targetDir = path.join(clientRoot, 'public', 'ocr', 'ort');
 
 const WASM_MAGIC = [0x00, 0x61, 0x73, 0x6d]; // \0asm
+// Buyo uses the package's default WebGPU + WASM entry, not /all, /jspi
+// or asyncify. Retain the standard WASM and JSEP pairs, never ship unused
+// variants by default. Fail closed on a dependency upgrade that changes names.
+const runtimeFiles = [
+  'ort-wasm-simd-threaded.wasm',
+  'ort-wasm-simd-threaded.mjs',
+  'ort-wasm-simd-threaded.jsep.wasm',
+  'ort-wasm-simd-threaded.jsep.mjs',
+];
 
 function findOrtDistDir() {
   const candidates = [
@@ -62,14 +71,12 @@ function main() {
     process.exit(1);
   }
 
-  const runtimeFiles = fs
-    .readdirSync(distDir)
-    .filter(isRequiredOrtRuntimeFile)
-    .sort();
-
-  if (runtimeFiles.length === 0) {
-    console.error(`[sync-ort-wasm] No ort-wasm*.wasm/.mjs files found in ${distDir}`);
-    process.exit(1);
+  const expected = new Set(runtimeFiles);
+  const entry = fs.readFileSync(path.join(distDir, 'ort.bundle.min.mjs'), 'utf8');
+  const referenced = entry.match(/ort-wasm[\w.-]+\.(?:wasm|mjs)/g) || [];
+  if (!referenced.length || referenced.some(name => !expected.has(name)) ||
+      runtimeFiles.some(name => !fs.existsSync(path.join(distDir, name)))) {
+    throw new Error('[sync-ort-wasm] Default runtime changed; review available WASM variants before releasing.');
   }
 
   fs.mkdirSync(targetDir, { recursive: true });

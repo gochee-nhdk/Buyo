@@ -10,6 +10,7 @@
  * - Runs Stage 1 DBNet detection + Stage 2 batched 48px SVTR/CRNN recognition locally in ~150-450ms.
  */
 import type { LiveTextLine } from '../services/liveTextService';
+import { readWasmHeader } from '../services/ocrWasmProbe';
 import {
   REC_BATCH_SIZE,
   REC_IMG_HEIGHT,
@@ -46,7 +47,7 @@ const MODEL_CACHE_BUCKET = 'buyo-neural-ocr-models-v2';
 const MODEL_IDB_NAME = 'buyo_neural_ocr_models_v2';
 const MODEL_IDB_STORE = 'assets';
 const ORT_WASM_BASE_PATH = '/ocr/ort/';
-const ORT_WASM_PROBE_FILE = `${ORT_WASM_BASE_PATH}ort-wasm-simd-threaded.wasm`;
+const ORT_WASM_PROBE_FILE = `${ORT_WASM_BASE_PATH}ort-wasm-simd-threaded.jsep.wasm`;
 const MIRROR_STAGGER_MS = 2_500;
 const MODEL_FETCH_TIMEOUT_MS = 25_000;
 
@@ -195,6 +196,7 @@ async function verifySelfHostedOrtWasm(): Promise<void> {
     const res = await fetch(ORT_WASM_PROBE_FILE, {
       credentials: 'omit',
       cache: 'force-cache',
+      headers: { Range: 'bytes=0-3' },
       signal: controller.signal,
     });
     if (!res.ok) {
@@ -202,11 +204,10 @@ async function verifySelfHostedOrtWasm(): Promise<void> {
         `Self-hosted ONNX Runtime WASM unavailable at ${ORT_WASM_PROBE_FILE} (HTTP ${res.status}). Run "npm run sync:ort".`
       );
     }
-    const buf = await res.arrayBuffer();
-    const header = new Uint8Array(buf, 0, Math.min(4, buf.byteLength));
+    const header = await readWasmHeader(res);
     if (!hasValidWasmMagicHeader(header)) {
       throw new Error(
-        `Invalid ONNX Runtime WASM binary at ${ORT_WASM_PROBE_FILE} (missing \\0asm magic header; received ${buf.byteLength} bytes).`
+        `Invalid ONNX Runtime WASM binary at ${ORT_WASM_PROBE_FILE} (missing \\0asm magic header; received ${header.byteLength} header bytes).`
       );
     }
     ortWasmVerified = true;
@@ -342,18 +343,6 @@ async function initNeuralRuntime(): Promise<RuntimeState> {
   if (initPromise) return initPromise;
 
   initPromise = (async () => {
-    // Fail fast with clear diagnostic if self-hosted WASM binaries are missing or HTML 404
-    await verifySelfHostedOrtWasm();
-
-    const ort = await import('onnxruntime-web');
-    ort.env.wasm.wasmPaths = ORT_WASM_BASE_PATH;
-    ort.env.wasm.simd = true;
-
-    const canMultiThread = Boolean(self.crossOriginIsolated && typeof SharedArrayBuffer !== 'undefined');
-    ort.env.wasm.numThreads = canMultiThread
-      ? Math.min(4, Math.max(1, self.navigator?.hardwareConcurrency || 2))
-      : 1;
-
     // Validate language support before downloading the heavier detection and
     // recognition models, not after an incompatible session has been created.
     const dictBuf = await fetchCachedModelAsset(MODEL_ASSETS.dict);
@@ -367,6 +356,19 @@ async function initNeuralRuntime(): Promise<RuntimeState> {
     if (dict.length < 30 || !supportsVietnameseOcrAlphabet(dict)) {
       throw new Error('Neural OCR dictionary does not cover Vietnamese accents; using the Vietnamese local fallback.');
     }
+    // Only bootstrap WASM after a compatible dictionary has been confirmed.
+    // Fail fast with clear diagnostic if self-hosted WASM binaries are missing or HTML 404
+    await verifySelfHostedOrtWasm();
+
+    const ort = await import('onnxruntime-web');
+    ort.env.wasm.wasmPaths = ORT_WASM_BASE_PATH;
+    ort.env.wasm.simd = true;
+
+    const canMultiThread = Boolean(self.crossOriginIsolated && typeof SharedArrayBuffer !== 'undefined');
+    ort.env.wasm.numThreads = canMultiThread
+      ? Math.min(4, Math.max(1, self.navigator?.hardwareConcurrency || 2))
+      : 1;
+
     const [detBuf, recBuf] = await Promise.all([
       fetchCachedModelAsset(MODEL_ASSETS.det),
       fetchCachedModelAsset(MODEL_ASSETS.rec),

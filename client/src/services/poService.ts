@@ -139,16 +139,17 @@ export function sortPurchaseOrders(
   orders: PurchaseOrderRecord[],
   todayISO: string = getVietnamTodayISO()
 ): PurchaseOrderRecord[] {
-  return [...orders].sort((a, b) => {
-    const sa = STATUS_PRIORITY[computePOStatus(a, todayISO)] ?? 9;
-    const sb = STATUS_PRIORITY[computePOStatus(b, todayISO)] ?? 9;
-    if (sa !== sb) return sa - sb;
-    // Within active groups, earliest deliveryDate first
-    if (a.deliveryDate && b.deliveryDate && a.deliveryDate !== b.deliveryDate) {
-      return a.deliveryDate.localeCompare(b.deliveryDate);
+  return orders.map(po => ({
+    po,
+    status: STATUS_PRIORITY[computePOStatus(po, todayISO)] ?? 9,
+    updatedTime: new Date(po.updatedAt).getTime(),
+  })).sort((a, b) => {
+    if (a.status !== b.status) return a.status - b.status;
+    if (a.po.deliveryDate && b.po.deliveryDate && a.po.deliveryDate !== b.po.deliveryDate) {
+      return a.po.deliveryDate.localeCompare(b.po.deliveryDate);
     }
-    return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
-  });
+    return b.updatedTime - a.updatedTime;
+  }).map(entry => entry.po);
 }
 
 async function ensureUniquePONumber(poNumber: string, excludeId?: string): Promise<void> {
@@ -163,37 +164,19 @@ async function ensureUniquePONumber(poNumber: string, excludeId?: string): Promi
 class POService {
   async getAllPOs(): Promise<PurchaseOrderRecord[]> {
     const rawItems = await idbGetAll<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS);
-    // Auto-normalize any legacy PO numbers that still carry a "PO-" prefix so UI, search, export & dedup stay 100% consistent
-    const migrations: Promise<void>[] = [];
-    const items = rawItems.map((po) => {
+    // Normalize legacy display numbers on read without writing stale records.
+    // The next explicit save writes the normalized number under the PO lock.
+    return sortPurchaseOrders(rawItems.map(po => {
       const normalized = stripPOPrefix(po.poNumber);
-      if (normalized && normalized !== po.poNumber) {
-        const fixed: PurchaseOrderRecord = { ...po, poNumber: normalized };
-        migrations.push(
-          idbPut<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS, fixed)
-            .then(() => undefined)
-            .catch(() => undefined)
-        );
-        return fixed;
-      }
-      return po;
-    });
-    if (migrations.length > 0) {
-      await Promise.all(migrations);
-    }
-    return sortPurchaseOrders(items);
+      return normalized && normalized !== po.poNumber ? { ...po, poNumber: normalized } : po;
+    }));
   }
 
   async getPOById(id: string): Promise<PurchaseOrderRecord | undefined> {
     const found = await idbGetById<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS, id);
     if (!found) return undefined;
     const normalized = stripPOPrefix(found.poNumber);
-    if (normalized && normalized !== found.poNumber) {
-      const fixed: PurchaseOrderRecord = { ...found, poNumber: normalized };
-      await idbPut<PurchaseOrderRecord>(STORES.PURCHASE_ORDERS, fixed).catch(() => {});
-      return fixed;
-    }
-    return found;
+    return normalized && normalized !== found.poNumber ? { ...found, poNumber: normalized } : found;
   }
 
   async savePO(record: PurchaseOrderRecord): Promise<PurchaseOrderRecord> {
