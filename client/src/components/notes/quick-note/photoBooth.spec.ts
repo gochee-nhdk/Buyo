@@ -104,9 +104,11 @@ describe('Photo Booth strip encoding', () => {
 });
 
 describe('Studio designs',()=>{
-  it('supports six layouts, nine frames and eleven distinct film choices',()=>{
-    expect(BOOTH_LAYOUTS).toHaveLength(6);expect(BOOTH_FRAMES_STYLES).toHaveLength(9);expect(BOOTH_FILMS).toHaveLength(11);
-    expect(new Set(BOOTH_FILMS.map(f=>boothFilmCss(f.id))).size).toBe(11);
+  it('supports fourteen layouts, twenty-three frames and at least thirty distinct film choices',()=>{
+    expect(BOOTH_LAYOUTS).toHaveLength(14);expect(BOOTH_FRAMES_STYLES).toHaveLength(23);expect(BOOTH_FILMS.length).toBeGreaterThanOrEqual(30);
+    expect(new Set(BOOTH_FILMS.map(f=>boothFilmCss(f.id))).size).toBe(BOOTH_FILMS.length);
+    expect(new Set(BOOTH_LAYOUTS.map(item=>item.id)).size).toBe(14);
+    expect(new Set(BOOTH_FRAMES_STYLES.map(item=>item.id)).size).toBe(23);
   });
   it('fits every frame/layout combination in the safe output geometry in portrait and landscape',()=>{
     for(const layout of BOOTH_LAYOUTS)for(const frame of BOOTH_FRAMES_STYLES)for(const source of [{width:2560,height:1920},{width:720,height:1280}]){
@@ -123,6 +125,36 @@ describe('Studio designs',()=>{
         for(const other of result.cells.slice(0,index)){
           expect(cell.left>=other.left+other.width||cell.top>=other.top+other.height||other.left>=cell.left+cell.width||other.top>=cell.top+cell.height).toBe(true);
         }
+      });
+    }
+  });
+  it('provides distinct asymmetric hero compositions across every exposure count',()=>{
+    for(const count of [3,4,6]){
+      const choices=BOOTH_LAYOUTS.filter(item=>item.count===count);
+      const asymmetric=choices.filter(item=>item.tiles.some(tile=>tile.columns>1||tile.rows>1));
+      expect(asymmetric.length).toBeGreaterThanOrEqual(2);
+      for(const item of asymmetric){
+        const sizes=Array.from({length:count},()=>({width:1280,height:960}));
+        const result=boothLayout(sizes,{layout:item.id,frame:'champagne',film:'natural'});
+        const areas=result.cells.map(cell=>cell.width*cell.height);
+        expect(Math.max(...areas)).toBeGreaterThan(Math.min(...areas)*3);
+      }
+    }
+  });
+  it('uses the same geometry for a lightweight canvas preview, even with mixed orientations',()=>{
+    for(const item of BOOTH_LAYOUTS){
+      const sizes=Array.from({length:item.count},(_,i)=>i%2===0?{width:1440,height:1080}:{width:1080,height:1920});
+      const design={layout:item.id,frame:'sakura' as const,film:'natural' as const};
+      const full=boothLayout(sizes,design),preview=boothLayout(sizes,design,{maxEdge:480,maxPixels:180000});
+      expect(Math.max(preview.width,preview.height)).toBeLessThanOrEqual(480);
+      expect(preview.width*preview.height).toBeLessThanOrEqual(180000);
+      expect(preview.cells).toHaveLength(full.cells.length);
+      preview.cells.forEach((cell,i)=>{
+        const original=full.cells[i];
+        expect(Math.abs(cell.left/preview.width-original.left/full.width)).toBeLessThan(.035);
+        expect(Math.abs(cell.top/preview.height-original.top/full.height)).toBeLessThan(.035);
+        expect(Math.abs(cell.width/preview.width-original.width/full.width)).toBeLessThan(.035);
+        expect(Math.abs(cell.height/preview.height-original.height/full.height)).toBeLessThan(.035);
       });
     }
   });

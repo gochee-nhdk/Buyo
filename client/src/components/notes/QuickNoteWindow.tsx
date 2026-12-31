@@ -109,6 +109,7 @@ const QuickNoteReminderModals = React.lazy(() =>
 );
 import { NoteBackgroundPicker } from './quick-note/NoteBackgroundPicker';
 import { QuickNoteModeSwitcher } from './quick-note/QuickNoteModeSwitcher';
+import { NoteEditorHydrationCache, mountPreparedNoteHtml } from './quick-note/noteEditorHydration';
 import { QuickNoteListDisclosureButton, NoteListDisclosureSlot, QuickNoteSidebar } from './quick-note/QuickNoteSidebar';
 import { useSidebarMotion } from '@/lib/sidebarMotion';
 import {
@@ -319,6 +320,9 @@ export const QuickNoteWindow: React.FC = () => {
     bodyText: '',
   });
   const [editorMode, setEditorMode] = useState<'text' | 'checklist'>('text');
+  const modeIntentRef = useRef<'text' | 'checklist'>('text');
+  modeIntentRef.current = editorMode;
+  const [pendingTextOwner, setPendingTextOwner] = useState<string | null>(null);
 
   // Main reminder modal state
   const [showReminderModal, setShowReminderModal] = useState(false);
@@ -820,6 +824,8 @@ export const QuickNoteWindow: React.FC = () => {
   const localContentRef = useRef('');
   const localChecklistRef = useRef(''); // Ref riêng cho checklist
   const activeNoteIdRef = useRef<string | null>(null);
+  const [hydratedDraftOwner, setHydratedDraftOwner] = useState<string | null>(null);
+  const editorHydration = useRef(new NoteEditorHydrationCache());
   const creatingNewNoteRef = useRef(false);
   const pendingModeCreateRef = useRef(new Set<'note' | 'checklist'>());
   const lastEditorRangeRef = useRef<Range | null>(null);
@@ -1147,6 +1153,7 @@ export const QuickNoteWindow: React.FC = () => {
   // Sync editorMode & sidebar typeFilter whenever openNote(id, mode) opens QuickNoteWindow from outside (e.g. TodayFocusStrip or reminders)
   useEffect(() => {
     if (!isOpen || !requestedMode) return;
+    modeIntentRef.current = requestedMode;
     setEditorMode(requestedMode);
     setTypeFilter(requestedMode === 'checklist' ? 'checklist' : 'note');
     clearRequestedMode();
@@ -1182,6 +1189,21 @@ export const QuickNoteWindow: React.FC = () => {
     ? 'dirty'
     : persistedSaveStatus;
   const isNoteLocked = Boolean(activeNote?.isLocked && !unlockedNoteIds.includes(activeNote?.id || ''));
+  const textModeOpening = Boolean(isOpen && editorMode === 'text' && !isNoteLocked && pendingTextOwner === activeNote?.id);
+  useEffect(() => {
+    if (!pendingTextOwner || isWindowClosing) return;
+    if (!textModeOpening) {
+      setPendingTextOwner(null);
+      return;
+    }
+    // Give the selected tab and its spring a real frame before mounting a
+    // large contentEditable tree. Rapid reversals cancel rather than replay.
+    let nextFrame = 0;
+    const firstFrame = requestAnimationFrame(() => {
+      nextFrame = requestAnimationFrame(() => setPendingTextOwner(owner => owner === pendingTextOwner ? null : owner));
+    });
+    return () => { cancelAnimationFrame(firstFrame); if (nextFrame) cancelAnimationFrame(nextFrame); };
+  }, [pendingTextOwner, textModeOpening, isWindowClosing]);
 
   // A file preview belongs to the note occurrence that opened it. Do not
   // retain a protected document on screen after a lock or a note switch.
@@ -1968,12 +1990,15 @@ export const QuickNoteWindow: React.FC = () => {
     savePendingDraft(activeNoteIdRef.current);
 
     // Keep the mode, selected record and draft in the same urgent commit.
-    // The shared spring is visual only; neither input nor draft ownership waits for it.
-    lastHydratedKeyRef.current = '';
+    // Draft ownership switches immediately; a heavy editor may mount after the selected tab paints.
     const candidates = notes.filter((n) => isTargetChecklist ? n.noteType === 'checklist' : n.noteType !== 'checklist');
     const preferredId = isTargetChecklist ? activeChecklistId : activeTextNoteId;
-    const targetId = candidates.find((n) => n.id === preferredId)?.id ?? candidates[0]?.id;
-    setEditorMode(isTargetChecklist ? 'checklist' : 'text');
+    const target = candidates.find((n) => n.id === preferredId) ?? candidates[0];
+    const targetId = target?.id;
+    setPendingTextOwner(!isTargetChecklist && target && !target.isLocked &&
+      (target.content.length >= 24_000 || (target.images?.length ?? 0) >= 6) ? target.id : null);
+    modeIntentRef.current = isTargetChecklist ? 'checklist' : 'text';
+    setEditorMode(modeIntentRef.current);
     setTypeFilter(isTargetChecklist ? 'checklist' : 'note');
     if (targetId) {
       selectNote(targetId);
@@ -1984,7 +2009,8 @@ export const QuickNoteWindow: React.FC = () => {
       if (pendingModeCreateRef.current.has(targetMode)) return;
       pendingModeCreateRef.current.add(targetMode);
       try {
-        await createNote(targetMode);
+        const created = await createNote(targetMode, undefined, undefined, false);
+        if (useNoteStore.getState().isOpen && modeIntentRef.current === (isTargetChecklist ? 'checklist' : 'text')) selectNote(created.id);
       } catch {
         toast.error('Chưa tạo được ghi chú. Bạn có thể thử lại.');
       } finally {
@@ -2056,15 +2082,18 @@ export const QuickNoteWindow: React.FC = () => {
     if (unlockError) setUnlockError('');
 
     if (clean.length === 6 && activeNote) {
+      const owner = activeNote.id;
       const { valid, needsUpgrade } = await verifyNotePassword(clean, activeNote.password);
+      if (activeNoteIdRef.current !== owner || !useNoteStore.getState().isOpen) return;
       if (valid) {
         if (needsUpgrade) {
           const upgradedHash = await hashNotePasswordV2(clean);
-          updateActiveNote({ password: upgradedHash });
+          if (activeNoteIdRef.current !== owner || !useNoteStore.getState().isOpen) return;
+          void updateNote(owner, { password: upgradedHash }).catch(() => {});
         }
         // Pre-hydrate content synchronously before unlocking to prevent any blank renders
         const noteContent = activeNote.content || '';
-        const html = ensureHtml(noteContent, activeNote.images);
+        const html = editorHydration.current.prepare(activeNote.id, noteContent, activeNote.images, false);
         setLocalContent(html);
         localContentRef.current = html;
 
@@ -2403,6 +2432,9 @@ export const QuickNoteWindow: React.FC = () => {
   const syncSmartEntitiesInEditor = useCallback(() => {
     const targetEl = editorRef.current;
     if (!targetEl) return;
+    const hydrated = lastHydratedRef.current;
+    if (hydrated?.editor === targetEl && hydrated.id === activeNoteIdRef.current &&
+      hydrated.html === localContentRef.current && !debounceTimerRef.current) return;
     const mutated = linkifyEditorDomPreservingSelection(targetEl);
     if (!mutated) return;
     const updatedHtml = targetEl.innerHTML;
@@ -2779,6 +2811,12 @@ export const QuickNoteWindow: React.FC = () => {
 
     const handleGlobalPaste = async (e: ClipboardEvent) => {
       if (!isOpen || !activeNote || isNoteLocked || !windowRef.current?.contains(e.target as Node)) return;
+      if (textModeOpening) {
+        // There is no editable target yet. Preserve the user's clipboard and
+        // explain why this paste cannot be inserted in another record.
+        toast('Ghi chú đang mở. Vui lòng dán lại khi nội dung sẵn sàng.', { id: 'note-opening-paste' });
+        return;
+      }
       const targetNoteId = activeNote.id;
       const items = e.clipboardData?.items;
       if (!items) return;
@@ -2862,7 +2900,7 @@ export const QuickNoteWindow: React.FC = () => {
 
     window.addEventListener('paste', handleGlobalPaste);
     return () => window.removeEventListener('paste', handleGlobalPaste);
-  }, [isOpen, activeNote, editorMode, isNoteLocked, insertHtmlIntoEditor, localChecklist, updateNote]);
+  }, [isOpen, activeNote, editorMode, isNoteLocked, textModeOpening, insertHtmlIntoEditor, localChecklist, updateNote]);
 
   // Load and parse in-app file preview when filePreviewModal changes
   useEffect(() => {
@@ -2979,43 +3017,30 @@ export const QuickNoteWindow: React.FC = () => {
 
   // Active note images computed strictly from occurrence IDs in actual note HTML.
   const noteImages: NoteImageAttachment[] = useMemo(() => {
-    if (!activeNote) return [];
-    const html = activeNoteIdRef.current === activeNote.id ? localContentRef.current || activeNote.content || '' : activeNote.content || '';
-    if (!html.includes('<img')) return [];
-    const doc = new DOMParser().parseFromString(html, 'text/html');
-    return bindNoteImageElements(doc, activeNote.images || [])
-      .filter((binding) => Boolean(binding.src))
-      .map((binding, index) => ({
-        id: binding.id,
-        url: binding.src,
-        name: binding.alt || `Hình ảnh ${index + 1}`,
-        size: binding.stored?.size,
-        createdAt: binding.stored?.createdAt || activeNote.updatedAt,
-      }));
-  }, [activeNote?.id, activeNote?.content, activeNote?.images, localContent]);
+    if (!isOpen || isNoteLocked || editorMode !== 'text' || !activeNote ||
+      hydratedDraftOwner !== activeNote.id) return [];
+    return editorHydration.current.images(activeNote.id, localContent, activeNote.images,
+      activeNote.updatedAt, !activeNote.isLocked);
+  }, [isOpen, isNoteLocked, editorMode, activeNote?.id, activeNote?.images, activeNote?.updatedAt, activeNote?.isLocked, localContent, hydratedDraftOwner]);
 
-  // Hydrate IndexedDB Live Text cache immediately (<2ms), but defer heavy canvas OCR prefetch
-  // until after the To-do <-> Ghi chú transition settles (650ms) so mode switching stays locked at 120 FPS.
+  // OCR is ancillary. Delay both model/cache warmup and OCR dispatch until
+  // the mode switch has settled, and cancel the timer on owner/lock changes.
   useEffect(() => {
-    if (!isOpen || noteImages.length === 0) return;
+    if (!isOpen || isNoteLocked || noteImages.length === 0) return;
     let cancelled = false;
     const imgList = noteImages.map((img) => ({ id: img.id, url: img.url }));
-    let prefetchTimer: number | null = null;
-    void loadLiveTextService()
-      .then((m) =>
-        m.hydrateLiveTextMemoryCache(imgList).then(() => {
-          if (cancelled) return;
-          prefetchTimer = window.setTimeout(() => {
-            if (!cancelled) m.prefetchImagesLiveText(imgList);
-          }, 650);
-        })
-      )
-      .catch(() => {});
+    const prefetchTimer = window.setTimeout(() => {
+      void loadLiveTextService().then(async (m) => {
+        if (cancelled) return;
+        await m.hydrateLiveTextMemoryCache(imgList);
+        if (!cancelled) m.prefetchImagesLiveText(imgList);
+      }).catch(() => {});
+    }, 650);
     return () => {
       cancelled = true;
-      if (prefetchTimer !== null) window.clearTimeout(prefetchTimer);
+      window.clearTimeout(prefetchTimer);
     };
-  }, [isOpen, activeNote?.id, noteImages]);
+  }, [isOpen, isNoteLocked, activeNote?.id, noteImages]);
 
   const currentImageIndex = lightboxImage
     ? noteImages.findIndex(
@@ -3257,6 +3282,7 @@ export const QuickNoteWindow: React.FC = () => {
     }
     savePendingDraft(activeNoteIdRef.current);
     setUnlockedNoteIds([]); // Relock tất cả khi chuyển sang note khác
+    setPendingTextOwner(null);
     selectNote(id);
     if (isMobileScreen && showSidebar) {
       closeNoteList();
@@ -3374,15 +3400,22 @@ export const QuickNoteWindow: React.FC = () => {
   // Sync the selected record and its local draft before the next paint; a new
   // title, checklist or HTML must never appear with the previous record.
   useLayoutEffect(() => {
-    if (activeNote) {
+    if (isOpen && !isWindowClosing && activeNote) {
       const modeMismatch = (activeNote.noteType === 'checklist' && editorMode !== 'checklist') ||
                            (activeNote.noteType !== 'checklist' && editorMode === 'checklist');
 
-      if (activeNoteIdRef.current !== activeNote.id || modeMismatch) {
+      if (textModeOpening) {
+        if (activeNoteIdRef.current && activeNoteIdRef.current !== activeNote.id) savePendingDraft(activeNoteIdRef.current);
+        activeNoteIdRef.current = activeNote.id;
+        setHydratedDraftOwner(null);
+        return;
+      }
+      if (activeNoteIdRef.current !== activeNote.id || hydratedDraftOwner !== activeNote.id || modeMismatch) {
         if (activeNoteIdRef.current && activeNoteIdRef.current !== activeNote.id) {
           savePendingDraft(activeNoteIdRef.current);
         }
         activeNoteIdRef.current = activeNote.id;
+        setHydratedDraftOwner(activeNote.id);
         lastEditorRangeRef.current = null;
         const initialTitle = activeNote?.title || '';
         const initialContent = activeNote?.content || '';
@@ -3415,17 +3448,15 @@ export const QuickNoteWindow: React.FC = () => {
           }
         } else {
           setEditorMode('text');
-          const html = ensureHtml(initialContent, activeNote.images);
+          const prepared = isNoteLocked ? null : editorHydration.current.prepare(activeNote.id, initialContent, activeNote.images, !activeNote.isLocked);
+          const html = prepared ?? '';
           setLocalContent(html);
           localContentRef.current = html;
           setLocalChecklist('- [ ] ');
           localChecklistRef.current = '- [ ] ';
-          if (editorRef.current) {
-            const hydrationKey = `${activeNote.id}:${html}`;
-            if (lastHydratedKeyRef.current !== hydrationKey || editorRef.current.childNodes.length === 0) {
-              lastHydratedKeyRef.current = hydrationKey;
-              editorRef.current.innerHTML = sanitizeNoteHTML(html);
-            }
+          if (editorRef.current && prepared !== null) {
+            mountPreparedNoteHtml(editorRef.current, prepared);
+            lastHydratedRef.current = { editor: editorRef.current, id: activeNote.id, html, images: activeNote.images };
             syncPlaceholderVisibility(html);
           }
         }
@@ -3473,12 +3504,12 @@ export const QuickNoteWindow: React.FC = () => {
         }
       }
     }
-  }, [activeNote, editorMode, savePendingDraft]);
+  }, [activeNote, editorMode, savePendingDraft, hydratedDraftOwner, textModeOpening, isOpen, isWindowClosing]);
 
   // Ensure editorRef.current has the content when mounted, switching to text mode, active note changes, OR when unlocked!
   // IMPORTANT: Never overwrite innerHTML while the editor is actively focused, otherwise the cursor jumps to start of note
   // when typing Space after a phone number or deleting digits that unlink a smart entity.
-  const lastHydratedKeyRef = useRef<string>('');
+  const lastHydratedRef = useRef<{ editor: HTMLDivElement; id: string; html: string; images?: NoteImageAttachment[] } | null>(null);
   const placeholderRef = useRef<HTMLDivElement | null>(null);
   const syncPlaceholderVisibility = (html: string) => {
     if (!placeholderRef.current) return;
@@ -3491,21 +3522,31 @@ export const QuickNoteWindow: React.FC = () => {
     placeholderRef.current.style.display = isEmpty ? '' : 'none';
   };
   useLayoutEffect(() => {
-    if (isOpen && editorMode === 'text' && !isNoteLocked && editorRef.current) {
-      if (document.activeElement === editorRef.current) return;
-      const source = activeNote && activeNoteIdRef.current === activeNote.id
-        ? localContentRef.current : activeNote?.content || '';
-      const html = ensureHtml(source, activeNote?.images);
-      const hydrationKey = `${activeNote?.id || ''}:${html}`;
-      if (lastHydratedKeyRef.current !== hydrationKey || editorRef.current.childNodes.length === 0) {
-        lastHydratedKeyRef.current = hydrationKey;
-        editorRef.current.innerHTML = sanitizeNoteHTML(html);
+    const editor = editorRef.current;
+    if (isOpen && editorMode === 'text' && !isNoteLocked && !textModeOpening && activeNote && editor) {
+      if (document.activeElement === editor) return;
+      const last = lastHydratedRef.current;
+      // The record-selection layout effect just populated this exact DOM
+      // node. Never run another HTML/DOMPurify pipeline before its first paint.
+      if (last?.editor === editor && last.id === activeNote.id && last.images === activeNote.images && editor.childNodes.length) return;
+      const source = activeNoteIdRef.current === activeNote.id
+        ? localContentRef.current : activeNote.content || '';
+      const html = editorHydration.current.prepare(activeNote.id, source, activeNote.images, !activeNote.isLocked);
+      if (last?.editor !== editor || last.id !== activeNote.id || last.html !== html || !editor.childNodes.length) {
+        mountPreparedNoteHtml(editor, html);
+      }
+      lastHydratedRef.current = { editor, id: activeNote.id, html, images: activeNote.images };
+      if (localContentRef.current !== html) {
+        localContentRef.current = html;
+        setLocalContent(html);
       }
       syncPlaceholderVisibility(html);
-    } else if (editorMode !== 'text' || isNoteLocked) {
-      lastHydratedKeyRef.current = '';
+    } else {
+      lastHydratedRef.current = null;
+      if (!isOpen || isNoteLocked) editorHydration.current.clear();
     }
-  }, [isOpen, editorMode, activeNote?.id, isNoteLocked, activeNote?.images]);
+  }, [isOpen, editorMode, activeNote?.id, isNoteLocked, activeNote?.images, textModeOpening]);
+
 
   // Image errors are presentation failures, never permission to substitute
   // another attachment or persist modified content. Hydration can recover
@@ -4303,14 +4344,12 @@ export const QuickNoteWindow: React.FC = () => {
   };
 
   // ──────── Detected Smart Entities (Phone / Email / Link) for Quick Action Strip ────────
-  const deferredLocalContent = useDeferredValue(localContent);
+  const entityInput = useMemo(() => ({ id: hydratedDraftOwner, mode: editorMode, content: editorMode === 'checklist' ? localChecklist : localContent }), [hydratedDraftOwner, editorMode, localChecklist, localContent]);
+  const deferredEntityInput = useDeferredValue(entityInput);
   const detectedNoteEntities = useMemo(() => {
-    const rawSource =
-      editorMode === 'checklist'
-        ? localChecklist || ''
-        : extractPlainText(deferredLocalContent || '');
-    return extractNoteActionEntities(rawSource);
-  }, [editorMode, localChecklist, deferredLocalContent]);
+    if (!isOpen || isNoteLocked || deferredEntityInput.id !== activeNote?.id || deferredEntityInput.mode !== editorMode) return [];
+    return extractNoteActionEntities(editorMode === 'checklist' ? deferredEntityInput.content : extractPlainText(deferredEntityInput.content));
+  }, [isOpen, isNoteLocked, activeNote?.id, editorMode, deferredEntityInput]);
 
   // Formatting Toolbar horizontal overflow fade detection (UX-09)
   const formatToolbarRef = useRef<HTMLDivElement>(null);
@@ -5242,7 +5281,7 @@ export const QuickNoteWindow: React.FC = () => {
         onClick={(e) => e.stopPropagation()}
         onDragOver={(e) => {
           if (!e.dataTransfer?.types?.includes('Files')) return;
-          if (isNoteLocked) { e.preventDefault(); e.dataTransfer.dropEffect = 'none'; return; }
+          if (isNoteLocked || textModeOpening) { e.preventDefault(); e.dataTransfer.dropEffect = 'none'; return; }
           e.preventDefault();
           e.dataTransfer.dropEffect = editorMode === 'checklist' ? 'none' : 'copy';
           if (!isDraggingFile) setIsDraggingFile(true);
@@ -5256,7 +5295,7 @@ export const QuickNoteWindow: React.FC = () => {
         onDrop={async (e) => {
           e.preventDefault();
           setIsDraggingFile(false);
-          if (!activeNote || isNoteLocked) return;
+          if (!activeNote || isNoteLocked || textModeOpening) return;
           const targetNoteId = activeNote.id;
 
           if (editorMode === 'checklist') {
@@ -5596,6 +5635,11 @@ export const QuickNoteWindow: React.FC = () => {
                   onPasscodeChange={handleUnlockPasscodeChange}
                 />
               </React.Suspense>
+            ) : textModeOpening ? (
+              <div aria-busy="true" role="status" className="flex-1 min-h-0 flex flex-col items-center justify-center gap-2 text-[13px] text-fm-textSecondary">
+                <SFArrowClockwise size={18} className="apple-continuous-spin text-[#0071e3]" />
+                <span>Đang mở ghi chú…</span>
+              </div>
             ) : (
             <div
               ref={editorMode === 'checklist' ? checklistCanvasRef : undefined}

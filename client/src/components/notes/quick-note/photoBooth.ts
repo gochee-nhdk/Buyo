@@ -1,5 +1,5 @@
 import { CAMERA_MAX_BYTES, getBoundedCameraSize, getContainedCameraRect, type CameraCaptureResult, type CameraSize } from './cameraCapture';
-import { boothFilmCss, DEFAULT_BOOTH_DESIGN, drawBoothFrame, getBoothFrame, getBoothLayout, type BoothDesign } from './photoBoothDesign';
+import { DEFAULT_BOOTH_DESIGN, drawBoothFrame, getBoothFrame, getBoothLayout, type BoothDesign } from './photoBoothDesign';
 import { processBoothPixels, type BoothPixelOptions } from './photoBoothPixels';
 
 export const BOOTH_FRAMES = 3;
@@ -91,20 +91,31 @@ export async function runPhotoBooth<T>(signal: AbortSignal, capture: () => Promi
   return frames;
 }
 
-/** Preserve each frame's full original aspect ratio. One bounded output canvas
- * and a uniform grid keep even six-frame collages within Note insertion limits. */
-export function boothLayout(frames: CameraSize[], design: BoothDesign = DEFAULT_BOOTH_DESIGN) {
+/** One bounded layout shared by preview, thumbnails and full export.
+ * Spans create asymmetric grids without overlap. Each source stays fully
+ * contained; base width is constrained by its span to avoid upscaling. */
+export function boothLayout(frames: CameraSize[], design: BoothDesign = DEFAULT_BOOTH_DESIGN,
+  limits?: {maxEdge?: number; maxPixels?: number}) {
   const selected = getBoothLayout(design.layout);
   const frameStyle = getBoothFrame(design.frame);
   if (frames.length !== selected.count || frames.some(({width, height}) => !Number.isSafeInteger(width) || !Number.isSafeInteger(height) || width < 1 || height < 1)) throw new Error('Invalid Photo Booth frames');
-  const width = Math.min(...frames.map(frame => frame.width));
+  const edge=limits?.maxEdge, pixelLimit=limits?.maxPixels;
+  if ((edge!==undefined&&(!Number.isSafeInteger(edge)||edge<1))||(pixelLimit!==undefined&&(!Number.isSafeInteger(pixelLimit)||pixelLimit<1)))throw new Error('Invalid Photo Booth preview limit');
+  // Allow the gaps within a spanning tile, not just the unit widths.
+  const width = Math.min(...frames.map((frame,i) => Math.floor(frame.width/(selected.tiles[i].columns + (selected.tiles[i].columns-1)*.025))));
   const height = Math.max(...frames.map(frame => Math.round(frame.height * width / frame.width)));
-  const margin = Math.max(1, Math.round(width * (frameStyle.id === 'classic' ? .025 : .07)));
+  const spanScale=Math.sqrt(Math.max(...selected.tiles.map(tile=>Math.max(tile.rows,tile.columns))));
+  const decorativeMargin=['lace','petals','neon','bows','postage','daisies','porcelain'].includes(frameStyle.motif)?.085:.07;
+  const margin = Math.max(1, Math.round(width * (frameStyle.id === 'classic' ? .025 : decorativeMargin*spanScale)));
   const gap = frameStyle.id === 'classic' ? margin : Math.max(1, Math.round(width*.025));
-  const footer = frameStyle.id === 'classic' ? 0 : Math.max(1, Math.round(width*.105));
+  const footer = frameStyle.id === 'classic' ? 0 : Math.max(1, Math.round(width*.13*Math.sqrt(selected.columns)*spanScale));
   const w = selected.columns*width+(selected.columns-1)*gap+margin*2;
   const h = selected.rows*height+(selected.rows-1)*gap+margin*2+footer;
-  const total = getBoundedCameraSize(w,h);
+  const total = getBoundedCameraSize(w,h,pixelLimit);
+  if(edge!==undefined && Math.max(total.width,total.height)>edge){
+    const scale=edge/Math.max(total.width,total.height);
+    total.width=Math.max(1,Math.floor(total.width*scale));total.height=Math.max(1,Math.floor(total.height*scale));
+  }
   const ratio = Math.min(total.width/w,total.height/h);
   const inset = Math.max(1,Math.floor(margin*ratio));
   const tileGap = Math.max(1,Math.floor(gap*ratio));
@@ -112,8 +123,11 @@ export function boothLayout(frames: CameraSize[], design: BoothDesign = DEFAULT_
   const cell = {width: Math.floor((total.width-inset*2-(selected.columns-1)*tileGap)/selected.columns),
     height: Math.floor((total.height-inset*2-(selected.rows-1)*tileGap-footerHeight)/selected.rows)};
   if (cell.width < 1 || cell.height < 1) throw new Error('Photo Booth image too small');
-  const cells = frames.map((_,i)=>({left:inset+(i%selected.columns)*(cell.width+tileGap),
-    top:inset+Math.floor(i/selected.columns)*(cell.height+tileGap),...cell}));
+  const cells = selected.tiles.map(t=>{
+    const tileWidth=t.columns*cell.width+(t.columns-1)*tileGap;
+    const tileHeight=t.rows*cell.height+(t.rows-1)*tileGap;
+    return {left:inset+t.column*(cell.width+tileGap),top:inset+t.row*(cell.height+tileGap),width:tileWidth,height:tileHeight};
+  });
   return {...total,inset,cell,cells,gap:tileGap,footer:footerHeight};
 }
 
@@ -134,7 +148,7 @@ function runPixelWorker(worker:Worker, data:ImageData, options:BoothPixelOptions
   return boothBounded(response,signal,12000);
 }
 
-async function decodeFrame(blob: Blob, signal: AbortSignal): Promise<{ image: CanvasImageSource; release: () => void }> {
+export async function decodeFrame(blob: Blob, signal: AbortSignal): Promise<{ image: CanvasImageSource; release: () => void }> {
   if (typeof createImageBitmap === 'function') {
     try {
       const bitmap = await boothBounded(createImageBitmap(blob),signal,7000,b=>b.close());
@@ -213,14 +227,10 @@ export async function composePhotoBooth(frames: CameraCaptureResult[], signal: A
             }
           } catch {
             check(signal);
-            // A local canvas readback may fail on constrained devices. Prefer
-            // the standardized filter rendering path; never claim an effect applied if unavailable.
-            if(design.film!=='natural'){
-              if(typeof ctx.filter!=='string') throw new Error('Photo Booth filter unavailable');
-              ctx.filter=boothFilmCss(design.film);
-              if(ctx.filter==='none') throw new Error('Photo Booth filter unavailable');
-              ctx.drawImage(image,x,y,width,height);ctx.filter='none';
-            }
+            // The local pixel renderer includes tone curves and color
+            // protection beyond CSS. Never silently export a different look.
+            // Original exposures remain available for a retry.
+            if(design.film!=='natural')throw new Error('Photo Booth film processing unavailable');
           }
         }
       } finally { release(); }

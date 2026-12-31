@@ -31,7 +31,7 @@ interface NoteStoreState {
   closeNote: () => void;
   toggleNote: () => void;
   togglePinned: () => void;
-  createNote: (type?: 'note' | 'checklist', initialContent?: string, initialTitle?: string) => Promise<QuickNoteItem>;
+  createNote: (type?: 'note' | 'checklist', initialContent?: string, initialTitle?: string, selectAfterCreate?: boolean) => Promise<QuickNoteItem>;
   selectNote: (id: string) => void;
   updateNote: (id: string, fields: Partial<QuickNoteItem>) => Promise<void>;
   updateActiveNote: (fields: Partial<QuickNoteItem>) => Promise<void>;
@@ -201,7 +201,7 @@ export const useNoteStore = create<NoteStoreState>((set, get) => ({
     set({ isPinned: next });
   },
 
-  createNote: async (type: 'note' | 'checklist' = 'note', initialContent?: string, initialTitle?: string) => {
+  createNote: async (type: 'note' | 'checklist' = 'note', initialContent?: string, initialTitle?: string, selectAfterCreate = true) => {
     const isChecklist = type === 'checklist';
     const defaultChecklist = isChecklist ? (initialContent ?? '') : '';
     const defaultContent = isChecklist ? '<p><br></p>' : (initialContent ?? '');
@@ -220,10 +220,12 @@ export const useNoteStore = create<NoteStoreState>((set, get) => ({
 
     set((state) => ({
       notes: [newNote, ...state.notes],
-      activeNoteId: newNote.id,
-      activeTextNoteId: isChecklist ? state.activeTextNoteId : newNote.id,
-      activeChecklistId: isChecklist ? newNote.id : state.activeChecklistId,
-      isOpen: true,
+      ...(selectAfterCreate ? {
+        activeNoteId: newNote.id,
+        activeTextNoteId: isChecklist ? state.activeTextNoteId : newNote.id,
+        activeChecklistId: isChecklist ? newNote.id : state.activeChecklistId,
+        isOpen: true,
+      } : {}),
     }));
 
     return newNote;
