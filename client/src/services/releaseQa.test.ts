@@ -767,8 +767,8 @@ async function runTests() {
   );
   assert(
     quickNoteSrc.includes('createPortal(') &&
-      quickNoteSrc.includes('fixed z-picker flex items-center gap-1 p-1 rounded-full') &&
-      quickNoteSrc.includes('const vpMinTop = canvasRect.top + minTop'),
+      quickNoteSrc.includes('fixed z-picker flex flex-wrap justify-center') &&
+      quickNoteSrc.includes('computeSelectionToolbarGeometry(editorRect, noteRect, viewportRect, selectedLines)'),
     '13.1: Floating Selection Toolbar renders via createPortal with viewport-fixed coordinates preferring above selection'
   );
   assert(
@@ -879,7 +879,7 @@ async function runTests() {
   );
   assert(
     !quickNoteSrc.includes('showCompactAiMenu') &&
-      quickNoteSrc.includes('Math.max(140, Math.min(280, Math.floor(availableSpace - 12)))') &&
+      quickNoteSrc.includes('computeSelectionToolbarGeometry(editorRect, noteRect, viewportRect, selectedLines)') &&
       quickNoteSrc.includes('toolbarCoords.maxMenuHeight'),
     '15.3: Writing Tools lives exclusively in the floating selection toolbar and clamps maxMenuHeight inside Quick Note editor bounds'
   );
@@ -900,7 +900,7 @@ async function runTests() {
   assert(
     quickNoteSrc.includes('isOpen && !isWindowClosing && selectionState && toolbarCoords') &&
       !quickNoteSrc.includes('apple-floating-toolbar-enter"\n                    >,') &&
-      quickNoteSrc.includes('const minTopClearance = Math.max(viewportPad, Math.round(canvasRect.top) + 4)') &&
+      quickNoteSrc.includes('computeSelectionToolbarGeometry(editorRect, noteRect, viewportRect, selectedLines)') &&
       quickNoteSidebarSrc.includes('bg-black/[0.16] dark:bg-black/45'),
     '16.1: QuickNoteWindow auto-dismisses Floating Toolbar on close/collapse/resize, has zero stray comma, avoids static bar overlap, and dims sidebar scrim'
   );

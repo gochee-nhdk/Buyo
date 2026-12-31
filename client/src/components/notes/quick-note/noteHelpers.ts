@@ -382,7 +382,8 @@ export const convertTextToNoteBlocks = (text: string): HTMLElement[] => {
 
 export const getStrictSelectionLineRects = (
   range: Range,
-  canvasRect: DOMRect
+  canvasRect: DOMRect,
+  clipRect?: DOMRect
 ): Array<{ top: number; left: number; width: number; height: number }> => {
   if (range.collapsed) return [];
 
@@ -447,16 +448,14 @@ export const getStrictSelectionLineRects = (
       const clientRects = nodeRange.getClientRects();
       for (let i = 0; i < clientRects.length; i++) {
         const r = clientRects[i];
-        if (r.width > 1 && r.height > 2) {
-          const relTop = r.top - canvasRect.top;
-          const relLeft = r.left - canvasRect.left;
-          rawRects.push({
-            top: relTop,
-            bottom: relTop + r.height,
-            left: relLeft,
-            right: relLeft + r.width,
-            height: r.height,
-          });
+        const top = clipRect ? Math.max(r.top, clipRect.top) : r.top;
+        const bottom = clipRect ? Math.min(r.bottom, clipRect.bottom) : r.bottom;
+        const left = clipRect ? Math.max(r.left, clipRect.left) : r.left;
+        const right = clipRect ? Math.min(r.right, clipRect.right) : r.right;
+        const height = bottom - top;
+        if (right - left > 1 && height > 2) {
+          rawRects.push({ top: top - canvasRect.top, bottom: bottom - canvasRect.top,
+            left: left - canvasRect.left, right: right - canvasRect.left, height });
         }
       }
     } catch (err) { logRecoveredError('noteHelpers', err); }

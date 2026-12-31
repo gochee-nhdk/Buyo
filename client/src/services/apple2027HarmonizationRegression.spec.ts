@@ -77,8 +77,8 @@ describe('Apple 2027 UX/UI Harmonization and 60-120 FPS Polish Regression Suite'
       expect(src).toContain('Writing Tools');
       expect(src).toContain('openMenuUp');
       expect(src).toContain('maxMenuHeight');
-      expect(src).toContain('Math.max(140, Math.min(280');
-      expect(src).toContain('const openMenuUp = spaceBelow < 180 && spaceAbove > spaceBelow;');
+      expect(src).toContain('computeSelectionToolbarGeometry(editorRect, noteRect, viewportRect, selectedLines)');
+      expect(src).toContain('toolbarCoords.maxMenuHeight');
     });
   });
 

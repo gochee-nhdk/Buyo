@@ -179,6 +179,7 @@ import {
   matchesNoteSearch,
   isWritingDraftContextCurrent,
 } from './quick-note/noteHelpers';
+import { computeSelectionToolbarGeometry, type ToolbarGeometry } from './quick-note/selectionToolbarGeometry';
 import {
   NOTE_TEXT_COLORS,
   NOTE_TEXT_COLOR_MAP,
@@ -319,6 +320,7 @@ export const QuickNoteWindow: React.FC = () => {
   const [showFloatingColorMenu, setShowFloatingColorMenu] = useState(false);
   const floatingColorPresence = useAnimatedPresence(showFloatingColorMenu, 180);
   const floatingColorMenuRef = useRef<HTMLDivElement>(null);
+  const floatingSelectionToolbarRef = useRef<HTMLDivElement>(null);
 
   // Inline Smart Entity (Phone / Email / URL) Quick-Action Popover & copy feedback
   const [activeEntityPopover, setActiveEntityPopover] = useState<{
@@ -421,7 +423,7 @@ export const QuickNoteWindow: React.FC = () => {
     return () => {
       window.removeEventListener('resize', clearFloatingSelection);
     };
-  }, [isOpen, isWindowClosing, isCompactWindow, editorMode]);
+  }, [isOpen, isWindowClosing, isCompactWindow, editorMode, activeNoteId, isDraggingCompact, isResizing]);
 
   // Lock background page scroll on mobile while Quick Note sheet is open
   useEffect(() => {
@@ -985,12 +987,7 @@ export const QuickNoteWindow: React.FC = () => {
     start: number;
     end: number;
   } | null>(null);
-  const [toolbarCoords, setToolbarCoords] = useState<{
-    top: number;
-    left: number;
-    openMenuUp: boolean;
-    maxMenuHeight?: number;
-  } | null>(null);
+  const [toolbarCoords, setToolbarCoords] = useState<ToolbarGeometry | null>(null);
   const [selectionBounds, setSelectionBounds] = useState<{
     top: number;
     bottom: number;
@@ -1821,7 +1818,7 @@ export const QuickNoteWindow: React.FC = () => {
     if (!editorRef.current || !canvasRef.current) return;
     const sel = window.getSelection();
     const isInsideEditor = Boolean(
-      sel && sel.rangeCount > 0 && sel.anchorNode && editorRef.current.contains(sel.anchorNode)
+      sel && sel.rangeCount > 0 && sel.anchorNode && sel.focusNode && editorRef.current.contains(sel.anchorNode) && editorRef.current.contains(sel.focusNode)
     );
 
     if (isInsideEditor && sel) {
@@ -1844,6 +1841,7 @@ export const QuickNoteWindow: React.FC = () => {
       setSelectionState(null);
       setToolbarCoords(null);
       setShowFloatingAiMenu(false);
+      setShowFloatingColorMenu(false);
       if (!writingToolLoadingRef.current && !aiDraftRef.current) {
         setSelectionBounds(null);
       }
@@ -1851,10 +1849,11 @@ export const QuickNoteWindow: React.FC = () => {
     }
     const anchor = sel.anchorNode;
     const focus = sel.focusNode;
-    if (!editorRef.current.contains(anchor) && !editorRef.current.contains(focus)) {
+    if (!editorRef.current.contains(anchor) || !editorRef.current.contains(focus)) {
       setSelectionState(null);
       setToolbarCoords(null);
       setShowFloatingAiMenu(false);
+      setShowFloatingColorMenu(false);
       if (!writingToolLoadingRef.current && !aiDraftRef.current) {
         setSelectionBounds(null);
       }
@@ -1865,6 +1864,7 @@ export const QuickNoteWindow: React.FC = () => {
       setSelectionState(null);
       setToolbarCoords(null);
       setShowFloatingAiMenu(false);
+      setShowFloatingColorMenu(false);
       if (!writingToolLoadingRef.current && !aiDraftRef.current) {
         setSelectionBounds(null);
       }
@@ -1873,98 +1873,26 @@ export const QuickNoteWindow: React.FC = () => {
 
     try {
       const range = sel.getRangeAt(0);
-      const selRect = range.getBoundingClientRect();
-      const canvasRect = canvasRef.current.getBoundingClientRect();
-
-      if (selRect.width > 0 || selRect.height > 0) {
-        const lineRects = getStrictSelectionLineRects(range, canvasRect);
-
-        let minLeft = selRect.left - canvasRect.left;
-        let maxRight = selRect.right - canvasRect.left;
-        let minTop = selRect.top - canvasRect.top;
-        let maxBottom = selRect.bottom - canvasRect.top;
-
-        if (lineRects.length > 0) {
-          minLeft = Math.min(...lineRects.map((r) => r.left));
-          maxRight = Math.max(...lineRects.map((r) => r.left + r.width));
-          minTop = Math.min(...lineRects.map((r) => r.top));
-          maxBottom = Math.max(...lineRects.map((r) => r.top + r.height));
-        }
-
-        setSelectionBounds({
-          top: minTop,
-          bottom: maxBottom,
-          left: minLeft,
-          right: maxRight,
-          width: Math.max(20, maxRight - minLeft),
-          height: Math.max(16, maxBottom - minTop),
-          lineRects,
-        });
-
-        const toolbarHeight = 38;
-        const toolbarWidth = 366;
-        const toolbarHalfWidth = toolbarWidth / 2;
-        const verticalGap = 10;
-        const viewportPad = 12;
-        const viewportW = window.innerWidth;
-        const viewportH = window.innerHeight;
-
-        // Compute viewport-fixed coordinates so line 1-2 selections always float ABOVE
-        // the selection and never flip down to cover the next lines of text.
-        const vpMinTop = canvasRect.top + minTop;
-        const vpMaxBottom = canvasRect.top + maxBottom;
-        const vpMinLeft = canvasRect.left + minLeft;
-        const vpMaxRight = canvasRect.left + maxRight;
-
-        // If the selection scrolled completely out of the visible viewport, hide toolbar
-        if (vpMaxBottom < 0 || vpMinTop > viewportH) {
-          setToolbarCoords(null);
+      const selectedLines = Array.from(range.getClientRects());
+      if (selectedLines.length) {
+        const noteRect = windowRef.current?.getBoundingClientRect();
+        const editorRect = editorRef.current.getBoundingClientRect();
+        const vv = window.visualViewport;
+        const viewportRect = { top: vv?.offsetTop ?? 0, left: vv?.offsetLeft ?? 0,
+          bottom: (vv?.offsetTop ?? 0) + (vv?.height ?? window.innerHeight),
+          right: (vv?.offsetLeft ?? 0) + (vv?.width ?? window.innerWidth) };
+        // Use per-line rectangles intersected with the *scrolling editor*, the
+        // note window and the actual visual viewport. DOM Range bounds extend
+        // above/below the visible editor for long or scrolled selections.
+        const layout = noteRect && computeSelectionToolbarGeometry(editorRect, noteRect, viewportRect, selectedLines);
+        if (!layout) {
+          setSelectionState(null); setToolbarCoords(null); setShowFloatingAiMenu(false); setShowFloatingColorMenu(false);
           return;
         }
-
-        const selectionCenterX = (vpMinLeft + vpMaxRight) / 2;
-        const aboveTop = vpMinTop - toolbarHeight - verticalGap;
-        const belowTop = vpMaxBottom + verticalGap;
-        // Keep toolbar below static formatting bar when selecting the top line inside canvas
-        const minTopClearance = Math.max(viewportPad, Math.round(canvasRect.top) + 4);
-        const hasRoomAbove = aboveTop >= minTopClearance;
-        const hasRoomBelow = belowTop + toolbarHeight <= viewportH - viewportPad;
-
-        let top: number;
-        if (hasRoomAbove) {
-          top = aboveTop;
-        } else if (hasRoomBelow) {
-          top = belowTop;
-        } else {
-          top = Math.max(viewportPad, Math.min(viewportH - toolbarHeight - viewportPad, aboveTop));
+        if (layout.maxMenuHeight < 40) {
+          setShowFloatingAiMenu(false); setShowFloatingColorMenu(false);
         }
-
-        // Clamp horizontal position within Quick Note window (when wide enough) and viewport bounds
-        const winRect = windowRef.current?.getBoundingClientRect();
-        const effectiveHalf = Math.min(toolbarHalfWidth, Math.max(80, viewportW / 2 - viewportPad));
-        const minLeftBound = winRect && winRect.width >= effectiveHalf * 2 + 16
-          ? Math.max(viewportPad + effectiveHalf, winRect.left + effectiveHalf + 8)
-          : viewportPad + effectiveHalf;
-        const maxLeftBound = winRect && winRect.width >= effectiveHalf * 2 + 16
-          ? Math.min(viewportW - viewportPad - effectiveHalf, winRect.right - effectiveHalf - 8)
-          : viewportW - viewportPad - effectiveHalf;
-        const left = Math.max(minLeftBound, Math.min(maxLeftBound, selectionCenterX));
-
-        const editorBoundsTop = Math.max(viewportPad, Math.round(canvasRect.top) + 4);
-        const editorBoundsBottom = Math.min(
-          viewportH - viewportPad,
-          winRect ? Math.round(winRect.bottom) - 8 : Math.round(canvasRect.bottom)
-        );
-        const spaceAbove = Math.max(0, top - editorBoundsTop);
-        const spaceBelow = Math.max(0, editorBoundsBottom - (top + toolbarHeight));
-
-        // Clamp floating Writing Tools / color popovers strictly inside Quick Note editor bounds
-        // (below titlebar) so they never overlap the Quick Note header or poke outside the window.
-        const openMenuUp = spaceBelow < 180 && spaceAbove > spaceBelow;
-        const availableSpace = openMenuUp ? spaceAbove : spaceBelow;
-        const maxMenuHeight = Math.max(140, Math.min(280, Math.floor(availableSpace - 12)));
-
-        setToolbarCoords({ top, left, openMenuUp, maxMenuHeight });
+        setToolbarCoords(layout);
         setSelectionState({ text, start: 0, end: text.length });
         return;
       }
@@ -1979,21 +1907,35 @@ export const QuickNoteWindow: React.FC = () => {
     }
   }, []);
 
-  // Listen to document selectionchange + scroll/resize for real-time viewport tracking
+  // Recompute once per frame, including editor-only resize/scroll and mobile
+  // visualViewport movement; never use a stale document Range as a fixed anchor.
   useEffect(() => {
-    if (!isOpen || editorMode !== 'text') return;
-    const handleReposition = () => {
-      handleEditorSelect();
+    if (!isOpen || isWindowClosing || editorMode !== 'text' || isNoteLocked || isDraggingCompact || isResizing) return;
+    let frame: number | null = null;
+    const handleReposition = (event?: Event) => {
+      if (event?.target instanceof Node && floatingSelectionToolbarRef.current?.contains(event.target)) return;
+      if (frame !== null) return;
+      frame = window.requestAnimationFrame(() => { frame = null; handleEditorSelect(); });
     };
-    document.addEventListener('selectionchange', handleEditorSelect);
+    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => handleReposition()) : null;
+    if (editorRef.current) observer?.observe(editorRef.current);
+    if (windowRef.current) observer?.observe(windowRef.current);
+    document.addEventListener('selectionchange', handleReposition);
     window.addEventListener('scroll', handleReposition, { capture: true, passive: true });
     window.addEventListener('resize', handleReposition, { passive: true });
+    const vv = window.visualViewport;
+    vv?.addEventListener('scroll', handleReposition, { passive: true });
+    vv?.addEventListener('resize', handleReposition, { passive: true });
     return () => {
-      document.removeEventListener('selectionchange', handleEditorSelect);
+      if (frame !== null) window.cancelAnimationFrame(frame);
+      observer?.disconnect();
+      document.removeEventListener('selectionchange', handleReposition);
       window.removeEventListener('scroll', handleReposition, true);
       window.removeEventListener('resize', handleReposition);
+      vv?.removeEventListener('scroll', handleReposition);
+      vv?.removeEventListener('resize', handleReposition);
     };
-  }, [isOpen, editorMode, handleEditorSelect]);
+  }, [isOpen, isWindowClosing, editorMode, isNoteLocked, isDraggingCompact, isResizing, activeNoteId, handleEditorSelect]);
 
 
 
@@ -2187,7 +2129,7 @@ export const QuickNoteWindow: React.FC = () => {
       savedSelectionRangeRef.current = range.cloneRange();
       const selRect = range.getBoundingClientRect();
       const canvasRect = canvasRef.current.getBoundingClientRect();
-      const lineRects = getStrictSelectionLineRects(range, canvasRect);
+      const lineRects = getStrictSelectionLineRects(range, canvasRect, sourceEditor.getBoundingClientRect());
       let minLeft = selRect.left - canvasRect.left;
       let maxRight = selRect.right - canvasRect.left;
       let minTop = selRect.top - canvasRect.top;
@@ -5878,7 +5820,6 @@ export const QuickNoteWindow: React.FC = () => {
                     onMouseUp={handleEditorSelect}
                     onKeyUp={handleEditorSelect}
                     onScroll={() => {
-                      handleEditorSelect();
                       if (activeEntityPopover) setActiveEntityPopover(null);
                     }}
                     onPaste={handleEditorPaste}
@@ -5924,6 +5865,9 @@ export const QuickNoteWindow: React.FC = () => {
                       pillLeft = Math.max(8, Math.min(canvasW - pillWidth - 12, selectionBounds.right + 10));
                       pillTop = Math.max(4, selectionBounds.bottom + 8);
                     }
+
+                    pillTop = Math.max(0, Math.min(Math.max(0, canvasH - pillHeight - 8), pillTop));
+                    pillLeft = Math.max(0, Math.min(Math.max(0, canvasW - pillWidth - 8), pillLeft));
 
                     const statusLabel = (() => {
                       switch (currentWritingAction) {
@@ -5990,15 +5934,20 @@ export const QuickNoteWindow: React.FC = () => {
                   )}
 
                   {/* ──────────────── Apple Liquid Glass Floating Selection Toolbar (Portal Viewport-Fixed Above Selection) ──────────────── */}
-                  {isOpen && !isWindowClosing && selectionState && toolbarCoords && !writingToolLoading && !aiDraft && typeof document !== 'undefined' && createPortal(
+                  {isOpen && !isWindowClosing && selectionState && toolbarCoords && !isNoteLocked && !isDraggingCompact && !isResizing && !writingToolLoading && !aiDraft && typeof document !== 'undefined' && createPortal(
                     <div
+                      ref={floatingSelectionToolbarRef}
+                      role="toolbar"
+                      aria-label="Định dạng vùng chọn ghi chú"
                       onMouseDown={(e) => e.preventDefault()}
                       style={{
                         top: `${toolbarCoords.top}px`,
                         left: `${toolbarCoords.left}px`,
+                        width: `${toolbarCoords.width}px`,
+                        height: `${toolbarCoords.height}px`,
                         transform: 'translateX(-50%)',
                       }}
-                      className="fixed z-picker flex items-center gap-1 p-1 rounded-full max-w-[calc(100vw-24px)] bg-white dark:bg-[#1c1c1e] shadow-[0_20px_50px_rgba(0,0,0,0.22),inset_0_1px_1.5px_rgba(255,255,255,0.95)] select-none apple-floating-toolbar-enter"
+                      className="fixed z-picker flex flex-wrap justify-center content-center items-center gap-1 p-1 rounded-[20px] bg-white dark:bg-[#1c1c1e] shadow-[0_20px_50px_rgba(0,0,0,0.22),inset_0_1px_1.5px_rgba(255,255,255,0.95)] select-none apple-floating-toolbar-enter"
                     >
                       {/* Basic Typography Formatting Buttons */}
                       <div className="flex items-center gap-0.5 pr-1 border-r border-black/[0.08] dark:border-white/10">
@@ -6063,7 +6012,7 @@ export const QuickNoteWindow: React.FC = () => {
                         </button>
 
                         {/* Floating Text Color Button & Popover */}
-                        <div ref={floatingColorMenuRef} className="relative">
+                        <div ref={floatingColorMenuRef}>
                           <button
                             type="button"
                             onMouseDown={(e) => {
@@ -6083,6 +6032,7 @@ export const QuickNoteWindow: React.FC = () => {
                             title={`Đổi màu chữ (${NOTE_TEXT_COLOR_MAP[activeFormats.textColor].label})`}
                             aria-label="Đổi màu chữ"
                             aria-expanded={showFloatingColorMenu}
+                            disabled={toolbarCoords.maxMenuHeight < 40}
                           >
                             <span className="font-semibold text-[12px] leading-none select-none">A</span>
                             <span
@@ -6102,11 +6052,12 @@ export const QuickNoteWindow: React.FC = () => {
                                 e.preventDefault();
                                 e.stopPropagation();
                               }}
-                              className={`absolute left-1/2 -translate-x-1/2 rounded-full bg-white dark:bg-[#1c1c1e] shadow-[0_14px_34px_-6px_rgba(0,0,0,0.2),0_2px_8px_rgba(0,0,0,0.06),inset_0_1px_0.5px_rgba(255,255,255,0.9)] dark:shadow-[0_16px_40px_rgba(0,0,0,0.75)] px-2.5 py-2 z-50 select-none ${
+                              style={{ width: `${Math.min(240, toolbarCoords.width)}px`, maxHeight: `${toolbarCoords.maxMenuHeight}px` }}
+                              className={`absolute inset-x-0 mx-auto overflow-y-auto rounded-[18px] bg-white dark:bg-[#1c1c1e] shadow-[0_14px_34px_-6px_rgba(0,0,0,0.2),0_2px_8px_rgba(0,0,0,0.06),inset_0_1px_0.5px_rgba(255,255,255,0.9)] dark:shadow-[0_16px_40px_rgba(0,0,0,0.75)] px-2.5 py-2 z-50 select-none ${
                                 toolbarCoords.openMenuUp ? 'bottom-full mb-2' : 'top-full mt-2'
                               } ${floatingColorPresence.isExiting ? 'apple-popover-close-tl' : 'apple-popover-tl'}`}
                             >
-                              <div className="flex items-center gap-2">
+                              <div className="flex flex-wrap justify-center items-center gap-2">
                                 {NOTE_TEXT_COLORS.map((color) => {
                                   const isActive = activeFormats.textColor === color.id;
                                   const isDefault = color.id === 'default';
@@ -6219,7 +6170,7 @@ export const QuickNoteWindow: React.FC = () => {
                       </div>
 
                       {/* Apple Writing Tools Button & Contextual Popover */}
-                      <div ref={floatingAiContainerRef} className="relative pl-0.5">
+                      <div ref={floatingAiContainerRef} className="pl-0.5">
                         <button
                           type="button"
                           onMouseDown={(e) => {
@@ -6228,6 +6179,7 @@ export const QuickNoteWindow: React.FC = () => {
                           }}
                           onClick={(e) => {
                             e.stopPropagation();
+                            if (toolbarCoords.maxMenuHeight < 40) return;
                             if (writingToolLoading) {
                               toast('Đang có tác vụ AI đang xử lý. Vui lòng đợi hoặc bấm Hủy.', { icon: '⏳', id: 'writing-busy' });
                               return;
@@ -6241,6 +6193,7 @@ export const QuickNoteWindow: React.FC = () => {
                           }`}
                           title={showFloatingAiMenu ? 'Đóng Writing Tools' : 'Công cụ soạn thảo AI'}
                           aria-label="Công cụ soạn thảo AI"
+                          disabled={toolbarCoords.maxMenuHeight < 40}
                         >
                           <SFWandAndSparkles size={13.5} />
                         </button>
@@ -6254,9 +6207,10 @@ export const QuickNoteWindow: React.FC = () => {
                               }
                             }}
                             style={{
-                              maxHeight: toolbarCoords.maxMenuHeight ? `${toolbarCoords.maxMenuHeight}px` : '220px',
+                              maxHeight: `${toolbarCoords.maxMenuHeight}px`,
+                              width: `${Math.min(240, toolbarCoords.width)}px`,
                             }}
-                            className={`absolute right-0 w-60 rounded-[20px] bg-white dark:bg-[#1c1c1e] shadow-[0_24px_60px_-8px_rgba(0,0,0,0.22),0_4px_16px_rgba(0,0,0,0.06),inset_0_1px_1px_rgba(255,255,255,0.9)] dark:shadow-[0_24px_60px_rgba(0,0,0,0.7),inset_0_1px_1px_rgba(255,255,255,0.15)] p-1.5 z-50 space-y-0.5 text-left overflow-y-auto overscroll-y-contain touch-pan-y scrollbar-none select-none ${
+                            className={`absolute inset-x-0 mx-auto rounded-[20px] bg-white dark:bg-[#1c1c1e] shadow-[0_24px_60px_-8px_rgba(0,0,0,0.22),0_4px_16px_rgba(0,0,0,0.06),inset_0_1px_1px_rgba(255,255,255,0.9)] dark:shadow-[0_24px_60px_rgba(0,0,0,0.7),inset_0_1px_1px_rgba(255,255,255,0.15)] p-1.5 z-50 space-y-0.5 text-left overflow-y-auto overscroll-y-contain touch-pan-y scrollbar-none select-none ${
                               toolbarCoords.openMenuUp
                                 ? (floatingAiPresence.isExiting ? 'bottom-full mb-2 apple-popover-close-br' : 'bottom-full mb-2 apple-popover-br')
                                 : (floatingAiPresence.isExiting ? 'top-full mt-2 apple-popover-close-tr' : 'top-full mt-2 apple-popover-tr')
